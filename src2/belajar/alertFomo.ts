@@ -1,0 +1,413 @@
+import { getConfig } from "../config.js";
+import { getDb, kvGet, kvGetJson, kvSet } from "../db/database.js";
+import { getTokenById, listOpenPositions } from "../db/repos.js";
+import type { Chain } from "../collectors/types.js";
+import { catatCallSmartMoney } from "./callSmartMoney.js";
+import { bukaPosisiUji } from "../dagang/posisi.js";
+import type { TradePlan } from "../dagang/strategi.js";
+import { hitungUkuranPosisi } from "../dagang/sizing.js";
+import { notify } from "../events.js";
+import { logger } from "../util/logger.js";
+import { catatSinyal } from "./sinyal.js";
+import { catatStrikePengikut, catatWalletFomo, pelajariSettlement, tandaiAlertTxFomo } from "../db/fomoWallet.js";
+import { bukaPosisiFF } from "./firstSignal.js";
+// Tier wallet Fomo (walletFomo.ts) dibuang 4 Sep 2026 bersama varian F2 — checklist tetap jalan tanpa tier.
+const tierHandle = (_handle: string): "core" | "experimental" | "sampel" | "tolak" => "sampel";
+
+// ============================================================================
+// ALERT COPYFOMO (@copyfomo_bot, "get alerts" untuk 36 trader — dinyalakan 3 Sep 23:15
+// lewat sesi Telegram user, tanpa deposit). Format alert (satu baris, emoji sebagai penanda):
+//   🟢 loganlim_x bought CASHCAT Cash Cat 💵 size $17.6k 🏷 price $0.28 📊 mcap $274.94m
+//   🐣 age 76d 🔁 pair CASHCAT/WETH ⛓ chain robinhood chain [🚀 since their first buy 1.8x] <CA>
+//   🔴 loganlim_x sold PEPTIDES 💵 size $17.5k … ⛓ chain robinhood chain 💰 sold at 12x <CA>
+// Semua alert disimpan ke tabel kol_alert (riset "siapa masuk apa, di MC berapa, keluar
+// berapa kali lipat"). Pembelian → antrean call (sumber "fomo-alert", oleh = handle).
+// Penjualan → peringatan bila kita sedang memegang token itu. Uji varian F: pembelian
+// yang cukup besar pada token kecil & muda dibuka langsung sebagai posisi paper.
+// ============================================================================
+
+export interface AlertFomo {
+  arah: "beli" | "jual";
+  handle: string;
+  symbol: string;
+  nama: string | null;
+  sizeUsd: number | null;
+  harga: number | null;
+  mcapUsd: number | null;
+  umurMenit: number | null;
+  pair: string | null;
+  chain: Chain | null;
+  ca: string;
+  kelipatan: number | null; // "sold at 12x" / "since their first buy 1.8x"
+}
+
+const angka = (s: string | undefined, satuan?: string): number | null => {
+  if (!s) return null;
+  const n = Number(s.replace(/,/g, ""));
+  if (!Number.isFinite(n)) return null;
+  const u = (satuan ?? "").toLowerCase();
+  return u === "k" ? n * 1e3 : u === "m" ? n * 1e6 : u === "b" ? n * 1e9 : n;
+};
+
+export function parseAlertCopyfomo(teksMentah: string): AlertFomo | null {
+  const t = teksMentah.replace(/\s+/g, " ").trim();
+  const m = t.match(
+    /^(🟢|🔴)\s*([A-Za-z0-9_.\-]{2,40})\s+(bought|sold)\s+(.+?)\s+💵\s*size\s*\$([\d.,]+)\s*([kKmM]?)\s+🏷\s*price\s*\$([\d.,eE+\-]+)\s+📊\s*mcap\s*\$([\d.,]+)\s*([kKmMbB]?)\s+🐣\s*age\s*([\d.]+)\s*([smhd])\s+🔁\s*pair\s*(\S+)\s+⛓\s*chain\s+(.+?)(?:\s+💰\s*sold at\s*([\d.]+)x)?(?:\s+🚀\s*since their first buy\s*([\d.]+)x)?\s+(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})\s*$/u,
+  );
+  if (!m) return null;
+  const [, , handle, aksi, namaToken, size, sizeU, harga, mcap, mcapU, umur, umurU, pair, chainTeks, jualX, sejakX, ca] = m;
+  const bagian = namaToken!.trim().split(" ");
+  const chainRaw = chainTeks!.toLowerCase();
+  const chain: Chain | null = chainRaw.includes("robinhood") ? "robinhood" : chainRaw.includes("solana") ? "solana" : chainRaw.includes("base") ? "base" : /bsc|bnb|binance/.test(chainRaw) ? "bsc" : null;
+  const umurN = Number(umur);
+  const umurMenit = !Number.isFinite(umurN) ? null : umurU === "s" ? umurN / 60 : umurU === "m" ? umurN : umurU === "h" ? umurN * 60 : umurN * 1440;
+  return {
+    arah: aksi === "bought" ? "beli" : "jual",
+    handle: handle!,
+    symbol: bagian[0]!,
+    nama: bagian.length > 1 ? bagian.slice(1).join(" ") : null,
+    sizeUsd: angka(size, sizeU),
+    harga: angka(harga),
+    mcapUsd: angka(mcap, mcapU),
+    umurMenit,
+    pair: pair ?? null,
+    chain,
+    ca: ca!,
+    kelipatan: angka(jualX) ?? angka(sejakX),
+  };
+}
+
+function simpanAlert(a: AlertFomo, teks: string): number {
+  const r = getDb()
+    .prepare(
+      `INSERT INTO kol_alert (pada, handle, arah, symbol, nama, chain, ca, size_usd, harga, mcap_usd, umur_menit, pair, kelipatan, teks)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(Date.now(), a.handle, a.arah, a.symbol, a.nama, a.chain, a.ca, a.sizeUsd, a.harga, a.mcapUsd, a.umurMenit, a.pair, a.kelipatan, teks.slice(0, 1000));
+  return Number(r.lastInsertRowid);
+}
+
+// CHECKLIST PERILAKU (kerangka user 4 Sep 2026 04:40) untuk tiap PEMBELIAN trader terpantau:
+//   1 historically early?   tier wallet core/experimental (mesin wallet Fomo) atau ada di wallet_pemenang/runner
+//   2 size meaningful?      ≥ $500 dan ≥ ½ median ukuran beli trader ini
+//   3 liquidity sufficient? liq token ≥ $20k dan ukuran beli ≤ 5% likuiditas
+//   4 adding, not distributing? tidak ada jual trader ini pada token ini 24 jam; beli ke-2+ = menambah
+//   5 other quality wallets confirming? ≥1 trader terpantau lain beli token yang sama dalam 2 jam
+//   6 market structure agrees? beli 1 jam ≥ jual 1 jam dan likuiditas tidak turun >20% dalam 1 jam
+export interface Perilaku { skor: number; early: boolean; ukuran: boolean; likuiditas: boolean; menambah: boolean; distribusi: boolean; konfirmasi: number; struktur: boolean; tier: string | null; catatan: string[] }
+
+function cekPerilaku(a: AlertFomo, token: { id: number; chain: string; liquidity_usd: number | null; buys1h: number | null; sells1h: number | null } | undefined): Perilaku {
+  const db = getDb();
+  const now = Date.now();
+  const catatan: string[] = [];
+  const tier = tierHandle(a.handle);
+  const diPemenang = token ? (db.prepare("SELECT 1 FROM wallet_pemenang WHERE chain = ? AND lower(wallet) IN (SELECT lower(wallet) FROM kol_fomo WHERE lower(handle) = lower(?))").get(token.chain, a.handle) !== undefined) : false;
+  const early = tier === "core" || tier === "experimental" || diPemenang;
+  catatan.push(early ? `early: tier ${tier ?? (diPemenang ? "pemenang" : "-")}` : `bukan wallet early terbukti (tier ${tier ?? "belum dinilai"})`);
+  const med = (db.prepare("SELECT size_usd FROM kol_alert WHERE handle = ? AND arah = 'beli' AND size_usd > 0 ORDER BY size_usd").all(a.handle) as Array<{ size_usd: number }>).map((r) => r.size_usd);
+  const median = med.length ? med[Math.floor(med.length / 2)]! : null;
+  const ukuran = (a.sizeUsd ?? 0) >= 500 && (median === null || (a.sizeUsd ?? 0) >= median * 0.5);
+  catatan.push(`ukuran $${Math.round(a.sizeUsd ?? 0)}${median !== null ? ` vs median trader $${Math.round(median)}` : ""}${ukuran ? "" : " — kecil"}`);
+  const liq = token?.liquidity_usd ?? 0;
+  const likuiditas = liq >= 20_000 && (a.sizeUsd ?? 0) <= liq * 0.05;
+  catatan.push(`liq $${Math.round(liq)}${likuiditas ? "" : " — tipis/terlalu besar untuk pool"}`);
+  const riwayat = db.prepare("SELECT arah, COUNT(*) n FROM kol_alert WHERE handle = ? AND ca = ? AND pada > ? GROUP BY arah").all(a.handle, a.ca, now - 24 * 3600e3) as Array<{ arah: string; n: number }>;
+  const beliSebelum = (riwayat.find((r) => r.arah === "beli")?.n ?? 1) - 1; // termasuk alert ini
+  const jualSebelum = riwayat.find((r) => r.arah === "jual")?.n ?? 0;
+  const distribusi = jualSebelum > 0;
+  const menambah = beliSebelum >= 1 && !distribusi;
+  catatan.push(distribusi ? `DISTRIBUSI: sudah jual ${jualSebelum}× di token ini` : menambah ? `menambah (beli ke-${beliSebelum + 1})` : "beli pertama");
+  const konfirmasi = (db.prepare("SELECT COUNT(DISTINCT handle) n FROM kol_alert WHERE ca = ? AND arah = 'beli' AND handle != ? AND pada > ?").get(a.ca, a.handle, now - 2 * 3600e3) as { n: number }).n;
+  catatan.push(konfirmasi ? `${konfirmasi} trader lain ikut 2 jam` : "belum ada trader lain");
+  let struktur = false;
+  if (token) {
+    const b = token.buys1h ?? 0, s = token.sells1h ?? 0;
+    const liqLalu = (db.prepare("SELECT liquidity_usd l FROM token_snapshots WHERE token_id = ? AND ts <= ? AND liquidity_usd > 0 ORDER BY ts DESC LIMIT 1").get(token.id, now - 55 * 60e3) as { l: number } | undefined)?.l ?? null;
+    const liqTurun = liqLalu !== null && liq < liqLalu * 0.8;
+    struktur = b >= s && !liqTurun;
+    catatan.push(`struktur: beli/jual 1j ${b}/${s}${liqTurun ? ", likuiditas turun >20%" : ""}`);
+  }
+  const skor = (early ? 1 : 0) + (ukuran ? 1 : 0) + (likuiditas ? 1 : 0) + (!distribusi ? 1 : 0) + (konfirmasi > 0 ? 1 : 0) + (struktur ? 1 : 0);
+  return { skor, early, ukuran, likuiditas, menambah, distribusi, konfirmasi, struktur, tier, catatan };
+}
+
+const usd = (n: number | null) => (n === null ? "?" : "$" + Math.round(n).toLocaleString("en"));
+
+// Dipanggil pembaca DM untuk tiap pesan dari @copyfomo_bot. Mengembalikan ringkasan untuk
+// notifikasi, atau null bila pesan bukan alert transaksi.
+export async function prosesAlertFomo(teks: string): Promise<string | null> {
+  const a = parseAlertCopyfomo(teks);
+  if (!a) return null;
+  const alertId = simpanAlert(a, teks);
+  const cfg = getConfig();
+  // DAFTAR BLOKIR (uji.handleBlokir): alert tetap disimpan untuk riwayat & riset, tapi tidak boleh berbuat
+  // apa-apa — tidak membuka varian, tidak dicocokkan ke wallet, tidak dipelajari lagi.
+  if (cfg.uji.handleBlokir.some((h) => h.toLowerCase() === a.handle.toLowerCase())) {
+    logger.info(`Alert ${a.handle} ${a.symbol} diabaikan — handle ada di daftar blokir.`);
+    return null;
+  }
+  // Varian FW: bila wallet trader ini sudah kita pantau di chain dan belinya sudah terdeteksi,
+  // catat selisih waktunya = berapa detik FW mendahului alert copyfomo (lihat /fomowallet)
+  if (a.arah === "beli" && a.chain) {
+    const t = tandaiAlertTxFomo(a.chain, a.handle, a.ca, Date.now());
+    if (t && t.unggulMs >= 0) {
+      // Beli wallet ini disusul alert trader untuk token yang sama → bukti tambahan wallet = trader
+      const row = catatWalletFomo(a.handle, a.chain, t.wallet, { token: a.ca, simbol: a.symbol, alertPada: Date.now(), txPada: Date.now() - t.unggulMs, ukuranAlert: a.sizeUsd ?? 0, ukuranTx: t.usd ?? 0 });
+      logger.info(`FW mendahului alert copyfomo ${(t.unggulMs / 1000).toFixed(0)} dtk (${a.handle} $${a.symbol}), bukti wallet ${row.hits}`);
+      notify(`⏱ FW sudah mendeteksi beli ${a.handle} $${a.symbol} di chain ${(t.unggulMs / 1000).toFixed(0)} dtk sebelum alert copyfomo ini (bukti wallet: ${row.hits} token).`);
+    } else if (t && t.unggulMs < -30_000) {
+      const n = catatStrikePengikut(a.chain, t.wallet);
+      logger.warn(`FW: wallet ${t.wallet.slice(0, 10)} beli $${a.symbol} ${(-t.unggulMs / 1000).toFixed(0)} dtk SETELAH alert ${a.handle} → pengikut? strike ${n}`);
+      if (n >= 2) notify(`⚠️ FW: wallet ${t.wallet.slice(0, 10)}… (${a.handle}) 2× beli setelah alert copyfomo — dianggap pengikut, tidak dipantau lagi.`);
+    } else if (!t) {
+      // Transfer yang ditolak karena "dibayar pihak lain" tapi disusul alert trader yang sama = beli lewat
+      // aplikasi (Robinhood/Fomo, kustodial) → pelajari kontrak settlement-nya (dipercaya setelah 2×)
+      const s = pelajariSettlement(a.chain, a.handle, a.ca, Date.now());
+      if (s) {
+        logger.info(`FW: settlement ${s.alamat.slice(0, 10)} (${a.chain}) disusul alert ${a.handle} $${a.symbol}: hit ${s.hit}${s.dipercaya ? " → DIPERCAYA" : ""}`);
+        if (s.dipercaya && s.hit === 2) notify(`🔗 FW: kontrak settlement ${s.alamat.slice(0, 10)}… (${a.chain}) terbukti 2× = jalur beli aplikasi trader. Beli lewat kontrak ini kini diverifikasi.`);
+      }
+    }
+  }
+  const inti = `${a.handle} ${a.arah === "beli" ? "BELI" : "JUAL"} $${a.symbol} (${a.chain ?? "?"}) ${usd(a.sizeUsd)} @MC ${usd(a.mcapUsd)}${a.umurMenit !== null ? `, umur ${a.umurMenit < 120 ? Math.round(a.umurMenit) + " mnt" : (a.umurMenit / 60).toFixed(1) + " jam"}` : ""}${a.kelipatan !== null ? ` (${a.arah === "jual" ? "jual di" : "sejak beli pertama"} ${a.kelipatan}x)` : ""}`;
+
+  if (a.arah === "jual") {
+    // Trader yang kita pantau keluar — kalau kita memegang token itu, beri tahu
+    const open = listOpenPositions();
+    for (const p of open) {
+      const t = getTokenById(p.token_id);
+      if (t && t.address.toLowerCase() === a.ca.toLowerCase()) {
+        kvSet(`kol_jual_${t.id}`, JSON.stringify({ pada: Date.now(), handle: a.handle, kelipatan: a.kelipatan }));
+        notify(`⚠️ ${a.handle} JUAL $${a.symbol} ${usd(a.sizeUsd)}${a.kelipatan !== null ? ` di ${a.kelipatan}x` : ""} — kita memegang posisi #${p.id}. Pertimbangkan keluar.`);
+      }
+    }
+    return `🔴 ${inti}`;
+  }
+
+  // "You'd buy X% above their entry" (panduan copyfomo yang dibagikan user 4 Sep 2026):
+  // rata-rata harga beli semua trader terpantau pada token ini vs harga sekarang. Aturan
+  // panduan: skip bila masuk ≥2× di atas rata-rata entri mereka. Di sini dicatat sebagai
+  // INFO (F dibekukan user) — bahan varian berikutnya & papan sinyal.
+  const entri = getDb()
+    .prepare("SELECT COUNT(DISTINCT handle) AS n, AVG(harga) AS rata FROM kol_alert WHERE ca = ? AND arah = 'beli' AND harga > 0")
+    .get(a.ca) as { n: number; rata: number | null };
+  const hargaKini = a.harga ?? null;
+  const diAtasEntriPct = entri.rata && hargaKini ? (hargaKini / entri.rata - 1) * 100 : null;
+  const catatanEntri = entri.n > 1 && diAtasEntriPct !== null
+    ? ` · ${entri.n} trader terpantau, harga kini ${diAtasEntriPct >= 0 ? "+" : ""}${diAtasEntriPct.toFixed(0)}% dari rata-rata entri mereka${diAtasEntriPct >= 100 ? " ⚠️ ≥2× di atas entri (panduan: skip)" : ""}`
+    : "";
+
+  // Pembelian → antrean call prioritas (bendera CALL_SMART_MONEY, oleh = handle)
+  // catatCallSmartMoney sudah mencatat ke buku sinyal (sumber "fomo-alert") bila antrean masih kosong;
+  // bila call untuk token ini sudah ada, tetap catat sinyal beli tambahan (konvergensi trader)
+  const hasil = await catatCallSmartMoney([a.ca], teks, { oleh: a.handle, sumber: "fomo-alert", jenis: "beli", sizeUsd: a.sizeUsd, mcapUsd: a.mcapUsd });
+  const token = hasil[0] ? getTokenById(hasil[0].tokenId) : undefined;
+  if (token && kvGet(`call_smart_${token.id}`) !== null && hasil.length === 0) catatSinyal({ tokenId: token.id, sumber: "fomo-alert", kekuatan: a.sizeUsd, detail: inti });
+
+  // CA SALAH DARI COPYFOMO (7 Sep 2026): bila pasangan dagangnya token meme lain (BABYBREW/BREW, TEST/Sue,
+  // Fork/FLORK, Stonks/QQQB), copyfomo mencantumkan alamat token KUOTA, bukan token yang dibeli. 224 alert
+  // dalam 5 hari (4,8%) dan 14 posisi paper terlanjur dibuka pada token yang salah — MCAP di alert pun milik
+  // token lain sehingga saringan MCAP bisa terlewati. Dikenali dengan pasti: simbol token di CA = sisi KUOTA
+  // pasangan, sekaligus berbeda dari simbol alert. Alert tetap tersimpan, tapi tidak boleh membuka posisi.
+  if (token && a.pair && a.pair.includes("/")) {
+    const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const [basis, kuota] = a.pair.split("/").map((x) => norm(x.trim()));
+    const simbolToken = norm(token.symbol ?? "");
+    if (kuota && basis && kuota !== basis && simbolToken === kuota && simbolToken !== norm(a.symbol)) {
+      logger.warn(`Alert ${a.handle} ${a.symbol} diabaikan — CA ${a.ca.slice(0, 10)}… ternyata token kuota "${token.symbol}" dari pasangan ${a.pair}, bukan token yang dibeli.`);
+      if (kvGet(`ca_kuota_${a.ca.toLowerCase()}`) === null) {
+        kvSet(`ca_kuota_${a.ca.toLowerCase()}`, String(Date.now()));
+        notify(`⚠️ Alert copyfomo ${a.symbol} (${a.handle}) memakai alamat token kuota "${token.symbol}" dari pasangan ${a.pair} — alamat token yang dibeli tidak ada di pesan. Alert dilewati.`);
+      }
+      return null;
+    }
+  }
+
+  // Checklist perilaku → disimpan di kol_alert, ikut notifikasi, memicu uji varian F2
+  const perilaku = cekPerilaku(a, token);
+  getDb().prepare("UPDATE kol_alert SET perilaku_json = ? WHERE id = ?").run(JSON.stringify(perilaku), alertId);
+  const teksPerilaku = ` · checklist ${perilaku.skor}/6: ${perilaku.catatan.join("; ")}`;
+
+  // TRADER BARU DIUJI TERPISAH (user 5 Sep 2026 13:10: "trader tambahan hari ini sebaiknya ditest dulu,
+  // jangan mengganggu hasil F4 yang sudah bagus"): alert dari trader di luar kv `trader_inti` (29 trader
+  // lama, dicatat sebelum batch alert 5 Sep 12:55 WIB) dibuka sebagai Fb/F4b — aturan persis F/F4,
+  // statistik terpisah (/hasil, /trader), TIDAK ikut kartu sinyal maupun jalur live sampai terbukti.
+  const traderInti = kvGetJson<string[]>("trader_inti", []);
+  const sufiksTrader = traderInti.length > 0 && !traderInti.includes(a.handle.toLowerCase()) ? "b" : "";
+  const kodeF = `F${sufiksTrader}`;
+  const kodeF4 = `F4${sufiksTrader}`;
+  // UJI VARIAN F: pembelian trader terpantau, cukup besar, pada token kecil & muda → posisi paper
+  const u = cfg.uji;
+  if (token && u.aktif && u.alertFomo && u.chains.includes(token.chain as never) && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= u.alertFomoMcapMaksUsd && (a.umurMenit ?? Infinity) <= u.alertFomoUmurMaksJam * 60) {
+    const kunci = `uji_${kodeF}_${token.id}`;
+    if (kvGet(kunci) === null) {
+      const open = listOpenPositions();
+      const bukaF = open.filter((p) => kvGet(`varian_posisi_${p.id}`) === kodeF).length;
+      if (bukaF < u.maksPerVarian && (token.price_usd ?? 0) > 0) {
+        kvSet(kunci, String(Date.now()));
+        const modal = Math.round(hitungUkuranPosisi().usd * 100) / 100;
+        const plan: TradePlan = {
+          capitalUsd: modal,
+          rungs: [{ label: "UJI_F", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
+          slPct: 35, slStrukturalPrice: null,
+          tps: [{ naikPct: 30, jualPorsi: 1 }],
+          trailingPct: null, expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
+          catatan: [`Uji varian ${kodeF} (alert copyfomo): ${inti}. Exit aturan B, time stop 240 mnt.`],
+        };
+        const pos = await bukaPosisiUji(token, plan, kodeF);
+        if (pos) {
+          kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: kodeF, timeStopMenit: 240, minNaikPct: 10 }));
+          notify(`🧪 Uji ${kodeF}${sufiksTrader ? " (trader baru," : " (ikut"} ${a.handle}) $${a.symbol}: posisi #${pos.id} beli market $${modal}. ${inti}\nTP +30% jual semua, SL -35%, time stop 4 jam.`);
+        }
+      }
+    }
+  }
+  // UJI VARIAN F4 (user 4 Sep 2026 15:00, dicerminkan LIVE): sinyal PERSIS F; +43% jual 40%,
+  // +130% jual 30% (=0,5 dari sisa), sisa 30% moonbag TRAILING 35% dari puncak yang baru aktif
+  // setelah kedua TP (lantai BEP+12%). Replay 56 posisi F (24 jam, per $1): F 1,28 · F3 1,77 ·
+  // moonbag trailing 2,02 — 1 dari 5 token F menyentuh 10×, target tetap 4,5× memotongnya.
+  // SARINGAN MASUK F4 (user 4 Sep 15:05 "jelas-jelas rusak kok masih masuk": $CRCL masuk saat trader
+  // sudah jual 1×, 11× sejak beli pertama, turnover 49× → thesis stop 9 dtk kemudian, live rugi gas):
+  // trader belum pernah jual token ini, belum terlambat (< 2,5× sejak beli pertama), turnover 24 jam
+  // < 40× likuiditas (konsisten dengan thesis stop), likuiditas ≥ $10k.
+  const turnoverF4 = token && (token.liquidity_usd ?? 0) > 0 ? (token.vol24h_usd ?? 0) / (token.liquidity_usd ?? 1) : 0;
+  const alasanTolakF4 = !token ? "" : perilaku.distribusi ? "trader sudah jual di token ini" : (a.kelipatan ?? 1) >= 2.5 ? `terlambat ${a.kelipatan}× sejak beli pertama` : turnoverF4 >= 40 ? `turnover ${turnoverF4.toFixed(0)}× likuiditas` : (token.liquidity_usd ?? 0) < 10_000 ? `likuiditas $${Math.round(token.liquidity_usd ?? 0)} < $10k` : "";
+  if (token && u.aktif && u.alertFomoTrailing && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= u.alertFomoMcapMaksUsd && (a.umurMenit ?? Infinity) <= u.alertFomoUmurMaksJam * 60 && alasanTolakF4) {
+    if (kvGet(`uji_F4_tolak_${token.id}`) === null) {
+      kvSet(`uji_F4_tolak_${token.id}`, String(Date.now()));
+      notify(`⚪ F4 lewat $${a.symbol} (ikut ${a.handle}): ${alasanTolakF4}.`);
+    }
+  }
+  if (token && u.aktif && u.alertFomoTrailing && !alasanTolakF4 && cfg.gmgnTrade.chains.includes(token.chain as never) && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= u.alertFomoMcapMaksUsd && (a.umurMenit ?? Infinity) <= u.alertFomoUmurMaksJam * 60) {
+    // Varian FF (sinyal pertama yang datang): jalur alert, hanya trader inti — kalau FW sudah lebih dulu
+    // membuka token ini, alert ini diabaikan oleh bukaPosisiFF (dan sebaliknya). Tidak ditunggu (fire-and-
+    // forget) supaya waktu masuk F4 — pemandu live — tidak bergeser.
+    if (!sufiksTrader) void bukaPosisiFF(token, "alert", a.handle).catch((err) => logger.warn({ err: String(err) }, "FF via alert gagal"));
+    const kunci = `uji_${kodeF4}_${token.id}`;
+    if (kvGet(kunci) === null) {
+      const open = listOpenPositions();
+      const bukaF4 = open.filter((p) => kvGet(`varian_posisi_${p.id}`) === kodeF4).length;
+      if (bukaF4 < u.maksPerVarian && (token.price_usd ?? 0) > 0) {
+        kvSet(kunci, String(Date.now()));
+        const modal = Math.round(hitungUkuranPosisi().usd * 100) / 100;
+        const plan: TradePlan = {
+          capitalUsd: modal,
+          rungs: [{ label: "UJI_F4", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
+          slPct: 35, slStrukturalPrice: null,
+          tps: [{ naikPct: 43, jualPorsi: 0.4 }, { naikPct: 130, jualPorsi: 0.5 }],
+          trailingPct: 35, expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
+          catatan: [`Uji varian F4 (alert copyfomo, moonbag trailing): ${inti}. TP +43%/40%, +130%/30%, sisa trailing 35% dari puncak; SL -35%; time stop 240 mnt.`],
+        };
+        const pos = await bukaPosisiUji(token, plan, kodeF4, undefined, a.harga ?? undefined);
+        if (pos) {
+          kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: kodeF4, timeStopMenit: 240, minNaikPct: 10, trailingSetelahTp: 2 }));
+          notify(`${sufiksTrader ? `🧪 Uji F4b (trader baru, ${a.handle})` : `🎯 Sinyal F4 (ikut ${a.handle})`} $${a.symbol}: posisi paper #${pos.id} $${modal}${sufiksTrader ? " (uji trader baru)" : " sebagai pemandu live"}.\nTP +43% jual 40%, +130% jual 30%, sisa 30% trailing 35% dari puncak; SL -35%, time stop 4 jam.`);
+        }
+      }
+    }
+  }
+  // UJI VARIAN F4S — SOLANA, PAPER SAJA (user 7 Sep 2026 00:00 WIB): saringan & exit PERSIS F4, hanya trader inti
+  // (trader baru → F4Sb). Tidak pernah dicerminkan live (gmgnTrade.chains tidak memuat solana). 3 hari terakhir:
+  // 24 alert trader inti lolos syarat F4 di Solana (13 token) — cukup untuk uji paper.
+  if (token && u.aktif && u.alertFomoSolana && token.chain === "solana" && !alasanTolakF4 && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= u.alertFomoMcapMaksUsd && (a.umurMenit ?? Infinity) <= u.alertFomoUmurMaksJam * 60) {
+    const kodeF4S = `F4S${sufiksTrader}`;
+    const kunci = `uji_${kodeF4S}_${token.id}`;
+    if (kvGet(kunci) === null) {
+      const bukaF4S = listOpenPositions().filter((p) => kvGet(`varian_posisi_${p.id}`) === kodeF4S).length;
+      if (bukaF4S < u.maksPerVarian && (token.price_usd ?? 0) > 0) {
+        kvSet(kunci, String(Date.now()));
+        const modal = Math.round(hitungUkuranPosisi().usd * 100) / 100;
+        const plan: TradePlan = {
+          capitalUsd: modal,
+          rungs: [{ label: "UJI_F4S", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
+          slPct: 35, slStrukturalPrice: null,
+          tps: [{ naikPct: 43, jualPorsi: 0.4 }, { naikPct: 130, jualPorsi: 0.5 }],
+          trailingPct: 35, expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
+          catatan: [`Uji varian ${kodeF4S} (F4 untuk Solana, paper): ${inti}. TP +43%/40%, +130%/30%, sisa trailing 35%; SL -35%; time stop 240 mnt.`],
+        };
+        const pos = await bukaPosisiUji(token, plan, kodeF4S, undefined, a.harga ?? undefined);
+        if (pos) {
+          kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: kodeF4S, timeStopMenit: 240, minNaikPct: 10, trailingSetelahTp: 2 }));
+          notify(`🧪 Uji ${kodeF4S} (Solana, ${sufiksTrader ? "trader baru, " : "ikut "}${a.handle}) ${a.symbol}: posisi paper #${pos.id} ${modal}. Aturan persis F4, paper saja.`);
+        }
+      }
+    }
+  }
+  // UJI VARIAN F5 — KHUSUS BSC (user 5 Sep 2026 13:30: "kita butuh BSC, data BSC busuk semua"): 20 dari 24
+  // alert BSC/12 jam ditolak F karena umur > 48 jam & MCAP > $3 jt — trader yang sama di BSC membeli token
+  // MATANG, bukan yang baru lahir. F5 = saringan F4 (belum jual, < 2,5× sejak beli pertama, turnover < 40×,
+  // liq ≥ $10k) dengan batas umur alertFomoBscUmurMaksJam & MCAP alertFomoBscMcapMaksUsd; exit persis F4.
+  // Paper saja (tidak live); kartu sinyal ikut bila "F5" ada di telegram.varianSinyal. Trader baru → F5b.
+  if (token && u.aktif && u.alertFomoBsc && token.chain === "bsc" && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= u.alertFomoBscMcapMaksUsd && (a.umurMenit ?? Infinity) <= u.alertFomoBscUmurMaksJam * 60 && (a.umurMenit ?? 0) > u.alertFomoUmurMaksJam * 60 || (token && u.aktif && u.alertFomoBsc && token.chain === "bsc" && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? 0) > u.alertFomoMcapMaksUsd && (a.mcapUsd ?? Infinity) <= u.alertFomoBscMcapMaksUsd && (a.umurMenit ?? Infinity) <= u.alertFomoBscUmurMaksJam * 60)) {
+    const kodeF5 = `F5${sufiksTrader}`;
+    const turnoverF5 = (token.liquidity_usd ?? 0) > 0 ? (token.vol24h_usd ?? 0) / (token.liquidity_usd ?? 1) : 0;
+    let launchpadBsc: string | null | undefined; try { launchpadBsc = (JSON.parse(token.gmgn_json ?? "null") as { launchpad?: string | null } | null)?.launchpad; } catch { launchpadBsc = undefined; }
+    const alasanTolakF5 = (launchpadBsc === "" || launchpadBsc === null) && (token.liquidity_usd ?? 0) < cfg.gmgnTrade.bscLiqMinNonLaunchpadUsd ? "bukan token launchpad (four.meme/flap), likuiditas kecil" : perilaku.distribusi ? "trader sudah jual di token ini" : (a.kelipatan ?? 1) >= 2.5 ? `terlambat ${a.kelipatan}× sejak beli pertama` : turnoverF5 >= 40 ? `turnover ${turnoverF5.toFixed(0)}× likuiditas` : (token.liquidity_usd ?? 0) < 10_000 ? `likuiditas $${Math.round(token.liquidity_usd ?? 0)} < $10k` : "";
+    const kunci = `uji_${kodeF5}_${token.id}`;
+    // Varian FF jalur alert untuk BSC (token matang lewat F5, bukan F4) — trader inti saja, tidak ditunggu
+    if (!alasanTolakF5 && !sufiksTrader) void bukaPosisiFF(token, "alert", a.handle).catch((err) => logger.warn({ err: String(err) }, "FF via alert BSC gagal"));
+    if (alasanTolakF5) {
+      if (kvGet(`uji_F5_tolak_${token.id}`) === null) { kvSet(`uji_F5_tolak_${token.id}`, String(Date.now())); notify(`⚪ ${kodeF5} lewat $${a.symbol} (BSC, ikut ${a.handle}): ${alasanTolakF5}.`); }
+    } else if (kvGet(kunci) === null) {
+      const bukaF5 = listOpenPositions().filter((p) => kvGet(`varian_posisi_${p.id}`) === kodeF5).length;
+      if (bukaF5 < u.maksPerVarian && (token.price_usd ?? 0) > 0) {
+        kvSet(kunci, String(Date.now()));
+        const modal = Math.round(hitungUkuranPosisi().usd * 100) / 100;
+        const plan: TradePlan = {
+          capitalUsd: modal,
+          rungs: [{ label: `UJI_${kodeF5}`, tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
+          slPct: 35, slStrukturalPrice: null,
+          tps: [{ naikPct: 43, jualPorsi: 0.4 }, { naikPct: 130, jualPorsi: 0.5 }],
+          trailingPct: 35, expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
+          catatan: [`Uji varian ${kodeF5} (alert copyfomo BSC, token matang: umur ${Math.round((a.umurMenit ?? 0) / 60)} jam, MC $${Math.round((a.mcapUsd ?? 0) / 1e6 * 10) / 10} jt): ${inti}. TP +43%/40%, +130%/30%, sisa trailing 35%; SL -35%; time stop 720 mnt.`],
+        };
+        const pos = await bukaPosisiUji(token, plan, kodeF5, undefined, a.harga ?? undefined);
+        if (pos) {
+          kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: kodeF5, timeStopMenit: 720, minNaikPct: 10, trailingSetelahTp: 2 }));
+          notify(`🎯 Sinyal ${kodeF5} BSC (ikut ${a.handle}) $${a.symbol}: posisi paper #${pos.id} $${modal}. Token matang umur ${Math.round((a.umurMenit ?? 0) / 60)} jam, MC $${Math.round((a.mcapUsd ?? 0) / 1e6 * 10) / 10} jt.
+TP +43% jual 40%, +130% jual 30%, sisa trailing 35%; SL -35%; time stop 12 jam.`);
+        }
+      }
+    }
+  }
+
+  // KONFLUENSI (kerangka "cari runner lebih awal lewat smart money" + bot konfluensi yang
+  // dibagikan user 4 Sep 2026 04:50): berapa trader terpantau membeli, secepat apa, MC saat
+  // pertama menyala vs kini, apa yang pernah mereka tangkap, berapa yang sudah jual → alert
+  // 🧲 dan uji varian N ("sinyal terkuat": ≥2 trader bagus masuk bersamaan, entry masih awal,
+  // token sehat, entry kecil, exit sesuai rencana).
+  if (token) {
+    const jendela = Date.now() - 2 * 3600e3;
+    const pembeli = getDb().prepare("SELECT handle, MIN(pada) AS pertama, MIN(mcap_usd) AS mcapAwal, SUM(size_usd) AS usd FROM kol_alert WHERE ca = ? AND arah = 'beli' AND pada > ? GROUP BY handle ORDER BY pertama").all(a.ca, jendela) as Array<{ handle: string; pertama: number; mcapAwal: number | null; usd: number | null }>;
+    if (pembeli.length >= 2) {
+      const sudahJual = (getDb().prepare("SELECT COUNT(DISTINCT handle) AS n FROM kol_alert WHERE ca = ? AND arah = 'jual' AND pada > ?").get(a.ca, jendela) as { n: number }).n;
+      const menitRentang = Math.round((Date.now() - pembeli[0]!.pertama) / 60e3);
+      const mcapPertama = pembeli[0]!.mcapAwal ?? null;
+      const rekam = pembeli.map((p) => {
+        const j = getDb().prepare("SELECT COUNT(*) AS n, MAX(kelipatan) AS terbaik, AVG(kelipatan) AS rata FROM kol_alert WHERE handle = ? AND arah = 'jual' AND kelipatan IS NOT NULL").get(p.handle) as { n: number; terbaik: number | null; rata: number | null };
+        const tier = tierHandle(p.handle);
+        return `${p.handle}${tier === "core" ? "★" : tier === "experimental" ? "☆" : ""} $${Math.round(p.usd ?? 0)}${j.n ? ` (jual ${j.n}×, terbaik ${j.terbaik?.toFixed(1)}x, rata ${j.rata?.toFixed(1)}x)` : ""}`;
+      });
+      const kunciK = `konfluensi_${a.ca.toLowerCase()}`;
+      const belumDikirim = Date.now() - Number(kvGet(kunciK) ?? 0) > 2 * 3600e3 || Number(kvGet(kunciK + "_n") ?? 0) < pembeli.length;
+      if (belumDikirim) {
+        kvSet(kunciK, String(Date.now())); kvSet(kunciK + "_n", String(pembeli.length));
+        notify(`🧲 KONFLUENSI $${a.symbol} (${a.chain ?? "?"}): ${pembeli.length} trader terpantau beli dalam ${menitRentang} mnt · MC saat pertama ${usd(mcapPertama)} → kini ${usd(a.mcapUsd)} · sudah jual: ${sudahJual}${diAtasEntriPct !== null ? ` · harga kini ${diAtasEntriPct >= 0 ? "+" : ""}${diAtasEntriPct.toFixed(0)}% dari rata-rata entri` : ""}\n${rekam.join("\n")}\n\`${a.ca}\``);
+        catatSinyal({ tokenId: token.id, sumber: "fomo-konfluensi", kekuatan: pembeli.length, detail: `${pembeli.length} trader dalam ${menitRentang} mnt, sudah jual ${sudahJual}, MC ${usd(mcapPertama)}→${usd(a.mcapUsd)}` });
+      }
+    }
+  }
+
+  logger.info(`Alert copyfomo: ${inti}${catatanEntri}${teksPerilaku}`);
+  return `🟢 ${inti}${catatanEntri}${teksPerilaku}`;
+}
+
+// Ringkasan riset: siapa masuk apa (untuk dashboard/Telegram nanti)
+export function ringkasAlertFomo(jam = 24): Array<{ handle: string; beli: number; jual: number; volUsd: number }> {
+  return getDb()
+    .prepare(
+      `SELECT handle, SUM(arah='beli') AS beli, SUM(arah='jual') AS jual, SUM(COALESCE(size_usd,0)) AS volUsd
+       FROM kol_alert WHERE pada > ? GROUP BY handle ORDER BY volUsd DESC`,
+    )
+    .all(Date.now() - jam * 3600e3) as Array<{ handle: string; beli: number; jual: number; volUsd: number }>;
+}

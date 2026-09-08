@@ -1,0 +1,1387 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meme Coin Hunter</title>
+<style>
+  :root {
+    --bg: #080a0f;
+    --bg-soft: #0d1017;
+    --panel: #12161f;
+    --panel-hi: #171c27;
+    --line: #1f2531;
+    --line-hi: #2a3242;
+    --text: #e8edf5;
+    --dim: #7d8797;
+    --faint: #565f6e;
+    --green: #22c98a;
+    --green-dim: rgba(34,201,138,.13);
+    --red: #ff5f6d;
+    --red-dim: rgba(255,95,109,.13);
+    --amber: #f5b544;
+    --amber-dim: rgba(245,181,68,.13);
+    --blue: #4d9fff;
+    --blue-dim: rgba(77,159,255,.13);
+    --violet: #9d7bff;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  ::selection { background: var(--blue); color: #fff; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--line-hi); border-radius: 99px; border: 2px solid var(--bg); }
+  ::-webkit-scrollbar-thumb:hover { background: #38425a; }
+
+  body {
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(77,159,255,.06), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(157,123,255,.05), transparent 55%),
+      var(--bg);
+    background-attachment: fixed;
+    color: var(--text);
+    font: 14px/1.55 ui-sans-serif, system-ui, "Segoe UI", Inter, sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    display: flex; min-height: 100vh;
+  }
+
+  /* ---------- Sidebar ---------- */
+  aside {
+    width: 232px; flex-shrink: 0; padding: 22px 14px;
+    border-right: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(18,22,31,.9), rgba(8,10,15,.6));
+    position: sticky; top: 0; height: 100vh;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .brand { display:flex; align-items:center; gap:10px; padding: 0 10px 20px; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 10px; display:grid; place-items:center; font-size:17px;
+    background: linear-gradient(135deg, var(--blue), var(--violet));
+    box-shadow: 0 4px 14px -4px rgba(77,159,255,.6);
+  }
+  .brand-txt { min-width: 0; }
+  .brand-txt b { display:block; font-size: 14px; letter-spacing:-.2px; white-space: nowrap; }
+  .brand-txt span { display:block; font-size: 11px; color: var(--faint); white-space: nowrap; }
+
+  nav { display:flex; flex-direction: column; gap: 2px; }
+  nav button {
+    display:flex; align-items:center; gap:11px; width:100%; text-align:left;
+    background: none; border: none; color: var(--dim);
+    padding: 9px 12px; border-radius: 10px; cursor: pointer;
+    font-size: 13.5px; font-family: inherit; font-weight: 500;
+    transition: background .15s, color .15s;
+  }
+  nav button .ico { font-size: 15px; width: 18px; text-align:center; }
+  nav button:hover { background: var(--panel); color: var(--text); }
+  nav button.active { background: var(--blue-dim); color: #cfe4ff; box-shadow: inset 0 0 0 1px rgba(77,159,255,.22); }
+
+  .side-foot { margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--line); display:grid; gap:8px; }
+  .badge {
+    display:inline-flex; align-items:center; gap:6px;
+    font-size: 11.5px; padding: 5px 10px; border-radius: 8px;
+    border: 1px solid var(--line); color: var(--dim); background: var(--panel);
+    white-space: nowrap;
+  }
+  .dot { width:7px; height:7px; border-radius:99px; background: var(--green); box-shadow:0 0 8px var(--green); flex-shrink:0; }
+
+  /* ---------- Main ---------- */
+  main { flex: 1; padding: 26px 30px 60px; max-width: 1400px; min-width: 0; }
+  h2 {
+    font-size: 14.5px; font-weight: 650; letter-spacing:-.1px;
+    margin: 26px 0 12px; display:flex; align-items:center; gap:10px; flex-wrap: wrap;
+  }
+  section > h2:first-child { margin-top: 0; }
+  h2 .muted { font-weight: 400; }
+  .muted { color: var(--dim); font-size: 12.5px; line-height:1.5; }
+  .dim { color: var(--faint); }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+
+  /* ---------- Cards ---------- */
+  .cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 12px; margin-bottom: 4px; }
+  .card {
+    background: linear-gradient(160deg, var(--panel-hi), var(--panel));
+    border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 15px 16px; box-shadow: var(--shadow);
+    transition: border-color .15s, transform .15s;
+  }
+  .card:hover { border-color: var(--line-hi); }
+  .card .k { color: var(--dim); font-size: 11.5px; font-weight: 500; letter-spacing:.2px; }
+  .card .v { font-size: 21px; font-weight: 660; margin-top: 5px; letter-spacing:-.5px; }
+
+  /* ---------- Tables ---------- */
+  .table-wrap {
+    overflow-x: auto; border-radius: var(--radius);
+    border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow);
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 14px; white-space: nowrap; font-size: 13px; }
+  th {
+    color: var(--dim); font-weight: 600; font-size: 11px; letter-spacing:.5px; text-transform: uppercase;
+    background: var(--bg-soft); border-bottom: 1px solid var(--line); position: sticky; top: 0;
+    user-select: none;
+  }
+  th[style*="cursor"]:hover { color: var(--text); }
+  td { border-bottom: 1px solid rgba(31,37,49,.6); }
+  tbody tr:last-child td, tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.018); }
+
+  /* ---------- Pills ---------- */
+  .tag {
+    display:inline-flex; align-items:center;
+    font-size: 10.5px; font-weight: 600; letter-spacing:.4px;
+    padding: 3px 9px; border-radius: 6px;
+    border: 1px solid var(--line-hi); color: var(--dim); background: var(--bg-soft);
+  }
+  .tag.PROPOSED { color: var(--blue); border-color: rgba(77,159,255,.35); background: var(--blue-dim); }
+  .tag.WATCHING { color: var(--amber); border-color: rgba(245,181,68,.3); background: var(--amber-dim); }
+  .tag.NEW { color: #b6c2d4; }
+  .tag.REJECTED, .tag.IGNORED { color: var(--faint); }
+  .tag.RUGGED { color: var(--red); border-color: rgba(255,95,109,.35); background: var(--red-dim); }
+
+  /* ---------- Controls ---------- */
+  input, select, textarea {
+    background: var(--bg-soft); color: var(--text);
+    border: 1px solid var(--line); border-radius: 9px;
+    padding: 8px 11px; font-size: 13px; font-family: inherit;
+    transition: border-color .15s, box-shadow .15s; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-dim); }
+  input::placeholder { color: var(--faint); }
+  button.act {
+    background: linear-gradient(180deg, #5aa8ff, #3b8ef0); color: #fff;
+    border: none; border-radius: 9px; padding: 8px 15px;
+    cursor: pointer; font-size: 12.5px; font-weight: 600; font-family: inherit;
+    box-shadow: 0 2px 10px -3px rgba(77,159,255,.65); transition: filter .15s, transform .1s;
+  }
+  button.act:hover { filter: brightness(1.1); }
+  button.act:active { transform: translateY(1px); }
+
+  /* Wadah chip pakai flex-gap (bukan margin) supaya tidak ada sisa lebar di ujung */
+  #kategoriList, #narasiList { display: flex; flex-wrap: wrap; gap: 6px; }
+  .narasi-chip {
+    display:inline-flex; align-items:center;
+    padding: 5px 11px;
+    border:1px solid var(--line-hi); border-radius: 99px; font-size:12px;
+    background: var(--panel); transition: border-color .15s;
+    /* Pengaman: nama token spam sepanjang apa pun tidak boleh merusak layout */
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  /* Sel tabel juga dibatasi supaya nama panjang tidak melebarkan tabel tak terkendali */
+  td { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+  .narasi-chip:hover { border-color: var(--blue); }
+
+  #setelan textarea {
+    width: 100%; height: 460px; border-radius: var(--radius);
+    padding: 14px; font: 12.5px/1.6 ui-monospace, Consolas, monospace;
+  }
+  .hidden { display: none; }
+  a { color: var(--blue); }
+
+  @media (max-width: 900px) {
+    body { flex-direction: column; }
+    aside { width:100%; height:auto; position:static; flex-direction:row; align-items:center; padding:10px 12px; overflow-x:auto; gap:12px; }
+    .brand { padding: 0 6px 0 0; flex-shrink: 0; }
+    .brand-txt { display: none; }
+    nav { flex-shrink: 0; }
+    nav { flex-direction: row; }
+    nav button .ico { display:none; }
+    .side-foot { margin: 0 0 0 auto; border:none; padding:0; grid-auto-flow: column; }
+    main { padding: 18px 14px 40px; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand">
+    <div class="brand-mark">🐾</div>
+    <div class="brand-txt"><b>Meme Coin Hunter</b><span>screening &amp; paper trading</span></div>
+  </div>
+  <nav>
+    <button data-tab="beranda" class="active"><span class="ico">◈</span> Beranda</button>
+    <button data-tab="posisi"><span class="ico">▤</span> Posisi</button>
+    <button data-tab="wallet"><span class="ico">🐋</span> Wallet</button>
+    <button data-tab="sinyal"><span class="ico">⚡</span> Sinyal</button>
+    <button data-tab="periksa"><span class="ico">🔬</span> Periksa</button>
+    <button data-tab="guru"><span class="ico">🎓</span> Guru</button>
+    <button data-tab="riwayat"><span class="ico">📊</span> Riwayat</button>
+    <button data-tab="setelan"><span class="ico">⚙</span> Setelan</button>
+  </nav>
+  <div class="side-foot">
+    <span class="badge" id="modeBadge">—</span>
+    <span class="badge" id="pauseBadge"><span class="dot"></span>—</span>
+  </div>
+</aside>
+<main>
+  <section id="beranda">
+    <div class="cards" id="cards"></div>
+    <div id="panelBiaya" style="margin-bottom:20px"></div>
+    <h2>🤖 Dewan AI <span class="muted">(tiap model ditanya terpisah soal token kandidat: “layak dibeli sekarang di harga ini?” — sinyal cuma dikirim kalau cukup banyak yang setuju)</span>
+      <button class="act" id="btnUjiDewan" style="margin-left:8px">Uji sekarang</button>
+      <span id="dewanMsg" class="muted"></span>
+    </h2>
+    <div id="panelDewan" style="margin-bottom:20px"></div>
+    <h2>🎯 Persona berburu <span class="muted">(mengubah bobot penilaian, syarat wajib, dan gaya entry)</span></h2>
+    <div id="personaBox" style="margin-bottom:18px"></div>
+    <h2>🔥 Meta kategori sekarang <span class="muted">(dihitung dari token yang ramai 24 jam terakhir — makin panas, makin dapat boost)</span></h2>
+    <div id="kategoriList" style="margin-bottom:12px"></div>
+    <h2 style="margin-top:4px">🗝️ Narasi kata kunci <span class="muted">(HANYA dari coin yang benar-benar terbang, atau tambahan Anda 📌)</span></h2>
+    <div id="narasiList" style="margin-bottom:8px"></div>
+    <div style="display:flex; gap:8px; margin-bottom:20px">
+      <input id="narasiInput" placeholder="tambah narasi manual, mis. pons / ai / tokoh viral">
+      <button class="act" id="btnNarasi">Tambah</button>
+    </div>
+    <h2>📡 Hasil screening terbaru
+      <button class="act" id="btnTesPosisi" style="margin-left:10px">🧪 Tes ambil posisi (paper)</button>
+      <span id="tesMsg" class="muted"></span>
+    </h2>
+    <p class="muted" style="margin-bottom:8px">Ini SEMUA token yang terpantau — bukan semua layak beli. Yang layak = status PROPOSED (jadi sinyal). WATCHING = skor belum cukup, terus dipantau. REJECTED = kena aturan risiko. Klik judul kolom untuk mengurutkan ▲▼.</p>
+    <div id="chainFilter" style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap"></div>
+    <div class="table-wrap"><table id="tokenTable"></table></div>
+  </section>
+
+  <section id="posisi" class="hidden">
+    <h2>Posisi terbuka</h2>
+    <div class="table-wrap"><table id="openTable"></table></div>
+    <h2>Posisi ditutup (terakhir)</h2>
+    <div class="table-wrap"><table id="closedTable"></table></div>
+  </section>
+
+  <section id="wallet" class="hidden">
+    <h2>🐋 Wallet pantauan <span class="muted">(whale/KOL winrate tinggi yang suka hold — kalau mereka ikut pegang, token dapat +12 skor; kalau mereka buang, Anda diberi tahu)</span></h2>
+    <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap">
+      <select id="wwChain"><option value="solana">SOL</option><option value="bsc">BNB</option><option value="base">BASE</option></select>
+      <input id="wwAddr" placeholder="alamat wallet (dari GMGN/Fomo)" style="min-width:320px">
+      <input id="wwLabel" placeholder="nama/label (mis. afeng)" style="width:140px">
+      <button class="act" id="btnWwTambah">Tambah</button>
+      <span id="wwMsg" class="muted"></span>
+    </div>
+    <div class="table-wrap"><table id="wwTable"></table></div>
+    <h2 style="margin-top:20px">🔍 Kandidat hasil riset otomatis
+      <button class="act" id="btnScout" style="margin-left:10px">Riset sekarang</button>
+      <span id="scoutMsg" class="muted"></span>
+    </h2>
+    <p class="muted">Tiap jam bot membedah top trader dari token yang terbang ≥150% dalam 24 jam, mengecek riwayat 30 hari tiap wallet (winrate, PnL, frekuensi tx), membuang yang bot/winrate rendah, lalu menaruh sisanya di sini. Klik Aktifkan untuk mulai mengikuti.</p>
+    <div class="table-wrap"><table id="wwKandidat"></table></div>
+    <h2 style="margin-top:20px">💡 Saran dari rekam jejak bot <span class="muted">(wallet yang sering hadir sejak awal di token pemenang)</span></h2>
+    <div class="table-wrap"><table id="wwSaran"></table></div>
+    <p class="muted" style="margin-top:10px">Cara riset: buka token pemenang di GMGN → tab Top Traders → cari wallet dengan winrate tinggi, PnL positif, dan BUKAN bot (transaksi ratusan per hari = bot scalp). Tombol "Periksa" menarik statistik 30 hari dari GMGN dan mengklasifikasikan otomatis: HOLDER (hold ≥1 hari), FLIPPER (jual &lt;4 jam — bot akan TP cepat +30% kalau ikut dia), BOT (terlalu sering transaksi — jangan diikuti).</p>
+  </section>
+
+  <section id="sinyal" class="hidden">
+    <h2>Proposal / sinyal</h2>
+    <div id="proposalList"></div>
+  </section>
+
+  <section id="periksa" class="hidden">
+    <h2>🔬 Periksa token</h2>
+    <p class="muted" style="margin-bottom:12px">Tempel contract address untuk dibedah lengkap: skor, checklist, keamanan, kualitas holder, KOL &amp; smart money, biaya, dan analisa teknikal. Chain terdeteksi otomatis. Gunakan juga untuk <b>meneliti token yang di-call influencer</b> — isi catatan agar tersimpan sebagai bahan belajar.</p>
+    <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap">
+      <input id="pkAddr" placeholder="contract address (0x… atau alamat Solana)" style="min-width:340px;flex:1">
+      <select id="pkChain">
+        <option value="">Deteksi otomatis</option>
+        <option value="solana">SOL</option><option value="bsc">BNB</option>
+        <option value="base">BASE</option><option value="robinhood">RH</option>
+      </select>
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap">
+      <input id="pkCatatan" placeholder="catatan (mis. 'dari @caller, dia profit 100x')" style="min-width:340px;flex:1">
+      <button class="act" id="btnPeriksa">🔬 Periksa</button>
+      <span id="pkMsg" class="muted"></span>
+    </div>
+    <div id="pkHasil"></div>
+  </section>
+
+  <section id="guru" class="hidden">
+    <h2>🎓 Guru <span class="muted">— bot belajar dari contract yang di-call influencer dan TERBUKTI profit</span></h2>
+    <p class="muted" style="margin-bottom:12px">
+      Tempel contract address pemenang nyata (boleh banyak sekaligus, satu per baris). Bot merekonstruksi
+      <b>kondisi token SEBELUM dia terbang</b> — MCAP di titik lepas landas, umurnya saat itu, struktur bundle/sniper,
+      dan siapa yang beli lebih dulu. Dari situ dicari <b>polanya</b>, dan yang paling berharga:
+      <b>wallet yang muncul di beberapa pemenang sekaligus</b> — itu kemungkinan besar wallet si influencer.
+    </p>
+    <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap; align-items:flex-start">
+      <textarea id="grTeks" rows="3" placeholder="tempel contract address di sini, satu per baris" style="min-width:360px;flex:1;font-family:inherit"></textarea>
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap">
+      <input id="grCaller" placeholder="nama caller / influencer (opsional)" style="min-width:220px">
+      <button class="act" id="btnGrTambah">+ Tambah</button>
+      <button class="act" id="btnGrAnalisa" style="background:var(--amber);color:#1a1200">⚙ Analisa antrean</button>
+      <span id="grMsg" class="muted"></span>
+    </div>
+    <div id="grPola" style="margin-bottom:18px"></div>
+    <div id="grDaftar"></div>
+  </section>
+
+  <section id="riwayat" class="hidden">
+    <div class="cards" id="statsCards"></div>
+    <p class="muted">Statistik dihitung dari SEMUA posisi yang sudah ditutup, termasuk rug — jujur, tanpa disaring.</p>
+    <h2>🧪 Backtest <button class="act" id="btnBacktest" style="margin-left:10px">Jalankan backtest</button> <span id="btMsg" class="muted"></span></h2>
+    <p class="muted">Menguji strategi (entry support, offset 1 level, SL/TP, progresi modal) pada candle 5 menit ±3 hari terakhir. Hanya sisi teknikal — data holder tidak punya riwayat.</p>
+    <div id="btHasil"></div>
+  </section>
+
+  <section id="setelan" class="hidden">
+    <h2>Setelan (config.json)</h2>
+    <p class="muted">Ubah nilai lalu klik Simpan. Nilai tidak valid akan ditolak. Bot langsung memakai setelan baru tanpa restart.</p>
+    <textarea id="cfgArea"></textarea>
+    <div style="margin-top:10px; display:flex; gap:8px; align-items:center">
+      <button class="act" id="btnSimpan">💾 Simpan</button>
+      <span id="cfgMsg" class="muted"></span>
+    </div>
+  </section>
+</main>
+<script>
+// Semua data dari API dirender lewat DOM API (textContent) — aman dari nama token berisi HTML jahat.
+const $$ = (s) => document.querySelector(s);
+
+function el(tag, attrs, ...children) {
+  const e = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else e.setAttribute(k, v);
+  }
+  for (const c of children.flat(9)) {
+    if (c === null || c === undefined) continue;
+    e.append(c instanceof Node ? c : String(c));
+  }
+  return e;
+}
+function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
+
+const fmtUsd = (n, d=0) => {
+  if (n == null) return "-";
+  const v = Number(n);
+  return (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("id-ID", {maximumFractionDigits:d});
+};
+const fmtPrice = (p) => {
+  if (p==null || p<=0) return "-";
+  if (p>=1) return "$"+p.toLocaleString("id-ID",{maximumFractionDigits:4});
+  const m = p.toFixed(20).match(/^0\.(0*)([1-9]\d{0,3})/);
+  if (m && m[1].length>=3) return "$0,0(" + m[1].length + ")" + m[2];
+  return "$"+p.toPrecision(4).replace(".",",");
+};
+const umur = (ts) => {
+  if (!ts) return "-";
+  const j = (Date.now()-ts)/3600000;
+  return j<1 ? Math.round(j*60)+" mnt" : j<48 ? j.toFixed(1)+" jam" : (j/24).toFixed(1)+" hari";
+};
+const waktu = (ts) => ts ? new Date(ts).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}) : "-";
+const CHAIN = {solana:"SOL", bsc:"BNB", base:"BASE", robinhood:"RH"};
+const gmgnUrl = (chain, addr) => "https://gmgn.ai/" + ({solana:"sol",bsc:"bsc",base:"base",robinhood:"robinhood"}[chain] ?? chain) + "/token/" + addr;
+const caShort = (a) => a ? a.slice(0,4) + "…" + a.slice(-4) : "-";
+
+// Sel token: nama jadi link ke chart GMGN
+function tokenLink(chain, addr, symbol) {
+  const a = el("a", {href: gmgnUrl(chain, addr), target:"_blank", rel:"noopener", style:"color:var(--blue);text-decoration:none;font-weight:600"}, symbol ?? "?");
+  return a;
+}
+// Sel CA: alamat pendek + tombol salin
+function caCell(addr) {
+  if (!addr) return "-";
+  const btn = el("button", {style:"background:none;border:1px solid var(--line);color:var(--dim);border-radius:6px;cursor:pointer;font-size:11px;padding:1px 7px", title:"Salin CA"}, caShort(addr));
+  btn.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(addr); btn.textContent = "✓ tersalin"; }
+    catch { btn.textContent = addr; }
+    setTimeout(() => { btn.textContent = caShort(addr); }, 1500);
+  });
+  return btn;
+}
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active");
+  document.querySelectorAll("main > section").forEach(s=>s.classList.add("hidden"));
+  $$("#"+b.dataset.tab).classList.remove("hidden");
+  muat();
+});
+
+async function api(p, opts) { const r = await fetch("/api/"+p, opts); return r.json(); }
+
+function card(k, vNode) {
+  return el("div", {class:"card"}, el("div", {class:"k"}, k), el("div", {class:"v"}, vNode));
+}
+function tRow(cells, header=false) {
+  return el("tr", null, cells.map(c => el(header?"th":"td", null, c)));
+}
+
+async function muatBeranda() {
+  const r = await api("ringkasan");
+  $$("#modeBadge").textContent = (r.mode.modeTrading==="PAPER"?"🧪 SIMULASI":"💰 UANG ASLI") + " · " + r.mode.modeEksekusi;
+  const pb = clear($$("#pauseBadge"));
+  const dot = el("span", {class:"dot"});
+  if (r.screeningJeda) dot.style.cssText = "width:7px;height:7px;border-radius:99px;background:var(--amber);box-shadow:0 0 8px var(--amber);flex-shrink:0";
+  pb.append(dot, r.screeningJeda ? "screening dijeda" : "screening aktif");
+  const d = r.dompet, pr = r.progresi;
+  const modal0 = 1000; // saldo awal simulasi, untuk warna PnL total
+  const pnlTotal = d.totalEquityUsd - modal0;
+  clear($$("#cards")).append(
+    card("Kas tersedia", fmtUsd(d.cashUsd,2)),
+    card("Brankas 🔒", fmtUsd(d.vaultUsd,2)),
+    card("Nilai posisi", fmtUsd(d.nilaiPosisiUsd,2)),
+    card("Total ekuitas", el("span", null, fmtUsd(d.totalEquityUsd,2), " ",
+      el("span", {class: pnlTotal>=0?"pos":"neg", style:"font-size:12px;font-weight:500"},
+        (pnlTotal>=0?"+":"")+fmtUsd(pnlTotal,2)))),
+    card("Posisi terbuka", String(d.posisiTerbuka)),
+    card("Ukuran posisi 🎯", el("span", null, fmtUsd(r.sizing.usd, 2),
+      el("span", {class:"dim", style:"font-size:12px;font-weight:500"}, " risiko " + r.sizing.risikoPctModal + "%"))),
+  );
+
+  // Panel biaya & risiko — kejujuran yang wajib terlihat
+  const bc = r.biayaContoh, sz = r.sizing;
+  const panel = clear($$("#panelBiaya"));
+  const baris = (label, isi, warna) =>
+    el("div", {style:"display:flex;justify-content:space-between;gap:12px;padding:4px 0"},
+      el("span", {class:"muted"}, label), el("b", warna ? {class:warna} : null, isi));
+  panel.append(
+    el("div", {class:"card"},
+      el("div", {style:"font-weight:650;margin-bottom:8px"}, "💸 Biaya eksekusi (posisi " + fmtUsd(sz.usd,2) + ", pool $30rb)"),
+      baris("Biaya pulang-pergi", bc.biayaPct + "%", bc.biayaPct > 10 ? "neg" : ""),
+      baris("Harus naik untuk balik modal", "+" + bc.breakevenPct + "%", "neg"),
+      el("div", {class:"dim", style:"font-size:11px;margin-top:6px;line-height:1.5"},
+        "Biaya tetap (priority fee + tip) bisa ditekan drastis di setelan bot Anda — riset menunjukkan default bot 100–500× harga jaringan sesungguhnya."),
+    ),
+    el("div", {class:"card"},
+      el("div", {style:"font-weight:650;margin-bottom:8px"}, "⚖️ Risiko"),
+      baris("Modal kerja", fmtUsd(sz.modalKerjaUsd)),
+      baris("Risiko per trade", fmtUsd(sz.risikoUsd,2) + " (" + sz.risikoPctModal + "%)"),
+      baris("Maks posisi terbuka", String(sz.maxPosisiTerbuka)),
+      el("div", {class:"dim", style:"font-size:11px;margin-top:6px;line-height:1.5"},
+        "⚠️ " + sz.kalahBeruntunUntukMinus50 + " kekalahan beruntun = modal berkurang separuh. Ini konsekuensi risiko " + sz.risikoPctModal + "%/trade yang Anda pilih."),
+    ),
+  );
+  panel.style.display = "grid";
+  panel.style.gridTemplateColumns = "repeat(auto-fit, minmax(280px, 1fr))";
+  panel.style.gap = "12px";
+
+  // --- Dewan AI ---
+  await muatDewan();
+
+  // --- Persona ---
+  const pr2 = await api("persona");
+  const pbox = clear($$("#personaBox"));
+  const EMO = {SEIMBANG:"⚖️", PEMBURU_ROKET:"🚀", PEMBURU_META:"🧬", PENGINTAI_WHALE:"🐋", RH_FOMO:"📡"};
+  pr2.daftar.forEach(p => {
+    const aktif = p.id === pr2.aktif;
+    const syaratTxt = Object.entries(p.syarat ?? {}).map(([k,v]) => `${k}: ${v}`).join(", ");
+    const kartu = el("div", {class:"card", style:"cursor:pointer;border-color:" + (aktif ? "var(--blue)" : "var(--line)") + (aktif ? ";box-shadow:0 0 0 1px var(--blue)" : "")},
+      el("div", null, el("b", null, (EMO[p.id] ?? "") + " " + p.nama), aktif ? el("span", {class:"tag", style:"margin-left:8px;color:var(--blue)"}, "AKTIF") : ""),
+      el("div", {class:"muted", style:"margin-top:5px;font-size:12px"}, p.penjelasan),
+      syaratTxt ? el("div", {class:"dim", style:"margin-top:5px;font-size:11px"}, "Syarat wajib: " + syaratTxt) : "",
+    );
+    kartu.addEventListener("click", async () => {
+      if (aktif) return;
+      await api("persona", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({id:p.id})});
+      muatBeranda();
+    });
+    pbox.append(kartu);
+  });
+  pbox.style.display = "grid";
+  pbox.style.gridTemplateColumns = "repeat(auto-fit, minmax(240px, 1fr))";
+  pbox.style.gap = "10px";
+
+  const nr = await api("narasi");
+  const kl = clear($$("#kategoriList"));
+  const KATEGORI_EMOJI = {dog:"🐶",cat:"🐱",frog:"🐸",ai:"🤖",rwa:"🏦",politik:"🗳️","hewan-lain":"🐘",makanan:"🍔","budaya-net":"💀",anime:"🌸"};
+  (nr.kategori ?? []).forEach(k => {
+    const style = k.panas >= 60 ? "border-color:var(--red);" : k.panas >= 30 ? "border-color:var(--amber);" : "opacity:.55;";
+    const contoh = k.contoh.length ? " · " + k.contoh.join(", ") : "";
+    kl.append(el("span", {class:"narasi-chip", style, title:"Volume 1 jam: " + fmtUsd(k.volume1hUsd)},
+      (KATEGORI_EMOJI[k.kategori] ?? "✨") + " " + k.kategori + " " + k.panas + "° (" + k.jumlahToken + " token" + contoh + ")"));
+  });
+  const nl = clear($$("#narasiList"));
+  const kk = nr.kataKunci ?? [];
+  if (kk.length === 0) nl.append(el("span", {class:"muted"}, "belum ada — muncul otomatis saat ada coin naik ≥300% (seperti PONS), atau tambahkan sendiri di bawah"));
+  else kk.sort((a,b)=>b.heat-a.heat).forEach(n => {
+    // Chip menjawab: tema apa, berapa coin memakainya, dan apa yang memicunya.
+    // Jumlah coin itu yang bikin sesuatu jadi "narasi" — kalau cuma 1, itu nama token.
+    const asal = n.manual ? "ditambahkan manual" : (n.source ?? "—");
+    const jml = n.jumlahToken ?? 0;
+    const chip = el("span", {class:"narasi-chip",
+      title: (n.manual ? "Ditambahkan manual" : "Pemicu: " + asal) + " · " + jml + " coin memakai tema ini"},
+      el("b", {}, n.keyword),
+      n.manual ? " 📌" : "",
+      el("span", {class:"dim", style:"margin-left:5px"}, jml >= 3 ? jml + " coin" : "jarang dipakai"));
+    const x = el("button", {title:"Hapus narasi ini",
+      style:"margin-left:6px;background:none;border:none;color:var(--dim);cursor:pointer;font-size:13px;padding:0 2px"}, "✕");
+    x.addEventListener("click", async () => {
+      x.textContent = "…";
+      await fetch("/api/narasi/" + encodeURIComponent(n.keyword), {method:"DELETE"});
+      muatBeranda();
+    });
+    chip.append(x);
+    nl.append(chip);
+  });
+
+  toksCache = await api("tokens");
+  renderChainFilter();
+  renderTokenTable();
+}
+
+// ---- Tabel screening: filter chain + sort per kolom ----
+let toksCache = [];
+let tokChain = "semua";
+let sembunyikanTolak = false;
+let tokSortKey = null;  // null = urutan prioritas (skor dulu)
+let tokSortDir = -1;
+
+const TOK_COLS = [
+  {label:"Token", key:"symbol", str:true},
+  {label:"CA", key:null},
+  {label:"Chain", key:"chain", str:true},
+  {label:"Skor", key:"lastScore"},
+  {label:"Harga", key:"priceUsd"},
+  {label:"MCAP", key:"mcapUsd"},
+  {label:"Likuiditas", key:"liquidityUsd"},
+  {label:"Vol 1j", key:"vol1hUsd"},
+  {label:"Holder", key:"holderCount"},
+  {label:"Umur", key:"pairCreatedAt"},
+  {label:"Status", key:"status", str:true},
+  {label:"Keterangan", key:null},
+];
+
+function renderChainFilter() {
+  const box = clear($$("#chainFilter"));
+  const opsi = [["semua","🌐 Semua"],["solana","SOL"],["bsc","BNB"],["base","BASE"],["robinhood","RH"],["lowcap","💎 Low Cap"]];
+  const isLowCap = (t) => (t.mcapUsd ?? 0) > 8000 && (t.mcapUsd ?? 0) <= 80000 &&
+    t.pairCreatedAt && (Date.now() - t.pairCreatedAt) < 24*3600000;
+  opsi.forEach(([val, label]) => {
+    const n = val==="semua" ? toksCache.length
+      : val==="lowcap" ? toksCache.filter(isLowCap).length
+      : toksCache.filter(t=>t.chain===val).length;
+    const aktif = tokChain === val;
+    const b = el("button", {style:
+      "border-radius:99px;padding:4px 14px;font-size:13px;cursor:pointer;border:1px solid " +
+      (aktif ? "var(--blue);background:var(--blue);color:#fff" : "var(--line);background:none;color:var(--dim)")},
+      label + " (" + n + ")");
+    b.addEventListener("click", () => { tokChain = val; renderChainFilter(); renderTokenTable(); });
+    box.append(b);
+  });
+  // Saklar sembunyikan-ditolak: daftar ini memuat SEMUA token terpantau, dan yang
+  // sudah dibuang bot jauh lebih banyak daripada kandidatnya.
+  const jmlTolak = toksCache.filter(t => t.status === "REJECTED" || t.status === "RUGGED").length;
+  const s = el("button", {style:
+    "border-radius:99px;padding:4px 14px;font-size:13px;cursor:pointer;margin-left:6px;border:1px solid " +
+    (sembunyikanTolak ? "var(--red);background:var(--red-dim);color:var(--red)" : "var(--line);background:none;color:var(--dim)"),
+    title:"Token yang sudah ditolak bot bukan sinyal — sembunyikan agar tidak rancu"},
+    (sembunyikanTolak ? "🚫 Ditolak disembunyikan" : "Sembunyikan ditolak") + " (" + jmlTolak + ")");
+  s.addEventListener("click", () => { sembunyikanTolak = !sembunyikanTolak; renderChainFilter(); renderTokenTable(); });
+  box.append(s);
+}
+
+function renderTokenTable() {
+  const tbl = clear($$("#tokenTable"));
+  const headRow = el("tr");
+  TOK_COLS.forEach(c => {
+    const panah = c.key && tokSortKey === c.key ? (tokSortDir === 1 ? " ▲" : " ▼") : "";
+    const th = el("th", c.key ? {style:"cursor:pointer;user-select:none", title:"klik untuk urutkan"} : null, c.label + panah);
+    if (c.key) th.addEventListener("click", () => {
+      if (tokSortKey === c.key) tokSortDir = -tokSortDir;
+      else { tokSortKey = c.key; tokSortDir = c.str ? 1 : -1; }
+      renderTokenTable();
+    });
+    headRow.append(th);
+  });
+  tbl.append(headRow);
+
+  const lowCapF = (t) => (t.mcapUsd ?? 0) > 8000 && (t.mcapUsd ?? 0) <= 80000 &&
+    t.pairCreatedAt && (Date.now() - t.pairCreatedAt) < 24*3600000;
+  let rows = toksCache.filter(t =>
+    (tokChain === "semua" ? true : tokChain === "lowcap" ? lowCapF(t) : t.chain === tokChain) &&
+    (!sembunyikanTolak || (t.status !== "REJECTED" && t.status !== "RUGGED")));
+  if (tokSortKey) {
+    rows = [...rows].sort((a, b) => {
+      const va = a[tokSortKey], vb = b[tokSortKey];
+      const na = va == null, nb = vb == null;
+      if (na && nb) return 0;
+      if (na) return 1;  // kosong selalu di bawah
+      if (nb) return -1;
+      if (typeof va === "string") return va.localeCompare(vb) * tokSortDir;
+      return (va - vb) * tokSortDir;
+    });
+  } else {
+    // urutan prioritas default: punya skor (tertinggi dulu) → menunggu giliran → sisanya
+    rows = [...rows].sort((a, b) => {
+      const ka = a.lastScore != null ? 2 : a.alasanSkip == null ? 1 : 0;
+      const kb = b.lastScore != null ? 2 : b.alasanSkip == null ? 1 : 0;
+      if (ka !== kb) return kb - ka;
+      return (b.lastScore ?? 0) - (a.lastScore ?? 0);
+    });
+  }
+
+  rows.forEach(t => {
+    const status = el("span", {class:"tag " + t.status}, t.status);
+    const skor = t.lastScore != null
+      ? el("b", {class: t.lastScore >= 65 ? "pos" : t.lastScore >= 50 ? "" : "neg"}, String(t.lastScore))
+      : t.alasanSkip == null
+        ? el("span", {class:"dim", title:"memenuhi syarat, menunggu giliran dinilai"}, "⏳")
+        : el("span", {class:"dim"}, "n/a");
+    const ket = t.rejectReason ?? t.alasanSkip ?? "";
+    const baris = tRow([
+      tokenLink(t.chain, t.address, t.symbol), caCell(t.address), CHAIN[t.chain] ?? t.chain, skor,
+      fmtPrice(t.priceUsd), fmtUsd(t.mcapUsd),
+      fmtUsd(t.liquidityUsd), fmtUsd(t.vol1hUsd), t.holderCount ?? "-", umur(t.pairCreatedAt),
+      status, el("span", {class:"dim"}, ket),
+    ]);
+    // Token DITOLAK diredupkan & dicoret. Sebelumnya barisnya terlihat sama persis
+    // dengan kandidat — lengkap dengan angka skor — sehingga token yang justru
+    // sudah dibuang bot terbaca seolah sedang ditawarkan.
+    if (t.status === "REJECTED" || t.status === "RUGGED") {
+      baris.style.opacity = ".4";
+      baris.title = "DITOLAK bot — bukan sinyal. Alasan: " + (ket || "-");
+      baris.firstChild.style.textDecoration = "line-through";
+    }
+    tbl.append(baris);
+  });
+}
+
+function namaPosisi(p) {
+  const wrap = el("span", null, tokenLink(p.chain, p.address, p.symbol));
+  if (p.tes) wrap.append(" ", el("span", {class:"tag", style:"color:var(--amber)", title:"Dibuka lewat tombol Tes — BUKAN sinyal asli yang lolos filter"}, "🧪 TES"));
+  return wrap;
+}
+
+function tombolJual(p) {
+  const wrap = el("span", null);
+  const mk = (label, porsi) => {
+    const b = el("button", {style:"background:none;border:1px solid var(--line);color:var(--text);border-radius:6px;cursor:pointer;font-size:11px;padding:2px 8px;margin-right:4px"}, label);
+    b.addEventListener("click", async () => {
+      b.textContent = "…";
+      const res = await api("posisi/" + p.id + "/jual", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({porsi})});
+      if (res.ok) muatPosisi(); else b.textContent = "gagal";
+    });
+    return b;
+  };
+  // Posisi belum terisi → tombol Batalkan (bukan Jual)
+  if (p.tokens_qty <= 0) {
+    const btn = el("button", {style:"background:none;border:1px solid var(--amber);color:var(--amber);border-radius:6px;cursor:pointer;font-size:11px;padding:2px 10px", title:"Batalkan order yang menunggu, modal kembali ke kas"}, "Batalkan");
+    btn.addEventListener("click", async () => {
+      btn.textContent = "…";
+      const res = await api("posisi/" + p.id + "/batal", {method:"POST"});
+      if (res.ok) muatPosisi(); else { btn.textContent = "gagal"; }
+    });
+    wrap.append(btn);
+    return wrap;
+  }
+  wrap.append(mk("Jual 50%", 0.5), mk("Jual semua", 1));
+  return wrap;
+}
+
+// Baris rincian posisi: vote Dewan AI + analisa teknikal saat sinyal dibuat
+function barisRincian(p) {
+  const isi = el("td", {colspan:"11", style:"background:rgba(77,159,255,.04);border-left:3px solid var(--blue);padding:10px 14px"});
+  const kolom = el("div", {style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px"});
+
+  if (p.teknikal && p.teknikal.length) {
+    const box = el("div", null, el("div", {style:"font-weight:650;margin-bottom:5px;font-size:12px"}, "📊 Analisa saat sinyal"));
+    p.teknikal.forEach(c => box.append(el("div", {class:"muted", style:"font-size:11.5px"},
+      (c.ok===true?"✅ ":c.ok===false?"❌ ":"⚪ ") + c.label + " — " + c.detail)));
+    kolom.append(box);
+  }
+  if (p.dewan && p.dewan.length) {
+    const box = el("div", null, el("div", {style:"font-weight:650;margin-bottom:5px;font-size:12px"}, "🤖 Dewan AI"));
+    p.dewan.forEach(c => box.append(el("div", {class:"muted", style:"font-size:11.5px"},
+      (c.ok===true?"✅ ":c.ok===false?"❌ ":"⚠️ ") + c.label.replace("🤖 ","") + ": " + c.detail.slice(0,110))));
+    kolom.append(box);
+  }
+  if (p.biaya) {
+    kolom.append(el("div", null,
+      el("div", {style:"font-weight:650;margin-bottom:5px;font-size:12px"}, "💸 Biaya"),
+      el("div", {class:"muted", style:"font-size:11.5px"}, "Pulang-pergi " + p.biaya.biayaPct + "% → BEP +" + p.biaya.breakevenPct + "%")));
+  }
+  isi.append(kolom);
+  return el("tr", null, isi);
+}
+
+// ---- Panel Dewan AI ----
+// tes=true → yang penting BUKAN setuju/tolak (tokennya karangan), tapi apakah
+// model menjawab. Jadi status utamanya diganti "MENJAWAB".
+function kartuVote(v, tes) {
+  const nama = (v.model ?? "").split("/")[1] ?? v.model ?? "?";
+  const err = v.keputusan === "ERROR";
+  const warna = err ? "var(--red)" : tes ? "var(--blue)" : v.keputusan === "SETUJU" ? "var(--green)" : "var(--amber)";
+  const status = err ? "GAGAL" : tes ? "MENJAWAB" : v.keputusan + (v.keyakinan!=null ? " "+v.keyakinan+"%" : "");
+  return el("div", {style:"border:1px solid var(--line);border-left:3px solid "+warna+";border-radius:8px;padding:8px 10px"},
+    el("div", {style:"display:flex;justify-content:space-between;gap:8px;align-items:center"},
+      el("b", {style:"font-size:11.5px"}, nama),
+      el("span", {style:"font-size:11px;font-weight:700;color:"+warna}, status)),
+    tes && !err
+      ? el("div", {class:"dim", style:"font-size:10.5px;margin-top:3px"},
+          "jawabannya " + v.keputusan.toLowerCase() + (v.keyakinan!=null ? " "+v.keyakinan+"%" : "") + " — tidak berarti apa-apa, tokennya karangan")
+      : null,
+    el("div", {class:"dim", style:"font-size:11px;margin-top:3px;line-height:1.45"}, (v.alasan ?? "").slice(0,130)));
+}
+
+// Kotak penjelas: sidang nyata (token apa) vs uji koneksi (token karangan)
+function judulSidang(s, contohData) {
+  const menit = Math.round((Date.now() - s.pada) / 60000);
+  const kapan = menit < 1 ? "baru saja" : menit + " menit lalu";
+  if (s.tes) {
+    return el("div", {id:"judulSidang", style:"border:1px solid var(--line-hi);border-left:3px solid var(--blue);border-radius:8px;padding:8px 10px;margin:10px 0 8px;background:var(--bg-soft)"},
+      el("div", {style:"font-weight:650;font-size:12px"}, "🔌 Uji koneksi " + kapan + " — ",
+        el("span", {class: s.total>0?"pos":"neg"}, s.total + "/" + s.votes.length + " model menjawab")),
+      el("div", {class:"muted", style:"font-size:11.5px;margin-top:4px"},
+        "Model dinilai memakai ", el("b", {}, "token karangan $TES"),
+        contohData ? " (" + contohData + ")" : "",
+        ". Yang diuji cuma apakah modelnya hidup dan bisa menjawab — ",
+        el("b", {}, "setuju/tolak di sini tidak ada hubungannya dengan koin mana pun.")));
+  }
+  return el("div", {id:"judulSidang", style:"border:1px solid var(--line-hi);border-left:3px solid "+(s.lolos?"var(--green)":"var(--amber)")+";border-radius:8px;padding:8px 10px;margin:10px 0 8px;background:var(--bg-soft)"},
+    el("div", {style:"font-weight:650;font-size:12px"}, "⚖️ Sidang " + kapan + " — ", el("b", {}, s.subjek ?? "?")),
+    el("div", {class:"muted", style:"font-size:11.5px;margin-top:4px"},
+      "Pertanyaan ke tiap model: ", el("b", {}, "“layak dibeli sekarang di harga ini?”"), " → ",
+      el("span", {class: s.lolos?"pos":"neg"},
+        s.setuju + " dari " + s.total + " setuju → " + (s.lolos ? "LOLOS, sinyal dikirim" : "DITAHAN, sinyal dibatalkan"))));
+}
+
+async function muatDewan() {
+  const d = await api("dewan-ai");
+  const box = clear($$("#panelDewan"));
+  const kartu = el("div", {class:"card"});
+
+  const statusTeks = !d.adaKey ? ["API key belum diisi", "neg"]
+    : !d.aktif ? ["NONAKTIF", "dim"]
+    : ["AKTIF", "pos"];
+  kartu.append(el("div", {style:"display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"},
+    el("b", {class: statusTeks[1]}, statusTeks[0]),
+    el("span", {class:"muted", style:"font-size:12px"},
+      "butuh " + d.minSetuju + " dari " + d.model.length + " model setuju"),
+    el("span", {class:"tag", style: d.lolosSaatDewanMati ? "color:var(--amber)" : "color:var(--green)"},
+      d.lolosSaatDewanMati ? "dewan mati → sinyal tetap lolos" : "dewan mati → sinyal DITAHAN")));
+
+  // Model yang benar-benar dipakai (bisa berbeda dari config kalau ada yang mati)
+  const dipakai = d.modelDipakai ?? d.model;
+  kartu.append(el("div", {class:"muted", style:"font-size:11.5px;margin-bottom:8px"},
+    "Anggota: " + dipakai.map(m => (m.split("/")[1] ?? m)).join(" · ")));
+
+  if (d.sidangTerakhir) {
+    const s = d.sidangTerakhir;
+    kartu.append(judulSidang(s, null));
+    const grid = el("div", {style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px"});
+    s.votes.forEach(v => grid.append(kartuVote(v, s.tes)));
+    kartu.append(grid);
+  } else {
+    kartu.append(el("div", {class:"muted", style:"font-size:12px"},
+      "Belum ada sidang. Dewan hanya bersidang untuk kandidat yang sudah lolos semua filter — klik “Uji sekarang” untuk memeriksa apakah modelnya hidup."));
+  }
+  box.append(kartu);
+}
+
+$$("#btnUjiDewan").onclick = async () => {
+  $$("#dewanMsg").textContent = "⏳ menguji semua model (±1 menit)…";
+  const r = await api("dewan-ai/tes", {method:"POST"});
+  if (!r.ok) { $$("#dewanMsg").textContent = "❌ " + (r.error ?? "gagal"); return; }
+  const h = r.hasil;
+  const hidup = h.votes.filter(v => v.keputusan !== "ERROR").length;
+  $$("#dewanMsg").textContent = `✅ ${hidup}/${h.votes.length} model hidup`;
+  // Muat ulang panel penuh, lalu sisipkan contoh data uji ke kotak penjelasnya
+  await muatDewan();
+  const lama = $$("#judulSidang");
+  if (lama && r.contohData) {
+    lama.replaceWith(judulSidang(
+      {pada: Date.now(), tes: true, votes: h.votes, total: h.votes.length, setuju: h.setuju, lolos: h.lolos},
+      r.contohData));
+  }
+};
+
+async function muatPosisi() {
+  const r = await api("posisi");
+  const ot = clear($$("#openTable"));
+  ot.append(tRow(["#","Token","Skor","Masuk","Sekarang","Float","Nilai","SL","Modal","Dibuka","Aksi"], true));
+  if (r.open.length === 0) ot.append(tRow([el("span", {class:"dim"}, "tidak ada posisi terbuka"),"","","","","","","","","",""]));
+  r.open.forEach(p => {
+    const fl = p.priceNow && p.avg_entry_price ? ((p.priceNow-p.avg_entry_price)/p.avg_entry_price*100) : null;
+    const flNode = el("span", {class: fl!=null && fl>=0 ? "pos" : "neg"}, fl==null?"-":(fl>=0?"+":"")+fl.toFixed(1)+"%");
+    const nunggu = p.menungguEntry;
+    ot.append(tRow([
+      p.id, namaPosisi(p), p.skor != null && p.skor > 0 ? String(p.skor) : el("span",{class:"dim"},"tes"),
+      nunggu ? el("span", {style:"color:var(--amber)"}, "⏳ menunggu") : fmtPrice(p.avg_entry_price),
+      fmtPrice(p.priceNow), flNode,
+      nunggu ? el("span", {class:"dim"}, "belum beli") : fmtUsd(p.tokens_qty*(p.priceNow??0),2),
+      fmtPrice(p.sl_price), fmtUsd(p.capital_usd), waktu(p.opened_at),
+      tombolJual(p),
+    ]));
+    // Baris rincian: Dewan AI + analisa teknikal + biaya
+    if ((p.dewan && p.dewan.length) || (p.teknikal && p.teknikal.length) || p.biaya) {
+      ot.append(barisRincian(p));
+    }
+    // Baris penjelas: order yang sedang menunggu di support
+    if (p.pending && p.pending.length > 0) {
+      const isi = el("td", {colspan:"11", style:"background:rgba(210,153,34,.07);border-left:3px solid var(--amber)"});
+      isi.append(el("b", {style:"color:var(--amber)"},
+        nunggu ? "⏳ Belum ada pembelian — menunggu harga turun ke support (anti-kejar):"
+               : "Order tambahan menunggu di support:"));
+      p.pending.forEach(o => {
+        isi.append(el("div", {class:"muted", style:"margin-top:3px"},
+          "• " + o.label + " — beli " + fmtUsd(o.usd,2) + " kalau harga turun ke " + fmtPrice(o.targetPrice) +
+          (o.diskonPct != null ? " (−" + o.diskonPct + "% dari harga sekarang)" : "") +
+          (o.sisaJam != null ? " · batal dalam " + o.sisaJam + " jam" : "")));
+      });
+      if (nunggu) isi.append(el("div", {class:"muted", style:"margin-top:4px"},
+        "Modal masih utuh di kas. Kalau harga tidak pernah turun ke situ, order batal sendiri dan tidak ada uang keluar."));
+      ot.append(el("tr", null, isi));
+    }
+  });
+  const ct = clear($$("#closedTable"));
+  ct.append(tRow(["#","Token","PnL","Alasan","Status","Ditutup"], true));
+  if (r.closed.length === 0) ct.append(tRow([el("span", {class:"dim"}, "belum ada"),"","","","",""]));
+  r.closed.forEach(p => {
+    const pnl = el("span", {class: p.realized_pnl_usd>=0?"pos":"neg"}, (p.realized_pnl_usd>=0?"+":"")+fmtUsd(p.realized_pnl_usd,2));
+    ct.append(tRow([p.id, namaPosisi(p), pnl, p.close_reason ?? "-", p.status==="RUG"?"💀 RUG":p.status, waktu(p.closed_at)]));
+  });
+}
+
+async function muatWallet() {
+  const r = await api("wallet-watch");
+  const aktif = r.daftar.filter(w => w.aktif === 1);
+  const kandidat = r.daftar.filter(w => w.aktif === 0);
+
+  // --- Kandidat hasil riset otomatis ---
+  const kt = clear($$("#wwKandidat"));
+  kt.append(tRow(["Asal","Alamat","Chain","Gaya","Winrate 30h","PnL 30h","Tx/hari","Aksi"], true));
+  if (kandidat.length === 0) kt.append(tRow([el("span",{class:"dim"},"belum ada — klik Riset sekarang, atau tunggu riset otomatis tiap jam"),"","","","","","",""]));
+  kandidat.forEach(w => {
+    const s = w.stats;
+    const btnOn = el("button", {class:"act", style:"padding:3px 10px;font-size:12px;margin-right:4px"}, "✅ Aktifkan");
+    btnOn.addEventListener("click", async () => { await api("wallet-watch/" + w.id + "/aktifkan", {method:"POST"}); muatWallet(); });
+    const btnDel = el("button", {style:"background:none;border:1px solid var(--line);color:var(--red);border-radius:6px;cursor:pointer;font-size:12px;padding:3px 10px"}, "Buang");
+    btnDel.addEventListener("click", async () => { await fetch("/api/wallet-watch/" + w.id, {method:"DELETE"}); muatWallet(); });
+    kt.append(tRow([
+      el("span", {class:"muted", style:"font-size:12px"}, w.label ?? "—"), caCell(w.address), CHAIN[w.chain] ?? w.chain,
+      el("span", {class: w.gaya==="HOLDER"?"pos":w.gaya==="FLIPPER"?"":"dim"}, w.gaya),
+      s && s.winratePct != null ? s.winratePct.toFixed(0) + "%" : "-",
+      s && s.pnl30dUsd != null ? el("span", {class: s.pnl30dUsd>=0?"pos":"neg"}, (s.pnl30dUsd>=0?"+":"")+fmtUsd(s.pnl30dUsd)) : "-",
+      s && s.txPerHari != null ? s.txPerHari.toFixed(1) : "-",
+      el("span", null, btnOn, btnDel),
+    ]));
+  });
+
+  const tbl = clear($$("#wwTable"));
+  tbl.append(tRow(["Label","Alamat","Chain","Gaya","Winrate 30h","PnL 30h","Tx/hari","Aksi"], true));
+  if (aktif.length === 0) tbl.append(tRow([el("span",{class:"dim"},"belum ada — tambahkan wallet jago, atau aktifkan kandidat hasil riset di bawah"),"","","","","","",""]));
+  aktif.forEach(w => {
+    const s = w.stats;
+    const gayaWarna = w.gaya==="HOLDER"?"pos":w.gaya==="BOT"?"neg":w.gaya==="FLIPPER"?"":"dim";
+    const btnCek = el("button", {class:"act", style:"padding:3px 10px;font-size:12px;margin-right:4px"}, s ? "Periksa ulang" : "Periksa");
+    btnCek.addEventListener("click", async () => {
+      btnCek.textContent = "…";
+      const res = await api("wallet-watch/" + w.id + "/periksa", {method:"POST"});
+      if (!res.ok) { btnCek.textContent = "gagal"; $$("#wwMsg").textContent = "❌ " + (res.error ?? ""); setTimeout(()=>{btnCek.textContent="Periksa";}, 2000); return; }
+      muatWallet();
+    });
+    const btnHapus = el("button", {style:"background:none;border:1px solid var(--line);color:var(--red);border-radius:6px;cursor:pointer;font-size:12px;padding:3px 10px"}, "Hapus");
+    btnHapus.addEventListener("click", async () => { await fetch("/api/wallet-watch/" + w.id, {method:"DELETE"}); muatWallet(); });
+    tbl.append(tRow([
+      el("b", null, w.label ?? "—"), caCell(w.address), CHAIN[w.chain] ?? w.chain,
+      el("span", {class: gayaWarna, title:"HOLDER=hold lama (bagus) · FLIPPER=jual cepat (TP cepat) · BOT=scalper (jangan diikuti)"}, w.gaya),
+      s && s.winratePct != null ? s.winratePct.toFixed(0) + "%" : "-",
+      s && s.pnl30dUsd != null ? el("span", {class: s.pnl30dUsd>=0?"pos":"neg"}, (s.pnl30dUsd>=0?"+":"")+fmtUsd(s.pnl30dUsd)) : "-",
+      s && s.txPerHari != null ? s.txPerHari.toFixed(1) : "-",
+      el("span", null, btnCek, btnHapus),
+    ]));
+  });
+  const sar = clear($$("#wwSaran"));
+  sar.append(tRow(["Alamat","Chain","Menang di token","Kena rug","Aksi"], true));
+  if (r.saran.length === 0) sar.append(tRow([el("span",{class:"dim"},"belum ada — terisi otomatis saat bot mendeteksi token pemenang"),"","","",""]));
+  r.saran.forEach(s => {
+    const pesan = el("span", {class:"muted", style:"font-size:11px;margin-left:6px"});
+    const btnAdd = el("button", {class:"act", style:"padding:3px 10px;font-size:12px;margin-right:4px"}, "+ Pantau");
+    btnAdd.addEventListener("click", async () => {
+      btnAdd.textContent = "memeriksa…";
+      const res = await api("wallet-watch", {method:"POST", headers:{"content-type":"application/json"},
+        body: JSON.stringify({chain: s.chain, address: s.address, label: "saran-bot"})});
+      if (res.ok) { muatWallet(); return; }
+      btnAdd.textContent = "+ Pantau";
+      pesan.textContent = res.error ?? "gagal";
+      pesan.className = "neg";
+      pesan.style.fontSize = "11px";
+    });
+    const btnBuang = el("button", {style:"background:none;border:1px solid var(--line);color:var(--red);border-radius:6px;cursor:pointer;font-size:12px;padding:3px 10px", title:"Buang permanen — tidak akan disarankan lagi"}, "Buang");
+    btnBuang.addEventListener("click", async () => {
+      btnBuang.textContent = "…";
+      await api("wallet-buang", {method:"POST", headers:{"content-type":"application/json"},
+        body: JSON.stringify({chain: s.chain, address: s.address})});
+      muatWallet();
+    });
+    sar.append(tRow([caCell(s.address), CHAIN[s.chain] ?? s.chain, "⭐ " + s.wins,
+      s.rugs > 0 ? "☠️ " + s.rugs : "0",
+      el("span", null, btnAdd, btnBuang, pesan)]));
+  });
+}
+
+$$("#btnScout").onclick = async () => {
+  $$("#scoutMsg").textContent = "⏳ membedah top trader pemenang terbaru (±1 menit)…";
+  const r = await api("wallet-scout", {method:"POST"});
+  $$("#scoutMsg").textContent = r.ok
+    ? `✅ ${r.diperiksa} wallet diperiksa, ${r.kandidatBaru} kandidat baru`
+    : "❌ gagal";
+  muatWallet();
+};
+
+$$("#btnWwTambah").onclick = async () => {
+  const body = { chain: $$("#wwChain").value, address: $$("#wwAddr").value.trim(), label: $$("#wwLabel").value.trim() };
+  if (!body.address) return;
+  const r = await api("wallet-watch", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(body)});
+  $$("#wwMsg").textContent = r.ok ? "✅ ditambahkan — klik Periksa untuk tarik statistiknya" : "❌ " + (r.error ?? "");
+  $$("#wwAddr").value = ""; $$("#wwLabel").value = "";
+  muatWallet();
+};
+
+// ---- Tab Periksa: render laporan lengkap sebuah token ----
+function renderLaporan(h, catatan) {
+  const box = el("div", {class:"card"});
+  const judul = el("div", {style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"},
+    el("b", {style:"font-size:16px"}, "$" + (h.symbol ?? "?")),
+    el("span", {class:"tag"}, CHAIN[h.chain] ?? h.chain),
+    el("b", {class: h.skor>=65?"pos":h.skor>=50?"":"neg", style:"font-size:15px"}, "Skor " + h.skor + "/100"),
+    h.layakSinyal ? el("span", {class:"tag", style:"color:var(--green);border-color:var(--green)"}, "LAYAK SINYAL")
+                  : el("span", {class:"tag", style:"color:var(--amber)"}, "BELUM LAYAK"),
+    el("a", {href: gmgnUrl(h.chain, h.address), target:"_blank", rel:"noopener", style:"margin-left:auto"}, "chart GMGN ↗"),
+  );
+  box.append(judul);
+  if (catatan) box.append(el("div", {class:"muted", style:"margin-bottom:8px;font-style:italic"}, "📝 " + catatan));
+  if (h.tolak) box.append(el("div", {class:"neg", style:"margin-bottom:8px;font-weight:600"}, "❌ DITOLAK: " + h.tolak));
+  if (h.alasanTidakLayak) box.append(el("div", {style:"color:var(--amber);margin-bottom:8px"}, "⚠️ " + h.alasanTidakLayak));
+
+  const grid = el("div", {style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:10px 0"});
+  const blok = (judul, baris) => {
+    const b = el("div", null, el("div", {style:"font-weight:650;font-size:12px;margin-bottom:5px"}, judul));
+    baris.forEach(([k,v,cls]) => b.append(el("div", {style:"display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:2px 0"},
+      el("span", {class:"muted"}, k), el("b", cls?{class:cls}:null, v))));
+    return b;
+  };
+  grid.append(blok("📈 Pasar", [
+    ["Harga", fmtPrice(h.harga)], ["MCAP", fmtUsd(h.mcap)],
+    ["Likuiditas", fmtUsd(h.likuiditas)], ["Volume 24j", fmtUsd(h.vol24h)],
+    ["Holder", String(h.holder ?? "-")],
+    ["Umur", h.umurJam != null ? (h.umurJam<48 ? h.umurJam.toFixed(1)+" jam" : (h.umurJam/24).toFixed(1)+" hari") : "-"],
+    ...(h.dariAthPct != null ? [["Dari puncak", h.dariAthPct.toFixed(0)+"%", h.dariAthPct<-50?"neg":""]] : []),
+  ]));
+  if (h.gmgn) grid.append(blok("👑 KOL & insider", [
+    ["KOL masuk", String(h.gmgn.kol ?? "-")], ["Smart money", String(h.gmgn.smartMoney ?? "-")],
+    ["Bundle", h.gmgn.bundle!=null?(h.gmgn.bundle*100).toFixed(0)+"%":"-", (h.gmgn.bundle??0)>0.2?"neg":""],
+    ["Rat wallet", h.gmgn.ratWallet!=null?(h.gmgn.ratWallet*100).toFixed(0)+"%":"-"],
+    ["Sniper", h.gmgn.sniper!=null?(h.gmgn.sniper*100).toFixed(0)+"%":"-"],
+    ["Dev pegang", h.gmgn.devHold!=null?(h.gmgn.devHold*100).toFixed(0)+"%":"-"],
+    ["Launchpad", h.gmgn.launchpad ?? "-"],
+  ]));
+  if (h.trader) grid.append(blok("🧑‍💼 Top trader", [
+    ["Total", String(h.trader.total)], ["Profit", String(h.trader.profit)],
+    ["Masih hold", String(h.trader.masihHold)],
+    ["Didebu (bukan beli)", String(h.trader.didebu), h.trader.didebu>5?"neg":""],
+    ["Ber-tag KOL/smart", String(h.trader.bertag)],
+  ]));
+  if (h.biaya) grid.append(blok("💸 Biaya & teknikal", [
+    ["Biaya pulang-pergi", h.biaya.biayaPct+"%", h.biaya.biayaPct>10?"neg":""],
+    ["BEP butuh naik", "+"+h.biaya.breakevenPct+"%"],
+    ["Struktur", h.ta?.struktur ?? "-"], ["Support terdeteksi", String(h.ta?.jumlahSupport ?? 0)],
+    ["Naik dari base", h.ta?.kenaikanDariBasePct!=null?h.ta.kenaikanDariBasePct.toFixed(0)+"%":"-"],
+    ...(h.ta?.grafikTangga ? [["Grafik tangga", "YA ⚠️", "neg"]] : []),
+    ...(h.ta?.volumeSisir ? [["Volume sisir (seragam)", "YA ⚠️ volume mesin", "neg"]] : []),
+  ]));
+  box.append(grid);
+
+  if (h.holderRingkas) box.append(el("div", {class:"muted", style:"margin-bottom:8px"}, "👥 " + h.holderRingkas));
+  if (h.flagRisiko && h.flagRisiko.length) {
+    box.append(el("div", {style:"margin-bottom:8px"}, el("span", {class:"muted"}, "Flag risiko: "),
+      ...h.flagRisiko.map(f => el("span", {class:"tag", style:"color:var(--red);margin-right:4px"}, f))));
+  }
+  if (h.checklist && h.checklist.length) {
+    const cl = el("div", {style:"margin-top:8px"});
+    h.checklist.forEach(c => cl.append(el("div", {style:"font-size:12px;padding:1px 0"},
+      (c.ok===true?"✅ ":c.ok===false?"❌ ":"⚪ ") + c.label + " — ", el("span",{class:"dim"},c.detail))));
+    box.append(cl);
+  }
+  return box;
+}
+
+$$("#btnPeriksa").onclick = async () => {
+  const addr = $$("#pkAddr").value.trim();
+  if (!addr) return;
+  $$("#pkMsg").textContent = "⏳ membedah token (±20 detik)…";
+  clear($$("#pkHasil"));
+  const r = await api("periksa", {method:"POST", headers:{"content-type":"application/json"},
+    body: JSON.stringify({address: addr, chain: $$("#pkChain").value || undefined, catatan: $$("#pkCatatan").value.trim() || undefined})});
+  if (!r.ok) { $$("#pkMsg").textContent = "❌ " + (r.error ?? "gagal"); return; }
+  $$("#pkMsg").textContent = "✅ selesai";
+  $$("#pkHasil").append(renderLaporan(r.hasil, r.catatan));
+};
+
+async function muatSinyal() {
+  const props = await api("proposals");
+  const box = clear($$("#proposalList"));
+  if (props.length === 0) {
+    box.append(el("div", {class:"card"},
+      el("b", null, "Belum ada sinyal — dan itu normal."),
+      el("p", {class:"muted", style:"margin-top:6px"},
+        "Sinyal hanya muncul kalau ada token yang skornya mencapai minimum (lihat kolom Skor di Beranda). " +
+        "Filter ketat = jarang sinyal tapi lebih aman. Kalau mau lebih sering muncul, turunkan skorMinimum di Setelan (mis. 55) — konsekuensinya kualitas rata-rata sinyal turun. " +
+        "Untuk melihat cara kerja posisi tanpa menunggu, pakai tombol 🧪 Tes ambil posisi di Beranda.")));
+    return;
+  }
+  props.forEach(p => {
+    // Kelompokkan checklist agar TEKNIKAL, PASAR, HOLDER, dan AI terlihat terpisah
+    const KEL = [
+      ["📊 Teknikal (chart)", /[Ss]truktur|[Ff]loor|support/],
+      ["💧 Pasar", /[Ll]ikuiditas|[Vv]olume|MCAP|[Tt]ekanan/],
+      ["👥 Holder & aliran", /[Hh]older|[Aa]liran/],
+      ["🛡️ Keamanan", /[Kk]eamanan|kontrak/],
+      ["🤖 Dewan AI", /^🤖/],
+      ["🎯 Lain", /./],
+    ];
+    const sudah = new Set();
+    const cl = el("div", {style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:8px"});
+    for (const [judul, re] of KEL) {
+      const item = p.checklist.filter(c => !sudah.has(c) && re.test(c.label));
+      if (item.length === 0) continue;
+      item.forEach(c => sudah.add(c));
+      const kotak = el("div", null, el("div", {style:"font-weight:650;font-size:11.5px;margin-bottom:4px"}, judul));
+      item.forEach(c => kotak.append(el("div", {style:"font-size:11.5px;padding:1px 0"},
+        (c.ok===true?"✅ ":c.ok===false?"❌ ":"⚪ ") + c.label.replace(/^🤖 /,"") + " — ",
+        el("span", {class:"dim"}, c.detail))));
+      cl.append(kotak);
+    }
+    const umurTxt = p.umurMenit < 60 ? p.umurMenit + " menit lalu" : (p.umurMenit/60).toFixed(1) + " jam lalu";
+    const lencanaBasi = p.sangatBasi
+      ? el("span", {class:"tag", style:"color:var(--red);border-color:var(--red)", title:"Penilaian sudah terlalu tua untuk dipercaya"}, "⏰ BASI")
+      : p.basi
+        ? el("span", {class:"tag", style:"color:var(--amber)", title:"Penilaian mulai usang — sebaiknya disegarkan"}, "⏳ MULAI USANG")
+        : el("span", {class:"tag", style:"color:var(--green)"}, "SEGAR");
+
+    const kartu = el("div", {class:"card", style:"margin-bottom:10px" + (p.sangatBasi ? ";opacity:.65" : "")},
+      el("b", null, "#" + p.id + " $" + (p.symbol ?? "?")),
+      " — skor " + p.score + " — ",
+      el("span", {class:"tag"}, p.status), " ", lencanaBasi,
+      " ", el("span", {class:"dim"}, umurTxt),
+      el("div", {class:"muted", style:"margin:6px 0"}, p.thesis ?? ""),
+      cl,
+    );
+
+    // Tombol segarkan: hitung ulang penilaian dengan data pasar terkini
+    const btnSegar = el("button", {style:"background:none;border:1px solid var(--line);color:var(--text);border-radius:8px;cursor:pointer;font-size:12px;padding:5px 12px;margin-top:8px"}, "🔄 Segarkan penilaian");
+    const hasilSegar = el("div", {style:"margin-top:8px"});
+    btnSegar.addEventListener("click", async () => {
+      btnSegar.textContent = "⏳ menilai ulang…";
+      const r = await api("proposals/" + p.id + "/segarkan", {method:"POST"});
+      btnSegar.textContent = "🔄 Segarkan penilaian";
+      clear(hasilSegar);
+      if (!r.ok) { hasilSegar.append(el("span", {class:"neg"}, r.error ?? "gagal")); return; }
+      const beda = r.hasil.skor - r.skorLama;
+      hasilSegar.append(el("div", {style:"margin-bottom:6px"},
+        el("b", null, "Penilaian ulang: skor " + r.skorLama + " → " + r.hasil.skor + " "),
+        el("span", {class: beda>=0?"pos":"neg"}, "(" + (beda>=0?"+":"") + beda + ")"),
+        el("span", {class:"dim"}, "  · penilaian lama " + r.umurMenit + " menit")));
+      hasilSegar.append(renderLaporan(r.hasil, null));
+    });
+    kartu.append(btnSegar, hasilSegar);
+    if (p.status === "PENDING") {
+      const msg = el("span", {class:"muted", style:"margin-left:8px"});
+      const putuskan = async (setuju) => {
+        msg.textContent = "…";
+        const r = await api("proposals/" + p.id + "/keputusan", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({setuju})});
+        msg.textContent = r.ok ? "✅ " + (r.pesan ?? "") : "❌ " + (r.error ?? "");
+        setTimeout(muatSinyal, 1500);
+      };
+      const btnYa = el("button", {class:"act", style:"margin-right:6px"}, "✅ Setuju & buka posisi");
+      btnYa.addEventListener("click", () => putuskan(true));
+      const btnNo = el("button", {class:"act", style:"background:var(--red)"}, "❌ Tolak");
+      btnNo.addEventListener("click", () => putuskan(false));
+      kartu.append(el("div", {style:"margin-top:10px"}, btnYa, btnNo, msg));
+    }
+    box.append(kartu);
+  });
+}
+
+function renderBacktest(lap) {
+  const box = clear($$("#btHasil"));
+  if (!lap) return;
+  if (lap.error) { box.append(el("p", {class:"neg"}, "Backtest terakhir gagal: " + lap.error)); return; }
+  box.append(el("p", {class:"muted"}, "Hasil " + waktu(lap.dibuatPada) + " — " + lap.jumlahToken + " token diuji:"));
+  const tbl = el("table");
+  tbl.append(tRow(["Varian","Trade","Win rate","Profit factor","PnL total","Drawdown","Rug","Ekuitas akhir (progresi)"], true));
+  (lap.variants ?? []).forEach(v => {
+    tbl.append(tRow([
+      v.nama, String(v.trades.length), v.winRate==null?"-":v.winRate+"%", v.profitFactor==null?"-":String(v.profitFactor),
+      el("span", {class: v.totalPnlUsd>=0?"pos":"neg"}, (v.totalPnlUsd>=0?"+":"")+fmtUsd(v.totalPnlUsd,2)),
+      fmtUsd(v.maxDrawdownUsd,2), String(v.rugs),
+      fmtUsd(v.progresi.ekuitasAkhir,2) + " (brankas " + fmtUsd(v.progresi.brankas,0) + ")",
+    ]));
+  });
+  box.append(el("div", {class:"table-wrap"}, tbl));
+  (lap.catatan ?? []).forEach(c => box.append(el("p", {class:"muted"}, "ℹ️ " + c)));
+}
+
+async function muatRiwayat() {
+  const bt = await api("backtest");
+  $$("#btMsg").textContent = bt.berjalan ? "⏳ sedang berjalan… halaman refresh otomatis" : "";
+  renderBacktest(bt.laporan);
+  const s = await api("stats");
+  const pnl = el("span", {class: s.totalPnl>=0?"pos":"neg"}, (s.totalPnl>=0?"+":"")+fmtUsd(s.totalPnl,2));
+  clear($$("#statsCards")).append(
+    card("Total posisi ditutup", String(s.totalPosisi)),
+    card("Menang / Kalah", s.menang + " / " + s.kalah),
+    card("Win rate", s.winRate==null?"-":s.winRate.toFixed(1)+"%"),
+    card("Profit factor", s.profitFactor==null?"-":s.profitFactor.toFixed(2)),
+    card("Total PnL", pnl),
+    card("Kena rug 💀", String(s.jumlahRug)),
+  );
+}
+
+async function muatSetelan() {
+  const cfg = await api("config");
+  $$("#cfgArea").value = JSON.stringify(cfg, null, 2);
+}
+
+$$("#btnSimpan").onclick = async () => {
+  try {
+    const body = JSON.parse($$("#cfgArea").value);
+    const r = await api("config", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(body)});
+    $$("#cfgMsg").textContent = r.ok ? "✅ Tersimpan & langsung dipakai" : "❌ Ditolak: " + (r.error ?? "");
+  } catch(e) { $$("#cfgMsg").textContent = "❌ JSON tidak valid: " + e.message; }
+};
+
+$$("#btnTesPosisi").onclick = async () => {
+  $$("#tesMsg").textContent = "⏳ membuka posisi tes…";
+  const r = await api("test-posisi", {method:"POST"});
+  $$("#tesMsg").textContent = r.ok ? "✅ " + r.pesan : "❌ " + (r.error ?? "gagal");
+  if (r.ok) setTimeout(() => { document.querySelector('nav button[data-tab="posisi"]').click(); }, 1200);
+};
+
+$$("#btnBacktest").onclick = async () => {
+  const r = await api("backtest", {method:"POST"});
+  $$("#btMsg").textContent = r.ok ? "⏳ backtest dimulai (1–3 menit)… hasil muncul otomatis di sini" : "❌ " + (r.error ?? "");
+  const cek = setInterval(async () => {
+    const bt = await api("backtest");
+    if (!bt.berjalan) { clearInterval(cek); $$("#btMsg").textContent = "✅ selesai"; renderBacktest(bt.laporan); }
+  }, 10000);
+};
+
+$$("#btnNarasi").onclick = async () => {
+  const kw = $$("#narasiInput").value.trim();
+  if (!kw) return;
+  await api("narasi", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({keyword:kw})});
+  $$("#narasiInput").value = "";
+  muatBeranda();
+};
+
+// ================= GURU: belajar dari pemenang yang di-call influencer =================
+function barisAngka(label, nilai, satuan) {
+  return el("div", {style:"display:flex;justify-content:space-between;gap:10px;padding:3px 0"},
+    el("span", {class:"muted", style:"font-size:11.5px"}, label),
+    el("b", {style:"font-size:11.5px"}, nilai == null ? "—" : nilai + (satuan ?? "")));
+}
+
+function kartuPola(p) {
+  const box = el("div", {class:"card"});
+  if (!p || p.jumlahDianalisa === 0) {
+    box.append(el("div", {class:"muted", style:"font-size:12px"},
+      "Belum ada guru yang dianalisa. Tambahkan contract pemenang di atas, lalu klik “Analisa antrean”."));
+    return box;
+  }
+  box.append(el("div", {style:"font-weight:660;font-size:13px;margin-bottom:8px"},
+    "📐 Pola dari " + p.jumlahDianalisa + " pemenang"));
+
+  const kolom = el("div", {style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px"});
+
+  const k1 = el("div", {});
+  k1.append(el("div", {class:"dim", style:"font-size:11px;font-weight:650;margin-bottom:4px"}, "TITIK LEPAS LANDAS"));
+  k1.append(barisAngka("MCAP (median)", p.mcapLepasLandas.median!=null ? fmtUsd(p.mcapLepasLandas.median) : null));
+  k1.append(barisAngka("MCAP terendah", p.mcapLepasLandas.min!=null ? fmtUsd(p.mcapLepasLandas.min) : null));
+  k1.append(barisAngka("MCAP tertinggi", p.mcapLepasLandas.maks!=null ? fmtUsd(p.mcapLepasLandas.maks) : null));
+  k1.append(barisAngka("Umur token (median)", p.umurJamLepasLandas.median!=null ? p.umurJamLepasLandas.median.toFixed(1) : null, " jam"));
+  kolom.append(k1);
+
+  const k2 = el("div", {});
+  k2.append(el("div", {class:"dim", style:"font-size:11px;font-weight:650;margin-bottom:4px"}, "HASIL & STRUKTUR"));
+  k2.append(barisAngka("Perkalian dari titik itu", p.perkalianSetelahLepasLandas.median!=null ? p.perkalianSetelahLepasLandas.median.toFixed(1) : null, "x"));
+  k2.append(barisAngka("Perkalian terbaik", p.perkalianSetelahLepasLandas.maks!=null ? p.perkalianSetelahLepasLandas.maks.toFixed(1) : null, "x"));
+  k2.append(barisAngka("Bundle (median)", p.bundlePctMedian!=null ? p.bundlePctMedian.toFixed(1) : null, "%"));
+  k2.append(barisAngka("Sniper (median)", p.sniperPctMedian!=null ? p.sniperPctMedian.toFixed(1) : null, "%"));
+  k2.append(barisAngka("Top-10 (median)", p.top10PctMedian!=null ? p.top10PctMedian.toFixed(1) : null, "%"));
+  k2.append(barisAngka("KOL terdeteksi (median)", p.kolMedian));
+  kolom.append(k2);
+
+  const k3 = el("div", {});
+  k3.append(el("div", {class:"dim", style:"font-size:11px;font-weight:650;margin-bottom:4px"}, "LAUNCHPAD"));
+  const lp = Object.entries(p.launchpad ?? {}).sort((a,b)=>b[1]-a[1]);
+  if (lp.length === 0) k3.append(el("div", {class:"muted", style:"font-size:11.5px"}, "—"));
+  lp.forEach(([nama, n]) => k3.append(barisAngka(nama, n, " token")));
+  kolom.append(k3);
+
+  box.append(kolom);
+
+  // Bagian paling berharga: wallet yang hadir di beberapa pemenang sekaligus
+  const wb = p.walletBerulang ?? [];
+  box.append(el("div", {style:"margin-top:14px;padding-top:10px;border-top:1px solid var(--line)"},
+    el("div", {style:"font-weight:650;font-size:12px;margin-bottom:6px"},
+      "🔑 Wallet yang muncul di lebih dari satu pemenang ",
+      el("span", {class:"muted"}, "— kandidat wallet influencer / smart money"))));
+  if (wb.length === 0) {
+    box.append(el("div", {class:"muted", style:"font-size:11.5px"},
+      "Belum ada. Butuh minimal 2 guru dianalisa sebelum irisan wallet bisa terlihat."));
+  } else {
+    wb.slice(0, 25).forEach(w => {
+      const b = el("div", {style:"display:flex;gap:10px;align-items:center;padding:4px 0;font-size:11.5px;border-bottom:1px solid var(--line)"},
+        el("b", {style:"color:var(--amber)"}, w.jumlahToken + "×"),
+        caCell(w.address),
+        el("span", {class:"dim"}, (w.simbol ?? "").split(",").filter(Boolean).join(", ")),
+        el("span", {style:"margin-left:auto;color:" + (w.totalProfitUsd>=0?"var(--green)":"var(--red)")},
+          fmtUsd(w.totalProfitUsd, 0)));
+      box.append(b);
+    });
+  }
+  return box;
+}
+
+function kartuGuru(g) {
+  const L = g.laporan;
+  const warna = g.status==="SELESAI" ? "var(--green)" : g.status==="GAGAL" ? "var(--red)" : "var(--amber)";
+  const kartu = el("div", {class:"card", style:"border-left:3px solid "+warna});
+  const atas = el("div", {style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"},
+    el("b", {}, "$" + (g.symbol ?? "?")),
+    el("span", {class:"tag"}, g.chain),
+    g.caller ? el("span", {class:"muted", style:"font-size:11.5px"}, "call: " + g.caller) : null,
+    el("span", {style:"margin-left:auto;font-size:11px;font-weight:700;color:"+warna}, g.status));
+  const x = el("button", {title:"Hapus",
+    style:"background:none;border:none;color:var(--dim);cursor:pointer;font-size:13px"}, "✕");
+  x.addEventListener("click", async () => { x.textContent="…";
+    await fetch("/api/guru/" + g.id, {method:"DELETE"}); muatGuru(); });
+  atas.append(x);
+  kartu.append(atas);
+  kartu.append(el("div", {style:"margin-bottom:6px"}, caCell(g.address)));
+
+  if (g.status === "GAGAL") {
+    kartu.append(el("div", {class:"neg", style:"font-size:11.5px"}, g.pesan_gagal ?? "gagal"));
+    return kartu;
+  }
+  if (!L) {
+    kartu.append(el("div", {class:"muted", style:"font-size:11.5px"}, "Menunggu dianalisa — klik “Analisa antrean”."));
+    return kartu;
+  }
+
+  const ll = L.lepasLandas;
+  const grid = el("div", {style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:4px"});
+  const a = el("div", {});
+  a.append(el("div", {class:"dim", style:"font-size:10.5px;font-weight:650;margin-bottom:3px"}, "SEBELUM TERBANG"));
+  a.append(barisAngka("MCAP saat itu", ll?.mcapUsd!=null ? fmtUsd(ll.mcapUsd) : null));
+  a.append(barisAngka("Umur token", ll?.umurJam!=null ? ll.umurJam.toFixed(1) : null, " jam"));
+  a.append(barisAngka("Naik setelah itu", ll?.perkalianSetelahnya!=null ? ll.perkalianSetelahnya.toFixed(1) : null, "x"));
+  grid.append(a);
+  const b = el("div", {});
+  b.append(el("div", {class:"dim", style:"font-size:10.5px;font-weight:650;margin-bottom:3px"}, "STRUKTUR PELUNCURAN"));
+  b.append(barisAngka("Bundle", L.bundlePct!=null ? L.bundlePct.toFixed(1) : null, "%"));
+  b.append(barisAngka("Sniper", L.sniperPct!=null ? L.sniperPct.toFixed(1) : null, "%"));
+  b.append(barisAngka("Top-10", L.top10Pct!=null ? L.top10Pct.toFixed(1) : null, "%"));
+  b.append(barisAngka("KOL terdeteksi", L.kolCount));
+  b.append(barisAngka("Launchpad", L.launchpad));
+  grid.append(b);
+  const c = el("div", {});
+  c.append(el("div", {class:"dim", style:"font-size:10.5px;font-weight:650;margin-bottom:3px"}, "PERJALANAN & TRADER"));
+  c.append(barisAngka("Perkalian total", L.perkalianNyata!=null ? L.perkalianNyata.toFixed(1) : null, "x"));
+  c.append(barisAngka("Jam ke puncak", L.jamKePuncak!=null ? L.jamKePuncak.toFixed(1) : null, " jam"));
+  c.append(barisAngka("Trader profit", L.jumlahProfit + " / " + L.jumlahTraderDilihat));
+  c.append(barisAngka("Masih hold", L.jumlahMasihHold));
+  grid.append(c);
+  kartu.append(grid);
+
+  // ---- Empat pertanyaan saat MCAP masih kecil ----
+  const T = L.tanda;
+  if (T) {
+    const ya = (v) => v === true || (typeof v === "number" && v > 0);
+    const baris = (ikon, judul, isi, nyala) => el("div",
+      {style:"border:1px solid var(--line);border-left:3px solid "+(nyala?"var(--green)":"var(--line-hi)")
+        +";border-radius:8px;padding:7px 9px"},
+      el("div", {style:"font-size:11px;font-weight:650;margin-bottom:3px"}, ikon + " " + judul),
+      el("div", {class:"dim", style:"font-size:11px;line-height:1.5"}, isi));
+
+    const s = T.shiller, w = T.whale, h = T.holderAsli, g2 = T.walletBagus;
+    const adaShiller = ya(s.degenCall) || ya(s.walletTerkenal) || s.iklanBerbayar;
+    const adaWhale = ya(w.whaleWallet) || ya(w.smartWallet);
+    const holderSehat = h.pembeliSungguhan > h.didebu && (h.botPct == null || h.botPct < 70);
+
+    const g3 = el("div", {style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"});
+    g3.append(baris("📢", "Tanda shiller",
+      [ s.degenCall!=null ? s.degenCall+" degen call" : null,
+        s.walletTerkenal!=null ? s.walletTerkenal+" wallet terkenal" : null,
+        s.iklanBerbayar ? "⚠️ beli iklan/boost DexScreener" : null,
+        s.akunXBikinToken ? "akun X bikin "+s.akunXBikinToken+" token" : null,
+        s.akunXHapusPost ? "⚠️ hapus post "+s.akunXHapusPost+" token" : null,
+        s.gantiNama ? "⚠️ akun X ganti nama" : null,
+      ].filter(Boolean).join(" · ") || "tidak ada data", adaShiller));
+    g3.append(baris("🐋", "Tanda whale",
+      [ w.whaleWallet!=null ? w.whaleWallet+" whale" : null,
+        w.smartWallet!=null ? w.smartWallet+" smart money" : null,
+        w.pembeliBesarUsd ? "beli terbesar "+fmtUsd(w.pembeliBesarUsd) : null,
+      ].filter(Boolean).join(" · ") || "tidak ada data", adaWhale));
+    g3.append(baris("👥", "Holder asli / scammer",
+      [ h.pembeliSungguhan+" beli sungguhan vs "+h.didebu+" didebu",
+        h.walletBaruPct!=null ? "wallet baru "+h.walletBaruPct.toFixed(0)+"%" : null,
+        h.botPct!=null ? "bot "+h.botPct.toFixed(0)+"%" : null,
+        h.jebakanPct!=null ? "jebakan "+h.jebakanPct.toFixed(0)+"%" : null,
+        h.ratWallet ? "rat "+h.ratWallet : null,
+      ].filter(Boolean).join(" · "), holderSehat));
+    g3.append(baris("⭐", "Wallet bagus ikut masuk",
+      g2.jumlahDikenal > 0
+        ? g2.jumlahDikenal + " wallet yang sudah kita kenal menang"
+        : "belum ada yang cocok dengan reputasi DB kita", g2.jumlahDikenal > 0));
+    kartu.append(g3);
+  }
+  return kartu;
+}
+
+async function muatGuru() {
+  const r = await api("guru");
+  clear($$("#grPola")).append(kartuPola(r.pola));
+  const d = clear($$("#grDaftar"));
+  if (!r.daftar || r.daftar.length === 0) {
+    d.append(el("p", {class:"muted"}, "Belum ada guru. Tempel contract pemenang di atas."));
+    return;
+  }
+  const menunggu = r.daftar.filter(g => g.status === "MENUNGGU").length;
+  d.append(el("h2", {}, "Daftar guru ",
+    el("span", {class:"muted"}, "(" + r.daftar.length + " total"
+      + (menunggu ? ", " + menunggu + " menunggu analisa" : "") + ")")));
+  const wrap = el("div", {style:"display:grid;gap:10px"});
+  r.daftar.forEach(g => wrap.append(kartuGuru(g)));
+  d.append(wrap);
+}
+
+$$("#btnGrTambah").onclick = async () => {
+  const teks = $$("#grTeks").value.trim();
+  if (!teks) { $$("#grMsg").textContent = "Isi dulu contract address-nya."; return; }
+  $$("#grMsg").textContent = "⏳ menambahkan…";
+  const r = await api("guru", {method:"POST", headers:{"content-type":"application/json"},
+    body: JSON.stringify({teks, caller: $$("#grCaller").value.trim() || null})});
+  if (!r.ok) { $$("#grMsg").textContent = "❌ " + (r.error ?? "gagal"); return; }
+  $$("#grMsg").textContent = "✅ " + r.ditambah + " ditambahkan"
+    + (r.gagal?.length ? " · " + r.gagal.length + " alamat tidak valid" : "") + " — klik “Analisa antrean”";
+  $$("#grTeks").value = "";
+  muatGuru();
+};
+
+$$("#btnGrAnalisa").onclick = async () => {
+  $$("#grMsg").textContent = "⏳ menganalisa… (beberapa detik per token, jangan tutup halaman)";
+  const r = await api("guru/analisa", {method:"POST"});
+  $$("#grMsg").textContent = r.pesan ?? ("✅ " + r.selesai + " dari " + r.dariTotal + " berhasil dianalisa");
+  muatGuru();
+};
+
+function muat() {
+  const aktif = document.querySelector("nav button.active").dataset.tab;
+  if (aktif==="beranda") muatBeranda();
+  else if (aktif==="posisi") muatPosisi();
+  else if (aktif==="wallet") muatWallet();
+  else if (aktif==="guru") muatGuru();
+  else if (aktif==="periksa") { /* tab manual — tidak perlu muat otomatis */ }
+  else if (aktif==="sinyal") muatSinyal();
+  else if (aktif==="riwayat") muatRiwayat();
+  else if (aktif==="setelan") muatSetelan();
+}
+muat();
+setInterval(() => {
+  if (document.querySelector("nav button.active").dataset.tab !== "setelan") muat();
+}, 30000);
+</script>
+</body>
+</html>

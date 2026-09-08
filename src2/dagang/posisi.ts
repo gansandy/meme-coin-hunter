@@ -1,0 +1,937 @@
+import { getConfig } from "../config.js";
+import { fetchSecurityOpen } from "../collectors/gmgnOpen.js";
+import type { SecurityReport } from "../collectors/types.js";
+import {
+  closePosition,
+  getOrder,
+  getPosition,
+  getProposal,
+  getTokenById,
+  insertOrder,
+  insertPosition,
+  listOpenPositions,
+  listPendingOrders,
+  setOrderStatus,
+  updatePositionHighestPrice,
+  updatePositionSl,
+  updatePositionTp,
+  upsertToken,
+  setTokenPrice,
+  type PositionRow,
+  type ProposalRow,
+} from "../db/repos.js";
+import type { TradePlan, PlanTp } from "./strategi.js";
+import { executeBuy, executeSell } from "./eksekutor.js";
+import { onPositionClosed, currentStakeUsd } from "./sizing.js";
+import { creditEarlyHoldersForToken } from "../belajar/walletrep.js";
+import { lockToVault } from "./portofolio.js";
+import { fetchPairsForTokens } from "../collectors/dexscreener.js";
+import { fetchOhlcv } from "../collectors/geckoterminal.js";
+import { fetchTopTraders } from "../collectors/gmgnOpen.js";
+import { listWalletWatch, getPuncakLikuiditasTahanGlitch } from "../db/repos.js";
+import { fetchKlineOpen, fetchTokenInfo } from "../collectors/gmgnOpen.js";
+import { screenerFor } from "../config.js";
+import { catatSinyal } from "../belajar/sinyal.js";
+import { deteksiDistribusi } from "../keputusan/gerbang/aliran.js";
+import { getDb, kvDel, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
+import { hargaIndependen, hargaRagu, lastLook, selesaikanHargaRagu, selesaikanSemuaRagu } from "./penjagaHarga.js";
+import type { Candle, Chain } from "../collectors/types.js";
+import { notify, notifySinyal } from "../events.js";
+import { logger } from "../util/logger.js";
+import { formatJakarta } from "../util/time.js";
+
+// Manajer posisi: aktivasi proposal → posisi + order; loop pemantauan harga →
+// fill limit/SL/TP dari harga live + backfill candle 1 menit; deteksi rug jujur.
+
+export function activateProposal(proposal: ProposalRow): PositionRow | null {
+  const plan = JSON.parse(proposal.plan_json) as TradePlan;
+  const token = getTokenById(proposal.token_id);
+  if (!token) return null;
+  const cfg = getConfig();
+  const open = listOpenPositions();
+  if (open.some((p) => p.token_id === token.id)) return null; // sudah ada posisi token ini
+  if (open.length + 1 > cfg.strategi.maxPosisiTerbuka) {
+    notify(`⚠️ Proposal ${token.symbol ?? token.address} tidak diaktifkan: posisi terbuka sudah ${open.length}/${cfg.strategi.maxPosisiTerbuka}.`);
+    return null;
+  }
+  // Cabang uji G (sinyal GMGN), H (HOOD), dan A/B/C (lajur early) DIBUANG 4 Sep 2026 (arahan user:
+  // "tidak efektif"; datanya diarsipkan di data/arsip). Proposal dibuka apa adanya.
+  return bukaPosisi(proposal, plan, token, null);
+}
+
+// Uji varian langsung (dagang/ujiVarian.ts dkk): posisi paper tanpa proposal, bertanda kode.
+// HARGA WAJIB SEGAR: bug 4 Sep 03:15 — 15 posisi uji (terutama F) terisi pada harga baris
+// token yang basi berjam-jam (BAWSAQ masuk 400× di bawah harga nyata, BEAVER 27×) → PnL
+// semu $1.449. Sekarang harga ditarik ulang dari DexScreener saat membuka; tanpa harga
+// ≤3 menit, posisi TIDAK dibuka.
+export async function bukaPosisiUji(token: NonNullable<ReturnType<typeof getTokenById>>, plan: TradePlan, kode: string, hargaMasukMin?: number, hargaTrader?: number): Promise<PositionRow | null> {
+  let segar = token;
+  if (Date.now() - (token.last_updated_at ?? 0) > 60_000) {
+    try {
+      const fresh = await fetchPairsForTokens(token.chain as Chain, [token.address]);
+      if (fresh[0]) segar = upsertToken({ ...fresh[0], source: undefined });
+    } catch (err) {
+      logger.warn({ err: String(err) }, `bukaPosisiUji ${kode} $${token.symbol ?? "?"}: gagal menyegarkan harga`);
+    }
+  }
+  // DexScreener tidak mengenal pair-nya (W3 $UPTOOMUCH 4 Sep 14:20: dibuka dengan harga 14:19 lalu
+  // beku 95 menit) → coba close candle 1 menit GMGN; tanpa sumber harga hidup, JANGAN buka.
+  if (Date.now() - (segar.last_updated_at ?? 0) > 60_000) {
+    try {
+      const candles = await fetchKlineOpen(token.chain as Chain, token.address, "1m", 3, 0);
+      const terakhir = candles[candles.length - 1];
+      if (terakhir && terakhir.close > 0 && Date.now() - terakhir.ts * 1000 < 3 * 60_000) {
+        setTokenPrice(token.id, terakhir.close, Math.min(Date.now(), terakhir.ts * 1000 + 60_000));
+        segar = getTokenById(token.id) ?? segar;
+        logger.info(`bukaPosisiUji ${kode} $${token.symbol ?? "?"}: harga dari candle GMGN (DexScreener tidak punya pair)`);
+      }
+    } catch (err) {
+      logger.debug({ err: String(err) }, "harga cadangan GMGN gagal");
+    }
+  }
+  // PENJAGA HARGA: bila harga DexScreener token ini sedang ditahan (melonjak > 3×, belum dikonfirmasi),
+  // selesaikan dulu lewat candle GMGN; masih ragu → jangan buka (harga lama bukan harga nyata)
+  if (hargaRagu(token.id)) {
+    const h = await selesaikanHargaRagu(token.id);
+    if (h === "ditolak" || h === "tunda") {
+      // Ragu hanya menyangkut umpan DexScreener; bila pool on-chain menjawab, masuk di harga pool ($FSD 6 Sep)
+      const src = await hargaIndependen(token);
+      if (src && src.nama === "pool on-chain" && src.harga > 0) {
+        logger.info(`bukaPosisiUji ${kode} $${token.symbol ?? "?"}: DexScreener diragukan (${h}), masuk pakai pool on-chain ${src.harga.toPrecision(4)}`);
+        segar = { ...(getTokenById(token.id) ?? segar), price_usd: src.harga, last_updated_at: Date.now() };
+      } else {
+        logger.warn(`bukaPosisiUji ${kode} $${token.symbol ?? "?"}: harga diragukan (${h}) dan pool tidak menjawab — tidak dibuka`);
+        notify(`⚪ ${kode} lewat $${token.symbol ?? "?"}: harga sedang diragukan (DexScreener melonjak > 3×, ${h === "ditolak" ? "ditolak sumber independen" : "belum bisa dikonfirmasi"}) — posisi tidak dibuka.`);
+        kvDel(`uji_${kode}_${token.id}`);
+        return null;
+      }
+    } else segar = getTokenById(token.id) ?? segar;
+  }
+  if (!segar.price_usd || segar.price_usd <= 0 || Date.now() - (segar.last_updated_at ?? 0) > 3 * 60_000) {
+    logger.warn(`bukaPosisiUji ${kode} $${token.symbol ?? "?"}: harga tidak segar (${Math.round((Date.now() - (segar.last_updated_at ?? 0)) / 60_000)} mnt) — posisi tidak dibuka`);
+    notify(`⚪ ${kode} lewat $${token.symbol ?? "?"}: tidak ada sumber harga hidup (DexScreener tidak punya pair, candle GMGN kosong) — posisi tidak dibuka.`);
+    return null;
+  }
+  // PAJAK & HONEYPOT (user 7 Sep 2026, $HEYI pajak beli/jual 92% lolos FW karena data keamanan kosong): cek data
+  // keamanan; bila kosong, ambil dari GMGN sekarang. Pajak > uji.pajakMaksPct atau honeypot → tidak dibuka.
+  {
+    let sec: Partial<SecurityReport> | null = null;
+    try { sec = segar.security_json ? (JSON.parse(segar.security_json) as Partial<SecurityReport>) : null; } catch { sec = null; }
+    if (!sec || (sec.buyTaxPct === null && sec.sellTaxPct === null)) { try { sec = await fetchSecurityOpen(segar.chain as never, segar.address); } catch { sec = null; } }
+    const pajak = Math.max(sec?.buyTaxPct ?? 0, sec?.sellTaxPct ?? 0);
+    const maks = getConfig().uji.pajakMaksPct;
+    if (sec && (sec.isHoneypot === true || pajak > maks)) {
+      kvDel(`uji_${kode}_${token.id}`);
+      if (kvGet(`pajak_tolak_${token.id}`) === null) { kvSet(`pajak_tolak_${token.id}`, String(Date.now())); notify(`⚪ ${kode} lewat ${token.symbol ?? "?"}: ${sec.isHoneypot === true ? "honeypot" : `pajak beli ${sec.buyTaxPct ?? "?"}% / jual ${sec.sellTaxPct ?? "?"}% > ${maks}%`} — posisi tidak dibuka.`); }
+      return null;
+    }
+  }
+  // LAST LOOK HARGA MASUK (tinjauan silang 5 Sep 20:40): baris token baru / harga yang diterima sendiri
+  // tidak pernah lewat penjaga lonjakan — sebelum mengisi (dan pemandu live membeli sungguhan), harga
+  // masuk wajib dibenarkan sumber independen. Ditolak → kunci uji token ini dilepas agar tick berikutnya
+  // boleh mencoba lagi dengan harga yang sudah dikoreksi.
+  const hargaSinyal = segar.price_usd; // harga DexScreener saat sinyal (dipakai anti-kejar live)
+  // TERLAMBAT (7 Sep 2026): F4/F4S/F5 paper ikut aturan live — harga saat sinyal ≥ 2,5× harga beli trader → tidak dibuka
+  if (hargaTrader && hargaTrader > 0 && /^F4|^F5/.test(kode) && hargaSinyal >= hargaTrader * getConfig().gmgnTrade.maksKelipatanDariTrader) {
+    kvDel(`uji_${kode}_${token.id}`);
+    notify(`⚪ ${kode} lewat ${token.symbol ?? "?"}: harga sudah ${(hargaSinyal / hargaTrader).toFixed(1)}× harga beli trader — terlambat, posisi tidak dibuka.`);
+    return null;
+  }
+  const llMasuk = await lastLook(segar, segar.price_usd, `MASUK ${kode}`, undefined, false);
+  if (llMasuk.nyata && llMasuk.nama === "pool on-chain") {
+    // HARGA MASUK = HARGA POOL SAAT INI (6 Sep 2026 00:30, $Ponsan: DexScreener 0,000424 vs pool 0,000829 —
+    // live terisi di 0,000829, paper mencatat 0,000424 lalu "menang" +$15 sementara live rugi 37%).
+    // Pool on-chain = kebenaran; DexScreener tertinggal saat token sedang terbang. Berlaku semua varian
+    // agar paper jujur dan level TP/SL sama dengan kenyataan.
+    if (Math.abs(Math.log(llMasuk.nyata / segar.price_usd)) > Math.log(1.1)) {
+      logger.info(`bukaPosisiUji ${kode} $${token.symbol ?? "?"}: harga masuk pakai pool on-chain ${llMasuk.nyata.toPrecision(4)} (DexScreener ${segar.price_usd.toPrecision(4)}, ${((llMasuk.nyata / segar.price_usd - 1) * 100).toFixed(0)}%)`);
+    }
+    segar = { ...segar, price_usd: llMasuk.nyata };
+  } else if (!llMasuk.ok) {
+    kvDel(`uji_${kode}_${token.id}`);
+    notify(`⚪ ${kode} lewat $${token.symbol ?? "?"}: harga DexScreener ${segar.price_usd.toPrecision(3)} bertentangan dengan ${llMasuk.nama} ${llMasuk.nyata?.toPrecision(3)} — posisi tidak dibuka.`);
+    return null;
+  }
+  // FW: harga pool sesudah beli trader lebih tinggi dari harga DexScreener yang mungkin masih
+  // sebelum beli itu — isi paper memakai yang lebih tinggi (salinan objek; baris token tidak diubah)
+  const hargaDasar: number = segar.price_usd ?? 0;
+  if (hargaDasar <= 0) return null;
+  const hargaIsi = hargaMasukMin && hargaMasukMin > hargaDasar ? hargaMasukMin : hargaDasar;
+  const rencana: TradePlan = { ...plan, hargaSaatRencana: hargaIsi };
+  const posBaru = bukaPosisi(null, rencana, { ...segar, price_usd: hargaIsi }, kode);
+  // ACUAN ANTI-KEJAR (6 Sep 2026, $WARCAT/$DUST): DexScreener saat sinyal sering masih harga SEBELUM beli
+  // trader (tertinggal 30–80%), sehingga live "terbang +78%" padahal hanya +24% dari harga beli trader
+  // (copyfomo). Acuan = yang lebih tinggi antara DexScreener dan harga beli trader (bila masuk akal,
+  // 0,2–5× DexScreener); tidak pernah lebih ketat dari sebelumnya.
+  const traderOk = hargaTrader !== undefined && hargaTrader > 0 && hargaTrader >= hargaSinyal / 5 && hargaTrader <= hargaSinyal * 5 ? hargaTrader : null;
+  if (posBaru) kvSetJson(`harga_sinyal_${posBaru.id}`, { sinyal: Math.max(hargaSinyal, traderOk ?? 0), dex: hargaSinyal, trader: traderOk, masuk: hargaIsi, sumber: llMasuk.nama ?? "DexScreener" });
+  return posBaru;
+}
+
+function bukaPosisi(
+  proposal: ProposalRow | null,
+  plan: TradePlan,
+  token: NonNullable<ReturnType<typeof getTokenById>>,
+  varian: string | null,
+): PositionRow | null {
+  const pos = insertPosition({
+    tokenId: token.id,
+    proposalId: proposal?.id ?? null,
+    capitalUsd: plan.capitalUsd,
+    slPct: plan.slPct,
+    tpJson: JSON.stringify(plan.tps.map((tp) => ({ ...tp, done: false }))),
+    trailingPct: plan.trailingPct,
+    progressionStep: 0,
+  });
+  if (varian) kvSet(`varian_posisi_${pos.id}`, varian);
+  // Buku sinyal: setiap posisi (proposal maupun uji) = fase "dieksekusi"
+  catatSinyal({ tokenId: token.id, sumber: varian ? `uji:${varian}` : "posisi", kekuatan: plan.capitalUsd, detail: plan.catatan[plan.catatan.length - 1] ?? "", faseKe: "dieksekusi" });
+
+  for (const rung of plan.rungs) {
+    if (rung.tipe === "market") {
+      const price = token.price_usd ?? plan.hargaSaatRencana;
+      const order = insertOrder({
+        positionId: pos.id,
+        kind: "MARKET",
+        rungLabel: rung.label,
+        side: "BUY",
+        targetPrice: null,
+        usdAmount: rung.usdAmount,
+        sellFraction: null,
+        expiresAt: null,
+      });
+      const fill = executeBuy(getPosition(pos.id)!, order, price, rung.usdAmount, rung.label);
+      setOrderStatus(order.id, fill ? "FILLED" : "CANCELLED");
+      // Beli market: TP/SL hanya boleh dipicu candle SETELAH momen ini (lihat processPosition)
+      if (fill) catatIsi(pos.id);
+    } else {
+      insertOrder({
+        positionId: pos.id,
+        kind: "LIMIT_SUPPORT",
+        rungLabel: rung.label,
+        side: "BUY",
+        targetPrice: rung.targetPrice,
+        usdAmount: rung.usdAmount,
+        sellFraction: null,
+        expiresAt: plan.expiresAtMs,
+      });
+    }
+  }
+
+  // Terapkan SL struktural bila lebih ketat masuk akal (pakai yang LEBIH TINGGI antara SL% dan struktural agar keluar lebih cepat saat jebol)
+  const withFills = getPosition(pos.id)!;
+  if (plan.slStrukturalPrice !== null && withFills.avg_entry_price) {
+    const slPctPrice = withFills.avg_entry_price * (1 - plan.slPct / 100);
+    updatePositionSl(pos.id, Math.max(plan.slStrukturalPrice, slPctPrice));
+  }
+
+  logger.info(`Posisi #${pos.id} dibuka untuk ${token.symbol ?? token.address} (modal $${plan.capitalUsd})${varian ? ` varian ${varian}` : ""}`);
+
+  // KARTU SINYAL ke chat kedua (user 4 Sep 2026 23:40: ambil posisi manual dulu) untuk varian terpilih
+  if (varian && getConfig().telegram.varianSinyal.includes(varian)) {
+    const terisi = getPosition(pos.id)!;
+    const hargaMasuk = terisi.avg_entry_price ?? token.price_usd ?? plan.hargaSaatRencana;
+    const umur = token.pair_created_at ? Math.round((Date.now() - token.pair_created_at) / 60_000) : null;
+    const gmgnPath = ({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" } as Record<string, string>)[token.chain] ?? token.chain;
+    notifySinyal(
+      `🎯 SINYAL ${varian} — $${token.symbol ?? "?"} (${token.chain.toUpperCase()})\n` +
+        `CHAIN: ${token.chain.toUpperCase()}\nCA: ${token.address}\n` +
+        `Harga: ${hargaMasuk.toPrecision(4)} | MCAP $${Math.round(token.mcap_usd ?? 0).toLocaleString("en")} | Liq $${Math.round(token.liquidity_usd ?? 0).toLocaleString("en")}` +
+        (umur !== null ? ` | umur ${umur < 120 ? umur + " mnt" : (umur / 60).toFixed(1) + " jam"}` : "") +
+        (token.holder_count ? ` | holder ${token.holder_count}` : "") +
+        `\nRencana: TP ${plan.tps.map((tp) => `+${tp.naikPct}% jual ${Math.round(tp.jualPorsi * 100)}%`).join(", ")}; SL -${plan.slPct}%` +
+        (plan.trailingPct ? `; sisa trailing ${plan.trailingPct}%` : "") +
+        `\nAlasan: ${(plan.catatan[plan.catatan.length - 1] ?? "").slice(0, 260)}` +
+        `\nhttps://gmgn.ai/${gmgnPath}/token/${token.address}\n#${pos.id}`,
+    );
+  }
+
+  // Catat wallet pantauan yang sedang pegang token ini + jumlah barangnya —
+  // dipakai penjaga posisi: kalau mereka buang, kita harus tahu SEBELUM terlambat.
+  void (async () => {
+    try {
+      const watch = listWalletWatch().filter((w) => w.chain === token.chain);
+      if (watch.length === 0) return;
+      const tt = await fetchTopTraders(token.chain as Chain, token.address);
+      if (!tt.dataAda) return;
+      const dipegang = tt.traders
+        .filter((t) => watch.some((w) => w.address === t.address) && t.masihHold)
+        .map((t) => ({ address: t.address, usd: t.usdValue ?? 0 }));
+      if (dipegang.length > 0) {
+        kvSetJson(`poswatch_${pos.id}`, dipegang);
+        logger.info(`Posisi #${pos.id}: ${dipegang.length} wallet pantauan ikut pegang — dijaga.`);
+      }
+    } catch {}
+  })();
+
+  return getPosition(pos.id)!;
+}
+
+// Penjaga: cek apakah wallet pantauan yang ikut pegang sudah mulai buang barang.
+async function checkWalletExit(positionId: number): Promise<void> {
+  const pos = getPosition(positionId);
+  if (!pos || pos.status !== "OPEN" || pos.tokens_qty <= 0) return;
+  const dipegang = kvGetJson<Array<{ address: string; usd: number }>>(`poswatch_${positionId}`, []);
+  if (dipegang.length === 0) return;
+  if (kvGet(`poswatch_alerted_${positionId}`) !== null) return;
+
+  const token = getTokenById(pos.token_id);
+  if (!token) return;
+  const tt = await fetchTopTraders(token.chain as Chain, token.address);
+  if (!tt.dataAda) return;
+
+  const byAddr = new Map(tt.traders.map((t) => [t.address, t]));
+  const sudahJual = dipegang.filter((d) => {
+    const now = byAddr.get(d.address);
+    if (!now) return true; // hilang dari daftar = sudah keluar
+    return !now.masihHold || (now.usdValue ?? 0) < d.usd * 0.5; // buang >50%
+  });
+
+  if (sudahJual.length === 0) return;
+  kvSet(`poswatch_alerted_${positionId}`, "1");
+  const cfg = getConfig();
+  const nama = token.symbol ?? "?";
+  if (cfg.walletPantau.autoJualIkutWallet) {
+    executeSell(pos, null, token.price_usd ?? 0, 1, "IKUT_WALLET");
+    cancelPendingForPosition(positionId);
+    finishPosition(positionId, "CLOSED", "Wallet pantauan jual — ikut keluar");
+    notify(`🚨 $${nama}: ${sudahJual.length} wallet pantauan BUANG barang → posisi DIJUAL otomatis (jangan keduluan dia).`);
+  } else {
+    notify(
+      `🚨 $${nama}: ${sudahJual.length} wallet pantauan mulai BUANG barangnya!\n` +
+        `Pertimbangkan jual sekarang — jangan sampai keduluan. (Auto-jual bisa diaktifkan: walletPantau.autoJualIkutWallet)`,
+    );
+  }
+}
+
+// ---- Loop pemantauan (dipanggil scheduler tiap ~45 detik) ----
+export async function monitorTick(): Promise<void> {
+  const open = listOpenPositions();
+  const pending = listPendingOrders();
+  if (open.length === 0 && pending.length === 0) return;
+
+  // 1) Refresh harga token terkait (batch per chain via DexScreener)
+  const tokenIds = new Set<number>([...open.map((p) => p.token_id), ...pending.map((o) => getPosition(o.position_id)?.token_id ?? -1)]);
+  tokenIds.delete(-1);
+  const byChain = new Map<Chain, string[]>();
+  const idByAddr = new Map<string, number>();
+  for (const id of tokenIds) {
+    const t = getTokenById(id);
+    if (!t) continue;
+    const arr = byChain.get(t.chain as Chain) ?? [];
+    arr.push(t.address);
+    byChain.set(t.chain as Chain, arr);
+    idByAddr.set(`${t.chain}:${t.address}`, id);
+  }
+  for (const [chain, addrs] of byChain) {
+    const fresh = await fetchPairsForTokens(chain, addrs, 0); // tanpa cache: tiap tick pembacaan baru
+    for (const f of fresh) {
+      upsertToken({ ...f, source: undefined });
+    }
+  }
+  // 1b) PENJAGA HARGA: lonjakan > 3× yang ditahan lapisan DB (repos.saringLonjakanHarga) diselesaikan
+  //     lewat candle GMGN (dagang/penjagaHarga.ts), maksimal 8 dtk per tick agar pantauan tidak tertahan.
+  await selesaikanSemuaRagu(tokenIds, 8000);
+
+  // 2) Proses tiap posisi terbuka — hanya DB + harga yang baru disegarkan, tanpa panggilan
+  //    jaringan per posisi (candle & penjaga wallet dikerjakan loop latar di bawah).
+  const mulaiProses = Date.now();
+  for (const p of open) {
+    try {
+      await processPosition(p.id);
+    } catch (err) {
+      logger.warn({ err: String(err), positionId: p.id }, "processPosition gagal");
+    }
+  }
+  const lamaProses = Date.now() - mulaiProses;
+  if (lamaProses > 10_000) logger.warn(`Pantauan posisi lambat: ${open.length} posisi dalam ${(lamaProses / 1000).toFixed(1)} dtk`);
+  void latarCandle();
+
+  // 3) POSISI ZOMBIE: terbuka tapi tidak pernah terisi & tidak ada order menunggu.
+  //    Contoh nyata: posisi KURO menganggur 35 jam dengan qty 0 karena semua rung
+  //    limit-nya kedaluwarsa tanpa tersentuh. Tutup otomatis agar slot posisi bebas.
+  for (const p of listOpenPositions()) {
+    if (p.tokens_qty > 0) continue;
+    const adaPending = listPendingOrders(p.id).length > 0;
+    if (adaPending) continue;
+    const t = getTokenById(p.token_id);
+    closePosition(p.id, "CLOSED", "Tidak pernah terisi — semua order kedaluwarsa");
+    notify(
+      `⌛ Posisi $${t?.symbol ?? "?"} ditutup: harga tidak pernah turun ke level order. ` +
+        `Modal $${p.capital_usd} tidak pernah keluar — slot posisi dibebaskan.`,
+    );
+  }
+
+  // 4) Ladder kedaluwarsa
+  const now = Date.now();
+  for (const o of listPendingOrders()) {
+    if (o.expires_at !== null && o.expires_at < now) {
+      setOrderStatus(o.id, "EXPIRED");
+      const pos = getPosition(o.position_id);
+      const t = pos ? getTokenById(pos.token_id) : undefined;
+      notify(`⌛ Rung ${o.rung_label} untuk ${t?.symbol ?? "?"} kedaluwarsa (tidak tersentuh) — modal tetap aman di kas.`);
+    }
+  }
+}
+
+// LOOP LATAR CANDLE + PENJAGA WALLET: berjalan terus selama masih ada posisi yang candle-nya
+// lebih tua dari intervalCandleDetik, satu posisi per giliran (yang paling lama tidak disegarkan
+// lebih dulu), mengikuti pacing bucket GeckoTerminal/GMGN. Tidak pernah ditunggu oleh
+// monitorTick, sehingga penilaian harga tiap posisi tetap tiap intervalPantauDetik.
+let candleLatarJalan = false;
+async function latarCandle(): Promise<void> {
+  if (candleLatarJalan) return;
+  candleLatarJalan = true;
+  try {
+    for (let putaran = 0; putaran < 500; putaran++) {
+      const cfg = getConfig();
+      const now = Date.now();
+      const perlu = listOpenPositions()
+        .map((p) => ({ p, pada: Number(kvGet(`candle_pada_${p.id}`) ?? 0) }))
+        .filter((x) => now - x.pada >= cfg.strategi.intervalCandleDetik * 1000)
+        .sort((a, b) => a.pada - b.pada);
+      if (perlu.length === 0) break;
+      const { p } = perlu[0]!;
+      kvSet(`candle_pada_${p.id}`, String(Date.now()));
+      const token = getTokenById(p.token_id);
+      if (!token) continue;
+      try {
+        {
+          // Token tanpa pair DexScreener (UPTOOMUCH 0x96e7…) tetap punya candle di GMGN (per alamat token).
+          // GeckoTerminal (gratis, ±15/menit) sering 429 saat posisi banyak (17:30, 56× dalam 30 mnt)
+          // → kegagalannya tidak boleh menggugurkan cadangan GMGN (Plus, bobot kline 2).
+          let candles: Candle[] = [];
+          if (token.pair_address) {
+            try {
+              candles = await fetchOhlcv(token.chain as Chain, token.pair_address, "minute", 1, 5, token.address);
+            } catch {
+              candles = [];
+            }
+          }
+          // GeckoTerminal tidak punya Robinhood → candle 1m dari GMGN OpenAPI
+          if (candles.length === 0) candles = await fetchKlineOpen(token.chain as Chain, token.address, "1m", 5, 20_000);
+          // PENJAGA CANDLE (7 Sep 2026 22:40 WIB): 27 posisi dalam 4 hari (BSC 15, Solana 6) menyimpan candle harga
+          // BNB/SOL dari pool terbalik GeckoTerminal → closeHighSince ~$722/$259 "mengonfirmasi" semua TP sekaligus
+          // (boxcat #1837: TP1+TP2 di tick yang sama, lalu trailing dari puncak palsu menjual sisa di harga pasar).
+          // Candle yang close-nya > 10× atau < 1/10 harga DB dibuang bersama cache lamanya; posisi lalu dinilai
+          // dari harga kini saja sampai candle waras datang.
+          {
+            const acuan = token.price_usd ?? 0;
+            const tutup = candles.length > 0 ? candles[candles.length - 1]!.close : 0;
+            if (candles.length > 0 && acuan > 0 && (tutup > acuan * 10 || tutup < acuan / 10)) {
+              logger.warn(`Candle ${token.symbol ?? "?"} (${token.chain}) dibuang: close ${tutup} vs harga DB ${acuan} — pool terbalik / feed salah`);
+              kvSetJson(`candle_cache_${p.id}`, { pada: Date.now(), candles: [] });
+              candles = [];
+            }
+          }
+          if (candles.length > 0) {
+            kvSetJson(`candle_cache_${p.id}`, { pada: Date.now(), candles });
+            // HARGA CADANGAN (4 Sep 2026 15:58, W3 $UPTOOMUCH: DexScreener tidak mengenal pair-nya →
+            // price_usd beku 95 menit di −1% padahal candle GMGN menunjukkan −70%; SL tidak pernah
+            // terpicu). Bila harga token lebih tua dari 90 dtk, pakai close candle terakhir.
+            const terakhir = candles[candles.length - 1]!;
+            if (Date.now() - (token.last_updated_at ?? 0) > 90_000 && terakhir.close > 0) {
+              setTokenPrice(token.id, terakhir.close, Math.min(Date.now(), terakhir.ts * 1000 + 60_000));
+              const kunciLapor = `harga_cadangan_lapor_${p.id}`;
+              if (kvGet(kunciLapor) === null) {
+                kvSet(kunciLapor, "1");
+                logger.warn(`Posisi #${p.id} $${token.symbol ?? "?"}: harga DexScreener basi — memakai close candle GMGN sebagai harga`);
+              }
+            }
+          } else if (Date.now() - (token.last_updated_at ?? 0) > 90_000) {
+            // Tidak ada candle (tidak ada transaksi ≥1 jam, atau token mati) → token info GMGN:
+            // harga + likuiditas + holder, agar deteksi rug/thesis melihat kenyataan
+            // (UPTOOMUCH 4 Sep: liq $9.594 → $262, harga −80%, kline kosong).
+            const info = await fetchTokenInfo(token.chain as Chain, token.address);
+            if (info?.price && info.price > 0) {
+              setTokenPrice(token.id, info.price, Date.now(), info.liquidity, info.holderCount);
+              logger.warn(`Posisi #${p.id} $${token.symbol ?? "?"}: tanpa candle & pair — harga/likuiditas dari token info GMGN (liq $${Math.round(info.liquidity ?? 0)})`);
+            }
+          }
+        }
+        await checkWalletExit(p.id); // hasil top-traders di-cache 5 menit, hemat API
+      } catch (err) {
+        logger.debug({ err: String(err), positionId: p.id }, "latarCandle gagal");
+      }
+    }
+  } finally {
+    candleLatarJalan = false;
+  }
+}
+
+// Catat momen pengisian: `isi_terakhir` untuk filter candle TP/SL, `isi_pertama` sebagai
+// titik nol semua aturan tesis (puncak likuiditas, volume mati, holder beku, time stop).
+// Tesis dibentuk saat MASUK — order support yang terisi 48 menit setelah proposal
+// (QUBY) tidak boleh dinilai dengan riwayat sebelum terisi.
+function catatIsi(posId: number): void {
+  const now = String(Date.now());
+  kvSet(`isi_terakhir_${posId}`, now);
+  if (kvGet(`isi_pertama_${posId}`) === null) kvSet(`isi_pertama_${posId}`, now);
+}
+export function waktuMasukPosisi(pos: { id: number; opened_at: number }): number {
+  const isi = Number(kvGet(`isi_pertama_${pos.id}`) ?? 0);
+  return isi > 0 ? isi : pos.opened_at;
+}
+
+async function processPosition(positionId: number): Promise<void> {
+  const cfg = getConfig();
+  const pos = getPosition(positionId);
+  if (!pos || pos.status !== "OPEN") return;
+  const token = getTokenById(pos.token_id);
+  if (!token) return;
+  const price = token.price_usd;
+  if (!price || price <= 0) return;
+
+  // --- Deteksi RUG: pakai ambang YANG SAMA dengan deteksi level token, yaitu
+  //     likuiditas anjlok >80% DARI PUNCAKNYA SENDIRI. Sebelumnya di sini dipakai
+  //     ambang global (likuiditasMinUsd × 0,2) sehingga token yang sudah ditandai
+  //     RUGGED tetap dipegang posisinya — persis yang terjadi pada MACRODUCK. ---
+  const liq = token.liquidity_usd ?? null;
+  // PUNCAK SEJAK MASUK, bukan puncak sepanjang hidup token. Dua posisi yang user
+  // setujui (PLATY 2 Sep 23:20, BEAVER 3 Sep 01:56) ditutup 22–40 detik setelah
+  // dibuka karena "likuiditas turun 55% dari puncak" — puncaknya terjadi SEBELUM
+  // entry (spike $31k → $14k saat masuk, dan gerbang sudah menilai kondisi itu).
+  // Tesis dibentuk pada kondisi saat masuk; yang diukur adalah pemburukan sesudahnya.
+  const waktuMasuk = waktuMasukPosisi(pos);
+  const kunciLiq = `liq_masuk_${pos.id}`;
+  let liqMasuk = Number(kvGet(kunciLiq) ?? "0");
+  // Likuiditas "saat masuk" dicatat saat posisi sudah TERISI, bukan saat order dipasang
+  if (liqMasuk <= 0 && liq !== null && liq > 0 && pos.tokens_qty > 0) {
+    liqMasuk = liq;
+    kvSet(kunciLiq, String(liq));
+  }
+  // Puncak likuiditas yang TAHAN GLITCH: nilai tertinggi KEDUA dari snapshot (satu pembacaan tinggi
+  // palsu tidak jadi puncak), dan tidak lebih dari 5× likuiditas saat masuk (tinjauan silang 5 Sep).
+  const puncakSejakMasuk = pos.tokens_qty > 0 ? getPuncakLikuiditasTahanGlitch(token.id, waktuMasuk) : null;
+  let puncakLiq = Math.max(liqMasuk, puncakSejakMasuk ?? 0) > 0 ? Math.max(liqMasuk, puncakSejakMasuk ?? 0) : null;
+  if (puncakLiq !== null && liqMasuk > 0) puncakLiq = Math.min(puncakLiq, liqMasuk * 5);
+  const rugByLiqDrop = liq !== null && puncakLiq !== null && puncakLiq > 0 && liq < puncakLiq * 0.2;
+  const rugByLiqAbsolut = liq !== null && liq < screenerFor(token.chain).likuiditasMinUsd * 0.2;
+  const rugByStatus = token.status === "RUGGED";
+  // KONFIRMASI DUA TICK (4 Sep 2026 23:20): 4 posisi W di BSC "terjual" 5–15× dalam hitungan detik
+  // oleh SATU tick harga glitch pool tipis (218, Stonks, bMEME, 扶桑) yang tidak ada di candle maupun
+  // snapshot — PnL paper +$551 khayalan. Tick mentah hanya boleh memicu TP/SL/rug-harga bila tick
+  // SEBELUMNYA (≤ 90 dtk) juga memenuhi, atau candle penutupan mengonfirmasi. Biaya: gerakan nyata
+  // dieksekusi satu tick (20 dtk) lebih lambat.
+  const tickSebelum = kvGetJson<{ price: number; liq?: number; ts: number }>(`tick_sebelum_${pos.id}`, { price: 0, ts: 0 });
+  kvSetJson(`tick_sebelum_${pos.id}`, { price, liq: liq ?? 0, ts: Date.now() });
+  const tickKonfirmasi = tickSebelum.price > 0 && Date.now() - tickSebelum.ts <= 90_000 ? tickSebelum.price : null;
+  // DUA TICK JUGA UNTUK LIKUIDITAS (tinjauan silang 5 Sep 20:40): satu pembacaan likuiditas DexScreener
+  // yang salah (daftar pair tidak lengkap, ganti pair terbaik ke pool kecil, migrasi launchpad → AMM)
+  // tidak boleh langsung menjual — tick sebelumnya juga harus menunjukkan likuiditas runtuh (< 0,3× puncak).
+  const liqKonfirmasi = Date.now() - tickSebelum.ts <= 90_000 && tickSebelum.liq !== undefined && tickSebelum.liq > 0 ? tickSebelum.liq : null;
+  const rugByLiqDropKonf = rugByLiqDrop && liqKonfirmasi !== null && puncakLiq !== null && liqKonfirmasi < puncakLiq * 0.3;
+  const rugByLiqAbsolutKonf = rugByLiqAbsolut && liqKonfirmasi !== null && liqKonfirmasi < screenerFor(token.chain).likuiditasMinUsd * 0.3;
+  // Status RUGGED ditulis dari SATU pembacaan (refreshWatched/sweepRug) dan lengket → hanya dipercaya
+  // bila dua tick pantauan sendiri juga menunjukkan likuiditas runtuh
+  const rugByStatusKonf = rugByStatus && liq !== null && puncakLiq !== null && liq < puncakLiq * 0.3 && liqKonfirmasi !== null && liqKonfirmasi < puncakLiq * 0.3;
+  // KONSISTENSI LIKUIDITAS (5 Sep 2026 19:10, $SAYSLOP): harga −90% lewat penjualan nyata pasti
+  // menguras sisi quote pool (likuiditas USD ikut anjlok, ≈ akar rasio harga). Harga "hancur" sementara
+  // likuiditas utuh = umpan harga rusak, bukan rug → jangan jual.
+  const liqKonsistenRug = liq === null || liqMasuk <= 0 || liq < liqMasuk * 0.6;
+  const rugByPrice = pos.avg_entry_price !== null && price < pos.avg_entry_price * 0.1 && tickKonfirmasi !== null && tickKonfirmasi < pos.avg_entry_price * 0.1 && liqKonsistenRug;
+  const rugLikuiditas = rugByLiqDropKonf || rugByLiqAbsolutKonf || rugByStatusKonf;
+  // Harga eksekusi paper saat rug likuiditas: bila DexScreener sedang ditahan (ragu, sisi turun, belum
+  // dibantah sumber independen) dan likuiditas ternyata memang runtuh, harga yang ditahan itulah
+  // kenyataannya — jangan mencatat kerugian rug di harga lama (mengecilkan rugi pembanding F/W/K).
+  const raguToken = hargaRagu(token.id);
+  const hargaEksekusi = rugLikuiditas && raguToken && raguToken.sisi === "turun" && !raguToken.ditolakOleh ? Math.min(price, raguToken.harga) : price;
+  if ((rugLikuiditas || rugByPrice) && pos.tokens_qty > 0) {
+    // LAST LOOK: rug karena harga saja (likuiditas belum runtuh) wajib dibenarkan sumber independen
+    if (!rugLikuiditas) {
+      const masukRug = pos.avg_entry_price ?? 0;
+      const ll = await lastLook(token, price, "RUG harga", (nyata) => masukRug > 0 && nyata < masukRug * 0.2);
+      if (!ll.ok) return;
+    }
+    executeSell(pos, null, hargaEksekusi, 1, "RUG");
+    cancelPendingForPosition(pos.id);
+    const alasan = !rugLikuiditas
+      ? "Harga hancur -90% (rug)"
+      : rugByLiqDropKonf
+        ? `Likuiditas anjlok ${Math.round((1 - liq! / puncakLiq!) * 100)}% dari puncak (rug)`
+        : "Likuiditas ditarik (rug)";
+    finishPosition(pos.id, "RUG", alasan);
+    return;
+  }
+
+  // --- THESIS STOP: alasan masuk sudah rusak → keluar tanpa menunggu stop-loss.
+  //     (Prinsip O6 user; dipicu oleh kasus MACRODUCK yang rug 80 menit setelah entry) ---
+  if (pos.tokens_qty > 0) {
+    const alasanRusak: string[] = [];
+
+    // 1) Fase distribusi: holder berhenti bertambah tapi volume melonjak
+    const dist = deteksiDistribusi(token.id, waktuMasuk);
+    if (dist.terdeteksi) alasanRusak.push(dist.alasan!);
+
+    // 2) Turnover ekstrem: volume 24 jam berkali-kali lipat likuiditas. Ambang
+    //    disamakan dengan gerbang aliran (TOLAK di 40×) — dulu 25×, padahal gerbang
+    //    meloloskan sampai 40×, jadi posisi bisa dibuka lalu langsung ditutup.
+    //    TURNOVER DIUKUR TERHADAP SAAT MASUK (4 Sep 2026 15:02, F4 $CRCL live: dibeli 15:01:42,
+    //    thesis stop "turnover 41×" 15:02:29 — turnover sudah 41× SAAT masuk, jadi bukan
+    //    pemburukan; uang sungguhan keluar-masuk dalam 47 detik hanya untuk membayar gas).
+    //    Tesis dibentuk saat masuk; yang diukur adalah pemburukan sesudahnya (prinsip yang sama
+    //    dengan puncak likuiditas). Stop bila ≥ 40× DAN ≥ 1,5× turnover saat masuk.
+    const turnover = liq && liq > 0 ? (token.vol24h_usd ?? 0) / liq : 0;
+    const kunciTurn = `turnover_masuk_${pos.id}`;
+    let turnMasuk = Number(kvGet(kunciTurn) ?? "-1");
+    if (turnMasuk < 0 && liq && liq > 0) {
+      turnMasuk = turnover;
+      kvSet(kunciTurn, String(turnover));
+    }
+    // Alasan yang bergantung pada likuiditas hanya sah bila tick sebelumnya juga menunjukkannya
+    // (dua tick — satu pembacaan likuiditas DexScreener yang salah tidak boleh menutup posisi live).
+    const liqStabil = liq !== null && liq > 0 && liqKonfirmasi !== null && Math.abs(Math.log(liq / liqKonfirmasi)) < Math.log(2);
+    if (turnover >= 40 && (turnMasuk < 0 || turnover >= turnMasuk * 1.5) && liqStabil) {
+      alasanRusak.push(`Turnover ${turnover.toFixed(0)}× likuiditas (saat masuk ${turnMasuk >= 0 ? turnMasuk.toFixed(0) + "×" : "?"}) — pola sebelum LP ditarik`);
+    }
+
+    // 3) Likuiditas menyusut tajam dari puncak SEJAK MASUK (belum sampai ambang rug penuh) — dua tick
+    if (liq !== null && puncakLiq !== null && puncakLiq > 0 && liq < puncakLiq * 0.5 && liqKonfirmasi !== null && liqKonfirmasi < puncakLiq * 0.6) {
+      alasanRusak.push(`Likuiditas turun ${Math.round((1 - liq / puncakLiq) * 100)}% dari puncak sejak masuk`);
+    }
+
+    // 4) VOLUME MATI — "kalau tidak ada volume harus kabur" (aturan user).
+    //    Volume 1 jam saat masuk disimpan sekali; bila sekarang tinggal <20%-nya
+    //    setelah posisi berumur ≥30 menit, minat sudah pergi: keluar sebelum harga
+    //    menyusul. Ini bukan stop harga — ini stop TESIS.
+    const kunciVol = `vol1h_masuk_${pos.id}`;
+    const volMasuk = Number(kvGet(kunciVol) ?? "0");
+    if (volMasuk <= 0 && (token.vol1h_usd ?? 0) > 0) kvSet(kunciVol, String(token.vol1h_usd));
+    // Umur posisi dihitung sejak TERISI (bukan sejak order dipasang)
+    const umurPosisiMenit = (Date.now() - waktuMasuk) / 60_000;
+    if (volMasuk > 0 && umurPosisiMenit >= 30 && token.vol1h_usd !== null && token.vol1h_usd < volMasuk * 0.2) {
+      alasanRusak.push(
+        `Volume mati: 1 jam ${Math.round(token.vol1h_usd).toLocaleString("en")} tinggal ${Math.round((token.vol1h_usd / volMasuk) * 100)}% dari saat masuk (${Math.round(volMasuk).toLocaleString("en")})`,
+      );
+    }
+
+    // 5) TIME STOP lajur EARLY: early adalah taruhan pada "running" cepat bersama
+    //    wallet pintar. Kalau setelah N menit belum naik X%, tesisnya tidak terbukti
+    //    — keluar, jangan jadi bagholder token 1 jam.
+    if (pos.proposal_id && kvGet(`early_proposal_${pos.proposal_id}`) !== null) {
+      const e = getConfig().earlyCall;
+      const naikPct = pos.avg_entry_price ? ((price - pos.avg_entry_price) / pos.avg_entry_price) * 100 : 0;
+      if (umurPosisiMenit >= e.timeStopMenit && naikPct < e.timeStopMinNaikPct) {
+        alasanRusak.push(`Time stop early call: ${Math.round(umurPosisiMenit)} menit, baru ${naikPct.toFixed(1)}% (< ${e.timeStopMinNaikPct}%)`);
+      }
+    }
+
+    // 7) TIME STOP uji varian langsung (K/E/W/G) — parameter per varian di kv uji_posisi_<pos>
+    const ujiRaw = kvGet(`uji_posisi_${pos.id}`);
+    if (ujiRaw) {
+      try {
+        const u = JSON.parse(ujiRaw) as { kode: string; timeStopMenit: number; minNaikPct: number; harapan?: boolean; harapanMenit?: number };
+        const naikPct = pos.avg_entry_price ? ((price - pos.avg_entry_price) / pos.avg_entry_price) * 100 : 0;
+        if (umurPosisiMenit >= u.timeStopMenit && naikPct < u.minNaikPct) {
+          alasanRusak.push(`Time stop uji ${u.kode}: ${Math.round(umurPosisiMenit)} menit, baru ${naikPct.toFixed(1)}% (< ${u.minNaikPct}%)`);
+        }
+        // PERPUTARAN BOT (uji.perputaranBot): aliran transaksi jauh melampaui jumlah holder → untung ≥ ambang, jual semua.
+        const pb = getConfig().uji.perputaranBot;
+        if (pb.aktif && pb.varian.includes(u.kode) && naikPct >= pb.jualDiUntungPct) {
+          const m = getDb().prepare("SELECT avg(n_beli + n_jual) AS tx, avg(beli_usd + jual_usd) AS vol, avg(holders) AS h, avg(liq_usd) AS liq, count(*) AS n FROM (SELECT * FROM mikro_token WHERE token_id = ? ORDER BY ts DESC LIMIT ?)").get(token.id, pb.menit) as { tx: number | null; vol: number | null; h: number | null; liq: number | null; n: number };
+          if (m.n >= 2 && m.h && m.h > 50) {
+            const txPer100 = ((m.tx ?? 0) / m.h) * 100;
+            const volLiq = m.liq && m.liq > 0 ? ((m.vol ?? 0) / m.liq) * 100 : 0;
+            if (txPer100 >= pb.txPer100Holder || volLiq >= pb.volLiqPct) {
+              alasanRusak.push(`Perputaran bot (uji ${u.kode}): ${txPer100.toFixed(0)} tx per 100 holder/mnt (wajar ±5), volume ${volLiq.toFixed(0)}% likuiditas/mnt (wajar ±5%) — untung ${naikPct.toFixed(0)}% diamankan, jual semua`);
+            }
+          }
+        }
+        // "Did expected behavior happen?" (kerangka user 4 Sep 2026 05:00): kalau saya benar,
+        // setelah masuk holder harus bertambah dan pembeli > penjual. Setelah harapanMenit,
+        // bila holder tidak naik ≥2%, harga ≤ masuk, dan jual > beli 1 jam → momentum gagal, keluar.
+        if (u.harapan) {
+          const kunciH = `holder_masuk_${pos.id}`;
+          const h0 = Number(kvGet(kunciH) ?? 0);
+          if (!h0 && token.holder_count) kvSet(kunciH, String(token.holder_count));
+          else if (h0 && umurPosisiMenit >= (u.harapanMenit ?? 60) && token.holder_count !== null) {
+            const b = token.buys1h ?? 0, s = token.sells1h ?? 0;
+            if (token.holder_count < h0 * 1.02 && naikPct <= 0 && s > b) {
+              alasanRusak.push(`Perilaku yang diharapkan tidak terjadi (uji ${u.kode}): ${Math.round(umurPosisiMenit)} mnt, holder ${h0}→${token.holder_count}, beli/jual 1j ${b}/${s}, harga ${naikPct.toFixed(1)}%`);
+            }
+          }
+        }
+      } catch { /* abaikan */ }
+    }
+
+
+    if (alasanRusak.length > 0) {
+      // LAST LOOK: umpan harga yang jadi dasar keputusan harus waras menurut sumber independen
+      const ll = await lastLook(token, price, "THESIS_STOP");
+      if (!ll.ok) return;
+      executeSell(pos, null, price, 1, "THESIS_STOP");
+      cancelPendingForPosition(pos.id);
+      finishPosition(pos.id, "CLOSED", `Thesis stop: ${alasanRusak[0]}`);
+      notify(
+        `🛑 $${token.symbol ?? "?"}: ALASAN MASUK RUSAK — posisi ditutup sebelum stop-loss.\n` +
+          alasanRusak.map((a) => `• ${a}`).join("\n"),
+      );
+      return;
+    }
+  }
+
+  // --- Candle 1 menit untuk deteksi sentuhan limit/SL di antara polling ---
+  // TEMUAN 4 Sep 2026 14:40: dengan 24–50 posisi terbuka, menarik candle DI DALAM loop ini
+  // (GeckoTerminal ≥4 dtk/panggilan, GMGN ≥3 dtk) membuat satu putaran pantauan memakan
+  // 6–10 menit — TP terlaksana 3–73 menit setelah harga menyentuh target (MEME: +30% jadi
+  // +1.660%; SL pun terlambat). Kini candle ditarik oleh loop latar `latarCandle` (round-robin,
+  // ≥intervalCandleDetik per posisi) dan disimpan di kv `candle_cache_<pos>`; loop ini hanya
+  // membaca cache sehingga harga tiap posisi benar-benar dinilai tiap intervalPantauDetik.
+  let lowSince: number | null = null;
+  let highSince: number | null = null;
+  let closeLowSince: number | null = null;
+  let closeHighSince: number | null = null;
+  {
+    const cache = kvGetJson<{ pada: number; candles: Candle[] }>(`candle_cache_${pos.id}`, { pada: 0, candles: [] });
+    // Hanya candle yang DIBUKA SETELAH pengisian terakhir yang boleh memicu TP/SL.
+    // Bug simulasi 3 Sep 05:34 ($MU uji B): rung support terisi dan TP +30% terpicu
+    // pada tick yang sama oleh high candle SEBELUM pengisian — keuntungan semu yang
+    // memihak varian TP cepat. Sebelum ada candle baru, hanya harga kini yang dipakai.
+    const isiTerakhir = Number(kvGet(`isi_terakhir_${pos.id}`) ?? 0);
+    const relevan = cache.candles.filter((c) => c.ts * 1000 >= isiTerakhir);
+    if (relevan.length > 0) {
+      lowSince = Math.min(...relevan.map((c) => c.low));
+      highSince = Math.max(...relevan.map((c) => c.high));
+      closeLowSince = Math.min(...relevan.map((c) => c.close));
+      closeHighSince = Math.max(...relevan.map((c) => c.close));
+    }
+  }
+  // Wick (low/high) hanya untuk mengisi order limit di support — order limit memang
+  // terisi oleh sentuhan. SL & TP memakai harga PENUTUPAN candle atau harga kini:
+  // temuan 3 Sep malam (grafik "SL kena, lalu apa?"): PKG kena SL di menit 2 lalu 1,40×
+  // di menit 3, PSYOPCAT & MU serupa — satu transaksi kecil mencetak wick 35% di bawah
+  // harga pada pool tipis dan menutup posisi. TP pada wick juga terlalu murah hati.
+  const effLow = lowSince !== null ? Math.min(lowSince, price) : price;
+  const effLowTutup = closeLowSince !== null ? Math.min(closeLowSince, price) : price;
+  // Puncak untuk trailing hanya dari candle penutupan atau harga yang dikonfirmasi dua tick — satu tick
+  // glitch 1,6–3× (lolos penjaga 3×) tidak boleh menaikkan SL trailing lalu menjual moonbag (tinjauan 5 Sep)
+  const tickTinggi = tickKonfirmasi !== null ? Math.min(price, tickKonfirmasi) : null;
+  const effHigh = Math.max(closeHighSince ?? 0, tickTinggi ?? 0) > 0 ? Math.max(closeHighSince ?? 0, tickTinggi ?? 0) : price;
+  // Pemicu TP/SL: candle penutupan, ATAU tick kini + tick sebelumnya sama-sama memenuhi (lihat atas)
+  const naikKonfirmasi = (target: number) => (closeHighSince !== null && closeHighSince >= target) || (price >= target && tickKonfirmasi !== null && tickKonfirmasi >= target);
+  const turunKonfirmasi = (batas: number) => (closeLowSince !== null && closeLowSince <= batas) || (price <= batas && tickKonfirmasi !== null && tickKonfirmasi <= batas);
+  void highSince;
+
+  // --- Isi limit support yang tersentuh ---
+  let barusanTerisi = false;
+  for (const o of listPendingOrders(pos.id)) {
+    if (o.kind === "LIMIT_SUPPORT" && o.target_price !== null && effLow <= o.target_price) {
+      const fill = executeBuy(getPosition(pos.id)!, o, o.target_price, o.usd_amount ?? 0, o.rung_label ?? "SUPPORT");
+      setOrderStatus(o.id, fill ? "FILLED" : "CANCELLED");
+      if (fill) {
+        barusanTerisi = true;
+        catatIsi(pos.id);
+        const updated = getPosition(pos.id)!;
+        notify(
+          `🟢 Rung ${o.rung_label} TERISI untuk $${token.symbol ?? "?"} @ ${fill.price.toPrecision(4)}\n` +
+            `Rata-rata entry baru: ${updated.avg_entry_price?.toPrecision(4)} | SL baru: ${updated.sl_price?.toPrecision(4) ?? "-"}`,
+        );
+      }
+    }
+  }
+
+  // Baru saja terisi: jangan menilai TP/SL/trailing di tick yang sama — harga "kini"
+  // maupun candle yang ada berasal dari sebelum pengisian. Dinilai di tick berikutnya.
+  if (barusanTerisi) return;
+
+  // --- Update highest & trailing ---
+  const cur = getPosition(pos.id)!;
+  if (cur.highest_price === null || effHigh > cur.highest_price) {
+    updatePositionHighestPrice(cur.id, effHigh);
+  }
+  // --- TRAILING PENGUNCI PROFIT ---
+  // Aturan: trailing baru aktif setelah untung >= trailingAktifSetelahPct, dan SL
+  // tidak boleh turun di bawah "lantai profit" (harga masuk + kunciProfitMinPct).
+  // Hasilnya: begitu posisi pernah untung cukup, harga turun pun kita TETAP PROFIT.
+  const highest = Math.max(cur.highest_price ?? 0, effHigh);
+  // Trailing bisa diminta baru aktif SETELAH N TP pertama terlaksana (F4: moonbag trailing —
+  // sebelum +43% posisi tidak boleh dijual duluan oleh trailing). Disimpan di kv uji_posisi_<pos>.
+  const trailingSetelahTp = Number(kvGetJson<{ trailingSetelahTp?: number }>(`uji_posisi_${pos.id}`, {}).trailingSetelahTp ?? 0);
+  const tpSelesai = cur.tp_json ? (JSON.parse(cur.tp_json) as Array<{ done: boolean }>).filter((t) => t.done).length : 0;
+  if (cur.trailing_pct !== null && cur.avg_entry_price !== null && tpSelesai >= trailingSetelahTp) {
+    const untungPuncakPct = ((highest - cur.avg_entry_price) / cur.avg_entry_price) * 100;
+    if (untungPuncakPct >= cfg.strategi.trailingAktifSetelahPct) {
+      const lantaiProfit = cur.avg_entry_price * (1 + cfg.strategi.kunciProfitMinPct / 100);
+      const trailSl = Math.max(highest * (1 - cur.trailing_pct / 100), lantaiProfit);
+      if (cur.sl_price === null || trailSl > cur.sl_price) {
+        const pertamaKali = (cur.sl_price ?? 0) < lantaiProfit;
+        updatePositionSl(cur.id, trailSl);
+        if (pertamaKali) {
+          notify(
+            `🔒 $${token.symbol ?? "?"}: profit TERKUNCI. Puncak +${untungPuncakPct.toFixed(0)}%, ` +
+              `stop dinaikkan ke ${trailSl.toPrecision(4)} (minimal +${cfg.strategi.kunciProfitMinPct}% dari harga masuk). ` +
+              `Turun pun posisi ini tetap untung.`,
+          );
+        }
+      }
+    }
+  }
+
+  // --- Stop loss ---
+  const after = getPosition(pos.id)!;
+  if (after.sl_price !== null && turunKonfirmasi(after.sl_price) && after.tokens_qty > 0) {
+    // LAST LOOK (5 Sep 2026): harga pemicu harus nyata menurut sumber independen (pool on-chain/GMGN)
+    const slHarga = after.sl_price;
+    const ll = await lastLook(token, price, "SL", (nyata) => nyata <= slHarga * 1.05);
+    if (!ll.ok) return;
+    // isi di harga SL (dengan slippage di executor) — kecuali rug, sudah ditangani di atas
+    executeSell(after, null, Math.min(after.sl_price, price, ll.nyata ?? price), 1, "SL");
+    cancelPendingForPosition(after.id);
+    finishPosition(after.id, "CLOSED", "Stop-loss");
+    return;
+  }
+
+  // --- Take profit bertingkat ---
+  if (after.avg_entry_price !== null && after.tokens_qty > 0 && after.tp_json) {
+    const tps = JSON.parse(after.tp_json) as Array<PlanTp & { done: boolean }>;
+    let changed = false;
+    for (const tp of tps) {
+      if (tp.done) continue;
+      const target = after.avg_entry_price * (1 + tp.naikPct / 100);
+      if (naikKonfirmasi(target)) {
+        // Harga jual = yang LEBIH RENDAH dari dua tick yang mengonfirmasi (konservatif terhadap spike)
+        const sellPrice = Math.max(target * 0.98, Math.min(price, tickKonfirmasi ?? price));
+        // LAST LOOK: TP hanya bila harga jual nyata menurut sumber independen (pump palsu = tidak jual)
+        const ll = await lastLook(token, sellPrice, `TP+${tp.naikPct}%`, (nyata) => nyata >= target * 0.95);
+        if (!ll.ok) break;
+        const hargaJual = ll.nyata ? Math.max(target * 0.98, Math.min(sellPrice, ll.nyata)) : sellPrice; // isi di harga nyata bila ada
+        const fill = executeSell(getPosition(after.id)!, null, hargaJual, tp.jualPorsi, `TP+${tp.naikPct}%`);
+        tp.done = true;
+        changed = true;
+        if (fill) {
+          notify(
+            `🎯 TP +${tp.naikPct}% tercapai untuk $${token.symbol ?? "?"} — jual ${(tp.jualPorsi * 100).toFixed(0)}% → $${fill.usd.toFixed(2)}`,
+          );
+          const varianTp = kvGet(`varian_posisi_${after.id}`);
+          if (varianTp && cfg.telegram.varianSinyal.includes(varianTp)) {
+            notifySinyal(`🎯 TP ${varianTp} — $${token.symbol ?? "?"} #${after.id}: +${tp.naikPct}% tercapai @ ${fill.price.toPrecision(4)}, jual ${(tp.jualPorsi * 100).toFixed(0)}%.`);
+          }
+          // TP parsial (moonbag): sisa tidak boleh berubah jadi rugi — SL naik ke lantai
+          // profit (harga masuk + kunciProfitMinPct). Untuk varian A uji early, sisa 30%
+          // lalu berjalan sampai 4× atau tersentuh lantai ini.
+          if (tp.jualPorsi < 1) {
+            const p2 = getPosition(after.id)!;
+            if (p2.avg_entry_price !== null && p2.tokens_qty > 0) {
+              const lantai = p2.avg_entry_price * (1 + cfg.strategi.kunciProfitMinPct / 100);
+              if (p2.sl_price === null || p2.sl_price < lantai) {
+                updatePositionSl(p2.id, lantai);
+                notify(`🔒 $${token.symbol ?? "?"}: sisa posisi (moonbag) dijaga — SL dinaikkan ke ${lantai.toPrecision(4)} (BEP +${cfg.strategi.kunciProfitMinPct}%).`);
+              }
+            }
+          }
+        }
+      }
+    }
+    if (changed) updatePositionTp(after.id, JSON.stringify(tps));
+
+    const fin = getPosition(after.id)!;
+    const semuaTpSelesai = (JSON.parse(fin.tp_json ?? "[]") as Array<{ done: boolean }>).every((t) => t.done);
+    const nilaiSisa = fin.tokens_qty * price;
+    if ((semuaTpSelesai && nilaiSisa < 1) || (fin.tokens_qty > 0 && nilaiSisa < 0.5)) {
+      if (fin.tokens_qty > 0) {
+        // LAST LOOK: "sisa tak bernilai" hanya bila harganya nyata (harga palsu 1e-24 membuat sisa tampak nol)
+        const qtySisa = fin.tokens_qty;
+        const ll = await lastLook(token, price, "SISA", (nyata) => nyata * qtySisa < 1);
+        if (!ll.ok) return;
+        executeSell(fin, null, price, 1, "SISA");
+      }
+      cancelPendingForPosition(fin.id);
+      finishPosition(fin.id, "CLOSED", "Take-profit selesai");
+    }
+  }
+}
+
+export function cancelPendingForPosition(positionId: number): void {
+  for (const o of listPendingOrders(positionId)) {
+    setOrderStatus(o.id, "CANCELLED");
+  }
+}
+
+export function finishPosition(positionId: number, status: "CLOSED" | "RUG", reason: string): void {
+  const pos = getPosition(positionId);
+  if (!pos) return;
+  closePosition(positionId, status, reason);
+  // Rekam jejak wallet: early holder token yang me-rug kita diberi catatan buruk
+  if (status === "RUG") void creditEarlyHoldersForToken(pos.token_id, "rug");
+  const done = getPosition(positionId)!;
+  const token = getTokenById(done.token_id);
+  const pnl = done.realized_pnl_usd;
+
+  const prog = onPositionClosed(pnl);
+  if (prog.vaultLockUsd > 0) lockToVault(prog.vaultLockUsd);
+
+  const emoji = status === "RUG" ? "💀" : pnl >= 0 ? "✅" : "🔻";
+  notify(
+    `${emoji} Posisi $${token?.symbol ?? "?"} DITUTUP (${reason}) — PnL: ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}\n` +
+      `${prog.keterangan ? prog.keterangan + "\n" : ""}Dibuka ${formatJakarta(done.opened_at)}, modal $${done.capital_usd}.`,
+  );
+  const varianTutup = kvGet(`varian_posisi_${positionId}`);
+  if (varianTutup && getConfig().telegram.varianSinyal.includes(varianTutup)) {
+    notifySinyal(`${emoji} KELUAR ${varianTutup} — $${token?.symbol ?? "?"} (${token?.chain.toUpperCase() ?? "?"}) #${positionId}: ${reason}. Paper ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}.`);
+  }
+}
+
+// Jual manual (tombol Telegram)
+export function manualSell(positionId: number, fraction: number): boolean {
+  const pos = getPosition(positionId);
+  if (!pos || pos.status !== "OPEN" || pos.tokens_qty <= 0) return false;
+  const token = getTokenById(pos.token_id);
+  const price = token?.price_usd;
+  if (!price) return false;
+  executeSell(pos, null, price, fraction, "MANUAL");
+  const after = getPosition(positionId)!;
+  if (after.tokens_qty * price < 0.5) {
+    cancelPendingForPosition(positionId);
+    finishPosition(positionId, "CLOSED", "Jual manual");
+  }
+  return true;
+}
+
+// Tutup semua posisi UJI paper yang variannya tidak ada di `kecuali` (user 4 Sep 2026 14:45:
+// "tes-nya saja matikan dulu" — posisi lama tes yang sudah dimatikan masih terbuka dan memakan
+// jatah candle GMGN). Posisi proposal utama (tanpa varian) dibiarkan. Hanya paper; cermin live
+// tetap berjalan bila posisi itu punya posisi live (tidak ada untuk varian yang dimatikan).
+export function tutupSemuaUji(kecuali: Set<string>): string {
+  let n = 0;
+  let pnl = 0;
+  const baris: string[] = [];
+  for (const p of listOpenPositions()) {
+    const v = kvGet(`varian_posisi_${p.id}`);
+    if (!v || kecuali.has(v)) continue;
+    const t = getTokenById(p.token_id);
+    cancelPendingForPosition(p.id);
+    if (p.tokens_qty > 0 && t?.price_usd) {
+      executeSell(p, null, t.price_usd, 1, "UJI_DIHENTIKAN");
+      finishPosition(p.id, "CLOSED", "Uji dihentikan (tes dimatikan)");
+    } else {
+      closePosition(p.id, "CLOSED", "Uji dihentikan (tes dimatikan)");
+    }
+    const after = getPosition(p.id)!;
+    n++;
+    pnl += after.realized_pnl_usd;
+    baris.push(`${v} $${t?.symbol ?? "?"} ${after.realized_pnl_usd >= 0 ? "+" : ""}${after.realized_pnl_usd.toFixed(2)}`);
+  }
+  const sisa = listOpenPositions().map((p) => kvGet(`varian_posisi_${p.id}`) ?? "proposal");
+  return `Ditutup ${n} posisi uji paper (PnL ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}).\n${baris.join(", ")}\nMasih terbuka: ${sisa.length ? sisa.join(", ") : "-"}`;
+}
+
+// Stop darurat: batalkan semua order pending; opsional jual semua posisi.
+export function emergencyStop(jualSemua: boolean): string {
+  let cancelled = 0;
+  for (const o of listPendingOrders()) {
+    setOrderStatus(o.id, "CANCELLED");
+    cancelled++;
+  }
+  let sold = 0;
+  if (jualSemua) {
+    for (const p of listOpenPositions()) {
+      const t = getTokenById(p.token_id);
+      if (t?.price_usd && p.tokens_qty > 0) {
+        executeSell(p, null, t.price_usd, 1, "DARURAT");
+        finishPosition(p.id, "CLOSED", "Stop darurat");
+        sold++;
+      }
+    }
+  }
+  return `Stop darurat: ${cancelled} order dibatalkan${jualSemua ? `, ${sold} posisi dijual` : ""}.`;
+}

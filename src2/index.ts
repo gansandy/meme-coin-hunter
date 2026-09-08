@@ -1,0 +1,154 @@
+import { loadConfig, getConfig } from "./config.js";
+import { getDb, kvGet, kvSet } from "./db/database.js";
+import { logger } from "./util/logger.js";
+import { registerJob, startScheduler } from "./scheduler.js";
+import { decisionTick, modeSekarang } from "./mesin/penilaian.js";
+import { discoveryTick, newsTick } from "./mesin/penemuan.js";
+import { refreshWatchedTick, refreshPanasTick, sweepRugTick } from "./mesin/pengamatan.js";
+import { monitorTick } from "./dagang/posisi.js";
+import { liveCepat, liveTick } from "./dagang/eksekutorLive.js";
+import { initPortfolio } from "./dagang/portofolio.js";
+import { startBot, announceStartup, sendMessage, buatLaporan } from "./telegram/bot.js";
+import { startDashboard } from "./dashboard/server.js";
+import { expireOldPendingProposals } from "./db/repos.js";
+import { jakartaHour, jakartaDateKey } from "./util/time.js";
+
+// ============================================================================
+// Meme Coin Hunter v2 — bootstrap.
+//
+// HUNTER_MODE=BAYANGAN (default): menilai token yang sama dengan sistem lama,
+//   mencatat jejak keputusannya sendiri, TIDAK menyentuh status/proposal/posisi,
+//   TIDAK menjalankan penemuan/pengamatan/Telegram (sistem lama masih memegangnya;
+//   dua proses tidak boleh long-polling satu bot Telegram). Dashboard di port+1.
+// HUNTER_MODE=AKTIF: memegang semuanya; sistem lama dimatikan.
+// ============================================================================
+async function main(): Promise<void> {
+  const mode = modeSekarang();
+  logger.info(`🐾 Meme Coin Hunter v2 dimulai — mode ${mode}`);
+  const cfg = loadConfig();
+  getDb(); // menerapkan migrasi 007 (keputusan, kesehatan)
+  initPortfolio();
+
+  const port = Number(process.env.HUNTER_PORT ?? (mode === "AKTIF" ? cfg.dashboard.port : cfg.dashboard.port + 1));
+  await startDashboard(port);
+
+  registerJob("penilaian", () => getConfig().screener.intervalPenilaianDetik * 1000, decisionTick, { runImmediately: true });
+
+  if (mode === "AKTIF") {
+    const botOk = await startBot();
+    registerJob("penemuan", () => getConfig().screener.intervalMenit * 60_000, discoveryTick, { runImmediately: true });
+    registerJob("posisi", () => getConfig().strategi.intervalPantauDetik * 1000, monitorTick);
+    // Dagang LIVE (GMGN): rekonsiliasi order yang statusnya belum pasti, jual susulan bila
+    // paper sudah tutup tapi live masih ada sisa, lapor jeda berakhir.
+    registerJob("live", () => 60_000, liveTick);
+    registerJob("live-cepat", () => 15_000, liveCepat); // deteksi TP1 lewat saldo token → stop GMGN segera
+    registerJob("berita", () => 10 * 60_000, newsTick);
+    registerJob("refresh-watch", () => 15 * 60_000, refreshWatchedTick);
+    // Token panas (runner ≥40, posisi terbuka, antrean call): snapshot tiap menit
+    registerJob("refresh-panas", () => 60_000, refreshPanasTick);
+    registerJob("sapuan-rug", () => 20 * 60_000, sweepRugTick, { runImmediately: true });
+    // Channel Telegram publik (config.telegram.channelPublik) dipantau lewat web —
+    // CA yang muncul di sana jadi call smart money. Tanpa login akun.
+    registerJob("pantau-channel", () => 2 * 60_000, async () => {
+      if (getConfig().telegram.channelPublik.length === 0) return;
+      const { pantauChannelTick } = await import("./belajar/pantauChannel.js");
+      await pantauChannelTick();
+    });
+    // KOL Fomo: leaderboard (wallet yang banyak diikuti) tiap jam, tape beli/jual tiap 3 menit
+    registerJob("kol-fomo-leaderboard", () => getConfig().kolFomo.intervalLeaderboardMenit * 60_000, async () => {
+      if (!getConfig().kolFomo.aktif) return;
+      const { sinkronKolFomo } = await import("./belajar/kolFomo.js");
+      await sinkronKolFomo();
+    }, { runImmediately: true });
+    registerJob("kol-fomo-tape", () => getConfig().kolFomo.intervalTapeMenit * 60_000, async () => {
+      if (!getConfig().kolFomo.aktif) return;
+      const { tapeFomoTick } = await import("./belajar/kolFomo.js");
+      await tapeFomoTick();
+    });
+    // Feed sinyal resmi GMGN (smart money beli / call platform) → antrean call smart money
+    registerJob("sinyal-gmgn", () => getConfig().sinyalGmgn.intervalMenit * 60_000, async () => {
+      if (!getConfig().sinyalGmgn.aktif) return;
+      const { sinyalGmgnTick } = await import("./belajar/sinyalGmgn.js");
+      await sinyalGmgnTick();
+    }, { runImmediately: true });
+    // Buku sinyal: label hasil 1/6/24 jam tiap jam (market memory)
+    registerJob("label-sinyal", () => 60 * 60_000, async () => {
+      const { labelSinyalTick } = await import("./belajar/sinyal.js");
+      labelSinyalTick();
+    }, { runImmediately: true });
+    // Uji varian langsung (K/E/W/X): pindai token muda tiap 90 dtk, buka posisi paper bertanda
+    registerJob("uji-varian", () => 90_000, async () => {
+      if (!getConfig().uji.aktif) return;
+      const { ujiVarianTick } = await import("./dagang/ujiVarian.js");
+      await ujiVarianTick();
+    });
+    // Wallet bagus non-bot per chain (user 4 Sep 2026 malam): feed GMGN smartmoney/KOL + top trader
+    // token pemenang → saring statistik 30 hari & kluster samaran → wallet_watch "smart-<chain>"
+    registerJob("wallet-smart", () => getConfig().walletSmart.intervalMenit * 60_000, async () => {
+      if (!getConfig().walletSmart.aktif) return;
+      const { walletSmartTick } = await import("./belajar/walletSmart.js");
+      await walletSmartTick();
+    }, { runImmediately: true });
+    // Varian FW (user 5 Sep 2026): penemu wallet trader copyfomo (alert ↔ transaksi) tiap 5 mnt,
+    // pemantau chain wallet terkonfirmasi tiap 5 dtk (RPC publik, tanpa jatah GMGN)
+    registerJob("fomo-wallet-temu", () => getConfig().fomoWallet.intervalTemuMenit * 60_000, async () => {
+      if (!getConfig().fomoWallet.aktif) return;
+      const { temukanWalletFomoTick } = await import("./belajar/walletFomoTrader.js");
+      await temukanWalletFomoTick();
+    }, { runImmediately: true });
+    // Pemantau chain FW berputar sendiri (tick 2 dtk) — scheduler umum berdetak tiap 5 dtk, terlalu lambat
+    if (getConfig().fomoWallet.aktif) {
+      const { mulaiPantauWalletFomo } = await import("./belajar/pantauWalletFomo.js");
+      mulaiPantauWalletFomo();
+    }
+    // Pengumpul mikrostruktur per token per menit (PASIF, RPC publik) — bahan Runner Engine / F4R
+    registerJob("mikro-posisi", () => 60_000, async () => {
+      if (!getConfig().mikro.aktif) return;
+      const { mikroTick } = await import("./belajar/mikroPosisi.js");
+      await mikroTick();
+    }, { runImmediately: true });
+    registerJob("hood-forensik", () => getConfig().hoodIntel.intervalForensikMenit * 60_000, async () => {
+      if (!getConfig().hoodIntel.aktif) return;
+      const { sinkronForensikHood } = await import("./belajar/hoodIntel.js");
+      await sinkronForensikHood();
+    }, { runImmediately: true });
+    registerJob("wallet-scout", () => 60 * 60_000, async () => {
+      const { runWalletScout } = await import("./belajar/walletScout.js");
+      await runWalletScout(3);
+    });
+    registerJob("bersih-bersih", () => 5 * 60_000, async () => {
+      const expired = expireOldPendingProposals(getConfig().screener.umurSinyalBasiMenit * 60_000);
+      for (const p of expired) await sendMessage(`⌛ Proposal #${p.id} kedaluwarsa tanpa keputusan — dilewati.`);
+    });
+    registerJob("laporan-harian", () => 60_000, async () => {
+      const jam = getConfig().telegram.jamLaporanHarian;
+      const today = jakartaDateKey();
+      if (jakartaHour() === jam && kvGet("laporan_terakhir") !== today) {
+        kvSet("laporan_terakhir", today);
+        await sendMessage(buatLaporan());
+      }
+    });
+    if (botOk) announceStartup();
+    // Pembaca DM lewat sesi akun user (copyfomo dll) — hanya bila telegram.sesiPengguna diisi
+    if (cfg.telegram.sesiPengguna) {
+      const { mulaiSesiPengguna } = await import("./telegram/sesiPengguna.js");
+      mulaiSesiPengguna().catch((err) => logger.warn({ err: String(err) }, "sesi pengguna gagal"));
+    }
+  }
+
+  startScheduler();
+  logger.info(
+    `Siap [${mode}]. ${cfg.umum.modeTrading}/${cfg.umum.modeEksekusi}, persona ${cfg.strategi.persona}, dashboard http://${cfg.dashboard.host === "0.0.0.0" ? "<IP server>" : "127.0.0.1"}:${port}${cfg.dashboard.kataSandi ? " (login)" : ""}` +
+      (mode === "BAYANGAN" ? " — hanya mencatat keputusan, tidak mengubah apa pun." : ""),
+  );
+}
+
+process.on("unhandledRejection", (err) => logger.error({ err: String(err) }, "unhandledRejection"));
+process.on("uncaughtException", (err) => {
+  logger.error({ err: String(err) }, "uncaughtException — keluar");
+  process.exit(1);
+});
+main().catch((err) => {
+  logger.error({ err: String(err) }, "Gagal start");
+  process.exit(1);
+});

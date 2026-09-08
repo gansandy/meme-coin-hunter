@@ -1,0 +1,105 @@
+{
+  "umum": {
+    "bahasa": "id",
+    "zonaWaktu": "Asia/Jakarta",
+    "modeEksekusi": "SEMI_AUTO",
+    "modeTrading": "PAPER"
+  },
+  "telegram": {
+    "botToken": "",
+    "chatId": 0,
+    "jamLaporanHarian": 21
+  },
+  "chains": {
+    "solana": true,
+    "bsc": true,
+    "base": true,
+    "robinhood": true
+  },
+  "screener": {
+    "intervalMenit": 3,
+    "intervalPenilaianDetik": 60,
+    "skorMinimum": 65,
+    "likuiditasMinUsd": 20000,
+    "volume1JamMinUsd": 5000,
+    "umurMinMenit": 30,
+    "umurMaksJam": 96,
+    "maxProposalPerJam": 6,
+    "mcapSweetSpotMinUsd": 25000,
+    "mcapSweetSpotMaxUsd": 200000,
+    "mcapMaksUsd": 2000000,
+    "rasioVolMcapIdealMin": 0.4,
+    "rasioVolMcapIdealMax": 0.5,
+    "rasioLikuiditasMcapIdealMin": 0.12,
+    "rasioLikuiditasMcapIdealMax": 0.2
+  },
+  "risiko": {
+    "tolakHoneypot": true,
+    "tolakMintable": true,
+    "maxPajakBeliJualPct": 10,
+    "maxTop10HolderPct": 40,
+    "wajibLpTerkunciAtauBurn": true,
+    "minHolder": 40,
+    "minNominalTopHolderUsd": 150,
+    "deteksiWalletFarming": true,
+    "deteksiFakePump": true
+  },
+  "strategi": {
+    "persona": "SEIMBANG",
+    "modalPerPosisiUsd": 100,
+    "maxPosisiTerbuka": 5,
+    "ladder": [
+      { "porsi": 0.1, "tipe": "market" },
+      { "porsi": 0.1, "tipe": "support", "level": 1 },
+      { "porsi": 0.2, "tipe": "support", "level": 2 }
+    ],
+    "supportMinDiskonPct": 5,
+    "supportMaxDiskonPct": 40,
+    "offsetSupportLevel": 1,
+    "antiKejarNaikPct": 40,
+    "undercutSupportPct": 2,
+    "stopLossPct": 35,
+    "stopLossStruktural": true,
+    "takeProfit": [
+      { "naikPct": 100, "jualPorsi": 0.6 }
+    ],
+    "trailingStopPct": 45,
+    "kedaluwarsaLadderJam": 24
+  },
+  "progresiModal": {
+    "aktif": true,
+    "modalDasarUsd": 100,
+    "kelipatanSetelahMenang": 2,
+    "maxLangkah": 2,
+    "resetSetelahKalah": true,
+    "kunciProfit": true
+  },
+  "narasi": {
+    "aktif": true,
+    "umurHari": 5,
+    "boostSkorMaks": 15,
+    "kenaikanPemenangPct": 300,
+    "mcapMinPemenangUsd": 150000
+  },
+  "paper": {
+    "saldoAwalUsd": 1000,
+    "slippageDasarPct": 1.0,
+    "feeDexPct": 0.5,
+    "feeGmgnPct": 1.0,
+    "estimasiGasUsd": 0.3,
+    "maxPriceImpactPct": 15
+  },
+  "dashboard": {
+    "port": 8787
+  },
+  "sumberData": {
+    "cryptoPanicApiKey": null,
+    "gmgnData": true,
+    "gmgnApiKey": null,
+    "birdeyeApiKey": null,
+    "rssFeeds": [
+      "https://cointelegraph.com/rss",
+      "https://decrypt.co/feed"
+    ]
+  }
+}

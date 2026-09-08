@@ -1,0 +1,694 @@
+import { z } from "zod";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+export const ROOT_DIR = path.resolve(__dirname, "..");
+export const CONFIG_DIR = path.join(ROOT_DIR, "config");
+export const CONFIG_PATH = path.join(CONFIG_DIR, "config.json");
+export const DEFAULT_CONFIG_PATH = path.join(CONFIG_DIR, "config.default.json");
+export const DATA_DIR = path.join(ROOT_DIR, "data");
+export const LOG_DIR = path.join(DATA_DIR, "logs");
+
+const LadderRungSchema = z.object({
+  porsi: z.number().min(0.01).max(1),
+  tipe: z.enum(["market", "support"]),
+  level: z.number().int().min(1).max(3).optional(),
+  opsional: z.boolean().optional(),
+});
+
+const TakeProfitSchema = z.object({
+  naikPct: z.number().min(1),
+  jualPorsi: z.number().min(0.01).max(1),
+});
+
+export const ConfigSchema = z.object({
+  umum: z.object({
+    bahasa: z.literal("id").default("id"),
+    zonaWaktu: z.string().default("Asia/Jakarta"),
+    modeEksekusi: z.enum(["SEMI_AUTO", "AUTO"]).default("SEMI_AUTO"),
+    modeTrading: z.enum(["PAPER", "REAL"]).default("PAPER"),
+  }),
+  telegram: z.object({
+    botToken: z.string().default(""),
+    chatId: z.number().default(0),
+    jamLaporanHarian: z.number().int().min(0).max(23).default(21),
+    // Kredensial MTProto (my.telegram.org) — BUKAN untuk bot ini, melainkan untuk
+    // membaca grup/channel sinyal sebagai akun biasa. Bot API tidak bisa ikut
+    // membaca grup yang tidak mengundangnya. Disimpan di sini agar siap dipakai.
+    apiId: z.number().default(0),
+    apiHash: z.string().default(""),
+    // Channel Telegram PUBLIK yang dipantau lewat web (t.me/s/<nama>) — tanpa login.
+    // CA yang muncul di sana dicatat sebagai call smart money.
+    channelPublik: z.array(z.string()).default([]),
+    // SESI AKUN USER (MTProto/GramJS StringSession) — dibuat SENDIRI oleh user lewat
+    // scripts/buat-sesi-telegram.cjs (user memasukkan nomor & kode OTP). Dipakai untuk
+    // membaca DM bot lain (copyfomo) yang tidak bisa dibaca Bot API. RAHASIA: setara
+    // akses penuh akun; hanya di config server (chmod 600), jangan pernah di-log.
+    sesiPengguna: z.string().nullable().default(null),
+    // Username (tanpa @) pengirim DM yang dibaca; pesan lain diabaikan.
+    dmPantau: z.array(z.string()).default(["copyfomo_bot"]),
+    // Username (tanpa @) CHANNEL/GRUP yang akun user ikuti dan ingin dibaca lewat sesi
+    // (call KOL, alert bot lain di grup). Kosong = hanya DM di atas.
+    chatPantau: z.array(z.string()).default([]),
+    chatCatatSaja: z.array(z.string()).default([]), // channel/grup yang hanya DICATAT ke dm_pantau (riset), tidak masuk antrean call
+    // JALUR SINYAL TERPISAH (user 4 Sep 2026 23:40): chat Telegram kedua penerima kartu sinyal
+    // varian terpilih (dipasang lewat /kode_sinyal di chat utama → /pasang_sinyal <kode> di chat kedua)
+    chatIdSinyal: z.number().default(0),
+    varianSinyal: z.array(z.string()).default(["W", "F", "F4"]),
+  }),
+  chains: z.object({
+    solana: z.boolean().default(true),
+    bsc: z.boolean().default(true),
+    base: z.boolean().default(true),
+    robinhood: z.boolean().default(true),
+  }),
+  screener: z.object({
+    intervalMenit: z.number().min(1).default(3),
+    intervalPenilaianDetik: z.number().min(20).default(60),
+    skorMinimum: z.number().min(0).max(100).default(65),
+    likuiditasMinUsd: z.number().min(0).default(20000),
+    volume1JamMinUsd: z.number().min(0).default(5000),
+    umurMinMenit: z.number().min(0).default(30),
+    umurMaksJam: z.number().min(1).default(96),
+    maxProposalPerJam: z.number().int().min(1).default(6),
+    mcapSweetSpotMinUsd: z.number().default(25000),
+    mcapSweetSpotMaxUsd: z.number().default(200000),
+    mcapMaksUsd: z.number().default(2000000),
+    rasioVolMcapIdealMin: z.number().default(0.4),
+    rasioVolMcapIdealMax: z.number().default(0.5),
+    rasioLikuiditasMcapIdealMin: z.number().default(0.12),
+    rasioLikuiditasMcapIdealMax: z.number().default(0.2),
+    // Syarat tambahan (opsional) yang berlaku global kalau diisi
+    volume24JamMinUsd: z.number().min(0).default(0),
+    feePoolMinUsd: z.number().min(0).default(0),
+    wajibAuditLolos: z.boolean().default(false),
+    // Tambahan ambang skor bila token tidak punya data candle sama sekali
+    penaltiTanpaCandle: z.number().min(0).default(10),
+    // Sinyal yang belum diputuskan otomatis kedaluwarsa setelah ini (menit).
+    // Memecoin bergerak cepat: penilaian 6 jam lalu sudah tidak valid.
+    umurSinyalBasiMenit: z.number().min(5).default(45),
+    // Setelan KHUSUS per chain — menimpa nilai global di atas.
+    // Contoh: Robinhood Chain butuh ambang berbeda dari Solana/BNB/Base.
+    perChain: z
+      .record(
+        z.string(),
+        z.object({
+          likuiditasMinUsd: z.number().min(0).optional(),
+          volume1JamMinUsd: z.number().min(0).optional(),
+          volume24JamMinUsd: z.number().min(0).optional(),
+          feePoolMinUsd: z.number().min(0).optional(),
+          wajibAuditLolos: z.boolean().optional(),
+          mcapMaksUsd: z.number().min(0).optional(),
+          umurMaksJam: z.number().min(1).optional(),
+          skorMinimum: z.number().min(0).max(100).optional(),
+        }),
+      )
+      .default({}),
+  }),
+  risiko: z.object({
+    tolakHoneypot: z.boolean().default(true),
+    tolakMintable: z.boolean().default(true),
+    maxPajakBeliJualPct: z.number().default(10),
+    maxTop10HolderPct: z.number().default(40),
+    wajibLpTerkunciAtauBurn: z.boolean().default(true),
+    minHolder: z.number().int().default(40),
+    minNominalTopHolderUsd: z.number().default(150),
+    deteksiWalletFarming: z.boolean().default(true),
+    deteksiFakePump: z.boolean().default(true),
+  }),
+  strategi: z.object({
+    // Persona berburu — mengubah bobot penilaian, syarat wajib, dan gaya entry
+    persona: z
+      .enum(["SEIMBANG", "PEMBURU_ROKET", "PEMBURU_META", "PENGINTAI_WHALE", "RH_FOMO"])
+      .default("SEIMBANG"),
+    modalPerPosisiUsd: z.number().min(1).default(100),
+    maxPosisiTerbuka: z.number().int().min(1).default(5),
+    // Jeda pantauan posisi terbuka (harga → SL/TP/thesis stop). Dulu 45 dtk; user 3 Sep
+    // malam: "per menit sudah terlambat". Candle 1m tetap ≥45 dtk per posisi (jatah API).
+    intervalPantauDetik: z.number().int().min(5).max(120).default(20),
+    // Jeda tarik ulang candle 1 menit per posisi (GeckoTerminal/GMGN). Robinhood hanya punya
+    // GMGN → tiap posisi RH = 1 permintaan GMGN per jeda ini; dinaikkan bila jatah GMGN
+    // per IP harus disisakan untuk order LIVE (4 Sep 2026).
+    intervalCandleDetik: z.number().int().min(20).max(600).default(45),
+    ladder: z.array(LadderRungSchema).min(1),
+    supportMinDiskonPct: z.number().default(5),
+    supportMaxDiskonPct: z.number().default(40),
+    // "Support biasanya ditembus 1 level" → order dipasang N level lebih dalam dari yang diminta
+    offsetSupportLevel: z.number().int().min(0).max(2).default(1),
+    // Rem anti-kejar: kalau harga sudah naik > X% dari base, porsi "beli market"
+    // TIDAK dieksekusi di harga sekarang — dialihkan ke order support di bawah.
+    antiKejarNaikPct: z.number().min(0).default(40),
+    // Pasang sedikit DI BAWAH level support (wick sering menembus) — % di bawah harga support
+    undercutSupportPct: z.number().min(0).max(10).default(2),
+    stopLossPct: z.number().min(1).max(95).default(35),
+    // Bundler lumayan tinggi → di TP jual SEMUA (tanpa moonbag), token begitu
+    // biasanya rug sendiri ke depannya (aturan user)
+    jualHabisJikaBundler: z.boolean().default(true),
+    stopLossStruktural: z.boolean().default(true),
+    takeProfit: z.array(TakeProfitSchema).min(1),
+    trailingStopPct: z.number().min(1).max(95).nullable().default(null),
+    // Trailing baru AKTIF setelah posisi untung sekian persen (jangan aktif saat
+    // masih rugi — kalau tidak, trailing malah memperbesar kerugian)
+    trailingAktifSetelahPct: z.number().min(0).default(30),
+    // Lantai kunci profit: begitu trailing aktif, SL TIDAK PERNAH turun di bawah
+    // harga masuk + sekian persen → "kalau turun pun tetap profit"
+    kunciProfitMinPct: z.number().min(0).default(12),
+    kedaluwarsaLadderJam: z.number().min(1).default(24),
+    // Ladder adaptif: rung di bawah nilai ini digabung, karena memecah posisi
+    // kecil jadi banyak transaksi membakar biaya tetap (riset: $20 dengan 3 rung
+    // = 12,6% biaya vs 8,3% sekali beli)
+    minRungUsd: z.number().min(0).default(15),
+  }),
+  // Dewan AI: dossier token dikirim ke beberapa model AI BERBEDA (via NVIDIA NIM,
+  // gratis) — sinyal hanya lolos kalau minimal N model setuju. "3 AI setuju =
+  // kemungkinan benar lebih tinggi" (permintaan user).
+  dewanAi: z.object({
+    aktif: z.boolean().default(false),
+    nvidiaApiKey: z.string().nullable().default(null),
+    minSetuju: z.number().int().min(1).default(2),
+    // Kalau SEMUA model AI error (API down), apakah sinyal tetap boleh lolos?
+    // Default false: lebih baik melewatkan peluang daripada masuk tanpa pemeriksa.
+    lolosSaatDewanMati: z.boolean().default(false),
+    // Lajur EARLY: Dewan hanya catatan (keputusan user 3 Sep 2026). 12 sidang early
+    // 2 Sep: yang diveto memuat 4 pemenang besar ($WOJAK +391%, $JERK +287%), yang
+    // diloloskan 3 pemenang dari 11 — veto membuang pemenang, dan menambah 75 dtk.
+    vetoLajurEarly: z.boolean().default(false),
+    // Dewan di jalur keputusan (menunggu & bisa memveto) — false sejak 3 Sep 2026 sore:
+    // 4 hari data = 0 veto, tanpa daya pisah, median tunggu 72 dtk. Dewan kini bersidang
+    // BELAKANGAN sebagai pembaca narasi (belajar/dewanLatar.ts) dan tidak menunda proposal.
+    diJalurKeputusan: z.boolean().default(false),
+    model: z.array(z.string()).default([
+      "meta/llama-3.3-70b-instruct",
+      "nvidia/llama-3.1-nemotron-70b-instruct",
+      "mistralai/mixtral-8x22b-instruct-v0.1",
+    ]),
+  }).default({
+    aktif: false,
+    nvidiaApiKey: null,
+    minSetuju: 2,
+    lolosSaatDewanMati: false,
+    vetoLajurEarly: false,
+    diJalurKeputusan: false,
+    model: [
+      "meta/llama-3.3-70b-instruct",
+      "nvidia/llama-3.1-nemotron-70b-instruct",
+      "mistralai/mixtral-8x22b-instruct-v0.1",
+    ],
+  }),
+  // Wallet pantauan (whale/KOL yang winrate tinggi & suka hold)
+  walletPantau: z.object({
+    // Jual otomatis kalau wallet pantauan yang ikut pegang mulai buang barangnya
+    autoJualIkutWallet: z.boolean().default(false),
+    // Kalau ikut wallet tipe FLIPPER (beli→shill→jual cepat), TP cepat di +X%
+    tpIkutFlipperPct: z.number().min(5).default(30),
+    // Deteksi bot scalping: transaksi per hari di atas ini = bot, bukan trader
+    maxTxPerHariBot: z.number().min(5).default(30),
+    // --- Saringan anti-scammer (pelajaran dari wallet pemompa grafik tangga) ---
+    minModalHistorisUsd: z.number().min(0).default(500), // tolak wallet debu/baru
+    minTransaksiBeli: z.number().min(0).default(10), // harus punya riwayat
+    minTransaksiJual: z.number().min(0).default(5), // WAJIB pernah mencairkan profit
+    minWinratePct: z.number().min(0).max(100).default(50),
+    // Kenaikan di atas ini = artefak data / manipulasi, bukan pemenang sungguhan
+    maxKenaikanWajarPct: z.number().min(100).default(5000),
+  }).default({
+    autoJualIkutWallet: false, tpIkutFlipperPct: 30, maxTxPerHariBot: 30,
+    minModalHistorisUsd: 500, minTransaksiBeli: 10, minTransaksiJual: 5, minWinratePct: 50,
+    maxKenaikanWajarPct: 5000,
+  }),
+  // Ukuran posisi dihitung dari RISIKO, bukan angka tetap (prinsip O5 user):
+  //   size = (modalKerja × risikoPerTrade%) ÷ stopLoss%
+  sizing: z.object({
+    modalKerjaUsd: z.number().min(10).default(150),
+    risikoPerTradePct: z.number().min(0.1).max(25).default(5),
+    minPosisiUsd: z.number().min(1).default(15),
+    maxPosisiUsd: z.number().min(1).default(50),
+    // Naikkan modal kerja hanya setelah edge terbukti (prinsip O9)
+    minSampelSebelumNaik: z.number().int().min(1).default(30),
+  }).default({
+    modalKerjaUsd: 150, risikoPerTradePct: 5, minPosisiUsd: 15,
+    maxPosisiUsd: 50, minSampelSebelumNaik: 30,
+  }),
+  progresiModal: z.object({
+    aktif: z.boolean().default(true),
+    modalDasarUsd: z.number().min(1).default(100),
+    kelipatanSetelahMenang: z.number().min(1.1).default(2),
+    maxLangkah: z.number().int().min(1).max(6).default(2),
+    resetSetelahKalah: z.boolean().default(true),
+    kunciProfit: z.boolean().default(true),
+  }),
+  narasi: z.object({
+    aktif: z.boolean().default(true),
+    umurHari: z.number().min(1).default(5),
+    boostSkorMaks: z.number().min(0).max(30).default(15),
+    // Hanya coin yang benar-benar terbang yang boleh melahirkan narasi baru
+    kenaikanPemenangPct: z.number().min(20).default(300),
+    mcapMinPemenangUsd: z.number().min(0).default(150000),
+  }),
+  // Model biaya berbasis riset biaya nyata Solana 2026 (sumber primer: Solana docs,
+  // Jito API, Jupiter docs, pump.fun help, GMGN docs). Lihat rencana untuk rinciannya.
+  paper: z.object({
+    saldoAwalUsd: z.number().min(10).default(1000),
+    slippageDasarPct: z.number().min(0).default(1.0),
+    // pump.fun/PumpSwap 1,25% pada mcap kecil — BUKAN 0,25% seperti Raydium
+    feeDexPct: z.number().min(0).default(1.0),
+    feeGmgnPct: z.number().min(0).default(1.0),
+    // Biaya tetap per transaksi dipisah agar dampaknya pada posisi kecil terlihat.
+    // Default = setelan bawaan bot (0,001 SOL ≈ $0,103) yang 100–500× harga jaringan.
+    priorityFeeUsd: z.number().min(0).default(0.103),
+    jitoTipUsd: z.number().min(0).default(0.103),
+    baseFeeUsd: z.number().min(0).default(0.001),
+    // Sewa akun token (ATA) — deposit refundable, bukan fee
+    sewaAkunTokenUsd: z.number().min(0).default(0.209),
+    klaimSewaAkun: z.boolean().default(true),
+    maxPriceImpactPct: z.number().min(1).default(15),
+    // Gerbang: tolak trade kalau biaya pulang-pergi melebihi ini (% dari posisi)
+    batasBiayaPulangPergiPct: z.number().min(0).default(10),
+  }),
+  // LAJUR EARLY CALL — token sangat muda (data belum lengkap) tapi wallet pintar
+  // sudah masuk. Risiko tinggi: syarat umur dilepas, chart boleh buta, tapi
+  // struktur peluncuran lebih ketat, posisi lebih kecil, TP cepat, time stop.
+  earlyCall: z.object({
+    aktif: z.boolean().default(true),
+    umurMaksMenit: z.number().min(5).default(60),
+    likuiditasMinUsd: z.number().min(0).default(8000),
+    volume1JamMinUsd: z.number().min(0).default(3000),
+    minSmartMoney: z.number().int().min(0).default(5),
+    minKol: z.number().int().min(0).default(2),
+    // Data 6 jam: token muda ber-wallet-pintar bundle median 4%, p75 27% (HeeHaw 152x: 27%);
+    // 30% meloloskan ~80% dan tetap membuang yang 40%+ (kuartil terburuk).
+    maksBundlePct: z.number().min(0).max(100).default(30),
+    maksTop10Pct: z.number().min(0).max(100).default(30),
+    skorMinimum: z.number().min(0).max(100).default(70),
+    porsiModal: z.number().min(0.1).max(1).default(0.5),
+    tpPct: z.number().min(5).default(30),
+    timeStopMenit: z.number().min(10).default(90),
+    timeStopMinNaikPct: z.number().default(10),
+    // Batas biaya pulang-pergi khusus early (posisi setengah di pool muda → biaya tetap
+    // jadi porsi besar). TP +30% masih positif sampai ~12%.
+    batasBiayaPct: z.number().min(1).default(12),
+    // Batas MCAP early. 2 Sep malam, 16 keputusan early: semua yang dinilai pada
+    // MCAP ≥ $150k turun 43–72% dalam 10–30 menit; yang naik hanya < $50k.
+    // "Early" = MCAP masih kecil; token 12 menit ber-MCAP $790k adalah puncak.
+    mcapMaksUsd: z.number().min(10_000).default(100_000),
+    // Umur minimum early. 5 proposal early pertama (2 Sep 19:43–20:04): yang berumur
+    // 6 & 8 menit ($GPRO, $SKINNYCOIN) −83% / −77%; dari 8 token early < 15 menit,
+    // 7 turun 50–83%. Riset: 85% sniper keluar < 5 menit, rug median ~14 menit.
+    umurMinMenit: z.number().min(0).default(15),
+    // Sisa dump bukan early. 31 proposal (2–3 Sep): yang MCAP-nya < 50% dari puncak
+    // sebelumnya ($BEAVER 288k→87k, $ROBINCOIN 198k→65k, $PLATY 114k→25k) median
+    // −57%; yang ≥ 50% memuat semua pemenang besar ($SEND +362%, $JERK +183%).
+    minRasioDariPuncak: z.number().min(0).max(1).default(0.5),
+  }).default({
+    aktif: true, umurMaksMenit: 60, likuiditasMinUsd: 8000, volume1JamMinUsd: 3000,
+    minSmartMoney: 5, minKol: 2, maksBundlePct: 30, maksTop10Pct: 30, skorMinimum: 70,
+    porsiModal: 0.5, tpPct: 30, timeStopMenit: 90, timeStopMinNaikPct: 10, batasBiayaPct: 12,
+    mcapMaksUsd: 100_000, umurMinMenit: 15, minRasioDariPuncak: 0.5,
+  }),
+  // Feed sinyal resmi GMGN (uji coba, keputusan user 3 Sep 2026): 12 = smart money
+  // membeli, 13 = call platform. Token yang muncul masuk antrean call smart money.
+  sinyalGmgn: z.object({
+    aktif: z.boolean().default(true),
+    jenis: z.array(z.number().int()).default([12, 13]),
+    maksPerChain: z.number().int().min(1).default(5),
+    // 5 menit: bobot 3 per chain pada kuota OpenAPI; token_info hilang 48%→60% saat 3 menit
+    intervalMenit: z.number().min(1).default(5),
+    umurMaksMenit: z.number().min(1).default(30), // sinyal lebih tua dari ini diabaikan
+  }).default({ aktif: true, jenis: [12, 13], maksPerChain: 5, intervalMenit: 5, umurMaksMenit: 30 }),
+  // UKURAN MENGIKUTI KUALITAS BUKTI (kerangka trenching user: "evidence lemah → small
+  // size, evidence kuat → larger size, jangan semua trench diberi size sama").
+  // Skor ≥ skorPenuh → 100% ukuran; di antaranya → porsiSedang; di bawah skorSedang → porsiKecil.
+  skalaBukti: z.object({
+    aktif: z.boolean().default(true),
+    skorPenuh: z.number().min(0).max(100).default(85),
+    skorSedang: z.number().min(0).max(100).default(75),
+    porsiSedang: z.number().min(0.1).max(1).default(0.75),
+    porsiKecil: z.number().min(0.1).max(1).default(0.5),
+  }).default({ aktif: true, skorPenuh: 85, skorSedang: 75, porsiSedang: 0.75, porsiKecil: 0.5 }),
+  // Mode AUTO: hanyaSupport = eksekusi otomatis hanya untuk rencana yang seluruh
+  // rung-nya order limit di support (beli saat harga turun), bukan beli market.
+  autoAped: z.object({
+    hanyaSupport: z.boolean().default(true),
+  }).default({ hanyaSupport: true }),
+  // UJI A/B lajur early (arahan user 3 Sep 2026): tiap proposal early dibuka sebagai
+  // DUA posisi paper pada token & harga masuk yang sama —
+  //   B = aturan bot: TP +30% jual semua
+  //   A = TP +100% jual 70%, sisa 30% moonbag sampai 4× (SL sisa dinaikkan ke BEP)
+  //   C = "langsung aped": beli market seketika bila MCAP < apedUnderMcapUsd, exit seperti A
+  // (Uji A/B/C paper — tp1Pct/tp1Porsi/moonbagKali/autoSaatUji — DIBUANG 4 Sep 2026 18:00;
+  //  yang tersisa: saklar `aktif` = jalur C lajur early (dipakai gerbang persona/syaratPasar/
+  //  kandidat/jalurC) beserta syarat & pelonggaran gerbangnya.)
+  ujiEarly: z.object({
+    aktif: z.boolean().default(true),
+    apedUnderMcapUsd: z.number().min(0).default(10_000),
+    // Syarat masuk varian C sendiri (arahan user 3 Sep siang): MCAP < apedUnderMcapUsd
+    // DAN smart money ≥ minSmartMoneyC (lajur early biasa tetap earlyCall.minSmartMoney).
+    // Token yang lolos hanya lewat syarat ini dibuka sebagai C saja (tanpa A/B).
+    minSmartMoneyC: z.number().int().min(0).default(3),
+    // Lantai pasar khusus jalur C: token < $10k umumnya masih di kurva launchpad
+    // (MCAP ~$3k, "likuiditas" ~$6k) — lantai early biasa ($5k/$8k) menahannya semua.
+    mcapMinC: z.number().min(0).default(2_000),
+    likuiditasMinC: z.number().min(0).default(4_000),
+    // Pelonggaran gerbang khusus jalur C (disetujui user 3 Sep 16:20): token < $10k hampir
+    // tidak pernah punya 40 holder / skor 70, sehingga varian C tidak pernah terpicu.
+    // Hanya berlaku bila syarat C terpenuhi (MCAP < apedUnderMcapUsd & smart ≥ minSmartMoneyC).
+    holderMinC: z.number().int().min(0).default(20),
+    skorMinC: z.number().min(0).max(100).default(50),
+  }).default({ aktif: true, apedUnderMcapUsd: 10_000, minSmartMoneyC: 3, mcapMinC: 2_000, likuiditasMinC: 4_000, holderMinC: 20, skorMinC: 50 }),
+  // Pembaca narasi SOSIAL (user 3 Sep 2026 sore; blok `narasi` lama = boost narasi berita): bahan untuk Dewan AI belakangan —
+  // profil DexScreener (gratis), website token, X via twitterapi.io (opsional, bayar per
+  // permintaan ±$0,006/proposal, TANPA akun X; kunci dipasang lewat scripts/pasang-kunci-x.cjs).
+  narasiSosial: z.object({
+    aktif: z.boolean().default(true),
+    bacaWebsite: z.boolean().default(true),
+    xApiKey: z.string().nullable().default(null),
+    maksTweet: z.number().int().min(5).max(50).default(20),
+  }).default({ aktif: true, bacaWebsite: true, xApiKey: null, maksTweet: 20 }),
+  // HOOD INTEL (hood.vantis.sh, arahan user 3 Sep 2026 malam): intelijen chain Robinhood —
+  // skor runner/coil/mindshare/legit, forensik kontrak & sosial (honeypot/open-source/
+  // renounced/pajak — GoPlus tidak mendukung RH; duplikat X/website/gambar, dev serial),
+  // smart-feed (whale/smart buy), wallet pintar turunan on-chain. API JSON internal tanpa
+  // kunci (nginx menolak UA curl → UA browser), diambil sopan tiap beberapa menit.
+  hoodIntel: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().min(1).default(3),
+    intervalForensikMenit: z.number().min(5).default(15),
+    intervalWalletMenit: z.number().min(10).default(60),
+    runnerMin: z.number().min(0).max(100).default(70),
+    legitMin: z.number().min(0).max(100).default(30),
+    whaleMinUsd: z.number().min(0).default(2000),
+    smartWalletSkorMin: z.number().min(0).max(100).default(50),
+    smartMinUsd: z.number().min(0).default(100),
+    alertTelegram: z.boolean().default(true),
+    // Jendela buruan khusus token bersinyal HOOD (user 3 Sep malam: "longgarkan 96 jam
+    // untuk runner HOOD") — runner/coil HOOD sering berumur berhari-hari. 720 jam = 30 hari.
+    umurMaksJamSinyal: z.number().min(1).default(720),
+    // Wallet "pintar" HOOD ke daftar pantau — false sejak 4 Sep 2026 (bot noise & riwayat kosong)
+    walletKePantauan: z.boolean().default(false),
+    // UJI VARIAN H (user 3 Sep malam: "trial auto ambil posisi"): proposal yang lahir dari
+    // sinyal HOOD jenis autoJenis (sinyal ke-≤ maksSinyalKe; HOOD: "3rd+ signals measured no
+    // added lift") dibuka otomatis di mode AUTO sebagai posisi market. Exit mengikuti
+    // statistik HOOD sendiri: runner peak median 1.42x, 36% sentuh 2x, hold 24 jam median
+    // 0.98x ("every fixed hold lost in backtest; take profit on the way up").
+    autoUji: z.boolean().default(true),
+    autoJenis: z.array(z.string()).default(["kol-converge", "runner", "coil-breakout", "launch-momentum"]),
+    maksSinyalKe: z.number().int().min(1).default(2),
+    tp1Pct: z.number().min(5).default(40),
+    tp1Porsi: z.number().min(0.1).max(0.95).default(0.5),
+    tp2Pct: z.number().min(10).default(100),
+    tp2Porsi: z.number().min(0.1).max(0.95).default(0.3),
+    moonbagKali: z.number().min(1.5).default(4),
+    slPct: z.number().min(5).max(80).default(30),
+    timeStopJam: z.number().min(1).default(12),
+    timeStopMinNaikPct: z.number().default(10),
+  }).default({ aktif: true, intervalMenit: 3, intervalForensikMenit: 15, intervalWalletMenit: 60, runnerMin: 70, legitMin: 30, whaleMinUsd: 2000, smartWalletSkorMin: 50, smartMinUsd: 100, alertTelegram: true, umurMaksJamSinyal: 720, walletKePantauan: false, autoUji: true, autoJenis: ["kol-converge", "runner", "coil-breakout", "launch-momentum"], maksSinyalKe: 2, tp1Pct: 40, tp1Porsi: 0.5, tp2Pct: 100, tp2Porsi: 0.3, moonbagKali: 4, slPct: 30, timeStopJam: 12, timeStopMinNaikPct: 10 }),
+  // (Blok runner, walletRunner, walletFomo, gelombang, genuineFlow, walletPemenang DIBUANG 4 Sep 2026
+  //  18:00 bersama varian R/Y/F2/V/Q/X — arahan user "tidak efektif"; data diarsipkan.)
+  // UJI VARIAN LANGSUNG (user 3 Sep 2026 malam): dagang/ujiVarian.ts membuka posisi paper langsung
+  // tanpa gerbang penuh — K meta kucing/anjing, W bandarmology (≥2 wallet dikenal masuk dalam 60 mnt);
+  // F/F4 dari alert copyfomo (belajar/alertFomo.ts).
+  uji: z.object({
+    aktif: z.boolean().default(true),
+    // Chain tempat varian UJI boleh membuka posisi paper (user 4 Sep 2026 17:45: "yang jalan test
+    // hanya bsc"). Tidak berlaku untuk varian pemandu live (F4 mengikuti gmgnTrade.chains).
+    chains: z.array(z.enum(["solana", "bsc", "base", "robinhood"])).default(["solana", "bsc", "base", "robinhood"]),
+    maksPosisiUji: z.number().int().min(1).default(15),
+    maksBukaPerTick: z.number().int().min(1).default(3),
+    maksPerVarian: z.number().int().min(1).default(6),
+    kucingAnjing: z.boolean().default(true),
+    konvergensiWallet: z.boolean().default(true),
+    // Varian F: pembelian trader terpantau copyfomo (alert), cukup besar, token kecil & muda
+    alertFomo: z.boolean().default(true),
+    alertFomoMinUsd: z.number().min(0).default(500),
+    alertFomoMcapMaksUsd: z.number().min(10_000).default(3_000_000),
+    alertFomoUmurMaksJam: z.number().min(1).default(48),
+    // Varian F4 (user 4 Sep 2026 15:00, untuk LIVE): sinyal persis F,
+    // +43% jual 40%, +130% jual 30%, sisa 30% moonbag TRAILING 35% dari puncak (aktif setelah 2 TP,
+    // lantai BEP+12%). Replay 56 posisi F: per $1 → F 1,28, F3 1,77, moonbag trailing 2,02.
+    alertFomoTrailing: z.boolean().default(true),
+    firstSignal: z.boolean().default(true), // varian FF: satu posisi per token dari sinyal yang lebih dulu (FW atau alert)
+    // Varian F5 (user 5 Sep 2026 13:30): alert copyfomo di BSC pada token MATANG (di luar batas F) —
+    // umur ≤ alertFomoBscUmurMaksJam, MCAP ≤ alertFomoBscMcapMaksUsd; saringan & exit seperti F4; paper saja
+    alertFomoBsc: z.boolean().default(true),
+    alertFomoSolana: z.boolean().default(false),
+    // DAFTAR BLOKIR TRADER (user 7 Sep 2026, "buang dari semua daftar, wallet sampah ini"): handle di sini
+    // diabaikan TOTAL — alertnya disimpan untuk riwayat tapi tidak membuka varian apa pun, walletnya tidak
+    // dipantau on-chain (FW) dan tidak dipelajari lagi. rodotfun: 56 beli, median −85% s/d −96% di semua chain,
+    // 20 posisi paper −$21,90 (10 posisi F4 −$11,86).
+    handleBlokir: z.array(z.string()).default(["rodotfun"]),
+    // VARIAN INSIDER "I" (user 8 Sep 2026 02:20 WIB "buat varian insider"): wallet on-chain pilihan (bukan copyfomo)
+    // dipantau langsung di chain lewat pemantau FW; belinya membuka paper varian I dengan exit F4. Awal: 0x0d7e3aeb…
+    // Robinhood — 4 dari 4 token yang disentuh lari ≥ 3×, selalu masuk ≤ 60 mnt, aktif baru 2 hari (insider atau kebetulan).
+    walletInsider: z.record(z.string(), z.array(z.string())).default({ robinhood: ["0x0d7e3aeb39fc341806d7fe46e4491e4575189d5b"] }),
+    minBeliInsiderUsd: z.number().min(0).default(50), // beli insider bisa kecil; ambang FW ($500) tidak dipakai
+    // PERPUTARAN BOT (user 8 Sep 2026 05:00 WIB, ELEPHANT: 555 tx/mnt vs median 14 token lain, volume 129% likuiditas per
+    // menit vs 5%, pembeli ulang 25%): token yang aliran transaksinya jauh melampaui jumlah holder ditopang bot yang bisa
+    // hilang serentak → begitu untung ≥ jualDiUntungPct, jual SEMUA, jangan tunggu TP bertahap. Data pengumpul mikro.
+    perputaranBot: z.object({
+      aktif: z.boolean().default(true),
+      varian: z.array(z.string()).default(["F4", "F4b", "F4S", "F4Sb", "I"]),
+      txPer100Holder: z.number().default(20), // median 40 token: 5
+      volLiqPct: z.number().default(50), // volume per menit ≥ 50% likuiditas (median 5%)
+      jualDiUntungPct: z.number().default(20),
+      menit: z.number().int().min(1).default(3),
+    }).default({ aktif: true, varian: ["F4", "F4b", "F4S", "F4Sb", "I"], txPer100Holder: 20, volLiqPct: 50, jualDiUntungPct: 20, menit: 3 }),
+    pajakMaksPct: z.number().min(0).default(2), // user 7 Sep 2026 ($HEYI pajak 92%): pajak beli/jual > ini → semua varian & live lewati // F4S: F4 paper untuk Solana (trader inti, aturan & exit persis F4)
+    alertFomoBscUmurMaksJam: z.number().min(1).default(168),
+    alertFomoBscMcapMaksUsd: z.number().min(100_000).default(20_000_000),
+  }).default({ aktif: true, chains: ["solana", "bsc", "base", "robinhood"], maksPosisiUji: 15, maksBukaPerTick: 3, maksPerVarian: 6, kucingAnjing: true, konvergensiWallet: true, alertFomo: true, alertFomoMinUsd: 500, alertFomoMcapMaksUsd: 3_000_000, alertFomoUmurMaksJam: 48, alertFomoTrailing: true, firstSignal: true, alertFomoBsc: true, alertFomoSolana: false, pajakMaksPct: 2, handleBlokir: ["rodotfun"], walletInsider: { robinhood: ["0x0d7e3aeb39fc341806d7fe46e4491e4575189d5b"] }, minBeliInsiderUsd: 50, perputaranBot: { aktif: true, varian: ["F4", "F4b", "F4S", "F4Sb", "I"], txPer100Holder: 20, volLiqPct: 50, jualDiUntungPct: 20, menit: 3 }, alertFomoBscUmurMaksJam: 168, alertFomoBscMcapMaksUsd: 20_000_000 }),
+  // KOL Fomo (arahan user 3 Sep 2026): wallet yang banyak diikuti di app Fomo, lewat
+  // tape fomoscope.xyz (reseller independen; paket gratis per IP 30 req/menit).
+  kolFomo: z.object({
+    aktif: z.boolean().default(true),
+    dasarUrl: z.string().default("https://api.fomoscope.xyz"),
+    apiKey: z.string().nullable().default(null), // fsk_… bila berlangganan
+    intervalLeaderboardMenit: z.number().min(5).default(60),
+    intervalTapeMenit: z.number().min(1).default(3),
+    minFollowerPantau: z.number().int().min(0).default(10_000), // masuk wallet pantauan
+    maksWalletPantau: z.number().int().min(1).default(80),
+    minFollowerAlert: z.number().int().min(0).default(50_000), // beli → alert Telegram + call
+    alertTelegram: z.boolean().default(true),
+    minUsdAlert: z.number().min(0).default(500), // beli di bawah ini diabaikan (dust/uji)
+    // Tape sumber bisa tertinggal berjam-jam: pembelian lebih tua dari ini tetap disimpan
+    // tetapi TIDAK dijadikan alert/call (tick pertama 3 Sep mengirim 14 alert berumur 9 jam).
+    maksUmurAlertMenit: z.number().min(1).default(30),
+  }).default({
+    aktif: true, dasarUrl: "https://api.fomoscope.xyz", apiKey: null, intervalLeaderboardMenit: 60,
+    intervalTapeMenit: 3, minFollowerPantau: 10_000, maksWalletPantau: 80, minFollowerAlert: 50_000,
+    alertTelegram: true, minUsdAlert: 500, maksUmurAlertMenit: 30,
+  }),
+  // DAGANG LIVE via GMGN OpenAPI (keputusan user 4 Sep 2026: "mulai besok … sedikit uang untuk
+  // trial di bsc / rh"). Cermin posisi paper varian whitelist dengan ukuran kecil tetap.
+  // apiKey = kunci API akun dagang GMGN (dipasang lewat scripts/pasang-gmgn-trade.cjs, tidak lewat
+  // chat); kunciTandaTangan = kunci PERMINTAAN Ed25519 di server (bukan kunci wallet; kunci wallet
+  // tidak pernah ada di sisi kita). aktif hanya diubah user lewat /live_on & /live_off.
+  gmgnTrade: z.object({
+    aktif: z.boolean().default(false),
+    apiKey: z.string().nullable().default(null),
+    kunciTandaTangan: z.string().default("config/gmgn-signing.key"),
+    walletEvm: z.string().nullable().default(null),
+    walletSolana: z.string().nullable().default(null),
+    chains: z.array(z.enum(["solana", "bsc", "base", "robinhood"])).default(["robinhood"]),
+    varian: z.array(z.string()).default(["F"]),
+    modalPerPosisiUsd: z.number().min(1).default(10),
+    maksPosisiLive: z.number().int().min(1).default(5),
+    maksBeliPerJam: z.number().int().min(1).default(6),
+    maksRugiHarianUsd: z.number().min(1).default(30),
+    likuiditasMinUsd: z.number().min(0).default(5_000),
+    slippageBeliPct: z.number().min(1).max(90).default(20),
+    slippageJualPct: z.number().min(1).max(90).default(30),
+    antiMev: z.boolean().default(true),
+    // Tingkat gas EVM dari /v1/trade/gas_price: "rendah" = tier low (user: "termurah yang masih
+    // jalan"; di Robinhood low & average sama-sama ±6 dtk), "normal" = average, "cepat" = high
+    gasTingkat: z.enum(["rendah", "normal", "cepat"]).default("rendah"),
+    // Pra-cek quote sebelum beli live (4 Sep 2026 15:05, $CRCL gas $2,94 dari $13): rute ≥ maksHopRute
+    // hop = gas mahal & pool tipis → lewati; nilai keluar quote < (100 − maksRugiQuotePct)% → lewati.
+    maksHopRute: z.number().int().min(2).default(3),
+    maksRugiQuotePct: z.number().min(1).max(50).default(12),
+    // Taksiran gas dari gas_limit quote (× harga gas × 0,6) melebihi % ini dari posisi → lewati
+    maksGasPct: z.number().min(1).max(50).default(8),
+    // JARING PENGAMAN KEDUA (user 5 Sep 2026 22:30): order kondisi di sisi server GMGN yang ditempelkan ke
+    // tiap beli live — tetap tereksekusi walau bot mati/umpan harga rusak. SL cadangan sedikit di bawah SL
+    // bot (bot bertindak dulu bila hidup); trailing 100% sisa setelah +trailingSetelahPct dengan drawdown.
+    // ANTI-KEJAR LIVE (user 6 Sep 2026 00:40): beli live dilewati bila harga pool saat quote sudah > X% di
+    // atas harga DexScreener saat sinyal ($Ponsan: +96% → beli di puncak lonjakan lalu SL). Lebih rendah = beli.
+    antiKejarPct: z.number().min(0).default(40),
+    // 7 Sep 2026 ($1000000, $豹拉): saringan tambahan sebelum beli live
+    maksKelipatanDariTrader: z.number().min(1).default(2.5), // harga pool saat sinyal ≥ 2,5× harga beli trader → terlambat, lewati
+    bscHanyaLaunchpad: z.boolean().default(true), // BSC: hanya token lahir dari launchpad (four.meme/flap dll.) …
+    bscLiqMinNonLaunchpadUsd: z.number().min(0).default(100_000), // … kecuali likuiditasnya ≥ ini (BREW $934k lolos, 豹拉 $57k tidak)
+    top10MaksPct: z.number().min(0).default(35), // top-10 holder saat masuk di atas ini → lewati
+    top10NaikMaksPoin: z.number().min(0).default(15), // top-10 naik > N poin sejak masuk → jual (umpan/konsentrasi)
+    minVolumeBeli5mVsAlertPct: z.number().min(0).default(30), // BSC: volume DEX 5 mnt < N% ukuran alert → pembelian trader tidak terlihat
+    pengamanServer: z.object({
+      aktif: z.boolean().default(true),
+      slTambahanPct: z.number().min(0).max(50).default(5), // SL server = SL rencana + ini (mis. 35 → 40)
+      trailingSetelahPct: z.number().min(10).default(130), // trailing server aktif setelah naik sekian %
+      trailingDrawdownPct: z.number().min(5).max(90).default(35),
+      // UJI TANPA SL (user 6 Sep 2026 01:10 "hapus SL dulu sementara kita coba"): order loss_stop tidak
+      // dipasang; live hanya keluar lewat TP/trailing GMGN, thesis stop/rug/time stop bot
+      tanpaSl: z.boolean().default(false),
+      // SL DASAR setelah TP2 (user 7 Sep 2026, "BSC kejam turunnya"): setelah TP1+TP2 terjual, loss_stop GMGN untuk
+      // seluruh sisa di lantai beli×(1+lantai%) — dipasang lewat beli jangkar kecil karena order kondisi hanya bisa
+      // ditempel ke swap. Berlaku meski tanpaSl (ini pelindung untung, bukan SL awal).
+      slDasarSetelahTp2Chains: z.array(z.string()).default(["bsc"]),
+      // LANTAI SETELAH TP1 (user 7 Sep 2026, riset 69 posisi F4 on-chain: sesudah TP1 token entah lanjut TP2 atau ambruk
+      // >30%; 7 dari 29 moonbag turun dulu ke bawah +12%, 0 ke bawah −30%) → lantai −30% dari beli: total posisi ≈ impas,
+      // moonbag tidak terbunuh. Dipasang lewat jangkar seperti lantai TP2.
+      slDasarSetelahTp1Chains: z.array(z.string()).default(["robinhood", "bsc"]),
+      slDasarTp1LantaiPct: z.number().default(-30),
+      slDasarLantaiPct: z.number().min(0).default(12),
+      slDasarJangkarUsd: z.number().min(1).default(2),
+    }).default({ aktif: true, slTambahanPct: 5, trailingSetelahPct: 130, trailingDrawdownPct: 35, tanpaSl: false, slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: -30 }),
+    // true = setiap beli live minta tombol konfirmasi di Telegram (3 menit); false = otomatis
+    konfirmasi: z.boolean().default(false),
+    pollDetik: z.number().min(1).default(3),
+    pollMaksDetik: z.number().min(5).default(90),
+    // Alamat "mata uang chain" versi GMGN; EVM belum pasti (0x000… atau 0xeee…) → dicoba otomatis
+    tokenNative: z.record(z.string(), z.string()).default({
+      solana: "So11111111111111111111111111111111111111112",
+      bsc: "0x0000000000000000000000000000000000000000",
+      base: "0x0000000000000000000000000000000000000000",
+      robinhood: "0x0000000000000000000000000000000000000000",
+    }),
+  }).default({
+    aktif: false, apiKey: null, kunciTandaTangan: "config/gmgn-signing.key", walletEvm: null, walletSolana: null,
+    chains: ["robinhood"], varian: ["F"], modalPerPosisiUsd: 10, maksPosisiLive: 5, maksBeliPerJam: 6, maksRugiHarianUsd: 30,
+    likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
+    antiKejarPct: 40, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30,
+    pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 130, trailingDrawdownPct: 35, tanpaSl: false , slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: -30 },
+    tokenNative: {
+      solana: "So11111111111111111111111111111111111111112",
+      bsc: "0x0000000000000000000000000000000000000000",
+      base: "0x0000000000000000000000000000000000000000",
+      robinhood: "0x0000000000000000000000000000000000000000",
+    },
+  }),
+  // WALLET BAGUS NON-BOT per chain (user 4 Sep 2026 malam) — belajar/walletSmart.ts
+  walletSmart: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().min(15).default(120),
+    chains: z.array(z.enum(["solana", "bsc", "base", "robinhood"])).default(["bsc"]),
+    maksNilaiPerJalan: z.number().int().min(5).default(100),
+    botMaksTxPerHari: z.number().min(1).default(30),
+    minBeli: z.number().int().min(1).default(10),
+    minJual: z.number().int().min(1).default(5),
+    minRealizedUsd: z.number().min(0).default(500),
+    intiMaksTxPerHari: z.number().min(1).default(15),
+    intiMinRealizedUsd: z.number().min(0).default(1000),
+    runnerKali: z.number().min(1.5).default(3),
+    runnerHari: z.number().min(1).default(3),
+    runnerLiqMinUsd: z.number().min(0).default(10_000),
+    maksTokenRunner: z.number().int().min(1).default(12),
+    // Proyek bagus (user 4 Sep 19:40): puncak MCAP ≥ proyekMcapMinUsd, masih ≥ proyekRetensi × puncak,
+    // liq & holder cukup, umur ≥ 12 jam → top trader untung ≥ $1k yang masuk ≤ 6 jam = pemenang proyek
+    proyekMcapMinUsd: z.number().min(0).default(500_000),
+    proyekRetensi: z.number().min(0).max(1).default(0.4),
+    proyekLiqMinUsd: z.number().min(0).default(30_000),
+    proyekHolderMin: z.number().int().min(0).default(300),
+    maksProyek: z.number().int().min(1).default(10),
+  }).default({
+    aktif: true, intervalMenit: 120, chains: ["bsc"], maksNilaiPerJalan: 100, botMaksTxPerHari: 30, minBeli: 10, minJual: 5,
+    minRealizedUsd: 500, intiMaksTxPerHari: 15, intiMinRealizedUsd: 1000, runnerKali: 3, runnerHari: 3, runnerLiqMinUsd: 10_000, maksTokenRunner: 12,
+    proyekMcapMinUsd: 500_000, proyekRetensi: 0.4, proyekLiqMinUsd: 30_000, proyekHolderMin: 300, maksProyek: 10,
+  }),
+  // VARIAN FW (user 5 Sep 2026 14:00): wallet asli trader copyfomo ditemukan dari alert ↔ transaksi,
+  // lalu dipantau LANGSUNG di chain (eth_getLogs RPC publik) — tanpa menunggu alert copyfomo
+  fomoWallet: z.object({
+    aktif: z.boolean().default(true),
+    chains: z.array(z.enum(["bsc", "robinhood", "base"])).default(["robinhood", "bsc"]),
+    intervalDetik: z.number().min(1).default(2),
+    intervalTemuMenit: z.number().min(1).default(5),
+    minHits: z.number().int().min(1).default(2),
+    jendelaMenit: z.number().min(0.5).default(3), // trader asli beli ≤ 3 mnt SEBELUM alert; beli setelah alert = pengikut
+    lihatMundurJam: z.number().min(1).default(24), // alert lama ikut dicocokkan (bootstrap wallet lebih cepat)
+    maksAlertPerTick: z.number().int().min(1).default(20),
+    maksBlokPerTick: z.number().int().min(1).default(150),
+    minBeliUsd: z.number().min(0).default(500), // buka posisi FW/FF (sama dengan uji.alertFomoMinUsd untuk F4)
+    minCatatUsd: z.number().min(0).default(250), // ambang pembanding = ambang alert copyfomo ($250); beli di bawah ini tidak dihitung "copyfomo melewatkan"
+    umurMaksJam: z.number().min(1).default(168),
+    mcapMaksUsd: z.number().min(0).default(20_000_000),
+    liqMinUsd: z.number().min(0).default(10_000),
+    maksPenerima: z.number().int().min(1).default(3), // token dibagikan ke > n penerima dalam 1 tx = airdrop massal
+    // DAFTAR BLOKIR WALLET (user 8 Sep 2026 03:20 WIB, VC18Z): wallet yang terbukti busuk (flipper/bot yang salah dipetakan
+    // ke trader) tidak boleh dipantau maupun dipetakan ulang ke handle mana pun, apa pun buktinya nanti.
+    walletBlokir: z.array(z.string()).default([]),
+    rpc: z.record(z.string(), z.array(z.string())).default({}), // override URL RPC per chain (mis. Alchemy berkunci)
+    wss: z.record(z.string(), z.string()).default({}), // override WebSocket per chain
+  }).default({
+    aktif: true, chains: ["robinhood", "bsc"], intervalDetik: 2, intervalTemuMenit: 5, minHits: 2, jendelaMenit: 3,
+    lihatMundurJam: 24, maksAlertPerTick: 20, maksBlokPerTick: 150, minBeliUsd: 500, minCatatUsd: 250, umurMaksJam: 168, mcapMaksUsd: 20_000_000, liqMinUsd: 10_000,
+    maksPenerima: 3, walletBlokir: [], rpc: {}, wss: {},
+  }),
+  // PENGUMPUL MIKROSTRUKTUR (7 Sep 2026, user "build pengumpul data"): pasif, per token per menit dari event Transfer
+  // di RPC publik → tabel mikro_token / mikro_wallet. Bahan Runner Engine / F4R; tidak dipakai keputusan beli/jual.
+  mikro: z.object({
+    aktif: z.boolean().default(true),
+    chains: z.array(z.string()).default(["robinhood", "bsc"]),
+    lanjutMenitSetelahTutup: z.number().min(0).default(60), // tetap dipantau sesudah posisi tutup: apa yang terjadi sesudah kita keluar
+    maksToken: z.number().int().min(1).default(30),
+    maksBlokPerPanggilan: z.number().int().min(100).default(2000), // batas eth_getLogs RPC publik
+  }).default({ aktif: true, chains: ["robinhood", "bsc"], lanjutMenitSetelahTutup: 60, maksToken: 30, maksBlokPerPanggilan: 2000 }),
+  dashboard: z.object({
+    port: z.number().int().default(8787),
+    // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —
+    // HANYA diizinkan bila kataSandi diisi (dashboard punya tombol Setuju proposal).
+    host: z.string().default("127.0.0.1"),
+    pengguna: z.string().nullable().default(null),
+    kataSandi: z.string().nullable().default(null),
+  }),
+  sumberData: z.object({
+    cryptoPanicApiKey: z.string().nullable().default(null),
+    gmgnData: z.boolean().default(true),
+    gmgnApiKey: z.string().nullable().default(null),
+    birdeyeApiKey: z.string().nullable().default(null),
+    rssFeeds: z.array(z.string()).default([]),
+  }),
+});
+
+export type Config = z.infer<typeof ConfigSchema>;
+
+let current: Config | null = null;
+const listeners: Array<(c: Config) => void> = [];
+
+export function loadConfig(): Config {
+  if (!fs.existsSync(CONFIG_PATH)) {
+    fs.copyFileSync(DEFAULT_CONFIG_PATH, CONFIG_PATH);
+  }
+  const raw = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8"));
+  current = ConfigSchema.parse(raw);
+  return current;
+}
+
+export function getConfig(): Config {
+  if (!current) return loadConfig();
+  return current;
+}
+
+export function saveConfig(next: Config): Config {
+  const parsed = ConfigSchema.parse(next);
+  fs.writeFileSync(CONFIG_PATH, JSON.stringify(parsed, null, 2), "utf8");
+  current = parsed;
+  for (const fn of listeners) fn(parsed);
+  return parsed;
+}
+
+export function onConfigChange(fn: (c: Config) => void): void {
+  listeners.push(fn);
+}
+
+// Setelan screener efektif untuk satu chain: nilai global ditimpa nilai perChain.
+export type ScreenerEfektif = Config["screener"];
+
+export function screenerFor(chain: string): ScreenerEfektif {
+  const cfg = getConfig();
+  const khusus = cfg.screener.perChain[chain];
+  return khusus ? { ...cfg.screener, ...khusus } : cfg.screener;
+}
+
+export function ensureDataDirs(): void {
+  for (const dir of [DATA_DIR, LOG_DIR]) {
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  }
+}

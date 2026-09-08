@@ -1,0 +1,165 @@
+import { logger } from "./logger.js";
+
+// Satu gerbang HTTP untuk semua API gratis: token-bucket per host + retry + cache.
+// Batas konservatif agar tidak pernah kena banned di API gratis.
+
+type Bucket = { capacity: number; tokens: number; refillPerSec: number; last: number };
+
+const buckets = new Map<string, Bucket>();
+
+const HOST_LIMITS: Record<string, { capacity: number; refillPerSec: number }> = {
+  "api.dexscreener.com": { capacity: 5, refillPerSec: 4 }, // ~240/menit (batas 300)
+  "api.geckoterminal.com": { capacity: 2, refillPerSec: 0.33 }, // ~20/menit — di 0,42 masih sering 429 (batas resmi 30, praktik lebih ketat)
+  "api.gopluslabs.io": { capacity: 2, refillPerSec: 0.5 }, // ~30/menit
+  "gmgn.ai": { capacity: 1, refillPerSec: 0.15 }, // sangat hati-hati (semi-privat)
+  "public-api.birdeye.so": { capacity: 1, refillPerSec: 0.8 }, // free tier ~1 rps
+  // GMGN OpenAPI pakai SISTEM BOBOT (free = weight 5/detik; endpoint berat seperti
+  // top_traders bobotnya bisa 5) — kita pernah kena BAN karena ini. Sangat pelan saja.
+  "openapi.gmgn.ai": { capacity: 1, refillPerSec: 0.5 },
+  default: { capacity: 2, refillPerSec: 0.5 },
+};
+
+function bucketFor(host: string): Bucket {
+  let b = buckets.get(host);
+  if (!b) {
+    const lim = HOST_LIMITS[host] ?? HOST_LIMITS["default"]!;
+    b = { capacity: lim.capacity, tokens: lim.capacity, refillPerSec: lim.refillPerSec, last: Date.now() };
+    buckets.set(host, b);
+  }
+  return b;
+}
+
+async function acquire(host: string): Promise<void> {
+  const b = bucketFor(host);
+  for (;;) {
+    const now = Date.now();
+    b.tokens = Math.min(b.capacity, b.tokens + ((now - b.last) / 1000) * b.refillPerSec);
+    b.last = now;
+    if (b.tokens >= 1) {
+      b.tokens -= 1;
+      return;
+    }
+    const waitMs = Math.ceil(((1 - b.tokens) / b.refillPerSec) * 1000);
+    await new Promise((r) => setTimeout(r, Math.min(waitMs, 5000)));
+  }
+}
+
+type CacheEntry = { at: number; ttlMs: number; data: unknown };
+const cache = new Map<string, CacheEntry>();
+
+// Pemutus arus: kalau sebuah host mem-BAN kita (429 dengan reset_at), semua
+// panggilan ke host itu langsung gagal-cepat sampai waktu reset — jangan menambah
+// pelanggaran yang memperpanjang ban.
+const hostBanUntil = new Map<string, number>();
+
+export function isHostBanned(host: string): boolean {
+  return (hostBanUntil.get(host) ?? 0) > Date.now();
+}
+
+export interface FetchOpts {
+  cacheTtlMs?: number;
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+  retries?: number;
+}
+
+export async function getJson<T = unknown>(url: string, opts: FetchOpts = {}): Promise<T> {
+  const { cacheTtlMs = 0, headers = {}, timeoutMs = 15000, retries = 2 } = opts;
+
+  if (cacheTtlMs > 0) {
+    const hit = cache.get(url);
+    if (hit && Date.now() - hit.at < hit.ttlMs) return hit.data as T;
+  }
+
+  const host = new URL(url).host;
+  if (isHostBanned(host)) {
+    throw new Error(`${host} sedang di-ban sementara (rate limit) — dilewati`);
+  }
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    await acquire(host);
+    // Cek ban SETELAH mengantre di bucket: selama menunggu, panggilan lain bisa
+    // saja sudah kena ban. Tanpa ini tiap percobaan menabrak ban yang sama dan
+    // GMGN memperpanjangnya 25 detik lagi — ban bergulir tanpa akhir (terlihat di
+    // log: RATE_LIMIT_BANNED tiap 3 detik, token_info null untuk semua token).
+    if (isHostBanned(host)) throw new Error(`${host} sedang di-ban sementara (rate limit) — dilewati`);
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      const res = await fetch(url, {
+        headers: { accept: "application/json", "user-agent": "MemeCoinHunter/0.1 (personal research bot)", ...headers },
+        signal: ctrl.signal,
+      });
+      clearTimeout(timer);
+      if (res.status === 429) {
+        lastErr = new Error(`HTTP 429 (rate limit) untuk ${host}`);
+        // Cek apakah ini BAN dengan waktu reset — kalau iya, putus arus ke host ini
+        try {
+          const body = (await res.json()) as { error?: string; reset_at?: number };
+          if (body.reset_at) {
+            const sampai = body.reset_at * 1000 + 5000;
+            const sudahBan = isHostBanned(host);
+            hostBanUntil.set(host, Math.max(hostBanUntil.get(host) ?? 0, sampai));
+            if (!sudahBan) {
+              logger.warn({ host }, `${body.error ?? "429"} — host diputus sampai ${new Date(sampai).toLocaleTimeString("id-ID")}`);
+            }
+            // BAN = berhenti total. JANGAN coba lagi: percobaan ulang menabrak ban
+            // dan memperpanjangnya. Ditandai supaya loop di bawah langsung keluar.
+            const banErr = new Error(`${host} di-ban sampai ${new Date(sampai).toISOString()}`) as Error & { banned?: boolean };
+            banErr.banned = true;
+            throw banErr;
+          }
+        } catch (e) {
+          if ((e as { banned?: boolean }).banned) throw e;
+        }
+        const wait = 2000 * (attempt + 1) + Math.random() * 1000;
+        logger.warn({ host }, `rate-limited (429), tunggu ${Math.round(wait)}ms`);
+        await new Promise((r) => setTimeout(r, wait));
+        continue;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status} untuk ${url}`);
+      const data = (await res.json()) as T;
+      if (cacheTtlMs > 0) cache.set(url, { at: Date.now(), ttlMs: cacheTtlMs, data });
+      return data;
+    } catch (err) {
+      lastErr = err;
+      if ((err as { banned?: boolean }).banned) throw err; // ban: keluar sekarang, jangan coba lagi
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastErr;
+}
+
+export async function getText(url: string, opts: FetchOpts = {}): Promise<string> {
+  const { timeoutMs = 15000, headers = {}, cacheTtlMs = 0 } = opts;
+  if (cacheTtlMs > 0) {
+    const hit = cache.get(url);
+    if (hit && Date.now() - hit.at < hit.ttlMs) return hit.data as string;
+  }
+  const host = new URL(url).host;
+  await acquire(host);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      headers: { "user-agent": "MemeCoinHunter/0.1 (personal research bot)", ...headers },
+      signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status} untuk ${url}`);
+    const text = await res.text();
+    if (cacheTtlMs > 0) cache.set(url, { at: Date.now(), ttlMs: cacheTtlMs, data: text });
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Bersihkan cache lama tiap 10 menit agar memori tidak bengkak.
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of cache) {
+    if (now - v.at > v.ttlMs) cache.delete(k);
+  }
+}, 600_000).unref();

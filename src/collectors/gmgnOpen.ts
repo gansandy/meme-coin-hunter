@@ -1,0 +1,378 @@
+import crypto from "node:crypto";
+import { getJson, isHostBanned } from "../util/http.js";
+import { getConfig } from "../config.js";
+import { logger } from "../util/logger.js";
+import type { Chain, DiscoveredToken, HolderInfo, HolderReport, SecurityReport } from "./types.js";
+
+// GMGN OpenAPI RESMI (https://openapi.gmgn.ai) — auth: header X-APIKEY + query
+// timestamp (DETIK) & client_id. Paket gratis ~5 req/detik.
+// Ini menggantikan endpoint web semi-privat yang rawan diblokir Cloudflare.
+
+const HOST = "https://openapi.gmgn.ai";
+const CHAIN_PATH: Record<Chain, string> = { solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" };
+
+function aktif(): string | null {
+  const key = getConfig().sumberData.gmgnApiKey;
+  return key && key.trim().length > 0 ? key.trim() : null;
+}
+
+function buildUrl(path: string, params: Record<string, string | number> = {}): string {
+  const url = new URL(HOST + path);
+  const auth = { timestamp: Math.floor(Date.now() / 1000), client_id: crypto.randomUUID() };
+  for (const [k, v] of Object.entries({ ...params, ...auth })) url.searchParams.set(k, String(v));
+  return url.toString();
+}
+
+async function apiGet<T>(path: string, params: Record<string, string | number>, cacheTtlMs: number): Promise<T | null> {
+  const key = aktif();
+  if (!key) return null;
+  try {
+    const res = await getJson<{ code?: number; data?: T }>(buildUrl(path, params), {
+      cacheTtlMs,
+      retries: 1,
+      timeoutMs: 12_000,
+      headers: { "X-APIKEY": key },
+    });
+    if (res.code !== 0 || res.data === undefined) return null;
+    return res.data;
+  } catch (err) {
+    logger.debug({ err: String(err), path }, "GMGN OpenAPI gagal");
+    return null;
+  }
+}
+
+async function apiPost<T>(path: string, params: Record<string, string | number>, body: unknown): Promise<T | null> {
+  const key = aktif();
+  if (!key) return null;
+  if (isHostBanned("openapi.gmgn.ai")) return null;
+  try {
+    const res = await fetch(buildUrl(path, params), {
+      method: "POST",
+      headers: { "X-APIKEY": key, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!res.ok) return null;
+    const j = (await res.json()) as { code?: number; data?: T };
+    if (j.code !== 0 || j.data === undefined) return null;
+    return j.data;
+  } catch (err) {
+    logger.debug({ err: String(err), path }, "GMGN OpenAPI POST gagal");
+    return null;
+  }
+}
+
+// ---------- Token info: data terkaya (KOL, dev holding, bundle, rat wallet) ----------
+export interface GmgnTokenInfo {
+  holderCount: number | null;
+  liquidity: number | null;
+  price: number | null;
+  mcap: number | null;
+  launchpad: string | null;
+  launchpadProgress: number | null;
+  lockedRatio: number | null;
+  athPrice: number | null;
+  devTokenBurnRatio: number | null;
+  top10Pct: number | null;
+  kolCount: number | null;
+  smartMoneyCount: number | null;
+  bundleRatio: number | null;
+  ratWalletRatio: number | null;
+  sniperRatio: number | null;
+  devHoldRatio: number | null;
+  openTimestampMs: number | null;
+  totalFeeUsd: number | null; // total fee yang sudah dihasilkan pool (ukuran aktivitas nyata)
+
+  // ---- TANDA SHILLER: apakah ada yang sengaja mendorong token ini? ----
+  degenCallCount: number | null; // berapa kali di-"call" di grup degen
+  signalCount: number | null;
+  renownedWallets: number | null; // wallet terkenal (KOL) yang ikut
+  dexPaidAd: number | null; // iklan berbayar di DexScreener
+  dexPaidBoost: number | null; // boost berbayar
+  dexTrendingBar: number | null; // beli slot trending
+  twitterCreateTokenCount: number | null; // akun X ini sudah bikin berapa token?
+  twitterDelPostCount: number | null; // berapa post token yang dihapus (jejak rug)
+  ctoFlag: number | null; // community takeover
+
+  // ---- TANDA WHALE ----
+  whaleWallets: number | null;
+  smartWallets: number | null;
+  topWallets: number | null;
+
+  // ---- HOLDER ASLI vs SCAMMER ----
+  freshWalletRate: number | null; // wallet baru dibuat (ciri farming)
+  botDegenRate: number | null; // porsi transaksi bot — riset: >70% = graduasi lebih rendah
+  entrapmentPct: number | null; // trader "jebakan"
+  ratWallets: number | null;
+  sniperWallets: number | null;
+  bundlerWallets: number | null;
+
+  // ---- KONTEKS SAAT MASIH KECIL ----
+  initialLiquidityUsd: number | null; // likuiditas saat pool dibuat
+  migrationMcap: number | null; // MCAP saat lulus dari launchpad
+  creatorCreatedCount: number | null; // dev ini sudah bikin berapa token
+
+  raw: Record<string, unknown>;
+}
+
+function num(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+export async function fetchTokenInfo(chain: Chain, address: string): Promise<GmgnTokenInfo | null> {
+  const d = await apiGet<Record<string, unknown>>(
+    "/v1/token/info",
+    { chain: CHAIN_PATH[chain], address },
+    120_000,
+  );
+  if (!d) return null;
+  const stat = (d.stat ?? {}) as Record<string, unknown>;
+  const dev = (d.dev ?? {}) as Record<string, unknown>;
+  const tags = (d.wallet_tags_stat ?? {}) as Record<string, unknown>;
+  const pool = (d.pool ?? {}) as Record<string, unknown>;
+
+  return {
+    holderCount: num(d.holder_count),
+    liquidity: num(d.liquidity) ?? num(pool.liquidity),
+    price: num(d.price) ?? num((d.price as Record<string, unknown> | undefined)?.price),
+    mcap: num(d.market_cap) ?? num(stat.market_cap) ?? null,
+    launchpad: (d.launchpad_platform as string) ?? (d.launchpad as string) ?? null,
+    launchpadProgress: num(d.launchpad_progress),
+    lockedRatio: num(d.locked_ratio),
+    athPrice: num(d.ath_price),
+    devTokenBurnRatio: num(dev.dev_token_burn_ratio),
+    // NAMA FIELD SESUAI RESPONS NYATA GMGN. Sebelumnya kode ini membaca
+    // `bundler_trader_rate`/`rat_trader_rate`/`sniper_rate`/`kol_count` yang TIDAK
+    // ADA di respons — hasilnya selalu null, sehingga flag bundle/rat/sniper tidak
+    // pernah menyala sama sekali dan token berbahaya terlihat aman.
+    top10Pct: num(stat.top_10_holder_rate) ?? num(dev.top_10_holder_rate) ?? num(d.top_10_holder_rate),
+    kolCount: num(tags.renowned_wallets) ?? num(tags.kol_count),
+    smartMoneyCount: num(tags.smart_wallets) ?? num(tags.smart_degen_count),
+    bundleRatio: num(stat.top_bundler_trader_percentage) ?? num(stat.bundler_trader_rate),
+    ratWalletRatio: num(stat.top_rat_trader_percentage) ?? num(stat.rat_trader_rate),
+    sniperRatio: num(stat.top70_sniper_hold_rate) ?? num(stat.sniper_rate),
+    devHoldRatio: num(stat.dev_team_hold_rate) ?? num(stat.creator_hold_rate) ?? num(dev.dev_hold_rate),
+    openTimestampMs: num(d.open_timestamp) ? Number(d.open_timestamp) * 1000 : null,
+    totalFeeUsd: num(d.total_fee) ?? num(stat.total_fee) ?? null,
+
+    degenCallCount: num(stat.degen_call_count),
+    signalCount: num(stat.signal_count),
+    renownedWallets: num(tags.renowned_wallets),
+    dexPaidAd: num(dev.dexscr_ad),
+    dexPaidBoost: num(dev.dexscr_boost_fee),
+    dexTrendingBar: num(dev.dexscr_trending_bar),
+    twitterCreateTokenCount: num(dev.twitter_create_token_count),
+    twitterDelPostCount: num(dev.twitter_del_post_token_count),
+    ctoFlag: num(dev.cto_flag),
+
+    whaleWallets: num(tags.whale_wallets),
+    smartWallets: num(tags.smart_wallets),
+    topWallets: num(tags.top_wallets),
+
+    freshWalletRate: num(stat.fresh_wallet_rate),
+    botDegenRate: num(stat.bot_degen_rate),
+    entrapmentPct: num(stat.top_entrapment_trader_percentage),
+    ratWallets: num(tags.rat_trader_wallets),
+    sniperWallets: num(tags.sniper_wallets),
+    bundlerWallets: num(tags.bundler_wallets),
+
+    initialLiquidityUsd: num(pool.initial_liquidity),
+    migrationMcap: num(d.migration_market_cap),
+    creatorCreatedCount: num(stat.creator_created_count),
+
+    raw: d,
+  };
+}
+
+// ---------- Top holders resmi ----------
+export async function fetchTopHoldersOpen(chain: Chain, address: string): Promise<HolderReport> {
+  const kosong: HolderReport = { holders: [], holderCount: null, sumber: "tidak-ada", dataLengkap: false };
+  const d = await apiGet<unknown>("/v1/market/token_top_holders", { chain: CHAIN_PATH[chain], address, limit: 50 }, 300_000);
+  const list = (Array.isArray(d) ? d : (d as { list?: unknown[] } | null)?.list) as Array<Record<string, unknown>> | undefined;
+  if (!list || list.length === 0) return kosong;
+  const holders: HolderInfo[] = list.map((h) => ({
+    address: (h.address as string) ?? (h.account_address as string) ?? "",
+    usdValue: num(h.usd_value),
+    pct: num(h.amount_percentage) !== null ? (num(h.amount_percentage) ?? 0) * 100 : null,
+    avgEntryMcapUsd: num(h.avg_bought_mcap) ?? null,
+    unrealizedProfitPct: null,
+    tag: (h.wallet_tag_v2 as string) ?? (Array.isArray(h.tags) ? (h.tags[0] as string) : null) ?? null,
+  }));
+  return { holders, holderCount: null, sumber: "gmgn", dataLengkap: true };
+}
+
+// ---------- Top traders: rekam jejak & PnL per trader ("cek holder 1-1") ----------
+export interface TraderStat {
+  address: string;
+  usdValue: number | null;
+  profit: number | null;
+  realizedProfit: number | null;
+  buyTx: number | null;
+  sellTx: number | null;
+  tag: string | null;
+  masihHold: boolean;
+  // Wallet "didebu": tokennya DIKIRIM masuk (Tx In), bukan dibeli. Operator scam
+  // menyebar token ke ribuan wallet agar jumlah holder terlihat besar.
+  transferIn: number | null;
+  didebu: boolean;
+}
+
+export interface TopTradersReport {
+  traders: TraderStat[];
+  jumlahProfit: number;
+  jumlahMasihHold: number;
+  jumlahBertag: number;
+  jumlahDidebu: number;
+  dataAda: boolean;
+}
+
+export async function fetchTopTraders(chain: Chain, address: string): Promise<TopTradersReport> {
+  const kosong: TopTradersReport = { traders: [], jumlahProfit: 0, jumlahMasihHold: 0, jumlahBertag: 0, jumlahDidebu: 0, dataAda: false };
+  const d = await apiGet<unknown>("/v1/market/token_top_traders", { chain: CHAIN_PATH[chain], address, limit: 30 }, 300_000);
+  const list = (Array.isArray(d) ? d : (d as { list?: unknown[] } | null)?.list) as Array<Record<string, unknown>> | undefined;
+  if (!list || list.length === 0) return kosong;
+
+  const traders: TraderStat[] = list.map((t) => {
+    const bal = num(t.amount_cur) ?? 0;
+    const buyTx = num(t.buy_tx_count_cur);
+    const transferIn = num(t.transfer_in_count);
+    return {
+      address: (t.address as string) ?? (t.account_address as string) ?? "",
+      usdValue: num(t.usd_value),
+      profit: num(t.profit),
+      realizedProfit: num(t.realized_profit),
+      buyTx,
+      sellTx: num(t.sell_tx_count_cur),
+      tag: (t.wallet_tag_v2 as string) ?? null,
+      masihHold: bal > 0,
+      transferIn,
+      // Tidak pernah membeli tapi punya token = token dikirim ke dia (dusting)
+      didebu: (buyTx ?? 0) === 0 && ((transferIn ?? 0) > 0 || bal > 0),
+    };
+  });
+  return {
+    traders,
+    jumlahProfit: traders.filter((t) => (t.profit ?? 0) > 0).length,
+    jumlahMasihHold: traders.filter((t) => t.masihHold).length,
+    jumlahBertag: traders.filter((t) => t.tag && !/normal|^$/i.test(t.tag)).length,
+    jumlahDidebu: traders.filter((t) => t.didebu).length,
+    dataAda: true,
+  };
+}
+
+// ---------- Statistik wallet: winrate, PnL, frekuensi transaksi (deteksi bot) ----------
+export interface WalletStatsGmgn {
+  winratePct: number | null;
+  pnl30dUsd: number | null;
+  buys30d: number | null;
+  sells30d: number | null;
+  txPerHari: number | null;
+  avgHoldDetik: number | null;
+  // Bukti rekam jejak NYATA (bukan profit di atas kertas):
+  realizedProfitUsd: number | null; // profit yang benar-benar sudah dicairkan
+  boughtCostUsd: number | null; // total modal yang pernah dibelanjakan
+  soldIncomeUsd: number | null; // total hasil penjualan
+  realizedPnlRatio: number | null; // rasio PnL terealisasi
+  raw: Record<string, unknown>;
+}
+
+export async function fetchWalletStats(chain: Chain, walletAddress: string): Promise<WalletStatsGmgn | null> {
+  const d = await apiGet<Record<string, unknown>>(
+    "/v1/user/wallet_stats",
+    { chain: CHAIN_PATH[chain], wallet_address: walletAddress, period: "30d" },
+    600_000,
+  );
+  if (!d) return null;
+  const winrate = num(d.winrate) ?? num(d.win_rate);
+  const buys = num(d.buy_30d) ?? num(d.buy) ?? null;
+  const sells = num(d.sell_30d) ?? num(d.sell) ?? null;
+  const txPerHari = buys !== null || sells !== null ? ((buys ?? 0) + (sells ?? 0)) / 30 : null;
+  return {
+    winratePct: winrate !== null ? (winrate <= 1 ? winrate * 100 : winrate) : null,
+    pnl30dUsd: num(d.realized_profit_30d) ?? num(d.realized_profit) ?? num(d.pnl_30d),
+    buys30d: buys,
+    sells30d: sells,
+    txPerHari,
+    avgHoldDetik: num(d.avg_holding_peroid) ?? num(d.avg_holding_period),
+    realizedProfitUsd: num(d.realized_profit),
+    boughtCostUsd: num(d.bought_cost) ?? num(d.total_cost),
+    soldIncomeUsd: num(d.sold_income),
+    realizedPnlRatio: num(d.realized_profit_pnl),
+    raw: d,
+  };
+}
+
+// ---------- Trenches: token baru dari launchpad (Flap, four.meme, pump.fun) ----------
+export async function fetchTrenches(chain: Chain): Promise<DiscoveredToken[]> {
+  const d = await apiPost<Record<string, Array<Record<string, unknown>>>>(
+    "/v1/trenches",
+    { chain: CHAIN_PATH[chain] },
+    { limit: 30 },
+  );
+  if (!d) return [];
+  const semua = [...(d.completed ?? []), ...(d.near_completion ?? []), ...(d.new_creation ?? [])];
+  return semua
+    .filter((t) => typeof t.address === "string" && t.address)
+    .map((t) => ({
+      chain,
+      address: t.address as string,
+      symbol: (t.symbol as string) ?? undefined,
+      name: (t.name as string) ?? undefined,
+      priceUsd: num(t.price) ?? undefined,
+      mcapUsd: num(t.market_cap) ?? undefined,
+      liquidityUsd: num(t.liquidity) ?? undefined,
+      vol24hUsd: num(t.volume) ?? undefined,
+      holderCount: num(t.holder_count) ?? undefined,
+      pairCreatedAt: num(t.open_timestamp) ? Number(t.open_timestamp) * 1000 : undefined,
+      source: `gmgn-open:${(t.launchpad_platform as string) ?? (t.launchpad as string) ?? "trenches"}`,
+    }));
+}
+
+// ---------- Keamanan resmi ----------
+export async function fetchSecurityOpen(chain: Chain, address: string): Promise<SecurityReport | null> {
+  const d = await apiGet<Record<string, unknown>>("/v1/token/security", { chain: CHAIN_PATH[chain], address }, 300_000);
+  if (!d) return null;
+  const pct = (v: unknown): number | null => {
+    const n = num(v);
+    if (n === null) return null;
+    return n <= 1 ? n * 100 : n;
+  };
+  const honeypot = d.is_honeypot;
+  // renounced_mint / renounced_freeze adalah konsep SOLANA (mint & freeze authority).
+  // Di EVM (BNB/Base) nilainya tidak bermakna — 0 berarti "tidak berlaku", BUKAN
+  // "bisa dicetak". Untuk EVM, analisa kontrak diserahkan ke GoPlus (is_mintable).
+  const solana = chain === "solana";
+  const mintable = solana
+    ? d.renounced_mint === 1
+      ? false
+      : d.renounced_mint === 0
+        ? true
+        : null
+    : null;
+  return {
+    chain,
+    address,
+    isHoneypot: honeypot === 1 || honeypot === true ? true : honeypot === 0 || honeypot === false ? false : null,
+    buyTaxPct: pct(d.buy_tax),
+    sellTaxPct: pct(d.sell_tax),
+    isMintable: mintable,
+    isOpenSource: d.is_open_source === 1 ? true : d.is_open_source === 0 ? false : null,
+    canTakeBackOwnership: null,
+    lpLockedOrBurned: (pct(d.lock_percent) ?? 0) + (pct(d.burn_ratio) ?? 0) > 50,
+    lpLockedPct: (pct(d.lock_percent) ?? 0) + (pct(d.burn_ratio) ?? 0),
+    top10HolderPct: pct(d.top_10_holder_rate),
+    holderCount: num(d.holder_count),
+    creatorPct: pct(d.creator_percent) ?? pct(d.dev_team_hold_rate),
+    freezeAuthority: solana
+      ? d.renounced_freeze_account === 1
+        ? false
+        : d.renounced_freeze_account === 0
+          ? true
+          : null
+      : null,
+    mintAuthority: mintable,
+    dataLengkap: true,
+  };
+}

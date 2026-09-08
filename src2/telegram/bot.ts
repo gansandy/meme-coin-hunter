@@ -1,0 +1,674 @@
+import { Bot, InlineKeyboard, GrammyError } from "grammy";
+import { getConfig, saveConfig } from "../config.js";
+import { kvGet, kvSet } from "../db/database.js";
+import {
+  getProposal,
+  getPosition,
+  getTokenById,
+  listOpenPositions,
+  listClosedPositions,
+  listRecentProposals,
+  setProposalStatus,
+  setProposalTelegramMsg,
+  countProposalsSince,
+} from "../db/repos.js";
+import { onNewProposal, setPaused, isPaused, type NewProposalEvent } from "../mesin/penilaian.js";
+import { activateProposal, manualSell, emergencyStop, tutupSemuaUji } from "../dagang/posisi.js";
+import { cekLive, eksekusiTunda, hentikanLive, jualLiveManual, jualSemuaLive, statusLiveTeks, tesBeliLive } from "../dagang/eksekutorLive.js";
+import { siapTrade } from "../dagang/gmgnTrade.js";
+import { kvGetJson, kvSetJson } from "../db/database.js";
+import type { Chain } from "../collectors/types.js";
+import { getSummary, resetPortfolio } from "../dagang/portofolio.js";
+import { onNotify, onNotifySinyal } from "../events.js";
+import { logger } from "../util/logger.js";
+import { pasangPengirimDewan } from "../belajar/dewanLatar.js";
+import { laporanCekToken } from "../belajar/cekToken.js";
+import {
+  gmgnUrl,
+  pesanBantuan,
+  pesanBotAktif,
+  pesanDetailPosisi,
+  pesanLaporanHarian,
+  pesanPosisi,
+  pesanProposal,
+  pesanRingkasanProposal,
+  pesanStatus,
+} from "./messages.js";
+import { jakartaDateKey } from "../util/time.js";
+import type { TradePlan } from "../dagang/strategi.js";
+
+let bot: Bot | null = null;
+let chatId = 0;
+let backtestBerjalan = false;
+
+export async function startBot(): Promise<boolean> {
+  const cfg = getConfig();
+  if (!cfg.telegram.botToken) {
+    logger.warn("Telegram belum dikonfigurasi (token kosong) — bot chat dinonaktifkan.");
+    return false;
+  }
+  chatId = cfg.telegram.chatId;
+  bot = new Bot(cfg.telegram.botToken);
+
+  // JARING PENGAMAN FORMAT: kalau Telegram menolak sebuah pesan karena penanda
+  // Markdown tidak seimbang (nama token aneh, alasan AI berisi _ atau *), kirim
+  // ulang tanpa format daripada pesannya hilang. Berlaku untuk SEMUA pengiriman,
+  // termasuk ctx.reply yang tidak punya fallback sendiri.
+  bot.api.config.use(async (prev, method, payload, signal) => {
+    const res = await prev(method, payload, signal);
+    if (
+      !res.ok &&
+      typeof res.description === "string" &&
+      res.description.includes("can't parse entities") &&
+      "parse_mode" in payload
+    ) {
+      logger.warn({ method, alasan: res.description }, "Markdown ditolak Telegram — dikirim ulang polos");
+      const polos: Record<string, unknown> = { ...payload };
+      delete polos.parse_mode;
+      return prev(method, polos as typeof payload, signal);
+    }
+    return res;
+  });
+
+  // Menu perintah "/" di Telegram (user 4 Sep 2026: "/live_on ini di mana?") — daftar
+  // perintah utama agar muncul saat mengetik "/"; gagal mendaftar tidak menghentikan bot.
+  void bot.api
+    .setMyCommands([
+      { command: "status", description: "Ringkasan bot & portofolio paper" },
+      { command: "posisi", description: "Posisi paper terbuka" },
+      { command: "live", description: "Status dagang LIVE (uang sungguhan)" },
+      { command: "live_on", description: "Nyalakan dagang LIVE (minta konfirmasi)" },
+      { command: "live_off", description: "Matikan dagang LIVE" },
+      { command: "live_cek", description: "Periksa kesiapan live: /live_cek <CA>" },
+      { command: "live_tes", description: "Uji beli kecil: /live_tes <chain> <CA> <usd>" },
+      { command: "live_jual", description: "Jual posisi live: /live_jual <id> <persen>" },
+      { command: "live_jual_semua", description: "Jual SEMUA posisi live" },
+      { command: "live_konfirmasi", description: "Ganti mode: konfirmasi tombol / otomatis" },
+      { command: "laporan", description: "Laporan harian" },
+      { command: "hasil", description: "Hasil paper per varian: /hasil bsc 12" },
+      { command: "wallet", description: "Wallet bagus yang dipantau: /wallet bsc" },
+      { command: "trader", description: "Papan skor trader copyfomo: /trader 24" },
+      { command: "fomowallet", description: "Wallet trader Fomo (varian FW) & keunggulan waktu" },
+      { command: "fw_banding", description: "Uji pembanding FW vs alert copyfomo: /fw_banding 24" },
+      { command: "cek", description: "Cek kelayakan token: /cek <CA> [chain]" },
+      { command: "kode_sinyal", description: "Kode untuk memasang chat kedua penerima sinyal W/F/F4" },
+      { command: "sinyal", description: "Proposal terbaru" },
+      { command: "stop_darurat", description: "Batalkan order / jual semua (paper)" },
+    ])
+    .catch((err) => logger.warn({ err: String(err) }, "setMyCommands gagal"));
+
+  if (chatId === 0) {
+    logger.warn(
+      "Telegram: chatId belum diketahui. Buka bot Anda di Telegram lalu kirim /start — chat PERTAMA yang mengirim /start akan dijadikan pemilik.",
+    );
+  }
+
+  // KEAMANAN: hanya layani chat pemilik. Orang lain diabaikan total.
+  // Pengecualian sekali pakai: selama pemilik belum ditetapkan (chatId 0), /start
+  // pertama dari chat pribadi akan memasangkan bot ke chat tersebut, lalu
+  // gerbang ini langsung mengunci seperti biasa.
+  bot.use(async (ctx, next) => {
+    if (chatId === 0) {
+      const teks = ctx.message?.text ?? "";
+      const pribadi = ctx.chat?.type === "private";
+      if (!pribadi || !/^\/(start|mulai)\b/.test(teks) || !ctx.chat?.id) return;
+      chatId = ctx.chat.id;
+      const c = getConfig();
+      c.telegram.chatId = chatId;
+      saveConfig(c);
+      logger.info(`Telegram dipasangkan ke chat ${chatId} (${ctx.from?.username ?? "?"}).`);
+      await ctx.reply(`✅ Bot terhubung ke chat ini. Semua sinyal akan dikirim ke sini.`);
+    }
+    // Pesan dari chat lain hanya diterima dari (a) grup yang diizinkan pemilik lewat
+    // /izinkan, atau (b) post channel tempat bot dijadikan admin oleh pemilik.
+    // Di sanalah alert copyfomo/Cielo dibaca otomatis — bot tidak bisa membaca DM
+    // bot lain, tapi bisa membaca grup/channel tempat ia diundang.
+    if (ctx.chat?.id !== chatId) {
+      if (ctx.channelPost) { await next(); return; }
+      const teksMasuk = ctx.message?.text ?? "";
+      const dariPemilik = ctx.from?.id === chatId;
+      // Pemasangan chat kedua penerima sinyal (akun lain user): butuh kode dari /kode_sinyal di chat utama
+      if (ctx.chat?.type === "private" && teksMasuk.startsWith("/pasang_sinyal")) {
+        const kode = teksMasuk.split(/\s+/)[1] ?? "";
+        const simpan = kvGetJson<{ kode: string; sampai: number } | null>("kode_sinyal", null);
+        if (!simpan || !kode || simpan.kode !== kode || Date.now() > simpan.sampai) {
+          await ctx.reply("Kode salah atau kedaluwarsa. Minta kode baru dengan /kode_sinyal di chat utama bot, lalu kirim /pasang_sinyal <kode> di sini dalam 10 menit.");
+          return;
+        }
+        const c = getConfig();
+        c.telegram.chatIdSinyal = ctx.chat.id;
+        saveConfig(c);
+        kvSet("kode_sinyal", "");
+        await ctx.reply(`✅ Chat ini terpasang sebagai penerima sinyal ${c.telegram.varianSinyal.join("/")}. Kartu sinyal masuk saat posisi paper varian itu dibuka, TP tercapai, dan ditutup.`);
+        await sendMessage(`📡 Sinyal ${c.telegram.varianSinyal.join("/")} kini juga dikirim ke @${ctx.from?.username ?? String(ctx.chat.id)}.`);
+        return;
+      }
+      if (ctx.chat?.type === "private" && ctx.chat.id === getConfig().telegram.chatIdSinyal && teksMasuk.startsWith("/")) {
+        await ctx.reply("Chat ini hanya menerima kartu sinyal. Perintah bot dijalankan dari chat utama.");
+        return;
+      }
+      if (dariPemilik && ctx.chat && teksMasuk.startsWith("/izinkan")) {
+        kvSet("grup_izin_" + ctx.chat.id, ctx.chat.title ?? String(ctx.chat.id));
+        await ctx.reply("✅ Grup ini diizinkan — CA yang muncul di sini dinilai sebagai call smart money. Pastikan privacy mode bot DIMATIKAN di BotFather (/setprivacy → Disable) agar bot membaca semua pesan, bukan hanya perintah.");
+        return;
+      }
+      if (dariPemilik && ctx.chat && teksMasuk.startsWith("/cabut")) {
+        kvSet("grup_izin_" + ctx.chat.id, "0");
+        await ctx.reply("Grup ini tidak lagi dipantau.");
+        return;
+      }
+      const izin = ctx.chat ? kvGet("grup_izin_" + ctx.chat.id) : null;
+      if (izin === null || izin === "0") return;
+    }
+    await next();
+  });
+
+  bot.command("mulai", (ctx) => ctx.reply(pesanBantuan(), { parse_mode: "Markdown" }));
+  bot.command("start", (ctx) => ctx.reply(pesanBantuan(), { parse_mode: "Markdown" }));
+
+  bot.command("status", (ctx) => ctx.reply(pesanStatus(getSummary()), { parse_mode: "Markdown" }));
+
+  bot.command("cek", async (ctx) => {
+    const arg = (ctx.match ?? "").toString().trim().split(/s+/).filter(Boolean);
+    if (!arg[0]) { await ctx.reply("Pakai: /cek <alamat kontrak> [robinhood|bsc|base|solana]"); return; }
+    await ctx.reply("Memeriksa…");
+    try { await ctx.reply(await laporanCekToken(arg[0], arg[1])); } catch (err) { await ctx.reply(`Gagal memeriksa: ${String(err).slice(0, 200)}`); }
+  });
+  bot.command("posisi", async (ctx) => {
+    const open = listOpenPositions();
+    if (open.length === 0) {
+      await ctx.reply("Tidak ada posisi terbuka.");
+      return;
+    }
+    for (const p of open) {
+      await ctx.reply(pesanPosisi(p), { parse_mode: "Markdown", reply_markup: keyboardPosisi(p.id) });
+    }
+  });
+
+  bot.command("sinyal", async (ctx) => {
+    const props = listRecentProposals(8);
+    if (props.length === 0) {
+      await ctx.reply("Belum ada sinyal. Bot masih memantau pasar…");
+      return;
+    }
+    await ctx.reply(["*Sinyal terakhir:*", ...props.map(pesanRingkasanProposal)].join("\n"), {
+      parse_mode: "Markdown",
+    });
+  });
+
+  bot.command("mode_auto", async (ctx) => {
+    const c = getConfig();
+    c.umum.modeEksekusi = "AUTO";
+    saveConfig(c);
+    await ctx.reply("⚡ Mode AUTO aktif — sinyal baru langsung dieksekusi tanpa konfirmasi.\n(Ubah kembali dengan /mode_semi)");
+  });
+
+  bot.command("mode_semi", async (ctx) => {
+    const c = getConfig();
+    c.umum.modeEksekusi = "SEMI_AUTO";
+    saveConfig(c);
+    await ctx.reply("🤝 Mode SEMI-AUTO aktif — bot akan minta persetujuan Anda untuk tiap sinyal.");
+  });
+
+  // Mulai dari nol: kas paper kembali ke saldo awal, riwayat dihitung dari sekarang.
+  bot.command("reset_paper", async (ctx) => {
+    const r = resetPortfolio();
+    await ctx.reply((r.ok ? "🧹 Reset paper selesai. " : "⚠️ Reset dibatalkan. ") + r.pesan);
+  });
+
+  bot.command("jeda", async (ctx) => {
+    setPaused(true);
+    await ctx.reply("⏸ Screening dijeda. Posisi terbuka TETAP dipantau (SL/TP tetap jalan). /lanjut untuk melanjutkan.");
+  });
+
+  bot.command("lanjut", async (ctx) => {
+    setPaused(false);
+    await ctx.reply("▶️ Screening dilanjutkan.");
+  });
+
+  bot.command("laporan", (ctx) => ctx.reply(buatLaporan(), { parse_mode: "Markdown" }));
+
+  bot.command("backtest", async (ctx) => {
+    if (backtestBerjalan) {
+      await ctx.reply("Backtest masih berjalan — tunggu hasilnya dulu ya.");
+      return;
+    }
+    backtestBerjalan = true;
+    await ctx.reply("🧪 Backtest dimulai (±1–3 menit, menguji strategi pada candle 3 hari terakhir)…");
+    try {
+      const { runBacktest, formatReport } = await import("../belajar/backtest.js");
+      const report = await runBacktest(10);
+      await sendMessage(formatReport(report));
+    } catch (err) {
+      logger.warn({ err: String(err) }, "backtest gagal");
+      await sendMessage("❌ Backtest gagal. Coba lagi beberapa menit lagi (kemungkinan rate limit API).");
+    } finally {
+      backtestBerjalan = false;
+    }
+  });
+
+  bot.command("stop_darurat", async (ctx) => {
+    const kb = new InlineKeyboard()
+      .text("🛑 Batalkan order saja", "stop:orders")
+      .row()
+      .text("🔥 Batalkan + JUAL SEMUA", "stop:all")
+      .row()
+      .text("↩️ Tidak jadi", "stop:cancel");
+    await ctx.reply("Stop darurat — pilih tindakan:", { reply_markup: kb });
+  });
+
+  // Kode sekali pakai untuk memasang chat kedua penerima sinyal (berlaku 10 menit)
+  bot.command("kode_sinyal", async (ctx) => {
+    const kode = String(Math.floor(100000 + Math.random() * 900000));
+    kvSetJson("kode_sinyal", { kode, sampai: Date.now() + 10 * 60_000 });
+    const c = getConfig();
+    await ctx.reply(
+      `Kode pemasangan sinyal: ${kode} (berlaku 10 menit).\n` +
+        `Dari akun Telegram yang lain, buka bot ini lalu kirim:\n/pasang_sinyal ${kode}\n` +
+        `Yang dikirim ke sana: pembukaan, TP tercapai, dan penutupan posisi paper varian ${c.telegram.varianSinyal.join("/")}.` +
+        (c.telegram.chatIdSinyal ? `\nSaat ini terpasang ke chat ${c.telegram.chatIdSinyal}; pemasangan baru menggantikannya.` : ""),
+    );
+  });
+
+  // Batalkan posisi paper dari statistik (harga glitch dsb): /posisi_batal 825 833 [alasan]
+  bot.command("posisi_batal", async (ctx) => {
+    const bagian = String(ctx.match ?? "").trim().split(/\s+/);
+    const ids = bagian.filter((b) => /^\d+$/.test(b)).map(Number);
+    const alasan = bagian.filter((b) => !/^\d+$/.test(b)).join(" ") || "harga tick glitch";
+    if (ids.length === 0) {
+      await ctx.reply("Pakai: /posisi_batal <id> [id …] [alasan]\nContoh: /posisi_batal 825 833 839 842 harga glitch");
+      return;
+    }
+    const { batalkanPosisi } = await import("../db/repos.js");
+    const hasil = ids.map((id) => `#${id} ${batalkanPosisi(id, alasan) ? "dibatalkan" : "tidak ditemukan"}`);
+    await ctx.reply(hasil.join("\n") + "\nPosisi CANCELLED tidak ikut dihitung di /hasil.");
+  });
+
+  // Uji pembanding FW vs alert copyfomo: /fw_banding [jam]
+  bot.command("fw_banding", async (ctx) => {
+    const jam = Number((ctx.message?.text ?? "").split(/\s+/)[1] ?? 24) || 24;
+    const { laporanBandingFw } = await import("../belajar/bandingFw.js");
+    await ctx.reply(laporanBandingFw(jam).slice(0, 3900));
+  });
+
+  // Wallet trader Fomo yang ditemukan + keunggulan waktu FW terhadap alert copyfomo: /fomowallet
+  bot.command("fomowallet", async (ctx) => {
+    const { listWalletFomo, statistikKeunggulan, statistikVerifikasi } = await import("../db/fomoWallet.js");
+    const c = getConfig().fomoWallet;
+    const rows = listWalletFomo();
+    const st = statistikKeunggulan(24);
+    const baris = [`👛 Wallet trader Fomo: ${rows.length} kandidat, ${rows.filter((r) => r.hits >= c.minHits).length} terkonfirmasi (≥${c.minHits} token cocok)`];
+    for (const r of rows.slice(0, 25)) {
+      const bukti = JSON.parse(r.bukti ?? "[]") as Array<{ verifikasi?: string }>;
+      const onchain = bukti.some((b) => b.verifikasi === "onchain");
+      baris.push(`${onchain || r.hits >= c.minHits ? "★" : "☆"} ${r.handle} ${r.chain} ${r.wallet.slice(0, 8)}…${r.wallet.slice(-4)} (${r.hits} token${onchain ? ", tx beli terverifikasi" : ""})`);
+    }
+    const sv = statistikVerifikasi(24);
+    if (sv.length) baris.push(`\n🔎 Transfer masuk 24 jam → verifikasi struk: ${sv.map((x) => `${x.verifikasi} ×${x.n}`).join("; ")}`);
+    baris.push(`\n⏱ 24 jam: ${st.n} deteksi FW disusul alert copyfomo, rata-rata kita ${st.rataDetik >= 0 ? "mendahului" : "tertinggal"} ${Math.abs(st.rataDetik).toFixed(0)} dtk (median ${Math.abs(st.medianDetik).toFixed(0)} dtk); ${st.nBelumAlert} deteksi belum/tidak disusul alert.`);
+    await ctx.reply(baris.join("\n").slice(0, 3900));
+  });
+
+  // Papan skor per trader copyfomo: /trader 24
+  bot.command("trader", async (ctx) => {
+    const jam = Math.max(1, Math.min(168, Number(String(ctx.match ?? "").trim()) || 24));
+    const { ringkasTrader } = await import("../dagang/ringkasUji.js");
+    await ctx.reply(ringkasTrader(jam));
+  });
+
+  // Daftar wallet bagus per chain: /wallet bsc
+  bot.command("wallet", async (ctx) => {
+    const chain = (String(ctx.match ?? "").trim().split(/\s+/)[0] || "bsc").toLowerCase();
+    if (!["solana", "bsc", "base", "robinhood"].includes(chain)) {
+      await ctx.reply("Pakai: /wallet <bsc|robinhood|solana|base>");
+      return;
+    }
+    const { daftarWalletSmart } = await import("../belajar/walletSmart.js");
+    await ctx.reply(daftarWalletSmart(chain));
+  });
+
+  // Ringkasan hasil per varian per chain: /hasil bsc 12  (user 4 Sep 2026: "bsc pastikan dicek")
+  bot.command("hasil", async (ctx) => {
+    const [chainArg, jamArg] = String(ctx.match ?? "").trim().split(/\s+/);
+    const chain = chainArg && chainArg !== "semua" ? chainArg.toLowerCase() : null;
+    if (chain && !["solana", "bsc", "base", "robinhood"].includes(chain)) {
+      await ctx.reply("Pakai: /hasil <bsc|robinhood|solana|base|semua> [jam]\nContoh: /hasil bsc 12");
+      return;
+    }
+    const jam = Math.max(1, Math.min(168, Number(jamArg ?? 12) || 12));
+    const { ringkasHasil } = await import("../dagang/ringkasUji.js");
+    await ctx.reply(ringkasHasil(chain, jam));
+  });
+
+  // Tutup semua posisi uji paper lama selain varian yang dicerminkan live (F3/W3)
+  bot.command("uji_tutup", async (ctx) => {
+    const kecuali = getConfig().gmgnTrade.varian;
+    const kb = new InlineKeyboard().text("✅ Ya, tutup semua uji lama", "uji:tutup").text("↩️ Batal", "live:batal");
+    await ctx.reply(`Tutup SEMUA posisi uji paper yang masih terbuka, kecuali varian ${kecuali.join("/")} dan posisi proposal utama? (paper saja, di harga sekarang)`, { reply_markup: kb });
+  });
+
+  // ---- DAGANG LIVE via GMGN (uang sungguhan, kecil) — hanya pemilik, hanya lewat perintah ini ----
+  bot.command("live", (ctx) => ctx.reply(statusLiveTeks()));
+  bot.command("live_on", async (ctx) => {
+    const s = siapTrade();
+    if (!s.siap) {
+      await ctx.reply("Belum siap:\n• " + s.alasan.join("\n• "));
+      return;
+    }
+    const t = getConfig().gmgnTrade;
+    const kb = new InlineKeyboard().text("✅ Ya, aktifkan LIVE", "live:on").text("↩️ Batal", "live:batal");
+    await ctx.reply(
+      `Aktifkan dagang LIVE (uang sungguhan)?\nVarian: ${t.varian.join(", ")} | Chain: ${t.chains.join(", ")}\n` +
+        `$${t.modalPerPosisiUsd}/posisi, maks ${t.maksPosisiLive} posisi, ${t.maksBeliPerJam} beli/jam, rugi harian ≤ $${t.maksRugiHarianUsd}\n` +
+        (t.konfirmasi ? "Setiap beli minta konfirmasi tombol (3 menit)." : "Beli otomatis mengikuti paper, tanpa konfirmasi."),
+      { reply_markup: kb },
+    );
+  });
+  bot.command("live_off", async (ctx) => {
+    hentikanLive("perintah /live_off");
+    await ctx.reply("🔴 Dagang LIVE dimatikan. Posisi live yang masih ada tetap dijual mengikuti paper (TP/SL/thesis).");
+  });
+  bot.command("live_konfirmasi", async (ctx) => {
+    const c = getConfig();
+    c.gmgnTrade.konfirmasi = !c.gmgnTrade.konfirmasi;
+    saveConfig(c);
+    await ctx.reply(c.gmgnTrade.konfirmasi ? "Setiap beli live kini MINTA konfirmasi tombol (3 menit)." : "Beli live kini OTOMATIS tanpa konfirmasi.");
+  });
+  bot.command("live_jual_semua", async (ctx) => {
+    const kb = new InlineKeyboard().text("🔥 Ya, jual semua LIVE", "live:jualsemua").text("↩️ Batal", "live:batal");
+    await ctx.reply("Jual SEMUA posisi live sekarang (market, slippage longgar)?", { reply_markup: kb });
+  });
+  bot.command("live_cek", async (ctx) => {
+    const arg = String(ctx.match ?? "").trim();
+    await ctx.reply("Memeriksa kesiapan live…");
+    await ctx.reply(await cekLive(arg || null));
+  });
+  bot.command("live_tes", async (ctx) => {
+    const [chainArg, ca, usdArg] = String(ctx.match ?? "").trim().split(/\s+/);
+    const chain = chainArg as Chain;
+    const usd = Number(usdArg);
+    if (!["solana", "bsc", "base", "robinhood"].includes(chain) || !ca || !Number.isFinite(usd) || usd <= 0) {
+      await ctx.reply("Pakai: /live_tes <solana|bsc|base|robinhood> <CA> <usd>\nContoh: /live_tes robinhood 0xabc… 3");
+      return;
+    }
+    kvSetJson("live_tes", { chain, ca, usd, sampai: Date.now() + 5 * 60_000 });
+    const kb = new InlineKeyboard().text(`💸 Ya, beli $${usd}`, "live:tes").text("↩️ Batal", "live:batal");
+    await ctx.reply(`Uji beli LIVE $${usd} token ${ca} di ${chain} — uang sungguhan. Lanjut?`, { reply_markup: kb });
+  });
+  bot.command("live_jual", async (ctx) => {
+    const [kunci, persenArg] = String(ctx.match ?? "").trim().split(/\s+/);
+    const persen = Number(persenArg ?? 100);
+    if (!kunci || !Number.isFinite(persen) || persen <= 0 || persen > 100) {
+      await ctx.reply("Pakai: /live_jual <id live | id paper | CA> <persen>\nContoh: /live_jual 3 100");
+      return;
+    }
+    await ctx.reply(await jualLiveManual(kunci, persen));
+  });
+
+  // CALL SMART MONEY: teruskan (forward) alert copyfomo/Fomo/Cielo ke bot ini.
+  // Bot tidak bisa membaca pesan bot lain, tapi bisa membaca yang Anda teruskan.
+  // CA di dalamnya langsung masuk antrean penilaian penuh (prioritas tertinggi)
+  // dengan bendera CALL_SMART_MONEY — tetap harus lolos semua gerbang.
+  bot.on(["message:text", "channel_post:text"], async (ctx) => {
+    const teks = ctx.msg?.text ?? "";
+    if (teks.startsWith("/")) return;
+    const calon = [
+      ...(teks.match(/0x[a-fA-F0-9]{40}/g) ?? []),
+      ...(teks.match(/[1-9A-HJ-NP-Za-km-z]{32,44}/g) ?? []).filter((x) => !x.startsWith("0x")),
+    ];
+    if (calon.length === 0) return;
+    const { catatCallSmartMoney } = await import("../belajar/callSmartMoney.js");
+    const hasil = await catatCallSmartMoney(calon, teks);
+    if (hasil.length === 0) {
+      await ctx.reply("Tidak menemukan token untuk CA di pesan itu (belum ada pair di DexScreener?).");
+      return;
+    }
+    await ctx.reply(
+      hasil
+        .map((h) => `✅ ${h.symbol ?? "?"} (${h.chain}) dicatat sebagai CALL SMART MONEY${h.oleh ? " oleh " + h.oleh : ""} — masuk antrean penilaian penuh sekarang.`)
+        .join(" | "),
+    );
+  });
+
+  bot.on("callback_query:data", async (ctx) => {
+    const data = ctx.callbackQuery.data;
+    // Jawab tombolnya DULU (Telegram menganggap query basi setelah beberapa detik;
+    // 2 Sep 21:37 tombol "Setuju" ASMR dieksekusi tapi jawabannya ditolak "query is
+    // too old" → tombol di HP terlihat berputar/gagal padahal posisi sudah dibuka).
+    await ctx.answerCallbackQuery().catch(() => {});
+    try {
+      await handleCallback(data, ctx.callbackQuery.message?.message_id ?? null);
+    } catch (err) {
+      logger.warn({ err: String(err), data }, "callback gagal");
+      await ctx.reply("Gagal memproses tombol tadi. Coba lagi.").catch(() => {});
+    }
+  });
+
+  bot.catch((err) => {
+    if (err.error instanceof GrammyError && err.error.error_code === 429) {
+      logger.warn("Telegram rate limit — pesan berikutnya tertunda.");
+    } else {
+      logger.warn({ err: String(err.error) }, "Error bot Telegram");
+    }
+  });
+
+  // Notifikasi umum dari engine → kirim ke chat
+  onNotify(async (pesan) => {
+    await sendMessage(pesan);
+  });
+  // Kartu sinyal varian terpilih → chat kedua (bila terpasang); tetap dikirim ke chat utama juga
+  onNotifySinyal(async (pesan) => {
+    const tujuan = getConfig().telegram.chatIdSinyal;
+    if (tujuan) await sendMessageKe(tujuan, pesan);
+  });
+
+  // Proposal baru dari pipeline → kirim dengan tombol / auto-aktivasi
+  onNewProposal(async (ev) => onProposal(ev));
+  // Catatan Dewan AI belakangan dikirim sebagai balasan ke pesan proposal
+  pasangPengirimDewan((teks, replyTo) => sendMessage(teks, undefined, replyTo));
+
+  // Long polling di background
+  void bot.start({
+    onStart: () => logger.info("Bot Telegram tersambung (long polling)."),
+  });
+  return true;
+}
+
+async function onProposal(ev: NewProposalEvent): Promise<void> {
+  const cfg = getConfig();
+  let text = pesanProposal(ev.token, ev.plan, ev.scoreResult, cfg.umum.modeTrading);
+  // Blok TESIS (kerangka trenching user): kenapa beli, apa yang membatalkan, ukuran.
+  // "BUY karena thesis, bukan karena caller." Diambil dari thesis proposal (penilaian.ts).
+  const th = ev.proposal.thesis ?? "";
+  const ambil = (kunci: string) => {
+    const m = th.match(new RegExp(kunci + ": ([^]*?)(?= MENGAPA:| PEMBATAL:| UKURAN:|$)"));
+    return m ? m[1]!.trim() : "";
+  };
+  const mengapa = ambil("MENGAPA"), pembatal = ambil("PEMBATAL"), ukuran = ambil("UKURAN");
+  if (mengapa || pembatal) {
+    text +=
+      `\n\n🧠 TESIS` +
+      (mengapa ? `\nKenapa: ${mengapa}` : "") +
+      (pembatal ? `\nBatal bila: ${pembatal}` : "") +
+      (ukuran ? `\nUkuran: ${ukuran}` : "");
+  }
+  if (ev.proposal.status === "AUTO") {
+    const pos = activateProposal(ev.proposal);
+    await sendMessage(text);
+    if (pos) await sendMessage(`⚡ Posisi #${pos.id} langsung dibuka (mode AUTO).`);
+    return;
+  }
+  const kb = new InlineKeyboard()
+    .text("✅ Setuju", `prop:ok:${ev.proposal.id}`)
+    .text("❌ Tolak", `prop:no:${ev.proposal.id}`)
+    .row()
+    .text("📊 Detail", `prop:info:${ev.proposal.id}`);
+  const msg = await sendMessage(text, kb);
+  if (msg) setProposalTelegramMsg(ev.proposal.id, msg);
+}
+
+async function handleCallback(data: string, messageId: number | null): Promise<void> {
+  const [ns, action, idStr] = data.split(":");
+  const id = Number(idStr ?? 0);
+
+  if (ns === "prop") {
+    const proposal = getProposal(id);
+    if (!proposal) return;
+    if (action === "ok") {
+      // Idempotent: hanya PENDING yang bisa disetujui (anti tekan dua kali)
+      if (proposal.status !== "PENDING") {
+        await sendMessage(`Proposal #${id} sudah ${proposal.status === "APPROVED" ? "disetujui" : "diproses"} sebelumnya.`);
+        return;
+      }
+      setProposalStatus(id, "APPROVED");
+      const pos = activateProposal(getProposal(id)!);
+      const t = getTokenById(proposal.token_id);
+      await sendMessage(
+        pos
+          ? `✅ Disetujui — posisi #${pos.id} untuk $${t?.symbol ?? "?"} dibuka. Rung support terpasang, saya pantau terus.`
+          : `Proposal #${id} disetujui tapi posisi tidak dibuka (cek batas posisi terbuka).`,
+      );
+    } else if (action === "no") {
+      if (proposal.status === "PENDING") {
+        setProposalStatus(id, "REJECTED");
+        await sendMessage(`❌ Proposal #${id} ditolak. Tidak ada posisi dibuka.`);
+      }
+    } else if (action === "info") {
+      const t = getTokenById(proposal.token_id);
+      const checklist = JSON.parse(proposal.checklist_json) as Array<{ label: string; ok: boolean | null; detail: string }>;
+      const plan = JSON.parse(proposal.plan_json) as TradePlan;
+      const lines = [
+        `📊 *Detail proposal #${id} — $${t?.symbol ?? "?"}*`,
+        proposal.thesis ?? "",
+        "",
+        ...checklist.map((c) => `${c.ok === true ? "✅" : c.ok === false ? "❌" : "⚪"} ${c.label}: ${c.detail}`),
+        "",
+        `Flag risiko: ${proposal.risk_flags ?? "[]"}`,
+        `Catatan rencana: ${plan.catatan.join(" | ") || "-"}`,
+        `CA: ${t?.address ?? "-"}`,
+        `Chart GMGN: ${t ? gmgnUrl(t.chain, t.address) : "-"}`,
+        `DexScreener: https://dexscreener.com/${t?.chain}/${t?.pair_address ?? t?.address}`,
+      ];
+      await sendMessage(lines.join("\n"));
+    }
+    return;
+  }
+
+  if (ns === "pos") {
+    const pos = getPosition(id);
+    if (!pos) return;
+    if (action === "sell50" || action === "sellall") {
+      if (pos.status !== "OPEN") {
+        await sendMessage(`Posisi #${id} sudah ditutup.`);
+        return;
+      }
+      const ok = manualSell(id, action === "sell50" ? 0.5 : 1);
+      await sendMessage(ok ? `Perintah jual ${action === "sell50" ? "50%" : "semua"} posisi #${id} dieksekusi.` : `Gagal jual posisi #${id} (harga belum tersedia).`);
+    } else if (action === "info") {
+      await sendMessage(pesanDetailPosisi(pos));
+    }
+    return;
+  }
+
+  if (ns === "uji" && action === "tutup") {
+    await sendMessage("🧹 " + tutupSemuaUji(new Set(getConfig().gmgnTrade.varian)));
+    return;
+  }
+
+  if (ns === "live") {
+    if (action === "batal") {
+      await sendMessage("Dibatalkan.");
+    } else if (action === "on") {
+      const s = siapTrade();
+      if (!s.siap) {
+        await sendMessage("Belum siap:\n• " + s.alasan.join("\n• "));
+        return;
+      }
+      const c = getConfig();
+      c.gmgnTrade.aktif = true;
+      saveConfig(c);
+      await sendMessage("🟢 Dagang LIVE AKTIF. Posisi paper varian " + c.gmgnTrade.varian.join("/") + " di " + c.gmgnTrade.chains.join("/") + " akan dicerminkan $" + c.gmgnTrade.modalPerPosisiUsd + " per posisi.\nMatikan kapan saja: /live_off");
+    } else if (action === "jualsemua") {
+      await sendMessage(await jualSemuaLive());
+    } else if (action === "tes") {
+      const t = kvGetJson<{ chain: Chain; ca: string; usd: number; sampai: number } | null>("live_tes", null);
+      kvSet("live_tes", "");
+      if (!t || !t.ca) await sendMessage("Tidak ada uji beli tertunda.");
+      else if (Date.now() > t.sampai) await sendMessage("Uji beli kedaluwarsa — ulangi /live_tes.");
+      else await sendMessage(await tesBeliLive(t.chain, t.ca, t.usd));
+    } else if (action === "beli") {
+      await sendMessage(await eksekusiTunda(Number(idStr)));
+    } else if (action === "lewati") {
+      kvSet(`live_tunda_${idStr}`, "");
+      await sendMessage(`Beli live untuk paper #${idStr} dilewati.`);
+    }
+    return;
+  }
+
+  if (ns === "stop") {
+    if (action === "cancel") {
+      await sendMessage("Stop darurat dibatalkan.");
+    } else if (action === "orders") {
+      await sendMessage("🛑 " + emergencyStop(false));
+    } else if (action === "all") {
+      await sendMessage("🔥 " + emergencyStop(true));
+    }
+    return;
+  }
+}
+
+function keyboardPosisi(posId: number): InlineKeyboard {
+  return new InlineKeyboard()
+    .text("Jual 50%", `pos:sell50:${posId}`)
+    .text("Jual Semua", `pos:sellall:${posId}`)
+    .row()
+    .text("📊 Detail", `pos:info:${posId}`);
+}
+
+export function buatLaporan(): string {
+  const today = jakartaDateKey();
+  const closed = listClosedPositions(100).filter(
+    (p) => p.closed_at !== null && jakartaDateKey(new Date(p.closed_at)) === today,
+  );
+  const proposalsToday = countProposalsSince(new Date().setHours(0, 0, 0, 0));
+  return pesanLaporanHarian(getSummary(), closed, proposalsToday);
+}
+
+/** Kirim teks polos ke chat tertentu (chat kedua penerima sinyal). */
+export async function sendMessageKe(chat: number, text: string): Promise<number | null> {
+  if (!bot || !chat) return null;
+  try {
+    const msg = await bot.api.sendMessage(chat, text, { link_preview_options: { is_disabled: true } });
+    return msg.message_id;
+  } catch (err) {
+    logger.warn({ err: String(err), chat }, "sendMessageKe gagal");
+    return null;
+  }
+}
+
+export async function sendMessage(text: string, keyboard?: InlineKeyboard, replyTo?: number | null): Promise<number | null> {
+  if (!bot || !chatId) return null;
+  const balas = replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {};
+  try {
+    const msg = await bot.api.sendMessage(chatId, text, {
+      parse_mode: "Markdown",
+      link_preview_options: { is_disabled: true },
+      reply_markup: keyboard,
+      ...balas,
+    });
+    return msg.message_id;
+  } catch (err) {
+    // Markdown bisa gagal karena karakter aneh di nama token → kirim polos
+    try {
+      const msg = await bot.api.sendMessage(chatId, text, { reply_markup: keyboard, ...balas });
+      return msg.message_id;
+    } catch (err2) {
+      logger.warn({ err: String(err2) }, "sendMessage gagal");
+      return null;
+    }
+  }
+}
+
+export function announceStartup(): void {
+  void sendMessage(pesanBotAktif());
+}

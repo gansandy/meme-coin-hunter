@@ -1,0 +1,126 @@
+import { getConfig } from "../config.js";
+
+// MESIN BIAYA EKSEKUSI — menghitung ongkos pulang-pergi SEBELUM entry.
+//
+// Prinsip O2 user: "Pertanyaan pertama bukan 'bisa naik berapa', tapi 'kalau saya
+// salah, apakah saya masih bisa keluar?'" — dan pada posisi $20, beberapa persen
+// biaya eksekusi berdampak besar pada PnL.
+//
+// Angka default berasal dari riset sumber primer (Solana docs, Jito tip API,
+// Jupiter docs, pump.fun help center, GMGN docs), diverifikasi Agustus 2026:
+//   • fee bot 1%/leg, fee pool pump.fun/PumpSwap 1,25% di mcap kecil
+//   • priority fee + Jito tip default bot 0,001 SOL masing-masing (~$0,103)
+//     — ini 100–500× harga jaringan sesungguhnya, dan pada $20 jadi biaya
+//     terkendali terbesar
+//   • sewa akun token (ATA) $0,209 — REFUNDABLE penuh saat akun ditutup
+//   • price impact di $20 hampir nol (0,2% di pool $20rb) — bukan masalah utama
+
+export interface RincianBiaya {
+  label: string;
+  usd: number;
+  catatan?: string;
+}
+
+export interface EstimasiBiaya {
+  biayaUsd: number;
+  biayaPct: number; // terhadap modal posisi
+  breakevenPct: number; // kenaikan harga yang dibutuhkan hanya untuk balik modal
+  layak: boolean;
+  alasanTidakLayak: string | null;
+  rincian: RincianBiaya[];
+}
+
+/** Price impact satu leg untuk AMM produk-konstan. Riset: cost = d / (x + d), x = L/2. */
+export function priceImpactPct(orderUsd: number, likuiditasUsd: number | null): number {
+  const cfg = getConfig();
+  if (!likuiditasUsd || likuiditasUsd <= 0) return cfg.paper.maxPriceImpactPct;
+  const cadanganKuotasi = likuiditasUsd / 2;
+  const impact = (orderUsd / (cadanganKuotasi + orderUsd)) * 100;
+  return Math.min(impact, cfg.paper.maxPriceImpactPct);
+}
+
+/**
+ * Estimasi biaya pulang-pergi (beli + jual) untuk sebuah rencana posisi.
+ * @param posisiUsd total modal yang akan dibelanjakan
+ * @param likuiditasUsd likuiditas pool token
+ * @param jumlahBeli berapa transaksi pembelian (rung ladder)
+ * @param jumlahJual berapa transaksi penjualan (tingkat TP + sisa)
+ */
+export function estimasiBiayaPulangPergi(
+  posisiUsd: number,
+  likuiditasUsd: number | null,
+  jumlahBeli: number,
+  jumlahJual: number,
+): EstimasiBiaya {
+  const p = getConfig().paper;
+  const rincian: RincianBiaya[] = [];
+
+  const feePersenPerLeg = p.feeDexPct + p.feeGmgnPct;
+  const tetapPerTx = p.priorityFeeUsd + p.jitoTipUsd + p.baseFeeUsd;
+
+  // --- Sisi beli ---
+  const perBeli = posisiUsd / Math.max(jumlahBeli, 1);
+  const impactBeli = priceImpactPct(perBeli, likuiditasUsd);
+  const feeBeli = (posisiUsd * feePersenPerLeg) / 100;
+  const slipBeli = (posisiUsd * (p.slippageDasarPct + impactBeli)) / 100;
+  const tetapBeli = tetapPerTx * jumlahBeli;
+
+  // --- Sisi jual (diperkirakan pada nilai posisi yang sama) ---
+  const perJual = posisiUsd / Math.max(jumlahJual, 1);
+  const impactJual = priceImpactPct(perJual, likuiditasUsd);
+  const feeJual = (posisiUsd * feePersenPerLeg) / 100;
+  const slipJual = (posisiUsd * (p.slippageDasarPct + impactJual)) / 100;
+  const tetapJual = tetapPerTx * jumlahJual;
+
+  // --- Sewa akun token: dibayar sekali, dikembalikan penuh bila akun ditutup ---
+  const sewaBersih = p.klaimSewaAkun ? 0 : p.sewaAkunTokenUsd;
+
+  rincian.push(
+    { label: `Fee platform + DEX (${feePersenPerLeg}% × 2 leg)`, usd: feeBeli + feeJual },
+    {
+      label: `Biaya tetap (priority fee + tip) × ${jumlahBeli + jumlahJual} transaksi`,
+      usd: tetapBeli + tetapJual,
+      catatan:
+        tetapPerTx > 0.05
+          ? "pakai setelan bawaan bot — bisa ditekan drastis di setelan bot Anda"
+          : undefined,
+    },
+    { label: "Slippage + price impact", usd: slipBeli + slipJual },
+    {
+      label: "Sewa akun token",
+      usd: sewaBersih,
+      catatan: p.klaimSewaAkun ? "diklaim kembali setelah jual habis" : "TIDAK diklaim — terbuang",
+    },
+  );
+
+  const biayaUsd = feeBeli + feeJual + tetapBeli + tetapJual + slipBeli + slipJual + sewaBersih;
+  const biayaPct = posisiUsd > 0 ? (biayaUsd / posisiUsd) * 100 : 100;
+  // Untuk balik modal: harga harus naik sehingga nilai setelah biaya = modal awal
+  const breakevenPct = biayaPct >= 100 ? Infinity : (1 / (1 - biayaPct / 100) - 1) * 100;
+
+  const batas = p.batasBiayaPulangPergiPct;
+  const layak = biayaPct <= batas;
+
+  return {
+    biayaUsd: Math.round(biayaUsd * 1000) / 1000,
+    biayaPct: Math.round(biayaPct * 100) / 100,
+    breakevenPct: Math.round(breakevenPct * 100) / 100,
+    layak,
+    alasanTidakLayak: layak
+      ? null
+      : `Biaya pulang-pergi ${biayaPct.toFixed(1)}% melebihi batas ${batas}% — harus naik ${breakevenPct.toFixed(1)}% hanya untuk balik modal`,
+    rincian,
+  };
+}
+
+/**
+ * Ukuran posisi minimum agar biaya TETAP (tidak menyusut dengan size) tetap wajar.
+ * Riset: pada setelan bawaan bot, biaya tetap $0,41/putaran → posisi $41 agar 1%.
+ */
+export function ukuranMinimumWajar(dragMaksPct = 2): number {
+  const p = getConfig().paper;
+  const tetapPerPutaran = (p.priorityFeeUsd + p.jitoTipUsd + p.baseFeeUsd) * 2 +
+    (p.klaimSewaAkun ? 0 : p.sewaAkunTokenUsd);
+  if (dragMaksPct <= 0) return 0;
+  return Math.ceil((tetapPerPutaran / dragMaksPct) * 100);
+}

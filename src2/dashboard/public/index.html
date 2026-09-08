@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meme Coin Hunter v2 — Buku Keputusan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@500;700;800&family=JetBrains+Mono:wght@400;500;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* =========================================================================
+     BUKU KEPUTUSAN — ruang kendali. Gelap, angka monospace bercahaya, empat
+     warna lampu yang tidak pernah berubah artinya:
+       LOLOS hijau asam · TAHAN amber · TOLAK merah sinyal · TIDAK_TAHU biru pucat berarsir
+     ========================================================================= */
+  :root {
+    --tanah: #0a0c10; --tanah-2: #10131a; --panel: #141821; --panel-2: #1a1f2b;
+    --garis: #232937; --garis-2: #2f3747;
+    --teks: #e6e9f0; --redup: #8b94a7; --samar: #5b6476;
+    --lolos: #8dff70; --lolos-dim: rgba(141,255,112,.12);
+    --tahan: #ffb454; --tahan-dim: rgba(255,180,84,.12);
+    --tolak: #ff4d5e; --tolak-dim: rgba(255,77,94,.12);
+    --tahu: #7fb0e0; --tahu-dim: rgba(127,176,224,.12);
+    --aksen: #ffb454;
+    --f-display: "Syne", "Trebuchet MS", sans-serif;
+    --f-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    --f-body: "Instrument Sans", "Segoe UI", sans-serif;
+    --r: 10px;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body {
+    margin: 0; background: var(--tanah); color: var(--teks); font: 14px/1.5 var(--f-body);
+    background-image:
+      radial-gradient(1200px 600px at 80% -10%, rgba(255,180,84,.07), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(127,176,224,.06), transparent 60%);
+    min-height: 100vh;
+  }
+  /* butiran halus supaya hitamnya tidak "plastik" */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .35; mix-blend-mode: overlay;
+    background-image: radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 3px 3px;
+  }
+  a { color: var(--tahu); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--garis-2); border-radius: 99px; border: 2px solid var(--tanah); }
+
+  /* ---------- kepala ---------- */
+  header {
+    position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px);
+    background: rgba(10,12,16,.82); border-bottom: 1px solid var(--garis);
+    display: flex; align-items: center; gap: 18px; padding: 12px 22px;
+  }
+  .judul { font: 800 20px/1 var(--f-display); letter-spacing: -.02em; }
+  .judul small { display:block; font: 500 10.5px/1.2 var(--f-mono); color: var(--redup); letter-spacing: .12em; text-transform: uppercase; margin-top: 5px; }
+  .lencana { font: 700 11px/1 var(--f-mono); letter-spacing: .1em; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--garis-2); color: var(--redup); }
+  .lencana.aktif { color: var(--lolos); border-color: rgba(141,255,112,.4); background: var(--lolos-dim); }
+  .lencana.bayangan { color: var(--tahu); border-color: rgba(127,176,224,.4); background: var(--tahu-dim); }
+  .lampu { width: 9px; height: 9px; border-radius: 99px; background: var(--lolos); box-shadow: 0 0 10px var(--lolos); display: inline-block; vertical-align: middle; margin-right: 6px; animation: denyut 2s infinite; }
+  .lampu.basi { background: var(--tolak); box-shadow: 0 0 10px var(--tolak); animation: none; }
+  @keyframes denyut { 0%,100% { opacity: 1 } 50% { opacity: .45 } }
+  header .kanan { margin-left: auto; display: flex; gap: 14px; align-items: center; font: 500 12px var(--f-mono); color: var(--redup); }
+  nav { display: flex; flex-wrap: wrap; gap: 4px; margin-left: 10px; }
+  nav button {
+    background: none; border: 1px solid transparent; color: var(--redup); font: 600 12.5px var(--f-body);
+    padding: 7px 12px; border-radius: 8px; cursor: pointer; letter-spacing: .01em;
+  }
+  nav button:hover { color: var(--teks); background: var(--panel); }
+  nav button.aktif { color: var(--teks); background: var(--panel-2); border-color: var(--garis-2); }
+
+  main { padding: 22px; max-width: 1480px; margin: 0 auto; }
+  section.hal { display: none; }
+  section.hal.tampil { display: block; animation: muncul .35s ease both; }
+  @keyframes muncul { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+  h2 { font: 700 15px/1 var(--f-display); letter-spacing: .01em; margin: 26px 0 12px; display: flex; align-items: center; gap: 10px; }
+  h2 .ket { font: 400 12px var(--f-body); color: var(--redup); }
+  .muted { color: var(--redup); font-size: 12.5px; }
+  .mono { font-family: var(--f-mono); }
+
+  /* ---------- kartu ---------- */
+  .kartu { background: linear-gradient(180deg, var(--panel), var(--tanah-2)); border: 1px solid var(--garis); border-radius: var(--r); padding: 14px 16px; }
+  .kartu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .angka { font: 700 26px/1 var(--f-mono); letter-spacing: -.02em; margin-top: 6px; }
+  .angka small { font-size: 12px; color: var(--redup); font-weight: 500; margin-left: 4px; }
+  .k { font: 500 11px var(--f-mono); color: var(--redup); letter-spacing: .08em; text-transform: uppercase; }
+  .stagger > * { animation: muncul .4s ease both; }
+  .stagger > *:nth-child(2) { animation-delay: .05s } .stagger > *:nth-child(3) { animation-delay: .1s }
+  .stagger > *:nth-child(4) { animation-delay: .15s } .stagger > *:nth-child(5) { animation-delay: .2s }
+  .stagger > *:nth-child(6) { animation-delay: .25s }
+
+  /* ---------- corong (bar bertumpuk) ---------- */
+  .corong { display: flex; height: 22px; border-radius: 7px; overflow: hidden; border: 1px solid var(--garis-2); margin: 10px 0 8px; }
+  .corong > div { display: flex; align-items: center; justify-content: center; font: 700 11px var(--f-mono); color: #0a0c10; min-width: 0; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+  .corong .LOLOS { background: var(--lolos) } .corong .TAHAN { background: var(--tahan) }
+  .corong .TOLAK { background: var(--tolak) } .corong .TIDAK_TAHU { background: var(--tahu); background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0,0,0,.25) 4px 8px); }
+  .legenda { display: flex; gap: 14px; flex-wrap: wrap; font: 500 11.5px var(--f-mono); color: var(--redup); }
+  .legenda i { display:inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+  /* ---------- rel gerbang (jantung tampilan) ---------- */
+  .rel { display: grid; grid-template-columns: 26px 1fr; gap: 0 12px; position: relative; margin: 10px 0; }
+  .rel::before { content: ""; position: absolute; left: 12px; top: 10px; bottom: 10px; width: 2px; background: linear-gradient(var(--garis-2), var(--garis)); }
+  .rel .simpul { width: 26px; height: 26px; border-radius: 99px; display:flex; align-items:center; justify-content:center; position: relative; z-index: 1;
+    background: var(--panel-2); border: 2px solid var(--garis-2); font: 700 10px var(--f-mono); color: var(--redup); }
+  .rel .simpul.LOLOS { border-color: var(--lolos); color: var(--lolos); box-shadow: 0 0 12px rgba(141,255,112,.35); }
+  .rel .simpul.TAHAN { border-color: var(--tahan); color: var(--tahan); box-shadow: 0 0 12px rgba(255,180,84,.35); }
+  .rel .simpul.TOLAK { border-color: var(--tolak); color: var(--tolak); box-shadow: 0 0 12px rgba(255,77,94,.45); }
+  .rel .simpul.TIDAK_TAHU { border-color: var(--tahu); color: var(--tahu); border-style: dashed; }
+  .rel .isi { padding: 3px 0 14px; }
+  .rel .nama { font: 700 12px var(--f-display); letter-spacing: .04em; text-transform: uppercase; display:flex; gap: 8px; align-items: baseline; }
+  .rel .nama .hasil { font: 700 10px var(--f-mono); letter-spacing: .1em; padding: 2px 6px; border-radius: 4px; }
+  .hasil.LOLOS { color: var(--lolos); background: var(--lolos-dim) } .hasil.TAHAN { color: var(--tahan); background: var(--tahan-dim) }
+  .hasil.TOLAK { color: var(--tolak); background: var(--tolak-dim) } .hasil.TIDAK_TAHU { color: var(--tahu); background: var(--tahu-dim) }
+  .rel .alasan { color: var(--teks); font-size: 13px; margin: 3px 0 5px; }
+  .rel .penahan .alasan { color: var(--teks); font-weight: 600; }
+  .bukti { display: flex; flex-wrap: wrap; gap: 5px 10px; font: 500 11px var(--f-mono); color: var(--redup); }
+  .bukti b { color: var(--teks); font-weight: 500; }
+  .bukti .hilang { color: var(--tahu); font-style: italic; }
+  .bendera { display:inline-block; font: 600 10px var(--f-mono); letter-spacing: .06em; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--garis-2); color: var(--redup); margin: 2px 3px 0 0; }
+  .bendera.baik { color: var(--lolos); border-color: rgba(141,255,112,.35) }
+  .bendera.buruk { color: var(--tolak); border-color: rgba(255,77,94,.35) }
+
+  /* ---------- daftar keputusan ---------- */
+  .filter { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+  .cip { border-radius: 99px; padding: 5px 12px; font: 600 12px var(--f-mono); cursor: pointer; border: 1px solid var(--garis-2); background: none; color: var(--redup); }
+  .cip.aktif { color: var(--teks); background: var(--panel-2); border-color: var(--garis-2); }
+  .cip.LOLOS.aktif { color: var(--lolos); border-color: var(--lolos) } .cip.TAHAN.aktif { color: var(--tahan); border-color: var(--tahan) }
+  .cip.TOLAK.aktif { color: var(--tolak); border-color: var(--tolak) } .cip.TIDAK_TAHU.aktif { color: var(--tahu); border-color: var(--tahu) }
+  .baris { display: grid; grid-template-columns: 14px 150px 64px 70px 1fr 120px 90px; gap: 12px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--garis); cursor: pointer; }
+  .baris:hover { background: rgba(255,255,255,.025); }
+  .baris .titik { width: 10px; height: 10px; border-radius: 99px; }
+  .titik.LOLOS { background: var(--lolos); box-shadow: 0 0 8px var(--lolos) } .titik.TAHAN { background: var(--tahan) }
+  .titik.TOLAK { background: var(--tolak) } .titik.TIDAK_TAHU { background: var(--tahu); background-image: repeating-linear-gradient(135deg, transparent 0 2px, rgba(0,0,0,.35) 2px 4px); }
+  .baris .sym { font: 700 13px var(--f-display); }
+  .baris .sym small { display:block; font: 500 10px var(--f-mono); color: var(--samar); letter-spacing: .06em; }
+  .baris .skor { font: 700 15px var(--f-mono); }
+  .baris .jalur { font: 600 10px var(--f-mono); color: var(--samar); letter-spacing: .08em; }
+  .baris .penahan { font: 500 12px var(--f-mono); color: var(--redup); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .baris .waktu { font: 500 11px var(--f-mono); color: var(--samar); text-align: right; }
+  .rincian { padding: 6px 12px 16px 36px; border-bottom: 1px solid var(--garis-2); background: rgba(0,0,0,.18); }
+  .kepala-tabel { display: grid; grid-template-columns: 14px 150px 64px 70px 1fr 120px 90px; gap: 12px; padding: 6px 12px; font: 600 10px var(--f-mono); color: var(--samar); letter-spacing: .1em; text-transform: uppercase; }
+
+  /* ---------- komponen skor ---------- */
+  .komp { display: grid; grid-template-columns: 150px 1fr 60px; gap: 8px; align-items: center; font: 500 11.5px var(--f-mono); color: var(--redup); margin: 3px 0; }
+  .komp .bar { height: 8px; border-radius: 99px; background: var(--garis); overflow: hidden; }
+  .komp .bar i { display:block; height: 100%; background: var(--aksen); border-radius: 99px; }
+  .komp.kosong .bar { background-image: repeating-linear-gradient(135deg, var(--garis) 0 4px, var(--panel) 4px 8px); }
+  .komp.kosong { color: var(--samar); }
+
+  /* ---------- matriks banding ---------- */
+  table.matriks { border-collapse: collapse; font: 500 12px var(--f-mono); }
+  table.matriks th, table.matriks td { padding: 7px 12px; border: 1px solid var(--garis); text-align: right; }
+  table.matriks th { color: var(--redup); font-weight: 600; text-align: left; }
+  table.matriks td.setuju { color: var(--lolos) } table.matriks td.beda { color: var(--tahan) }
+
+  button.aksi { background: var(--aksen); color: #1a1200; border: none; border-radius: 8px; padding: 7px 12px; font: 700 12px var(--f-body); cursor: pointer; }
+  button.aksi.tipis { background: none; color: var(--teks); border: 1px solid var(--garis-2); }
+  button.aksi:hover { filter: brightness(1.1); }
+  .kosong-teks { color: var(--samar); padding: 24px; text-align: center; font: 500 12.5px var(--f-mono); }
+  .tabel-wrap { overflow-x: auto; border: 1px solid var(--garis); border-radius: var(--r); background: var(--tanah-2); }
+  @media (max-width: 900px) { .baris, .kepala-tabel { grid-template-columns: 14px 1fr 60px 60px; } .baris .penahan, .baris .jalur, .baris .waktu, .kepala-tabel span:nth-child(n+5) { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="judul">Meme Coin Hunter <span style="color:var(--aksen)">v2</span><small>buku keputusan</small></div>
+  <span id="modeBadge" class="lencana">…</span>
+  <nav>
+    <button data-hal="kesehatan" class="aktif">Kesehatan</button>
+    <button data-hal="keputusan">Keputusan</button>
+    <button data-hal="early">⚡ Early Call</button>
+    <button data-hal="banding">Bayangan vs Lama</button>
+    <button data-hal="dagang">Posisi &amp; Riwayat</button>
+    <button data-hal="kol">🐋 KOL Fomo</button>
+  </nav>
+  <div class="kanan">
+    <span><span id="lampu" class="lampu"></span><span id="siklusKet">—</span></span>
+    <span id="personaKet">—</span>
+  </div>
+</header>
+
+<main>
+  <section id="hal-kesehatan" class="hal tampil">
+    <div class="kartu-grid stagger" id="kartuKesehatan"></div>
+    <h2>Corong 6 jam terakhir <span class="ket">— di mana kandidat berhenti</span></h2>
+    <div class="kartu" id="corongKartu"></div>
+    <h2>Siklus penilaian <span class="ket">— tiap baris satu siklus; kalau berhenti bertambah, bot mati</span></h2>
+    <div class="tabel-wrap" id="siklusTabel"></div>
+  </section>
+
+  <section id="hal-keputusan" class="hal">
+    <div class="filter" id="filterHasil"></div>
+    <div class="tabel-wrap">
+      <div class="kepala-tabel"><span></span><span>Token</span><span>Skor</span><span>Jalur</span><span>Ditahan di / alasan</span><span>Kapan</span><span></span></div>
+      <div id="daftarKeputusan"></div>
+    </div>
+  </section>
+
+  <section id="hal-early" class="hal">
+    <p class="muted">Lajur <b style="color:var(--aksen)">EARLY CALL — risiko tinggi</b>: token berumur ≤60 menit yang <b>sudah dimasuki wallet pintar</b> (smart money, KOL, atau call yang Anda teruskan). Gerbangnya sama, aturannya berbeda: chart boleh belum ada, tapi <b>umur 15–60 menit</b> (proposal early pada umur 6 &amp; 8 menit malam 2 Sep: −83% dan −77% — jendela sniper/rug) dan <b>MCAP masih ≤ $100k</b> (yang dinilai di ≥ $150k turun 43–72% dalam 30 menit — itu puncak, bukan early), <b>MCAP ≥ 50% dari puncaknya sendiri</b> (sisa dump seperti $BEAVER 288k→87k: median −57%), bundle &amp; top-10 lebih ketat, wajib ada bukti wallet pintar, posisi setengah, TP +30% jual semua, time stop 90 menit. Chart muda dibaca dengan candle 1 menit. Di gerbang Dewan AI, suara &amp; alasan tiap model ditampilkan.</p>
+    <div class="tabel-wrap" style="margin-top:12px">
+      <div class="kepala-tabel"><span></span><span>Token</span><span>Skor</span><span>Jalur</span><span>Ditahan di / alasan</span><span>Kapan</span><span></span></div>
+      <div id="daftarEarly"></div>
+    </div>
+  </section>
+
+  <section id="hal-banding" class="hal">
+    <p class="muted">Keputusan v2 (jalur penuh) terakhir per token, dibandingkan dengan status yang ditetapkan sistem lama pada token yang sama. Baris = keputusan v2, kolom = status lama. Sel di luar diagonal "ambil/tidak" adalah <b>ketidaksepakatan</b> — itu yang harus dilihat satu per satu sebelum menukar.</p>
+    <div class="kartu" id="matriksKartu" style="margin-top:12px"></div>
+    <h2>Ketidaksepakatan <span class="ket">— v2 mau ambil tapi lama tidak, atau sebaliknya</span></h2>
+    <div class="tabel-wrap" id="bedaDaftar"></div>
+  </section>
+
+  <section id="hal-dagang" class="hal">
+    <div class="kartu-grid stagger" id="kartuDagang"></div>
+    <h2>Proposal</h2>
+    <div class="tabel-wrap" id="proposalDaftar"></div>
+    <h2>Posisi terbuka</h2>
+    <div class="tabel-wrap" id="posisiDaftar"></div>
+    <h2 id="judulRiwayat">Riwayat posisi <span class="ket">— yang sudah ditutup: hasil tiap Setuju Anda, alasan keluar, PnL setelah biaya; lencana "uji A/B/C" = uji varian early</span></h2>
+    <div class="kartu-grid stagger" id="kartuRiwayat"></div>
+    <div class="tabel-wrap" id="riwayatDaftar"></div>
+  </section>
+
+  <section id="hal-kol" class="hal">
+    <p class="muted">Wallet yang <b>banyak diikuti</b> di app Fomo (sumber: tape fomoscope.xyz, Solana). Leaderboard disegarkan tiap jam; pembelian mereka dibaca tiap 3 menit. KOL ≥ 50k pengikut yang membeli ≥ $500 → alert Telegram + token masuk antrean prioritas. Top wallet juga masuk <b>wallet pantauan</b>, jadi gerbang distribusi menandai token yang sedang mereka pegang.</p>
+    <div class="kartu-grid stagger" id="kartuKol"></div>
+    <h2>Pembelian KOL terbaru <span class="ket">— acuan: siapa beli apa, di MC berapa, berapa lama lalu</span></h2>
+    <div class="tabel-wrap" id="kolBeliDaftar"></div>
+    <h2>Daftar KOL <span class="ket">— urut jumlah pengikut</span></h2>
+    <div class="tabel-wrap" id="kolDaftar"></div>
+  </section>
+</main>
+
+<script>
+// Semua render lewat DOM API — tidak ada innerHTML (aman dari nama token berisi HTML).
+const $ = (s) => document.querySelector(s);
+function el(tag, attrs, ...anak) {
+  const e = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined) continue;
+    if (k === "class") e.className = v; else if (k === "style") e.style.cssText = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const a of anak.flat(9)) { if (a === null || a === undefined || a === false) continue; e.append(a instanceof Node ? a : String(a)); }
+  return e;
+}
+const bersih = (n) => { while (n.firstChild) n.removeChild(n.firstChild); return n; };
+const api = (p, o) => fetch("/api/v2/" + p, o).then((r) => r.json());
+const usd = (n, d = 0) => n == null ? "—" : (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("id-ID", { maximumFractionDigits: d });
+const laluKapan = (ts) => { if (!ts) return "—"; const m = (Date.now() - ts) / 60000; return m < 1 ? "baru saja" : m < 60 ? Math.round(m) + " mnt" : m < 1440 ? (m / 60).toFixed(1) + " jam" : (m / 1440).toFixed(1) + " hari"; };
+const jam = (ts) => ts ? new Date(ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "—";
+const NAMA_GERBANG = { syaratPasar: "Syarat pasar", eksekusi: "Eksekusi (biaya)", keamanan: "Keamanan", distribusi: "Distribusi holder", aliran: "Aliran volume", struktur: "Struktur chart", perhatian: "Perhatian (narasi)", persona: "Persona", risikoImbalan: "Risiko / imbalan", dewanAi: "Dewan AI" };
+const HASIL_ID = { LOLOS: "LOLOS", TAHAN: "TAHAN", TOLAK: "TOLAK", TIDAK_TAHU: "TIDAK TAHU" };
+const BENDERA_BAIK = /^(ADA_|TRADER_CONVICTION|HOLDER_TAHAN_LAMA|WALLET_PANTAUAN)/;
+const gmgnUrl = (chain, a) => "https://gmgn.ai/" + ({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" }[chain] ?? chain) + "/token/" + a;
+
+// ---------- navigasi ----------
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach((x) => x.classList.remove("aktif"));
+  b.classList.add("aktif");
+  document.querySelectorAll("section.hal").forEach((s) => s.classList.remove("tampil"));
+  $("#hal-" + b.dataset.hal).classList.add("tampil");
+  muat();
+});
+const halAktif = () => document.querySelector("nav button.aktif").dataset.hal;
+
+// ---------- kepala ----------
+async function muatKepala() {
+  const r = await api("ringkasan");
+  const b = $("#modeBadge");
+  b.textContent = r.mode; b.className = "lencana " + (r.mode === "AKTIF" ? "aktif" : "bayangan");
+  const terakhir = r.corong.siklusTerakhirPada;
+  const basi = !terakhir || Date.now() - terakhir > 5 * 60000;
+  $("#lampu").className = "lampu" + (basi ? " basi" : "");
+  $("#siklusKet").textContent = terakhir ? "siklus " + laluKapan(terakhir) : "belum ada siklus";
+  $("#personaKet").textContent = r.persona + " · " + r.modeTrading + "/" + r.modeEksekusi;
+  return r;
+}
+
+// ---------- kesehatan ----------
+function kartu(k, v, sub, warna) {
+  return el("div", { class: "kartu" }, el("div", { class: "k" }, k), el("div", { class: "angka", style: warna ? "color:" + warna : null }, v, sub ? el("small", null, sub) : null));
+}
+async function muatKesehatan(r) {
+  const c = r.corong;
+  const g = bersih($("#kartuKesehatan"));
+  // Pintasan ke posisi & riwayat dari halaman awal — user tidak menemukan riwayat
+  // karena hanya ada di tab paling kanan.
+  try {
+    const pos = await api("posisi");
+    const dt = (pos.ditutup ?? []).filter((x) => (x.invested_usd ?? 0) > 0 || x.status === "RUG");
+    const pnl = dt.reduce((a, x) => a + (x.realized_pnl_usd ?? 0), 0);
+    const kp = kartu("Posisi & riwayat → klik di sini", (pos.terbuka ?? []).length + " terbuka · " + dt.length + " ditutup", "PnL posisi ditutup " + usd(pnl, 2), pnl >= 0 ? "var(--lolos)" : "var(--tolak)");
+    kp.style.cursor = "pointer";
+    kp.style.outline = "1px solid var(--aksen)";
+    kp.title = "Buka tab Posisi & Riwayat";
+    kp.onclick = () => document.querySelector('nav button[data-hal="dagang"]').click();
+    g.append(kp);
+  } catch (e) { console.error(e); }
+  const total = Object.values(c.perHasil).reduce((a, b) => a + b, 0);
+  g.append(
+    kartu("Siklus 6 jam", c.siklus, "kali"),
+    kartu("Token dinilai", total, "keputusan"),
+    kartu("Lolos", c.perHasil.LOLOS ?? 0, total ? Math.round((c.perHasil.LOLOS ?? 0) / total * 100) + "%" : "", "var(--lolos)"),
+    kartu("Tidak tahu", c.perHasil.TIDAK_TAHU ?? 0, "data hilang, dicoba lagi", "var(--tahu)"),
+    kartu("Proposal", c.proposal, r.mode === "BAYANGAN" ? "(bayangan: 0 disengaja)" : "6 jam"),
+    kartu("Uptime", Math.round(r.uptimeDetik / 60), "menit"),
+  );
+
+  const ck = bersih($("#corongKartu"));
+  if (total === 0) { ck.append(el("div", { class: "kosong-teks" }, "Belum ada siklus penilaian dalam 6 jam.")); }
+  else {
+    const bar = el("div", { class: "corong" });
+    for (const h of ["LOLOS", "TAHAN", "TIDAK_TAHU", "TOLAK"]) {
+      const n = c.perHasil[h] ?? 0; if (!n) continue;
+      bar.append(el("div", { class: h, style: "width:" + (n / total * 100) + "%", title: HASIL_ID[h] + " " + n }, n / total > .08 ? n : ""));
+    }
+    ck.append(bar);
+    ck.append(el("div", { class: "legenda" }, ["LOLOS", "TAHAN", "TIDAK_TAHU", "TOLAK"].map((h) => el("span", null, el("i", { style: "background:var(--" + (h === "TIDAK_TAHU" ? "tahu" : h.toLowerCase()) + ")" }), HASIL_ID[h] + " " + (c.perHasil[h] ?? 0)))));
+    const pg = Object.entries(c.perGerbang).sort((a, b) => b[1] - a[1]);
+    if (pg.length) {
+      ck.append(el("div", { class: "k", style: "margin-top:14px" }, "Ditahan di gerbang"));
+      const grid = el("div", { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:6px" });
+      for (const [nama, n] of pg) grid.append(el("div", { class: "mono", style: "display:flex;justify-content:space-between;border:1px solid var(--garis);border-radius:7px;padding:6px 10px;font-size:12px" }, el("span", { style: "color:var(--redup)" }, NAMA_GERBANG[nama] ?? nama), el("b", null, n)));
+      ck.append(grid);
+    }
+    const tt = Object.entries(c.tidakTahuKarena).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    if (tt.length) {
+      ck.append(el("div", { class: "k", style: "margin-top:14px" }, "Tidak tahu karena"));
+      ck.append(el("div", { style: "margin-top:6px" }, tt.map(([f, n]) => el("span", { class: "bendera", style: "color:var(--tahu);border-color:rgba(127,176,224,.35)" }, f + " ×" + n))));
+    }
+  }
+
+  const k = await api("kesehatan");
+  const st = bersih($("#siklusTabel"));
+  st.append(el("div", { class: "kepala-tabel", style: "grid-template-columns:70px 60px 70px 70px 1fr 90px" }, el("span", null, "Kapan"), el("span", null, "Token"), el("span", null, "Penuh"), el("span", null, "Detik"), el("span", null, "Hasil"), el("span", null, "Proposal")));
+  for (const s of k.siklus) {
+    const d = s.data;
+    st.append(el("div", { class: "baris mono", style: "grid-template-columns:70px 60px 70px 70px 1fr 90px;cursor:default;font-size:12px" },
+      el("span", null, jam(s.pada)), el("span", null, d.kandidat), el("span", null, d.penuh), el("span", null, (d.durasiMs / 1000).toFixed(0)),
+      el("span", null, ["LOLOS", "TAHAN", "TIDAK_TAHU", "TOLAK"].map((h) => el("span", { class: "hasil " + h, style: "margin-right:6px" }, HASIL_ID[h][0] + (d.perHasil?.[h] ?? 0)))),
+      el("span", null, d.proposal)));
+  }
+}
+
+// ---------- keputusan ----------
+let filterHasil = "SEMUA";
+function relGerbang(gerbang, penahan, dewan) {
+  const rel = el("div", { class: "rel" });
+  for (const g of gerbang) {
+    const ini = g.nama === penahan;
+    rel.append(el("div", { class: "simpul " + g.hasil }, g.hasil === "LOLOS" ? "✓" : g.hasil === "TOLAK" ? "✕" : g.hasil === "TAHAN" ? "…" : "?"));
+    const bukti = el("div", { class: "bukti" });
+    for (const [k, v] of Object.entries(g.bukti ?? {})) { if (v === null || v === undefined || v === "") continue; bukti.append(el("span", null, k + " ", el("b", null, typeof v === "number" ? v.toLocaleString("id-ID") : String(v)))); }
+    for (const h of g.faktaHilang ?? []) bukti.append(el("span", { class: "hilang" }, "belum ada: " + h));
+    const bend = el("div", null, (g.bendera ?? []).map((b) => el("span", { class: "bendera " + (BENDERA_BAIK.test(b) ? "baik" : "buruk") }, b)));
+    // Suara tiap model Dewan AI — "0/3 setuju" tanpa alasan tidak bisa dipelajari
+    const suara = g.nama === "dewanAi" && (dewan ?? []).length
+      ? el("div", { style: "margin-top:6px;display:grid;gap:3px" }, dewan.map((v) =>
+          el("div", { class: "mono", style: "font-size:11px;line-height:1.4" },
+            el("span", { style: "color:" + (v.ok === true ? "var(--lolos)" : v.ok === false ? "var(--tolak)" : "var(--tahu)") }, v.ok === true ? "✓ " : v.ok === false ? "✕ " : "? "),
+            el("b", null, v.model), " — ", v.detail)))
+      : null;
+    rel.append(el("div", { class: "isi" + (ini ? " penahan" : "") },
+      el("div", { class: "nama" }, NAMA_GERBANG[g.nama] ?? g.nama, el("span", { class: "hasil " + g.hasil }, HASIL_ID[g.hasil]), g.durasiMs != null ? el("span", { class: "muted mono", style: "font-size:10px" }, g.durasiMs + "ms") : null),
+      el("div", { class: "alasan" }, g.alasan), bukti, bend, suara));
+  }
+  return rel;
+}
+function komponenSkor(komp) {
+  const w = el("div", { style: "margin-top:10px" });
+  w.append(el("div", { class: "k", style: "margin-bottom:6px" }, "Komponen skor — arsir = tanpa data, tidak ikut penyebut"));
+  for (const c of komp ?? []) {
+    const kosong = c.poin === null || c.poin === undefined;
+    const pct = kosong ? 0 : Math.round(c.poin / c.maks * 100);
+    w.append(el("div", { class: "komp" + (kosong ? " kosong" : ""), title: c.detail }, el("span", null, c.nama + " ×" + c.bobot), el("div", { class: "bar" }, el("i", { style: "width:" + pct + "%" })), el("span", { style: "text-align:right" }, kosong ? "—" : c.poin + "/" + c.maks)));
+  }
+  return w;
+}
+function rincianKeputusan(k) {
+  const f = k.fakta ?? {};
+  const box = el("div", { class: "rincian" });
+  box.append(el("div", { class: "bukti", style: "margin-bottom:8px" },
+    el("span", null, "MCAP ", el("b", null, usd(f.mcap))), el("span", null, "likuiditas ", el("b", null, usd(f.likuiditas))),
+    el("span", null, "vol 1j ", el("b", null, usd(f.vol1h))), el("span", null, "vol 24j ", el("b", null, usd(f.vol24h))),
+    el("span", null, "holder ", el("b", null, f.holder ?? "—")), el("span", null, "umur ", el("b", null, f.umurMenit != null ? f.umurMenit + " mnt" : "—")),
+    el("span", null, "dasar skor ", el("b", null, (f.dasarSkorPct ?? "—") + "%")),
+    f.asalKeamanan ? el("span", null, "keamanan dari ", el("b", null, f.asalKeamanan.sumber)) : null,
+    f.asalCandle ? el("span", null, "candle ", el("b", null, f.asalCandle.sumber)) : el("span", { class: "hilang" }, "tanpa candle"),
+    (f.hilang ?? []).length ? el("span", { class: "hilang" }, "hilang: " + f.hilang.join(", ")) : null,
+    el("span", null, "fakta ", el("b", null, (f.durasiFaktaMs ?? 0) + "ms"))));
+  box.append(relGerbang(k.gerbang, k.gerbangPenahan, k.dewan));
+  box.append(komponenSkor(f.komponen));
+  if (k.token) {
+    const aksi = el("div", { style: "margin-top:12px;display:flex;gap:8px;align-items:center" });
+    aksi.append(el("a", { href: gmgnUrl(k.token.chain, k.token.address), target: "_blank", rel: "noopener", class: "mono", style: "font-size:12px" }, "buka di GMGN ↗"));
+    const btn = el("button", { class: "aksi tipis" }, "🔬 Nilai ulang sekarang");
+    btn.onclick = async () => { btn.textContent = "⏳ menilai…"; const r = await api("periksa/" + k.tokenId, { method: "POST" }); btn.textContent = r.ok ? "✓ " + r.jejak.hasil + (r.jejak.gerbangPenahan ? " @" + r.jejak.gerbangPenahan : "") : "gagal"; muatKeputusan(); };
+    aksi.append(btn);
+    if (k.token.status) aksi.append(el("span", { class: "muted mono", style: "font-size:11px" }, "status lama: " + k.token.status + (k.token.rejectReason ? " — " + k.token.rejectReason.slice(0, 90) : "")));
+    box.append(aksi);
+  }
+  return box;
+}
+async function muatKeputusan() {
+  const fh = bersih($("#filterHasil"));
+  for (const h of ["SEMUA", "LOLOS", "TAHAN", "TIDAK_TAHU", "TOLAK"]) {
+    const b = el("button", { class: "cip " + h + (filterHasil === h ? " aktif" : "") }, h === "SEMUA" ? "Semua" : HASIL_ID[h]);
+    b.onclick = () => { filterHasil = h; muatKeputusan(); };
+    fh.append(b);
+  }
+  const rows = await api("keputusan?limit=150" + (filterHasil !== "SEMUA" ? "&hasil=" + filterHasil : ""));
+  renderDaftar(rows, bersih($("#daftarKeputusan")), "Belum ada keputusan.");
+}
+async function muatEarly() {
+  const rows = await api("keputusan?limit=150&lajur=EARLY");
+  renderDaftar(rows, bersih($("#daftarEarly")), "Belum ada kandidat early call — butuh token ≤60 menit dengan smart money/KOL/call masuk.");
+}
+function renderDaftar(rows, d, teksKosong) {
+  if (!rows.length) { d.append(el("div", { class: "kosong-teks" }, teksKosong)); return; }
+  for (const k of rows) {
+    const t = k.token ?? {};
+    const penahan = k.gerbang.find((g) => g.nama === k.gerbangPenahan);
+    const baris = el("div", { class: "baris" },
+      el("span", { class: "titik " + k.hasil }),
+      el("span", { class: "sym" }, (k.lajur === "EARLY" ? "⚡ " : "") + "$" + (t.symbol ?? "?"), el("small", null, (t.chain ?? "").toUpperCase() + " · " + (t.address ?? "").slice(0, 6) + "…")),
+      el("span", { class: "skor", style: k.skor >= 65 ? "color:var(--lolos)" : k.skor >= 50 ? "" : "color:var(--redup)" }, k.skor ?? "—"),
+      el("span", { class: "jalur" }, k.jalur),
+      el("span", { class: "penahan" }, k.gerbangPenahan ? el("span", { class: "hasil " + k.hasil, style: "margin-right:8px" }, NAMA_GERBANG[k.gerbangPenahan] ?? k.gerbangPenahan) : el("span", { class: "hasil LOLOS", style: "margin-right:8px" }, "LOLOS SEMUA"), penahan ? penahan.alasan : "semua gerbang lewat"),
+      el("span", { class: "waktu" }, laluKapan(k.pada)),
+      el("span", { class: "muted mono", style: "font-size:10px;text-align:right" }, k.mode));
+    let rinci = null;
+    baris.onclick = () => { if (rinci) { rinci.remove(); rinci = null; return; } rinci = rincianKeputusan(k); baris.after(rinci); };
+    d.append(baris);
+  }
+}
+// (muatKeputusan & muatEarly memakai renderDaftar di atas)
+
+// ---------- banding ----------
+async function muatBanding() {
+  const r = await api("banding?jam=6");
+  const m = bersih($("#matriksKartu"));
+  const kolom = ["PROPOSED", "WATCHING", "REJECTED", "RUGGED", "NEW", "IGNORED"];
+  const t = el("table", { class: "matriks" });
+  t.append(el("tr", null, el("th", null, "v2 ↓ / lama →"), kolom.map((k) => el("th", null, k))));
+  for (const h of ["LOLOS", "TAHAN", "TIDAK_TAHU", "TOLAK"]) {
+    const tr = el("tr", null, el("th", null, el("span", { class: "hasil " + h }, HASIL_ID[h])));
+    for (const k of kolom) {
+      const n = r.matriks[h]?.[k] ?? 0;
+      const setuju = (h === "LOLOS") === (k === "PROPOSED") || (h === "TOLAK" && (k === "REJECTED" || k === "RUGGED")) || (h === "TAHAN" && k === "WATCHING");
+      tr.append(el("td", { class: n ? (setuju ? "setuju" : "beda") : "" }, n || "·"));
+    }
+    t.append(tr);
+  }
+  m.append(el("div", { class: "muted", style: "margin-bottom:8px" }, r.total + " token dinilai jalur penuh dalam " + r.jam + " jam"), t);
+  const bd = bersih($("#bedaDaftar"));
+  if (!r.beda.length) { bd.append(el("div", { class: "kosong-teks" }, "Tidak ada ketidaksepakatan ambil/tidak.")); return; }
+  bd.append(el("div", { class: "kepala-tabel", style: "grid-template-columns:150px 1fr 1fr 90px" }, el("span", null, "Token"), el("span", null, "v2"), el("span", null, "Lama"), el("span", null, "Kapan")));
+  for (const b of r.beda) {
+    bd.append(el("div", { class: "baris mono", style: "grid-template-columns:150px 1fr 1fr 90px;cursor:default;font-size:12px" },
+      el("span", { class: "sym" }, "$" + (b.symbol ?? "?"), el("small", null, b.chain.toUpperCase())),
+      el("span", null, el("span", { class: "hasil " + b.v2 }, HASIL_ID[b.v2]), " ", b.v2Penahan ? "@" + (NAMA_GERBANG[b.v2Penahan] ?? b.v2Penahan) : "", " · skor " + (b.v2Skor ?? "—")),
+      el("span", { style: "color:var(--redup)" }, b.lama + (b.lamaSkor != null ? " · skor " + b.lamaSkor : ""), el("div", { style: "font-size:11px;color:var(--samar);white-space:normal" }, (b.lamaAlasan ?? "").slice(0, 110))),
+      el("span", { class: "waktu" }, laluKapan(b.pada))));
+  }
+}
+
+// ---------- KOL Fomo ----------
+const k1000 = (n) => (n >= 1000 ? Math.round(n / 1000) + "k" : String(n ?? 0));
+async function muatKol() {
+  const r = await api("kol?limit=150");
+  const g = bersih($("#kartuKol"));
+  const kol = r.kol ?? [];
+  const beli = await api("kol/beli?limit=150");
+  const beli24 = beli.filter((b) => Date.now() - b.occurred_at < 86400000);
+  g.append(
+    kartu("KOL terpantau", kol.length, kol.filter((k) => k.followers >= 100000).length + " di atas 100k pengikut"),
+    kartu("Pembelian KOL 24 jam", beli24.length, new Set(beli24.map((b) => b.chain + b.token_address)).size + " token berbeda"),
+    kartu("Leaderboard disegarkan", r.sinkronTerakhir ? laluKapan(r.sinkronTerakhir) : "belum"),
+    kartu("Event tape terbaru", r.tapeEventTerakhir ? laluKapan(Date.parse(r.tapeEventTerakhir)) : "belum", "sumber bisa tertinggal beberapa jam", r.tapeEventTerakhir && Date.now() - Date.parse(r.tapeEventTerakhir) > 3 * 3600000 ? "var(--tahu)" : null),
+  );
+  const bd = bersih($("#kolBeliDaftar"));
+  if (!beli.length) bd.append(el("div", { class: "kosong-teks" }, "Belum ada pembelian KOL yang terekam."));
+  for (const b of beli.slice(0, 80)) {
+    bd.append(el("div", { class: "baris mono", style: "grid-template-columns:110px 170px 130px 120px 1fr 110px;cursor:default;font-size:12px" },
+      el("span", { style: "color:var(--redup)" }, laluKapan(b.occurred_at)),
+      el("span", { class: "sym" }, "🐋 " + (b.handle ?? "?"), el("small", null, k1000(b.followers ?? 0) + " pengikut")),
+      el("span", null, "$" + (b.ticker ?? b.symbol ?? "?"), el("small", null, (b.chain ?? "").toUpperCase() + (b.is_first_buy ? " · beli pertama" : ""))),
+      el("span", null, usd(b.usd_value, 0), el("small", { style: "display:block;color:var(--redup)" }, b.mcap_usd ? "MC " + usd(b.mcap_usd, 0) : "")),
+      el("span", null, b.mcap_kini && b.mcap_usd ? el("span", { style: "color:" + (b.mcap_kini >= b.mcap_usd ? "var(--lolos)" : "var(--tolak)") }, "MC kini " + usd(b.mcap_kini, 0) + " (" + ((b.mcap_kini / b.mcap_usd - 1) * 100).toFixed(0) + "%)") : el("span", { style: "color:var(--redup)" }, "belum dipantau bot"), b.status ? el("small", { style: "display:block;color:var(--redup)" }, "status bot: " + b.status) : null),
+      el("a", { href: gmgnUrl(b.chain, b.token_address), target: "_blank", rel: "noopener", class: "mono", style: "font-size:11px" }, "GMGN ↗")));
+  }
+  const kd = bersih($("#kolDaftar"));
+  if (!kol.length) kd.append(el("div", { class: "kosong-teks" }, "Belum ada data KOL — sinkronisasi pertama berjalan tiap jam."));
+  for (const k of kol) {
+    kd.append(el("div", { class: "baris mono", style: "grid-template-columns:40px 190px 110px 130px 130px 1fr;cursor:default;font-size:12px" },
+      el("span", { style: "color:var(--redup)" }, "#" + (k.rank_7d ?? k.rank_30d ?? "-")),
+      el("span", { class: "sym" }, k.handle ?? k.display_name ?? "?", el("small", null, (k.wallet ?? "").slice(0, 8) + "…")),
+      el("span", null, k1000(k.followers), el("small", { style: "display:block;color:var(--redup)" }, "pengikut")),
+      el("span", { style: "color:" + ((k.pnl_7d_usd ?? 0) >= 0 ? "var(--lolos)" : "var(--tolak)") }, k.pnl_7d_usd == null ? "—" : usd(k.pnl_7d_usd, 0), el("small", { style: "display:block;color:var(--redup)" }, "PnL 7 hari")),
+      el("span", { style: "color:" + ((k.pnl_30d_usd ?? 0) >= 0 ? "var(--lolos)" : "var(--tolak)") }, k.pnl_30d_usd == null ? "—" : usd(k.pnl_30d_usd, 0), el("small", { style: "display:block;color:var(--redup)" }, "PnL 30 hari")),
+      el("span", { style: "color:var(--redup)" }, k.beli_terakhir ? "beli terakhir " + laluKapan(k.beli_terakhir) + (k.beli_24j ? " · " + k.beli_24j + "× dalam 24 jam" : "") : "belum ada pembelian terekam")));
+  }
+}
+
+// ---------- dagang ----------
+function lencanaVarian(v) {
+  if (!v) return null;
+  const warna = { A: "rgba(255,170,0,.18)", B: "rgba(120,200,255,.18)", C: "rgba(255,90,120,.18)", H: "rgba(120,255,170,.18)" }[v] ?? "rgba(255,255,255,.1)";
+  const judul = { A: "Uji early varian A: TP +100% jual 70%, sisa moonbag sampai 4×", B: "Uji early varian B: TP +30% jual semua", C: "Uji early varian C: langsung aped (market) karena MCAP < $10k, exit seperti A", H: "Uji varian H: sinyal HOOD INTEL (Robinhood) — beli market, TP +40% jual 50%, +100% jual 30%, moonbag 4×, SL -30%, time stop 12 jam", K: "Uji varian K: meta kucing/anjing — beli market, exit aturan B (TP +30% jual semua, SL -35%), time stop 4 jam", E: "Uji varian E: early banget MCAP < $7k dengan KOL/smart money/wallet dikenal — SL -50%, TP +60%/50%, +200%/30%, moonbag, time stop 60 mnt", W: "Uji varian W: bandarmology — ≥2 wallet dikenal masuk token yang sama dalam 60 mnt; TP +40%/50%, +100%/30%, moonbag, SL -30%, time stop 12 jam", G: "Uji varian G: sinyal resmi GMGN (smart money beli / call platform) — beli market, exit aturan B, time stop 4 jam" }[v] ?? v;
+  return el("small", { style: "margin-left:6px;padding:1px 6px;border-radius:4px;background:" + warna + ";color:var(--teks)", title: judul }, "uji " + v);
+}
+async function muatDagang(r) {
+  const g = bersih($("#kartuDagang"));
+  const p = r.portofolio;
+  g.append(kartu("Kas", usd(p.cashUsd, 2)), kartu("Brankas (profit terkunci)", usd(p.vaultUsd, 2), null, "var(--lolos)"), kartu("Posisi terbuka", r.posisiTerbuka), kartu("Total ekuitas", usd(p.totalEquityUsd, 2)));
+  const props = await api("proposals");
+  const pd = bersih($("#proposalDaftar"));
+  if (!props.length) pd.append(el("div", { class: "kosong-teks" }, r.mode === "BAYANGAN" ? "Mode bayangan tidak membuat proposal — lihat tab Keputusan untuk yang LOLOS." : "Belum ada proposal."));
+  for (const x of props) {
+    const t = x.token ?? {};
+    const baris = el("div", { class: "baris mono", style: "grid-template-columns:60px 150px 60px 1fr 120px;cursor:default;font-size:12px" },
+      el("span", null, "#" + x.id), el("span", { class: "sym" }, "$" + (t.symbol ?? "?"), el("small", null, (t.chain ?? "").toUpperCase())), el("span", { class: "skor" }, x.score),
+      el("span", { style: "white-space:normal;color:var(--redup)" }, (x.thesis ?? "").slice(0, 160)), el("span", null, el("span", { class: "hasil " + (x.status === "APPROVED" || x.status === "AUTO" ? "LOLOS" : x.status === "PENDING" ? "TAHAN" : "TOLAK") }, x.status)));
+    if (x.status === "PENDING") {
+      const ya = el("button", { class: "aksi", style: "margin-left:6px" }, "Setuju"); ya.onclick = async () => { await api("proposals/" + x.id + "/keputusan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ setuju: true }) }); muat(); };
+      const tidak = el("button", { class: "aksi tipis", style: "margin-left:6px" }, "Tolak"); tidak.onclick = async () => { await api("proposals/" + x.id + "/keputusan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ setuju: false }) }); muat(); };
+      baris.lastChild.append(ya, tidak);
+    }
+    pd.append(baris);
+  }
+  const pos = await api("posisi");
+  const pl = bersih($("#posisiDaftar"));
+  if (!pos.terbuka.length) pl.append(el("div", { class: "kosong-teks" }, "Tidak ada posisi terbuka."));
+  for (const x of pos.terbuka) {
+    const t = x.token ?? {};
+    // Untung/rugi berjalan: harga token sekarang vs harga masuk rata-rata
+    const entry = x.avg_entry_price, kini = t.price_usd;
+    const berjalan = entry && kini ? (kini / entry - 1) * 100 : null;
+    const warna = berjalan === null ? "var(--redup)" : berjalan >= 0 ? "var(--lolos)" : "var(--tolak)";
+    const slPct = entry && x.sl_price ? Math.round((1 - x.sl_price / entry) * 100) : null;
+    pl.append(el("div", { class: "baris mono", style: "grid-template-columns:60px 150px 1fr 1fr 1fr 1fr;cursor:default;font-size:12px" },
+      el("span", null, "#" + x.id, el("small", { style: "display:block;color:var(--redup)" }, "prop #" + (x.proposal_id ?? "-"))),
+      el("span", { class: "sym" }, "$" + (t.symbol ?? "?"), el("small", null, (t.chain ?? "").toUpperCase()), lencanaVarian(x.varian)),
+      el("span", null, "masuk " + usd(x.invested_usd, 2) + " / " + usd(x.capital_usd, 2), el("small", { style: "display:block;color:var(--redup)" }, (x.invested_usd ?? 0) > 0 ? "" : "menunggu harga menyentuh rung")),
+      el("span", { style: "color:" + warna }, berjalan === null ? "—" : (berjalan >= 0 ? "+" : "") + berjalan.toFixed(1) + "% berjalan", el("small", { style: "display:block;color:var(--redup)" }, entry ? "entry " + Number(entry).toPrecision(4) + (kini ? " → " + Number(kini).toPrecision(4) : "") : "")),
+      el("span", null, "PnL cair " + usd(x.realized_pnl_usd, 2), el("small", { style: "display:block;color:var(--redup)" }, slPct !== null ? "SL −" + slPct + "%" : "")),
+      el("span", { style: "color:var(--redup)" }, "dibuka " + laluKapan(x.opened_at))));
+  }
+
+  // Riwayat posisi tertutup — sebelumnya tidak pernah digambar (API sudah mengirimnya),
+  // sehingga hasil Setuju di Telegram "hilang" dari dashboard begitu posisi ditutup.
+  const ditutup = (pos.ditutup ?? []).filter((x) => (x.invested_usd ?? 0) > 0 || x.status === "RUG");
+  const kr = bersih($("#kartuRiwayat"));
+  const menang = ditutup.filter((x) => (x.realized_pnl_usd ?? 0) > 0).length;
+  const kalah = ditutup.filter((x) => (x.realized_pnl_usd ?? 0) < 0).length;
+  const totalPnl = ditutup.reduce((a, x) => a + (x.realized_pnl_usd ?? 0), 0);
+  const modalDipakai = ditutup.reduce((a, x) => a + (x.invested_usd ?? 0), 0);
+  kr.append(
+    kartu("Posisi ditutup", ditutup.length),
+    kartu("Menang / kalah", menang + " / " + kalah, null, menang >= kalah ? "var(--lolos)" : "var(--tolak)"),
+    kartu("PnL bersih", usd(totalPnl, 2), null, totalPnl >= 0 ? "var(--lolos)" : "var(--tolak)"),
+    kartu("Imbal hasil modal terpakai", modalDipakai > 0 ? (totalPnl / modalDipakai * 100).toFixed(1) + "%" : "—"),
+  );
+  // PnL per varian uji yang tersisa (E/G/R/X/Y/Z/Q/V/N/F2/F3/W3/H/A/B/C dibuang 4 Sep 2026)
+  const NAMA_VARIAN = { K: "K · meta kucing/anjing (exit B)", W: "W · bandarmology ≥2 wallet dikenal", F: "F · alert copyfomo (TP30)", F4: "F4 · alert copyfomo, tangga + trailing (pemandu live)" };
+  for (const v of ["F4", "F", "W", "K"]) {
+    const grup = ditutup.filter((x) => x.varian === v);
+    if (!grup.length) continue;
+    const pnlV = grup.reduce((a, x) => a + (x.realized_pnl_usd ?? 0), 0);
+    const mV = grup.filter((x) => (x.realized_pnl_usd ?? 0) > 0).length;
+    kr.append(kartu("Uji " + NAMA_VARIAN[v], usd(pnlV, 2), grup.length + " posisi, " + mV + " menang", pnlV >= 0 ? "var(--lolos)" : "var(--tolak)"));
+  }
+  const rl = bersih($("#riwayatDaftar"));
+  if (pos.riwayatSejak) rl.append(el("div", { class: "kosong-teks", style: "border-bottom:1px solid var(--garis)" }, "Garis nol: riwayat & PnL dihitung sejak reset paper " + laluKapan(pos.riwayatSejak) + " (" + new Date(pos.riwayatSejak).toLocaleString("id-ID") + "). Posisi sebelumnya diarsipkan."));
+  if (!ditutup.length) rl.append(el("div", { class: "kosong-teks" }, "Belum ada posisi yang ditutup sejak garis nol."));
+  for (const x of ditutup) {
+    const t = x.token ?? {};
+    const pnl = x.realized_pnl_usd ?? 0;
+    const pct = x.invested_usd ? (pnl / x.invested_usd * 100) : null;
+    const lama = x.closed_at && x.opened_at ? Math.round((x.closed_at - x.opened_at) / 60000) : null;
+    rl.append(el("div", { class: "baris mono", style: "grid-template-columns:60px 150px 90px 110px 1fr 1fr;cursor:default;font-size:12px" },
+      el("span", null, "#" + x.id, el("small", { style: "display:block;color:var(--redup)" }, "prop #" + (x.proposal_id ?? "-"))),
+      el("span", { class: "sym" }, "$" + (t.symbol ?? "?"), el("small", null, (t.chain ?? "").toUpperCase()), lencanaVarian(x.varian)),
+      el("span", { style: "color:" + (pnl > 0 ? "var(--lolos)" : pnl < 0 ? "var(--tolak)" : "var(--redup)") }, usd(pnl, 2), el("small", { style: "display:block" }, pct === null ? "" : (pct >= 0 ? "+" : "") + pct.toFixed(1) + "%")),
+      el("span", null, "masuk " + usd(x.invested_usd, 2), el("small", { style: "display:block;color:var(--redup)" }, lama === null ? "" : lama + " mnt dipegang")),
+      el("span", { style: "white-space:normal;color:var(--redup)" }, (x.status === "RUG" ? "☠️ " : "") + (x.close_reason ?? "-")),
+      el("span", { style: "color:var(--redup)" }, "dibuka " + laluKapan(x.opened_at), el("small", { style: "display:block" }, x.closed_at ? "ditutup " + laluKapan(x.closed_at) : ""))));
+  }
+}
+
+// Spanduk kegagalan jaringan: tanpa ini bagian halaman kosong tanpa penjelasan saat
+// permintaan ke server gagal/timeout (server di New York, jaringan bisa tersendat).
+function spandukGagal(pesan) {
+  let b = $("#spandukGagal");
+  if (!pesan) { if (b) b.remove(); return; }
+  if (!b) {
+    b = el("div", { id: "spandukGagal", style: "margin:8px 14px 0;padding:10px 14px;border:1px solid var(--tolak);border-radius:8px;background:rgba(255,80,80,.08);color:var(--teks);font:500 13px var(--f-mono)" });
+    document.querySelector("header").after(b);
+  }
+  b.textContent = pesan;
+}
+async function muat() {
+  try {
+    const r = await muatKepala();
+    const h = halAktif();
+    if (h === "kesehatan") await muatKesehatan(r);
+    else if (h === "keputusan") await muatKeputusan();
+    else if (h === "early") await muatEarly();
+    else if (h === "banding") await muatBanding();
+    else if (h === "dagang") await muatDagang(r);
+    else if (h === "kol") await muatKol();
+    spandukGagal(null);
+  } catch (e) {
+    console.error(e);
+    spandukGagal("⚠ Gagal memuat data dari server (" + (e && e.message ? e.message : "jaringan") + "). Dicoba lagi otomatis tiap 30 detik — atau tekan Ctrl+F5.");
+  }
+}
+muat();
+setInterval(muat, 30000);
+</script>
+</body>
+</html>
