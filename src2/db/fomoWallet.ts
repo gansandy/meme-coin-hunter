@@ -97,7 +97,7 @@ export function simbolCocok(a: string | null | undefined, b: string | null | und
 
 /** Satu bukti on-chain: kuat atau tidak, dengan alasannya (bukti fomoscan dinilai terpisah). */
 export function nilaiBukti(b: BuktiWallet, chain: string, ctx: KonteksBukti): { kuat: boolean; alasan: string } {
-  if (b.verifikasi === "fomoscan") return { kuat: false, alasan: "resmi (fomoscan)" };
+  if (b.verifikasi === "fomoscan" || b.verifikasi === "rhtrenches") return { kuat: false, alasan: `resmi (${b.verifikasi})` }; // rhtrenches: 29/29 alamat identik fomoscan (10 Sep 2026)
   if (b.verifikasi !== "onchain") return { kuat: false, alasan: "tanpa verifikasi on-chain" };
   if (!(b.ukuranAlert > 0) || !(b.ukuranTx > 0)) return { kuat: false, alasan: "ukuran tak terbaca" };
   const rasio = b.ukuranTx / b.ukuranAlert;
@@ -113,7 +113,7 @@ export function nilaiBukti(b: BuktiWallet, chain: string, ctx: KonteksBukti): { 
 
 export function nilaiWallet(r: FomoWalletRow, ctx: KonteksBukti, s: SaringWallet): PenilaianWallet {
   const bukti = parseBukti(r.bukti);
-  const fomoscan = bukti.some((x) => x.verifikasi === "fomoscan");
+  const fomoscan = bukti.some((x) => x.verifikasi === "fomoscan" || x.verifikasi === "rhtrenches");
   const kuat = bukti.filter((x) => nilaiBukti(x, r.chain, ctx).kuat).length;
   const w = r.wallet.toLowerCase();
   if (s.walletBlokir.has(w)) return { tingkat: "diblokir", kuat, fomoscan, alasan: "wallet busuk (fomoWallet.walletBlokir)" };
