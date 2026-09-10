@@ -133,6 +133,12 @@ export function simpanHasilBatch(
     `INSERT OR IGNORE INTO caller_ca (caller, ca, chain, simbol, chat, dm_id, pertama_pada, token_id, status)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
+  // caller_post (10 Sep 2026, thesis KOL §7): SETIAP post caller×CA direkam (caller_ca hanya post pertama) →
+  // akumulasi berulang & konfluensi alpha (thesisKol.ts). ke_n = urutan post caller itu untuk CA tersebut.
+  const insCallerPost = db.prepare(
+    `INSERT OR IGNORE INTO caller_post (caller, ca, chain, chat, dm_id, pada, ke_n)
+     VALUES (?, ?, ?, ?, ?, ?, (SELECT COUNT(*) + 1 FROM caller_post WHERE lower(caller) = lower(?) AND ca = ?))`,
+  );
   let nCa = 0;
   let nCallerCa = 0;
   let nResolusi = 0;
@@ -162,6 +168,7 @@ export function simpanHasilBatch(
           const tok = cariTokenId(db, alamat, chain);
           const r = insCallerCa.run(caller, alamat, tok?.chain ?? chain, it.simbol, chat, p.id, p.pada, tok?.id ?? null, tok ? "menunggu" : "belum ada");
           if (r.changes > 0) nCallerCa++;
+          insCallerPost.run(caller, alamat, tok?.chain ?? chain, chat, p.id, p.pada, caller, alamat);
         }
       }
     }

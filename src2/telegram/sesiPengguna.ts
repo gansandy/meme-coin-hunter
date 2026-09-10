@@ -2,6 +2,7 @@ import { TelegramClient } from "telegram";
 import { StringSession } from "telegram/sessions/index.js";
 import { NewMessage, type NewMessageEvent } from "telegram/events/index.js";
 import { prosesAlertFomo } from "../belajar/alertFomo.js";
+import { simpanThesisCopyfomo } from "../belajar/thesisKol.js";
 import { getConfig } from "../config.js";
 import { getDb } from "../db/database.js";
 import { catatCallSmartMoney } from "../belajar/callSmartMoney.js";
@@ -79,9 +80,10 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         const nama = dariDm ? namaPengirim : `${namaChat}/${namaPengirim || pengirim?.firstName || "?"}`;
         const ca = ekstrakCa(teks);
         const chatId = String(msg.chatId ?? "");
-        getDb()
+        const padaDm = Date.now();
+        const rDm = getDb()
           .prepare("INSERT OR IGNORE INTO dm_pantau (pada, dari, chat_id, msg_id, teks, ca_json) VALUES (?, ?, ?, ?, ?, ?)")
-          .run(Date.now(), nama, chatId, msg.id, teks.slice(0, 4000), JSON.stringify(ca));
+          .run(padaDm, nama, chatId, msg.id, teks.slice(0, 4000), JSON.stringify(ca));
         if (namaChat !== "" && chatTweet.has(namaChat)) {
           // Varian T: urai tweet tokoh → kata kunci → token narasi (paper). Tidak ditunggu agar pembaca DM tidak tertahan.
           const { prosesPesanTweet } = await import("../belajar/tweetPemicu.js");
@@ -98,6 +100,18 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         if (namaPengirim === "copyfomo_bot") {
           const ringkas = await prosesAlertFomo(teks);
           if (ringkas) { notify(`📨 copyfomo: ${ringkas}`); return; }
+          // THESIS KOL (10 Sep 2026, rencana cari-runner §7): thesis copyfomo → tabel thesis_kol (bahan conviction &
+          // thesisToken). dm_id dari INSERT di atas; bila pesan sudah ada (OR IGNORE) → cari id-nya.
+          if (/posted a thesis on|updated their thesis/i.test(teks)) {
+            try {
+              const dmId = rDm.changes > 0
+                ? Number(rDm.lastInsertRowid)
+                : ((getDb().prepare("SELECT id FROM dm_pantau WHERE chat_id = ? AND msg_id = ?").get(chatId, msg.id) as { id: number } | undefined)?.id ?? null);
+              simpanThesisCopyfomo(teks, { dmId, pada: padaDm });
+            } catch (err) {
+              logger.warn({ err: String(err) }, "simpan thesis copyfomo gagal");
+            }
+          }
           // THESIS COPYFOMO → chat penerima sinyal (user 8 Sep 2026 15:20 WIB "biar tau thesisnya, ga asal ambil").
           // ±320 thesis/hari, jadi hanya untuk token yang sedang/baru kita ambil (posisi varian sinyal ≤ 24 jam atau live).
           if (/posted a thesis on|updated their thesis/i.test(teks) && ca.some((c) => tokenPunyaPosisiSinyal(c))) {
