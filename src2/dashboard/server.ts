@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getConfig } from "../config.js";
-import { getDb, kvGet, kvGetJson, kvSetJson } from "../db/database.js";
+import { getDb, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
 import {
   getTokenByAddress,
   getTokenById,
@@ -28,7 +28,8 @@ import { getSummary } from "../dagang/portofolio.js";
 import { activateProposal } from "../dagang/posisi.js";
 import { jalankanPipa } from "../keputusan/pipa.js";
 import { papanSinyal } from "../belajar/sinyal.js";
-import { chainSah, kumpulkanCekToken, pantauTokenManual, type ObjekCek } from "../belajar/cekToken.js";
+import { chainSah, formatTeksCek, kumpulkanCekToken, pantauTokenManual, type ObjekCek } from "../belajar/cekToken.js";
+import { notifySinyal } from "../events.js";
 import { kualitasWalletToken } from "../belajar/walletKonfirmasi.js";
 import { thesisToken } from "../belajar/thesisKol.js";
 import { skorMasukToken } from "../belajar/runnerWatch.js";
@@ -573,6 +574,27 @@ export async function buatApp() {
     return { pada: cek.pada, ok: true, dariCache: false, umurDetik: 0, cek };
   });
   // POST /api/v2/pantau/:chain/:ca — masukkan token ke mikro_watch tier 1 (tombol "📡 Pantau 15 menit"); tidak membuka posisi
+  // Kirim hasil Cek CA ke penerima sinyal (Telegram) — permintaan user 10 Sep malam: "agar aku bisa buka melalui hp".
+  // Memakai cache cek 60 dtk bila ada; teks = /cek Telegram + wallet/thesis/runner + tautan dashboard. Rem 1 kirim / 30 dtk per CA.
+  app.post("/api/v2/cek/:chain/:ca/kirim", async (req, reply) => {
+    const { chain, ca } = req.params as { chain: string; ca: string };
+    const caBersih = ca.trim();
+    if (!/^[A-Za-z0-9]{20,64}$/.test(caBersih) || (chain !== "auto" && !chainSah(chain))) { reply.code(400); return { pada: Date.now(), ok: false, alasan: "alamat/chain tidak valid" }; }
+    const kunciRem = `cek_kirim_${chain}_${caBersih.toLowerCase()}`;
+    const terakhir = Number(kvGet(kunciRem) ?? 0);
+    if (Date.now() - terakhir < 30_000) { reply.code(429); return { pada: Date.now(), ok: false, alasan: "baru saja dikirim — tunggu 30 detik" }; }
+    const kunci = `cek_${chain}_${chain === "solana" ? caBersih : caBersih.toLowerCase()}`;
+    const cache = kvGetJson<{ pada: number; cek: ObjekCek } | null>(kunci, null);
+    const cek = cache && Date.now() - cache.pada < CACHE_CEK_MS ? cache.cek : await kumpulkanCekToken(caBersih, chain === "auto" ? undefined : chain);
+    if (!cek) { reply.code(404); return { pada: Date.now(), ok: false, alasan: "pair tidak ditemukan" }; }
+    const catatan = String((req.body as { catatan?: unknown } | null)?.catatan ?? "").trim().slice(0, 200);
+    const teks = `📨 Cek CA dari dashboard${catatan ? ` — ${catatan}` : ""}\n\n${formatTeksCek(cek)}`;
+    notifySinyal(teks);
+    kvSet(kunciRem, String(Date.now()));
+    logger.info(`Cek CA dikirim ke penerima sinyal: $${cek.simbol} ${cek.chain} ${cek.ca}`);
+    return { pada: Date.now(), ok: true, simbol: cek.simbol, chain: cek.chain, ca: cek.ca, panjang: teks.length };
+  });
+
   app.post("/api/v2/pantau/:chain/:ca", async (req, reply) => {
     const { chain, ca } = req.params as { chain: string; ca: string };
     if (!/^[A-Za-z0-9]{20,64}$/.test(ca.trim())) { reply.code(400); return { pada: Date.now(), ok: false, alasan: "alamat tidak valid" }; }

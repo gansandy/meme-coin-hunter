@@ -913,6 +913,20 @@ function tombolPantau(o, ukuranKecil) {
   return btn;
 }
 function judulBagian(teks, ket) { return el("h2", null, teks, ket ? el("span", { class: "ket" }, ket) : null); }
+// Kirim hasil cek ke penerima sinyal (Telegram) supaya bisa dibuka di HP — POST /api/v2/cek/:chain/:ca/kirim
+function tombolKirimSinyal(o) {
+  const b = el("button", { class: "aksi", title: "kirim teks /cek + wallet/thesis/runner + tautan dashboard ke chat penerima sinyal" }, "📨 Kirim ke penerima sinyal");
+  b.onclick = async () => {
+    b.disabled = true; b.textContent = "⏳ mengirim…";
+    try {
+      const r = await fetch("/api/v2/cek/" + o.chain + "/" + o.ca + "/kirim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ catatan: "" }) });
+      const j = await r.json();
+      if (r.ok && j.ok) { b.textContent = "✓ terkirim ke penerima sinyal"; setTimeout(() => { b.textContent = "📨 Kirim ke penerima sinyal"; b.disabled = false; }, 30000); }
+      else { b.textContent = "✗ " + (j.alasan ?? ("HTTP " + r.status)); b.disabled = false; }
+    } catch (e) { b.textContent = "✗ gagal: " + (e && e.message ? e.message : e); b.disabled = false; }
+  };
+  return b;
+}
 function renderCek(o, hasil) {
   const p = o.pasar, d = o.distribusi, k = o.keamanan, t = o.trader;
   // ---- kepala: simbol, CA, tautan, verdict ----
@@ -923,7 +937,8 @@ function renderCek(o, hasil) {
       el("a", { href: o.tautan.gmgn, target: "_blank", rel: "noopener", class: "mono", style: "font-size:12px" }, "GMGN ↗"),
       el("a", { href: "#cek=" + o.chain + ":" + o.ca, class: "mono", style: "font-size:12px", title: "tautan tetap halaman ini" }, "tautan #cek"),
       (() => { const b = el("button", { class: "aksi tipis" }, "🔄 Segarkan (abaikan cache)"); b.onclick = () => jalankanCek(true); return b; })(),
-      tombolPantau(o, true)));
+      tombolPantau(o, true),
+      tombolKirimSinyal(o)));
   hasil.append(kepala);
   hasil.append(el("div", { class: "kartu-grid stagger", style: "margin-top:12px" },
     kartu("Verdict saringan F4", o.verdict.f4, o.saringanF4.cek.filter((c) => c.hasil === "TIDAK_TAHU").length + " tidak bisa dinilai", o.saringanF4.lolos ? "var(--lolos)" : "var(--tolak)"),
