@@ -302,6 +302,12 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
         if (pos) {
           kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: kodeF4, timeStopMenit: 240, minNaikPct: 10, trailingSetelahTp: 2 }));
           notify(`${sufiksTrader ? `🧪 Uji F4b (trader baru, ${a.handle})` : `🎯 Sinyal F4 (ikut ${a.handle})`} $${a.symbol}: posisi paper #${pos.id} $${modal}${sufiksTrader ? " (uji trader baru)" : " sebagai pemandu live"}.\nTP +43% jual 40%, +130% jual 30%, sisa 30% trailing 35% dari puncak; SL -35%, time stop 4 jam.`);
+          // VARIAN F4R — RUNNER ENGINE (10 Sep 2026, docs/RENCANA-RUNNER-ENGINE.md A): POSISI KEMBAR dengan entry PERSIS F4
+          // (token, momen, harga masuk sama), hanya exit yang berbeda (state machine mikrostruktur). Dibuka SESUDAH F4 selesai
+          // dan tidak pernah mengubah apa pun pada F4; gagal pun F4 tidak terpengaruh. Paper saja, tidak dicerminkan live.
+          if (u.f4r.aktif && (!sufiksTrader || u.f4r.ikutTraderBaru)) {
+            try { await bukaF4RKembar(token, pos, modal, inti); } catch (err) { logger.warn({ err: String(err) }, "F4R kembar gagal dibuka"); }
+          }
         }
       }
     }
@@ -400,6 +406,33 @@ TP +43% jual 40%, +130% jual 30%, sisa trailing 35%; SL -35%; time stop 12 jam.`
 
   logger.info(`Alert copyfomo: ${inti}${catatanEntri}${teksPerilaku}`);
   return `🟢 ${inti}${catatanEntri}${teksPerilaku}`;
+}
+
+// F4R: posisi kembar F4 (Runner Engine). Kunci kv uji_F4R_<token> (sekali per token), batas uji.maksPerVarian,
+// harga masuk = harga isi F4 (kv harga_sinyal_<posF4>.masuk, sebelum slippage) → avg_entry_price keduanya sama.
+async function bukaF4RKembar(token: NonNullable<ReturnType<typeof getTokenById>>, posF4: { id: number; avg_entry_price: number | null }, modal: number, inti: string): Promise<void> {
+  const u = getConfig().uji;
+  const f = u.f4r;
+  const kunci = `uji_F4R_${token.id}`;
+  if (kvGet(kunci) !== null) return;
+  const bukaF4R = listOpenPositions().filter((p) => kvGet(`varian_posisi_${p.id}`) === "F4R").length;
+  if (bukaF4R >= u.maksPerVarian) { logger.info(`F4R $${token.symbol ?? "?"}: slot varian penuh (${bukaF4R}/${u.maksPerVarian}) — kembar tidak dibuka`); return; }
+  const hargaMasuk = kvGetJson<{ masuk?: number } | null>(`harga_sinyal_${posF4.id}`, null)?.masuk ?? posF4.avg_entry_price ?? 0;
+  if (!(hargaMasuk > 0)) return;
+  kvSet(kunci, String(Date.now()));
+  const plan: TradePlan = {
+    capitalUsd: modal,
+    rungs: [{ label: "UJI_F4R", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
+    slPct: f.lantaiKerasPct, slStrukturalPrice: null,
+    tps: [{ naikPct: f.tp1Pct, jualPorsi: f.tp1Porsi }],
+    trailingPct: null, expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: hargaMasuk,
+    catatan: [`Uji varian F4R (kembar F4 #${posF4.id}, Runner Engine): ${inti}. TP1 +${f.tp1Pct}% jual ${Math.round(f.tp1Porsi * 100)}%, sisa menurut state runner; SL struktural di bawah swing low (lantai −${f.lantaiKerasPct}%); time stop ${f.timeStopMenit} mnt kecuali RUNNER.`],
+  };
+  const pos = await bukaPosisiUji(token, plan, "F4R", undefined, undefined, hargaMasuk);
+  if (!pos) return;
+  kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: "F4R", timeStopMenit: f.timeStopMenit, minNaikPct: f.minNaikPct, trailingSetelahTp: 99, kembarF4: posF4.id }));
+  kvSet(`f4r_kembar_${posF4.id}`, String(pos.id));
+  notify(`🧭 Uji F4R (kembar F4 #${posF4.id}) $${token.symbol ?? "?"}: posisi paper #${pos.id} $${modal} di harga masuk yang sama.\nExit oleh Runner Engine (state mikrostruktur): TP1 +${f.tp1Pct}% jual ${Math.round(f.tp1Porsi * 100)}%, sisa menurut state; SL struktural, lantai −${f.lantaiKerasPct}%; time stop ${Math.round(f.timeStopMenit / 60)} jam kecuali RUNNER.`);
 }
 
 // Ringkasan riset: siapa masuk apa (untuk dashboard/Telegram nanti)

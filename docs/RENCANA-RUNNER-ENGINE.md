@@ -131,6 +131,29 @@ waktu pesan Telegram = latensi channel. Rekam beberapa channel, pilih yang terce
 
 ---
 
+## Status 10 Sep 2026 siang — tahap A2–A5 DIBANGUN (F4R paper, belum dinyalakan)
+- `src2/runner/metrik.ts` (murni): jendela 5 & 15 mnt — price response, downside efficiency (rasio terhadap mekanis AMM
+  2×netSell/liq), volume efficiency, tren liq 15 mnt, pembeli baru/ulang, rotasi holder (`holder_snapshots`), struktur
+  swing low bermakna (kedalaman ≥ 8%) / higher-low / breakdown / failed-breakdown reclaim dari harga per menit
+  (`mikro_token.harga`, cadangan `token_snapshots`). Pemuat DB `muatDeretToken` (tanpa RPC).
+- `src2/runner/skor.ts`: Runner Score bobot PDF (30/20/15/15/10/10); komponen tanpa data (smart wallet bila `gmgn_json`
+  kosong) dikeluarkan dari penyebut, bukan ditebak. Skor dihaluskan rata-rata 3 mnt (tanpa penghalusan state berkedip tiap
+  menit dan hasil backtest anjlok +$113 → +$71). State: DEAD <40 · DISTRIBUTION_RISK <55 · RECOVERY <65 · REACCUMULATION <75 ·
+  EXPANSION <85 · RUNNER ≥85. Job `runner-state` 60 dtk → tabel `runner_state` (migrasi 022) per menit untuk posisi F4R
+  terbuka (+ `uji.f4r.catatVarian`); `notifySinyal` hanya saat state berubah.
+- `src2/runner/exitF4R.ts` (murni, dipakai bot & backtest): sebelum TP1 SL struktural di bawah swing low (buffer 3%), lantai
+  keras −50% bila state terbaca / −35% bila data belum cukup; jebol swing low ditahan bila skor ≥ 65; DEAD → keluar;
+  DISTRIBUTION_RISK → keluar saat rugi. TP1 +43% jual 40%. Sesudah TP1: RUNNER/EXPANSION → TSL struktural di bawah
+  higher-low (ratchet), REACCUMULATION/RECOVERY → tahan (lantai −30% dari masuk; +12% bila data belum cukup),
+  DISTRIBUTION_RISK/DEAD → jual sisa. Time stop 240 mnt kecuali RUNNER. Thesis stop umum (rug, turnover, volume mati,
+  perputaran bot) tetap.
+- Entry: `alertFomo.ts` membuka posisi kembar "F4R" tepat sesudah F4 terbuka (harga masuk = harga isi F4, tanpa panggilan
+  jaringan); kunci `uji_F4R_<token>`, saklar `uji.f4r.aktif` (bawaan false). F4 tidak berubah.
+- Backtest DB-only `src2/alat/backtest-f4r.ts` (36 posisi F4 8–10 Sep dengan data mikro, 2.922 menit): di deret harga yang
+  SAMA, F4 sim +$64 (22/36 menang, maxDD −$43, tanpa 3 terbaik −$21) vs F4R +$113 (23/36, −$35, +$37); F4 nyata +$116
+  (bot memakai tick 20 dtk + candle, jadi tidak sebanding langsung). Cakupan mikro hanya umur posisi F4 + 60 mnt.
+- Uji lokal `src2/alat/uji-f4r.ts` (DB lokal, tanpa jaringan). Belum: paper F4R berdampingan F4 ≥ 3 hari (A6).
+
 ## Tambahan Kamis (disetujui user 8 Sep 2026 04:20 WIB): kandidat wallet mode pantau-saja
 Tingkat wallet: DIPERCAYA (bukti fomoscan atau ≥2 bukti kuat) → memicu FW/FF · KANDIDAT (wallet tebakan, ≥1 bukti kuat) → dipantau
 on-chain TANPA membuka posisi · DIBLOKIR (`fomoWallet.walletBlokir`).

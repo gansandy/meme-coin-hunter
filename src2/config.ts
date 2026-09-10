@@ -481,7 +481,36 @@ export const ConfigSchema = z.object({
     pajakMaksPct: z.number().min(0).default(2), // user 7 Sep 2026 ($HEYI pajak 92%): pajak beli/jual > ini → semua varian & live lewati // F4S: F4 paper untuk Solana (trader inti, aturan & exit persis F4)
     alertFomoBscUmurMaksJam: z.number().min(1).default(168),
     alertFomoBscMcapMaksUsd: z.number().min(100_000).default(20_000_000),
-  }).default({ aktif: true, chains: ["solana", "bsc", "base", "robinhood"], maksPosisiUji: 15, maksBukaPerTick: 3, maksPerVarian: 6, kucingAnjing: true, konvergensiWallet: true, alertFomo: true, alertFomoMinUsd: 500, alertFomoMcapMaksUsd: 3_000_000, alertFomoUmurMaksJam: 48, alertFomoTrailing: true, firstSignal: true, alertFomoBsc: true, alertFomoSolana: false, pajakMaksPct: 2, handleBlokir: ["rodotfun"], walletInsider: { robinhood: ["0x0d7e3aeb39fc341806d7fe46e4491e4575189d5b"] }, minBeliInsiderUsd: 50, afeng: { aktif: false, wallet: "0xbf004bff64725914ee36d03b87d6965b0ced4903", chain: "bsc", modalUsd: 2.5, minBeliUsd: 100, slPct: 20, timeStopMenit: 30, trailingMoonPct: 40, maksPosisi: 4, maksPerHari: 12, ikutKeluarSaatDiaJual: true, tp: [{ naikPct: 40, jualPorsi: 0.30 }, { naikPct: 100, jualPorsi: 0.4286 }, { naikPct: 200, jualPorsi: 0.50 }] }, perputaranBot: { aktif: true, varian: [], txPer100Holder: 20, volLiqPct: 50, jualDiUntungPct: 20, konsentrasiTop50Pct: 45, minWalletKonsentrasi: 150, menit: 3 }, alertFomoBscUmurMaksJam: 168, alertFomoBscMcapMaksUsd: 20_000_000 }),
+    // VARIAN F4R — RUNNER ENGINE (10 Sep 2026, docs/RENCANA-RUNNER-ENGINE.md A, PDF Mage "Runner Detection"). Paper saja.
+    // Entry PERSIS F4 (posisi kembar dibuka tepat saat F4 membuka, harga masuk sama); hanya EXIT yang berbeda:
+    // state machine dari mikrostruktur (src2/runner/*). Ambang di bawah = TITIK AWAL walk-forward, bukan final.
+    f4r: z.object({
+      aktif: z.boolean().default(false),
+      ikutTraderBaru: z.boolean().default(false), // true = F4b (trader baru) juga dikembari (kode tetap F4R)
+      jendelaPendekMenit: z.number().int().min(2).default(5),
+      jendelaPanjangMenit: z.number().int().min(5).default(15),
+      lihatMundurMenit: z.number().int().min(0).default(20), // deret harga sebelum masuk ikut dibaca (struktur swing low pra-entry)
+      minMenitData: z.number().int().min(1).default(5), // baris mikro minimal dalam jendela panjang sebelum state dipercaya
+      minMenitState: z.number().int().min(0).default(4), // umur posisi minimal sebelum state boleh menjual
+      halusMenit: z.number().int().min(1).default(3), // skor state = rata-rata skor sesaat N menit terakhir (anti kedip)
+      kedalamanSwingPct: z.number().min(1).default(8), // swing low bermakna: turun ≥ ini dari puncak lokal sebelumnya
+      bufferSwingPct: z.number().min(0).default(3), // SL = swing low × (1 − ini%)
+      lantaiKerasPct: z.number().min(5).max(95).default(50), // SL keras sebelum TP1 saat data runner cukup
+      lantaiTanpaDataPct: z.number().min(5).max(95).default(35), // SL keras saat data runner belum cukup (= SL F4; tanpa bukti absorpsi jangan tahan lebih dalam)
+      lantaiSetelahTp1Pct: z.number().default(-30), // lantai sisa sesudah TP1 relatif harga masuk saat data cukup (riset 69 F4: 0 moonbag ke bawah −30%)
+      lantaiSetelahTp1TanpaDataPct: z.number().default(12), // lantai sisa sesudah TP1 saat data belum cukup (= BEP+12% F4)
+      skorTahan: z.number().min(0).max(100).default(65), // jebol swing low ditahan bila skor ≥ ini (REACCUMULATION ke atas)
+      keluarDistribusiHanyaSaatRugi: z.boolean().default(true),
+      tp1Pct: z.number().min(1).default(43),
+      tp1Porsi: z.number().min(0.05).max(1).default(0.4),
+      timeStopMenit: z.number().int().min(1).default(240),
+      minNaikPct: z.number().default(10),
+      batasState: z.object({
+        dead: z.number().default(40), distribusi: z.number().default(55), recovery: z.number().default(65), reakumulasi: z.number().default(75), ekspansi: z.number().default(85),
+      }).default({ dead: 40, distribusi: 55, recovery: 65, reakumulasi: 75, ekspansi: 85 }),
+      catatVarian: z.array(z.string()).default([]), // varian lain yang state-nya ikut dicatat ke runner_state (tanpa aksi, tanpa Telegram), mis. ["F4"]
+    }).default({ aktif: false, ikutTraderBaru: false, jendelaPendekMenit: 5, jendelaPanjangMenit: 15, lihatMundurMenit: 20, minMenitData: 5, minMenitState: 4, halusMenit: 3, kedalamanSwingPct: 8, bufferSwingPct: 3, lantaiKerasPct: 50, lantaiTanpaDataPct: 35, lantaiSetelahTp1Pct: -30, lantaiSetelahTp1TanpaDataPct: 12, skorTahan: 65, keluarDistribusiHanyaSaatRugi: true, tp1Pct: 43, tp1Porsi: 0.4, timeStopMenit: 240, minNaikPct: 10, batasState: { dead: 40, distribusi: 55, recovery: 65, reakumulasi: 75, ekspansi: 85 }, catatVarian: [] }),
+  }).default({ aktif: true, chains: ["solana", "bsc", "base", "robinhood"], maksPosisiUji: 15, maksBukaPerTick: 3, maksPerVarian: 6, kucingAnjing: true, konvergensiWallet: true, alertFomo: true, alertFomoMinUsd: 500, alertFomoMcapMaksUsd: 3_000_000, alertFomoUmurMaksJam: 48, alertFomoTrailing: true, firstSignal: true, alertFomoBsc: true, alertFomoSolana: false, pajakMaksPct: 2, handleBlokir: ["rodotfun"], walletInsider: { robinhood: ["0x0d7e3aeb39fc341806d7fe46e4491e4575189d5b"] }, minBeliInsiderUsd: 50, afeng: { aktif: false, wallet: "0xbf004bff64725914ee36d03b87d6965b0ced4903", chain: "bsc", modalUsd: 2.5, minBeliUsd: 100, slPct: 20, timeStopMenit: 30, trailingMoonPct: 40, maksPosisi: 4, maksPerHari: 12, ikutKeluarSaatDiaJual: true, tp: [{ naikPct: 40, jualPorsi: 0.30 }, { naikPct: 100, jualPorsi: 0.4286 }, { naikPct: 200, jualPorsi: 0.50 }] }, perputaranBot: { aktif: true, varian: [], txPer100Holder: 20, volLiqPct: 50, jualDiUntungPct: 20, konsentrasiTop50Pct: 45, minWalletKonsentrasi: 150, menit: 3 }, alertFomoBscUmurMaksJam: 168, alertFomoBscMcapMaksUsd: 20_000_000, f4r: { aktif: false, ikutTraderBaru: false, jendelaPendekMenit: 5, jendelaPanjangMenit: 15, lihatMundurMenit: 20, minMenitData: 5, minMenitState: 4, halusMenit: 3, kedalamanSwingPct: 8, bufferSwingPct: 3, lantaiKerasPct: 50, lantaiTanpaDataPct: 35, lantaiSetelahTp1Pct: -30, lantaiSetelahTp1TanpaDataPct: 12, skorTahan: 65, keluarDistribusiHanyaSaatRugi: true, tp1Pct: 43, tp1Porsi: 0.4, timeStopMenit: 240, minNaikPct: 10, batasState: { dead: 40, distribusi: 55, recovery: 65, reakumulasi: 75, ekspansi: 85 }, catatVarian: [] } }),
   // KOL Fomo (arahan user 3 Sep 2026): wallet yang banyak diikuti di app Fomo, lewat
   // tape fomoscope.xyz (reseller independen; paket gratis per IP 30 req/menit).
   kolFomo: z.object({

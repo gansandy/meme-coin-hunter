@@ -107,6 +107,14 @@ async function main(): Promise<void> {
       const { mikroTick } = await import("./belajar/mikroPosisi.js");
       await mikroTick();
     }, { runImmediately: true });
+    // Runner Engine (10 Sep 2026): skor & state per menit untuk posisi F4R terbuka (+ uji.f4r.catatVarian) → runner_state,
+    // Telegram sinyal hanya saat state berubah. DB saja (mikro_token/token_snapshots/holder_snapshots), tanpa RPC.
+    registerJob("runner-state", () => 60_000, async () => {
+      const f = getConfig().uji.f4r;
+      if (!f.aktif && f.catatVarian.length === 0) return;
+      const { runnerStateTick } = await import("./runner/skor.js");
+      await runnerStateTick();
+    });
     registerJob("hood-forensik", () => getConfig().hoodIntel.intervalForensikMenit * 60_000, async () => {
       if (!getConfig().hoodIntel.aktif) return;
       const { sinkronForensikHood } = await import("./belajar/hoodIntel.js");
