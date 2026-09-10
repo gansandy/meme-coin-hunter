@@ -352,7 +352,7 @@ export async function rakitFakta(tokenId: number, jalur: "PENUH" | "HEMAT", opsi
           trader.traders
             .filter((t) => t.address)
             .map((t) => ({
-              chain: token!.chain, wallet: t.address, tokenId: token!.id, mcapUsd: token!.mcap_usd, avgCost: null,
+              chain: token!.chain, wallet: t.address, tokenId: token!.id, mcapUsd: token!.mcap_usd, avgCost: t.avgCost, // 10 Sep 2026: dulu null (bug wallet memory §6)
               profitUsd: t.profit, realizedUsd: t.realizedProfit, usdValue: t.usdValue, buyTx: t.buyTx, sellTx: t.sellTx,
               masihHold: t.masihHold, didebu: t.didebu, tags: t.tags, mencurigakan: t.mencurigakan, pegangSejak: t.pegangSejak,
             })),

@@ -771,10 +771,13 @@ export function saveHolderSnapshot(
   const tx = db.transaction(() => {
     for (const h of holders.slice(0, 20)) {
       if (!h.address) continue;
-      const pernah = seenBefore.get(tokenId, h.address) !== undefined;
-      insSnap.run(tokenId, now, h.address, h.usdValue);
-      if (!pernah) upsertWallet.run(chain, h.address, now, now, h.tag ?? null);
-      else touchWallet.run(now, chain, h.address);
+      // 10 Sep 2026 (wallet memory §6): alamat EVM dinormalkan (huruf kecil) supaya holder_snapshots/wallet_stats
+      // cocok dengan creditWallets & tabel wallet_token — sebelumnya campuran checksum/lowercase membuat kredit hilang.
+      const alamat = normalizeAddress(chain, h.address);
+      const pernah = seenBefore.get(tokenId, alamat) !== undefined;
+      insSnap.run(tokenId, now, alamat, h.usdValue);
+      if (!pernah) upsertWallet.run(chain, alamat, now, now, h.tag ?? null);
+      else touchWallet.run(now, chain, alamat);
     }
   });
   tx();
@@ -799,11 +802,17 @@ export function creditWallets(chain: string, addresses: string[], outcome: "win"
   if (addresses.length === 0) return;
   const db = getDb();
   const col = outcome === "win" ? "wins" : "rugs";
+  // 10 Sep 2026 (wallet memory §6): dulu UPDATE saja & case-sensitive → kredit wallet yang belum ada barisnya
+  // (atau alamatnya beda huruf besar/kecil) hilang senyap. Kini INSERT … ON CONFLICT + normalisasi alamat.
+  const now = Date.now();
   const stmt = db.prepare(
-    `UPDATE wallet_stats SET ${col} = ${col} + 1 WHERE chain = ? AND address = ?`,
+    `INSERT INTO wallet_stats (chain, address, tokens_seen, wins, rugs, first_seen, last_seen)
+     VALUES (?, ?, 1, ?, ?, ?, ?)
+     ON CONFLICT(chain, address) DO UPDATE SET ${col} = ${col} + 1, last_seen = excluded.last_seen`,
   );
   const tx = db.transaction(() => {
-    for (const a of addresses) stmt.run(chain, a);
+    const unik = new Set(addresses.filter(Boolean).map((a) => normalizeAddress(chain, a)));
+    for (const a of unik) stmt.run(chain, a, outcome === "win" ? 1 : 0, outcome === "rug" ? 1 : 0, now, now);
   });
   tx();
 }

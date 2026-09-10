@@ -228,6 +228,9 @@ export interface TraderStat {
   usdValue: number | null;
   profit: number | null;
   realizedProfit: number | null;
+  // 10 Sep 2026 (wallet memory §6): harga rata-rata beli GMGN (field mentah avg_cost — sama dengan yang dibaca
+  // cekToken.ts dari fetchTopTradersMentah). Sebelumnya tidak dipetakan → wallet_play.avg_cost selalu NULL.
+  avgCost: number | null;
   buyTx: number | null;
   sellTx: number | null;
   tag: string | null;
@@ -272,6 +275,7 @@ export async function fetchTopTraders(chain: Chain, address: string): Promise<To
       usdValue: num(t.usd_value),
       profit: num(t.profit),
       realizedProfit: num(t.realized_profit),
+      avgCost: num(t.avg_cost) ?? num(t.avg_bought_price),
       buyTx,
       sellTx: num(t.sell_tx_count_cur),
       tag: (t.wallet_tag_v2 as string) ?? null,
