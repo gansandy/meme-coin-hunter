@@ -30,8 +30,9 @@ export type NamaGerbang =
   | "struktur" // support, tangga, arah, anti-kejar
   | "perhatian" // narasi — HANYA konfirmasi
   | "persona" // syarat wajib gaya berburu yang dipilih
-  | "risikoImbalan" // skor ≥ ambang, rencana entry & ukuran posisi layak
-  | "dewanAi"; // beberapa model AI menilai independen (opsional)
+  | "risikoImbalan"; // skor ≥ ambang, rencana entry & ukuran posisi layak
+// "dewanAi" (beberapa model AI menilai independen) dibuang 10 Sep 2026 — jejak lama di tabel
+// keputusan masih memuat gerbang bernama itu; pembaca jejak jangan menganggapnya ada di URUTAN_GERBANG.
 
 export const URUTAN_GERBANG: NamaGerbang[] = [
   "syaratPasar",
@@ -43,11 +44,10 @@ export const URUTAN_GERBANG: NamaGerbang[] = [
   "perhatian",
   "persona",
   "risikoImbalan",
-  "dewanAi",
 ];
 
 // Bendera = penanda temuan (dulu tersebar sebagai RiskFlag & HolderFlag).
-// Dipakai untuk penalti skor lunak, dossier Dewan AI, dan tampilan.
+// Dipakai untuk penalti skor lunak dan tampilan.
 export type Bendera =
   // keamanan
   | "HONEYPOT"
@@ -105,10 +105,7 @@ export type Bendera =
   | "SINYAL_RUNNER" // skor runner sendiri (belajar/runner.ts) — semua chain
   | "TERLAMBAT" // "is it too late already?": harga ≥2,5× sejak sinyal pertama atau sinyal pertama >6 jam lalu (info, diukur)
   | "FORENSIK_HOOD_BURUK" // forensik HOOD: honeypot / duplikat sosial / dev serial parah (Robinhood)
-  | "DEWAN_TIDAK_SETUJU"; // Dewan AI menolak, tapi di lajur early hanya catatan
-
-// Kompatibilitas untuk modul yang dipindah utuh (Dewan AI memakai RiskFlag[])
-export type RiskFlag = Bendera;
+  | "DEWAN_TIDAK_SETUJU"; // warisan: Dewan AI (dibuang 10 Sep 2026) — masih ada di jejak keputusan lama, tidak dipasang lagi
 
 // Bukti angka yang ditunjukkan ke user — bukan kalimat, tapi nilai yang bisa dicek.
 export type Bukti = Record<string, string | number | boolean | null>;
@@ -127,8 +124,8 @@ export interface HasilGerbang {
   durasiMs?: number;
 }
 
-// Item checklist — bentuk lama dipertahankan supaya Telegram/Dewan AI yang dipindah
-// utuh tetap bisa membacanya. `ok: null` = data tidak tersedia.
+// Item checklist — bentuk lama dipertahankan supaya Telegram yang dipindah utuh
+// tetap bisa membacanya. `ok: null` = data tidak tersedia.
 export interface ChecklistItem {
   label: string;
   ok: boolean | null;

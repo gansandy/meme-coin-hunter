@@ -16,7 +16,6 @@ import type { ScoreResult } from "../keputusan/skor.js";
 import type { TradePlan } from "../dagang/strategi.js";
 import { logger } from "../util/logger.js";
 import { kvSet } from "../db/database.js";
-import { jadwalkanDewanLatar } from "../belajar/dewanLatar.js";
 import { bacaCallSmartMoney } from "../belajar/callSmartMoney.js";
 import { catatSinyal } from "../belajar/sinyal.js";
 
@@ -89,7 +88,6 @@ async function terapkanAktif(h: HasilPipa): Promise<boolean> {
   }
 
   const dist = j.gerbang.find((g) => g.nama === "distribusi");
-  const dewan = j.gerbang.find((g) => g.nama === "dewanAi");
   const aliran = j.gerbang.find((g) => g.nama === "aliran");
   const perhatian = j.gerbang.find((g) => g.nama === "perhatian");
   const struktur = j.gerbang.find((g) => g.nama === "struktur");
@@ -112,7 +110,6 @@ async function terapkanAktif(h: HasilPipa): Promise<boolean> {
   ].filter(Boolean).join("; ");
   const thesis = [
     `Skor ${j.skor}/100 (dasar ${j.faktaRingkas.dasarSkorPct as number}% bobot).`,
-    dewan && dewan.bukti.total != null ? `Dewan AI: ${dewan.bukti.setuju}/${dewan.bukti.total} setuju.` : "",
     h.fakta.narasi.cocok.length > 0 ? `Narasi: ${h.fakta.narasi.cocok.join(", ")}.` : "",
     dist ? `Holder: ${dist.alasan}.` : "",
     j.bendera.length > 0 ? `Bendera: ${j.bendera.join(", ")}.` : "",
@@ -153,10 +150,8 @@ async function terapkanAktif(h: HasilPipa): Promise<boolean> {
       logger.warn({ err: String(err) }, "proposalHandler gagal"),
     );
   }
-  // Dewan AI belakangan: bersidang SESUDAH proposal terkirim, dengan bahan narasi
-  if (cfg.dewanAi.aktif && !cfg.dewanAi.diJalurKeputusan) {
-    jadwalkanDewanLatar({ proposal, token: t, jejak: j, plan: h.plan });
-  }
+  // (10 Sep 2026) Sidang Dewan AI belakangan (belajar/dewanLatar.ts) dibuang — tidak ada lagi
+  // panggilan LLM setelah proposal terkirim. Catatan lama tersimpan di kv `dewan_proposal_<id>`.
   return true;
 }
 

@@ -21,7 +21,6 @@ import { gerbangPerhatian } from "./gerbang/perhatian.js";
 import { gerbangPersona } from "./gerbang/persona.js";
 import { gerbangRisikoImbalan } from "./gerbang/risikoImbalan.js";
 import type { TradePlan } from "../dagang/strategi.js";
-import { buildDossier, ringkasRencana, runDewanAi } from "../belajar/dewanAi.js";
 import { kegagalanBerturut } from "../db/keputusanRepo.js";
 import { logger } from "../util/logger.js";
 
@@ -31,7 +30,9 @@ import { logger } from "../util/logger.js";
 // Semua gerbang DIJALANKAN (murah, tanpa API — API hanya di perakit fakta),
 // supaya jejaknya lengkap walau sudah tertahan di gerbang awal: user bisa lihat
 // "gagal di syarat pasar, dan kalaupun lolos, distribusinya juga buruk".
-// Kecuali Dewan AI: hanya bila semua gerbang lain LOLOS (memakai API).
+// Tidak ada panggilan LLM di pipa. Gerbang "dewanAi" (beberapa model AI lewat NVIDIA NIM)
+// DIBUANG 10 Sep 2026: 0 suara nyata dari 57.985 keputusan 3 hari — sejak 3 Sep ia selalu
+// LOLOS otomatis ("bersidang belakangan") sehingga hasil gerbang lain tidak pernah berubah.
 //
 // Hasil akhir: TOLAK di mana pun → TOLAK (penahan = TOLAK pertama). Selain itu
 // gerbang pertama dalam urutan yang bukan LOLOS menentukan (TIDAK_TAHU / TAHAN).
@@ -44,7 +45,7 @@ export interface HasilPipa {
   plan: TradePlan | null;
 }
 
-const URUT: NamaGerbang[] = ["syaratPasar", "eksekusi", "keamanan", "distribusi", "aliran", "struktur", "perhatian", "persona", "risikoImbalan", "dewanAi"];
+const URUT: NamaGerbang[] = ["syaratPasar", "eksekusi", "keamanan", "distribusi", "aliran", "struktur", "perhatian", "persona", "risikoImbalan"];
 
 function tentukanHasil(gerbang: HasilGerbang[]): { hasil: Hasil; penahan: NamaGerbang | null } {
   const urut = [...gerbang].sort((a, b) => URUT.indexOf(a.nama) - URUT.indexOf(b.nama));
@@ -91,65 +92,6 @@ export async function jalankanPipa(
 
   const checklist: ChecklistItem[] = [...skor.checklist];
 
-  // Dewan AI — hanya bila semua gerbang lain LOLOS (memakai API)
-  const sementara = tentukanHasil(gerbang);
-  if (sementara.hasil === "LOLOS" && plan && !k.cfg.dewanAi.diJalurKeputusan) {
-    // Dewan AI belakangan (3 Sep 2026 sore): proposal dikirim dulu, Dewan bersidang
-    // sesudahnya sebagai pembaca narasi (mesin/penilaian.ts → belajar/dewanLatar.ts).
-    gerbang.push({ nama: "dewanAi", hasil: "LOLOS", alasan: k.cfg.dewanAi.aktif ? "Dewan AI bersidang belakangan sebagai pembaca narasi — tidak menunda, tidak memveto" : "Dewan AI nonaktif", bukti: { latar: true }, bendera: [], faktaHilang: [], durasiMs: 0 });
-  } else if (sementara.hasil === "LOLOS" && plan) {
-    const t0 = Date.now();
-    const dewan = await runDewanAi(
-      buildDossier({
-        token: f.token,
-        skor: skor.score,
-        dasarSkorPct: skor.bobotTerpakaiPct,
-        checklist,
-        bendera: benderaSemua,
-        lajur: k.lajur,
-        umurMenit: f.umurMenit ?? null,
-        gerbang: gerbang.map((g) => ({ nama: g.nama, hasil: g.hasil, alasan: g.alasan })),
-        rencana: ringkasRencana(plan),
-      }),
-      { subjek: `$${f.token.symbol ?? "?"} (${f.token.chain}) — skor ${skor.score}/100${k.lajur === "EARLY" ? " ⚡early" : ""}` },
-    );
-    if (dewan) {
-      for (const v of dewan.votes) {
-        checklist.push({
-          label: `🤖 ${v.model.split("/")[1] ?? v.model}`,
-          ok: v.keputusan === "SETUJU" ? true : v.keputusan === "TOLAK" ? false : null,
-          detail: `${v.keputusan}${v.keyakinan !== null ? ` (${v.keyakinan}%)` : ""} — ${v.alasan}`,
-        });
-      }
-      const bukti = { setuju: dewan.setuju, total: dewan.total, butuh: k.cfg.dewanAi.minSetuju, dewanMati: dewan.dewanMati, modelError: dewan.votes.length - dewan.total };
-      // Lajur EARLY tanpa veto (keputusan user 3 Sep 2026): suara tetap dicatat,
-      // bendera DEWAN_TIDAK_SETUJU dipasang bila dewan menolak — untuk diukur.
-      const hanyaCatatan = k.lajur === "EARLY" && !k.cfg.dewanAi.vetoLajurEarly;
-      if (hanyaCatatan) {
-        const setuju = !dewan.dewanMati && !dewan.kurangSuara && dewan.lolos;
-        gerbang.push({
-          nama: "dewanAi",
-          hasil: "LOLOS",
-          alasan: `Dewan AI ${dewan.setuju}/${dewan.total} setuju — hanya catatan di lajur early, tidak memveto${setuju ? "" : " (dewan tidak setuju / tidak cukup suara)"}`,
-          bukti: { ...bukti, hanyaCatatan: true },
-          bendera: setuju ? [] : ["DEWAN_TIDAK_SETUJU"],
-          faktaHilang: [],
-          durasiMs: Date.now() - t0,
-        });
-      } else if (dewan.dewanMati) {
-        gerbang.push({ nama: "dewanAi", hasil: k.cfg.dewanAi.lolosSaatDewanMati ? "LOLOS" : "TIDAK_TAHU", alasan: "Semua model AI error — " + (k.cfg.dewanAi.lolosSaatDewanMati ? "diloloskan sesuai setelan" : "sinyal ditahan, dicoba lagi"), bukti, bendera: [], faktaHilang: ["jawaban Dewan AI"], durasiMs: Date.now() - t0 });
-      } else if (dewan.kurangSuara) {
-        gerbang.push({ nama: "dewanAi", hasil: "TIDAK_TAHU", alasan: `Hanya ${dewan.total} dari ${dewan.votes.length} model menjawab — satu suara bukan keputusan dewan, dicoba lagi`, bukti, bendera: [], faktaHilang: ["jawaban Dewan AI"], durasiMs: Date.now() - t0 });
-      } else if (!dewan.lolos) {
-        gerbang.push({ nama: "dewanAi", hasil: "TAHAN", alasan: `Dewan AI hanya ${dewan.setuju}/${dewan.total} setuju (butuh ${k.cfg.dewanAi.minSetuju})`, bukti, bendera: [], faktaHilang: [], durasiMs: Date.now() - t0 });
-      } else {
-        gerbang.push({ nama: "dewanAi", hasil: "LOLOS", alasan: `Dewan AI ${dewan.setuju}/${dewan.total} setuju`, bukti, bendera: [], faktaHilang: [], durasiMs: Date.now() - t0 });
-      }
-    } else {
-      gerbang.push({ nama: "dewanAi", hasil: "LOLOS", alasan: "Dewan AI nonaktif", bukti: {}, bendera: [], faktaHilang: [], durasiMs: 0 });
-    }
-  }
-
   const akhir = tentukanHasil(gerbang);
   if (akhir.hasil !== "LOLOS") plan = null;
 
@@ -157,9 +99,8 @@ export async function jalankanPipa(
   if (akhir.hasil === "TIDAK_TAHU") cobaLagiPada = jadwalCobaLagi(k.gagalBerturut);
   else if (akhir.hasil === "TAHAN") cobaLagiPada = Date.now() + 5 * 60_000;
 
-  // Ringkasan gerbang ke checklist (untuk Telegram/dossier lama yang membaca checklist)
+  // Ringkasan gerbang ke checklist (untuk Telegram yang membaca checklist)
   for (const g of gerbang) {
-    if (g.nama === "dewanAi") continue;
     checklist.unshift({ label: `🚪 ${g.nama}`, ok: g.hasil === "LOLOS" ? true : g.hasil === "TIDAK_TAHU" ? null : false, detail: g.alasan });
   }
 
