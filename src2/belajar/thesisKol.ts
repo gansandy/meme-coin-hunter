@@ -54,6 +54,9 @@ export interface EfekThesis {
 const RE_CA = /^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/;
 const RE_THESIS = /posted a thesis on|updated their thesis on/i;
 const JENDELA_KONFLUENSI_MS = 2 * 3600e3;
+// Tautan GMGN + CA polos di tiap kartu (permintaan user 10 Sep malam: "jangan cuma nama token") — bisa dibuka dari HP.
+const tautanGmgn = (chain: string | null | undefined, ca: string) => `https://gmgn.ai/${({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" } as Record<string, string>)[chain ?? ""] ?? chain ?? "bsc"}/token/${ca}`;
+const ekorCa = (chain: string | null | undefined, ca: string) => `\n📋 CA: ${ca}\n🔗 GMGN: ${tautanGmgn(chain, ca)}`;
 const JENDELA_JAM = 24;
 const BATAS_DM_PER_TICK = 500;
 const KV_KURSOR_DM = "thesis_kursor_dm";
@@ -274,7 +277,7 @@ export async function prosesAlertBaru(db: Database.Database, param: ParamConvict
         `🔥 CONVICTION ${a.handle} beli ke-${h.keN} $${a.symbol ?? tok?.symbol ?? "?"} (${a.chain ?? tok?.chain ?? "?"}) · ${h.alasan}` +
         ` · total ${usd(h.usdTotal)} sejak MC ${usd(h.mcapPertama)} → kini ${usd(a.mcap_usd)}` +
         ` · thesis: ${h.thesis ? `'${potong(h.thesis.teks.replace(/\s+/g, " "), 160)}' (${h.thesis.jenis}, ${Math.round((a.pada - h.thesis.pada) / 3600e3)} jam lalu)` : "—"}` +
-        ` · trader lain 24 jam: ${lain} · wallet: ${skorWallet === null ? "?" : skorWallet}\n\`${ca}\``;
+        ` · trader lain 24 jam: ${lain} · wallet: ${skorWallet === null ? "?" : skorWallet}` + ekorCa(a.chain ?? tok?.chain, ca);
       if (kirimSinyal) efek.kirimSinyal(kartu);
       if (tok) efek.catat({ tokenId: tok.id, sumber: "conviction", kekuatan: h.keN, detail: `${a.handle} beli ke-${h.keN}, ${h.alasan}, total ${usd(h.usdTotal)}, MC ${usd(h.mcapPertama)}→${usd(a.mcap_usd)}, trader lain ${lain}` });
       conviction++;
@@ -313,7 +316,7 @@ export function cekKonfluensiAlpha(db: Database.Database, efek: EfekThesis, kini
     const menit = Math.max(1, Math.round((g.terakhir - g.pertama) / 60e3));
     const baris = callers.map((c) => `${c.caller}${c.chat ? "@" + c.chat : ""}${c.nPost > 1 ? ` ×${c.nPost}` : ""}${c.hit_rate !== null && (c.n_dinilai ?? 0) >= 3 ? ` (hit ${(c.hit_rate * 100).toFixed(0)}% dari ${c.n_dinilai})` : ""}`);
     kvSimpan(db, kunci, String(kini)); kvSimpan(db, kunci + "_n", String(g.n));
-    efek.kirimUmum(`🧲 KONFLUENSI ALPHA $${tok?.symbol ?? "?"} (${chain ?? tok?.chain ?? "?"}): ${g.n} caller grup alpha dalam ${menit} mnt${narasi ? ` · "${potong(narasi, 140)}"` : ""}\n${baris.join("\n")}\n\`${ca}\``);
+    efek.kirimUmum(`🧲 KONFLUENSI ALPHA $${tok?.symbol ?? "?"} (${chain ?? tok?.chain ?? "?"}): ${g.n} caller grup alpha dalam ${menit} mnt${narasi ? ` · "${potong(narasi, 140)}"` : ""}\n${baris.join("\n")}` + ekorCa(chain ?? tok?.chain, ca));
     if (tok) efek.catat({ tokenId: tok.id, sumber: "alpha-konfluensi", kekuatan: g.n, detail: `${g.n} caller alpha dalam ${menit} mnt: ${callers.map((c) => c.caller).join(", ")}` });
     dikirim++;
   }
