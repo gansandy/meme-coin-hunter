@@ -24,6 +24,10 @@ const HOST_LIMITS: Record<string, { capacity: number; refillPerSec: number }> = 
   // dialihkan ke kunci itu → 2 permintaan/detik (bobot terburuk top_traders 5 → 10/detik, separuh
   // jatah; sisanya untuk order live). Sebelumnya 0,35/dtk di paket gratis (bobot 5/detik).
   "openapi.gmgn.ai": { capacity: 3, refillPerSec: 2 },
+  // Sumber China (10 Sep 2026): situs perorangan di balik Cloudflare/Caddy, tanpa rate limit tertulis —
+  // kolektor pasif hanya 2–3 GET per 10 menit; batas ketat supaya tidak pernah membebani.
+  "985monitor.xyz": { capacity: 1, refillPerSec: 0.1 },
+  "rhtrenches.com": { capacity: 1, refillPerSec: 0.1 },
   default: { capacity: 2, refillPerSec: 0.5 },
 };
 

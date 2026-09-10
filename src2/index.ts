@@ -129,6 +129,13 @@ async function main(): Promise<void> {
       const { pembacaAlphaTick } = await import("./belajar/pembacaAlpha.js");
       await pembacaAlphaTick();
     });
+    // Kolektor PASIF sumber China (10 Sep 2026, docs/SUMBER-CHINA.md): leaderboard + feed fomo.family via 985monitor,
+    // trader beralamat via rhtrenches → tabel sumber_china. Mati default; tidak memicu posisi.
+    registerJob("sumber-china", () => getConfig().sumberChina.intervalMenit * 60_000, async () => {
+      if (!getConfig().sumberChina.aktif) return;
+      const { sumberChinaTick } = await import("./collectors/monitor985.js");
+      await sumberChinaTick();
+    });
     registerJob("hood-forensik", () => getConfig().hoodIntel.intervalForensikMenit * 60_000, async () => {
       if (!getConfig().hoodIntel.aktif) return;
       const { sinkronForensikHood } = await import("./belajar/hoodIntel.js");
