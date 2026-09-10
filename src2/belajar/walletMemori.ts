@@ -602,7 +602,9 @@ export interface KomponenEdge {
  * skor_edge 0–100 (rencana §6): dasar = 60 × hit_runner_susut + 20 × clamp(log2(1 + roi_median) / 2, 0, 1)
  * (roi_median adalah rasio hasil; +1 → kelipatan, jadi roi_median +300 % = 2×/2 = 1 → penuh) + 10 bila masuk early
  * (median menit ≤ batas chain) atau mcap masuk kecil (median ≤ $300 rb) + 10 exit bertahap (5 bila tahan);
- * × 0,6 bila konsentrasi_untung ≥ 0,7 ("menang sekali"); × 0,4 spray > 10 token/hari, × 0,7 bila 5–10;
+ * × 0,6 bila konsentrasi_untung ≥ 0,7 ("menang sekali"); spray (× 0,4 bila > 10 token/hari, × 0,7 bila 5–10) HANYA
+ * bila hasilnya terbukti jelek: n_dinilai ≥ 5 dan hit_runner_susut < 0,2 (10 Sep 2026: KOL produktif seperti frankdegods
+ * membeli belasan token/hari; banyak beli bukan dosa bila hit rate-nya baik — yang dihukum adalah spray-and-pray);
  * n_dinilai < 5 → maksimum 45.
  */
 export function hitungSkorEdge(p: { nDinilai: number; hitRunnerSusut: number; roiMedian: number | null; entryMenitMedian: number | null; entryMcapMedian: number | null; exitStyle: string | null; konsentrasiUntung: number | null; sprayIndex: number }, batasEarlyMenit: number): KomponenEdge {
@@ -611,7 +613,8 @@ export function hitungSkorEdge(p: { nDinilai: number; hitRunnerSusut: number; ro
   const bonusExit = p.exitStyle === "bertahap" ? 10 : p.exitStyle === "tahan" ? 5 : 0;
   const dasar = 60 * p.hitRunnerSusut + 20 * roiBagian + bonusEarly + bonusExit;
   const faktorKonsentrasi = p.konsentrasiUntung !== null && p.konsentrasiUntung >= 0.7 ? 0.6 : 1;
-  const faktorSpray = p.sprayIndex > 10 ? 0.4 : p.sprayIndex >= 5 ? 0.7 : 1;
+  const sprayTerbuktiJelek = p.nDinilai >= 5 && p.hitRunnerSusut < 0.2;
+  const faktorSpray = !sprayTerbuktiJelek ? 1 : p.sprayIndex > 10 ? 0.4 : p.sprayIndex >= 5 ? 0.7 : 1;
   let skor = dasar * faktorKonsentrasi * faktorSpray;
   const pagu = p.nDinilai < 5 ? 45 : null;
   if (pagu !== null) skor = Math.min(skor, pagu);
@@ -644,7 +647,8 @@ export function hitungProfil(m: MasukanProfil, param: ParamWm = PARAM_WM_DEFAULT
   const batasEarly = param.batasEarlyMenit[m.chain] ?? 60;
   const edge = hitungSkorEdge({ nDinilai, hitRunnerSusut, roiMedian, entryMenitMedian, entryMcapMedian, exitStyle, konsentrasiUntung: konsentrasi, sprayIndex }, batasEarly);
   const tagMayoritasBuruk = m.tagBuruk !== null && m.tagBuruk.total >= 2 && m.tagBuruk.n * 2 > m.tagBuruk.total;
-  const alasanX = m.diblokir ? "walletBlokir" : sprayIndex > 10 ? `spray ${sprayIndex.toFixed(1)}/hari` : tagMayoritasBuruk ? `tag GMGN sniper/bundler/sandwich ${m.tagBuruk!.n}/${m.tagBuruk!.total}` : null;
+  // spray saja tidak lagi membuat X (10 Sep 2026): X = diblokir atau tag GMGN buruk mayoritas; spray hanya dicatat
+  const alasanX = m.diblokir ? "walletBlokir" : tagMayoritasBuruk ? `tag GMGN sniper/bundler/sandwich ${m.tagBuruk!.n}/${m.tagBuruk!.total}` : null;
   const tier: Profil["tier"] = alasanX ? "X" : edge.skor >= 70 && nDinilai >= 8 ? "A" : edge.skor >= 50 ? "B" : "C";
   const sumber: Record<string, number> = {};
   for (const r of m.rows) if (r.sumber) sumber[r.sumber] = (sumber[r.sumber] ?? 0) + 1;
@@ -655,7 +659,7 @@ export function hitungProfil(m: MasukanProfil, param: ParamWm = PARAM_WM_DEFAULT
     edge.bonusEarly ? "early/mcap kecil +10" : null,
     edge.bonusExit ? `${exitStyle} +${edge.bonusExit}` : null,
     edge.faktorKonsentrasi < 1 ? `menang sekali ×0,6 (${(konsentrasi! * 100).toFixed(0)}%)` : null,
-    edge.faktorSpray < 1 ? `spray ×${edge.faktorSpray}` : null,
+    edge.faktorSpray < 1 ? `spray ${sprayIndex.toFixed(1)}/hari ×${edge.faktorSpray}` : sprayIndex >= 5 ? `spray ${sprayIndex.toFixed(1)}/hari (${nDinilai < 5 ? "belum dinilai" : "hasil baik"}, tanpa penalti)` : null,
     edge.pagu !== null ? `n<5 pagu ${edge.pagu}` : null,
   ].filter(Boolean).join("; ");
   return {

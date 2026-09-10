@@ -4,7 +4,7 @@
 // Yang diuji: (1) runner terdeteksi dari rh_tape + snapshot (lari24 ≥ 3×, menang, roi realisasi VWAP jual);
 // (2) prioritas sumber: rh_tape mengalahkan fomo_tx & mikro untuk wallet+token yang sama (masuk_ts/harga/n_beli dari rh_tape);
 // (3) identitas @handle vs wallet: kol_alert tanpa wallet digabung ke alamat lewat fomo_wallet dipercaya (fomoscan) dan lewat
-//     rh_tape.handle (gabungIdentitas) — tidak ada baris "@alpha"/"@beta" tersisa; (4) spray > 10 token/hari → tier X;
+//     rh_tape.handle (gabungIdentitas) — tidak ada baris "@alpha"/"@beta" tersisa; (4) spray > 10 token/hari + hasil jelek → ×0,4, tier C;
 // (5) "menang sekali" (konsentrasi untung ≥ 0,7) → skor × 0,6; (6) n_dinilai < 5 → pagu 45; (7) alamat EVM dinormalkan;
 // (8) hitungKualitasWallet murni: tier A menaikkan skor, tier X memberi penalti, data kurang → skor null.
 import fs from "node:fs";
@@ -77,7 +77,7 @@ insKa.run(t0 + 5 * M, "Alpha", "beli", "LOSE", "0x000000000000000000000000000000
 // "Beta" hanya ada di kol_alert (→ @beta), lalu rh_tape memberi wallet Beta → gabungIdentitas memindahkannya
 const BETA = "0x00000000000000000000000000000000000000bb";
 insKa.run(t0 + 2 * M, "Beta", "beli", "RUN", "0x00000000000000000000000000000000000000a1", 900, 1.0, 100_000, 7);
-// ---- (4) spray: wallet SPRAY beli 80 token berbeda dalam 3 hari (mikro), semuanya datar → tier X
+// ---- (4) spray: wallet SPRAY beli 80 token berbeda dalam 3 hari (mikro), semuanya datar → penalti ×0,4, tier C (bukan X)
 const SPRAY = "0x00000000000000000000000000000000000000cc";
 const insMw = db.prepare("INSERT INTO mikro_wallet (token_id, wallet, n_beli, usd_beli, n_jual, usd_jual, first_ts, last_ts) VALUES (?, ?, 1, 50, 0, 0, ?, ?)");
 for (let i = 0; i < 80; i++) {
@@ -134,7 +134,7 @@ cek("profil ALPHA ada, handle Alpha", !!pA && pA.handle === "Alpha");
 cek("profil ALPHA: n_token 4, n_dinilai 4, n_runner 1, n_menang 2", pA?.n_token === 4 && pA?.n_dinilai === 4 && pA?.n_runner === 1 && pA?.n_menang === 2, JSON.stringify({ t: pA?.n_token, d: pA?.n_dinilai, r: pA?.n_runner, m: pA?.n_menang }));
 cek("profil ALPHA: exit_style bertahap, tier C (n<5 → pagu 45)", pA?.exit_style === "bertahap" && pA?.tier === "C" && (pA?.skor_edge ?? 99) <= 45, `exit=${pA?.exit_style} tier=${pA?.tier} skor=${pA?.skor_edge}`);
 const pS = profilWallet("bsc", SPRAY, db)!;
-cek("(4) spray 80 token/3 hari → spray_index > 10 → tier X", pS?.tier === "X" && (pS?.spray_index ?? 0) > 10, `tier=${pS?.tier} spray=${pS?.spray_index}`);
+cek("(4) spray 80 token/3 hari, semua datar → spray_index > 10, penalti ×0.4, tier C (bukan X)", pS?.tier === "C" && (pS?.spray_index ?? 0) > 10 && String(pS?.catatan).includes("×0.4"), `tier=${pS?.tier} spray=${pS?.spray_index} catatan=${pS?.catatan}`);
 const pO = profilWallet("bsc", ONCE, db)!;
 cek("(5) menang sekali: konsentrasi_untung ≥ 0,7 dan catatan ×0,6", (pO?.konsentrasi_untung ?? 0) >= 0.7 && String(pO?.catatan).includes("×0,6"), `konsentrasi=${pO?.konsentrasi_untung} catatan=${pO?.catatan}`);
 {
@@ -142,7 +142,11 @@ cek("(5) menang sekali: konsentrasi_untung ≥ 0,7 dan catatan ×0,6", (pO?.kons
   const dengan = hitungSkorEdge({ nDinilai: 6, hitRunnerSusut: 2 / 10, roiMedian: 0.05, entryMenitMedian: 10, entryMcapMedian: 100_000, exitStyle: null, konsentrasiUntung: 0.9, sprayIndex: 0 }, 60);
   cek("(5) hitungSkorEdge: konsentrasi ≥0,7 = 0,6 × skor tanpa konsentrasi", Math.abs(dengan.skor - Math.round(tanpa.skor * 0.6 * 10) / 10) < 0.11, `${tanpa.skor} → ${dengan.skor}`);
   const spray7 = hitungSkorEdge({ nDinilai: 6, hitRunnerSusut: 0.5, roiMedian: 1, entryMenitMedian: 10, entryMcapMedian: 100_000, exitStyle: "bertahap", konsentrasiUntung: 0.3, sprayIndex: 7 }, 60);
-  cek("(4) hitungSkorEdge: spray 5–10 → ×0,7 (dasar 60×0,5+20×0,5+10+10=60 → 42)", Math.abs(spray7.skor - 42) < 0.11, `skor=${spray7.skor}`);
+  cek("(4) hitungSkorEdge: spray 5–10 dengan hasil baik (susut 0,5) → TANPA penalti (60)", Math.abs(spray7.skor - 60) < 0.11, `skor=${spray7.skor}`);
+  const spray7jelek = hitungSkorEdge({ nDinilai: 6, hitRunnerSusut: 0.1, roiMedian: 1, entryMenitMedian: 10, entryMcapMedian: 100_000, exitStyle: "bertahap", konsentrasiUntung: 0.3, sprayIndex: 7 }, 60);
+  cek("(4) hitungSkorEdge: spray 5–10 dengan hasil jelek (susut 0,1) → ×0,7 (60×0,1+10+10+10=36 → 25,2)", Math.abs(spray7jelek.skor - 25.2) < 0.11, `skor=${spray7jelek.skor}`);
+  const sprayBelum = hitungSkorEdge({ nDinilai: 2, hitRunnerSusut: 1 / 6, roiMedian: null, entryMenitMedian: 10, entryMcapMedian: 100_000, exitStyle: null, konsentrasiUntung: null, sprayIndex: 14 }, 60);
+  cek("(4) hitungSkorEdge: spray 14/hari tapi n_dinilai < 5 → belum dihukum (faktor 1)", sprayBelum.faktorSpray === 1, `faktor=${sprayBelum.faktorSpray}`);
 }
 const pF = profilWallet("bsc", FEW, db)!;
 cek("(6) 2/2 runner tapi n_dinilai < 5 → skor ≤ 45, tier C", pF?.tier === "C" && (pF?.skor_edge ?? 99) <= 45 && pF?.n_runner === 2, `tier=${pF?.tier} skor=${pF?.skor_edge}`);
