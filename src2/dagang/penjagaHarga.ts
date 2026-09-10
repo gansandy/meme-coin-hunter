@@ -98,12 +98,20 @@ async function desimal(chain: string, alamat: string): Promise<number> {
   return d;
 }
 
+// Quote token pool V4 di-cache kv mikro_quote_<chain>_<token> 24 jam (10 Sep 2026, watchlist mikro: puluhan token
+// per menit tidak boleh masing-masing memukul DexScreener; quote sebuah pool tidak pernah berubah).
+const CACHE_QUOTE_MS = 24 * 3600e3;
 async function quoteDexScreener(chain: string, token: string, pairId: string): Promise<string | null> {
+  const kunci = `mikro_quote_${chain}_${token.toLowerCase()}`;
+  const c = kvGetJson<{ quote?: string; pair?: string; pada?: number } | null>(kunci, null);
+  if (c && c.quote && c.pair === pairId.toLowerCase() && Date.now() - Number(c.pada ?? 0) < CACHE_QUOTE_MS) return c.quote;
   try {
     const res = await fetch(`https://api.dexscreener.com/tokens/v1/${chain}/${token}`, { signal: AbortSignal.timeout(4000) });
     const pairs = (await res.json()) as Array<{ pairAddress?: string; quoteToken?: { address?: string } }>;
     const p = pairs.find((x) => String(x.pairAddress).toLowerCase() === pairId.toLowerCase()) ?? pairs[0];
-    return p?.quoteToken?.address ? p.quoteToken.address.toLowerCase() : null;
+    const quote = p?.quoteToken?.address ? p.quoteToken.address.toLowerCase() : null;
+    if (quote) kvSetJson(kunci, { quote, pair: pairId.toLowerCase(), pada: Date.now() });
+    return quote;
   } catch {
     return null;
   }

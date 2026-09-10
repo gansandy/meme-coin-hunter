@@ -28,28 +28,33 @@ function tandaiRug(id: number, alasan: string): void {
 
 // TOKEN PANAS: snapshot tiap menit (user 4 Sep 2026: kepadatan data ala HOOD) untuk token
 // yang sedang runner (kv runner_<id> ≥ 40 dalam 30 mnt), dipegang posisi terbuka, atau ada di
-// antrean call. Satu panggilan batch DexScreener per chain (≤30 alamat) — hemat jatah.
+// antrean call. Panggilan batch DexScreener per chain — 10 Sep 2026 (watchlist mikro, rencana §1.5):
+// kv runner_<id> kini ditulis job runner-watchlist untuk semua anggota watchlist, jadi daftar per chain
+// tidak lagi DIPOTONG 30 tetapi dipecah CHUNK 30 alamat per panggilan (fetchPairsForTokens); batas total
+// cfg.runnerWatch.maksSnapshotPanas. Urutan: posisi terbuka → runner_ (skor tertinggi dulu) → call.
 export async function refreshPanasTick(): Promise<void> {
   if (isPaused()) return;
   const db = getDb();
   const sejak = Date.now() - 30 * 60e3;
   const ids = new Set<number>();
-  for (const r of db.prepare("SELECT key, value FROM kv WHERE key LIKE 'runner_%' AND key NOT LIKE 'runner_alert_%' AND key NOT LIKE 'runner_terbukti_%'").all() as Array<{ key: string; value: string }>) {
-    try { const j = JSON.parse(r.value) as { pada: number; skor: number }; if (j.pada >= sejak && j.skor >= 40) ids.add(Number(r.key.slice(7))); } catch { /* abaikan */ }
-  }
   for (const p of db.prepare("SELECT token_id FROM positions WHERE status = 'OPEN'").all() as Array<{ token_id: number }>) ids.add(p.token_id);
+  const runner: Array<{ id: number; skor: number }> = [];
+  for (const r of db.prepare("SELECT key, value FROM kv WHERE key LIKE 'runner_%' AND key NOT LIKE 'runner_alert_%' AND key NOT LIKE 'runner_terbukti_%'").all() as Array<{ key: string; value: string }>) {
+    try { const j = JSON.parse(r.value) as { pada: number; skor: number }; const id = Number(r.key.slice(7)); if (Number.isFinite(id) && j.pada >= sejak && j.skor >= 40) runner.push({ id, skor: j.skor }); } catch { /* abaikan */ }
+  }
+  for (const r of runner.sort((a, b) => b.skor - a.skor)) ids.add(r.id);
   for (const r of db.prepare("SELECT key FROM kv WHERE key LIKE 'call_smart_%'").all() as Array<{ key: string }>) ids.add(Number(r.key.slice(11)));
   const byChain = new Map<Chain, string[]>();
-  for (const id of [...ids].slice(0, 120)) {
+  for (const id of [...ids].slice(0, getConfig().runnerWatch.maksSnapshotPanas)) {
     const t = getTokenById(id);
     if (!t || t.status === "RUGGED") continue;
     const arr = byChain.get(t.chain as Chain) ?? [];
-    if (arr.length < 30) arr.push(t.address);
+    arr.push(t.address);
     byChain.set(t.chain as Chain, arr);
   }
   let n = 0;
   for (const [chain, addrs] of byChain) {
-    const fresh = await fetchPairsForTokens(chain, addrs);
+    const fresh = await fetchPairsForTokens(chain, addrs); // chunk 30 alamat per panggilan di dalamnya
     for (const f of fresh) {
       const row = upsertToken(f);
       insertSnapshot(row.id, {
