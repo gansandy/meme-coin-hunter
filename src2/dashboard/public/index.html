@@ -347,6 +347,11 @@ const jam = (ts) => ts ? new Date(ts).toLocaleTimeString("id-ID", { hour: "2-dig
 const NAMA_GERBANG = { syaratPasar: "Syarat pasar", eksekusi: "Eksekusi (biaya)", keamanan: "Keamanan", distribusi: "Distribusi holder", aliran: "Aliran volume", struktur: "Struktur chart", perhatian: "Perhatian (narasi)", persona: "Persona", risikoImbalan: "Risiko / imbalan" };
 const HASIL_ID = { LOLOS: "LOLOS", TAHAN: "TAHAN", TOLAK: "TOLAK", TIDAK_TAHU: "TIDAK TAHU" };
 const BENDERA_BAIK = /^(ADA_|TRADER_CONVICTION|HOLDER_TAHAN_LAMA|WALLET_PANTAUAN)/;
+// Baris detail yang terbuka menandai dirinya dengan class "rinci-buka"; polling 30 dtk melewati tabel itu
+// (10 Sep 2026: user membuka detail $MIDORI lalu tertutup sendiri saat tabel dibangun ulang).
+const adaRinciBuka = (idTabel) => !!document.querySelector("#" + idTabel + " tr.rinci-buka");
+const barisRinci = (kolom, isi) => el("tr", { class: "rinci-buka" }, el("td", { colspan: kolom, style: "white-space:normal;text-align:left" },
+  el("div", { class: "muted", style: "font-size:11px;margin-bottom:6px" }, "⏸ pembaruan otomatis tabel ini dijeda selama baris terbuka — klik baris lagi untuk menutup"), isi));
 const gmgnUrl = (chain, a) => "https://gmgn.ai/" + ({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" }[chain] ?? chain) + "/token/" + a;
 
 // ---------- navigasi ----------
@@ -788,6 +793,7 @@ async function muatMikro() {
     kartu("Sedang dipegang", tok.filter((x) => x.posisiTerbuka).length, "posisi paper terbuka"),
     kartu("Baris terakhir", terakhir ? laluKapan(terakhir) : "—", "kalau > 3 mnt, pengumpul macet", terakhir && Date.now() - terakhir > 3 * 60000 ? "var(--tolak)" : null),
   );
+  if (adaRinciBuka("mikroDaftar")) return;
   const d = bersih($("#mikroDaftar"));
   if (!tok.length) { d.append(el("div", { class: "kosong-teks" }, "Belum ada data mikro dalam 6 jam.")); return; }
   const t = el("table", { class: "ringkas" });
@@ -807,7 +813,7 @@ async function muatMikro() {
     tr.onclick = async () => {
       if (rinci) { rinci.remove(); rinci = null; return; }
       const det = await api("mikro/" + x.tokenId);
-      rinci = el("tr", null, el("td", { colspan: 12, style: "white-space:normal;text-align:left" }, rincianMikro(det)));
+      rinci = barisRinci(12, rincianMikro(det));
       tr.after(rinci);
     };
     t.append(tr);
@@ -1144,6 +1150,7 @@ async function muatRunner() {
   g.append(kartu("Per tier", Object.entries(r.ringkas.perTier ?? {}).sort().map(([t, n]) => "T" + t + " " + n).join(" · ") || "—", "T0 posisi · T1 sinyal kuat · T2 pullback · T3 pemicu · T4 prasaring"));
   const fr = bersih($("#filterRunner"));
   for (const h of ["SEMUA", ...STATE_URUT]) { const b = el("button", { class: "cip" + (filterRunner === h ? " aktif" : "") }, h === "SEMUA" ? "Semua" : h); b.onclick = () => { filterRunner = h; muatRunner(); }; fr.append(b); }
+  if (!adaRinciBuka("runnerDaftar")) {
   const d = bersih($("#runnerDaftar"));
   const rows = (r.token ?? []).filter((x) => filterRunner === "SEMUA" || x.state === filterRunner);
   if (!rows.length) d.append(el("div", { class: "kosong-teks" }, r.ringkas.total ? "Tidak ada token di state ini." : "Watchlist kosong — job runner-watchlist (5 mnt) belum mengisi mikro_watch, atau runnerWatch.pindai mati. Bisa tambah manual lewat tab Cek CA → 📡 Pantau 15 menit."));
@@ -1166,14 +1173,16 @@ async function muatRunner() {
       let rinci = null;
       tr.onclick = async () => {
         if (rinci) { rinci.remove(); rinci = null; return; }
-        rinci = el("tr", null, el("td", { colspan: 15, style: "white-space:normal;text-align:left" }, el("div", { class: "kosong-teks" }, "⏳ memuat detail…")));
+        rinci = barisRinci(15, el("div", { class: "kosong-teks" }, "⏳ memuat detail…"));
         tr.after(rinci);
-        try { const det = await api("runner/kandidat/" + x.tokenId); bersih(rinci.firstChild).append(rincianRunner(det)); }
-        catch (e) { bersih(rinci.firstChild).append(el("div", { class: "kosong-teks" }, "gagal memuat detail: " + (e && e.message ? e.message : e))); }
+        const isi = rinci.firstChild;
+        try { const det = await api("runner/kandidat/" + x.tokenId); bersih(isi).append(rincianRunner(det)); }
+        catch (e) { bersih(isi).append(el("div", { class: "kosong-teks" }, "gagal memuat detail: " + (e && e.message ? e.message : e))); }
       };
       t.append(tr);
     }
     d.append(t);
+  }
   }
   const kd = bersih($("#runnerKandidatDaftar"));
   const kand = r.kandidatTerbaru ?? [];
@@ -1317,7 +1326,8 @@ async function muatUtama() {
   g.append(kartu("Alert KOL 2 jam", u.alert.n, u.alert.nInti + " beli trader inti"));
   g.append(kartu("Conviction / konfluensi 24 jam", u.sinyal.filter((s) => s.sumber !== "runner-watch:SETUP").length, (u.thesis.length) + " thesis 6 jam"));
 
-  // call berpotensi
+  // call berpotensi (dilewati bila ada baris detail terbuka, supaya tidak menutup sendiri)
+  if (!adaRinciBuka("utamaRunner")) {
   const dr = bersih($("#utamaRunner"));
   if (!u.runner.teratas.length) dr.append(el("div", { class: "kosong-teks" }, "Belum ada token di SETUP/KANDIDAT/ENTRY. Watchlist dinilai tiap menit — lihat tab 🏃 Watchlist Runner."));
   else {
@@ -1350,14 +1360,16 @@ async function muatUtama() {
       let rinci = null;
       tr.onclick = async () => {
         if (rinci) { rinci.remove(); rinci = null; return; }
-        rinci = el("tr", null, el("td", { colspan: 14, style: "white-space:normal;text-align:left" }, el("div", { class: "kosong-teks" }, "⏳ memuat detail…")));
+        rinci = barisRinci(14, el("div", { class: "kosong-teks" }, "⏳ memuat detail…"));
         tr.after(rinci);
-        try { const det = await api("runner/kandidat/" + x.tokenId); bersih(rinci.firstChild).append(rincianRunner(det)); }
-        catch (e) { bersih(rinci.firstChild).append(el("div", { class: "kosong-teks" }, "gagal memuat detail: " + (e && e.message ? e.message : e))); }
+        const isi = rinci.firstChild;
+        try { const det = await api("runner/kandidat/" + x.tokenId); bersih(isi).append(rincianRunner(det)); }
+        catch (e) { bersih(isi).append(el("div", { class: "kosong-teks" }, "gagal memuat detail: " + (e && e.message ? e.message : e))); }
       };
       t.append(tr);
     }
     dr.append(t);
+  }
   }
 
   // sinyal runner-watch / conviction / konfluensi
