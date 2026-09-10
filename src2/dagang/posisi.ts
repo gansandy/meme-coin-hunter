@@ -39,6 +39,8 @@ import type { Candle, Chain } from "../collectors/types.js";
 import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 import { formatJakarta } from "../util/time.js";
+import { bacaRunnerKini, nilaiRunnerPosisi } from "../runner/skor.js";
+import { putuskanExitF4R, type RunnerUntukExit } from "../runner/exitF4R.js";
 
 // Manajer posisi: aktivasi proposal → posisi + order; loop pemantauan harga →
 // fill limit/SL/TP dari harga live + backfill candle 1 menit; deteksi rug jujur.
@@ -64,7 +66,16 @@ export function activateProposal(proposal: ProposalRow): PositionRow | null {
 // token yang basi berjam-jam (BAWSAQ masuk 400× di bawah harga nyata, BEAVER 27×) → PnL
 // semu $1.449. Sekarang harga ditarik ulang dari DexScreener saat membuka; tanpa harga
 // ≤3 menit, posisi TIDAK dibuka.
-export async function bukaPosisiUji(token: NonNullable<ReturnType<typeof getTokenById>>, plan: TradePlan, kode: string, hargaMasukMin?: number, hargaTrader?: number): Promise<PositionRow | null> {
+export async function bukaPosisiUji(token: NonNullable<ReturnType<typeof getTokenById>>, plan: TradePlan, kode: string, hargaMasukMin?: number, hargaTrader?: number, hargaTetap?: number): Promise<PositionRow | null> {
+  // POSISI KEMBAR (F4R, 10 Sep 2026): harga masuk DIPAKSA sama dengan posisi F4 yang baru saja terbuka detik
+  // sebelumnya — penyegaran harga, penjaga lonjakan, pajak, dan last look sudah dilalui F4 untuk token & momen yang
+  // sama, jadi tidak diulang (tanpa panggilan jaringan). Cabang ini hanya dipakai bila hargaTetap diisi.
+  if (hargaTetap !== undefined && hargaTetap > 0) {
+    const rencana: TradePlan = { ...plan, hargaSaatRencana: hargaTetap };
+    const posBaru = bukaPosisi(null, rencana, { ...token, price_usd: hargaTetap }, kode);
+    if (posBaru) kvSetJson(`harga_sinyal_${posBaru.id}`, { sinyal: hargaTetap, dex: token.price_usd ?? hargaTetap, trader: hargaTrader ?? null, masuk: hargaTetap, sumber: "kembar" });
+    return posBaru;
+  }
   let segar = token;
   if (Date.now() - (token.last_updated_at ?? 0) > 60_000) {
     try {
@@ -622,7 +633,8 @@ async function processPosition(positionId: number): Promise<void> {
       try {
         const u = JSON.parse(ujiRaw) as { kode: string; timeStopMenit: number; minNaikPct: number; harapan?: boolean; harapanMenit?: number };
         const naikPct = pos.avg_entry_price ? ((price - pos.avg_entry_price) / pos.avg_entry_price) * 100 : 0;
-        if (umurPosisiMenit >= u.timeStopMenit && naikPct < u.minNaikPct) {
+        // F4R: time stop diputuskan cabangnya sendiri (runner/exitF4R.ts) — ditangguhkan saat state RUNNER
+        if (u.kode !== "F4R" && umurPosisiMenit >= u.timeStopMenit && naikPct < u.minNaikPct) {
           alasanRusak.push(`Time stop uji ${u.kode}: ${Math.round(umurPosisiMenit)} menit, baru ${naikPct.toFixed(1)}% (< ${u.minNaikPct}%)`);
         }
         // "Did expected behavior happen?" (kerangka user 4 Sep 2026 05:00): kalau saya benar,
@@ -777,6 +789,14 @@ async function processPosition(positionId: number): Promise<void> {
   // maupun candle yang ada berasal dari sebelum pengisian. Dinilai di tick berikutnya.
   if (barusanTerisi) return;
 
+  // --- VARIAN F4R (Runner Engine, 10 Sep 2026): cabang exit KHUSUS. TP1/SL struktural/TSL/time stop diputuskan
+  //     state machine mikrostruktur (src2/runner/exitF4R.ts); jalur trailing/SL/TP umum di bawah tidak dipakai F4R.
+  //     Rug & thesis stop umum di atas tetap berlaku. Varian lain tidak tersentuh.
+  if (kvGet(`varian_posisi_${pos.id}`) === "F4R") {
+    await prosesExitF4R(pos.id, token, price, tickKonfirmasi, effHigh, (Date.now() - waktuMasuk) / 60_000, naikKonfirmasi, turunKonfirmasi);
+    return;
+  }
+
   // --- Update highest & trailing ---
   const cur = getPosition(pos.id)!;
   if (cur.highest_price === null || effHigh > cur.highest_price) {
@@ -882,6 +902,79 @@ async function processPosition(positionId: number): Promise<void> {
       finishPosition(fin.id, "CLOSED", "Take-profit selesai");
     }
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// EXIT F4R (Runner Engine, docs/RENCANA-RUNNER-ENGINE.md A4). Keputusan = runner/exitF4R.ts (murni, dipakai juga
+// backtest); di sini hanya: ambil state (cache job runner-state ≤ 90 dtk, atau hitung dari DB), last look, eksekusi.
+// ---------------------------------------------------------------------------------------------
+async function prosesExitF4R(
+  posId: number,
+  token: NonNullable<ReturnType<typeof getTokenById>>,
+  price: number,
+  tickKonfirmasi: number | null,
+  effHigh: number,
+  umurMenit: number,
+  naikKonfirmasi: (target: number) => boolean,
+  turunKonfirmasi: (batas: number) => boolean,
+): Promise<void> {
+  const f = getConfig().uji.f4r;
+  const pos = getPosition(posId);
+  if (!pos || pos.status !== "OPEN" || pos.avg_entry_price === null || pos.tokens_qty <= 0) return;
+  if (pos.highest_price === null || effHigh > pos.highest_price) updatePositionHighestPrice(pos.id, effHigh);
+
+  let runner: RunnerUntukExit | null = null;
+  const cache = bacaRunnerKini(pos.id);
+  if (cache && Date.now() - cache.ts <= 90_000) {
+    runner = { state: cache.state, skor: cache.skor, dataCukup: cache.dataCukup, struktur: { swingLowTerakhir: cache.swingLow !== null ? { ts: 0, harga: cache.swingLow, idx: -1 } : null, higherLowTerakhir: cache.higherLow, higherLow: cache.higherLow !== null ? true : null, breakdown: cache.breakdown, reclaim: cache.reclaim } };
+  } else {
+    try {
+      const h = nilaiRunnerPosisi(pos, token, waktuMasukPosisi(pos));
+      runner = { state: h.skor.state, skor: h.skor.skor, dataCukup: h.skor.dataCukup, struktur: h.metrik.struktur };
+    } catch (err) {
+      logger.warn({ err: String(err), positionId: pos.id }, "F4R: penilaian runner gagal — hanya lantai keras yang berlaku");
+    }
+  }
+  const tps = pos.tp_json ? (JSON.parse(pos.tp_json) as Array<PlanTp & { done: boolean }>) : [];
+  const tp1Selesai = tps.length > 0 ? tps.some((t) => t.done) : false;
+  const k = putuskanExitF4R(
+    { entry: pos.avg_entry_price, harga: price, umurMenit, tp1Selesai, slKini: pos.sl_price, runner, naikKonfirmasi, turunKonfirmasi },
+    { lantaiKerasPct: f.lantaiKerasPct, lantaiTanpaDataPct: f.lantaiTanpaDataPct, lantaiSetelahTp1Pct: f.lantaiSetelahTp1Pct, lantaiSetelahTp1TanpaDataPct: f.lantaiSetelahTp1TanpaDataPct, bufferSwingPct: f.bufferSwingPct, skorTahan: f.skorTahan, keluarDistribusiHanyaSaatRugi: f.keluarDistribusiHanyaSaatRugi, tp1Pct: f.tp1Pct, tp1Porsi: f.tp1Porsi, timeStopMenit: f.timeStopMenit, minNaikPct: f.minNaikPct, minMenitState: f.minMenitState },
+  );
+  if (k.slBaru !== null && (pos.sl_price === null || Math.abs(k.slBaru - pos.sl_price) > pos.sl_price * 1e-9)) updatePositionSl(pos.id, k.slBaru);
+  if (k.catatan) {
+    const kunciC = `f4r_catatan_${pos.id}`;
+    if (kvGet(kunciC) !== k.catatan) {
+      kvSet(kunciC, k.catatan);
+      logger.info(`F4R $${token.symbol ?? "?"} #${pos.id}: ${k.catatan}`);
+      notify(`🧭 F4R $${token.symbol ?? "?"} #${pos.id}: ${k.catatan}`);
+    }
+  }
+  if (k.aksi !== "jual") return;
+
+  const nama = token.symbol ?? "?";
+  if (k.label.startsWith("TP+")) {
+    const target = pos.avg_entry_price * (1 + f.tp1Pct / 100);
+    const sellPrice = Math.max(target * 0.98, Math.min(price, tickKonfirmasi ?? price));
+    const ll = await lastLook(token, sellPrice, `TP+${f.tp1Pct}%`, (nyata) => nyata >= target * 0.95);
+    if (!ll.ok) return;
+    const hargaJual = ll.nyata ? Math.max(target * 0.98, Math.min(sellPrice, ll.nyata)) : sellPrice;
+    const fill = executeSell(getPosition(pos.id)!, null, hargaJual, k.porsi, k.label);
+    for (const t of tps) if (!t.done && t.naikPct <= f.tp1Pct + 1e-9) t.done = true;
+    updatePositionTp(pos.id, JSON.stringify(tps));
+    if (fill) notify(`🎯 F4R $${nama} #${pos.id}: ${k.alasan} → $${fill.usd.toFixed(2)}. Sisa ${Math.round((1 - k.porsi) * 100)}% dipegang menurut state runner (lantai ${f.lantaiSetelahTp1Pct}% dari masuk; TSL struktural saat RUNNER/EXPANSION).`);
+    const sisa = getPosition(pos.id)!;
+    if (sisa.tokens_qty * price < 0.5) { cancelPendingForPosition(pos.id); finishPosition(pos.id, "CLOSED", "F4R: TP1 selesai, sisa tak bernilai"); }
+    return;
+  }
+  // SL / TSL / state / time stop: harga pemicu harus nyata menurut sumber independen
+  const level = k.slBaru;
+  const ll = await lastLook(token, price, k.label, level !== null && /^(SL_|TSL_)/.test(k.label) ? (nyata) => nyata <= level * 1.05 : undefined);
+  if (!ll.ok) return;
+  const hargaJual = /^(SL_|TSL_)/.test(k.label) && level !== null ? Math.min(level, price, ll.nyata ?? price) : price;
+  executeSell(getPosition(pos.id)!, null, hargaJual, 1, k.label);
+  cancelPendingForPosition(pos.id);
+  finishPosition(pos.id, "CLOSED", `F4R: ${k.alasan}`);
 }
 
 export function cancelPendingForPosition(positionId: number): void {
