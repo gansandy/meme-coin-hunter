@@ -664,6 +664,22 @@ export const ConfigSchema = z.object({
     maksToken: z.number().int().min(1).default(30),
     maksBlokPerPanggilan: z.number().int().min(100).default(2000), // batas eth_getLogs RPC publik
   }).default({ aktif: true, chains: ["robinhood", "bsc"], lanjutMenitSetelahTutup: 60, maksToken: 30, maksBlokPerPanggilan: 2000 }),
+  // SUMBER CHINA (10 Sep 2026, riset docs/SUMBER-CHINA.md): kolektor PASIF — leaderboard & feed event fomo.family
+  // dari 985monitor.xyz (cermin publik feed 听风) + daftar trader beralamat dari rhtrenches.com (Robinhood) →
+  // tabel sumber_china. Hanya GET publik tanpa login, tanpa RPC; tidak memicu posisi. Mati default.
+  sumberChina: z.object({
+    aktif: z.boolean().default(false),
+    intervalMenit: z.number().min(1).default(10),
+    chains: z.array(z.string()).default(["bsc", "robinhood"]), // event yang disimpan; "robinhood" juga menyalakan rhtrenches
+    leaderboard: z.boolean().default(true), // /fomo-leaderboards.json (handle + pnl, tanpa wallet; diperbarui jarang)
+    events: z.boolean().default(true), // /fomo-events.json (±800 event terakhir, ~0,9 MB per tarikan)
+    rhtrenches: z.boolean().default(true), // /api/traders (147 trader + alamat EVM = kandidat wallet FW)
+    jendelaRh: z.string().default("7d"), // 1h | 24h | 7d | 30d | all
+    maksEventPerTick: z.number().int().min(1).default(800),
+  }).default({
+    aktif: false, intervalMenit: 10, chains: ["bsc", "robinhood"], leaderboard: true, events: true, rhtrenches: true,
+    jendelaRh: "7d", maksEventPerTick: 800,
+  }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —
