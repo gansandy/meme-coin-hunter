@@ -2,6 +2,16 @@
 // "cari perubahan regime, bukan threshold statis": 42 → 47 → 51 → 58 → 64 → 72 → 81).
 // Semua fungsi MURNI: dipakai bot (belajar/runnerWatch.ts), backtest, dan uji. Riwayat skor disimpan bot di kv
 // rw_riwayat_<tokenId> (≤ 30 titik per menit); keadaan state di kv rw_state_<tokenId>.
+//
+// TIMING ENTRY (10 Sep 2026 sore, permintaan user setelah backtest: ENTRY lama = skor melonjak cepat = puncak pump, precision
+// 5 %). ENTRY hanya bila skor naik DARI DASAR YANG STABIL, bukan lonjakan mendadak:
+//   (a) sebelum KANDIDAT token pernah ≥ timing.kompresiMenitMin menit di WATCH/SETUP dengan |Δharga 15 mnt| ≤ kompresiD15MaksPct
+//       (kompresi/absorpsi terekam, akumulasi menitKompresi) ATAU reclaim/higher-low terjadi ≤ strukturJendelaMenit lalu;
+//   (b) harga saat ENTRY ≤ antiKejarDasarKali × median harga 15 mnt SEBELUM SETUP (hargaDasar; anti-kejar dari dasar, bukan
+//       dari harga SETUP — anti-kejar lama 1,5× harga SETUP tetap berlaku);
+//   (c) rezimBerubah WAJIB untuk ENTRY (skor ≥ entry saja tidak cukup) bila timing.rezimWajib.
+// Jalur EARLY (skorMasuk.jalur): ambang KANDIDAT/ENTRY/entryAksel + earlyTambahAmbang.
+// Keadaan lama di kv (tanpa kolom baru) tetap terbaca: kolom baru diisi default di transisiState.
 import type { HasilSkorMasuk } from "./skorMasuk.js";
 
 export interface TitikSkor { ts: number; skor: number }
@@ -68,10 +78,20 @@ export interface KeadaanPra {
   bawah45Sejak: number | null; // skor < setup−10 terus-menerus sejak (histeresis turun ke WATCH)
   bawah55Sejak: number | null; // skor < setup terus-menerus sejak (turun ke SETUP)
   tertinggi: StatePra;
+  // --- timing ENTRY (10 Sep 2026 sore); opsional supaya kv lama tetap terbaca
+  hargaDasar?: number | null; // median harga 15 mnt sebelum SETUP (anti-kejar dari dasar)
+  menitKompresi?: number; // akumulasi menit di WATCH/SETUP dengan |Δ15| ≤ kompresiD15MaksPct (sebelum KANDIDAT)
+  strukturPada?: number | null; // ts terakhir reclaim / higher-low terlihat
+  tickTerakhir?: number | null; // ts tick sebelumnya (untuk menghitung menit kompresi)
 }
 export interface BatasPra { setup: number; setupAksel: number; kandidat: number; entry: number; entryAksel: number }
-export interface ParamTransisi { batas: BatasPra; antiKejarKali: number; turunWatchMenit: number; turunSetupMenit: number; dropTanpaSetupJam: number; dropLiqPct: number; tier2MinKonfirmasi: number }
-export const PARAM_TRANSISI_DEFAULT: ParamTransisi = { batas: { setup: 55, setupAksel: 48, kandidat: 65, entry: 75, entryAksel: 65 }, antiKejarKali: 1.5, turunWatchMenit: 15, turunSetupMenit: 10, dropTanpaSetupJam: 24, dropLiqPct: 50, tier2MinKonfirmasi: 3 };
+export interface ParamTiming { kompresiMenitMin: number; kompresiD15MaksPct: number; strukturJendelaMenit: number; antiKejarDasarKali: number; rezimWajib: boolean }
+export interface ParamTransisi { batas: BatasPra; antiKejarKali: number; turunWatchMenit: number; turunSetupMenit: number; dropTanpaSetupJam: number; dropLiqPct: number; tier2MinKonfirmasi: number; timing: ParamTiming; earlyTambahAmbang: number }
+/** Default timing (kunci config yang disarankan: runnerWatch.timing.{kompresiMenitMin,kompresiD15MaksPct,strukturJendelaMenit,antiKejarDasarKali,rezimWajib}). */
+export const TIMING_DEFAULT: ParamTiming = { kompresiMenitMin: 10, kompresiD15MaksPct: 8, strukturJendelaMenit: 30, antiKejarDasarKali: 1.25, rezimWajib: true };
+/** Timing dimatikan (perilaku sebelum 10 Sep sore) — untuk banding backtest. */
+export const TIMING_MATI: ParamTiming = { kompresiMenitMin: 0, kompresiD15MaksPct: 999, strukturJendelaMenit: 0, antiKejarDasarKali: 999, rezimWajib: false };
+export const PARAM_TRANSISI_DEFAULT: ParamTransisi = { batas: { setup: 55, setupAksel: 48, kandidat: 65, entry: 75, entryAksel: 65 }, antiKejarKali: 1.5, turunWatchMenit: 15, turunSetupMenit: 10, dropTanpaSetupJam: 24, dropLiqPct: 50, tier2MinKonfirmasi: 3, timing: { ...TIMING_DEFAULT }, earlyTambahAmbang: 5 };
 
 export interface MasukanTransisi {
   ts: number;
@@ -83,6 +103,8 @@ export interface MasukanTransisi {
   konfirmasiTier2: number;
   liqKini: number | null;
   liqMasukWatch: number | null; // likuiditas saat token masuk watchlist (DROP bila kini < 50%-nya)
+  /** Median harga 15 mnt terakhir (deretHarga) — dicatat sebagai hargaDasar saat naik ke SETUP. Opsional: null → pakai harga. */
+  hargaMedian15?: number | null;
 }
 export interface HasilTransisi {
   keadaan: KeadaanPra;
@@ -95,16 +117,33 @@ export interface HasilTransisi {
 }
 
 export function keadaanAwal(ts: number, state: StatePra = "WATCH"): KeadaanPra {
-  return { state, sejak: ts, masukPada: ts, hargaSetup: null, setupPernah: state !== "WATCH", bawah45Sejak: null, bawah55Sejak: null, tertinggi: state };
+  return { state, sejak: ts, masukPada: ts, hargaSetup: null, setupPernah: state !== "WATCH", bawah45Sejak: null, bawah55Sejak: null, tertinggi: state, hargaDasar: null, menitKompresi: 0, strukturPada: null, tickTerakhir: null };
+}
+/** Median deret angka (null bila kosong). */
+export function median(a: number[]): number | null {
+  if (!a.length) return null;
+  const s = [...a].sort((x, y) => x - y);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 }
 
 /** Satu langkah transisi (maks satu tingkat naik per tick). Tidak mengubah objek masukan. */
 export function transisiState(kini: KeadaanPra, x: MasukanTransisi, p: ParamTransisi = PARAM_TRANSISI_DEFAULT): HasilTransisi {
-  const k: KeadaanPra = { ...kini };
-  const b = p.batas;
+  const k: KeadaanPra = { hargaDasar: null, menitKompresi: 0, strukturPada: null, tickTerakhir: null, ...kini };
+  const early = x.hasil.jalur === "EARLY";
+  const tambah = early ? p.earlyTambahAmbang : 0;
+  const b: BatasPra = { ...p.batas, kandidat: p.batas.kandidat + tambah, entry: p.batas.entry + tambah, entryAksel: p.batas.entryAksel + tambah };
+  const tm = p.timing ?? TIMING_DEFAULT;
   const alasan: string[] = [];
   const t = x.hasil.tanda;
   const dari = k.state;
+  // --- pelacak timing (tiap tick, sebelum keputusan): struktur terakhir & menit kompresi (hanya di WATCH/SETUP)
+  if (t.reclaim || t.higherLow) k.strukturPada = x.ts;
+  if ((dari === "WATCH" || dari === "SETUP") && t.d15Pct !== null && Math.abs(t.d15Pct) <= tm.kompresiD15MaksPct && x.hasil.dataCukup) {
+    const dMenit = k.tickTerakhir ? Math.min(2, Math.max(0, (x.ts - k.tickTerakhir) / 60_000)) : 1;
+    k.menitKompresi = (k.menitKompresi ?? 0) + dMenit;
+  }
+  k.tickTerakhir = x.ts;
   const pindah = (ke: StatePra, arah: HasilTransisi["arah"]): HasilTransisi => {
     k.state = ke; k.sejak = x.ts;
     if (URUTAN_PRA.indexOf(ke) > URUTAN_PRA.indexOf(k.tertinggi)) k.tertinggi = ke;
@@ -137,6 +176,7 @@ export function transisiState(kini: KeadaanPra, x: MasukanTransisi, p: ParamTran
     if (lolos && hf.lolos) {
       alasan.push(x.skor >= b.setup ? `skor ${x.skor.toFixed(0)} ≥ ${b.setup}` : `skor ${x.skor.toFixed(0)} ≥ ${b.setupAksel} + rezim berubah (d15 ${x.aksel.d15}, naik ${x.aksel.naikBerturut}×)`);
       k.hargaSetup = x.harga; k.setupPernah = true;
+      k.hargaDasar = x.hargaMedian15 ?? x.harga; // dasar = median 15 mnt sebelum SETUP (anti-kejar dari dasar)
       return pindah("SETUP", "naik");
     }
     if (lolos && !hf.lolos) alasan.push(`ditahan hard filter: ${hf.alasan.join("; ")}`);
@@ -161,13 +201,29 @@ export function transisiState(kini: KeadaanPra, x: MasukanTransisi, p: ParamTran
     const konfirmasiStruktur = t.reclaim || t.higherLow || t.flat;
     const lolosSkor = x.skor >= b.entry || (x.skor >= b.entryAksel && x.aksel.rezimBerubah && konfirmasiStruktur);
     if (!lolosSkor) return { keadaan: k, dari, ke: dari, arah: null, alasan, entryDitahan: null };
-    const ket = x.skor >= b.entry ? `skor ${x.skor.toFixed(0)} ≥ ${b.entry}` : `skor ${x.skor.toFixed(0)} ≥ ${b.entryAksel} + rezim berubah + ${t.reclaim ? "reclaim" : t.higherLow ? "HL" : "flat"}`;
+    const ket = x.skor >= b.entry ? `skor ${x.skor.toFixed(0)} ≥ ${b.entry}${early ? " (EARLY)" : ""}` : `skor ${x.skor.toFixed(0)} ≥ ${b.entryAksel} + rezim berubah + ${t.reclaim ? "reclaim" : t.higherLow ? "HL" : "flat"}`;
+    // (c) rezim berubah wajib: skor tinggi yang datar/menurun bukan ENTRY (bukan keputusan lewat — hanya belum saatnya)
+    if (tm.rezimWajib && !x.aksel.rezimBerubah) return { keadaan: k, dari, ke: dari, arah: null, alasan: [ket, `ENTRY menunggu rezim berubah (d15 ${x.aksel.d15 ?? "?"}, naik ${x.aksel.naikBerturut}×)`], entryDitahan: null };
     if (!hf.lolos) return { keadaan: k, dari, ke: dari, arah: null, alasan: [ket, `hard filter: ${hf.alasan.join("; ")}`], entryDitahan: { jenis: "tolak", alasan: `hard filter: ${hf.alasan.join("; ")}` } };
+    // (a) dasar stabil: kompresi ≥ N menit di WATCH/SETUP ATAU reclaim/HL ≤ jendela
+    const kompresi = k.menitKompresi ?? 0;
+    const strukturBaru = k.strukturPada !== null && k.strukturPada !== undefined && x.ts - k.strukturPada <= tm.strukturJendelaMenit * 60_000;
+    if (kompresi < tm.kompresiMenitMin && !strukturBaru) {
+      const a = `tanpa dasar stabil: kompresi ${kompresi.toFixed(0)} mnt < ${tm.kompresiMenitMin} & tanpa reclaim/HL ${tm.strukturJendelaMenit} mnt terakhir`;
+      return { keadaan: k, dari, ke: dari, arah: null, alasan: [ket, a], entryDitahan: { jenis: "lewat", alasan: a } };
+    }
+    // (b) anti-kejar dari dasar (median 15 mnt sebelum SETUP) + anti-kejar lama dari harga SETUP
+    const dasar = k.hargaDasar ?? k.hargaSetup;
+    if (x.harga !== null && dasar !== null && dasar !== undefined && dasar > 0 && x.harga > tm.antiKejarDasarKali * dasar) {
+      const kali = x.harga / dasar;
+      const a = `anti-kejar dasar: harga ${kali.toFixed(2)}× median 15 mnt pra-SETUP ${dasar.toPrecision(3)} (batas ${tm.antiKejarDasarKali}×)`;
+      return { keadaan: k, dari, ke: dari, arah: null, alasan: [ket, a], entryDitahan: { jenis: "lewat", alasan: a } };
+    }
     if (x.harga !== null && k.hargaSetup !== null && k.hargaSetup > 0 && x.harga > p.antiKejarKali * k.hargaSetup) {
       const kali = x.harga / k.hargaSetup;
       return { keadaan: k, dari, ke: dari, arah: null, alasan: [ket, `anti-kejar: harga ${kali.toFixed(2)}× harga SETUP (> ${p.antiKejarKali}×)`], entryDitahan: { jenis: "lewat", alasan: `anti-kejar: harga ${kali.toFixed(2)}× harga SETUP ${k.hargaSetup.toPrecision(3)} (batas ${p.antiKejarKali}×)` } };
     }
-    alasan.push(ket, `harga ${x.harga?.toPrecision(3) ?? "?"} ≤ ${p.antiKejarKali}× harga SETUP ${k.hargaSetup?.toPrecision(3) ?? "?"}`);
+    alasan.push(ket, `dasar stabil (${strukturBaru ? "reclaim/HL baru" : `kompresi ${kompresi.toFixed(0)} mnt`}), harga ${x.harga?.toPrecision(3) ?? "?"} ≤ ${tm.antiKejarDasarKali}× dasar ${dasar?.toPrecision(3) ?? "?"}`);
     return pindah("ENTRY", "naik");
   }
   // ENTRY: bertahan sampai histeresis menurunkannya

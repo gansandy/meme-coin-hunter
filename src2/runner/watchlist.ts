@@ -12,7 +12,14 @@
 //      jadi ditiru di sini TANPA menulis kv): volume/likuiditas/holder naik, smart money bertambah
 //   T4 prasaring umum: liq ≥ lantai chain, vol1h > 0, umur 30 mnt–14 hari, baris token segar ≤ 30 mnt, bukan RUGGED,
 //      pajak ≤ 2 % (security_json / gmgn_json bila ada)
-// prioritas = bobot tier + ln(1 + vol1h) + bonus sumber berbeda + bonus smartDegenCount (+3 bila sudah anggota: anti-churn).
+//   T1 TAMBAHAN 10 Sep 2026 sore (permintaan user): (i) THESIS & GRUP ALPHA lewat belajar/thesisKol.sumberThesisTerbaru
+//      (conviction / thesis baru-diperbarui / konfluensi alpha / narasi berulang) dengan BONUS prioritas = skor sumber ÷ 5
+//      (conviction +20 … narasi +10) → di atas alert beli biasa; sumber "conviction" | "thesis" | "alpha" | "narasi";
+//      (ii) narasi_pesan jenis call/thesis ≤ 2 jam yang punya CA → sumber "narasi:<tema>" (+6);
+//      (iii) EARLY: token umur 5–30 mnt dengan ≥ 1 pembeli berkualitas (wallet_profil A/B, fomo_wallet resmi, rh_tape handle,
+//      fomo_wallet_tx, kol_alert trader inti) atau CA di sumber thesis → sumber "early" (+8). Skor/hard filter jalur EARLY
+//      ada di runner/skorMasuk.ts; watchlist hanya memasukkan token itu ke tier 1 (prasaring umum T4 tetap umur ≥ 30 mnt).
+// prioritas = bobot tier + ln(1 + vol1h) + bonus sumber berbeda + bonus smartDegenCount + bonus thesis/early (+3 bila sudah anggota: anti-churn).
 // Kuota runnerWatch.maksPerChain per chain di runnerWatch.chains: T0 selalu; T1–T2 diisi dulu (≥ 40 % kuota bila ada),
 // sisanya T3–T4. Keluar: RUGGED, liq < 50 % liq saat masuk, 24 jam tanpa state_pra ≥ SETUP (state ditulis
 // belajar/runnerWatch.ts, di sini hanya dibaca), atau terdesak kuota; kunci masuk ulang 6 jam (kv watch_kunci_<id>).
@@ -27,6 +34,8 @@ import { DATA_DIR, getConfig, screenerFor } from "../config.js";
 import { getDb, kvDel, kvSet } from "../db/database.js";
 import { pct } from "../keputusan/konteks.js";
 import { logger } from "../util/logger.js";
+import { sumberThesisTerbaru } from "../belajar/thesisKol.js";
+import { HARD_FILTER, HARD_FILTER_EARLY } from "./skorMasuk.js";
 
 export type Tier = 0 | 1 | 2 | 3 | 4;
 export const STATE_TINGGI = new Set(["SETUP", "KANDIDAT", "ENTRY"]);
@@ -71,7 +80,11 @@ export interface EntriWatch {
   tokenId: number; chain: string; symbol: string | null; address: string;
   tier: Tier; sumber: string[]; alasan: string[]; prioritas: number;
   vol1h: number | null; liq: number | null; liqMasuk: number | null; smart: number | null; anggota: boolean;
+  /** Bonus prioritas sumber thesis/alpha/narasi/early (maks antar sumber). */
+  bonus: number;
 }
+/** Bonus prioritas per sumber thesis (skor sumberThesisTerbaru ÷ 5), narasi tunggal, early. */
+export const BONUS_SUMBER = { narasiTunggal: 6, early: 8, pembagiThesis: 5 };
 export interface KeluarWatch { tokenId: number; chain: string; symbol: string | null; alasan: string; tier: number }
 export interface HasilSusun { masuk: EntriWatch[]; keluar: KeluarWatch[]; kandidat: number }
 
@@ -125,12 +138,18 @@ export function athDari(t: { gmgn_json: string | null }, athSnapshot: number | n
 // ---------------------------------------------------------------------------------------------------------------
 // T1 — sinyal ≤ jendelaSinyalJam
 // ---------------------------------------------------------------------------------------------------------------
-interface Sinyal { sumber: Set<string>; alasan: string[] }
-function tambahSinyal(peta: Map<string, Sinyal>, kunci: string, sumber: string, alasan: string): void {
-  const s = peta.get(kunci) ?? { sumber: new Set<string>(), alasan: [] };
+interface Sinyal { sumber: Set<string>; alasan: string[]; bonus: number }
+function tambahSinyal(peta: Map<string, Sinyal>, kunci: string, sumber: string, alasan: string, bonus = 0): void {
+  const s = peta.get(kunci) ?? { sumber: new Set<string>(), alasan: [], bonus: 0 };
   s.sumber.add(sumber);
   if (s.alasan.length < 6) s.alasan.push(alasan);
+  s.bonus = Math.max(s.bonus, bonus);
   peta.set(kunci, s);
+}
+/** Kunci peta sinyal dari CA sumber thesis: EVM → lower; lainnya apa adanya. */
+function kunciCa(ca: string): string { return EVM.test(ca) ? ca.toLowerCase() : ca; }
+function bacaJsonArray(s: string | null): string[] {
+  try { const v = JSON.parse(s ?? "null"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; }
 }
 /** Sinyal per chain: kunci = alamat lower (dari CA) ATAU "id:<tokenId>" (sumber yang menyimpan token_id). */
 function kumpulSinyal(db: Database.Database, chain: string, p: ParamWatchlist, now: number): Map<string, Sinyal> {
@@ -176,6 +195,23 @@ function kumpulSinyal(db: Database.Database, chain: string, p: ParamWatchlist, n
       tambahSinyal(peta, `id:${r.token_id}`, "sinyal", `sinyal ${r.sumber}${r.n > 1 ? ` ×${r.n}` : ""}`);
     }
   });
+  // THESIS & GRUP ALPHA (10 Sep 2026 sore): conviction / thesis baru-diperbarui / konfluensi alpha / narasi berulang.
+  // sumberThesisTerbaru membaca sinyal+thesis_kol+caller_post+narasi_pesan; bila salah satu tabel belum ada (server lama) → dilewati.
+  if (adaTabel(db, "thesis_kol") && adaTabel(db, "caller_post") && adaTabel(db, "narasi_pesan")) aman("thesis", () => {
+    for (const s of sumberThesisTerbaru(p.jendelaSinyalJam, db, now)) {
+      if (s.chain && s.chain !== chain) continue;
+      const sumber = s.sumber.includes("conviction") ? "conviction" : s.sumber.some((x) => x.startsWith("thesis")) ? "thesis" : s.sumber.includes("alpha-konfluensi") ? "alpha" : "narasi";
+      tambahSinyal(peta, kunciCa(s.ca), sumber, s.alasan.slice(0, 100), Math.round(s.skor / BONUS_SUMBER.pembagiThesis));
+    }
+  });
+  // narasi_pesan jenis call/thesis ≤ jendela yang punya CA → "narasi:<tema>" (juga bila thesis_kol belum ada)
+  if (adaTabel(db, "narasi_pesan")) aman("narasi", () => {
+    for (const r of db.prepare("SELECT ca_json, chain, tema, jenis, caller FROM narasi_pesan WHERE pada >= ? AND ca_json IS NOT NULL AND jenis IN ('call','thesis') AND status = 'ok'").all(sejak) as Array<{ ca_json: string; chain: string | null; tema: string | null; jenis: string; caller: string | null }>) {
+      if (r.chain && r.chain !== chain) continue;
+      const tema = (r.tema ?? "").trim().toLowerCase().replace(/\s+/g, "-").slice(0, 24);
+      for (const ca of bacaJsonArray(r.ca_json)) tambahSinyal(peta, kunciCa(ca), tema ? `narasi:${tema}` : "narasi", `${r.jenis}${r.caller ? " " + r.caller : ""}${r.tema ? " (" + r.tema + ")" : ""}`, BONUS_SUMBER.narasiTunggal);
+    }
+  });
   aman("dashboard", () => {
     // kv mikro_watch_<chain>_<ca> — tombol "Pantau" dashboard (rute POST menyusul; kv = cadangan sebelum rute ada), berlaku 24 jam
     const awalan = `mikro_watch_${chain}_`;
@@ -188,6 +224,56 @@ function kumpulSinyal(db: Database.Database, chain: string, p: ParamWatchlist, n
     }
   });
   return peta;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// T1 EARLY — token umur 5–30 mnt dengan pembeli berkualitas (10 Sep 2026 sore). Murni terhadap db; tanpa config.
+// ---------------------------------------------------------------------------------------------------------------
+export interface HasilEarly { t: TokenW; bukti: string[] }
+export function prasaringEarly(db: Database.Database, chain: string, p: ParamWatchlist, now: number, sinyal: Map<string, Sinyal>): HasilEarly[] {
+  const lantai = p.lantaiLiq[chain] ?? 0;
+  const rows = db.prepare(
+    `SELECT ${KOLOM_TOKEN} FROM tokens t WHERE t.chain = ? AND t.status != 'RUGGED' AND t.last_updated_at >= ? AND t.liquidity_usd >= ?
+       AND COALESCE(t.pair_created_at, t.first_seen_at) BETWEEN ? AND ?`,
+  ).all(chain, now - p.segarMenit * 60e3, lantai / 2, now - HARD_FILTER.umurMinMenit * 60e3, now - HARD_FILTER_EARLY.umurMinMenit * 60e3) as TokenW[];
+  if (rows.length === 0) return [];
+  const aman = <T,>(fn: () => T, bawaan: T): T => { try { return fn(); } catch { return bawaan; } };
+  // wallet fomo resmi (bukti fomoscan/rhtrenches) per chain — tanpa saringan config (watchlist murni); cukup sebagai bukti pembeli
+  const fomoResmi = new Map<string, string>();
+  if (adaTabel(db, "fomo_wallet")) aman(() => {
+    for (const r of db.prepare("SELECT handle, wallet, bukti FROM fomo_wallet WHERE chain = ?").all(chain) as Array<{ handle: string; wallet: string; bukti: string | null }>) {
+      if (/"verifikasi":"(fomoscan|rhtrenches)"/.test(r.bukti ?? "")) fomoResmi.set(r.wallet.toLowerCase(), r.handle);
+    }
+  }, undefined);
+  const inti = new Set(bacaJsonArray(kvBaca(db, "trader_inti")).map((h) => h.toLowerCase()));
+  const qProfil = adaTabel(db, "wallet_profil") ? db.prepare("SELECT tier FROM wallet_profil WHERE chain = ? AND lower(wallet) = ? AND tier IN ('A','B')") : null;
+  const qMw = adaTabel(db, "mikro_wallet") ? db.prepare("SELECT wallet FROM mikro_wallet WHERE token_id = ? AND n_beli > 0") : null;
+  const qRh = adaTabel(db, "rh_tape") ? db.prepare("SELECT COUNT(DISTINCT handle) n FROM rh_tape WHERE lower(token) = ? AND side = 'buy' AND COALESCE(is_stock, 0) = 0 AND handle IS NOT NULL") : null;
+  const qFtx = adaTabel(db, "fomo_wallet_tx") ? db.prepare("SELECT COUNT(DISTINCT wallet) n FROM fomo_wallet_tx WHERE chain = ? AND lower(token_address) = ?") : null;
+  const qKol = adaTabel(db, "kol_alert") && inti.size ? db.prepare("SELECT DISTINCT handle FROM kol_alert WHERE ca = ? AND arah = 'beli' AND handle IS NOT NULL") : null;
+  const out: HasilEarly[] = [];
+  for (const t of rows) {
+    if (!EVM.test(t.address)) continue;
+    const ca = t.address.toLowerCase();
+    const bukti: string[] = [];
+    if (qMw) aman(() => {
+      let ab = 0, fomo = 0;
+      for (const r of qMw.all(t.id) as Array<{ wallet: string }>) {
+        const w = r.wallet.toLowerCase();
+        if (qProfil && qProfil.get(chain, w)) ab++;
+        if (fomoResmi.has(w)) fomo++;
+      }
+      if (ab) bukti.push(`${ab} pembeli profil A/B`);
+      if (fomo) bukti.push(`${fomo} wallet fomo resmi`);
+    }, undefined);
+    if (qRh) aman(() => { const n = (qRh.get(ca) as { n: number }).n; if (n) bukti.push(`${n} handle rh_tape beli`); }, undefined);
+    if (qFtx) aman(() => { const n = (qFtx.get(chain, ca) as { n: number }).n; if (n) bukti.push(`${n} wallet fomo tx`); }, undefined);
+    if (qKol) aman(() => { const h = (qKol.all(ca) as Array<{ handle: string }>).filter((r) => inti.has(r.handle.toLowerCase())); if (h.length) bukti.push(`trader inti ${h.slice(0, 2).map((r) => r.handle).join(",")}`); }, undefined);
+    const s = sinyal.get(ca);
+    if (s && [...s.sumber].some((x) => x === "conviction" || x === "thesis" || x === "alpha" || x.startsWith("narasi"))) bukti.push("CA di thesis/alpha");
+    if (bukti.length) out.push({ t, bukti });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -274,8 +360,8 @@ function terkunci(db: Database.Database, id: number, now: number): boolean {
   const v = kvBaca(db, `watch_kunci_${id}`);
   return v !== null && Number(v) > now;
 }
-export function prioritasEntri(tier: Tier, vol1h: number | null, nSumber: number, smart: number | null, anggota: boolean): number {
-  return BOBOT_TIER[tier] + Math.log(1 + Math.max(0, vol1h ?? 0)) + 5 * Math.max(0, nSumber - 1) + Math.min(10, Math.max(0, smart ?? 0)) + (anggota ? 3 : 0);
+export function prioritasEntri(tier: Tier, vol1h: number | null, nSumber: number, smart: number | null, anggota: boolean, bonus = 0): number {
+  return BOBOT_TIER[tier] + Math.log(1 + Math.max(0, vol1h ?? 0)) + 5 * Math.max(0, nSumber - 1) + Math.min(10, Math.max(0, smart ?? 0)) + (anggota ? 3 : 0) + Math.max(0, bonus);
 }
 
 /** Susun watchlist (murni terhadap db): anggota yang dipilih + anggota aktif yang harus keluar. */
@@ -297,14 +383,14 @@ export function susunWatchlistLengkap(db: Database.Database, p: ParamWatchlist, 
     if (!t || !chainsSemua.has(t.chain) || !EVM.test(t.address)) continue;
     const a = aktif.get(id);
     const liqMasuk = a ? (Number(bacaJson(a.sumber_json).liqMasuk) || t.liquidity_usd) : t.liquidity_usd;
-    masuk.push({ tokenId: t.id, chain: t.chain, symbol: t.symbol, address: t.address, tier: 0, sumber: ["posisi"], alasan: [jenis === "buka" ? "posisi terbuka" : "baru tutup"], prioritas: prioritasEntri(0, t.vol1h_usd, 1, smartDari(t.gmgn_json), !!a), vol1h: t.vol1h_usd, liq: t.liquidity_usd, liqMasuk: liqMasuk ?? null, smart: smartDari(t.gmgn_json), anggota: !!a });
+    masuk.push({ tokenId: t.id, chain: t.chain, symbol: t.symbol, address: t.address, tier: 0, sumber: ["posisi"], alasan: [jenis === "buka" ? "posisi terbuka" : "baru tutup"], prioritas: prioritasEntri(0, t.vol1h_usd, 1, smartDari(t.gmgn_json), !!a), vol1h: t.vol1h_usd, liq: t.liquidity_usd, liqMasuk: liqMasuk ?? null, smart: smartDari(t.gmgn_json), anggota: !!a, bonus: 0 });
   }
   const sudah = new Set(masuk.map((m) => m.tokenId));
 
   for (const chain of p.chains) {
     const lantai = p.lantaiLiq[chain] ?? 0;
     const calon = new Map<number, EntriWatch>();
-    const tawarkan = (t: TokenW, tier: Tier, sumber: string[], alasan: string[]) => {
+    const tawarkan = (t: TokenW, tier: Tier, sumber: string[], alasan: string[], bonus = 0) => {
       if (sudah.has(t.id) || t.chain !== chain || !EVM.test(t.address) || t.status === "RUGGED") return;
       if (!aktif.has(t.id) && terkunci(db, t.id, now)) return;
       const ada = calon.get(t.id);
@@ -312,20 +398,25 @@ export function susunWatchlistLengkap(db: Database.Database, p: ParamWatchlist, 
         for (const s of sumber) if (!ada.sumber.includes(s)) ada.sumber.push(s);
         for (const a of alasan) if (ada.alasan.length < 8 && !ada.alasan.includes(a)) ada.alasan.push(a);
         if (tier < ada.tier) ada.tier = tier;
+        ada.bonus = Math.max(ada.bonus, bonus);
         return;
       }
       const a = aktif.get(t.id);
       const liqMasuk = a ? (Number(bacaJson(a.sumber_json).liqMasuk) || t.liquidity_usd) : t.liquidity_usd;
-      calon.set(t.id, { tokenId: t.id, chain, symbol: t.symbol, address: t.address, tier, sumber: [...sumber], alasan: [...alasan], prioritas: 0, vol1h: t.vol1h_usd, liq: t.liquidity_usd, liqMasuk: liqMasuk ?? null, smart: smartDari(t.gmgn_json), anggota: !!a });
+      calon.set(t.id, { tokenId: t.id, chain, symbol: t.symbol, address: t.address, tier, sumber: [...sumber], alasan: [...alasan], prioritas: 0, vol1h: t.vol1h_usd, liq: t.liquidity_usd, liqMasuk: liqMasuk ?? null, smart: smartDari(t.gmgn_json), anggota: !!a, bonus });
     };
 
-    // T1 — sinyal (liq ≥ ½ lantai: bukti kuat, tapi bukan token mati; baris token ≤ 24 jam)
-    for (const [kunci, s] of kumpulSinyal(db, chain, p, now)) {
+    // T1 — sinyal (liq ≥ ½ lantai: bukti kuat, tapi bukan token mati; baris token ≤ 24 jam). Sumber thesis/alpha/narasi
+    // membawa bonus prioritas (di atas alert beli biasa); token muda 5–30 mnt ikut lolos di sini (umur tidak disaring di T1).
+    const sinyal = kumpulSinyal(db, chain, p, now);
+    for (const [kunci, s] of sinyal) {
       const t = (kunci.startsWith("id:") ? qToken.get(Number(kunci.slice(3))) : qTokenCa.get(chain, kunci)) as TokenW | undefined;
       if (!t || t.chain !== chain) continue;
       if ((t.liquidity_usd ?? 0) < lantai / 2 || now - t.last_updated_at > 24 * 3600e3) continue;
-      tawarkan(t, 1, [...s.sumber], s.alasan);
+      tawarkan(t, 1, [...s.sumber], s.alasan, s.bonus);
     }
+    // T1 EARLY — umur 5–30 mnt + pembeli berkualitas / CA di thesis
+    for (const e of prasaringEarly(db, chain, p, now, sinyal)) tawarkan(e.t, 1, ["early"], [`EARLY umur ${Math.round(umurMs(e.t, now) / 60e3)} mnt: ${e.bukti.join(", ")}`], BONUS_SUMBER.early);
     // T2 — pullback
     for (const h of prasaringPullback(db, chain, p, now)) tawarkan(h.t, 2, ["pullback"], [h.alasan]);
     // T3/T4 — kolam prasaring umum (+ anggota aktif chain ini yang masih lolos dasar: anti-churn)
@@ -363,7 +454,7 @@ export function susunWatchlistLengkap(db: Database.Database, p: ParamWatchlist, 
     }
 
     // Kuota: T1–T2 dulu (prioritas), lalu T3–T4
-    for (const c of calon.values()) c.prioritas = prioritasEntri(c.tier, c.vol1h, c.sumber.length, c.smart, c.anggota);
+    for (const c of calon.values()) c.prioritas = prioritasEntri(c.tier, c.vol1h, c.sumber.length, c.smart, c.anggota, c.bonus);
     const nT0 = masuk.filter((m) => m.chain === chain).length;
     const sisa = Math.max(0, p.maksPerChain - nT0);
     const urut = (arr: EntriWatch[]) => arr.sort((a, b) => a.tier - b.tier || b.prioritas - a.prioritas);
@@ -432,7 +523,7 @@ export async function susunWatchlistTick(): Promise<void> {
       }
       for (const m of masuk) {
         if (!m.anggota) baru++;
-        upsert.run(m.tokenId, m.chain, m.tier, JSON.stringify({ sumber: m.sumber, alasan: m.alasan, liqMasuk: m.liqMasuk, vol1h: m.vol1h, smart: m.smart }), m.prioritas, now, now);
+        upsert.run(m.tokenId, m.chain, m.tier, JSON.stringify({ sumber: m.sumber, alasan: m.alasan, liqMasuk: m.liqMasuk, vol1h: m.vol1h, smart: m.smart, bonus: m.bonus || undefined }), m.prioritas, now, now);
         kvSet(`runner_${m.tokenId}`, JSON.stringify({ pada: now, skor: 40 + BONUS_TIER[m.tier], tier: m.tier }));
       }
     })();

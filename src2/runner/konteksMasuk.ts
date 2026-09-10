@@ -5,9 +5,16 @@
 //     memelihara kv gmgn_hist_<id> (ring 12 titik, ditulis hanya bila gmgn_json berubah) supaya "smart money kembali" terukur.
 import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import type { TokenRow } from "../db/repos.js";
+import { walletFomoTerpercaya } from "../db/fomoWallet.js";
 import { kualitasWalletToken } from "../belajar/walletKonfirmasi.js";
+import { sumberThesisTerbaru } from "../belajar/thesisKol.js";
 import { deretHarga, type BarisSnap, type DeretToken, type MetrikRunner } from "./metrik.js";
-import { aliranBerurut, KONTEKS_KOSONG, pernahLariDariSnap, rangeHarga, type GmgnHistTitik, type KeamananMasuk, type KonteksMasuk } from "./skorMasuk.js";
+import { aliranBerurut, EARLY_KOSONG, KONTEKS_KOSONG, pernahLariDariSnap, rangeHarga, type GmgnHistTitik, type KeamananMasuk, type KonteksMasuk } from "./skorMasuk.js";
+
+// BUKTI EARLY (10 Sep 2026 sore): satu baris per pembeli berkualitas / penyebutan thesis, dipakai jalur EARLY (skorMasuk.jalurMasuk)
+// dan konfirmasi "pembeli berkualitas naik" untuk komponen tekanan. jenis: profil:A | profil:B | fomo:resmi | fomo:2bukti |
+// fomo:tx | rh_tape | inti | thesis. Bot: muatBuktiEarly() DB saja; backtest: dari dump (early/thesis per token).
+export interface BuktiEarly { ts: number; jenis: string; siapa: string | null }
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
 /** Rasio GMGN (0..1) → persen; nilai > 1 dianggap sudah persen. */
@@ -57,6 +64,32 @@ export interface BahanKonteks {
   caller: Array<{ lari: number | null; hitRate: number | null }>;
   snapPanjang: BarisSnap[]; // snapshot ≤ 24 jam sebelum ts (harga/mcap/liq) untuk ATH, liq24, pernah lari
   liqMasukWatch: number | null;
+  /** Bukti EARLY sampai ts (boleh kosong); undefined = pemanggil lama (tanpa bukti). */
+  early?: BuktiEarly[];
+  /** walletQ ≥ 15 mnt lalu (riwayat kv rw_wq_<id>) untuk konfirmasi "walletQ naik". */
+  walletQLalu?: number | null;
+}
+
+/** MURNI: ringkas bukti EARLY menjadi KonteksMasuk.early. thesis dihitung hanya bila ≤ jendelaThesisJam sebelum ts. */
+export function susunEarly(bukti: BuktiEarly[] | undefined, ts: number, walletQLalu: number | null = null, jendelaThesisJam = 2): KonteksMasuk["early"] {
+  const e = EARLY_KOSONG();
+  e.walletQLalu = walletQLalu;
+  if (!bukti || bukti.length === 0) return e;
+  const profil = new Set<string>(), inti = new Set<string>();
+  let nBaru = 0, nLama = 0;
+  for (const b of bukti) {
+    if (b.ts > ts) continue;
+    if (b.jenis === "thesis") { if (ts - b.ts <= jendelaThesisJam * 3600e3) e.diThesis = true; continue; }
+    const siapa = (b.siapa ?? `${b.jenis}:${b.ts}`).toLowerCase();
+    if (b.jenis.startsWith("profil:")) profil.add(siapa); else inti.add(siapa);
+    if (ts - b.ts <= 15 * 60_000) nBaru++; else nLama++;
+  }
+  e.pembeliTierAB = profil.size; e.traderInti = inti.size;
+  if (profil.size) e.alasan.push(`${profil.size} pembeli profil A/B`);
+  if (inti.size) e.alasan.push(`${inti.size} trader inti/fomo/rh_tape`);
+  if (e.diThesis) e.alasan.push("CA di thesis/alpha ≤ 2 jam");
+  e.pembeliBerkualitasNaik = nBaru + nLama === 0 ? null : nBaru > 0;
+  return e;
 }
 
 /** MURNI: susun KonteksMasuk dari bahan + deret 60 mnt + metrik. */
@@ -114,6 +147,7 @@ export function susunKonteks(b: BahanKonteks, deret: DeretToken, m: MetrikRunner
   k.liq24 = { maks24j: liqMaks, liqMasukWatch: b.liqMasukWatch };
   k.aliran = aliranBerurut(deret, ts);
   k.range30Pct = rangeHarga(deret, ts, 30);
+  k.early = susunEarly(b.early, ts, b.walletQLalu ?? null);
   return k;
 }
 
@@ -168,6 +202,63 @@ function bacaJsonArray(s: string | null): unknown[] {
   try { const v = JSON.parse(s ?? "null"); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 
+// ---- bukti EARLY (DB saja). Cache per tick: wallet fomo terpercaya per chain & himpunan CA thesis 2 jam (60 dtk).
+const cacheFomo = new Map<string, { pada: number; wallet: Map<string, string> }>();
+let cacheThesis: { pada: number; set: Set<string> } | null = null;
+function walletFomoPeta(chain: string, now: number): Map<string, string> {
+  const c = cacheFomo.get(chain);
+  if (c && now - c.pada < 60_000) return c.wallet;
+  const peta = new Map<string, string>();
+  try { for (const r of walletFomoTerpercaya(chain, 0)) peta.set(r.wallet.toLowerCase(), r.handle); } catch { /* tabel/config belum ada */ }
+  cacheFomo.set(chain, { pada: now, wallet: peta });
+  return peta;
+}
+function caThesisTerbaru(now: number): Set<string> {
+  if (cacheThesis && now - cacheThesis.pada < 60_000) return cacheThesis.set;
+  const set = new Set<string>();
+  try { for (const s of sumberThesisTerbaru(2, undefined, now)) set.add(s.ca.toLowerCase()); } catch { /* tabel thesis belum ada */ }
+  cacheThesis = { pada: now, set };
+  return set;
+}
+/** Bukti EARLY satu token sampai ts (DB saja): mikro_wallet × wallet_profil A/B, mikro_wallet × fomo_wallet terpercaya,
+ *  fomo_wallet_tx, rh_tape handle beli, kol_alert beli oleh trader inti, CA di sumberThesisTerbaru(2 jam). */
+export function muatBuktiEarly(token: TokenRow, ts: number): BuktiEarly[] {
+  const db = getDb();
+  const ca = token.address.toLowerCase();
+  const out: BuktiEarly[] = [];
+  const aman = (fn: () => void) => { try { fn(); } catch { /* tabel belum ada */ } };
+  if (adaWalletProfil === null) adaWalletProfil = tabelAda("wallet_profil");
+  const fomo = walletFomoPeta(token.chain, ts);
+  aman(() => {
+    const qP = adaWalletProfil ? db.prepare("SELECT tier FROM wallet_profil WHERE chain = ? AND lower(wallet) = ? AND tier IN ('A','B')") : null;
+    for (const r of db.prepare("SELECT wallet, first_ts FROM mikro_wallet WHERE token_id = ? AND n_beli > 0 AND COALESCE(first_ts, 0) <= ?").all(token.id, ts) as Array<{ wallet: string; first_ts: number | null }>) {
+      const w = r.wallet.toLowerCase(); const t0 = r.first_ts ?? ts;
+      const p = qP ? (qP.get(token.chain, w) as { tier: string } | undefined) : undefined;
+      if (p) out.push({ ts: t0, jenis: `profil:${p.tier}`, siapa: w });
+      const h = fomo.get(w);
+      if (h) out.push({ ts: t0, jenis: "fomo:resmi", siapa: h });
+    }
+  });
+  aman(() => { for (const r of db.prepare("SELECT ts, handle, wallet FROM fomo_wallet_tx WHERE chain = ? AND lower(token_address) = ? AND ts <= ?").all(token.chain, ca, ts) as Array<{ ts: number; handle: string | null; wallet: string }>) out.push({ ts: r.ts, jenis: "fomo:tx", siapa: r.handle ?? r.wallet }); });
+  aman(() => { for (const r of db.prepare("SELECT ts_ms, handle FROM rh_tape WHERE lower(token) = ? AND side = 'buy' AND COALESCE(is_stock, 0) = 0 AND ts_ms <= ? AND handle IS NOT NULL").all(ca, ts) as Array<{ ts_ms: number; handle: string }>) out.push({ ts: r.ts_ms, jenis: "rh_tape", siapa: r.handle }); });
+  aman(() => {
+    const inti = new Set(kvGetJson<string[]>("trader_inti", []).map((h) => h.toLowerCase()));
+    if (inti.size === 0) return;
+    for (const r of db.prepare("SELECT pada, handle FROM kol_alert WHERE ca = ? AND arah = 'beli' AND pada <= ? AND handle IS NOT NULL").all(ca, ts) as Array<{ pada: number; handle: string }>) if (inti.has(r.handle.toLowerCase())) out.push({ ts: r.pada, jenis: "inti", siapa: r.handle });
+  });
+  if (caThesisTerbaru(ts).has(ca)) out.push({ ts, jenis: "thesis", siapa: null });
+  return out;
+}
+/** Riwayat walletQ (kv rw_wq_<id>, ≤ 6 titik): kembalikan nilai ≥ 15 mnt lalu; tulis titik kini bila `tulis`. */
+function walletQLaluDariKv(tokenId: number, ts: number, skor: number | null, tulis: boolean): number | null {
+  const kunci = `rw_wq_${tokenId}`;
+  const ring = kvGetJson<Array<{ ts: number; skor: number }>>(kunci, []);
+  let lalu: number | null = null;
+  for (const r of ring) if (ts - r.ts >= 15 * 60_000 && ts - r.ts <= 60 * 60_000) lalu = r.skor;
+  if (tulis && skor !== null && (ring.length === 0 || ts - ring[ring.length - 1]!.ts >= 5 * 60_000)) kvSetJson(kunci, [...ring, { ts, skor }].slice(-6));
+  return lalu;
+}
+
 /** Snapshot ≤ 24 jam (harga/mcap/liq/holder) — untuk ATH, liq bertahan, pernah lari. */
 export function muatSnapPanjang(tokenId: number, ts: number, jam = 24): BarisSnap[] {
   return (getDb().prepare("SELECT ts, price_usd, liquidity_usd, holder_count, vol1h_usd, buys1h, sells1h FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? ORDER BY ts").all(tokenId, ts - jam * 3600e3, ts) as Array<{ ts: number; price_usd: number | null; liquidity_usd: number | null; holder_count: number | null; vol1h_usd: number | null; buys1h: number | null; sells1h: number | null }>)
@@ -193,6 +284,8 @@ export function muatKonteksMasuk(token: TokenRow, deret: DeretToken, m: MetrikRu
     caller: caller.map((c) => ({ lari: c.lari, hitRate: c.hit_rate })),
     snapPanjang: opsi.snapPanjang ?? muatSnapPanjang(token.id, ts),
     liqMasukWatch: opsi.liqMasukWatch ?? null,
+    early: muatBuktiEarly(token, ts),
+    walletQLalu: walletQLaluDariKv(token.id, ts, wq.skor, opsi.tulisHist ?? false),
   };
   return susunKonteks(bahan, deret, m, ts);
 }

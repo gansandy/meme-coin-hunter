@@ -6,12 +6,12 @@ import type { TradePlan } from "../dagang/strategi.js";
 import { hitungUkuranPosisi } from "../dagang/sizing.js";
 import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
-import { hitungMetrik, muatDeretToken, type MetrikRunner } from "../runner/metrik.js";
+import { deretHarga, hitungMetrik, muatDeretToken, type MetrikRunner } from "../runner/metrik.js";
 import { hitungSkor, opsiMetrikDariConfig, type HasilSkor } from "../runner/skor.js";
 import { hitungSkorMasuk, konfirmasiTier2, ringkasKomponenMasuk, type HasilSkorMasuk, type KonteksMasuk } from "../runner/skorMasuk.js";
 import { muatKonteksMasuk } from "../runner/konteksMasuk.js";
 import { muatBaseline } from "../runner/baseline.js";
-import { hitungAkselerasi, keadaanAwal, lintasanTeks, tambahRiwayat, transisiState, type Akselerasi, type KeadaanPra, type ParamTransisi, type StatePra, type TitikSkor } from "../runner/akselerasi.js";
+import { hitungAkselerasi, keadaanAwal, lintasanTeks, median, PARAM_TRANSISI_DEFAULT, tambahRiwayat, TIMING_DEFAULT, transisiState, type Akselerasi, type KeadaanPra, type ParamTiming, type ParamTransisi, type StatePra, type TitikSkor } from "../runner/akselerasi.js";
 import { catatSinyal } from "./sinyal.js";
 import { thesisToken } from "./thesisKol.js";
 
@@ -28,6 +28,9 @@ import { thesisToken } from "./thesisKol.js";
 // runnerWatch.aktif: kunci kv uji_R_<token>, backoff kv rw_tunda_<token> 2 jam, exit = prosesExitF4R (posisi.ts kode "R").
 // Mode: runnerWatch.pindai (default true: skor + kartu, tanpa posisi) · runnerWatch.aktif (buka posisi R; default false).
 // R tidak membuka posisi Solana (belum ada kolektor mikro Solana). Tier 2 (pullback) butuh ≥3 dari 4 konfirmasi §4.
+// 10 Sep 2026 sore: timing ENTRY (akselerasi.ts — dasar stabil, anti-kejar dari median 15 mnt pra-SETUP, rezim wajib), jalur
+// EARLY (skorMasuk.ts — ambang +5), komponen tekanan. Parameter timing dibaca dari config bila ada kunci runnerWatch.timing /
+// runnerWatch.earlyTambahAmbang (belum ditambahkan ke config.ts — agen lain memegangnya); tanpa kunci → default kode.
 // ============================================================================
 
 export const KODE_VARIAN_R = "R";
@@ -43,16 +46,19 @@ export interface HasilTokenWatch {
 }
 
 export function paramTransisiDariConfig(): ParamTransisi {
-  const r = getConfig().runnerWatch;
-  return { batas: { ...r.batas }, antiKejarKali: r.antiKejarKali, turunWatchMenit: 15, turunSetupMenit: 10, dropTanpaSetupJam: 24, dropLiqPct: 50, tier2MinKonfirmasi: 3 };
+  const r = getConfig().runnerWatch as ReturnType<typeof getConfig>["runnerWatch"] & { timing?: Partial<ParamTiming>; earlyTambahAmbang?: number };
+  // kunci config yang DISARANKAN (belum ada di config.ts): runnerWatch.timing.{kompresiMenitMin,kompresiD15MaksPct,strukturJendelaMenit,antiKejarDasarKali,rezimWajib}, runnerWatch.earlyTambahAmbang
+  const timing: ParamTiming = { ...TIMING_DEFAULT, ...(r.timing ?? {}) };
+  return { batas: { ...r.batas }, antiKejarKali: r.antiKejarKali, turunWatchMenit: 15, turunSetupMenit: 10, dropTanpaSetupJam: 24, dropLiqPct: 50, tier2MinKonfirmasi: 3, timing, earlyTambahAmbang: r.earlyTambahAmbang ?? PARAM_TRANSISI_DEFAULT.earlyTambahAmbang };
 }
 
 /** Hitung metrik/skor/akselerasi satu token (tanpa transisi, tanpa tulis DB kecuali ring gmgn_hist bila tulisHist). Dipakai job & dashboard. */
-export function nilaiTokenWatch(token: TokenRow, tsKini: number, opsi: { liqMasukWatch?: number | null; tulisHist?: boolean; simpanRiwayat?: boolean } = {}): { metrik: MetrikRunner; konteks: KonteksMasuk; hasil: HasilSkorMasuk; runner: HasilSkor; aksel: Akselerasi; riwayat: TitikSkor[] } {
+export function nilaiTokenWatch(token: TokenRow, tsKini: number, opsi: { liqMasukWatch?: number | null; tulisHist?: boolean; simpanRiwayat?: boolean } = {}): { metrik: MetrikRunner; konteks: KonteksMasuk; hasil: HasilSkorMasuk; runner: HasilSkor; aksel: Akselerasi; riwayat: TitikSkor[]; hargaMedian15: number | null } {
   const cfg = getConfig();
   const r = cfg.runnerWatch; const f = cfg.uji.f4r;
   const deret = muatDeretToken(token.id, tsKini - 60 * 60_000, tsKini);
   const metrik = hitungMetrik(deret, tsKini, opsiMetrikDariConfig());
+  const hargaMedian15 = median(deretHarga(deret, tsKini, tsKini - 15 * 60_000).map((h) => h.harga)); // dasar anti-kejar (timing ENTRY)
   const konteks = muatKonteksMasuk(token, deret, metrik, tsKini, { liqMasukWatch: opsi.liqMasukWatch ?? null, tulisHist: opsi.tulisHist ?? false });
   const hasil = hitungSkorMasuk(metrik, konteks, token.chain, undefined, muatBaseline(token.chain));
   // Runner Score lama berdampingan: smart "masuk" = titik tertua ring gmgn_hist
@@ -62,7 +68,7 @@ export function nilaiTokenWatch(token: TokenRow, tsKini: number, opsi: { liqMasu
   const riwayat = tambahRiwayat(kvGetJson<TitikSkor[]>(kunci, []), { ts: tsKini, skor: hasil.skor });
   if (opsi.simpanRiwayat) kvSetJson(kunci, riwayat);
   const aksel = hitungAkselerasi(riwayat, tsKini, { akselD15: r.akselD15, akselNaikBerturut: r.akselNaikBerturut, batasSetup: r.batas.setup, halusMenit: f.halusMenit });
-  return { metrik, konteks, hasil, runner, aksel, riwayat };
+  return { metrik, konteks, hasil, runner, aksel, riwayat, hargaMedian15 };
 }
 
 /** Pembungkus untuk dashboard/Telegram: skor + state + lintasan satu token (DB saja, tidak mengubah state/riwayat). */
@@ -107,17 +113,18 @@ export function susunKartu(h: HasilTokenWatch, sumberJson: string | null): strin
   const thesis = (() => { try { return thesisToken(t.address, t.chain); } catch { return null; } })();
   const ikon = h.keadaan.state === "ENTRY" ? "🚀" : h.keadaan.state === "KANDIDAT" ? "🎯" : "👀";
   const baris = [
-    `${ikon} Runner watch ${h.keadaan.state} — $${t.symbol ?? "?"} (${t.chain.toUpperCase()}) tier ${h.tier}${sumber ? ` · ${sumber}` : ""}`,
+    `${ikon} Runner watch ${h.keadaan.state} — $${t.symbol ?? "?"} (${t.chain.toUpperCase()}) tier ${h.tier}${s.jalur === "EARLY" ? " · EARLY" : ""}${sumber ? ` · ${sumber}` : ""}`,
     `CA: ${t.address}`,
     `Skor 15m: ${lintasanTeks(h.aksel)} (d15 ${h.aksel.d15 === null ? "?" : (h.aksel.d15 >= 0 ? "+" : "") + h.aksel.d15}, naik ${h.aksel.naikBerturut}×${h.aksel.rezimBerubah ? ", REZIM BERUBAH" : ""}) · Runner Score ${h.runner.dataCukup ? `${h.runner.skor.toFixed(0)} ${h.runner.state}` : "–"}`,
     ringkasKomponenMasuk(s),
     `Harga ${m.harga?.toPrecision(4) ?? "?"} · MCAP $${Math.round(t.mcap_usd ?? 0).toLocaleString("en")} · Liq $${Math.round(m.liqKini ?? t.liquidity_usd ?? 0).toLocaleString("en")} (15m ${m.trenLiq15Pct === null ? "?" : (m.trenLiq15Pct >= 0 ? "+" : "") + m.trenLiq15Pct.toFixed(0) + "%"}) · holder ${m.holdersKini ?? t.holder_count ?? "?"}`,
-    `Net 5m ${usd(m.j5.netFlow)} · 15m ${usd(m.j15.netFlow)} · absorpsi ${m.j15.rasioAbsorpsi === null ? "– (tanpa net sell)" : m.j15.rasioAbsorpsi.toFixed(2) + "× mekanis"} · vol 15m ${m.j15.volPctLiq === null ? "?" : m.j15.volPctLiq.toFixed(0) + "% liq"}${s.tanda.hiddenPressure ? " · HIDDEN PRESSURE" : ""}`,
-    `Struktur: ${st.swingLowTerakhir ? `swing low ${st.swingLowTerakhir.harga.toPrecision(3)}` : "belum ada swing low"}${st.higherLow ? " · HL" : ""}${st.reclaim ? " · RECLAIM" : ""}${st.breakdown ? " · BREAKDOWN" : ""}${s.tanda.flat ? " · flat" : ""} · drawdown ATH ${k.ath.drawdownAthPct === null ? "?" : "−" + k.ath.drawdownAthPct.toFixed(0) + "%"} (6j ${k.ath.drawdown6jPct === null ? "?" : "−" + k.ath.drawdown6jPct.toFixed(0) + "%"})`,
+    `Net 5m ${usd(m.j5.netFlow)} · 15m ${usd(m.j15.netFlow)} · absorpsi ${m.j15.rasioAbsorpsi === null ? "– (tanpa net sell)" : m.j15.rasioAbsorpsi.toFixed(2) + "× mekanis"} · vol 15m ${m.j15.volPctLiq === null ? "?" : m.j15.volPctLiq.toFixed(0) + "% liq"}${s.komponen.tekanan.adaData && s.komponen.tekanan.nilai > 0 ? ` · ${s.komponen.tekanan.catatan}` : s.tanda.hiddenPressure ? " · HIDDEN PRESSURE" : ""}`,
+    `Struktur: ${st.swingLowTerakhir ? `swing low ${st.swingLowTerakhir.harga.toPrecision(3)}` : "belum ada swing low"}${st.higherLow ? " · HL" : ""}${st.reclaim ? " · RECLAIM" : ""}${st.breakdown ? " · BREAKDOWN" : ""}${s.tanda.flat ? " · flat" : ""} · drawdown ATH ${k.ath.drawdownAthPct === null ? "?" : "−" + k.ath.drawdownAthPct.toFixed(0) + "%"} (6j ${k.ath.drawdown6jPct === null ? "?" : "−" + k.ath.drawdown6jPct.toFixed(0) + "%"}) · dasar ${h.keadaan.hargaDasar?.toPrecision(3) ?? "?"} (kompresi ${Math.round(h.keadaan.menitKompresi ?? 0)} mnt)`,
     `Smart ${k.smart.lalu1j ?? "?"}→${k.smart.kini ?? "?"} · KOL ${k.smart.kolLalu1j ?? "?"}→${k.smart.kolKini ?? "?"} · walletQ ${k.walletQ.skor === null ? "–" : k.walletQ.skor.toFixed(0)} · sinyal 2j ${k.sinyal2j.nSumber} sumber${k.sinyal2j.nCallerBeli ? `, ${k.sinyal2j.nCallerBeli} caller beli` : ""}`,
     `Keamanan: top-10 ${k.keamanan.top10Pct?.toFixed(0) ?? "?"}% · bundler ${k.keamanan.bundlerPct?.toFixed(0) ?? "?"}% · dev ${k.keamanan.devPct?.toFixed(1) ?? "?"}% · pajak ${k.keamanan.pajakJualPct ?? "?"}%${s.hardFilter.lolos ? "" : ` · HARD FILTER: ${s.hardFilter.alasan.join("; ")}`}`,
   ];
   if (h.tier === 2) baris.push(`Konfirmasi pullback ${h.konfirmasiTier2.n}/4: ${h.konfirmasiTier2.lolos.join(", ") || "-"}`);
+  if (s.jalur === "EARLY") baris.push(`EARLY (umur ${k.umurMenit?.toFixed(0) ?? "?"} mnt): ${k.early.alasan.join(", ")} — ambang +5, bobot Solana PDF, bundler ≤25/sniper ≤20/top10 ≤40`);
   if (thesis && thesis.jumlahCaller > 0) baris.push(`Thesis: ${thesis.ringkasan.slice(0, 200)}`);
   baris.push(`Alasan: ${h.alasan.slice(0, 4).join("; ")}`);
   baris.push(`https://gmgn.ai/${gmgnPath(t.chain)}/token/${t.address}`);
@@ -207,7 +214,7 @@ export async function runnerWatchTick(): Promise<RingkasTickRW> {
         ringkas.dinilai++;
         if (n.metrik.menitData === 0 && n.metrik.harga === null) { ringkas.tanpaData++; }
         const kt2 = konfirmasiTier2(n.metrik, n.konteks, n.hasil);
-        const tr = transisiState(keadaan, { ts: now, skor: n.aksel.skorHalus, aksel: n.aksel, hasil: n.hasil, harga: n.metrik.harga, tier: w.tier, konfirmasiTier2: kt2.n, liqKini: n.metrik.liqKini, liqMasukWatch: keadaan.liqMasukWatch }, p);
+        const tr = transisiState(keadaan, { ts: now, skor: n.aksel.skorHalus, aksel: n.aksel, hasil: n.hasil, harga: n.metrik.harga, tier: w.tier, konfirmasiTier2: kt2.n, liqKini: n.metrik.liqKini, liqMasukWatch: keadaan.liqMasukWatch, hargaMedian15: n.hargaMedian15 }, p);
         const h: HasilTokenWatch = { token, tier: w.tier, metrik: n.metrik, konteks: n.konteks, hasil: n.hasil, runner: n.runner, aksel: n.aksel, keadaan: tr.keadaan, dari: tr.dari, ke: tr.ke, arah: tr.arah, alasan: tr.alasan, konfirmasiTier2: kt2 };
         kvSetJson(kunciState, { ...tr.keadaan, liqMasukWatch: keadaan.liqMasukWatch });
         if (n.metrik.menitData >= 5) catatStateToken(h, now);
@@ -215,7 +222,7 @@ export async function runnerWatchTick(): Promise<RingkasTickRW> {
         if (tr.arah === "drop") {
           ringkas.drop++;
           upDrop.run(n.aksel.skorHalus, now, now, tr.alasan.join("; ").slice(0, 200), token.id);
-          kvDel(kunciState); kvDel(`rw_riwayat_${token.id}`);
+          kvDel(kunciState); kvDel(`rw_riwayat_${token.id}`); kvDel(`rw_wq_${token.id}`);
           logger.info(`runner-watch DROP $${token.symbol ?? "?"} (${token.chain}): ${tr.alasan.join("; ")}`);
           continue;
         }
