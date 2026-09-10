@@ -40,7 +40,9 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
   if (!cfg.sesiPengguna || !cfg.apiId || !cfg.apiHash) return false;
   const pantau = new Set(cfg.dmPantau.map((u) => u.replace(/^@/, "").toLowerCase()));
   const chatPantau = new Set(cfg.chatPantau.map((u) => u.replace(/^@/, "").toLowerCase()));
-  const chatCatat = new Set(cfg.chatCatatSaja.map((u) => u.replace(/^@/, "").toLowerCase()));
+  // Channel repost tweet (varian T, 10 Sep 2026): ikut dicatat ke dm_pantau seperti chatCatatSaja, lalu diurai tweetPemicu.ts
+  const chatTweet = new Set(getConfig().tweet.chats.map((u) => u.replace(/^@/, "").toLowerCase()));
+  const chatCatat = new Set([...cfg.chatCatatSaja.map((u) => u.replace(/^@/, "").toLowerCase()), ...chatTweet]);
   try {
     klien = new TelegramClient(new StringSession(cfg.sesiPengguna), cfg.apiId, cfg.apiHash, {
       connectionRetries: 10,
@@ -59,6 +61,7 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
     klien.addEventHandler(async (ev: NewMessageEvent) => {
       try {
         const msg = ev.message;
+        const diterima = Date.now(); // sebelum getSender/getChat — dipakai ukur latensi channel repost tweet
         const teks = msg.message ?? "";
         if (!teks) return;
         const pengirim = (await msg.getSender().catch(() => null)) as { username?: string; firstName?: string; bot?: boolean } | null;
@@ -79,6 +82,12 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         getDb()
           .prepare("INSERT OR IGNORE INTO dm_pantau (pada, dari, chat_id, msg_id, teks, ca_json) VALUES (?, ?, ?, ?, ?, ?)")
           .run(Date.now(), nama, chatId, msg.id, teks.slice(0, 4000), JSON.stringify(ca));
+        if (namaChat !== "" && chatTweet.has(namaChat)) {
+          // Varian T: urai tweet tokoh → kata kunci → token narasi (paper). Tidak ditunggu agar pembaca DM tidak tertahan.
+          const { prosesPesanTweet } = await import("../belajar/tweetPemicu.js");
+          void prosesPesanTweet({ pada: diterima, chat: namaChat, msgId: msg.id, teks }).catch((err) => logger.warn({ err: String(err) }, "tweet pemicu gagal"));
+          return;
+        }
         if (catatSaja) return; // sumber riset (user 7 Sep 2026: channel Cielo/topfomo/alpha) — dicatat saja, tidak memicu apa pun
         if (ca.length === 0) {
           logger.debug(`DM @${nama} tanpa CA: ${teks.slice(0, 80).replace(/\s+/g, " ")}`);

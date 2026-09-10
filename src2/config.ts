@@ -724,6 +724,26 @@ export const ConfigSchema = z.object({
     maksToken: z.number().int().min(1).default(30),
     maksBlokPerPanggilan: z.number().int().min(100).default(2000), // batas eth_getLogs RPC publik
   }).default({ aktif: true, chains: ["robinhood", "bsc"], lanjutMenitSetelahTutup: 60, maksToken: 30, maksBlokPerPanggilan: 2000 }),
+  // VARIAN T — PEMICU TWEET (10 Sep 2026, docs/RENCANA-RUNNER-ENGINE.md bagian B): tweet Elon/Trump/CZ/He Yi
+  // dari channel repost Telegram (dibaca lewat sesi akun user, seperti chatCatatSaja) → kata kunci → token
+  // narasi on-chain → posisi PAPER kode "T" (exit persis F4). `chats` kosong = modul tidur; pesan dari chat di
+  // daftar ini selalu dicatat ke tweet_pemicu (ukur latensi channel) walau aktif=false; posisi hanya bila aktif.
+  tweet: z.object({
+    aktif: z.boolean().default(false),
+    chats: z.array(z.string()).default([]), // username channel repost tweet (tanpa @)
+    akun: z.array(z.string()).default(["elonmusk", "realDonaldTrump", "cz_binance", "heyibinance"]),
+    chainPrioritas: z.record(z.string(), z.string()).default({ elonmusk: "robinhood", realDonaldTrump: "robinhood", cz_binance: "bsc", heyibinance: "bsc" }),
+    chainTambahan: z.array(z.string()).default([]), // chain lain yang ikut dicoba (satu entry per tweet per chain)
+    jendelaBaruMenit: z.number().min(1).default(15), // mode b: pantau token baru 0–N mnt sesudah tweet
+    tungguMenitBaru: z.number().min(0).default(2), // mode b: beri waktu cluster terbentuk sebelum memilih pemimpin
+    holderMinBaru: z.number().int().min(0).default(30), // mode b: pemimpin minimal punya holder sebanyak ini
+    liqMinUsd: z.number().min(0).default(5_000),
+    pajakMaksPct: z.number().min(0).default(2),
+    bundleMaksPct: z.number().min(0).max(100).default(30),
+    cariDexScreener: z.boolean().default(true), // pencarian /latest/dex/search (HTTP, bukan RPC) untuk kata kunci utama
+    maksPosisi: z.number().int().min(1).default(4),
+    nilaiSetelahMenit: z.number().min(5).default(60), // penilaian pemimpin (siapa yang sebenarnya lari)
+  }).default({ aktif: false, chats: [], akun: ["elonmusk", "realDonaldTrump", "cz_binance", "heyibinance"], chainPrioritas: { elonmusk: "robinhood", realDonaldTrump: "robinhood", cz_binance: "bsc", heyibinance: "bsc" }, chainTambahan: [], jendelaBaruMenit: 15, tungguMenitBaru: 2, holderMinBaru: 30, liqMinUsd: 5_000, pajakMaksPct: 2, bundleMaksPct: 30, cariDexScreener: true, maksPosisi: 4, nilaiSetelahMenit: 60 }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —
