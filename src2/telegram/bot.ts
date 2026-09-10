@@ -16,6 +16,7 @@ import { onNewProposal, setPaused, isPaused, type NewProposalEvent } from "../me
 import { activateProposal, manualSell, emergencyStop, tutupSemuaUji } from "../dagang/posisi.js";
 import { cekLive, eksekusiTunda, hentikanLive, jualLiveManual, jualSemuaLive, modalUntuk, semuaVarianLive, statusLiveTeks, tesBeliLive, varianLiveUntuk } from "../dagang/eksekutorLive.js";
 import { siapTrade } from "../dagang/gmgnTrade.js";
+import { batalStopGmgn, teksDaftarStopGmgn } from "../dagang/stopGmgn.js";
 import { kvGetJson, kvSetJson } from "../db/database.js";
 import type { Chain } from "../collectors/types.js";
 import { getSummary, resetPortfolio } from "../dagang/portofolio.js";
@@ -83,6 +84,7 @@ export async function startBot(): Promise<boolean> {
       { command: "live_tes", description: "Uji beli kecil: /live_tes <chain> <CA> <usd>" },
       { command: "live_jual", description: "Jual posisi live: /live_jual <id> <persen>" },
       { command: "live_jual_semua", description: "Jual SEMUA posisi live" },
+      { command: "stop_gmgn", description: "Order stop GMGN (LimitOrder): daftar / batal <order_id>" },
       { command: "live_konfirmasi", description: "Ganti mode: konfirmasi tombol / otomatis" },
       { command: "laporan", description: "Laporan harian" },
       { command: "hasil", description: "Hasil paper per varian: /hasil bsc 12" },
@@ -403,6 +405,24 @@ export async function startBot(): Promise<boolean> {
       return;
     }
     await ctx.reply(await jualLiveManual(kunci, persen));
+  });
+  // /stop_gmgn (10 Sep 2026): order stop mandiri GMGN (LimitOrder) yang dipasang bot sesudah TP1/TP2 —
+  // tanpa argumen = daftar (kv bot + GET strategy/orders per chain live, jarak 6 dtk); "batal <order_id> [chain]"
+  // = POST strategy/cancel dengan order_type:"limit_order" lalu kv live_sl_dasar* ditandai batal_manual.
+  // Hanya pemilik: gerbang bot.use di atas sudah menolak chat lain, ditegaskan lagi karena ini uang sungguhan.
+  bot.command("stop_gmgn", async (ctx) => {
+    if (ctx.chat?.id !== chatId || (ctx.from && ctx.from.id !== chatId)) return;
+    const [sub, orderId, chainArg] = String(ctx.match ?? "").trim().split(/\s+/);
+    if (!sub) {
+      await ctx.reply("Membaca order stop GMGN (≈6 dtk per chain)…");
+      await ctx.reply(await teksDaftarStopGmgn(), { parse_mode: "Markdown" });
+      return;
+    }
+    if (sub.toLowerCase() !== "batal" || !orderId) {
+      await ctx.reply("Pakai: /stop_gmgn — daftar order stop\n/stop_gmgn batal <order_id> [bsc|robinhood|base] — batalkan satu order");
+      return;
+    }
+    await ctx.reply(await batalStopGmgn(orderId, chainArg ?? null), { parse_mode: "Markdown" });
   });
 
   // CALL SMART MONEY: teruskan (forward) alert copyfomo/Fomo/Cielo ke bot ini.
