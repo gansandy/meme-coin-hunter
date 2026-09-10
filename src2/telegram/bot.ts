@@ -93,6 +93,8 @@ export async function startBot(): Promise<boolean> {
       { command: "fw_banding", description: "Uji pembanding FW vs alert copyfomo: /fw_banding 24" },
       { command: "cek", description: "Cek kelayakan token: /cek <CA> [chain]" },
       { command: "thesis", description: "Thesis & caller KOL lintas sumber: /thesis <CA> [chain]" },
+      { command: "walletq", description: "Kualitas wallet pemegang (confirmation layer): /walletq <CA> [chain]" },
+      { command: "pantau", description: "Masukkan token ke watchlist runner (data mikro): /pantau <CA> [chain]" },
       { command: "kode_sinyal", description: "Kode untuk memasang chat kedua penerima sinyal W/F/F4" },
       { command: "sinyal", description: "Proposal terbaru" },
       { command: "stop_darurat", description: "Batalkan order / jual semua (paper)" },
@@ -170,11 +172,50 @@ export async function startBot(): Promise<boolean> {
 
   bot.command("status", (ctx) => ctx.reply(pesanStatus(getSummary()), { parse_mode: "Markdown" }));
 
+  // /cek: teks lama + 3 baris baru (👛 Wallet, 💭 Thesis, 🏃 Runner) + tautan dashboard #cek=<chain>:<ca> (10 Sep 2026, §8).
+  // Pemisah argumen dibetulkan: sebelumnya /s+/ (tanpa backslash) memotong alamat Solana yang mengandung huruf "s".
   bot.command("cek", async (ctx) => {
-    const arg = (ctx.match ?? "").toString().trim().split(/s+/).filter(Boolean);
+    const arg = (ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean);
     if (!arg[0]) { await ctx.reply("Pakai: /cek <alamat kontrak> [robinhood|bsc|base|solana]"); return; }
     await ctx.reply("Memeriksa…");
-    try { await ctx.reply(await laporanCekToken(arg[0], arg[1])); } catch (err) { await ctx.reply(`Gagal memeriksa: ${String(err).slice(0, 200)}`); }
+    try { await ctx.reply((await laporanCekToken(arg[0], arg[1])).slice(0, 4000), { link_preview_options: { is_disabled: true } }); } catch (err) { await ctx.reply(`Gagal memeriksa: ${String(err).slice(0, 200)}`); }
+  });
+  // /walletq <CA> [chain] — lapisan wallet (kualitasWalletToken) saja, DB tanpa jaringan (10 Sep 2026, §8)
+  bot.command("walletq", async (ctx) => {
+    const arg = (ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean);
+    if (!arg[0]) { await ctx.reply("Pakai: /walletq <alamat kontrak> [robinhood|bsc|base|solana]"); return; }
+    try {
+      const { getTokenByAddress } = await import("../db/repos.js");
+      const { kualitasWalletToken } = await import("../belajar/walletKonfirmasi.js");
+      const { teksWalletRingkas, tautanDashboardCek, chainSah } = await import("../belajar/cekToken.js");
+      const chains = arg[1] && chainSah(arg[1]) ? [arg[1]] : (["robinhood", "bsc", "base", "solana"] as const);
+      let token: { id: number; chain: string; symbol: string | null } | undefined;
+      for (const c of chains) { token = getTokenByAddress(c, arg[0]); if (token) break; }
+      if (!token) { await ctx.reply(`Token ${arg[0].slice(0, 10)}… belum ada di DB bot — jalankan /pantau <CA> [chain] dulu supaya dibuat & direkam.`); return; }
+      const w = kualitasWalletToken(token.id);
+      const tier = (t: string) => w.walletDikenal.filter((x) => x.tier === t);
+      const baris = [
+        `👛 WALLET $${token.symbol ?? "?"} (${token.chain}) ${arg[0].slice(0, 8)}…`,
+        teksWalletRingkas(w),
+        ...Object.entries(w.komponen).map(([k, v]) => `• ${k}: ${v.adaData ? `${Math.round(v.nilai)}/${v.maks}` : `–/${v.maks}`} ${v.catatan}`),
+        ...["A", "B", "C"].flatMap((t) => tier(t).slice(0, 5).map((x) => `  ${t} ${x.handle ?? x.wallet.slice(0, 8) + "…"} edge ${Math.round(x.skorEdge)} hit ${x.hitRate === null ? "?" : Math.round(x.hitRate * 100) + "%"} runner ${x.nRunner}/${x.nToken}${x.masihPegang === null ? "" : x.masihPegang ? " pegang" : " keluar"}`)),
+        ...w.repeatBuyers.slice(0, 5).map((x) => `  repeat ${x.handle ?? x.wallet.slice(0, 8) + "…"} beli ${x.nBeli}× $${Math.round(x.usdBeli)} jual ${x.nJual}×${x.menambah ? " menambah" : ""}`),
+        ...(w.catatan.length ? ["Catatan: " + w.catatan.join("; ")] : []),
+        tautanDashboardCek(token.chain, arg[0]),
+      ];
+      await ctx.reply(baris.join("\n").slice(0, 3900), { link_preview_options: { is_disabled: true } });
+    } catch (err) { await ctx.reply(`Gagal membaca wallet: ${String(err).slice(0, 200)}`); }
+  });
+  // /pantau <CA> [chain] — masukkan token ke mikro_watch tier 1 (sama dengan tombol "📡 Pantau 15 menit" di dashboard); tidak membuka posisi
+  bot.command("pantau", async (ctx) => {
+    const arg = (ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean);
+    if (!arg[0]) { await ctx.reply("Pakai: /pantau <alamat kontrak> [robinhood|bsc|base|solana] — token masuk watchlist runner tier 1, data mikro direkam per menit; cek lagi dengan /cek setelah 5–15 menit."); return; }
+    try {
+      const { pantauTokenManual, tautanDashboardCek } = await import("../belajar/cekToken.js");
+      const h = await pantauTokenManual(arg[0], arg[1], "telegram");
+      if (!h.ok) { await ctx.reply(`✕ Tidak bisa memantau: ${h.alasan}`); return; }
+      await ctx.reply(`📡 ${h.sudahDipantau ? "Sudah dipantau" : "Dipantau"} (${h.chain}, token #${h.tokenId}${h.baru ? ", baru dibuat dari DexScreener" : ""}): ${h.alasan}. Data mikro terkumpul per menit — /cek lagi setelah 5–15 menit untuk Entry Score.\n${tautanDashboardCek(h.chain ?? "auto", arg[0])}`, { link_preview_options: { is_disabled: true } });
+    } catch (err) { await ctx.reply(`Gagal memantau: ${String(err).slice(0, 200)}`); }
   });
   // Thesis KOL (10 Sep 2026, rencana cari-runner §7): /thesis <CA> [chain] → gabungan caller lintas sumber, DB saja
   bot.command("thesis", async (ctx) => {
