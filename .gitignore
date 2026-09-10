@@ -7,3 +7,4 @@ config/config.json
 *.db-wal
 *.db-shm
 .env
+.claude/worktrees/

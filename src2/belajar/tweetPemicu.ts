@@ -543,6 +543,8 @@ export async function prosesPesanTweet(p: { pada: number; chat: string; msgId: n
     // Mode (b): pantau token baru 0–N mnt sesudah tweet (tick tweetTick)
     db.prepare("UPDATE tweet_pemicu SET status = 'PANTAU', alasan = ? WHERE id = ?").run(lama.length > 0 ? `mode a ${nMasuk} entry; pantau token baru di ${sisaChain.join("/")}` : `tidak ada token lama cocok; pantau token baru ${cfg.tweet.jendelaBaruMenit} mnt`, id);
   }
+  // Saat tweet.aktif=false hanya merekam & mengukur latensi — jangan banjiri chat utama (Elon puluhan tweet/hari).
+  if (!cfg.tweet.aktif) return;
   notify(
     `🐦 Tweet @${t.penulis} (${p.chat}, latensi channel ${latensi}): "${t.teks.slice(0, 140).replace(/\s+/g, " ")}"\n` +
       `Kata kunci: ${t.kata.semua.join(", ") || "-"} ${t.kata.emoji.join("")} · chain ${chains.join("/")}\n` +
