@@ -214,6 +214,17 @@ export async function runnerWatchTick(): Promise<RingkasTickRW> {
         if (keadaan.liqMasukWatch === null && n.metrik.liqKini !== null) keadaan.liqMasukWatch = n.metrik.liqKini;
         ringkas.dinilai++;
         if (n.metrik.menitData === 0 && n.metrik.harga === null) { ringkas.tanpaData++; }
+        // SCAM TRANSFER-IN (user 10 Sep 2026): begitu gmgn_json memuat ringkasan top trader yang memenuhi aturan, token langsung
+        // DROP dari watchlist (bukan sekadar gagal ENTRY) dan dikunci 7 hari — supaya tidak tampil lagi di "Call berpotensi".
+        const scamHf = n.hasil.hardFilter.alasan.find((a) => a.startsWith("SCAM transfer-in"));
+        if (scamHf) {
+          ringkas.drop++;
+          upDrop.run(n.aksel.skorHalus, now, now, scamHf.slice(0, 200), token.id);
+          kvDel(kunciState); kvDel(`rw_riwayat_${token.id}`); kvDel(`rw_wq_${token.id}`);
+          kvSet(`watch_kunci_${token.id}`, String(now + 7 * 86_400_000));
+          logger.warn(`runner-watch DROP $${token.symbol ?? "?"} (${token.chain}): ${scamHf}`);
+          continue;
+        }
         const kt2 = konfirmasiTier2(n.metrik, n.konteks, n.hasil);
         const tr = transisiState(keadaan, { ts: now, skor: n.aksel.skorHalus, aksel: n.aksel, hasil: n.hasil, harga: n.metrik.harga, tier: w.tier, konfirmasiTier2: kt2.n, liqKini: n.metrik.liqKini, liqMasukWatch: keadaan.liqMasukWatch, hargaMedian15: n.hargaMedian15 }, p);
         const h: HasilTokenWatch = { token, tier: w.tier, metrik: n.metrik, konteks: n.konteks, hasil: n.hasil, runner: n.runner, aksel: n.aksel, keadaan: tr.keadaan, dari: tr.dari, ke: tr.ke, arah: tr.arah, alasan: tr.alasan, konfirmasiTier2: kt2 };
