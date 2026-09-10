@@ -1,4 +1,5 @@
 import { getDb } from "../db/database.js";
+import { ringkasHitTrader } from "../belajar/validasiTrader.js";
 import { formatJakarta } from "../util/time.js";
 
 // Ringkasan hasil per varian (paper) untuk satu chain & jendela waktu — perintah Telegram
@@ -95,8 +96,12 @@ export function ringkasTrader(jam: number): string {
   }
   const usd = (v: number) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(0)}`;
   const baris = [`🏅 Trader copyfomo ${jam} jam terakhir (posisi F+F4; ★ inti, ☆ baru)`];
+  // 10 Sep 2026 (validasi trader inti §6): baris "hit TP1 7h/30h" dari trader_validasi (beli pertama per CA → puncak 24 jam)
+  const hit = ringkasHitTrader([...agg.keys()]);
   for (const [h, a] of [...agg.entries()].sort((x, y) => y[1].pnl - x[1].pnl)) {
     baris.push(`${inti.size === 0 || inti.has(h.toLowerCase()) ? "★" : "☆"} ${h}: ${a.n} posisi, ${a.menang}/${a.tutup} menang, ${usd(a.pnl)} (${[...a.chains].map((c) => c.slice(0, 3)).join(",")})`);
+    const v = hit.get(h.toLowerCase());
+    if (v) baris.push(`    ${v}`);
   }
   const tierAgg = (pred: (h: string) => boolean) => { let n = 0, menang = 0, tutup = 0, pnl = 0; for (const [h, a] of agg) if (pred(h)) { n += a.n; menang += a.menang; tutup += a.tutup; pnl += a.pnl; } return `${n} posisi, ${menang}/${tutup} menang, ${usd(pnl)}`; };
   if (inti.size > 0) baris.push("", `★ inti: ${tierAgg((h) => inti.has(h.toLowerCase()))}`, `☆ baru: ${tierAgg((h) => !inti.has(h.toLowerCase()))}`);
