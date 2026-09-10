@@ -49,6 +49,8 @@ export interface ParamWm {
   menangKali: number;
   jendelaJam: number;
   batasEarlyMenit: Record<string, number>;
+  /** hit_runner_susut yang dianggap "penuh" (60 poin). 10 Sep 2026: rata-rata populasi n≥5 = 10,7 % → acuan 3× = 0,32. */
+  hitRunnerAcuan: number;
   /** wallet busuk (config fomoWallet.walletBlokir) → tier X */
   walletBlokir: string[];
   /** handle dibuang user (config uji.handleBlokir) → identitas @handle tidak dipercaya */
@@ -61,10 +63,10 @@ export function paramDariConfig(): ParamWm {
   const c = getConfig();
   return {
     runnerKali: c.walletMemori.runnerKali, menangKali: c.walletMemori.menangKali, jendelaJam: c.walletMemori.jendelaJam,
-    batasEarlyMenit: c.walletMemori.batasEarlyMenit, walletBlokir: c.fomoWallet.walletBlokir, handleBlokir: c.uji.handleBlokir, batasBaris: 5000,
+    batasEarlyMenit: c.walletMemori.batasEarlyMenit, hitRunnerAcuan: c.walletMemori.hitRunnerAcuan, walletBlokir: c.fomoWallet.walletBlokir, handleBlokir: c.uji.handleBlokir, batasBaris: 5000,
   };
 }
-export const PARAM_WM_DEFAULT: ParamWm = { runnerKali: 3, menangKali: 1.5, jendelaJam: 24, batasEarlyMenit: { solana: 30, bsc: 60, robinhood: 60, base: 60 }, walletBlokir: [], handleBlokir: [], batasBaris: 5000 };
+export const PARAM_WM_DEFAULT: ParamWm = { runnerKali: 3, menangKali: 1.5, jendelaJam: 24, batasEarlyMenit: { solana: 30, bsc: 60, robinhood: 60, base: 60 }, hitRunnerAcuan: 0.32, walletBlokir: [], handleBlokir: [], batasBaris: 5000 };
 
 // ---------------------------------------------------------------------------------------------
 // kv per DB (bukan kvGet/kvSet global supaya DB sementara/salinan bisa dipakai)
@@ -599,7 +601,9 @@ export interface KomponenEdge {
 }
 
 /**
- * skor_edge 0–100 (rencana §6): dasar = 60 × hit_runner_susut + 20 × clamp(log2(1 + roi_median) / 2, 0, 1)
+ * skor_edge 0–100 (rencana §6): dasar = 60 × clamp(hit_runner_susut / hitRunnerAcuan, 0, 1) + 20 × clamp(log2(1 + roi_median) / 2, 0, 1)
+ * (10 Sep 2026: skala hit relatif ke populasi — acuan 0,32 ≈ 3× rata-rata 10,7 %; sebelumnya 60 × hit mutlak membuat tier A
+ * nyaris mustahil: 1 dari 277 rb wallet, frankdegods 27 % runner = skor 26)
  * (roi_median adalah rasio hasil; +1 → kelipatan, jadi roi_median +300 % = 2×/2 = 1 → penuh) + 10 bila masuk early
  * (median menit ≤ batas chain) atau mcap masuk kecil (median ≤ $300 rb) + 10 exit bertahap (5 bila tahan);
  * × 0,6 bila konsentrasi_untung ≥ 0,7 ("menang sekali"); spray (× 0,4 bila > 10 token/hari, × 0,7 bila 5–10) HANYA
@@ -607,11 +611,12 @@ export interface KomponenEdge {
  * membeli belasan token/hari; banyak beli bukan dosa bila hit rate-nya baik — yang dihukum adalah spray-and-pray);
  * n_dinilai < 5 → maksimum 45.
  */
-export function hitungSkorEdge(p: { nDinilai: number; hitRunnerSusut: number; roiMedian: number | null; entryMenitMedian: number | null; entryMcapMedian: number | null; exitStyle: string | null; konsentrasiUntung: number | null; sprayIndex: number }, batasEarlyMenit: number): KomponenEdge {
+export function hitungSkorEdge(p: { nDinilai: number; hitRunnerSusut: number; roiMedian: number | null; entryMenitMedian: number | null; entryMcapMedian: number | null; exitStyle: string | null; konsentrasiUntung: number | null; sprayIndex: number }, batasEarlyMenit: number, hitRunnerAcuan = 0.32): KomponenEdge {
   const roiBagian = p.roiMedian !== null && p.roiMedian > -1 ? clamp(Math.log2(1 + p.roiMedian) / 2, 0, 1) : 0;
   const bonusEarly = (p.entryMenitMedian !== null && p.entryMenitMedian <= batasEarlyMenit) || (p.entryMcapMedian !== null && p.entryMcapMedian <= 300_000) ? 10 : 0;
   const bonusExit = p.exitStyle === "bertahap" ? 10 : p.exitStyle === "tahan" ? 5 : 0;
-  const dasar = 60 * p.hitRunnerSusut + 20 * roiBagian + bonusEarly + bonusExit;
+  const hitBagian = clamp(p.hitRunnerSusut / Math.max(0.05, hitRunnerAcuan), 0, 1);
+  const dasar = 60 * hitBagian + 20 * roiBagian + bonusEarly + bonusExit;
   const faktorKonsentrasi = p.konsentrasiUntung !== null && p.konsentrasiUntung >= 0.7 ? 0.6 : 1;
   const sprayTerbuktiJelek = p.nDinilai >= 5 && p.hitRunnerSusut < 0.2;
   const faktorSpray = !sprayTerbuktiJelek ? 1 : p.sprayIndex > 10 ? 0.4 : p.sprayIndex >= 5 ? 0.7 : 1;
@@ -645,7 +650,7 @@ export function hitungProfil(m: MasukanProfil, param: ParamWm = PARAM_WM_DEFAULT
   const entryMenitMedian = median(menits);
   const entryMcapMedian = median(mcaps);
   const batasEarly = param.batasEarlyMenit[m.chain] ?? 60;
-  const edge = hitungSkorEdge({ nDinilai, hitRunnerSusut, roiMedian, entryMenitMedian, entryMcapMedian, exitStyle, konsentrasiUntung: konsentrasi, sprayIndex }, batasEarly);
+  const edge = hitungSkorEdge({ nDinilai, hitRunnerSusut, roiMedian, entryMenitMedian, entryMcapMedian, exitStyle, konsentrasiUntung: konsentrasi, sprayIndex }, batasEarly, param.hitRunnerAcuan);
   const tagMayoritasBuruk = m.tagBuruk !== null && m.tagBuruk.total >= 2 && m.tagBuruk.n * 2 > m.tagBuruk.total;
   // spray saja tidak lagi membuat X (10 Sep 2026): X = diblokir atau tag GMGN buruk mayoritas; spray hanya dicatat
   const alasanX = m.diblokir ? "walletBlokir" : tagMayoritasBuruk ? `tag GMGN sniper/bundler/sandwich ${m.tagBuruk!.n}/${m.tagBuruk!.total}` : null;

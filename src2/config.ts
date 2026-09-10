@@ -869,7 +869,8 @@ export const ConfigSchema = z.object({
     jendelaJam: z.number().default(24),
     batasEarlyMenit: z.record(z.string(), z.number()).default({ solana: 30, bsc: 60, robinhood: 60, base: 60 }),
     validasiTraderJam: z.number().default(1),
-  }).default({ aktif: true, intervalMenit: 10, runnerKali: 3, menangKali: 1.5, jendelaJam: 24, batasEarlyMenit: { solana: 30, bsc: 60, robinhood: 60, base: 60 }, validasiTraderJam: 1 }),
+    hitRunnerAcuan: z.number().min(0.05).max(1).default(0.32), // hit runner yang dianggap penuh (≈3× rata-rata populasi 10,7 %)
+  }).default({ aktif: true, intervalMenit: 10, runnerKali: 3, menangKali: 1.5, jendelaJam: 24, batasEarlyMenit: { solana: 30, bsc: 60, robinhood: 60, base: 60 }, validasiTraderJam: 1, hitRunnerAcuan: 0.32 }),
   // THESIS KOL (rencana §7): parser thesis copyfomo, akumulasi beli ke-N lintas hari, conviction, konfluensi.
   thesisKol: z.object({
     aktif: z.boolean().default(true),

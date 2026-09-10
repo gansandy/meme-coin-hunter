@@ -142,9 +142,11 @@ cek("(5) menang sekali: konsentrasi_untung ≥ 0,7 dan catatan ×0,6", (pO?.kons
   const dengan = hitungSkorEdge({ nDinilai: 6, hitRunnerSusut: 2 / 10, roiMedian: 0.05, entryMenitMedian: 10, entryMcapMedian: 100_000, exitStyle: null, konsentrasiUntung: 0.9, sprayIndex: 0 }, 60);
   cek("(5) hitungSkorEdge: konsentrasi ≥0,7 = 0,6 × skor tanpa konsentrasi", Math.abs(dengan.skor - Math.round(tanpa.skor * 0.6 * 10) / 10) < 0.11, `${tanpa.skor} → ${dengan.skor}`);
   const spray7 = hitungSkorEdge({ nDinilai: 6, hitRunnerSusut: 0.5, roiMedian: 1, entryMenitMedian: 10, entryMcapMedian: 100_000, exitStyle: "bertahap", konsentrasiUntung: 0.3, sprayIndex: 7 }, 60);
-  cek("(4) hitungSkorEdge: spray 5–10 dengan hasil baik (susut 0,5) → TANPA penalti (60)", Math.abs(spray7.skor - 60) < 0.11, `skor=${spray7.skor}`);
+  cek("(4) hitungSkorEdge: spray 5–10 dengan hasil baik (susut 0,5 ≥ acuan 0,32 → 60) → TANPA penalti (60+10+10+10=90)", Math.abs(spray7.skor - 90) < 0.11, `skor=${spray7.skor}`);
   const spray7jelek = hitungSkorEdge({ nDinilai: 6, hitRunnerSusut: 0.1, roiMedian: 1, entryMenitMedian: 10, entryMcapMedian: 100_000, exitStyle: "bertahap", konsentrasiUntung: 0.3, sprayIndex: 7 }, 60);
-  cek("(4) hitungSkorEdge: spray 5–10 dengan hasil jelek (susut 0,1) → ×0,7 (60×0,1+10+10+10=36 → 25,2)", Math.abs(spray7jelek.skor - 25.2) < 0.11, `skor=${spray7jelek.skor}`);
+  cek("(4) hitungSkorEdge: spray 5–10 dengan hasil jelek (susut 0,1) → ×0,7 (60×0,1/0,32+10+10+10=48,75 → 34,1)", Math.abs(spray7jelek.skor - 34.1) < 0.11, `skor=${spray7jelek.skor}`);
+  const frank = hitungSkorEdge({ nDinilai: 81, hitRunnerSusut: 0.27, roiMedian: -0.17, entryMenitMedian: 34, entryMcapMedian: 354_600, exitStyle: "sekali", konsentrasiUntung: 0.2, sprayIndex: 14.7 }, 60);
+  cek("(4) profil frankdegods 10 Sep (27% runner, roi med −17%, spray 14,7) → ≈60,6 (tier B), tanpa penalti spray", Math.abs(frank.skor - 60.6) < 0.11 && frank.faktorSpray === 1, `skor=${frank.skor} spray=${frank.faktorSpray}`);
   const sprayBelum = hitungSkorEdge({ nDinilai: 2, hitRunnerSusut: 1 / 6, roiMedian: null, entryMenitMedian: 10, entryMcapMedian: 100_000, exitStyle: null, konsentrasiUntung: null, sprayIndex: 14 }, 60);
   cek("(4) hitungSkorEdge: spray 14/hari tapi n_dinilai < 5 → belum dihukum (faktor 1)", sprayBelum.faktorSpray === 1, `faktor=${sprayBelum.faktorSpray}`);
 }
