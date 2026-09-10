@@ -50,6 +50,7 @@ import { fetchPairsForTokens } from "../collectors/dexscreener.js";
 import { fetchTokenInfo, fetchSecurityOpen } from "../collectors/gmgnOpen.js";
 import { logger } from "../util/logger.js";
 import { formatJakarta } from "../util/time.js";
+import { desimalMintSolanaRpc, lamportKeSol, ringkasTxSolana, saldoNativeSolana, saldoTokenSolana, signaturWallet } from "./solanaRpc.js";
 
 // EKSEKUTOR LIVE (uang sungguhan, kecil) — CERMIN posisi paper lewat GMGN OpenAPI.
 // Prinsip (keputusan user 4 Sep 2026, "mulai besok kita gunakan sedikit uang"):
@@ -402,42 +403,23 @@ function tokenDibeli(lp: LivePositionRow): bigint | null {
  */
 export async function rekonsiliasiPosisiLive(lp0: LivePositionRow): Promise<void> {
   const lp = getLivePosition(lp0.id) ?? lp0;
-  if (lp.status !== "OPEN" || lp.chain === "solana") return;
+  if (lp.status !== "OPEN") return;
   const chain = lp.chain as Chain;
   const wallet = walletUntuk(chain);
   const beli = tokenDibeli(lp);
   if (!wallet || !beli || beli <= 0n) return;
-  const saldo = await saldoTokenEvm(chain, wallet, lp.token_address);
+  const saldo = await saldoToken(chain, wallet, lp.token_address);
   if (saldo === null) return;
   const harapan = (beli * BigInt(lp.sisa_bps)) / 10_000n;
   if (saldo >= (harapan * 98n) / 100n) return; // tidak ada penjualan di luar bot
   try {
-    const latest = parseInt(String(await rpcEvm(chain, "eth_blockNumber", [])), 16);
-    const kunciBlok = `gmgn_rekon_blok_${lp.id}`;
-    const dari = Math.max(1, Number(kvGet(kunciBlok) ?? 0) || latest - 20_000);
-    const topik = ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", "0x" + "0".repeat(24) + wallet.toLowerCase().replace(/^0x/, "")];
-    const logs = (await rpcEvm(chain, "eth_getLogs", [{ fromBlock: "0x" + dari.toString(16), toBlock: "0x" + latest.toString(16), address: lp.token_address, topics: topik }])) as Array<{ transactionHash: string; blockNumber: string; data: string }> | null;
-    kvSet(kunciBlok, String(latest + 1));
-    const perTx = new Map<string, { blok: number; jumlah: bigint }>();
-    for (const l of logs ?? []) {
-      const ada = perTx.get(l.transactionHash);
-      let n = 0n; try { n = BigInt(l.data); } catch { /* abaikan */ }
-      if (ada) ada.jumlah += n; else perTx.set(l.transactionHash, { blok: parseInt(l.blockNumber, 16), jumlah: n });
-    }
     const harga = (await hargaNativeAtauCadangan(chain)) ?? 0;
-    let nativeOut = 0;
-    let tokenKeluar = 0n;
-    let hashPertama: string | null = null;
-    for (const [hash, t] of perTx) {
-      if (getDb().prepare("SELECT 1 FROM live_trades WHERE tx_hash = ? LIMIT 1").get(hash)) continue; // jual oleh bot sendiri
-      const sebelum = BigInt(String(await rpcEvm(chain, "eth_getBalance", [wallet, "0x" + (t.blok - 1).toString(16)])));
-      const sesudah = BigInt(String(await rpcEvm(chain, "eth_getBalance", [wallet, "0x" + t.blok.toString(16)])));
-      const delta = Number(sesudah - sebelum) / 1e18;
-      if (delta > 0) nativeOut += delta;
-      tokenKeluar += t.jumlah;
-      hashPertama = hashPertama ?? hash;
-      await tidur(200);
-    }
+    // Jual di luar bot: EVM lewat log Transfer (eth_getLogs sejak blok terakhir), Solana lewat signature wallet
+    // (getSignaturesForAddress + getTransaction) — keduanya mengembalikan native masuk, token keluar, tx pertama.
+    const pindai = chain === "solana" ? await pindaiJualLuarSolana(lp, wallet) : await pindaiJualLuarEvm(lp, chain, wallet);
+    const { nativeOut, tokenKeluar, hashPertama } = pindai;
+    // 10 Sep 2026: desimal token untuk harga isi — EVM dianggap 18 (seperti semula), Solana dari mint (cache kv)
+    const desimalTok = chain === "solana" ? ((await desimalMintSolana(lp.token_address)) ?? 6) : 18;
     const usdOut = nativeOut * harga;
     const sisaBaru = saldo === 0n ? 0 : Number((saldo * 10_000n) / beli);
     const bpsTerjual = Math.max(0, lp.sisa_bps - sisaBaru);
@@ -447,7 +429,7 @@ export async function rekonsiliasiPosisiLive(lp0: LivePositionRow): Promise<void
     // Yang membedakan hanya HARGA & PORSI: order TP dipasang di +tpPct dengan porsi tetap (40%, lalu 50%
     // dari sisa). Penjualan di harga rugi atau porsi di luar tangga itu = penjualan manual user di aplikasi.
     const beliTr = getDb().prepare("SELECT price_usd FROM live_trades WHERE live_position_id = ? AND side = 'BUY' ORDER BY id LIMIT 1").get(lp.id) as { price_usd: number | null } | undefined;
-    const hargaIsi = tokenKeluar > 0n && harga > 0 ? usdOut / (Number(tokenKeluar) / 1e18) : null;
+    const hargaIsi = tokenKeluar > 0n && harga > 0 ? usdOut / (Number(tokenKeluar) / 10 ** desimalTok) : null;
     const naikIsiPct = beliTr?.price_usd && hargaIsi ? ((hargaIsi - beliTr.price_usd) / beliTr.price_usd) * 100 : null;
     let tpPertama = 43;
     try { const tj = getDb().prepare("SELECT tp_json FROM positions WHERE id = ?").get(lp.position_id ?? -1) as { tp_json: string | null } | undefined;
@@ -457,7 +439,7 @@ export async function rekonsiliasiPosisiLive(lp0: LivePositionRow): Promise<void
     const dariGmgn = naikIsiPct !== null && naikIsiPct >= tpPertama * 0.8;
     const sebab = dariGmgn ? "TP_GMGN" : "JUAL_LUAR_BOT";
     const trId = insertLiveTrade({ livePositionId: lp.id, positionId: lp.position_id, chain, tokenAddress: lp.token_address, symbol: lp.symbol, side: "SELL", bps: bpsTerjual, usd: usdOut, nativeAmount: nativeOut, reason: sebab, status: "SUKSES" });
-    updateLiveTrade(trId, { txHash: hashPertama, tokenAmount: tokenKeluar.toString(), priceUsd: tokenKeluar > 0n && harga > 0 ? usdOut / (Number(tokenKeluar) / 1e18) : null });
+    updateLiveTrade(trId, { txHash: hashPertama, tokenAmount: tokenKeluar.toString(), priceUsd: hargaIsi });
     const setelah = getLivePosition(lp.id)!;
     if (sisaBaru === 0) {
       const gasTotal = gasLivePosisi(lp.id);
@@ -471,6 +453,71 @@ export async function rekonsiliasiPosisiLive(lp0: LivePositionRow): Promise<void
   } catch (err) {
     logger.warn({ err: String(err), lp: lp.id }, "rekonsiliasi posisi live gagal");
   }
+}
+
+interface HasilPindaiJualLuar { nativeOut: number; tokenKeluar: bigint; hashPertama: string | null }
+
+/** EVM: log Transfer dari wallet sejak blok terakhir diperiksa (kv gmgn_rekon_blok_<lp>); native masuk = selisih saldo di blok tx. */
+async function pindaiJualLuarEvm(lp: LivePositionRow, chain: Chain, wallet: string): Promise<HasilPindaiJualLuar> {
+  const latest = parseInt(String(await rpcEvm(chain, "eth_blockNumber", [])), 16);
+  const kunciBlok = `gmgn_rekon_blok_${lp.id}`;
+  const dari = Math.max(1, Number(kvGet(kunciBlok) ?? 0) || latest - 20_000);
+  const topik = ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", "0x" + "0".repeat(24) + wallet.toLowerCase().replace(/^0x/, "")];
+  const logs = (await rpcEvm(chain, "eth_getLogs", [{ fromBlock: "0x" + dari.toString(16), toBlock: "0x" + latest.toString(16), address: lp.token_address, topics: topik }])) as Array<{ transactionHash: string; blockNumber: string; data: string }> | null;
+  kvSet(kunciBlok, String(latest + 1));
+  const perTx = new Map<string, { blok: number; jumlah: bigint }>();
+  for (const l of logs ?? []) {
+    const ada = perTx.get(l.transactionHash);
+    let n = 0n; try { n = BigInt(l.data); } catch { /* abaikan */ }
+    if (ada) ada.jumlah += n; else perTx.set(l.transactionHash, { blok: parseInt(l.blockNumber, 16), jumlah: n });
+  }
+  let nativeOut = 0;
+  let tokenKeluar = 0n;
+  let hashPertama: string | null = null;
+  for (const [hash, t] of perTx) {
+    if (getDb().prepare("SELECT 1 FROM live_trades WHERE tx_hash = ? LIMIT 1").get(hash)) continue; // jual oleh bot sendiri
+    const sebelum = BigInt(String(await rpcEvm(chain, "eth_getBalance", [wallet, "0x" + (t.blok - 1).toString(16)])));
+    const sesudah = BigInt(String(await rpcEvm(chain, "eth_getBalance", [wallet, "0x" + t.blok.toString(16)])));
+    const delta = Number(sesudah - sebelum) / 1e18;
+    if (delta > 0) nativeOut += delta;
+    tokenKeluar += t.jumlah;
+    hashPertama = hashPertama ?? hash;
+    await tidur(200);
+  }
+  return { nativeOut, tokenKeluar, hashPertama };
+}
+
+/**
+ * SOLANA (10 Sep 2026): signature wallet dagang terbaru (maks REKON_SOL_MAKS_SIG per tick) sejak signature terakhir yang
+ * disimpan di kv gmgn_rekon_sol_<lp> ({sig, slot, pada}); tiap tx dibaca jsonParsed → token mint keluar dari wallet
+ * (pre − post token balance) dan SOL masuk (post − pre lamport wallet; wSOL sementara ditutup kembali ke wallet dalam tx
+ * yang sama, jadi sudah termasuk). Tx bot sendiri (tx_hash di live_trades) dan tx yang tidak menyentuh mint dilewati.
+ * Tanpa penanda: hanya tx sejak posisi live dibuka (blockTime ≥ opened_at − 2 mnt).
+ */
+const REKON_SOL_MAKS_SIG = 25;
+async function pindaiJualLuarSolana(lp: LivePositionRow, wallet: string): Promise<HasilPindaiJualLuar> {
+  const kunci = `gmgn_rekon_sol_${lp.id}`;
+  const penanda = kvGetJson<{ sig?: string; slot?: number } | null>(kunci, null);
+  const daftar = await signaturWallet(wallet, REKON_SOL_MAKS_SIG, penanda?.sig ?? null);
+  let nativeOut = 0;
+  let tokenKeluar = 0n;
+  let hashPertama: string | null = null;
+  const batasDetik = Math.floor((lp.opened_at - 120_000) / 1000);
+  // terbaru dulu → proses dari yang terlama agar hashPertama = penjualan pertama
+  for (const s of [...daftar].reverse()) {
+    if (s.err) continue;
+    if (!penanda && s.blockTime !== null && s.blockTime < batasDetik) continue;
+    if (getDb().prepare("SELECT 1 FROM live_trades WHERE tx_hash = ? LIMIT 1").get(s.signature)) continue; // tx bot sendiri
+    const r = await ringkasTxSolana(s.signature, wallet, lp.token_address);
+    await tidur(150);
+    if (!r || r.gagal || r.tokenKeluar <= 0n) continue;
+    tokenKeluar += r.tokenKeluar;
+    if (r.deltaLamport > 0n) nativeOut += lamportKeSol(r.deltaLamport);
+    hashPertama = hashPertama ?? s.signature;
+  }
+  const terbaru = daftar[0];
+  if (terbaru) kvSetJson(kunci, { sig: terbaru.signature, slot: terbaru.slot, pada: Date.now() });
+  return { nativeOut, tokenKeluar, hashPertama };
 }
 
 /** liveTick: periksa semua posisi live terbuka terhadap saldo on-chain (penjualan oleh order GMGN). */
@@ -511,10 +558,12 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
   // $18 setelah rugi Magatard, order tetap $20). Cek saldo native lewat RPC (tanpa jatah GMGN);
   // sisakan cadangan gas, kecilkan ukuran bila perlu, lewati bila di bawah $8.
   let usdBeli = p.usd;
-  const saldoWei = p.chain !== "solana" ? await saldoNativeEvm(p.chain, from) : null;
+  // 10 Sep 2026: Solana ikut dicek (getBalance Helius); cadangan lebih kecil — biaya jaringan ≈ $0,01, sewa akun token
+  // ≈ 0,002 SOL, tip anti-MEV & biaya GMGN ~1% → $1 cukup.
+  const saldoWei = p.chain === "solana" ? await saldoNativeSolana(from) : await saldoNativeEvm(p.chain, from);
   if (saldoWei !== null) {
     const saldoUsd = (Number(saldoWei) / 10 ** DESIMAL_NATIVE[p.chain]) * harga;
-    const cadanganGas = 2.5;
+    const cadanganGas = p.chain === "solana" ? 1 : 2.5;
     const maksUsd = saldoUsd - cadanganGas;
     if (maksUsd < 8) {
       notify(`⚪ LIVE lewat $${p.symbol ?? "?"}: saldo wallet $${saldoUsd.toFixed(2)} tidak cukup untuk posisi + gas (minimal $${(8 + cadanganGas).toFixed(0)}) — isi ${SIMBOL_NATIVE[p.chain]} dulu.`);
@@ -743,8 +792,8 @@ async function jualLiveInti(lp0: LivePositionRow, fraction: number, alasan: stri
   const bps = Math.max(1, Math.min(10_000, Math.round(fraction * 10_000)));
   // CEK SALDO DULU (6 Sep 2026, $Ponsan: dua jual live gagal "InsufficientTokenBalance" karena GMGN sudah
   // menjual): saldo 0 → rekonsiliasi on-chain, jangan kirim swap
-  if (chain !== "solana") {
-    const saldo = await saldoTokenEvm(chain, from, lp.token_address);
+  {
+    const saldo = await saldoToken(chain, from, lp.token_address); // 10 Sep 2026: Solana ikut (dulu hanya EVM)
     if (saldo === 0n) {
       logger.warn(`LIVE JUAL $${lp.symbol ?? "?"} (${alasan}) dibatalkan: saldo token 0 — dijual pihak lain (order GMGN?) → rekonsiliasi`);
       await rekonsiliasiPosisiLive(lp);
@@ -1099,6 +1148,25 @@ async function saldoTokenEvm(chain: Chain, wallet: string, token: string): Promi
   }
 }
 
+/**
+ * SALDO TOKEN LINTAS CHAIN (10 Sep 2026, persiapan Solana live): EVM lewat balanceOf, Solana lewat
+ * getTokenAccountsByOwner (semua akun token untuk mint dijumlahkan; tidak ada akun → 0n). Satuan mentah; null = RPC
+ * tidak menjawab. Dipakai liveCepat, pasangSlDasar, rekonsiliasi, pemulihan order terputus, dan cek saldo sebelum jual.
+ */
+async function saldoToken(chain: Chain, wallet: string, token: string): Promise<bigint | null> {
+  return chain === "solana" ? saldoTokenSolana(wallet, token) : saldoTokenEvm(chain, wallet, token);
+}
+
+/** Desimal mint Solana, cache permanen di kv sol_desimal_<mint> (desimal mint tidak pernah berubah). */
+async function desimalMintSolana(mint: string): Promise<number | null> {
+  const kunci = `sol_desimal_${mint}`;
+  const c = kvGet(kunci);
+  if (c !== null && c !== "" && Number.isInteger(Number(c))) return Number(c);
+  const d = await desimalMintSolanaRpc(mint);
+  if (d !== null) kvSet(kunci, String(d));
+  return d;
+}
+
 /** Saldo mata uang chain (wei) lewat RPC publik — untuk mengukur posisi terhadap saldo nyata. */
 async function saldoNativeEvm(chain: Chain, wallet: string): Promise<bigint | null> {
   const rpc = RPC_EVM[chain];
@@ -1224,9 +1292,11 @@ async function pasangSlDasar(lp: LivePositionRow, tahap: TahapLantai): Promise<v
   // stop tanpa swap baru). amount_in = seluruh saldo token (satuan mentah, dari balanceOf), check_price = lantai.
   // Field terverifikasi: chain, from_address, base_token, quote_token, order_type, sub_order_type, check_price (teks),
   // slippage (angka), gas_price (EVM), amount_in. Order tampil di GMGN grup "LimitOrder".
+  // SOLANA (10 Sep 2026): saldo dari getTokenAccountsByOwner (satuan mentah sesuai desimal mint), base_token = mint,
+  // quote_token = wSOL So111…112 (nativeAddr → gmgnTrade.tokenNative.solana), TANPA gas_price (gasUntuk → undefined).
   const from = walletUntuk(chain);
   if (!from) return;
-  const saldo = chain === "solana" ? null : await saldoTokenEvm(chain, from, lp.token_address);
+  const saldo = await saldoToken(chain, from, lp.token_address);
   if (saldo === null || saldo <= 0n) { logger.warn(`SL dasar ${lp.symbol ?? "?"}: saldo token tidak terbaca / nol`); return; }
   const gas = await gasUntuk(chain);
   const body: Record<string, unknown> = {
@@ -1259,7 +1329,7 @@ let liveTickJalan = false;
 export async function liveCepat(): Promise<void> {
   if (!kunciApiTrade() || liveTickJalan) return;
   for (const lp of listOpenLivePositions()) {
-    if (lp.sisa_bps <= 6500 || lp.chain === "solana") continue;
+    if (lp.sisa_bps <= 6500) continue; // 10 Sep 2026: Solana ikut (saldo lewat getTokenAccountsByOwner Helius)
     const from = walletUntuk(lp.chain as Chain);
     if (!from) continue;
     const beli = getDb().prepare("SELECT token_amount FROM live_trades WHERE live_position_id = ? AND side = 'BUY' AND status = 'SUKSES' AND token_amount IS NOT NULL ORDER BY id LIMIT 1").get(lp.id) as { token_amount: string | number } | undefined;
@@ -1267,7 +1337,7 @@ export async function liveCepat(): Promise<void> {
     let awal: bigint;
     try { awal = BigInt(String(beli.token_amount).split(".")[0] ?? "0"); } catch { continue; }
     if (awal <= 0n) continue;
-    const saldo = await saldoTokenEvm(lp.chain as Chain, from, lp.token_address).catch(() => null);
+    const saldo = await saldoToken(lp.chain as Chain, from, lp.token_address).catch(() => null);
     if (saldo === null) continue;
     if (saldo * 100n <= awal * 70n) {
       logger.info(`liveCepat: saldo ${lp.symbol ?? "?"} turun ke ${((Number(saldo) / Number(awal)) * 100).toFixed(0)}% dari beli → TP1 terisi, liveTick segera`);
@@ -1292,7 +1362,7 @@ async function liveTickInti(): Promise<void> {
     if (tr.status !== "DIKIRIM" || tr.order_id || Date.now() - tr.ts < 3 * 60_000) continue;
     const chain = tr.chain as Chain;
     const wallet = walletUntuk(chain);
-    const saldo = wallet && chain !== "solana" ? await saldoTokenEvm(chain, wallet, tr.token_address) : null;
+    const saldo = wallet ? await saldoToken(chain, wallet, tr.token_address) : null; // 10 Sep 2026: Solana ikut
     if (tr.side === "BUY" && saldo !== null && saldo > 0n && !listOpenLivePositions().some((l) => l.token_address.toLowerCase() === tr.token_address.toLowerCase())) {
       const lp = insertLivePosition({ positionId: tr.position_id, chain, tokenAddress: tr.token_address, symbol: tr.symbol, varian: tr.reason?.split(":")[0] ?? null, usdIn: tr.usd ?? 0, nativeIn: tr.native_amount ?? 0, catatan: "dipulihkan dari saldo on-chain (order terputus restart)" });
       updateLiveTrade(tr.id, { status: "SUKSES", livePositionId: lp.id, tokenAmount: saldo.toString() });
@@ -1314,7 +1384,7 @@ async function liveTickInti(): Promise<void> {
       // GMGN masih menolak: pakai saldo on-chain sebagai bukti untuk JUAL (saldo 0 = sudah terjual)
       if (tr.side === "SELL" && n >= 2) {
         const wallet = walletUntuk(tr.chain as Chain);
-        const saldo = wallet && tr.chain !== "solana" ? await saldoTokenEvm(tr.chain as Chain, wallet, tr.token_address) : null;
+        const saldo = wallet ? await saldoToken(tr.chain as Chain, wallet, tr.token_address) : null; // 10 Sep 2026: Solana ikut
         if (saldo === 0n) updateLiveTrade(tr.id, { status: "SUKSES" });
       }
       continue;
