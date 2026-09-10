@@ -9,7 +9,7 @@ import {
   type PositionRow,
 } from "../db/repos.js";
 import { addCash } from "./portofolio.js";
-import { priceImpactPct } from "./biaya.js";
+import { biayaTetapPerTxUsd, priceImpactPct, sewaAkunTokenUsd } from "./biaya.js";
 import { logger } from "../util/logger.js";
 
 // Simulasi fill yang PESIMIS-REALISTIS: slippage = dasar + price impact,
@@ -28,10 +28,12 @@ function totalFeePct(): number {
   return p.feeDexPct + p.feeGmgnPct;
 }
 
-/** Biaya TETAP per transaksi (priority fee + Jito tip + base fee) — dominan di posisi kecil. */
-function biayaTetapPerTx(): number {
-  const p = getConfig().paper;
-  return p.priorityFeeUsd + p.jitoTipUsd + p.baseFeeUsd;
+/**
+ * Biaya TETAP per transaksi — dominan di posisi kecil. 10 Sep 2026: per chain
+ * (paper.biayaTetapPerTxUsd); Solana tetap priority fee + Jito tip + base fee.
+ */
+function biayaTetapPerTx(chain: string | null | undefined): number {
+  return biayaTetapPerTxUsd(chain);
 }
 
 // BELI market/limit. marketPrice = harga sekarang; untuk limit yang tersentuh, harga eksekusi = target.
@@ -45,6 +47,7 @@ export function executeBuy(
   const cfg = getConfig();
   const token = getTokenById(position.token_id);
   const liq = token?.liquidity_usd ?? null;
+  const chain = token?.chain ?? null;
 
   const isLimit = order?.kind === "LIMIT_SUPPORT" && order.target_price !== null;
   const basePrice = isLimit ? order!.target_price! : marketPrice;
@@ -54,10 +57,10 @@ export function executeBuy(
     : cfg.paper.slippageDasarPct + priceImpactPct(usdAmount, liq);
   const fillPrice = basePrice * (1 + slippage / 100);
 
-  // Biaya: % fee + biaya tetap per transaksi + sewa akun token pada pembelian PERTAMA
+  // Biaya: % fee + biaya tetap per transaksi + sewa akun token (hanya Solana) pada pembelian PERTAMA
   const pembelianPertama = position.tokens_qty <= 0;
-  const sewa = pembelianPertama ? cfg.paper.sewaAkunTokenUsd : 0;
-  const feeUsd = (usdAmount * totalFeePct()) / 100 + biayaTetapPerTx() + sewa;
+  const sewa = pembelianPertama ? sewaAkunTokenUsd(chain) : 0;
+  const feeUsd = (usdAmount * totalFeePct()) / 100 + biayaTetapPerTx(chain) + sewa;
   const netUsd = usdAmount - feeUsd;
   if (netUsd <= 0 || fillPrice <= 0) return null;
   const qty = netUsd / fillPrice;
@@ -105,6 +108,7 @@ export function executeSell(
   const cfg = getConfig();
   const token = getTokenById(position.token_id);
   const liq = token?.liquidity_usd ?? null;
+  const chain = token?.chain ?? null;
   const pos = getPosition(position.id)!;
 
   const qty = pos.tokens_qty * Math.min(1, Math.max(0, fraction));
@@ -116,8 +120,8 @@ export function executeSell(
   const gross = qty * fillPrice;
   // Jual habis → akun token ditutup, sewa dikembalikan (kalau saklar aktif)
   const jualHabis = pos.tokens_qty - qty < pos.tokens_qty * 0.001;
-  const klaimSewa = jualHabis && cfg.paper.klaimSewaAkun ? cfg.paper.sewaAkunTokenUsd : 0;
-  const feeUsd = (gross * totalFeePct()) / 100 + biayaTetapPerTx() - klaimSewa;
+  const klaimSewa = jualHabis && cfg.paper.klaimSewaAkun ? sewaAkunTokenUsd(chain) : 0;
+  const feeUsd = (gross * totalFeePct()) / 100 + biayaTetapPerTx(chain) - klaimSewa;
   const netUsd = Math.max(0, gross - feeUsd);
 
   const costBasis = (pos.avg_entry_price ?? 0) * qty;

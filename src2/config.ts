@@ -265,6 +265,20 @@ export const ConfigSchema = z.object({
     maxPriceImpactPct: z.number().min(1).default(15),
     // Gerbang: tolak trade kalau biaya pulang-pergi melebihi ini (% dari posisi)
     batasBiayaPulangPergiPct: z.number().min(0).default(10),
+    // BIAYA TETAP PER TRANSAKSI PER CHAIN (10 Sep 2026). Sebelumnya semua chain memakai
+    // angka Solana (priority + Jito tip + base ≈ $0,207/tx) → BSC dilebihkan ~15×.
+    // Terukur dari live_trades.gas_usd server 10 Sep 2026:
+    //   bsc       n=16 tx, median $0,0143, p90 $0,0316, ~2,9 tx/posisi
+    //   robinhood n=54 tx, median $0,332, p90 $0,962, ~2,7 tx/posisi
+    // null = pakai jumlah priorityFeeUsd + jitoTipUsd + baseFeeUsd (perilaku lama; Solana TIDAK diubah).
+    // base belum pernah live → tebakan L2 kasar, ganti bila sudah ada data.
+    // Sewa akun token (ATA) hanya dibebankan untuk solana (EVM tidak punya sewa akun).
+    biayaTetapPerTxUsd: z.object({
+      solana: z.number().min(0).nullable().default(null),
+      bsc: z.number().min(0).nullable().default(0.014),
+      robinhood: z.number().min(0).nullable().default(0.33),
+      base: z.number().min(0).nullable().default(0.02),
+    }).default({ solana: null, bsc: 0.014, robinhood: 0.33, base: 0.02 }),
   }),
   // LAJUR EARLY CALL — token sangat muda (data belum lengkap) tapi wallet pintar
   // sudah masuk. Risiko tinggi: syarat umur dilepas, chart boleh buta, tapi

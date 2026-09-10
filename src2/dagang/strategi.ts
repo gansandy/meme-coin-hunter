@@ -94,6 +94,7 @@ export function buildPlan(
   capitalUsd: number,
   override?: Partial<StrategiConfig>,
   likuiditasUsd?: number | null,
+  chain?: string | null, // 10 Sep 2026: biaya tetap per chain (kosong = Solana/lama)
 ): TradePlan {
   const cfg = getConfig();
   const s: StrategiConfig = { ...cfg.strategi, ...override };
@@ -211,6 +212,7 @@ export function buildPlan(
     likuiditasUsd ?? null,
     rungsFinal.length,
     jumlahJual,
+    chain,
   );
   catatan.push(
     `💸 Biaya pulang-pergi ~${biaya.biayaPct}% ($${biaya.biayaUsd}) → harus naik +${biaya.breakevenPct}% hanya untuk balik modal.`,

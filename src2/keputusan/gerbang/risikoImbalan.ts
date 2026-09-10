@@ -86,7 +86,7 @@ export function gerbangRisikoImbalan(
     override.trailingStopPct = null;
     override.antiKejarNaikPct = Math.max(override.antiKejarNaikPct ?? cfg.strategi.antiKejarNaikPct, 60);
   }
-  const plan = buildPlan(price, f.ta, modalUsd, override, f.token.liquidity_usd);
+  const plan = buildPlan(price, f.ta, modalUsd, override, f.token.liquidity_usd, f.token.chain);
   if (early) {
     plan.catatan.unshift(
       `⚡ EARLY CALL — RISIKO TINGGI: token ${Math.round(f.umurMenit ?? 0)} menit, chart ${f.candles.length >= 10 ? "tipis" : "belum ada"}. ` +
