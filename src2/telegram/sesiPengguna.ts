@@ -75,6 +75,19 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
       const status: Record<string, { ditemukan: boolean; jenis: string | null; judul: string | null }> = {};
       const hilang: string[] = [];
       for (const c of semua) { const p = peta.get(c); status[c] = { ditemukan: !!p, jenis: p?.jenis ?? null, judul: p?.judul ?? null }; if (!p) hilang.push("@" + c); }
+      // Yang tidak ada di dialog: coba RESOLVE username (baca saja, tidak join) supaya jelas bedanya
+      // "username salah/tidak ada" vs "ada tapi akun belum join". User memutuskan sendiri untuk join.
+      for (const c of hilang.map((h) => h.slice(1))) {
+        try {
+          const e = (await klien.getEntity(c)) as unknown as { title?: string; firstName?: string; broadcast?: boolean; megagroup?: boolean; participantsCount?: number; className?: string };
+          const jenis = e.broadcast ? "channel" : e.megagroup ? "supergroup" : e.className === "User" ? "user" : "grup";
+          status[c] = { ditemukan: false, jenis, judul: e.title ?? e.firstName ?? null };
+          logger.warn(`Sesi pengguna: @${c} ADA di Telegram ("${e.title ?? e.firstName ?? "?"}", ${jenis}${e.participantsCount ? `, ${e.participantsCount} anggota` : ""}) tapi AKUN BELUM JOIN — buka t.me/${c} lalu Join, pesannya baru bisa terbaca`);
+        } catch (err) {
+          status[c] = { ditemukan: false, jenis: null, judul: null };
+          logger.warn(`Sesi pengguna: @${c} TIDAK BISA di-resolve (${String(err).slice(0, 80)}) — username salah, grup privat, atau butuh tautan undangan`);
+        }
+      }
       kvSetJson("sesi_chat_status", status);
       kvSet("sesi_chat_status_pada", String(Date.now()));
       if (hilang.length > 0) logger.warn(`Sesi pengguna: ${hilang.length} chat yang dikonfigurasi TIDAK ADA di daftar dialog akun (belum join / username salah): ${hilang.join(", ")} — pesannya tidak akan pernah terbaca`);
