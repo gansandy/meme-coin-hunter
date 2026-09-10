@@ -107,6 +107,13 @@ async function main(): Promise<void> {
       const { mikroTick } = await import("./belajar/mikroPosisi.js");
       await mikroTick();
     }, { runImmediately: true });
+    // Kolektor PASIF rhtrenches.com (10 Sep 2026): tape trader fomo.family Robinhood via WS → rh_tape/rh_trader.
+    // Tick tiap pollDetik: menjaga satu WS, polling hanya bila WS mati, sinkron trader tiap simpanTraderJam. Mati default.
+    registerJob("rhtrenches", () => getConfig().rhtrenches.pollDetik * 1000, async () => {
+      if (!getConfig().rhtrenches.aktif) return;
+      const { rhtrenchesTick } = await import("./collectors/rhtrenches.js");
+      await rhtrenchesTick();
+    }, { runImmediately: true });
     registerJob("hood-forensik", () => getConfig().hoodIntel.intervalForensikMenit * 60_000, async () => {
       if (!getConfig().hoodIntel.aktif) return;
       const { sinkronForensikHood } = await import("./belajar/hoodIntel.js");

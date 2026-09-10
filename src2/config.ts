@@ -664,6 +664,15 @@ export const ConfigSchema = z.object({
     maksToken: z.number().int().min(1).default(30),
     maksBlokPerPanggilan: z.number().int().min(100).default(2000), // batas eth_getLogs RPC publik
   }).default({ aktif: true, chains: ["robinhood", "bsc"], lanjutMenitSetelahTutup: 60, maksToken: 30, maksBlokPerPanggilan: 2000 }),
+  // KOLEKTOR PASIF rhtrenches.com (10 Sep 2026): tape trader fomo.family chain Robinhood lewat WebSocket (satu koneksi)
+  // + polling cadangan → tabel rh_tape / rh_trader (collectors/rhtrenches.ts). Tidak membuka posisi, tidak menulis
+  // fomo_wallet, tidak notify. Mati default sampai alat/uji-rhtrenches.ts membuktikan alamatnya cocok dengan fomoscan.
+  rhtrenches: z.object({
+    aktif: z.boolean().default(false),
+    wsAktif: z.boolean().default(true),
+    pollDetik: z.number().min(5).default(10), // polling /api/tape hanya bila WS mati
+    simpanTraderJam: z.number().min(1).default(6), // sinkron /api/traders → rh_trader
+  }).default({ aktif: false, wsAktif: true, pollDetik: 10, simpanTraderJam: 6 }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —
