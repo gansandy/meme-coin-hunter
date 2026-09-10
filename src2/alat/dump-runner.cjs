@@ -1,7 +1,10 @@
 // ARSIP RETENSI MIKRO (10 Sep 2026, rencana cari-runner §1.6). Dua peran:
 //   1) Modul untuk runner/watchlist.ts mikroBersihTick: rencanaHapus() menyusun predikat baris kedaluwarsa
-//      (mikro_token / mikro_wallet / runner_state_token), arsipkan() menulis baris itu ke data/arsip/mikro-<tanggal>.json.gz
+//      (mikro_token / mikro_wallet / runner_state_token), arsipkan() menulis baris itu ke data/arsip/mikro-<tanggal>.jsonl.gz
 //      SEBELUM bot menghapus dengan predikat yang sama (satu sumber kebenaran, tidak ada baris hilang tanpa arsip).
+//      10 Sep 2026 malam: arsip dicicil per tabel CICIL baris (20k) lewat rowid → gzip multi-anggota NDJSON
+//      (<dir>/mikro-<tanggal>.jsonl.gz; baris pertama header {dibuat, bagian[]}, lalu satu objek {t, k, r} per baris;
+//      gunzip standar membaca anggota berurutan sebagai satu aliran) — tidak pernah memuat semua baris ke memori.
 //   2) CLI readonly (tanpa menghapus): node src2/alat/dump-runner.cjs [--db data/hunter.db] [--dir data/arsip]
 //      [--watch-hari 7] [--kandidat-hari 30] [--hanya-hitung]
 // Retensi: mikro_token token yang punya posisi / runner_kandidat / pernah state ≥ KANDIDAT → retensiKandidatHari;
@@ -64,23 +67,50 @@ function tanggalArsip(now) {
   return `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}-${p(d.getUTCHours())}${p(d.getUTCMinutes())}`;
 }
 
-/** Tulis baris yang akan dihapus ke <dir>/mikro-<tanggal>.json.gz. Mengembalikan jumlah per keterangan; path null bila kosong. */
-function arsipkan(db, rencana, dir, now) {
+const CICIL = 20_000; // baris per cicilan arsip (per tabel, lewat rowid) — memori tetap kecil walau jutaan baris
+
+/**
+ * Tulis baris yang akan dihapus ke <dir>/mikro-<tanggal>.jsonl.gz, dicicil CICIL baris per tabel (rowid > terakhir,
+ * predikat yang sama dengan penghapusan). Setiap cicilan = satu anggota gzip yang ditambahkan ke berkas (append), jadi
+ * yang ada di memori hanya satu cicilan. Mengembalikan jumlah per keterangan; path null bila kosong.
+ */
+function arsipkan(db, rencana, dir, now, opsi) {
   now = now || Date.now();
+  const cicil = (opsi && opsi.cicil) || CICIL;
   const perTabel = {};
-  const bagian = [];
   let total = 0;
   for (const r of rencana) {
-    const rows = db.prepare(`SELECT * FROM ${r.tabel} WHERE ${r.where}`).all(...r.params);
-    perTabel[r.keterangan] = rows.length;
-    total += rows.length;
-    bagian.push({ tabel: r.tabel, keterangan: r.keterangan, where: r.where, params: r.params, n: rows.length, rows });
+    const n = db.prepare(`SELECT COUNT(*) n FROM ${r.tabel} WHERE ${r.where}`).get(...r.params).n;
+    perTabel[r.keterangan] = n;
+    total += n;
   }
   if (total === 0) return { path: null, total: 0, perTabel };
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `mikro-${tanggalArsip(now)}.json.gz`);
-  const isi = JSON.stringify({ dibuat: now, bagian });
-  fs.writeFileSync(file, zlib.gzipSync(Buffer.from(isi, "utf8")));
+  const file = path.join(dir, `mikro-${tanggalArsip(now)}.jsonl.gz`);
+  const fd = fs.openSync(file, "w");
+  const tulisAnggota = (baris) => fs.writeSync(fd, zlib.gzipSync(Buffer.from(baris.join("\n") + "\n", "utf8")));
+  try {
+    tulisAnggota([JSON.stringify({ dibuat: now, cicil, bagian: rencana.map((r) => ({ tabel: r.tabel, keterangan: r.keterangan, where: r.where, params: r.params, n: perTabel[r.keterangan] })) })]);
+    for (const r of rencana) {
+      if (perTabel[r.keterangan] === 0) continue;
+      const stmt = db.prepare(`SELECT rowid AS _rowid, * FROM ${r.tabel} WHERE rowid > ? AND (${r.where}) ORDER BY rowid LIMIT ${cicil}`);
+      let terakhir = -1;
+      for (;;) {
+        const rows = stmt.all(terakhir, ...r.params);
+        if (rows.length === 0) break;
+        const baris = new Array(rows.length);
+        for (let i = 0; i < rows.length; i++) {
+          const { _rowid, ...row } = rows[i];
+          terakhir = _rowid;
+          baris[i] = JSON.stringify({ t: r.tabel, k: r.keterangan, r: row });
+        }
+        tulisAnggota(baris);
+        if (rows.length < cicil) break;
+      }
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
   return { path: file, total, perTabel };
 }
 
