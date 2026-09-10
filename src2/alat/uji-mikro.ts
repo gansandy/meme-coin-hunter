@@ -1,5 +1,6 @@
 // Uji pengumpul mikrostruktur TANPA menulis DB (kecuali --tulis). Aman dijalankan kapan pun; hanya RPC PUBLIK.
 //   Satu token:  npx tsx src2/alat/uji-mikro.ts <chain> <alamat token> [--menit N] [--tulis]
+//     (--tulis DITOLAK bila penunjuk chain kv mikro_blok_chain_<chain> sudah ada — 10 Sep 2026 A7; uji murni: uji-mikro-jendela.ts)
 //   Multi-alamat (10 Sep 2026): npx tsx src2/alat/uji-mikro.ts <chain> --banyak <alamat,alamat,...> [--blok 300] [--json tokens.json]
 //     Membandingkan eth_getLogs MULTI-ALAMAT (1 panggilan) vs PER-ALAMAT (N panggilan) pada rentang blok yang SAMA:
 //     beli/jual USD, jumlah tx, transfer, pembeli unik harus IDENTIK. --json: baris tokens (id, chain, address, symbol,

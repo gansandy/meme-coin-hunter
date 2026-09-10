@@ -64,18 +64,28 @@ const QUOTE: Record<string, Record<string, "native" | "stable">> = {
 
 export interface LogRantai { address: string; topics: string[]; data: string; transactionHash: string; blockNumber: string }
 
-function rpcUrls(chain: string): string[] {
+function rpcUrls(chain: string, hanyaPublik = false): string[] {
   // Alchemy (config) dulu, RPC publik sebagai cadangan (6 Sep 2026: kuota bulanan Alchemy habis → "Too Many
   // Requests" terus-menerus karena daftar hanya berisi Alchemy; rpc() sudah lanjut ke URL berikutnya bila error)
   // Pemantau wallet: RPC PUBLIK dulu, RPC berkunci (Alchemy) hanya cadangan — jatah berkunci disisakan untuk
   // penjaga harga & eksekutor live (user 6 Sep 2026: "pakai alchemy saja untuk livenya"). Publik Robinhood terukur
   // 36–56 ms, 20 panggilan paralel lolos; 429 hanya saat burst besar.
+  // 10 Sep 2026: hanyaPublik=true (pengumpul mikro) → RPC_BAWAAN saja, tidak pernah jatuh ke RPC berkunci.
+  if (hanyaPublik) return [...(RPC_BAWAAN[chain] ?? [])];
   return [...new Set([...(RPC_BAWAAN[chain] ?? []), ...(getConfig().fomoWallet.rpc[chain] ?? [])])];
 }
 
-export async function rpc(chain: string, method: string, params: unknown[]): Promise<unknown> {
+const logPublikGagal = new Map<string, number>(); // chain → ts log terakhir (jangan banjir log)
+/**
+ * JSON-RPC berurutan ke daftar URL chain; lanjut ke URL berikutnya bila error. opsi.hanyaPublik (10 Sep 2026):
+ * hanya RPC publik bawaan — dipakai pengumpul mikro agar jatah RPC berkunci tetap utuh untuk penjaga harga & live.
+ * Pemanggil lama (tanpa opsi) tidak berubah.
+ */
+export async function rpc(chain: string, method: string, params: unknown[], opsi: { hanyaPublik?: boolean } = {}): Promise<unknown> {
   let terakhir: unknown = null;
-  for (const url of rpcUrls(chain)) {
+  const urls = rpcUrls(chain, opsi.hanyaPublik === true);
+  if (urls.length === 0) throw new Error(`rpc ${chain}: tidak ada URL${opsi.hanyaPublik ? " publik" : ""}`);
+  for (const url of urls) {
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -89,6 +99,10 @@ export async function rpc(chain: string, method: string, params: unknown[]): Pro
     } catch (err) {
       terakhir = err;
     }
+  }
+  if (opsi.hanyaPublik && Date.now() - (logPublikGagal.get(chain) ?? 0) > 30_000) {
+    logPublikGagal.set(chain, Date.now());
+    logger.warn(`rpc ${chain}: semua ${urls.length} RPC publik gagal untuk ${method} (${String(terakhir).slice(0, 120)}) — tidak jatuh ke RPC berkunci`);
   }
   throw terakhir ?? new Error("rpc gagal");
 }
