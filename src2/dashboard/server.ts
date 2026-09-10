@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getConfig } from "../config.js";
-import { getDb, kvGet, kvGetJson } from "../db/database.js";
+import { getDb, kvGet, kvGetJson, kvSetJson } from "../db/database.js";
 import {
   getTokenByAddress,
   getTokenById,
@@ -28,6 +28,11 @@ import { getSummary } from "../dagang/portofolio.js";
 import { activateProposal } from "../dagang/posisi.js";
 import { jalankanPipa } from "../keputusan/pipa.js";
 import { papanSinyal } from "../belajar/sinyal.js";
+import { chainSah, kumpulkanCekToken, pantauTokenManual, type ObjekCek } from "../belajar/cekToken.js";
+import { kualitasWalletToken } from "../belajar/walletKonfirmasi.js";
+import { thesisToken } from "../belajar/thesisKol.js";
+import { skorMasukToken } from "../belajar/runnerWatch.js";
+import { ringkasKomponenMasuk } from "../runner/skorMasuk.js";
 import { logger } from "../util/logger.js";
 
 // ============================================================================
@@ -171,7 +176,100 @@ function ringkasMikro(jam: number) {
   };
 }
 
-export async function startDashboard(port: number): Promise<void> {
+// ---------- Cek CA & Watchlist Runner (10 Sep 2026, rencana cari-runner §8) ----------
+const adaTabel = (nama: string) => !!getDb().prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(nama);
+const bacaJson = (s: string | null): unknown => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
+const sumberDariJson = (s: string | null): string[] => {
+  const j = bacaJson(s);
+  if (Array.isArray(j)) return j.map((x) => (typeof x === "string" ? x : String((x as { s?: string; sumber?: string }).s ?? (x as { sumber?: string }).sumber ?? "?")));
+  if (j && typeof j === "object" && Array.isArray((j as { sumber?: unknown }).sumber)) return ((j as { sumber: unknown[] }).sumber).map(String);
+  return [];
+};
+const CACHE_CEK_MS = 60_000;
+
+/** Daftar watchlist runner: mikro_watch aktif + runner_kandidat terbaru per token + lintasan 10 titik runner_state_token. */
+function daftarKandidatRunner() {
+  const db = getDb();
+  const kosong = { pada: Date.now(), ringkas: { total: 0, perState: {} as Record<string, number>, perChain: {} as Record<string, number>, perTier: {} as Record<string, number> }, token: [] as unknown[], kandidatTerbaru: [] as unknown[] };
+  if (!adaTabel("mikro_watch")) return kosong;
+  const rows = db.prepare(
+    `SELECT w.token_id AS tokenId, w.chain, w.tier, w.sumber_json, w.prioritas, w.masuk_pada AS masukPada, w.diperbarui_pada AS diperbaruiPada, w.state_pra AS state, w.skor_terakhir AS skor,
+            t.symbol, t.address, t.price_usd AS harga, t.mcap_usd AS mcap, t.liquidity_usd AS liq, t.holder_count AS holder, t.status,
+            (SELECT COUNT(*) FROM mikro_token m WHERE m.token_id = w.token_id AND m.ts >= ?) AS menitData,
+            (SELECT MAX(ts) FROM mikro_token m WHERE m.token_id = w.token_id) AS mikroTerakhir,
+            EXISTS(SELECT 1 FROM positions p WHERE p.token_id = w.token_id AND p.status = 'OPEN') AS posisiTerbuka
+     FROM mikro_watch w JOIN tokens t ON t.id = w.token_id
+     WHERE w.keluar_pada IS NULL ORDER BY w.skor_terakhir DESC, w.prioritas DESC LIMIT 300`,
+  ).all(Date.now() - 15 * 60_000) as Array<Record<string, unknown> & { tokenId: number; chain: string; tier: number; state: string; sumber_json: string | null }>;
+  const qLintasan = adaTabel("runner_state_token") ? db.prepare("SELECT ts, skor_masuk AS skor, state_pra AS state FROM runner_state_token WHERE token_id = ? ORDER BY ts DESC LIMIT 10") : null;
+  const qKandidat = adaTabel("runner_kandidat") ? db.prepare("SELECT id, dinilai_pada AS pada, state_dari AS dari, state_ke AS ke, skor, akselerasi, status, alasan_json, position_id AS positionId FROM runner_kandidat WHERE token_id = ? ORDER BY dinilai_pada DESC LIMIT 1") : null;
+  const perState: Record<string, number> = {}; const perChain: Record<string, number> = {}; const perTier: Record<string, number> = {};
+  const token = rows.map((r) => {
+    perState[r.state] = (perState[r.state] ?? 0) + 1; perChain[r.chain] = (perChain[r.chain] ?? 0) + 1; perTier[String(r.tier)] = (perTier[String(r.tier)] ?? 0) + 1;
+    const lintasan = qLintasan ? (qLintasan.all(r.tokenId) as Array<{ ts: number; skor: number | null; state: string | null }>).reverse() : [];
+    const k = qKandidat ? (qKandidat.get(r.tokenId) as Record<string, unknown> | undefined) ?? null : null;
+    const { sumber_json, ...sisa } = r;
+    return { ...sisa, sumber: sumberDariJson(sumber_json), sumberJson: bacaJson(sumber_json), lintasan, kandidatTerakhir: k ? { ...k, alasan: bacaJson(k.alasan_json as string | null), alasan_json: undefined } : null };
+  });
+  const kandidatTerbaru = qKandidat ? db.prepare("SELECT id, token_id AS tokenId, chain, symbol, dinilai_pada AS pada, state_dari AS dari, state_ke AS ke, skor, akselerasi, status, tier, position_id AS positionId FROM runner_kandidat ORDER BY dinilai_pada DESC LIMIT 40").all() : [];
+  return { pada: Date.now(), ringkas: { total: token.length, perState, perChain, perTier }, token, kandidatTerbaru };
+}
+
+function detailKandidatRunner(tokenId: number) {
+  const db = getDb();
+  const token = getTokenById(tokenId);
+  if (!token) return null;
+  let skor: ReturnType<typeof skorMasukToken> = null;
+  try { skor = skorMasukToken(tokenId); } catch (err) { logger.warn({ err: String(err), tokenId }, "dashboard: skorMasukToken gagal"); }
+  let wallet: ReturnType<typeof kualitasWalletToken> | null = null;
+  try { wallet = kualitasWalletToken(tokenId); } catch { wallet = null; }
+  let thesis: ReturnType<typeof thesisToken> | null = null;
+  try { thesis = thesisToken(token.address, token.chain); } catch { thesis = null; }
+  const deret = adaTabel("runner_state_token") ? (db.prepare("SELECT ts, harga, skor_masuk, skor_runner, state_pra, akselerasi_d5, akselerasi_d15, net5_usd, net15_usd, d15_pct, liq_tren_pct, swing_low, higher_low, reclaim, breakdown, menit_data FROM runner_state_token WHERE token_id = ? ORDER BY ts DESC LIMIT 60").all(tokenId) as Array<Record<string, unknown>>).reverse() : [];
+  const kandidat = adaTabel("runner_kandidat") ? (db.prepare("SELECT id, dinilai_pada AS pada, state_dari AS dari, state_ke AS ke, skor, skor_15m_lalu AS skor15mLalu, akselerasi, harga, mcap, liq, holder, alasan_json, tier, status, position_id AS positionId FROM runner_kandidat WHERE token_id = ? ORDER BY dinilai_pada DESC LIMIT 20").all(tokenId) as Array<Record<string, unknown>>).map((k) => ({ ...k, alasan: bacaJson(k.alasan_json as string | null), alasan_json: undefined })) : [];
+  const mikro = (db.prepare("SELECT ts, harga, sumber_harga, liq_usd, holders, beli_usd, jual_usd, pembeli_unik, penjual_unik, pembeli_baru, n_transfer FROM mikro_token WHERE token_id = ? ORDER BY ts DESC LIMIT 60").all(tokenId) as Array<Record<string, unknown>>).reverse();
+  return {
+    pada: Date.now(),
+    token: { id: token.id, symbol: token.symbol, name: token.name, chain: token.chain, address: token.address, status: token.status, harga: token.price_usd, mcap: token.mcap_usd, liq: token.liquidity_usd, holder: token.holder_count, pairCreatedAt: token.pair_created_at },
+    watch: skor?.watch ?? null,
+    runner: skor ? {
+      ada: skor.menitData >= 5, skor: skor.hasil.skor, skorHalus: skor.aksel.skorHalus, state: skor.state, lintasan: skor.lintasan, menitData: skor.menitData, aksel: skor.aksel, keadaan: skor.keadaan,
+      komponen: Object.entries(skor.hasil.komponen).map(([nama, k]) => ({ nama, poin: k.adaData ? Math.round(k.nilai * 10) / 10 : null, maks: k.maks, bobot: (skor!.hasil.bobot as unknown as Record<string, number>)[nama] ?? k.maks, detail: k.catatan })),
+      ringkasKomponen: ringkasKomponenMasuk(skor.hasil), hardFilter: skor.hasil.hardFilter, tanda: skor.hasil.tanda, catatan: skor.hasil.catatan, baselineDipakai: skor.hasil.baselineDipakai,
+      runnerScore: skor.runner.dataCukup ? { skor: skor.runner.skor, state: skor.runner.state } : null,
+      metrik: { harga: skor.metrik.harga, liq: skor.metrik.liqKini, trenLiq15Pct: skor.metrik.trenLiq15Pct, holders: skor.metrik.holdersKini, dHolders15: skor.metrik.dHolders15, net5: skor.metrik.j5.netFlow, net15: skor.metrik.j15.netFlow, volPctLiq15: skor.metrik.j15.volPctLiq, absorpsi15: skor.metrik.j15.rasioAbsorpsi, d15Pct: skor.metrik.j15.dHargaPct, struktur: { swingLow: skor.metrik.struktur.swingLowTerakhir?.harga ?? null, higherLow: skor.metrik.struktur.higherLow, reclaim: skor.metrik.struktur.reclaim, breakdown: skor.metrik.struktur.breakdown } },
+      konteks: { umurMenit: skor.konteks.umurMenit, mcap: skor.konteks.mcap, keamanan: skor.konteks.keamanan, smart: { kini: skor.konteks.smart.kini, lalu1j: skor.konteks.smart.lalu1j, kolKini: skor.konteks.smart.kolKini, kolLalu1j: skor.konteks.smart.kolLalu1j }, ath: skor.konteks.ath, memori: skor.konteks.memori, walletQ: skor.konteks.walletQ },
+    } : { ada: false, alasan: "gagal menghitung skor", menitData: 0 },
+    wallet, thesis, deret, kandidat, mikro,
+  };
+}
+
+function daftarProfilWallet(q: { chain?: string; tier?: string; limit?: string }) {
+  const db = getDb();
+  const limit = Math.min(300, Math.max(1, Number(q.limit ?? 30) || 30));
+  if (!adaTabel("wallet_profil")) return { pada: Date.now(), ringkas: { total: 0, perTier: {} as Record<string, number> }, wallet: [] as unknown[] };
+  const syarat: string[] = []; const nilai: unknown[] = [];
+  if (q.chain) { syarat.push("chain = ?"); nilai.push(q.chain); }
+  if (q.tier) { syarat.push("tier = ?"); nilai.push(q.tier.toUpperCase()); }
+  const where = syarat.length ? "WHERE " + syarat.join(" AND ") : "";
+  const wallet = (db.prepare(`SELECT * FROM wallet_profil ${where} ORDER BY COALESCE(skor_edge, -1) DESC, n_runner DESC LIMIT ?`).all(...nilai, limit) as Array<Record<string, unknown>>).map((w) => ({ ...w, sumber: sumberDariJson(w.sumber_json as string | null) }));
+  const perTier: Record<string, number> = {};
+  for (const r of db.prepare(`SELECT COALESCE(tier, '?') AS tier, COUNT(*) AS n FROM wallet_profil ${q.chain ? "WHERE chain = ?" : ""} GROUP BY tier`).all(...(q.chain ? [q.chain] : [])) as Array<{ tier: string; n: number }>) perTier[r.tier] = r.n;
+  const total = Object.values(perTier).reduce((a, b) => a + b, 0);
+  return { pada: Date.now(), ringkas: { total, perTier }, wallet };
+}
+
+function detailProfilWallet(chain: string, wallet: string) {
+  const db = getDb();
+  if (!adaTabel("wallet_profil")) return { pada: Date.now(), profil: null, token: [] as unknown[] };
+  const w = chain === "solana" ? wallet : wallet.toLowerCase();
+  const profil = (db.prepare("SELECT * FROM wallet_profil WHERE chain = ? AND (wallet = ? OR lower(wallet) = lower(?))").get(chain, w, w) as Record<string, unknown> | undefined) ?? null;
+  const token = adaTabel("wallet_token") ? (db.prepare("SELECT wt.*, t.symbol FROM wallet_token wt LEFT JOIN tokens t ON t.id = wt.token_id WHERE wt.chain = ? AND (wt.wallet = ? OR lower(wt.wallet) = lower(?)) ORDER BY wt.masuk_ts DESC LIMIT 100").all(chain, w, w) as Array<Record<string, unknown>>) : [];
+  return { pada: Date.now(), profil: profil ? { ...profil, sumber: sumberDariJson(profil.sumber_json as string | null) } : null, token };
+}
+
+/** Bangun aplikasi Fastify (tanpa listen) — dipakai startDashboard dan uji lewat app.inject(). */
+export async function buatApp() {
   const app = Fastify({ logger: false });
   const dash = getConfig().dashboard;
   // Login sederhana (HTTP Basic) — keputusan user 3 Sep 2026: dashboard dibuka di IP
@@ -381,6 +479,61 @@ export async function startDashboard(port: number): Promise<void> {
     return c;
   });
 
+  // ===================== Cek CA & Watchlist Runner (rencana §8) =====================
+  // GET /api/v2/cek/:chain/:ca — objek yang sama dengan /cek Telegram; GMGN 3×/klik, cache kv 60 dtk per CA
+  app.get("/api/v2/cek/:chain/:ca", async (req, reply) => {
+    const { chain, ca } = req.params as { chain: string; ca: string };
+    const caBersih = ca.trim();
+    if (!/^[A-Za-z0-9]{20,64}$/.test(caBersih)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: "alamat tidak valid", cek: null }; }
+    if (chain !== "auto" && !chainSah(chain)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `chain tidak dikenal: ${chain}`, cek: null }; }
+    const kunci = `cek_${chain}_${chain === "solana" ? caBersih : caBersih.toLowerCase()}`;
+    const segar = (req.query as { segar?: string }).segar === "1";
+    const cache = kvGetJson<{ pada: number; cek: ObjekCek } | null>(kunci, null);
+    if (cache && !segar && Date.now() - cache.pada < CACHE_CEK_MS) return { pada: cache.pada, ok: true, dariCache: true, umurDetik: Math.round((Date.now() - cache.pada) / 1000), cek: cache.cek };
+    const cek = await kumpulkanCekToken(caBersih, chain === "auto" ? undefined : chain);
+    if (!cek) { reply.code(404); return { pada: Date.now(), ok: false, alasan: `pair tidak ditemukan untuk ${caBersih}${chain === "auto" ? " di Robinhood/BSC/Base/Solana" : ` di ${chain}`}`, cek: null }; }
+    kvSetJson(kunci, { pada: cek.pada, cek });
+    return { pada: cek.pada, ok: true, dariCache: false, umurDetik: 0, cek };
+  });
+  // POST /api/v2/pantau/:chain/:ca — masukkan token ke mikro_watch tier 1 (tombol "📡 Pantau 15 menit"); tidak membuka posisi
+  app.post("/api/v2/pantau/:chain/:ca", async (req, reply) => {
+    const { chain, ca } = req.params as { chain: string; ca: string };
+    if (!/^[A-Za-z0-9]{20,64}$/.test(ca.trim())) { reply.code(400); return { pada: Date.now(), ok: false, alasan: "alamat tidak valid" }; }
+    const h = await pantauTokenManual(ca, chain === "auto" ? undefined : chain, "dashboard");
+    if (!h.ok) reply.code(h.alasan.startsWith("chain tidak dikenal") ? 400 : 404);
+    return { pada: Date.now(), ...h };
+  });
+  // Watchlist runner (mikro_watch aktif) + ringkasan per state/chain/tier
+  app.get("/api/v2/runner/kandidat", async () => daftarKandidatRunner());
+  app.get("/api/v2/runner/kandidat/:tokenId", async (req, reply) => {
+    const id = Number((req.params as { tokenId: string }).tokenId);
+    const d = Number.isInteger(id) ? detailKandidatRunner(id) : null;
+    if (!d) { reply.code(404); return { pada: Date.now(), ok: false, alasan: "token tidak ada" }; }
+    return { ok: true, ...d };
+  });
+  // Wallet Memory (tabel wallet_profil / wallet_token, migrasi 046) — aman bila tabel masih kosong
+  app.get("/api/v2/wallet/profil", async (req) => daftarProfilWallet(req.query as { chain?: string; tier?: string; limit?: string }));
+  app.get("/api/v2/wallet/profil/:chain/:wallet", async (req) => { const p = req.params as { chain: string; wallet: string }; return detailProfilWallet(p.chain, p.wallet); });
+  // Thesis KOL lintas sumber (DB saja)
+  app.get("/api/v2/thesis/:ca", async (req) => {
+    const ca = (req.params as { ca: string }).ca.trim();
+    const chain = (req.query as { chain?: string }).chain;
+    return { pada: Date.now(), thesis: thesisToken(ca, chain && chain !== "auto" ? chain : undefined) };
+  });
+  // Validasi trader inti 7 hari (trader_validasi) — hanya memberi tahu, trader_inti tidak diubah
+  app.get("/api/v2/trader/validasi", async () => {
+    const inti = kvGetJson<string[]>("trader_inti", []);
+    const rows = adaTabel("trader_validasi") ? (getDb().prepare("SELECT * FROM trader_validasi ORDER BY peringatan DESC, COALESCE(hit_tp1, -1) DESC").all() as Array<Record<string, unknown> & { handle: string; peringatan: number }>) : [];
+    const intiSet = new Set(inti.map((h) => h.toLowerCase()));
+    return { pada: Date.now(), traderInti: inti, ringkas: { total: rows.length, peringatan: rows.filter((r) => r.peringatan).length, inti: rows.filter((r) => intiSet.has(r.handle.toLowerCase())).length }, validasi: rows.map((r) => ({ ...r, inti: intiSet.has(r.handle.toLowerCase()) })) };
+  });
+
+  return app;
+}
+
+export async function startDashboard(port: number): Promise<void> {
+  const app = await buatApp();
+  const dash = getConfig().dashboard;
   // Terbuka di IP server hanya bila ada password; tanpa password kembali ke 127.0.0.1.
   let host = dash.host;
   if (host !== "127.0.0.1" && host !== "localhost" && !dash.kataSandi) {
