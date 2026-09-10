@@ -150,6 +150,15 @@ async function main(): Promise<void> {
       const { whoboughtTick } = await import("./collectors/whobought.js");
       await whoboughtTick();
     });
+    // VARIAN M "McLaren entry" (10 Sep 2026, belajar/mclaren.ts): pemindai DB saja (tokens + token_snapshots) untuk
+    // second-wave entry di zona dasar pra-lari → mclaren_kandidat; posisi PAPER kode "M" hanya bila mclaren.aktif.
+    // Mati default (aktif=false, pindai=false).
+    registerJob("mclaren", () => getConfig().mclaren.intervalMenit * 60_000, async () => {
+      const m = getConfig().mclaren;
+      if (!m.aktif && !m.pindai) return;
+      const { mclarenTick } = await import("./belajar/mclaren.js");
+      await mclarenTick();
+    });
     registerJob("hood-forensik", () => getConfig().hoodIntel.intervalForensikMenit * 60_000, async () => {
       if (!getConfig().hoodIntel.aktif) return;
       const { sinkronForensikHood } = await import("./belajar/hoodIntel.js");
