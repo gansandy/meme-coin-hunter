@@ -791,6 +791,15 @@ export const ConfigSchema = z.object({
     pollDetik: z.number().min(5).default(10), // polling /api/tape hanya bila WS mati
     simpanTraderJam: z.number().min(1).default(6), // sinkron /api/traders → rh_trader
   }).default({ aktif: false, wsAktif: true, pollDetik: 10, simpanTraderJam: 6 }),
+  // Kolektor PASIF whobought.xyz (10 Sep 2026, docs/WHOBOUGHT.md): tape swap trader fomo.family/pump.fun via
+  // /api/v2/wallets/feed (JSON, ±4 KB per tarikan) → tabel wb_tape. Mati default; tidak memicu posisi/notify.
+  whobought: z.object({
+    aktif: z.boolean().default(false),
+    pollDetik: z.number().min(10).default(20), // scheduler bertick 5 dtk; API tanpa header rate-limit, tetap sopan
+    chains: z.array(z.string()).default(["solana", "bsc", "robinhood"]), // "robinhood": API belum mendukung (UI "soon") → dilewati
+    minUsd: z.number().min(0).default(100), // filter server (parameter minUsd)
+    sumber: z.array(z.string()).default(["FOMO"]), // FOMO | PUMPFUN | KOL (parameter sources)
+  }).default({ aktif: false, pollDetik: 20, chains: ["solana", "bsc", "robinhood"], minUsd: 100, sumber: ["FOMO"] }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —
