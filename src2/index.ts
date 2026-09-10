@@ -107,6 +107,13 @@ async function main(): Promise<void> {
       const { mikroTick } = await import("./belajar/mikroPosisi.js");
       await mikroTick();
     }, { runImmediately: true });
+    // Pembaca grup alpha & narasi Telegram (10 Sep 2026): pesan dm_pantau chat alpha → model NVIDIA ringan →
+    // narasi_pesan + rekam jejak caller (caller_ca/caller_stat). Hanya bila pembacaAlpha.aktif; tanpa keputusan dagang.
+    registerJob("pembaca-alpha", () => getConfig().pembacaAlpha.intervalMenit * 60_000, async () => {
+      if (!getConfig().pembacaAlpha.aktif) return;
+      const { pembacaAlphaTick } = await import("./belajar/pembacaAlpha.js");
+      await pembacaAlphaTick();
+    });
     registerJob("hood-forensik", () => getConfig().hoodIntel.intervalForensikMenit * 60_000, async () => {
       if (!getConfig().hoodIntel.aktif) return;
       const { sinkronForensikHood } = await import("./belajar/hoodIntel.js");

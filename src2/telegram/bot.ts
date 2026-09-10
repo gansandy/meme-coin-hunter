@@ -316,6 +316,20 @@ export async function startBot(): Promise<boolean> {
     await ctx.reply(ringkasTrader(jam));
   });
 
+  // Rekam jejak caller grup alpha (pembaca alpha, 10 Sep 2026): /caller [min CA ternilai, default 3]
+  bot.command("caller", async (ctx) => {
+    const min = Math.max(1, Math.min(50, Number(String(ctx.match ?? "").trim()) || 3));
+    const { laporanCaller } = await import("../belajar/pembacaAlpha.js");
+    await ctx.reply(laporanCaller(min));
+  });
+
+  // Narasi/tema yang beredar di grup alpha: /narasi [jam, default 6]
+  bot.command("narasi", async (ctx) => {
+    const jam = Math.max(1, Math.min(168, Number(String(ctx.match ?? "").trim()) || 6));
+    const { laporanNarasi } = await import("../belajar/pembacaAlpha.js");
+    await ctx.reply(laporanNarasi(jam));
+  });
+
   // Daftar wallet bagus per chain: /wallet bsc
   bot.command("wallet", async (ctx) => {
     const chain = (String(ctx.match ?? "").trim().split(/\s+/)[0] || "bsc").toLowerCase();

@@ -72,6 +72,8 @@ export function pesanBantuan(): string {
     "/lanjut — lanjutkan screening",
     "/laporan — laporan hari ini",
     "/backtest — uji strategi pada candle 3 hari terakhir (hasil dalam 1–3 menit)",
+    "/caller [min] — rekam jejak caller grup alpha (berapa CA lari ≥2× dalam 60 mnt)",
+    "/narasi [jam] — narasi/tema yang beredar di grup alpha, jumlah CA per tema",
     "/stop\\_darurat — batalkan semua order (+opsi jual semua)",
     "",
     "Mode saat ini: SIMULASI (uang virtual). Semua sinyal & posisi dicatat jujur, termasuk slippage, fee, dan rug.",

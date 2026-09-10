@@ -664,6 +664,28 @@ export const ConfigSchema = z.object({
     maksToken: z.number().int().min(1).default(30),
     maksBlokPerPanggilan: z.number().int().min(100).default(2000), // batas eth_getLogs RPC publik
   }).default({ aktif: true, chains: ["robinhood", "bsc"], lanjutMenitSetelahTutup: 60, maksToken: 30, maksBlokPerPanggilan: 2000 }),
+  // PEMBACA GRUP ALPHA & NARASI TELEGRAM (10 Sep 2026, rencana bagian C butir 1): pesan dm_pantau dari
+  // chat alpha (nama chat tanpa @, harus juga ada di telegram.chatCatatSaja/chatPantau agar terekam)
+  // dibaca model NVIDIA ringan tiap beberapa menit → narasi_pesan, caller_ca, caller_stat.
+  // Kunci API dipakai dari dewanAi.nvidiaApiKey. copyfomo_bot (DM alert) tidak dibaca di sini.
+  pembacaAlpha: z.object({
+    aktif: z.boolean().default(false),
+    chats: z.array(z.string()).default([]),
+    // Uji 10 Sep 2026 di server: nemotron-3.5-lightning 51 dtk untuk 147 token (20 pesan timeout 170 dtk),
+    // nemotron-3-super-120b 1,1 dtk untuk hal yang sama & JSON rapi → super utama, lightning cadangan.
+    model: z.string().default("nvidia/nemotron-3-super-120b-a12b"),
+    modelCadangan: z.string().nullable().default("nvidia/nemotron-3.5-lightning-30b-a3b"),
+    maksPesanPerBatch: z.number().int().min(1).max(100).default(40),
+    maksBatchPerTick: z.number().int().min(1).default(2), // batas biaya per tick (satu batch per chat)
+    intervalMenit: z.number().min(1).default(5),
+    mundurJamAwal: z.number().min(0).default(6), // saat pertama nyala: hanya pesan sejauh ini ke belakang
+    ambangLari: z.number().min(1).default(2), // puncak 60 mnt / harga post >= ini = "lari"
+    timeoutDetik: z.number().min(10).default(150),
+    matiPikir: z.boolean().default(true), // kirim chat_template_kwargs.enable_thinking=false (Nemotron reasoning)
+  }).default({
+    aktif: false, chats: [], model: "nvidia/nemotron-3-super-120b-a12b", modelCadangan: "nvidia/nemotron-3.5-lightning-30b-a3b", maksPesanPerBatch: 40,
+    maksBatchPerTick: 2, intervalMenit: 5, mundurJamAwal: 6, ambangLari: 2, timeoutDetik: 150, matiPikir: true,
+  }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —
