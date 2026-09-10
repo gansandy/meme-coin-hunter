@@ -481,6 +481,83 @@ export async function buatApp() {
 
   // ===================== Cek CA & Watchlist Runner (rencana §8) =====================
   // GET /api/v2/cek/:chain/:ca — objek yang sama dengan /cek Telegram; GMGN 3×/klik, cache kv 60 dtk per CA
+  // HALAMAN UTAMA (10 Sep 2026, permintaan user): yang paling berguna di depan — alert terbaru, call berpotensi
+  // (runner-watch, conviction/konfluensi, thesis KOL), early yang sudah dinilai & bisa entry. Kesehatan pindah ke belakang.
+  app.get("/api/v2/utama", async () => {
+    const db = getDb();
+    const now = Date.now();
+    const j2 = now - 2 * 3_600_000, j6 = now - 6 * 3_600_000, j24 = now - 86_400_000;
+    const inti = new Set(kvGetJson<string[]>("trader_inti", []).map((h) => h.toLowerCase()));
+    const alert = (db.prepare(
+      `SELECT a.id, a.pada, a.handle, a.arah, a.symbol, a.chain, a.ca, a.size_usd, a.mcap_usd, a.kelipatan, a.umur_menit,
+              t.id token_id, t.mcap_usd mcap_kini, t.liquidity_usd liq_kini, t.status,
+              (SELECT COUNT(DISTINCT b.handle) FROM kol_alert b WHERE b.ca = a.ca AND b.arah = 'beli' AND b.pada >= ?) n_handle_2j,
+              (SELECT COUNT(*) FROM kol_alert b WHERE b.ca = a.ca AND b.arah = 'beli' AND b.pada >= ?) n_beli_2j
+       FROM kol_alert a LEFT JOIN tokens t ON t.chain = a.chain AND lower(t.address) = lower(a.ca)
+       WHERE a.pada >= ? AND a.ca IS NOT NULL ORDER BY a.pada DESC LIMIT 80`,
+    ).all(j2, j2, j2) as Array<Record<string, unknown> & { handle: string; arah: string }>).map((a) => ({ ...a, inti: inti.has(a.handle.toLowerCase()) }));
+    const sinyal = adaTabel("sinyal")
+      ? (db.prepare(
+          `SELECT s.id, s.pada, s.sumber, s.kekuatan, s.detail, s.mcap_usd, s.hasil_1j, s.hasil_6j, s.hasil_24j, t.id token_id, t.symbol, t.chain, t.address, t.mcap_usd mcap_kini
+           FROM sinyal s JOIN tokens t ON t.id = s.token_id
+           WHERE s.pada >= ? AND (s.sumber LIKE 'runner-watch:%' OR s.sumber IN ('conviction', 'alpha-konfluensi', 'fomo-konfluensi'))
+           ORDER BY s.pada DESC LIMIT 40`,
+        ).all(j24) as Array<Record<string, unknown>>)
+      : [];
+    const thesis = adaTabel("thesis_kol")
+      ? (db.prepare(
+          `SELECT th.id, th.pada, th.handle, th.symbol, th.chain, th.ca, th.mcap_usd, th.jenis, th.ke_n, substr(th.teks, 1, 220) teks, t.id token_id, t.mcap_usd mcap_kini
+           FROM thesis_kol th LEFT JOIN tokens t ON t.chain = th.chain AND lower(t.address) = lower(th.ca)
+           WHERE th.pada >= ? ORDER BY th.pada DESC LIMIT 20`,
+        ).all(j6) as Array<Record<string, unknown> & { handle: string }>).map((x) => ({ ...x, inti: inti.has(x.handle.toLowerCase()) }))
+      : [];
+    const runner = daftarKandidatRunner() as { ringkas: unknown; token: Array<{ state: string; skor: number | null }>; kandidatTerbaru: Array<{ pada: number }> };
+    const urutState: Record<string, number> = { ENTRY: 0, KANDIDAT: 1, SETUP: 2, WATCH: 3 };
+    // Info inti PDF (permintaan user 10 Sep malam): absorpsi/net buy, rezim likuiditas, struktur (swing low/HL/reclaim),
+    // komponen Entry Score, wallet confirmation (tier A/B, repeat, early), thesis/conviction — diambil dari
+    // runner_state_token terakhir + kualitasWalletToken (cache 60 dtk) + thesisToken; hanya untuk ≤12 token teratas.
+    const rstTerakhir = adaTabel("runner_state_token")
+      ? db.prepare(`SELECT ts, skor_runner, akselerasi_d15, komponen_json, net5_usd, net15_usd, d15_pct, liq_tren_pct, swing_low, higher_low, reclaim, breakdown, harga
+                    FROM runner_state_token WHERE token_id = ? ORDER BY ts DESC LIMIT 1`)
+      : null;
+    const teratas = runner.token
+      .filter((x) => x.state !== "WATCH" || (x.skor ?? 0) >= 50)
+      .sort((a, b) => (urutState[a.state] ?? 9) - (urutState[b.state] ?? 9) || (b.skor ?? 0) - (a.skor ?? 0))
+      .slice(0, 12)
+      .map((x) => {
+        const t = x as typeof x & { tokenId: number; address: string; chain: string };
+        let inti: Record<string, unknown> = {};
+        try {
+          const r = rstTerakhir?.get(t.tokenId) as { ts: number; skor_runner: number | null; akselerasi_d15: number | null; komponen_json: string | null; net5_usd: number | null; net15_usd: number | null; d15_pct: number | null; liq_tren_pct: number | null; swing_low: number | null; higher_low: number | null; reclaim: number | null; breakdown: number | null; harga: number | null } | undefined;
+          if (r) {
+            let komponen: Record<string, { n: number; maks: number; ada: boolean; ket?: string }> = {};
+            try { komponen = (JSON.parse(r.komponen_json ?? "{}") as { komponen?: typeof komponen }).komponen ?? {}; } catch { /* abaikan */ }
+            inti = { ts: r.ts, skorRunner: r.skor_runner, d15: r.akselerasi_d15, net5: r.net5_usd, net15: r.net15_usd, d15Pct: r.d15_pct, liqTren15: r.liq_tren_pct, swingLow: r.swing_low, higherLow: r.higher_low, reclaim: !!r.reclaim, breakdown: !!r.breakdown, harga: r.harga, komponen };
+          }
+        } catch { /* tabel/kolom belum ada */ }
+        let wallet: Record<string, unknown> | null = null;
+        try {
+          const w = kualitasWalletToken(t.tokenId);
+          wallet = { skor: w.skor, dataCukup: w.dataCukup, nA: w.walletDikenal.filter((d) => d.tier === "A").length, nB: w.walletDikenal.filter((d) => d.tier === "B").length, nX: w.walletDikenal.filter((d) => d.tier === "X").length, repeat: w.repeatBuyers.length, early: w.earlyWallets.length, catatan: w.catatan };
+        } catch { /* stub / tabel belum ada */ }
+        let thesis: Record<string, unknown> | null = null;
+        try {
+          const th = thesisToken(t.address, t.chain);
+          thesis = { nCaller: th.jumlahCaller, konfluensi: th.konfluensi.total, conviction: th.conviction.filter((c) => c.belumJual).map((c) => c.handle + " ke-" + c.keN), caller: th.perCaller.slice(0, 4).map((c) => c.handle + (c.nJual > 0 ? " (jual)" : " ke-" + c.keN)) };
+        } catch { /* tabel belum ada */ }
+        return { ...x, inti, wallet, thesis };
+      });
+    const early = daftarKeputusanLajur("EARLY", 60).map(ringkasKeputusan).filter((k) => k.pada >= j24);
+    return {
+      pada: now,
+      alert: { jam: 2, n: alert.length, nInti: alert.filter((a) => a.inti && a.arah === "beli").length, daftar: alert },
+      sinyal,
+      thesis,
+      runner: { ringkas: runner.ringkas, teratas, transisi: runner.kandidatTerbaru.filter((k) => k.pada >= j24).slice(0, 15) },
+      early: { lolos: early.filter((k) => k.hasil === "LOLOS"), lainnya: early.filter((k) => k.hasil !== "LOLOS").slice(0, 25) },
+    };
+  });
+
   app.get("/api/v2/cek/:chain/:ca", async (req, reply) => {
     const { chain, ca } = req.params as { chain: string; ca: string };
     const caBersih = ca.trim();

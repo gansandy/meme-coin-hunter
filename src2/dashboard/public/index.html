@@ -189,7 +189,7 @@
   <div class="judul">Meme Coin Hunter <span style="color:var(--aksen)">v2</span><small>buku keputusan</small></div>
   <span id="modeBadge" class="lencana">…</span>
   <nav>
-    <button data-hal="kesehatan" class="aktif">Kesehatan</button>
+    <button data-hal="utama" class="aktif">🏠 Utama</button>
     <button data-hal="keputusan">Keputusan</button>
     <button data-hal="early">⚡ Early Call</button>
     <button data-hal="dagang">Posisi &amp; Varian</button>
@@ -199,6 +199,7 @@
     <button data-hal="mikro">🔬 Mikro</button>
     <button data-hal="kol">🐋 KOL Fomo</button>
     <button data-hal="agen">🧠 Agen pembaca</button>
+    <button data-hal="kesehatan">🩺 Kesehatan</button>
   </nav>
   <div class="kanan">
     <span><span id="lampu" class="lampu"></span><span id="siklusKet">—</span></span>
@@ -207,7 +208,26 @@
 </header>
 
 <main>
-  <section id="hal-kesehatan" class="hal tampil">
+  <section id="hal-utama" class="hal tampil">
+    <div class="form-cek" style="margin-bottom:10px">
+      <input id="utamaCa" placeholder="🔎 tempel alamat kontrak (CA) untuk dicek…" spellcheck="false" autocomplete="off">
+      <select id="utamaChain"><option value="auto">auto</option><option value="robinhood">robinhood</option><option value="bsc">bsc</option><option value="base">base</option><option value="solana">solana</option></select>
+      <button class="aksi" id="utamaCekTombol">Cek CA</button>
+    </div>
+    <div class="kartu-grid stagger" id="kartuUtama"></div>
+    <h2>🎯 Call berpotensi — Runner State Machine <span class="ket">— urut ENTRY &gt; KANDIDAT &gt; SETUP lalu skor; kolom = inti PDF: net buy (absorpsi), rezim likuiditas, struktur (reclaim/HL/breakdown), komponen skor, wallet confirmation (tier A/B), thesis/conviction. Klik baris = detail penuh. Belum membuka posisi (varian R mati).</span></h2>
+    <div class="tabel-wrap" id="utamaRunner"></div>
+    <h2>🔥 Sinyal runner-watch, conviction &amp; konfluensi 24 jam <span class="ket">— hasil 1/6/24 jam diisi otomatis oleh buku sinyal</span></h2>
+    <div class="tabel-wrap" id="utamaSinyal"></div>
+    <h2>⚡ Early yang sudah dinilai <span class="ket">— lajur EARLY 24 jam terakhir; LOLOS = bisa entry (paper) di atas, sisanya ditahan dengan alasannya</span></h2>
+    <div class="tabel-wrap"><div class="kepala-tabel"><span></span><span>Token</span><span>Skor</span><span>Jalur</span><span>Ditahan di / alasan</span><span>Kapan</span><span></span></div><div id="utamaEarly"></div></div>
+    <h2>🔔 Alert KOL 2 jam terakhir <span class="ket">— copyfomo; ★ = trader inti F4; "×N handle" = beberapa KOL membeli CA yang sama (konfluensi)</span></h2>
+    <div class="tabel-wrap" id="utamaAlert"></div>
+    <h2>💭 Thesis KOL 6 jam terakhir</h2>
+    <div class="tabel-wrap" id="utamaThesis"></div>
+  </section>
+
+  <section id="hal-kesehatan" class="hal">
     <div class="kartu-grid stagger" id="kartuKesehatan"></div>
     <h2>Corong 6 jam terakhir <span class="ket">— di mana kandidat berhenti</span></h2>
     <div class="kartu" id="corongKartu"></div>
@@ -1262,11 +1282,121 @@ function spandukGagal(pesan) {
   }
   b.textContent = pesan;
 }
+// ---------- HALAMAN UTAMA (10 Sep 2026): alert, call berpotensi, early yang dinilai, cek CA ----------
+$("#utamaCekTombol").onclick = () => { const ca = $("#utamaCa").value.trim(); if (ca) bukaCekCa($("#utamaChain").value, ca); };
+$("#utamaCa").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#utamaCekTombol").click(); });
+function tombolCek(chain, ca) { const b = el("button", { class: "aksi tipis", style: "font-size:11px;padding:3px 8px" }, "🔎 Cek"); b.onclick = (e) => { e.stopPropagation(); bukaCekCa(chain, ca); }; return b; }
+const kali = (x) => x == null ? "—" : Number(x).toFixed(2) + "×";
+const warnaKali = (x) => x == null ? "var(--samar)" : x >= 1.3 ? "var(--lolos)" : x < 0.8 ? "var(--tolak)" : "var(--teks)";
+async function muatUtama() {
+  const u = await api("utama");
+  const g = bersih($("#kartuUtama"));
+  const ps = (u.runner.ringkas && u.runner.ringkas.perState) || {};
+  g.append(kartu("Siap entry (ENTRY)", ps.ENTRY ?? 0, "watchlist runner", (ps.ENTRY ?? 0) > 0 ? "var(--lolos)" : null));
+  g.append(kartu("KANDIDAT", ps.KANDIDAT ?? 0, "skor ≥ 65", (ps.KANDIDAT ?? 0) > 0 ? "var(--tahan)" : null));
+  g.append(kartu("SETUP", ps.SETUP ?? 0, "dari " + ((u.runner.ringkas && u.runner.ringkas.total) ?? 0) + " dipantau"));
+  g.append(kartu("Early LOLOS 24 jam", u.early.lolos.length, (u.early.lainnya.length) + " ditahan", u.early.lolos.length ? "var(--lolos)" : null));
+  g.append(kartu("Alert KOL 2 jam", u.alert.n, u.alert.nInti + " beli trader inti"));
+  g.append(kartu("Conviction / konfluensi 24 jam", u.sinyal.filter((s) => s.sumber !== "runner-watch:SETUP").length, (u.thesis.length) + " thesis 6 jam"));
+
+  // call berpotensi
+  const dr = bersih($("#utamaRunner"));
+  if (!u.runner.teratas.length) dr.append(el("div", { class: "kosong-teks" }, "Belum ada token di SETUP/KANDIDAT/ENTRY. Watchlist dinilai tiap menit — lihat tab 🏃 Watchlist Runner."));
+  else {
+    const t = el("table", { class: "ringkas" });
+    t.append(el("tr", null, ["State", "Token", "Skor", "Lintasan", "Net buy 5m / 15m", "Δ15 harga", "Liq 15m", "Struktur", "Komponen skor", "Wallet", "Thesis / caller", "MCAP · Liq", "Tier / sumber", ""].map((h) => el("th", null, h))));
+    const warnaNet = (v) => v == null ? "var(--samar)" : v > 0 ? "var(--lolos)" : v < 0 ? "var(--tolak)" : "var(--teks)";
+    const teksKomponen = (k) => { const e = Object.entries(k ?? {}); if (!e.length) return "—"; return e.map(([nama, v]) => nama + " " + (v.ada === false ? "?" : Math.round(v.n)) + "/" + v.maks).join(" · "); };
+    for (const x of u.runner.teratas) {
+      const i = x.inti ?? {};
+      const struktur = [i.reclaim ? "reclaim ✓" : null, i.higherLow != null ? "HL " + harga4(i.higherLow) : null, i.swingLow != null ? "swing low " + harga4(i.swingLow) : null, i.breakdown ? "⚠ breakdown" : null].filter(Boolean).join(" · ") || "—";
+      const w = x.wallet;
+      const teksWallet = !w ? "—" : w.skor == null ? "data kurang" : ("Q " + Math.round(w.skor) + " · A" + w.nA + " B" + w.nB + (w.nX ? " X" + w.nX : "") + " · repeat " + w.repeat + " · early " + w.early);
+      const th = x.thesis;
+      const teksThesis = !th ? "—" : th.nCaller === 0 ? "belum ada caller" : ((th.conviction.length ? "🔥 " + th.conviction.join(", ") + " · " : "") + th.nCaller + " caller" + (th.konfluensi >= 2 ? " (konfluensi " + th.konfluensi + ")" : "") + ": " + th.caller.join(", "));
+      const tr = el("tr", { style: "cursor:pointer" },
+        el("td", null, el("span", { class: "state " + x.state }, x.state), el("small", { style: "display:block;color:var(--samar)" }, (x.menitData ?? 0) + " mnt data")),
+        el("td", null, el("b", null, (x.posisiTerbuka ? "● " : "") + "$" + (x.symbol ?? "?")), el("small", { style: "display:block;color:var(--samar)" }, (x.chain ?? "").toUpperCase() + " · " + singkat(x.address, 6))),
+        el("td", { style: "font-weight:700;color:" + ((x.skor ?? 0) >= 65 ? "var(--lolos)" : (x.skor ?? 0) >= 55 ? "var(--tahan)" : "var(--teks)") }, x.skor == null ? "—" : Math.round(x.skor), el("small", { style: "display:block;color:var(--samar);font-weight:400" }, i.d15 == null ? "" : "d15 " + (i.d15 >= 0 ? "+" : "") + Math.round(i.d15))),
+        el("td", null, sparkBatang((x.lintasan ?? []).map((l) => l.skor), 22)),
+        el("td", null, el("span", { style: "color:" + warnaNet(i.net5) }, usd(i.net5)), " / ", el("span", { style: "color:" + warnaNet(i.net15) }, usd(i.net15))),
+        el("td", { style: "color:" + warnaNet(i.d15Pct) }, tandaPct(i.d15Pct, 1)),
+        el("td", { style: "color:" + (i.liqTren15 == null ? "var(--samar)" : i.liqTren15 <= -5 ? "var(--tolak)" : "var(--teks)") }, tandaPct(i.liqTren15, 1)),
+        el("td", { style: "white-space:normal;max-width:170px;color:" + (i.breakdown ? "var(--tolak)" : "var(--redup)") }, struktur),
+        el("td", { style: "white-space:normal;max-width:260px;color:var(--redup);font-size:11px" }, teksKomponen(i.komponen)),
+        el("td", { style: "white-space:normal;max-width:180px;color:" + (w && w.nA + w.nB > 0 ? "var(--lolos)" : "var(--redup)") }, teksWallet),
+        el("td", { style: "white-space:normal;max-width:240px;color:" + (th && th.conviction && th.conviction.length ? "var(--lolos)" : "var(--redup)") }, teksThesis),
+        el("td", null, usd(x.mcap), el("small", { style: "display:block;color:var(--samar)" }, "liq " + usd(x.liq))),
+        el("td", { style: "white-space:normal;max-width:200px;color:var(--redup)" }, "T" + x.tier + " · " + ((x.sumber ?? []).join(", ") || "—"), el("small", { style: "display:block;color:var(--samar)" }, laluKapan(x.diperbaruiPada))),
+        el("td", null, tombolCek(x.chain, x.address)));
+      let rinci = null;
+      tr.onclick = async () => {
+        if (rinci) { rinci.remove(); rinci = null; return; }
+        rinci = el("tr", null, el("td", { colspan: 14, style: "white-space:normal;text-align:left" }, el("div", { class: "kosong-teks" }, "⏳ memuat detail…")));
+        tr.after(rinci);
+        try { const det = await api("runner/kandidat/" + x.tokenId); bersih(rinci.firstChild).append(rincianRunner(det)); }
+        catch (e) { bersih(rinci.firstChild).append(el("div", { class: "kosong-teks" }, "gagal memuat detail: " + (e && e.message ? e.message : e))); }
+      };
+      t.append(tr);
+    }
+    dr.append(t);
+  }
+
+  // sinyal runner-watch / conviction / konfluensi
+  const ds = bersih($("#utamaSinyal"));
+  if (!u.sinyal.length) ds.append(el("div", { class: "kosong-teks" }, "Belum ada kartu KANDIDAT/ENTRY, conviction, atau konfluensi dalam 24 jam."));
+  else {
+    const t = el("table", { class: "ringkas" });
+    t.append(el("tr", null, ["Kapan", "Sumber", "Token", "Chain", "MCAP saat sinyal → kini", "1 jam", "6 jam", "24 jam", "Detail", ""].map((h) => el("th", null, h))));
+    for (const s of u.sinyal) t.append(el("tr", null,
+      el("td", null, laluKapan(s.pada)), el("td", null, el("span", { class: "state " + (s.sumber.startsWith("runner-watch:") ? s.sumber.slice(13) : "ENTRY") }, s.sumber)),
+      el("td", null, el("b", null, "$" + (s.symbol ?? "?"))), el("td", null, (s.chain ?? "").toUpperCase()),
+      el("td", null, usd(s.mcap_usd) + " → " + usd(s.mcap_kini)),
+      el("td", { style: "color:" + warnaKali(s.hasil_1j) }, kali(s.hasil_1j)), el("td", { style: "color:" + warnaKali(s.hasil_6j) }, kali(s.hasil_6j)), el("td", { style: "color:" + warnaKali(s.hasil_24j) }, kali(s.hasil_24j)),
+      el("td", { style: "white-space:normal;max-width:360px;color:var(--redup)" }, s.detail ?? "—"), el("td", null, tombolCek(s.chain, s.address))));
+    ds.append(t);
+  }
+
+  // early yang sudah dinilai (LOLOS dulu)
+  const de = bersih($("#utamaEarly"));
+  renderDaftar([...u.early.lolos, ...u.early.lainnya], de, "Belum ada kandidat early call 24 jam terakhir — butuh token ≤60 menit dengan smart money/KOL/call masuk.");
+
+  // alert KOL 2 jam
+  const da = bersih($("#utamaAlert"));
+  if (!u.alert.daftar.length) da.append(el("div", { class: "kosong-teks" }, "Tidak ada alert copyfomo dalam 2 jam terakhir."));
+  else {
+    const t = el("table", { class: "ringkas" });
+    t.append(el("tr", null, ["Kapan", "Trader", "Arah", "Token", "Chain", "Ukuran", "MCAP alert → kini", "Umur", "Konfluensi 2 jam", ""].map((h) => el("th", null, h))));
+    for (const a of u.alert.daftar) t.append(el("tr", { style: a.arah === "beli" && a.n_handle_2j >= 2 ? "background:rgba(80,200,120,.06)" : null },
+      el("td", null, laluKapan(a.pada)), el("td", null, (a.inti ? "★ " : "") + a.handle),
+      el("td", null, el("span", { class: "hasil " + (a.arah === "beli" ? "LOLOS" : "TOLAK") }, a.arah.toUpperCase() + (a.kelipatan ? " " + Number(a.kelipatan).toFixed(1) + "×" : ""))),
+      el("td", null, el("b", null, "$" + (a.symbol ?? "?")), el("small", { style: "display:block;color:var(--samar)" }, singkat(a.ca, 6))), el("td", null, (a.chain ?? "").toUpperCase()),
+      el("td", null, usd(a.size_usd)), el("td", null, usd(a.mcap_usd) + " → " + usd(a.mcap_kini)), el("td", null, a.umur_menit == null ? "—" : Math.round(a.umur_menit) + " mnt"),
+      el("td", { style: a.n_handle_2j >= 2 ? "color:var(--lolos);font-weight:700" : "color:var(--redup)" }, "×" + a.n_handle_2j + " handle · " + a.n_beli_2j + " beli"), el("td", null, tombolCek(a.chain, a.ca))));
+    da.append(t);
+  }
+
+  // thesis 6 jam
+  const dt = bersih($("#utamaThesis"));
+  if (!u.thesis.length) dt.append(el("div", { class: "kosong-teks" }, "Belum ada thesis copyfomo dalam 6 jam terakhir."));
+  else {
+    const t = el("table", { class: "ringkas" });
+    t.append(el("tr", null, ["Kapan", "KOL", "Token", "Chain", "Ke-N", "MCAP thesis → kini", "Thesis", ""].map((h) => el("th", null, h))));
+    for (const x of u.thesis) t.append(el("tr", null,
+      el("td", null, laluKapan(x.pada)), el("td", null, (x.inti ? "★ " : "") + x.handle + (x.jenis === "update" ? " (update)" : "")),
+      el("td", null, el("b", null, "$" + (x.symbol ?? "?"))), el("td", null, (x.chain ?? "").toUpperCase()), el("td", null, x.ke_n),
+      el("td", null, usd(x.mcap_usd) + " → " + usd(x.mcap_kini)),
+      el("td", { style: "white-space:normal;max-width:480px;color:var(--redup)" }, x.teks ?? "—"), el("td", null, x.ca ? tombolCek(x.chain, x.ca) : "")));
+    dt.append(t);
+  }
+}
+
 async function muat() {
   try {
     const r = await muatKepala();
     const h = halAktif();
-    if (h === "kesehatan") await muatKesehatan(r);
+    if (h === "utama") await muatUtama();
+    else if (h === "kesehatan") await muatKesehatan(r);
     else if (h === "keputusan") await muatKeputusan();
     else if (h === "early") await muatEarly();
     else if (h === "dagang") await muatDagang(r);
