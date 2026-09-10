@@ -80,7 +80,11 @@ export function hitungKualitasWallet(m: MasukanKualitas): KualitasWalletToken {
     const pr = m.profil.get(p.wallet);
     const tier = tierDari(pr);
     if (!pr || !tier) continue;
-    if (tier === "A") { poinDikenal += 20; nA++; } else if (tier === "B") { poinDikenal += 10; nB++; } else if (tier === "C") { poinDikenal += 3; nC++; } else nX++;
+    // 10 Sep 2026 malam (kasus $Elon Robinhood: walletQ 90 dari 25 wallet A/B yang memang membeli hampir semua token):
+    // poin dikenal separuh dari semula (A 10, B 5, C 1 → penuh butuh 4 A atau 8 B) dan HANYA wallet yang masih memegang
+    // (sudah keluar = bukan konfirmasi). Daftar walletDikenal tetap lengkap untuk dashboard.
+    const masihKonfirmasi = p.masihPegang !== false && !(p.nJual > 0 && p.nJual >= p.nBeli);
+    if (tier === "A") { if (masihKonfirmasi) poinDikenal += 10; nA++; } else if (tier === "B") { if (masihKonfirmasi) poinDikenal += 5; nB++; } else if (tier === "C") { if (masihKonfirmasi) poinDikenal += 1; nC++; } else nX++;
     hasil.walletDikenal.push({ wallet: p.wallet, handle: p.handle ?? pr.handle, tier, skorEdge: pr.skor_edge ?? 0, hitRate: pr.hit_rate, nRunner: pr.n_runner, nToken: pr.n_token, masukTs: p.masukTs, masihPegang: p.masihPegang, sumber: p.sumber });
   }
   hasil.walletDikenal.sort((a, b) => b.skorEdge - a.skorEdge);
@@ -105,7 +109,7 @@ export function hitungKualitasWallet(m: MasukanKualitas): KualitasWalletToken {
       const menit = (p.masukTs - m.pairTs) / 60_000;
       if (menit < 0 || menit > m.batasEarlyMenit) continue;
       const tier = tierDari(m.profil.get(p.wallet));
-      poinEarly += tier === "A" || tier === "B" ? 7.5 : 2;
+      poinEarly += tier === "A" || tier === "B" ? 7.5 : 0; // 10 Sep 2026: wallet tanpa rekam jejak tidak lagi diberi poin early (token muda: semua pembeli 'early')
       hasil.earlyWallets.push({ wallet: p.wallet, menitSetelahPair: Math.round(menit * 10) / 10, tier, usd: p.usdBeli > 0 ? p.usdBeli : null });
     }
     hasil.earlyWallets.sort((a, b) => a.menitSetelahPair - b.menitSetelahPair);

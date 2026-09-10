@@ -14,6 +14,7 @@ import { muatBaseline } from "../runner/baseline.js";
 import { hitungAkselerasi, keadaanAwal, lintasanTeks, median, PARAM_TRANSISI_DEFAULT, tambahRiwayat, TIMING_DEFAULT, transisiState, type Akselerasi, type KeadaanPra, type ParamTiming, type ParamTransisi, type StatePra, type TitikSkor } from "../runner/akselerasi.js";
 import { catatSinyal } from "./sinyal.js";
 import { thesisToken } from "./thesisKol.js";
+import { segarkanTopTraderKeGmgnJson } from "./topTraderRingkas.js";
 
 // ============================================================================
 // RUNNER WATCH — STATE MACHINE PRA-ENTRY (10 Sep 2026, rencana cari-runner §3; PDF Mage bab PRE-ENTRY & "cari
@@ -239,6 +240,18 @@ export async function runnerWatchTick(): Promise<RingkasTickRW> {
         }
         if (tr.arah !== "naik") continue;
         ringkas.naik++;
+        // SCAM TRANSFER-IN (user 10 Sep 2026, kasus $Elon): saat naik ke KANDIDAT/ENTRY tarik top trader GMGN sekali (≤1×/6 jam)
+        // → gmgn_json; bila mayoritas didebu & KOL hanya dikirimi → tidak ada kartu, tidak ada posisi R, hard filter tick berikutnya menjatuhkannya.
+        let scamTxIn: string | null = null;
+        if (tr.ke === "KANDIDAT" || tr.ke === "ENTRY") {
+          try { const s = await segarkanTopTraderKeGmgnJson(token, now); scamTxIn = s.scam; } catch (err) { logger.warn({ err: String(err) }, "segarkan top trader gagal"); }
+          if (scamTxIn) {
+            catatKandidat(h, now, tr.ke, "tolak", { alasan: [scamTxIn], syarat: tr.alasan, hardFilter: n.hasil.hardFilter.alasan }, w.sumber_json);
+            logger.warn(`runner-watch $${token.symbol ?? "?"} (${token.chain}) ${tr.dari} → ${tr.ke} DITOLAK: ${scamTxIn}`);
+            notify(`🚫 runner-watch $${token.symbol ?? "?"} (${token.chain}) ${tr.ke} ditolak — ${scamTxIn}\nCA: ${token.address}`);
+            continue;
+          }
+        }
         const barisId = catatKandidat(h, now, tr.ke, "kandidat", { alasan: tr.alasan, hardFilter: n.hasil.hardFilter.alasan, tier2: kt2, catatan: n.hasil.catatan }, w.sumber_json);
         logger.info(`runner-watch $${token.symbol ?? "?"} (${token.chain}) ${tr.dari} → ${tr.ke} skor ${n.aksel.skorHalus.toFixed(0)} (${lintasanTeks(n.aksel)}): ${tr.alasan.slice(0, 3).join("; ")}`);
         catatSinyal({ tokenId: token.id, sumber: `runner-watch:${tr.ke}`, kekuatan: n.aksel.skorHalus, detail: `${lintasanTeks(n.aksel)} · ${ringkasKomponenMasuk(n.hasil)} · ${tr.alasan.slice(0, 2).join("; ")}` });

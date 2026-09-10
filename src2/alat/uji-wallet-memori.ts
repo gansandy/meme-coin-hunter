@@ -180,7 +180,7 @@ const dasar: MasukanKualitas = {
 };
 const q1 = hitungKualitasWallet(dasar);
 // dikenal 20/40 (satu A) + repeat 10/20 + early 9,5/15 + rotasi 15/15 = 54,5/90 → 61
-cek("(8) tier A + repeat menambah + early + rotasi berkualitas → skor 61", q1.skor === 61, `skor=${q1.skor} ${JSON.stringify(q1.komponen)}`);
+cek("(8) tier A + repeat menambah + early + rotasi berkualitas → skor 47 (kalibrasi 10 Sep malam: dikenal 10/40, early hanya A/B)", q1.skor === 47, `skor=${q1.skor} ${JSON.stringify(q1.komponen)}`);
 cek("(8) walletDikenal 1 (tier A), repeatBuyers 1 menambah, earlyWallets 2 (0x1 & 0x3 ≤ 60 mnt)", q1.walletDikenal.length === 1 && q1.repeatBuyers.length === 1 && q1.repeatBuyers[0]!.menambah && q1.earlyWallets.length === 2, `${q1.walletDikenal.length}/${q1.repeatBuyers.length}/${q1.earlyWallets.length}`);
 cek("(8) rotasi: masukBerkualitas 1, nilai 15", q1.rotasi?.masukBerkualitas === 1 && q1.komponen.rotasi.nilai === 15);
 const q2 = hitungKualitasWallet({ ...dasar, pembeli: [...dasar.pembeli, { wallet: "0x9", handle: null, nBeli: 1, usdBeli: 50, nJual: 0, masukTs: t0 + 40 * M, masihPegang: null, sumber: ["mikro"] }], profil: new Map([["0x1", profilA], ["0x9", profilX]]), rasioBuruk: 0.55 });
