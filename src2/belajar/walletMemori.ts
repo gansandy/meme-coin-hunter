@@ -333,6 +333,7 @@ export function ingestWalletToken(k: KonteksWm, sumber: SumberWm, kursorAwal?: n
   const batas = k.param.batasBaris;
   let kursor = kursorAwal ?? bacaKursor(db, sumber);
   let n = 0;
+  // .immediate(): kunci tulis diambil di awal agar proses alat (backfill) tidak gagal SQLITE_BUSY_SNAPSHOT saat bot menulis
   const jalan = db.transaction(() => {
     switch (sumber) {
       case "rh_tape": {
@@ -420,7 +421,7 @@ export function ingestWalletToken(k: KonteksWm, sumber: SumberWm, kursorAwal?: n
     }
   });
   let dibaca = 0;
-  try { dibaca = jalan(); } catch (err) {
+  try { dibaca = jalan.immediate(); } catch (err) {
     // tabel sumber belum ada di DB ini (mis. rh_tape di laptop) → lewati diam-diam
     if (/no such table/i.test(String(err))) { k.hitung[`tanpaTabel_${sumber}`] = 1; return { sumber, nBaris: 0, kursor, habis: true }; }
     throw err;
@@ -465,7 +466,7 @@ export function gabungIdentitas(k: KonteksWm): number {
       n++;
     }
   });
-  tx();
+  tx.immediate();
   return n;
 }
 
@@ -548,7 +549,7 @@ export function nilaiWalletTokenTick(k: KonteksWm, batas = 500): HasilNilai {
       k.tersentuh.add(kunciWallet(r.chain, r.wallet));
     }
   });
-  tx();
+  tx.immediate();
   return hasil;
 }
 
@@ -721,7 +722,7 @@ export function segarkanWalletProfil(k: KonteksWm, opsi: { penuh?: boolean } = {
     }
     bilas();
     const tx = db.transaction(() => { for (const p of hasil) { simpanProfil(db, p, now); n++; } });
-    tx();
+    tx.immediate();
     kvTulis(db, "wm_profil_penuh_pada", String(now));
     return n;
   }
@@ -736,7 +737,7 @@ export function segarkanWalletProfil(k: KonteksWm, opsi: { penuh?: boolean } = {
       simpanProfil(db, p, now); n++;
     }
   });
-  tx();
+  tx.immediate();
   return n;
 }
 
