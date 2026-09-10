@@ -107,6 +107,13 @@ async function main(): Promise<void> {
       const { mikroTick } = await import("./belajar/mikroPosisi.js");
       await mikroTick();
     }, { runImmediately: true });
+    // Varian T — pemicu tweet (10 Sep 2026): jendela token baru (mode b) + penilaian pemimpin N menit sesudah tweet.
+    // Pesan channel repost masuk lewat sesiPengguna.ts → prosesPesanTweet; job ini hanya lanjutan. Tidur bila tweet.chats kosong.
+    registerJob("tweet-pemicu", () => 30_000, async () => {
+      if (getConfig().tweet.chats.length === 0) return;
+      const { tweetTick } = await import("./belajar/tweetPemicu.js");
+      await tweetTick();
+    });
     registerJob("hood-forensik", () => getConfig().hoodIntel.intervalForensikMenit * 60_000, async () => {
       if (!getConfig().hoodIntel.aktif) return;
       const { sinkronForensikHood } = await import("./belajar/hoodIntel.js");

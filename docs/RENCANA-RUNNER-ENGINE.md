@@ -167,3 +167,15 @@ Perkiraan 1 jam. Tidak menyentuh F/W/K.
    F4Sb 17 posisi +$42; ±17 sinyal inti/hari. Keputusan: paper 1 minggu lagi (≥ 40 posisi), lalu live kecil ($10) bila tetap positif.
 Urutan usulan sesudah A & B: (1) buang Dewan AI + dashboard warisan, (2) agen pembaca Telegram (NVIDIA), (3) bedah 985monitor /
 听风 / robinhoodtrenches, (4) pemantau caller X, (5) Solana live.
+
+---
+
+## Status 10 Sep 2026 siang — bagian B DIBANGUN (varian T, paper), TIDUR sampai channel diisi
+- Kode: `src2/belajar/tweetPemicu.ts` (parser repost, snowflake → waktu tweet → latensi channel, kata kunci, mode a/b,
+  entry paper "T" dengan exit persis F4, penilaian pemimpin 60 mnt), migrasi `022_tweet_pemicu.sql` (tabel `tweet_pemicu`,
+  `tweet_kandidat`), config `tweet`, kait di `sesiPengguna.ts` (chat di `tweet.chats` ikut dicatat seperti `chatCatatSaja`),
+  job `tweet-pemicu` 30 dtk di `index.ts`. Uji: `npx tsx src2/alat/uji-tweet.ts` (parse saja) / `--db data/hunter.db` (readonly).
+- Menyalakan: isi `tweet.chats` (username channel repost) → restart → pesan mulai terekam (latensi terukur) walau `tweet.aktif=false`;
+  `tweet.aktif=true` baru membuka posisi paper T. Tidak pernah live (gmgnTrade.varianChain tidak memuat "T").
+- Ukur latensi channel: `npx tsx src2/alat/uji-tweet.ts --db data/hunter.db --latensi` (median/p90 per chat dari `tweet_pemicu.latensi_ms`).
+- Belum: gambar/vision, Truth Social (ID Mastodon → waktu = id >> 16, perkiraan, belum diverifikasi), F4R sebagai exit T.
