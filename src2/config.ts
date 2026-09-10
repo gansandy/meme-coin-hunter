@@ -164,6 +164,11 @@ export const ConfigSchema = z.object({
   // Dewan AI: dossier token dikirim ke beberapa model AI BERBEDA (via NVIDIA NIM,
   // gratis) — sinyal hanya lolos kalau minimal N model setuju. "3 AI setuju =
   // kemungkinan benar lebih tinggi" (permintaan user).
+  // 10 Sep 2026: JALUR RUNTIME DEWAN AI DIBUANG (0 suara nyata dari 57.985 keputusan 3 hari;
+  // belajar/dewanAi.ts & dewanLatar.ts dihapus, gerbang "dewanAi" tidak ada lagi di pipa).
+  // Blok ini SENGAJA dipertahankan apa adanya: `nvidiaApiKey` & `model` dipakai modul lain
+  // yang sedang dibangun (agen pembaca). Jangan ganti nama kuncinya. aktif/minSetuju/
+  // lolosSaatDewanMati/vetoLajurEarly/diJalurKeputusan kini tidak dibaca siapa pun.
   dewanAi: z.object({
     aktif: z.boolean().default(false),
     nvidiaApiKey: z.string().nullable().default(null),

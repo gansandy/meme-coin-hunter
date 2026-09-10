@@ -14,8 +14,12 @@ import { bacaForensikHood } from "./hoodIntel.js";
 //   3. X lewat twitterapi.io (opsional, bayar per permintaan, TANPA akun X):
 //      cuitan terakhir akun token + pencarian $SIMBOL / alamat kontrak
 //   4. Jejak X dari GMGN yang sudah ada: ganti nama, dev serial, post dihapus
-// Semua teks dari internet diperlakukan sebagai DATA (bukan perintah) — lihat
-// pembungkusnya di dewanAi.buildDossier.
+// Semua teks dari internet diperlakukan sebagai DATA (bukan perintah).
+//
+// 10 Sep 2026: Dewan AI dibuang (dewanAi.ts & dewanLatar.ts dihapus). Modul ini
+// TIDAK dipanggil siapa pun sekarang — dipertahankan sebagai pengumpul bahan
+// untuk "agen pembaca" yang sedang dibangun; kalau agen itu tidak memakainya,
+// hapus bersama blok config `narasiSosial`.
 // ============================================================================
 
 export interface TweetRingkas {

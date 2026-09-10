@@ -21,7 +21,6 @@ import type { Chain } from "../collectors/types.js";
 import { getSummary, resetPortfolio } from "../dagang/portofolio.js";
 import { onNotify, onNotifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
-import { pasangPengirimDewan } from "../belajar/dewanLatar.js";
 import { laporanCekToken } from "../belajar/cekToken.js";
 import {
   gmgnUrl,
@@ -464,8 +463,6 @@ export async function startBot(): Promise<boolean> {
 
   // Proposal baru dari pipeline → kirim dengan tombol / auto-aktivasi
   onNewProposal(async (ev) => onProposal(ev));
-  // Catatan Dewan AI belakangan dikirim sebagai balasan ke pesan proposal
-  pasangPengirimDewan((teks, replyTo) => sendMessage(teks, undefined, replyTo));
 
   // Long polling di background
   void bot.start({
