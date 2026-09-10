@@ -782,6 +782,41 @@ export const ConfigSchema = z.object({
     aktif: false, intervalMenit: 10, chains: ["bsc", "robinhood"], leaderboard: true, events: true, rhtrenches: true,
     jendelaRh: "7d", maksEventPerTick: 800,
   }),
+  // VARIAN M — "McLAREN ENTRY" (10 Sep 2026, dikonfirmasi user dari tweet Ariesman/SMI soal $ASTEROID; belajar/mclaren.ts):
+  // second-wave entry pada token yang PERNAH lari besar lalu turun 80–90% berhari-hari (candle 4 jam) dan kembali ke
+  // ZONA DASAR pra-lari yang sudah diuji beberapa kali sebagai support; masuk di zona, SL di bawah garis terbawah
+  // (bufferSlPct), target pemulihan ≈ 2× (TP +50%/40%, +100%/50% sisa, sisa trailing 30%). Bukan sniper token baru.
+  // Pemindai DB saja (tokens + token_snapshots, tanpa RPC). `pindai` = hanya memindai & mencatat mclaren_kandidat
+  // (audit) tanpa posisi; `aktif` = pindai + buka posisi PAPER kode "M". Keduanya mati default.
+  mclaren: z.object({
+    aktif: z.boolean().default(false),
+    pindai: z.boolean().default(false),
+    intervalMenit: z.number().min(1).default(15),
+    chains: z.array(z.enum(["solana", "bsc", "base", "robinhood"])).default(["robinhood", "bsc", "solana"]),
+    umurMinHari: z.number().min(0).default(3), // umur pool minimal
+    rasioAthMin: z.number().min(1).default(4), // ATH mcap ≥ rasio × mcap kini (drawdown ≥ 75%)
+    mcapMinUsd: z.number().min(0).default(200_000),
+    liqMinUsd: z.number().min(0).default(20_000),
+    holderMinRasio: z.number().min(0).max(1).default(0.5), // holder kini ≥ rasio × holder puncak
+    sentuhanMin: z.number().int().min(1).default(2), // berapa kali harga 4h kembali ke band sejak ATH
+    toleransiZonaPct: z.number().min(0).default(10), // band = [zona_bawah × (1−tol), zona_atas × (1+tol)]
+    hariSejakAthMin: z.number().min(0).default(1), // turunnya harus berhari-hari, bukan dump 2 jam
+    candlePraLariMin: z.number().int().min(1).default(2), // jendela pra-lari minimal N candle 4 jam (8 jam)
+    bufferSlPct: z.number().min(0).default(8), // SL = zona_bawah × (1 − buffer)
+    // MODE CADANGAN (temuan 10 Sep 2026: rekaman snapshot hampir selalu mulai saat token sudah lari, jadi jendela
+    // pra-lari jarang terekam): bila pra-lari tak terekam, zona = dasar PASCA-ATH (low terendah sejak ATH × (1+lebar))
+    // yang diuji ≥ sentuhanMin kali. Lebih lemah dari definisi asli (skor −10, zonaMode "pasca"). Mati default.
+    zonaPascaAth: z.boolean().default(false),
+    lebarZonaPascaPct: z.number().min(1).default(40),
+    skorMasuk: z.number().min(0).max(100).default(65),
+    timeStopJam: z.number().min(1).default(72),
+    maksPosisi: z.number().int().min(1).default(3),
+    maksTokenPerTick: z.number().int().min(10).default(400), // batas prasaring SQL per tick (urut vol1h)
+  }).default({
+    aktif: false, pindai: false, intervalMenit: 15, chains: ["robinhood", "bsc", "solana"], umurMinHari: 3, rasioAthMin: 4,
+    mcapMinUsd: 200_000, liqMinUsd: 20_000, holderMinRasio: 0.5, sentuhanMin: 2, toleransiZonaPct: 10, hariSejakAthMin: 1,
+    candlePraLariMin: 2, bufferSlPct: 8, zonaPascaAth: false, lebarZonaPascaPct: 40, skorMasuk: 65, timeStopJam: 72, maksPosisi: 3, maksTokenPerTick: 400,
+  }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —
