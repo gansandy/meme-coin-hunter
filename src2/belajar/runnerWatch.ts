@@ -15,6 +15,7 @@ import { hitungAkselerasi, keadaanAwal, lintasanTeks, median, PARAM_TRANSISI_DEF
 import { catatSinyal } from "./sinyal.js";
 import { thesisToken } from "./thesisKol.js";
 import { segarkanTopTraderKeGmgnJson } from "./topTraderRingkas.js";
+import { barisNarasiAlpha } from "./narasiAlpha.js";
 
 // ============================================================================
 // RUNNER WATCH — STATE MACHINE PRA-ENTRY (10 Sep 2026, rencana cari-runner §3; PDF Mage bab PRE-ENTRY & "cari
@@ -127,6 +128,7 @@ export function susunKartu(h: HasilTokenWatch, sumberJson: string | null): strin
   if (h.tier === 2) baris.push(`Konfirmasi pullback ${h.konfirmasiTier2.n}/4: ${h.konfirmasiTier2.lolos.join(", ") || "-"}`);
   if (s.jalur === "EARLY") baris.push(`EARLY (umur ${k.umurMenit?.toFixed(0) ?? "?"} mnt): ${k.early.alasan.join(", ")} — ambang +5, bobot Solana PDF, bundler ≤25/sniper ≤20/top10 ≤40`);
   if (thesis && thesis.jumlahCaller > 0) baris.push(`Thesis: ${thesis.ringkasan.slice(0, 200)}`);
+  { const na = (() => { try { return barisNarasiAlpha(t.address, 24); } catch { return null; } })(); if (na) baris.push(na); } // apa kata grup alpha 24 jam
   baris.push(`Alasan: ${h.alasan.slice(0, 4).join("; ")}`);
   baris.push(`https://gmgn.ai/${gmgnPath(t.chain)}/token/${t.address}`);
   return baris.join("\n");

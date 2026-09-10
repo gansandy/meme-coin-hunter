@@ -4,7 +4,7 @@ import { NewMessage, type NewMessageEvent } from "telegram/events/index.js";
 import { prosesAlertFomo } from "../belajar/alertFomo.js";
 import { simpanThesisCopyfomo } from "../belajar/thesisKol.js";
 import { getConfig } from "../config.js";
-import { getDb } from "../db/database.js";
+import { getDb, kvSet, kvSetJson } from "../db/database.js";
 import { catatCallSmartMoney } from "../belajar/callSmartMoney.js";
 import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
@@ -59,6 +59,28 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
     }
     const me = await klien.getMe();
     const namaSaya = (me as { username?: string; firstName?: string }).username ?? (me as { firstName?: string }).firstName ?? "?";
+    // KESEHATAN CHAT (10 Sep 2026 malam, user: "pembaca alpha kok ga keliatan"): Whale_AI_net/elonalert/elonvitalikalerts
+    // tidak pernah masuk dm_pantau. Saat mulai, daftar dialog akun dibaca sekali (juga mengisi cache entity GramJS) dan tiap
+    // chat yang dikonfigurasi ditandai ditemukan/tidak → kv sesi_chat_status (tab Alpha dashboard) + log peringatan.
+    try {
+      const dialogs = await klien.getDialogs({ limit: 500 });
+      const peta = new Map<string, { jenis: string; judul: string | null }>();
+      for (const d of dialogs) {
+        const e = d.entity as unknown as { username?: string; title?: string; firstName?: string; broadcast?: boolean; megagroup?: boolean; className?: string } | undefined;
+        if (!e?.username) continue;
+        const jenis = e.broadcast ? "channel" : e.megagroup ? "supergroup" : e.className === "User" ? "user" : "grup";
+        peta.set(e.username.toLowerCase(), { jenis, judul: e.title ?? e.firstName ?? null });
+      }
+      const semua = new Set([...pantau, ...chatPantau, ...chatCatat]);
+      const status: Record<string, { ditemukan: boolean; jenis: string | null; judul: string | null }> = {};
+      const hilang: string[] = [];
+      for (const c of semua) { const p = peta.get(c); status[c] = { ditemukan: !!p, jenis: p?.jenis ?? null, judul: p?.judul ?? null }; if (!p) hilang.push("@" + c); }
+      kvSetJson("sesi_chat_status", status);
+      kvSet("sesi_chat_status_pada", String(Date.now()));
+      if (hilang.length > 0) logger.warn(`Sesi pengguna: ${hilang.length} chat yang dikonfigurasi TIDAK ADA di daftar dialog akun (belum join / username salah): ${hilang.join(", ")} — pesannya tidak akan pernah terbaca`);
+      logger.info(`Sesi pengguna: ${dialogs.length} dialog dibaca, ${semua.size - hilang.length}/${semua.size} chat konfigurasi ditemukan`);
+    } catch (err) { logger.warn({ err: String(err) }, "Sesi pengguna: gagal membaca daftar dialog"); }
+    const chatAsingDicatat = new Set<string>();
     klien.addEventHandler(async (ev: NewMessageEvent) => {
       try {
         const msg = ev.message;
@@ -69,14 +91,24 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         const namaPengirim = (pengirim?.username ?? "").toLowerCase();
         // Channel/grup yang dipantau: cocokkan username chat-nya (pengirim bisa siapa saja)
         let namaChat = "";
+        type ChatInfo = { username?: string; title?: string; broadcast?: boolean; megagroup?: boolean };
+        let chatInfo: ChatInfo | null = null;
         if (chatPantau.size > 0 || chatCatat.size > 0) {
-          const chat = (await msg.getChat().catch(() => null)) as { username?: string; title?: string } | null;
-          namaChat = (chat?.username ?? "").toLowerCase();
+          chatInfo = (await msg.getChat().catch(() => null)) as unknown as ChatInfo | null;
+          namaChat = (chatInfo?.username ?? "").toLowerCase();
         }
         const dariDm = pantau.has(namaPengirim);
         const dariChat = namaChat !== "" && chatPantau.has(namaChat);
         const catatSaja = namaChat !== "" && chatCatat.has(namaChat);
-        if (!dariDm && !dariChat && !catatSaja) return;
+        if (!dariDm && !dariChat && !catatSaja) {
+          // channel/supergroup lain yang akunnya ikuti tapi tidak dikonfigurasi → catat sekali per proses (bahan cek username)
+          if (chatInfo && (chatInfo.broadcast || chatInfo.megagroup) && !chatAsingDicatat.has(namaChat || chatInfo.title || "?")) {
+            chatAsingDicatat.add(namaChat || chatInfo.title || "?");
+            logger.info(`Sesi pengguna: pesan dari ${namaChat ? "@" + namaChat : "(tanpa username)"} "${chatInfo.title ?? "?"}" tidak dipantau (bukan di dmPantau/chatPantau/chatCatatSaja/tweet.chats)`);
+          }
+          return;
+        }
+        kvSet(`sesi_chat_terakhir_${dariDm ? namaPengirim : namaChat}`, String(Date.now()));
         const nama = dariDm ? namaPengirim : `${namaChat}/${namaPengirim || pengirim?.firstName || "?"}`;
         const ca = ekstrakCa(teks);
         const chatId = String(msg.chatId ?? "");

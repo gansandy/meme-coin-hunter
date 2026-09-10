@@ -33,6 +33,8 @@ import { chainSah, formatTeksCek, kumpulkanCekToken, pantauTokenManual, type Obj
 import { notifySinyal } from "../events.js";
 import { kualitasWalletToken } from "../belajar/walletKonfirmasi.js";
 import { thesisToken } from "../belajar/thesisKol.js";
+import { narasiTerbaruUntukCa, ringkasanAlpha } from "../belajar/narasiAlpha.js";
+import { jalankanSaranAlpha, saranTerakhir } from "../belajar/saranAlpha.js";
 import { skorMasukToken } from "../belajar/runnerWatch.js";
 import { ringkasKomponenMasuk } from "../runner/skorMasuk.js";
 import { logger } from "../util/logger.js";
@@ -453,6 +455,11 @@ export async function buatApp() {
   // TEMPAT "AGEN PEMBACA" (10 Sep 2026): modul yang sedang dibangun agen lain (memakai
   // config.dewanAi.nvidiaApiKey & model) menaruh keluarannya di kv `agen_pembaca_*`
   // (JSON) — endpoint ini hanya membacanya; tanpa panggilan LLM dari dashboard.
+  // TAB ALPHA (10 Sep 2026 malam): narasi grup alpha, konfluensi, kesehatan tiap chat, caller stat — dari tabel nyata.
+  app.get("/api/v2/alpha", async (req) => { const jam = Number((req.query as { jam?: string }).jam ?? 24); return ringkasanAlpha(Number.isFinite(jam) && jam > 0 ? jam : 24); });
+  app.get("/api/v2/saran", async () => ({ pada: Date.now(), saran: saranTerakhir(), riwayat: adaTabel("saran_alpha") ? getDb().prepare("SELECT pada, chain, ca, simbol, aksi, keyakinan, alasan FROM saran_alpha ORDER BY pada DESC LIMIT 60").all() : [] }));
+  // Jalankan agen saran sekarang (tombol dashboard): satu panggilan model; kartu Telegram hanya bila ada saran baru.
+  app.post("/api/v2/saran/jalankan", async () => { try { const h = await jalankanSaranAlpha({}); return { pada: Date.now(), ok: !h.gagal, hasil: h }; } catch (err) { return { pada: Date.now(), ok: false, alasan: String(err).slice(0, 200) }; } });
   app.get("/api/v2/agen", async () => {
     const rows = getDb().prepare("SELECT key, value FROM kv WHERE key LIKE 'agen_pembaca_%' ORDER BY key DESC LIMIT 100").all() as Array<{ key: string; value: string }>;
     const catatan = rows.map((r) => {
@@ -551,11 +558,14 @@ export async function buatApp() {
           const th = thesisToken(t.address, t.chain);
           thesis = { nCaller: th.jumlahCaller, konfluensi: th.konfluensi.total, conviction: th.conviction.filter((c) => c.belumJual).map((c) => c.handle + " ke-" + c.keN), caller: th.perCaller.slice(0, 4).map((c) => c.handle + (c.nJual > 0 ? " (jual)" : " ke-" + c.keN)) };
         } catch { /* tabel belum ada */ }
-        return { ...x, inti, wallet, thesis };
+        let narasi: unknown[] = [];
+        try { narasi = narasiTerbaruUntukCa(t.address, 24, undefined, 2); } catch { /* tabel belum ada */ }
+        return { ...x, inti, wallet, thesis, narasi };
       });
     const early = daftarKeputusanLajur("EARLY", 60).map(ringkasKeputusan).filter((k) => k.pada >= j24);
     return {
       pada: now,
+      saran: saranTerakhir(),
       alert: { jam: 2, n: alert.length, nInti: alert.filter((a) => a.inti && a.arah === "beli").length, daftar: alert },
       sinyal,
       thesis,

@@ -218,6 +218,16 @@ export async function startBot(): Promise<boolean> {
     } catch (err) { await ctx.reply(`Gagal memantau: ${String(err).slice(0, 200)}`); }
   });
   // Thesis KOL (10 Sep 2026, rencana cari-runner §7): /thesis <CA> [chain] → gabungan caller lintas sumber, DB saja
+  // /saran → narasi yang sedang jalan & saran entry agen alpha; /saran ulang → jalankan agen sekarang (1 panggilan model)
+  bot.command("saran", async (ctx) => {
+    const arg = (ctx.match ?? "").toString().trim().toLowerCase();
+    try {
+      const { jalankanSaranAlpha, saranTerakhir, formatKartuSaran } = await import("../belajar/saranAlpha.js");
+      const h = arg === "ulang" ? await jalankanSaranAlpha({ kirim: false }) : saranTerakhir();
+      if (!h) { await ctx.reply("Agen saran belum pernah jalan. Ketik /saran ulang untuk menjalankannya sekarang."); return; }
+      await ctx.reply((h.gagal ? `✗ ${h.gagal}\n\n` : "") + formatKartuSaran(h).slice(0, 3900));
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("thesis", async (ctx) => {
     const arg = (ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean);
     if (!arg[0]) { await ctx.reply("Pakai: /thesis <alamat kontrak> [robinhood|bsc|base|solana]"); return; }

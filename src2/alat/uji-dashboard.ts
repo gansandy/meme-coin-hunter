@@ -31,6 +31,8 @@ const ENDPOINT = [
   "runner/kandidat", "wallet/profil?limit=5", "wallet/profil?chain=bsc&tier=A", "wallet/profil/bsc/0x0000000000000000000000000000000000000001",
   "thesis/0x0000000000000000000000000000000000000001", "trader/validasi",
   "utama", // halaman utama (10 Sep 2026 malam)
+  "alpha?jam=24", // tab Alpha (10 Sep 2026 malam)
+  "saran",
 ];
 // Kunci wajib di objek pembungkus tiap rute baru (bentuk untuk index.html)
 const BENTUK_WAJIB: Record<string, string[]> = {

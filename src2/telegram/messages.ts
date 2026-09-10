@@ -76,6 +76,7 @@ export function pesanBantuan(): string {
     "/narasi [jam] — narasi/tema yang beredar di grup alpha, jumlah CA per tema",
     "/cek <CA> [chain] — kelayakan token: pasar, keamanan, holder, alert, saringan F4 + wallet, thesis, runner, tautan dashboard",
     "/thesis <CA> [chain] — thesis & caller KOL lintas sumber (copyfomo, alpha, China, rh\\_tape)",
+    "/saran — narasi alpha yang sedang jalan & saran entry agen (/saran ulang = jalankan sekarang)",
     "/walletq <CA> [chain] — kualitas wallet pemegang (tier A/B/C, repeat buyer, early wallet, rotasi)",
     "/pantau <CA> [chain] — masukkan token ke watchlist runner tier 1 (rekam mikro per menit; Entry Score setelah 5–15 mnt)",
     "/stop\\_darurat — batalkan semua order (+opsi jual semua)",

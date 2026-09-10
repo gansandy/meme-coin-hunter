@@ -876,6 +876,18 @@ export const ConfigSchema = z.object({
     validasiTraderJam: z.number().default(1),
     hitRunnerAcuan: z.number().min(0.05).max(1).default(0.32), // hit runner yang dianggap penuh (≈3× rata-rata populasi 10,7 %)
   }).default({ aktif: true, intervalMenit: 10, runnerKali: 3, menangKali: 1.5, jendelaJam: 24, batasEarlyMenit: { solana: 30, bsc: 60, robinhood: 60, base: 60 }, validasiTraderJam: 1, hitRunnerAcuan: 0.32 }),
+  // AGEN SARAN ALPHA (10 Sep 2026 malam, user): narasi yang sedang jalan → saran ENTRY/PANTAU/HINDARI dari kandidat nyata.
+  saranAlpha: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().min(5).default(30),
+    maksSaran: z.number().int().min(1).max(10).default(5),
+    maksKandidat: z.number().int().min(5).max(40).default(20),
+    liqMinUsd: z.number().min(0).default(5_000),
+    jendelaDedupJam: z.number().min(0).default(2), // CA yang sama tidak dikirim ulang dalam jendela ini
+    kirimTelegram: z.boolean().default(true),
+    timeoutDetik: z.number().min(10).default(120),
+    model: z.string().nullable().default(null), // null = pakai pembacaAlpha.model
+  }).default({ aktif: true, intervalMenit: 30, maksSaran: 5, maksKandidat: 20, liqMinUsd: 5_000, jendelaDedupJam: 2, kirimTelegram: true, timeoutDetik: 120, model: null }),
   // THESIS KOL (rencana §7): parser thesis copyfomo, akumulasi beli ke-N lintas hari, conviction, konfluensi.
   thesisKol: z.object({
     aktif: z.boolean().default(true),

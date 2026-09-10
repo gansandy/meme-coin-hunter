@@ -198,7 +198,7 @@
     <button data-hal="wallet">👛 Wallet</button>
     <button data-hal="mikro">🔬 Mikro</button>
     <button data-hal="kol">🐋 KOL Fomo</button>
-    <button data-hal="agen">🧠 Agen pembaca</button>
+    <button data-hal="agen">🧠 Alpha</button>
     <button data-hal="kesehatan">🩺 Kesehatan</button>
   </nav>
   <div class="kanan">
@@ -215,6 +215,8 @@
       <button class="aksi" id="utamaCekTombol">Cek CA</button>
     </div>
     <div class="kartu-grid stagger" id="kartuUtama"></div>
+    <h2>🧭 Narasi yang sedang jalan &amp; saran entry <span class="ket">— agen alpha (NVIDIA nemotron) tiap 30 menit: menyimpulkan tema grup alpha lalu memilih dari kandidat nyata (watchlist, conviction, konfluensi, narasi); bahan keputusan, bukan eksekusi</span> <button class="aksi tipis" id="saranJalankan" style="font-size:11px;padding:3px 8px;margin-left:8px">▶ Jalankan sekarang</button></h2>
+    <div id="utamaSaran"></div>
     <h2>🎯 Call berpotensi — Runner State Machine <span class="ket">— urut ENTRY &gt; KANDIDAT &gt; SETUP lalu skor; kolom = inti PDF: net buy (absorpsi), rezim likuiditas, struktur (reclaim/HL/breakdown), komponen skor, wallet confirmation (tier A/B), thesis/conviction. Klik baris = detail penuh. Belum membuka posisi (varian R mati).</span></h2>
     <div class="tabel-wrap" id="utamaRunner"></div>
     <h2>🔥 Sinyal runner-watch, conviction &amp; konfluensi 24 jam <span class="ket">— hasil 1/6/24 jam diisi otomatis oleh buku sinyal</span></h2>
@@ -321,7 +323,20 @@
   </section>
 
   <section id="hal-agen" class="hal">
-    <p class="muted"><b>Agen pembaca</b> — modul AI yang sedang dibangun (memakai kunci di config.dewanAi). Dashboard hanya <i>membaca</i> keluarannya dari kv <span class="mono">agen_pembaca_*</span> (JSON) lewat <span class="mono">/api/v2/agen</span>; tidak ada panggilan LLM dari sini. Dewan AI lama (3 model NVIDIA NIM memberi suara di gerbang) dibuang 10 Sep 2026: 0 suara nyata dari 57.985 keputusan.</p>
+    <div class="kartu-grid stagger" id="kartuAlpha"></div>
+    <h2>🧭 Narasi yang sedang jalan &amp; saran entry <span class="ket">— hasil agen terakhir (sama dengan halaman Utama)</span></h2>
+    <div id="alphaSaran"></div>
+    <h2>📡 Kesehatan sumber <span class="ket">— tiap chat Telegram yang dikonfigurasi: ditemukan di akun? kapan pesan terakhir masuk? "tidak ada di dialog" = akun belum join / username salah</span></h2>
+    <div class="tabel-wrap" id="alphaChat"></div>
+    <h2>🧲 Konfluensi alpha 24 jam <span class="ket">— ≥3 caller grup alpha pada CA yang sama dalam 2 jam; hasil 1/6/24 jam otomatis</span></h2>
+    <div class="tabel-wrap" id="alphaKonfluensi"></div>
+    <h2>🏷️ Tema / narasi 24 jam <span class="ket">— dikelompokkan oleh pembaca alpha (NVIDIA nemotron)</span></h2>
+    <div class="tabel-wrap" id="alphaTema"></div>
+    <h2>📣 Call, thesis &amp; news terbaru <span class="ket">— per pesan grup; klik Cek untuk CA-nya</span></h2>
+    <div class="tabel-wrap" id="alphaNarasi"></div>
+    <h2>🎯 Caller grup alpha <span class="ket">— hit = post pertama caller lalu harga naik ≥1,5× dalam 60 menit; minimal 3 CA dinilai</span></h2>
+    <div class="tabel-wrap" id="alphaCaller"></div>
+    <p class="muted" style="margin-top:14px"><b>Keluaran mentah agen</b> — modul AI yang sedang dibangun (memakai kunci di config.dewanAi). Dashboard hanya <i>membaca</i> keluarannya dari kv <span class="mono">agen_pembaca_*</span> (JSON) lewat <span class="mono">/api/v2/agen</span>; tidak ada panggilan LLM dari sini. Dewan AI lama (3 model NVIDIA NIM memberi suara di gerbang) dibuang 10 Sep 2026: 0 suara nyata dari 57.985 keputusan.</p>
     <div class="kartu-grid stagger" id="kartuAgen" style="margin-top:12px"></div>
     <div class="tabel-wrap" id="agenDaftar"></div>
   </section>
@@ -844,7 +859,68 @@ function rincianMikro(det) {
 }
 
 // ---------- agen pembaca ----------
+async function muatAlpha() {
+  const u = await api("alpha?jam=24");
+  try { const sr = await api("saran"); renderSaran($("#alphaSaran"), sr.saran ?? null); } catch (e) { renderSaran($("#alphaSaran"), null); }
+  const g = bersih($("#kartuAlpha"));
+  const hilang = u.chat.filter((c) => c.ditemukan === false);
+  const bisu = u.chat.filter((c) => c.ditemukan !== false && c.pesan24j === 0);
+  g.append(kartu("Narasi 24 jam", u.ringkas.narasi, Object.entries(u.ringkas.perChain).map(([c, n]) => c + " " + n).join(" · ") || "—"));
+  g.append(kartu("Konfluensi 24 jam", u.konfluensi.length, "≥3 caller pada CA sama", u.konfluensi.length ? "var(--lolos)" : null));
+  g.append(kartu("Chat tidak ditemukan", hilang.length, hilang.map((c) => "@" + c.chat).join(", ") || "semua ada di akun", hilang.length ? "var(--tolak)" : "var(--lolos)"));
+  g.append(kartu("Chat bisu 24 jam", bisu.length, bisu.map((c) => "@" + c.chat).join(", ") || "semua bersuara", bisu.length ? "var(--tahan)" : "var(--lolos)"));
+  g.append(kartu("Watchlist runner", (u.ringkas.chainWatchlist || []).join(", ") || "—", "narasi chain lain tidak masuk watchlist"));
+  g.append(kartu("Gagal dibaca model", u.ringkas.gagal, u.ringkas.chatter + " chatter diabaikan", u.ringkas.gagal ? "var(--tahan)" : null));
+  const dc = bersih($("#alphaChat"));
+  const tc = el("table", { class: "ringkas" });
+  tc.append(el("tr", null, ["Chat", "Peran", "Di akun?", "Jenis", "Judul", "Pesan 24 jam", "Terakhir"].map((h) => el("th", null, h))));
+  for (const c of u.chat) tc.append(el("tr", null, el("td", null, el("b", null, "@" + c.chat)), el("td", { style: "color:var(--redup)" }, c.peran),
+    el("td", null, el("span", { class: "hasil " + (c.ditemukan === false ? "TOLAK" : c.ditemukan ? "LOLOS" : "TIDAK_TAHU") }, c.ditemukan === false ? "TIDAK ADA" : c.ditemukan ? "ada" : "?")),
+    el("td", null, c.jenis ?? "—"), el("td", { style: "color:var(--redup)" }, c.judul ?? "—"),
+    el("td", { style: "color:" + (c.pesan24j ? "var(--teks)" : "var(--tolak)") }, c.pesan24j), el("td", { style: "color:var(--redup)" }, c.terakhirPesan ? laluKapan(c.terakhirPesan) : "belum pernah")));
+  dc.append(tc);
+  const dk = bersih($("#alphaKonfluensi"));
+  if (!u.konfluensi.length) dk.append(el("div", { class: "kosong-teks" }, "Belum ada konfluensi alpha yang tokennya dikenal bot dalam 24 jam."));
+  else {
+    const t = el("table", { class: "ringkas" });
+    t.append(el("tr", null, ["Kapan", "Token", "Chain", "Caller", "MCAP saat → kini", "1 jam", "6 jam", "24 jam", "Detail", ""].map((h) => el("th", null, h))));
+    for (const s of u.konfluensi) t.append(el("tr", null, el("td", null, laluKapan(s.pada)), el("td", null, el("b", null, "$" + (s.symbol ?? "?"))), el("td", null, (s.chain ?? "").toUpperCase()), el("td", null, s.kekuatan ?? "—"),
+      el("td", null, usd(s.mcap_usd) + " → " + usd(s.mcap_kini)), el("td", { style: "color:" + warnaKali(s.hasil_1j) }, kali(s.hasil_1j)), el("td", { style: "color:" + warnaKali(s.hasil_6j) }, kali(s.hasil_6j)), el("td", { style: "color:" + warnaKali(s.hasil_24j) }, kali(s.hasil_24j)),
+      el("td", { style: "white-space:normal;max-width:360px;color:var(--redup)" }, s.detail ?? "—"), el("td", null, tombolCek(s.chain, s.address))));
+    dk.append(t);
+  }
+  const dt = bersih($("#alphaTema"));
+  if (!u.tema.length) dt.append(el("div", { class: "kosong-teks" }, "Belum ada narasi 24 jam."));
+  else {
+    const t = el("table", { class: "ringkas" });
+    t.append(el("tr", null, ["Tema", "Pesan", "Jenis", "Token", "Chat", "Terakhir"].map((h) => el("th", null, h))));
+    for (const x of u.tema) t.append(el("tr", null, el("td", null, el("b", null, x.tema)), el("td", null, x.n), el("td", { style: "color:var(--redup)" }, Object.entries(x.jenis).map(([j, n]) => j + " " + n).join(" · ")),
+      el("td", { style: "white-space:normal;max-width:300px" }, x.simbol.map((s) => "$" + s).join(", ") || "—"), el("td", { style: "color:var(--redup)" }, x.chats.join(", ")), el("td", { style: "color:var(--redup)" }, laluKapan(x.terakhir))));
+    dt.append(t);
+  }
+  const dn = bersih($("#alphaNarasi"));
+  if (!u.narasi.length) dn.append(el("div", { class: "kosong-teks" }, "Belum ada call/thesis/news 24 jam. Cek kesehatan sumber di atas."));
+  else {
+    const t = el("table", { class: "ringkas" });
+    t.append(el("tr", null, ["Kapan", "Jenis", "Chat", "Caller", "Token", "Chain", "Tema", "Narasi", "Sentimen", ""].map((h) => el("th", null, h))));
+    for (const r of u.narasi) t.append(el("tr", null, el("td", null, laluKapan(r.pada)), el("td", null, el("span", { class: "state " + (r.jenis === "call" ? "KANDIDAT" : r.jenis === "thesis" ? "SETUP" : "WATCH") }, r.jenis)),
+      el("td", { style: "color:var(--redup)" }, r.chat ?? "—"), el("td", null, r.caller ?? "—"), el("td", null, el("b", null, r.simbol ? "$" + r.simbol : "—"), r.ca ? el("small", { style: "display:block;color:var(--samar)" }, singkat(r.ca, 6)) : null),
+      el("td", null, (r.chain ?? "?").toUpperCase()), el("td", { style: "color:var(--redup)" }, r.tema ?? "—"), el("td", { style: "white-space:normal;max-width:420px" }, r.narasi ?? "—"),
+      el("td", { style: "color:" + (r.sentimen === "positif" ? "var(--lolos)" : r.sentimen === "negatif" ? "var(--tolak)" : "var(--redup)") }, r.sentimen ?? "—"), el("td", null, r.ca && r.chain ? tombolCek(r.chain, r.ca) : "")));
+    dn.append(t);
+  }
+  const dl = bersih($("#alphaCaller"));
+  if (!u.callerStat.length) dl.append(el("div", { class: "kosong-teks" }, "Belum ada caller dengan ≥3 CA dinilai."));
+  else {
+    const t = el("table", { class: "ringkas" });
+    t.append(el("tr", null, ["Caller", "CA", "Dinilai", "Lari ≥1,5×", "Hit", "Lari median", "Lari maks", "Terakhir"].map((h) => el("th", null, h))));
+    for (const c of u.callerStat) t.append(el("tr", null, el("td", null, el("b", null, c.caller)), el("td", null, c.n_ca), el("td", null, c.n_dinilai), el("td", null, c.n_lari),
+      el("td", { style: "font-weight:700;color:" + ((c.hit_rate ?? 0) >= 0.4 ? "var(--lolos)" : "var(--teks)") }, c.hit_rate == null ? "—" : Math.round(c.hit_rate * 100) + "%"), el("td", null, kali(c.lari_median)), el("td", null, kali(c.lari_maks)), el("td", { style: "color:var(--redup)" }, laluKapan(c.terakhir_pada))));
+    dl.append(t);
+  }
+}
 async function muatAgen() {
+  await muatAlpha();
   const a = await api("agen");
   const g = bersih($("#kartuAgen"));
   g.append(kartu("Status", a.siap ? "ADA KELUARAN" : "BELUM ADA", a.jumlah + " catatan di kv agen_pembaca_*", a.siap ? "var(--lolos)" : "var(--redup)"));
@@ -1315,8 +1391,40 @@ $("#utamaCa").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#ut
 function tombolCek(chain, ca) { const b = el("button", { class: "aksi tipis", style: "font-size:11px;padding:3px 8px" }, "🔎 Cek"); b.onclick = (e) => { e.stopPropagation(); bukaCekCa(chain, ca); }; return b; }
 const kali = (x) => x == null ? "—" : Number(x).toFixed(2) + "×";
 const warnaKali = (x) => x == null ? "var(--samar)" : x >= 1.3 ? "var(--lolos)" : x < 0.8 ? "var(--tolak)" : "var(--teks)";
+// ---------- Narasi & saran agen alpha (10 Sep 2026 malam) ----------
+function renderSaran(wadah, h) {
+  const d = bersih(wadah);
+  if (!h) { d.append(el("div", { class: "kosong-teks" }, "Agen saran belum pernah jalan — tekan ▶ Jalankan sekarang, atau tunggu putaran 30 menit (butuh pembaca alpha aktif & kunci NVIDIA).")); return; }
+  const kepala = el("div", { class: "muted mono", style: "font-size:11px;margin-bottom:6px" }, "putaran " + laluKapan(h.pada) + " · " + (h.model ?? "?") + " · " + h.nKandidat + " kandidat" + (h.gagal ? " · ✗ " + h.gagal : "") + (h.catatan ? " · " + h.catatan : ""));
+  d.append(kepala);
+  if (h.narasi && h.narasi.length) {
+    const nb = el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px" });
+    for (const n of h.narasi) nb.append(el("div", { class: "kartu", style: "padding:8px 10px;min-width:220px;max-width:360px" },
+      el("div", { class: "k" }, (n.status === "naik" ? "📈 " : n.status === "turun" ? "📉 " : "➡️ ") + n.tema),
+      el("div", { style: "font-size:12px;color:var(--redup);white-space:normal" }, n.ringkas),
+      n.token && n.token.length ? el("div", { class: "mono", style: "font-size:11px;margin-top:4px" }, n.token.join(" ")) : null));
+    d.append(nb);
+  }
+  const saran = h.saran || [];
+  if (!saran.length) { d.append(el("div", { class: "kosong-teks" }, "Tidak ada saran pada putaran ini.")); return; }
+  const t = el("table", { class: "ringkas" });
+  t.append(el("tr", null, ["Aksi", "Token", "Chain", "Keyakinan", "Alasan", "Risiko", ""].map((x) => el("th", null, x))));
+  for (const s of saran) t.append(el("tr", { style: s.aksi === "ENTRY" ? "background:rgba(80,200,120,.06)" : null },
+    el("td", null, el("span", { class: "hasil " + (s.aksi === "ENTRY" ? "LOLOS" : s.aksi === "PANTAU" ? "TAHAN" : "TOLAK") }, s.aksi)),
+    el("td", null, el("b", null, "$" + s.simbol), el("small", { style: "display:block;color:var(--samar)" }, singkat(s.ca, 6))), el("td", null, (s.chain ?? "").toUpperCase()),
+    el("td", { style: "font-weight:700;color:" + (s.keyakinan >= 70 ? "var(--lolos)" : s.keyakinan >= 50 ? "var(--tahan)" : "var(--redup)") }, s.keyakinan + "%"),
+    el("td", { style: "white-space:normal;max-width:420px" }, s.alasan), el("td", { style: "white-space:normal;max-width:320px;color:var(--redup)" }, s.risiko), el("td", null, tombolCek(s.chain, s.ca))));
+  d.append(el("div", { class: "tabel-wrap" }, t));
+}
+$("#saranJalankan").onclick = async () => {
+  const b = $("#saranJalankan"); b.disabled = true; b.textContent = "⏳ agen berpikir…";
+  try { const r = await fetch("/api/v2/saran/jalankan", { method: "POST" }); const j = await r.json(); renderSaran($("#utamaSaran"), j.hasil ?? null); if (!j.ok) b.textContent = "✗ " + (j.alasan ?? (j.hasil && j.hasil.gagal) ?? "gagal"); else b.textContent = "✓ selesai"; }
+  catch (e) { b.textContent = "✗ " + (e && e.message ? e.message : e); }
+  setTimeout(() => { b.textContent = "▶ Jalankan sekarang"; b.disabled = false; }, 8000);
+};
 async function muatUtama() {
   const u = await api("utama");
+  renderSaran($("#utamaSaran"), u.saran ?? null);
   const g = bersih($("#kartuUtama"));
   const ps = (u.runner.ringkas && u.runner.ringkas.perState) || {};
   g.append(kartu("Siap entry (ENTRY)", ps.ENTRY ?? 0, "watchlist runner", (ps.ENTRY ?? 0) > 0 ? "var(--lolos)" : null));
@@ -1353,7 +1461,8 @@ async function muatUtama() {
         el("td", { style: "white-space:normal;max-width:170px;color:" + (i.breakdown ? "var(--tolak)" : "var(--redup)") }, struktur),
         el("td", { style: "white-space:normal;max-width:260px;color:var(--redup);font-size:11px" }, teksKomponen(i.komponen)),
         el("td", { style: "white-space:normal;max-width:180px;color:" + (w && w.nA + w.nB > 0 ? "var(--lolos)" : "var(--redup)") }, teksWallet),
-        el("td", { style: "white-space:normal;max-width:240px;color:" + (th && th.conviction && th.conviction.length ? "var(--lolos)" : "var(--redup)") }, teksThesis),
+        el("td", { style: "white-space:normal;max-width:260px;color:" + (th && th.conviction && th.conviction.length ? "var(--lolos)" : "var(--redup)") }, teksThesis,
+          ...((x.narasi ?? []).slice(0, 2).map((r) => el("small", { style: "display:block;margin-top:3px;color:var(--samar)", title: r.narasi ?? "" }, (r.jenis === "news" ? "📰 " : r.jenis === "thesis" ? "💭 " : "📣 ") + (r.tema ? r.tema + " — " : "") + String(r.narasi ?? "").slice(0, 90) + " (" + (r.caller ?? "?") + "@" + (r.chat ?? "?") + ", " + laluKapan(r.pada) + ")")))),
         el("td", null, usd(x.mcap), el("small", { style: "display:block;color:var(--samar)" }, "liq " + usd(x.liq))),
         el("td", { style: "white-space:normal;max-width:200px;color:var(--redup)" }, "T" + x.tier + " · " + ((x.sumber ?? []).join(", ") || "—"), el("small", { style: "display:block;color:var(--samar)" }, laluKapan(x.diperbaruiPada))),
         el("td", null, tombolCek(x.chain, x.address)));
