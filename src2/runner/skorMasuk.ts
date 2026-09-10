@@ -11,6 +11,17 @@
 //            Robinhood (usulan, flow sensitivity tinggi) liq 20/flow 25/walletQ 15/holder 10/vol 15/struktur 10/memory 5.
 // Persentil baseline (per chain × bucket mcap, runner_baseline) dipakai bila n ≥ MIN_N_BASELINE; kalau belum, ambang tetap
 // (dicatat di `catatan`).
+//
+// TAMBAHAN 10 Sep 2026 sore (permintaan user):
+//   • JALUR EARLY — token umur 5–30 mnt tidak lagi ditolak mentah oleh hard filter bila ada ≥ 1 PEMBELI BERKUALITAS
+//     (wallet_profil tier A/B, trader inti / wallet fomo resmi / handle rh_tape / fomo_wallet_tx, atau CA muncul di
+//     sumberThesisTerbaru). Jalur EARLY memakai bobot gaya Solana PDF (liq 15/flow 20/walletQ 20/holder 15/vol 10/
+//     struktur 10/memory 10) di SEMUA chain, hard filter lebih ketat (bundler ≤ 25 %, sniper ≤ 20 %, top-10 ≤ 40 %), dan
+//     state machine menaikkan ambang KANDIDAT/ENTRY +5 (akselerasi.ts). dataCukup (menitData ≥ 5) tetap wajib.
+//   • HIDDEN PRESSURE = komponen tersendiri `tekanan` ("behavioral change not yet priced"): vol 15 mnt P ≥ 60 se-chain
+//     DAN respons harga P ≤ 40 DAN (walletQ naik ATAU smart/KOL naik vs ring gmgn_hist ATAU pembeli baru berkualitas naik)
+//     → bonus sampai +10 poin mentah; maks komponen ikut masuk maksTersedia supaya normalisasi 0–100 tetap benar. Bila
+//     komponen memory kosong (belum ada profil wallet/caller), bonus mengambil alih bobot memory (maks = 10 + bobot.memory).
 import { metrikJendela, deretHarga, type DeretToken, type MetrikRunner } from "./metrik.js";
 import { absorpsiJendela, type KomponenSkor } from "./skor.js";
 
@@ -29,6 +40,13 @@ export function lantaiLiq(chain: string): number { return LANTAI_LIQ_CHAIN[chain
 
 /** Hard filter (rencana §2): melampaui salah satu → tidak boleh KANDIDAT/ENTRY. */
 export const HARD_FILTER = { pajakMaksPct: 2, bundlerMaksPct: 40, top10MaksPct: 50, devMaksPct: 20, liqTurun15MaksPct: 40, umurMinMenit: 30 };
+/** Jalur EARLY (10 Sep 2026 sore): umur 5–30 mnt boleh bila ada pembeli berkualitas; hard filter lebih ketat. */
+export const HARD_FILTER_EARLY = { umurMinMenit: 5, bundlerMaksPct: 25, sniperMaksPct: 20, top10MaksPct: 40 };
+export type JalurMasuk = "NORMAL" | "EARLY";
+/** Bobot jalur EARLY = gaya Solana PDF di semua chain (walletQ/memory lebih berat: yang membedakan token baru adalah SIAPA yang beli). */
+export const BOBOT_EARLY: BobotMasuk = { liq: 15, flow: 20, walletQ: 20, holder: 15, vol: 10, struktur: 10, memory: 10 };
+/** Bonus mentah maksimum komponen hidden pressure. */
+export const BONUS_TEKANAN = 10;
 
 // ---------------------------------------------------------------------------------------------
 // Baseline persentil
@@ -92,6 +110,24 @@ export interface KonteksMasuk {
   aliran: AliranBerurut;
   range30Pct: number | null;
   rugged: boolean;
+  /** Bukti pembeli berkualitas untuk jalur EARLY (semua sampai ts; dari konteksMasuk.ts / dump backtest). */
+  early: EarlyMasuk;
+}
+export interface EarlyMasuk {
+  pembeliTierAB: number; // wallet_profil tier A/B yang membeli token ini
+  traderInti: number; // trader inti / wallet fomo resmi / handle rh_tape / fomo_wallet_tx yang membeli
+  diThesis: boolean; // CA muncul di sumberThesisTerbaru(2 jam)
+  alasan: string[];
+  /** Pembeli berkualitas bertambah dalam 15 mnt terakhir (untuk hidden pressure); null bila tidak terukur. */
+  pembeliBerkualitasNaik: boolean | null;
+  /** walletQ 15–30 mnt lalu (bila ada riwayat) untuk konfirmasi "walletQ naik". */
+  walletQLalu: number | null;
+}
+export const EARLY_KOSONG = (): EarlyMasuk => ({ pembeliTierAB: 0, traderInti: 0, diThesis: false, alasan: [], pembeliBerkualitasNaik: null, walletQLalu: null });
+/** Jalur EARLY berlaku bila umur 5–30 mnt DAN ada ≥ 1 pembeli berkualitas / CA di thesis. Murni. */
+export function jalurMasuk(k: Pick<KonteksMasuk, "umurMenit" | "early">): JalurMasuk {
+  if (!ada(k.umurMenit) || k.umurMenit >= HARD_FILTER.umurMinMenit || k.umurMenit < HARD_FILTER_EARLY.umurMinMenit) return "NORMAL";
+  return k.early.pembeliTierAB > 0 || k.early.traderInti > 0 || k.early.diThesis ? "EARLY" : "NORMAL";
 }
 
 /** Aliran per jendela `menit` berurutan (n jendela, lama → baru) — bahan "net buy naik 3 jendela". */
@@ -132,12 +168,13 @@ export const KONTEKS_KOSONG = (ts: number, chain: string): KonteksMasuk => ({
   liq24: { maks24j: null, liqMasukWatch: null },
   aliran: { net5: [], vol5: [], beli5: [], pembeli5: [], penjual5: [], beliMaks5: [] },
   range30Pct: null, rugged: false,
+  early: EARLY_KOSONG(),
 });
 
 // ---------------------------------------------------------------------------------------------
 // Hasil
 // ---------------------------------------------------------------------------------------------
-export type NamaKomponenMasuk = "liq" | "flow" | "walletQ" | "holder" | "vol" | "struktur" | "memory";
+export type NamaKomponenMasuk = "liq" | "flow" | "walletQ" | "holder" | "vol" | "struktur" | "memory" | "tekanan";
 export interface TandaMasuk {
   reclaim: boolean; higherLow: boolean; flat: boolean; breakdown: boolean; hiddenPressure: boolean; netBuyNaik: boolean; smartKembali: boolean;
   liqTren15Pct: number | null; d15Pct: number | null; rasioAbsorpsi15: number | null; walletQ: number | null; net5: number; net15: number;
@@ -154,6 +191,8 @@ export interface HasilSkorMasuk {
   baselineDipakai: boolean;
   tanda: TandaMasuk;
   catatan: string[];
+  /** NORMAL | EARLY (token 5–30 mnt dengan pembeli berkualitas). */
+  jalur: JalurMasuk;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -163,20 +202,27 @@ const f0 = (v: number | null | undefined) => (typeof v === "number" && Number.is
 const ada = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
 
 /** Hard filter murni (dipakai juga untuk kartu/dashboard). */
-export function hardFilterMasuk(m: MetrikRunner, k: KonteksMasuk, chain: string): { lolos: boolean; alasan: string[] } {
+export function hardFilterMasuk(m: MetrikRunner, k: KonteksMasuk, chain: string, jalur: JalurMasuk = jalurMasuk(k)): { lolos: boolean; alasan: string[] } {
   const a: string[] = [];
   const s = k.keamanan;
+  const early = jalur === "EARLY";
   if (k.rugged) a.push("token RUGGED");
   if (s.honeypot === true) a.push("honeypot");
   if (ada(s.pajakBeliPct) && s.pajakBeliPct > HARD_FILTER.pajakMaksPct) a.push(`pajak beli ${f1(s.pajakBeliPct)}% > ${HARD_FILTER.pajakMaksPct}%`);
   if (ada(s.pajakJualPct) && s.pajakJualPct > HARD_FILTER.pajakMaksPct) a.push(`pajak jual ${f1(s.pajakJualPct)}% > ${HARD_FILTER.pajakMaksPct}%`);
-  if (ada(s.bundlerPct) && s.bundlerPct > HARD_FILTER.bundlerMaksPct) a.push(`bundler ${f0(s.bundlerPct)}% > ${HARD_FILTER.bundlerMaksPct}%`);
-  if (ada(s.top10Pct) && s.top10Pct > HARD_FILTER.top10MaksPct) a.push(`top-10 ${f0(s.top10Pct)}% > ${HARD_FILTER.top10MaksPct}%`);
+  const bundlerMaks = early ? HARD_FILTER_EARLY.bundlerMaksPct : HARD_FILTER.bundlerMaksPct;
+  const top10Maks = early ? HARD_FILTER_EARLY.top10MaksPct : HARD_FILTER.top10MaksPct;
+  if (ada(s.bundlerPct) && s.bundlerPct > bundlerMaks) a.push(`bundler ${f0(s.bundlerPct)}% > ${bundlerMaks}%${early ? " (EARLY)" : ""}`);
+  if (ada(s.top10Pct) && s.top10Pct > top10Maks) a.push(`top-10 ${f0(s.top10Pct)}% > ${top10Maks}%${early ? " (EARLY)" : ""}`);
+  if (early && ada(s.sniperPct) && s.sniperPct > HARD_FILTER_EARLY.sniperMaksPct) a.push(`sniper ${f0(s.sniperPct)}% > ${HARD_FILTER_EARLY.sniperMaksPct}% (EARLY)`);
   if (ada(s.devPct) && s.devPct > HARD_FILTER.devMaksPct) a.push(`dev ${f0(s.devPct)}% > ${HARD_FILTER.devMaksPct}%`);
   const lantai = lantaiLiq(chain);
   if (ada(m.liqKini) && m.liqKini < lantai) a.push(`liq $${f0(m.liqKini)} < lantai ${chain} $${lantai}`);
   if (ada(m.trenLiq15Pct) && m.trenLiq15Pct <= -HARD_FILTER.liqTurun15MaksPct) a.push(`liq turun ${f0(-m.trenLiq15Pct)}% dalam 15 mnt`);
-  if (ada(k.umurMenit) && k.umurMenit < HARD_FILTER.umurMinMenit) a.push(`umur ${f0(k.umurMenit)} mnt < ${HARD_FILTER.umurMinMenit}`);
+  if (ada(k.umurMenit)) {
+    if (k.umurMenit < HARD_FILTER_EARLY.umurMinMenit) a.push(`umur ${f0(k.umurMenit)} mnt < ${HARD_FILTER_EARLY.umurMinMenit}`);
+    else if (k.umurMenit < HARD_FILTER.umurMinMenit && !early) a.push(`umur ${f0(k.umurMenit)} mnt < ${HARD_FILTER.umurMinMenit} (tanpa pembeli berkualitas → bukan EARLY)`);
+  }
   return { lolos: a.length === 0, alasan: a };
 }
 
@@ -186,8 +232,12 @@ function tingkat(v: number, baik: number, buruk: number): number { return clamp0
 /**
  * Entry Score murni. `m` dari hitungMetrik (deret 60 mnt), `k` dari konteksMasuk (DB) atau backtest, `baseline` opsional.
  */
-export function hitungSkorMasuk(m: MetrikRunner, k: KonteksMasuk, chain: string, bobot: BobotMasuk = bobotChain(chain), baseline: BaselineChain | null = null): HasilSkorMasuk {
+export function hitungSkorMasuk(m: MetrikRunner, k: KonteksMasuk, chain: string, bobotParam?: BobotMasuk, baseline: BaselineChain | null = null): HasilSkorMasuk {
   const catatan: string[] = [];
+  const jalur = jalurMasuk(k);
+  // jalur EARLY memakai bobot Solana PDF di semua chain (kecuali pemanggil memaksa bobot, mis. ablation backtest)
+  const bobot = bobotParam ?? (jalur === "EARLY" ? BOBOT_EARLY : bobotChain(chain));
+  if (jalur === "EARLY") catatan.push(`jalur EARLY: umur ${f0(k.umurMenit)} mnt, ${k.early.alasan.slice(0, 3).join(", ") || "pembeli berkualitas"}`);
   const bucket = bucketMcap(k.mcap);
   let baselineDipakai = false;
   const j5 = m.j5, j15 = m.j15;
@@ -261,6 +311,7 @@ export function hitungSkorMasuk(m: MetrikRunner, k: KonteksMasuk, chain: string,
 
   // 5) VOL ACCEL / EXPANSION: vol5×3/vol15 ≥1,3 (50%), ekspansi vs baseline (30%), hidden pressure / churn (20%)
   let vol: KomponenSkor; let hiddenPressure = false;
+  let volP15: number | null = null, responP15: number | null = null; // dipakai komponen tekanan
   if (j15.nBaris === 0 || !(j15.volume > 0)) vol = { nilai: 0, maks: bobot.vol, adaData: j15.nBaris > 0, catatan: j15.nBaris > 0 ? "tanpa volume 15m" : "tanpa data volume" };
   else {
     const ket: string[] = [];
@@ -275,6 +326,7 @@ export function hitungSkorMasuk(m: MetrikRunner, k: KonteksMasuk, chain: string,
     const bResp = ambilBaseline(baseline, bucket, "responHarga15");
     if (bResp && ada(j15.responHarga)) responP = persentilDari(bResp, j15.responHarga);
     const d = j15.dHargaPct ?? 0;
+    volP15 = volP; responP15 = responP;
     if (volP !== null && responP !== null) hiddenPressure = volP >= 60 && responP <= 40 && j15.netFlow >= 0;
     else hiddenPressure = (j15.volPctLiq ?? 0) >= 10 && Math.abs(d) <= 3 && j15.netFlow >= 0;
     const churn = (j15.volPctLiq ?? 0) >= 50 && d <= 0 && !hiddenPressure;
@@ -325,15 +377,46 @@ export function hitungSkorMasuk(m: MetrikRunner, k: KonteksMasuk, chain: string,
     memory = { nilai: n01 * bobot.memory, maks: bobot.memory, adaData: true, catatan: `${k.memori.adaProfil ? `tier A ${k.memori.pembeliTierA}/B ${k.memori.pembeliTierB}/X ${k.memori.pembeliTierX}, ` : ""}caller ${k.memori.nCaller}${k.memori.callerHitRateMaks !== null ? ` (hit ${Math.round(k.memori.callerHitRateMaks * 100)}%)` : ""}, ${k.memori.tokenPernahLari ? "pernah lari ≥2×" : "belum pernah lari"}${smartKembali ? `, smart kembali ${k.smart.lalu1j}→${k.smart.kini}` : ""}` };
   }
 
-  const komponen: Record<NamaKomponenMasuk, KomponenSkor> = { liq, flow, walletQ, holder, vol, struktur, memory };
+  // 8) TEKANAN TERSEMBUNYI (komponen bonus, 10 Sep 2026 sore): vol 15m P ≥ 60 se-chain (baseline; tanpa baseline: vol ≥ 10 % liq)
+  //    DAN respons harga P ≤ 40 (tanpa baseline: |Δ15| ≤ 3 %) DAN ≥ 1 konfirmasi perilaku: walletQ naik / smart-KOL naik vs
+  //    gmgn_hist / pembeli baru berkualitas naik. nilai = maks × (0,5 bila 1 konfirmasi, 1 bila ≥ 2), dalam SATUAN POIN 0–100:
+  //    ditambahkan SETELAH normalisasi tujuh komponen dasar (skor = min(100, skorDasar + tekanan.nilai)). Ini disengaja: bila
+  //    maks-nya dimasukkan ke penyebut, bonus justru MENURUNKAN skor token yang sudah > 50 % (uji 1c) — bukan "menambah skor".
+  //    Normalisasi tetap benar lewat pembatas 100; skorMentah/maksTersedia = tujuh komponen dasar (tekanan dicatat terpisah di
+  //    komponen_json). Bila memory kosong, maks = BONUS + bobot.memory (mengisi lubang memory). tanda.hiddenPressure (lama, dari
+  //    komponen vol) tetap dihitung untuk kartu; komponen ini yang menambah skor.
+  let tekanan: KomponenSkor; let tekananAktif = false;
+  {
+    const dasar = volP15 !== null && responP15 !== null
+      ? volP15 >= 60 && responP15 <= 40
+      : (j15.volPctLiq ?? 0) >= 10 && Math.abs(j15.dHargaPct ?? 99) <= 3;
+    const konfirmasi: string[] = [];
+    if (ada(k.walletQ.skor) && ada(k.early.walletQLalu) && k.walletQ.skor > k.early.walletQLalu) konfirmasi.push(`walletQ ${f0(k.early.walletQLalu)}→${f0(k.walletQ.skor)}`);
+    const kolNaik = ada(k.smart.kolKini) && ada(k.smart.kolLalu1j) && k.smart.kolKini > k.smart.kolLalu1j;
+    if (smartKembali || kolNaik) konfirmasi.push(`smart/KOL naik ${k.smart.lalu1j ?? "?"}→${k.smart.kini ?? "?"} / ${k.smart.kolLalu1j ?? "?"}→${k.smart.kolKini ?? "?"}`);
+    const p5 = k.aliran.pembeli5;
+    const pembeliBaruNaik = k.early.pembeliBerkualitasNaik === true
+      || (k.early.pembeliBerkualitasNaik === null && p5.length >= 3 && p5[2]! > p5[1]! && p5[1]! >= p5[0]! && (j15.rasioBaru ?? 0) >= 0.5 && (m.dHolders15 ?? 0) > 0);
+    if (pembeliBaruNaik) konfirmasi.push("pembeli baru berkualitas naik");
+    const maks = BONUS_TEKANAN + (memory.adaData ? 0 : bobot.memory);
+    const pLabel = `vol P${volP15 === null ? "?" : Math.round(volP15)}, respons P${responP15 === null ? "?" : Math.round(responP15)}`;
+    if (j15.nBaris === 0 || !dasar) tekanan = { nilai: 0, maks, adaData: false, catatan: j15.nBaris === 0 ? "tanpa data aliran" : `tanpa hidden pressure (${pLabel})` };
+    else if (konfirmasi.length === 0) tekanan = { nilai: 0, maks, adaData: false, catatan: `vol tinggi & harga diam (${pLabel}) tanpa konfirmasi perilaku` };
+    else { tekananAktif = true; tekanan = { nilai: (konfirmasi.length >= 2 ? 1 : 0.5) * maks, maks, adaData: true, catatan: `HIDDEN PRESSURE ${konfirmasi.join(" + ")} (${pLabel})` }; }
+  }
+  hiddenPressure = hiddenPressure || tekananAktif;
+
+  const komponen: Record<NamaKomponenMasuk, KomponenSkor> = { liq, flow, walletQ, holder, vol, struktur, memory, tekanan };
   let skorMentah = 0, maksTersedia = 0;
-  for (const c of Object.values(komponen)) { if (!c.adaData) { catatan.push(c.catatan); continue; } skorMentah += c.nilai; maksTersedia += c.maks; }
-  const skor = maksTersedia > 0 ? (skorMentah / maksTersedia) * 100 : 0;
+  for (const [nama, c] of Object.entries(komponen)) { if (nama === "tekanan") continue; if (!c.adaData) { catatan.push(c.catatan); continue; } skorMentah += c.nilai; maksTersedia += c.maks; }
+  const skorDasar = maksTersedia > 0 ? (skorMentah / maksTersedia) * 100 : 0;
+  const skor = Math.min(100, skorDasar + (tekanan.adaData ? tekanan.nilai : 0)); // bonus hidden pressure dalam poin 0–100
+  if (tekanan.adaData) catatan.push(`hidden pressure +${tekanan.nilai.toFixed(0)} poin (dasar ${skorDasar.toFixed(0)})`);
   const dataCukup = m.menitData >= 5 && flow.adaData && maksTersedia >= 50;
   if (!baselineDipakai) catatan.push(`baseline ${chain}/${bucket} belum cukup (n < ${MIN_N_BASELINE}) — ambang tetap`);
-  const hardFilter = hardFilterMasuk(m, k, chain);
+  const hardFilter = hardFilterMasuk(m, k, chain, jalur);
   return {
-    skor: Math.round(skor * 10) / 10, skorMentah, maksTersedia, dataCukup, komponen, hardFilter, bobot, chain, baselineDipakai,
+    skor: Math.round(skor * 10) / 10, skorMentah, maksTersedia, dataCukup, komponen, hardFilter, bobot, chain, baselineDipakai, jalur,
     tanda: {
       reclaim: st.reclaim, higherLow: st.higherLow === true, flat, breakdown: st.breakdown, hiddenPressure, netBuyNaik, smartKembali,
       liqTren15Pct: m.trenLiq15Pct, d15Pct: j15.dHargaPct, rasioAbsorpsi15: j15.rasioAbsorpsi, walletQ: k.walletQ.skor, net5: j5.netFlow, net15: j15.netFlow,
@@ -358,5 +441,5 @@ export function konfirmasiTier2(m: MetrikRunner, k: KonteksMasuk, h: HasilSkorMa
 export function ringkasKomponenMasuk(h: HasilSkorMasuk): string {
   const c = h.komponen;
   const k = (x: KomponenSkor) => (x.adaData ? `${Math.round(x.nilai)}/${x.maks}` : `–/${x.maks}`);
-  return `liq ${k(c.liq)} · flow ${k(c.flow)} · walletQ ${k(c.walletQ)} · holder ${k(c.holder)} · vol ${k(c.vol)} · struktur ${k(c.struktur)} · memory ${k(c.memory)}`;
+  return `${h.jalur === "EARLY" ? "EARLY · " : ""}liq ${k(c.liq)} · flow ${k(c.flow)} · walletQ ${k(c.walletQ)} · holder ${k(c.holder)} · vol ${k(c.vol)} · struktur ${k(c.struktur)} · memory ${k(c.memory)}${c.tekanan.adaData ? ` · tekanan ${Math.round(c.tekanan.nilai)}/${c.tekanan.maks}` : ""}`;
 }
