@@ -47,10 +47,10 @@ export interface HasilTokenWatch {
 }
 
 export function paramTransisiDariConfig(): ParamTransisi {
-  const r = getConfig().runnerWatch as ReturnType<typeof getConfig>["runnerWatch"] & { timing?: Partial<ParamTiming>; earlyTambahAmbang?: number };
+  const r = getConfig().runnerWatch as ReturnType<typeof getConfig>["runnerWatch"] & { timing?: Partial<ParamTiming>; earlyTambahAmbang?: number; distribusi?: Partial<ParamTransisi["distribusi"]> };
   // kunci config yang DISARANKAN (belum ada di config.ts): runnerWatch.timing.{kompresiMenitMin,kompresiD15MaksPct,strukturJendelaMenit,antiKejarDasarKali,rezimWajib}, runnerWatch.earlyTambahAmbang
   const timing: ParamTiming = { ...TIMING_DEFAULT, ...(r.timing ?? {}) };
-  return { batas: { ...r.batas }, antiKejarKali: r.antiKejarKali, turunWatchMenit: 15, turunSetupMenit: 10, dropTanpaSetupJam: 24, dropLiqPct: 50, tier2MinKonfirmasi: 3, timing, earlyTambahAmbang: r.earlyTambahAmbang ?? PARAM_TRANSISI_DEFAULT.earlyTambahAmbang };
+  return { batas: { ...r.batas }, antiKejarKali: r.antiKejarKali, turunWatchMenit: 15, turunSetupMenit: 10, dropTanpaSetupJam: 24, dropLiqPct: 50, tier2MinKonfirmasi: 3, timing, earlyTambahAmbang: r.earlyTambahAmbang ?? PARAM_TRANSISI_DEFAULT.earlyTambahAmbang, distribusi: { ...PARAM_TRANSISI_DEFAULT.distribusi, ...(r.distribusi ?? {}) } };
 }
 
 /** Hitung metrik/skor/akselerasi satu token (tanpa transisi, tanpa tulis DB kecuali ring gmgn_hist bila tulisHist). Dipakai job & dashboard. */

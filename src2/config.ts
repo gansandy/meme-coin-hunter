@@ -854,6 +854,9 @@ export const ConfigSchema = z.object({
     kartuState: z.array(z.string()).default(["KANDIDAT", "ENTRY"]),
     batas: z.object({ setup: z.number().default(55), setupAksel: z.number().default(48), kandidat: z.number().default(65), entry: z.number().default(75), entryAksel: z.number().default(65) })
       .default({ setup: 55, setupAksel: 48, kandidat: 65, entry: 75, entryAksel: 65 }),
+    // Turun seketika dari KANDIDAT/ENTRY saat token didistribusikan dan jualnya TIDAK terserap (user 10 Sep 2026, kasus $HEY).
+    distribusi: z.object({ aktif: z.boolean().default(true), netSellPctLiqMin: z.number().default(1), d15TurunPct: z.number().default(3), rasioMin: z.number().default(1) })
+      .default({ aktif: true, netSellPctLiqMin: 1, d15TurunPct: 3, rasioMin: 1 }),
     akselD15: z.number().default(12),
     akselNaikBerturut: z.number().int().default(4),
     antiKejarKali: z.number().default(1.5),
@@ -861,7 +864,7 @@ export const ConfigSchema = z.object({
       .default({ rasioAthMin: 3, umurMinJam: 6, umurMaksHari: 30, liqBertahanPct: 50, holderBertahanPct: 70 }),
     retensiWatchHari: z.number().default(7),
     retensiKandidatHari: z.number().default(30),
-  }).default({ pindai: true, aktif: false, chains: ["robinhood"], maksPerChain: 60, maksSnapshotPanas: 180, maksPosisi: 4, kartuThrottleJam: 2, kartuState: ["KANDIDAT", "ENTRY"], batas: { setup: 55, setupAksel: 48, kandidat: 65, entry: 75, entryAksel: 65 }, akselD15: 12, akselNaikBerturut: 4, antiKejarKali: 1.5, pullback: { rasioAthMin: 3, umurMinJam: 6, umurMaksHari: 30, liqBertahanPct: 50, holderBertahanPct: 70 }, retensiWatchHari: 7, retensiKandidatHari: 30 }),
+  }).default({ pindai: true, aktif: false, chains: ["robinhood"], maksPerChain: 60, maksSnapshotPanas: 180, maksPosisi: 4, kartuThrottleJam: 2, kartuState: ["KANDIDAT", "ENTRY"], batas: { setup: 55, setupAksel: 48, kandidat: 65, entry: 75, entryAksel: 65 }, distribusi: { aktif: true, netSellPctLiqMin: 1, d15TurunPct: 3, rasioMin: 1 }, akselD15: 12, akselNaikBerturut: 4, antiKejarKali: 1.5, pullback: { rasioAthMin: 3, umurMinJam: 6, umurMaksHari: 30, liqBertahanPct: 50, holderBertahanPct: 70 }, retensiWatchHari: 7, retensiKandidatHari: 30 }),
   // WALLET MEMORY (rencana §6): profil edge per wallet lintas token + validasi trader inti (hanya memberi tahu).
   walletMemori: z.object({
     aktif: z.boolean().default(true),

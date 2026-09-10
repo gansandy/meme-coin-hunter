@@ -12,7 +12,7 @@ import { hitungMetrik, OPSI_METRIK_DEFAULT, type BarisMikro, type DeretToken } f
 import { BONUS_SUMBER, PARAM_BAWAAN, susunWatchlistLengkap } from "../runner/watchlist.js";
 import { aliranBerurut, BOBOT_EARLY, bobotChain, BONUS_TEKANAN, hardFilterMasuk, hitungSkorMasuk, jalurMasuk, KONTEKS_KOSONG, persentilDari, rangeHarga, type BaselineChain, type KonteksMasuk } from "../runner/skorMasuk.js";
 import { susunEarly } from "../runner/konteksMasuk.js";
-import { hitungAkselerasi, keadaanAwal, lintasanTeks, PARAM_TRANSISI_DEFAULT, tambahRiwayat, TIMING_MATI, transisiState, type Akselerasi, type KeadaanPra, type TitikSkor } from "../runner/akselerasi.js";
+import { distribusiTidakTerserap, hitungAkselerasi, keadaanAwal, lintasanTeks, PARAM_TRANSISI_DEFAULT, tambahRiwayat, TIMING_MATI, transisiState, type Akselerasi, type KeadaanPra, type TitikSkor } from "../runner/akselerasi.js";
 import { bacaDump, replayToken, siapkanToken, type HasilToken } from "./backtest-runner-watch.js";
 import { BATAS_STATE_DEFAULT } from "../runner/skor.js";
 
@@ -295,5 +295,19 @@ if (jsonPath) {
   uji("(b) runner vs mati terpisah pada 30 menit pertama (rata runner > mati, AUC > 0,55)", runner30.length >= 5 && mati30.length >= 5 && rata(runner30) > rata(mati30) && auc(runner30, mati30) > 0.55, `selisih rata ${(rata(runner30) - rata(mati30)).toFixed(1)}`);
 }
 
+
+// ===== distribusi tidak terserap (user 10 Sep 2026 malam, kasus $HEY vs $AI)
+{
+  // $HEY 16:13 nyata: net15 -$927 pada liq $31.147 (-3,0% liq), harga -10,7%, rasio 1,99x mekanis -> turun
+  const hey = distribusiTidakTerserap({ net15: -927, d15Pct: -10.7, rasioAbsorpsi15: 1.99 }, 31_147);
+  uji("distribusi: $HEY (net jual 3% liq, harga -10,7%, 2,0x mekanis) -> turun", !!hey && hey.includes("tidak terserap"), String(hey));
+  // $AI nyata: net15 -$72.370 pada liq $5,2 jt (-1,4% liq) TAPI harga hanya -1,0% (rasio 0,36) -> TIDAK turun (diserap)
+  uji("distribusi: $AI (net jual 1,4% liq tapi harga -1,0%, 0,36x mekanis) -> tidak turun", distribusiTidakTerserap({ net15: -72_370, d15Pct: -1.0, rasioAbsorpsi15: 0.36 }, 5_246_625) === null);
+  uji("distribusi: net buy -> tidak turun", distribusiTidakTerserap({ net15: 5_000, d15Pct: -8, rasioAbsorpsi15: 3 }, 30_000) === null);
+  uji("distribusi: jual kecil (0,5% liq) -> tidak turun", distribusiTidakTerserap({ net15: -150, d15Pct: -9, rasioAbsorpsi15: 2 }, 30_000) === null);
+  uji("distribusi: harga turun tipis (-1%) -> tidak turun", distribusiTidakTerserap({ net15: -2_000, d15Pct: -1, rasioAbsorpsi15: 2 }, 30_000) === null);
+  uji("distribusi: data absorpsi tidak ada -> tidak turun", distribusiTidakTerserap({ net15: -2_000, d15Pct: -9, rasioAbsorpsi15: null }, 30_000) === null);
+  uji("distribusi: mati lewat param -> tidak turun", distribusiTidakTerserap({ net15: -2_000, d15Pct: -9, rasioAbsorpsi15: 2 }, 30_000, { aktif: false, netSellPctLiqMin: 1, d15TurunPct: 3, rasioMin: 1 }) === null);
+}
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

@@ -86,12 +86,22 @@ export interface KeadaanPra {
 }
 export interface BatasPra { setup: number; setupAksel: number; kandidat: number; entry: number; entryAksel: number }
 export interface ParamTiming { kompresiMenitMin: number; kompresiD15MaksPct: number; strukturJendelaMenit: number; antiKejarDasarKali: number; rezimWajib: boolean }
-export interface ParamTransisi { batas: BatasPra; antiKejarKali: number; turunWatchMenit: number; turunSetupMenit: number; dropTanpaSetupJam: number; dropLiqPct: number; tier2MinKonfirmasi: number; timing: ParamTiming; earlyTambahAmbang: number }
+export interface ParamTransisi { batas: BatasPra; antiKejarKali: number; turunWatchMenit: number; turunSetupMenit: number; dropTanpaSetupJam: number; dropLiqPct: number; tier2MinKonfirmasi: number; timing: ParamTiming; earlyTambahAmbang: number; distribusi: ParamDistribusi }
+/**
+ * DISTRIBUSI TIDAK TERSERAP (user 10 Sep 2026 malam, kasus $HEY: net buy 5m & 15m minus, harga −7%, tetap ENTRY).
+ * Histeresis skor butuh 10 menit di bawah 55; selama itu token yang sedang didistribusikan tetap berlabel ENTRY.
+ * Aturan ini menurunkan KANDIDAT/ENTRY SEKETIKA bila tiga syarat terpenuhi bersamaan:
+ *   net jual 15 mnt ≥ netSellPctLiqMin % likuiditas, harga 15 mnt turun ≥ d15TurunPct %, dan absorpsi rasioMin×
+ *   mekanis atau lebih (jatuh secepat/lebih cepat dari hitungan AMM = tidak ada yang menyerap).
+ * Net sell yang TERSERAP (rasio < 1, contoh $AI: 1,4% likuiditas dijual tapi harga hanya −1%) sengaja tidak kena.
+ */
+export interface ParamDistribusi { aktif: boolean; netSellPctLiqMin: number; d15TurunPct: number; rasioMin: number }
+export const DISTRIBUSI_DEFAULT: ParamDistribusi = { aktif: true, netSellPctLiqMin: 1, d15TurunPct: 3, rasioMin: 1 };
 /** Default timing (kunci config yang disarankan: runnerWatch.timing.{kompresiMenitMin,kompresiD15MaksPct,strukturJendelaMenit,antiKejarDasarKali,rezimWajib}). */
 export const TIMING_DEFAULT: ParamTiming = { kompresiMenitMin: 10, kompresiD15MaksPct: 8, strukturJendelaMenit: 30, antiKejarDasarKali: 1.25, rezimWajib: true };
 /** Timing dimatikan (perilaku sebelum 10 Sep sore) — untuk banding backtest. */
 export const TIMING_MATI: ParamTiming = { kompresiMenitMin: 0, kompresiD15MaksPct: 999, strukturJendelaMenit: 0, antiKejarDasarKali: 999, rezimWajib: false };
-export const PARAM_TRANSISI_DEFAULT: ParamTransisi = { batas: { setup: 55, setupAksel: 48, kandidat: 65, entry: 75, entryAksel: 65 }, antiKejarKali: 1.5, turunWatchMenit: 15, turunSetupMenit: 10, dropTanpaSetupJam: 24, dropLiqPct: 50, tier2MinKonfirmasi: 3, timing: { ...TIMING_DEFAULT }, earlyTambahAmbang: 5 };
+export const PARAM_TRANSISI_DEFAULT: ParamTransisi = { batas: { setup: 55, setupAksel: 48, kandidat: 65, entry: 75, entryAksel: 65 }, antiKejarKali: 1.5, turunWatchMenit: 15, turunSetupMenit: 10, dropTanpaSetupJam: 24, dropLiqPct: 50, tier2MinKonfirmasi: 3, timing: { ...TIMING_DEFAULT }, earlyTambahAmbang: 5, distribusi: { ...DISTRIBUSI_DEFAULT } };
 
 export interface MasukanTransisi {
   ts: number;
@@ -128,6 +138,25 @@ export function median(a: number[]): number | null {
 }
 
 /** Satu langkah transisi (maks satu tingkat naik per tick). Tidak mengubah objek masukan. */
+/**
+ * Alasan "distribusi tidak terserap" bila terpenuhi, null bila tidak. Murni; dipakai transisiState & bisa diuji sendiri.
+ * t = HasilSkorMasuk.tanda (net15, d15Pct, rasioAbsorpsi15).
+ */
+export function distribusiTidakTerserap(
+  t: { net15: number | null; d15Pct: number | null; rasioAbsorpsi15: number | null },
+  liqKini: number | null,
+  p: ParamDistribusi = DISTRIBUSI_DEFAULT,
+): string | null {
+  if (!p.aktif) return null;
+  if (t.net15 === null || t.net15 >= 0) return null;
+  if (t.d15Pct === null || t.d15Pct > -p.d15TurunPct) return null;
+  if (t.rasioAbsorpsi15 === null || t.rasioAbsorpsi15 < p.rasioMin) return null;
+  if (liqKini === null || liqKini <= 0) return null;
+  const pctLiq = (-t.net15 / liqKini) * 100;
+  if (pctLiq < p.netSellPctLiqMin) return null;
+  return `distribusi tidak terserap: net jual ${pctLiq.toFixed(1)}% likuiditas, harga ${t.d15Pct.toFixed(1)}% (${t.rasioAbsorpsi15.toFixed(1)}× mekanis)`;
+}
+
 export function transisiState(kini: KeadaanPra, x: MasukanTransisi, p: ParamTransisi = PARAM_TRANSISI_DEFAULT): HasilTransisi {
   const k: KeadaanPra = { hargaDasar: null, menitKompresi: 0, strukturPada: null, tickTerakhir: null, ...kini };
   const early = x.hasil.jalur === "EARLY";
@@ -167,6 +196,9 @@ export function transisiState(kini: KeadaanPra, x: MasukanTransisi, p: ParamTran
   if ((dari === "KANDIDAT" || dari === "ENTRY") && ((k.bawah55Sejak !== null && x.ts - k.bawah55Sejak >= p.turunSetupMenit * 60_000) || t.breakdown)) {
     alasan.push(t.breakdown ? "breakdown struktur" : `skor < ${b.setup} selama ${p.turunSetupMenit} mnt`); return pindah("SETUP", "turun");
   }
+  // distribusi tidak terserap → turun seketika (tanpa menunggu histeresis 10 menit)
+  const dis = distribusiTidakTerserap(t, x.liqKini, p.distribusi);
+  if ((dari === "KANDIDAT" || dari === "ENTRY") && dis) { alasan.push(dis); return pindah("SETUP", "turun"); }
 
   const hf = x.hasil.hardFilter;
   // ---- naik (satu tingkat per tick): data mikro harus cukup (menitData ≥ 5 & aliran ada) dan hard filter lolos
