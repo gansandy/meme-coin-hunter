@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
+import { tpsStandar } from "../dagang/rencanaTp.js";
 import { getDb, kvGet, kvSet } from "../db/database.js";
 import { getTokenById, listOpenPositions, upsertToken, type TokenRow } from "../db/repos.js";
 import type { Chain, DiscoveredToken } from "../collectors/types.js";
@@ -485,7 +486,7 @@ async function masukVarianT(tw: TweetRow, k: KandidatToken, mode: "a" | "b"): Pr
     capitalUsd: modal,
     rungs: [{ label: "UJI_T", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
     slPct: 35, slStrukturalPrice: null,
-    tps: [{ naikPct: 43, jualPorsi: 0.4 }, { naikPct: 130, jualPorsi: 0.5 }],
+    tps: tpsStandar(k.chain),
     trailingPct: 35, expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
     catatan: [`Uji varian T (pemicu tweet, exit = F4): ${sumber}. TP +43%/40%, +130%/50% sisa, trailing 35% dari puncak; SL -35%; time stop 240 mnt.`],
   };

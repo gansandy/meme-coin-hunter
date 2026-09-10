@@ -1,4 +1,5 @@
 import { getConfig, saveConfig } from "../config.js";
+import { tpsStandar } from "./rencanaTp.js";
 import { getPosition, getTokenById, getTokenByAddress, listOpenPositions, type TokenRow } from "../db/repos.js";
 import { kvDel, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
 import {
@@ -314,7 +315,7 @@ function kondisiPengaman(p: PermintaanBeli): KondisiOrder[] | null {
   // 6 Sep 2026 00:40 ($Ponsan): exit live DIPEGANG GMGN SEPENUHNYA, relatif ke harga beli LIVE (bukan paper):
   // TP bertahap sesuai rencana (hold_amount = porsi dari sisa, sama dengan semantik paper), trailing sisa
   // setelah TP terakhir, SL persis di SL rencana. Bot hanya menjual untuk thesis stop/rug/manual.
-  const tps = p.tps && p.tps.length > 0 ? p.tps : [{ naikPct: 43, jualPorsi: 0.4 }, { naikPct: 130, jualPorsi: 0.5 }];
+  const tps = p.tps && p.tps.length > 0 ? p.tps : tpsStandar(p.chain);
   const tpTerakhir = Math.max(...tps.map((t) => t.naikPct));
   const daftar: KondisiOrder[] = [];
   for (const tp of tps) daftar.push({ order_type: "profit_stop", side: "sell", price_scale: String(Math.round(tp.naikPct)), sell_ratio: String(Math.round(tp.jualPorsi * 100)) });

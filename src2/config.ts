@@ -143,6 +143,8 @@ export const ConfigSchema = z.object({
     // Pasang sedikit DI BAWAH level support (wick sering menembus) — % di bawah harga support
     undercutSupportPct: z.number().min(0).max(10).default(2),
     stopLossPct: z.number().min(1).max(95).default(35),
+    // TP2 per chain (user 10 Sep 2026: "BSC ga bagus dengan strategi TP2-nya, TP2 di 100 persen saja"); chain lain 130.
+    tp2PctChain: z.record(z.string(), z.number().min(10)).default({ bsc: 100 }),
     // Bundler lumayan tinggi → di TP jual SEMUA (tanpa moonbag), token begitu
     // biasanya rug sendiri ke depannya (aturan user)
     jualHabisJikaBundler: z.boolean().default(true),
