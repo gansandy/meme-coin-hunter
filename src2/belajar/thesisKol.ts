@@ -1,5 +1,23 @@
-// Thesis KOL (rencana cari-runner §7, 10 Sep 2026). Kontrak dibekukan lebih dulu; implementasi penuh
-// (parser thesis copyfomo, caller_post, conviction, konfluensi lintas sumber) menyusul di jalur B.
+// Thesis KOL (rencana cari-runner §7, 10 Sep 2026). Kontrak dibekukan lebih dulu (tahap 0); implementasi penuh
+// jalur B4 (10 Sep 2026): parser thesis copyfomo → thesis_kol, serap thesis 985monitor, kursor kol_alert →
+// CONVICTION (beli ke-N tanpa jual, harga belum lari), konfluensi alpha (≥2 caller grup alpha pada CA sama ≤2 jam),
+// thesisToken(ca) gabungan lintas sumber, dan sumberThesisTerbaru() untuk watchlist. SEMUA DB saja — tanpa RPC/API.
+//
+// Format thesis copyfomo (diverifikasi 10 Sep 2026 pada 400 pesan dm_pantau server, 100 % punya CA di baris akhir):
+//   💭 <handle> posted a thesis on <SYM>        | 💭 <handle> updated their thesis on <SYM>
+//   📊  mcap  $113.4k                            (hilang pada ±1,5 % pesan)
+//   💰  <handle> bag  $1.0k
+//   ⛓  chain  robinhood chain | bnb | solana | base
+//   💬  thesis  #3 on this trade                 (hanya pada "updated")
+//   <kosong> <isi thesis, bisa beberapa baris> <kosong> <CA>
+import type Database from "better-sqlite3";
+import { getConfig } from "../config.js";
+import { getDb, kvGet, kvSet } from "../db/database.js";
+import { notify, notifySinyal } from "../events.js";
+import { logger } from "../util/logger.js";
+import { catatSinyal } from "./sinyal.js";
+import { normalChain } from "./pembacaAlphaInti.js";
+
 export interface ThesisPerCaller { handle: string; sumber: Array<"copyfomo" | "alpha" | "985" | "rh_tape" | "kolfomo">; nBeli: number; nJual: number; keN: number; usdTotal: number | null; mcapPertama: number | null; pertamaPada: number; terakhirPada: number; thesisTerakhir: { pada: number; teks: string; jenis: "baru" | "diperbarui" } | null; hitRateCaller: number | null }
 export interface ThesisToken {
   ca: string; chain: string | null;
@@ -9,7 +27,516 @@ export interface ThesisToken {
   conviction: Array<{ handle: string; keN: number; thesisDiperbarui: boolean; belumJual: boolean; pada: number }>;
   ringkasan: string;
 }
-/** DB saja. Stub: kosong sampai jalur B terpasang. */
+
+/** Hasil parse satu pesan thesis copyfomo. `thesisKe` = angka "#N on this trade" bila ada (hanya "updated"). */
+export interface ThesisParsed {
+  handle: string;
+  jenis: "baru" | "diperbarui";
+  symbol: string;
+  mcap: number | null;
+  bag: number | null;
+  chain: string | null;
+  isi: string;
+  ca: string;
+  thesisKe: number | null;
+}
+
+export interface ParamConviction { beliKeN: number; thesisJam: number; maksKelipatanDariPertama: number }
+
+/** Efek samping conviction/konfluensi dipisah supaya bisa diuji tanpa Telegram (uji-thesis.ts). */
+export interface EfekThesis {
+  kirimSinyal: (kartu: string) => void;
+  kirimUmum: (pesan: string) => void;
+  catat: (p: { tokenId: number; sumber: string; kekuatan: number; detail: string }) => void;
+  skorWallet: (tokenId: number) => Promise<number | null>;
+}
+
+const RE_CA = /^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/;
+const RE_THESIS = /posted a thesis on|updated their thesis on/i;
+const JENDELA_KONFLUENSI_MS = 2 * 3600e3;
+const JENDELA_JAM = 24;
+const BATAS_DM_PER_TICK = 500;
+const KV_KURSOR_DM = "thesis_kursor_dm";
+const KV_KURSOR_985 = "thesis_kursor_985";
+const KV_KURSOR_ALERT = "thesis_kursor_alert";
+
+// Pola angka() alertFomo.ts:44 — "$1.0k" / "$6.27m" / "$113,400"
+const angka = (s: string | undefined, satuan?: string): number | null => {
+  if (!s) return null;
+  const n = Number(s.replace(/,/g, ""));
+  if (!Number.isFinite(n)) return null;
+  const u = (satuan ?? "").toLowerCase();
+  return u === "k" ? n * 1e3 : u === "m" ? n * 1e6 : u === "b" ? n * 1e9 : n;
+};
+const usd = (v: number | null | undefined): string => (v === null || v === undefined ? "?" : v >= 1e6 ? `$${(v / 1e6).toFixed(2)}m` : v >= 1e3 ? `$${(v / 1e3).toFixed(1)}k` : `$${Math.round(v)}`);
+const potong = (s: string, n: number): string => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
+/** EVM huruf kecil (tokens.address & kol_alert.ca sudah huruf kecil), Solana apa adanya (peka huruf). */
+export function normalCa(ca: string): string { return ca.startsWith("0x") || ca.startsWith("0X") ? ca.toLowerCase() : ca; }
+const kunciHandle = (h: string): string => h.trim().toLowerCase();
+
+// ---------------------------------------------------------------------------
+// 1. PARSER THESIS COPYFOMO
+// ---------------------------------------------------------------------------
+export function parseThesisCopyfomo(teks: string): ThesisParsed | null {
+  if (!teks || !RE_THESIS.test(teks)) return null;
+  const baris = teks.replace(/\r/g, "").split("\n").map((b) => b.trim());
+  const judul = baris.find((b) => RE_THESIS.test(b));
+  if (!judul) return null;
+  const mJ = judul.match(/^💭?\s*(\S+)\s+(posted a thesis on|updated their thesis on)\s+(.+?)\s*$/i);
+  if (!mJ) return null;
+  const handle = mJ[1]!;
+  const jenis: "baru" | "diperbarui" = /^posted/i.test(mJ[2]!) ? "baru" : "diperbarui";
+  const symbol = mJ[3]!.replace(/^\$/, "");
+  let mcap: number | null = null, bag: number | null = null, chain: string | null = null, thesisKe: number | null = null;
+  let ca: string | null = null;
+  const isiBaris: string[] = [];
+  let lewatJudul = false;
+  for (const b of baris) {
+    if (!lewatJudul) { if (b === judul) lewatJudul = true; continue; }
+    if (!b) { isiBaris.push(""); continue; }
+    let m: RegExpMatchArray | null;
+    if ((m = b.match(/^📊?\s*mcap\s*\$?([\d.,]+)\s*([kKmMbB]?)\s*$/i))) { mcap = angka(m[1], m[2]); continue; }
+    if ((m = b.match(/^💰?\s*.*?\bbag\s*\$?([\d.,]+)\s*([kKmMbB]?)\s*$/i))) { bag = angka(m[1], m[2]); continue; }
+    if ((m = b.match(/^⛓?\s*chain\s+(.+?)\s*$/i))) { const raw = m[1]!.toLowerCase(); chain = normalChain(raw) ?? normalChain(raw.replace(/\s*chain$/, "")) ?? raw; continue; }
+    if ((m = b.match(/^💬?\s*thesis\s*#\s*(\d+)/i))) { thesisKe = Number(m[1]); continue; }
+    if (RE_CA.test(b)) { ca = normalCa(b); continue; }
+    isiBaris.push(b);
+  }
+  if (!ca) return null;
+  const isi = isiBaris.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return { handle, jenis, symbol, mcap, bag, chain, isi, ca, thesisKe };
+}
+
+// ---------------------------------------------------------------------------
+// 2. SIMPAN thesis_kol (copyfomo langsung dari sesiPengguna, backfill dm_pantau, serap 985)
+// ---------------------------------------------------------------------------
+function keNThesis(db: Database.Database, handle: string, ca: string, sebelum: number): number {
+  const r = db.prepare("SELECT COUNT(*) AS n FROM thesis_kol WHERE lower(handle) = ? AND ca = ? AND pada < ?").get(kunciHandle(handle), ca, sebelum) as { n: number };
+  return r.n + 1;
+}
+
+/** Simpan satu pesan thesis copyfomo ke thesis_kol (dedup dm_id). Kembali id baris, atau null bila bukan thesis/duplikat. */
+export function simpanThesisCopyfomo(teks: string, o: { dmId: number | null; pada: number }, dbParam?: Database.Database): number | null {
+  const p = parseThesisCopyfomo(teks);
+  if (!p) return null;
+  const db = dbParam ?? getDb();
+  if (o.dmId !== null && db.prepare("SELECT 1 FROM thesis_kol WHERE dm_id = ?").get(o.dmId)) return null;
+  const keN = p.thesisKe ?? keNThesis(db, p.handle, p.ca, o.pada);
+  const r = db.prepare(
+    `INSERT OR IGNORE INTO thesis_kol (dm_id, pada, sumber, handle, ca, symbol, chain, mcap_usd, bag_usd, teks, jenis, ke_n)
+     VALUES (?, ?, 'copyfomo', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(o.dmId, o.pada, p.handle, p.ca, p.symbol, p.chain, p.mcap, p.bag, p.isi.slice(0, 2000), p.jenis, keN);
+  return r.changes > 0 ? Number(r.lastInsertRowid) : null;
+}
+
+/** Backfill dm_pantau copyfomo_bot → thesis_kol, kursor kv thesis_kursor_dm (mulai mundurHari ke belakang). */
+export function backfillThesisDm(db: Database.Database, mundurHari: number, batas = BATAS_DM_PER_TICK): { dibaca: number; disimpan: number; gagalParse: number } {
+  let kursor = Number(db.prepare("SELECT value FROM kv WHERE key = ?").pluck().get(KV_KURSOR_DM) ?? NaN);
+  if (!Number.isFinite(kursor)) {
+    const awal = db.prepare("SELECT MIN(id) AS id FROM dm_pantau WHERE pada >= ?").get(Date.now() - mundurHari * 86400e3) as { id: number | null };
+    kursor = (awal.id ?? 1) - 1;
+  }
+  const rows = db.prepare(
+    `SELECT id, pada, teks FROM dm_pantau WHERE id > ? AND dari = 'copyfomo_bot'
+       AND (teks LIKE '%posted a thesis on%' OR teks LIKE '%updated their thesis on%') ORDER BY id ASC LIMIT ?`,
+  ).all(kursor, batas) as Array<{ id: number; pada: number; teks: string | null }>;
+  let disimpan = 0, gagalParse = 0;
+  const tx = db.transaction(() => {
+    for (const r of rows) {
+      if (!r.teks) continue;
+      if (!parseThesisCopyfomo(r.teks)) { gagalParse++; continue; }
+      if (simpanThesisCopyfomo(r.teks, { dmId: r.id, pada: r.pada }, db) !== null) disimpan++;
+    }
+    // Batch penuh → kursor di id terakhir batch; batch sisa → lompat ke id dm_pantau terbesar (tidak memindai ulang pesan bukan-thesis)
+    const maju = rows.length >= batas ? rows[rows.length - 1]!.id : ((db.prepare("SELECT MAX(id) AS id FROM dm_pantau").get() as { id: number | null }).id ?? kursor);
+    db.prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(KV_KURSOR_DM, String(Math.max(kursor, maju)));
+  });
+  tx();
+  if (gagalParse > 0) logger.warn(`thesis KOL: ${gagalParse}/${rows.length} pesan thesis copyfomo gagal diparse`);
+  return { dibaca: rows.length, disimpan, gagalParse };
+}
+
+/** Thesis 985monitor (sumber_china event, json_mentah.sisi='thesis') → thesis_kol sumber '985'. Kursor kv thesis_kursor_985. */
+export function serapThesis985(db: Database.Database, mundurHari: number, batas = 500): number {
+  let kursor = Number(db.prepare("SELECT value FROM kv WHERE key = ?").pluck().get(KV_KURSOR_985) ?? NaN);
+  if (!Number.isFinite(kursor)) {
+    const awal = db.prepare("SELECT MIN(id) AS id FROM sumber_china WHERE jenis = 'event' AND pada >= ?").get(Date.now() - mundurHari * 86400e3) as { id: number | null };
+    kursor = (awal.id ?? 1) - 1;
+  }
+  const rows = db.prepare(
+    `SELECT id, handle, ca, chain, pada, json_mentah FROM sumber_china WHERE id > ? AND jenis = 'event' AND json_mentah LIKE '%"sisi":"thesis"%' ORDER BY id ASC LIMIT ?`,
+  ).all(kursor, batas) as Array<{ id: number; handle: string | null; ca: string | null; chain: string | null; pada: number; json_mentah: string | null }>;
+  let n = 0;
+  const tx = db.transaction(() => {
+    for (const r of rows) {
+      if (!r.handle || !r.ca) continue;
+      let j: { symbol?: string; marketCap?: number; komentar?: string | null } = {};
+      try { j = JSON.parse(r.json_mentah ?? "{}") as typeof j; } catch { /* json rusak → simpan tanpa detail */ }
+      const ca = normalCa(r.ca);
+      // dm_id NULL untuk 985 → dedup manual (handle, ca, pada, sumber)
+      if (db.prepare("SELECT 1 FROM thesis_kol WHERE sumber = '985' AND lower(handle) = ? AND ca = ? AND pada = ?").get(kunciHandle(r.handle), ca, r.pada)) continue;
+      const keN = keNThesis(db, r.handle, ca, r.pada);
+      db.prepare(
+        `INSERT INTO thesis_kol (dm_id, pada, sumber, handle, ca, symbol, chain, mcap_usd, bag_usd, teks, jenis, ke_n)
+         VALUES (NULL, ?, '985', ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+      ).run(r.pada, r.handle, ca, j.symbol ?? null, r.chain, typeof j.marketCap === "number" ? j.marketCap : null, (j.komentar ?? "").slice(0, 2000), keN > 1 ? "diperbarui" : "baru", keN);
+      n++;
+    }
+    const maju = rows.length >= batas ? rows[rows.length - 1]!.id : ((db.prepare("SELECT MAX(id) AS id FROM sumber_china").get() as { id: number | null }).id ?? kursor);
+    db.prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(KV_KURSOR_985, String(Math.max(kursor, maju)));
+  });
+  tx();
+  return n;
+}
+
+// ---------------------------------------------------------------------------
+// 3. CONVICTION — kursor kol_alert.id, tiap alert BELI baru
+// ---------------------------------------------------------------------------
+interface BarisAlert { id: number; pada: number; handle: string; arah: string; symbol: string | null; chain: string | null; ca: string | null; size_usd: number | null; harga: number | null; mcap_usd: number | null }
+interface ThesisRingkas { pada: number; teks: string; jenis: "baru" | "diperbarui" }
+
+export interface HasilConviction {
+  ya: boolean; alasan: string; keN: number; nJual: number; usdTotal: number; mcapPertama: number | null; hargaPertama: number | null;
+  thesis: ThesisRingkas | null; thesisDiperbarui: boolean;
+}
+
+function thesisTerakhirHandle(db: Database.Database, handle: string, ca: string, sebelum: number): ThesisRingkas | null {
+  const r = db.prepare("SELECT pada, teks, jenis FROM thesis_kol WHERE lower(handle) = ? AND ca = ? AND pada <= ? ORDER BY pada DESC LIMIT 1").get(kunciHandle(handle), ca, sebelum) as { pada: number; teks: string | null; jenis: string } | undefined;
+  return r ? { pada: r.pada, teks: r.teks ?? "", jenis: r.jenis === "diperbarui" ? "diperbarui" : "baru" } : null;
+}
+
+/** Nilai satu alert BELI terhadap riwayat handle+CA (semua dari DB). Murni terhadap `db` — dipakai tick & uji. */
+export function nilaiConviction(db: Database.Database, a: BarisAlert, param: ParamConviction): HasilConviction {
+  const ca = normalCa(a.ca ?? "");
+  const beliSebelum = db.prepare("SELECT COUNT(*) AS n, SUM(size_usd) AS usd FROM kol_alert WHERE lower(handle) = ? AND ca = ? AND arah = 'beli' AND id < ?").get(kunciHandle(a.handle), ca, a.id) as { n: number; usd: number | null };
+  const pertama = db.prepare("SELECT pada, harga, mcap_usd FROM kol_alert WHERE lower(handle) = ? AND ca = ? AND arah = 'beli' AND id <= ? ORDER BY id ASC LIMIT 1").get(kunciHandle(a.handle), ca, a.id) as { pada: number; harga: number | null; mcap_usd: number | null } | undefined;
+  const keN = beliSebelum.n + 1;
+  const nJual = (db.prepare("SELECT COUNT(*) AS n FROM kol_alert WHERE lower(handle) = ? AND ca = ? AND arah = 'jual' AND pada >= ? AND id <= ?").get(kunciHandle(a.handle), ca, pertama?.pada ?? 0, a.id) as { n: number }).n;
+  const thesis = thesisTerakhirHandle(db, a.handle, ca, a.pada);
+  const thesisSegar = !!thesis && a.pada - thesis.pada <= param.thesisJam * 3600e3;
+  const thesisDiperbarui = thesisSegar && thesis!.jenis === "diperbarui";
+  const usdTotal = (beliSebelum.usd ?? 0) + (a.size_usd ?? 0);
+  const dasar: Omit<HasilConviction, "ya" | "alasan"> = { keN, nJual, usdTotal, mcapPertama: pertama?.mcap_usd ?? null, hargaPertama: pertama?.harga ?? null, thesis: thesisSegar ? thesis : null, thesisDiperbarui };
+  if (!(keN >= param.beliKeN || (keN >= 2 && thesisDiperbarui))) return { ...dasar, ya: false, alasan: `beli ke-${keN} < ${param.beliKeN} dan thesis tidak diperbarui ≤${param.thesisJam} jam` };
+  if (nJual > 0) return { ...dasar, ya: false, alasan: `sudah jual ${nJual}× sejak beli pertama` };
+  // Harga belum lari: harga alert ≤ maks × harga beli pertama (cadangan: rasio mcap bila harga kosong)
+  const rasio = a.harga && pertama?.harga ? a.harga / pertama.harga : a.mcap_usd && pertama?.mcap_usd ? a.mcap_usd / pertama.mcap_usd : null;
+  if (rasio !== null && rasio > param.maksKelipatanDariPertama) return { ...dasar, ya: false, alasan: `harga sudah ${rasio.toFixed(1)}× dari beli pertama (> ${param.maksKelipatanDariPertama}×)` };
+  return { ...dasar, ya: true, alasan: keN >= param.beliKeN ? `beli ke-${keN} tanpa jual` : `beli ke-${keN} + thesis diperbarui` };
+}
+
+function cariTokenId(db: Database.Database, ca: string, chain: string | null): { id: number; chain: string; symbol: string | null } | null {
+  const rows = (chain
+    ? db.prepare("SELECT id, chain, symbol FROM tokens WHERE chain = ? AND lower(address) = lower(?) LIMIT 1").all(chain, ca)
+    : db.prepare("SELECT id, chain, symbol FROM tokens WHERE lower(address) = lower(?) ORDER BY id ASC LIMIT 1").all(ca)) as Array<{ id: number; chain: string; symbol: string | null }>;
+  return rows[0] ?? null;
+}
+
+const kvAmbil = (db: Database.Database, k: string): string | null => (db.prepare("SELECT value FROM kv WHERE key = ?").pluck().get(k) as string | undefined) ?? null;
+const kvSimpan = (db: Database.Database, k: string, v: string): void => { db.prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(k, v); };
+
+/**
+ * Proses alert kol_alert baru sejak kursor kv thesis_kursor_alert. Pertama kali: kursor = MAX(id) (tidak menyemprot
+ * sinyal dari alert lama). Dedup kv conviction_<handle>_<ca>_<keN>, PLUS rem per (handle, ca): trader DCA (bluntz 126×
+ * beli satu CA di server) hanya mengirim ulang bila thesis diperbarui setelah sinyal terakhir atau ≥24 jam berlalu.
+ */
+export async function prosesAlertBaru(db: Database.Database, param: ParamConviction, efek: EfekThesis, kirimSinyal = true, batas = 300): Promise<{ dibaca: number; conviction: number }> {
+  const maks = (db.prepare("SELECT MAX(id) AS id FROM kol_alert").get() as { id: number | null }).id ?? 0;
+  const kursorRaw = kvAmbil(db, KV_KURSOR_ALERT);
+  if (kursorRaw === null) { kvSimpan(db, KV_KURSOR_ALERT, String(maks)); return { dibaca: 0, conviction: 0 }; }
+  const kursor = Number(kursorRaw) || 0;
+  const rows = db.prepare("SELECT id, pada, handle, arah, symbol, chain, ca, size_usd, harga, mcap_usd FROM kol_alert WHERE id > ? ORDER BY id ASC LIMIT ?").all(kursor, batas) as BarisAlert[];
+  let conviction = 0;
+  for (const a of rows) {
+    try {
+      if (a.arah !== "beli" || !a.ca) continue;
+      const ca = normalCa(a.ca);
+      const h = nilaiConviction(db, a, param);
+      if (!h.ya) continue;
+      const kunci = `conviction_${kunciHandle(a.handle)}_${ca}_${h.keN}`;
+      if (kvAmbil(db, kunci)) continue;
+      const kunciRem = `conviction_terakhir_${kunciHandle(a.handle)}_${ca}`;
+      const rem = kvAmbil(db, kunciRem);
+      if (rem) {
+        try {
+          const r = JSON.parse(rem) as { pada: number; thesisPada: number | null };
+          const thesisBaru = h.thesis !== null && h.thesis.pada > (r.thesisPada ?? 0);
+          if (!thesisBaru && a.pada - r.pada < 24 * 3600e3) { kvSimpan(db, kunci, String(a.pada)); continue; }
+        } catch { /* rem rusak → abaikan */ }
+      }
+      kvSimpan(db, kunci, String(a.pada));
+      kvSimpan(db, kunciRem, JSON.stringify({ pada: a.pada, keN: h.keN, thesisPada: h.thesis?.pada ?? null }));
+      const tok = cariTokenId(db, ca, a.chain);
+      const lain = (db.prepare("SELECT COUNT(DISTINCT lower(handle)) AS n FROM kol_alert WHERE ca = ? AND arah = 'beli' AND pada > ? AND lower(handle) != ?").get(ca, a.pada - JENDELA_JAM * 3600e3, kunciHandle(a.handle)) as { n: number }).n;
+      let skorWallet: number | null = null;
+      if (tok) { try { skorWallet = await efek.skorWallet(tok.id); } catch { skorWallet = null; } }
+      const kartu =
+        `🔥 CONVICTION ${a.handle} beli ke-${h.keN} $${a.symbol ?? tok?.symbol ?? "?"} (${a.chain ?? tok?.chain ?? "?"}) · ${h.alasan}` +
+        ` · total ${usd(h.usdTotal)} sejak MC ${usd(h.mcapPertama)} → kini ${usd(a.mcap_usd)}` +
+        ` · thesis: ${h.thesis ? `'${potong(h.thesis.teks.replace(/\s+/g, " "), 160)}' (${h.thesis.jenis}, ${Math.round((a.pada - h.thesis.pada) / 3600e3)} jam lalu)` : "—"}` +
+        ` · trader lain 24 jam: ${lain} · wallet: ${skorWallet === null ? "?" : skorWallet}\n\`${ca}\``;
+      if (kirimSinyal) efek.kirimSinyal(kartu);
+      if (tok) efek.catat({ tokenId: tok.id, sumber: "conviction", kekuatan: h.keN, detail: `${a.handle} beli ke-${h.keN}, ${h.alasan}, total ${usd(h.usdTotal)}, MC ${usd(h.mcapPertama)}→${usd(a.mcap_usd)}, trader lain ${lain}` });
+      conviction++;
+      logger.info(`thesis KOL: CONVICTION ${a.handle} ke-${h.keN} $${a.symbol ?? "?"} ${ca.slice(0, 10)}…${tok ? "" : " (token belum ada di tokens — sinyal tidak dicatat)"}`);
+    } catch (err) {
+      logger.warn({ err: String(err) }, `thesis KOL: alert ${a.id} gagal dinilai`);
+    }
+  }
+  if (rows.length > 0) kvSimpan(db, KV_KURSOR_ALERT, String(rows[rows.length - 1]!.id));
+  return { dibaca: rows.length, conviction };
+}
+
+// ---------------------------------------------------------------------------
+// 4. KONFLUENSI ALPHA — caller_post ≥2 caller berbeda pada CA sama dalam 2 jam
+// ---------------------------------------------------------------------------
+export function cekKonfluensiAlpha(db: Database.Database, efek: EfekThesis, kini = Date.now()): number {
+  const sejak = kini - JENDELA_KONFLUENSI_MS;
+  const grup = db.prepare(
+    "SELECT ca, COUNT(DISTINCT lower(caller)) AS n, MIN(pada) AS pertama, MAX(pada) AS terakhir FROM caller_post WHERE pada > ? GROUP BY ca HAVING n >= 2",
+  ).all(sejak) as Array<{ ca: string; n: number; pertama: number; terakhir: number }>;
+  let dikirim = 0;
+  for (const g of grup) {
+    const ca = normalCa(g.ca);
+    const kunci = `konfluensi_alpha_${ca}`;
+    const terakhir = Number(kvAmbil(db, kunci) ?? 0);
+    const nLama = Number(kvAmbil(db, kunci + "_n") ?? 0);
+    if (!(kini - terakhir > JENDELA_KONFLUENSI_MS || nLama < g.n)) continue;
+    const callers = db.prepare(
+      `SELECT cp.caller, cp.chat, cp.chain, MIN(cp.pada) AS pada, COUNT(*) AS nPost, cs.hit_rate, cs.n_dinilai
+         FROM caller_post cp LEFT JOIN caller_stat cs ON lower(cs.caller) = lower(cp.caller)
+        WHERE cp.ca = ? AND cp.pada > ? GROUP BY lower(cp.caller) ORDER BY pada ASC`,
+    ).all(g.ca, sejak) as Array<{ caller: string; chat: string | null; chain: string | null; pada: number; nPost: number; hit_rate: number | null; n_dinilai: number | null }>;
+    const chain = callers.find((c) => c.chain)?.chain ?? null;
+    const tok = cariTokenId(db, ca, chain);
+    const narasi = db.prepare("SELECT narasi FROM narasi_pesan WHERE ca_json LIKE ? AND narasi IS NOT NULL AND pada > ? ORDER BY pada DESC LIMIT 1").pluck().get(`%${ca}%`, sejak) as string | undefined;
+    const menit = Math.max(1, Math.round((g.terakhir - g.pertama) / 60e3));
+    const baris = callers.map((c) => `${c.caller}${c.chat ? "@" + c.chat : ""}${c.nPost > 1 ? ` ×${c.nPost}` : ""}${c.hit_rate !== null && (c.n_dinilai ?? 0) >= 3 ? ` (hit ${(c.hit_rate * 100).toFixed(0)}% dari ${c.n_dinilai})` : ""}`);
+    kvSimpan(db, kunci, String(kini)); kvSimpan(db, kunci + "_n", String(g.n));
+    efek.kirimUmum(`🧲 KONFLUENSI ALPHA $${tok?.symbol ?? "?"} (${chain ?? tok?.chain ?? "?"}): ${g.n} caller grup alpha dalam ${menit} mnt${narasi ? ` · "${potong(narasi, 140)}"` : ""}\n${baris.join("\n")}\n\`${ca}\``);
+    if (tok) efek.catat({ tokenId: tok.id, sumber: "alpha-konfluensi", kekuatan: g.n, detail: `${g.n} caller alpha dalam ${menit} mnt: ${callers.map((c) => c.caller).join(", ")}` });
+    dikirim++;
+  }
+  return dikirim;
+}
+
+// ---------------------------------------------------------------------------
+// 5. JOB thesis-kol (60 dtk, index.ts)
+// ---------------------------------------------------------------------------
+function efekProduksi(): EfekThesis {
+  return {
+    kirimSinyal: (k) => notifySinyal(k),
+    kirimUmum: (p) => notify(p),
+    catat: (p) => catatSinyal(p),
+    skorWallet: async (tokenId) => {
+      try {
+        const m = (await import("./walletKonfirmasi.js")) as { kualitasWalletToken?: (id: number) => { skor: number | null } };
+        return m.kualitasWalletToken ? m.kualitasWalletToken(tokenId).skor : null;
+      } catch { return null; }
+    },
+  };
+}
+
+let sedangJalan = false;
+export async function thesisKolTick(): Promise<void> {
+  const cfg = getConfig().thesisKol;
+  if (!cfg.aktif || sedangJalan) return;
+  sedangJalan = true;
+  try {
+    const db = getDb();
+    const bf = backfillThesisDm(db, cfg.mundurHari);
+    let n985 = 0;
+    try { n985 = serapThesis985(db, cfg.mundurHari); } catch (err) { logger.warn({ err: String(err) }, "thesis KOL: serap 985 gagal"); }
+    const efek = efekProduksi();
+    const param: ParamConviction = { beliKeN: cfg.beliKeN, thesisJam: cfg.thesisJam, maksKelipatanDariPertama: cfg.maksKelipatanDariPertama };
+    const c = await prosesAlertBaru(db, param, efek, cfg.kirimSinyal);
+    const k = cekKonfluensiAlpha(db, efek);
+    if (bf.disimpan > 0 || n985 > 0 || c.conviction > 0 || k > 0) {
+      logger.info(`thesis KOL: thesis copyfomo +${bf.disimpan} (dibaca ${bf.dibaca}), 985 +${n985}, alert dibaca ${c.dibaca}, conviction ${c.conviction}, konfluensi alpha ${k}`);
+    }
+  } catch (err) {
+    logger.warn({ err: String(err) }, "thesis KOL tick gagal");
+  } finally {
+    sedangJalan = false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 6. thesisToken(ca) — gabungan per handle lintas sumber (DB saja)
+// ---------------------------------------------------------------------------
+type Sumber = ThesisPerCaller["sumber"][number];
+interface Akum extends ThesisPerCaller { _sumber: Set<Sumber> }
+
+export function thesisTokenDb(db: Database.Database, caMasuk: string, chain?: string, kini = Date.now()): ThesisToken {
+  const ca = normalCa(caMasuk.trim());
+  const sejak24 = kini - JENDELA_JAM * 3600e3;
+  const per = new Map<string, Akum>();
+  const ambil = (handle: string, sumber: Sumber, pada: number): Akum => {
+    const k = kunciHandle(handle);
+    let a = per.get(k);
+    if (!a) {
+      a = { handle, sumber: [], _sumber: new Set(), nBeli: 0, nJual: 0, keN: 0, usdTotal: null, mcapPertama: null, pertamaPada: pada, terakhirPada: pada, thesisTerakhir: null, hitRateCaller: null };
+      per.set(k, a);
+    }
+    a._sumber.add(sumber);
+    if (pada < a.pertamaPada) a.pertamaPada = pada;
+    if (pada > a.terakhirPada) a.terakhirPada = pada;
+    return a;
+  };
+  const tambahUsd = (a: Akum, v: number | null) => { if (v !== null && Number.isFinite(v)) a.usdTotal = (a.usdTotal ?? 0) + v; };
+  const konf = { copyfomo: new Set<string>(), alpha: new Set<string>(), china: new Set<string>(), rhTape: new Set<string>() };
+  let chainTerdeteksi: string | null = chain ?? null;
+
+  // copyfomo: kol_alert (semua waktu → keN lintas hari)
+  const alerts = db.prepare("SELECT pada, handle, arah, chain, size_usd, harga, mcap_usd FROM kol_alert WHERE ca = ? ORDER BY id ASC").all(ca) as Array<{ pada: number; handle: string; arah: string; chain: string | null; size_usd: number | null; harga: number | null; mcap_usd: number | null }>;
+  for (const r of alerts) {
+    const a = ambil(r.handle, "copyfomo", r.pada);
+    chainTerdeteksi ??= r.chain;
+    if (r.arah === "beli") { a.nBeli++; tambahUsd(a, r.size_usd); if (a.mcapPertama === null) a.mcapPertama = r.mcap_usd; if (r.pada > sejak24) konf.copyfomo.add(kunciHandle(r.handle)); }
+    else if (r.arah === "jual") a.nJual++;
+  }
+  // thesis_kol (copyfomo + 985)
+  const theses = db.prepare("SELECT pada, sumber, handle, chain, teks, jenis FROM thesis_kol WHERE ca = ? ORDER BY pada ASC").all(ca) as Array<{ pada: number; sumber: string; handle: string; chain: string | null; teks: string | null; jenis: string }>;
+  for (const t of theses) {
+    const a = ambil(t.handle, t.sumber === "985" ? "985" : "copyfomo", t.pada);
+    chainTerdeteksi ??= t.chain;
+    a.thesisTerakhir = { pada: t.pada, teks: t.teks ?? "", jenis: t.jenis === "diperbarui" ? "diperbarui" : "baru" };
+    if (t.sumber === "985" && t.pada > sejak24) konf.china.add(kunciHandle(t.handle));
+  }
+  // alpha: caller_post (nBeli = jumlah post call/thesis) + caller_stat + narasi_pesan (teks thesis caller)
+  const posts = db.prepare("SELECT cp.caller, cp.chain, cp.pada, cs.hit_rate FROM caller_post cp LEFT JOIN caller_stat cs ON lower(cs.caller) = lower(cp.caller) WHERE cp.ca = ? ORDER BY cp.pada ASC").all(ca) as Array<{ caller: string; chain: string | null; pada: number; hit_rate: number | null }>;
+  for (const p of posts) {
+    const a = ambil(p.caller, "alpha", p.pada);
+    chainTerdeteksi ??= p.chain;
+    a.nBeli++;
+    if (p.hit_rate !== null) a.hitRateCaller = p.hit_rate;
+    if (p.pada > sejak24) konf.alpha.add(kunciHandle(p.caller));
+  }
+  const narasi = db.prepare("SELECT pada, caller, narasi, jenis FROM narasi_pesan WHERE ca_json LIKE ? AND caller IS NOT NULL ORDER BY pada ASC").all(`%${ca}%`) as Array<{ pada: number; caller: string; narasi: string | null; jenis: string | null }>;
+  for (const n of narasi) {
+    const a = ambil(n.caller, "alpha", n.pada);
+    if (n.narasi && (n.jenis === "thesis" || !a.thesisTerakhir)) a.thesisTerakhir = { pada: n.pada, teks: n.narasi, jenis: a.thesisTerakhir ? "diperbarui" : "baru" };
+    if (n.pada > sejak24) konf.alpha.add(kunciHandle(n.caller));
+  }
+  // 985monitor: event buy/sell (thesis sudah lewat thesis_kol)
+  const china = db.prepare("SELECT pada, handle, chain, skor, json_mentah FROM sumber_china WHERE jenis = 'event' AND lower(ca) = lower(?) AND handle IS NOT NULL ORDER BY pada ASC").all(ca) as Array<{ pada: number; handle: string; chain: string | null; skor: number | null; json_mentah: string | null }>;
+  for (const c of china) {
+    const sisi = (c.json_mentah?.match(/"sisi":"(\w+)"/) ?? [])[1] ?? "";
+    if (sisi !== "buy" && sisi !== "sell") continue;
+    const a = ambil(c.handle, "985", c.pada);
+    chainTerdeteksi ??= c.chain;
+    if (sisi === "buy") { a.nBeli++; tambahUsd(a, c.skor); if (c.pada > sejak24) konf.china.add(kunciHandle(c.handle)); } else a.nJual++;
+  }
+  // rh_tape (Robinhood): 24 jam terakhir
+  const tape = db.prepare("SELECT ts_ms, handle, side, usd, mcap FROM rh_tape WHERE lower(token) = lower(?) AND ts_ms > ? AND handle IS NOT NULL ORDER BY ts_ms ASC").all(ca, sejak24) as Array<{ ts_ms: number; handle: string; side: string | null; usd: number | null; mcap: number | null }>;
+  for (const t of tape) {
+    const a = ambil(t.handle, "rh_tape", t.ts_ms);
+    chainTerdeteksi ??= "robinhood";
+    if (t.side === "buy") { a.nBeli++; tambahUsd(a, t.usd); if (a.mcapPertama === null) a.mcapPertama = t.mcap; konf.rhTape.add(kunciHandle(t.handle)); } else if (t.side === "sell") a.nJual++;
+  }
+  // kol_fomo_events (tape Fomo lama): buy/sell/thesis
+  const kfe = db.prepare("SELECT occurred_at, handle, type, chain, usd_value, mcap_usd, payload_json FROM kol_fomo_events WHERE lower(token_address) = lower(?) AND handle IS NOT NULL ORDER BY occurred_at ASC").all(ca) as Array<{ occurred_at: number; handle: string; type: string; chain: string | null; usd_value: number | null; mcap_usd: number | null; payload_json: string | null }>;
+  for (const e of kfe) {
+    const tipe = e.type.toLowerCase();
+    if (tipe !== "buy" && tipe !== "sell" && tipe !== "thesis") continue;
+    const a = ambil(e.handle, "kolfomo", e.occurred_at);
+    chainTerdeteksi ??= e.chain;
+    if (tipe === "buy") { a.nBeli++; tambahUsd(a, e.usd_value); if (a.mcapPertama === null) a.mcapPertama = e.mcap_usd; }
+    else if (tipe === "sell") a.nJual++;
+    else if (!a.thesisTerakhir || e.occurred_at > a.thesisTerakhir.pada) {
+      const komentar = (e.payload_json?.match(/"comment":"((?:[^"\\]|\\.)*)"/) ?? [])[1];
+      if (komentar) a.thesisTerakhir = { pada: e.occurred_at, teks: komentar.replace(/\\"/g, '"').slice(0, 500), jenis: a.thesisTerakhir ? "diperbarui" : "baru" };
+    }
+  }
+
+  const cfg = getConfigAman();
+  const perCaller: ThesisPerCaller[] = [...per.values()].map((a) => {
+    const { _sumber, ...sisa } = a;
+    return { ...sisa, sumber: [...(_sumber as Set<Sumber>)], keN: a.nBeli };
+  }).sort((x, y) => y.nBeli - x.nBeli || y.terakhirPada - x.terakhirPada);
+  const conviction: ThesisToken["conviction"] = [];
+  for (const c of perCaller) {
+    if (!c.sumber.includes("copyfomo") || c.nBeli < 2) continue;
+    const thesisDiperbarui = !!c.thesisTerakhir && c.thesisTerakhir.jenis === "diperbarui" && c.terakhirPada - c.thesisTerakhir.pada <= cfg.thesisJam * 3600e3 && c.thesisTerakhir.pada <= c.terakhirPada + 3600e3;
+    if (c.nBeli >= cfg.beliKeN || thesisDiperbarui) conviction.push({ handle: c.handle, keN: c.nBeli, thesisDiperbarui, belumJual: c.nJual === 0, pada: c.terakhirPada });
+  }
+  const semua = new Set<string>([...konf.copyfomo, ...konf.alpha, ...konf.china, ...konf.rhTape]);
+  const konfluensi = { copyfomo: konf.copyfomo.size, alpha: konf.alpha.size, china: konf.china.size, rhTape: konf.rhTape.size, total: semua.size, jendelaJam: JENDELA_JAM };
+
+  const baris: string[] = [];
+  if (perCaller.length === 0) baris.push("belum ada caller/thesis untuk CA ini di semua sumber");
+  else {
+    const perSumber = (["copyfomo", "alpha", "985", "rh_tape", "kolfomo"] as Sumber[]).map((s) => [s, perCaller.filter((c) => c.sumber.includes(s)).length] as const).filter(([, n]) => n > 0).map(([s, n]) => `${s} ${n}`).join(", ");
+    baris.push(`${perCaller.length} caller (${perSumber}) · konfluensi ${JENDELA_JAM} jam: ${konfluensi.total} (copyfomo ${konfluensi.copyfomo}, alpha ${konfluensi.alpha}, 985 ${konfluensi.china}, rh ${konfluensi.rhTape})`);
+    if (conviction.length > 0) baris.push(`conviction: ${conviction.map((c) => `${c.handle} ke-${c.keN}${c.thesisDiperbarui ? " +thesis" : ""}${c.belumJual ? " belum jual" : " SUDAH JUAL"}`).join("; ")}`);
+    const th = perCaller.filter((c) => c.thesisTerakhir).sort((x, y) => y.thesisTerakhir!.pada - x.thesisTerakhir!.pada)[0];
+    if (th) baris.push(`thesis terakhir ${th.handle} (${th.thesisTerakhir!.jenis}, ${Math.round((kini - th.thesisTerakhir!.pada) / 3600e3)} jam lalu): "${potong(th.thesisTerakhir!.teks.replace(/\s+/g, " "), 180)}"`);
+  }
+  return { ca, chain: chainTerdeteksi, jumlahCaller: perCaller.length, perCaller, konfluensi, conviction, ringkasan: baris.slice(0, 3).join("\n") };
+}
+
+function getConfigAman(): { beliKeN: number; thesisJam: number } {
+  try { const c = getConfig().thesisKol; return { beliKeN: c.beliKeN, thesisJam: c.thesisJam }; } catch { return { beliKeN: 3, thesisJam: 48 }; }
+}
+
+/** DB saja (kontrak tahap 0). */
 export function thesisToken(ca: string, chain?: string): ThesisToken {
-  return { ca, chain: chain ?? null, jumlahCaller: 0, perCaller: [], konfluensi: { copyfomo: 0, alpha: 0, china: 0, rhTape: 0, total: 0, jendelaJam: 24 }, conviction: [], ringkasan: "lapisan thesis belum dibangun (stub tahap 0)" };
+  return thesisTokenDb(getDb(), ca, chain);
+}
+
+/** Teks Telegram untuk /thesis <ca>. */
+export function formatThesisToken(t: ThesisToken, maksCaller = 8): string {
+  const out = [`💭 THESIS ${t.ca.slice(0, 8)}…${t.ca.slice(-4)} (${t.chain ?? "?"})`, t.ringkasan];
+  for (const c of t.perCaller.slice(0, maksCaller)) {
+    const th = c.thesisTerakhir ? ` · thesis (${c.thesisTerakhir.jenis}): "${potong(c.thesisTerakhir.teks.replace(/\s+/g, " "), 90)}"` : "";
+    out.push(`• ${c.handle} [${c.sumber.join("+")}] ${c.sumber.includes("alpha") && !c.sumber.includes("copyfomo") ? "post" : "beli"} ${c.nBeli}× jual ${c.nJual}×${c.usdTotal !== null ? ` ${usd(c.usdTotal)}` : ""}${c.mcapPertama !== null ? ` MC awal ${usd(c.mcapPertama)}` : ""}${c.hitRateCaller !== null ? ` hit ${(c.hitRateCaller * 100).toFixed(0)}%` : ""}${th}`);
+  }
+  if (t.perCaller.length > maksCaller) out.push(`… +${t.perCaller.length - maksCaller} caller lain`);
+  return out.join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// 7. Sumber watchlist: CA yang baru dibahas KOL/grup alpha (permintaan user 10 Sep 2026)
+// ---------------------------------------------------------------------------
+export interface SumberThesis { ca: string; chain: string | null; skor: number; alasan: string; sumber: string[] }
+
+/** Skor 0–100: conviction 100, thesis diperbarui 80, konfluensi alpha 70, thesis baru 60, narasi disebut ≥2 caller 50. DB saja. */
+export function sumberThesisTerbaru(jamMundur: number, dbParam?: Database.Database, kini = Date.now()): SumberThesis[] {
+  const db = dbParam ?? getDb();
+  const sejak = kini - jamMundur * 3600e3;
+  const out = new Map<string, SumberThesis>();
+  const tambah = (caRaw: string, chain: string | null, skor: number, alasan: string, sumber: string) => {
+    const ca = normalCa(caRaw);
+    const s = out.get(ca);
+    if (!s) { out.set(ca, { ca, chain, skor, alasan, sumber: [sumber] }); return; }
+    if (skor > s.skor) { s.skor = skor; s.alasan = `${alasan}; ${s.alasan}`; } else s.alasan += `; ${alasan}`;
+    s.chain ??= chain;
+    if (!s.sumber.includes(sumber)) s.sumber.push(sumber);
+  };
+  // conviction (tabel sinyal, ditulis prosesAlertBaru)
+  const conv = db.prepare("SELECT s.detail, t.address, t.chain FROM sinyal s JOIN tokens t ON t.id = s.token_id WHERE s.sumber = 'conviction' AND s.pada >= ?").all(sejak) as Array<{ detail: string | null; address: string; chain: string }>;
+  for (const c of conv) tambah(c.address, c.chain, 100, `conviction: ${potong(c.detail ?? "", 80)}`, "conviction");
+  // thesis_kol baru/diperbarui
+  const th = db.prepare("SELECT ca, chain, handle, symbol, jenis, sumber FROM thesis_kol WHERE pada >= ? AND ca IS NOT NULL ORDER BY pada DESC").all(sejak) as Array<{ ca: string; chain: string | null; handle: string; symbol: string | null; jenis: string; sumber: string }>;
+  for (const t of th) tambah(t.ca, t.chain, t.jenis === "diperbarui" ? 80 : 60, `thesis ${t.jenis} ${t.handle}${t.symbol ? " $" + t.symbol : ""}${t.sumber === "985" ? " (985)" : ""}`, t.sumber === "985" ? "thesis-985" : "thesis");
+  // konfluensi alpha: ≥2 caller berbeda dalam jendela
+  const kf = db.prepare("SELECT ca, MAX(chain) AS chain, COUNT(DISTINCT lower(caller)) AS n, GROUP_CONCAT(DISTINCT caller) AS callers FROM caller_post WHERE pada >= ? GROUP BY ca HAVING n >= 2").all(sejak) as Array<{ ca: string; chain: string | null; n: number; callers: string }>;
+  for (const k of kf) tambah(k.ca, k.chain, 70, `konfluensi alpha ${k.n} caller (${potong(k.callers, 60)})`, "alpha-konfluensi");
+  // narasi disebut ≥2 caller berbeda
+  const nr = db.prepare("SELECT ca_json, chain, caller, callers_json FROM narasi_pesan WHERE pada >= ? AND ca_json IS NOT NULL AND (caller IS NOT NULL OR callers_json IS NOT NULL)").all(sejak) as Array<{ ca_json: string; chain: string | null; caller: string | null; callers_json: string | null }>;
+  const perCa = new Map<string, { chain: string | null; callers: Set<string> }>();
+  for (const n of nr) {
+    let cas: string[] = [], callers: string[] = [];
+    try { cas = JSON.parse(n.ca_json) as string[]; } catch { continue; }
+    try { callers = n.callers_json ? (JSON.parse(n.callers_json) as string[]) : []; } catch { callers = []; }
+    if (n.caller) callers.push(n.caller);
+    for (const c of cas) {
+      const ca = normalCa(c);
+      const e = perCa.get(ca) ?? { chain: n.chain, callers: new Set<string>() };
+      for (const h of callers) e.callers.add(kunciHandle(h));
+      perCa.set(ca, e);
+    }
+  }
+  for (const [ca, e] of perCa) if (e.callers.size >= 2) tambah(ca, e.chain, 50, `narasi disebut ${e.callers.size} caller`, "narasi");
+  return [...out.values()].sort((a, b) => b.skor - a.skor);
 }

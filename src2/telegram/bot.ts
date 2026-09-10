@@ -92,6 +92,7 @@ export async function startBot(): Promise<boolean> {
       { command: "fomowallet", description: "Wallet trader Fomo (varian FW) & keunggulan waktu" },
       { command: "fw_banding", description: "Uji pembanding FW vs alert copyfomo: /fw_banding 24" },
       { command: "cek", description: "Cek kelayakan token: /cek <CA> [chain]" },
+      { command: "thesis", description: "Thesis & caller KOL lintas sumber: /thesis <CA> [chain]" },
       { command: "kode_sinyal", description: "Kode untuk memasang chat kedua penerima sinyal W/F/F4" },
       { command: "sinyal", description: "Proposal terbaru" },
       { command: "stop_darurat", description: "Batalkan order / jual semua (paper)" },
@@ -174,6 +175,15 @@ export async function startBot(): Promise<boolean> {
     if (!arg[0]) { await ctx.reply("Pakai: /cek <alamat kontrak> [robinhood|bsc|base|solana]"); return; }
     await ctx.reply("Memeriksa…");
     try { await ctx.reply(await laporanCekToken(arg[0], arg[1])); } catch (err) { await ctx.reply(`Gagal memeriksa: ${String(err).slice(0, 200)}`); }
+  });
+  // Thesis KOL (10 Sep 2026, rencana cari-runner §7): /thesis <CA> [chain] → gabungan caller lintas sumber, DB saja
+  bot.command("thesis", async (ctx) => {
+    const arg = (ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean);
+    if (!arg[0]) { await ctx.reply("Pakai: /thesis <alamat kontrak> [robinhood|bsc|base|solana]"); return; }
+    try {
+      const { thesisToken, formatThesisToken } = await import("../belajar/thesisKol.js");
+      await ctx.reply(formatThesisToken(thesisToken(arg[0], arg[1])).slice(0, 3900));
+    } catch (err) { await ctx.reply(`Gagal membaca thesis: ${String(err).slice(0, 200)}`); }
   });
   bot.command("posisi", async (ctx) => {
     const open = listOpenPositions();
