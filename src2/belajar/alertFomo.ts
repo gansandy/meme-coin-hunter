@@ -6,7 +6,7 @@ import { catatCallSmartMoney } from "./callSmartMoney.js";
 import { bukaPosisiUji } from "../dagang/posisi.js";
 import type { TradePlan } from "../dagang/strategi.js";
 import { hitungUkuranPosisi } from "../dagang/sizing.js";
-import { notify } from "../events.js";
+import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 import { catatSinyal } from "./sinyal.js";
 import { catatStrikePengikut, catatWalletFomo, pelajariSettlement, tandaiAlertTxFomo } from "../db/fomoWallet.js";
@@ -273,9 +273,17 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
   const turnoverF4 = token && (token.liquidity_usd ?? 0) > 0 ? (token.vol24h_usd ?? 0) / (token.liquidity_usd ?? 1) : 0;
   const alasanTolakF4 = !token ? "" : perilaku.distribusi ? "trader sudah jual di token ini" : (a.kelipatan ?? 1) >= 2.5 ? `terlambat ${a.kelipatan}× sejak beli pertama` : turnoverF4 >= 40 ? `turnover ${turnoverF4.toFixed(0)}× likuiditas` : (token.liquidity_usd ?? 0) < 10_000 ? `likuiditas $${Math.round(token.liquidity_usd ?? 0)} < $10k` : "";
   if (token && u.aktif && u.alertFomoTrailing && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= u.alertFomoMcapMaksUsd && (a.umurMenit ?? Infinity) <= u.alertFomoUmurMaksJam * 60 && alasanTolakF4) {
-    if (kvGet(`uji_F4_tolak_${token.id}`) === null) {
-      kvSet(`uji_F4_tolak_${token.id}`, String(Date.now()));
-      notify(`⚪ F4 lewat $${a.symbol} (ikut ${a.handle}): ${alasanTolakF4}.`);
+    // KARTU "F4 LEWAT" DIKIRIM ULANG (10 Sep 2026; Hound 8 Sep 20:20 ditolak diam-diam karena kv penanda sudah ada
+    // dari alert sebelumnya): kv uji_F4_tolak_<token> = waktu penolakan terakhir; kartu dikirim lagi bila > 6 jam.
+    // Alert trader INTI (kv trader_inti) juga ke chat sinyal (notifySinyal) agar user yang ambil manual tahu
+    // F4 sengaja melewatkannya. Aturan tolak (alasanTolakF4) TIDAK diubah.
+    const kunciTolak = `uji_F4_tolak_${token.id}`;
+    const tolakTerakhir = Number(kvGet(kunciTolak) ?? 0);
+    if (!Number.isFinite(tolakTerakhir) || Date.now() - tolakTerakhir > 6 * 3600e3) {
+      kvSet(kunciTolak, String(Date.now()));
+      const teksLewat = `⚪ F4 lewat $${a.symbol} (ikut ${a.handle}): ${alasanTolakF4}.`;
+      notify(teksLewat);
+      if (!sufiksTrader) notifySinyal(`${teksLewat}\n${token.chain} · MC ${usd(a.mcapUsd)} · beli ${usd(a.sizeUsd)}\n\`${a.ca}\``);
     }
   }
   if (token && u.aktif && u.alertFomoTrailing && !alasanTolakF4 && cfg.gmgnTrade.chains.includes(token.chain as never) && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= u.alertFomoMcapMaksUsd && (a.umurMenit ?? Infinity) <= u.alertFomoUmurMaksJam * 60) {
