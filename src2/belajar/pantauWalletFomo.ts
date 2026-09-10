@@ -310,6 +310,8 @@ export async function pantauWalletFomoTick(): Promise<void> {
     const wallets = new Map<string, string>();
     for (const w of walletFomoTerpercaya(chain, cfg.minHits)) wallets.set(w.wallet.toLowerCase(), w.handle);
     for (const w of getConfig().uji.walletInsider[chain] ?? []) wallets.set(w.toLowerCase(), "INSIDER"); // varian I
+    // Varian A: wallet "afeng" — ikut satu eth_getLogs yang sama, jadi TIDAK menambah panggilan RPC per siklus.
+    { const af = getConfig().uji.afeng; if (af.aktif && af.chain === chain && af.wallet) wallets.set(af.wallet.toLowerCase(), "AFENG"); }
     walletsPerChain.set(chain, wallets);
     if (wallets.size === 0) continue;
     try { pastikanWs(chain, wallets); } catch (err) { logger.debug({ err: String(err) }, "FW ws gagal"); }
@@ -408,7 +410,7 @@ async function bukaFW(chain: string, wallet: string, handle: string | null, toke
   // harga DexScreener × jumlah — ditandai, dan tidak dipakai untuk memperkirakan harga masuk.
   const perkiraan = v.usd === null;
   const usd = v.usd ?? (row?.price_usd ? v.qty * row.price_usd : 0);
-  const minBeli = handle === "INSIDER" ? uji.minBeliInsiderUsd : cfg.minBeliUsd;
+  const minBeli = handle === "AFENG" ? uji.afeng.minBeliUsd : handle === "INSIDER" ? uji.minBeliInsiderUsd : cfg.minBeliUsd;
   if (usd < minBeli) {
     logger.info(`FW lewat ${nama}: beli ${siapa} hanya ${Math.round(usd)}${perkiraan ? " (perkiraan)" : ""} < ${minBeli}`);
     return;
@@ -455,28 +457,39 @@ async function bukaFW(chain: string, wallet: string, handle: string | null, toke
   // Varian FF (sinyal pertama yang datang): jalur chain — hanya trader inti (daftar yang sama dengan F4)
   const traderInti = kvGetJson<string[]>("trader_inti", []);
   // Tidak ditunggu (fire-and-forget) supaya waktu masuk FW tidak bergeser
-  if (handle && (traderInti.length === 0 || traderInti.includes(handle.toLowerCase()))) {
+  // AFENG hanya boleh membuka varian A (user 10 Sep 2026) — jangan bocor ke FF.
+  if (handle && handle !== "AFENG" && (traderInti.length === 0 || traderInti.includes(handle.toLowerCase()))) {
     void bukaPosisiFF(row, "FW", handle, hargaMasuk).catch((err) => logger.warn({ err: String(err) }, "FF via FW gagal"));
   }
-  const kode = handle === "INSIDER" ? "I" : "FW"; // varian I: wallet insider (uji.walletInsider), aturan exit sama
+  const kode = handle === "AFENG" ? "A" : handle === "INSIDER" ? "I" : "FW"; // A: pengikut afeng; I: wallet insider
   const kunci = `uji_${kode}_${row.id}`;
   if (kvGet(kunci) !== null) return;
   const bukaFw = listOpenPositions().filter((p) => kvGet(`varian_posisi_${p.id}`) === kode).length;
-  if (bukaFw >= uji.maksPerVarian) { notify(`⚪ ${kode} lewat ${nama}: slot ${kode} penuh (${bukaFw}).`); return; }
+  const af = uji.afeng;
+  const batasSlot = kode === "A" ? af.maksPosisi : uji.maksPerVarian;
+  if (bukaFw >= batasSlot) { notify(`⚪ ${kode} lewat ${nama}: slot ${kode} penuh (${bukaFw}).`); return; }
+  if (kode === "A") { // batas harian supaya wallet yang sangat aktif tidak membanjiri
+    const hari = new Date(deteksi + 7 * 3600e3).toISOString().slice(0, 10);
+    const n = Number(kvGet(`afeng_hari_${hari}`) ?? "0");
+    if (n >= af.maksPerHari) { notify(`⚪ A lewat ${nama}: sudah ${n} posisi A hari ini (batas ${af.maksPerHari}).`); return; }
+    kvSet(`afeng_hari_${hari}`, String(n + 1));
+  }
   kvSet(kunci, String(deteksi));
-  const modal = Math.round(hitungUkuranPosisi().usd * 100) / 100;
+  const modal = kode === "A" ? af.modalUsd : Math.round(hitungUkuranPosisi().usd * 100) / 100;
   const inti = `${siapa} beli $${Math.round(usd)}${perkiraan ? " (perkiraan)" : ""} ${nama} di chain ${chain} (${v.alasan}), blok ${blok}, tx ${hash.slice(0, 10)}…`;
   const plan: TradePlan = {
     capitalUsd: modal,
     rungs: [{ label: `UJI_${kode}`, tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
-    slPct: 35, slStrukturalPrice: null,
-    tps: [{ naikPct: 43, jualPorsi: 0.4 }, { naikPct: 130, jualPorsi: 0.5 }],
-    trailingPct: 35, expiresAtMs: deteksi + 3600e3, hargaSaatRencana: hargaMasuk,
+    slPct: kode === "A" ? af.slPct : 35, slStrukturalPrice: null,
+    tps: kode === "A" ? af.tp.map((t) => ({ naikPct: t.naikPct, jualPorsi: t.jualPorsi })) : [{ naikPct: 43, jualPorsi: 0.4 }, { naikPct: 130, jualPorsi: 0.5 }],
+    trailingPct: kode === "A" ? af.trailingMoonPct : 35, expiresAtMs: deteksi + 3600e3, hargaSaatRencana: hargaMasuk,
     catatan: [`Uji varian ${kode} (${kode === "I" ? "wallet insider" : "wallet trader Fomo di chain"}): ${inti}. Harga masuk ${hargaMasuk > row.price_usd ? "dinaikkan ke perkiraan harga pool sesudah beli trader" : "DexScreener"}.${catatanHarga} TP +43%/40%, +130%/30%, sisa trailing 35%; SL -35%.`],
   };
   const pos = await bukaPosisiUji(row, plan, kode, hargaMasuk);
   if (!pos) return;
-  kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode, timeStopMenit: chain === "bsc" ? 720 : 240, minNaikPct: 10, trailingSetelahTp: 2 }));
+  kvSet(`uji_posisi_${pos.id}`, kode === "A"
+    ? JSON.stringify({ kode, timeStopMenit: af.timeStopMenit, minNaikPct: 10, trailingSetelahTp: af.tp.length })
+    : JSON.stringify({ kode, timeStopMenit: chain === "bsc" ? 720 : 240, minNaikPct: 10, trailingSetelahTp: 2 }));
   setPosisiTxFomo(hash, pos.id);
   const naik = hargaMasuk > row.price_usd ? ` (DexScreener $${row.price_usd.toPrecision(4)}; dinaikkan ${((hargaMasuk / row.price_usd - 1) * 100).toFixed(0)}% = perkiraan harga sesudah beli trader)` : "";
   notify(`🎯 Sinyal ${kode} (${siapa} beli $${Math.round(usd)}, ${v.alasan}, ${chain}, via ${sumber}) ${nama}: posisi paper #${pos.id} $${modal} @ $${hargaMasuk.toPrecision(4)}${naik}.\nTP +43% jual 40%, +130% jual 30%, sisa trailing 35%; SL -35%. Deteksi→posisi ${((Date.now() - deteksi) / 1000).toFixed(1)} dtk.`);

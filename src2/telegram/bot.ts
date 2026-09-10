@@ -14,7 +14,7 @@ import {
 } from "../db/repos.js";
 import { onNewProposal, setPaused, isPaused, type NewProposalEvent } from "../mesin/penilaian.js";
 import { activateProposal, manualSell, emergencyStop, tutupSemuaUji } from "../dagang/posisi.js";
-import { cekLive, eksekusiTunda, hentikanLive, jualLiveManual, jualSemuaLive, statusLiveTeks, tesBeliLive } from "../dagang/eksekutorLive.js";
+import { cekLive, eksekusiTunda, hentikanLive, jualLiveManual, jualSemuaLive, modalUntuk, semuaVarianLive, statusLiveTeks, tesBeliLive, varianLiveUntuk } from "../dagang/eksekutorLive.js";
 import { siapTrade } from "../dagang/gmgnTrade.js";
 import { kvGetJson, kvSetJson } from "../db/database.js";
 import type { Chain } from "../collectors/types.js";
@@ -342,7 +342,7 @@ export async function startBot(): Promise<boolean> {
 
   // Tutup semua posisi uji paper lama selain varian yang dicerminkan live (F3/W3)
   bot.command("uji_tutup", async (ctx) => {
-    const kecuali = getConfig().gmgnTrade.varian;
+    const kecuali = semuaVarianLive();
     const kb = new InlineKeyboard().text("✅ Ya, tutup semua uji lama", "uji:tutup").text("↩️ Batal", "live:batal");
     await ctx.reply(`Tutup SEMUA posisi uji paper yang masih terbuka, kecuali varian ${kecuali.join("/")} dan posisi proposal utama? (paper saja, di harga sekarang)`, { reply_markup: kb });
   });
@@ -358,8 +358,8 @@ export async function startBot(): Promise<boolean> {
     const t = getConfig().gmgnTrade;
     const kb = new InlineKeyboard().text("✅ Ya, aktifkan LIVE", "live:on").text("↩️ Batal", "live:batal");
     await ctx.reply(
-      `Aktifkan dagang LIVE (uang sungguhan)?\nVarian: ${t.varian.join(", ")} | Chain: ${t.chains.join(", ")}\n` +
-        `$${t.modalPerPosisiUsd}/posisi, maks ${t.maksPosisiLive} posisi, ${t.maksBeliPerJam} beli/jam, rugi harian ≤ $${t.maksRugiHarianUsd}\n` +
+      `Aktifkan dagang LIVE (uang sungguhan)?\nVarian: ${t.chains.map((c) => `${c}=${varianLiveUntuk(c).join("/")}`).join(", ")}\n` +
+        `${t.chains.map((c) => `${c} $${modalUntuk(c)}`).join(", ")}/posisi, maks ${t.maksPosisiLive} posisi, ${t.maksBeliPerJam} beli/jam, rugi harian ≤ $${t.maksRugiHarianUsd}\n` +
         (t.konfirmasi ? "Setiap beli minta konfirmasi tombol (3 menit)." : "Beli otomatis mengikuti paper, tanpa konfirmasi."),
       { reply_markup: kb },
     );
@@ -571,7 +571,7 @@ async function handleCallback(data: string, messageId: number | null): Promise<v
   }
 
   if (ns === "uji" && action === "tutup") {
-    await sendMessage("🧹 " + tutupSemuaUji(new Set(getConfig().gmgnTrade.varian)));
+    await sendMessage("🧹 " + tutupSemuaUji(new Set(semuaVarianLive())));
     return;
   }
 
@@ -587,7 +587,7 @@ async function handleCallback(data: string, messageId: number | null): Promise<v
       const c = getConfig();
       c.gmgnTrade.aktif = true;
       saveConfig(c);
-      await sendMessage("🟢 Dagang LIVE AKTIF. Posisi paper varian " + c.gmgnTrade.varian.join("/") + " di " + c.gmgnTrade.chains.join("/") + " akan dicerminkan $" + c.gmgnTrade.modalPerPosisiUsd + " per posisi.\nMatikan kapan saja: /live_off");
+      await sendMessage("🟢 Dagang LIVE AKTIF. Posisi paper varian " + c.gmgnTrade.chains.map((ch) => ch + "=" + varianLiveUntuk(ch).join("/")).join(", ") + " akan dicerminkan $" + c.gmgnTrade.modalPerPosisiUsd + " per posisi.\nMatikan kapan saja: /live_off");
     } else if (action === "jualsemua") {
       await sendMessage(await jualSemuaLive());
     } else if (action === "tes") {

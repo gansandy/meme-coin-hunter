@@ -625,18 +625,6 @@ async function processPosition(positionId: number): Promise<void> {
         if (umurPosisiMenit >= u.timeStopMenit && naikPct < u.minNaikPct) {
           alasanRusak.push(`Time stop uji ${u.kode}: ${Math.round(umurPosisiMenit)} menit, baru ${naikPct.toFixed(1)}% (< ${u.minNaikPct}%)`);
         }
-        // PERPUTARAN BOT (uji.perputaranBot): aliran transaksi jauh melampaui jumlah holder → untung ≥ ambang, jual semua.
-        const pb = getConfig().uji.perputaranBot;
-        if (pb.aktif && pb.varian.includes(u.kode) && naikPct >= pb.jualDiUntungPct) {
-          const m = getDb().prepare("SELECT avg(n_beli + n_jual) AS tx, avg(beli_usd + jual_usd) AS vol, avg(holders) AS h, avg(liq_usd) AS liq, count(*) AS n FROM (SELECT * FROM mikro_token WHERE token_id = ? ORDER BY ts DESC LIMIT ?)").get(token.id, pb.menit) as { tx: number | null; vol: number | null; h: number | null; liq: number | null; n: number };
-          if (m.n >= 2 && m.h && m.h > 50) {
-            const txPer100 = ((m.tx ?? 0) / m.h) * 100;
-            const volLiq = m.liq && m.liq > 0 ? ((m.vol ?? 0) / m.liq) * 100 : 0;
-            if (txPer100 >= pb.txPer100Holder || volLiq >= pb.volLiqPct) {
-              alasanRusak.push(`Perputaran bot (uji ${u.kode}): ${txPer100.toFixed(0)} tx per 100 holder/mnt (wajar ±5), volume ${volLiq.toFixed(0)}% likuiditas/mnt (wajar ±5%) — untung ${naikPct.toFixed(0)}% diamankan, jual semua`);
-            }
-          }
-        }
         // "Did expected behavior happen?" (kerangka user 4 Sep 2026 05:00): kalau saya benar,
         // setelah masuk holder harus bertambah dan pembeli > penjual. Setelah harapanMenit,
         // bila holder tidak naik ≥2%, harga ≤ masuk, dan jual > beli 1 jam → momentum gagal, keluar.
@@ -654,6 +642,61 @@ async function processPosition(positionId: number): Promise<void> {
       } catch { /* abaikan */ }
     }
 
+    // PERPUTARAN BOT (uji.perputaranBot) — BERLAKU UNTUK SEMUA POSISI (user 9 Sep 2026: "aturan perputaran bot
+    // ini kan berlaku untuk semua, masa per varian"). Aliran transaksi jauh melampaui jumlah holder → begitu
+    // untung ≥ ambang, jual semua. varian kosong = semua varian; terisi = hanya varian itu.
+    {
+      const pb = getConfig().uji.perputaranBot;
+      let kodePos = "inti";
+      try { if (ujiRaw) kodePos = (JSON.parse(ujiRaw) as { kode?: string }).kode ?? "inti"; } catch { /* abaikan */ }
+      const naikPct = pos.avg_entry_price ? ((price - pos.avg_entry_price) / pos.avg_entry_price) * 100 : 0;
+      // VARIAN A: afeng menjual → kita ikut keluar (permintaan user 10 Sep 2026). Dibaca dari mikro_wallet,
+      // yang sudah dikumpulkan untuk token yang kita pegang — jadi TANPA panggilan RPC tambahan sama sekali.
+      // Berlaku juga untuk sisa moonbag: thesis stop menjual 100%.
+      if (kodePos === "A") {
+        const af = getConfig().uji.afeng;
+        if (af.ikutKeluarSaatDiaJual) {
+          const r = getDb().prepare("SELECT n_jual, usd_jual FROM mikro_wallet WHERE token_id = ? AND lower(wallet) = lower(?)").get(token.id, af.wallet) as { n_jual: number | null; usd_jual: number | null } | undefined;
+          const kunciJ = `afeng_jual_awal_${pos.id}`;
+          const awal = kvGet(kunciJ);
+          if (awal === null) kvSet(kunciJ, String(r?.n_jual ?? 0));
+          else if ((r?.n_jual ?? 0) > Number(awal)) {
+            alasanRusak.push(`afeng MENJUAL di token ini (${r?.n_jual ?? 0} transaksi jual, $${Math.round(r?.usd_jual ?? 0)}) — varian A ikut keluar penuh termasuk moonbag`);
+          }
+        }
+      }
+      if (pb.aktif && (pb.varian.length === 0 || pb.varian.includes(kodePos)) && naikPct >= pb.jualDiUntungPct) {
+        // Transaksi PENDATANG BARU bukan perputaran (TOPBLAST 9 Sep 00:39: 582 dari 1.164 tx/mnt adalah pembeli baru) —
+        // perputaran = tx dikurangi pembeli baru. Holder dari sumber luar bisa BASI (TOPBLAST: 237 sejak 00:26 padahal
+        // GMGN 2.740) → holder ditaksir on-chain: holder awal pantauan + pembeli baru kumulatif, ambil yang terbesar.
+        const m = getDb().prepare("SELECT avg(n_beli + n_jual - coalesce(pembeli_baru, 0)) AS tx, avg(beli_usd + jual_usd) AS vol, avg(holders) AS h, avg(liq_usd) AS liq, count(*) AS n FROM (SELECT * FROM mikro_token WHERE token_id = ? ORDER BY ts DESC LIMIT ?)").get(token.id, pb.menit) as { tx: number | null; vol: number | null; h: number | null; liq: number | null; n: number };
+        const semua = getDb().prepare("SELECT min(holders) AS h0, sum(coalesce(pembeli_baru, 0)) AS baru FROM mikro_token WHERE token_id = ?").get(token.id) as { h0: number | null; baru: number | null };
+        const holderEst = Math.max(m.h ?? 0, (semua.h0 ?? 0) + (semua.baru ?? 0));
+        if (m.n >= 2 && holderEst > 50) {
+          const txPer100 = (Math.max(0, m.tx ?? 0) / holderEst) * 100;
+          const volLiq = m.liq && m.liq > 0 ? ((m.vol ?? 0) / m.liq) * 100 : 0;
+          if (txPer100 >= pb.txPer100Holder || volLiq >= pb.volLiqPct) {
+            // Syarat ketiga: transaksi harus TERPUSAT di sedikit wallet (bot), bukan tersebar di kerumunan.
+            const k = getDb().prepare("SELECT (SELECT sum(n_beli + n_jual) FROM (SELECT n_beli, n_jual FROM mikro_wallet WHERE token_id = ? ORDER BY n_beli + n_jual DESC LIMIT 50)) AS top, sum(n_beli + n_jual) AS total, count(*) AS wallet FROM mikro_wallet WHERE token_id = ?").get(token.id, token.id) as { top: number | null; total: number | null; wallet: number };
+            const top50Pct = k.total && k.total > 0 ? ((k.top ?? 0) / k.total) * 100 : 0;
+            // Ukuran konsentrasi hanya sahih bila wallet tercatat jauh lebih banyak dari 50 — kalau tidak,
+            // "50 tersibuk" = SEMUA wallet dan nilainya otomatis 100% (BUDDY 9 Sep 02:50: baru 21 wallet
+            // tercatat, dijual di +35%, harga lanjut ke +135%). Di bawah ambang → tidak cukup bukti, tahan.
+            if (k.wallet < pb.minWalletKonsentrasi) {
+              if (kvGet(`perputaran_dini_${pos.id}`) === null) {
+                kvSet(`perputaran_dini_${pos.id}`, String(Date.now()));
+                logger.info(`Perputaran tinggi $${token.symbol ?? "?"} tapi baru ${k.wallet} wallet tercatat (< ${pb.minWalletKonsentrasi}) — bukti belum cukup, posisi dipertahankan`);
+              }
+            } else if (top50Pct >= pb.konsentrasiTop50Pct) {
+              alasanRusak.push(`Perputaran bot (${kodePos}): ${txPer100.toFixed(0)} tx ulang per 100 holder/mnt (holder taksiran on-chain ${Math.round(holderEst)}, wajar ±5), volume ${volLiq.toFixed(0)}% likuiditas/mnt (wajar ±5%), 50 wallet tersibuk ${top50Pct.toFixed(0)}% transaksi (kerumunan nyata ±20%) — untung ${naikPct.toFixed(0)}% diamankan, jual semua`);
+            } else if (kvGet(`perputaran_sebar_${pos.id}`) === null) {
+              kvSet(`perputaran_sebar_${pos.id}`, String(Date.now()));
+              logger.info(`Perputaran tinggi $${token.symbol ?? "?"} tapi tersebar (50 wallet tersibuk ${top50Pct.toFixed(0)}% < ${pb.konsentrasiTop50Pct}%) — kerumunan nyata, posisi dipertahankan`);
+            }
+          }
+        }
+      }
+    }
 
     if (alasanRusak.length > 0) {
       // LAST LOOK: umpan harga yang jadi dasar keputusan harus waras menurut sumber independen

@@ -1,5 +1,5 @@
 import { getConfig, saveConfig } from "../config.js";
-import { getPosition, getTokenById, getTokenByAddress, type TokenRow } from "../db/repos.js";
+import { getPosition, getTokenById, getTokenByAddress, listOpenPositions, type TokenRow } from "../db/repos.js";
 import { kvDel, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
 import {
   closeLivePosition,
@@ -442,17 +442,31 @@ export async function rekonsiliasiPosisiLive(lp0: LivePositionRow): Promise<void
     const sisaBaru = saldo === 0n ? 0 : Number((saldo * 10_000n) / beli);
     const bpsTerjual = Math.max(0, lp.sisa_bps - sisaBaru);
     updateLivePositionAfterSell(lp.id, sisaBaru, usdOut, nativeOut);
-    const trId = insertLiveTrade({ livePositionId: lp.id, positionId: lp.position_id, chain, tokenAddress: lp.token_address, symbol: lp.symbol, side: "SELL", bps: bpsTerjual, usd: usdOut, nativeAmount: nativeOut, reason: "PENGAMAN_GMGN", status: "SUKSES" });
+    // SIAPA yang menjual? GMGN mengeksekusi order syarat DARI wallet yang sama, jadi tx.from tidak
+    // membedakan (diverifikasi 9 Sep 2026: semua jual "pengaman" berasal dari wallet dagang sendiri).
+    // Yang membedakan hanya HARGA & PORSI: order TP dipasang di +tpPct dengan porsi tetap (40%, lalu 50%
+    // dari sisa). Penjualan di harga rugi atau porsi di luar tangga itu = penjualan manual user di aplikasi.
+    const beliTr = getDb().prepare("SELECT price_usd FROM live_trades WHERE live_position_id = ? AND side = 'BUY' ORDER BY id LIMIT 1").get(lp.id) as { price_usd: number | null } | undefined;
+    const hargaIsi = tokenKeluar > 0n && harga > 0 ? usdOut / (Number(tokenKeluar) / 1e18) : null;
+    const naikIsiPct = beliTr?.price_usd && hargaIsi ? ((hargaIsi - beliTr.price_usd) / beliTr.price_usd) * 100 : null;
+    let tpPertama = 43;
+    try { const tj = getDb().prepare("SELECT tp_json FROM positions WHERE id = ?").get(lp.position_id ?? -1) as { tp_json: string | null } | undefined;
+      const arr = tj?.tp_json ? (JSON.parse(tj.tp_json) as Array<{ naikPct: number }>) : null;
+      if (arr && arr.length > 0 && arr[0]!.naikPct > 0) tpPertama = arr[0]!.naikPct;
+    } catch { /* pakai 43 */ }
+    const dariGmgn = naikIsiPct !== null && naikIsiPct >= tpPertama * 0.8;
+    const sebab = dariGmgn ? "TP_GMGN" : "JUAL_LUAR_BOT";
+    const trId = insertLiveTrade({ livePositionId: lp.id, positionId: lp.position_id, chain, tokenAddress: lp.token_address, symbol: lp.symbol, side: "SELL", bps: bpsTerjual, usd: usdOut, nativeAmount: nativeOut, reason: sebab, status: "SUKSES" });
     updateLiveTrade(trId, { txHash: hashPertama, tokenAmount: tokenKeluar.toString(), priceUsd: tokenKeluar > 0n && harga > 0 ? usdOut / (Number(tokenKeluar) / 1e18) : null });
     const setelah = getLivePosition(lp.id)!;
     if (sisaBaru === 0) {
       const gasTotal = gasLivePosisi(lp.id);
       const pnl = setelah.usd_out - setelah.usd_in - gasTotal;
-      closeLivePosition(lp.id, pnl, "dijual oleh order pengaman GMGN (server)");
+      closeLivePosition(lp.id, pnl, dariGmgn ? "dijual oleh order TP GMGN (server)" : "terjual di luar bot (kemungkinan penjualan manual di aplikasi)");
       kvSet(`gmgn_pengaman_${lp.id}`, "");
-      notify(`🛡 LIVE #${lp.id} $${lp.symbol ?? "?"}: order pengaman GMGN menjual ${bpsTerjual / 100}% di server → ≈$${usdOut.toFixed(2)} (${nativeOut.toFixed(5)} ${SIMBOL_NATIVE[chain]}). Posisi live selesai: masuk $${setelah.usd_in.toFixed(2)}, keluar $${setelah.usd_out.toFixed(2)}, gas $${gasTotal.toFixed(2)} → PnL ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}.`);
+      notify(`${dariGmgn ? "🛡 order TP GMGN" : "✋ TERJUAL DI LUAR BOT (kemungkinan kamu jual manual)"} — LIVE #${lp.id} $${lp.symbol ?? "?"}: ${bpsTerjual / 100}% di ${naikIsiPct !== null ? (naikIsiPct >= 0 ? "+" : "") + naikIsiPct.toFixed(0) + "%" : "?"} → ≈$${usdOut.toFixed(2)} (${nativeOut.toFixed(5)} ${SIMBOL_NATIVE[chain]}). Posisi live selesai: masuk $${setelah.usd_in.toFixed(2)}, keluar $${setelah.usd_out.toFixed(2)}, gas $${gasTotal.toFixed(2)} → PnL ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}.`);
     } else {
-      notify(`🛡 LIVE #${lp.id} $${lp.symbol ?? "?"}: order pengaman GMGN menjual ${bpsTerjual / 100}% di server → ≈$${usdOut.toFixed(2)}; sisa ${(sisaBaru / 100).toFixed(0)}% masih dijaga.`);
+      notify(`${dariGmgn ? "🛡 order TP GMGN" : "✋ TERJUAL DI LUAR BOT (kemungkinan kamu jual manual)"} — LIVE #${lp.id} $${lp.symbol ?? "?"}: ${bpsTerjual / 100}% di ${naikIsiPct !== null ? (naikIsiPct >= 0 ? "+" : "") + naikIsiPct.toFixed(0) + "%" : "?"} → ≈$${usdOut.toFixed(2)}; sisa ${(sisaBaru / 100).toFixed(0)}% masih dijaga.`);
     }
   } catch (err) {
     logger.warn({ err: String(err), lp: lp.id }, "rekonsiliasi posisi live gagal");
@@ -829,10 +843,27 @@ interface Tunda {
   sampai: number;
 }
 
+/** Varian yang dicerminkan live untuk satu chain (varianChain mengalahkan varian). */
+export function varianLiveUntuk(chain: string): string[] {
+  const t = getConfig().gmgnTrade;
+  return t.varianChain[chain] ?? t.varian;
+}
+/** Modal per posisi: varian mengalahkan chain, chain mengalahkan nilai dasar. */
+export function modalUntuk(chain: string, varian?: string | null): number {
+  const t = getConfig().gmgnTrade;
+  if (varian && t.modalVarianUsd[varian] !== undefined) return t.modalVarianUsd[varian]!;
+  return t.modalChainUsd[chain] ?? t.modalPerPosisiUsd;
+}
+/** Gabungan semua varian live di semua chain (untuk tampilan & pengecualian tutup-semua). */
+export function semuaVarianLive(): string[] {
+  const t = getConfig().gmgnTrade;
+  return [...new Set([...t.varian, ...Object.values(t.varianChain).flat()])];
+}
+
 function alasanTolakCermin(posId: number, token: TokenRow, varian: string | null): string | null {
   const t = getConfig().gmgnTrade;
   if (!liveAktif()) return null; // sunyi: live memang mati/jeda
-  if (!t.varian.includes(varian ?? "PROPOSAL")) return null; // bukan varian live — sunyi
+  if (!varianLiveUntuk(token.chain).includes(varian ?? "PROPOSAL")) return null; // bukan varian live — sunyi
   if (!t.chains.includes(token.chain as never)) return null;
   if (getLivePositionByPaper(posId)) return null; // hanya pengisian pertama
   if (listOpenLivePositions().some((l) => l.token_address.toLowerCase() === token.address.toLowerCase() && l.chain === token.chain)) return null;
@@ -856,6 +887,12 @@ export function cerminBeliPaper(posId: number, alasan: string): void {
       const token = pos ? getTokenById(pos.token_id) : undefined;
       if (!pos || !token) return;
       const varian = kvGet(`varian_posisi_${posId}`);
+      // Varian tunggu (F): beri 10 dtk; bila paper F4 token yang sama ikut terbuka, serahkan ke F4.
+      if (varian && getConfig().gmgnTrade.varianTunggu.includes(varian) && varianLiveUntuk(token.chain).includes(varian) && liveAktif()) {
+        await new Promise((r) => setTimeout(r, 10_000));
+        const adaF4 = listOpenPositions().some((p) => p.id !== posId && p.token_id === token.id && /^F4/.test(kvGet(`varian_posisi_${p.id}`) ?? ""));
+        if (adaF4) { logger.info(`cermin live ${varian} #${posId} $${token.symbol ?? "?"}: paper F4 token yang sama terbuka → F4 yang dicerminkan`); return; }
+      }
       const tolak = alasanTolakCermin(posId, token, varian);
       if (tolak === null) return;
       const t = getConfig().gmgnTrade;
@@ -864,11 +901,11 @@ export function cerminBeliPaper(posId: number, alasan: string): void {
         return;
       }
       if (t.konfirmasi) {
-        const tunda: Tunda = { usd: t.modalPerPosisiUsd, varian, alasan, sampai: Date.now() + 3 * 60_000 };
+        const tunda: Tunda = { usd: modalUntuk(token.chain, varian), varian, alasan, sampai: Date.now() + 3 * 60_000 };
         kvSetJson(`live_tunda_${posId}`, tunda);
         const { sendMessage } = await import("../telegram/bot.js");
         const { InlineKeyboard } = await import("grammy");
-        const kb = new InlineKeyboard().text(`💸 Beli LIVE $${t.modalPerPosisiUsd}`, `live:beli:${posId}`).text("⏭️ Lewati", `live:lewati:${posId}`);
+        const kb = new InlineKeyboard().text(`💸 Beli LIVE $${modalUntuk(token.chain, varian)}`, `live:beli:${posId}`).text("⏭️ Lewati", `live:lewati:${posId}`);
         await sendMessage(
           `❓ LIVE: paper #${posId} $${token.symbol ?? "?"} (${token.chain}, ${varian ?? "proposal"}) baru dibuka — ${alasan}.\n` +
             `MCAP $${Math.round(token.mcap_usd ?? 0).toLocaleString("en")}, liq $${Math.round(token.liquidity_usd ?? 0).toLocaleString("en")}. Beli live? (3 menit)`,
@@ -878,7 +915,7 @@ export function cerminBeliPaper(posId: number, alasan: string): void {
       }
       let tps: Array<{ naikPct: number; jualPorsi: number }> | undefined;
       try { tps = pos.tp_json ? (JSON.parse(pos.tp_json) as Array<{ naikPct: number; jualPorsi: number }>) : undefined; } catch { tps = undefined; }
-      await beliLive({ posId, chain: token.chain as Chain, address: token.address, symbol: token.symbol, usd: t.modalPerPosisiUsd, varian, alasan, slPct: pos.sl_pct, tps });
+      await beliLive({ posId, chain: token.chain as Chain, address: token.address, symbol: token.symbol, usd: modalUntuk(token.chain, varian), varian, alasan, slPct: pos.sl_pct, tps });
     } catch (err) {
       logger.warn({ err: String(err), posId }, "cermin beli live gagal");
     }
@@ -962,7 +999,8 @@ export async function tesBeliLive(chain: Chain, address: string, usd: number): P
   const s = siapTrade();
   if (!s.siap) return "Belum siap:\n• " + s.alasan.join("\n• ");
   const t = getConfig().gmgnTrade;
-  if (usd > t.modalPerPosisiUsd * 2) return `Uji maksimal 2× modal per posisi ($${t.modalPerPosisiUsd * 2}).`;
+  const maksUji = modalUntuk(chain) * 2;
+  if (usd > maksUji) return `Uji maksimal 2× modal per posisi ($${maksUji}).`;
   const lp = await serial(`tes:${address}`, () => beliLive({ posId: null, chain, address, symbol: simbolDariDb(chain, address), usd, varian: "TES", alasan: "uji manual" }));
   return lp ? `Uji beli live #${lp.id} selesai. Jual dengan /live_jual ${lp.id} 100` : "Uji beli gagal (lihat pesan di atas).";
 }
@@ -975,7 +1013,7 @@ export async function cekLive(address: string | null): Promise<string> {
   baris.push(`🔧 LIVE ${t.aktif ? "AKTIF" : "mati"}${Date.now() < jedaSampai() ? ` (jeda sampai ${formatJakarta(jedaSampai())})` : ""}`);
   baris.push(`Kunci API dagang: ${kunciApiTrade() ? "terpasang" : "BELUM"} | kunci tanda tangan: ${kunciPublikPem() ? "ok" : "TIDAK TERBACA"}`);
   baris.push(`Wallet EVM: ${t.walletEvm ? ringkasAlamat(t.walletEvm) : "-"} | Solana: ${t.walletSolana ? ringkasAlamat(t.walletSolana) : "-"}`);
-  baris.push(`Varian: ${t.varian.join(", ")} | Chain: ${t.chains.join(", ")} | $${t.modalPerPosisiUsd}/posisi, maks ${t.maksPosisiLive}, ${t.maksBeliPerJam}/jam, rugi harian ≤ $${t.maksRugiHarianUsd}${t.konfirmasi ? ", konfirmasi tombol" : ", otomatis"}`);
+  baris.push(`Varian: ${t.chains.map((c) => `${c}=${varianLiveUntuk(c).join("/")}`).join(", ")} | ${t.chains.map((c) => `${c} $${modalUntuk(c)}`).join(", ")}/posisi${Object.keys(t.modalVarianUsd).length ? ` (varian: ${Object.entries(t.modalVarianUsd).map(([v, u]) => `${v} $${u}`).join(", ")})` : ""}, maks ${t.maksPosisiLive}, ${t.maksBeliPerJam}/jam, rugi harian ≤ $${t.maksRugiHarianUsd}${t.konfirmasi ? ", konfirmasi tombol" : ", otomatis"}`);
   if (!s.siap) {
     baris.push("Belum siap:\n• " + s.alasan.join("\n• "));
     return baris.join("\n");
@@ -1016,7 +1054,7 @@ export function statusLiveTeks(): string {
   const baris: string[] = [];
   baris.push(`💸 DAGANG LIVE: ${liveAktif() ? "🟢 AKTIF" : t.aktif ? `⏸️ jeda sampai ${formatJakarta(jedaSampai())} (${kvGet("live_jeda_alasan") ?? ""})` : "🔴 mati"}`);
   baris.push(`🛡 Pengaman server GMGN: ${t.pengamanServer.aktif ? `aktif — TP rencana + trailing setelah +${t.pengamanServer.trailingSetelahPct}% (turun ${t.pengamanServer.trailingDrawdownPct}%)${t.pengamanServer.tanpaSl ? ", TANPA SL (uji)" : ", SL rencana"}` : "mati"}; anti-kejar +${t.antiKejarPct}%`);
-  baris.push(`Varian ${t.varian.join(", ")} @ ${t.chains.join(", ")} | $${t.modalPerPosisiUsd}/posisi, maks ${t.maksPosisiLive} | ${t.konfirmasi ? "konfirmasi tombol" : "otomatis"}`);
+  baris.push(`Varian ${t.chains.map((c) => `${c}=${varianLiveUntuk(c).join("/")}`).join(", ")} | ${t.chains.map((c) => `${c} $${modalUntuk(c)}`).join(", ")}/posisi, maks ${t.maksPosisiLive} | ${t.konfirmasi ? "konfirmasi tombol" : "otomatis"}`);
   baris.push(`Hari ini: ${hari.pnl >= 0 ? "+" : ""}$${hari.pnl.toFixed(2)} (${hari.menang}/${hari.jumlah}) | Total: ${semua.pnl >= 0 ? "+" : ""}$${semua.pnl.toFixed(2)} (${semua.menang}/${semua.jumlah})`);
   if (open.length) {
     baris.push(`Terbuka (${open.length}):`);
