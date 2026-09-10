@@ -1,0 +1,181 @@
+// UJI UNIT RUNNER WATCH — MURNI, TANPA JARINGAN, TANPA DB (10 Sep 2026, rencana cari-runner §5).
+//   npx tsx src2/alat/uji-runner-watch.ts                 → uji sintetis skorMasuk / hard filter / akselerasi / transisi
+//   npx tsx src2/alat/uji-runner-watch.ts --json rw-dump.json  → tambah uji data: token F yang terbukti runner (≥3× dalam 6 jam)
+//        vs yang mati (tidak pernah ≥1,2× dan sempat ≤ 0,5×) HARUS terpisah pada skor maks pra-lari (gagal → exit 1).
+// Keluar dengan kode 1 bila ada uji gagal.
+import { hitungMetrik, OPSI_METRIK_DEFAULT, type BarisMikro, type DeretToken } from "../runner/metrik.js";
+import { aliranBerurut, bobotChain, hardFilterMasuk, hitungSkorMasuk, KONTEKS_KOSONG, persentilDari, rangeHarga, type KonteksMasuk } from "../runner/skorMasuk.js";
+import { hitungAkselerasi, keadaanAwal, lintasanTeks, PARAM_TRANSISI_DEFAULT, tambahRiwayat, transisiState, type Akselerasi, type KeadaanPra, type TitikSkor } from "../runner/akselerasi.js";
+import { bacaDump, replayToken, siapkanToken, type HasilToken } from "./backtest-runner-watch.js";
+import { bobotChain as bobot } from "../runner/skorMasuk.js";
+import { BATAS_STATE_DEFAULT } from "../runner/skor.js";
+
+let gagal = 0, lulus = 0;
+function uji(nama: string, ok: boolean, ket = ""): void {
+  if (ok) { lulus++; console.log(`  ok   ${nama}${ket ? " — " + ket : ""}`); } else { gagal++; console.log(`  GAGAL ${nama}${ket ? " — " + ket : ""}`); }
+}
+
+const T0 = Date.UTC(2026, 8, 10, 0, 0, 0);
+/** Deret sintetis: harga[i] per menit, aliran per menit (beli, jual USD), liq tetap. */
+function deret(harga: number[], beli: number[], jual: number[], liq = 50_000, pembeliUnik = 4, penjualUnik = 2): DeretToken {
+  const mikro: BarisMikro[] = harga.map((h, i) => ({ ts: T0 + i * 60_000, harga: h, liq, holders: 200 + i, beliUsd: beli[i] ?? 0, jualUsd: jual[i] ?? 0, nBeli: 5, nJual: 3, pembeliUnik, pembeliBaru: Math.round(pembeliUnik * 0.6), pembeliUlang: pembeliUnik - Math.round(pembeliUnik * 0.6), penjualUnik, beliMaks: (beli[i] ?? 0) * 0.3, jualMaks: (jual[i] ?? 0) * 0.5 }));
+  return { mikro, snap: [], holder: [] };
+}
+function konteksDari(d: DeretToken, ts: number, ubah: Partial<KonteksMasuk> = {}): KonteksMasuk {
+  const k = KONTEKS_KOSONG(ts, "robinhood");
+  k.umurMenit = 120; k.mcap = 300_000;
+  k.keamanan = { adaData: true, honeypot: false, pajakBeliPct: 1, pajakJualPct: 1, top10Pct: 20, bundlerPct: 5, devPct: 2, sniperPct: 10, freshPct: 20, lpLockedPct: 95 };
+  k.aliran = aliranBerurut(d, ts); k.range30Pct = rangeHarga(d, ts, 30);
+  k.liq24 = { maks24j: 50_000, liqMasukWatch: 50_000 };
+  k.memori = { adaData: true, adaProfil: false, pembeliTierA: 0, pembeliTierB: 0, pembeliTierX: 0, callerHitRateMaks: null, nCaller: 0, tokenPernahLari: false, nLari: 0 };
+  return { ...k, ...ubah };
+}
+
+console.log("1) Entry Score sintetis");
+{
+  // ABSORPSI: net sell besar (~8% liq per 5 mnt) tetapi harga hanya turun 2% → flow tinggi
+  const n = 40;
+  const hargaA = Array.from({ length: n }, (_, i) => 100 * (1 - 0.02 * (i / n)));
+  const jualA = Array.from({ length: n }, () => 800), beliA = Array.from({ length: n }, () => 100);
+  const dA = deret(hargaA, beliA, jualA);
+  const tsA = T0 + (n - 1) * 60_000;
+  const mA = hitungMetrik(dA, tsA, OPSI_METRIK_DEFAULT);
+  const hA = hitungSkorMasuk(mA, konteksDari(dA, tsA), "robinhood");
+  // DUMP: net sell sama tetapi harga jatuh 2× mekanis (−40% dalam 15 mnt)
+  const hargaB = Array.from({ length: n }, (_, i) => 100 * (1 - 0.6 * (i / n)));
+  const dB = deret(hargaB, beliA, jualA);
+  const hB = hitungSkorMasuk(hitungMetrik(dB, tsA, OPSI_METRIK_DEFAULT), konteksDari(dB, tsA), "robinhood");
+  uji("absorpsi > dump pada komponen flow", hA.komponen.flow.nilai > hB.komponen.flow.nilai + 3, `flow ${hA.komponen.flow.nilai.toFixed(1)} vs ${hB.komponen.flow.nilai.toFixed(1)} (rasio absorpsi 15m ${mA.j15.rasioAbsorpsi?.toFixed(2)} vs ${hitungMetrik(dB, tsA, OPSI_METRIK_DEFAULT).j15.rasioAbsorpsi?.toFixed(2)})`);
+  uji("absorpsi skor total > dump (komponen lain sama)", hA.skor > hB.skor + 5, `skor ${hA.skor} vs ${hB.skor}`);
+  uji("komponen tanpa data keluar dari penyebut", !hA.komponen.walletQ.adaData && hA.maksTersedia === 100 - bobotChain("robinhood").walletQ, `maksTersedia ${hA.maksTersedia}`);
+  uji("hard filter lolos pada konteks sehat", hA.hardFilter.lolos, hA.hardFilter.alasan.join("; "));
+  uji("dataCukup dengan 15 baris mikro", hA.dataCukup);
+  // NET BUY NAIK 3 jendela + harga flat → flow & tanda.netBuyNaik
+  const beliC = Array.from({ length: n }, (_, i) => (i < n - 15 ? 100 : i < n - 10 ? 200 : i < n - 5 ? 400 : 800));
+  const hargaC = Array.from({ length: n }, () => 100);
+  const dC = deret(hargaC, beliC, Array.from({ length: n }, () => 100));
+  const hC = hitungSkorMasuk(hitungMetrik(dC, tsA, OPSI_METRIK_DEFAULT), konteksDari(dC, tsA), "robinhood");
+  uji("net buy naik 3 jendela terdeteksi", hC.tanda.netBuyNaik, `net5×3 ${hC.komponen.flow.catatan}`);
+  uji("harga flat terdeteksi (|Δ15| ≤ 5, range 30m ≤ 12)", hC.tanda.flat);
+  // BREAKDOWN → struktur 0
+  const hargaD = [...Array.from({ length: 10 }, () => 100), ...Array.from({ length: 10 }, (_, i) => 100 - 2 * i), ...Array.from({ length: 10 }, (_, i) => 80 + 1.5 * i), ...Array.from({ length: 10 }, (_, i) => 95 - 3 * i)];
+  const dD = deret(hargaD, Array(40).fill(100), Array(40).fill(150));
+  const mD = hitungMetrik(dD, T0 + 39 * 60_000, OPSI_METRIK_DEFAULT);
+  const hD = hitungSkorMasuk(mD, konteksDari(dD, T0 + 39 * 60_000), "robinhood");
+  uji("breakdown → komponen struktur 0", mD.struktur.breakdown && hD.komponen.struktur.nilai === 0, `breakdown ${mD.struktur.breakdown}, swing low ${mD.struktur.swingLowTerakhir?.harga}`);
+  // HARD FILTER
+  const kH = konteksDari(dA, tsA); kH.keamanan = { ...kH.keamanan, honeypot: true, top10Pct: 60, bundlerPct: 45 };
+  const hf = hardFilterMasuk(mA, kH, "robinhood");
+  uji("hard filter menolak honeypot/top10/bundler", !hf.lolos && hf.alasan.length === 3, hf.alasan.join("; "));
+  const kU = konteksDari(dA, tsA); kU.umurMenit = 20;
+  uji("hard filter menolak umur < 30 mnt", !hardFilterMasuk(mA, kU, "robinhood").lolos);
+  const dLiq = deret(hargaA, beliA, jualA, 3_000);
+  uji("hard filter menolak liq < lantai chain", !hardFilterMasuk(hitungMetrik(dLiq, tsA, OPSI_METRIK_DEFAULT), konteksDari(dLiq, tsA), "robinhood").lolos);
+  // bobot per chain
+  uji("bobot BSC liq 25 / holder 20", bobotChain("bsc").liq === 25 && bobotChain("bsc").holder === 20 && Object.values(bobotChain("bsc")).reduce((a, b) => a + b, 0) === 100);
+  uji("bobot Solana & Robinhood berjumlah 100", Object.values(bobotChain("solana")).reduce((a, b) => a + b, 0) === 100 && Object.values(bobotChain("robinhood")).reduce((a, b) => a + b, 0) === 100);
+  const pb = { p10: 1, p25: 2, p50: 5, p75: 10, p90: 20, n: 5000 };
+  uji("persentil baseline interpolasi", Math.round(persentilDari(pb, 5)) === 50 && Math.round(persentilDari(pb, 7.5)) === 63 && persentilDari(pb, 100) === 100 && persentilDari(pb, 0) <= 10);
+}
+
+console.log("2) Akselerasi (PDF: 42 → 47 → 51 → 58 → 64 → 72 → 81)");
+{
+  const p = { akselD15: 12, akselNaikBerturut: 4, batasSetup: 55, halusMenit: 3 };
+  const deretPdf = [42, 47, 51, 58, 64, 72, 81];
+  let riwayat: TitikSkor[] = [];
+  let a: Akselerasi | null = null;
+  // satu titik tiap 2,5 menit → 15 menit
+  deretPdf.forEach((s, i) => { riwayat = tambahRiwayat(riwayat, { ts: T0 + i * 150_000, skor: s }); a = hitungAkselerasi(riwayat, T0 + i * 150_000, p); });
+  const ak = a as unknown as Akselerasi;
+  uji("d15 ≥ 12 & naik berturut ≥ 4 → rezim berubah", ak.rezimBerubah, `d15 ${ak.d15}, naik ${ak.naikBerturut}, halus ${ak.skorHalus}, lintasan ${lintasanTeks(ak)}`);
+  let rw: TitikSkor[] = []; let b: Akselerasi | null = null;
+  for (let i = 0; i < 16; i++) { rw = tambahRiwayat(rw, { ts: T0 + i * 60_000, skor: 60 + (i % 2) }); b = hitungAkselerasi(rw, T0 + i * 60_000, p); }
+  const bk = b as unknown as Akselerasi;
+  uji("skor datar → tidak ada rezim berubah", !bk.rezimBerubah && Math.abs(bk.d15 ?? 99) < 3, `d15 ${bk.d15}, naik ${bk.naikBerturut}`);
+  uji("riwayat dibatasi 30 titik & menit sama mengganti", (() => { let r: TitikSkor[] = []; for (let i = 0; i < 50; i++) r = tambahRiwayat(r, { ts: T0 + i * 60_000, skor: i }); r = tambahRiwayat(r, { ts: T0 + 49 * 60_000 + 10_000, skor: 99 }); return r.length === 30 && r[r.length - 1]!.skor === 99; })());
+}
+
+console.log("3) Transisi state");
+{
+  const p = PARAM_TRANSISI_DEFAULT;
+  const n = 30;
+  const hargaA = Array.from({ length: n }, () => 100);
+  const dA = deret(hargaA, Array(n).fill(300), Array(n).fill(100));
+  const tsA = T0 + (n - 1) * 60_000;
+  const mA = hitungMetrik(dA, tsA, OPSI_METRIK_DEFAULT);
+  const hasilOk = hitungSkorMasuk(mA, konteksDari(dA, tsA), "robinhood");
+  const aksel = (d15: number, naik: number, skor: number): Akselerasi => ({ skorHalus: skor, d5: d15 / 3, d15, naikBerturut: naik, rezimBerubah: d15 >= 12 && naik >= 4 && skor >= 55, lintasan: [skor - d15, skor - d15 / 2, skor - 2, skor], nTitik: 16 });
+  const masukan = (ts: number, skor: number, d15: number, harga: number, naik = 5) => ({ ts, skor, aksel: aksel(d15, naik, skor), hasil: hasilOk, harga, tier: 1, konfirmasiTier2: 0, liqKini: 50_000, liqMasukWatch: 50_000 });
+  let k: KeadaanPra = keadaanAwal(T0);
+  let t = transisiState(k, masukan(T0, 50, 2, 100), p);
+  uji("WATCH tetap pada skor 50", t.ke === "WATCH" && t.arah === null);
+  t = transisiState(t.keadaan, masukan(T0 + 60_000, 60, 6, 100), p);
+  uji("WATCH → SETUP pada skor ≥ 55, hargaSetup dicatat", t.ke === "SETUP" && t.arah === "naik" && t.keadaan.hargaSetup === 100, t.alasan.join("; "));
+  t = transisiState(t.keadaan, masukan(T0 + 120_000, 70, 3, 105), p);
+  uji("SETUP → KANDIDAT ditahan bila d15 < 5", t.ke === "SETUP", t.alasan.join("; "));
+  t = transisiState(t.keadaan, masukan(T0 + 180_000, 70, 8, 105), p);
+  uji("SETUP → KANDIDAT pada skor ≥ 65 & d15 ≥ 5", t.ke === "KANDIDAT" && t.arah === "naik", t.alasan.join("; "));
+  const t2 = transisiState(t.keadaan, masukan(T0 + 240_000, 78, 8, 200), p);
+  uji("anti-kejar: harga 2× harga SETUP → ENTRY lewat", t2.ke === "KANDIDAT" && t2.entryDitahan?.jenis === "lewat", t2.entryDitahan?.alasan ?? "");
+  const hasilHf = { ...hasilOk, hardFilter: { lolos: false, alasan: ["honeypot"] } };
+  const t3 = transisiState(t.keadaan, { ...masukan(T0 + 240_000, 78, 8, 120), hasil: hasilHf }, p);
+  uji("hard filter gagal saat syarat ENTRY → tolak", t3.ke === "KANDIDAT" && t3.entryDitahan?.jenis === "tolak");
+  t = transisiState(t.keadaan, masukan(T0 + 240_000, 78, 8, 120), p);
+  uji("KANDIDAT → ENTRY pada skor ≥ 75 & harga ≤ 1,5× SETUP", t.ke === "ENTRY" && t.arah === "naik", t.alasan.join("; "));
+  const tAksel = transisiState({ ...t.keadaan, state: "KANDIDAT" }, masukan(T0 + 300_000, 68, 14, 120, 5), p);
+  uji("KANDIDAT → ENTRY jalur akselerasi (≥65 + rezim + flat/HL/reclaim)", tAksel.ke === "ENTRY", `flat ${hasilOk.tanda.flat}, ${tAksel.alasan.join("; ")}`);
+  // histeresis turun: skor 50 selama 10 mnt → SETUP; skor 40 selama 15 mnt → WATCH
+  let kk = t.keadaan; let tsX = T0 + 300_000;
+  for (let i = 0; i <= 10; i++) { tsX += 60_000; kk = transisiState(kk, masukan(tsX, 50, -5, 120), p).keadaan; }
+  uji("ENTRY → SETUP setelah skor < 55 selama 10 mnt", kk.state === "SETUP", `state ${kk.state}`);
+  for (let i = 0; i <= 15; i++) { tsX += 60_000; kk = transisiState(kk, masukan(tsX, 40, -5, 120), p).keadaan; }
+  uji("SETUP → WATCH setelah skor < 45 selama 15 mnt", kk.state === "WATCH");
+  const breakdown = { ...hasilOk, tanda: { ...hasilOk.tanda, breakdown: true } };
+  const tb = transisiState({ ...t.keadaan, state: "KANDIDAT" }, { ...masukan(T0 + 300_000, 70, 5, 120), hasil: breakdown }, p);
+  uji("KANDIDAT → SETUP seketika saat breakdown", tb.ke === "SETUP" && tb.arah === "turun");
+  const td = transisiState(keadaanAwal(T0), masukan(T0 + 25 * 3600e3, 50, 0, 100), p);
+  uji("DROP setelah 24 jam tanpa SETUP", td.ke === "DROP" && td.arah === "drop");
+  const tl = transisiState({ ...t.keadaan, state: "SETUP" }, { ...masukan(T0 + 300_000, 60, 0, 100), liqKini: 20_000 }, p);
+  uji("DROP saat liq < 50% liq saat masuk watch", tl.ke === "DROP");
+  const tier2 = transisiState({ ...t.keadaan, state: "SETUP" }, { ...masukan(T0 + 300_000, 70, 8, 105), tier: 2, konfirmasiTier2: 2 }, p);
+  uji("tier 2 butuh ≥3 konfirmasi untuk KANDIDAT", tier2.ke === "SETUP");
+  void k;
+}
+
+const jsonPath = (() => { const i = process.argv.indexOf("--json"); return i > 0 ? process.argv[i + 1] ?? null : null; })();
+if (jsonPath) {
+  console.log("4) Data server: token F terbukti runner vs mati harus terpisah pada skor maks pra-lari");
+  const dump = bacaDump(jsonPath).filter((t) => t.mikro.length >= 15);
+  const siap = dump.map((t) => siapkanToken(t, OPSI_METRIK_DEFAULT)).filter((t) => t.menit.length >= 15);
+  const cfg = { param: PARAM_TRANSISI_DEFAULT, akselD15: 12, akselNaikBerturut: 4, halusMenit: 3, bobot, baseline: () => null, modal: 20, opsiMetrik: OPSI_METRIK_DEFAULT, cfgSim: { lantaiKerasPct: 50, lantaiTanpaDataPct: 35, lantaiSetelahTp1Pct: -30, lantaiSetelahTp1TanpaDataPct: 12, bufferSwingPct: 3, skorTahan: 65, keluarDistribusiHanyaSaatRugi: true, tp1Pct: 43, tp1Porsi: 0.4, timeStopMenit: 240, minNaikPct: 10, minMenitState: 4, kedalamanSwingPct: 8, minMenitData: 5, halusMenit: 3, batas: { ...BATAS_STATE_DEFAULT }, lihatMundurMenit: 20 } };
+  // (a) skor maks PRA-LARI: untuk runner, hanya menit sebelum menit pertama yang label 6j-nya >= 3x (harga belum lari).
+  //     CATATAN DATA: cakupan mikro dimulai saat posisi F dibuka, dan lari sering dimulai di menit-menit itu juga -> jendela
+  //     pra-lari kebanyakan kosong (dilaporkan, tidak di-assert bila < 10 runner punya >= 5 menit pra-lari).
+  // (b) skor maks dalam 30 MENIT PERTAMA cakupan (sama untuk kedua kelompok, tanpa melihat masa depan cakupan) — di-assert.
+  const potong = (t: (typeof siap)[number], batasTs: number) => { const nn = t.menit.filter((m) => m.ts <= batasTs).length; return { ...t, menit: t.menit.slice(0, nn), maks6j: t.maks6j.slice(0, nn), min6j: t.min6j.slice(0, nn) }; };
+  const skorPra = (t: (typeof siap)[number]): { skor: number; nMenit: number } => {
+    let batas = Infinity;
+    for (let i = 0; i < t.menit.length; i++) if ((t.maks6j[i] ?? 0) >= 3) { batas = t.menit[i]!.ts - 60_000; break; }
+    const sub = potong(t, batas);
+    return { skor: sub.menit.length >= 5 ? replayToken(sub, cfg).skorMaks : 0, nMenit: sub.menit.length };
+  };
+  const skor30 = (t: (typeof siap)[number]): number => replayToken(potong(t, t.menit[0]!.ts + 30 * 60_000), cfg).skorMaks;
+  const runnerPra: number[] = [], matiPra: number[] = [], runner30: number[] = [], mati30: number[] = [];
+  let runnerPraCukup = 0;
+  const hasil: HasilToken[] = siap.map((t) => replayToken(t, cfg));
+  siap.forEach((t, i) => {
+    const h = hasil[i]!;
+    if (h.adaRunner) { const p = skorPra(t); if (p.nMenit >= 5) { runnerPraCukup++; runnerPra.push(p.skor); } runner30.push(skor30(t)); }
+    else if (h.adaRunner === false && t.maks6j.every((v) => v === null || v < 1.2) && t.min6j.some((v) => v !== null && v <= 0.5)) { matiPra.push(h.skorMaks); mati30.push(skor30(t)); }
+  });
+  const med = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)]! : NaN; };
+  const rata = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
+  const auc = (r: number[], m: number[]) => { let w = 0, n = 0; for (const a of r) for (const b of m) { n++; if (a > b) w++; else if (a === b) w += 0.5; } return n ? w / n : NaN; };
+  console.log(`  (a) pra-lari: runner dengan >=5 menit pra-lari ${runnerPraCukup}/${runner30.length} — skor maks rata ${rata(runnerPra).toFixed(1)} median ${med(runnerPra).toFixed(0)} vs mati (n=${matiPra.length}, seluruh cakupan) rata ${rata(matiPra).toFixed(1)} median ${med(matiPra).toFixed(0)}; AUC ${auc(runnerPra, matiPra).toFixed(2)}${runnerPraCukup < 10 ? " (terlalu sedikit — informasi saja; cakupan mikro mulai saat lari)" : ""}`);
+  if (runnerPraCukup >= 10) uji("(a) runner vs mati terpisah pada skor pra-lari (AUC > 0,55)", rata(runnerPra) > rata(matiPra) && auc(runnerPra, matiPra) > 0.55);
+  console.log(`  (b) 30 menit pertama cakupan: runner (n=${runner30.length}) skor maks rata ${rata(runner30).toFixed(1)} median ${med(runner30).toFixed(0)} vs mati (n=${mati30.length}) rata ${rata(mati30).toFixed(1)} median ${med(mati30).toFixed(0)}; AUC ${auc(runner30, mati30).toFixed(2)}`);
+  uji("(b) runner vs mati terpisah pada 30 menit pertama (rata runner > mati, AUC > 0,55)", runner30.length >= 5 && mati30.length >= 5 && rata(runner30) > rata(mati30) && auc(runner30, mati30) > 0.55, `selisih rata ${(rata(runner30) - rata(mati30)).toFixed(1)}`);
+}
+
+console.log(`\n${lulus} lulus, ${gagal} gagal`);
+process.exit(gagal ? 1 : 0);
