@@ -363,8 +363,11 @@ document.querySelectorAll("nav button").forEach((b) => b.onclick = () => pilihHa
 const halAktif = () => document.querySelector("nav button.aktif").dataset.hal;
 
 // ---------- kepala ----------
+let versiUiAwal = null;
 async function muatKepala() {
   const r = await api("ringkasan");
+  // UI di server berubah (deploy baru) → muat ulang halaman supaya tombol/tab baru langsung tampil
+  if (r.versiUi) { if (versiUiAwal === null) versiUiAwal = r.versiUi; else if (r.versiUi !== versiUiAwal) { location.reload(); return r; } }
   const b = $("#modeBadge");
   b.textContent = r.mode; b.className = "lencana " + (r.mode === "AKTIF" ? "aktif" : "bayangan");
   const terakhir = r.corong.siklusTerakhirPada;

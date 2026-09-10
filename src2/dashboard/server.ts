@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import crypto from "node:crypto";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getConfig } from "../config.js";
@@ -292,6 +293,9 @@ export async function buatApp() {
   }
   await app.register(fastifyStatic, { root: path.join(__dirname, "public"), prefix: "/" });
 
+  // Versi UI = mtime index.html saat bot mulai; klien memuat ulang otomatis bila berubah (10 Sep 2026: user tidak melihat tombol baru karena tab lama).
+  let versiUi = 0;
+  try { versiUi = Math.round(fs.statSync(path.join(__dirname, "public", "index.html")).mtimeMs); } catch { /* abaikan */ }
   app.get("/api/v2/ringkasan", async () => {
     const cfg = getConfig();
     const corong = ringkasanCorong(6);
@@ -307,6 +311,7 @@ export async function buatApp() {
       siklusTerakhir: siklus,
       portofolio: getSummary(),
       posisiTerbuka: listOpenPositions().length,
+      versiUi,
     };
   });
 
