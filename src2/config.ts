@@ -829,7 +829,7 @@ export const ConfigSchema = z.object({
     skorMasuk: z.number().min(0).max(100).default(65),
     timeStopJam: z.number().min(1).default(72),
     maksPosisi: z.number().int().min(1).default(3),
-    maksTokenPerTick: z.number().int().min(10).default(400), // batas prasaring SQL per tick (urut vol1h)
+    maksTokenPerTick: z.number().int().min(10).default(1500), // batas prasaring SQL per tick (urut vol1h); 400 melewatkan token sepi (tinjauan 10 Sep)
   }).default({
     aktif: false, pindai: false, intervalMenit: 15, chains: ["robinhood", "bsc", "solana"], umurMinHari: 3, rasioAthMin: 4,
     mcapMinUsd: 200_000, liqMinUsd: 20_000, holderMinRasio: 0.5, sentuhanMin: 2, toleransiZonaPct: 10, hariSejakAthMin: 1,

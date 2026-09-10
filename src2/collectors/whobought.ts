@@ -262,7 +262,7 @@ export async function whoboughtTick(opts: { paksa?: boolean; jendelaMenit?: numb
     } catch (err) {
       const pesan = String(err);
       // Route JSON hilang/berubah → cadangan halaman (hanya berarti untuk solana; chain lain akan kosong)
-      if (/HTTP 4\d\d/.test(pesan)) {
+      if (/HTTP 4(?!29|03)\d\d/.test(pesan)) {  // 429/403 = dibatasi/diblokir, jangan malah menambah permintaan halaman
         try {
           const baris = await ambilTapeHalaman({ chainBot: chain, sumber: cfg.sumber, minUsd: cfg.minUsd });
           hasil[chain] = { cara: "halaman", diambil: baris.length, baru: simpanWbTape(baris), gagal: `api: ${pesan.slice(0, 100)}` };
