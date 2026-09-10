@@ -939,7 +939,7 @@ export function cerminBeliPaper(posId: number, alasan: string): void {
       // Varian tunggu (F): beri 10 dtk; bila paper F4 token yang sama ikut terbuka, serahkan ke F4.
       if (varian && getConfig().gmgnTrade.varianTunggu.includes(varian) && varianLiveUntuk(token.chain).includes(varian) && liveAktif()) {
         await new Promise((r) => setTimeout(r, 10_000));
-        const adaF4 = listOpenPositions().some((p) => p.id !== posId && p.token_id === token.id && /^F4/.test(kvGet(`varian_posisi_${p.id}`) ?? ""));
+        const adaF4 = listOpenPositions().some((p) => p.id !== posId && p.token_id === token.id && /^F4(?!R)/.test(kvGet(`varian_posisi_${p.id}`) ?? ""));
         if (adaF4) { logger.info(`cermin live ${varian} #${posId} $${token.symbol ?? "?"}: paper F4 token yang sama terbuka → F4 yang dicerminkan`); return; }
       }
       const tolak = alasanTolakCermin(posId, token, varian);

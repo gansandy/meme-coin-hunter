@@ -86,7 +86,7 @@ function hasilVarian(sejak: number): { ditutup: BarisVarian[]; terbuka: Array<{ 
      FROM positions p
      LEFT JOIN kv ON kv.key = 'varian_posisi_' || p.id
      JOIN tokens t ON t.id = p.token_id
-     WHERE p.status != 'OPEN' AND p.opened_at >= ? AND (p.invested_usd > 0 OR p.status = 'RUG')
+     WHERE p.status != 'OPEN' AND p.status != 'CANCELLED' AND p.opened_at >= ? AND (p.invested_usd > 0 OR p.status = 'RUG')
      GROUP BY varian, t.chain ORDER BY varian, t.chain`,
   ).all(sejak) as BarisVarian[];
   const terbuka = db.prepare(

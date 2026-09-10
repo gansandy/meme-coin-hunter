@@ -98,7 +98,7 @@ console.log(`  AKAN DIHAPUS: ${kepHapus.toLocaleString("id")} baris ≈ ${mb(kep
 const snapTotal = jumlah("SELECT COUNT(*) n FROM token_snapshots");
 const snapTua = jumlah("SELECT COUNT(*) n FROM token_snapshots WHERE ts < ?", batasSnapshot);
 const snapSisa = jumlah(
-  "SELECT COUNT(*) n FROM (SELECT 1 FROM token_snapshots WHERE ts < ? GROUP BY token_id, ts / ?)",
+  "SELECT COUNT(*) n FROM (SELECT 1 FROM token_snapshots WHERE ts < ? GROUP BY token_id, CAST(ts / ? AS INTEGER))",
   batasSnapshot,
   JAM,
 );
@@ -159,7 +159,7 @@ hapusBatch(
 // tabel temp, lalu hapus sisanya yang lebih tua dari batas.
 db.prepare("CREATE TEMP TABLE IF NOT EXISTS simpan_snap (id INTEGER PRIMARY KEY)").run();
 db.prepare("DELETE FROM simpan_snap").run();
-db.prepare("INSERT INTO simpan_snap SELECT MIN(id) FROM token_snapshots WHERE ts < ? GROUP BY token_id, ts / ?").run(batasSnapshot, JAM);
+db.prepare("INSERT INTO simpan_snap SELECT MIN(id) FROM token_snapshots WHERE ts < ? GROUP BY token_id, CAST(ts / ? AS INTEGER)").run(batasSnapshot, JAM);
 hapusBatch(
   "token_snapshots",
   `DELETE FROM token_snapshots WHERE id IN (SELECT id FROM token_snapshots WHERE ts < ? AND id NOT IN (SELECT id FROM simpan_snap) LIMIT ${BATCH})`,

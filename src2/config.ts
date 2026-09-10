@@ -765,6 +765,7 @@ export const ConfigSchema = z.object({
   }).default({
     aktif: false, chats: [], model: "nvidia/nemotron-3-super-120b-a12b", modelCadangan: "nvidia/nemotron-3.5-lightning-30b-a3b", maksPesanPerBatch: 40,
     maksBatchPerTick: 2, intervalMenit: 5, mundurJamAwal: 6, ambangLari: 2, timeoutDetik: 150, matiPikir: true,
+  }),
   // SUMBER CHINA (10 Sep 2026, riset docs/SUMBER-CHINA.md): kolektor PASIF — leaderboard & feed event fomo.family
   // dari 985monitor.xyz (cermin publik feed 听风) + daftar trader beralamat dari rhtrenches.com (Robinhood) →
   // tabel sumber_china. Hanya GET publik tanpa login, tanpa RPC; tidak memicu posisi. Mati default.
