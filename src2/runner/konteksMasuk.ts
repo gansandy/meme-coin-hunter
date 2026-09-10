@@ -7,6 +7,7 @@ import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import type { TokenRow } from "../db/repos.js";
 import { walletFomoTerpercaya } from "../db/fomoWallet.js";
 import { kualitasWalletToken } from "../belajar/walletKonfirmasi.js";
+import { alasanScamTransferIn, ringkasDariGmgnJson } from "../keputusan/scamTransferIn.js";
 import { sumberThesisTerbaru } from "../belajar/thesisKol.js";
 import { deretHarga, type BarisSnap, type DeretToken, type MetrikRunner } from "./metrik.js";
 import { aliranBerurut, EARLY_KOSONG, KONTEKS_KOSONG, pernahLariDariSnap, rangeHarga, type GmgnHistTitik, type KeamananMasuk, type KonteksMasuk } from "./skorMasuk.js";
@@ -39,6 +40,7 @@ export function keamananDari(sec: Record<string, unknown> | null, gmgn: Record<s
     sniperPct: pctDariRasio(gmgn?.sniperRate),
     freshPct: pctDariRasio(gmgn?.freshWalletRate),
     lpLockedPct: num(sec?.lpLockedPct) ?? (gmgn ? (pctDariRasio(gmgn.lockPercent) ?? 0) + (pctDariRasio(gmgn.burnRatio) ?? 0) : null),
+    scamTransferIn: alasanScamTransferIn(ringkasDariGmgnJson(gmgn)),
   };
   k.adaData = k.honeypot !== null || k.top10Pct !== null || k.bundlerPct !== null || k.devPct !== null;
   return k;

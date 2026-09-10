@@ -287,14 +287,16 @@ function sumberUji(): SumberCek {
       const a = teksLama.split("\n"), b = teksRef.split("\n");
       for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) { console.log(`  beda baris ${i + 1}:\n    baru: ${a[i]}\n    ref : ${b[i]}`); }
     }
-    cek(teksLama === teksRef, `teks lama identik dengan referensi verbatim (${teksRef.split("\n").length} baris, ${teksRef.length} karakter)`);
+    // baris "holder beli sungguhan (bukan transfer-in)" ditambahkan 10 Sep 2026 malam (aturan scam transfer-in user) — dikecualikan dari pembanding verbatim
+    const teksLamaTanpaTxIn = teksLama.split("\n").filter((l) => !l.includes("holder beli sungguhan")).join("\n");
+    cek(teksLamaTanpaTxIn === teksRef, `teks lama identik dengan referensi verbatim (${teksRef.split("\n").length} baris, ${teksRef.length} karakter)`);
     const teksBaru = formatTeksCek(o);
     const ekor = teksBaru.slice(teksLama.length).split("\n");
     cek(teksBaru.startsWith(teksLama + "\n\n👛 Wallet: ") && ekor.length === 6 && ekor[2]!.startsWith("👛 Wallet: ") && ekor[3]!.startsWith("💭 Thesis: ") && ekor[4]!.startsWith("🏃 Runner: ") && ekor[5] === `http://162.243.55.229:8787/#cek=bsc:${CA_UJI}`, `teks baru = lama + 3 baris (👛/💭/🏃) + tautan #cek — ekor: ${ekor.slice(2).map((x) => x.slice(0, 60)).join(" | ")}`);
     // isi objek: bagian yang dipakai index.html
     cek(o.trader.nOrang === 4 && o.trader.nPegang === 3 && o.trader.nInti === 1 && o.trader.nFomo === 2 && o.trader.nSmart === 2 && o.trader.daftar.length === 3, `objek trader: ${o.trader.nOrang} orang, ${o.trader.nPegang} pegang, inti ${o.trader.nInti}, fomo ${o.trader.nFomo}, smart ${o.trader.nSmart}, daftar ${o.trader.daftar.length}`);
     cek(o.distribusi.holdersTop.length === 3 && o.distribusi.holdersTop[0]!.buruk.includes("sniper") && o.distribusi.holdersTop.some((h) => h.buruk.includes("fresh_wallet")), `holdersTop ${o.distribusi.holdersTop.length} baris, tag buruk: ${o.distribusi.holdersTop.map((h) => h.buruk.join("/") || "-").join(", ")}`);
-    cek(o.saringanF4.cek.length === 8 && o.saringanF4.cek.every((c) => ["LOLOS", "TOLAK", "TIDAK_TAHU"].includes(c.hasil)), `saringan F4: ${o.saringanF4.cek.length} cek, verdict ${o.verdict.f4}`);
+    cek(o.saringanF4.cek.length === 9 && o.saringanF4.cek.every((c) => ["LOLOS", "TOLAK", "TIDAK_TAHU"].includes(c.hasil)), `saringan F4: ${o.saringanF4.cek.length} cek, verdict ${o.verdict.f4}`);
     cek(o.alert.n === 2 && o.alert.nBeliInti === 1 && o.alert.daftar[0]!.kiniPct !== null, `alert: ${o.alert.n} (${o.alert.nBeliInti} inti), kini ${o.alert.daftar[0]!.kiniPct?.toFixed(0)}%`);
     cek(o.wallet !== null && "skor" in o.wallet && o.thesis.jumlahCaller === 2 && o.runner.ada === false && o.pantau.dipantau === true && o.tokenId === tokenId, `wallet ${o.wallet ? "ada (skor " + o.wallet.skor + ")" : "null"}, thesis ${o.thesis.jumlahCaller} caller, runner.ada ${o.runner.ada} (${o.runner.ada ? "" : o.runner.alasan}), pantau ${o.pantau.dipantau}`);
     cek(o.tautan.dashboard === `http://162.243.55.229:8787/#cek=bsc:${CA_UJI}` && /gmgn\.ai\/bsc\/token\//.test(o.tautan.gmgn), `tautan: ${o.tautan.dashboard}`);

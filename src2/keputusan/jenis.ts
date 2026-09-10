@@ -62,6 +62,7 @@ export type Bendera =
   | "TOP_HOLDER_RECEH"
   | "HOLDER_FARMING"
   | "HOLDER_DIDEBU_BANYAK"
+  | "SCAM_TRANSFER_IN" // user 10 Sep 2026: mayoritas didebu + KOL hanya dikirimi → pasti scam
   | "SEMUA_NYANGKUT"
   | "EARLY_HOLDER_DUMP_RISK"
   | "BUNDLE_TINGGI"

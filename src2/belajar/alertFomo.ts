@@ -1,5 +1,6 @@
 import { getConfig } from "../config.js";
 import { tpsStandar } from "../dagang/rencanaTp.js";
+import { alasanScamDariGmgnJsonStr } from "../keputusan/scamTransferIn.js";
 import { getDb, kvGet, kvGetJson, kvSet } from "../db/database.js";
 import { getTokenById, listOpenPositions } from "../db/repos.js";
 import type { Chain } from "../collectors/types.js";
@@ -95,7 +96,7 @@ function simpanAlert(a: AlertFomo, teks: string): number {
 //   4 adding, not distributing? tidak ada jual trader ini pada token ini 24 jam; beli ke-2+ = menambah
 //   5 other quality wallets confirming? ≥1 trader terpantau lain beli token yang sama dalam 2 jam
 //   6 market structure agrees? beli 1 jam ≥ jual 1 jam dan likuiditas tidak turun >20% dalam 1 jam
-export interface Perilaku { skor: number; early: boolean; ukuran: boolean; likuiditas: boolean; menambah: boolean; distribusi: boolean; konfirmasi: number; struktur: boolean; tier: string | null; catatan: string[] }
+export interface Perilaku { skor: number; early: boolean; ukuran: boolean; likuiditas: boolean; menambah: boolean; distribusi: boolean; scam: string | null; konfirmasi: number; struktur: boolean; tier: string | null; catatan: string[] }
 
 function cekPerilaku(a: AlertFomo, token: { id: number; chain: string; liquidity_usd: number | null; buys1h: number | null; sells1h: number | null } | undefined): Perilaku {
   const db = getDb();
@@ -115,7 +116,10 @@ function cekPerilaku(a: AlertFomo, token: { id: number; chain: string; liquidity
   const riwayat = db.prepare("SELECT arah, COUNT(*) n FROM kol_alert WHERE handle = ? AND ca = ? AND pada > ? GROUP BY arah").all(a.handle, a.ca, now - 24 * 3600e3) as Array<{ arah: string; n: number }>;
   const beliSebelum = (riwayat.find((r) => r.arah === "beli")?.n ?? 1) - 1; // termasuk alert ini
   const jualSebelum = riwayat.find((r) => r.arah === "jual")?.n ?? 0;
-  const distribusi = jualSebelum > 0;
+  // SCAM TRANSFER-IN (user 10 Sep 2026): dibaca dari ringkasan top trader di gmgn_json (bila fakta pernah dirakit); ikut menolak F4/F5
+  const scam = token ? alasanScamDariGmgnJsonStr((db.prepare("SELECT gmgn_json FROM tokens WHERE id = ?").get(token.id) as { gmgn_json: string | null } | undefined)?.gmgn_json) : null;
+  if (scam) catatan.push(scam);
+  const distribusi = jualSebelum > 0 || !!scam;
   const menambah = beliSebelum >= 1 && !distribusi;
   catatan.push(distribusi ? `DISTRIBUSI: sudah jual ${jualSebelum}× di token ini` : menambah ? `menambah (beli ke-${beliSebelum + 1})` : "beli pertama");
   const konfirmasi = (db.prepare("SELECT COUNT(DISTINCT handle) n FROM kol_alert WHERE ca = ? AND arah = 'beli' AND handle != ? AND pada > ?").get(a.ca, a.handle, now - 2 * 3600e3) as { n: number }).n;
@@ -129,7 +133,7 @@ function cekPerilaku(a: AlertFomo, token: { id: number; chain: string; liquidity
     catatan.push(`struktur: beli/jual 1j ${b}/${s}${liqTurun ? ", likuiditas turun >20%" : ""}`);
   }
   const skor = (early ? 1 : 0) + (ukuran ? 1 : 0) + (likuiditas ? 1 : 0) + (!distribusi ? 1 : 0) + (konfirmasi > 0 ? 1 : 0) + (struktur ? 1 : 0);
-  return { skor, early, ukuran, likuiditas, menambah, distribusi, konfirmasi, struktur, tier, catatan };
+  return { skor, early, ukuran, likuiditas, menambah, distribusi, scam, konfirmasi, struktur, tier, catatan };
 }
 
 const usd = (n: number | null) => (n === null ? "?" : "$" + Math.round(n).toLocaleString("en"));
@@ -287,7 +291,7 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
   // trader belum pernah jual token ini, belum terlambat (< 2,5× sejak beli pertama), turnover 24 jam
   // < 40× likuiditas (konsisten dengan thesis stop), likuiditas ≥ $10k.
   const turnoverF4 = token && (token.liquidity_usd ?? 0) > 0 ? (token.vol24h_usd ?? 0) / (token.liquidity_usd ?? 1) : 0;
-  const alasanTolakF4 = !token ? "" : perilaku.distribusi ? "trader sudah jual di token ini" : (a.kelipatan ?? 1) >= 2.5 ? `terlambat ${a.kelipatan}× sejak beli pertama` : turnoverF4 >= 40 ? `turnover ${turnoverF4.toFixed(0)}× likuiditas` : (token.liquidity_usd ?? 0) < 10_000 ? `likuiditas $${Math.round(token.liquidity_usd ?? 0)} < $10k` : "";
+  const alasanTolakF4 = !token ? "" : perilaku.distribusi ? (perilaku.scam ?? "trader sudah jual di token ini") : (a.kelipatan ?? 1) >= 2.5 ? `terlambat ${a.kelipatan}× sejak beli pertama` : turnoverF4 >= 40 ? `turnover ${turnoverF4.toFixed(0)}× likuiditas` : (token.liquidity_usd ?? 0) < 10_000 ? `likuiditas $${Math.round(token.liquidity_usd ?? 0)} < $10k` : "";
   if (token && u.aktif && u.alertFomoTrailing && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= u.alertFomoMcapMaksUsd && (a.umurMenit ?? Infinity) <= u.alertFomoUmurMaksJam * 60 && alasanTolakF4) {
     // KARTU "F4 LEWAT" DIKIRIM ULANG (10 Sep 2026; Hound 8 Sep 20:20 ditolak diam-diam karena kv penanda sudah ada
     // dari alert sebelumnya): kv uji_F4_tolak_<token> = waktu penolakan terakhir; kartu dikirim lagi bila > 6 jam.
@@ -372,7 +376,7 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
     const kodeF5 = `F5${sufiksTrader}`;
     const turnoverF5 = (token.liquidity_usd ?? 0) > 0 ? (token.vol24h_usd ?? 0) / (token.liquidity_usd ?? 1) : 0;
     let launchpadBsc: string | null | undefined; try { launchpadBsc = (JSON.parse(token.gmgn_json ?? "null") as { launchpad?: string | null } | null)?.launchpad; } catch { launchpadBsc = undefined; }
-    const alasanTolakF5 = (launchpadBsc === "" || launchpadBsc === null) && (token.liquidity_usd ?? 0) < cfg.gmgnTrade.bscLiqMinNonLaunchpadUsd ? "bukan token launchpad (four.meme/flap), likuiditas kecil" : perilaku.distribusi ? "trader sudah jual di token ini" : (a.kelipatan ?? 1) >= 2.5 ? `terlambat ${a.kelipatan}× sejak beli pertama` : turnoverF5 >= 40 ? `turnover ${turnoverF5.toFixed(0)}× likuiditas` : (token.liquidity_usd ?? 0) < 10_000 ? `likuiditas $${Math.round(token.liquidity_usd ?? 0)} < $10k` : "";
+    const alasanTolakF5 = (launchpadBsc === "" || launchpadBsc === null) && (token.liquidity_usd ?? 0) < cfg.gmgnTrade.bscLiqMinNonLaunchpadUsd ? "bukan token launchpad (four.meme/flap), likuiditas kecil" : perilaku.distribusi ? (perilaku.scam ?? "trader sudah jual di token ini") : (a.kelipatan ?? 1) >= 2.5 ? `terlambat ${a.kelipatan}× sejak beli pertama` : turnoverF5 >= 40 ? `turnover ${turnoverF5.toFixed(0)}× likuiditas` : (token.liquidity_usd ?? 0) < 10_000 ? `likuiditas $${Math.round(token.liquidity_usd ?? 0)} < $10k` : "";
     const kunci = `uji_${kodeF5}_${token.id}`;
     // Varian FF jalur alert untuk BSC (token matang lewat F5, bukan F4) — trader inti saja, tidak ditunggu
     if (!alasanTolakF5 && !sufiksTrader) void bukaPosisiFF(token, "alert", a.handle).catch((err) => logger.warn({ err: String(err) }, "FF via alert BSC gagal"));

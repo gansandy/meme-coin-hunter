@@ -2,6 +2,7 @@ import { syaratJalurC } from "../jalurC.js";
 import type { TokenFakta } from "../../fakta/fakta.js";
 import { angka, pct, type Konteks } from "../konteks.js";
 import { lolos, tahan, tidakTahu, tolak, type Bendera, type HasilGerbang } from "../jenis.js";
+import { alasanScamTransferIn, ringkasDariGmgnJson, ringkasTransferIn } from "../scamTransferIn.js";
 
 // GERBANG 4 — DISTRIBUSI (siapa yang memegang, dan bagaimana mereka masuk)
 //
@@ -224,6 +225,9 @@ export function nilaiKualitasHolder(f: TokenFakta, k: Konteks): NilaiHolder {
     bukti.traderProfitPct = Math.round(rProfit * 100);
     if (rDebu >= 0.5) { bendera.push("HOLDER_DIDEBU_BANYAK"); skor -= 20; }
     else if (rDebu >= 0.25) { bendera.push("HOLDER_DIDEBU_BANYAK"); skor -= 10; }
+    // SCAM TRANSFER-IN (user 10 Sep 2026): mayoritas didebu DAN KOL/smart money hanya dikirimi, tak satu pun membeli → pasti scam, TOLAK
+    const scamTxIn = alasanScamTransferIn(ringkasDariGmgnJson(f.gmgnJson as Record<string, unknown>) ?? (f.trader ? ringkasTransferIn(f.trader.traders) : null));
+    if (scamTxIn) { bendera.push("SCAM_TRANSFER_IN"); tolakAlasan = scamTxIn; skor -= 40; bukti.scamTransferIn = true; }
     if (rHold >= 0.6 && rProfit >= 0.5) { bendera.push("TRADER_CONVICTION"); skor += 10; }
     else if (rHold < 0.3) { bendera.push("TRADER_KABUR"); skor -= 8; }
     if (rHold >= 0.7 && rProfit <= 0.15) { bendera.push("SEMUA_NYANGKUT"); skor -= 25; }
@@ -260,6 +264,7 @@ export function nilaiKualitasHolder(f: TokenFakta, k: Konteks): NilaiHolder {
   if (jago > 0) parts.push(`⭐ ${jago} wallet jago`);
   if (seringRug > 0) parts.push(`☠️ ${seringRug} wallet sering rug`);
   if (bendera.includes("SEMUA_NYANGKUT")) parts.push("🚩 semua nyangkut");
+  if (bendera.includes("SCAM_TRANSFER_IN")) parts.push("🚩 SCAM transfer-in: KOL hanya dikirimi, tidak ada yang membeli");
   if (bendera.includes("HOLDER_DIDEBU_BANYAK")) parts.push("🚩 banyak pemegang tidak pernah membeli");
   if (hilang.length > 0) parts.push(`(belum ada: ${hilang.join(", ")})`);
 
@@ -269,7 +274,7 @@ export function nilaiKualitasHolder(f: TokenFakta, k: Konteks): NilaiHolder {
   };
 }
 
-const BUKTI_BURUK_TERBUKTI: Bendera[] = ["TOP_HOLDER_RECEH", "HOLDER_FARMING", "BUNDLE_TINGGI", "RAT_WALLET_TINGGI", "HOLDER_TERKONSENTRASI"];
+const BUKTI_BURUK_TERBUKTI: Bendera[] = ["TOP_HOLDER_RECEH", "HOLDER_FARMING", "BUNDLE_TINGGI", "RAT_WALLET_TINGGI", "HOLDER_TERKONSENTRASI", "SCAM_TRANSFER_IN"];
 
 export function gerbangDistribusi(f: TokenFakta, k: Konteks): HasilGerbang {
   const n = nilaiKualitasHolder(f, k);

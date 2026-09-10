@@ -36,6 +36,8 @@ import { bacaForensikHood, keamananHoodToken } from "../belajar/hoodIntel.js";
 import { logger } from "../util/logger.js";
 import { isHostBanned } from "../util/http.js";
 import { pct } from "../keputusan/konteks.js";
+import { ringkasTransferIn } from "../keputusan/scamTransferIn.js";
+import { walletFomoTerpercaya } from "../db/fomoWallet.js";
 
 // ============================================================================
 // PERAKIT FAKTA
@@ -246,6 +248,15 @@ export async function rakitFakta(tokenId: number, jalur: "PENUH" | "HEMAT", opsi
       ]);
 
     gmgn = tokenInfo;
+    // SCAM TRANSFER-IN (user 10 Sep 2026): ringkasan KOL didebu vs beli disimpan ke gmgn_json agar gerbang distribusi,
+    // hard filter runner, dan saringan F4 bisa membacanya tanpa memanggil GMGN lagi. KOL = tag GMGN atau wallet fomo terverifikasi.
+    const txIn = topTraders?.dataAda
+      ? (() => {
+          const kolSet = new Set<string>(); const handleKe = new Map<string, string>();
+          try { for (const w of walletFomoTerpercaya(chain, 1)) { const a = w.wallet.toLowerCase(); kolSet.add(a); handleKe.set(a, w.handle); } } catch { /* tabel belum ada */ }
+          return ringkasTransferIn(topTraders.traders.filter((t) => t.address).map((t) => ({ address: t.address, didebu: t.didebu, buyTx: t.buyTx, tags: t.tags, kol: kolSet.has(t.address.toLowerCase()), handle: handleKe.get(t.address.toLowerCase()) ?? null })));
+        })()
+      : null;
     if (!gmgn) hilang.push("gmgn.token_info");
 
     // Gabungkan keamanan: sumber utama diisi dari sumber lain untuk field yang null.
@@ -335,6 +346,10 @@ export async function rakitFakta(tokenId: number, jalur: "PENUH" | "HEMAT", opsi
               traderHoldCount: topTraders.jumlahMasihHold,
               traderTotal: topTraders.traders.length,
               traderDidebuCount: topTraders.jumlahDidebu,
+              traderKolCount: txIn?.nKol ?? 0,
+              traderKolDidebuCount: txIn?.nKolDidebu ?? 0,
+              traderKolBeliCount: txIn?.nKolBeli ?? 0,
+              traderKolDidebuWallets: txIn?.kolDidebu ?? [],
             }
           : {}),
       };

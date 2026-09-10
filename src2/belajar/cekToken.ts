@@ -18,6 +18,7 @@ import { fetchTokenInfo, fetchSecurityOpen, fetchTopTradersMentah, type GmgnToke
 import type { Chain, SecurityReport } from "../collectors/types.js";
 import { kualitasWalletToken, type KualitasWalletToken } from "./walletKonfirmasi.js";
 import { thesisToken, type ThesisToken } from "./thesisKol.js";
+import { alasanScamTransferIn, ringkasTransferIn } from "../keputusan/scamTransferIn.js";
 import { skorMasukToken } from "./runnerWatch.js";
 import { ringkasKomponenMasuk } from "../runner/skorMasuk.js";
 
@@ -129,7 +130,7 @@ export interface ObjekCek {
   ca: string; chain: Chain; simbol: string; nama: string | null; pada: number; tokenId: number | null;
   pasar: { harga: number | null; mc: number | null; liq: number | null; umurMenit: number | null; pairCreatedAt: number | null; vol24: number | null; vol1: number | null; turnover: number | null; volPerHolder: number | null; beli1: number | null; jual1: number | null; hargaH1Pct: number | null; hargaH24Pct: number | null; sumberHarga: "dexscreener" | "gmgn" | null };
   keamanan: { adaData: boolean; honeypot: boolean | null; pajakBeliPct: number | null; pajakJualPct: number | null; mintable: boolean | null; openSource: boolean | null; lpLockedPct: number | null; lpLockedOrBurned: boolean | null; freezeAuthority: boolean | null; mintAuthority: boolean | null; creatorPct: number | null; lockedRatio: number | null };
-  distribusi: { holderCount: number | null; top10Pct: number | null; bundlePct: number | null; sniperPct: number | null; devPct: number | null; freshPct: number | null; ratWalletPct: number | null; botDegenPct: number | null; smartMoney: number | null; kol: number | null; launchpad: string | null; launchpadProgress: number | null; holdersTop: HolderTopCek[] };
+  distribusi: { holderCount: number | null; top10Pct: number | null; bundlePct: number | null; sniperPct: number | null; devPct: number | null; freshPct: number | null; ratWalletPct: number | null; botDegenPct: number | null; smartMoney: number | null; kol: number | null; launchpad: string | null; launchpadProgress: number | null; holdersTop: HolderTopCek[]; txIn?: { total: number; nDidebu: number; pctDidebu: number; nKol: number; nKolDidebu: number; nKolBeli: number; kolDidebu: string[]; scam: string | null } };
   trader: { nOrang: number; nPegang: number; nSudahJual: number; realisasi: number; pctUntung: number; medianFloatingPct: number | null; nSiapKabur: number; nFomo: number; nInti: number; nSmart: number; daftar: TraderCek[]; baris: string[] };
   alert: { n: number; nBeliInti: number; hargaTraderPertama: number | null; daftar: Array<{ pada: number; handle: string; inti: boolean; arah: string; sizeUsd: number; harga: number | null; kiniPct: number | null }>; teks: string };
   saringanF4: { gagal: number; lolos: boolean; cek: Array<{ nama: string; hasil: HasilSaring; nilai: string; teks: string }> };
@@ -170,6 +171,9 @@ export function susunObjekCek(s: SumberCek): ObjekCek {
   const holdersTop: HolderTopCek[] = [];
   let nFomo = 0, nInti = 0, nSmart = 0;
   const tagsDari = (tr: Record<string, unknown>) => ([] as unknown[]).concat((tr.tags as unknown[]) ?? [], (tr.maker_token_tags as unknown[]) ?? [], (tr.wallet_tag_v2 as unknown[]) ?? []).map(String);
+  // SCAM TRANSFER-IN (user 10 Sep 2026): top holder dikirimi token (buy_tx 0) dan KOL/fomo tidak membeli → pasti scam
+  const txIn = ringkasTransferIn(orang.map((tr) => { const addr = String(tr.address ?? "").toLowerCase(); const buyTx = num(tr.buy_tx_count_cur); const h = walletKe.get(addr) ?? null; return { address: addr, buyTx, didebu: (buyTx ?? 0) === 0 && ((num(tr.transfer_in_count) ?? 0) > 0 || (num(tr.amount_cur) ?? 0) > 0), tags: tagsDari(tr), kol: !!h, handle: h }; }));
+  const scamTxIn = alasanScamTransferIn(txIn);
   for (const tr of orang) {
     const addr = String(tr.address ?? "").toLowerCase();
     const tw = String(tr.twitter_username ?? "").replace(/^@/, "").toLowerCase();
@@ -214,6 +218,7 @@ export function susunObjekCek(s: SumberCek): ObjekCek {
   const top10: number | null = info?.top10Pct ?? (sec?.top10HolderPct !== undefined && sec?.top10HolderPct !== null ? sec.top10HolderPct / 100 : null);
   ok(top10 !== null ? top10 * 100 <= u.top10MaksPct : null, `top-10 ≤ ${u.top10MaksPct}%`, pct(top10));
   if (chain === "bsc") ok(info ? !!info.launchpad : null, "lahir dari launchpad", info?.launchpad || "bukan");
+  ok(txIn.total >= 5 ? !scamTxIn : null, "holder beli sungguhan (bukan transfer-in)", txIn.total >= 5 ? `${txIn.pctDidebu}% didebu, KOL beli ${txIn.nKolBeli}/${txIn.nKol}` : "?");
   ok(hargaTraderPertama && harga ? harga < hargaTraderPertama * u.maksKelipatanDariTrader : null, `harga < ${u.maksKelipatanDariTrader}× harga beli trader`, hargaTraderPertama && harga ? `${(harga / hargaTraderPertama).toFixed(2)}×` : "tidak ada alert");
   const gagal = cek.filter((c) => c.hasil === "TOLAK").length;
 
@@ -237,7 +242,7 @@ export function susunObjekCek(s: SumberCek): ObjekCek {
     ca, chain, simbol, nama: pair?.baseToken?.name ?? tok?.symbol ?? null, pada: s.pada, tokenId: tok?.id ?? null,
     pasar: { harga, mc, liq, umurMenit, pairCreatedAt: pair?.pairCreatedAt ?? null, vol24, vol1, turnover, volPerHolder: info?.holderCount && vol24 ? vol24 / info.holderCount : null, beli1, jual1, hargaH1Pct: pair?.priceChange?.h1 ?? null, hargaH24Pct: pair?.priceChange?.h24 ?? null, sumberHarga: num(pair?.priceUsd) !== null ? "dexscreener" : info?.price != null ? "gmgn" : null },
     keamanan: { adaData: !!sec, honeypot: sec?.isHoneypot ?? null, pajakBeliPct: sec?.buyTaxPct ?? null, pajakJualPct: sec?.sellTaxPct ?? null, mintable: sec?.isMintable ?? null, openSource: sec?.isOpenSource ?? null, lpLockedPct: sec?.lpLockedPct ?? null, lpLockedOrBurned: sec?.lpLockedOrBurned ?? null, freezeAuthority: sec?.freezeAuthority ?? null, mintAuthority: sec?.mintAuthority ?? null, creatorPct: sec?.creatorPct ?? null, lockedRatio: info?.lockedRatio ?? null },
-    distribusi: { holderCount: info?.holderCount ?? null, top10Pct: top10, bundlePct: info?.bundleRatio ?? null, sniperPct: info?.sniperRatio ?? null, devPct: info?.devHoldRatio ?? null, freshPct: info?.freshWalletRate ?? null, ratWalletPct: info?.ratWalletRatio ?? null, botDegenPct: info?.botDegenRate ?? null, smartMoney: info?.smartMoneyCount ?? null, kol: info?.kolCount ?? null, launchpad: info?.launchpad ?? null, launchpadProgress: info?.launchpadProgress ?? null, holdersTop },
+    distribusi: { holderCount: info?.holderCount ?? null, top10Pct: top10, bundlePct: info?.bundleRatio ?? null, sniperPct: info?.sniperRatio ?? null, devPct: info?.devHoldRatio ?? null, freshPct: info?.freshWalletRate ?? null, ratWalletPct: info?.ratWalletRatio ?? null, botDegenPct: info?.botDegenRate ?? null, smartMoney: info?.smartMoneyCount ?? null, kol: info?.kolCount ?? null, launchpad: info?.launchpad ?? null, launchpadProgress: info?.launchpadProgress ?? null, holdersTop, txIn: { ...txIn, scam: scamTxIn } },
     trader: { nOrang: orang.length, nPegang: pegang.length, nSudahJual, realisasi, pctUntung: pegang.length ? Math.round((100 * nUntungFloating) / pegang.length) : 0, medianFloatingPct: medianUnreal, nSiapKabur, nFomo, nInti, nSmart, daftar, baris },
     alert: { n: alerts.length, nBeliInti: beliInti.length, hargaTraderPertama, daftar: alerts.map((a) => ({ pada: a.pada, handle: a.handle, inti: inti.has(a.handle.toLowerCase()), arah: a.arah, sizeUsd: a.size_usd, harga: a.harga, kiniPct: a.arah === "beli" && a.harga && harga ? (harga / a.harga - 1) * 100 : null })), teks: teksAlert },
     saringanF4: { gagal, lolos: gagal === 0, cek },

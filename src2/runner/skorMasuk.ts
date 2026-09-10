@@ -92,6 +92,8 @@ export interface KeamananMasuk {
   sniperPct: number | null;
   freshPct: number | null;
   lpLockedPct: number | null;
+  /** alasan SCAM transfer-in (user 10 Sep 2026) dari ringkasan top trader gmgn_json; null = tidak/tak ada data */
+  scamTransferIn?: string | null;
 }
 export interface GmgnHistTitik { ts: number; smart: number | null; kol: number | null; holders: number | null; top10Pct: number | null; h?: string }
 export interface AliranBerurut { net5: number[]; vol5: number[]; beli5: number[]; pembeli5: number[]; penjual5: number[]; beliMaks5: number[] } // urut lama → baru
@@ -208,6 +210,7 @@ export function hardFilterMasuk(m: MetrikRunner, k: KonteksMasuk, chain: string,
   const early = jalur === "EARLY";
   if (k.rugged) a.push("token RUGGED");
   if (s.honeypot === true) a.push("honeypot");
+  if (s.scamTransferIn) a.push(s.scamTransferIn);
   if (ada(s.pajakBeliPct) && s.pajakBeliPct > HARD_FILTER.pajakMaksPct) a.push(`pajak beli ${f1(s.pajakBeliPct)}% > ${HARD_FILTER.pajakMaksPct}%`);
   if (ada(s.pajakJualPct) && s.pajakJualPct > HARD_FILTER.pajakMaksPct) a.push(`pajak jual ${f1(s.pajakJualPct)}% > ${HARD_FILTER.pajakMaksPct}%`);
   const bundlerMaks = early ? HARD_FILTER_EARLY.bundlerMaksPct : HARD_FILTER.bundlerMaksPct;
