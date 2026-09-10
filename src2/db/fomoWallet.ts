@@ -1,5 +1,6 @@
 import { getConfig } from "../config.js";
 import { getDb, kvGet, kvSet } from "./database.js";
+import { logger } from "../util/logger.js";
 
 // Repo varian FW: wallet asli trader copyfomo (hasil pencocokan alert ↔ transaksi) + transaksi
 // yang terdeteksi langsung di chain.
@@ -41,32 +42,262 @@ export function catatWalletFomo(handle: string, chain: string, wallet: string, b
   return db.prepare("SELECT * FROM fomo_wallet WHERE handle = ? AND chain = ? AND lower(wallet) = lower(?)").get(handle, chain, wallet) as FomoWalletRow;
 }
 
-/** Wallet yang cukup terpercaya untuk dipantau: tx beli terverifikasi on-chain, ≥ minHits token berbeda, atau 1 bukti yang sangat pas. */
+// ---------------------------------------------------------------------------
+// TINGKAT WALLET (10 Sep 2026, rencana "kandidat wallet mode pantau-saja", docs/RENCANA-RUNNER-ENGINE.md):
+//   DIPERCAYA  bukti fomoscan ATAU ≥ 2 bukti kuat                 → memicu FW/FF
+//   KANDIDAT   tepat 1 bukti kuat, tidak diblokir                 → dipantau on-chain TANPA posisi & tanpa notify
+//              (handle "KANDIDAT:<handle>" di peta pantau). Beli yang disusul alert copyfomo handle itu ≤ jendelaMenit
+//              dengan ukuran 0,7–1,3× = bukti kuat ke-2 → otomatis dipercaya. Beli ≥ minCatatUsd tanpa alert dalam
+//              jendela = strike; maksStrike strike → baris dicoret.
+//   DIBLOKIR   handle di uji.handleBlokir, wallet di fomoWallet.walletBlokir, pengikut ≥ 2×, atau strike kandidat penuh
+//   LEMAH      sisanya (bukti tidak cukup) — tidak dipantau
+// ATURAN KEPERCAYAAN KETAT (user 8 Sep 2026 03:40 WIB "pendeteksi walletmu ga boleh salah"; kasus VC18Z: wallet
+// frankdegods & Rowdy ternyata bot penyemprot / flipper yang kebetulan beli sebelum alert). Dua jalur saja:
+//   1) alamat resmi profil Fomo (fomoscan.sh, diverifikasi on-chain 8 Sep: Binkieee 6/6, inyourwalls 7/7, picadura 4/5)
+//   2) minimal DUA bukti on-chain terpisah: struk beli asli, ukuran cocok dengan alert (0,7–1,3×), 0–3 mnt sebelum alert.
+// BUKTI KUAT juga mensyaratkan simbol token di bukti == simbol token di alamat itu (tabel tokens) dan alamat itu bukan
+// token KUOTA yang pernah dikenali (kv ca_kuota_*). Bedah DB 10 Sep: 14 bukti "onchain" memakai alamat token kuota
+// pasangan (BABYBREW→BREW, 7Stock→4Stock 0xd270…, Lily→Max, TEST→Sue) karena copyfomo mencantumkan CA kuota — "beli
+// token X" itu palsu, tidak boleh dihitung bukti. Satu kebetulan, jumlah "hits", atau satu kecocokan persis tidak cukup.
+// ---------------------------------------------------------------------------
+export const PREFIKS_KANDIDAT = "KANDIDAT:";
+
+export interface KonteksBukti {
+  /** Simbol token di alamat itu menurut tabel tokens; undefined = token tidak dikenal. */
+  simbolToken(chain: string, token: string): string | null | undefined;
+  /** Alamat pernah dikenali alertFomo sebagai token kuota pasangan (kv ca_kuota_<alamat>). */
+  tokenKuota(token: string): boolean;
+}
+
+export interface SaringWallet {
+  handleBlokir: Set<string>;
+  walletBlokir: Set<string>;
+  strikePengikut(chain: string, wallet: string): number;
+  strikeKandidat(chain: string, wallet: string): number;
+  maksStrike: number;
+}
+
+export type TingkatWallet = "dipercaya" | "kandidat" | "diblokir" | "lemah";
+export interface PenilaianWallet { tingkat: TingkatWallet; kuat: number; fomoscan: boolean; alasan: string }
+
+export function parseBukti(json: string | null): BuktiWallet[] {
+  try { const v = JSON.parse(json ?? "[]") as unknown; return Array.isArray(v) ? (v as BuktiWallet[]) : []; } catch { return []; }
+}
+
+/** Simbol sama: persis (tanpa peduli huruf besar) atau sama setelah dibuang tanda baca (mis. "$ZZZ" vs "ZZZ"). */
+export function simbolCocok(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = String(a ?? "").trim().toLowerCase();
+  const y = String(b ?? "").trim().toLowerCase();
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const p = x.replace(/[^a-z0-9]/g, "");
+  const q = y.replace(/[^a-z0-9]/g, "");
+  return p.length > 0 && p === q;
+}
+
+/** Satu bukti on-chain: kuat atau tidak, dengan alasannya (bukti fomoscan dinilai terpisah). */
+export function nilaiBukti(b: BuktiWallet, chain: string, ctx: KonteksBukti): { kuat: boolean; alasan: string } {
+  if (b.verifikasi === "fomoscan") return { kuat: false, alasan: "resmi (fomoscan)" };
+  if (b.verifikasi !== "onchain") return { kuat: false, alasan: "tanpa verifikasi on-chain" };
+  if (!(b.ukuranAlert > 0) || !(b.ukuranTx > 0)) return { kuat: false, alasan: "ukuran tak terbaca" };
+  const rasio = b.ukuranTx / b.ukuranAlert;
+  if (rasio < 0.7 || rasio > 1.3) return { kuat: false, alasan: `rasio ${rasio.toFixed(2)} di luar 0,7–1,3` };
+  const dt = b.alertPada - b.txPada;
+  if (dt < 0 || dt > 3 * 60_000) return { kuat: false, alasan: `tx ${(dt / 1000).toFixed(0)} dtk sebelum alert (harus 0–180)` };
+  if (ctx.tokenKuota(b.token)) return { kuat: false, alasan: "alamat token kuota pasangan (CA copyfomo salah)" };
+  const sim = ctx.simbolToken(chain, b.token);
+  if (sim === undefined) return { kuat: false, alasan: "token tidak dikenal di tabel tokens" };
+  if (!simbolCocok(b.simbol, sim)) return { kuat: false, alasan: `simbol bukti ${b.simbol ?? "?"} ≠ token ${sim ?? "?"} (CA kuota)` };
+  return { kuat: true, alasan: "kuat" };
+}
+
+export function nilaiWallet(r: FomoWalletRow, ctx: KonteksBukti, s: SaringWallet): PenilaianWallet {
+  const bukti = parseBukti(r.bukti);
+  const fomoscan = bukti.some((x) => x.verifikasi === "fomoscan");
+  const kuat = bukti.filter((x) => nilaiBukti(x, r.chain, ctx).kuat).length;
+  const w = r.wallet.toLowerCase();
+  if (s.walletBlokir.has(w)) return { tingkat: "diblokir", kuat, fomoscan, alasan: "wallet busuk (fomoWallet.walletBlokir)" };
+  if (s.handleBlokir.has(r.handle.toLowerCase())) return { tingkat: "diblokir", kuat, fomoscan, alasan: "handle dibuang user (uji.handleBlokir)" };
+  const pengikut = s.strikePengikut(r.chain, w);
+  if (pengikut >= 2) return { tingkat: "diblokir", kuat, fomoscan, alasan: `pengikut (beli setelah alert ${pengikut}×)` };
+  if (fomoscan) return { tingkat: "dipercaya", kuat, fomoscan, alasan: "alamat resmi profil Fomo (fomoscan)" };
+  const strike = s.strikeKandidat(r.chain, w);
+  if (strike >= s.maksStrike) return { tingkat: "diblokir", kuat, fomoscan, alasan: `dicoret (${strike} strike kandidat: beli tanpa alert)` };
+  if (kuat >= 2) return { tingkat: "dipercaya", kuat, fomoscan, alasan: `${kuat} bukti kuat on-chain` };
+  if (kuat === 1) return { tingkat: "kandidat", kuat, fomoscan, alasan: `1 bukti kuat${strike ? `, ${strike} strike` : ""}` };
+  return { tingkat: "lemah", kuat, fomoscan, alasan: "tanpa bukti kuat" };
+}
+
+export function konteksBuktiDb(): KonteksBukti {
+  const st = getDb().prepare("SELECT symbol FROM tokens WHERE chain = ? AND lower(address) = lower(?)");
+  const cache = new Map<string, string | null | undefined>();
+  return {
+    simbolToken(chain, token) {
+      const k = `${chain}:${token.toLowerCase()}`;
+      if (!cache.has(k)) cache.set(k, (st.get(chain, token) as { symbol: string | null } | undefined)?.symbol);
+      return cache.get(k);
+    },
+    tokenKuota: (token) => kvGet(`ca_kuota_${token.toLowerCase()}`) !== null,
+  };
+}
+
+export function saringWalletDb(): SaringWallet {
+  const cfg = getConfig();
+  return {
+    handleBlokir: new Set(cfg.uji.handleBlokir.map((h) => h.toLowerCase())),
+    walletBlokir: new Set(cfg.fomoWallet.walletBlokir.map((w) => w.toLowerCase())),
+    strikePengikut,
+    strikeKandidat,
+    maksStrike: cfg.fomoWallet.kandidat.maksStrike,
+  };
+}
+
+/** Wallet yang cukup terpercaya untuk dipantau & membuka posisi: fomoscan atau ≥ 2 bukti kuat (lihat nilaiWallet). minHits tidak dipakai lagi. */
 export function walletFomoTerpercaya(chain: string, minHits: number): FomoWalletRow[] {
+  void minHits;
   const rows = getDb().prepare("SELECT * FROM fomo_wallet WHERE chain = ?").all(chain) as FomoWalletRow[];
-  const blokir = new Set(getConfig().uji.handleBlokir.map((h) => h.toLowerCase()));
-  const blokirWallet = new Set(getConfig().fomoWallet.walletBlokir.map((w) => w.toLowerCase()));
-  return rows.filter((r) => {
-    if (blokirWallet.has(r.wallet.toLowerCase())) return false; // wallet busuk (fomoWallet.walletBlokir)
-    if (blokir.has(r.handle.toLowerCase())) return false; // handle dibuang user → walletnya tidak dipantau
-    if (strikePengikut(chain, r.wallet) >= 2) return false; // terbukti beli setelah alert ≥2× → pengikut
-    const bukti = JSON.parse(r.bukti ?? "[]") as BuktiWallet[];
-    // ATURAN KEPERCAYAAN KETAT (user 8 Sep 2026 03:40 WIB "pendeteksi walletmu ga boleh salah"; kasus VC18Z: wallet
-    // frankdegods & Rowdy ternyata bot penyemprot / flipper yang kebetulan beli sebelum alert). Dua jalur saja:
-    //   1) alamat resmi profil Fomo (fomoscan.sh, diverifikasi on-chain 8 Sep: Binkieee 6/6, inyourwalls 7/7, picadura 4/5)
-    //   2) minimal DUA bukti on-chain terpisah: struk beli asli, ukuran cocok dengan alert (0,7–1,3×), 0–3 mnt sebelum alert.
-    // Satu kebetulan, jumlah "hits", atau satu kecocokan persis tidak lagi cukup. minHits tetap diterima sebagai parameter
-    // agar pemanggil tidak berubah, tapi tidak dipakai.
-    void minHits;
-    if (bukti.some((x) => x.verifikasi === "fomoscan")) return true;
-    const kuat = bukti.filter((x) => {
-      if (x.verifikasi !== "onchain" || !(x.ukuranAlert > 0) || !(x.ukuranTx > 0)) return false;
-      const rasio = x.ukuranTx / x.ukuranAlert;
-      const dt = x.alertPada - x.txPada;
-      return rasio >= 0.7 && rasio <= 1.3 && dt >= 0 && dt <= 3 * 60_000;
-    }).length;
-    return kuat >= 2;
-  });
+  const ctx = konteksBuktiDb();
+  const s = saringWalletDb();
+  return rows.filter((r) => nilaiWallet(r, ctx, s).tingkat === "dipercaya");
+}
+
+/**
+ * Wallet KANDIDAT (tepat 1 bukti kuat) untuk dipantau tanpa posisi. Urutan prioritas di bawah batas maksPerChain:
+ * handle yang BELUM punya alamat resmi (fomoscan) di chain ini dulu — alert handle yang sudah punya alamat resmi berasal
+ * dari alamat itu, wallet kedua kemungkinan besar kebetulan — lalu yang paling baru terlihat. Wallet yang sudah dipercaya
+ * lewat handle lain tidak diulang. Baris lebih tua dari umurMaksHari dibiarkan (tidak dipantau, tidak dihapus).
+ */
+export function walletFomoKandidat(chain: string): FomoWalletRow[] {
+  const cfg = getConfig().fomoWallet.kandidat;
+  if (!cfg.aktif || cfg.maksPerChain <= 0) return [];
+  const rows = getDb().prepare("SELECT * FROM fomo_wallet WHERE chain = ?").all(chain) as FomoWalletRow[];
+  return pilihKandidat(rows, konteksBuktiDb(), saringWalletDb(), cfg);
+}
+
+/** Pemilihan murni (tanpa DB) dari baris satu chain — dipakai walletFomoKandidat dan alat/kandidat-wallet.ts --dump. */
+export function pilihKandidat(rows: FomoWalletRow[], ctx: KonteksBukti, s: SaringWallet, cfg: { maksPerChain: number; umurMaksHari: number }, now = Date.now()): FomoWalletRow[] {
+  const nilai = new Map(rows.map((r) => [r.id, nilaiWallet(r, ctx, s)]));
+  const dipercaya = new Set(rows.filter((r) => nilai.get(r.id)!.tingkat === "dipercaya").map((r) => r.wallet.toLowerCase()));
+  const punyaResmi = new Set(rows.filter((r) => nilai.get(r.id)!.fomoscan).map((r) => r.handle.toLowerCase()));
+  const batasUmur = now - cfg.umurMaksHari * 864e5;
+  return rows
+    .filter((r) => nilai.get(r.id)!.tingkat === "kandidat" && r.last_seen >= batasUmur && !dipercaya.has(r.wallet.toLowerCase()))
+    .sort((a, b) => (punyaResmi.has(a.handle.toLowerCase()) ? 1 : 0) - (punyaResmi.has(b.handle.toLowerCase()) ? 1 : 0) || b.last_seen - a.last_seen)
+    .slice(0, cfg.maksPerChain);
+}
+
+export function catatStrikeKandidat(chain: string, wallet: string): number {
+  const k = `fw_kandidat_strike_${chain}_${wallet.toLowerCase()}`;
+  const n = Number(kvGet(k) ?? 0) + 1;
+  kvSet(k, String(n));
+  return n;
+}
+
+export function strikeKandidat(chain: string, wallet: string): number {
+  return Number(kvGet(`fw_kandidat_strike_${chain}_${wallet.toLowerCase()}`) ?? 0);
+}
+
+/** Coret kandidat: hapus semua baris fomo_wallet (chain, wallet) yang tidak dipercaya; jejaknya disimpan di kv untuk /alat. */
+export function coretKandidat(chain: string, wallet: string, strike: number): string[] {
+  const db = getDb();
+  const rows = db.prepare("SELECT * FROM fomo_wallet WHERE chain = ? AND lower(wallet) = lower(?)").all(chain, wallet) as FomoWalletRow[];
+  const ctx = konteksBuktiDb();
+  const s = saringWalletDb();
+  const dihapus: string[] = [];
+  for (const r of rows) {
+    if (nilaiWallet(r, ctx, s).tingkat === "dipercaya") continue;
+    db.prepare("DELETE FROM fomo_wallet WHERE id = ?").run(r.id);
+    dihapus.push(r.handle);
+  }
+  kvSet(`fw_kandidat_dicoret_${chain}_${wallet.toLowerCase()}`, JSON.stringify({ pada: Date.now(), handles: dihapus, strike }));
+  return dihapus;
+}
+
+export interface HasilCocokKandidat { wallet: string; unggulMs: number; rasio: number | null; buktiBaru: boolean; kuat: number; dipercaya: boolean }
+
+/**
+ * Alert copyfomo `handle` BELI `ca` datang → cari beli wallet KANDIDAT handle itu (tx dicatat pemantau dengan handle
+ * "KANDIDAT:…", token sama, ≤ jendelaMenit sebelum alert, belum dipasangkan). Ukuran 0,7–1,3× → bukti kuat baru
+ * (verifikasi "onchain"); genap 2 bukti kuat → wallet otomatis dipercaya (pemanggil yang mengirim notifikasi).
+ * Pencocokan lewat wallet, bukan teks handle di tx: satu wallet bisa jadi kandidat dua handle sekaligus.
+ */
+export function cocokkanAlertKandidat(chain: string, handle: string, ca: string, simbol: string | null, ukuranAlert: number, alertPada: number): HasilCocokKandidat | null {
+  const cfg = getConfig().fomoWallet.kandidat;
+  const db = getDb();
+  const row = db
+    .prepare(
+      `SELECT t.id, t.ts, t.wallet, t.usd FROM fomo_wallet_tx t
+       JOIN fomo_wallet w ON w.chain = t.chain AND lower(w.wallet) = lower(t.wallet) AND lower(w.handle) = lower(?)
+       WHERE t.chain = ? AND t.handle LIKE '${PREFIKS_KANDIDAT}%' AND lower(t.token_address) = lower(?) AND t.verifikasi = 'beli'
+         AND t.alert_pada IS NULL AND t.ts BETWEEN ? AND ? ORDER BY t.ts ASC LIMIT 1`,
+    )
+    .get(handle, chain, ca, alertPada - cfg.jendelaMenit * 60_000, alertPada) as { id: number; ts: number; wallet: string; usd: number | null } | undefined;
+  if (!row) return null;
+  db.prepare("UPDATE fomo_wallet_tx SET alert_pada = ? WHERE id = ?").run(alertPada, row.id);
+  const rasio = row.usd && row.usd > 0 && ukuranAlert > 0 ? row.usd / ukuranAlert : null;
+  const ctx = konteksBuktiDb();
+  const s = saringWalletDb();
+  const baca = () => db.prepare("SELECT * FROM fomo_wallet WHERE chain = ? AND lower(wallet) = lower(?) AND lower(handle) = lower(?)").get(chain, row.wallet, handle) as FomoWalletRow | undefined;
+  const sebelum = baca();
+  const kuatSebelum = sebelum ? nilaiWallet(sebelum, ctx, s).kuat : 0;
+  if (rasio !== null && rasio >= 0.7 && rasio <= 1.3) {
+    catatWalletFomo(handle, chain, row.wallet, { token: ca, simbol, alertPada, txPada: row.ts, ukuranAlert, ukuranTx: row.usd!, verifikasi: "onchain" });
+  }
+  const sesudah = baca();
+  const nilai = sesudah ? nilaiWallet(sesudah, ctx, s) : null;
+  const kuat = nilai?.kuat ?? kuatSebelum;
+  return { wallet: row.wallet, unggulMs: alertPada - row.ts, rasio, buktiBaru: kuat > kuatSebelum, kuat, dipercaya: nilai?.tingkat === "dipercaya" };
+}
+
+export interface HasilNilaiKandidat { chain: string; wallet: string; handles: string[]; token: string; simbol: string | null; usd: number | null; hasil: "alert" | "strike" | "dicoret" | "kecil" | "tak terbaca"; strike: number }
+
+/**
+ * Pukulan (strike): beli kandidat yang sudah lewat jendelaMenit tanpa alert copyfomo handle-nya (cek kol_alert dengan CA
+ * sama ATAU simbol sama — copyfomo kadang mencantumkan CA kuota). Beli < minCatatUsd tidak dinilai (copyfomo tidak
+ * mengirim alert < $250, jadi ketiadaan alert bukan bukti apa-apa); ukuran tak terbaca juga dilewati. Tiap tx dinilai sekali.
+ */
+export function nilaiKandidatTertunda(now = Date.now()): HasilNilaiKandidat[] {
+  const cfgFw = getConfig().fomoWallet;
+  const cfg = cfgFw.kandidat;
+  const jendela = cfg.jendelaMenit * 60_000;
+  const db = getDb();
+  const txs = db
+    .prepare(`SELECT id, chain, wallet, token_address, ts, usd FROM fomo_wallet_tx WHERE handle LIKE '${PREFIKS_KANDIDAT}%' AND verifikasi = 'beli' AND alert_pada IS NULL AND ts <= ? AND ts > ? ORDER BY ts`)
+    .all(now - jendela, now - 6 * 3600e3) as Array<{ id: number; chain: string; wallet: string; token_address: string; ts: number; usd: number | null }>;
+  const ctx = konteksBuktiDb();
+  const hasil: HasilNilaiKandidat[] = [];
+  for (const t of txs) {
+    const k = `fw_kandidat_dinilai_${t.id}`;
+    if (kvGet(k) !== null) continue;
+    kvSet(k, String(now));
+    const handles = (db.prepare("SELECT handle FROM fomo_wallet WHERE chain = ? AND lower(wallet) = lower(?)").all(t.chain, t.wallet) as Array<{ handle: string }>).map((r) => r.handle.toLowerCase());
+    if (handles.length === 0) continue; // baris kandidat sudah tidak ada
+    const simbol = ctx.simbolToken(t.chain, t.token_address) ?? null;
+    const alert = db
+      .prepare(
+        `SELECT pada FROM kol_alert WHERE chain = ? AND arah = 'beli' AND lower(handle) IN (${handles.map(() => "?").join(",")})
+         AND pada BETWEEN ? AND ? AND (lower(ca) = lower(?) OR (? != '' AND lower(symbol) = lower(?))) ORDER BY pada LIMIT 1`,
+      )
+      .get(t.chain, ...handles, t.ts, t.ts + jendela, t.token_address, simbol ?? "", simbol ?? "") as { pada: number } | undefined;
+    const dasar = { chain: t.chain, wallet: t.wallet, handles, token: t.token_address, simbol, usd: t.usd, strike: strikeKandidat(t.chain, t.wallet) };
+    if (alert) {
+      db.prepare("UPDATE fomo_wallet_tx SET alert_pada = ? WHERE id = ?").run(alert.pada, t.id);
+      hasil.push({ ...dasar, hasil: "alert" });
+      continue;
+    }
+    if (t.usd === null) { hasil.push({ ...dasar, hasil: "tak terbaca" }); continue; }
+    if (t.usd < cfgFw.minCatatUsd) { hasil.push({ ...dasar, hasil: "kecil" }); continue; }
+    const n = catatStrikeKandidat(t.chain, t.wallet);
+    if (n >= cfg.maksStrike) {
+      const dihapus = coretKandidat(t.chain, t.wallet, n);
+      logger.info(`FW kandidat DICORET ${t.wallet.slice(0, 10)}… (${t.chain}, ${dihapus.join("/") || handles.join("/")}): ${n} strike — beli ${simbol ?? t.token_address.slice(0, 10)} $${Math.round(t.usd)} tanpa alert copyfomo`);
+      hasil.push({ ...dasar, hasil: "dicoret", strike: n });
+    } else {
+      logger.info(`FW kandidat strike ${n}/${cfg.maksStrike} ${t.wallet.slice(0, 10)}… (${t.chain}, ${handles.join("/")}): beli ${simbol ?? t.token_address.slice(0, 10)} $${Math.round(t.usd)} tanpa alert copyfomo dalam ${cfg.jendelaMenit} mnt`);
+      hasil.push({ ...dasar, hasil: "strike", strike: n });
+    }
+  }
+  return hasil;
 }
 
 export function listWalletFomo(): FomoWalletRow[] {

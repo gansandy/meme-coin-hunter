@@ -650,10 +650,22 @@ export const ConfigSchema = z.object({
     walletBlokir: z.array(z.string()).default([]),
     rpc: z.record(z.string(), z.array(z.string())).default({}), // override URL RPC per chain (mis. Alchemy berkunci)
     wss: z.record(z.string(), z.string()).default({}), // override WebSocket per chain
+    // KANDIDAT WALLET MODE PANTAU-SAJA (disetujui user 8 Sep 2026 04:20 WIB, dibangun 10 Sep): wallet dengan TEPAT 1 bukti
+    // kuat ikut dipantau di chain (handle "KANDIDAT:<handle>") tanpa membuka posisi & tanpa notifikasi. Beli yang disusul
+    // alert copyfomo handle itu ≤ jendelaMenit dengan ukuran 0,7–1,3× = bukti kuat ke-2 → otomatis dipercaya. Beli
+    // ≥ minCatatUsd (ambang alert copyfomo) yang TIDAK disusul alert dalam jendela = strike; maksStrike → baris dicoret.
+    kandidat: z.object({
+      aktif: z.boolean().default(true),
+      jendelaMenit: z.number().min(1).default(5),
+      maksStrike: z.number().int().min(1).default(3),
+      maksPerChain: z.number().int().min(0).default(20), // batas wallet kandidat per chain (tiap transfer masuk = 2 panggilan RPC verifikasi)
+      umurMaksHari: z.number().min(1).default(14), // kandidat yang buktinya lebih tua dari ini tidak dipantau lagi (tidak dihapus)
+    }).default({ aktif: true, jendelaMenit: 5, maksStrike: 3, maksPerChain: 20, umurMaksHari: 14 }),
   }).default({
     aktif: true, chains: ["robinhood", "bsc"], intervalDetik: 2, intervalTemuMenit: 5, minHits: 2, jendelaMenit: 3,
     lihatMundurJam: 24, maksAlertPerTick: 20, maksBlokPerTick: 150, minBeliUsd: 500, minCatatUsd: 250, umurMaksJam: 168, mcapMaksUsd: 20_000_000, liqMinUsd: 10_000,
     maksPenerima: 3, walletBlokir: [], rpc: {}, wss: {},
+    kandidat: { aktif: true, jendelaMenit: 5, maksStrike: 3, maksPerChain: 20, umurMaksHari: 14 },
   }),
   // PENGUMPUL MIKROSTRUKTUR (7 Sep 2026, user "build pengumpul data"): pasif, per token per menit dari event Transfer
   // di RPC publik → tabel mikro_token / mikro_wallet. Bahan Runner Engine / F4R; tidak dipakai keputusan beli/jual.

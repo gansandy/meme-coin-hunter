@@ -9,7 +9,7 @@ import { hitungUkuranPosisi } from "../dagang/sizing.js";
 import { notify } from "../events.js";
 import { logger } from "../util/logger.js";
 import { catatSinyal } from "./sinyal.js";
-import { catatStrikePengikut, catatWalletFomo, pelajariSettlement, tandaiAlertTxFomo } from "../db/fomoWallet.js";
+import { catatStrikePengikut, catatWalletFomo, cocokkanAlertKandidat, pelajariSettlement, tandaiAlertTxFomo } from "../db/fomoWallet.js";
 import { bukaPosisiFF } from "./firstSignal.js";
 // Tier wallet Fomo (walletFomo.ts) dibuang 4 Sep 2026 bersama varian F2 — checklist tetap jalan tanpa tier.
 const tierHandle = (_handle: string): "core" | "experimental" | "sampel" | "tolak" => "sampel";
@@ -166,6 +166,21 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
       if (s) {
         logger.info(`FW: settlement ${s.alamat.slice(0, 10)} (${a.chain}) disusul alert ${a.handle} $${a.symbol}: hit ${s.hit}${s.dipercaya ? " → DIPERCAYA" : ""}`);
         if (s.dipercaya && s.hit === 2) notify(`🔗 FW: kontrak settlement ${s.alamat.slice(0, 10)}… (${a.chain}) terbukti 2× = jalur beli aplikasi trader. Beli lewat kontrak ini kini diverifikasi.`);
+      }
+    }
+    // KANDIDAT WALLET (mode pantau-saja, 10 Sep 2026): beli wallet kandidat handle ini ≤ 5 mnt sebelum alert dengan ukuran
+    // 0,7–1,3× = bukti kuat ke-2 → otomatis dipercaya (mulai membuka posisi FW). Ukuran tak cocok → alert dipasangkan
+    // saja (bukan strike, bukan bukti). Tidak menyentuh jalur F/F4.
+    if (cfg.fomoWallet.kandidat.aktif) {
+      try {
+        const k = cocokkanAlertKandidat(a.chain, a.handle, a.ca, a.symbol, a.sizeUsd ?? 0, Date.now());
+        if (k) {
+          const w = `${k.wallet.slice(0, 8)}…${k.wallet.slice(-4)}`;
+          logger.info(`FW kandidat ${w} (${a.handle}, ${a.chain}) beli $${a.symbol} ${(k.unggulMs / 1000).toFixed(0)} dtk sebelum alert, rasio ${k.rasio?.toFixed(2) ?? "?"} → ${k.buktiBaru ? `bukti kuat ke-${k.kuat}` : "bukan bukti"}${k.dipercaya ? " → DIPERCAYA" : ""}`);
+          if (k.dipercaya && k.buktiBaru) notify(`✅ FW: wallet ${w} terbukti milik ${a.handle} (${a.chain}) — bukti on-chain ke-${k.kuat}: beli $${a.symbol} ${(k.unggulMs / 1000).toFixed(0)} dtk sebelum alert copyfomo, ukuran ${k.rasio?.toFixed(2)}× alert. Naik dari kandidat → dipercaya; beli berikutnya membuka posisi FW.`);
+        }
+      } catch (err) {
+        logger.debug({ err: String(err) }, "FW kandidat: pencocokan alert gagal");
       }
     }
   }

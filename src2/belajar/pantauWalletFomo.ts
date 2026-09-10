@@ -3,7 +3,7 @@ import { getDb, kvGet, kvGetJson, kvSet } from "../db/database.js";
 import { listOpenPositions, upsertToken, type TokenRow } from "../db/repos.js";
 import { bukaPosisiFF } from "./firstSignal.js";
 import { hargaRagu, selesaikanHargaRagu } from "../dagang/penjagaHarga.js";
-import { catatTxFomo, setPosisiTxFomo, settlementDipercaya, walletFomoTerpercaya } from "../db/fomoWallet.js";
+import { catatTxFomo, nilaiKandidatTertunda, PREFIKS_KANDIDAT, setPosisiTxFomo, settlementDipercaya, walletFomoKandidat, walletFomoTerpercaya } from "../db/fomoWallet.js";
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
 import type { Chain } from "../collectors/types.js";
 import { bukaPosisiUji } from "../dagang/posisi.js";
@@ -303,11 +303,21 @@ export function mulaiPantauWalletFomo(): void {
   void putar();
 }
 
+// Penilaian strike kandidat (DB saja, tanpa RPC) cukup tiap 30 dtk
+let nilaiKandidatTerakhir = 0;
 export async function pantauWalletFomoTick(): Promise<void> {
   const cfg = getConfig().fomoWallet;
   if (!cfg.aktif) return;
+  if (cfg.kandidat.aktif && Date.now() - nilaiKandidatTerakhir >= 30_000) {
+    nilaiKandidatTerakhir = Date.now();
+    try { nilaiKandidatTertunda(); } catch (err) { logger.debug({ err: String(err) }, "FW kandidat: penilaian strike gagal"); }
+  }
   for (const chain of cfg.chains as string[]) {
     const wallets = new Map<string, string>();
+    // KANDIDAT (tepat 1 bukti kuat) ikut peta pantau dengan handle "KANDIDAT:<handle>" — mode pantau-saja (bukaFW
+    // tidak membuka posisi). Dipasang dulu supaya wallet yang dipercaya/insider/afeng menimpanya; wallet yang jadi
+    // kandidat dua handle sekaligus memakai handle pertama (urutan prioritas walletFomoKandidat).
+    if (cfg.kandidat.aktif) for (const w of walletFomoKandidat(chain)) if (!wallets.has(w.wallet.toLowerCase())) wallets.set(w.wallet.toLowerCase(), PREFIKS_KANDIDAT + w.handle);
     for (const w of walletFomoTerpercaya(chain, cfg.minHits)) wallets.set(w.wallet.toLowerCase(), w.handle);
     for (const w of getConfig().uji.walletInsider[chain] ?? []) wallets.set(w.toLowerCase(), "INSIDER"); // varian I
     // Varian A: wallet "afeng" — ikut satu eth_getLogs yang sama, jadi TIDAK menambah panggilan RPC per siklus.
@@ -388,6 +398,13 @@ function tokenByAddress(chain: string, address: string): TokenRow | undefined {
 async function bukaFW(chain: string, wallet: string, handle: string | null, token: string, v: HasilVerifikasi, hash: string, blok: number, deteksi: number, sumber: string): Promise<void> {
   const cfg = getConfig().fomoWallet;
   const uji = getConfig().uji;
+  if (handle?.startsWith(PREFIKS_KANDIDAT)) {
+    // KANDIDAT = pantau saja: tx-nya sudah dicatat prosesLog (catatTxFomo, handle "KANDIDAT:<handle>", verifikasi "beli").
+    // Tidak buka posisi, tidak notify. Alert copyfomo handle itu ≤ jendelaMenit → cocokkanAlertKandidat (alertFomo);
+    // tanpa alert → strike lewat nilaiKandidatTertunda.
+    logger.info(`FW kandidat ${handle.slice(PREFIKS_KANDIDAT.length)} ${wallet.slice(0, 10)}… beli ${token.slice(0, 10)}… $${v.usd === null ? "?" : Math.round(v.usd)} (${chain}, ${sumber}, tx ${hash.slice(0, 10)}…) — pantau saja, menunggu alert copyfomo ≤ ${cfg.kandidat.jendelaMenit} mnt`);
+    return;
+  }
   let row = tokenByAddress(chain, token);
   try {
     const fresh = await fetchPairsForTokens(chain as Chain, [token]);

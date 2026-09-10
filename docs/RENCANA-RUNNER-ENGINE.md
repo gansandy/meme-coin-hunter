@@ -142,6 +142,20 @@ on-chain TANPA membuka posisi · DIBLOKIR (`fomoWallet.walletBlokir`).
 5. Kandidat saat ini yang menjanjikan: 397397 BSC 0x6d163f4ab3… (2 dari 4 cocok), frankdegods 0xa490c29bc2… (4 dari 6 disusul, ukuran tak cocok).
 Perkiraan 1 jam. Tidak menyentuh F/W/K.
 
+### Status 10 Sep 2026 — DIBANGUN (cabang kandidat wallet, belum di-deploy)
+- `src2/db/fomoWallet.ts`: `nilaiWallet` (dipercaya/kandidat/diblokir/lemah), `nilaiBukti` (bukti kuat = onchain, rasio 0,7–1,3,
+  tx 0–3 mnt sebelum alert, **simbol bukti == simbol token di tabel `tokens`, dan bukan alamat di kv `ca_kuota_*`**),
+  `walletFomoKandidat`/`pilihKandidat`, `cocokkanAlertKandidat` (butir 3), `nilaiKandidatTertunda` + `coretKandidat` (butir 4).
+- Pencemaran nyata yang kini ditolak: 14 bukti "onchain" memakai CA token kuota (BABYBREW→BREW, 7Stock→4Stock 0xd270…, Lily→Max,
+  TEST→Sue). Tidak ada wallet terpercaya yang berubah (belum ada wallet non-fomoscan dengan ≥2 bukti kuat).
+- Strike hanya untuk beli ≥ `fomoWallet.minCatatUsd` ($250 = ambang alert copyfomo; 7 hari terakhir tidak ada alert < $250);
+  ketiadaan alert dicek lewat CA **atau** simbol (copyfomo kadang mencantumkan CA kuota). Kandidat dua handle = satu wallet:
+  strike per wallet. Baris dicoret tetap terblokir bila dipetakan ulang (kv `fw_kandidat_strike_*`).
+- Config `fomoWallet.kandidat` {aktif, jendelaMenit 5, maksStrike 3, maksPerChain 20, umurMaksHari 14}; prioritas di bawah batas:
+  handle tanpa alamat resmi fomoscan dulu, lalu terbaru. Snapshot DB 10 Sep 11:10 WIB: BSC 10 kandidat, Robinhood 26 (20 dipantau).
+- Alat: `npx tsx src2/alat/kandidat-wallet.ts [--dump f.json] [--semua]` (daftar kandidat + bukti + strike + yang dicoret),
+  `npx tsx src2/alat/uji-kandidat-wallet.ts` (simulasi lokal, 19 uji, tanpa jaringan).
+
 ## Tambahan kecil Kamis (8 Sep malam)
 - Kartu "F4 lewat: <alasan>" dikirim ulang untuk alert trader inti bila penolakan terakhir > 6 jam, dan ikut ke chat sinyal
   (kasus Hound 8 Sep 20:20: ditolak diam-diam karena "trader sudah jual" + turnover 54×, token lalu naik ke MC $1,6 jt).
