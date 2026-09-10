@@ -136,6 +136,13 @@ async function main(): Promise<void> {
       const { sumberChinaTick } = await import("./collectors/monitor985.js");
       await sumberChinaTick();
     });
+    // Kolektor PASIF whobought.xyz (10 Sep 2026, docs/WHOBOUGHT.md): tape swap trader fomo.family/pump.fun per chain
+    // → tabel wb_tape. Mati default (whobought.aktif=false); tidak memicu posisi, tidak notify, tidak menulis fomo_wallet.
+    registerJob("whobought", () => getConfig().whobought.pollDetik * 1000, async () => {
+      if (!getConfig().whobought.aktif) return;
+      const { whoboughtTick } = await import("./collectors/whobought.js");
+      await whoboughtTick();
+    });
     registerJob("hood-forensik", () => getConfig().hoodIntel.intervalForensikMenit * 60_000, async () => {
       if (!getConfig().hoodIntel.aktif) return;
       const { sinkronForensikHood } = await import("./belajar/hoodIntel.js");
