@@ -159,6 +159,24 @@ async function main(): Promise<void> {
       const { mclarenTick } = await import("./belajar/mclaren.js");
       await mclarenTick();
     });
+    // ---- Runner State Machine PRE-ENTRY & lapisan wallet/thesis (10 Sep 2026, rencana cari-runner) ----
+    // Modul dibuat bertahap; impor dinamis dijaga agar bot tetap hidup bila modul belum ada.
+    const jobAman = (modul: string, fn: string, gate: () => boolean) => async () => {
+      if (!gate()) return;
+      try {
+        const m = (await import(modul)) as Record<string, () => Promise<void>>;
+        await m[fn]!();
+      } catch (err) {
+        if (!/Cannot find module|ERR_MODULE_NOT_FOUND/.test(String(err))) throw err;
+      }
+    };
+    registerJob("runner-watchlist", () => 5 * 60_000, jobAman("./runner/watchlist.js", "susunWatchlistTick", () => getConfig().runnerWatch.pindai || getConfig().runnerWatch.aktif));
+    registerJob("runner-watch", () => 60_000, jobAman("./belajar/runnerWatch.js", "runnerWatchTick", () => getConfig().runnerWatch.pindai || getConfig().runnerWatch.aktif));
+    registerJob("runner-baseline", () => 24 * 3_600_000, jobAman("./runner/baseline.js", "runnerBaselineTick", () => getConfig().runnerWatch.pindai || getConfig().runnerWatch.aktif));
+    registerJob("mikro-bersih", () => 24 * 3_600_000, jobAman("./runner/watchlist.js", "mikroBersihTick", () => getConfig().mikro.aktif));
+    registerJob("wallet-memori", () => getConfig().walletMemori.intervalMenit * 60_000, jobAman("./belajar/walletMemori.js", "walletMemoriTick", () => getConfig().walletMemori.aktif));
+    registerJob("trader-validasi", () => getConfig().walletMemori.validasiTraderJam * 3_600_000, jobAman("./belajar/validasiTrader.js", "validasiTraderTick", () => getConfig().walletMemori.aktif));
+    registerJob("thesis-kol", () => 60_000, jobAman("./belajar/thesisKol.js", "thesisKolTick", () => getConfig().thesisKol.aktif));
     registerJob("hood-forensik", () => getConfig().hoodIntel.intervalForensikMenit * 60_000, async () => {
       if (!getConfig().hoodIntel.aktif) return;
       const { sinkronForensikHood } = await import("./belajar/hoodIntel.js");

@@ -634,7 +634,7 @@ async function processPosition(positionId: number): Promise<void> {
         const u = JSON.parse(ujiRaw) as { kode: string; timeStopMenit: number; minNaikPct: number; harapan?: boolean; harapanMenit?: number };
         const naikPct = pos.avg_entry_price ? ((price - pos.avg_entry_price) / pos.avg_entry_price) * 100 : 0;
         // F4R: time stop diputuskan cabangnya sendiri (runner/exitF4R.ts) — ditangguhkan saat state RUNNER
-        if (u.kode !== "F4R" && umurPosisiMenit >= u.timeStopMenit && naikPct < u.minNaikPct) {
+        if (u.kode !== "F4R" && u.kode !== "R" && umurPosisiMenit >= u.timeStopMenit && naikPct < u.minNaikPct) {
           alasanRusak.push(`Time stop uji ${u.kode}: ${Math.round(umurPosisiMenit)} menit, baru ${naikPct.toFixed(1)}% (< ${u.minNaikPct}%)`);
         }
         // "Did expected behavior happen?" (kerangka user 4 Sep 2026 05:00): kalau saya benar,
@@ -792,7 +792,7 @@ async function processPosition(positionId: number): Promise<void> {
   // --- VARIAN F4R (Runner Engine, 10 Sep 2026): cabang exit KHUSUS. TP1/SL struktural/TSL/time stop diputuskan
   //     state machine mikrostruktur (src2/runner/exitF4R.ts); jalur trailing/SL/TP umum di bawah tidak dipakai F4R.
   //     Rug & thesis stop umum di atas tetap berlaku. Varian lain tidak tersentuh.
-  if (kvGet(`varian_posisi_${pos.id}`) === "F4R") {
+  if (["F4R", "R"].includes(kvGet(`varian_posisi_${pos.id}`) ?? "")) { // R (pra-entry) memakai exit state machine yang sama
     await prosesExitF4R(pos.id, token, price, tickKonfirmasi, effHigh, (Date.now() - waktuMasuk) / 60_000, naikKonfirmasi, turunKonfirmasi);
     return;
   }

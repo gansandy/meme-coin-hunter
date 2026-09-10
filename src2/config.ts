@@ -723,7 +723,11 @@ export const ConfigSchema = z.object({
     lanjutMenitSetelahTutup: z.number().min(0).default(60), // tetap dipantau sesudah posisi tutup: apa yang terjadi sesudah kita keluar
     maksToken: z.number().int().min(1).default(30),
     maksBlokPerPanggilan: z.number().int().min(100).default(2000), // batas eth_getLogs RPC publik
-  }).default({ aktif: true, chains: ["robinhood", "bsc"], lanjutMenitSetelahTutup: 60, maksToken: 30, maksBlokPerPanggilan: 2000 }),
+    // Watchlist pra-entry (10 Sep 2026): pagu RPC per chain per menit, chunk alamat per getLogs, kejar celah.
+    maksRpcPerMenit: z.record(z.string(), z.number()).default({ robinhood: 60, bsc: 60, base: 30 }),
+    alamatPerGetLogs: z.record(z.string(), z.number()).default({ robinhood: 10, bsc: 25, base: 25 }),
+    maksKejarMenit: z.number().int().min(1).default(30),
+  }).default({ aktif: true, chains: ["robinhood", "bsc"], lanjutMenitSetelahTutup: 60, maksToken: 30, maksBlokPerPanggilan: 2000, maksRpcPerMenit: { robinhood: 60, bsc: 60, base: 30 }, alamatPerGetLogs: { robinhood: 10, bsc: 25, base: 25 }, maksKejarMenit: 30 }),
   // VARIAN T — PEMICU TWEET (10 Sep 2026, docs/RENCANA-RUNNER-ENGINE.md bagian B): tweet Elon/Trump/CZ/He Yi
   // dari channel repost Telegram (dibaca lewat sesi akun user, seperti chatCatatSaja) → kata kunci → token
   // narasi on-chain → posisi PAPER kode "T" (exit persis F4). `chats` kosong = modul tidur; pesan dari chat di
@@ -835,6 +839,46 @@ export const ConfigSchema = z.object({
     mcapMinUsd: 200_000, liqMinUsd: 20_000, holderMinRasio: 0.5, sentuhanMin: 2, toleransiZonaPct: 10, hariSejakAthMin: 1,
     candlePraLariMin: 2, bufferSlPct: 8, zonaPascaAth: false, lebarZonaPascaPct: 40, skorMasuk: 65, timeStopJam: 72, maksPosisi: 3, maksTokenPerTick: 400,
   }),
+  // RUNNER WATCH — Runner State Machine PRE-ENTRY (10 Sep 2026, rencana cari-runner §1–§5). Robinhood dulu.
+  // pindai=true: watchlist + skor + kartu tanpa posisi; aktif=true: buka posisi paper varian R.
+  runnerWatch: z.object({
+    pindai: z.boolean().default(true),
+    aktif: z.boolean().default(false),
+    chains: z.array(z.string()).default(["robinhood"]),
+    maksPerChain: z.number().int().min(10).default(60),
+    maksSnapshotPanas: z.number().int().min(30).default(180),
+    maksPosisi: z.number().int().min(1).default(4),
+    kartuThrottleJam: z.number().min(0).default(2),
+    kartuState: z.array(z.string()).default(["KANDIDAT", "ENTRY"]),
+    batas: z.object({ setup: z.number().default(55), setupAksel: z.number().default(48), kandidat: z.number().default(65), entry: z.number().default(75), entryAksel: z.number().default(65) })
+      .default({ setup: 55, setupAksel: 48, kandidat: 65, entry: 75, entryAksel: 65 }),
+    akselD15: z.number().default(12),
+    akselNaikBerturut: z.number().int().default(4),
+    antiKejarKali: z.number().default(1.5),
+    pullback: z.object({ rasioAthMin: z.number().default(3), umurMinJam: z.number().default(6), umurMaksHari: z.number().default(30), liqBertahanPct: z.number().default(50), holderBertahanPct: z.number().default(70) })
+      .default({ rasioAthMin: 3, umurMinJam: 6, umurMaksHari: 30, liqBertahanPct: 50, holderBertahanPct: 70 }),
+    retensiWatchHari: z.number().default(7),
+    retensiKandidatHari: z.number().default(30),
+  }).default({ pindai: true, aktif: false, chains: ["robinhood"], maksPerChain: 60, maksSnapshotPanas: 180, maksPosisi: 4, kartuThrottleJam: 2, kartuState: ["KANDIDAT", "ENTRY"], batas: { setup: 55, setupAksel: 48, kandidat: 65, entry: 75, entryAksel: 65 }, akselD15: 12, akselNaikBerturut: 4, antiKejarKali: 1.5, pullback: { rasioAthMin: 3, umurMinJam: 6, umurMaksHari: 30, liqBertahanPct: 50, holderBertahanPct: 70 }, retensiWatchHari: 7, retensiKandidatHari: 30 }),
+  // WALLET MEMORY (rencana §6): profil edge per wallet lintas token + validasi trader inti (hanya memberi tahu).
+  walletMemori: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().min(1).default(10),
+    runnerKali: z.number().default(3),
+    menangKali: z.number().default(1.5),
+    jendelaJam: z.number().default(24),
+    batasEarlyMenit: z.record(z.string(), z.number()).default({ solana: 30, bsc: 60, robinhood: 60, base: 60 }),
+    validasiTraderJam: z.number().default(1),
+  }).default({ aktif: true, intervalMenit: 10, runnerKali: 3, menangKali: 1.5, jendelaJam: 24, batasEarlyMenit: { solana: 30, bsc: 60, robinhood: 60, base: 60 }, validasiTraderJam: 1 }),
+  // THESIS KOL (rencana §7): parser thesis copyfomo, akumulasi beli ke-N lintas hari, conviction, konfluensi.
+  thesisKol: z.object({
+    aktif: z.boolean().default(true),
+    beliKeN: z.number().int().default(3),
+    thesisJam: z.number().default(48),
+    maksKelipatanDariPertama: z.number().default(2.5),
+    mundurHari: z.number().default(14),
+    kirimSinyal: z.boolean().default(true),
+  }).default({ aktif: true, beliKeN: 3, thesisJam: 48, maksKelipatanDariPertama: 2.5, mundurHari: 14, kirimSinyal: true }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —

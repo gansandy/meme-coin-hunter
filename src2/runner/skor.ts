@@ -51,7 +51,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const f1 = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(1) : "?");
 
 /** Absorpsi satu jendela → 0..1. Net sell diserap (harga turun jauh lebih sedikit dari mekanis AMM) = tinggi. */
-function absorpsiJendela(j: MetrikJendela): { nilai: number; ket: string } | null {
+export function absorpsiJendela(j: MetrikJendela): { nilai: number; ket: string } | null {
   if (j.nBaris === 0 || j.dHargaPct === null) return null;
   if (j.netFlowPctLiq === null) return { nilai: j.dHargaPct >= 0 ? 0.6 : 0.3, ket: `tanpa liq, Δ ${f1(j.dHargaPct)}%` };
   if (j.rasioAbsorpsi !== null) {
@@ -231,7 +231,7 @@ export async function runnerStateTick(): Promise<void> {
   if (sibuk) return;
   sibuk = true;
   try {
-    const ikut = new Set<string>(["F4R", ...f.catatVarian]);
+    const ikut = new Set<string>(["F4R", "R", ...f.catatVarian]); // R = varian pra-entry (10 Sep 2026)
     let n = 0;
     for (const p of listOpenPositions()) {
       const varian = kvGet(`varian_posisi_${p.id}`);
