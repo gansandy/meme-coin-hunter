@@ -593,7 +593,9 @@ export async function buatApp() {
     const cek = cache && Date.now() - cache.pada < CACHE_CEK_MS ? cache.cek : await kumpulkanCekToken(caBersih, chain === "auto" ? undefined : chain);
     if (!cek) { reply.code(404); return { pada: Date.now(), ok: false, alasan: "pair tidak ditemukan" }; }
     const catatan = String((req.body as { catatan?: unknown } | null)?.catatan ?? "").trim().slice(0, 200);
-    const teks = `📨 Cek CA dari dashboard${catatan ? ` — ${catatan}` : ""}\n\n${formatTeksCek(cek)}`;
+    const teks = `📨 Cek CA dari dashboard${catatan ? ` — ${catatan}` : ""}\n\n${formatTeksCek(cek)}
+🔗 GMGN: ${cek.tautan.gmgn}
+📋 CA: ${cek.ca}`;
     notifySinyal(teks);
     kvSet(kunciRem, String(Date.now()));
     logger.info(`Cek CA dikirim ke penerima sinyal: $${cek.simbol} ${cek.chain} ${cek.ca}`);
