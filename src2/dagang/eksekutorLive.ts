@@ -1440,7 +1440,7 @@ async function liveTickInti(): Promise<void> {
       await serial(`pos:${lp.position_id ?? lp.id}`, () => jualLive(lp, 1, `TOP-10 naik ${masuk.toFixed(0)}%→${kini.toFixed(0)}% (umpan/konsentrasi)`));
     }
   }
-  // 2c) Lantai setelah TP1 (−30%, semua chain) dan setelah TP2 (+12%, BSC): pelindung untuk sisa moonbag
+  // 2c) Lantai setelah TP1 (+5% sejak 11 Sep 2026, RH & BSC) dan setelah TP2 (+12%, BSC): pelindung untuk sisa moonbag
   {
     const c = t.pengamanServer;
     const tahapan: TahapLantai[] = [

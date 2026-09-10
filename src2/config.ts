@@ -625,10 +625,12 @@ export const ConfigSchema = z.object({
       // >30%; 7 dari 29 moonbag turun dulu ke bawah +12%, 0 ke bawah −30%) → lantai −30% dari beli: total posisi ≈ impas,
       // moonbag tidak terbunuh. Dipasang lewat jangkar seperti lantai TP2.
       slDasarSetelahTp1Chains: z.array(z.string()).default(["robinhood", "bsc"]),
-      slDasarTp1LantaiPct: z.number().default(-30),
+      // 11 Sep 2026 (user, kasus FLYBRAIN): lantai TP1 dinaikkan −30 → +5 %. Backtest 822 posisi: ekspektasi semua lantai
+      // −40…+20 % sama (≈1,88/$), impas+ hanya menukar 7 % pemenang terbunuh dengan "tidak pernah rugi setelah TP1".
+      slDasarTp1LantaiPct: z.number().default(5),
       slDasarLantaiPct: z.number().min(0).default(12),
       slDasarJangkarUsd: z.number().min(1).default(2),
-    }).default({ aktif: true, slTambahanPct: 5, trailingSetelahPct: 130, trailingDrawdownPct: 35, tanpaSl: false, slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: -30 }),
+    }).default({ aktif: true, slTambahanPct: 5, trailingSetelahPct: 130, trailingDrawdownPct: 35, tanpaSl: false, slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 5 }),
     // true = setiap beli live minta tombol konfirmasi di Telegram (3 menit); false = otomatis
     konfirmasi: z.boolean().default(false),
     pollDetik: z.number().min(1).default(3),
@@ -645,7 +647,7 @@ export const ConfigSchema = z.object({
     chains: ["robinhood"], varian: ["F"], varianChain: {}, varianTunggu: ["F"], modalPerPosisiUsd: 10, modalChainUsd: {}, modalVarianUsd: {}, maksPosisiLive: 5, maksBeliPerJam: 6, maksRugiHarianUsd: 30,
     likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
     antiKejarPct: 40, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30,
-    pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 130, trailingDrawdownPct: 35, tanpaSl: false , slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: -30 },
+    pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 130, trailingDrawdownPct: 35, tanpaSl: false , slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 5 },
     tokenNative: {
       solana: "So11111111111111111111111111111111111111112",
       bsc: "0x0000000000000000000000000000000000000000",
