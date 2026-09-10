@@ -49,6 +49,7 @@ export function kesehatanChatAlpha(db: Database.Database = getDb(), now = Date.n
   for (const c of cfg.telegram.chatCatatSaja) tambah(c, "catat");
   for (const c of cfg.tweet.chats) tambah(c, "tweet");
   for (const c of cfg.pembacaAlpha.chats) tambah(c, "alpha");
+  for (const c of Object.keys(cfg.telegram.chatIdAlias ?? {})) tambah(c, "alias");
   const j24 = now - 86_400_000;
   const per = new Map<string, { n: number; m: number }>();
   if (adaTabel(db, "dm_pantau")) {

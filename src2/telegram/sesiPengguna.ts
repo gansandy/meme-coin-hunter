@@ -44,6 +44,12 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
   // Channel repost tweet (varian T, 10 Sep 2026): ikut dicatat ke dm_pantau seperti chatCatatSaja, lalu diurai tweetPemicu.ts
   const chatTweet = new Set(getConfig().tweet.chats.map((u) => u.replace(/^@/, "").toLowerCase()));
   const chatCatat = new Set([...cfg.chatCatatSaja.map((u) => u.replace(/^@/, "").toLowerCase()), ...chatTweet]);
+  // alias → label: grup tanpa username dicocokkan lewat chat id atau judul persis (config telegram.chatIdAlias)
+  const aliasKeLabel = new Map<string, string>();
+  for (const [label, daftar] of Object.entries(cfg.chatIdAlias ?? {})) {
+    const l = label.replace(/^@/, "").toLowerCase();
+    for (const v of daftar) { const k = String(v).trim().toLowerCase(); if (k) aliasKeLabel.set(k, l); }
+  }
   try {
     klien = new TelegramClient(new StringSession(cfg.sesiPengguna), cfg.apiId, cfg.apiHash, {
       connectionRetries: 10,
@@ -67,9 +73,13 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
       const peta = new Map<string, { jenis: string; judul: string | null }>();
       for (const d of dialogs) {
         const e = d.entity as unknown as { username?: string; title?: string; firstName?: string; broadcast?: boolean; megagroup?: boolean; className?: string } | undefined;
-        if (!e?.username) continue;
-        const jenis = e.broadcast ? "channel" : e.megagroup ? "supergroup" : e.className === "User" ? "user" : "grup";
-        peta.set(e.username.toLowerCase(), { jenis, judul: e.title ?? e.firstName ?? null });
+        const jenis = e?.broadcast ? "channel" : e?.megagroup ? "supergroup" : e?.className === "User" ? "user" : "grup";
+        const info = { jenis, judul: e?.title ?? e?.firstName ?? null };
+        if (e?.username) peta.set(e.username.toLowerCase(), info);
+        // grup tanpa username: kenali lewat alias (chat id atau judul persis)
+        const idStr = String((d as { id?: unknown }).id ?? "").toLowerCase();
+        const lbl = aliasKeLabel.get(idStr) ?? aliasKeLabel.get((e?.title ?? "").trim().toLowerCase());
+        if (lbl) peta.set(lbl, info);
       }
       const semua = new Set([...pantau, ...chatPantau, ...chatCatat]);
       const status: Record<string, { ditemukan: boolean; jenis: string | null; judul: string | null }> = {};
@@ -109,6 +119,8 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         if (chatPantau.size > 0 || chatCatat.size > 0) {
           chatInfo = (await msg.getChat().catch(() => null)) as unknown as ChatInfo | null;
           namaChat = (chatInfo?.username ?? "").toLowerCase();
+          // tanpa username → coba alias lewat chat id atau judul persis
+          if (!namaChat) namaChat = aliasKeLabel.get(String(msg.chatId ?? "").toLowerCase()) ?? aliasKeLabel.get((chatInfo?.title ?? "").trim().toLowerCase()) ?? "";
         }
         const dariDm = pantau.has(namaPengirim);
         const dariChat = namaChat !== "" && chatPantau.has(namaChat);
@@ -117,7 +129,7 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
           // channel/supergroup lain yang akunnya ikuti tapi tidak dikonfigurasi → catat sekali per proses (bahan cek username)
           if (chatInfo && (chatInfo.broadcast || chatInfo.megagroup) && !chatAsingDicatat.has(namaChat || chatInfo.title || "?")) {
             chatAsingDicatat.add(namaChat || chatInfo.title || "?");
-            logger.info(`Sesi pengguna: pesan dari ${namaChat ? "@" + namaChat : "(tanpa username)"} "${chatInfo.title ?? "?"}" tidak dipantau (bukan di dmPantau/chatPantau/chatCatatSaja/tweet.chats)`);
+            logger.info(`Sesi pengguna: pesan dari ${namaChat ? "@" + namaChat : "(tanpa username)"} "${chatInfo.title ?? "?"}" id ${String(msg.chatId ?? "?")} tidak dipantau — tambahkan username/id ini ke telegram.chatCatatSaja atau telegram.chatIdAlias bila ingin dibaca`);
           }
           return;
         }

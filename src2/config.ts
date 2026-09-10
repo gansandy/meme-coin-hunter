@@ -53,6 +53,10 @@ export const ConfigSchema = z.object({
     // (call KOL, alert bot lain di grup). Kosong = hanya DM di atas.
     chatPantau: z.array(z.string()).default([]),
     chatCatatSaja: z.array(z.string()).default([]), // channel/grup yang hanya DICATAT ke dm_pantau (riset), tidak masuk antrean call
+    // ALIAS CHAT TANPA USERNAME (11 Sep 2026): grup privat yang di-join lewat tautan undangan TIDAK punya username,
+    // sehingga pencocokan berbasis username selalu meleset (kasus WhaleAI: akun ada di grupnya, pesannya dibuang).
+    // Bentuk: { "<label yang dipakai di chatPantau/chatCatatSaja/pembacaAlpha.chats>": ["<chat id>", "<judul persis>"] }.
+    chatIdAlias: z.record(z.string(), z.array(z.string())).default({}),
     // JALUR SINYAL TERPISAH (user 4 Sep 2026 23:40): chat Telegram kedua penerima kartu sinyal
     // varian terpilih (dipasang lewat /kode_sinyal di chat utama → /pasang_sinyal <kode> di chat kedua)
     chatIdSinyal: z.number().default(0),
