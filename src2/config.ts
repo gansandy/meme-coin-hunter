@@ -887,7 +887,9 @@ export const ConfigSchema = z.object({
     kirimTelegram: z.boolean().default(true),
     timeoutDetik: z.number().min(10).default(120),
     model: z.string().nullable().default(null), // null = pakai pembacaAlpha.model
-  }).default({ aktif: true, intervalMenit: 30, maksSaran: 5, maksKandidat: 20, liqMinUsd: 5_000, jendelaDedupJam: 2, kirimTelegram: true, timeoutDetik: 120, model: null }),
+    // chat umpan alert bot: temanya generik ("alert beli wallet fomo"), tidak dihitung sebagai narasi pasar
+    chatUmpanAlert: z.array(z.string()).default(["copyfomo_bot", "fomomulti", "fomomultievm", "fomomultirobinhood", "topfomoalerts"]),
+  }).default({ aktif: true, intervalMenit: 30, maksSaran: 5, maksKandidat: 20, liqMinUsd: 5_000, jendelaDedupJam: 2, kirimTelegram: true, timeoutDetik: 120, model: null, chatUmpanAlert: ["copyfomo_bot", "fomomulti", "fomomultievm", "fomomultirobinhood", "topfomoalerts"] }),
   // THESIS KOL (rencana §7): parser thesis copyfomo, akumulasi beli ke-N lintas hari, conviction, konfluensi.
   thesisKol: z.object({
     aktif: z.boolean().default(true),

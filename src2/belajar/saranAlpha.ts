@@ -53,12 +53,19 @@ const URUT_STATE: Record<string, number> = { ENTRY: 4, KANDIDAT: 3, SETUP: 2, WA
 // ---------------------------------------------------------------------------------------------
 // 1. Bahan
 // ---------------------------------------------------------------------------------------------
-export function temaMomentum(db: Database.Database, now: number): TemaMomentum[] {
+/** Chat yang isinya umpan alert bot (bukan diskusi) → temanya generik ("alert beli wallet fomo"), bukan narasi pasar. */
+export const CHAT_UMPAN_ALERT_DEFAULT = ["copyfomo_bot", "fomomulti", "fomomultievm", "fomomultirobinhood", "topfomoalerts"];
+/** Label tema yang sebenarnya kategori pesan, bukan narasi (putaran pertama 10 Sep: "alert beli wallet fomo", "thesis trader robinhood"). */
+export const TEMA_GENERIK = /alert|wallet fomo|thesis trader|alamat kontrak|tanpa konteks|tanpa tema|transaksi|pembelian|penjualan/i;
+export function temaMomentum(db: Database.Database, now: number, opsi: { chatAbaikan?: string[] } = {}): TemaMomentum[] {
   if (!adaTabel(db, "narasi_pesan")) return [];
+  const abaikan = new Set((opsi.chatAbaikan ?? CHAT_UMPAN_ALERT_DEFAULT).map((c) => c.toLowerCase()));
   const rows = db.prepare("SELECT pada, tema, simbol, chat, sentimen FROM narasi_pesan WHERE pada > ? AND status = 'ok' AND jenis IN ('call','thesis','news')").all(now - 86_400_000) as Array<{ pada: number; tema: string | null; simbol: string | null; chat: string | null; sentimen: string | null }>;
   const m = new Map<string, TemaMomentum>();
   for (const r of rows) {
+    if (r.chat && abaikan.has(r.chat.toLowerCase())) continue;
     const k = (r.tema ?? "").trim().toLowerCase() || "(tanpa tema)";
+    if (TEMA_GENERIK.test(k)) continue;
     const g = m.get(k) ?? { tema: k, n24j: 0, n6j: 0, momentum: 0, simbol: [], chats: [], sentimen: { positif: 0, negatif: 0, netral: 0 } };
     g.n24j++; if (now - r.pada <= 6 * 3_600_000) g.n6j++;
     if (r.simbol && !g.simbol.includes(r.simbol) && g.simbol.length < 8) g.simbol.push(r.simbol);
@@ -125,7 +132,7 @@ export function kumpulkanBahan(db: Database.Database = getDb(), now = Date.now()
     kandidat.push({ tokenId, simbol, chain: t.chain, ca: t.address, mcapUsd: mcap, liqUsd: liq, umurJam, holder: num(t.holder_count), harga: num(t.price_usd), runner, walletQ, walletAB, thesis, narasi, sumber: [...sumber], alertKol2j: { nHandle: kol.h, nBeli: kol.n }, praSkor: Math.round(praSkor * 10) / 10 });
   }
   kandidat.sort((a, b) => b.praSkor - a.praSkor);
-  return { pada: now, tema: temaMomentum(db, now), kandidat: kandidat.slice(0, cfg.maksKandidat), dibuang };
+  return { pada: now, tema: temaMomentum(db, now, { chatAbaikan: cfg.chatUmpanAlert }), kandidat: kandidat.slice(0, cfg.maksKandidat), dibuang };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -140,7 +147,7 @@ export function buatPromptSaran(b: BahanSaran, maksSaran: number): string {
     return `${i + 1}. $${k.simbol} [${k.chain}] CA=${k.ca}\n   pasar: mcap ${usdK(k.mcapUsd)}, liq ${usdK(k.liqUsd)}, umur ${k.umurJam ?? "?"} jam, holder ${k.holder ?? "?"}\n   runner: ${k.runner ? `${k.runner.state} skor ${k.runner.skor ?? "?"}` : "belum dinilai"} · walletQ ${k.walletQ ?? "?"} (${k.walletAB} wallet A/B) · alert KOL 2j: ${k.alertKol2j.nHandle} handle/${k.alertKol2j.nBeli} beli\n   thesis: ${k.thesis.nCaller} caller, konfluensi ${k.thesis.konfluensi}, conviction [${k.thesis.conviction.join(", ") || "-"}], caller sudah jual ${k.thesis.callerSudahJual}${k.thesis.ringkas ? ` · ${k.thesis.ringkas}` : ""}\n   narasi alpha: ${n}\n   sumber: ${k.sumber.join(", ")}`;
   }).join("\n");
   return [
-    "Kamu analis trenching meme coin yang skeptis. Tugas: (1) simpulkan NARASI/tema yang sedang jalan di grup alpha 24 jam terakhir (mana yang naik, stabil, turun), (2) pilih token dari DAFTAR KANDIDAT yang paling layak ENTRY sekarang karena narasinya sesuai tema yang naik, thesis/conviction masuk, dan datanya mendukung; token yang datanya bagus tapi belum waktunya → PANTAU; token yang narasinya sudah basi / caller sudah jual / mcap sudah terlalu tinggi → HINDARI.",
+    "Kamu analis trenching meme coin yang skeptis. Tugas: (1) simpulkan NARASI/tema yang sedang jalan di grup alpha 24 jam terakhir (mana yang naik, stabil, turun) — narasi = tema pasar (mis. AI agent, meme hewan, politik, tokoh, sektor), BUKAN kategori pesan seperti \"alert beli\" atau \"thesis trader\", (2) pilih token dari DAFTAR KANDIDAT yang paling layak ENTRY sekarang karena narasinya sesuai tema yang naik, thesis/conviction masuk, dan datanya mendukung; token yang datanya bagus tapi belum waktunya → PANTAU; token yang narasinya sudah basi / caller sudah jual / mcap sudah terlalu tinggi → HINDARI.",
     "Aturan keras: HANYA boleh memakai CA dari daftar kandidat (salin persis). Maksimal " + maksSaran + " saran. Jangan mengarang data. Keyakinan 0–100 jujur (ENTRY hanya bila ≥ 60). Alasan dan risiko masing-masing 1–2 kalimat Indonesia, sebut fakta konkret (tema, conviction, state runner, walletQ, mcap).",
     "Jawab HANYA JSON dengan bentuk: {\"narasi\":[{\"tema\":\"...\",\"status\":\"naik|stabil|turun\",\"ringkas\":\"1 kalimat\",\"token\":[\"$SYM\"]}],\"saran\":[{\"ca\":\"...\",\"simbol\":\"...\",\"chain\":\"...\",\"aksi\":\"ENTRY|PANTAU|HINDARI\",\"keyakinan\":0,\"alasan\":\"...\",\"risiko\":\"...\"}],\"catatan\":\"1 kalimat: kondisi pasar/grup secara umum\"}",
     "", "TEMA NARASI 24 JAM (n24j = jumlah pesan, momentum >1 = makin ramai 6 jam terakhir):", tema || "- (belum ada narasi)",

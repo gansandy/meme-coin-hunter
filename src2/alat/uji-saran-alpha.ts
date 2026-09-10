@@ -52,6 +52,8 @@ for (let i = 0; i < 10; i++) ins.run(now - i * 2 * 3600e3, "AI Agent", "A" + i, 
 for (let i = 0; i < 5; i++) ins.run(now - i * 3600e3, "dog meta", "D", "g2", "negatif", "thesis"); // 5 pesan, semua dalam 6 jam
 ins.run(now - 1000, null, "X", "g1", "netral", "call"); // tanpa tema → dibuang
 ins.run(now - 1000, "AI Agent", "C", "g1", "netral", "chatter"); // chatter → tidak dihitung
+for (let i = 0; i < 6; i++) ins.run(now - i * 1000, "alert beli wallet fomo", "Z" + i, "fomomulti", "positif", "call"); // umpan alert → bukan narasi
+ins.run(now - 500, "politik amerika", "P", "fomomulti", "positif", "call"); // chat umpan alert → diabaikan walau temanya nyata
 const tm = temaMomentum(db, now);
 cek("tema tanpa tema & chatter tidak dihitung; 2 tema", tm.length === 2, JSON.stringify(tm.map((t) => t.tema)));
 const ai = tm.find((t) => t.tema === "ai agent")!, dog = tm.find((t) => t.tema === "dog meta")!;
