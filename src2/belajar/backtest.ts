@@ -1,4 +1,5 @@
 import { getConfig } from "../config.js";
+import { biayaTetapPerTxUsd } from "../dagang/biaya.js";
 import { listRecentTokens, type TokenRow } from "../db/repos.js";
 import { fetchOhlcv, fetchTrendingPools, fetchNewPools } from "../collectors/geckoterminal.js";
 import type { Candle, Chain } from "../collectors/types.js";
@@ -62,11 +63,11 @@ function feePct(): number {
   return p.feeDexPct + p.feeGmgnPct;
 }
 
-function buyFill(pos: SimPos, priceRaw: number, usd: number, isLimit: boolean): void {
+function buyFill(pos: SimPos, priceRaw: number, usd: number, isLimit: boolean, chain?: string): void {
   const cfg = getConfig();
   const slip = isLimit ? 0.3 : cfg.paper.slippageDasarPct + 1; // impact ~1% (likuiditas historis tidak ada)
   const price = priceRaw * (1 + slip / 100);
-  const fee = (usd * feePct()) / 100 + (cfg.paper.priorityFeeUsd + cfg.paper.jitoTipUsd + cfg.paper.baseFeeUsd);
+  const fee = (usd * feePct()) / 100 + biayaTetapPerTxUsd(chain); // 10 Sep 2026: biaya tetap per chain
   const qty = Math.max(0, usd - fee) / price;
   pos.avg = pos.qty + qty > 0 ? (pos.qty * pos.avg + qty * price) / (pos.qty + qty) : price;
   pos.qty += qty;
@@ -75,12 +76,12 @@ function buyFill(pos: SimPos, priceRaw: number, usd: number, isLimit: boolean): 
   pos.sl = pos.slStruktural !== null ? Math.max(pos.slStruktural, slPct) : slPct;
 }
 
-function sellFill(pos: SimPos, priceRaw: number, fraction: number): number {
+function sellFill(pos: SimPos, priceRaw: number, fraction: number, chain?: string): number {
   const cfg = getConfig();
   const qty = pos.qty * fraction;
   const price = priceRaw * (1 - (cfg.paper.slippageDasarPct + 1) / 100);
   const gross = qty * price;
-  const fee = (gross * feePct()) / 100 + (cfg.paper.priorityFeeUsd + cfg.paper.jitoTipUsd + cfg.paper.baseFeeUsd);
+  const fee = (gross * feePct()) / 100 + biayaTetapPerTxUsd(chain); // 10 Sep 2026: biaya tetap per chain
   const net = Math.max(0, gross - fee);
   pos.realized += net - pos.avg * qty;
   pos.qty -= qty;
@@ -100,7 +101,7 @@ function simulateToken(
   const ta = analyze(candles.slice(0, WARMUP), decisionBar.close);
   if (ta.structure === "BEARISH") return null; // aturan hidup: jangan lawan struktur
 
-  const plan: TradePlan = buildPlan(decisionBar.close, ta, cfg.strategi.modalPerPosisiUsd, strategi);
+  const plan: TradePlan = buildPlan(decisionBar.close, ta, cfg.strategi.modalPerPosisiUsd, strategi, null, token.chain);
   if (plan.rungs.length === 0) return null;
 
   const barsPerJam = 12;
@@ -119,7 +120,7 @@ function simulateToken(
 
   for (const r of plan.rungs) {
     if (r.tipe === "market") {
-      buyFill(pos, decisionBar.close, r.usdAmount, false);
+      buyFill(pos, decisionBar.close, r.usdAmount, false, token.chain);
       pos.filled.push(r.label);
     } else if (r.targetPrice !== null) {
       pos.pendingRungs.push({ label: r.label, target: r.targetPrice, usd: r.usdAmount, expiresBar: expiryBars });
@@ -136,7 +137,7 @@ function simulateToken(
     pos.pendingRungs = pos.pendingRungs.filter((r) => {
       if (i > r.expiresBar) return false; // kedaluwarsa
       if (bar.low <= r.target) {
-        buyFill(pos, r.target, r.usd, true);
+        buyFill(pos, r.target, r.usd, true, token.chain);
         pos.filled.push(r.label);
         return false;
       }
@@ -147,7 +148,7 @@ function simulateToken(
 
     // 2) rug: harga hancur -90% dari rata-rata entry → keluar di close (bukan di SL)
     if (bar.low <= pos.avg * 0.1) {
-      sellFill(pos, bar.close, 1);
+      sellFill(pos, bar.close, 1, token.chain);
       exitReason = "RUG";
       exitTs = bar.ts;
       break;
@@ -155,7 +156,7 @@ function simulateToken(
 
     // 3) stop loss
     if (pos.sl !== null && bar.low <= pos.sl) {
-      sellFill(pos, pos.sl, 1);
+      sellFill(pos, pos.sl, 1, token.chain);
       exitReason = "SL";
       exitTs = bar.ts;
       break;
@@ -166,12 +167,12 @@ function simulateToken(
       if (tp.done) continue;
       const target = pos.avg * (1 + tp.naikPct / 100);
       if (bar.high >= target) {
-        sellFill(pos, target * 0.98, tp.jualPorsi);
+        sellFill(pos, target * 0.98, tp.jualPorsi, token.chain);
         tp.done = true;
       }
     }
     if (pos.tps.every((t) => t.done) && pos.qty * bar.close < 1) {
-      if (pos.qty > 0) sellFill(pos, bar.close, 1);
+      if (pos.qty > 0) sellFill(pos, bar.close, 1, token.chain);
       exitReason = "TP_SELESAI";
       exitTs = bar.ts;
       break;
@@ -180,7 +181,7 @@ function simulateToken(
 
   // Posisi masih terbuka di akhir data → tutup mark-to-market (jujur soal sisa)
   if (pos.qty > 0) {
-    sellFill(pos, candles[candles.length - 1]!.close, 1);
+    sellFill(pos, candles[candles.length - 1]!.close, 1, token.chain);
   }
   if (pos.invested === 0) return null;
 

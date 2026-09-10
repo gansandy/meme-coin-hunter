@@ -15,6 +15,29 @@ import { getConfig } from "../config.js";
 //   • sewa akun token (ATA) $0,209 — REFUNDABLE penuh saat akun ditutup
 //   • price impact di $20 hampir nol (0,2% di pool $20rb) — bukan masalah utama
 
+/**
+ * BIAYA TETAP PER TRANSAKSI PER CHAIN (10 Sep 2026).
+ * Dulu semua chain memakai angka Solana (priority + Jito tip + base ≈ $0,207/tx) → BSC
+ * dilebihkan ~15× (gas nyata BSC median $0,014/tx dari live_trades). Sekarang:
+ *   • chain ada di paper.biayaTetapPerTxUsd dan nilainya angka → pakai angka itu
+ *   • null / chain tak dikenal / chain kosong → jumlah priority + jito + base (perilaku lama)
+ * Solana default null → hasil Solana TIDAK berubah.
+ */
+export function biayaTetapPerTxUsd(chain?: string | null): number {
+  const p = getConfig().paper;
+  const lama = p.priorityFeeUsd + p.jitoTipUsd + p.baseFeeUsd;
+  const c = (chain ?? "").toLowerCase();
+  const tabel = p.biayaTetapPerTxUsd as Record<string, number | null | undefined>;
+  const v = c ? tabel[c] : undefined;
+  return typeof v === "number" ? v : lama;
+}
+
+/** Sewa akun token (ATA) hanya ada di Solana; chain EVM (bsc/robinhood/base) = 0. */
+export function sewaAkunTokenUsd(chain?: string | null): number {
+  const c = (chain ?? "solana").toLowerCase();
+  return c === "solana" ? getConfig().paper.sewaAkunTokenUsd : 0;
+}
+
 export interface RincianBiaya {
   label: string;
   usd: number;
@@ -45,18 +68,20 @@ export function priceImpactPct(orderUsd: number, likuiditasUsd: number | null): 
  * @param likuiditasUsd likuiditas pool token
  * @param jumlahBeli berapa transaksi pembelian (rung ladder)
  * @param jumlahJual berapa transaksi penjualan (tingkat TP + sisa)
+ * @param chain chain token (10 Sep 2026: biaya tetap & sewa ATA per chain; kosong = Solana/lama)
  */
 export function estimasiBiayaPulangPergi(
   posisiUsd: number,
   likuiditasUsd: number | null,
   jumlahBeli: number,
   jumlahJual: number,
+  chain?: string | null,
 ): EstimasiBiaya {
   const p = getConfig().paper;
   const rincian: RincianBiaya[] = [];
 
   const feePersenPerLeg = p.feeDexPct + p.feeGmgnPct;
-  const tetapPerTx = p.priorityFeeUsd + p.jitoTipUsd + p.baseFeeUsd;
+  const tetapPerTx = biayaTetapPerTxUsd(chain);
 
   // --- Sisi beli ---
   const perBeli = posisiUsd / Math.max(jumlahBeli, 1);
@@ -73,12 +98,12 @@ export function estimasiBiayaPulangPergi(
   const tetapJual = tetapPerTx * jumlahJual;
 
   // --- Sewa akun token: dibayar sekali, dikembalikan penuh bila akun ditutup ---
-  const sewaBersih = p.klaimSewaAkun ? 0 : p.sewaAkunTokenUsd;
+  const sewaBersih = p.klaimSewaAkun ? 0 : sewaAkunTokenUsd(chain);
 
   rincian.push(
     { label: `Fee platform + DEX (${feePersenPerLeg}% × 2 leg)`, usd: feeBeli + feeJual },
     {
-      label: `Biaya tetap (priority fee + tip) × ${jumlahBeli + jumlahJual} transaksi`,
+      label: `Biaya tetap (${chain ? `gas ${chain}` : "priority fee + tip"}) × ${jumlahBeli + jumlahJual} transaksi`,
       usd: tetapBeli + tetapJual,
       catatan:
         tetapPerTx > 0.05
@@ -117,10 +142,10 @@ export function estimasiBiayaPulangPergi(
  * Ukuran posisi minimum agar biaya TETAP (tidak menyusut dengan size) tetap wajar.
  * Riset: pada setelan bawaan bot, biaya tetap $0,41/putaran → posisi $41 agar 1%.
  */
-export function ukuranMinimumWajar(dragMaksPct = 2): number {
+export function ukuranMinimumWajar(dragMaksPct = 2, chain?: string | null): number {
   const p = getConfig().paper;
-  const tetapPerPutaran = (p.priorityFeeUsd + p.jitoTipUsd + p.baseFeeUsd) * 2 +
-    (p.klaimSewaAkun ? 0 : p.sewaAkunTokenUsd);
+  const tetapPerPutaran = biayaTetapPerTxUsd(chain) * 2 +
+    (p.klaimSewaAkun ? 0 : sewaAkunTokenUsd(chain));
   if (dragMaksPct <= 0) return 0;
   return Math.ceil((tetapPerPutaran / dragMaksPct) * 100);
 }

@@ -16,7 +16,7 @@ export function gerbangEksekusi(f: TokenFakta, k: Konteks): HasilGerbang {
   if (!sizing.layak) {
     return tahan("eksekusi", sizing.alasan, { modalKerjaUsd: k.cfg.sizing.modalKerjaUsd });
   }
-  const est = estimasiBiayaPulangPergi(sizing.usd, liq, 1, 1);
+  const est = estimasiBiayaPulangPergi(sizing.usd, liq, 1, 1, f.token.chain); // 10 Sep 2026: biaya tetap per chain
   const bukti = {
     posisiUsd: Math.round(sizing.usd * 100) / 100,
     likuiditasUsd: Math.round(liq),
