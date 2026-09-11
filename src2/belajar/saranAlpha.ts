@@ -26,6 +26,7 @@ import { thesisToken } from "./thesisKol.js";
 import { kualitasWalletToken } from "./walletKonfirmasi.js";
 import { alasanScamDariGmgnJsonStr } from "../keputusan/scamTransferIn.js";
 import { catatSinyal } from "./sinyal.js";
+import { cocokKeluarga, hitungMetaTema, type MetaTema } from "./metaTema.js";
 
 // ---------------------------------------------------------------------------------------------
 // Tipe
@@ -42,7 +43,7 @@ export interface KandidatSaran {
   alertKol2j: { nHandle: number; nBeli: number };
   praSkor: number;
 }
-export interface BahanSaran { pada: number; tema: TemaMomentum[]; kandidat: KandidatSaran[]; dibuang: Array<{ simbol: string; alasan: string }> }
+export interface BahanSaran { pada: number; tema: TemaMomentum[]; meta: MetaTema[]; kandidat: KandidatSaran[]; dibuang: Array<{ simbol: string; alasan: string }> }
 export interface SaranToken { ca: string; simbol: string; chain: string; aksi: "ENTRY" | "PANTAU" | "HINDARI"; keyakinan: number; alasan: string; risiko: string }
 export interface HasilSaran { pada: number; model: string | null; ms: number; narasi: Array<{ tema: string; status: "naik" | "stabil" | "turun"; ringkas: string; token: string[] }>; saran: SaranToken[]; catatan: string; nKandidat: number; gagal: string | null }
 
@@ -101,6 +102,14 @@ export function kumpulkanBahan(db: Database.Database = getDb(), now = Date.now()
     }
   });
 
+  // META DARI NAMA TOKEN (11 Sep 2026): token kecil di chain live dari keluarga meta yang sedang ramai ikut jadi kandidat
+  let meta: MetaTema[] = [];
+  try { meta = hitungMetaTema(db, now); } catch { meta = []; }
+  const metaRamai = new Set(meta.filter((m) => m.nAlert6j >= 5 && m.momentum >= 1.2).map((m) => m.keluarga));
+  for (const m of meta) if (metaRamai.has(m.keluarga)) for (const t of m.kecilChainLive) {
+    const r = db.prepare("SELECT id FROM tokens WHERE chain = ? AND lower(address) = lower(?) LIMIT 1").get(t.chain, t.ca) as { id: number } | undefined;
+    tambah(r?.id, `meta:${m.keluarga}`);
+  }
   const kandidat: KandidatSaran[] = []; const dibuang: BahanSaran["dibuang"] = [];
   const qRst = adaTabel(db, "runner_state_token") ? db.prepare("SELECT state_pra, skor_masuk, komponen_json FROM runner_state_token WHERE token_id = ? ORDER BY ts DESC LIMIT 1") : null;
   const qKol = adaTabel(db, "kol_alert") ? db.prepare("SELECT COUNT(DISTINCT handle) h, COUNT(*) n FROM kol_alert WHERE lower(ca) = lower(?) AND arah = 'beli' AND pada > ?") : null;
@@ -128,11 +137,13 @@ export function kumpulkanBahan(db: Database.Database = getDb(), now = Date.now()
     const kol = qKol ? (qKol.get(t.address, j2) as { h: number; n: number }) : { h: 0, n: 0 };
     const umurJam = t.pair_created_at ? Math.round(((now - t.pair_created_at) / 3_600_000) * 10) / 10 : null;
     // pra-skor deterministik: urutan yang dilihat model (bukan keputusan)
-    const praSkor = (runner ? (URUT_STATE[runner.state] ?? 0) * 8 + (runner.skor ?? 0) / 5 : 0) + thesis.conviction.length * 12 + Math.min(3, thesis.konfluensi) * 6 + Math.min(3, narasi.length) * 5 + (walletQ ?? 0) / 10 + kol.h * 4 - thesis.callerSudahJual * 3;
+    const kelMeta = cocokKeluarga(t.symbol, t.name);
+    const bonusMeta = kelMeta && metaRamai.has(kelMeta) ? 10 : 0;
+    const praSkor = bonusMeta + (runner ? (URUT_STATE[runner.state] ?? 0) * 8 + (runner.skor ?? 0) / 5 : 0) + thesis.conviction.length * 12 + Math.min(3, thesis.konfluensi) * 6 + Math.min(3, narasi.length) * 5 + (walletQ ?? 0) / 10 + kol.h * 4 - thesis.callerSudahJual * 3;
     kandidat.push({ tokenId, simbol, chain: t.chain, ca: t.address, mcapUsd: mcap, liqUsd: liq, umurJam, holder: num(t.holder_count), harga: num(t.price_usd), runner, walletQ, walletAB, thesis, narasi, sumber: [...sumber], alertKol2j: { nHandle: kol.h, nBeli: kol.n }, praSkor: Math.round(praSkor * 10) / 10 });
   }
   kandidat.sort((a, b) => b.praSkor - a.praSkor);
-  return { pada: now, tema: temaMomentum(db, now, { chatAbaikan: cfg.chatUmpanAlert }), kandidat: kandidat.slice(0, cfg.maksKandidat), dibuang };
+  return { pada: now, tema: temaMomentum(db, now, { chatAbaikan: cfg.chatUmpanAlert }), meta, kandidat: kandidat.slice(0, cfg.maksKandidat), dibuang };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -151,6 +162,8 @@ export function buatPromptSaran(b: BahanSaran, maksSaran: number): string {
     "Aturan keras: HANYA boleh memakai CA dari daftar kandidat (salin persis). Maksimal " + maksSaran + " saran. Jangan mengarang data. Keyakinan 0–100 jujur (ENTRY hanya bila ≥ 60). Alasan dan risiko masing-masing 1–2 kalimat Indonesia, sebut fakta konkret (tema, conviction, state runner, walletQ, mcap).",
     "Jawab HANYA JSON dengan bentuk: {\"narasi\":[{\"tema\":\"...\",\"status\":\"naik|stabil|turun\",\"ringkas\":\"1 kalimat\",\"token\":[\"$SYM\"]}],\"saran\":[{\"ca\":\"...\",\"simbol\":\"...\",\"chain\":\"...\",\"aksi\":\"ENTRY|PANTAU|HINDARI\",\"keyakinan\":0,\"alasan\":\"...\",\"risiko\":\"...\"}],\"catatan\":\"1 kalimat: kondisi pasar/grup secara umum\"}",
     "", "TEMA NARASI 24 JAM (n24j = jumlah pesan, momentum >1 = makin ramai 6 jam terakhir):", tema || "- (belum ada narasi)",
+    "", "META DARI NAMA TOKEN (hitungan pasti dari alert beli KOL 24 jam; momentum >1 = makin ramai 6 jam terakhir). Ini bukti keras, pakai untuk menilai narasi dan memilih token:",
+    (b.meta ?? []).slice(0, 6).map((m) => `- ${m.keluarga}: ${m.nToken24j} token, ${m.nAlert24j} alert/24j (${m.nAlert6j} dalam 6j, momentum ${m.momentum}), ${m.nHandle24j} KOL; chain ${Object.entries(m.perChain).map(([c, n]) => `${c} ${n}`).join(", ")}; teratas ${m.token.slice(0, 5).map((t) => "$" + t.simbol).join(", ")}; kecil di chain live: ${m.kecilChainLive.slice(0, 4).map((t) => "$" + t.simbol + "[" + t.chain + "]").join(", ") || "-"}`).join("\n") || "- (tidak ada)",
     "", "DAFTAR KANDIDAT (urut pra-skor, sudah disaring: bukan scam, hard filter lolos):", kandidat || "(kosong)",
     "", `Waktu sekarang: ${new Date(b.pada).toISOString()}.`,
   ].join("\n");

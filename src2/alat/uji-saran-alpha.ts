@@ -13,7 +13,7 @@ const k = (i: number, chain: string, extra: Partial<KandidatSaran> = {}): Kandid
   narasi: [{ pada: Date.now() - 3600e3, chat: "ggxyztrading", caller: "epik", jenis: "call", tema: "ai agent", narasi: "Token AI agent dengan produk nyata", sentimen: "positif", simbol: `T${i}`, chain }],
   sumber: ["watchlist:KANDIDAT", "conviction"], alertKol2j: { nHandle: 2, nBeli: 3 }, praSkor: 50 - i, ...extra,
 });
-const bahan: BahanSaran = { pada: Date.now(), tema: [{ tema: "ai agent", n24j: 20, n6j: 9, momentum: 1.8, simbol: ["T1", "T2"], chats: ["ggxyztrading"], sentimen: { positif: 12, negatif: 2, netral: 6 } }], kandidat: [k(1, "robinhood"), k(2, "bsc"), k(3, "solana")], dibuang: [] };
+const bahan: BahanSaran = { pada: Date.now(), meta: [], tema: [{ tema: "ai agent", n24j: 20, n6j: 9, momentum: 1.8, simbol: ["T1", "T2"], chats: ["ggxyztrading"], sentimen: { positif: 12, negatif: 2, netral: 6 } }], kandidat: [k(1, "robinhood"), k(2, "bsc"), k(3, "solana")], dibuang: [] };
 
 // prompt memuat tema, CA, aturan
 const prompt = buatPromptSaran(bahan, 5);

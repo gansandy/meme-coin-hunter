@@ -112,7 +112,7 @@ export function buatPromptBatch(pesan: PesanMasuk[]): string {
     `- "simbol": ticker token utama tanpa $ dan tanpa # (contoh "CLAWDHOOD"), null bila tidak ada.`,
     `- "chain": salah satu "solana" | "bsc" | "base" | "robinhood" | null. Petunjuk: #bnb = bsc, #solana = solana, #base = base, "ROBINHOOD" = robinhood, alamat base58 = solana.`,
     `- "narasi": SATU kalimat bahasa Indonesia (maks 25 kata) tentang cerita/alasan token dibicarakan (meta, katalis, siapa beli, thesis). Bila hanya alert transaksi tanpa cerita, sebutkan itu (contoh: "5 wallet Fomo membeli token pump.fun berumur 5 jam").`,
-    `- "tema": label meta/narasi 2-4 kata huruf kecil untuk pengelompokan (contoh: "kucing politik", "ai agent", "alert beli wallet fomo", "thesis trader robinhood", "makro bitcoin"). null bila tidak jelas.`,
+    `- "tema": META PASAR 1-3 kata huruf kecil — keluarga/cerita token (contoh: "kucing", "anjing", "ai agent", "tokoh politik", "saham tokenisasi", "makro bitcoin", "launchpad baru"). WAJIB isi meta konten bila pesan menyebut token/cerita; JANGAN memakai kategori pesan seperti "info token robinhood", "thesis trader …", "token solana" (chain bukan tema). null hanya bila tidak ada cerita.`,
     `- "jenis": "call" (ajakan/alert beli atau posting CA), "thesis" (argumen/analisis mengapa token bagus/jelek), "news" (berita/katalis eksternal), "chatter" (obrolan/lainnya).`,
     `- "caller": nama/handle orang yang memposting/membeli/mempromosikan bila ada (contoh dari "🏆 #33 · aki (@aki11a)" → "aki11a"). Untuk alert bot yang menyebut beberapa wallet, isi dengan wallet pertama. null bila tidak ada.`,
     `- "callers": array SEMUA nama/handle caller atau wallet yang disebut (maks 8), tanpa @. [] bila tidak ada.`,
@@ -121,7 +121,7 @@ export function buatPromptBatch(pesan: PesanMasuk[]): string {
     `Aturan khusus alert bot: "N wallets purchased #X" (bot Fomo) atau "FOMO TOP BUY" = jenis "call", sentimen "positif", caller = wallet/trader pertama yang disebut, tema "alert beli wallet fomo" (atau "alert beli trader robinhood"); "FOMO TOP SELL" = jenis "call", sentimen "negatif". Thesis yang berbunyi "пока не опубликован" berarti belum ada thesis.`,
     ``,
     `Jawab HANYA dengan satu array JSON berisi tepat ${pesan.length} objek, urut sesuai nomor, tanpa teks lain, tanpa blok kode markdown. Contoh bentuk:`,
-    `[{"i":1,"ca":["0xabc…lengkap"],"simbol":"DEBT","chain":"robinhood","narasi":"Trader ogle menjual DEBT setelah thesis plafon utang.","tema":"thesis trader robinhood","jenis":"call","caller":"ogle","callers":["ogle"],"sentimen":"negatif"}]`,
+    `[{"i":1,"ca":["0xabc…lengkap"],"simbol":"DEBT","chain":"robinhood","narasi":"Trader ogle menjual DEBT setelah thesis plafon utang.","tema":"makro utang as","jenis":"call","caller":"ogle","callers":["ogle"],"sentimen":"negatif"}]`,
     ``,
     daftar,
   ].join("\n");

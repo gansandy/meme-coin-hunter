@@ -890,6 +890,17 @@ async function muatAlpha() {
     dk.append(t);
   }
   const dt = bersih($("#alphaTema"));
+  if ((u.meta ?? []).length) {
+    dt.append(el("h3", { style: "margin:4px 0" }, "Meta dari nama token (alert beli KOL 24 jam)"));
+    const tm = el("table", { class: "ringkas" });
+    tm.append(el("tr", null, ["Meta", "Token", "Alert 24j", "6 jam", "Momentum", "KOL", "Chain", "Teratas", "Kecil di chain live"].map((h) => el("th", null, h))));
+    for (const m of u.meta.slice(0, 8)) tm.append(el("tr", null, el("td", null, el("b", null, m.emoji + " " + m.keluarga)), el("td", null, m.nToken24j), el("td", null, m.nAlert24j), el("td", null, m.nAlert6j),
+      el("td", { style: "color:" + (m.momentum >= 1.8 ? "var(--hijau)" : "var(--redup)") }, m.momentum + "×"), el("td", null, m.nHandle24j), el("td", { style: "color:var(--redup)" }, Object.entries(m.perChain).map(([c, n]) => c + " " + n).join(", ")),
+      el("td", { style: "white-space:normal;max-width:300px" }, m.token.slice(0, 6).map((t) => "$" + t.simbol + " " + t.nAlert + "×").join(", ")),
+      el("td", { style: "white-space:normal;max-width:320px" }, ...(m.kecilChainLive.length ? m.kecilChainLive.slice(0, 5).map((t) => el("span", { style: "margin-right:6px" }, "$" + t.simbol + " " + t.chain + " " + usd(t.mcapKini ?? t.mcapPertama), tombolCek(t.chain, t.ca))) : ["—"]))));
+    dt.append(tm);
+    dt.append(el("h3", { style: "margin:10px 0 4px" }, "Tema narasi (pembaca alpha)"));
+  }
   if (!u.tema.length) dt.append(el("div", { class: "kosong-teks" }, "Belum ada narasi 24 jam."));
   else {
     const t = el("table", { class: "ringkas" });

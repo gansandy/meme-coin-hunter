@@ -8,6 +8,7 @@
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb, kvGetJson } from "../db/database.js";
+import { hitungMetaTema } from "./metaTema.js";
 
 export interface NarasiCa { pada: number; chat: string | null; caller: string | null; jenis: string | null; tema: string | null; narasi: string | null; sentimen: string | null; simbol: string | null; chain: string | null }
 
@@ -101,6 +102,7 @@ export function ringkasanAlpha(jam = 24, db: Database.Database = getDb(), now = 
     chat: kesehatanChatAlpha(db, now),
     ringkas: { narasi: narasi.length, gagal, chatter: chatter.reduce((a, c) => a + c.n, 0), perChain: Object.fromEntries(perChain), chainWatchlist: getConfig().runnerWatch.chains },
     tema: temaList,
+    meta: (() => { try { return hitungMetaTema(db, now); } catch { return []; } })(),
     narasi: narasi.slice(0, 120),
     konfluensi, callerStat,
   };

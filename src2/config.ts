@@ -899,6 +899,18 @@ export const ConfigSchema = z.object({
     hitRunnerAcuan: z.number().min(0.05).max(1).default(0.32), // hit runner yang dianggap penuh (≈3× rata-rata populasi 10,7 %)
   }).default({ aktif: true, intervalMenit: 10, runnerKali: 3, menangKali: 1.5, jendelaJam: 24, batasEarlyMenit: { solana: 30, bsc: 60, robinhood: 60, base: 60 }, validasiTraderJam: 1, hitRunnerAcuan: 0.32 }),
   // AGEN SARAN ALPHA (10 Sep 2026 malam, user): narasi yang sedang jalan → saran ENTRY/PANTAU/HINDARI dari kandidat nyata.
+  // META DARI NAMA TOKEN (user 11 Sep 2026 malam, "banyak meta kucing"): hitungan deterministik dari nama token yang dibeli KOL;
+  // keluarga kosong = pakai KELUARGA_BAKU di src2/belajar/metaTema.ts. Laporan Telegram saat sebuah meta melonjak.
+  metaTema: z.object({
+    aktif: z.boolean().default(true),
+    keluarga: z.record(z.string(), z.array(z.string())).default({}),
+    minAlert6j: z.number().int().min(1).default(8),
+    minMomentum: z.number().min(0).default(1.8),
+    minToken24j: z.number().int().min(1).default(4),
+    jedaLaporJam: z.number().min(0).default(6),
+    mcapKecilUsd: z.number().min(0).default(1_000_000),
+    intervalMenit: z.number().min(1).default(15),
+  }).default({ aktif: true, keluarga: {}, minAlert6j: 8, minMomentum: 1.8, minToken24j: 4, jedaLaporJam: 6, mcapKecilUsd: 1_000_000, intervalMenit: 15 }),
   // VARIAN KOLplus (user 11 Sep 2026 malam): ikut KOL akumulatif (sedikit aped, sering menambah) — masuk di beli pertama,
   // jual bertahap saat dia menambah, keluar bila dia menjual. Paper saja, kode "KP". Riset: src2/alat/kol-akumulatif.cjs.
   kolplus: z.object({
