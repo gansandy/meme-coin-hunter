@@ -1,7 +1,7 @@
 // META DARI NAMA TOKEN (user 11 Sep 2026 malam: "sekarang ini keliatannya banyak meta kucing… kucing bisa jadi banyak runner").
 // Pembaca alpha (model) memberi label tema generik ("info token robinhood", "thesis trader robinhood"), jadi meta seperti KUCING
 // tidak pernah muncul sebagai narasi. Di sini meta dihitung DETERMINISTIK dari nama/ticker token yang dibeli KOL 24 jam terakhir
-// (kol_alert copyfomo + kol_fomo_events tape fomo.family): keluarga kata kunci → jumlah token, alert, KOL, per chain, momentum 6 jam
+// (kol_alert copyfomo + kol_fomo_events tape fomo.family + alert wallet Fomo fomomulti/fomomultievm): keluarga kata kunci → jumlah token, alert, KOL, per chain, momentum 6 jam
 // vs 18 jam sebelumnya, token kecil di chain live. Dipakai: prompt agen saran, ringkasan tab Alpha, dan laporan Telegram saat
 // sebuah meta melonjak. DB saja, tanpa API.
 import type Database from "better-sqlite3";
@@ -23,7 +23,7 @@ export interface MetaTema {
 
 export const KELUARGA_BAKU: Record<string, string[]> = {
   kucing: ["cat", "meow", "kitty", "kitten", "neko", "purr", "nyan", "猫", "kucing", "gato"],
-  anjing: ["dog", "doge", "inu", "shib", "pup", "puppy", "woof", "corgi", "狗", "anjing"],
+  anjing: ["dog", "doge", "inu", "shib", "shiba", "pup", "puppy", "woof", "corgi", "husky", "hound", "doggo", "floki", "bonk", "狗", "犬", "anjing"],
   kodok: ["frog", "pepe", "toad", "kek", "蛙", "kodok"],
   ai: ["ai", "gpt", "agent", "llm", "claude", "grok", "neural"],
   tokoh: ["trump", "elon", "musk", "maga", "biden", "vitalik", "putin"],
@@ -52,6 +52,20 @@ export function cocokKeluarga(simbol: string | null | undefined, nama: string | 
 
 interface Beli { simbol: string | null; nama: string | null; ca: string; chain: string; handle: string; pada: number; mcap: number | null }
 
+/** Alert wallet Fomo (channel fomomulti/fomomultievm): "3 wallets purchased #CINDER / 📊 MC: $41.6k / 🔍 Wallets: a, b, c / Token: <CA> / #solana | …" */
+export function urutkanAlertWalletFomo(teks: string): { simbol: string; ca: string; chainTag: string | null; mcap: number | null; wallets: string[] } | null {
+  const kepala = teks.match(/^(\d+)\s+wallets?\s+purchased\s+#(\S+)/i);
+  if (!kepala) return null;
+  const ca = teks.match(/Token:\s*(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})/)?.[1];
+  if (!ca) return null;
+  const mc = teks.match(/MC:\s*\$\s*([\d,.]+)\s*([kKmMbB])?/);
+  const mcap = mc ? Number(mc[1]!.replace(/,/g, "")) * ((mc[2] ?? "").toLowerCase() === "k" ? 1e3 : (mc[2] ?? "").toLowerCase() === "m" ? 1e6 : (mc[2] ?? "").toLowerCase() === "b" ? 1e9 : 1) : null;
+  const w = teks.match(/Wallets:\s*([^\n]+)/)?.[1] ?? "";
+  const wallets = w.split(",").map((x) => x.replace(/🕔.*$/, "").trim()).filter(Boolean);
+  const tag = teks.match(/#(solana|bnb|bsc|base|ethereum|robinhood)\b/i)?.[1]?.toLowerCase() ?? null;
+  return { simbol: kepala[2]!, ca, chainTag: tag === "bnb" ? "bsc" : tag, mcap: mcap && Number.isFinite(mcap) ? mcap : null, wallets };
+}
+
 export function hitungMetaTema(db: Database.Database = getDb(), now = Date.now()): MetaTema[] {
   const cfg = getConfig().metaTema;
   const keluarga = Object.keys(cfg.keluarga).length ? cfg.keluarga : KELUARGA_BAKU;
@@ -64,6 +78,17 @@ export function hitungMetaTema(db: Database.Database = getDb(), now = Date.now()
   try {
     for (const r of db.prepare("SELECT ticker, token_address, chain, handle, occurred_at, mcap_usd FROM kol_fomo_events WHERE occurred_at > ? AND type = 'buy' AND token_address IS NOT NULL").all(j24) as Array<{ ticker: string | null; token_address: string; chain: string; handle: string | null; occurred_at: number; mcap_usd: number | null }>)
       beli.push({ simbol: r.ticker, nama: null, ca: r.token_address.toLowerCase(), chain: r.chain, handle: String(r.handle ?? "").toLowerCase(), pada: r.occurred_at, mcap: r.mcap_usd });
+  } catch { /* tabel belum ada */ }
+  // 3) alert wallet Fomo dari channel fomomulti/fomomultievm (dm_pantau) — pembeli kecil & awal (MC puluhan ribu) yang tidak
+  //    tercatat sebagai KOL; chain dari tabel tokens (alamat), cadangan tag #solana/#bnb/#base
+  try {
+    const qChain = db.prepare("SELECT chain FROM tokens WHERE lower(address) = ? ORDER BY id LIMIT 1");
+    for (const r of db.prepare("SELECT pada, teks FROM dm_pantau WHERE pada > ? AND dari LIKE 'fomomulti%' AND teks LIKE '%wallets purchased #%'").all(j24) as Array<{ pada: number; teks: string | null }>) {
+      const a = r.teks ? urutkanAlertWalletFomo(r.teks) : null;
+      if (!a) continue;
+      const chain = (qChain.get(a.ca.toLowerCase()) as { chain: string } | undefined)?.chain ?? a.chainTag ?? "evm";
+      for (const w of a.wallets) beli.push({ simbol: a.simbol, nama: null, ca: a.ca.toLowerCase(), chain, handle: "w:" + w.toLowerCase(), pada: r.pada, mcap: a.mcap });
+    }
   } catch { /* tabel belum ada */ }
   // dedup transaksi yang sama dari dua sumber (handle+ca dalam 2 menit)
   beli.sort((a, b) => a.pada - b.pada);
