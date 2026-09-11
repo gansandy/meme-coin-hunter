@@ -26,14 +26,14 @@ export const KELUARGA_BAKU: Record<string, string[]> = {
   anjing: ["dog", "doge", "inu", "shib", "pup", "puppy", "woof", "corgi", "狗", "anjing"],
   kodok: ["frog", "pepe", "toad", "kek", "蛙", "kodok"],
   ai: ["ai", "gpt", "agent", "llm", "claude", "grok", "neural"],
-  tokoh: ["trump", "elon", "musk", "maga", "biden", "vitalik", "cz", "putin", "xi"],
+  tokoh: ["trump", "elon", "musk", "maga", "biden", "vitalik", "putin"],
   saham: ["stock", "stonk", "nasdaq", "spx", "tsla", "nvda", "aapl", "ipo", "etf"],
   kripto: ["btc", "bitcoin", "eth", "sol", "bnb", "pump"],
   hewanlain: ["monkey", "ape", "duck", "penguin", "bear", "bull", "cow", "pig", "rat", "hamster", "chicken", "fish", "whale", "bird", "goat"],
 };
 const EMOJI: Record<string, string> = { kucing: "🐱", anjing: "🐶", kodok: "🐸", ai: "🤖", tokoh: "🎩", saham: "📈", kripto: "🪙", hewanlain: "🐾" };
 
-/** Cocokkan simbol/nama ke keluarga meta. Kata ≤3 huruf dicocokkan sebagai kata utuh (mis. "ai" ≠ "chain"). */
+/** Cocokkan simbol/nama ke keluarga meta. Kata 2 huruf = kata utuh ("ai" ≠ "chain"), 3 huruf = kata/awalan/akhiran ("cat" ⊂ raycat), lebih panjang = substring. */
 export function cocokKeluarga(simbol: string | null | undefined, nama: string | null | undefined, keluarga: Record<string, string[]> = KELUARGA_BAKU): string | null {
   const s = String(simbol ?? "").toLowerCase(), n = String(nama ?? "").toLowerCase();
   const teks = `${s} ${n}`;
@@ -41,7 +41,9 @@ export function cocokKeluarga(simbol: string | null | undefined, nama: string | 
   for (const [k, daftar] of Object.entries(keluarga)) {
     for (const kunci of daftar) {
       const q = kunci.toLowerCase();
-      if (q.length <= 3) { if (kata.includes(q)) return k; }
+      if (!/^[a-z0-9]+$/.test(q)) { if (teks.includes(q)) return k; continue; }          // CJK dll: substring
+      if (q.length <= 2) { if (kata.includes(q)) return k; }                              // "ai": kata utuh saja
+      else if (q.length === 3) { if (kata.some((w) => w === q || w.startsWith(q) || w.endsWith(q))) return k; } // "cat": raycat, catgirl
       else if (teks.includes(q)) return k;
     }
   }
