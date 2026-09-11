@@ -619,6 +619,10 @@ export const ConfigSchema = z.object({
     bscHanyaLaunchpad: z.boolean().default(true), // BSC: hanya token lahir dari launchpad (four.meme/flap dll.) …
     bscLiqMinNonLaunchpadUsd: z.number().min(0).default(100_000), // … kecuali likuiditasnya ≥ ini (BREW $934k lolos, 豹拉 $57k tidak)
     top10MaksPct: z.number().min(0).default(35), // top-10 holder saat masuk di atas ini → lewati
+    // Chain yang dicek top-10 holder & likuiditas sebelum beli live (11 Sep 2026: Solana ikut — bundler/sniper pump.fun).
+    top10CekChains: z.array(z.string()).default(["bsc", "solana"]),
+    // Lantai likuiditas per chain sebelum beli live (0/absen = tidak dicek). Solana: pool pump.fun tipis sulit dijual.
+    liqMinMasukChainUsd: z.record(z.string(), z.number().min(0)).default({ solana: 15_000 }),
     // BATAS MCAP MASUK LIVE (user 11 Sep 2026 "di atas 1 juta tidak usah diambil"; uji paper 14 hari: <300k +0,58/$,
     // 300k–1jt +0,04/$, >1jt negatif). Live 4 hari (43 posisi): <300k +15 %, 300–500k +17 %, 500k–1jt −7 %, >1jt −49 % →
     // user 11 Sep malam: $500k. Hanya jalur live — saringan paper F4 (alertFomoMcapMaksUsd) tidak diubah. 0 = mati.
@@ -662,7 +666,7 @@ export const ConfigSchema = z.object({
     aktif: false, apiKey: null, kunciTandaTangan: "config/gmgn-signing.key", walletEvm: null, walletSolana: null,
     chains: ["robinhood"], varian: ["F"], varianChain: {}, varianTunggu: ["F"], modalPerPosisiUsd: 10, modalChainUsd: {}, modalVarianUsd: {}, maksPosisiLive: 5, maksBeliPerJam: 6, maksRugiHarianUsd: 30,
     likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
-    antiKejarPct: 40, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30, mcapMaksMasukUsd: 500_000,
+    antiKejarPct: 40, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10CekChains: ["bsc", "solana"], liqMinMasukChainUsd: { solana: 15_000 }, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30, mcapMaksMasukUsd: 500_000,
     pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 51, tanpaSl: false , slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 },
     tokenNative: {
       solana: "So11111111111111111111111111111111111111112",

@@ -614,12 +614,15 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
     { const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: harga pool saat sinyal sudah ${(sinyal0.dex / sinyal0.trader).toFixed(1)}× harga beli trader (batas ${t.maksKelipatanDariTrader}×) — terlambat, tidak dibeli live.`; notify(_p); logger.info(_p); }
     return null;
   }
-  if (p.chain === "bsc") {
+  // Cek struktur holder & likuiditas (BSC sejak 7 Sep; Solana sejak 11 Sep — token pump.fun berpool tipis & ber-bundler).
+  if (t.top10CekChains.includes(p.chain)) {
     let info: Awaited<ReturnType<typeof fetchTokenInfo>> = null;
     try { info = await fetchTokenInfo(p.chain, p.address, 0); } catch { info = null; }
     if (info) {
       const liqInfo = Math.max(info.liquidity ?? 0, (getDb().prepare("SELECT liquidity_usd FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(p.chain, p.address) as { liquidity_usd: number | null } | undefined)?.liquidity_usd ?? 0);
-      if (t.bscHanyaLaunchpad && !info.launchpad && liqInfo < t.bscLiqMinNonLaunchpadUsd) { const _p = `⚪ LIVE lewat $${p.symbol ?? "?"}: bukan token launchpad (four.meme/flap) dan likuiditas $${Math.round(liqInfo)} < $${t.bscLiqMinNonLaunchpadUsd} — risiko LP ditarik, tidak dibeli live.`; notify(_p); logger.info(_p); return null; }
+      const liqMin = t.liqMinMasukChainUsd[p.chain] ?? 0;
+      if (liqMin > 0 && liqInfo < liqMin) { const _p = `⚪ LIVE lewat $${p.symbol ?? "?"}: likuiditas $${Math.round(liqInfo)} < lantai $${Math.round(liqMin)} untuk ${p.chain} — tidak dibeli live.`; notify(_p); logger.info(_p); return null; }
+      if (p.chain === "bsc" && t.bscHanyaLaunchpad && !info.launchpad && liqInfo < t.bscLiqMinNonLaunchpadUsd) { const _p = `⚪ LIVE lewat $${p.symbol ?? "?"}: bukan token launchpad (four.meme/flap) dan likuiditas $${Math.round(liqInfo)} < $${t.bscLiqMinNonLaunchpadUsd} — risiko LP ditarik, tidak dibeli live.`; notify(_p); logger.info(_p); return null; }
       const top10 = (info.top10Pct ?? 0) * 100;
       if (top10 > t.top10MaksPct) { const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: top-10 holder ${top10.toFixed(0)}% > ${t.top10MaksPct}% — tidak dibeli live.`; notify(_p); logger.info(_p); return null; }
       if (p.posId) kvSet(`live_top10_sinyal_${p.posId}`, String(top10));
