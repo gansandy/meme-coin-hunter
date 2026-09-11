@@ -899,6 +899,27 @@ export const ConfigSchema = z.object({
     hitRunnerAcuan: z.number().min(0.05).max(1).default(0.32), // hit runner yang dianggap penuh (≈3× rata-rata populasi 10,7 %)
   }).default({ aktif: true, intervalMenit: 10, runnerKali: 3, menangKali: 1.5, jendelaJam: 24, batasEarlyMenit: { solana: 30, bsc: 60, robinhood: 60, base: 60 }, validasiTraderJam: 1, hitRunnerAcuan: 0.32 }),
   // AGEN SARAN ALPHA (10 Sep 2026 malam, user): narasi yang sedang jalan → saran ENTRY/PANTAU/HINDARI dari kandidat nyata.
+  // VARIAN KOLplus (user 11 Sep 2026 malam): ikut KOL akumulatif (sedikit aped, sering menambah) — masuk di beli pertama,
+  // jual bertahap saat dia menambah, keluar bila dia menjual. Paper saja, kode "KP". Riset: src2/alat/kol-akumulatif.cjs.
+  kolplus: z.object({
+    aktif: z.boolean().default(true),
+    handles: z.array(z.string()).default(["quanterty", "bluntz_capital"]), // + kv kolplus_handles_tambahan
+    chains: z.array(z.string()).default(["robinhood", "bsc"]),
+    mcapMaksUsd: z.number().min(0).default(500_000),
+    minBeliUsd: z.number().min(0).default(500),
+    slPct: z.number().min(5).max(95).default(50),
+    timeStopMenit: z.number().int().min(10).default(720),
+    minNaikPct: z.number().default(10),
+    maksPosisi: z.number().int().min(1).default(4),
+    maksPerHari: z.number().int().min(1).default(8),
+    porsiTambah1: z.number().min(0).max(1).default(0.5),  // dari SISA saat dia menambah #1 (= 50 % modal)
+    porsiTambah2: z.number().min(0).max(1).default(0.6),  // dari SISA saat #2 (= 30 % modal; sisa 20 % moonbag)
+    minUntungTambahPct: z.number().default(15),           // tambah di bawah ini dari harga masuk kita → tidak dijual
+    ikutKeluarSaatDiaJual: z.boolean().default(true),
+    intervalDetik: z.number().min(10).default(30),
+    maksUmurEventMenit: z.number().min(1).default(20),
+    chatLeaderboardId: z.string().default("-1004489332637"), // @fomoleaderboardfeed (dm_pantau.chat_id)
+  }).default({ aktif: true, handles: ["quanterty", "bluntz_capital"], chains: ["robinhood", "bsc"], mcapMaksUsd: 500_000, minBeliUsd: 500, slPct: 50, timeStopMenit: 720, minNaikPct: 10, maksPosisi: 4, maksPerHari: 8, porsiTambah1: 0.5, porsiTambah2: 0.6, minUntungTambahPct: 15, ikutKeluarSaatDiaJual: true, intervalDetik: 30, maksUmurEventMenit: 20, chatLeaderboardId: "-1004489332637" }),
   saranAlpha: z.object({
     aktif: z.boolean().default(true),
     intervalMenit: z.number().min(5).default(30),

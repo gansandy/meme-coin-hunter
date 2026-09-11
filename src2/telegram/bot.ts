@@ -228,6 +228,20 @@ export async function startBot(): Promise<boolean> {
       await ctx.reply((h.gagal ? `✗ ${h.gagal}\n\n` : "") + formatKartuSaran(h).slice(0, 3900));
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // KOLplus (11 Sep 2026 malam): /kolplus → status & posisi; /kolplus tambah <handle> | hapus <handle> → daftar handle tambahan (kv)
+  bot.command("kolplus", async (ctx) => {
+    const arg = (ctx.match ?? "").toString().trim();
+    try {
+      const { ringkasKolPlus } = await import("../belajar/kolPlus.js");
+      const m = arg.match(/^(tambah|hapus)\s+@?([A-Za-z0-9_]+)/i);
+      if (m) {
+        const h = m[2]!.toLowerCase();
+        const daftar = kvGetJson<string[]>("kolplus_handles_tambahan", []);
+        kvSetJson("kolplus_handles_tambahan", m[1]!.toLowerCase() === "tambah" ? [...new Set([...daftar, h])] : daftar.filter((x) => x !== h));
+      }
+      await ctx.reply(ringkasKolPlus().slice(0, 3900));
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("thesis", async (ctx) => {
     const arg = (ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean);
     if (!arg[0]) { await ctx.reply("Pakai: /thesis <alamat kontrak> [robinhood|bsc|base|solana]"); return; }
