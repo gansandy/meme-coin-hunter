@@ -1,5 +1,5 @@
 import { getConfig } from "../config.js";
-import { lantaiMoonbagPct, tpsStandar, trailingStandarPct } from "../dagang/rencanaTp.js";
+import { lantaiMoonbagPct, slStandarPct, tpsStandar, trailingStandarPct } from "../dagang/rencanaTp.js";
 import { alasanScamDariGmgnJsonStr } from "../keputusan/scamTransferIn.js";
 import { getDb, kvGet, kvGetJson, kvSet } from "../db/database.js";
 import { getTokenById, listOpenPositions } from "../db/repos.js";
@@ -321,7 +321,7 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
         const plan: TradePlan = {
           capitalUsd: modal,
           rungs: [{ label: "UJI_F4", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
-          slPct: 35, slStrukturalPrice: null,
+          slPct: slStandarPct(), slStrukturalPrice: null,
           tps: tpsStandar(token.chain),
           trailingPct: trailingStandarPct(), expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
           catatan: [`Uji varian F4 (alert copyfomo, moonbag trailing): ${inti}. TP +43%/40%, +130%/30%, sisa trailing 35% dari puncak; SL -35%; time stop 240 mnt.`],
@@ -354,7 +354,7 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
         const plan: TradePlan = {
           capitalUsd: modal,
           rungs: [{ label: "UJI_F4S", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
-          slPct: 35, slStrukturalPrice: null,
+          slPct: slStandarPct(), slStrukturalPrice: null,
           tps: tpsStandar(token.chain),
           trailingPct: trailingStandarPct(), expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
           catatan: [`Uji varian ${kodeF4S} (F4 untuk Solana, paper): ${inti}. TP +43%/40%, +130%/30%, sisa trailing 35%; SL -35%; time stop 240 mnt.`],
@@ -390,7 +390,7 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
         const plan: TradePlan = {
           capitalUsd: modal,
           rungs: [{ label: `UJI_${kodeF5}`, tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
-          slPct: 35, slStrukturalPrice: null,
+          slPct: slStandarPct(), slStrukturalPrice: null,
           tps: tpsStandar(token.chain),
           trailingPct: trailingStandarPct(), expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
           catatan: [`Uji varian ${kodeF5} (alert copyfomo BSC, token matang: umur ${Math.round((a.umurMenit ?? 0) / 60)} jam, MC $${Math.round((a.mcapUsd ?? 0) / 1e6 * 10) / 10} jt): ${inti}. TP +43%/40%, +130%/30%, sisa trailing 35%; SL -35%; time stop 720 mnt.`],

@@ -1,5 +1,5 @@
 import { getConfig } from "../config.js";
-import { lantaiMoonbagPct, tpsStandar, trailingStandarPct } from "../dagang/rencanaTp.js";
+import { lantaiMoonbagPct, slStandarPct, tpsStandar, trailingStandarPct } from "../dagang/rencanaTp.js";
 import { kvDel, kvGet, kvGetJson, kvSet } from "../db/database.js";
 import { listOpenPositions, type TokenRow } from "../db/repos.js";
 import { bukaPosisiUji } from "../dagang/posisi.js";
@@ -46,7 +46,7 @@ export async function bukaPosisiFF(token: TokenRow, sumber: "FW" | "alert", hand
   const plan: TradePlan = {
     capitalUsd: modal,
     rungs: [{ label: "UJI_FF", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
-    slPct: 35, slStrukturalPrice: null,
+    slPct: slStandarPct(), slStrukturalPrice: null,
     tps: tpsStandar(token.chain),
     trailingPct: trailingStandarPct(), expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: hargaMasukMin ?? token.price_usd,
     catatan: [`Uji varian FF (sinyal pertama yang datang): ${asal}. TP +43%/40%, +130%/30%, sisa trailing 35%; SL -35%.`],
