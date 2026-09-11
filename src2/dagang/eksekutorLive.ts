@@ -673,6 +673,18 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
     // ANTI-KEJAR (6 Sep 2026, $Ponsan): harga token menurut quote vs harga DexScreener saat sinyal paper.
     // Sudah terbang > antiKejarPct → jangan beli di puncak; lebih rendah dari sinyal justru bagus.
     const hargaQuote = Number(tx.token_out_usd_price);
+    // MCAP SAAT QUOTE (12 Sep 2026, $UP): cek mcap di atas memakai angka alert/GMGN yang tertinggal — alert bilang $465k, tapi
+    // harga pool sudah 69 % di atas DexScreener dan isi live jadi $567k (> batas $500k). Di sini mcap dihitung ulang dari harga
+    // quote × pasokan (mcap_usd/price_usd dari snapshot yang sama di tabel tokens), jadi batasnya berlaku pada harga yang benar-benar dibayar.
+    if (t.mcapMaksMasukUsd > 0 && Number.isFinite(hargaQuote) && hargaQuote > 0) {
+      const tk = getDb().prepare("SELECT mcap_usd, price_usd FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(p.chain, p.address) as { mcap_usd: number | null; price_usd: number | null } | undefined;
+      if (tk?.mcap_usd && tk.price_usd && tk.price_usd > 0) {
+        const mcapQuote = hargaQuote * (tk.mcap_usd / tk.price_usd);
+        if (mcapQuote > t.mcapMaksMasukUsd) {
+          const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: mcap pada harga quote ≈ $${Math.round(mcapQuote / 1000)}k > batas $${Math.round(t.mcapMaksMasukUsd / 1000)}k (DB $${Math.round(tk.mcap_usd / 1000)}k tertinggal) — tidak dibeli live.`; notify(_p); logger.info(_p); return null;
+        }
+      }
+    }
     const sinyal = p.posId ? kvGetJson<{ sinyal?: number; dex?: number; trader?: number | null } | null>(`harga_sinyal_${p.posId}`, null) : null;
     if (sinyal?.sinyal && Number.isFinite(hargaQuote) && hargaQuote > 0 && hargaQuote > sinyal.sinyal * (1 + t.antiKejarPct / 100)) {
       const acuan = sinyal.trader && sinyal.trader >= (sinyal.dex ?? 0) ? "harga beli trader" : "DexScreener saat sinyal";
