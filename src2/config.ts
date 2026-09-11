@@ -157,7 +157,9 @@ export const ConfigSchema = z.object({
     tp1NaikPct: z.number().min(5).default(80),
     tp1JualPorsi: z.number().min(0.05).max(0.95).default(0.5),
     slStandarPct: z.number().min(5).max(95).default(50),         // SL sebelum TP1 varian ber-tangga baku (F/W/K tetap 35 sendiri)
-    trailingMoonbagPct: z.number().min(5).max(90).default(35),   // trailing moonbag varian ber-tangga baku (11 Sep malam: 50 → 35)
+    // Trailing 50 (user 11 Sep malam: "35 % di live selalu kena kemudian terbang"; uji-trailing-runner.cjs: 35 vs 50 rata sama 1,393/1,383,
+    // keluar trailing 148 → 95, runner ≥10× 4,39 → 4,70; GMGN memakai puncak tick jadi 35 % di live lebih ketat dari paper).
+    trailingMoonbagPct: z.number().min(5).max(90).default(50),
     lantaiMoonbagPct: z.number().min(-50).max(50).default(0),    // lantai profit moonbag varian ini; 0 = impas (global kunciProfitMinPct 12 tetap untuk W/K)
     // Bundler lumayan tinggi → di TP jual SEMUA (tanpa moonbag), token begitu
     // biasanya rug sendiri ke depannya (aturan user)
@@ -626,7 +628,7 @@ export const ConfigSchema = z.object({
       aktif: z.boolean().default(true),
       slTambahanPct: z.number().min(0).max(50).default(5), // SL server = SL rencana + ini (mis. 35 → 40)
       trailingSetelahPct: z.number().min(10).default(80), // trailing server aktif setelah naik sekian % (11 Sep malam: 80 = langsung setelah TP1)
-      trailingDrawdownPct: z.number().min(5).max(90).default(35), // 11 Sep malam: grid exit → 35
+      trailingDrawdownPct: z.number().min(5).max(90).default(50), // 11 Sep malam: 50 (35 di live terlalu ketat — puncak tick)
       // UJI TANPA SL (user 6 Sep 2026 01:10 "hapus SL dulu sementara kita coba"): order loss_stop tidak
       // dipasang; live hanya keluar lewat TP/trailing GMGN, thesis stop/rug/time stop bot
       tanpaSl: z.boolean().default(false),
@@ -643,7 +645,7 @@ export const ConfigSchema = z.object({
       slDasarTp1LantaiPct: z.number().default(0), // 11 Sep: +5 % → impas (uji lantai: impas 1,316 vs +5 % 1,298)
       slDasarLantaiPct: z.number().min(0).default(12),
       slDasarJangkarUsd: z.number().min(1).default(2),
-    }).default({ aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 35, tanpaSl: false, slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 }),
+    }).default({ aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 50, tanpaSl: false, slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 }),
     // true = setiap beli live minta tombol konfirmasi di Telegram (3 menit); false = otomatis
     konfirmasi: z.boolean().default(false),
     pollDetik: z.number().min(1).default(3),
@@ -660,7 +662,7 @@ export const ConfigSchema = z.object({
     chains: ["robinhood"], varian: ["F"], varianChain: {}, varianTunggu: ["F"], modalPerPosisiUsd: 10, modalChainUsd: {}, modalVarianUsd: {}, maksPosisiLive: 5, maksBeliPerJam: 6, maksRugiHarianUsd: 30,
     likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
     antiKejarPct: 40, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30, mcapMaksMasukUsd: 1_000_000,
-    pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 35, tanpaSl: false , slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 },
+    pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 50, tanpaSl: false , slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 },
     tokenNative: {
       solana: "So11111111111111111111111111111111111111112",
       bsc: "0x0000000000000000000000000000000000000000",
