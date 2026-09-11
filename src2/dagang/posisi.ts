@@ -809,12 +809,15 @@ async function processPosition(positionId: number): Promise<void> {
   const highest = Math.max(cur.highest_price ?? 0, effHigh);
   // Trailing bisa diminta baru aktif SETELAH N TP pertama terlaksana (F4: moonbag trailing —
   // sebelum +43% posisi tidak boleh dijual duluan oleh trailing). Disimpan di kv uji_posisi_<pos>.
-  const trailingSetelahTp = Number(kvGetJson<{ trailingSetelahTp?: number }>(`uji_posisi_${pos.id}`, {}).trailingSetelahTp ?? 0);
+  const ujiPos = kvGetJson<{ trailingSetelahTp?: number; lantaiProfitPct?: number }>(`uji_posisi_${pos.id}`, {});
+  const trailingSetelahTp = Number(ujiPos.trailingSetelahTp ?? 0);
+  // Lantai profit moonbag: per varian bila disetel (11 Sep 2026: varian ber-tangga baku = impas), selain itu global.
+  const lantaiPct = typeof ujiPos.lantaiProfitPct === "number" ? ujiPos.lantaiProfitPct : cfg.strategi.kunciProfitMinPct;
   const tpSelesai = cur.tp_json ? (JSON.parse(cur.tp_json) as Array<{ done: boolean }>).filter((t) => t.done).length : 0;
   if (cur.trailing_pct !== null && cur.avg_entry_price !== null && tpSelesai >= trailingSetelahTp) {
     const untungPuncakPct = ((highest - cur.avg_entry_price) / cur.avg_entry_price) * 100;
     if (untungPuncakPct >= cfg.strategi.trailingAktifSetelahPct) {
-      const lantaiProfit = cur.avg_entry_price * (1 + cfg.strategi.kunciProfitMinPct / 100);
+      const lantaiProfit = cur.avg_entry_price * (1 + lantaiPct / 100);
       const trailSl = Math.max(highest * (1 - cur.trailing_pct / 100), lantaiProfit);
       if (cur.sl_price === null || trailSl > cur.sl_price) {
         const pertamaKali = (cur.sl_price ?? 0) < lantaiProfit;
@@ -822,7 +825,7 @@ async function processPosition(positionId: number): Promise<void> {
         if (pertamaKali) {
           notify(
             `🔒 $${token.symbol ?? "?"}: profit TERKUNCI. Puncak +${untungPuncakPct.toFixed(0)}%, ` +
-              `stop dinaikkan ke ${trailSl.toPrecision(4)} (minimal +${cfg.strategi.kunciProfitMinPct}% dari harga masuk). ` +
+              `stop dinaikkan ke ${trailSl.toPrecision(4)} (minimal +${lantaiPct}% dari harga masuk). ` +
               `Turun pun posisi ini tetap untung.`,
           );
         }

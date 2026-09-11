@@ -1,5 +1,5 @@
 import { getConfig } from "../config.js";
-import { tpsStandar } from "../dagang/rencanaTp.js";
+import { lantaiMoonbagPct, tpsStandar, trailingStandarPct } from "../dagang/rencanaTp.js";
 import { kvDel, kvGet, kvGetJson, kvSet } from "../db/database.js";
 import { listOpenPositions, type TokenRow } from "../db/repos.js";
 import { bukaPosisiUji } from "../dagang/posisi.js";
@@ -48,7 +48,7 @@ export async function bukaPosisiFF(token: TokenRow, sumber: "FW" | "alert", hand
     rungs: [{ label: "UJI_FF", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
     slPct: 35, slStrukturalPrice: null,
     tps: tpsStandar(token.chain),
-    trailingPct: 35, expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: hargaMasukMin ?? token.price_usd,
+    trailingPct: trailingStandarPct(), expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: hargaMasukMin ?? token.price_usd,
     catatan: [`Uji varian FF (sinyal pertama yang datang): ${asal}. TP +43%/40%, +130%/30%, sisa trailing 35%; SL -35%.`],
   };
   let posId: number | null = null;
@@ -56,7 +56,7 @@ export async function bukaPosisiFF(token: TokenRow, sumber: "FW" | "alert", hand
     const pos = await bukaPosisiUji(token, plan, KODE, hargaMasukMin);
     if (pos) {
       posId = pos.id;
-      kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: KODE, sumber, timeStopMenit: token.chain === "bsc" ? 720 : 240, minNaikPct: 10, trailingSetelahTp: 2 }));
+      kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: KODE, sumber, timeStopMenit: token.chain === "bsc" ? 720 : 240, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: lantaiMoonbagPct() }));
       kvSet(`ff_asal_${token.id}`, JSON.stringify({ sumber, pada: Date.now(), handle, posisi: pos.id }));
       notify(`🎯 Sinyal FF ($${token.symbol ?? "?"}, ${token.chain}) dari ${asal}: posisi paper #${pos.id} $${modal}. Sinyal lain untuk token ini akan diabaikan.\nTP +43% jual 40%, +130% jual 30%, sisa trailing 35%; SL -35%.`);
     }

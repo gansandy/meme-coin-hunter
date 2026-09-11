@@ -1,5 +1,5 @@
 import { getConfig } from "../config.js";
-import { tpsStandar } from "../dagang/rencanaTp.js";
+import { lantaiMoonbagPct, tpsStandar, trailingStandarPct } from "../dagang/rencanaTp.js";
 import { getDb, kvGet, kvGetJson, kvSet } from "../db/database.js";
 import { listOpenPositions, upsertToken, type TokenRow } from "../db/repos.js";
 import { bukaPosisiFF } from "./firstSignal.js";
@@ -514,14 +514,14 @@ async function bukaFW(chain: string, wallet: string, handle: string | null, toke
     rungs: [{ label: `UJI_${kode}`, tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
     slPct: kode === "A" ? af.slPct : 35, slStrukturalPrice: null,
     tps: kode === "A" ? af.tp.map((t) => ({ naikPct: t.naikPct, jualPorsi: t.jualPorsi })) : tpsStandar(chain),
-    trailingPct: kode === "A" ? af.trailingMoonPct : 35, expiresAtMs: deteksi + 3600e3, hargaSaatRencana: hargaMasuk,
+    trailingPct: kode === "A" ? af.trailingMoonPct : trailingStandarPct(), expiresAtMs: deteksi + 3600e3, hargaSaatRencana: hargaMasuk,
     catatan: [`Uji varian ${kode} (${kode === "I" ? "wallet insider" : "wallet trader Fomo di chain"}): ${inti}. Harga masuk ${hargaMasuk > row.price_usd ? "dinaikkan ke perkiraan harga pool sesudah beli trader" : "DexScreener"}.${catatanHarga} TP +43%/40%, +130%/30%, sisa trailing 35%; SL -35%.`],
   };
   const pos = await bukaPosisiUji(row, plan, kode, hargaMasuk);
   if (!pos) return;
   kvSet(`uji_posisi_${pos.id}`, kode === "A"
     ? JSON.stringify({ kode, timeStopMenit: af.timeStopMenit, minNaikPct: 10, trailingSetelahTp: af.tp.length })
-    : JSON.stringify({ kode, timeStopMenit: chain === "bsc" ? 720 : 240, minNaikPct: 10, trailingSetelahTp: 2 }));
+    : JSON.stringify({ kode, timeStopMenit: chain === "bsc" ? 720 : 240, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: lantaiMoonbagPct() }));
   setPosisiTxFomo(hash, pos.id);
   const naik = hargaMasuk > row.price_usd ? ` (DexScreener $${row.price_usd.toPrecision(4)}; dinaikkan ${((hargaMasuk / row.price_usd - 1) * 100).toFixed(0)}% = perkiraan harga sesudah beli trader)` : "";
   notify(`🎯 Sinyal ${kode} (${siapa} beli $${Math.round(usd)}, ${v.alasan}, ${chain}, via ${sumber}) ${nama}: posisi paper #${pos.id} $${modal} @ $${hargaMasuk.toPrecision(4)}${naik}.\nTP +43% jual 40%, +130% jual 30%, sisa trailing 35%; SL -35%. Deteksi→posisi ${((Date.now() - deteksi) / 1000).toFixed(1)} dtk.`);

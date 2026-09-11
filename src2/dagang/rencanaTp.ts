@@ -16,7 +16,17 @@ export function tp2PctUntuk(chain: string | null | undefined): number {
   return typeof v === "number" && v >= 10 ? v : TP2_PCT_BAKU;
 }
 
-/** Tangga TP baku untuk chain tertentu (salinan baru tiap panggilan agar aman dimutasi). */
+/**
+ * Tangga TP baku untuk chain tertentu (salinan baru tiap panggilan agar aman dimutasi).
+ * 11 Sep 2026 (keputusan user, uji 342 posisi F4* 14 hari): TP2 DIMATIKAN — menjual 30 % modal di +130 % memotong
+ * moonbag. Tanpa TP2, sisa 60 % ikut trailing 50 %: hasil per $1 1,266 → 1,306 (+3,2 %), khusus runner ≥3× 1,95 → 2,15.
+ * Bisa dihidupkan lagi lewat config strategi.tp2Aktif = true (ambang per chain tetap di tp2PctChain).
+ */
 export function tpsStandar(chain: string | null | undefined): TahapTp[] {
+  if (!getConfig().strategi.tp2Aktif) return [{ ...TP1_STANDAR }];
   return [{ ...TP1_STANDAR }, { naikPct: tp2PctUntuk(chain), jualPorsi: 0.5 }];
 }
+/** Trailing moonbag untuk varian ber-tangga baku (paper); live memakai gmgnTrade.pengamanServer. */
+export function trailingStandarPct(): number { return getConfig().strategi.trailingMoonbagPct; }
+/** Lantai profit khusus varian ini (kv uji_posisi.lantaiProfitPct); 0 = impas. */
+export function lantaiMoonbagPct(): number { return getConfig().strategi.lantaiMoonbagPct; }

@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
-import { tpsStandar } from "../dagang/rencanaTp.js";
+import { lantaiMoonbagPct, tpsStandar, trailingStandarPct } from "../dagang/rencanaTp.js";
 import { getDb, kvGet, kvSet } from "../db/database.js";
 import { getTokenById, listOpenPositions, upsertToken, type TokenRow } from "../db/repos.js";
 import type { Chain, DiscoveredToken } from "../collectors/types.js";
@@ -487,12 +487,12 @@ async function masukVarianT(tw: TweetRow, k: KandidatToken, mode: "a" | "b"): Pr
     rungs: [{ label: "UJI_T", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
     slPct: 35, slStrukturalPrice: null,
     tps: tpsStandar(k.chain),
-    trailingPct: 35, expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
+    trailingPct: trailingStandarPct(), expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
     catatan: [`Uji varian T (pemicu tweet, exit = F4): ${sumber}. TP +43%/40%, +130%/50% sisa, trailing 35% dari puncak; SL -35%; time stop 240 mnt.`],
   };
   const pos = await bukaPosisiUji(token, plan, KODE_VARIAN_T);
   if (!pos) return false;
-  kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: KODE_VARIAN_T, timeStopMenit: 240, minNaikPct: 10, trailingSetelahTp: 2 }));
+  kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: KODE_VARIAN_T, timeStopMenit: 240, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: lantaiMoonbagPct() }));
   const latensiEntry = tw.waktu_tweet ? pos.opened_at - tw.waktu_tweet : null;
   const db = getDb();
   db.prepare("UPDATE tweet_kandidat SET dipilih = 1, position_id = ?, harga_saat = COALESCE(?, harga_saat) WHERE pemicu_id = ? AND chain = ? AND lower(address) = lower(?)")
