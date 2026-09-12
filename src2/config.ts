@@ -637,6 +637,10 @@ export const ConfigSchema = z.object({
       // UJI TANPA SL (user 6 Sep 2026 01:10 "hapus SL dulu sementara kita coba"): order loss_stop tidak
       // dipasang; live hanya keluar lewat TP/trailing GMGN, thesis stop/rug/time stop bot
       tanpaSl: z.boolean().default(false),
+      // EXIT DIPEGANG BOT (user 12 Sep 2026: "jalankan F4R saja, samakan aturan F4R ke live"): untuk varian ini GMGN hanya
+      // memasang loss_stop + trailing bencana (tanpa TP), semua jual paper (TP1 runner, SL struktural, state DEAD/DISTRIBUSI,
+      // TSL, time stop) dicerminkan ke live, dan stop dasar sesudah TP1 tidak dipasang (lantai diputuskan mesin runner).
+      hanyaCadanganVarian: z.array(z.string()).default(["F4R"]),
       // SL DASAR setelah TP2 (user 7 Sep 2026, "BSC kejam turunnya"): setelah TP1+TP2 terjual, loss_stop GMGN untuk
       // seluruh sisa di lantai beli×(1+lantai%) — dipasang lewat beli jangkar kecil karena order kondisi hanya bisa
       // ditempel ke swap. Berlaku meski tanpaSl (ini pelindung untung, bukan SL awal).
@@ -650,7 +654,7 @@ export const ConfigSchema = z.object({
       slDasarTp1LantaiPct: z.number().default(0), // 11 Sep: +5 % → impas (uji lantai: impas 1,316 vs +5 % 1,298)
       slDasarLantaiPct: z.number().min(0).default(12),
       slDasarJangkarUsd: z.number().min(1).default(2),
-    }).default({ aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 51, tanpaSl: false, slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 }),
+    }).default({ aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 51, tanpaSl: false, hanyaCadanganVarian: ["F4R"], slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 }),
     // true = setiap beli live minta tombol konfirmasi di Telegram (3 menit); false = otomatis
     konfirmasi: z.boolean().default(false),
     pollDetik: z.number().min(1).default(3),
@@ -667,7 +671,7 @@ export const ConfigSchema = z.object({
     chains: ["robinhood"], varian: ["F"], varianChain: {}, varianTunggu: ["F"], modalPerPosisiUsd: 10, modalChainUsd: {}, modalVarianUsd: {}, maksPosisiLive: 5, maksBeliPerJam: 6, maksRugiHarianUsd: 30,
     likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
     antiKejarPct: 40, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10CekChains: ["bsc", "solana"], liqMinMasukChainUsd: { solana: 15_000 }, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30, mcapMaksMasukUsd: 500_000,
-    pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 51, tanpaSl: false , slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 },
+    pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 51, tanpaSl: false, hanyaCadanganVarian: ["F4R"], slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 },
     tokenNative: {
       solana: "So11111111111111111111111111111111111111112",
       bsc: "0x0000000000000000000000000000000000000000",

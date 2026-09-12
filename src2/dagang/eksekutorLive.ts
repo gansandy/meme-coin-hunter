@@ -318,7 +318,10 @@ function kondisiPengaman(p: PermintaanBeli): KondisiOrder[] | null {
   const tps = p.tps && p.tps.length > 0 ? p.tps : tpsStandar(p.chain);
   const tpTerakhir = Math.max(...tps.map((t) => t.naikPct));
   const daftar: KondisiOrder[] = [];
-  for (const tp of tps) daftar.push({ order_type: "profit_stop", side: "sell", price_scale: String(Math.round(tp.naikPct)), sell_ratio: String(Math.round(tp.jualPorsi * 100)) });
+  // Varian yang exit-nya dipegang bot (F4R): TP tidak dipasang di GMGN — bot mencerminkan TP1/SL/state runner dari paper;
+  // GMGN hanya cadangan bila bot mati: loss_stop di SL rencana + trailing bencana setelah +trailingSetelahPct.
+  const hanyaCadangan = !!p.varian && c.hanyaCadanganVarian.includes(p.varian);
+  if (!hanyaCadangan) for (const tp of tps) daftar.push({ order_type: "profit_stop", side: "sell", price_scale: String(Math.round(tp.naikPct)), sell_ratio: String(Math.round(tp.jualPorsi * 100)) });
   daftar.push({ order_type: "profit_stop_trace", side: "sell", price_scale: String(Math.round(Math.max(tpTerakhir, c.trailingSetelahPct))), sell_ratio: "100", drawdown_rate: String(c.trailingDrawdownPct) });
   if (!c.tanpaSl) daftar.push({ order_type: "loss_stop", side: "sell", price_scale: String(Math.min(95, Math.round(sl))), sell_ratio: "100" });
   return daftar;
@@ -1029,7 +1032,10 @@ export function cerminJualPaper(posId: number, fraction: number, alasan: string)
       // Bot tidak mencerminkannya lagi bila order pengaman tercatat — mencegah jual ganda/gagal
       // "InsufficientTokenBalance". Thesis stop/rug/manual tetap dicerminkan (setelah cek saldo).
       const adaPengaman = (kvGetJson<{ ids: string[] } | null>(`gmgn_pengaman_${lp.id}`, null)?.ids.length ?? 0) > 0;
-      if (adaPengaman && /^(SL|TP|SISA)/.test(alasan)) {
+      // Varian exit-bot (F4R, 12 Sep 2026): GMGN tidak punya order TP untuk posisi ini → semua jual paper dicerminkan.
+      const varianPos = lp.varian ?? kvGet(`varian_posisi_${posId}`);
+      const exitBot = !!varianPos && getConfig().gmgnTrade.pengamanServer.hanyaCadanganVarian.includes(varianPos);
+      if (adaPengaman && !exitBot && /^(SL|TP|SISA)/.test(alasan)) {
         if (/^SL/.test(alasan) && getConfig().gmgnTrade.pengamanServer.tanpaSl) logger.info(`cermin jual live #${posId} (${alasan}): TANPA SL — live ditahan, tidak ada order SL di GMGN (hanya rug/waktu/thesis stop)`);
         else logger.info(`cermin jual live #${posId} (${alasan}): diserahkan ke order pengaman GMGN`);
         return;
@@ -1279,6 +1285,7 @@ interface TahapLantai { nama: "TP1" | "TP2"; sisaMaksBps: number; chains: string
 async function pasangSlDasar(lp: LivePositionRow, tahap: TahapLantai): Promise<void> {
   const g = getConfig().gmgnTrade;
   const c = g.pengamanServer;
+  if (lp.varian && c.hanyaCadanganVarian.includes(lp.varian)) return; // exit dipegang bot (F4R): lantai sesudah TP1 diputuskan mesin runner
   if (!tahap.chains.includes(lp.chain) || lp.status !== "OPEN" || lp.sisa_bps > tahap.sisaMaksBps || lp.sisa_bps <= 0) return;
   // BACA ULANG posisi (8 Sep 2026, 长衫 lp25: jangkar $2 dibeli SESUDAH thesis stop menjual habis di tick yang sama →
   // debu $2 di posisi kosong). Baris lp yang diterima bisa basi; juga tolak bila baru saja ada jual 100%.
