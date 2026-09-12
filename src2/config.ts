@@ -714,6 +714,9 @@ export const ConfigSchema = z.object({
   // lalu dipantau LANGSUNG di chain (eth_getLogs RPC publik) — tanpa menunggu alert copyfomo
   fomoWallet: z.object({
     aktif: z.boolean().default(true),
+    // 12 Sep 2026 (user "FW matikan"): false = tape wallet Fomo tetap direkam (dipakai memori wallet/runner), tapi varian FW
+    // tidak membuka posisi paper lagi. Audit 14 hari: jalur wallet on-chain −8 % modal, merusak hasil trader yang sama.
+    bukaPosisiFw: z.boolean().default(true),
     chains: z.array(z.enum(["bsc", "robinhood", "base"])).default(["robinhood", "bsc"]),
     intervalDetik: z.number().min(1).default(2),
     intervalTemuMenit: z.number().min(1).default(5),

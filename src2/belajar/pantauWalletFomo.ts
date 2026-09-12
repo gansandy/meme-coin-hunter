@@ -494,6 +494,7 @@ async function bukaFW(chain: string, wallet: string, handle: string | null, toke
     void bukaPosisiFF(row, "FW", handle, hargaMasuk).catch((err) => logger.warn({ err: String(err) }, "FF via FW gagal"));
   }
   const kode = handle === "AFENG" ? "A" : handle === "INSIDER" ? "I" : "FW"; // A: pengikut afeng; I: wallet insider
+  if (kode === "FW" && !getConfig().fomoWallet.bukaPosisiFw) return; // 12 Sep 2026: varian FW dimatikan (tape tetap direkam)
   const kunci = `uji_${kode}_${row.id}`;
   if (kvGet(kunci) !== null) return;
   const bukaFw = listOpenPositions().filter((p) => kvGet(`varian_posisi_${p.id}`) === kode).length;
