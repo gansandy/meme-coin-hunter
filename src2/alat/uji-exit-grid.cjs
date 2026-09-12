@@ -75,12 +75,15 @@ for (const [nsl, sl] of SL) for (const [ntp, tp1] of TP1) for (const [np, porsi]
   const rugiMaks = urut[0];
   hasil.push({ nama: `${nsl} ${ntp} ${np} ${ntr}${trail ? " " + nm : ""} ${nl}`, rata: tot / n, median: urut[Math.floor(n / 2)], tanpa3, menang, dd, awal: a / Math.max(1, na), akhir: b / Math.max(1, nb), rugiMaks });
 }
+const PILIH = ["SL-35 TP1+43 jual40 trail35 dari2x impas", "SL-35 TP1+43 jual40 trail50 dari2x impas", "SL-50 TP1+80 jual50 trail50 segera impas", "SL-50 TP1+80 jual50 trail35 segera impas", "SL-40 TP1+60 jual50 trail50 segera impas", "SL-35 TP1+60 jual50 trail50 segera impas", "SL-50 TP1+60 jual50 trail50 segera impas", "SL-40 TP1+80 jual50 trail50 segera impas", "SL-35 TP1+80 jual50 trail50 segera impas"];
 const skrg = hasil.find((h) => h.nama === "SL-35 TP1+43 jual40 trail50 dari2x impas");
 const lama = hasil.find((h) => h.nama === "SL-35 TP1+43 jual40 trail35 dari2x impas");
 const fmt = (h) => `${h.nama.padEnd(48)} ${h.rata.toFixed(3)}  ${h.tanpa3.toFixed(3)}  ${h.median.toFixed(2)}  ${(h.menang * 100).toFixed(0)}%  ${h.dd.toFixed(1)}  ${h.awal.toFixed(2)}/${h.akhir.toFixed(2)}  ${h.rugiMaks.toFixed(2)}`;
 console.log(`\nkombinasi diuji: ${hasil.length}. Kolom: rata per $1 | tanpa 3 terbaik | median | win | drawdown ($ per $1/posisi, urut waktu) | paruh awal/akhir | rugi terburuk`);
 console.log("SEKARANG : " + (skrg ? fmt(skrg) : "-"));
 console.log("kemarin  : " + (lama ? fmt(lama) : "-"));
+console.log("\nPERBANDINGAN ATURAN (lama vs baru vs tengah):");
+for (const nm of PILIH) { const h = hasil.find((x) => x.nama === nm); if (h) console.log("  " + fmt(h)); }
 console.log(`\n${TOP} terbaik menurut RATA-RATA:`);
 for (const h of [...hasil].sort((a, b) => b.rata - a.rata).slice(0, TOP)) console.log("  " + fmt(h));
 console.log(`\n${TOP} terbaik menurut TANPA 3 TERBAIK (lebih tahan banting):`);
