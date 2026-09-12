@@ -498,7 +498,10 @@ export async function pantauCepatTick(): Promise<void> {
   try {
     const cfg = getConfig().strategi.pantauCepat;
     let n = 0;
-    for (const pos of listOpenPositions()) {
+    // posisi yang dicerminkan live (live_positions OPEN) diproses lebih dulu — kalau kuota tick habis, yang paper yang menunggu
+    const liveIds = new Set((getDb().prepare("SELECT position_id FROM live_positions WHERE status = 'OPEN' AND position_id IS NOT NULL").all() as Array<{ position_id: number }>).map((r) => r.position_id));
+    const urut = listOpenPositions().sort((a, b) => Number(liveIds.has(b.id)) - Number(liveIds.has(a.id)));
+    for (const pos of urut) {
       if (n >= cfg.maksPosisiPerTick) break;
       if (!pos.avg_entry_price || pos.tokens_qty <= 0) continue;
       const token = getTokenById(pos.token_id);
@@ -510,7 +513,7 @@ export async function pantauCepatTick(): Promise<void> {
       const p = token.price_usd;
       const dekatTp = levelTp !== null && p >= levelTp * (1 - cfg.dekatPct / 100);
       const dekatSl = pos.sl_price !== null && pos.sl_price > 0 && p <= pos.sl_price * (1 + cfg.dekatPct / 100);
-      if (!dekatTp && !dekatSl) continue;
+      if (cfg.hanyaDekat && !dekatTp && !dekatSl) continue;
       n++;
       let pool: number | null = null;
       try { pool = await hargaPoolOnChain(token.chain, token.pair_address, token.address); } catch { pool = null; }

@@ -137,10 +137,13 @@ export const ConfigSchema = z.object({
     // dua bacaan berturut (10 dtk) cukup untuk konfirmasi. Hanya EVM (pool on-chain); satu eth_call per posisi per tick.
     pantauCepat: z.object({
       aktif: z.boolean().default(true),
-      intervalDetik: z.number().int().min(2).max(30).default(5),
-      dekatPct: z.number().min(1).max(50).default(10),          // dalam N % dari level TP/SL
-      maksPosisiPerTick: z.number().int().min(1).default(10),
-    }).default({ aktif: true, intervalDetik: 5, dekatPct: 10, maksPosisiPerTick: 10 }),
+      // User 12 Sep malam: "kalau lagi ada posisi cek tiap 10 detik; kalau tidak ada posisi tidak usah dicek" → SEMUA posisi terbuka
+      // dibaca dari pool tiap 10 dtk (posisi live lebih dulu), tanpa posisi = nol RPC. hanyaDekat=true mengembalikan mode hemat (≤dekatPct dari TP/SL).
+      intervalDetik: z.number().int().min(2).max(60).default(10),
+      hanyaDekat: z.boolean().default(false),
+      dekatPct: z.number().min(1).max(50).default(10),          // dipakai bila hanyaDekat
+      maksPosisiPerTick: z.number().int().min(1).default(20),
+    }).default({ aktif: true, intervalDetik: 10, hanyaDekat: false, dekatPct: 10, maksPosisiPerTick: 20 }),
     // Jeda tarik ulang candle 1 menit per posisi (GeckoTerminal/GMGN). Robinhood hanya punya
     // GMGN → tiap posisi RH = 1 permintaan GMGN per jeda ini; dinaikkan bila jatah GMGN
     // per IP harus disisakan untuk order LIVE (4 Sep 2026).
