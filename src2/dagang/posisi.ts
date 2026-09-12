@@ -492,20 +492,30 @@ export function waktuMasukPosisi(pos: { id: number; opened_at: number }): number
  * satu bacaan tetap tertahan. Pool yang menyimpang >3× dari harga DB diabaikan (penjaga glitch pool tipis).
  */
 let pantauCepatJalan = false;
-export async function pantauCepatTick(): Promise<void> {
-  if (pantauCepatJalan || isPaused()) return;
+export interface DepsPantauCepat {
+  bacaPool: (chain: string, pair: string, token: string) => Promise<number | null>;
+  proses: (positionId: number) => Promise<void>;
+}
+/** Hasil satu tick — dipakai uji-pantau-cepat.ts; produksi mengabaikannya. */
+export interface HasilPantauCepat { dibaca: number[]; dilewati: Array<{ id: number; sebab: string }>; rpc: number }
+export async function pantauCepatTick(deps?: Partial<DepsPantauCepat>): Promise<HasilPantauCepat> {
+  const hasil: HasilPantauCepat = { dibaca: [], dilewati: [], rpc: 0 };
+  if (pantauCepatJalan || isPaused()) return hasil;
   pantauCepatJalan = true;
+  const bacaPool = deps?.bacaPool ?? hargaPoolOnChain;
+  const proses = deps?.proses ?? processPosition;
   try {
     const cfg = getConfig().strategi.pantauCepat;
     let n = 0;
     // posisi yang dicerminkan live (live_positions OPEN) diproses lebih dulu — kalau kuota tick habis, yang paper yang menunggu
     const liveIds = new Set((getDb().prepare("SELECT position_id FROM live_positions WHERE status = 'OPEN' AND position_id IS NOT NULL").all() as Array<{ position_id: number }>).map((r) => r.position_id));
     const urut = listOpenPositions().sort((a, b) => Number(liveIds.has(b.id)) - Number(liveIds.has(a.id)));
+    const poolPerToken = new Map<number, number | null>();      // beberapa posisi (varian) pada token yang sama → satu eth_call
     for (const pos of urut) {
-      if (n >= cfg.maksPosisiPerTick) break;
-      if (!pos.avg_entry_price || pos.tokens_qty <= 0) continue;
+      if (n >= cfg.maksPosisiPerTick) { hasil.dilewati.push({ id: pos.id, sebab: "kuota tick" }); continue; }
+      if (!pos.avg_entry_price || pos.tokens_qty <= 0) { hasil.dilewati.push({ id: pos.id, sebab: "belum terisi" }); continue; }
       const token = getTokenById(pos.token_id);
-      if (!token || !token.price_usd || !token.pair_address || !/^0x/i.test(token.address)) continue;
+      if (!token || !token.price_usd || !token.pair_address || !/^0x/i.test(token.address)) { hasil.dilewati.push({ id: pos.id, sebab: "bukan EVM / tanpa pair / tanpa harga" }); continue; }
       let tps: Array<{ naikPct: number; done?: boolean }> = [];
       try { tps = pos.tp_json ? (JSON.parse(pos.tp_json) as Array<{ naikPct: number; done?: boolean }>) : []; } catch { tps = []; }
       const tp = tps.find((t) => !t.done);
@@ -513,18 +523,27 @@ export async function pantauCepatTick(): Promise<void> {
       const p = token.price_usd;
       const dekatTp = levelTp !== null && p >= levelTp * (1 - cfg.dekatPct / 100);
       const dekatSl = pos.sl_price !== null && pos.sl_price > 0 && p <= pos.sl_price * (1 + cfg.dekatPct / 100);
-      if (cfg.hanyaDekat && !dekatTp && !dekatSl) continue;
+      if (cfg.hanyaDekat && !dekatTp && !dekatSl) { hasil.dilewati.push({ id: pos.id, sebab: "jauh dari TP/SL" }); continue; }
       n++;
-      let pool: number | null = null;
-      try { pool = await hargaPoolOnChain(token.chain, token.pair_address, token.address); } catch { pool = null; }
-      if (!pool || pool <= 0 || pool / p > 3 || p / pool > 3) continue;
-      setTokenPrice(token.id, pool);
+      let pool: number | null;
+      if (poolPerToken.has(token.id)) pool = poolPerToken.get(token.id)!;
+      else {
+        hasil.rpc++;
+        try { pool = await bacaPool(token.chain, token.pair_address, token.address); } catch { pool = null; }
+        // penjaga glitch: pool menyimpang >3× dari harga DB → bacaan diabaikan (pool tipis / pair salah)
+        if (!pool || pool <= 0 || pool / p > 3 || p / pool > 3) pool = null;
+        poolPerToken.set(token.id, pool);
+        if (pool !== null) setTokenPrice(token.id, pool);
+      }
+      if (pool === null) { hasil.dilewati.push({ id: pos.id, sebab: "pool gagal/glitch" }); continue; }
       kvSet(`pantau_cepat_${pos.id}`, String(Date.now()));
-      await processPosition(pos.id);
+      hasil.dibaca.push(pos.id);
+      await proses(pos.id);
     }
   } catch (err) {
     logger.warn({ err: String(err) }, "pantau cepat gagal");
   } finally { pantauCepatJalan = false; }
+  return hasil;
 }
 
 async function processPosition(positionId: number): Promise<void> {
