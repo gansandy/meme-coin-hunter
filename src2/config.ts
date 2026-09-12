@@ -940,7 +940,20 @@ export const ConfigSchema = z.object({
     volMin1jUsd: z.number().min(0).default(5_000),        // volume 1 jam minimal (tekanan jual yang nyata, bukan sisa debu)
     liqMinUsd: z.number().min(0).default(10_000),
     butuhKolBeliJam: z.number().min(0).default(6),        // wajib ada alert beli KOL dalam N jam terakhir (0 = tidak wajib)
-  }).default({ aktif: true, intervalMenit: 5, turunMinPct: 30, minJual1j: 30, rasioJualBeli: 0.8, jendelaMenit: 60, rentangMaksPct: 12, turunJendelaMaksPct: 6, mcapMinUsd: 50_000, mcapMaksUsd: 20_000_000, jedaJam: 6, turunMaksPct: 85, volMin1jUsd: 5_000, liqMinUsd: 10_000, butuhKolBeliJam: 6 }),
+    // VARIAN AB (user 12 Sep 2026: "absorpsi terdeteksi dan akumulasi terkonfirmasi, inilah saatnya bot mengambil posisi") — paper.
+    // Akumulasi terkonfirmasi = ≥ minBukti dari: holder naik ≥ holderNaikPct % (2 jam), KOL menambah (≥2 beli 24 jam, terakhir ≤3 jam),
+    // wallet dikenal menambah (walletQ repeat), arus berbalik (beli1j ≥ jual1j).
+    ab: z.object({
+      aktif: z.boolean().default(true),
+      maksPosisi: z.number().int().min(1).default(4),
+      kunciJam: z.number().min(1).default(12),
+      minBukti: z.number().int().min(1).max(4).default(2),
+      holderNaikPct: z.number().min(0).default(3),
+      slPct: z.number().min(5).max(95).default(35),       // masuk di dasar: batal bila dasar jebol
+      timeStopMenit: z.number().int().min(30).default(720),
+      chains: z.array(z.string()).default(["robinhood", "bsc", "solana", "base"]),
+    }).default({ aktif: true, maksPosisi: 4, kunciJam: 12, minBukti: 2, holderNaikPct: 3, slPct: 35, timeStopMenit: 720, chains: ["robinhood", "bsc", "solana", "base"] }),
+  }).default({ aktif: true, intervalMenit: 5, turunMinPct: 30, minJual1j: 30, rasioJualBeli: 0.8, jendelaMenit: 60, rentangMaksPct: 12, turunJendelaMaksPct: 6, mcapMinUsd: 50_000, mcapMaksUsd: 20_000_000, jedaJam: 6, turunMaksPct: 85, volMin1jUsd: 5_000, liqMinUsd: 10_000, butuhKolBeliJam: 6, ab: { aktif: true, maksPosisi: 4, kunciJam: 12, minBukti: 2, holderNaikPct: 3, slPct: 35, timeStopMenit: 720, chains: ["robinhood", "bsc", "solana", "base"] } }),
   // WALLET HEBAT (user 12 Sep 2026): penilaian on-chain per handle wallet KOL dengan ukuran early (src2/belajar/walletHebat.ts).
   walletHebat: z.object({
     aktif: z.boolean().default(true),

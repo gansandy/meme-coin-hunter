@@ -12,8 +12,13 @@
 // Hasil: kartu ke chat sinyal + Telegram (dedup jedaJam/token), catatSinyal sumber "absorpsi" (hasil 1/6/24 jam otomatis),
 // masuk watchlist runner tier 1, dan jadi kandidat agen saran.
 import { getConfig } from "../config.js";
-import { getDb, kvGet, kvSet } from "../db/database.js";
-import { getTokenById } from "../db/repos.js";
+import { getDb, kvGet, kvSet, kvSetJson } from "../db/database.js";
+import { getTokenById, listOpenPositions, type TokenRow } from "../db/repos.js";
+import { bukaPosisiUji } from "../dagang/posisi.js";
+import { hitungUkuranPosisi } from "../dagang/sizing.js";
+import { lantaiMoonbagPct, tpsStandar, trailingStandarPct } from "../dagang/rencanaTp.js";
+import type { TradePlan } from "../dagang/strategi.js";
+import { kualitasWalletToken } from "./walletKonfirmasi.js";
 import { catatSinyal } from "./sinyal.js";
 import { pantauTokenManual } from "./cekToken.js";
 import { notify, notifySinyal } from "../events.js";
@@ -76,6 +81,49 @@ export function nilaiAbsorpsi(tokenId: number, now = Date.now()): HasilAbsorpsi 
   return out;
 }
 
+export const KODE_AB = "AB";
+export interface BuktiAkumulasi { n: number; daftar: string[]; holder: string | null; kolMenambah: string | null; walletMenambah: string | null; arusBalik: string | null }
+/** Akumulasi terkonfirmasi? Bukti dari DB: holder naik, KOL menambah, wallet dikenal menambah (walletQ), arus berbalik. */
+export function buktiAkumulasi(t: TokenRow, h: HasilAbsorpsi, now = Date.now()): BuktiAkumulasi {
+  const cfg = getConfig().absorpsi.ab;
+  const db = getDb();
+  const out: BuktiAkumulasi = { n: 0, daftar: [], holder: null, kolMenambah: null, walletMenambah: null, arusBalik: null };
+  if (h.holder0 !== null && h.holder1 !== null && h.holder0 > 0 && h.holder1 >= h.holder0 * (1 + cfg.holderNaikPct / 100)) { out.holder = `holder ${h.holder0}→${h.holder1} (+${Math.round((h.holder1 / h.holder0 - 1) * 100)}%)`; out.daftar.push(out.holder); }
+  const kol = db.prepare("SELECT handle, count(*) n, max(pada) terakhir FROM kol_alert WHERE lower(ca) = lower(?) AND arah = 'beli' AND pada > ? GROUP BY handle HAVING n >= 2 AND terakhir > ? ORDER BY terakhir DESC LIMIT 3").all(t.address, now - 24 * 3600e3, now - 3 * 3600e3) as Array<{ handle: string; n: number }>;
+  if (kol.length) { out.kolMenambah = kol.map((k) => `${k.handle} ${k.n}×`).join(", "); out.daftar.push(`KOL menambah: ${out.kolMenambah}`); }
+  try { const wq = kualitasWalletToken(t.id, now); const rep = wq.repeatBuyers.filter((r) => r.menambah); if (rep.length) { out.walletMenambah = `${rep.length} wallet dikenal menambah${wq.skor !== null ? ` (walletQ ${wq.skor})` : ""}`; out.daftar.push(out.walletMenambah); } } catch { /* stub */ }
+  if ((h.buys1h ?? 0) >= (h.sells1h ?? 0) && (h.buys1h ?? 0) > 0) { out.arusBalik = `arus berbalik: beli1j ${h.buys1h} ≥ jual1j ${h.sells1h}`; out.daftar.push(out.arusBalik); }
+  out.n = out.daftar.length;
+  return out;
+}
+
+/** Buka posisi paper AB (absorpsi + akumulasi). Kunci per token kunciJam, maks maksPosisi terbuka. */
+async function bukaPosisiAB(t: TokenRow, h: HasilAbsorpsi, b: BuktiAkumulasi, now: number): Promise<number | null> {
+  const cfg = getConfig().absorpsi.ab;
+  if (!cfg.aktif || !cfg.chains.includes(t.chain)) return null;
+  const kunci = `uji_${KODE_AB}_${t.id}`;
+  if (now - Number(kvGet(kunci) ?? 0) < cfg.kunciJam * 3600e3) return null;
+  const buka = listOpenPositions().filter((p) => kvGet(`varian_posisi_${p.id}`) === KODE_AB).length;
+  if (buka >= cfg.maksPosisi) { logger.info(`AB lewat $${t.symbol ?? "?"}: slot penuh (${buka}/${cfg.maksPosisi})`); return null; }
+  if (!(t.price_usd && t.price_usd > 0)) return null;
+  kvSet(kunci, String(now));
+  const modal = Math.round(hitungUkuranPosisi().usd * 100) / 100;
+  const plan: TradePlan = {
+    capitalUsd: modal,
+    rungs: [{ label: `UJI_${KODE_AB}`, tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
+    slPct: cfg.slPct, slStrukturalPrice: null,
+    tps: tpsStandar(t.chain),
+    trailingPct: trailingStandarPct(), expiresAtMs: now + 3600e3, hargaSaatRencana: t.price_usd,
+    catatan: [`Varian AB: absorpsi (−${h.drawdownPct}% dari puncak 24j, jual1j ${h.sells1h} vs beli1j ${h.buys1h}, rentang ${h.rentangPct}%) + akumulasi (${b.daftar.join("; ")}). SL −${cfg.slPct}% (dasar jebol), TP baku, time stop ${cfg.timeStopMenit} mnt.`],
+  };
+  const pos = await bukaPosisiUji(t, plan, KODE_AB);
+  if (!pos) return null;
+  kvSet(`varian_posisi_${pos.id}`, KODE_AB);
+  kvSetJson(`uji_posisi_${pos.id}`, { kode: KODE_AB, timeStopMenit: cfg.timeStopMenit, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: lantaiMoonbagPct() });
+  kvSetJson(`ab_bukti_${pos.id}`, { absorpsi: h, akumulasi: b, pada: now });
+  return pos.id;
+}
+
 /** Job 5 mnt: periksa token ber-alert KOL 24 jam (+ posisi terbuka), kirim kartu bila absorpsi terpenuhi. */
 export async function absorpsiTick(): Promise<void> {
   const cfg = getConfig().absorpsi;
@@ -97,13 +145,19 @@ export async function absorpsiTick(): Promise<void> {
     const t = getTokenById(id); if (!t) continue;
     const kol = db.prepare("SELECT handle, arah, size_usd, pada FROM kol_alert WHERE lower(ca) = lower(?) AND pada > ? ORDER BY pada DESC LIMIT 6").all(t.address, now - 3 * 3600e3) as Array<{ handle: string; arah: string; size_usd: number | null; pada: number }>;
     const kolTeks = kol.length ? kol.map((k) => `${k.handle} ${k.arah} ${usdK(k.size_usd)}`).join(", ") : "belum ada 3 jam terakhir";
+    // AKUMULASI TERKONFIRMASI → varian AB membuka posisi paper (user 12 Sep 2026)
+    const bukti = buktiAkumulasi(t, h, now);
+    const minBukti = getConfig().absorpsi.ab.minBukti;
+    let posAb: number | null = null;
+    if (bukti.n >= minBukti) { try { posAb = await bukaPosisiAB(t, h, bukti, now); } catch (err) { logger.warn({ err: String(err) }, "AB gagal membuka"); } }
+    const teksAkum = bukti.n ? `Akumulasi: ${bukti.daftar.join("; ")}${posAb ? `\n🎯 Varian AB membuka posisi paper #${posAb} (absorpsi + akumulasi terkonfirmasi)` : bukti.n < minBukti ? ` — bukti ${bukti.n}/${minBukti}, belum masuk` : ""}` : "Akumulasi belum terkonfirmasi — pantau: tunggu KOL/holder menambah di harga ini";
     try { catatSinyal({ tokenId: id, sumber: "absorpsi", kekuatan: h.drawdownPct, detail: `dd ${h.drawdownPct}% jual1j ${h.sells1h} beli1j ${h.buys1h} rentang ${h.rentangPct}%` }); } catch { /* opsional */ }
     try { await pantauTokenManual(t.address, t.chain, "absorpsi"); } catch { /* chain di luar watchlist */ }
     const teks = `🧲 ABSORPSI $${t.symbol ?? "?"} (${t.chain}) — harga tertahan padahal banyak yang jual.\n` +
       `MC ${usdK(t.mcap_usd)} (−${h.drawdownPct}% dari puncak 24 jam) · 1 jam: jual ${h.sells1h} vs beli ${h.buys1h} · harga ${h.perubahanPct! >= 0 ? "+" : ""}${h.perubahanPct}% dalam ${cfg.jendelaMenit} mnt (rentang ${h.rentangPct}%)` +
       `${h.holder0 !== null && h.holder1 !== null ? ` · holder ${h.holder0}→${h.holder1}` : ""}${h.liqPct !== null ? ` · liq ${h.liqPct}% dari 2 jam lalu` : ""}` +
       `${h.mikro ? `\nMikro: net jual ${h.mikro.netJualPctLiq}% likuiditas, harga hanya turun ${h.mikro.turunPct}% → diserap` : ""}\n` +
-      `KOL 3 jam terakhir: ${kolTeks}\nBelum sinyal beli — tunggu KOL masuk lagi di harga ini (historis KOL masuk saat dip ≥30 %: 71 % ≥2×).\n\`${t.address}\`\nhttps://gmgn.ai/${gmgnPath(t.chain)}/token/${t.address}`;
+      `KOL 3 jam terakhir: ${kolTeks}\n${teksAkum}\n\`${t.address}\`\nhttps://gmgn.ai/${gmgnPath(t.chain)}/token/${t.address}`;
     notify(teks); notifySinyal(teks);
   }
   if (nDinilai) logger.info(`absorpsi: ${nDinilai} token dinilai, ${nOk} memenuhi`);
