@@ -717,6 +717,15 @@ export const ConfigSchema = z.object({
     // 12 Sep 2026 (user "FW matikan"): false = tape wallet Fomo tetap direkam (dipakai memori wallet/runner), tapi varian FW
     // tidak membuka posisi paper lagi. Audit 14 hari: jalur wallet on-chain −8 % modal, merusak hasil trader yang sama.
     bukaPosisiFw: z.boolean().default(true),
+    // FW TERPILIH (user 12 Sep 2026): handle wallet KOL yang kuat ON-CHAIN tapi tidak diliput copyfomo (fibs 26 token 73 % ≥1,8×).
+    // Buka posisi kode "FWT" hanya untuk handle ini, hanya BELI PERTAMA handle×token, ukuran ≥ minBeliUsd — meniru saringan copyfomo.
+    // Daftar diperbarui dari laporan wallet hebat (on-chain hit rate + ukuran early), atas persetujuan user.
+    fwTerpilih: z.object({
+      handles: z.array(z.string()).default([]),
+      minBeliUsd: z.number().min(0).default(100),
+      hanyaBeliPertama: z.boolean().default(true),
+      maksPosisi: z.number().int().min(1).default(6),
+    }).default({ handles: [], minBeliUsd: 100, hanyaBeliPertama: true, maksPosisi: 6 }),
     chains: z.array(z.enum(["bsc", "robinhood", "base"])).default(["robinhood", "bsc"]),
     intervalDetik: z.number().min(1).default(2),
     intervalTemuMenit: z.number().min(1).default(5),
@@ -748,7 +757,7 @@ export const ConfigSchema = z.object({
       umurMaksHari: z.number().min(1).default(14), // kandidat yang buktinya lebih tua dari ini tidak dipantau lagi (tidak dihapus)
     }).default({ aktif: true, jendelaMenit: 5, maksStrike: 3, maksPerChain: 20, umurMaksHari: 14 }),
   }).default({
-    aktif: true, bukaPosisiFw: true, chains: ["robinhood", "bsc"], intervalDetik: 2, intervalTemuMenit: 5, minHits: 2, jendelaMenit: 3,
+    aktif: true, bukaPosisiFw: true, fwTerpilih: { handles: [], minBeliUsd: 100, hanyaBeliPertama: true, maksPosisi: 6 }, chains: ["robinhood", "bsc"], intervalDetik: 2, intervalTemuMenit: 5, minHits: 2, jendelaMenit: 3,
     lihatMundurJam: 24, maksAlertPerTick: 20, maksBlokPerTick: 150, minBeliUsd: 500, minCatatUsd: 250, umurMaksJam: 168, mcapMaksUsd: 20_000_000, liqMinUsd: 10_000,
     maksPenerima: 3, walletBlokir: [], rpc: {}, wss: {},
     kandidat: { aktif: true, jendelaMenit: 5, maksStrike: 3, maksPerChain: 20, umurMaksHari: 14 },

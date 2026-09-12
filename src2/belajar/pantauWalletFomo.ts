@@ -429,6 +429,7 @@ async function bukaFW(chain: string, wallet: string, handle: string | null, toke
   }
   const nama = row?.symbol ? `$${row.symbol}` : token.slice(0, 10) + "…";
   const siapa = handle ?? wallet.slice(0, 8);
+  const terpilih = !!handle && cfg.fwTerpilih.handles.some((h) => h.toLowerCase() === handle.toLowerCase()); // FW terpilih → kode FWT
   // Penjaga harga: harga DexScreener token ini sedang ditahan → selesaikan lewat GMGN dulu; masih ragu → lewati
   if (row && hargaRagu(row.id)) {
     const h = await selesaikanHargaRagu(row.id);
@@ -442,7 +443,7 @@ async function bukaFW(chain: string, wallet: string, handle: string | null, toke
   // harga DexScreener × jumlah — ditandai, dan tidak dipakai untuk memperkirakan harga masuk.
   const perkiraan = v.usd === null;
   const usd = v.usd ?? (row?.price_usd ? v.qty * row.price_usd : 0);
-  const minBeli = handle === "AFENG" ? uji.afeng.minBeliUsd : handle === "INSIDER" ? uji.minBeliInsiderUsd : cfg.minBeliUsd;
+  const minBeli = handle === "AFENG" ? uji.afeng.minBeliUsd : handle === "INSIDER" ? uji.minBeliInsiderUsd : terpilih ? cfg.fwTerpilih.minBeliUsd : cfg.minBeliUsd;
   if (usd < minBeli) {
     logger.info(`FW lewat ${nama}: beli ${siapa} hanya ${Math.round(usd)}${perkiraan ? " (perkiraan)" : ""} < ${minBeli}`);
     return;
@@ -493,13 +494,18 @@ async function bukaFW(chain: string, wallet: string, handle: string | null, toke
   if (handle && handle !== "AFENG" && (traderInti.length === 0 || traderInti.includes(handle.toLowerCase()))) {
     void bukaPosisiFF(row, "FW", handle, hargaMasuk).catch((err) => logger.warn({ err: String(err) }, "FF via FW gagal"));
   }
-  const kode = handle === "AFENG" ? "A" : handle === "INSIDER" ? "I" : "FW"; // A: pengikut afeng; I: wallet insider
+  const kode = handle === "AFENG" ? "A" : handle === "INSIDER" ? "I" : terpilih ? "FWT" : "FW"; // A: pengikut afeng; I: wallet insider; FWT: wallet KOL terpilih
   if (kode === "FW" && !getConfig().fomoWallet.bukaPosisiFw) return; // 12 Sep 2026: varian FW dimatikan (tape tetap direkam)
+  if (kode === "FWT" && cfg.fwTerpilih.hanyaBeliPertama) {
+    // hanya BELI PERTAMA handle ini di token ini (copyfomo juga menyaring begitu; tambahan/tx kecil susulan bukan sinyal masuk)
+    const lebihAwal = getDb().prepare("SELECT 1 FROM fomo_wallet_tx WHERE lower(handle) = lower(?) AND lower(token_address) = lower(?) AND verifikasi = 'beli' AND ts BETWEEN ? AND ? LIMIT 1").get(handle, token, deteksi - 14 * 86400e3, deteksi - 10 * 60e3);
+    if (lebihAwal) { logger.info(`FWT lewat ${nama}: ${siapa} sudah pernah beli token ini — bukan beli pertama`); return; }
+  }
   const kunci = `uji_${kode}_${row.id}`;
   if (kvGet(kunci) !== null) return;
   const bukaFw = listOpenPositions().filter((p) => kvGet(`varian_posisi_${p.id}`) === kode).length;
   const af = uji.afeng;
-  const batasSlot = kode === "A" ? af.maksPosisi : uji.maksPerVarian;
+  const batasSlot = kode === "A" ? af.maksPosisi : kode === "FWT" ? cfg.fwTerpilih.maksPosisi : uji.maksPerVarian;
   if (bukaFw >= batasSlot) { notify(`⚪ ${kode} lewat ${nama}: slot ${kode} penuh (${bukaFw}).`); return; }
   if (kode === "A") { // batas harian supaya wallet yang sangat aktif tidak membanjiri
     const hari = new Date(deteksi + 7 * 3600e3).toISOString().slice(0, 10);
@@ -516,7 +522,7 @@ async function bukaFW(chain: string, wallet: string, handle: string | null, toke
     slPct: kode === "A" ? af.slPct : slStandarPct(), slStrukturalPrice: null,
     tps: kode === "A" ? af.tp.map((t) => ({ naikPct: t.naikPct, jualPorsi: t.jualPorsi })) : tpsStandar(chain),
     trailingPct: kode === "A" ? af.trailingMoonPct : trailingStandarPct(), expiresAtMs: deteksi + 3600e3, hargaSaatRencana: hargaMasuk,
-    catatan: [`Uji varian ${kode} (${kode === "I" ? "wallet insider" : "wallet trader Fomo di chain"}): ${inti}. Harga masuk ${hargaMasuk > row.price_usd ? "dinaikkan ke perkiraan harga pool sesudah beli trader" : "DexScreener"}.${catatanHarga} TP +43%/40%, +130%/30%, sisa trailing 35%; SL -35%.`],
+    catatan: [`Uji varian ${kode} (${kode === "I" ? "wallet insider" : kode === "FWT" ? "wallet KOL terpilih on-chain" : "wallet trader Fomo di chain"}): ${inti}. Harga masuk ${hargaMasuk > row.price_usd ? "dinaikkan ke perkiraan harga pool sesudah beli trader" : "DexScreener"}.${catatanHarga} TP +43%/40%, +130%/30%, sisa trailing 35%; SL -35%.`],
   };
   const pos = await bukaPosisiUji(row, plan, kode, hargaMasuk);
   if (!pos) return;
