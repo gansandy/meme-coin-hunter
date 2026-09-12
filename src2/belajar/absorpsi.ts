@@ -33,7 +33,7 @@ export function nilaiAbsorpsi(tokenId: number, now = Date.now()): HasilAbsorpsi 
   const cfg = getConfig().absorpsi;
   const db = getDb();
   const out: HasilAbsorpsi = { tokenId, ok: false, alasan: [], drawdownPct: null, rentangPct: null, perubahanPct: null, sells1h: null, buys1h: null, holder0: null, holder1: null, liqPct: null, mikro: null };
-  const snap = db.prepare("SELECT ts, price_usd p, holder_count h, buys1h b, sells1h s, liquidity_usd l FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0 ORDER BY ts").all(tokenId, now - 24 * 3600e3, now) as Array<{ ts: number; p: number; h: number | null; b: number | null; s: number | null; l: number | null }>;
+  const snap = db.prepare("SELECT ts, price_usd p, holder_count h, buys1h b, sells1h s, liquidity_usd l, vol1h_usd v FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0 ORDER BY ts").all(tokenId, now - 24 * 3600e3, now) as Array<{ ts: number; p: number; h: number | null; b: number | null; s: number | null; l: number | null; v: number | null }>;
   if (snap.length < 6) { out.alasan.push("snapshot < 6"); return out; }
   const akhir = snap[snap.length - 1]!;
   if (now - akhir.ts > 20 * 60e3) { out.alasan.push("snapshot terakhir > 20 mnt"); return out; }
@@ -57,6 +57,14 @@ export function nilaiAbsorpsi(tokenId: number, now = Date.now()): HasilAbsorpsi 
   }
   // syarat
   if (out.drawdownPct < cfg.turunMinPct) out.alasan.push(`baru turun ${out.drawdownPct}% dari puncak (min ${cfg.turunMinPct}%)`);
+  if (out.drawdownPct > cfg.turunMaksPct) out.alasan.push(`turun ${out.drawdownPct}% dari puncak — bangkai, bukan absorpsi`);
+  if ((akhir.v ?? 0) < cfg.volMin1jUsd) out.alasan.push(`volume 1 jam ${Math.round(akhir.v ?? 0)} < ${cfg.volMin1jUsd}`);
+  if ((akhir.l ?? 0) < cfg.liqMinUsd) out.alasan.push(`likuiditas ${Math.round(akhir.l ?? 0)} < ${cfg.liqMinUsd}`);
+  if (cfg.butuhKolBeliJam > 0) {
+    const t = getTokenById(tokenId);
+    const kol = t ? db.prepare("SELECT 1 FROM kol_alert WHERE lower(ca) = lower(?) AND arah = 'beli' AND pada > ? LIMIT 1").get(t.address, now - cfg.butuhKolBeliJam * 3600e3) : null;
+    if (!kol) out.alasan.push(`belum ada KOL beli dalam ${cfg.butuhKolBeliJam} jam`);
+  }
   const s1 = akhir.s ?? 0, b1 = akhir.b ?? 0;
   if (s1 < cfg.minJual1j || s1 < cfg.rasioJualBeli * b1) out.alasan.push(`tekanan jual belum nyata (jual1j ${s1}, beli1j ${b1})`);
   if (out.rentangPct > cfg.rentangMaksPct) out.alasan.push(`harga tidak tertahan (rentang ${out.rentangPct}% > ${cfg.rentangMaksPct}%)`);

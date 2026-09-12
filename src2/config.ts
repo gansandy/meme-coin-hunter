@@ -935,7 +935,12 @@ export const ConfigSchema = z.object({
     mcapMinUsd: z.number().min(0).default(50_000),
     mcapMaksUsd: z.number().min(0).default(20_000_000),
     jedaJam: z.number().min(0).default(6),                // satu kartu per token per jedaJam
-  }).default({ aktif: true, intervalMenit: 5, turunMinPct: 30, minJual1j: 30, rasioJualBeli: 0.8, jendelaMenit: 60, rentangMaksPct: 12, turunJendelaMaksPct: 6, mcapMinUsd: 50_000, mcapMaksUsd: 20_000_000, jedaJam: 6 }),
+    // Putaran pertama (12 Sep 20:48) menangkap token mati (MISSILE −95 %, rentang 0 %) → syarat 'masih hidup' + 'KOL mulai masuk':
+    turunMaksPct: z.number().min(10).max(99).default(85), // turun lebih dari ini = bangkai, bukan absorpsi
+    volMin1jUsd: z.number().min(0).default(5_000),        // volume 1 jam minimal (tekanan jual yang nyata, bukan sisa debu)
+    liqMinUsd: z.number().min(0).default(10_000),
+    butuhKolBeliJam: z.number().min(0).default(6),        // wajib ada alert beli KOL dalam N jam terakhir (0 = tidak wajib)
+  }).default({ aktif: true, intervalMenit: 5, turunMinPct: 30, minJual1j: 30, rasioJualBeli: 0.8, jendelaMenit: 60, rentangMaksPct: 12, turunJendelaMaksPct: 6, mcapMinUsd: 50_000, mcapMaksUsd: 20_000_000, jedaJam: 6, turunMaksPct: 85, volMin1jUsd: 5_000, liqMinUsd: 10_000, butuhKolBeliJam: 6 }),
   // WALLET HEBAT (user 12 Sep 2026): penilaian on-chain per handle wallet KOL dengan ukuran early (src2/belajar/walletHebat.ts).
   walletHebat: z.object({
     aktif: z.boolean().default(true),
