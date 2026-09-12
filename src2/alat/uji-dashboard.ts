@@ -311,6 +311,19 @@ function sumberUji(): SumberCek {
     bersihkanDataUji(tokenId, intiLama);
     await app.close();
   }
+
+// SINTAKS SKRIP HALAMAN (12 Sep 2026: "const dl" ganda membuat seluruh UI kosong 1,5 jam tanpa pesan) — skrip inline index.html
+// harus bisa di-parse; new vm.Script hanya mem-parse, tidak menjalankan.
+{
+  const { readFileSync } = await import("node:fs");
+  const vm = await import("node:vm");
+  const html = readFileSync(new URL("../dashboard/public/index.html", import.meta.url), "utf8");
+  const skrip = [...html.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1] ?? "");
+  if (skrip.length === 0) { gagal++; console.log("  ✗ index.html: tidak ada <script> inline"); }
+  for (const [i, body] of skrip.entries()) { try { new vm.Script(body, { filename: `index.html#script${i}` }); } catch (err) { gagal++; console.log(`  ✗ index.html skrip #${i} gagal parse: ${String(err).slice(0, 200)}`); } }
+  console.log(`  ✓ sintaks ${skrip.length} skrip inline index.html`);
+}
+
   console.log(gagal ? `\nSELESAI: ${gagal} gagal` : "\nSELESAI: semua uji OK");
   process.exit(gagal ? 1 : 0);
 })().catch((err) => { console.error("GAGAL uji dashboard:", String(err)); process.exit(1); });
