@@ -357,7 +357,22 @@ function el(tag, attrs, ...anak) {
   return e;
 }
 const bersih = (n) => { while (n.firstChild) n.removeChild(n.firstChild); return n; };
-const api = (p, o) => fetch("/api/v2/" + p, o).then((r) => r.json());
+// 12 Sep 2026: kegagalan API (bot restart, 401 sesi login, jaringan) dulu ditelan diam-diam → semua bagian kosong tanpa pesan.
+// Kini ada spanduk status di atas halaman; hilang sendiri saat API menjawab lagi (polling 30 dtk).
+function statusApi(ok, pesan) {
+  let b = document.getElementById("statusApi");
+  if (ok) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("div"); b.id = "statusApi"; b.style.cssText = "position:sticky;top:0;z-index:99;background:#7a1f1f;color:#fff;padding:8px 14px;font-weight:600"; document.body.prepend(b); }
+  b.textContent = "⚠️ Dashboard tidak mendapat data: " + pesan + " — dicoba lagi otomatis tiap 30 detik; kalau tetap, muat ulang halaman (Ctrl+F5).";
+}
+const api = async (p, o) => {
+  let r;
+  try { r = await fetch("/api/v2/" + p, o); }
+  catch (e) { statusApi(false, "tidak bisa menghubungi bot (mungkin sedang restart)"); throw e; }
+  if (!r.ok) { statusApi(false, r.status === 401 ? "sesi login habis — muat ulang halaman dan masukkan sandi lagi" : "bot menjawab HTTP " + r.status + " (mungkin sedang restart)"); throw new Error("HTTP " + r.status + " " + p); }
+  statusApi(true);
+  return r.json();
+};
 const usd = (n, d = 0) => n == null ? "—" : (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("id-ID", { maximumFractionDigits: d });
 const laluKapan = (ts) => { if (!ts) return "—"; const m = (Date.now() - ts) / 60000; return m < 1 ? "baru saja" : m < 60 ? Math.round(m) + " mnt" : m < 1440 ? (m / 60).toFixed(1) + " jam" : (m / 1440).toFixed(1) + " hari"; };
 const jam = (ts) => ts ? new Date(ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "—";
