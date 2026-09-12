@@ -97,8 +97,8 @@ export function buktiAkumulasi(t: TokenRow, h: HasilAbsorpsi, now = Date.now()):
   return out;
 }
 
-/** Buka posisi paper AB (absorpsi + akumulasi). Kunci per token kunciJam, maks maksPosisi terbuka. */
-async function bukaPosisiAB(t: TokenRow, h: HasilAbsorpsi, b: BuktiAkumulasi, now: number): Promise<number | null> {
+/** Buka posisi paper AB. Kunci per token kunciJam, maks maksPosisi terbuka. h boleh null (pemicu alert tanpa penilaian absorpsi). */
+export async function bukaPosisiAB(t: TokenRow, h: HasilAbsorpsi | null, b: BuktiAkumulasi, now: number, hargaTrader?: number): Promise<number | null> {
   const cfg = getConfig().absorpsi.ab;
   if (!cfg.aktif || !cfg.chains.includes(t.chain)) return null;
   const kunci = `uji_${KODE_AB}_${t.id}`;
@@ -114,9 +114,9 @@ async function bukaPosisiAB(t: TokenRow, h: HasilAbsorpsi, b: BuktiAkumulasi, no
     slPct: cfg.slPct, slStrukturalPrice: null,
     tps: tpsStandar(t.chain),
     trailingPct: trailingStandarPct(), expiresAtMs: now + 3600e3, hargaSaatRencana: t.price_usd,
-    catatan: [`Varian AB: absorpsi (−${h.drawdownPct}% dari puncak 24j, jual1j ${h.sells1h} vs beli1j ${h.buys1h}, rentang ${h.rentangPct}%) + akumulasi (${b.daftar.join("; ")}). SL −${cfg.slPct}% (dasar jebol), TP baku, time stop ${cfg.timeStopMenit} mnt.`],
+    catatan: [`Varian AB: ${h ? `absorpsi (−${h.drawdownPct}% dari puncak 24j, jual1j ${h.sells1h} vs beli1j ${h.buys1h}, rentang ${h.rentangPct}%) + ` : ""}akumulasi (${b.daftar.join("; ")}). SL −${cfg.slPct}% (dasar jebol), TP baku, time stop ${cfg.timeStopMenit} mnt.`],
   };
-  const pos = await bukaPosisiUji(t, plan, KODE_AB);
+  const pos = await bukaPosisiUji(t, plan, KODE_AB, undefined, hargaTrader);
   if (!pos) return null;
   kvSet(`varian_posisi_${pos.id}`, KODE_AB);
   kvSetJson(`uji_posisi_${pos.id}`, { kode: KODE_AB, timeStopMenit: cfg.timeStopMenit, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: lantaiMoonbagPct() });
@@ -149,7 +149,7 @@ export async function absorpsiTick(): Promise<void> {
     const bukti = buktiAkumulasi(t, h, now);
     const minBukti = getConfig().absorpsi.ab.minBukti;
     let posAb: number | null = null;
-    if (bukti.n >= minBukti) { try { posAb = await bukaPosisiAB(t, h, bukti, now); } catch (err) { logger.warn({ err: String(err) }, "AB gagal membuka"); } }
+    if (bukti.n >= minBukti && getConfig().absorpsi.ab.dariAbsorpsi) { try { posAb = await bukaPosisiAB(t, h, bukti, now); } catch (err) { logger.warn({ err: String(err) }, "AB gagal membuka"); } }
     const teksAkum = bukti.n ? `Akumulasi: ${bukti.daftar.join("; ")}${posAb ? `\n🎯 Varian AB membuka posisi paper #${posAb} (absorpsi + akumulasi terkonfirmasi)` : bukti.n < minBukti ? ` — bukti ${bukti.n}/${minBukti}, belum masuk` : ""}` : "Akumulasi belum terkonfirmasi — pantau: tunggu KOL/holder menambah di harga ini";
     try { catatSinyal({ tokenId: id, sumber: "absorpsi", kekuatan: h.drawdownPct, detail: `dd ${h.drawdownPct}% jual1j ${h.sells1h} beli1j ${h.buys1h} rentang ${h.rentangPct}%` }); } catch { /* opsional */ }
     try { await pantauTokenManual(t.address, t.chain, "absorpsi"); } catch { /* chain di luar watchlist */ }
@@ -161,4 +161,35 @@ export async function absorpsiTick(): Promise<void> {
     notify(teks); notifySinyal(teks);
   }
   if (nDinilai) logger.info(`absorpsi: ${nDinilai} token dinilai, ${nOk} memenuhi`);
+}
+
+/**
+ * AB v3 — pemicu ALERT BELI KOL (user 12 Sep 2026: "salah satunya harus ada KOL… jika KOL makin banyak bisa jadi runner").
+ * Backtest 14 hari (686 alert dengan snapshot ≤30 mnt): alert + holder naik ≥3 %/2 jam → 57 % ≥1,8× (mcap ≤ $1 jt), win 55 %,
+ * exit 1,25/$; semua alert 36 %. Dip dan absorpsi mikro dicatat sebagai keterangan (bukan syarat). Dipanggil fire-and-forget.
+ */
+export async function abDariAlert(t: TokenRow, handle: string, inti: boolean, hargaTrader?: number): Promise<number | null> {
+  const cfg = getConfig().absorpsi.ab;
+  if (!cfg.aktif || !cfg.chains.includes(t.chain)) return null;
+  if (cfg.hanyaInti && !inti) return null;
+  if ((t.mcap_usd ?? 0) > cfg.mcapMaksUsd) return null;
+  const now = Date.now();
+  const db = getDb();
+  const snap = db.prepare("SELECT ts, holder_count h, price_usd p, buys1h b, sells1h s FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? ORDER BY ts").all(t.id, now - 2 * 3600e3, now) as Array<{ ts: number; h: number | null; p: number | null; b: number | null; s: number | null }>;
+  const dgHolder = snap.filter((x) => x.h);
+  if (dgHolder.length < 2) return null;                                   // belum ada dua titik holder dalam 2 jam
+  const h0 = dgHolder[0]!.h!, h1 = dgHolder[dgHolder.length - 1]!.h!;
+  const holderNaik = h0 > 0 && h1 >= h0 * (1 + cfg.holderNaikPct / 100);
+  const bukti: BuktiAkumulasi = { n: 0, daftar: [], holder: null, kolMenambah: null, walletMenambah: null, arusBalik: null };
+  if (!holderNaik) return null;
+  bukti.holder = `holder ${h0}→${h1} (+${Math.round((h1 / h0 - 1) * 100)}% dalam 2 jam)`; bukti.daftar.push(bukti.holder);
+  bukti.kolMenambah = `alert beli @${handle}${inti ? " (inti)" : ""}`; bukti.daftar.push(bukti.kolMenambah);
+  const nKol6 = (db.prepare("SELECT count(DISTINCT lower(handle)) n FROM kol_alert WHERE lower(ca) = lower(?) AND arah = 'beli' AND pada > ?").get(t.address, now - 6 * 3600e3) as { n: number }).n;
+  if (nKol6 >= 2) bukti.daftar.push(`${nKol6} KOL unik beli dalam 6 jam`);
+  let h: HasilAbsorpsi | null = null;
+  try { h = nilaiAbsorpsi(t.id, now); if (h.drawdownPct !== null && h.drawdownPct >= 30) bukti.daftar.push(`dip −${h.drawdownPct}% dari puncak 24 jam`); if (h.mikro && h.mikro.netJualPctLiq >= 2 && h.mikro.turunPct < 5) bukti.daftar.push(`absorpsi mikro: net jual ${h.mikro.netJualPctLiq}% liq, harga turun ${h.mikro.turunPct}%`); } catch { h = null; }
+  bukti.n = bukti.daftar.length;
+  const posId = await bukaPosisiAB(t, null, bukti, now, hargaTrader);
+  if (posId) notify(`🧲 AB masuk $${t.symbol ?? "?"} (${t.chain}) #${posId}: ${bukti.daftar.join("; ")}. MC ${usdK(t.mcap_usd)}. SL −${cfg.slPct}%, TP baku, time stop ${cfg.timeStopMenit} mnt.`);
+  return posId;
 }

@@ -10,6 +10,7 @@ import type { TradePlan } from "../dagang/strategi.js";
 import { hitungUkuranPosisi } from "../dagang/sizing.js";
 import { notify, notifySinyal } from "../events.js";
 import { konteksDip } from "./konteksAlert.js";
+import { abDariAlert } from "./absorpsi.js";
 import { logger } from "../util/logger.js";
 import { catatSinyal } from "./sinyal.js";
 import { catatStrikePengikut, catatWalletFomo, cocokkanAlertKandidat, pelajariSettlement, tandaiAlertTxFomo } from "../db/fomoWallet.js";
@@ -257,6 +258,8 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
   const sufiksTrader = traderInti.length > 0 && !traderInti.includes(a.handle.toLowerCase()) ? "b" : "";
   const kodeF = `F${sufiksTrader}`;
   const kodeF4 = `F4${sufiksTrader}`;
+  // VARIAN AB v3 (12 Sep 2026): alert beli KOL + holder naik ≥3 %/2 jam → posisi paper AB (jalur terpisah dari F4, fire-and-forget)
+  if (token && a.arah === "beli") void abDariAlert(token, a.handle, !sufiksTrader, a.harga ?? undefined).catch((err) => logger.warn({ err: String(err) }, "AB dari alert gagal"));
   // UJI VARIAN F: pembelian trader terpantau, cukup besar, pada token kecil & muda → posisi paper
   const u = cfg.uji;
   if (token && u.aktif && u.alertFomo && u.chains.includes(token.chain as never) && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= u.alertFomoMcapMaksUsd && (a.umurMenit ?? Infinity) <= u.alertFomoUmurMaksJam * 60) {

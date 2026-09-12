@@ -952,8 +952,14 @@ export const ConfigSchema = z.object({
       slPct: z.number().min(5).max(95).default(35),       // masuk di dasar: batal bila dasar jebol
       timeStopMenit: z.number().int().min(30).default(720),
       chains: z.array(z.string()).default(["robinhood", "bsc", "solana", "base"]),
-    }).default({ aktif: true, maksPosisi: 4, kunciJam: 12, minBukti: 2, holderNaikPct: 3, slPct: 35, timeStopMenit: 720, chains: ["robinhood", "bsc", "solana", "base"] }),
-  }).default({ aktif: true, intervalMenit: 5, turunMinPct: 30, minJual1j: 30, rasioJualBeli: 0.8, jendelaMenit: 60, rentangMaksPct: 12, turunJendelaMaksPct: 6, mcapMinUsd: 50_000, mcapMaksUsd: 20_000_000, jedaJam: 6, turunMaksPct: 85, volMin1jUsd: 5_000, liqMinUsd: 10_000, butuhKolBeliJam: 6, ab: { aktif: true, maksPosisi: 4, kunciJam: 12, minBukti: 2, holderNaikPct: 3, slPct: 35, timeStopMenit: 720, chains: ["robinhood", "bsc", "solana", "base"] } }),
+      // AB v3 (12 Sep 2026 malam, backtest 686 alert): pemicu = ALERT BELI KOL saat holder naik ≥3 %/2 jam (banyak address membeli) →
+      // 57 % ≥1,8× / 43 % ≥2×, exit 1,25/$ (mcap ≤ $1 jt) vs semua alert 36 %; 'harga flat + jual banyak' dari snapshot justru negatif
+      // (0–9 % ≥1,8×) → job absorpsi hanya kartu, tidak membuka posisi (dariAbsorpsi=false).
+      mcapMaksUsd: z.number().min(0).default(1_000_000),
+      hanyaInti: z.boolean().default(true),                 // pemicu hanya alert trader inti (bukan Fb/F4b)
+      dariAbsorpsi: z.boolean().default(false),             // true = job absorpsi juga boleh membuka (rule lama, terbukti lemah)
+    }).default({ aktif: true, maksPosisi: 4, kunciJam: 12, minBukti: 2, holderNaikPct: 3, slPct: 35, timeStopMenit: 720, chains: ["robinhood", "bsc", "solana", "base"], mcapMaksUsd: 1_000_000, hanyaInti: true, dariAbsorpsi: false }),
+  }).default({ aktif: true, intervalMenit: 5, turunMinPct: 30, minJual1j: 30, rasioJualBeli: 0.8, jendelaMenit: 60, rentangMaksPct: 12, turunJendelaMaksPct: 6, mcapMinUsd: 50_000, mcapMaksUsd: 20_000_000, jedaJam: 6, turunMaksPct: 85, volMin1jUsd: 5_000, liqMinUsd: 10_000, butuhKolBeliJam: 6, ab: { aktif: true, maksPosisi: 4, kunciJam: 12, minBukti: 2, holderNaikPct: 3, slPct: 35, timeStopMenit: 720, chains: ["robinhood", "bsc", "solana", "base"], mcapMaksUsd: 1_000_000, hanyaInti: true, dariAbsorpsi: false } }),
   // WALLET HEBAT (user 12 Sep 2026): penilaian on-chain per handle wallet KOL dengan ukuran early (src2/belajar/walletHebat.ts).
   walletHebat: z.object({
     aktif: z.boolean().default(true),
