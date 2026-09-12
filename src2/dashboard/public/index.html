@@ -330,6 +330,8 @@
     <div class="tabel-wrap" id="alphaChat"></div>
     <h2>🧲 Konfluensi alpha 24 jam <span class="ket">— ≥3 caller grup alpha pada CA yang sama dalam 2 jam; hasil 1/6/24 jam otomatis</span></h2>
     <div class="tabel-wrap" id="alphaKonfluensi"></div>
+    <h2>🕵️ leak.me 24 jam <span class="ket">— proyek yang di-follow banyak KOL di X (sinyal atensi, sebelum alert beli); simbol dipetakan ke CA, hasil 1/6/24 jam dari buku sinyal</span></h2>
+    <div class="tabel-wrap" id="alphaLeak"></div>
     <h2>🏷️ Tema / narasi 24 jam <span class="ket">— dikelompokkan oleh pembaca alpha (NVIDIA nemotron)</span></h2>
     <div class="tabel-wrap" id="alphaTema"></div>
     <h2>📣 Call, thesis &amp; news terbaru <span class="ket">— per pesan grup; klik Cek untuk CA-nya</span></h2>
@@ -888,6 +890,16 @@ async function muatAlpha() {
       el("td", null, usd(s.mcap_usd) + " → " + usd(s.mcap_kini)), el("td", { style: "color:" + warnaKali(s.hasil_1j) }, kali(s.hasil_1j)), el("td", { style: "color:" + warnaKali(s.hasil_6j) }, kali(s.hasil_6j)), el("td", { style: "color:" + warnaKali(s.hasil_24j) }, kali(s.hasil_24j)),
       el("td", { style: "white-space:normal;max-width:360px;color:var(--redup)" }, s.detail ?? "—"), el("td", null, tombolCek(s.chain, s.address))));
     dk.append(t);
+  }
+  const dl = bersih($("#alphaLeak"));
+  if (!(u.leakme ?? []).length) dl.append(el("div", { class: "kosong-teks" }, "Belum ada pos leak.me 24 jam (channel @leakmealpha harus ada di akun Telegram bot)."));
+  else {
+    const tl = el("table", { class: "ringkas" });
+    tl.append(el("tr", null, ["Kapan", "Label", "Token", "Chain", "KOL", "Akun X", "MC kini", "1 jam", "6 jam", "24 jam", ""].map((h) => el("th", null, h))));
+    for (const r of u.leakme.slice(0, 40)) tl.append(el("tr", null, el("td", null, laluKapan(r.pada)), el("td", null, r.label ?? "—"), el("td", null, el("b", null, r.simbol ? "$" + r.simbol : "—")), el("td", null, (r.chain ?? "?").toUpperCase()), el("td", null, r.nKol ?? "?"),
+      el("td", null, r.handleX ? el("a", { href: "https://x.com/" + r.handleX, target: "_blank" }, "@" + r.handleX) : "—"), el("td", null, r.status === "terpetakan" ? usd(r.mcapKini) : r.status),
+      el("td", { style: "color:" + warnaKali(r.hasil1j) }, kali(r.hasil1j)), el("td", { style: "color:" + warnaKali(r.hasil6j) }, kali(r.hasil6j)), el("td", { style: "color:" + warnaKali(r.hasil24j) }, kali(r.hasil24j)), el("td", null, r.ca ? tombolCek(r.chain, r.ca) : "")));
+    dl.append(tl);
   }
   const dt = bersih($("#alphaTema"));
   if ((u.meta ?? []).length) {

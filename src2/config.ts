@@ -910,6 +910,19 @@ export const ConfigSchema = z.object({
     hitRunnerAcuan: z.number().min(0.05).max(1).default(0.32), // hit runner yang dianggap penuh (≈3× rata-rata populasi 10,7 %)
   }).default({ aktif: true, intervalMenit: 10, runnerKali: 3, menangKali: 1.5, jendelaJam: 24, batasEarlyMenit: { solana: 30, bsc: 60, robinhood: 60, base: 60 }, validasiTraderJam: 1, hitRunnerAcuan: 0.32 }),
   // AGEN SARAN ALPHA (10 Sep 2026 malam, user): narasi yang sedang jalan → saran ENTRY/PANTAU/HINDARI dari kandidat nyata.
+  // LEAK.ME — Crypto KOL Tracker (user 12 Sep 2026): channel @leakmealpha memposting proyek yang di-follow banyak KOL di X
+  // (sinyal atensi sebelum alert beli). Pesan tanpa CA → simbol+chain dipetakan ke token; lihat src2/belajar/leakMe.ts.
+  leakMe: z.object({
+    aktif: z.boolean().default(true),
+    chat: z.string().default("leakmealpha"),           // awalan dm_pantau.dari
+    minKol: z.number().int().min(1).default(5),          // KOL follow minimal untuk kartu ke chat sinyal
+    mcapMaksUsd: z.number().min(0).default(2_000_000),   // kartu hanya bila mcap token ≤ ini (0 = tanpa batas)
+    umurMaksHari: z.number().min(1).default(7),          // pemetaan simbol hanya ke token berumur ≤ ini
+    chains: z.array(z.string()).default(["robinhood", "bsc", "solana", "base"]),
+    labelKirim: z.array(z.string()).default(["NEW PROJECT", "LIVE CAMPAIGN", "PRE-LAUNCH"]),
+    pantauWatchlist: z.boolean().default(true),          // token terpetakan masuk mikro_watch tier 1
+    intervalDetik: z.number().min(15).default(60),
+  }).default({ aktif: true, chat: "leakmealpha", minKol: 5, mcapMaksUsd: 2_000_000, umurMaksHari: 7, chains: ["robinhood", "bsc", "solana", "base"], labelKirim: ["NEW PROJECT", "LIVE CAMPAIGN", "PRE-LAUNCH"], pantauWatchlist: true, intervalDetik: 60 }),
   // META DARI NAMA TOKEN (user 11 Sep 2026 malam, "banyak meta kucing"): hitungan deterministik dari nama token yang dibeli KOL;
   // keluarga kosong = pakai KELUARGA_BAKU di src2/belajar/metaTema.ts. Laporan Telegram saat sebuah meta melonjak.
   metaTema: z.object({

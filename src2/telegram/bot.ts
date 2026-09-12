@@ -242,6 +242,12 @@ export async function startBot(): Promise<boolean> {
       await ctx.reply(ringkasKolPlus().slice(0, 3900));
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // leak.me (12 Sep 2026): /leakme [jam] → pos KOL-follow terbaru, pemetaan CA, hasil 1/6/24 jam
+  bot.command("leakme", async (ctx) => {
+    const jam = Math.max(1, Math.min(168, Number(String(ctx.match ?? "").trim()) || 24));
+    try { const { ringkasLeakMe } = await import("../belajar/leakMe.js"); await ctx.reply(ringkasLeakMe(jam).slice(0, 3900)); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("thesis", async (ctx) => {
     const arg = (ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean);
     if (!arg[0]) { await ctx.reply("Pakai: /thesis <alamat kontrak> [robinhood|bsc|base|solana]"); return; }

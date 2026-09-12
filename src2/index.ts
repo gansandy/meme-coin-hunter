@@ -177,6 +177,7 @@ async function main(): Promise<void> {
     registerJob("wallet-memori", () => getConfig().walletMemori.intervalMenit * 60_000, jobAman("./belajar/walletMemori.js", "walletMemoriTick", () => getConfig().walletMemori.aktif));
     registerJob("trader-validasi", () => getConfig().walletMemori.validasiTraderJam * 3_600_000, jobAman("./belajar/validasiTrader.js", "validasiTraderTick", () => getConfig().walletMemori.aktif));
     registerJob("thesis-kol", () => 60_000, jobAman("./belajar/thesisKol.js", "thesisKolTick", () => getConfig().thesisKol.aktif));
+    registerJob("leakme", () => getConfig().leakMe.intervalDetik * 1000, jobAman("./belajar/leakMe.js", "leakMeTick", () => getConfig().leakMe.aktif));
     registerJob("meta-tema", () => getConfig().metaTema.intervalMenit * 60_000, jobAman("./belajar/metaTema.js", "metaTemaTick", () => getConfig().metaTema.aktif));
     registerJob("kolplus", () => getConfig().kolplus.intervalDetik * 1000, jobAman("./belajar/kolPlus.js", "kolPlusTick", () => getConfig().kolplus.aktif));
     registerJob("saran-alpha", () => getConfig().saranAlpha.intervalMenit * 60_000, jobAman("./belajar/saranAlpha.js", "saranAlphaTick", () => getConfig().saranAlpha.aktif && getConfig().pembacaAlpha.aktif));

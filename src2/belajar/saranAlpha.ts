@@ -110,6 +110,8 @@ export function kumpulkanBahan(db: Database.Database = getDb(), now = Date.now()
     const r = db.prepare("SELECT id FROM tokens WHERE chain = ? AND lower(address) = lower(?) LIMIT 1").get(t.chain, t.ca) as { id: number } | undefined;
     tambah(r?.id, `meta:${m.keluarga}`);
   }
+  // LEAK.ME (12 Sep 2026): proyek yang di-follow ≥ minKol KOL dalam 24 jam dan sudah terpetakan ke token → kandidat (sinyal atensi)
+  aman(() => { const lm = getConfig().leakMe; for (const r of db.prepare("SELECT token_id, n_kol FROM leakme_sinyal WHERE token_id IS NOT NULL AND pada > ? AND COALESCE(n_kol, 0) >= ?").all(j24, lm.minKol) as Array<{ token_id: number; n_kol: number | null }>) tambah(r.token_id, `leakme:${r.n_kol ?? "?"}kol`); });
   const kandidat: KandidatSaran[] = []; const dibuang: BahanSaran["dibuang"] = [];
   const qRst = adaTabel(db, "runner_state_token") ? db.prepare("SELECT state_pra, skor_masuk, komponen_json FROM runner_state_token WHERE token_id = ? ORDER BY ts DESC LIMIT 1") : null;
   const qKol = adaTabel(db, "kol_alert") ? db.prepare("SELECT COUNT(DISTINCT handle) h, COUNT(*) n FROM kol_alert WHERE lower(ca) = lower(?) AND arah = 'beli' AND pada > ?") : null;
@@ -139,7 +141,8 @@ export function kumpulkanBahan(db: Database.Database = getDb(), now = Date.now()
     // pra-skor deterministik: urutan yang dilihat model (bukan keputusan)
     const kelMeta = cocokKeluarga(t.symbol, t.name);
     const bonusMeta = kelMeta && metaRamai.has(kelMeta) ? 10 : 0;
-    const praSkor = bonusMeta + (runner ? (URUT_STATE[runner.state] ?? 0) * 8 + (runner.skor ?? 0) / 5 : 0) + thesis.conviction.length * 12 + Math.min(3, thesis.konfluensi) * 6 + Math.min(3, narasi.length) * 5 + (walletQ ?? 0) / 10 + kol.h * 4 - thesis.callerSudahJual * 3;
+    const bonusLeak = [...sumber].some((s) => s.startsWith("leakme:")) ? 6 : 0;
+    const praSkor = bonusMeta + bonusLeak + (runner ? (URUT_STATE[runner.state] ?? 0) * 8 + (runner.skor ?? 0) / 5 : 0) + thesis.conviction.length * 12 + Math.min(3, thesis.konfluensi) * 6 + Math.min(3, narasi.length) * 5 + (walletQ ?? 0) / 10 + kol.h * 4 - thesis.callerSudahJual * 3;
     kandidat.push({ tokenId, simbol, chain: t.chain, ca: t.address, mcapUsd: mcap, liqUsd: liq, umurJam, holder: num(t.holder_count), harga: num(t.price_usd), runner, walletQ, walletAB, thesis, narasi, sumber: [...sumber], alertKol2j: { nHandle: kol.h, nBeli: kol.n }, praSkor: Math.round(praSkor * 10) / 10 });
   }
   kandidat.sort((a, b) => b.praSkor - a.praSkor);
