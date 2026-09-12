@@ -132,6 +132,15 @@ export const ConfigSchema = z.object({
     // Jeda pantauan posisi terbuka (harga → SL/TP/thesis stop). Dulu 45 dtk; user 3 Sep
     // malam: "per menit sudah terlambat". Candle 1m tetap ≥45 dtk per posisi (jatah API).
     intervalPantauDetik: z.number().int().min(5).max(120).default(20),
+    // PANTAU CEPAT (12 Sep 2026, $STUPIDINU: spike +46 % bertahan ±15 dtk terlewat oleh tick 20 dtk + konfirmasi dua tick):
+    // posisi yang harganya sudah dekat pemicu TP/SL dibaca dari POOL ON-CHAIN tiap intervalDetik dan langsung dinilai —
+    // dua bacaan berturut (10 dtk) cukup untuk konfirmasi. Hanya EVM (pool on-chain); satu eth_call per posisi per tick.
+    pantauCepat: z.object({
+      aktif: z.boolean().default(true),
+      intervalDetik: z.number().int().min(2).max(30).default(5),
+      dekatPct: z.number().min(1).max(50).default(10),          // dalam N % dari level TP/SL
+      maksPosisiPerTick: z.number().int().min(1).default(10),
+    }).default({ aktif: true, intervalDetik: 5, dekatPct: 10, maksPosisiPerTick: 10 }),
     // Jeda tarik ulang candle 1 menit per posisi (GeckoTerminal/GMGN). Robinhood hanya punya
     // GMGN → tiap posisi RH = 1 permintaan GMGN per jeda ini; dinaikkan bila jatah GMGN
     // per IP harus disisakan untuk order LIVE (4 Sep 2026).

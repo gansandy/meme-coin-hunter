@@ -5,7 +5,7 @@ import { registerJob, startScheduler } from "./scheduler.js";
 import { decisionTick, modeSekarang } from "./mesin/penilaian.js";
 import { discoveryTick, newsTick } from "./mesin/penemuan.js";
 import { refreshWatchedTick, refreshPanasTick, sweepRugTick } from "./mesin/pengamatan.js";
-import { monitorTick } from "./dagang/posisi.js";
+import { monitorTick, pantauCepatTick } from "./dagang/posisi.js";
 import { liveCepat, liveTick } from "./dagang/eksekutorLive.js";
 import { initPortfolio } from "./dagang/portofolio.js";
 import { startBot, announceStartup, sendMessage, buatLaporan } from "./telegram/bot.js";
@@ -38,6 +38,7 @@ async function main(): Promise<void> {
     const botOk = await startBot();
     registerJob("penemuan", () => getConfig().screener.intervalMenit * 60_000, discoveryTick, { runImmediately: true });
     registerJob("posisi", () => getConfig().strategi.intervalPantauDetik * 1000, monitorTick);
+    registerJob("pantau-cepat", () => getConfig().strategi.pantauCepat.intervalDetik * 1000, async () => { if (getConfig().strategi.pantauCepat.aktif) await pantauCepatTick(); });
     // Dagang LIVE (GMGN): rekonsiliasi order yang statusnya belum pasti, jual susulan bila
     // paper sudah tutup tapi live masih ada sisa, lapor jeda berakhir.
     registerJob("live", () => 60_000, liveTick);

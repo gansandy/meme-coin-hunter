@@ -34,7 +34,8 @@ import { screenerFor } from "../config.js";
 import { catatSinyal } from "../belajar/sinyal.js";
 import { deteksiDistribusi } from "../keputusan/gerbang/aliran.js";
 import { getDb, kvDel, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
-import { hargaIndependen, hargaRagu, lastLook, selesaikanHargaRagu, selesaikanSemuaRagu } from "./penjagaHarga.js";
+import { isPaused } from "../mesin/penilaian.js";
+import { hargaIndependen, hargaPoolOnChain, hargaRagu, lastLook, selesaikanHargaRagu, selesaikanSemuaRagu } from "./penjagaHarga.js";
 import type { Candle, Chain } from "../collectors/types.js";
 import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
@@ -482,6 +483,45 @@ function catatIsi(posId: number): void {
 export function waktuMasukPosisi(pos: { id: number; opened_at: number }): number {
   const isi = Number(kvGet(`isi_pertama_${pos.id}`) ?? 0);
   return isi > 0 ? isi : pos.opened_at;
+}
+
+/**
+ * PANTAU CEPAT (12 Sep 2026): posisi yang harga DB-nya sudah dalam pantauCepat.dekatPct dari level TP berikutnya atau SL
+ * dibaca langsung dari pool on-chain (EVM) lalu dinilai dengan processPosition — tanpa menunggu tick DexScreener 20 dtk.
+ * Konfirmasi dua tick tetap berlaku (tick_sebelum ditulis tiap penilaian), jadi spike 10–15 dtk kini tertangkap; glitch
+ * satu bacaan tetap tertahan. Pool yang menyimpang >3× dari harga DB diabaikan (penjaga glitch pool tipis).
+ */
+let pantauCepatJalan = false;
+export async function pantauCepatTick(): Promise<void> {
+  if (pantauCepatJalan || isPaused()) return;
+  pantauCepatJalan = true;
+  try {
+    const cfg = getConfig().strategi.pantauCepat;
+    let n = 0;
+    for (const pos of listOpenPositions()) {
+      if (n >= cfg.maksPosisiPerTick) break;
+      if (!pos.avg_entry_price || pos.tokens_qty <= 0) continue;
+      const token = getTokenById(pos.token_id);
+      if (!token || !token.price_usd || !token.pair_address || !/^0x/i.test(token.address)) continue;
+      let tps: Array<{ naikPct: number; done?: boolean }> = [];
+      try { tps = pos.tp_json ? (JSON.parse(pos.tp_json) as Array<{ naikPct: number; done?: boolean }>) : []; } catch { tps = []; }
+      const tp = tps.find((t) => !t.done);
+      const levelTp = tp ? pos.avg_entry_price * (1 + tp.naikPct / 100) : null;
+      const p = token.price_usd;
+      const dekatTp = levelTp !== null && p >= levelTp * (1 - cfg.dekatPct / 100);
+      const dekatSl = pos.sl_price !== null && pos.sl_price > 0 && p <= pos.sl_price * (1 + cfg.dekatPct / 100);
+      if (!dekatTp && !dekatSl) continue;
+      n++;
+      let pool: number | null = null;
+      try { pool = await hargaPoolOnChain(token.chain, token.pair_address, token.address); } catch { pool = null; }
+      if (!pool || pool <= 0 || pool / p > 3 || p / pool > 3) continue;
+      setTokenPrice(token.id, pool);
+      kvSet(`pantau_cepat_${pos.id}`, String(Date.now()));
+      await processPosition(pos.id);
+    }
+  } catch (err) {
+    logger.warn({ err: String(err) }, "pantau cepat gagal");
+  } finally { pantauCepatJalan = false; }
 }
 
 async function processPosition(positionId: number): Promise<void> {
