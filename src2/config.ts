@@ -155,6 +155,9 @@ export const ConfigSchema = z.object({
     // SL −50 % (SL-35 terburuk kedua; tanpa SL: drawdown 16–19 per $1 → tidak), TP1 +80 % jual 50 %, trailing 35 % segera setelah TP1,
     // lantai impas. Hasil per $1: 1,335 → 1,401 (tanpa 3 terbaik 1,222 → 1,288; jalur ≥24 jam 1,189 → 1,250).
     tp1NaikPct: z.number().min(5).default(80),
+    // TP1 per chain (user 12 Sep 2026: "bsc trial TP 60 persen paper") — BSC live sedang dijeda, jadi ini uji paper.
+    // Kosongkan entri untuk kembali ke tp1NaikPct. Hanya varian ber-tangga baku (F4/F4b/F5/F5b/FF/FW-uji); F4R pakai uji.f4r.tp1Pct.
+    tp1PctChain: z.record(z.string(), z.number().min(5)).default({ bsc: 60 }),
     tp1JualPorsi: z.number().min(0.05).max(0.95).default(0.5),
     slStandarPct: z.number().min(5).max(95).default(50),         // SL sebelum TP1 varian ber-tangga baku (F/W/K tetap 35 sendiri)
     // Trailing 50 (user 11 Sep malam: "35 % di live selalu kena kemudian terbang"; uji-trailing-runner.cjs: 35 vs 50 rata sama 1,393/1,383,
