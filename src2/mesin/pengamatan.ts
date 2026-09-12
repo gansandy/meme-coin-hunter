@@ -43,6 +43,11 @@ export async function refreshPanasTick(): Promise<void> {
     try { const j = JSON.parse(r.value) as { pada: number; skor: number }; const id = Number(r.key.slice(7)); if (Number.isFinite(id) && j.pada >= sejak && j.skor >= 40) runner.push({ id, skor: j.skor }); } catch { /* abaikan */ }
   }
   for (const r of runner.sort((a, b) => b.skor - a.skor)) ids.add(r.id);
+  // 12 Sep 2026 (user, $ALLINU): token ber-alert KOL 24 jam tetap dipotret per menit SESUDAH posisi tutup — fase distribusi/absorpsi
+  // sesudah lari terjadi justru di situ (sebelumnya ALLINU kosong 16 jam). Urut alert terbaru.
+  try {
+    for (const r of db.prepare("SELECT t.id FROM tokens t JOIN kol_alert a ON lower(a.ca) = lower(t.address) AND (a.chain IS NULL OR a.chain = t.chain) WHERE a.pada > ? AND t.status <> 'RUGGED' GROUP BY t.id ORDER BY MAX(a.pada) DESC LIMIT 200").all(Date.now() - 24 * 3600e3) as Array<{ id: number }>) ids.add(r.id);
+  } catch { /* tabel belum ada */ }
   for (const r of db.prepare("SELECT key FROM kv WHERE key LIKE 'call_smart_%'").all() as Array<{ key: string }>) ids.add(Number(r.key.slice(11)));
   const byChain = new Map<Chain, string[]>();
   for (const id of [...ids].slice(0, getConfig().runnerWatch.maksSnapshotPanas)) {

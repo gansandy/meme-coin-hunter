@@ -893,7 +893,7 @@ export const ConfigSchema = z.object({
     aktif: z.boolean().default(false),
     chains: z.array(z.string()).default(["robinhood"]),
     maksPerChain: z.number().int().min(10).default(60),
-    maksSnapshotPanas: z.number().int().min(30).default(180),
+    maksSnapshotPanas: z.number().int().min(30).default(320), // 12 Sep 2026: 180 → 320, token ber-alert KOL 24 jam ikut (deteksi absorpsi)
     maksPosisi: z.number().int().min(1).default(4),
     kartuThrottleJam: z.number().min(0).default(2),
     kartuState: z.array(z.string()).default(["KANDIDAT", "ENTRY"]),
@@ -909,7 +909,7 @@ export const ConfigSchema = z.object({
       .default({ rasioAthMin: 3, umurMinJam: 6, umurMaksHari: 30, liqBertahanPct: 50, holderBertahanPct: 70 }),
     retensiWatchHari: z.number().default(7),
     retensiKandidatHari: z.number().default(30),
-  }).default({ pindai: true, aktif: false, chains: ["robinhood"], maksPerChain: 60, maksSnapshotPanas: 180, maksPosisi: 4, kartuThrottleJam: 2, kartuState: ["KANDIDAT", "ENTRY"], batas: { setup: 55, setupAksel: 48, kandidat: 65, entry: 75, entryAksel: 65 }, distribusi: { aktif: true, netSellPctLiqMin: 1, d15TurunPct: 3, rasioMin: 1 }, akselD15: 12, akselNaikBerturut: 4, antiKejarKali: 1.5, pullback: { rasioAthMin: 3, umurMinJam: 6, umurMaksHari: 30, liqBertahanPct: 50, holderBertahanPct: 70 }, retensiWatchHari: 7, retensiKandidatHari: 30 }),
+  }).default({ pindai: true, aktif: false, chains: ["robinhood"], maksPerChain: 60, maksSnapshotPanas: 320, maksPosisi: 4, kartuThrottleJam: 2, kartuState: ["KANDIDAT", "ENTRY"], batas: { setup: 55, setupAksel: 48, kandidat: 65, entry: 75, entryAksel: 65 }, distribusi: { aktif: true, netSellPctLiqMin: 1, d15TurunPct: 3, rasioMin: 1 }, akselD15: 12, akselNaikBerturut: 4, antiKejarKali: 1.5, pullback: { rasioAthMin: 3, umurMinJam: 6, umurMaksHari: 30, liqBertahanPct: 50, holderBertahanPct: 70 }, retensiWatchHari: 7, retensiKandidatHari: 30 }),
   // WALLET MEMORY (rencana §6): profil edge per wallet lintas token + validasi trader inti (hanya memberi tahu).
   walletMemori: z.object({
     aktif: z.boolean().default(true),
@@ -922,6 +922,20 @@ export const ConfigSchema = z.object({
     hitRunnerAcuan: z.number().min(0.05).max(1).default(0.32), // hit runner yang dianggap penuh (≈3× rata-rata populasi 10,7 %)
   }).default({ aktif: true, intervalMenit: 10, runnerKali: 3, menangKali: 1.5, jendelaJam: 24, batasEarlyMenit: { solana: 30, bsc: 60, robinhood: 60, base: 60 }, validasiTraderJam: 1, hitRunnerAcuan: 0.32 }),
   // AGEN SARAN ALPHA (10 Sep 2026 malam, user): narasi yang sedang jalan → saran ENTRY/PANTAU/HINDARI dari kandidat nyata.
+  // ABSORPSI SESUDAH DISTRIBUSI (user 12 Sep 2026, $ALLINU): harga tertahan padahal banyak yang jual → kartu wajib (src2/belajar/absorpsi.ts)
+  absorpsi: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().min(1).default(5),
+    turunMinPct: z.number().min(0).default(30),          // harga kini ≥ ini % di bawah puncak 24 jam
+    minJual1j: z.number().int().min(1).default(30),       // tekanan jual nyata: jual 1 jam minimal
+    rasioJualBeli: z.number().min(0).default(0.8),        // jual1j ≥ rasio × beli1j
+    jendelaMenit: z.number().min(15).default(60),         // jendela 'harga bertahan'
+    rentangMaksPct: z.number().min(1).default(12),        // rentang harga dalam jendela
+    turunJendelaMaksPct: z.number().min(0).default(6),    // harga akhir jendela boleh turun maksimal ini dari awal jendela
+    mcapMinUsd: z.number().min(0).default(50_000),
+    mcapMaksUsd: z.number().min(0).default(20_000_000),
+    jedaJam: z.number().min(0).default(6),                // satu kartu per token per jedaJam
+  }).default({ aktif: true, intervalMenit: 5, turunMinPct: 30, minJual1j: 30, rasioJualBeli: 0.8, jendelaMenit: 60, rentangMaksPct: 12, turunJendelaMaksPct: 6, mcapMinUsd: 50_000, mcapMaksUsd: 20_000_000, jedaJam: 6 }),
   // WALLET HEBAT (user 12 Sep 2026): penilaian on-chain per handle wallet KOL dengan ukuran early (src2/belajar/walletHebat.ts).
   walletHebat: z.object({
     aktif: z.boolean().default(true),

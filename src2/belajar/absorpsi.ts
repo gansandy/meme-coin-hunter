@@ -1,0 +1,102 @@
+// ABSORPSI SESUDAH DISTRIBUSI (user 12 Sep 2026, $ALLINU/RugDalio: "pada waktu di bawah itu harga tidak turun padahal banyak yang
+// jual di bawah — itu bagus, yang model begini kalau ada wajib kamu beritahu"). PDF Mage: price response = Δharga / net flow;
+// net sell besar tapi harga turun sedikit = absorption → kandidat gelombang berikutnya, apalagi bila KOL mulai masuk lagi.
+//
+// Deteksi memakai token_snapshots (kini per menit untuk token ber-alert KOL 24 jam, lihat pengamatan.refreshPanasTick) supaya
+// berlaku di SEMUA chain termasuk Solana (yang belum punya mikro per menit). Syarat (config absorpsi.*):
+//   1. sudah turun: harga kini ≤ (1 − turunMinPct) × puncak 24 jam
+//   2. tekanan jual nyata: sells1h ≥ minJual1j dan sells1h ≥ rasioJualBeli × buys1h
+//   3. harga bertahan: rentang jendelaMenit ≤ rentangMaksPct dan harga akhir ≥ (1 − turunJendelaMaksPct) × harga awal jendela
+//   4. holder tidak turun, likuiditas tidak anjlok (≥ 80 % dari 2 jam lalu)
+//   5. penguat (bila ada mikro 1 mnt, RH/BSC): net jual ≥ 2 % likuiditas tapi harga turun < 5 % → "absorpsi terukur"
+// Hasil: kartu ke chat sinyal + Telegram (dedup jedaJam/token), catatSinyal sumber "absorpsi" (hasil 1/6/24 jam otomatis),
+// masuk watchlist runner tier 1, dan jadi kandidat agen saran.
+import { getConfig } from "../config.js";
+import { getDb, kvGet, kvSet } from "../db/database.js";
+import { getTokenById } from "../db/repos.js";
+import { catatSinyal } from "./sinyal.js";
+import { pantauTokenManual } from "./cekToken.js";
+import { notify, notifySinyal } from "../events.js";
+import { logger } from "../util/logger.js";
+
+const gmgnPath = (chain: string) => ({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" } as Record<string, string>)[chain] ?? chain;
+const usdK = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `$${(v / 1e6).toFixed(2)}jt` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
+
+export interface HasilAbsorpsi {
+  tokenId: number; ok: boolean; alasan: string[];
+  drawdownPct: number | null; rentangPct: number | null; perubahanPct: number | null; sells1h: number | null; buys1h: number | null;
+  holder0: number | null; holder1: number | null; liqPct: number | null; mikro: { netJualPctLiq: number; turunPct: number } | null;
+}
+
+/** Nilai satu token (murni dari DB). */
+export function nilaiAbsorpsi(tokenId: number, now = Date.now()): HasilAbsorpsi {
+  const cfg = getConfig().absorpsi;
+  const db = getDb();
+  const out: HasilAbsorpsi = { tokenId, ok: false, alasan: [], drawdownPct: null, rentangPct: null, perubahanPct: null, sells1h: null, buys1h: null, holder0: null, holder1: null, liqPct: null, mikro: null };
+  const snap = db.prepare("SELECT ts, price_usd p, holder_count h, buys1h b, sells1h s, liquidity_usd l FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0 ORDER BY ts").all(tokenId, now - 24 * 3600e3, now) as Array<{ ts: number; p: number; h: number | null; b: number | null; s: number | null; l: number | null }>;
+  if (snap.length < 6) { out.alasan.push("snapshot < 6"); return out; }
+  const akhir = snap[snap.length - 1]!;
+  if (now - akhir.ts > 20 * 60e3) { out.alasan.push("snapshot terakhir > 20 mnt"); return out; }
+  const puncak = Math.max(...snap.map((s) => s.p));
+  out.drawdownPct = Math.round((1 - akhir.p / puncak) * 100);
+  const jendela = snap.filter((s) => s.ts >= now - cfg.jendelaMenit * 60e3);
+  if (jendela.length < 4) { out.alasan.push(`titik jendela ${jendela.length} < 4`); return out; }
+  const hi = Math.max(...jendela.map((s) => s.p)), lo = Math.min(...jendela.map((s) => s.p));
+  out.rentangPct = Math.round((hi / lo - 1) * 100);
+  out.perubahanPct = Math.round((akhir.p / jendela[0]!.p - 1) * 100);
+  out.sells1h = akhir.s; out.buys1h = akhir.b;
+  const duaJam = snap.filter((s) => s.ts >= now - 2 * 3600e3);
+  out.holder0 = duaJam.find((s) => s.h)?.h ?? null; out.holder1 = akhir.h ?? null;
+  const liq0 = duaJam.find((s) => s.l)?.l ?? null; out.liqPct = liq0 && akhir.l ? Math.round((akhir.l / liq0) * 100) : null;
+  // mikro (RH/BSC): net jual vs likuiditas vs perubahan harga 60 mnt
+  const mk = db.prepare("SELECT harga, liq_usd, beli_usd, jual_usd FROM mikro_token WHERE token_id = ? AND ts BETWEEN ? AND ? AND harga > 0 ORDER BY ts").all(tokenId, now - 60 * 60e3, now) as Array<{ harga: number; liq_usd: number | null; beli_usd: number | null; jual_usd: number | null }>;
+  if (mk.length >= 15) {
+    const beli = mk.reduce((a, r) => a + (r.beli_usd ?? 0), 0), jual = mk.reduce((a, r) => a + (r.jual_usd ?? 0), 0);
+    const liq = mk[mk.length - 1]!.liq_usd ?? akhir.l ?? 0;
+    if (liq > 0) out.mikro = { netJualPctLiq: Math.round(((jual - beli) / liq) * 1000) / 10, turunPct: Math.round((1 - mk[mk.length - 1]!.harga / mk[0]!.harga) * 100) };
+  }
+  // syarat
+  if (out.drawdownPct < cfg.turunMinPct) out.alasan.push(`baru turun ${out.drawdownPct}% dari puncak (min ${cfg.turunMinPct}%)`);
+  const s1 = akhir.s ?? 0, b1 = akhir.b ?? 0;
+  if (s1 < cfg.minJual1j || s1 < cfg.rasioJualBeli * b1) out.alasan.push(`tekanan jual belum nyata (jual1j ${s1}, beli1j ${b1})`);
+  if (out.rentangPct > cfg.rentangMaksPct) out.alasan.push(`harga tidak tertahan (rentang ${out.rentangPct}% > ${cfg.rentangMaksPct}%)`);
+  if (out.perubahanPct < -cfg.turunJendelaMaksPct) out.alasan.push(`harga masih turun ${out.perubahanPct}% dalam jendela`);
+  if (out.holder0 !== null && out.holder1 !== null && out.holder1 < out.holder0 * 0.98) out.alasan.push(`holder turun ${out.holder0}→${out.holder1}`);
+  if (out.liqPct !== null && out.liqPct < 80) out.alasan.push(`likuiditas tinggal ${out.liqPct}% dari 2 jam lalu`);
+  if (out.mikro && out.mikro.netJualPctLiq >= 2 && out.mikro.turunPct >= 5) out.alasan.push(`mikro: net jual ${out.mikro.netJualPctLiq}% liq, harga turun ${out.mikro.turunPct}% (tidak diserap)`);
+  out.ok = out.alasan.length === 0;
+  return out;
+}
+
+/** Job 5 mnt: periksa token ber-alert KOL 24 jam (+ posisi terbuka), kirim kartu bila absorpsi terpenuhi. */
+export async function absorpsiTick(): Promise<void> {
+  const cfg = getConfig().absorpsi;
+  if (!cfg.aktif) return;
+  const db = getDb();
+  const now = Date.now();
+  const kandidat = db.prepare(`SELECT DISTINCT t.id FROM tokens t JOIN kol_alert a ON lower(a.ca) = lower(t.address) AND (a.chain IS NULL OR a.chain = t.chain)
+    WHERE a.pada > ? AND a.arah = 'beli' AND t.status <> 'RUGGED' AND t.mcap_usd IS NOT NULL AND t.mcap_usd BETWEEN ? AND ?`).all(now - 24 * 3600e3, cfg.mcapMinUsd, cfg.mcapMaksUsd) as Array<{ id: number }>;
+  let nOk = 0, nDinilai = 0;
+  for (const { id } of kandidat.slice(0, 400)) {
+    const h = nilaiAbsorpsi(id, now);
+    if (h.alasan[0]?.startsWith("snapshot")) continue;
+    nDinilai++;
+    if (!h.ok) continue;
+    nOk++;
+    const kunci = `absorpsi_kirim_${id}`;
+    if (now - Number(kvGet(kunci) ?? 0) < cfg.jedaJam * 3600e3) continue;
+    kvSet(kunci, String(now));
+    const t = getTokenById(id); if (!t) continue;
+    const kol = db.prepare("SELECT handle, arah, size_usd, pada FROM kol_alert WHERE lower(ca) = lower(?) AND pada > ? ORDER BY pada DESC LIMIT 6").all(t.address, now - 3 * 3600e3) as Array<{ handle: string; arah: string; size_usd: number | null; pada: number }>;
+    const kolTeks = kol.length ? kol.map((k) => `${k.handle} ${k.arah} ${usdK(k.size_usd)}`).join(", ") : "belum ada 3 jam terakhir";
+    try { catatSinyal({ tokenId: id, sumber: "absorpsi", kekuatan: h.drawdownPct, detail: `dd ${h.drawdownPct}% jual1j ${h.sells1h} beli1j ${h.buys1h} rentang ${h.rentangPct}%` }); } catch { /* opsional */ }
+    try { await pantauTokenManual(t.address, t.chain, "absorpsi"); } catch { /* chain di luar watchlist */ }
+    const teks = `🧲 ABSORPSI $${t.symbol ?? "?"} (${t.chain}) — harga tertahan padahal banyak yang jual.\n` +
+      `MC ${usdK(t.mcap_usd)} (−${h.drawdownPct}% dari puncak 24 jam) · 1 jam: jual ${h.sells1h} vs beli ${h.buys1h} · harga ${h.perubahanPct! >= 0 ? "+" : ""}${h.perubahanPct}% dalam ${cfg.jendelaMenit} mnt (rentang ${h.rentangPct}%)` +
+      `${h.holder0 !== null && h.holder1 !== null ? ` · holder ${h.holder0}→${h.holder1}` : ""}${h.liqPct !== null ? ` · liq ${h.liqPct}% dari 2 jam lalu` : ""}` +
+      `${h.mikro ? `\nMikro: net jual ${h.mikro.netJualPctLiq}% likuiditas, harga hanya turun ${h.mikro.turunPct}% → diserap` : ""}\n` +
+      `KOL 3 jam terakhir: ${kolTeks}\nBelum sinyal beli — tunggu KOL masuk lagi di harga ini (historis KOL masuk saat dip ≥30 %: 71 % ≥2×).\n\`${t.address}\`\nhttps://gmgn.ai/${gmgnPath(t.chain)}/token/${t.address}`;
+    notify(teks); notifySinyal(teks);
+  }
+  if (nDinilai) logger.info(`absorpsi: ${nDinilai} token dinilai, ${nOk} memenuhi`);
+}

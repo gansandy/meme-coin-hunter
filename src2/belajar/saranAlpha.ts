@@ -85,7 +85,7 @@ export function kumpulkanBahan(db: Database.Database = getDb(), now = Date.now()
   const tambah = (id: number | null | undefined, s: string) => { if (!id) return; if (!sumberPer.has(id)) sumberPer.set(id, new Set()); sumberPer.get(id)!.add(s); };
   const aman = (fn: () => void) => { try { fn(); } catch { /* tabel belum ada */ } };
   aman(() => { for (const r of db.prepare("SELECT token_id, state_pra FROM mikro_watch WHERE keluar_pada IS NULL AND state_pra IN ('SETUP','KANDIDAT','ENTRY')").all() as Array<{ token_id: number; state_pra: string }>) tambah(r.token_id, `watchlist:${r.state_pra}`); });
-  aman(() => { for (const r of db.prepare("SELECT DISTINCT token_id, sumber FROM sinyal WHERE pada > ? AND (sumber IN ('conviction','alpha-konfluensi','fomo-konfluensi') OR sumber IN ('runner-watch:KANDIDAT','runner-watch:ENTRY'))").all(j24) as Array<{ token_id: number; sumber: string }>) tambah(r.token_id, r.sumber); });
+  aman(() => { for (const r of db.prepare("SELECT DISTINCT token_id, sumber FROM sinyal WHERE pada > ? AND (sumber IN ('conviction','alpha-konfluensi','fomo-konfluensi','absorpsi') OR sumber IN ('runner-watch:KANDIDAT','runner-watch:ENTRY'))").all(j24) as Array<{ token_id: number; sumber: string }>) tambah(r.token_id, r.sumber); });
   aman(() => {
     for (const r of db.prepare("SELECT ca_json, chain FROM narasi_pesan WHERE pada > ? AND status = 'ok' AND jenis IN ('call','thesis') AND ca_json IS NOT NULL").all(j6) as Array<{ ca_json: string; chain: string | null }>) {
       let cas: string[] = []; try { cas = (JSON.parse(r.ca_json) as unknown[]).filter((x): x is string => typeof x === "string"); } catch { cas = []; }
