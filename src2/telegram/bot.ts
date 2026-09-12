@@ -243,6 +243,12 @@ export async function startBot(): Promise<boolean> {
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
   // leak.me (12 Sep 2026): /leakme [jam] → pos KOL-follow terbaru, pemetaan CA, hasil 1/6/24 jam
+  // wallet hebat (12 Sep 2026): /wallethebat [minBeli] → penilaian on-chain per handle (hit ≥1,8× 24 jam, early), tanda INTI/FWT
+  bot.command("wallethebat", async (ctx) => {
+    const min = Math.max(1, Math.min(50, Number(String(ctx.match ?? "").trim()) || 5));
+    try { const { ringkasWalletHebat } = await import("../belajar/walletHebat.js"); await ctx.reply(ringkasWalletHebat(min).slice(0, 3900)); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("leakme", async (ctx) => {
     const jam = Math.max(1, Math.min(168, Number(String(ctx.match ?? "").trim()) || 24));
     try { const { ringkasLeakMe } = await import("../belajar/leakMe.js"); await ctx.reply(ringkasLeakMe(jam).slice(0, 3900)); }

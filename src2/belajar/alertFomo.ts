@@ -9,6 +9,7 @@ import { bukaPosisiUji } from "../dagang/posisi.js";
 import type { TradePlan } from "../dagang/strategi.js";
 import { hitungUkuranPosisi } from "../dagang/sizing.js";
 import { notify, notifySinyal } from "../events.js";
+import { konteksDip } from "./konteksAlert.js";
 import { logger } from "../util/logger.js";
 import { catatSinyal } from "./sinyal.js";
 import { catatStrikePengikut, catatWalletFomo, cocokkanAlertKandidat, pelajariSettlement, tandaiAlertTxFomo } from "../db/fomoWallet.js";
@@ -329,7 +330,10 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
         const pos = await bukaPosisiUji(token, plan, kodeF4, undefined, a.harga ?? undefined);
         if (pos) {
           kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: kodeF4, timeStopMenit: 240, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: lantaiMoonbagPct() }));
-          notify(`${sufiksTrader ? `🧪 Uji F4b (trader baru, ${a.handle})` : `🎯 Sinyal F4 (ikut ${a.handle})`} $${a.symbol}: posisi paper #${pos.id} $${modal}${sufiksTrader ? " (uji trader baru)" : " sebagai pemandu live"}.\nTP +43% jual 40%, +130% jual 30%, sisa 30% trailing 35% dari puncak; SL -35%, time stop 4 jam.`);
+          // KONTEKS DIP (12 Sep 2026): posisi harga saat KOL masuk relatif puncak 6 jam — dicatat untuk evaluasi, ditampilkan di kartu
+          let kd: ReturnType<typeof konteksDip> | null = null;
+          try { kd = konteksDip(token.id, pos.avg_entry_price ?? token.price_usd ?? 0); kvSet(`konteks_posisi_${pos.id}`, JSON.stringify(kd)); } catch { kd = null; }
+          notify(`${sufiksTrader ? `🧪 Uji F4b (trader baru, ${a.handle})` : `🎯 Sinyal F4 (ikut ${a.handle})`} $${a.symbol}: posisi paper #${pos.id} $${modal}${sufiksTrader ? " (uji trader baru)" : " sebagai pemandu live"}.\nTP +43% jual 40%, +130% jual 30%, sisa 30% trailing 35% dari puncak; SL -35%, time stop 4 jam.` + (kd ? `\n📉 Konteks: ${kd.label}` : ""));
           // VARIAN F4R — RUNNER ENGINE (10 Sep 2026, docs/RENCANA-RUNNER-ENGINE.md A): POSISI KEMBAR dengan entry PERSIS F4
           // (token, momen, harga masuk sama), hanya exit yang berbeda (state machine mikrostruktur). Dibuka SESUDAH F4 selesai
           // dan tidak pernah mengubah apa pun pada F4; gagal pun F4 tidak terpengaruh. Paper saja, tidak dicerminkan live.

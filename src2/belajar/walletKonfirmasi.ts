@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
-import { getDb, kvGet, kvSet } from "../db/database.js";
+import { getDb, kvGet, kvGetJson, kvSet } from "../db/database.js";
 import { getTokenById, normalizeAddress } from "../db/repos.js";
 import { hitungRotasiHolder, type BarisHolder } from "../runner/metrik.js";
 import { bangunPetaIdentitas, hargaSekitar, paramDariConfig, pembeliToken, profilBanyak, type WalletProfilRow } from "./walletMemori.js";
@@ -64,6 +64,8 @@ export interface MasukanKualitas {
   /** sniper + bundler + fresh (0..1) dari gmgn_json; null = tidak ada */
   rasioBuruk: number | null;
   adaMikro: boolean;
+  /** handle (huruf kecil) yang lolos ambang wallet hebat (kv wallet_hebat_daftar) — beli kecil pun dihitung (12 Sep 2026) */
+  walletHebat?: Set<string>;
 }
 
 const clamp = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, x));
@@ -89,7 +91,11 @@ export function hitungKualitasWallet(m: MasukanKualitas): KualitasWalletToken {
   }
   hasil.walletDikenal.sort((a, b) => b.skorEdge - a.skorEdge);
   if (hasil.walletDikenal.length > 30) hasil.walletDikenal.length = 30;
-  hasil.komponen.dikenal = { nilai: Math.min(40, poinDikenal), maks: 40, adaData: pembeli.length > 0, catatan: pembeli.length ? `${pembeli.length} pembeli/pemegang; A ${nA}, B ${nB}, C ${nC}, X ${nX}` : "tidak ada pembeli terekam" };
+  // WALLET HEBAT (12 Sep 2026): handle yang lolos penilaian on-chain ikut beli (ukuran berapa pun) → +8 per wallet, maks 16
+  let nHebat = 0;
+  if (m.walletHebat && m.walletHebat.size) for (const p of pembeli) if (p.handle && m.walletHebat.has(p.handle.toLowerCase())) nHebat++;
+  poinDikenal += Math.min(16, nHebat * 8);
+  hasil.komponen.dikenal = { nilai: Math.min(40, poinDikenal), maks: 40, adaData: pembeli.length > 0, catatan: (nHebat ? `${nHebat} wallet hebat; ` : "") + (pembeli.length ? `${pembeli.length} pembeli/pemegang; A ${nA}, B ${nB}, C ${nC}, X ${nX}` : "tidak ada pembeli terekam") };
   // --- repeat (20)
   let poinRepeat = 0, nMenambah = 0;
   for (const p of pembeli) {
@@ -259,7 +265,7 @@ export function kualitasWalletToken(tokenId: number, tsKini?: number): KualitasW
   }
   const cfg = getConfig().walletMemori;
   const pairTs = token.pair_created_at ?? null;
-  const hasil = hitungKualitasWallet({ chain, pairTs, tsKini: now, batasEarlyMenit: cfg.batasEarlyMenit[chain] ?? 60, pembeli, profil, rotasi, hargaBertahan, rasioBuruk: rasioBurukDari((token as { gmgn_json?: string | null }).gmgn_json ?? null), adaMikro });
+  const hasil = hitungKualitasWallet({ chain, pairTs, tsKini: now, batasEarlyMenit: cfg.batasEarlyMenit[chain] ?? 60, pembeli, profil, rotasi, hargaBertahan, walletHebat: new Set(kvGetJson<string[]>("wallet_hebat_daftar", []).map((h) => h.toLowerCase())), rasioBuruk: rasioBurukDari((token as { gmgn_json?: string | null }).gmgn_json ?? null), adaMikro });
   const ms = Date.now() - mulai;
   if (ms > 50) hasil.catatan.push(`lambat: ${ms} ms`);
   if (tsKini === undefined) { try { kvSet(kunciCache, JSON.stringify({ pada: mulai, hasil })); } catch { /* abaikan */ } }

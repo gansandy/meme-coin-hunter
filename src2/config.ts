@@ -922,6 +922,15 @@ export const ConfigSchema = z.object({
     hitRunnerAcuan: z.number().min(0.05).max(1).default(0.32), // hit runner yang dianggap penuh (≈3× rata-rata populasi 10,7 %)
   }).default({ aktif: true, intervalMenit: 10, runnerKali: 3, menangKali: 1.5, jendelaJam: 24, batasEarlyMenit: { solana: 30, bsc: 60, robinhood: 60, base: 60 }, validasiTraderJam: 1, hitRunnerAcuan: 0.32 }),
   // AGEN SARAN ALPHA (10 Sep 2026 malam, user): narasi yang sedang jalan → saran ENTRY/PANTAU/HINDARI dari kandidat nyata.
+  // WALLET HEBAT (user 12 Sep 2026): penilaian on-chain per handle wallet KOL dengan ukuran early (src2/belajar/walletHebat.ts).
+  walletHebat: z.object({
+    aktif: z.boolean().default(true),
+    hari: z.number().int().min(3).default(14),
+    intervalJam: z.number().min(1).default(24),
+    minBeli: z.number().int().min(3).default(8),        // beli pertama minimal untuk lolos ambang
+    minHit18: z.number().min(0).max(1).default(0.6),    // ≥60 % beli naik ≥1,8× dalam 24 jam
+    earlyMaks: z.number().min(0).max(1).default(0.6),   // median harga beli ÷ puncak 24 jam ≤ ini = masuk awal
+  }).default({ aktif: true, hari: 14, intervalJam: 24, minBeli: 8, minHit18: 0.6, earlyMaks: 0.6 }),
   // LEAK.ME — Crypto KOL Tracker (user 12 Sep 2026): channel @leakmealpha memposting proyek yang di-follow banyak KOL di X
   // (sinyal atensi sebelum alert beli). Pesan tanpa CA → simbol+chain dipetakan ke token; lihat src2/belajar/leakMe.ts.
   leakMe: z.object({
