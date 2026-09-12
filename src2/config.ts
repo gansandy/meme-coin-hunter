@@ -748,7 +748,7 @@ export const ConfigSchema = z.object({
       umurMaksHari: z.number().min(1).default(14), // kandidat yang buktinya lebih tua dari ini tidak dipantau lagi (tidak dihapus)
     }).default({ aktif: true, jendelaMenit: 5, maksStrike: 3, maksPerChain: 20, umurMaksHari: 14 }),
   }).default({
-    aktif: true, chains: ["robinhood", "bsc"], intervalDetik: 2, intervalTemuMenit: 5, minHits: 2, jendelaMenit: 3,
+    aktif: true, bukaPosisiFw: true, chains: ["robinhood", "bsc"], intervalDetik: 2, intervalTemuMenit: 5, minHits: 2, jendelaMenit: 3,
     lihatMundurJam: 24, maksAlertPerTick: 20, maksBlokPerTick: 150, minBeliUsd: 500, minCatatUsd: 250, umurMaksJam: 168, mcapMaksUsd: 20_000_000, liqMinUsd: 10_000,
     maksPenerima: 3, walletBlokir: [], rpc: {}, wss: {},
     kandidat: { aktif: true, jendelaMenit: 5, maksStrike: 3, maksPerChain: 20, umurMaksHari: 14 },
