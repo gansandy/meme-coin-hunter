@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import Database from "better-sqlite3";
 import {
-  cekKeluarKonfluensi, cekKonfluensiAlpha, nilaiConviction, parseThesisCopyfomo, prosesAlertBaru, simpanThesisCopyfomo,
+  cekKeluarKonfluensi, cekKonfluensiAlpha, hitungRekamCallerAlpha, labelCallerAlpha, nilaiConviction, parseThesisCopyfomo, prosesAlertBaru, simpanThesisCopyfomo,
   sumberThesisTerbaru, thesisTokenDb, type EfekThesis, type ParamConviction,
 } from "../belajar/thesisKol.js";
 
@@ -65,6 +65,7 @@ const DDL_MEMORI = [
   "CREATE TABLE caller_stat (caller TEXT PRIMARY KEY, n_ca INTEGER, n_dinilai INTEGER, n_lari INTEGER, n_belum_ada INTEGER, hit_rate REAL, lari_median REAL, lari_maks REAL, pertama_pada INTEGER, terakhir_pada INTEGER, diperbarui_pada INTEGER)",
   "CREATE TABLE sumber_china (id INTEGER PRIMARY KEY AUTOINCREMENT, sumber TEXT, jenis TEXT, chain TEXT, handle TEXT, wallet TEXT, ca TEXT, skor REAL, peringkat INTEGER, kunci TEXT UNIQUE, json_mentah TEXT, pada INTEGER, dicatat INTEGER)",
   "CREATE TABLE rh_tape (id INTEGER PRIMARY KEY AUTOINCREMENT, id_sumber TEXT UNIQUE, ts_ms INTEGER, tx TEXT, side TEXT, usd REAL, amount REAL, price REAL, handle TEXT, wallet TEXT, token TEXT, symbol TEXT, chain TEXT, mcap REAL, liquidity REAL, pair_created_at INTEGER, new_position INTEGER, is_stock INTEGER, json_mentah TEXT, diterima_pada INTEGER)",
+  "CREATE TABLE token_snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, token_id INTEGER, ts INTEGER, price_usd REAL, mcap_usd REAL)",
   "CREATE TABLE wb_tape (id INTEGER PRIMARY KEY AUTOINCREMENT, id_sumber TEXT UNIQUE, ts_ms INTEGER, chain TEXT, sumber TEXT, handle TEXT, wallet TEXT, side TEXT, usd REAL, token_symbol TEXT, token_name TEXT, pair_address TEXT, token_address TEXT, json_mentah TEXT, diterima_pada INTEGER)",
   "CREATE TABLE kol_fomo_events (id TEXT PRIMARY KEY, trader_id TEXT, handle TEXT, type TEXT, chain TEXT, token_address TEXT, ticker TEXT, usd_value REAL, mcap_usd REAL, price_usd REAL, is_first_buy INTEGER, occurred_at INTEGER, captured_at INTEGER, payload_json TEXT)",
 ];
@@ -90,6 +91,45 @@ function efekUji(): EfekUji {
   return e;
 }
 type BarisAlertUji = Parameters<typeof nilaiConviction>[1];
+
+// [3c] rekam jejak caller alpha & label good caller di kartu konfluensi (user 14 Sep 2026) — DB in-memory TERPISAH
+// supaya hitungan caller di [4] tidak berubah.
+async function ujiRekamCaller(): Promise<void> {
+  console.log("[3c] rekam caller alpha & label GOOD CALLER (DB in-memory)");
+  const db = dbMemori();
+  const efek = efekUji(); efek.db = db;
+  const kini = Date.now();
+  const insTok = db.prepare("INSERT INTO tokens (chain, address, symbol, price_usd, mcap_usd) VALUES ('solana', ?, ?, 1, 100000)");
+  const insSnap = db.prepare("INSERT INTO token_snapshots (token_id, ts, price_usd, mcap_usd) VALUES (?, ?, ?, ?)");
+  const insPost = db.prepare("INSERT INTO caller_post (caller, ca, chain, chat, dm_id, pada, ke_n) VALUES (?, ?, 'solana', 'fomomulti', ?, ?, 1)");
+  let dm = 100;
+  const tanam = (caller: string, awalan: string, larian: number[]): void => {
+    larian.forEach((lari, i) => {
+      const ca = `${awalan}${i}`.padEnd(44, "x");
+      const tid = Number(insTok.run(ca, `${awalan}${i}`).lastInsertRowid);
+      const pada = kini - 30 * 3600e3 - i * 60e3;
+      for (const [dt, p] of [[60e3, 1], [3600e3, lari], [7200e3, lari * 0.9], [10800e3, 1.05]] as const) insSnap.run(tid, pada + dt, p, p * 1e5);
+      insPost.run(caller, ca, dm++, pada);
+    });
+  };
+  tanam("fomo 940", "GOOD", [3.5, 3.5, 3.5, 3.5, 1.2, 1.2]);            // 4/6 ≥3×
+  tanam("dns_err", "LEMAH", [2, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1]);     // 1/8 ≥1,8×
+  tanam("biasa_saja", "BIASA", [2, 2, 1.1, 1.1, 1.1, 1.1]);              // 2/6 ≥1,8×, 0 ≥3×
+  const rekam = hitungRekamCallerAlpha(db, kini);
+  harap(rekam["fomo 940"]?.dinilai === 6 && rekam["fomo 940"]?.x18 === 4 && rekam["fomo 940"]?.x3 === 4, `fomo 940: 6 ternilai, 4 ≥1,8×, 4 ≥3× (dapat ${JSON.stringify(rekam["fomo 940"])})`);
+  harap(labelCallerAlpha(rekam["fomo 940"]).jenis === "good" && labelCallerAlpha(rekam["dns_err"]).jenis === "lemah" && labelCallerAlpha(rekam["biasa_saja"]).jenis === "biasa" && labelCallerAlpha(undefined).jenis === "kurang",
+    "label: good / lemah / biasa / belum terbukti");
+  db.prepare("INSERT INTO kv (key, value) VALUES (?, ?)").run("alpha_caller_rekam", JSON.stringify({ pada: kini, hari: 14, data: rekam }));
+  const CAK = "KONFBARU".padEnd(44, "x");
+  insPost.run("fomo 940", CAK, dm++, kini - 5 * 60e3);
+  insPost.run("pendatang", CAK, dm++, kini - 3 * 60e3);
+  harap(cekKonfluensiAlpha(db, efek, kini) === 1, "konfluensi baru terkirim");
+  const kartu = efek.sinyal[efek.sinyal.length - 1] ?? "";
+  harap(/⭐ Good caller ikut: fomo 940/.test(kartu), "kartu menyebut good caller di baris atas");
+  harap(/fomo 940@fomomulti 🔎penemu — ✅ GOOD CALLER 67% ≥1,8× · 67% ≥3× dari 6 token/.test(kartu), "baris penemu: label GOOD CALLER + angka rekam jejak");
+  harap(/pendatang@fomomulti — ❔ belum terbukti \(0 token ternilai\)/.test(kartu) && !/pendatang@fomomulti 🔎penemu/.test(kartu), "caller baru 2 mnt kemudian: bukan penemu, belum terbukti");
+  console.log("    " + potong(kartu.replace(/\n/g, " | "), 300));
+}
 
 async function ujiConviction(): Promise<void> {
   console.log("[2] conviction sintetis (DB in-memory)");
@@ -239,6 +279,7 @@ function ujiNyata(rows: Array<{ id: number; pada: number; teks: string }>): void
   } else {
     ujiParser();
     await ujiConviction();
+    await ujiRekamCaller();
   }
   console.log(gagal === 0 ? "\nSEMUA UJI LOLOS" : `\n${gagal} UJI GAGAL`);
   process.exit(gagal === 0 ? 0 : 1);

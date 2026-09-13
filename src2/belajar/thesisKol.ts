@@ -291,6 +291,84 @@ export async function prosesAlertBaru(db: Database.Database, param: ParamConvict
 }
 
 // ---------------------------------------------------------------------------
+// 3b. REKAM JEJAK CALLER GRUP ALPHA (user 14 Sep 2026: "penemu alpha ini kasih tahu dia good caller atau tidak — kalau good aku
+// harus tahu, menambah conviction untuk entry"). Per caller, BELI/POST PERTAMA per CA dalam `hari` terakhir (post ≥24 jam lalu):
+// harga saat post = snapshot pertama ≤15 mnt setelahnya (atau terakhir ≤5 mnt sebelum), puncak 24 jam (spike satu bacaan
+// dibuang) → % ≥1,8× dan ≥3×, early = harga post ÷ puncak. Populasi 14 hari saat dibuat: 36 % ≥1,8×, 19 % ≥3× (698 CA ternilai).
+// Disimpan kv alpha_caller_rekam (dihitung ulang tiap 60 mnt di job thesis-kol) dan dibaca kartu KONFLUENSI ALPHA.
+// ---------------------------------------------------------------------------
+export interface RekamCallerAlpha { n: number; dinilai: number; x18: number; x3: number; early: number | null }
+export const AMBANG_GOOD_CALLER = { minDinilai: 5, hit18: 0.5, hit3: 0.33, lemahMinDinilai: 8, lemahHit18: 0.25 };
+const KV_REKAM_CALLER = "alpha_caller_rekam";
+const REKAM_CALLER_ULANG_MS = 60 * 60e3;
+
+export function hitungRekamCallerAlpha(db: Database.Database, kini = Date.now(), hari = 14): Record<string, RekamCallerAlpha> {
+  const posts = db.prepare("SELECT caller, ca, pada FROM caller_post WHERE pada > ? ORDER BY pada").all(kini - hari * 86400e3) as Array<{ caller: string; ca: string; pada: number }>;
+  const tokQ = db.prepare("SELECT id FROM tokens WHERE chain IN ('solana', 'bsc', 'base', 'robinhood') AND address = ? LIMIT 1").pluck();
+  const h0Setelah = db.prepare("SELECT price_usd FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0 ORDER BY ts LIMIT 1").pluck();
+  const h0Sebelum = db.prepare("SELECT price_usd FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0 ORDER BY ts DESC LIMIT 1").pluck();
+  const jendela = db.prepare("SELECT price_usd FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0").pluck();
+  const tokCache = new Map<string, number | null>();
+  const sudah = new Set<string>();
+  const kerja = new Map<string, { n: number; dinilai: number; x18: number; x3: number; early: number[] }>();
+  for (const p of posts) {
+    const h = kunciHandle(p.caller);
+    const ca = normalCa(p.ca);
+    if (sudah.has(h + "|" + ca)) continue;
+    sudah.add(h + "|" + ca);
+    const r = kerja.get(h) ?? { n: 0, dinilai: 0, x18: 0, x3: 0, early: [] };
+    kerja.set(h, r);
+    r.n++;
+    if (p.pada > kini - 24 * 3600e3) continue;                              // jendela 24 jam belum penuh
+    let tid = tokCache.get(ca);
+    if (tid === undefined) { tid = ((tokQ.get(ca) as number | undefined) ?? (ca !== p.ca ? (tokQ.get(p.ca) as number | undefined) : undefined)) ?? null; tokCache.set(ca, tid); }
+    if (tid === null) continue;
+    const h0 = ((h0Setelah.get(tid, p.pada, p.pada + 15 * 60e3) as number | undefined) ?? (h0Sebelum.get(tid, p.pada - 5 * 60e3, p.pada) as number | undefined));
+    if (!h0) continue;
+    const ps = (jendela.all(tid, p.pada, p.pada + 24 * 3600e3) as number[]).sort((a, b) => b - a);
+    if (ps.length < 3) continue;
+    const pk = ps[0]! / ps[1]! > 3 ? ps[1]! : ps[0]!;
+    const lari = pk / h0;
+    r.dinilai++;
+    if (lari >= 1.8) r.x18++;
+    if (lari >= 3) r.x3++;
+    r.early.push(Math.min(1, h0 / pk));
+  }
+  const hasil: Record<string, RekamCallerAlpha> = {};
+  for (const [h, r] of kerja) {
+    const e = [...r.early].sort((a, b) => a - b);
+    hasil[h] = { n: r.n, dinilai: r.dinilai, x18: r.x18, x3: r.x3, early: e.length ? Number(e[Math.floor((e.length - 1) / 2)]!.toFixed(2)) : null };
+  }
+  return hasil;
+}
+
+/** good = ≥5 CA ternilai dan (≥50 % ≥1,8× atau ≥33 % ≥3×); lemah = ≥8 ternilai dan <25 % ≥1,8×; sisanya rata-rata / belum terbukti. */
+export function labelCallerAlpha(r: RekamCallerAlpha | undefined): { jenis: "good" | "lemah" | "biasa" | "kurang"; teks: string } {
+  const A = AMBANG_GOOD_CALLER;
+  if (!r || r.dinilai < A.minDinilai) return { jenis: "kurang", teks: `❔ belum terbukti (${r?.dinilai ?? 0} token ternilai)` };
+  const p18 = r.x18 / r.dinilai, p3 = r.x3 / r.dinilai;
+  const angka = `${Math.round(p18 * 100)}% ≥1,8× · ${Math.round(p3 * 100)}% ≥3× dari ${r.dinilai} token${r.early !== null ? `, awal ${r.early.toFixed(2)}` : ""}`;
+  if (p18 >= A.hit18 || p3 >= A.hit3) return { jenis: "good", teks: `✅ GOOD CALLER ${angka}` };
+  if (r.dinilai >= A.lemahMinDinilai && p18 < A.lemahHit18) return { jenis: "lemah", teks: `❌ lemah ${angka}` };
+  return { jenis: "biasa", teks: `⚪ rata-rata ${angka}` };
+}
+
+function rekamCallerTersimpan(db: Database.Database): Record<string, RekamCallerAlpha> {
+  try { return (JSON.parse(kvAmbil(db, KV_REKAM_CALLER) ?? "{}") as { data?: Record<string, RekamCallerAlpha> }).data ?? {}; } catch { return {}; }
+}
+
+/** Dipanggil job thesis-kol: hitung ulang rekam caller bila simpanan > 60 mnt. Mengembalikan jumlah caller bila dihitung, else null. */
+export function segarkanRekamCallerAlpha(db: Database.Database, kini = Date.now()): { caller: number; ms: number } | null {
+  let pada = 0;
+  try { pada = Number((JSON.parse(kvAmbil(db, KV_REKAM_CALLER) ?? "{}") as { pada?: number }).pada ?? 0); } catch { pada = 0; }
+  if (kini - pada < REKAM_CALLER_ULANG_MS) return null;
+  const t0 = Date.now();
+  const data = hitungRekamCallerAlpha(db, kini);
+  kvSimpan(db, KV_REKAM_CALLER, JSON.stringify({ pada: kini, hari: 14, data }));
+  return { caller: Object.keys(data).length, ms: Date.now() - t0 };
+}
+
+// ---------------------------------------------------------------------------
 // 4. KONFLUENSI ALPHA — caller_post ≥2 caller berbeda pada CA sama dalam 2 jam
 // ---------------------------------------------------------------------------
 export function cekKonfluensiAlpha(db: Database.Database, efek: EfekThesis, kini = Date.now()): number {
@@ -314,9 +392,23 @@ export function cekKonfluensiAlpha(db: Database.Database, efek: EfekThesis, kini
     const tok = cariTokenId(db, ca, chain);
     const narasi = db.prepare("SELECT narasi FROM narasi_pesan WHERE ca_json LIKE ? AND narasi IS NOT NULL AND pada > ? ORDER BY pada DESC LIMIT 1").pluck().get(`%${ca}%`, sejak) as string | undefined;
     const menit = Math.max(1, Math.round((g.terakhir - g.pertama) / 60e3));
-    const baris = callers.map((c) => `${c.caller}${c.chat ? "@" + c.chat : ""}${c.nPost > 1 ? ` ×${c.nPost}` : ""}${c.hit_rate !== null && (c.n_dinilai ?? 0) >= 3 ? ` (hit ${(c.hit_rate * 100).toFixed(0)}% dari ${c.n_dinilai})` : ""}`);
+    // Label rekam jejak per caller (user 14 Sep 2026): ✅ GOOD CALLER / ⚪ rata-rata / ❌ lemah / ❔ belum terbukti, plus 🔎penemu
+    // (post dalam 1 menit pertama). Tanpa rekam tersimpan → hit rate lama caller_stat (≥2× dalam 60 mnt) bila ada.
+    const rekam = rekamCallerTersimpan(db);
+    const awalPost = callers[0]?.pada ?? 0;
+    const good: string[] = [];
+    const baris = callers.map((c) => {
+      const r = rekam[kunciHandle(c.caller)];
+      const lb = labelCallerAlpha(r);
+      if (lb.jenis === "good") good.push(c.caller);
+      const hitLama = c.hit_rate !== null && (c.n_dinilai ?? 0) >= 3 ? `hit ${(c.hit_rate * 100).toFixed(0)}% dari ${c.n_dinilai}` : null;
+      const teks = r ? lb.teks : (hitLama ?? lb.teks);
+      return `${c.caller}${c.chat ? "@" + c.chat : ""}${c.nPost > 1 ? ` ×${c.nPost}` : ""}${c.pada - awalPost < 60e3 ? " 🔎penemu" : ""} — ${teks}`;
+    });
     kvSimpan(db, kunci, String(kini)); kvSimpan(db, kunci + "_n", String(g.n));
-    const kartu = `🧲 KONFLUENSI ALPHA $${tok?.symbol ?? "?"} (${chain ?? tok?.chain ?? "?"}): ${g.n} caller grup alpha dalam ${menit} mnt${narasi ? ` · "${potong(narasi, 140)}"` : ""}\n${baris.join("\n")}` +
+    const kartu = `🧲 KONFLUENSI ALPHA $${tok?.symbol ?? "?"} (${chain ?? tok?.chain ?? "?"}): ${g.n} caller grup alpha dalam ${menit} mnt${narasi ? ` · "${potong(narasi, 140)}"` : ""}` +
+      (good.length ? `\n⭐ Good caller ikut: ${good.join(", ")}` : "") +
+      `\n${baris.join("\n")}` +
       `\nℹ️ Jual wallet grup alpha sendiri tidak terlihat bot; kartu 🔴 KELUAR menyusul bila trader terpantau yang ikut pegang menjual (1 jam).` +
       ekorCa(chain ?? tok?.chain, ca);
     efek.kirimUmum(kartu);
@@ -452,6 +544,10 @@ export async function thesisKolTick(): Promise<void> {
     const efek = efekProduksi();
     const param: ParamConviction = { beliKeN: cfg.beliKeN, thesisJam: cfg.thesisJam, maksKelipatanDariPertama: cfg.maksKelipatanDariPertama };
     const c = await prosesAlertBaru(db, param, efek, cfg.kirimSinyal);
+    try {
+      const rc = segarkanRekamCallerAlpha(db);
+      if (rc) logger.info(`thesis KOL: rekam caller alpha dihitung ulang — ${rc.caller} caller, ${rc.ms} ms`);
+    } catch (err) { logger.warn({ err: String(err) }, "thesis KOL: rekam caller alpha gagal"); }
     const k = cekKonfluensiAlpha(db, efek);
     let kel = 0;
     try { kel = cekKeluarKonfluensi(db, efek); } catch (err) { logger.warn({ err: String(err) }, "thesis KOL: kartu keluar konfluensi gagal"); }
