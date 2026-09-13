@@ -316,7 +316,11 @@ export function cekKonfluensiAlpha(db: Database.Database, efek: EfekThesis, kini
     const menit = Math.max(1, Math.round((g.terakhir - g.pertama) / 60e3));
     const baris = callers.map((c) => `${c.caller}${c.chat ? "@" + c.chat : ""}${c.nPost > 1 ? ` ×${c.nPost}` : ""}${c.hit_rate !== null && (c.n_dinilai ?? 0) >= 3 ? ` (hit ${(c.hit_rate * 100).toFixed(0)}% dari ${c.n_dinilai})` : ""}`);
     kvSimpan(db, kunci, String(kini)); kvSimpan(db, kunci + "_n", String(g.n));
-    efek.kirimUmum(`🧲 KONFLUENSI ALPHA $${tok?.symbol ?? "?"} (${chain ?? tok?.chain ?? "?"}): ${g.n} caller grup alpha dalam ${menit} mnt${narasi ? ` · "${potong(narasi, 140)}"` : ""}\n${baris.join("\n")}` + ekorCa(chain ?? tok?.chain, ca));
+    const kartu = `🧲 KONFLUENSI ALPHA $${tok?.symbol ?? "?"} (${chain ?? tok?.chain ?? "?"}): ${g.n} caller grup alpha dalam ${menit} mnt${narasi ? ` · "${potong(narasi, 140)}"` : ""}\n${baris.join("\n")}` + ekorCa(chain ?? tok?.chain, ca);
+    efek.kirimUmum(kartu);
+    // Juga ke penerima sinyal (user 13 Sep 2026 malam, $CATS: 3 caller fomomulti 22:55 → user ambil manual & profit,
+    // 7 mnt sebelum alert picadura; "yang seperti ini dikirim ke penerima signal"). Rem tetap kv per CA di atas.
+    efek.kirimSinyal(kartu);
     if (tok) efek.catat({ tokenId: tok.id, sumber: "alpha-konfluensi", kekuatan: g.n, detail: `${g.n} caller alpha dalam ${menit} mnt: ${callers.map((c) => c.caller).join(", ")}` });
     dikirim++;
   }

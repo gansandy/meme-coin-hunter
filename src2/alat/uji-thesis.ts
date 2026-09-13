@@ -138,11 +138,13 @@ async function ujiConviction(): Promise<void> {
   db.prepare("INSERT INTO caller_post (caller, ca, chain, chat, dm_id, pada, ke_n) VALUES ('xbrazilzz', ?, 'robinhood', 'alphachat', 1, ?, 1)").run(CA_EVM, now - 50 * 60e3);
   db.prepare("INSERT INTO caller_stat (caller, n_ca, n_dinilai, n_lari, n_belum_ada, hit_rate, diperbarui_pada) VALUES ('xbrazilzz', 20, 20, 11, 0, 0.55, ?)").run(now);
   db.prepare("INSERT INTO narasi_pesan (dm_id, pada, chat, ca_json, chain, narasi, jenis, caller, callers_json, status, diproses_pada) VALUES (1, ?, 'alphachat', ?, 'robinhood', 'komunitas incel kuat, dev doxxed', 'thesis', 'xbrazilzz', '[\"xbrazilzz\"]', 'ok', ?)").run(now - 50 * 60e3, JSON.stringify([CA_EVM]), now);
+  const nSinyalSebelum = efek.sinyal.length;
   harap(cekKonfluensiAlpha(db, efek, now) === 0 && efek.umum.length === 0, "1 caller → belum konfluensi");
   db.prepare("INSERT INTO caller_post (caller, ca, chain, chat, dm_id, pada, ke_n) VALUES ('DNS_ERR', ?, 'robinhood', 'alphachat', 2, ?, 1)").run(CA_EVM, now - 10 * 60e3);
   db.prepare("INSERT INTO narasi_pesan (dm_id, pada, chat, ca_json, chain, narasi, jenis, caller, callers_json, status, diproses_pada) VALUES (2, ?, 'alphachat', ?, 'robinhood', 'incel runner ke-2', 'call', 'DNS_ERR', '[\"DNS_ERR\"]', 'ok', ?)").run(now - 10 * 60e3, JSON.stringify([CA_EVM]), now);
   harap(cekKonfluensiAlpha(db, efek, now) === 1 && efek.umum.length === 1 && /KONFLUENSI ALPHA \$INCEL/.test(efek.umum[0] ?? "") && /hit 55%/.test(efek.umum[0] ?? ""), "2 caller berbeda ≤2 jam → 1 notify dengan hit rate caller");
   harap(efek.catatan.some((c) => c.sumber === "alpha-konfluensi" && c.kekuatan === 2), "catatSinyal alpha-konfluensi kekuatan 2");
+  harap(efek.sinyal.length === nSinyalSebelum + 1 && efek.sinyal[efek.sinyal.length - 1] === efek.umum[0], "kartu konfluensi juga ke penerima sinyal (13 Sep 2026, $CATS)");
   harap(cekKonfluensiAlpha(db, efek, now + 60e3) === 0, "tick berikutnya → dedup kv (tidak dikirim ulang)");
   console.log("    " + potong((efek.umum[0] ?? "").replace(/\n/g, " | "), 220));
 

@@ -433,7 +433,10 @@ TP +43% jual 40%, +130% jual 30%, sisa trailing 35%; SL -35%; time stop 12 jam.`
       const belumDikirim = Date.now() - Number(kvGet(kunciK) ?? 0) > 2 * 3600e3 || Number(kvGet(kunciK + "_n") ?? 0) < pembeli.length;
       if (belumDikirim) {
         kvSet(kunciK, String(Date.now())); kvSet(kunciK + "_n", String(pembeli.length));
-        notify(`🧲 KONFLUENSI $${a.symbol} (${a.chain ?? "?"}): ${pembeli.length} trader terpantau beli dalam ${menitRentang} mnt · MC saat pertama ${usd(mcapPertama)} → kini ${usd(a.mcapUsd)} · sudah jual: ${sudahJual}${diAtasEntriPct !== null ? ` · harga kini ${diAtasEntriPct >= 0 ? "+" : ""}${diAtasEntriPct.toFixed(0)}% dari rata-rata entri` : ""}\n${rekam.join("\n")}\n\`${a.ca}\``);
+        const kartuK = `🧲 KONFLUENSI $${a.symbol} (${a.chain ?? "?"}): ${pembeli.length} trader terpantau beli dalam ${menitRentang} mnt · MC saat pertama ${usd(mcapPertama)} → kini ${usd(a.mcapUsd)} · sudah jual: ${sudahJual}${diAtasEntriPct !== null ? ` · harga kini ${diAtasEntriPct >= 0 ? "+" : ""}${diAtasEntriPct.toFixed(0)}% dari rata-rata entri` : ""}\n${rekam.join("\n")}\n\`${a.ca}\``;
+        notify(kartuK);
+        notifySinyal(kartuK); // user 13 Sep 2026 ($CATS): kartu konfluensi juga ke penerima sinyal
+
         catatSinyal({ tokenId: token.id, sumber: "fomo-konfluensi", kekuatan: pembeli.length, detail: `${pembeli.length} trader dalam ${menitRentang} mnt, sudah jual ${sudahJual}, MC ${usd(mcapPertama)}→${usd(a.mcapUsd)}` });
       }
     }
