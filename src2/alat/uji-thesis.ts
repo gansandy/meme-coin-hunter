@@ -168,7 +168,8 @@ async function ujiConviction(): Promise<void> {
   console.log("    " + potong(kB.replace(/\n/g, " | "), 260));
   db.prepare("INSERT INTO kol_alert (pada, handle, arah, symbol, chain, ca, size_usd, mcap_usd) VALUES (?, 'DegenToDisciple', 'jual', 'INCEL', 'robinhood', ?, 200, 1900000)").run(now + 150e3, CA_EVM);
   harap(cekKeluarKonfluensi(db, efek, now + 3 * 60e3) === 0, "jual lagi oleh handle yang sama ≤6 jam → direm");
-  harap(cekKeluarKonfluensi(db, efek, now + 25 * 3600e3) === 0, "konfluensi > 24 jam lalu → tidak ada kartu");
+  db.prepare("INSERT INTO kol_alert (pada, handle, arah, symbol, chain, ca, size_usd, mcap_usd) VALUES (?, 'loganlim_x', 'jual', 'INCEL', 'robinhood', ?, 300, 1800000)").run(now + 70 * 60e3, CA_EVM);
+  harap(cekKeluarKonfluensi(db, efek, now + 71 * 60e3) === 0, "jual > 1 jam setelah kartu konfluensi → tidak dilapor (user 14 Sep)");
   // bersihkan baris [3b] supaya hitungan caller/jual di [4] tetap seperti semula
   db.prepare("DELETE FROM kol_alert WHERE arah = 'jual' AND pada >= ?").run(now + 60e3);
   db.prepare("DELETE FROM rh_tape WHERE id_sumber IN ('rhJ1', 'rhJ2')").run();

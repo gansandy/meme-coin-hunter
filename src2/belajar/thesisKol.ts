@@ -317,7 +317,7 @@ export function cekKonfluensiAlpha(db: Database.Database, efek: EfekThesis, kini
     const baris = callers.map((c) => `${c.caller}${c.chat ? "@" + c.chat : ""}${c.nPost > 1 ? ` ×${c.nPost}` : ""}${c.hit_rate !== null && (c.n_dinilai ?? 0) >= 3 ? ` (hit ${(c.hit_rate * 100).toFixed(0)}% dari ${c.n_dinilai})` : ""}`);
     kvSimpan(db, kunci, String(kini)); kvSimpan(db, kunci + "_n", String(g.n));
     const kartu = `🧲 KONFLUENSI ALPHA $${tok?.symbol ?? "?"} (${chain ?? tok?.chain ?? "?"}): ${g.n} caller grup alpha dalam ${menit} mnt${narasi ? ` · "${potong(narasi, 140)}"` : ""}\n${baris.join("\n")}` +
-      `\nℹ️ Jual wallet grup alpha sendiri tidak terlihat bot; kartu 🔴 KELUAR menyusul bila trader terpantau yang ikut pegang menjual (24 jam).` +
+      `\nℹ️ Jual wallet grup alpha sendiri tidak terlihat bot; kartu 🔴 KELUAR menyusul bila trader terpantau yang ikut pegang menjual (1 jam).` +
       ekorCa(chain ?? tok?.chain, ca);
     efek.kirimUmum(kartu);
     // Juga ke penerima sinyal (user 13 Sep 2026 malam, $CATS: 3 caller fomomulti 22:55 → user ambil manual & profit,
@@ -339,7 +339,8 @@ export function cekKonfluensiAlpha(db: Database.Database, efek: EfekThesis, kini
 // dari 461 caller fomomulti 7 hari, 228 anonim ("fomo 2163"), hanya 5 ada di copyfomo, 19 di whobought, 19 di rh_tape.
 // ---------------------------------------------------------------------------
 const KV_KURSOR_KELUAR = "konf_keluar_kursor";
-const JENDELA_KELUAR_MS = 24 * 3600e3;
+// User 14 Sep 2026: "kalau sudah 1 jam ga usah dilapor, biar ga pusing bacanya" — hanya jual ≤1 jam setelah kartu konfluensi.
+const JENDELA_KELUAR_MS = 1 * 3600e3;
 const REM_KELUAR_MS = 6 * 3600e3;
 interface KursorKeluar { ka: number; wb: number; rh: number }
 interface JualBaru { sumber: "copyfomo" | "whobought" | "rh_tape"; handle: string; wallet: string | null; ca: string; chain: string | null; symbol: string | null; usd: number | null; mcap: number | null; kelipatan: number | null; pada: number }
