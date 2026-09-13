@@ -27,6 +27,10 @@ export interface KonfigExitF4R {
   timeStopMenit: number;
   minNaikPct: number;
   minMenitState: number; // umur posisi minimal sebelum state boleh menjual
+  // TP2 + moonbag tanpa SL (user 14 Sep 2026, Robinhood). Opsional: backtest lama tanpa field ini = perilaku semula.
+  tp2Pct?: number | null; // TP2 sesudah TP1 (% dari masuk), mis. 170; null/undefined = tidak ada TP2
+  tp2Porsi?: number; // porsi dari SISA saat TP2, mis. 0,5
+  moonbagTanpaSl?: boolean; // sesudah TP2: sisa dipegang tanpa lantai/TSL/state/time stop
 }
 
 export interface RunnerUntukExit {
@@ -41,6 +45,7 @@ export interface MasukanExitF4R {
   harga: number;
   umurMenit: number;
   tp1Selesai: boolean;
+  tp2Selesai?: boolean; // TP2 sudah dijual (kv f4r_tp2_<pos>)
   slKini: number | null; // sl_price posisi saat ini (ratchet TSL sesudah TP1)
   runner: RunnerUntukExit | null;
   naikKonfirmasi: (target: number) => boolean; // harga terkonfirmasi ≥ target (candle tutup / dua tick)
@@ -93,6 +98,14 @@ export function putuskanExitF4R(x: MasukanExitF4R, c: KonfigExitF4R): KeputusanF
       return jual(1, "TIME_STOP", `time stop F4R: ${Math.round(x.umurMenit)} mnt, baru ${pct(naikPct)} (< ${c.minNaikPct}%), state ${state ?? "?"}`, slEfektif);
     }
     return tahan(slEfektif);
+  }
+
+  // ---- SESUDAH TP2 (user 14 Sep 2026): moonbag TANPA SL — tidak ada lantai, TSL, state, maupun time stop.
+  if (x.tp2Selesai && c.moonbagTanpaSl) return tahan(null, null);
+  // ---- TP2 (+170% jual 50% dari sisa) — didahulukan dari SL: harga sedang di atas
+  if (c.tp2Pct && !x.tp2Selesai && x.naikKonfirmasi(x.entry * (1 + c.tp2Pct / 100))) {
+    const porsi = c.tp2Porsi ?? 0.5;
+    return jual(porsi, `TP2+${c.tp2Pct}%`, `TP2 +${c.tp2Pct}% jual ${Math.round(porsi * 100)}% dari sisa${c.moonbagTanpaSl ? " — sisa jadi moonbag TANPA SL" : ""}`, x.slKini);
   }
 
   // ---- SESUDAH TP1: sisa 60%. Lantai −30% hanya bila state terbaca; tanpa data → BEP+12% seperti F4. SL hanya naik (ratchet).

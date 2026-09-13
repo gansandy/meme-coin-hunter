@@ -772,6 +772,16 @@ async function processPosition(positionId: number): Promise<void> {
       }
     }
 
+    // MOONBAG F4R TANPA SL (user 14 Sep 2026): sesudah TP2 sisa TIDAK dijual thesis stop (distribusi, turnover, likuiditas
+    // menyusut, volume mati, perputaran bot). Rug likuiditas/harga di atas tetap berlaku.
+    if (alasanRusak.length > 0 && kvGet(`f4r_tp2_${pos.id}`) !== null && getConfig().uji.f4r.moonbagTanpaSlSetelahTp2) {
+      const kunciM = `f4r_moonbag_thesis_${pos.id}`;
+      if (kvGet(kunciM) === null) {
+        kvSet(kunciM, String(Date.now()));
+        logger.info(`F4R moonbag $${token.symbol ?? "?"} #${pos.id}: thesis stop diabaikan (tanpa SL sesudah TP2) — ${alasanRusak[0]}`);
+      }
+      alasanRusak.length = 0;
+    }
     if (alasanRusak.length > 0) {
       // LAST LOOK: umpan harga yang jadi dasar keputusan harus waras menurut sumber independen
       const ll = await lastLook(token, price, "THESIS_STOP");
@@ -1002,9 +1012,13 @@ async function prosesExitF4R(
   }
   const tps = pos.tp_json ? (JSON.parse(pos.tp_json) as Array<PlanTp & { done: boolean }>) : [];
   const tp1Selesai = tps.length > 0 ? tps.some((t) => t.done) : false;
+  // TP2 + moonbag tanpa SL (user 14 Sep 2026) — hanya chain di uji.f4r.tp2Chains (bawaan Robinhood)
+  const tp2Aktif = f.tp2Pct !== null && f.tp2Chains.includes(token.chain);
+  const tp2Selesai = kvGet(`f4r_tp2_${pos.id}`) !== null;
+  const moonbagTanpaSl = tp2Aktif && f.moonbagTanpaSlSetelahTp2;
   const k = putuskanExitF4R(
-    { entry: pos.avg_entry_price, harga: price, umurMenit, tp1Selesai, slKini: pos.sl_price, runner, naikKonfirmasi, turunKonfirmasi },
-    { lantaiKerasPct: f.lantaiKerasPct, lantaiTanpaDataPct: f.lantaiTanpaDataPct, lantaiSetelahTp1Pct: f.lantaiSetelahTp1Pct, lantaiSetelahTp1TanpaDataPct: f.lantaiSetelahTp1TanpaDataPct, bufferSwingPct: f.bufferSwingPct, skorTahan: f.skorTahan, keluarDistribusiHanyaSaatRugi: f.keluarDistribusiHanyaSaatRugi, tp1Pct: f.tp1Pct, tp1Porsi: f.tp1Porsi, timeStopMenit: f.timeStopMenit, minNaikPct: f.minNaikPct, minMenitState: f.minMenitState },
+    { entry: pos.avg_entry_price, harga: price, umurMenit, tp1Selesai, tp2Selesai, slKini: pos.sl_price, runner, naikKonfirmasi, turunKonfirmasi },
+    { lantaiKerasPct: f.lantaiKerasPct, lantaiTanpaDataPct: f.lantaiTanpaDataPct, lantaiSetelahTp1Pct: f.lantaiSetelahTp1Pct, lantaiSetelahTp1TanpaDataPct: f.lantaiSetelahTp1TanpaDataPct, bufferSwingPct: f.bufferSwingPct, skorTahan: f.skorTahan, keluarDistribusiHanyaSaatRugi: f.keluarDistribusiHanyaSaatRugi, tp1Pct: f.tp1Pct, tp1Porsi: f.tp1Porsi, timeStopMenit: f.timeStopMenit, minNaikPct: f.minNaikPct, minMenitState: f.minMenitState, tp2Pct: tp2Aktif ? f.tp2Pct : null, tp2Porsi: f.tp2Porsi, moonbagTanpaSl },
   );
   if (k.slBaru !== null && (pos.sl_price === null || Math.abs(k.slBaru - pos.sl_price) > pos.sl_price * 1e-9)) updatePositionSl(pos.id, k.slBaru);
   if (k.catatan) {
@@ -1018,6 +1032,21 @@ async function prosesExitF4R(
   if (k.aksi !== "jual") return;
 
   const nama = token.symbol ?? "?";
+  if (k.label.startsWith("TP2+") && f.tp2Pct) {
+    const target = pos.avg_entry_price * (1 + f.tp2Pct / 100);
+    const sellPrice = Math.max(target * 0.98, Math.min(price, tickKonfirmasi ?? price));
+    const ll = await lastLook(token, sellPrice, k.label, (nyata) => nyata >= target * 0.95);
+    if (!ll.ok) return;
+    const hargaJual = ll.nyata ? Math.max(target * 0.98, Math.min(sellPrice, ll.nyata)) : sellPrice;
+    const fill = executeSell(getPosition(pos.id)!, null, hargaJual, k.porsi, k.label);
+    if (!fill) return;
+    kvSet(`f4r_tp2_${pos.id}`, String(Date.now()));
+    if (moonbagTanpaSl) updatePositionSl(pos.id, null);
+    notify(`🎯 F4R $${nama} #${pos.id}: ${k.alasan} → $${fill.usd.toFixed(2)}.${moonbagTanpaSl ? " Moonbag dipegang TANPA SL: tidak ada lantai, TSL, state, time stop, atau thesis stop — hanya rug likuiditas & jual manual." : ""}`);
+    const sisa = getPosition(pos.id)!;
+    if (sisa.tokens_qty * price < 0.5) { cancelPendingForPosition(pos.id); finishPosition(pos.id, "CLOSED", "F4R: TP2 selesai, sisa tak bernilai"); }
+    return;
+  }
   if (k.label.startsWith("TP+")) {
     const target = pos.avg_entry_price * (1 + f.tp1Pct / 100);
     const sellPrice = Math.max(target * 0.98, Math.min(price, tickKonfirmasi ?? price));

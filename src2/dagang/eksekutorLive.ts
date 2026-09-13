@@ -1055,7 +1055,17 @@ export function cerminJualPaper(posId: number, fraction: number, alasan: string)
           }
         }
       }
-      await jualLive(lp, fraction, alasan);
+      const hasilJual = await jualLive(lp, fraction, alasan);
+      // TP2 F4R → moonbag TANPA SL (user 14 Sep 2026): order cadangan GMGN (loss_stop + trailing) dibatalkan supaya tidak menjual
+      // sisa. Hanya bila jual TP2 live berhasil — kalau gagal, cadangan tetap menjaga 100% sisa.
+      if (exitBot && /^TP2\+/.test(alasan) && getConfig().uji.f4r.moonbagTanpaSlSetelahTp2) {
+        if (hasilJual) {
+          await batalkanPengamanServer(lp);
+          notify(`🌙 LIVE #${lp.id} $${lp.symbol ?? "?"}: TP2 terjual — order cadangan GMGN (SL & trailing) dibatalkan, moonbag dipegang TANPA SL.`);
+        } else {
+          notify(`⚠️ LIVE #${lp.id} $${lp.symbol ?? "?"}: jual TP2 GAGAL — order cadangan GMGN tetap dipasang, sisa belum jadi moonbag tanpa SL.`);
+        }
+      }
     } catch (err) {
       logger.warn({ err: String(err), posId }, "cermin jual live gagal");
     }
