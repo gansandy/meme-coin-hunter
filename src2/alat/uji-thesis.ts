@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import Database from "better-sqlite3";
 import {
-  cekKonfluensiAlpha, nilaiConviction, parseThesisCopyfomo, prosesAlertBaru, simpanThesisCopyfomo,
+  cekKeluarKonfluensi, cekKonfluensiAlpha, nilaiConviction, parseThesisCopyfomo, prosesAlertBaru, simpanThesisCopyfomo,
   sumberThesisTerbaru, thesisTokenDb, type EfekThesis, type ParamConviction,
 } from "../belajar/thesisKol.js";
 
@@ -65,6 +65,7 @@ const DDL_MEMORI = [
   "CREATE TABLE caller_stat (caller TEXT PRIMARY KEY, n_ca INTEGER, n_dinilai INTEGER, n_lari INTEGER, n_belum_ada INTEGER, hit_rate REAL, lari_median REAL, lari_maks REAL, pertama_pada INTEGER, terakhir_pada INTEGER, diperbarui_pada INTEGER)",
   "CREATE TABLE sumber_china (id INTEGER PRIMARY KEY AUTOINCREMENT, sumber TEXT, jenis TEXT, chain TEXT, handle TEXT, wallet TEXT, ca TEXT, skor REAL, peringkat INTEGER, kunci TEXT UNIQUE, json_mentah TEXT, pada INTEGER, dicatat INTEGER)",
   "CREATE TABLE rh_tape (id INTEGER PRIMARY KEY AUTOINCREMENT, id_sumber TEXT UNIQUE, ts_ms INTEGER, tx TEXT, side TEXT, usd REAL, amount REAL, price REAL, handle TEXT, wallet TEXT, token TEXT, symbol TEXT, chain TEXT, mcap REAL, liquidity REAL, pair_created_at INTEGER, new_position INTEGER, is_stock INTEGER, json_mentah TEXT, diterima_pada INTEGER)",
+  "CREATE TABLE wb_tape (id INTEGER PRIMARY KEY AUTOINCREMENT, id_sumber TEXT UNIQUE, ts_ms INTEGER, chain TEXT, sumber TEXT, handle TEXT, wallet TEXT, side TEXT, usd REAL, token_symbol TEXT, token_name TEXT, pair_address TEXT, token_address TEXT, json_mentah TEXT, diterima_pada INTEGER)",
   "CREATE TABLE kol_fomo_events (id TEXT PRIMARY KEY, trader_id TEXT, handle TEXT, type TEXT, chain TEXT, token_address TEXT, ticker TEXT, usd_value REAL, mcap_usd REAL, price_usd REAL, is_first_buy INTEGER, occurred_at INTEGER, captured_at INTEGER, payload_json TEXT)",
 ];
 
@@ -147,6 +148,30 @@ async function ujiConviction(): Promise<void> {
   harap(efek.sinyal.length === nSinyalSebelum + 1 && efek.sinyal[efek.sinyal.length - 1] === efek.umum[0], "kartu konfluensi juga ke penerima sinyal (13 Sep 2026, $CATS)");
   harap(cekKonfluensiAlpha(db, efek, now + 60e3) === 0, "tick berikutnya → dedup kv (tidak dikirim ulang)");
   console.log("    " + potong((efek.umum[0] ?? "").replace(/\n/g, " | "), 220));
+
+  console.log("[3b] kartu KELUAR konfluensi (DB in-memory, user 13 Sep 2026)");
+  const nS = efek.sinyal.length;
+  harap(cekKeluarKonfluensi(db, efek, now) === 0 && efek.sinyal.length === nS, "tick pertama hanya memasang kursor (jual lama tidak disemprot)");
+  // pemegang copyfomo: DegenToDisciple punya alert beli CA ini di [2] → jual sekarang
+  db.prepare("INSERT INTO kol_alert (pada, handle, arah, symbol, chain, ca, size_usd, harga, mcap_usd, kelipatan) VALUES (?, 'DegenToDisciple', 'jual', 'INCEL', 'robinhood', ?, 800, 0.002, 2000000, 3.1)").run(now + 60e3, CA_EVM);
+  // penjual acak tanpa beli tercatat → diabaikan
+  db.prepare("INSERT INTO rh_tape (id_sumber, ts_ms, side, usd, handle, wallet, token, chain, mcap, diterima_pada) VALUES ('rhJ1', ?, 'sell', 50, 'orangacak', '0xdead', ?, 'robinhood', 2000000, ?)").run(now + 60e3, CA_EVM, now);
+  // caller yang disebut kartu konfluensi (xbrazilzz) jual lewat rh_tape → kartu walau belinya tidak tercatat
+  db.prepare("INSERT INTO rh_tape (id_sumber, ts_ms, side, usd, handle, wallet, token, chain, mcap, diterima_pada) VALUES ('rhJ2', ?, 'sell', 400, 'xbrazilzz', '0xbeef', ?, 'robinhood', 2100000, ?)").run(now + 90e3, "0x" + CA_EVM.slice(2).toUpperCase(), now);
+  // token tanpa konfluensi → diabaikan
+  db.prepare("INSERT INTO kol_alert (pada, handle, arah, symbol, chain, ca, size_usd, mcap_usd) VALUES (?, 'DegenToDisciple', 'jual', 'LAIN', 'solana', ?, 100, 50000)").run(now + 60e3, CA_SOL);
+  const nKel = cekKeluarKonfluensi(db, efek, now + 2 * 60e3);
+  harap(nKel === 2 && efek.sinyal.length === nS + 2 && efek.umum.length >= 3, `2 pemegang jual → 2 kartu KELUAR ke sinyal & umum (dapat ${nKel})`);
+  const kA = efek.sinyal[nS] ?? "", kB = efek.sinyal[nS + 1] ?? "";
+  harap(/🔴 KELUAR KONFLUENSI \$INCEL \(robinhood\): DegenToDisciple \(ikut pegang\) JUAL \$800 di 3\.1x · via copyfomo/.test(kA) && /ℹ️ Jual wallet grup alpha/.test(kA), "kartu copyfomo: handle, ikut pegang, ukuran, kelipatan, catatan grup tak terlihat");
+  harap(/xbrazilzz \(disebut di kartu\)/.test(kB) && /Sudah keluar: DegenToDisciple, xbrazilzz \(1 dari 2 yang disebut\)/.test(kB) && /📋 CA: /.test(kB), "kartu caller disebut: daftar keluar & hitungan yang disebut, ada CA");
+  console.log("    " + potong(kB.replace(/\n/g, " | "), 260));
+  db.prepare("INSERT INTO kol_alert (pada, handle, arah, symbol, chain, ca, size_usd, mcap_usd) VALUES (?, 'DegenToDisciple', 'jual', 'INCEL', 'robinhood', ?, 200, 1900000)").run(now + 150e3, CA_EVM);
+  harap(cekKeluarKonfluensi(db, efek, now + 3 * 60e3) === 0, "jual lagi oleh handle yang sama ≤6 jam → direm");
+  harap(cekKeluarKonfluensi(db, efek, now + 25 * 3600e3) === 0, "konfluensi > 24 jam lalu → tidak ada kartu");
+  // bersihkan baris [3b] supaya hitungan caller/jual di [4] tetap seperti semula
+  db.prepare("DELETE FROM kol_alert WHERE arah = 'jual' AND pada >= ?").run(now + 60e3);
+  db.prepare("DELETE FROM rh_tape WHERE id_sumber IN ('rhJ1', 'rhJ2')").run();
 
   console.log("[4] thesisToken & sumberThesisTerbaru (DB in-memory)");
   const caHurufBesar = "0x" + CA_EVM.slice(2).toUpperCase();

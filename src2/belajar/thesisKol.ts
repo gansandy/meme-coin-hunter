@@ -316,12 +316,106 @@ export function cekKonfluensiAlpha(db: Database.Database, efek: EfekThesis, kini
     const menit = Math.max(1, Math.round((g.terakhir - g.pertama) / 60e3));
     const baris = callers.map((c) => `${c.caller}${c.chat ? "@" + c.chat : ""}${c.nPost > 1 ? ` ×${c.nPost}` : ""}${c.hit_rate !== null && (c.n_dinilai ?? 0) >= 3 ? ` (hit ${(c.hit_rate * 100).toFixed(0)}% dari ${c.n_dinilai})` : ""}`);
     kvSimpan(db, kunci, String(kini)); kvSimpan(db, kunci + "_n", String(g.n));
-    const kartu = `🧲 KONFLUENSI ALPHA $${tok?.symbol ?? "?"} (${chain ?? tok?.chain ?? "?"}): ${g.n} caller grup alpha dalam ${menit} mnt${narasi ? ` · "${potong(narasi, 140)}"` : ""}\n${baris.join("\n")}` + ekorCa(chain ?? tok?.chain, ca);
+    const kartu = `🧲 KONFLUENSI ALPHA $${tok?.symbol ?? "?"} (${chain ?? tok?.chain ?? "?"}): ${g.n} caller grup alpha dalam ${menit} mnt${narasi ? ` · "${potong(narasi, 140)}"` : ""}\n${baris.join("\n")}` +
+      `\nℹ️ Jual wallet grup alpha sendiri tidak terlihat bot; kartu 🔴 KELUAR menyusul bila trader terpantau yang ikut pegang menjual (24 jam).` +
+      ekorCa(chain ?? tok?.chain, ca);
     efek.kirimUmum(kartu);
     // Juga ke penerima sinyal (user 13 Sep 2026 malam, $CATS: 3 caller fomomulti 22:55 → user ambil manual & profit,
     // 7 mnt sebelum alert picadura; "yang seperti ini dikirim ke penerima signal"). Rem tetap kv per CA di atas.
     efek.kirimSinyal(kartu);
     if (tok) efek.catat({ tokenId: tok.id, sumber: "alpha-konfluensi", kekuatan: g.n, detail: `${g.n} caller alpha dalam ${menit} mnt: ${callers.map((c) => c.caller).join(", ")}` });
+    dikirim++;
+  }
+  return dikirim;
+}
+
+// ---------------------------------------------------------------------------
+// 4b. KELUAR KONFLUENSI (user 13 Sep 2026 malam: "kalau yang disebut keluar atau jual aku perlu di-notice — kalau aku aped
+// kemudian mereka keluar, saya jadi korban"). Token yang kartu konfluensinya terkirim ≤ 24 jam (alpha grup: kv
+// konfluensi_alpha_<ca>; trader copyfomo: kv konfluensi_<ca huruf kecil>, alertFomo.ts) → tiap JUAL baru dari sumber yang
+// punya arah jual: alert copyfomo (kol_alert), whobought (wb_tape SELL), rh_tape (Robinhood). Penjual harus PEMEGANG:
+// namanya disebut di konfluensi, atau pernah beli CA itu ≤ 48 jam di sumber yang sama. Satu kartu per (CA, handle) per 6 jam.
+// Keterbatasan (dicek 13 Sep): grup fomomulti hanya memposting "N wallets purchased" — jual wallet grup TIDAK terlihat;
+// dari 461 caller fomomulti 7 hari, 228 anonim ("fomo 2163"), hanya 5 ada di copyfomo, 19 di whobought, 19 di rh_tape.
+// ---------------------------------------------------------------------------
+const KV_KURSOR_KELUAR = "konf_keluar_kursor";
+const JENDELA_KELUAR_MS = 24 * 3600e3;
+const REM_KELUAR_MS = 6 * 3600e3;
+interface KursorKeluar { ka: number; wb: number; rh: number }
+interface JualBaru { sumber: "copyfomo" | "whobought" | "rh_tape"; handle: string; wallet: string | null; ca: string; chain: string | null; symbol: string | null; usd: number | null; mcap: number | null; kelipatan: number | null; pada: number }
+
+export function cekKeluarKonfluensi(db: Database.Database, efek: EfekThesis, kini = Date.now(), batas = 500): number {
+  const maksId = (tabel: string): number => { try { return Number(db.prepare(`SELECT COALESCE(MAX(id), 0) FROM ${tabel}`).pluck().get() ?? 0); } catch { return 0; } };
+  const puncak: KursorKeluar = { ka: maksId("kol_alert"), wb: maksId("wb_tape"), rh: maksId("rh_tape") };
+  const kursorRaw = kvAmbil(db, KV_KURSOR_KELUAR);
+  if (kursorRaw === null) { kvSimpan(db, KV_KURSOR_KELUAR, JSON.stringify(puncak)); return 0; }   // tick pertama: tidak menyemprot jual lama
+  let k: KursorKeluar;
+  try { k = { ...puncak, ...(JSON.parse(kursorRaw) as Partial<KursorKeluar>) }; } catch { k = puncak; }
+
+  const jual: JualBaru[] = [];
+  const ambil = <T extends { id: number }>(sql: string, dari: number, olah: (r: T) => void): number => {
+    let rows: T[] = [];
+    try { rows = db.prepare(sql).all(dari, batas) as T[]; } catch { return dari; }   // tabel belum ada (DB uji)
+    for (const r of rows) olah(r);
+    return rows.length === batas ? rows[rows.length - 1]!.id : Math.max(dari, rows.length ? rows[rows.length - 1]!.id : 0);
+  };
+  k.ka = ambil<{ id: number; handle: string; ca: string | null; chain: string | null; symbol: string | null; size_usd: number | null; mcap_usd: number | null; kelipatan: number | null; pada: number }>(
+    "SELECT id, handle, ca, chain, symbol, size_usd, mcap_usd, kelipatan, pada FROM kol_alert WHERE id > ? AND arah = 'jual' ORDER BY id LIMIT ?", k.ka,
+    (r) => { if (r.ca) jual.push({ sumber: "copyfomo", handle: r.handle, wallet: null, ca: r.ca, chain: r.chain, symbol: r.symbol, usd: r.size_usd, mcap: r.mcap_usd, kelipatan: r.kelipatan, pada: r.pada }); });
+  k.wb = ambil<{ id: number; handle: string | null; wallet: string | null; token_address: string | null; chain: string | null; token_symbol: string | null; usd: number | null; ts_ms: number }>(
+    "SELECT id, handle, wallet, token_address, chain, token_symbol, usd, ts_ms FROM wb_tape WHERE id > ? AND side = 'SELL' ORDER BY id LIMIT ?", k.wb,
+    (r) => { if (r.token_address && (r.handle || r.wallet)) jual.push({ sumber: "whobought", handle: r.handle ?? `${r.wallet!.slice(0, 4)}…${r.wallet!.slice(-4)}`, wallet: r.wallet, ca: r.token_address, chain: r.chain, symbol: r.token_symbol, usd: r.usd, mcap: null, kelipatan: null, pada: r.ts_ms }); });
+  k.rh = ambil<{ id: number; handle: string | null; wallet: string | null; token: string | null; chain: string | null; symbol: string | null; usd: number | null; mcap: number | null; ts_ms: number }>(
+    "SELECT id, handle, wallet, token, chain, symbol, usd, mcap, ts_ms FROM rh_tape WHERE id > ? AND lower(side) = 'sell' ORDER BY id LIMIT ?", k.rh,
+    (r) => { if (r.token && (r.handle || r.wallet)) jual.push({ sumber: "rh_tape", handle: r.handle ?? `${r.wallet!.slice(0, 6)}…${r.wallet!.slice(-4)}`, wallet: r.wallet, ca: r.token, chain: r.chain ?? "robinhood", symbol: r.symbol, usd: r.usd, mcap: r.mcap, kelipatan: null, pada: r.ts_ms }); });
+  kvSimpan(db, KV_KURSOR_KELUAR, JSON.stringify(k));
+
+  let dikirim = 0;
+  for (const j of jual.sort((a, b) => a.pada - b.pada)) {
+    if (kini - j.pada > JENDELA_KELUAR_MS) continue;
+    const caN = normalCa(j.ca);
+    const tAlpha = Number(kvAmbil(db, `konfluensi_alpha_${caN}`) ?? 0);
+    const tFomo = Number(kvAmbil(db, `konfluensi_${j.ca.toLowerCase()}`) ?? 0);
+    const tKonf = Math.max(tAlpha, tFomo);
+    if (!tKonf || kini - tKonf > JENDELA_KELUAR_MS) continue;
+    const h = kunciHandle(j.handle);
+    const kunciRem = `konf_keluar_${caN}_${h}`;
+    if (kini - Number(kvAmbil(db, kunciRem) ?? 0) < REM_KELUAR_MS) continue;
+
+    // siapa yang disebut kartu konfluensi (jendela kartu + 1 jam cadangan)
+    const sejakKartu = tKonf - JENDELA_KONFLUENSI_MS - 3600e3;
+    const disebutAlpha = tAlpha ? (db.prepare("SELECT DISTINCT caller FROM caller_post WHERE (ca = ? OR ca = ?) AND pada > ?").pluck().all(j.ca, caN, sejakKartu) as string[]) : [];
+    const disebutFomo = tFomo ? (db.prepare("SELECT DISTINCT handle FROM kol_alert WHERE lower(ca) = lower(?) AND arah = 'beli' AND pada > ?").pluck().all(j.ca, sejakKartu) as string[]) : [];
+    const disebut = new Set([...disebutAlpha, ...disebutFomo].map(kunciHandle));
+    const sejakBeli = kini - 48 * 3600e3;
+    let pemegang = disebut.has(h);
+    try {
+      if (!pemegang && j.sumber === "copyfomo") pemegang = !!db.prepare("SELECT 1 FROM kol_alert WHERE lower(ca) = lower(?) AND arah = 'beli' AND lower(handle) = ? AND pada > ? LIMIT 1").get(j.ca, h, sejakBeli);
+      if (!pemegang && j.sumber === "whobought") pemegang = !!db.prepare("SELECT 1 FROM wb_tape WHERE chain = ? AND token_address = ? AND side = 'BUY' AND (lower(handle) = ? OR wallet = ?) AND ts_ms > ? LIMIT 1").get(j.chain, j.ca, h, j.wallet, sejakBeli);
+      if (!pemegang && j.sumber === "rh_tape") pemegang = !!db.prepare("SELECT 1 FROM rh_tape WHERE lower(token) = lower(?) AND ts_ms > ? AND lower(side) = 'buy' AND (lower(handle) = ? OR lower(wallet) = lower(?)) LIMIT 1").get(j.ca, sejakBeli, h, j.wallet);
+    } catch { /* tabel sumber belum ada */ }
+    if (!pemegang) continue;
+
+    kvSimpan(db, kunciRem, String(kini));
+    const kunciDaftar = `konf_keluar_daftar_${caN}`;
+    let daftar: string[] = [];
+    try { daftar = JSON.parse(kvAmbil(db, kunciDaftar) ?? "[]") as string[]; } catch { daftar = []; }
+    if (!daftar.some((x) => kunciHandle(x) === h)) daftar.push(j.handle);
+    kvSimpan(db, kunciDaftar, JSON.stringify(daftar));
+    const nDisebutKeluar = daftar.filter((x) => disebut.has(kunciHandle(x))).length;
+    const tok = db.prepare("SELECT id, chain, symbol, mcap_usd FROM tokens WHERE chain IN ('solana', 'bsc', 'base', 'robinhood') AND address = ? LIMIT 1").get(caN) as { id: number; chain: string; symbol: string | null; mcap_usd: number | null } | undefined;
+    const chain = normalChain(j.chain ?? "") ?? tok?.chain ?? j.chain;
+    const jenisKonf = [tAlpha ? "alpha grup" : null, tFomo ? "trader copyfomo" : null].filter(Boolean).join(" + ");
+    const kartu =
+      `🔴 KELUAR KONFLUENSI $${j.symbol ?? tok?.symbol ?? "?"} (${chain ?? "?"}): ${j.handle}${disebut.has(h) ? " (disebut di kartu)" : " (ikut pegang)"} JUAL ${usd(j.usd)}` +
+      `${j.kelipatan ? ` di ${j.kelipatan}x` : ""} · via ${j.sumber}` +
+      `\nKonfluensi ${jenisKonf} ${Math.round((kini - tKonf) / 60e3)} mnt lalu · MC ${usd(j.mcap ?? tok?.mcap_usd ?? null)}` +
+      `\nSudah keluar: ${daftar.join(", ")}${disebut.size ? ` (${nDisebutKeluar} dari ${disebut.size} yang disebut)` : ""}` +
+      (tAlpha && !disebut.has(h) ? `\nℹ️ Jual wallet grup alpha sendiri tidak terlihat — ini trader terpantau lain yang ikut pegang.` : "") +
+      ekorCa(chain, j.ca);
+    efek.kirimSinyal(kartu);
+    efek.kirimUmum(kartu);
+    if (tok) efek.catat({ tokenId: tok.id, sumber: "konfluensi-keluar", kekuatan: daftar.length, detail: `${j.handle} jual ${usd(j.usd)} via ${j.sumber}; sudah keluar ${daftar.length}` });
     dikirim++;
   }
   return dikirim;
@@ -358,8 +452,10 @@ export async function thesisKolTick(): Promise<void> {
     const param: ParamConviction = { beliKeN: cfg.beliKeN, thesisJam: cfg.thesisJam, maksKelipatanDariPertama: cfg.maksKelipatanDariPertama };
     const c = await prosesAlertBaru(db, param, efek, cfg.kirimSinyal);
     const k = cekKonfluensiAlpha(db, efek);
-    if (bf.disimpan > 0 || n985 > 0 || c.conviction > 0 || k > 0) {
-      logger.info(`thesis KOL: thesis copyfomo +${bf.disimpan} (dibaca ${bf.dibaca}), 985 +${n985}, alert dibaca ${c.dibaca}, conviction ${c.conviction}, konfluensi alpha ${k}`);
+    let kel = 0;
+    try { kel = cekKeluarKonfluensi(db, efek); } catch (err) { logger.warn({ err: String(err) }, "thesis KOL: kartu keluar konfluensi gagal"); }
+    if (bf.disimpan > 0 || n985 > 0 || c.conviction > 0 || k > 0 || kel > 0) {
+      logger.info(`thesis KOL: thesis copyfomo +${bf.disimpan} (dibaca ${bf.dibaca}), 985 +${n985}, alert dibaca ${c.dibaca}, conviction ${c.conviction}, konfluensi alpha ${k}, keluar konfluensi ${kel}`);
     }
   } catch (err) {
     logger.warn({ err: String(err) }, "thesis KOL tick gagal");
