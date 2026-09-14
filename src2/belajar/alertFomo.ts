@@ -363,17 +363,24 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
       if (bukaF4S < u.maksPerVarian && (token.price_usd ?? 0) > 0) {
         kvSet(kunci, String(Date.now()));
         const modal = Math.round(hitungUkuranPosisi().usd * 100) / 100;
+        // EXIT F4S v2 (Profit v1, PM 15 Sep 2026): uji.f4sExit.aktif → angka grid Solana; mati → tangga baku seperti semula
+        const ex = u.f4sExit;
+        const tpsF4S = ex.aktif ? [{ naikPct: ex.tp1Pct, jualPorsi: ex.tp1Porsi }, ...(ex.tp2Pct ? [{ naikPct: ex.tp2Pct, jualPorsi: ex.tp2Porsi }] : [])] : tpsStandar(token.chain);
         const plan: TradePlan = {
           capitalUsd: modal,
           rungs: [{ label: "UJI_F4S", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
-          slPct: slStandarPct(), slStrukturalPrice: null,
-          tps: tpsStandar(token.chain),
-          trailingPct: trailingStandarPct(), expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
-          catatan: [`Uji varian ${kodeF4S} (F4 untuk Solana, paper): ${inti}. TP +43%/40%, +130%/30%, sisa trailing 35%; SL -35%; time stop 240 mnt.`],
+          slPct: ex.aktif ? ex.slPct : slStandarPct(), slStrukturalPrice: null,
+          tps: tpsF4S,
+          trailingPct: ex.aktif ? ex.trailingPct : trailingStandarPct(), expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
+          catatan: [ex.aktif
+            ? `Varian ${kodeF4S} exit v2: ${inti}. SL −${ex.slPct}%, TP1 +${ex.tp1Pct}% jual ${Math.round(ex.tp1Porsi * 100)}%${ex.tp2Pct ? `, TP2 +${ex.tp2Pct}% jual ${Math.round(ex.tp2Porsi * 100)}% sisa` : ""}, trailing ${ex.trailingPct}% sesudah TP${ex.trailingSetelahTp}; time stop ${ex.timeStopMenit} mnt.`
+            : `Uji varian ${kodeF4S} (F4 untuk Solana, paper): ${inti}. TP +43%/40%, +130%/30%, sisa trailing 35%; SL -35%; time stop 240 mnt.`],
         };
         const pos = await bukaPosisiUji(token, plan, kodeF4S, undefined, a.harga ?? undefined);
         if (pos) {
-          kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: kodeF4S, timeStopMenit: 240, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: lantaiMoonbagPct() }));
+          kvSet(`uji_posisi_${pos.id}`, JSON.stringify(ex.aktif
+            ? { kode: kodeF4S, timeStopMenit: ex.timeStopMenit, minNaikPct: 10, trailingSetelahTp: ex.trailingSetelahTp, lantaiProfitPct: lantaiMoonbagPct() }
+            : { kode: kodeF4S, timeStopMenit: 240, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: lantaiMoonbagPct() }));
           notify(`🧪 Uji ${kodeF4S} (Solana, ${sufiksTrader ? "trader baru, " : "ikut "}${a.handle}) ${a.symbol}: posisi paper #${pos.id} ${modal}. Aturan persis F4, paper saja.`);
         }
       }

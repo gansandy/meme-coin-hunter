@@ -31,6 +31,8 @@ export interface KonfigExitF4R {
   tp2Pct?: number | null; // TP2 sesudah TP1 (% dari masuk), mis. 170; null/undefined = tidak ada TP2
   tp2Porsi?: number; // porsi dari SISA saat TP2, mis. 0,5
   moonbagTanpaSl?: boolean; // sesudah TP2: sisa dipegang tanpa lantai/TSL/state/time stop
+  // Profit v1 (PM 15 Sep 2026, grid 175 posisi F4 RH): sesudah TP1 SL ≥ puncak × (1 − N%) — moonbag trailing. null/undefined = mati.
+  trailingSetelahTp1Pct?: number | null;
 }
 
 export interface RunnerUntukExit {
@@ -46,6 +48,7 @@ export interface MasukanExitF4R {
   umurMenit: number;
   tp1Selesai: boolean;
   tp2Selesai?: boolean; // TP2 sudah dijual (kv f4r_tp2_<pos>)
+  puncak?: number | null; // harga tertinggi terkonfirmasi sejak masuk (positions.highest_price) — untuk trailingSetelahTp1Pct
   slKini: number | null; // sl_price posisi saat ini (ratchet TSL sesudah TP1)
   runner: RunnerUntukExit | null;
   naikKonfirmasi: (target: number) => boolean; // harga terkonfirmasi ≥ target (candle tutup / dua tick)
@@ -113,16 +116,27 @@ export function putuskanExitF4R(x: MasukanExitF4R, c: KonfigExitF4R): KeputusanF
   const lantaiTp1 = x.entry * (1 + lantaiTp1Pct / 100);
   let sl = Math.max(x.slKini ?? 0, lantaiTp1);
   let catatan: string | null = null;
+  // Moonbag trailing dari puncak (Profit v1). Diterapkan sebelum TSL struktural; yang lebih tinggi yang berlaku.
+  let trailingMengikat = false;
+  if (c.trailingSetelahTp1Pct && x.puncak && x.puncak > 0) {
+    const tslPuncak = x.puncak * (1 - c.trailingSetelahTp1Pct / 100);
+    if (tslPuncak > sl) { sl = tslPuncak; trailingMengikat = true; }
+  }
   if (state === "RUNNER" || state === "EXPANSION") {
     const hl = r?.struktur.higherLowTerakhir ?? swingLow;
     if (hl !== null) {
       const tsl = hl * (1 - c.bufferSwingPct / 100);
-      if (tsl > sl) { sl = tsl; catatan = `TSL struktural dinaikkan ke ${tsl.toPrecision(3)} (di bawah higher-low ${hl.toPrecision(3)}, ${state})`; }
+      if (tsl > sl) { sl = tsl; trailingMengikat = false; catatan = `TSL struktural dinaikkan ke ${tsl.toPrecision(3)} (di bawah higher-low ${hl.toPrecision(3)}, ${state})`; }
     }
   }
   if (x.turunKonfirmasi(sl)) {
-    const label = sl <= lantaiTp1 * 1.0001 ? "SL_LANTAI_TP1" : "TSL_STRUKTUR";
-    return jual(1, label, label === "SL_LANTAI_TP1" ? `lantai sesudah TP1 (${pct(lantaiTp1Pct)} dari masuk${adaData ? "" : ", data runner belum cukup"}) tersentuh, ${pct(naikPct)}` : `TSL struktural ${sl.toPrecision(3)} tersentuh (${state ?? "?"}), ${pct(naikPct)}`, sl);
+    const label = sl <= lantaiTp1 * 1.0001 ? "SL_LANTAI_TP1" : trailingMengikat ? "TSL_PUNCAK" : "TSL_STRUKTUR";
+    const alasanJual = label === "SL_LANTAI_TP1"
+      ? `lantai sesudah TP1 (${pct(lantaiTp1Pct)} dari masuk${adaData ? "" : ", data runner belum cukup"}) tersentuh, ${pct(naikPct)}`
+      : label === "TSL_PUNCAK"
+        ? `trailing ${c.trailingSetelahTp1Pct}% dari puncak ${x.puncak!.toPrecision(3)} tersentuh di ${sl.toPrecision(3)}, ${pct(naikPct)}`
+        : `TSL struktural ${sl.toPrecision(3)} tersentuh (${state ?? "?"}), ${pct(naikPct)}`;
+    return jual(1, label, alasanJual, sl);
   }
   if (state === "DEAD" || state === "DISTRIBUTION_RISK") return jual(1, `STATE_${state === "DEAD" ? "DEAD" : "DISTRIBUSI"}`, `state ${state} (skor ${skor?.toFixed(0)}) sesudah TP1 — jual sisa di ${pct(naikPct)}`, sl);
   if (x.umurMenit >= c.timeStopMenit && naikPct < c.minNaikPct && state !== "RUNNER") {

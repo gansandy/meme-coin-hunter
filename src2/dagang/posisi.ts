@@ -1017,8 +1017,8 @@ async function prosesExitF4R(
   const tp2Selesai = kvGet(`f4r_tp2_${pos.id}`) !== null;
   const moonbagTanpaSl = tp2Aktif && f.moonbagTanpaSlSetelahTp2;
   const k = putuskanExitF4R(
-    { entry: pos.avg_entry_price, harga: price, umurMenit, tp1Selesai, tp2Selesai, slKini: pos.sl_price, runner, naikKonfirmasi, turunKonfirmasi },
-    { lantaiKerasPct: f.lantaiKerasPct, lantaiTanpaDataPct: f.lantaiTanpaDataPct, lantaiSetelahTp1Pct: f.lantaiSetelahTp1Pct, lantaiSetelahTp1TanpaDataPct: f.lantaiSetelahTp1TanpaDataPct, bufferSwingPct: f.bufferSwingPct, skorTahan: f.skorTahan, keluarDistribusiHanyaSaatRugi: f.keluarDistribusiHanyaSaatRugi, tp1Pct: f.tp1Pct, tp1Porsi: f.tp1Porsi, timeStopMenit: f.timeStopMenit, minNaikPct: f.minNaikPct, minMenitState: f.minMenitState, tp2Pct: tp2Aktif ? f.tp2Pct : null, tp2Porsi: f.tp2Porsi, moonbagTanpaSl },
+    { entry: pos.avg_entry_price, harga: price, umurMenit, tp1Selesai, tp2Selesai, slKini: pos.sl_price, runner, naikKonfirmasi, turunKonfirmasi, puncak: Math.max(pos.highest_price ?? 0, effHigh) },
+    { lantaiKerasPct: f.lantaiKerasPct, lantaiTanpaDataPct: f.lantaiTanpaDataPct, lantaiSetelahTp1Pct: f.lantaiSetelahTp1Pct, lantaiSetelahTp1TanpaDataPct: f.lantaiSetelahTp1TanpaDataPct, bufferSwingPct: f.bufferSwingPct, skorTahan: f.skorTahan, keluarDistribusiHanyaSaatRugi: f.keluarDistribusiHanyaSaatRugi, tp1Pct: f.tp1Pct, tp1Porsi: f.tp1Porsi, timeStopMenit: f.timeStopMenit, minNaikPct: f.minNaikPct, minMenitState: f.minMenitState, tp2Pct: tp2Aktif ? f.tp2Pct : null, tp2Porsi: f.tp2Porsi, moonbagTanpaSl, trailingSetelahTp1Pct: f.trailingSetelahTp1Pct },
   );
   if (k.slBaru !== null && (pos.sl_price === null || Math.abs(k.slBaru - pos.sl_price) > pos.sl_price * 1e-9)) updatePositionSl(pos.id, k.slBaru);
   if (k.catatan) {

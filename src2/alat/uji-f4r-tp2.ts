@@ -48,5 +48,18 @@ delete tanpaField.tp2Pct; delete tanpaField.tp2Porsi; delete tanpaField.moonbagT
 k = putuskanExitF4R({ ...m(2.7), tp2Selesai: undefined }, tanpaField);
 harap(k.aksi === "tahan", "konfigurasi tanpa field TP2 (backtest lama) → perilaku semula");
 
+console.log("Trailing sesudah TP1 (Profit v1, 15 Sep 2026)");
+const CT: KonfigExitF4R = { ...C, tp2Pct: null, moonbagTanpaSl: false, trailingSetelahTp1Pct: 40, lantaiSetelahTp1TanpaDataPct: 0 };
+k = putuskanExitF4R(m(1.75, { puncak: 3, slKini: 1 }), CT);
+harap(k.aksi === "jual" && k.label === "TSL_PUNCAK" && Math.abs((k.slBaru ?? 0) - 1.8) < 1e-9, `puncak 3, harga 1,75 ≤ 3 × 0,6 → jual TSL_PUNCAK (${k.label} ${k.slBaru})`);
+k = putuskanExitF4R(m(2.0, { puncak: 3, slKini: 1 }), CT);
+harap(k.aksi === "tahan" && Math.abs((k.slBaru ?? 0) - 1.8) < 1e-9, `puncak 3, harga 2,0 → tahan, SL naik ke 1,8 (${k.slBaru})`);
+k = putuskanExitF4R(m(0.95, { puncak: 1.2, slKini: 1 }), CT);
+harap(k.aksi === "jual" && k.label === "SL_LANTAI_TP1", `puncak rendah → lantai impas yang berlaku (${k.label})`);
+k = putuskanExitF4R(m(1.75, { puncak: 3, slKini: 1 }), { ...CT, trailingSetelahTp1Pct: null });
+harap(k.aksi === "tahan", "trailing null → perilaku lama (tahan di atas lantai)");
+k = putuskanExitF4R(m(0.6, { tp1Selesai: false, puncak: 1.1 }), { ...CT, lantaiTanpaDataPct: 30 });
+harap(k.aksi === "jual" && k.label === "SL_LANTAI", `sebelum TP1, −40 % dengan lantai 30 → SL_LANTAI (${k.label})`);
+
 console.log(gagal === 0 ? "\nSEMUA UJI LOLOS" : `\n${gagal} UJI GAGAL`);
 process.exit(gagal === 0 ? 0 : 1);

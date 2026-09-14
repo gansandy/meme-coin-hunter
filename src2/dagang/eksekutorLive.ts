@@ -323,7 +323,9 @@ function kondisiPengaman(p: PermintaanBeli): KondisiOrder[] | null {
   const hanyaCadangan = !!p.varian && c.hanyaCadanganVarian.includes(p.varian);
   if (!hanyaCadangan) for (const tp of tps) daftar.push({ order_type: "profit_stop", side: "sell", price_scale: String(Math.round(tp.naikPct)), sell_ratio: String(Math.round(tp.jualPorsi * 100)) });
   daftar.push({ order_type: "profit_stop_trace", side: "sell", price_scale: String(Math.round(Math.max(tpTerakhir, c.trailingSetelahPct))), sell_ratio: "100", drawdown_rate: String(c.trailingDrawdownPct) });
-  if (!c.tanpaSl) daftar.push({ order_type: "loss_stop", side: "sell", price_scale: String(Math.min(95, Math.round(sl))), sell_ratio: "100" });
+  // Profit v1 (15 Sep 2026): stop cadangan GMGN = SL rencana + slTambahanPct (30 → 35) — bot bertindak dulu dengan konfirmasi,
+  // GMGN hanya menangkap crash cepat; setara jarak ini dulu tertulis di komentar config tapi tidak pernah dipakai.
+  if (!c.tanpaSl) daftar.push({ order_type: "loss_stop", side: "sell", price_scale: String(Math.min(95, Math.round(sl + c.slTambahanPct))), sell_ratio: "100" });
   return daftar;
 }
 
@@ -973,7 +975,62 @@ function alasanTolakCermin(posId: number, token: TokenRow, varian: string | null
   if (turnover >= 40) return `turnover ${turnover.toFixed(0)}× likuiditas (pola sebelum LP ditarik)`;
   if (listOpenLivePositions().length >= t.maksPosisiLive) return `posisi live sudah ${t.maksPosisiLive}`;
   if (beliSatuJamTerakhir() >= t.maksBeliPerJam) return `sudah ${t.maksBeliPerJam} beli live dalam 1 jam`;
+  // PROFIT v1 (PM 15 Sep 2026): batas per chain, satu beli live per token per hari, rem rugi per chain
+  const chain = token.chain;
+  const maksPosC = t.maksPosisiChain[chain];
+  if (maksPosC !== undefined && listOpenLivePositions().filter((l) => l.chain === chain).length >= maksPosC) return `posisi live ${chain} sudah ${maksPosC}`;
+  const beliJam = listLiveTradesSince(Date.now() - 3600_000).filter((tr) => tr.side === "BUY" && tr.status !== "GAGAL" && tr.chain === chain);
+  const maksBeliC = t.maksBeliPerJamChain[chain];
+  if (maksBeliC !== undefined && beliJam.length >= maksBeliC) return `sudah ${maksBeliC} beli live ${chain} dalam 1 jam`;
+  const beliTokenHariIni = listLiveTradesSince(awalHariJakarta()).filter((tr) => tr.side === "BUY" && tr.status !== "GAGAL" && tr.chain === chain && tr.token_address.toLowerCase() === token.address.toLowerCase()).length;
+  if (beliTokenHariIni >= t.maksBeliPerTokenPerHari) return `token ini sudah dibeli live ${beliTokenHariIni}× hari ini`;
+  const rem = remChain(chain);
+  if (rem) return rem;
   return "";
+}
+
+/** PnL live tertutup untuk satu chain sejak waktu tertentu (hanya posisi yang dibuka sesudah remSejakMs). */
+function pnlChainSejak(chain: string, sejakMs: number): number {
+  const dari = Math.max(sejakMs, getConfig().gmgnTrade.remSejakMs);
+  const r = getDb().prepare("SELECT COALESCE(SUM(pnl_usd), 0) AS pnl FROM live_positions WHERE chain = ? AND status = 'CLOSED' AND closed_at >= ? AND opened_at >= ?").get(chain, dari, getConfig().gmgnTrade.remSejakMs) as { pnl: number };
+  return r.pnl;
+}
+
+/**
+ * REM PER CHAIN (Profit v1): rugi hari ini ≥ maksRugiHarianChainUsd → beli chain itu dijeda sampai 00:00 WIB besok;
+ * rugi 7 hari ≥ maksRugi7HariChainUsd → chain dikeluarkan dari gmgnTrade.chains (kembali paper) dan user diberi tahu.
+ * Mengembalikan alasan tolak, atau null bila beli boleh jalan. Jual & posisi terbuka tidak tersentuh.
+ */
+export function remChain(chain: string): string | null {
+  const t = getConfig().gmgnTrade;
+  const kunciJeda = `live_jeda_chain_${chain}`;
+  const jedaSampaiC = Number(kvGet(kunciJeda) ?? 0);
+  if (jedaSampaiC > Date.now()) return `rem harian ${chain} aktif sampai ${formatJakarta(jedaSampaiC)}`;
+  const batas7 = t.maksRugi7HariChainUsd[chain];
+  if (batas7 !== undefined) {
+    const pnl7 = pnlChainSejak(chain, Date.now() - 7 * 86400e3);
+    if (pnl7 <= -batas7) {
+      const c = getConfig();
+      if (c.gmgnTrade.chains.includes(chain as never)) {
+        c.gmgnTrade.chains = c.gmgnTrade.chains.filter((x) => x !== chain);
+        saveConfig(c);
+        notify(`🛑 REM 7 HARI ${chain.toUpperCase()}: rugi live 7 hari $${(-pnl7).toFixed(2)} ≥ batas $${batas7}. Chain ini dikeluarkan dari live (paper tetap jalan). Posisi terbuka tetap dijaga. Nyalakan lagi hanya setelah ditinjau.`);
+        logger.warn(`rem 7 hari: ${chain} dikeluarkan dari gmgnTrade.chains (PnL 7 hari ${pnl7.toFixed(2)})`);
+      }
+      return `rem 7 hari ${chain}: rugi $${(-pnl7).toFixed(2)} ≥ $${batas7}`;
+    }
+  }
+  const batasHarian = t.maksRugiHarianChainUsd[chain];
+  if (batasHarian !== undefined) {
+    const pnlHari = pnlChainSejak(chain, awalHariJakarta());
+    if (pnlHari <= -batasHarian) {
+      const besok = awalHariJakarta() + 24 * 3600_000;
+      kvSet(kunciJeda, String(besok));
+      notify(`⏸️ REM HARIAN ${chain.toUpperCase()}: rugi live hari ini $${(-pnlHari).toFixed(2)} ≥ batas $${batasHarian}. Beli live ${chain} berhenti sampai ${formatJakarta(besok)}; jual tetap jalan.`);
+      return `rem harian ${chain}: rugi hari ini $${(-pnlHari).toFixed(2)} ≥ $${batasHarian}`;
+    }
+  }
+  return null;
 }
 
 /** Dipanggil eksekutor paper setelah BELI terisi (fire-and-forget). */

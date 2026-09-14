@@ -540,6 +540,19 @@ export const ConfigSchema = z.object({
     // VARIAN F4R — RUNNER ENGINE (10 Sep 2026, docs/RENCANA-RUNNER-ENGINE.md A, PDF Mage "Runner Detection"). Paper saja.
     // Entry PERSIS F4 (posisi kembar dibuka tepat saat F4 membuka, harga masuk sama); hanya EXIT yang berbeda:
     // state machine dari mikrostruktur (src2/runner/*). Ambang di bawah = TITIK AWAL walk-forward, bukan final.
+    // EXIT F4S (Profit v1, PM 15 Sep 2026; grid 70 posisi F4S + 135 posisi F4* Solana 10 hari, jalur harga per menit): aktif = rencana
+    // posisi F4S/F4Sb memakai angka ini alih-alih tangga baku. Server: SL 30, TP1 +80 jual 50, TP2 +150 jual 50 sisa, trailing 40 sesudah TP2.
+    f4sExit: z.object({
+      aktif: z.boolean().default(false),
+      slPct: z.number().min(5).max(95).default(30),
+      tp1Pct: z.number().min(5).default(80),
+      tp1Porsi: z.number().min(0.05).max(1).default(0.5),
+      tp2Pct: z.number().min(10).nullable().default(150),
+      tp2Porsi: z.number().min(0.05).max(1).default(0.5),
+      trailingPct: z.number().min(5).max(90).default(40),
+      trailingSetelahTp: z.number().int().min(0).max(2).default(2),
+      timeStopMenit: z.number().int().min(10).default(240),
+    }).default({ aktif: false, slPct: 30, tp1Pct: 80, tp1Porsi: 0.5, tp2Pct: 150, tp2Porsi: 0.5, trailingPct: 40, trailingSetelahTp: 2, timeStopMenit: 240 }),
     f4r: z.object({
       aktif: z.boolean().default(false),
       ikutTraderBaru: z.boolean().default(false), // true = F4b (trader baru) juga dikembari (kode tetap F4R)
@@ -567,14 +580,16 @@ export const ConfigSchema = z.object({
       tp2Porsi: z.number().min(0.05).max(1).default(0.5),
       tp2Chains: z.array(z.string()).default(["robinhood"]),
       moonbagTanpaSlSetelahTp2: z.boolean().default(true),
+      // Profit v1 (PM 15 Sep 2026): sesudah TP1 SL ≥ puncak × (1 − N%). null = mati (perilaku lama). Server: 40.
+      trailingSetelahTp1Pct: z.number().min(5).max(90).nullable().default(null),
       timeStopMenit: z.number().int().min(1).default(240),
       minNaikPct: z.number().default(10),
       batasState: z.object({
         dead: z.number().default(40), distribusi: z.number().default(55), recovery: z.number().default(65), reakumulasi: z.number().default(75), ekspansi: z.number().default(85),
       }).default({ dead: 40, distribusi: 55, recovery: 65, reakumulasi: 75, ekspansi: 85 }),
       catatVarian: z.array(z.string()).default([]), // varian lain yang state-nya ikut dicatat ke runner_state (tanpa aksi, tanpa Telegram), mis. ["F4"]
-    }).default({ aktif: false, ikutTraderBaru: false, jendelaPendekMenit: 5, jendelaPanjangMenit: 15, lihatMundurMenit: 20, minMenitData: 5, minMenitState: 4, halusMenit: 3, kedalamanSwingPct: 8, bufferSwingPct: 3, lantaiKerasPct: 50, lantaiTanpaDataPct: 35, lantaiSetelahTp1Pct: -30, lantaiSetelahTp1TanpaDataPct: 12, skorTahan: 65, keluarDistribusiHanyaSaatRugi: true, tp1Pct: 43, tp1Porsi: 0.4, tp2Pct: 150, tp2Porsi: 0.5, tp2Chains: ["robinhood"], moonbagTanpaSlSetelahTp2: true, timeStopMenit: 240, minNaikPct: 10, batasState: { dead: 40, distribusi: 55, recovery: 65, reakumulasi: 75, ekspansi: 85 }, catatVarian: [] }),
-  }).default({ aktif: true, chains: ["solana", "bsc", "base", "robinhood"], maksPosisiUji: 15, maksBukaPerTick: 3, maksPerVarian: 6, kucingAnjing: true, konvergensiWallet: true, alertFomo: true, alertFomoMinUsd: 450, alertFomoMcapMaksUsd: 3_000_000, alertFomoUmurMaksJam: 48, alertFomoTrailing: true, firstSignal: true, alertFomoBsc: true, alertFomoSolana: false, pajakMaksPct: 2, handleBlokir: ["rodotfun"], handleBlokirChain: { robinhood: ["picadura"] }, walletInsider: { robinhood: ["0x0d7e3aeb39fc341806d7fe46e4491e4575189d5b"] }, minBeliInsiderUsd: 50, afeng: { aktif: false, wallet: "0xbf004bff64725914ee36d03b87d6965b0ced4903", chain: "bsc", modalUsd: 2.5, minBeliUsd: 100, slPct: 20, timeStopMenit: 30, trailingMoonPct: 40, maksPosisi: 4, maksPerHari: 12, ikutKeluarSaatDiaJual: true, tp: [{ naikPct: 40, jualPorsi: 0.30 }, { naikPct: 100, jualPorsi: 0.4286 }, { naikPct: 200, jualPorsi: 0.50 }] }, perputaranBot: { aktif: true, varian: [], txPer100Holder: 20, volLiqPct: 50, jualDiUntungPct: 20, konsentrasiTop50Pct: 45, minWalletKonsentrasi: 150, menit: 3 }, alertFomoBscUmurMaksJam: 168, alertFomoBscMcapMaksUsd: 20_000_000, f4r: { aktif: false, ikutTraderBaru: false, jendelaPendekMenit: 5, jendelaPanjangMenit: 15, lihatMundurMenit: 20, minMenitData: 5, minMenitState: 4, halusMenit: 3, kedalamanSwingPct: 8, bufferSwingPct: 3, lantaiKerasPct: 50, lantaiTanpaDataPct: 35, lantaiSetelahTp1Pct: -30, lantaiSetelahTp1TanpaDataPct: 12, skorTahan: 65, keluarDistribusiHanyaSaatRugi: true, tp1Pct: 43, tp1Porsi: 0.4, tp2Pct: 150, tp2Porsi: 0.5, tp2Chains: ["robinhood"], moonbagTanpaSlSetelahTp2: true, timeStopMenit: 240, minNaikPct: 10, batasState: { dead: 40, distribusi: 55, recovery: 65, reakumulasi: 75, ekspansi: 85 }, catatVarian: [] } }),
+    }).default({ aktif: false, ikutTraderBaru: false, jendelaPendekMenit: 5, jendelaPanjangMenit: 15, lihatMundurMenit: 20, minMenitData: 5, minMenitState: 4, halusMenit: 3, kedalamanSwingPct: 8, bufferSwingPct: 3, lantaiKerasPct: 50, lantaiTanpaDataPct: 35, lantaiSetelahTp1Pct: -30, lantaiSetelahTp1TanpaDataPct: 12, skorTahan: 65, keluarDistribusiHanyaSaatRugi: true, tp1Pct: 43, tp1Porsi: 0.4, tp2Pct: 150, tp2Porsi: 0.5, tp2Chains: ["robinhood"], moonbagTanpaSlSetelahTp2: true, trailingSetelahTp1Pct: null, timeStopMenit: 240, minNaikPct: 10, batasState: { dead: 40, distribusi: 55, recovery: 65, reakumulasi: 75, ekspansi: 85 }, catatVarian: [] }),
+  }).default({ aktif: true, chains: ["solana", "bsc", "base", "robinhood"], maksPosisiUji: 15, maksBukaPerTick: 3, maksPerVarian: 6, kucingAnjing: true, konvergensiWallet: true, alertFomo: true, alertFomoMinUsd: 450, alertFomoMcapMaksUsd: 3_000_000, alertFomoUmurMaksJam: 48, alertFomoTrailing: true, firstSignal: true, alertFomoBsc: true, alertFomoSolana: false, pajakMaksPct: 2, handleBlokir: ["rodotfun"], handleBlokirChain: { robinhood: ["picadura"] }, walletInsider: { robinhood: ["0x0d7e3aeb39fc341806d7fe46e4491e4575189d5b"] }, minBeliInsiderUsd: 50, afeng: { aktif: false, wallet: "0xbf004bff64725914ee36d03b87d6965b0ced4903", chain: "bsc", modalUsd: 2.5, minBeliUsd: 100, slPct: 20, timeStopMenit: 30, trailingMoonPct: 40, maksPosisi: 4, maksPerHari: 12, ikutKeluarSaatDiaJual: true, tp: [{ naikPct: 40, jualPorsi: 0.30 }, { naikPct: 100, jualPorsi: 0.4286 }, { naikPct: 200, jualPorsi: 0.50 }] }, perputaranBot: { aktif: true, varian: [], txPer100Holder: 20, volLiqPct: 50, jualDiUntungPct: 20, konsentrasiTop50Pct: 45, minWalletKonsentrasi: 150, menit: 3 }, alertFomoBscUmurMaksJam: 168, alertFomoBscMcapMaksUsd: 20_000_000, f4sExit: { aktif: false, slPct: 30, tp1Pct: 80, tp1Porsi: 0.5, tp2Pct: 150, tp2Porsi: 0.5, trailingPct: 40, trailingSetelahTp: 2, timeStopMenit: 240 }, f4r: { aktif: false, ikutTraderBaru: false, jendelaPendekMenit: 5, jendelaPanjangMenit: 15, lihatMundurMenit: 20, minMenitData: 5, minMenitState: 4, halusMenit: 3, kedalamanSwingPct: 8, bufferSwingPct: 3, lantaiKerasPct: 50, lantaiTanpaDataPct: 35, lantaiSetelahTp1Pct: -30, lantaiSetelahTp1TanpaDataPct: 12, skorTahan: 65, keluarDistribusiHanyaSaatRugi: true, tp1Pct: 43, tp1Porsi: 0.4, tp2Pct: 150, tp2Porsi: 0.5, tp2Chains: ["robinhood"], moonbagTanpaSlSetelahTp2: true, trailingSetelahTp1Pct: null, timeStopMenit: 240, minNaikPct: 10, batasState: { dead: 40, distribusi: 55, recovery: 65, reakumulasi: 75, ekspansi: 85 }, catatVarian: [] } }),
   // KOL Fomo (arahan user 3 Sep 2026): wallet yang banyak diikuti di app Fomo, lewat
   // tape fomoscope.xyz (reseller independen; paket gratis per IP 30 req/menit).
   kolFomo: z.object({
@@ -622,6 +637,15 @@ export const ConfigSchema = z.object({
     maksPosisiLive: z.number().int().min(1).default(5),
     maksBeliPerJam: z.number().int().min(1).default(6),
     maksRugiHarianUsd: z.number().min(1).default(30),
+    // PROFIT v1 (PM 15 Sep 2026) — batas & rem PER CHAIN (Solana tidak boleh memakan jatah Robinhood dan sebaliknya).
+    maksPosisiChain: z.record(z.string(), z.number().int().min(1)).default({ solana: 4, robinhood: 4, bsc: 4 }),
+    maksBeliPerJamChain: z.record(z.string(), z.number().int().min(1)).default({ solana: 4, robinhood: 4, bsc: 4 }),
+    maksBeliPerTokenPerHari: z.number().int().min(1).default(1),
+    // Rem: rugi tertutup hari ini (WIB) ≥ N → beli chain itu berhenti sampai besok; rugi 7 hari ≥ N → chain dikeluarkan dari `chains`
+    // (kembali paper, perlu dinyalakan manusia). Hanya posisi yang DIBUKA sesudah remSejakMs yang dihitung (riwayat lama tidak memicu rem).
+    maksRugiHarianChainUsd: z.record(z.string(), z.number().min(1)).default({ solana: 12, robinhood: 12, bsc: 12 }),
+    maksRugi7HariChainUsd: z.record(z.string(), z.number().min(1)).default({ solana: 24, robinhood: 24, bsc: 24 }),
+    remSejakMs: z.number().min(0).default(0),
     likuiditasMinUsd: z.number().min(0).default(5_000),
     slippageBeliPct: z.number().min(1).max(90).default(20),
     slippageJualPct: z.number().min(1).max(90).default(30),
@@ -700,6 +724,8 @@ export const ConfigSchema = z.object({
   }).default({
     aktif: false, apiKey: null, kunciTandaTangan: "config/gmgn-signing.key", walletEvm: null, walletSolana: null,
     chains: ["robinhood"], varian: ["F"], varianChain: {}, varianTunggu: ["F"], modalPerPosisiUsd: 10, modalChainUsd: {}, modalVarianUsd: {}, maksPosisiLive: 5, maksBeliPerJam: 6, maksRugiHarianUsd: 30,
+    maksPosisiChain: { solana: 4, robinhood: 4, bsc: 4 }, maksBeliPerJamChain: { solana: 4, robinhood: 4, bsc: 4 }, maksBeliPerTokenPerHari: 1,
+    maksRugiHarianChainUsd: { solana: 12, robinhood: 12, bsc: 12 }, maksRugi7HariChainUsd: { solana: 24, robinhood: 24, bsc: 24 }, remSejakMs: 0,
     likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
     antiKejarPct: 40, antiKejarTraderKali: 1.3, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10CekChains: ["bsc", "solana"], liqMinMasukChainUsd: { solana: 15_000 }, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30, mcapMaksMasukUsd: 500_000,
     pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 51, tanpaSl: false, hanyaCadanganVarian: ["F4R"], slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 },
