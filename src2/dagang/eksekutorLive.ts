@@ -49,6 +49,8 @@ import { notify } from "../events.js";
 import { hargaIndependen } from "./penjagaHarga.js";
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
 import { fetchTokenInfo, fetchSecurityOpen } from "../collectors/gmgnOpen.js";
+import { nilaiSkorRugToken } from "../belajar/skorRugToken.js";
+import { daftarHijauEfektif } from "../belajar/daftarHijau.js";
 import { logger } from "../util/logger.js";
 import { formatJakarta } from "../util/time.js";
 import { desimalMintSolanaRpc, lamportKeSol, ringkasTxSolana, saldoNativeSolana, saldoTokenSolana, signaturWallet } from "./solanaRpc.js";
@@ -541,6 +543,46 @@ async function cekPengamanServer(): Promise<void> {
   }
 }
 
+/**
+ * GERBANG LIVE v2 (Profit v1 A3). Urutan murah → mahal: alert pemicu (DB), daftar hijau, ukuran beli trader, MC alert, beli lanjutan
+ * yang sudah naik, likuiditas, lalu skor rug dengan data GMGN segar (cache 1–5 mnt dari pemeriksaan sebelumnya). null = lolos.
+ */
+async function alasanGerbangV2(p: PermintaanBeli): Promise<{ alasan: string; trader: string | null; skor: number | null } | null> {
+  const gv = getConfig().gmgnTrade.gerbangV2;
+  const pos = p.posId ? getPosition(p.posId) : undefined;
+  const token = pos ? getTokenById(pos.token_id) : undefined;
+  if (!pos || !token) return { alasan: "posisi paper pemicu tidak ditemukan", trader: null, skor: null };
+  const db = getDb();
+  const alert = db.prepare("SELECT handle, size_usd, mcap_usd, harga, pada FROM kol_alert WHERE chain = ? AND lower(ca) = lower(?) AND arah = 'beli' AND pada BETWEEN ? AND ? ORDER BY pada DESC LIMIT 1")
+    .get(p.chain, p.address, pos.opened_at - 15 * 60e3, pos.opened_at + 10_000) as { handle: string; size_usd: number | null; mcap_usd: number | null; harga: number | null; pada: number } | undefined;
+  if (!alert) return { alasan: "tidak ada alert beli trader pemicu dalam 15 mnt", trader: null, skor: null };
+  const handle = alert.handle.toLowerCase();
+  const hijau = daftarHijauEfektif(p.chain);
+  if (!hijau.handles.has(handle)) return { alasan: `${alert.handle} tidak di daftar hijau ${p.chain} (${hijau.sumber})`, trader: handle, skor: null };
+  const ukuran = alert.size_usd ?? 0;
+  if (ukuran < gv.ukuranTraderMinUsd || ukuran > gv.ukuranTraderMaksUsd) return { alasan: `beli ${alert.handle} $${Math.round(ukuran)} di luar $${gv.ukuranTraderMinUsd}–$${gv.ukuranTraderMaksUsd}`, trader: handle, skor: null };
+  const mcapMaks = gv.mcapMaksChainUsd[p.chain];
+  if (mcapMaks !== undefined && (alert.mcap_usd ?? 0) > mcapMaks) return { alasan: `MC saat alert $${Math.round((alert.mcap_usd ?? 0) / 1000)}k > $${Math.round(mcapMaks / 1000)}k`, trader: handle, skor: null };
+  if (alert.harga && alert.harga > 0) {
+    const pertama = db.prepare("SELECT harga FROM kol_alert WHERE chain = ? AND lower(ca) = lower(?) AND lower(handle) = ? AND arah = 'beli' AND harga > 0 ORDER BY pada ASC LIMIT 1")
+      .get(p.chain, p.address, handle) as { harga: number } | undefined;
+    if (pertama && alert.harga >= pertama.harga * gv.kelipatanBeliLanjutanMaks) {
+      return { alasan: `beli lanjutan ${alert.handle} di ${(alert.harga / pertama.harga).toFixed(2)}× harga beli pertamanya (batas ${gv.kelipatanBeliLanjutanMaks}×)`, trader: handle, skor: null };
+    }
+  }
+  let info: Awaited<ReturnType<typeof fetchTokenInfo>> = null;
+  try { info = await fetchTokenInfo(p.chain, p.address, 60_000); } catch { info = null; }
+  const liq = Math.max(info?.liquidity ?? 0, token.liquidity_usd ?? 0);
+  const liqMin = gv.liqMinChainUsd[p.chain] ?? 0;
+  if (liq < liqMin) return { alasan: `likuiditas $${Math.round(liq)} < $${Math.round(liqMin)}`, trader: handle, skor: null };
+  let sec: Awaited<ReturnType<typeof fetchSecurityOpen>> = null;
+  try { sec = await fetchSecurityOpen(p.chain, p.address); } catch { sec = null; }
+  const skor = nilaiSkorRugToken(token, { security: sec, info: info ? { top10Pct: info.top10Pct, bundleRatio: info.bundleRatio, devHoldRatio: info.devHoldRatio, liquidity: info.liquidity, mcap: info.mcap } : null }, "live");
+  if (skor.skor > gv.skorRugMaks) return { alasan: `skor rug ${skor.skor} > ${gv.skorRugMaks} (${skor.ringkas.slice(0, 160)})`, trader: handle, skor: skor.skor };
+  logger.info(`gerbang v2 LOLOS $${p.symbol ?? "?"} ${p.chain}: ${alert.handle} $${Math.round(ukuran)} MC $${Math.round((alert.mcap_usd ?? 0) / 1000)}k, liq $${Math.round(liq)}, skor rug ${skor.skor}`);
+  return null;
+}
+
 export async function beliLive(p: PermintaanBeli): Promise<LivePositionRow | null> {
   mulaiOrderLive();
   try {
@@ -610,6 +652,20 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
     if (!mcap) mcap = (getDb().prepare("SELECT mcap_usd FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(p.chain, p.address) as { mcap_usd: number | null } | undefined)?.mcap_usd ?? null;
     if (mcap && mcap > t.mcapMaksMasukUsd) {
       const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: mcap $${Math.round(mcap / 1000)}k > batas $${Math.round(t.mcapMaksMasukUsd / 1000)}k — tidak dibeli live.`; notify(_p); logger.info(_p); return null;
+    }
+  }
+  // GERBANG LIVE v2 (Profit v1 A3, PM 15 Sep 2026) — daftar hijau, ukuran beli trader, MC, beli lanjutan, likuiditas, skor rug.
+  // Ditolak → dicatat gerbang_bayangan; posisi paper tetap berjalan sebagai "bayangan".
+  if (t.gerbangV2.aktif && t.gerbangV2.chains.includes(p.chain) && p.posId) {
+    const tolakGv = await alasanGerbangV2(p);
+    if (tolakGv) {
+      try {
+        const posG = getPosition(p.posId);
+        getDb().prepare("INSERT INTO gerbang_bayangan (pada, position_id, chain, token_id, symbol, varian, trader, alasan, skor_rug) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+          .run(Date.now(), p.posId, p.chain, posG?.token_id ?? null, p.symbol, p.varian ?? null, tolakGv.trader, tolakGv.alasan, tolakGv.skor);
+      } catch (err) { logger.warn({ err: String(err) }, "catat gerbang bayangan gagal"); }
+      const _p = `⚪ LIVE lewat ${p.symbol ?? "?"} (${p.chain}, gerbang v2): ${tolakGv.alasan}`; notify(_p); logger.info(_p);
+      return null;
     }
   }
   // SARINGAN TAMBAHAN (7 Sep 2026): $1000000 & $豹拉 masuk saat harga pool sudah 3× harga beli trader (dorongan beli

@@ -646,6 +646,36 @@ export const ConfigSchema = z.object({
     maksRugiHarianChainUsd: z.record(z.string(), z.number().min(1)).default({ solana: 12, robinhood: 12, bsc: 12 }),
     maksRugi7HariChainUsd: z.record(z.string(), z.number().min(1)).default({ solana: 24, robinhood: 24, bsc: 24 }),
     remSejakMs: z.number().min(0).default(0),
+    // GERBANG LIVE v2 (Profit v1 A3, PM 15 Sep 2026): syarat tambahan sebelum beli live; setiap penolakan dicatat ke gerbang_bayangan
+    // (posisi paper tetap berjalan → hasil "seandainya dibeli" terukur). Data live 105 posisi: MC alert < $100k +$216 (61 % menang),
+    // $100–300k −$27; beli trader $1–3k +$112, ≥ $3k −$123; >1,4× harga trader rugi bersih. Solana paper 14 hari 300–500k tetap untung.
+    gerbangV2: z.object({
+      aktif: z.boolean().default(false),
+      chains: z.array(z.string()).default(["solana", "robinhood"]),
+      daftarHijauAwal: z.record(z.string(), z.array(z.string())).default({
+        solana: ["binkieee", "rugdalio", "corleonefnf", "resellcalendar", "picadura", "frankdegods", "solswizzle"],
+        robinhood: ["frankdegods", "rugdalio", "corleonefnf", "degentodisciple", "binkieee", "0xavast"],
+      }),
+      daftarHijauTambah: z.record(z.string(), z.array(z.string())).default({}),
+      daftarHijauBuang: z.record(z.string(), z.array(z.string())).default({ robinhood: ["picadura", "rowdy", "loganlim_x"] }),
+      ukuranTraderMinUsd: z.number().min(0).default(450),
+      ukuranTraderMaksUsd: z.number().min(0).default(3000),
+      mcapMaksChainUsd: z.record(z.string(), z.number().min(0)).default({ solana: 500_000, robinhood: 150_000, bsc: 250_000 }),
+      kelipatanBeliLanjutanMaks: z.number().min(1).default(1.5),
+      skorRugMaks: z.number().min(0).max(100).default(55),
+      liqMinChainUsd: z.record(z.string(), z.number().min(0)).default({ solana: 15_000, robinhood: 10_000, bsc: 10_000 }),
+      hijauJendelaHari: z.number().int().min(3).default(14),
+      hijauMinAlert: z.number().int().min(1).default(8),
+      hijauMinHit18: z.number().min(0).max(1).default(0.5),
+      hijauMinPaper: z.number().int().min(1).default(5),
+    }).default({
+      aktif: false, chains: ["solana", "robinhood"],
+      daftarHijauAwal: { solana: ["binkieee", "rugdalio", "corleonefnf", "resellcalendar", "picadura", "frankdegods", "solswizzle"], robinhood: ["frankdegods", "rugdalio", "corleonefnf", "degentodisciple", "binkieee", "0xavast"] },
+      daftarHijauTambah: {}, daftarHijauBuang: { robinhood: ["picadura", "rowdy", "loganlim_x"] },
+      ukuranTraderMinUsd: 450, ukuranTraderMaksUsd: 3000, mcapMaksChainUsd: { solana: 500_000, robinhood: 150_000, bsc: 250_000 },
+      kelipatanBeliLanjutanMaks: 1.5, skorRugMaks: 55, liqMinChainUsd: { solana: 15_000, robinhood: 10_000, bsc: 10_000 },
+      hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
+    }),
     likuiditasMinUsd: z.number().min(0).default(5_000),
     slippageBeliPct: z.number().min(1).max(90).default(20),
     slippageJualPct: z.number().min(1).max(90).default(30),
@@ -726,6 +756,14 @@ export const ConfigSchema = z.object({
     chains: ["robinhood"], varian: ["F"], varianChain: {}, varianTunggu: ["F"], modalPerPosisiUsd: 10, modalChainUsd: {}, modalVarianUsd: {}, maksPosisiLive: 5, maksBeliPerJam: 6, maksRugiHarianUsd: 30,
     maksPosisiChain: { solana: 4, robinhood: 4, bsc: 4 }, maksBeliPerJamChain: { solana: 4, robinhood: 4, bsc: 4 }, maksBeliPerTokenPerHari: 1,
     maksRugiHarianChainUsd: { solana: 12, robinhood: 12, bsc: 12 }, maksRugi7HariChainUsd: { solana: 24, robinhood: 24, bsc: 24 }, remSejakMs: 0,
+    gerbangV2: {
+      aktif: false, chains: ["solana", "robinhood"],
+      daftarHijauAwal: { solana: ["binkieee", "rugdalio", "corleonefnf", "resellcalendar", "picadura", "frankdegods", "solswizzle"], robinhood: ["frankdegods", "rugdalio", "corleonefnf", "degentodisciple", "binkieee", "0xavast"] },
+      daftarHijauTambah: {}, daftarHijauBuang: { robinhood: ["picadura", "rowdy", "loganlim_x"] },
+      ukuranTraderMinUsd: 450, ukuranTraderMaksUsd: 3000, mcapMaksChainUsd: { solana: 500_000, robinhood: 150_000, bsc: 250_000 },
+      kelipatanBeliLanjutanMaks: 1.5, skorRugMaks: 55, liqMinChainUsd: { solana: 15_000, robinhood: 10_000, bsc: 10_000 },
+      hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
+    },
     likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
     antiKejarPct: 40, antiKejarTraderKali: 1.3, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10CekChains: ["bsc", "solana"], liqMinMasukChainUsd: { solana: 15_000 }, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30, mcapMaksMasukUsd: 500_000,
     pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 51, tanpaSl: false, hanyaCadanganVarian: ["F4R"], slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 },
@@ -1083,6 +1121,12 @@ export const ConfigSchema = z.object({
     chatUmpanAlert: z.array(z.string()).default(["copyfomo_bot", "fomomulti", "fomomultievm", "fomomultirobinhood", "topfomoalerts"]),
   }).default({ aktif: true, intervalMenit: 30, maksSaran: 5, maksKandidat: 20, liqMinUsd: 5_000, jendelaDedupJam: 2, kirimTelegram: true, timeoutDetik: 120, model: null, chatUmpanAlert: ["copyfomo_bot", "fomomulti", "fomomultievm", "fomomultirobinhood", "topfomoalerts"] }),
   // THESIS KOL (rencana §7): parser thesis copyfomo, akumulasi beli ke-N lintas hari, conviction, konfluensi.
+  // SKOR RUG (Profit v1 A4): job skor-rug menilai tiap token baru ≥ tundaMenit setelah terlihat + label hasil 24 jam (tabel skor_rug)
+  skorRug: z.object({
+    aktif: z.boolean().default(true),
+    maksPerTick: z.number().int().min(100).default(3000),
+    tundaMenit: z.number().min(0).default(10),
+  }).default({ aktif: true, maksPerTick: 3000, tundaMenit: 10 }),
   thesisKol: z.object({
     aktif: z.boolean().default(true),
     beliKeN: z.number().int().default(3),

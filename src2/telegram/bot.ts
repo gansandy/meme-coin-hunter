@@ -249,6 +249,17 @@ export async function startBot(): Promise<boolean> {
     try { const { ringkasWalletHebat } = await import("../belajar/walletHebat.js"); await ctx.reply(ringkasWalletHebat(min).slice(0, 3900)); }
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // Profit v1: /rug <CA> — skor risiko rug token + kalibrasi 7 hari; /hijau — daftar trader yang boleh memicu beli live
+  bot.command("rug", async (ctx) => {
+    const ca = String(ctx.match ?? "").trim().split(/\s+/)[0] ?? "";
+    if (!/^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(ca)) { await ctx.reply("Pakai: /rug <alamat token>"); return; }
+    try { const { ringkasSkorRug } = await import("../belajar/skorRugToken.js"); await ctx.reply(ringkasSkorRug(ca).slice(0, 3900)); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
+  bot.command("hijau", async (ctx) => {
+    try { const { ringkasDaftarHijau } = await import("../belajar/daftarHijau.js"); await ctx.reply(ringkasDaftarHijau().slice(0, 3900)); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("leakme", async (ctx) => {
     const jam = Math.max(1, Math.min(168, Number(String(ctx.match ?? "").trim()) || 24));
     try { const { ringkasLeakMe } = await import("../belajar/leakMe.js"); await ctx.reply(ringkasLeakMe(jam).slice(0, 3900)); }
