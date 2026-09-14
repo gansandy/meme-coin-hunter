@@ -490,6 +490,9 @@ export const ConfigSchema = z.object({
     // dipantau on-chain (FW) dan tidak dipelajari lagi. rodotfun: 56 beli, median −85% s/d −96% di semua chain,
     // 20 posisi paper −$21,90 (10 posisi F4 −$11,86).
     handleBlokir: z.array(z.string()).default(["rodotfun"]),
+    // BLOKIR PER CHAIN (user 14 Sep 2026: picadura Robinhood 1 menang dari 6 hari itu, −$60,47 live; di Solana tetap bagus) —
+    // alert handle ini di chain itu disimpan untuk riset tapi tidak membuka varian apa pun (F/F4/F4R/FF/AB → tidak ada live).
+    handleBlokirChain: z.record(z.string(), z.array(z.string())).default({ robinhood: ["picadura"] }),
     // VARIAN INSIDER "I" (user 8 Sep 2026 02:20 WIB "buat varian insider"): wallet on-chain pilihan (bukan copyfomo)
     // dipantau langsung di chain lewat pemantau FW; belinya membuka paper varian I dengan exit F4. Awal: 0x0d7e3aeb…
     // Robinhood — 4 dari 4 token yang disentuh lari ≥ 3×, selalu masuk ≤ 60 mnt, aktif baru 2 hari (insider atau kebetulan).
@@ -638,6 +641,10 @@ export const ConfigSchema = z.object({
     // ANTI-KEJAR LIVE (user 6 Sep 2026 00:40): beli live dilewati bila harga pool saat quote sudah > X% di
     // atas harga DexScreener saat sinyal ($Ponsan: +96% → beli di puncak lonjakan lalu SL). Lebih rendah = beli.
     antiKejarPct: z.number().min(0).default(40),
+    // ANTI-KEJAR DARI HARGA TRADER (user 14 Sep 2026): beli live dilewati bila harga quote > N × harga beli trader pemicu.
+    // Anti-kejar di atas memakai harga pool saat sinyal yang sering sudah ikut terbang (TWIN: live 1,55× harga picadura).
+    // Data 91 posisi live tutup: ≤1,2× +$161 · 1,2–1,4× +$37 · >1,4× −$27. null = mati.
+    antiKejarTraderKali: z.number().min(1).nullable().default(1.3),
     // 7 Sep 2026 ($1000000, $豹拉): saringan tambahan sebelum beli live
     maksKelipatanDariTrader: z.number().min(1).default(2.5), // harga pool saat sinyal ≥ 2,5× harga beli trader → terlambat, lewati
     bscHanyaLaunchpad: z.boolean().default(true), // BSC: hanya token lahir dari launchpad (four.meme/flap dll.) …

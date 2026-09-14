@@ -153,6 +153,11 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
     logger.info(`Alert ${a.handle} ${a.symbol} diabaikan — handle ada di daftar blokir.`);
     return null;
   }
+  // BLOKIR PER CHAIN (uji.handleBlokirChain, user 14 Sep 2026: picadura di Robinhood) — sama seperti blokir global, hanya chain itu.
+  if (a.chain && (cfg.uji.handleBlokirChain[a.chain] ?? []).some((h) => h.toLowerCase() === a.handle.toLowerCase())) {
+    logger.info(`Alert ${a.handle} ${a.symbol} (${a.chain}) diabaikan — handle diblokir untuk chain ini.`);
+    return null;
+  }
   // Varian FW: bila wallet trader ini sudah kita pantau di chain dan belinya sudah terdeteksi,
   // catat selisih waktunya = berapa detik FW mendahului alert copyfomo (lihat /fomowallet)
   if (a.arah === "beli" && a.chain) {
@@ -466,7 +471,9 @@ async function bukaF4RKembar(token: NonNullable<ReturnType<typeof getTokenById>>
     trailingPct: null, expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: hargaMasuk,
     catatan: [`Uji varian F4R (kembar F4 #${posF4.id}, Runner Engine): ${inti}. TP1 +${f.tp1Pct}% jual ${Math.round(f.tp1Porsi * 100)}%, sisa menurut state runner; SL struktural di bawah swing low (lantai −${f.lantaiKerasPct}%); time stop ${f.timeStopMenit} mnt kecuali RUNNER.`],
   };
-  const pos = await bukaPosisiUji(token, plan, "F4R", undefined, undefined, hargaMasuk);
+  // Harga beli trader ikut disalin dari F4 (14 Sep 2026) — tanpa ini saringan live berbasis harga trader tidak berlaku untuk F4R.
+  const hargaTraderF4 = kvGetJson<{ trader?: number | null } | null>(`harga_sinyal_${posF4.id}`, null)?.trader ?? undefined;
+  const pos = await bukaPosisiUji(token, plan, "F4R", undefined, hargaTraderF4, hargaMasuk);
   if (!pos) return;
   kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: "F4R", timeStopMenit: f.timeStopMenit, minNaikPct: f.minNaikPct, trailingSetelahTp: 99, kembarF4: posF4.id }));
   kvSet(`f4r_kembar_${posF4.id}`, String(pos.id));

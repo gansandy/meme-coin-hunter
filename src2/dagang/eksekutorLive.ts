@@ -694,6 +694,19 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
       { const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: harga sudah terbang +${((hargaQuote / sinyal.sinyal - 1) * 100).toFixed(0)}% dari ${acuan} (${sinyal.sinyal.toPrecision(3)} → ${hargaQuote.toPrecision(3)}, batas +${t.antiKejarPct}%) — tidak dikejar.`; notify(_p); logger.info(_p); }
       return null;
     }
+    // ANTI-KEJAR DARI HARGA TRADER (user 14 Sep 2026, $TWIN: quote 1,55× harga beli picadura lolos karena acuan di atas = harga
+    // pool saat sinyal yang sudah ikut terbang). Posisi kembar F4R lama tanpa harga trader → diambil dari posisi F4 induknya.
+    if (t.antiKejarTraderKali && p.posId && Number.isFinite(hargaQuote) && hargaQuote > 0) {
+      let hTrader = sinyal?.trader ?? null;
+      if (!hTrader) {
+        const induk = kvGetJson<{ kembarF4?: number } | null>(`uji_posisi_${p.posId}`, null)?.kembarF4;
+        if (induk) hTrader = kvGetJson<{ trader?: number | null } | null>(`harga_sinyal_${induk}`, null)?.trader ?? null;
+      }
+      if (hTrader && hTrader > 0 && hargaQuote > hTrader * t.antiKejarTraderKali) {
+        const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: harga quote ${(hargaQuote / hTrader).toFixed(2)}× harga beli trader (${hTrader.toPrecision(3)} → ${hargaQuote.toPrecision(3)}, batas ${t.antiKejarTraderKali}×) — sudah terlambat, tidak dikejar.`;
+        notify(_p); logger.info(_p); return null;
+      }
+    }
     if (keluarUsd !== null && keluarUsd < dasarUsd * (1 - t.maksRugiQuotePct / 100)) {
       { const _p = `⚪ LIVE lewat $${p.symbol ?? "?"}: quote hanya memberi ≈$${keluarUsd.toFixed(2)} untuk $${dasarUsd.toFixed(2)} (rugi ${((1 - keluarUsd / dasarUsd) * 100).toFixed(0)}% > ${t.maksRugiQuotePct}%) — tidak dibeli live.`; notify(_p); logger.info(_p); }
       return null;
