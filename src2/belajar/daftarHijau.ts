@@ -3,6 +3,7 @@
 //   (a) kualitas alert: ≥ hijauMinAlert token ternilai dan ≥ hijauMinHit18 naik ≥ 1,8× dari harga alert dalam 24 jam; atau
 //   (b) hasil exit kita: ≥ hijauMinPaper posisi paper varian live chain itu (F4S Solana, F4R Robinhood) dengan PnL tanpa posisi
 //       terbaik > 0 dan menang ≥ 50 %.
+// Tidak pernah hijau bila ≥ hijauMinPaper posisi paper dengan PnL tanpa terbaik < 0 (terbukti rugi dengan exit kita).
 // Handle di uji.handleBlokir / handleBlokirChain tidak pernah hijau. Hitungan disimpan kv daftar_hijau_<chain> (job 6 jam);
 // config gerbangV2.daftarHijauAwal dipakai bila hitungan belum ada/basi (> 36 jam) atau berisi < 3 handle; Tambah/Buang = override manusia.
 import type Database from "better-sqlite3";
@@ -75,8 +76,12 @@ export function hitungDaftarHijau(chain: string, db: Database.Database = getDb()
     const tanpaTerbaik = o.nPaper ? o.pnl - o.terbaik : null;
     const lewatAlert = o.nNilai >= gv.hijauMinAlert && (hit18 ?? 0) >= gv.hijauMinHit18;
     const lewatPaper = o.nPaper >= gv.hijauMinPaper && (tanpaTerbaik ?? 0) > 0 && o.menang / o.nPaper >= 0.5;
-    const hijau = !blokir.has(h) && (lewatAlert || lewatPaper);
+    // Terbukti rugi dengan exit kita (≥ hijauMinPaper posisi, PnL tanpa terbaik < 0) → tidak hijau walau hit alert bagus
+    // (15 Sep 2026: frankdegods Robinhood hit 57 % dari 107 tapi paper F4R 21 posisi −$55, tanpa terbaik −$70).
+    const rugiTerbukti = o.nPaper >= gv.hijauMinPaper && (tanpaTerbaik ?? 0) < 0;
+    const hijau = !blokir.has(h) && !rugiTerbukti && (lewatAlert || lewatPaper);
     const alasan = blokir.has(h) ? "diblokir" : [
+      ...(rugiTerbukti ? ["RUGI dengan exit kita"] : []),
       `hit ≥1,8× ${hit18 === null ? "-" : Math.round(hit18 * 100) + "%"} dari ${o.nNilai}`,
       `paper ${o.nPaper} posisi $${o.pnl.toFixed(2)}${tanpaTerbaik === null ? "" : ` (tanpa terbaik $${tanpaTerbaik.toFixed(2)})`}`,
     ].join(" · ");
