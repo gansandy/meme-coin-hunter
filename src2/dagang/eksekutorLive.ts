@@ -604,6 +604,21 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
     notify(`❌ LIVE $${p.symbol ?? "?"}: alamat wallet ${p.chain} belum diisi.`);
     return null;
   }
+  // GERBANG LIVE v2 (Profit v1 A3, PM 15 Sep 2026) — daftar merah/hijau, ukuran beli trader, MC, beli lanjutan, likuiditas, skor rug.
+  // Dijalankan PALING AWAL (sebelum gas/saldo/quote): penolakan tercatat walau wallet kosong, dan tidak memakai jatah GMGN dagang.
+  // Ditolak → gerbang_bayangan; posisi paper tetap berjalan sebagai "bayangan".
+  if (t.gerbangV2.aktif && t.gerbangV2.chains.includes(p.chain) && p.posId) {
+    const tolakGv = await alasanGerbangV2(p);
+    if (tolakGv) {
+      try {
+        const posG = getPosition(p.posId);
+        getDb().prepare("INSERT INTO gerbang_bayangan (pada, position_id, chain, token_id, symbol, varian, trader, alasan, skor_rug) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+          .run(Date.now(), p.posId, p.chain, posG?.token_id ?? null, p.symbol, p.varian ?? null, tolakGv.trader, tolakGv.alasan, tolakGv.skor);
+      } catch (err) { logger.warn({ err: String(err) }, "catat gerbang bayangan gagal"); }
+      const _p = `⚪ LIVE lewat ${p.symbol ?? "?"} (${p.chain}, gerbang v2): ${tolakGv.alasan}`; notify(_p); logger.info(_p);
+      return null;
+    }
+  }
   // BOBOT GMGN per detik (tabel paket, 4 Sep 2026): gas-price 1, quote 2, swap 5; paket gratis
   // maksimal 5/detik → gas+quote+swap (8) dalam 1–2 detik = "rate limit exceeded". Beri jeda ≥1 dtk
   // antar langkah agar tiap detik ≤ 5 (Plus: 20/detik, jeda ini tetap aman).
@@ -657,20 +672,6 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
     if (!mcap) mcap = (getDb().prepare("SELECT mcap_usd FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(p.chain, p.address) as { mcap_usd: number | null } | undefined)?.mcap_usd ?? null;
     if (mcap && mcap > t.mcapMaksMasukUsd) {
       const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: mcap $${Math.round(mcap / 1000)}k > batas $${Math.round(t.mcapMaksMasukUsd / 1000)}k — tidak dibeli live.`; notify(_p); logger.info(_p); return null;
-    }
-  }
-  // GERBANG LIVE v2 (Profit v1 A3, PM 15 Sep 2026) — daftar hijau, ukuran beli trader, MC, beli lanjutan, likuiditas, skor rug.
-  // Ditolak → dicatat gerbang_bayangan; posisi paper tetap berjalan sebagai "bayangan".
-  if (t.gerbangV2.aktif && t.gerbangV2.chains.includes(p.chain) && p.posId) {
-    const tolakGv = await alasanGerbangV2(p);
-    if (tolakGv) {
-      try {
-        const posG = getPosition(p.posId);
-        getDb().prepare("INSERT INTO gerbang_bayangan (pada, position_id, chain, token_id, symbol, varian, trader, alasan, skor_rug) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-          .run(Date.now(), p.posId, p.chain, posG?.token_id ?? null, p.symbol, p.varian ?? null, tolakGv.trader, tolakGv.alasan, tolakGv.skor);
-      } catch (err) { logger.warn({ err: String(err) }, "catat gerbang bayangan gagal"); }
-      const _p = `⚪ LIVE lewat ${p.symbol ?? "?"} (${p.chain}, gerbang v2): ${tolakGv.alasan}`; notify(_p); logger.info(_p);
-      return null;
     }
   }
   // SARINGAN TAMBAHAN (7 Sep 2026): $1000000 & $豹拉 masuk saat harga pool sudah 3× harga beli trader (dorongan beli
