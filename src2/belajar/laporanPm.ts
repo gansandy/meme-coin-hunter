@@ -1,0 +1,91 @@
+// LAPORAN PM (Profit v1 A7, PM 15 Sep 2026) — satu halaman untuk memutuskan: apakah live untung, apakah gerbang benar, apakah skor rug
+// berguna, apakah rem aktif. Dikirim otomatis tiap hari pukul laporanPm.jam WIB (job laporan-pm) dan lewat /pm [jam].
+// DB saja; tidak ada panggilan jaringan.
+import { getConfig } from "../config.js";
+import { getDb, kvGet, kvSet } from "../db/database.js";
+import { listOpenLivePositions } from "../db/live.js";
+import { notify } from "../events.js";
+import { logger } from "../util/logger.js";
+import { formatJakarta, jakartaDateKey, jakartaHour } from "../util/time.js";
+import { daftarHijauEfektif } from "./daftarHijau.js";
+import { kalibrasiSkorRug } from "./skorRugToken.js";
+
+const usd = (v: number) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(2)}`;
+
+export function ringkasLaporanPm(jam = 24): string {
+  const db = getDb();
+  const cfg = getConfig();
+  const g = cfg.gmgnTrade;
+  const now = Date.now();
+  const sejak = now - jam * 3600e3;
+  const baris: string[] = [`📋 LAPORAN PM Profit v1 — ${formatJakarta(now)} (${jam} jam terakhir)`];
+
+  // 1. Live per chain
+  baris.push("\n💸 LIVE");
+  for (const chain of ["solana", "robinhood", "bsc"]) {
+    const r = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(pnl_usd), 0) AS pnl, SUM(CASE WHEN pnl_usd > 0 THEN 1 ELSE 0 END) AS menang,
+      COALESCE(SUM(CASE WHEN pnl_usd <= 0 THEN pnl_usd END), 0) AS rugi, SUM(CASE WHEN pnl_usd <= 0 THEN 1 ELSE 0 END) AS nRugi
+      FROM live_positions WHERE chain = ? AND status = 'CLOSED' AND closed_at >= ?`).get(chain, sejak) as { n: number; pnl: number; menang: number | null; rugi: number; nRugi: number | null };
+    const tot = db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(pnl_usd), 0) AS pnl FROM live_positions WHERE chain = ? AND status = 'CLOSED' AND opened_at >= ?").get(chain, g.remSejakMs) as { n: number; pnl: number };
+    const aktif = g.chains.includes(chain as never);
+    if (!aktif && r.n === 0 && tot.n === 0) continue;
+    const jeda = Number(kvGet(`live_jeda_chain_${chain}`) ?? 0);
+    baris.push(`${chain.toUpperCase()} ${aktif ? "🟢" : "⚪ paper"}${jeda > now ? ` ⏸️ rem sampai ${formatJakarta(jeda)}` : ""}: ${r.n} tutup, menang ${r.menang ?? 0}, PnL ${usd(r.pnl)}${r.nRugi ? `, rugi rata-rata ${usd(r.rugi / r.nRugi)}` : ""} · sejak Profit v1: ${tot.n} posisi ${usd(tot.pnl)}`);
+  }
+  const buka = listOpenLivePositions();
+  if (buka.length) baris.push(`Terbuka: ${buka.map((l) => `$${l.symbol ?? "?"} (${l.chain}, sisa ${Math.round(l.sisa_bps / 100)}%)`).join(", ")}`);
+  const alasan = db.prepare(`SELECT (SELECT reason FROM live_trades t WHERE t.live_position_id = lp.id AND t.side = 'SELL' AND t.status = 'SUKSES' AND t.usd > 0 ORDER BY t.id DESC LIMIT 1) AS r,
+    COUNT(*) AS n, COALESCE(SUM(lp.pnl_usd), 0) AS pnl FROM live_positions lp WHERE lp.status = 'CLOSED' AND lp.closed_at >= ? GROUP BY r ORDER BY pnl`).all(sejak) as Array<{ r: string | null; n: number; pnl: number }>;
+  if (alasan.length) baris.push(`Exit: ${alasan.map((a) => `${(a.r ?? "-").replace(/^F4R: /, "").slice(0, 16)} ${a.n}× ${usd(a.pnl)}`).join(" · ")}`);
+  const beli = db.prepare("SELECT chain, COUNT(*) AS n FROM live_trades WHERE side = 'BUY' AND status = 'SUKSES' AND ts >= ? GROUP BY chain").all(sejak) as Array<{ chain: string; n: number }>;
+  baris.push(`Beli live: ${beli.length ? beli.map((b) => `${b.chain} ${b.n}`).join(", ") : "0"}`);
+
+  // 2. Gerbang v2 & bayangan
+  const tolak = db.prepare("SELECT chain, alasan, position_id FROM gerbang_bayangan WHERE pada >= ?").all(sejak) as Array<{ chain: string; alasan: string; position_id: number | null }>;
+  baris.push(`\n🚧 GERBANG v2 (${g.gerbangV2.aktif ? "aktif" : "mati"}): ${tolak.length} beli live ditolak`);
+  if (tolak.length) {
+    const kel = new Map<string, { n: number; pnl8: number; tutup: number }>();
+    const posQ = db.prepare("SELECT status, realized_pnl_usd, invested_usd FROM positions WHERE id = ?");
+    for (const t of tolak) {
+      const jenis = t.alasan.includes("daftar merah") ? "trader merah" : t.alasan.includes("daftar hijau") ? "bukan hijau" : t.alasan.startsWith("ukuran beli") ? "ukuran" : t.alasan.startsWith("MC") ? "MC" : t.alasan.startsWith("beli lanjutan") ? "beli lanjutan" : t.alasan.startsWith("likuiditas") ? "likuiditas" : t.alasan.startsWith("skor rug") ? "skor rug" : "lain";
+      const k = `${t.chain}·${jenis}`;
+      const o = kel.get(k) ?? { n: 0, pnl8: 0, tutup: 0 };
+      o.n++;
+      const p = t.position_id ? (posQ.get(t.position_id) as { status: string; realized_pnl_usd: number; invested_usd: number } | undefined) : undefined;
+      if (p && p.status !== "OPEN" && p.invested_usd > 0) { o.tutup++; o.pnl8 += (p.realized_pnl_usd / p.invested_usd) * 8; }
+      kel.set(k, o);
+    }
+    for (const [k, o] of [...kel].sort((a, b) => b[1].n - a[1].n)) baris.push(`  ${k}: ${o.n}× · bayangan (${o.tutup} tutup, per $8) ${usd(o.pnl8)}`);
+    baris.push("  (bayangan positif = gerbang membuang untung; negatif = gerbang menyelamatkan uang)");
+  }
+
+  // 3. Pembanding paper varian live (per posisi $8)
+  const varQ = db.prepare("SELECT value FROM kv WHERE key = ?");
+  const paper = db.prepare(`SELECT p.id, p.realized_pnl_usd, p.invested_usd, t.chain FROM positions p JOIN tokens t ON t.id = p.token_id
+    WHERE p.status != 'OPEN' AND p.closed_at >= ? AND p.invested_usd > 0 AND t.chain IN ('solana', 'robinhood')`).all(sejak) as Array<{ id: number; realized_pnl_usd: number; invested_usd: number; chain: string }>;
+  for (const [chain, v] of [["solana", "F4S"], ["robinhood", "F4R"]] as const) {
+    const s = paper.filter((p) => p.chain === chain && (varQ.get(`varian_posisi_${p.id}`) as { value: string } | undefined)?.value === v);
+    if (!s.length) continue;
+    const pnl = s.reduce((a, p) => a + (p.realized_pnl_usd / p.invested_usd) * 8, 0);
+    baris.push(`📄 Paper ${v} ${chain}: ${s.length} tutup, menang ${s.filter((p) => p.realized_pnl_usd > 0).length}, per $8 ${usd(pnl)}`);
+  }
+
+  // 4. Skor rug & daftar trader
+  const kal = kalibrasiSkorRug(7, db);
+  baris.push(`\n🧯 Skor rug 7 hari (rug 24 jam): ${kal.map((k) => `${k.rentang} ${k.n ? `${Math.round((k.tingkat ?? 0) * 100)}%/${k.n}` : "-"}`).join(" · ")}`);
+  for (const chain of g.gerbangV2.chains) {
+    const ef = daftarHijauEfektif(chain);
+    const mode = g.gerbangV2.modeDaftarChain[chain] ?? "hijau";
+    baris.push(`👥 ${chain}: mode ${mode} · hijau ${ef.handles.size} · merah ${ef.merah.size}${ef.merah.size ? ` (${[...ef.merah].slice(0, 8).join(", ")})` : ""}`);
+  }
+  return baris.join("\n").slice(0, 3900);
+}
+
+export async function laporanPmTick(): Promise<void> {
+  const c = getConfig().laporanPm;
+  if (!c.aktif) return;
+  const hari = jakartaDateKey();
+  if (jakartaHour() !== c.jam || kvGet("laporan_pm_terakhir") === hari) return;
+  kvSet("laporan_pm_terakhir", hari);
+  try { notify(ringkasLaporanPm(24)); } catch (err) { logger.warn({ err: String(err) }, "laporan PM gagal"); }
+}

@@ -183,6 +183,7 @@ async function main(): Promise<void> {
     // PROFIT v1 (PM 15 Sep 2026): skor rug token baru + label 24 jam; daftar hijau trader per chain untuk gerbang live v2
     registerJob("skor-rug", () => 5 * 60_000, jobAman("./belajar/skorRugToken.js", "skorRugTick", () => getConfig().skorRug.aktif));
     registerJob("daftar-hijau", () => 6 * 3_600_000, jobAman("./belajar/daftarHijau.js", "daftarHijauTick", () => getConfig().gmgnTrade.gerbangV2.aktif), { runImmediately: true });
+    registerJob("laporan-pm", () => 60_000, jobAman("./belajar/laporanPm.js", "laporanPmTick", () => getConfig().laporanPm.aktif));
     registerJob("leakme", () => getConfig().leakMe.intervalDetik * 1000, jobAman("./belajar/leakMe.js", "leakMeTick", () => getConfig().leakMe.aktif));
     registerJob("meta-tema", () => getConfig().metaTema.intervalMenit * 60_000, jobAman("./belajar/metaTema.js", "metaTemaTick", () => getConfig().metaTema.aktif));
     registerJob("kolplus", () => getConfig().kolplus.intervalDetik * 1000, jobAman("./belajar/kolPlus.js", "kolPlusTick", () => getConfig().kolplus.aktif));

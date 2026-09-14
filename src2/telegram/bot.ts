@@ -260,6 +260,12 @@ export async function startBot(): Promise<boolean> {
     try { const { ringkasDaftarHijau } = await import("../belajar/daftarHijau.js"); await ctx.reply(ringkasDaftarHijau().slice(0, 3900)); }
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // Profit v1 A7: /pm [jam] — laporan project manager (live per chain, gerbang & bayangan, paper pembanding, skor rug, daftar trader)
+  bot.command("pm", async (ctx) => {
+    const jam = Math.max(1, Math.min(168, Number(String(ctx.match ?? "").trim()) || 24));
+    try { const { ringkasLaporanPm } = await import("../belajar/laporanPm.js"); await ctx.reply(ringkasLaporanPm(jam)); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("leakme", async (ctx) => {
     const jam = Math.max(1, Math.min(168, Number(String(ctx.match ?? "").trim()) || 24));
     try { const { ringkasLeakMe } = await import("../belajar/leakMe.js"); await ctx.reply(ringkasLeakMe(jam).slice(0, 3900)); }

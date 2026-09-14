@@ -659,8 +659,12 @@ export const ConfigSchema = z.object({
       daftarHijauTambah: z.record(z.string(), z.array(z.string())).default({}),
       daftarHijauBuang: z.record(z.string(), z.array(z.string())).default({ robinhood: ["picadura", "rowdy", "loganlim_x"] }),
       ukuranTraderMinUsd: z.number().min(0).default(450),
-      ukuranTraderMaksUsd: z.number().min(0).default(3000),
-      mcapMaksChainUsd: z.record(z.string(), z.number().min(0)).default({ solana: 500_000, robinhood: 150_000, bsc: 250_000 }),
+      // Replay 15 Sep (84 live RH + 151 paper): ukuran ≤ $3k hanya membantu di Robinhood; di Solana beli besar trader tetap untung.
+      ukuranTraderMaksChainUsd: z.record(z.string(), z.number().min(0)).default({ robinhood: 3000 }),
+      // hijau = hanya trader di daftar hijau; merah = semua trader KECUALI daftar merah (terbukti rugi dengan exit kita / diblokir).
+      // Replay: mode hijau membuang untung (Solana 35/70 posisi $76 vs merah 56/70 $160; RH live merah 14/84 $196 vs hijau 6/84 $88).
+      modeDaftarChain: z.record(z.string(), z.enum(["hijau", "merah"])).default({ solana: "merah", robinhood: "merah" }),
+      mcapMaksChainUsd: z.record(z.string(), z.number().min(0)).default({ solana: 500_000, robinhood: 500_000, bsc: 250_000 }),
       kelipatanBeliLanjutanMaks: z.number().min(1).default(1.5),
       skorRugMaks: z.number().min(0).max(100).default(55),
       liqMinChainUsd: z.record(z.string(), z.number().min(0)).default({ solana: 15_000, robinhood: 10_000, bsc: 10_000 }),
@@ -672,7 +676,7 @@ export const ConfigSchema = z.object({
       aktif: false, chains: ["solana", "robinhood"],
       daftarHijauAwal: { solana: ["binkieee", "rugdalio", "corleonefnf", "resellcalendar", "picadura", "frankdegods", "solswizzle"], robinhood: ["frankdegods", "rugdalio", "corleonefnf", "degentodisciple", "binkieee", "0xavast"] },
       daftarHijauTambah: {}, daftarHijauBuang: { robinhood: ["picadura", "rowdy", "loganlim_x"] },
-      ukuranTraderMinUsd: 450, ukuranTraderMaksUsd: 3000, mcapMaksChainUsd: { solana: 500_000, robinhood: 150_000, bsc: 250_000 },
+      ukuranTraderMinUsd: 450, ukuranTraderMaksChainUsd: { robinhood: 3000 }, modeDaftarChain: { solana: "merah", robinhood: "merah" }, mcapMaksChainUsd: { solana: 500_000, robinhood: 500_000, bsc: 250_000 },
       kelipatanBeliLanjutanMaks: 1.5, skorRugMaks: 55, liqMinChainUsd: { solana: 15_000, robinhood: 10_000, bsc: 10_000 },
       hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
     }),
@@ -760,7 +764,7 @@ export const ConfigSchema = z.object({
       aktif: false, chains: ["solana", "robinhood"],
       daftarHijauAwal: { solana: ["binkieee", "rugdalio", "corleonefnf", "resellcalendar", "picadura", "frankdegods", "solswizzle"], robinhood: ["frankdegods", "rugdalio", "corleonefnf", "degentodisciple", "binkieee", "0xavast"] },
       daftarHijauTambah: {}, daftarHijauBuang: { robinhood: ["picadura", "rowdy", "loganlim_x"] },
-      ukuranTraderMinUsd: 450, ukuranTraderMaksUsd: 3000, mcapMaksChainUsd: { solana: 500_000, robinhood: 150_000, bsc: 250_000 },
+      ukuranTraderMinUsd: 450, ukuranTraderMaksChainUsd: { robinhood: 3000 }, modeDaftarChain: { solana: "merah", robinhood: "merah" }, mcapMaksChainUsd: { solana: 500_000, robinhood: 500_000, bsc: 250_000 },
       kelipatanBeliLanjutanMaks: 1.5, skorRugMaks: 55, liqMinChainUsd: { solana: 15_000, robinhood: 10_000, bsc: 10_000 },
       hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
     },
@@ -1127,6 +1131,11 @@ export const ConfigSchema = z.object({
     maksPerTick: z.number().int().min(100).default(3000),
     tundaMenit: z.number().min(0).default(10),
   }).default({ aktif: true, maksPerTick: 3000, tundaMenit: 10 }),
+  // LAPORAN PM (Profit v1 A7): ringkasan harian live/gerbang/bayangan/skor rug/rem ke chat utama pukul `jam` WIB; juga /pm [jam]
+  laporanPm: z.object({
+    aktif: z.boolean().default(true),
+    jam: z.number().int().min(0).max(23).default(8),
+  }).default({ aktif: true, jam: 8 }),
   thesisKol: z.object({
     aktif: z.boolean().default(true),
     beliKeN: z.number().int().default(3),

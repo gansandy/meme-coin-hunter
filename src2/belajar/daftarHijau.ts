@@ -16,6 +16,8 @@ export interface BarisHijau {
   nAlert: number; nNilai: number; hit18: number | null;
   nPaper: number; menangPaper: number; pnlPaper: number; pnlTanpaTerbaik: number | null;
   hijau: boolean; alasan: string;
+  /** terbukti rugi dengan exit kita (≥ hijauMinPaper posisi paper, PnL tanpa terbaik < 0) — dilarang memicu live di mode merah */
+  merah: boolean;
 }
 
 const VARIAN_PAPER: Record<string, string[]> = { solana: ["F4S", "F4Sb"], robinhood: ["F4R"], bsc: ["F4R", "F4", "F5"] };
@@ -85,7 +87,7 @@ export function hitungDaftarHijau(chain: string, db: Database.Database = getDb()
       `hit ≥1,8× ${hit18 === null ? "-" : Math.round(hit18 * 100) + "%"} dari ${o.nNilai}`,
       `paper ${o.nPaper} posisi $${o.pnl.toFixed(2)}${tanpaTerbaik === null ? "" : ` (tanpa terbaik $${tanpaTerbaik.toFixed(2)})`}`,
     ].join(" · ");
-    hasil.push({ handle: h, chain, nAlert: o.nAlert, nNilai: o.nNilai, hit18, nPaper: o.nPaper, menangPaper: o.menang, pnlPaper: o.pnl, pnlTanpaTerbaik: tanpaTerbaik, hijau, alasan });
+    hasil.push({ handle: h, chain, nAlert: o.nAlert, nNilai: o.nNilai, hit18, nPaper: o.nPaper, menangPaper: o.menang, pnlPaper: o.pnl, pnlTanpaTerbaik: tanpaTerbaik, hijau, alasan, merah: rugiTerbukti });
   }
   return hasil.sort((a, b) => Number(b.hijau) - Number(a.hijau) || (b.pnlTanpaTerbaik ?? -1e9) - (a.pnlTanpaTerbaik ?? -1e9) || (b.hit18 ?? 0) - (a.hit18 ?? 0));
 }
@@ -100,8 +102,9 @@ export async function daftarHijauTick(): Promise<void> {
       const t0 = Date.now();
       const baris = hitungDaftarHijau(chain);
       const handles = baris.filter((b) => b.hijau).map((b) => b.handle);
-      kvSet(`daftar_hijau_${chain}`, JSON.stringify({ pada: Date.now(), handles, baris: baris.slice(0, 60) }));
-      logger.info(`daftar hijau ${chain}: ${handles.length} trader hijau dari ${baris.length} (${Date.now() - t0} ms): ${handles.slice(0, 15).join(", ")}`);
+      const merah = baris.filter((b) => b.merah).map((b) => b.handle);
+      kvSet(`daftar_hijau_${chain}`, JSON.stringify({ pada: Date.now(), handles, merah, baris: [...baris.slice(0, 50), ...baris.filter((b) => b.merah && !baris.slice(0, 50).includes(b))] }));
+      logger.info(`daftar hijau ${chain}: ${handles.length} hijau, ${merah.length} merah dari ${baris.length} (${Date.now() - t0} ms): hijau ${handles.slice(0, 12).join(", ")} | merah ${merah.join(", ")}`);
     }
   } catch (err) {
     logger.warn({ err: String(err) }, "daftar hijau gagal");
@@ -110,24 +113,31 @@ export async function daftarHijauTick(): Promise<void> {
   }
 }
 
-/** Handle yang boleh memicu beli live di chain ini (huruf kecil) + sumbernya. */
-export function daftarHijauEfektif(chain: string): { handles: Set<string>; sumber: string } {
+/**
+ * Handle hijau (boleh memicu live di mode hijau) dan merah (tidak boleh memicu live di mode apa pun) untuk chain ini, huruf kecil.
+ * Merah = terbukti rugi dengan exit kita (hitungan segar ≤ 36 jam) ∪ daftarHijauBuang ∪ blokir global/per chain.
+ */
+export function daftarHijauEfektif(chain: string): { handles: Set<string>; merah: Set<string>; sumber: string } {
   const cfg = getConfig();
   const gv = cfg.gmgnTrade.gerbangV2;
   let dasar: string[] = gv.daftarHijauAwal[chain] ?? [];
+  let merahHitung: string[] = [];
   let sumber = "awal (config)";
   try {
-    const v = JSON.parse(kvGet(`daftar_hijau_${chain}`) ?? "null") as { pada: number; handles: string[] } | null;
+    const v = JSON.parse(kvGet(`daftar_hijau_${chain}`) ?? "null") as { pada: number; handles: string[]; merah?: string[] } | null;
     if (v && Array.isArray(v.handles) && Date.now() - v.pada < 36 * 3600e3) {
       if (v.handles.length >= 3) { dasar = v.handles; sumber = "hitungan data"; }
       else { dasar = [...new Set([...dasar, ...v.handles])]; sumber = "hitungan data (< 3) + awal"; }
+      merahHitung = Array.isArray(v.merah) ? v.merah : [];
     }
   } catch { /* pakai awal */ }
+  const buang = [...(gv.daftarHijauBuang[chain] ?? []), ...cfg.uji.handleBlokir, ...(cfg.uji.handleBlokirChain[chain] ?? [])].map(kecil);
+  const merah = new Set([...merahHitung.map(kecil), ...buang]);
+  for (const h of gv.daftarHijauTambah[chain] ?? []) merah.delete(kecil(h)); // tambah manusia mengalahkan merah hitungan
   const s = new Set(dasar.map(kecil));
   for (const h of gv.daftarHijauTambah[chain] ?? []) s.add(kecil(h));
-  for (const h of gv.daftarHijauBuang[chain] ?? []) s.delete(kecil(h));
-  for (const h of [...cfg.uji.handleBlokir, ...(cfg.uji.handleBlokirChain[chain] ?? [])]) s.delete(kecil(h));
-  return { handles: s, sumber };
+  for (const h of merah) s.delete(h);
+  return { handles: s, merah, sumber };
 }
 
 /** Teks untuk /hijau. */
@@ -136,7 +146,10 @@ export function ringkasDaftarHijau(): string {
   const baris: string[] = [`🟢 Daftar hijau gerbang live v2 (${gv.aktif ? "AKTIF" : "mati"})`];
   for (const chain of gv.chains) {
     const ef = daftarHijauEfektif(chain);
-    baris.push(`\n${chain.toUpperCase()} — ${ef.handles.size} trader, sumber ${ef.sumber}: ${[...ef.handles].join(", ") || "-"}`);
+    const mode = gv.modeDaftarChain[chain] ?? "hijau";
+    baris.push(`\n${chain.toUpperCase()} — mode ${mode === "merah" ? "MERAH (semua trader boleh kecuali merah)" : "HIJAU (hanya trader hijau)"}, sumber ${ef.sumber}`);
+    baris.push(`  🔴 merah (${ef.merah.size}): ${[...ef.merah].join(", ") || "-"}`);
+    baris.push(`  🟢 hijau (${ef.handles.size}): ${[...ef.handles].join(", ") || "-"}`);
     try {
       const v = JSON.parse(kvGet(`daftar_hijau_${chain}`) ?? "null") as { pada: number; baris: BarisHijau[] } | null;
       if (v) for (const b of v.baris.filter((x) => x.hijau || x.nPaper >= 3).slice(0, 12)) baris.push(`  ${b.hijau ? "✅" : "▫️"} ${b.handle}: ${b.alasan}`);

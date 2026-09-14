@@ -557,10 +557,15 @@ async function alasanGerbangV2(p: PermintaanBeli): Promise<{ alasan: string; tra
     .get(p.chain, p.address, pos.opened_at - 15 * 60e3, pos.opened_at + 10_000) as { handle: string; size_usd: number | null; mcap_usd: number | null; harga: number | null; pada: number } | undefined;
   if (!alert) return { alasan: "tidak ada alert beli trader pemicu dalam 15 mnt", trader: null, skor: null };
   const handle = alert.handle.toLowerCase();
-  const hijau = daftarHijauEfektif(p.chain);
-  if (!hijau.handles.has(handle)) return { alasan: `${alert.handle} tidak di daftar hijau ${p.chain} (${hijau.sumber})`, trader: handle, skor: null };
+  const daftar = daftarHijauEfektif(p.chain);
+  const mode = gv.modeDaftarChain[p.chain] ?? "hijau";
+  if (daftar.merah.has(handle)) return { alasan: `${alert.handle} di daftar merah ${p.chain} (terbukti rugi dengan exit kita / diblokir)`, trader: handle, skor: null };
+  if (mode === "hijau" && !daftar.handles.has(handle)) return { alasan: `${alert.handle} tidak di daftar hijau ${p.chain} (${daftar.sumber})`, trader: handle, skor: null };
   const ukuran = alert.size_usd ?? 0;
-  if (ukuran < gv.ukuranTraderMinUsd || ukuran > gv.ukuranTraderMaksUsd) return { alasan: `beli ${alert.handle} $${Math.round(ukuran)} di luar $${gv.ukuranTraderMinUsd}–$${gv.ukuranTraderMaksUsd}`, trader: handle, skor: null };
+  const ukuranMaks = gv.ukuranTraderMaksChainUsd[p.chain];
+  if (ukuran < gv.ukuranTraderMinUsd || (ukuranMaks !== undefined && ukuran > ukuranMaks)) {
+    return { alasan: `ukuran beli ${alert.handle} $${Math.round(ukuran)} di luar batas $${gv.ukuranTraderMinUsd}–${ukuranMaks !== undefined ? "$" + ukuranMaks : "∞"}`, trader: handle, skor: null };
+  }
   const mcapMaks = gv.mcapMaksChainUsd[p.chain];
   if (mcapMaks !== undefined && (alert.mcap_usd ?? 0) > mcapMaks) return { alasan: `MC saat alert $${Math.round((alert.mcap_usd ?? 0) / 1000)}k > $${Math.round(mcapMaks / 1000)}k`, trader: handle, skor: null };
   if (alert.harga && alert.harga > 0) {
