@@ -1136,6 +1136,20 @@ export const ConfigSchema = z.object({
     aktif: z.boolean().default(true),
     jam: z.number().int().min(0).max(23).default(8),
   }).default({ aktif: true, jam: 8 }),
+  // WALLET EMAS + varian paper WE (Profit v1 A6): PnL terealisasi per wallet dari rh_tape/wb_tape; beli pertama wallet emas → posisi paper WE
+  walletEmas: z.object({
+    aktif: z.boolean().default(true),
+    bukaPaper: z.boolean().default(true),
+    chains: z.array(z.string()).default(["robinhood", "solana"]),
+    hari: z.number().int().min(3).default(14),
+    topN: z.number().int().min(1).default(20),
+    minTutup: z.number().int().min(1).default(5),
+    minBeliUsd: z.number().min(0).default(300),
+    maksPosisi: z.number().int().min(1).default(6),
+    mcapMaksUsd: z.number().min(0).default(500_000),
+    liqMinChainUsd: z.record(z.string(), z.number().min(0)).default({ solana: 15_000, robinhood: 10_000 }),
+    skorRugMaks: z.number().min(0).max(100).default(55),
+  }).default({ aktif: true, bukaPaper: true, chains: ["robinhood", "solana"], hari: 14, topN: 20, minTutup: 5, minBeliUsd: 300, maksPosisi: 6, mcapMaksUsd: 500_000, liqMinChainUsd: { solana: 15_000, robinhood: 10_000 }, skorRugMaks: 55 }),
   thesisKol: z.object({
     aktif: z.boolean().default(true),
     beliKeN: z.number().int().default(3),

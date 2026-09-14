@@ -266,6 +266,11 @@ export async function startBot(): Promise<boolean> {
     try { const { ringkasLaporanPm } = await import("../belajar/laporanPm.js"); await ctx.reply(ringkasLaporanPm(jam)); }
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // Profit v1 A6: /walletemas — wallet dengan PnL terealisasi terbaik dari tape + hasil paper varian WE
+  bot.command("walletemas", async (ctx) => {
+    try { const { ringkasWalletEmas } = await import("../belajar/walletEmas.js"); await ctx.reply(ringkasWalletEmas()); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("leakme", async (ctx) => {
     const jam = Math.max(1, Math.min(168, Number(String(ctx.match ?? "").trim()) || 24));
     try { const { ringkasLeakMe } = await import("../belajar/leakMe.js"); await ctx.reply(ringkasLeakMe(jam).slice(0, 3900)); }
