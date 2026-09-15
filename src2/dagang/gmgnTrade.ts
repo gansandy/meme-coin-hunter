@@ -17,9 +17,10 @@ import type { Chain } from "../collectors/types.js";
 
 const HOST = "https://openapi.gmgn.ai";
 const UA = "gmgn-cli/1.6.0 (memehunter-v2)";
-export const CHAIN_GMGN: Record<Chain, string> = { solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" };
-export const DESIMAL_NATIVE: Record<Chain, number> = { solana: 9, bsc: 18, base: 18, robinhood: 18 };
-export const SIMBOL_NATIVE: Record<Chain, string> = { solana: "SOL", bsc: "BNB", base: "ETH", robinhood: "ETH" };
+export const CHAIN_GMGN: Record<Chain, string> = { solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" };
+// Arc: USDC native 18 desimal (eth_getBalance/msg.value); antarmuka ERC-20 USDC 0x3600…0000 memakai 6 desimal — satu saldo, jangan dicampur.
+export const DESIMAL_NATIVE: Record<Chain, number> = { solana: 9, bsc: 18, base: 18, robinhood: 18, arc: 18 };
+export const SIMBOL_NATIVE: Record<Chain, string> = { solana: "SOL", bsc: "BNB", base: "ETH", robinhood: "ETH", arc: "USDC" };
 
 let pemCache: { path: string; pem: string } | null = null;
 
@@ -242,17 +243,18 @@ export function dariUnit(unit: string | number | bigint | undefined | null, desi
   }
 }
 
-const ID_COINGECKO: Record<Chain, string> = { solana: "solana", bsc: "binancecoin", base: "ethereum", robinhood: "ethereum" };
+const ID_COINGECKO: Record<Chain, string> = { solana: "solana", bsc: "binancecoin", base: "ethereum", robinhood: "ethereum", arc: "usd-coin" };
 const WRAPPED: Partial<Record<Chain, string>> = {
   solana: "So11111111111111111111111111111111111111112",
   bsc: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
   base: "0x4200000000000000000000000000000000000006",
 };
-const DEX_CHAIN: Record<Chain, string> = { solana: "solana", bsc: "bsc", base: "base", robinhood: "robinhood" };
+const DEX_CHAIN: Record<Chain, string> = { solana: "solana", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" };
 const hargaCache = new Map<Chain, { pada: number; usd: number }>();
 
 /** Harga USD mata uang chain (ETH/BNB/SOL) — CoinGecko, cadangan DexScreener pair wrapped. */
 export async function hargaNativeUsd(chain: Chain): Promise<number | null> {
+  if (chain === "arc") return 1; // gas Arc = USDC
   const c = hargaCache.get(chain);
   if (c && Date.now() - c.pada < 60_000) return c.usd;
   try {

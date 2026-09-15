@@ -12,7 +12,7 @@ import type { Chain, DiscoveredToken } from "./types.js";
 //  2. Feed web `gmgn.ai/defi/quotation/v1/rank/...` (semi-privat) — cadangan bila
 //     kunci tidak ada / OpenAPI gagal; **403 Cloudflare dari IP datacenter**.
 
-const CHAIN_PATH: Record<Chain, string> = { solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" };
+const CHAIN_PATH: Record<Chain, string> = { solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" };
 
 const HEADERS = {
   "user-agent":

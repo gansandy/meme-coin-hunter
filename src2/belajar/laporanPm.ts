@@ -22,7 +22,7 @@ export function ringkasLaporanPm(jam = 24): string {
 
   // 1. Live per chain
   baris.push("\n💸 LIVE");
-  for (const chain of ["solana", "robinhood", "bsc"]) {
+  for (const chain of ["solana", "robinhood", "arc", "bsc"]) {
     const r = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(pnl_usd), 0) AS pnl, SUM(CASE WHEN pnl_usd > 0 THEN 1 ELSE 0 END) AS menang,
       COALESCE(SUM(CASE WHEN pnl_usd <= 0 THEN pnl_usd END), 0) AS rugi, SUM(CASE WHEN pnl_usd <= 0 THEN 1 ELSE 0 END) AS nRugi
       FROM live_positions WHERE chain = ? AND status = 'CLOSED' AND closed_at >= ?`).get(chain, sejak) as { n: number; pnl: number; menang: number | null; rugi: number; nRugi: number | null };
@@ -62,8 +62,12 @@ export function ringkasLaporanPm(jam = 24): string {
   // 3. Pembanding paper varian live (per posisi $8)
   const varQ = db.prepare("SELECT value FROM kv WHERE key = ?");
   const paper = db.prepare(`SELECT p.id, p.realized_pnl_usd, p.invested_usd, t.chain FROM positions p JOIN tokens t ON t.id = p.token_id
-    WHERE p.status != 'OPEN' AND p.closed_at >= ? AND p.invested_usd > 0 AND t.chain IN ('solana', 'robinhood')`).all(sejak) as Array<{ id: number; realized_pnl_usd: number; invested_usd: number; chain: string }>;
-  for (const [chain, v] of [["solana", "F4S"], ["robinhood", "F4R"]] as const) {
+    WHERE p.status != 'OPEN' AND p.closed_at >= ? AND p.invested_usd > 0 AND t.chain IN ('solana', 'robinhood', 'arc')`).all(sejak) as Array<{ id: number; realized_pnl_usd: number; invested_usd: number; chain: string }>;
+  try {
+    const st = JSON.parse(kvGet("arc_status") ?? "null") as { pada: number; quote: { ok: boolean; pesan: string }; paper: { n: number; menang: number; pnl8: number }; siap: boolean } | null;
+    if (st) baris.push(`🟦 Arc: quote GMGN ${st.quote.ok ? "OK" : `belum (${st.quote.pesan.slice(0, 60)})`} · paper F4A total ${st.paper.n} tutup, menang ${st.paper.menang}, per $8 ${usd(st.paper.pnl8)} · ${st.siap ? "SIAP LIVE" : "belum siap"}`);
+  } catch { /* abaikan */ }
+  for (const [chain, v] of [["solana", "F4S"], ["robinhood", "F4R"], ["arc", "F4A"]] as const) {
     const s = paper.filter((p) => p.chain === chain && (varQ.get(`varian_posisi_${p.id}`) as { value: string } | undefined)?.value === v);
     if (!s.length) continue;
     const pnl = s.reduce((a, p) => a + (p.realized_pnl_usd / p.invested_usd) * 8, 0);

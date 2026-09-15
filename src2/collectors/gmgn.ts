@@ -7,7 +7,7 @@ import type { Chain, HolderReport } from "./types.js";
 // gagal dengan anggun: kalau gagal → HolderReport kosong dengan dataLengkap=false,
 // dan engine memperlakukan "data terbatas" sebagai risiko tambahan, bukan error.
 
-const CHAIN_PATH: Record<Chain, string> = { solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" };
+const CHAIN_PATH: Record<Chain, string> = { solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" };
 
 let gagalBeruntun = 0;
 let nonaktifSampai = 0;

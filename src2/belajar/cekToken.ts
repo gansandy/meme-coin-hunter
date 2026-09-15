@@ -31,7 +31,7 @@ export interface DsPair {
 const usd = (n: number | null | undefined) => (n === null || n === undefined || !Number.isFinite(n) ? "?" : n >= 1000 ? `$${Math.round(n).toLocaleString("en")}` : `$${n.toFixed(2)}`);
 const pct = (x: number | null | undefined) => (x === null || x === undefined || !Number.isFinite(x) ? "?" : `${(x * 100).toFixed(0)}%`);
 const num = (v: unknown): number | null => { const n = Number(v); return Number.isFinite(n) ? n : null; };
-const CHAIN_SAH: Chain[] = ["robinhood", "bsc", "base", "solana"];
+const CHAIN_SAH: Chain[] = ["robinhood", "bsc", "base", "solana", "arc"];
 export const chainSah = (c: string | undefined | null): c is Chain => !!c && (CHAIN_SAH as string[]).includes(c);
 /** Alamat dashboard untuk tautan dari Telegram (server produksi). */
 export const URL_DASHBOARD = "http://162.243.55.229:8787";

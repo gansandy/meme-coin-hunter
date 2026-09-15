@@ -1,6 +1,7 @@
 import { getJson } from "../util/http.js";
 import { logger } from "../util/logger.js";
 import type { Chain, DiscoveredToken } from "./types.js";
+import { fetchTokensGecko } from "./geckoterminal.js";
 
 // DexScreener API publik (tanpa key).
 // - /token-profiles/latest/v1 dan /token-boosts/*/v1: 60 req/menit
@@ -95,6 +96,8 @@ export async function fetchLatestProfiles(chains: Chain[]): Promise<Array<{ chai
 // Detail pair terbaik untuk daftar alamat token (maks 30). Dipakai juga untuk refresh harga posisi.
 export async function fetchPairsForTokens(chain: Chain, addresses: string[], cacheTtlMs = 20_000): Promise<DiscoveredToken[]> {
   if (addresses.length === 0) return [];
+  // Arc belum diindeks DexScreener (15 Sep 2026) → GeckoTerminal; cache minimal 15 dtk agar jatah Gecko (±30/mnt) tidak habis
+  if (chain === "arc") return fetchTokensGecko(chain, addresses, Math.max(cacheTtlMs, 15_000));
   const out: DiscoveredToken[] = [];
   for (let i = 0; i < addresses.length; i += 30) {
     const batch = addresses.slice(i, i + 30);

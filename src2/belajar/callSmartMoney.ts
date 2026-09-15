@@ -39,6 +39,8 @@ export async function catatCallSmartMoney(
   const oleh = opsi.oleh ?? tebakOleh(teks);
   const chainTeks: Chain | null = /robinhood/i.test(teks)
     ? "robinhood"
+    : /⛓\s*chain\s+arc\b|\barc chain\b/i.test(teks)
+      ? "arc"
     : /\bbase\b/i.test(teks)
       ? "base"
       : /\bbsc\b|\bbnb\b|binance/i.test(teks)

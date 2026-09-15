@@ -184,6 +184,7 @@ async function main(): Promise<void> {
     registerJob("skor-rug", () => 5 * 60_000, jobAman("./belajar/skorRugToken.js", "skorRugTick", () => getConfig().skorRug.aktif));
     registerJob("daftar-hijau", () => 6 * 3_600_000, jobAman("./belajar/daftarHijau.js", "daftarHijauTick", () => getConfig().gmgnTrade.gerbangV2.aktif), { runImmediately: true });
     registerJob("laporan-pm", () => 60_000, jobAman("./belajar/laporanPm.js", "laporanPmTick", () => getConfig().laporanPm.aktif));
+    registerJob("arc-siap", () => 30 * 60_000, jobAman("./belajar/arcSiap.js", "arcSiapTick", () => getConfig().arcSiap.aktif), { runImmediately: true });
     registerJob("wallet-emas", () => 6 * 3_600_000, jobAman("./belajar/walletEmas.js", "walletEmasTick", () => getConfig().walletEmas.aktif), { runImmediately: true });
     registerJob("we-tape", () => 60_000, jobAman("./belajar/walletEmas.js", "weTick", () => getConfig().walletEmas.aktif && getConfig().walletEmas.bukaPaper));
     registerJob("leakme", () => getConfig().leakMe.intervalDetik * 1000, jobAman("./belajar/leakMe.js", "leakMeTick", () => getConfig().leakMe.aktif));

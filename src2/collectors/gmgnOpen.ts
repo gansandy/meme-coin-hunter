@@ -10,7 +10,7 @@ import type { Candle, Chain, DiscoveredToken, HolderInfo, HolderReport, Security
 // Ini menggantikan endpoint web semi-privat yang rawan diblokir Cloudflare.
 
 const HOST = "https://openapi.gmgn.ai";
-const CHAIN_PATH: Record<Chain, string> = { solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" };
+const CHAIN_PATH: Record<Chain, string> = { solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" };
 
 function aktif(): string | null {
   const key = getConfig().sumberData.gmgnApiKey;

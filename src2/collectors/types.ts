@@ -1,5 +1,6 @@
 // Tipe umum antar-collector.
-export type Chain = "solana" | "bsc" | "base" | "robinhood";
+// "arc" (Circle L1, gas = USDC, mainnet 16 Sep 2026): harga dari GeckoTerminal (DexScreener belum mengindeks), dagang GMGN.
+export type Chain = "solana" | "bsc" | "base" | "robinhood" | "arc";
 
 export interface DiscoveredToken {
   chain: Chain;

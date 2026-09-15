@@ -44,6 +44,8 @@ const QUOTE: Record<string, Record<string, "native" | "stable">> = {
     "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d": "stable", "0xe9e7cea3dedca5984780bafc599bd69add087d56": "stable", "0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d": "stable",
   },
   base: { "0x4200000000000000000000000000000000000006": "native", "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "stable" },
+  // Arc: USDC ERC-20 (6 desimal) dan native 0x0 (18 desimal) = USDC; usdQuote native → hargaNativeUsd(arc) = 1
+  arc: { "0x3600000000000000000000000000000000000000": "stable" },
 };
 
 /** eth_call: null = kontrak menolak (revert / bukan fungsi ini); MELEMPAR bila semua RPC gagal secara
@@ -83,6 +85,7 @@ const POOL_MANAGER_V4: Record<string, string> = {
   robinhood: "0x8366a39cc670b4001a1121b8f6a443a643e40951", // emitter event Swap V4 di semua struk beli Robinhood
   bsc: "0x28e2ea090877bf75740558f6bfb36a5ffee9e9df",
   base: "0x498581ff718922c3f8e6a244956af099b2652b2b",
+  arc: "0x8366a39cc670b4001a1121b8f6a443a643e40951", // UniswapX playbook Arc (sama dengan Robinhood)
 };
 const cacheDesimal = new Map<string, number>();
 async function desimal(chain: string, alamat: string): Promise<number> {
@@ -105,6 +108,20 @@ async function quoteDexScreener(chain: string, token: string, pairId: string): P
   const kunci = `mikro_quote_${chain}_${token.toLowerCase()}`;
   const c = kvGetJson<{ quote?: string; pair?: string; pada?: number } | null>(kunci, null);
   if (c && c.quote && c.pair === pairId.toLowerCase() && Date.now() - Number(c.pada ?? 0) < CACHE_QUOTE_MS) return c.quote;
+  if (chain === "arc") {
+    // DexScreener belum mengindeks Arc → quote token pool dari GeckoTerminal (sisi yang bukan token kita)
+    try {
+      const res = await fetch(`https://api.geckoterminal.com/api/v2/networks/arc/pools/${pairId}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(6000) });
+      const j = (await res.json()) as { data?: { relationships?: { base_token?: { data?: { id?: string } }; quote_token?: { data?: { id?: string } } } } };
+      const b = j.data?.relationships?.base_token?.data?.id?.replace(/^arc_/, "").toLowerCase();
+      const q = j.data?.relationships?.quote_token?.data?.id?.replace(/^arc_/, "").toLowerCase();
+      const quote = b === token.toLowerCase() ? q : b;
+      if (quote) kvSetJson(kunci, { quote, pair: pairId.toLowerCase(), pada: Date.now() });
+      return quote ?? null;
+    } catch {
+      return null;
+    }
+  }
   try {
     const res = await fetch(`https://api.dexscreener.com/tokens/v1/${chain}/${token}`, { signal: AbortSignal.timeout(4000) });
     const pairs = (await res.json()) as Array<{ pairAddress?: string; quoteToken?: { address?: string } }>;

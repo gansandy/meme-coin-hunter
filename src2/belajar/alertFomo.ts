@@ -62,7 +62,7 @@ export function parseAlertCopyfomo(teksMentah: string): AlertFomo | null {
   const [, , handle, aksi, namaToken, size, sizeU, harga, mcap, mcapU, umur, umurU, pair, chainTeks, jualX, sejakX, ca] = m;
   const bagian = namaToken!.trim().split(" ");
   const chainRaw = chainTeks!.toLowerCase();
-  const chain: Chain | null = chainRaw.includes("robinhood") ? "robinhood" : chainRaw.includes("solana") ? "solana" : chainRaw.includes("base") ? "base" : /bsc|bnb|binance/.test(chainRaw) ? "bsc" : null;
+  const chain: Chain | null = chainRaw.includes("robinhood") ? "robinhood" : chainRaw.includes("solana") ? "solana" : chainRaw.includes("base") ? "base" : /bsc|bnb|binance/.test(chainRaw) ? "bsc" : /^arc\b|\barc chain\b/.test(chainRaw.trim()) ? "arc" : null;
   const umurN = Number(umur);
   const umurMenit = !Number.isFinite(umurN) ? null : umurU === "s" ? umurN / 60 : umurU === "m" ? umurN : umurU === "h" ? umurN * 60 : umurN * 1440;
   return {
@@ -382,6 +382,36 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
             ? { kode: kodeF4S, timeStopMenit: ex.timeStopMenit, minNaikPct: 10, trailingSetelahTp: ex.trailingSetelahTp, lantaiProfitPct: lantaiMoonbagPct() }
             : { kode: kodeF4S, timeStopMenit: 240, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: lantaiMoonbagPct() }));
           notify(`🧪 Uji ${kodeF4S} (Solana, ${sufiksTrader ? "trader baru, " : "ikut "}${a.handle}) ${a.symbol}: posisi paper #${pos.id} ${modal}. Aturan persis F4, paper saja.`);
+        }
+      }
+    }
+  }
+  // VARIAN F4A — ARC, PAPER (rencana Arc 15 Sep 2026): alert beli copyfomo di chain arc, saringan F4 + umur token ≤ arcF4a.umurMaksJam
+  // (statistik Robinhood: 87,8 % profit terjadi ≤ 2 jam umur token) + MC ≤ arcF4a.mcapMaksUsd; exit v2 Robinhood (SL, TP1 jual 50 %,
+  // sisa trailing, time stop). Trader baru → F4Ab. Tidak live sampai job arc-siap memberi tanda dan jalur eksekusi Arc teruji.
+  const ax = u.arcF4a;
+  if (token && u.aktif && u.alertFomoArc && token.chain === "arc" && !alasanTolakF4 && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= ax.mcapMaksUsd && (a.umurMenit ?? Infinity) <= ax.umurMaksJam * 60 && (token.liquidity_usd ?? 0) >= ax.liqMinUsd) {
+    const kodeF4A = `F4A${sufiksTrader}`;
+    const kunci = `uji_${kodeF4A}_${token.id}`;
+    if (kvGet(kunci) === null) {
+      const buka = listOpenPositions().filter((p) => kvGet(`varian_posisi_${p.id}`) === kodeF4A).length;
+      if (buka < u.maksPerVarian && (token.price_usd ?? 0) > 0) {
+        kvSet(kunci, String(Date.now()));
+        const modal = Math.round(hitungUkuranPosisi().usd * 100) / 100;
+        const plan: TradePlan = {
+          capitalUsd: modal,
+          rungs: [{ label: "UJI_F4A", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
+          slPct: ax.slPct, slStrukturalPrice: null,
+          tps: [{ naikPct: ax.tp1Pct, jualPorsi: ax.tp1Porsi }],
+          trailingPct: ax.trailingPct, expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
+          catatan: [`Varian ${kodeF4A} (Arc, paper): ${inti}. SL −${ax.slPct}%, TP1 +${ax.tp1Pct}% jual ${Math.round(ax.tp1Porsi * 100)}%, sisa trailing ${ax.trailingPct}%; time stop ${ax.timeStopMenit} mnt.`],
+        };
+        const pos = await bukaPosisiUji(token, plan, kodeF4A, undefined, a.harga ?? undefined);
+        if (pos) {
+          kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: kodeF4A, timeStopMenit: ax.timeStopMenit, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: 0 }));
+          const teksA = `🟦 ${kodeF4A} (Arc, paper, ikut ${a.handle}) $${a.symbol}: posisi #${pos.id} $${modal}. MC ${usd(a.mcapUsd)}, umur ${a.umurMenit === null ? "?" : Math.round(a.umurMenit) + " mnt"}, liq ${usd(token.liquidity_usd)}.\nCA: ${token.address}`;
+          notify(teksA);
+          if (!sufiksTrader) notifySinyal(teksA);
         }
       }
     }

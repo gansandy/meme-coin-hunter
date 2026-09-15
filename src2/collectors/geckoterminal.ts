@@ -7,7 +7,76 @@ const BASE = "https://api.geckoterminal.com/api/v2";
 
 // Robinhood Chain belum ada di GeckoTerminal â€” semua fungsi di file ini otomatis
 // melewati chain yang tidak terdaftar (return kosong), data lain tetap jalan.
-const NETWORK_MAP: Partial<Record<Chain, string>> = { solana: "solana", bsc: "bsc", base: "base" };
+const NETWORK_MAP: Partial<Record<Chain, string>> = { solana: "solana", bsc: "bsc", base: "base", arc: "arc" };
+
+interface GtTokenMulti {
+  id: string;
+  attributes?: { address?: string; name?: string; symbol?: string; price_usd?: string | null; fdv_usd?: string | null; market_cap_usd?: string | null; total_reserve_in_usd?: string | null; volume_usd?: { h24?: string } };
+  relationships?: { top_pools?: { data?: Array<{ id?: string }> } };
+}
+interface GtPoolMulti extends GtPool {
+  attributes?: GtPool["attributes"] & { transactions?: { h1?: { buys?: number; sells?: number }; h24?: { buys?: number; sells?: number } } };
+}
+
+/**
+ * PENGGANTI DexScreener untuk chain yang belum diindeks DexScreener (Arc, 15 Sep 2026). /networks/<n>/tokens/multi (≤ 30 alamat) +
+ * top_pools: harga, FDV/mcap, volume 24 jam dari token; pair, likuiditas, umur pool, transaksi & volume 1 jam dari pool terlikuid.
+ * Bentuk keluaran sama dengan fetchPairsForTokens (DiscoveredToken) supaya pemantau posisi & pembuka posisi tidak berubah.
+ */
+export async function fetchTokensGecko(chain: Chain, addresses: string[], cacheTtlMs = 20_000): Promise<DiscoveredToken[]> {
+  const net = NETWORK_MAP[chain];
+  if (!net || addresses.length === 0) return [];
+  const out: DiscoveredToken[] = [];
+  for (let i = 0; i < addresses.length; i += 30) {
+    const batch = addresses.slice(i, i + 30).map((a) => a.toLowerCase());
+    try {
+      const data = await getJson<{ data?: GtTokenMulti[]; included?: GtPoolMulti[] }>(
+        `${BASE}/networks/${net}/tokens/multi/${batch.join(",")}?include=top_pools`,
+        { cacheTtlMs },
+      );
+      const pools = new Map<string, GtPoolMulti>();
+      for (const p of data.included ?? []) pools.set(p.id, p);
+      for (const t of data.data ?? []) {
+        const a = t.attributes;
+        if (!a?.address || !a.price_usd) continue;
+        // Utamakan pool tempat token ini BASE (mis. CRCL/USDC, bukan LONG/CRCL tempat CRCL jadi quote); cadangan pool terlikuid mana pun
+        let best: GtPoolMulti | undefined;
+        let bestBase: GtPoolMulti | undefined;
+        const idToken = `${net}_${a.address.toLowerCase()}`;
+        for (const ref of t.relationships?.top_pools?.data ?? []) {
+          const p = ref.id ? pools.get(ref.id) : undefined;
+          if (!p) continue;
+          const lebihLikuid = (x: GtPoolMulti | undefined) => !x || Number(p.attributes?.reserve_in_usd ?? 0) > Number(x.attributes?.reserve_in_usd ?? 0);
+          if (lebihLikuid(best)) best = p;
+          if ((p.relationships?.base_token?.data?.id ?? "").toLowerCase() === idToken && lebihLikuid(bestBase)) bestBase = p;
+        }
+        best = bestBase ?? best;
+        const pa = best?.attributes;
+        out.push({
+          chain,
+          address: a.address,
+          pairAddress: pa?.address,
+          symbol: a.symbol,
+          name: a.name,
+          priceUsd: Number(a.price_usd),
+          mcapUsd: a.market_cap_usd ? Number(a.market_cap_usd) : a.fdv_usd ? Number(a.fdv_usd) : undefined,
+          liquidityUsd: pa?.reserve_in_usd ? Number(pa.reserve_in_usd) : a.total_reserve_in_usd ? Number(a.total_reserve_in_usd) : undefined,
+          vol24hUsd: a.volume_usd?.h24 ? Number(a.volume_usd.h24) : undefined,
+          vol1hUsd: pa?.volume_usd?.h1 ? Number(pa.volume_usd.h1) : undefined,
+          buys1h: pa?.transactions?.h1?.buys,
+          sells1h: pa?.transactions?.h1?.sells,
+          buys24h: pa?.transactions?.h24?.buys,
+          sells24h: pa?.transactions?.h24?.sells,
+          pairCreatedAt: pa?.pool_created_at ? Date.parse(pa.pool_created_at) : undefined,
+          source: "geckoterminal",
+        });
+      }
+    } catch (err) {
+      logger.warn({ err: String(err), chain }, "fetchTokensGecko batch gagal");
+    }
+  }
+  return out;
+}
 
 interface GtPool {
   id: string;
