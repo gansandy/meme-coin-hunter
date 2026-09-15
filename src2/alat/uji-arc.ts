@@ -4,6 +4,7 @@
 import { parseAlertCopyfomo } from "../belajar/alertFomo.js";
 import { DESIMAL_NATIVE, SIMBOL_NATIVE, hargaNativeUsd } from "../dagang/gmgnTrade.js";
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
+import { hitungSkorRug } from "../keputusan/skorRug.js";
 
 let gagal = 0;
 function harap(ok: boolean, pesan: string): void { console.log(`  ${ok ? "OK " : "GAGAL"} ${pesan}`); if (!ok) gagal++; }
@@ -19,6 +20,13 @@ const palsu = parseAlertCopyfomo(alertArc.replace("chain arc", "chain arcadia"))
 harap(palsu?.chain !== "arc", `"arcadia" bukan arc (${palsu?.chain})`);
 harap(DESIMAL_NATIVE.arc === 18 && SIMBOL_NATIVE.arc === "USDC", "native Arc: USDC 18 desimal");
 harap((await hargaNativeUsd("arc")) === 1, "harga native Arc = $1");
+
+// Bonding curve Arc: likuiditas 0/kosong = tidak diketahui → tanpa penalti likuiditas di skor rug; chain lain tetap dihukum
+const dasarRug = { security: null, gmgn: null, mcapUsd: 50_000, vol24hUsd: 30_000, scam: null, segar: null };
+const rugArc = hitungSkorRug({ ...dasarRug, chain: "arc", liquidityUsd: 0 });
+const rugRh = hitungSkorRug({ ...dasarRug, chain: "robinhood", liquidityUsd: 0 });
+harap(!JSON.stringify(rugArc.komponen).includes("likuiditas"), `skor rug Arc liq 0 tanpa penalti likuiditas (skor ${rugArc.skor})`);
+harap(JSON.stringify(rugRh.komponen).includes("likuiditas") && rugRh.skor > rugArc.skor, `skor rug Robinhood liq 0 tetap dihukum (skor ${rugRh.skor})`);
 
 if (process.argv.includes("--jaringan")) {
   const t = await fetchPairsForTokens("arc", ["0x2ba0f44bdfc17fba30eda9cdbecb908ca45b043b"], 0);

@@ -66,7 +66,9 @@ export function hitungSkorRug(x: MasukanSkorRug): HasilSkorRug {
   if (rugRatio !== null && rugRatio >= 0.5) tambah(`rugRatio GMGN ${rugRatio.toFixed(2)}`, 10);
 
   // --- kolam likuiditas
-  const liq = angka(x.segar?.liquidity) ?? x.liquidityUsd;
+  const liqMentah = angka(x.segar?.liquidity) ?? x.liquidityUsd;
+  // Arc: pool bonding curve launchpad dilaporkan likuiditas 0/kosong → tidak diketahui, bukan tanda rug (tanpa penalti likuiditas)
+  const liq = x.chain === "arc" && !((liqMentah ?? 0) > 0) ? null : liqMentah;
   const mcap = angka(x.segar?.mcap) ?? x.mcapUsd;
   if (liq !== null) { if (liq < 5_000) tambah(`likuiditas $${Math.round(liq)}`, 15); }
   if (liq !== null && mcap !== null && mcap > 0) { const r = (liq / mcap) * 100; if (r < 5) tambah(`likuiditas ${r.toFixed(1)}% mcap`, 20); }

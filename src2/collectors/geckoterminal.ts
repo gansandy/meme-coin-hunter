@@ -60,7 +60,9 @@ export async function fetchTokensGecko(chain: Chain, addresses: string[], cacheT
           name: a.name,
           priceUsd: Number(a.price_usd),
           mcapUsd: a.market_cap_usd ? Number(a.market_cap_usd) : a.fdv_usd ? Number(a.fdv_usd) : undefined,
-          liquidityUsd: pa?.reserve_in_usd ? Number(pa.reserve_in_usd) : a.total_reserve_in_usd ? Number(a.total_reserve_in_usd) : undefined,
+          // Pool bonding curve launchpad (hook V4) dilaporkan reserve 0 oleh Gecko → likuiditas TIDAK DIKETAHUI (undefined), bukan 0
+          // (0 membuat saringan likuiditas menolak semua token launchpad, padahal di Robinhood justru token Pons yang lari)
+          liquidityUsd: Number(pa?.reserve_in_usd ?? 0) > 0 ? Number(pa!.reserve_in_usd) : Number(a.total_reserve_in_usd ?? 0) > 0 ? Number(a.total_reserve_in_usd) : undefined,
           vol24hUsd: a.volume_usd?.h24 ? Number(a.volume_usd.h24) : undefined,
           vol1hUsd: pa?.volume_usd?.h1 ? Number(pa.volume_usd.h1) : undefined,
           buys1h: pa?.transactions?.h1?.buys,

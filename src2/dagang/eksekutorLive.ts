@@ -579,7 +579,11 @@ async function alasanGerbangV2(p: PermintaanBeli): Promise<{ alasan: string; tra
   try { info = await fetchTokenInfo(p.chain, p.address, 60_000); } catch { info = null; }
   const liq = Math.max(info?.liquidity ?? 0, token.liquidity_usd ?? 0);
   const liqMin = gv.liqMinChainUsd[p.chain] ?? 0;
-  if (liq < liqMin) return { alasan: `likuiditas $${Math.round(liq)} < $${Math.round(liqMin)}`, trader: handle, skor: null };
+  // Arc: pool bonding curve launchpad tidak melaporkan likuiditas (Gecko reserve 0, GMGN kosong) → volume 24 jam sebagai ganti
+  if (p.chain === "arc" && liq <= 0) {
+    const volMin = getConfig().uji.arcF4a.volMinTanpaLiqUsd;
+    if ((token.vol24h_usd ?? 0) < volMin) return { alasan: `likuiditas tak diketahui (bonding curve) & volume 24 jam $${Math.round(token.vol24h_usd ?? 0)} < $${Math.round(volMin)}`, trader: handle, skor: null };
+  } else if (liq < liqMin) return { alasan: `likuiditas $${Math.round(liq)} < $${Math.round(liqMin)}`, trader: handle, skor: null };
   let sec: Awaited<ReturnType<typeof fetchSecurityOpen>> = null;
   try { sec = await fetchSecurityOpen(p.chain, p.address); } catch { sec = null; }
   const skor = nilaiSkorRugToken(token, { security: sec, info: info ? { top10Pct: info.top10Pct, bundleRatio: info.bundleRatio, devHoldRatio: info.devHoldRatio, liquidity: info.liquidity, mcap: info.mcap } : null }, "live");
@@ -1030,7 +1034,11 @@ function alasanTolakCermin(posId: number, token: TokenRow, varian: string | null
   if (listOpenLivePositions().some((l) => l.token_address.toLowerCase() === token.address.toLowerCase() && l.chain === token.chain)) return null;
   const buruk = keamananBuruk(token);
   if (buruk) return `keamanan: ${buruk}`;
-  if ((token.liquidity_usd ?? 0) < t.likuiditasMinUsd) return `likuiditas $${Math.round(token.liquidity_usd ?? 0)} < $${t.likuiditasMinUsd}`;
+  const liqArcTakDiketahui = token.chain === "arc" && !((token.liquidity_usd ?? 0) > 0); // bonding curve Arc: likuiditas tak dilaporkan
+  if (liqArcTakDiketahui) {
+    const volMin = getConfig().uji.arcF4a.volMinTanpaLiqUsd;
+    if ((token.vol24h_usd ?? 0) < volMin) return `likuiditas tak diketahui (bonding curve) & volume 24 jam $${Math.round(token.vol24h_usd ?? 0)} < $${volMin}`;
+  } else if ((token.liquidity_usd ?? 0) < t.likuiditasMinUsd) return `likuiditas $${Math.round(token.liquidity_usd ?? 0)} < $${t.likuiditasMinUsd}`;
   // Konsisten dengan thesis stop: turnover ≥ 40× likuiditas = "pola sebelum LP ditarik" → jangan
   // masuk (F4 $CRCL 4 Sep 15:01: masuk 49×, thesis stop 9 dtk kemudian, live rugi gas $2,94).
   const turnover = (token.liquidity_usd ?? 0) > 0 ? (token.vol24h_usd ?? 0) / (token.liquidity_usd ?? 1) : 0;

@@ -300,7 +300,7 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
   // trader belum pernah jual token ini, belum terlambat (< 2,5× sejak beli pertama), turnover 24 jam
   // < 40× likuiditas (konsisten dengan thesis stop), likuiditas ≥ $10k.
   const turnoverF4 = token && (token.liquidity_usd ?? 0) > 0 ? (token.vol24h_usd ?? 0) / (token.liquidity_usd ?? 1) : 0;
-  const alasanTolakF4 = !token ? "" : perilaku.distribusi ? (perilaku.scam ?? "trader sudah jual di token ini") : (a.kelipatan ?? 1) >= 2.5 ? `terlambat ${a.kelipatan}× sejak beli pertama` : turnoverF4 >= 40 ? `turnover ${turnoverF4.toFixed(0)}× likuiditas` : (token.liquidity_usd ?? 0) < 10_000 ? `likuiditas $${Math.round(token.liquidity_usd ?? 0)} < $10k` : "";
+  const alasanTolakF4 = !token ? "" : perilaku.distribusi ? (perilaku.scam ?? "trader sudah jual di token ini") : (a.kelipatan ?? 1) >= 2.5 ? `terlambat ${a.kelipatan}× sejak beli pertama` : turnoverF4 >= 40 ? `turnover ${turnoverF4.toFixed(0)}× likuiditas` : (token.liquidity_usd ?? 0) < 10_000 && !(token.chain === "arc" && !((token.liquidity_usd ?? 0) > 0)) ? `likuiditas $${Math.round(token.liquidity_usd ?? 0)} < $10k` : ""; // Arc: bonding curve launchpad → likuiditas tak dilaporkan Gecko, dinilai lewat volume di F4A
   if (token && u.aktif && u.alertFomoTrailing && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= u.alertFomoMcapMaksUsd && (a.umurMenit ?? Infinity) <= u.alertFomoUmurMaksJam * 60 && alasanTolakF4) {
     // KARTU "F4 LEWAT" DIKIRIM ULANG (10 Sep 2026; Hound 8 Sep 20:20 ditolak diam-diam karena kv penanda sudah ada
     // dari alert sebelumnya): kv uji_F4_tolak_<token> = waktu penolakan terakhir; kartu dikirim lagi bila > 6 jam.
@@ -390,7 +390,7 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
   // (statistik Robinhood: 87,8 % profit terjadi ≤ 2 jam umur token) + MC ≤ arcF4a.mcapMaksUsd; exit v2 Robinhood (SL, TP1 jual 50 %,
   // sisa trailing, time stop). Trader baru → F4Ab. Tidak live sampai job arc-siap memberi tanda dan jalur eksekusi Arc teruji.
   const ax = u.arcF4a;
-  if (token && u.aktif && u.alertFomoArc && token.chain === "arc" && !alasanTolakF4 && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= ax.mcapMaksUsd && (a.umurMenit ?? Infinity) <= ax.umurMaksJam * 60 && (token.liquidity_usd ?? 0) >= ax.liqMinUsd) {
+  if (token && u.aktif && u.alertFomoArc && token.chain === "arc" && !alasanTolakF4 && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= ax.mcapMaksUsd && (a.umurMenit ?? Infinity) <= ax.umurMaksJam * 60 && (!((token.liquidity_usd ?? 0) > 0) ? (token.vol24h_usd ?? 0) >= ax.volMinTanpaLiqUsd : (token.liquidity_usd ?? 0) >= ax.liqMinUsd)) {
     const kodeF4A = `F4A${sufiksTrader}`;
     const kunci = `uji_${kodeF4A}_${token.id}`;
     if (kvGet(kunci) === null) {
