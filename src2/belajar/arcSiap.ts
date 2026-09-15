@@ -22,8 +22,9 @@ export function statPaperArc(): { n: number; menang: number; pnl8: number } {
 async function ujiQuoteArc(): Promise<{ ok: boolean; pesan: string; input: string | null }> {
   const w = getConfig().gmgnTrade.walletEvm;
   if (!w) return { ok: false, pesan: "walletEvm kosong", input: null };
-  const t = getDb().prepare("SELECT address FROM tokens WHERE chain = 'arc' AND price_usd > 0 ORDER BY liquidity_usd DESC LIMIT 1").get() as { address: string } | undefined;
-  if (!t) return { ok: false, pesan: "belum ada token Arc di DB", input: null };
+  // Token Arc terlikuid di DB; sebelum ada alert Arc pakai CRCL (volume 24 jam tertinggi di GeckoTerminal Arc, 15 Sep 2026)
+  const t = (getDb().prepare("SELECT address FROM tokens WHERE chain = 'arc' AND price_usd > 0 ORDER BY liquidity_usd DESC LIMIT 1").get() as { address: string } | undefined)
+    ?? { address: "0x2ba0f44bdfc17fba30eda9cdbecb908ca45b043b" };
   // Dua bentuk USDC: ERC-20 6 desimal lebih dulu (disarankan playbook Uniswap), lalu native 0x0 18 desimal
   for (const [input, jumlah] of [[USDC_ARC_ERC20, "1000000"], ["0x0000000000000000000000000000000000000000", "1000000000000000000"]] as const) {
     const r = await permintaanTandaTangan("GET", "/v1/trade/quote", { chain: "arc", from_address: w, input_token: input, output_token: t.address, input_amount: jumlah, slippage: 20 }, null);
