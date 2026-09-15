@@ -74,5 +74,22 @@ Quote GMGN Arc OK + ≥ 15 posisi paper F4A tutup + PnL per $8 > 0 + menang ≥ 
 3. Isi `fomoWallet.rpc.arc` begitu RPC mainnet publik ada; uji `hargaPoolOnChain("arc", …)`.
 4. Uji jalur eksekusi Arc (quote → swap $1) bila quote OK; putuskan live.
 
-Sumber: The Defiant, Yahoo Finance (Pons), AirdropAlert (launchpad war, Arc), CryptoTicker (timeline CASHCAT), KuCoin, CoinDesk, BeInCrypto,
-CoinEdition, UniswapX playbook Arc, docs.arc.io, GeckoTerminal API.
+## Sumber
+- [KuCoin: CASHCAT meme pertama Robinhood Chain $100 jt dalam seminggu](https://www.kucoin.com/news/flash/robinhood-s-new-chain-sees-first-meme-coin-cashcat-surge-to-100m-in-one-week)
+- [CryptoTicker: Robinhood Chain memecoins explained](https://cryptoticker.io/en/robinhood-chain-memecoins-explained/)
+- [CoinDesk: CASHCAT & TVL Robinhood Chain (5 Agu)](https://www.coindesk.com/markets/2026/08/05/cashcat-jumps-120-in-a-week-as-robinhood-chain-tvl-hits-usd774-million)
+- [CoinDesk: aplikasi pembuat memecoin jadi penghasil fee teratas (3 Sep)](https://www.coindesk.com/tech/2026/09/03/a-memecoin-making-app-becomes-crypto-s-top-fee-generators-as-robinhood-chain-activity-explodes)
+- [Yahoo Finance: Pons, meme coin Robinhood Chain](https://finance.yahoo.com/markets/crypto/articles/pons-robinhood-chain-meme-coin-204604745.html)
+- [The Defiant: Pons ambil dua pertiga fee launchpad](https://thedefiant.io/news/blockchains/robinhood-chain-dex-volume-hits-usd1-49-billion-as-pons-takes-two-thirds-of-launchpad-fees)
+- [AirdropAlert: perang launchpad Robinhood](https://airdropalert.com/blogs/robinhood-launchpads/)
+- [KuCoin: meme berpasangan saham Robinhood](https://www.kucoin.com/blog/robinhood-stock-paired-meme-coins)
+- [Decrypt: Robinhood Chain, meme & RWA](https://decrypt.co/376689/morning-minute-robinhood-chain-levels-up-as-memes-and-rwas-soar)
+- [Arc blog: mainnet 16 Sep 2026](https://www.arc.io/blog/arc-mainnet-goes-live-on-september-16-2026)
+- [The Defiant: Circle menargetkan 16 Sep](https://thedefiant.io/converge/blockchains/circle-targets-sept-16-for-arc-public-mainnet-launch)
+- [AirdropAlert: peluncuran mainnet Arc](https://airdropalert.com/blogs/arc-mainnet-launch/)
+- [BeInCrypto: Arc mainnet & trader meme](https://beincrypto.com/circle-arc-mainnet-meme-coin-traders/)
+- [CoinEdition: Arc vs Robinhood Chain](https://coinedition.com/crypto-live-news/arc-vs-robinhood-chain-can-circles-network-capture-meme-momentum/)
+- [UniswapX playbook chain Arc](https://github.com/Uniswap/UniswapX/blob/main/playbook/chains/arc.md)
+- [Docs Arc: connect to Arc](https://docs.arc.io/arc/references/connect-to-arc)
+- [Radian (port Pons V2 untuk Arc)](https://github.com/adrianhihi/radian)
+- GeckoTerminal API `networks/arc` (dicek langsung 15 Sep).
