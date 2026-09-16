@@ -127,12 +127,12 @@ export function hargaDariSqrt(sqrtPriceX96: bigint, usdcSisi: 0 | 1, decUsdc: nu
 // ---------------------------------------------------------------------------------------------------------
 // Peta pool
 // ---------------------------------------------------------------------------------------------------------
-interface PoolRow { id: string; jenis: string; token: string | null; usdc_sisi: number | null; usdc_dec: number | null; token_dec: number | null; simbol: string | null; nama: string | null; supply: number | null; pada_lahir: number | null }
+interface PoolRow { id: string; jenis: string; token: string | null; usdc_sisi: number | null; usdc_dec: number | null; token_dec: number | null; simbol: string | null; nama: string | null; supply: number | null; pada_lahir: number | null; fee_ppm: number | null }
 
 const cachePool = new Map<string, PoolRow | null>();
 function poolDariDb(id: string): PoolRow | null | undefined {
   if (cachePool.has(id)) return cachePool.get(id);
-  const r = getDb().prepare("SELECT id, jenis, token, usdc_sisi, usdc_dec, token_dec, simbol, nama, supply, pada_lahir FROM arc_pool WHERE id = ?").get(id) as PoolRow | undefined;
+  const r = getDb().prepare("SELECT id, jenis, token, usdc_sisi, usdc_dec, token_dec, simbol, nama, supply, pada_lahir, fee_ppm FROM arc_pool WHERE id = ?").get(id) as PoolRow | undefined;
   if (r) cachePool.set(id, r);
   return r;
 }
@@ -170,16 +170,21 @@ function catatInitialize(logs: LogRpc[], waktuBlok: (b: number) => number): numb
 async function kenaliPoolKontrak(alamat: string[], jenis: "v3" | "v2", padaKini: number): Promise<void> {
   const baru = alamat.filter((a) => poolDariDb(a) === undefined);
   if (baru.length === 0) return;
-  const hasil = await callBatch(baru.flatMap((a) => [{ to: a, data: "0x0dfe1681" }, { to: a, data: "0xd21220a7" }]));
+  // token0, token1, fee() (V3; V2 tidak punya fee() → 3000 ppm = 0,3 %)
+  const hasil = await callBatch(baru.flatMap((a) => [{ to: a, data: "0x0dfe1681" }, { to: a, data: "0xd21220a7" }, { to: a, data: "0xddca3f43" }]));
+  const updFee = getDb().prepare("UPDATE arc_pool SET fee_ppm = ? WHERE id = ?");
   for (let i = 0; i < baru.length; i++) {
-    const t0 = hasil[i * 2] ? alamatDari(hasil[i * 2]!) : "";
-    const t1 = hasil[i * 2 + 1] ? alamatDari(hasil[i * 2 + 1]!) : "";
+    const t0 = hasil[i * 3] ? alamatDari(hasil[i * 3]!) : "";
+    const t1 = hasil[i * 3 + 1] ? alamatDari(hasil[i * 3 + 1]!) : "";
     let token: string | null = null, sisi: number | null = null, dec: number | null = null;
     if (t0 && t1) {
       if (adalahUsdc(t0) && !adalahUsdc(t1)) { token = t1; sisi = 0; dec = desimalUsdc(t0); }
       else if (adalahUsdc(t1) && !adalahUsdc(t0)) { token = t0; sisi = 1; dec = desimalUsdc(t1); }
     }
     simpanPool({ id: baru[i]!, jenis, token, usdcSisi: sisi, usdcDec: dec, blokLahir: null, padaLahir: padaKini });
+    const feeHex = hasil[i * 3 + 2];
+    const fee = jenis === "v2" ? 3000 : feeHex ? Number(uint(wordKe(feeHex, 0))) : null;
+    if (fee !== null && Number.isFinite(fee) && fee >= 0 && fee <= 1_000_000) { updFee.run(fee, baru[i]!); cachePool.delete(baru[i]!); }
   }
 }
 
@@ -387,6 +392,7 @@ export async function arcRadarTick(): Promise<void> {
     let tanpaPeta = 0;
     const kunciEmber = (pool: string, blok: number) => `${pool}|${Math.floor(waktuBlok(blok) / EMBER_MS) * EMBER_MS}`;
 
+    const feePool = new Map<string, number>(); // V4: fee LP dibaca dari tiap event Swap (word 5, ppm)
     for (const l of s4) {
       const pool = (l.topics[1] ?? "").toLowerCase();
       const p = poolDariDb(pool);
@@ -394,6 +400,8 @@ export async function arcRadarTick(): Promise<void> {
       if (!p.token || p.usdc_sisi === null || p.usdc_dec === null) continue;
       const a0 = int(wordKe(l.data, 0)), a1 = int(wordKe(l.data, 1));
       const sp = uint(wordKe(l.data, 2));
+      const fee = Number(uint(wordKe(l.data, 5)));
+      if (Number.isFinite(fee) && fee >= 0 && fee <= 1_000_000 && (p.fee_ppm === null || p.fee_ppm !== fee)) feePool.set(pool, fee);
       const usdcAmt = p.usdc_sisi === 0 ? a0 : a1;
       const vol = Math.abs(Number(usdcAmt)) / 10 ** p.usdc_dec;
       // V4: delta dari sisi pemanggil — USDC negatif = pemanggil membayar USDC = BELI token
@@ -427,6 +435,12 @@ export async function arcRadarTick(): Promise<void> {
       tambahSwap(ember, kunciEmber(pool, Number(l.blockNumber)), Number(l.blockNumber), harga, usdc, usdcIn > 0n);
     }
     simpanEmber(ember);
+    if (feePool.size) {
+      const upd = getDb().prepare("UPDATE arc_pool SET fee_ppm = ? WHERE id = ?");
+      const tulis = getDb().transaction(() => { for (const [id, fee] of feePool) upd.run(fee, id); });
+      tulis();
+      for (const id of feePool.keys()) cachePool.delete(id);
+    }
     kvSet(KV_KURSOR, String(top));
     segarkanTokenArc(kini);
 

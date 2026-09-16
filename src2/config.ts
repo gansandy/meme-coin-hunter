@@ -319,7 +319,8 @@ export const ConfigSchema = z.object({
       bsc: z.number().min(0).nullable().default(0.014),
       robinhood: z.number().min(0).nullable().default(0.33),
       base: z.number().min(0).nullable().default(0.02),
-    }).default({ solana: null, bsc: 0.014, robinhood: 0.33, base: 0.02 }),
+      arc: z.number().min(0).nullable().default(0.004), // basefee tetap 20 gwei, swap ≈ $0,004 (docs Arc, 15 Sep 2026)
+    }).default({ solana: null, bsc: 0.014, robinhood: 0.33, base: 0.02, arc: 0.004 }),
   }),
   // LAJUR EARLY CALL — token sangat muda (data belum lengkap) tapi wallet pintar
   // sudah masuk. Risiko tinggi: syarat umur dilepas, chart boleh buta, tapi
@@ -1222,7 +1223,9 @@ export const ConfigSchema = z.object({
     awMinBeliUsd: z.number().min(0).default(300),
     awUmurMaksJam: z.number().min(0).default(24),
     awMcMaksUsd: z.number().min(0).default(1_000_000),
-  }).default({ aktif: true, maksPosisiPerVarian: 6, raUmurMaksJam: 3, raNaik15MaksPct: 400, raMinVol15Usd: 8000, raMcMaksUsd: 2_000_000, awMinBeliUsd: 300, awUmurMaksJam: 24, awMcMaksUsd: 1_000_000 }),
+    feeMaksPct: z.number().min(0).default(3),          // fee LP pool per swap; Arc punya pool 5–92 %
+    wajibFeeDiketahui: z.boolean().default(true),
+  }).default({ aktif: true, maksPosisiPerVarian: 6, raUmurMaksJam: 3, raNaik15MaksPct: 400, raMinVol15Usd: 8000, raMcMaksUsd: 2_000_000, awMinBeliUsd: 300, awUmurMaksJam: 24, awMcMaksUsd: 1_000_000, feeMaksPct: 3, wajibFeeDiketahui: true }),
   // DENYUT PASAR ARC: ringkasan pasar tiap jam + kartu token baru yang ramai (pengganti alert copyfomo yang belum meliput Arc)
   arcPasar: z.object({
     aktif: z.boolean().default(true),

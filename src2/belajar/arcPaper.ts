@@ -8,7 +8,7 @@
 // Exit sama dengan F4A (uji.arcF4a: SL 30, TP1 43 jual 50, sisa trailing 40, time stop 60). Paper saja — live Arc tetap
 // menunggu kartu "ARC SIAP LIVE" (arcSiap.ts) yang kini menghitung F4A + RA + AW.
 import { getConfig } from "../config.js";
-import { kvGet, kvSet } from "../db/database.js";
+import { getDb, kvGet, kvSet } from "../db/database.js";
 import { getTokenByAddress, listOpenPositions, upsertToken } from "../db/repos.js";
 import { bukaPosisiUji } from "../dagang/posisi.js";
 import { hitungUkuranPosisi } from "../dagang/sizing.js";
@@ -29,6 +29,15 @@ export interface SinyalPaperArc {
   alasan: string;            // teks untuk kartu
 }
 
+/** Fee LP pool Arc dalam persen per swap (arc_pool.fee_ppm), null bila belum terbaca. */
+export function feePoolPct(poolId: string | null | undefined): number | null {
+  if (!poolId) return null;
+  try {
+    const r = getDb().prepare("SELECT fee_ppm FROM arc_pool WHERE id = ?").get(poolId.toLowerCase()) as { fee_ppm: number | null } | undefined;
+    return r && r.fee_ppm !== null ? r.fee_ppm / 10_000 : null;
+  } catch { return null; }
+}
+
 const usdTeks = (n: number | null | undefined) => (n === null || n === undefined ? "?" : n >= 1e6 ? `$${(n / 1e6).toFixed(2)}jt` : n >= 1000 ? `$${(n / 1000).toFixed(1)}k` : `$${Math.round(n)}`);
 
 /** Buka posisi paper Arc bila belum ada untuk token & kode ini dan jatah varian belum penuh. */
@@ -41,6 +50,11 @@ export async function bukaPaperArc(s: SinyalPaperArc): Promise<number | null> {
   if (kvGet(kunci) !== null) return null;
   const buka = listOpenPositions().filter((p) => kvGet(`varian_posisi_${p.id}`) === s.kode).length;
   if (buka >= getConfig().arcPaper.maksPosisiPerVarian) { logger.info(`arc-paper: ${s.kode} penuh (${buka}), $${s.symbol ?? "?"} dilewati`); return null; }
+  // FEE POOL (17 Sep 2026, arahan user "test termasuk fee-nya"): pool Arc bisa memungut 5–92 % per swap. Di atas ambang,
+  // kenaikan +43 % TP1 pun tidak menutup biaya pulang-pergi → tidak dibuka.
+  const fee = feePoolPct(s.poolUtama);
+  if (fee !== null && fee > getConfig().arcPaper.feeMaksPct) { logger.info(`arc-paper: ${s.kode} $${s.symbol ?? "?"} dilewati, fee pool ${fee.toFixed(2)}% > ${getConfig().arcPaper.feeMaksPct}%`); return null; }
+  if (fee === null && getConfig().arcPaper.wajibFeeDiketahui) { logger.info(`arc-paper: ${s.kode} $${s.symbol ?? "?"} dilewati, fee pool belum diketahui`); return null; }
   // Pastikan token ada di tabel tokens dengan harga radar (bukan Gecko yang sering 429) supaya pemantau posisi punya harga
   upsertToken({ chain: "arc", address: s.address, symbol: s.symbol, name: s.nama, priceUsd: s.harga, mcapUsd: s.mc, pairAddress: s.poolUtama, vol24hUsd: s.vol60, source: `arc-${s.kode.toLowerCase()}` });
   const token = getTokenByAddress("arc", s.address);

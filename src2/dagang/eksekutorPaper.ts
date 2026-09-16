@@ -11,6 +11,7 @@ import {
 import { addCash } from "./portofolio.js";
 import { biayaTetapPerTxUsd, priceImpactPct, sewaAkunTokenUsd } from "./biaya.js";
 import { logger } from "../util/logger.js";
+import { getDb } from "../db/database.js";
 
 // Simulasi fill yang PESIMIS-REALISTIS: slippage = dasar + price impact,
 // fee DEX + estimasi gas + fee GMGN, supaya hasil paper tidak lebih manis dari nyata.
@@ -23,8 +24,15 @@ export interface FillResult {
   slippagePct: number;
 }
 
-function totalFeePct(): number {
+function totalFeePct(token?: { chain?: string | null; pair_address?: string | null } | null): number {
   const p = getConfig().paper;
+  // ARC (17 Sep 2026, "test termasuk fee-nya"): fee LP pool dibaca dari radar (arc_pool.fee_ppm, 5–92 % ada), bukan 1 % rata
+  if (token?.chain === "arc" && token.pair_address) {
+    try {
+      const r = getDb().prepare("SELECT fee_ppm FROM arc_pool WHERE id = ?").get(token.pair_address.toLowerCase()) as { fee_ppm: number | null } | undefined;
+      if (r && r.fee_ppm !== null) return r.fee_ppm / 10_000 + p.feeGmgnPct;
+    } catch { /* tabel belum ada */ }
+  }
   return p.feeDexPct + p.feeGmgnPct;
 }
 
@@ -60,7 +68,7 @@ export function executeBuy(
   // Biaya: % fee + biaya tetap per transaksi + sewa akun token (hanya Solana) pada pembelian PERTAMA
   const pembelianPertama = position.tokens_qty <= 0;
   const sewa = pembelianPertama ? sewaAkunTokenUsd(chain) : 0;
-  const feeUsd = (usdAmount * totalFeePct()) / 100 + biayaTetapPerTx(chain) + sewa;
+  const feeUsd = (usdAmount * totalFeePct(token)) / 100 + biayaTetapPerTx(chain) + sewa;
   const netUsd = usdAmount - feeUsd;
   if (netUsd <= 0 || fillPrice <= 0) return null;
   const qty = netUsd / fillPrice;
@@ -121,7 +129,7 @@ export function executeSell(
   // Jual habis → akun token ditutup, sewa dikembalikan (kalau saklar aktif)
   const jualHabis = pos.tokens_qty - qty < pos.tokens_qty * 0.001;
   const klaimSewa = jualHabis && cfg.paper.klaimSewaAkun ? sewaAkunTokenUsd(chain) : 0;
-  const feeUsd = (gross * totalFeePct()) / 100 + biayaTetapPerTx(chain) - klaimSewa;
+  const feeUsd = (gross * totalFeePct(token)) / 100 + biayaTetapPerTx(chain) - klaimSewa;
   const netUsd = Math.max(0, gross - feeUsd);
 
   const costBasis = (pos.avg_entry_price ?? 0) * qty;
