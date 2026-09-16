@@ -1163,13 +1163,13 @@ export const ConfigSchema = z.object({
     tokenTeratas: z.number().int().min(1).max(20).default(6),
     blokMundur: z.number().int().min(1000).max(60_000).default(7200), // blok 0,5 dtk → ±60 menit
     minUsdTx: z.number().min(0).default(200),                          // tx di bawah ini tidak dicari pemiliknya (hemat RPC)
-    maksTxResolve: z.number().int().min(10).max(2000).default(250),
+    maksTxResolve: z.number().int().min(10).max(2000).default(150),
     minVol24hTokenUsd: z.number().min(0).default(5000),
-    jedaRpcMs: z.number().int().min(50).max(5000).default(350),
+    jedaRpcMs: z.number().int().min(50).max(5000).default(600),
     minNetBoardUsd: z.number().min(0).default(1000),                   // ambang "wallet bagus" untuk sinyal
     minBeliSinyalUsd: z.number().min(0).default(300),
     kartuTiapTick: z.boolean().default(true),
-  }).default({ aktif: true, tokenTeratas: 6, blokMundur: 7200, minUsdTx: 200, maksTxResolve: 250, minVol24hTokenUsd: 5000, jedaRpcMs: 350, minNetBoardUsd: 1000, minBeliSinyalUsd: 300, kartuTiapTick: true }),
+  }).default({ aktif: true, tokenTeratas: 6, blokMundur: 7200, minUsdTx: 200, maksTxResolve: 150, minVol24hTokenUsd: 5000, jedaRpcMs: 600, minNetBoardUsd: 1000, minBeliSinyalUsd: 300, kartuTiapTick: true }),
   // DENYUT PASAR ARC: ringkasan pasar tiap jam + kartu token baru yang ramai (pengganti alert copyfomo yang belum meliput Arc)
   arcPasar: z.object({
     aktif: z.boolean().default(true),

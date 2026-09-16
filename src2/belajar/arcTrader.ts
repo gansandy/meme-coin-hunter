@@ -51,7 +51,7 @@ async function rpcArc<T>(method: string, params: unknown[], percobaan = 0, utama
     const j = (await r.json()) as { result?: T; error?: { message?: string } };
     if (j.error) {
       const pesan = j.error.message ?? "rpc error";
-      if (/rate limit|timeout|busy/i.test(pesan) && percobaan < 4) { await tidur(1200 * (percobaan + 1)); return rpcArc<T>(method, params, percobaan + 1, utamaSaja); }
+      if (/rate limit|timeout|busy/i.test(pesan) && percobaan < 7) { await tidur(2000 * (percobaan + 1)); return rpcArc<T>(method, params, percobaan + 1, utamaSaja); }
       throw new Error(pesan);
     }
     return j.result as T;
@@ -138,8 +138,11 @@ export async function pindaiTraderArc(): Promise<{
 
   for (const t of tokens) {
     const ca = t.address.toLowerCase();
-    const tOut = await logsArc(ca, [TRANSFER, pad32(PM), null], blokAwal, blokAkhir);   // pool → pembeli
-    const tIn = await logsArc(ca, [TRANSFER, null, pad32(PM)], blokAwal, blokAkhir);    // penjual → pool
+    let tOut: LogRpc[] = [], tIn: LogRpc[] = [];
+    try {
+      tOut = await logsArc(ca, [TRANSFER, pad32(PM), null], blokAwal, blokAkhir);   // pool → pembeli
+      tIn = await logsArc(ca, [TRANSFER, null, pad32(PM)], blokAwal, blokAkhir);    // penjual → pool
+    } catch (err) { logger.warn({ err: String(err), ca }, "arc-trader: log token gagal, token dilewati"); continue; }
     const hash = new Set<string>([...tOut, ...tIn].map((l) => l.transactionHash));
     if (hash.size === 0) continue;
     for (const l of tOut) {
@@ -156,7 +159,8 @@ export async function pindaiTraderArc(): Promise<{
   // Kaki USDC di PoolManager pada rentang yang sama (dua arah) → nilai USD per tx
   for (const arahMasuk of [true, false]) {
     const topics = arahMasuk ? [TRANSFER, null, pad32(PM)] : [TRANSFER, pad32(PM), null];
-    const l = await logsArc(USDC_ERC20, topics, blokAwal, blokAkhir);
+    let l: LogRpc[] = [];
+    try { l = await logsArc(USDC_ERC20, topics, blokAwal, blokAkhir); } catch (err) { logger.warn({ err: String(err) }, "arc-trader: log USDC gagal"); continue; }
     for (const x of l) {
       const e = perTx.get(x.transactionHash);
       if (!e) continue;
@@ -171,9 +175,11 @@ export async function pindaiTraderArc(): Promise<{
   const beliBaru: Array<{ wallet: string; ca: string; symbol: string | null; usd: number }> = [];
   const terpantau = walletTerpantau();
   const cocokTerpantau: Array<{ wallet: string; handle: string; ca: string; symbol: string | null; usd: number; beli: boolean }> = [];
+  let gagalBeruntun = 0;
   for (const [tx, e] of kandidat) {
     let dari: string | null = null;
-    try { dari = (await rpcArc<{ from?: string } | null>("eth_getTransactionByHash", [tx]))?.from?.toLowerCase() ?? null; } catch { dari = null; }
+    try { dari = (await rpcArc<{ from?: string } | null>("eth_getTransactionByHash", [tx]))?.from?.toLowerCase() ?? null; gagalBeruntun = 0; }
+    catch { dari = null; if (++gagalBeruntun >= 5) { logger.warn("arc-trader: RPC menolak beruntun, sisa tx dilewati"); break; } }
     if (!dari) continue;
     const w = wallet.get(dari) ?? { beli: 0, jual: 0, tx: 0, token: new Map<string, { b: number; j: number }>() };
     const pt = w.token.get(e.ca) ?? { b: 0, j: 0 };
