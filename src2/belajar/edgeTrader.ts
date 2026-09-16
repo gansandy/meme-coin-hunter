@@ -12,6 +12,7 @@ import { getConfig } from "../config.js";
 import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import { biayaTetapPerTxUsd } from "../dagang/biaya.js";
 import { notify, notifySinyal } from "../events.js";
+import { statPaperKonservatif } from "./rekonPaper.js";
 import { logger } from "../util/logger.js";
 
 export interface ExitEdge { sl: number; tp1: number; porsi: number; trail: number; ts: number }
@@ -118,6 +119,12 @@ export function teksPapanEdge(chain: string): string {
 // statistik posisi paper varian itu yang sudah tutup per chain. LIVE dinyalakan (varianChain[chain] += varian) bila
 //   posisi tutup ≥ minTutup, PnL bersih > 0, menang ≥ minMenang, dan — khusus PT — mesin edge masih meloloskan ≥ 1 trader.
 // LIVE dimatikan bila 10 posisi paper terakhir bersih negatif (PT juga bila daftar lolos kosong). Semua lewat saveConfig + kartu.
+//
+// 17 Sep 2026 (rekonsiliasi paper, docs/riset/rekon-paper.md): `positions` TERLALU MANIS — 1.934 posisi tertutup
+// mencatat +$6.977 padahal penilaian ulang dengan aturan lib-bt memberi −$3.709 (selisih $10.686: harga masuk paper
+// basi $4.406, posisi tak terverifikasi $2.522, TP terisi di level $1.953, alasan tutup lain $949, SL/trailing $762,
+// fee $94). Karena itu SYARAT NYALA/MATI memakai PnL KONSERVATIF (rekonPaper.statPaperKonservatif); angka paper asli
+// tetap dicetak di kartu sebagai pembanding.
 // ---------------------------------------------------------------------------------------------------------
 export function statPaperVarian(chain: string, varian: string, batas?: number): { n: number; menang: number; pnl: number; inv: number } {
   const rows = getDb().prepare(
@@ -126,7 +133,10 @@ export function statPaperVarian(chain: string, varian: string, batas?: number): 
   ).all(varian, chain) as Array<{ pnl: number; inv: number }>;
   return { n: rows.length, menang: rows.filter((r) => r.pnl > 0).length, pnl: rows.reduce((s, r) => s + r.pnl, 0), inv: rows.reduce((s, r) => s + r.inv, 0) };
 }
-export const statPaperPt = (chain: string, batas?: number) => statPaperVarian(chain, "PT", batas);
+/** Statistik PT yang dipakai GERBANG LIVE: sudah dinilai ulang konservatif (aturan lib-bt), bukan angka paper mentah. */
+export const statPaperPt = (chain: string, batas?: number) => statPaperKonservatif(chain, "PT", batas);
+/** Statistik PT apa adanya dari tabel positions (hanya untuk pelaporan/pembanding). */
+export const statPaperPtMentah = (chain: string, batas?: number) => statPaperVarian(chain, "PT", batas);
 
 /** Chain yang diuji gerbang untuk sebuah varian: PT ikut pt.chains, AP ikut ap.chains. */
 function chainGerbang(varian: string): string[] {
@@ -148,11 +158,15 @@ export async function ptSiapTick(): Promise<void> {
       const liveChain = kini.gmgnTrade.chains.includes(chain as never);
       const varian = kini.gmgnTrade.varianChain[chain] ?? [];
       const liveNyala = varian.includes(kode);
-      const st = statPaperVarian(chain, kode);
-      const akhir = statPaperVarian(chain, kode, 10);
+      // SYARAT memakai PnL KONSERVATIF (penilaian ulang aturan lib-bt); angka paper mentah hanya dilaporkan.
+      const st = statPaperKonservatif(chain, kode);
+      const akhir = statPaperKonservatif(chain, kode, 10);
+      const mentah = statPaperVarian(chain, kode);
       const lolos = statusEdge(chain)?.lolos.length ?? 0;
       const syarat = st.n >= c.minTutup && st.pnl > 0 && st.menang / Math.max(1, st.n) >= c.minMenang && (!butuhTrader || lolos > 0);
-      const ringkas = `paper ${kode} ${chain}: ${st.n} tutup, menang ${st.menang}, PnL ${st.pnl >= 0 ? "+" : ""}$${st.pnl.toFixed(2)} (ROI ${st.inv ? ((st.pnl / st.inv) * 100).toFixed(0) : 0}%), 10 terakhir ${akhir.pnl >= 0 ? "+" : ""}$${akhir.pnl.toFixed(2)}${butuhTrader ? `, trader lolos ${lolos}` : ""}`;
+      const d = (v: number) => (v >= 0 ? "+" : "") + "$" + v.toFixed(2);
+      const ringkas = `paper ${kode} ${chain}: ${st.n} tutup, menang ${st.menang}, PnL konservatif ${d(st.pnl)} (ROI ${st.inv ? ((st.pnl / st.inv) * 100).toFixed(0) : 0}%)` +
+        `, 10 terakhir ${d(akhir.pnl)}, tak terverifikasi ${st.takVerif}/${st.n} · paper mentah ${d(mentah.pnl)} (menang ${mentah.menang})${butuhTrader ? `, trader lolos ${lolos}` : ""}`;
       if (!liveNyala && liveChain && syarat) {
         const baru = { ...kini.gmgnTrade.varianChain, [chain]: [...varian, kode] };
         saveConfig({ ...kini, gmgnTrade: { ...kini.gmgnTrade, varianChain: baru } });
@@ -161,7 +175,7 @@ export async function ptSiapTick(): Promise<void> {
       } else if (liveNyala && (akhir.n >= 10 && akhir.pnl < 0 || (butuhTrader && lolos === 0))) {
         const baru = { ...kini.gmgnTrade.varianChain, [chain]: varian.filter((v) => v !== kode) };
         saveConfig({ ...kini, gmgnTrade: { ...kini.gmgnTrade, varianChain: baru } });
-        const pesan = `🔴 ${kode} LIVE DIMATIKAN di ${chain.toUpperCase()} — ${butuhTrader && lolos === 0 ? "tidak ada trader yang lolos uji" : "10 posisi paper terakhir bersih negatif"}. ${ringkas}. Kembali paper sampai syarat terpenuhi lagi.`;
+        const pesan = `🔴 ${kode} LIVE DIMATIKAN di ${chain.toUpperCase()} — ${butuhTrader && lolos === 0 ? "tidak ada trader yang lolos uji" : "10 posisi paper terakhir negatif pada penilaian konservatif"}. ${ringkas}. Kembali paper sampai syarat terpenuhi lagi.`;
         notify(pesan); notifySinyal(pesan); logger.info(pesan);
       } else {
         logger.info(`pt-siap ${kode} ${chain}: live ${liveNyala ? "NYALA" : "mati"} · ${ringkas} · syarat ${syarat ? "TERPENUHI" : "belum"}`);
