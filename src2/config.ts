@@ -1234,7 +1234,13 @@ export const ConfigSchema = z.object({
     // SL maksimum yang boleh dipilih mesin edge (17 Sep 2026, user: "sekali entry gagal mati kau" — modal $40):
     // rugdalio SL35 vs SL50 hanya beda 10 % total, tapi rugi terburuk per trade −43 % vs −56 % dari posisi
     slMaksPct: z.number().min(10).max(90).default(35),
-  }).default({ aktif: true, chains: ["solana", "robinhood"], hari: 14, modalUji: 40, jedaDetik: 45, minN: 30, intervalJam: 6, maksPosisiChain: 1, slMaksPct: 35 }),
+    // Gerbang paper → live otomatis (user 17 Sep 2026: "coba di paper, kalau yakin baru live"): syarat nyala & mati di edgeTrader.ptSiapTick
+    siapLive: z.object({
+      aktif: z.boolean().default(true),
+      minTutup: z.number().int().min(1).default(8),
+      minMenang: z.number().min(0).max(1).default(0.35),
+    }).default({ aktif: true, minTutup: 8, minMenang: 0.35 }),
+  }).default({ aktif: true, chains: ["solana", "robinhood"], hari: 14, modalUji: 40, jedaDetik: 45, minN: 30, intervalJam: 6, maksPosisiChain: 1, slMaksPct: 35, siapLive: { aktif: true, minTutup: 8, minMenang: 0.35 } }),
   // POSISI PAPER ARC dari sinyal on-chain (Tahap B, 16 Sep 2026): RA = radar runner, AW = wallet terpantau beli; exit = uji.arcF4a
   arcPaper: z.object({
     aktif: z.boolean().default(true),
