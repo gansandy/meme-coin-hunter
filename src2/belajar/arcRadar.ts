@@ -302,7 +302,7 @@ export function statTokenArc(kini = Date.now(), jam = 6): StatTokenArc[] {
   for (const r of rows) {
     const s = out.get(r.token) ?? {
       token: r.token, simbol: r.simbol, nama: r.nama, poolUtama: utama.get(r.token)!, jenis: r.jenis,
-      umurJam: r.pada_lahir ? (kini - r.pada_lahir) / 3600e3 : null, harga: null, mc: null,
+      umurJam: null, harga: null, mc: null,
       vol15: 0, vol60: 0, vol6j: 0, swap15: 0, beli60: 0, jual60: 0, naik15: null, naik60: null, naik6j: null,
     };
     const umurEmber = kini - r.ember;
@@ -310,6 +310,10 @@ export function statTokenArc(kini = Date.now(), jam = 6): StatTokenArc[] {
     if (umurEmber <= 60 * 60e3) { s.vol60 += r.vol_usd; s.beli60 += r.n_beli; s.jual60 += r.n_jual; }
     if (umurEmber <= 15 * 60e3) { s.vol15 += r.vol_usd; s.swap15 += r.n_swap; }
     if (r.pool_id === s.poolUtama) {
+      // Umur = umur POOL UTAMA; tidak diketahui (dipetakan dari struk, belum ketemu Initialize) → null, jangan menebak
+      // dari pool lain yang lebih muda (uji 16 Sep: FAZE umur 8 jam tampil 1,6 jam)
+      s.umurJam = r.pada_lahir ? (kini - r.pada_lahir) / 3600e3 : null;
+      s.jenis = r.jenis;
       const a = hargaAwal.get(r.token) ?? { t15: null, t60: null, t6: null };
       if (r.harga_buka !== null) {
         if (a.t6 === null) a.t6 = r.harga_buka;
@@ -363,16 +367,19 @@ export async function arcRadarTick(): Promise<void> {
     await kenaliPoolKontrak([...new Set(s3.map((l) => l.address.toLowerCase()))], "v3", kini);
     await kenaliPoolKontrak([...new Set(s2.map((l) => l.address.toLowerCase()))], "v2", kini);
     const poolAktif = new Set<string>([...s4.map((l) => (l.topics[1] ?? "").toLowerCase()), ...s3.map((l) => l.address.toLowerCase()), ...s2.map((l) => l.address.toLowerCase())]);
-    await lengkapiToken([...poolAktif]);
 
-    // Pool V4 PANAS yang belum terpetakan (lahir sebelum radar menyala & backfill belum sampai): petakan lewat
-    // GeckoTerminal pools/multi sekali jalan, supaya runner lama seperti FAZE tidak menunggu backfill 48 jam.
-    const hitungTanpaPeta = new Map<string, number>();
+    // Pool V4 PANAS yang belum terpetakan (lahir sebelum radar menyala & backfill belum sampai): petakan dari struk
+    // transaksinya SEBELUM membaca desimal token, supaya harga pool itu sudah terhitung di tick yang sama.
+    const hitungTanpaPeta = new Map<string, { n: number; log: LogRpc }>();
     for (const l of s4) {
       const id = (l.topics[1] ?? "").toLowerCase();
-      if (id && poolDariDb(id) === undefined) hitungTanpaPeta.set(id, (hitungTanpaPeta.get(id) ?? 0) + 1);
+      if (!id || poolDariDb(id) !== undefined) continue;
+      const e = hitungTanpaPeta.get(id);
+      if (e) e.n++; else hitungTanpaPeta.set(id, { n: 1, log: l });
     }
     await petakanPoolPanas(hitungTanpaPeta, kini);
+    cachePool.clear();
+    await lengkapiToken([...poolAktif]);
 
     const ember = new Map<string, Ember>();
     let tanpaPeta = 0;
@@ -440,38 +447,43 @@ export async function arcRadarTick(): Promise<void> {
 }
 
 /**
- * Peta cepat pool V4 panas lewat GeckoTerminal (maks 30 pool per permintaan, paling banyak tiap 2 menit).
- * Sisi USDC ditentukan dari alamat: native 0x0 selalu currency0 (18 desimal); ERC-20 0x3600 (6 desimal) di sisi
- * yang alamatnya lebih kecil. Ini hanya mempercepat; backfill Initialize tetap sumber kebenaran.
+ * Peta cepat pool V4 PANAS dari struk satu transaksi swap-nya (tanpa GeckoTerminal yang sering 429, tanpa menunggu
+ * backfill). Diverifikasi di struk FAZE 16 Sep 2026:
+ *   - token = Transfer yang jumlahnya PERSIS |amount0| atau |amount1| dari event Swap → sisi token diketahui;
+ *   - USDC native tercatat sebagai Transfer dari alamat sistem 0xffff…fffe (18 desimal), bukan kontrak 0x3600;
+ *     USDC ERC-20 (0x3600, 6 desimal) tercatat biasa. Native selalu currency0.
  */
-async function petakanPoolPanas(hitung: Map<string, number>, kini: number): Promise<void> {
-  if (hitung.size === 0) return;
-  if (kini - Number(kvGet("arc_radar_gecko_pada") ?? 0) < 120_000) return;
-  const calon = [...hitung.entries()].filter(([, n]) => n >= 15).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([id]) => id);
-  if (calon.length === 0) return;
-  kvSet("arc_radar_gecko_pada", String(kini));
-  try {
-    const { getJson } = await import("../util/http.js");
-    const d = await getJson<{ data?: Array<{ id: string; attributes?: { pool_created_at?: string }; relationships?: { base_token?: { data?: { id?: string } }; quote_token?: { data?: { id?: string } } } }> }>(
-      `https://api.geckoterminal.com/api/v2/networks/arc/pools/multi/${calon.join(",")}`,
-      { cacheTtlMs: 60_000 },
-    );
-    let n = 0;
-    for (const p of d.data ?? []) {
-      const id = p.id.replace(/^arc_/, "").toLowerCase();
-      const base = (p.relationships?.base_token?.data?.id ?? "").replace(/^arc_/, "").toLowerCase();
-      const quote = (p.relationships?.quote_token?.data?.id ?? "").replace(/^arc_/, "").toLowerCase();
-      let token: string | null = null, usdc = "";
-      if (adalahUsdc(quote) && base && !adalahUsdc(base)) { token = base; usdc = quote; }
-      else if (adalahUsdc(base) && quote && !adalahUsdc(quote)) { token = quote; usdc = base; }
-      if (!token) continue;
-      const sisi = usdc === USDC_NATIVE ? 0 : BigInt(usdc) < BigInt(token) ? 0 : 1;
-      const lahir = p.attributes?.pool_created_at ? Date.parse(p.attributes.pool_created_at) : null;
-      simpanPool({ id, jenis: "v4", token, usdcSisi: sisi, usdcDec: desimalUsdc(usdc), blokLahir: null, padaLahir: lahir });
+const USDC_SISTEM_NATIVE = "0xfffffffffffffffffffffffffffffffffffffffe";
+const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+async function petakanPoolPanas(contoh: Map<string, { n: number; log: LogRpc }>, kini: number): Promise<void> {
+  const calon = [...contoh.entries()].filter(([, v]) => v.n >= 10).sort((a, b) => b[1].n - a[1].n).slice(0, 25);
+  let n = 0;
+  for (const [poolId, v] of calon) {
+    try {
+      const a0 = int(wordKe(v.log.data, 0)), a1 = int(wordKe(v.log.data, 1));
+      const abs0 = a0 < 0n ? -a0 : a0, abs1 = a1 < 0n ? -a1 : a1;
+      const struk = await rpc<{ logs: Array<{ address: string; topics: string[]; data: string }> } | null>("eth_getTransactionReceipt", [v.log.transactionHash]);
+      if (!struk) continue;
+      let token: string | null = null, sisiToken: 0 | 1 | null = null, adaNative = false, adaErc20 = false;
+      for (const x of struk.logs) {
+        if (x.topics[0] !== TRANSFER) continue;
+        const dari = alamatDari(x.topics[1]), ke = alamatDari(x.topics[2]);
+        if (dari !== PM && ke !== PM) continue;
+        const alamat = x.address.toLowerCase();
+        if (alamat === USDC_SISTEM_NATIVE) { adaNative = true; continue; }
+        if (alamat === USDC_ERC20) { adaErc20 = true; continue; }
+        const jumlah = uint(x.data.replace(/^0x/, "").slice(0, 64));
+        if (token === null && jumlah === abs1) { token = alamat; sisiToken = 1; }
+        else if (token === null && jumlah === abs0) { token = alamat; sisiToken = 0; }
+      }
+      if (!token || sisiToken === null || (!adaNative && !adaErc20)) continue;
+      const usdcDec = adaNative ? 18 : 6;
+      simpanPool({ id: poolId, jenis: "v4", token, usdcSisi: sisiToken === 1 ? 0 : 1, usdcDec, blokLahir: null, padaLahir: null });
       n++;
-    }
-    if (n) logger.info(`arc-radar: ${n} pool panas dipetakan lewat GeckoTerminal`);
-  } catch (err) { logger.warn({ err: String(err) }, "arc-radar: peta pool panas Gecko gagal"); }
+    } catch (err) { logger.warn({ err: String(err), poolId }, "arc-radar: peta pool dari struk gagal"); }
+  }
+  if (n) logger.info(`arc-radar: ${n} pool panas dipetakan dari struk transaksi (belum ${Math.max(0, contoh.size - n)} pool sepi)`);
+  void kini;
 }
 
 async function backfillInitialize(top: number, waktuBlok: (b: number) => number): Promise<void> {

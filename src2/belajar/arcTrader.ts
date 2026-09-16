@@ -180,15 +180,20 @@ export async function pindaiTraderArc(opsi?: { blokMundur?: number; minUsdTx?: n
   if (perTx.size === 0) return { token: tokens.length, wallet: 0, tx: 0, blokAwal, blokAkhir, papan: [], beliBaru: [], terpantau: [] };
 
   // Kaki USDC di PoolManager pada rentang yang sama (dua arah) → nilai USD per tx
-  for (const arahMasuk of [true, false]) {
-    const topics = arahMasuk ? [TRANSFER, null, pad32(PM)] : [TRANSFER, pad32(PM), null];
-    let l: LogRpc[] = [];
-    try { l = await logsArc(USDC_ERC20, topics, blokAwal, blokAkhir); } catch (err) { logger.warn({ err: String(err) }, "arc-trader: log USDC gagal"); continue; }
-    for (const x of l) {
-      const e = perTx.get(x.transactionHash);
-      if (!e) continue;
-      e.kakiUsdc++;
-      e.usd += Number(BigInt(x.data)) / 1e6;
+  // Dua bentuk USDC: ERC-20 0x3600 (6 desimal, pool V3/V2) dan USDC NATIVE yang tercatat sebagai Transfer dari alamat
+  // sistem 0xffff…fffe (18 desimal, hampir semua pool V4). Sebelum 16 Sep 2026 malam hanya 0x3600 yang dibaca, jadi
+  // semua pool V4 native (FAZE, INDEX, RADIAN…) bernilai $0 dan tidak pernah masuk pindaian.
+  for (const [kontrak, desimal] of [[USDC_ERC20, 6], ["0xfffffffffffffffffffffffffffffffffffffffe", 18]] as const) {
+    for (const arahMasuk of [true, false]) {
+      const topics = arahMasuk ? [TRANSFER, null, pad32(PM)] : [TRANSFER, pad32(PM), null];
+      let l: LogRpc[] = [];
+      try { l = await logsArc(kontrak, topics, blokAwal, blokAkhir); } catch (err) { logger.warn({ err: String(err), kontrak }, "arc-trader: log USDC gagal"); continue; }
+      for (const x of l) {
+        const e = perTx.get(x.transactionHash);
+        if (!e) continue;
+        e.kakiUsdc++;
+        e.usd += Number(BigInt(x.data)) / 10 ** desimal;
+      }
     }
   }
 
