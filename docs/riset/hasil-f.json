@@ -1,0 +1,2863 @@
+{
+  "info": {
+    "dijalankan": "2026-09-16T18:24:01.913Z",
+    "modal": 40,
+    "minN": 30,
+    "jendelaHarga": {
+      "dari": "2026-09-16T15:50:00.000Z",
+      "sampai": "2026-09-16T17:40:00.000Z",
+      "jam": 1.83
+    },
+    "tengahPecahWaktu": "2026-09-16T16:45:00.000Z",
+    "poolFeeMaks1pct": 773,
+    "emberDipakai": 4875,
+    "emberDibuang": 12,
+    "jendelaTrader": 79,
+    "sinyalF3Dipakai": 240,
+    "sinyalF3DilewatTanpaHarga": 3147,
+    "aturanMasukDiuji": 67,
+    "aturanTanpaTerbaikPositif": 1,
+    "aturanLolos": 0,
+    "aturanNKurang": 23,
+    "kombinasiAturanXExit": 4764,
+    "kombinasiTanpaTerbaikPositif": 1
+  },
+  "kandidat": [
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥5k naik15≥20%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 20 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 87,
+      "menangPct": 35.63218390804598,
+      "total": 95.55025984015772,
+      "tanpaTerbaik": 10.96193333997256,
+      "paruh1": -69.00173130393794,
+      "paruh2": 12.880776443262548,
+      "paruh1n": 34,
+      "paruh2n": 53,
+      "tetangga": [
+        13.397498295876439,
+        -154.57028534666466,
+        -38.16124755421265,
+        116.44746803545988
+      ],
+      "hariTerbesarPct": 100,
+      "dd": -190.5194914563708,
+      "tanpaFee": 282.04300567523535,
+      "median": -6.172058935467064,
+      "alasan": {
+        "SL": 26,
+        "time stop": 25,
+        "trailing": 14,
+        "akhir data": 22
+      },
+      "lolos": false,
+      "kenapa": "paruh 1 ≤ 0; exit tetangga 2/4 positif; satu hari 100 % dari untung",
+      "kombinasiPositif": "1/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥5k naik15≥20%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 20 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 54,
+      "menangPct": 35.18518518518518,
+      "total": 58.55217857742653,
+      "tanpaTerbaik": -26.03614792275863,
+      "paruh1": -128.19211343045936,
+      "paruh2": 67.86116811901834,
+      "paruh1n": 19,
+      "paruh2n": 35,
+      "tetangga": [
+        -19.55631922439836,
+        -76.56543312943998,
+        -41.57291484026963,
+        88.19001165799358
+      ],
+      "hariTerbesarPct": 100,
+      "dd": -168.41815990411473,
+      "tanpaFee": 175.48586991286578,
+      "median": -7.489137249556741,
+      "alasan": {
+        "SL": 19,
+        "time stop": 12,
+        "trailing": 12,
+        "akhir data": 11
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; exit tetangga 1/4 positif; satu hari 100 % dari untung",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥5k naik15≥20% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 20 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 79,
+      "menangPct": 35.44303797468354,
+      "total": 51.50181370259865,
+      "tanpaTerbaik": -33.08651279758651,
+      "paruh1": -32.760707704058106,
+      "paruh2": -67.40869329417635,
+      "paruh1n": 31,
+      "paruh2n": 48,
+      "tetangga": [
+        -20.58027071724137,
+        -199.2757158933349,
+        -58.37677368153314,
+        69.27904501682296
+      ],
+      "hariTerbesarPct": 100,
+      "dd": -190.5194914563708,
+      "tanpaFee": 214.90289461119195,
+      "median": -6.16623915810181,
+      "alasan": {
+        "SL": 25,
+        "trailing": 13,
+        "time stop": 22,
+        "akhir data": 19
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 1/4 positif; satu hari 100 % dari untung",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥5k naik15≥20% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 20 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 51,
+      "menangPct": 35.294117647058826,
+      "total": 26.88577512652666,
+      "tanpaTerbaik": -57.7025513736585,
+      "paruh1": -128.79584582044427,
+      "paruh2": 36.79849705810332,
+      "paruh1n": 18,
+      "paruh2n": 33,
+      "tetangga": [
+        -21.873670059357345,
+        -59.51736173680212,
+        -49.654760170592766,
+        56.523608207093645
+      ],
+      "hariTerbesarPct": 100,
+      "dd": -146.4665130126594,
+      "tanpaFee": 133.4723100286604,
+      "median": -7.489137249556741,
+      "alasan": {
+        "SL": 19,
+        "time stop": 10,
+        "trailing": 11,
+        "akhir data": 11
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; exit tetangga 1/4 positif; satu hari 100 % dari untung",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥5k naik15≥20%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 20 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 76,
+      "menangPct": 34.21052631578947,
+      "total": 2.595033480353365,
+      "tanpaTerbaik": -81.9932930198318,
+      "paruh1": -184.1067808569607,
+      "paruh2": 46.397515312272475,
+      "paruh1n": 29,
+      "paruh2n": 47,
+      "tetangga": [
+        -91.33758714628335,
+        -219.609317066132,
+        -105.26128496056309,
+        32.23286656092034
+      ],
+      "hariTerbesarPct": 100,
+      "dd": -238.25886867215308,
+      "tanpaFee": 155.53921279429795,
+      "median": -6.172058935467064,
+      "alasan": {
+        "SL": 25,
+        "time stop": 21,
+        "trailing": 13,
+        "akhir data": 17
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; exit tetangga 1/4 positif; satu hari 100 % dari untung",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥2k naik15≥20% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 20 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 59,
+      "menangPct": 30.508474576271187,
+      "total": -0.32276259210963687,
+      "tanpaTerbaik": -84.9110890922948,
+      "paruh1": -113.14665754872688,
+      "paruh2": -6.059228932250463,
+      "paruh1n": 20,
+      "paruh2n": 39,
+      "tetangga": [
+        -62.40635008487594,
+        -150.9886787234767,
+        -73.9055077104059,
+        30.374006529366206
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -128.92851111945367,
+      "tanpaFee": 137.0545899087002,
+      "median": -6.747795711432069,
+      "alasan": {
+        "SL": 14,
+        "time stop": 24,
+        "trailing": 11,
+        "akhir data": 10
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 1/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥2k naik15≥20%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 20 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 60,
+      "menangPct": 31.666666666666664,
+      "total": -3.5198859285886286,
+      "tanpaTerbaik": -88.10821242877378,
+      "paruh1": -105.41014009344701,
+      "paruh2": -16.992869724009296,
+      "paruh1n": 20,
+      "paruh2n": 40,
+      "tetangga": [
+        -84.66486709225427,
+        -151.98327743701276,
+        -103.64497934628477,
+        26.11794715197842
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -193.31828562784642,
+      "tanpaFee": 125.57764791686691,
+      "median": -7.489137249556741,
+      "alasan": {
+        "SL": 21,
+        "time stop": 15,
+        "trailing": 12,
+        "akhir data": 12
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 1/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥15k naik15≥20%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 20 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 42,
+      "menangPct": 30.952380952380953,
+      "total": -8.133791351134494,
+      "tanpaTerbaik": -92.72211785131965,
+      "paruh1": -142.75942010374192,
+      "paruh2": 21.828564821004846,
+      "paruh1n": 13,
+      "paruh2n": 29,
+      "tetangga": [
+        -155.47844838426292,
+        -159.68541586815928,
+        -37.50228894645687,
+        22.562977770341398
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -160.99983127227298,
+      "tanpaFee": 97.08013772893477,
+      "median": -7.919930770966005,
+      "alasan": {
+        "SL": 15,
+        "time stop": 12,
+        "trailing": 9,
+        "akhir data": 6
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; exit tetangga 1/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥15k naik15≥20% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 20 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 39,
+      "menangPct": 38.46153846153847,
+      "total": -25.21563988425465,
+      "tanpaTerbaik": -100.15095653443979,
+      "paruh1": -104.2717361269448,
+      "paruh2": -19.260333497336234,
+      "paruh1n": 11,
+      "paruh2n": 28,
+      "tetangga": [
+        -89.10663991274782,
+        -140.7984211462761,
+        -20.3493080551361,
+        -0.47342499274117955
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -113.88848627442925,
+      "tanpaFee": 70.09810435679569,
+      "median": -6.794098126218515,
+      "alasan": {
+        "SL": 14,
+        "trailing": 12,
+        "time stop": 7,
+        "akhir data": 6
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥15k naik15≥20% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 20 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 62,
+      "menangPct": 30.64516129032258,
+      "total": -20.508441254001305,
+      "tanpaTerbaik": -105.09676775418646,
+      "paruh1": -46.381096464936334,
+      "paruh2": -125.79855948989811,
+      "paruh1n": 22,
+      "paruh2n": 40,
+      "tetangga": [
+        -115.92677607303128,
+        -266.0366460967757,
+        -72.23707614621563,
+        -1.672273898868191
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -165.23848502072417,
+      "tanpaFee": 134.35952037606802,
+      "median": -7.8211107080298135,
+      "alasan": {
+        "SL": 19,
+        "trailing": 10,
+        "time stop": 22,
+        "akhir data": 11
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥15k naik15≥35% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 35 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 52,
+      "menangPct": 30.76923076923077,
+      "total": -48.993314642588786,
+      "tanpaTerbaik": -133.58164114277395,
+      "paruh1": -18.4935577326304,
+      "paruh2": -182.17097161079153,
+      "paruh1n": 16,
+      "paruh2n": 36,
+      "tetangga": [
+        -196.4463637959875,
+        -272.58276162043455,
+        -111.74082388907641,
+        -46.219502802010865
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -182.3900457374489,
+      "tanpaFee": 80.29316935835331,
+      "median": -7.6473972149871585,
+      "alasan": {
+        "trailing": 8,
+        "SL": 18,
+        "time stop": 18,
+        "akhir data": 8
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥15k naik15≥20%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 20 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 70,
+      "menangPct": 28.57142857142857,
+      "total": -49.602335292278106,
+      "tanpaTerbaik": -134.19066179246326,
+      "paruh1": -89.00592010744717,
+      "paruh2": -112.26762988566408,
+      "paruh1n": 26,
+      "paruh2n": 44,
+      "tetangga": [
+        -171.34420240289023,
+        -302.8304110592706,
+        -125.8331359506963,
+        -29.249949486907084
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -177.84950024923026,
+      "tanpaFee": 123.79428172983853,
+      "median": -8.026111025502527,
+      "alasan": {
+        "SL": 20,
+        "time stop": 27,
+        "trailing": 11,
+        "akhir data": 12
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥15k naik15≥60%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 60 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 48,
+      "menangPct": 27.083333333333332,
+      "total": -70.45962510082222,
+      "tanpaTerbaik": -155.04795160100738,
+      "paruh1": -43.18729250153724,
+      "paruh2": -178.9435473001181,
+      "paruh1n": 16,
+      "paruh2n": 32,
+      "tetangga": [
+        -198.06066224889045,
+        -255.5074530653979,
+        -131.85411116005977,
+        -66.16959481000634
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -214.51214208286734,
+      "tanpaFee": 47.25263102411105,
+      "median": -7.919930770966005,
+      "alasan": {
+        "trailing": 7,
+        "SL": 18,
+        "time stop": 14,
+        "akhir data": 9
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥15k naik15≥60% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 60 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 44,
+      "menangPct": 27.27272727272727,
+      "total": -71.80135011108686,
+      "tanpaTerbaik": -156.38967661127202,
+      "paruh1": -27.67646857953268,
+      "paruh2": -195.7960962323873,
+      "paruh1n": 15,
+      "paruh2n": 29,
+      "tetangga": [
+        -191.59797946659575,
+        -270.09342479595955,
+        -108.69367040412058,
+        -69.02753827050893
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -185.1212969516094,
+      "tanpaFee": 35.40350705383083,
+      "median": -7.6473972149871585,
+      "alasan": {
+        "trailing": 6,
+        "SL": 17,
+        "time stop": 13,
+        "akhir data": 8
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥15k naik15≥60%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 60 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 32,
+      "menangPct": 28.125,
+      "total": -71.8812527942057,
+      "tanpaTerbaik": -156.46957929439085,
+      "paruh1": -111.59969290327416,
+      "paruh2": -72.12084030619042,
+      "paruh1n": 8,
+      "paruh2n": 24,
+      "tetangga": [
+        -177.9147113107544,
+        -215.91751098610985,
+        -93.35067534380138,
+        -57.24683918728498
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -171.1844200483455,
+      "tanpaFee": 3.7145712965425943,
+      "median": -6.794098126218515,
+      "alasan": {
+        "SL": 12,
+        "time stop": 9,
+        "trailing": 5,
+        "akhir data": 6
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥15k naik15≥35%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 35 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 59,
+      "menangPct": 28.8135593220339,
+      "total": -74.76558935283046,
+      "tanpaTerbaik": -159.35391585301562,
+      "paruh1": -61.11838137514129,
+      "paruh2": -165.3184226785223,
+      "paruh1n": 20,
+      "paruh2n": 39,
+      "tetangga": [
+        -251.86379012584644,
+        -306.0549072548944,
+        -162.01526436552194,
+        -70.47555906201458
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -199.89319760872849,
+      "tanpaFee": 71.1491452128237,
+      "median": -8.266845363593013,
+      "alasan": {
+        "time stop": 22,
+        "trailing": 9,
+        "SL": 19,
+        "akhir data": 9
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥15k naik15≥35%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 35 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 38,
+      "menangPct": 28.947368421052634,
+      "total": -79.09962285004352,
+      "tanpaTerbaik": -163.68794935022868,
+      "paruh1": -130.44684726018744,
+      "paruh2": -60.49205600511491,
+      "paruh1n": 10,
+      "paruh2n": 28,
+      "tetangga": [
+        -220.98952177344205,
+        -246.4021724620302,
+        -119.48699479963923,
+        -64.46520924312281
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -134.9979605807844,
+      "tanpaFee": 12.036398595990377,
+      "median": -7.919930770966005,
+      "alasan": {
+        "time stop": 11,
+        "SL": 14,
+        "trailing": 7,
+        "akhir data": 6
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥5k naik15≥35% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 35 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 67,
+      "menangPct": 31.343283582089555,
+      "total": -83.41387331467178,
+      "tanpaTerbaik": -168.00219981485694,
+      "paruh1": -123.17656252988203,
+      "paruh2": -111.90852548562286,
+      "paruh1n": 25,
+      "paruh2n": 42,
+      "tetangga": [
+        -175.70649137637162,
+        -345.0030908318926,
+        -138.69540718355876,
+        -81.69899751500267
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -209.2523945198828,
+      "tanpaFee": 59.28905664444532,
+      "median": -6.77000381949663,
+      "alasan": {
+        "trailing": 9,
+        "time stop": 18,
+        "SL": 25,
+        "akhir data": 15
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥15k naik15≥60% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 60 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 31,
+      "menangPct": 32.25806451612903,
+      "total": -99.91118063851246,
+      "tanpaTerbaik": -174.8464972886976,
+      "paruh1": -111.59969290327416,
+      "paruh2": -84.8328145245315,
+      "paruh1n": 8,
+      "paruh2n": 23,
+      "tetangga": [
+        -174.29600105508172,
+        -228.34779264844957,
+        -102.94392385512063,
+        -82.30620911599686
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -99.91118063851246,
+      "tanpaFee": -29.372779625033942,
+      "median": -6.794098126218515,
+      "alasan": {
+        "SL": 11,
+        "time stop": 7,
+        "trailing": 7,
+        "akhir data": 6
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/60"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥15k naik15≥35% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 35 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 34,
+      "menangPct": 29.411764705882355,
+      "total": -91.31513955404517,
+      "tanpaTerbaik": -175.90346605423034,
+      "paruh1": -111.59969290327416,
+      "paruh2": -91.5547270660299,
+      "paruh1n": 8,
+      "paruh2n": 26,
+      "tetangga": [
+        -197.34859807059388,
+        -232.1078206110285,
+        -107.20034573743703,
+        -76.6807259471245
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -113.04631368932904,
+      "tanpaFee": -12.031782019887288,
+      "median": -6.794098126218515,
+      "alasan": {
+        "SL": 13,
+        "time stop": 9,
+        "trailing": 6,
+        "akhir data": 6
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥5k naik15≥20% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 20 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 71,
+      "menangPct": 32.3943661971831,
+      "total": -92.5082907757162,
+      "tanpaTerbaik": -177.09661727590137,
+      "paruh1": -184.71051324694565,
+      "paruh2": -48.102076553812104,
+      "paruh1n": 28,
+      "paruh2n": 43,
+      "tetangga": [
+        -157.09185878641202,
+        -265.9981664786638,
+        -176.53168920639405,
+        -62.87045769514921
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -253.45060619952173,
+      "tanpaFee": 41.27758948619984,
+      "median": -6.77000381949663,
+      "alasan": {
+        "SL": 25,
+        "trailing": 12,
+        "time stop": 19,
+        "akhir data": 15
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥5k naik15≥60% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 60 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 57,
+      "menangPct": 29.82456140350877,
+      "total": -92.92907275698698,
+      "tanpaTerbaik": -177.51739925717214,
+      "paruh1": -139.02918781389798,
+      "paruh2": -105.5710996439221,
+      "paruh1n": 23,
+      "paruh2n": 34,
+      "tetangga": [
+        -135.86270167279778,
+        -303.6907504944501,
+        -143.78686872639005,
+        -91.21419695731788
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -175.93163249801202,
+      "tanpaFee": 32.82247446637151,
+      "median": -9.251705632308635,
+      "alasan": {
+        "trailing": 7,
+        "SL": 24,
+        "time stop": 12,
+        "akhir data": 14
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥5k naik15≥60%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 60 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP60/50 tr45 ts60",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 60,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 60
+      },
+      "n": 41,
+      "menangPct": 41.46341463414634,
+      "total": -88.786305477448,
+      "tanpaTerbaik": -181.6624490579343,
+      "paruh1": -136.6135570880249,
+      "paruh2": -62.83807756101093,
+      "paruh1n": 13,
+      "paruh2n": 28,
+      "tetangga": [
+        -88.786305477448,
+        -274.0962821575018,
+        -124.72839824793266,
+        -163.07971895681194
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -134.95975282657085,
+      "tanpaFee": -39.900370192211255,
+      "median": -8.026111025502527,
+      "alasan": {
+        "SL": 17,
+        "trailing": 12,
+        "akhir data": 12
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥5k naik15≥60%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 60 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 61,
+      "menangPct": 29.508196721311474,
+      "total": -99.39175553928166,
+      "tanpaTerbaik": -183.98008203946682,
+      "paruh1": -162.34441952846188,
+      "paruh2": -88.71855071165291,
+      "paruh1n": 24,
+      "paruh2n": 37,
+      "tetangga": [
+        -142.32538445509246,
+        -289.1047787638885,
+        -173.8341096292614,
+        -94.55690285853464
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -199.24686421257593,
+      "tanpaFee": 36.29703971259912,
+      "median": -10.113461707893599,
+      "alasan": {
+        "trailing": 8,
+        "SL": 26,
+        "time stop": 12,
+        "akhir data": 15
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥2k naik15≥20%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 20 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 103,
+      "menangPct": 32.038834951456316,
+      "total": -101.37929121118862,
+      "tanpaTerbaik": -185.96761771137378,
+      "paruh1": -82.45815094053937,
+      "paruh2": -170.5923549714823,
+      "paruh1n": 38,
+      "paruh2n": 65,
+      "tetangga": [
+        -161.92310481396282,
+        -324.70808193127516,
+        -235.09079860555897,
+        -80.48208301588636
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -268.64333546726243,
+      "tanpaFee": 115.71973115024468,
+      "median": -7.489137249556741,
+      "alasan": {
+        "SL": 32,
+        "time stop": 31,
+        "trailing": 14,
+        "akhir data": 26
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥5k naik15≥35%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 35 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 73,
+      "menangPct": 30.136986301369863,
+      "total": -106.90615567657335,
+      "tanpaTerbaik": -191.4944821767585,
+      "paruh1": -163.52139382405284,
+      "paruh2": -95.05597655335364,
+      "paruh1n": 28,
+      "paruh2n": 45,
+      "tetangga": [
+        -209.28775644371905,
+        -383.61796276492083,
+        -185.77224766603706,
+        -102.07130299582636
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -224.26098924723613,
+      "tanpaFee": 49.77749296115582,
+      "median": -8.421765979281925,
+      "alasan": {
+        "time stop": 21,
+        "trailing": 10,
+        "SL": 26,
+        "akhir data": 16
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥50% turun 30-60% hijau vol≥1k",
+      "aturanMasuk": "pool Arc fee≤1 %; 6 ember sebelum i: (maks/min − 1) ≥ 50 %; tutup_i berada 30–60 % di bawah puncak 6 ember itu; tutup_i > buka_i; vol ember i ≥ $1000; masuk pada pembukaan ember i+1",
+      "exit": "SL35 TP60/50 tr30 ts15",
+      "exitObj": {
+        "sl": 35,
+        "tp1": 60,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 48,
+      "menangPct": 31.25,
+      "total": -146.00107717700337,
+      "tanpaTerbaik": -191.58312680669087,
+      "paruh1": -97.96698834959214,
+      "paruh2": -104.45296834391615,
+      "paruh1n": 11,
+      "paruh2n": 37,
+      "tetangga": [
+        -228.0982672423641,
+        -152.77592558149826,
+        -146.16844854733375,
+        -152.234038194957
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -157.06295081319513,
+      "tanpaFee": -35.05525338139867,
+      "median": -3.643521401470572,
+      "alasan": {
+        "trailing": 8,
+        "time stop": 20,
+        "SL": 9,
+        "akhir data": 11
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥5k naik15≥35%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 35 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 51,
+      "menangPct": 29.411764705882355,
+      "total": -113.59038244325187,
+      "tanpaTerbaik": -198.17870894343702,
+      "paruh1": -201.33418521315954,
+      "paruh2": -24.09547764535121,
+      "paruh1n": 16,
+      "paruh2n": 35,
+      "tetangga": [
+        -210.7294957543379,
+        -279.02044357237105,
+        -196.9585910709335,
+        -98.9559688363312
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -175.22465598634693,
+      "tanpaFee": -10.868217381161642,
+      "median": -8.026111025502527,
+      "alasan": {
+        "time stop": 18,
+        "SL": 15,
+        "trailing": 8,
+        "akhir data": 10
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥5k naik15≥60% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 60 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP60/50 tr45 ts60",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 60,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 60
+      },
+      "n": 38,
+      "menangPct": 39.473684210526315,
+      "total": -105.563945585261,
+      "tanpaTerbaik": -198.4400891657473,
+      "paruh1": -136.6135570880249,
+      "paruh2": -79.61571766882392,
+      "paruh1n": 13,
+      "paruh2n": 25,
+      "tetangga": [
+        -105.563945585261,
+        -275.2742760833477,
+        -152.8568079957457,
+        -179.857359064625
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -139.81161829904613,
+      "tanpaFee": -65.73176049948233,
+      "median": -8.026111025502527,
+      "alasan": {
+        "SL": 16,
+        "trailing": 10,
+        "akhir data": 12
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥2k naik15≥60%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 60 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP60/50 tr45 ts60",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 60,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 60
+      },
+      "n": 43,
+      "menangPct": 41.86046511627907,
+      "total": -106.43058222542402,
+      "tanpaTerbaik": -199.30672580591033,
+      "paruh1": -106.62475718455285,
+      "paruh2": -110.47115421245897,
+      "paruh1n": 13,
+      "paruh2n": 30,
+      "tetangga": [
+        -106.43058222542402,
+        -317.9859848009578,
+        -149.6137930850705,
+        -177.16972685533946
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -164.4822893650964,
+      "tanpaFee": -53.45637355565788,
+      "median": -8.026111025502527,
+      "alasan": {
+        "SL": 18,
+        "trailing": 13,
+        "akhir data": 12
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥2k naik15≥60% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 60 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP60/50 tr45 ts60",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 60,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 60
+      },
+      "n": 41,
+      "menangPct": 41.46341463414634,
+      "total": -107.5636595964985,
+      "tanpaTerbaik": -200.4398031769848,
+      "paruh1": -106.62475718455285,
+      "paruh2": -111.60423158353339,
+      "paruh1n": 13,
+      "paruh2n": 28,
+      "tetangga": [
+        -107.5636595964985,
+        -319.1190621720323,
+        -156.42225527614502,
+        -178.30280422641394
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -162.8742432292728,
+      "tanpaFee": -60.049503724449416,
+      "median": -8.026111025502527,
+      "alasan": {
+        "SL": 17,
+        "trailing": 12,
+        "akhir data": 12
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥5k naik15≥35% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 35 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 46,
+      "menangPct": 32.608695652173914,
+      "total": -120.37080070458774,
+      "tanpaTerbaik": -204.9591272047729,
+      "paruh1": -186.6879573518301,
+      "paruh2": -45.52212376801657,
+      "paruh1n": 14,
+      "paruh2n": 32,
+      "tetangga": [
+        -187.0885720514898,
+        -211.38955136482218,
+        -161.10618669212076,
+        -106.79532313857592
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -160.52639425030566,
+      "tanpaFee": -34.84923612312416,
+      "median": -8.026111025502527,
+      "alasan": {
+        "time stop": 9,
+        "SL": 19,
+        "trailing": 7,
+        "akhir data": 11
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥2k naik15≥20% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 20 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 94,
+      "menangPct": 31.914893617021278,
+      "total": -120.85186950641031,
+      "tanpaTerbaik": -205.44019600659547,
+      "paruh1": -46.21712734065952,
+      "paruh2": -226.30595686658395,
+      "paruh1n": 35,
+      "paruh2n": 59,
+      "tetangga": [
+        -171.3250059847433,
+        -366.6600738862785,
+        -210.34396989264542,
+        -103.074638192186
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -319.70394814330507,
+      "tanpaFee": 72.02438589149773,
+      "median": -6.172058935467064,
+      "alasan": {
+        "SL": 30,
+        "trailing": 13,
+        "time stop": 28,
+        "akhir data": 23
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥50% turun 15-40% hijau vol≥5k",
+      "aturanMasuk": "pool Arc fee≤1 %; 6 ember sebelum i: (maks/min − 1) ≥ 50 %; tutup_i berada 15–40 % di bawah puncak 6 ember itu; tutup_i > buka_i; vol ember i ≥ $5000; masuk pada pembukaan ember i+1",
+      "exit": "SL25 TP100/50 tr45 ts15",
+      "exitObj": {
+        "sl": 25,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 15
+      },
+      "n": 30,
+      "menangPct": 20,
+      "total": -163.96927416953463,
+      "tanpaTerbaik": -208.9089581948396,
+      "paruh1": -123.36733100954793,
+      "paruh2": -79.80480712421351,
+      "paruh1n": 8,
+      "paruh2n": 22,
+      "tetangga": [
+        -184.64157551232978,
+        -150.0027956531615,
+        -167.94670016217378,
+        -169.80698831619304
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -215.69860427309575,
+      "tanpaFee": -104.13383845340203,
+      "median": -11.500460848497905,
+      "alasan": {
+        "SL": 18,
+        "time stop": 6,
+        "akhir data": 4,
+        "trailing": 2
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/24"
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥100% turun 30-60% hijau vol≥1k",
+      "aturanMasuk": "pool Arc fee≤1 %; 6 ember sebelum i: (maks/min − 1) ≥ 100 %; tutup_i berada 30–60 % di bawah puncak 6 ember itu; tutup_i > buka_i; vol ember i ≥ $1000; masuk pada pembukaan ember i+1",
+      "exit": "SL35 TP60/50 tr30 ts15",
+      "exitObj": {
+        "sl": 35,
+        "tp1": 60,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 41,
+      "menangPct": 26.82926829268293,
+      "total": -167.5865959539106,
+      "tanpaTerbaik": -213.1686455835981,
+      "paruh1": -98.68977806207666,
+      "paruh2": -125.3156974083389,
+      "paruh1n": 10,
+      "paruh2n": 31,
+      "tetangga": [
+        -235.10940406565237,
+        -174.36144435840555,
+        -173.42935214424102,
+        -169.79883519803332
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -178.42342584072804,
+      "tanpaFee": -75.70897809559098,
+      "median": -6.631491013236527,
+      "alasan": {
+        "trailing": 7,
+        "time stop": 17,
+        "SL": 9,
+        "akhir data": 8
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥50% turun 30-60% vol≥5k",
+      "aturanMasuk": "pool Arc fee≤1 %; 6 ember sebelum i: (maks/min − 1) ≥ 50 %; tutup_i berada 30–60 % di bawah puncak 6 ember itu; vol ember i ≥ $5000; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP60/50 tr30 ts240",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 60,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 240
+      },
+      "n": 41,
+      "menangPct": 43.90243902439025,
+      "total": -169.72703418127077,
+      "tanpaTerbaik": -215.30908381095827,
+      "paruh1": -33.82932408900527,
+      "paruh2": -204.22106615963042,
+      "paruh1n": 13,
+      "paruh2n": 28,
+      "tetangga": [
+        -219.15139804873928,
+        -313.4097545389172,
+        -132.7375635398583,
+        -179.64413120068866
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -209.2936127014677,
+      "tanpaFee": -64.2164038517476,
+      "median": -7.2880094292889765,
+      "alasan": {
+        "trailing": 10,
+        "SL": 13,
+        "akhir data": 18
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥2k naik15≥35% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 35 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 51,
+      "menangPct": 27.450980392156865,
+      "total": -141.5877856337525,
+      "tanpaTerbaik": -226.17611213393766,
+      "paruh1": -175.12105548253945,
+      "paruh2": -78.30601056647194,
+      "paruh1n": 14,
+      "paruh2n": 37,
+      "tetangga": [
+        -219.14256138108243,
+        -295.41605651825773,
+        -207.27145570632206,
+        -126.95337202683179
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -159.77858929117147,
+      "tanpaFee": -40.165262795458155,
+      "median": -7.1168663177503575,
+      "alasan": {
+        "time stop": 20,
+        "SL": 14,
+        "trailing": 7,
+        "akhir data": 10
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥15k naik15≥20%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 20 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 60,
+      "menangPct": 26.666666666666668,
+      "total": -142.24292190743944,
+      "tanpaTerbaik": -226.8312484076246,
+      "paruh1": -217.17805636473707,
+      "paruh2": -65.3691645677439,
+      "paruh1n": 21,
+      "paruh2n": 39,
+      "tetangga": [
+        -262.62190747442355,
+        -322.3363398797175,
+        -192.61853361240367,
+        -111.54615278596357
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -251.36786585261711,
+      "tanpaFee": -0.028448153200976378,
+      "median": -8.026111025502527,
+      "alasan": {
+        "SL": 19,
+        "time stop": 23,
+        "trailing": 10,
+        "akhir data": 8
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥2k naik15≥20%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 20 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 87,
+      "menangPct": 31.03448275862069,
+      "total": -146.1025183707137,
+      "tanpaTerbaik": -230.69084487089887,
+      "paruh1": -177.87361010760208,
+      "paruh2": -108.5332072881532,
+      "paruh1n": 31,
+      "paruh2n": 56,
+      "tetangga": [
+        -195.345578025658,
+        -352.1481484180468,
+        -253.9588368116302,
+        -116.46468529014678
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -297.1551565540798,
+      "tanpaFee": 27.309538415909728,
+      "median": -8.026111025502527,
+      "alasan": {
+        "SL": 29,
+        "time stop": 26,
+        "trailing": 13,
+        "akhir data": 19
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥100% turun 30-60% vol≥5k",
+      "aturanMasuk": "pool Arc fee≤1 %; 6 ember sebelum i: (maks/min − 1) ≥ 100 %; tutup_i berada 30–60 % di bawah puncak 6 ember itu; vol ember i ≥ $5000; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP60/50 tr30 ts60",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 60,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 60
+      },
+      "n": 36,
+      "menangPct": 44.44444444444444,
+      "total": -185.49646712328172,
+      "tanpaTerbaik": -231.07851675296922,
+      "paruh1": -68.31040669886814,
+      "paruh2": -175.66238356120516,
+      "paruh1n": 11,
+      "paruh2n": 25,
+      "tetangga": [
+        -185.49646712328172,
+        -316.35699871798016,
+        -160.05676093586095,
+        -195.41356414269973
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -205.6661220232297,
+      "tanpaFee": -92.22040436527635,
+      "median": -4.4877467406324385,
+      "alasan": {
+        "trailing": 10,
+        "SL": 13,
+        "akhir data": 13
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥15k naik15≥20% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 20 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 56,
+      "menangPct": 26.785714285714285,
+      "total": -154.45843861144107,
+      "tanpaTerbaik": -239.04676511162623,
+      "paruh1": -198.3309020078238,
+      "paruh2": -96.43183562865886,
+      "paruh1n": 19,
+      "paruh2n": 37,
+      "tetangga": [
+        -238.98098377157535,
+        -308.0419880287158,
+        -180.3318845502015,
+        -123.76166948996526
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -240.94247747498576,
+      "tanpaFee": -24.096628769078567,
+      "median": -7.919930770966005,
+      "alasan": {
+        "SL": 18,
+        "trailing": 9,
+        "time stop": 21,
+        "akhir data": 8
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥100% turun 15-40% hijau vol≥1k",
+      "aturanMasuk": "pool Arc fee≤1 %; 6 ember sebelum i: (maks/min − 1) ≥ 100 %; tutup_i berada 15–40 % di bawah puncak 6 ember itu; tutup_i > buka_i; vol ember i ≥ $1000; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 34,
+      "menangPct": 32.35294117647059,
+      "total": -194.52979722310337,
+      "tanpaTerbaik": -239.46948124840836,
+      "paruh1": -73.97796370244814,
+      "paruh2": -191.98651228436884,
+      "paruh1n": 9,
+      "paruh2n": 25,
+      "tetangga": [
+        -214.2175115588553,
+        -216.05366928583598,
+        -252.8742935871766,
+        -202.46204889966018
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -228.87005572195363,
+      "tanpaFee": -122.51283767911636,
+      "median": -6.9350173684629866,
+      "alasan": {
+        "SL": 12,
+        "time stop": 4,
+        "trailing": 5,
+        "akhir data": 13
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥100% turun 15-40% vol≥5k",
+      "aturanMasuk": "pool Arc fee≤1 %; 6 ember sebelum i: (maks/min − 1) ≥ 100 %; tutup_i berada 15–40 % di bawah puncak 6 ember itu; vol ember i ≥ $5000; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 32,
+      "menangPct": 28.125,
+      "total": -196.03317310088514,
+      "tanpaTerbaik": -240.97285712619012,
+      "paruh1": -95.60741229777538,
+      "paruh2": -176.49280080898782,
+      "paruh1n": 9,
+      "paruh2n": 23,
+      "tetangga": [
+        -198.5947650112825,
+        -270.5566637799569,
+        -254.37766946495842,
+        -212.62991106258372
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -239.37218374664297,
+      "tanpaFee": -104.58369263378916,
+      "median": -11.072379432262718,
+      "alasan": {
+        "SL": 11,
+        "trailing": 5,
+        "time stop": 9,
+        "akhir data": 7
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥15k naik15≥60%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 60 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP60/50 tr45 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 60,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 15
+      },
+      "n": 41,
+      "menangPct": 34.146341463414636,
+      "total": -152.75145656727554,
+      "tanpaTerbaik": -245.62760014776185,
+      "paruh1": -161.62091600046006,
+      "paruh2": -122.69650221215818,
+      "paruh1n": 12,
+      "paruh2n": 29,
+      "tetangga": [
+        -205.44175273620002,
+        -319.17286890539407,
+        -145.87001808447224,
+        -272.2754539178511
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -191.92531673167832,
+      "tanpaFee": -57.213462017611356,
+      "median": -7.919930770966005,
+      "alasan": {
+        "trailing": 12,
+        "SL": 16,
+        "time stop": 7,
+        "akhir data": 6
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥2k naik15≥60% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 60 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 61,
+      "menangPct": 34.42622950819672,
+      "total": -150.95059924434892,
+      "tanpaTerbaik": -251.39392258483525,
+      "paruh1": -131.627972846513,
+      "paruh2": -177.38986323897026,
+      "paruh1n": 23,
+      "paruh2n": 38,
+      "tetangga": [
+        -186.42646870275078,
+        -371.6894669663397,
+        -184.03169290732026,
+        -216.21787767849574
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -210.4115794784187,
+      "tanpaFee": -9.116288734405906,
+      "median": -10.224497103438729,
+      "alasan": {
+        "trailing": 10,
+        "SL": 26,
+        "time stop": 11,
+        "akhir data": 14
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥15k naik15≥35%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 35 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 51,
+      "menangPct": 27.450980392156865,
+      "total": -166.81163842362346,
+      "tanpaTerbaik": -251.39996492380862,
+      "paruh1": -189.2905176324312,
+      "paruh2": -117.82541981623382,
+      "paruh1n": 15,
+      "paruh2n": 36,
+      "tetangga": [
+        -343.14149519737975,
+        -351.85302498214355,
+        -228.20612448286107,
+        -152.17722481670276
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -229.07152246313575,
+      "tanpaFee": -47.91339055514639,
+      "median": -8.026111025502527,
+      "alasan": {
+        "time stop": 19,
+        "trailing": 8,
+        "SL": 18,
+        "akhir data": 6
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥50% turun 15-40% vol≥5k",
+      "aturanMasuk": "pool Arc fee≤1 %; 6 ember sebelum i: (maks/min − 1) ≥ 50 %; tutup_i berada 15–40 % di bawah puncak 6 ember itu; vol ember i ≥ $5000; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts240",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 240
+      },
+      "n": 34,
+      "menangPct": 35.294117647058826,
+      "total": -207.06647689003563,
+      "tanpaTerbaik": -252.00616091534062,
+      "paruh1": -116.86884837698635,
+      "paruh2": -166.26466851892735,
+      "paruh1n": 12,
+      "paruh2n": 22,
+      "tetangga": [
+        -240.95436389236536,
+        -286.75812160226644,
+        -277.5251666748916,
+        -223.58947854290196
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -280.08055112601744,
+      "tanpaFee": -97.28865566803836,
+      "median": -10.612942814223935,
+      "alasan": {
+        "SL": 13,
+        "akhir data": 16,
+        "trailing": 5
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥15k naik15≥60% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 60 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 15
+      },
+      "n": 38,
+      "menangPct": 26.31578947368421,
+      "total": -158.8252612822853,
+      "tanpaTerbaik": -259.26858462277164,
+      "paruh1": -165.2144336440483,
+      "paruh2": -140.31114880357978,
+      "paruh1n": 12,
+      "paruh2n": 26,
+      "tetangga": [
+        -265.505119377798,
+        -285.0789503874706,
+        -178.93667077761873,
+        -211.54545527757315
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -205.08225910714174,
+      "tanpaFee": -73.72891120060116,
+      "median": -8.026111025502527,
+      "alasan": {
+        "trailing": 7,
+        "SL": 16,
+        "time stop": 9,
+        "akhir data": 6
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤1j vol15≥2k naik15≥35%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 1 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 35 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 54,
+      "menangPct": 29.629629629629626,
+      "total": -176.14086022177008,
+      "tanpaTerbaik": -260.7291867219552,
+      "paruh1": -199.551924999112,
+      "paruh2": -88.42821563791696,
+      "paruh1n": 16,
+      "paruh2n": 38,
+      "tetangga": [
+        -267.3593529262679,
+        -306.62367812309026,
+        -240.46080432987975,
+        -162.56538265575824
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -176.14086022177008,
+      "tanpaFee": -72.02735006018757,
+      "median": -9.251705632308635,
+      "alasan": {
+        "time stop": 13,
+        "SL": 22,
+        "trailing": 8,
+        "akhir data": 11
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥15k naik15≥35% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $15000, (tutup_i / buka_{i-2} − 1) ≥ 35 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 15
+      },
+      "n": 47,
+      "menangPct": 27.659574468085108,
+      "total": -179.0271551276251,
+      "tanpaTerbaik": -263.61548162781025,
+      "paruh1": -170.44336327551792,
+      "paruh2": -148.88809087714878,
+      "paruh1n": 13,
+      "paruh2n": 34,
+      "tetangga": [
+        -319.50057149453175,
+        -337.55867313114186,
+        -215.9194754206588,
+        -164.3927415207044
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -234.74312765248152,
+      "tanpaFee": -71.98157117102403,
+      "median": -7.919930770966005,
+      "alasan": {
+        "trailing": 7,
+        "SL": 17,
+        "time stop": 17,
+        "akhir data": 6
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥5k naik15≥35%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 35 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 62,
+      "menangPct": 33.87096774193548,
+      "total": -171.82824799949452,
+      "tanpaTerbaik": -272.2715713399808,
+      "paruh1": -259.9538741373446,
+      "paruh2": -58.57469502749274,
+      "paruh1n": 23,
+      "paruh2n": 39,
+      "tetangga": [
+        -319.7003697202199,
+        -427.13027728880405,
+        -182.36974759796237,
+        -248.95612819998405
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -277.3931729936955,
+      "tanpaFee": -21.10254626127804,
+      "median": -8.421765979281925,
+      "alasan": {
+        "time stop": 15,
+        "trailing": 12,
+        "SL": 24,
+        "akhir data": 11
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥50% turun 15-40% hijau vol≥1k",
+      "aturanMasuk": "pool Arc fee≤1 %; 6 ember sebelum i: (maks/min − 1) ≥ 50 %; tutup_i berada 15–40 % di bawah puncak 6 ember itu; tutup_i > buka_i; vol ember i ≥ $1000; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 50,
+      "menangPct": 26,
+      "total": -231.24798637807592,
+      "tanpaTerbaik": -276.18767040338093,
+      "paruh1": -82.49459157912943,
+      "paruh2": -220.18807356266007,
+      "paruh1n": 12,
+      "paruh2n": 38,
+      "tetangga": [
+        -240.86649229751745,
+        -257.56498361757235,
+        -289.5924827421494,
+        -239.18023805463284
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -284.3945265110072,
+      "tanpaFee": -100.93503580864527,
+      "median": -3.643521401470572,
+      "alasan": {
+        "time stop": 12,
+        "SL": 12,
+        "trailing": 5,
+        "akhir data": 21
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥5k naik15≥35% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 35 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 58,
+      "menangPct": 34.48275862068966,
+      "total": -175.80628563552676,
+      "tanpaTerbaik": -276.24960897601306,
+      "paruh1": -256.4537988330386,
+      "paruh2": -66.05280796783092,
+      "paruh1n": 22,
+      "paruh2n": 36,
+      "tetangga": [
+        -281.293574419353,
+        -379.2722336890966,
+        -209.9323433545713,
+        -252.93416583601618
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -282.3148636686714,
+      "tanpaFee": -62.10465510967108,
+      "median": -8.026111025502527,
+      "alasan": {
+        "trailing": 11,
+        "time stop": 12,
+        "SL": 24,
+        "akhir data": 11
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥5k naik15≥60%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 60 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 53,
+      "menangPct": 30.18867924528302,
+      "total": -178.69458407425643,
+      "tanpaTerbaik": -279.13790741474276,
+      "paruh1": -252.2296398627169,
+      "paruh2": -73.16526537688227,
+      "paruh1n": 20,
+      "paruh2n": 33,
+      "tetangga": [
+        -248.95426562776575,
+        -376.4366470526464,
+        -186.7225820187543,
+        -255.82246427474595
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -277.0013138848005,
+      "tanpaFee": -42.32263821767637,
+      "median": -10.224497103438729,
+      "alasan": {
+        "trailing": 9,
+        "SL": 24,
+        "time stop": 10,
+        "akhir data": 10
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥2k naik15≥60%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 60 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 66,
+      "menangPct": 28.78787878787879,
+      "total": -195.03450698812586,
+      "tanpaTerbaik": -279.622833488311,
+      "paruh1": -142.83722263446515,
+      "paruh2": -203.8684990544939,
+      "paruh1n": 24,
+      "paruh2n": 42,
+      "tetangga": [
+        -218.79703617650742,
+        -368.05796452213747,
+        -269.4768610781057,
+        -190.19965430737884
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -274.2481658508043,
+      "tanpaFee": -51.700432910492744,
+      "median": -11.255868789188131,
+      "alasan": {
+        "trailing": 8,
+        "SL": 29,
+        "time stop": 13,
+        "akhir data": 16
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥5k naik15≥60% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $5000, (tutup_i / buka_{i-2} − 1) ≥ 60 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 50,
+      "menangPct": 30,
+      "total": -186.17269701459466,
+      "tanpaTerbaik": -286.616020355081,
+      "paruh1": -252.2296398627169,
+      "paruh2": -80.64337831722045,
+      "paruh1n": 20,
+      "paruh2n": 30,
+      "tetangga": [
+        -243.41490382815064,
+        -363.4787064814569,
+        -217.78525307966922,
+        -263.3005772150841
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -277.0013138848005,
+      "tanpaFee": -84.15402852494746,
+      "median": -10.113461707893599,
+      "alasan": {
+        "trailing": 8,
+        "SL": 23,
+        "time stop": 9,
+        "akhir data": 10
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥2k naik15≥35% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 35 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 76,
+      "menangPct": 35.526315789473685,
+      "total": -186.90435980155235,
+      "tanpaTerbaik": -287.3476831420387,
+      "paruh1": -165.9859080640259,
+      "paruh2": -178.98568857866076,
+      "paruh1n": 28,
+      "paruh2n": 48,
+      "tetangga": [
+        -269.2863879600732,
+        -450.9635187487127,
+        -215.56171556503978,
+        -252.1716382356991
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -265.92657502596103,
+      "tanpaFee": -18.669829261693376,
+      "median": -8.026111025502527,
+      "alasan": {
+        "trailing": 13,
+        "time stop": 19,
+        "SL": 28,
+        "akhir data": 16
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥2k naik15≥20% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 20 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 81,
+      "menangPct": 29.629629629629626,
+      "total": -216.62997478444578,
+      "tanpaTerbaik": -301.2183012846309,
+      "paruh1": -178.47734249758696,
+      "paruh2": -178.45693131190046,
+      "paruh1n": 30,
+      "paruh2n": 51,
+      "tetangga": [
+        -236.52398182344922,
+        -395.783559238912,
+        -280.2668862172272,
+        -186.99214170387887
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -334.6233909671735,
+      "tanpaFee": -63.50731908689207,
+      "median": -8.026111025502527,
+      "alasan": {
+        "SL": 28,
+        "trailing": 12,
+        "time stop": 24,
+        "akhir data": 17
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤6j vol15≥2k naik15≥35%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 6 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 35 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP150/50 tr30 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 150,
+        "porsi": 0.5,
+        "trail": 30,
+        "ts": 30
+      },
+      "n": 84,
+      "menangPct": 28.57142857142857,
+      "total": -265.3447415689477,
+      "tanpaTerbaik": -349.9330680691329,
+      "paruh1": -187.287517878131,
+      "paruh2": -229.7284383916499,
+      "paruh1n": 31,
+      "paruh2n": 53,
+      "tetangga": [
+        -341.0387221740473,
+        -537.2022103125466,
+        -344.2108335584114,
+        -260.50988888820075
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -342.2148518015419,
+      "tanpaFee": -89.0148840755852,
+      "median": -10.113461707893599,
+      "alasan": {
+        "time stop": 25,
+        "trailing": 10,
+        "SL": 31,
+        "akhir data": 18
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥2k naik15≥60% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 60 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 56,
+      "menangPct": 30.357142857142854,
+      "total": -250.41759966274142,
+      "tanpaTerbaik": -350.86092300322775,
+      "paruh1": -232.7224429687202,
+      "paruh2": -164.39547785936395,
+      "paruh1n": 20,
+      "paruh2n": 36,
+      "tetangga": [
+        -285.89346912114337,
+        -431.9249656555779,
+        -302.4166427257128,
+        -327.54547986323104
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -298.049462699438,
+      "tanpaFee": -136.12909879325986,
+      "median": -11.255868789188131,
+      "alasan": {
+        "trailing": 9,
+        "SL": 25,
+        "time stop": 11,
+        "akhir data": 11
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥2k naik15≥60%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 60 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP60/50 tr45 ts240",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 60,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 240
+      },
+      "n": 57,
+      "menangPct": 36.84210526315789,
+      "total": -263.06068724837064,
+      "tanpaTerbaik": -355.93683082885696,
+      "paruh1": -190.90092414640065,
+      "paruh2": -203.7257247473127,
+      "paruh1n": 20,
+      "paruh2n": 37,
+      "tetangga": [
+        -275.89087479100715,
+        -495.53391224032487,
+        -335.48715623643744,
+        -434.24143567534935
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -301.75050531322705,
+      "tanpaFee": -183.83369306177428,
+      "median": -10.53933061236884,
+      "alasan": {
+        "trailing": 16,
+        "SL": 26,
+        "akhir data": 15
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥2k naik15≥35% beli>jual",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 35 %, n_beli 3 ember > n_jual 3 ember; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 66,
+      "menangPct": 33.33333333333333,
+      "total": -266.3956465333965,
+      "tanpaTerbaik": -366.8389698738828,
+      "paruh1": -260.53033250115675,
+      "paruh2": -152.56563519758254,
+      "paruh1n": 23,
+      "paruh2n": 43,
+      "tetangga": [
+        -322.11470212499125,
+        -492.1209615274907,
+        -320.90819125033795,
+        -343.5235267338861
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -354.58933887090376,
+      "tanpaFee": -136.49579413379575,
+      "median": -10.113461707893599,
+      "alasan": {
+        "trailing": 12,
+        "time stop": 15,
+        "SL": 27,
+        "akhir data": 12
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥100% turun 15-40% vol≥1k",
+      "aturanMasuk": "pool Arc fee≤1 %; 6 ember sebelum i: (maks/min − 1) ≥ 100 %; tutup_i berada 15–40 % di bawah puncak 6 ember itu; vol ember i ≥ $1000; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 49,
+      "menangPct": 22.448979591836736,
+      "total": -361.11483958250585,
+      "tanpaTerbaik": -406.05452360781084,
+      "paruh1": -134.68494719661598,
+      "paruh2": -302.49693239176776,
+      "paruh1n": 15,
+      "paruh2n": 34,
+      "tetangga": [
+        -411.30910449412715,
+        -458.1884010227701,
+        -410.000361246579,
+        -375.07203069589286
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -395.4550980813561,
+      "tanpaFee": -234.18609068763854,
+      "median": -8.16754226354913,
+      "alasan": {
+        "SL": 17,
+        "time stop": 11,
+        "trailing": 6,
+        "akhir data": 15
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F1 breakout",
+      "nama": "umur≤3j vol15≥2k naik15≥35%",
+      "aturanMasuk": "pool Arc fee≤1 %; pada penutupan ember 5 mnt ke-i: umur pool ≤ 3 jam, volume 3 ember terakhir ≥ $2000, (tutup_i / buka_{i-2} − 1) ≥ 35 %; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 70,
+      "menangPct": 31.428571428571427,
+      "total": -307.37996373759836,
+      "tanpaTerbaik": -407.8232870780847,
+      "paruh1": -264.03040780546274,
+      "paruh2": -190.0498770974784,
+      "paruh1n": 24,
+      "paruh2n": 46,
+      "tetangga": [
+        -405.4838522660922,
+        -563.1189307167616,
+        -317.92146333606627,
+        -384.50784393808794
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -346.30458639672213,
+      "tanpaFee": -143.14505671875435,
+      "median": -10.224497103438729,
+      "alasan": {
+        "time stop": 18,
+        "trailing": 12,
+        "SL": 28,
+        "akhir data": 12
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥50% turun 30-60% vol≥1k",
+      "aturanMasuk": "pool Arc fee≤1 %; 6 ember sebelum i: (maks/min − 1) ≥ 50 %; tutup_i berada 30–60 % di bawah puncak 6 ember itu; vol ember i ≥ $1000; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts240",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 240
+      },
+      "n": 81,
+      "menangPct": 32.098765432098766,
+      "total": -393.72993564372604,
+      "tanpaTerbaik": -446.8791650334135,
+      "paruh1": -152.8981286893927,
+      "paruh2": -334.2148778129141,
+      "paruh1n": 24,
+      "paruh2n": 57,
+      "tetangga": [
+        -458.8624008354065,
+        -557.9543152129816,
+        -418.32495281238727,
+        -420.4906091724035
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -452.6851904593779,
+      "tanpaFee": -178.24421061261523,
+      "median": -7.296832373055452,
+      "alasan": {
+        "SL": 25,
+        "trailing": 9,
+        "akhir data": 46,
+        "data putus": 1
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥100% turun 30-60% vol≥1k",
+      "aturanMasuk": "pool Arc fee≤1 %; 6 ember sebelum i: (maks/min − 1) ≥ 100 %; tutup_i berada 30–60 % di bawah puncak 6 ember itu; vol ember i ≥ $1000; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP100/50 tr45 ts30",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 100,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 30
+      },
+      "n": 73,
+      "menangPct": 28.767123287671232,
+      "total": -422.436823174676,
+      "tanpaTerbaik": -475.5860525643635,
+      "paruh1": -79.70472875436383,
+      "paruh2": -436.11516527889285,
+      "paruh1n": 20,
+      "paruh2n": 53,
+      "tetangga": [
+        -446.9706851962915,
+        -560.5175714642497,
+        -461.358915871163,
+        -425.30053885150033
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -431.8794386981831,
+      "tanpaFee": -244.31725265894676,
+      "median": -8.789245971838682,
+      "alasan": {
+        "time stop": 15,
+        "SL": 21,
+        "trailing": 9,
+        "akhir data": 27,
+        "data putus": 1
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥50% turun 15-40% vol≥1k",
+      "aturanMasuk": "pool Arc fee≤1 %; 6 ember sebelum i: (maks/min − 1) ≥ 50 %; tutup_i berada 15–40 % di bawah puncak 6 ember itu; vol ember i ≥ $1000; masuk pada pembukaan ember i+1",
+      "exit": "SL50 TP60/50 tr45 ts15",
+      "exitObj": {
+        "sl": 50,
+        "tp1": 60,
+        "porsi": 0.5,
+        "trail": 45,
+        "ts": 15
+      },
+      "n": 91,
+      "menangPct": 24.175824175824175,
+      "total": -517.5715563062213,
+      "tanpaTerbaik": -554.7888324515262,
+      "paruh1": -220.3929043304824,
+      "paruh2": -357.95610434161705,
+      "paruh1n": 24,
+      "paruh2n": 67,
+      "tetangga": [
+        -546.5073395909518,
+        -605.4811933829034,
+        -465.9339763293085,
+        -536.0178123659977
+      ],
+      "hariTerbesarPct": 0,
+      "dd": -556.1727688570364,
+      "tanpaFee": -323.954984989331,
+      "median": -6.631491013236527,
+      "alasan": {
+        "time stop": 50,
+        "SL": 13,
+        "trailing": 11,
+        "akhir data": 17
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "kombinasiPositif": "0/72"
+    }
+  ],
+  "kurangN": [
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥50% turun 30-60% hijau vol≥5k",
+      "nSinyal": 27,
+      "nTrade": 22,
+      "totalTerbaik": -5.176240579223254
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥100% turun 15-40% hijau vol≥5k",
+      "nSinyal": 29,
+      "nTrade": 26,
+      "totalTerbaik": -58.70262388009105
+    },
+    {
+      "keluarga": "F2 pullback",
+      "nama": "lari≥100% turun 30-60% hijau vol≥5k",
+      "nSinyal": 25,
+      "nTrade": 21,
+      "totalTerbaik": -5.880748095701648
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "semua beli≥$200 ≥1 wallet",
+      "nSinyal": 21,
+      "nTrade": 13,
+      "totalTerbaik": -3.928757399934682
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "semua beli≥$200 ≥2 wallet",
+      "nSinyal": 21,
+      "nTrade": 13,
+      "totalTerbaik": -3.928757399934682
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "semua beli≥$1000 ≥1 wallet",
+      "nSinyal": 17,
+      "nTrade": 10,
+      "totalTerbaik": -36.74838718448317
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "semua beli≥$1000 ≥2 wallet",
+      "nSinyal": 12,
+      "nTrade": 9,
+      "totalTerbaik": -19.800496086593732
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "nonBot beli≥$200 ≥1 wallet",
+      "nSinyal": 21,
+      "nTrade": 13,
+      "totalTerbaik": -3.928757399934682
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "nonBot beli≥$200 ≥2 wallet",
+      "nSinyal": 21,
+      "nTrade": 13,
+      "totalTerbaik": -3.928757399934682
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "nonBot beli≥$1000 ≥1 wallet",
+      "nSinyal": 17,
+      "nTrade": 10,
+      "totalTerbaik": -36.74838718448317
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "nonBot beli≥$1000 ≥2 wallet",
+      "nSinyal": 12,
+      "nTrade": 9,
+      "totalTerbaik": -19.800496086593732
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "berulang beli≥$200 ≥1 wallet",
+      "nSinyal": 18,
+      "nTrade": 12,
+      "totalTerbaik": -10.93810079925462
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "berulang beli≥$200 ≥2 wallet",
+      "nSinyal": 15,
+      "nTrade": 9,
+      "totalTerbaik": 40.986569787939835
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "berulang beli≥$1000 ≥1 wallet",
+      "nSinyal": 16,
+      "nTrade": 10,
+      "totalTerbaik": -36.74838718448317
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "berulang beli≥$1000 ≥2 wallet",
+      "nSinyal": 8,
+      "nTrade": 6,
+      "totalTerbaik": 7.848085007627283
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "untung beli≥$200 ≥1 wallet",
+      "nSinyal": 13,
+      "nTrade": 7,
+      "totalTerbaik": 28.397454318543836
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "untung beli≥$200 ≥2 wallet",
+      "nSinyal": 8,
+      "nTrade": 7,
+      "totalTerbaik": 29.073405868758357
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "untung beli≥$1000 ≥1 wallet",
+      "nSinyal": 10,
+      "nTrade": 6,
+      "totalTerbaik": 7.172133457412762
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "untung beli≥$1000 ≥2 wallet",
+      "nSinyal": 7,
+      "nTrade": 6,
+      "totalTerbaik": 7.848085007627283
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "kolFomo beli≥$200 ≥1 wallet",
+      "nSinyal": 2,
+      "nTrade": 2,
+      "totalTerbaik": -21.414192004239837
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "kolFomo beli≥$200 ≥2 wallet",
+      "nSinyal": 0,
+      "nTrade": 0,
+      "totalTerbaik": 0
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "kolFomo beli≥$1000 ≥1 wallet",
+      "nSinyal": 1,
+      "nTrade": 1,
+      "totalTerbaik": 11.14931162695116
+    },
+    {
+      "keluarga": "F3 wallet terpantau",
+      "nama": "kolFomo beli≥$1000 ≥2 wallet",
+      "nSinyal": 0,
+      "nTrade": 0,
+      "totalTerbaik": 0
+    }
+  ]
+}

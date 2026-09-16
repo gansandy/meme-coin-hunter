@@ -1,0 +1,538 @@
+{
+  "kini": 1789580556571,
+  "modal": 40,
+  "jedaMs": 45000,
+  "exit": "SL25 TP150/50 tr30 ts60",
+  "chatAp": [
+    "fomomulti"
+  ],
+  "chainAp": "solana",
+  "jendelaPost": {
+    "nBaris": 3433,
+    "mulai": "2026-09-10T10:42:11.744Z",
+    "akhir": "2026-09-16T17:31:29.630Z",
+    "hariData": 6.28,
+    "hariSampaiKini": 6.29,
+    "perChat": [
+      {
+        "chat": "fomomulti",
+        "n": 2014,
+        "mn": 1789036931744,
+        "mx": 1789577468025,
+        "mulai": "2026-09-10T10:42:11.744Z",
+        "akhir": "2026-09-16T16:51:08.025Z"
+      },
+      {
+        "chat": "whale_ai_net",
+        "n": 973,
+        "mn": 1789069052520,
+        "mx": 1789577006998,
+        "mulai": "2026-09-10T19:37:32.520Z",
+        "akhir": "2026-09-16T16:43:26.998Z"
+      },
+      {
+        "chat": "fomomultievm",
+        "n": 378,
+        "mn": 1789039679975,
+        "mx": 1789579889630,
+        "mulai": "2026-09-10T11:27:59.975Z",
+        "akhir": "2026-09-16T17:31:29.630Z"
+      },
+      {
+        "chat": "ggxyztrading",
+        "n": 68,
+        "mn": 1789039463540,
+        "mx": 1789577834772,
+        "mulai": "2026-09-10T11:24:23.540Z",
+        "akhir": "2026-09-16T16:57:14.772Z"
+      }
+    ]
+  },
+  "titikAp": 137,
+  "tolak": {
+    "bukanChatAp": 513,
+    "tokenTakAda": 417,
+    "belumDilacak": 26
+  },
+  "dasar": {
+    "n": 115,
+    "menangPct": 33,
+    "total": 1066.5,
+    "tanpaTerbaik": 887,
+    "paruh1": 688.2,
+    "paruh2": 70,
+    "n1": 59,
+    "n2": 56,
+    "dd": -164.9,
+    "lolos": true,
+    "kenapa": "LOLOS"
+  },
+  "konsentrasi": {
+    "nTrade": 115,
+    "tokenUnik": 115,
+    "caUnik": 115,
+    "net": 1066.5,
+    "untungKotor": 2173,
+    "top1": 179.5,
+    "top1PctNet": 16.8,
+    "top1PctKotor": 8.3,
+    "top2": 308.3,
+    "top2PctNet": 28.9,
+    "top3": 428.5,
+    "top3PctNet": 40.2,
+    "top3PctKotor": 19.7,
+    "top5": 634.3,
+    "top5PctNet": 59.5,
+    "top10PctNet": 96.9,
+    "tanpaTop3": 638,
+    "tanpaTop5": 432.2,
+    "teratas": [
+      {
+        "symbol": "BAG",
+        "ca": "4j5sf2b4",
+        "pada": "2026-09-14 22:12",
+        "net": 179.5,
+        "alasan": "trailing"
+      },
+      {
+        "symbol": "TACZ",
+        "ca": "3nqhijnu",
+        "pada": "2026-09-12 14:25",
+        "net": 128.8,
+        "alasan": "akhir data"
+      },
+      {
+        "symbol": "POT",
+        "ca": "4r2vepdv",
+        "pada": "2026-09-16 02:11",
+        "net": 120.2,
+        "alasan": "trailing"
+      },
+      {
+        "symbol": "Jane",
+        "ca": "dm7bbb3k",
+        "pada": "2026-09-14 00:20",
+        "net": 109.5,
+        "alasan": "trailing"
+      },
+      {
+        "symbol": "GLAZE",
+        "ca": "7gykuxfq",
+        "pada": "2026-09-10 19:56",
+        "net": 96.3,
+        "alasan": "trailing"
+      }
+    ]
+  },
+  "dataPutus": {
+    "perAlasan": {
+      "data putus": {
+        "n": 10,
+        "pctN": 8.7,
+        "net": 48.5,
+        "pctNet": 4.6
+      },
+      "trailing": {
+        "n": 29,
+        "pctN": 25.2,
+        "net": 1739.4,
+        "pctNet": 163.1
+      },
+      "SL": {
+        "n": 61,
+        "pctN": 53,
+        "net": -1049.7,
+        "pctNet": -98.4
+      },
+      "akhir data": {
+        "n": 5,
+        "pctN": 4.3,
+        "net": 350.2,
+        "pctNet": 32.8
+      },
+      "time stop": {
+        "n": 10,
+        "pctN": 8.7,
+        "net": -21.8,
+        "pctNet": -2
+      }
+    },
+    "nPutus": 10,
+    "netPutus": 48.5,
+    "tanpaPutus": {
+      "n": 105,
+      "menangPct": 33.3,
+      "total": 1018,
+      "tanpaTerbaik": 838.5,
+      "paruh1": 634.3,
+      "paruh2": 75.4,
+      "n1": 50,
+      "n2": 55,
+      "dd": -164.9,
+      "lolos": true,
+      "kenapa": "LOLOS"
+    },
+    "tanpaPutusDanAkhirData": {
+      "n": 100,
+      "menangPct": 30,
+      "total": 667.8,
+      "tanpaTerbaik": 488.3,
+      "paruh1": 316.7,
+      "paruh2": 75.4,
+      "n1": 45,
+      "n2": 55,
+      "dd": -164.9,
+      "lolos": true,
+      "kenapa": "LOLOS"
+    }
+  },
+  "sweepJeda": [
+    {
+      "jedaDtk": 45,
+      "n": 115,
+      "menangPct": 33,
+      "total": 1066.5,
+      "tanpaTerbaik": 887,
+      "paruh1": 688.2,
+      "paruh2": 70,
+      "n1": 59,
+      "n2": 56,
+      "dd": -164.9,
+      "lolos": true,
+      "kenapa": "LOLOS"
+    },
+    {
+      "jedaDtk": 60,
+      "n": 115,
+      "menangPct": 31.3,
+      "total": 892.3,
+      "tanpaTerbaik": 712.7,
+      "paruh1": 616.6,
+      "paruh2": -32.7,
+      "n1": 59,
+      "n2": 56,
+      "dd": -232.3,
+      "lolos": false,
+      "kenapa": "paruh 2 ≤ 0"
+    },
+    {
+      "jedaDtk": 90,
+      "n": 115,
+      "menangPct": 30.4,
+      "total": 722.8,
+      "tanpaTerbaik": 543.3,
+      "paruh1": 497.8,
+      "paruh2": -83.3,
+      "n1": 59,
+      "n2": 56,
+      "dd": -238.1,
+      "lolos": false,
+      "kenapa": "paruh 2 ≤ 0"
+    },
+    {
+      "jedaDtk": 120,
+      "n": 115,
+      "menangPct": 28.7,
+      "total": 536,
+      "tanpaTerbaik": 356.5,
+      "paruh1": 555.3,
+      "paruh2": -327.6,
+      "n1": 59,
+      "n2": 56,
+      "dd": -256.6,
+      "lolos": false,
+      "kenapa": "paruh 2 ≤ 0"
+    },
+    {
+      "jedaDtk": 180,
+      "n": 115,
+      "menangPct": 30.4,
+      "total": 929.9,
+      "tanpaTerbaik": 604,
+      "paruh1": 536.5,
+      "paruh2": -112.1,
+      "n1": 59,
+      "n2": 56,
+      "dd": -240.4,
+      "lolos": false,
+      "kenapa": "paruh 2 ≤ 0"
+    },
+    {
+      "jedaDtk": 300,
+      "n": 115,
+      "menangPct": 28.7,
+      "total": 799.3,
+      "tanpaTerbaik": 473.4,
+      "paruh1": 211.5,
+      "paruh2": 82.3,
+      "n1": 59,
+      "n2": 56,
+      "dd": -212,
+      "lolos": true,
+      "kenapa": "LOLOS"
+    },
+    {
+      "jedaDtk": 600,
+      "n": 115,
+      "menangPct": 23.5,
+      "total": -179.7,
+      "tanpaTerbaik": -359.2,
+      "paruh1": -128.1,
+      "paruh2": -290.7,
+      "n1": 59,
+      "n2": 56,
+      "dd": -361.1,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+    }
+  ],
+  "lookahead": {
+    "dilacakSebelumPostJamMedian": 0.19,
+    "dilacakKurang1Jam": 102,
+    "nAdaAlertSebelumPost": 45,
+    "pctAdaAlertSebelumPost": 32.8,
+    "nAlertKurang6Jam": 43,
+    "pctAlertKurang6Jam": 31.4,
+    "jedaAlertKePostMntMedian": 0.4,
+    "nPostMendahuluiAlert6j": 106,
+    "pctPostMendahuluiAlert6j": 77.4,
+    "subsetAdaAlertSebelum": {
+      "n": 33,
+      "menangPct": 21.2,
+      "total": 26.1,
+      "tanpaTerbaik": -153.4,
+      "paruh1": -36.5,
+      "paruh2": -194.7,
+      "n1": 14,
+      "n2": 19,
+      "dd": -170.5,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 2/4 positif"
+    },
+    "subsetAlert6jSebelum": {
+      "n": 33,
+      "menangPct": 21.2,
+      "total": 26.1,
+      "tanpaTerbaik": -153.4,
+      "paruh1": -36.5,
+      "paruh2": -194.7,
+      "n1": 14,
+      "n2": 19,
+      "dd": -170.5,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 2/4 positif"
+    },
+    "subsetTanpaAlertSebelum": {
+      "n": 82,
+      "menangPct": 37.8,
+      "total": 1040.4,
+      "tanpaTerbaik": 911.6,
+      "paruh1": 646.9,
+      "paruh2": 144.5,
+      "n1": 45,
+      "n2": 37,
+      "dd": -119.3,
+      "lolos": true,
+      "kenapa": "LOLOS"
+    },
+    "tanpaSaringSudahDilacak": {
+      "n": 135,
+      "menangPct": 37,
+      "total": 1464.6,
+      "tanpaTerbaik": 1285.1,
+      "paruh1": 980.2,
+      "paruh2": 135.8,
+      "n1": 72,
+      "n2": 63,
+      "dd": -179.7,
+      "lolos": true,
+      "kenapa": "LOLOS"
+    },
+    "nTitikTanpaSaring": 163
+  },
+  "hari": {
+    "nHari": 7,
+    "hariTerbesarPctLib": 28.4,
+    "hariTerbesarPctNet": 28.4,
+    "hariTerbaik": "2026-09-12",
+    "hariTerbaikNet": 303.3,
+    "dua_hariTerbaikPctNet": 48.8,
+    "tanpaHariTerbaik": 763.2,
+    "perHari": {
+      "2026-09-10": 217.6,
+      "2026-09-11": 171.7,
+      "2026-09-12": 303.3,
+      "2026-09-13": 75,
+      "2026-09-14": 116.4,
+      "2026-09-15": 48.8,
+      "2026-09-16": 133.8
+    }
+  },
+  "sensitivitas": {
+    "grid": [
+      {
+        "sl": 20,
+        "tp1": 100,
+        "n": 115,
+        "menangPct": 33,
+        "total": 862.6,
+        "tanpaTerbaik": 692.5,
+        "paruh1": 473.7,
+        "paruh2": 99.4,
+        "n1": 59,
+        "n2": 56,
+        "dd": -164.8,
+        "lolos": true,
+        "kenapa": "LOLOS"
+      },
+      {
+        "sl": 20,
+        "tp1": 150,
+        "n": 115,
+        "menangPct": 30.4,
+        "total": 1067.2,
+        "tanpaTerbaik": 887.7,
+        "paruh1": 622.3,
+        "paruh2": 136.6,
+        "n1": 59,
+        "n2": 56,
+        "dd": -149.5,
+        "lolos": true,
+        "kenapa": "LOLOS"
+      },
+      {
+        "sl": 20,
+        "tp1": 200,
+        "n": 115,
+        "menangPct": 27.8,
+        "total": 1213.9,
+        "tanpaTerbaik": 1025,
+        "paruh1": 735.6,
+        "paruh2": 151.3,
+        "n1": 59,
+        "n2": 56,
+        "dd": -148.6,
+        "lolos": true,
+        "kenapa": "LOLOS"
+      },
+      {
+        "sl": 25,
+        "tp1": 100,
+        "n": 115,
+        "menangPct": 35.7,
+        "total": 866.4,
+        "tanpaTerbaik": 696.2,
+        "paruh1": 540.2,
+        "paruh2": 36.6,
+        "n1": 59,
+        "n2": 56,
+        "dd": -184.3,
+        "lolos": true,
+        "kenapa": "LOLOS"
+      },
+      {
+        "sl": 25,
+        "tp1": 150,
+        "n": 115,
+        "menangPct": 33,
+        "total": 1066.5,
+        "tanpaTerbaik": 887,
+        "paruh1": 688.2,
+        "paruh2": 70,
+        "n1": 59,
+        "n2": 56,
+        "dd": -164.9,
+        "lolos": true,
+        "kenapa": "LOLOS"
+      },
+      {
+        "sl": 25,
+        "tp1": 200,
+        "n": 115,
+        "menangPct": 30.4,
+        "total": 1220.4,
+        "tanpaTerbaik": 1031.5,
+        "paruh1": 808.7,
+        "paruh2": 84.7,
+        "n1": 59,
+        "n2": 56,
+        "dd": -158.4,
+        "lolos": true,
+        "kenapa": "LOLOS"
+      },
+      {
+        "sl": 30,
+        "tp1": 100,
+        "n": 115,
+        "menangPct": 38.3,
+        "total": 882.5,
+        "tanpaTerbaik": 712.4,
+        "paruh1": 571.6,
+        "paruh2": 21.4,
+        "n1": 59,
+        "n2": 56,
+        "dd": -213.4,
+        "lolos": true,
+        "kenapa": "LOLOS"
+      },
+      {
+        "sl": 30,
+        "tp1": 150,
+        "n": 115,
+        "menangPct": 34.8,
+        "total": 1046.9,
+        "tanpaTerbaik": 867.4,
+        "paruh1": 728.9,
+        "paruh2": 9.7,
+        "n1": 59,
+        "n2": 56,
+        "dd": -194.1,
+        "lolos": true,
+        "kenapa": "LOLOS"
+      },
+      {
+        "sl": 30,
+        "tp1": 200,
+        "n": 115,
+        "menangPct": 32.2,
+        "total": 1206.6,
+        "tanpaTerbaik": 1017.7,
+        "paruh1": 855.2,
+        "paruh2": 24.4,
+        "n1": 59,
+        "n2": 56,
+        "dd": -176.7,
+        "lolos": true,
+        "kenapa": "LOLOS"
+      }
+    ],
+    "positif": 9,
+    "lolos": 9,
+    "dari": 9
+  },
+  "plasebo3jam": {
+    "n": 79,
+    "menangPct": 19,
+    "total": -238.3,
+    "tanpaTerbaik": -311.9,
+    "paruh1": -171.6,
+    "paruh2": -188.4,
+    "n1": 25,
+    "n2": 54,
+    "dd": -283,
+    "lolos": false,
+    "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+  },
+  "bootstrap": {
+    "p_total_kurang_0": 0.009,
+    "ci5": 306.6,
+    "ci50": 990.9,
+    "ci95": 1832.8
+  },
+  "cacat": [
+    "jeda 120 dtk GAGAL",
+    "jeda 180 dtk GAGAL",
+    "caller_post hanya 6.3 hari"
+  ],
+  "putusan": "BERTAHAN DENGAN CATATAN"
+}
