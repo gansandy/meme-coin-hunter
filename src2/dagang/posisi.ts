@@ -37,7 +37,7 @@ import { getDb, kvDel, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database
 import { isPaused } from "../mesin/penilaian.js";
 import { hargaIndependen, hargaPoolOnChain, hargaRagu, lastLook, selesaikanHargaRagu, selesaikanSemuaRagu } from "./penjagaHarga.js";
 import type { Candle, Chain } from "../collectors/types.js";
-import { notify, notifySinyal } from "../events.js";
+import { notify, notifyChain, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 import { formatJakarta } from "../util/time.js";
 import { bacaRunnerKini, nilaiRunnerPosisi } from "../runner/skor.js";
@@ -789,7 +789,7 @@ async function processPosition(positionId: number): Promise<void> {
       executeSell(pos, null, price, 1, "THESIS_STOP");
       cancelPendingForPosition(pos.id);
       finishPosition(pos.id, "CLOSED", `Thesis stop: ${alasanRusak[0]}`);
-      notify(
+      notifyChain(token.chain, 
         `🛑 $${token.symbol ?? "?"}: ALASAN MASUK RUSAK — posisi ditutup sebelum stop-loss.\n` +
           alasanRusak.map((a) => `• ${a}`).join("\n"),
       );
@@ -849,7 +849,7 @@ async function processPosition(positionId: number): Promise<void> {
         barusanTerisi = true;
         catatIsi(pos.id);
         const updated = getPosition(pos.id)!;
-        notify(
+        notifyChain(token.chain, 
           `🟢 Rung ${o.rung_label} TERISI untuk $${token.symbol ?? "?"} @ ${fill.price.toPrecision(4)}\n` +
             `Rata-rata entry baru: ${updated.avg_entry_price?.toPrecision(4)} | SL baru: ${updated.sl_price?.toPrecision(4) ?? "-"}`,
         );
@@ -895,7 +895,7 @@ async function processPosition(positionId: number): Promise<void> {
         const pertamaKali = (cur.sl_price ?? 0) < lantaiProfit;
         updatePositionSl(cur.id, trailSl);
         if (pertamaKali) {
-          notify(
+          notifyChain(token.chain, 
             `🔒 $${token.symbol ?? "?"}: profit TERKUNCI. Puncak +${untungPuncakPct.toFixed(0)}%, ` +
               `stop dinaikkan ke ${trailSl.toPrecision(4)} (minimal +${lantaiPct}% dari harga masuk). ` +
               `Turun pun posisi ini tetap untung.`,
@@ -937,7 +937,7 @@ async function processPosition(positionId: number): Promise<void> {
         tp.done = true;
         changed = true;
         if (fill) {
-          notify(
+          notifyChain(token.chain, 
             `🎯 TP +${tp.naikPct}% tercapai untuk $${token.symbol ?? "?"} — jual ${(tp.jualPorsi * 100).toFixed(0)}% → $${fill.usd.toFixed(2)}`,
           );
           const varianTp = kvGet(`varian_posisi_${after.id}`);
@@ -953,7 +953,7 @@ async function processPosition(positionId: number): Promise<void> {
               const lantai = p2.avg_entry_price * (1 + cfg.strategi.kunciProfitMinPct / 100);
               if (p2.sl_price === null || p2.sl_price < lantai) {
                 updatePositionSl(p2.id, lantai);
-                notify(`🔒 $${token.symbol ?? "?"}: sisa posisi (moonbag) dijaga — SL dinaikkan ke ${lantai.toPrecision(4)} (BEP +${cfg.strategi.kunciProfitMinPct}%).`);
+                notifyChain(token.chain, `🔒 $${token.symbol ?? "?"}: sisa posisi (moonbag) dijaga — SL dinaikkan ke ${lantai.toPrecision(4)} (BEP +${cfg.strategi.kunciProfitMinPct}%).`);
               }
             }
           }
@@ -1026,7 +1026,7 @@ async function prosesExitF4R(
     if (kvGet(kunciC) !== k.catatan) {
       kvSet(kunciC, k.catatan);
       logger.info(`F4R $${token.symbol ?? "?"} #${pos.id}: ${k.catatan}`);
-      notify(`🧭 F4R $${token.symbol ?? "?"} #${pos.id}: ${k.catatan}`);
+      notifyChain(token.chain, `🧭 F4R $${token.symbol ?? "?"} #${pos.id}: ${k.catatan}`);
     }
   }
   if (k.aksi !== "jual") return;
@@ -1042,7 +1042,7 @@ async function prosesExitF4R(
     if (!fill) return;
     kvSet(`f4r_tp2_${pos.id}`, String(Date.now()));
     if (moonbagTanpaSl) updatePositionSl(pos.id, null);
-    notify(`🎯 F4R $${nama} #${pos.id}: ${k.alasan} → $${fill.usd.toFixed(2)}.${moonbagTanpaSl ? " Moonbag dipegang TANPA SL: tidak ada lantai, TSL, state, time stop, atau thesis stop — hanya rug likuiditas & jual manual." : ""}`);
+    notifyChain(token.chain, `🎯 F4R $${nama} #${pos.id}: ${k.alasan} → $${fill.usd.toFixed(2)}.${moonbagTanpaSl ? " Moonbag dipegang TANPA SL: tidak ada lantai, TSL, state, time stop, atau thesis stop — hanya rug likuiditas & jual manual." : ""}`);
     const sisa = getPosition(pos.id)!;
     if (sisa.tokens_qty * price < 0.5) { cancelPendingForPosition(pos.id); finishPosition(pos.id, "CLOSED", "F4R: TP2 selesai, sisa tak bernilai"); }
     return;
@@ -1056,7 +1056,7 @@ async function prosesExitF4R(
     const fill = executeSell(getPosition(pos.id)!, null, hargaJual, k.porsi, k.label);
     for (const t of tps) if (!t.done && t.naikPct <= f.tp1Pct + 1e-9) t.done = true;
     updatePositionTp(pos.id, JSON.stringify(tps));
-    if (fill) notify(`🎯 F4R $${nama} #${pos.id}: ${k.alasan} → $${fill.usd.toFixed(2)}. Sisa ${Math.round((1 - k.porsi) * 100)}% dipegang menurut state runner (lantai ${f.lantaiSetelahTp1Pct}% dari masuk; TSL struktural saat RUNNER/EXPANSION).`);
+    if (fill) notifyChain(token.chain, `🎯 F4R $${nama} #${pos.id}: ${k.alasan} → $${fill.usd.toFixed(2)}. Sisa ${Math.round((1 - k.porsi) * 100)}% dipegang menurut state runner (lantai ${f.lantaiSetelahTp1Pct}% dari masuk; TSL struktural saat RUNNER/EXPANSION).`);
     const sisa = getPosition(pos.id)!;
     if (sisa.tokens_qty * price < 0.5) { cancelPendingForPosition(pos.id); finishPosition(pos.id, "CLOSED", "F4R: TP1 selesai, sisa tak bernilai"); }
     return;
@@ -1091,7 +1091,7 @@ export function finishPosition(positionId: number, status: "CLOSED" | "RUG", rea
   if (prog.vaultLockUsd > 0) lockToVault(prog.vaultLockUsd);
 
   const emoji = status === "RUG" ? "💀" : pnl >= 0 ? "✅" : "🔻";
-  notify(
+  notifyChain(token?.chain, 
     `${emoji} Posisi $${token?.symbol ?? "?"} DITUTUP (${reason}) — PnL: ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}\n` +
       `${prog.keterangan ? prog.keterangan + "\n" : ""}Dibuka ${formatJakarta(done.opened_at)}, modal $${done.capital_usd}.`,
   );

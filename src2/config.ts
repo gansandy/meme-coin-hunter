@@ -60,6 +60,9 @@ export const ConfigSchema = z.object({
     // JALUR SINYAL TERPISAH (user 4 Sep 2026 23:40): chat Telegram kedua penerima kartu sinyal
     // varian terpilih (dipasang lewat /kode_sinyal di chat utama → /pasang_sinyal <kode> di chat kedua)
     chatIdSinyal: z.number().default(0),
+    // GRUP ARC (user 16 Sep 2026): SEMUA sinyal & info chain arc (alert copyfomo arc, kartu F4A, konfluensi, exit,
+    // status arc-siap, ringkasan pasar & wallet bagus Arc) dikirim ke grup ini. Dipasang dengan /pasang_arc di grup itu.
+    chatIdArc: z.number().default(0),
     varianSinyal: z.array(z.string()).default(["W", "F", "F4"]),
   }),
   chains: z.object({
@@ -1153,6 +1156,28 @@ export const ConfigSchema = z.object({
     minTutup: z.number().int().min(1).default(15),
     minMenang: z.number().min(0).max(1).default(0.5),
   }).default({ aktif: true, minTutup: 15, minMenang: 0.5 }),
+  // PEMINDAI TRADER ARC (user 16 Sep 2026: "scan ARC chain siapa trader bagusnya"): log swap PoolManager V4 Arc
+  // → siapa beli/jual berapa USD; papan 24 jam dipakai untuk kartu & sinyal "wallet bagus beli" ke grup ARC.
+  arcTrader: z.object({
+    aktif: z.boolean().default(true),
+    tokenTeratas: z.number().int().min(1).max(20).default(6),
+    blokMundur: z.number().int().min(1000).max(60_000).default(7200), // blok 0,5 dtk → ±60 menit
+    minUsdTx: z.number().min(0).default(200),                          // tx di bawah ini tidak dicari pemiliknya (hemat RPC)
+    maksTxResolve: z.number().int().min(10).max(2000).default(250),
+    minVol24hTokenUsd: z.number().min(0).default(5000),
+    jedaRpcMs: z.number().int().min(50).max(5000).default(350),
+    minNetBoardUsd: z.number().min(0).default(1000),                   // ambang "wallet bagus" untuk sinyal
+    minBeliSinyalUsd: z.number().min(0).default(300),
+    kartuTiapTick: z.boolean().default(true),
+  }).default({ aktif: true, tokenTeratas: 6, blokMundur: 7200, minUsdTx: 200, maksTxResolve: 250, minVol24hTokenUsd: 5000, jedaRpcMs: 350, minNetBoardUsd: 1000, minBeliSinyalUsd: 300, kartuTiapTick: true }),
+  // DENYUT PASAR ARC: ringkasan pasar tiap jam + kartu token baru yang ramai (pengganti alert copyfomo yang belum meliput Arc)
+  arcPasar: z.object({
+    aktif: z.boolean().default(true),
+    minVol1hUsd: z.number().min(0).default(10_000),
+    minBeli1h: z.number().int().min(0).default(12),
+    umurMaksJam: z.number().min(0).default(24),
+    kartuTiapJam: z.boolean().default(true),
+  }).default({ aktif: true, minVol1hUsd: 10_000, minBeli1h: 12, umurMaksJam: 24, kartuTiapJam: true }),
   // LAPORAN PM (Profit v1 A7): ringkasan harian live/gerbang/bayangan/skor rug/rem ke chat utama pukul `jam` WIB; juga /pm [jam]
   laporanPm: z.object({
     aktif: z.boolean().default(true),

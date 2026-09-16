@@ -13,7 +13,7 @@
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb, kvGet, kvSet } from "../db/database.js";
-import { notify, notifySinyal } from "../events.js";
+import { notify, notifyArc, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 import { catatSinyal } from "./sinyal.js";
 import { normalChain } from "./pembacaAlphaInti.js";
@@ -47,6 +47,7 @@ export interface ParamConviction { beliKeN: number; thesisJam: number; maksKelip
 export interface EfekThesis {
   kirimSinyal: (kartu: string) => void;
   kirimUmum: (pesan: string) => void;
+  kirimArc?: (pesan: string) => void; // grup ARC (user 16 Sep 2026): kartu chain arc juga ke sana
   catat: (p: { tokenId: number; sumber: string; kekuatan: number; detail: string }) => void;
   skorWallet: (tokenId: number) => Promise<number | null>;
 }
@@ -415,6 +416,7 @@ export function cekKonfluensiAlpha(db: Database.Database, efek: EfekThesis, kini
     // Juga ke penerima sinyal (user 13 Sep 2026 malam, $CATS: 3 caller fomomulti 22:55 → user ambil manual & profit,
     // 7 mnt sebelum alert picadura; "yang seperti ini dikirim ke penerima signal"). Rem tetap kv per CA di atas.
     efek.kirimSinyal(kartu);
+    if ((chain ?? tok?.chain) === "arc") efek.kirimArc?.(kartu); // grup ARC
     if (tok) efek.catat({ tokenId: tok.id, sumber: "alpha-konfluensi", kekuatan: g.n, detail: `${g.n} caller alpha dalam ${menit} mnt: ${callers.map((c) => c.caller).join(", ")}` });
     dikirim++;
   }
@@ -508,6 +510,7 @@ export function cekKeluarKonfluensi(db: Database.Database, efek: EfekThesis, kin
       ekorCa(chain, j.ca);
     efek.kirimSinyal(kartu);
     efek.kirimUmum(kartu);
+    if ((chain ?? tok?.chain) === "arc") efek.kirimArc?.(kartu); // grup ARC
     if (tok) efek.catat({ tokenId: tok.id, sumber: "konfluensi-keluar", kekuatan: daftar.length, detail: `${j.handle} jual ${usd(j.usd)} via ${j.sumber}; sudah keluar ${daftar.length}` });
     dikirim++;
   }
@@ -521,6 +524,7 @@ function efekProduksi(): EfekThesis {
   return {
     kirimSinyal: (k) => notifySinyal(k),
     kirimUmum: (p) => notify(p),
+    kirimArc: (p) => notifyArc(p),
     catat: (p) => catatSinyal(p),
     skorWallet: async (tokenId) => {
       try {

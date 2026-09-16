@@ -20,7 +20,7 @@ import { batalStopGmgn, teksDaftarStopGmgn } from "../dagang/stopGmgn.js";
 import { kvGetJson, kvSetJson } from "../db/database.js";
 import type { Chain } from "../collectors/types.js";
 import { getSummary, resetPortfolio } from "../dagang/portofolio.js";
-import { onNotify, onNotifySinyal } from "../events.js";
+import { onNotify, onNotifyArc, onNotifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 import { laporanCekToken } from "../belajar/cekToken.js";
 import {
@@ -149,6 +149,26 @@ export async function startBot(): Promise<boolean> {
       }
       if (ctx.chat?.type === "private" && ctx.chat.id === getConfig().telegram.chatIdSinyal && teksMasuk.startsWith("/")) {
         await ctx.reply("Chat ini hanya menerima kartu sinyal. Perintah bot dijalankan dari chat utama.");
+        return;
+      }
+      // GRUP ARC (user 16 Sep 2026): dijalankan pemilik DI DALAM grup ARC → semua sinyal & info chain arc ke grup itu
+      if (dariPemilik && ctx.chat && teksMasuk.startsWith("/pasang_arc")) {
+        const c = getConfig();
+        c.telegram.chatIdArc = ctx.chat.id;
+        saveConfig(c);
+        await ctx.reply(
+          `✅ Grup ini terpasang sebagai GRUP ARC (chat ${ctx.chat.id}).\n` +
+            `Masuk ke sini: semua alert copyfomo chain arc (termasuk yang tidak lolos saringan, dengan alasannya), kartu posisi paper F4A, ` +
+            `konfluensi Arc, exit posisi Arc, status kesiapan live Arc, ringkasan pasar Arc tiap jam, dan papan wallet Arc.\n` +
+            `Cabut dengan /cabut_arc.`,
+        );
+        return;
+      }
+      if (dariPemilik && ctx.chat && teksMasuk.startsWith("/cabut_arc")) {
+        const c = getConfig();
+        c.telegram.chatIdArc = 0;
+        saveConfig(c);
+        await ctx.reply("✅ Grup ARC dicabut — pesan Arc kembali ke chat utama bot.");
         return;
       }
       if (dariPemilik && ctx.chat && teksMasuk.startsWith("/izinkan")) {
@@ -602,6 +622,12 @@ export async function startBot(): Promise<boolean> {
   onNotifySinyal(async (pesan) => {
     const tujuan = getConfig().telegram.chatIdSinyal;
     if (tujuan) await sendMessageKe(tujuan, pesan);
+  });
+  // Semua pesan chain arc → grup ARC; bila grup belum dipasang, jatuh ke chat utama agar tidak hilang
+  onNotifyArc(async (pesan) => {
+    const tujuan = getConfig().telegram.chatIdArc;
+    if (tujuan) { if (await sendMessageKe(tujuan, pesan)) return; }
+    await sendMessage(pesan);
   });
 
   // Proposal baru dari pipeline → kirim dengan tombol / auto-aktivasi

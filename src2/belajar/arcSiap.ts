@@ -4,7 +4,7 @@
 import { getConfig } from "../config.js";
 import { permintaanTandaTangan } from "../dagang/gmgnTrade.js";
 import { getDb, kvGet, kvSet, kvSetJson } from "../db/database.js";
-import { notify } from "../events.js";
+import { notifyArc } from "../events.js";
 import { logger } from "../util/logger.js";
 
 export const USDC_ARC_ERC20 = "0x3600000000000000000000000000000000000000";
@@ -49,7 +49,7 @@ export async function arcSiapTick(): Promise<void> {
     logger.info(`arc-siap: quote ${quote.ok ? "OK" : "gagal (" + quote.pesan + ")"}, paper F4A ${paper.n} tutup, menang ${paper.menang}, per $8 ${paper.pnl8.toFixed(2)} → ${siap ? "SIAP" : "belum"}`);
     if (siap && Date.now() - Number(kvGet("arc_siap_notif") ?? 0) > 12 * 3600e3) {
       kvSet("arc_siap_notif", String(Date.now()));
-      notify(`🟦 ARC SIAP LIVE: quote GMGN Arc berhasil (input ${quote.input === USDC_ARC_ERC20 ? "USDC ERC-20" : "USDC native"}), paper F4A ${paper.n} posisi tutup, menang ${paper.menang}, per $8 +$${paper.pnl8.toFixed(2)}. Langkah berikut: uji satu beli kecil lalu nyalakan live Arc.`);
+      notifyArc(`🟦 ARC SIAP LIVE: quote GMGN Arc berhasil (input ${quote.input === USDC_ARC_ERC20 ? "USDC ERC-20" : "USDC native"}), paper F4A ${paper.n} posisi tutup, menang ${paper.menang}, per $8 +$${paper.pnl8.toFixed(2)}. Langkah berikut: uji satu beli kecil lalu nyalakan live Arc.`);
     }
   } catch (err) {
     logger.warn({ err: String(err) }, "arc-siap gagal");

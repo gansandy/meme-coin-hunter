@@ -27,3 +27,24 @@ export function notifySinyal(pesan: string): void {
     Promise.resolve(fn(pesan)).catch(() => {});
   }
 }
+
+// JALUR GRUP ARC (user 16 Sep 2026: "semua signal dan info ARC ke grup ARC"): semua pesan chain arc.
+// Bila grup belum dipasang (telegram.chatIdArc = 0) pengirim jatuh ke chat utama, jadi tidak ada pesan hilang.
+const handlersArc: Handler[] = [];
+
+export function onNotifyArc(fn: Handler): void {
+  handlersArc.push(fn);
+}
+
+export function notifyArc(pesan: string): void {
+  if (handlersArc.length === 0) { notify(pesan); return; }
+  for (const fn of handlersArc) {
+    Promise.resolve(fn(pesan)).catch(() => {});
+  }
+}
+
+/** Pesan tentang satu token: chain arc → grup ARC, chain lain → chat utama. */
+export function notifyChain(chain: string | null | undefined, pesan: string): void {
+  if (chain === "arc") notifyArc(pesan);
+  else notify(pesan);
+}

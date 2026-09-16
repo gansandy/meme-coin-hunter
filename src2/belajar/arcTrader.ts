@@ -1,0 +1,272 @@
+// PEMINDAI TRADER & DENYUT PASAR ARC (user 16 Sep 2026: "scan ARC chain siapa trader bagusnya,
+// semua signal dan info ARC ke grup ARC").
+//
+// Arc belum diliput copyfomo (alert KOL) maupun data trader GMGN, jadi satu-satunya sumber "siapa yang
+// untung di sana" adalah log on-chain. Semua swap Arc lewat PoolManager V4 tunggal (0x8366a39c…), jadi:
+//   beli  = Transfer token KELUAR dari PoolManager  (topics[1] = PM)
+//   jual  = Transfer token MASUK ke PoolManager     (topics[2] = PM)
+//   nilai = Transfer USDC ERC-20 (0x3600…, 6 desimal) pada tx yang sama, arah berlawanan
+// Lawan transaksi di log sering router/agregator, jadi pemilik sebenarnya diambil dari `from` transaksi
+// (eth_getTransactionByHash) — hanya untuk tx di atas ambang USD supaya hemat kuota RPC publik.
+//
+// Hasil disimpan ke tabel arc_trader per jendela; papan 24 jam dipakai untuk (a) kartu ke grup ARC dan
+// (b) sinyal: bila wallet yang terbukti untung membeli token baru, kartu dikirim ke grup ARC.
+import { getConfig } from "../config.js";
+import { getDb, kvGet, kvSet, kvGetJson, kvSetJson } from "../db/database.js";
+import { upsertToken } from "../db/repos.js";
+import { fetchNewPools, fetchTrendingPools } from "../collectors/geckoterminal.js";
+import type { DiscoveredToken } from "../collectors/types.js";
+import { notifyArc } from "../events.js";
+import { logger } from "../util/logger.js";
+
+const RPC = ["https://rpc.mainnet.arc.io", "https://arc.drpc.org"];
+const PM = "0x8366a39cc670b4001a1121b8f6a443a643e40951";
+const USDC_ERC20 = "0x3600000000000000000000000000000000000000";
+const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const pad32 = (a: string) => "0x" + a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+const dariTopic = (t: string) => "0x" + t.slice(-40).toLowerCase();
+const tidur = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const usdTeks = (n: number) => (n >= 1000 ? `$${(n / 1000).toFixed(1)}k` : `$${Math.round(n)}`);
+
+interface LogRpc { address: string; topics: string[]; data: string; transactionHash: string; blockNumber: string }
+
+let terakhirRpc = 0;
+/** RPC Arc publik: panggilan diserialkan + jeda; "rate limit" dicoba ulang dengan mundur bertahap. */
+async function rpcArc<T>(method: string, params: unknown[], percobaan = 0): Promise<T> {
+  const jeda = getConfig().arcTrader.jedaRpcMs - (Date.now() - terakhirRpc);
+  if (jeda > 0) await tidur(jeda);
+  terakhirRpc = Date.now();
+  const url = RPC[percobaan % RPC.length]!;
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(30_000) });
+    const j = (await r.json()) as { result?: T; error?: { message?: string } };
+    if (j.error) {
+      const pesan = j.error.message ?? "rpc error";
+      if (/rate limit|timeout|busy/i.test(pesan) && percobaan < 4) { await tidur(1200 * (percobaan + 1)); return rpcArc<T>(method, params, percobaan + 1); }
+      throw new Error(pesan);
+    }
+    return j.result as T;
+  } catch (e) {
+    if (percobaan < 3 && !/max results|range too large/i.test(String(e))) { await tidur(800 * (percobaan + 1)); return rpcArc<T>(method, params, percobaan + 1); }
+    throw e;
+  }
+}
+
+/** eth_getLogs dengan pembelahan otomatis: RPC Arc menolak > 2000 hasil / rentang terlalu besar. */
+async function logsArc(address: string, topics: (string | null)[], dari: number, sampai: number): Promise<LogRpc[]> {
+  try {
+    return await rpcArc<LogRpc[]>("eth_getLogs", [{ address, topics, fromBlock: "0x" + dari.toString(16), toBlock: "0x" + sampai.toString(16) }]);
+  } catch (e) {
+    if (!/max results|range too large/i.test(String(e)) || sampai - dari < 2) throw e;
+    const tengah = Math.floor((dari + sampai) / 2);
+    return [...(await logsArc(address, topics, dari, tengah)), ...(await logsArc(address, topics, tengah + 1, sampai))];
+  }
+}
+
+interface AkuWallet { beli: number; jual: number; tx: number; token: Map<string, { b: number; j: number }> }
+
+/** Token Arc teraktif menurut GeckoTerminal (trending + pool baru), sekaligus di-upsert ke tabel tokens. */
+export async function tokenArcTeratas(maks: number, minVol24h: number): Promise<DiscoveredToken[]> {
+  const semua = [...(await fetchTrendingPools("arc")), ...(await fetchNewPools("arc"))];
+  const per = new Map<string, DiscoveredToken>();
+  for (const t of semua) {
+    if (!t.address || !/^0x[0-9a-fA-F]{40}$/.test(t.address)) continue;
+    const k = t.address.toLowerCase();
+    const lama = per.get(k);
+    if (!lama || (t.vol24hUsd ?? 0) > (lama.vol24hUsd ?? 0)) per.set(k, t);
+  }
+  const urut = [...per.values()].filter((t) => (t.vol24hUsd ?? 0) >= minVol24h).sort((a, b) => (b.vol24hUsd ?? 0) - (a.vol24hUsd ?? 0));
+  for (const t of urut.slice(0, maks)) {
+    try {
+      upsertToken({ chain: "arc", address: t.address, symbol: t.symbol ?? null, name: t.name ?? null, priceUsd: t.priceUsd, mcapUsd: t.mcapUsd, liquidityUsd: t.liquidityUsd, vol24hUsd: t.vol24hUsd, pairAddress: t.pairAddress ?? null, pairCreatedAt: t.pairCreatedAt ?? null, source: "arc-pindai" });
+    } catch (err) { logger.warn({ err: String(err) }, "arc: upsert token gagal"); }
+  }
+  return urut.slice(0, maks);
+}
+
+/**
+ * Pindai satu jendela blok: siapa beli & jual token Arc teraktif, berapa USD-nya.
+ * Nilai USD diambil dari kaki USDC pada tx yang sama; tx multi-hop (lebih dari satu kaki USDC di
+ * PoolManager) DILEWATI supaya nilainya tidak salah tempel ke token lain.
+ */
+export async function pindaiTraderArc(): Promise<{ token: number; wallet: number; tx: number; blokAwal: number; blokAkhir: number; papan: Array<{ wallet: string; net: number; beli: number; jual: number; tokenN: number }>; beliBaru: Array<{ wallet: string; ca: string; symbol: string | null; usd: number }> }> {
+  const c = getConfig().arcTrader;
+  const blokAkhir = Number(await rpcArc<string>("eth_blockNumber", []));
+  const blokAwal = Math.max(1, blokAkhir - c.blokMundur);
+  const tokens = await tokenArcTeratas(c.tokenTeratas, c.minVol24hTokenUsd);
+  const perTx = new Map<string, { ca: string; symbol: string | null; tokKeluar: boolean; usd: number; kakiUsdc: number; kakiToken: number }>();
+
+  for (const t of tokens) {
+    const ca = t.address.toLowerCase();
+    const tOut = await logsArc(ca, [TRANSFER, pad32(PM), null], blokAwal, blokAkhir);   // pool → pembeli
+    const tIn = await logsArc(ca, [TRANSFER, null, pad32(PM)], blokAwal, blokAkhir);    // penjual → pool
+    const hash = new Set<string>([...tOut, ...tIn].map((l) => l.transactionHash));
+    if (hash.size === 0) continue;
+    for (const l of tOut) {
+      const e = perTx.get(l.transactionHash) ?? { ca, symbol: t.symbol ?? null, tokKeluar: true, usd: 0, kakiUsdc: 0, kakiToken: 0 };
+      e.ca = ca; e.symbol = t.symbol ?? null; e.tokKeluar = true; e.kakiToken++; perTx.set(l.transactionHash, e);
+    }
+    for (const l of tIn) {
+      const e = perTx.get(l.transactionHash) ?? { ca, symbol: t.symbol ?? null, tokKeluar: false, usd: 0, kakiUsdc: 0, kakiToken: 0 };
+      e.ca = ca; e.symbol = t.symbol ?? null; e.tokKeluar = false; e.kakiToken++; perTx.set(l.transactionHash, e);
+    }
+  }
+  if (perTx.size === 0) return { token: tokens.length, wallet: 0, tx: 0, blokAwal, blokAkhir, papan: [], beliBaru: [] };
+
+  // Kaki USDC di PoolManager pada rentang yang sama (dua arah) → nilai USD per tx
+  for (const arahMasuk of [true, false]) {
+    const topics = arahMasuk ? [TRANSFER, null, pad32(PM)] : [TRANSFER, pad32(PM), null];
+    const l = await logsArc(USDC_ERC20, topics, blokAwal, blokAkhir);
+    for (const x of l) {
+      const e = perTx.get(x.transactionHash);
+      if (!e) continue;
+      e.kakiUsdc++;
+      e.usd += Number(BigInt(x.data)) / 1e6;
+    }
+  }
+
+  // Pemilik sebenarnya = pengirim transaksi (router menutupi wallet di log). Hanya tx besar, hemat kuota.
+  const kandidat = [...perTx.entries()].filter(([, e]) => e.usd >= c.minUsdTx && e.kakiUsdc <= 2 && e.kakiToken <= 2).sort((a, b) => b[1].usd - a[1].usd).slice(0, c.maksTxResolve);
+  const wallet = new Map<string, AkuWallet>();
+  const beliBaru: Array<{ wallet: string; ca: string; symbol: string | null; usd: number }> = [];
+  for (const [tx, e] of kandidat) {
+    let dari: string | null = null;
+    try { dari = (await rpcArc<{ from?: string } | null>("eth_getTransactionByHash", [tx]))?.from?.toLowerCase() ?? null; } catch { dari = null; }
+    if (!dari) continue;
+    const w = wallet.get(dari) ?? { beli: 0, jual: 0, tx: 0, token: new Map<string, { b: number; j: number }>() };
+    const pt = w.token.get(e.ca) ?? { b: 0, j: 0 };
+    if (e.tokKeluar) { w.beli += e.usd; pt.b += e.usd; } else { w.jual += e.usd; pt.j += e.usd; }
+    w.tx++; w.token.set(e.ca, pt); wallet.set(dari, w);
+    if (e.tokKeluar && e.usd >= c.minBeliSinyalUsd) beliBaru.push({ wallet: dari, ca: e.ca, symbol: e.symbol, usd: e.usd });
+  }
+
+  // Simpan jendela ini
+  const db = getDb();
+  const kini = Date.now();
+  const ins = db.prepare("INSERT INTO arc_trader (wallet, pada, blok_awal, blok_akhir, beli_usd, jual_usd, net_usd, token_n, tx_n, detail_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+  const simpan = db.transaction((rows: Array<[string, AkuWallet]>) => {
+    for (const [w, a] of rows) {
+      const detail: Record<string, { b: number; j: number }> = {};
+      for (const [ca, v] of a.token) detail[ca] = { b: Math.round(v.b), j: Math.round(v.j) };
+      ins.run(w, kini, blokAwal, blokAkhir, a.beli, a.jual, a.jual - a.beli, a.token.size, a.tx, JSON.stringify({ token: detail }));
+    }
+  });
+  simpan([...wallet.entries()]);
+
+  const papan = [...wallet.entries()].map(([w, a]) => ({ wallet: w, net: a.jual - a.beli, beli: a.beli, jual: a.jual, tokenN: a.token.size })).sort((a, b) => b.net - a.net);
+  return { token: tokens.length, wallet: wallet.size, tx: kandidat.length, blokAwal, blokAkhir, papan, beliBaru };
+}
+
+export interface BarisPapanArc { wallet: string; beli: number; jual: number; net: number; tokenN: number; txN: number; jendela: number }
+
+/** Papan wallet Arc dari tabel arc_trader (default 24 jam). */
+export function papanTraderArc(jam = 24, batas = 10): BarisPapanArc[] {
+  const rows = getDb().prepare(
+    `SELECT wallet, SUM(beli_usd) beli, SUM(jual_usd) jual, SUM(net_usd) net, SUM(tx_n) txN, COUNT(*) jendela
+       FROM arc_trader WHERE pada > ? GROUP BY wallet ORDER BY net DESC LIMIT ?`,
+  ).all(Date.now() - jam * 3600e3, batas) as Array<{ wallet: string; beli: number; jual: number; net: number; txN: number; jendela: number }>;
+  const tok = getDb().prepare("SELECT detail_json FROM arc_trader WHERE wallet = ? AND pada > ?");
+  return rows.map((r) => {
+    const set = new Set<string>();
+    for (const d of tok.all(r.wallet, Date.now() - jam * 3600e3) as Array<{ detail_json: string | null }>) {
+      try { for (const k of Object.keys((JSON.parse(d.detail_json ?? "{}") as { token?: Record<string, unknown> }).token ?? {})) set.add(k); } catch { /* abaikan */ }
+    }
+    return { wallet: r.wallet, beli: r.beli, jual: r.jual, net: r.net, tokenN: set.size, txN: r.txN, jendela: r.jendela };
+  });
+}
+
+/** Job arc-trader: pindai, simpan, kirim kartu papan + sinyal "wallet bagus beli" ke grup ARC. */
+export async function arcTraderTick(): Promise<void> {
+  const c = getConfig().arcTrader;
+  if (!c.aktif) return;
+  const t0 = Date.now();
+  const h = await pindaiTraderArc();
+  const menit = Math.round(((h.blokAkhir - h.blokAwal) * 0.5) / 60);
+  logger.info(`arc-trader: ${h.token} token, ${h.tx} tx besar, ${h.wallet} wallet, ${menit} mnt, ${Math.round((Date.now() - t0) / 1000)} dtk`);
+  if (h.wallet === 0) return;
+
+  // Wallet terbukti (papan 24 jam) yang membeli di jendela ini → sinyal ke grup ARC
+  const papan24 = papanTraderArc(24, 40);
+  const bagus = new Map(papan24.filter((p) => p.net >= c.minNetBoardUsd && p.jendela >= 2).map((p) => [p.wallet, p]));
+  kvSetJson("arc_wallet_bagus", [...bagus.keys()]);
+  for (const b of h.beliBaru) {
+    const p = bagus.get(b.wallet);
+    if (!p) continue;
+    const kunci = `arc_sinyal_${b.wallet}_${b.ca}`;
+    if (kvGet(kunci)) continue;
+    kvSet(kunci, String(Date.now()));
+    notifyArc(
+      `🟩 ARC WALLET BAGUS BELI $${b.symbol ?? "?"} ${usdTeks(b.usd)}\n` +
+        `Wallet ${b.wallet.slice(0, 10)}… — 24 jam terakhir net ${usdTeks(p.net)} dari ${p.tokenN} token (${p.txN} tx)\n` +
+        `CA: ${b.ca}`,
+    );
+  }
+
+  if (!c.kartuTiapTick) return;
+  const barisJendela = h.papan.filter((p) => Math.abs(p.net) >= 200).slice(0, 5)
+    .map((p) => `${p.wallet.slice(0, 10)}… ${p.net >= 0 ? "+" : "−"}${usdTeks(Math.abs(p.net))} (beli ${usdTeks(p.beli)}, jual ${usdTeks(p.jual)}, ${p.tokenN} token)`);
+  const baris24 = papan24.slice(0, 5).map((p, i) => `${i + 1}. ${p.wallet.slice(0, 10)}… net ${usdTeks(p.net)} · ${p.tokenN} token · ${p.txN} tx`);
+  notifyArc(
+    `👛 PAPAN TRADER ARC (${menit} mnt terakhir, ${h.token} token teraktif, ${h.tx} tx ≥ ${usdTeks(c.minUsdTx)})\n` +
+      (barisJendela.length ? barisJendela.join("\n") : "tidak ada pergerakan besar di jendela ini") +
+      (baris24.length ? `\n\n🏆 24 jam:\n${baris24.join("\n")}` : "") +
+      `\nℹ️ net = jual − beli pada jendela itu. Net besar dengan beli $0 = menjual barang lama (sniper/alokasi), belum tentu trader bagus;` +
+      ` wallet dinilai "bagus" hanya bila untung di ≥ 2 jendela.`,
+  );
+}
+
+/** Job arc-pasar: denyut pasar Arc tiap jam + kartu token baru yang ramai (sumber sinyal saat copyfomo belum meliput Arc). */
+export async function arcPasarTick(): Promise<void> {
+  const c = getConfig().arcPasar;
+  if (!c.aktif) return;
+  const semua = [...(await fetchTrendingPools("arc")), ...(await fetchNewPools("arc"))];
+  if (semua.length === 0) return;
+  const per = new Map<string, DiscoveredToken>();
+  for (const t of semua) {
+    if (!t.address) continue;
+    const k = t.address.toLowerCase();
+    const lama = per.get(k);
+    if (!lama || (t.vol24hUsd ?? 0) > (lama.vol24hUsd ?? 0)) per.set(k, t);
+  }
+  const daftar = [...per.values()];
+  const kini = Date.now();
+  const umurJam = (t: DiscoveredToken) => (t.pairCreatedAt ? (kini - t.pairCreatedAt) / 3600e3 : Infinity);
+
+  // Simbol kembar = risiko salinan (kasus ARCHITECTS 3 versi, PEG 2 versi pada 16 Sep)
+  const hitungSimbol = new Map<string, number>();
+  for (const t of daftar) { const s = (t.symbol ?? "?").toUpperCase(); hitungSimbol.set(s, (hitungSimbol.get(s) ?? 0) + 1); }
+
+  // Kartu token baru ramai: umur ≤ batas, volume 1 jam & pembeli cukup, pembeli > penjual
+  for (const t of daftar) {
+    if (umurJam(t) > c.umurMaksJam) continue;
+    if ((t.vol1hUsd ?? 0) < c.minVol1hUsd || (t.buys1h ?? 0) < c.minBeli1h) continue;
+    if ((t.buys1h ?? 0) < (t.sells1h ?? 0) * 1.2) continue;
+    const kunci = `arc_pasar_${t.address.toLowerCase()}`;
+    if (kvGet(kunci)) continue;
+    kvSet(kunci, String(kini));
+    const kembar = (hitungSimbol.get((t.symbol ?? "?").toUpperCase()) ?? 0) > 1;
+    notifyArc(
+      `🆕 ARC RAMAI $${t.symbol ?? "?"} — umur ${umurJam(t) < 1 ? Math.round(umurJam(t) * 60) + " mnt" : umurJam(t).toFixed(1) + " jam"}\n` +
+        `vol 1 jam ${usdTeks(t.vol1hUsd ?? 0)} · beli/jual ${t.buys1h ?? 0}/${t.sells1h ?? 0} · liq ${t.liquidityUsd ? usdTeks(t.liquidityUsd) : "? (bonding curve)"} · MC ${t.mcapUsd ? usdTeks(t.mcapUsd) : "?"}` +
+        (kembar ? `\n⚠️ ada ${hitungSimbol.get((t.symbol ?? "?").toUpperCase())} token bernama sama di Arc — cocokkan CA dengan akun resmi proyek` : "") +
+        `\nCA: ${t.address}`,
+    );
+  }
+
+  if (!c.kartuTiapJam) return;
+  const sebelum = kvGetJson<Record<string, number>>("arc_pasar_harga", {}) ?? {};
+  const teratas = daftar.filter((t) => (t.vol24hUsd ?? 0) > 0).sort((a, b) => (b.vol24hUsd ?? 0) - (a.vol24hUsd ?? 0)).slice(0, 6);
+  const baris = teratas.map((t) => {
+    const lama = sebelum[t.address.toLowerCase()];
+    const ubah = lama && lama > 0 && t.priceUsd ? ((t.priceUsd - lama) / lama) * 100 : null;
+    return `$${t.symbol ?? "?"} ${ubah === null ? "" : `${ubah >= 0 ? "+" : ""}${ubah.toFixed(0)}% · `}vol24j ${usdTeks(t.vol24hUsd ?? 0)} · liq ${t.liquidityUsd ? usdTeks(t.liquidityUsd) : "?"}`;
+  });
+  const simpanHarga: Record<string, number> = {};
+  for (const t of daftar) if (t.priceUsd) simpanHarga[t.address.toLowerCase()] = t.priceUsd;
+  kvSetJson("arc_pasar_harga", simpanHarga);
+  const baru = daftar.filter((t) => umurJam(t) <= 6).length;
+  notifyArc(
+    `📊 DENYUT PASAR ARC (${daftar.length} pool terpantau, ${baru} lahir ≤ 6 jam)\n${baris.join("\n")}` +
+      `\nℹ️ Persen = perubahan sejak kartu sebelumnya.`,
+  );
+}

@@ -8,7 +8,7 @@ import { catatCallSmartMoney } from "./callSmartMoney.js";
 import { bukaPosisiUji } from "../dagang/posisi.js";
 import type { TradePlan } from "../dagang/strategi.js";
 import { hitungUkuranPosisi } from "../dagang/sizing.js";
-import { notify, notifySinyal } from "../events.js";
+import { notify, notifyArc, notifySinyal } from "../events.js";
 import { konteksDip } from "./konteksAlert.js";
 import { abDariAlert } from "./absorpsi.js";
 import { logger } from "../util/logger.js";
@@ -208,6 +208,7 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
         notify(`⚠️ ${a.handle} JUAL $${a.symbol} ${usd(a.sizeUsd)}${a.kelipatan !== null ? ` di ${a.kelipatan}x` : ""} — kita memegang posisi #${p.id}. Pertimbangkan keluar.`);
       }
     }
+    if (a.chain === "arc") notifyArc(`🔻 ARC · ${a.handle} JUAL $${a.symbol} ${usd(a.sizeUsd)}${a.kelipatan !== null ? ` di ${a.kelipatan}×` : ""}\nCA: ${a.ca}`); // grup ARC: jual juga dilaporkan
     return `🔴 ${inti}`;
   }
 
@@ -301,6 +302,17 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
   // < 40× likuiditas (konsisten dengan thesis stop), likuiditas ≥ $10k.
   const turnoverF4 = token && (token.liquidity_usd ?? 0) > 0 ? (token.vol24h_usd ?? 0) / (token.liquidity_usd ?? 1) : 0;
   const alasanTolakF4 = !token ? "" : perilaku.distribusi ? (perilaku.scam ?? "trader sudah jual di token ini") : (a.kelipatan ?? 1) >= 2.5 ? `terlambat ${a.kelipatan}× sejak beli pertama` : turnoverF4 >= 40 ? `turnover ${turnoverF4.toFixed(0)}× likuiditas` : (token.liquidity_usd ?? 0) < 10_000 && !(token.chain === "arc" && !((token.liquidity_usd ?? 0) > 0)) ? `likuiditas $${Math.round(token.liquidity_usd ?? 0)} < $10k` : ""; // Arc: bonding curve launchpad → likuiditas tak dilaporkan Gecko, dinilai lewat volume di F4A
+  // GRUP ARC (user 16 Sep 2026: "semua signal dan info ARC ke grup ARC"): SETIAP alert chain arc diteruskan apa adanya —
+  // lolos saringan maupun tidak — lengkap dengan alasan tolaknya, supaya user bisa menilai sendiri & ambil manual di Cove.
+  if (a.chain === "arc") {
+    const liqTeks = token && (token.liquidity_usd ?? 0) > 0 ? `liq ${usd(token.liquidity_usd)}` : `liq ? (bonding curve) · vol24j ${usd(token?.vol24h_usd ?? null)}`;
+    notifyArc(
+      `🟦 ARC · ${a.handle} BELI $${a.symbol} ${usd(a.sizeUsd)}\n` +
+        `MC ${usd(a.mcapUsd)} · umur ${a.umurMenit === null || a.umurMenit === undefined ? "?" : Math.round(a.umurMenit) + " mnt"} · ${liqTeks}` +
+        (alasanTolakF4 ? `\n⚠️ saringan F4: ${alasanTolakF4}` : "") +
+        `\nCA: ${a.ca}`,
+    );
+  }
   if (token && u.aktif && u.alertFomoTrailing && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= u.alertFomoMcapMaksUsd && (a.umurMenit ?? Infinity) <= u.alertFomoUmurMaksJam * 60 && alasanTolakF4) {
     // KARTU "F4 LEWAT" DIKIRIM ULANG (10 Sep 2026; Hound 8 Sep 20:20 ditolak diam-diam karena kv penanda sudah ada
     // dari alert sebelumnya): kv uji_F4_tolak_<token> = waktu penolakan terakhir; kartu dikirim lagi bila > 6 jam.
@@ -410,7 +422,7 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
         if (pos) {
           kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: kodeF4A, timeStopMenit: ax.timeStopMenit, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: 0 }));
           const teksA = `🟦 ${kodeF4A} (Arc, paper, ikut ${a.handle}) $${a.symbol}: posisi #${pos.id} $${modal}. MC ${usd(a.mcapUsd)}, umur ${a.umurMenit === null ? "?" : Math.round(a.umurMenit) + " mnt"}, liq ${usd(token.liquidity_usd)}.\nCA: ${token.address}`;
-          notify(teksA);
+          notifyArc(teksA); // grup ARC
           if (!sufiksTrader) notifySinyal(teksA);
         }
       }
@@ -476,7 +488,7 @@ TP +43% jual 40%, +130% jual 30%, sisa trailing 35%; SL -35%; time stop 12 jam.`
       if (belumDikirim) {
         kvSet(kunciK, String(Date.now())); kvSet(kunciK + "_n", String(pembeli.length));
         const kartuK = `🧲 KONFLUENSI $${a.symbol} (${a.chain ?? "?"}): ${pembeli.length} trader terpantau beli dalam ${menitRentang} mnt · MC saat pertama ${usd(mcapPertama)} → kini ${usd(a.mcapUsd)} · sudah jual: ${sudahJual}${diAtasEntriPct !== null ? ` · harga kini ${diAtasEntriPct >= 0 ? "+" : ""}${diAtasEntriPct.toFixed(0)}% dari rata-rata entri` : ""}\n${rekam.join("\n")}\n\`${a.ca}\``;
-        notify(kartuK);
+        if (token.chain === "arc") notifyArc(kartuK); else notify(kartuK); // chain arc → grup ARC
         notifySinyal(kartuK); // user 13 Sep 2026 ($CATS): kartu konfluensi juga ke penerima sinyal
 
         catatSinyal({ tokenId: token.id, sumber: "fomo-konfluensi", kekuatan: pembeli.length, detail: `${pembeli.length} trader dalam ${menitRentang} mnt, sudah jual ${sudahJual}, MC ${usd(mcapPertama)}→${usd(a.mcapUsd)}` });
