@@ -65,6 +65,26 @@ async function logsArc(address: string, topics: (string | null)[], dari: number,
 
 interface AkuWallet { beli: number; jual: number; tx: number; token: Map<string, { b: number; j: number }> }
 
+// WALLET TERPANTAU DI ARC (16 Sep 2026): 123 dari 549 wallet trader yang kita kenal (fomo_wallet + rh_tape)
+// sudah bertransaksi di Arc. Copyfomo belum mengirim alert chain arc, jadi kecocokan `from` transaksi pada
+// pindaian di bawah ini = satu-satunya cara tahu "trader yang kita ikuti sedang beli apa di Arc".
+let cacheTerpantau: { pada: number; peta: Map<string, string> } | null = null;
+export function walletTerpantau(): Map<string, string> {
+  if (cacheTerpantau && Date.now() - cacheTerpantau.pada < 10 * 60e3) return cacheTerpantau.peta;
+  const peta = new Map<string, string>();
+  const db = getDb();
+  try {
+    for (const r of db.prepare("SELECT wallet, handle FROM fomo_wallet WHERE wallet LIKE '0x%'").all() as Array<{ wallet: string; handle: string | null }>) {
+      peta.set(r.wallet.toLowerCase(), r.handle ?? "?");
+    }
+    for (const r of db.prepare("SELECT wallet, handle, COUNT(*) n FROM rh_tape WHERE wallet LIKE '0x%' GROUP BY wallet ORDER BY n DESC LIMIT 200").all() as Array<{ wallet: string; handle: string | null }>) {
+      if (!peta.has(r.wallet.toLowerCase())) peta.set(r.wallet.toLowerCase(), r.handle ?? "wallet tape");
+    }
+  } catch (err) { logger.warn({ err: String(err) }, "arc: daftar wallet terpantau gagal"); }
+  cacheTerpantau = { pada: Date.now(), peta };
+  return peta;
+}
+
 /** Token Arc teraktif menurut GeckoTerminal (trending + pool baru), sekaligus di-upsert ke tabel tokens. */
 export async function tokenArcTeratas(maks: number, minVol24h: number): Promise<DiscoveredToken[]> {
   const semua = [...(await fetchTrendingPools("arc")), ...(await fetchNewPools("arc"))];
@@ -89,7 +109,12 @@ export async function tokenArcTeratas(maks: number, minVol24h: number): Promise<
  * Nilai USD diambil dari kaki USDC pada tx yang sama; tx multi-hop (lebih dari satu kaki USDC di
  * PoolManager) DILEWATI supaya nilainya tidak salah tempel ke token lain.
  */
-export async function pindaiTraderArc(): Promise<{ token: number; wallet: number; tx: number; blokAwal: number; blokAkhir: number; papan: Array<{ wallet: string; net: number; beli: number; jual: number; tokenN: number }>; beliBaru: Array<{ wallet: string; ca: string; symbol: string | null; usd: number }> }> {
+export async function pindaiTraderArc(): Promise<{
+  token: number; wallet: number; tx: number; blokAwal: number; blokAkhir: number;
+  papan: Array<{ wallet: string; net: number; beli: number; jual: number; tokenN: number }>;
+  beliBaru: Array<{ wallet: string; ca: string; symbol: string | null; usd: number }>;
+  terpantau: Array<{ wallet: string; handle: string; ca: string; symbol: string | null; usd: number; beli: boolean }>;
+}> {
   const c = getConfig().arcTrader;
   const blokAkhir = Number(await rpcArc<string>("eth_blockNumber", []));
   const blokAwal = Math.max(1, blokAkhir - c.blokMundur);
@@ -111,7 +136,7 @@ export async function pindaiTraderArc(): Promise<{ token: number; wallet: number
       e.ca = ca; e.symbol = t.symbol ?? null; e.tokKeluar = false; e.kakiToken++; perTx.set(l.transactionHash, e);
     }
   }
-  if (perTx.size === 0) return { token: tokens.length, wallet: 0, tx: 0, blokAwal, blokAkhir, papan: [], beliBaru: [] };
+  if (perTx.size === 0) return { token: tokens.length, wallet: 0, tx: 0, blokAwal, blokAkhir, papan: [], beliBaru: [], terpantau: [] };
 
   // Kaki USDC di PoolManager pada rentang yang sama (dua arah) → nilai USD per tx
   for (const arahMasuk of [true, false]) {
@@ -129,6 +154,8 @@ export async function pindaiTraderArc(): Promise<{ token: number; wallet: number
   const kandidat = [...perTx.entries()].filter(([, e]) => e.usd >= c.minUsdTx && e.kakiUsdc <= 2 && e.kakiToken <= 2).sort((a, b) => b[1].usd - a[1].usd).slice(0, c.maksTxResolve);
   const wallet = new Map<string, AkuWallet>();
   const beliBaru: Array<{ wallet: string; ca: string; symbol: string | null; usd: number }> = [];
+  const terpantau = walletTerpantau();
+  const cocokTerpantau: Array<{ wallet: string; handle: string; ca: string; symbol: string | null; usd: number; beli: boolean }> = [];
   for (const [tx, e] of kandidat) {
     let dari: string | null = null;
     try { dari = (await rpcArc<{ from?: string } | null>("eth_getTransactionByHash", [tx]))?.from?.toLowerCase() ?? null; } catch { dari = null; }
@@ -138,6 +165,8 @@ export async function pindaiTraderArc(): Promise<{ token: number; wallet: number
     if (e.tokKeluar) { w.beli += e.usd; pt.b += e.usd; } else { w.jual += e.usd; pt.j += e.usd; }
     w.tx++; w.token.set(e.ca, pt); wallet.set(dari, w);
     if (e.tokKeluar && e.usd >= c.minBeliSinyalUsd) beliBaru.push({ wallet: dari, ca: e.ca, symbol: e.symbol, usd: e.usd });
+    const handle = terpantau.get(dari);
+    if (handle) cocokTerpantau.push({ wallet: dari, handle, ca: e.ca, symbol: e.symbol, usd: e.usd, beli: e.tokKeluar });
   }
 
   // Simpan jendela ini
@@ -154,7 +183,7 @@ export async function pindaiTraderArc(): Promise<{ token: number; wallet: number
   simpan([...wallet.entries()]);
 
   const papan = [...wallet.entries()].map(([w, a]) => ({ wallet: w, net: a.jual - a.beli, beli: a.beli, jual: a.jual, tokenN: a.token.size })).sort((a, b) => b.net - a.net);
-  return { token: tokens.length, wallet: wallet.size, tx: kandidat.length, blokAwal, blokAkhir, papan, beliBaru };
+  return { token: tokens.length, wallet: wallet.size, tx: kandidat.length, blokAwal, blokAkhir, papan, beliBaru, terpantau: cocokTerpantau };
 }
 
 export interface BarisPapanArc { wallet: string; beli: number; jual: number; net: number; tokenN: number; txN: number; jendela: number }
@@ -184,6 +213,19 @@ export async function arcTraderTick(): Promise<void> {
   const menit = Math.round(((h.blokAkhir - h.blokAwal) * 0.5) / 60);
   logger.info(`arc-trader: ${h.token} token, ${h.tx} tx besar, ${h.wallet} wallet, ${menit} mnt, ${Math.round((Date.now() - t0) / 1000)} dtk`);
   if (h.wallet === 0) return;
+
+  // SINYAL UTAMA ARC: trader yang kita ikuti di Robinhood/Solana ternyata juga bertransaksi di Arc
+  // (123 dari 549 wallet terpantau, 16 Sep 2026). Copyfomo belum mengirim alert arc, jadi ini penggantinya.
+  for (const t of h.terpantau) {
+    const kunci = `arc_terpantau_${t.wallet}_${t.ca}_${t.beli ? "b" : "j"}`;
+    if (kvGet(kunci)) continue;
+    kvSet(kunci, String(Date.now()));
+    notifyArc(
+      `${t.beli ? "🟦" : "🔻"} ARC · ${t.handle} (wallet terpantau) ${t.beli ? "BELI" : "JUAL"} $${t.symbol ?? "?"} ${usdTeks(t.usd)}\n` +
+        `Wallet ${t.wallet.slice(0, 10)}… — dikenal dari Robinhood/Solana, bukan dari alert copyfomo (Arc belum diliput)\n` +
+        `CA: ${t.ca}`,
+    );
+  }
 
   // Wallet terbukti (papan 24 jam) yang membeli di jendela ini → sinyal ke grup ARC
   const papan24 = papanTraderArc(24, 40);
