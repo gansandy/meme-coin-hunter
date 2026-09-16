@@ -1189,6 +1189,25 @@ export const ConfigSchema = z.object({
     blokMaksMundur: z.number().int().min(100).max(20000).default(2400),
     maksTokenPerTick: z.number().int().min(10).max(2000).default(500),
   }).default({ aktif: true, kata: ["aka", "akafun", "aka.fun"], intervalDetik: 60, blokMaksMundur: 2400, maksTokenPerTick: 500 }),
+  // RADAR ARC (user 16 Sep 2026: "kenapa koin bagus sebanyak ini tidak ada yang kamu track?"): semua swap V4/V3/V2
+  // berpasangan USDC dibaca dari rantai tiap `intervalDetik`, diringkas per 5 menit, kartu RUNNER/RAMAI ke grup ARC.
+  arcRadar: z.object({
+    aktif: z.boolean().default(true),
+    intervalDetik: z.number().int().min(20).max(600).default(60),
+    jedaRpcMs: z.number().int().min(50).max(3000).default(350),
+    maksBlokPerTick: z.number().int().min(120).max(6000).default(1200),
+    backfillJam: z.number().min(0).max(168).default(48),
+    backfillPotongPerTick: z.number().int().min(0).max(50).default(6),
+    simpanJam: z.number().min(6).max(168).default(48),
+    minVol15mUsd: z.number().min(0).default(8000),
+    minVol60mUsd: z.number().min(0).default(25_000),
+    naik15mPct: z.number().default(35),
+    naik60mPct: z.number().default(80),
+    minSwap15m: z.number().int().min(0).default(25),
+    ramaiVol60mUsd: z.number().min(0).default(60_000),
+    ramaiUmurMaksJam: z.number().min(0).default(12),
+    eskalasiKali: z.number().min(1.1).default(2),
+  }).default({ aktif: true, intervalDetik: 60, jedaRpcMs: 350, maksBlokPerTick: 1200, backfillJam: 48, backfillPotongPerTick: 6, simpanJam: 48, minVol15mUsd: 8000, minVol60mUsd: 25_000, naik15mPct: 35, naik60mPct: 80, minSwap15m: 25, ramaiVol60mUsd: 60_000, ramaiUmurMaksJam: 12, eskalasiKali: 2 }),
   // DENYUT PASAR ARC: ringkasan pasar tiap jam + kartu token baru yang ramai (pengganti alert copyfomo yang belum meliput Arc)
   arcPasar: z.object({
     aktif: z.boolean().default(true),

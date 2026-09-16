@@ -17,6 +17,7 @@ import { upsertToken } from "../db/repos.js";
 import { fetchNewPools, fetchTrendingPools } from "../collectors/geckoterminal.js";
 import type { DiscoveredToken } from "../collectors/types.js";
 import { notifyArc } from "../events.js";
+import { teratasRadarArc, type StatTokenArc } from "./arcRadar.js";
 import { logger } from "../util/logger.js";
 
 const RPC = ["https://rpc.mainnet.arc.io", "https://arc.drpc.org"];
@@ -102,6 +103,14 @@ export function walletTerpantau(): Map<string, string> {
 
 /** Token Arc teraktif menurut GeckoTerminal (trending + pool baru), sekaligus di-upsert ke tabel tokens. */
 export async function tokenArcTeratas(maks: number, minVol24h: number, pakaiGecko = true): Promise<DiscoveredToken[]> {
+  // Utamakan RADAR on-chain: token dengan volume 1 jam terbesar DAN yang harganya paling naik, supaya pemindai trader
+  // melihat runner yang sedang jalan, bukan 6 token lama bervolume 24 jam terbesar (keluhan user 16 Sep 2026)
+  try {
+    const radar = [...teratasRadarArc("naik60", Math.ceil(maks / 2), 10_000), ...teratasRadarArc("vol60", maks, 10_000)];
+    const unik = new Map<string, DiscoveredToken>();
+    for (const s of radar) if (!unik.has(s.token)) unik.set(s.token, { chain: "arc", address: s.token, symbol: s.simbol ?? undefined, name: s.nama ?? undefined, priceUsd: s.harga ?? undefined, mcapUsd: s.mc ?? undefined, vol24hUsd: s.vol6j, source: "arc-radar" });
+    if (unik.size >= Math.min(3, maks)) return [...unik.values()].slice(0, maks);
+  } catch (err) { logger.warn({ err: String(err) }, "arc: token radar gagal, pakai Gecko/DB"); }
   const semua = pakaiGecko ? [...(await fetchTrendingPools("arc")), ...(await fetchNewPools("arc"))] : [];
   const per = new Map<string, DiscoveredToken>();
   for (const t of semua) {
@@ -401,6 +410,22 @@ ${baris24.join("\n")}` : "\n\n(belum ada wallet yang beli lalu jual di depan pem
 export async function arcPasarTick(): Promise<void> {
   const c = getConfig().arcPasar;
   if (!c.aktif) return;
+  // Ringkasan pasar dari RADAR on-chain (semua pool V4/V3/V2), tidak bergantung GeckoTerminal — dulu daftar ini
+  // hanya 6 token volume Gecko terbesar sehingga "itu-itu saja" (keluhan user 16 Sep 2026)
+  if (c.kartuTiapJam && Date.now() - Number(kvGet("arc_pasar_ringkas_pada") ?? 0) >= 55 * 60e3) {
+    const naik = teratasRadarArc("naik60", 6, 10_000).filter((s) => (s.naik60 ?? 0) > 0);
+    const vol = teratasRadarArc("vol60", 6, 10_000);
+    if (naik.length || vol.length) {
+      kvSet("arc_pasar_ringkas_pada", String(Date.now()));
+      const baris = (s: StatTokenArc) =>
+        `$${s.simbol ?? "?"} ${s.naik60 === null ? "" : `${s.naik60 >= 0 ? "+" : ""}${Math.round(s.naik60)}% 1j · `}vol 1j ${usdTeks(s.vol60)}${s.mc ? ` · MC ${usdTeks(s.mc)}` : ""}${s.umurJam !== null ? ` · umur ${s.umurJam < 1 ? Math.round(s.umurJam * 60) + "m" : s.umurJam.toFixed(1) + "j"}` : ""}\n\`${s.token}\``;
+      notifyArc(
+        `📊 DENYUT PASAR ARC — 1 jam terakhir, semua pool on-chain\n\n🚀 NAIK TERTINGGI (vol ≥ $10k):\n${naik.map(baris).join("\n") || "-"}` +
+          `\n\n💰 VOLUME TERBESAR:\n${vol.map(baris).join("\n") || "-"}` +
+          `\n\nℹ️ Dari swap on-chain; token bernama sama bisa banyak — pakai CA di atas.`,
+      );
+    }
+  }
   const semua = [...(await fetchTrendingPools("arc")), ...(await fetchNewPools("arc"))];
   if (semua.length === 0) return;
   const per = new Map<string, DiscoveredToken>();
@@ -435,20 +460,4 @@ export async function arcPasarTick(): Promise<void> {
     );
   }
 
-  if (!c.kartuTiapJam) return;
-  const sebelum = kvGetJson<Record<string, number>>("arc_pasar_harga", {}) ?? {};
-  const teratas = daftar.filter((t) => (t.vol24hUsd ?? 0) > 0).sort((a, b) => (b.vol24hUsd ?? 0) - (a.vol24hUsd ?? 0)).slice(0, 6);
-  const baris = teratas.map((t) => {
-    const lama = sebelum[t.address.toLowerCase()];
-    const ubah = lama && lama > 0 && t.priceUsd ? ((t.priceUsd - lama) / lama) * 100 : null;
-    return `$${t.symbol ?? "?"} ${ubah === null ? "" : `${ubah >= 0 ? "+" : ""}${ubah.toFixed(0)}% · `}vol24j ${usdTeks(t.vol24hUsd ?? 0)} · liq ${t.liquidityUsd ? usdTeks(t.liquidityUsd) : "?"}`;
-  });
-  const simpanHarga: Record<string, number> = {};
-  for (const t of daftar) if (t.priceUsd) simpanHarga[t.address.toLowerCase()] = t.priceUsd;
-  kvSetJson("arc_pasar_harga", simpanHarga);
-  const baru = daftar.filter((t) => umurJam(t) <= 6).length;
-  notifyArc(
-    `📊 DENYUT PASAR ARC (${daftar.length} pool terpantau, ${baru} lahir ≤ 6 jam)\n${baris.join("\n")}` +
-      `\nℹ️ Persen = perubahan sejak kartu sebelumnya.`,
-  );
 }
