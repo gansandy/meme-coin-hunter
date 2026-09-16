@@ -101,8 +101,8 @@ export function walletTerpantau(): Map<string, string> {
 }
 
 /** Token Arc teraktif menurut GeckoTerminal (trending + pool baru), sekaligus di-upsert ke tabel tokens. */
-export async function tokenArcTeratas(maks: number, minVol24h: number): Promise<DiscoveredToken[]> {
-  const semua = [...(await fetchTrendingPools("arc")), ...(await fetchNewPools("arc"))];
+export async function tokenArcTeratas(maks: number, minVol24h: number, pakaiGecko = true): Promise<DiscoveredToken[]> {
+  const semua = pakaiGecko ? [...(await fetchTrendingPools("arc")), ...(await fetchNewPools("arc"))] : [];
   const per = new Map<string, DiscoveredToken>();
   for (const t of semua) {
     if (!t.address || !/^0x[0-9a-fA-F]{40}$/.test(t.address)) continue;
@@ -138,16 +138,16 @@ export async function tokenArcTeratas(maks: number, minVol24h: number): Promise<
  * Nilai USD diambil dari kaki USDC pada tx yang sama; tx multi-hop (lebih dari satu kaki USDC di
  * PoolManager) DILEWATI supaya nilainya tidak salah tempel ke token lain.
  */
-export async function pindaiTraderArc(): Promise<{
+export async function pindaiTraderArc(opsi?: { blokMundur?: number; minUsdTx?: number; maksTxResolve?: number; tokenTeratas?: number; pakaiGecko?: boolean }): Promise<{
   token: number; wallet: number; tx: number; blokAwal: number; blokAkhir: number;
   papan: Array<{ wallet: string; net: number; beli: number; jual: number; tokenN: number }>;
   beliBaru: Array<{ wallet: string; ca: string; symbol: string | null; usd: number }>;
   terpantau: Array<{ wallet: string; handle: string; ca: string; symbol: string | null; usd: number; beli: boolean }>;
 }> {
-  const c = getConfig().arcTrader;
+  const c = { ...getConfig().arcTrader, ...(opsi ?? {}) };
   const blokAkhir = Number(await rpcArc<string>("eth_blockNumber", []));
   const blokAwal = Math.max(1, blokAkhir - c.blokMundur);
-  const tokens = await tokenArcTeratas(c.tokenTeratas, c.minVol24hTokenUsd);
+  const tokens = await tokenArcTeratas(c.tokenTeratas, c.minVol24hTokenUsd, opsi?.pakaiGecko ?? true);
   const perTx = new Map<string, { ca: string; symbol: string | null; tokKeluar: boolean; usd: number; kakiUsdc: number; kakiToken: number; blok: number }>();
 
   for (const t of tokens) {
@@ -267,10 +267,54 @@ export function papanTraderArc(jam = 24, batas = 10, tanpaBot = false): BarisPap
   return out;
 }
 
+// Satu pindaian pada satu waktu: job cepat (arc-inti, 5 mnt) dan job penuh (arc-trader, 60 mnt)
+// berbagi RPC publik yang terbatas; yang datang saat pindaian lain berjalan dilewati saja.
+let pindaiJalan = false;
+
+/**
+ * Job arc-inti (user 16 Sep 2026: "trader inti yang beli koin di ARC beritahu saya tokennya SECEPATNYA").
+ * Pindaian ringan tiap beberapa menit: daftar token dari DB (tanpa Gecko), jendela blok pendek, ambang USD
+ * kecil — hanya untuk mengabarkan wallet yang kita kenal. Kartu papan & sinyal pemenang tetap di job penuh.
+ */
+export async function arcIntiTick(): Promise<void> {
+  const ci = getConfig().arcInti;
+  if (!ci.aktif) return;
+  if (pindaiJalan) { logger.info("arc-inti: pindaian lain sedang jalan, dilewati"); return; }
+  pindaiJalan = true;
+  try {
+    const h = await pindaiTraderArc({ blokMundur: ci.blokMundur, minUsdTx: ci.minUsdTx, maksTxResolve: ci.maksTxResolve, pakaiGecko: false });
+    const inti = new Set(kvGetJson<string[]>("trader_inti", []).map((x) => x.toLowerCase()));
+    let kirim = 0;
+    for (const t of h.terpantau) {
+      const kunci = `arc_terpantau_${t.wallet}_${t.ca}_${t.beli ? "b" : "j"}`;
+      if (kvGet(kunci)) continue;
+      kvSet(kunci, String(Date.now()));
+      kirim++;
+      const bintang = inti.has(t.handle.toLowerCase()) ? "★ TRADER INTI " : "";
+      notifyArc(
+        `${t.beli ? "🟦" : "🔻"} ARC · ${bintang}${t.handle} ${t.beli ? "BELI" : "JUAL"} $${t.symbol ?? "?"} ${usdTeks(t.usd)}\n` +
+          `Wallet:\n\`${t.wallet}\`\n` +
+          labelPalsu(t.symbol, t.ca) + `CA:\n\`${t.ca}\``,
+      );
+    }
+    logger.info(`arc-inti: ${h.token} token, ${h.tx} tx, ${h.terpantau.length} kecocokan wallet terpantau, ${kirim} kartu`);
+  } catch (err) {
+    logger.warn({ err: String(err) }, "arc-inti gagal");
+  } finally {
+    pindaiJalan = false;
+  }
+}
+
 /** Job arc-trader: pindai, simpan, kirim kartu papan + sinyal wallet ke grup ARC. */
 export async function arcTraderTick(): Promise<void> {
   const c = getConfig().arcTrader;
   if (!c.aktif) return;
+  if (pindaiJalan) { logger.info("arc-trader: pindaian lain sedang jalan, dilewati"); return; }
+  pindaiJalan = true;
+  try { await arcTraderInti(c); } finally { pindaiJalan = false; }
+}
+
+async function arcTraderInti(c: ReturnType<typeof getConfig>["arcTrader"]): Promise<void> {
   const t0 = Date.now();
   const h = await pindaiTraderArc();
   const menit = Math.round(((h.blokAkhir - h.blokAwal) * 0.5) / 60);
@@ -299,7 +343,8 @@ export async function arcTraderTick(): Promise<void> {
   // SINYAL 2 — WALLET PEMENANG ARC (bukan bot): untung nyata di token yang dia beli lalu jual, muncul di ≥ 2 jendela.
   const papan24 = papanTraderArc(24, 60, true);
   const pemenang = new Map(
-    papan24.filter((p) => !p.bot && p.jendela >= 2 && p.net >= c.minNetBoardUsd && p.tokenMenang >= 1).map((p) => [p.wallet, p]),
+    // p.beli > 0 wajib: wallet yang hanya terlihat menjual bukan pemenang, dia membeli sebelum kami memantau
+    papan24.filter((p) => !p.bot && p.jendela >= 2 && p.beli > 0 && p.jual - p.beli >= c.minNetBoardUsd && p.tokenMenang >= 1).map((p) => [p.wallet, p]),
   );
   kvSetJson("arc_wallet_pemenang", [...pemenang.keys()]);
   for (const b of h.beliBaru) {
@@ -311,7 +356,7 @@ export async function arcTraderTick(): Promise<void> {
     notifyArc(
       `🟩 ARC WALLET PEMENANG BELI $${b.symbol ?? "?"} ${usdTeks(b.usd)}
 ` +
-        `Rekam 24 jam: untung ${usdTeks(p.net)} · ${p.tokenMenang} token diputar untung · ${p.txN} tx · bukan bot` +
+        `Terukur 24 jam: beli ${usdTeks(p.beli)} → jual ${usdTeks(p.jual)} (untung ${usdTeks(p.jual - p.beli)}) · ${p.tokenMenang} token dibeli lalu dijual · ${p.txN} tx · bukan bot` +
         (p.handle ? ` · dikenal sebagai ${p.handle}` : "") + `
 ` +
         `Wallet:
@@ -323,12 +368,21 @@ export async function arcTraderTick(): Promise<void> {
   }
 
   if (!c.kartuTiapTick) return;
-  const barisJendela = h.papan.filter((p) => Math.abs(p.net) >= 200).slice(0, 5)
+  // JUJUR SOAL ANGKA (koreksi user 16 Sep 2026: "papan itu ngawur, di GMGN rugi"): pemindai hanya melihat
+  // transaksi SEJAK ia menyala. Wallet yang hanya menjual = barang dibeli sebelum kami memantau, jadi arus
+  // keluar, BUKAN untung — GMGN yang melihat pembeliannya justru menampilkan rugi. Karena itu:
+  //   - baris jendela menyebut "jual saja" / "beli saja" apa adanya, tanpa tanda + seolah profit;
+  //   - hanya wallet yang beli DAN jual di jendela kami yang boleh disebut untung.
+  const labelArus = (p: { beli: number; jual: number }) =>
+    p.beli <= 0 ? "jual saja (barang lama, untung/rugi tidak diketahui)"
+    : p.jual <= 0 ? "beli saja (belum jual)"
+    : p.jual > p.beli ? `putar: untung ${usdTeks(p.jual - p.beli)}` : `putar: rugi ${usdTeks(p.beli - p.jual)}`;
+  const barisJendela = h.papan.filter((p) => p.beli + p.jual >= 400).slice(0, 5)
     .map((p) => `\`${p.wallet}\`
-   ${p.net >= 0 ? "+" : "−"}${usdTeks(Math.abs(p.net))} · beli ${usdTeks(p.beli)} · jual ${usdTeks(p.jual)} · ${p.tokenN} token`);
-  const baris24 = papan24.filter((p) => !p.bot && p.tokenMenang >= 1).slice(0, 5)
+   ${labelArus(p)} · beli ${usdTeks(p.beli)} · jual ${usdTeks(p.jual)} · ${p.tokenN} token`);
+  const baris24 = papan24.filter((p) => !p.bot && p.tokenMenang >= 1 && p.beli > 0).slice(0, 5)
     .map((p, i) => `${i + 1}. \`${p.wallet}\`
-   untung ${usdTeks(p.net)} · ${p.tokenMenang}/${p.tokenN} token diputar untung · ${p.txN} tx${p.handle ? ` · ${p.handle}` : ""}`);
+   untung ${usdTeks(p.jual - p.beli)} dari ${p.tokenMenang} token yang dibeli DAN dijual di depan mata kami · ${p.txN} tx${p.handle ? ` · ${p.handle}` : ""}`);
   const nBot = papanTraderArc(24, 60).filter((p) => p.bot).length;
   notifyArc(
     `👛 PAPAN TRADER ARC (${menit} mnt terakhir, ${h.token} token teraktif, ${h.tx} tx ≥ ${usdTeks(c.minUsdTx)})
@@ -336,10 +390,10 @@ export async function arcTraderTick(): Promise<void> {
       (barisJendela.length ? barisJendela.join("\n") : "tidak ada pergerakan besar di jendela ini") +
       (baris24.length ? `
 
-🏆 PEMENANG 24 JAM (bot disaring, ${nBot} bot dibuang):
-${baris24.join("\n")}` : "") +
+🏆 UNTUNG TERUKUR 24 JAM (bot disaring, ${nBot} bot dibuang):
+${baris24.join("\n")}` : "\n\n(belum ada wallet yang beli lalu jual di depan pemindai — belum ada yang bisa disebut untung)") +
       `
-ℹ️ Bot = beli & jual di blok yang sama atau transaksi sangat banyak. Untung dihitung dari token yang benar-benar dibeli lalu dijual.`,
+⚠️ Angka ini HANYA dari transaksi yang terlihat sejak pemindai menyala, bukan PnL total. Cek GMGN sebelum mengikuti wallet mana pun.`,
   );
 }
 

@@ -1171,6 +1171,15 @@ export const ConfigSchema = z.object({
     minBeliSinyalUsd: z.number().min(0).default(300),
     kartuTiapTick: z.boolean().default(true),
   }).default({ aktif: true, tokenTeratas: 6, blokMundur: 7200, minUsdTx: 200, maksTxResolve: 150, minVol24hTokenUsd: 5000, jedaRpcMs: 600, minNetBoardUsd: 500, botMaksTxJendela: 25, minBeliSinyalUsd: 300, kartuTiapTick: true }),
+  // JALUR CEPAT TRADER INTI DI ARC (user 16 Sep 2026: "beri tahu tokennya SECEPATNYA di grup ARC"):
+  // pindaian ringan tiap beberapa menit, daftar token dari DB (tanpa GeckoTerminal), jendela blok pendek.
+  arcInti: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().int().min(1).max(60).default(5),
+    blokMundur: z.number().int().min(200).max(20000).default(900),
+    minUsdTx: z.number().min(0).default(100),
+    maksTxResolve: z.number().int().min(5).max(500).default(60),
+  }).default({ aktif: true, intervalMenit: 5, blokMundur: 900, minUsdTx: 100, maksTxResolve: 60 }),
   // DENYUT PASAR ARC: ringkasan pasar tiap jam + kartu token baru yang ramai (pengganti alert copyfomo yang belum meliput Arc)
   arcPasar: z.object({
     aktif: z.boolean().default(true),
