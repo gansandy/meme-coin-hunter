@@ -621,12 +621,13 @@ export async function startBot(): Promise<boolean> {
   // Kartu sinyal varian terpilih → chat kedua (bila terpasang); tetap dikirim ke chat utama juga
   onNotifySinyal(async (pesan) => {
     const tujuan = getConfig().telegram.chatIdSinyal;
-    if (tujuan) await sendMessageKe(tujuan, pesan);
+    if (tujuan) await sendMessageKe(tujuan, pesan, true); // Markdown: `alamat` bisa disalin sekali ketuk
   });
   // Semua pesan chain arc → grup ARC; bila grup belum dipasang, jatuh ke chat utama agar tidak hilang
+  // Markdown aktif supaya `alamat` bisa disalin sekali ketuk di Telegram (user 16 Sep 2026: "CA harus bisa diklik copy")
   onNotifyArc(async (pesan) => {
     const tujuan = getConfig().telegram.chatIdArc;
-    if (tujuan) { if (await sendMessageKe(tujuan, pesan)) return; }
+    if (tujuan) { if (await sendMessageKe(tujuan, pesan, true)) return; }
     await sendMessage(pesan);
   });
 
@@ -801,12 +802,16 @@ export function buatLaporan(): string {
 }
 
 /** Kirim teks polos ke chat tertentu (chat kedua penerima sinyal). */
-export async function sendMessageKe(chat: number, text: string): Promise<number | null> {
+export async function sendMessageKe(chat: number, text: string, markdown = false): Promise<number | null> {
   if (!bot || !chat) return null;
   try {
-    const msg = await bot.api.sendMessage(chat, text, { link_preview_options: { is_disabled: true } });
+    const msg = await bot.api.sendMessage(chat, text, { link_preview_options: { is_disabled: true }, ...(markdown ? { parse_mode: "Markdown" as const } : {}) });
     return msg.message_id;
   } catch (err) {
+    // Markdown gagal (karakter khusus di isi pesan) → kirim polos supaya pesan tidak hilang
+    if (markdown) {
+      try { const m = await bot.api.sendMessage(chat, text, { link_preview_options: { is_disabled: true } }); return m.message_id; } catch { /* lanjut ke log */ }
+    }
     logger.warn({ err: String(err), chat }, "sendMessageKe gagal");
     return null;
   }

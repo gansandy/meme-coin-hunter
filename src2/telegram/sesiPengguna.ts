@@ -183,7 +183,8 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
             const arcDb = !arcTeks && ca.some((c) => {
               try { return (getDb().prepare("SELECT chain FROM tokens WHERE lower(address) = lower(?) LIMIT 1").get(c) as { chain?: string } | undefined)?.chain === "arc"; } catch { return false; }
             });
-            if (arcTeks || arcDb) notifyArc(`💭 ARC · ${ringkasThesis(teks)}`);
+            // CA ditempel penuh dalam backtick supaya bisa disalin sekali ketuk (ringkasThesis membuang baris CA)
+            if (arcTeks || arcDb) notifyArc(`💭 ARC · ${ringkasThesis(teks)}` + (ca.length ? `\nCA:\n${ca.map((c) => `\`${c}\``).join("\n")}` : ""));
           }
         }
         const hasil = await catatCallSmartMoney(ca, `[${nama}] ${teks}`);

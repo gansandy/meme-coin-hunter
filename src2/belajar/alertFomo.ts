@@ -208,7 +208,7 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
         notify(`⚠️ ${a.handle} JUAL $${a.symbol} ${usd(a.sizeUsd)}${a.kelipatan !== null ? ` di ${a.kelipatan}x` : ""} — kita memegang posisi #${p.id}. Pertimbangkan keluar.`);
       }
     }
-    if (a.chain === "arc") notifyArc(`🔻 ARC · ${a.handle} JUAL $${a.symbol} ${usd(a.sizeUsd)}${a.kelipatan !== null ? ` di ${a.kelipatan}×` : ""}\nCA: ${a.ca}`); // grup ARC: jual juga dilaporkan
+    if (a.chain === "arc") notifyArc(`🔻 ARC · ${a.handle} JUAL $${a.symbol} ${usd(a.sizeUsd)}${a.kelipatan !== null ? ` di ${a.kelipatan}×` : ""}\nCA:\n\`${a.ca}\``); // grup ARC: jual juga dilaporkan
     return `🔴 ${inti}`;
   }
 
@@ -307,10 +307,10 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
   if (a.chain === "arc") {
     const liqTeks = token && (token.liquidity_usd ?? 0) > 0 ? `liq ${usd(token.liquidity_usd)}` : `liq ? (bonding curve) · vol24j ${usd(token?.vol24h_usd ?? null)}`;
     notifyArc(
-      `🟦 ARC · ${a.handle} BELI $${a.symbol} ${usd(a.sizeUsd)}\n` +
+      `🟦 ARC · ${traderInti.some((x) => x.toLowerCase() === a.handle.toLowerCase()) ? "★ TRADER INTI " : ""}${a.handle} BELI $${a.symbol} ${usd(a.sizeUsd)}\n` +
         `MC ${usd(a.mcapUsd)} · umur ${a.umurMenit === null || a.umurMenit === undefined ? "?" : Math.round(a.umurMenit) + " mnt"} · ${liqTeks}` +
         (alasanTolakF4 ? `\n⚠️ saringan F4: ${alasanTolakF4}` : "") +
-        `\nCA: ${a.ca}`,
+        `\nCA:\n\`${a.ca}\``,
     );
   }
   if (token && u.aktif && u.alertFomoTrailing && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= u.alertFomoMcapMaksUsd && (a.umurMenit ?? Infinity) <= u.alertFomoUmurMaksJam * 60 && alasanTolakF4) {
@@ -421,7 +421,7 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
         const pos = await bukaPosisiUji(token, plan, kodeF4A, undefined, a.harga ?? undefined);
         if (pos) {
           kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: kodeF4A, timeStopMenit: ax.timeStopMenit, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: 0 }));
-          const teksA = `🟦 ${kodeF4A} (Arc, paper, ikut ${a.handle}) $${a.symbol}: posisi #${pos.id} $${modal}. MC ${usd(a.mcapUsd)}, umur ${a.umurMenit === null ? "?" : Math.round(a.umurMenit) + " mnt"}, liq ${usd(token.liquidity_usd)}.\nCA: ${token.address}`;
+          const teksA = `🟦 ${kodeF4A} (Arc, paper, ikut ${a.handle}) $${a.symbol}: posisi #${pos.id} $${modal}. MC ${usd(a.mcapUsd)}, umur ${a.umurMenit === null ? "?" : Math.round(a.umurMenit) + " mnt"}, liq ${usd(token.liquidity_usd)}.\nCA:\n\`${token.address}\``;
           notifyArc(teksA); // grup ARC
           if (!sufiksTrader) notifySinyal(teksA);
         }
