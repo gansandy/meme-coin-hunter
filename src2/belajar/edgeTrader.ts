@@ -114,16 +114,25 @@ export function teksPapanEdge(chain: string): string {
 
 // ---------------------------------------------------------------------------------------------------------
 // GERBANG PAPER → LIVE OTOMATIS (17 Sep 2026, user: "coba di paper, kalau yakin baru live… ambil posisi kamu yang atur").
-// Tiap 30 mnt: statistik posisi paper PT tertutup per chain. LIVE dinyalakan (varianChain[chain] += "PT") bila
-//   posisi tutup ≥ minTutup, PnL bersih > 0, menang ≥ minMenang, dan mesin edge masih meloloskan ≥ 1 trader.
-// LIVE dimatikan bila 10 posisi paper PT terakhir bersih negatif atau daftar lolos kosong. Semua lewat saveConfig + kartu.
+// Tiap 30 mnt, untuk SETIAP varian di pt.varianGerbang (PT = per-trader terbukti, AP = post pertama grup alpha):
+// statistik posisi paper varian itu yang sudah tutup per chain. LIVE dinyalakan (varianChain[chain] += varian) bila
+//   posisi tutup ≥ minTutup, PnL bersih > 0, menang ≥ minMenang, dan — khusus PT — mesin edge masih meloloskan ≥ 1 trader.
+// LIVE dimatikan bila 10 posisi paper terakhir bersih negatif (PT juga bila daftar lolos kosong). Semua lewat saveConfig + kartu.
 // ---------------------------------------------------------------------------------------------------------
-export function statPaperPt(chain: string, batas?: number): { n: number; menang: number; pnl: number; inv: number } {
+export function statPaperVarian(chain: string, varian: string, batas?: number): { n: number; menang: number; pnl: number; inv: number } {
   const rows = getDb().prepare(
     `SELECT p.realized_pnl_usd pnl, p.invested_usd inv FROM positions p JOIN tokens t ON t.id = p.token_id JOIN kv k ON k.key = 'varian_posisi_' || p.id
-      WHERE k.value = 'PT' AND t.chain = ? AND p.status != 'OPEN' AND p.invested_usd > 0 ORDER BY p.closed_at DESC${batas ? ` LIMIT ${Math.floor(batas)}` : ""}`,
-  ).all(chain) as Array<{ pnl: number; inv: number }>;
+      WHERE k.value = ? AND t.chain = ? AND p.status != 'OPEN' AND p.invested_usd > 0 ORDER BY p.closed_at DESC${batas ? ` LIMIT ${Math.floor(batas)}` : ""}`,
+  ).all(varian, chain) as Array<{ pnl: number; inv: number }>;
   return { n: rows.length, menang: rows.filter((r) => r.pnl > 0).length, pnl: rows.reduce((s, r) => s + r.pnl, 0), inv: rows.reduce((s, r) => s + r.inv, 0) };
+}
+export const statPaperPt = (chain: string, batas?: number) => statPaperVarian(chain, "PT", batas);
+
+/** Chain yang diuji gerbang untuk sebuah varian: PT ikut pt.chains, AP ikut ap.chains. */
+function chainGerbang(varian: string): string[] {
+  const cfg = getConfig();
+  if (varian === "AP") return cfg.ap.aktif ? cfg.ap.chains : [];
+  return cfg.pt.chains;
 }
 
 export async function ptSiapTick(): Promise<void> {
@@ -131,27 +140,32 @@ export async function ptSiapTick(): Promise<void> {
   const c = cfg.pt.siapLive;
   if (!cfg.pt.aktif || !c.aktif) return;
   const { saveConfig } = await import("../config.js");
-  for (const chain of cfg.pt.chains) {
-    const liveChain = cfg.gmgnTrade.chains.includes(chain as never);
-    const varian = cfg.gmgnTrade.varianChain[chain] ?? [];
-    const liveNyala = varian.includes("PT");
-    const st = statPaperPt(chain);
-    const akhir = statPaperPt(chain, 10);
-    const lolos = statusEdge(chain)?.lolos.length ?? 0;
-    const syarat = st.n >= c.minTutup && st.pnl > 0 && st.menang / Math.max(1, st.n) >= c.minMenang && lolos > 0;
-    const ringkas = `paper PT ${chain}: ${st.n} tutup, menang ${st.menang}, PnL ${st.pnl >= 0 ? "+" : ""}$${st.pnl.toFixed(2)} (ROI ${st.inv ? ((st.pnl / st.inv) * 100).toFixed(0) : 0}%), 10 terakhir ${akhir.pnl >= 0 ? "+" : ""}$${akhir.pnl.toFixed(2)}, trader lolos ${lolos}`;
-    if (!liveNyala && liveChain && syarat) {
-      const baru = { ...cfg.gmgnTrade.varianChain, [chain]: [...varian, "PT"] };
-      saveConfig({ ...cfg, gmgnTrade: { ...cfg.gmgnTrade, varianChain: baru } });
-      const pesan = `🟢 PT LIVE DINYALAKAN di ${chain.toUpperCase()} — ${ringkas}. Ukuran ${cfg.gmgnTrade.modalPctSaldo.PT ?? "?"}% saldo (min $${cfg.gmgnTrade.modalMinUsd}, maks $${cfg.gmgnTrade.modalVarianUsd.PT ?? "?"}), 1 posisi, rem harian $${cfg.gmgnTrade.maksRugiHarianChainUsd[chain] ?? "?"}.`;
-      notify(pesan); notifySinyal(pesan); logger.info(pesan);
-    } else if (liveNyala && (akhir.n >= 10 && akhir.pnl < 0 || lolos === 0)) {
-      const baru = { ...cfg.gmgnTrade.varianChain, [chain]: varian.filter((v) => v !== "PT") };
-      saveConfig({ ...cfg, gmgnTrade: { ...cfg.gmgnTrade, varianChain: baru } });
-      const pesan = `🔴 PT LIVE DIMATIKAN di ${chain.toUpperCase()} — ${lolos === 0 ? "tidak ada trader yang lolos uji" : "10 posisi paper terakhir bersih negatif"}. ${ringkas}. Kembali paper sampai syarat terpenuhi lagi.`;
-      notify(pesan); notifySinyal(pesan); logger.info(pesan);
-    } else {
-      logger.info(`pt-siap ${chain}: live ${liveNyala ? "NYALA" : "mati"} · ${ringkas} · syarat ${syarat ? "TERPENUHI" : "belum"}`);
+  for (const kode of cfg.pt.varianGerbang) {
+    const butuhTrader = kode === "PT"; // AP tidak bergantung pada daftar trader mesin edge
+    for (const chain of chainGerbang(kode)) {
+      // config dibaca ulang tiap putaran: saveConfig di putaran sebelumnya sudah mengubah varianChain
+      const kini = getConfig();
+      const liveChain = kini.gmgnTrade.chains.includes(chain as never);
+      const varian = kini.gmgnTrade.varianChain[chain] ?? [];
+      const liveNyala = varian.includes(kode);
+      const st = statPaperVarian(chain, kode);
+      const akhir = statPaperVarian(chain, kode, 10);
+      const lolos = statusEdge(chain)?.lolos.length ?? 0;
+      const syarat = st.n >= c.minTutup && st.pnl > 0 && st.menang / Math.max(1, st.n) >= c.minMenang && (!butuhTrader || lolos > 0);
+      const ringkas = `paper ${kode} ${chain}: ${st.n} tutup, menang ${st.menang}, PnL ${st.pnl >= 0 ? "+" : ""}$${st.pnl.toFixed(2)} (ROI ${st.inv ? ((st.pnl / st.inv) * 100).toFixed(0) : 0}%), 10 terakhir ${akhir.pnl >= 0 ? "+" : ""}$${akhir.pnl.toFixed(2)}${butuhTrader ? `, trader lolos ${lolos}` : ""}`;
+      if (!liveNyala && liveChain && syarat) {
+        const baru = { ...kini.gmgnTrade.varianChain, [chain]: [...varian, kode] };
+        saveConfig({ ...kini, gmgnTrade: { ...kini.gmgnTrade, varianChain: baru } });
+        const pesan = `🟢 ${kode} LIVE DINYALAKAN di ${chain.toUpperCase()} — ${ringkas}. Ukuran ${kini.gmgnTrade.modalPctSaldo[kode] ?? "?"}% saldo (min $${kini.gmgnTrade.modalMinUsd}, maks $${kini.gmgnTrade.modalVarianUsd[kode] ?? "?"}), 1 posisi, rem harian $${kini.gmgnTrade.maksRugiHarianChainUsd[chain] ?? "?"}.`;
+        notify(pesan); notifySinyal(pesan); logger.info(pesan);
+      } else if (liveNyala && (akhir.n >= 10 && akhir.pnl < 0 || (butuhTrader && lolos === 0))) {
+        const baru = { ...kini.gmgnTrade.varianChain, [chain]: varian.filter((v) => v !== kode) };
+        saveConfig({ ...kini, gmgnTrade: { ...kini.gmgnTrade, varianChain: baru } });
+        const pesan = `🔴 ${kode} LIVE DIMATIKAN di ${chain.toUpperCase()} — ${butuhTrader && lolos === 0 ? "tidak ada trader yang lolos uji" : "10 posisi paper terakhir bersih negatif"}. ${ringkas}. Kembali paper sampai syarat terpenuhi lagi.`;
+        notify(pesan); notifySinyal(pesan); logger.info(pesan);
+      } else {
+        logger.info(`pt-siap ${kode} ${chain}: live ${liveNyala ? "NYALA" : "mati"} · ${ringkas} · syarat ${syarat ? "TERPENUHI" : "belum"}`);
+      }
     }
   }
 }
