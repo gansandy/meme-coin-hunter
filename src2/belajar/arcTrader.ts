@@ -111,6 +111,20 @@ export async function tokenArcTeratas(maks: number, minVol24h: number): Promise<
     if (!lama || (t.vol24hUsd ?? 0) > (lama.vol24hUsd ?? 0)) per.set(k, t);
   }
   const urut = [...per.values()].filter((t) => (t.vol24hUsd ?? 0) >= minVol24h).sort((a, b) => (b.vol24hUsd ?? 0) - (a.vol24hUsd ?? 0));
+  // CADANGAN saat GeckoTerminal kena 429 (server kita ±450 penolakan/jam): pakai token Arc yang sudah ada di DB.
+  // Tanpa ini pindaian pernah hanya dapat 1 token → 0 tx → papan & sinyal kosong (16 Sep 2026 09:15 UTC).
+  if (urut.length < maks) {
+    try {
+      const rows = getDb().prepare(
+        "SELECT address, symbol, name, price_usd, mcap_usd, liquidity_usd, vol24h_usd, pair_address, pair_created_at FROM tokens WHERE chain = 'arc' AND vol24h_usd >= ? ORDER BY vol24h_usd DESC LIMIT ?",
+      ).all(minVol24h, maks * 2) as Array<{ address: string; symbol: string | null; name: string | null; price_usd: number | null; mcap_usd: number | null; liquidity_usd: number | null; vol24h_usd: number | null; pair_address: string | null; pair_created_at: number | null }>;
+      for (const r of rows) {
+        if (urut.length >= maks) break;
+        if (urut.some((t) => t.address.toLowerCase() === r.address.toLowerCase())) continue;
+        urut.push({ chain: "arc", address: r.address, symbol: r.symbol ?? undefined, name: r.name ?? undefined, priceUsd: r.price_usd ?? undefined, mcapUsd: r.mcap_usd ?? undefined, liquidityUsd: r.liquidity_usd ?? undefined, vol24hUsd: r.vol24h_usd ?? undefined, pairAddress: r.pair_address ?? undefined, pairCreatedAt: r.pair_created_at ?? undefined, source: "db-arc" });
+      }
+    } catch (err) { logger.warn({ err: String(err) }, "arc: cadangan token dari DB gagal"); }
+  }
   for (const t of urut.slice(0, maks)) {
     try {
       upsertToken({ chain: "arc", address: t.address, symbol: t.symbol ?? null, name: t.name ?? null, priceUsd: t.priceUsd, mcapUsd: t.mcapUsd, liquidityUsd: t.liquidityUsd, vol24hUsd: t.vol24hUsd, pairAddress: t.pairAddress ?? null, pairCreatedAt: t.pairCreatedAt ?? null, source: "arc-pindai" });
