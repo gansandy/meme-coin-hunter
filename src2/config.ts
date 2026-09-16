@@ -685,6 +685,9 @@ export const ConfigSchema = z.object({
       kelipatanBeliLanjutanMaks: z.number().min(1).default(1.5),
       skorRugMaks: z.number().min(0).max(100).default(55),
       liqMinChainUsd: z.record(z.string(), z.number().min(0)).default({ solana: 15_000, robinhood: 10_000, bsc: 10_000 }),
+      // Tahap B0 (16 Sep 2026): masuk saat token > 24 jam rugi di kedua chain (RH −$18,8/3, Solana −$31,9/4); Dune user: 87,8 % profit
+      // RH terjadi ≤ 2 jam umur token. Tanpa umur MINIMUM: <10 mnt untung untuk trader inti (+$161/7 hari), yang rugi = trader baru.
+      umurMaksJamChain: z.record(z.string(), z.number().min(0)).default({ solana: 24, robinhood: 24 }),
       hijauJendelaHari: z.number().int().min(3).default(14),
       hijauMinAlert: z.number().int().min(1).default(8),
       hijauMinHit18: z.number().min(0).max(1).default(0.5),
@@ -695,7 +698,7 @@ export const ConfigSchema = z.object({
       daftarHijauTambah: {}, daftarHijauBuang: { robinhood: ["picadura", "rowdy", "loganlim_x"] },
       ukuranTraderMinUsd: 450, ukuranTraderMaksChainUsd: { robinhood: 3000 }, modeDaftarChain: { solana: "merah", robinhood: "merah" }, mcapMaksChainUsd: { solana: 500_000, robinhood: 500_000, bsc: 250_000 },
       kelipatanBeliLanjutanMaks: 1.5, skorRugMaks: 55, liqMinChainUsd: { solana: 15_000, robinhood: 10_000, bsc: 10_000 },
-      hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
+      umurMaksJamChain: { solana: 24, robinhood: 24 }, hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
     }),
     likuiditasMinUsd: z.number().min(0).default(5_000),
     slippageBeliPct: z.number().min(1).max(90).default(20),
@@ -783,7 +786,7 @@ export const ConfigSchema = z.object({
       daftarHijauTambah: {}, daftarHijauBuang: { robinhood: ["picadura", "rowdy", "loganlim_x"] },
       ukuranTraderMinUsd: 450, ukuranTraderMaksChainUsd: { robinhood: 3000 }, modeDaftarChain: { solana: "merah", robinhood: "merah" }, mcapMaksChainUsd: { solana: 500_000, robinhood: 500_000, bsc: 250_000 },
       kelipatanBeliLanjutanMaks: 1.5, skorRugMaks: 55, liqMinChainUsd: { solana: 15_000, robinhood: 10_000, bsc: 10_000 },
-      hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
+      umurMaksJamChain: { solana: 24, robinhood: 24 }, hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
     },
     likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
     antiKejarPct: 40, antiKejarTraderKali: 1.3, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10CekChains: ["bsc", "solana"], liqMinMasukChainUsd: { solana: 15_000 }, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30, mcapMaksMasukUsd: 500_000,
@@ -1208,6 +1211,18 @@ export const ConfigSchema = z.object({
     ramaiUmurMaksJam: z.number().min(0).default(12),
     eskalasiKali: z.number().min(1.1).default(2),
   }).default({ aktif: true, intervalDetik: 60, jedaRpcMs: 350, maksBlokPerTick: 1200, backfillJam: 48, backfillPotongPerTick: 6, simpanJam: 48, minVol15mUsd: 8000, minVol60mUsd: 25_000, naik15mPct: 35, naik60mPct: 80, minSwap15m: 25, ramaiVol60mUsd: 60_000, ramaiUmurMaksJam: 12, eskalasiKali: 2 }),
+  // POSISI PAPER ARC dari sinyal on-chain (Tahap B, 16 Sep 2026): RA = radar runner, AW = wallet terpantau beli; exit = uji.arcF4a
+  arcPaper: z.object({
+    aktif: z.boolean().default(true),
+    maksPosisiPerVarian: z.number().int().min(1).default(6),
+    raUmurMaksJam: z.number().min(0).default(3),          // runner hanya bila pool muda
+    raNaik15MaksPct: z.number().default(400),             // sudah > 5× dalam 15 mnt = terlambat
+    raMinVol15Usd: z.number().min(0).default(8000),
+    raMcMaksUsd: z.number().min(0).default(2_000_000),
+    awMinBeliUsd: z.number().min(0).default(300),
+    awUmurMaksJam: z.number().min(0).default(24),
+    awMcMaksUsd: z.number().min(0).default(1_000_000),
+  }).default({ aktif: true, maksPosisiPerVarian: 6, raUmurMaksJam: 3, raNaik15MaksPct: 400, raMinVol15Usd: 8000, raMcMaksUsd: 2_000_000, awMinBeliUsd: 300, awUmurMaksJam: 24, awMcMaksUsd: 1_000_000 }),
   // DENYUT PASAR ARC: ringkasan pasar tiap jam + kartu token baru yang ramai (pengganti alert copyfomo yang belum meliput Arc)
   arcPasar: z.object({
     aktif: z.boolean().default(true),

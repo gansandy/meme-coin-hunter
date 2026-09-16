@@ -47,7 +47,7 @@ const QUOTE: Record<string, Record<string, "native" | "stable">> = {
   },
   base: { "0x4200000000000000000000000000000000000006": "native", "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "stable" },
   // Arc: USDC ERC-20 (6 desimal) dan native 0x0 (18 desimal) = USDC; usdQuote native → hargaNativeUsd(arc) = 1
-  arc: { "0x3600000000000000000000000000000000000000": "stable" },
+  arc: { "0x3600000000000000000000000000000000000000": "stable", "0x0000000000000000000000000000000000000000": "native" },
 };
 
 /** eth_call: null = kontrak menolak (revert / bukan fungsi ini); MELEMPAR bila semua RPC gagal secara
@@ -111,6 +111,16 @@ async function quoteDexScreener(chain: string, token: string, pairId: string): P
   const c = kvGetJson<{ quote?: string; pair?: string; pada?: number } | null>(kunci, null);
   if (c && c.quote && c.pair === pairId.toLowerCase() && Date.now() - Number(c.pada ?? 0) < CACHE_QUOTE_MS) return c.quote;
   if (chain === "arc") {
+    // Radar Arc (arcRadar.ts) sudah memetakan pool → sisi & bentuk USDC di tabel arc_pool: tanpa panggilan jaringan
+    try {
+      const { getDb } = await import("../db/database.js");
+      const r = getDb().prepare("SELECT usdc_dec, token FROM arc_pool WHERE id = ? AND token IS NOT NULL").get(pairId.toLowerCase()) as { usdc_dec: number | null; token: string } | undefined;
+      if (r && r.usdc_dec !== null && r.token.toLowerCase() === token.toLowerCase()) {
+        const quote = r.usdc_dec === 18 ? "0x0000000000000000000000000000000000000000" : "0x3600000000000000000000000000000000000000";
+        kvSetJson(kunci, { quote, pair: pairId.toLowerCase(), pada: Date.now() });
+        return quote;
+      }
+    } catch { /* tabel belum ada / DB sibuk → jatuh ke Gecko */ }
     // DexScreener belum mengindeks Arc → quote token pool dari GeckoTerminal (sisi yang bukan token kita)
     try {
       const res = await fetch(`https://api.geckoterminal.com/api/v2/networks/arc/pools/${pairId}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(6000) });

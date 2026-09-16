@@ -17,6 +17,8 @@ import { getConfig } from "../config.js";
 import { getDb, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
 import { notifyArc } from "../events.js";
 import { logger } from "../util/logger.js";
+import { upsertToken } from "../db/repos.js";
+import { bukaPaperArc } from "./arcPaper.js";
 
 const RPC = "https://rpc.mainnet.arc.io";
 const PM = "0x8366a39cc670b4001a1121b8f6a443a643e40951";
@@ -426,6 +428,7 @@ export async function arcRadarTick(): Promise<void> {
     }
     simpanEmber(ember);
     kvSet(KV_KURSOR, String(top));
+    segarkanTokenArc(kini);
 
     // 3) backfill peta pool V4 ke belakang (pool lama yang lahir sebelum radar menyala), beberapa potong per tick
     await backfillInitialize(top, waktuBlok);
@@ -486,6 +489,21 @@ async function petakanPoolPanas(contoh: Map<string, { n: number; log: LogRpc }>,
   void kini;
 }
 
+/**
+ * Tulis harga/MC/pool utama token Arc aktif ke tabel tokens (sumber "arc-radar"): pemantau posisi & pantau cepat memakai
+ * harga on-chain ini, tidak lagi bergantung GeckoTerminal yang sering 429. pair_address = pool utama (poolId V4 / alamat V3).
+ */
+function segarkanTokenArc(kini: number): void {
+  let n = 0;
+  for (const s of statTokenArc(kini, 1)) {
+    if (s.vol60 < 1000 || !s.harga || (s.simbol ?? "").toLowerCase() === "usdc") continue;
+    if (n++ >= 200) break;
+    try {
+      upsertToken({ chain: "arc", address: s.token, symbol: s.simbol, name: s.nama, priceUsd: s.harga, mcapUsd: s.mc, pairAddress: s.poolUtama, vol24hUsd: s.vol6j, vol1hUsd: s.vol60, buys1h: s.beli60, sells1h: s.jual60, source: "arc-radar" });
+    } catch (err) { logger.warn({ err: String(err), token: s.token }, "arc-radar: upsert token gagal"); }
+  }
+}
+
 async function backfillInitialize(top: number, waktuBlok: (b: number) => number): Promise<void> {
   const c = getConfig().arcRadar;
   const target = top - Math.round((c.backfillJam * 3600) / DETIK_PER_BLOK);
@@ -539,6 +557,15 @@ async function periksaKartu(kini: number): Promise<number> {
         `CA:\n\`${s.token}\``,
     );
     n++;
+    // Varian paper RA (Tahap B, 16 Sep 2026): runner muda yang belum parabolik → posisi paper untuk rekam jejak Arc
+    const cp = getConfig().arcPaper;
+    if (runner && !eskalasi && s.umurJam !== null && s.umurJam <= cp.raUmurMaksJam && (s.naik15 ?? 0) <= cp.raNaik15MaksPct
+      && s.vol15 >= cp.raMinVol15Usd && s.beli60 > s.jual60 && s.harga && (s.mc === null || s.mc <= cp.raMcMaksUsd)) {
+      try {
+        await bukaPaperArc({ kode: "RA", address: s.token, symbol: s.simbol, nama: s.nama, harga: s.harga, mc: s.mc, poolUtama: s.poolUtama, umurJam: s.umurJam, vol60: s.vol60,
+          alasan: `Radar: 15 mnt ${persen(s.naik15 ?? 0)}, 1 jam ${persen(s.naik60 ?? 0)}, swap 15 mnt ${s.swap15}, beli/jual 1 jam ${s.beli60}/${s.jual60}` });
+      } catch (err) { logger.warn({ err: String(err) }, "arc-radar: paper RA gagal"); }
+    }
   }
   return n;
 }

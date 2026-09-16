@@ -153,6 +153,9 @@ export interface HargaRagu { harga: number; sisi: "naik" | "turun"; n: number; s
 
 function saringLonjakanHarga(t: TokenUpsert): TokenUpsert {
   if (!t.priceUsd || t.priceUsd <= 0) return t;
+  // Harga Arc dari radar on-chain (sqrtPrice pool, arcRadar.ts) = sumber independen, bukan umpan DexScreener yang bisa rusak;
+  // runner Arc memang bisa 5× dalam 15 menit (16 Sep 2026) — jangan ditahan sebagai "harga ragu"
+  if (t.chain === "arc" && (t.source ?? "").startsWith("arc-")) return t;
   const prev = getDb().prepare("SELECT id, price_usd, liquidity_usd, last_updated_at FROM tokens WHERE chain = ? AND address = ?").get(t.chain, t.address) as
     | { id: number; price_usd: number | null; liquidity_usd: number | null; last_updated_at: number | null }
     | undefined;

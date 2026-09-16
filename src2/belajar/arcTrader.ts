@@ -17,7 +17,30 @@ import { upsertToken } from "../db/repos.js";
 import { fetchNewPools, fetchTrendingPools } from "../collectors/geckoterminal.js";
 import type { DiscoveredToken } from "../collectors/types.js";
 import { notifyArc } from "../events.js";
-import { teratasRadarArc, type StatTokenArc } from "./arcRadar.js";
+import { statTokenArc, teratasRadarArc, type StatTokenArc } from "./arcRadar.js";
+import { bukaPaperArc } from "./arcPaper.js";
+
+/**
+ * Varian paper AW (Tahap B, 16 Sep 2026): trader Robinhood/Solana yang kita kenal membeli token Arc ≥ ambang →
+ * posisi paper di harga radar (pool on-chain), supaya rekam jejak "ikut wallet terpantau di Arc" terukur sebelum live.
+ */
+async function paperDariWalletTerpantau(cocok: Array<{ wallet: string; handle: string; ca: string; symbol: string | null; usd: number; beli: boolean }>): Promise<void> {
+  const cp = getConfig().arcPaper;
+  const calon = cocok.filter((t) => t.beli && t.usd >= cp.awMinBeliUsd);
+  if (calon.length === 0) return;
+  let stat: StatTokenArc[] = [];
+  try { stat = statTokenArc(Date.now(), 6); } catch { stat = []; }
+  for (const t of calon) {
+    const s = stat.find((x) => x.token === t.ca.toLowerCase());
+    if (!s || !s.harga) continue;
+    if (s.umurJam !== null && s.umurJam > cp.awUmurMaksJam) continue;
+    if (s.mc !== null && s.mc > cp.awMcMaksUsd) continue;
+    try {
+      await bukaPaperArc({ kode: "AW", address: t.ca, symbol: s.simbol ?? t.symbol, nama: s.nama, harga: s.harga, mc: s.mc, poolUtama: s.poolUtama, umurJam: s.umurJam, vol60: s.vol60,
+        alasan: `${t.handle} (wallet terpantau) beli ${usdTeks(t.usd)}; radar 1 jam ${s.naik60 === null ? "?" : (s.naik60 >= 0 ? "+" : "") + Math.round(s.naik60) + "%"}` });
+    } catch (err) { logger.warn({ err: String(err) }, "arc: paper AW gagal"); }
+  }
+}
 import { logger } from "../util/logger.js";
 
 const RPC = ["https://rpc.mainnet.arc.io", "https://arc.drpc.org"];
@@ -311,6 +334,7 @@ export async function arcIntiTick(): Promise<void> {
           labelPalsu(t.symbol, t.ca) + `CA:\n\`${t.ca}\``,
       );
     }
+    await paperDariWalletTerpantau(h.terpantau); // varian paper AW
     logger.info(`arc-inti: ${h.token} token, ${h.tx} tx, ${h.terpantau.length} kecocokan wallet terpantau, ${kirim} kartu`);
   } catch (err) {
     logger.warn({ err: String(err) }, "arc-inti gagal");
@@ -353,6 +377,8 @@ async function arcTraderInti(c: ReturnType<typeof getConfig>["arcTrader"]): Prom
 \`${t.ca}\``,
     );
   }
+
+  await paperDariWalletTerpantau(h.terpantau); // varian paper AW
 
   // SINYAL 2 — WALLET PEMENANG ARC (bukan bot): untung nyata di token yang dia beli lalu jual, muncul di ≥ 2 jendela.
   const papan24 = papanTraderArc(24, 60, true);

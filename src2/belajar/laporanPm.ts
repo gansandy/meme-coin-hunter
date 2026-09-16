@@ -39,6 +39,12 @@ export function ringkasLaporanPm(jam = 24): string {
   if (alasan.length) baris.push(`Exit: ${alasan.map((a) => `${(a.r ?? "-").replace(/^F4R: /, "").slice(0, 16)} ${a.n}× ${usd(a.pnl)}`).join(" · ")}`);
   const beli = db.prepare("SELECT chain, COUNT(*) AS n FROM live_trades WHERE side = 'BUY' AND status = 'SUKSES' AND ts >= ? GROUP BY chain").all(sejak) as Array<{ chain: string; n: number }>;
   baris.push(`Beli live: ${beli.length ? beli.map((b) => `${b.chain} ${b.n}`).join(", ") : "0"}`);
+  // Tahap B0 wawasan 2 (16 Sep 2026, "kamu bisa jadi exit-nya"): latensi alert copyfomo → posisi live dibuka. Median > 30 dtk berarti
+  // jalur beli live yang harus diperbaiki, bukan aturan masuknya.
+  const lat = (db.prepare("SELECT opened_at, chain, token_address FROM live_positions WHERE opened_at >= ?").all(sejak) as Array<{ opened_at: number; chain: string; token_address: string }>)
+    .map((l) => { const a = db.prepare("SELECT pada FROM kol_alert WHERE chain = ? AND lower(ca) = lower(?) AND arah = 'beli' AND pada <= ? ORDER BY pada DESC LIMIT 1").get(l.chain, l.token_address, l.opened_at + 60_000) as { pada: number } | undefined; return a ? (l.opened_at - a.pada) / 1000 : null; })
+    .filter((x): x is number => x !== null && x >= 0 && x < 3600).sort((a, b) => a - b);
+  if (lat.length) baris.push(`Latensi alert→beli: median ${Math.round(lat[Math.floor(lat.length / 2)]!)} dtk, maks ${Math.round(lat[lat.length - 1]!)} dtk (${lat.length} posisi)`);
 
   // 2. Gerbang v2 & bayangan
   const tolak = db.prepare("SELECT chain, alasan, position_id FROM gerbang_bayangan WHERE pada >= ?").all(sejak) as Array<{ chain: string; alasan: string; position_id: number | null }>;

@@ -568,6 +568,15 @@ async function alasanGerbangV2(p: PermintaanBeli): Promise<{ alasan: string; tra
   }
   const mcapMaks = gv.mcapMaksChainUsd[p.chain];
   if (mcapMaks !== undefined && (alert.mcap_usd ?? 0) > mcapMaks) return { alasan: `MC saat alert $${Math.round((alert.mcap_usd ?? 0) / 1000)}k > $${Math.round(mcapMaks / 1000)}k`, trader: handle, skor: null };
+  // UMUR TOKEN (Tahap B0, 16 Sep 2026): masuk saat token > 24 jam rugi di kedua chain (RH 3 posisi −$18,8, Solana 4 posisi −$31,9;
+  // Dune user: 87,8 % profit RH terjadi ≤ 2 jam umur token). Tanpa umur minimum: <10 mnt untung untuk trader inti (+$161/7 hari),
+  // yang rugi di jendela itu adalah trader baru (F4b/F4Sb) yang memang tidak diikuti live.
+  const umurMaksJam = gv.umurMaksJamChain[p.chain];
+  const lahir = token.pair_created_at ?? token.first_seen_at ?? null;
+  if (umurMaksJam !== undefined && lahir) {
+    const jam = (pos.opened_at - lahir) / 3600e3;
+    if (jam > umurMaksJam) return { alasan: `umur token ${jam < 48 ? jam.toFixed(1) + " jam" : Math.round(jam / 24) + " hari"} > ${umurMaksJam} jam saat masuk`, trader: handle, skor: null };
+  }
   if (alert.harga && alert.harga > 0) {
     const pertama = db.prepare("SELECT harga FROM kol_alert WHERE chain = ? AND lower(ca) = lower(?) AND lower(handle) = ? AND arah = 'beli' AND harga > 0 ORDER BY pada ASC LIMIT 1")
       .get(p.chain, p.address, handle) as { harga: number } | undefined;

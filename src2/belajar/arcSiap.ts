@@ -15,8 +15,9 @@ export interface StatusArc { pada: number; quote: { ok: boolean; pesan: string; 
 export function statPaperArc(): { n: number; menang: number; pnl8: number } {
   const rows = getDb().prepare(`SELECT p.id, p.realized_pnl_usd, p.invested_usd FROM positions p JOIN tokens t ON t.id = p.token_id
     WHERE t.chain = 'arc' AND p.status != 'OPEN' AND p.invested_usd > 0`).all() as Array<{ id: number; realized_pnl_usd: number; invested_usd: number }>;
-  const f4a = rows.filter((r) => kvGet(`varian_posisi_${r.id}`) === "F4A");
-  return { n: f4a.length, menang: f4a.filter((r) => r.realized_pnl_usd > 0).length, pnl8: f4a.reduce((s, r) => s + (r.realized_pnl_usd / r.invested_usd) * 8, 0) };
+  // Semua varian paper Arc yang memakai exit v2 RH: F4A (alert copyfomo), RA (radar runner), AW (wallet terpantau beli) — 16 Sep 2026
+  const arc = rows.filter((r) => ["F4A", "RA", "AW"].includes(kvGet(`varian_posisi_${r.id}`) ?? ""));
+  return { n: arc.length, menang: arc.filter((r) => r.realized_pnl_usd > 0).length, pnl8: arc.reduce((s, r) => s + (r.realized_pnl_usd / r.invested_usd) * 8, 0) };
 }
 
 async function ujiQuoteArc(): Promise<{ ok: boolean; pesan: string; input: string | null }> {
