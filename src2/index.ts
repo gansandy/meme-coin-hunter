@@ -187,6 +187,7 @@ async function main(): Promise<void> {
     registerJob("arc-siap", () => 30 * 60_000, jobAman("./belajar/arcSiap.js", "arcSiapTick", () => getConfig().arcSiap.aktif), { runImmediately: true });
     // Arc: pemindai trader on-chain (60 mnt) & denyut pasar + token baru ramai (15 mnt) → grup ARC
     registerJob("arc-trader", () => 60 * 60_000, jobAman("./belajar/arcTrader.js", "arcTraderTick", () => getConfig().arcTrader.aktif), { runImmediately: true });
+    registerJob("arc-nama", () => getConfig().arcNama.intervalDetik * 1000, jobAman("./belajar/arcNama.js", "arcNamaTick", () => getConfig().arcNama.aktif), { runImmediately: true });
     registerJob("arc-inti", () => getConfig().arcInti.intervalMenit * 60_000, jobAman("./belajar/arcTrader.js", "arcIntiTick", () => getConfig().arcInti.aktif));
     registerJob("arc-pasar", () => 15 * 60_000, jobAman("./belajar/arcTrader.js", "arcPasarTick", () => getConfig().arcPasar.aktif), { runImmediately: true });
     registerJob("wallet-emas", () => 6 * 3_600_000, jobAman("./belajar/walletEmas.js", "walletEmasTick", () => getConfig().walletEmas.aktif), { runImmediately: true });

@@ -1180,6 +1180,15 @@ export const ConfigSchema = z.object({
     minUsdTx: z.number().min(0).default(100),
     maksTxResolve: z.number().int().min(5).max(500).default(60),
   }).default({ aktif: true, intervalMenit: 5, blokMundur: 900, minUsdTx: 100, maksTxResolve: 60 }),
+  // PANTAU NAMA TOKEN BARU DI ARC (user 16 Sep 2026: "kalau ada token bernama aka/akafun/aka.fun beri tahu
+  // SECEPAT MUNGKIN"): event Initialize PoolManager V4 → simbol/nama token baru → cocokkan kata di bawah.
+  arcNama: z.object({
+    aktif: z.boolean().default(true),
+    kata: z.array(z.string()).default(["aka", "akafun", "aka.fun"]),
+    intervalDetik: z.number().int().min(15).max(900).default(60),
+    blokMaksMundur: z.number().int().min(100).max(20000).default(2400),
+    maksTokenPerTick: z.number().int().min(10).max(2000).default(500),
+  }).default({ aktif: true, kata: ["aka", "akafun", "aka.fun"], intervalDetik: 60, blokMaksMundur: 2400, maksTokenPerTick: 500 }),
   // DENYUT PASAR ARC: ringkasan pasar tiap jam + kartu token baru yang ramai (pengganti alert copyfomo yang belum meliput Arc)
   arcPasar: z.object({
     aktif: z.boolean().default(true),
