@@ -23,10 +23,29 @@ interface GtPoolMulti extends GtPool {
  * top_pools: harga, FDV/mcap, volume 24 jam dari token; pair, likuiditas, umur pool, transaksi & volume 1 jam dari pool terlikuid.
  * Bentuk keluaran sama dengan fetchPairsForTokens (DiscoveredToken) supaya pemantau posisi & pembuka posisi tidak berubah.
  */
+/**
+ * Pool tempat token ini menjadi BASE (paling likuid). tokens/multi hanya mengembalikan SATU top pool, dan pool itu
+ * bisa saja pool tempat token kita justru QUOTE (CRCL di pool LONG/CRCL, 16 Sep 2026: harga on-chain meleset 22 %).
+ * Dipakai terbatas (maks beberapa token per batch) supaya tidak menghabiskan jatah Gecko.
+ */
+async function poolDasarGecko(net: string, tokenAddr: string, cacheTtlMs: number): Promise<GtPoolMulti | undefined> {
+  try {
+    const d = await getJson<{ data?: GtPoolMulti[] }>(`${BASE}/networks/${net}/tokens/${tokenAddr}/pools?page=1`, { cacheTtlMs: Math.max(cacheTtlMs, 60_000) });
+    const id = `${net}_${tokenAddr.toLowerCase()}`;
+    let best: GtPoolMulti | undefined;
+    for (const p of d.data ?? []) {
+      if ((p.relationships?.base_token?.data?.id ?? "").toLowerCase() !== id) continue;
+      if (!best || Number(p.attributes?.reserve_in_usd ?? 0) > Number(best.attributes?.reserve_in_usd ?? 0)) best = p;
+    }
+    return best;
+  } catch { return undefined; }
+}
+
 export async function fetchTokensGecko(chain: Chain, addresses: string[], cacheTtlMs = 20_000): Promise<DiscoveredToken[]> {
   const net = NETWORK_MAP[chain];
   if (!net || addresses.length === 0) return [];
   const out: DiscoveredToken[] = [];
+  let susulan = 0; // jatah permintaan tambahan pool dasar per pemanggilan
   for (let i = 0; i < addresses.length; i += 30) {
     const batch = addresses.slice(i, i + 30).map((a) => a.toLowerCase());
     try {
@@ -50,11 +69,14 @@ export async function fetchTokensGecko(chain: Chain, addresses: string[], cacheT
           if (lebihLikuid(best)) best = p;
           if ((p.relationships?.base_token?.data?.id ?? "").toLowerCase() === idToken && lebihLikuid(bestBase)) bestBase = p;
         }
-        best = bestBase ?? best;
-        const pa = best?.attributes;
+        // Tidak ada pool tempat token = base di jawaban multi → satu permintaan susulan (maks 4 per batch)
+        if (!bestBase && susulan < 4) { susulan++; bestBase = await poolDasarGecko(net, a.address, cacheTtlMs); }
+        const pa = bestBase?.attributes;
+        const paLain = best?.attributes; // pool tempat token = quote: hanya untuk umur, JANGAN untuk harga/likuiditas
         out.push({
           chain,
           address: a.address,
+          // hanya pool tempat token = base; pool terbalik membuat pembaca harga on-chain salah harga
           pairAddress: pa?.address,
           symbol: a.symbol,
           name: a.name,
@@ -69,7 +91,7 @@ export async function fetchTokensGecko(chain: Chain, addresses: string[], cacheT
           sells1h: pa?.transactions?.h1?.sells,
           buys24h: pa?.transactions?.h24?.buys,
           sells24h: pa?.transactions?.h24?.sells,
-          pairCreatedAt: pa?.pool_created_at ? Date.parse(pa.pool_created_at) : undefined,
+          pairCreatedAt: pa?.pool_created_at ? Date.parse(pa.pool_created_at) : paLain?.pool_created_at ? Date.parse(paLain.pool_created_at) : undefined,
           source: "geckoterminal",
         });
       }

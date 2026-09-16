@@ -34,6 +34,7 @@ const RPC_BAWAAN: Record<string, string[]> = {
   // (150 blok, filter topik): 48.club 36 ms, nodereal publik 18 ms, bloXroute 174 ms, drpc 346 ms — semua OK
   bsc: ["https://rpc-bsc.48.club", "https://bsc-mainnet.nodereal.io/v1/64a9df0874fb4a93b9d0a3849de012d3", "https://bsc.rpc.blxrbdn.com", "https://bsc.drpc.org"],
   base: ["https://mainnet.base.org"],
+  arc: ["https://rpc.mainnet.arc.io", "https://arc.drpc.org"], // mainnet publik sejak 16 Sep 2026
 };
 const WSS_BAWAAN: Record<string, string> = { bsc: "wss://bsc-rpc.publicnode.com" }; // uji 5 Sep: 40 event/120 ms
 export const TOPIK_TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";

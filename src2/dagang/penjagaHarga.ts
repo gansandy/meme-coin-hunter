@@ -36,6 +36,8 @@ const RPC_BAWAAN: Record<string, string[]> = {
   robinhood: ["https://rpc.mainnet.chain.robinhood.com"],
   bsc: ["https://rpc-bsc.48.club", "https://bsc.drpc.org"],
   base: ["https://mainnet.base.org"],
+  // Arc mainnet 16 Sep 2026: keduanya menjawab chain id 5042 & gas 20 gwei (diuji 16 Sep pagi)
+  arc: ["https://rpc.mainnet.arc.io", "https://arc.drpc.org"],
 };
 const QUOTE: Record<string, Record<string, "native" | "stable">> = {
   robinhood: { "0x0bd7d308f8e1639fab988df18a8011f41eacad73": "native", "0x5fc5360d0400a0fd4f2af552add042d716f1d168": "stable" },

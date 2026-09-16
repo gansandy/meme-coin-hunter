@@ -5,6 +5,7 @@ import { parseAlertCopyfomo } from "../belajar/alertFomo.js";
 import { DESIMAL_NATIVE, SIMBOL_NATIVE, hargaNativeUsd } from "../dagang/gmgnTrade.js";
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
 import { hitungSkorRug } from "../keputusan/skorRug.js";
+import { hargaPoolOnChain } from "../dagang/penjagaHarga.js";
 
 let gagal = 0;
 function harap(ok: boolean, pesan: string): void { console.log(`  ${ok ? "OK " : "GAGAL"} ${pesan}`); if (!ok) gagal++; }
@@ -32,6 +33,21 @@ if (process.argv.includes("--jaringan")) {
   const t = await fetchPairsForTokens("arc", ["0x2ba0f44bdfc17fba30eda9cdbecb908ca45b043b"], 0);
   const x = t[0];
   harap(!!x && (x.priceUsd ?? 0) > 0 && !!x.pairAddress && (x.liquidityUsd ?? 0) > 0 && !!x.pairCreatedAt, `GeckoTerminal Arc: ${x?.symbol} harga ${x?.priceUsd} liq ${Math.round(x?.liquidityUsd ?? 0)} pair ${x?.pairAddress?.slice(0, 10)} dibuat ${x?.pairCreatedAt ? new Date(x.pairCreatedAt).toISOString() : "-"}`);
+  // RPC mainnet Arc (publik sejak 16 Sep 2026) — chain id 5042 & harga pool on-chain harus dekat harga Gecko
+  for (const url of ["https://rpc.mainnet.arc.io", "https://arc.drpc.org"]) {
+    let id: string | undefined;
+    try {
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] }), signal: AbortSignal.timeout(8000) });
+      id = ((await r.json()) as { result?: string }).result;
+    } catch { id = undefined; }
+    harap(id === "0x13b2", `RPC ${url} chain id 5042 (${id ?? "gagal"})`);
+  }
+  if (x?.pairAddress && (x.priceUsd ?? 0) > 0) {
+    const h = await hargaPoolOnChain("arc", x.pairAddress, x.address);
+    const beda = h ? Math.abs(h - x.priceUsd!) / x.priceUsd! : null;
+    // ambang longgar: harga atribut token Gecko tertinggal ±1 menit dari pool; uji ini memastikan pool & desimalnya benar, bukan presisi
+    harap(!!h && beda !== null && beda < 0.3, `harga pool on-chain Arc ${h} vs Gecko ${x.priceUsd} (beda ${beda !== null ? (beda * 100).toFixed(1) + "%" : "-"})`);
+  }
 }
 console.log(gagal === 0 ? "\nSEMUA UJI LOLOS" : `\n${gagal} UJI GAGAL`);
 process.exit(gagal === 0 ? 0 : 1);
