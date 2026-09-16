@@ -6,7 +6,7 @@ import { simpanThesisCopyfomo } from "../belajar/thesisKol.js";
 import { getConfig } from "../config.js";
 import { getDb, kvSet, kvSetJson } from "../db/database.js";
 import { catatCallSmartMoney } from "../belajar/callSmartMoney.js";
-import { notify, notifySinyal } from "../events.js";
+import { notify, notifyArc, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 
 // ============================================================================
@@ -173,6 +173,17 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
           // ±320 thesis/hari, jadi hanya untuk token yang sedang/baru kita ambil (posisi varian sinyal ≤ 24 jam atau live).
           if (/posted a thesis on|updated their thesis/i.test(teks) && ca.some((c) => tokenPunyaPosisiSinyal(c))) {
             notifySinyal(ringkasThesis(teks));
+          }
+          // GRUP ARC (user 16 Sep 2026: "thesis untuk arc cari di mana?"): SETIAP thesis chain arc diteruskan ke grup ARC,
+          // tanpa syarat punya posisi — di Arc belum ada posisi sama sekali, dan thesis KOL adalah sinyal terkuat yang ada
+          // (contoh 16 Sep: loganlim_x thesis #2–#6 di $PI "Pi is Cashcat of Arc", bag $2,4k → $45,9k).
+          // Chain dikenali dari baris "⛓ chain arc"; bila copyfomo menulis "chain ?" dipakai chain token di DB.
+          if (/posted a thesis on|updated their thesis/i.test(teks)) {
+            const arcTeks = /chain\s*\??\s*arc\b/i.test(teks);
+            const arcDb = !arcTeks && ca.some((c) => {
+              try { return (getDb().prepare("SELECT chain FROM tokens WHERE lower(address) = lower(?) LIMIT 1").get(c) as { chain?: string } | undefined)?.chain === "arc"; } catch { return false; }
+            });
+            if (arcTeks || arcDb) notifyArc(`💭 ARC · ${ringkasThesis(teks)}`);
           }
         }
         const hasil = await catatCallSmartMoney(ca, `[${nama}] ${teks}`);

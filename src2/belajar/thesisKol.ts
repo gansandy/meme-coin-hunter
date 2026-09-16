@@ -305,7 +305,7 @@ const REKAM_CALLER_ULANG_MS = 60 * 60e3;
 
 export function hitungRekamCallerAlpha(db: Database.Database, kini = Date.now(), hari = 14): Record<string, RekamCallerAlpha> {
   const posts = db.prepare("SELECT caller, ca, pada FROM caller_post WHERE pada > ? ORDER BY pada").all(kini - hari * 86400e3) as Array<{ caller: string; ca: string; pada: number }>;
-  const tokQ = db.prepare("SELECT id FROM tokens WHERE chain IN ('solana', 'bsc', 'base', 'robinhood') AND address = ? LIMIT 1").pluck();
+  const tokQ = db.prepare("SELECT id FROM tokens WHERE chain IN ('solana', 'bsc', 'base', 'robinhood', 'arc') AND address = ? LIMIT 1").pluck();
   const h0Setelah = db.prepare("SELECT price_usd FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0 ORDER BY ts LIMIT 1").pluck();
   const h0Sebelum = db.prepare("SELECT price_usd FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0 ORDER BY ts DESC LIMIT 1").pluck();
   const jendela = db.prepare("SELECT price_usd FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0").pluck();
@@ -498,7 +498,7 @@ export function cekKeluarKonfluensi(db: Database.Database, efek: EfekThesis, kin
     if (!daftar.some((x) => kunciHandle(x) === h)) daftar.push(j.handle);
     kvSimpan(db, kunciDaftar, JSON.stringify(daftar));
     const nDisebutKeluar = daftar.filter((x) => disebut.has(kunciHandle(x))).length;
-    const tok = db.prepare("SELECT id, chain, symbol, mcap_usd FROM tokens WHERE chain IN ('solana', 'bsc', 'base', 'robinhood') AND address = ? LIMIT 1").get(caN) as { id: number; chain: string; symbol: string | null; mcap_usd: number | null } | undefined;
+    const tok = db.prepare("SELECT id, chain, symbol, mcap_usd FROM tokens WHERE chain IN ('solana', 'bsc', 'base', 'robinhood', 'arc') AND address = ? LIMIT 1").get(caN) as { id: number; chain: string; symbol: string | null; mcap_usd: number | null } | undefined;
     const chain = normalChain(j.chain ?? "") ?? tok?.chain ?? j.chain;
     const jenisKonf = [tAlpha ? "alpha grup" : null, tFomo ? "trader copyfomo" : null].filter(Boolean).join(" + ");
     const kartu =
