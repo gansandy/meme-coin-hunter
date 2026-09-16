@@ -187,6 +187,10 @@ async function main(): Promise<void> {
     registerJob("arc-siap", () => 30 * 60_000, jobAman("./belajar/arcSiap.js", "arcSiapTick", () => getConfig().arcSiap.aktif), { runImmediately: true });
     // Arc: pemindai trader on-chain (60 mnt) & denyut pasar + token baru ramai (15 mnt) → grup ARC
     registerJob("arc-trader", () => 60 * 60_000, jobAman("./belajar/arcTrader.js", "arcTraderTick", () => getConfig().arcTrader.aktif), { runImmediately: true });
+    // VARIAN MK — kapitulasi/"McLaren entry" (17 Sep 2026, riset docs/riset/hasil-g.md): pemindai DB tiap 5 mnt untuk
+    // token ber-atensi bertahan yang jatuh ≥ 40 % dari tinggi 6 jam lalu mulai memantul → kartu ke penerima sinyal
+    // (trading manual user) + posisi PAPER kode "MK". Live hanya lewat gerbang otomatis pt.varianGerbang.
+    registerJob("kapitulasi", () => 5 * 60_000, jobAman("./belajar/kapitulasi.js", "kapitulasiTick", () => getConfig().mk.aktif));
     registerJob("edge-trader", () => getConfig().pt.intervalJam * 3_600_000, jobAman("./belajar/edgeTrader.js", "edgeTraderTick", () => getConfig().pt.aktif), { runImmediately: true });
     registerJob("pt-siap", () => 30 * 60_000, jobAman("./belajar/edgeTrader.js", "ptSiapTick", () => getConfig().pt.aktif && getConfig().pt.siapLive.aktif));
     registerJob("arc-radar", () => getConfig().arcRadar.intervalDetik * 1000, jobAman("./belajar/arcRadar.js", "arcRadarTick", () => getConfig().arcRadar.aktif), { runImmediately: true });

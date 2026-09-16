@@ -696,7 +696,7 @@ export const ConfigSchema = z.object({
       umurMaksJamChain: z.record(z.string(), z.number().min(0)).default({ solana: 24, robinhood: 24 }),
       // varian yang edge-nya diukur pada aliran mentah (PT = alert copyfomo, AP = post pertama grup alpha) → gerbang v2
       // dilewati agar sebaran uji = sebaran live (AP juga tidak punya baris kol_alert pemicu sama sekali)
-      varianBebas: z.array(z.string()).default(["PT", "AP"]),
+      varianBebas: z.array(z.string()).default(["PT", "AP", "MK"]),
       hijauJendelaHari: z.number().int().min(3).default(14),
       hijauMinAlert: z.number().int().min(1).default(8),
       hijauMinHit18: z.number().min(0).max(1).default(0.5),
@@ -707,7 +707,7 @@ export const ConfigSchema = z.object({
       daftarHijauTambah: {}, daftarHijauBuang: { robinhood: ["picadura", "rowdy", "loganlim_x"] },
       ukuranTraderMinUsd: 450, ukuranTraderMaksChainUsd: { robinhood: 3000 }, modeDaftarChain: { solana: "merah", robinhood: "merah" }, mcapMaksChainUsd: { solana: 500_000, robinhood: 500_000, bsc: 250_000 },
       kelipatanBeliLanjutanMaks: 1.5, skorRugMaks: 55, liqMinChainUsd: { solana: 15_000, robinhood: 10_000, bsc: 10_000 },
-      umurMaksJamChain: { solana: 24, robinhood: 24 }, varianBebas: ["PT", "AP"], hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
+      umurMaksJamChain: { solana: 24, robinhood: 24 }, varianBebas: ["PT", "AP", "MK"], hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
     }),
     likuiditasMinUsd: z.number().min(0).default(5_000),
     slippageBeliPct: z.number().min(1).max(90).default(20),
@@ -795,7 +795,7 @@ export const ConfigSchema = z.object({
       daftarHijauTambah: {}, daftarHijauBuang: { robinhood: ["picadura", "rowdy", "loganlim_x"] },
       ukuranTraderMinUsd: 450, ukuranTraderMaksChainUsd: { robinhood: 3000 }, modeDaftarChain: { solana: "merah", robinhood: "merah" }, mcapMaksChainUsd: { solana: 500_000, robinhood: 500_000, bsc: 250_000 },
       kelipatanBeliLanjutanMaks: 1.5, skorRugMaks: 55, liqMinChainUsd: { solana: 15_000, robinhood: 10_000, bsc: 10_000 },
-      umurMaksJamChain: { solana: 24, robinhood: 24 }, varianBebas: ["PT", "AP"], hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
+      umurMaksJamChain: { solana: 24, robinhood: 24 }, varianBebas: ["PT", "AP", "MK"], hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
     },
     likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
     antiKejarPct: 40, antiKejarTraderKali: 1.3, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10CekChains: ["bsc", "solana"], liqMinMasukChainUsd: { solana: 15_000 }, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30, mcapMaksMasukUsd: 500_000,
@@ -1243,8 +1243,8 @@ export const ConfigSchema = z.object({
     }).default({ aktif: true, minTutup: 8, minMenang: 0.35 }),
     // Varian paper yang ikut gerbang otomatis itu (17 Sep 2026): PT (per-trader terbukti) & AP (post pertama grup alpha).
     // Syaratnya sama untuk semua; hanya PT yang juga wajib punya ≥ 1 trader lolos mesin edge.
-    varianGerbang: z.array(z.string()).default(["PT", "AP"]),
-  }).default({ aktif: true, chains: ["solana", "robinhood"], hari: 14, modalUji: 40, jedaDetik: 45, minN: 30, intervalJam: 6, maksPosisiChain: 1, slMaksPct: 35, siapLive: { aktif: true, minTutup: 8, minMenang: 0.35 }, varianGerbang: ["PT", "AP"] }),
+    varianGerbang: z.array(z.string()).default(["PT", "AP", "MK"]),
+  }).default({ aktif: true, chains: ["solana", "robinhood"], hari: 14, modalUji: 40, jedaDetik: 45, minN: 30, intervalJam: 6, maksPosisiChain: 1, slMaksPct: 35, siapLive: { aktif: true, minTutup: 8, minMenang: 0.35 }, varianGerbang: ["PT", "AP", "MK"] }),
   // VARIAN AP — POST PERTAMA GRUP ALPHA (17 Sep 2026, riset docs/riset/hasil-b.md keluarga B). Satu-satunya aturan masuk
   // yang lolos uji 14 hari dengan fee nyata: masuk pada POST PERTAMA sebuah token di grup fomomulti (Solana), hanya token
   // yang sudah ada di tabel tokens sebelum post. n 116, menang 32,8 %, total +1046.3, tanpa terbaik +866.8, paruh
@@ -1266,6 +1266,34 @@ export const ConfigSchema = z.object({
       ts: z.number().int().min(5).default(60),
     }).default({ sl: 25, tp1: 150, porsi: 0.5, trail: 30, ts: 60 }),
   }).default({ aktif: true, chats: ["fomomulti"], chains: ["solana"], maksPosisiChain: 1, maksLatensiDetik: 60, exit: { sl: 25, tp1: 150, porsi: 0.5, trail: 30, ts: 60 } }),
+  // VARIAN MK — KAPITULASI / "McLAREN ENTRY" (17 Sep 2026, riset docs/riset/hasil-g.md; user: "masuk di dasar range
+  // terkuat yang bakal memantul"). Satu-satunya daerah keluarga G yang membayar: token umur ≥ 24 j, MC ≥ $1 jt, atensi
+  // BERTAHAN (≥ 3 handle berbeda tersebar ≥ 2 hari), holder tidak turun & likuiditas ≥ 0,7× 24 j lalu, harga ≤ 0,60 ×
+  // tinggi 6 jam TAPI sudah ≥ terendah 30 mnt × 1,03; $40 sekali, tanpa tangga. n 35, +$120,6, tanpa terbaik +$104,5,
+  // 20/20 kontrol acak kalah — TAPI paruh 2 tanpa-terbaik −$5,8 dan 2 token = 74 % net → BELUM LOLOS. Karena itu MK
+  // hanya PAPER + kartu sinyal ke penerima sinyal (trading manual user); live tidak dinyalakan sebelum papernya cukup.
+  // SL dibatasi pt.slMaksPct (35 %) walau riset memakai −50 % — dicatat di kartu & catatan posisi.
+  mk: z.object({
+    aktif: z.boolean().default(true),
+    chains: z.array(z.string()).default(["solana", "robinhood"]),
+    mcMinUsd: z.number().min(0).default(1_000_000),     // MC ≥ $1 jt (G1); $500k (G2) lebih lemah
+    koreksiPct: z.number().min(5).max(95).default(40),  // harga ≤ tinggi 6 jam × (1 − 40 %); 20/30 % RUGI besar
+    umurMinJam: z.number().min(0).default(24),
+    minHandle: z.number().int().min(1).default(3),      // atensi bertahan: ≥ 3 handle KOL berbeda
+    minHariAtensi: z.number().min(0).default(2),        // alert pertama → alert terakhir ≥ 2 hari
+    maksPosisiChain: z.number().int().min(1).default(2),
+    // Exit riset G1: SL −50, TP +50 jual 100 %, trailing 30 sesudah puncak, time stop 3 hari bila < +10 %.
+    exit: z.object({
+      sl: z.number().min(5).max(90).default(50),
+      tp1: z.number().min(10).default(50),
+      porsi: z.number().min(0.1).max(1).default(1),
+      trail: z.number().min(5).max(90).default(30),
+      ts: z.number().int().min(5).default(4320),
+    }).default({ sl: 50, tp1: 50, porsi: 1, trail: 30, ts: 4320 }),
+  }).default({
+    aktif: true, chains: ["solana", "robinhood"], mcMinUsd: 1_000_000, koreksiPct: 40, umurMinJam: 24,
+    minHandle: 3, minHariAtensi: 2, maksPosisiChain: 2, exit: { sl: 50, tp1: 50, porsi: 1, trail: 30, ts: 4320 },
+  }),
   // POSISI PAPER ARC dari sinyal on-chain (Tahap B, 16 Sep 2026): RA = radar runner, AW = wallet terpantau beli; exit = uji.arcF4a
   arcPaper: z.object({
     aktif: z.boolean().default(true),

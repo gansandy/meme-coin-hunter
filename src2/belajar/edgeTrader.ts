@@ -138,10 +138,11 @@ export const statPaperPt = (chain: string, batas?: number) => statPaperKonservat
 /** Statistik PT apa adanya dari tabel positions (hanya untuk pelaporan/pembanding). */
 export const statPaperPtMentah = (chain: string, batas?: number) => statPaperVarian(chain, "PT", batas);
 
-/** Chain yang diuji gerbang untuk sebuah varian: PT ikut pt.chains, AP ikut ap.chains. */
+/** Chain yang diuji gerbang untuk sebuah varian: PT ikut pt.chains, AP ikut ap.chains, MK ikut mk.chains. */
 function chainGerbang(varian: string): string[] {
   const cfg = getConfig();
   if (varian === "AP") return cfg.ap.aktif ? cfg.ap.chains : [];
+  if (varian === "MK") return cfg.mk.aktif ? cfg.mk.chains : [];
   return cfg.pt.chains;
 }
 
