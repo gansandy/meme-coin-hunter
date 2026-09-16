@@ -549,6 +549,9 @@ async function cekPengamanServer(): Promise<void> {
  */
 async function alasanGerbangV2(p: PermintaanBeli): Promise<{ alasan: string; trader: string | null; skor: number | null } | null> {
   const gv = getConfig().gmgnTrade.gerbangV2;
+  // Varian PT: edge diukur pada aliran alert mentah dengan fee & pecah-waktu → saringan gerbang v2 tidak diterapkan
+  // (keamanan token tetap lewat alasanTolakCermin: honeypot/pajak/likuiditas/turnover)
+  if (p.varian && gv.varianBebas.includes(p.varian)) return null;
   const pos = p.posId ? getPosition(p.posId) : undefined;
   const token = pos ? getTokenById(pos.token_id) : undefined;
   if (!pos || !token) return { alasan: "posisi paper pemicu tidak ditemukan", trader: null, skor: null };

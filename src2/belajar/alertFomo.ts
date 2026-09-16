@@ -15,6 +15,9 @@ import { logger } from "../util/logger.js";
 import { catatSinyal } from "./sinyal.js";
 import { catatStrikePengikut, catatWalletFomo, cocokkanAlertKandidat, pelajariSettlement, tandaiAlertTxFomo } from "../db/fomoWallet.js";
 import { bukaPosisiFF } from "./firstSignal.js";
+import { traderLolos } from "./edgeTrader.js";
+// varian live per chain tanpa import silang ke eksekutorLive (yang mengimpor modul ini)
+const varianLiveUntukChain = (chain: string): string[] => { const t = getConfig().gmgnTrade; return t.varianChain[chain] ?? t.varian; };
 // Tier wallet Fomo (walletFomo.ts) dibuang 4 Sep 2026 bersama varian F2 — checklist tetap jalan tanpa tier.
 const tierHandle = (_handle: string): "core" | "experimental" | "sampel" | "tolak" => "sampel";
 
@@ -394,6 +397,38 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
             ? { kode: kodeF4S, timeStopMenit: ex.timeStopMenit, minNaikPct: 10, trailingSetelahTp: ex.trailingSetelahTp, lantaiProfitPct: lantaiMoonbagPct() }
             : { kode: kodeF4S, timeStopMenit: 240, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: lantaiMoonbagPct() }));
           notify(`🧪 Uji ${kodeF4S} (Solana, ${sufiksTrader ? "trader baru, " : "ikut "}${a.handle}) ${a.symbol}: posisi paper #${pos.id} ${modal}. Aturan persis F4, paper saja.`);
+        }
+      }
+    }
+  }
+  // VARIAN PT — PER-TRADER TERBUKTI (17 Sep 2026, direktur: "goal PROFIT, test termasuk fee"). Empat backtest 14 hari dengan fee
+  // nyata membuktikan ikut alert secara umum RUGI; yang tersisa hanya trader tertentu di chain tertentu dengan exit tertentu yang
+  // untung di kedua paruh waktu (mesin belajar/edgeTrader.ts, kv edge_trader_<chain>). PT membuka posisi HANYA untuk trader lolos,
+  // memakai exit hasil ujinya, tanpa saringan F4/gerbang (sebaran uji = sebaran live). Live mengikuti PT (gmgnTrade.varianChain).
+  if (token && u.aktif && cfg.pt.aktif && cfg.pt.chains.includes(token.chain)) {
+    const lolos = traderLolos(token.chain);
+    const exitPt = lolos.get(a.handle.toLowerCase());
+    const kunciPt = `uji_PT_${token.id}`;
+    if (exitPt && kvGet(kunciPt) === null && (token.price_usd ?? 0) > 0) {
+      const bukaPt = listOpenPositions().filter((p) => kvGet(`varian_posisi_${p.id}`) === "PT" && getTokenById(p.token_id)?.chain === token.chain).length;
+      if (bukaPt >= cfg.pt.maksPosisiChain) {
+        notify(`⚪ PT lewat $${a.symbol} (${a.handle}, ${token.chain}): sudah ${bukaPt} posisi PT terbuka di chain ini (batas ${cfg.pt.maksPosisiChain}).`);
+      } else {
+        kvSet(kunciPt, String(Date.now()));
+        const modal = Math.round(hitungUkuranPosisi().usd * 100) / 100;
+        const plan: TradePlan = {
+          capitalUsd: modal,
+          rungs: [{ label: "UJI_PT", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
+          slPct: exitPt.sl, slStrukturalPrice: null,
+          tps: [{ naikPct: exitPt.tp1, jualPorsi: exitPt.porsi }],
+          trailingPct: exitPt.trail, expiresAtMs: Date.now() + 3600e3, hargaSaatRencana: token.price_usd ?? 0,
+          catatan: [`Varian PT (trader terbukti ${a.handle} di ${token.chain}): SL −${exitPt.sl}%, TP1 +${exitPt.tp1}% jual ${Math.round(exitPt.porsi * 100)}%, sisa trailing ${exitPt.trail}% dari puncak; time stop ${exitPt.ts} mnt bila < +10%.`],
+        };
+        const pos = await bukaPosisiUji(token, plan, "PT", undefined, a.harga ?? undefined);
+        if (pos) {
+          kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: "PT", timeStopMenit: exitPt.ts, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: 0 }));
+          const teksPt = `🎯 PT (trader terbukti ${a.handle}, ${token.chain}) $${a.symbol}: posisi paper #${pos.id} $${modal}${cfg.gmgnTrade.chains.includes(token.chain as never) && varianLiveUntukChain(token.chain).includes("PT") ? " — LIVE mengikuti" : ""}.\nExit: SL −${exitPt.sl}%, TP1 +${exitPt.tp1}% jual ${Math.round(exitPt.porsi * 100)}%, sisa trailing ${exitPt.trail}%, time stop ${exitPt.ts} mnt.\nMC ${usd(a.mcapUsd)} · beli trader ${usd(a.sizeUsd)} · umur ${a.umurMenit === null ? "?" : Math.round(a.umurMenit) + " mnt"}\nCA:\n\`${token.address}\``;
+          notify(teksPt); notifySinyal(teksPt);
         }
       }
     }

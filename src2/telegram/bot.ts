@@ -281,6 +281,15 @@ export async function startBot(): Promise<boolean> {
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
   // Profit v1 A7: /pm [jam] — laporan project manager (live per chain, gerbang & bayangan, paper pembanding, skor rug, daftar trader)
+  // Papan edge trader (uji ulang tiap trader dengan fee nyata & pecah-waktu): /edge [solana|robinhood]
+  bot.command("edge", async (ctx) => {
+    const chain = String(ctx.match ?? "").trim().toLowerCase();
+    try {
+      const { teksPapanEdge } = await import("../belajar/edgeTrader.js");
+      const chains = chain ? [chain] : getConfig().pt.chains;
+      for (const c of chains) await ctx.reply(teksPapanEdge(c));
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("pm", async (ctx) => {
     const jam = Math.max(1, Math.min(168, Number(String(ctx.match ?? "").trim()) || 24));
     try { const { ringkasLaporanPm } = await import("../belajar/laporanPm.js"); await ctx.reply(ringkasLaporanPm(jam)); }
