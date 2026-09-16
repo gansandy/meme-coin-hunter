@@ -652,6 +652,11 @@ export const ConfigSchema = z.object({
     modalChainUsd: z.record(z.string(), z.number().min(1)).default({}),
     // Modal PER VARIAN (mengalahkan modalChainUsd & modalPerPosisiUsd). User 10 Sep 2026: varian A diuji live $2,50.
     modalVarianUsd: z.record(z.string(), z.number().min(0.5)).default({}),
+    // UKURAN = % SALDO WALLET (17 Sep 2026, modal $40: satu posisi $40 dengan SL 35–50 % = separuh modal hilang sekali salah).
+    // varian → persen saldo native chain saat beli; hasilnya dibatasi modalVarianUsd/modalChainUsd (atas) & modalMinUsd (bawah).
+    // Simulasi rugdalio 14 hari dari $40: 25 % saldo → $167 (terendah $35,7); 100 % → $682 tapi terendah $28 & rugi beruntun 9×.
+    modalPctSaldo: z.record(z.string(), z.number().min(1).max(100)).default({}),
+    modalMinUsd: z.number().min(1).default(6),
     maksPosisiLive: z.number().int().min(1).default(5),
     maksBeliPerJam: z.number().int().min(1).default(6),
     maksRugiHarianUsd: z.number().min(1).default(30),
@@ -780,7 +785,7 @@ export const ConfigSchema = z.object({
     }),
   }).default({
     aktif: false, apiKey: null, kunciTandaTangan: "config/gmgn-signing.key", walletEvm: null, walletSolana: null,
-    chains: ["robinhood"], varian: ["F"], varianChain: {}, varianTunggu: ["F"], modalPerPosisiUsd: 10, modalChainUsd: {}, modalVarianUsd: {}, maksPosisiLive: 5, maksBeliPerJam: 6, maksRugiHarianUsd: 30,
+    chains: ["robinhood"], varian: ["F"], varianChain: {}, varianTunggu: ["F"], modalPerPosisiUsd: 10, modalChainUsd: {}, modalVarianUsd: {}, modalPctSaldo: {}, modalMinUsd: 6, maksPosisiLive: 5, maksBeliPerJam: 6, maksRugiHarianUsd: 30,
     maksPosisiChain: { solana: 4, robinhood: 4, bsc: 4 }, maksBeliPerJamChain: { solana: 4, robinhood: 4, bsc: 4 }, maksBeliPerTokenPerHari: 1,
     maksRugiHarianChainUsd: { solana: 12, robinhood: 12, bsc: 12 }, maksRugi7HariChainUsd: { solana: 24, robinhood: 24, bsc: 24 }, remSejakMs: 0,
     gerbangV2: {
@@ -1226,7 +1231,10 @@ export const ConfigSchema = z.object({
     minN: z.number().int().min(10).default(30),
     intervalJam: z.number().min(1).default(6),
     maksPosisiChain: z.number().int().min(1).default(1),
-  }).default({ aktif: true, chains: ["solana", "robinhood"], hari: 14, modalUji: 40, jedaDetik: 45, minN: 30, intervalJam: 6, maksPosisiChain: 1 }),
+    // SL maksimum yang boleh dipilih mesin edge (17 Sep 2026, user: "sekali entry gagal mati kau" — modal $40):
+    // rugdalio SL35 vs SL50 hanya beda 10 % total, tapi rugi terburuk per trade −43 % vs −56 % dari posisi
+    slMaksPct: z.number().min(10).max(90).default(35),
+  }).default({ aktif: true, chains: ["solana", "robinhood"], hari: 14, modalUji: 40, jedaDetik: 45, minN: 30, intervalJam: 6, maksPosisiChain: 1, slMaksPct: 35 }),
   // POSISI PAPER ARC dari sinyal on-chain (Tahap B, 16 Sep 2026): RA = radar runner, AW = wallet terpantau beli; exit = uji.arcF4a
   arcPaper: z.object({
     aktif: z.boolean().default(true),

@@ -74,7 +74,7 @@ export function hitungEdgeTrader(chain: string, opsi?: { hari?: number; modal?: 
     if (daftar.length < minN) continue;
     const nilai = (x: ExitEdge, sub = daftar) => { const r = sub.map((d) => simulasi(d.s, d.i0, x, modal, pct, tetap, slip)); const tot = r.reduce((a, b) => a + b, 0); return { n: r.length, total: tot, tanpaTerbaik: r.length ? tot - Math.max(...r) : 0, menang: r.filter((v) => v > 0).length }; };
     let terbaik: { x: ExitEdge; v: ReturnType<typeof nilai> } | null = null;
-    for (const x of GRID) { const v = nilai(x); if (!terbaik || v.tanpaTerbaik > terbaik.v.tanpaTerbaik) terbaik = { x, v }; }
+    for (const x of GRID.filter((g) => g.sl <= c.pt.slMaksPct)) { const v = nilai(x); if (!terbaik || v.tanpaTerbaik > terbaik.v.tanpaTerbaik) terbaik = { x, v }; }
     if (!terbaik) continue;
     const p1 = nilai(terbaik.x, daftar.filter((d) => d.pada < tengah)), p2 = nilai(terbaik.x, daftar.filter((d) => d.pada >= tengah));
     const tet = tetanggaDari(terbaik.x).map((x) => nilai(x).total);

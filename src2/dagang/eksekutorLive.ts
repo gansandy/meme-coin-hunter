@@ -656,6 +656,17 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
     const saldoUsd = (Number(saldoWei) / 10 ** DESIMAL_NATIVE[p.chain]) * harga;
     const cadanganGas = p.chain === "solana" ? 1 : 2.5;
     const maksUsd = saldoUsd - cadanganGas;
+    // UKURAN = % SALDO (17 Sep 2026, user: modal $40 — "sekali entry gagal mati kau"): varian di gmgnTrade.modalPctSaldo
+    // memakai pct × saldo wallet saat ini (ikut tumbuh bila untung, mengecil bila rugi), dibatasi p.usd di atas dan
+    // modalMinUsd di bawah. Simulasi rugdalio 14 hari dari $40: 25 % → $167 dengan titik terendah $35,7.
+    const pctSaldo = p.varian ? getConfig().gmgnTrade.modalPctSaldo[p.varian] : undefined;
+    if (pctSaldo !== undefined) {
+      const ukuran = Math.max(getConfig().gmgnTrade.modalMinUsd, Math.min(usdBeli, Math.floor(maksUsd * pctSaldo / 100)));
+      if (ukuran !== usdBeli) {
+        logger.info(`LIVE $${p.symbol ?? "?"}: ukuran ${p.varian} = ${pctSaldo}% saldo $${saldoUsd.toFixed(2)} → $${ukuran} (dari $${usdBeli})`);
+        usdBeli = ukuran;
+      }
+    }
     if (maksUsd < 8) {
       notify(`⚪ LIVE lewat $${p.symbol ?? "?"}: saldo wallet $${saldoUsd.toFixed(2)} tidak cukup untuk posisi + gas (minimal $${(8 + cadanganGas).toFixed(0)}) — isi ${SIMBOL_NATIVE[p.chain]} dulu.`);
       logger.warn(`LIVE lewat $${p.symbol ?? "?"}: saldo $${saldoUsd.toFixed(2)} tidak cukup`);
