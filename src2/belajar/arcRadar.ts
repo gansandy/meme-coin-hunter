@@ -365,6 +365,15 @@ export async function arcRadarTick(): Promise<void> {
     const poolAktif = new Set<string>([...s4.map((l) => (l.topics[1] ?? "").toLowerCase()), ...s3.map((l) => l.address.toLowerCase()), ...s2.map((l) => l.address.toLowerCase())]);
     await lengkapiToken([...poolAktif]);
 
+    // Pool V4 PANAS yang belum terpetakan (lahir sebelum radar menyala & backfill belum sampai): petakan lewat
+    // GeckoTerminal pools/multi sekali jalan, supaya runner lama seperti FAZE tidak menunggu backfill 48 jam.
+    const hitungTanpaPeta = new Map<string, number>();
+    for (const l of s4) {
+      const id = (l.topics[1] ?? "").toLowerCase();
+      if (id && poolDariDb(id) === undefined) hitungTanpaPeta.set(id, (hitungTanpaPeta.get(id) ?? 0) + 1);
+    }
+    await petakanPoolPanas(hitungTanpaPeta, kini);
+
     const ember = new Map<string, Ember>();
     let tanpaPeta = 0;
     const kunciEmber = (pool: string, blok: number) => `${pool}|${Math.floor(waktuBlok(blok) / EMBER_MS) * EMBER_MS}`;
@@ -428,6 +437,41 @@ export async function arcRadarTick(): Promise<void> {
   } finally {
     jalan = false;
   }
+}
+
+/**
+ * Peta cepat pool V4 panas lewat GeckoTerminal (maks 30 pool per permintaan, paling banyak tiap 2 menit).
+ * Sisi USDC ditentukan dari alamat: native 0x0 selalu currency0 (18 desimal); ERC-20 0x3600 (6 desimal) di sisi
+ * yang alamatnya lebih kecil. Ini hanya mempercepat; backfill Initialize tetap sumber kebenaran.
+ */
+async function petakanPoolPanas(hitung: Map<string, number>, kini: number): Promise<void> {
+  if (hitung.size === 0) return;
+  if (kini - Number(kvGet("arc_radar_gecko_pada") ?? 0) < 120_000) return;
+  const calon = [...hitung.entries()].filter(([, n]) => n >= 15).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([id]) => id);
+  if (calon.length === 0) return;
+  kvSet("arc_radar_gecko_pada", String(kini));
+  try {
+    const { getJson } = await import("../util/http.js");
+    const d = await getJson<{ data?: Array<{ id: string; attributes?: { pool_created_at?: string }; relationships?: { base_token?: { data?: { id?: string } }; quote_token?: { data?: { id?: string } } } }> }>(
+      `https://api.geckoterminal.com/api/v2/networks/arc/pools/multi/${calon.join(",")}`,
+      { cacheTtlMs: 60_000 },
+    );
+    let n = 0;
+    for (const p of d.data ?? []) {
+      const id = p.id.replace(/^arc_/, "").toLowerCase();
+      const base = (p.relationships?.base_token?.data?.id ?? "").replace(/^arc_/, "").toLowerCase();
+      const quote = (p.relationships?.quote_token?.data?.id ?? "").replace(/^arc_/, "").toLowerCase();
+      let token: string | null = null, usdc = "";
+      if (adalahUsdc(quote) && base && !adalahUsdc(base)) { token = base; usdc = quote; }
+      else if (adalahUsdc(base) && quote && !adalahUsdc(quote)) { token = quote; usdc = base; }
+      if (!token) continue;
+      const sisi = usdc === USDC_NATIVE ? 0 : BigInt(usdc) < BigInt(token) ? 0 : 1;
+      const lahir = p.attributes?.pool_created_at ? Date.parse(p.attributes.pool_created_at) : null;
+      simpanPool({ id, jenis: "v4", token, usdcSisi: sisi, usdcDec: desimalUsdc(usdc), blokLahir: null, padaLahir: lahir });
+      n++;
+    }
+    if (n) logger.info(`arc-radar: ${n} pool panas dipetakan lewat GeckoTerminal`);
+  } catch (err) { logger.warn({ err: String(err) }, "arc-radar: peta pool panas Gecko gagal"); }
 }
 
 async function backfillInitialize(top: number, waktuBlok: (b: number) => number): Promise<void> {
