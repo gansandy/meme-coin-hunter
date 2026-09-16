@@ -27,35 +27,50 @@ const pad32 = (a: string) => "0x" + a.toLowerCase().replace(/^0x/, "").padStart(
 const dariTopic = (t: string) => "0x" + t.slice(-40).toLowerCase();
 const tidur = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const usdTeks = (n: number) => (n >= 1000 ? `$${(n / 1000).toFixed(1)}k` : `$${Math.round(n)}`);
+// Token yang meniru nama uang/aset chain (16 Sep 2026: token bernama "USDC" ber-volume $1,6 jt di Arc).
+const ASLI: Record<string, string> = { usdc: USDC_ERC20, crcl: "0x2ba0f44bdfc17fba30eda9cdbecb908ca45b043b" };
+function labelPalsu(symbol: string | null | undefined, ca: string): string {
+  const s = (symbol ?? "").toLowerCase();
+  const asli = ASLI[s];
+  if (asli && asli !== ca.toLowerCase()) return `⛔ Token ini bernama "${symbol}" tetapi BUKAN ${symbol!.toUpperCase()} asli — tiruan nama.\n`;
+  return "";
+}
 
 interface LogRpc { address: string; topics: string[]; data: string; transactionHash: string; blockNumber: string }
 
 let terakhirRpc = 0;
 /** RPC Arc publik: panggilan diserialkan + jeda; "rate limit" dicoba ulang dengan mundur bertahap. */
-async function rpcArc<T>(method: string, params: unknown[], percobaan = 0): Promise<T> {
+async function rpcArc<T>(method: string, params: unknown[], percobaan = 0, utamaSaja = false): Promise<T> {
   const jeda = getConfig().arcTrader.jedaRpcMs - (Date.now() - terakhirRpc);
   if (jeda > 0) await tidur(jeda);
   terakhirRpc = Date.now();
-  const url = RPC[percobaan % RPC.length]!;
+  // eth_getLogs hanya boleh ke RPC utama: cadangan drpc menolak getLogs di paket gratis
+  const url = (utamaSaja ? RPC[0] : RPC[percobaan % RPC.length])!;
   try {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(30_000) });
     const j = (await r.json()) as { result?: T; error?: { message?: string } };
     if (j.error) {
       const pesan = j.error.message ?? "rpc error";
-      if (/rate limit|timeout|busy/i.test(pesan) && percobaan < 4) { await tidur(1200 * (percobaan + 1)); return rpcArc<T>(method, params, percobaan + 1); }
+      if (/rate limit|timeout|busy/i.test(pesan) && percobaan < 4) { await tidur(1200 * (percobaan + 1)); return rpcArc<T>(method, params, percobaan + 1, utamaSaja); }
       throw new Error(pesan);
     }
     return j.result as T;
   } catch (e) {
-    if (percobaan < 3 && !/max results|range too large/i.test(String(e))) { await tidur(800 * (percobaan + 1)); return rpcArc<T>(method, params, percobaan + 1); }
+    if (percobaan < 3 && !/max results|range too large|not supported/i.test(String(e))) { await tidur(800 * (percobaan + 1)); return rpcArc<T>(method, params, percobaan + 1, utamaSaja); }
     throw e;
   }
 }
 
 /** eth_getLogs dengan pembelahan otomatis: RPC Arc menolak > 2000 hasil / rentang terlalu besar. */
+const MAKS_RENTANG = 5000; // batas rentang RPC Arc utama
 async function logsArc(address: string, topics: (string | null)[], dari: number, sampai: number): Promise<LogRpc[]> {
+  if (sampai - dari > MAKS_RENTANG) {
+    const out: LogRpc[] = [];
+    for (let a = dari; a <= sampai; a += MAKS_RENTANG + 1) out.push(...(await logsArc(address, topics, a, Math.min(a + MAKS_RENTANG, sampai))));
+    return out;
+  }
   try {
-    return await rpcArc<LogRpc[]>("eth_getLogs", [{ address, topics, fromBlock: "0x" + dari.toString(16), toBlock: "0x" + sampai.toString(16) }]);
+    return await rpcArc<LogRpc[]>("eth_getLogs", [{ address, topics, fromBlock: "0x" + dari.toString(16), toBlock: "0x" + sampai.toString(16) }], 0, true);
   } catch (e) {
     if (!/max results|range too large/i.test(String(e)) || sampai - dari < 2) throw e;
     const tengah = Math.floor((dari + sampai) / 2);
@@ -223,7 +238,7 @@ export async function arcTraderTick(): Promise<void> {
     notifyArc(
       `${t.beli ? "🟦" : "🔻"} ARC · ${t.handle} (wallet terpantau) ${t.beli ? "BELI" : "JUAL"} $${t.symbol ?? "?"} ${usdTeks(t.usd)}\n` +
         `Wallet ${t.wallet.slice(0, 10)}… — dikenal dari Robinhood/Solana, bukan dari alert copyfomo (Arc belum diliput)\n` +
-        `CA: ${t.ca}`,
+        labelPalsu(t.symbol, t.ca) + `CA: ${t.ca}`,
     );
   }
 
@@ -240,7 +255,7 @@ export async function arcTraderTick(): Promise<void> {
     notifyArc(
       `🟩 ARC WALLET BAGUS BELI $${b.symbol ?? "?"} ${usdTeks(b.usd)}\n` +
         `Wallet ${b.wallet.slice(0, 10)}… — 24 jam terakhir net ${usdTeks(p.net)} dari ${p.tokenN} token (${p.txN} tx)\n` +
-        `CA: ${b.ca}`,
+        labelPalsu(b.symbol, b.ca) + `CA: ${b.ca}`,
     );
   }
 
@@ -291,7 +306,7 @@ export async function arcPasarTick(): Promise<void> {
       `🆕 ARC RAMAI $${t.symbol ?? "?"} — umur ${umurJam(t) < 1 ? Math.round(umurJam(t) * 60) + " mnt" : umurJam(t).toFixed(1) + " jam"}\n` +
         `vol 1 jam ${usdTeks(t.vol1hUsd ?? 0)} · beli/jual ${t.buys1h ?? 0}/${t.sells1h ?? 0} · liq ${t.liquidityUsd ? usdTeks(t.liquidityUsd) : "? (bonding curve)"} · MC ${t.mcapUsd ? usdTeks(t.mcapUsd) : "?"}` +
         (kembar ? `\n⚠️ ada ${hitungSimbol.get((t.symbol ?? "?").toUpperCase())} token bernama sama di Arc — cocokkan CA dengan akun resmi proyek` : "") +
-        `\nCA: ${t.address}`,
+        "\n" + labelPalsu(t.symbol, t.address) + `CA: ${t.address}`,
     );
   }
 
