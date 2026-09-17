@@ -234,6 +234,21 @@ harap(t65.pm === "0xlaunchpad" && t65.kh === "0xkode", "arc_pool.pm_liq & kode_h
 db.prepare("INSERT INTO arc_peluncur (kunci, pm, kode_hash, n_pool_24, n_pool_72, n_matang_24, n_matang_72, n_rug_24, n_rug_72, med_detik_rug, med_usdc_setor, n_bertahan, pada) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
   .run("0xlaunchpad|0xkode", "0xlaunchpad", "0xkode", 3, 4, 2, 3, 2, 3, 259, 7000.53, 0, Date.now());
 harap((db.prepare("SELECT COUNT(*) n FROM arc_peluncur").get() as { n: number }).n === 1, "arc_peluncur menerima baris");
+
+// ISI ULANG baris lama: pernyataan UPDATE yang SAMA dari 065 dijalankan atas baris bergaya 064 (usdc_nyata
+// kumulatif, tanpa usdc_delta/tarik). Ini yang membuat riwayat yang sudah terkumpul di server tetap terpakai.
+const LAMA = "0x" + "ef".repeat(32);
+db.prepare("INSERT INTO arc_pool (id, jenis, token, usdc_sisi, usdc_dec, token_dec, pada_lahir, pada_catat, sqrt0) VALUES (?, 'v4', ?, 1, 6, 18, ?, ?, ?)")
+  .run(LAMA, "0x" + "12".repeat(20), Date.now(), Date.now(), P2_96.toString());
+const insLama = db.prepare("INSERT INTO arc_pool_liq (pool_id, blok, log_index, pada, tick_bawah, tick_atas, delta_liq, liq_kumulatif, usdc_nyata, kedalaman_usd, satu_sisi, pengirim) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+insLama.run(LAMA, 10, 0, Date.now(), -13863, 13863, L.toString(), L.toString(), 7000.53, 14_000, 0, "0x6049c9a0");
+insLama.run(LAMA, 90, 1, Date.now(), -13863, 13863, (-L).toString(), "0", 0, 0, 1, "0x6049c9a0");
+const sql065 = fs.readFileSync(path.join(dir, "065_arc_peluncur.sql"), "utf8");
+for (const s of sql065.split(/;\s*(?:\r?\n|$)/).map((x) => x.trim()).filter((x) => /^UPDATE/im.test(x))) db.prepare(s).run();
+const bf = db.prepare("SELECT blok, usdc_delta ud, tarik t, usdc_tarik ut FROM arc_pool_liq WHERE pool_id = ? ORDER BY blok").all(LAMA) as Array<{ blok: number; ud: number; t: number; ut: number }>;
+harap(bf.length === 2 && dekat(bf[0]!.ud, 7000.53) && bf[0]!.t === 0, "isi ulang: setoran lama → usdc_delta +$7000,53, bukan penarikan", JSON.stringify(bf[0]));
+harap(bf[1]!.t === 1 && dekat(bf[1]!.ud, -7000.53) && dekat(bf[1]!.ut, 7000.53), "isi ulang: burn lama → tarik = 1, USDC keluar $7000,53", JSON.stringify(bf[1]));
+harap((db.prepare("SELECT pm_liq FROM arc_pool WHERE id = ?").get(LAMA) as { pm_liq: string | null }).pm_liq === "0x6049c9a0", "isi ulang: pm_liq lama diambil dari pengirim ModifyLiquidity pertama");
 // kunci utama menolak duplikat (kolektor dijalankan ulang pada rentang blok yang sama = tidak menggandakan data)
 let duplikatDitolak = false;
 try {
