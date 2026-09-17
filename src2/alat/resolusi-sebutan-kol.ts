@@ -72,7 +72,16 @@ const SKEMA = [
      jam_2x_med REAL, hit_horizon REAL, hit7h REAL, tier_mcap TEXT, mcap_med REAL, dd_med REAL,
      n_rencana INTEGER NOT NULL DEFAULT 0, n_call_backfill INTEGER NOT NULL DEFAULT 0,
      n_alert INTEGER NOT NULL DEFAULT 0, alert_hit18 REAL, status TEXT NOT NULL DEFAULT 'belum', alasan TEXT,
-     pertama INTEGER NOT NULL, diperbarui INTEGER NOT NULL)`,
+     pertama INTEGER NOT NULL, diperbarui INTEGER NOT NULL,
+     x_ada INTEGER NOT NULL DEFAULT 0, identitas_verif INTEGER NOT NULL DEFAULT 0, identitas_sumber TEXT,
+     horizon_sumber TEXT, hit30h REAL, n_call_prospektif INTEGER NOT NULL DEFAULT 0,
+     n_retrospektif INTEGER NOT NULL DEFAULT 0,
+     n_eligible24 INTEGER NOT NULL DEFAULT 0, n_eligible7d INTEGER NOT NULL DEFAULT 0,
+     n_eligible30d INTEGER NOT NULL DEFAULT 0, n_pending24 INTEGER NOT NULL DEFAULT 0,
+     n_pending7d INTEGER NOT NULL DEFAULT 0, n_pending30d INTEGER NOT NULL DEFAULT 0,
+     n_eligible_horizon INTEGER NOT NULL DEFAULT 0, n_pending_horizon INTEGER NOT NULL DEFAULT 0,
+     hit_horizon_prospektif REAL, n_eligible_horizon_pro INTEGER NOT NULL DEFAULT 0,
+     n_eligible_rug INTEGER NOT NULL DEFAULT 0, kelas_json TEXT NOT NULL DEFAULT '{}')`,
   "CREATE UNIQUE INDEX IF NOT EXISTS uq_kol_roster ON kol_roster(handle_x)",
   `CREATE TABLE IF NOT EXISTS harga_backfill (id INTEGER PRIMARY KEY AUTOINCREMENT, token_id INTEGER, chain TEXT NOT NULL,
      ca TEXT NOT NULL, pool TEXT, ts INTEGER NOT NULL, harga REAL NOT NULL, tinggi REAL, rendah REAL, volume REAL,
@@ -274,7 +283,11 @@ async function utama(): Promise<void> {
   const perHandle = sesudah.baris.filter((b) => b.nCall > 0).sort((a, b) => b.nCall - a.nCall);
   console.log(`handle dengan ≥1 call terverifikasi: ${perHandle.length}; ≥5 call: ${perHandle.filter((b) => b.nCall >= 5).length}`);
   for (const b of perHandle.slice(0, 12)) {
-    console.log(`  @${b.handleX}: ${b.nCall} call (${b.nCallBackfill} backfill) · horizon ${b.horizon ?? "–"} · hitHorizon ${b.hitHorizon === null ? "–" : Math.round(b.hitHorizon * 100) + "%"} · hit24 ${b.hit24 === null ? "–" : Math.round(b.hit24 * 100) + "%"} · rug ${b.rug7 === null ? "–" : Math.round(b.rug7 * 100) + "%"} · tier ${b.tierMcap ?? "–"} · dd ${b.ddMed === null ? "–" : Math.round(b.ddMed * 100) + "%"} · ${b.status}: ${b.alasan}`);
+    const p = (x: number | null): string => (x === null ? "–" : `${Math.round(x * 100)}%`);
+    console.log(`  @${b.handleX}: ${b.nCall} call (${b.nCallBackfill} backfill / ${b.nCallProspektif} prospektif, ${b.nRetrospektif} retrospektif dibuang)`
+      + ` · horizon ${b.horizon ?? "–"} (${b.horizonSumber ?? "–"}) · hitHorizon ${p(b.hitHorizon)} dari ${b.nEligibleHorizon} matang, ${b.nPendingHorizon} pending`
+      + ` · 24j ${p(b.hit24)}/${b.j24.eligible} · 7h ${p(b.hit7h)}/${b.j7d.eligible} · 30h ${p(b.hit30h)}/${b.j30d.eligible}`
+      + ` · rug ${p(b.rug7)}/${b.nEligibleRug} · tier ${b.tierMcap ?? "–"} · dd ${p(b.ddMed)} · ${b.status}: ${b.alasan}`);
   }
 
   // sebab tak terpetakan, dikelompokkan — inilah yang ditulis apa adanya ke dokumen
@@ -291,9 +304,16 @@ async function utama(): Promise<void> {
     sesudah: { callTerverifikasi: nSesudahTerpeta, pakaiBackfill: nBackfillPakai },
     sebabGagal: Object.fromEntries(sebab),
     handle: perHandle.map((b) => ({
-      handle: b.handleX, nCall: b.nCall, nCallBackfill: b.nCallBackfill, horizon: b.horizon, hitHorizon: b.hitHorizon,
-      hit24: b.hit24, hit7h: b.hit7h, rug7: b.rug7, tierMcap: b.tierMcap, mcapMed: b.mcapMed, ddMed: b.ddMed,
+      handle: b.handleX, nCall: b.nCall, nCallBackfill: b.nCallBackfill, nCallProspektif: b.nCallProspektif,
+      nRetrospektif: b.nRetrospektif, kelas: b.kelas,
+      horizon: b.horizon, horizonSumber: b.horizonSumber, hitHorizon: b.hitHorizon,
+      nEligibleHorizon: b.nEligibleHorizon, nPendingHorizon: b.nPendingHorizon,
+      hitHorizonProspektif: b.hitHorizonProspektif, nEligibleHorizonProspektif: b.nEligibleHorizonProspektif,
+      j24: b.j24, j7d: b.j7d, j30d: b.j30d,
+      hit24: b.hit24, hit7h: b.hit7h, hit30h: b.hit30h, rug7: b.rug7, nEligibleRug: b.nEligibleRug,
+      tierMcap: b.tierMcap, mcapMed: b.mcapMed, ddMed: b.ddMed,
       jamPuncakMed: b.jamPuncakMed, nZona: b.nZona, nZonaSentuh: b.nZonaSentuh, nRencana: b.nRencana,
+      xAda: b.xAda, identitasTerverifikasi: b.identitasTerverifikasi,
       status: b.status, alasan: b.alasan,
     })),
     catatan: res.catatan,

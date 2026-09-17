@@ -16,7 +16,8 @@
 //      dan tanpa rasio mcap hasilnya KOSONG (mcap tidak pernah dikarang dari harga).
 import Database from "better-sqlite3";
 import {
-  bacaAngkaSkala, ekstrakCall, ekstrakCallTicker, hitungHasilCall, pilihKandidat, pilihSebutan, resolusiSebutan,
+  bacaAngkaSkala, ekstrakCall, ekstrakCallTicker, hitungHasilCall, horizonDariRencana, kelasDariPosting,
+  pilihKandidat, pilihSebutan, resolusiSebutan,
   type KandidatSebutan, type SumberSebutan,
 } from "../belajar/kolCall.js";
 import type { TokenRow } from "../db/repos.js";
@@ -243,6 +244,46 @@ console.log("\nH. hitungHasilCall dari harga_backfill (selalu berlabel)");
   dbB.prepare("INSERT INTO token_snapshots (token_id, ts, mcap_usd) VALUES (7, ?, 5e6)").run(T0 + 10 * J);
   const nyata = hitungHasilCall(dbB, { tokenId: 7, waktu: T0, zonaHi: null, mcapSaat: 2e6, chain: "bsc", ca: "0xzz", rasioMcap: 1e9 }, T0 + 200 * J);
   cek("snapshot langsung menang atas backfill & tidak berlabel backfill", nyata.dariBackfill === false && nyata.puncak24j === 5e6, String(nyata.puncak24j));
+}
+
+console.log("\nI. PARSER BEKU: kelas call & horizon rencana (koreksi Asisten PM 18 Sep 2026)");
+{
+  // I.1 retrospective — cerita hasil SESUDAH naik. Ini yang paling berbahaya kalau salah: posting semacam ini
+  // ditulis justru karena harganya sudah naik, jadi menghitungnya sebagai call = hit rate gratis.
+  cek("'udah 10x' = retrospective", kelasDariPosting("$PONS udah 10x, gila", "sebut") === "retrospective");
+  cek("'5x dari call' = retrospective", kelasDariPosting("$ARGUS 5x dari call kemarin", "sebut") === "retrospective");
+  cek("'dari 3m ke 30m' = retrospective", kelasDariPosting("$OPTIMUS dari 3m ke 30m dalam sepekan", "sebut") === "retrospective");
+  cek("'rekap' = retrospective", kelasDariPosting("rekap cuan minggu ini $X", "tp") === "retrospective");
+  cek("'call ane kemarin' = retrospective", kelasDariPosting("$X call ane kemarin, cek sendiri", "sebut") === "retrospective");
+  // yang TIDAK boleh ikut tertarik ke retrospective
+  cek("rencana berzona tetap plan", kelasDariPosting("ane nunggu di 3.5m - 2m $OPTIMUS", "rencana") === "plan");
+  cek("tangga zona ARGUS tetap plan", kelasDariPosting("$ARGUS @Arguspad 25M - 20M - 15M", "rencana") === "plan");
+  cek("'kemarin serok, hari ini nambah' tetap plan", kelasDariPosting("kemarin ane serok $X, hari ini nambah lagi", "rencana") === "plan");
+  cek("target masa depan bukan retrospective", kelasDariPosting("$X siapa tau tembus 60m", "sebut") === "mention");
+
+  // I.2 kelas lainnya
+  cek("'masih hold' = update, bukan entry", kelasDariPosting("$X masih hold, belum jual", "sudah-beli") === "update");
+  cek("'hari ke-3' = update", kelasDariPosting("$X hari ke-3, adem", "sebut") === "update");
+  cek("'terjemput' = entry", kelasDariPosting("$X terjemput semua di 2m", "sudah-beli") === "entry");
+  cek("exit & tp jatuh ke kelas exit", kelasDariPosting("$X jual semua", "exit") === "exit" && kelasDariPosting("$X panen", "tp") === "exit");
+  cek("peringatan rug = mention (bukan ajakan beli)", kelasDariPosting("$X hati-hati, bau rug", "peringatan") === "mention");
+
+  // I.3 horizon dari rencana yang ia tulis SENDIRI (bebas hindsight)
+  cek("scalp/intraday → harian", horizonDariRencana("scalping $X hari ini juga") === "harian");
+  cek("swing → mingguan", horizonDariRencana("swing $X") === "mingguan" && horizonDariRencana("diswing dulu") === "mingguan");
+  // "serok" = CARA MASUK, bukan lama memegang. Memetakannya ke mingguan membuat @lordjewawut (9 posting "serok",
+  // arsip 6 minggu: ≥2× baru setelah 19-23 hari) dinilai dengan penggaris 7 hari.
+  cek("serok BUKAN penanda horizon", horizonDariRencana("serokan ane di 2m") === null && horizonDariRencana("diserok pelan-pelan") === null);
+  cek("hold/tahan/jangka → bulanan", horizonDariRencana("$X ane hold jangka panjang") === "bulanan");
+  cek("scalp menang atas hold (paling spesifik)", horizonDariRencana("scalp dulu, sisanya hold") === "harian");
+  cek("tanpa kata waktu → null (bukan ditebak 'harian')", horizonDariRencana("$X likuiditas tebel") === null);
+
+  // I.4 ekstrakCall membawa kedua kolom itu keluar
+  const e = ekstrakCall("$ARGUS @Arguspad 25M - 20M - 15M, ane tahan sampai matang");
+  cek("ekstrakCall membawa kelas", e.kelas === "plan", e.kelas);
+  cek("ekstrakCall membawa horizon rencana", e.horizonRencana === "bulanan", String(e.horizonRencana));
+  const eT = ekstrakCallTicker("list serok ane, slow cook : $INDEX - MC 8.5m - 9m $VEX - MC 3m - 3.5m", "VEX");
+  cek("ekstrakCallTicker mewarisi kelas & horizon", eT.kelas === "plan" && eT.horizonRencana === "bulanan", JSON.stringify({ k: eT.kelas, h: eT.horizonRencana }));
 }
 
 console.log(`\n${gagal === 0 ? "✅" : "❌"} lulus ${lulus}, gagal ${gagal}`);

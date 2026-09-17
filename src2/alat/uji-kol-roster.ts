@@ -14,14 +14,23 @@
 //   I. Resolusi sebutan tersimpan (kol_sebut_resolusi): ticker kembar yang sudah diputus dipakai apa adanya,
 //      baris ber-`ambigu` TIDAK dipakai, dan jalur harga boleh datang dari harga_backfill dengan LABEL.
 //   J. Horizon belum terbaca: handle TIDAK boleh ditolak dengan penggaris 24 jam — kecuali call-nya sudah
-//      matang penuh (≥4 minggu) dan tetap jarang ≥2×.
+//      matang penuh (30 hari) dan tetap jarang ≥2×.
+//
+// KOREKSI ASISTEN PM (18 Sep 2026) — empat bagian baru, semuanya menguji cara lama untuk berbohong:
+//   K. MATURITAS: call yang jendelanya belum lewat masuk `pending`, TIDAK PERNAH masuk penyebut; call pending
+//      yang kebetulan sudah 2× juga tidak masuk pembilang; rug pun butuh jendela 7 hari yang lengkap.
+//   L. HORIZON TANPA HINDSIGHT: dari rencana tertulis ("scalp"/"tahan"), atau dari histori call SEBELUMNYA yang
+//      puncaknya sudah terjadi — puncak call yang sedang dinilai tidak boleh menentukan penggarisnya sendiri.
+//   M. RETROSPECTIVE BUKAN CALL: "$X udah 10× dari call ane" tidak masuk n_call mana pun.
+//   N. IDENTITAS DUA BENDERA: timeline terbaca (`xAda`) ≠ tautan lintas-platform terbukti (`identitasTerverifikasi`).
 import Database from "better-sqlite3";
 import {
   AMBANG_BAKU, bacaRoster, callDariPosting, cariToken, ekstrakTwitterFomoscan, handleSah, handleValid,
-  hitAlert, horizonDari, kumpulkanKandidat, labelJenisMain, nilaiCall, normHandle, simpanRoster,
-  susunRoster, tierDari, vonis,
-  type CallX,
+  hitAlert, horizonDari, horizonDariHistori, kumpulkanKandidat, labelJenisMain, nilaiCall, normHandle,
+  simpanRoster, susunRoster, tierDari, vonis,
+  type CallX, type DasarVonis,
 } from "../belajar/kolRoster.js";
+import { horizonDariRencana, kelasDariPosting } from "../belajar/kolCall.js";
 
 let lulus = 0, gagal = 0;
 function cek(nama: string, kondisi: boolean, detail = ""): void {
@@ -54,7 +63,17 @@ const SKEMA = [
     tier_mcap TEXT, mcap_med REAL, dd_med REAL, n_rencana INTEGER NOT NULL DEFAULT 0,
     n_call_backfill INTEGER NOT NULL DEFAULT 0,
     n_alert INTEGER NOT NULL DEFAULT 0, alert_hit18 REAL,
-    status TEXT NOT NULL DEFAULT 'belum', alasan TEXT, pertama INTEGER NOT NULL, diperbarui INTEGER NOT NULL)`,
+    status TEXT NOT NULL DEFAULT 'belum', alasan TEXT, pertama INTEGER NOT NULL, diperbarui INTEGER NOT NULL,
+    -- migrasi 078 (maturitas, horizon tanpa hindsight, identitas dua bendera)
+    x_ada INTEGER NOT NULL DEFAULT 0, identitas_verif INTEGER NOT NULL DEFAULT 0, identitas_sumber TEXT,
+    horizon_sumber TEXT, hit30h REAL, n_call_prospektif INTEGER NOT NULL DEFAULT 0,
+    n_retrospektif INTEGER NOT NULL DEFAULT 0,
+    n_eligible24 INTEGER NOT NULL DEFAULT 0, n_eligible7d INTEGER NOT NULL DEFAULT 0,
+    n_eligible30d INTEGER NOT NULL DEFAULT 0, n_pending24 INTEGER NOT NULL DEFAULT 0,
+    n_pending7d INTEGER NOT NULL DEFAULT 0, n_pending30d INTEGER NOT NULL DEFAULT 0,
+    n_eligible_horizon INTEGER NOT NULL DEFAULT 0, n_pending_horizon INTEGER NOT NULL DEFAULT 0,
+    hit_horizon_prospektif REAL, n_eligible_horizon_pro INTEGER NOT NULL DEFAULT 0,
+    n_eligible_rug INTEGER NOT NULL DEFAULT 0, kelas_json TEXT NOT NULL DEFAULT '{}')`,
   "CREATE UNIQUE INDEX uq_kol_roster ON kol_roster(handle_x)",
   `CREATE TABLE harga_backfill (id INTEGER PRIMARY KEY AUTOINCREMENT, token_id INTEGER, chain TEXT NOT NULL, ca TEXT NOT NULL,
     pool TEXT, ts INTEGER NOT NULL, harga REAL NOT NULL, tinggi REAL, rendah REAL, volume REAL, sumber TEXT NOT NULL,
@@ -81,7 +100,15 @@ function tokenJalur(db: Database.Database, id: number, chain: string, ca: string
 }
 
 const call = (x: Partial<CallX> & { waktu: number }): CallX => ({
-  handle: "uji", tweetId: "1", teks: "", ticker: [], ca: [], chain: null, jenis: "sebut", zona: null, ...x,
+  handle: "uji", tweetId: "1", teks: "", ticker: [], ca: [], chain: null,
+  jenis: "sebut", kelas: "mention", horizonRencana: null, zona: null, ...x,
+});
+
+/** Bahan vonis minimum — bagian yang sedang diuji ditimpa per pemanggilan. */
+const dv = (x: Partial<DasarVonis>): DasarVonis => ({
+  nCall: 0, rug7: null, nEligibleRug: 0, xAda: true,
+  horizon: null, horizonSumber: null, hitHorizon: null, nEligibleHorizon: 0, nPendingHorizon: 0,
+  hit30h: null, nEligible30d: 0, ...x,
 });
 
 // ==========================================================================
@@ -120,7 +147,9 @@ console.log("\nB. fomoscan: tautan X resmi");
   cek("baris pindah ke handle X resmi", !!pindah && !baris.some((b) => b.handleX === "kucing123"));
   cek("handle Fomo tetap tercatat setelah pindah", pindah?.handleFomo === "kucing123");
   cek("wallet ikut pindah", pindah?.wallet["bsc"] === "0xbbb");
-  cek("tautan resmi = X terkonfirmasi walau timeline belum terbaca", pindah?.xTerkonfirmasi === true);
+  // DUA BENDERA (18 Sep): tautan fomoscan membuktikan IDENTITAS, bukan bahwa timeline-nya sudah kita baca.
+  cek("tautan resmi = identitas X↔Fomo terbukti", pindah?.identitasTerverifikasi === true);
+  cek("tautan resmi TIDAK membuat timeline terbaca", pindah?.xAda === false, JSON.stringify({ xAda: pindah?.xAda }));
   db.close();
 }
 
@@ -171,30 +200,44 @@ console.log("\nD. Penilaian satu call terhadap jalur harga");
 console.log("\nE. Ambang ≥5 call & vonis");
 {
   const A = AMBANG_BAKU;
-  cek("X belum terkonfirmasi → belum dinilai", vonis({ nCall: 9, hit24: 1, rug7: 0, xTerkonfirmasi: false }, false, A).status === "belum");
-  const empat = vonis({ nCall: 4, hit24: 1, rug7: 0, xTerkonfirmasi: true }, false, A);
+  cek("timeline X belum terbaca → belum dinilai", vonis(dv({ nCall: 9, xAda: false, horizon: "harian", hitHorizon: 1, nEligibleHorizon: 9 }), false, A).status === "belum");
+  const empat = vonis(dv({ nCall: 4, horizon: "harian", hitHorizon: 1, nEligibleHorizon: 4 }), false, A);
   cek("4 call sempurna tetap 'belum dinilai'", empat.status === "belum" && /butuh ≥5/.test(empat.alasan));
   // horizon disebut EKSPLISIT: sejak 18 Sep 2026 vonis angka hanya sah kalau penggarisnya sudah diketahui
   // (tanpa horizon, hasilnya "belum" — diuji tersendiri di bagian J).
-  cek("5 call bagus (horizon diketahui) → valid", vonis({ nCall: 5, hit24: 0.6, rug7: 0.2, xTerkonfirmasi: true, horizon: "harian", hitHorizon: 0.6 }, false, A).status === "valid");
-  cek("rug mayoritas → ditolak", vonis({ nCall: 8, hit24: 0.9, rug7: 0.8, xTerkonfirmasi: true }, false, A).status === "ditolak");
-  cek("hit24 di bawah ambang (horizon harian) → ditolak", vonis({ nCall: 8, hit24: 0.1, rug7: 0, xTerkonfirmasi: true, horizon: "harian", hitHorizon: 0.1 }, false, A).status === "ditolak");
-  cek("diblokir pemilik → ditolak tanpa melihat angka", vonis({ nCall: 99, hit24: 1, rug7: 0, xTerkonfirmasi: true }, true, A).status === "ditolak");
-  cek("nCall 0 tidak pernah 'ditolak' karena angka", vonis({ nCall: 0, hit24: null, rug7: null, xTerkonfirmasi: true }, false, A).status === "belum");
+  cek("5 call MATANG bagus (horizon diketahui) → valid",
+    vonis(dv({ nCall: 5, rug7: 0.2, nEligibleRug: 5, horizon: "harian", horizonSumber: "rencana", hitHorizon: 0.6, nEligibleHorizon: 5 }), false, A).status === "valid");
+  cek("rug mayoritas (jendela 7 h lengkap) → ditolak",
+    vonis(dv({ nCall: 8, rug7: 0.8, nEligibleRug: 8, horizon: "harian", hitHorizon: 0.9, nEligibleHorizon: 8 }), false, A).status === "ditolak");
+  cek("hit di bawah ambang + call sudah matang penuh → ditolak",
+    vonis(dv({ nCall: 8, rug7: 0, nEligibleRug: 8, horizon: "harian", hitHorizon: 0.1, nEligibleHorizon: 8, nEligible30d: 8 }), false, A).status === "ditolak");
+  // hit rendah TANPA call matang penuh = belum jatuh tempo, bukan gagal: call yang belum 2× dalam 24 jam masih
+  // mungkin 2× dalam 30 hari, dan penggaris horizon kita sendiri tersensor panjang jendela data.
+  const dini = vonis(dv({ nCall: 18, rug7: 0, nEligibleRug: 13, horizon: "harian", horizonSumber: "histori", hitHorizon: 0.11, nEligibleHorizon: 18, nEligible30d: 0 }), false, A);
+  cek("hit rendah tetapi belum ada call matang penuh → belum, BUKAN ditolak", dini.status === "belum", dini.alasan);
+  cek("alasannya menyebut vonis ditolak ditahan", /ditahan sampai jendela terpanjang/.test(dini.alasan), dini.alasan);
+  cek("diblokir pemilik → ditolak tanpa melihat angka", vonis(dv({ nCall: 99, horizon: "harian", hitHorizon: 1, nEligibleHorizon: 99 }), true, A).status === "ditolak");
+  cek("nCall 0 tidak pernah 'ditolak' karena angka", vonis(dv({ nCall: 0 }), false, A).status === "belum");
 
-  // jalur penuh: 5 call terverifikasi dari x_sebut → status berubah
+  // jalur penuh: 5 call terverifikasi dari x_sebut, horizon dari RENCANA tertulis ("scalp") → status berubah
   const db = dbUji();
   const t0 = NOW - 9 * HARI;
   for (let i = 0; i < 5; i++) {
     const ca = `0x${String(i + 1).repeat(40)}`;                 // alamat EVM sah (40 hex) supaya parser CA benar-benar bekerja
     tokenJalur(db, 10 + i, "bsc", ca, `R${i}`, t0 + i * JAM, 1e-6, 4, 0.6);
-    db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("goodcaller", `t${i}`, t0 + i * JAM, `aping ${ca} hard`);
+    db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("goodcaller", `t${i}`, t0 + i * JAM, `scalp ${ca} hari ini juga`);
   }
   const b = susunRoster(14, db, NOW).find((x) => x.handleX === "goodcaller");
-  cek("5 call terverifikasi dari x_sebut → valid", b?.status === "valid" && b.nCall === 5, JSON.stringify(b));
-  cek("hit24 100 % terhitung", b?.hit24 === 1);
+  cek("5 call terverifikasi dari x_sebut → valid", b?.status === "valid" && b.nCall === 5, JSON.stringify({ s: b?.status, a: b?.alasan }));
+  cek("horizon harian datang dari rencana tertulis, bukan waktu puncak", b?.horizon === "harian" && b.horizonSumber === "rencana");
+  cek("hit24 100 % terhitung dengan penyebut call matang", b?.hit24 === 1 && b.j24.eligible === 5 && b.j24.pending === 0);
+  cek("alasan vonis mencetak penyebutnya", /5 call matang harian/.test(b?.alasan ?? ""), b?.alasan);
   simpanRoster(susunRoster(14, db, NOW), db, NOW);
   cek("handleValid hanya mengembalikan yang valid", handleValid(db).join() === "goodcaller");
+  const kembali = bacaRoster(db).find((x) => x.handleX === "goodcaller");
+  cek("kolom maturitas bulat kembali sesudah simpan → baca",
+    kembali?.j24.eligible === 5 && kembali.nEligibleHorizon === 5 && kembali.horizonSumber === "rencana",
+    JSON.stringify({ e: kembali?.j24, h: kembali?.nEligibleHorizon, s: kembali?.horizonSumber }));
   db.close();
 }
 
@@ -253,17 +296,18 @@ console.log("\nH. Jenis main: horizon, tier mcap, drawdown, vonis per horizon");
     labelJenisMain({ horizon: "harian", tierMcap: "mikro", mcapMed: 80_000, ddMed: 0.38, chain: "bsc" }) === "harian · mikro <$100k · dd setelah zona −38 % · bsc");
 
   const db = dbUji();
-  const t0 = NOW - 12 * HARI;
-  // token yang puncaknya baru datang di hari ke-4 → KOL ini "mingguan", bukan "harian"
+  // KOL MINGGUAN: menulis "swing" sendiri, puncaknya baru datang di hari ke-4. Call ≥7 hari umurnya, jadi
+  // jendela mingguannya SUDAH lengkap dan ia boleh divonis.
+  const t0 = NOW - 13 * HARI;
   for (let i = 0; i < 5; i++) {
     const ca = `0x${String(i + 1).repeat(39)}b`;
     tokenJalur(db, 30 + i, "bsc", ca, `M${i}`, t0 + i * JAM, 1e-6, 4, 0.7, 250_000, 96, 150);
-    db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("slowcaller", `m${i}`, t0 + i * JAM, `narasi panjang, ane nunggu di 300k - 250k ${ca}, tahan sampai matang`);
+    db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("slowcaller", `m${i}`, t0 + i * JAM, `narasi panjang, swing ane nunggu di 300k - 250k ${ca}`);
   }
   const b = susunRoster(14, db, NOW).find((x) => x.handleX === "slowcaller");
-  cek("horizon mingguan terbaca dari jam ke puncak", b?.horizon === "mingguan", JSON.stringify({ h: b?.horizon, j: b?.jamPuncakMed }));
+  cek("horizon mingguan dari kata 'swing' yang ia tulis sendiri", b?.horizon === "mingguan" && b.horizonSumber === "rencana", JSON.stringify({ h: b?.horizon, s: b?.horizonSumber }));
   cek("24 jam pertama sepi (hit24 = 0)", b?.hit24 === 0);
-  cek("hit 7 hari penuh (hit7h = 1)", b?.hit7h === 1);
+  cek("hit 7 hari penuh (hit7h = 1) dengan 5 call matang", b?.hit7h === 1 && b.j7d.eligible === 5, JSON.stringify(b?.j7d));
   cek("vonis memakai horizon sendiri → valid, bukan ditolak", b?.status === "valid", b?.alasan);
   cek("alasan menyebut jendela 7 hari", /≥2×\/7 h/.test(b?.alasan ?? ""), b?.alasan);
   cek("tier mcap dari median mcap saat posting", b?.tierMcap === "kecil" && b.mcapMed === 250_000);
@@ -273,18 +317,32 @@ console.log("\nH. Jenis main: horizon, tier mcap, drawdown, vonis per horizon");
   cek("simpan → baca kembali mempertahankan horizon & tier",
     (simpanRoster(susunRoster(14, db, NOW), db, NOW), bacaRoster(db).find((x) => x.handleX === "slowcaller")?.horizon) === "mingguan");
 
-  // KOL harian: puncak di jam ke-3, dinilai pada 24 jam
+  // KOL harian: menulis "scalp", puncak di jam ke-3, dinilai pada 24 jam
   const t1 = NOW - 10 * HARI;
   for (let i = 0; i < 5; i++) {
     const ca = `0x${String(i + 1).repeat(39)}c`;
     tokenJalur(db, 40 + i, "bsc", ca, `H${i}`, t1 + i * JAM, 1e-6, 3, 0.7, 50_000, 3, 100);
-    db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("fastcaller", `h${i}`, t1 + i * JAM, `aping ${ca}`);
+    db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("fastcaller", `h${i}`, t1 + i * JAM, `scalp ${ca}`);
   }
   const f = susunRoster(14, db, NOW).find((x) => x.handleX === "fastcaller");
-  cek("horizon harian terbaca", f?.horizon === "harian", JSON.stringify({ h: f?.horizon, j: f?.jamPuncakMed }));
+  cek("horizon harian terbaca dari rencana", f?.horizon === "harian" && f.horizonSumber === "rencana", JSON.stringify({ h: f?.horizon, s: f?.horizonSumber }));
   cek("KOL harian dinilai pada 24 jam", f?.hitHorizon === f?.hit24 && f?.status === "valid", f?.alasan);
   cek("tier mikro terbaca", f?.tierMcap === "mikro");
   cek("tanpa zona: dd tetap null (tidak dikarang)", f?.ddMed === null);
+
+  // KOL BULANAN yang call-nya baru 12 hari: jendela 30 harinya BELUM lewat → pending, bukan gagal.
+  const t2 = NOW - 12 * HARI;
+  for (let i = 0; i < 6; i++) {
+    const ca = `0x${String(i + 1).repeat(39)}d`;
+    tokenJalur(db, 50 + i, "bsc", ca, `B${i}`, t2 + i * JAM, 1e-6, 4, 0.7, 250_000, 96, 150);
+    db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("holdcaller", `b${i}`, t2 + i * JAM, `narasi ${ca}, ane tahan jangka panjang`);
+  }
+  const hc = susunRoster(14, db, NOW).find((x) => x.handleX === "holdcaller");
+  cek("horizon bulanan dari kata 'tahan/jangka'", hc?.horizon === "bulanan" && hc.horizonSumber === "rencana", JSON.stringify({ h: hc?.horizon }));
+  cek("jendela 30 hari belum lewat → 0 eligible, 6 pending", hc?.j30d.eligible === 0 && hc.j30d.pending === 6, JSON.stringify(hc?.j30d));
+  cek("call bulanan yang belum matang = 'belum', BUKAN ditolak", hc?.status === "belum", hc?.alasan);
+  cek("alasannya menyebut pending & vonis ditunda", /pending/.test(hc?.alasan ?? "") && /ditunda/.test(hc?.alasan ?? ""), hc?.alasan);
+  cek("hit 7 hari tetap terhitung sebagai informasi (bukan vonis)", hc?.hit7h === 1 && hc.j7d.eligible === 6, JSON.stringify(hc?.j7d));
   db.close();
 }
 
@@ -299,7 +357,7 @@ console.log("\nI. Resolusi sebutan tersimpan + jalur harga dari backfill (berlab
   db.prepare("INSERT INTO token_snapshots (token_id, ts, price_usd, mcap_usd) VALUES (61, ?, 0.001, 1000000)").run(t0 - 60_000);
   db.prepare("INSERT INTO mikro_token (token_id, ts, harga) VALUES (61, ?, 0.004)").run(t0 + 5 * JAM);
 
-  const c: CallX = { handle: "pemutus", tweetId: "t1", waktu: t0, teks: "$TWIN", ticker: ["TWIN"], ca: [], chain: null, jenis: "sebut", zona: null };
+  const c: CallX = call({ handle: "pemutus", tweetId: "t1", waktu: t0, teks: "$TWIN", ticker: ["TWIN"] });
   cek("ticker kembar tanpa resolusi → tidak dipetakan (perilaku lama tetap)", cariToken(c, db, NOW) === null);
 
   db.prepare(`INSERT INTO kol_sebut_resolusi (handle, tweet_id, ticker, waktu, chain, ca, token_id, symbol, ambigu, jalur, pada)
@@ -320,7 +378,7 @@ console.log("\nI. Resolusi sebutan tersimpan + jalur harga dari backfill (berlab
   insBf.run(t0, 0.001, NOW);
   insBf.run(t0 + 6 * JAM, 0.0035, NOW);
   insBf.run(t0 + 100 * JAM, 0.0009, NOW);
-  const cb: CallX = { handle: "backfiller", tweetId: "b1", waktu: t0, teks: "$BFONLY", ticker: ["BFONLY"], ca: [], chain: null, jenis: "sebut", zona: null };
+  const cb: CallX = call({ handle: "backfiller", tweetId: "b1", waktu: t0, teks: "$BFONLY", ticker: ["BFONLY"] });
   const hb = nilaiCall(cb, db, NOW);
   cek("token tanpa snapshot kini terverifikasi lewat backfill", hb !== null && hb.puncak >= 3, JSON.stringify(hb?.puncak));
   cek("hasilnya BERLABEL dari backfill", hb?.dariBackfill === true);
@@ -338,22 +396,151 @@ console.log("\nI. Resolusi sebutan tersimpan + jalur harga dari backfill (berlab
 // ==========================================================================
 console.log("\nJ. Horizon belum terbaca: jangan dijatuhkan dengan penggaris 24 jam");
 {
-  const dasar = { nCall: 6, hit24: 0, rug7: 0, xTerkonfirmasi: true, horizon: null, hitHorizon: 0, hit7h: 0.5 };
-  const belum = vonis({ ...dasar, nMatangPenuh: 1 }, false, AMBANG_BAKU);
+  const dasar = { nCall: 6, rug7: 0, nEligibleRug: 6, horizon: null };
+  const belum = vonis(dv({ ...dasar, hit30h: 0.5, nEligible30d: 1 }), false, AMBANG_BAKU);
   cek("horizon null + call belum matang → belum, BUKAN ditolak", belum.status === "belum", belum.alasan);
   cek("alasannya menyebut horizon belum terbaca", /horizon belum terbaca/.test(belum.alasan), belum.alasan);
 
-  const cukupMatang = vonis({ ...dasar, hit7h: 0.1, nMatangPenuh: 6 }, false, AMBANG_BAKU);
-  cek("≥5 call matang penuh + jarang ≥2× → ditolak (bukan celah)", cukupMatang.status === "ditolak", cukupMatang.alasan);
+  const cukupMatang = vonis(dv({ ...dasar, hit30h: 0.1, nEligible30d: 6 }), false, AMBANG_BAKU);
+  cek("≥5 call matang penuh + jarang ≥2× di 30 hari → ditolak (bukan celah)", cukupMatang.status === "ditolak", cukupMatang.alasan);
 
-  const masihNaik = vonis({ ...dasar, hit7h: 0.6, nMatangPenuh: 6 }, false, AMBANG_BAKU);
+  const masihNaik = vonis(dv({ ...dasar, hit30h: 0.6, nEligible30d: 6 }), false, AMBANG_BAKU);
   cek("call matang penuh tetapi sering ≥2× → tetap belum (horizon masih dibutuhkan)", masihNaik.status === "belum", masihNaik.alasan);
 
-  const bf = vonis({ nCall: 6, hit24: 0.8, rug7: 0, xTerkonfirmasi: true, horizon: "harian", hitHorizon: 0.8, nCallBackfill: 4 }, false, AMBANG_BAKU);
+  const bf = vonis(dv({ nCall: 6, rug7: 0, nEligibleRug: 6, horizon: "harian", horizonSumber: "histori", hitHorizon: 0.8, nEligibleHorizon: 6, nCallBackfill: 4 }), false, AMBANG_BAKU);
   cek("vonis valid ikut mencetak berapa call yang dari backfill", bf.status === "valid" && /4 dari backfill/.test(bf.alasan), bf.alasan);
 
-  const rug = vonis({ nCall: 6, hit24: 0.8, rug7: 0.9, xTerkonfirmasi: true, horizon: null, hitHorizon: null }, false, AMBANG_BAKU);
+  const rug = vonis(dv({ nCall: 6, rug7: 0.9, nEligibleRug: 6, horizon: null }), false, AMBANG_BAKU);
   cek("rug tinggi tetap ditolak walau horizon belum terbaca", rug.status === "ditolak", rug.alasan);
+}
+
+// ==========================================================================
+console.log("\nK. MATURITAS: pending tidak pernah masuk penyebut (censored ≠ negatif)");
+{
+  const A = AMBANG_BAKU;
+  // Inti koreksi Asisten PM: 20 call dengan 2 hit, TETAPI hanya 6 yang jendelanya lengkap dan 2 hit itu
+  // memang di antara yang lengkap → 33 %, bukan 10 %. Versi lama membagi dengan 20 dan menolaknya.
+  const adil = vonis(dv({ nCall: 20, rug7: 0, nEligibleRug: 6, horizon: "mingguan", horizonSumber: "rencana", hitHorizon: 2 / 6, nEligibleHorizon: 6, nPendingHorizon: 14 }), false, A);
+  cek("penyebut = call matang, bukan seluruh call → valid", adil.status === "valid", adil.alasan);
+  cek("alasan mencetak jumlah pending", /14 pending/.test(adil.alasan), adil.alasan);
+
+  const ditunda = vonis(dv({ nCall: 20, rug7: 0, nEligibleRug: 2, horizon: "bulanan", horizonSumber: "rencana", hitHorizon: null, nEligibleHorizon: 0, nPendingHorizon: 20 }), false, A);
+  cek("20 call tetapi 0 matang → belum (vonis ditunda), bukan ditolak", ditunda.status === "belum", ditunda.alasan);
+  cek("alasan menyebut jendela bulanan belum lengkap", /bulanan/.test(ditunda.alasan) && /20 masih pending/.test(ditunda.alasan), ditunda.alasan);
+
+  const rugMuda = vonis(dv({ nCall: 6, rug7: 1, nEligibleRug: 1, horizon: "harian", horizonSumber: "rencana", hitHorizon: 0.5, nEligibleHorizon: 6 }), false, A);
+  cek("rug 100 % dari SATU call matang tidak menolak siapa pun", rugMuda.status === "valid", rugMuda.alasan);
+
+  // jalur penuh lewat susunRoster: call 2 hari (jendela 7 hari belum lewat) tetap masuk n_call, tidak ke j7d
+  const db = dbUji();
+  const tuaJ = NOW - 9 * HARI, mudaJ = NOW - 2 * HARI;
+  tokenJalur(db, 70, "bsc", `0x${"7".repeat(40)}`, "TUA", tuaJ, 1e-6, 4, 0.8);
+  tokenJalur(db, 71, "bsc", `0x${"8".repeat(40)}`, "MUDA", mudaJ, 1e-6, 4, 0.8);
+  db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("campur", "c1", tuaJ, `swing 0x${"7".repeat(40)}`);
+  db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("campur", "c2", mudaJ, `swing 0x${"8".repeat(40)}`);
+  const c = susunRoster(14, db, NOW).find((x) => x.handleX === "campur");
+  cek("dua call terverifikasi", c?.nCall === 2, JSON.stringify({ n: c?.nCall }));
+  cek("jendela 24 jam: keduanya matang", c?.j24.eligible === 2 && c.j24.pending === 0, JSON.stringify(c?.j24));
+  cek("jendela 7 hari: satu matang, satu pending", c?.j7d.eligible === 1 && c.j7d.pending === 1, JSON.stringify(c?.j7d));
+  cek("hit 7 hari = 1/1, BUKAN 1/2", c?.hit7h === 1, String(c?.hit7h));
+  cek("call muda yang sudah 2× tidak diangkat ke pembilang 7 hari", (c?.j7d.hit ?? 0) === 1 && c?.j7d.eligible === 1);
+  db.close();
+}
+
+// ==========================================================================
+console.log("\nL. Horizon tanpa hindsight (rencana tertulis / histori call sebelumnya)");
+{
+  cek("kata 'scalp' → harian", horizonDariRencana("scalp cepat $X") === "harian");
+  cek("kata 'swing' → mingguan", horizonDariRencana("swing $X") === "mingguan");
+  cek("kata 'serok' BUKAN horizon (itu cara masuk, bukan lama pegang)", horizonDariRencana("serokan ane di 2m") === null);
+  cek("kata 'tahan'/'jangka panjang' → bulanan", horizonDariRencana("ane tahan $X jangka panjang") === "bulanan");
+  cek("komitmen terpanjang menang saat dua kata bertemu", horizonDariRencana("serok lalu tahan sampai matang") === "bulanan");
+  cek("tanpa kata rencana waktu → null", horizonDariRencana("$X cakep nih") === null);
+
+  const T = NOW - 60 * HARI;
+  const lalu = [
+    { waktu: T, jamPuncak: 5 },
+    { waktu: T + 3 * HARI, jamPuncak: 8 },
+    { waktu: T + 6 * HARI, jamPuncak: 10 },
+  ];
+  cek("3 call lama yang puncaknya sudah terjadi → horizon harian", horizonDariHistori(lalu, T + 14 * HARI) === "harian");
+  cek("<3 sampel → null (bukan 'harian' karena kebetulan)", horizonDariHistori(lalu.slice(0, 2), T + 14 * HARI) === null);
+  // waktu-ke-puncak itu sendiri TERSENSOR: histori 2 hari tidak mungkin memperlihatkan puncak hari ke-20, jadi
+  // ia selalu berbunyi "harian". Karena itu penggaris menuntut ≥1 jendela mingguan tindak lanjut per call lama.
+  cek("call yang tindak lanjutnya <7 hari saat call baru ditulis tidak dipakai", horizonDariHistori(lalu, T + 6 * HARI + JAM) === null);
+  // puncak yang baru terjadi SESUDAH call baru ditulis adalah hindsight — harus dibuang
+  const puncakBelakangan = [
+    { waktu: T, jamPuncak: 500 },
+    { waktu: T + 3 * HARI, jamPuncak: 500 },
+    { waktu: T + 6 * HARI, jamPuncak: 500 },
+  ];
+  cek("puncak yang terjadi sesudah call baru ditulis dibuang (hindsight)", horizonDariHistori(puncakBelakangan, T + 14 * HARI) === null);
+  // penggaris harus bisa melihat lebih jauh dari jawabannya sendiri: "mingguan" dari histori yang hanya
+  // ditonton ~2 minggu bisa saja berarti "puncak sebenarnya belum datang" → null, bukan vonis mingguan
+  const mingguanTersensor = [
+    { waktu: T, jamPuncak: 100 },
+    { waktu: T + 1 * HARI, jamPuncak: 100 },
+    { waktu: T + 2 * HARI, jamPuncak: 100 },
+  ];
+  cek("'mingguan' dari histori yang belum ditonton sebulan → null", horizonDariHistori(mingguanTersensor, T + 14 * HARI) === null);
+  cek("histori yang sudah ditonton sebulan boleh berbunyi mingguan", horizonDariHistori(mingguanTersensor, T + 35 * HARI) === "mingguan");
+
+  // jalur penuh: handle tanpa kata rencana sama sekali → 3 call pertama tanpa horizon, sesudahnya dari histori
+  const db = dbUji();
+  const t0 = NOW - 13 * HARI;
+  const jamCall = [0, 12, 24, 9 * 24, 9 * 24 + 12, 10 * 24];   // 3 call awal jadi penggaris untuk 3 call akhir
+  for (let i = 0; i < jamCall.length; i++) {
+    const ca = `0x${String(i + 1).repeat(39)}e`;
+    const t = t0 + jamCall[i]! * JAM;
+    tokenJalur(db, 80 + i, "bsc", ca, `N${i}`, t, 1e-6, 3, 0.8, 50_000, 3, 100);
+    db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("diamcaller", `n${i}`, t, `${ca}`);
+  }
+  const d = susunRoster(14, db, NOW).find((x) => x.handleX === "diamcaller");
+  cek("horizon datang dari HISTORI call sebelumnya", d?.horizon === "harian" && d.horizonSumber === "histori", JSON.stringify({ h: d?.horizon, s: d?.horizonSumber }));
+  cek("jam-ke-puncak tetap dicatat sebagai keterangan", (d?.jamPuncakMed ?? 0) === 3);
+  db.close();
+}
+
+// ==========================================================================
+console.log("\nM. Retrospective bukan call & pemisahan backfill/prospektif");
+{
+  cek("cerita hasil = retrospective", kelasDariPosting("$PONS udah 10x dari call ane", "sebut") === "retrospective");
+  cek("rencana berzona = plan", kelasDariPosting("$ARGUS 25M - 20M - 15M", "rencana") === "plan");
+  cek("kabar posisi berjalan = update", kelasDariPosting("$X masih hold, belum jual", "sudah-beli") === "update");
+  cek("aku sudah masuk = entry", kelasDariPosting("$X terjemput semua", "sudah-beli") === "entry");
+  cek("tp/jual = exit", kelasDariPosting("$X panen dulu", "tp") === "exit");
+  cek("sebutan biasa = mention", kelasDariPosting("$X cakep nih", "sebut") === "mention");
+  cek("'kemarin' saja bukan retrospective", kelasDariPosting("kemarin ane serok $X, hari ini nambah", "rencana") === "plan");
+
+  const db = dbUji();
+  const t0 = NOW - 9 * HARI;
+  tokenJalur(db, 90, "bsc", `0x${"9".repeat(40)}`, "RETRO", t0, 1e-6, 5, 0.8);
+  db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("pamer", "p1", t0, `scalp 0x${"9".repeat(40)}`);
+  db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("pamer", "p2", t0 + JAM, `0x${"9".repeat(40)} udah 5x dari call ane kemarin`);
+  const p = susunRoster(14, db, NOW).find((x) => x.handleX === "pamer");
+  cek("posting pamer hasil TIDAK dihitung sebagai call", p?.nCall === 1, JSON.stringify({ n: p?.nCall, retro: p?.nRetrospektif }));
+  cek("tetapi dilaporkan di kolomnya sendiri", p?.nRetrospektif === 1);
+  cek("kelas posting terhitung", p?.kelas.retrospective === 1 && p.kelas.mention === 1, JSON.stringify(p?.kelas));
+  cek("call snapshot kita sendiri = prospektif, bukan backfill", p?.nCallProspektif === 1 && p.nCallBackfill === 0);
+  cek("hit horizon prospektif punya penyebut sendiri", p?.nEligibleHorizonProspektif === 1 && p.hitHorizonProspektif === 1,
+    JSON.stringify({ e: p?.nEligibleHorizonProspektif, h: p?.hitHorizonProspektif }));
+  db.close();
+}
+
+// ==========================================================================
+console.log("\nN. Identitas: timeline terbaca ≠ identitas lintas-platform terbukti");
+{
+  const db = dbUji();
+  db.prepare("INSERT INTO fomo_wallet VALUES (?,?,?,?)").run("samarudin", "bsc", "0xsam", 4);
+  db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("samarudin", "s1", NOW - 3 * HARI, "gm");
+  const tanpaTautan = susunRoster(14, db, NOW).find((x) => x.handleX === "samarudin");
+  cek("timeline terbaca → xAda true", tanpaTautan?.xAda === true);
+  cek("tanpa tautan fomoscan → identitas MASIH dugaan", tanpaTautan?.identitasTerverifikasi === false && tanpaTautan.identitasSumber === null);
+
+  const dgnTautan = susunRoster(14, db, NOW, new Map([["samarudin", "samarudin"]])).find((x) => x.handleX === "samarudin");
+  cek("tautan fomoscan → identitas terbukti, sumbernya tercatat", dgnTautan?.identitasTerverifikasi === true && dgnTautan.identitasSumber === "fomoscan");
+  cek("vonis digerbangi timeline terbaca, bukan identitas", vonis(dv({ nCall: 9, xAda: false, horizon: "harian", hitHorizon: 1, nEligibleHorizon: 9 }), false, AMBANG_BAKU).status === "belum");
+  db.close();
 }
 
 console.log(`\n${gagal === 0 ? "SEMUA LULUS" : "ADA YANG GAGAL"}: ${lulus} lulus, ${gagal} gagal\n`);

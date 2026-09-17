@@ -46,8 +46,96 @@ const JAM = 3_600_000;
 
 export type JenisCall = "rencana" | "sudah-beli" | "tp" | "exit" | "peringatan" | "sebut";
 
+/**
+ * KELAS CALL (18 Sep 2026, koreksi Asisten PM) — taksonomi TERPISAH dari `JenisCall`, dipakai statistik roster.
+ *
+ * `JenisCall` menjawab "sikap posting ini apa" untuk keperluan kartu; `KelasCall` menjawab pertanyaan yang
+ * berbeda dan lebih keras: POSTING INI BOLEH DIHITUNG SEBAGAI CALL ATAU TIDAK.
+ *
+ *   mention       — token disebut, tanpa rencana/posisi ("cakep nih $X")
+ *   plan          — rencana + zona ("serok di 3.5m - 2m")
+ *   entry         — mengaku sudah masuk ("terjemput", "aped")
+ *   update        — kabar posisi yang sudah berjalan ("masih hold", "hari ke-3")
+ *   exit          — TP / jual / cut loss
+ *   retrospective — CERITA HASIL SESUDAH NAIK ("$X udah 10× dari call ane kemarin")
+ *
+ * `retrospective` BUKAN CALL dan tidak pernah masuk penyebut rekam jejak. Menghitungnya sebagai call akan
+ * memberi hit rate gratis: orang menulisnya justru KARENA harganya sudah naik, jadi "harga acuan saat posting"
+ * adalah harga SESUDAH kenaikan, bukan sebelum. Itu hindsight yang dikemas sebagai prestasi.
+ *
+ * PARSER INI BEKU: kata kuncinya tidak boleh diubah tanpa menghitung ulang seluruh statistik yang sudah
+ * dilaporkan (docs/riset/kol-roster.md). Menambah satu kata saja akan memindahkan posting antar kelas dan
+ * membuat angka "sebelum/sesudah" tidak bisa dibandingkan lagi.
+ */
+export type KelasCall = "mention" | "plan" | "entry" | "update" | "exit" | "retrospective";
+
+/**
+ * Horizon yang DIRENCANAKAN penulisnya, dibaca dari kata di postingnya sendiri ("scalp", "swing", "tahan").
+ *
+ * Kenapa penting (koreksi Asisten PM 18 Sep 2026): horizon yang ditentukan dari WAKTU PUNCAK pada kumpulan
+ * hasil yang sedang dinilai adalah hindsight — seorang KOL jadi "bulanan" hanya karena pemenangnya kebetulan
+ * puncaknya lambat, lalu ia dinilai di jendela 30 hari tempat hit paling mudah didapat. Rencana yang ia tulis
+ * SENDIRI, sebelum hasilnya diketahui, bebas dari masalah itu. Parser ini juga BEKU.
+ */
+export type HorizonRencana = "harian" | "mingguan" | "bulanan";
+
+// --- PARSER KELAS & HORIZON (BEKU 18 Sep 2026) -----------------------------
+/**
+ * Cerita hasil: kelipatan yang SUDAH tercapai ("udah 10x", "3x dari call"), mcap "dari A ke B", atau rujukan
+ * eksplisit ke call sendiri yang terbukti. Sengaja menuntut PENANDA HASIL — kata "kemarin" saja tidak cukup,
+ * karena "kemarin ane serok, hari ini nambah" adalah update, bukan pamer hasil.
+ */
+const RE_RETRO = new RegExp(
+  "\\b(?:udah|sudah|uda|dah|sempat|sempet|tembus|nyentuh|kena|nyampe)\\s*\\d+(?:[.,]\\d+)?\\s*[x×]\\b"
+  + "|\\b\\d+(?:[.,]\\d+)?\\s*[x×]\\s*(?:dari|sejak|dalam|in)\\b"
+  + "|\\bdari\\s*\\$?\\d+(?:[.,]\\d+)?\\s*(?:k|rb|m|jt|juta|b)\\b[^.!?]{0,30}\\bke\\s*\\$?\\d+"
+  + "|\\b(?:rekap|recap|called it|as i (?:said|told)|told you|sesuai (?:analisa|call))\\b"
+  + "|\\bcall(?:an)?\\s+(?:ane|gue|saya|gw)\\s+(?:kemarin|kmrn|lalu|dulu|waktu itu)\\b",
+  "i",
+);
+/** Kabar posisi yang sedang berjalan — bukan ajakan masuk baru, bukan pula pamer hasil. */
+const RE_UPDATE = /\b(update|masih (?:hold|pegang|nyangkut|sabar)|still (?:holding|in)|hari ke-? ?\d|day \d|belum (?:jual|keluar))\b/i;
+
+const RE_HORIZON_HARIAN = /\b(scalp\w*|intraday|day ?trad\w*|flip|quick flip|hari ini juga|jual hari ini|cepat keluar)\b/i;
+const RE_HORIZON_BULANAN = /\b(hold\w*|hodl|tahan|ditahan|sabar|jangka|long ?term|bulanan|berbulan|sebulan|investasi|sampai matang|slow ?cook\w*)\b/i;
+// awalan "di-" ikut ditangkap: pemilik akun menulis "diswing", dan `\bswing` meleset di sana (pelajaran yang
+// sama dengan KATA_RENCANA di atas, tetapi di sini boleh diperbaiki karena parsernya baru).
+//
+// "SEROK" SENGAJA TIDAK ADA DI SINI (18 Sep 2026). Kata itu menjelaskan CARA MASUK (mengambil di bawah), bukan
+// lama memegang: @lordjewawut menulis "serok" di 9 postingnya dan "slow cook"/"sabar" di 2 — memetakan "serok"
+// ke mingguan membuat penggarisnya 7 hari, dan arsip 6 minggunya sendiri (6 dari 8 call ≥2× baru setelah 19–23
+// hari) membuktikan itu penggaris yang salah. Kata rencana masuk bila ia bicara WAKTU, bukan bila ia bicara dip.
+const RE_HORIZON_MINGGUAN = /\b(?:di)?(swing\w*|mingguan|seminggu|minggu (?:ini|depan)|beberapa hari|weekly)\b/i;
+
+/**
+ * Kelas satu posting. Urutan sengaja: retrospective lebih dulu dari apa pun (cerita hasil sering memuat kata
+ * "hold"/"tp" juga), lalu exit → plan → update → entry → mention.
+ */
+export function kelasDariPosting(teks: string, jenis: JenisCall): KelasCall {
+  const t = String(teks ?? "");
+  if (RE_RETRO.test(t)) return "retrospective";
+  if (jenis === "exit" || jenis === "tp") return "exit";
+  if (jenis === "rencana") return "plan";
+  if (RE_UPDATE.test(t)) return "update";
+  if (jenis === "sudah-beli") return "entry";
+  return "mention";                      // termasuk 'peringatan': itu bukan ajakan beli, jadi bukan call
+}
+
+/** Horizon yang ia rencanakan sendiri di teks. `null` = tidak menyebut rencana waktu sama sekali. */
+export function horizonDariRencana(teks: string): HorizonRencana | null {
+  const t = String(teks ?? "");
+  if (RE_HORIZON_HARIAN.test(t)) return "harian";      // paling spesifik: orang tidak menulis "scalp" asal-asalan
+  if (RE_HORIZON_BULANAN.test(t)) return "bulanan";    // "tahan/hold/jangka" = komitmen terpanjang yang ia sebut
+  if (RE_HORIZON_MINGGUAN.test(t)) return "mingguan";
+  return null;
+}
+
 export interface CallEkstrak {
   jenis: JenisCall;
+  /** Kelas statistik (lihat `KelasCall`). `retrospective` TIDAK boleh dihitung sebagai call. */
+  kelas: KelasCall;
+  /** Horizon yang ia rencanakan sendiri di teks — dasar penilaian yang bebas hindsight. */
+  horizonRencana: HorizonRencana | null;
   ticker: string[];
   ca: string[];
   chain: string | null;
@@ -205,6 +293,8 @@ export function ekstrakCall(teks: string): CallEkstrak {
 
   return {
     jenis,
+    kelas: kelasDariPosting(t, jenis),
+    horizonRencana: horizonDariRencana(t),
     ticker,
     ca,
     chain,

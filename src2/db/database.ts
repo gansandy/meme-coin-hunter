@@ -30,13 +30,32 @@ export function getDb(): Database.Database {
 const adaSqlNyata = (s: string): boolean =>
   s.split(/\r?\n/).some((baris) => { const t = baris.trim(); return t.length > 0 && !t.startsWith("--"); });
 
+// 18 Sep 2026: `ALTER TABLE … ADD COLUMN` itu IDEMPOTEN MENURUT MAKSUDNYA, tetapi SQLite tidak punya
+// "ADD COLUMN IF NOT EXISTS" — dan satu kolom yang kebetulan sudah ada mematikan SELURUH rantai migrasi
+// (getDb() melempar → bot gagal start). Kasus nyatanya: `076_kol_roster.sql` sempat ditulis ulang setelah
+// dipakai, jadi DB lama punya kol_roster TANPA kolom horizon/hit7h sementara DB baru punya. Migrasi perbaikan
+// harus bisa menambal keduanya. Hanya galat "duplicate column name" pada ALTER TABLE yang dilewati; galat lain
+// tetap menjatuhkan migrasi seperti sebelumnya.
+// potongan bisa diawali blok komentar "--" (komentar migrasi ditulis di atas statement pertamanya), jadi
+// jenis statement dibaca dari baris NYATA pertamanya, bukan dari karakter pertama potongan
+const sqlPertama = (stmt: string): string =>
+  stmt.split(/\r?\n/).map((b) => b.trim()).find((b) => b.length > 0 && !b.startsWith("--")) ?? "";
+
+const kolomSudahAda = (stmt: string, err: unknown): boolean =>
+  /^alter\s+table\b/i.test(sqlPertama(stmt)) && /duplicate column name/i.test(String(err));
+
 function runSqlScript(d: Database.Database, sql: string): void {
   const statements = sql
     .split(/;\s*(?:\r?\n|$)/)
     .map((s) => s.trim())
     .filter((s) => s.length > 0 && adaSqlNyata(s));
   for (const stmt of statements) {
-    d.prepare(stmt).run();
+    try {
+      d.prepare(stmt).run();
+    } catch (err) {
+      if (kolomSudahAda(stmt, err)) { logger.debug(`Migrasi: kolom sudah ada, dilewati — ${stmt.slice(0, 80)}`); continue; }
+      throw err;
+    }
   }
 }
 
