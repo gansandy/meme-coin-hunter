@@ -171,6 +171,45 @@ export function pnlKonservatifPosisi(posId: number, opsi?: OpsiRekon): HasilReko
   }));
 }
 
+/**
+ * Model biaya "skenario putaran" (17 Sep 2026, varian SC): total `pctPutaran` % untuk SATU putaran penuh
+ * beli+jual, tanpa slippage dan tanpa biaya tetap. Dipakai untuk menjawab pertanyaan user "kalau fee-nya
+ * 3 % saja, apakah scalping berputar jadi untung?" — jadi hasilnya bisa dibandingkan langsung dengan fee nyata
+ * (yang untuk modal $8 didominasi biaya TETAP per transaksi, bukan persentase).
+ */
+export const feeSkenario = (pctPutaran: number): Fee => ({ pct: pctPutaran / 200, tetap: 0, slip: 0 });
+
+export interface StatBiaya { n: number; menang: number; kons: number; paper: number; takVerif: number; inv: number }
+/**
+ * Posisi paper TERTUTUP sebuah varian dalam `jam` terakhir, dinilai ulang konservatif DUA KALI:
+ * dengan fee nyata per chain (FEE_DEFAULT) dan dengan skenario fee putaran `pctPutaran` %.
+ */
+export function statVarianDuaBiaya(
+  varian: string, jam: number, pctPutaran: number, db: Database.Database = getDb(), kini = Date.now(),
+): { nyata: StatBiaya; skenario: StatBiaya } {
+  const kosong = (): StatBiaya => ({ n: 0, menang: 0, kons: 0, paper: 0, takVerif: 0, inv: 0 });
+  const nyata = kosong(), skenario = kosong();
+  let rows: Array<{ id: number; pnl: number; inv: number }> = [];
+  try {
+    rows = db.prepare(
+      `SELECT p.id, p.realized_pnl_usd pnl, p.invested_usd inv FROM positions p
+         JOIN kv k ON k.key = 'varian_posisi_' || p.id
+        WHERE k.value = ? AND p.status != 'OPEN' AND p.invested_usd > 0 AND p.closed_at > ?`,
+    ).all(varian, kini - jam * 3600e3) as never;
+  } catch { return { nyata, skenario }; }
+  const fee = feeSkenario(pctPutaran);
+  for (const r of rows) {
+    const a = pnlKonservatifPosisi(r.id, { db });
+    const b = pnlKonservatifPosisi(r.id, { db, fee });
+    for (const [st, h] of [[nyata, a], [skenario, b]] as const) {
+      st.n++; st.kons += h.kons; st.paper += r.pnl; st.inv += r.inv;
+      if (h.kons > 0) st.menang++;
+      if (!h.ok) st.takVerif++;
+    }
+  }
+  return { nyata, skenario };
+}
+
 export interface StatKonservatif { n: number; menang: number; pnl: number; inv: number; paper: number; takVerif: number }
 
 /**

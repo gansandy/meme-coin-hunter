@@ -8,6 +8,7 @@ import { notify } from "../events.js";
 import { logger } from "../util/logger.js";
 import { formatJakarta, jakartaDateKey, jakartaHour } from "../util/time.js";
 import { daftarHijauEfektif } from "./daftarHijau.js";
+import { statVarianDuaBiaya } from "./rekonPaper.js";
 import { kalibrasiSkorRug } from "./skorRugToken.js";
 import { ringkasCepat } from "../cepat/pantauWalletCepat.js";
 
@@ -87,6 +88,32 @@ export function ringkasLaporanPm(jam = 24): string {
     const c = ringkasCepat(jam);
     if (c) baris.push(c);
   } catch (err) { logger.debug({ err: String(err) }, "laporan PM: ringkasan jalur cepat gagal"); }
+
+  // 3b. SEMESTA 30 & varian SC (17 Sep 2026) — jawaban atas dua kritik user: semesta ngawur & "scalping bisa $40→$100".
+  //     PnL SC ditampilkan KONSERVATIF (aturan lib-bt) dengan fee NYATA dan dengan skenario fee putaran sc.feeSkenarioPct %.
+  try {
+    const t = kvGet("semesta30_terkini");
+    if (t) {
+      const s = JSON.parse(t) as { pada: number; n: number; daftar: Array<{ symbol: string | null; chain: string; skor: number }> };
+      const teratas = s.daftar.slice(0, 5).map((d) => `$${d.symbol ?? "?"} ${d.chain} (${d.skor})`).join(", ");
+      baris.push(`\n🌐 SEMESTA 30 (${formatJakarta(s.pada)}): ${s.n} token · teratas ${teratas || "-"} · /semesta`);
+    }
+  } catch { /* kv belum ada */ }
+  if (cfg.sc.aktif) {
+    const barisSc: string[] = [];
+    for (const modal of cfg.sc.modalUsd) {
+      const kode = `SC${Math.round(modal)}`;
+      const d = statVarianDuaBiaya(kode, jam, cfg.sc.feeSkenarioPct, db, now);
+      if (d.nyata.n === 0) continue;
+      barisSc.push(
+        `${kode} ($${modal}): ${d.nyata.n} tutup · paper ${usd(d.nyata.paper)} · konservatif fee NYATA ${usd(d.nyata.kons)} (menang ${d.nyata.menang}) · ` +
+        `skenario fee ${cfg.sc.feeSkenarioPct} %/putaran ${usd(d.skenario.kons)} (menang ${d.skenario.menang})`,
+      );
+    }
+    baris.push(`⚡ SC scalping (PAPER, live OFF): ${barisSc.length ? "" : "belum ada posisi tutup"}`);
+    for (const b of barisSc) baris.push(`  ${b}`);
+    if (barisSc.length) baris.push("  (selisih dua kolom = berapa banyak biaya nyata memakan strategi putaran cepat)");
+  }
 
   // 4. Skor rug & daftar trader
   const kal = kalibrasiSkorRug(7, db);

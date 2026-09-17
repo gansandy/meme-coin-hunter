@@ -290,6 +290,16 @@ export async function startBot(): Promise<boolean> {
       for (const c of chains) await ctx.reply(teksPapanEdge(c));
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // SEMESTA 30 (17 Sep 2026): /semesta → 30 token yang sedang diperhatikan pasar; /semesta hasil [hari] → rapor ukur
+  bot.command("semesta", async (ctx) => {
+    const arg = String(ctx.match ?? "").trim();
+    try {
+      const { ringkasSemesta } = await import("../belajar/semesta30.js");
+      const teks = ringkasSemesta(arg).slice(0, 3900);
+      // Markdown dipakai supaya CA bisa disalin sekali sentuh; nama token sering memuat _ atau * → jatuh ke polos
+      try { await ctx.reply(teks, { parse_mode: "Markdown" }); } catch { await ctx.reply(teks); }
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("pm", async (ctx) => {
     const jam = Math.max(1, Math.min(168, Number(String(ctx.match ?? "").trim()) || 24));
     try { const { ringkasLaporanPm } = await import("../belajar/laporanPm.js"); await ctx.reply(ringkasLaporanPm(jam)); }
