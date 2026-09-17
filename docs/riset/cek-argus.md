@@ -337,3 +337,106 @@ grup ARC msg 69240**.
 * `token_snapshots.holder_count` untuk ARGUS **membeku di 10.095** di semua jendela 1–24 j → tren holder tidak bisa
   dijawab dari DB; angka GMGN 15.801 di bagian 2 dan 10.095 di snapshot juga tidak konsisten. Perlu diperiksa.
 * RPC `rpc.mainnet.chain.robinhood.com` **tidak bisa dijangkau dari laptop** (connect timeout), bisa dari server.
+
+## 10. Arus per jendela waktu — "apakah penjual mulai lelah?" (17 Sep ±15:39 UTC / 22:39 WIB)
+
+Pemilik **sudah entry** dan meminta bukti per jendela waktu: *"cek dalam 6–10 jam itu di setiap jamnya berapa yang
+jual dan berapa yang beli; dalam 15 menit / 5 menit terakhir apakah lebih banyak yang nahan dan beli = mau balik
+arah."*
+
+**Sumber.** Cara yang sama dengan bagian 8 — `arc_swap` tetap buta terhadap pool v3, jadi angka diambil **langsung
+dari RPC** `rpc.mainnet.arc.io`: `eth_getLogs` event `Swap` v3 pool utama `0x6a3bacaa…1e02`, blok
+**21.277.992 → 21.350.208** (10 jam, 0,5068 dtk/blok), chunk 5.000, serial jeda 430 ms, **18 permintaan → 6.529
+swap**; ditambah 3 permintaan untuk detail wallet 1 jam terakhir = **21 permintaan** (pagu 40). Dijalankan dari
+**laptop** (RPC Arc bisa dijangkau dari laptop; server hanya dipakai untuk mengirim kartu). token0 = USDC (6 des),
+token1 = ARGUS (18 des); beli = USDC masuk pool. Harga per swap = |USDC| / |ARGUS| dalam swap itu sendiri.
+
+### 10.1 Per jam, 10 jam terakhir (WIB, label = jam penutup)
+
+| Jam (WIB) | Beli | Jual | **Netto** | Pembeli unik | Penjual unik | Jual ≥$1k | Beli ≥$1k | Harga akhir |
+|---|---|---|---|---|---|---|---|---|
+| 13:38 | $174,4k | $128,8k | **+$45,6k** | 191 | 27 | 44 ($92k) | 26 ($125k) | $0,01950 |
+| 14:38 | $104,4k | $178,5k | −$74,1k | 134 | 23 | 30 ($149k) | 20 ($51k) | $0,01704 |
+| 15:38 | $57,6k | $86,6k | −$28,9k | 127 | 27 | 19 ($62k) | 10 ($22k) | $0,01651 |
+| 16:38 | $193,9k | $101,7k | **+$92,2k** | 176 | 29 | 25 ($68k) | 39 ($129k) | $0,01910 |
+| 17:38 | $199,7k | $160,1k | **+$39,7k** | 172 | 26 | 38 ($102k) | 34 ($119k) | $0,01980 |
+| 18:38 | $174,9k | $202,1k | −$27,1k | 145 | 22 | 32 ($161k) | 36 ($111k) | $0,01894 |
+| 19:38 | $70,9k | $145,9k | −$75,0k | 96 | 24 | 29 ($122k) | 14 ($42k) | $0,01710 |
+| 20:38 | $113,7k | $81,9k | **+$31,8k** | 126 | 32 | 15 ($58k) | 26 ($78k) | $0,01797 |
+| 21:38 | $120,8k | $194,2k | −$73,4k | 146 | 18 | 44 ($160k) | 17 ($61k) | $0,01582 |
+| **22:38** | $129,3k | $143,3k | **−$14,1k** | **145** | **12** | **30 ($112,7k)** | 25 ($54k) | **$0,01535** |
+
+**Total 10 jam:** beli **$1.363,1k** · jual **$1.437,8k** · **netto −$74,7k** · 4.246 tx beli / 2.283 tx jual ·
+jual ≥$1k **312 ($1.094,0k)** vs beli ≥$1k **251 ($806,5k)**. Uang bertiket besar **masih lebih banyak keluar**
+(−$287k selisih), sama seperti gambaran 24 jam di bagian 8, tetapi netto total 10 jam jauh lebih kecil
+(−$74,7k vs −$355,5k / 24 j) → **tekanan jual melambat, belum berbalik.**
+
+### 10.2 Per 15 menit, 2 jam terakhir
+
+| Jam (WIB) | Beli | Jual | **Netto** | Pembeli unik | Penjual unik | Jual ≥$1k |
+|---|---|---|---|---|---|---|
+| 20:38–20:53 | $15,6k | $27,9k | −$12,3k | 29 | 3 | 5 |
+| 20:53–21:08 | $7,9k | $40,0k | −$32,2k | 32 | 13 | 12 |
+| 21:08–21:23 | $36,8k | $68,6k | −$31,8k | 55 | 6 | 17 |
+| 21:23–21:38 | $60,6k | $57,8k | +$2,8k | 65 | 6 | 10 |
+| 21:38–21:53 | $25,2k | $28,6k | −$3,4k | 49 | 6 | 6 |
+| 21:53–22:08 | $39,7k | $71,7k | −$32,0k | 49 | 7 | 14 |
+| 22:08–22:23 | $39,8k | $38,3k | +$1,5k | 45 | 5 | 9 |
+| **22:23–22:38** | $24,5k | **$4,7k** | **+$19,8k** | 35 | 5 | **1** |
+
+### 10.3 Per 5 menit, 30 menit terakhir
+
+| Jam (WIB) | Beli | Jual | **Netto** | Pembeli unik | Penjual unik | Harga akhir |
+|---|---|---|---|---|---|---|
+| 22:08–22:13 | $19,3k | $9,0k | +$10,3k | 20 | 3 | $0,014745 |
+| 22:13–22:18 | $9,0k | $13,6k | −$4,6k | 18 | 2 | $0,014901 |
+| 22:18–22:23 | $11,5k | $15,7k | −$4,2k | 12 | 3 | $0,014771 |
+| **22:23–22:28** | $14,1k | $2,9k | **+$11,2k** | 17 | 2 | $0,015104 |
+| **22:28–22:33** | $4,9k | $0,3k | **+$4,7k** | 15 | 3 | $0,014940 |
+| **22:33–22:38** | $5,5k | $1,6k | **+$4,0k** | 9 | 3 | $0,015355 |
+
+### 10.4 Tren yang diminta
+
+* **Deret jual ≥$1k per jam:** 44 · 30 · 19 · 25 · 38 · 32 · 29 · 15 · 44 · **30** → **tidak mengering di skala jam**.
+  Jam terakhir masih **$112,7k** dalam 30 tiket besar.
+* **Deret jual ≥$1k per 15 menit:** 5 · 12 · 17 · 10 · 6 · 14 · 9 · **1** → **mengering tajam di ember terakhir**.
+* **Netto 15 menit terakhir: +$19,8k (positif)**, dan **tiga ember 5 menit terakhir semuanya positif**
+  (+$11,2k · +$4,7k · +$4,0k = +$19,8k / 15 mnt).
+* **Rasio pembeli:penjual unik jam terakhir 145:12 = 12,1×** vs rata-rata 10 jam 146:24 = **6,1×** → **±2×**.
+  Perhatikan arah penyebabnya: **pembeli unik datar (~145), penjual unik yang menyusut** (32 → 18 → 12).
+* **Penjual dominan `0xb92fe925…`** (netto −$365,5k dalam 10 jam; di bagian 8 ia menjual $293k/6 j):
+  **$52,7k dalam 1 jam terakhir, tetapi hanya $1,4k dalam 15 menit terakhir.**
+* **Treasury/owner `0x7d613c63…`** (+$20,3k / 10 j) **tidak trade sama sekali dalam 1 jam terakhir** — penyangga
+  buyback yang disorot bagian 8.4 sedang **diam**, jadi kenaikan 15 menit terakhir **bukan** buyback treasury.
+* **Top-20 wallet netto 10 jam:** dalam 1 jam terakhir **6 menambah / 1 mengurangi**, 13 diam. Yang mengurangi
+  justru penambah terbesar `0xb3222228…` (−$6,1k).
+* **Harga vs zona support $0,014557–0,015717:** min 1 jam **$0,014408** — **sempat tembus ke bawah dasar zona** —
+  lalu balik ke **$0,015355**, di dalam zona dan sedikit di atas tengah ($0,015133). Bentuknya **sapuan likuiditas
+  di bawah support lalu recovery**, bukan penembusan yang bertahan.
+
+### 10.5 Vonis data
+
+**Pola pra-balik arah SEBAGIAN terlihat.** Empat syarat template OPTIMUS (bagian 9.3):
+
+| Syarat OPTIMUS | ARGUS sekarang | Nilai |
+|---|---|---|
+| Jual besar 5 → 2 → 0 | per 15 mnt 14 → 9 → **1**; per jam masih **30 ($112,7k)** | **SEBAGIAN** |
+| Netto jam terakhir positif | jam terakhir **−$14,1k**; 15 mnt terakhir **+$19,8k** | **SEBAGIAN** |
+| Pembeli unik 2× | rasio pembeli:penjual **12,1× vs 6,1×** (karena penjual menyusut) | **YA (lemah)** |
+| Top-20 menambah | **6 tambah / 1 kurang** dalam 1 jam | **YA (lemah)** |
+
+Satu kalimat: **pola pra-balik arah SEBAGIAN — netto 15 menit terakhir +$19,8k dengan jual ≥$1k runtuh 14→9→1 dan
+penjual dominan berhenti ($52,7k/jam → $1,4k/15 mnt), tetapi jam terakhir masih netto −$14,1k dengan 30 jual ≥$1k
+senilai $112,7k, jadi belum seperti OPTIMUS yang berbalik saat jual besar benar-benar nol.** *Info, bukan
+rekomendasi.*
+
+❔ **Batas data:** penjual unik kemungkinan tercatat kurang — jual lewat agregator mendarat di alamat router
+(104 alamat router terdeteksi sebagai `sender` dan dibuang dari hitungan wallet; 1.085 dari 1.143 pembeli dan 180
+dari 257 penjual bisa dikaitkan ke wallet nyata). Rasio pembeli:penjual tetap berlaku karena penyaringan yang sama
+dipakai di semua ember.
+
+**Kartu `📊 ARGUS ARUS PER JAM` dikirim** dari server (`kirim-telegram.ts --chat=sinyal,arc`, `nice -n 10`, satu
+sesi SSH, tanpa restart): **sinyal msg 69296 · grup ARC msg 69297**.
+
+Catatan operasional: SSH ke 162.243.55.229 **tetap putus-nyambung** (3 dari 5 percobaan timeout); kunci yang dipakai
+`~/.ssh/claude_key`, `scp` berhasil lebih dulu lalu `ssh` berhasil pada percobaan berikutnya.
