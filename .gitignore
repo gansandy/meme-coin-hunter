@@ -8,3 +8,4 @@ config/config.json
 *.db-shm
 .env
 .claude/worktrees/
+astra/transkrip/
