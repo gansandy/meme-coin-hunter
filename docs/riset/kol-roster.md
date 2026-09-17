@@ -10,11 +10,15 @@ jauh kita sudah bisa menilai call-nya**.
 * **17 Sep (§1–§7):** 0 handle valid — dari 67 posting ber-token hanya 8 cocok dengan tabel `tokens` dan 6 punya
   jalur harga, jadi tidak ada satu pun yang mencapai ambang 5 call. Itu kekurangan DATA, bukan vonis atas
   orang-orangnya.
-* **18 Sep (§8):** celah itu ditutup (resolusi sebutan + isi-mundur harga). **Call terverifikasi 6 → 30, dan
+* **18 Sep pagi (§8):** celah itu ditutup (resolusi sebutan + isi-mundur harga). **Call terverifikasi 6 → 30, dan
   @lordjewawut menjadi handle `valid` pertama** dengan 18 call, 0 % rug, 3/3 zona tersentuh.
+* **18 Sep siang (§9) — ANGKA §8.3 DITARIK.** Asisten PM menemukan tiga cacat penghitungan (censoring dihitung
+  sebagai kegagalan, horizon bulanan diukur di 7 hari, horizon ditentukan dari hasil yang sedang dinilai =
+  hindsight). Sesudah diperbaiki: **tidak ada handle `valid`**, @lordjewawut kembali ke `belum` dengan 0 dari 18
+  call yang jendela terpanjangnya sudah lewat. **Baca §9 sebelum memakai angka mana pun di §8.3.**
 
-* Tabel `kol_roster` (migrasi `076_kol_roster.sql`) · Modul `src2/belajar/kolRoster.ts` · Perintah `/kol`
-* Uji sintetis: `npx tsx src2/alat/uji-kol-roster.ts` — 89 pemeriksaan · `npx tsx src2/alat/uji-kol-call.ts` — 70 pemeriksaan
+* Tabel `kol_roster` (migrasi `076_kol_roster.sql` + `081_kol_roster_maturitas.sql`) · Modul `src2/belajar/kolRoster.ts` · Perintah `/kol`
+* Uji sintetis: `npx tsx src2/alat/uji-kol-roster.ts` — 140 pemeriksaan · `npx tsx src2/alat/uji-kol-call.ts` — 93 pemeriksaan
 * Resolusi sebutan & isi-mundur harga (18 Sep): `src2/belajar/hargaBackfill.ts`, migrasi `077_harga_backfill.sql`, alat `src2/alat/resolusi-sebutan-kol.ts` → §8
 * Parser call dipinjam dari `src2/belajar/kolCall.ts` (pelaksana lain) — **tidak ada parser kedua** di repo.
   Kartu 📣 tetap milik `kolCall`; roster hanya menyediakan `handleValid()` dan `labelJenisMain()`.
@@ -26,11 +30,14 @@ jauh kita sudah bisa menilai call-nya**.
 **Validasi = rekam jejak call, bukan follower.** `kol_fomo.followers` tersedia (unipcs 650 rb, DumbCrayonEater
 547 rb) dan **tidak dipakai sama sekali**. Yang dihitung:
 
+> **Dua baris di tabel ini sudah usang sejak 18 Sep siang** (horizon & hit di horizon sendiri). Definisi yang
+> berlaku ada di **§9.1**; yang di bawah dibiarkan supaya jejak perubahannya terbaca.
+
 | ukuran | definisi |
 |---|---|
 | **n call** | posting X yang menyebut CA (atau ticker yang cocok **persis satu** token yang kita kenal) **dan** punya harga acuan di detik posting. Tanpa harga acuan → posting dibuang, bukan dihitung nol. |
-| **horizon** | median jam dari posting ke puncak: **harian** ≤24 j · **mingguan** ≤7 hari · **bulanan** >7 hari. Butuh ≥3 call yang sudah matang (≥48 jam tindak lanjut), kalau tidak → `null`. |
-| **hit di horizon sendiri** | bagian call ≥2× **diukur pada horizonnya**: KOL harian pada 24 jam, KOL mingguan/bulanan pada 7 hari. **Inilah angka yang dipakai vonis.** |
+| ~~**horizon**~~ *(usang)* | median jam dari posting ke puncak: **harian** ≤24 j · **mingguan** ≤7 hari · **bulanan** >7 hari. Butuh ≥3 call yang sudah matang (≥48 jam tindak lanjut), kalau tidak → `null`. **→ diganti §9.1: hindsight.** |
+| ~~**hit di horizon sendiri**~~ *(usang)* | bagian call ≥2× **diukur pada horizonnya**: KOL harian pada 24 jam, KOL mingguan/bulanan pada 7 hari. **→ diganti §9.1: bulanan diukur 30 hari, penyebutnya call matang.** |
 | **tier mcap** | median mcap saat ia memposting: mikro <$100k · kecil $100k–1 jt · menengah $1–10 jt · besar >$10 jt |
 | **dd setelah zona** | median penurunan **lanjutan** sesudah zonanya tersentuh — seberapa dalam yang harus ditahan kalau kita masuk di zonanya |
 | **rug 7 h** | bagian call yang dasar 7 harinya ≤ −90 % |
@@ -42,9 +49,11 @@ berminggu-minggu, tapi pemilik benar: proyek harian juga ada, dan keduanya tidak
 yang sama. Uji H di `uji-kol-roster.ts` memaksa aturan ini: satu KOL sintetis yang 24 jam pertamanya **nol**
 tetapi puncaknya di hari ke-4 divonis **valid**, bukan ditolak.
 
-**Vonis:** `valid` butuh ≥5 call terverifikasi **dan** ≥30 % call ≥2× **di horizonnya** **dan** rug ≤50 %.
-Di bawah 5 call → **`belum`** (belum dinilai). `ditolak` hanya untuk sebab yang tidak bergantung ukuran sampel:
-handle dibuang pemilik (`uji.handleBlokir`), atau ≥5 call dengan hasil jelek.
+**Vonis:** `valid` butuh ≥5 call **matang di horizonnya** (sejak 18 Sep siang — bukan lagi ≥5 call apa pun)
+**dan** ≥30 % di antaranya ≥2× **di horizonnya** **dan** rug ≤50 %. Di bawah itu → **`belum`** (belum dinilai
+ATAU belum jatuh tempo — dua hal berbeda, keduanya dicetak di alasannya). `ditolak` hanya untuk sebab yang tidak
+bergantung ukuran sampel: handle dibuang pemilik (`uji.handleBlokir`), rug mayoritas dari ≥5 call matang, atau
+hit rendah dari ≥5 call yang sudah **matang penuh 30 hari** (§9.1).
 
 ---
 
@@ -74,9 +83,11 @@ menautkan X secara publik (field `twitter`) — dan **kelimanya identik dengan h
 | pointfarmcap | x.com/pointfarmcap |
 | pasterniq | x.com/Pasterniq |
 
-Jadi memakai handle Fomo sebagai dugaan handle X itu **sah**, tapi tetap dugaan sampai timeline X-nya benar-benar
-terbaca. Roster memisahkan `x_terkonfirmasi` (tautan resmi fomoscan **atau** timeline sudah masuk `x_sebut`) dari
-sekadar "ada handle".
+Jadi memakai handle Fomo sebagai dugaan handle X itu **sah**, tapi tetap dugaan sampai ada buktinya. Sejak
+18 Sep siang roster memisahkan dua hal yang dulu dicampur di `x_terkonfirmasi` (§9.1): **`x_ada`** = timeline
+X-nya pernah kita baca, **`identitas_verif`** = ada tautan lintas-platform eksplisit yang membuktikan handle
+Fomo dan handle X itu orang yang sama. Lima baris di tabel atas adalah SATU-SATUNYA identitas yang terbukti;
+981 sisanya dugaan.
 
 **Yang belum bisa dibuktikan punya X:** dari 986 kandidat, hanya **77 timeline** pernah benar-benar terbaca,
 plus 5 tautan fomoscan → **≈904 kandidat (92 %) belum punya akun X terkonfirmasi**. Mayoritasnya nama leaderboard
@@ -354,7 +365,12 @@ GMGN menolak `client_id`/`timestamp` yang dipakai ulang atau kedaluwarsa (401 `A
 (bukan per call) membuat call 10 & 14 Sep dilewati padahal hanya call Agustus yang punya snapshot — call
 terverifikasi sempat turun 30 → 22 karenanya.
 
-### 8.3 Vonis per horizon
+### 8.3 Vonis per horizon — **DITARIK 18 Sep siang, lihat §9.3**
+
+> Tabel di bawah dihitung dengan penyebut yang salah (seluruh call, termasuk yang jendelanya belum lewat),
+> horizon dari waktu puncak hasil yang sedang dinilai (hindsight), dan kolom "≥2×/7 h" yang sebenarnya
+> mengukur **seluruh jendela pengamatan sampai 30 hari** (bug `maks7h` di `jalurRinci`). Angka penggantinya
+> ada di §9.3. Tabel ini disimpan sebagai jejak, bukan sebagai hasil.
 
 | # | handle | n call | dari backfill | horizon | ≥2× di horizon | ≥2×/24 j | rug 7 h | tier mcap | dd setelah zona | status |
 |---|---|---:|---:|---|---:|---:|---:|---|---:|---|
@@ -419,7 +435,103 @@ hanya snapshot harga.
 
 ---
 
-## 9. Yang berikutnya menentukan
+## 9. Koreksi Asisten PM: maturitas, horizon tanpa hindsight, identitas (18 Sep 2026 siang)
+
+Asisten PM (`astra/jawaban/STATUS-20260918.md`) membaca `kolRoster.ts` dan menemukan tiga cara modul ini
+membohongi dirinya sendiri. Ketiganya diperbaiki, dan **angka §8.3 ditarik**. Kode: `src2/belajar/kolRoster.ts`,
+`src2/belajar/kolCall.ts`, migrasi `081_kol_roster_maturitas.sql`.
+
+### 9.1 Aturan yang berlaku sekarang
+
+| ukuran | definisi |
+|---|---|
+| **call** | sama seperti §1, **kecuali**: posting berkelas `retrospective` ("$X udah 10× dari call ane") **bukan call**. Ia ditulis justru karena harganya sudah naik, jadi "harga acuan saat posting" adalah harga sesudah kenaikan. |
+| **kelas posting** | `mention` / `plan` / `entry` / `update` / `exit` / `retrospective` — parser kata kunci **beku** (`kolCall.kelasDariPosting`). Mengubah kata kuncinya = seluruh statistik yang sudah dilaporkan harus dihitung ulang. |
+| **eligible vs pending** | sebuah call masuk penyebut jendela W hanya bila jendela itu **sudah lewat** (24 j / 7 hari / 30 hari tindak lanjut). Yang belum = `pending`, dilaporkan terpisah, **tidak** dihitung gagal. Call pending yang kebetulan sudah 2× juga **tidak** masuk pembilang: memasukkan peristiwa tetapi membuang non-peristiwa yang belum matang akan membalik biasnya ke atas. |
+| **hit per horizon** | harian → ≥2× dalam **24 jam** ÷ `nEligible24` · mingguan → **7 hari** ÷ `nEligible7d` · bulanan → **30 hari** ÷ `nEligible30d`. (Versi lama memakai hit 7 hari untuk horizon bulanan.) |
+| **horizon** | dari **rencana yang ia tulis sendiri** ("scalp"/"swing"/"tahan"/"jangka"/"slow cook" — `kolCall.horizonDariRencana`, beku), atau dari **histori call sebelumnya** yang puncaknya sudah terjadi sebelum call baru ditulis. `horizon_sumber` menyimpan asalnya. |
+| **rug 7 h** | penyebutnya juga call matang 7 hari, dan vonis rug baru sah bila ≥5 call matang — satu call kemarin yang jatuh 90 % tidak boleh menjadi "100 % call rug". |
+| **backfill vs prospektif** | dipisah di **semua** kolom, bukan hanya `n_call_backfill`: ada `hit_horizon_prospektif` dengan penyebutnya sendiri. |
+| **identitas** | dua bendera: `x_ada` (timeline X-nya pernah kita baca) dan `identitas_verif` (tautan lintas-platform eksplisit, mis. field `twitter` fomoscan). Handle Fomo yang dipakai apa adanya sebagai handle X hanya **dugaan**. Vonis digerbangi `x_ada`. |
+
+**"serok" bukan penanda horizon.** Kata itu menjelaskan CARA MASUK (mengambil di bawah), bukan lama memegang.
+@lordjewawut menulis "serok" di 9 posting dan "slow cook"/"sabar" di 2; memetakan "serok" → mingguan membuat
+penggarisnya 7 hari, dan arsip 6 minggunya sendiri membuktikan itu penggaris yang salah.
+
+**Penggaris histori harus bisa melihat lebih jauh dari jawabannya sendiri.** Waktu-ke-puncak itu sendiri
+tersensor: call yang baru diamati 2 hari TIDAK MUNGKIN menunjukkan puncak di hari ke-20, jadi histori pendek
+selalu berbunyi "harian". Karena itu `harian` baru sah bila call lamanya sempat ditonton ≥7 hari, dan
+`mingguan` baru sah bila sempat ditonton ≥30 hari. Kalau tidak: horizon `null` → status `belum`.
+
+**Vonis `ditolak` karena hit rendah ditahan** sampai ≥5 call matang penuh (30 hari). "Belum 2× dalam 7 hari"
+bukan kegagalan selama call itu masih mungkin 2× dalam 30 hari. Vonis `ditolak` karena **rug** tetap langsung —
+turun 90 % adalah peristiwa yang sudah terjadi, bukan yang belum jatuh tempo.
+
+### 9.2 Bug penghitungan yang ikut ketahuan
+
+`jalurRinci` memakai `mx(deret)` untuk `maks7h`, padahal `deret` memanjang sampai **30 hari**. Jadi kolom
+"≥2×/7 h" di §8.3 sebenarnya mengukur *seluruh jendela pengamatan*, dan horizon bulanan tidak pernah punya
+angka sendiri. Dua pembacaan salah dari satu baris. Inilah sebab terbesar @lordjewawut turun dari 39 % ke 15 %.
+
+Ikutan: **migrasi 076 pernah ditulis ulang SETELAH dijalankan**, jadi DB produksi punya `kol_roster` tanpa
+kolom `horizon`/`hit7h`/… — `simpanRoster` gagal di server sejak 17 Sep dan tidak ada yang menyadarinya karena
+seluruh angka §8 dihitung di laptop. Migrasi 081 menambal kedua bentuk skema sekaligus.
+
+### 9.3 Sebelum → sesudah (ekspor yang sama, 17 Sep 17:11 UTC)
+
+Dihitung ulang di laptop dari salinan baca-saja yang dipakai §8 (`salinan-kol.db`), bukan dari jalan baru:
+jumlah call, resolusi, dan backfill-nya identik — **yang berubah hanya cara menghitungnya.**
+
+| ukuran | §8.3 (18 Sep pagi) | §9 (18 Sep siang) |
+|---|---:|---:|
+| call terverifikasi | 30 | **30** (0 dibuang sebagai retrospective) |
+| di antaranya backfill / prospektif | 23 / 7 | 23 / 7 |
+| handle dengan ≥1 call | 13 | 13 |
+| handle dengan ≥5 call | 1 | 1 |
+| **handle `valid`** | **1** | **0** |
+| handle `ditolak` | 1 (blokir pemilik) | 1 (blokir pemilik) |
+| call yang jendela 24 j-nya lengkap | (tidak dihitung) | **30** |
+| call yang jendela 7 hari-nya lengkap | (tidak dihitung) | **13** (17 pending) |
+| call yang jendela 30 hari-nya lengkap | (tidak dihitung) | **0** (30 pending) |
+
+**@lordjewawut, sebelum → sesudah maturitas:**
+
+| ukuran | §8.3 | §9 |
+|---|---:|---:|
+| n call | 18 | 18 |
+| horizon | mingguan (dari median puncak 36 j) | **harian**, dari **histori call sebelumnya** |
+| ≥2× di horizon | 39 % (7/18) | **11 % (2 dari 18 call matang 24 j)** |
+| ≥2× / 7 hari | 39 % — *sebenarnya seluruh jendela* | **15 % (2 dari 13 matang, 5 pending)** |
+| ≥2× / 30 hari | tidak ada kolomnya | **– (0 dari 18 matang, 18 pending)** |
+| rug 7 hari | 0 % | 0 % (dari 13 call matang) |
+| zona tersentuh · dd lanjutan | 3/3 · −13 % | 3/3 · −13 % |
+| **status** | **valid** | **belum** — "vonis 'ditolak' ditahan sampai jendela terpanjang lewat" |
+
+Kelas 18 call + posting ber-tokennya: `mention` 14 · `plan` 6 · `entry` 1 · `exit` 1 · `retrospective` 0.
+
+**Ini bukan vonis jelek atas @lordjewawut, dan bukan pula pembelaan.** Ini pengakuan bahwa **jendela 14 hari
+tidak bisa menilai orang yang tesisnya matang dalam 3–4 minggu.** Arsip terpisahnya (`kol_call`, 261 posting,
+5 Agt – 17 Sep) menunjukkan 6 dari 8 episode baru ≥2× setelah **19–23 hari** — di luar jangkauan jendela roster.
+Yang benar untuk sekarang adalah `belum`, dan yang perlu dikerjakan adalah **memperpanjang jangkauan data**,
+bukan mengganti penggarisnya supaya jawabannya enak dibaca.
+
+### 9.4 Akibat yang harus disadari
+
+1. **Tidak ada handle `valid`, jadi `handleValid()` kosong** — `kolCall` tidak akan menaikkan kartu 📣 atas dasar
+   roster. Itu memang keadaan yang benar hari ini.
+2. **Baris `kol_roster` lama dikosongkan** oleh migrasi 081 (`status = 'belum'`, alasan "perlu hitung ulang")
+   supaya tidak ada yang membaca angka berpenyebut lama. Tick roster berikutnya mengisi ulang dari `x_sebut`.
+3. **Horizon bulanan tidak akan pernah bisa divonis dari jendela 14 hari** (`kolRoster.hari`): 30 hari tindak
+   lanjut tidak muat di dalamnya. Selama `x_sebut` baru menyimpan 14 hari, KOL bulanan akan selamanya `belum` —
+   itu batas DATA, dan menaikkannya adalah keputusan pemilik, bukan keputusan modul ini.
+4. **`identitas_verif` = 0 untuk semua** pada hitungan ulang ini karena fomoscan tidak ditarik ulang (tanpa
+   jaringan). Jalan produksi dengan tautan fomoscan akan mengisi 5 handle (§2).
+5. Tabel §7 (roster 87 handle) **belum dihitung ulang** dengan aturan baru — kolom horizon/hit di sana harus
+   dibaca sebagai angka lama sampai tick roster di server jalan sekali dengan migrasi 081 terpasang.
+
+---
+
+## 10. Yang berikutnya menentukan
 
 1. **Lebarkan cakupan `tokens`** untuk CA yang disebut KOL — 59 dari 67 posting ber-token hilang di sini. Tanpa
    ini, ambang ≥5 call tidak akan tercapai oleh siapa pun, dan horizon/tier/drawdown tetap kosong selamanya.
