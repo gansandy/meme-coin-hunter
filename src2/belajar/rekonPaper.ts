@@ -21,6 +21,12 @@
 //
 // Gerbang paper → live (edgeTrader.ptSiapTick) memakai angka KONSERVATIF ini; paper asli tetap ditampilkan di
 // kartu sebagai pembanding.
+//
+// PERBAIKAN 17 Sep 2026 (riset S, review Astra §2): versi lama menjual posisi di harga SEBELUM data putus, padahal
+// gap baru terlihat pada snapshot sesudahnya — pengetahuan masa depan, dan nama "konservatif" tidak otomatis berarti
+// bebas bias. Kebijakan sekarang sama dengan `lib-bt.ts`: posisi ditandai `unresolved`, sisa dilepas di quote PERTAMA
+// SESUDAH gap (`kons`), dan `konsStres` mencatat skenario sisa −100 %. Ambang gap tetap 15 menit seperti semula
+// (`GAP_REKON_DETIK`) supaya yang berubah hanya ARAH penilaian, bukan ambangnya. PERLU DEPLOY ke server.
 import type Database from "better-sqlite3";
 import { FEE_DEFAULT, type Fee } from "../alat/lib-bt.js";
 import { getConfig } from "../config.js";
@@ -43,7 +49,13 @@ export interface HasilRekon {
   hargaPaper: number | null;
   hargaSnap: number | null;
   nSnap: number;
+  unresolved: boolean;   // data putus saat posisi terbuka → dilepas di quote pertama sesudah gap
+  konsStres: number;     // skenario stres: sisa saat gap dinilai −100 %
+  eksposur: number;      // nilai USD sisa posisi pada quote terakhir sebelum gap
 }
+
+/** Ambang "data putus" rekonsiliasi paper (detik). 15 menit, seperti versi pertama modul ini. */
+export const GAP_REKON_DETIK = 15 * 60;
 
 interface BarisPos {
   id: number; token_id: number; opened_at: number; closed_at: number | null; status: string;
@@ -59,8 +71,8 @@ const JAM_MAKS_DEFAULT = 72; // batas jendela penilaian ulang supaya pembacaan s
  * trailing baru aktif setelah TP pertama (sama seperti lib-bt); sisa dijual di snapshot terakhir jendela.
  */
 export function simulasiKonservatif(
-  s: Snap[], i0: number, r: RencanaRekon, modal: number, fee: Fee, hargaMasukPaksa?: number,
-): { net: number; alasan: string; hargaMasuk: number } {
+  s: Snap[], i0: number, r: RencanaRekon, modal: number, fee: Fee, hargaMasukPaksa?: number, gapMaksDetik = GAP_REKON_DETIK,
+): { net: number; alasan: string; hargaMasuk: number; unresolved: boolean; netStres: number; eksposur: number } {
   const hargaMasuk = hargaMasukPaksa && hargaMasukPaksa > 0 ? hargaMasukPaksa : s[i0]!.p * (1 + fee.slip);
   let sisa = (modal - modal * fee.pct - fee.tetap) / hargaMasuk;
   let kas = 0, puncak = hargaMasuk, tpSelesai = 0;
@@ -71,10 +83,17 @@ export function simulasiKonservatif(
     sisa -= q;
   };
   const slAwal = r.slPct === null ? null : hargaMasuk * (1 - r.slPct / 100);
-  const selesai = (alasan: string) => ({ net: kas - modal, alasan, hargaMasuk });
+  const selesai = (alasan: string) => ({ net: kas - modal, alasan, hargaMasuk, unresolved: false, netStres: kas - modal, eksposur: 0 });
   for (let i = i0 + 1; i < s.length; i++) {
     const p = s[i]!.p, ts = s[i]!.ts;
-    if (ts - s[i - 1]!.ts > 15 * 60e3) { jual(s[i - 1]!.p, 1); return selesai("data putus"); }
+    if (ts - s[i - 1]!.ts > gapMaksDetik * 1000) {
+      // CACAT 1 (review Astra §2, sama seperti lib-bt): JANGAN menjual mundur di harga sebelum gap — gap baru terlihat
+      // di snapshot sesudahnya. Kebijakan tetap: posisi `unresolved`, sisa dilepas di quote PERTAMA sesudah gap;
+      // `netStres` mencatat versi sisa −100 %, `eksposur` = nilai sisa pada quote terakhir sebelum gap.
+      const eksposur = sisa * s[i - 1]!.p, kasSebelum = kas;
+      jual(p, 1);
+      return { net: kas - modal, alasan: "unresolved (gap data)", hargaMasuk, unresolved: true, netStres: kasSebelum - modal, eksposur };
+    }
     const slH = r.trailPct !== null && tpSelesai > 0
       ? Math.max(hargaMasuk, puncak * (1 - r.trailPct / 100))
       : slAwal;
@@ -135,7 +154,8 @@ export function pnlKonservatifPosisi(posId: number, opsi?: OpsiRekon): HasilReko
   const varian = (db.prepare("SELECT value FROM kv WHERE key = ?").get(`varian_posisi_${posId}`) as { value: string } | undefined)?.value ?? null;
   const dasar = (h: Partial<HasilRekon>): HasilRekon => ({
     id: posId, chain: row?.chain ?? "?", varian, ok: false, alasan: "?", paper: row?.realized_pnl_usd ?? 0, kons: 0,
-    konsEntriPaper: 0, invested: row?.invested_usd ?? 0, hargaPaper: row?.avg_entry_price ?? null, hargaSnap: null, nSnap: 0, ...h,
+    konsEntriPaper: 0, invested: row?.invested_usd ?? 0, hargaPaper: row?.avg_entry_price ?? null, hargaSnap: null, nSnap: 0,
+    unresolved: false, konsStres: 0, eksposur: 0, ...h,
   });
   const simpan = (h: HasilRekon): HasilRekon => {
     if (pakaiCache && row && row.status !== "OPEN") { if (cache.size > 20_000) cache.clear(); cache.set(posId, h); }
@@ -146,7 +166,7 @@ export function pnlKonservatifPosisi(posId: number, opsi?: OpsiRekon): HasilReko
   const paper = row.realized_pnl_usd ?? 0;
   if (row.status === "OPEN") return dasar({ alasan: "masih terbuka", kons: 0, konsEntriPaper: 0 });
   if (!(row.invested_usd > 0)) return simpan(dasar({ ok: true, alasan: "tidak pernah terisi", kons: 0, konsEntriPaper: 0 }));
-  const takVerif = (alasan: string) => simpan(dasar({ alasan, kons: Math.min(paper, 0), konsEntriPaper: Math.min(paper, 0) }));
+  const takVerif = (alasan: string) => simpan(dasar({ alasan, kons: Math.min(paper, 0), konsEntriPaper: Math.min(paper, 0), konsStres: Math.min(paper, 0) }));
   if ((row.close_reason ?? "").startsWith("DIBATALKAN")) return takVerif("dibatalkan (data)");
   if (!row.chain) return takVerif("token tidak dikenal");
 
@@ -157,7 +177,8 @@ export function pnlKonservatifPosisi(posId: number, opsi?: OpsiRekon): HasilReko
     "SELECT ts, price_usd p FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0 ORDER BY ts",
   ).all(row.token_id, row.opened_at - 60e3, akhir + 60e3) as Snap[];
   const i0 = s.findIndex((x) => x.ts >= row.opened_at + jeda);
-  if (i0 < 0 || s.length - i0 < 2) return takVerif(`tanpa jalur snapshot (${s.length} titik)`);
+  // CACAT 2 (Astra §2): jangan menuntut jalur BERTAHAN sekian snapshot sesudah entry — itu seleksi jalur yang selamat.
+  if (i0 < 0) return takVerif(`tanpa jalur snapshot (${s.length} titik)`);
 
   const fee = opsi?.fee ?? FEE_DEFAULT[row.chain] ?? FEE_DEFAULT.solana!;
   const rencana = rencanaDariPosisi(row);
@@ -168,6 +189,7 @@ export function pnlKonservatifPosisi(posId: number, opsi?: OpsiRekon): HasilReko
   return simpan(dasar({
     ok: true, alasan: h.alasan, kons: h.net, konsEntriPaper: hPaper,
     hargaSnap: h.hargaMasuk, nSnap: s.length - i0,
+    unresolved: h.unresolved, konsStres: h.netStres, eksposur: h.eksposur,
   }));
 }
 
