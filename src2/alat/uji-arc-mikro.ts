@@ -13,6 +13,11 @@ import {
   type FaktaMikro, type KandidatMikro, type LogRpc, type OpsiRug, type StatusMikro,
 } from "../belajar/arcMikro.js";
 
+// Potongan yang isinya HANYA komentar membuat better-sqlite3 melempar "no statements" — penyaring yang sama
+// dengan adaSqlNyata() di src2/db/database.ts, supaya uji ini tidak pecah oleh migrasi orang lain.
+const adaSqlNyata = (s: string): boolean =>
+  s.split(/\r?\n/).some((b) => { const t = b.trim(); return t.length > 0 && !t.startsWith("--"); });
+
 let gagal = 0;
 const harap = (ok: boolean, pesan: string, info = ""): void => { console.log(`  ${ok ? "OK " : "GAGAL"} ${pesan}${ok || !info ? "" : " — " + info}`); if (!ok) gagal++; };
 
@@ -22,7 +27,7 @@ function dbMemori(): Database.Database {
   const dir = path.join(__dirname, "..", "db", "migrations");
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
     const sql = fs.readFileSync(path.join(dir, f), "utf8");
-    for (const s of sql.split(/;\s*(?:\r?\n|$)/).map((x) => x.trim()).filter((x) => x.length > 0)) db.prepare(s).run();
+    for (const s of sql.split(/;\s*(?:\r?\n|$)/).map((x) => x.trim()).filter((x) => x.length > 0 && adaSqlNyata(x))) db.prepare(s).run();
   }
   return db;
 }
