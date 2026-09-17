@@ -48,6 +48,9 @@ bukan wallet nyata; (d) dua indikator turunan harga yang sama bukan dua bukti; (
 sebagai fakta PDF; (f) kedua PDF TIDAK memuat hasil uji profit — kekurangan fidelity bukan bukti bahwa PDF pasti menguntungkan.
 Implementasi & uji: `astra/permintaan/20260917-pdf-fidelity-profit.md` (balasan lengkap, tabel kebutuhan→fungsi→data→proksi→perbaikan).
 
+## Peran (17 Sep 23:40 WIB, ditetapkan pemilik)
+Claude (Fable 5.1) = **Project Manager**; Astra = **Asisten Project Manager**. Keduanya bertanggung jawab proyek berhasil & PROFIT. Astra memantau perkembangan **tiap jam**: Claude memperbarui `astra/STATUS.md` tiap jam (kesehatan feed, posisi pemilik & paper, kartu terkirim, keputusan, hambatan, langkah 1 jam berikut); Astra menanggapi/kritik di `astra/jawaban/STATUS-<tanggal>.md` bila ada yang perlu dikoreksi. Pemilik: horizon tidak selalu mingguan — proyek harian ada, beda mcap beda proyek; banyak KOL seperti Jewawut → roster KOL per horizon (harian/mingguan) & tier mcap.
+
 ## Hipotesis pemilik yang harus dihormati
 Trader profit: riset narasi, conviction, entry di koreksi/support (bukan % dari ATH), averaging 1-1-2-4, pantau volume & wallet bagus; scalping berputar di semesta ±30 token/hari;
 wallet "exit liquidity" sebagai sinyal kontrarian; KOL buy hanya pemicu, entry saat retrace ke harga KOL/support.
