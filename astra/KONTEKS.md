@@ -1,7 +1,7 @@
 # KONTEKS PROYEK (diperbarui Claude, 17 Sep 2026 ±15:00 WIB)
 
 **Proyek:** Meme Coin Hunter v2 (`src2/`, TypeScript/tsx, SQLite) — bot pemburu memecoin di Solana, Robinhood Chain, BSC, Arc.
-Berjalan di VPS (systemd). Pemilik: trader manual Indonesia, non-developer. Tujuan tunggal: **PROFIT** dari modal live $40 (Solana).
+Berjalan di VPS (systemd). Pemilik: trader manual Indonesia, non-developer. Tujuan tunggal: **PROFIT dari trading meme coin** dengan modal live $40. **Jalur non-trading (jasa, kelas, SaaS, referral) DITOLAK pemilik 17 Sep** — jangan diusulkan lagi.
 Claude Fable 5.1 = direktur/PM; eksekusi kode oleh agen Opus. Live saat ini **OFF** di semua chain (gerbang paper→live otomatis
 hanya membuka bila PnL konservatif paper > 0, ≥8 posisi tutup, menang ≥35 %).
 

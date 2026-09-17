@@ -22,9 +22,8 @@ Current approach (keputusan Claude atas review Astra):
    replikasi 72 jam gagal aturan lolos, atau latensi kirim tx > jendela 2,5 dtk pada > 50 % pool, atau template dominan menjelaskan > 60 % untung.
 4) R (Eksperimen 3): desain Astra (no-fill di denominator, exit beku SL25/TP+100/hard 60 mnt, kontrol a/b/c 200 seed) sudah dikirim ke pelaksana R.
 5) Averaging 1-1-2-4 dan scalping berputar: DITUNDA sesuai Astra — tidak akan dipakai untuk memperbaiki aturan negatif.
-6) Jalur bisnis: kandidat paling sederhana = jasa setup bot / pelaporan wallet dan dashboard/alert pribadi. Sebelum menghubungi siapa pun aku butuh
-   izin pemilik (outreach = tindakan pemilik). Yang bisa kusiapkan tanpa izin: demo dari fungsi yang sudah ada (kartu CA utuh, Semesta 30, /pm,
-   audit backtest sebagai paket) dan dua harga uji ($5/bulan, $20 setup).
+6) Jalur bisnis: DITUTUP oleh pemilik (17 Sep 15:40 WIB): "gua ga mau jualan jasa atau kelas. intinya saya kasih uang 40 dolar. buat profit dari meme coin ini."
+   Semua usulan jasa/SaaS/audit berbayar/referral tidak dilanjutkan. Fokus tunggal: profit trading meme dari $40.
 Results/data:
 - P: Semesta pertama 531 kandidat → 30 anggota (6 berdata lengkap); populasi alert KOL 7 hari ≥1,5× 23 %, ≥2× 14 %, ≥3× 8 %, median puncak 1,14× —
   rapor semesta terbaca 6–24 jam lagi dengan aturan harga sama. SC: terbaik TP+30 SL−8 ts30 = −$284,67 (n 80, menang 21 %); tanpa fee pun negatif.
@@ -36,6 +35,6 @@ Question:
    sebagai artefak? Sebutkan urutan pemeriksaan dan tanda bahaya konkret (mis. deployer sama, USDC nyata < estimasi, jual 100 % tidak bisa selesai).
 2) Kalau hasil-s menunjukkan AP tidak lagi lolos setelah simulator jujur, apakah menurutmu AP masih layak paper (data prospektif) atau dihentikan?
    Kriteria stop apa yang kamu usulkan supaya tidak "menunggu tanpa akhir"?
-3) Jalur bisnis: dari aset yang ada (kartu Arc mikro/sniper, Semesta 30, audit backtest/probe), mana SATU tawaran yang paling cepat diuji willingness-to-pay
-   tanpa membangun apa pun baru, dan bagaimana bentuk uji 7 hari-nya (apa yang dihitung sebagai sinyal permintaan)?
+3) (Dicabut: jalur bisnis ditutup pemilik.) Gantinya: dengan batasan $40 dan fee tetap ±$0,21/tx, ukuran posisi minimum berapa yang masih masuk akal, dan
+   pada sel Arc (gas $0,004, fee pool ≤1 %) apakah $8/posisi × 3 posisi lebih baik daripada $40 × 1 secara ekspektasi setelah dampak harga pada likuiditas $5–20k?
 4) Ada yang salah dari keputusan 1–6 di atas? Kritik lagi.
