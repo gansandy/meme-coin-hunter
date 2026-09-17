@@ -262,6 +262,22 @@ export async function startBot(): Promise<boolean> {
       await ctx.reply(ringkasKolPlus().slice(0, 3900));
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // KLAN ELIT (17 Sep 2026, perintah pemilik): /klan → profil klan, konfluensi 24 jam, token yang masih dipegang
+  //   ≥2 anggota (CA penuh), posisi paper KE, side wallet terdeteksi.
+  //   /klan tambah <handle> | hapus <handle> → daftar handle tambahan (kv klanelit_handles_tambahan)
+  bot.command("klan", async (ctx) => {
+    const arg = (ctx.match ?? "").toString().trim();
+    try {
+      const { ringkasKlanElit } = await import("../belajar/klanElit.js");
+      const m = arg.match(/^(tambah|hapus)\s+@?([A-Za-z0-9_]+)/i);
+      if (m) {
+        const h = m[2]!.toLowerCase();
+        const daftar = kvGetJson<string[]>("klanelit_handles_tambahan", []);
+        kvSetJson("klanelit_handles_tambahan", m[1]!.toLowerCase() === "tambah" ? [...new Set([...daftar, h])] : daftar.filter((x) => x !== h));
+      }
+      await ctx.reply(ringkasKlanElit().slice(0, 3900));
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // leak.me (12 Sep 2026): /leakme [jam] → pos KOL-follow terbaru, pemetaan CA, hasil 1/6/24 jam
   // wallet hebat (12 Sep 2026): /wallethebat [minBeli] → penilaian on-chain per handle (hit ≥1,8× 24 jam, early), tanda INTI/FWT
   bot.command("wallethebat", async (ctx) => {
@@ -832,13 +848,31 @@ export function buatLaporan(): string {
 }
 
 /** Kirim teks polos ke chat tertentu (chat kedua penerima sinyal). */
+// Kartu sinyal memakai gaya Markdown ringan (`alamat` = bisa disalin, *tebal*). Markdown lama Telegram gagal bila nama
+// token memuat _ * [ ] dan fallback polos membuat CA tidak bisa disalin (user 17 Sep 2026: "CA ga bisa di copy").
+// Maka kartu dikonversi ke HTML: semua teks di-escape, `…` → <code>, *…* → <b>. HTML tidak peduli karakter lain.
+export function markdownRinganKeHtml(text: string): string {
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  let out = "";
+  const re = /`([^`\n]+)`|\*([^*\n]+)\*/g;
+  let last = 0; let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    out += esc(text.slice(last, m.index));
+    out += m[1] !== undefined ? `<code>${esc(m[1])}</code>` : `<b>${esc(m[2]!)}</b>`;
+    last = m.index + m[0].length;
+  }
+  return out + esc(text.slice(last));
+}
+
 export async function sendMessageKe(chat: number, text: string, markdown = false): Promise<number | null> {
   if (!bot || !chat) return null;
   try {
-    const msg = await bot.api.sendMessage(chat, text, { link_preview_options: { is_disabled: true }, ...(markdown ? { parse_mode: "Markdown" as const } : {}) });
+    const msg = markdown
+      ? await bot.api.sendMessage(chat, markdownRinganKeHtml(text), { link_preview_options: { is_disabled: true }, parse_mode: "HTML" })
+      : await bot.api.sendMessage(chat, text, { link_preview_options: { is_disabled: true } });
     return msg.message_id;
   } catch (err) {
-    // Markdown gagal (karakter khusus di isi pesan) → kirim polos supaya pesan tidak hilang
+    // HTML gagal (seharusnya tidak) → kirim polos supaya pesan tidak hilang
     if (markdown) {
       try { const m = await bot.api.sendMessage(chat, text, { link_preview_options: { is_disabled: true } }); return m.message_id; } catch { /* lanjut ke log */ }
     }
