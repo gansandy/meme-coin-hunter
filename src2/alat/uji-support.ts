@@ -1,7 +1,9 @@
 // UJI SINTETIS MODUL SUPPORT (17 Sep 2026) — jalur buatan dengan support JELAS harus terdeteksi,
 // jalur acak TIDAK boleh menghasilkan zona ber-skor tinggi. Tidak menyentuh DB.
 //   npx tsx src2/alat/uji-support.ts
-import { deteksiSupport, zonaAktif, type BarHarga, type TxTapeSup } from "../keputusan/support.js";
+import {
+  deteksiSupport, zonaAktif, zonaBawahPada, zonaTersediaPada, type BarHarga, type TxTapeSup,
+} from "../keputusan/support.js";
 
 const T0 = Date.UTC(2026, 8, 1, 0, 0, 0);
 const bar = (i: number, harga: number, vol = 1000): BarHarga => ({ ts: T0 + i * 60e3, harga, vol });
@@ -92,6 +94,48 @@ const cek = (nama: string, ok: boolean, detail: string) => {
   const c = deteksiSupport(b, [], pada);
   const sama = JSON.stringify(a.zona.map((z) => [z.tengah.toFixed(8), z.skor])) === JSON.stringify(c.zona.map((z) => [z.tengah.toFixed(8), z.skor]));
   cek("tanpa look-ahead (bar masa depan tidak mengubah hasil)", sama, sama ? "identik" : `beda: ${a.zona.length} vs ${c.zona.length} zona`);
+}
+
+// ── 7. TIMESTAMP KETERSEDIAAN: support yang terlihat SESUDAH reversal tidak tersedia SEBELUMNYA ──────────
+// (18 Sep 2026, Astra: "support yang terlihat sesudah reversal tidak boleh dipakai seolah tersedia sebelum
+//  reversal. Persist zone_created_at, confirmed_at, constituent timestamps…")
+{
+  const p: number[] = [];
+  for (let i = 0; i < 30; i++) p.push(1.60 - i * 0.02);            // tren turun panjang
+  for (let i = 0; i < 26; i++) p.push(1.00 + (i % 4) * 0.006);     // dasar mendatar di 1,00
+  for (let i = 0; i < 20; i++) p.push(1.02 + i * 0.03);            // REVERSAL: naik tajam dari dasar
+  for (let i = 0; i < 40; i++) p.push(1.62 - i * 0.012);           // kembali menguji dasar
+  const b = p.map((h, i) => bar(i, h, 900 + (h < 1.08 ? 3000 : 0)));
+  const tape: TxTapeSup[] = [];
+  b.forEach((x, i) => { if (x.harga < 1.08) for (let k = 0; k < 3; k++) tape.push({ ts: x.ts, wallet: `w${(i + k) % 9}`, side: "buy", usd: 350 }); });
+  const pada = b[b.length - 1]!.ts;
+  const h = deteksiSupport(b, tape, pada);
+  const tsReversal = b[56]!.ts;                                    // bar pertama sesudah dasar mendatar
+
+  cek("quote_at = ts bar TERAKHIR yang dipakai (bukan waktu pemanggilan)", h.tsQuote === pada, `tsQuote ${h.tsQuote} vs pada ${pada}`);
+  cek("tiap zona menyimpan zone_created_at + constituent timestamps",
+    h.zona.every((z) => z.tsBukti.length === z.bukti.length && (z.tsDibuat === null || z.tsDibuat === Math.min(...z.tsBukti))),
+    `zona: ${h.zona.map((z) => `${z.tengah.toFixed(3)}:${z.tsBukti.length}`).join(" ")}`);
+  cek("tidak ada bukti penyusun yang timestampnya SESUDAH waktu keputusan",
+    h.zona.every((z) => z.tsBukti.every((t) => t <= pada)), "semua tsBukti ≤ pada");
+  cek("constituent timestamps urut naik", h.zona.every((z) => z.tsBukti.every((t, i) => i === 0 || t >= z.tsBukti[i - 1]!)), "urut");
+
+  const bawah = h.zonaBawah;
+  cek("ada zona valid di bawah harga untuk diuji ketersediaannya", bawah.length > 0, `${bawah.length} zona`);
+  if (bawah.length) {
+    const konfirmasiTerkecil = Math.min(...bawah.map((z) => z.tsKonfirmasi ?? Infinity));
+    const sebelum = zonaBawahPada(h, konfirmasiTerkecil - 1);
+    cek("zona TIDAK tersedia sebelum bukti independen keduanya sah dibaca",
+      sebelum.length < bawah.length && sebelum.every((z) => (z.tsKonfirmasi ?? Infinity) < konfirmasiTerkecil),
+      `${bawah.length} zona pada akhir vs ${sebelum.length} zona sebelum konfirmasi pertama`);
+    cek("zonaBawahPada() tidak pernah mengembalikan zona yang konfirmasinya di masa depan",
+      zonaBawahPada(h, tsReversal).every((z) => (z.tsKonfirmasi ?? Infinity) <= tsReversal),
+      `pada reversal: ${zonaBawahPada(h, tsReversal).length} dari ${bawah.length} zona`);
+    const z0 = bawah[0]!;
+    cek("zonaTersediaPada() persis pada batas konfirmasi",
+      !zonaTersediaPada(z0, (z0.tsKonfirmasi ?? 0) - 1) && zonaTersediaPada(z0, z0.tsKonfirmasi ?? 0),
+      `konfirmasi ${z0.tsKonfirmasi}`);
+  }
 }
 
 console.log(gagal === 0 ? "\nSEMUA UJI LULUS" : `\n${gagal} UJI GAGAL`);

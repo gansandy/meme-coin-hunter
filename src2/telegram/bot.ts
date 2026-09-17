@@ -304,6 +304,20 @@ export async function startBot(): Promise<boolean> {
     try { const { teksTs } = await import("../belajar/ts.js"); await ctx.reply(teksTs().slice(0, 3900), { parse_mode: "HTML" }); }
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // SHADOW LEDGER OBSERVASI (18 Sep 2026, Astra §3 "shadow observasi"): /observasi [hari] → rapor SELURUH
+  //   kandidat SW/AB/MP/TS yang memenuhi definisi beku, termasuk yang TIDAK pernah dikirim sebagai kartu.
+  //   Isi: lulus/observasi/ditolak, kandidat unik vs total baris, kehilangan harga/CA/tape/depth,
+  //   fill/no-fill/unpriced, net pada horizon beku, BIAYA DIAM (tidak dikirim tetapi naik), dan studi pendamping
+  //   TS dengan/tanpa konfirmasi cohort (lengan ANALITIK, bukan lengan aktif baru).
+  bot.command("observasi", async (ctx) => {
+    const hari = Math.max(1, Math.min(60, Number(String(ctx.match ?? "").trim()) || 14));
+    try {
+      const { teksObservasi } = await import("../belajar/observasiLedger.js");
+      const { studiKohortTs, teksStudiKohort } = await import("../belajar/tsBukti.js");
+      const teks = [teksObservasi(undefined, Date.now(), hari), "", ...teksStudiKohort(studiKohortTs(undefined, Date.now(), hari))].join("\n");
+      await ctx.reply(teks.slice(0, 3900));
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // leak.me (12 Sep 2026): /leakme [jam] → pos KOL-follow terbaru, pemetaan CA, hasil 1/6/24 jam
   // wallet hebat (12 Sep 2026): /wallethebat [minBeli] → penilaian on-chain per handle (hit ≥1,8× 24 jam, early), tanda INTI/FWT
   bot.command("wallethebat", async (ctx) => {

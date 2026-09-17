@@ -219,6 +219,15 @@ async function main(): Promise<void> {
     // ekuitas/drawdown, lalu TULIS BATCH satu transaksi. Semua saldo & slot dihitung di memori saat keputusan;
     // job ini hanya menyimpan — tanpa jaringan, beberapa query per menit (jauh di bawah 1 % CPU batch pagi).
     registerJob("rekening-paper", () => getConfig().rekeningPaper.tulisDetik * 1000, jobAman("./dagang/rekeningPaper.js", "rekeningPaperTick", () => getConfig().rekeningPaper.aktif));
+    // SHADOW LEDGER OBSERVASI (18 Sep 2026, Astra §3): setiap kandidat SW/AB/MP/TS yang memenuhi definisi beku
+    // dicatat — termasuk yang TIDAK dikirim sebagai kartu — lalu dimatangkan pada horizon beku (SHADOW-EXIT-1).
+    // Job ini hanya MENILAI ledger (dan menulis metadata pembekuan ambang); pencatatan barisnya dilakukan
+    // varian masing-masing. Tidak pernah membuka posisi dan tidak memakai kas rekening live/paper mana pun.
+    registerJob("observasi-ledger", () => 5 * 60_000, jobAman("./belajar/observasiLedger.js", "observasiTick",
+      () => getConfig().sw.pindai || getConfig().sw.aktif || getConfig().absorpsi.aktif || getConfig().mp.aktif || getConfig().ts.aktif), { runImmediately: true });
+    // TS: timestamp ketersediaan zona (zone_created_at/confirmed_at/constituent/trigger/alert_seen/quote_at) dan
+    // snapshot BUKTI WALLET AS-OF untuk SEMUA kandidat, ditulis SEBELUM hasil diketahui (Astra STATUS §2).
+    registerJob("ts-bukti", () => 5 * 60_000, jobAman("./belajar/tsBukti.js", "tsBuktiTick", () => getConfig().ts.aktif));
     registerJob("edge-trader", () => getConfig().pt.intervalJam * 3_600_000, jobAman("./belajar/edgeTrader.js", "edgeTraderTick", () => getConfig().pt.aktif), { runImmediately: true });
     registerJob("pt-siap", () => 30 * 60_000, jobAman("./belajar/edgeTrader.js", "ptSiapTick", () => getConfig().pt.aktif && getConfig().pt.siapLive.aktif));
     registerJob("arc-radar", () => getConfig().arcRadar.intervalDetik * 1000, jobAman("./belajar/arcRadar.js", "arcRadarTick", () => getConfig().arcRadar.aktif), { runImmediately: true });

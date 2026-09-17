@@ -74,8 +74,14 @@ export interface ZonaSupport {
   jarakPct: number;              // (harga sekarang − tengah) / tengah × 100; negatif = harga DI BAWAH zona
   ujiSelesai: number;            // berapa kali zona SUDAH diuji dan hasilnya tuntas sebelum `pada`
   respons: UjiZona[];            // respons tiap kali diuji (yang terakhir bisa "berjalan")
-  tsKonfirmasi: number | null;   // kapan zona ini memenuhi syarat valid; null bila belum pernah
+  tsKonfirmasi: number | null;   // confirmed_at — kapan zona memenuhi syarat valid; null bila belum pernah
   invalidasi: number;            // harga di bawah ini = zona batal
+  // ── TIMESTAMP KETERSEDIAAN (18 Sep 2026, Astra: "support yang terlihat sesudah reversal tidak boleh dipakai
+  //    seolah tersedia sebelum reversal") ──
+  /** zone_created_at — saat bukti PERTAMA penyusun zona ini menjadi sah dibaca. */
+  tsDibuat: number | null;
+  /** constituent_timestamps — ts tiap bukti penyusun saat ia SAH dibaca, urut naik. */
+  tsBukti: number[];
 }
 export type Struktur = "BOS_NAIK" | "BOS_TURUN" | "CHOCH_NAIK" | "CHOCH_TURUN" | "NETRAL" | "TIDAK_CUKUP_DATA";
 
@@ -87,6 +93,8 @@ export interface KualitasDataSupport {
 
 export interface HasilSupport {
   pada: number; harga: number | null; nBar: number;
+  /** quote_at — ts bar TERAKHIR yang dipakai (`harga` berasal dari bar ini), bukan `pada`. null bila tanpa bar. */
+  tsQuote: number | null;
   zona: ZonaSupport[];           // urut skor menurun, hanya zona di/di bawah harga
   /** zona VALID di/di bawah harga, urut JARAK (terdekat dulu) — [0] = terdekat, [1] = berikutnya. */
   zonaBawah: ZonaSupport[];
@@ -158,7 +166,7 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
     jarakBarMedianDtk: jarakBar.length ? Math.round(median(jarakBar)) : null,
     adaVolume: adaVol, adaTape, nTape: tp.length, komponenTakTersedia: takTersedia,
   };
-  const kosong: HasilSupport = { pada, harga: b.length ? b[b.length - 1]!.harga : null, nBar: b.length, zona: [], zonaBawah: [], struktur: "TIDAK_CUKUP_DATA", komponenTersedia: tersedia, komponenTakTersedia: takTersedia, kualitasData };
+  const kosong: HasilSupport = { pada, harga: b.length ? b[b.length - 1]!.harga : null, tsQuote: b.length ? b[b.length - 1]!.ts : null, nBar: b.length, zona: [], zonaBawah: [], struktur: "TIDAK_CUKUP_DATA", komponenTersedia: tersedia, komponenTakTersedia: takTersedia, kualitasData };
   if (b.length < 4 * o.fraktalN + 4) return kosong;
 
   const P = b.map((x) => x.harga);
@@ -360,6 +368,8 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
       .map((c) => Math.min(...grup.filter((g) => g.komponen === c && !g.proksi).map((g) => g.tsKonfirmasi)))
       .sort((a, b) => a - b);
     const uji = ujiZona(P, TS, zLo, zHi, o);
+    // TIMESTAMP KETERSEDIAAN: `tsBukti` = kapan TIAP bukti penyusun sah dibaca, `tsDibuat` = yang paling awal.
+    const tsBukti = grup.map((g) => g.tsKonfirmasi).sort((a, b2) => a - b2);
     zona.push({
       lo: zLo, hi: zHi, tengah, skor: Math.round(Math.min(100, skor)),
       valid: independen.length >= 2 && keluarga.length >= 2, komponen, keluarga, bukti: [...grup],
@@ -368,6 +378,8 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
       respons: uji,
       tsKonfirmasi: tsInd.length >= 2 ? tsInd[1]! : null,
       invalidasi: zLo * (1 - o.invalidasiPct / 100),
+      tsDibuat: tsBukti.length ? tsBukti[0]! : null,
+      tsBukti,
     });
     grup = [];
   };
@@ -403,7 +415,22 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
   // Zona bawah TERDEKAT lalu BERIKUTNYA — skor tertinggi belum tentu yang paling dekat (permintaan pemilik).
   const zonaBawah = terpilih.filter((z) => z.valid && z.tengah <= harga * (1 + o.atasHargaTolPct / 100))
     .sort((x, y) => y.tengah - x.tengah);
-  return { pada, harga, nBar: b.length, zona: terpilih, zonaBawah, struktur, komponenTersedia: tersedia, komponenTakTersedia: takTersedia, kualitasData };
+  return { pada, harga, tsQuote: akhirTs, nBar: b.length, zona: terpilih, zonaBawah, struktur, komponenTersedia: tersedia, komponenTakTersedia: takTersedia, kualitasData };
+}
+
+/**
+ * KETERSEDIAAN AS-OF — apakah zona ini SUDAH bisa dipakai pada waktu `pada`? (Astra 18 Sep: "support yang
+ * terlihat sesudah reversal tidak boleh dipakai seolah tersedia sebelum reversal".) Sebuah zona baru tersedia
+ * setelah bukti independen KEDUA-nya sah dibaca (`tsKonfirmasi`); zona yang belum pernah valid TIDAK pernah
+ * tersedia. Bukti penyusun yang baru sah SESUDAH `pada` diabaikan.
+ */
+export function zonaTersediaPada(z: ZonaSupport, pada: number): boolean {
+  return z.valid && z.tsKonfirmasi !== null && z.tsKonfirmasi <= pada;
+}
+
+/** Zona yang benar-benar TERSEDIA pada `pada` (urut jarak seperti `zonaBawah`). */
+export function zonaBawahPada(h: HasilSupport, pada: number): ZonaSupport[] {
+  return h.zonaBawah.filter((z) => zonaTersediaPada(z, pada));
 }
 
 /**
@@ -448,7 +475,9 @@ function idxTerdekat(b: BarHarga[], ts: number): number {
 /** Zona valid terdekat DI BAWAH/DI harga sekarang dengan skor ≥ minSkor; null bila tidak ada. */
 export function zonaAktif(h: HasilSupport, minSkor = 40, tolPct = 2): ZonaSupport | null {
   if (h.harga === null) return null;
-  const c = h.zona.filter((z) => z.valid && z.skor >= minSkor && h.harga! <= z.hi * (1 + tolPct / 100) && h.harga! >= z.lo * (1 - tolPct / 100));
+  // `zonaTersediaPada` menegakkan kontrak ketersediaan: zona baru boleh dipakai sesudah bukti independen
+  // KEDUA-nya sah dibaca — bukan ditarik mundur sesudah harga memantul.
+  const c = h.zona.filter((z) => zonaTersediaPada(z, h.pada) && z.skor >= minSkor && h.harga! <= z.hi * (1 + tolPct / 100) && h.harga! >= z.lo * (1 - tolPct / 100));
   return c.length ? c.sort((a, b) => b.skor - a.skor)[0]! : null;
 }
 

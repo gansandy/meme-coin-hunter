@@ -37,6 +37,7 @@ import { hitungUkuranPosisi } from "../dagang/sizing.js";
 import type { TradePlan } from "../dagang/strategi.js";
 import { notify, notifySinyal } from "../events.js";
 import { deteksiSupport, zonaAktif, type BarHarga, type TxTapeSup, type ZonaSupport } from "../keputusan/support.js";
+import { catatObservasi, HORIZON_BEKU } from "./observasiLedger.js";
 import { logger } from "../util/logger.js";
 
 export const KODE_MP = "MP";
@@ -103,7 +104,21 @@ export interface FaktaMp {
   zonaLo: number; zonaHi: number; zonaSkor: number; zonaKomponen: string[]; zonaBukti: string[];
   snapUmurMenit: number;
 }
-export interface HasilPeriksaMp { ok: boolean; alasan: string | null; fakta: FaktaMp | null }
+/**
+ * Jejak tahap pemeriksaan — dipakai shadow ledger (18 Sep 2026, Astra §3) untuk membedakan "bukan kandidat"
+ * (gugur di universe) dari "KANDIDAT yang memenuhi definisi beku tetapi pemicunya belum ada" (gugur di
+ * struktur/support). Hanya tahap `struktur`/`support`/`lolos` yang dicatat sebagai kandidat observasi.
+ */
+export type TahapMp = "universe" | "holder" | "struktur" | "support" | "lolos";
+export interface DiagMp {
+  tahap: TahapMp; nSnap: number;
+  harga: number | null;
+  /** quote_at — ts snapshot TERAKHIR yang dipakai, bukan `kini`. */
+  quotePada: number | null;
+  zonaLo: number | null; zonaHi: number | null; zonaSkor: number | null;
+  holderDiketahui: boolean;
+}
+export interface HasilPeriksaMp { ok: boolean; alasan: string | null; fakta: FaktaMp | null; diag: DiagMp }
 export interface OpsiMp {
   umurMaksJam: number; liqMinUsd: number; holderNaikPct: number; holderJendelaMenit: number;
   supportMinSkor: number; supportTolPct: number;
@@ -139,13 +154,16 @@ const low5 = (s: SnapRow[], i: number): number => {
 
 /** Keputusan masuk MP untuk SATU token, hanya dari data ≤ `kini`. Tanpa jaringan & tanpa membuka posisi. */
 export function periksaMp(db: Database.Database, tok: TokAtensi, kini: number, opsi: OpsiMp): HasilPeriksaMp {
-  const kosong = { fakta: null };
+  const diag: DiagMp = { tahap: "universe", nSnap: 0, harga: null, quotePada: null, zonaLo: null, zonaHi: null, zonaSkor: null, holderDiketahui: false };
+  const kosong = { fakta: null, diag };
   const s = bacaJalur(db, tok.id, kini - BAR_JAM * 3600e3, kini);
+  diag.nSnap = s.length;
   if (s.length < 16) return { ok: false, alasan: `jalur harga terlalu tipis (${s.length} titik, butuh ≥ 16)`, ...kosong };
   const i = s.length - 1;
   const snapUmurMenit = (kini - s[i]!.ts) / 60e3;
   if (snapUmurMenit > SNAP_BASI_MENIT) return { ok: false, alasan: `snapshot terakhir ${Math.round(snapUmurMenit)} mnt lalu (basi)`, ...kosong };
   const t = s[i]!.ts, harga = s[i]!.p;
+  diag.harga = harga; diag.quotePada = t;
   if (!(tok.pca && tok.pca > 0)) return { ok: false, alasan: "umur pool tidak diketahui (pair_created_at kosong)", ...kosong };
   const umurJam = (t - tok.pca) / 3600e3;
   if (umurJam > opsi.umurMaksJam) return { ok: false, alasan: `umur ${umurJam.toFixed(1)} j > ${opsi.umurMaksJam} j`, ...kosong };
@@ -153,6 +171,7 @@ export function periksaMp(db: Database.Database, tok: TokAtensi, kini: number, o
   if (!(liq >= opsi.liqMinUsd)) return { ok: false, alasan: `likuiditas $${Math.round(liq).toLocaleString("en-US")} < $${opsi.liqMinUsd.toLocaleString("en-US")}`, ...kosong };
 
   // ── HOLDER ──
+  diag.tahap = "holder";
   const hold = s[i]!.hold ?? null;
   const cari = (mundur: number): number | null => {
     const target = t - mundur;
@@ -162,6 +181,7 @@ export function periksaMp(db: Database.Database, tok: TokAtensi, kini: number, o
   };
   const h30 = cari(opsi.holderJendelaMenit * 60e3), h10 = cari(10 * 60e3);
   const holderDiketahui = hold !== null && hold > 0 && h30 !== null && h30 > 0;
+  diag.holderDiketahui = holderDiketahui;
   let holderPct: number | null = null;
   if (holderDiketahui) {
     holderPct = (hold! / h30! - 1) * 100;
@@ -171,19 +191,22 @@ export function periksaMp(db: Database.Database, tok: TokAtensi, kini: number, o
   // holder tidak diketahui → syarat DILEWATI (ditandai di kartu), tidak dianggap lolos diam-diam.
 
   // ── SUPPORT ──
+  diag.tahap = "struktur";
   if (i < 2) return { ok: false, alasan: "bar terlalu sedikit untuk konfirmasi low", ...kosong };
   if (!(low5(s, i) >= low5(s, i - 1) * LOW_TOL && low5(s, i - 1) >= low5(s, i - 2) * LOW_TOL)) {
     return { ok: false, alasan: "masih membuat low baru (2 bacaan berurutan belum berhenti turun)", ...kosong };
   }
+  diag.tahap = "support";
   const vol = vol5mDari(s);
   const bar: BarHarga[] = s.map((r, k) => ({ ts: r.ts, harga: r.p, vol: vol[k] }));
   const tape = bacaTape(db, tok.chain, tok.address, t - BAR_JAM * 3600e3, t);
   const sup = deteksiSupport(bar, tape, t);
   const zona: ZonaSupport | null = zonaAktif(sup, opsi.supportMinSkor, opsi.supportTolPct);
+  if (zona) { diag.zonaLo = zona.lo; diag.zonaHi = zona.hi; diag.zonaSkor = zona.skor; diag.tahap = "lolos"; }
   if (!zona) return { ok: false, alasan: `tidak ada zona support VALID (≥ 2 komponen) di harga sekarang; ${sup.zona.length} zona terdeteksi, struktur ${sup.struktur}`, ...kosong };
 
   return {
-    ok: true, alasan: null,
+    ok: true, alasan: null, diag,
     fakta: {
       tokenId: tok.id, chain: tok.chain, symbol: tok.symbol ?? String(tok.id), address: tok.address,
       harga, umurJam, liq, mcUsd: s[i]!.mcap ?? 0, sumber: tok.sumber,
@@ -275,6 +298,35 @@ export function kartuMpKeluar(symbol: string, chain: string, address: string, pu
   );
 }
 
+// ═══════════════════════════ shadow ledger ═══════════════════════════
+
+/**
+ * Catat kandidat MP ke `observasi_ledger` (Astra §3). Yang dicatat hanya token yang sudah melewati NARASI +
+ * HOLDER dan sampai ke tahap struktur/support — itulah "kandidat yang memenuhi definisi beku". Token yang gugur
+ * di universe (umur/likuiditas/snapshot) bukan kandidat. Baris ditulis WALAU kartunya tidak dikirim.
+ */
+export function rekamObservasiMp(tok: TokAtensi, h: HasilPeriksaMp, kini: number, kartu: boolean, posisi: boolean, exitSlPct: number): void {
+  const d = h.diag;
+  if (d.tahap !== "struktur" && d.tahap !== "support" && d.tahap !== "lolos") return;
+  const hilang: Array<"harga" | "holder"> = [];
+  if (!(d.harga !== null && d.harga > 0)) hilang.push("harga");
+  if (!d.holderDiketahui) hilang.push("holder");
+  const wajibUnknown = d.holderDiketahui ? [] : ["holder (syarat DILEWATI, bukan lulus)"];
+  catatObservasi({
+    varian: "MP", aturan: "MP", pada: kini,
+    chain: tok.chain, ca: tok.address, tokenId: tok.id, symbol: tok.symbol,
+    status: h.ok ? "lulus" : d.tahap === "lolos" ? "observasi" : "ditolak",
+    missingRequired: wajibUnknown, hilang, alasan: h.alasan ?? "seluruh syarat MP terpenuhi",
+    observedScore: d.zonaSkor, observedMax: d.zonaSkor === null ? null : 100, coverage: null,
+    entryHarga: d.harga, entrySumber: "token_snapshots (harga terakhir)",
+    quotePada: d.quotePada, pemicuPada: kini, alertDilihatPada: null,
+    horizonJam: HORIZON_BEKU.MP,
+    invalidasiHarga: d.zonaLo !== null ? d.zonaLo * 0.98 : (d.harga !== null ? d.harga * (1 - exitSlPct / 100) : null),
+    tp1Harga: null, tp2Harga: null, kartuDikirim: kartu, posisiDibuka: posisi,
+    catatan: `narasi ${tok.sumber.length} sumber independen · tahap ${d.tahap}`,
+  });
+}
+
 // ═══════════════════════════ job ═══════════════════════════
 const opsiDariConfig = (): OpsiMp => {
   const m = getConfig().mp;
@@ -341,6 +393,8 @@ export async function mpTick(): Promise<void> {
         if (lama > 0 && kini - lama < dedupMs) continue;
         diperiksa++;
         const hasil = periksaMp(db, tok, kini, opsi);
+        // SHADOW LEDGER lebih dulu: kandidat yang sampai tahap struktur/support dicatat walau tidak jadi kartu.
+        rekamObservasiMp(tok, hasil, kini, false, false, e.slPct);
         if (!hasil.ok || !hasil.fakta) {
           if (hasil.alasan) logger.debug(`MP lewat $${tok.symbol ?? tok.id} (${chain}): ${hasil.alasan}`);
           continue;
@@ -388,6 +442,7 @@ export async function mpTick(): Promise<void> {
         if (pertama) kvSet("mp_kartu_pertama", String(kini));
         const teks = kartuMpMasuk(f, barisPosisi, exitTeks, pertama);
         notify(teks); notifySinyal(teks);
+        rekamObservasiMp(tok, hasil, kini, true, barisPosisi.includes("#"), e.slPct);
       }
       logger.debug(`MP ${chain}: ${kandidat.length} token ber-narasi (≥ ${m.minSumber} sumber), ${diperiksa} diperiksa, ${lolos} lolos`);
     }

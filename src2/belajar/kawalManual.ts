@@ -775,7 +775,17 @@ export function holderToken(chain: string, ca: string): number | null {
   return t && t.holder_count && t.holder_count > 0 ? t.holder_count : null;
 }
 
-export interface ZonaResistTerdeteksi { lo: number; hi: number; skor: number; komponen: string[]; nBar: number; jamData: number }
+export interface ZonaResistTerdeteksi {
+  lo: number; hi: number; skor: number; komponen: string[]; nBar: number; jamData: number;
+  /** zone_created_at — bukti PERTAMA penyusun zona sah dibaca (18 Sep 2026, Astra: timestamp ketersediaan). */
+  tsDibuat: number | null;
+  /** confirmed_at — saat zona memenuhi syarat valid; null = belum pernah valid. */
+  tsKonfirmasi: number | null;
+  /** constituent_timestamps — ts tiap bukti penyusun saat sah dibaca. */
+  tsBukti: number[];
+  /** quote_at — ts bar TERAKHIR yang dipakai (bukan waktu pemanggilan). */
+  quotePada: number | null;
+}
 
 /** Verifikasi resistance dari bar radar 5 menit dengan `support.ts` DIBALIK. null = bar belum cukup. */
 export function resistanceDariRadar(pool: string, kini = Date.now(), hari = 3): ZonaResistTerdeteksi | null {
@@ -785,21 +795,46 @@ export function resistanceDariRadar(pool: string, kini = Date.now(), hari = 3): 
   const h = deteksiResistance(bar, [], kini);
   const z = resistanceTerdekat(h) ?? h.zona.filter((x) => h.harga !== null && x.hi > h.harga).sort((a, b) => b.skor - a.skor)[0];
   if (!z) return null;
-  return { lo: z.lo, hi: z.hi, skor: z.skor, komponen: z.komponen, nBar: bar.length, jamData: (bar[bar.length - 1]!.ts - bar[0]!.ts) / 3_600_000 };
+  return {
+    lo: z.lo, hi: z.hi, skor: z.skor, komponen: z.komponen, nBar: bar.length,
+    jamData: (bar[bar.length - 1]!.ts - bar[0]!.ts) / 3_600_000,
+    tsDibuat: z.tsDibuat, tsKonfirmasi: z.tsKonfirmasi, tsBukti: z.tsBukti.slice(0, 24), quotePada: h.tsQuote,
+  };
 }
 
 /**
  * TP1/TP2 DIBEKUKAN sebelum dipakai (kv): zona resistance dari bar radar, dan HARUS di atas harga saat
  * dibekukan — zona yang sudah dilewati harga bukan target jual. Jatuh ke zona $20 jt pemilik bila tidak ada.
  */
-export function zonaTp(p: PosisiKawal, o: OpsiKawal, harga: number | null = null, kini = Date.now()): { tp1: number; tp2: number; sumber: string } {
-  const beku = kvGetJson<{ tp1: number; tp2: number; sumber: string } | null>(KV_TP(p.ca), null);
+export interface TpBeku {
+  tp1: number; tp2: number; sumber: string;
+  /** TIMESTAMP KETERSEDIAAN zona yang dipakai (Astra 18 Sep): zona yang baru terlihat SESUDAH reversal tidak
+   *  boleh dibaca seolah sudah tersedia sebelumnya. null = zona radar tidak dipakai. */
+  zonaDibuatPada?: number | null;
+  zonaKonfirmasiPada?: number | null;
+  zonaBuktiTs?: number[];
+  quotePada?: number | null;
+  /** saat TP ini DIBEKUKAN (trigger_at pembekuan). */
+  bekuPada?: number;
+}
+
+export function zonaTp(p: PosisiKawal, o: OpsiKawal, harga: number | null = null, kini = Date.now()): TpBeku {
+  const beku = kvGetJson<TpBeku | null>(KV_TP(p.ca), null);
   if (beku) return beku;
   const z = resistanceDariRadar(p.pool, kini);
   const diAtas = z && harga !== null ? z.lo > harga * 1.005 : !!z;
-  const nilai = z && z.lo > 0 && diAtas
-    ? { tp1: z.lo, tp2: Math.max(z.hi, o.resistLo), sumber: `zona resistance radar (skor ${z.skor}, ${z.jamData.toFixed(1)} jam bar)` }
-    : { tp1: o.resistLo, tp2: o.resistHi, sumber: z ? `zona $20 jt pemilik (zona radar $${z.lo.toPrecision(4)} sudah dilewati harga)` : "zona $20 jt pemilik (radar belum cukup)" };
+  const pakaiRadar = !!(z && z.lo > 0 && diAtas);
+  const nilai: TpBeku = pakaiRadar && z
+    ? {
+      tp1: z.lo, tp2: Math.max(z.hi, o.resistLo),
+      sumber: `zona resistance radar (skor ${z.skor}, ${z.jamData.toFixed(1)} jam bar, konfirmasi ${z.tsKonfirmasi !== null ? new Date(z.tsKonfirmasi).toISOString().slice(11, 16) + "Z" : "belum pernah valid"})`,
+      zonaDibuatPada: z.tsDibuat, zonaKonfirmasiPada: z.tsKonfirmasi, zonaBuktiTs: z.tsBukti, quotePada: z.quotePada, bekuPada: kini,
+    }
+    : {
+      tp1: o.resistLo, tp2: o.resistHi,
+      sumber: z ? `zona $20 jt pemilik (zona radar $${z.lo.toPrecision(4)} sudah dilewati harga)` : "zona $20 jt pemilik (radar belum cukup)",
+      zonaDibuatPada: null, zonaKonfirmasiPada: null, zonaBuktiTs: [], quotePada: z?.quotePada ?? null, bekuPada: kini,
+    };
   if (harga !== null) kvSetJson(KV_TP(p.ca), nilai); // dibekukan hanya saat harga diketahui
   return nilai;
 }

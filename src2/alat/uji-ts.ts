@@ -53,9 +53,10 @@ const zona = (komponen: NamaKomponen[], lo: number, hi: number, skor = 60, valid
   keluarga: [...new Set(komponen.map((k) => KELUARGA[k]))],
   bukti: komponen.map((k) => ({ komponen: k, harga: (lo + hi) / 2, bobot: 10, catatan: "uji", proksi: false, tsKonfirmasi: T0 })),
   jarakPct: 0, ujiSelesai: 0, respons: [], tsKonfirmasi: T0, invalidasi: lo * 0.97,
+  tsDibuat: T0, tsBukti: komponen.map(() => T0),
 });
 const hasilSup = (harga: number, zs: ZonaSupport[]): HasilSupport => ({
-  pada: T0, harga, nBar: 100, zona: zs, zonaBawah: zs.filter((z) => z.valid && z.tengah <= harga).sort((a, b) => b.tengah - a.tengah),
+  pada: T0, harga, tsQuote: T0, nBar: 100, zona: zs, zonaBawah: zs.filter((z) => z.valid && z.tengah <= harga).sort((a, b) => b.tengah - a.tengah),
   struktur: "BOS_NAIK", komponenTersedia: [], komponenTakTersedia: [],
   kualitasData: { nBar: 100, rentangMenit: 100, jarakBarMedianDtk: 60, adaVolume: false, adaTape: false, nTape: 0, komponenTakTersedia: [] },
 });
@@ -410,6 +411,55 @@ console.log("── 7. Skema 074: rencana disimpan SEBELUM entry & tidak pernah 
   db.prepare("INSERT OR IGNORE INTO ts_episode (chain, ca, token_id, ember, mulai, harga_acuan, label) VALUES ('solana','CA1',1,?,?,1.0,'pending')").run(ember, now + M);
   harap((db.prepare("SELECT COUNT(*) n FROM ts_episode").get() as { n: number }).n === 1,
     "SATU episode label runner per token per 6 jam (satu runner tidak dihitung berkali-kali)");
+  db.close();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════════════════════════
+console.log("── 8. Migrasi 080: timestamp ketersediaan zona & bukti wallet AS-OF (18 Sep 2026) ──");
+{
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
+  const pasang = (db2: Database.Database, file: string): void => {
+    const sql = fs.readFileSync(path.join(dir, file), "utf8");
+    const potong = sql.split(/;\s*(?:\r?\n|$)/).map((x) => x.trim()).filter((x) => x.length > 0);
+    const nyata = potong.filter((x) => x.split("\n").some((y) => y.trim() && !y.trim().startsWith("--")));
+    harap(potong.length === nyata.length, `migrasi ${file} tidak punya potongan yang isinya HANYA komentar`, `→ ${potong.length} vs ${nyata.length}`);
+    for (const x of nyata) db2.prepare(x).run();
+  };
+  const db = new Database(":memory:");
+  pasang(db, "074_ts.sql");
+  pasang(db, "080_observasi_ledger.sql");
+  const kolom = (t: string): string[] => (db.prepare(`PRAGMA table_info(${t})`).all() as Array<{ name: string }>).map((c) => c.name);
+  const wajibWatch = ["zona_dibuat_pada", "zona_konfirmasi_pada", "zona_bukti_ts", "pemicu_pada", "alert_dilihat_pada", "quote_pada"];
+  harap(wajibWatch.every((c) => kolom("ts_watch").includes(c)),
+    "ts_watch menyimpan zone_created_at/confirmed_at/constituent/trigger_at/alert_seen_at/quote_at", `→ ${kolom("ts_watch").join(",")}`);
+  harap(["bukti_wallet_json", "bukti_wallet_pada"].every((c) => kolom("ts_entry").includes(c)),
+    "ts_entry menyimpan snapshot bukti wallet as-of pada tiap entry");
+
+  const now = T0;
+  db.prepare(`INSERT INTO ts_kandidat (pada, chain, ca, token_id, symbol, tesis_status, jenis, kepercayaan, n_sumber,
+      keputusan_pada, horizon_jam, horizon_habis, versi_aturan, state, state_pada)
+    VALUES (?, 'solana', 'CAX', 5, 'UJI', 'ada', 'meta-tema', 'sedang', 2, ?, 12, ?, 'TS-2', 'SUPPORT_WATCH', ?)`)
+    .run(now, now, now + 12 * 3600e3, now);
+  db.prepare(`INSERT INTO ts_watch (pada, kandidat_id, chain, ca, state, zona_lo, zona_hi, zona_tengah,
+      invalidasi_aturan, horizon_jam, horizon_habis, ukuran_usd, versi_aturan,
+      zona_dibuat_pada, zona_konfirmasi_pada, zona_bukti_ts, pemicu_pada, alert_dilihat_pada, quote_pada)
+    VALUES (?, 1, 'solana', 'CAX', 'SUPPORT_WATCH', 0.99, 1.01, 1.0, 'aturan', 12, ?, 8, 'TS-2', ?, ?, ?, ?, ?, ?)`)
+    .run(now, now + 12 * 3600e3, now - 30 * M, now - 10 * M, JSON.stringify([now - 30 * M, now - 10 * M]), now - 2 * M, now - 40 * M, now);
+  const w = db.prepare("SELECT zona_dibuat_pada d, zona_konfirmasi_pada k, zona_bukti_ts b, pemicu_pada p, alert_dilihat_pada a, quote_pada q FROM ts_watch WHERE kandidat_id = 1").get() as
+    { d: number; k: number; b: string; p: number; a: number; q: number };
+  harap(w.d < w.k && w.k <= w.q && JSON.parse(w.b).length === 2 && w.a < w.p,
+    "urutan waktu masuk akal: bukti dibuat → dikonfirmasi → quote; alert terlihat sebelum pemicu",
+    `→ dibuat ${w.d}, konfirmasi ${w.k}, quote ${w.q}, alert ${w.a}, pemicu ${w.p}`);
+
+  const tulis = db.prepare(`INSERT OR IGNORE INTO ts_wallet_bukti (pada, kandidat_id, token_id, chain, ca, reputasi,
+      dukungan_aktif, retensi, independen, unknown, sumber, todo, versi_aturan)
+    VALUES (?, 1, 5, 'solana', 'CAX', 60, 40, 'added', 3, 1, 'uji', NULL, 'TS-2')`);
+  tulis.run(now); tulis.run(now);
+  harap((db.prepare("SELECT COUNT(*) n FROM ts_wallet_bukti").get() as { n: number }).n === 1,
+    "bukti wallet as-of ditulis SEKALI per (kandidat, waktu keputusan) — tidak ditimpa sesudah hasil terlihat");
+  const bukti = db.prepare("SELECT retensi, dukungan_aktif FROM ts_wallet_bukti WHERE kandidat_id = 1").get() as { retensi: string; dukungan_aktif: number | null };
+  harap(["bought", "added", "reduced", "exited", "unknown"].includes(bukti.retensi),
+    "retensi memakai kosakata beku bought/added/reduced/exited/unknown", `→ ${bukti.retensi}`);
   db.close();
 }
 

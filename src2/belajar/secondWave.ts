@@ -8,6 +8,7 @@ import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 import { catatSinyal } from "./sinyal.js";
 import { binTertutup, median, type BarisArus } from "./arusBin.js";
+import { catatObservasi, HORIZON_BEKU } from "./observasiLedger.js";
 
 // ============================================================================
 // SECOND WAVE (SW) — varian paper dari PDF `mage-cli_Solana_Second_Wave_Hunter.pdf` (mage, x.com/magersih).
@@ -57,6 +58,10 @@ import { binTertutup, median, type BarisArus } from "./arusBin.js";
 export const KODE_VARIAN_SW = "SW";
 
 /** Definisi observable DUA ENTRY PDF hal. 5 — DIBEKUKAN 17 Sep 2026, jangan digoyang tanpa uji ulang. */
+/**
+ * Metadata pembekuan (rationale/versi/waktu/universe/kasus desain yang SUDAH dilihat: ARGUS/OPTIMUS/MUSEBOOK)
+ * ada di `src2/keputusan/aturanVersi.ts` → `SW-ENTRY-1`; tiap kandidat mencatat versi itu di shadow ledger.
+ */
 export const AMBANG_ENTRY_SW = {
   binMenit: 5,            // lebar bin tertutup untuk volume & tekanan jual
   medianJam: 6,           // baseline token SENDIRI (bukan ambang lintas token)
@@ -97,6 +102,11 @@ export interface Deret {
   jualBin: Array<number | null>;
   /** "wb_tape" | "rh_swap" | null. null = UNKNOWN untuk chain/token ini (BUKAN nol volume). */
   sumberBin: string | null;
+  /**
+   * 0–1 cakupan nominal swap pada bin; null/undefined = tidak terukur (UNKNOWN, bukan 0). Opsional supaya alat
+   * uji lama yang merakit `Deret` sendiri tetap kompilasi.
+   */
+  cakupanUsd?: number | null;
   binMenit: number;
   /** kualitas wallet dari tape berlabel di jendela basis; null = UNKNOWN. */
   kualitas: KualitasTape | null;
@@ -430,7 +440,7 @@ export function muatDeret(token: TokenRow, sejak: number, kini = Date.now()): De
     ts: rows.map((r) => r.ts), p: rows.map((r) => r.p), mc: rows.map((r) => r.mc), liq: rows.map((r) => r.liq),
     hold: rows.map((r) => r.hold), vol24h: rows.map((r) => r.vol),
     volBin: rows.map(() => null), beliBin: rows.map(() => null), jualBin: rows.map(() => null),
-    sumberBin: null, binMenit: AMBANG_ENTRY_SW.binMenit, kualitas: null,
+    sumberBin: null, cakupanUsd: null, binMenit: AMBANG_ENTRY_SW.binMenit, kualitas: null,
   };
   if (!rows.length) return d;
   const tape = muatTape(token, sejak, kini);
@@ -444,6 +454,7 @@ export function muatDeret(token: TokenRow, sejak: number, kini = Date.now()): De
     const b = peta.get(akhirBin);
     if (b && b.terukur) { d.volBin[i] = b.vol; d.beliBin[i] = b.beli; d.jualBin[i] = b.jual; }
   }
+  d.cakupanUsd = ring.cakupanUsd;
   d.sumberBin = ring.cakupanUsd > 0 ? `${tape.sumber} (cakupan USD ${(ring.cakupanUsd * 100).toFixed(0)} %)` : null;
   // kualitas wallet: HANYA baris berlabel
   const berlabel = tape.rows.filter((r) => r.label !== null && r.label !== "" && r.usd !== null && r.arah !== null);
@@ -472,7 +483,44 @@ export function ambilJatahKartuObservasi(kunci: string, maks: number, kini: numb
   return true;
 }
 
-export interface KandidatSW { token: TokenRow; hasil: HasilSW }
+
+/**
+ * SHADOW LEDGER SW (18 Sep 2026, Astra §3) — "memenuhi definisi beku" = kandidat sudah melewati gerbang
+ * universe/safety/struktur dan dinilai skornya, jadi TERMASUK yang akhirnya ditolak di gerbang PEMICU ENTRY dan
+ * yang kartunya tidak pernah dikirim (kuota observasi / throttle). Kandidat yang gugur di stage universe bukan
+ * kandidat, jadi tidak dicatat — `priorHigh > 0` menandai kandidat yang sudah sampai tahap penilaian.
+ */
+export const kandidatBekuSW = (h: HasilSW): boolean => h.status !== "tolak" || h.priorHigh > 0;
+
+export function rekamObservasiSw(token: TokenRow, h: HasilSW, d: Deret, kini: number, kartu: boolean, posisi: boolean): void {
+  const hilang: Array<"harga" | "tape" | "holder"> = [];
+  const harga = token.price_usd ?? null;
+  if (!(harga !== null && harga > 0)) hilang.push("harga");
+  if (d.sumberBin === null) hilang.push("tape");
+  if (!d.hold.some((x) => x !== null)) hilang.push("holder");
+  const wajibUnknown: string[] = [];
+  if (h.D === null) wajibUnknown.push("volume interval (D)");
+  if (h.F === null) wajibUnknown.push("safety (F)");
+  if (h.mode === null) wajibUnknown.push("pemicu entry");
+  catatObservasi({
+    varian: "SW", aturan: "SW_ENTRY", nilaiAmbang: { ...AMBANG_ENTRY_SW }, pada: kini,
+    chain: token.chain, ca: token.address, tokenId: token.id, symbol: token.symbol ?? null,
+    status: h.status === "tolak" ? "ditolak" : h.status,
+    missingRequired: wajibUnknown, hilang,
+    alasan: [h.tolak ?? "", ...h.alasan, ...h.unknown].filter(Boolean).join("; ") || "-",
+    observedScore: h.skor, observedMax: h.skorMaks, coverage: d.cakupanUsd ?? null,
+    entryHarga: harga, entrySumber: "token.price_usd (snapshot terakhir)",
+    quotePada: d.ts.length ? d.ts[d.ts.length - 1]! : null, pemicuPada: kini, alertDilihatPada: null,
+    horizonJam: HORIZON_BEKU.SW,
+    invalidasiHarga: h.lantai > 0 ? h.lantai : null,
+    tp1Harga: Number.isFinite(h.tp1) && h.tp1 > 0 ? h.tp1 : null,
+    tp2Harga: Number.isFinite(h.tp2) && h.tp2 > 0 ? h.tp2 : null,
+    kartuDikirim: kartu, posisiDibuka: posisi,
+    catatan: `lengan base-dip ${h.lengan.baseDip.unknown ? "UNKNOWN" : h.lengan.baseDip.nyala ? "NYALA" : "mati"} · reclaim ${h.lengan.reclaim.unknown ? "UNKNOWN" : h.lengan.reclaim.nyala ? "NYALA" : "mati"}`,
+  });
+}
+
+export interface KandidatSW { token: TokenRow; hasil: HasilSW; deret?: Deret }
 const posisiSwTerbuka = (): number => listOpenPositions().filter((pos) => kvGetJson<{ kode?: string }>(`uji_posisi_${pos.id}`, {}).kode === KODE_VARIAN_SW).length;
 
 /** Pindai semesta & kembalikan kandidat terurut (Stage 10: skor → flow → struktur → likuiditas), maks `sw.maksKandidat`. */
@@ -494,7 +542,10 @@ export function pindaiSW(kini = Date.now()): KandidatSW[] {
     const d = muatDeret(token, sejak, kini);
     if (d.ts.length < 21) continue;
     const h = nilaiSW(d, lahir, nilaiSafetySW(token, p), p);
-    if (h.status !== "tolak") out.push({ token, hasil: h });
+    // Ledger lebih dulu, kartu belakangan: kartu adalah SUBSET ledger (kuota 4/jam mengendalikan spam, bukan
+    // bias rekomendasi). Kandidat yang ditolak di gerbang pemicu tetap masuk sebagai 'ditolak'.
+    if (kandidatBekuSW(h)) rekamObservasiSw(token, h, d, kini, false, false);
+    if (h.status !== "tolak") out.push({ token, hasil: h, deret: d });
   }
   // lulus (tanpa UNKNOWN) selalu di atas observasi
   out.sort((a, b) =>
@@ -618,6 +669,7 @@ export async function secondWaveTick(): Promise<RingkasTickSW | null> {
       }
       if (kirim) {
         notifySinyal(kartuMasuk(k, modal, posId));
+        if (k.deret) rekamObservasiSw(t, k.hasil, k.deret, kini, true, posId !== null);
         catatSinyal({ tokenId: t.id, sumber: `second-wave:${k.hasil.mode ?? "?"}:${k.hasil.status}`, kekuatan: k.hasil.skor, detail: k.hasil.alasan.join("; ") });
         kvSet(kunciKartu, String(kini));
         ring.kartu++;

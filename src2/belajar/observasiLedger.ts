@@ -1,0 +1,443 @@
+// ============================================================================
+// SHADOW LEDGER SELURUH KANDIDAT OBSERVASI (18 Sep 2026). Tabel: migrasi 080 `observasi_ledger`.
+//
+// Perintah Astra (`astra/jawaban/20260917-pdf-fidelity-profit.md` §3 & §"Eksperimen berikutnya"):
+//   "catat SEMUA kandidat observasi yang memenuhi definisi beku ke shadow ledger terpisah. Itu mengukur BIAYA
+//    DIAM. Shadow bukan bukti fill: missing quote/depth/route → return TAK TERUKUR, bukan transaksi gratis.
+//    Tetapkan entry reference, latency, ukuran, exit/horizon, fee dan aturan no-fill SEBELUM outcome. Jangan
+//    menghapus token mati atau missing. Kartu yang dikirim hanyalah SUBSET ledger; kuota 4/jam mengendalikan
+//    spam, bukan bias rekomendasi."
+//
+// Yang DIJAMIN modul ini:
+//   1. Satu baris per kandidat per ember dedup — termasuk kandidat yang TIDAK dikirim sebagai kartu
+//      (`kartu_dikirim = 0`) dan yang ditolak di gerbang pemicu (`status = 'ditolak'`).
+//   2. Seluruh parameter keputusan (entry reference, latensi, ukuran, exit/horizon, fee, aturan no-fill,
+//      versi aturan) ditulis PADA SAAT KEPUTUSAN. Kolom hasil hanya diisi job pematangan.
+//   3. `fill` / `no_fill` / `unpriced` dipisah. Tanpa harga acuan → `unpriced`: net TIDAK PERNAH dihitung,
+//      bukan "return nol" dan bukan "transaksi gratis".
+//   4. `maturity` pending sampai horizon benar-benar lewat (censoring), jadi jendela yang belum lengkap tidak
+//      terbaca sebagai kalah. MAE/MFE DIAGNOSTIK saja — bukan return yang bisa direalisasikan.
+//   5. Baris tidak pernah dihapus: token mati/rug/hilang harga tetap tinggal sebagai bukti kehilangan.
+//   6. Rekening shadow TIDAK mengambil modal rekening live/paper mana pun (ukuran hipotetis sendiri).
+//
+// EXIT BEKU shadow (ditulis di muka, SAMA untuk semua varian supaya kandidat benar-benar bisa dibandingkan —
+// "kandidat, entry, exit, biaya dan batas modal yang sama"):
+//   SHADOW-EXIT-1 — masuk pada harga acuan; keluar pertama yang terjadi di antara
+//     (a) 2 bacaan berturut di bawah invalidasi (struktural varian bila ada, kalau tidak entry − 25 %) → jual semua;
+//     (b) TP1 = entry + 30 % tersentuh → jual 50 %, sisa trailing 25 % dari puncak;
+//     (c) horizon beku varian habis → jual sisa pada bacaan terakhir.
+//   Biaya: fee+slip per sisi + biaya TETAP per tx, ditagih juga pada partial sell.
+//   TP1/TP2 STRUKTURAL milik varian tetap disimpan di kolomnya sendiri sebagai referensi, tetapi TIDAK dipakai
+//   mesin shadow — kalau dipakai, net antarvarian tidak lagi sebanding.
+// Diuji: `src2/alat/uji-observasi-ledger.ts`.
+// ============================================================================
+import type Database from "better-sqlite3";
+import { getDb } from "../db/database.js";
+import { FEE_DEFAULT } from "../alat/lib-bt.js";
+import { catatAturanVersi, teksAturanVersi, versiEfektif, type NamaAturan } from "../keputusan/aturanVersi.js";
+import { logger } from "../util/logger.js";
+
+export type VarianObservasi = "SW" | "AB" | "MP" | "TS";
+export type StatusObservasi = "lulus" | "observasi" | "ditolak";
+export type FillObservasi = "fill" | "no_fill" | "unpriced";
+export type Maturity = "pending" | "selesai" | "tak_terukur";
+/** Data mentah yang HILANG pada kandidat ini — dilaporkan, tidak disamarkan menjadi nol. */
+export type Kehilangan = "harga" | "ca" | "tape" | "depth" | "holder";
+
+export const VERSI_EXIT_SHADOW = "SHADOW-EXIT-1";
+export const EXIT_ATURAN =
+  "SHADOW-EXIT-1: masuk pada harga acuan; (a) 2 bacaan berturut < invalidasi (struktural varian, kalau tidak ada " +
+  "entry − 25 %) → jual semua; (b) TP1 entry +30 % → jual 50 %, sisa trailing 25 % dari puncak; (c) horizon beku " +
+  "varian habis → jual sisa. Fee+slip per sisi + biaya tetap per tx (juga pada partial sell).";
+export const NO_FILL_ATURAN =
+  "no_fill bila harga acuan lebih dari TTL 120 dtk jauhnya dari pemicu (basi maupun terlambat); unpriced bila " +
+  "harga acuan tidak ada sama sekali. Keduanya TIDAK menghasilkan return — bukan transaksi gratis.";
+/** Ukuran HIPOTETIS shadow (USD). Tidak mengambil kas rekening live/paper mana pun. */
+export const UKURAN_SHADOW_USD = 8;
+export const TTL_QUOTE_DTK = 120;
+/** Ember dedup: satu baris per kandidat per varian per jendela ini. */
+export const EMBER_JAM = 6;
+const TRAILING_PCT = 25;
+const TP1_PORSI = 0.5;
+/** TP1 SERAGAM shadow (%) — bukan TP struktural varian, supaya net antarvarian sebanding. */
+export const TP1_PCT = 30;
+/** Invalidasi baku bila varian tidak punya invalidasi struktural (%). */
+export const SL_BAKU_PCT = 25;
+/**
+ * Horizon BEKU per varian (jam), ditetapkan sebelum hasil. TS memakai horizon per JENIS narasi yang sudah
+ * dibekukan di varian itu sendiri dan mengirimkannya lewat `horizonJam`.
+ */
+export const HORIZON_BEKU: Record<VarianObservasi, number> = { SW: 24, AB: 12, MP: 6, TS: 12 };
+
+const adaTabel = (db: Database.Database, n: string): boolean =>
+  !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
+const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { return jatuh; } };
+const normCa = (chain: string, a: string): string => (a.startsWith("0x") ? a.toLowerCase() : chain === "solana" ? a : a.toLowerCase());
+const feeChain = (chain: string) => FEE_DEFAULT[chain] ?? FEE_DEFAULT.solana!;
+
+export interface MasukanObservasi {
+  varian: VarianObservasi;
+  /** Nama aturan beku yang mengatur kandidat ini (untuk `versi_aturan`). */
+  aturan: NamaAturan;
+  /** Nilai ambang yang BENAR-BENAR dipakai kode saat keputusan — dipakai mendeteksi drift versi. */
+  nilaiAmbang?: Record<string, number | string | boolean>;
+  pada: number;
+  chain: string;
+  ca: string | null;
+  tokenId: number | null;
+  symbol: string | null;
+  status: StatusObservasi;
+  /** Syarat WAJIB yang UNKNOWN (bukan nol, bukan gagal). */
+  missingRequired: string[];
+  hilang: Kehilangan[];
+  alasan: string;
+  observedScore: number | null;
+  observedMax: number | null;
+  /** 0–1. null = cakupan tidak terukur. */
+  coverage: number | null;
+  entryHarga: number | null;
+  entrySumber: string | null;
+  quotePada: number | null;
+  pemicuPada: number | null;
+  alertDilihatPada: number | null;
+  horizonJam: number;
+  invalidasiHarga: number | null;
+  tp1Harga: number | null;
+  tp2Harga: number | null;
+  kartuDikirim: boolean;
+  posisiDibuka: boolean;
+  ukuranUsd?: number;
+  catatan?: string;
+}
+
+/** Ember dedup (UTC) supaya satu kandidat tidak menghasilkan ratusan baris per jam. */
+export const emberObservasi = (pada: number, jam = EMBER_JAM): number => Math.floor(pada / (jam * 3600e3)) * (jam * 3600e3);
+
+/** Aturan fill yang DITETAPKAN SEBELUM hasil — dipisah dari perhitungan supaya bisa diuji sendiri. */
+export function putuskanFill(m: Pick<MasukanObservasi, "entryHarga" | "quotePada" | "pemicuPada">): { fill: FillObservasi; alasan: string | null; latensiMs: number | null } {
+  const latensi = m.quotePada !== null && m.pemicuPada !== null ? m.quotePada - m.pemicuPada : null;
+  if (m.entryHarga === null || !(m.entryHarga > 0)) return { fill: "unpriced", alasan: "harga acuan tidak ada — return TIDAK TERUKUR", latensiMs: latensi };
+  if (latensi !== null && Math.abs(latensi) > TTL_QUOTE_DTK * 1000) {
+    const dtk = Math.round(Math.abs(latensi) / 1000);
+    return {
+      fill: "no_fill",
+      alasan: latensi < 0 ? `harga acuan ${dtk} dtk LEBIH TUA dari pemicu (basi, TTL ${TTL_QUOTE_DTK} dtk)` : `quote ${dtk} dtk sesudah pemicu (TTL ${TTL_QUOTE_DTK} dtk)`,
+      latensiMs: latensi,
+    };
+  }
+  return { fill: "fill", alasan: null, latensiMs: latensi };
+}
+
+/**
+ * Catat satu kandidat ke shadow ledger. Idempoten per (varian, chain, ca, ember): panggilan berikutnya dalam
+ * ember yang sama TIDAK menimpa keputusan lama — hanya menaikkan `kartu_dikirim`/`posisi_dibuka` bila kartu
+ * akhirnya jadi dikirim (kartu adalah SUBSET ledger, bukan penentu masuknya baris).
+ * Mengembalikan id baris, atau null bila tabel belum ada / gagal (tidak pernah melempar ke pemanggil).
+ */
+export function catatObservasi(m: MasukanObservasi, dbIn?: Database.Database): number | null {
+  return aman(() => {
+    const db = dbIn ?? getDb();
+    if (!adaTabel(db, "observasi_ledger")) return null;
+    const ca = m.ca ? normCa(m.chain, m.ca) : "";
+    const kunci = `${m.varian}|${m.chain}|${ca || `tokenId:${m.tokenId ?? "?"}`}|${emberObservasi(m.pada)}`;
+    const lama = db.prepare("SELECT id, kartu_dikirim, posisi_dibuka FROM observasi_ledger WHERE kunci = ?").get(kunci) as
+      { id: number; kartu_dikirim: number; posisi_dibuka: number } | undefined;
+    if (lama) {
+      if ((m.kartuDikirim && !lama.kartu_dikirim) || (m.posisiDibuka && !lama.posisi_dibuka)) {
+        db.prepare("UPDATE observasi_ledger SET kartu_dikirim = MAX(kartu_dikirim, ?), posisi_dibuka = MAX(posisi_dibuka, ?) WHERE id = ?")
+          .run(m.kartuDikirim ? 1 : 0, m.posisiDibuka ? 1 : 0, lama.id);
+      }
+      return lama.id;
+    }
+    const { fill, alasan: alasanFill, latensiMs } = putuskanFill(m);
+    const f = feeChain(m.chain);
+    // Kehilangan diturunkan otomatis dari bukti yang memang tidak ada — pemanggil tidak bisa lupa melaporkannya.
+    const hilang = [...new Set<Kehilangan>([
+      ...m.hilang,
+      ...(m.ca ? [] : ["ca" as Kehilangan]),
+      ...(m.entryHarga !== null && m.entryHarga > 0 ? [] : ["harga" as Kehilangan]),
+    ])];
+    const r = db.prepare(
+      `INSERT INTO observasi_ledger (kunci, pada, varian, chain, ca, token_id, symbol, versi_aturan, status,
+         missing_required, hilang, alasan, observed_score, observed_max, coverage, entry_harga, entry_sumber,
+         quote_pada, pemicu_pada, alert_dilihat_pada, latensi_ms, ukuran_usd, exit_aturan, horizon_jam,
+         horizon_habis, invalidasi_harga, tp1_harga, tp2_harga, fee_pct, fee_tetap, no_fill_aturan, fill,
+         no_fill_alasan, kartu_dikirim, posisi_dibuka, catatan)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      kunci, m.pada, m.varian, m.chain, ca, m.tokenId, m.symbol, versiEfektif(m.aturan, m.nilaiAmbang), m.status,
+      JSON.stringify(m.missingRequired), JSON.stringify(hilang), m.alasan.slice(0, 1000),
+      m.observedScore, m.observedMax, m.coverage, m.entryHarga, m.entrySumber,
+      m.quotePada, m.pemicuPada, m.alertDilihatPada, latensiMs, m.ukuranUsd ?? UKURAN_SHADOW_USD,
+      EXIT_ATURAN, m.horizonJam, m.pada + m.horizonJam * 3600e3, m.invalidasiHarga, m.tp1Harga, m.tp2Harga,
+      f.pct + f.slip, f.tetap, NO_FILL_ATURAN, fill, alasanFill, m.kartuDikirim ? 1 : 0, m.posisiDibuka ? 1 : 0,
+      m.catatan ?? null,
+    );
+    return Number(r.lastInsertRowid);
+  }, null);
+}
+
+// ═══════════════════════════ pematangan (hasil pada horizon BEKU) ═══════════════════════════
+
+export interface BacaanShadow { ts: number; harga: number }
+export interface HasilShadow {
+  keluarPada: number | null; keluarHarga: number | null; keluarAlasan: string;
+  netUsd: number | null; netPct: number | null;
+  maePct: number | null; mfePct: number | null; nBacaan: number;
+  selesai: boolean;
+}
+
+/**
+ * Jalankan SHADOW-EXIT-1 atas deret bacaan sesudah entry. MURNI (tanpa DB) supaya bisa diuji sintetis.
+ * `lengkap = true` berarti horizon SUDAH lewat; bila belum, hasilnya dilaporkan `selesai = false` (pending) dan
+ * net-nya hanya mark-to-market sementara — bukan hasil final (censoring).
+ */
+export function jalankanExitShadow(
+  chain: string, modal: number, masukHarga: number, deret: BacaanShadow[],
+  o: { invalidasiHarga: number | null; horizonHabis: number; lengkap: boolean },
+): HasilShadow {
+  const kosong: HasilShadow = { keluarPada: null, keluarHarga: null, keluarAlasan: "belum ada bacaan sesudah keputusan", netUsd: null, netPct: null, maePct: null, mfePct: null, nBacaan: 0, selesai: false };
+  if (!(masukHarga > 0) || !deret.length) return kosong;
+  // TP1 & invalidasi SERAGAM (TP struktural varian sengaja tidak dipakai di sini — lihat kepala berkas).
+  const tp1Harga = masukHarga * (1 + TP1_PCT / 100);
+  const invalidasi = o.invalidasiHarga !== null && o.invalidasiHarga > 0 ? o.invalidasiHarga : masukHarga * (1 - SL_BAKU_PCT / 100);
+  const f = feeChain(chain);
+  const pct = f.pct + f.slip, tetap = f.tetap;
+  const qty0 = (modal - modal * pct - tetap) / masukHarga;
+  let kas = 0, sisa = 1, puncak = masukHarga, nBawah = 0, tp1 = false;
+  let mae = 0, mfe = 0, keluarPada: number | null = null, keluarHarga: number | null = null;
+  let alasan = o.lengkap ? "horizon habis" : "berjalan";
+  const jual = (harga: number, porsi: number): void => {
+    const p = Math.min(sisa, porsi);
+    if (!(p > 0) || !(harga > 0)) return;
+    kas += qty0 * p * harga * (1 - pct) - tetap;
+    sisa -= p;
+  };
+  for (const b of deret) {
+    if (!(b.harga > 0)) continue;
+    const gerak = (b.harga / masukHarga - 1) * 100;
+    mae = Math.min(mae, gerak); mfe = Math.max(mfe, gerak);
+    if (b.harga > puncak) puncak = b.harga;
+    if (keluarPada !== null) continue;                       // sudah keluar: sisa bacaan hanya untuk MAE/MFE
+    if (b.harga < invalidasi) nBawah++; else nBawah = 0;
+    if (nBawah >= 2) { jual(b.harga, 1); keluarPada = b.ts; keluarHarga = b.harga; alasan = `invalidasi: 2 bacaan di bawah ${invalidasi.toPrecision(4)}`; continue; }
+    if (b.ts >= o.horizonHabis) { jual(b.harga, 1); keluarPada = b.ts; keluarHarga = b.harga; alasan = "horizon beku habis"; continue; }
+    if (!tp1 && b.harga >= tp1Harga) { jual(Math.min(tp1Harga, b.harga), TP1_PORSI); tp1 = true; continue; }
+    if (tp1 && b.harga <= puncak * (1 - TRAILING_PCT / 100)) { jual(b.harga, 1); keluarPada = b.ts; keluarHarga = b.harga; alasan = `trailing ${TRAILING_PCT} % dari puncak`; continue; }
+  }
+  const akhir = deret[deret.length - 1]!;
+  const selesai = keluarPada !== null || o.lengkap;
+  if (keluarPada === null && sisa > 0) {
+    // horizon lewat tanpa pemicu → tutup pada bacaan terakhir; belum lewat → mark-to-market (pending)
+    jual(akhir.harga, 1);
+    keluarPada = o.lengkap ? akhir.ts : null;
+    keluarHarga = akhir.harga;
+    if (!o.lengkap) alasan = "berjalan (mark-to-market, BUKAN hasil final)";
+  }
+  const net = kas - modal;
+  return {
+    keluarPada, keluarHarga, keluarAlasan: alasan,
+    netUsd: net, netPct: (net / modal) * 100,
+    maePct: mae, mfePct: mfe, nBacaan: deret.length, selesai,
+  };
+}
+
+interface BarisMatang {
+  id: number; pada: number; chain: string; token_id: number | null; fill: string;
+  entry_harga: number | null; invalidasi_harga: number | null; tp1_harga: number | null;
+  horizon_habis: number; ukuran_usd: number;
+}
+
+/**
+ * Isi kolom hasil untuk baris yang belum matang. Baris `unpriced`/`no_fill` ditandai `tak_terukur` SEKALI dan
+ * tidak pernah diberi net (tidak ada transaksi gratis). Baris tanpa snapshot tetap `pending`, bukan "kalah".
+ */
+export function matangkanObservasi(db: Database.Database = getDb(), now = Date.now(), batas = 300): { dinilai: number; selesai: number } {
+  const out = { dinilai: 0, selesai: 0 };
+  if (!adaTabel(db, "observasi_ledger")) return out;
+  const rows = db.prepare(
+    "SELECT id, pada, chain, token_id, fill, entry_harga, invalidasi_harga, tp1_harga, horizon_habis, ukuran_usd" +
+    " FROM observasi_ledger WHERE maturity = 'pending' ORDER BY horizon_habis LIMIT ?",
+  ).all(batas) as BarisMatang[];
+  for (const r of rows) {
+    out.dinilai++;
+    if (r.fill !== "fill" || r.entry_harga === null || !(r.entry_harga > 0)) {
+      db.prepare("UPDATE observasi_ledger SET maturity = 'tak_terukur', keluar_alasan = ?, dinilai_pada = ? WHERE id = ?")
+        .run(r.fill === "unpriced" ? "unpriced: tidak ada harga acuan" : "no_fill: quote lewat TTL", now, r.id);
+      continue;
+    }
+    if (r.token_id === null) {
+      if (now >= r.horizon_habis) {
+        db.prepare("UPDATE observasi_ledger SET maturity = 'tak_terukur', keluar_alasan = ?, dinilai_pada = ? WHERE id = ?")
+          .run("token_id tidak dikenal — jalur harga tidak bisa dibaca", now, r.id);
+      }
+      continue;
+    }
+    const sampai = Math.min(now, r.horizon_habis + 5 * 60e3);
+    const s = aman(() => db.prepare(
+      "SELECT ts, price_usd p FROM token_snapshots WHERE token_id = ? AND ts >= ? AND ts <= ? AND price_usd > 0 ORDER BY ts",
+    ).all(r.token_id, r.pada, sampai) as Array<{ ts: number; p: number }>, []);
+    const lengkap = now >= r.horizon_habis;
+    if (!s.length) {
+      if (lengkap) {
+        db.prepare("UPDATE observasi_ledger SET maturity = 'tak_terukur', keluar_alasan = ?, n_bacaan = 0, dinilai_pada = ? WHERE id = ?")
+          .run("tidak ada snapshot sepanjang horizon (token mati / kolektor berhenti) — hasil TIDAK TERUKUR", now, r.id);
+      }
+      continue;
+    }
+    const h = jalankanExitShadow(r.chain, r.ukuran_usd, r.entry_harga, s.map((x) => ({ ts: x.ts, harga: x.p })), {
+      invalidasiHarga: r.invalidasi_harga, horizonHabis: r.horizon_habis, lengkap,
+    });
+    if (!h.selesai) {
+      // masih berjalan: hanya MAE/MFE diagnostik yang disimpan; net final TIDAK ditulis (censoring).
+      db.prepare("UPDATE observasi_ledger SET mae_pct = ?, mfe_pct = ?, n_bacaan = ?, dinilai_pada = ? WHERE id = ?")
+        .run(h.maePct, h.mfePct, h.nBacaan, now, r.id);
+      continue;
+    }
+    db.prepare(
+      "UPDATE observasi_ledger SET maturity = 'selesai', keluar_pada = ?, keluar_harga = ?, keluar_alasan = ?," +
+      " net_usd = ?, net_pct = ?, mae_pct = ?, mfe_pct = ?, n_bacaan = ?, dinilai_pada = ? WHERE id = ?",
+    ).run(h.keluarPada, h.keluarHarga, h.keluarAlasan, h.netUsd, h.netPct, h.maePct, h.mfePct, h.nBacaan, now, r.id);
+    out.selesai++;
+  }
+  return out;
+}
+
+// ═══════════════════════════ rapor /observasi ═══════════════════════════
+
+export interface BarisRapor {
+  varian: string; lulus: number; observasi: number; ditolak: number;
+  kandidatUnik: number; total: number;
+  fill: number; noFill: number; unpriced: number;
+  selesai: number; pending: number; takTerukur: number;
+  netUsd: number | null; menang: number;
+  diamNaik: number; diamNetUsd: number;
+}
+export interface RaporObservasi {
+  ada: boolean;
+  baris: BarisRapor[];
+  total: BarisRapor;
+  hilang: { harga: number; ca: number; tape: number; depth: number; holder: number };
+  missingTeratas: Array<{ syarat: string; n: number }>;
+  aturan: string[];
+  mulaiIso: string | null;
+}
+
+const KOSONG_BARIS = (varian: string): BarisRapor => ({
+  varian, lulus: 0, observasi: 0, ditolak: 0, kandidatUnik: 0, total: 0,
+  fill: 0, noFill: 0, unpriced: 0, selesai: 0, pending: 0, takTerukur: 0,
+  netUsd: null, menang: 0, diamNaik: 0, diamNetUsd: 0,
+});
+
+interface BarisLedgerRow {
+  varian: string; chain: string; ca: string; status: string; fill: string; maturity: string;
+  net_usd: number | null; mfe_pct: number | null; kartu_dikirim: number; missing_required: string; hilang: string; pada: number;
+}
+
+export function raporObservasi(db: Database.Database = getDb(), now = Date.now(), hari = 14): RaporObservasi {
+  const kosong: RaporObservasi = { ada: false, baris: [], total: KOSONG_BARIS("SEMUA"), hilang: { harga: 0, ca: 0, tape: 0, depth: 0, holder: 0 }, missingTeratas: [], aturan: teksAturanVersi(), mulaiIso: null };
+  if (!adaTabel(db, "observasi_ledger")) return kosong;
+  const rows = aman(() => db.prepare(
+    "SELECT varian, chain, ca, status, fill, maturity, net_usd, mfe_pct, kartu_dikirim, missing_required, hilang, pada" +
+    " FROM observasi_ledger WHERE pada >= ? ORDER BY pada",
+  ).all(now - hari * 86400e3) as BarisLedgerRow[], []);
+  if (!rows.length) return kosong;
+  const unik = new Map<string, Set<string>>();
+  const perVarian = new Map<string, BarisRapor>();
+  const hilang = { harga: 0, ca: 0, tape: 0, depth: 0, holder: 0 };
+  const missing = new Map<string, number>();
+  const semuaUnik = new Set<string>();
+  const total = KOSONG_BARIS("SEMUA");
+  const tambah = (b: BarisRapor, r: BarisLedgerRow): void => {
+    b.total++;
+    if (r.status === "lulus") b.lulus++; else if (r.status === "observasi") b.observasi++; else b.ditolak++;
+    if (r.fill === "fill") b.fill++; else if (r.fill === "no_fill") b.noFill++; else b.unpriced++;
+    if (r.maturity === "selesai") b.selesai++; else if (r.maturity === "pending") b.pending++; else b.takTerukur++;
+    if (r.maturity === "selesai" && r.net_usd !== null) {
+      b.netUsd = (b.netUsd ?? 0) + r.net_usd;
+      if (r.net_usd > 0) b.menang++;
+      // BIAYA DIAM: kandidat yang TIDAK dikirim sebagai kartu tetapi hasilnya positif pada horizon beku.
+      if (!r.kartu_dikirim && r.net_usd > 0) { b.diamNaik++; b.diamNetUsd += r.net_usd; }
+    }
+  };
+  for (const r of rows) {
+    const b = perVarian.get(r.varian) ?? KOSONG_BARIS(r.varian);
+    perVarian.set(r.varian, b);
+    tambah(b, r); tambah(total, r);
+    const k = `${r.chain}|${r.ca}`;
+    let set = unik.get(r.varian);
+    if (!set) { set = new Set<string>(); unik.set(r.varian, set); }
+    set.add(k);
+    semuaUnik.add(k);
+    for (const h of aman(() => JSON.parse(r.hilang) as string[], [])) {
+      if (h === "harga") hilang.harga++; else if (h === "ca") hilang.ca++; else if (h === "tape") hilang.tape++;
+      else if (h === "depth") hilang.depth++; else if (h === "holder") hilang.holder++;
+    }
+    for (const m of aman(() => JSON.parse(r.missing_required) as string[], [])) missing.set(m, (missing.get(m) ?? 0) + 1);
+  }
+  for (const [v, b] of perVarian) b.kandidatUnik = unik.get(v)?.size ?? 0;
+  total.kandidatUnik = semuaUnik.size;
+  return {
+    ada: true,
+    baris: [...perVarian.values()].sort((a, b) => b.total - a.total),
+    total, hilang,
+    missingTeratas: [...missing.entries()].map(([syarat, n]) => ({ syarat, n })).sort((a, b) => b.n - a.n).slice(0, 6),
+    aturan: teksAturanVersi(),
+    mulaiIso: new Date(rows[0]!.pada).toISOString().slice(0, 16).replace("T", " "),
+  };
+}
+
+const uang = (v: number | null): string => (v === null ? "—" : `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(2)}`);
+
+export function teksObservasi(db: Database.Database = getDb(), now = Date.now(), hari = 14): string {
+  const r = raporObservasi(db, now, hari);
+  if (!r.ada) return "Shadow ledger observasi masih kosong (tabel observasi_ledger belum terisi).";
+  const out: string[] = [
+    `📒 SHADOW LEDGER OBSERVASI — ${hari} hari terakhir (sejak ${r.mulaiIso} UTC)`,
+    `Semua kandidat yang memenuhi definisi beku dicatat, TERMASUK yang tidak dikirim sebagai kartu. Ini mengukur biaya diam.`,
+    ``,
+    `TOTAL: ${r.total.total} baris · ${r.total.kandidatUnik} kandidat unik · lulus ${r.total.lulus} · observasi ${r.total.observasi} · ditolak ${r.total.ditolak}`,
+    `fill ${r.total.fill} · no_fill ${r.total.noFill} · unpriced ${r.total.unpriced} (no_fill/unpriced TIDAK dihitung sebagai return)`,
+    `maturity: ${r.total.selesai} selesai · ${r.total.pending} pending (censoring, bukan kalah) · ${r.total.takTerukur} tak terukur`,
+    `net pada horizon beku (ukuran hipotetis $${UKURAN_SHADOW_USD}, fee+slip per chain): ${uang(r.total.netUsd)} dari ${r.total.selesai} baris selesai (${r.total.menang} positif)`,
+    `BIAYA DIAM: ${r.total.diamNaik} kandidat TIDAK dikirim tetapi net positif → ${uang(r.total.diamNetUsd)}`,
+    ``,
+  ];
+  for (const b of r.baris) {
+    out.push(
+      `${b.varian}: ${b.total} baris / ${b.kandidatUnik} unik · lulus ${b.lulus} · observasi ${b.observasi} · ditolak ${b.ditolak}` +
+      ` · fill ${b.fill}/no_fill ${b.noFill}/unpriced ${b.unpriced} · net ${uang(b.netUsd)} (${b.selesai} selesai, ${b.pending} pending)` +
+      ` · diam-naik ${b.diamNaik} ${uang(b.diamNetUsd)}`,
+    );
+  }
+  out.push(
+    ``,
+    `Kehilangan data: harga ${r.hilang.harga} · CA ${r.hilang.ca} · tape ${r.hilang.tape} · depth ${r.hilang.depth} · holder ${r.hilang.holder}`,
+    r.missingTeratas.length ? `Syarat wajib UNKNOWN terbanyak: ${r.missingTeratas.map((m) => `${m.syarat} ${m.n}×`).join(" · ")}` : `Tidak ada syarat wajib UNKNOWN tercatat.`,
+    ``,
+    `Aturan beku: ${r.aturan.join(" · ")}`,
+    `Exit shadow: ${EXIT_ATURAN}`,
+    `MAE/MFE hanya DIAGNOSTIK — bukan return yang bisa direalisasikan. Shadow tidak mengambil modal rekening live/paper.`,
+  );
+  return out.join("\n");
+}
+
+// ═══════════════════════════ job ═══════════════════════════
+
+let sibuk = false;
+/** Job: catat metadata pembekuan (sekali) lalu matangkan baris yang horizonnya sudah lewat. */
+export async function observasiTick(): Promise<void> {
+  if (sibuk) return;
+  sibuk = true;
+  try {
+    const db = getDb();
+    if (!adaTabel(db, "observasi_ledger")) return;
+    catatAturanVersi(db);
+    const r = matangkanObservasi(db, Date.now());
+    if (r.selesai) logger.info(`observasi-ledger: ${r.dinilai} baris dinilai, ${r.selesai} matang pada horizon beku`);
+  } catch (err) {
+    logger.warn({ err: String(err) }, "observasiTick gagal");
+  } finally {
+    sibuk = false;
+  }
+}

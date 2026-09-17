@@ -25,6 +25,8 @@
 import { getConfig } from "../config.js";
 import { getDb, kvGet, kvSet, kvSetJson } from "../db/database.js";
 import { binTertutup, saringTumpangTindih, type BarisArus } from "./arusBin.js";
+import { bandingkanDepthAsOf, periodeDenganDepth, type BandingDepth, type TitikDepth } from "../keputusan/depthAsOf.js";
+import { catatObservasi, HORIZON_BEKU } from "./observasiLedger.js";
 import { ambilJatahKartuObservasi, MAKS_KARTU_OBSERVASI, muatTape } from "./secondWave.js";
 import { getTokenById, listOpenPositions, type TokenRow } from "../db/repos.js";
 import { bukaPosisiUji } from "../dagang/posisi.js";
@@ -40,26 +42,52 @@ import { logger } from "../util/logger.js";
 const gmgnPath = (chain: string) => ({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" } as Record<string, string>)[chain] ?? chain;
 const usdK = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `$${(v / 1e6).toFixed(2)}jt` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
 
-/** Ambang gate absorpsi versi USD — DIBEKUKAN 17 Sep 2026 (angka kami, bukan PDF). */
+/**
+ * Ambang gate absorpsi versi USD — DIBEKUKAN 17 Sep 2026 (angka kami, bukan PDF).
+ * Metadata pembekuan (rationale/versi/waktu/universe/kasus desain yang sudah dilihat) ada di
+ * `src2/keputusan/aturanVersi.ts` → `ABSORPSI-2`; tiap keputusan mencatat versi itu di shadow ledger.
+ * ABSORPSI-2 (18 Sep 2026) hanya mengubah PENGUKURAN kedalaman menjadi as-of awal periode — ambang
+ * 3000/0,6/30 mnt TIDAK diubah, dan hasil ABSORPSI-1 tidak boleh disambung dengan hasil ABSORPSI-2.
+ */
 export const AMBANG_ABSORPSI = {
   binMenit: 5,            // lebar bin tertutup
   periodeMenit: 30,       // periode "kini"; periode pembanding = 30 mnt SEBELUMNYA (tidak tumpang tindih)
   jualMinUsd: 3_000,      // tekanan jual minimum agar denominator stabil (Astra §3)
   membaikMaks: 0.6,       // tekanan harga per 1 % kedalaman harus ≤ 60 % periode sebelumnya
+  lpUbahMaksPct: 25,      // LP berubah lebih dari ini di tengah → dua periode TIDAK SEBANDING (Astra §4)
 } as const;
+/** Nilai ambang apa adanya untuk pencatatan versi (mendeteksi drift diam-diam). */
+export const NILAI_AMBANG_ABSORPSI: Record<string, number | string> = {
+  binMenit: AMBANG_ABSORPSI.binMenit, periodeMenit: AMBANG_ABSORPSI.periodeMenit,
+  jualMinUsd: AMBANG_ABSORPSI.jualMinUsd, membaikMaks: AMBANG_ABSORPSI.membaikMaks,
+  lpUbahMaksPct: AMBANG_ABSORPSI.lpUbahMaksPct, depth: "as-of awal periode",
+};
 
 /** Arus satu periode TERTUTUP [t0, t1) dalam USD, beserta respons harga yang dinormalisasi kedalaman. */
 export interface PeriodeArus {
   t0: number; t1: number;
   beliUsd: number; jualUsd: number; netUsd: number;
   hargaAwal: number | null; hargaAkhir: number | null; dHargaPct: number | null;
-  /** poin-persen PENURUNAN harga per 1 % kedalaman yang dijual; negatif = harga naik meski ada jual. */
+  /**
+   * poin-persen PENURUNAN harga per 1 % kedalaman yang dijual; negatif = harga naik meski ada jual.
+   * Kedalaman yang dipakai = depth AS-OF AWAL periode ini (`depthAwal`), BUKAN likuiditas terkini.
+   */
   tekanPerPctLiq: number | null;
+  /** depth (TVL pool — PROKSI, bukan executable depth) yang diketahui pada AWAL periode; null = UNKNOWN. */
+  depthAwal: number | null;
+  /** depth pada AKHIR periode — hanya untuk memeriksa perubahan LP di tengah. */
+  depthAkhir: number | null;
   sumber: string; cakupanUsd: number; binTerukur: number; dibuangTumpangTindih: number;
 }
 
 export interface HasilAbsorpsi {
   tokenId: number; ok: boolean; status: "terukur" | "unknown"; alasan: string[]; unknown: string[];
+  /** Bagian `alasan` yang berasal dari GATE INTI (tekanan jual/respons harga) — sisanya = syarat kondisi pasar. */
+  gerbangInti: string[];
+  /** Perbandingan respons harga dua periode dengan depth AS-OF masing-masing; null = arus tidak terbaca. */
+  banding: BandingDepth | null;
+  /** ts snapshot TERAKHIR yang dipakai (quote_at) — bukan `now`. null = tidak ada snapshot. */
+  snapPada: number | null;
   drawdownPct: number | null; rentangPct: number | null; perubahanPct: number | null;
   /** HITUNGAN transaksi 1 jam — PELENGKAP saja, tidak menggerbang (bisa berlawanan dengan nominal). */
   sells1h: number | null; buys1h: number | null;
@@ -81,7 +109,7 @@ function arusPeriode(token: TokenRow, t0: number, t1: number, hargaPada: (t: num
   const dHargaPct = hargaAwal !== null && hargaAkhir !== null && hargaAwal > 0 ? (hargaAkhir / hargaAwal - 1) * 100 : null;
   const rakit = (beliUsd: number, jualUsd: number, sumber: string, cakupanUsd: number, binTerukur: number, dibuang: number): PeriodeArus => ({
     t0, t1, beliUsd, jualUsd, netUsd: beliUsd - jualUsd, hargaAwal, hargaAkhir, dHargaPct,
-    tekanPerPctLiq: null, sumber, cakupanUsd, binTerukur, dibuangTumpangTindih: dibuang,
+    tekanPerPctLiq: null, depthAwal: null, depthAkhir: null, sumber, cakupanUsd, binTerukur, dibuangTumpangTindih: dibuang,
   });
   const tape = muatTape(token, t0, t1);
   if (tape.sumber !== null) {
@@ -109,10 +137,11 @@ function arusPeriode(token: TokenRow, t0: number, t1: number, hargaPada: (t: num
 export function nilaiAbsorpsi(tokenId: number, now = Date.now()): HasilAbsorpsi {
   const cfg = getConfig().absorpsi;
   const db = getDb();
-  const out: HasilAbsorpsi = { tokenId, ok: false, status: "unknown", alasan: [], unknown: [], drawdownPct: null, rentangPct: null, perubahanPct: null, sells1h: null, buys1h: null, holder0: null, holder1: null, liqPct: null, kini: null, sblm: null, rasioTekan: null };
+  const out: HasilAbsorpsi = { tokenId, ok: false, status: "unknown", alasan: [], unknown: [], gerbangInti: [], banding: null, snapPada: null, drawdownPct: null, rentangPct: null, perubahanPct: null, sells1h: null, buys1h: null, holder0: null, holder1: null, liqPct: null, kini: null, sblm: null, rasioTekan: null };
   const snap = db.prepare("SELECT ts, price_usd p, holder_count h, buys1h b, sells1h s, liquidity_usd l, vol1h_usd v FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0 ORDER BY ts").all(tokenId, now - 24 * 3600e3, now) as Array<{ ts: number; p: number; h: number | null; b: number | null; s: number | null; l: number | null; v: number | null }>;
   if (snap.length < 6) { out.alasan.push("snapshot < 6"); return out; }
   const akhir = snap[snap.length - 1]!;
+  out.snapPada = akhir.ts;
   if (now - akhir.ts > 20 * 60e3) { out.alasan.push("snapshot terakhir > 20 mnt"); return out; }
   const puncak = Math.max(...snap.map((s) => s.p));
   out.drawdownPct = Math.round((1 - akhir.p / puncak) * 100);
@@ -134,20 +163,26 @@ export function nilaiAbsorpsi(tokenId: number, now = Date.now()): HasilAbsorpsi 
     for (const s of snap) { if (s.ts <= t) hasil = s.p; else break; }
     return hasil ?? (snap.length ? snap[0]!.p : null);
   };
-  const liqSekarang = akhir.l ?? null;
   if (token) {
     out.kini = arusPeriode(token, now - P, now, hargaPada);
     out.sblm = arusPeriode(token, now - 2 * P, now - P, hargaPada);
   }
-  const tekan = (a: PeriodeArus | null): number | null => {
-    if (!a || a.dHargaPct === null || liqSekarang === null || !(liqSekarang > 0)) return null;
-    if (a.jualUsd < AMBANG_ABSORPSI.jualMinUsd) return null;             // denominator tidak stabil (Astra §3)
-    return -a.dHargaPct / ((a.jualUsd / liqSekarang) * 100);
-  };
-  if (out.kini) out.kini.tekanPerPctLiq = tekan(out.kini);
-  if (out.sblm) out.sblm.tekanPerPctLiq = tekan(out.sblm);
+  // DEPTH AS-OF (Astra §4): tiap periode dinormalisasi dengan kedalaman yang DIKETAHUI PADA AWAL periode itu —
+  // bukan likuiditas TERKINI untuk keduanya (itu membuat perubahan LP menyamar sebagai perubahan respons).
+  const deretDepth: TitikDepth[] = snap.map((s) => ({ ts: s.ts, depthUsd: s.l }));
+  const periode = (a: PeriodeArus | null, t0: number, t1: number) => periodeDenganDepth(deretDepth, {
+    t0, t1,
+    hargaAwal: a?.hargaAwal ?? hargaPada(t0), hargaAkhir: a?.hargaAkhir ?? hargaPada(t1),
+    jualUsd: a ? a.jualUsd : null, beliUsd: a ? a.beliUsd : null,
+  });
+  const pKini = periode(out.kini, now - P, now), pSblm = periode(out.sblm, now - 2 * P, now - P);
+  const banding = bandingkanDepthAsOf(pKini, pSblm, { jualMinUsd: AMBANG_ABSORPSI.jualMinUsd, lpUbahMaksPct: AMBANG_ABSORPSI.lpUbahMaksPct });
+  out.banding = banding;
+  const tanda = (v: number | null): number | null => (v === null ? null : -v);   // positif = harga TURUN saat dijual
+  if (out.kini) { out.kini.depthAwal = pKini.depthAwal; out.kini.depthAkhir = pKini.depthAkhir; out.kini.tekanPerPctLiq = tanda(banding.kini.perPctDepth); }
+  if (out.sblm) { out.sblm.depthAwal = pSblm.depthAwal; out.sblm.depthAkhir = pSblm.depthAkhir; out.sblm.tekanPerPctLiq = tanda(banding.sblm.perPctDepth); }
   const tKini = out.kini?.tekanPerPctLiq ?? null, tSblm = out.sblm?.tekanPerPctLiq ?? null;
-  out.rasioTekan = tKini !== null && tSblm !== null && tSblm > 0 ? tKini / tSblm : null;
+  out.rasioTekan = banding.rasio;
 
   // ── syarat kondisi pasar (snapshot) ──
   if (out.drawdownPct < cfg.turunMinPct) out.alasan.push(`baru turun ${out.drawdownPct}% dari puncak (min ${cfg.turunMinPct}%)`);
@@ -163,15 +198,19 @@ export function nilaiAbsorpsi(tokenId: number, now = Date.now()): HasilAbsorpsi 
   if (out.holder0 !== null && out.holder1 !== null && out.holder1 < out.holder0 * 0.98) out.alasan.push(`holder turun ${out.holder0}→${out.holder1}`);
   if (out.liqPct !== null && out.liqPct < 80) out.alasan.push(`likuiditas tinggal ${out.liqPct}% dari 2 jam lalu`);
 
-  // ── GATE INTI: tekanan jual USD + respons harga (bukan hitungan transaksi) ──
+  // ── GATE INTI: tekanan jual USD + respons harga (bukan hitungan transaksi), depth AS-OF awal tiap periode ──
+  // `inti()` menandai alasan yang berasal dari gate ini, supaya "syarat kondisi pasar sudah lulus" bisa dibaca
+  // terpisah oleh shadow ledger (kandidat yang memenuhi definisi beku kecuali pemicunya tetap wajib dicatat).
+  const inti = (s: string): void => { out.gerbangInti.push(s); out.alasan.push(s); };
   if (out.kini === null || out.sblm === null) out.unknown.push("arus USD per bin tidak tersedia (tape swap/mikro) untuk dua periode");
-  else if (liqSekarang === null || !(liqSekarang > 0)) out.unknown.push("kedalaman/likuiditas tidak diketahui — respons harga tidak bisa dinormalisasi");
-  else if (out.kini.jualUsd < AMBANG_ABSORPSI.jualMinUsd) out.alasan.push(`tekanan jual $${Math.round(out.kini.jualUsd)} < $${AMBANG_ABSORPSI.jualMinUsd} (belum ada yang perlu diserap)`);
-  else if (out.kini.jualUsd < cfg.rasioJualBeli * out.kini.beliUsd) out.alasan.push(`jual $${Math.round(out.kini.jualUsd)} < ${cfg.rasioJualBeli}× beli $${Math.round(out.kini.beliUsd)} — bukan fase tekanan jual`);
-  else if (tKini === null) out.unknown.push("respons harga periode kini tidak terukur");
-  else if (tKini > 0 && tSblm === null) out.unknown.push("respons harga periode pembanding tidak terukur (tidak ada baseline)");
+  else if (pKini.depthAwal === null || pSblm.depthAwal === null) out.unknown.push("kedalaman pada AWAL periode tidak diketahui — respons harga tidak bisa dinormalisasi (UNKNOWN, bukan nol)");
+  else if (out.kini.jualUsd < AMBANG_ABSORPSI.jualMinUsd) inti(`tekanan jual $${Math.round(out.kini.jualUsd)} < $${AMBANG_ABSORPSI.jualMinUsd} (belum ada yang perlu diserap)`);
+  else if (out.kini.jualUsd < cfg.rasioJualBeli * out.kini.beliUsd) inti(`jual $${Math.round(out.kini.jualUsd)} < ${cfg.rasioJualBeli}× beli $${Math.round(out.kini.beliUsd)} — bukan fase tekanan jual`);
+  else if (banding.status === "TAK_SEBANDING") out.unknown.push(`dua periode TIDAK SEBANDING — ${banding.detail}`);
+  else if (tKini === null) out.unknown.push(`respons harga periode kini tidak terukur (${banding.kini.unknown.join("; ") || "-"})`);
+  else if (tKini > 0 && tSblm === null) out.unknown.push(`respons harga periode pembanding tidak terukur (${banding.sblm.unknown.join("; ") || "tidak ada baseline"})`);
   else if (tKini > 0 && out.rasioTekan !== null && out.rasioTekan > AMBANG_ABSORPSI.membaikMaks) {
-    out.alasan.push(`respons harga belum membaik: ${tKini.toFixed(2)} vs ${tSblm!.toFixed(2)} poin-% per 1 % kedalaman dijual (rasio ${out.rasioTekan.toFixed(2)} > ${AMBANG_ABSORPSI.membaikMaks})`);
+    inti(`respons harga belum membaik: ${tKini.toFixed(2)} vs ${tSblm!.toFixed(2)} poin-% per 1 % kedalaman dijual pada depth as-of awal periode (rasio ${out.rasioTekan.toFixed(2)} > ${AMBANG_ABSORPSI.membaikMaks})`);
   } else if (tKini > 0 && out.rasioTekan === null) out.unknown.push("baseline respons harga tidak positif — perbandingan antarperiode tidak sahih");
 
   out.status = out.unknown.length ? "unknown" : "terukur";
@@ -223,6 +262,42 @@ export async function bukaPosisiAB(t: TokenRow, h: HasilAbsorpsi | null, b: Bukt
   return pos.id;
 }
 
+/**
+ * SHADOW LEDGER — "memenuhi definisi beku" untuk absorpsi = seluruh syarat KONDISI PASAR (drawdown, rentang,
+ * volume, likuiditas, holder, KOL) lulus. Gerbang inti (tekanan jual & respons harga) boleh gagal atau UNKNOWN:
+ * justru itu yang sedang diukur. Dicatat SEBELUM dan TANPA memandang apakah kartunya jadi dikirim.
+ */
+export function pasarLulusAbsorpsi(h: HasilAbsorpsi): boolean {
+  return h.alasan.filter((a) => !h.gerbangInti.includes(a)).length === 0;
+}
+
+function rekamObservasiAb(t: TokenRow, h: HasilAbsorpsi, now: number, kartu: boolean, posisi: boolean): void {
+  const cfg = getConfig().absorpsi;
+  const entry = t.price_usd ?? null;
+  const hilang: Array<"harga" | "tape" | "depth" | "holder"> = [];
+  if (!(entry !== null && entry > 0)) hilang.push("harga");
+  if (h.kini === null || h.sblm === null) hilang.push("tape");
+  if (h.kini?.depthAwal == null || h.sblm?.depthAwal == null) hilang.push("depth");
+  if (h.holder0 === null || h.holder1 === null) hilang.push("holder");
+  // Gerbang TERUKUR: kondisi pasar selalu terukur; tiga gerbang inti hanya terukur bila tidak ada UNKNOWN.
+  const intiTerukur = h.unknown.length === 0;
+  const observedMax = 1 + (intiTerukur ? 3 : 0);
+  const observedScore = (pasarLulusAbsorpsi(h) ? 1 : 0) + (intiTerukur ? Math.max(0, 3 - h.gerbangInti.length) : 0);
+  catatObservasi({
+    varian: "AB", aturan: "ABSORPSI", nilaiAmbang: NILAI_AMBANG_ABSORPSI, pada: now,
+    chain: t.chain, ca: t.address, tokenId: t.id, symbol: t.symbol ?? null,
+    status: h.ok ? "lulus" : h.status === "unknown" ? "observasi" : "ditolak",
+    missingRequired: h.unknown, hilang, alasan: [...h.alasan, ...h.unknown].join("; ") || "seluruh gerbang lulus",
+    observedScore, observedMax, coverage: h.kini?.cakupanUsd ?? null,
+    entryHarga: entry, entrySumber: "token_snapshots (harga terakhir)",
+    quotePada: h.snapPada, pemicuPada: now, alertDilihatPada: null,
+    horizonJam: HORIZON_BEKU.AB,
+    invalidasiHarga: entry !== null && entry > 0 ? entry * (1 - cfg.ab.slPct / 100) : null,
+    tp1Harga: null, tp2Harga: null, kartuDikirim: kartu, posisiDibuka: posisi,
+    catatan: h.banding ? `depth as-of (${h.banding.status}): ${h.banding.detail}` : "arus USD tidak terbaca",
+  });
+}
+
 /** Job 5 mnt: periksa token ber-alert KOL 24 jam (+ posisi terbuka), kirim kartu bila absorpsi terpenuhi. */
 export async function absorpsiTick(): Promise<void> {
   const cfg = getConfig().absorpsi;
@@ -236,6 +311,9 @@ export async function absorpsiTick(): Promise<void> {
     const h = nilaiAbsorpsi(id, now);
     if (h.alasan[0]?.startsWith("snapshot")) continue;
     nDinilai++;
+    // SHADOW LEDGER lebih dulu: kandidat dicatat walau kartunya nanti tidak dikirim (kuota/jeda/saklar).
+    const tokLedger = getTokenById(id);
+    if (tokLedger && pasarLulusAbsorpsi(h)) rekamObservasiAb(tokLedger, h, now, false, false);
     // UNKNOWN ≠ ABSORPSI. Tanpa arus USD + respons harga terukur kita TIDAK PERNAH menyebutnya absorpsi dan
     // TIDAK PERNAH membuka posisi. Keputusan direktur 17 Sep: kartu KANDIDAT berlabel eksplisit tetap boleh
     // dikirim untuk trading manual pemilik — hanya bila seluruh syarat LAIN yang terukur lulus, tekanan jual
@@ -259,6 +337,7 @@ export async function absorpsiTick(): Promise<void> {
         `Hitungan tx 1 jam: jual ${s1} vs beli ${b1} (HITUNGAN, bukan nominal — seribu beli kecil bisa menyerap satu jual besar tanpa terlihat di sini).\n` +
         `Tidak ada posisi paper/live dibuka dari kartu ini.\n\`${t.address}\`\nhttps://gmgn.ai/${gmgnPath(t.chain)}/token/${t.address}`;
       notify(teksK); notifySinyal(teksK);
+      rekamObservasiAb(t, h, now, true, false);          // kartu = SUBSET ledger, ditandai di baris yang sama
       continue;
     }
     if (!h.ok) continue;
@@ -290,6 +369,7 @@ export async function absorpsiTick(): Promise<void> {
       `Pelengkap (BUKAN gerbang): hitungan tx 1 jam jual ${h.sells1h ?? "?"} vs beli ${h.buys1h ?? "?"}\n` +
       `KOL 3 jam terakhir: ${kolTeks}\n${teksAkum}\n\`${t.address}\`\nhttps://gmgn.ai/${gmgnPath(t.chain)}/token/${t.address}`;
     notify(teks); notifySinyal(teks);
+    rekamObservasiAb(t, h, now, true, posAb !== null);
   }
   if (nDinilai) logger.info(`absorpsi: ${nDinilai} token dinilai, ${nOk} memenuhi, ${nUnknown} UNKNOWN (arus USD/respons harga tidak terukur — bukan absorpsi), ${nKandidat} kartu KANDIDAT berlabel`);
 }
