@@ -102,6 +102,20 @@ function aman<T>(fn: () => T[], nama: string): T[] {
   }
 }
 
+/**
+ * Cache statement per (DB, SQL). `faktaToken` dipanggil ±400 kali per tick dengan 4 query masing-masing;
+ * tanpa cache itu 1.600 kali `prepare()` (parse + rencana query) per tick — di produksi 2.147 ms, padahal
+ * eksekusi tiap query-nya sendiri 0 ms. WeakMap supaya DB uji in-memory tetap bisa dikumpulkan sampah.
+ */
+const cacheStmt = new WeakMap<Database.Database, Map<string, Database.Statement>>();
+function siapkan(db: Database.Database, sql: string): Database.Statement {
+  let m = cacheStmt.get(db);
+  if (!m) { m = new Map(); cacheStmt.set(db, m); }
+  let s = m.get(sql);
+  if (!s) { s = db.prepare(sql); m.set(sql, s); }
+  return s;
+}
+
 /** kv dibaca dari DB yang DIBERIKAN (bukan getDb()) supaya seluruh perhitungan bisa diuji in-memory. */
 function kvJson<T>(db: Database.Database, key: string, fallback: T): T {
   try {
@@ -125,7 +139,7 @@ export function kumpulkanMentah(db: Database.Database, kini: number): Map<string
 
   // 1) trending DexScreener / Gecko (tabel dex_trending, job dex-trending 15 mnt)
   const tren = aman<{ chain: string; ca: string; symbol: string | null; nama: string | null; bersih: number; sumber: string }>(
-    () => db.prepare(
+    () => siapkan(db,
       `SELECT chain, ca, MAX(symbol) symbol, MAX(nama) nama, MAX(bersih) bersih, GROUP_CONCAT(DISTINCT sumber) sumber
          FROM dex_trending WHERE ts > ? AND ts <= ? GROUP BY chain, lower(ca)`,
     ).all(sejak, kini) as never,
@@ -147,7 +161,7 @@ export function kumpulkanMentah(db: Database.Database, kini: number): Map<string
     for (const l of st?.lolos ?? []) kuat.add(String(l.handle).toLowerCase());
   }
   const alerts = aman<{ chain: string | null; ca: string; symbol: string | null; nama: string | null; handle: string; pada: number }>(
-    () => db.prepare(
+    () => siapkan(db,
       `SELECT chain, ca, symbol, nama, handle, pada FROM kol_alert
         WHERE arah = 'beli' AND ca IS NOT NULL AND pada > ? AND pada <= ?`,
     ).all(sejak, kini) as never,
@@ -166,9 +180,9 @@ export function kumpulkanMentah(db: Database.Database, kini: number): Map<string
   }
 
   // 3) posting grup alpha (caller_post; chain kosong → dicari di tabel tokens)
-  const qChain = db.prepare("SELECT chain FROM tokens WHERE lower(address) = ? ORDER BY id LIMIT 1");
+  const qChain = siapkan(db, "SELECT chain FROM tokens WHERE lower(address) = ? ORDER BY id LIMIT 1");
   const post = aman<{ chain: string | null; ca: string; caller: string }>(
-    () => db.prepare("SELECT chain, ca, caller FROM caller_post WHERE pada > ? AND pada <= ?").all(sejak, kini) as never,
+    () => siapkan(db, "SELECT chain, ca, caller FROM caller_post WHERE pada > ? AND pada <= ?").all(sejak, kini) as never,
     "caller_post",
   );
   for (const p of post) {
@@ -181,21 +195,29 @@ export function kumpulkanMentah(db: Database.Database, kini: number): Map<string
     ambil(chain, p.ca).alpha.add(String(p.caller ?? "?").toLowerCase());
   }
 
-  // 4a) beli wallet papan pemenang (wallet_emas) di tape Solana/Robinhood
-  for (const w of aman<{ chain: string; ca: string; wallet: string }>(
-    () => db.prepare(
-      `SELECT t.chain chain, t.token_address ca, t.wallet wallet FROM wb_tape t
-         JOIN wallet_emas w ON w.chain = t.chain AND lower(w.wallet) = lower(t.wallet)
-        WHERE t.side = 'BUY' AND t.token_address IS NOT NULL AND t.ts_ms > ? AND t.ts_ms <= ?`,
-    ).all(sejak, kini) as never, "wb_tape",
-  )) ambil(w.chain, w.ca).wallet.push(`emas ${w.wallet.slice(0, 6)}`);
-  for (const w of aman<{ ca: string; wallet: string }>(
-    () => db.prepare(
-      `SELECT t.token ca, t.wallet wallet FROM rh_tape t
-         JOIN wallet_emas w ON w.chain = 'robinhood' AND lower(w.wallet) = lower(t.wallet)
-        WHERE lower(t.side) = 'buy' AND t.token IS NOT NULL AND t.ts_ms > ? AND t.ts_ms <= ?`,
-    ).all(sejak, kini) as never, "rh_tape",
-  )) ambil("robinhood", w.ca).wallet.push(`emas ${w.wallet.slice(0, 6)}`);
+  // 4a) beli wallet papan pemenang (wallet_emas) di tape Solana/Robinhood.
+  //     SATU SEEK PER WALLET, bukan join: dengan join, perencana SQLite memilih wb_tape sebagai tabel luar
+  //     ("SCAN t") dan memindai seluruh tape tiap tick — 3.078 ms di produksi. wallet_emas hanya +-20 baris
+  //     per chain, jadi 40 seek lewat indeks ekspresi (migrasi 063) jauh lebih murah dan lebih pasti.
+  for (const w of aman<{ chain: string; wallet: string }>(
+    () => siapkan(db, "SELECT chain, wallet FROM wallet_emas").all() as never, "wallet_emas",
+  )) {
+    const dompet = String(w.wallet ?? "").toLowerCase();
+    if (!dompet) continue;
+    for (const r of aman<{ ca: string }>(
+      () => siapkan(db,
+        `SELECT token_address ca FROM wb_tape
+          WHERE chain = ? AND lower(wallet) = ? AND ts_ms > ? AND ts_ms <= ? AND side = 'BUY' AND token_address IS NOT NULL`,
+      ).all(w.chain, dompet, sejak, kini) as never, "wb_tape",
+    )) ambil(w.chain, r.ca).wallet.push(`emas ${dompet.slice(0, 6)}`);
+    if (w.chain !== "robinhood") continue;
+    for (const r of aman<{ ca: string }>(
+      () => siapkan(db,
+        `SELECT token ca FROM rh_tape
+          WHERE lower(wallet) = ? AND ts_ms > ? AND ts_ms <= ? AND lower(side) = 'buy' AND token IS NOT NULL`,
+      ).all(dompet, sejak, kini) as never, "rh_tape",
+    )) ambil("robinhood", r.ca).wallet.push(`emas ${dompet.slice(0, 6)}`);
+  }
 
   // 4b) alert dari trader inti / trader lolos mesin edge = "wallet terbukti membeli"
   for (const a of alerts) {
@@ -208,7 +230,7 @@ export function kumpulkanMentah(db: Database.Database, kini: number): Map<string
   const kelas = kvJson<{ pada: number; peta: Record<string, { kelas: string }> } | null>(db, "arc_kelas_wallet", null);
   if (kelas?.peta && Object.keys(kelas.peta).length) {
     for (const r of aman<{ wallet: string; detail_json: string | null }>(
-      () => db.prepare("SELECT wallet, detail_json FROM arc_trader WHERE pada > ? AND pada <= ?").all(sejak, kini) as never,
+      () => siapkan(db, "SELECT wallet, detail_json FROM arc_trader WHERE pada > ? AND pada <= ?").all(sejak, kini) as never,
       "arc_trader",
     )) {
       const k = kelas.peta[r.wallet.toLowerCase()];
@@ -240,14 +262,14 @@ export function faktaToken(db: Database.Database, chain: string, ca: string, kin
     vol1h: null, beli1h: null, jual1h: null, skorRug: null, honeypot: null, pajak: null, feePoolPct: null,
   };
   const tok = aman<{ id: number; symbol: string | null; name: string | null; pca: number | null }>(
-    () => db.prepare("SELECT id, symbol, name, pair_created_at pca FROM tokens WHERE chain = ? AND lower(address) = ? LIMIT 1").all(chain, ca.toLowerCase()) as never,
+    () => siapkan(db, "SELECT id, symbol, name, pair_created_at pca FROM tokens WHERE chain = ? AND lower(address) = ? LIMIT 1").all(chain, ca.toLowerCase()) as never,
     "tokens",
   )[0];
   if (tok) {
     f.tokenId = tok.id; f.symbol = tok.symbol; f.nama = tok.name;
     if (tok.pca && tok.pca > 0) f.umurJam = (kini - tok.pca) / 3600e3;
     const s = aman<{ ts: number; p: number; mc: number | null; liq: number | null; v1: number | null; b1: number | null; s1: number | null }>(
-      () => db.prepare(
+      () => siapkan(db,
         `SELECT ts, price_usd p, mcap_usd mc, liquidity_usd liq, vol1h_usd v1, buys1h b1, sells1h s1
            FROM token_snapshots WHERE token_id = ? AND ts <= ? AND price_usd > 0 ORDER BY ts DESC LIMIT 1`,
       ).all(tok.id, kini) as never, "token_snapshots",
@@ -256,14 +278,14 @@ export function faktaToken(db: Database.Database, chain: string, ca: string, kin
       f.harga = s.p; f.mcap = s.mc; f.liq = s.liq; f.vol1h = s.v1; f.beli1h = s.b1; f.jual1h = s.s1;
     }
     const r = aman<{ skor: number }>(
-      () => db.prepare("SELECT skor FROM skor_rug WHERE token_id = ? AND pada <= ? ORDER BY pada DESC LIMIT 1").all(tok.id, kini) as never,
+      () => siapkan(db, "SELECT skor FROM skor_rug WHERE token_id = ? AND pada <= ? ORDER BY pada DESC LIMIT 1").all(tok.id, kini) as never,
       "skor_rug",
     )[0];
     if (r) f.skorRug = r.skor;
   }
   // cadangan: baris dex_trending terakhir (punya angka & bendera keamanan pada saat snapshot)
   const dt = aman<{ ts: number; symbol: string | null; nama: string | null; mcap: number | null; liq: number | null; v1: number | null; umur: number | null; hp: number | null; pajak: number | null; skor: number | null }>(
-    () => db.prepare(
+    () => siapkan(db,
       `SELECT ts, symbol, nama, mcap_usd mcap, liq_usd liq, vol1h_usd v1, umur_menit umur,
               honeypot hp, pajak_maks_pct pajak, skor_rug skor
          FROM dex_trending WHERE chain = ? AND lower(ca) = ? AND ts <= ? ORDER BY ts DESC LIMIT 1`,
@@ -280,7 +302,7 @@ export function faktaToken(db: Database.Database, chain: string, ca: string, kin
   }
   if (chain === "arc") {
     const p = aman<{ fee: number | null }>(
-      () => db.prepare("SELECT fee_ppm fee FROM arc_pool WHERE lower(token) = ? AND fee_ppm IS NOT NULL ORDER BY pada_catat DESC LIMIT 1").all(ca.toLowerCase()) as never,
+      () => siapkan(db, "SELECT fee_ppm fee FROM arc_pool WHERE lower(token) = ? AND fee_ppm IS NOT NULL ORDER BY pada_catat DESC LIMIT 1").all(ca.toLowerCase()) as never,
       "arc_pool",
     )[0];
     if (p?.fee != null) f.feePoolPct = p.fee / 10_000;
