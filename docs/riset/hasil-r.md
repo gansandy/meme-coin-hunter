@@ -12,7 +12,8 @@ KINI 2026-09-16 17:42 UTC, dataset ekspor 15 hari, fee nyata per chain + slippag
 DAN tiap jual, modal **$40 dan $8**, aturan lolos `evaluasi()` lib-bt **tanpa diubah**, posisi ber-alasan
 pengukuran (`data putus`/`akhir data`) **dibuang dari semua angka utama** (jebakan riset O).
 Mesin exit `simR` diadu dengan `simulasiLengkap()` lib-bt: **n 274, 0 selisih, beda maksimum 0,00000000**.
-**560 baris** = 6 keluarga × 5 strategi masuk × 5 exit × 2 modal.
+**560 baris** = 6 keluarga × 5 strategi masuk × 5 exit × 2 modal, **ditambah bagian F** (§6): rancangan
+Eksperimen 3 partner Astra dijalankan apa adanya dengan exit dibekukan dan 200 seed kontrol.
 
 ## Putusan singkat
 
@@ -35,6 +36,14 @@ Mesin exit `simR` diadu dengan `simulasiLengkap()` lib-bt: **n 274, 0 selisih, b
 >    **5,6 %** (EDGE-SOL). Untuk AP tidak bisa dinilai sama sekali (bar pra-sinyal median 10 < 16 yang dibutuhkan).
 > 5. **Resolusi data tidak sanggup menjawab bucket 10/30 dtk.** Hanya **8–11 %** sinyal punya pengamatan harga di
 >    10 dtk pertama. Solana **tidak punya** harga per-trade sama sekali di dataset ini.
+> 6. **Rancangan Astra (§6, dijalankan apa adanya) memberi hasil POSITIF dan harus dilaporkan jujur:** dengan
+>    pemicu "beli KOL pertama/token/hari", referensi = harga transaksi KOL, entry ≤ referensi, exit beku
+>    `SL25 / TP+100 jual 100 % / hard exit 60 mnt`, dan **seluruh no-fill di denominator**, aturan retest memberi
+>    **+0,77 / +1,68 / +1,09 / +2,39 per pemicu** (KOL-SOL / KOL-RH / INTI-SOL / INTI-RH) dan mengalahkan ketiga
+>    kontrol paired — **0 dari 200 seed** tunggu-acak mengalahkannya (p = 0,005), positif di kedua paruh.
+>    **Namun varian (d) "aturan sama, masuk satu pengamatan kemudian" membalik keempatnya menjadi
+>    −724 / −922 / −467 / −632.** Kesimpulan gabungannya: syarat harganya **memang** membawa informasi, tetapi
+>    informasi itu **tidak bertahan 60 detik**, dan data 60 dtk tidak bisa memberi tahu apakah ia bertahan 5 detik.
 
 ## 0. Batas resolusi — bucket mana yang benar-benar terukur
 
@@ -209,32 +218,121 @@ Dengan data 60 dtk **tidak mungkin dibedakan** apakah itu sumbu nyata yang bisa 
 basi/rusak dari umpan (catatan memori "penjaga harga: umpan DexScreener rusak"). Uji `+jeda` menjawab secara
 praktis: geser satu pengamatan → **untungnya hilang seluruhnya**.
 
-## 6. Keputusan yang disarankan
+## 6. Rancangan Astra (Eksperimen 3) — dijalankan apa adanya
 
-1. **Jangan pasang varian RT sekarang.** Syarat direktur ("bila ada keluarga lolos") **tidak terpenuhi**: tiap
-   baris retest yang LOLOS berubah tanda begitu masuk digeser satu pengamatan, kalah oleh acak-dalam-jendela
-   (AP, EDGE-SOL), atau lahir dari subset sinyal yang bias. Ini juga sejalan dengan aturan user 12 Sep
-   ("jangan tambah saringan/kartu baru dulu").
+Atas permintaan direktur, aturan review partner Astra (`astra/jawaban/20260917-1500-arah-strategi.md`
+§Eksperimen 3) dijalankan **persis seperti ditulis**, sebagai eksperimen terpisah (bagian F `bt-r.ts`):
+
+* **Pemicu** = beli KOL **pertama per token per hari (UTC)**; ia hanya *mengaktifkan* jendela pengamatan 120 dtk.
+* **Referensi** = harga transaksi KOL yang tercatat di alert (`kol_alert.harga`). Karena itu **AP tidak ikut**:
+  `caller_post` tidak menyimpan harga, jadi tidak ada referensi yang sah (0 pemicu).
+* **Entry** = quote/snapshot **pertama yang benar-benar ada** dengan harga **≤ referensi** (tol 0 %). Tidak ada
+  limit-fill/interpolasi. Tidak tersentuh = **tidak trade**.
+* **Denominator = SELURUH pemicu**, termasuk seluruh no-fill. Yang dilaporkan: **net per pemicu** dan
+  **net per dolar tersedia** (= net ÷ (modal × jumlah pemicu)); win rate subset fill hanya sebagai catatan.
+* **Exit dibekukan**: **SL 25 % / TP +100 % jual 100 % / hard exit 60 mnt**. `simR` **berhenti** begitu TP
+  menghabiskan posisi; cacat lib-bt ("TP 100 % masih ditagih biaya tetap ketiga") **dihindari** dan dibuktikan:
+  cek analitis mencetak `net 34.688278 vs harapan 34.688278 → COCOK (tidak ada biaya tetap ketiga)`.
+  `lib-bt.ts` **tidak disentuh** (agen lain sedang memperbaikinya).
+* **Tiga kontrol paired** pada himpunan pemicu yang sama, biaya/horizon-sejak-fill/tanggal sama:
+  (a) masuk segera sesudah pemicu (quote pertama di jendela, tanpa syarat harga), (b) tunggu **acak 0–120 dtk**
+  dengan **200 seed**, (c) tidak trade. Pemilihan kontrol **tidak melihat harga**, jadi tidak bisa memilih token
+  yang kelak retest; sinyal yang tidak retest **tidak dihapus** — mereka masuk denominator sebagai net 0.
+
+Modal $40 (angka $8 di `hasil-r.json`):
+
+| keluarga | pemicu (token) | tanpa quote di jendela | varian | fill | net total | **per pemicu** | **per $ tersedia** | menang (fill) |
+|---|---|---|---|---|---|---|---|---|
+| KOL-SOL | 667 (423) | 321 | **retest ≤ referensi** | 168 (25,2 %) | **+515** | **+0,77** | **+1,9 %** | 38,7 % |
+| | | | *(d) + jeda 1 pengamatan* | 168 | **−724** | **−1,09** | **−2,7 %** | 22,0 % |
+| | | | (a) masuk segera | 343 (51,4 %) | −457 | −0,68 | −1,7 % | 30,9 % |
+| | | | (b) acak 200 seed | ±343 | −1.105 (p5 −1.324 … p95 −862) | −1,66 | −4,1 % | — |
+| | | | (c) tidak trade | 0 | 0 | 0 | 0 | — |
+| KOL-RH | 1.034 (604) | 432 | **retest ≤ referensi** | 327 (31,6 %) | **+1.736** | **+1,68** | **+4,2 %** | 45,3 % |
+| | | | *(d) + jeda* | 324 | **−922** | **−0,89** | **−2,2 %** | 25,0 % |
+| | | | (a) masuk segera | 597 (57,7 %) | −334 | −0,32 | −0,8 % | 34,3 % |
+| | | | (b) acak 200 seed | ±597 | −1.564 (p5 −1.945 … p95 −1.165) | −1,51 | −3,8 % | — |
+| INTI-SOL | 388 (284) | 188 | **retest ≤ referensi** | 83 (21,4 %) | **+424** | **+1,09** | **+2,7 %** | 42,2 % |
+| | | | *(d) + jeda* | 84 | **−467** | **−1,20** | **−3,0 %** | 21,4 % |
+| | | | (a) masuk segera | 198 (51,0 %) | −124 | −0,32 | −0,8 % | 33,3 % |
+| | | | (b) acak 200 seed | ±198 | −607 (p5 −804 … p95 −395) | −1,56 | −3,9 % | — |
+| INTI-RH | 760 (468) | 329 | **retest ≤ referensi** | 218 (28,7 %) | **+1.817** | **+2,39** | **+6,0 %** | 53,2 % |
+| | | | *(d) + jeda* | 214 | **−632** | **−0,83** | **−2,1 %** | 27,1 % |
+| | | | (a) masuk segera | 426 (56,1 %) | +78 | +0,10 | +0,3 % | 38,5 % |
+| | | | (b) acak 200 seed | ±426 | −1.056 (p5 −1.386 … p95 −718) | −1,39 | −3,5 % | — |
+| EDGE-SOL | **14** (10) | 5 | retest ≤ referensi | 6 (42,9 %) | +80 | +5,71 | +14,3 % | 66,7 % |
+| | | | *(d) + jeda* | 6 | +34 | +2,42 | +6,1 % | 50,0 % |
+| | | | (a) masuk segera | 9 (64,3 %) | **+141** | **+10,09** | **+25,2 %** | 66,7 % |
+| | | | (b) acak 200 seed | ±9 | +103 (p5 +75 … p95 +137) | +7,37 | +18,4 % | — |
+
+**Uji seed (satu arah, 200 seed):** jumlah seed kontrol-(b) yang **mengalahkan** aturan retest —
+KOL-SOL **0/200**, KOL-RH **0/200**, INTI-SOL **0/200**, INTI-RH **0/200** (p = 0,005 di keempatnya);
+**EDGE-SOL 173/200 (p = 0,87)** → di EDGE-SOL aturan retest **kalah** oleh tunggu-acak.
+
+Pecah-waktu untuk varian retest (paruh 1 / paruh 2, $40): KOL-SOL +139 (n 53) / +376 (n 115);
+KOL-RH +1.282 (n 132) / +453 (n 195); INTI-SOL +95 (n 25) / +329 (n 58); INTI-RH +1.336 (n 88) / +481 (n 130) —
+positif di kedua paruh. Top-3 posisi menyumbang 6,0 % (KOL-RH) sampai 24,6 % (INTI-SOL) net; posisi yang
+ditutup alasan pengukuran hanya 12–34 per keluarga (hard exit 60 mnt memang menutup hampir semuanya tepat waktu).
+
+### Bagaimana membaca ini bersama §1–§5
+
+Dengan aturan Astra yang dibekukan, **aturan retest menang meyakinkan atas ketiga kontrol pada empat keluarga
+KOL** — per pemicu, per dolar tersedia, di kedua paruh, dan pada p = 0,005 terhadap 200 seed. Itu hasil yang
+jujur dan harus dilaporkan apa adanya.
+
+**Tetapi baris (d) membatalkan bacaan "pasang sekarang".** Aturan yang sama, satu-satunya perbedaan adalah
+masuk di pengamatan **berikutnya** (≈ 60 dtk pada data ini), berubah dari +515/+1.736/+424/+1.817 menjadi
+**−724/−922/−467/−632** — membalik tanda di keempat keluarga. Ini konsisten dengan §5: harga masuk retest
+median **sama saja** dengan masuk langsung (0,99–1,00×), seluruh untung berasal dari ekor p10 0,58–0,80×, dan
+di titik-titik itu pengamatan berikutnya melompat balik (p90 1,27–1,71×, p99 2,5–6,0×).
+
+Jadi kedua pernyataan ini benar sekaligus, dan tidak saling meniadakan:
+
+* **syarat harga ≤ referensi memang membawa informasi** — ia mengalahkan "masuk segera" dan 200 seed tunggu-acak;
+* **nilai informasi itu hidup di dalam satu pengamatan** — ia tidak bertahan 60 detik, dan **data 60 dtk tidak
+  bisa memberi tahu kita** apakah di live (pantauan 5 dtk) ia bertahan 5 dtk atau lenyap seketika.
+
+**Batas snapshot 60 dtk, apa adanya:** dari 667/1.034/388/760 pemicu, yang **sama sekali tidak punya satu quote
+pun** di jendela 120 dtk adalah **321/432/188/329** (48 %/42 %/48 %/43 %). Pemicu-pemicu itu masuk denominator
+sebagai "tidak trade" — di live, dengan pantauan 5 dtk, sebagian besar dari mereka **akan** punya quote dan
+karenanya **akan** menghasilkan trade yang tidak terwakili di tabel ini sama sekali. Fill rate 21–32 % di atas
+karenanya **bukan** ramalan fill rate live; ia hanya fill rate di bawah keterbatasan pengamatan kita.
+
+## 7. Keputusan yang disarankan
+
+1. **Jangan pasang varian RT sebagai aturan live sekarang.** Syarat direktur ("bila ada keluarga lolos")
+   **tidak terpenuhi dalam arti yang tahan uji**: tiap baris retest yang LOLOS (§4) maupun setiap hasil positif
+   rancangan Astra (§6) berubah tanda begitu masuk digeser satu pengamatan; sebagian kalah oleh
+   acak-dalam-jendela (AP, EDGE-SOL); sebagian lahir dari subset sinyal yang bias. Ini juga sejalan dengan
+   aturan user 12 Sep ("jangan tambah saringan/kartu baru dulu").
 2. **Jangan longgarkan anti-kejar 1,3× menjadi 1,03–1,05× atas dasar riset ini.** Versi murni-skip dari aturan
    itu adalah kolom `langsungSub`, dan ia **tetap rugi** di lima dari enam keluarga (KOL-SOL −2.963,
    KOL-RH −20.238, INTI-SOL −573, INTI-RH −11.782); hanya AP yang positif, dan AP sudah positif tanpa aturan itu.
-3. **Yang dibutuhkan sebelum pertanyaan ini bisa dijawab: data 5 dtk.** Pola yang ditanyakan user hidup di
+3. **Rancangan Astra (§6) menaikkan prioritas perekam 5 dtk, bukan menurunkannya.** Ia menunjukkan syarat
+   "harga ≤ harga transaksi KOL" membawa informasi nyata (0/200 seed mengalahkannya di empat keluarga), tetapi
+   informasi itu tidak bertahan satu pengamatan. Itu persis pertanyaan yang hanya bisa dijawab dengan data 5 dtk.
+   Bila direktur tetap ingin memasangnya lebih dulu, syarat minimum: **paper saja**, dan **wajib** memakai
+   konfirmasi dua pembacaan berturut-turut (butir 4 rancangan RT di bawah) — tanpa itu yang dibeli adalah
+   cekungan satu titik.
+4. **Yang dibutuhkan sebelum pertanyaan ini bisa dijawab: data 5 dtk.** Pola yang ditanyakan user hidup di
    rentang 5–120 dtk; dataset kita hanya punya 60 dtk dan **nol** harga per-trade Solana. Usul: perekam harga
    pool per 5 dtk selama 120 dtk sesudah tiap alert KOL (pengukur saja, tanpa posisi), ≥ 7 hari, baru riset R
    diulang. Tanpa itu setiap angka retest akan terus tercampur artefak satu titik.
-4. **Satu hal yang aman dipakai sekarang:** AP `SL50 TP+300 jual 100 % ts6j` entry **langsung** tetap kandidat
+5. **Satu hal yang aman dipakai sekarang:** AP `SL50 TP+300 jual 100 % ts6j` entry **langsung** tetap kandidat
    terkuat (+1.359, n 93, 128 token, acak-sesudah −444) — persis kesimpulan riset O, tidak diubah riset R.
 
-### Rancangan varian paper RT (DIBLOKIR — hanya untuk dibaca bila §6.3 sudah terpenuhi)
+### Rancangan varian paper RT (PAPER SAJA; jangan ke live sebelum §7.4 terpenuhi)
 
-1. Pemicu: alert beli KOL (chain Solana/RH) yang lolos gerbang F4 biasa; catat P0 = harga alert, T0 = waktu alert.
+1. Pemicu: beli KOL **pertama per token per hari** (Solana/RH) yang lolos gerbang F4 biasa; catat
+   referensi P0 = harga transaksi KOL di alert, T0 = waktu alert.
 2. Jangan buka posisi. Masukkan token ke antrean tunggu berumur 120 dtk.
 3. Pantau harga pool/DexScreener **tiap 5 dtk** (bukan snapshot 60 dtk) selama antrean hidup.
-4. Syarat masuk: harga ≤ P0 × 1,03 **dan** harga bertahan ≤ P0 × 1,03 pada **dua** pembacaan berturut-turut
-   (≥ 5 dtk) — syarat kedua inilah yang membuang cekungan satu titik yang mematikan riset ini.
+4. Syarat masuk: harga **≤ P0** (tol 0 %, seperti §6) **dan** bertahan ≤ P0 pada **dua** pembacaan
+   berturut-turut (≥ 5 dtk) — syarat kedua inilah yang membuang cekungan satu titik yang mematikan riset ini.
 5. Tolak bila harga di bawah P0 × 0,80 (itu bukan retest, itu rug/dump).
 6. Skip permanen bila 120 dtk lewat tanpa syarat (4) terpenuhi.
-7. Exit: ikut exit keluarga induknya, tanpa perubahan.
+7. Exit: exit beku Astra `SL25 / TP+100 jual 100 % / hard exit 60 mnt` (§6), supaya hasil paper langsung bisa
+   dibandingkan dengan tabel §6.
 8. Modal paper $40, maks 1 posisi per token, jangan jalan bersama F4 di token yang sama.
 9. Wajib dicatat per posisi: P0, harga pemicu, harga pembacaan kedua, dan selisih keduanya.
 10. Sukses = ≥ 30 posisi, tanpa-terbaik > 0 di kedua paruh, dan **unggul terhadap varian kembar tanpa tunggu**
@@ -255,3 +353,6 @@ praktis: geser satu pengamatan → **untungnya hilang seluruhnya**.
 - Dampak harga (price impact) diabaikan; pada $40 di pool tipis angka $40 optimistis, $8 lebih dekat kenyataan.
 - `caller_post` (sumber AP) hanya 6,28 hari; EDGE-SOL 58 posisi dari 10 token unik (lihat hasil-o §4).
 - `simR` tidak mensimulasikan kegagalan eksekusi, honeypot saat jual, atau antrean RPC.
+- **Bagian F (§6):** 42–48 % pemicu tidak punya satu quote pun di jendela 120 dtk dan masuk denominator sebagai
+  "tidak trade"; di live (pantauan 5 dtk) sebagian besar akan punya quote, jadi fill rate 21–32 % **bukan**
+  ramalan fill rate live. AP tidak ikut bagian F karena `caller_post` tidak menyimpan harga referensi.

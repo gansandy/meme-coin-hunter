@@ -657,6 +657,125 @@ for (const r of banding) {
   console.log(`  ${String(r.keluarga).padEnd(9)} ${String(r.exit).padEnd(7)} | langsung ${sel("langsung")} | langsungSub ${sel("langsungSub")} | retest103/120 ${sel("retest103-120")} | +jeda ${sel("retest103-120d")} | retest105/300 ${sel("retest105-300")}`);
 }
 
+// ═══════════════════════════════════ BAGIAN F — rancangan Astra (Eksperimen 3) ═══════════════════════════════════
+// Aturan yang diminta partner Astra, dipakai APA ADANYA (astra/jawaban/20260917-1500-arah-strategi.md §Eksperimen 3):
+//   • PEMICU = beli KOL PERTAMA per token per hari (UTC). Ia hanya MENGAKTIFKAN jendela pengamatan 120 dtk.
+//   • REFERENSI = harga transaksi KOL yang tercatat di alert (`kol_alert.harga`) — bukan snapshot, bukan interpolasi.
+//   • ENTRY = quote/snapshot PERTAMA yang BENAR-BENAR ADA di jendela dengan harga ≤ referensi. Tidak ada limit-fill.
+//     Tidak tersentuh = TIDAK TRADE.
+//   • SELURUH no-fill masuk DENOMINATOR: yang dilaporkan adalah untung per PEMICU dan per DOLAR TERSEDIA,
+//     bukan win rate subset yang terisi.
+//   • EXIT DIBEKUKAN: SL 25 % / TP +100 % jual 100 % / hard exit 60 mnt. Simulator berhenti saat TP menghabiskan
+//     posisi (cacat lib-bt "TP 100 % masih ditagih fee tambahan" dihindari — lihat cek di bawah).
+//   • TIGA KONTROL PAIRED per pemicu, pada HIMPUNAN PEMICU YANG SAMA, biaya/horizon/tanggal sama:
+//     (a) masuk segera sesudah pemicu (quote pertama di jendela, tanpa syarat harga), (b) waktu tunggu ACAK
+//     0–120 dtk (200 seed), (c) tidak trade (nol).
+//   • Sinyal yang tidak retest TIDAK dihapus; kontrol TIDAK dipilih dari token yang diketahui kelak retest.
+const EXIT_BEKU: ExitR = { kode: "beku", nama: "SL25 / TP+100 jual 100 % / hard exit 60 mnt (dibekukan Astra)", sl: 25, tp: [{ naik: 100, porsi: 1 }], trailTp: null, impasTP: false, tsJam: 1, tsLibMnt: null };
+// Cek cacat fee: pada TP jual 100 %, simR harus menagih tepat DUA biaya tetap (beli + jual) dan berhenti.
+const cekFeeTp = (() => {
+  const fee = FEE_DEFAULT.solana!, modal = 40;
+  const j: Jalur = { ts: Float64Array.from([0, 60e3, 120e3, 180e3]), p: Float64Array.from([1, 1, 3, 3]), det: Uint8Array.from([0, 0, 0, 0]) };
+  const t = simR(j, 0, 3, EXIT_BEKU, modal, fee);
+  const hMasuk = 1 * (1 + fee.slip), qty = (modal - modal * fee.pct - fee.tetap) / hMasuk;
+  const harap = qty * (hMasuk * 2) * (1 - fee.slip) * (1 - fee.pct) - fee.tetap - modal;
+  return { alasan: t.alasan, net: +t.net.toFixed(6), harapan: +harap.toFixed(6), cocok: Math.abs(t.net - harap) < 1e-9 };
+})();
+console.log(`\ncek fee TP-100 %: simR berhenti dengan alasan "${cekFeeTp.alasan}", net ${cekFeeTp.net} vs harapan analitis ${cekFeeTp.harapan} → ${cekFeeTp.cocok ? "COCOK (tidak ada biaya tetap ketiga)" : "TIDAK COCOK"}`);
+
+interface HasilAstra {
+  keluarga: string; modal: number; nPemicu: number; nTokenPemicu: number; nTanpaPengamatan: number;
+  varian: string; nFill: number; pctFill: number; nUkur: number;
+  total: number; perPemicu: number; perDolarTersediaPct: number; perFill: number;
+  menangPctFill: number; medianFill: number; ddTotal: number; alasan: Record<string, number>;
+  paruh1: number; paruh2: number; nP1: number; nP2: number; top3PctNet: number;
+}
+function pemicuHarian(kel: Keluarga): Sinyal[] {
+  const pertama = new Map<string, Sinyal>();
+  for (const s of kel.sinyal) {
+    if (!s.p0Alert || !(s.p0Alert > 0)) continue;                       // referensi WAJIB = harga transaksi KOL
+    const k = `${s.tokenId}|${Math.floor(s.t0 / 86400e3)}`;
+    const a = pertama.get(k);
+    if (!a || s.t0 < a.t0) pertama.set(k, s);
+  }
+  return [...pertama.values()].sort((a, b) => a.t0 - b.t0);
+}
+/** Satu varian pada himpunan pemicu yang sama. pilih() memilih indeks pengamatan di jendela, atau −1 = tidak trade. */
+function jalankanAstra(kel: Keluarga, pem: Sinyal[], modal: number, nama: string, pilih: (j: Jalur, iA: number, iB: number, p0: number) => number, tengah = 0): HasilAstra {
+  const trades: Trade[] = []; let nFill = 0, nTanpa = 0, nUkur = 0;
+  for (const s of pem) {
+    const j = jalur(s.tokenId);
+    const iA = j.ts.length ? idxSesudah(j.ts, s.t0 + 1) : -1;
+    const iB = j.ts.length ? idxSebelum(j.ts, s.t0 + 120e3) : -1;
+    if (iA < 0 || iB < iA) { nTanpa++; continue; }                      // tidak ada quote sama sekali → tidak trade
+    const i0 = pilih(j, iA, iB, s.p0Alert!);
+    if (i0 < 0) continue;                                              // syarat harga tidak tersentuh → tidak trade
+    const iEnd = idxSebelum(j.ts, j.ts[i0]! + 2 * 3600e3);
+    if (iEnd - i0 < 1) { nTanpa++; continue; }
+    const t = simR(j, i0, iEnd, EXIT_BEKU, modal, FEE_DEFAULT[s.chain] ?? FEE_DEFAULT.solana!);
+    if (ALASAN_UKUR.has(t.alasan)) nUkur++;
+    trades.push(t); nFill++;
+  }
+  const total = trades.reduce((a, b) => a + b.net, 0);
+  const net = trades.map((t) => t.net).sort((a, b) => a - b);
+  let ek = 0, pk = 0, dd = 0; for (const t of [...trades].sort((a, b) => a.pada - b.pada)) { ek += t.net; pk = Math.max(pk, ek); dd = Math.min(dd, ek - pk); }
+  const alasan: Record<string, number> = {}; for (const t of trades) alasan[t.alasan] = (alasan[t.alasan] ?? 0) + 1;
+  return {
+    keluarga: kel.kode, modal, nPemicu: pem.length, nTokenPemicu: new Set(pem.map((s) => s.tokenId)).size, nTanpaPengamatan: nTanpa,
+    varian: nama, nFill, pctFill: +((nFill / Math.max(1, pem.length)) * 100).toFixed(1), nUkur,
+    total: +total.toFixed(2), perPemicu: +(total / Math.max(1, pem.length)).toFixed(3),
+    perDolarTersediaPct: +((total / Math.max(1, pem.length * modal)) * 100).toFixed(3),
+    perFill: +(total / Math.max(1, nFill)).toFixed(3),
+    menangPctFill: nFill ? +((trades.filter((t) => t.net > 0).length / nFill) * 100).toFixed(1) : 0,
+    medianFill: net.length ? +net[Math.floor(net.length / 2)]!.toFixed(3) : 0, ddTotal: +dd.toFixed(2), alasan,
+    paruh1: +trades.filter((t) => t.pada < tengah).reduce((a, b) => a + b.net, 0).toFixed(2),
+    paruh2: +trades.filter((t) => t.pada >= tengah).reduce((a, b) => a + b.net, 0).toFixed(2),
+    nP1: trades.filter((t) => t.pada < tengah).length, nP2: trades.filter((t) => t.pada >= tengah).length,
+    top3PctNet: total > 0 ? +((net.slice(-3).reduce((a, b) => a + b, 0) / total) * 100).toFixed(1) : 0,
+  };
+}
+console.log(`\n═══ BAGIAN F — RANCANGAN ASTRA: pemicu = beli KOL pertama/token/hari, referensi = harga alert, exit BEKU ${EXIT_BEKU.nama} ═══`);
+console.log(`    denominator = SELURUH pemicu (no-fill ikut dihitung); 200 seed untuk kontrol tunggu-acak`);
+const astra: HasilAstra[] = [];
+const astraAcak: Array<Record<string, unknown>> = [];
+let seedA = 4242;
+const rndA = () => { seedA = (seedA * 1103515245 + 12345) & 0x7fffffff; return seedA / 0x7fffffff; };
+for (const kel of KELUARGA) {
+  if (pilih && !pilih.has(kel.kode)) continue;
+  const pem = pemicuHarian(kel);
+  if (pem.length < 12) { console.log(`  ${kel.kode.padEnd(9)} — hanya ${pem.length} pemicu ber-harga-alert, dilewati`); continue; }
+  const tgh = pem[Math.floor(pem.length / 2)]!.t0;
+  for (const modal of MODALS) {
+    const retest = jalankanAstra(kel, pem, modal, "retest ≤ referensi (≤120 dtk)", (j, iA, iB, p0) => { for (let i = iA; i <= iB; i++) if (j.p[i]! <= p0) return i; return -1; }, tgh);
+    // TAMBAHAN di luar daftar Astra, wajib dibaca bersamanya: aturan yang SAMA, tetapi masuk di pengamatan
+    // BERIKUTNYA (jeda eksekusi ≈ 60 dtk pada data ini). Lihat §5 — pemicu retest adalah cekungan satu titik.
+    const jedaVar = jalankanAstra(kel, pem, modal, "d: retest + jeda 1 pengamatan", (j, iA, iB, p0) => { for (let i = iA; i <= iB; i++) if (j.p[i]! <= p0) return i + 1 < j.ts.length ? i + 1 : -1; return -1; }, tgh);
+    const segera = jalankanAstra(kel, pem, modal, "kontrol a: masuk segera", (_j, iA) => iA, tgh);
+    const takTrade: HasilAstra = { ...retest, varian: "kontrol c: tidak trade", nFill: 0, pctFill: 0, nUkur: 0, total: 0, perPemicu: 0, perDolarTersediaPct: 0, perFill: 0, menangPctFill: 0, medianFill: 0, ddTotal: 0, alasan: {} };
+    // kontrol b: 200 seed tunggu acak 0–120 dtk; pemilihan TIDAK melihat harga, jadi tidak bisa memilih token yang kelak retest
+    const tot: number[] = [], fil: number[] = [];
+    for (let u = 0; u < 200; u++) { const r = jalankanAstra(kel, pem, modal, "acak", (j, iA, iB) => iA + Math.floor(rndA() * (iB - iA + 1))); tot.push(r.total); fil.push(r.nFill); }
+    const st = tot.slice().sort((a, b) => a - b);
+    const rataAcak = tot.reduce((a, b) => a + b, 0) / tot.length;
+    const lebihBaik = tot.filter((v) => v >= retest.total).length;
+    const acakRingkas = {
+      keluarga: kel.kode, modal, nSeed: 200, nPemicu: pem.length, nFillRata: Math.round(fil.reduce((a, b) => a + b, 0) / fil.length),
+      rata: +rataAcak.toFixed(2), median: +st[100]!.toFixed(2), p5: +st[10]!.toFixed(2), p95: +st[190]!.toFixed(2), min: +st[0]!.toFixed(2), maks: +st[199]!.toFixed(2),
+      perPemicuRata: +(rataAcak / pem.length).toFixed(3),
+      nSeedMengalahkanRetest: lebihBaik, pNilaiSatuArah: +((lebihBaik + 1) / 201).toFixed(4),
+    };
+    astraAcak.push(acakRingkas);
+    astra.push(retest, jedaVar, segera, takTrade);
+    console.log(`  ${kel.kode.padEnd(9)} $${modal} | pemicu ${pem.length} (${retest.nTokenPemicu} token, ${retest.nTanpaPengamatan} tanpa quote di jendela)`);
+    console.log(`      retest ≤ referensi : fill ${retest.nFill} (${retest.pctFill} %) total ${f1(retest.total)} | per PEMICU ${f1(retest.perPemicu)} | per $ tersedia ${f1(retest.perDolarTersediaPct)} % | per fill ${f1(retest.perFill)} menang ${retest.menangPctFill} %`);
+    console.log(`                          paruh ${f1(retest.paruh1)} (n ${retest.nP1}) / ${f1(retest.paruh2)} (n ${retest.nP2}) | top3 ${retest.top3PctNet} % net | ditutup alasan pengukuran ${retest.nUkur}`);
+    console.log(`      d: + jeda 1 titik : fill ${jedaVar.nFill} (${jedaVar.pctFill} %) total ${f1(jedaVar.total)} | per PEMICU ${f1(jedaVar.perPemicu)} | per $ tersedia ${f1(jedaVar.perDolarTersediaPct)} % | per fill ${f1(jedaVar.perFill)} menang ${jedaVar.menangPctFill} %`);
+    console.log(`      a: masuk segera   : fill ${segera.nFill} (${segera.pctFill} %) total ${f1(segera.total)} | per PEMICU ${f1(segera.perPemicu)} | per $ tersedia ${f1(segera.perDolarTersediaPct)} % | per fill ${f1(segera.perFill)} menang ${segera.menangPctFill} %`);
+    console.log(`      b: tunggu acak 200 seed: rata ${f1(acakRingkas.rata)} (p5 ${f1(acakRingkas.p5)} … p95 ${f1(acakRingkas.p95)}) per PEMICU ${f1(acakRingkas.perPemicuRata)} | seed yang MENGALAHKAN retest ${lebihBaik}/200 (p ${acakRingkas.pNilaiSatuArah})`);
+    console.log(`      c: tidak trade    : total 0,0 | per PEMICU 0,0`);
+  }
+}
+
 const lolos = semuaBaris.filter((b) => b.lolos && b.buangUkur);
 console.log(`\n═══ ${semuaBaris.length} baris, ${lolos.length} LOLOS (angka utama = pengukuran dibuang) ═══`);
 for (const b of lolos) console.log(`  ✅ ${b.keluarga} ${b.strategi} $${b.modal} ${b.exit} | n ${b.n} (${b.nToken} tok) menang ${b.menangPct}% total ${f1(b.total)} tanpaTerbaik ${f1(b.tanpaTerbaik)} paruh ${f1(b.paruh1)}/${f1(b.paruh2)} skip ${b.pctSkip}%`);
@@ -673,7 +792,8 @@ if (TULIS) {
       "posisi ber-alasan 'data putus'/'akhir data' dibuang dari angka utama (buangUkur=true); baris buangUkur=false disimpan sebagai pembanding",
       "masuk di titik retest mengandaikan pantauan 5 dtk di live; dari data 60 dtk kita hanya melihat titik yang kebetulan tercatat",
     ],
-    cekMesin, gridExit: GRID_R, keluarga: ringkasKeluarga,
+    cekMesin, cekFeeTp, gridExit: GRID_R, exitBekuAstra: EXIT_BEKU, keluarga: ringkasKeluarga,
+    f_astra: astra, f_astraKontrolAcak: astraAcak,
     a_retrace: ringkasRetrace, b_support: ringkasSupport, c_lanjut: ringkasLanjut, e_pantulanSatuTitik: ringkasPantulan,
     d_banding: banding, kontrolAcak: ringkasKontrol, lolos, baris: semuaBaris,
   };
