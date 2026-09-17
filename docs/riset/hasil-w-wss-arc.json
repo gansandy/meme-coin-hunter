@@ -1,0 +1,301 @@
+{
+ "dijalankan": "2026-09-17T15:25+07:00",
+ "catatan": "uji kelayakan hanya-baca; tidak ada tx dikirim",
+ "wss": [
+  {
+   "label": "arcio",
+   "url": "wss://rpc.mainnet.arc.io",
+   "err": null,
+   "closeInfo": null,
+   "tsMentah": "0x6aaba3f5",
+   "head": {
+    "n": 715,
+    "p50": -544,
+    "p95": -88,
+    "min": -1069,
+    "maks": 182,
+    "deltaP50": 508,
+    "deltaP95": 803,
+    "blokPertama": 21298981,
+    "blokTerakhir": 21299695
+   },
+   "log": {
+    "n": 538,
+    "init": 198,
+    "modliq": 340,
+    "latTsP50": -463,
+    "latTsP95": -101,
+    "latHeadP50": 0,
+    "latHeadP95": 8,
+    "latHeadN": 538,
+    "latHeadMin": -25,
+    "latHeadMaks": 46
+   },
+   "contohLog": [
+    {
+     "blok": 21299100,
+     "topic": "0xdd466e67",
+     "recv": 1789633584317,
+     "tx": "0x88c860155149448753f0f82515a3b0a3952db478247eb946c304e19ae60f3354",
+     "pool": "0xafa3f77ca73cbacadc73b99b2e4f13a616b046f7401064d3474e5d3ff344a90f"
+    },
+    {
+     "blok": 21299100,
+     "topic": "0xf208f491",
+     "recv": 1789633584318,
+     "tx": "0x88c860155149448753f0f82515a3b0a3952db478247eb946c304e19ae60f3354",
+     "pool": "0xafa3f77ca73cbacadc73b99b2e4f13a616b046f7401064d3474e5d3ff344a90f"
+    },
+    {
+     "blok": 21299101,
+     "topic": "0xf208f491",
+     "recv": 1789633584855,
+     "tx": "0x11e438de2f09e6be2262f69af928ad55e67c167f65927794374d032750bb290c",
+     "pool": "0xd4dda59a2eabd6ab93fff6cc7112e00cc2ec558a353923884e1942edb80e85ef"
+    },
+    {
+     "blok": 21299105,
+     "topic": "0xdd466e67",
+     "recv": 1789633586842,
+     "tx": "0xa2bc9892a01dac769fe85d9baf833de3c5679b8f309b1be5e9ede5debbf37eab",
+     "pool": "0x4f8868db458f2ee24af1b36c79bcfc217d2f96b8db1632b2fa1c3746934b4874"
+    },
+    {
+     "blok": 21299105,
+     "topic": "0xf208f491",
+     "recv": 1789633586842,
+     "tx": "0xa2bc9892a01dac769fe85d9baf833de3c5679b8f309b1be5e9ede5debbf37eab",
+     "pool": "0x4f8868db458f2ee24af1b36c79bcfc217d2f96b8db1632b2fa1c3746934b4874"
+    }
+   ]
+  },
+  {
+   "label": "drpc",
+   "url": "wss://arc.drpc.org",
+   "err": null,
+   "closeInfo": "1006 ",
+   "tsMentah": "0x6aaba3f4",
+   "head": {
+    "n": 545,
+    "p50": -217,
+    "p95": 242,
+    "min": -1054,
+    "maks": 619,
+    "deltaP50": 512,
+    "deltaP95": 663,
+    "blokPertama": 21298980,
+    "blokTerakhir": 21299524
+   },
+   "log": {
+    "n": 381,
+    "init": 137,
+    "modliq": 244,
+    "latTsP50": -164,
+    "latTsP95": 277,
+    "latHeadP50": 0,
+    "latHeadP95": 17,
+    "latHeadN": 381,
+    "latHeadMin": -32,
+    "latHeadMaks": 67
+   },
+   "contohLog": [
+    {
+     "blok": 21299099,
+     "topic": "0xdd466e67",
+     "recv": 1789633583909,
+     "tx": "0xe6fac2f9e1b043538a03e95d53552f3c86194032b091ec87fb410dd95fd7707c",
+     "pool": "0xc99c141d17573566aefa34625da353f4a394eb3718b06d06f2fc8f4d501fc22a"
+    },
+    {
+     "blok": 21299099,
+     "topic": "0xf208f491",
+     "recv": 1789633583909,
+     "tx": "0xe6fac2f9e1b043538a03e95d53552f3c86194032b091ec87fb410dd95fd7707c",
+     "pool": "0xc99c141d17573566aefa34625da353f4a394eb3718b06d06f2fc8f4d501fc22a"
+    },
+    {
+     "blok": 21299100,
+     "topic": "0xdd466e67",
+     "recv": 1789633584409,
+     "tx": "0x88c860155149448753f0f82515a3b0a3952db478247eb946c304e19ae60f3354",
+     "pool": "0xafa3f77ca73cbacadc73b99b2e4f13a616b046f7401064d3474e5d3ff344a90f"
+    },
+    {
+     "blok": 21299100,
+     "topic": "0xf208f491",
+     "recv": 1789633584409,
+     "tx": "0x88c860155149448753f0f82515a3b0a3952db478247eb946c304e19ae60f3354",
+     "pool": "0xafa3f77ca73cbacadc73b99b2e4f13a616b046f7401064d3474e5d3ff344a90f"
+    },
+    {
+     "blok": 21299101,
+     "topic": "0xf208f491",
+     "recv": 1789633584955,
+     "tx": "0x11e438de2f09e6be2262f69af928ad55e67c167f65927794374d032750bb290c",
+     "pool": "0xd4dda59a2eabd6ab93fff6cc7112e00cc2ec558a353923884e1942edb80e85ef"
+    }
+   ]
+  }
+ ],
+ "wssCekCepat": [
+  {
+   "url": "wss://rpc.mainnet.arc.io",
+   "ok": true
+  },
+  {
+   "url": "wss://rpc.mainnet.arc.io/ws",
+   "ok": true
+  },
+  {
+   "url": "wss://arc.drpc.org",
+   "ok": true
+  },
+  {
+   "url": "wss://ws.arc.drpc.org",
+   "ok": false,
+   "err": "non-101"
+  },
+  {
+   "url": "wss://rpc.quicknode.mainnet.arc.io",
+   "ok": true
+  },
+  {
+   "url": "wss://rpc.blockdaemon.mainnet.arc.io/websocket",
+   "ok": true
+  },
+  {
+   "url": "wss://rpc.drpc.mainnet.arc.io",
+   "ok": true
+  }
+ ],
+ "poll1dtk": {
+  "label": "poll-drpc-1s",
+  "rpc": "https://arc.drpc.org",
+  "nReq": 795,
+  "nErr": 0,
+  "n429": 69,
+  "errContoh": null,
+  "rttP50": 52,
+  "rttP95": 295,
+  "nLog": 521,
+  "nBlokTerlihat": 590,
+  "nBlokAwal": 21298980,
+  "latP50": 179,
+  "latP95": 1938,
+  "latN": 469,
+  "latMin": -802,
+  "latMaks": 4963
+ },
+ "jendela": [
+  {
+   "sel": "semua pool USDC (punya lik+swap)",
+   "n": 3397,
+   "nJendela": 3394,
+   "p10": 0,
+   "p25": 0,
+   "p50": 0,
+   "p75": 35.5,
+   "p90": 291.5,
+   "maks": 3584,
+   "samaBlok": 50.76605774896877,
+   "sisa1": 47.1714790807307,
+   "sisa2": 39.18680023571007,
+   "sisa3": 36.56452563347083,
+   "sisa5": 35.20919269298763,
+   "sisa10": 30.02357100766058,
+   "sisa30": 26.281673541543903,
+   "sisa60": 19.711255156157925
+  },
+  {
+   "sel": "tanpa hook",
+   "n": 876,
+   "nJendela": 874,
+   "p10": 8,
+   "p25": 8.5,
+   "p50": 62.5,
+   "p75": 102.5,
+   "p90": 685.5,
+   "maks": 3484,
+   "samaBlok": 0.8009153318077803,
+   "sisa1": 93.47826086956522,
+   "sisa2": 92.33409610983982,
+   "sisa3": 92.10526315789474,
+   "sisa5": 91.18993135011442,
+   "sisa10": 73.45537757437071,
+   "sisa30": 65.78947368421052,
+   "sisa60": 50.68649885583524
+  },
+  {
+   "sel": "tanpa hook + $5-20k",
+   "n": 147,
+   "nJendela": 147,
+   "p10": 8,
+   "p25": 8.5,
+   "p50": 8.5,
+   "p75": 8.5,
+   "p90": 8.5,
+   "maks": 9,
+   "samaBlok": 0,
+   "sisa1": 100,
+   "sisa2": 100,
+   "sisa3": 100,
+   "sisa5": 99.31972789115646,
+   "sisa10": 0,
+   "sisa30": 0,
+   "sisa60": 0
+  },
+  {
+   "sel": "tanpa hook + $5-20k + dua sisi",
+   "n": 147,
+   "nJendela": 147,
+   "p10": 8,
+   "p25": 8.5,
+   "p50": 8.5,
+   "p75": 8.5,
+   "p90": 8.5,
+   "maks": 9,
+   "samaBlok": 0,
+   "sisa1": 100,
+   "sisa2": 100,
+   "sisa3": 100,
+   "sisa5": 99.31972789115646,
+   "sisa10": 0,
+   "sisa30": 0,
+   "sisa60": 0
+  },
+  {
+   "sel": "dua sisi (semua)",
+   "n": 831,
+   "nJendela": 829,
+   "p10": 8,
+   "p25": 8.5,
+   "p50": 62.5,
+   "p75": 102.5,
+   "p90": 669.5,
+   "maks": 3484,
+   "samaBlok": 0.3618817852834741,
+   "sisa1": 93.84800965018094,
+   "sisa2": 93.60675512665863,
+   "sisa3": 93.24487334137515,
+   "sisa5": 92.15922798552472,
+   "sisa10": 73.70325693606755,
+   "sisa30": 66.82750301568154,
+   "sisa60": 51.86972255729795
+  }
+ ],
+ "histSelInti": {
+  "likKeSwapBlok": {
+   "10": 1,
+   "16": 29,
+   "17": 115,
+   "18": 2
+  },
+  "initKeLik": {
+   "0": 147
+  }
+ },
+ "initSatuBlokDenganLik": {
+  "selInti": "147/147",
+  "semua": "3366/3397"
+ }
+}
