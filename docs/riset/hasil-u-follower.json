@@ -1,0 +1,1220 @@
+{
+ "dibuat": "2026-09-17T08:17:09.138Z",
+ "rancangan": "docs/riset/RANCANGAN-FOLLOWER.md",
+ "simulator": "src2/alat/lib-sim-u.ts",
+ "parameterBeku": {
+  "EXIT": {
+   "sl": 30,
+   "tp": 60,
+   "porsi": 1,
+   "hardMenit": 60
+  },
+  "JEDA_MS": 45000,
+  "TTL_DTK": 120,
+  "MODALS": [
+   40,
+   8
+  ],
+  "BOT_TX_PER_JAM": 25,
+  "DEDUP_MS": 120000,
+  "MIN_SINYAL_SKOR": 5,
+  "MIN_TOKEN_UNTUNG": 2,
+  "MIN_HARI_AKTIF": 3,
+  "TOP_N": 20,
+  "BURN_IN_HARI": 2,
+  "SEEDS": 200
+ },
+ "fee": {
+  "solana": {
+   "pct": 0.0225,
+   "tetap": 0.207,
+   "slip": 0.015
+  },
+  "robinhood": {
+   "pct": 0.02,
+   "tetap": 0.27,
+   "slip": 0.015
+  },
+  "bsc": {
+   "pct": 0.02,
+   "tetap": 0.033,
+   "slip": 0.015
+  }
+ },
+ "lantaiBiaya": {
+  "solana": {
+   "$40": {
+    "breakEvenPct": 8.979113803680626,
+    "netTp": 18.823760807881783,
+    "netSl": -14.38104214655172,
+    "winImpasPct": 43.31012644853406
+   },
+   "$8": {
+    "breakEvenPct": 13.642727705475398,
+    "netTp": 3.347808886699511,
+    "netSl": -3.151771112068965,
+    "winImpasPct": 48.49191967275046
+   }
+  },
+  "robinhood": {
+   "$40": {
+    "breakEvenPct": 8.76795468037589,
+    "netTp": 18.968035862068973,
+    "netSl": -14.353359310344832,
+    "winImpasPct": 43.07550520041767
+   },
+   "$8": {
+    "breakEvenPct": 14.87178406422817,
+    "netTp": 3.2489296551724163,
+    "netSl": -3.2304682758620693,
+    "winImpasPct": 49.85753784914242
+   }
+  }
+ },
+ "periode": {
+  "T0": 1789016038000,
+  "T1": 1789580565000,
+  "hariSemua": [
+   "2026-09-10",
+   "2026-09-11",
+   "2026-09-12",
+   "2026-09-13",
+   "2026-09-14",
+   "2026-09-15",
+   "2026-09-16"
+  ],
+  "hariUji": [
+   "2026-09-12",
+   "2026-09-13",
+   "2026-09-14",
+   "2026-09-15",
+   "2026-09-16"
+  ]
+ },
+ "tape": {
+  "baris": 144299,
+  "walletBot": 133,
+  "sinyal": 33504
+ },
+ "keterbatasan": [
+  "tape hanya ±6,5 hari (bukan 15) → hari uji sedikit; Spearman hanya punya sedikit pasang hari",
+  "wb_tape tidak punya jumlah token → harga masuk/keluar SELALU dari token_snapshots (terdekat ≥ waktu, TTL 120 dtk)",
+  "hanya 321/3538 token wb_tape & 425/1099 token rh_tape punya snapshot → sisanya data_hilang, TETAP di penyebut",
+  "first-entry = beli pertama yang TERLIHAT di dataset 6,5 hari, bukan pertama seumur hidup wallet",
+  "saringan bot memakai seluruh periode (sifat wallet, bukan outcome) — dicatat sebagai keputusan yang tidak point-in-time",
+  "price impact diabaikan; tidak ada quote roundtrip historis di dataset"
+ ],
+ "baris": [
+  {
+   "modal": 40,
+   "chain": "solana",
+   "kelompok": "TERPILIH top20",
+   "r": {
+    "nKesempatan": 131,
+    "nTerisi": 82,
+    "fillPct": 62.595419847328245,
+    "nTanpaQuote": 18,
+    "nDataHilang": 31,
+    "nUnresolved": 8,
+    "eksposurUnresolved": 316.13751399092985,
+    "net": -297.87478764856775,
+    "netStres": -590.4027063558503,
+    "netTanpaFee": 13.238753041806532,
+    "netTanpaTerbaik": -317.58400986856776,
+    "netPerPemicu": -2.2738533408287616,
+    "netPer$Tersedia": -0.056846333520719036,
+    "menangPct": 23.170731707317074,
+    "median": -4.18716035299181,
+    "paruh1": {
+     "n": 0,
+     "net": 0,
+     "tanpaTerbaik": 0
+    },
+    "paruh2": {
+     "n": 82,
+     "net": -297.87478764856775,
+     "tanpaTerbaik": -317.58400986856776
+    },
+    "tokenUnik": 27,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-16": -297.87478764856775
+    },
+    "alasan": {
+     "TP": 9,
+     "hard stop": 49,
+     "SL": 15,
+     "unresolved (gap data)": 8,
+     "akhir data": 1
+    },
+    "bucketJeda": {
+     "45-60": 14,
+     "60-90": 45,
+     "90-165": 23
+    }
+   }
+  },
+  {
+   "modal": 40,
+   "chain": "solana",
+   "kelompok": "TERPILIH first-entry",
+   "r": {
+    "nKesempatan": 45,
+    "nTerisi": 23,
+    "fillPct": 51.111111111111114,
+    "nTanpaQuote": 4,
+    "nDataHilang": 18,
+    "nUnresolved": 2,
+    "eksposurUnresolved": 82.0826514288656,
+    "net": -119.33165694961588,
+    "netStres": -187.8311107551695,
+    "netTanpaFee": -8.382346854653779,
+    "netTanpaTerbaik": -139.0408791696159,
+    "netPerPemicu": -2.6518145988803528,
+    "netPer$Tersedia": -0.06629536497200882,
+    "menangPct": 17.391304347826086,
+    "median": -4.574429616922288,
+    "paruh1": {
+     "n": 0,
+     "net": 0,
+     "tanpaTerbaik": 0
+    },
+    "paruh2": {
+     "n": 23,
+     "net": -119.33165694961588,
+     "tanpaTerbaik": -139.0408791696159
+    },
+    "tokenUnik": 22,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-16": -119.33165694961588
+    },
+    "alasan": {
+     "TP": 3,
+     "hard stop": 11,
+     "SL": 7,
+     "unresolved (gap data)": 2
+    },
+    "bucketJeda": {
+     "45-60": 3,
+     "60-90": 17,
+     "90-165": 3
+    }
+   }
+  },
+  {
+   "modal": 40,
+   "chain": "solana",
+   "kelompok": "TERPILIH tambah posisi",
+   "r": {
+    "nKesempatan": 86,
+    "nTerisi": 59,
+    "fillPct": 68.6046511627907,
+    "nTanpaQuote": 14,
+    "nDataHilang": 13,
+    "nUnresolved": 6,
+    "eksposurUnresolved": 234.05486256206424,
+    "net": -178.5431306989517,
+    "netStres": -402.57159560068084,
+    "netTanpaFee": 21.621099896460304,
+    "netTanpaTerbaik": -198.25235291895171,
+    "netPerPemicu": -2.0760829151040894,
+    "netPer$Tersedia": -0.05190207287760224,
+    "menangPct": 25.423728813559322,
+    "median": -4.101955789296909,
+    "paruh1": {
+     "n": 0,
+     "net": 0,
+     "tanpaTerbaik": 0
+    },
+    "paruh2": {
+     "n": 59,
+     "net": -178.5431306989517,
+     "tanpaTerbaik": -198.25235291895171
+    },
+    "tokenUnik": 15,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-16": -178.5431306989517
+    },
+    "alasan": {
+     "TP": 6,
+     "hard stop": 38,
+     "SL": 8,
+     "unresolved (gap data)": 6,
+     "akhir data": 1
+    },
+    "bucketJeda": {
+     "45-60": 11,
+     "60-90": 28,
+     "90-165": 20
+    }
+   }
+  },
+  {
+   "modal": 40,
+   "chain": "solana",
+   "kelompok": "K3 semua non-bot",
+   "r": {
+    "nKesempatan": 26888,
+    "nTerisi": 10642,
+    "fillPct": 39.57899434692056,
+    "nTanpaQuote": 4395,
+    "nDataHilang": 11851,
+    "nUnresolved": 1157,
+    "eksposurUnresolved": 45150.27259516042,
+    "net": -35964.58881773222,
+    "netStres": -83515.1624852132,
+    "netTanpaFee": -361.3904131881522,
+    "netTanpaTerbaik": -36732.48161896726,
+    "netPerPemicu": -1.3375702476097968,
+    "netPer$Tersedia": -0.033439256190244925,
+    "menangPct": 21.058071791016726,
+    "median": -3.9463848447659444,
+    "paruh1": {
+     "n": 680,
+     "net": -2692.460124752495,
+     "tanpaTerbaik": -2712.169346972495
+    },
+    "paruh2": {
+     "n": 9962,
+     "net": -33272.128692979815,
+     "tanpaTerbaik": -34040.02149421485
+    },
+    "tokenUnik": 256,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-12": -201.11585591567345,
+     "2026-09-13": -339.583726850484,
+     "2026-09-14": -10988.53220673375,
+     "2026-09-15": -8577.228232315534,
+     "2026-09-16": -15858.128795917579
+    },
+    "alasan": {
+     "unresolved (gap data)": 1157,
+     "SL": 2409,
+     "hard stop": 5824,
+     "TP": 1178,
+     "akhir data": 69,
+     "tanpa jalur": 5
+    },
+    "bucketJeda": {
+     "45-60": 2532,
+     "60-90": 4745,
+     "90-165": 3365
+    }
+   }
+  },
+  {
+   "modal": 40,
+   "chain": "solana",
+   "kelompok": "K2 flow saja (token+jam sama)",
+   "r": {
+    "nKesempatan": 1109,
+    "nTerisi": 899,
+    "fillPct": 81.06402164111813,
+    "nTanpaQuote": 45,
+    "nDataHilang": 165,
+    "nUnresolved": 35,
+    "eksposurUnresolved": 1429.866806002835,
+    "net": -3042.618304411555,
+    "netStres": -4380.21035395005,
+    "netTanpaFee": 596.8366837538736,
+    "netTanpaTerbaik": -3062.327526631555,
+    "netPerPemicu": -2.743569255555956,
+    "netPer$Tersedia": -0.0685892313888989,
+    "menangPct": 30.367074527252502,
+    "median": -5.856195746205877,
+    "paruh1": {
+     "n": 0,
+     "net": 0,
+     "tanpaTerbaik": 0
+    },
+    "paruh2": {
+     "n": 899,
+     "net": -3042.618304411555,
+     "tanpaTerbaik": -3062.327526631555
+    },
+    "tokenUnik": 27,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-16": -3042.618304411555
+    },
+    "alasan": {
+     "TP": 170,
+     "SL": 308,
+     "hard stop": 383,
+     "unresolved (gap data)": 35,
+     "akhir data": 3
+    },
+    "bucketJeda": {
+     "45-60": 199,
+     "60-90": 410,
+     "90-165": 290
+    }
+   }
+  },
+  {
+   "modal": 40,
+   "chain": "robinhood",
+   "kelompok": "TERPILIH top20",
+   "r": {
+    "nKesempatan": 641,
+    "nTerisi": 210,
+    "fillPct": 32.761310452418094,
+    "nTanpaQuote": 58,
+    "nDataHilang": 373,
+    "nUnresolved": 14,
+    "eksposurUnresolved": 545.3943861904906,
+    "net": -917.1493481203224,
+    "netStres": -1458.9811247418688,
+    "netTanpaFee": -325.98744384911276,
+    "netTanpaTerbaik": -941.5479974424802,
+    "netPerPemicu": -1.430810215476322,
+    "netPer$Tersedia": -0.03577025538690805,
+    "menangPct": 24.285714285714285,
+    "median": -4.641326256871565,
+    "paruh1": {
+     "n": 80,
+     "net": -479.8182947159048,
+     "tanpaTerbaik": -499.67490111590485
+    },
+    "paruh2": {
+     "n": 130,
+     "net": -437.33105340441807,
+     "tanpaTerbaik": -461.7297027265759
+    },
+    "tokenUnik": 97,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-13": -311.51405161186955,
+     "2026-09-14": -279.28725493800243,
+     "2026-09-15": -167.51066035864744,
+     "2026-09-16": -158.8373812118032
+    },
+    "alasan": {
+     "SL": 71,
+     "hard stop": 95,
+     "TP": 29,
+     "unresolved (gap data)": 14,
+     "akhir data": 1
+    },
+    "bucketJeda": {
+     "45-60": 53,
+     "60-90": 97,
+     "90-165": 60
+    }
+   }
+  },
+  {
+   "modal": 40,
+   "chain": "robinhood",
+   "kelompok": "TERPILIH first-entry",
+   "r": {
+    "nKesempatan": 230,
+    "nTerisi": 82,
+    "fillPct": 35.65217391304348,
+    "nTanpaQuote": 9,
+    "nDataHilang": 139,
+    "nUnresolved": 3,
+    "eksposurUnresolved": 112.29873799352563,
+    "net": -412.738797480957,
+    "netStres": -519.2200449440213,
+    "netTanpaFee": -207.9911212267831,
+    "netTanpaTerbaik": -432.59540388095695,
+    "netPerPemicu": -1.7945165107867695,
+    "netPer$Tersedia": -0.044862912769669236,
+    "menangPct": 32.926829268292686,
+    "median": -14.170445535287417,
+    "paruh1": {
+     "n": 37,
+     "net": -239.95570157478758,
+     "tanpaTerbaik": -259.8123079747876
+    },
+    "paruh2": {
+     "n": 45,
+     "net": -172.78309590616925,
+     "tanpaTerbaik": -192.63970230616926
+    },
+    "tokenUnik": 71,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-13": -169.5181281393555,
+     "2026-09-14": -187.67023118366407,
+     "2026-09-15": -49.361892494074056,
+     "2026-09-16": -6.1885456638631595
+    },
+    "alasan": {
+     "SL": 44,
+     "TP": 20,
+     "hard stop": 15,
+     "unresolved (gap data)": 3
+    },
+    "bucketJeda": {
+     "45-60": 29,
+     "60-90": 37,
+     "90-165": 16
+    }
+   }
+  },
+  {
+   "modal": 40,
+   "chain": "robinhood",
+   "kelompok": "TERPILIH tambah posisi",
+   "r": {
+    "nKesempatan": 411,
+    "nTerisi": 128,
+    "fillPct": 31.143552311435524,
+    "nTanpaQuote": 49,
+    "nDataHilang": 234,
+    "nUnresolved": 11,
+    "eksposurUnresolved": 433.095648196965,
+    "net": -504.41055063936597,
+    "netStres": -939.7610797978481,
+    "netTanpaFee": -117.99632262232967,
+    "netTanpaTerbaik": -528.8091999615237,
+    "netPerPemicu": -1.2272762789278977,
+    "netPer$Tersedia": -0.030681906973197445,
+    "menangPct": 18.75,
+    "median": -3.553724178686892,
+    "paruh1": {
+     "n": 43,
+     "net": -239.86259314111723,
+     "tanpaTerbaik": -259.71919954111723
+    },
+    "paruh2": {
+     "n": 85,
+     "net": -264.5479574982488,
+     "tanpaTerbaik": -288.94660682040666
+    },
+    "tokenUnik": 53,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-13": -141.9959234725141,
+     "2026-09-14": -91.61702375433833,
+     "2026-09-15": -118.1487678645734,
+     "2026-09-16": -152.64883554794008
+    },
+    "alasan": {
+     "hard stop": 80,
+     "unresolved (gap data)": 11,
+     "SL": 27,
+     "TP": 9,
+     "akhir data": 1
+    },
+    "bucketJeda": {
+     "45-60": 24,
+     "60-90": 60,
+     "90-165": 44
+    }
+   }
+  },
+  {
+   "modal": 40,
+   "chain": "robinhood",
+   "kelompok": "K3 semua non-bot",
+   "r": {
+    "nKesempatan": 3492,
+    "nTerisi": 769,
+    "fillPct": 22.02176403207331,
+    "nTanpaQuote": 283,
+    "nDataHilang": 2440,
+    "nUnresolved": 45,
+    "eksposurUnresolved": 1757.7211300500355,
+    "net": -2397.043072358578,
+    "netStres": -4317.827186524055,
+    "netTanpaFee": -26.399419716747463,
+    "netTanpaTerbaik": -2579.480955275135,
+    "netPerPemicu": -0.6864384514199822,
+    "netPer$Tersedia": -0.017160961285499553,
+    "menangPct": 27.698309492847855,
+    "median": -4.666018268741745,
+    "paruh1": {
+     "n": 381,
+     "net": -1369.9691144869862,
+     "tanpaTerbaik": -1408.4071734550055
+    },
+    "paruh2": {
+     "n": 388,
+     "net": -1027.0739578715886,
+     "tanpaTerbaik": -1209.5118407881457
+    },
+    "tokenUnik": 224,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-12": -521.4236945699148,
+     "2026-09-13": -613.7836899791663,
+     "2026-09-14": -360.1065978141108,
+     "2026-09-15": -466.9425818916601,
+     "2026-09-16": -434.7865081037249
+    },
+    "alasan": {
+     "SL": 247,
+     "TP": 138,
+     "hard stop": 337,
+     "unresolved (gap data)": 45,
+     "akhir data": 2
+    },
+    "bucketJeda": {
+     "45-60": 197,
+     "60-90": 349,
+     "90-165": 223
+    }
+   }
+  },
+  {
+   "modal": 40,
+   "chain": "robinhood",
+   "kelompok": "K2 flow saja (token+jam sama)",
+   "r": {
+    "nKesempatan": 1719,
+    "nTerisi": 247,
+    "fillPct": 14.368819080860966,
+    "nTanpaQuote": 60,
+    "nDataHilang": 1412,
+    "nUnresolved": 16,
+    "eksposurUnresolved": 640.3447519056645,
+    "net": -975.2642797383837,
+    "netStres": -1609.110348181798,
+    "netTanpaFee": -278.21577268611895,
+    "netTanpaTerbaik": -999.6629290605415,
+    "netPerPemicu": -0.5673439672707293,
+    "netPer$Tersedia": -0.014183599181768234,
+    "menangPct": 25.506072874493928,
+    "median": -4.753110893157299,
+    "paruh1": {
+     "n": 85,
+     "net": -476.6327483322433,
+     "tanpaTerbaik": -496.4893547322433
+    },
+    "paruh2": {
+     "n": 162,
+     "net": -498.6315314061411,
+     "tanpaTerbaik": -523.030180728299
+    },
+    "tokenUnik": 97,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-13": -326.9244420826689,
+     "2026-09-14": -244.18517228806084,
+     "2026-09-15": -222.30407776323642,
+     "2026-09-16": -181.85058760441817
+    },
+    "alasan": {
+     "SL": 86,
+     "hard stop": 104,
+     "TP": 40,
+     "unresolved (gap data)": 16,
+     "akhir data": 1
+    },
+    "bucketJeda": {
+     "45-60": 61,
+     "60-90": 114,
+     "90-165": 72
+    }
+   }
+  },
+  {
+   "modal": 8,
+   "chain": "solana",
+   "kelompok": "TERPILIH top20",
+   "r": {
+    "nKesempatan": 99,
+    "nTerisi": 68,
+    "fillPct": 68.68686868686869,
+    "nTanpaQuote": 12,
+    "nDataHilang": 19,
+    "nUnresolved": 7,
+    "eksposurUnresolved": 54.74731729322578,
+    "net": -88.01383645201898,
+    "netStres": -136.97767123318673,
+    "netTanpaFee": -14.179339283025797,
+    "netTanpaTerbaik": -91.53496747201898,
+    "netPerPemicu": -0.8890286510304948,
+    "netPer$Tersedia": -0.11112858137881185,
+    "menangPct": 13.235294117647058,
+    "median": -1.3384529567399444,
+    "paruh1": {
+     "n": 0,
+     "net": 0,
+     "tanpaTerbaik": 0
+    },
+    "paruh2": {
+     "n": 68,
+     "net": -88.01383645201898,
+     "tanpaTerbaik": -91.53496747201898
+    },
+    "tokenUnik": 24,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-16": -88.01383645201898
+    },
+    "alasan": {
+     "TP": 5,
+     "hard stop": 41,
+     "SL": 14,
+     "unresolved (gap data)": 7,
+     "akhir data": 1
+    },
+    "bucketJeda": {
+     "45-60": 13,
+     "60-90": 36,
+     "90-165": 19
+    }
+   }
+  },
+  {
+   "modal": 8,
+   "chain": "solana",
+   "kelompok": "TERPILIH first-entry",
+   "r": {
+    "nKesempatan": 36,
+    "nTerisi": 18,
+    "fillPct": 50,
+    "nTanpaQuote": 4,
+    "nDataHilang": 14,
+    "nUnresolved": 2,
+    "eksposurUnresolved": 16.06703585035749,
+    "net": -30.982361757818904,
+    "netStres": -44.057630361981076,
+    "netTanpaFee": -6.806241154091487,
+    "netTanpaTerbaik": -34.503492777818906,
+    "netPerPemicu": -0.860621159939414,
+    "netPer$Tersedia": -0.10757764499242675,
+    "menangPct": 11.11111111111111,
+    "median": -1.3434979395527042,
+    "paruh1": {
+     "n": 0,
+     "net": 0,
+     "tanpaTerbaik": 0
+    },
+    "paruh2": {
+     "n": 18,
+     "net": -30.982361757818904,
+     "tanpaTerbaik": -34.503492777818906
+    },
+    "tokenUnik": 19,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-16": -30.982361757818904
+    },
+    "alasan": {
+     "TP": 2,
+     "hard stop": 7,
+     "SL": 7,
+     "unresolved (gap data)": 2
+    },
+    "bucketJeda": {
+     "45-60": 3,
+     "60-90": 12,
+     "90-165": 3
+    }
+   }
+  },
+  {
+   "modal": 8,
+   "chain": "solana",
+   "kelompok": "TERPILIH tambah posisi",
+   "r": {
+    "nKesempatan": 63,
+    "nTerisi": 50,
+    "fillPct": 79.36507936507937,
+    "nTanpaQuote": 8,
+    "nDataHilang": 5,
+    "nUnresolved": 5,
+    "eksposurUnresolved": 38.68028144286828,
+    "net": -57.031474694200085,
+    "netStres": -92.92004087120566,
+    "netTanpaFee": -7.373098128934315,
+    "netTanpaTerbaik": -60.552605714200084,
+    "netPerPemicu": -0.905261503082541,
+    "netPer$Tersedia": -0.11315768788531763,
+    "menangPct": 14,
+    "median": -1.2379784191253025,
+    "paruh1": {
+     "n": 0,
+     "net": 0,
+     "tanpaTerbaik": 0
+    },
+    "paruh2": {
+     "n": 50,
+     "net": -57.031474694200085,
+     "tanpaTerbaik": -60.552605714200084
+    },
+    "tokenUnik": 12,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-16": -57.031474694200085
+    },
+    "alasan": {
+     "TP": 3,
+     "hard stop": 34,
+     "SL": 7,
+     "unresolved (gap data)": 5,
+     "akhir data": 1
+    },
+    "bucketJeda": {
+     "45-60": 10,
+     "60-90": 24,
+     "90-165": 16
+    }
+   }
+  },
+  {
+   "modal": 8,
+   "chain": "solana",
+   "kelompok": "K3 semua non-bot",
+   "r": {
+    "nKesempatan": 26888,
+    "nTerisi": 10642,
+    "fillPct": 39.57899434692056,
+    "nTanpaQuote": 4395,
+    "nDataHilang": 11851,
+    "nUnresolved": 1157,
+    "eksposurUnresolved": 8837.812081016014,
+    "net": -10623.956675735864,
+    "netStres": -19738.989936491045,
+    "netTanpaFee": -72.27808263763556,
+    "netTanpaTerbaik": -10773.928879880628,
+    "netPerPemicu": -0.3951188885650054,
+    "netPer$Tersedia": -0.04938986107062567,
+    "menangPct": 18.36121029881601,
+    "median": -1.1092687070476215,
+    "paruh1": {
+     "n": 680,
+     "net": -756.0484336446334,
+     "tanpaTerbaik": -759.5695646646334
+    },
+    "paruh2": {
+     "n": 9962,
+     "net": -9867.908242091213,
+     "tanpaTerbaik": -10017.880446235977
+    },
+    "tokenUnik": 256,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-12": -51.154670791299765,
+     "2026-09-13": -102.84469165435254,
+     "2026-09-14": -3012.1033710401366,
+     "2026-09-15": -3151.3920667630687,
+     "2026-09-16": -4306.461875487134
+    },
+    "alasan": {
+     "unresolved (gap data)": 1157,
+     "SL": 2409,
+     "hard stop": 5824,
+     "TP": 1178,
+     "akhir data": 69,
+     "tanpa jalur": 5
+    },
+    "bucketJeda": {
+     "45-60": 2532,
+     "60-90": 4745,
+     "90-165": 3365
+    }
+   }
+  },
+  {
+   "modal": 8,
+   "chain": "solana",
+   "kelompok": "K2 flow saja (token+jam sama)",
+   "r": {
+    "nKesempatan": 946,
+    "nTerisi": 804,
+    "fillPct": 84.98942917547569,
+    "nTanpaQuote": 34,
+    "nDataHilang": 108,
+    "nUnresolved": 32,
+    "eksposurUnresolved": 258.12031023260755,
+    "net": -805.4133627940222,
+    "netStres": -1040.4661664885568,
+    "netTanpaFee": 122.78376489335872,
+    "netTanpaTerbaik": -808.9344938140222,
+    "netPerPemicu": -0.851388332763237,
+    "netPer$Tersedia": -0.10642354159540462,
+    "menangPct": 27.736318407960198,
+    "median": -1.4201605795593952,
+    "paruh1": {
+     "n": 0,
+     "net": 0,
+     "tanpaTerbaik": 0
+    },
+    "paruh2": {
+     "n": 804,
+     "net": -805.4133627940222,
+     "tanpaTerbaik": -808.9344938140222
+    },
+    "tokenUnik": 24,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-16": -805.4133627940222
+    },
+    "alasan": {
+     "TP": 149,
+     "SL": 270,
+     "hard stop": 350,
+     "unresolved (gap data)": 32,
+     "akhir data": 3
+    },
+    "bucketJeda": {
+     "45-60": 179,
+     "60-90": 366,
+     "90-165": 259
+    }
+   }
+  },
+  {
+   "modal": 8,
+   "chain": "robinhood",
+   "kelompok": "TERPILIH top20",
+   "r": {
+    "nKesempatan": 515,
+    "nTerisi": 173,
+    "fillPct": 33.592233009708735,
+    "nTanpaQuote": 48,
+    "nDataHilang": 294,
+    "nUnresolved": 10,
+    "eksposurUnresolved": 75.16463467711907,
+    "net": -218.7197071291729,
+    "netStres": -294.12078911955416,
+    "netTanpaFee": -50.9060199932909,
+    "netTanpaTerbaik": -223.02462815071758,
+    "netPerPemicu": -0.4246984604449959,
+    "netPer$Tersedia": -0.053087307555624484,
+    "menangPct": 22.54335260115607,
+    "median": -1.5312297997697222,
+    "paruh1": {
+     "n": 62,
+     "net": -114.38495973361142,
+     "tanpaTerbaik": -117.80667333361143
+    },
+    "paruh2": {
+     "n": 111,
+     "net": -104.3347473955616,
+     "tanpaTerbaik": -108.6396684171063
+    },
+    "tokenUnik": 95,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-13": -69.79319193763034,
+     "2026-09-14": -74.8028892453717,
+     "2026-09-15": -37.45615340706208,
+     "2026-09-16": -36.66747253910894
+    },
+    "alasan": {
+     "SL": 64,
+     "hard stop": 69,
+     "TP": 30,
+     "unresolved (gap data)": 10
+    },
+    "bucketJeda": {
+     "45-60": 39,
+     "60-90": 83,
+     "90-165": 51
+    }
+   }
+  },
+  {
+   "modal": 8,
+   "chain": "robinhood",
+   "kelompok": "TERPILIH first-entry",
+   "r": {
+    "nKesempatan": 225,
+    "nTerisi": 79,
+    "fillPct": 35.111111111111114,
+    "nTanpaQuote": 9,
+    "nDataHilang": 137,
+    "nUnresolved": 2,
+    "eksposurUnresolved": 14.37853892891381,
+    "net": -86.59831803895682,
+    "netStres": -100.31327458509381,
+    "netTanpaFee": -12.261902462487372,
+    "netTanpaTerbaik": -90.02003163895682,
+    "netPerPemicu": -0.38488141350647476,
+    "netPer$Tersedia": -0.048110176688309345,
+    "menangPct": 34.177215189873415,
+    "median": -3.161618854893119,
+    "paruh1": {
+     "n": 32,
+     "net": -64.5136108729182,
+     "tanpaTerbaik": -67.93532447291821
+    },
+    "paruh2": {
+     "n": 47,
+     "net": -22.084707166038584,
+     "tanpaTerbaik": -25.506420766038588
+    },
+    "tokenUnik": 71,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-13": -45.98312972968111,
+     "2026-09-14": -39.32462858428561,
+     "2026-09-15": -5.0122509808402675,
+     "2026-09-16": 3.7216912558501853
+    },
+    "alasan": {
+     "SL": 40,
+     "TP": 24,
+     "hard stop": 13,
+     "unresolved (gap data)": 2
+    },
+    "bucketJeda": {
+     "45-60": 25,
+     "60-90": 37,
+     "90-165": 17
+    }
+   }
+  },
+  {
+   "modal": 8,
+   "chain": "robinhood",
+   "kelompok": "TERPILIH tambah posisi",
+   "r": {
+    "nKesempatan": 290,
+    "nTerisi": 94,
+    "fillPct": 32.41379310344828,
+    "nTanpaQuote": 39,
+    "nDataHilang": 157,
+    "nUnresolved": 8,
+    "eksposurUnresolved": 60.786095748205256,
+    "net": -132.1213890902163,
+    "netStres": -193.8075145344603,
+    "netTanpaFee": -38.64411753080349,
+    "netTanpaTerbaik": -136.42631011176098,
+    "netPerPemicu": -0.45559099686281485,
+    "netPer$Tersedia": -0.056948874607851856,
+    "menangPct": 12.76595744680851,
+    "median": -1.3343316166870007,
+    "paruh1": {
+     "n": 30,
+     "net": -49.87134886069326,
+     "tanpaTerbaik": -53.293062460693264
+    },
+    "paruh2": {
+     "n": 64,
+     "net": -82.25004022952302,
+     "tanpaTerbaik": -86.55496125106771
+    },
+    "tokenUnik": 47,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-13": -23.810062207949244,
+     "2026-09-14": -35.47826066108607,
+     "2026-09-15": -32.44390242622182,
+     "2026-09-16": -40.38916379495913
+    },
+    "alasan": {
+     "hard stop": 56,
+     "unresolved (gap data)": 8,
+     "SL": 24,
+     "TP": 6
+    },
+    "bucketJeda": {
+     "45-60": 14,
+     "60-90": 46,
+     "90-165": 34
+    }
+   }
+  },
+  {
+   "modal": 8,
+   "chain": "robinhood",
+   "kelompok": "K3 semua non-bot",
+   "r": {
+    "nKesempatan": 3492,
+    "nTerisi": 769,
+    "fillPct": 22.02176403207331,
+    "nTanpaQuote": 283,
+    "nDataHilang": 2440,
+    "nUnresolved": 45,
+    "eksposurUnresolved": 341.7916505131973,
+    "net": -804.0342372914074,
+    "netStres": -1167.7463293600615,
+    "netTanpaFee": -5.279883943349656,
+    "netTanpaTerbaik": -839.0701369492122,
+    "netPerPemicu": -0.23025035432170887,
+    "netPer$Tersedia": -0.02878129429021361,
+    "menangPct": 23.66710013003901,
+    "median": -1.346749506662599,
+    "paruh1": {
+     "n": 381,
+     "net": -433.81734900247835,
+     "tanpaTerbaik": -440.8522554085381
+    },
+    "paruh2": {
+     "n": 388,
+     "net": -370.21688828892684,
+     "tanpaTerbaik": -405.25278794673153
+    },
+    "tokenUnik": 224,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-12": -188.83920287424206,
+     "2026-09-13": -179.9932220175258,
+     "2026-09-14": -165.38066646423846,
+     "2026-09-15": -140.45386449832674,
+     "2026-09-16": -129.36728143707154
+    },
+    "alasan": {
+     "SL": 247,
+     "TP": 138,
+     "hard stop": 337,
+     "unresolved (gap data)": 45,
+     "akhir data": 2
+    },
+    "bucketJeda": {
+     "45-60": 197,
+     "60-90": 349,
+     "90-165": 223
+    }
+   }
+  },
+  {
+   "modal": 8,
+   "chain": "robinhood",
+   "kelompok": "K2 flow saja (token+jam sama)",
+   "r": {
+    "nKesempatan": 1479,
+    "nTerisi": 207,
+    "fillPct": 13.995943204868155,
+    "nTanpaQuote": 50,
+    "nDataHilang": 1222,
+    "nUnresolved": 12,
+    "eksposurUnresolved": 94.5648769655229,
+    "net": -244.13904260617574,
+    "netStres": -338.15661543932896,
+    "netTanpaFee": -42.68139069056578,
+    "netTanpaTerbaik": -248.44396362772042,
+    "netPerPemicu": -0.16507034658970637,
+    "netPer$Tersedia": -0.020633793323713297,
+    "menangPct": 24.63768115942029,
+    "median": -1.5913995218312085,
+    "paruh1": {
+     "n": 67,
+     "net": -109.15048280399819,
+     "tanpaTerbaik": -112.57219640399819
+    },
+    "paruh2": {
+     "n": 140,
+     "net": -134.98855980217772,
+     "tanpaTerbaik": -139.2934808237224
+    },
+    "tokenUnik": 95,
+    "hariTerbesarPct": 0,
+    "perHari": {
+     "2026-09-13": -67.29585454020996,
+     "2026-09-14": -81.99136749554343,
+     "2026-09-15": -47.836480801659086,
+     "2026-09-16": -47.01533976876348
+    },
+    "alasan": {
+     "SL": 78,
+     "hard stop": 77,
+     "TP": 40,
+     "unresolved (gap data)": 12
+    },
+    "bucketJeda": {
+     "45-60": 47,
+     "60-90": 99,
+     "90-165": 61
+    }
+   }
+  }
+ ],
+ "kontrolK1": {
+  "solana|$40": {
+   "terpilihNetPer$": -0.056846333520719036,
+   "seeds": 200,
+   "pasanganLonggar": 3200,
+   "kontrolMedian": 0,
+   "kontrolP10": 0,
+   "kontrolP90": 0,
+   "liftVsK1Median": -0.056846333520719036,
+   "persentilTerpilih": 0
+  },
+  "robinhood|$40": {
+   "terpilihNetPer$": -0.03577025538690805,
+   "seeds": 200,
+   "pasanganLonggar": 12800,
+   "kontrolMedian": -0.03387576123989377,
+   "kontrolP10": -0.048757544734976725,
+   "kontrolP90": -0.022552327647073368,
+   "liftVsK1Median": -0.0018944941470142793,
+   "persentilTerpilih": 44
+  },
+  "solana|$8": {
+   "terpilihNetPer$": -0.11112858137881185,
+   "seeds": 200,
+   "pasanganLonggar": 2400,
+   "kontrolMedian": 0,
+   "kontrolP10": 0,
+   "kontrolP90": 0,
+   "liftVsK1Median": -0.11112858137881185,
+   "persentilTerpilih": 0
+  },
+  "robinhood|$8": {
+   "terpilihNetPer$": -0.053087307555624484,
+   "seeds": 200,
+   "pasanganLonggar": 12000,
+   "kontrolMedian": -0.07041843446133372,
+   "kontrolP10": -0.08735856585216915,
+   "kontrolP90": -0.05759052555343371,
+   "liftVsK1Median": 0.01733112690570924,
+   "persentilTerpilih": 97
+  }
+ },
+ "stabilitasSpearman": {
+  "$40": [
+   {
+    "dari": "2026-09-12",
+    "ke": "2026-09-13",
+    "n": 0,
+    "rho": null
+   },
+   {
+    "dari": "2026-09-13",
+    "ke": "2026-09-14",
+    "n": 15,
+    "rho": 0.9642857142857143
+   },
+   {
+    "dari": "2026-09-14",
+    "ke": "2026-09-15",
+    "n": 19,
+    "rho": 0.9631578947368421
+   },
+   {
+    "dari": "2026-09-15",
+    "ke": "2026-09-16",
+    "n": 30,
+    "rho": 0.9732977303070761
+   }
+  ],
+  "$8": [
+   {
+    "dari": "2026-09-12",
+    "ke": "2026-09-13",
+    "n": 0,
+    "rho": null
+   },
+   {
+    "dari": "2026-09-13",
+    "ke": "2026-09-14",
+    "n": 12,
+    "rho": 0.9300699300699301
+   },
+   {
+    "dari": "2026-09-14",
+    "ke": "2026-09-15",
+    "n": 16,
+    "rho": 0.95
+   },
+   {
+    "dari": "2026-09-15",
+    "ke": "2026-09-16",
+    "n": 24,
+    "rho": 0.9826086956521739
+   }
+  ]
+ }
+}
