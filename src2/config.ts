@@ -1865,6 +1865,22 @@ export const ConfigSchema = z.object({
     jendelaKerumunanMenit: z.number().int().min(1).default(15),
     simpanHari: z.number().int().min(0).default(120),
   }).default({ aktif: true, intervalMenit: 10, maksPerTick: 300, minTradeSkor: 5, ambangDumb: 45, ambangSmart: 50, jendelaKerumunanMenit: 15, simpanHari: 120 }),
+  // ROSTER KOL (17 Sep 2026, perintah pemilik: "influencer-influencer kripto yang valid kamu harus punya
+  // Twitter-nya") — tabel `kol_roster`: handle X + handle Fomo + wallet + rekam jejak call di X. Validasi memakai
+  // hasil call, BUKAN follower; di bawah `minCall` statusnya "belum dinilai", bukan "jelek". Kolom alert copyfomo
+  // dihitung terpisah dan tidak pernah dicampur ke skor call. Pengumpul & penilai murni: tidak membuka posisi,
+  // tidak mengirim kartu (kartu 📣 posting baru = modul kolCall). Lihat docs/riset/kol-roster.md.
+  kolRoster: z.object({
+    aktif: z.boolean().default(true),
+    hari: z.number().int().min(3).default(14),          // jendela call & alert yang dinilai
+    intervalJam: z.number().min(1).default(24),
+    minCall: z.number().int().min(1).default(5),        // di bawah ini: "belum dinilai"
+    minHit24: z.number().min(0).max(1).default(0.3),    // ≥30 % call mencapai ≥2× dalam 24 jam
+    maksRug7: z.number().min(0).max(1).default(0.5),    // >50 % call rug/−90 % dalam 7 hari = ditolak
+    maksFomoscan: z.number().int().min(0).max(120).default(60),  // batas halaman fomoscan per jalan (alat manual)
+    // server 1 core: satu pasangan handle×token alert ≈0,6 dtk (ukur 17 Sep 2026), jadi batas ini = batas CPU
+    maksAlertPasangan: z.number().int().min(20).max(3000).default(300),
+  }).default({ aktif: true, hari: 14, intervalJam: 24, minCall: 5, minHit24: 0.3, maksRug7: 0.5, maksFomoscan: 60, maksAlertPasangan: 300 }),
   // SEBUTAN X (17 Sep 2026, user: "coba cari 3rd party X yang free") — baca timeline handle KOL lewat RSS
   // instance Nitter (gratis, TANPA kunci; satu-satunya jalur tanpa kunci yang masih segar — sindikasi X hidup
   // tapi isinya cache berhari-hari). Riset & bukti uji: docs/riset/sumber-x-gratis.md. Pengumpul murni ke tabel
@@ -1874,7 +1890,10 @@ export const ConfigSchema = z.object({
     intervalMenit: z.number().int().min(1).default(5),
     handle: z.array(z.string()).default([]),          // kosong → ambil dari kv trader_inti, lalu daftar lolos edge_trader_*
     instance: z.array(z.string()).default(["nitter.netbub.com", "nitter.meowing.monster", "xcancel.com"]),
-    maksHandle: z.number().int().min(1).max(60).default(30),
+    // 17 Sep 2026: batas dinaikkan 60 → 200 karena roster KOL (kol_roster) memberi 87 handle sekaligus.
+    // Beban Nitter = n handle × 1 permintaan per `intervalMenit` (87 handle / 5 mnt ≈ 17 permintaan/mnt,
+    // dibagi rata ke `instance` yang hidup). Jeda `jedaDetik` tetap berlaku antar permintaan.
+    maksHandle: z.number().int().min(1).max(200).default(30),
     jedaDetik: z.number().min(1).default(2),          // jeda antar permintaan (sopan ke instance publik)
     timeoutDetik: z.number().int().min(3).default(12),
     umurMaksJam: z.number().min(1).default(24),       // tweet lebih tua dari ini tidak disimpan

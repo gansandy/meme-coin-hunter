@@ -262,6 +262,16 @@ export async function startBot(): Promise<boolean> {
       await ctx.reply(ringkasKolPlus().slice(0, 3900));
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // ROSTER KOL (17 Sep 2026, perintah pemilik "influencer-influencer kripto yang valid kamu harus punya Twitter-nya"):
+  //   /kol → daftar handle X + JENIS MAIN (horizon harian/mingguan/bulanan · tier mcap · drawdown setelah zona ·
+  //   chain) + rekam jejak call (n call, ≥2×/24 j, ≥2×/7 h, rug 7 hari, zona tersentuh) dan kolom TERPISAH alert
+  //   copyfomo. Status: valid / belum dinilai (<minCall call — kekurangan data, bukan vonis) / ditolak.
+  //   /kol <n> → batasi jumlah baris per bagian. Perintah ini hanya MEMBACA tabel kol_roster (diisi tick harian).
+  bot.command("kol", async (ctx) => {
+    const maks = Math.max(3, Math.min(40, Number(String(ctx.match ?? "").trim()) || 15));
+    try { const { ringkasKolRoster } = await import("../belajar/kolRoster.js"); await ctx.reply(ringkasKolRoster(maks).slice(0, 3900)); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // KLAN ELIT (17 Sep 2026, perintah pemilik): /klan → profil klan, konfluensi 24 jam, token yang masih dipegang
   //   ≥2 anggota (CA penuh), posisi paper KE, side wallet terdeteksi.
   //   /klan tambah <handle> | hapus <handle> → daftar handle tambahan (kv klanelit_handles_tambahan)

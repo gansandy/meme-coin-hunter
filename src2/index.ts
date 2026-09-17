@@ -249,6 +249,9 @@ async function main(): Promise<void> {
     // CALL KOL (17 Sep 2026): timeline `kolCall.handle` (lordjewawut dkk) → tabel kol_call + kartu 📣 JEWAWUT
     // berlabel SUMBER TUNGGAL. Tidak membuka posisi; rekam jejak & gap: docs/riset/rekam-jejak-jewawut.md.
     registerJob("kol-call", () => getConfig().kolCall.intervalMenit * 60_000, jobAman("./belajar/kolCall.js", "kolCallTick", () => getConfig().kolCall.aktif));
+    // ROSTER KOL (17 Sep 2026): susun ulang kol_roster dari x_sebut + kol_alert + fomo_wallet + sumber_china.
+    // Murni baca-DB (tanpa jaringan), jadi aman dijalankan di server 1 core; fomoscan hanya dipakai alat manual.
+    registerJob("kol-roster", () => getConfig().kolRoster.intervalJam * 3_600_000, jobAman("./belajar/kolRoster.js", "kolRosterTick", () => getConfig().kolRoster.aktif));
     // TAPE TRENCHES (17 Sep 2026, docs/riset/trenches-arc-bsc.md): circletrenches.com (Arc) & bsctrenches.com (BSC),
     // kembar rhtrenches — WS wss://<host>/ws + polling cadangan /api/tape → arc_tape / bsc_tape. Satu WS per chain.
     // Pasif: tidak membuka posisi, tidak menulis fomo_wallet; hanya kartu 👑 ELIT GLOBAL (maks 1/token/jam).

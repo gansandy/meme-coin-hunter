@@ -1,0 +1,315 @@
+# Roster KOL — daftar influencer kripto yang valid (dan buktinya)
+
+**Perintah pemilik (17 Sep 2026):** *"influencer-influencer kripto yang valid kamu harus punya Twitter-nya."*
+Tambahan: *"tidak selalu berminggu-minggu seperti ARGUS; di proyek harian pun ada — beda mcap beda proyek;
+banyak yang lain seperti Jewawut."*
+
+Ini hasil jalan pertama. Isinya bukan daftar orang hebat: isinya daftar **siapa yang punya akun X yang bisa kita
+baca**, dan **seberapa jauh kita sudah bisa menilai call-nya**. Jawaban jujur hari ini:
+**0 handle berstatus valid, karena belum ada satu pun yang mencapai 5 call terverifikasi — itu kekurangan DATA
+kita, bukan vonis atas orang-orangnya.**
+
+* Tabel `kol_roster` (migrasi `076_kol_roster.sql`) · Modul `src2/belajar/kolRoster.ts` · Perintah `/kol`
+* Uji sintetis: `npx tsx src2/alat/uji-kol-roster.ts` — 73 pemeriksaan
+* Parser call dipinjam dari `src2/belajar/kolCall.ts` (pelaksana lain) — **tidak ada parser kedua** di repo.
+  Kartu 📣 tetap milik `kolCall`; roster hanya menyediakan `handleValid()` dan `labelJenisMain()`.
+
+---
+
+## 1. Aturan main
+
+**Validasi = rekam jejak call, bukan follower.** `kol_fomo.followers` tersedia (unipcs 650 rb, DumbCrayonEater
+547 rb) dan **tidak dipakai sama sekali**. Yang dihitung:
+
+| ukuran | definisi |
+|---|---|
+| **n call** | posting X yang menyebut CA (atau ticker yang cocok **persis satu** token yang kita kenal) **dan** punya harga acuan di detik posting. Tanpa harga acuan → posting dibuang, bukan dihitung nol. |
+| **horizon** | median jam dari posting ke puncak: **harian** ≤24 j · **mingguan** ≤7 hari · **bulanan** >7 hari. Butuh ≥3 call yang sudah matang (≥48 jam tindak lanjut), kalau tidak → `null`. |
+| **hit di horizon sendiri** | bagian call ≥2× **diukur pada horizonnya**: KOL harian pada 24 jam, KOL mingguan/bulanan pada 7 hari. **Inilah angka yang dipakai vonis.** |
+| **tier mcap** | median mcap saat ia memposting: mikro <$100k · kecil $100k–1 jt · menengah $1–10 jt · besar >$10 jt |
+| **dd setelah zona** | median penurunan **lanjutan** sesudah zonanya tersentuh — seberapa dalam yang harus ditahan kalau kita masuk di zonanya |
+| **rug 7 h** | bagian call yang dasar 7 harinya ≤ −90 % |
+| **alert copyfomo** | **KOLOM TERPISAH.** Hit ≥1,8×/24 j dari `kol_alert`. Tidak pernah dicampur ke skor call. |
+
+**Kenapa horizon dipisah.** Menilai KOL harian dengan jendela 7 hari membuat call apa pun terlihat kena (puncak
+akhirnya lewat juga); menilai KOL mingguan dengan 24 jam membuang tesis yang memang belum jatuh tempo. ARGUS
+berminggu-minggu, tapi pemilik benar: proyek harian juga ada, dan keduanya tidak boleh diukur dengan penggaris
+yang sama. Uji H di `uji-kol-roster.ts` memaksa aturan ini: satu KOL sintetis yang 24 jam pertamanya **nol**
+tetapi puncaknya di hari ke-4 divonis **valid**, bukan ditolak.
+
+**Vonis:** `valid` butuh ≥5 call terverifikasi **dan** ≥30 % call ≥2× **di horizonnya** **dan** rug ≤50 %.
+Di bawah 5 call → **`belum`** (belum dinilai). `ditolak` hanya untuk sebab yang tidak bergantung ukuran sampel:
+handle dibuang pemilik (`uji.handleBlokir`), atau ≥5 call dengan hasil jelek.
+
+---
+
+## 2. Dari mana handle X-nya datang
+
+**986 kandidat** dari DB produksi (17 Sep 2026, 23:45 WIB), tanpa login dan tanpa X API berbayar:
+
+| sumber | jumlah | catatan |
+|---|---:|---|
+| `leaderboard` (`kol_fomo` Elit Global + `sumber_china` 985monitor) | 871 | papan publik; sebagian besar belum pernah kita baca |
+| `fomo` (`fomo_wallet` + kv `trader_inti`) | 173 | punya alamat wallet terverifikasi |
+| `x_sebut` (penulis timeline terbaca + di-mention ≥2× dalam 48 jam) | 96 | |
+| `pemilik` (disebut langsung) | 10 | lordjewawut, magersih, socratesxbt, TalonXBT, alytcihuy, Andri_Snnn, yizhuosol, minarafun, arc, minara |
+
+(jumlahnya melebihi 986 karena satu handle bisa datang dari beberapa sumber)
+
+### Temuan: handle Fomo **adalah** handle X
+
+59 halaman publik `fomoscan.sh/<handle>` ditarik (jeda 2,1 dtk, batas ≤60). 58 profil ada. Hanya **5** yang
+menautkan X secara publik (field `twitter`) — dan **kelimanya identik dengan handle Fomo-nya**:
+
+| handle Fomo | tautan X di fomoscan |
+|---|---|
+| 0xnobi | x.com/0xnobi |
+| frankdegods | x.com/frankdegods |
+| solswizzle | x.com/SolSwizzle |
+| pointfarmcap | x.com/pointfarmcap |
+| pasterniq | x.com/Pasterniq |
+
+Jadi memakai handle Fomo sebagai dugaan handle X itu **sah**, tapi tetap dugaan sampai timeline X-nya benar-benar
+terbaca. Roster memisahkan `x_terkonfirmasi` (tautan resmi fomoscan **atau** timeline sudah masuk `x_sebut`) dari
+sekadar "ada handle".
+
+**Yang belum bisa dibuktikan punya X:** dari 986 kandidat, hanya **77 timeline** pernah benar-benar terbaca,
+plus 5 tautan fomoscan → **≈904 kandidat (92 %) belum punya akun X terkonfirmasi**. Mayoritasnya nama leaderboard
+985monitor yang belum pernah kita coba baca sama sekali.
+
+---
+
+## 3. Kenapa nol handle valid: data call-nya belum ada
+
+`x_sebut` baru menyala 17 Sep 2026. Isi 14 hari terakhir:
+
+| tahap | jumlah | hilang di mana |
+|---|---:|---|
+| posting terbaca | 326 | |
+| memuat ticker/CA | 67 | 259 posting adalah obrolan biasa |
+| **cocok dengan token yang kita kenal** | **8** | **59 posting hilang di sini** — token yang mereka sebut tidak ada di tabel `tokens` |
+| punya jalur harga (terverifikasi) | 6 | 2 hilang karena tak ada snapshot harga di detik posting |
+
+Handle dengan posting ber-token terbanyak: **@lordjewawut — 24 posting, 2 cocok token kita, 1 bisa dinilai.**
+Itu bukan soal dia; itu soal semesta token kita.
+
+**Penyempitan terbesar bukan Nitter, melainkan cakupan `tokens`.** Selama KOL menyebut token yang tidak pernah
+masuk semesta kita, call-nya tidak akan pernah terverifikasi, dan **horizon maupun tier mcap juga tidak bisa
+dihitung** (keduanya butuh jalur harga). Semua kolom horizon/tier di tabel §6 karena itu masih `–`.
+
+---
+
+## 4. Kandidat berpola "narasi + zona + tahan" (seperti Jewawut)
+
+Diukur dari 324 posting × 77 handle, 14 hari. `r` = posting berangka-skala **dan** berkata rencana
+("nunggu di 3.5m - 2m"), `t` = kata tahan/hold/sabar, `n` = kata narasi/tesis/katalis. Bahasa ID = ≥30 % posting
+memuat kata Indonesia.
+
+| # | handle | bahasa | posting | ber-token | r / t / n | skor pola | status roster |
+|---|---|---|---:|---:|---|---:|---|
+| 1 | **@lordjewawut** | ID | 125 | 22 | **4 / 2 / 6** | **44** | belum (1 call terverifikasi) |
+| 2 | @eagle_0x | EN | 9 | 4 | 0 / 2 / 3 | 11 | belum (0 call) |
+| 3 | @chubbi230 | EN | 11 | 6 | 0 / 1 / 0 | 8 | belum (0 call) |
+| 4 | @FartmanSacks | EN | 16 | 3 | 0 / 2 / 0 | 7 | belum (0 call) |
+| 5 | @econoar | EN | 14 | 2 | 0 / 1 / 0 | 4 | belum (0 call) |
+| 6 | @xjz | EN | 1 | 1 | 1 / 0 / 0 | 4 | belum (0 call) |
+| 7 | @bluntz_capital | EN | 6 | 3 | 0 / 0 / 0 | 3 | belum (0 call) |
+| 8 | @magersih | **ID** | 6 | 1 | 0 / 0 / 2 | 3 | belum (0 call) |
+| 9 | @RugDalio | EN | 12 | 1 | 0 / 1 / 0 | 3 | belum (1 call terverifikasi) |
+| 10 | @0xAvast | EN | 9 | 1 | 0 / 0 / 2 | 3 | belum (0 call), alert 6 / 50 % |
+| 11 | @aki11a | EN | 2 | 1 | 0 / 0 / 2 | 3 | belum (0 call) |
+| 12 | @DegenToDisciple | EN | 9 | 1 | 0 / 0 / 1 | 2 | belum (1 call terverifikasi) |
+| 13 | @socratesxbt | ? | – | – | – | – | belum — timeline X belum terbaca |
+| 14 | @TalonXBT | ? | – | – | – | – | belum — timeline X belum terbaca |
+| 15 | @alytcihuy | ? | – | – | – | – | belum — timeline X belum terbaca |
+| 16 | @Andri_Snnn | ? | – | – | – | – | belum — timeline X belum terbaca, di-mention 2× dalam 48 j |
+
+**Kesimpulan jujur: pola Jewawut nyaris tidak ada di kohort yang sekarang kita baca.** Dari 77 handle, hanya
+**dua** berbahasa Indonesia (lordjewawut, magersih), dan hanya lordjewawut yang benar-benar menulis rencana
+berzona. Sisa kohort adalah trader satu baris ("aping $X") — itu jenis main yang berbeda, bukan jenis yang
+pemilik cari. Enam handle sebutan pemilik (socratesxbt, TalonXBT, alytcihuy, Andri_Snnn, yizhuosol, minarafun,
+minara) **belum pernah berhasil dibaca sama sekali** — mereka baru masuk daftar pantau malam ini, jadi barisnya
+masih kosong, bukan nol.
+
+### Satu handle sudah punya jawabannya: Jewawut = **bulanan**
+
+Pelaksana lain membangun arsip terpisah untuk handle yang sama (`docs/riset/rekam-jejak-jewawut.md`, tabel
+`kol_call`, 261 posting 5 Agt – 17 Sep). Angkanya menjawab persis pertanyaan horizon yang pemilik ajukan:
+**8 dari 9 zona yang ia sebut tersentuh, 0 rug/−90 % dalam 7 hari, hanya 3 dari 8 episode ≥2× dalam 7 hari
+(median puncak 7 hari 1,2×), tetapi 6 dari 8 akhirnya ≥2× setelah 19–23 hari dengan drawdown median −47 %.**
+
+Itu adalah bukti langsung bahwa **menilai Jewawut dengan jendela 7 hari akan menjatuhkannya secara keliru**
+(3/8 = 38 %, nyaris di ambang) padahal di horizonnya sendiri ia 6/8 = 75 %. Roster memakai aturan yang sama:
+begitu ≥3 call-nya matang, `horizon` akan terbaca `bulanan` dan `hitHorizon` diukur di jendela panjang, bukan
+di 24 jam. Drawdown −47 % itu juga yang akan muncul di kolom `dd_med` — angka yang menentukan apakah pemilik
+sanggup menahan posisi di zona yang ia sebut.
+
+Arsip `kol_call` dan roster ini **tidak boleh digabung skornya**: `kol_call` adalah arsip mendalam satu orang
+(termasuk posting yang tidak punya harga di DB kita, diverifikasi terpisah lewat Bitquery), roster adalah
+perbandingan lintas handle dari satu jalur data yang sama. Menggabungkannya akan membandingkan apel Bitquery
+dengan jeruk `token_snapshots`.
+
+---
+
+## 5. Kolom terpisah: alert copyfomo (hit ≥1,8× / 24 jam)
+
+Ini **bukan** nilai call; ini kualitas beli yang dilaporkan copyfomo. Contoh 329 pasangan handle×token pertama
+dari 3.817 alert beli 7 hari (dipotong batas CPU 200 dtk di server 1 core — sampel condong ke awal jendela,
+jadi indikasi, bukan papan skor final):
+
+| handle | n alert dinilai | ≥1,8× dalam 24 j |
+|---|---:|---:|
+| resellcalendar | 15 | 53 % |
+| picadura | 20 | 50 % |
+| 0xAvast | 6 | 50 % |
+| frankdegods | 21 | 43 % |
+| Binkieee | 14 | 43 % |
+| NotARandomUser | 12 | 42 % |
+| rodotfun *(dibuang pemilik — `uji.handleBlokir`)* | 15 | 33 % |
+| spicyperuvian_ | 9 | 33 % |
+| m0f0 | 10 | 30 % |
+| fullpinkyak | 7 | 29 % |
+
+Jangan salah baca: **picadura 50 %** di sini sementara audit 14 Sep memblokirnya di Robinhood (0/4 live). Angka
+alert dan hasil live kita bukan hal yang sama — sebab itulah kolomnya dipisah.
+
+---
+
+## 6. Biaya & batas yang dipasang
+
+* **fomoscan:** ≤60 halaman per jalan, jeda 2,1 dtk, tanpa login. Alat manual, bukan job.
+* **Nitter:** `xSebut.handle` di server dinaikkan **40 → 87 handle**, `maksHandle` **31 → 87**.
+  Beban: **87 permintaan per 5 menit** (≈17/mnt) dengan jeda 2 dtk, dibagi ke 3 instance → ≈6 permintaan/menit
+  per instance. Satu tick memakan ≈174 dtk dari jendela 300 dtk.
+* **CPU server (1 core):** satu pasangan handle×token alert butuh ≈0,6 dtk (ukur langsung 17 Sep).
+  14 hari penuh ≈40 menit CPU → dibatasi `maksAlertPasangan` = 300 pasangan **terbaru**, dan job harian memakai
+  `hitAlertPelan()` yang melepas event loop tiap 20 pasangan. Tanpa batas ini job roster akan membekukan bot,
+  persis seperti kasus indeks `lower()` 11 Sep.
+  Jalur harga rinci (deret waktu, untuk horizon) hanya dipanggil untuk posting yang **sudah** cocok token —
+  8 dari 326 posting di produksi — jadi biaya sebenarnya kecil.
+* Backup config server dibuat sebelum patch, `chmod 600`, **bot tidak di-restart**.
+  Batas skema `xSebut.maksHandle` (60 → 200) ikut ditambal di `src2/config.ts` server supaya restart pagi tidak
+  menabrak validasi zod seandainya modul ini belum ter-deploy.
+
+---
+
+## 7. Roster (87 handle yang dipantau)
+
+Semua berstatus **belum dinilai**. `belum (X?)` = handle ada di sumber kita tapi timeline X-nya belum pernah
+terbaca sekali pun — inilah yang paling dulu berubah setelah restart pagi. Kolom `horizon` dan `tier mcap` masih
+kosong untuk semua: keduanya butuh ≥3 call matang, dan call terverifikasi maksimum saat ini adalah 1.
+
+| handle X | Fomo | wallet (chain fokus) | chain | horizon | tier mcap | n call | pos ber-token | ≥2×/24 j | rug 7 h | pola rencana/tahan/narasi | alert copyfomo (n / ≥1,8×) | status | alasan | sumber |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| @lordjewawut | – | – | – | – | – | 1 | 24 | 0 % | 0 % | 4r/2t/6n (ID) | – | belum | 1 call, butuh ≥5 | pemilik+x_sebut |
+| @rugdalio | rugdalio | `0xaf3a73c19118409936bdea72fd975c7539f85359` | robinhood | – | – | 1 | 2 | 0 % | 0 % | 0r/1t/0n (EN) | – | belum | 1 call, butuh ≥5 | fomo+leaderboard+x_sebut |
+| @degentodisciple | degentodisciple | `0x72f69d3739163780ceba2f1b464a6c3ae399e222` | robinhood | – | – | 1 | 1 | 0 % | 0 % | 0r/0t/1n (EN) | – | belum | 1 call, butuh ≥5 | fomo+x_sebut |
+| @chubbi230 | chubbi230 | `0xc55ba66cab0298b3a67e1d0bf6a1613907941b09` | robinhood | – | – | 0 | 6 | – | – | 0r/1t/0n (EN) | – | belum | 0 call terverifikasi | fomo+leaderboard+x_sebut |
+| @loganlim_x | loganlim_x | `0x8224c04a8f66557df682fd0581eb3724bd2bee07` | robinhood | – | – | 0 | 3 | – | – | 0r/0t/0n (EN) | 6 / 17 % | belum | 0 call terverifikasi | fomo+leaderboard+x_sebut |
+| @bluntz_capital | bluntz_capital | `0x551ee8420d4a1711e5f63eb47c532738940805c8` | robinhood | – | – | 0 | 3 | – | – | 0r/0t/0n (EN) | – | belum | 0 call terverifikasi | fomo+leaderboard+x_sebut |
+| @eagle_0x | eagle_0x | `0x97fd60ac5601faa1d3fa3cc2b556dc5dc2041a36` | bsc | – | – | 0 | 3 | – | – | 0r/2t/3n (EN) | – | belum | 0 call terverifikasi | fomo+x_sebut |
+| @econoar | econoar | `0x1605b59dfe3c1742c815d604aab6a2faa3a5c91f` | bsc | – | – | 0 | 2 | – | – | 0r/1t/0n (EN) | – | belum | 0 call terverifikasi | fomo+leaderboard+x_sebut |
+| @fartmansacks | fartmansacks | `0x7f6e4e1e59be05dc717c8e5429154a7408609ee2` | robinhood | – | – | 0 | 2 | – | – | 0r/2t/0n (EN) | – | belum | 0 call terverifikasi | fomo+leaderboard+x_sebut |
+| @0xavast | 0xavast | `0xcc0c581613dfd4ace7c8686668427236f8bd5cc5` | bsc | – | – | 0 | 1 | – | – | 0r/0t/2n (EN) | 6 / 50 % | belum | 0 call terverifikasi | fomo+leaderboard+x_sebut |
+| @magersih | – | – | – | – | – | 0 | 1 | – | – | 0r/0t/2n (ID) | – | belum | 0 call terverifikasi | pemilik+x_sebut |
+| @quanterty | quanterty | `0x0121525f755c9e7bbc525bba6672716ab46ced57` | robinhood | – | – | 0 | 1 | – | – | 0r/0t/0n (EN) | – | belum | 0 call terverifikasi | fomo+leaderboard+x_sebut |
+| @corleonefnf | corleonefnf | `0xa4b67866cd6ee4246dd79787161bf18b5dd3518e` | bsc | – | – | 0 | 1 | – | – | – | – | belum | 0 call terverifikasi | fomo+x_sebut |
+| @aki11a | aki11a | `0x3740315ddb76c09c873eddb71fcf3e2802991abe` | base | – | – | 0 | 0 | – | – | 0r/0t/2n (EN) | – | belum | 0 call terverifikasi | fomo+x_sebut |
+| @brrrgrrrz | brrrgrrrz | `0x8e4f5d00a5f4d7877a0f66b98fdf9d40323bc52a` | bsc | – | – | 0 | 0 | – | – | 0r/1t/0n (EN) | – | belum | 0 call terverifikasi | fomo+leaderboard+x_sebut |
+| @binkieee | binkieee | `0x157a97fbec15059bd695513a621439bbe07c7384` | robinhood | – | – | 0 | 0 | – | – | – | 14 / 43 % | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @frankdegods | frankdegods | `0x696d1265c8fc4f14797abebfae3c43ebfa9d8e28` | robinhood | – | – | 0 | 0 | – | – | – | 21 / 43 % | belum | 0 call terverifikasi | fomo+fomoscan+leaderboard+x_sebut |
+| @fullpinkyak | fullpinkyak | `0x2ed589426559024110e203a05a27efb49f4ed093` | robinhood | – | – | 0 | 0 | – | – | – | 7 / 29 % | belum (X?) | timeline X belum terbaca | fomo |
+| @iknowwhyy | iknowwhyy | `0x1c7a74cd8a4944aacfd61716e874e0f1bf4df38a` | bsc | – | – | 0 | 0 | – | – | – | 12 / 25 % | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @jotagezin | jotagezin | `0xc1d4b5e64473fd90bf0390a1e0b61876064fd503` | robinhood | – | – | 0 | 0 | – | – | – | 9 / 22 % | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @m0f0 | m0f0 | `0xd9f0834e7ca9b9262df3189b850ebf9514027e82` | robinhood | – | – | 0 | 0 | – | – | – | 10 / 30 % | belum (X?) | timeline X belum terbaca | fomo |
+| @notarandomuser | notarandomuser | `0xc3707421e026d540ec3471c1ab0b3ac968090879` | robinhood | – | – | 0 | 0 | – | – | – | 12 / 42 % | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @pianches | pianches | `0x1ede6ed83cb8187fce376289370ec1e67ebaa840` | robinhood | – | – | 0 | 0 | – | – | – | 12 / 25 % | belum (X?) | timeline X belum terbaca | fomo |
+| @picadura | picadura | `0xa37cd19f9a6fdcc323ba42fa498807b4212222f3` | robinhood | – | – | 0 | 0 | – | – | – | 20 / 50 % | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @resellcalendar | resellcalendar | `0xf7c0d9aee226b632a25b1c096d8c285ed20d55b1` | robinhood | – | – | 0 | 0 | – | – | – | 15 / 53 % | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @spicyperuvian_ | spicyperuvian_ | `0xe4321f5e50ad918b49a7841883c8476eed8448da` | robinhood | – | – | 0 | 0 | – | – | – | 9 / 33 % | belum (X?) | timeline X belum terbaca | fomo |
+| @0xdetweiler | 0xdetweiler | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | leaderboard |
+| @0xfalcs | 0xfalcs | `0x1cd026a1d83f8077100c9e98ccd29507a7b8844e` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @0xleo | 0xleo | `0xeb0f432beecf10dcc828fc1e36a3386caf634637` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @0xnobi | 0xnobi | `0x8afc1142f5d3ca6c55bbc8c81d0c9cdf2cce380c` | robinhood | – | – | 0 | 0 | – | – | – | – | belum | 0 call terverifikasi | fomo+fomoscan+leaderboard+x_sebut |
+| @397397 | 397397 | `0xcbaea88c17888e3c7b84117bd6ebbdbf4f95b810` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @airtightfish | airtightfish | `0x7e852343bfb6fae0fde911db16c8fcdca3b43bfd` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @alytcihuy | – | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | pemilik |
+| @andri_snnn | – | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | pemilik |
+| @andy | andy | `0x3ecbecb8e47702249842c29cc5aed564ad1fa84b` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @arc | – | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | pemilik |
+| @asta | asta | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | leaderboard |
+| @aurelius0121 | aurelius0121 | `0x0c175c6a0065ee05f871a68783d2de432a1e6cbe` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @avgjoescrypto | avgjoescrypto | `0x06de9c48b1e639ed5c13ec8fbd4080a38e39f2d1` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @boosteryting | boosteryting | `0x5b30d0e72d624e0717d038a1982c88062c97de9a` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @cardinalsaint2 | cardinalsaint2 | `0xb7749bd1a4b632f54b054a15a8066fd227fc938e` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @change | change | `0x92bff72e6c943a1348aedf15d68e758e811dec64` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @cosby | cosby | `0xf1882812aacac1df9a58195dbbd2f97fe48f81f2` | base | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @dipwheeler | dipwheeler | `0x28a92ff139536c780b3d8b172e68bd2d32a666a6` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @dopaminefeenfr1 | dopaminefeenfr1 | `0xbdce13a1cadea23a61013fbfb470c7eef4ba9520` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @drillpig_ | drillpig_ | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | leaderboard |
+| @dumbcrayoneater | dumbcrayoneater | `0x8f62a08537cede87d511aca6436274ab4ca080a3` | base | – | – | 0 | 0 | – | – | – | – | belum | 0 call terverifikasi | fomo+leaderboard+x_sebut |
+| @dxranteth | dxranteth | `0x5a036136290afa666f012ad6dc2ee48aef46998e` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @ether_monk | ether_monk | `0x2408ce75d217e3a70d6ca370c78c1b34d706f5a0` | bsc | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @feeeq | feeeq | `0xfdfac5700c28661646255f1c7ce137f70943e9d0` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @fmpumpguy | fmpumpguy | `0xb0e9dcce59a1526c4277168a2505993d303f6060` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @frogmanhaha | frogmanhaha | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | leaderboard |
+| @insentos | insentos | `0x93c006f2051cb72168cf8c27cafe0fb2d71682c8` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @inyourwalls | inyourwalls | `0xefe9764acb00822338a80f907075c53f60a5781e` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @juicycooks | juicycooks | `0x6ed3b31b6062679868c1036d3667c44afad44d56` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @kyle | kyle | `0x39b337121494b10cffe3e581ab3281b2d62c5b08` | robinhood | – | – | 0 | 0 | – | – | – | – | belum | 0 call terverifikasi | fomo+leaderboard+x_sebut |
+| @lordarbiter | lordarbiter | `0x712b009be8006d28738fd4810ee1440e277bae03` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @lp1111 | lp1111 | `0xf76b2a36217dd793359cfcd405efc37d830f45cb` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo |
+| @memekingdom | memekingdom | `0xde7c85ed0520221b7d5802753366410fc8eba6d7` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @minara | – | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | pemilik |
+| @minarafun | – | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | pemilik |
+| @motiyawerey | motiyawerey | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | leaderboard |
+| @natan_benish | natan_benish | `0x1890e719822bc704c4f117aa4109401c2bab6f79` | robinhood | – | – | 0 | 0 | – | – | – | – | belum | 0 call terverifikasi | fomo+leaderboard+x_sebut |
+| @notanicecat69 | notanicecat69 | `0xb02208d1b27811480cf6171bccc2b7af9513cddb` | bsc | – | – | 0 | 0 | – | – | – | – | belum | 0 call terverifikasi | fomo+leaderboard+x_sebut |
+| @ogle | ogle | `0x1bcc5f67cd17e13770f199fa03bc043b0cde1143` | bsc | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @orangie | orangie | `0x0eb6f8e5c8bc7d5c920d485b7b3d52e56cdef21f` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @pasterniq | pasterniq | `0x6c1234dc73ee99934e8553ac82c4b0755f09a80a` | robinhood | – | – | 0 | 0 | – | – | – | – | belum | 0 call terverifikasi | fomo+fomoscan+leaderboard |
+| @pointfarmcap | pointfarmcap | – | – | – | – | 0 | 0 | – | – | – | – | belum | 0 call terverifikasi | fomoscan+leaderboard |
+| @poorgoat_ | poorgoat_ | `0x9ce0cb4a193acbce0dca3283972341aed6f3f614` | robinhood | – | – | 0 | 0 | – | – | – | – | belum | 0 call terverifikasi | fomo+leaderboard+x_sebut |
+| @rasmr | rasmr | `0x2fbd041a069bb3d7099d55179169091cfeec4221` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @runecrypto_ | runecrypto_ | `0x180906a0ef400e4747eac35d4e02ffa18979e328` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @sadcrissy | sadcrissy | `0xfec1002223824973bcd7907d133b4c027beb40c0` | base | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @salem1299534 | salem1299534 | `0xb8f305f27ccc406373de0082cc06cb1d065504ea` | base | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @seravocado | seravocado | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | leaderboard |
+| @smol_intern | smol_intern | `0x194db29f5bebacf3201abc9dbdda452116a3ff23` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @soby0x | soby0x | `0x0f9a7a53b36daf1f52fe7a616ea4b25c532d2fd2` | base | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo |
+| @socratesxbt | – | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | pemilik |
+| @solswizzle | solswizzle | `0x44fbe0006661d6d17188f1f6d42b32b5577179f7` | robinhood | – | – | 0 | 0 | – | – | – | – | belum | 0 call terverifikasi | fomo+fomoscan+leaderboard+x_sebut |
+| @songz | songz | `0xd3a61ba3bd055f6aa962cc7554e117b4baf8d0a5` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @talonxbt | – | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | pemilik |
+| @the__solstice | the__solstice | `0xd1c77a04b87393e98a1220532e72e8f7d0a31c5a` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @theveeman | theveeman | `0xa0670863bd5cd0d60022bab2eed78e81e1a06bce` | base | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @tjrtradez | tjrtradez | `0x7b80bf27ccfda847aef81790a7547c5e14da36ef` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @traderpow | traderpow | `0xbe38d196d1378f8388c94c3ed73c3c11632eea7e` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @unipcs | unipcs | `0x0a6ebed0155edb4b21d92ad02897a626cd90119e` | base | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @wrld_sol | wrld_sol | `0xeea1a89465e31fbd95ab99b2f81ab3b974cb674e` | robinhood | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | fomo+leaderboard |
+| @yizhuosol | – | – | – | – | – | 0 | 0 | – | – | – | – | belum (X?) | timeline X belum terbaca | pemilik |
+*(`n call` = call terverifikasi; `pos ber-token` = posting 14 hari yang menyebut ticker/CA, sebelum dicocokkan ke
+`tokens`; `pola r/t/n` = posting rencana-berzona / kata tahan / kata narasi. Wallet ditulis penuh, dari
+`fomo_wallet` pada chain dengan bukti terbanyak.)*
+
+899 kandidat lain (leaderboard 985monitor / Elit Global) tetap tersimpan di `kol_roster` berstatus `belum` dan
+**tidak** dipantau timeline-nya. Daftar pantau dipilih dengan urutan: sebutan pemilik → `trader_inti` → hit alert
+copyfomo tertinggi → handle yang sudah terbukti terbaca di X. `rodotfun` dan `Rowdy` dikeluarkan (dibuang pemilik).
+
+---
+
+## 8. Yang berikutnya menentukan
+
+1. **Lebarkan cakupan `tokens`** untuk CA yang disebut KOL — 59 dari 67 posting ber-token hilang di sini. Tanpa
+   ini, ambang ≥5 call tidak akan tercapai oleh siapa pun, dan horizon/tier/drawdown tetap kosong selamanya.
+2. **Baca 7 handle sebutan pemilik yang belum pernah terbaca** (socratesxbt, TalonXBT, alytcihuy, Andri_Snnn,
+   yizhuosol, minarafun, minara). Mereka kini ada di `xSebut.handle`; kalau setelah beberapa tick masih kosong,
+   kemungkinan handle-nya berbeda ejaan atau akunnya terkunci — itu jawaban yang harus dicari manual, bukan
+   ditebak.
+3. Sesudah ada handle `valid`: `kolCall` memakai `handleValid()` untuk memutuskan kartu 📣, dan
+   `labelJenisMain()` untuk mencetak label jenis main ("harian · mikro <$100k · dd setelah zona −38 % · bsc")
+   di kartu itu. Sampai saat itu tidak ada kartu baru dan tidak ada saringan baru (catatan pemilik:
+   "jangan tambah aturan dulu").
+4. Pola Jewawut tidak akan ketemu dengan menambah trader copyfomo — kohort itu isinya trader satu baris.
+   Mencarinya perlu sumber lain: pencarian X berbahasa Indonesia, atau daftar follow milik lordjewawut sendiri.
+   Itu pekerjaan berikutnya, bukan pekerjaan malam ini.
