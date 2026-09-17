@@ -1294,6 +1294,49 @@ export const ConfigSchema = z.object({
     aktif: true, chains: ["solana", "robinhood"], mcMinUsd: 1_000_000, koreksiPct: 40, umurMinJam: 24,
     minHandle: 3, minHariAtensi: 2, maksPosisiChain: 2, exit: { sl: 50, tp1: 50, porsi: 1, trail: 30, ts: 4320 },
   }),
+  // VARIAN MP — "MANUAL PEMILIK" (17 Sep 2026). Kalimat pemilik dikodekan APA ADANYA:
+  //   "cek narasi. cek holder, cari support buy, sell jika sudah naik dan volume berkurang, holder berkurang semua exit."
+  // Universe = NARASI (≥ 2 sumber atensi independen dalam 6 jam: handle KOL / caller grup alpha / handle tape / x_sebut),
+  // bukan satu alert KOL. Masuk = holder naik ≥ 10 %/30 mnt DAN harga menyentuh zona support VALID (keputusan/support.ts,
+  // ≥ 2 komponen independen — bukan "% dari ATH"). Keluar = (a) naik ≥ 20 % & volume 5 mnt turun 2 interval berturut
+  // < 60 % puncak, (b) holder turun ≥ 2 % dari puncak, (c) SL di bawah zona support (maks −25 %), (d) hard exit 6 jam.
+  //
+  // VONIS BACKTEST (docs/riset/hasil-mp.md, pra-registrasi docs/riset/RANCANGAN-MP.md): **TIDAK LOLOS**. 15 hari,
+  // fee nyata: n 59 (59 token), menang 17 %, total −$299,6 pada $38/posisi, kedua paruh negatif, 0/4 exit tetangga
+  // positif, dan MP hanya mengalahkan 21/200 seed masuk-acak (lebih buruk daripada acak). Tanpa fee pun −$127,5.
+  // Yang membayar hanya bagian EXIT pemilik: 9 posisi keluar lewat "naik + volume kering" (+$109,7) sementara 50 posisi
+  // keluar di SL (−$409,3). Exit "holder turun" tidak pernah memicu (holder jarang turun di 6 jam pertama).
+  //
+  // TETAP DIPASANG sebagai PAPER + KARTU SINYAL karena ini cara pemilik dan dia ingin mengikutinya manual. MP sengaja
+  // TIDAK dimasukkan ke pt.varianGerbang → tidak bisa naik ke live otomatis. Kartu pertama memuat vonis di atas.
+  mp: z.object({
+    aktif: z.boolean().default(true),
+    chains: z.array(z.string()).default(["solana", "robinhood", "bsc", "base"]),
+    intervalDetik: z.number().int().min(30).max(600).default(60),
+    atensiJendelaJam: z.number().min(1).max(48).default(6),
+    minSumber: z.number().int().min(2).default(2),      // ≥ 2 sumber INDEPENDEN (identitas berbeda)
+    umurMaksJam: z.number().min(1).default(48),
+    liqMinUsd: z.number().min(0).default(15_000),
+    holderNaikPct: z.number().min(0).default(10),       // +10 % dalam 30 menit
+    holderJendelaMenit: z.number().min(5).default(30),
+    supportMinSkor: z.number().min(0).max(100).default(40),
+    supportTolPct: z.number().min(0).default(2),
+    maksPosisiChain: z.number().int().min(1).default(1),
+    dedupJam: z.number().min(1).default(6),
+    exit: z.object({
+      naikMinPct: z.number().min(1).default(20),        // (a) syarat "sudah naik"
+      volTurunPct: z.number().min(1).max(100).default(60),
+      volBerturut: z.number().int().min(1).default(2),
+      holderTurunPct: z.number().min(0.1).default(2),   // (b) holder berkurang
+      slPct: z.number().min(5).max(90).default(25),     // (c) paling dalam −25 %
+      hardExitMenit: z.number().int().min(10).default(360),
+    }).default({ naikMinPct: 20, volTurunPct: 60, volBerturut: 2, holderTurunPct: 2, slPct: 25, hardExitMenit: 360 }),
+  }).default({
+    aktif: true, chains: ["solana", "robinhood", "bsc", "base"], intervalDetik: 60, atensiJendelaJam: 6, minSumber: 2,
+    umurMaksJam: 48, liqMinUsd: 15_000, holderNaikPct: 10, holderJendelaMenit: 30, supportMinSkor: 40, supportTolPct: 2,
+    maksPosisiChain: 1, dedupJam: 6,
+    exit: { naikMinPct: 20, volTurunPct: 60, volBerturut: 2, holderTurunPct: 2, slPct: 25, hardExitMenit: 360 },
+  }),
   // POSISI PAPER ARC dari sinyal on-chain (Tahap B, 16 Sep 2026): RA = radar runner, AW = wallet terpantau beli; exit = uji.arcF4a
   arcPaper: z.object({
     aktif: z.boolean().default(true),

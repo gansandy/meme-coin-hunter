@@ -1,0 +1,334 @@
+{
+  "pada": 1789635481430,
+  "kini": 1789580546950,
+  "jedaDetik": 45,
+  "rancangan": "docs/riset/RANCANGAN-MP.md",
+  "cakupanUniverse": {
+    "nTokenAtensi": 4895,
+    "nTokenDuaSumber": 2625,
+    "tolakUmur": 338,
+    "tolakLiq": 68,
+    "tolakRug": 0,
+    "tolakToken": 1797,
+    "tolakSnap": 67,
+    "universe": 355
+  },
+  "cakupanDeret": {
+    "punyaHolder": 258,
+    "punyaVol": 259,
+    "punyaKeduanya": 258,
+    "punyaBar": 106,
+    "volEksak": 345
+  },
+  "nSinyal": {
+    "mp": 61,
+    "tanpaHolder": 221,
+    "tanpaSupport": 207
+  },
+  "lengan": [
+    {
+      "nama": "MP $8",
+      "n": 59,
+      "nSinyal": 61,
+      "nToken": 59,
+      "menang": 0.1694915254237288,
+      "total": -81.30299501565054,
+      "tanpaTerbaik": -87.87316799912125,
+      "paruh1": {
+        "n": 29,
+        "total": -39.66416546844694,
+        "tanpaTerbaik": -46.23433845191766
+      },
+      "paruh2": {
+        "n": 30,
+        "total": -41.63882954720361,
+        "tanpaTerbaik": -44.495761754549704
+      },
+      "tetangga": [
+        -81.30299501565054,
+        -79.31067397887207,
+        -83.86760655839642,
+        -93.34618528316028
+      ],
+      "hariTerbesarPct": 0,
+      "tanpaFee": -26.833293196477804,
+      "dd": -88.26169350017118,
+      "nUnresolved": 0,
+      "eksposurUnresolved": 0,
+      "totalStres": -81.30299501565054,
+      "alasan": {
+        "SL struktur": 50,
+        "naik + volume kering": 9
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+    },
+    {
+      "nama": "MP $38",
+      "n": 59,
+      "nSinyal": 61,
+      "nToken": 59,
+      "menang": 0.1694915254237288,
+      "total": -299.5888749591894,
+      "tanpaTerbaik": -333.79459427212373,
+      "paruh1": {
+        "n": 29,
+        "total": -144.1478585125286,
+        "tanpaTerbaik": -178.35357782546288
+      },
+      "paruh2": {
+        "n": 30,
+        "total": -155.44101644666088,
+        "tanpaTerbaik": -169.30781248082585
+      },
+      "tetangga": [
+        -299.5888749591894,
+        -290.09376943652825,
+        -311.7151838038919,
+        -358.2222756180988
+      ],
+      "hariTerbesarPct": 0,
+      "tanpaFee": -127.45814268326959,
+      "dd": -340.05992084745264,
+      "nUnresolved": 0,
+      "eksposurUnresolved": 0,
+      "totalStres": -299.5888749591894,
+      "alasan": {
+        "SL struktur": 50,
+        "naik + volume kering": 9
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+    },
+    {
+      "nama": "MP $38 jeda 120 dtk",
+      "n": 60,
+      "nSinyal": 61,
+      "nToken": 60,
+      "menang": 0.26666666666666666,
+      "total": -128.15893325214208,
+      "tanpaTerbaik": -277.76565524661845,
+      "paruh1": {
+        "n": 30,
+        "total": -74.79873289463116,
+        "tanpaTerbaik": -99.37668137632693
+      },
+      "paruh2": {
+        "n": 30,
+        "total": -53.360200357510934,
+        "tanpaTerbaik": -202.9669223519873
+      },
+      "tetangga": [
+        -128.15893325214208,
+        -114.9313499959811,
+        -115.48512942542104,
+        -142.2353478102263
+      ],
+      "hariTerbesarPct": 0,
+      "tanpaFee": 93.75184501768274,
+      "dd": -230.47398569450135,
+      "nUnresolved": 1,
+      "eksposurUnresolved": 45.76901241367623,
+      "totalStres": -167.70592018748476,
+      "alasan": {
+        "SL struktur": 51,
+        "naik + volume kering": 7,
+        "unresolved (gap data)": 1,
+        "holder turun": 1
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+    },
+    {
+      "nama": "kontrol (ii) tanpa syarat holder $38",
+      "n": 215,
+      "nSinyal": 221,
+      "nToken": 215,
+      "menang": 0.15813953488372093,
+      "total": -858.9135321845121,
+      "tanpaTerbaik": -960.3235926723111,
+      "paruh1": {
+        "n": 107,
+        "total": -422.8657246764393,
+        "tanpaTerbaik": -457.1896662128403
+      },
+      "paruh2": {
+        "n": 108,
+        "total": -436.04780750807305,
+        "tanpaTerbaik": -537.457867995872
+      },
+      "tetangga": [
+        -833.7335488989382,
+        -835.1848992377703,
+        -873.5768703834528,
+        -1081.6210084970537
+      ],
+      "hariTerbesarPct": 0,
+      "tanpaFee": -205.49047653881954,
+      "dd": -908.8498727312789,
+      "nUnresolved": 6,
+      "eksposurUnresolved": 252.6733405965589,
+      "totalStres": -1071.2928366480644,
+      "alasan": {
+        "SL struktur": 175,
+        "naik + volume kering": 28,
+        "akhir data": 2,
+        "unresolved (gap data)": 6,
+        "holder turun": 3,
+        "hard exit": 1
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+    },
+    {
+      "nama": "kontrol (iv) tanpa syarat support $38",
+      "n": 184,
+      "nSinyal": 207,
+      "nToken": 184,
+      "menang": 0.33152173913043476,
+      "total": -583.6275223107286,
+      "tanpaTerbaik": -701.5551884509687,
+      "paruh1": {
+        "n": 92,
+        "total": -437.6468598416861,
+        "tanpaTerbaik": -555.5745259819262
+      },
+      "paruh2": {
+        "n": 92,
+        "total": -145.9806624690427,
+        "tanpaTerbaik": -226.13831964755803
+      },
+      "tetangga": [
+        -583.6275223107286,
+        -468.54901999475067,
+        -629.1214470732817,
+        -673.8196189241464
+      ],
+      "hariTerbesarPct": 0,
+      "tanpaFee": -32.41585296152303,
+      "dd": -646.179237526559,
+      "nUnresolved": 21,
+      "eksposurUnresolved": 793.7465810307637,
+      "totalStres": -1213.3211581984378,
+      "alasan": {
+        "naik + volume kering": 49,
+        "SL struktur": 79,
+        "holder turun": 30,
+        "unresolved (gap data)": 21,
+        "akhir data": 2,
+        "hard exit": 3
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+    },
+    {
+      "nama": "kontrol (iii) exit baku SL25/TP100 $38",
+      "n": 59,
+      "nSinyal": 61,
+      "nToken": 59,
+      "menang": 0.1694915254237288,
+      "total": -381.9093819596312,
+      "tanpaTerbaik": -422.09653989965625,
+      "paruh1": {
+        "n": 29,
+        "total": -19.244893263870182,
+        "tanpaTerbaik": -59.432051203895185
+      },
+      "paruh2": {
+        "n": 30,
+        "total": -362.66448869576095,
+        "tanpaTerbaik": -396.0891639544942
+      },
+      "tetangga": [
+        -391.375071918769,
+        -355.3325162747974,
+        -375.02297790782256,
+        -345.1681894573496
+      ],
+      "hariTerbesarPct": 0,
+      "tanpaFee": -225.52817892776304,
+      "dd": -451.4118833820218,
+      "nUnresolved": 4,
+      "eksposurUnresolved": 143.05673405158967,
+      "totalStres": -508.77572751695857,
+      "alasan": {
+        "SL": 46,
+        "trailing": 9,
+        "unresolved (gap data)": 4
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+    }
+  ],
+  "netPerAlasan": {
+    "SL struktur": -409.2609324381359,
+    "naik + volume kering": 109.6720574789465
+  },
+  "diagnostik": {
+    "jarakSlMedianPct": 6.85749160817819,
+    "slDatar": {
+      "n": 59,
+      "total": -306.61707058441914,
+      "tanpaTerbaik": -340.82278989735346,
+      "paruh1": {
+        "n": 29,
+        "total": -35.06162472440298,
+        "tanpaTerbaik": -69.26734403733727
+      },
+      "paruh2": {
+        "n": 30,
+        "total": -271.5554458600162,
+        "tanpaTerbaik": -285.4222418941812
+      },
+      "menang": 0.3050847457627119,
+      "alasan": {
+        "SL struktur": 33,
+        "naik + volume kering": 17,
+        "holder turun": 8,
+        "unresolved (gap data)": 1
+      },
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+    }
+  },
+  "acak": {
+    "n": 200,
+    "p10": -303.5616820164791,
+    "median": -189.14228066562555,
+    "p90": -33.24245930628242,
+    "mp": -299.5888749591894,
+    "kalah": 21
+  },
+  "averaging": {
+    "n": 59,
+    "total": -70.46431017157448,
+    "tanpaTerbaik": -74.04063230268665,
+    "paruh1": {
+      "n": 29,
+      "total": -35.09332396528401,
+      "tanpaTerbaik": -38.66964609639618
+    },
+    "paruh2": {
+      "n": 30,
+      "total": -35.37098620629046,
+      "tanpaTerbaik": -37.03518316573117
+    },
+    "menang": 0.15254237288135594,
+    "alasan": {
+      "SL struktur": 49,
+      "naik + volume kering": 9,
+      "holder turun": 1
+    }
+  },
+  "portofolio": {
+    "saldoAkhir": 6.595871840944591,
+    "realized": -33.40412815905541,
+    "ekuitasStres": 6.595871840944591,
+    "mdd": -43.62337906939765,
+    "mddPct": -86.86584980584364,
+    "nMasuk": 27,
+    "nSinyal": 59,
+    "fee": 25.909787169058795
+  },
+  "vonis": "TIDAK LOLOS"
+}

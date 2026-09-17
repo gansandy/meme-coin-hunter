@@ -191,6 +191,11 @@ async function main(): Promise<void> {
     // token ber-atensi bertahan yang jatuh ≥ 40 % dari tinggi 6 jam lalu mulai memantul → kartu ke penerima sinyal
     // (trading manual user) + posisi PAPER kode "MK". Live hanya lewat gerbang otomatis pt.varianGerbang.
     registerJob("kapitulasi", () => 5 * 60_000, jobAman("./belajar/kapitulasi.js", "kapitulasiTick", () => getConfig().mk.aktif));
+    // VARIAN MP — "manual pemilik" (17 Sep 2026, riset docs/riset/hasil-mp.md): narasi (≥ 2 sumber atensi independen)
+    // → holder naik → zona support valid → masuk; keluar bila "sudah naik & volume berkurang" atau "holder berkurang".
+    // Backtest TIDAK LOLOS (n 59, −$299,6, kalah dari masuk-acak) — tetap dipasang sebagai PAPER + kartu 🧭 MP karena
+    // ini cara pemilik dan dia mengikutinya manual. Sengaja TIDAK ada di pt.varianGerbang → tidak pernah naik ke live.
+    registerJob("mp", () => getConfig().mp.intervalDetik * 1000, jobAman("./belajar/mp.js", "mpTick", () => getConfig().mp.aktif));
     registerJob("edge-trader", () => getConfig().pt.intervalJam * 3_600_000, jobAman("./belajar/edgeTrader.js", "edgeTraderTick", () => getConfig().pt.aktif), { runImmediately: true });
     registerJob("pt-siap", () => 30 * 60_000, jobAman("./belajar/edgeTrader.js", "ptSiapTick", () => getConfig().pt.aktif && getConfig().pt.siapLive.aktif));
     registerJob("arc-radar", () => getConfig().arcRadar.intervalDetik * 1000, jobAman("./belajar/arcRadar.js", "arcRadarTick", () => getConfig().arcRadar.aktif), { runImmediately: true });
