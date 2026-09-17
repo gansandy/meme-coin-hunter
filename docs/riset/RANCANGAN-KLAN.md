@@ -160,3 +160,103 @@ tidak mengubah `lib-bt.ts`. Tidak ada riset on-chain berat tanpa izin (kuota). K
 Restart produksi hanya saat `live_trades` MENUNGGU/DIKIRIM = 0.
 
 Keluaran: `src2/alat/bt-klan.ts` → `docs/riset/hasil-klan.md` + `hasil-klan.json`.
+
+---
+
+# §TAMBAHAN — Riset KX: exit yang DICOCOKKAN dengan lama pegang tiap wallet
+
+Pra-registrasi kedua, ditulis & dikomit **SEBELUM hasil KX dilihat** (17 Sep 2026, sesudah hasil KE).
+Keputusan direktur: usulan (c) dari `hasil-klan.md` §7 disetujui; (a) nama klan dan (b) izin `eth_getLogs`
+**menunggu jawaban pemilik — jejak pendanaan TIDAK dijalankan**.
+
+**Dari mana pertanyaan ini datang.** Riset KE menguji "tiru wallet ini" dengan exit **seragam** E1
+(TP +50 jual 50 %, trailing 30, time-stop keras 60 mnt) dan **0 dari 13 handle lolos** — termasuk dua
+ber-hit-rate tertinggi. Tetapi §1.1 KE juga menunjukkan lama pegang mereka **sangat berbeda**: xfilesboy
+6,9 menit, thenightowl888 23,7 menit, rowdy 18,5 jam. Exit 60 menit yang sama untuk ketiganya hampir pasti
+alat yang salah. **H3:** bila exit dicocokkan dengan horizon wallet yang ditiru, sebagian dari mereka
+menjadi layak ditiru.
+
+**Nol yang ingin dibunuh.** Tidak ada (handle × exit × modal) yang sekaligus (a) lolos `evaluasi` `lib-bt`
+apa adanya, (b) lolos skenario stres, dan (c) mengalahkan kontrol acak-sesudah paired 200 seed.
+
+## T.1 Handle yang diuji — dikunci sekarang (7, menurut n beli 14 hari)
+
+| handle | n beli 14 h | **T = median lama pegang** | irisan jual (med) | chain dominan |
+|---|---|---|---|---|
+| thenightowl888 | 433 | **23,7 mnt** | 2 | robinhood |
+| xfilesboy | 129 | **6,9 mnt** | 1 | robinhood |
+| pedrigavifrenki | 94 | **413,5 mnt** (6,9 j) | 3 | robinhood |
+| rowdy | 42 | **1.107,1 mnt** (18,5 j) | 1 | robinhood |
+| ineedtowin | 34 | **17,2 mnt** | 2 | robinhood |
+| traderpow | 21 | **1.425,6 mnt** (23,8 j) | 1 | robinhood |
+| ndf_sonar_trade | 16 | **1.314,1 mnt** (21,9 j) | 1 | robinhood |
+
+Daftar ini **tidak boleh bertambah atau berkurang** sesudah hasil terlihat.
+
+## T.2 Sinyal & entry (sama persis dengan KE, supaya sebanding)
+
+Pemicu = **beli PERTAMA handle itu pada tiap token** (satu pemicu per (handle, token)). Entry = snapshot
+tersedia pertama sesudah `pemicu + 45 dtk`, **TTL 120 dtk**; tanpa quote → `tanpa_quote`, **tetap masuk
+penyebut**. Gap > 180 dtk → `unresolved` + `netStres` (lib-bt riset S, tidak disentuh).
+
+## T.3 Exit — DIBEKUKAN sekarang
+
+Semua memakai **SL −25 %** dan `timeStopMode: "keras"`.
+
+| kode | aturan |
+|---|---|
+| **X1** | jual 100 % pada **T** (median lama pegang wallet itu) |
+| **X0.5** | jual 100 % pada **0,5 × T** |
+| **X1.5** | jual 100 % pada **1,5 × T** |
+| **XJ** | **ikut jual saat dia jual**: keluar 100 % pada event `sell` PERTAMA handle itu atas token itu |
+
+Teknis: X1/X0.5/X1.5 dinyatakan lewat `lib-bt.simulasi` sebagai `{ sl: 25, tp1: 1e9, porsi: 1, trail: 100,
+ts: <menit>, timeStopMode: "keras" }` — `tp1` sengaja dibuat mustahil tercapai sehingga satu-satunya jalan
+keluar adalah SL atau batas waktu keras. **XJ memakai `ts` per-sinyal** = (waktu jual pertama dia − waktu
+entry) dalam menit; sinyal yang **tidak punya event jual** DIBUANG dari XJ dan jumlahnya dilaporkan
+(bukan diam-diam dijadikan X1).
+
+**Peringatan yang dikunci di muka tentang exit tetangga.** `tetanggaDari()` dipakai **apa adanya** (aturan:
+`evaluasi` tidak boleh diubah). Karena `tp1` kita 1e9, tetangga ke-3 menjadi `tp1 = 100` — artinya tetangga
+itu sesungguhnya menguji strategi **lain** ("TP +100 jual 100 %"). Ini ditulis sekarang supaya kolom
+"exit tetangga" pada laporan KX tidak dibaca seolah-olah menguji hal yang sama.
+
+## T.4 Biaya — dan pengakuan bahwa lever tier TIDAK tersedia di sini
+
+Direktur meminta biaya per tier likuiditas (`kurva-quote.md`). Implementasinya disalin apa adanya dari
+`bt-dipliq.ts` (`RUGI_PUTARAN` per tier, `pct` = setengah rugi putaran per sisi, `slip = 0`, tetap
+$0,207/tx). **Tetapi kurva quote itu hanya ada untuk Solana**, sedangkan **ketujuh handle di atas dominan
+Robinhood** — jadi hampir semua sinyal akan memakai `FEE_DEFAULT.robinhood` (1 % + 1 % + $0,27/tx, slip
+1,5 %) apa adanya. Lever biaya per tier karena itu **praktis tidak berlaku untuk riset ini**, dan laporan
+wajib menyebut berapa persen sinyal yang benar-benar mendapat harga per tier. Saya menulis ini sekarang
+supaya tidak terlihat seperti alasan yang dikarang sesudah hasil jelek.
+
+Modal **$38** dan **$8**.
+
+## T.5 Kontrol (dikunci)
+
+**Acak-sesudah paired, 200 seed**: token, exit, biaya identik; waktu masuk acak seragam di
+`[pemicu, pemicu + 6 jam]`. Dilaporkan sebagai rata-rata dan sebagai **berapa dari 200 seed yang kalah**.
+
+## T.6 Kebocoran yang saya sadari, dan penawarnya
+
+`T` dihitung dari **jendela 14 hari yang sama** dengan yang di-backtest — itu fitur HASIL, jadi ada
+kebocoran in-sample ringan (saya memilih horizon exit dengan melihat data yang sama). Direktur memang
+meminta demikian, dan analisis utama mengikuti permintaan itu; **tetapi laporan wajib menyertakan versi
+pecah-waktu**: `T` dihitung **hanya dari paruh 1**, lalu diterapkan pada sinyal **paruh 2 saja**. Bila
+X1 hanya menang di versi penuh dan mati di versi pecah-waktu, yang ditemukan adalah kebocoran, bukan edge.
+
+## T.7 Vonis
+
+`evaluasi` `lib-bt` apa adanya (n ≥ 30 · tanpa-terbaik > 0 · kedua paruh tanpa-terbaik > 0 dengan n ≥ 8 ·
+≥ 3/4 exit tetangga > 0 · tidak ada satu hari > 60 % untung), **dan** `lolosStres`, **dan** mengalahkan
+kontrol acak. Wajib dilaporkan tiap sel: **konsentrasi** (% net dari satu token), token unik, dan n.
+Beban banyak-perbandingan: 7 handle × 4 exit × 2 modal = **56 sel** — besar, dan ditulis di vonis.
+
+## T.8 Yang TIDAK dilakukan
+
+Tidak menjalankan `eth_getLogs`/jejak pendanaan (menunggu izin pemilik). Tidak mengubah `lib-bt.ts`,
+`evaluasi`, atau varian F/W/K. Tidak menyalakan live. Tidak mengubah `klanElit.aktif` (tetap `false`)
+kecuali ada sel yang benar-benar lolos — dan bila ada, keputusan menyalakan tetap di tangan pemilik.
+
+Keluaran: `src2/alat/bt-klan-exit.ts` → `docs/riset/hasil-klan.md` **§tambahan** + `hasil-klan-exit.json`.
