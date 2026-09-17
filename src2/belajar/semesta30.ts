@@ -359,6 +359,19 @@ export function metaAktif(db: Database.Database, kini: number): Set<string> {
 }
 
 /** Skor atensi satu token dari sinyal mentahnya. Murni aritmetika — inti yang diuji uji-semesta30.ts. */
+/**
+ * Skor dari SUMBER PENEMUAN saja (tanpa fakta token). Dipakai sebagai saringan murah sebelum membaca fakta:
+ * di produksi 516 kandidat/tick, ±300 di antaranya hanya baris dex_trending yang tidak lolos higiene (skor 0).
+ * Membaca fakta untuk mereka memakan 3–4 query per token dan memblokir event loop ±3 detik tanpa guna.
+ * Konsekuensi yang DISENGAJA: token tanpa satu pun sumber penemuan positif tidak bisa masuk semesta hanya
+ * karena penguat (meta/volume) — penguat menambah nilai atensi, bukan menciptakannya.
+ */
+export function praSkor(m: Mentah): number {
+  const nHandle = m.handle6j.size + m.handleKuat.size;
+  return (m.trendingBersih ? 2 : 0) + (m.hanyaBoost ? -1 : 0) + (nHandle >= 2 ? Math.min(4, 2 + (nHandle - 2)) : 0) +
+    (m.alpha.size > 0 ? 2 : 0) + (m.wallet.length > 0 ? 2 : 0);
+}
+
 export function skorAtensi(m: Mentah, f: FaktaToken, meta: Set<string>): { skor: number; sumber: PoinSumber[]; nSumber: number } {
   const sumber: PoinSumber[] = [];
   let nSumber = 0;
@@ -409,6 +422,8 @@ export function hitungSemesta(db: Database.Database, kini: number, opsi: OpsiSem
   const lolos: AnggotaSemesta[] = [];
   let nTolak = 0;
   for (const m of urutMentah) {
+    // saringan murah dulu: tanpa satu pun sumber penemuan positif, fakta token tidak perlu dibaca
+    if (praSkor(m) <= 0) { nTolak++; sebabTolak["skor ≤ 0"] = (sebabTolak["skor ≤ 0"] ?? 0) + 1; continue; }
     const f = faktaToken(db, m.chain, m.ca, kini);
     const s = skorAtensi(m, f, meta);
     if (s.skor <= 0) { nTolak++; sebabTolak["skor ≤ 0"] = (sebabTolak["skor ≤ 0"] ?? 0) + 1; continue; }
@@ -479,6 +494,7 @@ export function simpanSemesta(db: Database.Database, daftar: AnggotaSemesta[], k
   const tutup = db.prepare("UPDATE semesta30 SET keluar_pada = ?, diperbarui_pada = ? WHERE id = ?");
   const baru: AnggotaSemesta[] = [];
   const hadir = new Set<string>();
+  let nKeluar = 0;
   db.transaction(() => {
     for (const k of daftar) {
       const kk = kunci(k.chain, k.ca);
@@ -493,9 +509,9 @@ export function simpanSemesta(db: Database.Database, daftar: AnggotaSemesta[], k
         baru.push(k);
       }
     }
-    for (const b of buka) if (!hadir.has(kunci(b.chain, b.ca))) tutup.run(kini, kini, b.id);
+    for (const b of buka) if (!hadir.has(kunci(b.chain, b.ca))) { tutup.run(kini, kini, b.id); nKeluar++; }
   })();
-  return { baru, keluar: buka.length - hadir.size };
+  return { baru, keluar: nKeluar };
 }
 
 // ---------------------------------------------------------------------------
