@@ -171,15 +171,22 @@ function jalankan(siap: Siap[], modal: number, pola: Exit): Trade[] {
 function kontrolAcak(siap: Siap[], modal: number, pola: Exit, seed: number, nyata: number): { rata: number; menangDari: number } {
   let rng = (seed >>> 0) || 1;
   const rnd = (): number => { rng ^= rng << 13; rng >>>= 0; rng ^= rng >> 17; rng ^= rng << 5; rng >>>= 0; return rng / 4294967296; };
+  // Jalur LEBAR dimuat SEKALI per sinyal (menutup seluruh [pemicu, pemicu+6 j] + horizon exit), lalu dipakai
+  // ulang oleh ke-200 seed. Versi lama memuat ulang per seed dengan batas yang selalu berbeda → kunci cache
+  // `loadJalur` tidak pernah kena dan handle berhorizon ~24 jam praktis tidak selesai. Hasil identik: time
+  // stop KERAS menghentikan simulasi sebelum ujung jalur, jadi melebarkan jendela tidak mengubah exit.
+  const lebar = siap.map((z) => ({
+    z, jalur: loadJalur(z.p.tokenId, z.p.waktu - 60e3, z.p.waktu + 6 * 3600e3 + Math.max(6 * 3600e3, z.tsMnt * 60e3 * 2 + 3600e3)),
+    fee: feeTier(z.p.chain, z.p.tier, modal),
+  }));
   const totals: number[] = [];
   for (let k = 0; k < N_SEED; k++) {
     let tot = 0;
-    for (const z of siap) {
+    for (const { z, jalur, fee } of lebar) {
       const w = z.p.waktu + rnd() * 6 * 3600e3;
-      const jalur = loadJalur(z.p.tokenId, w - 60e3, w + Math.max(6 * 3600e3, z.tsMnt * 60e3 * 2 + 3600e3));
       const m = pilihMasuk(jalur, w + JEDA);
       if (m.i < 0) continue;
-      tot += simulasiLengkap(jalur, m.i, { ...pola, ts: Math.max(1, z.tsMnt) }, modal, feeTier(z.p.chain, z.p.tier, modal)).net;
+      tot += simulasiLengkap(jalur, m.i, { ...pola, ts: Math.max(1, z.tsMnt) }, modal, fee).net;
     }
     totals.push(tot);
   }
