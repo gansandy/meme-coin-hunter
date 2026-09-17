@@ -192,6 +192,11 @@ async function main(): Promise<void> {
     // token ber-atensi bertahan yang jatuh ≥ 40 % dari tinggi 6 jam lalu mulai memantul → kartu ke penerima sinyal
     // (trading manual user) + posisi PAPER kode "MK". Live hanya lewat gerbang otomatis pt.varianGerbang.
     registerJob("kapitulasi", () => 5 * 60_000, jobAman("./belajar/kapitulasi.js", "kapitulasiTick", () => getConfig().mk.aktif));
+    // KAWAL POSISI MANUAL (17 Sep 2026): pemilik entry sendiri, kita hanya mengawasi & mengirim kartu keluar.
+    // Sampai bot di-restart, pengawalan berjalan sebagai proses terpisah (src2/alat/kawal-argus.ts) — job ini
+    // mengambil alih begitu bot hidup lagi dengan config kawalManual.aktif = true.
+    registerJob("kawal-manual", () => getConfig().kawalManual.intervalDetik * 1000, jobAman("./belajar/kawalManual.js", "kawalManualTick", () => getConfig().kawalManual.aktif));
+    registerJob("kawal-manual-arus", () => getConfig().kawalManual.arusMenit * 60_000, jobAman("./belajar/kawalManual.js", "kawalArusTick", () => getConfig().kawalManual.aktif));
     // VARIAN MP — "manual pemilik" (17 Sep 2026, riset docs/riset/hasil-mp.md): narasi (≥ 2 sumber atensi independen)
     // → holder naik → zona support valid → masuk; keluar bila "sudah naik & volume berkurang" atau "holder berkurang".
     // Backtest TIDAK LOLOS (n 59, −$299,6, kalah dari masuk-acak) — tetap dipasang sebagai PAPER + kartu 🧭 MP karena

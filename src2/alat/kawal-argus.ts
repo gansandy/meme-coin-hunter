@@ -1,0 +1,132 @@
+// PENGAWAL POSISI MANUAL SEBAGAI PROSES TERPISAH (17 Sep 2026 malam).
+//
+// Pemilik baru saja entry MANUAL $ARGUS (chain arc) dan minta dikawal malam ini juga — sementara bot produksi
+// (systemd memecoinhunter) TIDAK BOLEH di-restart. Job "kawal-manual" sudah terdaftar di src2/index.ts, tetapi baru
+// hidup setelah restart berikutnya; sampai saat itu skrip ini menjalankan tick yang SAMA di proses sendiri.
+//
+// Sifat proses ini:
+//   • hanya-baca terhadap rantai: satu pembacaan harga pool per tick 30 dtk + pemindaian transfer tiap 5 mnt;
+//   • menulis ke DB hanya untuk posisi paper cermin (varian MANUAL) dan kv status pengawalan;
+//   • TIDAK PERNAH mengeksekusi trade — semua keluaran berupa kartu Telegram untuk pemilik;
+//   • memakai token bot dari config/config.json (tidak pernah dicetak).
+//
+// Cara menjalankan & menghentikan ada di docs/riset/cek-argus.md (bagian pengawalan).
+import { getConfig } from "../config.js";
+import { kvGet, kvSet, kvSetJson } from "../db/database.js";
+import { getTokenByAddress, upsertToken } from "../db/repos.js";
+import { bukaPosisiUji } from "../dagang/posisi.js";
+import type { TradePlan } from "../dagang/strategi.js";
+import { onNotify, onNotifyArc, onNotifySinyal } from "../events.js";
+import { logger } from "../util/logger.js";
+import {
+  daftarPosisi, hargaPool, kartuArus, kawalManualTick, KV_POS, opsiBaku, type PosisiKawal,
+} from "../belajar/kawalManual.js";
+
+const tidur = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// --- pengirim Telegram sendiri (proses ini tidak memuat mesin bot) ----------------------------------------
+async function kirim(chatId: number, teks: string): Promise<void> {
+  const t = getConfig().telegram;
+  if (!chatId || !t.botToken) return;
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${t.botToken}/sendMessage`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: teks, disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const j = (await r.json()) as { ok: boolean; description?: string };
+    if (!j.ok) logger.warn(`kawal-argus: telegram gagal ${j.description ?? r.status}`);
+  } catch (err) {
+    logger.warn({ err: String(err) }, "kawal-argus: telegram gagal");
+  }
+}
+
+const keSinyal = (teks: string): Promise<void> => {
+  const t = getConfig().telegram;
+  return kirim(t.chatIdSinyal ?? t.chatId, teks);
+};
+
+function pasangSaluran(): void {
+  const t = getConfig().telegram;
+  onNotifySinyal((p) => kirim(t.chatIdSinyal ?? t.chatId, p));
+  onNotifyArc((p) => kirim(t.chatIdArc ?? t.chatId, p));
+  onNotify((p) => kirim(t.chatId, p));
+}
+
+// --- posisi paper cermin (varian MANUAL) -----------------------------------------------------------------
+async function pastikanCermin(p: PosisiKawal, harga: number): Promise<number | null> {
+  const ada = Number(kvGet(KV_POS(p.ca)) ?? 0);
+  if (ada) return ada;
+  upsertToken({ chain: p.chain, address: p.ca, symbol: p.symbol ?? null, name: p.symbol ?? null, priceUsd: harga, pairAddress: p.pool, source: "kawal-manual" });
+  const token = getTokenByAddress(p.chain, p.ca);
+  if (!token) return null;
+  const o = opsiBaku(p.zonaLo);
+  const modal = 40;
+  const slPct = Math.max(1, Math.round(((harga - o.slHarga) / harga) * 1000) / 10);
+  const plan: TradePlan = {
+    capitalUsd: modal,
+    rungs: [{ label: "MANUAL", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
+    slPct, slStrukturalPrice: o.slHarga,
+    tps: [{ naikPct: o.tp1Pct, jualPorsi: o.tp1Porsi }],
+    trailingPct: o.trailingPct, expiresAtMs: Date.now() + 7 * 24 * 3_600_000, hargaSaatRencana: harga,
+    catatan: [`Cermin posisi MANUAL pemilik. SL kartu $${o.slHarga} (dua bacaan), TP1 +${o.tp1Pct}% jual ${Math.round(o.tp1Porsi * 100)}%, sisa trailing ${o.trailingPct}% dari puncak.`],
+  };
+  const pos = await bukaPosisiUji({ ...token, price_usd: harga }, plan, "MANUAL", undefined, undefined, harga);
+  if (!pos) return null;
+  kvSet(KV_POS(p.ca), String(pos.id));
+  kvSetJson(`manual_posisi_${pos.id}`, { pemilik: true, ca: p.ca, zona: { lo: p.zonaLo, hi: p.zonaHi } });
+  // time stop dimatikan (1e9 menit): posisi ini mengikuti pemilik, bukan jam. Trailing baru aktif setelah TP1.
+  kvSetJson(`uji_posisi_${pos.id}`, { kode: "MANUAL", timeStopMenit: 1e9, minNaikPct: 0, trailingSetelahTp: 1, lantaiProfitPct: 0 });
+  kvSet(`varian_posisi_${pos.id}`, "MANUAL");
+  logger.info(`kawal-argus: posisi cermin MANUAL #${pos.id} $${modal} @ ${harga}`);
+  return pos.id;
+}
+
+async function main(): Promise<void> {
+  const cfg = getConfig().kawalManual;
+  const posisi = daftarPosisi();
+  if (!cfg.aktif || posisi.length === 0) { console.log("kawalManual tidak aktif / tidak ada posisi di config — berhenti."); return; }
+  pasangSaluran();
+  const mulai = Date.now();
+
+  // 1) posisi cermin dibuka di harga pool saat ini (atau hargaMasuk dari config) + kartu arus pertama
+  for (const p of posisi) {
+    const harga = await hargaPool(p);
+    if (harga === null) { console.log(`harga pool ${p.symbol ?? p.ca} tidak terbaca — cermin ditunda ke tick berikutnya`); continue; }
+    const id = await pastikanCermin(p, p.hargaMasuk > 0 ? p.hargaMasuk : harga);
+    console.log(`${p.symbol ?? p.ca}: harga ${harga}, cermin #${id ?? "-"}`);
+  }
+  await kawalManualTick();
+  for (const p of daftarPosisi()) {
+    const teks = await kartuArus(p, 60, Date.now());
+    if (teks) await keSinyal(teks);
+  }
+
+  let arusTerakhir = Date.now();
+  console.log(`kawal-argus jalan (pid ${process.pid}) · ${posisi.length} posisi · tick ${cfg.intervalDetik} dtk`);
+
+  // 2) lingkaran utama — tick pengawalan; kartu arus 30 mnt selama 6 jam pertama, sesudahnya 2 jam
+  for (;;) {
+    await tidur(cfg.intervalDetik * 1000);
+    try {
+      await kawalManualTick();
+    } catch (err) {
+      logger.warn({ err: String(err) }, "kawal-argus: tick gagal");
+    }
+    const kini = Date.now();
+    const jarakArus = (kini - mulai < cfg.arusJamCepat * 3_600_000 ? cfg.arusMenit : cfg.arusMenitLambat) * 60_000;
+    if (kini - arusTerakhir >= jarakArus) {
+      arusTerakhir = kini;
+      for (const p of daftarPosisi()) {
+        try {
+          const teks = await kartuArus(p, 60, kini);
+          if (teks) await keSinyal(teks);
+        } catch (err) {
+          logger.warn({ err: String(err) }, "kawal-argus: kartu arus gagal");
+        }
+      }
+    }
+  }
+}
+
+void main();

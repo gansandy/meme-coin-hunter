@@ -1548,6 +1548,27 @@ export const ConfigSchema = z.object({
     feeMaksPct: z.number().min(0).default(3),          // fee LP pool per swap; Arc punya pool 5–92 %
     wajibFeeDiketahui: z.boolean().default(true),
   }).default({ aktif: true, maksPosisiPerVarian: 6, raUmurMaksJam: 3, raNaik15MaksPct: 400, raMinVol15Usd: 8000, raMcMaksUsd: 2_000_000, awMinBeliUsd: 300, awUmurMaksJam: 24, awMcMaksUsd: 1_000_000, feeMaksPct: 3, wajibFeeDiketahui: true }),
+  // KAWAL POSISI MANUAL PEMILIK (17 Sep 2026): pemilik entry sendiri, bot hanya mengawasi & mengirim kartu keluar.
+  // Tidak pernah mengeksekusi apa pun. Posisi diisi manual di sini (satu baris per entry manual yang dikawal).
+  kawalManual: z.object({
+    aktif: z.boolean().default(false),
+    intervalDetik: z.number().int().min(15).max(300).default(30),
+    scanMenit: z.number().min(1).max(60).default(5),        // jarak minimal pemindaian transfer RPC (hemat CPU)
+    arusMenit: z.number().min(5).max(240).default(30),      // jarak kartu arus pada 6 jam pertama
+    arusJamCepat: z.number().min(0).max(48).default(6),
+    arusMenitLambat: z.number().min(10).max(720).default(120),
+    desimalToken: z.number().int().min(0).max(36).default(18),
+    posisi: z.array(z.object({
+      ca: z.string(),
+      chain: z.string().default("arc"),
+      pool: z.string(),
+      hargaMasuk: z.number().min(0).default(0),             // 0 = diisi dari harga pool saat pengawalan dimulai
+      zonaLo: z.number().min(0),
+      zonaHi: z.number().min(0),
+      symbol: z.string().nullable().default(null),
+      posisiId: z.number().nullable().default(null),        // id posisi paper cermin (varian MANUAL)
+    })).default([]),
+  }).default({ aktif: false, intervalDetik: 30, scanMenit: 5, arusMenit: 30, arusJamCepat: 6, arusMenitLambat: 120, desimalToken: 18, posisi: [] }),
   // KOLEKTOR SWAP ARC (18 Sep 2026, tindak lanjut Riset N): jalur harga PER SWAP + event ModifyLiquidity disimpan
   // terus-menerus ke arc_swap/arc_pool_liq supaya riset "kelahiran pool" bisa diulang di ≥ 72 jam data (syarat uji
   // dua paruh waktu & "satu hari ≤ 60 % untung"). Beban: 4 permintaan RPC per tick (±0,07/dtk pada 60 dtk).
