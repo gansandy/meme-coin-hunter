@@ -25,6 +25,17 @@
 //   • `evaluasi()` lib-bt dipakai APA ADANYA (tanpa-terbaik > 0, kedua paruh > 0 n ≥ 8, ≥ 3/4 exit tetangga > 0,
 //     satu hari ≤ 60 % untung, n ≥ 30).
 //
+// ⚠ DIVERGENSI FIDELITY 17 Sep 2026 (review Astra `astra/usulan/20260917-pdf-fidelity-profit.md`).
+// `src2/belajar/secondWave.ts` (kembaran live) SUDAH dipindahkan ke VOLUME BIN TERTUTUP (5 mnt, tape swap
+// `wb_tape`/`rh_swap`), safety UNKNOWN eksplisit, holder ≠ quality-wallet, dan dua lengan entry ber-definisi
+// observable. Berkas ini BELUM, dan sengaja: tape swap HISTORIS per token untuk semesta Solana 15 hari TIDAK ADA
+// di DB backtest (`wb_tape` baru mulai terkumpul jauh setelah periode yang diuji). Konsekuensinya:
+//   • stage 6 (D) di bawah masih memakai `vol24h_usd` = jendela ROLLING 24 jam → itu PROKSI, bukan
+//     "volume mengering lalu permintaan kembali" versi PDF;
+//   • `nilaiSafety` tanpa data mengembalikan skor 1 (bukan UNKNOWN), jadi angka F di sini lebih murah hati.
+// Karena itu `docs/riset/hasil-sw.md` harus dibaca sebagai "SW versi proksi TIDAK LOLOS" — bukan sebagai uji
+// setia PDF. Uji setia baru bisa dijalankan setelah ada tape swap historis (≥ 7 hari) untuk semesta SW.
+//
 // Exit PDF tidak bisa dinyatakan dengan `lib-bt.Exit` (dua TP bertingkat + SL harga absolut + tanpa trailing/
 // time stop), jadi ada mesin `simSW` di bawah. `simSW` dicek ulang terhadap `simulasi()` lib-bt pada mode yang
 // bisa dinyatakan keduanya dan harus cocok ke sen; hasil cek dicetak & disimpan di json.

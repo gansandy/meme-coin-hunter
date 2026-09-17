@@ -286,6 +286,14 @@ export async function startBot(): Promise<boolean> {
     try { const { ringkasWalletProfit } = await import("../belajar/walletProfit.js"); await ctx.reply(ringkasWalletProfit().slice(0, 3900)); }
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // TESIS → SUPPORT (varian TS, 17 Sep 2026, alur pemilik: "proyek bagus, tunggu harga jatuh ke support"):
+  //   /ts → watchlist aktif (zona bawah + berikutnya, uji selesai, invalidasi, TP1/TP2, horizon, CA penuh) +
+  //   rapor n kandidat per STATE, ledger entry per lengan, net tiap (lengan × kebijakan exit) pada cabang
+  //   pusat & stres, dan label diagnostik runner. Tiap lengan = rekening $40 TERPISAH, jangan dijumlahkan.
+  bot.command("ts", async (ctx) => {
+    try { const { teksTs } = await import("../belajar/ts.js"); await ctx.reply(teksTs().slice(0, 3900), { parse_mode: "HTML" }); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // leak.me (12 Sep 2026): /leakme [jam] → pos KOL-follow terbaru, pemetaan CA, hasil 1/6/24 jam
   // wallet hebat (12 Sep 2026): /wallethebat [minBeli] → penilaian on-chain per handle (hit ≥1,8× 24 jam, early), tanda INTI/FWT
   bot.command("wallethebat", async (ctx) => {

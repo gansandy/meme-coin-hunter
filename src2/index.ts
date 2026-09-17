@@ -207,6 +207,14 @@ async function main(): Promise<void> {
     // exit E3). Merekam SETIAP sinyal + quote roundtrip NYATA pada ukuran aktual; posisi PAPER $38 & $8 TANPA
     // kartu. Sengaja TIDAK ada di pt.varianGerbang → tidak pernah naik live. Anggaran berhenti: 24 Sep 2026.
     registerJob("dipliq", () => 30_000, jobAman("./belajar/dipliq.js", "dipliqTick", () => getConfig().dipliq.aktif));
+    // VARIAN TS — TESIS → SUPPORT → ABSORPSI (17 Sep 2026; docs/riset/RANCANGAN-TS.md):
+    // THESIS_WATCH → SUPPORT_WATCH → ABSORPTION_CANDIDATE → BASE_DIP_ENTRY | RECLAIM_ENTRY →
+    // ABSORPTION/REACCUMULATION/EXPANSION/DISTRIBUTION → STRUCTURAL_EXIT; UNKNOWN_DATA di tiap tahap dan
+    // TIDAK PERNAH dibaca sebagai absorpsi. Zona, invalidasi, horizon & ukuran DISIMPAN SEBELUM ENTRY
+    // (zona berubah = baris baru). Lengan A/B/C + kontrol U/TS0 dievaluasi TERPISAH, dua kebijakan exit
+    // (dasar & struktural) pada entry yang SAMA. Paper $8 (+ kembar $38), TANPA averaging.
+    // TS TIDAK ada di pt.varianGerbang → tidak pernah naik live otomatis.
+    registerJob("ts", () => getConfig().ts.intervalDetik * 1000, jobAman("./belajar/ts.js", "tsTick", () => getConfig().ts.aktif));
     registerJob("edge-trader", () => getConfig().pt.intervalJam * 3_600_000, jobAman("./belajar/edgeTrader.js", "edgeTraderTick", () => getConfig().pt.aktif), { runImmediately: true });
     registerJob("pt-siap", () => 30 * 60_000, jobAman("./belajar/edgeTrader.js", "ptSiapTick", () => getConfig().pt.aktif && getConfig().pt.siapLive.aktif));
     registerJob("arc-radar", () => getConfig().arcRadar.intervalDetik * 1000, jobAman("./belajar/arcRadar.js", "arcRadarTick", () => getConfig().arcRadar.aktif), { runImmediately: true });

@@ -1101,6 +1101,69 @@ export const ConfigSchema = z.object({
     quoteAktif: true, quoteJedaMs: 1200, quoteTimeoutMs: 8000,
     mulaiIso: "2026-09-17T00:00:00Z", targetToken: 30, hariAnggaran: 7,
   }),
+  // VARIAN TS — TESIS → SUPPORT → ABSORPSI (17 Sep 2026, alur pemilik + Astra). Pra-registrasi: docs/riset/RANCANGAN-TS.md.
+  // Mesin: THESIS_WATCH → SUPPORT_WATCH → ABSORPTION_CANDIDATE → BASE_DIP_ENTRY | RECLAIM_ENTRY →
+  // ABSORPTION/REACCUMULATION/EXPANSION/DISTRIBUTION → STRUCTURAL_EXIT; UNKNOWN_DATA di tiap tahap.
+  // Lengan entry BEKU & dievaluasi TERPISAH: A (support+tesis dasar) · B (BASE_DIP+flow) · C (RECLAIM+flow) ·
+  // U (tesis UNKNOWN, kontrol) · TS0 (entry saat ditemukan). Dua kebijakan exit (dasar & struktural) diuji pada
+  // ENTRY YANG SAMA. Paper saja: TS sengaja TIDAK ada di pt.varianGerbang.
+  // ⚠ SATU PUN ANGKA DI SINI TIDAK BOLEH DIUBAH sesudah kandidat pertama — hitungan 30 token unik mulai nol lagi.
+  ts: z.object({
+    aktif: z.boolean().default(true),
+    lenganKontrol: z.boolean().default(true),        // lengan U: token sebanding TANPA tesis (tesis UNKNOWN)
+    intervalDetik: z.number().int().min(15).default(60),
+    kepercayaanMin: z.string().default("sedang"),    // rendah | sedang | tinggi
+    nSumberMin: z.number().int().default(2),
+    umurMaksHari: z.number().default(7),
+    liqMinUsd: z.number().default(15_000),
+    supportMinSkor: z.number().default(40),          // skor minimum zona (deteksiSupport 0–100)
+    minKeluarga: z.number().int().default(2),        // ≥ 2 KELUARGA bukti independen (dua turunan harga sama = satu)
+    zonaTolPct: z.number().default(1.5),
+    konfirmasiBacaan: z.number().int().default(2),   // lengan A: bacaan tanpa low baru
+    invalidasiPct: z.number().default(2.5),          // harga < dasar zona − ini % = support pecah
+    invalidasiBacaan: z.number().int().default(2),
+    // SELL_DECAY (lengan B) — satu definisi diuji lebih dulu; 50 % TIDAK boleh disetel ulang sesudah hasil terlihat
+    decayAmbangPct: z.number().default(50),
+    decayBaselineBin: z.number().int().default(8),
+    decayBinTerbaru: z.number().int().default(2),
+    decayMinSwap: z.number().int().default(30),
+    reclaimMedianBin: z.number().int().default(8),   // lengan C: buyUSD bin reclaim > median 8 bin sebelumnya
+    retestTolPct: z.number().default(1),
+    ttlDetik: z.number().default(120),
+    tp1Pct: z.number().default(30), tp1Porsi: z.number().default(0.5),
+    trailingPct: z.number().default(25),             // kebijakan dasar: sisa sesudah TP1 trailing dari PUNCAK
+    modalUsd: z.array(z.number()).default([8, 38]),  // [utama, kembar]
+    // Horizon per JENIS narasi (jam), ditetapkan sebelum hasil — RANCANGAN-TS §1.4.
+    horizonJam: z.record(z.string(), z.number()).default({
+      "launchpad-backed": 48, "komunitas-internal": 48, "pendapatan-fee/buyback": 48,
+      "meta-tema": 12, "KOL-hype": 3, "tanpa-tesis": 3, lainnya: 12,
+    }),
+    barJam: z.number().default(4),
+    evalMenit: z.number().default(5),
+    maksEvalPerTick: z.number().int().default(6),    // jaga beban server 1 core
+    maksKandidatBaruPerTick: z.number().int().default(3),
+    maksKontrolPerTick: z.number().int().default(2),
+    maksAktif: z.number().int().default(25),
+    maksPosisiTerbuka: z.number().int().default(12), // total posisi paper TS* terbuka (3 lengan × 2 ukuran)
+    maksKartuPerJam: z.number().int().default(6),
+    maksPosisiChainReplay: z.number().int().default(4),  // slot rekening $40 pada replay ($8 × 4 = $32)
+    episodeJam: z.number().default(6),               // label diagnostik runner: jendela 6 jam
+    episodeKali: z.number().default(2),              // ≥ 2× harga acuan keputusan
+    // Anggaran berhenti (ditulis di kepala src2/belajar/ts.ts): 25 September 2026.
+    mulaiIso: z.string().default("2026-09-17T00:00:00Z"),
+    targetToken: z.number().int().default(30), targetEpisode: z.number().int().default(20),
+    hariAnggaran: z.number().int().default(8),
+  }).default({
+    aktif: true, lenganKontrol: true, intervalDetik: 60, kepercayaanMin: "sedang", nSumberMin: 2, umurMaksHari: 7,
+    liqMinUsd: 15_000, supportMinSkor: 40, minKeluarga: 2, zonaTolPct: 1.5, konfirmasiBacaan: 2,
+    invalidasiPct: 2.5, invalidasiBacaan: 2, decayAmbangPct: 50, decayBaselineBin: 8, decayBinTerbaru: 2,
+    decayMinSwap: 30, reclaimMedianBin: 8, retestTolPct: 1, ttlDetik: 120, tp1Pct: 30, tp1Porsi: 0.5,
+    trailingPct: 25, modalUsd: [8, 38],
+    horizonJam: { "launchpad-backed": 48, "komunitas-internal": 48, "pendapatan-fee/buyback": 48, "meta-tema": 12, "KOL-hype": 3, "tanpa-tesis": 3, lainnya: 12 },
+    barJam: 4, evalMenit: 5, maksEvalPerTick: 6, maksKandidatBaruPerTick: 3, maksKontrolPerTick: 2, maksAktif: 25,
+    maksPosisiTerbuka: 12, maksKartuPerJam: 6, maksPosisiChainReplay: 4, episodeJam: 6, episodeKali: 2,
+    mulaiIso: "2026-09-17T00:00:00Z", targetToken: 30, targetEpisode: 20, hariAnggaran: 8,
+  }),
   // RUNNER WATCH — Runner State Machine PRE-ENTRY (10 Sep 2026, rencana cari-runner §1–§5). Robinhood dulu.
   // pindai=true: watchlist + skor + kartu tanpa posisi; aktif=true: buka posisi paper varian R.
   runnerWatch: z.object({

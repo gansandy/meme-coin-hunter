@@ -36,6 +36,18 @@ kontrol acak = masuk acak 60 mnt SESUDAH sinyal (acak jam-sama tidak bisa dijala
 
 - 17 Sep malam: kolektor seluruh-chain rh_swap real-time; arc_tape/bsc_tape (147 wallet KOL, identitas handle→wallet konsisten 146/147); KAWANAN7 empat lengan beku + DIPLIQ shadow + Ledger Tesis + Clawrena fee + varian WP (wallet profit prospektif, deploy 18 Sep) terpasang. Pemilik entry manual ARGUS; koreksi metodologi pemilik: arus wallet harus dibaca per bin non-tumpang-tindih + kemiringan, bukan jendela kumulatif; kapitulasi (pembeli baru banyak, top-20 menambah, LP utuh) = sinyal entry menurut pemilik. Template OPTIMUS (RH 17 Sep, 3,25×/1 j) = jual besar mengering 5→2→0, netto jam terakhir positif, pembeli unik 2×, top-20 13 menambah/0 mengurangi, 1–3 j sebelum naik.
 
+## Arahan PROFIT & definisi pemilik (17 Sep 2026, ditegaskan lewat dua PDF asli — PERMANEN)
+Pemilik mengunggah `Runner_Detection_Absorption_State_Machine.pdf` dan `mage-cli_Solana_Second_Wave_Hunter.pdf` dengan kalimat **"ini yang aku minta agar
+bisa profit"**. Urutan yang harus dihormati, dan tidak boleh ditukar dengan metrik lain: **narasi/tesis proyek → conviction yang berbasis bukti → tunggu
+SUPPORT yang bisa dijelaskan (dari struktur + transaksi, bukan "turun sekian % dari ATH") → baca PERUBAHAN PERILAKU WALLET dan RESPONS HARGA → entry/hold/exit
+yang menghasilkan PROFIT BERSIH pada rekening.** Keberhasilan mendeteksi token yang akhirnya naik BUKAN tujuan dan tidak boleh menggantikan tujuan; begitu
+juga jumlah fitur, jumlah kartu, skor tinggi, atau puncak harga yang terlewat. Konsekuensi yang mengikat pekerjaan kode: (a) UNKNOWN bukan lulus dan bukan nol —
+data yang hilang harus terlihat sebagai UNKNOWN di kartu maupun di skor; (b) hard-safety yang terbaca menolak, unknown hanya menurunkan status ke observasi;
+(c) hitungan transaksi bukan nominal, holder count bukan kualitas wallet, volume rolling bukan volume interval, transfer bukan swap, wallet tak teratribusi
+bukan wallet nyata; (d) dua indikator turunan harga yang sama bukan dua bukti; (e) ambang yang kita karang ditandai "angka kami" dan diuji, bukan diwariskan
+sebagai fakta PDF; (f) kedua PDF TIDAK memuat hasil uji profit — kekurangan fidelity bukan bukti bahwa PDF pasti menguntungkan.
+Implementasi & uji: `astra/permintaan/20260917-pdf-fidelity-profit.md` (balasan lengkap, tabel kebutuhan→fungsi→data→proksi→perbaikan).
+
 ## Hipotesis pemilik yang harus dihormati
 Trader profit: riset narasi, conviction, entry di koreksi/support (bukan % dari ATH), averaging 1-1-2-4, pantau volume & wallet bagus; scalping berputar di semesta ±30 token/hari;
 wallet "exit liquidity" sebagai sinyal kontrarian; KOL buy hanya pemicu, entry saat retrace ke harga KOL/support.
