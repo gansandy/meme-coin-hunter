@@ -15,6 +15,8 @@
 //   • Penyebut rug-rate hanya pool yang umurnya SUDAH melewati jendela 60 menit (kolom n_matang). Pool berumur
 //     10 menit belum boleh dihitung "tidak rug".
 //   • Tidak ada kartu, tidak ada sinyal, tidak ada varian paper. Hanya tabel + /arc peluncur.
+//   • Deployer token TIDAK diambil ulang di sini: `arc_pool.deployer` (migrasi 058) sudah diisi arc-mikro dari
+//     tx mint pertama, dan menambah panggilan RPC sendiri akan melanggar pagu ±1 req/dtk untuk RPC Arc publik.
 import { getConfig } from "../config.js";
 import { getDb } from "../db/database.js";
 import { logger } from "../util/logger.js";
