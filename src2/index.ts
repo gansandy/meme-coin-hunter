@@ -238,6 +238,7 @@ async function main(): Promise<void> {
     registerJob("leakme", () => getConfig().leakMe.intervalDetik * 1000, jobAman("./belajar/leakMe.js", "leakMeTick", () => getConfig().leakMe.aktif));
     registerJob("meta-tema", () => getConfig().metaTema.intervalMenit * 60_000, jobAman("./belajar/metaTema.js", "metaTemaTick", () => getConfig().metaTema.aktif));
     registerJob("kolplus", () => getConfig().kolplus.intervalDetik * 1000, jobAman("./belajar/kolPlus.js", "kolPlusTick", () => getConfig().kolplus.aktif));
+    registerJob("klan-elit", () => getConfig().klanElit.intervalDetik * 1000, jobAman("./belajar/klanElit.js", "klanElitTick", () => getConfig().klanElit.aktif));
     registerJob("saran-alpha", () => getConfig().saranAlpha.intervalMenit * 60_000, jobAman("./belajar/saranAlpha.js", "saranAlphaTick", () => getConfig().saranAlpha.aktif && getConfig().pembacaAlpha.aktif));
     registerJob("hood-forensik", () => getConfig().hoodIntel.intervalForensikMenit * 60_000, async () => {
       if (!getConfig().hoodIntel.aktif) return;

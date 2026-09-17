@@ -1140,6 +1140,32 @@ export const ConfigSchema = z.object({
     maksUmurEventMenit: z.number().min(1).default(20),
     chatLeaderboardId: z.string().default("-1004489332637"), // @fomoleaderboardfeed (dm_pantau.chat_id)
   }).default({ aktif: true, handles: ["quanterty", "bluntz_capital"], chains: ["robinhood", "bsc"], mcapMaksUsd: 500_000, minBeliUsd: 500, slPct: 50, timeStopMenit: 720, minNaikPct: 10, maksPosisi: 4, maksPerHari: 8, porsiTambah1: 0.5, porsiTambah2: 0.6, minUntungTambahPct: 15, ikutKeluarSaatDiaJual: true, intervalDetik: 30, maksUmurEventMenit: 20, chatLeaderboardId: "-1004489332637" }),
+  // VARIAN KE — KLAN ELIT (pemilik 17 Sep 2026): konfluensi beli beberapa anggota satu klan fomo.family pada token
+  // yang sama dalam jendela pendek. PAPER saja (kode "KE"), TIDAK pernah masuk pt.varianGerbang.
+  // `namaKlan` kosong → klan ber-PnL tertinggi dipakai. Riset: docs/riset/hasil-klan.md.
+  klanElit: z.object({
+    aktif: z.boolean().default(true),
+    namaKlan: z.string().default("Fantom Troupe"),        // kosong → klan ber-PnL tertinggi di sumber_china
+    handleTambahan: z.array(z.string()).default(["unipcs", "0xcryptosaiyan", "bjornXBT", "Hands", "itszerocap", "AFoolOne"]),
+    k: z.number().int().min(2).max(10).default(3),        // anggota berbeda yang harus membeli
+    jendelaMenit: z.number().min(1).default(60),
+    umurMaksJam: z.number().min(1).default(48),
+    chains: z.array(z.string()).default(["robinhood", "bsc", "solana"]),
+    mcapMaksUsd: z.number().min(0).default(1_000_000),
+    slPct: z.number().min(5).max(95).default(30),
+    tp1Pct: z.number().min(5).default(50),
+    porsiTp1: z.number().min(0).max(1).default(0.5),
+    timeStopMenit: z.number().int().min(10).default(360),
+    minNaikPct: z.number().default(10),
+    maksPosisi: z.number().int().min(1).default(4),
+    ikutKeluar: z.boolean().default(true),
+    minJualSideUsd: z.number().min(0).default(300),
+    jedaUlangJam: z.number().min(1).default(6),
+    maksUmurEventMenit: z.number().min(1).default(20),
+    intervalDetik: z.number().min(30).default(300),       // job 5 menit
+    /** true hanya bila ada sel (k, W) yang LOLOS uji di hasil-klan.md — mengatur tanda peringatan di kartu. */
+    lolosUji: z.boolean().default(false),
+  }).default({ aktif: true, namaKlan: "Fantom Troupe", handleTambahan: ["unipcs", "0xcryptosaiyan", "bjornXBT", "Hands", "itszerocap", "AFoolOne"], k: 3, jendelaMenit: 60, umurMaksJam: 48, chains: ["robinhood", "bsc", "solana"], mcapMaksUsd: 1_000_000, slPct: 30, tp1Pct: 50, porsiTp1: 0.5, timeStopMenit: 360, minNaikPct: 10, maksPosisi: 4, ikutKeluar: true, minJualSideUsd: 300, jedaUlangJam: 6, maksUmurEventMenit: 20, intervalDetik: 300, lolosUji: false }),
   saranAlpha: z.object({
     aktif: z.boolean().default(true),
     intervalMenit: z.number().min(5).default(30),
