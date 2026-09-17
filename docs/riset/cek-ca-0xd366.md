@@ -48,10 +48,22 @@ tidak punya kolom token (`address: null`, `symbol: "-"`) — hubungan protokol �
 **KIRIM** — tidak ada ❌; dua ❔ (atribusi peluncur belum ada; likuiditas adalah estimasi on-chain, bukan bacaan
 langsung) disebut eksplisit di kartu, bersama koreksi klaim "Top 11" dan peringatan token tiruan.
 
-Kartu `🔎 CEK CA (permintaan pemilik)` dikirim ke penerima sinyal (`telegram.chatIdSinyal`) dan grup ARC
+Kartu `🔎 CEK CA (permintaan pemilik)` **seharusnya** ke penerima sinyal (`telegram.chatIdSinyal`) dan grup ARC
 (`telegram.chatIdArc`) lewat `src2/alat/kirim-telegram.ts` (hanya HTTP API Telegram; proses bot tidak disentuh,
-tidak ada restart, tidak ada live trade). Token juga dimasukkan ke watchlist mikro tier 1 (`mikro_watch` +
-kv `runner_<id>`) supaya snapshot-nya terekam 24 jam ke depan.
+tidak ada restart, tidak ada live trade).
+
+**Yang benar-benar terjadi (17 Sep 13:5x UTC):** jump host 143.198.87.76 mati di tengah jalan (empat kali
+`Connection timed out`; jalur langsung ke 162.243.55.229 memang diblokir firewall). Karena kedua chat id itu
+hanya ada di `config/config.json` **server**, kartu dikirim dari laptop ke **chat utama** pemilik
+(`telegram.chatId`, msg 68817) dengan catatan kaki alasannya. Dua hal yang masih tertunggak sampai server bisa
+dihubungi lagi:
+
+1. kirim ulang kartu ke chat sinyal & grup ARC:
+   `node_modules/.bin/tsx src2/alat/kirim-telegram.ts --chat=sinyal,arc --file=kartu.txt`;
+2. masukkan token ke watchlist mikro tier 1 — baris `mikro_watch` (tier 1, prioritas 100, `state_pra='WATCH'`)
+   untuk `tokens.id` = 4442386 (chain arc, sudah ada di DB, status WATCHING) + kv `runner_4442386` =
+   `{"pada":<now>,"skor":60,"tier":1}`, persis seperti `pantauTokenManual()`. Catatan: candle 5 menit pool ini
+   **sudah** direkam otomatis oleh arcRadar (`arc_pool_5m`), jadi jejak 24 jam tidak hilang sepenuhnya.
 
 ## 4. Catatan untuk pembaca berikutnya
 
