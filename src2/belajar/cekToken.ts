@@ -6,8 +6,8 @@
 // data yang sama —
 //   ambilSumberCek()   : semua panggilan luar (DexScreener 1× per chain tebakan, GMGN 3×) + bacaan DB → SumberCek
 //   susunObjekCek()    : murni (tanpa jaringan) SumberCek → ObjekCek (JSON untuk /api/v2/cek)
-//   formatTeksCek()    : ObjekCek → teks Telegram = teks LAMA persis + 3 baris baru (👛 Wallet, 💭 Thesis, 🏃 Runner)
-//                        + tautan dashboard #cek=<chain>:<ca>
+//   formatTeksCek()    : ObjekCek → teks Telegram = teks LAMA persis + baris "Volume: …" (label VOLUME-1) + 3 baris
+//                        baru (👛 Wallet, 💭 Thesis, 🏃 Runner) + tautan dashboard #cek=<chain>:<ca>
 //   laporanCekToken()  : pembungkus lama (/cek) — tidak berubah bagi pemanggil.
 // Lapisan wallet (kualitasWalletToken), thesis (thesisToken) dan runner (skorMasukToken) hanya DB.
 import { getConfig } from "../config.js";
