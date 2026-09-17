@@ -1880,6 +1880,21 @@ export const ConfigSchema = z.object({
     umurMaksJam: z.number().min(1).default(24),       // tweet lebih tua dari ini tidak disimpan
     simpanHari: z.number().int().min(0).default(60),
   }).default({ aktif: false, intervalMenit: 5, handle: [], instance: ["nitter.netbub.com", "nitter.meowing.monster", "xcancel.com"], maksHandle: 30, jedaDetik: 2, timeoutDetik: 12, umurMaksJam: 24, simpanHari: 60 }),
+  // CALL KOL — REKAM JEJAK YANG BISA DIVERIFIKASI (17 Sep 2026, perintah pemilik soal `lordjewawut`: "bangun
+  // rekam jejak yang bisa diverifikasi, lalu pantau posting barunya"). Modul src2/belajar/kolCall.ts membaca
+  // timeline handle di `handle` lewat instance Nitter yang sama dengan xSebut, menyimpan posting bersikap ke
+  // tabel `kol_call` (waktu posting ASLI + kutipan + zona mcap yang ia sebut), lalu job label mengisi hasilnya
+  // dari token_snapshots. Kartu `📣 JEWAWUT` berlabel SUMBER TUNGGAL dan TIDAK membuka posisi apa pun.
+  // Rekam jejak & gap data: docs/riset/rekam-jejak-jewawut.md.
+  kolCall: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().int().min(1).default(5),
+    handle: z.array(z.string()).default(["lordjewawut"]),
+    jedaDetik: z.number().min(1).default(2),           // jeda antar handle (sopan ke instance publik)
+    umurMaksJam: z.number().min(1).default(6),         // posting lebih tua dari ini tidak memicu kartu
+    maksKartuPerJam: z.number().int().min(0).max(30).default(6),
+    simpanHari: z.number().int().min(0).default(0),    // 0 = simpan selamanya (ini rekam jejak, bukan cache)
+  }).default({ aktif: true, intervalMenit: 5, handle: ["lordjewawut"], jedaDetik: 2, umurMaksJam: 6, maksKartuPerJam: 6, simpanHari: 0 }),
   // JALUR CEPAT — PENGUKUR BAYANGAN (Riset M, 17 Sep 2026, src2/cepat/pantauWalletCepat.ts). WebSocket Helius
   // `logsSubscribe` per wallet KOL Solana → tabel `cepat_deteksi`. TIDAK membuka posisi paper/live dan TIDAK
   // mengirim kartu Telegram; hanya satu baris ringkasan di laporan PM. Tujuannya menjawab dalam 3–5 hari:
