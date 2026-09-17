@@ -240,6 +240,33 @@ export const ATURAN_BEKU: AturanBeku[] = [
     },
   },
   {
+    nama: "PY_WALLET_ROI", versi: "PY-WALLET-ROI-2", dibekukanPada: HARI(2026, 9, 17, 20), aktif: true,  // = 18 Sep 03:00 WIB
+    rationale:
+      "VERSI YANG BENAR-BENAR DIPAKAI KODE (papan `roi` di walletProfit.ts + lengan paper WR). PY-WALLET-ROI-1 " +
+      "tetap terdaftar apa adanya sebagai pra-registrasi peta ponyin; versi ini berbeda pada DUA hal, keduanya " +
+      "dibekukan SEBELUM papan ROI pertama terbit: (a) minTokenUntung 3 → 0, karena 'wajib ≥ 3 token untung' " +
+      "adalah lantai win rate yang menyamar dan justru menghukum wallet ekor-gemuk yang dicari hipotesis ini " +
+      "(hasil-pw.md: median 89 % PnL wallet pemenang dari SATU token); (b) jendela lead-time 6 j → 24 j supaya " +
+      "memakai `puncakSetelah()` yang sudah ada beserta penjaga glitch harganya — klaim materi 2–15 menit tetap " +
+      "diuji di dalam jendela itu. Peringkat = ROI bersih terealisasi per dolar yang dikerahkan (pnl ÷ modal, " +
+      "BUKAN tanpaTerbaik) × √min(token unik, 10) sebagai konsistensi ringan. Satu-satunya lantai yang tersisa " +
+      "adalah ROI per dolar > 0 — itu bukan win rate. Saringan lain (bot lewat kelas+keyakinan klasifikasiWallet, " +
+      "infrastruktur, sniper blok-lahir, ≥ 5 posisi tertutup FIFO, ≥ 3 hari aktif, ukuran median $50–$5.000), " +
+      "gerbang entry, ukuran $8 dan exit X1 SAMA PERSIS dengan WP — kode yang sama, supaya yang berbeda antara " +
+      "kedua lengan hanya PEMILIHAN wallet. Pra-registrasi: docs/riset/RANCANGAN-WP-ROI.md, stop-budget 25 Sep.",
+    universe:
+      "wallet di tape yang sama dengan papan WP (rh_swap eksak; arc_tape/bsc_tape; wb_tape Solana mode " +
+      "PERKIRAAN dan wajib dilabeli) · jendela 7 hari · kohort = 20 teratas papan ROI D−1, beku 24 jam",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "ALLINU", "RugDalio"],
+    nilai: {
+      minMenangPct: 0, minTokenUntung: 0, minTradeTutup: 5, minHariAktif: 3,
+      ukuranMinUsd: 50, ukuranMaksUsd: 5_000, roiPerDolarMin: 0,
+      peringkat: "roi = (pnl / modal) * sqrt(min(nToken,10))", leadTimeJendelaJam: 24,
+      leadTimeMinMenit: 2, leadTimeMaksMenit: 15, kohortN: 20, modalUsd: 8,
+      minTokenUnikVonis: 30, irisanMaksPct: 80,
+    },
+  },
+  {
     nama: "PY_FEEHIDUP", versi: "PY-FEEHIDUP-1", dibekukanPada: HARI(2026, 9, 17, 20), aktif: false, rancangan: true,  // = 18 Sep 03:00 WIB
     rationale:
       "Bab 2 'Global Fees' ponyin.id dalam versi yang BUKAN tautologi. Versi materinya (fee LP ÷ volume) sudah " +

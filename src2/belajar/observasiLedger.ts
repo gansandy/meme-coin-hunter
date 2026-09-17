@@ -39,7 +39,10 @@ import { logger } from "../util/logger.js";
 
 // "BG" = shadow GERBANG BUNDLE (BUNDLE-SKOR-1, 18 Sep 2026): setiap keputusan yang menyentuh bundle dicatat,
 // baik yang dulu ditolak lalu kini lolos maupun yang tetap ditolak — lihat docs/riset/RANCANGAN-BUNDLE-SKOR.md.
-export type VarianObservasi = "SW" | "AB" | "MP" | "TS" | "BG";
+// "WR" = lengan pembanding WALLET-ROI (PY-WALLET-ROI-2, 18 Sep 2026): kohort dari papan ROI (tanpa lantai win
+// rate) — lihat docs/riset/RANCANGAN-WP-ROI.md. Lengan WP yang lama sengaja BELUM disambung ke ledger ini:
+// WP dibekukan, dan menyambungkannya sekarang akan mengubah lengan yang sedang diukur.
+export type VarianObservasi = "SW" | "AB" | "MP" | "TS" | "BG" | "WR";
 export type StatusObservasi = "lulus" | "observasi" | "ditolak";
 export type FillObservasi = "fill" | "no_fill" | "unpriced";
 export type Maturity = "pending" | "selesai" | "tak_terukur";
@@ -69,7 +72,7 @@ export const SL_BAKU_PCT = 25;
  * Horizon BEKU per varian (jam), ditetapkan sebelum hasil. TS memakai horizon per JENIS narasi yang sudah
  * dibekukan di varian itu sendiri dan mengirimkannya lewat `horizonJam`.
  */
-export const HORIZON_BEKU: Record<VarianObservasi, number> = { SW: 24, AB: 12, MP: 6, TS: 12, BG: 48 };
+export const HORIZON_BEKU: Record<VarianObservasi, number> = { SW: 24, AB: 12, MP: 6, TS: 12, BG: 48, WR: 24 };
 
 const adaTabel = (db: Database.Database, n: string): boolean =>
   !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);

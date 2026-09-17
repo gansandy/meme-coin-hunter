@@ -834,6 +834,11 @@ export function barisPmRekening(): string[] {
 // WP (walletProfit/walletKonfirmasi) sedang diubah agen lain (18 Sep 2026). Antarmukanya sudah siap di sini dan
 // TIDAK memerlukan perubahan modul ini: panggil `mintaEntryWp()` sebelum membuka posisi, lalu `daftarkanPosisi()`.
 // DISAMBUNGKAN SETELAH MERGE — jangan menambahkan impor ke walletProfit.ts sebelum cabang itu masuk.
+//
+// CATATAN 18 Sep 2026: lengan PEMBANDING `WR` (papan ROI, docs/riset/RANCANGAN-WP-ROI.md) SUDAH tersambung ke
+// modul ini lewat `mintaEntry({ varian: "WR", lengan: "ikut", exit: "X1" })` → kebijakan `WR:ikut:X1`. Itu lengan
+// BARU, bukan WP: lengan WP yang beku tetap belum tersambung, persis seperti peringatan di atas. Rekening WR
+// sengaja MENCATAT tanpa MEMVETO entry — kalau ia memveto sedangkan WP tidak, kedua lengan berhenti sebanding.
 export const SUMBER_WP = "wp:wallet_konfirmasi";
 export const mintaEntryWp = (q: Omit<PermintaanEntry, "varian" | "sumber"> & { sumber?: string }): IzinEntry =>
   mintaEntry({ ...q, varian: "WP", sumber: q.sumber ?? SUMBER_WP });

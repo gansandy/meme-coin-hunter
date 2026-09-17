@@ -17,9 +17,13 @@
 //  10.  kohort beku + kontrol sepadan: kontrol tidak beririsan dengan kohort dan dipadankan ukurannya;
 //  11.  spearman: papan identik → 1, papan terbalik → −1;
 //  12.  determinisme RNG kontrol (seed sama → hasil sama).
+//  13.  PAPAN ROI (lengan pembanding WR, PY-WALLET-ROI-2): wallet menang 20 % tetapi ROI tinggi LOLOS papan
+//       ROI dan TIDAK lolos papan menang; bot/infra/sniper tetap dibuang; lead-time; dua papan tidak saling
+//       menimpa (satu wallet punya peringkat sendiri di masing-masing papan).
 import {
-  ASET_QUOTE, deteksiBot, deteksiSniper, kontrolSepadan, median, pnlFifo, ringkasWallet, rngSeed, skorWp, spearman,
-  susunPapan, SARING_BAKU, type RingkasWallet, type TradeWp,
+  ASET_QUOTE, alasanTolakRoi, deteksiBot, deteksiSniper, kontrolSepadan, leadTimeMedian, median, nilaiRoi, pnlFifo,
+  ringkasWallet, rngSeed, saringRoi, skorRoi, skorWp, spearman, susunPapan, susunPapanRoi, SARING_BAKU,
+  type RingkasWallet, type TradeWp,
 } from "../belajar/walletProfit.js";
 
 let gagal = 0;
@@ -225,6 +229,139 @@ console.log("\n── 12. rng deterministik ──");
   harap(a.join(",") === b.join(","), "seed sama → deret sama");
   harap(a.join(",") !== c.join(","), "seed beda → deret beda");
   harap(a.every((v) => v >= 0 && v < 1), "nilai di [0,1)");
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════════════
+// 13. PAPAN ROI — lengan pembanding WR (PY-WALLET-ROI-2, docs/riset/RANCANGAN-WP-ROI.md)
+//
+// Inti eksperimen: wallet EKOR-GEMUK (menang 20 %, satu token membawa seluruh untung) harus LOLOS papan ROI
+// dan TETAP DITOLAK papan menang. Kalau uji ini hijau di kedua sisi, kedua papan memilih wallet yang sama dan
+// eksperimennya tidak menjawab apa pun.
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+/** Wallet ekor-gemuk: 5 token, 1 menang besar, 4 kalah kecil, 4 hari aktif, ukuran median $100. */
+function ekorGemuk(opsi: { cepat?: boolean; sniper?: boolean } = {}): TradeWp[] {
+  const out: TradeWp[] = [];
+  const tokens: Array<[string, number, number]> = [
+    ["HOKI", 0, 1100], ["L1", 1, 60], ["L2", 2, 60], ["L3", 3, 60], ["L4", 3, 60],
+  ];
+  tokens.forEach(([tok, d, hasil], i) => {
+    const beliTs = hari(d) + i * 3600e3;
+    // `cepat`: jual 5 detik sesudah beli → balik < 10 dtk (deteksiBot + klasifikasiWallet "bot").
+    const jualTs = opsi.cepat ? beliTs + 5_000 : beliTs + 3600e3;
+    const extra = opsi.sniper && tok === "HOKI" ? { blok: 100, lahirBlok: 100 } : {};
+    out.push(t(tok, "beli", beliTs, 100, 100, extra));
+    out.push(t(tok, "jual", jualTs, 100, hasil));
+  });
+  return out;
+}
+
+console.log("\n── 13a. saringan ROI = SARING_BAKU dengan TEPAT dua pelonggaran ──");
+{
+  const s = saringRoi();
+  harap(s.minMenangPct === 0 && s.minTokenUntung === 0, `lantai menang & token untung dinolkan (dapat ${s.minMenangPct}/${s.minTokenUntung})`);
+  const beda = (Object.keys(s) as Array<keyof typeof s>).filter((k) => s[k] !== SARING_BAKU[k]);
+  harap(beda.length === 2, `TIDAK ADA ambang lain yang ikut berubah (yang berbeda: ${beda.join(", ")})`);
+}
+
+console.log("\n── 13b. wallet menang 20 % tetapi ROI tinggi: LOLOS papan ROI, DITOLAK papan menang ──");
+{
+  const r = ringkasWallet("robinhood", "wEkor", ekorGemuk());
+  const roi = nilaiRoi(r, saringRoi());
+  harap(dekat(r.menangPct, 20), `menang 20 % (dapat ${r.menangPct.toFixed(0)} %)`);
+  harap(dekat(r.pnl, 840) && dekat(r.modal, 500), `pnl 840 atas modal 500 (dapat ${r.pnl.toFixed(0)}/${r.modal.toFixed(0)})`);
+  harap(r.nTutup === 5 && r.nHariAktif === 4, `5 posisi tertutup, 4 hari aktif (dapat ${r.nTutup}/${r.nHariAktif})`);
+  harap(r.alasanTolak !== null, `papan MENANG menolak: ${r.alasanTolak}`);
+  harap(roi.alasanTolakRoi === null, `papan ROI MENERIMA wallet ini (dapat: ${roi.alasanTolakRoi})`);
+  harap(dekat(roi.roiPerDolar, 1.68), `ROI per dolar 1,68 (dapat ${roi.roiPerDolar.toFixed(3)})`);
+  harap(dekat(roi.skorRoi, 1.68 * Math.sqrt(5)), `skor = ROI/$ × √token unik (dapat ${roi.skorRoi.toFixed(3)})`);
+  // tanpa-terbaik NEGATIF justru wallet seperti inilah yang dibuang papan lama — itu yang sedang diuji.
+  harap(roi.tanpaTerbaik < 0, `tanpa-terbaik ${roi.tanpaTerbaik.toFixed(0)} < 0: papan lama memang membuang wallet ekor-gemuk`);
+}
+
+console.log("\n── 13c. bot / infrastruktur / sniper TETAP dibuang di papan ROI ──");
+{
+  const bot = nilaiRoi(ringkasWallet("robinhood", "wBot", ekorGemuk({ cepat: true })), saringRoi());
+  harap(bot.alasanTolakRoi !== null && bot.alasanTolakRoi.startsWith("bot"), `bot ditolak: ${bot.alasanTolakRoi}`);
+  harap(bot.kelas === "bot" && bot.keyakinanKelas > 0, `kelas+keyakinan dipakai, bukan bendera biner (dapat ${bot.kelas}/${bot.keyakinanKelas})`);
+  const infra = nilaiRoi(ringkasWallet("robinhood", "wInfra", ekorGemuk(), { infra: true }), saringRoi());
+  harap(infra.alasanTolakRoi !== null && infra.alasanTolakRoi.startsWith("infrastruktur"), `infra ditolak: ${infra.alasanTolakRoi}`);
+  const sniper = nilaiRoi(ringkasWallet("robinhood", "wSniper", ekorGemuk({ sniper: true })), saringRoi());
+  harap(sniper.alasanTolakRoi !== null && sniper.alasanTolakRoi.includes("sniper"), `sniper blok-lahir ditolak: ${sniper.alasanTolakRoi}`);
+  // Sedikit trade / hari aktif tetap ditolak — pelonggaran HANYA pada win rate.
+  const tipis = nilaiRoi(ringkasWallet("robinhood", "wTipis", [
+    t("A", "beli", m(0), 100, 100), t("A", "jual", m(60), 100, 900),
+  ]), saringRoi());
+  harap(tipis.alasanTolakRoi !== null && tipis.alasanTolakRoi.startsWith("posisi tertutup"), `1 posisi tutup tetap ditolak: ${tipis.alasanTolakRoi}`);
+}
+
+console.log("\n── 13d. lantai yang tersisa BUKAN win rate: ROI bersih ≤ 0 ditolak ──");
+{
+  const rugi: TradeWp[] = [];
+  ["A", "B", "C", "D", "E"].forEach((tok, i) => {
+    const ts = hari(i % 4) + i * 3600e3;
+    rugi.push(t(tok, "beli", ts, 100, 100), t(tok, "jual", ts + 3600e3, 100, 70));
+  });
+  const r = nilaiRoi(ringkasWallet("robinhood", "wRugi", rugi), saringRoi());
+  harap(r.alasanTolakRoi !== null && r.alasanTolakRoi.includes("ROI"), `wallet rugi bersih ditolak: ${r.alasanTolakRoi}`);
+  harap(r.alasanTolakRoi !== null && r.alasanTolakRoi.includes("BUKAN lantai win rate"), "alasannya menyatakan eksplisit bahwa ini bukan lantai win rate");
+  // Menang 0 % TIDAK PERNAH menjadi alasan tolak di papan ROI.
+  harap(!(r.alasanTolakRoi ?? "").includes("menang"), "kata 'menang' tidak muncul sebagai alasan tolak papan ROI");
+  harap(alasanTolakRoi({ ...r, pnl: 1, modal: 1 }) === null, "wallet yang sama dengan ROI positif langsung lolos (yang mengikat hanya ROI)");
+}
+
+console.log("\n── 13e. dua papan TIDAK saling menimpa ──");
+{
+  // Tiga wallet: ekor-gemuk (ROI saja), konsisten (kedua papan), rugi (tidak keduanya).
+  const konsisten: TradeWp[] = [];
+  ["K1", "K2", "K3", "K4", "K5"].forEach((tok, i) => {
+    const ts = hari(i % 4) + i * 3600e3;
+    konsisten.push(t(tok, "beli", ts, 100, 100), t(tok, "jual", ts + 3600e3, 100, 130));
+  });
+  const rugi: TradeWp[] = [];
+  ["R1", "R2", "R3", "R4", "R5"].forEach((tok, i) => {
+    const ts = hari(i % 4) + i * 3600e3;
+    rugi.push(t(tok, "beli", ts, 100, 100), t(tok, "jual", ts + 3600e3, 100, 70));
+  });
+  const semua = [
+    nilaiRoi(ringkasWallet("robinhood", "wEkor", ekorGemuk()), saringRoi()),
+    nilaiRoi(ringkasWallet("robinhood", "wKonsisten", konsisten), saringRoi()),
+    nilaiRoi(ringkasWallet("robinhood", "wRugi", rugi), saringRoi()),
+  ];
+  const papanMenang = susunPapan(semua);
+  const papanRoi = susunPapanRoi(semua);
+  harap(papanMenang.lolos.map((r) => r.wallet).join(",") === "wKonsisten", `papan menang hanya meloloskan wallet konsisten (dapat ${papanMenang.lolos.map((r) => r.wallet).join(",") || "-"})`);
+  harap(papanRoi.lolos.length === 2 && papanRoi.lolos[0]!.wallet === "wEkor", `papan ROI meloloskan 2 wallet, ekor-gemuk di puncak (dapat ${papanRoi.lolos.map((r) => r.wallet).join(",")})`);
+  // Metrik KEDUA papan hidup berdampingan pada objek yang sama — inilah yang disimpan satu baris di wallet_profit.
+  const ekor = semua[0]!;
+  harap(ekor.alasanTolak !== null && ekor.alasanTolakRoi === null, "satu wallet memuat vonis KEDUA papan sekaligus, tidak saling menimpa");
+  harap(ekor.skor !== ekor.skorRoi, `skor papan menang (${ekor.skor.toFixed(3)}) ≠ skor papan ROI (${ekor.skorRoi.toFixed(3)})`);
+  harap(dekat(skorWp(ekor.tanpaTerbaik, ekor.modal, ekor.nTokenUntung), ekor.skor), "skor papan menang wallet ekor-gemuk TIDAK berubah karena papan ROI ditambahkan");
+  harap(dekat(skorRoi(0, 0, 5), 0), "modal 0 → skor ROI 0, bukan NaN/Infinity");
+}
+
+console.log("\n── 13f. lead-time (median menit beli → puncak 24 j) ──");
+{
+  const M = 60e3;
+  const a = leadTimeMedian([
+    { beliTs: 0, puncakTs: 10 * M },
+    { beliTs: 0, puncakTs: 20 * M },
+    { beliTs: 0, puncakTs: 60 * M },
+  ]);
+  harap(a.menit !== null && dekat(a.menit, 20) && a.n === 3, `median 20 mnt atas 3 token (dapat ${a.menit}/${a.n})`);
+  const b = leadTimeMedian([
+    { beliTs: 0, puncakTs: null },              // token tanpa data harga
+    { beliTs: 100 * M, puncakTs: 50 * M },      // puncak SEBELUM beli → data tidak konsisten
+    { beliTs: 0, puncakTs: 0 },                 // puncak tepat saat beli → bukan lead-time
+    { beliTs: 0, puncakTs: 30 * M },
+  ]);
+  harap(b.menit !== null && dekat(b.menit, 30) && b.n === 1, `pasangan tak sahih DIBUANG, bukan dihitung nol (dapat ${b.menit}/${b.n})`);
+  harap(leadTimeMedian([]).menit === null && leadTimeMedian([{ beliTs: 0, puncakTs: null }]).menit === null,
+    "tanpa pasangan sahih → null (tak terukur), bukan 0 (mengejar pucuk)");
+  // Arah tafsir dikunci di sini supaya tidak terbalik belakangan.
+  const awal = leadTimeMedian([{ beliTs: 0, puncakTs: 120 * M }]);
+  const telat = leadTimeMedian([{ beliTs: 0, puncakTs: 2 * M }]);
+  harap((awal.menit ?? 0) > (telat.menit ?? 0), "lead-time BESAR = masuk awal, KECIL = mengejar pucuk");
 }
 
 console.log(`\n${gagal === 0 ? "SEMUA UJI LULUS" : `${gagal} UJI GAGAL`}`);

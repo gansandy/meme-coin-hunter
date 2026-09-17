@@ -17,7 +17,15 @@
 //   • hasil-pw.md — pemenang besar = satu trade beruntung. Karena itu peringkat memakai PnL TANPA TOKEN
 //                   TERBAIK, bukan PnL total.
 //
-// PAPER saja. `WP`/`WPJ`/`WPK` sengaja TIDAK ada di `pt.varianGerbang` → tidak bisa naik live otomatis.
+// PAPAN KEDUA "ROI" + LENGAN PEMBANDING `WR` (18 Sep 2026, PY-WALLET-ROI-2) ditambahkan di §2b/§6b/§7b:
+//   ponyin.id menilai wallet dari ROI dan MENOLAK win rate, sedangkan papan di atas mensyaratkan menang ≥ 50 %.
+//   hasil-pw.md (riset kita sendiri) searah dengan ponyin. Karena itu papan kedua dijalankan BERDAMPINGAN pada
+//   tape, gerbang, ukuran, exit dan biaya yang SAMA — yang berbeda hanya PEMILIHAN WALLET. Lengan WP/WPJ/WPK di
+//   atas DIBEKUKAN: seluruh perubahan berkas ini untuk WR bersifat PENAMBAHAN. Pra-registrasi + stop-budget
+//   25 Sep 2026: docs/riset/RANCANGAN-WP-ROI.md.
+//
+// PAPER saja. `WP`/`WPJ`/`WPK`/`WR` sengaja TIDAK ada di `pt.varianGerbang` → tidak bisa naik live otomatis.
+import type { Statement } from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
 import { getPosition, getTokenByAddress, getTokenById, listOpenPositions, upsertToken, type PositionRow, type TokenRow } from "../db/repos.js";
@@ -28,6 +36,9 @@ import { executeSell } from "../dagang/eksekutor.js";
 import { hargaIndependen } from "../dagang/penjagaHarga.js";
 import type { TradePlan } from "../dagang/strategi.js";
 import { notify, notifySinyal } from "../events.js";
+import { puncakSetelah } from "./walletMemori.js";
+import { catatObservasi, HORIZON_BEKU } from "./observasiLedger.js";
+import { daftarkanPosisi, mintaEntry } from "../dagang/rekeningPaper.js";
 import { jakartaDateKey, jakartaHour } from "../util/time.js";
 import { logger } from "../util/logger.js";
 
@@ -409,6 +420,120 @@ export function susunPapan(semua: RingkasWallet[]): { lolos: RingkasWallet[]; di
   return { lolos, ditolak: semua.filter((r) => r.alasanTolak !== null) };
 }
 
+// ═══════════════════════════ 2b. PAPAN KEDUA "ROI" (lengan pembanding WR) ═══════════════════════════
+//
+// PY-WALLET-ROI-2 · pra-registrasi docs/riset/RANCANGAN-WP-ROI.md · stop-budget 25 Sep 2026.
+//
+// Kontradiksi yang diuji (docs/riset/ponyin-peta.md): ponyin.id menilai wallet dari ROI dan MENOLAK win rate
+// ("win rate 30 % dengan ROI besar jauh lebih berharga"; trader jago kadang sengaja merusak win rate agar tidak
+// di-copy), sedangkan papan di atas mensyaratkan menang ≥ 50 %. Riset KITA SENDIRI searah dengan ponyin, bukan
+// dengan kode kita: hasil-pw.md menemukan median 89 % PnL wallet pemenang berasal dari SATU token — kalau
+// distribusinya memang ekor-gemuk, lantai win rate menyaring keluar justru wallet yang dicari.
+//
+// Papan ini BERDAMPINGAN, tidak menggantikan. Lengan WP/WPJ/WPK BEKU: tidak satu pun ambangnya disentuh, dan
+// seluruh saringan lain (FIFO, bot/infra/sniper, ukuran median, hari aktif, posisi tertutup) memakai FUNGSI
+// YANG SAMA supaya yang berbeda antara kedua lengan hanya PEMILIHAN WALLET.
+export const KODE_WR = "WR";                       // lengan paper kohort papan ROI
+export const VERSI_ROI = "PY-WALLET-ROI-2";
+export const KEBIJAKAN_WR = "WR:ikut:X1";          // rekening paper $40 sendiri (rekeningPaper.ts)
+export const SUMBER_WR = "wp:papan_roi";
+/** Jendela puncak untuk lead-time (jam) — dibekukan di PY-WALLET-ROI-2 §nilai. */
+export const LEAD_TIME_JAM = 24;
+/** Batas beban batch pagi: lead-time hanya dihitung untuk N wallet teratas papan ROI × M token per wallet. */
+export const LEAD_TIME_MAKS_WALLET = 40;
+export const LEAD_TIME_MAKS_TOKEN = 8;
+/** Stop-budget: vonis hanya dibacakan bila tiap lengan sudah punya ≥ 30 token unik terisi. */
+export const ROI_MIN_TOKEN_VONIS = 30;
+export const ROI_TANGGAL_VONIS = "25 Sep 2026";
+
+/**
+ * Saringan papan ROI = SARING_BAKU dengan TEPAT DUA pelonggaran, keduanya dibekukan di muka:
+ *   • `minMenangPct` 50 → 0   — hipotesis yang sedang diuji;
+ *   • `minTokenUntung` 3 → 0  — "wajib ≥ 3 token untung" adalah lantai win rate yang MENYAMAR.
+ * Semua ambang lain (posisi tertutup, hari aktif, ukuran median, bot/sniper) sengaja SAMA PERSIS.
+ */
+export function saringRoi(s: SaringWp = SARING_BAKU): SaringWp {
+  return { ...s, minMenangPct: 0, minTokenUntung: 0 };
+}
+
+/**
+ * Skor papan ROI — DIKUNCI di rancangan §3: ROI bersih terealisasi PER DOLAR YANG DIKERAHKAN × konsistensi
+ * ringan. Bedanya dengan `skorWp` ada di dua tempat, keduanya disengaja:
+ *   • pembilangnya `pnl`, BUKAN `tanpaTerbaik` — membuang trade ekor berarti membuang justru komponen yang
+ *     menurut hipotesis ini menghasilkan uang;
+ *   • √ memakai jumlah TOKEN UNIK (bukan token UNTUNG), jadi ia tidak diam-diam menjadi win rate lagi.
+ */
+export function skorRoi(pnl: number, modal: number, nToken: number): number {
+  if (!(modal > 0)) return 0;
+  return (pnl / modal) * Math.sqrt(Math.min(nToken, 10));
+}
+
+export interface RingkasRoi extends RingkasWallet {
+  /** ROI bersih terealisasi per dolar yang dikerahkan = pnl / modal. */
+  roiPerDolar: number;
+  skorRoi: number;
+  /** null = lolos papan ROI. Terpisah penuh dari `alasanTolak` papan menang. */
+  alasanTolakRoi: string | null;
+  /** median menit beli → puncak 24 j token itu. BESAR = masuk awal, KECIL = mengejar pucuk. null = tak terukur. */
+  leadTimeMenit: number | null;
+  leadTimeN: number;
+}
+
+/**
+ * Alasan tolak papan ROI. Sengaja TIDAK memakai `r.alasanTolak` papan menang: papan itu sudah berhenti pada
+ * alasan pertamanya, jadi wallet yang ditolak karena "menang 20 %" tidak pernah diuji terhadap syarat lain.
+ *
+ * Yang HILANG dibanding papan menang, dan kenapa:
+ *   • lantai menang  — inilah hipotesis yang diuji;
+ *   • ≥ 3 token untung — lantai win rate yang menyamar;
+ *   • `tanpaTerbaik > 0` — syarat itu MEMBUANG wallet ekor-gemuk, persis yang dicari papan ini.
+ * Yang TETAP: infrastruktur, bot (kelas + keyakinan `klasifikasiWallet`, bukan bendera biner), sniper
+ * blok-lahir, ≥ 5 posisi tertutup FIFO, ≥ 3 hari aktif, ukuran median $50–$5.000, dan satu lantai yang BUKAN
+ * win rate: ROI per dolar harus > 0.
+ */
+export function alasanTolakRoi(r: RingkasWallet, s: SaringWp = SARING_BAKU): string | null {
+  const roi = r.modal > 0 ? r.pnl / r.modal : 0;
+  if (r.infra) return "infrastruktur (router/pool/kontrak), bukan trader";
+  if (r.kelas === "bot" || r.bot) return `bot — ${r.alasanKelas} (keyakinan ${r.keyakinanKelas.toFixed(1)})`;
+  if (r.sniper) return "pernah beli di blok lahir pool (sniper/orang dalam)";
+  if (r.nTutup < s.minTradeTutup) return `posisi tertutup ${r.nTutup} < ${s.minTradeTutup} (partial fill ${r.nRealisasi} tidak dihitung sebagai posisi tertutup)`;
+  if (r.nHariAktif < s.minHariAktif) return `hari aktif ${r.nHariAktif} < ${s.minHariAktif}`;
+  if (!(r.modal > 0)) return "tidak ada modal terealisasi (tidak ada beli yang termatch)";
+  if (!(roi > 0)) return `ROI ${(roi * 100).toFixed(1)} %/$ ≤ 0 (rugi bersih — ini BUKAN lantai win rate)`;
+  if (r.ukuranMedian === null) return "tidak ada beli bernilai";
+  if (r.ukuranMedian < s.ukuranMinUsd) return `ukuran median $${r.ukuranMedian.toFixed(0)} < $${s.ukuranMinUsd}`;
+  if (r.ukuranMedian > s.ukuranMaksUsd) return `ukuran median $${r.ukuranMedian.toFixed(0)} > $${s.ukuranMaksUsd}`;
+  return null;
+}
+
+/** Lengkapi satu ringkasan wallet dengan metrik papan ROI. Metrik papan menang di dalamnya TIDAK disentuh. */
+export function nilaiRoi(r: RingkasWallet, s: SaringWp = SARING_BAKU): RingkasRoi {
+  const roiPerDolar = r.modal > 0 ? r.pnl / r.modal : 0;
+  return {
+    ...r, roiPerDolar, skorRoi: skorRoi(r.pnl, r.modal, r.nToken),
+    alasanTolakRoi: alasanTolakRoi(r, s), leadTimeMenit: null, leadTimeN: 0,
+  };
+}
+
+/** Papan ROI: yang lolos saja, urut skor ROI menurun. Yang ditolak dikembalikan terpisah (penyebut). */
+export function susunPapanRoi(semua: RingkasRoi[]): { lolos: RingkasRoi[]; ditolak: RingkasRoi[] } {
+  const lolos = semua.filter((r) => r.alasanTolakRoi === null).sort((a, b) => b.skorRoi - a.skorRoi || b.roiPerDolar - a.roiPerDolar);
+  return { lolos, ditolak: semua.filter((r) => r.alasanTolakRoi !== null) };
+}
+
+/**
+ * LEAD-TIME (diagnostik, BELUM saringan): median menit dari beli wallet ke puncak 24 jam token itu.
+ * Besar = wallet masuk AWAL; kecil = wallet MENGEJAR PUCUK. Pasangan tanpa puncak (token tanpa data harga)
+ * dibuang dari median dan jumlahnya dilaporkan lewat `n` — bukan dihitung sebagai lead-time nol.
+ * Puncak yang terjadi SEBELUM/TEPAT SAAT beli juga dibuang: itu bukan lead-time, itu data yang tidak konsisten.
+ */
+export function leadTimeMedian(pasangan: Array<{ beliTs: number; puncakTs: number | null }>): { menit: number | null; n: number } {
+  const menit = pasangan
+    .filter((p) => p.puncakTs !== null && p.puncakTs > p.beliTs)
+    .map((p) => (p.puncakTs! - p.beliTs) / 60e3);
+  return { menit: median(menit), n: menit.length };
+}
+
 // ═══════════════════════════ 3. kohort beku + kontrol sepadan ═══════════════════════════
 
 /** RNG deterministik (mulberry32) — seed diturunkan dari tanggal papan supaya kontrol bisa diulang. */
@@ -662,9 +787,62 @@ function petaHandle(): Map<string, string> {
 
 // ═══════════════════════════ 5. job papan harian ═══════════════════════════
 
-export interface RingkasPapan { chain: string; nBaris: number; nWallet: number; nLolos: number; catatan: string }
+export interface RingkasPapan { chain: string; nBaris: number; nWallet: number; nLolos: number; nLolosRoi: number; irisan: number; catatan: string }
 
-/** Hitung + simpan papan satu hari untuk seluruh chain. Idempoten per (chain, tanggal). */
+/**
+ * Waktu titik harga PERTAMA yang menyentuh puncak (≥ 99,9 % dari nilai puncak yang sudah lolos penjaga glitch
+ * `puncakSetelah`). Sumbernya sengaja PERSIS sama dengan `puncakSetelah` — kalau berbeda, "puncak" dan "waktu
+ * puncak" bisa berasal dari deret yang berlainan dan lead-time menjadi karangan.
+ */
+function waktuPuncak(db: ReturnType<typeof getDb>, chain: string, ca: string, tokenId: number | null, masukTs: number, jamJendela: number, puncak: number): number | null {
+  const sampai = masukTs + jamJendela * 3600e3;
+  const ambang = puncak * 0.999;
+  const kotak: { ts: number | null } = { ts: null };
+  const cek = (tabel: string, kolomHarga: string, kolomTs: string, syarat: string, ...p: unknown[]): void => {
+    try {
+      const r = db.prepare(`SELECT MIN(${kolomTs}) ts FROM ${tabel} WHERE ${syarat} AND ${kolomHarga} >= ?`).get(...p, ambang) as { ts: number | null } | undefined;
+      const ts = r?.ts ?? null;
+      if (ts !== null && (kotak.ts === null || ts < kotak.ts)) kotak.ts = ts;
+    } catch { /* tabel sumber belum ada di DB ini */ }
+  };
+  if (tokenId !== null) {
+    cek("token_snapshots", "price_usd", "ts", "token_id = ? AND ts > ? AND ts <= ?", tokenId, masukTs, sampai);
+    cek("mikro_token", "harga", "ts", "token_id = ? AND ts > ? AND ts <= ?", tokenId, masukTs, sampai);
+  }
+  const caL = ca.toLowerCase();
+  cek("rh_tape", "price", "ts_ms", "chain = ? AND lower(token) = ? AND ts_ms > ? AND ts_ms <= ?", chain, caL, masukTs, sampai);
+  cek("kol_alert", "harga", "pada", "lower(ca) = ? AND pada > ? AND pada <= ?", caL, masukTs, sampai);
+  if (chain === "solana") cek("kol_fomo_events", "price_usd", "occurred_at", "chain = ? AND token_address = ? AND occurred_at > ? AND occurred_at <= ?", chain, ca, masukTs, sampai);
+  return kotak.ts;
+}
+
+/**
+ * Lead-time satu wallet: beli PERTAMA per token (itulah "dia masuk"), token terbaru dulu, dibatasi
+ * `LEAD_TIME_MAKS_TOKEN` supaya batch pagi 06:08 tetap lega. Cache per (chain, token, menit beli).
+ */
+function leadTimeWallet(db: ReturnType<typeof getDb>, chain: string, trades: TradeWp[], cache: Map<string, number | null>): { menit: number | null; n: number } {
+  const pertama = new Map<string, number>();
+  for (const t of trades) {
+    if (t.sisi !== "beli") continue;
+    const s = pertama.get(t.token);
+    if (s === undefined || t.ts < s) pertama.set(t.token, t.ts);
+  }
+  const daftar = [...pertama.entries()].sort((a, b) => b[1] - a[1]).slice(0, LEAD_TIME_MAKS_TOKEN);
+  const pasangan = daftar.map(([ca, beliTs]) => {
+    const kunci = `${chain}|${ca}|${Math.floor(beliTs / 60e3)}`;
+    let puncakTs = cache.get(kunci);
+    if (puncakTs === undefined) {
+      const tokenId = getTokenByAddress(chain, ca)?.id ?? null;
+      const p = puncakSetelah(db, chain, ca, tokenId, beliTs, LEAD_TIME_JAM);
+      puncakTs = p.puncak === null ? null : waktuPuncak(db, chain, ca, tokenId, beliTs, LEAD_TIME_JAM, p.puncak);
+      cache.set(kunci, puncakTs);
+    }
+    return { beliTs, puncakTs };
+  });
+  return leadTimeMedian(pasangan);
+}
+
+/** Hitung + simpan KEDUA papan satu hari untuk seluruh chain. Idempoten per (chain, tanggal). */
 export function hitungPapan(now = Date.now()): RingkasPapan[] {
   const cfg = getConfig().walletProfit;
   const db = getDb();
@@ -677,42 +855,63 @@ export function hitungPapan(now = Date.now()): RingkasPapan[] {
     minMenangPct: cfg.minMenangPct, ukuranMinUsd: cfg.ukuranMinUsd, ukuranMaksUsd: cfg.ukuranMaksUsd,
     botMaksTxPer5m: cfg.botMaksTxPer5m, botMinDetikBalik: cfg.botMinDetikBalik, sniperMs: cfg.sniperMs,
   };
+  // Papan ROI memakai saringan yang SAMA kecuali dua pelonggaran yang dibekukan di `saringRoi()`.
+  const saringR = saringRoi(saring);
   const simpan = db.prepare(
     `INSERT OR REPLACE INTO wallet_profit (chain, wallet, tanggal, dihitung_pada, jendela_mulai, jendela_akhir, handle,
        n_trade_tutup, n_token, n_token_untung, n_hari_aktif, menang_pct, pnl_usd, pnl_tanpa_terbaik, modal_usd,
-       per_dolar, ukuran_median, skor, peringkat, perkiraan, bot, infra, sniper, alasan_tolak, contoh_token)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       per_dolar, ukuran_median, skor, peringkat, perkiraan, bot, infra, sniper, alasan_tolak, contoh_token,
+       roi_peringkat, roi_per_dolar, roi_skor, roi_alasan_tolak, lead_time_menit, lead_time_n, kelas, keyakinan_kelas)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   );
 
   for (const chain of cfg.chains) {
     const tape = bacaTape(chain, mulai, now);
     // Papan dari sumber yang terlalu tipis TIDAK diterbitkan — lebih baik kosong daripada peringkat karangan.
     if (tape.nBaris < cfg.minBarisSumber) {
-      out.push({ chain, nBaris: tape.nBaris, nWallet: tape.perWallet.size, nLolos: 0, catatan: `sumber terlalu tipis (${tape.nBaris} < ${cfg.minBarisSumber} baris) — papan tidak diterbitkan` });
+      out.push({ chain, nBaris: tape.nBaris, nWallet: tape.perWallet.size, nLolos: 0, nLolosRoi: 0, irisan: 0, catatan: `sumber terlalu tipis (${tape.nBaris} < ${cfg.minBarisSumber} baris) — papan tidak diterbitkan` });
       continue;
     }
-    const semua: RingkasWallet[] = [];
+    const semua: RingkasRoi[] = [];
     for (const [wallet, trades] of tape.perWallet) {
       if (trades.length < 2) continue;                         // tidak mungkin punya trade tutup
-      semua.push(ringkasWallet(chain, wallet, trades, { infra: tape.infra.has(wallet), saring }));
+      semua.push(nilaiRoi(ringkasWallet(chain, wallet, trades, { infra: tape.infra.has(wallet), saring }), saringR));
     }
     const { lolos, ditolak } = susunPapan(semua);
-    const tulis = (r: RingkasWallet, peringkat: number | null): void => {
+    const papanRoi = susunPapanRoi(semua);
+    // LEAD-TIME hanya untuk papan ROI teratas (beban batch pagi). Sisanya tetap null — "tidak dihitung",
+    // bukan nol: nol akan terbaca sebagai "wallet ini selalu mengejar pucuk".
+    const cacheLead = new Map<string, number | null>();
+    for (const r of papanRoi.lolos.slice(0, LEAD_TIME_MAKS_WALLET)) {
+      const trades = tape.perWallet.get(r.wallet);
+      if (!trades) continue;
+      const lt = leadTimeWallet(db, chain, trades, cacheLead);
+      r.leadTimeMenit = lt.menit;
+      r.leadTimeN = lt.n;
+    }
+    const peringkatMenang = new Map(lolos.map((r, i) => [r.wallet, i + 1]));
+    const peringkatRoi = new Map(papanRoi.lolos.map((r, i) => [r.wallet, i + 1]));
+    const tulis = (r: RingkasRoi): void => {
       const contoh = r.perToken.filter((t) => t.nRealisasi > 0).sort((a, b) => b.pnl - a.pnl).slice(0, 3)
         .map((t) => ({ token: t.token, pnl: Math.round(t.pnl * 100) / 100 }));
       simpan.run(chain, r.wallet, tanggal, now, mulai, now, handles.get(lower(r.wallet)) ?? null,
         r.nTutup, r.nToken, r.nTokenUntung, r.nHariAktif, r.menangPct, r.pnl, r.tanpaTerbaik, r.modal,
-        r.perDolar, r.ukuranMedian, r.skor, peringkat, r.perkiraan ? 1 : 0, r.bot ? 1 : 0, r.infra ? 1 : 0,
-        r.sniper ? 1 : 0, r.alasanTolak, JSON.stringify(contoh));
+        r.perDolar, r.ukuranMedian, r.skor, peringkatMenang.get(r.wallet) ?? null, r.perkiraan ? 1 : 0, r.bot ? 1 : 0, r.infra ? 1 : 0,
+        r.sniper ? 1 : 0, r.alasanTolak, JSON.stringify(contoh),
+        peringkatRoi.get(r.wallet) ?? null, r.roiPerDolar, r.skorRoi, r.alasanTolakRoi, r.leadTimeMenit, r.leadTimeN,
+        r.kelas, r.keyakinanKelas);
     };
+    // SATU baris per wallet memuat metrik KEDUA papan — jadi dua papan tidak mungkin saling menimpa, dan
+    // analitik pasangan (wallet mana lolos di mana) bisa dibaca tanpa join.
     const tx = db.transaction(() => {
-      lolos.forEach((r, i) => tulis(r, i + 1));
-      // Yang ditolak disimpan hanya bila punya aktivitas nyata — supaya tabel tidak meledak oleh debu.
-      for (const r of ditolak) if (r.nRealisasi >= 2) tulis(r, null);
+      for (const r of semua) {
+        if (peringkatMenang.has(r.wallet) || peringkatRoi.has(r.wallet) || r.nRealisasi >= 2) tulis(r);
+      }
     });
     tx();
-    out.push({ chain, nBaris: tape.nBaris, nWallet: tape.perWallet.size, nLolos: lolos.length, catatan: tape.catatan });
-    logger.info(`WP papan ${chain} ${tanggal}: ${tape.nBaris} baris tape, ${tape.perWallet.size} wallet, ${lolos.length} lolos saringan`);
+    const irisan = lolos.filter((r) => peringkatRoi.has(r.wallet)).length;
+    out.push({ chain, nBaris: tape.nBaris, nWallet: tape.perWallet.size, nLolos: lolos.length, nLolosRoi: papanRoi.lolos.length, irisan, catatan: tape.catatan });
+    logger.info(`WP papan ${chain} ${tanggal}: ${tape.nBaris} baris tape, ${tape.perWallet.size} wallet → menang ${lolos.length} lolos, ROI ${papanRoi.lolos.length} lolos (irisan ${irisan}, ditolak papan menang ${ditolak.length})`);
   }
   kvSet("wp_papan_terakhir", tanggal);
   return out;
@@ -734,6 +933,42 @@ export function bacaPapan(chain: string, tanggal: string, limit = 20): BarisPapa
         ORDER BY peringkat LIMIT ?`,
     ).all(chain, tanggal, limit) as BarisPapan[];
   } catch { return []; }
+}
+
+export interface BarisPapanRoi extends BarisPapan {
+  roi_peringkat: number;
+  roi_per_dolar: number;
+  roi_skor: number;
+  lead_time_menit: number | null;
+  lead_time_n: number | null;
+  kelas: string | null;
+  keyakinan_kelas: number | null;
+  /** peringkat papan MENANG wallet yang sama — null = wallet ini TIDAK lolos papan lama (inti eksperimen). */
+  peringkat_menang: number | null;
+}
+
+/** Papan ROI hari itu, urut peringkat ROI. Kolom papan menang ikut supaya irisan bisa dibaca tanpa join. */
+export function bacaPapanRoi(chain: string, tanggal: string, limit = 20): BarisPapanRoi[] {
+  try {
+    return getDb().prepare(
+      `SELECT chain, wallet, tanggal, handle, roi_peringkat, peringkat AS peringkat_menang, n_trade_tutup,
+              n_token_untung, menang_pct, pnl_usd, pnl_tanpa_terbaik, per_dolar, ukuran_median, skor, perkiraan,
+              contoh_token, n_hari_aktif, roi_per_dolar, roi_skor, lead_time_menit, lead_time_n, kelas, keyakinan_kelas,
+              roi_peringkat AS peringkat
+         FROM wallet_profit WHERE chain = ? AND tanggal = ? AND roi_peringkat IS NOT NULL
+        ORDER BY roi_peringkat LIMIT ?`,
+    ).all(chain, tanggal, limit) as BarisPapanRoi[];
+  } catch { return []; }
+}
+
+/** Tanggal papan ROI terbaru yang punya isi untuk chain ini, lebih lama dari `sebelum`. */
+function tanggalPapanRoiTerakhir(chain: string, sebelum?: string): string | null {
+  try {
+    const r = sebelum
+      ? getDb().prepare("SELECT MAX(tanggal) t FROM wallet_profit WHERE chain = ? AND roi_peringkat IS NOT NULL AND tanggal < ?").get(chain, sebelum)
+      : getDb().prepare("SELECT MAX(tanggal) t FROM wallet_profit WHERE chain = ? AND roi_peringkat IS NOT NULL").get(chain);
+    return (r as { t: string | null } | undefined)?.t ?? null;
+  } catch { return null; }
 }
 
 /** Tanggal papan terbaru yang benar-benar punya isi untuk chain ini, lebih lama dari `sebelum`. */
@@ -803,6 +1038,38 @@ export function kohortHariIni(now = Date.now()): Kohort[] {
   return out;
 }
 
+export interface AnggotaRoi { wallet: string; peringkat: number; handle: string | null; roiPerDolar: number; leadTimeMenit: number | null; jugaPapanMenang: boolean }
+export interface KohortRoi { tanggalPapan: string; chain: string; anggota: AnggotaRoi[] }
+
+/**
+ * Kohort lengan WR hari D = `kohortN` teratas papan **ROI D−1**, DIBEKUKAN 24 jam — aturan pembekuan yang
+ * SAMA PERSIS dengan kohort WP (hasil-u.md: papan tidak boleh dipakai pada periode data pembentuknya).
+ * Tidak ada lengan kontrol sendiri: kontrol acak sepadan `WPK` sudah ada dan kedua lengan dinilai terhadapnya.
+ */
+export function kohortRoiHariIni(now = Date.now()): KohortRoi[] {
+  const cfg = getConfig().walletProfit;
+  const hariIni = jakartaDateKey(new Date(now));
+  const kunci = `wr_kohort_${hariIni}`;
+  const tersimpan = kvGetJson<KohortRoi[] | null>(kunci, null);
+  if (tersimpan) return tersimpan;
+  const out: KohortRoi[] = [];
+  for (const chain of cfg.chains) {
+    const tanggal = tanggalPapanRoiTerakhir(chain, hariIni);
+    if (!tanggal) continue;
+    const papan = bacaPapanRoi(chain, tanggal, cfg.kohortN);
+    if (papan.length === 0) continue;
+    out.push({
+      tanggalPapan: tanggal, chain,
+      anggota: papan.map((r) => ({
+        wallet: r.wallet, peringkat: r.roi_peringkat, handle: r.handle, roiPerDolar: r.roi_per_dolar,
+        leadTimeMenit: r.lead_time_menit, jugaPapanMenang: r.peringkat_menang !== null,
+      })),
+    });
+  }
+  kvSetJson(kunci, out);
+  return out;
+}
+
 // ═══════════════════════════ 7. shadow ikut (tick) ═══════════════════════════
 
 interface CatatanWp { chain: string; ca: string; symbol: string | null; wallet: string; handle: string | null; lengan: string; masuk: number; beliQty: number | null; beliUsd: number }
@@ -811,7 +1078,7 @@ function posisiWp(kode?: string): Array<{ pos: PositionRow; cat: CatatanWp }> {
   const out: Array<{ pos: PositionRow; cat: CatatanWp }> = [];
   for (const p of listOpenPositions()) {
     const k = kvGet(`varian_posisi_${p.id}`) ?? "";
-    if (k !== KODE_WP && k !== KODE_WPJ && k !== KODE_WPK) continue;
+    if (k !== KODE_WP && k !== KODE_WPJ && k !== KODE_WPK && k !== KODE_WR) continue;
     if (kode && k !== kode) continue;
     const cat = kvGetJson<CatatanWp | null>(`wp_pos_${p.id}`, null);
     if (cat) out.push({ pos: p, cat });
@@ -873,10 +1140,30 @@ async function hargaKini(token: TokenRow): Promise<number | null> {
   return token.price_usd && token.price_usd > 0 ? token.price_usd : null;
 }
 
-export interface RingkasTickWp { peluang: number; masuk: number; tanpaIsi: number; ditolak: number; kartu: number; keluarIkut: number }
+export interface HasilGerbang { status: "masuk" | "tanpa_isi" | "ditolak"; alasan: string | null }
+
+/**
+ * GERBANG ENTRY BEKU (rancangan WP §3) — dipakai IDENTIK oleh lengan WP/WPK dan lengan pembanding WR.
+ * Sengaja SATU fungsi dan bukan dua salinan: kalau kedua lengan memakai gerbang yang bisa bergeser sendiri,
+ * perbandingan "papan menang vs papan ROI" berubah menjadi perbandingan gerbang, dan eksperimennya kotor.
+ * Urutan alasan tidak boleh diubah — ledger dibaca sebagai penyebut.
+ */
+function gerbangMasukWp(token: TokenRow | undefined, chain: string, umurMenit: number | null, liq: number | null, jedaDtk: number, lengan: string): HasilGerbang {
+  const cfg = getConfig().walletProfit;
+  const liqMin = chain === "solana" ? cfg.liqMinSolanaUsd : cfg.liqMinUsd;
+  if (!token || !(token.price_usd && token.price_usd > 0)) return { status: "tanpa_isi", alasan: "harga token belum ada di DB/DexScreener" };
+  if (umurMenit !== null && umurMenit > cfg.umurMaksJam * 60) return { status: "ditolak", alasan: `umur token ${(umurMenit / 60).toFixed(1)} j > ${cfg.umurMaksJam} j` };
+  if (liq === null) return { status: "ditolak", alasan: "likuiditas tidak terbaca" };
+  if (liq < liqMin) return { status: "ditolak", alasan: `likuiditas ${usdFmt(liq)} < ${usdFmt(liqMin)}` };
+  if (jedaDtk > cfg.ttlDetik) return { status: "tanpa_isi", alasan: `TTL ${cfg.ttlDetik} dtk lewat (beli wallet ${Math.round(jedaDtk)} dtk lalu)` };
+  if (posisiWp(lengan).length >= cfg.maksPosisi) return { status: "ditolak", alasan: `sudah ${cfg.maksPosisi} posisi ${lengan} terbuka` };
+  return { status: "masuk", alasan: null };
+}
+
+export interface RingkasTickWp { peluang: number; masuk: number; tanpaIsi: number; ditolak: number; kartu: number; keluarIkut: number; wrPeluang: number; wrMasuk: number }
 
 export async function walletProfitTick(): Promise<RingkasTickWp> {
-  const ring: RingkasTickWp = { peluang: 0, masuk: 0, tanpaIsi: 0, ditolak: 0, kartu: 0, keluarIkut: 0 };
+  const ring: RingkasTickWp = { peluang: 0, masuk: 0, tanpaIsi: 0, ditolak: 0, kartu: 0, keluarIkut: 0, wrPeluang: 0, wrMasuk: 0 };
   const cfg = getConfig().walletProfit;
   if (!cfg.aktif) return ring;
   const db = getDb();
@@ -888,15 +1175,24 @@ export async function walletProfitTick(): Promise<RingkasTickWp> {
 
   // 1. kohort BEKU dari papan D−1 + kontrol sepadan
   const kohort = kohortHariIni(now);
-  if (kohort.length === 0) return ring;
+  // 1b. kohort lengan pembanding WR dari papan ROI D−1 (docs/riset/RANCANGAN-WP-ROI.md). Wallet yang ada di
+  //     KEDUA papan sengaja diikuti oleh KEDUA lengan: kalau salah satu dilewati, irisan menjadi keuntungan
+  //     diam-diam bagi lengan yang menang undian, bukan data.
+  const kohortRoi = kohortRoiHariIni(now);
+  if (kohort.length === 0 && kohortRoi.length === 0) return ring;
   const peta = new Map<string, { lengan: string; peringkat: number | null; handle: string | null; tanggalPapan: string }>();
   for (const k of kohort) {
     for (const a of k.anggota) peta.set(a.wallet, { lengan: KODE_WP, peringkat: a.peringkat, handle: a.handle, tanggalPapan: k.tanggalPapan });
     for (const w of k.kontrol) if (!peta.has(w)) peta.set(w, { lengan: KODE_WPK, peringkat: null, handle: null, tanggalPapan: k.tanggalPapan });
   }
+  const petaWr = new Map<string, AnggotaRoi & { tanggalPapan: string }>();
+  for (const k of kohortRoi) for (const a of k.anggota) if (!petaWr.has(a.wallet)) petaWr.set(a.wallet, { ...a, tanggalPapan: k.tanggalPapan });
 
-  const chains = kohort.map((k) => k.chain);
-  const beli = beliKohort(peta, chains, Math.max(cfg.maksUmurBeliMenit, 5), now);
+  const chains = [...new Set([...kohort.map((k) => k.chain), ...kohortRoi.map((k) => k.chain)])];
+  // Satu pemindaian tape untuk kedua lengan — `beliKohort` hanya memakai `.has()`.
+  const semuaWallet = new Map<string, { lengan: string; peringkat: number | null; handle: string | null; tanggalPapan: string }>(peta);
+  for (const [w, a] of petaWr) if (!semuaWallet.has(w)) semuaWallet.set(w, { lengan: KODE_WR, peringkat: a.peringkat, handle: a.handle, tanggalPapan: a.tanggalPapan });
+  const beli = beliKohort(semuaWallet, chains, Math.max(cfg.maksUmurBeliMenit, 5), now);
   const sudah = db.prepare("SELECT 1 FROM wp_sinyal WHERE chain = ? AND wallet = ? AND address = ? AND beli_ts = ?");
   const tulisSinyal = db.prepare(
     `INSERT OR IGNORE INTO wp_sinyal (pada, chain, wallet, handle, lengan, papan_tanggal, peringkat, token_id, address,
@@ -918,17 +1214,11 @@ export async function walletProfitTick(): Promise<RingkasTickWp> {
     const lahir = token?.pair_created_at ?? token?.first_seen_at ?? null;
     const umurMenit = lahir ? (b.ts - lahir) / 60e3 : null;
     const liq = token?.liquidity_usd ?? null;
-    const liqMin = b.chain === "solana" ? cfg.liqMinSolanaUsd : cfg.liqMinUsd;
 
     // Gerbang + TTL. Urutan alasan tetap supaya ledger bisa dibaca sebagai penyebut yang jujur.
-    let status: "masuk" | "tanpa_isi" | "ditolak" = "masuk";
-    let alasan: string | null = null;
-    if (!token || !(token.price_usd && token.price_usd > 0)) { status = "tanpa_isi"; alasan = "harga token belum ada di DB/DexScreener"; }
-    else if (umurMenit !== null && umurMenit > cfg.umurMaksJam * 60) { status = "ditolak"; alasan = `umur token ${(umurMenit / 60).toFixed(1)} j > ${cfg.umurMaksJam} j`; }
-    else if (liq === null) { status = "ditolak"; alasan = "likuiditas tidak terbaca"; }
-    else if (liq < liqMin) { status = "ditolak"; alasan = `likuiditas ${usdFmt(liq)} < ${usdFmt(liqMin)}`; }
-    else if (jedaDtk > cfg.ttlDetik) { status = "tanpa_isi"; alasan = `TTL ${cfg.ttlDetik} dtk lewat (beli wallet ${Math.round(jedaDtk)} dtk lalu)`; }
-    else if (posisiWp(info.lengan).length >= cfg.maksPosisi) { status = "ditolak"; alasan = `sudah ${cfg.maksPosisi} posisi ${info.lengan} terbuka`; }
+    const gerbang = gerbangMasukWp(token, b.chain, umurMenit, liq, jedaDtk, info.lengan);
+    let status: "masuk" | "tanpa_isi" | "ditolak" = gerbang.status;
+    let alasan: string | null = gerbang.alasan;
 
     let posWp: number | null = null, posWpj: number | null = null;
     if (status === "masuk" && token) {
@@ -951,7 +1241,123 @@ export async function walletProfitTick(): Promise<RingkasTickWp> {
       ring.kartu++;
     }
   }
+
+  // 3. LENGAN PEMBANDING WR — gerbang, ukuran dan exit yang SAMA PERSIS, hanya kohortnya yang berbeda.
+  if (petaWr.size > 0) await tickWr(beli, petaWr, ring, now);
   return ring;
+}
+
+/**
+ * Lengan WR (papan ROI). Memakai `gerbangMasukWp()` dan `rencanaX1()` yang sama dengan WP, jadi satu-satunya
+ * perbedaan antara kedua lengan adalah PEMILIHAN WALLET — itulah yang sedang diuji.
+ *
+ * Tiga ledger, masing-masing menjawab pertanyaan yang berbeda dan tidak saling menggantikan:
+ *   • `wr_sinyal`         — seluruh kesempatan lengan ini (penyebut jujur, termasuk tanpa_isi/ditolak);
+ *   • `peluang_percobaan` — rekening paper $40 `WR:ikut:X1` (kas, slot, fill/no-fill pada ukuran rekening);
+ *   • `observasi_ledger`  — shadow exit SERAGAM lintas varian, supaya WR bisa dibandingkan dengan SW/TS/MP.
+ */
+async function tickWr(
+  beli: Array<{ chain: string; wallet: string; ca: string; ts: number; usd: number; qty: number | null }>,
+  petaWr: Map<string, AnggotaRoi & { tanggalPapan: string }>,
+  ring: RingkasTickWp,
+  now: number,
+): Promise<void> {
+  const cfg = getConfig().walletProfit;
+  const db = getDb();
+  const siap = ((): { sudah: Statement; tulis: Statement } | null => {
+    try {
+      return {
+        sudah: db.prepare("SELECT 1 FROM wr_sinyal WHERE chain = ? AND wallet = ? AND address = ? AND beli_ts = ?"),
+        tulis: db.prepare(
+          `INSERT OR IGNORE INTO wr_sinyal (pada, chain, wallet, handle, lengan, papan_tanggal, peringkat, roi_per_dolar,
+             lead_time_menit, juga_papan_menang, token_id, address, symbol, beli_ts, beli_usd, umur_menit, liq_usd, harga,
+             status, alasan, jeda_dtk, percobaan_id, observasi_id, pos_wr)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        ),
+      };
+    } catch (err) {
+      logger.warn({ err: String(err) }, "WR: tabel wr_sinyal belum ada (migrasi 084 belum jalan) — lengan dilewati");
+      return null;
+    }
+  })();
+  if (!siap) return;
+  const { sudah, tulis } = siap;
+
+  for (const b of beli) {
+    const info = petaWr.get(b.wallet);
+    if (!info) continue;
+    if (sudah.get(b.chain, b.wallet, b.ca, b.ts)) continue;
+    ring.wrPeluang++;
+    const jedaDtk = (now - b.ts) / 1000;
+
+    let token = getTokenByAddress(b.chain, b.ca);
+    if (!token) {
+      try { const pairs = await fetchPairsForTokens(b.chain as Chain, [b.ca]); if (pairs[0]) token = upsertToken({ ...pairs[0], source: "walletprofit-roi" }); } catch { /* lanjut */ }
+    }
+    const lahir = token?.pair_created_at ?? token?.first_seen_at ?? null;
+    const umurMenit = lahir ? (b.ts - lahir) / 60e3 : null;
+    const liq = token?.liquidity_usd ?? null;
+
+    const gerbang = gerbangMasukWp(token, b.chain, umurMenit, liq, jedaDtk, KODE_WR);
+    let status = gerbang.status;
+    let alasan = gerbang.alasan;
+
+    // Rekening paper $40 sendiri. Ia MENCATAT, tidak MEMVETO: kalau rekening ikut menolak entry sedangkan
+    // lengan WP (yang belum tersambung ke rekening) tidak, kedua lengan berhenti sebanding dan eksperimen
+    // ini berubah menjadi uji rekening. Penolakannya tetap tersimpan sebagai penyebut di peluang_percobaan.
+    let percobaanId: number | null = null;
+    let izinBoleh = false, izinUkuran = cfg.modalUsd;
+    try {
+      const izin = mintaEntry({
+        varian: KODE_WR, lengan: "ikut", exit: "X1", sumber: SUMBER_WR,
+        chain: b.chain, ca: b.ca, symbol: token?.symbol ?? null, aturanUsd: cfg.modalUsd, pada: now,
+        quote: { harga: token?.price_usd ?? null, pada: now, latensiMs: now - b.ts },
+      });
+      percobaanId = izin.id || null;
+      izinBoleh = izin.boleh;
+      izinUkuran = izin.ukuranUsd;
+    } catch (err) { logger.debug({ err: String(err) }, "WR: rekening paper menolak mencatat percobaan"); }
+
+    let posWr: number | null = null;
+    if (status === "masuk" && token) {
+      const ringkasWl = `peringkat ROI ${info.peringkat} papan ${info.tanggalPapan}, ROI ${(info.roiPerDolar * 100).toFixed(0)} %/$${info.jugaPapanMenang ? ", juga di papan menang" : ", TIDAK lolos papan menang"}`;
+      posWr = await bukaLengan(KODE_WR, token, b, { handle: info.handle }, ringkasWl);
+      if (posWr === null) { status = "tanpa_isi"; alasan = "bukaPosisiUji menolak (harga tidak segar / penjaga harga / pajak)"; }
+      else if (percobaanId !== null && izinBoleh) {
+        const p = getPosition(posWr);
+        if (p && p.avg_entry_price && p.avg_entry_price > 0) {
+          daftarkanPosisi(percobaanId, posWr, {
+            hargaFill: p.avg_entry_price, investedUsd: izinUkuran, chain: b.chain,
+            liqUsd: liq, pairAddress: token.pair_address ?? null, tokenId: token.id,
+          }, now);
+        }
+      }
+    }
+    if (status === "masuk") ring.wrMasuk++;
+
+    // Shadow ledger seragam lintas varian — kandidat yang TIDAK terisi pun wajib tercatat (biaya diam).
+    const observasiId = catatObservasi({
+      varian: "WR", aturan: "PY_WALLET_ROI", pada: now, chain: b.chain, ca: b.ca, tokenId: token?.id ?? null,
+      symbol: token?.symbol ?? null, status: status === "masuk" ? "lulus" : "ditolak",
+      missingRequired: [], hilang: token?.price_usd && token.price_usd > 0 ? [] : ["harga"],
+      alasan: alasan ?? `beli wallet papan ROI #${info.peringkat} (${info.jugaPapanMenang ? "irisan dengan papan menang" : "hanya papan ROI"})`,
+      observedScore: null, observedMax: null, coverage: null,
+      entryHarga: token?.price_usd ?? null, entrySumber: "dexscreener/db", quotePada: now, pemicuPada: b.ts,
+      alertDilihatPada: null, horizonJam: HORIZON_BEKU.WR, invalidasiHarga: null, tp1Harga: null, tp2Harga: null,
+      kartuDikirim: false, posisiDibuka: posWr !== null, ukuranUsd: cfg.modalUsd,
+      nilaiAmbang: { minMenangPct: 0, minTokenUntung: 0, minTradeTutup: cfg.minTradeTutup, minHariAktif: cfg.minHariAktif },
+      catatan: `lengan WR (${VERSI_ROI}) — lead-time wallet ${info.leadTimeMenit === null ? "?" : `${Math.round(info.leadTimeMenit)} mnt`}`,
+    });
+
+    tulis.run(now, b.chain, b.wallet, info.handle, KODE_WR, info.tanggalPapan, info.peringkat, info.roiPerDolar,
+      info.leadTimeMenit, info.jugaPapanMenang ? 1 : 0, token?.id ?? null, b.ca, token?.symbol ?? null, b.ts, b.usd,
+      umurMenit, liq, token?.price_usd ?? null, status, alasan, jedaDtk, percobaanId, observasiId, posWr);
+
+    if (status === "masuk" && kirimKartu(now)) {
+      await kartuWr(b, info, token, posWr, liq, umurMenit, jedaDtk);
+      ring.kartu++;
+    }
+  }
 }
 
 async function bukaLengan(kode: string, token: TokenRow, b: { chain: string; wallet: string; ca: string; ts: number; usd: number; qty: number | null }, info: { handle: string | null }, ringkasWl: string): Promise<number | null> {
@@ -1008,6 +1414,48 @@ async function kartuBeli(
     `📝 Paper #${posWp ?? "?"}${posWpj ? ` + #${posWpj} (lengan ikut-jual)` : ""} $${cfg.modalUsd} — exit X1 BEKU: TP +${cfg.tp1Pct} % jual ${Math.round(cfg.tp1Porsi * 100)} %, sisa trailing ${cfg.trailingPct} % lantai impas, SL −${cfg.slPct} %, time-stop keras ${cfg.timeStopMenit} mnt\n` +
     `\`${b.ca}\`\nhttps://gmgn.ai/${gmgnPath(b.chain)}/token/${b.ca}\n` +
     `⚠️ EKSPERIMEN, BELUM TERBUKTI — hasil-u.md memvonis ranking wallet retrospektif RUGI. Bukan rekomendasi beli. Vonis 24 Sep.`;
+  notify(teks);
+  notifySinyal(teks);
+}
+
+/**
+ * Kartu lengan WR — pola kartu WP dengan LABEL LENGAN yang eksplisit. Label itu bukan hiasan: dua kartu yang
+ * terlihat sama sedang menguji hipotesis yang berlawanan, dan pemilik harus bisa membedakannya di layar.
+ */
+async function kartuWr(
+  b: { chain: string; wallet: string; ca: string; ts: number; usd: number },
+  info: AnggotaRoi & { tanggalPapan: string },
+  token: TokenRow | undefined, posWr: number | null,
+  liq: number | null, umurMenit: number | null, jedaDtk: number,
+): Promise<void> {
+  const cfg = getConfig().walletProfit;
+  let rekam = "rekam 7 hari: (papan tidak terbaca)";
+  try {
+    const r = getDb().prepare(
+      `SELECT n_trade_tutup, n_token, menang_pct, pnl_usd, pnl_tanpa_terbaik, roi_per_dolar, lead_time_menit,
+              lead_time_n, perkiraan, peringkat, contoh_token
+         FROM wallet_profit WHERE chain = ? AND wallet = ? AND tanggal = ?`,
+    ).get(b.chain, b.wallet, info.tanggalPapan) as Record<string, unknown> | undefined;
+    if (r) {
+      const contoh = JSON.parse(String(r.contoh_token ?? "[]")) as Array<{ token: string; pnl: number }>;
+      const lt = r.lead_time_menit === null || r.lead_time_menit === undefined ? null : Number(r.lead_time_menit);
+      rekam = `rekam 7 hari (papan ROI ${info.tanggalPapan}${Number(r.perkiraan) === 1 ? ", PERKIRAAN" : ""}): ` +
+        `${r.n_trade_tutup} posisi tutup atas ${r.n_token} token, ROI ${(Number(r.roi_per_dolar) * 100).toFixed(0)} %/$, ` +
+        `PnL ${usdFmt(Number(r.pnl_usd))}, tanpa-terbaik ${usdFmt(Number(r.pnl_tanpa_terbaik))}\n` +
+        `Menang ${Number(r.menang_pct).toFixed(0)} % — ${r.peringkat === null ? "TIDAK lolos papan lama (inti eksperimen: ROI tanpa lantai win rate)" : `juga #${r.peringkat} papan lama`}` +
+        `${lt === null ? "" : ` | lead-time ${Math.round(lt)} mnt ke puncak 24 j (${r.lead_time_n} token)`}` +
+        (contoh.length ? `\nContoh token: ${contoh.map((c) => `${c.token.slice(0, 10)}… ${usdFmt(c.pnl)}`).join(", ")}` : "");
+    }
+  } catch { /* abaikan */ }
+
+  const teks =
+    `🧪 WALLET ROI (lengan WR) beli — $${token?.symbol ?? b.ca.slice(0, 8)} (${b.chain})\n` +
+    `Wallet ROI #${info.peringkat} papan: ${b.wallet}${info.handle ? ` (@${info.handle})` : ""}\n` +
+    `Dia beli ${usdFmt(b.usd)} ${wib(b.ts)} — kita tahu ${Math.round(jedaDtk)} dtk kemudian | umur token ${umurMenit === null ? "?" : (umurMenit / 60).toFixed(1)} j | likuiditas ${usdFmt(liq)}\n` +
+    `${rekam}\n` +
+    `📝 Paper #${posWr ?? "?"} $${cfg.modalUsd} — exit X1 BEKU SAMA PERSIS dengan WP: TP +${cfg.tp1Pct} % jual ${Math.round(cfg.tp1Porsi * 100)} %, sisa trailing ${cfg.trailingPct} % lantai impas, SL −${cfg.slPct} %, time-stop keras ${cfg.timeStopMenit} mnt\n` +
+    `\`${b.ca}\`\nhttps://gmgn.ai/${gmgnPath(b.chain)}/token/${b.ca}\n` +
+    `⚠️ LENGAN PEMBANDING (${VERSI_ROI}, docs/riset/RANCANGAN-WP-ROI.md): wallet dinilai dari ROI TANPA lantai win rate — hipotesis ponyin.id, BELUM terbukti. Bukan rekomendasi beli. Vonis ${ROI_TANGGAL_VONIS}.`;
   notify(teks);
   notifySinyal(teks);
 }
@@ -1069,7 +1517,9 @@ export async function walletProfitPapanTick(): Promise<void> {
   if (jakartaHour() !== cfg.jamPapanWib) return;
   if (kvGet("wp_papan_terakhir") === hariIni) return;
   const ring = hitungPapan();
-  const baris = ring.map((r) => `• ${r.chain}: ${r.nBaris} baris tape, ${r.nWallet} wallet → ${r.nLolos} lolos saringan${r.catatan ? ` (${r.catatan})` : ""}`);
+  const baris = ring.map((r) =>
+    `• ${r.chain}: ${r.nBaris} baris tape, ${r.nWallet} wallet → papan MENANG ${r.nLolos} lolos, papan ROI ${r.nLolosRoi} lolos ` +
+    `(irisan ${r.irisan}${r.nLolos > 0 ? ` = ${Math.round((100 * r.irisan) / r.nLolos)} % kohort menang` : ""})${r.catatan ? ` — ${r.catatan}` : ""}`);
   const stab = cfg.chains.map((c) => { const s = stabilitasPapan(c); return s ? `${c} ρ=${s.spearman === null ? "?" : s.spearman.toFixed(2)} (${s.a}→${s.b})` : null; }).filter(Boolean);
   const teks = `💰 PAPAN WALLET PROFIT ${hariIni}\n${baris.join("\n")}\n` +
     (stab.length ? `Stabilitas rank D→D+1: ${stab.join(", ")} — ambang rancangan ρ ≥ 0,20\n` : "") +
@@ -1089,15 +1539,45 @@ export function ringkasWalletProfit(): string {
     `Exit X1 BEKU: TP +${cfg.tp1Pct} % jual ${Math.round(cfg.tp1Porsi * 100)} %, trailing ${cfg.trailingPct} % lantai impas, SL −${cfg.slPct} %, time-stop keras ${cfg.timeStopMenit} mnt, modal $${cfg.modalUsd}`,
     `⚠️ EKSPERIMEN — hasil-u.md: ranking wallet retrospektif RUGI. Stop-budget 24 Sep (≥30 token unik + net pusat & stres > 0 + kalahkan kedua kontrol).`,
   ];
+  baris.push(
+    `\n🧪 LENGAN PEMBANDING WR (${VERSI_ROI}, docs/riset/RANCANGAN-WP-ROI.md): papan kedua menilai wallet dari ROI ` +
+    `TANPA lantai menang dan TANPA syarat ≥${cfg.minTokenUntung} token untung (hipotesis ponyin.id + hasil-pw.md: ` +
+    `pemenang = ekor-gemuk). Gerbang, ukuran $${cfg.modalUsd} dan exit X1 SAMA PERSIS dengan WP — yang berbeda hanya ` +
+    `pemilihan wallet. Rekening paper sendiri ${KEBIJAKAN_WR} (mencatat, tidak memveto).`,
+  );
   for (const chain of cfg.chains) {
     const tgl = tanggalPapanTerakhir(chain);
     if (!tgl) { baris.push(`\n${chain}: belum ada papan`); continue; }
     const papan = bacaPapan(chain, tgl, 5);
     const stab = stabilitasPapan(chain);
     baris.push(`\n${chain} — papan ${tgl}${papan[0]?.perkiraan === 1 ? " (PnL PERKIRAAN: tape tanpa jumlah token)" : ""}${stab ? ` | stabilitas ρ=${stab.spearman === null ? "?" : stab.spearman.toFixed(2)}` : ""}`);
+    baris.push("  ── papan MENANG (WP, menang ≥ 50 %, peringkat tanpa-terbaik/$) ──");
     for (const r of papan) {
       baris.push(`${r.peringkat}. ${r.wallet}${r.handle ? ` (@${r.handle})` : ""}\n   n=${r.n_trade_tutup} tutup, menang ${r.menang_pct.toFixed(0)} %, PnL ${usdFmt(r.pnl_usd)}, tanpa-terbaik ${usdFmt(r.pnl_tanpa_terbaik)} (${(r.per_dolar * 100).toFixed(1)} %/$), ${r.n_token_untung} token untung, median ${usdFmt(r.ukuran_median)}`);
     }
+    const tglRoi = tanggalPapanRoiTerakhir(chain);
+    if (!tglRoi) { baris.push("  ── papan ROI (WR): belum terbit (migrasi 084 / job papan berikutnya) ──"); continue; }
+    baris.push(`  ── papan ROI (WR, tanpa lantai menang, peringkat ROI/$ × √token) — ${tglRoi} ──`);
+    for (const r of bacaPapanRoi(chain, tglRoi, 5)) {
+      baris.push(
+        `${r.roi_peringkat}. ${r.wallet}${r.handle ? ` (@${r.handle})` : ""}\n` +
+        `   ROI ${(r.roi_per_dolar * 100).toFixed(1)} %/$ (skor ${r.roi_skor.toFixed(2)}), PnL ${usdFmt(r.pnl_usd)} atas ${r.n_trade_tutup} posisi tutup, ` +
+        `menang ${r.menang_pct.toFixed(0)} % → ${r.peringkat_menang === null ? "TIDAK lolos papan menang" : `juga #${r.peringkat_menang} papan menang`}` +
+        `${r.lead_time_menit === null ? "" : `, lead-time ${Math.round(r.lead_time_menit)} mnt (${r.lead_time_n} token)`}`,
+      );
+    }
+    // IRISAN: kalau kedua papan memilih wallet yang sama, eksperimen ini tidak menjawab apa pun — dan itu
+    // harus terbaca di layar, bukan disimpulkan belakangan dari net yang mirip.
+    try {
+      const ir = getDb().prepare(
+        `SELECT COUNT(*) n,
+                SUM(CASE WHEN peringkat IS NOT NULL AND roi_peringkat IS NOT NULL THEN 1 ELSE 0 END) irisan,
+                SUM(CASE WHEN peringkat IS NULL AND roi_peringkat IS NOT NULL THEN 1 ELSE 0 END) roiSaja,
+                SUM(CASE WHEN peringkat IS NOT NULL AND roi_peringkat IS NULL THEN 1 ELSE 0 END) menangSaja
+           FROM wallet_profit WHERE chain = ? AND tanggal = ? AND (peringkat IS NOT NULL OR roi_peringkat IS NOT NULL)`,
+      ).get(chain, tglRoi) as { n: number; irisan: number; roiSaja: number; menangSaja: number } | undefined;
+      if (ir) baris.push(`   irisan papan: ${ir.irisan} di KEDUANYA, ${ir.menangSaja} hanya menang, ${ir.roiSaja} hanya ROI (irisan > 80 % = kedua papan memilih wallet yang sama → eksperimen tidak menjawab apa pun)`);
+    } catch { /* abaikan */ }
   }
   try {
     const l = db.prepare("SELECT lengan, status, COUNT(*) n, COUNT(DISTINCT address) tok FROM wp_sinyal GROUP BY lengan, status").all() as Array<Record<string, unknown>>;
@@ -1108,6 +1588,22 @@ export function ringkasWalletProfit(): string {
       baris.push(`Token unik terisi lengan WP: ${unik?.n ?? 0} / 30 yang dibutuhkan untuk vonis 24 Sep`);
     }
   } catch { /* abaikan */ }
+  // Stop-budget lengan WR — dibacakan TERPISAH dari WP karena penyebutnya lengan masing-masing.
+  try {
+    const l = db.prepare("SELECT status, COUNT(*) n, COUNT(DISTINCT address) tok FROM wr_sinyal GROUP BY status").all() as Array<Record<string, unknown>>;
+    const unikWr = Number((db.prepare("SELECT COUNT(DISTINCT address) n FROM wr_sinyal WHERE status = 'masuk'").get() as { n: number } | undefined)?.n ?? 0);
+    const unikWp = Number((db.prepare("SELECT COUNT(DISTINCT address) n FROM wp_sinyal WHERE lengan = ? AND status = 'masuk'").get(KODE_WP) as { n: number } | undefined)?.n ?? 0);
+    baris.push("\nLedger lengan WR (papan ROI):");
+    if (l.length) for (const r of l) baris.push(`• WR ${r.status}: ${r.n} (${r.tok} token unik)`);
+    else baris.push("• belum ada kesempatan tercatat");
+    const cukup = unikWr >= ROI_MIN_TOKEN_VONIS && unikWp >= ROI_MIN_TOKEN_VONIS;
+    baris.push(
+      `Stop-budget ${ROI_TANGGAL_VONIS}: WP ${unikWp}/${ROI_MIN_TOKEN_VONIS} · WR ${unikWr}/${ROI_MIN_TOKEN_VONIS} token unik terisi → ` +
+      (cukup
+        ? `CUKUP: bandingkan net rekening paper PUSAT dan STRES ${KEBIJAKAN_WR} vs WP (lihat /pm). WR menang hanya bila kedua cabang > WP DAN > kontrol WPK.`
+        : "BELUM TERUKUR — bukan \"ROI kalah\" dan bukan \"ROI menang\". Jangan geser ambangnya karena sampel terasa lambat."),
+    );
+  } catch { /* tabel wr_sinyal bisa belum ada */ }
   const terbuka = posisiWp();
   if (terbuka.length) {
     baris.push(`\nPosisi paper terbuka: ${terbuka.length}`);
