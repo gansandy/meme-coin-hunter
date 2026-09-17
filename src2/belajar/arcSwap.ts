@@ -38,9 +38,60 @@ export const FEE_DINAMIS = 0x800000;
 const DETIK_PER_BLOK = 0.5;
 const KV_KURSOR = "arc_swap_blok";
 const KV_PANGKAS = "arc_swap_pangkas";
+const KV_TICK = "arc_swap_tick";
 const P2_96 = 2 ** 96;
 
+// ---------------------------------------------------------------------------------------------------------
+// ANGGARAN KERJA PER TICK (18 Sep 2026 — perbaikan tick menggantung)
+//
+// Kejadian: sejak ±20:02 WIB job arc-swap MENULIS data baru tetapi tidak pernah MENYELESAIKAN satu tick
+// (penanda beban basi 48 menit). RPC & config sehat. Akarnya ada di jalur getLogs:
+//   * getLogsPotong() membelah dua rentang setiap kali RPC menjawab "max results". Satu potongan 5.000 blok
+//     yang ramai bisa berakhir jadi ribuan panggilan daun, masing-masing DIJEDA jedaRpcMs (≥ 400 ms) dan
+//     masing-masing boleh mengulang sampai 5 kali (+1,8/3,6/5,4/7,2 dtk) → satu tick bisa berjam-jam.
+//   * kursor hanya ditulis SESUDAH ketiga getLogs selesai, jadi tick yang menggantung membuat backlog tumbuh,
+//     yang membuat potongan berikutnya lebih ramai lagi — makin lama makin menggantung.
+//   * `jalan` (dan j.running di scheduler) memblokir SEMUA tick berikutnya selama itu, tanpa satu pun log.
+// Perbaikan: batas waktu per panggilan RPC, anggaran chunk & tx per tick, batas keras waktu tick, kursor maju
+// sampai blok terakhir yang BENAR-BENAR terbaca, dan penanda tick selalu ditulis di finally.
+// ---------------------------------------------------------------------------------------------------------
+/** batas satu panggilan RPC (fetch + baca body) — di bawah interval job. */
+export const BATAS_RPC_MS = 15_000;
+/** anggaran kerja normal satu tick; di atas ini tidak ada pekerjaan RPC baru yang dimulai. */
+export const BATAS_TICK_MS = 45_000;
+/** batas KERAS: apa pun yang masih menggantung setelah ini dilepas supaya tick berikutnya jalan. */
+export const BATAS_TICK_KERAS_MS = 75_000;
+/** panggilan eth_getLogs per tick, termasuk pembelahan "max results". */
+export const MAKS_CHUNK_GETLOGS = 3;
+/** resolusi tx per tick (eth_getCode + eth_getTransactionByHash + penelusuran pendana). */
+export const MAKS_TX_PER_TICK = 6;
+
 const tidur = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Kesalahan batas waktu/anggaran — dipisahkan supaya pemanggil bisa "berhenti rapi" alih-alih meledak. */
+export class BatasKerja extends Error {}
+
+/** Promise.race dengan pesan yang jelas. Tidak membatalkan kerja di dalamnya — hanya berhenti MENUNGGUnya. */
+export function denganBatasWaktu<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((selesai, gagal) => {
+    const t = setTimeout(() => gagal(new BatasKerja(`batas waktu ${ms} ms terlampaui: ${label}`)), Math.max(ms, 1));
+    p.then((v) => { clearTimeout(t); selesai(v); }, (e) => { clearTimeout(t); gagal(e); });
+  });
+}
+
+export interface AnggaranTick { batasPada: number; chunk: number; tx: number }
+export function anggaranBaru(batasMs = BATAS_TICK_MS, chunk = MAKS_CHUNK_GETLOGS, tx = MAKS_TX_PER_TICK): AnggaranTick {
+  return { batasPada: Date.now() + batasMs, chunk, tx };
+}
+/** null = masih boleh bekerja; string = alasan berhenti (dicatat di penanda tick). */
+export function anggaranHabis(a: AnggaranTick | null | undefined, jenis: "chunk" | "tx" = "chunk"): string | null {
+  if (!a) return null;
+  if (Date.now() >= a.batasPada) return "waktu tick habis";
+  if (jenis === "chunk" && a.chunk <= 0) return "anggaran getLogs habis";
+  if (jenis === "tx" && a.tx <= 0) return "anggaran tx habis";
+  return null;
+}
+const sisaWaktu = (a: AnggaranTick | null | undefined): number => (a ? Math.max(a.batasPada - Date.now(), 1) : BATAS_RPC_MS);
 
 export interface LogRpc { address: string; topics: string[]; data: string; transactionHash: string; blockNumber: string; logIndex: string }
 
@@ -139,46 +190,95 @@ export function arahSwap(usdcAmt: bigint): 1 | 0 | null {
 // ---------------------------------------------------------------------------------------------------------
 let terakhirRpc = 0;
 let nReqTick = 0;
+/** anggaran tick yang sedang berjalan — dibaca rpcArc supaya percobaan ulang tidak melewati batas tick. */
+let anggaranSekarang: AnggaranTick | null = null;
 
 export async function rpcArc<T>(method: string, params: unknown[], percobaan = 0): Promise<T> {
+  const habis = anggaranHabis(anggaranSekarang);
+  if (habis === "waktu tick habis") throw new BatasKerja(`${habis} sebelum ${method}`);
   const jeda = getConfig().arcSwap.jedaRpcMs - (Date.now() - terakhirRpc);
   if (jeda > 0) await tidur(jeda);
   terakhirRpc = Date.now();
   nReqTick++;
+  // Batas ganda: AbortSignal memutus soket, denganBatasWaktu memutus PENUNGGUAN (mis. body yang tidak pernah
+  // selesai atau fetch yang ditambal). Keduanya ≤ 15 dtk, dan tidak pernah melewati sisa waktu tick.
+  const batas = Math.min(BATAS_RPC_MS, sisaWaktu(anggaranSekarang));
   let j: { result?: T; error?: { message?: string } };
   try {
-    const r = await fetch(RPC, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(30_000),
-    });
-    j = (await r.json()) as typeof j;
+    j = await denganBatasWaktu((async () => {
+      const r = await fetch(RPC, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(batas),
+      });
+      return (await r.json()) as { result?: T; error?: { message?: string } };
+    })(), batas, `rpc ${method}`);
   } catch (err) {
-    if (percobaan < 2) { await tidur(1200 * (percobaan + 1)); return rpcArc<T>(method, params, percobaan + 1); }
+    if (percobaan < 2 && !anggaranHabis(anggaranSekarang)) { await tidur(1200 * (percobaan + 1)); return rpcArc<T>(method, params, percobaan + 1); }
     throw err;
   }
   if (j.error) {
     const pesan = j.error.message ?? "rpc error";
-    if (/rate limit|internal error|timeout|busy|try again/i.test(pesan) && percobaan < 4) { await tidur(1800 * (percobaan + 1)); return rpcArc<T>(method, params, percobaan + 1); }
+    if (/rate limit|internal error|timeout|busy|try again/i.test(pesan) && percobaan < 4 && !anggaranHabis(anggaranSekarang)) {
+      await tidur(1800 * (percobaan + 1));
+      return rpcArc<T>(method, params, percobaan + 1);
+    }
     throw new Error(pesan);
   }
   return j.result as T;
 }
 
-/** getLogs dengan potongan ≤ 5000 blok, dibelah dua saat RPC mengeluh "max results" (batas 2000 hasil). */
-async function getLogs(topic: string, dari: number, sampai: number): Promise<LogRpc[]> {
-  const out: LogRpc[] = [];
-  for (let b = dari; b <= sampai; b += 5000) out.push(...(await getLogsPotong(topic, b, Math.min(b + 4999, sampai))));
-  return out;
+export type PanggilLogs = (topic: string, dari: number, sampai: number) => Promise<LogRpc[]>;
+export interface HasilLogs {
+  logs: LogRpc[];
+  /** blok terakhir yang BENAR-BENAR terbaca (kursor tidak boleh melewati ini). */
+  sampai: number;
+  penuh: boolean;
+  alasan: string | null;
 }
 
-async function getLogsPotong(topic: string, dari: number, sampai: number): Promise<LogRpc[]> {
+const panggilLogsRpc: PanggilLogs = (topic, dari, sampai) =>
+  rpcArc<LogRpc[]>("eth_getLogs", [{ address: PM, topics: [topic], fromBlock: "0x" + dari.toString(16), toBlock: "0x" + sampai.toString(16) }]);
+
+/**
+ * getLogs BERANGGARAN: potongan ≤ 5000 blok, dibelah dua saat RPC mengeluh "max results" (batas 2000 hasil),
+ * tetapi seluruh rentang hanya boleh menghabiskan `a.chunk` panggilan dan sisa waktu tick.
+ *
+ * Saat anggaran habis fungsi ini TIDAK melempar: ia mengembalikan apa yang sudah terbaca beserta blok terakhir
+ * yang lengkap, supaya kursor tetap MAJU dan tick berikutnya melanjutkan alih-alih mengulang rentang yang sama
+ * (persis lingkaran setan yang membekukan job 18 Sep).
+ */
+export async function ambilLogsTerbatas(
+  panggil: PanggilLogs, topic: string, dari: number, sampai: number, a: AnggaranTick,
+): Promise<HasilLogs> {
+  const out: LogRpc[] = [];
+  let lengkapSampai = dari - 1;
+  for (let b = dari; b <= sampai; b += 5000) {
+    const akhir = Math.min(b + 4999, sampai);
+    const habis = anggaranHabis(a);
+    if (habis) return { logs: out, sampai: lengkapSampai, penuh: false, alasan: habis };
+    try {
+      out.push(...(await potongTerbatas(panggil, topic, b, akhir, a)));
+      lengkapSampai = akhir;
+    } catch (e) {
+      if (e instanceof BatasKerja) return { logs: out, sampai: lengkapSampai, penuh: false, alasan: e.message };
+      throw e;
+    }
+  }
+  return { logs: out, sampai, penuh: true, alasan: null };
+}
+
+async function potongTerbatas(panggil: PanggilLogs, topic: string, dari: number, sampai: number, a: AnggaranTick): Promise<LogRpc[]> {
   if (sampai < dari) return [];
+  const habis = anggaranHabis(a);
+  if (habis) throw new BatasKerja(`${habis} (getLogs ${dari}-${sampai})`);
+  a.chunk--;
   try {
-    return await rpcArc<LogRpc[]>("eth_getLogs", [{ address: PM, topics: [topic], fromBlock: "0x" + dari.toString(16), toBlock: "0x" + sampai.toString(16) }]);
+    return await denganBatasWaktu(panggil(topic, dari, sampai), Math.min(BATAS_RPC_MS, sisaWaktu(a)), `getLogs ${dari}-${sampai}`);
   } catch (e) {
+    if (e instanceof BatasKerja) throw e;
     if (!/max results|range too large|more than|limit|too many/i.test(String(e)) || sampai - dari < 1) throw e;
     const tengah = Math.floor((dari + sampai) / 2);
-    return [...(await getLogsPotong(topic, dari, tengah)), ...(await getLogsPotong(topic, tengah + 1, sampai))];
+    return [...(await potongTerbatas(panggil, topic, dari, tengah, a)), ...(await potongTerbatas(panggil, topic, tengah + 1, sampai, a))];
   }
 }
 
@@ -292,17 +392,20 @@ function catatLiq(logs: LogRpc[], waktuBlok: (b: number) => number): { n: number
 // Sidik jari bytecode token (separuh kedua kunci peluncur)
 // ---------------------------------------------------------------------------------------------------------
 /** keccak256 dari eth_getCode token — SATU panggilan per token seumur hidup (di-cache di arc_pool.kode_pada). */
-export async function isiKodeHash(maks: number): Promise<number> {
-  if (maks <= 0 || !KECCAK_OK) return 0;
+export async function isiKodeHash(maks: number, a?: AnggaranTick): Promise<number> {
+  const jatah = a ? Math.min(maks, a.tx) : maks;
+  if (jatah <= 0 || !KECCAK_OK) return 0;
   const db = getDb();
   const kandidat = db.prepare(
     `SELECT DISTINCT token FROM arc_pool
       WHERE token IS NOT NULL AND kode_pada IS NULL AND pada_lahir IS NOT NULL
       ORDER BY pada_lahir DESC LIMIT ?`,
-  ).all(maks) as Array<{ token: string }>;
+  ).all(jatah) as Array<{ token: string }>;
   const simpan = db.prepare(`UPDATE arc_pool SET kode_hash = ?, kode_pada = ? WHERE token = ?`);
   let n = 0;
   for (const { token } of kandidat) {
+    if (anggaranHabis(a, "tx")) break;
+    if (a) a.tx--;
     try {
       // rpcArc sudah serial + berjeda jedaRpcMs (≥ 400 ms), jadi beban tambahan ≤ maks panggilan per tick.
       const kode = await rpcArc<string>("eth_getCode", [token, "latest"]);
@@ -329,17 +432,20 @@ export async function isiKodeHash(maks: number): Promise<number> {
  * yang memakai antarmuka normal nilainya PositionManager 0x6049c9a0… (97,3 % pool Arc 24 jam). Itu infrastruktur
  * bersama, bukan pelaku. tx.from memisahkan 60 pool acak menjadi 50 pemilik berbeda.
  */
-export async function isiLpOwner(maks: number): Promise<number> {
-  if (maks <= 0) return 0;
+export async function isiLpOwner(maks: number, a?: AnggaranTick): Promise<number> {
+  const jatah = a ? Math.min(maks, a.tx) : maks;
+  if (jatah <= 0) return 0;
   const db = getDb();
   const kandidat = db.prepare(
     `SELECT id, lp_tx FROM arc_pool
       WHERE lp_tx IS NOT NULL AND atribusi_pada IS NULL
       ORDER BY COALESCE(pada_lahir, 0) DESC LIMIT ?`,
-  ).all(maks) as Array<{ id: string; lp_tx: string }>;
+  ).all(jatah) as Array<{ id: string; lp_tx: string }>;
   const simpan = db.prepare(`UPDATE arc_pool SET lp_owner = ?, atribusi_pada = ? WHERE id = ?`);
   let n = 0;
   for (const { id, lp_tx } of kandidat) {
+    if (anggaranHabis(a, "tx")) break;
+    if (a) a.tx--;
     try {
       const tx = await rpcArc<{ from?: string } | null>("eth_getTransactionByHash", [lp_tx]);
       const dari = (tx?.from ?? "").toLowerCase();
@@ -363,19 +469,22 @@ export async function isiLpOwner(maks: number): Promise<number> {
  * Jadi pendana TIDAK mengelompokkan peluncur Arc dan tidak layak ±19 permintaan RPC per pool. Kolomnya tetap
  * ada, dan job ini bisa dinyalakan bila suatu saat ada dugaan dompet induk yang nyata.
  */
-export async function isiPendana(maks: number, jendelaBlok = 172_800): Promise<number> {
-  if (maks <= 0) return 0;
+export async function isiPendana(maks: number, jendelaBlok = 172_800, a?: AnggaranTick): Promise<number> {
+  const jatah = a ? Math.min(maks, a.tx) : maks;
+  if (jatah <= 0) return 0;
   const db = getDb();
   const kandidat = db.prepare(
     `SELECT id, lp_owner, blok_lahir FROM arc_pool
       WHERE lp_owner IS NOT NULL AND lp_owner <> '' AND pendana_pada IS NULL AND blok_lahir IS NOT NULL
       ORDER BY COALESCE(pada_lahir, 0) DESC LIMIT ?`,
-  ).all(maks) as Array<{ id: string; lp_owner: string; blok_lahir: number }>;
+  ).all(jatah) as Array<{ id: string; lp_owner: string; blok_lahir: number }>;
   const simpan = db.prepare(`UPDATE arc_pool SET pendana = ?, pendana_pada = ? WHERE id = ?`);
   const saldo = async (a: string, b: number): Promise<bigint> =>
     BigInt(await rpcArc<string>("eth_getBalance", [a, "0x" + b.toString(16)]));
   let n = 0;
   for (const k of kandidat) {
+    if (anggaranHabis(a, "tx")) break;
+    if (a) a.tx--;
     try {
       let lo = Math.max(1, k.blok_lahir - jendelaBlok), hi = k.blok_lahir;
       // Sudah bersaldo sebelum jendela → bukan dompet segar, tidak ada "pendana peluncuran" yang bisa ditunjuk.
@@ -430,59 +539,101 @@ function catatSwap(logs: LogRpc[], waktuBlok: (b: number) => number): { n: numbe
 // Tick
 // ---------------------------------------------------------------------------------------------------------
 let jalan = false;
+let mulaiTick = 0;
+
+/** Penanda tick — SELALU ditulis (juga saat gagal/kehabisan waktu). Ini yang dipakai memantau kebekuan job. */
+function catatTick(isi: Record<string, unknown>): void {
+  try { kvSet(KV_TICK, JSON.stringify(isi)); } catch (err) { logger.warn({ err: String(err) }, "arc-swap: penanda tick gagal ditulis"); }
+}
+
+/** Satu tick kerja. Dipanggil dari arcSwapTick di dalam batas waktu keras. */
+async function kerjaTick(c: ReturnType<typeof getConfig>["arcSwap"], a: AnggaranTick): Promise<{ dari: number; sampai: number; alasan: string | null }> {
+  const top = Number(await rpcArc<string>("eth_blockNumber", []));
+  const kini = Date.now();
+  const waktuBlok = (b: number): number => kini - (top - b) * DETIK_PER_BLOK * 1000;
+  const kursor = Number(kvGet(KV_KURSOR) ?? 0);
+  const dari = Math.max(kursor > 0 ? kursor + 1 : top - 240, top - c.maksBlokPerTick);
+  if (dari > top) return { dari, sampai: top, alasan: "tidak ada blok baru" };
+
+  cachePool.clear();
+  const hInit = await ambilLogsTerbatas(panggilLogsRpc, T_INIT_V4, dari, top, a);
+  const nInit = catatInit(hInit.logs, waktuBlok);
+  cachePool.clear(); // pool yang baru lahir harus terbaca oleh dua pencatat di bawah
+  const hLiq = await ambilLogsTerbatas(panggilLogsRpc, T_MODLIQ_V4, dari, top, a);
+  const liq = catatLiq(hLiq.logs, waktuBlok);
+  const hSw = await ambilLogsTerbatas(panggilLogsRpc, T_SWAP_V4, dari, top, a);
+  const sw = catatSwap(hSw.logs, waktuBlok);
+
+  // Kursor hanya boleh maju sampai blok yang KETIGA topik sudah baca seluruhnya; kalau anggaran habis di tengah,
+  // tick berikutnya melanjutkan dari sana (tanpa ini backlog menumpuk dan tick berikutnya makin berat).
+  const sampaiEfektif = Math.min(hInit.sampai, hLiq.sampai, hSw.sampai);
+  const alasan = hInit.alasan ?? hLiq.alasan ?? hSw.alasan;
+  if (sampaiEfektif >= dari) kvSet(KV_KURSOR, String(sampaiEfektif));
+  if (alasan) logger.warn({ dari, top, sampaiEfektif, alasan }, "arc-swap: rentang blok dipotong anggaran");
+
+  const nKode = await isiKodeHash(c.maksKodePerTick, a);
+  const nLp = await isiLpOwner(c.maksLpOwnerPerTick, a);
+  const nPendana = await isiPendana(c.maksPendanaPerTick, 172_800, a);
+
+  // Varian paper AS — impor dinamis supaya tidak ada lingkaran impor dan supaya kolektor tetap jalan
+  // meski modul varian dimatikan/rusak (data 72 jam lebih penting daripada varian bayangan).
+  let asTeks = "";
+  try {
+    const m = await import("./arcSniper.js");
+    asTeks = await denganBatasWaktu(
+      m.asTick({ top, kini, poolLiqBaru: liq.pool, poolSwapBaru: sw.pool, waktuBlok }), sisaWaktu(a), "varian AS",
+    );
+  } catch (err) {
+    logger.warn({ err: String(err) }, "arc-swap: varian AS gagal");
+  }
+
+  if (Date.now() - Number(kvGet(KV_PANGKAS) ?? 0) > 3600e3) {
+    const batas = kini - c.simpanJam * 3600e3;
+    const db = getDb();
+    db.prepare("DELETE FROM arc_swap WHERE pada < ?").run(batas);
+    db.prepare("DELETE FROM arc_pool_liq WHERE pada < ?").run(batas);
+    db.prepare("DELETE FROM arc_as_kandidat WHERE pada < ?").run(batas);
+    kvSet(KV_PANGKAS, String(Date.now()));
+  }
+
+  const detik = (Date.now() - mulaiTick) / 1000;
+  kvSet("arc_swap_beban", JSON.stringify({ pada: Date.now(), req: nReqTick, detik, perDetik: nReqTick / Math.max(detik, 1) }));
+  logger.info(
+    `arc-swap: blok ${dari}-${sampaiEfektif}${sampaiEfektif < top ? `/${top}` : ""}, init ${nInit}, liq ${liq.n}/${liq.nTarik} tarik (${liq.pool.size} pool), swap ${sw.n} (${sw.pool.size} pool), kode ${nKode}, lpOwner ${nLp}${nPendana ? `, pendana ${nPendana}` : ""}` +
+    `${asTeks ? ", " + asTeks : ""}, ${nReqTick} req / ${detik.toFixed(1)} dtk`,
+  );
+  return { dari, sampai: sampaiEfektif, alasan };
+}
 
 export async function arcSwapTick(): Promise<void> {
   const c = getConfig().arcSwap;
-  if (!c.aktif || jalan) return;
+  if (!c.aktif) return;
+  if (jalan) {
+    // Sebelumnya kebekuan ini TIDAK terlihat sama sekali: tick dilewati diam-diam selama berjam-jam.
+    const umur = Math.round((Date.now() - mulaiTick) / 1000);
+    logger.warn({ umurDtk: umur }, "arc-swap: tick sebelumnya masih berjalan — tick ini dilewati");
+    catatTick({ pada: Date.now(), status: "dilewati", umurTickLamaDtk: umur });
+    return;
+  }
   jalan = true;
+  mulaiTick = Date.now();
   nReqTick = 0;
-  const t0 = Date.now();
+  const a = anggaranBaru(BATAS_TICK_MS, MAKS_CHUNK_GETLOGS, MAKS_TX_PER_TICK);
+  anggaranSekarang = a;
+  let alasan = "selesai";
+  let dari = 0, sampai = 0;
   try {
-    const top = Number(await rpcArc<string>("eth_blockNumber", []));
-    const kini = Date.now();
-    const waktuBlok = (b: number): number => kini - (top - b) * DETIK_PER_BLOK * 1000;
-    const kursor = Number(kvGet(KV_KURSOR) ?? 0);
-    const dari = Math.max(kursor > 0 ? kursor + 1 : top - 240, top - c.maksBlokPerTick);
-    if (dari > top) return;
-
-    cachePool.clear();
-    const nInit = catatInit(await getLogs(T_INIT_V4, dari, top), waktuBlok);
-    cachePool.clear(); // pool yang baru lahir harus terbaca oleh dua pencatat di bawah
-    const liq = catatLiq(await getLogs(T_MODLIQ_V4, dari, top), waktuBlok);
-    const sw = catatSwap(await getLogs(T_SWAP_V4, dari, top), waktuBlok);
-    kvSet(KV_KURSOR, String(top));
-    const nKode = await isiKodeHash(c.maksKodePerTick);
-    const nLp = await isiLpOwner(c.maksLpOwnerPerTick);
-    const nPendana = await isiPendana(c.maksPendanaPerTick);
-
-    // Varian paper AS — impor dinamis supaya tidak ada lingkaran impor dan supaya kolektor tetap jalan
-    // meski modul varian dimatikan/rusak (data 72 jam lebih penting daripada varian bayangan).
-    let asTeks = "";
-    try {
-      const m = await import("./arcSniper.js");
-      asTeks = await m.asTick({ top, kini, poolLiqBaru: liq.pool, poolSwapBaru: sw.pool, waktuBlok });
-    } catch (err) {
-      logger.warn({ err: String(err) }, "arc-swap: varian AS gagal");
-    }
-
-    if (Date.now() - Number(kvGet(KV_PANGKAS) ?? 0) > 3600e3) {
-      const batas = kini - c.simpanJam * 3600e3;
-      const db = getDb();
-      db.prepare("DELETE FROM arc_swap WHERE pada < ?").run(batas);
-      db.prepare("DELETE FROM arc_pool_liq WHERE pada < ?").run(batas);
-      db.prepare("DELETE FROM arc_as_kandidat WHERE pada < ?").run(batas);
-      kvSet(KV_PANGKAS, String(Date.now()));
-    }
-
-    const detik = (Date.now() - t0) / 1000;
-    kvSet("arc_swap_beban", JSON.stringify({ pada: Date.now(), req: nReqTick, detik, perDetik: nReqTick / Math.max(detik, 1) }));
-    logger.info(
-      `arc-swap: blok ${dari}-${top}, init ${nInit}, liq ${liq.n}/${liq.nTarik} tarik (${liq.pool.size} pool), swap ${sw.n} (${sw.pool.size} pool), kode ${nKode}, lpOwner ${nLp}${nPendana ? `, pendana ${nPendana}` : ""}` +
-      `${asTeks ? ", " + asTeks : ""}, ${nReqTick} req / ${detik.toFixed(1)} dtk`,
-    );
+    const r = await denganBatasWaktu(kerjaTick(c, a), BATAS_TICK_KERAS_MS, "tick arc-swap");
+    dari = r.dari; sampai = r.sampai;
+    if (r.alasan) alasan = r.alasan;
   } catch (err) {
-    logger.warn({ err: String(err) }, "arc-swap gagal");
+    alasan = String(err);
+    logger.warn({ err: alasan }, "arc-swap gagal");
   } finally {
+    const durasi = (Date.now() - mulaiTick) / 1000;
+    catatTick({ pada: Date.now(), mulai: mulaiTick, selesai: Date.now(), durasiDtk: Number(durasi.toFixed(1)), alasan, dari, sampai, req: nReqTick });
+    if (durasi > BATAS_TICK_MS / 1000) logger.warn({ durasiDtk: durasi.toFixed(1), alasan, req: nReqTick }, "arc-swap: tick melebihi 45 dtk");
+    anggaranSekarang = null;
     jalan = false;
   }
 }

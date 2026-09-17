@@ -19,7 +19,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pemicuAs, type FaktaAs, type OpsiAs } from "../belajar/arcSniper.js";
 import {
-  arahSwap, bacaLiqLog, bacaSwapLog, hargaIsiAmm, int256, isiPosisiLp, type LogRpc,
+  ambilLogsTerbatas, anggaranBaru, anggaranHabis, arahSwap, bacaLiqLog, bacaSwapLog, BatasKerja, denganBatasWaktu,
+  hargaIsiAmm, int256, isiPosisiLp, type LogRpc, type PanggilLogs,
 } from "../belajar/arcSwap.js";
 import {
   agregatPeluncur, median, rugRate24, statPool, type OpsiPeluncur, type PoolPeluncur,
@@ -263,6 +264,52 @@ try {
 } catch { duplikatDitolak = true; }
 harap(duplikatDitolak, "swap yang sama tidak bisa masuk dua kali (kunci pool+blok+logIndex)");
 db.close();
+
+
+// ---------------------------------------------------------------------------------------------------------
+// 8. ANGGARAN TICK (18 Sep 2026): tick HARUS selesai walau RPC menggantung selamanya.
+//
+// Bug produksi yang diperbaiki: satu tick arc-swap tidak pernah selesai (penanda beban basi 48 menit) karena
+// (a) getLogs membelah dua rentang "max results" tanpa batas jumlah panggilan, dan (b) tidak ada satu pun batas
+// waktu yang mengakhiri penungguan. `jalan` + j.running lalu memblokir semua tick berikutnya tanpa log.
+// Uji di bawah memakai getLogs TIRUAN (tanpa jaringan) dan anggaran mini supaya cepat & deterministik.
+// ---------------------------------------------------------------------------------------------------------
+console.log("\n— anggaran & batas waktu tick —");
+const ujiAnggaran = async (): Promise<void> => {
+  // (a) RPC yang tidak pernah menjawab: tick berhenti pada batas waktu, bukan menggantung.
+  const menggantung: PanggilLogs = () => new Promise<LogRpc[]>(() => { /* tidak pernah selesai */ });
+  const t0 = Date.now();
+  const a1 = anggaranBaru(300, 3, 6);
+  const h1 = await ambilLogsTerbatas(menggantung, "0xswap", 1000, 1200, a1);
+  const lama = Date.now() - t0;
+  harap(lama < 3000, `RPC menggantung → tetap kembali dalam ${lama} ms (< 3 dtk)`);
+  harap(h1.penuh === false && h1.logs.length === 0, "RPC menggantung → hasil ditandai TIDAK penuh");
+  harap(/batas waktu|waktu tick habis/.test(h1.alasan ?? ""), "alasan berhenti tercatat", String(h1.alasan));
+  harap(h1.sampai === 999, "kursor TIDAK maju saat tidak ada blok yang terbaca", String(h1.sampai));
+
+  // (b) "max results" terus-menerus: pembelahan dua dibatasi anggaran chunk, tidak meledak jadi ribuan panggilan.
+  let nPanggil = 0;
+  const selaluPenuh: PanggilLogs = async () => { nPanggil++; throw new Error("query returned more than 2000 max results"); };
+  const a2 = anggaranBaru(10_000, 3, 6);
+  const h2 = await ambilLogsTerbatas(selaluPenuh, "0xswap", 1, 20_000, a2);
+  harap(nPanggil <= 3, `pembelahan "max results" berhenti pada anggaran (${nPanggil} panggilan ≤ 3)`);
+  harap(h2.penuh === false && /anggaran getLogs habis/.test(h2.alasan ?? ""), "alasan = anggaran getLogs habis", String(h2.alasan));
+
+  // (c) jalur normal: semua blok terbaca, kursor maju sampai blok terakhir.
+  const baik: PanggilLogs = async (_t, d) => [logSwap(POOL, -1n, 1n, P2_96, 1n, 0, 3000, "0x" + "ab".repeat(20))].map((l) => ({ ...l, blockNumber: String(d) }));
+  const a3 = anggaranBaru(10_000, 3, 6);
+  const h3 = await ambilLogsTerbatas(baik, "0xswap", 1, 7000, a3);
+  harap(h3.penuh && h3.sampai === 7000 && h3.logs.length === 2, "jalur normal: 2 potongan terbaca, kursor maju ke blok akhir", JSON.stringify({ p: h3.penuh, s: h3.sampai, n: h3.logs.length }));
+  harap(a3.chunk === 1, "anggaran chunk berkurang sesuai jumlah panggilan", String(a3.chunk));
+
+  // (d) anggaran tx & batas waktu umum
+  const a4 = anggaranBaru(10_000, 3, 0);
+  harap(anggaranHabis(a4, "tx") === "anggaran tx habis" && anggaranHabis(a4, "chunk") === null, "anggaran tx terpisah dari anggaran getLogs");
+  let kenaBatas = false;
+  try { await denganBatasWaktu(new Promise<void>(() => {}), 50, "uji"); } catch (e) { kenaBatas = e instanceof BatasKerja; }
+  harap(kenaBatas, "denganBatasWaktu melempar BatasKerja, bukan menggantung");
+};
+await ujiAnggaran();
 
 console.log(gagal === 0 ? "\n✅ semua uji arc-swap/AS lulus" : `\n❌ ${gagal} uji GAGAL`);
 process.exit(gagal === 0 ? 0 : 1);
