@@ -297,13 +297,18 @@ export function nilaiSW(d: Deret, lahir: number, safety: HasilSafetySW, p: Param
     skor, skorMaks, A, B, C, D, E, Q, F, skorLiq, unknown, dd, priorHigh, rasioRun, lengan, alasan,
   };
   if (skor < ambang) return { ...gagal(`skor ${skor}/${skorMaks} < ${ambang}`), ...dasarHasil, status: "tolak" as const, tolak: `skor ${skor}/${skorMaks} < ${ambang}` };
-  // STAGE 11 ENTRY — dua lengan terpisah
+  // STAGE 11 ENTRY — dua lengan terpisah.
+  // Bila kedua lengan TERUKUR tetapi tidak menyala → TOLAK (memang belum ada pemicu).
+  // Bila kedua lengan UNKNOWN → kandidat OBSERVASI: gate lain yang terukur sudah lulus, pemicunya yang
+  // tidak bisa diukur. Tidak pernah membuka posisi; hanya boleh menjadi kartu berlabel (keputusan direktur
+  // 17 Sep: ketat untuk POSISI, kartu observasi boleh untuk trading manual pemilik).
   const mode: HasilSW["mode"] = lengan.reclaim.nyala ? "reclaim" : lengan.baseDip.nyala ? "base-dip" : null;
   if (mode === null) {
-    const t2 = lengan.reclaim.unknown && lengan.baseDip.unknown
-      ? "pemicu entry UNKNOWN (tekanan jual/volume per bin tidak terukur)"
-      : "belum ada pemicu entry (bukan reclaim, bukan base-dip)";
-    return { ...gagal(t2), ...dasarHasil, status: "tolak" as const, tolak: t2 };
+    if (!(lengan.reclaim.unknown && lengan.baseDip.unknown)) {
+      const t2 = "belum ada pemicu entry (bukan reclaim, bukan base-dip)";
+      return { ...gagal(t2), ...dasarHasil, status: "tolak" as const, tolak: t2 };
+    }
+    unknown.push("pemicu entry: UNKNOWN (tekanan jual/volume per bin tidak terukur)");
   }
   // STAGE 12 & 13
   const lantai = lantaiBasis * (1 - p.bufferSlPct / 100);
@@ -451,6 +456,22 @@ export function muatDeret(token: TokenRow, sejak: number, kini = Date.now()): De
   return d;
 }
 
+/** Maks kartu OBSERVASI per varian per jam (keputusan direktur 17 Sep). */
+export const MAKS_KARTU_OBSERVASI = 4;
+
+/**
+ * Kuota kartu OBSERVASI: mengembalikan true (dan memakai satu jatah) bila jam berjalan masih punya sisa.
+ * Kunci kv menyimpan jam UTC agar jatah otomatis mengatur ulang tiap jam, tanpa job pembersih.
+ */
+export function ambilJatahKartuObservasi(kunci: string, maks: number, kini: number): boolean {
+  const jam = Math.floor(kini / 3600e3);
+  const s = kvGetJson<{ jam: number; n: number }>(kunci, { jam: 0, n: 0 });
+  const n = s.jam === jam ? s.n : 0;
+  if (n >= maks) return false;
+  kvSetJson(kunci, { jam, n: n + 1 });
+  return true;
+}
+
 export interface KandidatSW { token: TokenRow; hasil: HasilSW }
 const posisiSwTerbuka = (): number => listOpenPositions().filter((pos) => kvGetJson<{ kode?: string }>(`uji_posisi_${pos.id}`, {}).kode === KODE_VARIAN_SW).length;
 
@@ -483,14 +504,29 @@ export function pindaiSW(kini = Date.now()): KandidatSW[] {
   return out.slice(0, cfg.maksKandidat);
 }
 
+/** Ringkasan fitur yang UNKNOWN untuk baris pertama kartu — sengaja pendek dan eksplisit. */
+export function labelUnknownSW(h: HasilSW): string {
+  const u: string[] = [];
+  if (h.D === null) u.push("volume interval: UNKNOWN");
+  if (h.F === null) u.push("safety: UNKNOWN");
+  if (h.Q === null) u.push("quality-wallet: UNKNOWN");
+  if (h.mode === null) u.push("pemicu entry: UNKNOWN");
+  return u.join("; ");
+}
+
 const kartuMasuk = (k: KandidatSW, modal: number | null, posId: number | null): string => {
   const t = k.token, h = k.hasil;
   const f = (v: number | null): string => (v === null ? "—" : String(v));
+  const kepala = posId !== null
+    ? `(paper #${posId})`
+    : h.status === "lulus" ? "(pantau)" : `— OBSERVASI (${labelUnknownSW(h)})`;
   const baris = [
-    `🌊 SECOND WAVE ${posId !== null ? `(paper #${posId})` : h.status === "lulus" ? "(pantau)" : "(OBSERVASI — data belum lengkap)"} $${t.symbol ?? "?"} · ${t.chain}`,
+    `🌊 SECOND WAVE ${kepala} $${t.symbol ?? "?"} · ${t.chain}`,
     `CA: ${t.address}`,
     `status: ${h.status.toUpperCase()} · skor ${h.skor}/${h.skorMaks} (prior ${h.A} · drawdown ${h.B} · struktur ${h.C} · volume ${f(h.D)} · holder ${h.E} · quality-wallet ${f(h.Q)} · safety ${f(h.F)}), likuiditas ${h.skorLiq}/2`,
-    `entry ${h.mode === "reclaim" ? "RECLAIM" : "BASE-DIP"} @ ${(t.price_usd ?? 0).toPrecision(4)}${modal !== null ? ` · $${modal}` : ""}`,
+    h.mode === null
+      ? `entry: BELUM ADA PEMICU TERUKUR (kartu ini bukan ajakan masuk — gate lain yang terukur lulus, pemicunya tidak bisa diukur)`
+      : `entry ${h.mode === "reclaim" ? "RECLAIM" : "BASE-DIP"} @ ${(t.price_usd ?? 0).toPrecision(4)}${modal !== null ? ` · $${modal}` : ""}`,
     `  • base-dip: ${h.lengan.baseDip.unknown ? "UNKNOWN" : h.lengan.baseDip.nyala ? "NYALA" : "mati"} — ${h.lengan.baseDip.alasan}`,
     `  • reclaim : ${h.lengan.reclaim.unknown ? "UNKNOWN" : h.lengan.reclaim.nyala ? "NYALA" : "mati"} — ${h.lengan.reclaim.alasan}`,
     `prior run ${h.rasioRun.toFixed(1)}× ke ${h.priorHigh.toPrecision(4)} · drawdown ${(h.dd * 100).toFixed(0)} %`,
@@ -573,7 +609,14 @@ export async function secondWaveTick(): Promise<RingkasTickSW | null> {
           }
         }
       }
-      if (bolehKartu || posId !== null) {
+      // Kartu OBSERVASI: boleh dikirim (label eksplisit di baris pertama) tetapi TIDAK PERNAH membuka posisi,
+      // dibatasi MAKS_KARTU_OBSERVASI per jam, dan bisa dimatikan lewat `sw.kartuObservasi`.
+      let kirim = bolehKartu || posId !== null;
+      if (kirim && k.hasil.status === "observasi" && posId === null) {
+        const bolehObservasi = (cfg as { kartuObservasi?: boolean }).kartuObservasi ?? true;
+        kirim = bolehObservasi && ambilJatahKartuObservasi("sw_kartu_observasi_jam", MAKS_KARTU_OBSERVASI, kini);
+      }
+      if (kirim) {
         notifySinyal(kartuMasuk(k, modal, posId));
         catatSinyal({ tokenId: t.id, sumber: `second-wave:${k.hasil.mode ?? "?"}:${k.hasil.status}`, kekuatan: k.hasil.skor, detail: k.hasil.alasan.join("; ") });
         kvSet(kunciKartu, String(kini));

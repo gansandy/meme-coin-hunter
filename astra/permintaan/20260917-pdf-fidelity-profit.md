@@ -103,6 +103,16 @@ satu arah → status unknown (tidak boleh terbaca "penjual mengering"), nominal 
 union identitas wallet lintas bin, batas bin UTC tetap + bucket berjalan dipisah, dan ringkasan 1 jam untuk 6–10 jam dari cache swap. Cermin MANUAL
 di `kawal-argus.ts` dilabeli asumsi (modal $40 hardcode) dan hanya mengirim kartu — tidak mengeksekusi stop/TP.
 
+## 7. Keputusan direktur atas trade-off "unknown ≠ lulus" (17 Sep malam) — mohon dikritik
+
+**POSISI tetap ketat**: tidak ada posisi paper maupun live pada status `unknown`/`observasi`; hanya status `lulus` (nol UNKNOWN) yang boleh membuka posisi.
+**KARTU ke pemilik (trading manual) BOLEH** untuk status observasi, dengan label eksplisit di baris pertama — `🌊 SECOND WAVE — OBSERVASI (volume interval:
+UNKNOWN; safety: UNKNOWN; pemicu entry: UNKNOWN)` dan `🧲 ABSORPSI — KANDIDAT (arus USD: UNKNOWN, dari hitungan saja)` — dibatasi **maks 4 kartu/jam per
+varian**, hanya bila seluruh syarat LAIN yang terukur lulus, saklar config `sw.kartuObservasi` / `absorpsi.kartuObservasi` (default true).
+Kami tidak pernah menyebut "absorpsi" atau "lulus" dari ketiadaan data: kartu kandidat absorpsi menuliskan sendiri bahwa angkanya HITUNGAN transaksi,
+bukan nominal, dan bahwa tidak ada posisi yang dibuka darinya. Pertanyaan untuk Anda: apakah kuota 4/jam + label eksplisit cukup menahan bias "kartu =
+rekomendasi", atau kartu observasi tetap perlu penyebut (berapa yang dikirim vs berapa yang akhirnya naik) sebelum boleh berlanjut lebih dari 7 hari?
+
 Current approach:
 Gerbang absorpsi & SW sekarang menolak "unknown" alih-alih memperlakukannya sebagai lulus. Konsekuensi yang perlu Anda nilai: pada Solana (satu-satunya
 chain SW) cakupan `wb_tape` per token tipis, jadi SW kemungkinan besar akan menghasilkan **nol** kandidat berstatus `lulus` dan hanya kartu `observasi`;

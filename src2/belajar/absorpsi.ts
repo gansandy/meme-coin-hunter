@@ -11,7 +11,10 @@
 //     Absorpsi = tekanan yang sama menghasilkan penurunan yang jauh lebih kecil, atau harga malah naik.
 //   • HITUNGAN transaksi & cohort holder/KOL turun pangkat menjadi PELENGKAP (dilaporkan, tidak menggerbang).
 //   • Tanpa data USD → `status: "unknown"` dan `ok = false`. UNKNOWN BUKAN absorpsi (koreksi Astra: "'HOLD ketika
-//     absorpsi' tidak berlaku jika data hilang disangka penjual mengering"). Tidak ada kartu untuk unknown.
+//     absorpsi' tidak berlaku jika data hilang disangka penjual mengering"). TIDAK PERNAH membuka posisi.
+//     Keputusan direktur 17 Sep: untuk trading MANUAL pemilik, kartu berlabel `🧲 ABSORPSI — KANDIDAT
+//     (arus USD: UNKNOWN, dari hitungan saja)` tetap boleh dikirim bila seluruh syarat LAIN yang terukur lulus
+//     dan tekanan jual versi hitungan tx nyata — maks 4/jam, saklar `absorpsi.kartuObservasi` (default true).
 // Catatan Astra §3 yang dipakai: ΔPrice/NetFlow tidak stabil saat net ≈ 0 → denominator di sini adalah tekanan
 // JUAL (selalu ≥ 0), dengan ambang nominal minimum; ukuran ini ASOSIASI, bukan estimasi dampak kausal.
 //
@@ -22,7 +25,7 @@
 import { getConfig } from "../config.js";
 import { getDb, kvGet, kvSet, kvSetJson } from "../db/database.js";
 import { binTertutup, saringTumpangTindih, type BarisArus } from "./arusBin.js";
-import { muatTape } from "./secondWave.js";
+import { ambilJatahKartuObservasi, MAKS_KARTU_OBSERVASI, muatTape } from "./secondWave.js";
 import { getTokenById, listOpenPositions, type TokenRow } from "../db/repos.js";
 import { bukaPosisiUji } from "../dagang/posisi.js";
 import { hitungUkuranPosisi } from "../dagang/sizing.js";
@@ -228,13 +231,36 @@ export async function absorpsiTick(): Promise<void> {
   const now = Date.now();
   const kandidat = db.prepare(`SELECT DISTINCT t.id FROM tokens t JOIN kol_alert a ON lower(a.ca) = lower(t.address) AND (a.chain IS NULL OR a.chain = t.chain)
     WHERE a.pada > ? AND a.arah = 'beli' AND t.status <> 'RUGGED' AND t.mcap_usd IS NOT NULL AND t.mcap_usd BETWEEN ? AND ?`).all(now - 24 * 3600e3, cfg.mcapMinUsd, cfg.mcapMaksUsd) as Array<{ id: number }>;
-  let nOk = 0, nDinilai = 0, nUnknown = 0;
+  let nOk = 0, nDinilai = 0, nUnknown = 0, nKandidat = 0;
   for (const { id } of kandidat.slice(0, 400)) {
     const h = nilaiAbsorpsi(id, now);
     if (h.alasan[0]?.startsWith("snapshot")) continue;
     nDinilai++;
-    // UNKNOWN ≠ ABSORPSI: tanpa arus USD + respons harga terukur, tidak ada kartu (hanya dihitung di log).
-    if (h.status === "unknown") { nUnknown++; continue; }
+    // UNKNOWN ≠ ABSORPSI. Tanpa arus USD + respons harga terukur kita TIDAK PERNAH menyebutnya absorpsi dan
+    // TIDAK PERNAH membuka posisi. Keputusan direktur 17 Sep: kartu KANDIDAT berlabel eksplisit tetap boleh
+    // dikirim untuk trading manual pemilik — hanya bila seluruh syarat LAIN yang terukur lulus, tekanan jual
+    // versi hitungan tx tetap nyata, maks MAKS_KARTU_OBSERVASI per jam, dan `absorpsi.kartuObservasi` menyala.
+    if (h.status === "unknown") {
+      nUnknown++;
+      const t = getTokenById(id); if (!t) continue;
+      const bolehObservasi = (cfg as { kartuObservasi?: boolean }).kartuObservasi ?? true;
+      const s1 = h.sells1h ?? 0, b1 = h.buys1h ?? 0;
+      const jualNyataHitungan = s1 >= cfg.minJual1j && s1 >= cfg.rasioJualBeli * b1;
+      if (!bolehObservasi || h.alasan.length > 0 || !jualNyataHitungan) continue;
+      const kunciK = `absorpsi_kandidat_kirim_${id}`;
+      if (now - Number(kvGet(kunciK) ?? 0) < cfg.jedaJam * 3600e3) continue;
+      if (!ambilJatahKartuObservasi("absorpsi_kartu_observasi_jam", MAKS_KARTU_OBSERVASI, now)) continue;
+      kvSet(kunciK, String(now));
+      nKandidat++;
+      const teksK = `🧲 ABSORPSI — KANDIDAT (arus USD: UNKNOWN, dari hitungan saja) $${t.symbol ?? "?"} (${t.chain})\n` +
+        `BUKAN absorpsi terkonfirmasi: ${h.unknown.join("; ")}.\n` +
+        `MC ${usdK(t.mcap_usd)} (−${h.drawdownPct}% dari puncak 24 jam) · harga ${h.perubahanPct! >= 0 ? "+" : ""}${h.perubahanPct}% dalam ${cfg.jendelaMenit} mnt (rentang ${h.rentangPct}%)` +
+        `${h.holder0 !== null && h.holder1 !== null ? ` · holder ${h.holder0}→${h.holder1}` : ""}${h.liqPct !== null ? ` · liq ${h.liqPct}% dari 2 jam lalu` : ""}\n` +
+        `Hitungan tx 1 jam: jual ${s1} vs beli ${b1} (HITUNGAN, bukan nominal — seribu beli kecil bisa menyerap satu jual besar tanpa terlihat di sini).\n` +
+        `Tidak ada posisi paper/live dibuka dari kartu ini.\n\`${t.address}\`\nhttps://gmgn.ai/${gmgnPath(t.chain)}/token/${t.address}`;
+      notify(teksK); notifySinyal(teksK);
+      continue;
+    }
     if (!h.ok) continue;
     nOk++;
     const kunci = `absorpsi_kirim_${id}`;
@@ -265,7 +291,7 @@ export async function absorpsiTick(): Promise<void> {
       `KOL 3 jam terakhir: ${kolTeks}\n${teksAkum}\n\`${t.address}\`\nhttps://gmgn.ai/${gmgnPath(t.chain)}/token/${t.address}`;
     notify(teks); notifySinyal(teks);
   }
-  if (nDinilai) logger.info(`absorpsi: ${nDinilai} token dinilai, ${nOk} memenuhi, ${nUnknown} UNKNOWN (arus USD/respons harga tidak terukur — bukan absorpsi)`);
+  if (nDinilai) logger.info(`absorpsi: ${nDinilai} token dinilai, ${nOk} memenuhi, ${nUnknown} UNKNOWN (arus USD/respons harga tidak terukur — bukan absorpsi), ${nKandidat} kartu KANDIDAT berlabel`);
 }
 
 /**

@@ -3,7 +3,7 @@
 // perbaikan fidelity 17 Sep 2026 berlaku: volume = bin tertutup (bukan rolling 24 j), holder ≠ quality wallet,
 // safety tanpa data = UNKNOWN, dua lengan entry punya definisi observable sendiri.
 //   npx tsx src2/alat/uji-sw.ts
-import { nilaiSW, nilaiSafetySW, type Deret, type ParamSW } from "../belajar/secondWave.js";
+import { labelUnknownSW, nilaiSW, nilaiSafetySW, type Deret, type ParamSW } from "../belajar/secondWave.js";
 import type { TokenRow } from "../db/repos.js";
 
 const P: ParamSW = {
@@ -171,6 +171,12 @@ for (const [mcap, nama] of [[40_000, "mcap 40k < 80k"], [5_000_000, "mcap 5 jt >
   harap(h.status !== "lulus", `tanpa tape TIDAK pernah berstatus lulus (status ${h.status})`);
   harap(h.lengan.baseDip.unknown && h.lengan.reclaim.unknown, "dua lengan entry UNKNOWN tanpa tekanan jual/volume terukur");
   harap(h.unknown.some((u) => u.includes("vol24h rolling TIDAK dipakai")), "alasan menyebut vol24h rolling tidak dipakai sebagai proksi");
+  // Keputusan direktur 17 Sep: gate lain yang terukur lulus → kandidat OBSERVASI (kartu boleh, POSISI tidak).
+  harap(h.status === "observasi" && h.mode === null && !h.lolos,
+    `kedua lengan UNKNOWN → OBSERVASI tanpa pemicu (status ${h.status}, mode ${String(h.mode)}, lolos ${h.lolos})`);
+  const label = labelUnknownSW(h);
+  harap(label.includes("volume interval: UNKNOWN") && label.includes("pemicu entry: UNKNOWN"),
+    "label baris pertama kartu menyebut fitur yang UNKNOWN secara eksplisit", `→ "${label}"`);
 }
 // 14. FIDELITY — holder naik TIDAK menjadi bukti quality wallet
 {
