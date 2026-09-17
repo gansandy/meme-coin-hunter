@@ -3,6 +3,9 @@ import type { TokenFakta } from "../../fakta/fakta.js";
 import { angka, pct, type Konteks } from "../konteks.js";
 import { lolos, tahan, tidakTahu, tolak, type Bendera, type HasilGerbang } from "../jenis.js";
 import { alasanScamTransferIn, ringkasDariGmgnJson, ringkasTransferIn } from "../scamTransferIn.js";
+import { nilaiBundle, type BuktiDistribusiNyata, type VonisBundle } from "../bundleSkor.js";
+import { tokenDariLaunchpad } from "./keamanan.js";
+import { tolakPeluncurHitam } from "../../belajar/arcPeluncur.js";
 
 // GERBANG 4 — DISTRIBUSI (siapa yang memegang, dan bagaimana mereka masuk)
 //
@@ -12,7 +15,11 @@ import { alasanScamTransferIn, ringkasDariGmgnJson, ringkasTransferIn } from "..
 //  • nominal identik di banyak wallet → farming → tolak
 //  • pemegang "didebu" (punya token tapi buy_tx_count = 0) → penalti berat
 //  • SEMUA NYANGKUT: ≥70% top trader masih hold tapi ≤15% profit → rug 29% vs 15,6%
-//  • bundle > 40% tolak (20–40% flag; HeeHaw 152x punya 27% → jangan tolak di 20%)
+//  • bundle: SKOR + LABEL, bukan gerbang (BUNDLE-SKOR-1, 18 Sep 2026 — dulu "bundle > 40% tolak").
+//    ≥40% = penalti + label "Bundle 40–68 %"; TOLAK hanya bila disertai bukti distribusi NYATA atau
+//    peluncur HITAM; launchpad bundled (stonkfun/pump-style) dicatat struktural, penaltinya dipotong.
+//    Alasan: ALLINU 121× tertutup 68× oleh gerbang ini, ablasi riset J −2,11 pp, retro 15 hari tidak
+//    memisahkan (docs/riset/RANCANGAN-BUNDLE-SKOR.md). Lajur EARLY TIDAK ikut berubah.
 //  • rat wallet > 25% tolak; sniper > 35% flag; top-10 > batas tolak (≥95% = belum graduasi)
 //  • rekam jejak wallet kita sendiri: wallet jago +, wallet sering rug −
 //  • konvergensi smart money / KOL: dinilai di skor, tercatat di sini sebagai bendera
@@ -27,6 +34,8 @@ export interface NilaiHolder {
   ringkasan: string;
   hilang: string[];
   bukti: Record<string, string | number | boolean | null>;
+  /** Vonis BUNDLE-SKOR-1 (skor + label, bukan gerbang). null = bundle tidak diketahui. */
+  bundle: VonisBundle | null;
 }
 
 function median(nums: number[]): number {
@@ -87,12 +96,10 @@ export function nilaiKualitasHolder(f: TokenFakta, k: Konteks): NilaiHolder {
   bukti.ratPct = rat === null ? null : Math.round(rat * 10) / 10;
   bukti.sniperPct = sniper === null ? null : Math.round(sniper * 10) / 10;
   bukti.devHoldPct = devHold === null ? null : Math.round(devHold * 10) / 10;
+  // BUNDLE-SKOR-1 (18 Sep 2026): bundle TIDAK lagi menolak di sini. Vonisnya dihitung di akhir fungsi,
+  // sesudah semua bukti distribusi nyata (rat/dev/top-10/trader/scam/LP) diketahui — lihat `bundleSkor.ts`.
   if (bundle === null) hilang.push("bundle");
-  else {
-    adaData = true;
-    if (bundle > 40) { bendera.push("BUNDLE_TINGGI"); tolakAlasan ??= `Bundle ${Math.round(bundle)}% — supply dikuasai pembelian bundel saat launch`; }
-    else if (bundle > 20) { bendera.push("BUNDLE_TINGGI"); skor -= 8; }
-  }
+  else adaData = true;
   if (rat !== null) {
     if (rat > 25) { bendera.push("RAT_WALLET_TINGGI"); tolakAlasan ??= `Rat wallet ${Math.round(rat)}% — wallet tikus dev terlalu banyak`; }
     else if (rat > 10) { bendera.push("RAT_WALLET_TINGGI"); skor -= 6; }
@@ -254,6 +261,48 @@ export function nilaiKualitasHolder(f: TokenFakta, k: Konteks): NilaiHolder {
     }
   }
 
+  // --- BUNDLE-SKOR-1: skor + label, TOLAK hanya bersama bukti distribusi nyata / peluncur hitam ---
+  // (18 Sep 2026, jalur KARTU/paper. Rationale & pengakuan bias: aturanVersi.ts → BUNDLE-SKOR-1.)
+  const lp = tokenDariLaunchpad(f);
+  const peluncur = (() => {
+    try { return tolakPeluncurHitam(f.token.pair_address ?? f.token.address); } catch { return null; }
+  })();
+  // LP ditarik: likuiditas turun ≥ 50 % dari puncak jendela snapshot (pool yang pernah punya kedalaman nyata),
+  // atau LP terbukti tidak terkunci pada pool NON-launchpad (di launchpad, LP dikelola protokol — lihat keamanan.ts).
+  const liqPuncak = Math.max(0, ...f.snapshots.map((s) => s.liquidity_usd ?? 0));
+  const liqKini = f.token.liquidity_usd ?? 0;
+  const lpDitarik =
+    (liqPuncak >= 5_000 && liqKini > 0 && liqKini / liqPuncak <= 0.5) ||
+    (!lp.ya && f.keamanan?.dataLengkap === true && f.keamanan.lpLockedOrBurned === false);
+  const rugRatio = pct(f.gmgnJson.rugRatio);
+  const buktiBundle: Partial<BuktiDistribusiNyata> = {
+    honeypot: f.keamanan?.isHoneypot === true,
+    lpDitarik,
+    devInsiderBesar: devHold !== null && devHold > 30,
+    ratWalletTinggi: rat !== null && rat > 25,
+    top10Terkonsentrasi: top10 !== null && top10 < 95 && top10 > r.maxTop10HolderPct,
+    farmingAtauDidebu: bendera.includes("HOLDER_FARMING") || (bukti.traderDidebuPct as number | undefined ?? 0) >= 50,
+    scamTransferIn: bendera.includes("SCAM_TRANSFER_IN"),
+    semuaNyangkut: bendera.includes("SEMUA_NYANGKUT"),
+    traderKabur: bendera.includes("TRADER_KABUR"),
+    rugRatioTinggi: rugRatio !== null && rugRatio >= 30,
+  };
+  const vonisBundle = nilaiBundle({
+    bundlePct: bundle, struktural: lp.ya, launchpad: lp.dari,
+    peluncurHitam: peluncur !== null, peluncurAlasan: peluncur?.alasan ?? null,
+    bukti: buktiBundle,
+  });
+  if (vonisBundle.benderaTinggi && !bendera.includes("BUNDLE_TINGGI")) bendera.push("BUNDLE_TINGGI");
+  skor -= vonisBundle.penalti;
+  if (vonisBundle.tolak) tolakAlasan ??= vonisBundle.tolak;
+  if (bundle !== null) {
+    bukti.bundleLabel = vonisBundle.label;
+    bukti.bundleStruktural = vonisBundle.struktural;
+    bukti.bundlePenalti = vonisBundle.penalti;
+    bukti.bundleVonisLama = vonisBundle.vonisLama;   // shadow: apa yang gerbang LAMA akan putuskan
+    bukti.bundlePendukung = vonisBundle.pendukung.join(", ") || null;
+  }
+
   const parts: string[] = [];
   if (holderCount !== null) parts.push(`${holderCount} holder`);
   if (bukti.medianTop10Usd != null) parts.push(`median top-10 ~$${(bukti.medianTop10Usd as number).toLocaleString("en")}`);
@@ -266,21 +315,30 @@ export function nilaiKualitasHolder(f: TokenFakta, k: Konteks): NilaiHolder {
   if (bendera.includes("SEMUA_NYANGKUT")) parts.push("🚩 semua nyangkut");
   if (bendera.includes("SCAM_TRANSFER_IN")) parts.push("🚩 SCAM transfer-in: KOL hanya dikirimi, tidak ada yang membeli");
   if (bendera.includes("HOLDER_DIDEBU_BANYAK")) parts.push("🚩 banyak pemegang tidak pernah membeli");
+  // Label bundle SELALU ikut ke kartu — token bundled tetap boleh lewat, pemilik tetap melihat faktanya.
+  if (vonisBundle.label) parts.push(`📦 ${vonisBundle.label}${vonisBundle.penalti > 0 ? ` (−${vonisBundle.penalti} skor)` : ""}`);
   if (hilang.length > 0) parts.push(`(belum ada: ${hilang.join(", ")})`);
 
   return {
     skor: adaData ? Math.max(0, Math.min(100, Math.round(skor))) : null,
     bendera, tolak: tolakAlasan, ringkasan: parts.join(", "), hilang, bukti,
+    bundle: bundle === null ? null : vonisBundle,
   };
 }
 
-const BUKTI_BURUK_TERBUKTI: Bendera[] = ["TOP_HOLDER_RECEH", "HOLDER_FARMING", "BUNDLE_TINGGI", "RAT_WALLET_TINGGI", "HOLDER_TERKONSENTRASI", "SCAM_TRANSFER_IN"];
+// BUNDLE_TINGGI DIKELUARKAN dari daftar ini (BUNDLE-SKOR-1): bendera itu kini hanya label + penalti skor,
+// jadi ia tidak boleh lagi mengubah "holder sedikit pada token baru" dari TAHAN menjadi TOLAK. Bila bundle
+// benar-benar MENOLAK (bundle tinggi + bukti distribusi nyata), itu terbaca dari `n.bundle.tolak`.
+const BUKTI_BURUK_TERBUKTI: Bendera[] = ["TOP_HOLDER_RECEH", "HOLDER_FARMING", "RAT_WALLET_TINGGI", "HOLDER_TERKONSENTRASI", "SCAM_TRANSFER_IN"];
 
 export function gerbangDistribusi(f: TokenFakta, k: Konteks): HasilGerbang {
   const n = nilaiKualitasHolder(f, k);
   if (n.skor === null) return tidakTahu("distribusi", n.hilang.length ? n.hilang : ["data holder"]);
   // LAJUR EARLY: satu-satunya pelindung saat chart & riwayat belum ada adalah
   // STRUKTUR PELUNCURAN — bundle dan konsentrasi harus lebih ketat dari normal.
+  // BUNDLE-SKOR-1 SENGAJA TIDAK menyentuh lajur ini: semesta berbeda (umur ≤ 60 mnt, tanpa chart, tanpa
+  // riwayat), jadi bukti ALLINU/riset J/retro 15 hari — yang semuanya dari lajur NORMAL — tidak berlaku
+  // di sini. Kalau nanti mau dilonggarkan juga, itu versi terpisah (BUNDLE-SKOR-EARLY-1), bukan efek samping.
   if (k.lajur === "EARLY") {
     const e = k.cfg.earlyCall;
     const b = n.bukti.bundlePct as number | null;
@@ -293,7 +351,9 @@ export function gerbangDistribusi(f: TokenFakta, k: Konteks): HasilGerbang {
     // 10 menit selalu punya holder sedikit. Itu "belum", bukan "buruk": TAHAN, dan
     // dinilai lagi nanti. TOLAK tetap untuk bukti yang tidak berubah dengan waktu
     // (nominal receh, farming, bundle, rat, konsentrasi).
-    const hanyaSedikit = n.bendera.includes("HOLDER_SEDIKIT") && !n.bendera.some((b) => BUKTI_BURUK_TERBUKTI.includes(b));
+    const hanyaSedikit = n.bendera.includes("HOLDER_SEDIKIT")
+      && !n.bendera.some((b) => BUKTI_BURUK_TERBUKTI.includes(b))
+      && !n.bundle?.tolak;
     if (hanyaSedikit && f.umurMenit !== null && f.umurMenit < 90) {
       return tahan("distribusi", `${n.tolak} — token baru ${Math.round(f.umurMenit)} menit, belum layak divonis`, n.bukti, n.bendera);
     }

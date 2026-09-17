@@ -37,7 +37,9 @@ import { FEE_DEFAULT } from "../alat/lib-bt.js";
 import { catatAturanVersi, teksAturanVersi, versiEfektif, type NamaAturan } from "../keputusan/aturanVersi.js";
 import { logger } from "../util/logger.js";
 
-export type VarianObservasi = "SW" | "AB" | "MP" | "TS";
+// "BG" = shadow GERBANG BUNDLE (BUNDLE-SKOR-1, 18 Sep 2026): setiap keputusan yang menyentuh bundle dicatat,
+// baik yang dulu ditolak lalu kini lolos maupun yang tetap ditolak — lihat docs/riset/RANCANGAN-BUNDLE-SKOR.md.
+export type VarianObservasi = "SW" | "AB" | "MP" | "TS" | "BG";
 export type StatusObservasi = "lulus" | "observasi" | "ditolak";
 export type FillObservasi = "fill" | "no_fill" | "unpriced";
 export type Maturity = "pending" | "selesai" | "tak_terukur";
@@ -67,11 +69,23 @@ export const SL_BAKU_PCT = 25;
  * Horizon BEKU per varian (jam), ditetapkan sebelum hasil. TS memakai horizon per JENIS narasi yang sudah
  * dibekukan di varian itu sendiri dan mengirimkannya lewat `horizonJam`.
  */
-export const HORIZON_BEKU: Record<VarianObservasi, number> = { SW: 24, AB: 12, MP: 6, TS: 12 };
+export const HORIZON_BEKU: Record<VarianObservasi, number> = { SW: 24, AB: 12, MP: 6, TS: 12, BG: 48 };
 
 const adaTabel = (db: Database.Database, n: string): boolean =>
   !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
 const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { return jatuh; } };
+/** DB lama (sebelum migrasi 082) tidak punya kolom bundle — jangan gagalkan seluruh baris karenanya. */
+const kolomBundle = new WeakMap<Database.Database, boolean>();
+const adaKolomBundle = (db: Database.Database): boolean => {
+  const c = kolomBundle.get(db);
+  if (c !== undefined) return c;
+  const ada = aman(
+    () => (db.prepare("PRAGMA table_info(observasi_ledger)").all() as Array<{ name: string }>).some((k) => k.name === "bundle_pct"),
+    false,
+  );
+  kolomBundle.set(db, ada);
+  return ada;
+};
 const normCa = (chain: string, a: string): string => (a.startsWith("0x") ? a.toLowerCase() : chain === "solana" ? a : a.toLowerCase());
 const feeChain = (chain: string) => FEE_DEFAULT[chain] ?? FEE_DEFAULT.solana!;
 
@@ -108,6 +122,14 @@ export interface MasukanObservasi {
   posisiDibuka: boolean;
   ukuranUsd?: number;
   catatan?: string;
+  // ── shadow gerbang bundle (migrasi 082). Semuanya opsional: varian lain tidak mengisinya. ──
+  /** Angka bundle SAAT keputusan (bukan yang sudah meluruh belakangan). */
+  bundlePct?: number | null;
+  /** Alasan penahan sebenarnya; null = kandidat tidak ditahan. */
+  alasanTolak?: string | null;
+  /** Apa yang aturan LAMA akan putuskan pada baris yang sama — inti hitungan shadow. */
+  vonisLama?: "tolak" | "lolos" | null;
+  bundleStruktural?: boolean;
 }
 
 /** Ember dedup (UTC) supaya satu kandidat tidak menghasilkan ratusan baris per jam. */
@@ -157,13 +179,14 @@ export function catatObservasi(m: MasukanObservasi, dbIn?: Database.Database): n
       ...(m.ca ? [] : ["ca" as Kehilangan]),
       ...(m.entryHarga !== null && m.entryHarga > 0 ? [] : ["harga" as Kehilangan]),
     ])];
+    const pakaiBundle = adaKolomBundle(db);
     const r = db.prepare(
       `INSERT INTO observasi_ledger (kunci, pada, varian, chain, ca, token_id, symbol, versi_aturan, status,
          missing_required, hilang, alasan, observed_score, observed_max, coverage, entry_harga, entry_sumber,
          quote_pada, pemicu_pada, alert_dilihat_pada, latensi_ms, ukuran_usd, exit_aturan, horizon_jam,
          horizon_habis, invalidasi_harga, tp1_harga, tp2_harga, fee_pct, fee_tetap, no_fill_aturan, fill,
-         no_fill_alasan, kartu_dikirim, posisi_dibuka, catatan)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         no_fill_alasan, kartu_dikirim, posisi_dibuka, catatan${pakaiBundle ? ", bundle_pct, alasan_tolak, vonis_lama, bundle_struktural" : ""})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${pakaiBundle ? ", ?, ?, ?, ?" : ""})`,
     ).run(
       kunci, m.pada, m.varian, m.chain, ca, m.tokenId, m.symbol, versiEfektif(m.aturan, m.nilaiAmbang), m.status,
       JSON.stringify(m.missingRequired), JSON.stringify(hilang), m.alasan.slice(0, 1000),
@@ -172,6 +195,9 @@ export function catatObservasi(m: MasukanObservasi, dbIn?: Database.Database): n
       EXIT_ATURAN, m.horizonJam, m.pada + m.horizonJam * 3600e3, m.invalidasiHarga, m.tp1Harga, m.tp2Harga,
       f.pct + f.slip, f.tetap, NO_FILL_ATURAN, fill, alasanFill, m.kartuDikirim ? 1 : 0, m.posisiDibuka ? 1 : 0,
       m.catatan ?? null,
+      ...(pakaiBundle
+        ? [m.bundlePct ?? null, m.alasanTolak ? m.alasanTolak.slice(0, 1000) : null, m.vonisLama ?? null, m.bundleStruktural ? 1 : 0]
+        : []),
     );
     return Number(r.lastInsertRowid);
   }, null);
@@ -387,7 +413,87 @@ export function raporObservasi(db: Database.Database = getDb(), now = Date.now()
   };
 }
 
+// ═══════════════════════════ shadow gerbang bundle (BUNDLE-SKOR-1) ═══════════════════════════
+
+export interface BarisShadowBundle {
+  kelompok: string; n: number; selesai: number; pending: number; takTerukur: number;
+  menang: number; netUsd: number | null; naik2x: number; rug: number; struktural: number;
+  bundleMedian: number | null;
+}
+
+/**
+ * "Berapa kartu yang DULU ditolak gerbang bundle kini lolos, dan bagaimana hasilnya dibanding yang tetap
+ * ditolak." Dihitung dari baris varian BG: `vonis_lama` = vonis aturan LAMA, `status` = vonis aturan BARU.
+ * 2× dibaca dari MFE (diagnostik, bukan return yang bisa direalisasikan) dan rug dari MAE ≤ −90 %; net
+ * tetap dari mesin exit shadow. Baris pending TIDAK dihitung sebagai kalah (censoring).
+ */
+export function raporBundleShadow(db: Database.Database = getDb(), now = Date.now(), hari = 14): { ada: boolean; baris: BarisShadowBundle[]; sejakIso: string | null } {
+  if (!adaTabel(db, "observasi_ledger") || !adaKolomBundle(db)) return { ada: false, baris: [], sejakIso: null };
+  const rows = aman(() => db.prepare(
+    "SELECT status, maturity, net_usd, mae_pct, mfe_pct, vonis_lama, bundle_pct, bundle_struktural, pada" +
+    " FROM observasi_ledger WHERE varian = 'BG' AND pada >= ? ORDER BY pada",
+  ).all(now - hari * 86400e3) as Array<{
+    status: string; maturity: string; net_usd: number | null; mae_pct: number | null; mfe_pct: number | null;
+    vonis_lama: string | null; bundle_pct: number | null; bundle_struktural: number; pada: number;
+  }>, []);
+  if (!rows.length) return { ada: false, baris: [], sejakIso: null };
+  const kosong = (k: string): BarisShadowBundle => ({ kelompok: k, n: 0, selesai: 0, pending: 0, takTerukur: 0, menang: 0, netUsd: null, naik2x: 0, rug: 0, struktural: 0, bundleMedian: null });
+  const peta = new Map<string, BarisShadowBundle>();
+  const nilaiBundlePerKelompok = new Map<string, number[]>();
+  for (const r of rows) {
+    const lamaTolak = r.vonis_lama === "tolak";
+    const baruTolak = r.status === "ditolak";
+    const k = lamaTolak
+      ? (baruTolak ? "dulu TOLAK → tetap TOLAK" : "dulu TOLAK → KINI LOLOS")
+      : (baruTolak ? "dulu lolos → kini TOLAK" : "dulu lolos → tetap lolos");
+    const b = peta.get(k) ?? kosong(k);
+    peta.set(k, b);
+    b.n++;
+    if (r.bundle_struktural) b.struktural++;
+    if (r.bundle_pct !== null) {
+      const arr = nilaiBundlePerKelompok.get(k) ?? [];
+      arr.push(r.bundle_pct);
+      nilaiBundlePerKelompok.set(k, arr);
+    }
+    if (r.maturity === "selesai") b.selesai++; else if (r.maturity === "pending") b.pending++; else b.takTerukur++;
+    if (r.maturity === "selesai" && r.net_usd !== null) {
+      b.netUsd = (b.netUsd ?? 0) + r.net_usd;
+      if (r.net_usd > 0) b.menang++;
+    }
+    if ((r.mfe_pct ?? 0) >= 100) b.naik2x++;
+    if ((r.mae_pct ?? 0) <= -90) b.rug++;
+  }
+  for (const [k, arr] of nilaiBundlePerKelompok) {
+    const s = [...arr].sort((a, b) => a - b);
+    const b = peta.get(k);
+    if (b) b.bundleMedian = s[Math.floor(s.length / 2)] ?? null;
+  }
+  return {
+    ada: true,
+    baris: [...peta.values()].sort((a, b) => b.n - a.n),
+    sejakIso: new Date(rows[0]!.pada).toISOString().slice(0, 16).replace("T", " "),
+  };
+}
+
 const uang = (v: number | null): string => (v === null ? "—" : `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(2)}`);
+
+export function teksBundleShadow(db: Database.Database = getDb(), now = Date.now(), hari = 14): string {
+  const r = raporBundleShadow(db, now, hari);
+  if (!r.ada) return "Shadow gerbang bundle (BUNDLE-SKOR-1) belum punya baris.";
+  const out = [
+    `📦 SHADOW GERBANG BUNDLE (BUNDLE-SKOR-1) — ${hari} hari, sejak ${r.sejakIso} UTC`,
+    `Bundle kini SKOR + LABEL, bukan gerbang. "dulu" = aturan lama (bundle > 40 % → TOLAK), "kini" = aturan baru.`,
+  ];
+  for (const b of r.baris) {
+    out.push(
+      `${b.kelompok}: ${b.n} baris · bundle median ${b.bundleMedian === null ? "—" : `${b.bundleMedian.toFixed(0)} %`}` +
+      ` · struktural ${b.struktural} · ≥2× (MFE) ${b.naik2x} · rug −90 % (MAE) ${b.rug}` +
+      ` · net ${uang(b.netUsd)} (${b.selesai} selesai, ${b.pending} pending, ${b.takTerukur} tak terukur)`,
+    );
+  }
+  out.push(`MFE/MAE DIAGNOSTIK — bukan return yang bisa direalisasikan; pending = censoring, bukan kalah.`);
+  return out.join("\n");
+}
 
 export function teksObservasi(db: Database.Database = getDb(), now = Date.now(), hari = 14): string {
   const r = raporObservasi(db, now, hari);
@@ -419,6 +525,8 @@ export function teksObservasi(db: Database.Database = getDb(), now = Date.now(),
     `Exit shadow: ${EXIT_ATURAN}`,
     `MAE/MFE hanya DIAGNOSTIK — bukan return yang bisa direalisasikan. Shadow tidak mengambil modal rekening live/paper.`,
   );
+  const bundle = raporBundleShadow(db, now, hari);
+  if (bundle.ada) out.push(``, teksBundleShadow(db, now, hari));
   return out.join("\n");
 }
 

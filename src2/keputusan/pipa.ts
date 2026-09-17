@@ -22,6 +22,8 @@ import { gerbangPersona } from "./gerbang/persona.js";
 import { gerbangRisikoImbalan } from "./gerbang/risikoImbalan.js";
 import type { TradePlan } from "../dagang/strategi.js";
 import { kegagalanBerturut } from "../db/keputusanRepo.js";
+import { catatObservasi, HORIZON_BEKU } from "../belajar/observasiLedger.js";
+import { AMBANG_BUNDLE } from "./bundleSkor.js";
 import { logger } from "../util/logger.js";
 
 // ============================================================================
@@ -61,6 +63,51 @@ function ukur<T extends HasilGerbang>(fn: () => T): T {
   const r = fn();
   r.durasiMs = Date.now() - t0;
   return r;
+}
+
+/**
+ * SHADOW GERBANG BUNDLE (BUNDLE-SKOR-1, 18 Sep 2026). Setiap keputusan yang menyentuh bundle — LOLOS maupun
+ * TOLAK, dikirim sebagai kartu maupun tidak — dicatat ke `observasi_ledger` varian BG dengan `bundle_pct`,
+ * `alasan_tolak` dan `vonis_lama` (vonis aturan LAMA `bundle > 40 % → TOLAK`). Dari situ bisa dihitung berapa
+ * kartu yang dulu ditolak kini lolos dan bagaimana hasilnya ke depan (2× / rug) dibanding yang tetap ditolak.
+ * Tidak pernah melempar: shadow tidak boleh menjatuhkan pipa keputusan.
+ */
+function catatShadowBundle(f: TokenFakta, gerbang: HasilGerbang[], akhir: { hasil: Hasil; penahan: NamaGerbang | null }): void {
+  try {
+    const dist = gerbang.find((g) => g.nama === "distribusi");
+    const bundlePct = dist?.bukti.bundlePct;
+    if (typeof bundlePct !== "number") return;                     // bundle tidak diketahui → tidak ada yang dibandingkan
+    const penahan = akhir.penahan ? gerbang.find((g) => g.nama === akhir.penahan) : undefined;
+    const pada = Date.now();
+    catatObservasi({
+      varian: "BG",
+      aturan: "BUNDLE",
+      nilaiAmbang: { ...AMBANG_BUNDLE },
+      pada,
+      chain: f.token.chain,
+      ca: f.token.address,
+      tokenId: f.token.id,
+      symbol: f.token.symbol,
+      status: akhir.hasil === "TOLAK" ? "ditolak" : akhir.hasil === "LOLOS" ? "lulus" : "observasi",
+      missingRequired: dist?.faktaHilang ?? [],
+      hilang: f.token.price_usd && f.token.price_usd > 0 ? [] : ["harga"],
+      alasan: dist?.alasan ?? "",
+      observedScore: null, observedMax: null, coverage: null,
+      entryHarga: f.token.price_usd ?? null,
+      entrySumber: "token.price_usd",
+      quotePada: pada, pemicuPada: pada, alertDilihatPada: null,
+      horizonJam: HORIZON_BEKU.BG,
+      invalidasiHarga: null, tp1Harga: null, tp2Harga: null,
+      kartuDikirim: akhir.hasil === "LOLOS",
+      posisiDibuka: false,
+      bundlePct,
+      alasanTolak: akhir.hasil === "TOLAK" ? `@${akhir.penahan}: ${penahan?.alasan ?? "-"}` : null,
+      vonisLama: (dist?.bukti.bundleVonisLama as "tolak" | "lolos" | undefined) ?? null,
+      bundleStruktural: dist?.bukti.bundleStruktural === true,
+    });
+  } catch (err) {
+    logger.debug({ err: String(err) }, "shadow bundle gagal dicatat (diabaikan)");
+  }
 }
 
 export async function jalankanPipa(
@@ -126,6 +173,7 @@ export async function jalankanPipa(
       dasarSkorPct: skor.bobotTerpakaiPct, komponen: skor.komponen,
     },
   };
+  catatShadowBundle(f, gerbang, akhir);
   logger.debug(`Pipa $${f.token.symbol ?? "?"}: ${akhir.hasil}${akhir.penahan ? " @" + akhir.penahan : ""} skor ${skor.score} (${jalur})`);
   return { jejak, fakta: f, skor, plan };
 }

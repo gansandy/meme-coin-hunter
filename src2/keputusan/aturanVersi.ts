@@ -19,7 +19,7 @@
 // ============================================================================
 import type Database from "better-sqlite3";
 
-export type NamaAturan = "SW_ENTRY" | "ABSORPSI" | "TS" | "KAWAL" | "MP" | "VOLUME";
+export type NamaAturan = "SW_ENTRY" | "ABSORPSI" | "TS" | "KAWAL" | "MP" | "VOLUME" | "BUNDLE";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -144,6 +144,32 @@ export const ATURAN_BEKU: AturanBeku[] = [
       washFeeRasioMaks: 0.5, washWalletPerSwapMaks: 0.35, washSirkularMin: 0.35, washGerakMaks: 0.15,
       organikWalletPerSwapMin: 0.55, organikWalletBaruMin: 0.25, organikFeeRasioMin: 0.9,
       feeRasioMasukAkalMaks: 3, organikGerakMin: 0.3,
+    },
+  },
+  {
+    nama: "BUNDLE", versi: "BUNDLE-SKOR-1", dibekukanPada: HARI(2026, 9, 17, 19), aktif: true,   // = 18 Sep 02:00 WIB
+    rationale:
+      "Bundle berhenti menjadi GERBANG KERAS dan menjadi SKOR + LABEL pada jalur KARTU/paper. Sebelumnya " +
+      "`gerbang/distribusi.ts` menolak sendirian pada bundle > 40 %. Tiga bukti: (a) ALLINU 121× — 68 dari 134 " +
+      "keputusan TOLAK dengan alasan 'Bundle 40–68 %' karena token stonkfun memang bundled dan bundlerRate " +
+      "meluruh 68 %→40 % dalam lima hari; (b) riset J: ablasi bundler adalah saringan PALING MERUSAK dari " +
+      "sepuluh yang diuji (−2,11 pp), ≤10 % maupun ≤40 % sama-sama gagal; (c) retro produksi 15 hari: token " +
+      "yang ditolak karena bundle berperilaku seperti token yang LOLOS semua gerbang (≥2× 25,3 % vs 28,5 %; " +
+      "rug −90 % 15,5 % vs 16,8 %), sementara penolakan distribusi sebab LAIN memang memisahkan (≥2× 9,9 %). " +
+      "Aturan baru: ≥40 % = penalti skor + label; TOLAK hanya bila ada ≥1 bukti distribusi NYATA atau " +
+      "peluncur HITAM; launchpad bundled dicatat struktural dan penaltinya dipotong (jangan hukum ganda). " +
+      "Pita ≥68 % tetap dihukum berat karena retro-nya lebih sering rug (42,9 % pada n = 14) — bobot, bukan gerbang. " +
+      "PENGAKUAN BIAS: ambang ini dikarang SESUDAH melihat ALLINU dan retro 15 hari di atas, jadi keduanya " +
+      "BUKAN validasi out-of-sample. Evaluasi hanya sah dari baris `observasi_ledger` varian BG yang dicatat " +
+      "SESUDAH waktu pembekuan ini. Pra-registrasi: docs/riset/RANCANGAN-BUNDLE-SKOR.md.",
+    universe:
+      "jalur KARTU/paper saja (pipa keputusan v2, lajur NORMAL) — semua chain, token dengan bundlerRate GMGN " +
+      "diketahui. Lajur EARLY tetap memakai gerbang keras earlyCall.maksBundlePct (tanpa chart, struktur " +
+      "peluncuran satu-satunya pelindung). Jalur LIVE (eksekutorLive) tidak memakai aturan ini sama sekali.",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "ALLINU"],
+    nilai: {
+      ambangPct: 40, ambangEkstremPct: 68, ambangSedangPct: 20,
+      penaltiSedang: 8, penaltiTinggi: 12, penaltiEkstrem: 25, penaltiStruktural: 6, minBuktiPendukung: 1,
     },
   },
 ];
