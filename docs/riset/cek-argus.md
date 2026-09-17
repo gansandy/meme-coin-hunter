@@ -1,0 +1,192 @@
+# Cek CA atas permintaan pemilik — ARGUS (chain arc)
+
+**17 Sep 2026, ±15:00 UTC (22:00 WIB).** Pemilik: *"cek ARGUS, itu potensi seperti PONS katanya."* Lalu, saat
+riset berjalan: *"cek ARGUS sekarang, saya mau entry karena sudah di 15M di support"* — urutan dibalik, kartu
+ringkas dikirim lebih dulu, laporan lengkap menyusul (dokumen ini).
+
+**"Potensi seperti PONS" adalah klaim orang lain yang diteruskan pemilik — bukan temuan data kita.** Bagian 4
+menguji klaim itu terhadap data sendiri dan menyebut mana yang mirip dan mana yang tidak.
+
+## 1. Aturan keputusan — DITULIS SEBELUM MENILAI
+
+Sama dengan `docs/riset/cek-ca-0xd366.md`. KIRIM kartu hanya bila **semua** syarat terpenuhi:
+
+1. bukan peluncur hitam (`nilaiPeluncurPool` ≠ `hitam`);
+2. likuiditas dua sisi ≥ $2.000 USDC nyata;
+3. fee pool ≤ 1 %;
+4. ada jual (sell) yang sukses;
+5. holder puncak (non-LP) ≤ 30 %;
+6. umur pool ≥ 30 menit;
+7. bukan copycat;
+8. kontrak tanpa pajak / blacklist / mint.
+
+Bila sebagian ❔ (tidak terukur), kirim hanya bila **tidak ada ❌**, dan setiap ❔ wajib disebut di kartu.
+
+## 2. Identitas
+
+| Hal | Nilai |
+|---|---|
+| CA | `0xece5ca8bf9220718e5727754026757512212cb3c` (chain **arc**) |
+| Nama/simbol | Argus / **ARGUS**, CoinGecko `argus-2`, GeckoTerminal *verified*, skor 93 |
+| Proyek | **ArgusPad — launchpad token permissionless di Arc (L1 Circle)**. Setiap token yang diluncurkan langsung membuka pool Uniswap v4 dengan tax hook; pajak beli/jual dikunci saat launch (0–10 %), bagi hasil dibayar dalam USDC. 10 % pajak ke Argus, 90 % diatur kreator (USDC ke kreator / buyback-burn / dividen holder / tambah likuiditas). **80 % pendapatan platform dipakai buyback & burn $ARGUS.** |
+| Sumber | https://argus.world · https://argus.world/docs · https://x.com/arguspad · t.me/argus_arc · https://github.com/arguspad/argus-world |
+| Skala platform | Hari pertama Arc mainnet: ArgusPad memproses **$202,35 jt** volume dan mencetak **83.751 token dalam 24 jam (> 86 % dari semua token di chain)**; launchpad menyumbang 82 % volume DEX hari pertama Arc. (Sumber: KuCoin news, CryptoRank, gncrypto.news) |
+| Umur token | kontrak ± 13 hari saat alert pertama (≈ 3 Sep 2026) |
+| Pool utama | `0x6a3bacaa6493734c1ac221ebf42cf530a96c1e02` — **ARGUS/USDC 1 %**, lahir **14 Sep 05:26 UTC** (umur ± 3 hari 9 jam) |
+| Pool lain | 20 pool ARGUS/USDC di GeckoTerminal, **semuanya base token yang sama** → tidak ada kebingungan CA |
+
+### Angka pasar (17 Sep ±14:50 UTC)
+
+| | |
+|---|---|
+| Harga | $0,01534 (bar 1 mnt terakhir) · $0,01502 (snapshot bot) |
+| Supply | `totalSupply` = **1.000.000.000** (18 desimal, dibaca RPC) |
+| FDV | **≈ $15,3 jt** (GeckoTerminal $14,8 jt; snapshot bot $14,90 jt) |
+| **USDC nyata di pool utama** | **$467.383** (`balanceOf(USDC, pool)`) + 44,06 jt ARGUS (≈ $676 rb) → dua sisi ≈ **$1,16 jt** |
+| Likuiditas semua pool | ≈ $1,58 jt (GeckoTerminal `reserve_in_usd` dijumlah) |
+| Volume 24 j | $11,9 jt pool utama · $17,3 jt semua pool (snapshot bot) |
+| Transaksi 24 j | 14.341 beli / 8.019 jual · **5.591 pembeli & 3.716 penjual unik** |
+| Perubahan 24 j | **−39,9 %** · puncak 24 j $0,02351 · low 24 j $0,01441 |
+| ATH tercatat kita | **$0,03748** (16 Sep ±09:40 UTC, mcap ± $35,8 jt) → harga kini **−60 % dari ATH** |
+| Holder | **15.801** · top-10 = **28,6 %** · 11–30 = 26,2 % · sisa 34,4 % |
+| Fee pool | 1,00 % (pool utama); pool lain 0,25 % – 4 % |
+
+### Kontrak (RPC `eth_getCode` + pemindaian selector)
+
+* Token adalah **klon EIP-1167 (45 byte)** → implementasi tetap `0x122c82cfca7a3a2227285cc21f4522e8f551db3a` (11.166 byte).
+  Klon 1167 **tidak bisa di-upgrade** (target dipatri di bytecode); slot EIP-1967 = 0 → bukan proxy upgradeable.
+* Selector pada implementasi: **tidak ada** `mint`, `blacklist`, `setBlacklist`, `pause`, `setFee`, `setTaxes`,
+  `setMaxTx`, `upgradeTo`. Yang ada hanya `owner()` → `0x7d613c6316ede9d257f3bf512777cb4ea4a6bee4` (belum direnounce,
+  tetapi tanpa fungsi berbahaya yang bisa dipanggil pemilik pada token ini).
+* GMGN (lewat gerbang keamanan bot) melaporkan pajak beli 1 % / jual 0,99 % — angka itu **sama dengan fee pool 1 %**,
+  jadi kemungkinan besar fee pool yang terbaca sebagai pajak, bukan pajak transfer di kontrak. ❔ tidak dipastikan.
+
+### Copycat (ada, bukan ARGUS-nya)
+
+`0xa852e5b864ab6740e6cf3d830d353906a891f42d` "ARGUS" (arc) · `0xd4305fea81206659e1e12c8013a885225e9b6829`
+"Argus Strategy"/ARGSTR (arc) · `0x3fd818afb5aa92ad7ff35da7b7eaad6b04bb7122` "Shargus" (arc) ·
+`0xb2000000000000000000000b3a5fea45eed11f01` "ARGUS" (base, likuiditas $3).
+
+## 3. Data kita sendiri
+
+* **Radar Arc** melihat pool ARGUS pertama **15 Sep 23:19 UTC**; `arc_pool` memuat 34 pool token ini; `arc_pool_5m`
+  punya **3.932 ember 5 menit** (16 Sep 22:25 → 17 Sep 14:55 UTC).
+* **`tokens` id 4368696** masuk **16 Sep 08:14 UTC**, 919 snapshot sampai sekarang. Status: **REJECTED**, skor 62 —
+  `keputusan` id 265269 **TOLAK @keamanan**: *"Likuiditas tidak terkunci/di-burn dan bukan token launchpad — LP bisa
+  ditarik dev"*, ditambah `syaratPasar` TAHAN karena **MCAP $29,8 jt > batas $2 jt**.
+  ⚠️ Catatan jujur: dokumentasi Argus mengklaim likuiditas token yang diluncurkan lewat ArgusPad "locked forever from
+  the first block" — tetapi itu berlaku untuk token yang **diluncurkan lewat** ArgusPad; ARGUS sendiri berdagang di pool
+  bergaya v3 (alamat 40-hex, bukan poolId v4 dengan hook), jadi klaim kunci LP **tidak** otomatis berlaku untuk ARGUS. ❔
+* **`sinyal`/`kol_alert`: 13 alert, semuanya dari SATU handle — `m0f0`.**
+
+  | waktu UTC | arah | size | harga | mcap |
+  |---|---|---|---|---|
+  | 16 Sep 08:14 | beli | $555 | $0,0162 | $15,53 jt |
+  | 16 Sep 08:29 | beli | $7.100 | $0,0357 | $34,26 jt |
+  | 16 Sep 08:39 | beli | $4.000 | $0,0292 | $27,95 jt |
+  | 16 Sep 09:40–11:03 | beli ×7 | ± $12,4 rb | $0,0128–$0,0314 | $12,2–30,1 jt |
+  | **17 Sep 10:52** | **JUAL** | **$12.100** | $0,0207 | $19,66 jt |
+  | **17 Sep 11:17** | **JUAL** | **$10.100** | $0,0191 | $18,13 jt |
+  | **17 Sep 11:57** | **JUAL** | **$8.800** | $0,0185 | $17,62 jt |
+
+  Total beli ± $24 rb, total jual **$31 rb** → satu-satunya KOL yang pernah alert token ini **sudah berbalik
+  mendistribusi**, dan jual terakhir hanya ± 3 jam sebelum pemilik bertanya.
+* **`arc_tape` (tape trenches Arc, baru — 63 baris): tidak ada satu pun baris ARGUS.** Handle yang aktif di tape jam-jam
+  ini: songz, staticc, Scrooge, frankdegods, kyle, XbtPika — pada DUKE, USDUC, RAC, creo, MDOG. ❔ jendela tape terlalu
+  pendek untuk menyimpulkan "Elit Global tidak menyentuh ARGUS", tapi **tidak ada bukti mereka membeli**.
+* **`wallet_terpantau_trade`: kosong** untuk ARGUS. **`x_sebut`: tidak ada sebutan** ARGUS. **`saran_alpha`,
+  `proposals`, `runner_kandidat`, `mikro_watch`: kosong** (sebelum langkah di bagian 6).
+* **Bot tidak pernah mengirim kartu apa pun untuk ARGUS** (ditolak gerbang, mcap jauh di atas plafon $2 jt).
+
+### Support (modul `src2/keputusan/support.ts`, 1.000 bar 1 menit GeckoTerminal + 300 swap terakhir)
+
+* **1 zona valid: $0,014557 – $0,015717** (tengah $0,015133, skor 53/100).
+* 4 komponen **independen** sepakat: `swingLow` · `pantulanUlang` · `klasterBeli` · `resistJadiSup`.
+  Tidak ada komponen yang "tidak tersedia" — volume & tape lengkap.
+* **Harga sekarang DI DALAM zona** (+1,37 % dari tengah). Jadi klaim pemilik "sudah di 15M di support" **benar secara
+  struktur**.
+* ⚠️ Tetapi struktur keseluruhan = **BOS_TURUN** (break of structure ke bawah). Zona support di dalam tren turun =
+  tempat harga *berhenti sebentar*, bukan konfirmasi pantulan. Harga −34,8 % dari puncak 24 j dan −60 % dari ATH.
+* **Arus 27 menit terakhir** (300 swap terakhir pool utama): beli $84,8 rb vs jual $86,2 rb → **netto −$1,4 rb**;
+  148 pembeli unik vs 73 penjual unik (pembeli lebih banyak tapi tiketnya lebih kecil).
+
+## 4. Perbandingan dengan PONS (Robinhood) — jujur
+
+PONS di data kita = `tokens` id 70506, `0x39dbed3a2bd333467115de45665cc57f813c4571`, chain robinhood.
+
+| | PONS | ARGUS |
+|---|---|---|
+| Lahir (pair) | ± 13 Jul 2026 | 14 Sep 2026 (pool utama); kontrak ± 3 Sep |
+| Pertama masuk DB kita | 31 Agu 2026, **mcap sudah $325,6 jt** | 16 Sep 2026, mcap $15,5 jt |
+| Alert KOL pertama di data kita | 3 Sep 2026 — dan itu **JUAL** (AvgJoesCrypto, $0,594, mcap $417 jt) | 16 Sep 2026 — beli m0f0, $0,0162, mcap $15,5 jt |
+| Jumlah alert | **528 alert, banyak handle**, 3–17 Sep | **13 alert, satu handle** |
+| Rentang mcap di jendela kita | $325,6 jt → **$783,0 jt** (2,87×) | $12,2 jt → $35,8 jt → kembali $14,9 jt |
+| Sekarang | $0,6398 · mcap $439,7 jt · liq $6,4 jt · **96.059 holder** | $0,0150 · FDV $14,9 jt · liq $1,16 jt · **15.801 holder** |
+
+**Kronologi PONS yang membuatnya runner besar TIDAK ADA di data kita.** Kita baru melihat PONS setelah ia bernilai
+$325 jt; fase "lahir → runner" terjadi sebelum liputan kita. Jadi kita **tidak bisa** membuktikan "berapa × dalam
+berapa hari" dari data sendiri — yang bisa dibuktikan hanya 2,87× di dalam jendela 31 Agu – 17 Sep, pada kapitalisasi
+ratusan juta dolar.
+
+**Yang mirip:** keduanya **token platform/launchpad dari sebuah chain baru**, bukan meme murni — PONS di Robinhood
+Chain, ARGUS/ArgusPad di Arc. Keduanya punya pangsa pasar nyata di chain-nya (ArgusPad: 86 % token baru & $202 jt
+volume hari pertama Arc). Keduanya punya likuiditas dalam & ribuan holder, bukan pool $5 rb.
+
+**Yang tidak mirip:**
+
+1. **Skala.** PONS tidak pernah kita lihat di bawah $325 jt; ARGUS $15 jt. Membandingkan "potensi ×" di dua titik
+   siklus yang berbeda adalah apel vs jeruk.
+2. **Distribusi.** PONS 96 rb holder dan liputan KOL luas (528 alert, banyak handle). ARGUS 15,8 rb holder dan
+   **satu** handle yang alert — yang kini menjual.
+3. **Posisi kompetitif.** PONS adalah launchpad *chain* Robinhood. Di Arc, ArgusPad **bersaing** — DefiLlama chain Arc
+   memuat 16 protokol pada 17 Sep, termasuk SolonPad, Lunya Launchpad dan arcpad.meme (lihat `cek-ca-0xd366.md`).
+   Dominasi 86 % di hari pertama belum tentu bertahan.
+4. **Arah sekarang.** PONS di jendela kita menanjak. ARGUS sudah −60 % dari ATH-nya dalam 30 jam, netto arus negatif,
+   dan satu-satunya KOL alert sedang keluar.
+
+**Kesimpulan atas klaim:** analoginya **masuk akal secara struktur naratif** (token launchpad chain baru) dan itu
+sebabnya klaim itu beredar. Tetapi **tidak ada satu pun bukti di data kita** bahwa ARGUS sedang mengulang jalur PONS;
+bukti terkuat yang kita punya justru berlawanan arah (distribusi m0f0, BOS turun, netto arus negatif).
+
+## 5. Hasil 8 syarat
+
+| # | Syarat | Hasil | Bukti |
+|---|---|---|---|
+| 1 | peluncur bukan hitam | ✅ (❔) | `arc_pool` untuk pool utama: `deployer`, `kode_hash`, `pm_liq` NULL (pool v3 di luar jangkauan gerbang v4) → status "belum", bukan "hitam" |
+| 2 | likuiditas dua sisi ≥ $2 rb | ✅ | `balanceOf` di pool utama: **$467.383 USDC nyata** + 44,06 jt ARGUS |
+| 3 | fee ≤ 1 % | ✅ | pool utama 1,00 % (pas di batas) |
+| 4 | ada jual sukses | ✅ | 8.019 jual / 24 j, 3.716 penjual unik |
+| 5 | holder puncak ≤ 30 % | ✅ | GeckoTerminal: top-**10** gabungan 28,6 % → top-1 jauh di bawah 30 %; 15.801 holder |
+| 6 | umur ≥ 30 mnt | ✅ | pool utama ± 3 hari 9 jam; kontrak ± 14 hari |
+| 7 | bukan copycat | ✅ | CA ini yang dirujuk argus.world/GitHub arguspad, GT *verified*; tiruan justru ada (bagian 2) |
+| 8 | kontrak bersih | ✅ (❔) | klon EIP-1167 non-upgradeable; implementasi tanpa mint/blacklist/pause/pajak/upgradeTo; ❔ `owner()` belum direnounce; ❔ laporan pajak 1 %/0,99 % GMGN diduga fee pool |
+
+**Hasil: 8/8 ✅, dengan 3 ❔ (atribusi peluncur, `owner()`, pajak GMGN) dan 0 ❌ → kartu DIKIRIM.**
+Yang **tidak** ikut dinilai oleh 8 syarat, tapi wajib disebut: harga −60 % dari ATH, struktur BOS_TURUN, netto arus
+27 mnt negatif, dan distribusi m0f0.
+
+## 6. Yang dilakukan
+
+1. **Kartu ringkas `🔎 CEK CA (permintaan pemilik) — ARGUS`** dikirim **dari server** (`/opt/memehunter`) lewat
+   `src2/alat/kirim-telegram.ts --chat=sinyal,arc`, `nice -n 10`, tanpa restart apa pun:
+   **sinyal (5732034395) msg 69051 · grup ARC (−5406925387) msg 69052.**
+   Isi: CA penuh, FDV & USDC nyata, umur, 8 syarat, status peluncur, zona support + komponen + jarak, low/puncak 24 j,
+   drawdown, arus terakhir, catatan ❔ tape, dan kalimat *"Info, bukan rekomendasi; keputusan di tangan pemilik."*
+2. **Watchlist 24 jam**: `mikro_watch` token_id 4368696 tier 1, prioritas 100, `state_pra='WATCH'`, sumber
+   `cek-ca-pemilik`; `kv` `runner_4368696` = `{"pada":…,"skor":60,"tier":1}` — persis bentuk `pantauTokenManual()`.
+3. **Ledger Tesis**: `tesis_ledger` **id 40** — jenis `pendapatan-fee/buyback`, kepercayaan `sedang`, 3 sumber
+   independen (pemilik "potensi seperti PONS" · argus.world/GitHub · `kol_alert` m0f0 termasuk jual-jualnya),
+   `mcap_saat` $14,90 jt, `harga_saat` $0,01502.
+
+## 7. Catatan untuk pembaca berikutnya
+
+* **SSH ke 162.243.55.229 putus-nyambung**: jalur langsung gagal 2× lalu berhasil; jump host 143.198.87.76 **mati
+  total** (semua percobaan timeout) — sama seperti pada `cek-ca-0xd366.md`. Repo produksi ada di **`/opt/memehunter`**
+  (bukan `/root/...`), sesuai `WorkingDirectory` unit systemd `memecoinhunter`.
+* **DB laptop basi**: `fomo_wallet` kosong, tidak ada `arc_tape`/`tesis_ledger`, `arc_swap` hanya 1.222 baris.
+  Semua angka "data kita" di dokumen ini dari DB **server**.
+* `arc_swap` server juga hampir tidak memuat ARGUS (pool utama bergaya v3, indexer hanya mengikuti v4), sehingga
+  jalur harga & tape untuk perhitungan support diambil dari GeckoTerminal OHLCV 1 menit + endpoint `trades`.
+  Kalau pola ini berulang untuk token besar Arc, `arcSwap` perlu jalur v3.
+* `kv` di server memakai kolom `key`/`value` (bukan `k`/`v`) — catat untuk skrip manual berikutnya.
+* Token ini **bukan** tanggung jawab bot: tidak ada posisi paper/live dibuka, tidak ada jalur eksekusi tersentuh.
