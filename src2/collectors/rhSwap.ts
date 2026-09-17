@@ -42,6 +42,18 @@ const QUOTE: Record<string, { jenis: "native" | "stable"; dec: number }> = {
 const DETIK_PER_BLOK = 0.1;
 /** Blok maksimum per tarikan. 2 dtk × 10 blok/dtk = 20; 60 memberi ruang mengejar tanpa respons raksasa. */
 const BLOK_MAKS = 60;
+/**
+ * MODE KEJAR (17 Sep 2026, temuan hari 1 KAWANAN7): di produksi kolektor TERTINGGAL 29.395 blok — hanya
+ * 28 menit data terkumpul dalam ~3 jam jalan. Dengan 60 blok/tick, satu tick yang memakan > 6 detik sudah
+ * kalah dari chain yang melahirkan 10 blok/detik, jadi jaraknya tidak pernah tertutup. Saat tertinggal jauh,
+ * satu tarikan diperbesar (jumlah PERMINTAAN tetap sama — RPC Robinhood menghukum burst, bukan rentang).
+ */
+const KEJAR_AMBANG = 600;                 // > 1 menit di belakang = mulai mengejar
+const BLOK_KEJAR = 600;                   // 10× rentang normal, tetap 1 getLogs per tick
+/** Tertinggal lebih dari ini (≈ 1 jam) tidak mungkin dikejar dengan berguna: LOMPAT ke dekat ujung dan
+ *  CATAT rentang yang dilewati di rh_swap_tick — lubang data tidak boleh pernah diam-diam. */
+const LOMPAT_AMBANG = 36_000;
+const KV_GAGAL_BERUNTUN = "rh_swap_gagal_beruntun";
 const KV_KURSOR = "rh_swap_blok";
 const KV_JANGKAR = "rh_swap_jangkar";
 const KV_PANGKAS = "rh_swap_pangkas";
@@ -145,8 +157,24 @@ export async function jalankanRhSwap(): Promise<void> {
     const top = parseInt(await rpc<string>("eth_blockNumber", []), 16);
     if (!Number.isFinite(top)) throw new Error("blockNumber tidak sah");
     const kursor = Number(kvGet(KV_KURSOR) ?? 0);
-    const dari = kursor > 0 ? Math.min(kursor + 1, top) : Math.max(0, top - 20);
-    const sampai = Math.min(top, dari + BLOK_MAKS - 1);
+    let dari = kursor > 0 ? Math.min(kursor + 1, top) : Math.max(0, top - 20);
+    // Tertinggal ekstrem: lompat ke dekat ujung, tetapi CATAT lubangnya (jangan pernah hilang diam-diam).
+    if (top - dari > LOMPAT_AMBANG) {
+      const lompatDari = dari, lompatSampai = top - BLOK_MAKS;
+      dari = lompatSampai + 1;
+      logger.warn(`rh-swap: tertinggal ${top - lompatDari} blok — LOMPAT kursor, blok ${lompatDari}-${lompatSampai} tidak terekam`);
+      try {
+        getDb().prepare(
+          `INSERT OR REPLACE INTO rh_swap_tick (pada, blok_awal, blok_akhir, n_log, n_swap, n_wallet, n_req, ms, tertinggal, gagal)
+           VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        ).run(Date.now(), lompatDari, lompatSampai, 0, 0, 0, 0, 0, top - lompatDari,
+          `lompat kursor: blok ${lompatDari}-${lompatSampai} DILEWATI (tertinggal > ${LOMPAT_AMBANG} blok)`);
+      } catch { /* jangan menutupi jalur utama */ }
+    }
+    // Rentang menyusut sesudah gagal beruntun (mis. respons terlalu besar / timeout), lalu pulih sendiri.
+    const beruntun = Number(kvGet(KV_GAGAL_BERUNTUN) ?? 0);
+    const rentang = Math.max(20, Math.round((top - dari > KEJAR_AMBANG ? BLOK_KEJAR : BLOK_MAKS) / 2 ** Math.min(beruntun, 4)));
+    const sampai = Math.min(top, dari + rentang - 1);
     if (sampai < dari) { jalan = false; return; }
 
     // SATU permintaan untuk kedua topik (diukur: bekerja, 271 log / 20 blok)
@@ -191,6 +219,7 @@ export async function jalankanRhSwap(): Promise<void> {
     }
 
     kvSet(KV_KURSOR, String(sampai));
+    kvSet(KV_GAGAL_BERUNTUN, "0");
     const ms = Date.now() - t0;
     db.prepare(
       `INSERT OR REPLACE INTO rh_swap_tick (pada, blok_awal, blok_akhir, n_log, n_swap, n_wallet, n_req, ms, tertinggal, gagal)
@@ -200,7 +229,8 @@ export async function jalankanRhSwap(): Promise<void> {
     logger.debug(`rh-swap: blok ${dari}-${sampai} (tertinggal ${top - sampai}), ${logs.length} log → ${swaps.length} swap, ${nWallet} berwallet, ${nReq} req / ${ms} ms`);
   } catch (err) {
     gagal = String(err).slice(0, 200);
-    // 429 bukan alasan berhenti: tick berikutnya melanjutkan dari kursor yang sama.
+    // 429 bukan alasan berhenti: tick berikutnya melanjutkan dari kursor yang sama, dengan rentang separuh.
+    kvSet(KV_GAGAL_BERUNTUN, String(Number(kvGet(KV_GAGAL_BERUNTUN) ?? 0) + 1));
     logger.warn({ err: gagal }, "rh-swap gagal");
     try {
       getDb().prepare(
