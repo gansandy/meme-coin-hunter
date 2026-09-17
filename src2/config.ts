@@ -1011,6 +1011,43 @@ export const ConfigSchema = z.object({
     mcapMinUsd: 200_000, liqMinUsd: 20_000, holderMinRasio: 0.5, sentuhanMin: 2, toleransiZonaPct: 10, hariSejakAthMin: 1,
     candlePraLariMin: 2, bufferSlPct: 8, zonaPascaAth: false, lebarZonaPascaPct: 40, skorMasuk: 65, timeStopJam: 72, maksPosisi: 3, maksTokenPerTick: 400,
   }),
+  // SECOND WAVE (SW) — pipeline PDF `mage-cli_Solana_Second_Wave_Hunter.pdf` (17 Sep 2026).
+  // Uji setia `src2/alat/bt-sw.ts` → `docs/riset/hasil-sw.md`: TIDAK LOLOS (n 89, menang 7 %, total −$96,7 @ $8).
+  // Karena itu `aktif` BAWAAN FALSE (hanya pindai + kartu + rekam jalur berhari-hari untuk uji ulang 7 hari lagi).
+  // SW sengaja TIDAK dimasukkan ke `pt.varianGerbang` → tidak bisa naik ke live otomatis.
+  sw: z.object({
+    aktif: z.boolean().default(false),           // buka posisi paper SW — JANGAN dinyalakan sebelum uji ulang positif
+    pindai: z.boolean().default(true),           // nilai pipeline + kirim kartu 🌊 SECOND WAVE, tanpa posisi
+    chains: z.array(z.string()).default(["solana"]),   // PDF: "PASS CHAIN = Solana" (hal. 1)
+    jendelaJam: z.number().min(6).default(72),   // panjang jalur harga yang dibaca per token
+    // ── angka PDF (hal. 1–5), jangan diubah tanpa uji ulang ──
+    mcapMin: z.number().default(80_000),
+    mcapMaks: z.number().default(3_000_000),
+    liqMin: z.number().default(25_000),
+    umurJamMin: z.number().default(24),
+    ddMin: z.number().default(50),               // %
+    ddMaks: z.number().default(85),              // %
+    ddSehatAtas: z.number().default(70),         // %
+    skorMin: z.number().int().default(8),        // dari 12
+    maksKandidat: z.number().int().default(8),   // hal. 5: "Return maximum 5–8 candidates"
+    // ── angka kami (PDF tidak memberi) ──
+    runNone: z.number().default(1.5), runModerat: z.number().default(2), runJelas: z.number().default(3),
+    top10Maks: z.number().default(60), bundleMaks: z.number().default(60),
+    basisMenit: z.number().default(60), kompresiMaks: z.number().default(15), // %
+    volKeringMaks: z.number().default(60), volKembaliMin: z.number().default(1.3), // % dan kali
+    holderJatuhPct: z.number().default(90), dipAtasPct: z.number().default(15),
+    bufferSlPct: z.number().default(3), lantaiKerasPct: z.number().default(50),
+    tp1Porsi: z.number().default(0.5), timeStopMenit: z.number().int().default(1440),
+    maksPosisi: z.number().int().default(3), kartuThrottleJam: z.number().default(6),
+  }).default({
+    aktif: false, pindai: true, chains: ["solana"], jendelaJam: 72,
+    mcapMin: 80_000, mcapMaks: 3_000_000, liqMin: 25_000, umurJamMin: 24,
+    ddMin: 50, ddMaks: 85, ddSehatAtas: 70, skorMin: 8, maksKandidat: 8,
+    runNone: 1.5, runModerat: 2, runJelas: 3, top10Maks: 60, bundleMaks: 60,
+    basisMenit: 60, kompresiMaks: 15, volKeringMaks: 60, volKembaliMin: 1.3,
+    holderJatuhPct: 90, dipAtasPct: 15, bufferSlPct: 3, lantaiKerasPct: 50,
+    tp1Porsi: 0.5, timeStopMenit: 1440, maksPosisi: 3, kartuThrottleJam: 6,
+  }),
   // RUNNER WATCH — Runner State Machine PRE-ENTRY (10 Sep 2026, rencana cari-runner §1–§5). Robinhood dulu.
   // pindai=true: watchlist + skor + kartu tanpa posisi; aktif=true: buka posisi paper varian R.
   runnerWatch: z.object({

@@ -173,6 +173,7 @@ async function main(): Promise<void> {
     };
     registerJob("runner-watchlist", () => 5 * 60_000, jobAman("./runner/watchlist.js", "susunWatchlistTick", () => getConfig().runnerWatch.pindai || getConfig().runnerWatch.aktif));
     registerJob("runner-watch", () => 60_000, jobAman("./belajar/runnerWatch.js", "runnerWatchTick", () => getConfig().runnerWatch.pindai || getConfig().runnerWatch.aktif));
+    registerJob("second-wave", () => 60_000, jobAman("./belajar/secondWave.js", "secondWaveTick", () => getConfig().sw.pindai || getConfig().sw.aktif));
     registerJob("runner-baseline", () => 24 * 3_600_000, jobAman("./runner/baseline.js", "runnerBaselineTick", () => getConfig().runnerWatch.pindai || getConfig().runnerWatch.aktif));
     registerJob("mikro-bersih", () => 24 * 3_600_000, jobAman("./runner/watchlist.js", "mikroBersihTick", () => getConfig().mikro.aktif));
     registerJob("wallet-memori", () => getConfig().walletMemori.intervalMenit * 60_000, jobAman("./belajar/walletMemori.js", "walletMemoriTick", () => getConfig().walletMemori.aktif));
