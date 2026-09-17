@@ -233,6 +233,11 @@ async function main(): Promise<void> {
     // ke `wallet_trade_fitur`/`wallet_skor`. Pengumpul murni: tidak membuka posisi, tidak mengirim kartu.
     registerJob("wallet-fitur", () => getConfig().walletFitur.intervalMenit * 60_000, jobAman("./belajar/walletFitur.js", "walletFiturTick", () => getConfig().walletFitur.aktif));
     registerJob("x-sebut", () => getConfig().xSebut.intervalMenit * 60_000, jobAman("./belajar/xSebut.js", "xSebutTick", () => getConfig().xSebut.aktif));
+    // TAPE TRENCHES (17 Sep 2026, docs/riset/trenches-arc-bsc.md): circletrenches.com (Arc) & bsctrenches.com (BSC),
+    // kembar rhtrenches — WS wss://<host>/ws + polling cadangan /api/tape → arc_tape / bsc_tape. Satu WS per chain.
+    // Pasif: tidak membuka posisi, tidak menulis fomo_wallet; hanya kartu 👑 ELIT GLOBAL (maks 1/token/jam).
+    registerJob("trenches-arc", () => getConfig().trenches.pollDetik * 1000, jobAman("./collectors/trenchesTape.js", "trenchesArcTick", () => getConfig().trenches.aktif && getConfig().trenches.arc.aktif), { runImmediately: true });
+    registerJob("trenches-bsc", () => getConfig().trenches.pollDetik * 1000, jobAman("./collectors/trenchesTape.js", "trenchesBscTick", () => getConfig().trenches.aktif && getConfig().trenches.bsc.aktif), { runImmediately: true });
     // SEMESTA 30 (17 Sep 2026, user: "proyek bagus paling 30 sehari, bukan beberapa ribu — semestamu ngawur"):
     // ≤30 token yang benar-benar diperhatikan pasar dari sumber yang sudah ada → tabel semesta30 + kv semesta30_terkini,
     // kartu 10 besar & kartu harian ke penerima sinyal, rapor ukur (/semesta hasil). Tidak membuka posisi.

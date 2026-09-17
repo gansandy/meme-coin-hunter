@@ -967,6 +967,26 @@ export const ConfigSchema = z.object({
     pollDetik: z.number().min(5).default(10), // polling /api/tape hanya bila WS mati
     simpanTraderJam: z.number().min(1).default(6), // sinkron /api/traders → rh_trader
   }).default({ aktif: false, wsAktif: true, pollDetik: 10, simpanTraderJam: 6 }),
+  // KOLEKTOR PASIF TAPE TRENCHES (17 Sep 2026, docs/riset/trenches-arc-bsc.md): circletrenches.com (Arc, chain_id
+  // 5042) & bsctrenches.com (BSC, 56) — kembar rhtrenches, 147 wallet KOL fomo.family yang sama di kedua chain.
+  // WS wss://<host>/ws + cadangan GET /api/tape → tabel arc_tape / bsc_tape (collectors/trenchesTape.ts).
+  // Tidak membuka posisi dan tidak menulis fomo_wallet (impor identitas = alat/impor-trenches.ts, sekali jalan).
+  // Satu-satunya keluaran ke pengguna: kartu 👑 ELIT GLOBAL (pengamatan, maks 1 per token per jam).
+  trenches: z.object({
+    aktif: z.boolean().default(true),
+    wsAktif: z.boolean().default(true),
+    pollDetik: z.number().min(10).default(20), // polling /api/tape hanya bila WS mati
+    kartuElit: z.boolean().default(true),
+    kartuMinUsd: z.number().min(0).default(100), // debu tidak layak kartu
+    arc: z.object({ aktif: z.boolean().default(true), url: z.string().default("https://circletrenches.com") })
+      .default({ aktif: true, url: "https://circletrenches.com" }),
+    bsc: z.object({ aktif: z.boolean().default(true), url: z.string().default("https://bsctrenches.com") })
+      .default({ aktif: true, url: "https://bsctrenches.com" }),
+  }).default({
+    aktif: true, wsAktif: true, pollDetik: 20, kartuElit: true, kartuMinUsd: 100,
+    arc: { aktif: true, url: "https://circletrenches.com" },
+    bsc: { aktif: true, url: "https://bsctrenches.com" },
+  }),
   // Kolektor PASIF whobought.xyz (10 Sep 2026, docs/WHOBOUGHT.md): tape swap trader fomo.family/pump.fun via
   // /api/v2/wallets/feed (JSON, ±4 KB per tarikan) → tabel wb_tape. Mati default; tidak memicu posisi/notify.
   whobought: z.object({

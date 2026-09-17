@@ -120,8 +120,37 @@ export function walletTerpantau(): Map<string, string> {
       if (!peta.has(r.wallet.toLowerCase())) peta.set(r.wallet.toLowerCase(), r.handle ?? "wallet tape");
     }
   } catch (err) { logger.warn({ err: String(err) }, "arc: daftar wallet terpantau gagal"); }
+  // TAPE TRENCHES (17 Sep 2026, migrasi 072): circletrenches memberi handle→wallet EVM langsung di chain Arc.
+  // Hanya diambil bila HANDLE-nya sudah ada di fomo_wallet — batas "wallet terpantau" tetap milik kita sendiri,
+  // bukan daftar 147 wallet situs orang lain.
+  try {
+    for (const r of db.prepare(
+      `SELECT t.wallet, t.handle, COUNT(*) n FROM arc_tape t
+       WHERE t.wallet LIKE '0x%' AND t.handle IS NOT NULL
+         AND EXISTS (SELECT 1 FROM fomo_wallet f WHERE lower(f.handle) = lower(t.handle))
+       GROUP BY t.wallet ORDER BY n DESC LIMIT 200`,
+    ).all() as Array<{ wallet: string; handle: string | null }>) {
+      if (!peta.has(r.wallet.toLowerCase())) peta.set(r.wallet.toLowerCase(), r.handle ?? "wallet tape arc");
+    }
+  } catch { /* migrasi 072 belum jalan */ }
   cacheTerpantau = { pada: Date.now(), peta };
   return peta;
+}
+
+/**
+ * Beli & jual berlabel handle dari tape circletrenches (`arc_tape`) `menit` menit terakhir.
+ * Dipakai arcKelasWallet sebagai sumber KEDUA di samping arc_trader: tape ini melabeli wallet dengan handle,
+ * jadi "wallet yang kita kenal" (handle ada di fomo_wallet) bisa dinilai walaupun pemindai RPC melewatkannya.
+ * Data pihak ketiga — INFO, bukan gerbang.
+ */
+export function tapeArcTerpantau(menit: number, db = getDb()): Array<{ wallet: string; handle: string; ca: string; symbol: string | null; usd: number; beli: boolean; pada: number }> {
+  const sejak = Date.now() - menit * 60e3;
+  try {
+    const rows = db.prepare(
+      "SELECT wallet, handle, token, symbol, usd, side, ts_ms FROM arc_tape WHERE ts_ms >= ? AND wallet LIKE '0x%' AND handle IS NOT NULL AND token IS NOT NULL ORDER BY ts_ms",
+    ).all(sejak) as Array<{ wallet: string; handle: string; token: string; symbol: string | null; usd: number | null; side: string; ts_ms: number }>;
+    return rows.map((r) => ({ wallet: r.wallet.toLowerCase(), handle: r.handle, ca: r.token.toLowerCase(), symbol: r.symbol, usd: r.usd ?? 0, beli: r.side === "buy", pada: r.ts_ms }));
+  } catch { return []; }  // migrasi 072 belum jalan
 }
 
 /** Token Arc teraktif menurut GeckoTerminal (trending + pool baru), sekaligus di-upsert ke tabel tokens. */

@@ -22,7 +22,7 @@ import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import { logger } from "../util/logger.js";
-import { walletTerpantau } from "./arcTrader.js";
+import { tapeArcTerpantau, walletTerpantau } from "./arcTrader.js";
 import { tokenPeluncurHitam } from "./arcPeluncur.js";
 
 const DETIK_PER_BLOK = 0.5;
@@ -160,6 +160,21 @@ export function hitungKelasWalletArc(
     }
     aku.set(w, a);
   }
+
+  // SUMBER KEDUA: tape circletrenches (`arc_tape`, migrasi 072). Pemindai RPC kita hanya melihat jendela blok yang
+  // sempat dipindai; tape ini merekam beli DAN jual wallet KOL terus-menerus dan sudah berlabel handle. Ditambahkan
+  // sebagai volume teramati supaya jalur PnL tidak buta — tetap data pihak ketiga, jadi tidak pernah menjadikan
+  // wallet "terpantau" (itu tetap dari fomo_wallet lewat walletTerpantau) dan tidak membatalkan aturan bot/hitam.
+  try {
+    for (const r of tapeArcTerpantau(opsi.hari * 24 * 60, db)) {
+      if (!r.usd || r.usd <= 0) continue;
+      const a = aku.get(r.wallet) ?? { beli: 0, jual: 0, txN: 0, jendela: 0, bot: false, beliHitam: 0, token: new Map(), awal: new Map() };
+      const p = a.token.get(r.ca) ?? { b: 0, j: 0 };
+      if (r.beli) { p.b += r.usd; a.beli += r.usd; if (hitamSet.has(r.ca)) a.beliHitam += r.usd; } else { p.j += r.usd; a.jual += r.usd; }
+      a.token.set(r.ca, p);
+      aku.set(r.wallet, a);
+    }
+  } catch { /* arc_tape belum ada */ }
 
   const out = new Map<string, RekamWalletArc>();
   for (const [w, a] of aku) {
