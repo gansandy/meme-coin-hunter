@@ -555,12 +555,18 @@ async function kerjaTick(c: ReturnType<typeof getConfig>["arcSwap"], a: Anggaran
   const dari = Math.max(kursor > 0 ? kursor + 1 : top - 240, top - c.maksBlokPerTick);
   if (dari > top) return { dari, sampai: top, alasan: "tidak ada blok baru" };
 
+  // Anggaran chunk disegarkan PER TOPIK (≤ 3 panggilan masing-masing, ≤ 9 per tick). Kalau dibagi bertiga,
+  // satu pembelahan "max results" di topik pertama akan membuat topik Swap kehabisan jatah — dan karena kursor
+  // memakai nilai TERKECIL dari ketiganya, kolektor tidak akan pernah maju lagi.
   cachePool.clear();
+  a.chunk = MAKS_CHUNK_GETLOGS;
   const hInit = await ambilLogsTerbatas(panggilLogsRpc, T_INIT_V4, dari, top, a);
   const nInit = catatInit(hInit.logs, waktuBlok);
   cachePool.clear(); // pool yang baru lahir harus terbaca oleh dua pencatat di bawah
+  a.chunk = MAKS_CHUNK_GETLOGS;
   const hLiq = await ambilLogsTerbatas(panggilLogsRpc, T_MODLIQ_V4, dari, top, a);
   const liq = catatLiq(hLiq.logs, waktuBlok);
+  a.chunk = MAKS_CHUNK_GETLOGS;
   const hSw = await ambilLogsTerbatas(panggilLogsRpc, T_SWAP_V4, dari, top, a);
   const sw = catatSwap(hSw.logs, waktuBlok);
 
