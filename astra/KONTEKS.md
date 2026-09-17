@@ -27,7 +27,10 @@ kontrol acak = masuk acak 60 mnt SESUDAH sinyal (acak jam-sama tidak bisa dijala
   Alert KOL & posting alpha **mendarat di puncak lokal** (acak jam-sama menang 9/11). Exit AP sebaiknya SL35 / TP+500 / tahan 6 j (+1.228 tanpa-terbaik).
 - X: 0 tweet pernah masuk sistem sebelum hari ini; 36 token/24 j disebut ≥2 handle (cocok intuisi pemilik "±30 proyek bagus sehari"); Minara +24.034 % & FAZE +2.433 % terlewat → **seleksi** yang bocor, bukan penemuan.
 - Q (selesai): support struktural (`src2/keputusan/support.ts`, 10 komponen) = **saringan bahaya, bukan pemicu**: zona valid jatuh ≥30 %/60 mnt hanya 6,5 % (basis 17,2 %, level naif 30,6 %) tetapi pantul ≥+15 % 23,5 % (acak 35,9 %). Skor wallet Dumb/Smart TIDAK stabil antar paruh (Spearman 0,23/0,11); 3 sinyal kalah acak, 0/24 sel lolos. Kolektor `wallet_trade_fitur` dipasang, go/no-go 7 hari (docs/riset/RANCANGAN-DUMB-MONEY.md, hasil-q.md).
-- Sedang berjalan: N (sniper jujur pool Arc lahir), P (Semesta 30 + scalping SC di semesta sempit), R (KOL buy = pemicu, entry di retest ≤120 dtk).
+- N (selesai): beli semua pool Arc baru rugi 240/240; SATU sel positif: pool V4/USDC dua sisi, USDC nyata $5–20k, tanpa hook, entry +10 dtk → n 168–181, +$9,6/posisi, menang 88 %, dua paruh positif; data 6,7 jam, exit dipilih dalam sel; syarat: ≥72 jam, ≥100 pool, audit template. Kolektor arc_swap + paper AS (exit beku SL40/TP+200/5 mnt) sedang dipasang.
+- P (selesai): Semesta 30 hidup di server (531 kandidat → 30, 6 berdata lengkap); SC scalping di semesta sempit GAGAL 0/27, negatif tanpa fee pun, acak setara; $40→$100/hari butuh 6 menang beruntun (0,0093 %).
+- Astra review 17 Sep: 5 cacat simulator lib-bt (jual mundur sebelum gap, seleksi ≥3 snapshot, tanpa TTL entry, cache rentang, fee TP 100 %) → riset S memperbaiki + replay satu rekening $40; sampai hasil-s keluar, semua angka lolos A–R BELUM SAH.
+- Sedang berjalan: R (retest ≤120 dtk, desain Astra), S (perbaikan simulator), AS (kolektor swap Arc + paper sniper).
 
 ## Hipotesis pemilik yang harus dihormati
 Trader profit: riset narasi, conviction, entry di koreksi/support (bukan % dari ATH), averaging 1-1-2-4, pantau volume & wallet bagus; scalping berputar di semesta ±30 token/hari;
