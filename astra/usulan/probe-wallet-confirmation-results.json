@@ -1,0 +1,15 @@
+{
+  "syntheticOnly": true,
+  "sourceHashes": {
+    "walletKonfirmasi": "1b2d2e90e8d1150af746605158138345b2bdf065e4fe83a41f6d65b61cad078f",
+    "walletProfit": "0b7c39eba13d0b93f1dbbd2f646675a02f964405f581fd36af17eea49e34ed72"
+  },
+  "cases": {
+    "exitedWalletFamousBonus": 8,
+    "unknownOwnershipPoints": 10,
+    "explicitlyHoldingButOneBuyOneSellPoints": 0,
+    "unknownPriceStabilityRotationPoints": 15,
+    "fivePartialSellsCountedClosed": 5,
+    "unmatchedSellStillCountsWinningToken": 1
+  }
+}

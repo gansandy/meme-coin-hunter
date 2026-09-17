@@ -12,7 +12,9 @@ DexScreener trending + checklist higiene (baru 1 hari), RSS Nitter untuk 30 hand
 **Model biaya (nyata):** Solana pool 1,25 % + GMGN 1 % per sisi + slippage 1,5 %/sisi + tetap ≈ $0,21/tx → ±9 % per putaran pada $40;
 Robinhood mirip; Arc = fee pool (0,05–60 %, dinamis) + gas $0,004.
 
-**Aturan lolos backtest (`lib-bt.ts` `evaluasi`):** tanpa-posisi-terbaik > 0, dua paruh waktu > 0 (n ≥ 8 tiap paruh), ≥3/4 exit tetangga > 0,
+**[SUPERSEDED 18 Sep 01:00, koreksi Astra]** Aturan berikut TIDAK berlaku lagi: (a) "posisi berjalur data putus dibuang" → kini posisi *unresolved* dilaporkan terpisah (pusat/stres), bukan dibuang; (b) "AP calon positif" → AP TERBANTAH (hasil-s); (c) "jendela kumulatif 1/3/6/24 j tidak akan pernah berbalik positif" → SALAH: rolling bisa positif; horizon panjang = konteks, bin pendek 5/15 mnt UTC tertutup = perubahan keadaan; (d) "Arc = satu pabrik rug" → SALAH: PM 0x6049… = infrastruktur Uniswap; rug nyata ±2 %, risiko per template. Arsip hasil lama tetap ada dengan label superseded.
+
+**Aturan lolos backtest (`lib-bt.ts` `evaluasi`, versi 17 Sep sore — lihat SUPERSEDED di atas untuk (a)):** tanpa-posisi-terbaik > 0, dua paruh waktu > 0 (n ≥ 8 tiap paruh), ≥3/4 exit tetangga > 0,
 satu hari ≤ 60 % untung, n ≥ 30, masuk = snapshot pertama ≥ sinyal + 45 dtk, SL diisi di harga terburuk, **posisi berjalur data putus dibuang**,
 kontrol acak = masuk acak 60 mnt SESUDAH sinyal (acak jam-sama tidak bisa dijalankan live).
 
