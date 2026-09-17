@@ -15,6 +15,7 @@ import { hitungUkuranPosisi } from "../dagang/sizing.js";
 import type { TradePlan } from "../dagang/strategi.js";
 import { notifyArc } from "../events.js";
 import { logger } from "../util/logger.js";
+import { barisPeluncur, nilaiPeluncurPool, tolakPeluncurHitam } from "./arcPeluncur.js";
 
 export interface SinyalPaperArc {
   kode: "RA" | "AW";
@@ -48,6 +49,10 @@ export async function bukaPaperArc(s: SinyalPaperArc): Promise<number | null> {
   if (!s.harga || s.harga <= 0) return null;
   const kunci = `uji_${s.kode}_${s.address.toLowerCase()}`;
   if (kvGet(kunci) !== null) return null;
+  // GERBANG PELUNCUR (post-mortem NALA 17 Sep 2026): posisi paper RA/AW tidak dibuka untuk pool dari launchpad yang
+  // riwayatnya rug. RA #4600 (NALA) ditutup +$1,40 hanya karena TP1 kebetulan kena sebelum likuiditas ditarik.
+  const hitam = tolakPeluncurHitam(s.poolUtama ?? s.address);
+  if (hitam) { logger.info(`arc-paper: ${s.kode} $${s.symbol ?? "?"} DITOLAK GERBANG PELUNCUR — ${hitam.alasan}`); return null; }
   const buka = listOpenPositions().filter((p) => kvGet(`varian_posisi_${p.id}`) === s.kode).length;
   if (buka >= getConfig().arcPaper.maksPosisiPerVarian) { logger.info(`arc-paper: ${s.kode} penuh (${buka}), $${s.symbol ?? "?"} dilewati`); return null; }
   // FEE POOL (17 Sep 2026, arahan user "test termasuk fee-nya"): pool Arc bisa memungut 5–92 % per swap. Di atas ambang,
@@ -76,6 +81,7 @@ export async function bukaPaperArc(s: SinyalPaperArc): Promise<number | null> {
   notifyArc(
     `🧪 ${s.kode === "RA" ? "PAPER RADAR" : "PAPER WALLET"} $${s.symbol ?? "?"}: posisi paper #${pos.id} $${modal} di harga ${s.harga.toPrecision(4)}\n` +
       `${s.alasan}\nMC ${usdTeks(s.mc)} · vol 1 jam ${usdTeks(s.vol60)} · umur ${s.umurJam === null ? "?" : s.umurJam < 1 ? Math.round(s.umurJam * 60) + " mnt" : s.umurJam.toFixed(1) + " jam"}\n` +
+      `${barisPeluncur(nilaiPeluncurPool(s.poolUtama ?? s.address))}\n` +
       `Exit: SL −${ax.slPct}%, TP1 +${ax.tp1Pct}% jual ${Math.round(ax.tp1Porsi * 100)}%, sisa trailing ${ax.trailingPct}%, time stop ${ax.timeStopMenit} mnt. Paper saja.\n` +
       `CA:\n\`${s.address}\``,
   );

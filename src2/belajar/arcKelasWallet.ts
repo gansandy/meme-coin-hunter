@@ -23,6 +23,7 @@ import { getConfig } from "../config.js";
 import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import { logger } from "../util/logger.js";
 import { walletTerpantau } from "./arcTrader.js";
+import { tokenPeluncurHitam } from "./arcPeluncur.js";
 
 const DETIK_PER_BLOK = 0.5;
 export const KV_KELAS = "arc_kelas_wallet";
@@ -39,6 +40,12 @@ export interface OpsiKelasArc {
   runnerMinVolUsd: number;    // runner wajib punya volume nyata, bukan goyangan debu
   runnerMenitAwal: number;    // "pembeli awal" = beli dalam sekian menit pertama umur token
   jendelaMaksBlok: number;    // hanya jendela pindaian PENDEK yang boleh disebut "awal" (900 blok = 7,5 mnt)
+  /**
+   * PEMBELI SKRIP PELUNCUR (post-mortem NALA 17 Sep 2026): wallet yang sekian persen (USD) pembeliannya ada di
+   * token dari peluncur HITAM bukan trader, melainkan bagian dari skrip peluncuran itu sendiri — dia "membeli
+   * awal" di setiap pool launchpad, jadi statistik "pembeli awal runner" memujinya tanpa alasan.
+   */
+  walletHitamPct: number;
 }
 
 export function opsiKelasDariConfig(): OpsiKelasArc {
@@ -54,6 +61,7 @@ export function opsiKelasDariConfig(): OpsiKelasArc {
     runnerMinVolUsd: c.kelasB.runnerMinVolUsd,
     runnerMenitAwal: c.kelasB.runnerMenitAwal,
     jendelaMaksBlok: c.kelasB.jendelaMaksBlok,
+    walletHitamPct: getConfig().arcPeluncur.walletHitamPct,
   };
 }
 
@@ -63,6 +71,8 @@ export interface RekamWalletArc {
   alasan: string;                                    // kenapa dia A/B — dipakai apa adanya di kartu
   beli: number; jual: number; net: number;           // USD yang TERAMATI (bukan PnL penuh)
   tokenN: number; tokenMenang: number; txN: number; jendela: number;
+  /** porsi USD beli wallet ini yang ada di token dari peluncur hitam (0–1) */
+  porsiHitam: number;
   handle: string | null;                             // bila wallet ini trader yang kita kenal
   tokenTerbaik: { ca: string; untung: number } | null;
   awalRunner: Array<{ ca: string; kali: number }>;   // runner yang dia beli di menit-menit awal
@@ -114,6 +124,7 @@ export function hitungKelasWalletArc(
   kini: number,
   opsi: OpsiKelasArc,
   terpantau: Map<string, string>,
+  tokenHitam: Set<string> = new Set(),
 ): Map<string, RekamWalletArc> {
   const sejak = kini - opsi.hari * 86400e3;
   const runner = tokenRunnerArc(db, kini, opsi);
@@ -123,11 +134,12 @@ export function hitungKelasWalletArc(
     "SELECT wallet, blok_awal, blok_akhir, tx_n, detail_json FROM arc_trader WHERE pada > ?",
   ).all(sejak) as BarisTrader[];
 
-  interface Aku { beli: number; jual: number; txN: number; jendela: number; bot: boolean; token: Map<string, { b: number; j: number }>; awal: Map<string, number> }
+  const hitamSet = new Set([...tokenHitam].map((x) => x.toLowerCase()));
+  interface Aku { beli: number; jual: number; txN: number; jendela: number; bot: boolean; beliHitam: number; token: Map<string, { b: number; j: number }>; awal: Map<string, number> }
   const aku = new Map<string, Aku>();
   for (const r of rows) {
     const w = r.wallet.toLowerCase();
-    const a = aku.get(w) ?? { beli: 0, jual: 0, txN: 0, jendela: 0, bot: false, token: new Map(), awal: new Map() };
+    const a = aku.get(w) ?? { beli: 0, jual: 0, txN: 0, jendela: 0, bot: false, beliHitam: 0, token: new Map(), awal: new Map() };
     a.txN += r.tx_n; a.jendela++;
     if (r.tx_n >= opsi.botMaksTxJendela) a.bot = true;
     let j: { token?: Record<string, { b: number; j: number }>; bot?: boolean } = {};
@@ -139,6 +151,7 @@ export function hitungKelasWalletArc(
       p.b += v.b; p.j += v.j;
       a.token.set(ca, p);
       a.beli += v.b; a.jual += v.j;
+      if (hitamSet.has(ca.toLowerCase())) a.beliHitam += v.b;
       // "pembeli awal runner": beli > 0 pada jendela PENDEK yang dimulai di menit-menit pertama umur token
       const rt = runner.get(ca);
       if (rt && v.b > 0 && jendelaPendek && r.blok_awal <= rt.blokLahir + blokAwalMaks && r.blok_akhir >= rt.blokLahir) {
@@ -156,13 +169,17 @@ export function hitungKelasWalletArc(
     const terbaik = menang.sort((x, y) => (y[1].j - y[1].b) - (x[1].j - x[1].b))[0];
     const tokenTerbaik = terbaik ? { ca: terbaik[0], untung: terbaik[1].j - terbaik[1].b } : null;
     const awalRunner = [...a.awal.entries()].map(([ca, kali]) => ({ ca, kali })).sort((x, y) => y.kali - x.kali);
+    const porsiHitam = a.beli > 0 ? a.beliHitam / a.beli : 0;
     const dasar = {
       wallet: w, beli: a.beli, jual: a.jual, net, tokenN: a.token.size, tokenMenang: menang.length,
-      txN: a.txN, jendela: a.jendela, handle, tokenTerbaik, awalRunner,
+      txN: a.txN, jendela: a.jendela, handle, tokenTerbaik, awalRunner, porsiHitam,
     };
     // Wallet yang kita kenal dari chain lain = A tanpa syarat PnL Arc (rekam jejaknya ada di tempat lain)
     if (handle) { out.set(w, { ...dasar, kelas: "A", alasan: `trader terpantau (${handle})` }); continue; }
     if (a.bot) continue; // mesin (sandwich/arbitrase atau tx sangat banyak) tidak pernah diberi kelas
+    // Pembeli skrip peluncur hitam: bukan kelas apa pun. Wallet terpantau (handle) sudah diputus di atas — rekam
+    // jejaknya ada di chain lain, jadi aturan ini tidak boleh membuangnya.
+    if (a.beli > 0 && porsiHitam * 100 >= opsi.walletHitamPct) continue;
     if (a.beli > 0 && a.jual > 0 && net >= opsi.aNetMinUsd && menang.length >= opsi.aMinTokenMenang) {
       out.set(w, { ...dasar, kelas: "A", alasan: `untung teramati ${Math.round(net)} USD dari ${menang.length} token yang dibeli lalu dijual` });
       continue;
@@ -195,7 +212,7 @@ export function petaKelasWalletArc(paksa = false): Map<string, RekamWalletArc> {
     return memori.peta;
   }
   try {
-    const peta = hitungKelasWalletArc(getDb(), kini, opsiKelasDariConfig(), walletTerpantau());
+    const peta = hitungKelasWalletArc(getDb(), kini, opsiKelasDariConfig(), walletTerpantau(), tokenPeluncurHitam(kini));
     kvSetJson(KV_KELAS, { pada: kini, peta: Object.fromEntries(peta) } satisfies IsiCache);
     memori = { pada: kini, peta };
     const nA = [...peta.values()].filter((r) => r.kelas === "A").length;
@@ -225,6 +242,6 @@ export function rekamWallet(alamat: string): RekamWalletArc | null {
   if (!handle) return null;
   return {
     wallet: w, kelas: "A", alasan: `trader terpantau (${handle})`, beli: 0, jual: 0, net: 0,
-    tokenN: 0, tokenMenang: 0, txN: 0, jendela: 0, handle, tokenTerbaik: null, awalRunner: [],
+    tokenN: 0, tokenMenang: 0, txN: 0, jendela: 0, handle, tokenTerbaik: null, awalRunner: [], porsiHitam: 0,
   };
 }

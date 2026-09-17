@@ -16,6 +16,7 @@ import { catatSinyal } from "./sinyal.js";
 import { catatStrikePengikut, catatWalletFomo, cocokkanAlertKandidat, pelajariSettlement, tandaiAlertTxFomo } from "../db/fomoWallet.js";
 import { bukaPosisiFF } from "./firstSignal.js";
 import { traderLolos } from "./edgeTrader.js";
+import { barisPeluncur, nilaiPeluncurPool, tolakPeluncurHitam } from "./arcPeluncur.js";
 // varian live per chain tanpa import silang ke eksekutorLive (yang mengimpor modul ini)
 const varianLiveUntukChain = (chain: string): string[] => { const t = getConfig().gmgnTrade; return t.varianChain[chain] ?? t.varian; };
 // Tier wallet Fomo (walletFomo.ts) dibuang 4 Sep 2026 bersama varian F2 — checklist tetap jalan tanpa tier.
@@ -440,7 +441,11 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
   if (token && u.aktif && u.alertFomoArc && token.chain === "arc" && !alasanTolakF4 && (a.sizeUsd ?? 0) >= u.alertFomoMinUsd && (a.mcapUsd ?? Infinity) <= ax.mcapMaksUsd && (a.umurMenit ?? Infinity) <= ax.umurMaksJam * 60 && (!((token.liquidity_usd ?? 0) > 0) ? (token.vol24h_usd ?? 0) >= ax.volMinTanpaLiqUsd : (token.liquidity_usd ?? 0) >= ax.liqMinUsd)) {
     const kodeF4A = `F4A${sufiksTrader}`;
     const kunci = `uji_${kodeF4A}_${token.id}`;
-    if (kvGet(kunci) === null) {
+    // GERBANG PELUNCUR (post-mortem NALA 17 Sep 2026): alert KOL pun tidak cukup — pool dari launchpad yang riwayat
+    // 72 jamnya rug ditolak di sini, dan yang lolos membawa baris statusnya ke kartu.
+    const gerbangA = tolakPeluncurHitam(token.pair_address ?? token.address);
+    if (gerbangA) logger.info(`F4A: $${a.symbol} DITOLAK GERBANG PELUNCUR — ${gerbangA.alasan}`);
+    if (!gerbangA && kvGet(kunci) === null) {
       const buka = listOpenPositions().filter((p) => kvGet(`varian_posisi_${p.id}`) === kodeF4A).length;
       if (buka < u.maksPerVarian && (token.price_usd ?? 0) > 0) {
         kvSet(kunci, String(Date.now()));
@@ -456,7 +461,8 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
         const pos = await bukaPosisiUji(token, plan, kodeF4A, undefined, a.harga ?? undefined);
         if (pos) {
           kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: kodeF4A, timeStopMenit: ax.timeStopMenit, minNaikPct: 10, trailingSetelahTp: 1, lantaiProfitPct: 0 }));
-          const teksA = `🟦 ${kodeF4A} (Arc, paper, ikut ${a.handle}) $${a.symbol}: posisi #${pos.id} $${modal}. MC ${usd(a.mcapUsd)}, umur ${a.umurMenit === null ? "?" : Math.round(a.umurMenit) + " mnt"}, liq ${usd(token.liquidity_usd)}.\nCA:\n\`${token.address}\``;
+          const teksA = `🟦 ${kodeF4A} (Arc, paper, ikut ${a.handle}) $${a.symbol}: posisi #${pos.id} $${modal}. MC ${usd(a.mcapUsd)}, umur ${a.umurMenit === null ? "?" : Math.round(a.umurMenit) + " mnt"}, liq ${usd(token.liquidity_usd)}.\n` +
+            `${barisPeluncur(nilaiPeluncurPool(token.pair_address ?? token.address))}\nCA:\n\`${token.address}\``;
           notifyArc(teksA); // grup ARC
           if (!sufiksTrader) notifySinyal(teksA);
         }

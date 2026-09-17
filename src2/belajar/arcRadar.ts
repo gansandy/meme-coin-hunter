@@ -19,6 +19,7 @@ import { notifyArc } from "../events.js";
 import { logger } from "../util/logger.js";
 import { upsertToken } from "../db/repos.js";
 import { bukaPaperArc } from "./arcPaper.js";
+import { barisPeluncur, nilaiPeluncurPool } from "./arcPeluncur.js";
 
 const RPC = "https://rpc.mainnet.arc.io";
 const PM = "0x8366a39cc670b4001a1121b8f6a443a643e40951";
@@ -540,7 +541,7 @@ async function periksaKartu(kini: number): Promise<number> {
   const stat = statTokenArc(kini, 6);
   const db = getDb();
   const kembarQ = db.prepare("SELECT COUNT(DISTINCT token) n FROM arc_pool WHERE lower(simbol) = lower(?) AND token IS NOT NULL");
-  let n = 0;
+  let n = 0, nTolakPeluncur = 0;
   for (const s of stat) {
     // Nama belum terbaca (rate limit saat tick) → coba baca sekarang khusus token calon kartu, supaya kartu tidak "$?"
     if (s.simbol === null && s.vol60 >= Math.min(c.minVol60mUsd, c.ramaiVol60mUsd)) {
@@ -554,6 +555,14 @@ async function periksaKartu(kini: number): Promise<number> {
       ((s.naik60 ?? -1e9) >= c.naik60mPct || ((s.naik15 ?? -1e9) >= c.naik15mPct && s.vol15 >= c.minVol15mUsd));
     const ramai = s.vol60 >= c.ramaiVol60mUsd && s.umurJam !== null && s.umurJam <= c.ramaiUmurMaksJam;
     if (!runner && !ramai) continue;
+    // GERBANG PELUNCUR (post-mortem NALA 17 Sep 2026): kartu runner/ramai untuk pool dari launchpad ber-riwayat rug
+    // tidak pernah dikirim. Ditolak SEBELUM kunci kirim ditulis supaya token yang sama masih bisa dinilai lagi kalau
+    // vonis peluncurnya berubah.
+    const nPeluncur = nilaiPeluncurPool(s.poolUtama ?? s.token);
+    if (getConfig().arcPeluncur.gerbangAktif && nPeluncur.status === "hitam") {
+      nTolakPeluncur++;
+      continue;
+    }
     const kunci = `arc_radar_kirim_${s.token}`;
     const lama = kvGetJson<{ pada: number; harga: number | null; jenis: string } | null>(kunci, null);
     const eskalasi = lama && lama.harga && s.harga ? s.harga >= lama.harga * c.eskalasiKali : false;
@@ -567,6 +576,7 @@ async function periksaKartu(kini: number): Promise<number> {
         `Volume: 15 mnt ${usdTeks(s.vol15)} · 1 jam ${usdTeks(s.vol60)} · swap 15 mnt ${s.swap15} · beli/jual 1 jam ${s.beli60}/${s.jual60}\n` +
         `MC ${s.mc ? usdTeks(s.mc) : "?"} · pool ${s.jenis.toUpperCase()} umur ${s.umurJam === null ? "?" : s.umurJam < 1 ? Math.round(s.umurJam * 60) + " mnt" : s.umurJam.toFixed(1) + " jam"}\n` +
         (kembar > 1 ? `⚠️ Ada ${kembar} token bernama "${s.simbol}" di Arc — pastikan CA ini yang dimaksud.\n` : "") +
+        `${barisPeluncur(nPeluncur)}\n` +
         `Data dari swap on-chain, bukan GMGN. Cek GMGN sebelum beli.\n` +
         `CA:\n\`${s.token}\``,
     );
@@ -581,6 +591,7 @@ async function periksaKartu(kini: number): Promise<number> {
       } catch (err) { logger.warn({ err: String(err) }, "arc-radar: paper RA gagal"); }
     }
   }
+  if (nTolakPeluncur > 0) logger.info(`arc-radar: ${nTolakPeluncur} kartu ditahan gerbang peluncur (peluncur hitam)`);
   return n;
 }
 

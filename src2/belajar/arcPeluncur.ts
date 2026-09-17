@@ -143,7 +143,190 @@ export function agregatPeluncur(pools: PoolPeluncur[], o: OpsiPeluncur): BarisPe
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Job 10 menit: arc_pool_liq + arc_swap → arc_peluncur
+// GERBANG PELUNCUR (17 Sep 2026, post-mortem docs/riset/postmortem-nala.md)
+//
+// NALA lolos SEMUA saringan anti-rug arcMikro — fee 0,30 %, ada jual sukses, holder puncak wajar, deployer
+// "hanya satu token dalam 7 hari" — lalu likuiditasnya ditarik. Sebabnya struktural: setiap saringan itu
+// menilai TOKEN, sedangkan yang busuk adalah PELUNCURNYA. Deployer selalu dompet segar (satu token per
+// dompet), jadi aturan "deployer serial ≥ 3 token/7 hari" memang tidak akan pernah menyala untuk launchpad
+// ini. Yang KONSTAN lintas ratusan pool adalah position manager likuiditas + hash bytecode token.
+//
+// Status yang dipakai semua kartu Arc:
+//   hitam  = pm_liq ada di arcPeluncur.hitam ATAU rug-rate ≥ hitamRugPct atas ≥ hitamMinPool pool matang → TOLAK
+//   abu    = rug-rate abuRugPct–hitamRugPct, ATAU pool matang < hitamMinPool tetapi sudah ada ≥ 1 rug → kartu + ⚠
+//   putih  = rug-rate < abuRugPct atas ≥ hitamMinPool pool matang → kartu + ✅
+//   belum  = belum ada data (peluncur baru / ringkasan belum menyentuh pool ini) → kartu + ❔
+// ---------------------------------------------------------------------------------------------------------
+export type StatusPeluncur = "hitam" | "abu" | "putih" | "belum";
+
+export interface OpsiGerbang {
+  /** pm_liq (position manager / kontrak launchpad) yang selalu hitam, huruf kecil. */
+  hitam: string[];
+  hitamMinPool: number;
+  hitamRugPct: number;
+  abuRugPct: number;
+}
+
+export interface NilaiPeluncur {
+  kunci: string | null;
+  pm: string | null;
+  kodeHash: string | null;
+  nPool72j: number;
+  nMatang72j: number;
+  nRug72j: number;
+  /** rug / pool matang 72 jam; null bila belum ada pool matang. */
+  rugRate: number | null;
+  medianDetikRug: number | null;
+  status: StatusPeluncur;
+  alasan: string;
+}
+
+export const KOSONG_PELUNCUR: NilaiPeluncur = {
+  kunci: null, pm: null, kodeHash: null, nPool72j: 0, nMatang72j: 0, nRug72j: 0,
+  rugRate: null, medianDetikRug: null, status: "belum", alasan: "peluncur pool ini belum dikenali",
+};
+
+export function opsiGerbangDariConfig(): OpsiGerbang {
+  const c = getConfig().arcPeluncur;
+  return {
+    hitam: c.hitam.map((x) => x.toLowerCase().trim()).filter((x) => x.length > 0),
+    hitamMinPool: c.hitamMinPool, hitamRugPct: c.hitamRugPct, abuRugPct: c.abuRugPct,
+  };
+}
+
+/**
+ * Vonis satu peluncur dari baris agregatnya. MURNI (diuji tanpa DB di src2/alat/uji-arc-peluncur.ts).
+ * `pm` diberikan terpisah supaya daftar hitam config tetap berlaku walau baris agregat belum ada.
+ */
+export function statusPeluncur(pm: string | null, b: BarisPeluncur | null, o: OpsiGerbang): NilaiPeluncur {
+  const pmKecil = pm ? pm.toLowerCase() : null;
+  const dasar: NilaiPeluncur = b
+    ? {
+      kunci: b.kunci, pm: b.pm, kodeHash: b.kodeHash, nPool72j: b.nPool72, nMatang72j: b.nMatang72,
+      nRug72j: b.nRug72, rugRate: b.nMatang72 > 0 ? b.nRug72 / b.nMatang72 : null,
+      medianDetikRug: b.medDetikRug, status: "belum", alasan: "",
+    }
+    : { ...KOSONG_PELUNCUR, pm: pmKecil };
+  // Daftar hitam config menang atas segalanya: launchpad audit 0x6049c9a0… tidak perlu menunggu 10 pool matang lagi.
+  if (pmKecil && o.hitam.includes(pmKecil)) {
+    return { ...dasar, status: "hitam", alasan: "position manager ada di daftar hitam (audit launchpad)" };
+  }
+  if (!b || dasar.rugRate === null) return { ...dasar, status: "belum", alasan: dasar.alasan || "belum ada pool matang dari peluncur ini" };
+  const pct = dasar.rugRate * 100;
+  const ekor = `${b.nRug72}/${b.nMatang72} pool matang 72 j ditarik likuiditasnya (${Math.round(pct)} %)`;
+  if (b.nMatang72 >= o.hitamMinPool && pct >= o.hitamRugPct) return { ...dasar, status: "hitam", alasan: ekor };
+  if (pct >= o.abuRugPct) return { ...dasar, status: "abu", alasan: ekor };
+  if (b.nMatang72 >= o.hitamMinPool) return { ...dasar, status: "putih", alasan: ekor };
+  if (b.nRug72 > 0) return { ...dasar, status: "abu", alasan: `${ekor} — sampel masih kecil` };
+  return { ...dasar, status: "belum", alasan: `baru ${b.nMatang72} pool matang, belum cukup untuk memvonis` };
+}
+
+/** Baris kartu. Selalu ada di kartu Arc: peluncur "belum diketahui" pun harus terbaca oleh pemilik. */
+export function barisPeluncur(n: NilaiPeluncur): string {
+  const ekor = n.nMatang72j > 0
+    ? ` (${n.nPool72j} pool 72 j, rug ${Math.round((n.rugRate ?? 0) * 100)} %${n.medianDetikRug !== null ? `, median ${Math.round(n.medianDetikRug)} dtk` : ""})`
+    : "";
+  if (n.status === "hitam") return `Peluncur: ⛔ HITAM — ${n.alasan}`;
+  if (n.status === "abu") return `Peluncur: ⚠ abu${ekor}`;
+  if (n.status === "putih") return `Peluncur: ✅ putih${ekor}`;
+  return "Peluncur: ❔ belum diketahui";
+}
+
+// Cache pendek: kartu Arc menilai pool yang sama berkali-kali dalam satu tick, dan baris agregat hanya
+// berubah tiap arcPeluncur.intervalMenit.
+const cacheNilai = new Map<string, { pada: number; nilai: NilaiPeluncur }>();
+const CACHE_MS = 60_000;
+
+/** Baris arc_pool untuk sebuah poolId ATAU alamat token (kartu radar/F4A hanya memegang alamat token). */
+function poolAtauToken(kunci: string): { pm: string | null; kodeHash: string | null } | null {
+  const k = kunci.toLowerCase();
+  const db = getDb();
+  const lewatPool = db.prepare("SELECT pm_liq, kode_hash FROM arc_pool WHERE id = ?").get(k) as
+    { pm_liq: string | null; kode_hash: string | null } | undefined;
+  if (lewatPool) return { pm: lewatPool.pm_liq, kodeHash: lewatPool.kode_hash };
+  // Token bisa punya beberapa pool; ambil yang pm_liq-nya diketahui lebih dulu (pool utama peluncuran).
+  const lewatToken = db.prepare(
+    "SELECT pm_liq, kode_hash FROM arc_pool WHERE lower(token) = ? ORDER BY (pm_liq IS NULL), pada_lahir DESC LIMIT 1",
+  ).get(k) as { pm_liq: string | null; kode_hash: string | null } | undefined;
+  return lewatToken ? { pm: lewatToken.pm_liq, kodeHash: lewatToken.kode_hash } : null;
+}
+
+/**
+ * Vonis peluncur sebuah pool (poolId V4) atau token Arc. Tidak pernah melempar: kegagalan DB = "belum"
+ * (kartu tetap keluar, hanya tanpa jaminan) — gerbang tidak boleh mematikan seluruh jalur kartu.
+ */
+export function nilaiPeluncurPool(poolAtauTokenId: string | null | undefined): NilaiPeluncur {
+  if (!poolAtauTokenId) return KOSONG_PELUNCUR;
+  const k = poolAtauTokenId.toLowerCase();
+  const kini = Date.now();
+  const c = cacheNilai.get(k);
+  if (c && kini - c.pada < CACHE_MS) return c.nilai;
+  let nilai = KOSONG_PELUNCUR;
+  try {
+    const p = poolAtauToken(k);
+    const o = opsiGerbangDariConfig();
+    if (!p) nilai = statusPeluncur(null, null, o);
+    else {
+      const kunci = `${(p.pm ?? "").toLowerCase()}|${p.kodeHash ?? "?"}`;
+      const r = getDb().prepare("SELECT * FROM arc_peluncur WHERE kunci = ?").get(kunci) as BarisPeluncur | undefined;
+      const baris = r ? barisDariDb(r as unknown as Record<string, unknown>) : null;
+      nilai = statusPeluncur(p.pm, baris, o);
+    }
+  } catch (err) {
+    logger.warn({ err: String(err), pool: k }, "arc-peluncur: gerbang gagal membaca DB (dianggap 'belum')");
+    nilai = KOSONG_PELUNCUR;
+  }
+  if (cacheNilai.size > 2000) cacheNilai.clear();
+  cacheNilai.set(k, { pada: kini, nilai });
+  return nilai;
+}
+
+/** true bila gerbang aktif DAN peluncur pool ini hitam — satu-satunya pemeriksaan yang dipakai pemanggil kartu. */
+export function tolakPeluncurHitam(poolAtauTokenId: string | null | undefined): NilaiPeluncur | null {
+  if (!getConfig().arcPeluncur.gerbangAktif) return null;
+  const n = nilaiPeluncurPool(poolAtauTokenId);
+  return n.status === "hitam" ? n : null;
+}
+
+function barisDariDb(r: Record<string, unknown>): BarisPeluncur {
+  const n = (x: unknown): number => (typeof x === "number" ? x : 0);
+  const nn = (x: unknown): number | null => (typeof x === "number" ? x : null);
+  return {
+    kunci: String(r.kunci ?? ""), pm: String(r.pm ?? ""), kodeHash: String(r.kode_hash ?? "?"),
+    nPool24: n(r.n_pool_24), nPool72: n(r.n_pool_72), nMatang24: n(r.n_matang_24), nMatang72: n(r.n_matang_72),
+    nRug24: n(r.n_rug_24), nRug72: n(r.n_rug_72), medDetikRug: nn(r.med_detik_rug),
+    medUsdcSetor: nn(r.med_usdc_setor), nBertahan: n(r.n_bertahan),
+  };
+}
+
+/** Semua token Arc yang pool-nya berasal dari peluncur HITAM (dipakai kelas wallet A/B). */
+export function tokenPeluncurHitam(kini = Date.now(), jamKeBelakang = 14 * 24): Set<string> {
+  const out = new Set<string>();
+  try {
+    const o = opsiGerbangDariConfig();
+    const rows = getDb().prepare(
+      `SELECT lower(p.token) token, p.pm_liq pm, COALESCE(p.kode_hash, '?') kh FROM arc_pool p
+        WHERE p.token IS NOT NULL AND p.pm_liq IS NOT NULL AND p.pm_liq <> ''
+          AND COALESCE(p.pada_lahir, 0) >= ?`,
+    ).all(kini - jamKeBelakang * 3_600_000) as Array<{ token: string; pm: string; kh: string }>;
+    if (rows.length === 0) return out;
+    const agg = new Map<string, BarisPeluncur>();
+    for (const b of getDb().prepare("SELECT * FROM arc_peluncur").all() as Array<Record<string, unknown>>) {
+      const x = barisDariDb(b);
+      agg.set(x.kunci, x);
+    }
+    for (const r of rows) {
+      const s = statusPeluncur(r.pm, agg.get(`${r.pm.toLowerCase()}|${r.kh}`) ?? null, o);
+      if (s.status === "hitam") out.add(r.token);
+    }
+  } catch (err) {
+    logger.warn({ err: String(err) }, "arc-peluncur: daftar token peluncur hitam gagal dibaca");
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Job 5 menit: arc_pool_liq + arc_swap → arc_peluncur
 // ---------------------------------------------------------------------------------------------------------
 function bacaPools(kini: number): PoolPeluncur[] {
   const db = getDb();
@@ -199,6 +382,7 @@ export async function arcPeluncurTick(): Promise<void> {
           b.medDetikRug, b.medUsdcSetor, b.nBertahan, kini);
       }
     })();
+    cacheNilai.clear(); // ringkasan baru → vonis gerbang dihitung ulang pada permintaan berikutnya
     const rug24 = baris.reduce((a, b) => a + b.nRug24, 0), matang24 = baris.reduce((a, b) => a + b.nMatang24, 0);
     logger.info(
       `arc-peluncur: ${baris.length} peluncur, ${baris.reduce((a, b) => a + b.nPool24, 0)} pool 24 j, ` +
@@ -225,18 +409,24 @@ export function teksPeluncur(maks = 10): string {
     n_matang_24: number; n_matang_72: number; n_rug_24: number; n_rug_72: number;
     med_detik_rug: number | null; med_usdc_setor: number | null; n_bertahan: number; pada: number;
   }>;
-  if (rows.length === 0) return "Peluncur Arc: belum ada data (job arc-peluncur berjalan tiap 10 menit, butuh pool baru dengan likuiditas tercatat).";
+  if (rows.length === 0) return "Peluncur Arc: belum ada data (job arc-peluncur berjalan tiap 5 menit, butuh pool baru dengan likuiditas tercatat).";
   const umurMenit = Math.round((Date.now() - (rows[0]?.pada ?? Date.now())) / 60_000);
+  const o = opsiGerbangDariConfig();
   const out = [`🏭 PELUNCUR ARC — ${rows.length} teratas (hitungan ${umurMenit} mnt lalu)`, ""];
   for (const r of rows) {
     const rr = r.n_matang_24 > 0 ? `${Math.round((100 * r.n_rug_24) / r.n_matang_24)} % (${r.n_rug_24}/${r.n_matang_24})` : "?";
     const rr72 = r.n_matang_72 > 0 ? `${Math.round((100 * r.n_rug_72) / r.n_matang_72)} %` : "?";
+    const st = statusPeluncur(r.pm, barisDariDb(r as unknown as Record<string, unknown>), o).status;
+    const tanda = st === "hitam" ? "⛔ HITAM" : st === "abu" ? "⚠ abu" : st === "putih" ? "✅ putih" : "❔ belum";
     out.push(
-      `${pendek(r.pm)} · kode ${r.kode_hash === "?" ? "?" : r.kode_hash.replace(/^0x/, "").slice(0, 8)}\n` +
+      `${tanda} · ${pendek(r.pm)} · kode ${r.kode_hash === "?" ? "?" : r.kode_hash.replace(/^0x/, "").slice(0, 8)}\n` +
       `  pool 24 j ${r.n_pool_24} / 72 j ${r.n_pool_72} · rug 24 j ${rr}, 72 j ${rr72}\n` +
       `  rug median ${r.med_detik_rug === null ? "—" : `${Math.round(r.med_detik_rug)} dtk`} · setoran median ${r.med_usdc_setor === null ? "—" : `$${Math.round(r.med_usdc_setor).toLocaleString("id-ID")}`} · bertahan > 6 j ${r.n_bertahan}`,
     );
   }
-  out.push("", "rug = likuiditas ditarik ≥ 80 % dari setoran dalam 60 menit pertama; penyebut hanya pool yang umurnya sudah lewat 60 menit.");
+  out.push(
+    "", "rug = likuiditas ditarik ≥ 80 % dari setoran dalam 60 menit pertama; penyebut hanya pool yang umurnya sudah lewat 60 menit.",
+    `⛔ HITAM = kartu Arc DITOLAK (rug ≥ ${o.hitamRugPct} % atas ≥ ${o.hitamMinPool} pool matang, atau ada di daftar hitam config) · ⚠ abu ${o.abuRugPct}–${o.hitamRugPct} % · ✅ putih < ${o.abuRugPct} %.`,
+  );
   return out.join("\n");
 }

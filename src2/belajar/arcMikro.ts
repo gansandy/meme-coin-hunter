@@ -24,6 +24,7 @@ import { getConfig } from "../config.js";
 import { getDb, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
 import { notifyArc, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
+import { barisPeluncur, nilaiPeluncurPool, tolakPeluncurHitam } from "./arcPeluncur.js";
 import { hargaDariSqrt } from "./arcRadar.js";
 import { kelasWallet, petaKelasWalletArc, rekamWallet, type RekamWalletArc } from "./arcKelasWallet.js";
 
@@ -294,7 +295,7 @@ const ikon = (s: ItemRug["status"]) => (s === "ok" ? "✅" : s === "buruk" ? "�
 const umurTeks = (m: number) => `${Math.round(m)} mnt`;
 
 /** Teks kartu. Alamat SELALU lengkap di dalam backtick supaya bisa disalin utuh dari Telegram. */
-export function kartuArcMikro(f: FaktaMikro, item: ItemRug[], kartuKe: number): string {
+export function kartuArcMikro(f: FaktaMikro, item: ItemRug[], kartuKe: number, peluncur?: string): string {
   const judul = kartuKe > 1 ? `🧪 ARC MIKRO (kartu ke-${kartuKe}, wallet baru masuk)` : "🧪 ARC MIKRO";
   const baris: string[] = [
     `${judul} $${f.simbol ?? "?"}${f.nama && f.nama !== f.simbol ? ` — ${f.nama}` : ""}`,
@@ -317,6 +318,9 @@ export function kartuArcMikro(f: FaktaMikro, item: ItemRug[], kartuKe: number): 
     }
   }
   baris.push("", "🛡️ ANTI-RUG:");
+  // Baris peluncur SELALU ada (wajib sejak post-mortem NALA): kartu hitam tidak pernah sampai ke sini, jadi
+  // yang terbaca pemilik hanya ✅ putih / ⚠ abu / ❔ belum diketahui — dan "belum" bukan berarti aman.
+  if (peluncur) baris.push(peluncur);
   for (const i of item) baris.push(`${ikon(i.status)} ${i.teks}`);
   if (f.copycatN > 0) {
     baris.push("", `⚠️ Ada ${f.copycatN} token lain bernama "${f.simbol ?? "?"}" di Arc${f.copycatMcLebihBesar ? " dengan MC lebih besar — kemungkinan tiruan" : ""}. Cocokkan CA di bawah.`);
@@ -412,6 +416,13 @@ async function periksaSatuPool(
   db: Database.Database, k: KandidatMikro, blokAkhir: number, kini: number, c: ReturnType<typeof getConfig>["arcMikro"],
 ): Promise<number> {
   kvSet(kunciPindai(k.poolId), String(kini));
+  // GERBANG PELUNCUR (post-mortem NALA): pool dari launchpad yang riwayatnya rug ditolak SEBELUM kuota RPC dipakai.
+  // Saringan anti-rug di bawah menilai token; peluncur adalah satu-satunya hal yang konstan lintas ratusan pool.
+  const hitam = tolakPeluncurHitam(k.poolId);
+  if (hitam) {
+    logger.info(`arc-mikro: $${k.simbol ?? "?"} DITOLAK GERBANG PELUNCUR — ${hitam.alasan} (pm ${hitam.pm ?? "?"})`);
+    return 0;
+  }
   const oRug: OpsiRug = {
     feeMaksPct: c.feeMaksPct, wajibFeeDiketahui: c.wajibFeeDiketahui, minJualTeramati: c.minJualTeramati,
     topHolderMaksPct: c.topHolderMaksPct, deployerMaksTokenPer7Hari: c.deployerMaksTokenPer7Hari,
@@ -508,7 +519,7 @@ async function periksaSatuPool(
   kvSetJson(KV_REM, [...rem.sisa, kini]);
   kvSetJson(kunciStatus(k.token), put.status);
 
-  const teks = kartuArcMikro(fakta, akhir.item, put.kartuKe);
+  const teks = kartuArcMikro(fakta, akhir.item, put.kartuKe, barisPeluncur(nilaiPeluncurPool(k.poolId)));
   notifySinyal(teks);
   notifyArc(teks);
   logger.info(`arc-mikro: KARTU $${k.simbol ?? "?"} MC ${usdTeks(fakta.mcUsd)} umur ${Math.round(fakta.umurMenit)} mnt, ${fakta.wallet.length} wallet A/B, kartu ke-${put.kartuKe}`);

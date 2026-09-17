@@ -28,6 +28,7 @@ import type { TradePlan } from "../dagang/strategi.js";
 import { notifyArc, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 import { hargaDariSqrt } from "./arcRadar.js";
+import { barisPeluncur, nilaiPeluncurPool, tolakPeluncurHitam } from "./arcPeluncur.js";
 import {
   ARC_CHAIN_ID, FEE_DINAMIS, hargaIsiAmm, poolArc, rpcArc, uint, wordKe,
 } from "./arcSwap.js";
@@ -48,6 +49,8 @@ export interface FaktaAs {
   feePpm: number | null;  // fee statis dari event Initialize
   hook: string | null;
   adaSwap: boolean;       // pool sudah diperdagangkan saat kita mendeteksinya
+  /** peluncur pool ini berstatus HITAM di gerbang peluncur (post-mortem NALA) — opsional agar uji lama tetap sah */
+  peluncurHitam?: boolean;
   jedaMs: number;         // latensi deteksi: blok ModifyLiquidity → saat keputusan
   hargaAda: boolean;      // harga pool terbaca (sqrt lahir + desimal token) — kalau tidak, tidak ada quote
 }
@@ -58,6 +61,8 @@ export interface OpsiAs {
 
 /** Semua syarat masuk AS. Urutan sengaja: sebab yang paling sering dulu, supaya penyebutnya mudah dibaca. */
 export function pemicuAs(f: FaktaAs, o: OpsiAs): { lolos: boolean; alasan: string } {
+  // Gerbang peluncur lebih dulu dari apa pun: satu launchpad memutar ratusan pool yang semuanya lolos syarat teknis.
+  if (f.peluncurHitam) return { lolos: false, alasan: "peluncur hitam" };
   if (f.satuSisi) return { lolos: false, alasan: "likuiditas satu sisi" };
   if (f.adaSwap) return { lolos: false, alasan: "sudah ada swap" };
   if (f.jedaMs > o.maksJedaDetik * 1000) return { lolos: false, alasan: `latensi deteksi ${Math.round(f.jedaMs / 1000)} dtk` };
@@ -146,6 +151,7 @@ function faktaPool(poolId: string, k: KonteksAs): FaktaLengkap | null {
     tokenDec: p.token_dec,
     fakta: {
       poolId, usdcNyata: liq.u ?? 0, kedalamanUsd: liq.kd ?? 0, satuSisi: liq.s === 1,
+      peluncurHitam: tolakPeluncurHitam(poolId) !== null,
       feePpm: p.fee_init, hook: p.hooks, adaSwap,
       jedaMs: Math.max(0, k.kini - k.waktuBlok(blokPertama)),
       hargaAda: true, // desimal token dibaca sekali saat membuka (1 eth_call); ketiadaannya jadi 'tanpa_quote' di sana
@@ -238,6 +244,8 @@ function kartuMasuk(f: FaktaLengkap, posisi: number[]): void {
     `Latensi deteksi ${(f.fakta.jedaMs / 1000).toFixed(1)} dtk (blok likuiditas ${f.blokLiq}) · belum ada swap saat masuk\n` +
     `Posisi paper ${posisi.map((id) => `#${id}`).join(" & ")} modal ${c.modalUsd.map((m) => `$${m}`).join(" & ")}\n` +
     `Exit (dibekukan Riset N): SL −${c.slPct} %, TP +${c.tpPct} % jual 100 %, hard exit ${c.timeStopMenit} mnt, keluar bila jual ≥ ${c.keluarJualLikPct} % likuiditas\n` +
+    `${barisPeluncur(nilaiPeluncurPool(p.id))}
+` +
     `Kandidat 1 jam terakhir: ${jam.n} dinilai, ${jam.l ?? 0} masuk (penyebut lengkap di arc_as_kandidat)\n` +
     `PAPER SAJA — bot tidak membeli apa pun di Arc.\n` +
     `CA:\n\`${p.token}\``;

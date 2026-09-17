@@ -41,6 +41,7 @@ const db = dbMemori();
 const OPSI_KELAS: OpsiKelasArc = {
   hari: 7, botMaksTxJendela: 25, aNetMinUsd: 500, aMinTokenMenang: 2, bMinTokenMenang: 2,
   runnerKaliMin: 3, runnerKaliMaks: 500, runnerMinVolUsd: 2000, runnerMenitAwal: 10, jendelaMaksBlok: 2000,
+  walletHitamPct: 50,
 };
 
 const TOKR = tok("runner"), TOKX = tok("x"), TOKY = tok("y"), TOKD = tok("dud"), TOKRUSAK = tok("rusak");

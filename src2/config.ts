@@ -1376,12 +1376,31 @@ export const ConfigSchema = z.object({
   // hash bytecode token) → arc_peluncur, dibaca lewat /arc peluncur. Tanpa RPC sama sekali (murni SQL lokal).
   arcPeluncur: z.object({
     aktif: z.boolean().default(true),
-    intervalMenit: z.number().min(1).max(120).default(10),
+    // 17 Sep 2026 (post-mortem NALA): 10 → 5 menit. Kartu Arc muncul untuk pool berumur < 40 menit, jadi ringkasan
+    // yang basi 10 menit berarti pool yang baru lahir belum punya baris peluncur saat kartunya dinilai.
+    intervalMenit: z.number().min(1).max(120).default(5),
     rugJendelaMenit: z.number().min(1).default(60),     // penarikan dihitung dalam 60 menit pertama pool
     rugTarikPct: z.number().min(1).max(100).default(80), // ≥ 80 % setoran ditarik = rug
     bertahanJam: z.number().min(1).default(6),
     bertahanVolUsd: z.number().min(0).default(1000),
-  }).default({ aktif: true, intervalMenit: 10, rugJendelaMenit: 60, rugTarikPct: 80, bertahanJam: 6, bertahanVolUsd: 1000 }),
+    // GERBANG PELUNCUR (17 Sep 2026, post-mortem docs/riset/postmortem-nala.md). NALA lolos SEMUA saringan anti-rug
+    // arcMikro (fee 0,30 %, ada jual sukses, holder puncak wajar, deployer dompet segar) karena semua saringan itu
+    // menilai TOKEN; yang busuk adalah PELUNCURNYA. Kartu Arc kini menolak pool dari peluncur hitam.
+    gerbangAktif: z.boolean().default(true),
+    // Position manager / kontrak launchpad yang selalu hitam, berapa pun datanya. 0x6049c9a0… = launchpad audit
+    // docs/riset/audit-arc-30.md: 93 % pool rug (median +259 dtk), di produksi 24 jam 64/67 pool.
+    hitam: z.array(z.string()).default(["0x6049c9a0e26405c0985f9e3685c87d0ae917f82b"]),
+    hitamMinPool: z.number().int().min(1).default(10),  // "≥ 10 pool matang" sebelum rug-rate boleh memvonis hitam
+    hitamRugPct: z.number().min(1).max(100).default(50),
+    abuRugPct: z.number().min(0).max(100).default(20),  // 20–50 % = abu; < 20 % atas ≥ 10 pool = putih
+    // Wallet yang ≥ sekian persen pembeliannya di pool peluncur hitam bukan "kelas A/B" melainkan pembeli skrip
+    // peluncur (NALA: wallet A/B 0x00d78daf… adalah pembeli pertama skrip, bukan trader).
+    walletHitamPct: z.number().min(0).max(100).default(50),
+  }).default({
+    aktif: true, intervalMenit: 5, rugJendelaMenit: 60, rugTarikPct: 80, bertahanJam: 6, bertahanVolUsd: 1000,
+    gerbangAktif: true, hitam: ["0x6049c9a0e26405c0985f9e3685c87d0ae917f82b"], hitamMinPool: 10, hitamRugPct: 50,
+    abuRugPct: 20, walletHitamPct: 50,
+  }),
   // VARIAN AS — ARC SNIPER (18 Sep 2026). PAPER/BAYANGAN SAJA: sengaja TIDAK dimasukkan ke pt.varianGerbang dan
   // gmgnTrade.varianChain.arc tidak disentuh. Pemicu = satu-satunya sel SAH positif Riset N §3b: pool V4/USDC baru,
   // ModifyLiquidity pertama DUA SISI dengan USDC nyata $5–20k, fee ≤ 1 %, tanpa hook, belum ada satu swap pun.
