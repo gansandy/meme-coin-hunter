@@ -371,3 +371,64 @@ seluruh untung — persis pola yang gerbang `evaluasi` dibuat untuk menangkap.
    dan thenightowl888 23,7 menit, sementara exit uji kita memakai time-stop 60 menit dan TP +50 %.
    Boleh saya jalankan satu riset pendek yang **mencocokkan exit dengan lama pegang wallet yang ditiru**
    (mis. time-stop 10/25 mnt, TP +20/+30 %) sebelum kita menyimpulkan wallet-wallet ini tidak berguna?
+
+---
+
+# §TAMBAHAN A — Riset KX: exit dicocokkan dengan lama pegang wallet
+
+Pra-registrasi: `RANCANGAN-KLAN.md` §TAMBAHAN (komit **bf99cf9**, ditulis SEBELUM hasil).
+Alat: `src2/alat/bt-klan-exit.ts`. Angka mentah: `hasil-klan-exit.json`.
+
+**Pertanyaan.** KE menguji 13 handle dengan exit **seragam** dan semuanya gagal. Tetapi lama pegang mereka
+berbeda 160× (xfilesboy 6,9 mnt vs traderpow 1.426 mnt). H3: bila exit dicocokkan dengan horizon wallet
+yang ditiru, sebagian jadi layak ditiru.
+
+**VONIS: H3 DITOLAK — 0 dari 56 sel lolos.** Mencocokkan exit dengan lama pegang **tidak menyelamatkan
+satu pun** wallet.
+
+| handle | T (med pegang) | pemicu | X1 $38 | tanpaTerbaik | stres | kalah acak dari |
+|---|---|---|---|---|---|---|
+| **ineedtowin** | 17,2 mnt | 24 | **+246,7** | +119,8 | +32,7 | **200/200** ✋ |
+| thenightowl888 | 23,7 mnt | 115 | +80,4 | **−184,2** | −657,7 | 198/200 |
+| traderpow | 1.425,6 mnt | 8 | −42,9 | −37,8 | −75,8 | 0/200 |
+| pedrigavifrenki | 413,5 mnt | 17 | −66,0 | −81,7 | −100,4 | 60/200 |
+| ndf_sonar_trade | 1.314,1 mnt | 16 | −63,0 | −76,2 | −114,2 | 6/200 |
+| rowdy | 1.107,1 mnt | 21 | −169,0 | −167,0 | −271,7 | 0/200 |
+| **xfilesboy** | 6,9 mnt | 70 | **−274,7** | −346,4 | −693,0 | **0/200** |
+
+Tiga hal yang dijawab tegas:
+
+1. **Hipotesis "exit kita alat yang salah" tidak bertahan.** xfilesboy diuji pada median lama pegangnya
+   **sendiri** (6,88 menit) dan hasilnya −$274,7 — lebih buruk daripada exit seragam KE (−$248), dan kalah
+   dari momen acak di **200 dari 200 seed**. Memberi dia 0,5× dan 1,5× horizonnya juga tidak menolong
+   (−$174 dan −$210). Jadi yang rugi bukan exit-nya; yang rugi adalah **masuk 45 detik sesudah dia**.
+2. **thenightowl888 total +$80,4 tetapi tanpaTerbaik −$184,2** — seluruh angka positif berasal dari satu
+   trade; stres −$657,7. Ini persis pola yang gerbang `evaluasi` dibuat untuk menangkap.
+3. **ineedtowin satu-satunya yang positif DAN mengalahkan kontrol di 200/200 seed** (+$246,7, stres masih
+   +$32,7). Tetapi **n hanya 13**, paruh 1 = 0, dan **satu hari menyumbang 75 % untung** → belum bernilai.
+   Ia dicatat sebagai satu-satunya kandidat hidup, bukan sebagai temuan.
+
+## A.1 Uji pecah-waktu — penawar kebocoran yang saya janjikan di muka
+
+`T` di tabel atas berasal dari jendela yang sama dengan yang di-backtest (kebocoran in-sample; diakui di
+pra-registrasi §T.6). Penawarnya: hitung `T` **hanya dari paruh 1**, terapkan pada sinyal **paruh 2 saja**.
+
+| handle | T dari paruh 1 | n | total $38 | acak | kalah acak dari |
+|---|---|---|---|---|---|
+| thenightowl888 | 9,2 mnt | 57/104 | **−69,9** | −129,8 | 174/200 |
+| xfilesboy | 9,6 mnt | 37/62 | **−254,1** | −63,5 | **0/200** |
+| pedrigavifrenki | 185,8 mnt | 9/16 | −66,8 | −47,8 | 18/200 |
+| rowdy | 119,1 mnt | 10/14 | −90,2 | −0,2 | **0/200** |
+| ndf_sonar_trade | 22,8 mnt | 7/15 | −61,3 | −16,3 | **0/200** |
+
+**Kelimanya negatif di luar sampel**, dan tiga di antaranya kalah dari momen acak di 200/200 seed.
+ineedtowin dan traderpow tidak muncul di tabel ini karena paruh 1 mereka tidak punya cukup pasangan
+beli-jual untuk menghitung `T` — yang dengan sendirinya menandakan betapa tipis datanya.
+
+**Catatan jujur tentang kolom "exit tetangga"**: karena `tp1` sengaja dibuat mustahil (1e9), tetangga ke-3
+`tetanggaDari()` berubah menjadi `tp1 = 100` dan sesungguhnya menguji strategi **lain**. Ini sudah ditulis
+di pra-registrasi §T.3 sebelum hasil dilihat, dan tidak dipakai untuk memperbaiki penilaian sel mana pun.
+
+**Biaya per tier tidak menjadi lever di sini**, persis seperti ditulis di muka: ketujuh handle dominan
+Robinhood, dan kurva quote per tier hanya ada untuk Solana → hampir semua sinyal memakai
+`FEE_DEFAULT.robinhood`.
