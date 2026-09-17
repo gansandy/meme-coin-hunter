@@ -203,6 +203,19 @@ async function main(): Promise<void> {
     // SEMESTA "TRENDING BERSIH" (17 Sep 2026, riset J): rekam halaman depan DexScreener + trending Gecko tiap 15 mnt
     // ke tabel `dex_trending` — pengumpul murni, tidak membuka posisi dan tidak mengirim kartu.
     registerJob("dex-trending", () => getConfig().dexTrending.intervalMenit * 60_000, jobAman("./belajar/dexTrending.js", "dexTrendingTick", () => getConfig().dexTrending.aktif), { runImmediately: true });
+    // SEBUTAN X (17 Sep 2026, user: "coba cari 3rd party X yang free"): timeline handle KOL lewat RSS Nitter
+    // (gratis, tanpa kunci) → tabel `x_sebut`. Pengumpul murni; BAKU MATI sampai direktur menyalakan.
+    registerJob("x-sebut", () => getConfig().xSebut.intervalMenit * 60_000, jobAman("./belajar/xSebut.js", "xSebutTick", () => getConfig().xSebut.aktif));
+    // SEMESTA 30 (17 Sep 2026, user: "proyek bagus paling 30 sehari, bukan beberapa ribu — semestamu ngawur"):
+    // ≤30 token yang benar-benar diperhatikan pasar dari sumber yang sudah ada → tabel semesta30 + kv semesta30_terkini,
+    // kartu 10 besar & kartu harian ke penerima sinyal, rapor ukur (/semesta hasil). Tidak membuka posisi.
+    registerJob("semesta30", () => getConfig().semesta30.intervalMenit * 60_000, jobAman("./belajar/semesta30.js", "semesta30Tick", () => getConfig().semesta30.aktif), { runImmediately: true });
+    // VARIAN SC — scalping berputar, PAPER saja, HANYA di token Semesta 30 (user: "$40 jadi $100 sehari, berkali-kali putaran").
+    registerJob("sc", () => 60_000, jobAman("./belajar/scalping.js", "scTick", () => getConfig().sc.aktif));
+    // JALUR CEPAT (Riset M, 17 Sep 2026): WebSocket Helius per wallet KOL Solana → tabel `cepat_deteksi`.
+    // PENGUKUR BAYANGAN — tidak membuka posisi, tidak mengirim kartu. Tick 60 dtk hanya menjaga soket &
+    // menjalankan pencocokan alert; deteksi sendiri datang dari soket, bukan dari tick.
+    registerJob("cepat-wallet", () => 60_000, jobAman("./cepat/pantauWalletCepat.js", "pantauCepatWalletTick", () => getConfig().cepat.aktif), { runImmediately: true });
     registerJob("wallet-emas", () => 6 * 3_600_000, jobAman("./belajar/walletEmas.js", "walletEmasTick", () => getConfig().walletEmas.aktif), { runImmediately: true });
     registerJob("we-tape", () => 60_000, jobAman("./belajar/walletEmas.js", "weTick", () => getConfig().walletEmas.aktif && getConfig().walletEmas.bukaPaper));
     registerJob("leakme", () => getConfig().leakMe.intervalDetik * 1000, jobAman("./belajar/leakMe.js", "leakMeTick", () => getConfig().leakMe.aktif));

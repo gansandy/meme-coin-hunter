@@ -1377,6 +1377,76 @@ export const ConfigSchema = z.object({
     cobaLagiJam: z.number().min(1).default(24),   // token yang keamanannya gagal/kosong tidak diminta lagi sebelum ini
     simpanHari: z.number().int().min(7).default(120),
   }).default({ aktif: true, intervalMenit: 15, chains: ["solana", "robinhood", "bsc", "base", "arc"], maksSecurityPerTick: 20, cobaLagiJam: 24, simpanHari: 120 }),
+  // SEBUTAN X (17 Sep 2026, user: "coba cari 3rd party X yang free") — baca timeline handle KOL lewat RSS
+  // instance Nitter (gratis, TANPA kunci; satu-satunya jalur tanpa kunci yang masih segar — sindikasi X hidup
+  // tapi isinya cache berhari-hari). Riset & bukti uji: docs/riset/sumber-x-gratis.md. Pengumpul murni ke tabel
+  // `x_sebut`: tidak membuka posisi, tidak mengirim kartu. BAKU MATI (aktif: false) — direktur yang menyalakan.
+  xSebut: z.object({
+    aktif: z.boolean().default(false),
+    intervalMenit: z.number().int().min(1).default(5),
+    handle: z.array(z.string()).default([]),          // kosong → ambil dari kv trader_inti, lalu daftar lolos edge_trader_*
+    instance: z.array(z.string()).default(["nitter.netbub.com", "nitter.meowing.monster", "xcancel.com"]),
+    maksHandle: z.number().int().min(1).max(60).default(30),
+    jedaDetik: z.number().min(1).default(2),          // jeda antar permintaan (sopan ke instance publik)
+    timeoutDetik: z.number().int().min(3).default(12),
+    umurMaksJam: z.number().min(1).default(24),       // tweet lebih tua dari ini tidak disimpan
+    simpanHari: z.number().int().min(0).default(60),
+  }).default({ aktif: false, intervalMenit: 5, handle: [], instance: ["nitter.netbub.com", "nitter.meowing.monster", "xcancel.com"], maksHandle: 30, jedaDetik: 2, timeoutDetik: 12, umurMaksJam: 24, simpanHari: 60 }),
+  // JALUR CEPAT — PENGUKUR BAYANGAN (Riset M, 17 Sep 2026, src2/cepat/pantauWalletCepat.ts). WebSocket Helius
+  // `logsSubscribe` per wallet KOL Solana → tabel `cepat_deteksi`. TIDAK membuka posisi paper/live dan TIDAK
+  // mengirim kartu Telegram; hanya satu baris ringkasan di laporan PM. Tujuannya menjawab dalam 3–5 hari:
+  // berapa detik yang dihemat dengan mendengar chain langsung, dan berapa banyak beli KOL yang copyfomo lewatkan.
+  cepat: z.object({
+    aktif: z.boolean().default(true),
+    chains: z.array(z.string()).default(["solana"]),
+    maksWallet: z.number().int().min(1).max(200).default(50), // 1 langganan logsSubscribe per wallet, 1 soket
+    sambungUlangDetik: z.number().int().min(5).default(15),
+    maksTxPerDetik: z.number().min(0.2).max(10).default(2),   // batas laju getTransaction (kuota Helius)
+    minUsdCatat: z.number().min(0).default(0),                // 0 = catat semua beli (pengukur, bukan pemicu)
+    handleTambahan: z.array(z.string()).default(["rugdalio"]), // di luar trader_inti / edge_trader_solana
+    wss: z.record(z.string(), z.string()).default({}),        // URL WebSocket per chain; kosong = turunkan dari fomoWallet.rpc
+  }).default({ aktif: true, chains: ["solana"], maksWallet: 50, sambungUlangDetik: 15, maksTxPerDetik: 2, minUsdCatat: 0, handleTambahan: ["rugdalio"], wss: {} }),
+  // SEMESTA 30 (17 Sep 2026, kritik user: "proyek bagus itu cuma ada beberapa, paling 30 sehari, bukan beberapa ribu —
+  // semestamu ngawur"): daftar ≤ maksToken token yang benar-benar diperhatikan pasar, dari sumber yang sudah ada
+  // (dex_trending bersih, alert KOL banyak handle, posting grup alpha, beli wallet terbukti, meta tema, volume 1 jam).
+  // Saringan keras: umur ≤ umurMaksJam, liq ≥ liqMinUsd, MC di antara mcapMin/MaksUsd, skor rug ≤ 55, bukan honeypot,
+  // pajak ≤ 5 %, bukan copycat, fee pool Arc ≤ 3 %. Modul belajar/semesta30.ts; tidak membuka posisi.
+  semesta30: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().int().min(2).default(10),
+    maksToken: z.number().int().min(5).max(200).default(30),
+    umurMaksJam: z.number().min(1).default(48),
+    liqMinUsd: z.number().min(0).default(15_000),
+    mcapMinUsd: z.number().min(0).default(30_000),
+    mcapMaksUsd: z.number().min(0).default(10_000_000),
+    jamKartuHarian: z.number().int().min(0).max(23).default(8),
+  }).default({ aktif: true, intervalMenit: 10, maksToken: 30, umurMaksJam: 48, liqMinUsd: 15_000, mcapMinUsd: 30_000, mcapMaksUsd: 10_000_000, jamKartuHarian: 8 }),
+  // VARIAN SC — SCALPING BERPUTAR (17 Sep 2026, user: "$40 bisa jadi $100 sehari karena berkali-kali putaran buy-sell").
+  // HANYA token Semesta 30. Masuk: tarikan tarikPctMin–tarikPctMaks % dari puncak 60 mnt + pantulan 3 bacaan +
+  // volume 5 mnt ≥ rata 30 mnt. Keluar: TP +tpPct jual 100 %, SL −slPct, time stop timeStopMenit tanpa syarat untung.
+  // Posisi kembar untuk tiap nilai modalUsd (SC40 induk, SC8 kembar) supaya pengaruh biaya tetap terlihat.
+  //
+  // ⚠️ VONIS BACKTEST riset P (docs/riset/hasil-p.md): 0 dari 27 kombinasi exit untung — pada fee nyata MAUPUN
+  // fee 3 %/putaran, dan TETAP negatif walau fee dinolkan; hasilnya tidak bisa dibedakan dari beli acak di semesta
+  // yang sama. "$40 → $100 sehari" butuh 6 menang beruntun, peluang 0,0093 %. Karena itu SC tetap berjalan PAPER
+  // (uji maju) tetapi `kirimSinyal` BAKU FALSE: kartu tidak dikirim ke penerima sinyal, karena kartu di sana
+  // ditradingkan manual oleh user. Live tidak pernah dinyalakan (SC tidak ada di pt.varianGerbang).
+  sc: z.object({
+    aktif: z.boolean().default(true),
+    kirimSinyal: z.boolean().default(false),
+    chains: z.array(z.string()).default(["solana", "robinhood", "arc"]),
+    tarikPctMin: z.number().min(1).max(90).default(10),
+    tarikPctMaks: z.number().min(1).max(95).default(20),
+    tpPct: z.number().min(2).default(20),
+    slPct: z.number().min(2).max(90).default(10),
+    timeStopMenit: z.number().int().min(5).default(45),
+    maksMasukUlang: z.number().int().min(1).default(3),
+    maksPosisiChain: z.number().int().min(1).default(3),
+    modalUsd: z.array(z.number().min(1)).default([8, 40]),
+    // Skenario biaya pembanding: total % untuk satu putaran penuh beli+jual (user: "kalau fee-nya 3 % saja?").
+    // Laporan /pm & PM harian menampilkan PnL konservatif SC dengan fee NYATA dan dengan skenario ini.
+    feeSkenarioPct: z.number().min(0).max(50).default(3),
+  }).default({ aktif: true, kirimSinyal: false, chains: ["solana", "robinhood", "arc"], tarikPctMin: 10, tarikPctMaks: 20, tpPct: 20, slPct: 10, timeStopMenit: 45, maksMasukUlang: 3, maksPosisiChain: 3, modalUsd: [8, 40], feeSkenarioPct: 3 }),
   // LAPORAN PM (Profit v1 A7): ringkasan harian live/gerbang/bayangan/skor rug/rem ke chat utama pukul `jam` WIB; juga /pm [jam]
   laporanPm: z.object({
     aktif: z.boolean().default(true),
