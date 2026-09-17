@@ -1,0 +1,282 @@
+# HASIL KLAN (Riset KE) — klan fomo.family, beli bersama, side wallet
+
+Pra-registrasi: `docs/riset/RANCANGAN-KLAN.md` (komit **878dc7b**, ditulis SEBELUM hasil dilihat).
+Alat: `src2/alat/bt-klan.ts` (dijalankan di server atas `data/hunter.db` produksi, HANYA BACA).
+Data: **3–17 Sep 2026** (14 hari), 66.525 event beli/jual, 15 klan, 279.666 token, 3,57 jt snapshot.
+Angka mentah: `docs/riset/hasil-klan.json`.
+
+---
+
+## 0. Temuan pertama: **klan "Elit Global" tidak ada**
+
+Pemilik menyebut "clan elit global di fomo". Pencarian `elit|elite|global` (case-insensitive) atas
+`sumber_china` jenis=`alliance` — cermin fomo.family lewat 985monitor, 277 baris, 15 klan — **tidak
+menemukan satu pun**. Sesuai rencana kontingensi yang dikunci di muka, riset memakai klan **ber-PnL
+tertinggi** sebagai **PROKSI**, dan seluruh tabel di bawah ditandai demikian.
+
+| # | klan | PnL klan (klaim fomo) | anggota |
+|---|---|---|---|
+| 1 | **Fantom Troupe** ← PROKSI yang dipakai | **$17,10 jt** | 17 |
+| 2 | Nobi Ventures | $11,24 jt | 32 |
+| 3 | Dabal | $10,58 jt | 29 |
+| 4 | chubbicorns | $6,81 jt | 28 |
+| 5 | CookHouse | $6,05 jt | 22 |
+| 6 | Troupe KZ | $5,10 jt | 7 |
+| 7 | Conviction Capital | $4,01 jt | 26 |
+| 8 | Grand | $3,02 jt | 22 |
+| 9 | BOOGLE | $2,67 jt | 15 |
+| 10 | The Light | $2,56 jt | 11 |
+| 11 | Reach | $2,08 jt | 8 |
+| 12 | Watchers | $1,84 jt | 6 |
+| 13 | Sparsity | $1,83 jt | 17 |
+| 14 | The Big Blue | $1,40 jt | 27 |
+| 15 | Milkers | $1,36 jt | 10 |
+
+Fantom Troupe dipilih bukan hanya karena PnL tertinggi, tetapi juga karena **`unipcs` — handle pertama
+yang pemilik sebut — adalah anggotanya**. Jadi proksi ini kemungkinan besar memang "klan elit" yang
+dimaksud pemilik, hanya dengan nama lain di data kita. Tetap ditandai PROKSI sampai pemilik
+mengonfirmasi namanya.
+
+> ⚠️ **PnL klan adalah angka yang mereka publikasikan sendiri.** Riset A–S berulang kali menunjukkan
+> "terlihat untung di papan peringkat" ≠ "mengikutinya untung" (hasil-u: Solana top-20 −$298/131
+> kesempatan, RH top-20 −$917/641). Premis pemilik "ini tim orang yang tradingnya profit" diuji, bukan
+> diasumsikan — dan di bawah ini premis itu **tidak bertahan** untuk anggota terbesarnya.
+
+---
+
+## 1. Profil anggota — "PnL klan" itu satu orang, dan orang itu yang paling buruk diikuti
+
+`hit ≥1,8×/24 j` diukur **di harga alert** (bukan PnL dia) — acuan `per-address-varian.md`, karena itulah
+yang menentukan apakah KITA untung mengikutinya. `beli14h` = event beli 14 hari; `gaya` memakai definisi
+`bt-pw.ts`.
+
+| handle | klan | PnL fomo | beli 14h | token | ukuran med | **hit ≥1,8×/24 j** | chain | gaya masuk | gaya keluar | alamat (EVM = robinhood/bsc/base) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **unipcs** | FT | **$14,07 jt** | 14 | 6 | $16k | **0/14 (0 %)** | robinhood | pullback-ringan | pegang-lama | `0x0a6ebed0155edb4b21d92ad02897a626cd90119e` · `0x35129c311cc280b30899dbd4dedf659baedf4d0a` · `0x6d163f4ab345165f763469e82d9449b7b59fe41f` · bsc `0x56764d3d360670341558f02e8209a487c7628628` · sol `2heJbC32Tpfcb3nbUb5ER61K11FGZVfVGtVnDm6LDogF` |
+| rowdy (pendiri) | FT | $2,02 jt | 42 | 21 | $5k | 4/34 (11,8 %) | robinhood | dip-dalam | pegang-lama | `0x03ba951f72e59899ac8dab30cb5624dbe5d52bb8` · `0xa4e1b003dde48ccaef02b121789a3cf98b963c87` · sol `CzU8MaRcwvwUoNkwJFLbvtFWJugcEXAhDDQqNFE4ybb7` |
+| smokey0x | FT | $550k | 4 | 2 | $34k | 3/4 (75 %) ⚠️ n=4 | robinhood | pullback-ringan | pegang-lama | `0x11be90061fe0cf45f075ca51ae0c3bcb69c28b1d` |
+| pedrigavifrenki | FT | $465k | 94 | 18 | $5k | **30/90 (33,3 %)** | robinhood | pullback-ringan | pegang-lama | — |
+| ineedtowin | FT | $223k | 34 | 24 | $2k | 6/29 (20,7 %) | robinhood | dip-dalam | hari-sama | `0xc079c868cdff8dcd0e4b1623da872933760fbe4d` |
+| **xfilesboy** | FT | $112k | 129 | 73 | $1k | **44/114 (38,6 %)** | robinhood | breakout-puncak | kilat | — |
+| **thenightowl888** | FT | $69k | **433** | **121** | $954 | **153/410 (37,3 %)** | robinhood | pullback-ringan | hari-sama | — |
+| ndf_sonar_trade | FT | $45k | 16 | 16 | $3k | 1/12 (8,3 %) | robinhood | pullback-ringan | pegang-lama | `0x47b0d370a406192d592c65beae9ec2a953366c6b` |
+| seekingknowledge | FT | $17k | 0 | 0 | — | 0/0 | — | — | — | — |
+| einsof121000 | FT | $10k | 0 | 0 | — | 0/0 | — | — | — | — |
+| peakflowstate | FT | $3k | 2 | 2 | $5k | 0/1 | solana | dip-dalam | hari-sama | — |
+| lilcutie | FT | $1k | 2 | 1 | $180 | 0/0 | bsc | — | — | — |
+| n3ar | FT | −$125 | 9 | 3 | $500 | 7/7 (100 %) ⚠️ n=7 | robinhood | pullback-ringan | hari-sama | — |
+| blosomcrypto | FT | −$2,2k | 0 | 0 | — | 0/0 | — | — | — | — |
+| traderdeeds | FT | −$18,5k | 0 | 0 | — | 0/0 | — | — | — | — |
+| traderpow | FT | −$196k | 21 | 8 | $4k | 5/19 (26,3 %) | robinhood | breakout-puncak | pegang-lama | `0xbe38d196d1378f8388c94c3ed73c3c11632eea7e` |
+| mev | FT | −$271k | 0 | 0 | — | 0/0 | — | — | — | — |
+| **unipcs** (tambahan pemilik) | FT | — | — | — | — | — | — | — | — | (sama dengan baris 1) |
+| 0xcryptosaiyan | — | ? | **0** | 0 | — | 0/0 | — | — | — | **tidak ada di data kita** |
+| bjornXBT | — | ? | **0** | 0 | — | 0/0 | — | — | — | **tidak ada di data kita** |
+| Hands | — | ? | **0** | 0 | — | 0/0 | — | — | — | **tidak ada di data kita** |
+| itszerocap | — | ? | 3 | 3 | $4k | 1/3 (33 %) ⚠️ n=3 | solana | breakout-puncak | pegang-lama | — |
+| AFoolOne | — | ? | 1 | 1 | $3k | 0/1 | solana | pullback-ringan | — | — |
+
+**Tiga hal yang langsung terbaca:**
+
+1. **PnL klan $17,10 jt itu 82 % milik satu orang** (unipcs $14,07 jt). "Klan yang profit" sebenarnya
+   "satu orang yang profit + 16 orang lain", enam di antaranya rugi.
+2. **Korelasi PnL ↔ kelayakan diikuti adalah NEGATIF di sini.** unipcs, pemegang PnL terbesar, punya
+   **0/14 hit** — tidak sekali pun tokennya ≥1,8× dalam 24 jam sejak dia membeli. Sebaliknya hit rate
+   terbaik dengan n memadai datang dari anggota ber-PnL kecil: xfilesboy 38,6 % (n=114),
+   thenightowl888 37,3 % (n=410), pedrigavifrenki 33,3 % (n=90). Ini pengulangan pelajaran
+   `per-address-varian.md` pada populasi baru: **nilai trader = hit rate di harga alert, bukan PnL-nya.**
+3. **Empat dari enam handle tambahan pemilik hampir tidak terliput data kita.** 0xcryptosaiyan, bjornXBT
+   dan Hands punya **nol** event di `kol_fomo_events` maupun `sumber_china`; itszerocap 3 beli, AFoolOne
+   1 beli. Mereka tetap dimasukkan `klanElit.handleTambahan` supaya terpantau ke depan, tetapi **tidak
+   ada yang bisa disimpulkan tentang mereka sekarang** — bukan karena mereka buruk, melainkan karena
+   feed kita tidak meliput mereka. Ini lubang data yang harus diisi sebelum menilai mereka.
+
+### 1.1 Cara kerja masing-masing wallet (perintah pemilik: "analisa cara kerja wallet mereka")
+
+| handle | umur token saat masuk (med) | turun dari puncak 6 j | posisi di rentang 1 j | mcap masuk (med) | lama pegang (med) | irisan jual | ringkas gaya |
+|---|---|---|---|---|---|---|---|
+| **unipcs** | **34 hari** | −5,9 % | 0,70 | **$7,56 jt** | **3,6 hari** | 4 | Bukan pemburu memecoin muda sama sekali: masuk token **mapan** ber-mcap jutaan, dekat puncak, lalu memegang berhari-hari dan keluar dalam 4 irisan. Ukuran $16k. Ini gaya **investor posisi**, dan itulah sebabnya "hit ≥1,8×/24 j" 0/14 — horizon dia bukan 24 jam. **Menyalinnya dengan exit 60 mnt kita adalah salah alat.** |
+| rowdy (pendiri) | 10 jam | **−45,6 %** | 0,43 | $1,71 jt | 18,5 jam | 1 | **dip-dalam** sejati: masuk setelah token jatuh ~46 % dari puncak 6 jam, di paruh bawah rentang, lalu pegang ~18 jam dan keluar sekali. |
+| pedrigavifrenki | 2 jam | −9,1 % | 0,70 | $3,10 jt | 6,9 jam | 3 | Pullback ringan pada token beberapa jam, keluar bertahap 3 irisan. Hit 33 % dengan n=90 — salah satu yang paling konsisten. |
+| **xfilesboy** | **12,7 menit** | 0 % | **0,99** | **$198k** | **6,9 menit** | 1 | **Scalper puncak**: masuk 13 menit sesudah lahir, tepat di harga tertinggi rentang 1 jam (0,99), keluar 7 menit kemudian. Hit 38,6 % (n=114) — hit rate terbaik di klan. Latensi kita (45–165 dtk) memakan porsi besar dari jendela 7 menit ini. |
+| **thenightowl888** | 60 menit | −20,9 % | 0,61 | $366k | **23,7 menit** | 2 | Mesin volume: 433 beli/121 token dalam 14 hari, ukuran kecil ($954), masuk saat pullback sedang, keluar ~24 menit dalam 2 irisan. Hit 37,3 % atas **n=410** — penyebut terbesar dan karenanya angka paling dapat dipercaya di seluruh klan. |
+
+Jam aktif (WIB, puncak jam beli): unipcs 19:00 · rowdy 10:00 & 02:00 · pedrigavifrenki 11:00–12:00 & 22:00 ·
+xfilesboy 22:00 · thenightowl888 **03:00–04:00 dan 11:00–13:00** (dua gelombang, konsisten dengan 433 beli).
+
+---
+
+## 2. Beli bersama & KONFLUENSI KLAN — **hipotesis utama DITOLAK**
+
+Pemicu yang dikunci di muka: ≥ k anggota **berbeda** membeli token yang sama (umur ≤ 48 j) dalam jendela
+W; masuk +45 dtk, TTL 120 dtk; exit E1 (SL −30 / TP +50 jual 50 % / trailing 30 / time-stop **keras**
+60 mnt) dan E2 (sama, time-stop keras 6 j). Kontrol: acak-sesudah paired 200 seed, baseline k=1, dan
+konfluensi handle **bukan**-klan.
+
+| k | W | n / sinyal | menang | total $38 | tanpaTerbaik | **konsentrasi** | sinyal/hari | acak | **k=1 (satu anggota)** | bukan-klan | vonis |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2 | 15 | 8/16 | 25 % | **−43,0** | −114,7 | **84 %** | 1,14 | −6,4 | **+101,6** | −1.054 | gagal |
+| 2 | 60 | 12/24 | 33 % | **−71,1** | −142,8 | **73 %** | 1,71 | −33,7 | **+123,1** | −1.389 | gagal |
+| 2 | 180 | 14/27 | 29 % | **−100,7** | −172,4 | **73 %** | 1,93 | −37,6 | **+127,0** | −1.416 | gagal |
+| 3 | 15 / 60 | **0 sinyal** | — | — | — | — | 0 | — | — | — | tidak ada bahan |
+| 3 | 180 | 1/2 | 0 % | −8,7 | 0,0 | — | 0,14 | −2,8 | +33,7 | −422 | tidak ada bahan |
+| 4 | semua | **0 sinyal** | — | — | — | — | 0 | — | — | — | tidak ada bahan |
+
+**SEL YANG LOLOS PENUH (evaluasi + stres + 3 kontrol): 0 dari 36.**
+
+Empat kesimpulan, masing-masing berdiri sendiri:
+
+1. **Klan ini nyaris tidak pernah membeli bersama.** Dalam 14 hari, k=3 dalam jendela 60 menit terjadi
+   **nol kali**; k=4 nol kali; k=3/180 menit hanya 2 kali. Bahkan k=2 hanya 16–27 kali (≈1,1–1,9 per
+   hari). "Klan" di fomo.family tampaknya label sosial, **bukan koordinasi dagang**. Sinyal yang
+   pemilik harapkan sebagian besar tidak ada wujudnya di data.
+2. **Menunggu anggota kedua adalah kesalahan yang mahal.** Kolom k=1 vs kolom konfluensi adalah
+   perbandingan paling telak di seluruh riset ini: masuk pada beli anggota **pertama** menghasilkan
+   **+$101 sampai +$127**, menunggu anggota **kedua** menghasilkan **−$43 sampai −$101**. Di setiap
+   sel, tanpa kecuali. Anggota kedua datang rata-rata puluhan menit kemudian — yaitu **sesudah** gerakan
+   harga yang membuat dia ikut. Konfluensi di sini bukan konfirmasi; ia adalah **kejaran**.
+3. **Angka k=1 yang positif itu sendiri belum bisa dipakai** — n-nya kecil dan konsentrasi sel sangat
+   tinggi (73–87 % net dari SATU token; pelajaran `hasil-dipliq`). Dilaporkan sebagai arah, bukan bukti.
+4. **Kontrol bukan-klan jauh lebih buruk** (−$422 sampai −$1.500), tetapi atas n yang jauh lebih besar,
+   jadi ini **tidak** membuktikan klan lebih baik; ia hanya mengulang temuan lama bahwa mengikuti KOL
+   sembarangan sesudah biaya nyata adalah kerugian besar.
+
+Tidak ada sel yang mencapai n ≥ 30, sehingga **tidak satu pun** melewati gerbang `evaluasi` `lib-bt`
+bahkan sebelum kontrol diterapkan. Dengan 36 sel diperiksa, beban banyak-perbandingan besar; kalau ada
+sel yang kebetulan positif pun ia harus dicurigai.
+
+### 2.1 Token baru (< 6 jam) yang diambil ≥ 2 anggota — dan tiga yang berbau orang dalam
+
+24 token berumur < 6 jam diambil ≥ 2 anggota. **Tiga** di antaranya dibeli oleh anggota **≤ 60 detik
+sesudah pool lahir** — semuanya oleh **thenightowl888**, semuanya di Robinhood:
+
+| token | umur saat pemicu | anggota | orang dalam (beli ≤60 dtk) | CA |
+|---|---|---|---|---|
+| E/ACC | 0,14 j | 2 | thenightowl888 | `0xc98c0963b5336d378348499322bc3002689454e3` |
+| d/acc | 0,22 j | 2 | thenightowl888 | `0x298bcf72f7040d02c6f8d4095bd500690a391c9e` |
+| musebook | 0,07 j | 2 | thenightowl888 | `0x91a2dae9699f0b82540b5886b0d8759c22820ba3` |
+
+Beli di detik ke-60 sesudah lahir tidak mungkin hasil membaca pasar; itu **pengetahuan sebelumnya**
+(peluncuran sendiri, atau bot yang menunggu deployer tertentu). Ini permainan yang berbeda dari
+konfluensi dan **tidak bisa kita ikuti** — pada +45 dtk latensi kita, kita akan selalu terlambat pada
+jenis entri ini. Nilainya hanya sebagai **penanda**: thenightowl888 punya akses/otomasi peluncuran.
+
+### 2.2 Posisi yang masih dipegang ≥ 2 anggota (daftar pantau, **bukan sinyal beli**)
+
+Data per 17 Sep 2026. "Masih pegang" berasal dari `currentSizeUsd`/`windPos.closed` pada event terakhir
+dan **bisa basi berjam-jam**. Empat dari lima sudah turun jauh di bawah harga masuk mereka.
+
+| token | chain | pegang | sudah keluar | mcap masuk (med) | mcap kini | kini/masuk | umur | modal klan | CA |
+|---|---|---|---|---|---|---|---|---|---|
+| **baton** | solana | 2 (ineedtowin, itszerocap) | 2 (pedrigavifrenki, peakflowstate) | $2,96 jt | $3,16 jt | **1,07×** | 181 j | $44,1k | `Hg5Ja55T5wESq4vyFoiVCMeHXtGyVA69X2UHq8hgpump` |
+| STONKS | solana | 2 (rowdy, ineedtowin) | 1 | $1,12 jt | $229k | 0,20× | 182 j | $30,5k | `CceEAcMuQBJSGCdVXpGYnS6kqPDpnMLPL66aiKgijrhs` |
+| RUSH | solana | 2 (rowdy, ndf_sonar_trade) | 0 | $9,41 jt | $2,32 jt | 0,25× | 161 j | $24,9k | `SATqs9dyPLQSm2z51p4qcoqJrha5wBov4qjjeRJrush` |
+| 硬币 | bsc | 2 (rowdy, lilcutie) | 2 | $280k | $37k | 0,13× | 189 j | $15,9k | `0x8b959e36126ab61533788da97ef80e0de0687777` |
+| OIL | bsc | 2 (xfilesboy, ndf_sonar_trade) | 0 | $108k | $6,7k | 0,06× | 59 j | $4,0k | `0xf8f8611b8dbe09e539c648cfcfcc361f408a7777` |
+
+Hanya **baton** yang masih dekat harga masuk mereka; sisanya adalah posisi yang sedang **rugi 75–94 %**
+dan dipegang, bukan tesis yang sedang berjalan. Ini memperkuat butir 1 di §1: "masih dipegang oleh
+anggota klan" bukan pertanda baik dengan sendirinya.
+
+---
+
+## 3. Side wallet — **terdeteksi kuat, tetapi "keluarnya" tidak memprediksi apa pun**
+
+Metode yang dikunci: co-buy **±60 detik** pada **≥ 3 token berbeda** dari `rh_tape`/`wb_tape`, dengan
+penyaring **infrastruktur bersama** (wallet yang berpasangan dengan > 3 alamat anggota dibuang sebagai
+router/bursa/bot). **31 kandidat** lolos; **2** dibuang sebagai infrastruktur.
+
+| wallet utama (handle) | kandidat side wallet | token bersama |
+|---|---|---|
+| `0x0a6ebed0…` (**unipcs**) | `0x8f62a08537cede87d511aca6436274ab4ca080a3` | **27** |
+| `0x0a6ebed0…` (unipcs) | `0x551ee8420d4a1711e5f63eb47c532738940805c8` | 17 |
+| `0x0a6ebed0…` (unipcs) | `0x1b72ee84b5675809d3b061a0046798cd61b31de1` | 16 |
+| `0x03ba951f…` (**rowdy**) | `0x9ce0cb4a193acbce0dca3283972341aed6f3f614` | 15 |
+| `0x0a6ebed0…` (unipcs) | `0xf1882812aacac1df9a58195dbbd2f97fe48f81f2` | 15 |
+| `0x0a6ebed0…` (unipcs) | `0x06de9c48b1e639ed5c13ec8fbd4080a38e39f2d1` | 12 |
+| `0x0a6ebed0…` (unipcs) | `0x2408ce75d217e3a70d6ca370c78c1b34d706f5a0` | 11 |
+| `0x03ba951f…` (rowdy) | `0x1890e719822bc704c4f117aa4109401c2bab6f79` | 10 |
+| `0x03ba951f…` (rowdy) | `0x06de9c48b1e639ed5c13ec8fbd4080a38e39f2d1` | 10 |
+| `0x0a6ebed0…` (unipcs) | `0xd1c77a04b87393e98a1220532e72e8f7d0a31c5a` | 10 |
+
+(Daftar penuh 31 kandidat ada di `hasil-klan.json` → `sideWallet.kandidat`.)
+
+Dua wallet — `0x06de9c48b1…` dan `0xd1c77a04b8…` dan `0x8f62a08537…` — muncul berpasangan dengan
+**unipcs maupun rowdy**. Itu konsisten dengan dugaan pemilik: ada lingkaran wallet yang bergerak
+bersama para anggota.
+
+> **Batas yang harus dibaca bersama tabel ini.** Bukti di atas **hanya co-buy**, bukan pendanaan.
+> Jalur pendanaan on-chain (`eth_getLogs` Transfer 30 hari) **TIDAK dijalankan**: Bitquery dan Alchemy
+> kuota habis, dan `alchemy-kuota-habis.md` mewajibkan izin pemilik untuk riset on-chain berat. Karena
+> itu "side wallet" di sini berarti **"wallet yang berulang kali membeli token yang sama dalam ±60
+> detik"** — bisa berarti wallet kedua orang yang sama, bisa juga sekadar pengikut cepat yang menyalin
+> dia. Membedakan keduanya **butuh jejak pendanaan**, dan itu menunggu izin pemilik.
+
+### 3.1 "Side wallet keluar" sebagai pendahulu distribusi — **tidak terbukti**
+
+| | n kejadian | harga +30 mnt (median) | harga +60 mnt (median) |
+|---|---|---|---|
+| sesudah side wallet menjual ≥50 % (utama masih pegang) | **10** | **1,00×** | **1,00×** |
+| kontrol momen acak pada token yang sama (50 seed) | — | 1,00× | 1,00× |
+
+Sepuluh kejadian, dan harga sesudahnya **tidak dapat dibedakan dari momen acak**. Sesuai aturan yang
+dikunci di muka (n < 10 → "belum bernilai"), ini berada tepat di ambang dan **tidak boleh dibaca sebagai
+sinyal**. Hipotesis H2 tidak didukung data yang ada — bukan dibantah secara meyakinkan, sekadar **belum
+punya cukup kejadian**. Deteksinya tetap dipasang di produksi supaya kejadian terus terkumpul.
+
+---
+
+## 4. Apa yang bisa ditiru, dan jeda waktunya
+
+| yang bisa ditiru | jeda kita | layak? |
+|---|---|---|
+| **Masuk pada beli anggota PERTAMA** (k=1) | +45 dtk | Satu-satunya arah yang angkanya positif (+$101…+$127). **Belum lolos** (n kecil, konsentrasi 73–87 %). Perlu diuji ulang dengan n lebih besar sebelum dipakai. |
+| Menunggu anggota kedua/ketiga (konfluensi) | puluhan menit | **Tidak.** Terbukti merusak hasil di 6/6 sel berpasangan. Ini yang paling penting dari seluruh riset ini. |
+| Meniru **xfilesboy** (scalp puncak, masuk t+13 mnt, keluar t+7 mnt) | +45 dtk | Hit 38,6 % (n=114) menarik, tetapi jendela pegangnya hanya **6,9 menit** — latensi kita memakan ~11 % jendela sebelum biaya. Perlu uji khusus. |
+| Meniru **thenightowl888** (n=410, hit 37,3 %, pegang 24 mnt, 2 irisan) | +45 dtk | **Kandidat terkuat**: penyebut terbesar, jendela pegang 24 menit masih muat untuk latensi kita, dan exit 2-irisan sejalan dengan pelajaran `hasil-pw`. |
+| Meniru **unipcs** (PnL terbesar) | — | **Tidak dengan alat kita.** Horizon dia 3,6 hari pada token ber-mcap $7,5 jt; exit 60 mnt/6 j kita salah alat, dan hit 24 jam-nya 0/14. |
+| Mengikuti entri **≤60 dtk sesudah lahir** (thenightowl888) | +45 dtk | **Tidak bisa** — itu akses orang dalam/otomasi peluncuran, kita selalu terlambat. |
+| "Side wallet keluar" sebagai tanda keluar | ±0 | Belum terbukti (n=10, sama dengan acak). Dikumpulkan, belum dipakai. |
+
+---
+
+## 5. Yang dipasang (apa pun hasilnya)
+
+* `src2/belajar/klanElit.ts` — job 5 menit, kartu **👑 KLAN ELIT** (CA penuh, urutan anggota + jeda +
+  mcap tiap anggota, % anggota, side wallet terdeteksi) dan **👑 KLAN KELUAR** saat anggota/side wallet
+  menjual. Posisi **PAPER** varian **KE** lewat `bukaPosisiUji`; **tidak** dimasukkan `pt.varianGerbang`,
+  jadi tidak pernah menyentuh live.
+* Karena **tidak ada sel yang lolos**, config dipasang dengan `klanElit.lolosUji = false` → setiap kartu
+  membawa peringatan eksplisit *"Sinyal ini BELUM lolos uji backtest — pantau, jangan dianggap
+  rekomendasi"*, dan parameter memakai default pra-registrasi `k = 3`, `W = 60` (yang di data 14 hari
+  menghasilkan **nol** sinyal — jadi kartu ini akan jarang sekali muncul, sebagaimana mestinya).
+* `klanElit.handleTambahan` = unipcs, 0xcryptosaiyan, bjornXBT, Hands, itszerocap, AFoolOne — dipantau
+  ke depan meski empat di antaranya belum terliput data.
+* `/klan` di Telegram: profil klan, konfluensi 24 jam, token yang masih dipegang ≥2 anggota (CA penuh),
+  posisi paper KE, side wallet. `/klan tambah|hapus <handle>` menyunting daftar tambahan.
+* `src2/alat/uji-klan-elit.ts` — 17 pernyataan sintetis (jendela, satu handle = satu suara, umur token,
+  sell tidak memicu, satu pemicu per token); semua lulus, `tsc --strict` bersih.
+
+## 6. Lubang data yang jujur harus disebut
+
+1. **Keanggotaan klan tanpa stempel waktu** — `sumber_china` alliance ditarik sekali (11 Sep). Seseorang
+   bisa masuk klan *sesudah* trade bagusnya; ini look-ahead struktural pada keanggotaan yang tidak bisa
+   dihilangkan dengan data sekarang.
+2. **Event = apa yang fomo siarkan**, bukan seluruh trade orang itu. Beli yang tidak disiarkan tidak
+   terlihat, sehingga konfluensi sesungguhnya bisa lebih sering daripada yang terukur di sini.
+3. **Cakupan handle timpang** — 4 dari 6 handle yang pemilik sebut tidak punya event sama sekali.
+4. **Jejak pendanaan side wallet tidak dijalankan** (kuota habis + aturan izin). Perlu keputusan pemilik.
+5. **Semua PnL bersyarat pada token yang kebetulan kita pantau** (`token_snapshots`), jadi bias seleksi
+   melekat pada seluruh angka backtest.
+
+## 7. Pertanyaan untuk pemilik
+
+1. **Nama klan.** "Elit Global" tidak ada di cermin kita. Apakah yang Anda maksud **Fantom Troupe**
+   (klan unipcs, PnL tertinggi), atau klan lain dari 15 yang terdaftar? Sebut namanya dan seluruh riset
+   ini bisa diulang atasnya dalam satu perintah (`klanElit.namaKlan`).
+2. **Izin jejak pendanaan.** Untuk memastikan 31 kandidat itu benar-benar side wallet (bukan pengikut
+   cepat), saya perlu `eth_getLogs` Transfer 30 hari atas ±10 alamat. Kuota Alchemy/Bitquery habis —
+   perlu izin Anda dan/atau kunci RPC berbayar.
+3. **Arah berikutnya.** Data mengarah kuat ke **thenightowl888** (n=410, hit 37,3 %, pegang 24 mnt) dan
+   **xfilesboy** (n=114, hit 38,6 %), bukan ke konfluensi klan. Apakah saya lanjutkan dengan uji per-handle
+   penuh atas dua wallet itu (aturan masuk/keluar mereka + kontrol acak), alih-alih meneruskan KE?
