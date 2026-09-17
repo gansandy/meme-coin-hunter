@@ -205,6 +205,9 @@ async function main(): Promise<void> {
     registerJob("dex-trending", () => getConfig().dexTrending.intervalMenit * 60_000, jobAman("./belajar/dexTrending.js", "dexTrendingTick", () => getConfig().dexTrending.aktif), { runImmediately: true });
     // SEBUTAN X (17 Sep 2026, user: "coba cari 3rd party X yang free"): timeline handle KOL lewat RSS Nitter
     // (gratis, tanpa kunci) → tabel `x_sebut`. Pengumpul murni; BAKU MATI sampai direktur menyalakan.
+    // FITUR WALLET (Riset Q, 17 Sep 2026): rekam fitur tiap beli tape + skor Dumb/Smart per wallet (walk-forward)
+    // ke `wallet_trade_fitur`/`wallet_skor`. Pengumpul murni: tidak membuka posisi, tidak mengirim kartu.
+    registerJob("wallet-fitur", () => getConfig().walletFitur.intervalMenit * 60_000, jobAman("./belajar/walletFitur.js", "walletFiturTick", () => getConfig().walletFitur.aktif));
     registerJob("x-sebut", () => getConfig().xSebut.intervalMenit * 60_000, jobAman("./belajar/xSebut.js", "xSebutTick", () => getConfig().xSebut.aktif));
     // SEMESTA 30 (17 Sep 2026, user: "proyek bagus paling 30 sehari, bukan beberapa ribu — semestamu ngawur"):
     // ≤30 token yang benar-benar diperhatikan pasar dari sumber yang sudah ada → tabel semesta30 + kv semesta30_terkini,

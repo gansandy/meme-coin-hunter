@@ -1377,6 +1377,20 @@ export const ConfigSchema = z.object({
     cobaLagiJam: z.number().min(1).default(24),   // token yang keamanannya gagal/kosong tidak diminta lagi sebelum ini
     simpanHari: z.number().int().min(7).default(120),
   }).default({ aktif: true, intervalMenit: 15, chains: ["solana", "robinhood", "bsc", "base", "arc"], maksSecurityPerTick: 20, cobaLagiJam: 24, simpanHari: 120 }),
+  // FITUR TRADE WALLET + SKOR DUMB/SMART (Riset Q, 17 Sep 2026, ide user "exit liquidity score").
+  // Pengumpul MURNI dari tape yang sudah masuk (rh_tape/wb_tape) + token_snapshots + zona support struktural
+  // (src2/keputusan/support.ts) → tabel `wallet_trade_fitur` & `wallet_skor`. Tanpa API baru, tidak membuka posisi,
+  // tidak mengirim kartu. Riset Q tidak menemukan sel yang lolos `evaluasi`, jadi ini merekam dasar ujinya dulu.
+  walletFitur: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().int().min(1).default(10),
+    maksPerTick: z.number().int().min(10).max(2000).default(300),
+    minTradeSkor: z.number().int().min(1).default(5),      // wallet baru diberi skor setelah sekian beli berfitur
+    ambangDumb: z.number().min(0).max(100).default(45),
+    ambangSmart: z.number().min(0).max(100).default(50),
+    jendelaKerumunanMenit: z.number().int().min(1).default(15),
+    simpanHari: z.number().int().min(0).default(120),
+  }).default({ aktif: true, intervalMenit: 10, maksPerTick: 300, minTradeSkor: 5, ambangDumb: 45, ambangSmart: 50, jendelaKerumunanMenit: 15, simpanHari: 120 }),
   // SEBUTAN X (17 Sep 2026, user: "coba cari 3rd party X yang free") — baca timeline handle KOL lewat RSS
   // instance Nitter (gratis, TANPA kunci; satu-satunya jalur tanpa kunci yang masih segar — sindikasi X hidup
   // tapi isinya cache berhari-hari). Riset & bukti uji: docs/riset/sumber-x-gratis.md. Pengumpul murni ke tabel

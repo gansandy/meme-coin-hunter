@@ -22,11 +22,19 @@ export function getDb(): Database.Database {
 
 // Jalankan tiap statement SQL satu per satu (migrasi hanya berisi DDL sederhana,
 // jadi aman dipisah dengan ";" di akhir baris).
+//
+// 17 Sep 2026: satu titik-koma di AKHIR BARIS KOMENTAR (mis. "…dipindai tiap tick;" di 063_indeks_semesta.sql)
+// memotong skrip di tempat yang salah dan menyisakan potongan yang isinya hanya komentar. better-sqlite3
+// melempar "The supplied SQL string contains no statements" dan BOT GAGAL START — seluruh migrasi berhenti.
+// Karena itu potongan tanpa satu pun baris SQL nyata (di luar komentar "--") dilewati, bukan dieksekusi.
+const adaSqlNyata = (s: string): boolean =>
+  s.split(/\r?\n/).some((baris) => { const t = baris.trim(); return t.length > 0 && !t.startsWith("--"); });
+
 function runSqlScript(d: Database.Database, sql: string): void {
   const statements = sql
     .split(/;\s*(?:\r?\n|$)/)
     .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+    .filter((s) => s.length > 0 && adaSqlNyata(s));
   for (const stmt of statements) {
     d.prepare(stmt).run();
   }
