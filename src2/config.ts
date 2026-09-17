@@ -1251,6 +1251,31 @@ export const ConfigSchema = z.object({
     // chat umpan alert bot: temanya generik ("alert beli wallet fomo"), tidak dihitung sebagai narasi pasar
     chatUmpanAlert: z.array(z.string()).default(["copyfomo_bot", "fomomulti", "fomomultievm", "fomomultirobinhood", "topfomoalerts"]),
   }).default({ aktif: true, intervalMenit: 30, maksSaran: 5, maksKandidat: 20, liqMinUsd: 5_000, jendelaDedupJam: 2, kirimTelegram: true, timeoutDetik: 120, model: null, chatUmpanAlert: ["copyfomo_bot", "fomomulti", "fomomultievm", "fomomultirobinhood", "topfomoalerts"] }),
+  // PAPAN FEE CLAWRENA/CLAWPUMP (17 Sep 2026, tweet @Andri_Snnn & @yizhuosol yang ditunjukkan pemilik): proyek
+  // diperingkat menurut fee 24 jam + buyback SOL. Halaman publik /analytics memuat data lengkap di payload SSR
+  // (diuji: HTTP 200 tanpa login; endpoint /api/* 404). Pengumpul murni → tabel clawrena_fee.
+  clawrena: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().min(5).default(60),
+    url: z.string().default("https://clawpump.tech/analytics"),
+    timeoutDetik: z.number().min(5).default(25),
+  }).default({ aktif: true, intervalMenit: 60, url: "https://clawpump.tech/analytics", timeoutDetik: 25 }),
+  // LEDGER TESIS (17 Sep 2026, contoh pemilik $MI di Arc + usul partner Astra): narasi = SHORTLIST + ledger
+  // tesis BERTIMESTAMP, bukan grid varian baru. Tiap `intervalMenit` token dengan sebutan baru (x_sebut /
+  // posting grup alpha / alert KOL) dan umur <= `umurMaksHari` dirangkum modelnya menjadi tesis <=3 kalimat
+  // dari BUKTI saja + jenis narasi + kepercayaan BUKTI (bukan skor profit). Tidak membuka posisi.
+  tesisLedger: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().min(1).default(10),
+    umurMaksHari: z.number().min(0.5).default(7),
+    maksTokenPerTick: z.number().int().min(1).max(20).default(6),  // batas panggilan model per tick
+    jedaBarisMenit: z.number().min(0).default(30),                 // jeda minimum antar baris untuk token yang sama
+    timeoutDetik: z.number().min(10).default(90),
+    model: z.string().nullable().default(null),                    // null = pakai pembacaAlpha.model
+    kirimTelegram: z.boolean().default(true),
+    maksKartuPerJam: z.number().int().min(0).max(30).default(6),
+    mcapMaksKartuUsd: z.number().min(0).default(1_000_000),
+  }).default({ aktif: true, intervalMenit: 10, umurMaksHari: 7, maksTokenPerTick: 6, jedaBarisMenit: 30, timeoutDetik: 90, model: null, kirimTelegram: true, maksKartuPerJam: 6, mcapMaksKartuUsd: 1_000_000 }),
   // THESIS KOL (rencana §7): parser thesis copyfomo, akumulasi beli ke-N lintas hari, conviction, konfluensi.
   // SKOR RUG (Profit v1 A4): job skor-rug menilai tiap token baru ≥ tundaMenit setelah terlihat + label hasil 24 jam (tabel skor_rug)
   skorRug: z.object({

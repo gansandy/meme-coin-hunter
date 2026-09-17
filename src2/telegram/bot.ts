@@ -327,6 +327,22 @@ export async function startBot(): Promise<boolean> {
       await ctx.reply(teksPeluncur(n).slice(0, 3900));
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // LEDGER TESIS (17 Sep 2026): /tesis [n] → 10 tesis terbaru (CA penuh, mcap saat tesis, sumber);
+  // /tesis hasil [hari] → uji tesis pemilik (puncak 6/24/72 jam per jenis narasi & kepercayaan vs baseline).
+  bot.command("tesis", async (ctx) => {
+    const arg = String(ctx.match ?? "").trim();
+    try {
+      const m = arg.match(/^hasil\s*(\d+)?/i);
+      if (m) {
+        const { teksRaporTesis } = await import("../belajar/tesisLedger.js");
+        await ctx.reply(teksRaporTesis(Math.max(1, Math.min(30, Number(m[1]) || 7))).slice(0, 3900));
+        return;
+      }
+      const { ringkasTesis } = await import("../belajar/tesisLedger.js");
+      const teks = ringkasTesis(Number(arg) || 10).slice(0, 3900);
+      try { await ctx.reply(teks, { parse_mode: "HTML" }); } catch { await ctx.reply(teks.replace(/<[^>]+>/g, "")); }
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("pm", async (ctx) => {
     const jam = Math.max(1, Math.min(168, Number(String(ctx.match ?? "").trim()) || 24));
     try { const { ringkasLaporanPm } = await import("../belajar/laporanPm.js"); await ctx.reply(ringkasLaporanPm(jam)); }

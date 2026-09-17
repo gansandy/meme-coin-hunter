@@ -237,6 +237,18 @@ async function main(): Promise<void> {
     // ≤30 token yang benar-benar diperhatikan pasar dari sumber yang sudah ada → tabel semesta30 + kv semesta30_terkini,
     // kartu 10 besar & kartu harian ke penerima sinyal, rapor ukur (/semesta hasil). Tidak membuka posisi.
     registerJob("semesta30", () => getConfig().semesta30.intervalMenit * 60_000, jobAman("./belajar/semesta30.js", "semesta30Tick", () => getConfig().semesta30.aktif), { runImmediately: true });
+    // LEDGER TESIS (17 Sep 2026, contoh pemilik $MI di Arc + usul partner Astra): tiap 10 mnt token dengan sebutan
+    // baru (x_sebut / grup alpha / alert KOL) & umur ≤ 7 hari dirangkum menjadi tesis bertimestamp dari BUKTI saja
+    // (tabel tesis_ledger). Kartu 📜 TESIS BARU hanya bila kepercayaan ≥ sedang, ≥2 sumber independen, mcap ≤ $1 jt.
+    // Job label harian mengisi puncak 6/24/72 jam → uji tesis pemilik (dinilai 24 Sep 2026). Tidak membuka posisi.
+    // PAPAN FEE CLAWRENA (17 Sep 2026): pengumpul murni halaman publik clawpump.tech/analytics → tabel clawrena_fee
+    // (fee kotor, buyback SOL, volume 24 jam per proyek). Dipakai Ledger Tesis sebagai bukti "pendapatan nyata".
+    registerJob("clawrena", () => getConfig().clawrena.intervalMenit * 60_000, jobAman("./belajar/clawrenaFee.js", "clawrenaTick", () => getConfig().clawrena.aktif), { runImmediately: true });
+    registerJob("tesis-ledger", () => getConfig().tesisLedger.intervalMenit * 60_000, jobAman("./belajar/tesisLedger.js", "tesisLedgerTick", () => getConfig().tesisLedger.aktif));
+    registerJob("label-tesis", () => 60 * 60_000, async () => {
+      const { labelTesisTick } = await import("./belajar/tesisLedger.js");
+      labelTesisTick();
+    }, { runImmediately: true });
     // VARIAN SC — scalping berputar, PAPER saja, HANYA di token Semesta 30 (user: "$40 jadi $100 sehari, berkali-kali putaran").
     registerJob("sc", () => 60_000, jobAman("./belajar/scalping.js", "scTick", () => getConfig().sc.aktif));
     // JALUR CEPAT (Riset M, 17 Sep 2026): WebSocket Helius per wallet KOL Solana → tabel `cepat_deteksi`.
