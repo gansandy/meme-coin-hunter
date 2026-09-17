@@ -1,5 +1,5 @@
 {
-  "pada": 1789635481430,
+  "pada": 1789650000692,
   "kini": 1789580546950,
   "jedaDetik": 45,
   "rancangan": "docs/riset/RANCANGAN-MP.md",
@@ -321,14 +321,44 @@
     }
   },
   "portofolio": {
-    "saldoAkhir": 6.595871840944591,
-    "realized": -33.40412815905541,
-    "ekuitasStres": 6.595871840944591,
-    "mdd": -43.62337906939765,
-    "mddPct": -86.86584980584364,
-    "nMasuk": 27,
-    "nSinyal": 59,
-    "fee": 25.909787169058795
+    "pusat": {
+      "cabang": "pusat",
+      "saldoAwal": 40,
+      "saldoAkhir": 6.6,
+      "realized": -33.4,
+      "ekuitasAkhir": 6.6,
+      "fee": 25.91,
+      "mdd": -43.62,
+      "mddPct": -86.9,
+      "puncak": 50.22,
+      "terendah": 6.6,
+      "nSinyal": 59,
+      "nMasuk": 27,
+      "lewatModal": 32,
+      "modalDilewati": 192,
+      "lewatSlot": 0,
+      "unresolved": 0,
+      "eksposur": 0
+    },
+    "stres": {
+      "cabang": "stres",
+      "saldoAwal": 40,
+      "saldoAkhir": 6.6,
+      "realized": -33.4,
+      "ekuitasAkhir": 6.6,
+      "fee": 25.91,
+      "mdd": -43.62,
+      "mddPct": -86.9,
+      "puncak": 50.22,
+      "terendah": 6.6,
+      "nSinyal": 59,
+      "nMasuk": 27,
+      "lewatModal": 32,
+      "modalDilewati": 192,
+      "lewatSlot": 0,
+      "unresolved": 0,
+      "eksposur": 0
+    }
   },
   "vonis": "TIDAK LOLOS"
 }

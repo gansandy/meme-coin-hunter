@@ -24,7 +24,7 @@ import {
   bukaDb, loadJalur, pilihMasuk, simulasiLengkap, evaluasi, namaExit, f1, FEE_DEFAULT, GAP_MAKS_DETIK, TTL_MASUK_DETIK,
   type Exit, type Fee, type Snap, type Trade, type Evaluasi, type KonteksSinyal,
 } from "./lib-bt.js";
-import { replaySatuRekening, ringkasPortofolio, type HasilPortofolio, type SinyalPortofolio } from "./lib-portofolio.js";
+import { replayDuaCabang, ringkasPortofolio, jsonPortofolio, type DuaCabangPortofolio, type HasilPortofolio, type SinyalPortofolio } from "./lib-portofolio.js";
 
 const argN = (k: string, d: number) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? Number(process.argv[i + 1]) : d; };
 const argS = (k: string, d: string) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? String(process.argv[i + 1]) : d; };
@@ -185,12 +185,14 @@ function kontrolAcak(siap: Siap[], netSinyal: number, x: Exit, nSeed: number, ho
 }
 
 // ═══════════════════════════ replay satu rekening ═══════════════════════════
-function portofolio(siap: Siap[], x: Exit, ukuranTetap: number | null, stres = false): HasilPortofolio {
+function portofolio(siap: Siap[], x: Exit, ukuranTetap: number | null): DuaCabangPortofolio {
   const sinyal: SinyalPortofolio[] = siap.map((k) => ({
     id: k.t.id, chain: k.t.chain, label: k.t.label, waktu: k.masukTs,
     jalankan: (modal: number) => simulasiLengkap(k.s, k.i0, x, modal, FEE_DEFAULT[k.t.chain] ?? FEE_DEFAULT.solana!, { iAkhir: k.iAkhir, rekamTanda: true }),
   }));
-  return replaySatuRekening(sinyal, { saldoAwal: 40, cadanganGas: 2, pctSaldo: 25, minUsd: 6, maksPosisiChain: 1, ukuranTetap, stres });
+  // DUA cabang replay PENUH; cabang stres menjalankan ulang ledger (unresolved hangus saat terjadi), bukan
+  // pengurangan saldo di akhir — koreksi 17 Sep 2026 atas temuan Astra §3.
+  return replayDuaCabang(sinyal, { saldoAwal: 40, cadanganGas: 2, pctSaldo: 25, minUsd: 6, maksPosisiChain: 1, ukuranTetap });
 }
 
 // ═══════════════════════════ jalan ═══════════════════════════
@@ -237,7 +239,7 @@ for (const kel of KELUARGA) {
   const nAkhirData = baru.trades.filter((t) => t.alasan === "akhir data").length;
   const netAkhirData = baru.trades.filter((t) => t.alasan === "akhir data").reduce((a, b) => a + b.net, 0);
   const port = kel.kode === "AP" || kel.kode === "RUG"
-    ? { pct25: portofolio(baru.siap, EXIT_BAKU, null), tetap8: portofolio(baru.siap, EXIT_BAKU, 8), pct25Stres: portofolio(baru.siap, EXIT_BAKU, null, true), tetap8Stres: portofolio(baru.siap, EXIT_BAKU, 8, true) }
+    ? { pct25: portofolio(baru.siap, EXIT_BAKU, null), tetap8: portofolio(baru.siap, EXIT_BAKU, 8) }
     : null;
   (hasil.keluarga as Record<string, unknown>)[kel.kode] = {
     nama: kel.nama, catatan: kel.catatan, nSinyal: kel.titik.length, tengah: kel.tengah,
@@ -246,7 +248,10 @@ for (const kel of KELUARGA) {
     kontrolJendelaSama: kSama, kontrolHorizonEntry: kEntry,
     sensitivitasTtl: sensTtl, sensitivitasGap: sensGap,
     akhirJendela: { n: nAkhirData, net: +netAkhirData.toFixed(1) },
-    portofolio: port && { pct25: ringkasPort(port.pct25), tetap8: ringkasPort(port.tetap8), pct25Stres: ringkasPort(port.pct25Stres), tetap8Stres: ringkasPort(port.tetap8Stres) },
+    portofolio: port && {
+      pct25: { pusat: ringkasPort(port.pct25.pusat), stres: ringkasPort(port.pct25.stres) },
+      tetap8: { pusat: ringkasPort(port.tetap8.pusat), stres: ringkasPort(port.tetap8.stres) },
+    },
   };
   console.log(`\n── ${kel.kode}: ${kel.nama} — ${kel.titik.length} sinyal (${((Date.now() - t0) / 1000).toFixed(1)} dtk)`);
   console.log(`   SEBELUM  n ${lama.ev.n}/${lama.ev.nSinyal} total ${f1(netLama)} tanpaTerbaik ${f1(lama.ev.tanpaTerbaik)} paruh ${f1(lama.ev.paruh1.tanpaTerbaik)}/${f1(lama.ev.paruh2.tanpaTerbaik)} | ${lama.ev.lolos ? "LOLOS" : lama.ev.kenapa}`);
@@ -258,23 +263,16 @@ for (const kel of KELUARGA) {
   console.log(`   KONTROL  jendela sama: rerata ${f1(kSama.rerataTotal)} (verif ${f1(kSama.rerataTerverifikasi)}, stres ${f1(kSama.rerataStres)}, unres ${kSama.rerataUnresolved.toFixed(1)}; median ${f1(kSama.medianTotal)}, 5–95 % ${f1(kSama.p5)}…${f1(kSama.p95)}), seed ≥ sinyal ${kSama.seedMenang}/${NSEED}, selisih pasangan ${f1(kSama.selisihPasangan)}`);
   console.log(`            horizon 6 j sejak entry: rerata ${f1(kEntry.rerataTotal)}, seed ≥ sinyal ${kEntry.seedMenang}/${NSEED}`);
   if (port) {
-    console.log(`   $40 25 % : ${ringkasPortofolio(port.pct25)}`);
-    console.log(`   $40 $8 tetap: ${ringkasPortofolio(port.tetap8)}`);
-    console.log(`   $40 25 % STRES (unresolved −100 %, dijalankan ulang): saldo akhir $${port.pct25Stres.saldoAkhir.toFixed(2)}, MDD ${port.pct25Stres.maxDrawdown.toFixed(2)} (${port.pct25Stres.maxDrawdownPct.toFixed(1)} %), terendah $${port.pct25Stres.ekuitasTerendah.toFixed(2)}, masuk ${port.pct25Stres.nMasuk}, lewat modal ${port.pct25Stres.nDilewatiModal}`);
-    console.log(`   $40 $8 STRES: saldo akhir $${port.tetap8Stres.saldoAkhir.toFixed(2)}, MDD ${port.tetap8Stres.maxDrawdown.toFixed(2)} (${port.tetap8Stres.maxDrawdownPct.toFixed(1)} %), masuk ${port.tetap8Stres.nMasuk}, lewat modal ${port.tetap8Stres.nDilewatiModal}`);
+    console.log(`   $40 25 %     PUSAT: ${ringkasPortofolio(port.pct25.pusat)}`);
+    console.log(`   $40 25 %     STRES: ${ringkasPortofolio(port.pct25.stres)}`);
+    console.log(`   $40 $8 tetap PUSAT: ${ringkasPortofolio(port.tetap8.pusat)}`);
+    console.log(`   $40 $8 tetap STRES: ${ringkasPortofolio(port.tetap8.stres)}`);
   }
 }
 console.log(`\nTabrakan kunci cache mesin lama (cacat 4): ${tabrakanCache} pembacaan memakai rentang cache yang tidak sama persis.`);
 (hasil as Record<string, unknown>).tabrakanCacheLama = tabrakanCache;
 
-function ringkasPort(h: HasilPortofolio) {
-  return {
-    saldoAwal: h.saldoAwal, saldoAkhir: +h.saldoAkhir.toFixed(2), realized: +h.realized.toFixed(2), ekuitasStres: +h.ekuitasStres.toFixed(2),
-    mdd: +h.maxDrawdown.toFixed(2), mddPct: +h.maxDrawdownPct.toFixed(1), terendah: +h.ekuitasTerendah.toFixed(2), puncak: +h.ekuitasPuncak.toFixed(2),
-    fee: +h.feeTotal.toFixed(2), nSinyal: h.nSinyal, nMasuk: h.nMasuk, lewatModal: h.nDilewatiModal, lewatSlot: h.nDilewatiSlot,
-    unresolved: h.nUnresolved, eksposur: +h.eksposurUnresolved.toFixed(2),
-  };
-}
+function ringkasPort(h: HasilPortofolio) { return jsonPortofolio(h); }
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(`${OUT}.json`, JSON.stringify(hasil, null, 2));

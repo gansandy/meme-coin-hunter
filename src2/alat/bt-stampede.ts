@@ -27,7 +27,7 @@ import {
   bukaDb, evaluasi, f1, simulasiLengkap, tetanggaDari,
   FEE_DEFAULT, TTL_MASUK_DETIK, type Evaluasi, type Exit, type Fee, type Snap, type Trade,
 } from "./lib-bt.js";
-import { replaySatuRekening, type SinyalPortofolio } from "./lib-portofolio.js";
+import { replayDuaCabang, jsonPortofolio, type SinyalPortofolio } from "./lib-portofolio.js";
 
 const argN = (k: string, d: number): number => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? Number(process.argv[i + 1]) : d; };
 const argS = (k: string, d: string): string => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? String(process.argv[i + 1]) : d; };
@@ -627,11 +627,11 @@ if (terbaik) {
     id: `${t.ca.slice(0, 8)}#${i}`, chain: t.chain, label: t.symbol ?? t.ca.slice(0, 6), waktu: jalur(t.tokenId)[t.i0]!.ts,
     jalankan: (modal: number): Trade => jalankanTitik([t], EXITS[0]!.x, modal, false, ambBalik, true)[0]!,
   })).sort((a, b) => a.waktu - b.waktu);
-  const p = replaySatuRekening(sinyal, { saldoAwal: 40, maksPosisiChain: 1 });
-  const ps = replaySatuRekening(sinyal, { saldoAwal: 40, maksPosisiChain: 1, stres: true });
-  cetak(`**${terbaik.nama} X1** — ${p.nSinyal} sinyal, ${p.nMasuk} masuk (${p.nDilewatiSlot} lewat slot, ${p.nDilewatiModal} lewat modal):`);
-  cetak(`$40 → **$${r2(p.ekuitasAkhir)}** (stres $${r2(ps.ekuitasAkhir)}), fee total $${r2(p.feeTotal)}, MDD ${r2(p.maxDrawdownPct)} %, unresolved ${p.nUnresolved}.`);
-  hasilJson.portofolio = { sel: terbaik.nama, nSinyal: p.nSinyal, nMasuk: p.nMasuk, ekuitasAkhir: r2(p.ekuitasAkhir), stres: r2(ps.ekuitasAkhir), fee: r2(p.feeTotal), mddPct: r2(p.maxDrawdownPct) };
+  const { pusat: p, stres: ps } = replayDuaCabang(sinyal, { saldoAwal: 40, maksPosisiChain: 1 });
+  cetak(`**${terbaik.nama} X1** — ${p.nSinyal} sinyal. DUA cabang replay penuh:`);
+  cetak(`- PUSAT: $40 → **$${r2(p.ekuitasAkhir)}**, ${p.nMasuk} masuk (${p.nDilewatiSlot} lewat slot, ${p.nDilewatiModal} lewat modal), fee $${r2(p.feeTotal)}, MDD ${r2(p.maxDrawdownPct)} %, unresolved ${p.nUnresolved}.`);
+  cetak(`- STRES: $40 → **$${r2(ps.ekuitasAkhir)}**, ${ps.nMasuk} masuk (${ps.nDilewatiSlot} lewat slot, ${ps.nDilewatiModal} lewat modal $${r2(ps.modalDilewati)}), fee $${r2(ps.feeTotal)}, MDD ${r2(ps.maxDrawdownPct)} %.`);
+  hasilJson.portofolio = { sel: terbaik.nama, pusat: jsonPortofolio(p), stres: jsonPortofolio(ps) };
 } else cetak(`Tidak ada sel ROT dengan posisi terisi.`);
 cetak();
 

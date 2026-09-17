@@ -1,5 +1,5 @@
 {
- "dibuat": "2026-09-17T12:11:19.681Z",
+ "dibuat": "2026-09-17T12:59:06.038Z",
  "chain": "solana",
  "awal": 1788294524880,
  "kini": 1789580546917,
@@ -3292,7 +3292,10 @@
    "modal": 8,
    "nKandidat": 98,
    "nToken": 98,
-   "portofolio": "saldo $40.00 → $7.17 (realized -32.83, stres $-55.69) | MDD -33.50 (-82.4 %) terendah $7.17 | fee $39.91 | masuk 40/89, lewat modal 4, lewat slot 45, unresolved 9 (eksposur $57.84)",
+   "portofolio": {
+    "pusat": "[pusat] saldo $40.00 → $7.17 (realized -32.83) | MDD -33.50 (-82.4 %) terendah $7.17 | fee $39.91 | masuk 40/89, lewat modal 4 ($24.00), lewat slot 45, unresolved 9 (eksposur $57.84)",
+    "stres": "[stres] saldo $40.00 → $7.11 (realized -32.89) | MDD -32.89 (-82.2 %) terendah $7.11 | fee $10.24 | masuk 11/89, lewat modal 78 ($468.00), lewat slot 0, unresolved 3 (eksposur $19.38)"
+   },
    "ev": {
     "n": 89,
     "menang": 0.06741573033707865,

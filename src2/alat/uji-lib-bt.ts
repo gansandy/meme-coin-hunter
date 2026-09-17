@@ -24,7 +24,7 @@ process.env.BT_DB = dbPath;
 const {
   simulasi, simulasiLengkap, indeksMasuk, pilihMasuk, loadJalur, evaluasi, GAP_MAKS_DETIK, TTL_MASUK_DETIK,
 } = await import("./lib-bt.js");
-const { replaySatuRekening } = await import("./lib-portofolio.js");
+const { replaySatuRekening, replayDuaCabang } = await import("./lib-portofolio.js");
 type Snap = { ts: number; p: number; liq: number | null; hold: number | null; mcap: number | null };
 type Exit = import("./lib-bt.js").Exit;
 type Trade = import("./lib-bt.js").Trade;
@@ -201,14 +201,14 @@ console.log("\n[9] ledger: eksposur unresolved & saldo skenario stres");
   }], { saldoAwal: 40, cadanganGas: 2, pctSaldo: 25, minUsd: 6 });
   harap(h.nUnresolved === 1, `1 posisi unresolved (${h.nUnresolved})`);
   harap(dekat(h.eksposurUnresolved, 11, 0.01), `eksposur $${h.eksposurUnresolved.toFixed(2)} (modal $10 × 1,1)`);
-  harap(h.ekuitasStres < h.saldoAkhir, `saldo stres (penyajian ulang) $${h.ekuitasStres.toFixed(2)} < saldo pusat $${h.saldoAkhir.toFixed(2)}`);
   // Mode stres DIJALANKAN ULANG: pelepasan sesudah gap dibatalkan → modal posisi itu benar-benar hilang.
-  const hs = replaySatuRekening([{
+  const d = replayDuaCabang([{
     id: "g", chain: "a", waktu: 0,
     jalankan: (modal: number) => simulasi(gap, 0, EXIT, modal, NOL, { rekamTanda: true }),
-  }], { saldoAwal: 40, cadanganGas: 2, pctSaldo: 25, minUsd: 6, stres: true });
-  harap(dekat(hs.saldoAkhir, 30, 1e-9), `stres dijalankan ulang: saldo akhir $${hs.saldoAkhir.toFixed(2)} (modal $10 hangus penuh)`);
-  harap(dekat(hs.ekuitasStres, hs.saldoAkhir, 1e-9), "pada mode stres, ekuitasStres = saldo akhir (bukan penyajian ulang)");
+  }], { saldoAwal: 40, cadanganGas: 2, pctSaldo: 25, minUsd: 6 });
+  harap(d.pusat.cabang === "pusat" && d.stres.cabang === "stres", "replayDuaCabang menandai tiap cabang");
+  harap(dekat(d.stres.saldoAkhir, 30, 1e-9), `stres dijalankan ulang: saldo akhir $${d.stres.saldoAkhir.toFixed(2)} (modal $10 hangus penuh)`);
+  harap(d.stres.saldoAkhir < d.pusat.saldoAkhir, `stres $${d.stres.saldoAkhir.toFixed(2)} < pusat $${d.pusat.saldoAkhir.toFixed(2)}`);
 }
 
 try { fs.rmSync(dirTemp, { recursive: true, force: true }); } catch { /* Windows: better-sqlite3 masih memegang berkas */ }

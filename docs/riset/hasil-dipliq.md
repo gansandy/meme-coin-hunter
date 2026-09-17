@@ -166,12 +166,24 @@ Gerbang `evaluasi` & kontrol acak tetap dijalankan supaya angka besar di sini ti
 
 ## 5. Replay SATU rekening $40 (`lib-portofolio.ts`, 1 posisi/chain, cadangan gas $2)
 
-- **solana DIP-40 semua tier** (E3 TP30/50+volKering SL35 ts360): saldo $40.00 → $30.81 (realized -9.19, stres $-97.60) | MDD -28.90 (-52.0 %) terendah $26.63 | fee $60.54 | masuk 75/430, lewat modal 0, lewat slot 355, unresolved 13 (eksposur $122.61)
-- **solana DIP-40 150-500k** (E3 TP30/50+volKering SL35 ts60): saldo $40.00 → $59.22 (realized +19.22, stres $50.91) | MDD -12.14 (-18.6 %) terendah $37.96 | fee $14.59 | masuk 23/117, lewat modal 0, lewat slot 94, unresolved 1 (eksposur $8.56)
-- **solana ALERT 150-500k (tanpa DIP)** (E3 TP30/50+volKering SL35 ts360): saldo $40.00 → $12.95 (realized -27.05, stres $-115.05) | MDD -30.61 (-76.1 %) terendah $9.63 | fee $30.65 | masuk 56/253, lewat modal 0, lewat slot 197, unresolved 20 (eksposur $128.50)
-- **solana DIP-50 50-150k** (E2 TP50/50+tr30 SL35 ts360): saldo $40.00 → $54.80 (realized +14.80, stres $0.80) | MDD -27.63 (-39.2 %) terendah $30.39 | fee $20.73 | masuk 27/134, lewat modal 0, lewat slot 107, unresolved 5 (eksposur $44.20)
-- **solana DIP-60 50-150k** (E2 TP50/50+tr30 SL35 ts360): saldo $40.00 → $88.87 (realized +48.87, stres $62.55) | MDD -27.38 (-26.6 %) terendah $32.44 | fee $14.75 | masuk 19/95, lewat modal 0, lewat slot 76, unresolved 3 (eksposur $28.57)
-- **solana DIP-50 semua tier** (E2 TP50/50+tr30 SL35 ts360): saldo $40.00 → $29.73 (realized -10.27, stres $-47.25) | MDD -42.72 (-62.0 %) terendah $26.21 | fee $43.23 | masuk 52/306, lewat modal 0, lewat slot 254, unresolved 8 (eksposur $68.61)
+- **solana DIP-40 semua tier** (E3 TP30/50+volKering SL35 ts360)
+  - PUSAT: [pusat] saldo $40.00 → $30.81 (realized -9.19) | MDD -28.90 (-52.0 %) terendah $26.63 | fee $60.54 | masuk 75/430, lewat modal 0 ($0.00), lewat slot 355, unresolved 13 (eksposur $122.61)
+  - STRES: [stres] saldo $40.00 → $7.57 (realized -32.43) | MDD -34.12 (-81.9 %) terendah $7.57 | fee $15.78 | masuk 23/430, lewat modal 360 ($2160.00), lewat slot 47, unresolved 5 (eksposur $28.81)
+- **solana DIP-40 150-500k** (E3 TP30/50+volKering SL35 ts60)
+  - PUSAT: [pusat] saldo $40.00 → $59.22 (realized +19.22) | MDD -12.14 (-18.6 %) terendah $37.96 | fee $14.59 | masuk 23/117, lewat modal 0 ($0.00), lewat slot 94, unresolved 1 (eksposur $8.56)
+  - STRES: [stres] saldo $40.00 → $45.95 (realized +5.95) | MDD -15.73 (-31.0 %) terendah $30.92 | fee $14.03 | masuk 23/117, lewat modal 0 ($0.00), lewat slot 94, unresolved 1 (eksposur $8.56)
+- **solana ALERT 150-500k (tanpa DIP)** (E3 TP30/50+volKering SL35 ts360)
+  - PUSAT: [pusat] saldo $40.00 → $12.95 (realized -27.05) | MDD -30.61 (-76.1 %) terendah $9.63 | fee $30.65 | masuk 56/253, lewat modal 0 ($0.00), lewat slot 197, unresolved 20 (eksposur $128.50)
+  - STRES: [stres] saldo $40.00 → $6.94 (realized -33.06) | MDD -33.30 (-82.7 %) terendah $6.94 | fee $5.93 | masuk 11/253, lewat modal 210 ($1260.00), lewat slot 32, unresolved 4 (eksposur $24.33)
+- **solana DIP-50 50-150k** (E2 TP50/50+tr30 SL35 ts360)
+  - PUSAT: [pusat] saldo $40.00 → $54.80 (realized +14.80) | MDD -27.63 (-39.2 %) terendah $30.39 | fee $20.73 | masuk 27/134, lewat modal 0 ($0.00), lewat slot 107, unresolved 5 (eksposur $44.20)
+  - STRES: [stres] saldo $40.00 → $7.44 (realized -32.56) | MDD -38.20 (-83.7 %) terendah $7.44 | fee $17.04 | masuk 26/134, lewat modal 1 ($6.00), lewat slot 107, unresolved 5 (eksposur $27.04)
+- **solana DIP-60 50-150k** (E2 TP50/50+tr30 SL35 ts360)
+  - PUSAT: [pusat] saldo $40.00 → $88.87 (realized +48.87) | MDD -27.38 (-26.6 %) terendah $32.44 | fee $14.75 | masuk 19/95, lewat modal 0 ($0.00), lewat slot 76, unresolved 3 (eksposur $28.57)
+  - STRES: [stres] saldo $40.00 → $42.93 (realized +2.93) | MDD -24.89 (-48.5 %) terendah $17.63 | fee $13.32 | masuk 19/95, lewat modal 0 ($0.00), lewat slot 76, unresolved 3 (eksposur $22.17)
+- **solana DIP-50 semua tier** (E2 TP50/50+tr30 SL35 ts360)
+  - PUSAT: [pusat] saldo $40.00 → $29.73 (realized -10.27) | MDD -42.72 (-62.0 %) terendah $26.21 | fee $43.23 | masuk 52/306, lewat modal 0 ($0.00), lewat slot 254, unresolved 8 (eksposur $68.61)
+  - STRES: [stres] saldo $40.00 → $6.37 (realized -33.63) | MDD -35.40 (-84.7 %) terendah $6.37 | fee $8.70 | masuk 13/306, lewat modal 263 ($1578.00), lewat slot 30, unresolved 4 (eksposur $26.53)
 
 ## 5b. Konsentrasi per token — sel yang lolos `evaluasi` skenario pusat
 
@@ -225,7 +237,7 @@ Saringan pra-registrasi §5, berurutan:
    tier tanpa DIP (+369.7, stres -1798.1).
 4. **Yang membunuhnya: konsentrasi.** 62.2 % untungnya dari SATU token (PAID); tanpa token itu +230.8 atas 117 posisi, dan hanya 14 token yang benar-benar terisi (10 untung / 4 rugi).
 5. Kelayakan: **12.13 sinyal/hari**, tetapi dengan 1 posisi/chain replay satu rekening hanya mengambil
-   23/117 (94 lewat slot): $40 → $59.22 (stres $50.91), MDD -18.6 %.
+   undefined/undefined (undefined lewat slot): $40 → $undefined (stres $[object Object]), MDD undefined %.
 6. **Lever biaya per tier NYATA dan besar di Solana** (§4b): biaya sesungguhnya **$1,44/posisi** (biaya per tier)
    vs **$3,44/posisi** (`FEE_DEFAULT`) pada DIP-40 — **$2,00/posisi ≈ 5,3 % dari modal $38**, +$917,7 atas 430 posisi.
    Di tier $150–500k biayanya turun sampai **$0,90/posisi**. Jadi premis biaya `kurva-quote` **terkonfirmasi**.

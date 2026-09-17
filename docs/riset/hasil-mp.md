@@ -73,7 +73,8 @@ MP mengalahkan **21/200** seed acak (persentil 11).
 
 ## 5. Replay satu rekening $40 (lib-portofolio)
 
-- saldo $40.00 → $6.60 (realized -33.40, stres $6.60) | MDD -43.62 (-86.9 %) terendah $6.60 | fee $25.91 | masuk 27/59, lewat modal 32, lewat slot 0, unresolved 0 (eksposur $0.00)
+- PUSAT: [pusat] saldo $40.00 → $6.60 (realized -33.40) | MDD -43.62 (-86.9 %) terendah $6.60 | fee $25.91 | masuk 27/59, lewat modal 32 ($192.00), lewat slot 0, unresolved 0 (eksposur $0.00)
+- STRES: [stres] saldo $40.00 → $6.60 (realized -33.40) | MDD -43.62 (-86.9 %) terendah $6.60 | fee $25.91 | masuk 27/59, lewat modal 32 ($192.00), lewat slot 0, unresolved 0 (eksposur $0.00)
 
 ## 6. Vonis: **TIDAK LOLOS**
 

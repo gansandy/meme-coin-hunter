@@ -148,8 +148,9 @@ sinyal. Kecil = momen kawanan berarti; besar = momen kawanan tidak berarti.
 
 ## 6. Replay satu rekening $40 (sel ROT dengan tanpa-terbaik tertinggi)
 
-**solana ROT-10 (rotasi ≥5) X1** — 4 sinyal, 3 masuk (1 lewat slot, 0 lewat modal):
-$40 → **$42.73** (stres $32.64), fee total $2.74, MDD -8.05 %, unresolved 1.
+**solana ROT-10 (rotasi ≥5) X1** — 4 sinyal. DUA cabang replay penuh:
+- PUSAT: $40 → **$42.73**, 3 masuk (1 lewat slot, 0 lewat modal), fee $2.74, MDD -8.05 %, unresolved 1.
+- STRES: $40 → **$32.64**, 3 masuk (1 lewat slot, 0 lewat modal $0), fee $2.62, MDD -27.23 %.
 
 ## 7. Penilaian jujur klaim promosi STAMPEDE
 

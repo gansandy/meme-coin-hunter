@@ -34,7 +34,7 @@ import {
   bukaDb, evaluasi, f1, FEE_DEFAULT, GRID_EXIT, namaExit, pilihMasuk, simulasi, simulasiLengkap, ujiKeluarga,
   type Evaluasi, type Exit, type Fee, type Snap, type TitikMasuk, type Trade,
 } from "./lib-bt.js";
-import { replaySatuRekening, ringkasPortofolio, type SinyalPortofolio } from "./lib-portofolio.js";
+import { replayDuaCabang, ringkasPortofolio, type SinyalPortofolio } from "./lib-portofolio.js";
 
 const argN = (k: string, d: number): number => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? Number(process.argv[i + 1]) : d; };
 const argS = (k: string, d: string): string => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? String(process.argv[i + 1]) : d; };
@@ -370,7 +370,7 @@ console.log(`cek mesin simSW vs lib-bt.simulasi: ${cekCocok}/${cekMesin.length} 
 
 // ═══════════════════════════ menjalankan satu varian ═══════════════════════════
 const FEE_CHAIN = FEE_DEFAULT[CHAIN] ?? FEE_DEFAULT.solana!;
-interface HasilVarian { nama: string; nKandidat: number; nToken: number; modal: number; ev: Evaluasi; portofolio?: string }
+interface HasilVarian { nama: string; nKandidat: number; nToken: number; modal: number; ev: Evaluasi; portofolio?: { pusat: string; stres: string } }
 
 /** Peta 4 "exit tetangga" lib-bt ke perturbasi exit SW (didokumentasikan di RANCANGAN-SW.md §7). */
 const X_BASIS: Exit = { sl: 35, tp1: 100, porsi: 0.5, trail: 45, ts: 240 };
@@ -400,13 +400,14 @@ function jalankanVarian(nama: string, kand: Kandidat[], modal: number, p: ParamS
   const waktu = trades.map((t) => t.pada).sort((a, b) => a - b);
   const tengah = waktu.length ? waktu[Math.floor(waktu.length / 2)]! : (AWAL + KINI) / 2;
   const ev = evaluasi(trades, jalankan, X_BASIS, tengah, MIN_N, konteks);
-  let port: string | undefined;
+  let port: { pusat: string; stres: string } | undefined;
   if (opsiPort) {
     const sinyal: SinyalPortofolio[] = siap.map((s) => ({
       id: `${s.k.symbol}#${s.k.tokenId}`, chain: CHAIN, label: s.k.mode, waktu: s.j.snap[s.i0]!.ts,
       jalankan: (m: number) => simSW(s.j.snap, s.i0, exitSWdari(s.k, s.j.snap[s.i0]!.p * (1 + FEE_CHAIN.slip), p, X_BASIS), m, FEE_CHAIN, true, true),
     }));
-    port = ringkasPortofolio(replaySatuRekening(sinyal, { saldoAwal: 40 }));
+    const d = replayDuaCabang(sinyal, { saldoAwal: 40 });
+    port = { pusat: ringkasPortofolio(d.pusat), stres: ringkasPortofolio(d.stres) };
   }
   return { nama, nKandidat: kand.length, nToken: new Set(kand.map((k) => k.tokenId)).size, modal, ev, portofolio: port };
 }
@@ -416,7 +417,10 @@ const cetak = (h: HasilVarian): void => {
   const e = h.ev;
   console.log(`${e.lolos ? "✅" : "—"} ${h.nama.padEnd(34)} $${String(h.modal).padStart(2)} | n ${e.n}/${e.nSinyal} (${h.nToken} tok) menang ${(e.menang * 100).toFixed(0)}% total ${f1(e.total)} tanpaTerbaik ${f1(e.tanpaTerbaik)} paruh ${f1(e.paruh1.tanpaTerbaik)}/${f1(e.paruh2.tanpaTerbaik)} tetangga [${e.tetangga.map(f1).join(" ")}] hari ${e.hariTerbesarPct.toFixed(0)}% DD ${f1(e.dd)} | unres ${e.nUnresolved} (eksp ${e.eksposurUnresolved.toFixed(1)}, stres ${f1(e.totalStres)}) | ${e.kenapa}`);
   console.log(`     alasan keluar: ${JSON.stringify(e.alasan)}`);
-  if (h.portofolio) console.log(`     portofolio $40: ${h.portofolio}`);
+  if (h.portofolio) {
+    console.log(`     portofolio $40 PUSAT: ${h.portofolio.pusat}`);
+    console.log(`     portofolio $40 STRES: ${h.portofolio.stres}`);
+  }
 };
 
 // ── 1. SW setia PDF ──

@@ -14,6 +14,11 @@
 //     bukan dari penjumlahan net trade berurutan seperti `evaluasi().dd`;
 //   • posisi `unresolved` (gap data) dilaporkan terpisah: eksposur, dan saldo akhir skenario stres (sisa −100 %).
 //
+// KOREKSI 17 Sep 2026 (temuan Astra §3): field `ekuitasStres` DIHAPUS. Nilainya dulu hanya pengurangan di akhir
+// ketika `stres` tidak aktif — modal yang hangus tidak pernah mengecilkan posisi berikutnya, sehingga jumlah entry
+// tetap sama dan angka stres terlalu optimistis. Pemakai WAJIB lewat `replayDuaCabang()` yang menjalankan DUA
+// replay penuh ({pusat, stres}); tiap cabang punya saldo, MDD kurva, fee, eksposur, dan jumlah entry sendiri.
+//
 // Varian pembanding diagnostik: `ukuranTetap: 8` → satu posisi $8, tanpa averaging.
 import type { Trade } from "./lib-bt.js";
 
@@ -47,13 +52,20 @@ export interface BarisPortofolio {
 }
 
 export interface HasilPortofolio {
-  saldoAwal: number; saldoAkhir: number; realized: number; ekuitasAkhir: number; ekuitasStres: number;
+  /** Cabang mana yang dijalankan: `pusat` (unresolved dipercaya) atau `stres` (unresolved −100 %, DIJALANKAN ULANG). */
+  cabang: "pusat" | "stres";
+  saldoAwal: number; saldoAkhir: number; realized: number; ekuitasAkhir: number;
   feeTotal: number; maxDrawdown: number; maxDrawdownPct: number; ekuitasPuncak: number; ekuitasTerendah: number;
   nSinyal: number; nMasuk: number; nDilewatiModal: number; nDilewatiSlot: number;
+  /** Nominal $ yang TIDAK jadi ditempatkan karena kas kurang (skipped_capital) — 0 di cabang pusat bila modal selalu cukup. */
+  modalDilewati: number;
   nUnresolved: number; eksposurUnresolved: number;
   kurva: Array<{ ts: number; ekuitas: number }>;
   baris: BarisPortofolio[];
 }
+
+/** Dua cabang replay PENUH atas sinyal yang sama: skenario pusat dan skenario stres. */
+export interface DuaCabangPortofolio { pusat: HasilPortofolio; stres: HasilPortofolio; }
 
 /** Jalankan ledger ekuitas satu rekening atas `sinyal` (urutan waktu masuk aktual). */
 export function replaySatuRekening(sinyal: SinyalPortofolio[], opsi: OpsiPortofolio = {}): HasilPortofolio {
@@ -121,11 +133,10 @@ export function replaySatuRekening(sinyal: SinyalPortofolio[], opsi: OpsiPortofo
   const masuk = baris.filter((b) => b.status === "masuk");
   const unres = masuk.filter((b) => b.unresolved);
   return {
+    cabang: opsi.stres ? "stres" : "pusat",
     saldoAwal, saldoAkhir: kas, realized: kas - saldoAwal, ekuitasAkhir: kas,
-    // Bila `stres` sudah aktif, saldo akhir SUDAH skenario stres; bila tidak, ini penyajian ulang di atas kertas
-    // (bukan simulasi ulang: ukuran posisi berikutnya tidak ikut mengecil) — pakai opsi `stres: true` untuk yang benar.
-    ekuitasStres: opsi.stres ? kas : kas - unres.reduce((a, b) => a + (b.net - b.netStres), 0),
     feeTotal: masuk.reduce((a, b) => a + b.biaya, 0),
+    modalDilewati: baris.filter((b) => b.status === "skipped_capital").reduce((a, b) => a + b.modal, 0),
     maxDrawdown: dd, maxDrawdownPct: puncak > 0 ? (dd / puncak) * 100 : 0, ekuitasPuncak: puncak, ekuitasTerendah: terendah,
     nSinyal: baris.length, nMasuk: masuk.length,
     nDilewatiModal: baris.filter((b) => b.status === "skipped_capital").length,
@@ -135,5 +146,31 @@ export function replaySatuRekening(sinyal: SinyalPortofolio[], opsi: OpsiPortofo
   };
 }
 
+/** Jalankan DUA replay penuh atas sinyal yang sama. Cabang `stres` bukan pengurangan di akhir: posisi `unresolved`
+ *  dianggap hilang PADA SAAT terjadi, sehingga kas — dan karena itu ukuran serta jumlah entry berikutnya — ikut mengecil. */
+export function replayDuaCabang(sinyal: SinyalPortofolio[], opsi: OpsiPortofolio = {}): DuaCabangPortofolio {
+  return {
+    pusat: replaySatuRekening(sinyal, { ...opsi, stres: false }),
+    stres: replaySatuRekening(sinyal, { ...opsi, stres: true }),
+  };
+}
+
 export const ringkasPortofolio = (h: HasilPortofolio): string =>
-  `saldo $${h.saldoAwal.toFixed(2)} → $${h.saldoAkhir.toFixed(2)} (realized ${h.realized >= 0 ? "+" : ""}${h.realized.toFixed(2)}, stres $${h.ekuitasStres.toFixed(2)}) | MDD ${h.maxDrawdown.toFixed(2)} (${h.maxDrawdownPct.toFixed(1)} %) terendah $${h.ekuitasTerendah.toFixed(2)} | fee $${h.feeTotal.toFixed(2)} | masuk ${h.nMasuk}/${h.nSinyal}, lewat modal ${h.nDilewatiModal}, lewat slot ${h.nDilewatiSlot}, unresolved ${h.nUnresolved} (eksposur $${h.eksposurUnresolved.toFixed(2)})`;
+  `[${h.cabang}] saldo $${h.saldoAwal.toFixed(2)} → $${h.saldoAkhir.toFixed(2)} (realized ${h.realized >= 0 ? "+" : ""}${h.realized.toFixed(2)}) | MDD ${h.maxDrawdown.toFixed(2)} (${h.maxDrawdownPct.toFixed(1)} %) terendah $${h.ekuitasTerendah.toFixed(2)} | fee $${h.feeTotal.toFixed(2)} | masuk ${h.nMasuk}/${h.nSinyal}, lewat modal ${h.nDilewatiModal} ($${h.modalDilewati.toFixed(2)}), lewat slot ${h.nDilewatiSlot}, unresolved ${h.nUnresolved} (eksposur $${h.eksposurUnresolved.toFixed(2)})`;
+
+/** Dua baris: cabang pusat dan cabang stres, masing-masing hasil replay penuh. */
+export const ringkasDuaCabang = (d: DuaCabangPortofolio, indent = ""): string =>
+  `${indent}PUSAT: ${ringkasPortofolio(d.pusat)}\n${indent}STRES: ${ringkasPortofolio(d.stres)}`;
+
+/** Bentuk ringkas untuk JSON — dipakai sama oleh semua skrip bt-*. */
+export const jsonPortofolio = (h: HasilPortofolio): Record<string, unknown> => ({
+  cabang: h.cabang, saldoAwal: h.saldoAwal, saldoAkhir: +h.saldoAkhir.toFixed(2), realized: +h.realized.toFixed(2),
+  ekuitasAkhir: +h.ekuitasAkhir.toFixed(2), fee: +h.feeTotal.toFixed(2),
+  mdd: +h.maxDrawdown.toFixed(2), mddPct: +h.maxDrawdownPct.toFixed(1),
+  puncak: +h.ekuitasPuncak.toFixed(2), terendah: +h.ekuitasTerendah.toFixed(2),
+  nSinyal: h.nSinyal, nMasuk: h.nMasuk, lewatModal: h.nDilewatiModal, modalDilewati: +h.modalDilewati.toFixed(2),
+  lewatSlot: h.nDilewatiSlot, unresolved: h.nUnresolved, eksposur: +h.eksposurUnresolved.toFixed(2),
+});
+
+export const jsonDuaCabang = (d: DuaCabangPortofolio): Record<string, unknown> =>
+  ({ pusat: jsonPortofolio(d.pusat), stres: jsonPortofolio(d.stres) });

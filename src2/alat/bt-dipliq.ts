@@ -26,7 +26,7 @@ import {
   bukaDb, evaluasi, pilihMasuk, simulasiLengkap, f1,
   FEE_DEFAULT, GAP_MAKS_DETIK, type Evaluasi, type Exit, type Fee, type Snap, type Trade,
 } from "./lib-bt.js";
-import { replaySatuRekening, ringkasPortofolio, type SinyalPortofolio } from "./lib-portofolio.js";
+import { replayDuaCabang, ringkasPortofolio, jsonPortofolio, type SinyalPortofolio } from "./lib-portofolio.js";
 
 const argN = (k: string, d: number): number => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? Number(process.argv[i + 1]) : d; };
 const argS = (k: string, d: string): string => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? String(process.argv[i + 1]) : d; };
@@ -521,9 +521,12 @@ for (const h of kandidat) {
         : simulasiLengkap(k.s, k.i0, konf.x, modal, fee, { rekamTanda: true, iAkhir: k.iAkhir });
     },
   }));
-  const p = replaySatuRekening(sinyal, {});
-  cetak(`- **${h.nama}** (${h.exit}): ${ringkasPortofolio(p)}`);
-  portoJson.push({ sel: h.nama, exit: h.exit, saldoAkhir: r2(p.saldoAkhir), stres: r2(p.ekuitasStres), mddPct: r1(p.maxDrawdownPct), nMasuk: p.nMasuk, nSinyal: p.nSinyal, lewatSlot: p.nDilewatiSlot, lewatModal: p.nDilewatiModal, fee: r2(p.feeTotal) });
+  // DUA cabang replay penuh (koreksi 17 Sep: cabang stres dijalankan ulang, bukan pengurangan di akhir)
+  const d = replayDuaCabang(sinyal, {});
+  cetak(`- **${h.nama}** (${h.exit})`);
+  cetak(`  - PUSAT: ${ringkasPortofolio(d.pusat)}`);
+  cetak(`  - STRES: ${ringkasPortofolio(d.stres)}`);
+  portoJson.push({ sel: h.nama, exit: h.exit, pusat: jsonPortofolio(d.pusat), stres: jsonPortofolio(d.stres) });
 }
 cetak();
 hasilJson.portofolio = portoJson;

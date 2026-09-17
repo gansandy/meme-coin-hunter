@@ -1,5 +1,5 @@
 {
- "pada": 1789638913634,
+ "pada": 1789650092768,
  "rancangan": "docs/riset/RANCANGAN-STAMPEDE.md",
  "jedaDetik": 45,
  "nSeed": 200,
@@ -1544,12 +1544,44 @@
  "lolosPenuh": [],
  "portofolio": {
   "sel": "solana ROT-10 (rotasi ≥5)",
-  "nSinyal": 4,
-  "nMasuk": 3,
-  "ekuitasAkhir": 42.73,
-  "stres": 32.64,
-  "fee": 2.74,
-  "mddPct": -8.05
+  "pusat": {
+   "cabang": "pusat",
+   "saldoAwal": 40,
+   "saldoAkhir": 42.73,
+   "realized": 2.73,
+   "ekuitasAkhir": 42.73,
+   "fee": 2.74,
+   "mdd": -3.61,
+   "mddPct": -8.1,
+   "puncak": 44.85,
+   "terendah": 38.8,
+   "nSinyal": 4,
+   "nMasuk": 3,
+   "lewatModal": 0,
+   "modalDilewati": 0,
+   "lewatSlot": 1,
+   "unresolved": 1,
+   "eksposur": 10.67
+  },
+  "stres": {
+   "cabang": "stres",
+   "saldoAwal": 40,
+   "saldoAkhir": 32.64,
+   "realized": -7.36,
+   "ekuitasAkhir": 32.64,
+   "fee": 2.62,
+   "mdd": -12.21,
+   "mddPct": -27.2,
+   "puncak": 44.85,
+   "terendah": 32.64,
+   "nSinyal": 4,
+   "nMasuk": 3,
+   "lewatModal": 0,
+   "modalDilewati": 0,
+   "lewatSlot": 1,
+   "unresolved": 1,
+   "eksposur": 10.67
+  }
  },
  "kelayakanKolektor": {
   "chainId": "0x1237",

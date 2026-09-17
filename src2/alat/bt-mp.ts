@@ -19,7 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { bukaDb, evaluasi, f1, FEE_DEFAULT, type Evaluasi, type Exit, type Fee, type Trade } from "./lib-bt.js";
-import { replaySatuRekening, ringkasPortofolio, type SinyalPortofolio } from "./lib-portofolio.js";
+import { replayDuaCabang, ringkasPortofolio, jsonDuaCabang, type SinyalPortofolio } from "./lib-portofolio.js";
 import { deteksiSupport, zonaAktif, type BarHarga, type TxTapeSup, type ZonaSupport } from "../keputusan/support.js";
 
 const argN = (k: string, d: number): number => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? Number(process.argv[i + 1]) : d; };
@@ -575,9 +575,11 @@ if (siapUtama.length > 0) {
     waktu: k.s[k.i0]!.ts,
     jalankan: (modal: number) => simulasiMp(k.s, k.vol, k.i0, EXIT_MP, modal, FEE_DEFAULT[k.sin.chain] ?? FEE_DEFAULT.solana!, { pakaiVolHolder: true, zonaLo: k.sin.zonaLo, rekamTanda: true }),
   }));
-  const port = replaySatuRekening(sinyalPort, {});
-  cetak(`- ${ringkasPortofolio(port)}`);
-  hasilJson.portofolio = { saldoAkhir: port.saldoAkhir, realized: port.realized, ekuitasStres: port.ekuitasStres, mdd: port.maxDrawdown, mddPct: port.maxDrawdownPct, nMasuk: port.nMasuk, nSinyal: port.nSinyal, fee: port.feeTotal };
+  // DUA cabang replay penuh (koreksi 17 Sep: cabang stres dijalankan ulang, bukan pengurangan di akhir)
+  const port = replayDuaCabang(sinyalPort, {});
+  cetak(`- PUSAT: ${ringkasPortofolio(port.pusat)}`);
+  cetak(`- STRES: ${ringkasPortofolio(port.stres)}`);
+  hasilJson.portofolio = jsonDuaCabang(port);
 } else {
   cetak(`Tidak ada posisi → replay tidak dijalankan.`);
 }
