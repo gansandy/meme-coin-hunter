@@ -4,13 +4,18 @@
 Tambahan: *"tidak selalu berminggu-minggu seperti ARGUS; di proyek harian pun ada — beda mcap beda proyek;
 banyak yang lain seperti Jewawut."*
 
-Ini hasil jalan pertama. Isinya bukan daftar orang hebat: isinya daftar **siapa yang punya akun X yang bisa kita
-baca**, dan **seberapa jauh kita sudah bisa menilai call-nya**. Jawaban jujur hari ini:
-**0 handle berstatus valid, karena belum ada satu pun yang mencapai 5 call terverifikasi — itu kekurangan DATA
-kita, bukan vonis atas orang-orangnya.**
+Ini bukan daftar orang hebat: isinya daftar **siapa yang punya akun X yang bisa kita baca**, dan **seberapa
+jauh kita sudah bisa menilai call-nya**.
+
+* **17 Sep (§1–§7):** 0 handle valid — dari 67 posting ber-token hanya 8 cocok dengan tabel `tokens` dan 6 punya
+  jalur harga, jadi tidak ada satu pun yang mencapai ambang 5 call. Itu kekurangan DATA, bukan vonis atas
+  orang-orangnya.
+* **18 Sep (§8):** celah itu ditutup (resolusi sebutan + isi-mundur harga). **Call terverifikasi 6 → 30, dan
+  @lordjewawut menjadi handle `valid` pertama** dengan 18 call, 0 % rug, 3/3 zona tersentuh.
 
 * Tabel `kol_roster` (migrasi `076_kol_roster.sql`) · Modul `src2/belajar/kolRoster.ts` · Perintah `/kol`
-* Uji sintetis: `npx tsx src2/alat/uji-kol-roster.ts` — 73 pemeriksaan
+* Uji sintetis: `npx tsx src2/alat/uji-kol-roster.ts` — 89 pemeriksaan · `npx tsx src2/alat/uji-kol-call.ts` — 70 pemeriksaan
+* Resolusi sebutan & isi-mundur harga (18 Sep): `src2/belajar/hargaBackfill.ts`, migrasi `077_harga_backfill.sql`, alat `src2/alat/resolusi-sebutan-kol.ts` → §8
 * Parser call dipinjam dari `src2/belajar/kolCall.ts` (pelaksana lain) — **tidak ada parser kedua** di repo.
   Kartu 📣 tetap milik `kolCall`; roster hanya menyediakan `handleValid()` dan `labelJenisMain()`.
 
@@ -298,7 +303,123 @@ copyfomo tertinggi → handle yang sudah terbukti terbaca di X. `rodotfun` dan `
 
 ---
 
-## 8. Yang berikutnya menentukan
+## 8. Setelah resolusi sebutan + backfill harga (18 Sep 2026)
+
+Penyempit yang ditemukan 17 Sep — **cakupan `tokens`, bukan Nitter** — ditutup malam ini. Tiga hal dibangun:
+resolusi sebutan (`kolCall.resolusiSebutan`), arsip harga isi-mundur (`harga_backfill`, migrasi 077), dan
+tabel jawaban resolusi (`kol_sebut_resolusi`, migrasi 077). Angkanya dihitung ulang **di laptop** dari ekspor
+baca-saja DB produksi (server 1 core, bot tidak disentuh): `npx tsx src2/alat/resolusi-sebutan-kol.ts`.
+Data mentah: `docs/riset/hasil-resolusi-sebutan.json`.
+
+### 8.1 Sebelum → sesudah
+
+| ukuran | 17 Sep (sebelum) | 18 Sep (sesudah) |
+|---|---:|---:|
+| posting 14 hari terbaca | 326 | 324 (ekspor 18 Sep) |
+| posting memuat ticker/CA | 67 | 63 posting → **66 sebutan** (satu posting bisa >1 ticker) |
+| sebutan terpetakan ke satu token | **8** | **48** (73 %) |
+| **call terverifikasi (ada harga acuan)** | **6** | **30** |
+| di antaranya memakai `harga_backfill` | 0 | **23** |
+| handle dengan ≥1 call terverifikasi | 3 | **13** |
+| handle mencapai ≥5 call | **0** | **1** |
+| handle berstatus `valid` | **0** | **1** |
+
+Jalur resolusi 66 sebutan: 47 dari tabel `tokens` sendiri, 16 dari CA yang ditulis langsung di posting,
+2 dari pencarian DexScreener, 1 gagal. Chain hasil: robinhood 35, solana 7, arc 4, base 1, bsc 1.
+Hanya **2 token baru** yang benar-benar perlu ditulis ke `tokens` — artinya sebagian besar token itu SUDAH ada
+di semesta kita 17 Sep; yang hilang adalah **keputusan token mana yang dimaksud** dan **jalur harganya**.
+
+Angka ambigu/terpetakan bisa bergeser ±1 antar jalan: ambang ambigu memakai likuiditas DexScreener saat itu,
+dan beberapa ticker duduk persis di batas 30 %. Yang tidak bergeser: 30 call terverifikasi dan satu handle valid
+(tiga jalan berturut-turut).
+
+### 8.2 Apa yang sebenarnya rusak 17 Sep
+
+Dua sebab, dan keduanya bukan "token tidak dikenal":
+
+1. **Ticker kembar dibuang diam-diam.** `cariToken` lama hanya menerima ticker yang cocok **persis satu** token
+   aktif. `$PONS`, `$OPTIMUS`, `$ARGUS` punya kembaran di chain lain, jadi semuanya jatuh ke "ambigu" walaupun
+   zona mcap dan chain di posting sudah cukup untuk memutuskan. Sekarang keputusan itu diambil sekali (dengan
+   jaringan, menimbang chain + zona + likuiditas) lalu **disimpan** di `kol_sebut_resolusi`, dan penilaian yang
+   sinkron tinggal membacanya. Baris ber-`ambigu = 1` tetap TIDAK dipakai — 17 sebutan masih di sana.
+2. **Token dikenal, tetapi tidak pernah dipotret pada jam call-nya.** Ini yang ditutup `harga_backfill`:
+   **3.938 baris candle jam untuk 19 dari 22 token**, dari GeckoTerminal (245 baris, 5 token) dan GMGN kline
+   (3.693 baris, 14 token — satu-satunya sumber candle historis untuk chain **robinhood**). Biaya: **51
+   permintaan** (anggaran 300). Backfill TIDAK pernah ditulis ke `token_snapshots`; tiap hasil yang memakainya
+   berlabel "dari backfill" dan dihitung di kolom baru `kol_roster.n_call_backfill`.
+
+Dua jebakan yang sempat menipu dan sudah diperbaiki (tercatat di komentar kode supaya tidak terulang):
+GMGN menolak `client_id`/`timestamp` yang dipakai ulang atau kedaluwarsa (401 `AUTH_CLIENT_ID_REPLAYED` →
+22 permintaan, nol baris), dan pemeriksaan "token ini sudah punya jalur harga" yang dilakukan **per token**
+(bukan per call) membuat call 10 & 14 Sep dilewati padahal hanya call Agustus yang punya snapshot — call
+terverifikasi sempat turun 30 → 22 karenanya.
+
+### 8.3 Vonis per horizon
+
+| # | handle | n call | dari backfill | horizon | ≥2× di horizon | ≥2×/24 j | rug 7 h | tier mcap | dd setelah zona | status |
+|---|---|---:|---:|---|---:|---:|---:|---|---:|---|
+| 1 | **@lordjewawut** | **18** | 15 | **mingguan** (median puncak 36 j) | **39 %** | 11 % | **0 %** | besar (median $27,5 jt) | −13 % | **valid** |
+| 2 | @eagle_0x | 1 | 0 | – | 100 % | 100 % | 0 % | besar | – | belum |
+| 3 | @0xavast | 1 | 1 | – | 0 % | 0 % | 0 % | menengah | – | belum |
+| 4 | @cryptosylar | 1 | 1 | – | 0 % | 0 % | 0 % | menengah | – | belum |
+| 5 | @degentodisciple | 1 | 1 | – | 0 % | 0 % | 0 % | menengah | – | belum |
+| 6 | @lekorsaire | 1 | 1 | – | 0 % | 0 % | 0 % | menengah | – | belum |
+| 7 | @lunavora | 1 | 1 | – | 0 % | 0 % | 0 % | besar | – | belum |
+| 8 | @spacehoodx | 1 | 1 | – | 0 % | 0 % | 0 % | besar | – | belum |
+| 9 | @tendies | 1 | 1 | – | 0 % | 0 % | 0 % | menengah | – | belum |
+| 10 | @corleonefnf | 1 | 0 | – | 0 % | 0 % | 0 % | menengah | – | belum |
+
+(+ @fartmansacks, @rugdalio, @xbtzeo dengan 1 call masing-masing. 13 handle punya ≥1 call terverifikasi;
+sisanya dari 988 baris `kol_roster` tetap `belum` karena timeline X-nya belum pernah terbaca.)
+
+**@lordjewawut adalah handle `valid` pertama, dan angkanya cocok dengan arsip terpisahnya.**
+18 call, 39 % mencapai ≥2× di jendela pengamatannya, **0 % rug**, 3 dari 3 zona yang ia sebut tersentuh,
+drawdown lanjutan median −13 %. Arsip `kol_call` (261 posting, 5 Agt – 17 Sep, jalur data lain) menyimpulkan
+"3 dari 8 ≥2× dalam 7 hari, 6 dari 8 setelah 19–23 hari, 0 rug" — dua jalur data yang berbeda memberi cerita
+yang sama: **jarang rug, naiknya lambat.** Bedanya horizon: roster membaca **mingguan** (median puncak 36 jam)
+karena jendelanya hanya 14 hari dan call termudanya belum matang; arsip 6 minggu membaca **bulanan**. Yang
+benar untuk keputusan posisi adalah yang panjang — roster akan menyusul sendiri begitu call-call ini berumur.
+
+**Peringatan pemakaian:** 15 dari 18 call-nya berdiri di atas candle bursa (GMGN), bukan snapshot yang kita
+saksikan sendiri. Itu cukup untuk menilai rekam jejak, TIDAK cukup untuk menilai latensi masuk kita sendiri
+(candle jam tidak tahu harga di detik posting). Karena itu `n_call_backfill` ikut dicetak di alasan vonis.
+
+### 8.4 Aturan vonis yang diperbaiki
+
+Begitu @lordjewawut menyentuh 5 call, aturan lama langsung menjatuhkannya: horizon belum terbaca → vonis
+memakai penggaris 24 jam → 0 % → `ditolak`. Itu persis kesalahan yang dokumen ini larang di §1. Aturannya
+kini: **horizon belum terbaca = `belum`, bukan `ditolak`** (itu soal ukuran sampel, dan §1 melarang vonis
+"ditolak" karena sampel). Supaya tidak jadi celah bagi KOL yang call-nya tidak pernah naik: bila ≥5 call-nya
+sudah **matang penuh (≥4 minggu tindak lanjut)** dan tetap jarang ≥2× di seluruh jendela, itu `ditolak`
+tanpa perlu tahu horizonnya. Diuji di bagian J `uji-kol-roster.ts`.
+
+### 8.5 Yang TETAP tidak bisa dipetakan, dan kenapa
+
+| sebab | jumlah | keterangan |
+|---|---:|---|
+| **ticker ambigu** (beberapa token sama kuat) | **17 sebutan** | $ALLINU (5), $BONER (4), $CATE (3), $MICRODUCK (2), $DKNG, $ROBBIE, $COOK. Semua punya kembaran dengan likuiditas ≥30 % dari yang teratas, dan posting-nya tidak menyebut chain maupun zona. **Sengaja dibiarkan kosong** — menebak di sini berarti menilai orang dari token yang salah. |
+| **chain tidak didukung** | **1 sebutan** | hanya ada di Ethereum; bot tidak memantau Ethereum. |
+| **token mati / tanpa candle** | **3 dari 22 token backfill** | 1 Solana (tanpa pool GeckoTerminal, kosong juga di GMGN), 1 Ethereum (di luar cakupan bot), 1 Robinhood kosong di GMGN — tokennya memang sudah tidak diperdagangkan. |
+| **Robinhood tanpa GeckoTerminal** | 0 yang tersisa | dulu penyebab 11 dari 13 kegagalan; kini tertutup GMGN kline (14 token terisi). |
+
+Sisa 259 posting 14 hari memang **tidak menyebut token sama sekali** (obrolan biasa) — itu bukan kegagalan
+pemetaan, dan tidak pernah dihitung sebagai call.
+
+### 8.6 Ke depan: sebutan baru dipantau 7 hari
+
+Supaya celah ini tidak terbuka lagi, `kolCallTick` sekarang: (a) meresolusi tiap sebutan baru (hasilnya,
+termasuk yang gagal dan ambigu, masuk `kol_sebut_resolusi`) dan menulis tokennya ke `tokens`, (b) menyegarkan
+kv `runner_<id>` untuk token itu tiap tick selama **7 hari**, supaya `pengamatan.refreshPanasTick` memotretnya
+per menit. Sesudah seminggu, call baru tidak lagi perlu backfill sama sekali.
+
+**Batasnya disengaja:** baris `mikro_watch` TIDAK ditulis. Anggota mikro_watch dinilai runner-watch dan bisa
+naik ke SETUP/KANDIDAT/ENTRY — artinya sebutan seorang KOL akan diam-diam menambah kolam kandidat varian R.
+Modul ini pengumpul, bukan saringan baru (catatan pemilik: "jangan tambah aturan dulu"), jadi yang bertambah
+hanya snapshot harga.
+
+---
+
+## 9. Yang berikutnya menentukan
 
 1. **Lebarkan cakupan `tokens`** untuk CA yang disebut KOL — 59 dari 67 posting ber-token hilang di sini. Tanpa
    ini, ambang ≥5 call tidak akan tercapai oleh siapa pun, dan horizon/tier/drawdown tetap kosong selamanya.

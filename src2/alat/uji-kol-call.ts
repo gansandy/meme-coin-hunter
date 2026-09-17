@@ -9,8 +9,16 @@
 //   D. Angka yang BUKAN zona (supply burn, saldo wallet) tidak boleh menjadi zona beli.
 //   E. hitungHasilCall: zona tersentuh, dasar pengukuran, puncak 24 j/72 j/7 hr, dasar 7 hr — dan `null`
 //      ketika data memang tidak ada (tidak pernah dikarang jadi 0).
+//   F. pilihSebutan: kembaran sama kuat = AMBIGU (bukan tebakan), chain asing dilaporkan apa adanya,
+//      zona mcap & chain eksplisit memutus pilihan.
+//   G. resolusiSebutan: urutan DB → cache harian → DexScreener → GeckoTerminal, dengan sumber sintetis.
+//   H. hitungHasilCall dari harga_backfill: hasilnya berlabel `dariBackfill`, snapshot nyata selalu menang,
+//      dan tanpa rasio mcap hasilnya KOSONG (mcap tidak pernah dikarang dari harga).
 import Database from "better-sqlite3";
-import { bacaAngkaSkala, ekstrakCall, ekstrakCallTicker, hitungHasilCall, pilihKandidat } from "../belajar/kolCall.js";
+import {
+  bacaAngkaSkala, ekstrakCall, ekstrakCallTicker, hitungHasilCall, pilihKandidat, pilihSebutan, resolusiSebutan,
+  type KandidatSebutan, type SumberSebutan,
+} from "../belajar/kolCall.js";
 import type { TokenRow } from "../db/repos.js";
 
 let lulus = 0, gagal = 0;
@@ -133,6 +141,109 @@ cek("puncak 24 j tetap dilaporkan apa adanya", jauh.puncak24j === 600e6, String(
 ins.run(3, T0 + 8 * 24 * J, 400e6);
 const luar = hitungHasilCall(db, { tokenId: 3, waktu: T0, zonaHi: null, mcapSaat: null }, T0 + 14 * 24 * J);
 cek("snapshot di luar horizon 7 hari → puncak 7 hr null", luar.puncak7h === null, String(luar.puncak7h));
+
+// ===========================================================================
+console.log("\nF. Resolusi sebutan: pilih kandidat, ambigu, chain asing");
+{
+  const k = (chain: string, ca: string, symbol: string, liq: number, mcap: number | null, didukung = true): KandidatSebutan => ({
+    chain, chainDidukung: didukung, ca, symbol, pair: null, liq, mcap, harga: null, pairCreatedAt: null, sumber: "dexscreener",
+  });
+  const satu = pilihSebutan([k("bsc", "0xa", "MIMI", 90_000, 400_000)], { ticker: "MIMI" });
+  cek("satu kandidat: terpilih & tidak ambigu", satu.utama?.ca === "0xa" && !satu.ambigu);
+
+  const dua = pilihSebutan([k("bsc", "0xa", "MIMI", 90_000, 400_000), k("solana", "So1", "MIMI", 80_000, 380_000)], { ticker: "MIMI" });
+  cek("dua kandidat sama kuat -> ambigu (semua kandidat tetap dikembalikan)", dua.ambigu && dua.urut.length === 2);
+
+  const kerdil = pilihSebutan([k("bsc", "0xa", "MIMI", 90_000, 400_000), k("solana", "So1", "MIMI", 4_000, 9_000)], { ticker: "MIMI" });
+  cek("kembaran kerdil (<30 % likuiditas) bukan ambigu", !kerdil.ambigu && kerdil.utama?.chain === "bsc");
+
+  const pasti = pilihSebutan([k("bsc", "0xa", "MIMI", 90_000, 400_000), k("solana", "So1", "MIMI", 80_000, 380_000)],
+    { ticker: "MIMI", chainPetunjuk: "solana", chainPasti: true });
+  cek("chain eksplisit memutus ambigu", !pasti.ambigu && pasti.utama?.chain === "solana");
+
+  const zona = pilihSebutan([k("robinhood", "0xr", "OPTIMUS", 220_000, 6_000_000), k("solana", "So2", "OPTIMUS", 30_000, 75_000)],
+    { ticker: "OPTIMUS", zonaHi: 3_500_000 });
+  cek("zona 3,5 jt memilih token Robinhood, bukan kembaran Solana $75 rb", zona.utama?.chain === "robinhood");
+
+  const asing = pilihSebutan([k("ethereum", "0xe", "MIMI", 900_000, 40_000_000, false)], { ticker: "MIMI" });
+  cek("chain tak didukung -> utama null + sebab menyebut chainnya",
+    asing.utama === null && (asing.sebab ?? "").includes("ethereum"), String(asing.sebab));
+
+  const beda = pilihSebutan([k("bsc", "0xa", "MIMIX", 900_000, 9e6), k("bsc", "0xb", "MIMI", 50_000, 300_000)], { ticker: "MIMI" });
+  cek("simbol persis menang atas simbol mirip yang lebih likuid", beda.utama?.ca === "0xb");
+
+  cek("tanpa kandidat -> sebab 'tidak ditemukan'", (pilihSebutan([], { ticker: "MIMI" }).sebab ?? "").includes("tidak ditemukan"));
+}
+
+console.log("\nG. resolusiSebutan: DB -> cache harian -> DexScreener -> Gecko (sumber sintetis, tanpa jaringan)");
+{
+  const dbS = new Database(":memory:");
+  dbS.prepare("CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)").run();
+  dbS.prepare(`CREATE TABLE tokens (id INTEGER PRIMARY KEY, chain TEXT, address TEXT, pair_address TEXT, symbol TEXT, name TEXT,
+    first_seen_at INTEGER, last_updated_at INTEGER, pair_created_at INTEGER, price_usd REAL, mcap_usd REAL, liquidity_usd REAL,
+    vol24h_usd REAL, vol1h_usd REAL, buys1h INTEGER, sells1h INTEGER, buys24h INTEGER, sells24h INTEGER, holder_count INTEGER,
+    source TEXT, status TEXT, reject_reason TEXT, security_json TEXT, holders_json TEXT, narrative_tags TEXT,
+    last_score REAL, last_scored_at INTEGER, gmgn_json TEXT)`).run();
+  dbS.prepare("INSERT INTO tokens (id, chain, address, symbol, last_updated_at, liquidity_usd, mcap_usd) VALUES (1, 'bsc', '0xdb', 'SUDAHADA', ?, 100000, 500000)").run(T0);
+
+  const buat = (chain: string, ca: string, symbol: string, liq: number): KandidatSebutan => ({
+    chain, chainDidukung: true, ca, symbol, pair: null, liq, mcap: 1_000_000, harga: 0.001, pairCreatedAt: null, sumber: "dexscreener",
+  });
+  let nDex = 0, nGecko = 0;
+  const sumber: SumberSebutan = {
+    dex: async (q) => { nDex++; return q.toUpperCase() === "BARU" ? [buat("bsc", "0xbaru", "BARU", 70_000)] : []; },
+    gecko: async (q) => { nGecko++; return q.toUpperCase() === "GTONLY" ? [{ ...buat("solana", "SoGT", "GTONLY", 40_000), sumber: "geckoterminal" as const }] : []; },
+  };
+  const opsi = { db: dbS, sumber, now: T0, jedaMs: 0 };
+
+  const dariDb = await resolusiSebutan("SUDAHADA", null, null, opsi);
+  cek("ticker yang sudah dikenal: jalur db, tanpa jaringan", dariDb.jalur === "db" && dariDb.utama?.ca === "0xdb" && nDex === 0);
+
+  const dariDex = await resolusiSebutan("BARU", null, null, opsi);
+  cek("ticker asing: jatuh ke DexScreener", dariDex.jalur === "dexscreener" && dariDex.utama?.ca === "0xbaru", `${dariDex.jalur} ${nDex}`);
+  cek("GeckoTerminal tidak dipanggil bila DexScreener sudah menemukan", nGecko === 0);
+
+  const lagi = await resolusiSebutan("BARU", null, null, opsi);
+  cek("permintaan kedua hari yang sama dilayani CACHE", lagi.jalur === "cache" && nDex === 1, `${lagi.jalur} nDex=${nDex}`);
+  cek("cache menyimpan jawaban yang sama", lagi.utama?.ca === "0xbaru");
+
+  const besok = await resolusiSebutan("BARU", null, null, { ...opsi, now: T0 + 26 * 3_600_000 });
+  cek("hari berikutnya: cache tidak dipakai lagi (kunci per hari)", besok.jalur === "dexscreener" && nDex === 2, `${besok.jalur} nDex=${nDex}`);
+
+  const gt = await resolusiSebutan("GTONLY", null, null, opsi);
+  cek("DexScreener kosong -> cadangan GeckoTerminal", gt.jalur === "geckoterminal" && gt.utama?.ca === "SoGT", gt.jalur);
+
+  const hilang = await resolusiSebutan("TIDAKADA", null, null, opsi);
+  cek("tidak ada di mana pun -> jalur gagal + sebab", hilang.jalur === "gagal" && hilang.utama === null && !!hilang.sebab);
+
+  const caTahu = await resolusiSebutan(null, "0xdb", "bsc", opsi);
+  cek("CA yang sudah dikenal: jalur ca, tanpa jaringan", caTahu.jalur === "ca" && caTahu.utama?.ca === "0xdb");
+}
+
+console.log("\nH. hitungHasilCall dari harga_backfill (selalu berlabel)");
+{
+  const dbB = new Database(":memory:");
+  dbB.prepare("CREATE TABLE token_snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, token_id INTEGER, ts INTEGER, price_usd REAL, mcap_usd REAL)").run();
+  dbB.prepare(`CREATE TABLE harga_backfill (id INTEGER PRIMARY KEY AUTOINCREMENT, token_id INTEGER, chain TEXT, ca TEXT, pool TEXT,
+    ts INTEGER, harga REAL, tinggi REAL, rendah REAL, volume REAL, sumber TEXT, diambil_pada INTEGER)`).run();
+  const insB = dbB.prepare("INSERT INTO harga_backfill (token_id, chain, ca, ts, harga, sumber, diambil_pada) VALUES (?, 'bsc', '0xzz', ?, ?, 'gecko:hour', 0)");
+  // harga 0,001 dengan rasio 1e9 = mcap 1 jt; puncak 0,003 pada +30 j; dasar 0,0004 pada +100 j
+  insB.run(7, T0, 0.001);
+  insB.run(7, T0 + 30 * J, 0.003);
+  insB.run(7, T0 + 100 * J, 0.0004);
+  const bf = hitungHasilCall(dbB, { tokenId: 7, waktu: T0, zonaHi: null, mcapSaat: 1e6, chain: "bsc", ca: "0xzz", rasioMcap: 1e9 }, T0 + 200 * J);
+  cek("tanpa snapshot: jalur harga diambil dari backfill", bf.dariBackfill === true);
+  cek("puncak 72 j dari backfill = 3 jt mcap", bf.puncak72j === 3e6, String(bf.puncak72j));
+  cek("dasar 7 hr dari backfill = 400 rb mcap", bf.dasar7h === 400_000, String(bf.dasar7h));
+
+  const tanpaRasio = hitungHasilCall(dbB, { tokenId: 7, waktu: T0, zonaHi: null, mcapSaat: null, chain: "bsc", ca: "0xzz", rasioMcap: null }, T0 + 200 * J);
+  cek("tanpa rasio mcap: hasil kosong, bukan mcap karangan", tanpaRasio.puncak72j === null && tanpaRasio.dariBackfill === false);
+
+  dbB.prepare("INSERT INTO token_snapshots (token_id, ts, mcap_usd) VALUES (7, ?, 2e6)").run(T0);
+  dbB.prepare("INSERT INTO token_snapshots (token_id, ts, mcap_usd) VALUES (7, ?, 5e6)").run(T0 + 10 * J);
+  const nyata = hitungHasilCall(dbB, { tokenId: 7, waktu: T0, zonaHi: null, mcapSaat: 2e6, chain: "bsc", ca: "0xzz", rasioMcap: 1e9 }, T0 + 200 * J);
+  cek("snapshot langsung menang atas backfill & tidak berlabel backfill", nyata.dariBackfill === false && nyata.puncak24j === 5e6, String(nyata.puncak24j));
+}
 
 console.log(`\n${gagal === 0 ? "✅" : "❌"} lulus ${lulus}, gagal ${gagal}`);
 process.exit(gagal === 0 ? 0 : 1);

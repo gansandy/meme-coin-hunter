@@ -127,6 +127,57 @@ export async function fetchPairsForTokens(chain: Chain, addresses: string[], cac
   return out;
 }
 
+/** Chain kita untuk `chainId` DexScreener, atau null bila chain itu memang di luar cakupan bot. */
+export function chainDariDexId(chainId: string): Chain | null {
+  return CHAIN_MAP[chainId] ?? null;
+}
+
+/**
+ * Hasil pencarian APA ADANYA, termasuk chain yang TIDAK kita dukung (ethereum, polygon, …).
+ *
+ * Kenapa ada di samping `searchPairs`: resolusi sebutan KOL harus bisa menjawab "kenapa sebutan ini tidak
+ * terpetakan". `searchPairs` membuang pair di chain asing secara diam-diam, sehingga ticker yang sebenarnya
+ * KETEMU (tapi di Ethereum) tidak bisa dibedakan dari ticker yang memang tidak ada di mana pun. Angka itu yang
+ * dilaporkan di docs/riset/kol-roster.md, jadi bedanya harus terlihat.
+ */
+export interface PairCari {
+  chainId: string;
+  chain: Chain | null;
+  address: string;
+  pairAddress: string | null;
+  symbol: string | null;
+  name: string | null;
+  priceUsd: number | null;
+  mcapUsd: number | null;
+  liquidityUsd: number | null;
+  pairCreatedAt: number | null;
+}
+
+export async function searchPairsSemuaChain(query: string): Promise<PairCari[]> {
+  const data = await getJson<{ pairs?: DsPair[] }>(
+    `${BASE}/latest/dex/search?q=${encodeURIComponent(query)}`,
+    { cacheTtlMs: 60_000 },
+  );
+  const out: PairCari[] = [];
+  for (const p of data.pairs ?? []) {
+    const address = p.baseToken?.address;
+    if (!address) continue;
+    out.push({
+      chainId: p.chainId,
+      chain: chainDariDexId(p.chainId),
+      address,
+      pairAddress: p.pairAddress ?? null,
+      symbol: p.baseToken?.symbol ?? null,
+      name: p.baseToken?.name ?? null,
+      priceUsd: p.priceUsd ? Number(p.priceUsd) : null,
+      mcapUsd: p.marketCap ?? p.fdv ?? null,
+      liquidityUsd: p.liquidity?.usd ?? null,
+      pairCreatedAt: p.pairCreatedAt ?? null,
+    });
+  }
+  return out;
+}
+
 // Pencarian pair (dipakai smoke test / lookup manual)
 export async function searchPairs(query: string): Promise<DiscoveredToken[]> {
   const data = await getJson<{ pairs?: DsPair[] }>(

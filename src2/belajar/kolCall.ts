@@ -27,8 +27,10 @@
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
-import { getTokenByAddress, type TokenRow } from "../db/repos.js";
-import { searchPairs } from "../collectors/dexscreener.js";
+import { getTokenByAddress, upsertToken, type TokenRow } from "../db/repos.js";
+import { searchPairs, searchPairsSemuaChain } from "../collectors/dexscreener.js";
+import { cariPoolGecko } from "../collectors/geckoterminal.js";
+import type { Chain } from "../collectors/types.js";
 import { notifyArc, notifySinyal } from "../events.js";
 import { getText } from "../util/http.js";
 import { logger } from "../util/logger.js";
@@ -407,6 +409,399 @@ export async function resolusiToken(
 }
 
 // ---------------------------------------------------------------------------
+// 3b. RESOLUSI SEBUTAN → CA (18 Sep 2026)
+//
+// KENAPA ADA: roster 17 Sep menemukan 67 posting ber-token dari 326, tetapi hanya 8 yang cocok dengan tabel
+// `tokens` — 59 hilang di situ, dan karena itu NOL handle bisa divonis. `resolusiToken` di atas hanya menutup
+// kasus "token sudah dikenal bot"; fungsi ini menutup kasus "token belum pernah masuk semesta kita sama sekali":
+// DexScreener search → (cadangan) GeckoTerminal search, lalu token itu DITULIS ke `tokens` dan dimasukkan ke
+// pantauan 7 hari supaya jalur harganya terekam KE DEPAN.
+//
+// Yang sengaja TIDAK dilakukan: menebak. Bila satu ticker cocok beberapa token yang sama-sama likuid, semua
+// kandidat disimpan dengan tanda `ambigu` dan TIDAK ada kartu — lebih baik "tidak dikenali" daripada rekam jejak
+// yang menilai orang dari token yang salah (pelajaran $OPTIMUS Robinhood $5 jt vs kembaran Solana $75 rb).
+// ---------------------------------------------------------------------------
+export interface KandidatSebutan {
+  chain: string;              // chain kita, atau nama chain asing apa adanya bila belum didukung
+  chainDidukung: boolean;
+  ca: string;
+  symbol: string | null;
+  pair: string | null;
+  liq: number | null;
+  mcap: number | null;
+  harga: number | null;
+  pairCreatedAt: number | null;
+  sumber: "db" | "dexscreener" | "geckoterminal";
+}
+
+export type JalurSebutan = "ca" | "db" | "cache" | "dexscreener" | "geckoterminal" | "gagal";
+
+export interface HasilSebutan {
+  ticker: string | null;
+  caDisebut: string | null;
+  utama: KandidatSebutan | null;
+  /** SEMUA kandidat yang terlihat, termasuk chain yang tidak kita dukung — bahan laporan "kenapa tak terpetakan". */
+  kandidat: KandidatSebutan[];
+  ambigu: boolean;
+  jalur: JalurSebutan;
+  sebab: string | null;
+}
+
+const KOSONG_SEBUTAN: HasilSebutan = { ticker: null, caDisebut: null, utama: null, kandidat: [], ambigu: false, jalur: "gagal", sebab: null };
+
+/** Ambang "dua kandidat sama kuat": likuiditas runner-up ≥ 30 % dari yang teratas. */
+export const AMBANG_AMBIGU = 0.3;
+
+const liqDari = (k: KandidatSebutan): number => k.liq ?? 0;
+
+/**
+ * Pilih satu kandidat dari hasil pencarian. Sama semangatnya dengan `pilihKandidat` (baris DB), tetapi bekerja
+ * pada hasil pencarian lintas-chain dan IKUT MELAPORKAN keambiguan alih-alih menyembunyikannya.
+ */
+export function pilihSebutan(
+  kandidat: KandidatSebutan[],
+  o: { ticker?: string | null; chainPetunjuk?: string | null; chainPasti?: boolean; zonaHi?: number | null } = {},
+): { utama: KandidatSebutan | null; urut: KandidatSebutan[]; ambigu: boolean; sebab: string | null } {
+  if (!kandidat.length) return { utama: null, urut: [], ambigu: false, sebab: "tidak ditemukan di DexScreener maupun GeckoTerminal" };
+  let pakai = kandidat;
+  if (o.ticker) {
+    const persis = pakai.filter((k) => (k.symbol ?? "").toUpperCase() === o.ticker!.toUpperCase());
+    if (persis.length) pakai = persis;
+  }
+  const asing = pakai.filter((k) => !k.chainDidukung);
+  pakai = pakai.filter((k) => k.chainDidukung);
+  if (!pakai.length) {
+    const chainAsing = [...new Set(asing.map((k) => k.chain))].slice(0, 3).join("/");
+    return { utama: null, urut: [], ambigu: false, sebab: `hanya ada di chain yang tidak kita dukung (${chainAsing || "?"})` };
+  }
+  if (o.chainPasti && o.chainPetunjuk) {
+    const diChain = pakai.filter((k) => k.chain === o.chainPetunjuk);
+    if (diChain.length) pakai = diChain;
+  }
+  if (o.zonaHi != null && o.zonaHi > 0) {
+    // buang kandidat yang mcap-nya mustahil untuk zona yang disebut (di luar 1/20 … 20 kali) — aturan sama
+    // dengan pilihKandidat supaya dua jalur resolusi tidak pernah berbeda pendapat
+    const masukAkal = pakai.filter((k) => {
+      if (k.mcap == null || k.mcap <= 0) return true;
+      const rasio = k.mcap / o.zonaHi!;
+      return rasio >= 0.05 && rasio <= 20;
+    });
+    if (!masukAkal.length) return { utama: null, urut: [], ambigu: false, sebab: `mcap semua kandidat mustahil untuk zona ${fmtUsd(o.zonaHi)}` };
+    pakai = masukAkal;
+  }
+  const nilai = (k: KandidatSebutan): number => {
+    let n = 0;
+    if (o.zonaHi != null && o.zonaHi > 0 && k.mcap != null && k.mcap > 0) n -= Math.abs(Math.log10(k.mcap / o.zonaHi));
+    if (o.chainPetunjuk && k.chain === o.chainPetunjuk) n += 10;
+    n += Math.min(5, Math.log10(Math.max(1, liqDari(k))));
+    return n;
+  };
+  const urut = [...pakai].sort((a, b) => nilai(b) - nilai(a));
+  const utama = urut[0] ?? null;
+  const kedua = urut[1];
+  const ambigu = !!kedua && liqDari(kedua) >= AMBANG_AMBIGU * liqDari(urut[0]!) && !(o.chainPasti && o.chainPetunjuk);
+  return { utama, urut, ambigu, sebab: null };
+}
+
+// --- cache per (ticker, chain, hari) ---------------------------------------
+const KV_SEBUT_CACHE = "kol_sebut_";
+const hariKunci = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+export const kunciCacheSebutan = (ticker: string, chain: string | null, now: number): string =>
+  `${KV_SEBUT_CACHE}${ticker.toUpperCase()}_${chain ?? "any"}_${hariKunci(now)}`;
+
+interface IsiCacheSebutan { kandidat: KandidatSebutan[]; ambigu: boolean; jalur: JalurSebutan; sebab: string | null }
+
+function bacaCacheSebutan(db: Database.Database, kunci: string): IsiCacheSebutan | null {
+  try {
+    const r = db.prepare("SELECT value FROM kv WHERE key = ?").get(kunci) as { value: string } | undefined;
+    return r ? (JSON.parse(r.value) as IsiCacheSebutan) : null;
+  } catch { return null; }
+}
+
+function tulisCacheSebutan(db: Database.Database, kunci: string, isi: IsiCacheSebutan): void {
+  try {
+    db.prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .run(kunci, JSON.stringify(isi));
+  } catch { /* kv belum ada (uji) */ }
+}
+
+// --- sumber pencarian (bisa diganti pada uji) ------------------------------
+export interface SumberSebutan {
+  dex: (q: string) => Promise<KandidatSebutan[]>;
+  gecko: (q: string) => Promise<KandidatSebutan[]>;
+}
+
+const dexAsli = async (q: string): Promise<KandidatSebutan[]> =>
+  (await searchPairsSemuaChain(q)).map((p) => ({
+    chain: p.chain ?? p.chainId,
+    chainDidukung: !!p.chain,
+    ca: p.chain && /^0x/i.test(p.address) ? p.address.toLowerCase() : p.address,
+    symbol: p.symbol, pair: p.pairAddress, liq: p.liquidityUsd, mcap: p.mcapUsd, harga: p.priceUsd,
+    pairCreatedAt: p.pairCreatedAt, sumber: "dexscreener" as const,
+  }));
+
+const geckoAsli = async (q: string): Promise<KandidatSebutan[]> =>
+  (await cariPoolGecko(q)).map((p) => ({
+    chain: p.chain ?? p.net,
+    chainDidukung: !!p.chain,
+    ca: p.chain && /^0x/i.test(p.address) ? p.address.toLowerCase() : p.address,
+    symbol: p.symbol, pair: p.pairAddress, liq: p.liquidityUsd, mcap: p.mcapUsd, harga: p.priceUsd,
+    pairCreatedAt: p.pairCreatedAt, sumber: "geckoterminal" as const,
+  }));
+
+export const SUMBER_ASLI: SumberSebutan = { dex: dexAsli, gecko: geckoAsli };
+
+let sebutanTerakhir = 0;   // penjaga ≤1 permintaan/detik ke DexScreener
+
+/**
+ * Resolusi satu SEBUTAN (CA eksplisit atau `$TICKER`/nama) menjadi kandidat token.
+ *
+ * Urutan: CA eksplisit → tabel `tokens` → cache hari ini → DexScreener search (≤1 req/dtk) →
+ * GeckoTerminal search (cadangan). Hasilnya TIDAK ditulis ke `tokens` di sini — penulisan dan pantauan
+ * dipisah ke `simpanTokenSebutan` / `catatPantauSebutan` supaya fungsi ini bisa diuji tanpa DB produksi.
+ */
+export async function resolusiSebutan(
+  ticker: string | null,
+  ca: string | null,
+  chainPetunjuk: string | null,
+  o: {
+    chainPasti?: boolean; zonaHi?: number | null; now?: number;
+    db?: Database.Database; sumber?: SumberSebutan; pakaiCache?: boolean; jedaMs?: number;
+  } = {},
+): Promise<HasilSebutan> {
+  const now = o.now ?? Date.now();
+  const db = o.db ?? getDb();
+  const sumber = o.sumber ?? SUMBER_ASLI;
+
+  // 1) CA eksplisit: tidak ada yang perlu ditebak
+  if (ca) {
+    const caN = norm(ca);
+    const urut = chainPetunjuk ? [chainPetunjuk, ...CHAIN_EVM.filter((c) => c !== chainPetunjuk)] : CHAIN_EVM;
+    // lookup lewat `db` yang dioper (bukan getTokenByAddress global) supaya alat riset bisa memakai DB salinan
+    const qCa = db.prepare("SELECT * FROM tokens WHERE chain = ? AND address = ?");
+    for (const ch of /^0x/.test(caN) ? urut : ["solana"]) {
+      const row = qCa.get(ch, caN) as TokenRow | undefined;
+      if (row) {
+        return {
+          ...KOSONG_SEBUTAN, ticker, caDisebut: caN, jalur: "ca",
+          utama: { chain: row.chain, chainDidukung: true, ca: row.address, symbol: row.symbol, pair: row.pair_address, liq: row.liquidity_usd, mcap: row.mcap_usd, harga: row.price_usd, pairCreatedAt: row.pair_created_at, sumber: "db" },
+          kandidat: [],
+        };
+      }
+    }
+    // CA yang belum dikenal: cari pair-nya supaya token bisa DITULIS ke tokens (inilah 59 posting yang hilang)
+    const hasil = await cariDuaSumber(caN, sumber, o.jedaMs ?? 1_000);
+    const p = pilihSebutan(hasil.kandidat.filter((k) => k.ca.toLowerCase() === caN.toLowerCase()), { chainPetunjuk, chainPasti: o.chainPasti });
+    return {
+      ticker, caDisebut: caN, utama: p.utama, kandidat: hasil.kandidat, ambigu: p.ambigu,
+      jalur: p.utama ? hasil.jalur : "gagal",
+      sebab: p.utama ? null : (p.sebab ?? "CA tidak dikenal DexScreener maupun GeckoTerminal (token mati?)"),
+    };
+  }
+
+  if (!ticker) return { ...KOSONG_SEBUTAN, sebab: "posting tidak menyebut ticker maupun CA" };
+  const tick = ticker.toUpperCase();
+
+  // 2) sudah dikenal bot → jalur lama (pilihKandidat), tanpa jaringan sama sekali
+  const saringChain = o.chainPasti ? chainPetunjuk : null;
+  const rows = db.prepare(
+    `SELECT * FROM tokens WHERE UPPER(symbol) = ? ${saringChain ? "AND chain = ?" : ""}
+     ORDER BY COALESCE(liquidity_usd, 0) DESC LIMIT 12`,
+  ).all(...(saringChain ? [tick, saringChain] : [tick])) as TokenRow[];
+  const terbaik = pilihKandidat(rows, { chainPetunjuk, zonaHi: o.zonaHi ?? null });
+  if (terbaik) {
+    const semua: KandidatSebutan[] = rows.map((r) => ({
+      chain: r.chain, chainDidukung: true, ca: r.address, symbol: r.symbol, pair: r.pair_address,
+      liq: r.liquidity_usd, mcap: r.mcap_usd, harga: r.price_usd, pairCreatedAt: r.pair_created_at, sumber: "db" as const,
+    }));
+    const p = pilihSebutan(semua, { ticker: tick, chainPetunjuk, chainPasti: o.chainPasti, zonaHi: o.zonaHi ?? null });
+    const utama = semua.find((k) => k.ca === terbaik.address && k.chain === terbaik.chain) ?? p.utama;
+    return { ticker: tick, caDisebut: null, utama, kandidat: semua, ambigu: p.ambigu, jalur: "db", sebab: null };
+  }
+
+  // 3) cache hari ini (ticker, chain) — satu ticker tidak boleh memanggil DexScreener berulang kali
+  const kunci = kunciCacheSebutan(tick, saringChain, now);
+  if (o.pakaiCache !== false) {
+    const c = bacaCacheSebutan(db, kunci);
+    if (c) {
+      const p = pilihSebutan(c.kandidat, { ticker: tick, chainPetunjuk, chainPasti: o.chainPasti, zonaHi: o.zonaHi ?? null });
+      return { ticker: tick, caDisebut: null, utama: p.utama, kandidat: c.kandidat, ambigu: p.ambigu, jalur: "cache", sebab: p.utama ? null : (p.sebab ?? c.sebab) };
+    }
+  }
+
+  // 4) DexScreener → GeckoTerminal
+  const hasil = await cariDuaSumber(tick, sumber, o.jedaMs ?? 1_000);
+  const p = pilihSebutan(hasil.kandidat, { ticker: tick, chainPetunjuk, chainPasti: o.chainPasti, zonaHi: o.zonaHi ?? null });
+  const out: HasilSebutan = {
+    ticker: tick, caDisebut: null, utama: p.utama, kandidat: hasil.kandidat, ambigu: p.ambigu,
+    jalur: p.utama ? hasil.jalur : "gagal", sebab: p.utama ? null : p.sebab,
+  };
+  if (o.pakaiCache !== false) tulisCacheSebutan(db, kunci, { kandidat: hasil.kandidat, ambigu: out.ambigu, jalur: out.jalur, sebab: out.sebab });
+  return out;
+}
+
+/** DexScreener dulu (≤1 permintaan/detik); GeckoTerminal hanya bila DexScreener tidak menemukan apa pun. */
+async function cariDuaSumber(q: string, sumber: SumberSebutan, jedaMs: number): Promise<{ kandidat: KandidatSebutan[]; jalur: JalurSebutan }> {
+  const lewat = Date.now() - sebutanTerakhir;
+  if (jedaMs > 0 && lewat < jedaMs) await tidur(jedaMs - lewat);
+  sebutanTerakhir = Date.now();
+  let dex: KandidatSebutan[] = [];
+  try { dex = await sumber.dex(q); } catch (err) { logger.debug({ q, err: String(err) }, "sebutan: DexScreener gagal"); }
+  if (dex.some((k) => k.chainDidukung)) return { kandidat: dex, jalur: "dexscreener" };
+  let gt: KandidatSebutan[] = [];
+  try { gt = await sumber.gecko(q); } catch (err) { logger.debug({ q, err: String(err) }, "sebutan: GeckoTerminal gagal"); }
+  return { kandidat: [...dex, ...gt], jalur: gt.some((k) => k.chainDidukung) ? "geckoterminal" : "gagal" };
+}
+
+/** Chain yang boleh ditulis ke `tokens` (skema kolektor kita) — selebihnya dilaporkan sebagai tak didukung. */
+const CHAIN_TULIS = ["solana", "bsc", "base", "robinhood", "arc"];
+
+/**
+ * Catat hasil resolusi satu sebutan ke `kol_sebut_resolusi` (migrasi 077) — TERMASUK yang gagal dan yang ambigu.
+ *
+ * Kenapa harus disimpan: penilaian call (`kolRoster.cariToken`) berjalan SINKRON tanpa jaringan, jadi ia tidak
+ * bisa mengulang penimbangan chain/zona/likuiditas yang baru saja dilakukan di sini. Tanpa baris ini, ticker
+ * yang kembarannya banyak akan tetap dibuang sebagai "ambigu" walau kita sudah tahu jawabannya.
+ */
+export function simpanResolusiSebutan(
+  db: Database.Database,
+  b: { handle: string; tweetId: string; ticker: string | null; waktu: number; tokenId: number | null; hasil: HasilSebutan },
+  now = Date.now(),
+): number {
+  if (!adaTabel(db, "kol_sebut_resolusi")) return 0;
+  const h = b.hasil;
+  return db.prepare(
+    `INSERT INTO kol_sebut_resolusi (handle, tweet_id, ticker, ca_disebut, waktu, chain, ca, token_id, symbol, ambigu, jalur, sebab, kandidat_json, pada)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(handle, tweet_id, ticker) DO UPDATE SET
+       chain = excluded.chain, ca = excluded.ca, token_id = COALESCE(excluded.token_id, kol_sebut_resolusi.token_id),
+       symbol = excluded.symbol, ambigu = excluded.ambigu, jalur = excluded.jalur, sebab = excluded.sebab,
+       kandidat_json = excluded.kandidat_json, pada = excluded.pada`,
+  ).run(
+    b.handle, b.tweetId, b.ticker ?? "", h.caDisebut, b.waktu,
+    h.utama?.chain ?? null, h.utama?.ca ?? null, b.tokenId, h.utama?.symbol ?? null,
+    h.ambigu ? 1 : 0, h.jalur, h.sebab, JSON.stringify(h.kandidat.slice(0, 6)), now,
+  ).changes;
+}
+
+/** Tulis kandidat terpilih ke `tokens` (upsert minimal). Mengembalikan baris token, atau null bila chain asing. */
+export function simpanTokenSebutan(k: KandidatSebutan, sumber = "kol-sebutan"): TokenRow | null {
+  if (!k.chainDidukung || !CHAIN_TULIS.includes(k.chain)) return null;
+  try {
+    return upsertToken({
+      chain: k.chain as Chain, address: k.ca, pairAddress: k.pair, symbol: k.symbol, name: k.symbol,
+      pairCreatedAt: k.pairCreatedAt, priceUsd: k.harga, mcapUsd: k.mcap, liquidityUsd: k.liq, source: sumber,
+    });
+  } catch (err) {
+    logger.debug({ ca: k.ca, err: String(err) }, "sebutan: upsert tokens gagal");
+    return null;
+  }
+}
+
+// --- pantauan 7 hari -------------------------------------------------------
+export const HARI_PANTAU_SEBUTAN = 7;
+const KV_PANTAU = "kol_call_pantau_sebut";
+/** skor kv runner_<id> untuk tier 3 (refreshPanasTick menuntut ≥40; pola sama dengan runner/watchlist.ts) */
+const SKOR_PANTAU = 48;
+
+interface EntriPantau { id: number; chain: string; handle: string; sampai: number }
+
+export function daftarPantauSebutan(db: Database.Database): EntriPantau[] {
+  try {
+    const r = db.prepare("SELECT value FROM kv WHERE key = ?").get(KV_PANTAU) as { value: string } | undefined;
+    return r ? (JSON.parse(r.value) as EntriPantau[]) : [];
+  } catch { return []; }
+}
+
+function tulisPantau(db: Database.Database, daftar: EntriPantau[]): void {
+  try {
+    db.prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .run(KV_PANTAU, JSON.stringify(daftar.slice(-200)));
+  } catch { /* kv belum ada */ }
+}
+
+/**
+ * Masukkan token yang disebut KOL ke pantauan SNAPSHOT selama 7 hari.
+ *
+ * Caranya hanya kv `runner_<id>` yang disegarkan tiap tick: `pengamatan.refreshPanasTick` memotret semua token
+ * dengan kv itu (skor ≥40, umur kv ≤30 menit) per menit. Itu persis yang dibutuhkan roster — jalur harga ke
+ * depan — dan tidak lebih.
+ *
+ * SENGAJA TIDAK menulis baris `mikro_watch`. Anggota mikro_watch dinilai runner-watch dan bisa naik ke
+ * SETUP/KANDIDAT/ENTRY, artinya sebutan seorang KOL akan diam-diam menambah kolam kandidat varian R. Modul ini
+ * pengumpul, bukan saringan baru (catatan pemilik: "jangan tambah aturan dulu"), jadi batasnya di snapshot.
+ */
+export function catatPantauSebutan(db: Database.Database, tokenId: number, chain: string, handle: string, now = Date.now()): void {
+  const daftar = daftarPantauSebutan(db).filter((e) => e.id !== tokenId);
+  daftar.push({ id: tokenId, chain, handle, sampai: now + HARI_PANTAU_SEBUTAN * 24 * JAM });
+  tulisPantau(db, daftar);
+  segarkanSatu(db, { id: tokenId, chain, handle, sampai: now + HARI_PANTAU_SEBUTAN * 24 * JAM }, now);
+}
+
+function segarkanSatu(db: Database.Database, e: EntriPantau, now: number): void {
+  try {
+    db.prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .run(`runner_${e.id}`, JSON.stringify({ pada: now, skor: SKOR_PANTAU, tier: 3, sebutan: e.handle }));
+  } catch (err) {
+    logger.debug({ id: e.id, err: String(err) }, "sebutan: pantau gagal");
+  }
+}
+
+/**
+ * Segarkan kv runner_<id> untuk semua sebutan yang belum 7 hari; buang yang sudah lewat.
+ * Wajib dipanggil tiap tick: `refreshPanasTick` mengabaikan kv yang lebih tua dari 30 menit.
+ */
+export function segarkanPantauSebutan(db: Database.Database, now = Date.now()): { aktif: number; keluar: number } {
+  const daftar = daftarPantauSebutan(db);
+  if (!daftar.length) return { aktif: 0, keluar: 0 };
+  const hidup: EntriPantau[] = [];
+  let keluar = 0;
+  for (const e of daftar) {
+    if (e.sampai <= now) {
+      keluar++;
+      try { db.prepare("DELETE FROM kv WHERE key = ?").run(`runner_${e.id}`); } catch { /* biarkan */ }
+      continue;
+    }
+    hidup.push(e);
+    segarkanSatu(db, e, now);
+  }
+  tulisPantau(db, hidup);
+  return { aktif: hidup.length, keluar };
+}
+
+/**
+ * Resolusi LUAS untuk tick: `resolusiToken` (DB/cache lama) dulu, lalu `resolusiSebutan` bila token belum
+ * dikenal — dan bila ketemu, token ditulis ke `tokens` + masuk pantauan 7 hari.
+ */
+export async function resolusiTokenLuas(
+  ticker: string | null,
+  ca: string | null,
+  chainPetunjuk: string | null,
+  posting: { handle: string; tweetId: string; waktu: number },
+  now = Date.now(),
+  opsi: { chainPasti?: boolean; zonaHi?: number | null; db?: Database.Database; pantau?: boolean } = {},
+): Promise<{ tok: TokenCall; sebutan: HasilSebutan | null }> {
+  const db = opsi.db ?? getDb();
+  const tok = await resolusiToken(ticker, ca, chainPetunjuk, now, { chainPasti: opsi.chainPasti, zonaHi: opsi.zonaHi });
+  if (tok.tokenId) return { tok, sebutan: null };
+
+  const s = await resolusiSebutan(ticker, ca ?? tok.ca, chainPetunjuk, {
+    chainPasti: opsi.chainPasti, zonaHi: opsi.zonaHi, now, db,
+  });
+  const catat = (tokenId: number | null): void => {
+    try { simpanResolusiSebutan(db, { handle: posting.handle, tweetId: posting.tweetId, ticker, waktu: posting.waktu, tokenId, hasil: s }, now); }
+    catch (err) { logger.debug({ err: String(err) }, "sebutan: simpan resolusi gagal"); }
+  };
+  if (!s.utama || s.ambigu) { catat(null); return { tok, sebutan: s }; }   // ambigu → JANGAN tebak
+  const row = simpanTokenSebutan(s.utama);
+  catat(row?.id ?? null);
+  if (!row) return { tok, sebutan: s };
+  if (opsi.pantau !== false) catatPantauSebutan(db, row.id, row.chain, posting.handle, now);
+  return { tok: dariRow(row, now), sebutan: s };
+}
+
+// ---------------------------------------------------------------------------
 // 4. SIMPAN
 // ---------------------------------------------------------------------------
 export const adaTabel = (db: Database.Database, nama: string): boolean =>
@@ -525,19 +920,39 @@ function kartuJamIni(now: number): number[] {
 export interface HasilLabel {
   zonaSentuhPada: number | null; zonaSentuhMcap: number | null; dasarUkur: number | null;
   puncak24j: number | null; puncak72j: number | null; puncak7h: number | null; dasar7h: number | null;
+  /** true = angka di atas berasal dari `harga_backfill` (candle bursa), BUKAN snapshot pengamatan kita. */
+  dariBackfill: boolean;
 }
 
-/** Hitung hasil satu call dari token_snapshots. `null` = belum terukur; TIDAK PERNAH dikarang menjadi 0. */
+/**
+ * Hitung hasil satu call dari token_snapshots. `null` = belum terukur; TIDAK PERNAH dikarang menjadi 0.
+ *
+ * CADANGAN BACKFILL (18 Sep 2026): bila kita sama sekali tidak memotret token itu, jalur harga boleh diambil
+ * dari `harga_backfill` (OHLCV GeckoTerminal, migrasi 077). Backfill menyimpan HARGA, sedangkan kolom hasil
+ * di sini berbicara MCAP, jadi harga dikalikan `rasioMcap` (= mcap ÷ harga pada titik acuan, yaitu pasokan
+ * beredar). Tanpa rasio itu angkanya tidak bisa dibandingkan dengan zona mcap yang disebut KOL, jadi
+ * backfill dilewati — lebih baik kosong daripada mcap karangan. Hasil yang memakai jalur ini SELALU
+ * ditandai `dariBackfill` dan dicetak sebagai "dari backfill" di kolom `catatan`.
+ */
 export function hitungHasilCall(
   db: Database.Database,
-  o: { tokenId: number; waktu: number; zonaHi: number | null; mcapSaat: number | null },
+  o: { tokenId: number; waktu: number; zonaHi: number | null; mcapSaat: number | null; chain?: string | null; ca?: string | null; rasioMcap?: number | null },
   now = Date.now(),
 ): HasilLabel {
-  const rows = db.prepare(
+  const kosong: HasilLabel = { zonaSentuhPada: null, zonaSentuhMcap: null, dasarUkur: null, puncak24j: null, puncak72j: null, puncak7h: null, dasar7h: null, dariBackfill: false };
+  const sampaiMs = Math.min(now, o.waktu + 14 * 24 * JAM);
+  let rows = db.prepare(
     "SELECT ts, mcap_usd m FROM token_snapshots WHERE token_id = ? AND ts >= ? AND ts <= ? AND mcap_usd IS NOT NULL ORDER BY ts",
-  ).all(o.tokenId, o.waktu, Math.min(now, o.waktu + 14 * 24 * JAM)) as Array<{ ts: number; m: number }>;
-  const kosong: HasilLabel = { zonaSentuhPada: null, zonaSentuhMcap: null, dasarUkur: null, puncak24j: null, puncak72j: null, puncak7h: null, dasar7h: null };
+  ).all(o.tokenId, o.waktu, sampaiMs) as Array<{ ts: number; m: number }>;
+  let dariBackfill = false;
+  if (!rows.length && o.chain && o.ca && o.rasioMcap && o.rasioMcap > 0 && adaTabel(db, "harga_backfill")) {
+    const bf = db.prepare(
+      "SELECT ts, harga h FROM harga_backfill WHERE chain = ? AND ca = ? AND ts >= ? AND ts <= ? AND harga > 0 ORDER BY ts",
+    ).all(o.chain, o.ca, o.waktu, sampaiMs) as Array<{ ts: number; h: number }>;
+    if (bf.length) { rows = bf.map((b) => ({ ts: b.ts, m: b.h * o.rasioMcap! })); dariBackfill = true; }
+  }
   if (!rows.length) return kosong;
+  kosong.dariBackfill = dariBackfill;
 
   let sentuhPada: number | null = null, sentuhMcap: number | null = null;
   if (o.zonaHi != null) {
@@ -561,6 +976,7 @@ export function hitungHasilCall(
     zonaSentuhPada: sentuhPada, zonaSentuhMcap: sentuhMcap, dasarUkur: dasar,
     puncak24j: puncak(24), puncak72j: puncak(72), puncak7h: puncak(168),
     dasar7h: sub7.length ? Math.min(...sub7.map((r) => r.m)) : null,
+    dariBackfill,
   };
 }
 
@@ -568,20 +984,35 @@ export function hitungHasilCall(
 export function labelKolCall(db: Database.Database = getDb(), now = Date.now(), maks = 20): number {
   if (!adaTabel(db, "kol_call")) return 0;
   const rows = db.prepare(
-    `SELECT id, token_id, waktu, zona_hi, mcap_saat FROM kol_call
+    `SELECT id, token_id, waktu, zona_hi, mcap_saat, harga_saat, chain, ca FROM kol_call
      WHERE token_id IS NOT NULL AND (dilabel_pada IS NULL OR dilabel_pada < ?) AND waktu <= ?
      ORDER BY waktu DESC LIMIT ?`,
-  ).all(now - 6 * JAM, now - 24 * JAM, maks) as Array<{ id: number; token_id: number; waktu: number; zona_hi: number | null; mcap_saat: number | null }>;
+  ).all(now - 6 * JAM, now - 24 * JAM, maks) as Array<{ id: number; token_id: number; waktu: number; zona_hi: number | null; mcap_saat: number | null; harga_saat: number | null; chain: string | null; ca: string | null }>;
   let n = 0;
   for (const r of rows) {
-    const h = hitungHasilCall(db, { tokenId: r.token_id, waktu: r.waktu, zonaHi: r.zona_hi, mcapSaat: r.mcap_saat }, now);
+    const h = hitungHasilCall(db, {
+      tokenId: r.token_id, waktu: r.waktu, zonaHi: r.zona_hi, mcapSaat: r.mcap_saat,
+      chain: r.chain, ca: r.ca, rasioMcap: rasioMcapCall(db, r),
+    }, now);
     db.prepare(
       `UPDATE kol_call SET zona_sentuh_pada = ?, zona_sentuh_mcap = ?, dasar_ukur = ?, puncak_24j = ?, puncak_72j = ?,
-        puncak_7h = ?, dasar_7h = ?, dilabel_pada = ? WHERE id = ?`,
-    ).run(h.zonaSentuhPada, h.zonaSentuhMcap, h.dasarUkur, h.puncak24j, h.puncak72j, h.puncak7h, h.dasar7h, now, r.id);
+        puncak_7h = ?, dasar_7h = ?, dilabel_pada = ?, catatan = ? WHERE id = ?`,
+    ).run(h.zonaSentuhPada, h.zonaSentuhMcap, h.dasarUkur, h.puncak24j, h.puncak72j, h.puncak7h, h.dasar7h, now,
+      h.dariBackfill ? "dari backfill (gecko:hour)" : null, r.id);
     n++;
   }
   return n;
+}
+
+/**
+ * Pasokan beredar (mcap ÷ harga) untuk mengubah harga backfill menjadi mcap. Urutan: angka SAAT CALL (paling
+ * sahih, karena itulah pasokan waktu itu), baru baris `tokens` hari ini. Memecoin biasanya bersuplai tetap,
+ * tetapi kalau keduanya kosong kita berhenti — jangan mengarang mcap.
+ */
+function rasioMcapCall(db: Database.Database, r: { token_id: number; mcap_saat: number | null; harga_saat: number | null }): number | null {
+  if (r.mcap_saat && r.harga_saat && r.harga_saat > 0) return r.mcap_saat / r.harga_saat;
+  const t = db.prepare("SELECT mcap_usd m, price_usd h FROM tokens WHERE id = ?").get(r.token_id) as { m: number | null; h: number | null } | undefined;
+  return t?.m && t.h && t.h > 0 ? t.m / t.h : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -605,7 +1036,9 @@ export async function kolCallTick(): Promise<void> {
     const handles = c.handle.map((h) => h.trim().replace(/^@/, "").toLowerCase()).filter((h) => /^[a-z0-9_]{1,20}$/.test(h));
     if (!handles.length) return;
     const batasUmur = now - c.umurMaksJam * JAM;
-    let nBaris = 0, nKartu = 0, nPos = 0;
+    let nBaris = 0, nKartu = 0, nPos = 0, nBaruPetak = 0, nAmbigu = 0, nTakPetak = 0;
+    // Pantauan sebutan: segarkan dulu (kv runner_<id> harus < 30 menit agar refreshPanasTick memotret)
+    const pantau = segarkanPantauSebutan(db, now);
 
     for (let i = 0; i < handles.length; i++) {
       const handle = handles[i]!;
@@ -620,8 +1053,14 @@ export async function kolCallTick(): Promise<void> {
           const sudah = db.prepare("SELECT 1 FROM kol_call WHERE handle = ? AND tweet_id = ? AND ticker = ?").get(handle, p.tweetId, tick ?? "");
           if (sudah) continue;
           const eT = tick ? ekstrakCallTicker(p.teks, tick) : e;   // zona milik ticker ini saja
-          const tok = await resolusiToken(tick, eT.ca[0] ?? null, eT.chain ?? p.chain, now,
-            { chainPasti: eT.chainPasti, zonaHi: eT.zonaHi });
+          // Resolusi LUAS: token yang belum pernah masuk semesta kita ikut dicari (DexScreener → Gecko),
+          // ditulis ke `tokens`, dan dipantau 7 hari — inilah penutup 59 posting yang hilang 17 Sep.
+          const { tok, sebutan } = await resolusiTokenLuas(tick, eT.ca[0] ?? null, eT.chain ?? p.chain,
+            { handle, tweetId: p.tweetId, waktu: p.waktu }, now,
+            { chainPasti: eT.chainPasti, zonaHi: eT.zonaHi, db });
+          if (sebutan?.ambigu) nAmbigu++;
+          else if (sebutan && !sebutan.utama) nTakPetak++;
+          else if (sebutan?.utama && tok.tokenId) nBaruPetak++;
           const layakKartu = (eT.jenis !== "sebut") && !!(tok.ca || tok.tokenId) && kartuJamIni(now).length < c.maksKartuPerJam;
           const b: BarisCall = {
             handle, tweetId: p.tweetId, waktu: p.waktu, teks: p.teks, url: p.url,
@@ -649,7 +1088,10 @@ export async function kolCallTick(): Promise<void> {
     if (c.simpanHari > 0) {
       try { db.prepare("DELETE FROM kol_call WHERE waktu < ? AND kartu = 0").run(now - c.simpanHari * 86_400_000); } catch { /* biarkan */ }
     }
-    logger.info({ handle: handles.length, posting: nPos, baru: nBaris, kartu: nKartu, label: nLabel }, "kol-call: tick selesai");
+    logger.info({
+      handle: handles.length, posting: nPos, baru: nBaris, kartu: nKartu, label: nLabel,
+      sebutanBaru: nBaruPetak, ambigu: nAmbigu, takTerpetakan: nTakPetak, pantau: pantau.aktif, pantauKeluar: pantau.keluar,
+    }, "kol-call: tick selesai");
   } catch (err) {
     logger.warn({ err: String(err) }, "kol-call: tick gagal");
   } finally {

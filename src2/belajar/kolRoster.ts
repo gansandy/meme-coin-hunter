@@ -23,7 +23,15 @@
 // jendela 7 hari membuat call apa pun terlihat kena; sebaliknya menilai KOL mingguan dengan 24 jam membuang
 // tesis yang memang belum jatuh tempo. Horizon hanya dibentuk dari call yang sudah matang (≥48 jam tindak
 // lanjut) dan minimal 3 call — kalau tidak, semua call kemarin akan terlihat "harian" hanya karena kita belum
-// sempat melihat hari keduanya.
+// sempat melihat hari keduanya. HORIZON MASIH KOSONG → handle tetap "belum", BUKAN ditolak dengan penggaris
+// 24 jam (18 Sep 2026: begitu resolusi sebutan menaikkan @lordjewawut ke 5 call, aturan lama langsung
+// menjatuhkannya di 24 jam — persis kesalahan yang dokumen ini larang). Kecualinya hanya bila ≥minCall call-nya
+// sudah matang penuh (≥4 minggu) dan tetap jarang ≥2× di seluruh jendela: itu vonis yang sah tanpa horizon.
+//
+// JALUR HARGA BOLEH DARI BACKFILL (18 Sep 2026, migrasi 077): call lama yang tokennya tak pernah kita potret
+// dinilai dari `harga_backfill` (OHLCV GeckoTerminal). Itu SELALU dihitung terpisah di kolom `n_call_backfill`
+// dan ikut tercetak di alasan vonis — vonis yang bersandar pada candle bursa tidak sekuat vonis dari snapshot
+// yang kita saksikan sendiri.
 //
 // KOLOM ALERT DIPISAH: alert_hit18 dihitung dari kol_alert (copyfomo) dan TIDAK PERNAH dicampur ke n_call/hit24.
 // Alert copyfomo adalah jejak BELI on-chain yang dilaporkan pihak ketiga; call X adalah ucapan si orang sendiri.
@@ -40,6 +48,7 @@ import { getDb } from "../db/database.js";
 import { getText } from "../util/http.js";
 import { logger } from "../util/logger.js";
 import { ekstrakCall as ekstrakCallKol, type JenisCall } from "./kolCall.js";
+import { punyaBackfill } from "./hargaBackfill.js";
 
 /** Ambang call terverifikasi sebelum sebuah handle boleh divonis sama sekali. */
 export const MIN_CALL = 5;
@@ -70,6 +79,8 @@ export interface BarisRoster {
   mcapMed: number | null;
   ddMed: number | null;           // penurunan lanjutan median sesudah zonanya tersentuh
   nRencana: number;               // posting bergaya "narasi + zona + tahan"
+  /** berapa dari nCall yang jalur harganya datang dari backfill (candle bursa), bukan snapshot kita sendiri */
+  nCallBackfill: number;
   nAlert: number;
   alertHit18: number | null;
   status: StatusRoster;
@@ -285,6 +296,8 @@ export interface HasilCall {
   zonaSentuh: boolean | null;
   /** Penurunan LANJUTAN setelah zonanya tersentuh (0,35 = −35 %). null bila zona tak disebut / tak tersentuh. */
   ddSetelahZona: number | null;
+  /** true = jalur harganya (sebagian/seluruhnya) dari `harga_backfill`, bukan pengamatan langsung kita. */
+  dariBackfill: boolean;
 }
 
 /** Ambang horizon (jam). Harian = puncak biasanya datang dalam sehari; mingguan = dalam sepekan. */
@@ -315,11 +328,50 @@ interface JalurHarga {
   low24: number;                                     // dasar 24 jam (untuk cek zona tersentuh)
   mcap0: number | null;
   deret: TitikHarga[] | null;                        // hanya diisi jalur RINCI (penilaian call), bukan jalur alert
+  /** true = sebagian jalurnya datang dari `harga_backfill` (candle bursa), bukan pengamatan kita sendiri. */
+  dariBackfill: boolean;
 }
 
-const qHarga0 = (db: Database.Database, tokenId: number, ts: number) =>
-  db.prepare("SELECT price_usd h, mcap_usd m FROM token_snapshots WHERE token_id = ? AND ts <= ? AND price_usd > 0 ORDER BY ts DESC LIMIT 1")
+/**
+ * Potongan SQL jalur harga. Sumbernya tiga: `mikro_token` & `token_snapshots` (pengamatan kita) dan sejak
+ * 18 Sep 2026 `harga_backfill` (OHLCV GeckoTerminal, migrasi 077) untuk call lama yang saat itu tidak kita
+ * potret sama sekali. Kolom `bf` membawa asal-usulnya sampai ke vonis — call yang hanya berdiri di atas
+ * backfill WAJIB dilaporkan sebagai "dari backfill", bukan disamakan dengan call yang kita saksikan sendiri.
+ */
+function sumberHarga(db: Database.Database): string {
+  const bf = punyaBackfill(db)
+    ? " UNION ALL SELECT ts ts, harga h, 1 bf FROM harga_backfill WHERE token_id = ? AND ts BETWEEN ? AND ? AND harga > 0"
+    : "";
+  return "SELECT ts ts, harga h, 0 bf FROM mikro_token WHERE token_id = ? AND ts BETWEEN ? AND ? AND harga > 0"
+    + " UNION ALL SELECT ts ts, price_usd h, 0 bf FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0"
+    + bf;
+}
+
+/** Parameter untuk `sumberHarga` (2 atau 3 kali triplet token/rentang, tergantung ada tidaknya harga_backfill). */
+function paramHarga(db: Database.Database, tokenId: number, a: number, b: number): unknown[] {
+  const p = [tokenId, a, b, tokenId, a, b];
+  return punyaBackfill(db) ? [...p, tokenId, a, b] : p;
+}
+
+/**
+ * Harga (dan mcap) ACUAN pada detik posting. Snapshot kita dulu; bila tidak ada satu pun — kasus semua call
+ * lama yang tokennya belum pernah masuk semesta kita — dipakai `harga_backfill`, dan mcap-nya diturunkan dari
+ * pasokan beredar hari ini (tokens.mcap ÷ tokens.harga). Kalau pasokan itu pun tidak diketahui, mcap dibiarkan
+ * `null`: tier mcap dan zona bersatuan mcap memang tidak bisa dihitung, dan itu ditulis apa adanya.
+ */
+function qHarga0(db: Database.Database, tokenId: number, ts: number): { h: number; m: number | null; bf: boolean } | undefined {
+  const s = db.prepare("SELECT price_usd h, mcap_usd m FROM token_snapshots WHERE token_id = ? AND ts <= ? AND price_usd > 0 ORDER BY ts DESC LIMIT 1")
     .get(tokenId, ts + 120e3) as { h: number; m: number | null } | undefined;
+  if (s?.h) return { h: s.h, m: s.m, bf: false };
+  if (!punyaBackfill(db)) return undefined;
+  // backfill berformat candle JAM: titik ≤ ts dipakai, dengan toleransi 1 jam ke depan (candle yang memuat ts)
+  const b = db.prepare("SELECT harga h FROM harga_backfill WHERE token_id = ? AND ts <= ? AND harga > 0 ORDER BY ts DESC LIMIT 1")
+    .get(tokenId, ts + 3_600e3) as { h: number } | undefined;
+  if (!b?.h) return undefined;
+  const t = db.prepare("SELECT mcap_usd m, price_usd p FROM tokens WHERE id = ?").get(tokenId) as { m: number | null; p: number | null } | undefined;
+  const rasio = t?.m && t.p && t.p > 0 ? t.m / t.p : null;
+  return { h: b.h, m: rasio ? b.h * rasio : null, bf: true };
+}
 
 /**
  * Jalur harga MURAH (hanya MIN/MAX per rentang) — dipakai jalur alert copyfomo yang pasangannya ribuan.
@@ -328,11 +380,9 @@ const qHarga0 = (db: Database.Database, tokenId: number, ts: number) =>
 function jalurHarga(db: Database.Database, tokenId: number, ts: number): JalurHarga | null {
   const s0 = qHarga0(db, tokenId, ts);
   if (!s0?.h) return null;
-  const rentang = (a: number, b: number): { mx: number | null; mn: number | null } =>
-    db.prepare(
-      "SELECT MAX(h) mx, MIN(h) mn FROM (SELECT harga h FROM mikro_token WHERE token_id = ? AND ts BETWEEN ? AND ? AND harga > 0"
-      + " UNION ALL SELECT price_usd h FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0)",
-    ).get(tokenId, a, b, tokenId, a, b) as { mx: number | null; mn: number | null };
+  const rentang = (a: number, b: number): { mx: number | null; mn: number | null; bf: number | null } =>
+    db.prepare(`SELECT MAX(h) mx, MIN(h) mn, MAX(bf) bf FROM (${sumberHarga(db)})`)
+      .get(...paramHarga(db, tokenId, a, b)) as { mx: number | null; mn: number | null; bf: number | null };
   const j24 = rentang(ts, ts + 24 * 3600e3);
   if (j24.mx === null) return null;                    // tanpa jalur harga sesudahnya, call ini tidak terverifikasi
   const j7 = rentang(ts, ts + 7 * 86400e3);
@@ -344,6 +394,7 @@ function jalurHarga(db: Database.Database, tokenId: number, ts: number): JalurHa
     maks7h: Math.max(j7.mx ?? j24.mx, s0.h),
     min7: Math.min(j7.mn ?? j24.mn ?? s0.h, s0.h),
     low24: Math.min(j24.mn ?? s0.h, s0.h), mcap0: s0.m, deret: null,
+    dariBackfill: s0.bf || !!(j24.bf || j7.bf),
   };
 }
 
@@ -356,10 +407,8 @@ function jalurRinci(db: Database.Database, tokenId: number, ts: number, sampai: 
   const s0 = qHarga0(db, tokenId, ts);
   if (!s0?.h) return null;
   const deret = db.prepare(
-    "SELECT ts, h FROM (SELECT ts ts, harga h FROM mikro_token WHERE token_id = ? AND ts BETWEEN ? AND ? AND harga > 0"
-    + " UNION ALL SELECT ts ts, price_usd h FROM token_snapshots WHERE token_id = ? AND ts BETWEEN ? AND ? AND price_usd > 0)"
-    + " ORDER BY ts LIMIT ?",
-  ).all(tokenId, ts, sampai, tokenId, ts, sampai, maksTitik) as TitikHarga[];
+    `SELECT ts, h, bf FROM (${sumberHarga(db)}) ORDER BY ts LIMIT ?`,
+  ).all(...paramHarga(db, tokenId, ts, sampai), maksTitik) as Array<TitikHarga & { bf: number }>;
   if (!deret.length) return null;
   const hingga = (jam: number): TitikHarga[] => deret.filter((d) => d.ts <= ts + jam * 3600e3);
   const mx = (a: TitikHarga[]): number => a.reduce((m, d) => Math.max(m, d.h), s0.h);
@@ -369,11 +418,30 @@ function jalurRinci(db: Database.Database, tokenId: number, ts: number, sampai: 
     harga0: s0.h,
     maks24: mx(d24), maks72: mx(hingga(72)), maks7h: mx(deret),
     min7: mn(deret), low24: mn(d24), mcap0: s0.m, deret,
+    dariBackfill: s0.bf || deret.some((d) => d.bf === 1),
   };
 }
 
-/** Token yang dimaksud sebuah call: CA dulu (pasti), baru ticker (hanya bila SATU token cocok — kalau ambigu, dibuang). */
+/**
+ * Token yang dimaksud sebuah call: resolusi tersimpan dulu, lalu CA (pasti), baru ticker (hanya bila SATU token
+ * cocok — kalau ambigu, dibuang).
+ *
+ * RESOLUSI TERSIMPAN (`kol_sebut_resolusi`, migrasi 077) didahulukan karena di sanalah chain, zona mcap dan
+ * likuiditas sudah ditimbang saat posting itu dibaca (dengan jaringan). Fungsi ini sinkron dan tanpa jaringan,
+ * jadi tanpa baris itu ticker yang punya banyak kembaran akan selamanya dibuang sebagai "ambigu" walaupun
+ * jawabannya sudah kita ketahui. Baris ber-`ambigu = 1` tetap TIDAK dipakai — itu memang jawaban "tidak tahu".
+ */
 export function cariToken(c: CallX, db: Database.Database = getDb(), now = Date.now()): { id: number; chain: string } | null {
+  try {
+    const tick = [...c.ticker.map((t) => t.toUpperCase()), ""];
+    const tanda = tick.map(() => "?").join(",");
+    const r = db.prepare(
+      `SELECT token_id, chain FROM kol_sebut_resolusi
+        WHERE handle = ? AND tweet_id = ? AND ambigu = 0 AND token_id IS NOT NULL AND UPPER(ticker) IN (${tanda})
+        ORDER BY pada DESC LIMIT 1`,
+    ).get(c.handle, c.tweetId, ...tick) as { token_id: number; chain: string } | undefined;
+    if (r) return { id: r.token_id, chain: r.chain };
+  } catch { /* tabel belum ada (migrasi 077 belum jalan) */ }
   for (const ca of c.ca) {
     const t = db.prepare("SELECT id, chain FROM tokens WHERE lower(address) = lower(?) ORDER BY last_updated_at DESC LIMIT 1").get(ca) as { id: number; chain: string } | undefined;
     if (t) return t;
@@ -432,7 +500,7 @@ export function nilaiCall(c: CallX, db: Database.Database = getDb(), now = Date.
     rug7: j.min7 / j.harga0 <= 0.1,
     puncak, jamPuncak, jam2x: ts2x === null ? null : (ts2x - c.waktu) / 3600e3,
     jamTerpantau: (sampai - c.waktu) / 3600e3,
-    mcap0: j.mcap0, zonaSentuh, ddSetelahZona,
+    mcap0: j.mcap0, zonaSentuh, ddSetelahZona, dariBackfill: j.dariBackfill,
   };
 }
 
@@ -508,8 +576,14 @@ export const AMBANG_BAKU: AmbangRoster = { minCall: MIN_CALL, minHit24: 0.3, mak
  * Vonis satu handle. Sengaja hanya tiga keluaran dan satu di antaranya berarti "saya belum tahu".
  * Handle yang diblokir pemilik langsung ditolak tanpa melihat angka — itu keputusan pemilik, bukan data.
  */
+/** Jam tindak lanjut yang membuat sebuah call dianggap MATANG PENUH (≥4 minggu ≈ horizon terpanjang yang kita ukur). */
+export const JAM_MATANG_PENUH = 28 * 24;
+
 export function vonis(
-  b: Pick<BarisRoster, "nCall" | "hit24" | "rug7" | "xTerkonfirmasi"> & { horizon?: Horizon | null; hitHorizon?: number | null },
+  b: Pick<BarisRoster, "nCall" | "hit24" | "rug7" | "xTerkonfirmasi"> & {
+    horizon?: Horizon | null; hitHorizon?: number | null; nCallBackfill?: number | null;
+    hit7h?: number | null; nMatangPenuh?: number | null;
+  },
   diblokir: boolean,
   a: AmbangRoster = AMBANG_BAKU,
 ): { status: StatusRoster; alasan: string } {
@@ -521,10 +595,27 @@ export function vonis(
   // Menilai KOL harian dengan jendela 7 hari membuat call apa pun terlihat kena; sebaliknya menilai KOL mingguan
   // dengan 24 jam membuang tesis yang memang belum jatuh tempo. Horizon belum diketahui → jatuh ke 24 jam.
   const h = b.horizon ?? null;
+  // HORIZON BELUM DIKETAHUI (<3 call matang yang pernah naik): jangan pakai penggaris 24 jam. Menilai KOL yang
+  // mungkin bulanan dengan jendela sehari persis kesalahan yang dilarang dokumen ini sendiri — dan "belum tahu
+  // horizonnya" itu murni soal UKURAN SAMPEL, sebab yang menurut aturan modul ini tidak boleh berbuah "ditolak".
+  // Pengecualian supaya tidak jadi celah: bila ≥minCall call-nya sudah matang penuh (≥4 minggu tindak lanjut)
+  // dan tetap jarang ≥2× di seluruh jendela pengamatan, itu vonis yang sah tanpa perlu tahu horizonnya.
+  if (!h) {
+    const matang = b.nMatangPenuh ?? 0;
+    const nilaiPenuh = b.hit7h ?? 0;
+    const bfL = (b.nCallBackfill ?? 0) > 0 ? ` (${b.nCallBackfill} dari backfill)` : "";
+    if (matang >= a.minCall && nilaiPenuh < a.minHit24) {
+      return { status: "ditolak", alasan: `${matang} call matang penuh, hanya ${Math.round(nilaiPenuh * 100)} % pernah ≥2× di seluruh jendela${bfL}` };
+    }
+    return { status: "belum", alasan: `${b.nCall} call terverifikasi tetapi horizon belum terbaca (butuh ≥3 call matang yang pernah naik) — belum ada penggaris yang sah${bfL}` };
+  }
   const nilai = (h ? b.hitHorizon : b.hit24) ?? 0;
   const label = h === "mingguan" ? "≥2×/7 h" : h === "bulanan" ? "≥2×/30 h" : "≥2×/24 j";
-  if (nilai < a.minHit24) return { status: "ditolak", alasan: `hanya ${Math.round(nilai * 100)} % call ${label} (butuh ≥${Math.round(a.minHit24 * 100)} %)` };
-  return { status: "valid", alasan: `${b.nCall} call${h ? ` ${h}` : ""}, ${Math.round(nilai * 100)} % ${label}, rug ${Math.round((b.rug7 ?? 0) * 100)} %` };
+  // Jalur harga yang dipinjam dari candle bursa TIDAK disembunyikan: vonis yang berdiri di atasnya harus
+  // terbaca sebagai vonis yang lebih lemah daripada vonis dari snapshot yang kita saksikan sendiri.
+  const bf = (b.nCallBackfill ?? 0) > 0 ? ` (${b.nCallBackfill} dari backfill)` : "";
+  if (nilai < a.minHit24) return { status: "ditolak", alasan: `hanya ${Math.round(nilai * 100)} % call ${label} (butuh ≥${Math.round(a.minHit24 * 100)} %)${bf}` };
+  return { status: "valid", alasan: `${b.nCall} call${h ? ` ${h}` : ""}, ${Math.round(nilai * 100)} % ${label}, rug ${Math.round((b.rug7 ?? 0) * 100)} %${bf}` };
 }
 
 /** Label pendek untuk kartu 📣 kolCall: "harian · mikro <$100k · dd −38 %". Satu tempat saja supaya seragam. */
@@ -581,11 +672,11 @@ export function susunRoster(
 
   // call per handle
   interface Akum {
-    n: number; h24: number; h72: number; h7h: number; rug: number; puncak: number[];
+    n: number; nBf: number; matang: number; h24: number; h72: number; h7h: number; rug: number; puncak: number[];
     zona: number; sentuh: number; rencana: number;
     jamPuncak: number[]; jam2x: number[]; mcap: number[]; dd: number[];
   }
-  const kosong = (): Akum => ({ n: 0, h24: 0, h72: 0, h7h: 0, rug: 0, puncak: [], zona: 0, sentuh: 0, rencana: 0, jamPuncak: [], jam2x: [], mcap: [], dd: [] });
+  const kosong = (): Akum => ({ n: 0, nBf: 0, matang: 0, h24: 0, h72: 0, h7h: 0, rug: 0, puncak: [], zona: 0, sentuh: 0, rencana: 0, jamPuncak: [], jam2x: [], mcap: [], dd: [] });
   const perCall = new Map<string, Akum>();
   for (const c of callDariXSebut(hari, db, now)) {
     const s0 = perCall.get(c.handle) ?? kosong();
@@ -595,6 +686,8 @@ export function susunRoster(
     if (!r) continue;
     const s = perCall.get(c.handle)!;
     s.n++;
+    if (r.dariBackfill) s.nBf++;
+    if (r.jamTerpantau >= JAM_MATANG_PENUH) s.matang++;
     if (r.hit24) s.h24++;
     if (r.hit72) s.h72++;
     if (r.hit7h) s.h7h++;
@@ -625,6 +718,9 @@ export function susunRoster(
       hit24: s && s.n ? s.h24 / s.n : null,
       rug7: s && s.n ? s.rug / s.n : null,
       xTerkonfirmasi, horizon, hitHorizon,
+      nCallBackfill: s?.nBf ?? 0,
+      hit7h: s && s.n ? s.h7h / s.n : null,
+      nMatangPenuh: s?.matang ?? 0,
     };
     const v = vonis(dasar, diblokir.has(k.handleX) || diblokir.has(k.handleFomo ?? ""), ambang);
     out.push({
@@ -650,6 +746,7 @@ export function susunRoster(
       mcapMed,
       ddMed: s ? med(s.dd) : null,
       nRencana: s?.rencana ?? 0,
+      nCallBackfill: s?.nBf ?? 0,
       nAlert: a?.n ?? 0,
       alertHit18: a?.hit18 ?? null,
       status: v.status,
@@ -668,8 +765,8 @@ export function simpanRoster(baris: BarisRoster[], db: Database.Database = getDb
   const ins = db.prepare(`INSERT INTO kol_roster
       (handle_x, handle_fomo, wallet_json, chain, sumber, x_terkonfirmasi, n_call, hit24, hit72, rug7, puncak_med,
        n_zona, n_zona_sentuh, horizon, jam_puncak_med, jam_2x_med, hit_horizon, hit7h, tier_mcap, mcap_med, dd_med,
-       n_rencana, n_alert, alert_hit18, status, alasan, pertama, diperbarui)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       n_rencana, n_call_backfill, n_alert, alert_hit18, status, alasan, pertama, diperbarui)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(handle_x) DO UPDATE SET
       handle_fomo = COALESCE(excluded.handle_fomo, kol_roster.handle_fomo),
       wallet_json = excluded.wallet_json, chain = COALESCE(excluded.chain, kol_roster.chain),
@@ -679,7 +776,7 @@ export function simpanRoster(baris: BarisRoster[], db: Database.Database = getDb
       horizon = excluded.horizon, jam_puncak_med = excluded.jam_puncak_med, jam_2x_med = excluded.jam_2x_med,
       hit_horizon = excluded.hit_horizon, hit7h = excluded.hit7h, tier_mcap = excluded.tier_mcap,
       mcap_med = excluded.mcap_med, dd_med = excluded.dd_med, n_rencana = excluded.n_rencana,
-      n_alert = excluded.n_alert, alert_hit18 = excluded.alert_hit18,
+      n_call_backfill = excluded.n_call_backfill, n_alert = excluded.n_alert, alert_hit18 = excluded.alert_hit18,
       status = excluded.status, alasan = excluded.alasan, diperbarui = excluded.diperbarui`);
   let n = 0;
   const tulis = db.transaction((rows: BarisRoster[]) => {
@@ -688,7 +785,7 @@ export function simpanRoster(baris: BarisRoster[], db: Database.Database = getDb
         b.handleX, b.handleFomo, JSON.stringify(b.wallet), b.chain, b.sumber.join("+"), b.xTerkonfirmasi ? 1 : 0,
         b.nCall, b.hit24, b.hit72, b.rug7, b.puncakMed, b.nZona, b.nZonaSentuh,
         b.horizon, b.jamPuncakMed, b.jam2xMed, b.hitHorizon, b.hit7h, b.tierMcap, b.mcapMed, b.ddMed, b.nRencana,
-        b.nAlert, b.alertHit18, b.status, b.alasan, now, now,
+        b.nCallBackfill, b.nAlert, b.alertHit18, b.status, b.alasan, now, now,
       ).changes;
     }
   });
@@ -723,6 +820,7 @@ export function bacaRoster(db: Database.Database = getDb()): BarisRoster[] {
     mcapMed: r["mcap_med"] == null ? null : Number(r["mcap_med"]),
     ddMed: r["dd_med"] == null ? null : Number(r["dd_med"]),
     nRencana: Number(r["n_rencana"] ?? 0),
+    nCallBackfill: Number(r["n_call_backfill"] ?? 0),
     nAlert: Number(r["n_alert"] ?? 0),
     alertHit18: r["alert_hit18"] === null ? null : Number(r["alert_hit18"]),
     status: String(r["status"] ?? "belum") as StatusRoster,
@@ -753,8 +851,9 @@ export function ringkasKolRoster(maks = 15, db: Database.Database = getDb()): st
   const minCall = getConfig().kolRoster.minCall;
   const baris = (x: BarisRoster): string => {
     const hMed = x.jamPuncakMed === null ? "" : ` · puncak ~${x.jamPuncakMed < 24 ? `${Math.round(x.jamPuncakMed)} j` : `${(x.jamPuncakMed / 24).toFixed(1)} h`}`;
+    const bf = x.nCallBackfill ? ` · ${x.nCallBackfill} dari backfill` : "";
     const call = x.nCall
-      ? `${x.nCall} call · ≥2×/24j ${pct(x.hit24)}${x.hit7h !== null ? ` · ≥2×/7h ${pct(x.hit7h)}` : ""} · rug ${pct(x.rug7)}${hMed}`
+      ? `${x.nCall} call · ≥2×/24j ${pct(x.hit24)}${x.hit7h !== null ? ` · ≥2×/7h ${pct(x.hit7h)}` : ""} · rug ${pct(x.rug7)}${hMed}${bf}`
       : `belum ada call terverifikasi${x.nRencana ? ` (${x.nRencana} posting bergaya rencana+zona)` : ""}`;
     const zona = x.nZona ? ` · zona ${x.nZonaSentuh}/${x.nZona} tersentuh` : "";
     const al = x.nAlert ? ` · [alert copyfomo ${x.nAlert}, ≥1,8×/24j ${pct(x.alertHit18)}]` : "";

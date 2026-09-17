@@ -11,9 +11,13 @@
 //   G. Simpan → baca kembali: nilai bulat kembali utuh, handle ganda tidak menggandakan baris.
 //   H. Jenis main (perintah pemilik): horizon dari jam-ke-puncak, tier mcap, drawdown setelah zona, dan
 //      VONIS DI HORIZON SENDIRI — KOL mingguan tidak boleh gugur hanya karena 24 jam pertamanya sepi.
+//   I. Resolusi sebutan tersimpan (kol_sebut_resolusi): ticker kembar yang sudah diputus dipakai apa adanya,
+//      baris ber-`ambigu` TIDAK dipakai, dan jalur harga boleh datang dari harga_backfill dengan LABEL.
+//   J. Horizon belum terbaca: handle TIDAK boleh ditolak dengan penggaris 24 jam — kecuali call-nya sudah
+//      matang penuh (≥4 minggu) dan tetap jarang ≥2×.
 import Database from "better-sqlite3";
 import {
-  AMBANG_BAKU, bacaRoster, callDariPosting, ekstrakTwitterFomoscan, handleSah, handleValid,
+  AMBANG_BAKU, bacaRoster, callDariPosting, cariToken, ekstrakTwitterFomoscan, handleSah, handleValid,
   hitAlert, horizonDari, kumpulkanKandidat, labelJenisMain, nilaiCall, normHandle, simpanRoster,
   susunRoster, tierDari, vonis,
   type CallX,
@@ -37,7 +41,7 @@ const SKEMA = [
   "CREATE TABLE sumber_china (handle TEXT, chain TEXT, wallet TEXT)",
   "CREATE TABLE x_sebut (handle TEXT, tweet_id TEXT, waktu INTEGER, teks TEXT)",
   "CREATE TABLE kol_alert (handle TEXT, arah TEXT, chain TEXT, ca TEXT, harga REAL, pada INTEGER)",
-  "CREATE TABLE tokens (id INTEGER PRIMARY KEY, chain TEXT, address TEXT, symbol TEXT, last_updated_at INTEGER)",
+  "CREATE TABLE tokens (id INTEGER PRIMARY KEY, chain TEXT, address TEXT, symbol TEXT, last_updated_at INTEGER, price_usd REAL, mcap_usd REAL)",
   "CREATE TABLE token_snapshots (token_id INTEGER, ts INTEGER, price_usd REAL, mcap_usd REAL)",
   "CREATE TABLE mikro_token (token_id INTEGER, ts INTEGER, harga REAL)",
   `CREATE TABLE kol_roster (
@@ -48,9 +52,18 @@ const SKEMA = [
     n_zona INTEGER NOT NULL DEFAULT 0, n_zona_sentuh INTEGER NOT NULL DEFAULT 0,
     horizon TEXT, jam_puncak_med REAL, jam_2x_med REAL, hit_horizon REAL, hit7h REAL,
     tier_mcap TEXT, mcap_med REAL, dd_med REAL, n_rencana INTEGER NOT NULL DEFAULT 0,
+    n_call_backfill INTEGER NOT NULL DEFAULT 0,
     n_alert INTEGER NOT NULL DEFAULT 0, alert_hit18 REAL,
     status TEXT NOT NULL DEFAULT 'belum', alasan TEXT, pertama INTEGER NOT NULL, diperbarui INTEGER NOT NULL)`,
   "CREATE UNIQUE INDEX uq_kol_roster ON kol_roster(handle_x)",
+  `CREATE TABLE harga_backfill (id INTEGER PRIMARY KEY AUTOINCREMENT, token_id INTEGER, chain TEXT NOT NULL, ca TEXT NOT NULL,
+    pool TEXT, ts INTEGER NOT NULL, harga REAL NOT NULL, tinggi REAL, rendah REAL, volume REAL, sumber TEXT NOT NULL,
+    diambil_pada INTEGER NOT NULL)`,
+  `CREATE TABLE kol_sebut_resolusi (id INTEGER PRIMARY KEY AUTOINCREMENT, handle TEXT NOT NULL, tweet_id TEXT NOT NULL,
+    ticker TEXT NOT NULL DEFAULT '', ca_disebut TEXT, waktu INTEGER NOT NULL, chain TEXT, ca TEXT, token_id INTEGER,
+    symbol TEXT, ambigu INTEGER NOT NULL DEFAULT 0, jalur TEXT NOT NULL, sebab TEXT,
+    kandidat_json TEXT NOT NULL DEFAULT '[]', pada INTEGER NOT NULL)`,
+  "CREATE UNIQUE INDEX uq_kol_sebut_resolusi ON kol_sebut_resolusi(handle, tweet_id, ticker)",
 ];
 
 function dbUji(): Database.Database {
@@ -161,9 +174,11 @@ console.log("\nE. Ambang ≥5 call & vonis");
   cek("X belum terkonfirmasi → belum dinilai", vonis({ nCall: 9, hit24: 1, rug7: 0, xTerkonfirmasi: false }, false, A).status === "belum");
   const empat = vonis({ nCall: 4, hit24: 1, rug7: 0, xTerkonfirmasi: true }, false, A);
   cek("4 call sempurna tetap 'belum dinilai'", empat.status === "belum" && /butuh ≥5/.test(empat.alasan));
-  cek("5 call bagus → valid", vonis({ nCall: 5, hit24: 0.6, rug7: 0.2, xTerkonfirmasi: true }, false, A).status === "valid");
+  // horizon disebut EKSPLISIT: sejak 18 Sep 2026 vonis angka hanya sah kalau penggarisnya sudah diketahui
+  // (tanpa horizon, hasilnya "belum" — diuji tersendiri di bagian J).
+  cek("5 call bagus (horizon diketahui) → valid", vonis({ nCall: 5, hit24: 0.6, rug7: 0.2, xTerkonfirmasi: true, horizon: "harian", hitHorizon: 0.6 }, false, A).status === "valid");
   cek("rug mayoritas → ditolak", vonis({ nCall: 8, hit24: 0.9, rug7: 0.8, xTerkonfirmasi: true }, false, A).status === "ditolak");
-  cek("hit24 di bawah ambang → ditolak", vonis({ nCall: 8, hit24: 0.1, rug7: 0, xTerkonfirmasi: true }, false, A).status === "ditolak");
+  cek("hit24 di bawah ambang (horizon harian) → ditolak", vonis({ nCall: 8, hit24: 0.1, rug7: 0, xTerkonfirmasi: true, horizon: "harian", hitHorizon: 0.1 }, false, A).status === "ditolak");
   cek("diblokir pemilik → ditolak tanpa melihat angka", vonis({ nCall: 99, hit24: 1, rug7: 0, xTerkonfirmasi: true }, true, A).status === "ditolak");
   cek("nCall 0 tidak pernah 'ditolak' karena angka", vonis({ nCall: 0, hit24: null, rug7: null, xTerkonfirmasi: true }, false, A).status === "belum");
 
@@ -271,6 +286,74 @@ console.log("\nH. Jenis main: horizon, tier mcap, drawdown, vonis per horizon");
   cek("tier mikro terbaca", f?.tierMcap === "mikro");
   cek("tanpa zona: dd tetap null (tidak dikarang)", f?.ddMed === null);
   db.close();
+}
+
+// ==========================================================================
+console.log("\nI. Resolusi sebutan tersimpan + jalur harga dari backfill (berlabel)");
+{
+  const db = dbUji();
+  const t0 = NOW - 6 * HARI;
+  // dua token bersimbol sama → cariToken lama membuangnya sebagai ambigu
+  db.prepare("INSERT INTO tokens (id, chain, address, symbol, last_updated_at) VALUES (61, 'bsc', '0xkembar1', 'TWIN', ?)").run(NOW);
+  db.prepare("INSERT INTO tokens (id, chain, address, symbol, last_updated_at) VALUES (62, 'solana', 'SoTwin2', 'TWIN', ?)").run(NOW);
+  db.prepare("INSERT INTO token_snapshots (token_id, ts, price_usd, mcap_usd) VALUES (61, ?, 0.001, 1000000)").run(t0 - 60_000);
+  db.prepare("INSERT INTO mikro_token (token_id, ts, harga) VALUES (61, ?, 0.004)").run(t0 + 5 * JAM);
+
+  const c: CallX = { handle: "pemutus", tweetId: "t1", waktu: t0, teks: "$TWIN", ticker: ["TWIN"], ca: [], chain: null, jenis: "sebut", zona: null };
+  cek("ticker kembar tanpa resolusi → tidak dipetakan (perilaku lama tetap)", cariToken(c, db, NOW) === null);
+
+  db.prepare(`INSERT INTO kol_sebut_resolusi (handle, tweet_id, ticker, waktu, chain, ca, token_id, symbol, ambigu, jalur, pada)
+    VALUES ('pemutus', 't1', 'TWIN', ?, 'bsc', '0xkembar1', 61, 'TWIN', 0, 'dexscreener', ?)`).run(t0, NOW);
+  cek("resolusi tersimpan dipakai cariToken", cariToken(c, db, NOW)?.id === 61);
+  cek("call kembar kini bisa dinilai", (nilaiCall(c, db, NOW)?.puncak ?? 0) >= 4);
+  cek("jalur harga snapshot TIDAK berlabel backfill", nilaiCall(c, db, NOW)?.dariBackfill === false);
+
+  // baris ambigu tetap dibuang — "tidak tahu" bukan tebakan
+  const c2: CallX = { ...c, tweetId: "t2" };
+  db.prepare(`INSERT INTO kol_sebut_resolusi (handle, tweet_id, ticker, waktu, chain, ca, token_id, symbol, ambigu, jalur, pada)
+    VALUES ('pemutus', 't2', 'TWIN', ?, 'bsc', '0xkembar1', 61, 'TWIN', 1, 'dexscreener', ?)`).run(t0, NOW);
+  cek("baris ambigu tidak dipakai (tetap tak terpetakan)", cariToken(c2, db, NOW) === null);
+
+  // token yang TIDAK pernah kita potret: jalur harga hanya dari backfill → hasil WAJIB berlabel
+  db.prepare("INSERT INTO tokens (id, chain, address, symbol, last_updated_at, price_usd, mcap_usd) VALUES (63, 'robinhood', '0xbf', 'BFONLY', ?, 0.002, 2000000)").run(NOW);
+  const insBf = db.prepare("INSERT INTO harga_backfill (token_id, chain, ca, ts, harga, sumber, diambil_pada) VALUES (63, 'robinhood', '0xbf', ?, ?, 'gmgn:1h', ?)");
+  insBf.run(t0, 0.001, NOW);
+  insBf.run(t0 + 6 * JAM, 0.0035, NOW);
+  insBf.run(t0 + 100 * JAM, 0.0009, NOW);
+  const cb: CallX = { handle: "backfiller", tweetId: "b1", waktu: t0, teks: "$BFONLY", ticker: ["BFONLY"], ca: [], chain: null, jenis: "sebut", zona: null };
+  const hb = nilaiCall(cb, db, NOW);
+  cek("token tanpa snapshot kini terverifikasi lewat backfill", hb !== null && hb.puncak >= 3, JSON.stringify(hb?.puncak));
+  cek("hasilnya BERLABEL dari backfill", hb?.dariBackfill === true);
+  cek("hit 24 jam terbaca dari candle backfill", hb?.hit24 === true);
+
+  // supaya handle ini jadi kandidat roster (susunRoster membaca posting dari x_sebut, bukan dari CallX lepas)
+  db.prepare("INSERT INTO x_sebut VALUES (?,?,?,?)").run("backfiller", "b1", t0, "serok $BFONLY di sini");
+  const baris = susunRoster(14, db, NOW, new Map(), new Map()).find((x) => x.handleX === "backfiller");
+  cek("roster menghitung call backfill di kolom terpisah", baris?.nCall === 1 && baris.nCallBackfill === 1, JSON.stringify({ n: baris?.nCall, bf: baris?.nCallBackfill }));
+  simpanRoster([baris!], db, NOW);
+  cek("n_call_backfill bulat kembali sesudah simpan → baca", bacaRoster(db).find((x) => x.handleX === "backfiller")?.nCallBackfill === 1);
+  db.close();
+}
+
+// ==========================================================================
+console.log("\nJ. Horizon belum terbaca: jangan dijatuhkan dengan penggaris 24 jam");
+{
+  const dasar = { nCall: 6, hit24: 0, rug7: 0, xTerkonfirmasi: true, horizon: null, hitHorizon: 0, hit7h: 0.5 };
+  const belum = vonis({ ...dasar, nMatangPenuh: 1 }, false, AMBANG_BAKU);
+  cek("horizon null + call belum matang → belum, BUKAN ditolak", belum.status === "belum", belum.alasan);
+  cek("alasannya menyebut horizon belum terbaca", /horizon belum terbaca/.test(belum.alasan), belum.alasan);
+
+  const cukupMatang = vonis({ ...dasar, hit7h: 0.1, nMatangPenuh: 6 }, false, AMBANG_BAKU);
+  cek("≥5 call matang penuh + jarang ≥2× → ditolak (bukan celah)", cukupMatang.status === "ditolak", cukupMatang.alasan);
+
+  const masihNaik = vonis({ ...dasar, hit7h: 0.6, nMatangPenuh: 6 }, false, AMBANG_BAKU);
+  cek("call matang penuh tetapi sering ≥2× → tetap belum (horizon masih dibutuhkan)", masihNaik.status === "belum", masihNaik.alasan);
+
+  const bf = vonis({ nCall: 6, hit24: 0.8, rug7: 0, xTerkonfirmasi: true, horizon: "harian", hitHorizon: 0.8, nCallBackfill: 4 }, false, AMBANG_BAKU);
+  cek("vonis valid ikut mencetak berapa call yang dari backfill", bf.status === "valid" && /4 dari backfill/.test(bf.alasan), bf.alasan);
+
+  const rug = vonis({ nCall: 6, hit24: 0.8, rug7: 0.9, xTerkonfirmasi: true, horizon: null, hitHorizon: null }, false, AMBANG_BAKU);
+  cek("rug tinggi tetap ditolak walau horizon belum terbaca", rug.status === "ditolak", rug.alasan);
 }
 
 console.log(`\n${gagal === 0 ? "SEMUA LULUS" : "ADA YANG GAGAL"}: ${lulus} lulus, ${gagal} gagal\n`);

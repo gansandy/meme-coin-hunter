@@ -201,6 +201,75 @@ export function geckoMendukung(chain: Chain): boolean {
   return !!NETWORK_MAP[chain];
 }
 
+/** Chain kita untuk nama network GeckoTerminal, atau null bila network itu di luar cakupan bot. */
+export function chainDariGeckoNet(net: string): Chain | null {
+  for (const [c, n] of Object.entries(NETWORK_MAP)) if (n === net) return c as Chain;
+  return null;
+}
+
+/**
+ * CADANGAN pencarian ticker bila DexScreener tidak mengenalnya (dipakai resolusi sebutan KOL, 18 Sep 2026).
+ * `/search/pools?query=` — jatah Gecko ±30 permintaan/menit, jadi pemanggil WAJIB menjaga jedanya sendiri.
+ *
+ * Hasil dikembalikan APA ADANYA termasuk network yang tidak kita dukung (`chain: null`), supaya laporan bisa
+ * membedakan "ticker tidak ada di mana pun" dari "ada, tapi di chain yang tidak kita pantau".
+ */
+export interface PoolCari {
+  net: string;
+  chain: Chain | null;
+  address: string;         // alamat token BASE pool
+  pairAddress: string | null;
+  symbol: string | null;
+  priceUsd: number | null;
+  mcapUsd: number | null;
+  liquidityUsd: number | null;
+  pairCreatedAt: number | null;
+}
+
+export async function cariPoolGecko(query: string): Promise<PoolCari[]> {
+  try {
+    const d = await getJson<{ data?: GtPool[] }>(
+      `${BASE}/search/pools?query=${encodeURIComponent(query)}&page=1`,
+      { cacheTtlMs: 300_000 },
+    );
+    const out: PoolCari[] = [];
+    for (const p of d.data ?? []) {
+      const a = p.attributes;
+      if (!a) continue;
+      // id base_token: "<net>_<alamat>" — network diambil dari situ karena /search lintas chain
+      const idBase = p.relationships?.base_token?.data?.id ?? "";
+      const pisah = idBase.indexOf("_");
+      if (pisah <= 0) continue;
+      const net = idBase.slice(0, pisah);
+      const address = idBase.slice(pisah + 1);
+      if (!address) continue;
+      out.push({
+        net,
+        chain: chainDariGeckoNet(net),
+        address,
+        pairAddress: a.address ?? null,
+        symbol: a.name?.split("/")[0]?.trim() ?? null,
+        priceUsd: a.base_token_price_usd ? Number(a.base_token_price_usd) : null,
+        mcapUsd: a.market_cap_usd ? Number(a.market_cap_usd) : a.fdv_usd ? Number(a.fdv_usd) : null,
+        liquidityUsd: a.reserve_in_usd ? Number(a.reserve_in_usd) : null,
+        pairCreatedAt: a.pool_created_at ? Date.parse(a.pool_created_at) : null,
+      });
+    }
+    return out;
+  } catch (err) {
+    logger.debug({ err: String(err), query }, "cariPoolGecko gagal");
+    return [];
+  }
+}
+
+/** Pool paling likuid tempat token ini menjadi BASE (untuk OHLCV historis). 1 permintaan. */
+export async function poolTerlikuidGecko(chain: Chain, tokenAddress: string): Promise<string | null> {
+  const net = NETWORK_MAP[chain];
+  if (!net) return null;
+  const p = await poolDasarGecko(net, tokenAddress, 300_000);
+  return p?.attributes?.address ?? null;
+}
+
 // OHLCV pool. timeframe: "minute" | "hour" | "day"; aggregate: 1/5/15 (minute), 1/4/12 (hour)
 export async function fetchOhlcv(
   chain: Chain,
@@ -212,13 +281,16 @@ export async function fetchOhlcv(
   // pada pool "terbalik" (token kita = quote, WBNB/SOL = base) itu berarti harga BNB (~$722) / SOL (~$259),
   // bukan harga token (boxcat, BOOMER, Stonks, Hirono, HEMI 6–7 Sep 2026: puncak mustahil, TP palsu).
   tokenAddress?: string,
+  // Ambil candle yang berakhir SEBELUM detik ini (epoch DETIK). Dipakai backfill jalur harga call KOL lama:
+  // tanpa ini Gecko selalu mengembalikan `limit` candle TERAKHIR, dan call 40 hari lalu tidak akan terjangkau.
+  beforeTsDetik?: number,
 ): Promise<Candle[]> {
   // Chain tanpa peta (Robinhood) → tanpa candle; tanpa penjaga ini URL-nya jadi
   // "networks/undefined/…" → 404 (22× dalam 90 menit) dan ikut memicu 429 Gecko.
   if (!NETWORK_MAP[chain]) return [];
   try {
     const data = await getJson<{ data?: { attributes?: { ohlcv_list?: number[][] } } }>(
-      `${BASE}/networks/${NETWORK_MAP[chain]}/pools/${poolAddress}/ohlcv/${timeframe}?aggregate=${aggregate}&limit=${limit}${tokenAddress ? `&token=${tokenAddress}` : ""}`,
+      `${BASE}/networks/${NETWORK_MAP[chain]}/pools/${poolAddress}/ohlcv/${timeframe}?aggregate=${aggregate}&limit=${limit}${tokenAddress ? `&token=${tokenAddress}` : ""}${beforeTsDetik ? `&before_timestamp=${Math.floor(beforeTsDetik)}` : ""}`,
       // Candle 15m/1h berubah lambat â†’ cache lama supaya penilaian ulang tidak
       // membuang jatah API. Candle 1m (pemantauan posisi) tetap segar.
       { cacheTtlMs: timeframe === "minute" && aggregate === 1 ? 45_000 : 420_000 },
