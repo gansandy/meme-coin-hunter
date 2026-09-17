@@ -1,8 +1,8 @@
 {
-  "dibuat": "2026-09-17T10:13:36.994Z",
+  "dibuat": "2026-09-17T11:13:12.517Z",
   "rentangData": {
-    "dari": "2026-09-03T09:58:02.000Z",
-    "sampai": "2026-09-17T09:58:02.000Z",
+    "dari": "2026-09-03T11:00:45.000Z",
+    "sampai": "2026-09-17T11:00:45.000Z",
     "hari": 14
   },
   "klanDitemukan": [
@@ -1317,6 +1317,1006 @@
       "medianIrisan": null
     }
   ],
+  "perHandle": [
+    {
+      "handle": "unipcs",
+      "contoh": [
+        {
+          "symbol": "JUGGERNAUT",
+          "chain": "robinhood",
+          "ca": "0xd7321801caae694090694ff55a9323139f043b88",
+          "tsBeli": 1789043910000,
+          "usd": 102716.6,
+          "mcapMasuk": 12944186.432291292,
+          "umurMenitSaatMasuk": 117399.37,
+          "ddDariPuncak6jPct": -14.931801866475237,
+          "posisi1j": 0,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 0,
+          "lamaPegangMenit": null,
+          "fraksiPuncak6j": null,
+          "kelipatanKeluar": null,
+          "puncak24jDariMasuk": 1.3394988066825775
+        },
+        {
+          "symbol": "EMBER",
+          "chain": "solana",
+          "ca": "5dvxtz5qwgafnhtwu3ls3qrwx1u4lqsfecujgkk4qec6",
+          "tsBeli": 1789124780357,
+          "usd": 49689.82,
+          "mcapMasuk": 17040109.022365753,
+          "umurMenitSaatMasuk": 2201.32,
+          "ddDariPuncak6jPct": 0,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 0,
+          "lamaPegangMenit": null,
+          "fraksiPuncak6j": null,
+          "kelipatanKeluar": null,
+          "puncak24jDariMasuk": 1.5423260879521352
+        },
+        {
+          "symbol": "Max",
+          "chain": "bsc",
+          "ca": "0xe9bc5c6a86caa44fd7b469bf3cc7c563e4f77777",
+          "tsBeli": 1789604552000,
+          "usd": 49368.92,
+          "mcapMasuk": 6210574.865576214,
+          "umurMenitSaatMasuk": 67232.5,
+          "ddDariPuncak6jPct": -18.802318094011593,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 0,
+          "lamaPegangMenit": null,
+          "fraksiPuncak6j": null,
+          "kelipatanKeluar": null,
+          "puncak24jDariMasuk": 1.33739406779661
+        }
+      ],
+      "tiruE1_38": {
+        "n": 3,
+        "nSinyal": 6,
+        "total": -24.84,
+        "tanpaTerbaik": -22.86,
+        "menangPct": 0,
+        "konsentrasi": 0,
+        "acak": -12.08,
+        "menangDariSeed": 2,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 3 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      },
+      "tiruE2_38": {
+        "n": 3,
+        "nSinyal": 6,
+        "total": -39.69,
+        "tanpaTerbaik": -28.21,
+        "menangPct": 0,
+        "konsentrasi": 0,
+        "acak": -5.96,
+        "menangDariSeed": 0,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 3 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      }
+    },
+    {
+      "handle": "rowdy",
+      "contoh": [
+        {
+          "symbol": "MEME",
+          "chain": "robinhood",
+          "ca": "0x385f4f8ae47651ce5f58f5265395a669f8281e18",
+          "tsBeli": 1789271775000,
+          "usd": 149980.85,
+          "mcapMasuk": 47017876.05024316,
+          "umurMenitSaatMasuk": 11224.63,
+          "ddDariPuncak6jPct": -2.7111574556830087,
+          "posisi1j": 0.8619957537154986,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 13,
+          "lamaPegangMenit": 4123.1,
+          "fraksiPuncak6j": 0.56,
+          "kelipatanKeluar": 0.7,
+          "puncak24jDariMasuk": 1.4012866015971606
+        },
+        {
+          "symbol": "fone",
+          "chain": "solana",
+          "ca": "ctpoycwkjmvojwu4xvzzqod8tiyk6ydchysin5ggpump",
+          "tsBeli": 1788559222004,
+          "usd": 49990,
+          "mcapMasuk": 8913597.936763085,
+          "umurMenitSaatMasuk": 12836.63,
+          "ddDariPuncak6jPct": null,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 1,
+          "lamaPegangMenit": -1066.76,
+          "fraksiPuncak6j": 1.76,
+          "kelipatanKeluar": 1.76,
+          "puncak24jDariMasuk": 1
+        },
+        {
+          "symbol": "ZZZ",
+          "chain": "robinhood",
+          "ca": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+          "tsBeli": 1789485658000,
+          "usd": 49985.7,
+          "mcapMasuk": 20312037.285161678,
+          "umurMenitSaatMasuk": 15325.98,
+          "ddDariPuncak6jPct": null,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 0,
+          "lamaPegangMenit": null,
+          "fraksiPuncak6j": null,
+          "kelipatanKeluar": null,
+          "puncak24jDariMasuk": 1.0337410375369043
+        }
+      ],
+      "tiruE1_38": {
+        "n": 13,
+        "nSinyal": 21,
+        "total": -143.51,
+        "tanpaTerbaik": -145.04,
+        "menangPct": 7.69,
+        "konsentrasi": 100,
+        "acak": -30.87,
+        "menangDariSeed": 0,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 13 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      },
+      "tiruE2_38": {
+        "n": 13,
+        "nSinyal": 21,
+        "total": -145.41,
+        "tanpaTerbaik": -146.95,
+        "menangPct": 7.69,
+        "konsentrasi": 100,
+        "acak": 25.17,
+        "menangDariSeed": 0,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 13 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      }
+    },
+    {
+      "handle": "smokey0x",
+      "contoh": [
+        {
+          "symbol": "musebook",
+          "chain": "robinhood",
+          "ca": "0x91a2dae9699f0b82540b5886b0d8759c22820ba3",
+          "tsBeli": 1789546552000,
+          "usd": 78903.38,
+          "mcapMasuk": 7367278.800000001,
+          "umurMenitSaatMasuk": 144.67,
+          "ddDariPuncak6jPct": -18.461906701975963,
+          "posisi1j": 0.75485664051934,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 0,
+          "lamaPegangMenit": null,
+          "fraksiPuncak6j": null,
+          "kelipatanKeluar": null,
+          "puncak24jDariMasuk": 3.194771241830065
+        },
+        {
+          "symbol": "MEME",
+          "chain": "robinhood",
+          "ca": "0x385f4f8ae47651ce5f58f5265395a669f8281e18",
+          "tsBeli": 1789016968000,
+          "usd": 51380.89,
+          "mcapMasuk": 64735521.80579826,
+          "umurMenitSaatMasuk": 6977.85,
+          "ddDariPuncak6jPct": -6.421879721970389,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 3,
+          "lamaPegangMenit": 8827.92,
+          "fraksiPuncak6j": 0.46,
+          "kelipatanKeluar": 0.46,
+          "puncak24jDariMasuk": 1.0253658536585366
+        }
+      ],
+      "tiruE1_38": {
+        "n": 1,
+        "nSinyal": 2,
+        "total": -8.73,
+        "tanpaTerbaik": 0,
+        "menangPct": 0,
+        "konsentrasi": 0,
+        "acak": -2.05,
+        "menangDariSeed": 14,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 1 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      },
+      "tiruE2_38": {
+        "n": 1,
+        "nSinyal": 2,
+        "total": -15.34,
+        "tanpaTerbaik": 0,
+        "menangPct": 0,
+        "konsentrasi": 0,
+        "acak": -5.72,
+        "menangDariSeed": 4,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 1 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      }
+    },
+    {
+      "handle": "pedrigavifrenki",
+      "contoh": [
+        {
+          "symbol": "STANDARD",
+          "chain": "robinhood",
+          "ca": "0x88ad8ddf1e3898412146a534538d418c6f8a9062",
+          "tsBeli": 1789436456000,
+          "usd": 279348.54,
+          "mcapMasuk": 22618411.2588384,
+          "umurMenitSaatMasuk": 40.43,
+          "ddDariPuncak6jPct": -12.249527410207943,
+          "posisi1j": 0.787819253438114,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 6,
+          "lamaPegangMenit": 2130.73,
+          "fraksiPuncak6j": 0.85,
+          "kelipatanKeluar": 1.74,
+          "puncak24jDariMasuk": 2.08642514185945
+        },
+        {
+          "symbol": "musebook",
+          "chain": "robinhood",
+          "ca": "0x91a2dae9699f0b82540b5886b0d8759c22820ba3",
+          "tsBeli": 1789538108000,
+          "usd": 210025.79,
+          "mcapMasuk": 245886.36346722645,
+          "umurMenitSaatMasuk": 3.93,
+          "ddDariPuncak6jPct": 0,
+          "posisi1j": 1,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 14,
+          "lamaPegangMenit": 1430.32,
+          "fraksiPuncak6j": 0.4,
+          "kelipatanKeluar": 21.15,
+          "puncak24jDariMasuk": 55.59602429729876
+        },
+        {
+          "symbol": "MEME",
+          "chain": "robinhood",
+          "ca": "0x385f4f8ae47651ce5f58f5265395a669f8281e18",
+          "tsBeli": 1789406106000,
+          "usd": 149147.19,
+          "mcapMasuk": 45658743.25622774,
+          "umurMenitSaatMasuk": 13463.48,
+          "ddDariPuncak6jPct": -2.5305216426193167,
+          "posisi1j": 1,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 5,
+          "lamaPegangMenit": 1880.77,
+          "fraksiPuncak6j": 0.59,
+          "kelipatanKeluar": 0.71,
+          "puncak24jDariMasuk": 1.166850099053489
+        }
+      ],
+      "tiruE1_38": {
+        "n": 9,
+        "nSinyal": 17,
+        "total": -25.68,
+        "tanpaTerbaik": -38.23,
+        "menangPct": 55.56,
+        "konsentrasi": 44.01,
+        "acak": -38.77,
+        "menangDariSeed": 35,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 9 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      },
+      "tiruE2_38": {
+        "n": 9,
+        "nSinyal": 17,
+        "total": -33.08,
+        "tanpaTerbaik": -43.35,
+        "menangPct": 44.44,
+        "konsentrasi": 39.44,
+        "acak": -59.23,
+        "menangDariSeed": 41,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 9 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      }
+    },
+    {
+      "handle": "ineedtowin",
+      "contoh": [
+        {
+          "symbol": "CTO",
+          "chain": "solana",
+          "ca": "8k5x85pajhaavsvyaazgvppapsqqhmvx16zybiscyf8l",
+          "tsBeli": 1789134085119,
+          "usd": 19997,
+          "mcapMasuk": 3381140.9245060314,
+          "umurMenitSaatMasuk": 14723.7,
+          "ddDariPuncak6jPct": null,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 4,
+          "lamaPegangMenit": -10211.2,
+          "fraksiPuncak6j": 0.81,
+          "kelipatanKeluar": 0.81,
+          "puncak24jDariMasuk": 1
+        },
+        {
+          "symbol": "LPAD",
+          "chain": "robinhood",
+          "ca": "0x3c68382e757193f6ddd12a72dcf0adf93c961769",
+          "tsBeli": 1789363977000,
+          "usd": 8993.22,
+          "mcapMasuk": 492123.25,
+          "umurMenitSaatMasuk": 4963.88,
+          "ddDariPuncak6jPct": null,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 2,
+          "lamaPegangMenit": 17.23,
+          "fraksiPuncak6j": 0.86,
+          "kelipatanKeluar": 0.89,
+          "puncak24jDariMasuk": 1.014270976616231
+        },
+        {
+          "symbol": "STONKS",
+          "chain": "solana",
+          "ca": "cceeacmuqbjsgcdvxpgyns6kqpdpnmlpl66aikgijrhs",
+          "tsBeli": 1789007450015,
+          "usd": 7998.4,
+          "mcapMasuk": 723566.5858048074,
+          "umurMenitSaatMasuk": 410.42,
+          "ddDariPuncak6jPct": null,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 0,
+          "lamaPegangMenit": null,
+          "fraksiPuncak6j": null,
+          "kelipatanKeluar": null,
+          "puncak24jDariMasuk": 1
+        }
+      ],
+      "tiruE1_38": {
+        "n": 13,
+        "nSinyal": 24,
+        "total": 102.65,
+        "tanpaTerbaik": 44.53,
+        "menangPct": 53.85,
+        "konsentrasi": 32.55,
+        "acak": -50.55,
+        "menangDariSeed": 50,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 13 < 30; paruh terlalu kecil; paruh 1 ≤ 0; satu hari 72 % dari untung"
+      },
+      "tiruE2_38": {
+        "n": 13,
+        "nSinyal": 24,
+        "total": 97.1,
+        "tanpaTerbaik": 38.98,
+        "menangPct": 46.15,
+        "konsentrasi": 33.31,
+        "acak": -65.53,
+        "menangDariSeed": 50,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 13 < 30; paruh terlalu kecil; paruh 1 ≤ 0; satu hari 76 % dari untung"
+      }
+    },
+    {
+      "handle": "xfilesboy",
+      "contoh": [
+        {
+          "symbol": "ALLINU",
+          "chain": "solana",
+          "ca": "4mmqy9bwkxxttsk3w227q5abt6yfy8pmn9ze7wmaxky8",
+          "tsBeli": 1789159819983,
+          "usd": 37725.4,
+          "mcapMasuk": 3208437.5707741077,
+          "umurMenitSaatMasuk": 28.17,
+          "ddDariPuncak6jPct": -15.171970427515275,
+          "posisi1j": 0.8444176013531977,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 4,
+          "lamaPegangMenit": 345.1,
+          "fraksiPuncak6j": 0.9,
+          "kelipatanKeluar": 1.48,
+          "puncak24jDariMasuk": 1
+        },
+        {
+          "symbol": "MARIO",
+          "chain": "robinhood",
+          "ca": "0x7a492b0a2d630b94791af846c1842db9e623420c",
+          "tsBeli": 1789053278000,
+          "usd": 22890.25,
+          "mcapMasuk": 3787948.4336380996,
+          "umurMenitSaatMasuk": 108.72,
+          "ddDariPuncak6jPct": 0,
+          "posisi1j": 1,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 3,
+          "lamaPegangMenit": 8.73,
+          "fraksiPuncak6j": 0.65,
+          "kelipatanKeluar": 1.08,
+          "puncak24jDariMasuk": 1.9175722236946728
+        },
+        {
+          "symbol": "MCAT",
+          "chain": "bsc",
+          "ca": "0xd69a4b260ef021ccd4e1c5f5a4fb522b032ce831",
+          "tsBeli": 1789040663000,
+          "usd": 19997.44,
+          "mcapMasuk": 638061778.7258099,
+          "umurMenitSaatMasuk": -83.38,
+          "ddDariPuncak6jPct": null,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 2,
+          "lamaPegangMenit": 5.22,
+          "fraksiPuncak6j": null,
+          "kelipatanKeluar": null,
+          "puncak24jDariMasuk": 1.0777643071386396
+        }
+      ],
+      "tiruE1_38": {
+        "n": 40,
+        "nSinyal": 70,
+        "total": -248.09,
+        "tanpaTerbaik": -319.83,
+        "menangPct": 32.5,
+        "konsentrasi": 29.91,
+        "acak": -114.77,
+        "menangDariSeed": 1,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      },
+      "tiruE2_38": {
+        "n": 40,
+        "nSinyal": 70,
+        "total": -248.09,
+        "tanpaTerbaik": -319.83,
+        "menangPct": 32.5,
+        "konsentrasi": 29.91,
+        "acak": -106.59,
+        "menangDariSeed": 2,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      }
+    },
+    {
+      "handle": "thenightowl888",
+      "contoh": [
+        {
+          "symbol": "ZZZ",
+          "chain": "robinhood",
+          "ca": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+          "tsBeli": 1789044914000,
+          "usd": 75784.09,
+          "mcapMasuk": 35068891.07580899,
+          "umurMenitSaatMasuk": 7980.25,
+          "ddDariPuncak6jPct": -8.618029534934987,
+          "posisi1j": 0.10321100917431164,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 18,
+          "lamaPegangMenit": 9123.73,
+          "fraksiPuncak6j": 0.6,
+          "kelipatanKeluar": 0.64,
+          "puncak24jDariMasuk": 1.0701456310679611
+        },
+        {
+          "symbol": "musebook",
+          "chain": "robinhood",
+          "ca": "0x91a2dae9699f0b82540b5886b0d8759c22820ba3",
+          "tsBeli": 1789537922000,
+          "usd": 53268.76,
+          "mcapMasuk": 290154.67,
+          "umurMenitSaatMasuk": 0.83,
+          "ddDariPuncak6jPct": null,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 32,
+          "lamaPegangMenit": 1540.07,
+          "fraksiPuncak6j": 0.6,
+          "kelipatanKeluar": 21.7,
+          "puncak24jDariMasuk": 114.14551544703387
+        },
+        {
+          "symbol": "DOGGO",
+          "chain": "robinhood",
+          "ca": "0xba527c23903eff094a987197ccd643f2da76e4ff",
+          "tsBeli": 1789155169000,
+          "usd": 19700.11,
+          "mcapMasuk": 495341.88999999996,
+          "umurMenitSaatMasuk": 6.17,
+          "ddDariPuncak6jPct": 0,
+          "posisi1j": 1,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 4,
+          "lamaPegangMenit": 1549.93,
+          "fraksiPuncak6j": 0.31,
+          "kelipatanKeluar": 1.9,
+          "puncak24jDariMasuk": 6.83758785300852
+        }
+      ],
+      "tiruE1_38": {
+        "n": 59,
+        "nSinyal": 115,
+        "total": -177.6,
+        "tanpaTerbaik": -272.9,
+        "menangPct": 35.59,
+        "konsentrasi": 22.36,
+        "acak": -258.87,
+        "menangDariSeed": 40,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      },
+      "tiruE2_38": {
+        "n": 59,
+        "nSinyal": 115,
+        "total": -162.2,
+        "tanpaTerbaik": -257.5,
+        "menangPct": 37.29,
+        "konsentrasi": 21.75,
+        "acak": -298.9,
+        "menangDariSeed": 45,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      }
+    },
+    {
+      "handle": "ndf_sonar_trade",
+      "contoh": [
+        {
+          "symbol": "LONGCAT",
+          "chain": "robinhood",
+          "ca": "0x1537fee0675e85a9b3f01938a56c9e6ed6941e18",
+          "tsBeli": 1789232000000,
+          "usd": 16344.1,
+          "mcapMasuk": 6795502.548636322,
+          "umurMenitSaatMasuk": 265.05,
+          "ddDariPuncak6jPct": -6.583541147132179,
+          "posisi1j": 0.8881355932203389,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 2,
+          "lamaPegangMenit": 5258.53,
+          "fraksiPuncak6j": 0.31,
+          "kelipatanKeluar": 0.39,
+          "puncak24jDariMasuk": 1.247081373061509
+        },
+        {
+          "symbol": "STONKS",
+          "chain": "solana",
+          "ca": "cceeacmuqbjsgcdvxpgyns6kqpdpnmlpl66aikgijrhs",
+          "tsBeli": 1788985105799,
+          "usd": 7522.9,
+          "mcapMasuk": 6193746.521251628,
+          "umurMenitSaatMasuk": 38.01,
+          "ddDariPuncak6jPct": -50.85252367891546,
+          "posisi1j": 0.3363174194591065,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 1,
+          "lamaPegangMenit": 22.83,
+          "fraksiPuncak6j": 1,
+          "kelipatanKeluar": 1,
+          "puncak24jDariMasuk": 1
+        },
+        {
+          "symbol": "ANTS",
+          "chain": "bsc",
+          "ca": "0xc1d308b258e21ed5f3ddc50351d21d2809337777",
+          "tsBeli": 1789082432000,
+          "usd": 6972.18,
+          "mcapMasuk": 2795432.3000000003,
+          "umurMenitSaatMasuk": -265.23,
+          "ddDariPuncak6jPct": null,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 0,
+          "lamaPegangMenit": null,
+          "fraksiPuncak6j": null,
+          "kelipatanKeluar": null,
+          "puncak24jDariMasuk": null
+        }
+      ],
+      "tiruE1_38": {
+        "n": 7,
+        "nSinyal": 16,
+        "total": -83.92,
+        "tanpaTerbaik": -80.18,
+        "menangPct": 0,
+        "konsentrasi": 0,
+        "acak": -27.89,
+        "menangDariSeed": 0,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 7 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      },
+      "tiruE2_38": {
+        "n": 7,
+        "nSinyal": 16,
+        "total": -67.45,
+        "tanpaTerbaik": -81.39,
+        "menangPct": 14.29,
+        "konsentrasi": 100,
+        "acak": -22.03,
+        "menangDariSeed": 3,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 7 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      }
+    },
+    {
+      "handle": "peakflowstate",
+      "contoh": [
+        {
+          "symbol": "tip",
+          "chain": "solana",
+          "ca": "fhxcx7chmhdkfwzihycwn8vqrvefrk3zezokae8gl5q7",
+          "tsBeli": 1788912799575,
+          "usd": 4995,
+          "mcapMasuk": 1875676.332233233,
+          "umurMenitSaatMasuk": 36.43,
+          "ddDariPuncak6jPct": -45.55365540829414,
+          "posisi1j": 0.5373366701831396,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 1,
+          "lamaPegangMenit": 36.27,
+          "fraksiPuncak6j": 1,
+          "kelipatanKeluar": 1,
+          "puncak24jDariMasuk": null
+        },
+        {
+          "symbol": "baton",
+          "chain": "solana",
+          "ca": "hg5ja55t5wesq4vyfoivcmehxtgyva69x2uhq8hgpump",
+          "tsBeli": 1789335489037,
+          "usd": 4990,
+          "mcapMasuk": 6826922.267272133,
+          "umurMenitSaatMasuk": 5825.92,
+          "ddDariPuncak6jPct": -40.29011786038078,
+          "posisi1j": 0.4616755793226381,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 1,
+          "lamaPegangMenit": 57.2,
+          "fraksiPuncak6j": 0.89,
+          "kelipatanKeluar": 1.07,
+          "puncak24jDariMasuk": 1.7484616539096505
+        }
+      ],
+      "tiruE1_38": {
+        "n": 1,
+        "nSinyal": 2,
+        "total": -1.45,
+        "tanpaTerbaik": 0,
+        "menangPct": 0,
+        "konsentrasi": 0,
+        "acak": -2.37,
+        "menangDariSeed": 29,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 1 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      },
+      "tiruE2_38": {
+        "n": 1,
+        "nSinyal": 2,
+        "total": -3.99,
+        "tanpaTerbaik": 0,
+        "menangPct": 0,
+        "konsentrasi": 0,
+        "acak": 0.83,
+        "menangDariSeed": 2,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 1 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      }
+    },
+    {
+      "handle": "lilcutie",
+      "contoh": [
+        {
+          "symbol": "硬币",
+          "chain": "bsc",
+          "ca": "0x8b959e36126ab61533788da97ef80e0de0687777",
+          "tsBeli": 1789111314000,
+          "usd": 403.39,
+          "mcapMasuk": 130783.82302700737,
+          "umurMenitSaatMasuk": 2534.57,
+          "ddDariPuncak6jPct": null,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 0,
+          "lamaPegangMenit": null,
+          "fraksiPuncak6j": null,
+          "kelipatanKeluar": null,
+          "puncak24jDariMasuk": null
+        }
+      ],
+      "tiruE1_38": null,
+      "tiruE2_38": null
+    },
+    {
+      "handle": "n3ar",
+      "contoh": [
+        {
+          "symbol": "musebook",
+          "chain": "robinhood",
+          "ca": "0x91a2dae9699f0b82540b5886b0d8759c22820ba3",
+          "tsBeli": 1789615435000,
+          "usd": 3393.11,
+          "mcapMasuk": 5080143.884461727,
+          "umurMenitSaatMasuk": 1292.72,
+          "ddDariPuncak6jPct": -4.978902953586493,
+          "posisi1j": 0.6277602523659308,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 2,
+          "lamaPegangMenit": 93.43,
+          "fraksiPuncak6j": 0.33,
+          "kelipatanKeluar": 1.78,
+          "puncak24jDariMasuk": 4.89681426567822
+        },
+        {
+          "symbol": "BYCOCKET",
+          "chain": "robinhood",
+          "ca": "0x75ea7021014b314f77906f361288d7714002baac",
+          "tsBeli": 1789072122000,
+          "usd": 1999.7,
+          "mcapMasuk": 202628.69276731473,
+          "umurMenitSaatMasuk": 8061.67,
+          "ddDariPuncak6jPct": -8.594075928243631,
+          "posisi1j": 0.06363636363636398,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 5,
+          "lamaPegangMenit": 15.25,
+          "fraksiPuncak6j": 0.37,
+          "kelipatanKeluar": 4.3,
+          "puncak24jDariMasuk": 10.524576621230896
+        },
+        {
+          "symbol": "Dust",
+          "chain": "bsc",
+          "ca": "0x1ecae0b1313a2ed39124d684a676ae56c56f7777",
+          "tsBeli": 1789605896000,
+          "usd": 296.46,
+          "mcapMasuk": 59104.41499999999,
+          "umurMenitSaatMasuk": 67773.03,
+          "ddDariPuncak6jPct": null,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 2,
+          "lamaPegangMenit": 8.37,
+          "fraksiPuncak6j": 1,
+          "kelipatanKeluar": 1,
+          "puncak24jDariMasuk": null
+        }
+      ],
+      "tiruE1_38": {
+        "n": 2,
+        "nSinyal": 3,
+        "total": 120.16,
+        "tanpaTerbaik": 5.66,
+        "menangPct": 100,
+        "konsentrasi": 95.29,
+        "acak": -2.01,
+        "menangDariSeed": 49,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 2 < 30; paruh terlalu kecil; paruh 1 ≤ 0; satu hari 95 % dari untung"
+      },
+      "tiruE2_38": {
+        "n": 2,
+        "nSinyal": 3,
+        "total": 120.16,
+        "tanpaTerbaik": 5.66,
+        "menangPct": 100,
+        "konsentrasi": 95.29,
+        "acak": -2.31,
+        "menangDariSeed": 49,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 2 < 30; paruh terlalu kecil; paruh 1 ≤ 0; satu hari 95 % dari untung"
+      }
+    },
+    {
+      "handle": "traderpow",
+      "contoh": [
+        {
+          "symbol": "YOLO",
+          "chain": "robinhood",
+          "ca": "0x62c71cd34a52c30d894419cbcc55db2afa8032ea",
+          "tsBeli": 1789066995000,
+          "usd": 26057.13,
+          "mcapMasuk": 7280342,
+          "umurMenitSaatMasuk": 82788,
+          "ddDariPuncak6jPct": null,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 5,
+          "lamaPegangMenit": 7503.15,
+          "fraksiPuncak6j": 0.77,
+          "kelipatanKeluar": 0.77,
+          "puncak24jDariMasuk": 1
+        },
+        {
+          "symbol": "BYCOCKET",
+          "chain": "robinhood",
+          "ca": "0x75ea7021014b314f77906f361288d7714002baac",
+          "tsBeli": 1789073223000,
+          "usd": 21555.66,
+          "mcapMasuk": 2071963.4800785512,
+          "umurMenitSaatMasuk": 8080.02,
+          "ddDariPuncak6jPct": 0,
+          "posisi1j": 1,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 1,
+          "lamaPegangMenit": 1261.43,
+          "fraksiPuncak6j": 0.44,
+          "kelipatanKeluar": 0.52,
+          "puncak24jDariMasuk": 1.0773784355179703
+        },
+        {
+          "symbol": "INU",
+          "chain": "robinhood",
+          "ca": "0x63ee32ac3077d1fbd8a77ebba2a6ed4b8e9c1e18",
+          "tsBeli": 1789116873000,
+          "usd": 8938.82,
+          "mcapMasuk": 683681.0909485623,
+          "umurMenitSaatMasuk": 481.08,
+          "ddDariPuncak6jPct": 0,
+          "posisi1j": 1,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 9,
+          "lamaPegangMenit": 8275.73,
+          "fraksiPuncak6j": 2.34,
+          "kelipatanKeluar": 6.55,
+          "puncak24jDariMasuk": 6.006761833208114
+        }
+      ],
+      "tiruE1_38": {
+        "n": 4,
+        "nSinyal": 8,
+        "total": -45.64,
+        "tanpaTerbaik": -42.39,
+        "menangPct": 0,
+        "konsentrasi": 0,
+        "acak": -10.26,
+        "menangDariSeed": 1,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 4 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      },
+      "tiruE2_38": {
+        "n": 4,
+        "nSinyal": 8,
+        "total": -46.56,
+        "tanpaTerbaik": -42.39,
+        "menangPct": 0,
+        "konsentrasi": 0,
+        "acak": -8.57,
+        "menangDariSeed": 1,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 4 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      }
+    },
+    {
+      "handle": "itszerocap",
+      "contoh": [
+        {
+          "symbol": "fone",
+          "chain": "solana",
+          "ca": "ctpoycwkjmvojwu4xvzzqod8tiyk6ydchysin5ggpump",
+          "tsBeli": 1788918054675,
+          "usd": 6250,
+          "mcapMasuk": 5954087.100348983,
+          "umurMenitSaatMasuk": 18817.18,
+          "ddDariPuncak6jPct": 0,
+          "posisi1j": null,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 1,
+          "lamaPegangMenit": 6697.39,
+          "fraksiPuncak6j": 1.12,
+          "kelipatanKeluar": 1.12,
+          "puncak24jDariMasuk": 1
+        },
+        {
+          "symbol": "baton",
+          "chain": "solana",
+          "ca": "hg5ja55t5wesq4vyfoivcmehxtgyva69x2uhq8hgpump",
+          "tsBeli": 1788989659158,
+          "usd": 4191.6,
+          "mcapMasuk": 3922210.9197964943,
+          "umurMenitSaatMasuk": 62.09,
+          "ddDariPuncak6jPct": -11.477935276811984,
+          "posisi1j": 0.8025942962281508,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 0,
+          "lamaPegangMenit": null,
+          "fraksiPuncak6j": null,
+          "kelipatanKeluar": null,
+          "puncak24jDariMasuk": 1
+        },
+        {
+          "symbol": "EMBER",
+          "chain": "solana",
+          "ca": "5dvxtz5qwgafnhtwu3ls3qrwx1u4lqsfecujgkk4qec6",
+          "tsBeli": 1788993995774,
+          "usd": 3281.08,
+          "mcapMasuk": 926358.6604221659,
+          "umurMenitSaatMasuk": 21.58,
+          "ddDariPuncak6jPct": 0,
+          "posisi1j": 1,
+          "adaAlertSebelum60mnt": true,
+          "nIrisanJual": 0,
+          "lamaPegangMenit": null,
+          "fraksiPuncak6j": null,
+          "kelipatanKeluar": null,
+          "puncak24jDariMasuk": 3.7237481834654798
+        }
+      ],
+      "tiruE1_38": {
+        "n": 1,
+        "nSinyal": 3,
+        "total": -3.17,
+        "tanpaTerbaik": 0,
+        "menangPct": 0,
+        "konsentrasi": 0,
+        "acak": -0.06,
+        "menangDariSeed": 0,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 1 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      },
+      "tiruE2_38": {
+        "n": 1,
+        "nSinyal": 3,
+        "total": -3.17,
+        "tanpaTerbaik": 0,
+        "menangPct": 0,
+        "konsentrasi": 0,
+        "acak": -0.06,
+        "menangDariSeed": 0,
+        "nSeedHandle": 50,
+        "lolos": false,
+        "kenapa": "n 1 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+      }
+    },
+    {
+      "handle": "afoolone",
+      "contoh": [
+        {
+          "symbol": "OTC",
+          "chain": "solana",
+          "ca": "mukldtj8cx9dxlbeylrswpspostmwuwhanbuaudpump",
+          "tsBeli": 1789305424866,
+          "usd": 2994.6,
+          "mcapMasuk": 4915200.819982463,
+          "umurMenitSaatMasuk": 23023.9,
+          "ddDariPuncak6jPct": -21.752324553035,
+          "posisi1j": 0,
+          "adaAlertSebelum60mnt": false,
+          "nIrisanJual": 0,
+          "lamaPegangMenit": null,
+          "fraksiPuncak6j": null,
+          "kelipatanKeluar": null,
+          "puncak24jDariMasuk": 1.1399146268528777
+        }
+      ],
+      "tiruE1_38": null,
+      "tiruE2_38": null
+    }
+  ],
   "sel": [
     {
       "nama": "KE k2 W15 E1 $8",
@@ -1330,8 +2330,8 @@
         "menang": 0.25,
         "total": -12.48,
         "tanpaTerbaik": -26.74,
-        "paruh1": 0,
-        "paruh2": -26.74,
+        "paruh1": -5.93,
+        "paruh2": -22.93,
         "tetangga": [
           -12.48,
           -8.31,
@@ -1369,8 +2369,8 @@
         "menang": 0.25,
         "total": -42.97,
         "tanpaTerbaik": -114.71,
-        "paruh1": 0,
-        "paruh2": -114.71,
+        "paruh1": -26.85,
+        "paruh2": -101.41,
         "tetangga": [
           -42.97,
           -21.55,
@@ -1408,8 +2408,8 @@
         "menang": 0.25,
         "total": -12.48,
         "tanpaTerbaik": -26.74,
-        "paruh1": 0,
-        "paruh2": -26.74,
+        "paruh1": -5.93,
+        "paruh2": -22.93,
         "tetangga": [
           -12.48,
           -8.31,
@@ -1447,8 +2447,8 @@
         "menang": 0.25,
         "total": -42.97,
         "tanpaTerbaik": -114.71,
-        "paruh1": 0,
-        "paruh2": -114.71,
+        "paruh1": -26.85,
+        "paruh2": -101.41,
         "tetangga": [
           -42.97,
           -21.55,
@@ -1486,8 +2486,8 @@
         "menang": 0.33,
         "total": -20.11,
         "tanpaTerbaik": -34.37,
-        "paruh1": 0,
-        "paruh2": -34.37,
+        "paruh1": -5.93,
+        "paruh2": -30.56,
         "tetangga": [
           -20.11,
           -17.33,
@@ -1525,8 +2525,8 @@
         "menang": 0.33,
         "total": -71.08,
         "tanpaTerbaik": -142.82,
-        "paruh1": 0,
-        "paruh2": -142.82,
+        "paruh1": -26.85,
+        "paruh2": -129.52,
         "tetangga": [
           -71.08,
           -56.31,
@@ -1564,8 +2564,8 @@
         "menang": 0.33,
         "total": -20.11,
         "tanpaTerbaik": -34.37,
-        "paruh1": 0,
-        "paruh2": -34.37,
+        "paruh1": -5.93,
+        "paruh2": -30.56,
         "tetangga": [
           -20.11,
           -17.33,
@@ -1603,8 +2603,8 @@
         "menang": 0.33,
         "total": -71.08,
         "tanpaTerbaik": -142.82,
-        "paruh1": 0,
-        "paruh2": -142.82,
+        "paruh1": -26.85,
+        "paruh2": -129.52,
         "tetangga": [
           -71.08,
           -56.31,
@@ -1642,8 +2642,8 @@
         "menang": 0.29,
         "total": -27.04,
         "tanpaTerbaik": -41.29,
-        "paruh1": 0,
-        "paruh2": -41.29,
+        "paruh1": -5.93,
+        "paruh2": -37.49,
         "tetangga": [
           -27.04,
           -23.74,
@@ -1681,8 +2681,8 @@
         "menang": 0.29,
         "total": -100.67,
         "tanpaTerbaik": -172.41,
-        "paruh1": 0,
-        "paruh2": -172.41,
+        "paruh1": -26.85,
+        "paruh2": -159.11,
         "tetangga": [
           -100.67,
           -83.37,
@@ -1720,8 +2720,8 @@
         "menang": 0.29,
         "total": -27.04,
         "tanpaTerbaik": -41.29,
-        "paruh1": 0,
-        "paruh2": -41.29,
+        "paruh1": -5.93,
+        "paruh2": -37.49,
         "tetangga": [
           -27.04,
           -23.74,
@@ -1759,8 +2759,8 @@
         "menang": 0.29,
         "total": -100.67,
         "tanpaTerbaik": -172.41,
-        "paruh1": 0,
-        "paruh2": -172.41,
+        "paruh1": -26.85,
+        "paruh2": -159.11,
         "tetangga": [
           -100.67,
           -83.37,
@@ -1943,7 +2943,1454 @@
       "kontrolBukanKlan": -457.2
     }
   ],
-  "beliBersama": [],
+  "beliBersama": [
+    {
+      "chain": "solana",
+      "ca": "hg5ja55t5wesq4vyfoivcmehxtgyva69x2uhq8hgpump",
+      "symbol": "baton",
+      "nAnggota": 4,
+      "pctAnggota": 18.18,
+      "umurJamSaatAnggotaPertama": 0.14,
+      "rentangMenitPertamaKeTerakhir": 5817.42,
+      "mcapKini": 3317669,
+      "puncak24jDariAnggotaPertama": 1.0029818181818182,
+      "puncak24jDariAnggotaKedua": 1,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "ineedtowin",
+          "ts": 1788986443567,
+          "jedaMenitDariPertama": 0,
+          "mcap": 2941013.9894321426,
+          "usd": 2999.4
+        },
+        {
+          "ke": 2,
+          "handle": "itszerocap",
+          "ts": 1788989659158,
+          "jedaMenitDariPertama": 53.59,
+          "mcap": 3922210.9197964943,
+          "usd": 4191.6
+        },
+        {
+          "ke": 3,
+          "handle": "pedrigavifrenki",
+          "ts": 1789006626523,
+          "jedaMenitDariPertama": 336.38,
+          "mcap": 5445859.576625882,
+          "usd": 5000
+        },
+        {
+          "ke": 4,
+          "handle": "peakflowstate",
+          "ts": 1789335489037,
+          "jedaMenitDariPertama": 5817.42,
+          "mcap": 6826922.267272133,
+          "usd": 4990
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x385f4f8ae47651ce5f58f5265395a669f8281e18",
+      "symbol": "MEME",
+      "nAnggota": 4,
+      "pctAnggota": 18.18,
+      "umurJamSaatAnggotaPertama": 116.3,
+      "rentangMenitPertamaKeTerakhir": 6485.63,
+      "mcapKini": 34385572,
+      "puncak24jDariAnggotaPertama": 1.0253658536585366,
+      "puncak24jDariAnggotaKedua": 1.4012866015971606,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "smokey0x",
+          "ts": 1789016968000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 64735521.80579826,
+          "usd": 51380.89
+        },
+        {
+          "ke": 2,
+          "handle": "rowdy",
+          "ts": 1789271775000,
+          "jedaMenitDariPertama": 4246.78,
+          "mcap": 47017876.05024316,
+          "usd": 49993.45
+        },
+        {
+          "ke": 3,
+          "handle": "thenightowl888",
+          "ts": 1789271821000,
+          "jedaMenitDariPertama": 4247.55,
+          "mcap": 49603794.19177261,
+          "usd": 9943.4
+        },
+        {
+          "ke": 4,
+          "handle": "pedrigavifrenki",
+          "ts": 1789406106000,
+          "jedaMenitDariPertama": 6485.63,
+          "mcap": 45658743.25622774,
+          "usd": 49717.82
+        }
+      ]
+    },
+    {
+      "chain": "bsc",
+      "ca": "0x8b959e36126ab61533788da97ef80e0de0687777",
+      "symbol": "硬币",
+      "nAnggota": 4,
+      "pctAnggota": 18.18,
+      "umurJamSaatAnggotaPertama": 25.23,
+      "rentangMenitPertamaKeTerakhir": 1020.98,
+      "mcapKini": 37142,
+      "puncak24jDariAnggotaPertama": 2.3075141533710752,
+      "puncak24jDariAnggotaKedua": 1,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789050055000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 357763.2411640384,
+          "usd": 1999.81
+        },
+        {
+          "ke": 2,
+          "handle": "traderpow",
+          "ts": 1789063320375,
+          "jedaMenitDariPertama": 221.09,
+          "mcap": 637973,
+          "usd": 5557.37
+        },
+        {
+          "ke": 3,
+          "handle": "rowdy",
+          "ts": 1789066664000,
+          "jedaMenitDariPertama": 276.82,
+          "mcap": 348888.1107548911,
+          "usd": 2490.44
+        },
+        {
+          "ke": 4,
+          "handle": "lilcutie",
+          "ts": 1789111314000,
+          "jedaMenitDariPertama": 1020.98,
+          "mcap": 130783.82302700737,
+          "usd": 179.98
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x91a2dae9699f0b82540b5886b0d8759c22820ba3",
+      "symbol": "musebook",
+      "nAnggota": 4,
+      "pctAnggota": 18.18,
+      "umurJamSaatAnggotaPertama": 0.01,
+      "rentangMenitPertamaKeTerakhir": 1291.88,
+      "mcapKini": 17920281,
+      "puncak24jDariAnggotaPertama": 114.14551544703387,
+      "puncak24jDariAnggotaKedua": 55.59602429729876,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789537922000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 290154.67,
+          "usd": 999.91
+        },
+        {
+          "ke": 2,
+          "handle": "pedrigavifrenki",
+          "ts": 1789538108000,
+          "jedaMenitDariPertama": 3.1,
+          "mcap": 245886.36346722645,
+          "usd": 3499.66
+        },
+        {
+          "ke": 3,
+          "handle": "smokey0x",
+          "ts": 1789546552000,
+          "jedaMenitDariPertama": 143.83,
+          "mcap": 7367278.800000001,
+          "usd": 34473.79
+        },
+        {
+          "ke": 4,
+          "handle": "n3ar",
+          "ts": 1789615435000,
+          "jedaMenitDariPertama": 1291.88,
+          "mcap": 5080143.884461727,
+          "usd": 1999.63
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "ca": "cceeacmuqbjsgcdvxpgyns6kqpdpnmlpl66aikgijrhs",
+      "symbol": "STONKS",
+      "nAnggota": 3,
+      "pctAnggota": 13.64,
+      "umurJamSaatAnggotaPertama": 0.2,
+      "rentangMenitPertamaKeTerakhir": 398.56,
+      "mcapKini": 228891,
+      "puncak24jDariAnggotaPertama": 1.1341740659717754,
+      "puncak24jDariAnggotaKedua": 1,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "rowdy",
+          "ts": 1788983536274,
+          "jedaMenitDariPertama": 0,
+          "mcap": 1201811.4104568637,
+          "usd": 4999
+        },
+        {
+          "ke": 2,
+          "handle": "ndf_sonar_trade",
+          "ts": 1788985105799,
+          "jedaMenitDariPertama": 26.16,
+          "mcap": 6193746.521251628,
+          "usd": 7522.9
+        },
+        {
+          "ke": 3,
+          "handle": "ineedtowin",
+          "ts": 1789007450015,
+          "jedaMenitDariPertama": 398.56,
+          "mcap": 723566.5858048074,
+          "usd": 4999
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x7a492b0a2d630b94791af846c1842db9e623420c",
+      "symbol": "MARIO",
+      "nAnggota": 3,
+      "pctAnggota": 13.64,
+      "umurJamSaatAnggotaPertama": 1.81,
+      "rentangMenitPertamaKeTerakhir": 158.18,
+      "mcapKini": 35667,
+      "puncak24jDariAnggotaPertama": 1.9175722236946728,
+      "puncak24jDariAnggotaKedua": 1.0240837696335077,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789053278000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 3787948.4336380996,
+          "usd": 8898.83
+        },
+        {
+          "ke": 2,
+          "handle": "rowdy",
+          "ts": 1789057808000,
+          "jedaMenitDariPertama": 75.5,
+          "mcap": 3434876.2,
+          "usd": 14997.8
+        },
+        {
+          "ke": 3,
+          "handle": "thenightowl888",
+          "ts": 1789062769000,
+          "jedaMenitDariPertama": 158.18,
+          "mcap": 3541589.9,
+          "usd": 3999.32
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x75ea7021014b314f77906f361288d7714002baac",
+      "symbol": "BYCOCKET",
+      "nAnggota": 3,
+      "pctAnggota": 13.64,
+      "umurJamSaatAnggotaPertama": 134.36,
+      "rentangMenitPertamaKeTerakhir": 18.35,
+      "mcapKini": 59075,
+      "puncak24jDariAnggotaPertama": 10.524576621230896,
+      "puncak24jDariAnggotaKedua": 1.380281690140845,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "n3ar",
+          "ts": 1789072122000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 202628.69276731473,
+          "usd": 999.86
+        },
+        {
+          "ke": 2,
+          "handle": "rowdy",
+          "ts": 1789073030000,
+          "jedaMenitDariPertama": 15.13,
+          "mcap": 1423468.799184605,
+          "usd": 4999.09
+        },
+        {
+          "ke": 3,
+          "handle": "traderpow",
+          "ts": 1789073223000,
+          "jedaMenitDariPertama": 18.35,
+          "mcap": 2071963.4800785512,
+          "usd": 5389.85
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x0aa0b791f870d8c6f7dd310639c61991bb3e5d41",
+      "symbol": "FROTH",
+      "nAnggota": 3,
+      "pctAnggota": 13.64,
+      "umurJamSaatAnggotaPertama": 1493.63,
+      "rentangMenitPertamaKeTerakhir": 270.25,
+      "mcapKini": 365886,
+      "puncak24jDariAnggotaPertama": 1.5873201739712277,
+      "puncak24jDariAnggotaKedua": 1.5873201739712277,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "ineedtowin",
+          "ts": 1789165330000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 382720.82188955543,
+          "usd": 1999.75
+        },
+        {
+          "ke": 2,
+          "handle": "thenightowl888",
+          "ts": 1789165970000,
+          "jedaMenitDariPertama": 10.67,
+          "mcap": 411313.57989276765,
+          "usd": 1988.48
+        },
+        {
+          "ke": 3,
+          "handle": "rowdy",
+          "ts": 1789181545000,
+          "jedaMenitDariPertama": 270.25,
+          "mcap": 0,
+          "usd": 7498.83
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "ca": "ctpoycwkjmvojwu4xvzzqod8tiyk6ydchysin5ggpump",
+      "symbol": "fone",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 213.94,
+      "rentangMenitPertamaKeTerakhir": 5980.54,
+      "mcapKini": 4337695.74001657,
+      "puncak24jDariAnggotaPertama": 1,
+      "puncak24jDariAnggotaKedua": 1,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "rowdy",
+          "ts": 1788559222004,
+          "jedaMenitDariPertama": 0,
+          "mcap": 8913597.936763085,
+          "usd": 24995
+        },
+        {
+          "ke": 2,
+          "handle": "itszerocap",
+          "ts": 1788918054675,
+          "jedaMenitDariPertama": 5980.54,
+          "mcap": 5954087.100348983,
+          "usd": 6250
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "ca": "fhxcx7chmhdkfwzihycwn8vqrvefrk3zezokae8gl5q7",
+      "symbol": "tip",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.6,
+      "rentangMenitPertamaKeTerakhir": 0.36,
+      "mcapKini": 560700,
+      "puncak24jDariAnggotaPertama": null,
+      "puncak24jDariAnggotaKedua": null,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "rowdy",
+          "ts": 1788912777747,
+          "jedaMenitDariPertama": 0,
+          "mcap": 1592717.7523785068,
+          "usd": 9999
+        },
+        {
+          "ke": 2,
+          "handle": "peakflowstate",
+          "ts": 1788912799575,
+          "jedaMenitDariPertama": 0.36,
+          "mcap": 1875676.332233233,
+          "usd": 4995
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "ca": "5dvxtz5qwgafnhtwu3ls3qrwx1u4lqsfecujgkk4qec6",
+      "symbol": "EMBER",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.36,
+      "rentangMenitPertamaKeTerakhir": 2179.74,
+      "mcapKini": 14851912,
+      "puncak24jDariAnggotaPertama": 3.7237481834654798,
+      "puncak24jDariAnggotaKedua": 1.5423260879521352,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "itszerocap",
+          "ts": 1788993995774,
+          "jedaMenitDariPertama": 0,
+          "mcap": 926358.6604221659,
+          "usd": 3281.08
+        },
+        {
+          "ke": 2,
+          "handle": "unipcs",
+          "ts": 1789124780357,
+          "jedaMenitDariPertama": 2179.74,
+          "mcap": 17040109.022365753,
+          "usd": 34925.41
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x99d70a25bd7e95a30e14bcbb64752c92227de9d7",
+      "symbol": "TURRET",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 24.39,
+      "rentangMenitPertamaKeTerakhir": 343.1,
+      "mcapKini": 12523,
+      "puncak24jDariAnggotaPertama": 1.1998745884934943,
+      "puncak24jDariAnggotaKedua": 1.2096499526963103,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "rowdy",
+          "ts": 1789013060000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 681144.6747610924,
+          "usd": 2496.88
+        },
+        {
+          "ke": 2,
+          "handle": "thenightowl888",
+          "ts": 1789033646000,
+          "jedaMenitDariPertama": 343.1,
+          "mcap": 544800.8516968022,
+          "usd": 993.83
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x590f77ae94083c7b11ba24b5583e68d5428b686a",
+      "symbol": "Unicoin",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.08,
+      "rentangMenitPertamaKeTerakhir": 0.25,
+      "mcapKini": 5622.42,
+      "puncak24jDariAnggotaPertama": 3.1287273021721087,
+      "puncak24jDariAnggotaKedua": 3.1287273021721087,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789034768000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 41445.5196799,
+          "usd": 499.59
+        },
+        {
+          "ke": 2,
+          "handle": "xfilesboy",
+          "ts": 1789034783000,
+          "jedaMenitDariPertama": 0.25,
+          "mcap": 39707.315,
+          "usd": 1498.02
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x0308818140d5a43cda5c8eafd039c2e52c29b15c",
+      "symbol": "Unicoin",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.33,
+      "rentangMenitPertamaKeTerakhir": 0.23,
+      "mcapKini": 23694,
+      "puncak24jDariAnggotaPertama": 1,
+      "puncak24jDariAnggotaKedua": 1,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789035267000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 507875.0714488195,
+          "usd": 999.88
+        },
+        {
+          "ke": 2,
+          "handle": "xfilesboy",
+          "ts": 1789035281000,
+          "jedaMenitDariPertama": 0.23,
+          "mcap": 499614.74,
+          "usd": 3495.38
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0xfb7710bc08fe297d648b2617b8c1e25129d1a2f5",
+      "symbol": "XCOINS",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.29,
+      "rentangMenitPertamaKeTerakhir": 0.43,
+      "mcapKini": 146858,
+      "puncak24jDariAnggotaPertama": 1.8501700308511908,
+      "puncak24jDariAnggotaKedua": 1.8501700308511908,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789039022000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 471722.3568795104,
+          "usd": 3538.59
+        },
+        {
+          "ke": 2,
+          "handle": "thenightowl888",
+          "ts": 1789039048000,
+          "jedaMenitDariPertama": 0.43,
+          "mcap": 373986.49,
+          "usd": 2485.34
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x7e12ba6d3dd47c18cf07d1a74dd068196e00cdc0",
+      "symbol": "Elon",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": -0.09,
+      "rentangMenitPertamaKeTerakhir": 0.3,
+      "mcapKini": 13546,
+      "puncak24jDariAnggotaPertama": 2.8966140178300757,
+      "puncak24jDariAnggotaKedua": 2.8966140178300757,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789039062000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 29158.717,
+          "usd": 798.46
+        },
+        {
+          "ke": 2,
+          "handle": "thenightowl888",
+          "ts": 1789039080000,
+          "jedaMenitDariPertama": 0.3,
+          "mcap": 29046.045,
+          "usd": 248.25
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+      "symbol": "ZZZ",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 133,
+      "rentangMenitPertamaKeTerakhir": 7345.73,
+      "mcapKini": 24022863,
+      "puncak24jDariAnggotaPertama": 1.0701456310679611,
+      "puncak24jDariAnggotaKedua": 1.0337410375369043,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789044914000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 35068891.07580899,
+          "usd": 4499.33
+        },
+        {
+          "ke": 2,
+          "handle": "rowdy",
+          "ts": 1789485658000,
+          "jedaMenitDariPertama": 7345.73,
+          "mcap": 20312037.285161678,
+          "usd": 49985.7
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x1ca1e4ff0228466656c1fda40c3a65b700490a2d",
+      "symbol": "ZFORGE",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.28,
+      "rentangMenitPertamaKeTerakhir": 1.72,
+      "mcapKini": 5094,
+      "puncak24jDariAnggotaPertama": 1.8362011912640637,
+      "puncak24jDariAnggotaKedua": 1.8298252614153856,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789045657000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 242357.3927451179,
+          "usd": 1999.77
+        },
+        {
+          "ke": 2,
+          "handle": "thenightowl888",
+          "ts": 1789045760000,
+          "jedaMenitDariPertama": 1.72,
+          "mcap": 312082.0748295676,
+          "usd": 1499.84
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "ca": "satqs9dyplqsm2z51p4qcoqjrha5wbov4qjjerjrush",
+      "symbol": "RUSH",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 1.36,
+      "rentangMenitPertamaKeTerakhir": 2.06,
+      "mcapKini": 2320490,
+      "puncak24jDariAnggotaPertama": 1,
+      "puncak24jDariAnggotaKedua": 1,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "rowdy",
+          "ts": 1789065964857,
+          "jedaMenitDariPertama": 0,
+          "mcap": 10923454.949432999,
+          "usd": 9998
+        },
+        {
+          "ke": 2,
+          "handle": "ndf_sonar_trade",
+          "ts": 1789066088455,
+          "jedaMenitDariPertama": 2.06,
+          "mcap": 9409674.000337956,
+          "usd": 4898.19
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x9a80345d3b2679794373a9d29238714801a11e18",
+      "symbol": "TRIPLET",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 267.39,
+      "rentangMenitPertamaKeTerakhir": 10.17,
+      "mcapKini": 150128,
+      "puncak24jDariAnggotaPertama": 1.1166139796276782,
+      "puncak24jDariAnggotaKedua": 1,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "rowdy",
+          "ts": 1789082909000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 174378.85,
+          "usd": 2499.61
+        },
+        {
+          "ke": 2,
+          "handle": "ndf_sonar_trade",
+          "ts": 1789083519000,
+          "jedaMenitDariPertama": 10.17,
+          "mcap": 368934.85186968546,
+          "usd": 2.69
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0xf014a3782e6979bd965376f6638d90914820ebff",
+      "symbol": "+",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.13,
+      "rentangMenitPertamaKeTerakhir": 98.67,
+      "mcapKini": 69131,
+      "puncak24jDariAnggotaPertama": 2.7292274612194745,
+      "puncak24jDariAnggotaKedua": 1.0942118226600985,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789087088000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 779870.1467029834,
+          "usd": 3495.57
+        },
+        {
+          "ke": 2,
+          "handle": "pedrigavifrenki",
+          "ts": 1789093008000,
+          "jedaMenitDariPertama": 98.67,
+          "mcap": 1741812.3,
+          "usd": 4999.4
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x63ee32ac3077d1fbd8a77ebba2a6ed4b8e9c1e18",
+      "symbol": "INU",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 8.02,
+      "rentangMenitPertamaKeTerakhir": 7196,
+      "mcapKini": 6834524,
+      "puncak24jDariAnggotaPertama": 6.006761833208114,
+      "puncak24jDariAnggotaKedua": 1.3265835088287705,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "traderpow",
+          "ts": 1789116873000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 683681.0909485623,
+          "usd": 4469.41
+        },
+        {
+          "ke": 2,
+          "handle": "unipcs",
+          "ts": 1789548633000,
+          "jedaMenitDariPertama": 7196,
+          "mcap": 4252787.68789544,
+          "usd": 9998.69
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "ca": "9oxa1vwkniydya6vkhbffbbvzdvuhw1b2ed5aka7yrvt",
+      "symbol": "FLAME",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.59,
+      "rentangMenitPertamaKeTerakhir": 1773.64,
+      "mcapKini": 773144,
+      "puncak24jDariAnggotaPertama": 4.183582435870766,
+      "puncak24jDariAnggotaKedua": 1.0326057666397197,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789124885029,
+          "jedaMenitDariPertama": 0,
+          "mcap": 1264487.3571232439,
+          "usd": 5000
+        },
+        {
+          "ke": 2,
+          "handle": "unipcs",
+          "ts": 1789231303687,
+          "jedaMenitDariPertama": 1773.64,
+          "mcap": 1801236.3974416307,
+          "usd": 4931.44
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x84baff039dfb04bc18801a9a6cc1558f7d84c630",
+      "symbol": "EXAMCN",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.46,
+      "rentangMenitPertamaKeTerakhir": 438.7,
+      "mcapKini": 425934,
+      "puncak24jDariAnggotaPertama": 4.85918286394288,
+      "puncak24jDariAnggotaKedua": 2.0403064623584277,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789137232000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 293929.72985318577,
+          "usd": 2499.72
+        },
+        {
+          "ke": 2,
+          "handle": "thenightowl888",
+          "ts": 1789163554000,
+          "jedaMenitDariPertama": 438.7,
+          "mcap": 624082.4928256074,
+          "usd": 994.06
+        }
+      ]
+    },
+    {
+      "chain": "bsc",
+      "ca": "0x7e15837daf327b65f571a008b2d5dd6c5e407777",
+      "symbol": "曙宝",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 14.34,
+      "rentangMenitPertamaKeTerakhir": 3258.65,
+      "mcapKini": 351292,
+      "puncak24jDariAnggotaPertama": 1.527225583405359,
+      "puncak24jDariAnggotaKedua": 1.1239543726235741,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789139850000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 198017.0646043378,
+          "usd": 2988.46
+        },
+        {
+          "ke": 2,
+          "handle": "thenightowl888",
+          "ts": 1789335369000,
+          "jedaMenitDariPertama": 3258.65,
+          "mcap": 283754.84287357377,
+          "usd": 1999.74
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "ca": "4mmqy9bwkxxttsk3w227q5abt6yfy8pmn9ze7wmaxky8",
+      "symbol": "ALLINU",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.47,
+      "rentangMenitPertamaKeTerakhir": 5.39,
+      "mcapKini": 18845397,
+      "puncak24jDariAnggotaPertama": 1,
+      "puncak24jDariAnggotaKedua": 1,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789159819983,
+          "jedaMenitDariPertama": 0,
+          "mcap": 3208437.5707741077,
+          "usd": 8915.44
+        },
+        {
+          "ke": 2,
+          "handle": "rowdy",
+          "ts": 1789160143548,
+          "jedaMenitDariPertama": 5.39,
+          "mcap": 4453258.7600257695,
+          "usd": 9998
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x0088ce7905025c4b5ea1d49ab6179b6aaadb3b9c",
+      "symbol": "FLYAI",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 1.07,
+      "rentangMenitPertamaKeTerakhir": 3232.18,
+      "mcapKini": 91899,
+      "puncak24jDariAnggotaPertama": 3.0573671497584543,
+      "puncak24jDariAnggotaKedua": 1,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "pedrigavifrenki",
+          "ts": 1789229366000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 124837.70000000001,
+          "usd": 1988.28
+        },
+        {
+          "ke": 2,
+          "handle": "ndf_sonar_trade",
+          "ts": 1789423297000,
+          "jedaMenitDariPertama": 3232.18,
+          "mcap": 80902.52531267559,
+          "usd": 619.12
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x6f1a924b217e7bb254605662c4223b604b7e07ff",
+      "symbol": "LLM",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.37,
+      "rentangMenitPertamaKeTerakhir": 0.35,
+      "mcapKini": 7424,
+      "puncak24jDariAnggotaPertama": 9.604315210932858,
+      "puncak24jDariAnggotaKedua": 9.604315210932858,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789248026000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 187674.2523104962,
+          "usd": 749.87
+        },
+        {
+          "ke": 2,
+          "handle": "xfilesboy",
+          "ts": 1789248047000,
+          "jedaMenitDariPertama": 0.35,
+          "mcap": 231313.410022832,
+          "usd": 1997.58
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x3d7d94671b40c6f3d5cfa0c9e63f8042abb509fe",
+      "symbol": "NAVI",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 57.12,
+      "rentangMenitPertamaKeTerakhir": 4.28,
+      "mcapKini": 364665,
+      "puncak24jDariAnggotaPertama": 1.243065693430657,
+      "puncak24jDariAnggotaKedua": 1.243065693430657,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789255383000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 1604633.7999999998,
+          "usd": 994.08
+        },
+        {
+          "ke": 2,
+          "handle": "ineedtowin",
+          "ts": 1789255640000,
+          "jedaMenitDariPertama": 4.28,
+          "mcap": 1971275.7,
+          "usd": 4994.08
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0xf3fb0722f678c6f431c873d0355ca12222b006c4",
+      "symbol": "PVE",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.09,
+      "rentangMenitPertamaKeTerakhir": 44.22,
+      "mcapKini": 4848,
+      "puncak24jDariAnggotaPertama": 5.018365928720342,
+      "puncak24jDariAnggotaKedua": 1.6264078600527196,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789335954000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 141812.53999999998,
+          "usd": 994.12
+        },
+        {
+          "ke": 2,
+          "handle": "ineedtowin",
+          "ts": 1789338607000,
+          "jedaMenitDariPertama": 44.22,
+          "mcap": 430180.28,
+          "usd": 4994.39
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0xc98c0963b5336d378348499322bc3002689454e3",
+      "symbol": "E/ACC",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": -0.01,
+      "rentangMenitPertamaKeTerakhir": 9.45,
+      "mcapKini": 3255,
+      "puncak24jDariAnggotaPertama": 2.539562990400146,
+      "puncak24jDariAnggotaKedua": 2.4057971014492754,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789339279000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 27564.961000000003,
+          "usd": 496.76
+        },
+        {
+          "ke": 2,
+          "handle": "xfilesboy",
+          "ts": 1789339846000,
+          "jedaMenitDariPertama": 9.45,
+          "mcap": 29516.093253041727,
+          "usd": 649.87
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x298bcf72f7040d02c6f8d4095bd500690a391c9e",
+      "symbol": "d/acc",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0,
+      "rentangMenitPertamaKeTerakhir": 13.35,
+      "mcapKini": 53482,
+      "puncak24jDariAnggotaPertama": 7.5369124424749465,
+      "puncak24jDariAnggotaKedua": 1.8087633087633086,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789343318000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 40289.784,
+          "usd": 599.91
+        },
+        {
+          "ke": 2,
+          "handle": "xfilesboy",
+          "ts": 1789344119000,
+          "jedaMenitDariPertama": 13.35,
+          "mcap": 292731.386210792,
+          "usd": 3995.33
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0xc795f4564d5792c9c4876aaa349e867c17e0abe6",
+      "symbol": "DIVI",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 2.04,
+      "rentangMenitPertamaKeTerakhir": 7.88,
+      "mcapKini": 9214,
+      "puncak24jDariAnggotaPertama": 6.56115107913669,
+      "puncak24jDariAnggotaKedua": 3.1286449399656946,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "ineedtowin",
+          "ts": 1789399780000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 116485.13021122634,
+          "usd": 1198.26
+        },
+        {
+          "ke": 2,
+          "handle": "thenightowl888",
+          "ts": 1789400253000,
+          "jedaMenitDariPertama": 7.88,
+          "mcap": 249106.15999999997,
+          "usd": 914.42
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x07312c2b29989c47572f59f03f24e898b0dc822b",
+      "symbol": "FYBER",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": -0.37,
+      "rentangMenitPertamaKeTerakhir": 4.3,
+      "mcapKini": 23166,
+      "puncak24jDariAnggotaPertama": 1.7963451776649744,
+      "puncak24jDariAnggotaKedua": 1.7963451776649744,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789400109000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 525999.1170000001,
+          "usd": 2297.05
+        },
+        {
+          "ke": 2,
+          "handle": "thenightowl888",
+          "ts": 1789400367000,
+          "jedaMenitDariPertama": 4.3,
+          "mcap": 417837.5358534075,
+          "usd": 1499.8
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0xd07beed97f3f1d8c0c2667db5f53a6a339951e18",
+      "symbol": "NEOPETS",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.1,
+      "rentangMenitPertamaKeTerakhir": 8.93,
+      "mcapKini": 37812,
+      "puncak24jDariAnggotaPertama": 2.733987432477125,
+      "puncak24jDariAnggotaKedua": 1.5991746195511993,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789402785000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 120459.74,
+          "usd": 1500.08
+        },
+        {
+          "ke": 2,
+          "handle": "xfilesboy",
+          "ts": 1789403321000,
+          "jedaMenitDariPertama": 8.93,
+          "mcap": 436076.2756007916,
+          "usd": 1999.74
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x941cf3f6b5cbfcfdb5402cf8a8ab3903df9c1e18",
+      "symbol": "MUSE",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 21.12,
+      "rentangMenitPertamaKeTerakhir": 57.12,
+      "mcapKini": 211772,
+      "puncak24jDariAnggotaPertama": 2.68272195885304,
+      "puncak24jDariAnggotaKedua": 1.2055325749741468,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789409081000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 139469.06244973527,
+          "usd": 2118
+        },
+        {
+          "ke": 2,
+          "handle": "thenightowl888",
+          "ts": 1789412508000,
+          "jedaMenitDariPertama": 57.12,
+          "mcap": 295647.66,
+          "usd": 2485.41
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0xa78735badaad80fca7ac7c03bdd029160d45ce68",
+      "symbol": "RECORD",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.04,
+      "rentangMenitPertamaKeTerakhir": 75.18,
+      "mcapKini": 4872,
+      "puncak24jDariAnggotaPertama": 1.5338190687638762,
+      "puncak24jDariAnggotaKedua": 1.0232962447844227,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789426723000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 213230.64286395613,
+          "usd": 1999.78
+        },
+        {
+          "ke": 2,
+          "handle": "thenightowl888",
+          "ts": 1789431234000,
+          "jedaMenitDariPertama": 75.18,
+          "mcap": 319650.9557150057,
+          "usd": 999.9
+        }
+      ]
+    },
+    {
+      "chain": "bsc",
+      "ca": "0xf8f8611b8dbe09e539c648cfcfcc361f408a7777",
+      "symbol": "OIL",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.16,
+      "rentangMenitPertamaKeTerakhir": 20.02,
+      "mcapKini": 6675,
+      "puncak24jDariAnggotaPertama": 1.5206861755802221,
+      "puncak24jDariAnggotaKedua": 1,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789426821000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 152580.08000000002,
+          "usd": 1991.66
+        },
+        {
+          "ke": 2,
+          "handle": "ndf_sonar_trade",
+          "ts": 1789428022000,
+          "jedaMenitDariPertama": 20.02,
+          "mcap": 120660.7628814082,
+          "usd": 1467.65
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x19e728d902d80ef2917143f27e2b0675ed6fe7dd",
+      "symbol": "GIGAFUND",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": -0.3,
+      "rentangMenitPertamaKeTerakhir": 6.2,
+      "mcapKini": 2758,
+      "puncak24jDariAnggotaPertama": 3.189609425108868,
+      "puncak24jDariAnggotaKedua": 1.3518171439036046,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789428004000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 14811.525,
+          "usd": 377.28
+        },
+        {
+          "ke": 2,
+          "handle": "xfilesboy",
+          "ts": 1789428376000,
+          "jedaMenitDariPertama": 6.2,
+          "mcap": 26743.259,
+          "usd": 798.67
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x33cc21d3ff891c7f7e4529b95c50b54bb1bc26ce",
+      "symbol": "ELON",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.06,
+      "rentangMenitPertamaKeTerakhir": 0.28,
+      "mcapKini": 3322,
+      "puncak24jDariAnggotaPertama": 1,
+      "puncak24jDariAnggotaKedua": 1,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789438914000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 127466.09587583855,
+          "usd": 999.94
+        },
+        {
+          "ke": 2,
+          "handle": "thenightowl888",
+          "ts": 1789438931000,
+          "jedaMenitDariPertama": 0.28,
+          "mcap": 164186.33915130372,
+          "usd": 994.1
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x2c3d79888e099ba777b32d79dfaab4ed89d06b31",
+      "symbol": "breadpeople",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.11,
+      "rentangMenitPertamaKeTerakhir": 24.03,
+      "mcapKini": 6744,
+      "puncak24jDariAnggotaPertama": 1.4280552181452875,
+      "puncak24jDariAnggotaKedua": 1.7679825270991747,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789440359000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 140685.59000000003,
+          "usd": 994.1
+        },
+        {
+          "ke": 2,
+          "handle": "xfilesboy",
+          "ts": 1789441801000,
+          "jedaMenitDariPertama": 24.03,
+          "mcap": 88250.607875,
+          "usd": 999.57
+        }
+      ]
+    },
+    {
+      "chain": "bsc",
+      "ca": "0x1f88980913b5973bb18643c4f7663708ab9c7777",
+      "symbol": "NECTAR",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 44.92,
+      "rentangMenitPertamaKeTerakhir": 0.63,
+      "mcapKini": 209361,
+      "puncak24jDariAnggotaPertama": 4.593410882980463,
+      "puncak24jDariAnggotaKedua": 4.593410882980463,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789445933000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 843351.67,
+          "usd": 991.08
+        },
+        {
+          "ke": 2,
+          "handle": "pedrigavifrenki",
+          "ts": 1789445971000,
+          "jedaMenitDariPertama": 0.63,
+          "mcap": 999167.3666680885,
+          "usd": 4999.56
+        }
+      ]
+    },
+    {
+      "chain": "bsc",
+      "ca": "0x2a846aaaf896ef393ccb76398c1d96ea97374444",
+      "symbol": "BORT",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 7547.71,
+      "rentangMenitPertamaKeTerakhir": 1.27,
+      "mcapKini": 2215738,
+      "puncak24jDariAnggotaPertama": 1.4201795472287275,
+      "puncak24jDariAnggotaKedua": 1.4201795472287275,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "xfilesboy",
+          "ts": 1789446473000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 4520993.257128162,
+          "usd": 10617.69
+        },
+        {
+          "ke": 2,
+          "handle": "rowdy",
+          "ts": 1789446549000,
+          "jedaMenitDariPertama": 1.27,
+          "mcap": 4818697.002497852,
+          "usd": 14998.8
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0xf3819a58e833c55f512ddb7bcafc46e9d3122928",
+      "symbol": "ROBBIN",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.02,
+      "rentangMenitPertamaKeTerakhir": 0.27,
+      "mcapKini": 2744,
+      "puncak24jDariAnggotaPertama": 1.2531700853498753,
+      "puncak24jDariAnggotaKedua": 1.2531700853498753,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "pedrigavifrenki",
+          "ts": 1789491354000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 306752.05,
+          "usd": 2982.2
+        },
+        {
+          "ke": 2,
+          "handle": "thenightowl888",
+          "ts": 1789491370000,
+          "jedaMenitDariPertama": 0.27,
+          "mcap": 306752.05,
+          "usd": 993.6
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "ca": "0x786d42bc32fcea61e75c87128ed4ac144133bba3",
+      "symbol": "musebook",
+      "nAnggota": 2,
+      "pctAnggota": 9.09,
+      "umurJamSaatAnggotaPertama": 0.2,
+      "rentangMenitPertamaKeTerakhir": 20.37,
+      "mcapKini": 40097,
+      "puncak24jDariAnggotaPertama": 2.305254493071752,
+      "puncak24jDariAnggotaKedua": 1.4624020887728462,
+      "urutan": [
+        {
+          "ke": 1,
+          "handle": "thenightowl888",
+          "ts": 1789536134000,
+          "jedaMenitDariPertama": 0,
+          "mcap": 641209.0599999999,
+          "usd": 1988.37
+        },
+        {
+          "ke": 2,
+          "handle": "pedrigavifrenki",
+          "ts": 1789537356000,
+          "jedaMenitDariPertama": 20.37,
+          "mcap": 1323445.1806526145,
+          "usd": 4999.44
+        }
+      ]
+    }
+  ],
   "tokenBaru": [
     {
       "chain": "solana",
@@ -2206,9 +4653,9 @@
         "peakflowstate"
       ],
       "mcapMasukMedian": 2957366,
-      "mcapKini": 3161632,
-      "kali": 1.07,
-      "umurJam": 181.43,
+      "mcapKini": 3317669,
+      "kali": 1.12,
+      "umurJam": 182.4752777777778,
       "totalUsd": 44127,
       "terakhir": 1789338920786
     },
@@ -2226,7 +4673,7 @@
       "mcapMasukMedian": 1123262,
       "mcapKini": 228891,
       "kali": 0.2,
-      "umurJam": 182.29361111111112,
+      "umurJam": 183.3388888888889,
       "totalUsd": 30518.302251999994,
       "terakhir": 1789023097347
     },
@@ -2242,7 +4689,7 @@
       "mcapMasukMedian": 9409674,
       "mcapKini": 2320490,
       "kali": 0.25,
-      "umurJam": 160.56222222222223,
+      "umurJam": 161.6075,
       "totalUsd": 24894.186584,
       "terakhir": 1789066354765
     },
@@ -2261,7 +4708,7 @@
       "mcapMasukMedian": 280392,
       "mcapKini": 37142,
       "kali": 0.13,
-      "umurJam": 188.845,
+      "umurJam": 189.89027777777778,
       "totalUsd": 15943.759999999998,
       "terakhir": 1789148854000
     },
@@ -2277,7 +4724,7 @@
       "mcapMasukMedian": 107614,
       "mcapKini": 6675,
       "kali": 0.06,
-      "umurJam": 59.12305555555555,
+      "umurJam": 60.16833333333334,
       "totalUsd": 3959.26,
       "terakhir": 1789428022000
     }
@@ -2683,6 +5130,22 @@
         "catatan": "co-buy ±60 dtk (pendanaan on-chain TIDAK diperiksa — kuota RPC)"
       },
       {
+        "utama": "0x0a6ebed0155edb4b21d92ad02897a626cd90119e",
+        "handle": "unipcs",
+        "chain": "-",
+        "side": "0x93c006f2051cb72168cf8c27cafe0fb2d71682c8",
+        "tokenBersama": [
+          "0xb90a19ff0af67f7779aff50a882a9cff42446400",
+          "0xcd013f093334d53f37e21ddcf3287fd6af50af1b",
+          "0xaea04b1e1f9d502dd3bd8d26422780cfb28e8ddf",
+          "0x82dd5073bd5be7f013a9973c1db8fac7def31a5b",
+          "0xc8ec52c19538a5e811b4f445b096efe83818dead",
+          "0xd41d7881c8a47205c95cce79fca4619ac8307e26"
+        ],
+        "skor": 3,
+        "catatan": "co-buy ±60 dtk (pendanaan on-chain TIDAK diperiksa — kuota RPC)"
+      },
+      {
         "utama": "0x03ba951f72e59899ac8dab30cb5624dbe5d52bb8",
         "handle": "rowdy",
         "chain": "-",
@@ -2723,21 +5186,6 @@
           "0x9e0c2e432ef836322b63cdf2a464a2bd7cebfe18",
           "0xdc1a9f464dcb4a1dfdae34253939fdb509b081bf",
           "0xaf72f6237674830778082a4566167b4ba4f1e04b"
-        ],
-        "skor": 3,
-        "catatan": "co-buy ±60 dtk (pendanaan on-chain TIDAK diperiksa — kuota RPC)"
-      },
-      {
-        "utama": "0x0a6ebed0155edb4b21d92ad02897a626cd90119e",
-        "handle": "unipcs",
-        "chain": "-",
-        "side": "0x93c006f2051cb72168cf8c27cafe0fb2d71682c8",
-        "tokenBersama": [
-          "0xb90a19ff0af67f7779aff50a882a9cff42446400",
-          "0xcd013f093334d53f37e21ddcf3287fd6af50af1b",
-          "0xaea04b1e1f9d502dd3bd8d26422780cfb28e8ddf",
-          "0x82dd5073bd5be7f013a9973c1db8fac7def31a5b",
-          "0xc8ec52c19538a5e811b4f445b096efe83818dead"
         ],
         "skor": 3,
         "catatan": "co-buy ±60 dtk (pendanaan on-chain TIDAK diperiksa — kuota RPC)"
@@ -2807,9 +5255,10 @@
         "tokenBersama": [
           "0xb90a19ff0af67f7779aff50a882a9cff42446400",
           "0x4534dda9ee44a9869f57aab2a85a175a940911f8",
-          "0xc8ec52c19538a5e811b4f445b096efe83818dead"
+          "0xc8ec52c19538a5e811b4f445b096efe83818dead",
+          "0xd41d7881c8a47205c95cce79fca4619ac8307e26"
         ],
-        "skor": 1,
+        "skor": 2,
         "catatan": "co-buy ±60 dtk (pendanaan on-chain TIDAK diperiksa — kuota RPC)"
       },
       {

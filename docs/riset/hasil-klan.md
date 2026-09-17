@@ -145,7 +145,55 @@ Tidak ada sel yang mencapai n ≥ 30, sehingga **tidak satu pun** melewati gerba
 bahkan sebelum kontrol diterapkan. Dengan 36 sel diperiksa, beban banyak-perbandingan besar; kalau ada
 sel yang kebetulan positif pun ia harus dicurigai.
 
-### 2.1 Token baru (< 6 jam) yang diambil ≥ 2 anggota — dan tiga yang berbau orang dalam
+### 2.1 Beli bersama: **45 token**, dan harga "menunggu anggota kedua" diukur tanpa exit & tanpa biaya
+
+Ini bagian yang paling menjawab pertanyaan pemilik *"apa token yang dibeli mereka bersama-sama"*. Dalam
+14 hari ada **45 token** yang dibeli ≥ 2 handle terpantau. Jeda anggota #1 → #2: **median 13,3 menit**
+(23 dari 45 di bawah 15 menit; 9 di atas 6 jam).
+
+Untuk 44 token yang punya data harga di kedua titik, kelipatan **puncak 24 jam** diukur dari harga saat
+anggota #1 membeli, lalu dari harga saat anggota #2 membeli:
+
+| | dari anggota **#1** | dari anggota **#2** |
+|---|---|---|
+| median puncak 24 j | **1,85×** | **1,33×** |
+| rata-rata | 5,34× | 2,94× |
+| mencapai ≥ 1,5× | **29/44 (66 %)** | **17/44 (39 %)** |
+| mencapai ≥ 2× | **21/44 (48 %)** | **8/44 (18 %)** |
+
+**Menunggu anggota kedua memotong peluang ≥2× dari 48 % menjadi 18 %** — lebih dari separuh keunggulan
+hilang dalam median 13 menit. Angka ini **tidak bergantung pada exit kita, tidak bergantung pada biaya,
+tidak bergantung pada latensi**; ia murni struktur harga. Itu sebabnya saya menganggapnya temuan paling
+kokoh dari seluruh riset KE, dan itu menjelaskan mengapa setiap sel konfluensi di tabel §2 rugi: pada
+saat anggota kedua muncul, gerakan yang membuat dia ikut sudah terjadi.
+
+Contoh yang mewakili (urutan, jeda, mcap tiap anggota — tabel penuh 45 baris ada di
+`docs/riset/hasil-klan-log.txt`):
+
+| token | chain | anggota | puncak dari #1 | dari #2 | urutan (jeda dari #1, mcap saat masuk) |
+|---|---|---|---|---|---|
+| musebook | robinhood | 4 | **114,1×** | **55,6×** | thenightowl888 (+0 m, $290k) → pedrigavifrenki (+3 m, $246k) → smokey0x (+144 m, $7,37 jt) → n3ar (+1.292 m, $5,08 jt) |
+| BYCOCKET | robinhood | 3 | 10,5× | 1,38× | n3ar (+0 m, $203k) → rowdy (+15 m, $1,42 jt) → traderpow (+18 m, $2,07 jt) |
+| INU | robinhood | 2 | 6,01× | 1,33× | traderpow (+0 m, $684k) → **unipcs** (+7.196 m, $4,25 jt) |
+| FLAME | solana | 2 | 4,18× | 1,03× | xfilesboy (+0 m, $1,26 jt) → **unipcs** (+1.774 m, $1,80 jt) |
+| EMBER | solana | 2 | 3,72× | 1,54× | itszerocap (+0 m, $926k) → **unipcs** (+2.180 m, $17,04 jt) |
+| 硬币 | bsc | 4 | 2,31× | 1,00× | thenightowl888 (+0 m, $358k) → traderpow (+221 m, $638k) → rowdy (+277 m, $349k) → lilcutie (+1.021 m, $131k) |
+| Unicoin | robinhood | 2 | 3,13× | 3,13× | thenightowl888 (+0 m, $41k) → **xfilesboy (+0,25 m**, $40k) |
+| Elon | robinhood | 2 | 2,90× | 2,90× | xfilesboy (+0 m, $29k) → **thenightowl888 (+0,3 m**, $29k) |
+
+Dua pola yang menonjol dari tabel ini:
+
+* **unipcs selalu datang terakhir, dan sangat terlambat.** Di INU dia masuk **5 hari** sesudah traderpow
+  pada mcap 6× lebih tinggi; di EMBER 36 jam sesudah itszerocap pada mcap **18×** lebih tinggi. Puncak
+  24 jam yang tersisa untuknya 1,03–1,54× sementara pembeli pertama mendapat 3,7–6,0×. Pemegang PnL
+  terbesar klan ini secara sistematis adalah **pembeli terakhir** — konsisten dengan hit 0/14 di §1.
+* **xfilesboy ↔ thenightowl888 bergerak dalam hitungan detik satu sama lain** ($Unicoin +0,25 mnt,
+  $Elon +0,3 mnt, $XCOINS +0,43 mnt, $ZFORGE +1,7 mnt). Hanya pasangan inilah yang benar-benar "serempak";
+  dan hanya pada pasangan ini puncak dari #2 sama dengan puncak dari #1 (3,13× vs 3,13×, 2,90× vs 2,90×).
+  Ini menyarankan mereka membaca umpan peluncuran yang sama, bukan saling menunggu. Sayangnya §4
+  menunjukkan menyalin keduanya tetap rugi pada latensi kita.
+
+### 2.2 Token baru (< 6 jam) yang diambil ≥ 2 anggota — dan tiga yang berbau orang dalam
 
 24 token berumur < 6 jam diambil ≥ 2 anggota. **Tiga** di antaranya dibeli oleh anggota **≤ 60 detik
 sesudah pool lahir** — semuanya oleh **thenightowl888**, semuanya di Robinhood:
@@ -161,7 +209,7 @@ Beli di detik ke-60 sesudah lahir tidak mungkin hasil membaca pasar; itu **penge
 konfluensi dan **tidak bisa kita ikuti** — pada +45 dtk latensi kita, kita akan selalu terlambat pada
 jenis entri ini. Nilainya hanya sebagai **penanda**: thenightowl888 punya akses/otomasi peluncuran.
 
-### 2.2 Posisi yang masih dipegang ≥ 2 anggota (daftar pantau, **bukan sinyal beli**)
+### 2.3 Posisi yang masih dipegang ≥ 2 anggota (daftar pantau, **bukan sinyal beli**)
 
 Data per 17 Sep 2026. "Masih pegang" berasal dari `currentSizeUsd`/`windPos.closed` pada event terakhir
 dan **bisa basi berjam-jam**. Empat dari lima sudah turun jauh di bawah harga masuk mereka.

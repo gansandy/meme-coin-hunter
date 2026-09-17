@@ -1,0 +1,140 @@
+Klan: 15 | target: Fantom Troupe (PnL $17.10jt, 17 anggota)  ← PROKSI, bukan 'elit global'
+Event beli/jual: 66673 | rentang 2026-09-03 → 2026-09-17
+
+-- PROFIL ANGGOTA --
+handle | klan? | PnL fomo | beli14h | token | ukuran med | hit≥1,8×/24j | chain | gaya masuk | gaya keluar | alamat
+unipcs             | Y |  $14.07jt |   14 |    6 |    $16k | 0/14 (0%) | robinhood  | pullback-ringan  | pegang-lama | robinhood:0x6d163f4ab345165f763469e82d9449b7b59fe41f robinhood:0x0a6ebed0155edb4b21d92ad02897a626cd90119e bsc:0x0a6ebed0155edb4b21d92ad02897a626cd90119e base:0x0a6ebed0155edb4b21d92ad02897a626cd90119e solana:2heJbC32Tpfcb3nbUb5ER61K11FGZVfVGtVnDm6LDogF robinhood:0x35129c311cc280b30899dbd4dedf659baedf4d0a bsc:0x56764d3d360670341558f02e8209a487c7628628
+rowdy              | Y |   $2.02jt |   42 |   21 |     $5k | 4/34 (11.76%) | robinhood  | dip-dalam        | pegang-lama | robinhood:0x03ba951f72e59899ac8dab30cb5624dbe5d52bb8 bsc:0x03ba951f72e59899ac8dab30cb5624dbe5d52bb8 base:0x03ba951f72e59899ac8dab30cb5624dbe5d52bb8 solana:CzU8MaRcwvwUoNkwJFLbvtFWJugcEXAhDDQqNFE4ybb7 robinhood:0xa4e1b003dde48ccaef02b121789a3cf98b963c87
+smokey0x           | Y |     $550k |    4 |    2 |    $34k | 3/4 (75%) | robinhood  | pullback-ringan  | pegang-lama | robinhood:0x11be90061fe0cf45f075ca51ae0c3bcb69c28b1d
+pedrigavifrenki    | Y |     $465k |   94 |   18 |     $5k | 30/90 (33.33%) | robinhood  | pullback-ringan  | pegang-lama | -
+ineedtowin         | Y |     $223k |   34 |   24 |     $2k | 6/29 (20.69%) | robinhood  | dip-dalam        | hari-sama   | robinhood:0xc079c868cdff8dcd0e4b1623da872933760fbe4d
+xfilesboy          | Y |     $112k |  129 |   73 |     $1k | 44/114 (38.6%) | robinhood  | breakout-puncak  | kilat       | -
+thenightowl888     | Y |      $69k |  433 |  121 |    $954 | 153/410 (37.32%) | robinhood  | pullback-ringan  | hari-sama   | -
+ndf_sonar_trade    | Y |      $45k |   16 |   16 |     $3k | 1/12 (8.33%) | robinhood  | pullback-ringan  | pegang-lama | robinhood:0x47b0d370a406192d592c65beae9ec2a953366c6b
+seekingknowledge   | Y |      $17k |    0 |    0 |       ? | 0/0 (0%) | -          | tak-jelas        | tak-jelas   | -
+einsof121000       | Y |      $10k |    0 |    0 |       ? | 0/0 (0%) | -          | tak-jelas        | tak-jelas   | -
+peakflowstate      | Y |       $3k |    2 |    2 |     $5k | 0/1 (0%) | solana     | dip-dalam        | hari-sama   | -
+lilcutie           | Y |       $1k |    2 |    1 |    $180 | 0/0 (0%) | bsc        | tak-jelas        | tak-jelas   | -
+n3ar               | Y |     $-125 |    9 |    3 |    $500 | 7/7 (100%) | robinhood  | pullback-ringan  | hari-sama   | -
+blosomcrypto       | Y |    $-2194 |    0 |    0 |       ? | 0/0 (0%) | -          | tak-jelas        | tak-jelas   | -
+traderdeeds        | Y |   $-18532 |    0 |    0 |       ? | 0/0 (0%) | -          | tak-jelas        | tak-jelas   | -
+traderpow          | Y |  $-195654 |   21 |    8 |     $4k | 5/19 (26.32%) | robinhood  | breakout-puncak  | pegang-lama | robinhood:0xbe38d196d1378f8388c94c3ed73c3c11632eea7e
+mev                | Y |  $-270855 |    0 |    0 |       ? | 0/0 (0%) | -          | tak-jelas        | tak-jelas   | -
+0xcryptosaiyan     | - |         ? |    0 |    0 |       ? | 0/0 (0%) | -          | tak-jelas        | tak-jelas   | -
+bjornxbt           | - |         ? |    0 |    0 |       ? | 0/0 (0%) | -          | tak-jelas        | tak-jelas   | -
+hands              | - |         ? |    0 |    0 |       ? | 0/0 (0%) | -          | tak-jelas        | tak-jelas   | -
+itszerocap         | - |         ? |    3 |    3 |     $4k | 1/3 (33.33%) | solana     | breakout-puncak  | pegang-lama | -
+afoolone           | - |         ? |    1 |    1 |     $3k | 0/1 (0%) | solana     | pullback-ringan  | tak-jelas   | -
+
+-- ATURAN TIRU per handle (ikut beli PERTAMA dia, E1 = SL−30/TP+50 jual 50/trail 30/ts 60 mnt keras, $38) --
+handle | n/sinyal | menang% | total | tanpaTerbaik | konsentrasi | acak (menang dari seed) | vonis
+unipcs             |   3/  6 |     0 |    -24.8 |    -22.9 |     0% |   -12.1 (2/50) | n 3 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+rowdy              |  13/ 21 |  7.69 |   -143.5 |   -145.0 |   100% |   -30.9 (0/50) | n 13 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+smokey0x           |   1/  2 |     0 |     -8.7 |     +0.0 |     0% |    -2.0 (14/50) | n 1 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+pedrigavifrenki    |   9/ 17 | 55.56 |    -25.7 |    -38.2 | 44.01% |   -38.8 (35/50) | n 9 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+ineedtowin         |  13/ 24 | 53.85 |   +102.7 |    +44.5 | 32.55% |   -50.5 (50/50) | n 13 < 30; paruh terlalu kecil; paruh 1 ≤ 0; satu hari 72 % dari untung
+xfilesboy          |  40/ 70 |  32.5 |   -248.1 |   -319.8 | 29.91% |  -114.8 (1/50) | tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+thenightowl888     |  59/115 | 35.59 |   -177.6 |   -272.9 | 22.36% |  -258.9 (40/50) | tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+ndf_sonar_trade    |   7/ 16 |     0 |    -83.9 |    -80.2 |     0% |   -27.9 (0/50) | n 7 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+peakflowstate      |   1/  2 |     0 |     -1.4 |     +0.0 |     0% |    -2.4 (29/50) | n 1 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+lilcutie           | — tidak ada titik masuk yang punya quote
+n3ar               |   2/  3 |   100 |   +120.2 |     +5.7 | 95.29% |    -2.0 (49/50) | n 2 < 30; paruh terlalu kecil; paruh 1 ≤ 0; satu hari 95 % dari untung
+traderpow          |   4/  8 |     0 |    -45.6 |    -42.4 |     0% |   -10.3 (1/50) | n 4 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+itszerocap         |   1/  3 |     0 |     -3.2 |     +0.0 |     0% |    -0.1 (0/50) | n 1 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+afoolone           | — tidak ada titik masuk yang punya quote
+
+-- BELI BERSAMA: 45 token dibeli ≥2 handle terpantau (14 hari) --
+token | chain | n anggota | % | umur saat #1 | rentang #1→#n | puncak 24 j dari #1 | dari #2 | urutan
+$baton | solana | 4 | 18.18% | 0.14 j | 5817.42 mnt | 1.0029818181818182× | 1× | ineedtowin(+0m, MC $2.94jt) → itszerocap(+53.59m, MC $3.92jt) → pedrigavifrenki(+336.38m, MC $5.45jt) → peakflowstate(+5817.42m, MC $6.83jt)
+$MEME | robinhood | 4 | 18.18% | 116.3 j | 6485.63 mnt | 1.0253658536585366× | 1.4012866015971606× | smokey0x(+0m, MC $64.74jt) → rowdy(+4246.78m, MC $47.02jt) → thenightowl888(+4247.55m, MC $49.60jt) → pedrigavifrenki(+6485.63m, MC $45.66jt)
+$硬币 | bsc | 4 | 18.18% | 25.23 j | 1020.98 mnt | 2.3075141533710752× | 1× | thenightowl888(+0m, MC $358k) → traderpow(+221.09m, MC $638k) → rowdy(+276.82m, MC $349k) → lilcutie(+1020.98m, MC $131k)
+$musebook | robinhood | 4 | 18.18% | 0.01 j | 1291.88 mnt | 114.14551544703387× | 55.59602429729876× | thenightowl888(+0m, MC $290k) → pedrigavifrenki(+3.1m, MC $246k) → smokey0x(+143.83m, MC $7.37jt) → n3ar(+1291.88m, MC $5.08jt)
+$STONKS | solana | 3 | 13.64% | 0.2 j | 398.56 mnt | 1.1341740659717754× | 1× | rowdy(+0m, MC $1.20jt) → ndf_sonar_trade(+26.16m, MC $6.19jt) → ineedtowin(+398.56m, MC $724k)
+$MARIO | robinhood | 3 | 13.64% | 1.81 j | 158.18 mnt | 1.9175722236946728× | 1.0240837696335077× | xfilesboy(+0m, MC $3.79jt) → rowdy(+75.5m, MC $3.43jt) → thenightowl888(+158.18m, MC $3.54jt)
+$BYCOCKET | robinhood | 3 | 13.64% | 134.36 j | 18.35 mnt | 10.524576621230896× | 1.380281690140845× | n3ar(+0m, MC $203k) → rowdy(+15.13m, MC $1.42jt) → traderpow(+18.35m, MC $2.07jt)
+$FROTH | robinhood | 3 | 13.64% | 1493.63 j | 270.25 mnt | 1.5873201739712277× | 1.5873201739712277× | ineedtowin(+0m, MC $383k) → thenightowl888(+10.67m, MC $411k) → rowdy(+270.25m, MC $0)
+$fone | solana | 2 | 9.09% | 213.94 j | 5980.54 mnt | 1× | 1× | rowdy(+0m, MC $8.91jt) → itszerocap(+5980.54m, MC $5.95jt)
+$tip | solana | 2 | 9.09% | 0.6 j | 0.36 mnt | ?× | ?× | rowdy(+0m, MC $1.59jt) → peakflowstate(+0.36m, MC $1.88jt)
+$EMBER | solana | 2 | 9.09% | 0.36 j | 2179.74 mnt | 3.7237481834654798× | 1.5423260879521352× | itszerocap(+0m, MC $926k) → unipcs(+2179.74m, MC $17.04jt)
+$TURRET | robinhood | 2 | 9.09% | 24.39 j | 343.1 mnt | 1.1998745884934943× | 1.2096499526963103× | rowdy(+0m, MC $681k) → thenightowl888(+343.1m, MC $545k)
+$Unicoin | robinhood | 2 | 9.09% | 0.08 j | 0.25 mnt | 3.1287273021721087× | 3.1287273021721087× | thenightowl888(+0m, MC $41k) → xfilesboy(+0.25m, MC $40k)
+$Unicoin | robinhood | 2 | 9.09% | 0.33 j | 0.23 mnt | 1× | 1× | thenightowl888(+0m, MC $508k) → xfilesboy(+0.23m, MC $500k)
+$XCOINS | robinhood | 2 | 9.09% | 0.29 j | 0.43 mnt | 1.8501700308511908× | 1.8501700308511908× | xfilesboy(+0m, MC $472k) → thenightowl888(+0.43m, MC $374k)
+$Elon | robinhood | 2 | 9.09% | -0.09 j | 0.3 mnt | 2.8966140178300757× | 2.8966140178300757× | xfilesboy(+0m, MC $29k) → thenightowl888(+0.3m, MC $29k)
+$ZZZ | robinhood | 2 | 9.09% | 133 j | 7345.73 mnt | 1.0701456310679611× | 1.0337410375369043× | thenightowl888(+0m, MC $35.07jt) → rowdy(+7345.73m, MC $20.31jt)
+$ZFORGE | robinhood | 2 | 9.09% | 0.28 j | 1.72 mnt | 1.8362011912640637× | 1.8298252614153856× | xfilesboy(+0m, MC $242k) → thenightowl888(+1.72m, MC $312k)
+$RUSH | solana | 2 | 9.09% | 1.36 j | 2.06 mnt | 1× | 1× | rowdy(+0m, MC $10.92jt) → ndf_sonar_trade(+2.06m, MC $9.41jt)
+$TRIPLET | robinhood | 2 | 9.09% | 267.39 j | 10.17 mnt | 1.1166139796276782× | 1× | rowdy(+0m, MC $174k) → ndf_sonar_trade(+10.17m, MC $369k)
+$+ | robinhood | 2 | 9.09% | 0.13 j | 98.67 mnt | 2.7292274612194745× | 1.0942118226600985× | xfilesboy(+0m, MC $780k) → pedrigavifrenki(+98.67m, MC $1.74jt)
+$INU | robinhood | 2 | 9.09% | 8.02 j | 7196 mnt | 6.006761833208114× | 1.3265835088287705× | traderpow(+0m, MC $684k) → unipcs(+7196m, MC $4.25jt)
+$FLAME | solana | 2 | 9.09% | 0.59 j | 1773.64 mnt | 4.183582435870766× | 1.0326057666397197× | xfilesboy(+0m, MC $1.26jt) → unipcs(+1773.64m, MC $1.80jt)
+$EXAMCN | robinhood | 2 | 9.09% | 0.46 j | 438.7 mnt | 4.85918286394288× | 2.0403064623584277× | xfilesboy(+0m, MC $294k) → thenightowl888(+438.7m, MC $624k)
+$曙宝 | bsc | 2 | 9.09% | 14.34 j | 3258.65 mnt | 1.527225583405359× | 1.1239543726235741× | xfilesboy(+0m, MC $198k) → thenightowl888(+3258.65m, MC $284k)
+
+-- KONFLUENSI KLAN --
+— KE k2 W15 E1 $8 | n 8/16 menang 25% total -12.5 tanpaTerbaik -26.7 paruh -5.9/-22.9 tetangga [-12.5 -8.3 -11.6 -13.2] | konsentrasi 87.02% token 16 sinyal/hari 1.14 | acak -4.3 (menang 41/200) k1 +17.8 bukanKlan -346.9 | stres -38.8 | n 8 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k2 W15 E1 $38 | n 8/16 menang 25% total -43.0 tanpaTerbaik -114.7 paruh -26.8/-101.4 tetangga [-43.0 -21.6 -38.5 -46.6] | konsentrasi 84.11% token 16 sinyal/hari 1.14 | acak -6.4 (menang 48/200) k1 +101.6 bukanKlan -1054.0 | stres -174.6 | n 8 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k2 W15 E2 $8 | n 8/16 menang 25% total -12.5 tanpaTerbaik -26.7 paruh -5.9/-22.9 tetangga [-12.5 -8.3 -11.6 -13.2] | konsentrasi 87.02% token 16 sinyal/hari 1.14 | acak -0.9 (menang 45/200) k1 +17.8 bukanKlan -356.6 | stres -38.8 | n 8 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k2 W15 E2 $38 | n 8/16 menang 25% total -43.0 tanpaTerbaik -114.7 paruh -26.8/-101.4 tetangga [-43.0 -21.6 -38.5 -46.6] | konsentrasi 84.11% token 16 sinyal/hari 1.14 | acak +10.2 (menang 50/200) k1 +101.6 bukanKlan -1100.1 | stres -174.6 | n 8 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k2 W60 E1 $8 | n 12/24 menang 33% total -20.1 tanpaTerbaik -34.4 paruh -5.9/-30.6 tetangga [-20.1 -17.3 -25.6 -21.3] | konsentrasi 80.6% token 24 sinyal/hari 1.71 | acak -11.4 (menang 42/200) k1 +20.4 bukanKlan -432.2 | stres -46.4 | n 12 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k2 W60 E1 $38 | n 12/24 menang 33% total -71.1 tanpaTerbaik -142.8 paruh -26.8/-129.5 tetangga [-71.1 -56.3 -100.1 -77.0] | konsentrasi 73.21% token 24 sinyal/hari 1.71 | acak -33.7 (menang 49/200) k1 +123.1 bukanKlan -1389.2 | stres -202.7 | n 12 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k2 W60 E2 $8 | n 12/24 menang 33% total -20.1 tanpaTerbaik -34.4 paruh -5.9/-30.6 tetangga [-20.1 -17.3 -26.9 -21.3] | konsentrasi 80.6% token 24 sinyal/hari 1.71 | acak -8.2 (menang 58/200) k1 +20.4 bukanKlan -443.5 | stres -46.4 | n 12 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k2 W60 E2 $38 | n 12/24 menang 33% total -71.1 tanpaTerbaik -142.8 paruh -26.8/-129.5 tetangga [-71.1 -56.3 -106.4 -77.0] | konsentrasi 73.21% token 24 sinyal/hari 1.71 | acak -17.4 (menang 65/200) k1 +123.1 bukanKlan -1443.2 | stres -202.7 | n 12 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k2 W180 E1 $8 | n 14/27 menang 29% total -27.0 tanpaTerbaik -41.3 paruh -5.9/-37.5 tetangga [-27.0 -23.7 -32.6 -28.3] | konsentrasi 80.6% token 27 sinyal/hari 1.93 | acak -12.7 (menang 22/200) k1 +19.5 bukanKlan -444.8 | stres -53.3 | n 14 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k2 W180 E1 $38 | n 14/27 menang 29% total -100.7 tanpaTerbaik -172.4 paruh -26.8/-159.1 tetangga [-100.7 -83.4 -129.7 -106.6] | konsentrasi 73.21% token 27 sinyal/hari 1.93 | acak -37.6 (menang 28/200) k1 +127.0 bukanKlan -1415.6 | stres -232.3 | n 14 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k2 W180 E2 $8 | n 14/27 menang 29% total -27.0 tanpaTerbaik -41.3 paruh -5.9/-37.5 tetangga [-27.0 -23.7 -33.8 -28.3] | konsentrasi 80.6% token 27 sinyal/hari 1.93 | acak -11.5 (menang 29/200) k1 +19.5 bukanKlan -462.5 | stres -53.3 | n 14 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k2 W180 E2 $38 | n 14/27 menang 29% total -100.7 tanpaTerbaik -172.4 paruh -26.8/-159.1 tetangga [-100.7 -83.4 -136.0 -106.6] | konsentrasi 73.21% token 27 sinyal/hari 1.93 | acak -31.4 (menang 30/200) k1 +127.0 bukanKlan -1500.6 | stres -232.3 | n 14 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k3 W15 E1 $8 | n 0/0 (tidak ada quote)
+— KE k3 W15 E1 $38 | n 0/0 (tidak ada quote)
+— KE k3 W15 E2 $8 | n 0/0 (tidak ada quote)
+— KE k3 W15 E2 $38 | n 0/0 (tidak ada quote)
+— KE k3 W60 E1 $8 | n 0/0 (tidak ada quote)
+— KE k3 W60 E1 $38 | n 0/0 (tidak ada quote)
+— KE k3 W60 E2 $8 | n 0/0 (tidak ada quote)
+— KE k3 W60 E2 $38 | n 0/0 (tidak ada quote)
+— KE k3 W180 E1 $8 | n 1/2 menang 0% total -2.2 tanpaTerbaik +0.0 paruh +0.0/+0.0 tetangga [-3.6 -2.2 -2.2 -2.2] | konsentrasi 0% token 2 sinyal/hari 0.14 | acak -1.0 (menang 45/200) k1 +5.8 bukanKlan -210.2 | stres -2.2 | n 1 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k3 W180 E1 $38 | n 1/2 menang 0% total -8.7 tanpaTerbaik +0.0 paruh +0.0/+0.0 tetangga [-15.3 -8.7 -8.7 -8.7] | konsentrasi 0% token 2 sinyal/hari 0.14 | acak -2.8 (menang 45/200) k1 +33.7 bukanKlan -422.1 | stres -8.7 | n 1 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k3 W180 E2 $8 | n 1/2 menang 0% total -3.6 tanpaTerbaik +0.0 paruh +0.0/+0.0 tetangga [-2.2 -3.9 -3.6 -3.6] | konsentrasi 0% token 2 sinyal/hari 0.14 | acak -1.9 (menang 22/200) k1 +5.8 bukanKlan -217.7 | stres -3.6 | n 1 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k3 W180 E2 $38 | n 1/2 menang 0% total -15.3 tanpaTerbaik +0.0 paruh +0.0/+0.0 tetangga [-8.7 -16.7 -15.3 -15.3] | konsentrasi 0% token 2 sinyal/hari 0.14 | acak -7.3 (menang 22/200) k1 +33.7 bukanKlan -457.2 | stres -15.3 | n 1 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif
+— KE k4 W15 E1 $8 | n 0/0 (tidak ada quote)
+— KE k4 W15 E1 $38 | n 0/0 (tidak ada quote)
+— KE k4 W15 E2 $8 | n 0/0 (tidak ada quote)
+— KE k4 W15 E2 $38 | n 0/0 (tidak ada quote)
+— KE k4 W60 E1 $8 | n 0/0 (tidak ada quote)
+— KE k4 W60 E1 $38 | n 0/0 (tidak ada quote)
+— KE k4 W60 E2 $8 | n 0/0 (tidak ada quote)
+— KE k4 W60 E2 $38 | n 0/0 (tidak ada quote)
+— KE k4 W180 E1 $8 | n 0/0 (tidak ada quote)
+— KE k4 W180 E1 $38 | n 0/0 (tidak ada quote)
+— KE k4 W180 E2 $8 | n 0/0 (tidak ada quote)
+— KE k4 W180 E2 $38 | n 0/0 (tidak ada quote)
+
+-- TOKEN BARU (<6 j) diambil ≥2 anggota: 24 | ditandai orang dalam (beli ≤60 dtk sesudah lahir): 3
+
+-- POSISI SEKARANG (≥2 anggota masih pegang, mcap kini ≤3× masuk): 5
+  $baton solana | pegang 2 (ineedtowin, itszerocap) keluar 2 | masuk MC $2.96jt kini $3.32jt (1.12×) | umur 182 j | hg5ja55t5wesq4vyfoivcmehxtgyva69x2uhq8hgpump
+  $STONKS solana | pegang 2 (rowdy, ineedtowin) keluar 1 | masuk MC $1.12jt kini $229k (0.2×) | umur 183 j | cceeacmuqbjsgcdvxpgyns6kqpdpnmlpl66aikgijrhs
+  $RUSH solana | pegang 2 (rowdy, ndf_sonar_trade) keluar 0 | masuk MC $9.41jt kini $2.32jt (0.25×) | umur 162 j | satqs9dyplqsm2z51p4qcoqjrha5wbov4qjjerjrush
+  $硬币 bsc | pegang 2 (rowdy, lilcutie) keluar 2 | masuk MC $280k kini $37k (0.13×) | umur 190 j | 0x8b959e36126ab61533788da97ef80e0de0687777
+  $OIL bsc | pegang 2 (xfilesboy, ndf_sonar_trade) keluar 0 | masuk MC $108k kini $7k (0.06×) | umur 60 j | 0xf8f8611b8dbe09e539c648cfcfcc361f408a7777
+
+-- SIDE WALLET: kandidat 31 (infrastruktur bersama dibuang: 2)
+  @unipcs 0x0a6ebed0… ↔ 0x8f62a08537… | 27 token bersama | skor 3
+  @unipcs 0x0a6ebed0… ↔ 0x551ee8420d… | 17 token bersama | skor 3
+  @unipcs 0x0a6ebed0… ↔ 0x1b72ee84b5… | 16 token bersama | skor 3
+  @rowdy 0x03ba951f… ↔ 0x9ce0cb4a19… | 15 token bersama | skor 3
+  @unipcs 0x0a6ebed0… ↔ 0xf1882812aa… | 15 token bersama | skor 3
+  @unipcs 0x0a6ebed0… ↔ 0x06de9c48b1… | 12 token bersama | skor 3
+  @unipcs 0x0a6ebed0… ↔ 0x2408ce75d2… | 11 token bersama | skor 3
+  @rowdy 0x03ba951f… ↔ 0x1890e71982… | 10 token bersama | skor 3
+  @rowdy 0x03ba951f… ↔ 0x06de9c48b1… | 10 token bersama | skor 3
+  @unipcs 0x0a6ebed0… ↔ 0xd1c77a04b8… | 10 token bersama | skor 3
+  @unipcs 0x0a6ebed0… ↔ 0x1bcc5f67cd… | 9 token bersama | skor 3
+  @rowdy 0x03ba951f… ↔ 0xd1c77a04b8… | 8 token bersama | skor 3
+  @unipcs 0x0a6ebed0… ↔ 0x9ce0cb4a19… | 8 token bersama | skor 3
+  @unipcs 0x0a6ebed0… ↔ 0x92bff72e6c… | 8 token bersama | skor 3
+  @unipcs 0x0a6ebed0… ↔ 0xf89f3858bc… | 7 token bersama | skor 3
+  "side wallet keluar": 10 kejadian | harga +30 mnt med 1× (acak 1×) | +60 mnt med 1× (acak 1×)
+
+Ditulis: /tmp/ke/hasil-klan.json
+SEL LOLOS PENUH (evaluasi + stres + 3 kontrol): 0
