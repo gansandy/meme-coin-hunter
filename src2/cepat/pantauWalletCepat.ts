@@ -351,11 +351,14 @@ function pastikanSoket(wallets: WalletPantau[]): void {
 
 export function cocokkanDeteksiTick(now = Date.now(), dbArg?: Database.Database): number {
   const db = dbArg ?? getDb();
+  // Baris yang lebih tua dari jendela kerja (mis. bot sempat mati) divonis sekaligus supaya tidak menggantung.
+  db.prepare("UPDATE cepat_deteksi SET tanpa_alert = 1, cocok_pada = ? WHERE waktu_alert IS NULL AND tanpa_alert = 0 AND waktu_blok IS NOT NULL AND waktu_blok <= ?")
+    .run(now, now - 6 * 3600_000);
   const rows = db.prepare(
-    `SELECT id, handle, token, waktu_blok FROM cepat_deteksi
+    `SELECT id, handle, token, waktu_blok, harga_45s FROM cepat_deteksi
       WHERE waktu_alert IS NULL AND tanpa_alert = 0 AND waktu_blok IS NOT NULL AND waktu_blok > ?
       ORDER BY waktu_blok LIMIT 500`,
-  ).all(now - 6 * 3600_000) as Array<{ id: number; handle: string | null; token: string; waktu_blok: number }>;
+  ).all(now - 6 * 3600_000) as Array<{ id: number; handle: string | null; token: string; waktu_blok: number; harga_45s: number | null }>;
   if (rows.length === 0) return 0;
   const qAlert = db.prepare("SELECT pada, harga FROM kol_alert WHERE arah = 'beli' AND lower(ca) = lower(?) AND lower(handle) = lower(?) AND pada BETWEEN ? AND ?");
   const qSnap = db.prepare("SELECT price_usd p FROM token_snapshots WHERE token_id = (SELECT id FROM tokens WHERE chain = 'solana' AND lower(address) = lower(?)) AND ts >= ? AND price_usd > 0 ORDER BY ts LIMIT 1");
@@ -369,7 +372,8 @@ export function cocokkanDeteksiTick(now = Date.now(), dbArg?: Database.Database)
       const c = cocokkanAlert(r.waktu_blok, alerts);
       const h45 = (qSnap.get(r.token, r.waktu_blok + 45_000) as { p: number } | undefined)?.p ?? null;
       const lewat = c.waktuAlert === null && now - r.waktu_blok > JENDELA_COCOK_MS;
-      if (c.waktuAlert === null && !lewat && h45 === null) continue; // belum waktunya, tidak ada yang bisa diisi
+      // belum ada alert, belum kedaluwarsa, dan harga 45 dtk tidak berubah → tidak ada yang perlu ditulis
+      if (c.waktuAlert === null && !lewat && (h45 === null || h45 === r.harga_45s)) continue;
       upd.run(c.waktuAlert, c.deltaMs, c.hargaAlert, h45, now, lewat ? 1 : 0, r.id);
       if (c.waktuAlert !== null || lewat) n++;
     }
