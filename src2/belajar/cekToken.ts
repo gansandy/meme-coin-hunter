@@ -21,6 +21,7 @@ import { thesisToken, type ThesisToken } from "./thesisKol.js";
 import { alasanScamTransferIn, ringkasTransferIn } from "../keputusan/scamTransferIn.js";
 import { skorMasukToken } from "./runnerWatch.js";
 import { ringkasKomponenMasuk } from "../runner/skorMasuk.js";
+import { barisVolumeToken } from "../fakta/volumeTape.js";
 
 export interface DsPair {
   chainId?: string; priceUsd?: string; fdv?: number; marketCap?: number; pairCreatedAt?: number; pairAddress?: string;
@@ -303,11 +304,13 @@ export function formatTeksCekLama(o: ObjekCek): string {
   ].join("\n");
 }
 
-/** Teks /cek: lama + 3 baris baru + tautan dashboard. */
-export function formatTeksCek(o: ObjekCek): string {
+/** Teks /cek: lama + baris baru + tautan dashboard. `barisVol` = LABEL kualitas volume (VOLUME-1). */
+export function formatTeksCek(o: ObjekCek, barisVol?: string | null): string {
   return [
     formatTeksCekLama(o),
     ``,
+    // Diukur, BUKAN gerbang. Baris `Volume 24j` di atas adalah UKURAN; baris ini adalah MUTUnya.
+    barisVol ?? "Volume: ❔ tape swap per transaksi hanya ada untuk Robinhood & Arc",
     `👛 Wallet: ${teksWalletRingkas(o.wallet)}`,
     `💭 Thesis: ${teksThesisRingkas(o.thesis)}`,
     `🏃 Runner: ${teksRunnerRingkas(o.runner)}`,
@@ -325,7 +328,9 @@ export async function laporanCekToken(caInput: string, chainOpt?: string): Promi
   const ca = caInput.trim();
   const o = await kumpulkanCekToken(ca, chainOpt);
   if (!o) return `Tidak menemukan pair untuk ${ca} di Robinhood/BSC/Base/Solana. Tambahkan chain: /cek <CA> bsc`;
-  return formatTeksCek(o);
+  let barisVol: string | null = null;
+  try { barisVol = barisVolumeToken(getDb(), o.chain, o.ca); } catch { barisVol = null; }
+  return formatTeksCek(o, barisVol);
 }
 
 // ---------------------------------------------------------------------------------------------

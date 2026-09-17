@@ -42,6 +42,7 @@ import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 import { formatJakarta, jakartaDateKey, jakartaHour } from "../util/time.js";
 import { cocokKeluarga, KELUARGA_BAKU, type MetaTema } from "./metaTema.js";
+import { barisVolumeToken } from "../fakta/volumeTape.js";
 
 export const KV_TERKINI = "semesta30_terkini";
 const KV_KARTU10 = "semesta30_top10_";       // + chain|ca → ts kartu 10 besar terakhir
@@ -565,12 +566,14 @@ export function teksSemesta(h: HasilSemesta, pada: number): string {
 }
 
 /** Kartu "masuk 10 besar" ke penerima sinyal (trading manual user). */
-export function kartuMasuk10(k: AnggotaSemesta): string {
+export function kartuMasuk10(k: AnggotaSemesta, barisVol?: string | null): string {
   const rinci = k.sumber.filter((s) => s.poin !== 0).map((s) => `${s.poin > 0 ? "+" : ""}${s.poin} ${s.detail}`).join("\n");
   return (
     `⭐ MASUK SEMESTA 10 BESAR — $${k.symbol ?? "?"} (${k.chain}), peringkat ${k.peringkat}, skor ${k.skor}\n` +
     `MC ${uang(k.mcapUsd)} · liq ${uang(k.liqUsd)} · umur ${umurTeks(k.umurJam)} · ${k.nSumber} sumber berbeda\n` +
     `${rinci}\n` +
+    // LABEL kualitas volume (VOLUME-1) — diukur, BUKAN gerbang: peringkat semesta tidak dipengaruhi.
+    (barisVol ? `${barisVol}\n` : "") +
     `Semesta 30 = daftar token yang sedang diperhatikan pasar; ini BUKAN perintah beli dan bukan sinyal masuk.\n` +
     `CA:\n\`${k.ca}\``
   );
@@ -739,7 +742,7 @@ export async function semesta30Tick(): Promise<void> {
       if (k.peringkat > 10) continue;
       if (!baru.some((b) => b.chain === k.chain && b.ca === k.ca) && (kvGet(KV_KARTU10 + kunci(k.chain, k.ca)) ?? null) !== null) continue;
       if (!bolehKartu10(db, k.chain, k.ca, kini)) continue;
-      const teks = kartuMasuk10(k);
+      const teks = kartuMasuk10(k, barisVolumeToken(db, k.chain, k.ca));
       notify(teks); notifySinyal(teks);
     }
 

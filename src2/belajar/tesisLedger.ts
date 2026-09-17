@@ -26,6 +26,7 @@ import { notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 import { panggilNim } from "./pembacaAlphaInti.js";
 import { feeTerbaru } from "./clawrenaFee.js";
+import { barisVolumeToken } from "../fakta/volumeTape.js";
 
 // ---------------------------------------------------------------------------
 // Tipe
@@ -337,7 +338,7 @@ export function bolehKartu(s: SyaratKartu, opsi: { mcapMaks?: number; maksPerJam
 
 const gmgnPath = (chain: string) => ({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" } as Record<string, string>)[chain] ?? chain;
 
-export function formatKartuTesis(k: KandidatTesis, h: HasilModel, nIndependen: number): string {
+export function formatKartuTesis(k: KandidatTesis, h: HasilModel, nIndependen: number, barisVol?: string | null): string {
   const grup = kelompokSumber(k.bukti).map((g) => g.map((x) => x.replace(/^aktor:/, "@").replace(/^feed:/, "")).join("+"));
   const awal = k.bukti[0];
   return [
@@ -348,6 +349,8 @@ export function formatKartuTesis(k: KandidatTesis, h: HasilModel, nIndependen: n
     `Sumber: ${grup.slice(0, 6).join(", ")}`,
     awal ? `Sebutan pertama: ${wib(awal.pada)}${awal.mcap ? ` di mcap $${Math.round(awal.mcap).toLocaleString("en-US")}` : ""}` : "",
     `Mcap saat tesis: ${k.mcap ? `$${Math.round(k.mcap).toLocaleString("en-US")}` : "?"}${k.umurJam !== null ? ` · umur ${k.umurJam < 24 ? `${k.umurJam.toFixed(1)} jam` : `${(k.umurJam / 24).toFixed(1)} hari`}` : ""}`,
+    // LABEL kualitas volume (VOLUME-1) — diukur, BUKAN gerbang: tesis tidak pernah dibatalkan karenanya.
+    barisVol ?? "",
     `CA: ${k.ca}`,
     `https://gmgn.ai/${gmgnPath(k.chain)}/token/${k.ca}`,
     ``,
@@ -424,7 +427,7 @@ export async function jalankanTesisLedger(opsi: { sejakJam?: number; backfill?: 
     simpanTesis(db, k, h, { pada: opsi.backfill ? k.buktiTerbaru : now, model: dipakai, backfill: !!opsi.backfill, kartu: kirimKartu, nIndependen: k.nIndependen });
     nBaris++;
     if (kirimKartu) {
-      notifySinyal(formatKartuTesis(k, h, k.nIndependen));
+      notifySinyal(formatKartuTesis(k, h, k.nIndependen, barisVolumeToken(db, k.chain, k.ca, now)));
       kvSet(kunciKartu, String(now));
       catatKartu(now);
       nKartu++;

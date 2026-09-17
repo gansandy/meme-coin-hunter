@@ -74,6 +74,7 @@ import {
   type PermintaanEntry, type StatusPercobaan,
 } from "../dagang/rekeningPaper.js";
 import { FEE_DEFAULT, type Trade } from "../alat/lib-bt.js";
+import { barisVolumeToken } from "../fakta/volumeTape.js";
 import { notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 
@@ -911,6 +912,8 @@ function kartuWatchlist(db: Database.Database, k: BarisKandidat, w: BarisWatch, 
     `Mutu data: ${sup.kualitasData.nBar} bar / ${Math.round(sup.kualitasData.rentangMenit)} mnt · volume ${sup.kualitasData.adaVolume ? "ada" : "TIDAK ADA (bukti VWAP = proksi berlabel)"} · tape ${sup.kualitasData.adaTape ? `${sup.kualitasData.nTape} baris` : "TIDAK ADA"}${sup.kualitasData.komponenTakTersedia.length ? ` · komponen tak tersedia: ${sup.kualitasData.komponenTakTersedia.join(", ")}` : ""}`,
     z2 ? `ZONA BERIKUTNYA ${z2.lo.toPrecision(4)}–${z2.hi.toPrecision(4)} (skor ${z2.skor})` : `Zona berikutnya: tidak ada zona sah lain di bawah`,
     `Kedalaman: likuiditas pool $${liq ? Math.round(liq).toLocaleString("en-US") : "?"} — PROXY TVL, bukan executable depth`,
+    // LABEL kualitas volume (VOLUME-1) — diukur, BUKAN gerbang: tidak ada kandidat yang ditolak karenanya.
+    aman(() => barisVolumeToken(db, k.chain, k.ca, now), null) ?? `Volume: ❔ tape swap tidak tersedia untuk ${k.chain}`,
     `Dua skenario entry: (B) BASE_DIP = absorpsi/SELL_DECAY di zona, cepat tapi belum terkonfirmasi · (C) RECLAIM = tutup 15 mnt di atas ${z.hi.toPrecision(4)} + retest bertahan, lebih lambat tapi terkonfirmasi. Keduanya dinilai TERPISAH.`,
     `Invalidasi: harga < ${z.invalidasi.toPrecision(4)} pada ${p.invalidasiBacaan} bacaan, ATAU tesis dibatalkan`,
     `TP1 ${w.tp1_harga ? w.tp1_harga.toPrecision(4) : "belum ada supply terdekat terukur"} · TP2 ${w.tp2_harga ? w.tp2_harga.toPrecision(4) : "?"} · horizon ${k.horizon_jam} j → ${wib(k.horizon_habis)}`,

@@ -19,7 +19,7 @@
 // ============================================================================
 import type Database from "better-sqlite3";
 
-export type NamaAturan = "SW_ENTRY" | "ABSORPSI" | "TS" | "KAWAL" | "MP";
+export type NamaAturan = "SW_ENTRY" | "ABSORPSI" | "TS" | "KAWAL" | "MP" | "VOLUME";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -116,6 +116,34 @@ export const ATURAN_BEKU: AturanBeku[] = [
     nilai: {
       baselineBin: 8, baselineMinSwap: 30, sellDecayPct: 50, p90: 0.9, naikMinPct: 20, volTurunPct: 60,
       volBerturut: 2, holderTurunPct: 2, jualPeringatanUsd: 5000, binNettoBerturut: 2, rasioMin: 3,
+    },
+  },
+  {
+    nama: "VOLUME", versi: "VOLUME-1", dibekukanPada: HARI(2026, 9, 17, 19), aktif: true,   // = 18 Sep 02:00 WIB
+    rationale:
+      "Kerangka TIGA TIPE VOLUME dari pemilik (organik / wash / bot pump) diterjemahkan ke definisi observable " +
+      "SEBELUM satu pun hasil ke depan dilihat: (1) bot pump = ≥ 50 % volume jendela jatuh di 60 dtk pertama " +
+      "umur pool DAN burst ≥ 5 swap/dtk (atau median jeda < 1 dtk) DAN umur pool ≤ 15 mnt; (2) wash = fee " +
+      "terealisasi ≤ 0,5 × tarif nominal, ATAU wallet-unik/swap ≤ 0,35 bersama sirkularitas ≥ 0,35 (volume " +
+      "wallet bolak-balik ≥ 2 flip dalam 120 dtk, atau komponen graf pasangan timbal-balik/pendanaan); " +
+      "(3) organik = wallet-unik/swap ≥ 0,55, wallet baru ≥ 0,25, fee ≥ 0,9 × nominal bila terukur, dan harga " +
+      "bergerak ≥ 0,3 poin-% per 1 % kedalaman (depth AS-OF awal jendela) yang diperdagangkan. " +
+      "Angka 0,5/5/15/0,35/0,55/0,25/0,9/0,3 dikarang dari kalimat pemilik + kasus desain di bawah, BUKAN " +
+      "dioptimalkan pada outcome: `src2/alat/bt-volume.ts` baru dijalankan SESUDAH baris ini ditulis, dan " +
+      "hasilnya TIDAK dipakai untuk menyetel ulang ambang (kalau meleset → VOLUME-2, bukan edit di tempat). " +
+      "Saringan wash LAMA (turnover ≥ 40 × likuiditas, skorRug.ts) tetap hidup berdampingan sebagai pembanding " +
+      "karena riset J mengukurnya −0,65 pp; VOLUME-1 dipasang sebagai LABEL yang diukur, bukan gerbang.",
+    universe:
+      "jendela swap mana pun dengan ≥ 30 swap: rh_swap (Robinhood, wallet nyata + tarif hook dinamis), " +
+      "arc_swap (Arc, fee_ppm + harga USD, `pengirim` = router sehingga metrik wallet UNKNOWN), " +
+      "serta sumber fee independen (clawrena_fee) bila ada",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "ALLINU"],
+    nilai: {
+      minSwap: 30, cakupanMin: 0.5, sirkularDetik: 120, sirkularMinUlang: 2, maksTetangga: 40,
+      botDetikPertama: 60, botBagianVolMin: 0.5, botBurstMin: 5, botUmurMaksMenit: 15,
+      washFeeRasioMaks: 0.5, washWalletPerSwapMaks: 0.35, washSirkularMin: 0.35, washGerakMaks: 0.15,
+      organikWalletPerSwapMin: 0.55, organikWalletBaruMin: 0.25, organikFeeRasioMin: 0.9,
+      feeRasioMasukAkalMaks: 3, organikGerakMin: 0.3,
     },
   },
 ];

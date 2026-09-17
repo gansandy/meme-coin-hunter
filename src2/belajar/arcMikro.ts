@@ -24,6 +24,7 @@ import { getConfig } from "../config.js";
 import { getDb, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
 import { notifyArc, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
+import { barisVolumeToken } from "../fakta/volumeTape.js";
 import { barisPeluncur, nilaiPeluncurPool, tolakPeluncurHitam } from "./arcPeluncur.js";
 import { hargaDariSqrt } from "./arcRadar.js";
 import { kelasWallet, petaKelasWalletArc, rekamWallet, type RekamWalletArc } from "./arcKelasWallet.js";
@@ -295,12 +296,14 @@ const ikon = (s: ItemRug["status"]) => (s === "ok" ? "✅" : s === "buruk" ? "�
 const umurTeks = (m: number) => `${Math.round(m)} mnt`;
 
 /** Teks kartu. Alamat SELALU lengkap di dalam backtick supaya bisa disalin utuh dari Telegram. */
-export function kartuArcMikro(f: FaktaMikro, item: ItemRug[], kartuKe: number, peluncur?: string): string {
+export function kartuArcMikro(f: FaktaMikro, item: ItemRug[], kartuKe: number, peluncur?: string, barisVol?: string | null): string {
   const judul = kartuKe > 1 ? `🧪 ARC MIKRO (kartu ke-${kartuKe}, wallet baru masuk)` : "🧪 ARC MIKRO";
   const baris: string[] = [
     `${judul} $${f.simbol ?? "?"}${f.nama && f.nama !== f.simbol ? ` — ${f.nama}` : ""}`,
     `MC ${usdTeks(f.mcUsd)} · liq USDC ≈${usdTeks(f.liqUsd)} · umur ${umurTeks(f.umurMenit)} · fee pool ${f.feePct === null ? "?" : f.feePct.toFixed(2) + "%"}`,
     `Swap sejak lahir: ${f.nBeli} beli / ${f.nJual} jual · ${f.pembeliUnik} pembeli unik terperiksa`,
+    // LABEL kualitas volume (VOLUME-1) — diukur, BUKAN gerbang. Arc: `pengirim` = router, jadi metrik wallet UNKNOWN.
+    barisVol ?? "Volume: ❔ belum terukur (tape swap pool ini belum cukup)",
     "",
     `👤 WALLET KUALITAS (${f.wallet.length}):`,
   ];
@@ -519,7 +522,8 @@ async function periksaSatuPool(
   kvSetJson(KV_REM, [...rem.sisa, kini]);
   kvSetJson(kunciStatus(k.token), put.status);
 
-  const teks = kartuArcMikro(fakta, akhir.item, put.kartuKe, barisPeluncur(nilaiPeluncurPool(k.poolId)));
+  const barisVol = barisVolumeToken(db, "arc", k.token, kini);
+  const teks = kartuArcMikro(fakta, akhir.item, put.kartuKe, barisPeluncur(nilaiPeluncurPool(k.poolId)), barisVol);
   notifySinyal(teks);
   notifyArc(teks);
   logger.info(`arc-mikro: KARTU $${k.simbol ?? "?"} MC ${usdTeks(fakta.mcUsd)} umur ${Math.round(fakta.umurMenit)} mnt, ${fakta.wallet.length} wallet A/B, kartu ke-${put.kartuKe}`);

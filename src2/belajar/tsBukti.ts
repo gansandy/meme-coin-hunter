@@ -32,6 +32,7 @@ import { getDb } from "../db/database.js";
 import { deteksiSupport, type BarHarga, type TxTapeSup, type ZonaSupport } from "../keputusan/support.js";
 import { kualitasWalletToken } from "./walletKonfirmasi.js";
 import { catatObservasi, HORIZON_BEKU } from "./observasiLedger.js";
+import { catatVolumeObservasi, kualitasVolumeToken } from "../fakta/volumeTape.js";
 import { logger } from "../util/logger.js";
 
 /** Versi studi pendamping. Aturan EKSEKUSI berubah → versi baru, hasil lama tidak disambung. */
@@ -273,7 +274,7 @@ export function rekamObservasiTs(db: Database.Database = getDb(), now = Date.now
     if (!k.arus_cakupan || /tanpa umpan|UNKNOWN/i.test(k.arus_cakupan)) { hilang.push("tape"); missing.push("arus bin (flow) UNKNOWN"); }
     if (k.state === "UNKNOWN_DATA") missing.push(k.alasan ?? "UNKNOWN_DATA");
     const status = posisi ? "lulus" : k.state === "BATAL" || k.state === "TAK_TERSENTUH" ? "ditolak" : "observasi";
-    if (catatObservasi({
+    const obsId = catatObservasi({
       varian: "TS", aturan: "TS", pada: k.state_pada ?? k.pada,
       chain: k.chain, ca: k.ca, tokenId: k.token_id, symbol: k.symbol,
       status, missingRequired: missing, hilang, alasan: k.alasan ?? k.state,
@@ -285,7 +286,13 @@ export function rekamObservasiTs(db: Database.Database = getDb(), now = Date.now
       invalidasiHarga: w?.invalidasi_harga ?? null, tp1Harga: w?.tp1_harga ?? null, tp2Harga: w?.tp2_harga ?? null,
       kartuDikirim: k.kartu > 0, posisiDibuka: posisi,
       catatan: `state ${k.state} · tesis ${k.tesis_status}`,
-    }, db) !== null) n++;
+    }, db);
+    // LABEL kualitas volume (VOLUME-1) — fitur yang DIUKUR, ditulis SESUDAH baris keputusan dibuat supaya
+    // tidak pernah ikut menentukan `status`/`fill`. Gagal diam-diam bila migrasi 083 belum jalan.
+    if (obsId !== null) {
+      catatVolumeObservasi(db, obsId, aman(() => kualitasVolumeToken(db, k.chain, k.ca), null));
+      n++;
+    }
   }
   return n;
 }
