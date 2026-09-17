@@ -1317,14 +1317,30 @@ export const ConfigSchema = z.object({
     jedaRpcMs: z.number().int().min(100).max(5000).default(400),
     maksBlokPerTick: z.number().int().min(120).max(20_000).default(2400),
     simpanJam: z.number().min(24).max(336).default(120), // ≥ 72 jam + cadangan agar riset ulang selalu punya 3 hari
-  }).default({ aktif: true, intervalDetik: 60, jedaRpcMs: 400, maksBlokPerTick: 2400, simpanJam: 120 }),
+    // keccak(eth_getCode) token baru: separuh kunci peluncur. 4 panggilan/tick 60 dtk ≈ 0,07 req/dtk.
+    maksKodePerTick: z.number().int().min(0).max(20).default(4),
+  }).default({ aktif: true, intervalDetik: 60, jedaRpcMs: 400, maksBlokPerTick: 2400, simpanJam: 120, maksKodePerTick: 4 }),
+  // PENGENALAN PELUNCUR ARC (17 Sep 2026, sesudah audit docs/riset/audit-arc-30.md). PENGAMATAN SAJA: tidak ada
+  // kartu, tidak ada varian paper. Job 10 menit meringkas arc_pool_liq + arc_swap per (position manager +
+  // hash bytecode token) → arc_peluncur, dibaca lewat /arc peluncur. Tanpa RPC sama sekali (murni SQL lokal).
+  arcPeluncur: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().min(1).max(120).default(10),
+    rugJendelaMenit: z.number().min(1).default(60),     // penarikan dihitung dalam 60 menit pertama pool
+    rugTarikPct: z.number().min(1).max(100).default(80), // ≥ 80 % setoran ditarik = rug
+    bertahanJam: z.number().min(1).default(6),
+    bertahanVolUsd: z.number().min(0).default(1000),
+  }).default({ aktif: true, intervalMenit: 10, rugJendelaMenit: 60, rugTarikPct: 80, bertahanJam: 6, bertahanVolUsd: 1000 }),
   // VARIAN AS — ARC SNIPER (18 Sep 2026). PAPER/BAYANGAN SAJA: sengaja TIDAK dimasukkan ke pt.varianGerbang dan
   // gmgnTrade.varianChain.arc tidak disentuh. Pemicu = satu-satunya sel SAH positif Riset N §3b: pool V4/USDC baru,
   // ModifyLiquidity pertama DUA SISI dengan USDC nyata $5–20k, fee ≤ 1 %, tanpa hook, belum ada satu swap pun.
   // Exit DIBEKUKAN pada baris "+10 dtk" riset (SL −40 / TP +200 jual 100 % / hard exit 5 mnt) — bukan exit terbaik
   // in-sample sel itu; semua exit lain diuji ulang offline dari arc_swap (bt-arc-lahir --dariDb).
   as: z.object({
-    aktif: z.boolean().default(true),
+    // 17 Sep 2026 DIMATIKAN atas hasil audit docs/riset/audit-arc-30.md: "sel sniper" ternyata artefak satu
+    // launchpad yang menarik likuiditasnya kembali (93 % rug, median +259 dtk). Kolektor arc-swap tetap hidup;
+    // yang berhenti hanya pemicu & kartu "ARC SNIPER". Jangan dinyalakan lagi tanpa bukti baru.
+    aktif: z.boolean().default(false),
     usdcMinUsd: z.number().min(0).default(5000),
     usdcMaksUsd: z.number().min(0).default(20_000),
     feeMaksPct: z.number().min(0).default(1),          // fee > 1 % beracun di riset: menang 1 %, −$7,2/posisi
@@ -1338,7 +1354,7 @@ export const ConfigSchema = z.object({
     maksPosisi: z.number().int().min(1).default(3),    // pool serentak (dikalikan jumlah modal)
     maksPerJam: z.number().int().min(1).default(10),
   }).default({
-    aktif: true, usdcMinUsd: 5000, usdcMaksUsd: 20_000, feeMaksPct: 1, maksJedaDetik: 120, hookPutih: [],
+    aktif: false, usdcMinUsd: 5000, usdcMaksUsd: 20_000, feeMaksPct: 1, maksJedaDetik: 120, hookPutih: [],
     modalUsd: [8, 40], tpPct: 200, slPct: 40, timeStopMenit: 5, keluarJualLikPct: 20, maksPosisi: 3, maksPerJam: 10,
   }),
   // ARC MIKRO (17 Sep 2026, user: "aku perlu signal chain arc yang di bawah 8k yang masih baru dan tidak rug,

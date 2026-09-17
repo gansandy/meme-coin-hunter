@@ -9,7 +9,10 @@
 //   3. dampak harga beli & jual kita sendiri (x·y=k) beserta fee pool + slippage pelaksana;
 //   4. tiap cabang pemicu AS, termasuk penolakan yang WAJIB tercatat sebagai penyebut (sudah ada swap, satu sisi,
 //      fee > 1 %, ada hook, USDC di luar $5–20k, latensi deteksi terlalu besar);
-//   5. migrasi 064 benar-benar bisa diterapkan dan ketiga tabel baru menerima baris.
+//   5. migrasi 064 & 065 benar-benar bisa diterapkan dan tabel barunya menerima baris;
+//   6. PENARIKAN likuiditas (delta negatif) terbaca & tercatat sebagai USDC yang keluar — tanpa ini rug tidak
+//      terlihat sama sekali di DB, yang persis membuat "sel sniper" Riset N lolos berbulan-bulan (audit-arc-30);
+//   7. agregat peluncur sintetis: rug-rate, median detik ke rug, median setoran, pool yang bertahan.
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
@@ -18,6 +21,9 @@ import { pemicuAs, type FaktaAs, type OpsiAs } from "../belajar/arcSniper.js";
 import {
   arahSwap, bacaLiqLog, bacaSwapLog, hargaIsiAmm, int256, isiPosisiLp, type LogRpc,
 } from "../belajar/arcSwap.js";
+import {
+  agregatPeluncur, median, rugRate24, statPool, type OpsiPeluncur, type PoolPeluncur,
+} from "../belajar/arcPeluncur.js";
 
 let gagal = 0;
 const harap = (ok: boolean, pesan: string, info = ""): void => { console.log(`  ${ok ? "OK " : "GAGAL"} ${pesan}${ok || !info ? "" : " — " + info}`); if (!ok) gagal++; };
@@ -128,7 +134,70 @@ harap(pemicuAs({ ...BAIK, hargaAda: false }, OPSI).alasan === "tanpa_quote", "st
 harap(pemicuAs({ ...BAIK, usdcNyata: 5000 }, OPSI).lolos && pemicuAs({ ...BAIK, usdcNyata: 20_000 }, OPSI).lolos, "batas $5k dan $20k inklusif");
 
 // ===========================================================================================================
-console.log("\n== 5. migrasi 064 & tabel baru ==");
+console.log("\n== 6. PENARIKAN likuiditas (delta negatif) ==");
+// ===========================================================================================================
+// Audit 30 pool (docs/riset/audit-arc-30.md): 93 % pool sel sniper menarik likuiditasnya kembali pada median
+// +259 dtk. Itu tidak pernah terlihat di DB karena penarikan tidak pernah dipisahkan dari setoran.
+const tarik = isiPosisiLp(P2_96, -L, -13863, 13863, 1, 6);
+harap(dekat(tarik.usdc, -5000), "burn penuh mengembalikan USDC NEGATIF ≈ −$5.000 (cermin setoran)", tarik.usdc.toFixed(2));
+harap(dekat(tarik.kedalaman, -10_000), "kedalaman burn negatif", tarik.kedalaman.toFixed(2));
+const tarikSetengah = isiPosisiLp(P2_96, -L / 2n, -13863, 13863, 1, 6);
+harap(dekat(tarikSetengah.usdc, -2500), "burn separuh = separuh USDC keluar", tarikSetengah.usdc.toFixed(2));
+harap(Math.abs(tarik.usdc) > Math.abs(tarikSetengah.usdc), "burn penuh mengeluarkan lebih banyak dari burn separuh");
+// Penarikan pada pool SATU SISI tidak mengeluarkan USDC (memang tidak ada USDC di dalamnya)
+harap(Math.abs(isiPosisiLp(P2_96, -L, 0, 13863, 1, 6).usdc) < 1, "burn pool satu sisi: USDC keluar ≈ $0 (tidak mengarang uang)");
+
+// ===========================================================================================================
+console.log("\n== 7. agregat peluncur (sintetis) ==");
+// ===========================================================================================================
+const JAM = 3_600_000, KINI = 1_800_000_000_000;
+const OPSI_P: OpsiPeluncur = { kini: KINI, rugJendelaMenit: 60, rugTarikPct: 80, bertahanJam: 6, bertahanVolUsd: 1000 };
+const poolRug = (id: string, umurJam: number, setor: number, tarikUsd: number, detikTarik: number, vol = 0): PoolPeluncur => ({
+  id, pm: "0xpm1", kodeHash: "0xkode1", volUsd: vol,
+  liq: [
+    { pada: KINI - umurJam * JAM, usdcDelta: setor, usdcTarik: 0 },
+    ...(tarikUsd > 0 ? [{ pada: KINI - umurJam * JAM + detikTarik * 1000, usdcDelta: -tarikUsd, usdcTarik: tarikUsd }] : []),
+  ],
+});
+
+harap(statPool(poolRug("a", 3, 7000.53, 7000.53, 259), OPSI_P)?.rug === true, "tarik 100 % dalam 259 dtk = RUG");
+harap(statPool(poolRug("a", 3, 7000.53, 7000.53, 259), OPSI_P)?.detikRug === 259, "detik ke rug terbaca dari event penarikan");
+harap(statPool(poolRug("b", 3, 10_000, 7900, 100), OPSI_P)?.rug === false, "tarik 79 % (di bawah ambang 80 %) BUKAN rug", String(statPool(poolRug("b", 3, 10_000, 7900, 100), OPSI_P)?.rug));
+harap(statPool(poolRug("c", 3, 10_000, 8000, 100), OPSI_P)?.rug === true, "tarik tepat 80 % = rug");
+harap(statPool(poolRug("d", 3, 10_000, 9500, 4000), OPSI_P)?.rug === false, "tarik 95 % tetapi SESUDAH jendela 60 mnt = bukan rug jendela ini");
+harap(statPool(poolRug("e", 0.2, 5000, 0, 0), OPSI_P)?.matang === false, "pool berumur 12 mnt BELUM matang (tidak boleh dihitung 'tidak rug')");
+harap(statPool(poolRug("f", 3, 5000, 0, 0), OPSI_P)?.matang === true, "pool berumur 3 jam sudah matang");
+harap(statPool(poolRug("g", 8, 5000, 0, 0, 5000), OPSI_P)?.bertahan === true, "pool 8 jam, volume $5k, tanpa rug = BERTAHAN");
+harap(statPool(poolRug("h", 8, 5000, 0, 0, 100), OPSI_P)?.bertahan === false, "pool 8 jam tapi volume $100 = tidak dihitung bertahan");
+harap(statPool(poolRug("i", 8, 5000, 5000, 30, 9000), OPSI_P)?.bertahan === false, "pool yang sudah rug tidak pernah dihitung bertahan");
+harap(statPool({ id: "j", pm: "0xpm1", kodeHash: null, volUsd: 0, liq: [] }, OPSI_P) === null, "pool tanpa event likuiditas = null (bukan baris nol palsu)");
+
+// 3 pool peluncur rug (semuanya ditarik), 1 pool peluncur bersih yang bertahan, 1 pool peluncur rug masih muda
+const bersih = (id: string, umurJam: number, vol: number): PoolPeluncur => ({ id, pm: "0xpm2", kodeHash: "0xkode2", volUsd: vol, liq: [{ pada: KINI - umurJam * JAM, usdcDelta: 12_000, usdcTarik: 0 }] });
+const agg = agregatPeluncur([
+  poolRug("r1", 2, 7000.53, 7000.53, 200), poolRug("r2", 5, 7000.53, 7000.53, 300),
+  poolRug("r3", 30, 7000.53, 7000.53, 400), poolRug("r4", 0.1, 7000.53, 0, 0),
+  bersih("s1", 9, 4000), bersih("s2", 40, 9000),
+], OPSI_P);
+harap(agg.length === 2, "dua peluncur berbeda (pm+bytecode) jadi dua baris", String(agg.length));
+const p1 = agg.find((x) => x.pm === "0xpm1")!, p2 = agg.find((x) => x.pm === "0xpm2")!;
+harap(p1.kunci === "0xpm1|0xkode1", "kunci = position manager + hash bytecode", p1.kunci);
+harap(p1.nPool24 === 3 && p1.nPool72 === 4, "pool 24 j / 72 j dihitung terpisah", `${p1.nPool24}/${p1.nPool72}`);
+harap(p1.nMatang24 === 2 && p1.nRug24 === 2, "pool 6 menit tidak masuk penyebut rug 24 j", `${p1.nRug24}/${p1.nMatang24}`);
+harap(rugRate24(p1) === 1, "rug-rate 24 j peluncur rug = 100 %", String(rugRate24(p1)));
+harap(p1.nRug72 === 3 && p1.nMatang72 === 3, "rug 72 j = 3/3", `${p1.nRug72}/${p1.nMatang72}`);
+harap(p1.medDetikRug === 300, "median detik ke rug = 300", String(p1.medDetikRug));
+harap(p1.medUsdcSetor !== null && dekat(p1.medUsdcSetor, 7000.53), "median setoran = $7000,53 (tanda tangan template)", String(p1.medUsdcSetor));
+harap(p1.nBertahan === 0, "peluncur rug tidak punya pool yang bertahan");
+harap(rugRate24(p2) === 0 && p2.nBertahan === 2, "peluncur bersih: rug 0 %, 2 pool bertahan > 6 j", `${rugRate24(p2)} / ${p2.nBertahan}`);
+harap(agg[0]?.pm === "0xpm1", "urutan: peluncur paling sibuk 24 j di atas");
+harap(rugRate24({ ...p2, nMatang24: 0, nRug24: 0 }) === null, "tanpa pool matang, rug-rate = null (bukan 0 %)");
+harap(median([]) === null && median([3, 1, 2]) === 2 && median([4, 1, 2, 3]) === 2.5, "median: kosong/ganjil/genap");
+harap(agregatPeluncur([{ id: "x", pm: "0xpm3", kodeHash: null, volUsd: 0, liq: [{ pada: KINI - JAM, usdcDelta: 500, usdcTarik: 0 }] }], OPSI_P)[0]?.kodeHash === "?",
+  "bytecode belum diambil → kunci memakai '?', peluncur tetap terlihat");
+
+// ===========================================================================================================
+console.log("\n== 5. migrasi 064/065 & tabel baru ==");
 // ===========================================================================================================
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const db = new Database(":memory:");
@@ -141,19 +210,30 @@ for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
     try { db.prepare(s).run(); } catch (e) { migrasiOk = false; pesanMigrasi = `${f}: ${String(e).slice(0, 120)}`; }
   }
 }
-harap(migrasiOk, "semua migrasi (termasuk 064) diterapkan dengan pemecah database.ts", pesanMigrasi);
+harap(migrasiOk, "semua migrasi (termasuk 064 & 065) diterapkan dengan pemecah database.ts", pesanMigrasi);
 
 db.prepare("INSERT INTO arc_pool (id, jenis, token, usdc_sisi, usdc_dec, token_dec, pada_catat, hooks, fee_init, tick_spacing, sqrt0, quote_aset) VALUES (?, 'v4', ?, 1, 6, 18, ?, ?, 3000, 60, ?, 'erc20')")
   .run(POOL, "0x" + "cd".repeat(20), Date.now(), "0x0000000000000000000000000000000000000000", P2_96.toString());
-db.prepare("INSERT INTO arc_pool_liq (pool_id, blok, log_index, tx, pada, tick_bawah, tick_atas, delta_liq, liq_kumulatif, usdc_nyata, kedalaman_usd, satu_sisi, pengirim) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-  .run(POOL, 100, 0, "0xtx", Date.now(), -13863, 13863, L.toString(), L.toString(), 5000, 10_000, 0, "0xlaunchpad");
+db.prepare("INSERT INTO arc_pool_liq (pool_id, blok, log_index, tx, pada, tick_bawah, tick_atas, delta_liq, liq_kumulatif, usdc_nyata, kedalaman_usd, satu_sisi, pengirim, usdc_delta, tarik, usdc_tarik) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+  .run(POOL, 100, 0, "0xtx", Date.now(), -13863, 13863, L.toString(), L.toString(), 5000, 10_000, 0, "0xlaunchpad", 5000, 0, 0);
+// Penarikan: delta negatif WAJIB bisa masuk tabel dengan usdc_tarik > 0 (kalau tidak, rug tidak terlihat di DB)
+db.prepare("INSERT INTO arc_pool_liq (pool_id, blok, log_index, tx, pada, tick_bawah, tick_atas, delta_liq, liq_kumulatif, usdc_nyata, kedalaman_usd, satu_sisi, pengirim, usdc_delta, tarik, usdc_tarik) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+  .run(POOL, 620, 1, "0xtx3", Date.now(), -13863, 13863, (-L).toString(), "0", 0, 0, 1, "0xlaunchpad", -5000, 1, 5000);
 db.prepare("INSERT INTO arc_swap (pool_id, blok, log_index, tx, pada, arah, usd, jumlah_token, harga, sqrt, liq, fee_ppm, pengirim) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
   .run(POOL, 105, 2, "0xtx2", Date.now(), 1, 250, "1000", 0.0001, P2_96.toString(), L.toString(), 3000, "0xrouter");
 db.prepare("INSERT INTO arc_as_kandidat (pool_id, blok_liq, pada, jeda_ms, usdc_nyata, kedalaman_usd, fee_ppm, hook, quote_aset, satu_sisi, ada_swap, lolos, alasan) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
   .run(POOL, 100, Date.now(), 21_000, 5000, 10_000, 3000, "0x0", "erc20", 0, 0, 1, "dua sisi");
 const cek = db.prepare("SELECT (SELECT COUNT(*) FROM arc_swap) s, (SELECT COUNT(*) FROM arc_pool_liq) l, (SELECT COUNT(*) FROM arc_as_kandidat) k, (SELECT hooks FROM arc_pool WHERE id = ?) h").get(POOL) as { s: number; l: number; k: number; h: string | null };
-harap(cek.s === 1 && cek.l === 1 && cek.k === 1, "arc_swap / arc_pool_liq / arc_as_kandidat menerima baris", JSON.stringify(cek));
+harap(cek.s === 1 && cek.l === 2 && cek.k === 1, "arc_swap / arc_pool_liq / arc_as_kandidat menerima baris", JSON.stringify(cek));
 harap(cek.h !== null, "kolom baru arc_pool.hooks ada dan terisi");
+// 065: sidik jari peluncur + ringkasan
+db.prepare("UPDATE arc_pool SET pm_liq = ?, kode_hash = ?, kode_pada = ? WHERE id = ?").run("0xlaunchpad", "0xkode", Date.now(), POOL);
+const t65 = db.prepare("SELECT SUM(usdc_tarik) t, SUM(tarik) n, (SELECT pm_liq FROM arc_pool WHERE id = ?) pm, (SELECT kode_hash FROM arc_pool WHERE id = ?) kh FROM arc_pool_liq").get(POOL, POOL) as { t: number; n: number; pm: string | null; kh: string | null };
+harap(t65.t === 5000 && t65.n === 1, "penarikan tersimpan: 1 event, $5.000 USDC keluar", JSON.stringify(t65));
+harap(t65.pm === "0xlaunchpad" && t65.kh === "0xkode", "arc_pool.pm_liq & kode_hash (kunci peluncur) tersimpan");
+db.prepare("INSERT INTO arc_peluncur (kunci, pm, kode_hash, n_pool_24, n_pool_72, n_matang_24, n_matang_72, n_rug_24, n_rug_72, med_detik_rug, med_usdc_setor, n_bertahan, pada) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+  .run("0xlaunchpad|0xkode", "0xlaunchpad", "0xkode", 3, 4, 2, 3, 2, 3, 259, 7000.53, 0, Date.now());
+harap((db.prepare("SELECT COUNT(*) n FROM arc_peluncur").get() as { n: number }).n === 1, "arc_peluncur menerima baris");
 // kunci utama menolak duplikat (kolektor dijalankan ulang pada rentang blok yang sama = tidak menggandakan data)
 let duplikatDitolak = false;
 try {

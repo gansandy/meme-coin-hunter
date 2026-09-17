@@ -202,6 +202,9 @@ async function main(): Promise<void> {
     registerJob("arc-mikro", () => getConfig().arcMikro.intervalDetik * 1000, jobAman("./belajar/arcMikro.js", "arcMikroTick", () => getConfig().arcMikro.aktif));
     // Kolektor swap/likuiditas Arc (Riset N butuh ≥ 72 jam data) + varian paper AS yang dipicu dari data itu
     registerJob("arc-swap", () => getConfig().arcSwap.intervalDetik * 1000, jobAman("./belajar/arcSwap.js", "arcSwapTick", () => getConfig().arcSwap.aktif));
+    // PENGENALAN PELUNCUR ARC (audit-arc-30): ringkas arc_pool_liq + arc_swap per position manager + bytecode
+    // token → arc_peluncur. Murni SQL lokal, tanpa RPC, tanpa kartu; dibaca lewat /arc peluncur.
+    registerJob("arc-peluncur", () => getConfig().arcPeluncur.intervalMenit * 60_000, jobAman("./belajar/arcPeluncur.js", "arcPeluncurTick", () => getConfig().arcPeluncur.aktif));
     // SEMESTA "TRENDING BERSIH" (17 Sep 2026, riset J): rekam halaman depan DexScreener + trending Gecko tiap 15 mnt
     // ke tabel `dex_trending` — pengumpul murni, tidak membuka posisi dan tidak mengirim kartu.
     registerJob("dex-trending", () => getConfig().dexTrending.intervalMenit * 60_000, jobAman("./belajar/dexTrending.js", "dexTrendingTick", () => getConfig().dexTrending.aktif), { runImmediately: true });

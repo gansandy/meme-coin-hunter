@@ -22,6 +22,7 @@
 // arcRadar (±0,3/dtk) dan arcMikro (±0,7/dtk) yang sudah ada. Diukur tiap tick dan dilaporkan di log.
 import { getConfig } from "../config.js";
 import { getDb, kvGet, kvSet } from "../db/database.js";
+import { KECCAK_OK, hexDari, hexKe, keccak256 } from "../util/keccak.js";
 import { logger } from "../util/logger.js";
 import { hargaDariSqrt } from "./arcRadar.js";
 
@@ -238,18 +239,26 @@ function catatInit(logs: LogRpc[], waktuBlok: (b: number) => number): number {
   return n;
 }
 
-/** ModifyLiquidity V4 → rekonstruksi kedalaman USDC pool memakai HARGA LAHIR (state sebelum ada swap). */
-function catatLiq(logs: LogRpc[], waktuBlok: (b: number) => number): { n: number; pool: Set<string> } {
+/**
+ * ModifyLiquidity V4 → rekonstruksi kedalaman USDC pool memakai HARGA LAHIR (state sebelum ada swap).
+ *
+ * PENARIKAN (delta < 0) SAMA PENTINGNYA dengan setoran (audit docs/riset/audit-arc-30.md): 93 % pool sel sniper
+ * ternyata rug pada median +259 dtk, dan itu tidak terlihat di DB karena hanya angka kumulatif yang disimpan.
+ * Sejak migrasi 065 setiap event menyimpan usdc_delta bertanda, flag `tarik`, dan `usdc_tarik` (USDC yang keluar).
+ * Pengirim ModifyLiquidity PERTAMA disalin ke arc_pool.pm_liq sebagai separuh sidik jari peluncur.
+ */
+function catatLiq(logs: LogRpc[], waktuBlok: (b: number) => number): { n: number; nTarik: number; pool: Set<string> } {
   const db = getDb();
   const ins = db.prepare(
-    `INSERT OR IGNORE INTO arc_pool_liq (pool_id, blok, log_index, tx, pada, tick_bawah, tick_atas, delta_liq, liq_kumulatif, usdc_nyata, kedalaman_usd, satu_sisi, pengirim)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR IGNORE INTO arc_pool_liq (pool_id, blok, log_index, tx, pada, tick_bawah, tick_atas, delta_liq, liq_kumulatif, usdc_nyata, kedalaman_usd, satu_sisi, pengirim, usdc_delta, tarik, usdc_tarik)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const sebelum = db.prepare(
     `SELECT liq_kumulatif l, usdc_nyata u, kedalaman_usd k FROM arc_pool_liq WHERE pool_id = ? ORDER BY blok DESC, log_index DESC LIMIT 1`,
   );
+  const setPm = db.prepare(`UPDATE arc_pool SET pm_liq = ? WHERE id = ? AND (pm_liq IS NULL OR pm_liq = '')`);
   const pool = new Set<string>();
-  let n = 0;
+  let n = 0, nTarik = 0;
   const tulis = db.transaction((rows: LogRpc[]) => {
     for (const l of rows) {
       const { poolId: id, tickBawah: tb, tickAtas: ta, delta, pengirim } = bacaLiqLog(l);
@@ -261,14 +270,48 @@ function catatLiq(logs: LogRpc[], waktuBlok: (b: number) => number): { n: number
       const lKum = (lama?.l ? BigInt(lama.l) : 0n) + (isi.kedalaman !== 0 ? delta : 0n);
       const uKum = (lama?.u ?? 0) + isi.usdc;
       const kKum = (lama?.k ?? 0) + isi.kedalaman;
+      const tarik = delta < 0n ? 1 : 0;
       ins.run(id, Number(l.blockNumber), Number(l.logIndex), l.transactionHash, waktuBlok(Number(l.blockNumber)),
-        tb, ta, delta.toString(), lKum.toString(), uKum, kKum, uKum >= 0.02 * Math.abs(kKum) ? 0 : 1, pengirim);
+        tb, ta, delta.toString(), lKum.toString(), uKum, kKum, uKum >= 0.02 * Math.abs(kKum) ? 0 : 1, pengirim,
+        isi.usdc, tarik, tarik ? Math.abs(isi.usdc) : 0);
+      if (pengirim) setPm.run(pengirim, id);
       pool.add(id);
       n++;
+      if (tarik) nTarik++;
     }
   });
   tulis(logs);
-  return { n, pool };
+  return { n, nTarik, pool };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Sidik jari bytecode token (separuh kedua kunci peluncur)
+// ---------------------------------------------------------------------------------------------------------
+/** keccak256 dari eth_getCode token — SATU panggilan per token seumur hidup (di-cache di arc_pool.kode_pada). */
+export async function isiKodeHash(maks: number): Promise<number> {
+  if (maks <= 0 || !KECCAK_OK) return 0;
+  const db = getDb();
+  const kandidat = db.prepare(
+    `SELECT DISTINCT token FROM arc_pool
+      WHERE token IS NOT NULL AND kode_pada IS NULL AND pada_lahir IS NOT NULL
+      ORDER BY pada_lahir DESC LIMIT ?`,
+  ).all(maks) as Array<{ token: string }>;
+  const simpan = db.prepare(`UPDATE arc_pool SET kode_hash = ?, kode_pada = ? WHERE token = ?`);
+  let n = 0;
+  for (const { token } of kandidat) {
+    try {
+      // rpcArc sudah serial + berjeda jedaRpcMs (≥ 400 ms), jadi beban tambahan ≤ maks panggilan per tick.
+      const kode = await rpcArc<string>("eth_getCode", [token, "latest"]);
+      const bersih = (kode ?? "0x").replace(/^0x/, "");
+      const hash = bersih.length === 0 ? "kosong" : hexDari(keccak256(hexKe(bersih)));
+      simpan.run(hash, Date.now(), token);
+      n++;
+    } catch (err) {
+      logger.warn({ err: String(err), token }, "arc-swap: eth_getCode gagal");
+      break; // RPC sedang bermasalah — jangan habiskan sisa jatah tick ini
+    }
+  }
+  return n;
 }
 
 /** Swap V4 → jalur harga per swap untuk pool berpasangan USDC. */
@@ -325,6 +368,7 @@ export async function arcSwapTick(): Promise<void> {
     const liq = catatLiq(await getLogs(T_MODLIQ_V4, dari, top), waktuBlok);
     const sw = catatSwap(await getLogs(T_SWAP_V4, dari, top), waktuBlok);
     kvSet(KV_KURSOR, String(top));
+    const nKode = await isiKodeHash(c.maksKodePerTick);
 
     // Varian paper AS — impor dinamis supaya tidak ada lingkaran impor dan supaya kolektor tetap jalan
     // meski modul varian dimatikan/rusak (data 72 jam lebih penting daripada varian bayangan).
@@ -348,7 +392,7 @@ export async function arcSwapTick(): Promise<void> {
     const detik = (Date.now() - t0) / 1000;
     kvSet("arc_swap_beban", JSON.stringify({ pada: Date.now(), req: nReqTick, detik, perDetik: nReqTick / Math.max(detik, 1) }));
     logger.info(
-      `arc-swap: blok ${dari}-${top}, init ${nInit}, liq ${liq.n} (${liq.pool.size} pool), swap ${sw.n} (${sw.pool.size} pool)` +
+      `arc-swap: blok ${dari}-${top}, init ${nInit}, liq ${liq.n}/${liq.nTarik} tarik (${liq.pool.size} pool), swap ${sw.n} (${sw.pool.size} pool), kode ${nKode}` +
       `${asTeks ? ", " + asTeks : ""}, ${nReqTick} req / ${detik.toFixed(1)} dtk`,
     );
   } catch (err) {

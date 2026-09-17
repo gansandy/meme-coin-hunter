@@ -300,6 +300,17 @@ export async function startBot(): Promise<boolean> {
       try { await ctx.reply(teks, { parse_mode: "Markdown" }); } catch { await ctx.reply(teks); }
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // ARC (17 Sep 2026, sesudah audit-arc-30): /arc peluncur → siapa yang meluncurkan pool Arc & berapa yang rug.
+  // Pengamatan saja — tidak ada kartu otomatis dan tidak ada varian paper di belakangnya.
+  bot.command("arc", async (ctx) => {
+    const arg = String(ctx.match ?? "").trim().toLowerCase();
+    if (!arg.startsWith("peluncur")) { await ctx.reply("Pakai: /arc peluncur [jumlah]"); return; }
+    const n = Number(arg.split(/\s+/)[1]) || 10;
+    try {
+      const { teksPeluncur } = await import("../belajar/arcPeluncur.js");
+      await ctx.reply(teksPeluncur(n).slice(0, 3900));
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("pm", async (ctx) => {
     const jam = Math.max(1, Math.min(168, Number(String(ctx.match ?? "").trim()) || 24));
     try { const { ringkasLaporanPm } = await import("../belajar/laporanPm.js"); await ctx.reply(ringkasLaporanPm(jam)); }
