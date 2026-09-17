@@ -197,6 +197,9 @@ async function main(): Promise<void> {
     registerJob("arc-nama", () => getConfig().arcNama.intervalDetik * 1000, jobAman("./belajar/arcNama.js", "arcNamaTick", () => getConfig().arcNama.aktif), { runImmediately: true });
     registerJob("arc-inti", () => getConfig().arcInti.intervalMenit * 60_000, jobAman("./belajar/arcTrader.js", "arcIntiTick", () => getConfig().arcInti.aktif));
     registerJob("arc-pasar", () => 15 * 60_000, jobAman("./belajar/arcTrader.js", "arcPasarTick", () => getConfig().arcPasar.aktif), { runImmediately: true });
+    // ARC MIKRO (17 Sep 2026, user: "signal chain arc di bawah 8k, masih baru, tidak rug, ada wallet kelas A/B,
+    // usia < 40 mnt — kirim ke signal"): kartu ke penerima sinyal + grup ARC. Kartu saja, tidak membuka posisi.
+    registerJob("arc-mikro", () => getConfig().arcMikro.intervalDetik * 1000, jobAman("./belajar/arcMikro.js", "arcMikroTick", () => getConfig().arcMikro.aktif));
     // SEMESTA "TRENDING BERSIH" (17 Sep 2026, riset J): rekam halaman depan DexScreener + trending Gecko tiap 15 mnt
     // ke tabel `dex_trending` — pengumpul murni, tidak membuka posisi dan tidak mengirim kartu.
     registerJob("dex-trending", () => getConfig().dexTrending.intervalMenit * 60_000, jobAman("./belajar/dexTrending.js", "dexTrendingTick", () => getConfig().dexTrending.aktif), { runImmediately: true });

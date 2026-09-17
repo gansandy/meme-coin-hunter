@@ -1308,6 +1308,55 @@ export const ConfigSchema = z.object({
     feeMaksPct: z.number().min(0).default(3),          // fee LP pool per swap; Arc punya pool 5–92 %
     wajibFeeDiketahui: z.boolean().default(true),
   }).default({ aktif: true, maksPosisiPerVarian: 6, raUmurMaksJam: 3, raNaik15MaksPct: 400, raMinVol15Usd: 8000, raMcMaksUsd: 2_000_000, awMinBeliUsd: 300, awUmurMaksJam: 24, awMcMaksUsd: 1_000_000, feeMaksPct: 3, wajibFeeDiketahui: true }),
+  // ARC MIKRO (17 Sep 2026, user: "aku perlu signal chain arc yang di bawah 8k yang masih baru dan tidak rug,
+  // dan ada wallet kualitas A atau B di dalamnya, usia masih di bawah 40 menit — kirim ke signal").
+  // Kartu saja (paper/live tidak disentuh): pool V4 muda dari radar → saring MC/umur/likuiditas → anti-rug yang
+  // benar-benar terukur on-chain (fee pool, ada jual sukses = bukan honeypot, holder puncak, deployer serial) →
+  // pembeli di-resolve ke wallet dan dicocokkan dengan kelas A/B (arcKelasWallet.ts).
+  // Pagu RPC: maksPoolPerTick × (1 getLogs swap + 1 getLogs transfer + 1 tx deployer + maksTxResolve tx) per tick;
+  // default 3 × ≤11 per 45 dtk ≈ 0,7 panggilan/detik — di bawah batas "±1 req/dtk" untuk RPC Arc publik.
+  arcMikro: z.object({
+    aktif: z.boolean().default(true),
+    intervalDetik: z.number().int().min(15).max(600).default(45),
+    mcapMaksUsd: z.number().min(0).default(8000),
+    umurMaksMenit: z.number().min(1).default(40),
+    liqMinUsd: z.number().min(0).default(300),
+    feeMaksPct: z.number().min(0).default(3),
+    wajibFeeDiketahui: z.boolean().default(true),
+    minJualTeramati: z.number().int().min(0).default(1),   // 0 jual sukses = indikasi honeypot
+    topHolderMaksPct: z.number().min(0).max(100).default(30),
+    deployerMaksTokenPer7Hari: z.number().int().min(1).default(3),
+    maksKartuPerToken: z.number().int().min(1).default(2),
+    maksKartuPerJam: z.number().int().min(1).default(12),
+    // pagu RPC & pemilihan kandidat
+    jedaRpcMs: z.number().int().min(100).max(5000).default(700),
+    maksPoolPerTick: z.number().int().min(1).max(10).default(3),
+    maksTxResolve: z.number().int().min(1).max(50).default(8),
+    rescanMenit: z.number().min(1).default(6),             // pool yang sama dipindai ulang paling cepat sekian menit
+    minBeliTeramati: z.number().int().min(0).default(3),   // pool sepi tidak layak menghabiskan kuota RPC
+    minVolUsd: z.number().min(0).default(250),
+    // kelas wallet (kalibrasi DB produksi 17 Sep 2026: A lewat PnL 10 wallet, B lewat PnL 1, B pembeli-awal-runner 83)
+    kelasHari: z.number().min(1).max(30).default(7),
+    kelasA: z.object({
+      netMinUsd: z.number().min(0).default(500),
+      minTokenMenang: z.number().int().min(1).default(2),
+    }).default({ netMinUsd: 500, minTokenMenang: 2 }),
+    kelasB: z.object({
+      minTokenMenang: z.number().int().min(1).default(2),
+      runnerKaliMin: z.number().min(1.5).default(3),
+      runnerKaliMaks: z.number().min(2).default(500),      // di atas ini harga pool rusak, bukan runner
+      runnerMinVolUsd: z.number().min(0).default(2000),
+      runnerMenitAwal: z.number().min(1).default(10),
+      jendelaMaksBlok: z.number().int().min(100).default(2000),
+    }).default({ minTokenMenang: 2, runnerKaliMin: 3, runnerKaliMaks: 500, runnerMinVolUsd: 2000, runnerMenitAwal: 10, jendelaMaksBlok: 2000 }),
+  }).default({
+    aktif: true, intervalDetik: 45, mcapMaksUsd: 8000, umurMaksMenit: 40, liqMinUsd: 300, feeMaksPct: 3,
+    wajibFeeDiketahui: true, minJualTeramati: 1, topHolderMaksPct: 30, deployerMaksTokenPer7Hari: 3,
+    maksKartuPerToken: 2, maksKartuPerJam: 12, jedaRpcMs: 700, maksPoolPerTick: 3, maksTxResolve: 8,
+    rescanMenit: 6, minBeliTeramati: 3, minVolUsd: 250, kelasHari: 7,
+    kelasA: { netMinUsd: 500, minTokenMenang: 2 },
+    kelasB: { minTokenMenang: 2, runnerKaliMin: 3, runnerKaliMaks: 500, runnerMinVolUsd: 2000, runnerMenitAwal: 10, jendelaMaksBlok: 2000 },
+  }),
   // DENYUT PASAR ARC: ringkasan pasar tiap jam + kartu token baru yang ramai (pengganti alert copyfomo yang belum meliput Arc)
   arcPasar: z.object({
     aktif: z.boolean().default(true),
