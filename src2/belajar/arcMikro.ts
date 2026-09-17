@@ -420,7 +420,7 @@ async function periksaSatuPool(
   // Saringan anti-rug di bawah menilai token; peluncur adalah satu-satunya hal yang konstan lintas ratusan pool.
   const hitam = tolakPeluncurHitam(k.poolId);
   if (hitam) {
-    logger.info(`arc-mikro: $${k.simbol ?? "?"} DITOLAK GERBANG PELUNCUR — ${hitam.alasan} (pm ${hitam.pm ?? "?"})`);
+    logger.info(`arc-mikro: $${k.simbol ?? "?"} DITOLAK GERBANG PELUNCUR — ${hitam.alasan} (peluncur ${hitam.induk ?? "?"}, kunci ${hitam.kunci ?? "?"})`);
     return 0;
   }
   const oRug: OpsiRug = {

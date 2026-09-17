@@ -1460,7 +1460,14 @@ export const ConfigSchema = z.object({
     simpanJam: z.number().min(24).max(336).default(120), // ≥ 72 jam + cadangan agar riset ulang selalu punya 3 hari
     // keccak(eth_getCode) token baru: separuh kunci peluncur. 4 panggilan/tick 60 dtk ≈ 0,07 req/dtk.
     maksKodePerTick: z.number().int().min(0).max(20).default(4),
-  }).default({ aktif: true, intervalDetik: 60, jedaRpcMs: 400, maksBlokPerTick: 2400, simpanJam: 120, maksKodePerTick: 4 }),
+    // PEMILIK LP = tx.from ModifyLiquidity (separuh kunci peluncur yang satunya, docs/riset/atribusi-peluncur-arc.md).
+    // 1 × eth_getTransactionByHash per pool, sekali seumur hidup. 6/tick 60 dtk ≈ 0,1 req/dtk.
+    maksLpOwnerPerTick: z.number().int().min(0).max(30).default(6),
+    // PENDANA = pengirim dana native pertama ke pemilik LP. MATI secara baku: ±19 permintaan RPC per dompet, dan
+    // pengukuran menunjukkan tidak ada dompet induk (11 dompet segar → 28 pendana berbeda, 4 yang berulang semuanya
+    // hot wallet nonce 1.277–1.512). Nyalakan hanya bila ada dugaan konkret; 1/tick 60 dtk ≈ 0,3 req/dtk.
+    maksPendanaPerTick: z.number().int().min(0).max(5).default(0),
+  }).default({ aktif: true, intervalDetik: 60, jedaRpcMs: 400, maksBlokPerTick: 2400, simpanJam: 120, maksKodePerTick: 4, maksLpOwnerPerTick: 6, maksPendanaPerTick: 0 }),
   // KOLEKTOR SWAP SELURUH-CHAIN ROBINHOOD (17 Sep 2026, riset ST/STAMPEDE, src2/collectors/rhSwap.ts).
   // PENGUMPUL MURNI: tidak ada kartu, tidak ada posisi. 2 permintaan/tick (blockNumber + getLogs gabungan
   // Swap V4 + Transfer) → 1 req/dtk pada intervalDetik default 2. RPC publik Robinhood menghukum BURST, bukan
@@ -1525,9 +1532,13 @@ export const ConfigSchema = z.object({
     x1: { tpPct: 40, porsiTp1: 0.5, trailingPct: 25, slPct: 25, timeStopMenit: 60 },
     x2: { aktif: true, tpPct: 100, porsiTp1: 1, slPct: 25, timeStopMenit: 30 },
   }),
-  // PENGENALAN PELUNCUR ARC (17 Sep 2026, sesudah audit docs/riset/audit-arc-30.md). PENGAMATAN SAJA: tidak ada
-  // kartu, tidak ada varian paper. Job 10 menit meringkas arc_pool_liq + arc_swap per (position manager +
-  // hash bytecode token) → arc_peluncur, dibaca lewat /arc peluncur. Tanpa RPC sama sekali (murni SQL lokal).
+  // PENGENALAN PELUNCUR ARC (17 Sep 2026, atribusi diperbaiki di docs/riset/atribusi-peluncur-arc.md).
+  // Job 5 menit meringkas arc_pool_liq + arc_swap per (PEMILIK LP + hash bytecode token) → arc_peluncur, dibaca
+  // lewat /arc peluncur. Tanpa RPC sama sekali (murni SQL lokal).
+  //
+  // KUNCI PELUNCUR BUKAN position manager. 0x6049c9a0… yang sebelumnya dipakai sebagai "satu peluncur" ternyata
+  // PositionManager v4 RESMI Arc (name() = "Uniswap v4 Positions NFT", poolManager() = 0x8366a39c…), yaitu
+  // infrastruktur bersama yang dilewati 97,3 % pool chain. Kunci yang benar = tx.from ModifyLiquidity.
   arcPeluncur: z.object({
     aktif: z.boolean().default(true),
     // 17 Sep 2026 (post-mortem NALA): 10 → 5 menit. Kartu Arc muncul untuk pool berumur < 40 menit, jadi ringkasan
@@ -1541,19 +1552,26 @@ export const ConfigSchema = z.object({
     // arcMikro (fee 0,30 %, ada jual sukses, holder puncak wajar, deployer dompet segar) karena semua saringan itu
     // menilai TOKEN; yang busuk adalah PELUNCURNYA. Kartu Arc kini menolak pool dari peluncur hitam.
     gerbangAktif: z.boolean().default(true),
-    // Position manager / kontrak launchpad yang selalu hitam, berapa pun datanya. 0x6049c9a0… = launchpad audit
-    // docs/riset/audit-arc-30.md: 93 % pool rug (median +259 dtk), di produksi 24 jam 64/67 pool.
-    hitam: z.array(z.string()).default(["0x6049c9a0e26405c0985f9e3685c87d0ae917f82b"]),
+    // Kunci peluncur yang selalu hitam, berapa pun datanya. TIGA bentuk diterima (lihat OpsiGerbang):
+    //   "0xabc…"         pemilik LP / pendana induk · "0xabc…|0xkode…" kunci penuh · "*|0xkode…" template bytecode.
+    // KOSONG secara baku. Isi sebelumnya ["0x6049c9a0…"] DIBUANG: itu PositionManager v4 resmi Arc, bukan pelaku —
+    // memblokirnya menolak 97,3 % pool chain (97.843/100.519 dalam 24 jam) padahal rug-rate chain hanya 2,0 %.
+    // Alamat di arcPeluncur.INFRA_ARC diabaikan di sini walau seseorang menuliskannya lagi.
+    hitam: z.array(z.string()).default([]),
     hitamMinPool: z.number().int().min(1).default(10),  // "≥ 10 pool matang" sebelum rug-rate boleh memvonis hitam
     hitamRugPct: z.number().min(1).max(100).default(50),
     abuRugPct: z.number().min(0).max(100).default(20),  // 20–50 % = abu; < 20 % atas ≥ 10 pool = putih
+    // Penyebut minimum sebuah TEMPLATE (hash bytecode token, bukan identitas) sebelum ia boleh memvonis hitam
+    // sendirian. Jauh lebih besar dari hitamMinPool karena satu template dipakai banyak orang berbeda: sampel
+    // 24 jam menunjukkan template 0x3684b7d8… 51 pool rug 0 %, sedangkan template sel audit 0xb37bb4c9… rug 93 %.
+    templateMinPool: z.number().int().min(1).default(30),
     // Wallet yang ≥ sekian persen pembeliannya di pool peluncur hitam bukan "kelas A/B" melainkan pembeli skrip
     // peluncur (NALA: wallet A/B 0x00d78daf… adalah pembeli pertama skrip, bukan trader).
     walletHitamPct: z.number().min(0).max(100).default(50),
   }).default({
     aktif: true, intervalMenit: 5, rugJendelaMenit: 60, rugTarikPct: 80, bertahanJam: 6, bertahanVolUsd: 1000,
-    gerbangAktif: true, hitam: ["0x6049c9a0e26405c0985f9e3685c87d0ae917f82b"], hitamMinPool: 10, hitamRugPct: 50,
-    abuRugPct: 20, walletHitamPct: 50,
+    gerbangAktif: true, hitam: [], hitamMinPool: 10, hitamRugPct: 50,
+    abuRugPct: 20, templateMinPool: 30, walletHitamPct: 50,
   }),
   // VARIAN AS — ARC SNIPER (18 Sep 2026). PAPER/BAYANGAN SAJA: sengaja TIDAK dimasukkan ke pt.varianGerbang dan
   // gmgnTrade.varianChain.arc tidak disentuh. Pemicu = satu-satunya sel SAH positif Riset N §3b: pool V4/USDC baru,

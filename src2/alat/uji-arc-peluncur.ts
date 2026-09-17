@@ -1,18 +1,20 @@
-// Uji GERBANG PELUNCUR ARC (17 Sep 2026, post-mortem docs/riset/postmortem-nala.md):
+// Uji GERBANG PELUNCUR ARC (17 Sep 2026, atribusi diperbaiki di docs/riset/atribusi-peluncur-arc.md):
 //   npx tsx src2/alat/uji-arc-peluncur.ts
 //
 // TANPA jaringan, TANPA DB produksi, TANPA Telegram. Semua angka sintetis; yang diuji adalah fungsi murni:
+//   0. INFRASTRUKTUR — position manager / router TIDAK PERNAH boleh jadi kunci peluncur atau dihitamkan
 //   1. statusPeluncur  — hitam / abu / putih / belum, termasuk daftar hitam config dan sampel kecil
-//   2. barisPeluncur   — baris wajib di kartu (⛔ / ⚠ / ✅ / ❔)
+//   2. barisPeluncur   — baris wajib di kartu, HARUS menampilkan kunci peluncur yang benar (pemilik LP)
 //   3. agregat + status ujung-ke-ujung dari riwayat likuiditas mentah (peluncur rug vs peluncur jujur)
-//   4. kelas wallet A/B — pembeli skrip peluncur hitam TIDAK boleh jadi A/B (kasus NALA: 0x00d78daf…)
+//   4. template bytecode sebagai LABEL RISIKO dengan penyebut sendiri (templateMinPool)
+//   5. kelas wallet A/B — pembeli skrip peluncur hitam TIDAK boleh jadi A/B (kasus NALA: 0x00d78daf…)
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { hitungKelasWalletArc, type OpsiKelasArc } from "../belajar/arcKelasWallet.js";
 import {
-  agregatPeluncur, barisPeluncur, statusPeluncur,
+  agregatPeluncur, barisPeluncur, infraArc, kunciPeluncur, kunciTemplate, statusPeluncur,
   type BarisPeluncur, type OpsiGerbang, type OpsiPeluncur, type PoolPeluncur,
 } from "../belajar/arcPeluncur.js";
 
@@ -32,108 +34,203 @@ function dbMemori(): Database.Database {
 
 const KINI = Date.parse("2026-09-17T12:00:00Z");
 const MENIT = 60e3;
-const PM_AUDIT = "0x6049c9a0e26405c0985f9e3685c87d0ae917f82b"; // launchpad audit-arc-30 (selalu hitam)
-const PM_RUG = "0x1111111111111111111111111111111111111111";
-const PM_JUJUR = "0x2222222222222222222222222222222222222222";
-const PM_KECIL = "0x3333333333333333333333333333333333333333";
+// INFRASTRUKTUR BERSAMA — PositionManager v4 resmi Arc. Sampai 17 Sep 18:04 alamat ini dipakai sebagai
+// "kunci peluncur" dan ada di daftar hitam config; itu menolak 97,3 % pool chain.
+const POSM = "0x6049c9a0e26405c0985f9e3685c87d0ae917f82b";
+const ROUTER = "0xb021be536808f551b31789422fd28a6c9c6e97da";
+// Pemilik LP (tx.from) — identitas peluncur yang sebenarnya.
+const LP_RUG = "0x1111111111111111111111111111111111111111";
+const LP_JUJUR = "0x2222222222222222222222222222222222222222";
+const LP_KECIL = "0x3333333333333333333333333333333333333333";
+const KODE = "0xkode";
+const KODE_BUSUK = "0xkodebusuk";
 
-const O: OpsiGerbang = { hitam: [PM_AUDIT], hitamMinPool: 10, hitamRugPct: 50, abuRugPct: 20 };
+const O: OpsiGerbang = { hitam: [], hitamMinPool: 10, hitamRugPct: 50, abuRugPct: 20, templateMinPool: 30 };
+const O_HITAM: OpsiGerbang = { ...O, hitam: [LP_RUG, `*|${KODE_BUSUK}`] };
 
-const baris = (pm: string, o: Partial<BarisPeluncur> = {}): BarisPeluncur => ({
-  kunci: `${pm}|0xkode`, pm, kodeHash: "0xkode",
+const baris = (induk: string, o: Partial<BarisPeluncur> = {}): BarisPeluncur => ({
+  kunci: `${induk}|${o.kodeHash ?? KODE}`, jenis: o.jenis ?? "peluncur", induk, kodeHash: o.kodeHash ?? KODE,
   nPool24: o.nPool24 ?? 0, nPool72: o.nPool72 ?? 0, nMatang24: o.nMatang24 ?? 0, nMatang72: o.nMatang72 ?? 0,
   nRug24: o.nRug24 ?? 0, nRug72: o.nRug72 ?? 0, medDetikRug: o.medDetikRug ?? null,
   medUsdcSetor: o.medUsdcSetor ?? null, nBertahan: o.nBertahan ?? 0,
 });
+const barisTemplate = (kodeHash: string, o: Partial<BarisPeluncur> = {}): BarisPeluncur =>
+  ({ ...baris("*", { ...o, kodeHash }), kunci: `*|${kodeHash}`, jenis: "template" });
+
+// ===========================================================================================================
+console.log("\n== 0. infrastruktur bersama tidak pernah jadi identitas ==");
+// ===========================================================================================================
+harap(infraArc(POSM), "PositionManager v4 dikenali sebagai infrastruktur");
+harap(infraArc(POSM.toUpperCase()), "pengenalan infrastruktur tidak peduli besar/kecil huruf");
+harap(infraArc(ROUTER), "router peluncuran 0xb021be53… dikenali sebagai infrastruktur");
+harap(!infraArc(LP_RUG), "pemilik LP biasa bukan infrastruktur");
+harap(kunciPeluncur(POSM, KODE) === null, "position manager TIDAK menghasilkan kunci peluncur");
+harap(kunciPeluncur(LP_RUG, KODE) === `${LP_RUG}|${KODE}`, "pemilik LP menghasilkan kunci peluncur");
+harap(kunciTemplate(KODE) === `*|${KODE}`, "kunci template dari hash bytecode");
+harap(kunciTemplate("?") === null && kunciTemplate(null) === null, "bytecode tidak diketahui = tanpa kunci template");
+// REGRESI UTAMA: walau seseorang menaruh lagi PositionManager di daftar hitam config, ia TIDAK boleh menolak.
+harap(
+  statusPeluncur(POSM, KODE, null, null, { ...O, hitam: [POSM] }).status !== "hitam",
+  "PositionManager di daftar hitam config DIABAIKAN (kalau tidak, 97,3 % pool Arc ditolak)",
+);
+harap(
+  statusPeluncur(POSM, KODE, baris(POSM, { nPool72: 6000, nMatang72: 6000, nRug72: 6000 }), null, O).status !== "hitam",
+  "bahkan agregat rug 100 % atas kunci infrastruktur tidak boleh menghitamkan pool",
+);
 
 // ===========================================================================================================
 console.log("\n== 1. statusPeluncur ==");
 // ===========================================================================================================
 harap(
-  statusPeluncur(PM_RUG, baris(PM_RUG, { nPool72: 40, nMatang72: 30, nRug72: 21, medDetikRug: 70 }), O).status === "hitam",
+  statusPeluncur(LP_RUG, KODE, baris(LP_RUG, { nPool72: 40, nMatang72: 30, nRug72: 21, medDetikRug: 70 }), null, O).status === "hitam",
   "rug 70 % atas 30 pool matang = HITAM",
 );
 harap(
-  statusPeluncur(PM_RUG, baris(PM_RUG, { nPool72: 14, nMatang72: 12, nRug72: 6 }), O).status === "hitam",
+  statusPeluncur(LP_RUG, KODE, baris(LP_RUG, { nPool72: 14, nMatang72: 12, nRug72: 6 }), null, O).status === "hitam",
   "rug tepat 50 % atas 12 pool matang = HITAM (ambang inklusif)",
 );
 harap(
-  statusPeluncur(PM_RUG, baris(PM_RUG, { nPool72: 20, nMatang72: 20, nRug72: 6 }), O).status === "abu",
+  statusPeluncur(LP_RUG, KODE, baris(LP_RUG, { nPool72: 20, nMatang72: 20, nRug72: 6 }), null, O).status === "abu",
   "rug 30 % = abu",
 );
 harap(
-  statusPeluncur(PM_KECIL, baris(PM_KECIL, { nPool72: 4, nMatang72: 3, nRug72: 1 }), O).status === "abu",
+  statusPeluncur(LP_KECIL, KODE, baris(LP_KECIL, { nPool72: 4, nMatang72: 3, nRug72: 1 }), null, O).status === "abu",
   "sampel kecil (3 pool) dengan 1 rug = abu, BUKAN hitam (n < 10)",
 );
 harap(
-  statusPeluncur(PM_JUJUR, baris(PM_JUJUR, { nPool72: 25, nMatang72: 22, nRug72: 2 }), O).status === "putih",
+  statusPeluncur(LP_JUJUR, KODE, baris(LP_JUJUR, { nPool72: 25, nMatang72: 22, nRug72: 2 }), null, O).status === "putih",
   "rug 9 % atas 22 pool matang = putih",
 );
-harap(statusPeluncur(PM_JUJUR, null, O).status === "belum", "tanpa baris agregat = belum");
+harap(statusPeluncur(LP_JUJUR, KODE, null, null, O).status === "belum", "tanpa baris agregat = belum");
 harap(
-  statusPeluncur(PM_KECIL, baris(PM_KECIL, { nPool72: 5, nMatang72: 4, nRug72: 0 }), O).status === "belum",
+  statusPeluncur(LP_KECIL, KODE, baris(LP_KECIL, { nPool72: 5, nMatang72: 4, nRug72: 0 }), null, O).status === "belum",
   "4 pool matang tanpa rug belum boleh disebut putih",
 );
 harap(
-  statusPeluncur(PM_KECIL, baris(PM_KECIL, { nPool72: 5, nMatang72: 0, nRug72: 0 }), O).status === "belum",
+  statusPeluncur(LP_KECIL, KODE, baris(LP_KECIL, { nPool72: 5, nMatang72: 0, nRug72: 0 }), null, O).status === "belum",
   "pool ada tapi belum matang = belum (penyebut rug kosong)",
 );
 // daftar hitam config: menang atas apa pun, termasuk data yang terlihat bersih atau tidak ada sama sekali
-harap(statusPeluncur(PM_AUDIT, null, O).status === "hitam", "pm di daftar hitam config = HITAM walau tanpa data (kasus NALA)");
+harap(statusPeluncur(LP_RUG, KODE, null, null, O_HITAM).status === "hitam", "pemilik LP di daftar hitam = HITAM walau tanpa data");
 harap(
-  statusPeluncur(PM_AUDIT, baris(PM_AUDIT, { nPool72: 30, nMatang72: 30, nRug72: 0 }), O).status === "hitam",
-  "pm di daftar hitam config tetap HITAM walau rug-rate 0 %",
+  statusPeluncur(LP_RUG, KODE, baris(LP_RUG, { nPool72: 30, nMatang72: 30, nRug72: 0 }), null, O_HITAM).status === "hitam",
+  "pemilik LP di daftar hitam tetap HITAM walau rug-rate 0 %",
 );
-harap(statusPeluncur(PM_AUDIT.toUpperCase(), null, O).status === "hitam", "daftar hitam tidak peduli besar/kecil huruf");
-harap(statusPeluncur(null, null, O).status === "belum", "pool tanpa pm_liq = belum");
+harap(statusPeluncur(LP_RUG.toUpperCase(), KODE, null, null, O_HITAM).status === "hitam", "daftar hitam tidak peduli besar/kecil huruf");
+harap(
+  statusPeluncur(LP_JUJUR, KODE_BUSUK, null, null, O_HITAM).status === "hitam",
+  "daftar hitam bentuk '*|kodeHash' menolak template siapa pun pemiliknya",
+);
+harap(statusPeluncur(LP_JUJUR, KODE, null, null, O_HITAM).status === "belum", "pemilik & template bersih tidak tersentuh daftar hitam");
+harap(
+  statusPeluncur(LP_RUG, KODE, null, null, { ...O, hitam: [`${LP_RUG}|${KODE}`] }).status === "hitam",
+  "daftar hitam bentuk kunci penuh 'induk|kodeHash'",
+);
+harap(statusPeluncur(null, null, null, null, O).status === "belum", "pool tanpa atribusi = belum, BUKAN hitam");
 
 // ===========================================================================================================
 console.log("\n== 2. barisPeluncur (baris wajib di kartu) ==");
 // ===========================================================================================================
-const bAbu = barisPeluncur(statusPeluncur(PM_RUG, baris(PM_RUG, { nPool72: 20, nMatang72: 20, nRug72: 6, medDetikRug: 90 }), O));
-harap(bAbu.startsWith("Peluncur: ⚠ abu") && /20 pool 72 j/.test(bAbu) && /rug 30 %/.test(bAbu), "baris abu memuat n pool & rug %", bAbu);
-const bPutih = barisPeluncur(statusPeluncur(PM_JUJUR, baris(PM_JUJUR, { nPool72: 25, nMatang72: 22, nRug72: 2 }), O));
-harap(bPutih.startsWith("Peluncur: ✅ putih"), "baris putih", bPutih);
-harap(barisPeluncur(statusPeluncur(PM_JUJUR, null, O)) === "Peluncur: ❔ belum diketahui", "baris belum diketahui");
-harap(barisPeluncur(statusPeluncur(PM_AUDIT, null, O)).startsWith("Peluncur: ⛔ HITAM"), "baris hitam (hanya untuk log/penyebut)");
+const bAbu = barisPeluncur(statusPeluncur(LP_RUG, KODE, baris(LP_RUG, { nPool72: 20, nMatang72: 20, nRug72: 6, medDetikRug: 90 }), null, O));
+harap(/⚠ abu/.test(bAbu) && /20 pool 72 j/.test(bAbu) && /rug 30 %/.test(bAbu), "baris abu memuat n pool & rug %", bAbu);
+const bPutih = barisPeluncur(statusPeluncur(LP_JUJUR, KODE, baris(LP_JUJUR, { nPool72: 25, nMatang72: 22, nRug72: 2 }), null, O));
+harap(/✅ putih/.test(bPutih), "baris putih", bPutih);
+const bBelum = barisPeluncur(statusPeluncur(LP_JUJUR, KODE, null, null, O));
+harap(bBelum.includes("❔ belum diketahui"), "baris belum diketahui", bBelum);
+const bHitam = barisPeluncur(statusPeluncur(LP_RUG, KODE, null, null, O_HITAM));
+harap(bHitam.includes("⛔ HITAM"), "baris hitam", bHitam);
+// PERINTAH PEMILIK: kartu Arc WAJIB menampilkan kunci peluncur yang benar (pemilik LP), bukan position manager.
+for (const [nama, teks] of [["abu", bAbu], ["putih", bPutih], ["hitam", bHitam], ["belum", bBelum]] as const) {
+  harap(teks.includes(LP_RUG.slice(0, 8)) || teks.includes(LP_JUJUR.slice(0, 8)), `baris ${nama} memuat pemilik LP`, teks);
+  harap(!teks.includes(POSM.slice(0, 8)), `baris ${nama} TIDAK memuat position manager`, teks);
+}
 
 // ===========================================================================================================
 console.log("\n== 3. riwayat likuiditas mentah → agregat → status ==");
 // ===========================================================================================================
 const oAgg: OpsiPeluncur = { kini: KINI, rugJendelaMenit: 60, rugTarikPct: 80, bertahanJam: 6, bertahanVolUsd: 1000 };
 /** Pool gaya launchpad NALA: setor $7.000, lalu tarik semuanya `detik` detik kemudian. */
-const poolRug = (id: string, pm: string, lahirMenitLalu: number, detik: number): PoolPeluncur => ({
-  id, pm, kodeHash: "0xkode", volUsd: 500,
+const poolRug = (id: string, induk: string | null, lahirMenitLalu: number, detik: number, kodeHash = KODE): PoolPeluncur => ({
+  id, induk, kodeHash, volUsd: 500,
   liq: [
     { pada: KINI - lahirMenitLalu * MENIT, usdcDelta: 7000, usdcTarik: 0 },
     { pada: KINI - lahirMenitLalu * MENIT + detik * 1000, usdcDelta: -7000, usdcTarik: 7000 },
   ],
 });
-const poolBertahan = (id: string, pm: string, lahirMenitLalu: number): PoolPeluncur => ({
-  id, pm, kodeHash: "0xkode", volUsd: 50_000,
+const poolBertahan = (id: string, induk: string | null, lahirMenitLalu: number, kodeHash = KODE): PoolPeluncur => ({
+  id, induk, kodeHash, volUsd: 50_000,
   liq: [{ pada: KINI - lahirMenitLalu * MENIT, usdcDelta: 7000, usdcTarik: 0 }],
 });
 const pools: PoolPeluncur[] = [];
-for (let i = 0; i < 12; i++) pools.push(poolRug(`rug${i}`, PM_RUG, 120 + i, 70));
-for (let i = 0; i < 12; i++) pools.push(poolBertahan(`jujur${i}`, PM_JUJUR, 600 + i));
+for (let i = 0; i < 12; i++) pools.push(poolRug(`rug${i}`, LP_RUG, 120 + i, 70));
+for (let i = 0; i < 12; i++) pools.push(poolBertahan(`jujur${i}`, LP_JUJUR, 600 + i));
 // pool yang BELUM matang (umur 10 menit) tidak boleh masuk penyebut
-pools.push(poolBertahan("muda", PM_JUJUR, 10));
+pools.push(poolBertahan("muda", LP_JUJUR, 10));
 
 const agg = agregatPeluncur(pools, oAgg);
-const gRug = agg.find((b) => b.pm === PM_RUG)!;
-const gJujur = agg.find((b) => b.pm === PM_JUJUR)!;
+const gRug = agg.find((b) => b.jenis === "peluncur" && b.induk === LP_RUG)!;
+const gJujur = agg.find((b) => b.jenis === "peluncur" && b.induk === LP_JUJUR)!;
 harap(gRug.nMatang72 === 12 && gRug.nRug72 === 12, "peluncur rug: 12/12 pool matang rug", JSON.stringify(gRug));
 harap(gRug.medDetikRug === 70, "median detik ke rug = 70 dtk", String(gRug.medDetikRug));
-harap(statusPeluncur(PM_RUG, gRug, O).status === "hitam", "agregat peluncur rug → HITAM");
+harap(statusPeluncur(LP_RUG, KODE, gRug, null, O).status === "hitam", "agregat peluncur rug → HITAM");
 harap(
   gJujur.nPool72 === 13 && gJujur.nMatang72 === 12 && gJujur.nRug72 === 0,
   "peluncur jujur: 13 pool, hanya 12 masuk penyebut (pool umur 10 mnt belum matang), 0 rug",
   JSON.stringify(gJujur),
 );
-harap(statusPeluncur(PM_JUJUR, gJujur, O).status === "putih", "agregat peluncur jujur → putih");
+harap(statusPeluncur(LP_JUJUR, KODE, gJujur, null, O).status === "putih", "agregat peluncur jujur → putih");
+
+// Satu pool menyumbang ke DUA baris: kunci peluncur dan kunci template.
+const gTemplate = agg.find((b) => b.jenis === "template" && b.kodeHash === KODE)!;
+harap(gTemplate !== undefined && gTemplate.nPool72 === 25, "baris template menggabungkan pool SEMUA pemilik LP", String(gTemplate?.nPool72));
+harap(gTemplate.nRug72 === 12 && gTemplate.nMatang72 === 24, "template: 12 rug dari 24 pool matang (50 %)", JSON.stringify(gTemplate));
+// Pool tanpa atribusi tetap masuk statistik template, tetapi tidak membuat kunci peluncur palsu.
+const aggTanpaInduk = agregatPeluncur([poolRug("x1", null, 200, 60), poolRug("x2", null, 201, 60)], oAgg);
+harap(aggTanpaInduk.length > 0 && aggTanpaInduk.every((b) => b.jenis === "template"), "pool tanpa atribusi hanya menghasilkan baris template");
+// Pool yang induknya position manager juga TIDAK boleh membuat kunci peluncur.
+const aggInfra = agregatPeluncur([poolRug("y1", POSM, 200, 60)], oAgg);
+harap(aggInfra.length > 0 && aggInfra.every((b) => b.jenis === "template"), "pool ber-induk infrastruktur tidak menghasilkan baris peluncur");
 
 // ===========================================================================================================
-console.log("\n== 4. kelas wallet: pembeli skrip peluncur hitam BUKAN A/B ==");
+console.log("\n== 4. template bytecode = LABEL RISIKO dengan penyebut sendiri ==");
+// ===========================================================================================================
+// Kasus nyata 24 jam: hampir setiap pemilik LP hanya punya 1–3 pool (60 pool acak → 50 pemilik), jadi lapis
+// peluncur hampir selalu "belum". Template-lah yang mengumpulkan penyebut besar — tetapi ia BUKAN identitas
+// (Astra §5: bytecode identik bisa datang dari factory publik), jadi ambangnya jauh lebih besar.
+const tplBusuk = barisTemplate(KODE_BUSUK, { nPool72: 60, nMatang72: 56, nRug72: 52 });
+const tplBersih = barisTemplate(KODE, { nPool72: 60, nMatang72: 56, nRug72: 1 });
+const lpBaru = baris(LP_KECIL, { nPool72: 1, nMatang72: 1, nRug72: 0 });
+harap(
+  statusPeluncur(LP_KECIL, KODE_BUSUK, lpBaru, tplBusuk, O).status === "hitam",
+  "pemilik LP baru + template rug 93 % atas 56 pool = HITAM (kasus sel audit 0xb37bb4c9…)",
+);
+harap(
+  statusPeluncur(LP_KECIL, KODE, lpBaru, tplBersih, O).status === "putih",
+  "pemilik LP baru + template rug 2 % atas 56 pool = putih (kasus template dominan 24 j 0x3684b7d8…)",
+);
+harap(
+  statusPeluncur(LP_KECIL, KODE_BUSUK, lpBaru, barisTemplate(KODE_BUSUK, { nPool72: 20, nMatang72: 20, nRug72: 19 }), O).status !== "hitam",
+  "template rug 95 % tetapi baru 20 pool matang (< templateMinPool 30) belum boleh memvonis hitam",
+);
+harap(
+  statusPeluncur(LP_JUJUR, KODE_BUSUK, baris(LP_JUJUR, { nPool72: 30, nMatang72: 25, nRug72: 0, kodeHash: KODE_BUSUK }), tplBusuk, O).status === "hitam",
+  "template rug 93 % tetap menolak walau pemilik LP-nya sendiri belum pernah rug (template hanya memperburuk)",
+);
+harap(
+  statusPeluncur(LP_RUG, KODE, baris(LP_RUG, { nPool72: 30, nMatang72: 30, nRug72: 25 }), tplBersih, O).status === "hitam",
+  "template bersih TIDAK memutihkan pemilik LP yang rug-nya sendiri 83 %",
+);
+harap(
+  statusPeluncur(null, KODE_BUSUK, null, tplBusuk, O).status === "hitam",
+  "pool tanpa atribusi pemilik pun tetap ditolak lewat template busuk",
+);
+harap(
+  statusPeluncur(null, KODE, null, tplBersih, O).status === "putih",
+  "pool tanpa atribusi dengan template bersih = putih, bukan ditolak",
+);
+
+// ===========================================================================================================
+console.log("\n== 5. kelas wallet: pembeli skrip peluncur hitam BUKAN A/B ==");
 // ===========================================================================================================
 // Kasus NALA: 0x00d78daf… "kelas B — pembeli awal runner". Dia memang membeli lebih dulu, tetapi di SETIAP pool
 // launchpad yang sama, karena dia bagian dari skrip peluncurnya.

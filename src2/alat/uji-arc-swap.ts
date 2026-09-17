@@ -153,7 +153,7 @@ console.log("\n== 7. agregat peluncur (sintetis) ==");
 const JAM = 3_600_000, KINI = 1_800_000_000_000;
 const OPSI_P: OpsiPeluncur = { kini: KINI, rugJendelaMenit: 60, rugTarikPct: 80, bertahanJam: 6, bertahanVolUsd: 1000 };
 const poolRug = (id: string, umurJam: number, setor: number, tarikUsd: number, detikTarik: number, vol = 0): PoolPeluncur => ({
-  id, pm: "0xpm1", kodeHash: "0xkode1", volUsd: vol,
+  id, induk: "0xlp1", kodeHash: "0xkode1", volUsd: vol,
   liq: [
     { pada: KINI - umurJam * JAM, usdcDelta: setor, usdcTarik: 0 },
     ...(tarikUsd > 0 ? [{ pada: KINI - umurJam * JAM + detikTarik * 1000, usdcDelta: -tarikUsd, usdcTarik: tarikUsd }] : []),
@@ -170,18 +170,20 @@ harap(statPool(poolRug("f", 3, 5000, 0, 0), OPSI_P)?.matang === true, "pool beru
 harap(statPool(poolRug("g", 8, 5000, 0, 0, 5000), OPSI_P)?.bertahan === true, "pool 8 jam, volume $5k, tanpa rug = BERTAHAN");
 harap(statPool(poolRug("h", 8, 5000, 0, 0, 100), OPSI_P)?.bertahan === false, "pool 8 jam tapi volume $100 = tidak dihitung bertahan");
 harap(statPool(poolRug("i", 8, 5000, 5000, 30, 9000), OPSI_P)?.bertahan === false, "pool yang sudah rug tidak pernah dihitung bertahan");
-harap(statPool({ id: "j", pm: "0xpm1", kodeHash: null, volUsd: 0, liq: [] }, OPSI_P) === null, "pool tanpa event likuiditas = null (bukan baris nol palsu)");
+harap(statPool({ id: "j", induk: "0xlp1", kodeHash: null, volUsd: 0, liq: [] }, OPSI_P) === null, "pool tanpa event likuiditas = null (bukan baris nol palsu)");
 
 // 3 pool peluncur rug (semuanya ditarik), 1 pool peluncur bersih yang bertahan, 1 pool peluncur rug masih muda
-const bersih = (id: string, umurJam: number, vol: number): PoolPeluncur => ({ id, pm: "0xpm2", kodeHash: "0xkode2", volUsd: vol, liq: [{ pada: KINI - umurJam * JAM, usdcDelta: 12_000, usdcTarik: 0 }] });
+const bersih = (id: string, umurJam: number, vol: number): PoolPeluncur => ({ id, induk: "0xlp2", kodeHash: "0xkode2", volUsd: vol, liq: [{ pada: KINI - umurJam * JAM, usdcDelta: 12_000, usdcTarik: 0 }] });
 const agg = agregatPeluncur([
   poolRug("r1", 2, 7000.53, 7000.53, 200), poolRug("r2", 5, 7000.53, 7000.53, 300),
   poolRug("r3", 30, 7000.53, 7000.53, 400), poolRug("r4", 0.1, 7000.53, 0, 0),
   bersih("s1", 9, 4000), bersih("s2", 40, 9000),
 ], OPSI_P);
-harap(agg.length === 2, "dua peluncur berbeda (pm+bytecode) jadi dua baris", String(agg.length));
-const p1 = agg.find((x) => x.pm === "0xpm1")!, p2 = agg.find((x) => x.pm === "0xpm2")!;
-harap(p1.kunci === "0xpm1|0xkode1", "kunci = position manager + hash bytecode", p1.kunci);
+// Tiap pool kini menghasilkan DUA baris: kunci peluncur (pemilik LP + bytecode) dan kunci template (bytecode).
+harap(agg.filter((x) => x.jenis === "peluncur").length === 2, "dua peluncur berbeda (pemilik LP + bytecode) jadi dua baris", String(agg.length));
+harap(agg.filter((x) => x.jenis === "template").length === 2, "dua template bytecode jadi dua baris terpisah");
+const p1 = agg.find((x) => x.jenis === "peluncur" && x.induk === "0xlp1")!, p2 = agg.find((x) => x.jenis === "peluncur" && x.induk === "0xlp2")!;
+harap(p1.kunci === "0xlp1|0xkode1", "kunci = PEMILIK LP + hash bytecode (BUKAN position manager)", p1.kunci);
 harap(p1.nPool24 === 3 && p1.nPool72 === 4, "pool 24 j / 72 j dihitung terpisah", `${p1.nPool24}/${p1.nPool72}`);
 harap(p1.nMatang24 === 2 && p1.nRug24 === 2, "pool 6 menit tidak masuk penyebut rug 24 j", `${p1.nRug24}/${p1.nMatang24}`);
 harap(rugRate24(p1) === 1, "rug-rate 24 j peluncur rug = 100 %", String(rugRate24(p1)));
@@ -190,10 +192,10 @@ harap(p1.medDetikRug === 300, "median detik ke rug = 300", String(p1.medDetikRug
 harap(p1.medUsdcSetor !== null && dekat(p1.medUsdcSetor, 7000.53), "median setoran = $7000,53 (tanda tangan template)", String(p1.medUsdcSetor));
 harap(p1.nBertahan === 0, "peluncur rug tidak punya pool yang bertahan");
 harap(rugRate24(p2) === 0 && p2.nBertahan === 2, "peluncur bersih: rug 0 %, 2 pool bertahan > 6 j", `${rugRate24(p2)} / ${p2.nBertahan}`);
-harap(agg[0]?.pm === "0xpm1", "urutan: peluncur paling sibuk 24 j di atas");
+harap(agg.filter((x) => x.jenis === "peluncur")[0]?.induk === "0xlp1", "urutan: peluncur paling sibuk 24 j di atas");
 harap(rugRate24({ ...p2, nMatang24: 0, nRug24: 0 }) === null, "tanpa pool matang, rug-rate = null (bukan 0 %)");
 harap(median([]) === null && median([3, 1, 2]) === 2 && median([4, 1, 2, 3]) === 2.5, "median: kosong/ganjil/genap");
-harap(agregatPeluncur([{ id: "x", pm: "0xpm3", kodeHash: null, volUsd: 0, liq: [{ pada: KINI - JAM, usdcDelta: 500, usdcTarik: 0 }] }], OPSI_P)[0]?.kodeHash === "?",
+harap(agregatPeluncur([{ id: "x", induk: "0xlp3", kodeHash: null, volUsd: 0, liq: [{ pada: KINI - JAM, usdcDelta: 500, usdcTarik: 0 }] }], OPSI_P)[0]?.kodeHash === "?",
   "bytecode belum diambil → kunci memakai '?', peluncur tetap terlihat");
 
 // ===========================================================================================================

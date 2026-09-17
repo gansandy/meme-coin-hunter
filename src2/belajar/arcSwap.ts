@@ -256,7 +256,11 @@ function catatLiq(logs: LogRpc[], waktuBlok: (b: number) => number): { n: number
   const sebelum = db.prepare(
     `SELECT liq_kumulatif l, usdc_nyata u, kedalaman_usd k FROM arc_pool_liq WHERE pool_id = ? ORDER BY blok DESC, log_index DESC LIMIT 1`,
   );
-  const setPm = db.prepare(`UPDATE arc_pool SET pm_liq = ? WHERE id = ? AND (pm_liq IS NULL OR pm_liq = '')`);
+  // pm_liq = `sender` log = PositionManager v4 untuk ±97 % pool: DIAGNOSTIK SAJA, tidak pernah lagi jadi kunci
+  // peluncur (docs/riset/atribusi-peluncur-arc.md). Identitas pelaku diambil dari tx.from lewat isiLpOwner().
+  const setPm = db.prepare(
+    `UPDATE arc_pool SET pm_liq = ?, lp_tx = COALESCE(lp_tx, ?) WHERE id = ? AND (pm_liq IS NULL OR pm_liq = '')`,
+  );
   const pool = new Set<string>();
   let n = 0, nTarik = 0;
   const tulis = db.transaction((rows: LogRpc[]) => {
@@ -274,7 +278,7 @@ function catatLiq(logs: LogRpc[], waktuBlok: (b: number) => number): { n: number
       ins.run(id, Number(l.blockNumber), Number(l.logIndex), l.transactionHash, waktuBlok(Number(l.blockNumber)),
         tb, ta, delta.toString(), lKum.toString(), uKum, kKum, uKum >= 0.02 * Math.abs(kKum) ? 0 : 1, pengirim,
         isi.usdc, tarik, tarik ? Math.abs(isi.usdc) : 0);
-      if (pengirim) setPm.run(pengirim, id);
+      if (pengirim) setPm.run(pengirim, l.transactionHash, id);
       pool.add(id);
       n++;
       if (tarik) nTarik++;
@@ -309,6 +313,85 @@ export async function isiKodeHash(maks: number): Promise<number> {
     } catch (err) {
       logger.warn({ err: String(err), token }, "arc-swap: eth_getCode gagal");
       break; // RPC sedang bermasalah — jangan habiskan sisa jatah tick ini
+    }
+  }
+  return n;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// ATRIBUSI PELUNCUR (17 Sep 2026, docs/riset/atribusi-peluncur-arc.md)
+// ---------------------------------------------------------------------------------------------------------
+/**
+ * PEMILIK LP = `tx.from` transaksi ModifyLiquidity pertama pool. SATU panggilan RPC per pool, sekali seumur
+ * hidup (di-cache di arc_pool.atribusi_pada).
+ *
+ * Kenapa bukan `sender` di log: di Uniswap v4 `sender` adalah msg.sender ke PoolManager, jadi untuk semua orang
+ * yang memakai antarmuka normal nilainya PositionManager 0x6049c9a0… (97,3 % pool Arc 24 jam). Itu infrastruktur
+ * bersama, bukan pelaku. tx.from memisahkan 60 pool acak menjadi 50 pemilik berbeda.
+ */
+export async function isiLpOwner(maks: number): Promise<number> {
+  if (maks <= 0) return 0;
+  const db = getDb();
+  const kandidat = db.prepare(
+    `SELECT id, lp_tx FROM arc_pool
+      WHERE lp_tx IS NOT NULL AND atribusi_pada IS NULL
+      ORDER BY COALESCE(pada_lahir, 0) DESC LIMIT ?`,
+  ).all(maks) as Array<{ id: string; lp_tx: string }>;
+  const simpan = db.prepare(`UPDATE arc_pool SET lp_owner = ?, atribusi_pada = ? WHERE id = ?`);
+  let n = 0;
+  for (const { id, lp_tx } of kandidat) {
+    try {
+      const tx = await rpcArc<{ from?: string } | null>("eth_getTransactionByHash", [lp_tx]);
+      const dari = (tx?.from ?? "").toLowerCase();
+      // Tandai atribusi_pada walau `from` kosong supaya tx yang hilang tidak dicoba terus tiap tick.
+      simpan.run(dari.length === 42 ? dari : null, Date.now(), id);
+      n++;
+    } catch (err) {
+      logger.warn({ err: String(err), pool: id }, "arc-swap: eth_getTransactionByHash (lp_owner) gagal");
+      break; // RPC sedang bermasalah — jangan habiskan sisa jatah tick ini
+    }
+  }
+  return n;
+}
+
+/**
+ * PENDANA = pengirim dana native pertama ke pemilik LP, dicari dengan membagi dua rentang blok atas
+ * `eth_getBalance` (±18 panggilan + 1 `eth_getBlockByNumber` per dompet).
+ *
+ * BAKU MATI (`maksPendanaPerTick = 0`). Alasannya diukur, bukan diasumsikan: 11 dompet peluncur segar
+ * menghasilkan 28 pendana BERBEDA, dan 4 pendana yang muncul dua kali semuanya hot wallet (nonce 1.277–1.512).
+ * Jadi pendana TIDAK mengelompokkan peluncur Arc dan tidak layak ±19 permintaan RPC per pool. Kolomnya tetap
+ * ada, dan job ini bisa dinyalakan bila suatu saat ada dugaan dompet induk yang nyata.
+ */
+export async function isiPendana(maks: number, jendelaBlok = 172_800): Promise<number> {
+  if (maks <= 0) return 0;
+  const db = getDb();
+  const kandidat = db.prepare(
+    `SELECT id, lp_owner, blok_lahir FROM arc_pool
+      WHERE lp_owner IS NOT NULL AND lp_owner <> '' AND pendana_pada IS NULL AND blok_lahir IS NOT NULL
+      ORDER BY COALESCE(pada_lahir, 0) DESC LIMIT ?`,
+  ).all(maks) as Array<{ id: string; lp_owner: string; blok_lahir: number }>;
+  const simpan = db.prepare(`UPDATE arc_pool SET pendana = ?, pendana_pada = ? WHERE id = ?`);
+  const saldo = async (a: string, b: number): Promise<bigint> =>
+    BigInt(await rpcArc<string>("eth_getBalance", [a, "0x" + b.toString(16)]));
+  let n = 0;
+  for (const k of kandidat) {
+    try {
+      let lo = Math.max(1, k.blok_lahir - jendelaBlok), hi = k.blok_lahir;
+      // Sudah bersaldo sebelum jendela → bukan dompet segar, tidak ada "pendana peluncuran" yang bisa ditunjuk.
+      if ((await saldo(k.lp_owner, lo)) > 0n) { simpan.run(null, Date.now(), k.id); n++; continue; }
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if ((await saldo(k.lp_owner, m)) > 0n) hi = m; else lo = m; }
+      const blk = await rpcArc<{ transactions?: Array<{ from: string; to: string | null; value: string }> }>(
+        "eth_getBlockByNumber", ["0x" + hi.toString(16), true],
+      );
+      const masuk = (blk?.transactions ?? []).filter((t) => (t.to ?? "").toLowerCase() === k.lp_owner && BigInt(t.value ?? "0x0") > 0n);
+      // Beberapa pengirim di blok yang sama → ambil yang nilainya terbesar (setoran modal peluncuran).
+      const utama = masuk.sort((a, b) => (BigInt(b.value) > BigInt(a.value) ? 1 : -1))[0];
+      simpan.run(utama ? utama.from.toLowerCase() : null, Date.now(), k.id);
+      n++;
+    } catch (err) {
+      logger.warn({ err: String(err), pool: k.id }, "arc-swap: penelusuran pendana gagal");
+      break;
     }
   }
   return n;
@@ -369,6 +452,8 @@ export async function arcSwapTick(): Promise<void> {
     const sw = catatSwap(await getLogs(T_SWAP_V4, dari, top), waktuBlok);
     kvSet(KV_KURSOR, String(top));
     const nKode = await isiKodeHash(c.maksKodePerTick);
+    const nLp = await isiLpOwner(c.maksLpOwnerPerTick);
+    const nPendana = await isiPendana(c.maksPendanaPerTick);
 
     // Varian paper AS — impor dinamis supaya tidak ada lingkaran impor dan supaya kolektor tetap jalan
     // meski modul varian dimatikan/rusak (data 72 jam lebih penting daripada varian bayangan).
@@ -392,7 +477,7 @@ export async function arcSwapTick(): Promise<void> {
     const detik = (Date.now() - t0) / 1000;
     kvSet("arc_swap_beban", JSON.stringify({ pada: Date.now(), req: nReqTick, detik, perDetik: nReqTick / Math.max(detik, 1) }));
     logger.info(
-      `arc-swap: blok ${dari}-${top}, init ${nInit}, liq ${liq.n}/${liq.nTarik} tarik (${liq.pool.size} pool), swap ${sw.n} (${sw.pool.size} pool), kode ${nKode}` +
+      `arc-swap: blok ${dari}-${top}, init ${nInit}, liq ${liq.n}/${liq.nTarik} tarik (${liq.pool.size} pool), swap ${sw.n} (${sw.pool.size} pool), kode ${nKode}, lpOwner ${nLp}${nPendana ? `, pendana ${nPendana}` : ""}` +
       `${asTeks ? ", " + asTeks : ""}, ${nReqTick} req / ${detik.toFixed(1)} dtk`,
     );
   } catch (err) {
