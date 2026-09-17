@@ -1,0 +1,2305 @@
+{
+  "meta": {
+    "db": "C:/Users/Sandy/AppData/Local/Temp/claude/C--Users-Sandy-Meme-Coin-Hunter/72395f4d-7953-4914-b55e-b765b288bfcf/scratchpad/bt-data.db",
+    "dibuat": "2026-09-17T15:31:14.537Z",
+    "nTokenSemesta5m": 453,
+    "nTokenSemesta15m": 407,
+    "nBarLayak5m": 159167,
+    "nBarLayak15m": 52385,
+    "syarat": {
+      "likuiditasMin": 50000,
+      "umurMinJam": 6,
+      "stoch": "%K(14) slow SMA3, %D = SMA3(%K)",
+      "seedAcak": 200
+    },
+    "peringatan": "tertinggi/terendah bar berasal dari snapshot ±60 dtk (undersampled) — ekstrem intrabar bisa terlewat"
+  },
+  "argus": {
+    "pool": "0x6a3bacaa6493734c1ac221ebf42cf530a96c1e02",
+    "simbol": "ARGUS",
+    "nama": "Argus",
+    "nBar5m": 262,
+    "nBar15m": 89,
+    "barTerakhir": "2026-09-17T15:25:00.000Z",
+    "hargaTerakhir": 0.014912573705524821,
+    "stoch5m": {
+      "k": 2.070714767676282,
+      "d": 3.7149280988474747
+    },
+    "stoch15m": {
+      "k": 5.489785757946268,
+      "d": 6.758850772823739
+    },
+    "cukupData15m": true
+  },
+  "hasil": [
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 1,
+      "m": {
+        "n": 158417,
+        "med": -0.4663557628247883,
+        "up10": 12.29666008067316,
+        "up20": 5.771476546077757,
+        "down20": 4.828395942354671,
+        "sentuh10": 20.93525316096126
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 3,
+      "m": {
+        "n": 146102,
+        "med": -1.4693784495037,
+        "up10": 17.902561224350112,
+        "up20": 10.09021094851542,
+        "down20": 11.677458214124378,
+        "sentuh10": 36.05563236642893
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 6,
+      "m": {
+        "n": 131430,
+        "med": -2.7255242480242083,
+        "up10": 20.45727763828654,
+        "up20": 12.525298638058281,
+        "down20": 17.72045956022217,
+        "sentuh10": 46.41329985543636
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 20",
+      "horizonJam": 1,
+      "m": {
+        "n": 52848,
+        "med": -0.2715976801305586,
+        "up10": 12.405389040266424,
+        "up20": 5.890478353012413,
+        "down20": 3.4476233726914924,
+        "sentuh10": 19.70178625491977
+      },
+      "acak": {
+        "medRerata": -0.46987077057204774,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 20",
+      "horizonJam": 3,
+      "m": {
+        "n": 48878,
+        "med": -0.8121309099135499,
+        "up10": 19.207005196611973,
+        "up20": 10.614182249682884,
+        "down20": 9.605548508531445,
+        "sentuh10": 35.26535455624207
+      },
+      "acak": {
+        "medRerata": -1.4693718546012378,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 20",
+      "horizonJam": 6,
+      "m": {
+        "n": 43694,
+        "med": -2.105401356399228,
+        "up10": 21.378221266077723,
+        "up20": 12.69968416716254,
+        "down20": 15.02952350437131,
+        "sentuh10": 46.17109900672861
+      },
+      "acak": {
+        "medRerata": -2.7201194988950954,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 1,
+      "m": {
+        "n": 7509,
+        "med": -0.20639834881321928,
+        "up10": 14.18298042349181,
+        "up20": 6.671993607670795,
+        "down20": 3.8886669330137167,
+        "sentuh10": 22.61286456252497
+      },
+      "acak": {
+        "medRerata": -0.47569586001332353,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 3,
+      "m": {
+        "n": 6956,
+        "med": -0.7932822666093076,
+        "up10": 20.98907418056354,
+        "up20": 11.78838412880966,
+        "down20": 10.020126509488211,
+        "sentuh10": 38.973548016101205
+      },
+      "acak": {
+        "medRerata": -1.4831861475170718,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 6,
+      "m": {
+        "n": 6274,
+        "med": -2.18472439923153,
+        "up10": 22.123047497609182,
+        "up20": 13.340771437679312,
+        "down20": 15.82722346190628,
+        "sentuh10": 49.234937838699395
+      },
+      "acak": {
+        "medRerata": -2.717064511782877,
+        "pLebihBaik": 0.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 10",
+      "horizonJam": 1,
+      "m": {
+        "n": 35894,
+        "med": -0.3172087641184429,
+        "up10": 11.141137794617485,
+        "up20": 5.056555413160974,
+        "down20": 3.098010809606062,
+        "sentuh10": 17.144926728701176
+      },
+      "acak": {
+        "medRerata": -0.470574500842223,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 10",
+      "horizonJam": 3,
+      "m": {
+        "n": 33228,
+        "med": -0.9070688888681067,
+        "up10": 18.072107860840255,
+        "up20": 9.735765017455158,
+        "down20": 8.808835921511978,
+        "sentuh10": 32.5177561093054
+      },
+      "acak": {
+        "medRerata": -1.4695558537525242,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 10",
+      "horizonJam": 6,
+      "m": {
+        "n": 29631,
+        "med": -2.2058823529411686,
+        "up10": 20.66754412608417,
+        "up20": 11.946947453680266,
+        "down20": 14.150720529175526,
+        "sentuh10": 43.511862576355846
+      },
+      "acak": {
+        "medRerata": -2.7155161225550715,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 1,
+      "m": {
+        "n": 4856,
+        "med": -0.23959443314282014,
+        "up10": 13.035420098846787,
+        "up20": 5.745469522240527,
+        "down20": 3.500823723228995,
+        "sentuh10": 20.037067545304776
+      },
+      "acak": {
+        "medRerata": -0.47858673565242993,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 3,
+      "m": {
+        "n": 4519,
+        "med": -0.8100810081008158,
+        "up10": 20.092940916131887,
+        "up20": 10.754591723832707,
+        "down20": 9.161318875857491,
+        "sentuh10": 36.46824518698827
+      },
+      "acak": {
+        "medRerata": -1.4793089012294933,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 6,
+      "m": {
+        "n": 4065,
+        "med": -2.1947270583061895,
+        "up10": 21.52521525215252,
+        "up20": 12.619926199261993,
+        "down20": 14.784747847478474,
+        "sentuh10": 47.08487084870849
+      },
+      "acak": {
+        "medRerata": -2.716476354669536,
+        "pLebihBaik": 1
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 1,
+      "m": {
+        "n": 463,
+        "med": 0.07252683492893208,
+        "up10": 15.766738660907128,
+        "up20": 9.503239740820735,
+        "down20": 2.375809935205184,
+        "sentuh10": 22.67818574514039
+      },
+      "acak": {
+        "medRerata": -0.4949632088212501,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 3,
+      "m": {
+        "n": 404,
+        "med": -1.0375179024391723,
+        "up10": 16.831683168316832,
+        "up20": 8.910891089108912,
+        "down20": 8.910891089108912,
+        "sentuh10": 33.91089108910891
+      },
+      "acak": {
+        "medRerata": -1.498951933294563,
+        "pLebihBaik": 20.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 6,
+      "m": {
+        "n": 381,
+        "med": -2.8714107365792607,
+        "up10": 20.20997375328084,
+        "up20": 7.086614173228346,
+        "down20": 23.88451443569554,
+        "sentuh10": 45.93175853018373
+      },
+      "acak": {
+        "medRerata": -2.8038409785486405,
+        "pLebihBaik": 52
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 1,
+      "m": {
+        "n": 91,
+        "med": 0.06962172197724215,
+        "up10": 14.285714285714286,
+        "up20": 10.989010989010989,
+        "down20": 0,
+        "sentuh10": 21.978021978021978
+      },
+      "acak": {
+        "medRerata": -0.6811343481552258,
+        "pLebihBaik": 6.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 3,
+      "m": {
+        "n": 81,
+        "med": -1.342098055327312,
+        "up10": 18.51851851851852,
+        "up20": 8.641975308641975,
+        "down20": 9.876543209876543,
+        "sentuh10": 37.03703703703704
+      },
+      "acak": {
+        "medRerata": -1.8950133126748099,
+        "pLebihBaik": 41
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 6,
+      "m": {
+        "n": 73,
+        "med": -2.770780856423183,
+        "up10": 19.17808219178082,
+        "up20": 5.47945205479452,
+        "down20": 23.28767123287671,
+        "sentuh10": 45.205479452054796
+      },
+      "acak": {
+        "medRerata": -3.192788860292785,
+        "pLebihBaik": 43.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 1,
+      "m": {
+        "n": 15224,
+        "med": -0.33566433566434295,
+        "up10": 15.173410404624278,
+        "up20": 6.706516027325276,
+        "down20": 3.803205465055176,
+        "sentuh10": 23.94245927482922
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 3,
+      "m": {
+        "n": 14060,
+        "med": -0.9326567000411456,
+        "up10": 23.997155049786628,
+        "up20": 13.285917496443812,
+        "down20": 9.751066856330015,
+        "sentuh10": 44.928876244665716
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 6,
+      "m": {
+        "n": 12518,
+        "med": -1.8864958156041556,
+        "up10": 27.496405176545775,
+        "up20": 17.063428662725673,
+        "down20": 17.079405655855567,
+        "sentuh10": 58.17223198594024
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20",
+      "horizonJam": 1,
+      "m": {
+        "n": 5713,
+        "med": 0.04817535830423658,
+        "up10": 16.086119376859795,
+        "up20": 6.4239453877122354,
+        "down20": 3.5708034307719236,
+        "sentuh10": 24.64554524768073
+      },
+      "acak": {
+        "medRerata": -0.3216449791714773,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20",
+      "horizonJam": 3,
+      "m": {
+        "n": 5201,
+        "med": -0.15681003584230302,
+        "up10": 25.841184387617766,
+        "up20": 14.420303787733129,
+        "down20": 8.767544702941741,
+        "sentuh10": 45.779657758123435
+      },
+      "acak": {
+        "medRerata": -0.9210906668630902,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20",
+      "horizonJam": 6,
+      "m": {
+        "n": 4533,
+        "med": -1.2519561815336422,
+        "up10": 28.325612177365983,
+        "up20": 17.251268475623206,
+        "down20": 14.648135892345026,
+        "sentuh10": 58.50430178689609
+      },
+      "acak": {
+        "medRerata": -1.9003137423255745,
+        "pLebihBaik": 2
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 1,
+      "m": {
+        "n": 840,
+        "med": 0.3709206978151913,
+        "up10": 16.904761904761905,
+        "up20": 6.309523809523809,
+        "down20": 5.238095238095238,
+        "sentuh10": 25.833333333333332
+      },
+      "acak": {
+        "medRerata": -0.3089373542746498,
+        "pLebihBaik": 0.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 3,
+      "m": {
+        "n": 777,
+        "med": -0.23178807947020763,
+        "up10": 28.571428571428573,
+        "up20": 16.602316602316602,
+        "down20": 10.296010296010296,
+        "sentuh10": 49.80694980694981
+      },
+      "acak": {
+        "medRerata": -0.8877462443227782,
+        "pLebihBaik": 9.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 6,
+      "m": {
+        "n": 683,
+        "med": -1.0829436377061241,
+        "up10": 29.86822840409956,
+        "up20": 18.740849194729137,
+        "down20": 14.93411420204978,
+        "sentuh10": 62.225475841874086
+      },
+      "acak": {
+        "medRerata": -1.8368669470612742,
+        "pLebihBaik": 19
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 10",
+      "horizonJam": 1,
+      "m": {
+        "n": 3761,
+        "med": 0,
+        "up10": 14.756713639989364,
+        "up20": 5.237968625365594,
+        "down20": 3.5628822121776125,
+        "sentuh10": 21.829300717894178
+      },
+      "acak": {
+        "medRerata": -0.3305622695848436,
+        "pLebihBaik": 0.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 10",
+      "horizonJam": 3,
+      "m": {
+        "n": 3394,
+        "med": -0.3943152676118111,
+        "up10": 23.541543901001766,
+        "up20": 12.964054213317619,
+        "down20": 8.485562757807896,
+        "sentuh10": 41.54390100176783
+      },
+      "acak": {
+        "medRerata": -0.9178614185373783,
+        "pLebihBaik": 1.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 10",
+      "horizonJam": 6,
+      "m": {
+        "n": 2938,
+        "med": -2.046718546683468,
+        "up10": 26.718856364874064,
+        "up20": 15.72498298162015,
+        "down20": 14.669843430905377,
+        "sentuh10": 54.62899931926481
+      },
+      "acak": {
+        "medRerata": -1.8758492250609615,
+        "pLebihBaik": 65.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 1,
+      "m": {
+        "n": 522,
+        "med": 0.3894009303811008,
+        "up10": 15.517241379310345,
+        "up20": 4.980842911877395,
+        "down20": 4.022988505747127,
+        "sentuh10": 23.18007662835249
+      },
+      "acak": {
+        "medRerata": -0.311391262971071,
+        "pLebihBaik": 1
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 3,
+      "m": {
+        "n": 480,
+        "med": -0.04339022273647797,
+        "up10": 26.666666666666668,
+        "up20": 15.416666666666666,
+        "down20": 9.375,
+        "sentuh10": 46.041666666666664
+      },
+      "acak": {
+        "medRerata": -0.8114761828090019,
+        "pLebihBaik": 12
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 6,
+      "m": {
+        "n": 422,
+        "med": -0.47135962628921946,
+        "up10": 29.14691943127962,
+        "up20": 18.95734597156398,
+        "down20": 13.270142180094787,
+        "sentuh10": 59.241706161137444
+      },
+      "acak": {
+        "medRerata": -1.8055927667511604,
+        "pLebihBaik": 14
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 1,
+      "m": {
+        "n": 59,
+        "med": 4.289000135299692,
+        "up10": 13.559322033898304,
+        "up20": 1.694915254237288,
+        "down20": 0,
+        "sentuh10": 20.338983050847457
+      },
+      "acak": {
+        "medRerata": -0.3244700436332748,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 3,
+      "m": {
+        "n": 49,
+        "med": 0.13177159590043175,
+        "up10": 24.489795918367346,
+        "up20": 12.244897959183673,
+        "down20": 2.0408163265306123,
+        "sentuh10": 40.816326530612244
+      },
+      "acak": {
+        "medRerata": -1.024640249334246,
+        "pLebihBaik": 30.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 6,
+      "m": {
+        "n": 49,
+        "med": 6.849315068493156,
+        "up10": 46.93877551020408,
+        "up20": 12.244897959183673,
+        "down20": 2.0408163265306123,
+        "sentuh10": 79.59183673469387
+      },
+      "acak": {
+        "medRerata": -1.949031686831622,
+        "pLebihBaik": 1.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 1,
+      "m": {
+        "n": 13,
+        "med": 5.095962938451359,
+        "up10": 7.6923076923076925,
+        "up20": 0,
+        "down20": 0,
+        "sentuh10": 7.6923076923076925
+      },
+      "acak": {
+        "medRerata": -0.8917379788769315,
+        "pLebihBaik": 0.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 3,
+      "m": {
+        "n": 11,
+        "med": -5.514350209609797,
+        "up10": 18.181818181818183,
+        "up20": 0,
+        "down20": 9.090909090909092,
+        "sentuh10": 36.36363636363637
+      },
+      "acak": {
+        "medRerata": -0.41379438541377306,
+        "pLebihBaik": 83
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 6,
+      "m": {
+        "n": 11,
+        "med": 5.162144275314362,
+        "up10": 27.272727272727273,
+        "up20": 0,
+        "down20": 9.090909090909092,
+        "sentuh10": 72.72727272727273
+      },
+      "acak": {
+        "medRerata": -1.4743468594533646,
+        "pLebihBaik": 15.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 1,
+      "m": {
+        "n": 58336,
+        "med": -0.5500516581314785,
+        "up10": 9.964687328579265,
+        "up20": 4.1638096544157985,
+        "down20": 2.8627262753702687,
+        "sentuh10": 16.761519473395502
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 3,
+      "m": {
+        "n": 54608,
+        "med": -1.4388489208632893,
+        "up10": 15.538016407852329,
+        "up20": 8.14715792557867,
+        "down20": 8.72765895106944,
+        "sentuh10": 31.184075593319662
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 6,
+      "m": {
+        "n": 50511,
+        "med": -2.4839472794863093,
+        "up10": 18.283146245372293,
+        "up20": 9.948328086951356,
+        "down20": 14.32163291164301,
+        "sentuh10": 42.016590445645505
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20",
+      "horizonJam": 1,
+      "m": {
+        "n": 17598,
+        "med": -0.339994092380802,
+        "up10": 9.620411410387543,
+        "up20": 4.159563586771224,
+        "down20": 1.4262984430048868,
+        "sentuh10": 14.314126605296057
+      },
+      "acak": {
+        "medRerata": -0.5480377644739862,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20",
+      "horizonJam": 3,
+      "m": {
+        "n": 16580,
+        "med": -0.76965388846576,
+        "up10": 17.44270205066345,
+        "up20": 9.05307599517491,
+        "down20": 6.357056694813028,
+        "sentuh10": 29.758745476477685
+      },
+      "acak": {
+        "medRerata": -1.440057131457079,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20",
+      "horizonJam": 6,
+      "m": {
+        "n": 15216,
+        "med": -1.8246822594306822,
+        "up10": 19.900105152471085,
+        "up20": 10.272082018927446,
+        "down20": 12.099106203995794,
+        "sentuh10": 41.85725552050473
+      },
+      "acak": {
+        "medRerata": -2.5003845827860367,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 1,
+      "m": {
+        "n": 2622,
+        "med": -0.19262341152773144,
+        "up10": 10.831426392067124,
+        "up20": 4.538520213577422,
+        "down20": 1.4111365369946605,
+        "sentuh10": 16.399694889397406
+      },
+      "acak": {
+        "medRerata": -0.5502058289728796,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 3,
+      "m": {
+        "n": 2468,
+        "med": -0.7407371552853537,
+        "up10": 18.354943273905995,
+        "up20": 9.481361426256077,
+        "down20": 6.40194489465154,
+        "sentuh10": 32.13128038897893
+      },
+      "acak": {
+        "medRerata": -1.4566850344901872,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 6,
+      "m": {
+        "n": 2278,
+        "med": -1.8112643008345974,
+        "up10": 19.798068481123792,
+        "up20": 10.184372256365233,
+        "down20": 11.545215100965759,
+        "sentuh10": 43.459174714661984
+      },
+      "acak": {
+        "medRerata": -2.526802950988448,
+        "pLebihBaik": 1
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 10",
+      "horizonJam": 1,
+      "m": {
+        "n": 11724,
+        "med": -0.3972194637537174,
+        "up10": 8.597748208802457,
+        "up20": 3.556806550665302,
+        "down20": 1.3135448652337087,
+        "sentuh10": 12.256908904810645
+      },
+      "acak": {
+        "medRerata": -0.5488610165523654,
+        "pLebihBaik": 1
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 10",
+      "horizonJam": 3,
+      "m": {
+        "n": 11083,
+        "med": -0.8730800323363042,
+        "up10": 16.953893350175946,
+        "up20": 8.788234232608499,
+        "down20": 5.810701073716503,
+        "sentuh10": 27.772263827483535
+      },
+      "acak": {
+        "medRerata": -1.4419582500130712,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 10",
+      "horizonJam": 6,
+      "m": {
+        "n": 10131,
+        "med": -1.9419237749546348,
+        "up10": 20.067120718586516,
+        "up20": 10.09771986970684,
+        "down20": 11.647418813542592,
+        "sentuh10": 40.24281907018064
+      },
+      "acak": {
+        "medRerata": -2.4945469659599873,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 1,
+      "m": {
+        "n": 1653,
+        "med": -0.20739027259856213,
+        "up10": 10.042347247428918,
+        "up20": 3.8112522686025407,
+        "down20": 1.2099213551119177,
+        "sentuh10": 13.914095583787054
+      },
+      "acak": {
+        "medRerata": -0.5594175233233046,
+        "pLebihBaik": 0.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 3,
+      "m": {
+        "n": 1566,
+        "med": -0.7041068303630493,
+        "up10": 18.071519795657725,
+        "up20": 9.067688378033205,
+        "down20": 5.108556832694764,
+        "sentuh10": 29.948914431673053
+      },
+      "acak": {
+        "medRerata": -1.4742708153891113,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 6,
+      "m": {
+        "n": 1437,
+        "med": -1.805816135084426,
+        "up10": 20.041753653444676,
+        "up20": 9.672929714683368,
+        "down20": 10.855949895615867,
+        "sentuh10": 42.379958246346554
+      },
+      "acak": {
+        "medRerata": -2.5278043638444756,
+        "pLebihBaik": 3.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 1,
+      "m": {
+        "n": 177,
+        "med": -1.2317167051578148,
+        "up10": 9.03954802259887,
+        "up20": 5.084745762711864,
+        "down20": 1.694915254237288,
+        "sentuh10": 14.124293785310735
+      },
+      "acak": {
+        "medRerata": -0.5380051118275945,
+        "pLebihBaik": 94
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 3,
+      "m": {
+        "n": 162,
+        "med": -2.603685077001944,
+        "up10": 7.407407407407407,
+        "up20": 5.555555555555555,
+        "down20": 8.024691358024691,
+        "sentuh10": 19.135802469135804
+      },
+      "acak": {
+        "medRerata": -1.4757785305486353,
+        "pLebihBaik": 90
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 6,
+      "m": {
+        "n": 159,
+        "med": -14.449031438551929,
+        "up10": 11.320754716981131,
+        "up20": 3.7735849056603774,
+        "down20": 35.22012578616352,
+        "sentuh10": 27.67295597484277
+      },
+      "acak": {
+        "medRerata": -2.422565228950167,
+        "pLebihBaik": 100
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 1,
+      "m": {
+        "n": 33,
+        "med": -1.0138375119879361,
+        "up10": 6.0606060606060606,
+        "up20": 3.0303030303030303,
+        "down20": 0,
+        "sentuh10": 12.121212121212121
+      },
+      "acak": {
+        "medRerata": -0.6889794577534423,
+        "pLebihBaik": 66.5
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 3,
+      "m": {
+        "n": 28,
+        "med": -3.564118995440402,
+        "up10": 7.142857142857143,
+        "up20": 3.5714285714285716,
+        "down20": 10.714285714285714,
+        "sentuh10": 21.428571428571427
+      },
+      "acak": {
+        "medRerata": -1.4890759956324389,
+        "pLebihBaik": 83
+      }
+    },
+    {
+      "tf": "5 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 6,
+      "m": {
+        "n": 27,
+        "med": -14.449031438551929,
+        "up10": 7.407407407407407,
+        "up20": 3.7037037037037037,
+        "down20": 25.925925925925927,
+        "sentuh10": 25.925925925925927
+      },
+      "acak": {
+        "medRerata": -2.418733035423283,
+        "pLebihBaik": 100
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 1,
+      "m": {
+        "n": 51429,
+        "med": -0.42424242424241587,
+        "up10": 12.189620642050205,
+        "up20": 5.642730755021486,
+        "down20": 4.3944078243792415,
+        "sentuh10": 20.218164848626262
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 3,
+      "m": {
+        "n": 47784,
+        "med": -1.3424425436937448,
+        "up10": 17.9809141135108,
+        "up20": 9.936380378369329,
+        "down20": 11.003683241252302,
+        "sentuh10": 35.61233885819521
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 6,
+      "m": {
+        "n": 42950,
+        "med": -2.5150765843677867,
+        "up10": 20.742724097788127,
+        "up20": 12.549476135040745,
+        "down20": 17.173457508731083,
+        "sentuh10": 46.39580908032596
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 20",
+      "horizonJam": 1,
+      "m": {
+        "n": 15965,
+        "med": -0.08039123735512632,
+        "up10": 13.103664265580958,
+        "up20": 6.301284058878798,
+        "down20": 3.2445975571562795,
+        "sentuh10": 19.862198559348574
+      },
+      "acak": {
+        "medRerata": -0.4236265967893017,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 20",
+      "horizonJam": 3,
+      "m": {
+        "n": 14876,
+        "med": -0.3564201491337182,
+        "up10": 20.509545576767948,
+        "up20": 11.340414089809089,
+        "down20": 8.207851573003495,
+        "sentuh10": 35.95724657165905
+      },
+      "acak": {
+        "medRerata": -1.337518233468332,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 20",
+      "horizonJam": 6,
+      "m": {
+        "n": 13281,
+        "med": -1.2464387464387494,
+        "up10": 23.14584745124614,
+        "up20": 13.605903169942023,
+        "down20": 13.342368797530307,
+        "sentuh10": 47.13500489420977
+      },
+      "acak": {
+        "medRerata": -2.5155086662988175,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 1,
+      "m": {
+        "n": 2572,
+        "med": -0.10687429771049639,
+        "up10": 12.908242612752721,
+        "up20": 6.415241057542768,
+        "down20": 3.6547433903576985,
+        "sentuh10": 20.10108864696734
+      },
+      "acak": {
+        "medRerata": -0.4305443409959544,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 3,
+      "m": {
+        "n": 2391,
+        "med": -0.48806941431670525,
+        "up10": 20.535340861564197,
+        "up20": 10.9577582601422,
+        "down20": 8.406524466750314,
+        "sentuh10": 36.9719782517775
+      },
+      "acak": {
+        "medRerata": -1.3395715422726144,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 6,
+      "m": {
+        "n": 2151,
+        "med": -1.285819250551068,
+        "up10": 22.733612273361228,
+        "up20": 13.621571362157136,
+        "down20": 14.08647140864714,
+        "sentuh10": 47.60576476057648
+      },
+      "acak": {
+        "medRerata": -2.5239014226204173,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 10",
+      "horizonJam": 1,
+      "m": {
+        "n": 9171,
+        "med": -0.08649022660438543,
+        "up10": 12.103369316323192,
+        "up20": 5.811798059099335,
+        "down20": 2.562425035437793,
+        "sentuh10": 17.838839821175444
+      },
+      "acak": {
+        "medRerata": -0.4247656494270434,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 10",
+      "horizonJam": 3,
+      "m": {
+        "n": 8514,
+        "med": -0.3991821039460386,
+        "up10": 19.673478975804557,
+        "up20": 10.394644115574348,
+        "down20": 7.235142118863049,
+        "sentuh10": 33.333333333333336
+      },
+      "acak": {
+        "medRerata": -1.3388498596118321,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 10",
+      "horizonJam": 6,
+      "m": {
+        "n": 7539,
+        "med": -1.397314963403662,
+        "up10": 22.138214617323253,
+        "up20": 12.42870407215811,
+        "down20": 12.388910996153337,
+        "sentuh10": 44.80700358137684
+      },
+      "acak": {
+        "medRerata": -2.520748996006139,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 1,
+      "m": {
+        "n": 1429,
+        "med": -0.1545705560114019,
+        "up10": 11.266620013995801,
+        "up20": 5.528341497550735,
+        "down20": 3.219034289713086,
+        "sentuh10": 17.14485654303709
+      },
+      "acak": {
+        "medRerata": -0.4308937807698694,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 3,
+      "m": {
+        "n": 1323,
+        "med": -0.5440034746728939,
+        "up10": 19.65230536659108,
+        "up20": 10.128495842781557,
+        "down20": 7.029478458049887,
+        "sentuh10": 33.938019652305364
+      },
+      "acak": {
+        "medRerata": -1.3457789642307814,
+        "pLebihBaik": 0.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 6,
+      "m": {
+        "n": 1187,
+        "med": -1.3793103448275779,
+        "up10": 21.48272957034541,
+        "up20": 12.131423757371525,
+        "down20": 13.732097725358045,
+        "sentuh10": 45.07160909856782
+      },
+      "acak": {
+        "medRerata": -2.575245922422961,
+        "pLebihBaik": 1.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 1,
+      "m": {
+        "n": 166,
+        "med": 0.04630942474147526,
+        "up10": 16.265060240963855,
+        "up20": 4.216867469879518,
+        "down20": 1.8072289156626506,
+        "sentuh10": 22.89156626506024
+      },
+      "acak": {
+        "medRerata": -0.5241395277941852,
+        "pLebihBaik": 4.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 3,
+      "m": {
+        "n": 156,
+        "med": -1.7656852281706492,
+        "up10": 13.461538461538462,
+        "up20": 3.2051282051282053,
+        "down20": 5.769230769230769,
+        "sentuh10": 38.46153846153846
+      },
+      "acak": {
+        "medRerata": -1.4303118781645912,
+        "pLebihBaik": 65.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 6,
+      "m": {
+        "n": 151,
+        "med": -0.9674582233948903,
+        "up10": 23.178807947019866,
+        "up20": 11.258278145695364,
+        "down20": 14.56953642384106,
+        "sentuh10": 51.65562913907285
+      },
+      "acak": {
+        "medRerata": -2.656702660135665,
+        "pLebihBaik": 13.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 1,
+      "m": {
+        "n": 18,
+        "med": 2.2472830905341024,
+        "up10": 27.77777777777778,
+        "up20": 5.555555555555555,
+        "down20": 5.555555555555555,
+        "sentuh10": 33.333333333333336
+      },
+      "acak": {
+        "medRerata": -0.5372337930895376,
+        "pLebihBaik": 3.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 3,
+      "m": {
+        "n": 16,
+        "med": -2.6541150819283876,
+        "up10": 6.25,
+        "up20": 0,
+        "down20": 6.25,
+        "sentuh10": 43.75
+      },
+      "acak": {
+        "medRerata": -1.6775642011570424,
+        "pLebihBaik": 70.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "semua",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 6,
+      "m": {
+        "n": 16,
+        "med": -2.72149011748396,
+        "up10": 18.75,
+        "up20": 12.5,
+        "down20": 6.25,
+        "sentuh10": 56.25
+      },
+      "acak": {
+        "medRerata": -2.648425480596851,
+        "pLebihBaik": 57.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 1,
+      "m": {
+        "n": 5105,
+        "med": -0.2587322121604174,
+        "up10": 15.592556317335944,
+        "up20": 6.503428011753183,
+        "down20": 3.721841332027424,
+        "sentuh10": 24.191968658178258
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 3,
+      "m": {
+        "n": 4719,
+        "med": -0.7336956521739157,
+        "up10": 24.221233312142402,
+        "up20": 13.371477007840644,
+        "down20": 9.239245602881967,
+        "sentuh10": 45.1578724305997
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 6,
+      "m": {
+        "n": 4198,
+        "med": -1.3826396242745453,
+        "up10": 27.96569795140543,
+        "up20": 17.127203430204858,
+        "down20": 16.936636493568365,
+        "sentuh10": 58.78989995235827
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20",
+      "horizonJam": 1,
+      "m": {
+        "n": 2126,
+        "med": 0.11954162274731006,
+        "up10": 17.544684854186265,
+        "up20": 7.666980244590781,
+        "down20": 3.2455315145813737,
+        "sentuh10": 26.152398871119473
+      },
+      "acak": {
+        "medRerata": -0.26246574023201524,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20",
+      "horizonJam": 3,
+      "m": {
+        "n": 1947,
+        "med": 0.34176349965822084,
+        "up10": 26.810477657935284,
+        "up20": 15.305598356445815,
+        "down20": 7.139188495120698,
+        "sentuh10": 47.40626605033385
+      },
+      "acak": {
+        "medRerata": -0.7958579127551189,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20",
+      "horizonJam": 6,
+      "m": {
+        "n": 1717,
+        "med": 0.5194218608852719,
+        "up10": 29.994175888177054,
+        "up20": 18.462434478741994,
+        "down20": 15.375655212580082,
+        "sentuh10": 60.454280722189864
+      },
+      "acak": {
+        "medRerata": -1.256503402172988,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 1,
+      "m": {
+        "n": 335,
+        "med": -0.01973943939991285,
+        "up10": 16.71641791044776,
+        "up20": 8.059701492537313,
+        "down20": 3.582089552238806,
+        "sentuh10": 25.074626865671643
+      },
+      "acak": {
+        "medRerata": -0.25569838526353267,
+        "pLebihBaik": 27.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 3,
+      "m": {
+        "n": 309,
+        "med": 0.32457952198288176,
+        "up10": 26.86084142394822,
+        "up20": 14.239482200647249,
+        "down20": 6.472491909385114,
+        "sentuh10": 46.601941747572816
+      },
+      "acak": {
+        "medRerata": -0.7685659814510037,
+        "pLebihBaik": 9.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 6,
+      "m": {
+        "n": 274,
+        "med": 0.9490197212887463,
+        "up10": 31.386861313868614,
+        "up20": 19.343065693430656,
+        "down20": 16.05839416058394,
+        "sentuh10": 62.77372262773723
+      },
+      "acak": {
+        "medRerata": -1.169806870224734,
+        "pLebihBaik": 5.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 10",
+      "horizonJam": 1,
+      "m": {
+        "n": 1131,
+        "med": 0.18225310399817563,
+        "up10": 16.180371352785144,
+        "up20": 6.984969053934571,
+        "down20": 2.2988505747126435,
+        "sentuh10": 23.607427055702917
+      },
+      "acak": {
+        "medRerata": -0.26557654340463255,
+        "pLebihBaik": 1
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 10",
+      "horizonJam": 3,
+      "m": {
+        "n": 1029,
+        "med": 0,
+        "up10": 26.239067055393587,
+        "up20": 14.382896015549077,
+        "down20": 5.928085519922255,
+        "sentuh10": 44.606413994169095
+      },
+      "acak": {
+        "medRerata": -0.7922406929541613,
+        "pLebihBaik": 3.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 10",
+      "horizonJam": 6,
+      "m": {
+        "n": 879,
+        "med": -0.011268875366232667,
+        "up10": 27.303754266211605,
+        "up20": 16.1547212741752,
+        "down20": 14.78953356086462,
+        "sentuh10": 56.65529010238908
+      },
+      "acak": {
+        "medRerata": -1.2466780549647043,
+        "pLebihBaik": 7.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 1,
+      "m": {
+        "n": 175,
+        "med": 0.19094687184095793,
+        "up10": 13.714285714285714,
+        "up20": 6.285714285714286,
+        "down20": 1.7142857142857142,
+        "sentuh10": 20
+      },
+      "acak": {
+        "medRerata": -0.2461311634679386,
+        "pLebihBaik": 18.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 3,
+      "m": {
+        "n": 159,
+        "med": 0.5086217590869468,
+        "up10": 28.930817610062892,
+        "up20": 15.09433962264151,
+        "down20": 6.289308176100629,
+        "sentuh10": 44.0251572327044
+      },
+      "acak": {
+        "medRerata": -0.764422490620264,
+        "pLebihBaik": 9.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 6,
+      "m": {
+        "n": 139,
+        "med": 0.27826370141585954,
+        "up10": 28.057553956834532,
+        "up20": 15.107913669064748,
+        "down20": 17.26618705035971,
+        "sentuh10": 57.55395683453237
+      },
+      "acak": {
+        "medRerata": -1.081670819155887,
+        "pLebihBaik": 26.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 1,
+      "m": {
+        "n": 30,
+        "med": 1.3650911375601926,
+        "up10": 16.666666666666668,
+        "up20": 3.3333333333333335,
+        "down20": 0,
+        "sentuh10": 20
+      },
+      "acak": {
+        "medRerata": -0.2885988183820467,
+        "pLebihBaik": 11
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 3,
+      "m": {
+        "n": 30,
+        "med": 0.840010116794776,
+        "up10": 16.666666666666668,
+        "up20": 10,
+        "down20": 0,
+        "sentuh10": 43.333333333333336
+      },
+      "acak": {
+        "medRerata": -0.9330486378280487,
+        "pLebihBaik": 22.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 6,
+      "m": {
+        "n": 30,
+        "med": 6.735907306086741,
+        "up10": 36.666666666666664,
+        "up20": 13.333333333333334,
+        "down20": 3.3333333333333335,
+        "sentuh10": 73.33333333333333
+      },
+      "acak": {
+        "medRerata": -1.1963020972631697,
+        "pLebihBaik": 2.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 1,
+      "m": {
+        "n": 2,
+        "med": 2.9916177905793595,
+        "up10": 0,
+        "up20": 0,
+        "down20": 0,
+        "sentuh10": 0
+      },
+      "acak": {
+        "medRerata": 0.659591576352136,
+        "pLebihBaik": 31
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 3,
+      "m": {
+        "n": 2,
+        "med": -3.3900747530164868,
+        "up10": 0,
+        "up20": 0,
+        "down20": 0,
+        "sentuh10": 0
+      },
+      "acak": {
+        "medRerata": 2.89757310984381,
+        "pLebihBaik": 59.5959595959596
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "tren turun 24j ≤ −30% (kondisi ARGUS)",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 6,
+      "m": {
+        "n": 2,
+        "med": 5.910195420935493,
+        "up10": 0,
+        "up20": 0,
+        "down20": 0,
+        "sentuh10": 50
+      },
+      "acak": {
+        "medRerata": 8.479028645532305,
+        "pLebihBaik": 38.70967741935484
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 1,
+      "m": {
+        "n": 20187,
+        "med": -0.5529510758504608,
+        "up10": 10.01634715410908,
+        "up20": 4.294843215931045,
+        "down20": 2.803784613860405,
+        "sentuh10": 16.520533016297616
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 3,
+      "m": {
+        "n": 19010,
+        "med": -1.447096576522361,
+        "up10": 15.665439242503945,
+        "up20": 8.032614413466597,
+        "down20": 8.432403997895845,
+        "sentuh10": 31.146764860599685
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "baseline (semua bar layak)",
+      "horizonJam": 6,
+      "m": {
+        "n": 17621,
+        "med": -2.501786990707655,
+        "up10": 18.489302536745928,
+        "up20": 9.846206231201407,
+        "down20": 14.011690596447421,
+        "sentuh10": 42.11452244481017
+      },
+      "acak": {
+        "medRerata": null,
+        "pLebihBaik": null
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20",
+      "horizonJam": 1,
+      "m": {
+        "n": 5270,
+        "med": -0.1121476230519558,
+        "up10": 10.284629981024668,
+        "up20": 4.857685009487666,
+        "down20": 1.537001897533207,
+        "sentuh10": 14.78178368121442
+      },
+      "acak": {
+        "medRerata": -0.5586484681957244,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20",
+      "horizonJam": 3,
+      "m": {
+        "n": 5007,
+        "med": -0.2903523822093246,
+        "up10": 19.073297383662872,
+        "up20": 10.165767924905133,
+        "down20": 5.2127022168963455,
+        "sentuh10": 30.936688635909725
+      },
+      "acak": {
+        "medRerata": -1.4512616432501486,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20",
+      "horizonJam": 6,
+      "m": {
+        "n": 4577,
+        "med": -1.0914927768860383,
+        "up10": 21.695433690190082,
+        "up20": 10.334280096132838,
+        "down20": 9.46034520428228,
+        "sentuh10": 42.21105527638191
+      },
+      "acak": {
+        "medRerata": -2.52200676132691,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 1,
+      "m": {
+        "n": 884,
+        "med": -0.17524467472653793,
+        "up10": 8.823529411764707,
+        "up20": 4.864253393665158,
+        "down20": 1.6968325791855203,
+        "sentuh10": 13.687782805429864
+      },
+      "acak": {
+        "medRerata": -0.5678768165524748,
+        "pLebihBaik": 0.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 3,
+      "m": {
+        "n": 833,
+        "med": -0.48806941431670525,
+        "up10": 19.327731092436974,
+        "up20": 9.483793517406962,
+        "down20": 5.642256902761105,
+        "sentuh10": 31.932773109243698
+      },
+      "acak": {
+        "medRerata": -1.484544366964757,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + cross ↑%D",
+      "horizonJam": 6,
+      "m": {
+        "n": 765,
+        "med": -1.1330409356725135,
+        "up10": 20.915032679738562,
+        "up20": 10.326797385620916,
+        "down20": 10.065359477124183,
+        "sentuh10": 41.830065359477125
+      },
+      "acak": {
+        "medRerata": -2.6328612070269815,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 10",
+      "horizonJam": 1,
+      "m": {
+        "n": 2931,
+        "med": -0.09699321047528242,
+        "up10": 9.689525759126578,
+        "up20": 4.605936540429887,
+        "down20": 0.989423404981235,
+        "sentuh10": 13.783691572842033
+      },
+      "acak": {
+        "medRerata": -0.5521395956136181,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 10",
+      "horizonJam": 3,
+      "m": {
+        "n": 2776,
+        "med": -0.28549424536097323,
+        "up10": 19.20028818443804,
+        "up20": 9.690201729106628,
+        "down20": 4.57492795389049,
+        "sentuh10": 30.043227665706052
+      },
+      "acak": {
+        "medRerata": -1.458006381852633,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 10",
+      "horizonJam": 6,
+      "m": {
+        "n": 2515,
+        "med": -1.074371757045467,
+        "up10": 22.82306163021869,
+        "up20": 10.656063618290258,
+        "down20": 8.747514910536779,
+        "sentuh10": 41.988071570576544
+      },
+      "acak": {
+        "medRerata": -2.56630256204948,
+        "pLebihBaik": 0
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 1,
+      "m": {
+        "n": 477,
+        "med": -0.21551724137931494,
+        "up10": 7.547169811320755,
+        "up20": 4.40251572327044,
+        "down20": 0.8385744234800838,
+        "sentuh10": 11.949685534591195
+      },
+      "acak": {
+        "medRerata": -0.5932989641223734,
+        "pLebihBaik": 8
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 3,
+      "m": {
+        "n": 448,
+        "med": -0.5211634905911477,
+        "up10": 18.75,
+        "up20": 8.705357142857142,
+        "down20": 4.241071428571429,
+        "sentuh10": 30.133928571428573
+      },
+      "acak": {
+        "medRerata": -1.507017683882519,
+        "pLebihBaik": 2
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 10 + cross ↑%D",
+      "horizonJam": 6,
+      "m": {
+        "n": 409,
+        "med": -0.8280671170189491,
+        "up10": 23.4718826405868,
+        "up20": 10.75794621026895,
+        "down20": 9.04645476772616,
+        "sentuh10": 41.80929095354523
+      },
+      "acak": {
+        "medRerata": -2.658495857763599,
+        "pLebihBaik": 1
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 1,
+      "m": {
+        "n": 67,
+        "med": -0.6344171292624878,
+        "up10": 8.955223880597014,
+        "up20": 1.492537313432836,
+        "down20": 0,
+        "sentuh10": 11.940298507462687
+      },
+      "acak": {
+        "medRerata": -0.6117377122042351,
+        "pLebihBaik": 50.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 3,
+      "m": {
+        "n": 62,
+        "med": -3.2342305120809103,
+        "up10": 6.451612903225806,
+        "up20": 1.6129032258064515,
+        "down20": 6.451612903225806,
+        "sentuh10": 17.741935483870968
+      },
+      "acak": {
+        "medRerata": -1.5873616628444465,
+        "pLebihBaik": 89.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + netto beli 1j > 0",
+      "horizonJam": 6,
+      "m": {
+        "n": 62,
+        "med": -6.75624039462911,
+        "up10": 20.967741935483872,
+        "up20": 8.064516129032258,
+        "down20": 20.967741935483872,
+        "sentuh10": 30.64516129032258
+      },
+      "acak": {
+        "medRerata": -2.773497448870356,
+        "pLebihBaik": 95.5
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 1,
+      "m": {
+        "n": 6,
+        "med": 1.2507292504909229,
+        "up10": 16.666666666666668,
+        "up20": 0,
+        "down20": 0,
+        "sentuh10": 16.666666666666668
+      },
+      "acak": {
+        "medRerata": -0.5524985150279172,
+        "pLebihBaik": 21
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 3,
+      "m": {
+        "n": 6,
+        "med": -2.4021981423286487,
+        "up10": 0,
+        "up20": 0,
+        "down20": 0,
+        "sentuh10": 16.666666666666668
+      },
+      "acak": {
+        "medRerata": -2.242258212946698,
+        "pLebihBaik": 54
+      }
+    },
+    {
+      "tf": "15 mnt",
+      "belah": "bukan tren turun ≥30%",
+      "saring": "%K < 20 + cross + netto beli 1j > 0",
+      "horizonJam": 6,
+      "m": {
+        "n": 6,
+        "med": -6.253884954301025,
+        "up10": 33.333333333333336,
+        "up20": 16.666666666666668,
+        "down20": 0,
+        "sentuh10": 33.333333333333336
+      },
+      "acak": {
+        "medRerata": -3.6541096379135882,
+        "pLebihBaik": 67.5
+      }
+    }
+  ]
+}
