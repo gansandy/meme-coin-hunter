@@ -11,6 +11,7 @@
 //   • memakai token bot dari config/config.json (tidak pernah dicetak).
 //
 // Cara menjalankan & menghentikan ada di docs/riset/cek-argus.md (bagian pengawalan).
+import fs from "node:fs";
 import { getConfig } from "../config.js";
 import { kvGet, kvSet, kvSetJson } from "../db/database.js";
 import { getTokenByAddress, upsertToken } from "../db/repos.js";
@@ -19,7 +20,7 @@ import type { TradePlan } from "../dagang/strategi.js";
 import { onNotify, onNotifyArc, onNotifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 import {
-  daftarPosisi, hargaPool, kartuArus, kawalManualTick, KV_POS, opsiBaku, type PosisiKawal,
+  daftarPosisi, hargaPoolBlok, kartuArus, kartuStatusAktif, kawalManualTick, KV_POS, opsiBaku, zonaTp, type PosisiKawal,
 } from "../belajar/kawalManual.js";
 
 const tidur = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -61,15 +62,17 @@ async function pastikanCermin(p: PosisiKawal, harga: number): Promise<number | n
   const token = getTokenByAddress(p.chain, p.ca);
   if (!token) return null;
   const o = opsiBaku(p.zonaLo);
-  const modal = 40;
+  const modal = 40; // SIMULASI — bukan ukuran nyata pemilik (review Astra 17 Sep)
   const slPct = Math.max(1, Math.round(((harga - o.slHarga) / harga) * 1000) / 10);
+  const tp = zonaTp(p, o, harga);
+  const tp1Pct = Math.max(1, Math.round(((tp.tp1 - harga) / harga) * 1000) / 10);
   const plan: TradePlan = {
     capitalUsd: modal,
     rungs: [{ label: "MANUAL", tipe: "market", targetPrice: null, usdAmount: modal, diskonPct: 0 }],
     slPct, slStrukturalPrice: o.slHarga,
-    tps: [{ naikPct: o.tp1Pct, jualPorsi: o.tp1Porsi }],
+    tps: [{ naikPct: tp1Pct, jualPorsi: o.tp1Porsi }],
     trailingPct: o.trailingPct, expiresAtMs: Date.now() + 7 * 24 * 3_600_000, hargaSaatRencana: harga,
-    catatan: [`Cermin posisi MANUAL pemilik. SL kartu $${o.slHarga} (dua bacaan), TP1 +${o.tp1Pct}% jual ${Math.round(o.tp1Porsi * 100)}%, sisa trailing ${o.trailingPct}% dari puncak.`],
+    catatan: [`Cermin SIMULASI posisi MANUAL pemilik. SL kartu $${o.slHarga} (dua bacaan blok berbeda), TP1 $${tp.tp1.toPrecision(4)} (${tp.sumber}) jual ${Math.round(o.tp1Porsi * 100)}%.`],
   };
   const pos = await bukaPosisiUji({ ...token, price_usd: harga }, plan, "MANUAL", undefined, undefined, harga);
   if (!pos) return null;
@@ -82,24 +85,37 @@ async function pastikanCermin(p: PosisiKawal, harga: number): Promise<number | n
   return pos.id;
 }
 
+process.on("unhandledRejection", (err) => logger.warn({ err: String(err) }, "kawal-argus: promise ditolak (proses tetap jalan)"));
+process.on("uncaughtException", (err) => logger.warn({ err: String(err) }, "kawal-argus: pengecualian tertangkap (proses tetap jalan)"));
+
 async function main(): Promise<void> {
   const cfg = getConfig().kawalManual;
   const posisi = daftarPosisi();
   if (!cfg.aktif || posisi.length === 0) { console.log("kawalManual tidak aktif / tidak ada posisi di config — berhenti."); return; }
   pasangSaluran();
+  // PID file: cara berhenti yang aman (pgrep -f bisa ikut mencocokkan perintah shell pemanggilnya sendiri)
+  try { fs.writeFileSync("kawal-argus.pid", String(process.pid)); } catch { /* tidak wajib */ }
   const mulai = Date.now();
 
-  // 1) posisi cermin dibuka di harga pool saat ini (atau hargaMasuk dari config) + kartu arus pertama
+  // 1) posisi cermin dibuka di harga pool saat ini (atau hargaMasuk dari config) + kartu pembuka
+  try {
   for (const p of posisi) {
-    const harga = await hargaPool(p);
-    if (harga === null) { console.log(`harga pool ${p.symbol ?? p.ca} tidak terbaca — cermin ditunda ke tick berikutnya`); continue; }
+    const hb = await hargaPoolBlok(p);
+    if (!hb) { console.log(`harga pool ${p.symbol ?? p.ca} tidak terbaca — cermin ditunda ke tick berikutnya`); continue; }
+    const harga = hb.harga;
     const id = await pastikanCermin(p, p.hargaMasuk > 0 ? p.hargaMasuk : harga);
     console.log(`${p.symbol ?? p.ca}: harga ${harga}, cermin #${id ?? "-"}`);
   }
   await kawalManualTick();
+  // kartu pembuka: aturan yang sedang berjalan, lalu kartu arus bin pertama
   for (const p of daftarPosisi()) {
-    const teks = await kartuArus(p, 60, Date.now());
+    await keSinyal(kartuStatusAktif(p, (await hargaPoolBlok(p))?.harga ?? null));
+    const teks = await kartuArus(p, Date.now());
     if (teks) await keSinyal(teks);
+  }
+  } catch (err) {
+    // apa pun yang gagal saat pembukaan TIDAK boleh mematikan pengawal — lingkaran utama tetap jalan
+    logger.warn({ err: String(err) }, "kawal-argus: pembukaan gagal sebagian, lanjut ke lingkaran utama");
   }
 
   let arusTerakhir = Date.now();
@@ -119,7 +135,7 @@ async function main(): Promise<void> {
       arusTerakhir = kini;
       for (const p of daftarPosisi()) {
         try {
-          const teks = await kartuArus(p, 60, kini);
+          const teks = await kartuArus(p, kini);
           if (teks) await keSinyal(teks);
         } catch (err) {
           logger.warn({ err: String(err) }, "kawal-argus: kartu arus gagal");

@@ -20,6 +20,17 @@
 //
 // Ketersediaan data: komponen 4 butuh volume per bar ATAU tape; 6, 7(sebagian), 8 butuh tape. Bila tidak ada,
 // komponen itu dilaporkan di `komponenTakTersedia` dan TIDAK diam-diam dianggap nol-bukti.
+//
+// ── PERBAIKAN FIDELITY 17 Sep 2026 (review Astra `astra/usulan/20260917-pdf-fidelity-profit.md` §2 & §4) ──
+//  a. `vw()` TANPA volume memberi bobot 1 per bar — itu RATA-RATA HARGA, bukan VWAP. Sekarang bukti seperti itu
+//     ditandai `proksi: true` dan berlabel `proxy_harga`, TIDAK PERNAH dihitung sebagai komponen independen,
+//     dan TIDAK dihitung sebagai bukti volume.
+//  b. DUA INDIKATOR TURUNAN HARGA YANG SAMA BUKAN DUA BUKTI. Tiap komponen punya KELUARGA (struktur / volume /
+//     turunanHarga / aliranDana); sebuah zona "valid" bila ada ≥ 2 komponen independen DARI ≥ 2 KELUARGA berbeda.
+//  c. Zona sekarang melaporkan: jumlah UJI YANG SELESAI sebelum `pada`, respons tiap kali diuji, TIMESTAMP
+//     KONFIRMASI (bukti fraktal baru sah setelah bar kanannya tiba), jarak, dan harga INVALIDASI.
+//  d. `HasilSupport` melaporkan zona bawah TERDEKAT dan BERIKUTNYA (skor tertinggi ≠ zona terdekat) serta
+//     `kualitasData` (cakupan bar, ada/tidaknya volume & tape) supaya pembaca tahu seberapa jauh boleh percaya.
 
 export interface BarHarga { ts: number; harga: number; vol?: number | null }
 export interface TxTapeSup { ts: number; wallet: string; side: "buy" | "sell"; usd: number }
@@ -35,23 +46,54 @@ export const BOBOT: Record<NamaKomponen, number> = {
 /** Komponen pelengkap: menambah skor, tetapi tidak dihitung untuk syarat "≥ 2 komponen independen". */
 export const PELENGKAP: NamaKomponen[] = ["tekananBeli", "emaDinamis"];
 
-export interface Bukti { komponen: NamaKomponen; harga: number; bobot: number; catatan: string }
+export type Keluarga = "struktur" | "volume" | "turunanHarga" | "aliranDana";
+/** Keluarga bukti — dua komponen dari keluarga yang SAMA tidak dihitung sebagai dua sumber bukti independen. */
+export const KELUARGA: Record<NamaKomponen, Keluarga> = {
+  swingLow: "struktur", resistJadiSup: "struktur", konsolidasi: "struktur", pantulanUlang: "struktur", bosChoch: "struktur",
+  volumeNode: "volume", klasterBeli: "volume",
+  vwapJangkar: "turunanHarga", emaDinamis: "turunanHarga",
+  tekananBeli: "aliranDana",
+};
+
+export interface Bukti {
+  komponen: NamaKomponen; harga: number; bobot: number; catatan: string;
+  /** true = bukti turunan harga tanpa data pendukung (mis. "VWAP" tanpa volume) → tidak pernah independen. */
+  proksi: boolean;
+  /** ts bar saat bukti ini BARU SAH dibaca (fraktal: setelah bar kanan tiba). Tidak pernah > `pada`. */
+  tsKonfirmasi: number;
+}
+export type HasilUji = "pantul" | "jebol" | "berjalan";
+export interface UjiZona { ts: number; hasil: HasilUji; besarPct: number }
 export interface ZonaSupport {
   lo: number; hi: number; tengah: number;
   skor: number;                  // 0–100
-  valid: boolean;                // ≥ 2 komponen independen
+  valid: boolean;                // ≥ 2 komponen independen DARI ≥ 2 keluarga
   komponen: NamaKomponen[];
+  keluarga: Keluarga[];          // keluarga bukti independen yang menyusun zona
   bukti: Bukti[];
   jarakPct: number;              // (harga sekarang − tengah) / tengah × 100; negatif = harga DI BAWAH zona
+  ujiSelesai: number;            // berapa kali zona SUDAH diuji dan hasilnya tuntas sebelum `pada`
+  respons: UjiZona[];            // respons tiap kali diuji (yang terakhir bisa "berjalan")
+  tsKonfirmasi: number | null;   // kapan zona ini memenuhi syarat valid; null bila belum pernah
+  invalidasi: number;            // harga di bawah ini = zona batal
 }
 export type Struktur = "BOS_NAIK" | "BOS_TURUN" | "CHOCH_NAIK" | "CHOCH_TURUN" | "NETRAL" | "TIDAK_CUKUP_DATA";
+
+export interface KualitasDataSupport {
+  nBar: number; rentangMenit: number; jarakBarMedianDtk: number | null;
+  adaVolume: boolean; adaTape: boolean; nTape: number;
+  komponenTakTersedia: NamaKomponen[];
+}
 
 export interface HasilSupport {
   pada: number; harga: number | null; nBar: number;
   zona: ZonaSupport[];           // urut skor menurun, hanya zona di/di bawah harga
+  /** zona VALID di/di bawah harga, urut JARAK (terdekat dulu) — [0] = terdekat, [1] = berikutnya. */
+  zonaBawah: ZonaSupport[];
   struktur: Struktur;
   komponenTersedia: NamaKomponen[];
   komponenTakTersedia: NamaKomponen[];
+  kualitasData: KualitasDataSupport;
 }
 
 export interface OpsiSupport {
@@ -65,10 +107,12 @@ export interface OpsiSupport {
   pantulPct: number;       // pantulan minimum agar sebuah sentuhan dihitung
   maksZona: number;
   atasHargaTolPct: number; // zona boleh sedikit di atas harga (mis. harga baru menembus ke bawah)
+  invalidasiPct: number;   // harga di bawah lo × (1 − ini %) = zona batal
 }
 export const OPSI_SUPPORT: OpsiSupport = {
   fraktalN: 3, lebarZonaPct: 2.5, binPct: 2, impulsPct: 25, impulsBar: 5,
   konsolMinBar: 6, konsolMaksRangePct: 8, pantulPct: 8, maksZona: 6, atasHargaTolPct: 1.5,
+  invalidasiPct: 3,
 };
 
 const median = (v: number[]): number => { if (!v.length) return 0; const s = [...v].sort((a, b) => a - b); return s[Math.floor((s.length - 1) / 2)]!; };
@@ -106,11 +150,23 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
   (adaTape ? tersedia : takTersedia).push("klasterBeli");
   (adaTape ? tersedia : takTersedia).push("tekananBeli");
 
-  const kosong: HasilSupport = { pada, harga: b.length ? b[b.length - 1]!.harga : null, nBar: b.length, zona: [], struktur: "TIDAK_CUKUP_DATA", komponenTersedia: tersedia, komponenTakTersedia: takTersedia };
+  const jarakBar: number[] = [];
+  for (let i = 1; i < b.length; i++) jarakBar.push((b[i]!.ts - b[i - 1]!.ts) / 1000);
+  const kualitasData: KualitasDataSupport = {
+    nBar: b.length,
+    rentangMenit: b.length >= 2 ? Math.round((b[b.length - 1]!.ts - b[0]!.ts) / 60e3) : 0,
+    jarakBarMedianDtk: jarakBar.length ? Math.round(median(jarakBar)) : null,
+    adaVolume: adaVol, adaTape, nTape: tp.length, komponenTakTersedia: takTersedia,
+  };
+  const kosong: HasilSupport = { pada, harga: b.length ? b[b.length - 1]!.harga : null, nBar: b.length, zona: [], zonaBawah: [], struktur: "TIDAK_CUKUP_DATA", komponenTersedia: tersedia, komponenTakTersedia: takTersedia, kualitasData };
   if (b.length < 4 * o.fraktalN + 4) return kosong;
 
   const P = b.map((x) => x.harga);
+  const TS = b.map((x) => x.ts);
   const harga = P[P.length - 1]!;
+  const akhirTs = TS[TS.length - 1]!;
+  /** ts saat bukti pada bar `idx` baru SAH dibaca; `tunda` bar kanan untuk pivot fraktal. */
+  const tsSah = (idx: number, tunda = 0): number => TS[Math.min(TS.length - 1, idx + tunda)] ?? akhirTs;
   const { low, high } = pivot(P, o.fraktalN);
   const bukti: Bukti[] = [];
 
@@ -120,7 +176,8 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
     if (P[idx]! > harga * (1 + o.atasHargaTolPct / 100)) continue;
     const hl = i > 0 && P[idx]! > P[low[i - 1]!]!;      // higher low = struktur naik
     const baru = idx / P.length;                         // kebaruan 0–1
-    bukti.push({ komponen: "swingLow", harga: P[idx]!, bobot: BOBOT.swingLow * (hl ? 1 : 0.7) * (0.6 + 0.4 * baru), catatan: `${hl ? "higher low" : "swing low"} bar ${idx}` });
+    // pivot fraktal baru sah setelah `fraktalN` bar KANAN tiba
+    bukti.push({ komponen: "swingLow", harga: P[idx]!, bobot: BOBOT.swingLow * (hl ? 1 : 0.7) * (0.6 + 0.4 * baru), catatan: `${hl ? "higher low" : "swing low"} bar ${idx}`, proksi: false, tsKonfirmasi: tsSah(idx, o.fraktalN) });
   }
 
   // ── 2. previous resistance → support ────────────────────────────────────────────────────
@@ -132,10 +189,10 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
     for (let i = h + 1; i < P.length; i++) if (P[i]! > lvl * 1.03) { tembus = i; break; }
     if (tembus < 0) continue;
     // diuji ulang dari atas (turun mendekati level lagi) tanpa menembus jauh ke bawah?
-    let uji = 0;
-    for (let i = tembus + 1; i < P.length; i++) if (P[i]! <= lvl * 1.02 && P[i]! >= lvl * 0.94) uji++;
+    let uji = 0, ujiPertama = -1;
+    for (let i = tembus + 1; i < P.length; i++) if (P[i]! <= lvl * 1.02 && P[i]! >= lvl * 0.94) { uji++; if (ujiPertama < 0) ujiPertama = i; }
     if (uji === 0) continue;
-    bukti.push({ komponen: "resistJadiSup", harga: lvl, bobot: BOBOT.resistJadiSup * Math.min(1, 0.6 + 0.2 * uji), catatan: `resistensi bar ${h} ditembus bar ${tembus}, diuji ulang ${uji}×` });
+    bukti.push({ komponen: "resistJadiSup", harga: lvl, bobot: BOBOT.resistJadiSup * Math.min(1, 0.6 + 0.2 * uji), catatan: `resistensi bar ${h} ditembus bar ${tembus}, diuji ulang ${uji}×`, proksi: false, tsKonfirmasi: tsSah(ujiPertama) });
   }
 
   // ── 3. konsolidasi sebelum impuls naik ──────────────────────────────────────────────────
@@ -161,7 +218,7 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
     const seg = P.slice(mulai, m + 1);
     const lvl = Math.min(...seg) * 1.01;
     if (lvl > harga * (1 + o.atasHargaTolPct / 100)) continue;
-    bukti.push({ komponen: "konsolidasi", harga: lvl, bobot: BOBOT.konsolidasi * Math.min(1, seg.length / (2 * o.konsolMinBar)), catatan: `konsolidasi ${seg.length} bar sebelum impuls bar ${m}` });
+    bukti.push({ komponen: "konsolidasi", harga: lvl, bobot: BOBOT.konsolidasi * Math.min(1, seg.length / (2 * o.konsolMinBar)), catatan: `konsolidasi ${seg.length} bar sebelum impuls bar ${m}`, proksi: false, tsKonfirmasi: tsSah(m + o.impulsBar) });
   }
 
   // ── 4. volume profile / high-volume node ────────────────────────────────────────────────
@@ -180,7 +237,7 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
         if (med <= 0 || vol[i]! < 1.5 * med) continue;
         const pHarga = lo * (hi / lo) ** ((i + 0.5) / nBin);
         if (pHarga > harga * (1 + o.atasHargaTolPct / 100)) continue;
-        bukti.push({ komponen: "volumeNode", harga: pHarga, bobot: BOBOT.volumeNode * Math.min(1, vol[i]! / (2.5 * med)), catatan: `node volume ${(vol[i]! / med).toFixed(1)}× median${adaVol ? "" : " (proksi tape)"}` });
+        bukti.push({ komponen: "volumeNode", harga: pHarga, bobot: BOBOT.volumeNode * Math.min(1, vol[i]! / (2.5 * med)), catatan: `node volume ${(vol[i]! / med).toFixed(1)}× median${adaVol ? "" : " (dari USD tape)"}`, proksi: false, tsKonfirmasi: akhirTs });
       }
     }
   }
@@ -192,11 +249,20 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
       for (let i = dari; i < b.length; i++) { const w = adaVol ? (b[i]!.vol ?? 0) : 1; num += b[i]!.harga * w; den += w; }
       return den > 0 ? num / den : null;
     };
-    const kand: Array<[number | null, string]> = [[vw(0), "anchored VWAP (bar pertama ≈ lahir pool)"], [vw(Math.max(0, b.length - 60)), "VWAP 60 bar"]];
-    if (impulsMulai.length) kand.push([vw(impulsMulai[impulsMulai.length - 1]!), "anchored VWAP (awal impuls terakhir)"]);
+    // TANPA volume, `vw()` memberi bobot 1 per bar = RATA-RATA HARGA SAMPEL, bukan VWAP (koreksi Astra §2).
+    const nama = adaVol ? "VWAP" : "proxy_harga";
+    const kand: Array<[number | null, string]> = [
+      [vw(0), `anchored ${nama} (bar pertama yang DIKETAHUI, belum tentu lahir pool)`],
+      [vw(Math.max(0, b.length - 60)), `${nama} 60 bar`],
+    ];
+    if (impulsMulai.length) kand.push([vw(impulsMulai[impulsMulai.length - 1]!), `anchored ${nama} (awal impuls terakhir)`]);
     for (const [v, cat] of kand) {
       if (v === null || v <= 0 || v > harga * (1 + o.atasHargaTolPct / 100)) continue;
-      bukti.push({ komponen: "vwapJangkar", harga: v, bobot: BOBOT.vwapJangkar, catatan: cat });
+      bukti.push({
+        komponen: "vwapJangkar", harga: v, bobot: BOBOT.vwapJangkar * (adaVol ? 1 : 0.5),
+        catatan: adaVol ? cat : `${cat} — RATA-RATA HARGA tanpa volume, BUKAN bukti volume`,
+        proksi: !adaVol, tsKonfirmasi: akhirTs,
+      });
     }
   }
 
@@ -217,7 +283,7 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
         if (w[i]!.size < 3 || medUsd <= 0 || usd[i]! < 1.5 * medUsd) continue;
         const pHarga = lo * (hi / lo) ** ((i + 0.5) / nBin);
         if (pHarga > harga * (1 + o.atasHargaTolPct / 100)) continue;
-        bukti.push({ komponen: "klasterBeli", harga: pHarga, bobot: BOBOT.klasterBeli * Math.min(1, w[i]!.size / 8), catatan: `${w[i]!.size} pembeli unik, $${Math.round(usd[i]!)}` });
+        bukti.push({ komponen: "klasterBeli", harga: pHarga, bobot: BOBOT.klasterBeli * Math.min(1, w[i]!.size / 8), catatan: `${w[i]!.size} pembeli unik, $${Math.round(usd[i]!)}`, proksi: false, tsKonfirmasi: akhirTs });
       }
     }
   }
@@ -236,13 +302,16 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
     const kandidat = [...new Set(low.map((i) => P[i]!))];
     for (const lvl of kandidat) {
       if (lvl > harga * (1 + o.atasHargaTolPct / 100)) continue;
-      let sentuh = 0, dalamZona = false;
+      let sentuh = 0, dalamZona = false, iSentuhKedua = -1;
       for (let i = 0; i < P.length; i++) {
         const di = P[i]! <= lvl * 1.02 && P[i]! >= lvl * 0.96;
-        if (di && !dalamZona) { dalamZona = true; if (maksDepan[i]! / lvl - 1 >= o.pantulPct / 100) sentuh++; }
-        else if (!di && P[i]! > lvl * 1.02) dalamZona = false;
+        if (di && !dalamZona) {
+          dalamZona = true;
+          if (maksDepan[i]! / lvl - 1 >= o.pantulPct / 100) { sentuh++; if (sentuh === 2) iSentuhKedua = i; }
+        } else if (!di && P[i]! > lvl * 1.02) dalamZona = false;
       }
-      if (sentuh >= 2) bukti.push({ komponen: "pantulanUlang", harga: lvl, bobot: BOBOT.pantulanUlang * Math.min(1, sentuh / 3), catatan: `${sentuh} sentuhan dengan pantulan ≥ ${o.pantulPct} %` });
+      // pantulan baru terbukti setelah harga benar-benar naik ≥ pantulPct (jendela W bar ke depan)
+      if (sentuh >= 2) bukti.push({ komponen: "pantulanUlang", harga: lvl, bobot: BOBOT.pantulanUlang * Math.min(1, sentuh / 3), catatan: `${sentuh} sentuhan dengan pantulan ≥ ${o.pantulPct} %`, proksi: false, tsKonfirmasi: tsSah(iSentuhKedua >= 0 ? iSentuhKedua : P.length - 1, W) });
     }
   }
 
@@ -257,7 +326,7 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
     else if (h2 > h1 && l2 <= l1) struktur = "CHOCH_NAIK";
     else struktur = "CHOCH_TURUN";
     if (struktur === "BOS_NAIK" && l2 <= harga * (1 + o.atasHargaTolPct / 100)) {
-      bukti.push({ komponen: "bosChoch", harga: l2, bobot: BOBOT.bosChoch, catatan: "higher low terakhir dalam BOS naik" });
+      bukti.push({ komponen: "bosChoch", harga: l2, bobot: BOBOT.bosChoch, catatan: "higher low terakhir dalam BOS naik", proksi: false, tsKonfirmasi: tsSah(low[low.length - 1]!, o.fraktalN) });
     }
   }
 
@@ -267,7 +336,7 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
     const k = 2 / (n + 1);
     let e = P[Math.max(0, P.length - 3 * n)]!;
     for (let i = Math.max(0, P.length - 3 * n) + 1; i < P.length; i++) e = P[i]! * k + e * (1 - k);
-    if (e > 0 && e <= harga * (1 + o.atasHargaTolPct / 100)) bukti.push({ komponen: "emaDinamis", harga: e, bobot: BOBOT.emaDinamis, catatan: `EMA(${n})` });
+    if (e > 0 && e <= harga * (1 + o.atasHargaTolPct / 100)) bukti.push({ komponen: "emaDinamis", harga: e, bobot: BOBOT.emaDinamis, catatan: `EMA(${n}) — turunan harga, pelengkap`, proksi: false, tsKonfirmasi: akhirTs });
   }
 
   // ── gabungkan jadi zona ─────────────────────────────────────────────────────────────────
@@ -281,12 +350,24 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
     const perKomp = new Map<NamaKomponen, number>();
     for (const g of grup) perKomp.set(g.komponen, Math.max(perKomp.get(g.komponen) ?? 0, g.bobot));
     const komponen = [...perKomp.keys()];
-    const independen = komponen.filter((c) => !PELENGKAP.includes(c));
+    // INDEPENDEN = bukan pelengkap DAN punya minimal satu bukti non-proksi
+    const independen = komponen.filter((c) => !PELENGKAP.includes(c) && grup.some((g) => g.komponen === c && !g.proksi));
+    const keluarga = [...new Set(independen.map((c) => KELUARGA[c]))];
     let skor = 0; for (const v of perKomp.values()) skor += v;
+    const zLo = lo * 0.99, zHi = hi * 1.01;
+    // TIMESTAMP KONFIRMASI: saat bukti independen KEDUA (dari keluarga berbeda) menjadi sah.
+    const tsInd = independen
+      .map((c) => Math.min(...grup.filter((g) => g.komponen === c && !g.proksi).map((g) => g.tsKonfirmasi)))
+      .sort((a, b) => a - b);
+    const uji = ujiZona(P, TS, zLo, zHi, o);
     zona.push({
-      lo: lo * 0.99, hi: hi * 1.01, tengah, skor: Math.round(Math.min(100, skor)),
-      valid: independen.length >= 2, komponen, bukti: [...grup],
+      lo: zLo, hi: zHi, tengah, skor: Math.round(Math.min(100, skor)),
+      valid: independen.length >= 2 && keluarga.length >= 2, komponen, keluarga, bukti: [...grup],
       jarakPct: tengah > 0 ? ((harga - tengah) / tengah) * 100 : 0,
+      ujiSelesai: uji.filter((u) => u.hasil !== "berjalan").length,
+      respons: uji,
+      tsKonfirmasi: tsInd.length >= 2 ? tsInd[1]! : null,
+      invalidasi: zLo * (1 - o.invalidasiPct / 100),
     });
     grup = [];
   };
@@ -309,7 +390,7 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
         if (t.side === "buy") { beli += t.usd; wl.add(t.wallet); } else jual += t.usd;
       }
       if (beli > 0 && beli > jual * 1.2 && wl.size >= 2) {
-        const bb: Bukti = { komponen: "tekananBeli", harga: z.tengah, bobot: BOBOT.tekananBeli * Math.min(1, wl.size / 4), catatan: `beli $${Math.round(beli)} vs jual $${Math.round(jual)}, ${wl.size} pembeli unik (5 mnt)` };
+        const bb: Bukti = { komponen: "tekananBeli", harga: z.tengah, bobot: BOBOT.tekananBeli * Math.min(1, wl.size / 4), catatan: `beli $${Math.round(beli)} vs jual $${Math.round(jual)}, ${wl.size} pembeli unik (5 mnt)`, proksi: false, tsKonfirmasi: pada };
         z.bukti.push(bb); z.komponen.push("tekananBeli"); z.skor = Math.round(Math.min(100, z.skor + bb.bobot));
       }
     }
@@ -318,7 +399,42 @@ export function deteksiSupport(bar: BarHarga[], tape: TxTapeSup[], pada: number,
   if (struktur === "CHOCH_TURUN" || struktur === "BOS_TURUN") for (const z of zona) z.skor = Math.round(z.skor * 0.75);
 
   zona.sort((x, y) => y.skor - x.skor);
-  return { pada, harga, nBar: b.length, zona: zona.slice(0, o.maksZona), struktur, komponenTersedia: tersedia, komponenTakTersedia: takTersedia };
+  const terpilih = zona.slice(0, o.maksZona);
+  // Zona bawah TERDEKAT lalu BERIKUTNYA — skor tertinggi belum tentu yang paling dekat (permintaan pemilik).
+  const zonaBawah = terpilih.filter((z) => z.valid && z.tengah <= harga * (1 + o.atasHargaTolPct / 100))
+    .sort((x, y) => y.tengah - x.tengah);
+  return { pada, harga, nBar: b.length, zona: terpilih, zonaBawah, struktur, komponenTersedia: tersedia, komponenTakTersedia: takTersedia, kualitasData };
+}
+
+/**
+ * Riwayat UJI sebuah zona pada bar ≤ `pada`: sebuah uji dimulai saat harga MASUK zona dari atas dan selesai
+ * saat harga naik ≥ `pantulPct` di atas `hi` (pantul) atau jatuh di bawah invalidasi (jebol). Uji yang belum
+ * tuntas dilaporkan "berjalan" dan TIDAK dihitung di `ujiSelesai` — base baru dianggap teruji hanya setelah
+ * buktinya tersedia, bukan ditarik mundur sesudah harga memantul (koreksi Astra §4).
+ */
+function ujiZona(P: number[], TS: number[], lo: number, hi: number, o: OpsiSupport): UjiZona[] {
+  const out: UjiZona[] = [];
+  const batal = lo * (1 - o.invalidasiPct / 100);
+  const target = hi * (1 + o.pantulPct / 100);
+  let i = 0;
+  while (i < P.length) {
+    if (P[i]! > hi || P[i]! < batal) { i++; continue; }
+    const mulai = i;
+    let ekstrem = P[i]!;
+    let j = i + 1, hasil: HasilUji = "berjalan";
+    for (; j < P.length; j++) {
+      ekstrem = Math.max(ekstrem, P[j]!);
+      if (P[j]! >= target) { hasil = "pantul"; break; }
+      if (P[j]! < batal) { hasil = "jebol"; ekstrem = P[j]!; break; }
+    }
+    const dasar = P[mulai]! > 0 ? P[mulai]! : 1;
+    out.push({ ts: TS[mulai] ?? 0, hasil, besarPct: ((ekstrem - dasar) / dasar) * 100 });
+    if (hasil === "berjalan") break;
+    // lanjut setelah harga keluar dari zona agar satu kunjungan tidak dihitung berkali-kali
+    i = j + 1;
+    while (i < P.length && P[i]! >= lo && P[i]! <= hi) i++;
+  }
+  return out;
 }
 
 /** indeks bar dengan ts terdekat (≤ ts + 90 dtk); −1 bila tidak ada. */
@@ -334,4 +450,46 @@ export function zonaAktif(h: HasilSupport, minSkor = 40, tolPct = 2): ZonaSuppor
   if (h.harga === null) return null;
   const c = h.zona.filter((z) => z.valid && z.skor >= minSkor && h.harga! <= z.hi * (1 + tolPct / 100) && h.harga! >= z.lo * (1 - tolPct / 100));
   return c.length ? c.sort((a, b) => b.skor - a.skor)[0]! : null;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// RESISTANCE = SUPPORT PADA HARGA CERMIN (perintah pemilik 17 Sep 2026: "verifikasi resistance dengan
+// support.ts dibalik"). Pada jalur harga 1/p, swing HIGH menjadi swing LOW, "support jadi resistance" menjadi
+// "resistance jadi support", dan klaster JUAL menjadi klaster BELI — jadi seluruh mesin yang sudah diuji di
+// atas dipakai apa adanya, tanpa menyalin logikanya. Hasilnya dipetakan kembali ke harga nyata.
+// ---------------------------------------------------------------------------------------------------------
+
+const balikStruktur = (s: Struktur): Struktur =>
+  s === "BOS_NAIK" ? "BOS_TURUN" : s === "BOS_TURUN" ? "BOS_NAIK"
+    : s === "CHOCH_NAIK" ? "CHOCH_TURUN" : s === "CHOCH_TURUN" ? "CHOCH_NAIK" : s;
+
+/**
+ * Zona RESISTANCE di atas harga sekarang, memakai `deteksiSupport` pada harga cermin (1/p).
+ * Nama komponen tetap seperti aslinya (mis. `swingLow` = swing HIGH nyata, `klasterBeli` = klaster JUAL nyata).
+ */
+export function deteksiResistance(bar: BarHarga[], tape: TxTapeSup[], pada: number, opsiIn?: Partial<OpsiSupport>): HasilSupport {
+  const cermin = bar.filter((b) => b.harga > 0).map((b) => ({ ...b, harga: 1 / b.harga }));
+  const tapeCermin: TxTapeSup[] = tape.map((t) => ({ ...t, side: t.side === "buy" ? "sell" : "buy" }));
+  const h = deteksiSupport(cermin, tapeCermin, pada, opsiIn);
+  const harga = h.harga !== null && h.harga > 0 ? 1 / h.harga : null;
+  const balikZona = (z: ZonaSupport): ZonaSupport => {
+    const lo = 1 / z.hi, hi = 1 / z.lo, tengah = 1 / z.tengah;
+    return {
+      ...z, lo, hi, tengah,
+      bukti: z.bukti.map((b) => ({ ...b, harga: b.harga > 0 ? 1 / b.harga : b.harga })),
+      jarakPct: harga !== null && tengah > 0 ? ((harga - tengah) / tengah) * 100 : z.jarakPct,
+      invalidasi: z.invalidasi > 0 ? 1 / z.invalidasi : z.invalidasi,   // di cermin: harga DI ATAS ini = batal
+    };
+  };
+  const zona = h.zona.map(balikZona);
+  // `zonaBawah` pada cermin = zona resistance TERDEKAT DI ATAS harga nyata, lalu berikutnya.
+  const zonaBawah = h.zonaBawah.map(balikZona).sort((a, b) => a.tengah - b.tengah);
+  return { ...h, harga, zona, zonaBawah, struktur: balikStruktur(h.struktur) };
+}
+
+/** Zona resistance valid TERDEKAT DI ATAS harga sekarang dengan skor ≥ minSkor; null bila tidak ada. */
+export function resistanceTerdekat(h: HasilSupport, minSkor = 35): ZonaSupport | null {
+  if (h.harga === null) return null;
+  const c = h.zona.filter((z) => z.valid && z.skor >= minSkor && z.hi > h.harga!);
+  return c.length ? c.sort((a, b) => a.lo - b.lo)[0]! : null;
 }
