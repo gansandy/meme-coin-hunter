@@ -190,3 +190,79 @@ Yang **tidak** ikut dinilai oleh 8 syarat, tapi wajib disebut: harga −60 % dar
   Kalau pola ini berulang untuk token besar Arc, `arcSwap` perlu jalur v3.
 * `kv` di server memakai kolom `key`/`value` (bukan `k`/`v`) — catat untuk skrip manual berikutnya.
 * Token ini **bukan** tanggung jawab bot: tidak ada posisi paper/live dibuka, tidak ada jalur eksekusi tersentuh.
+
+## 8. Arus wallet (permintaan pemilik: *"bagaimana pergerakan wallet-nya, apa bagus?"*) — 17 Sep ±15:30 UTC
+
+**Sumber angka.** `arc_swap` produksi **tidak bisa dipakai**: pool utama `0x6a3bacaa…1e02` bergaya v3 dan indexer
+hanya mengikuti PoolManager v4 — 44 pool ARGUS di `arc_pool` semuanya pool kecil (volume terbesar $128 rb, data baru
+mulai 17 Sep 08:21 UTC), sedangkan pool utama menyumbang $11,5 jt volume 24 j. Jadi seluruh angka di bawah diambil
+**langsung dari RPC** `rpc.mainnet.arc.io`: `eth_getLogs` event `Swap` v3 pool utama, 26 jam terakhir (blok
+21.163.000-an → 21.347.844, 42 permintaan, chunk 5.000, serial jeda 430 ms) = **27.578 swap**. token0 = USDC
+(`0x3600…`, 6 desimal), token1 = ARGUS. Harga & likuiditas pembanding dari GeckoTerminal.
+
+### 8.1 Arus USD per jendela (SEMUA swap, termasuk yang lewat router)
+
+| Jendela | Beli | Jual | **Netto** | Median beli | Median jual | Beli ≥$1k | Jual ≥$1k | tx beli/jual |
+|---|---|---|---|---|---|---|---|---|
+| 1 j | $177,9k | $218,0k | **−$40,1k** | $86 | $180 | 26 ($82,5k) | 44 ($180,9k) | 605 / 221 |
+| 3 j | $348,1k | $449,9k | **−$101,8k** | $67 | $81 | 62 ($179,0k) | 93 ($363,0k) | 1.187 / 682 |
+| 6 j | $884,6k | $942,8k | **−$58,3k** | $91 | $97 | 167 ($533,9k) | 191 ($719,7k) | 2.601 / 1.463 |
+| 24 j | $5.602k | $5.957k | **−$355,5k** | $75 | $98 | 1.109 ($3.767k) | 1.240 ($4.898k) | 13.636 / 7.509 |
+
+**Netto negatif di keempat jendela**, dan di setiap jendela **uang bertiket besar lebih banyak keluar daripada
+masuk** (24 j: jual ≥$1k $4,90 jt vs beli ≥$1k $3,77 jt). Harga bergerak sesuai: −7,3 % (1 j), −14,1 % (6 j),
+−45,6 % (24 j).
+
+### 8.2 Wallet: baru vs lama, besar vs kecil
+
+Identitas wallet diambil dari `topics[2]` (recipient) event Swap. **227 alamat muncul sebagai `sender` = router**;
+recipient yang juga router (sweep agregator) dibuang → **16.051 dari 27.578 swap (58 %) bisa dikaitkan ke wallet
+nyata**; sisanya anonim. Angka wallet di bawah berlaku untuk subset 58 % itu — **bukan sensus**.
+
+| Jendela | Pembeli unik | Penjual unik | Wallet baru* | Wallet lama |
+|---|---|---|---|---|
+| 1 j | 167 | 16 | 52 | 125 |
+| 3 j | 352 | 57 | 169 | 221 |
+| 6 j | 651 | 112 | 394 | 328 |
+| 24 j | **3.218** | **501** | **3.136** | 357 |
+
+\* "baru" = sentuhan pertama ke pool ARGUS **di dalam jendela 26 jam yang dipindai**; wallet yang membeli sebelum
+16 Sep 13:30 UTC lalu diam akan salah terhitung sebagai baru. ❔
+
+* **Top-20 wallet netto 24 j** (total netto +$1,15 jt): dalam **3 jam terakhir 10 MENAMBAH** (+$108,3k), **1
+  mengurangi** (−$3,3k), 9 diam. Netto terbesar **`0x7d613c63…`** +$250,2k — itu **`owner()` kontrak ARGUS**
+  (lihat bagian 2), jadi ini kemungkinan besar **buyback treasury ArgusPad**, bukan pembeli pasar; ia menambah
+  **+$20,3k dalam 3 jam terakhir**. Berikutnya `0xb32222…` +$164,8k (tetapi juga menjual $73,4k dalam 6 jam).
+* **Top-10 penjual 6 j = $511,8k**: **4 pemegang lama / 6 pembeli baru (<12 j) yang cut-loss**. Penjual terbesar
+  **`0xb92fe9…` $293,2k — pemegang lama**, yaitu 57 % dari seluruh jual top-10 = **satu wallet mendistribusi**.
+* **Pembeli ≥$2k dalam 3 jam yang belum menjual sama sekali: 23 wallet, total $173,3k** (terbesar `0xb08d29d8`
+  $24,9k, `0x7d613c63` $20,3k = treasury, `0x5107a9bc` $18,3k).
+* Arus per jam 6 j terakhir (wallet nyata): −6 j +$101,0k · −5 j +$45,4k · −4 j −$38,5k · −3 j +$27,0k ·
+  −2 j −$15,9k · −1 j +$15,4k → tidak ada satu jam pun dengan akumulasi besar yang bertahan.
+
+### 8.3 Likuiditas, holder, KOL
+
+* **Likuiditas pool utama $1,1075 jt** (GeckoTerminal) vs ±$1,16 jt yang dicatat bagian 2 beberapa jam sebelumnya →
+  turun ±5 %, sejalan dengan harga; **tidak terlihat penarikan LP mendadak**. `arc_pool_liq` **tidak** memuat pool
+  ini (alasan sama: v3, bukan v4). ❔
+* **Holder count 24 j lalu tidak terukur** — `token_snapshots` id 4368696 baru dimulai 16 Sep 08:14 dan kueri
+  holder tidak berhasil dijalankan dalam jendela waktu permintaan ini (SSH putus-nyambung). Angka holder terakhir
+  yang sah tetap **15.801** dari bagian 2. ❔
+* **`arc_tape` (trenches, 147 wallet KOL fomo.family) tidak punya satu pun fill ARGUS** (0 baris untuk CA maupun
+  simbol) → **tidak ada wallet handle inti/Elit Global yang terlihat beli atau jual ARGUS 24 jam terakhir**;
+  satu-satunya jejak KOL tetap **13 alert `m0f0`** dari bagian 3.
+
+### 8.4 Vonis data (bukan saran)
+
+**DISTRIBUSI condong — campuran, dengan satu penyangga buatan.**
+
+* Pola: **ribuan pembeli baru bertiket kecil menyerap penjual besar**. 3.136 dari 3.493 wallet 24 j adalah wallet
+  baru, median beli $75–91, sementara jual ≥$1k ($4,90 jt) melampaui beli ≥$1k ($3,77 jt).
+* Penyangga: **buyback treasury `0x7d613c63` (+$250k/24 j, +$20k/3 j)** dan 10 dari 20 wallet netto terbesar yang
+  menambah dalam 3 jam. Ini nyata, tetapi buyback treasury **bukan permintaan pasar** — ia dibiayai fee platform.
+
+**Tiga angka paling menentukan:** (1) **netto −$355,5k / 24 j** dengan harga −45,6 %; (2) **jual ≥$1k $4,90 jt vs
+beli ≥$1k $3,77 jt**; (3) **satu pemegang lama menjual $293,2k dalam 6 jam** = 57 % jual top-10.
+
+**Kartu `📊 ARGUS ARUS WALLET` dikirim** dari server (`--chat=sinyal,arc`, `nice -n 10`, tanpa restart):
+**sinyal msg 69191 · grup ARC msg 69192**, dengan kalimat *"Info, bukan rekomendasi; keputusan pemilik."*
