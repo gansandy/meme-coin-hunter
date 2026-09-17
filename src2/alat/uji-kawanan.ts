@@ -9,7 +9,7 @@
 //   5. Sanity config: KW* TIDAK ada di pt.varianGerbang, exit X1 sesuai yang dibekukan, lengan ke-4 BUY+SUP ada.
 import Database from "better-sqlite3";
 import {
-  bacaPerdagangan, hitungLengan, momentumPct, nilaiLengan, infra, kodeVarian, KODE_KW, barDanTape,
+  bacaPerdagangan, hitungLengan, momentumPct, nilaiLengan, infra, kodeVarian, KODE_KW, barDanTape, petaHandleFomo,
   type Perdagangan,
 } from "../belajar/kawanan.js";
 import { deteksiSupport, zonaAktif } from "../keputusan/support.js";
@@ -72,7 +72,7 @@ console.log("2. Tiga lengan: BUY / ROT-node / ROT-edge");
   const beli: Perdagangan[] = [];
   const jual: Perdagangan[] = [];
   const mk = (tx: string, wallet: string, token: string, arah: number, pada: number): Perdagangan =>
-    ({ tx, wallet, token, arah, pada, usd: 100, hargaMentah: 1, quote: "0xusdg" });
+    ({ tx, wallet, token, arah, pada, usd: 100, hargaMentah: 1, quote: "0xusdg", pengirim: null, blok: null, diterima: null, handle: null, cocok: null });
   // 5 wallet membeli B. Wallet 1–3 baru saja menjual A (rotasi dari SUMBER YANG SAMA).
   // Wallet 4 baru saja menjual C (rotasi, tetapi sumber berbeda). Wallet 5 tidak menjual apa pun.
   for (let i = 1; i <= 5; i++) beli.push(mk(`0xb${i}`, w(i), TOK_B, 1, KINI - 3 * MNT));
@@ -118,7 +118,7 @@ console.log("3. Jendela dihitung mundur dari momen keputusan");
 console.log("4. Momentum sebelum sinyal");
 {
   const mk = (pada: number, harga: number): Perdagangan =>
-    ({ tx: `0x${pada}`, wallet: w(1), token: TOK_B, arah: 1, pada, usd: 10, hargaMentah: harga, quote: "0xusdg" });
+    ({ tx: `0x${pada}`, wallet: w(1), token: TOK_B, arah: 1, pada, usd: 10, hargaMentah: harga, quote: "0xusdg", pengirim: null, blok: null, diterima: null, handle: null, cocok: null });
   const naik = [mk(KINI - 16 * MNT, 100), mk(KINI - 15.5 * MNT, 100), mk(KINI - 1 * MNT, 150), mk(KINI - 0.5 * MNT, 150)];
   const m = momentumPct(naik, KINI, 15);
   harap(m !== null && Math.abs(m - 50) < 1e-6, `momentum +50 % terbaca (dapat ${m})`);
@@ -155,6 +155,30 @@ console.log("5. Lengan BUY+SUP (entry teknikal di zona support)");
   // bar hanya dari data ≤ pada
   harap(barDanTape(TOK_B, KINI - 4 * 3600e3, KINI - 10 * MNT, db).bar.every((b) => b.ts <= KINI - 10 * MNT + 60_000),
     "bar tidak pernah memuat data sesudah momen keputusan");
+}
+
+// ═══════════ 5b. Wallet terpantau (Elit Global) di tape ═══════════
+console.log("5b. Pencocokan handle fomo_wallet pada tape rh_swap");
+{
+  const db = dbMemori();
+  db.prepare("CREATE TABLE fomo_wallet (handle TEXT, chain TEXT, wallet TEXT)").run();
+  const KONTRAK = w(11);              // dompet KONTRAK Fomo milik @bjornXBT
+  const ROUTER_ELIT = w(12);          // alamat elit yang muncul di sisi pengirim (topics[2])
+  db.prepare("INSERT INTO fomo_wallet VALUES (?,?,?)").run("bjornXBT", "robinhood", KONTRAK.toUpperCase());
+  db.prepare("INSERT INTO fomo_wallet VALUES (?,?,?)").run("Friday7th", "robinhood", ROUTER_ELIT);
+  db.prepare("INSERT INTO fomo_wallet VALUES (?,?,?)").run("solanaOnly", "solana", "5xSoLaNa");
+  const peta = petaHandleFomo(db);
+  harap(peta.get(KONTRAK) === "bjornXBT", "alamat fomo_wallet dibaca huruf kecil (UPPERCASE di DB tetap cocok)");
+  harap(!peta.has("5xsolana"), "alamat non-EVM tidak masuk peta chain Robinhood");
+
+  tulis(db, { tx: "0xelit1", pada: KINI - MNT, token: TOK_B, arah: 1, wallet: KONTRAK, usd: 250 });
+  tulis(db, { tx: "0xbiasa", pada: KINI - MNT, token: TOK_B, arah: 1, wallet: w(20), usd: 30 });
+  const t = bacaPerdagangan(KINI - 10 * MNT, KINI, db, peta);
+  const elit = t.find((x) => x.tx === "0xelit1")!;
+  harap(elit.handle === "bjornXBT" && elit.cocok === "wallet", "beli lewat dompet kontrak → handle + cocok='wallet'");
+  harap(t.find((x) => x.tx === "0xbiasa")!.handle === null, "wallet biasa tidak diberi handle");
+  harap(elit.blok !== null && elit.usd === 250, "blok & ukuran USD ikut terbawa ke logical trade");
+  harap(t.every((x) => x.pengirim === "0xrouter"), "pengirim (topics[2]) disimpan untuk pencocokan sisi router");
 }
 
 // ═══════════ 6. Sanity config & kode varian ═══════════

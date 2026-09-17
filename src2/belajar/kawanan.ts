@@ -73,6 +73,28 @@ export interface Perdagangan {
   tx: string; wallet: string; token: string; arah: number; pada: number; usd: number | null;
   /** harga mentah = jumlah_quote / jumlah_token (satuan mentah). Rasio antar waktu BEBAS desimal. */
   hargaMentah: number | null; quote: string | null;
+  /** topics[2] event Swap = router/pemanggil. Disimpan karena dompet kontrak Fomo bisa muncul di sisi ini. */
+  pengirim: string | null;
+  blok: number | null;
+  diterima: number | null;
+  /** handle pemilik bila alamatnya ada di `fomo_wallet` (dompet KONTRAK per pengguna), kalau tidak null. */
+  handle: string | null;
+  /** dari sisi mana handle cocok: kaki Transfer atau pengirim. */
+  cocok: "wallet" | "pengirim" | null;
+}
+
+/**
+ * Peta alamat EVM → handle dari `fomo_wallet`. Alamat Fomo adalah dompet KONTRAK per pengguna, jadi alamat
+ * kontrak itulah yang diperlakukan sebagai pemilik ekonomi — bukan pembayar gas dan bukan router.
+ */
+export function petaHandleFomo(db = getDb()): Map<string, string> {
+  const out = new Map<string, string>();
+  try {
+    for (const r of db.prepare("SELECT handle, lower(wallet) w FROM fomo_wallet WHERE wallet LIKE '0x%'").all() as Array<{ handle: string; w: string }>) {
+      if (r.w && r.handle && !out.has(r.w)) out.set(r.w, r.handle);
+    }
+  } catch { /* tabel belum ada */ }
+  return out;
 }
 
 /**
@@ -80,22 +102,27 @@ export interface Perdagangan {
  * PRIMARY KEY (blok, log_index) setara. Satu rute multi-hop / multicall menghasilkan BEBERAPA log Swap untuk
  * satu keputusan manusia, jadi logical trade = DISTINCT (tx, wallet, token, arah) dan waktunya = log PERTAMA.
  */
-export function bacaPerdagangan(sejak: number, sampai: number, db = getDb()): Perdagangan[] {
+export function bacaPerdagangan(sejak: number, sampai: number, db = getDb(), handles?: Map<string, string>): Perdagangan[] {
   const rows = db.prepare(
     `SELECT tx, wallet, token, arah, MIN(pada) pada, SUM(usd) usd, quote,
-            MIN(jumlah_quote) jq, MIN(jumlah_token) jt
+            MIN(jumlah_quote) jq, MIN(jumlah_token) jt, MIN(pengirim) pengirim, MIN(blok) blok, MIN(diterima) diterima
        FROM rh_swap
       WHERE pada > ? AND pada <= ? AND wallet IS NOT NULL AND token IS NOT NULL AND arah IS NOT NULL
       GROUP BY tx, wallet, token, arah`,
-  ).all(sejak, sampai) as Array<{ tx: string; wallet: string; token: string; arah: number; pada: number; usd: number | null; quote: string | null; jq: string | null; jt: string | null }>;
+  ).all(sejak, sampai) as Array<{ tx: string; wallet: string; token: string; arah: number; pada: number; usd: number | null; quote: string | null; jq: string | null; jt: string | null; pengirim: string | null; blok: number | null; diterima: number | null }>;
   const out: Perdagangan[] = [];
   for (const r of rows) {
     const w = r.wallet.toLowerCase(), t = r.token.toLowerCase();
     if (infra(w) || infra(t)) continue;
     const jq = r.jq ? Number(r.jq) : 0, jt = r.jt ? Number(r.jt) : 0;
+    const p = r.pengirim ? r.pengirim.toLowerCase() : null;
+    const hW = handles?.get(w) ?? null;
+    const hP = hW ? null : (p ? handles?.get(p) ?? null : null);
     out.push({
       tx: r.tx, wallet: w, token: t, arah: r.arah, pada: r.pada, usd: r.usd,
       hargaMentah: jq > 0 && jt > 0 ? jq / jt : null, quote: r.quote,
+      pengirim: p, blok: r.blok, diterima: r.diterima,
+      handle: hW ?? hP, cocok: hW ? "wallet" : hP ? "pengirim" : null,
     });
   }
   return out.sort((a, b) => a.pada - b.pada);
@@ -257,7 +284,8 @@ export async function kawananTick(): Promise<void> {
     return;
   }
 
-  const semua = bacaPerdagangan(kini - jendelaMs - rotasiMs, kini, db);
+  const handles = petaHandleFomo(db);
+  const semua = bacaPerdagangan(kini - jendelaMs - rotasiMs, kini, db, handles);
   const beli = semua.filter((t) => t.arah === 1 && t.pada > kini - jendelaMs);
   const jual = semua.filter((t) => t.arah === 0);
   if (!beli.length) return;
@@ -360,6 +388,54 @@ export async function kawananTick(): Promise<void> {
   }
 
   await prosesTungguSupport(kini, bukaPer, { unknownPct, lagP50, lagP95 }, db);
+  await catatTerpantau(semua, per, kini, db);
+}
+
+// ───────────── 7b. Wallet terpantau (Elit Global) di tape rh_swap — PENGAMATAN + kartu ─────────────
+
+/**
+ * Tandai logical trade yang alamatnya ada di `fomo_wallet` (dompet KONTRAK per pengguna = pemilik ekonomi),
+ * simpan ke `wallet_terpantau_trade`, dan kirim kartu 👑 ELIT GLOBAL saat anggota MEMBELI token muda.
+ * Riset KE: 6 dari 8 handle Elit Global nol baris di semua sumber lama — cakupan inilah yang selama ini hilang.
+ * Ini TIDAK mengubah lengan uji yang sudah dibekukan; ia tidak pernah membuka posisi.
+ */
+async function catatTerpantau(trades: Perdagangan[], per: Map<string, HitungLengan>, kini: number, db = getDb()): Promise<void> {
+  const cfg = getConfig().kawanan;
+  const dengan = trades.filter((t) => t.handle !== null);
+  if (!dengan.length) return;
+  const ins = (() => {
+    try {
+      return db.prepare(
+        `INSERT OR IGNORE INTO wallet_terpantau_trade (handle, wallet, cocok, chain, token, arah, usd, blok, tx, pada, diterima, umur_menit, pembeli8)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      );
+    } catch { return null; }  // migrasi 069 belum jalan
+  })();
+  if (!ins) return;
+
+  for (const t of dengan) {
+    const sem = semesta(t.token, kini, cfg.umurMaksJam, db);
+    const pembeli8 = per.get(t.token)?.buy.size ?? null;
+    const baru = ins.run(t.handle, t.cocok === "pengirim" ? (t.pengirim ?? t.wallet) : t.wallet, t.cocok ?? "wallet",
+      CHAIN, t.token, t.arah, t.usd, t.blok, t.tx, t.pada, t.diterima, sem.umurMenit, pembeli8).changes > 0;
+    if (!baru || t.arah !== 1) continue;
+    // Kartu hanya untuk BELI token umur ≤ 24 jam, maksimum 1 kartu per token per jam.
+    if (sem.umurMenit === null || sem.umurMenit > cfg.umurMaksJam * 60) continue;
+    const kunci = `kawanan_elit_${t.token}`;
+    if (kini - Number(kvGet(kunci) ?? 0) < 3600e3) continue;
+    kvSet(kunci, String(kini));
+    const tok = await tokenRow(t.token);
+    const teks = [
+      `👑 ELIT GLOBAL beli — @${t.handle} · $${tok?.symbol ?? "?"} (robinhood)`,
+      `Ukuran ${t.usd === null ? "? (quote bukan stabil)" : usdFmt(t.usd)} · umur token ${Math.round(sem.umurMenit)} mnt · likuiditas ${usdFmt(tok?.liquidity_usd)}`,
+      `Pembeli unik ${cfg.jendelaMenit} mnt terakhir: ${pembeli8 ?? "?"}`,
+      `Cocok lewat ${t.cocok === "pengirim" ? "pengirim (topics[2])" : "kaki Transfer"} — alamat Fomo = dompet KONTRAK per pengguna.`,
+      `⚠️ Pengamatan dari tape chain, bukan posisi dan bukan ajakan beli.`,
+      `\`${t.token}\``,
+      `https://gmgn.ai/robinhood/token/${t.token}`,
+    ].join("\n");
+    logger.info(teks); notify(teks); notifySinyal(teks);
+  }
 }
 
 // ───────────────────────── 8. Lengan BUY+SUP: menunggu zona support ─────────────────────────
@@ -541,6 +617,18 @@ export function ringkasKawanan(jam = 24, db = getDb()): string {
        FROM kawanan_peluang WHERE pada >= ?`,
   ).get(sejak) as { n: number; r1: number; u: number; ap: number; k: number };
   if (f.n) baris.push(`Filter sendiri-sendiri dari ${f.n} peluang: rank1 ${f.r1} · umur≤24j ${f.u} · anti-pump ${f.ap} · konfirmasi2 ${f.k}`);
+  try {
+    const wt = db.prepare(
+      `SELECT count(*) n, count(DISTINCT handle) h, count(DISTINCT token) tk, sum(arah = 1) beli
+         FROM wallet_terpantau_trade WHERE pada >= ?`,
+    ).get(sejak) as { n: number; h: number; tk: number; beli: number | null };
+    if (wt.n) {
+      const top = db.prepare(
+        `SELECT handle, count(*) n FROM wallet_terpantau_trade WHERE pada >= ? GROUP BY handle ORDER BY n DESC LIMIT 5`,
+      ).all(sejak) as Array<{ handle: string; n: number }>;
+      baris.push(`👑 Wallet terpantau di tape rh_swap: ${wt.n} trade (${wt.beli ?? 0} beli) · ${wt.h} handle · ${wt.tk} token — ${top.map((t) => `@${t.handle} ${t.n}`).join(", ")}`);
+    } else baris.push(`👑 Wallet terpantau di tape rh_swap: 0 trade dalam ${jam} jam (cakupan masih kosong, bukan bukti mereka tidak berdagang)`);
+  } catch { /* migrasi 069 belum jalan */ }
   const tkUnik = db.prepare(`SELECT count(DISTINCT token) n FROM kawanan_peluang WHERE pos_id IS NOT NULL`).get() as { n: number };
   const mulai = kvGet("kawanan_mulai");
   baris.push(`Token unik TERISI sejak mulai: ${tkUnik.n}/30 (batas operasional hari 7)${mulai ? ` · mulai ${wib(Number(mulai))}` : ""}`);

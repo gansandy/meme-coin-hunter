@@ -138,3 +138,25 @@ adalah penyegaran harga DexScreener saat sebuah posisi paper benar-benar dibuka,
 sudah membawa penjaga harga. Kolektor `rh-swap` tetap 2 permintaan/tick (1 req/dtk). Validasi hari 1 memakai
 spot-check RPC berjeda ≥ 2,5 dtk (≈ 0,4 req/dtk) dan tidak pernah paralel — RPC publik Robinhood menghukum
 **burst**, bukan laju. Kartu dibatasi `maksKartuPerJam` (6); peluang yang melebihi batas **tetap tercatat**.
+
+---
+
+## 10. Tambahan (perintah direktur, 17 Sep 2026 malam): wallet terpantau di tape `rh_swap`
+
+**Bukan lengan uji.** Lengan yang sudah dibekukan di §4 tidak berubah; ini pengamatan + kartu.
+
+Riset KE menemukan **6 dari 8 handle Elit Global nol baris** di semua sumber lama (copyfomo, tape, sumber_china).
+Itu **cakupan yang hilang**, bukan bukti mereka tidak berdagang. `rh_swap` merekam seluruh swap chain Robinhood,
+jadi alamat EVM handle di `fomo_wallet` (termasuk 6 anggota Elit Global yang baru diimpor: bjornXBT, Friday7th, dll.)
+dicocokkan langsung di tape.
+
+* Alamat Fomo adalah **dompet KONTRAK per pengguna**. Alamat kontrak itulah yang diperlakukan sebagai
+  **pemilik ekonomi** — bukan pembayar gas, bukan router.
+* Logical trade membawa kolom `handle` + `cocok` (`wallet` = kaki Transfer, `pengirim` = `topics[2]`).
+* Tabel `wallet_terpantau_trade` (migrasi `069_wallet_terpantau.sql`): handle, wallet, cocok, token, arah, usd,
+  blok, tx, waktu blok, waktu diterima, umur token, pembeli unik 8 menit. `UNIQUE(tx, wallet, token, arah)`.
+* Kartu **`👑 ELIT GLOBAL beli`** ke `notifySinyal` saat anggota terverifikasi **membeli** token umur ≤ 24 jam:
+  CA penuh, ukuran, umur, likuiditas, pembeli unik 8 menit, sisi kecocokan. Maksimum **1 kartu/token/jam**.
+  Ukuran `null` bila quote bukan stabil — ditulis "?", tidak pernah ditebak.
+* `/pm` menambahkan satu baris: jumlah trade, handle, token; **0 trade dilaporkan sebagai cakupan masih kosong**,
+  bukan sebagai bukti mereka tidak berdagang.
