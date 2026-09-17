@@ -1,0 +1,2480 @@
+{
+  "dibuat": "2026-09-17T09:08:38.621Z",
+  "kini": 1789580556571,
+  "topN": 30,
+  "minTokenUntung": 3,
+  "botTxJam": 25,
+  "cakupan": {
+    "solanaTotal": 133683,
+    "solanaPakai": 52701,
+    "solanaTanpaToken": 53264,
+    "solanaTanpaHarga": 27718,
+    "rhTotal": 14825,
+    "rhPakai": 14825
+  },
+  "nWalletSolana": 3434,
+  "nWalletRh": 124,
+  "pemenangSolana": [
+    {
+      "chain": "solana",
+      "wallet": "9CNyLECt2j8tnDhqxtjYk5HUhZ2b8Nwnyb7sfYN7vND2",
+      "handle": "rasmr",
+      "realized": 33602.1,
+      "tokenUntung": 5,
+      "tokenRugi": 2,
+      "txN": 52,
+      "maksTxJam": 23,
+      "hariAktif": 3,
+      "gayaMasuk": "pullback-ringan",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 7,
+      "nEpisodeUntung": 5,
+      "pnlTrade1Pct": 61.9,
+      "medianUmurMasukDetik": 18478,
+      "medianDdAth6j": -12.5,
+      "medianPosisi1j": 0.7,
+      "medianPosisi6j": 0.8,
+      "medianTangga": 1,
+      "medianAlertSebelumMnt": 91.4,
+      "pctAdaAlert60": 20,
+      "medianNetTape5m": -0.3,
+      "medianPegangMenit": 61.6,
+      "medianIrisan": 3,
+      "medianFraksiPuncak": 0.7,
+      "medianMultiple": 2.5,
+      "medianTurunDariPuncak": -7.7,
+      "pctJualKeKerumunan": 20,
+      "medianUkuranBeli": 5400.5,
+      "contoh": [
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 20815.9,
+          "cerita": "masuk saat token berumur 2.1 jam, di -21 % dari puncak 6 j, posisi 72 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 25 mnt lalu), saat tape trader lain justru NET JUAL (-33 %), $54941 dalam 12 beli; keluar setelah 4.2 jam dalam 9 irisan, jual pertama -8 % dari puncak berjalan, menangkap 66 % puncak 6 j, 5.38× harga masuk; net $20816"
+        },
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 15660.1,
+          "cerita": "masuk saat token berumur 5.1 jam, di -24 % dari puncak 6 j, posisi 115 % rentang 1 j, SEBELUM alert KOL (alert baru 8 mnt kemudian), ikut arus beli tape (+56 %), $23181 dalam 6 beli; keluar setelah 1.0 jam dalam 6 irisan, jual pertama 0 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 57 % puncak 6 j, 2.46× harga masuk; net $15660"
+        },
+        {
+          "symbol": "TIFFANY",
+          "ca": "3rle3pfhsv2kpptzpms4hlzwyjpscxhp3zafq7rxi18j",
+          "realized": 545.5,
+          "cerita": "masuk -3 dtk setelah pool lahir, di/ dekat puncak 6 j (0 %), SEBELUM alert KOL (alert baru 0 mnt kemudian), $393 dalam 1 beli; keluar setelah 10 mnt dalam 1 irisan, jual pertama -84 % dari puncak berjalan, volume tape 5 mnt turun 70 %, menangkap 16 % puncak 6 j, 5.19× harga masuk; net $545"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "GasufwT2oxV3hQNhNPhjbVfZyUmxoEWVWxzEcxkcgY3m",
+      "handle": "Zevry",
+      "realized": 15827.4,
+      "tokenUntung": 3,
+      "tokenRugi": 2,
+      "txN": 87,
+      "maksTxJam": 24,
+      "hariAktif": 4,
+      "gayaMasuk": "pullback-ringan",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 5,
+      "nEpisodeUntung": 3,
+      "pnlTrade1Pct": 111,
+      "medianUmurMasukDetik": 3099,
+      "medianDdAth6j": -17.7,
+      "medianPosisi1j": 0.3,
+      "medianPosisi6j": 0.2,
+      "medianTangga": 2,
+      "medianAlertSebelumMnt": 9.3,
+      "pctAdaAlert60": 66.7,
+      "medianNetTape5m": -0.1,
+      "medianPegangMenit": 121.6,
+      "medianIrisan": 2,
+      "medianFraksiPuncak": 0.6,
+      "medianMultiple": 2.3,
+      "medianTurunDariPuncak": -6.8,
+      "pctJualKeKerumunan": 33.3,
+      "medianUkuranBeli": 497.2,
+      "contoh": [
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 17562.9,
+          "cerita": "masuk 52 mnt setelah lahir, di -45 % dari puncak 6 j, posisi 53 % rentang 1 j, 13 alert KOL dalam 60 mnt sebelumnya (terakhir 9 mnt lalu), saat tape trader lain justru NET JUAL (-33 %), $45684 dalam 43 beli; keluar setelah 5.4 jam dalam 12 irisan, jual pertama -28 % dari puncak berjalan, volume tape 5 mnt turun 22 %, menangkap 49 % puncak 6 j, 13.55× harga masuk; net $17563"
+        },
+        {
+          "symbol": "STANKS",
+          "ca": "7trk8xvye2gg6nf9osbct8g6uvshdc1myzzhwdpzo6da",
+          "realized": 509.7,
+          "cerita": "masuk 2 mnt setelah lahir, di/ dekat puncak 6 j (0 %), 3 alert KOL dalam 60 mnt sebelumnya (terakhir 1 mnt lalu), ikut arus beli tape (+27 %), $497 dalam 1 beli; keluar setelah 49 mnt dalam 2 irisan, jual pertama -7 % dari puncak berjalan, menangkap 64 % puncak 6 j, 2.34× harga masuk; net $510"
+        },
+        {
+          "symbol": "STONK",
+          "ca": "6gmafsys4gk3fdao5fzzysqppzawsa4rujhacpmpungx",
+          "realized": 118.3,
+          "cerita": "masuk saat token berumur 780.6 jam, di -18 % dari puncak 6 j, posisi 28 % rentang 1 j, tanpa alert KOL di sekitarnya, tape seimbang, $4976 dalam 2 beli; keluar setelah 2.0 jam dalam 1 irisan, jual pertama -5 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 95 % puncak 6 j, 1.02× harga masuk; net $118"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "CsxpvZnCaVyFeia6y3VXJXowRdJrvceRX9myAYUpUQwr",
+      "handle": "retasoprano",
+      "realized": 15261.8,
+      "tokenUntung": 3,
+      "tokenRugi": 1,
+      "txN": 49,
+      "maksTxJam": 8,
+      "hariAktif": 3,
+      "gayaMasuk": "pullback-ringan",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 5,
+      "nEpisodeUntung": 4,
+      "pnlTrade1Pct": 70.3,
+      "medianUmurMasukDetik": 18232,
+      "medianDdAth6j": -22.6,
+      "medianPosisi1j": 0.7,
+      "medianPosisi6j": 0.6,
+      "medianTangga": 2,
+      "medianAlertSebelumMnt": 154.7,
+      "pctAdaAlert60": 25,
+      "medianNetTape5m": -1,
+      "medianPegangMenit": 146.3,
+      "medianIrisan": 1,
+      "medianFraksiPuncak": 0.4,
+      "medianMultiple": 1.2,
+      "medianTurunDariPuncak": 0,
+      "pctJualKeKerumunan": 25,
+      "medianUkuranBeli": 497.8,
+      "contoh": [
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 10725.7,
+          "cerita": "masuk saat token berumur 5.1 jam, di -72 % dari puncak 6 j, posisi 9 % rentang 1 j, SEBELUM alert KOL (alert baru 12 mnt kemudian), saat tape trader lain justru NET JUAL (-100 %), $4642 dalam 5 beli; keluar setelah 2.4 jam dalam 8 irisan, jual pertama -4 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 36 % puncak 6 j, 4.22× harga masuk; net $10726"
+        },
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 4498,
+          "cerita": "masuk 4 mnt setelah lahir, di/ dekat puncak 6 j (0 %), SEBELUM alert KOL (alert baru 55 mnt kemudian), saat tape trader lain justru NET JUAL (-100 %), $492 dalam 1 beli; keluar setelah 4.1 jam dalam 4 irisan, jual pertama 0 % dari puncak berjalan, menangkap 4 % puncak 6 j, 10.15× harga masuk; net $4498"
+        },
+        {
+          "symbol": "biketyson",
+          "ca": "cbytnf7upzvewhh4zp6umogm2rwahhmgrjwljnpwpump",
+          "realized": 46.1,
+          "cerita": "masuk saat token berumur 272.0 jam, di -23 % dari puncak 6 j, posisi 112 % rentang 1 j, 1 alert KOL dalam 60 mnt sebelumnya (terakhir 12 mnt lalu), ikut arus beli tape (+100 %), $2068 dalam 4 beli; keluar setelah 34 mnt dalam 1 irisan, jual pertama 1 % dari puncak berjalan, volume tape 5 mnt turun 80 %, menangkap 81 % puncak 6 j, 1.21× harga masuk; net $46"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "HTYho9ioTJcS4Dymi57HB65RBFu549gjyQ7kncfkknti",
+      "handle": "xbrazilzz",
+      "realized": 13728.5,
+      "tokenUntung": 15,
+      "tokenRugi": 6,
+      "txN": 140,
+      "maksTxJam": 13,
+      "hariAktif": 3,
+      "gayaMasuk": "breakout-puncak",
+      "gayaKeluar": "kilat",
+      "nEpisode": 23,
+      "nEpisodeUntung": 15,
+      "pnlTrade1Pct": 37.5,
+      "medianUmurMasukDetik": 2726,
+      "medianDdAth6j": -13.5,
+      "medianPosisi1j": 0.9,
+      "medianPosisi6j": 0.7,
+      "medianTangga": 1,
+      "medianAlertSebelumMnt": 14.9,
+      "pctAdaAlert60": 66.7,
+      "medianNetTape5m": 0.7,
+      "medianPegangMenit": 11,
+      "medianIrisan": 1,
+      "medianFraksiPuncak": 0.7,
+      "medianMultiple": 1.4,
+      "medianTurunDariPuncak": -7.8,
+      "pctJualKeKerumunan": 26.7,
+      "medianUkuranBeli": 768.9,
+      "contoh": [
+        {
+          "symbol": "WET",
+          "ca": "h1q6vf9x2ewo7xxqj2qb2utdwkjdlawf1y3sefrautgz",
+          "realized": 5142.8,
+          "cerita": "masuk 10 mnt setelah lahir, di/ dekat puncak 6 j (22 %), posisi 697 % rentang 1 j, 5 alert KOL dalam 60 mnt sebelumnya (terakhir 2 mnt lalu), tape seimbang, $501 dalam 1 beli; keluar setelah 2.6 jam dalam 9 irisan, jual pertama -57 % dari puncak berjalan, menangkap 43 % puncak 6 j, 11.26× harga masuk; net $5143"
+        },
+        {
+          "symbol": "TIFFANY",
+          "ca": "3rle3pfhsv2kpptzpms4hlzwyjpscxhp3zafq7rxi18j",
+          "realized": 2507.2,
+          "cerita": "masuk 4 dtk setelah pool lahir, di/ dekat puncak 6 j (0 %), SEBELUM alert KOL (alert baru 0 mnt kemudian), ikut arus beli tape (+100 %), $493 dalam 1 beli; keluar setelah 5 mnt dalam 4 irisan, jual pertama 48 % dari puncak berjalan, menangkap 61 % puncak 6 j, 19.52× harga masuk; net $2507"
+        },
+        {
+          "symbol": "BOLDCOIN",
+          "ca": "ezdoywmpisfvuf68t4rnndqupncntuckzzngnslgwzcb",
+          "realized": 2312.9,
+          "cerita": "masuk 45 mnt setelah lahir, di -72 % dari puncak 6 j, posisi 15 % rentang 1 j, 5 alert KOL dalam 60 mnt sebelumnya (terakhir 32 mnt lalu), ikut arus beli tape (+100 %), $3120 dalam 4 beli; keluar setelah 2.5 jam dalam 5 irisan, jual pertama 0 % dari puncak berjalan, menangkap 58 % puncak 6 j, 7.58× harga masuk; net $2313"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "CYuNkf84vXMwioWJSDaTPAHdUojb3DA4E267KWnFMirM",
+      "handle": "superdupercycle",
+      "realized": 13221.9,
+      "tokenUntung": 4,
+      "tokenRugi": 0,
+      "txN": 40,
+      "maksTxJam": 4,
+      "hariAktif": 3,
+      "gayaMasuk": "pullback-ringan",
+      "gayaKeluar": "kilat",
+      "nEpisode": 4,
+      "nEpisodeUntung": 4,
+      "pnlTrade1Pct": 90.3,
+      "medianUmurMasukDetik": 19978,
+      "medianDdAth6j": -21.9,
+      "medianPosisi1j": 0.6,
+      "medianPosisi6j": 0.3,
+      "medianTangga": 2,
+      "medianAlertSebelumMnt": 5.2,
+      "pctAdaAlert60": 50,
+      "medianNetTape5m": 0.3,
+      "medianPegangMenit": 10.5,
+      "medianIrisan": 2,
+      "medianFraksiPuncak": 0.5,
+      "medianMultiple": 1.3,
+      "medianTurunDariPuncak": 0,
+      "pctJualKeKerumunan": 50,
+      "medianUkuranBeli": 505.5,
+      "contoh": [
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 11943.7,
+          "cerita": "masuk saat token berumur 1.8 jam, di -16 % dari puncak 6 j, posisi 77 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 5 mnt lalu), ikut arus beli tape (+29 %), $13119 dalam 5 beli; keluar setelah 18.5 jam dalam 6 irisan, jual pertama 12 % dari puncak berjalan, menangkap 54 % puncak 6 j, 7.41× harga masuk; net $11944"
+        },
+        {
+          "symbol": "POT",
+          "ca": "4r2vepdvy7gdcm2vkuay6ebbfwsysesdjou1qgkumfnf",
+          "realized": 764.7,
+          "cerita": "masuk saat token berumur 11.1 jam, di -60 % dari puncak 6 j, posisi 1 % rentang 1 j, tanpa alert KOL di sekitarnya, $2464 dalam 2 beli; keluar setelah 10 mnt dalam 2 irisan, jual pertama 0 % dari puncak berjalan, menangkap 28 % puncak 6 j, 1.37× harga masuk; net $765"
+        },
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 373.2,
+          "cerita": "masuk saat token berumur 5.5 jam, di/ dekat puncak 6 j (-1 %), posisi 99 % rentang 1 j, 2 alert KOL dalam 60 mnt sebelumnya (terakhir 2 mnt lalu), ikut arus beli tape (+40 %), $1974 dalam 1 beli; keluar setelah 6 mnt dalam 1 irisan, jual pertama 3 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 59 % puncak 6 j, 1.35× harga masuk; net $373"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "8fgfCqKw843YoBmSPfo6kQov1Pfc4Qwi8pnLMpPhx49U",
+      "handle": "the_villain",
+      "realized": 12371.1,
+      "tokenUntung": 3,
+      "tokenRugi": 1,
+      "txN": 55,
+      "maksTxJam": 21,
+      "hariAktif": 4,
+      "gayaMasuk": "pullback-ringan",
+      "gayaKeluar": "pegang-lama",
+      "nEpisode": 4,
+      "nEpisodeUntung": 3,
+      "pnlTrade1Pct": 100.3,
+      "medianUmurMasukDetik": 1209332,
+      "medianDdAth6j": -11.6,
+      "medianPosisi1j": 0.5,
+      "medianPosisi6j": 0.2,
+      "medianTangga": 1,
+      "medianAlertSebelumMnt": 165.5,
+      "pctAdaAlert60": 33.3,
+      "medianNetTape5m": 0.9,
+      "medianPegangMenit": 1079.2,
+      "medianIrisan": 2,
+      "medianFraksiPuncak": 0.8,
+      "medianMultiple": 1.3,
+      "medianTurunDariPuncak": -0.2,
+      "pctJualKeKerumunan": 33.3,
+      "medianUkuranBeli": 749.6,
+      "contoh": [
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 12411,
+          "cerita": "masuk 38 mnt setelah lahir, di -11 % dari puncak 6 j, posisi 89 % rentang 1 j, 9 alert KOL dalam 60 mnt sebelumnya (terakhir 4 mnt lalu), ikut arus beli tape (+63 %), $32966 dalam 21 beli; keluar setelah 18.0 jam dalam 14 irisan, jual pertama 0 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 52 % puncak 6 j, 13.11× harga masuk; net $12411"
+        },
+        {
+          "symbol": "ZCAT",
+          "ca": "hcrlc9vdgjlek154xdawfb1dmvj98dosqcwthgqidejr",
+          "realized": 141.2,
+          "cerita": "masuk saat token berumur 335.9 jam, di -15 % dari puncak 6 j, posisi 4 % rentang 1 j, tanpa alert KOL di sekitarnya, ikut arus beli tape (+100 %), $497 dalam 1 beli; keluar setelah 50.2 jam dalam 2 irisan, jual pertama -2 % dari puncak berjalan, menangkap 97 % puncak 6 j, 1.28× harga masuk; net $141"
+        },
+        {
+          "symbol": "CATE",
+          "ca": "ai66lhzg9mczg1wkdawwqduvaxpnduuv8m3uyq5ppump",
+          "realized": 9,
+          "cerita": "masuk saat token berumur 1234.1 jam, di -12 % dari puncak 6 j, posisi 52 % rentang 1 j, SEBELUM alert KOL (alert baru 7 mnt kemudian), ikut arus beli tape (+85 %), $855 dalam 1 beli; keluar setelah 15 mnt dalam 1 irisan, jual pertama -0 % dari puncak berjalan, volume tape 5 mnt turun 99 %, menangkap 83 % puncak 6 j, 1.05× harga masuk; net $9"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "7D5fAcz2LTARqPc7D1L2aVFDajizw358PV4tPCTDJpE5",
+      "handle": "TheNightOwl888",
+      "realized": 10435.2,
+      "tokenUntung": 3,
+      "tokenRugi": 2,
+      "txN": 45,
+      "maksTxJam": 17,
+      "hariAktif": 3,
+      "gayaMasuk": "breakout-puncak",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 7,
+      "nEpisodeUntung": 3,
+      "pnlTrade1Pct": 89.1,
+      "medianUmurMasukDetik": 2979,
+      "medianDdAth6j": -5.8,
+      "medianPosisi1j": 0.9,
+      "medianPosisi6j": 0.9,
+      "medianTangga": 3,
+      "medianAlertSebelumMnt": 5.7,
+      "pctAdaAlert60": 66.7,
+      "medianNetTape5m": 0.9,
+      "medianPegangMenit": 79.3,
+      "medianIrisan": 6,
+      "medianFraksiPuncak": 0.5,
+      "medianMultiple": 2.8,
+      "medianTurunDariPuncak": -26,
+      "pctJualKeKerumunan": 33.3,
+      "medianUkuranBeli": 1376.5,
+      "contoh": [
+        {
+          "symbol": "HUHCAT",
+          "ca": "a9ahyeqb7nqk7lzuraw7rbczyrjy2drve6nqwffhkrdh",
+          "realized": 9302.1,
+          "cerita": "masuk 50 mnt setelah lahir, di/ dekat puncak 6 j (0 %), posisi 100 % rentang 1 j, 1 alert KOL dalam 60 mnt sebelumnya (terakhir 5 mnt lalu), ikut arus beli tape (+100 %), $7404 dalam 10 beli; keluar setelah 1.3 jam dalam 7 irisan, jual pertama -26 % dari puncak berjalan, menangkap 48 % puncak 6 j, 5.35× harga masuk; net $9302"
+        },
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 2007.2,
+          "cerita": "masuk saat token berumur 5.1 jam, di -52 % dari puncak 6 j, posisi 74 % rentang 1 j, SEBELUM alert KOL (alert baru 10 mnt kemudian), ikut arus beli tape (+85 %), $3471 dalam 3 beli; keluar setelah 1.4 jam dalam 6 irisan, jual pertama -52 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 42 % puncak 6 j, 2.85× harga masuk; net $2007"
+        },
+        {
+          "symbol": "POT",
+          "ca": "4r2vepdvy7gdcm2vkuay6ebbfwsysesdjou1qgkumfnf",
+          "realized": 163.5,
+          "cerita": "masuk 42 mnt setelah lahir, di -6 % dari puncak 6 j, posisi 94 % rentang 1 j, 4 alert KOL dalam 60 mnt sebelumnya (terakhir 6 mnt lalu), ikut arus beli tape (+44 %), $897 dalam 1 beli; keluar setelah 3 mnt dalam 1 irisan, jual pertama 10 % dari puncak berjalan, menangkap 84 % puncak 6 j, 1.18× harga masuk; net $164"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "ByPcQfuXRJhHU9uSHrgJ1E3SgMuKucvrXW8YUL8zc9rB",
+      "handle": "Icarus_Capital",
+      "realized": 8895.9,
+      "tokenUntung": 3,
+      "tokenRugi": 5,
+      "txN": 96,
+      "maksTxJam": 21,
+      "hariAktif": 2,
+      "gayaMasuk": "pullback-ringan",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 14,
+      "nEpisodeUntung": 8,
+      "pnlTrade1Pct": 79.8,
+      "medianUmurMasukDetik": 19275,
+      "medianDdAth6j": -22.2,
+      "medianPosisi1j": 0.6,
+      "medianPosisi6j": 0.8,
+      "medianTangga": 2,
+      "medianAlertSebelumMnt": 11.6,
+      "pctAdaAlert60": 62.5,
+      "medianNetTape5m": -0.1,
+      "medianPegangMenit": 25.5,
+      "medianIrisan": 2,
+      "medianFraksiPuncak": 0.7,
+      "medianMultiple": 1.1,
+      "medianTurunDariPuncak": -2.9,
+      "pctJualKeKerumunan": 25,
+      "medianUkuranBeli": 1632.8,
+      "contoh": [
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 7097.4,
+          "cerita": "masuk saat token berumur 2.7 jam, di -22 % dari puncak 6 j, posisi 73 % rentang 1 j, 1 alert KOL dalam 60 mnt sebelumnya (terakhir 12 mnt lalu), tape seimbang, $18484 dalam 19 beli; keluar setelah 2.6 jam dalam 9 irisan, jual pertama -5 % dari puncak berjalan, menangkap 49 % puncak 6 j, 1.71× harga masuk; net $7097"
+        },
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 1842.7,
+          "cerita": "masuk saat token berumur 17.3 jam, di -13 % dari puncak 6 j, posisi 53 % rentang 1 j, SEBELUM alert KOL (alert baru 47 mnt kemudian), saat tape trader lain justru NET JUAL (-47 %), $12505 dalam 12 beli; keluar setelah 2.4 jam dalam 5 irisan, jual pertama -2 % dari puncak berjalan, menangkap 80 % puncak 6 j, 1.12× harga masuk; net $1843"
+        },
+        {
+          "symbol": "HUHCAT",
+          "ca": "a9ahyeqb7nqk7lzuraw7rbczyrjy2drve6nqwffhkrdh",
+          "realized": 666.1,
+          "cerita": "masuk saat token berumur 2.8 jam, di/ dekat puncak 6 j (-5 %), posisi 91 % rentang 1 j, tanpa alert KOL di sekitarnya, tape seimbang, $3766 dalam 2 beli; keluar setelah 11.6 jam dalam 2 irisan, jual pertama -4 % dari puncak berjalan, menangkap 96 % puncak 6 j, 1.20× harga masuk; net $666"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "GpGJDGppXZW8Q5NGWdcjS7GqUFTTZ7Dhru1VTb3uJYhT",
+      "handle": "Yogchill",
+      "realized": 8315.4,
+      "tokenUntung": 5,
+      "tokenRugi": 2,
+      "txN": 149,
+      "maksTxJam": 22,
+      "hariAktif": 3,
+      "gayaMasuk": "pullback-ringan",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 7,
+      "nEpisodeUntung": 5,
+      "pnlTrade1Pct": 102.8,
+      "medianUmurMasukDetik": 6753,
+      "medianDdAth6j": -24.3,
+      "medianPosisi1j": 0.6,
+      "medianPosisi6j": 0.7,
+      "medianTangga": 2,
+      "medianAlertSebelumMnt": 37.1,
+      "pctAdaAlert60": 80,
+      "medianNetTape5m": 0.1,
+      "medianPegangMenit": 182.9,
+      "medianIrisan": 2,
+      "medianFraksiPuncak": 0.6,
+      "medianMultiple": 1.2,
+      "medianTurunDariPuncak": -40,
+      "pctJualKeKerumunan": 0,
+      "medianUkuranBeli": 1199,
+      "contoh": [
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 8548.1,
+          "cerita": "masuk saat token berumur 2.9 jam, di -24 % dari puncak 6 j, posisi 57 % rentang 1 j, 13 alert KOL dalam 60 mnt sebelumnya (terakhir 24 mnt lalu), tape seimbang, $34840 dalam 31 beli; keluar setelah 16.9 jam dalam 46 irisan, jual pertama -62 % dari puncak berjalan, menangkap 34 % puncak 6 j, 1.49× harga masuk; net $8548"
+        },
+        {
+          "symbol": "BOLDCOIN",
+          "ca": "ezdoywmpisfvuf68t4rnndqupncntuckzzngnslgwzcb",
+          "realized": 654.5,
+          "cerita": "masuk 48 mnt setelah lahir, di -24 % dari puncak 6 j, posisi 74 % rentang 1 j, 5 alert KOL dalam 60 mnt sebelumnya (terakhir 35 mnt lalu), ikut arus beli tape (+50 %), $2324 dalam 2 beli; keluar setelah 3.0 jam dalam 2 irisan, jual pertama -50 % dari puncak berjalan, menangkap 43 % puncak 6 j, 1.43× harga masuk; net $654"
+        },
+        {
+          "symbol": "NEARKAT",
+          "ca": "6uty9itzmqq5qzvrbzfnnajntv7oysm9k97mvwnuzcxr",
+          "realized": 359.4,
+          "cerita": "masuk saat token berumur 166.9 jam, di -35 % dari puncak 6 j, posisi 43 % rentang 1 j, tanpa alert KOL di sekitarnya, $3332 dalam 5 beli; keluar setelah 46.4 jam dalam 2 irisan, jual pertama -40 % dari puncak berjalan, menangkap 100 % puncak 6 j, 1.16× harga masuk; net $359"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "AYCNe5sfJnnyLBbUjPrT7QZ71n3gBDm3yQ9p3L5WXmX8",
+      "handle": "Jklaub81",
+      "realized": 7654,
+      "tokenUntung": 5,
+      "tokenRugi": 0,
+      "txN": 92,
+      "maksTxJam": 11,
+      "hariAktif": 3,
+      "gayaMasuk": "breakout-puncak",
+      "gayaKeluar": "pegang-lama",
+      "nEpisode": 5,
+      "nEpisodeUntung": 5,
+      "pnlTrade1Pct": 43.3,
+      "medianUmurMasukDetik": 148378,
+      "medianDdAth6j": -9,
+      "medianPosisi1j": 0.8,
+      "medianPosisi6j": 0.3,
+      "medianTangga": 3,
+      "medianAlertSebelumMnt": 67.9,
+      "pctAdaAlert60": 40,
+      "medianNetTape5m": 0.3,
+      "medianPegangMenit": 1267.2,
+      "medianIrisan": 4,
+      "medianFraksiPuncak": 0.9,
+      "medianMultiple": 1.5,
+      "medianTurunDariPuncak": 0,
+      "pctJualKeKerumunan": 20,
+      "medianUkuranBeli": 681.5,
+      "contoh": [
+        {
+          "symbol": "CATE",
+          "ca": "ai66lhzg9mczg1wkdawwqduvaxpnduuv8m3uyq5ppump",
+          "realized": 3311.6,
+          "cerita": "masuk saat token berumur 1227.4 jam, di -9 % dari puncak 6 j, posisi 1 % rentang 1 j, SEBELUM alert KOL (alert baru 112 mnt kemudian), saat tape trader lain justru NET JUAL (-86 %), $25958 dalam 15 beli; keluar setelah 21.1 jam dalam 13 irisan, jual pertama 0 % dari puncak berjalan, volume tape 5 mnt turun 92 %, menangkap 105 % puncak 6 j, 1.07× harga masuk; net $3312"
+        },
+        {
+          "symbol": "biketyson",
+          "ca": "cbytnf7upzvewhh4zp6umogm2rwahhmgrjwljnpwpump",
+          "realized": 2041,
+          "cerita": "masuk saat token berumur 249.0 jam, di -40 % dari puncak 6 j, posisi 0 % rentang 1 j, tanpa alert KOL di sekitarnya, $9583 dalam 12 beli; keluar setelah 59.8 jam dalam 12 irisan, jual pertama 5 % dari puncak berjalan, menangkap 126 % puncak 6 j, 2.23× harga masuk; net $2041"
+        },
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 1887.7,
+          "cerita": "masuk saat token berumur 5.3 jam, di/ dekat puncak 6 j (-4 %), posisi 94 % rentang 1 j, 1 alert KOL dalam 60 mnt sebelumnya (terakhir 3 mnt lalu), ikut arus beli tape (+28 %), $4908 dalam 1 beli; keluar setelah 1.2 jam dalam 4 irisan, jual pertama 26 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 45 % puncak 6 j, 1.47× harga masuk; net $1888"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "3AVVDGVF5JWJDrPLF81nsmo5mJBqnUWDyWBCMtPFAUK4",
+      "handle": "Comrade",
+      "realized": 7560,
+      "tokenUntung": 4,
+      "tokenRugi": 3,
+      "txN": 71,
+      "maksTxJam": 11,
+      "hariAktif": 3,
+      "gayaMasuk": "pullback-ringan",
+      "gayaKeluar": "kilat",
+      "nEpisode": 7,
+      "nEpisodeUntung": 4,
+      "pnlTrade1Pct": 115.7,
+      "medianUmurMasukDetik": 13394,
+      "medianDdAth6j": -24.2,
+      "medianPosisi1j": 0.8,
+      "medianPosisi6j": 0.5,
+      "medianTangga": 1,
+      "medianAlertSebelumMnt": 19.5,
+      "pctAdaAlert60": 75,
+      "medianNetTape5m": 0.2,
+      "medianPegangMenit": 8.7,
+      "medianIrisan": 1,
+      "medianFraksiPuncak": 0.8,
+      "medianMultiple": 1.2,
+      "medianTurunDariPuncak": -8,
+      "pctJualKeKerumunan": 25,
+      "medianUkuranBeli": 442.9,
+      "contoh": [
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 8748.7,
+          "cerita": "masuk saat token berumur 3.7 jam, di -24 % dari puncak 6 j, posisi 46 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 19 mnt lalu), tape seimbang, $5538 dalam 7 beli; keluar setelah 3.3 jam dalam 13 irisan, jual pertama 14 % dari puncak berjalan, menangkap 77 % puncak 6 j, 1.96× harga masuk; net $8749"
+        },
+        {
+          "symbol": "biketyson",
+          "ca": "cbytnf7upzvewhh4zp6umogm2rwahhmgrjwljnpwpump",
+          "realized": 188.9,
+          "cerita": "masuk saat token berumur 303.4 jam, di -11 % dari puncak 6 j, posisi 106 % rentang 1 j, tanpa alert KOL di sekitarnya, ikut arus beli tape (+100 %), $6957 dalam 4 beli; keluar setelah 4.2 jam dalam 1 irisan, jual pertama -17 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 83 % puncak 6 j, 1.04× harga masuk; net $189"
+        },
+        {
+          "symbol": "WET",
+          "ca": "h1q6vf9x2ewo7xxqj2qb2utdwkjdlawf1y3sefrautgz",
+          "realized": 172.8,
+          "cerita": "masuk saat token berumur 25.5 jam, di -30 % dari puncak 6 j, posisi 79 % rentang 1 j, 1 alert KOL dalam 60 mnt sebelumnya (terakhir 53 mnt lalu), saat tape trader lain justru NET JUAL (-92 %), $443 dalam 1 beli; keluar setelah 9 mnt dalam 1 irisan, jual pertama -8 % dari puncak berjalan, menangkap 92 % puncak 6 j, 1.39× harga masuk; net $173"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "8TNLYruvnvcjkrFzAqyC32gThZRmZMoktf7gwbTvRfeE",
+      "handle": "TarpotBets372",
+      "realized": 6890.1,
+      "tokenUntung": 5,
+      "tokenRugi": 7,
+      "txN": 128,
+      "maksTxJam": 21,
+      "hariAktif": 3,
+      "gayaMasuk": "pullback-ringan",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 16,
+      "nEpisodeUntung": 7,
+      "pnlTrade1Pct": 91.7,
+      "medianUmurMasukDetik": 11761,
+      "medianDdAth6j": -16.2,
+      "medianPosisi1j": 0.7,
+      "medianPosisi6j": 0.8,
+      "medianTangga": 4,
+      "medianAlertSebelumMnt": 50.7,
+      "pctAdaAlert60": 57.1,
+      "medianNetTape5m": 0.3,
+      "medianPegangMenit": 93.3,
+      "medianIrisan": 2,
+      "medianFraksiPuncak": 0.6,
+      "medianMultiple": 1.4,
+      "medianTurunDariPuncak": -28.8,
+      "pctJualKeKerumunan": 28.6,
+      "medianUkuranBeli": 749.5,
+      "contoh": [
+        {
+          "symbol": "ALLINU",
+          "ca": "4mmqy9bwkxxttsk3w227q5abt6yfy8pmn9ze7wmaxky8",
+          "realized": 6318.4,
+          "cerita": "masuk saat token berumur 66.1 jam, di/ dekat puncak 6 j (5 %), posisi 112 % rentang 1 j, SEBELUM alert KOL (alert baru 78 mnt kemudian), ikut arus beli tape (+100 %), $7894 dalam 15 beli; keluar setelah 50.4 jam dalam 16 irisan, jual pertama -29 % dari puncak berjalan, menangkap 492 % puncak 6 j, 7.36× harga masuk; net $6318"
+        },
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 1205.1,
+          "cerita": "masuk saat token berumur 2.5 jam, di -16 % dari puncak 6 j, posisi 81 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 51 mnt lalu), ikut arus beli tape (+26 %), $2555 dalam 4 beli; keluar setelah 44 mnt dalam 1 irisan, jual pertama -30 % dari puncak berjalan, volume tape 5 mnt turun 23 %, dijual ke kerumunan yang masih beli, menangkap 36 % puncak 6 j, 1.72× harga masuk; net $1205"
+        },
+        {
+          "symbol": "DFC",
+          "ca": "8sqyfynm3g7tqjmm7eaxyjcdv9f5g3y7t92dzbuqkfws",
+          "realized": 424.1,
+          "cerita": "masuk saat token berumur 82.4 jam, di -11 % dari puncak 6 j, posisi 57 % rentang 1 j, tanpa alert KOL di sekitarnya, saat tape trader lain justru NET JUAL (-100 %), $3281 dalam 4 beli; keluar setelah 22.4 jam dalam 6 irisan, jual pertama -15 % dari puncak berjalan, volume tape 5 mnt turun 51 %, menangkap 90 % puncak 6 j, 1.30× harga masuk; net $424"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "7NPLMWgrFWEADvHu4BwzgpAKcyD42TWdgJAHWW2iYTJS",
+      "handle": "arangotrades",
+      "realized": 6443.1,
+      "tokenUntung": 3,
+      "tokenRugi": 2,
+      "txN": 91,
+      "maksTxJam": 13,
+      "hariAktif": 2,
+      "gayaMasuk": "dip-dalam",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 5,
+      "nEpisodeUntung": 3,
+      "pnlTrade1Pct": 118.9,
+      "medianUmurMasukDetik": 583866,
+      "medianDdAth6j": -34.8,
+      "medianPosisi1j": 0,
+      "medianPosisi6j": 0,
+      "medianTangga": 2,
+      "medianAlertSebelumMnt": 0.9,
+      "pctAdaAlert60": 66.7,
+      "medianNetTape5m": 0.8,
+      "medianPegangMenit": 36.6,
+      "medianIrisan": 2,
+      "medianFraksiPuncak": 0.6,
+      "medianMultiple": 1.2,
+      "medianTurunDariPuncak": -14.3,
+      "pctJualKeKerumunan": 66.7,
+      "medianUkuranBeli": 985.4,
+      "contoh": [
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 7658.5,
+          "cerita": "masuk saat token berumur 2.3 jam, di/ dekat puncak 6 j (-3 %), posisi 76 % rentang 1 j, 4 alert KOL dalam 60 mnt sebelumnya (terakhir 1 mnt lalu), ikut arus beli tape (+31 %), $13777 dalam 12 beli; keluar setelah 7.4 jam dalam 12 irisan, jual pertama -14 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 48 % puncak 6 j, 3.28× harga masuk; net $7659"
+        },
+        {
+          "symbol": "fomo",
+          "ca": "4tc5nt1b7p3ypyuqijcgsfjgloasih1upxi1h1jdpump",
+          "realized": 171.8,
+          "cerita": "masuk saat token berumur 12055.1 jam, 1 alert KOL dalam 60 mnt sebelumnya (terakhir 0 mnt lalu), ikut arus beli tape (+100 %), $985 dalam 1 beli; keluar setelah 10 mnt dalam 1 irisan, jual pertama -26 % dari puncak berjalan, volume tape 5 mnt turun 79 %, dijual ke kerumunan yang masih beli, menangkap 74 % puncak 6 j, 1.22× harga masuk; net $172"
+        },
+        {
+          "symbol": "baton",
+          "ca": "hg5ja55t5wesq4vyfoivcmehxtgyva69x2uhq8hgpump",
+          "realized": 84.7,
+          "cerita": "masuk saat token berumur 162.2 jam, di -35 % dari puncak 6 j, posisi 0 % rentang 1 j, tanpa alert KOL di sekitarnya, ikut arus beli tape (+83 %), $2773 dalam 2 beli; keluar setelah 37 mnt dalam 2 irisan, jual pertama -5 % dari puncak berjalan, menangkap 63 % puncak 6 j, 1.03× harga masuk; net $85"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "xj5UAFiKeTCVCdbdrHUaKkMLRDaAEtAxCT3Q8vCpAix",
+      "handle": "magicmoneyCEO",
+      "realized": 5580.1,
+      "tokenUntung": 3,
+      "tokenRugi": 1,
+      "txN": 29,
+      "maksTxJam": 11,
+      "hariAktif": 3,
+      "gayaMasuk": "breakout-puncak",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 5,
+      "nEpisodeUntung": 4,
+      "pnlTrade1Pct": 104.4,
+      "medianUmurMasukDetik": 7972,
+      "medianDdAth6j": 0,
+      "medianPosisi1j": 1,
+      "medianPosisi6j": 1,
+      "medianTangga": 3,
+      "medianAlertSebelumMnt": 5.3,
+      "pctAdaAlert60": 100,
+      "medianNetTape5m": 0.4,
+      "medianPegangMenit": 24.1,
+      "medianIrisan": 2,
+      "medianFraksiPuncak": 0.5,
+      "medianMultiple": 1.4,
+      "medianTurunDariPuncak": -15,
+      "pctJualKeKerumunan": 75,
+      "medianUkuranBeli": 350.8,
+      "contoh": [
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 5825.4,
+          "cerita": "masuk saat token berumur 2.2 jam, di/ dekat puncak 6 j (0 %), posisi 100 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 33 mnt lalu), ikut arus beli tape (+67 %), $14969 dalam 5 beli; keluar setelah 3.8 jam dalam 4 irisan, jual pertama -12 % dari puncak berjalan, volume tape 5 mnt turun 38 %, menangkap 52 % puncak 6 j, 2.80× harga masuk; net $5825"
+        },
+        {
+          "symbol": "ALLINU",
+          "ca": "4mmqy9bwkxxttsk3w227q5abt6yfy8pmn9ze7wmaxky8",
+          "realized": 1115.6,
+          "cerita": "masuk saat token berumur 52.1 jam, di -13 % dari puncak 6 j, posisi 98 % rentang 1 j, 1 alert KOL dalam 60 mnt sebelumnya (terakhir 5 mnt lalu), saat tape trader lain justru NET JUAL (-100 %), $5979 dalam 4 beli; keluar setelah 47.9 jam dalam 2 irisan, jual pertama -1 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 332 % puncak 6 j, 4.50× harga masuk; net $1116"
+        },
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 384,
+          "cerita": "masuk saat token berumur 1.8 jam, di/ dekat puncak 6 j (0 %), posisi 100 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 9 mnt lalu), ikut arus beli tape (+37 %), $2681 dalam 3 beli; keluar setelah 14 mnt dalam 3 irisan, jual pertama -15 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 13 % puncak 6 j, 1.44× harga masuk; net $384"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "Hv5V5APBB5e73y7SRVKVHPvS48RJEEJ3bYeuuj4RL7mC",
+      "handle": "intvrnvt",
+      "realized": 5548.6,
+      "tokenUntung": 3,
+      "tokenRugi": 1,
+      "txN": 60,
+      "maksTxJam": 10,
+      "hariAktif": 2,
+      "gayaMasuk": "breakout-puncak",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 4,
+      "nEpisodeUntung": 3,
+      "pnlTrade1Pct": 74.2,
+      "medianUmurMasukDetik": 3930,
+      "medianDdAth6j": 5.4,
+      "medianPosisi1j": 1.1,
+      "medianPosisi6j": 0.8,
+      "medianTangga": 3,
+      "medianAlertSebelumMnt": 11.3,
+      "pctAdaAlert60": 33.3,
+      "medianNetTape5m": 0.9,
+      "medianPegangMenit": 223.9,
+      "medianIrisan": 3,
+      "medianFraksiPuncak": 0.4,
+      "medianMultiple": 1.7,
+      "medianTurunDariPuncak": -17.3,
+      "pctJualKeKerumunan": 33.3,
+      "medianUkuranBeli": 985,
+      "contoh": [
+        {
+          "symbol": "HUHCAT",
+          "ca": "a9ahyeqb7nqk7lzuraw7rbczyrjy2drve6nqwffhkrdh",
+          "realized": 4119,
+          "cerita": "masuk saat token berumur 1.1 jam, di/ dekat puncak 6 j (5 %), posisi 106 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 11 mnt lalu), ikut arus beli tape (+89 %), $3843 dalam 7 beli; keluar setelah 25.0 jam dalam 11 irisan, jual pertama -17 % dari puncak berjalan, volume tape 5 mnt turun 27 %, dijual ke kerumunan yang masih beli, menangkap 76 % puncak 6 j, 3.04× harga masuk; net $4119"
+        },
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 1089.1,
+          "cerita": "masuk saat token berumur 5.1 jam, di -20 % dari puncak 6 j, posisi 109 % rentang 1 j, SEBELUM alert KOL (alert baru 7 mnt kemudian), ikut arus beli tape (+62 %), $1478 dalam 3 beli; keluar setelah 3.7 jam dalam 3 irisan, jual pertama 0 % dari puncak berjalan, menangkap 42 % puncak 6 j, 1.69× harga masuk; net $1089"
+        },
+        {
+          "symbol": "PAIDCAT",
+          "ca": "7xwpe6m7h19ft5u7pd6hejjnmrh3rdsmfcoawibvcrwt",
+          "realized": 340.5,
+          "cerita": "masuk 25 dtk setelah pool lahir, di/ dekat puncak 6 j (874 %), SEBELUM alert KOL (alert baru 2 mnt kemudian), ikut arus beli tape (+100 %), $996 dalam 1 beli; keluar setelah 2.8 jam dalam 3 irisan, jual pertama -69 % dari puncak berjalan, menangkap 31 % puncak 6 j, 1.41× harga masuk; net $340"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "7rKvHjfXN1BNCcmRutbnydAWyxemDLaZHTP1VLhqAoLx",
+      "handle": "AllTheBest786",
+      "realized": 5418.3,
+      "tokenUntung": 3,
+      "tokenRugi": 2,
+      "txN": 51,
+      "maksTxJam": 23,
+      "hariAktif": 2,
+      "gayaMasuk": "dip-dalam",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 5,
+      "nEpisodeUntung": 3,
+      "pnlTrade1Pct": 58.7,
+      "medianUmurMasukDetik": 8604,
+      "medianDdAth6j": -26.7,
+      "medianPosisi1j": 0.1,
+      "medianPosisi6j": 0.7,
+      "medianTangga": 3,
+      "medianAlertSebelumMnt": 3.4,
+      "pctAdaAlert60": 100,
+      "medianNetTape5m": 0.5,
+      "medianPegangMenit": 128.5,
+      "medianIrisan": 4,
+      "medianFraksiPuncak": 0.7,
+      "medianMultiple": 2.5,
+      "medianTurunDariPuncak": -4.2,
+      "pctJualKeKerumunan": 0,
+      "medianUkuranBeli": 891.3,
+      "contoh": [
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 3180.2,
+          "cerita": "masuk saat token berumur 2.4 jam, di -27 % dari puncak 6 j, posisi 2 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 3 mnt lalu), ikut arus beli tape (+63 %), $12362 dalam 20 beli; keluar setelah 4.0 jam dalam 8 irisan, jual pertama -4 % dari puncak berjalan, menangkap 49 % puncak 6 j, 3.74× harga masuk; net $3180"
+        },
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 2401.6,
+          "cerita": "masuk saat token berumur 4.4 jam, di -45 % dari puncak 6 j, posisi 6 % rentang 1 j, 3 alert KOL dalam 60 mnt sebelumnya (terakhir 30 mnt lalu), ikut arus beli tape (+33 %), $4968 dalam 3 beli; keluar setelah 2.1 jam dalam 4 irisan, jual pertama -21 % dari puncak berjalan, volume tape 5 mnt turun 40 %, menangkap 70 % puncak 6 j, 2.47× harga masuk; net $2402"
+        },
+        {
+          "symbol": "HUHCAT",
+          "ca": "a9ahyeqb7nqk7lzuraw7rbczyrjy2drve6nqwffhkrdh",
+          "realized": 439.1,
+          "cerita": "masuk saat token berumur 1.3 jam, di/ dekat puncak 6 j (18 %), posisi 120 % rentang 1 j, 8 alert KOL dalam 60 mnt sebelumnya (terakhir 0 mnt lalu), ikut arus beli tape (+51 %), $891 dalam 1 beli; keluar setelah 1.7 jam dalam 4 irisan, jual pertama -2 % dari puncak berjalan, menangkap 89 % puncak 6 j, 1.63× harga masuk; net $439"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "Be5A3KVecpnhLpXmSrTKgPoBN1gtnuEtpwPKGaRwds91",
+      "handle": "sunsettn",
+      "realized": 5197.7,
+      "tokenUntung": 3,
+      "tokenRugi": 5,
+      "txN": 65,
+      "maksTxJam": 6,
+      "hariAktif": 3,
+      "gayaMasuk": "dip-dalam",
+      "gayaKeluar": "pegang-lama",
+      "nEpisode": 10,
+      "nEpisodeUntung": 4,
+      "pnlTrade1Pct": 107.3,
+      "medianUmurMasukDetik": 67593,
+      "medianDdAth6j": -53.3,
+      "medianPosisi1j": 0,
+      "medianPosisi6j": 0.1,
+      "medianTangga": 1,
+      "medianAlertSebelumMnt": 1.4,
+      "pctAdaAlert60": 50,
+      "medianNetTape5m": 0.5,
+      "medianPegangMenit": 416.7,
+      "medianIrisan": 3,
+      "medianFraksiPuncak": 0.7,
+      "medianMultiple": 1.1,
+      "medianTurunDariPuncak": -22.6,
+      "pctJualKeKerumunan": 0,
+      "medianUkuranBeli": 246.5,
+      "contoh": [
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 5578.9,
+          "cerita": "masuk saat token berumur 1.6 jam, di/ dekat puncak 6 j (5 %), posisi 108 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 1 mnt lalu), ikut arus beli tape (+54 %), $4094 dalam 7 beli; keluar setelah 18.2 jam dalam 8 irisan, jual pertama -23 % dari puncak berjalan, volume tape 5 mnt turun 63 %, menangkap 65 % puncak 6 j, 9.03× harga masuk; net $5579"
+        },
+        {
+          "symbol": "AdamSandr",
+          "ca": "e9nmbyzlqnbqbajl7dmta9ar3hyy5w1ewprf221zpump",
+          "realized": 292.1,
+          "cerita": "masuk saat token berumur 18.8 jam, di -92 % dari puncak 6 j, posisi 0 % rentang 1 j, tanpa alert KOL di sekitarnya, $970 dalam 3 beli; keluar setelah 6.9 jam dalam 4 irisan, jual pertama -31 % dari puncak berjalan, menangkap 43 % puncak 6 j, 2.30× harga masuk; net $292"
+        },
+        {
+          "symbol": "AdamSandr",
+          "ca": "e9nmbyzlqnbqbajl7dmta9ar3hyy5w1ewprf221zpump",
+          "realized": 46.7,
+          "cerita": "masuk saat token berumur 30.2 jam, di -53 % dari puncak 6 j, posisi -4 % rentang 1 j, tanpa alert KOL di sekitarnya, $606 dalam 1 beli; keluar setelah 3 mnt dalam 2 irisan, jual pertama -0 % dari puncak berjalan, menangkap 81 % puncak 6 j, 1.08× harga masuk; net $47"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "G61n4iY7eJmHjkvYjuB8eiPaZyRnCKQaDhkMgk2P2TfB",
+      "handle": "elle",
+      "realized": 5036.9,
+      "tokenUntung": 3,
+      "tokenRugi": 0,
+      "txN": 41,
+      "maksTxJam": 21,
+      "hariAktif": 3,
+      "gayaMasuk": "breakout-puncak",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 3,
+      "nEpisodeUntung": 3,
+      "pnlTrade1Pct": 53.1,
+      "medianUmurMasukDetik": 9007,
+      "medianDdAth6j": -11.9,
+      "medianPosisi1j": 0.9,
+      "medianPosisi6j": 0.7,
+      "medianTangga": 4,
+      "medianAlertSebelumMnt": 49.8,
+      "pctAdaAlert60": 33.3,
+      "medianNetTape5m": 0.2,
+      "medianPegangMenit": 19.7,
+      "medianIrisan": 4,
+      "medianFraksiPuncak": 0.8,
+      "medianMultiple": 1.8,
+      "medianTurunDariPuncak": -10.8,
+      "pctJualKeKerumunan": 33.3,
+      "medianUkuranBeli": 491.2,
+      "contoh": [
+        {
+          "symbol": "POT",
+          "ca": "4r2vepdvy7gdcm2vkuay6ebbfwsysesdjou1qgkumfnf",
+          "realized": 2672.4,
+          "cerita": "masuk saat token berumur 13.5 jam, di -20 % dari puncak 6 j, posisi 102 % rentang 1 j, tanpa alert KOL di sekitarnya, $3919 dalam 4 beli; keluar setelah 20 mnt dalam 4 irisan, jual pertama 2 % dari puncak berjalan, volume tape 5 mnt turun 20 %, menangkap 77 % puncak 6 j, 1.85× harga masuk; net $2672"
+        },
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 2071.5,
+          "cerita": "masuk saat token berumur 2.5 jam, di -12 % dari puncak 6 j, posisi 86 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 50 mnt lalu), ikut arus beli tape (+24 %), $18303 dalam 19 beli; keluar setelah 3.1 jam dalam 7 irisan, jual pertama -11 % dari puncak berjalan, menangkap 36 % puncak 6 j, 1.62× harga masuk; net $2071"
+        },
+        {
+          "symbol": "beep",
+          "ca": "demn5n4frwggrxjnleuaskbovovuhykfphg5chgzpump",
+          "realized": 293,
+          "cerita": "masuk -17 dtk setelah pool lahir, di/ dekat puncak 6 j (0 %), SEBELUM alert KOL (alert baru 4 mnt kemudian), ikut arus beli tape (+100 %), $491 dalam 1 beli; keluar setelah 1 mnt dalam 1 irisan, dijual ke kerumunan yang masih beli, menangkap 100 % puncak 6 j, 1.83× harga masuk; net $293"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "3FXZhkoFLubkWZE3RbRG7XQMCdEZQEmBH8WoksQAPotG",
+      "handle": "obada_fuad",
+      "realized": 4619,
+      "tokenUntung": 3,
+      "tokenRugi": 3,
+      "txN": 33,
+      "maksTxJam": 6,
+      "hariAktif": 3,
+      "gayaMasuk": "breakout-puncak",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 6,
+      "nEpisodeUntung": 3,
+      "pnlTrade1Pct": 93.8,
+      "medianUmurMasukDetik": 2901,
+      "medianDdAth6j": -27.3,
+      "medianPosisi1j": 1,
+      "medianPosisi6j": 0.4,
+      "medianTangga": 2,
+      "medianAlertSebelumMnt": 6,
+      "pctAdaAlert60": 66.7,
+      "medianNetTape5m": 0.5,
+      "medianPegangMenit": 197,
+      "medianIrisan": 2,
+      "medianFraksiPuncak": 0.4,
+      "medianMultiple": 2.3,
+      "medianTurunDariPuncak": -10.8,
+      "pctJualKeKerumunan": 33.3,
+      "medianUkuranBeli": 756.5,
+      "contoh": [
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 4330.7,
+          "cerita": "masuk 48 mnt setelah lahir, di/ dekat puncak 6 j (-4 %), posisi 95 % rentang 1 j, 13 alert KOL dalam 60 mnt sebelumnya (terakhir 6 mnt lalu), ikut arus beli tape (+53 %), $950 dalam 1 beli; keluar setelah 7.3 jam dalam 6 irisan, jual pertama -11 % dari puncak berjalan, menangkap 45 % puncak 6 j, 7.06× harga masuk; net $4331"
+        },
+        {
+          "symbol": "pill",
+          "ca": "dvdmenztcmxwbnabedd48xvgzjsxq31znvnyftxdpump",
+          "realized": 317.3,
+          "cerita": "masuk saat token berumur 62.1 jam, di -40 % dari puncak 6 j, posisi 100 % rentang 1 j, tanpa alert KOL di sekitarnya, ikut arus beli tape (+100 %), $1659 dalam 2 beli; keluar setelah 1.6 jam dalam 1 irisan, jual pertama -6 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 94 % puncak 6 j, 1.41× harga masuk; net $317"
+        },
+        {
+          "symbol": "BOLDCOIN",
+          "ca": "ezdoywmpisfvuf68t4rnndqupncntuckzzngnslgwzcb",
+          "realized": 232.9,
+          "cerita": "masuk 19 mnt setelah lahir, di -27 % dari puncak 6 j, posisi 44 % rentang 1 j, 5 alert KOL dalam 60 mnt sebelumnya (terakhir 6 mnt lalu), ikut arus beli tape (+44 %), $786 dalam 4 beli; keluar setelah 3.3 jam dalam 2 irisan, jual pertama -54 % dari puncak berjalan, volume tape 5 mnt turun 62 %, menangkap 45 % puncak 6 j, 2.28× harga masuk; net $233"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "JCfstVgX5du1bqJy339LHQU2D48FZM5ro9si5PFvcouX",
+      "handle": "_lets_win",
+      "realized": 4574.4,
+      "tokenUntung": 5,
+      "tokenRugi": 1,
+      "txN": 76,
+      "maksTxJam": 19,
+      "hariAktif": 3,
+      "gayaMasuk": "dip-dalam",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 7,
+      "nEpisodeUntung": 6,
+      "pnlTrade1Pct": 94.9,
+      "medianUmurMasukDetik": 235390,
+      "medianDdAth6j": -37.8,
+      "medianPosisi1j": 0.4,
+      "medianPosisi6j": 0.1,
+      "medianTangga": 4,
+      "medianAlertSebelumMnt": 721.7,
+      "pctAdaAlert60": 0,
+      "medianNetTape5m": 0.1,
+      "medianPegangMenit": 39.5,
+      "medianIrisan": 2,
+      "medianFraksiPuncak": 1,
+      "medianMultiple": 1,
+      "medianTurunDariPuncak": 0,
+      "pctJualKeKerumunan": 66.7,
+      "medianUkuranBeli": 339.2,
+      "contoh": [
+        {
+          "symbol": "ALLINU",
+          "ca": "4mmqy9bwkxxttsk3w227q5abt6yfy8pmn9ze7wmaxky8",
+          "realized": 4338.8,
+          "cerita": "masuk saat token berumur 65.4 jam, di -38 % dari puncak 6 j, posisi 10 % rentang 1 j, tanpa alert KOL di sekitarnya, $8570 dalam 13 beli; keluar setelah 49.4 jam dalam 13 irisan, jual pertama 0 % dari puncak berjalan, volume tape 5 mnt turun 28 %, dijual ke kerumunan yang masih beli, menangkap 151 % puncak 6 j, 4.01× harga masuk; net $4339"
+        },
+        {
+          "symbol": "owlin",
+          "ca": "5grnakeeg15bgo8dmprdewbcozbgm7lvutwgmnv26kzg",
+          "realized": 418.4,
+          "cerita": "masuk saat token berumur 1.9 jam, di -75 % dari puncak 6 j, posisi 43 % rentang 1 j, SEBELUM alert KOL (alert baru 30 mnt kemudian), $148 dalam 1 beli; keluar setelah 40 mnt dalam 2 irisan, jual pertama 170 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 75 % puncak 6 j, 3.84× harga masuk; net $418"
+        },
+        {
+          "symbol": "STONK",
+          "ca": "6gmafsys4gk3fdao5fzzysqppzawsa4rujhacpmpungx",
+          "realized": 16.6,
+          "cerita": "masuk saat token berumur 843.4 jam, di -10 % dari puncak 6 j, posisi 18 % rentang 1 j, tanpa alert KOL di sekitarnya, tape seimbang, $1519 dalam 4 beli; keluar setelah 1.2 jam dalam 2 irisan, jual pertama 0 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 99 % puncak 6 j, 1.04× harga masuk; net $17"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "2e14gQykReV8vCALesU4Mnrr6An42JRimybrRMBJcRJY",
+      "handle": "Vulpes",
+      "realized": 4475.2,
+      "tokenUntung": 3,
+      "tokenRugi": 0,
+      "txN": 38,
+      "maksTxJam": 11,
+      "hariAktif": 2,
+      "gayaMasuk": "breakout-puncak",
+      "gayaKeluar": "pegang-lama",
+      "nEpisode": 3,
+      "nEpisodeUntung": 3,
+      "pnlTrade1Pct": 65.3,
+      "medianUmurMasukDetik": 8835,
+      "medianDdAth6j": -1.7,
+      "medianPosisi1j": 1,
+      "medianPosisi6j": 1,
+      "medianTangga": 10,
+      "medianAlertSebelumMnt": 46.9,
+      "pctAdaAlert60": 66.7,
+      "medianNetTape5m": 0.3,
+      "medianPegangMenit": 747.8,
+      "medianIrisan": 4,
+      "medianFraksiPuncak": 0.5,
+      "medianMultiple": 2.1,
+      "medianTurunDariPuncak": -44.4,
+      "pctJualKeKerumunan": 0,
+      "medianUkuranBeli": 492.9,
+      "contoh": [
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 2924.4,
+          "cerita": "masuk saat token berumur 2.5 jam, di/ dekat puncak 6 j (-2 %), posisi 98 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 47 mnt lalu), ikut arus beli tape (+30 %), $11928 dalam 10 beli; keluar setelah 17.1 jam dalam 4 irisan, jual pertama -52 % dari puncak berjalan, menangkap 51 % puncak 6 j, 2.07× harga masuk; net $2924"
+        },
+        {
+          "symbol": "POT",
+          "ca": "4r2vepdvy7gdcm2vkuay6ebbfwsysesdjou1qgkumfnf",
+          "realized": 886.7,
+          "cerita": "masuk saat token berumur 13.2 jam, di -35 % dari puncak 6 j, posisi 100 % rentang 1 j, tanpa alert KOL di sekitarnya, $5236 dalam 11 beli; keluar setelah 38 mnt dalam 2 irisan, jual pertama 0 % dari puncak berjalan, menangkap 100 % puncak 6 j, 2.99× harga masuk; net $887"
+        },
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 664.1,
+          "cerita": "masuk saat token berumur 2.3 jam, di/ dekat puncak 6 j (0 %), posisi 100 % rentang 1 j, 3 alert KOL dalam 60 mnt sebelumnya (terakhir 0 mnt lalu), ikut arus beli tape (+29 %), $3500 dalam 6 beli; keluar setelah 12.5 jam dalam 4 irisan, jual pertama -44 % dari puncak berjalan, volume tape 5 mnt turun 72 %, menangkap 28 % puncak 6 j, 1.83× harga masuk; net $664"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "BD4WKWKRkBieAb72HifWDJe7kk4DnZ4zbh1fcmJJWpW",
+      "handle": "salvino",
+      "realized": 4343.1,
+      "tokenUntung": 4,
+      "tokenRugi": 1,
+      "txN": 59,
+      "maksTxJam": 13,
+      "hariAktif": 2,
+      "gayaMasuk": "dip-dalam",
+      "gayaKeluar": "kilat",
+      "nEpisode": 5,
+      "nEpisodeUntung": 4,
+      "pnlTrade1Pct": 44.7,
+      "medianUmurMasukDetik": 1984,
+      "medianDdAth6j": -83.8,
+      "medianPosisi1j": 0.4,
+      "medianPosisi6j": 0.2,
+      "medianTangga": 4,
+      "medianAlertSebelumMnt": 20,
+      "pctAdaAlert60": 75,
+      "medianNetTape5m": -0.3,
+      "medianPegangMenit": 7.6,
+      "medianIrisan": 3,
+      "medianFraksiPuncak": 0.3,
+      "medianMultiple": 1.2,
+      "medianTurunDariPuncak": -17.8,
+      "pctJualKeKerumunan": 0,
+      "medianUkuranBeli": 494.2,
+      "contoh": [
+        {
+          "symbol": "BOLDCOIN",
+          "ca": "ezdoywmpisfvuf68t4rnndqupncntuckzzngnslgwzcb",
+          "realized": 1941.3,
+          "cerita": "masuk 33 mnt setelah lahir, di -85 % dari puncak 6 j, posisi 0 % rentang 1 j, 5 alert KOL dalam 60 mnt sebelumnya (terakhir 20 mnt lalu), $246 dalam 1 beli; keluar setelah 1.2 jam dalam 13 irisan, jual pertama 0 % dari puncak berjalan, menangkap 53 % puncak 6 j, 12.93× harga masuk; net $1941"
+        },
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 1776.6,
+          "cerita": "masuk saat token berumur 2.3 jam, di/ dekat puncak 6 j (0 %), posisi 100 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 38 mnt lalu), tape seimbang, $4946 dalam 8 beli; keluar setelah 2.6 jam dalam 3 irisan, jual pertama -40 % dari puncak berjalan, menangkap 31 % puncak 6 j, 1.46× harga masuk; net $1777"
+        },
+        {
+          "symbol": "POT",
+          "ca": "4r2vepdvy7gdcm2vkuay6ebbfwsysesdjou1qgkumfnf",
+          "realized": 567.7,
+          "cerita": "masuk saat token berumur 3.2 jam, di -84 % dari puncak 6 j, posisi 73 % rentang 1 j, tanpa alert KOL di sekitarnya, $4249 dalam 6 beli; keluar setelah 8 mnt dalam 4 irisan, jual pertama -6 % dari puncak berjalan, menangkap 25 % puncak 6 j, 1.17× harga masuk; net $568"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "2XBxDA1kMKTKMuX2bXcJxYwbZJBWjtbEVHgXWepFcMtm",
+      "handle": "toadstar",
+      "realized": 4028.3,
+      "tokenUntung": 5,
+      "tokenRugi": 3,
+      "txN": 40,
+      "maksTxJam": 10,
+      "hariAktif": 3,
+      "gayaMasuk": "pullback-ringan",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 8,
+      "nEpisodeUntung": 5,
+      "pnlTrade1Pct": 83.9,
+      "medianUmurMasukDetik": 365264,
+      "medianDdAth6j": -18.7,
+      "medianPosisi1j": 0.6,
+      "medianPosisi6j": 0.7,
+      "medianTangga": 2,
+      "medianAlertSebelumMnt": 203.3,
+      "pctAdaAlert60": 40,
+      "medianNetTape5m": -0.2,
+      "medianPegangMenit": 26.1,
+      "medianIrisan": 1,
+      "medianFraksiPuncak": 0.9,
+      "medianMultiple": 1.1,
+      "medianTurunDariPuncak": -0.4,
+      "pctJualKeKerumunan": 20,
+      "medianUkuranBeli": 1471.3,
+      "contoh": [
+        {
+          "symbol": "ALLINU",
+          "ca": "4mmqy9bwkxxttsk3w227q5abt6yfy8pmn9ze7wmaxky8",
+          "realized": 3380.9,
+          "cerita": "masuk saat token berumur 101.5 jam, di -22 % dari puncak 6 j, posisi 100 % rentang 1 j, 1 alert KOL dalam 60 mnt sebelumnya (terakhir 39 mnt lalu), saat tape trader lain justru NET JUAL (-100 %), $13177 dalam 3 beli; keluar setelah 1.0 jam dalam 8 irisan, jual pertama 0 % dari puncak berjalan, menangkap 61 % puncak 6 j, 1.44× harga masuk; net $3381"
+        },
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 1756.2,
+          "cerita": "masuk saat token berumur 5.3 jam, di/ dekat puncak 6 j (0 %), posisi 100 % rentang 1 j, 1 alert KOL dalam 60 mnt sebelumnya (terakhir 1 mnt lalu), ikut arus beli tape (+38 %), $3461 dalam 2 beli; keluar setelah 40 mnt dalam 1 irisan, jual pertama -14 % dari puncak berjalan, menangkap 82 % puncak 6 j, 2.53× harga masuk; net $1756"
+        },
+        {
+          "symbol": "baton",
+          "ca": "hg5ja55t5wesq4vyfoivcmehxtgyva69x2uhq8hgpump",
+          "realized": 142.1,
+          "cerita": "masuk saat token berumur 122.6 jam, di -14 % dari puncak 6 j, posisi 60 % rentang 1 j, tanpa alert KOL di sekitarnya, ikut arus beli tape (+100 %), $2298 dalam 1 beli; keluar setelah 20 mnt dalam 4 irisan, jual pertama -0 % dari puncak berjalan, volume tape 5 mnt turun 35 %, dijual ke kerumunan yang masih beli, menangkap 90 % puncak 6 j, 1.06× harga masuk; net $142"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "DQ2HwyKtDQdSi6xw87ByUEjv6UBD9RHWxjQ9uyo78szz",
+      "handle": "CurlyAmberStoat",
+      "realized": 3586.3,
+      "tokenUntung": 7,
+      "tokenRugi": 5,
+      "txN": 133,
+      "maksTxJam": 25,
+      "hariAktif": 3,
+      "gayaMasuk": "breakout-puncak",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 17,
+      "nEpisodeUntung": 9,
+      "pnlTrade1Pct": 26.1,
+      "medianUmurMasukDetik": 7948,
+      "medianDdAth6j": 0,
+      "medianPosisi1j": 1,
+      "medianPosisi6j": 1,
+      "medianTangga": 2,
+      "medianAlertSebelumMnt": 10.5,
+      "pctAdaAlert60": 88.9,
+      "medianNetTape5m": 0.3,
+      "medianPegangMenit": 111.7,
+      "medianIrisan": 5,
+      "medianFraksiPuncak": 0.6,
+      "medianMultiple": 1.8,
+      "medianTurunDariPuncak": -13.1,
+      "pctJualKeKerumunan": 22.2,
+      "medianUkuranBeli": 248.6,
+      "contoh": [
+        {
+          "symbol": "GREG",
+          "ca": "c9yblz9i1nlm1s6ztrcrs8vgdetbpwtyeq7vcaxbps3b",
+          "realized": 935.9,
+          "cerita": "masuk 11 mnt setelah lahir, di/ dekat puncak 6 j (0 %), posisi 100 % rentang 1 j, 3 alert KOL dalam 60 mnt sebelumnya (terakhir 10 mnt lalu), ikut arus beli tape (+34 %), $492 dalam 2 beli; keluar setelah 6 mnt dalam 5 irisan, menangkap 77 % puncak 6 j, 4.59× harga masuk; net $936"
+        },
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 725.9,
+          "cerita": "masuk 4 mnt setelah lahir, di/ dekat puncak 6 j (18 %), posisi 120 % rentang 1 j, 4 alert KOL dalam 60 mnt sebelumnya (terakhir 1 mnt lalu), ikut arus beli tape (+72 %), $761 dalam 4 beli; keluar setelah 1.9 jam dalam 6 irisan, jual pertama -31 % dari puncak berjalan, menangkap 6 % puncak 6 j, 3.51× harga masuk; net $726"
+        },
+        {
+          "symbol": "ALLINU",
+          "ca": "4mmqy9bwkxxttsk3w227q5abt6yfy8pmn9ze7wmaxky8",
+          "realized": 705.3,
+          "cerita": "masuk saat token berumur 96.0 jam, di/ dekat puncak 6 j (-4 %), posisi 89 % rentang 1 j, 2 alert KOL dalam 60 mnt sebelumnya (terakhir 42 mnt lalu), tape seimbang, $1467 dalam 5 beli; keluar setelah 14.2 jam dalam 4 irisan, jual pertama -21 % dari puncak berjalan, menangkap 129 % puncak 6 j, 2.47× harga masuk; net $705"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "4noFh8mRuy1pkKxPWyBTAATeAnx6YjqjEAxT6tq2Bszs",
+      "handle": "Magneto",
+      "realized": 3549.3,
+      "tokenUntung": 5,
+      "tokenRugi": 1,
+      "txN": 53,
+      "maksTxJam": 8,
+      "hariAktif": 3,
+      "gayaMasuk": "dip-dalam",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 9,
+      "nEpisodeUntung": 8,
+      "pnlTrade1Pct": 36.4,
+      "medianUmurMasukDetik": 55506,
+      "medianDdAth6j": -40.3,
+      "medianPosisi1j": 0.1,
+      "medianPosisi6j": 0.5,
+      "medianTangga": 2,
+      "medianAlertSebelumMnt": 26.9,
+      "pctAdaAlert60": 62.5,
+      "medianNetTape5m": -0.3,
+      "medianPegangMenit": 119.6,
+      "medianIrisan": 2,
+      "medianFraksiPuncak": 0.8,
+      "medianMultiple": 1.1,
+      "medianTurunDariPuncak": 0,
+      "pctJualKeKerumunan": 50,
+      "medianUkuranBeli": 524.6,
+      "contoh": [
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 1291,
+          "cerita": "masuk saat token berumur 4.3 jam, di -43 % dari puncak 6 j, posisi 12 % rentang 1 j, 3 alert KOL dalam 60 mnt sebelumnya (terakhir 27 mnt lalu), tape seimbang, $1980 dalam 2 beli; keluar setelah 2.0 jam dalam 2 irisan, jual pertama -4 % dari puncak berjalan, menangkap 49 % puncak 6 j, 1.64× harga masuk; net $1291"
+        },
+        {
+          "symbol": "GP",
+          "ca": "htmqz7my6mehv7bjhj6jde8ndnd1yvsz68d24lp7yguq",
+          "realized": 921.5,
+          "cerita": "masuk saat token berumur 178.7 jam, di -22 % dari puncak 6 j, posisi 34 % rentang 1 j, tanpa alert KOL di sekitarnya, ikut arus beli tape (+100 %), $1949 dalam 3 beli; keluar setelah 5.7 jam dalam 2 irisan, jual pertama -8 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 83 % puncak 6 j, 1.48× harga masuk; net $922"
+        },
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 909.8,
+          "cerita": "masuk saat token berumur 15.4 jam, di -26 % dari puncak 6 j, posisi 9 % rentang 1 j, SEBELUM alert KOL (alert baru 1 mnt kemudian), saat tape trader lain justru NET JUAL (-74 %), $2975 dalam 5 beli; keluar setelah 2.4 jam dalam 2 irisan, jual pertama 0 % dari puncak berjalan, menangkap 77 % puncak 6 j, 1.28× harga masuk; net $910"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "2cqV3cYnTSqNXRTfLfyPTkKV4DYqeubhrqPYdAVNdwmW",
+      "handle": "dongostavo",
+      "realized": 3299.7,
+      "tokenUntung": 5,
+      "tokenRugi": 1,
+      "txN": 30,
+      "maksTxJam": 11,
+      "hariAktif": 2,
+      "gayaMasuk": "dip-dalam",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 6,
+      "nEpisodeUntung": 5,
+      "pnlTrade1Pct": 62.9,
+      "medianUmurMasukDetik": 3276,
+      "medianDdAth6j": -50.6,
+      "medianPosisi1j": 0.5,
+      "medianPosisi6j": 0.5,
+      "medianTangga": 2,
+      "medianAlertSebelumMnt": 15.4,
+      "pctAdaAlert60": 80,
+      "medianNetTape5m": -0.2,
+      "medianPegangMenit": 201.3,
+      "medianIrisan": 2,
+      "medianFraksiPuncak": 0.3,
+      "medianMultiple": 1.3,
+      "medianTurunDariPuncak": -13.4,
+      "pctJualKeKerumunan": 60,
+      "medianUkuranBeli": 492.9,
+      "contoh": [
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 2076.1,
+          "cerita": "masuk 55 mnt setelah lahir, di -51 % dari puncak 6 j, posisi 48 % rentang 1 j, 13 alert KOL dalam 60 mnt sebelumnya (terakhir 12 mnt lalu), saat tape trader lain justru NET JUAL (-48 %), $790 dalam 2 beli; keluar setelah 1.7 jam dalam 4 irisan, jual pertama 0 % dari puncak berjalan, menangkap 30 % puncak 6 j, 9.03× harga masuk; net $2076"
+        },
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 570.6,
+          "cerita": "masuk saat token berumur 2.4 jam, di/ dekat puncak 6 j (0 %), posisi 100 % rentang 1 j, 7 alert KOL dalam 60 mnt sebelumnya (terakhir 1 mnt lalu), ikut arus beli tape (+60 %), $2716 dalam 4 beli; keluar setelah 10.2 jam dalam 2 irisan, jual pertama -75 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 25 % puncak 6 j, 1.22× harga masuk; net $571"
+        },
+        {
+          "symbol": "BOLDCOIN",
+          "ca": "ezdoywmpisfvuf68t4rnndqupncntuckzzngnslgwzcb",
+          "realized": 550.9,
+          "cerita": "masuk 45 mnt setelah lahir, di -72 % dari puncak 6 j, posisi 15 % rentang 1 j, 5 alert KOL dalam 60 mnt sebelumnya (terakhir 32 mnt lalu), ikut arus beli tape (+100 %), $1139 dalam 3 beli; keluar setelah 9.1 jam dalam 2 irisan, jual pertama 0 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 29 % puncak 6 j, 3.74× harga masuk; net $551"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "GZPbSoWLb4vZfz71CWao3quZBfZq7S4qRghTQSH55f48",
+      "handle": "rebuilder",
+      "realized": 3279.9,
+      "tokenUntung": 4,
+      "tokenRugi": 8,
+      "txN": 128,
+      "maksTxJam": 16,
+      "hariAktif": 4,
+      "gayaMasuk": "pullback-ringan",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 15,
+      "nEpisodeUntung": 6,
+      "pnlTrade1Pct": 140.3,
+      "medianUmurMasukDetik": 11979,
+      "medianDdAth6j": -14.9,
+      "medianPosisi1j": 0.7,
+      "medianPosisi6j": 0.8,
+      "medianTangga": 1,
+      "medianAlertSebelumMnt": 2.3,
+      "pctAdaAlert60": 66.7,
+      "medianNetTape5m": 0.3,
+      "medianPegangMenit": 42.7,
+      "medianIrisan": 1,
+      "medianFraksiPuncak": 0.5,
+      "medianMultiple": 1.1,
+      "medianTurunDariPuncak": -12.5,
+      "pctJualKeKerumunan": 33.3,
+      "medianUkuranBeli": 298.4,
+      "contoh": [
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 4603.2,
+          "cerita": "masuk saat token berumur 2.4 jam, di/ dekat puncak 6 j (0 %), posisi 100 % rentang 1 j, 9 alert KOL dalam 60 mnt sebelumnya (terakhir 0 mnt lalu), ikut arus beli tape (+49 %), $8246 dalam 11 beli; keluar setelah 18.9 jam dalam 17 irisan, jual pertama -4 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 59 % puncak 6 j, 2.54× harga masuk; net $4603"
+        },
+        {
+          "symbol": "HUHCAT",
+          "ca": "a9ahyeqb7nqk7lzuraw7rbczyrjy2drve6nqwffhkrdh",
+          "realized": 1197.6,
+          "cerita": "masuk 47 mnt setelah lahir, di -15 % dari puncak 6 j, posisi 80 % rentang 1 j, 1 alert KOL dalam 60 mnt sebelumnya (terakhir 2 mnt lalu), ikut arus beli tape (+100 %), $6368 dalam 12 beli; keluar setelah 43 mnt dalam 3 irisan, jual pertama -13 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 35 % puncak 6 j, 6.97× harga masuk; net $1198"
+        },
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 95.4,
+          "cerita": "masuk saat token berumur 3.3 jam, di -26 % dari puncak 6 j, posisi 57 % rentang 1 j, 5 alert KOL dalam 60 mnt sebelumnya (terakhir 2 mnt lalu), ikut arus beli tape (+30 %), $1043 dalam 1 beli; keluar setelah 14 mnt dalam 1 irisan, jual pertama -16 % dari puncak berjalan, menangkap 42 % puncak 6 j, 1.09× harga masuk; net $95"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "2egjBpxdEHygAxQGUvZByPJ8cjWgppxGhTKZdDxG3kaG",
+      "handle": "Jebbas",
+      "realized": 3100,
+      "tokenUntung": 9,
+      "tokenRugi": 7,
+      "txN": 76,
+      "maksTxJam": 13,
+      "hariAktif": 3,
+      "gayaMasuk": "pullback-ringan",
+      "gayaKeluar": "kilat",
+      "nEpisode": 18,
+      "nEpisodeUntung": 9,
+      "pnlTrade1Pct": 34.8,
+      "medianUmurMasukDetik": 32432,
+      "medianDdAth6j": -22.6,
+      "medianPosisi1j": 0.5,
+      "medianPosisi6j": 0.6,
+      "medianTangga": 1,
+      "medianAlertSebelumMnt": 38.1,
+      "pctAdaAlert60": 44.4,
+      "medianNetTape5m": 0.2,
+      "medianPegangMenit": 7.8,
+      "medianIrisan": 2,
+      "medianFraksiPuncak": 0.8,
+      "medianMultiple": 1.2,
+      "medianTurunDariPuncak": 0,
+      "pctJualKeKerumunan": 44.4,
+      "medianUkuranBeli": 590,
+      "contoh": [
+        {
+          "symbol": "TIFFANY",
+          "ca": "3rle3pfhsv2kpptzpms4hlzwyjpscxhp3zafq7rxi18j",
+          "realized": 1077.6,
+          "cerita": "masuk 3 dtk setelah pool lahir, di/ dekat puncak 6 j (0 %), SEBELUM alert KOL (alert baru 0 mnt kemudian), ikut arus beli tape (+100 %), $1180 dalam 2 beli; keluar setelah 8 mnt dalam 3 irisan, jual pertama 48 % dari puncak berjalan, menangkap 43 % puncak 6 j, 13.72× harga masuk; net $1078"
+        },
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 771.4,
+          "cerita": "masuk saat token berumur 5.1 jam, di -49 % dari puncak 6 j, posisi 5 % rentang 1 j, 1 alert KOL dalam 60 mnt sebelumnya (terakhir 38 mnt lalu), tape seimbang, $991 dalam 1 beli; keluar setelah 2 mnt dalam 1 irisan, jual pertama 24 % dari puncak berjalan, menangkap 60 % puncak 6 j, 2.25× harga masuk; net $771"
+        },
+        {
+          "symbol": "BOAR",
+          "ca": "hk8uiq8cendmzzu1apat7mhvujtjiffs9kkhfpxmpaid",
+          "realized": 528.3,
+          "cerita": "masuk 56 mnt setelah lahir, di -23 % dari puncak 6 j, posisi 77 % rentang 1 j, 5 alert KOL dalam 60 mnt sebelumnya (terakhir 8 mnt lalu), tape seimbang, $2265 dalam 5 beli; keluar setelah 2.6 jam dalam 6 irisan, jual pertama -46 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 20 % puncak 6 j, 0.98× harga masuk; net $528"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "GyLXQ6Vt6EQWj9LTitJisa89Ae9bjShVbs3ArZzBWKt4",
+      "handle": "Peebs",
+      "realized": 2966.2,
+      "tokenUntung": 3,
+      "tokenRugi": 1,
+      "txN": 24,
+      "maksTxJam": 3,
+      "hariAktif": 3,
+      "gayaMasuk": "dip-dalam",
+      "gayaKeluar": "pegang-lama",
+      "nEpisode": 4,
+      "nEpisodeUntung": 3,
+      "pnlTrade1Pct": 93.3,
+      "medianUmurMasukDetik": 48165,
+      "medianDdAth6j": -30.2,
+      "medianPosisi1j": 0.7,
+      "medianPosisi6j": 0.6,
+      "medianTangga": 2,
+      "medianAlertSebelumMnt": 45.3,
+      "pctAdaAlert60": 66.7,
+      "medianNetTape5m": 0.6,
+      "medianPegangMenit": 660.8,
+      "medianIrisan": 1,
+      "medianFraksiPuncak": 0.9,
+      "medianMultiple": 1.6,
+      "medianTurunDariPuncak": -14.1,
+      "pctJualKeKerumunan": 33.3,
+      "medianUkuranBeli": 370.9,
+      "contoh": [
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 2766.2,
+          "cerita": "masuk saat token berumur 1.5 jam, di -44 % dari puncak 6 j, posisi 40 % rentang 1 j, 5 alert KOL dalam 60 mnt sebelumnya (terakhir 45 mnt lalu), ikut arus beli tape (+60 %), $1889 dalam 4 beli; keluar setelah 14.7 jam dalam 2 irisan, jual pertama -53 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 47 % puncak 6 j, 12.49× harga masuk; net $2766"
+        },
+        {
+          "symbol": "baton",
+          "ca": "hg5ja55t5wesq4vyfoivcmehxtgyva69x2uhq8hgpump",
+          "realized": 261,
+          "cerita": "masuk saat token berumur 111.9 jam, di -9 % dari puncak 6 j, posisi 74 % rentang 1 j, 1 alert KOL dalam 60 mnt sebelumnya (terakhir 12 mnt lalu), ikut arus beli tape (+100 %), $573 dalam 2 beli; keluar setelah 11.0 jam dalam 1 irisan, jual pertama -2 % dari puncak berjalan, volume tape 5 mnt turun 64 %, menangkap 119 % puncak 6 j, 1.65× harga masuk; net $261"
+        },
+        {
+          "symbol": "PAIDCAT",
+          "ca": "7xwpe6m7h19ft5u7pd6hejjnmrh3rdsmfcoawibvcrwt",
+          "realized": 3,
+          "cerita": "masuk saat token berumur 13.4 jam, di -30 % dari puncak 6 j, posisi 93 % rentang 1 j, tanpa alert KOL di sekitarnya, $295 dalam 1 beli; keluar setelah 3.5 jam dalam 1 irisan, jual pertama -14 % dari puncak berjalan, menangkap 86 % puncak 6 j, 1.01× harga masuk; net $3"
+        }
+      ]
+    },
+    {
+      "chain": "solana",
+      "wallet": "2RSSUNhFJT816yELw8g3g8Fdhn5UJDxQpU3eKqd3ih2i",
+      "handle": "astrocules",
+      "realized": 2821.4,
+      "tokenUntung": 3,
+      "tokenRugi": 1,
+      "txN": 32,
+      "maksTxJam": 8,
+      "hariAktif": 3,
+      "gayaMasuk": "pullback-ringan",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 4,
+      "nEpisodeUntung": 3,
+      "pnlTrade1Pct": 79.7,
+      "medianUmurMasukDetik": 8046,
+      "medianDdAth6j": 1.1,
+      "medianPosisi1j": 0.7,
+      "medianPosisi6j": 1,
+      "medianTangga": 3,
+      "medianAlertSebelumMnt": 0.7,
+      "pctAdaAlert60": 100,
+      "medianNetTape5m": 0.4,
+      "medianPegangMenit": 209.3,
+      "medianIrisan": 3,
+      "medianFraksiPuncak": 0.4,
+      "medianMultiple": 1.7,
+      "medianTurunDariPuncak": -9.9,
+      "pctJualKeKerumunan": 66.7,
+      "medianUkuranBeli": 547.4,
+      "contoh": [
+        {
+          "symbol": "HUHCAT",
+          "ca": "a9ahyeqb7nqk7lzuraw7rbczyrjy2drve6nqwffhkrdh",
+          "realized": 2248.2,
+          "cerita": "masuk 54 mnt setelah lahir, di -23 % dari puncak 6 j, posisi 74 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 0 mnt lalu), ikut arus beli tape (+33 %), $2576 dalam 6 beli; keluar setelah 18.6 jam dalam 7 irisan, jual pertama -12 % dari puncak berjalan, volume tape 5 mnt turun 44 %, menangkap 66 % puncak 6 j, 5.09× harga masuk; net $2248"
+        },
+        {
+          "symbol": "PAID",
+          "ca": "98kff7rmsg1qdueocqne7g7m1fdrtt92tep2clzypump",
+          "realized": 582.8,
+          "cerita": "masuk saat token berumur 2.4 jam, di/ dekat puncak 6 j (1 %), posisi 101 % rentang 1 j, 6 alert KOL dalam 60 mnt sebelumnya (terakhir 41 mnt lalu), ikut arus beli tape (+38 %), $2133 dalam 3 beli; keluar setelah 3.5 jam dalam 3 irisan, jual pertama 0 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 38 % puncak 6 j, 1.74× harga masuk; net $583"
+        },
+        {
+          "symbol": "ELON",
+          "ca": "gy9mzfyppxxxbxbxs2hb2xjhp3kfusywtvgveozxpump",
+          "realized": 22.4,
+          "cerita": "masuk saat token berumur 2.2 jam, di/ dekat puncak 6 j (3307 %), 1 alert KOL dalam 60 mnt sebelumnya (terakhir 1 mnt lalu), ikut arus beli tape (+66 %), $541 dalam 1 beli; keluar setelah 3 mnt dalam 1 irisan, jual pertama -10 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 14 % puncak 6 j, 1.05× harga masuk; net $22"
+        }
+      ]
+    }
+  ],
+  "pemenangRobinhood": [
+    {
+      "chain": "robinhood",
+      "wallet": "0x7e852343bfb6fae0fde911db16c8fcdca3b43bfd",
+      "handle": "airtightfish",
+      "realized": 14519.9,
+      "tokenUntung": 3,
+      "tokenRugi": 3,
+      "txN": 50,
+      "maksTxJam": 6,
+      "hariAktif": 7,
+      "gayaMasuk": "dip-dalam",
+      "gayaKeluar": "pegang-lama",
+      "nEpisode": 6,
+      "nEpisodeUntung": 3,
+      "pnlTrade1Pct": 101.2,
+      "medianUmurMasukDetik": 602,
+      "medianDdAth6j": -27.5,
+      "medianPosisi1j": 0.7,
+      "medianPosisi6j": 0.7,
+      "medianTangga": 2,
+      "medianAlertSebelumMnt": 6,
+      "pctAdaAlert60": 33.3,
+      "medianNetTape5m": null,
+      "medianPegangMenit": 1329.5,
+      "medianIrisan": 3,
+      "medianFraksiPuncak": 0.3,
+      "medianMultiple": 1.5,
+      "medianTurunDariPuncak": -1.7,
+      "pctJualKeKerumunan": 0,
+      "medianUkuranBeli": 4994.1,
+      "contoh": [
+        {
+          "symbol": "CATGPT",
+          "ca": "0xd6fde6a3fc6ab2d83b2be58383944ca1bade1e18",
+          "realized": 14688.7,
+          "cerita": "masuk 8 mnt setelah lahir, di -27 % dari puncak 6 j, posisi 71 % rentang 1 j, 2 alert KOL dalam 60 mnt sebelumnya (terakhir 6 mnt lalu), $5993 dalam 2 beli; keluar setelah 36.0 jam dalam 23 irisan, jual pertama -2 % dari puncak berjalan, menangkap 10 % puncak 6 j, 3.69× harga masuk; net $14689"
+        },
+        {
+          "symbol": "NEOPETS",
+          "ca": "0xd07beed97f3f1d8c0c2667db5f53a6a339951e18",
+          "realized": 791.8,
+          "cerita": "masuk 10 mnt setelah lahir, di -19 % dari puncak 6 j, posisi 70 % rentang 1 j, SEBELUM alert KOL (alert baru 2 mnt kemudian), $1797 dalam 2 beli; keluar setelah 11.2 jam dalam 3 irisan, jual pertama 36 % dari puncak berjalan, menangkap 45 % puncak 6 j, 1.52× harga masuk; net $792"
+        },
+        {
+          "symbol": "GASOLINU",
+          "ca": "0x1e6ea1e89151cdc8443968bf047cfa3177181e18",
+          "realized": 397.5,
+          "cerita": "masuk saat token berumur 188.6 jam, SEBELUM alert KOL (alert baru 26 mnt kemudian), $7990 dalam 1 beli; keluar setelah 22.2 jam dalam 2 irisan, jual pertama -47 % dari puncak berjalan, menangkap 34 % puncak 6 j, 1.05× harga masuk; net $398"
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "wallet": "0x0eb6f8e5c8bc7d5c920d485b7b3d52e56cdef21f",
+      "handle": "orangie",
+      "realized": 8204.2,
+      "tokenUntung": 9,
+      "tokenRugi": 10,
+      "txN": 105,
+      "maksTxJam": 17,
+      "hariAktif": 7,
+      "gayaMasuk": "breakout-puncak",
+      "gayaKeluar": "hari-sama",
+      "nEpisode": 20,
+      "nEpisodeUntung": 9,
+      "pnlTrade1Pct": 283.6,
+      "medianUmurMasukDetik": 4853,
+      "medianDdAth6j": -7.4,
+      "medianPosisi1j": 0.9,
+      "medianPosisi6j": 0.9,
+      "medianTangga": 1,
+      "medianAlertSebelumMnt": 0,
+      "pctAdaAlert60": 44.4,
+      "medianNetTape5m": 1,
+      "medianPegangMenit": 18.4,
+      "medianIrisan": 1,
+      "medianFraksiPuncak": 0.5,
+      "medianMultiple": 1.7,
+      "medianTurunDariPuncak": -19.2,
+      "pctJualKeKerumunan": 33.3,
+      "medianUkuranBeli": 2496.9,
+      "contoh": [
+        {
+          "symbol": "VALE",
+          "ca": "0xcd013f093334d53f37e21ddcf3287fd6af50af1b",
+          "realized": 23262.9,
+          "cerita": "masuk (umur token tak diketahui), tanpa alert KOL di sekitarnya, ikut arus beli tape (+100 %), $35383 dalam 26 beli; keluar setelah 134.7 jam dalam 12 irisan, 115.67× harga masuk; net $23263"
+        },
+        {
+          "symbol": "DIVIDEND",
+          "ca": "0xb5df107c41d82fc4a2a646f9347daf45c7ffa79f",
+          "realized": 5623.3,
+          "cerita": "masuk saat token berumur 23.8 jam, SEBELUM alert KOL (alert baru 1 mnt kemudian), $2797 dalam 1 beli; keluar setelah 5 mnt dalam 6 irisan, dijual ke kerumunan yang masih beli, menangkap 23 % puncak 6 j, 3.01× harga masuk; net $5623"
+        },
+        {
+          "symbol": "ZenoCoin",
+          "ca": "0x4e63ec6a9c3501ce77f66334c6e61fdc99bf27ff",
+          "realized": 2045.3,
+          "cerita": "masuk saat token berumur 1.3 jam, di -51 % dari puncak 6 j, posisi 29 % rentang 1 j, 3 alert KOL dalam 60 mnt sebelumnya (terakhir 49 mnt lalu), $2996 dalam 1 beli; keluar setelah 8 mnt dalam 1 irisan, jual pertama -22 % dari puncak berjalan, dijual ke kerumunan yang masih beli, menangkap 61 % puncak 6 j, 1.68× harga masuk; net $2045"
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "wallet": "0x92a4b51c5728bd57d09dacb8343f9bce093c3343",
+      "handle": "downhorrndously",
+      "realized": 7190.1,
+      "tokenUntung": 9,
+      "tokenRugi": 12,
+      "txN": 198,
+      "maksTxJam": 18,
+      "hariAktif": 7,
+      "gayaMasuk": "dip-dalam",
+      "gayaKeluar": "kilat",
+      "nEpisode": 61,
+      "nEpisodeUntung": 29,
+      "pnlTrade1Pct": 87.4,
+      "medianUmurMasukDetik": 1926,
+      "medianDdAth6j": -49.6,
+      "medianPosisi1j": 0.3,
+      "medianPosisi6j": 0.3,
+      "medianTangga": 1,
+      "medianAlertSebelumMnt": 10.4,
+      "pctAdaAlert60": 3.4,
+      "medianNetTape5m": 1,
+      "medianPegangMenit": 6.1,
+      "medianIrisan": 1,
+      "medianFraksiPuncak": 0.4,
+      "medianMultiple": 1.2,
+      "medianTurunDariPuncak": -23.8,
+      "pctJualKeKerumunan": 24.1,
+      "medianUkuranBeli": 597.3,
+      "contoh": [
+        {
+          "symbol": "musebook",
+          "ca": "0x91a2dae9699f0b82540b5886b0d8759c22820ba3",
+          "realized": 6281.3,
+          "cerita": "masuk 32 mnt setelah lahir, di -89 % dari puncak 6 j, posisi 4 % rentang 1 j, 3 alert KOL dalam 60 mnt sebelumnya (terakhir 10 mnt lalu), $1993 dalam 1 beli; keluar setelah 3 mnt dalam 3 irisan, jual pertama 38 % dari puncak berjalan, menangkap 8 % puncak 6 j, 4.15× harga masuk; net $6281"
+        },
+        {
+          "symbol": "JUDE",
+          "ca": "0x83888ae0aafb66956868ebb13ab10fcc0dd94857",
+          "realized": 4220.1,
+          "cerita": "masuk 10 mnt setelah lahir, di -35 % dari puncak 6 j, posisi 39 % rentang 1 j, SEBELUM alert KOL (alert baru 11 mnt kemudian), $996 dalam 1 beli; keluar setelah 13 mnt dalam 10 irisan, jual pertama -24 % dari puncak berjalan, menangkap 52 % puncak 6 j, 5.24× harga masuk; net $4220"
+        },
+        {
+          "symbol": "PHAT",
+          "ca": "0xf8341e1700647e0ce388105924bf91c781618a52",
+          "realized": 1639.6,
+          "cerita": "masuk saat token berumur 3.9 jam, SEBELUM alert KOL (alert baru 20 mnt kemudian), ikut arus beli tape (+100 %), $558 dalam 1 beli; keluar setelah 7 mnt dalam 7 irisan, 3.94× harga masuk; net $1640"
+        }
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "wallet": "0x69326e48f68500fb6cf3b3a7da640737b9cc347b",
+      "handle": "0xVantaa",
+      "realized": 1721.3,
+      "tokenUntung": 6,
+      "tokenRugi": 3,
+      "txN": 65,
+      "maksTxJam": 13,
+      "hariAktif": 6,
+      "gayaMasuk": "dip-dalam",
+      "gayaKeluar": "pegang-lama",
+      "nEpisode": 12,
+      "nEpisodeUntung": 7,
+      "pnlTrade1Pct": 167.6,
+      "medianUmurMasukDetik": 4392,
+      "medianDdAth6j": -64.1,
+      "medianPosisi1j": 0,
+      "medianPosisi6j": 0,
+      "medianTangga": 1,
+      "medianAlertSebelumMnt": 467.8,
+      "pctAdaAlert60": 14.3,
+      "medianNetTape5m": 0.6,
+      "medianPegangMenit": 2166.2,
+      "medianIrisan": 1,
+      "medianFraksiPuncak": 0.5,
+      "medianMultiple": 1.3,
+      "medianTurunDariPuncak": -11,
+      "pctJualKeKerumunan": 14.3,
+      "medianUkuranBeli": 1367.8,
+      "contoh": [
+        {
+          "symbol": "SYNAPSE",
+          "ca": "0xe96184c99b3a3b89c907ea0753c5fde9e3c572ab",
+          "realized": 2884.5,
+          "cerita": "masuk 8 mnt setelah lahir, SEBELUM alert KOL (alert baru 35 mnt kemudian), $1368 dalam 1 beli; keluar setelah 55 mnt dalam 4 irisan, jual pertama 5 % dari puncak berjalan, menangkap 34 % puncak 6 j, 3.11× harga masuk; net $2884"
+        },
+        {
+          "symbol": "JENSEN",
+          "ca": "0xa6b0e654bdefc8cff8e9b0c90388768be404d921",
+          "realized": 1854.9,
+          "cerita": "masuk saat token berumur 1.2 jam, di -64 % dari puncak 6 j, posisi -2 % rentang 1 j, 4 alert KOL dalam 60 mnt sebelumnya (terakhir 45 mnt lalu), $5548 dalam 1 beli; keluar setelah 6.5 jam dalam 3 irisan, jual pertama -18 % dari puncak berjalan, menangkap 46 % puncak 6 j, 1.33× harga masuk; net $1855"
+        },
+        {
+          "symbol": "🚀",
+          "ca": "0x6b12ec435f15f823ee3c550e9013123e4187429b",
+          "realized": 1327.5,
+          "cerita": "masuk saat token berumur 492.9 jam, tanpa alert KOL di sekitarnya, $3441 dalam 3 beli; keluar setelah 56.9 jam dalam 2 irisan, 1.61× harga masuk; net $1327"
+        }
+      ]
+    }
+  ],
+  "arc": {
+    "nWallet": 4043,
+    "nUntung": 2076,
+    "pnlUntung": 5037153.3,
+    "pnlRugi": -5513918.9,
+    "medianTokenN": 1,
+    "medianTxN": 1,
+    "top": [
+      {
+        "wallet": "0x89b8df77a11984562029c92b7353463af43533ac",
+        "net": 245261.4,
+        "tokenN": 1,
+        "txN": 1
+      },
+      {
+        "wallet": "0x4c69b794eb2a78c73db00e0241f41ae7de98f128",
+        "net": 192124.2,
+        "tokenN": 1,
+        "txN": 1
+      },
+      {
+        "wallet": "0x89b8df77a11984562029c92b7353463af43533ac",
+        "net": 174642.2,
+        "tokenN": 1,
+        "txN": 9
+      },
+      {
+        "wallet": "0xa3367bf3879596fc37fec16a0c40b6f48325f5d6",
+        "net": 174509.3,
+        "tokenN": 1,
+        "txN": 4
+      },
+      {
+        "wallet": "0x4c69b794eb2a78c73db00e0241f41ae7de98f128",
+        "net": 174124.2,
+        "tokenN": 1,
+        "txN": 6
+      },
+      {
+        "wallet": "0x80390a818c9390ea6190160bd7fddff2cdbdc0ab",
+        "net": 129359.1,
+        "tokenN": 1,
+        "txN": 1
+      },
+      {
+        "wallet": "0x80390a818c9390ea6190160bd7fddff2cdbdc0ab",
+        "net": 126359.4,
+        "tokenN": 1,
+        "txN": 3
+      },
+      {
+        "wallet": "0x89b8df77a11984562029c92b7353463af43533ac",
+        "net": 120223.5,
+        "tokenN": 1,
+        "txN": 2
+      },
+      {
+        "wallet": "0x80390a818c9390ea6190160bd7fddff2cdbdc0ab",
+        "net": 103375.8,
+        "tokenN": 1,
+        "txN": 2
+      },
+      {
+        "wallet": "0x89b8df77a11984562029c92b7353463af43533ac",
+        "net": 93075,
+        "tokenN": 1,
+        "txN": 2
+      }
+    ]
+  },
+  "agregatFitur": {
+    "pemenangUntung": {
+      "n": 198,
+      "umurMenit": 249.6,
+      "ddAth6j": -18.7,
+      "posisi1j": 0.7,
+      "posisi6j": 0.7,
+      "tangga": 2,
+      "pctAlert60": 48.5,
+      "menitSejakAlert": 34.9,
+      "netTape5m": 0.4,
+      "pctMasukSaatLainJual": 12.6,
+      "pegangMenit": 45.7,
+      "irisan": 2,
+      "fraksiPuncak": 0.6,
+      "multiple": 1.4,
+      "turunDariPuncak": -5.7,
+      "pctJualKeKerumunan": 29.8,
+      "pctVolTurun30": 16.7,
+      "ukuranBeliUsd": 597.1
+    },
+    "pemenangRugi": {
+      "n": 139,
+      "umurMenit": 243.2,
+      "ddAth6j": -9.2,
+      "posisi1j": 0.7,
+      "posisi6j": 0.8,
+      "tangga": 1,
+      "pctAlert60": 46.8,
+      "menitSejakAlert": 31.8,
+      "netTape5m": 0.5,
+      "pctMasukSaatLainJual": 15.8,
+      "pegangMenit": 23.6,
+      "irisan": 1,
+      "fraksiPuncak": 0.5,
+      "multiple": 0.8,
+      "turunDariPuncak": -33.3,
+      "pctJualKeKerumunan": 25.9,
+      "pctVolTurun30": 22.3,
+      "ukuranBeliUsd": 498.9
+    },
+    "populasiNonBot": {
+      "n": 4966,
+      "umurMenit": 753.2,
+      "ddAth6j": -12.8,
+      "posisi1j": 0.7,
+      "posisi6j": 0.7,
+      "tangga": 2,
+      "pctAlert60": 47.9,
+      "menitSejakAlert": 39.4,
+      "netTape5m": 0.3,
+      "pctMasukSaatLainJual": 17.6,
+      "pegangMenit": 85.6,
+      "irisan": 1,
+      "fraksiPuncak": 0.7,
+      "multiple": 1,
+      "turunDariPuncak": -15.9,
+      "pctJualKeKerumunan": 27.6,
+      "pctVolTurun30": 20.4,
+      "ukuranBeliUsd": 460.1
+    },
+    "populasiUntung": {
+      "n": 2064,
+      "umurMenit": 373.1,
+      "ddAth6j": -14.7,
+      "posisi1j": 0.7,
+      "posisi6j": 0.7,
+      "tangga": 2,
+      "pctAlert60": 50.2,
+      "menitSejakAlert": 34,
+      "netTape5m": 0.4,
+      "pctMasukSaatLainJual": 16.8,
+      "pegangMenit": 71.7,
+      "irisan": 1,
+      "fraksiPuncak": 0.7,
+      "multiple": 1.2,
+      "turunDariPuncak": -6.3,
+      "pctJualKeKerumunan": 29.7,
+      "pctVolTurun30": 20.3,
+      "ukuranBeliUsd": 401.9
+    }
+  },
+  "arketipeShare": {
+    "masuk": {
+      "pullback-ringan": {
+        "n": 13,
+        "pnl": 135175.3,
+        "sharePct": 51.3,
+        "chain": {
+          "solana": 13
+        }
+      },
+      "breakout-puncak": {
+        "n": 10,
+        "pnl": 68868,
+        "sharePct": 26.2,
+        "chain": {
+          "solana": 9,
+          "robinhood": 1
+        }
+      },
+      "dip-dalam": {
+        "n": 11,
+        "pnl": 59223.1,
+        "sharePct": 22.5,
+        "chain": {
+          "solana": 8,
+          "robinhood": 3
+        }
+      }
+    },
+    "keluar": {
+      "hari-sama": {
+        "n": 21,
+        "pnl": 165217.4,
+        "sharePct": 62.8,
+        "chain": {
+          "solana": 20,
+          "robinhood": 1
+        }
+      },
+      "kilat": {
+        "n": 6,
+        "pnl": 49143.6,
+        "sharePct": 18.7,
+        "chain": {
+          "solana": 5,
+          "robinhood": 1
+        }
+      },
+      "pegang-lama": {
+        "n": 7,
+        "pnl": 48905.4,
+        "sharePct": 18.6,
+        "chain": {
+          "solana": 5,
+          "robinhood": 2
+        }
+      }
+    }
+  },
+  "bandingExit": [
+    {
+      "titikNama": "alert KOL polos (jeda 45 dtk)",
+      "nPemicu": 6397,
+      "nMasuk": 3226,
+      "exit": "1 irisan: TP100 jual 100 %",
+      "n": 3226,
+      "total": -8198.2,
+      "tanpaTerbaik": -10665.2,
+      "totalStres": -42940.4,
+      "menangPct": 25.2
+    },
+    {
+      "titikNama": "alert KOL polos (jeda 45 dtk)",
+      "nPemicu": 6397,
+      "nMasuk": 3226,
+      "exit": "1 irisan: TP60 jual 100 %",
+      "n": 3226,
+      "total": -6904.7,
+      "tanpaTerbaik": -9371.7,
+      "totalStres": -36552.3,
+      "menangPct": 27.1
+    },
+    {
+      "titikNama": "alert KOL polos (jeda 45 dtk)",
+      "nPemicu": 6397,
+      "nMasuk": 3226,
+      "exit": "2 irisan: TP100/50 + trail 51",
+      "n": 3226,
+      "total": -4976.3,
+      "tanpaTerbaik": -7443.3,
+      "totalStres": -41195.2,
+      "menangPct": 25.1
+    },
+    {
+      "titikNama": "alert KOL polos (jeda 45 dtk)",
+      "nPemicu": 6397,
+      "nMasuk": 3226,
+      "exit": "2 irisan: TP60/50 + trail 30",
+      "n": 3226,
+      "total": -5709.7,
+      "tanpaTerbaik": -8176.7,
+      "totalStres": -36837.9,
+      "menangPct": 26.9
+    },
+    {
+      "titikNama": "alert KOL polos (jeda 45 dtk)",
+      "nPemicu": 6397,
+      "nMasuk": 3226,
+      "exit": "2 irisan: TP60/50 + trail 30 (time stop keras 60 mnt)",
+      "n": 3226,
+      "total": -3977.7,
+      "tanpaTerbaik": -6444.7,
+      "totalStres": -26933.8,
+      "menangPct": 27.1
+    },
+    {
+      "titikNama": "DIP-50 % sesudah alert",
+      "nPemicu": 1123,
+      "nMasuk": 891,
+      "exit": "1 irisan: TP100 jual 100 %",
+      "n": 891,
+      "total": -2185.6,
+      "tanpaTerbaik": -2241.2,
+      "totalStres": -6774.7,
+      "menangPct": 29
+    },
+    {
+      "titikNama": "DIP-50 % sesudah alert",
+      "nPemicu": 1123,
+      "nMasuk": 891,
+      "exit": "1 irisan: TP60 jual 100 %",
+      "n": 891,
+      "total": -3499.8,
+      "tanpaTerbaik": -3555.3,
+      "totalStres": -7360.8,
+      "menangPct": 29.7
+    },
+    {
+      "titikNama": "DIP-50 % sesudah alert",
+      "nPemicu": 1123,
+      "nMasuk": 891,
+      "exit": "2 irisan: TP100/50 + trail 51",
+      "n": 891,
+      "total": 171.1,
+      "tanpaTerbaik": -917.6,
+      "totalStres": -4656.6,
+      "menangPct": 29
+    },
+    {
+      "titikNama": "DIP-50 % sesudah alert",
+      "nPemicu": 1123,
+      "nMasuk": 891,
+      "exit": "2 irisan: TP60/50 + trail 30",
+      "n": 891,
+      "total": -2697.4,
+      "tanpaTerbaik": -2891.4,
+      "totalStres": -6655.6,
+      "menangPct": 29.7
+    },
+    {
+      "titikNama": "DIP-50 % sesudah alert",
+      "nPemicu": 1123,
+      "nMasuk": 891,
+      "exit": "2 irisan: TP60/50 + trail 30 (time stop keras 60 mnt)",
+      "n": 891,
+      "total": -2700,
+      "tanpaTerbaik": -2894.1,
+      "totalStres": -5483.1,
+      "menangPct": 32.4
+    }
+  ],
+  "uji": [
+    {
+      "nama": "DIP-20% sesudah alert",
+      "nPemicu": 2309,
+      "nMasuk": 1905,
+      "modal": 40,
+      "exit": "SL50 TP100/50 tr51 ts60",
+      "n": 1905,
+      "menangPct": 20.4,
+      "total": -6585.2,
+      "tanpaTerbaik": -7315.3,
+      "totalStres": -14394.6,
+      "tanpaFee": -470.3,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "unresolved": 226,
+      "tanpaQuote": 404,
+      "kontrol": {
+        "rerata": -6576.8,
+        "median": -6614.6,
+        "p5": -7345.9,
+        "p95": -5571,
+        "seedMenang": 93,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "DIP-30% sesudah alert",
+      "nPemicu": 1955,
+      "nMasuk": 1587,
+      "modal": 40,
+      "exit": "SL50 TP100/50 tr51 ts60",
+      "n": 1587,
+      "menangPct": 27.3,
+      "total": -3709.1,
+      "tanpaTerbaik": -4797.8,
+      "totalStres": -12176.5,
+      "tanpaFee": 1467,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "unresolved": 223,
+      "tanpaQuote": 368,
+      "kontrol": {
+        "rerata": -5268.1,
+        "median": -5265.7,
+        "p5": -5994.8,
+        "p95": -4409.8,
+        "seedMenang": 2,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "DIP-40% sesudah alert",
+      "nPemicu": 1459,
+      "nMasuk": 1175,
+      "modal": 40,
+      "exit": "SL50 TP100/50 tr51 ts60",
+      "n": 1175,
+      "menangPct": 27.3,
+      "total": -538,
+      "tanpaTerbaik": -1626.7,
+      "totalStres": -5648.6,
+      "tanpaFee": 3718.5,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "unresolved": 131,
+      "tanpaQuote": 284,
+      "kontrol": {
+        "rerata": -3296.3,
+        "median": -3344.8,
+        "p5": -3961.2,
+        "p95": -2395.7,
+        "seedMenang": 0,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "DIP-50% sesudah alert",
+      "nPemicu": 1123,
+      "nMasuk": 891,
+      "modal": 40,
+      "exit": "SL50 TP100/50 tr51 ts60",
+      "n": 891,
+      "menangPct": 27.7,
+      "total": 528.6,
+      "tanpaTerbaik": -560,
+      "totalStres": -2643.4,
+      "tanpaFee": 3897.5,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; exit tetangga 2/4 positif",
+      "unresolved": 83,
+      "tanpaQuote": 232,
+      "kontrol": {
+        "rerata": -2694.6,
+        "median": -2753.3,
+        "p5": -3257.2,
+        "p95": -1981.1,
+        "seedMenang": 0,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "DIP-60% sesudah alert",
+      "nPemicu": 796,
+      "nMasuk": 665,
+      "modal": 40,
+      "exit": "SL50 TP100/50 tr51 ts240",
+      "n": 665,
+      "menangPct": 36.7,
+      "total": 1432,
+      "tanpaTerbaik": -74.6,
+      "totalStres": -3258.5,
+      "tanpaFee": 3933.1,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0",
+      "unresolved": 78,
+      "tanpaQuote": 131,
+      "kontrol": {
+        "rerata": 10552.9,
+        "median": -537.9,
+        "p5": -1115.1,
+        "p95": 118.4,
+        "seedMenang": 8,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "DIP-70% sesudah alert",
+      "nPemicu": 497,
+      "nMasuk": 435,
+      "modal": 40,
+      "exit": "SL50 TP60/50 tr30 ts240",
+      "n": 435,
+      "menangPct": 46,
+      "total": 118.2,
+      "tanpaTerbaik": -98.2,
+      "totalStres": -1439.9,
+      "tanpaFee": 1609.3,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "unresolved": 32,
+      "tanpaQuote": 62,
+      "kontrol": {
+        "rerata": -903.8,
+        "median": -894.2,
+        "p5": -1336.7,
+        "p95": -438.1,
+        "seedMenang": 0,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "DIP-40% + holder tidak turun",
+      "nPemicu": 1393,
+      "nMasuk": 1110,
+      "modal": 40,
+      "exit": "SL50 TP100/50 tr51 ts60",
+      "n": 1110,
+      "menangPct": 27.7,
+      "total": -95.9,
+      "tanpaTerbaik": -1184.6,
+      "totalStres": -5206.5,
+      "tanpaFee": 3977.2,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; exit tetangga 1/4 positif",
+      "unresolved": 131,
+      "tanpaQuote": 283,
+      "kontrol": {
+        "rerata": -2926.4,
+        "median": -2953,
+        "p5": -3621.6,
+        "p95": -2283,
+        "seedMenang": 0,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "DIP-50% + holder tidak turun",
+      "nPemicu": 1045,
+      "nMasuk": 816,
+      "modal": 40,
+      "exit": "SL50 TP100/50 tr51 ts60",
+      "n": 816,
+      "menangPct": 26.7,
+      "total": 851.3,
+      "tanpaTerbaik": -237.4,
+      "totalStres": -2142.6,
+      "tanpaFee": 3984.4,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0",
+      "unresolved": 78,
+      "tanpaQuote": 229,
+      "kontrol": {
+        "rerata": -2246.7,
+        "median": -2248.2,
+        "p5": -2889.2,
+        "p95": -1522.6,
+        "seedMenang": 0,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "DIP-60% + holder tidak turun",
+      "nPemicu": 756,
+      "nMasuk": 629,
+      "modal": 40,
+      "exit": "SL50 TP100/50 tr51 ts240",
+      "n": 629,
+      "menangPct": 38,
+      "total": 1829.2,
+      "tanpaTerbaik": 322.6,
+      "totalStres": -2738.2,
+      "tanpaFee": 4250.4,
+      "lolos": false,
+      "kenapa": "paruh 1 ≤ 0",
+      "unresolved": 76,
+      "tanpaQuote": 127,
+      "kontrol": {
+        "rerata": 9449,
+        "median": -290.3,
+        "p5": -872.1,
+        "p95": 497.2,
+        "seedMenang": 7,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "DIP-40% + tape net-beli ≥ 0,2",
+      "nPemicu": 131,
+      "nMasuk": 131,
+      "modal": 40,
+      "exit": "SL50 TP100/50 tr51 ts60",
+      "n": 131,
+      "menangPct": 26,
+      "total": 401.4,
+      "tanpaTerbaik": 314.2,
+      "totalStres": 176.9,
+      "tanpaFee": 886.5,
+      "lolos": false,
+      "kenapa": "paruh 1 ≤ 0; satu hari 83 % dari untung",
+      "unresolved": 6,
+      "tanpaQuote": 0,
+      "kontrol": {
+        "rerata": -560.1,
+        "median": -575,
+        "p5": -741.9,
+        "p95": -346.1,
+        "seedMenang": 0,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "DIP-50% + tape net-beli ≥ 0,2",
+      "nPemicu": 72,
+      "nMasuk": 69,
+      "modal": 40,
+      "exit": "SL30 TP100/50 tr51 ts240",
+      "n": 69,
+      "menangPct": 24.6,
+      "total": 25.3,
+      "tanpaTerbaik": -41.5,
+      "totalStres": -66,
+      "tanpaFee": 265.1,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; exit tetangga 2/4 positif; satu hari 100 % dari untung",
+      "unresolved": 2,
+      "tanpaQuote": 3,
+      "kontrol": {
+        "rerata": -283.7,
+        "median": -280.8,
+        "p5": -445.6,
+        "p95": -122.3,
+        "seedMenang": 0,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "DIP-60% + tape net-beli ≥ 0,2",
+      "nPemicu": 45,
+      "nMasuk": 45,
+      "modal": 40,
+      "exit": "SL30 TP100/50 tr51 ts60",
+      "n": 45,
+      "menangPct": 24.4,
+      "total": 1196.5,
+      "tanpaTerbaik": 860.2,
+      "totalStres": 1059.6,
+      "tanpaFee": 1452.1,
+      "lolos": false,
+      "kenapa": "paruh 1 ≤ 0; satu hari 99 % dari untung",
+      "unresolved": 3,
+      "tanpaQuote": 0,
+      "kontrol": {
+        "rerata": 751.3,
+        "median": 763.4,
+        "p5": 481.4,
+        "p95": 1024.2,
+        "seedMenang": 0,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "BO high-1j + tape net ≥0.2",
+      "nPemicu": 1117,
+      "nMasuk": 1073,
+      "modal": 40,
+      "exit": "SL30 TP60/50 tr30 ts60",
+      "n": 1073,
+      "menangPct": 20.9,
+      "total": -3929.1,
+      "tanpaTerbaik": -4021.6,
+      "totalStres": -8751.1,
+      "tanpaFee": -206.3,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "unresolved": 121,
+      "tanpaQuote": 44,
+      "kontrol": {
+        "rerata": -4971.2,
+        "median": -4980.5,
+        "p5": -5419.5,
+        "p95": -4434.4,
+        "seedMenang": 0,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "BO high-1j + tape net ≥0.4",
+      "nPemicu": 1101,
+      "nMasuk": 1060,
+      "modal": 40,
+      "exit": "SL30 TP60/50 tr30 ts60",
+      "n": 1060,
+      "menangPct": 20.9,
+      "total": -3891.7,
+      "tanpaTerbaik": -3984.2,
+      "totalStres": -8650.5,
+      "tanpaFee": -209.3,
+      "lolos": false,
+      "kenapa": "tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+      "unresolved": 119,
+      "tanpaQuote": 41,
+      "kontrol": {
+        "rerata": -4937.2,
+        "median": -4954.5,
+        "p5": -5400.6,
+        "p95": -4504.7,
+        "seedMenang": 0,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "DIP-60% modal $100",
+      "nPemicu": 796,
+      "nMasuk": 665,
+      "modal": 100,
+      "exit": "SL50 TP100/50 tr51 ts240",
+      "n": 665,
+      "menangPct": 36.8,
+      "total": 4148.9,
+      "tanpaTerbaik": 366.1,
+      "totalStres": -7652.8,
+      "tanpaFee": 9832.7,
+      "lolos": false,
+      "kenapa": "paruh 1 ≤ 0; paruh 2 ≤ 0",
+      "unresolved": 78,
+      "tanpaQuote": 131,
+      "kontrol": {
+        "rerata": 26954.1,
+        "median": -857.9,
+        "p5": -2303.3,
+        "p95": 786.5,
+        "seedMenang": 8,
+        "nSeed": 200
+      }
+    },
+    {
+      "nama": "DIP-60% modal $300",
+      "nPemicu": 796,
+      "nMasuk": 665,
+      "modal": 300,
+      "exit": "SL50 TP100/50 tr51 ts240",
+      "n": 665,
+      "menangPct": 36.8,
+      "total": 13205.4,
+      "tanpaTerbaik": 1835,
+      "totalStres": -22300.5,
+      "tanpaFee": 29498.2,
+      "lolos": false,
+      "kenapa": "paruh 1 ≤ 0; paruh 2 ≤ 0",
+      "unresolved": 78,
+      "tanpaQuote": 131,
+      "kontrol": {
+        "rerata": 81624.7,
+        "median": -1932.7,
+        "p5": -6264.1,
+        "p95": 3013.6,
+        "seedMenang": 8,
+        "nSeed": 200
+      }
+    }
+  ]
+}
