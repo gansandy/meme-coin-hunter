@@ -162,3 +162,59 @@ $40 → **$42.73** (stres $32.64), fee total $2.74, MDD -8.05 %, unresolved 1.
    (c) argumen yang sama membuktikan siapa pun bisa jadi triliuner — reductio yang cukup untuk menolaknya.
 3. **Angka kita untuk mekanismenya sendiri ada di §3–§5** dan itulah satu-satunya bagian yang bisa dinilai.
 
+## 8. Kelayakan kolektor seluruh-chain Robinhood (`rh_swap`) — diukur, bukan diperkirakan
+
+Dua probe dijalankan **dari VPS produksi** (egress AS) 17 Sep 09:37 & 09:50 UTC. Dari laptop RPC Robinhood
+timeout — konsisten dengan catatan di `rpcScanner.ts` ("butuh VPN AS"). Kunci API tidak dicetak.
+
+| yang diukur | hasil | artinya |
+|---|---|---|
+| chainId / waktu blok | `0x1237` / **0.1 dtk per blok** | 10 blok/dtk — polling per blok mustahil |
+| laju event Swap V4 | **19.92/dtk** (5975 log & 4368 tx unik / 5 mnt) | ±1,7 jt swap/hari |
+| WebSocket `eth_subscribe` | **tidak ada** (wss://rpc…, /ws, wss://ws… ketiganya non-101) | harus polling |
+| laju berkelanjutan 0.5 req/dtk | **20/20 sukses, 0× 429**, median 42 ms | laju pelan AMAN |
+| burst 30 paralel | **30/30 → 429** | yang dihukum BURST, bukan laju |
+| `topics: [[Swap, Transfer]]` satu panggilan | **bekerja** (271 log / 20 blok) | wallet didapat tanpa panggilan tambahan |
+| `eth_getBlockByNumber(full)` | 8 tx, **13 KB**/blok, `from` ada | 10 blok/dtk = 130 KB/dtk → hanya cadangan |
+
+**`tx.from` tidak perlu dibeli per swap.** `topics[2]` event Swap V4 adalah **router** (terukur `0x8876…0904`),
+sama untuk ribuan orang — memakainya sebagai "wallet" akan membuat setiap kawanan tampak seperti satu wallet.
+Wallet sesungguhnya dibaca dari **kaki Transfer di tx yang sama** (PoolManager → router → wallet), yang sudah
+ikut terbawa oleh panggilan `getLogs` gabungan itu.
+
+**Beban rancangan:** 2 permintaan per tick (`eth_blockNumber` + `eth_getLogs` gabungan) tiap 2 dtk =
+**1 req/dtk ≤ 3 req/dtk** → syarat pemilik terpenuhi, jadi kolektor **dibangun** (tanpa deploy):
+
+- `src2/db/migrations/066_rh_swap.sql` — tabel `rh_swap` (blok, tx, wallet, pool, token, arah, usd, sqrt/liq)
+  dan `rh_swap_tick` (kesehatan per tick: blok tertinggal, req, ms — supaya "kawanan turun" tidak tertukar
+  dengan "kolektor tertinggal"). Diuji terpasang di DB scratch: 7 pernyataan, 2 tabel, 6 indeks, 0 gagal.
+- `src2/collectors/rhSwap.ts` — job `rh-swap`, satu tick = 2 permintaan, kursor blok di `kv`, retensi 72 jam.
+- `src2/alat/jalankan-rh-swap.ts` — penjalan manual untuk uji **tanpa deploy** dan tanpa menyentuh `index.ts`.
+
+**Belum dikerjakan (sengaja):** tidak ada deploy dan job belum didaftarkan di `index.ts` (`registerJob("rh-swap",
+() => 2000, jalankanRhSwap)`) — direktur yang memutuskan. Volume 1,7 jt baris/hari berarti retensi 72 jam
+(±5 jt baris) harus dipantau; kalau terlalu berat, saring ke token < 7 hari saja.
+
+**Catatan jujur tentang probe:** burst 30 paralel pada probe pertama memang memicu 429 dari IP VPS yang
+dipakai bot produksi. Dampaknya sesaat (bot punya jalur cadangan), tetapi itu kesalahan saya — probe kedua
+sudah berjeda. `fomoWallet.rpc`/`wss` di config **kosong**: tidak ada RPC berkunci untuk Robinhood sama
+sekali, jadi endpoint publik ini satu-satunya pintu dan wajib diperlakukan pelan.
+
+## 9. Ringkasan
+
+1. **Uji PnL pra-registrasi tidak bisa menjawab** — bukan "gagal", tetapi **kehabisan tenaga**: n = 4–9 posisi
+   per sel, 0 dari 8 sel kandidat lolos `evaluasi`. Penyebabnya terlihat di ledger §3.0, bukan di hipotesis.
+2. **Robinhood: kawanan rotasi ≥ 5 wallet hanya terjadi 1× dalam 6,5 hari.** Dengan 120 wallet, mekanisme
+   STAMPEDE praktis tidak punya bahan pada data kita. Itu batas cakupan, bukan bukti mekanismenya salah.
+3. **Kerumunan MEMANG mendahului harga** (§3.5, tenaga besar): 22–36 % pemicu mencapai +50 % dalam 60 menit
+   vs 9–14 % pada momen acak di token yang sama, z 2,1–5,5. **Jeda median 4–10 menit.**
+4. **Tetapi ROTASI tidak menambah apa pun.** ROT-N tidak mengalahkan BUY-N pada N yang sama (Solana 22 % vs
+   25 %, 36 % vs 33 %, 63 % vs 39 %). Bahan khas STAMPEDE — "jual A lalu beli B" — tidak membawa informasi
+   di atas sekadar menghitung pembeli unik. Ini mengulang pelajaran hasil-u (volume saja: lift < biaya).
+5. **Retro 10 runner: tidak ada "wallet pemimpin kawanan".** Wallet hadir di ≥ 2 runner = 13 (3 %), tetapi di
+   kelompok pembanding bukan-runner **20 (4 %)** — penyebutnya LEBIH TINGGI. Tarikan pertama bahkan dipimpin
+   kontrak PoolManager V4 (9 runner + 10 bukan-runner); alamat infrastruktur kini disaring.
+6. **Kolektor seluruh-chain layak dan sudah dibangun** (§8): 1 req/dtk ≤ 3 req/dtk, tanpa deploy.
+7. **Vonis: jangan pasang varian STAMPEDE.** Yang layak diteruskan bukan "rotasi", melainkan **kerumunan**
+   pada cakupan penuh — dan itu baru bisa diuji jujur sesudah `rh_swap` mengumpulkan data ke depan.
+

@@ -1,5 +1,5 @@
 {
- "pada": 1789638160974,
+ "pada": 1789638913634,
  "rancangan": "docs/riset/RANCANGAN-STAMPEDE.md",
  "jedaDetik": 45,
  "nSeed": 200,
@@ -1550,5 +1550,23 @@
   "stres": 32.64,
   "fee": 2.74,
   "mddPct": -8.05
+ },
+ "kelayakanKolektor": {
+  "chainId": "0x1237",
+  "detikPerBlok": 0.1,
+  "swapPerDetik": 19.92,
+  "logV4Per5Mnt": 5975,
+  "txUnikPer5Mnt": 4368,
+  "berkelanjutanOk": 20,
+  "berkelanjutanTotal": 20,
+  "berkelanjutan429": 0,
+  "medianMs": 42,
+  "lajuUji": 0.5,
+  "burstParalel": 30,
+  "burst429": 30,
+  "multiTopikLog": 271,
+  "transferPer20Blok": 234,
+  "blokFullTx": 8,
+  "blokFullKb": 13
  }
 }

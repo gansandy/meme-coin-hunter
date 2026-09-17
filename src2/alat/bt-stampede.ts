@@ -648,6 +648,77 @@ cetak(`   (c) argumen yang sama membuktikan siapa pun bisa jadi triliuner — re
 cetak(`3. **Angka kita untuk mekanismenya sendiri ada di §3–§5** dan itulah satu-satunya bagian yang bisa dinilai.`);
 cetak();
 
+// ── §8 kelayakan kolektor seluruh-chain (angka DIUKUR di rantai, bukan diperkirakan) ──
+// Sumber: dua probe dijalankan dari VPS produksi (egress AS) 17 Sep 2026 09:37 & 09:50 UTC.
+// Mentah: scratchpad probe-rh.json / probe2.log. Dari laptop RPC Robinhood timeout (butuh egress AS) —
+// itu konsisten dengan catatan `rpcScanner.ts`.
+const UKUR = {
+  chainId: "0x1237", detikPerBlok: 0.1,
+  swapPerDetik: 19.92, logV4Per5Mnt: 5975, txUnikPer5Mnt: 4368,
+  berkelanjutanOk: 20, berkelanjutanTotal: 20, berkelanjutan429: 0, medianMs: 42, lajuUji: 0.5,
+  burstParalel: 30, burst429: 30,
+  multiTopikLog: 271, transferPer20Blok: 234, blokFullTx: 8, blokFullKb: 13,
+};
+hasilJson.kelayakanKolektor = UKUR;
+cetak(`## 8. Kelayakan kolektor seluruh-chain Robinhood (\`rh_swap\`) — diukur, bukan diperkirakan`);
+cetak();
+cetak(`Dua probe dijalankan **dari VPS produksi** (egress AS) 17 Sep 09:37 & 09:50 UTC. Dari laptop RPC Robinhood`);
+cetak(`timeout — konsisten dengan catatan di \`rpcScanner.ts\` ("butuh VPN AS"). Kunci API tidak dicetak.`);
+cetak();
+cetak(`| yang diukur | hasil | artinya |`);
+cetak(`|---|---|---|`);
+cetak(`| chainId / waktu blok | \`${UKUR.chainId}\` / **${UKUR.detikPerBlok} dtk per blok** | 10 blok/dtk — polling per blok mustahil |`);
+cetak(`| laju event Swap V4 | **${UKUR.swapPerDetik}/dtk** (${UKUR.logV4Per5Mnt} log & ${UKUR.txUnikPer5Mnt} tx unik / 5 mnt) | ±1,7 jt swap/hari |`);
+cetak(`| WebSocket \`eth_subscribe\` | **tidak ada** (wss://rpc…, /ws, wss://ws… ketiganya non-101) | harus polling |`);
+cetak(`| laju berkelanjutan ${UKUR.lajuUji} req/dtk | **${UKUR.berkelanjutanOk}/${UKUR.berkelanjutanTotal} sukses, ${UKUR.berkelanjutan429}× 429**, median ${UKUR.medianMs} ms | laju pelan AMAN |`);
+cetak(`| burst ${UKUR.burstParalel} paralel | **${UKUR.burst429}/${UKUR.burstParalel} → 429** | yang dihukum BURST, bukan laju |`);
+cetak(`| \`topics: [[Swap, Transfer]]\` satu panggilan | **bekerja** (${UKUR.multiTopikLog} log / 20 blok) | wallet didapat tanpa panggilan tambahan |`);
+cetak(`| \`eth_getBlockByNumber(full)\` | ${UKUR.blokFullTx} tx, **${UKUR.blokFullKb} KB**/blok, \`from\` ada | 10 blok/dtk = 130 KB/dtk → hanya cadangan |`);
+cetak();
+cetak(`**\`tx.from\` tidak perlu dibeli per swap.** \`topics[2]\` event Swap V4 adalah **router** (terukur \`0x8876…0904\`),`);
+cetak(`sama untuk ribuan orang — memakainya sebagai "wallet" akan membuat setiap kawanan tampak seperti satu wallet.`);
+cetak(`Wallet sesungguhnya dibaca dari **kaki Transfer di tx yang sama** (PoolManager → router → wallet), yang sudah`);
+cetak(`ikut terbawa oleh panggilan \`getLogs\` gabungan itu.`);
+cetak();
+cetak(`**Beban rancangan:** 2 permintaan per tick (\`eth_blockNumber\` + \`eth_getLogs\` gabungan) tiap 2 dtk =`);
+cetak(`**1 req/dtk ≤ 3 req/dtk** → syarat pemilik terpenuhi, jadi kolektor **dibangun** (tanpa deploy):`);
+cetak();
+cetak(`- \`src2/db/migrations/066_rh_swap.sql\` — tabel \`rh_swap\` (blok, tx, wallet, pool, token, arah, usd, sqrt/liq)`);
+cetak(`  dan \`rh_swap_tick\` (kesehatan per tick: blok tertinggal, req, ms — supaya "kawanan turun" tidak tertukar`);
+cetak(`  dengan "kolektor tertinggal"). Diuji terpasang di DB scratch: 7 pernyataan, 2 tabel, 6 indeks, 0 gagal.`);
+cetak(`- \`src2/collectors/rhSwap.ts\` — job \`rh-swap\`, satu tick = 2 permintaan, kursor blok di \`kv\`, retensi 72 jam.`);
+cetak(`- \`src2/alat/jalankan-rh-swap.ts\` — penjalan manual untuk uji **tanpa deploy** dan tanpa menyentuh \`index.ts\`.`);
+cetak();
+cetak(`**Belum dikerjakan (sengaja):** tidak ada deploy dan job belum didaftarkan di \`index.ts\` (\`registerJob("rh-swap",`);
+cetak(`() => 2000, jalankanRhSwap)\`) — direktur yang memutuskan. Volume 1,7 jt baris/hari berarti retensi 72 jam`);
+cetak(`(±5 jt baris) harus dipantau; kalau terlalu berat, saring ke token < 7 hari saja.`);
+cetak();
+cetak(`**Catatan jujur tentang probe:** burst 30 paralel pada probe pertama memang memicu 429 dari IP VPS yang`);
+cetak(`dipakai bot produksi. Dampaknya sesaat (bot punya jalur cadangan), tetapi itu kesalahan saya — probe kedua`);
+cetak(`sudah berjeda. \`fomoWallet.rpc\`/\`wss\` di config **kosong**: tidak ada RPC berkunci untuk Robinhood sama`);
+cetak(`sekali, jadi endpoint publik ini satu-satunya pintu dan wajib diperlakukan pelan.`);
+cetak();
+
+// ── §9 ringkasan ──
+cetak(`## 9. Ringkasan`);
+cetak();
+cetak(`1. **Uji PnL pra-registrasi tidak bisa menjawab** — bukan "gagal", tetapi **kehabisan tenaga**: n = 4–9 posisi`);
+cetak(`   per sel, 0 dari 8 sel kandidat lolos \`evaluasi\`. Penyebabnya terlihat di ledger §3.0, bukan di hipotesis.`);
+cetak(`2. **Robinhood: kawanan rotasi ≥ 5 wallet hanya terjadi 1× dalam 6,5 hari.** Dengan 120 wallet, mekanisme`);
+cetak(`   STAMPEDE praktis tidak punya bahan pada data kita. Itu batas cakupan, bukan bukti mekanismenya salah.`);
+cetak(`3. **Kerumunan MEMANG mendahului harga** (§3.5, tenaga besar): 22–36 % pemicu mencapai +50 % dalam 60 menit`);
+cetak(`   vs 9–14 % pada momen acak di token yang sama, z 2,1–5,5. **Jeda median 4–10 menit.**`);
+cetak(`4. **Tetapi ROTASI tidak menambah apa pun.** ROT-N tidak mengalahkan BUY-N pada N yang sama (Solana 22 % vs`);
+cetak(`   25 %, 36 % vs 33 %, 63 % vs 39 %). Bahan khas STAMPEDE — "jual A lalu beli B" — tidak membawa informasi`);
+cetak(`   di atas sekadar menghitung pembeli unik. Ini mengulang pelajaran hasil-u (volume saja: lift < biaya).`);
+cetak(`5. **Retro 10 runner: tidak ada "wallet pemimpin kawanan".** Wallet hadir di ≥ 2 runner = 13 (3 %), tetapi di`);
+cetak(`   kelompok pembanding bukan-runner **20 (4 %)** — penyebutnya LEBIH TINGGI. Tarikan pertama bahkan dipimpin`);
+cetak(`   kontrak PoolManager V4 (9 runner + 10 bukan-runner); alamat infrastruktur kini disaring.`);
+cetak(`6. **Kolektor seluruh-chain layak dan sudah dibangun** (§8): 1 req/dtk ≤ 3 req/dtk, tanpa deploy.`);
+cetak(`7. **Vonis: jangan pasang varian STAMPEDE.** Yang layak diteruskan bukan "rotasi", melainkan **kerumunan**`);
+cetak(`   pada cakupan penuh — dan itu baru bisa diuji jujur sesudah \`rh_swap\` mengumpulkan data ke depan.`);
+cetak();
+
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(`${OUT}.json`, JSON.stringify(hasilJson, null, 1));
 fs.writeFileSync(`${OUT}.md`, baris.join("\n") + "\n");
