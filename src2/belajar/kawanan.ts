@@ -319,6 +319,9 @@ export async function kawananTick(): Promise<void> {
   for (const p of terbuka) { const v = kvGet(`varian_posisi_${p.id}`) ?? ""; if (KODE_KW.includes(v)) bukaPer.set(v, (bukaPer.get(v) ?? 0) + 1); }
 
   for (const h of per.values()) {
+    // Chain Robinhood menghasilkan ribuan token per jendela; jangan menjalankan query semesta/momentum untuk
+    // token yang tidak satu lengan pun mencapai N (tick 30 dtk harus tetap murah).
+    if (Math.max(h.buy.size, h.rotNode.size, h.rotEdge.wallets.size) < cfg.n) continue;
     const sem = semesta(h.token, kini, cfg.umurMaksJam, db);
     const tradesToken = semua.filter((t) => t.token === h.token);
     const momPct = momentumPct(tradesToken, kini, cfg.momentumMenit);
