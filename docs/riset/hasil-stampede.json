@@ -1,0 +1,1554 @@
+{
+ "pada": 1789638160974,
+ "rancangan": "docs/riset/RANCANGAN-STAMPEDE.md",
+ "jedaDetik": 45,
+ "nSeed": 200,
+ "rotasi": {
+  "robinhood": {
+   "nBeli": 7176,
+   "nRotasi": 791,
+   "nJualSah": 2917,
+   "walletRotasi": 72
+  },
+  "solana": {
+   "nBeli": 70819,
+   "nRotasi": 27509,
+   "nJualSah": 62864,
+   "walletRotasi": 1794
+  }
+ },
+ "distribusiKawanan": {
+  "robinhood": {
+   "nLangkah": 9409,
+   "maxKawanan": 21,
+   "geq3": 3511,
+   "geq5": 2052,
+   "geq10": 834,
+   "geq20": 9,
+   "tokenUnikNutama": 58
+  },
+  "solana": {
+   "nLangkah": 9378,
+   "maxKawanan": 96,
+   "geq3": 37876,
+   "geq5": 15090,
+   "geq10": 3577,
+   "geq20": 1007,
+   "tokenUnikNutama": 221
+  }
+ },
+ "sel": [
+  {
+   "nama": "robinhood ROT-1 (kontrol iii: satu wallet)",
+   "chain": "robinhood",
+   "N": 1,
+   "kMin": 1,
+   "exitKode": "X1",
+   "modal": 38,
+   "nPemicu": 202,
+   "nMasuk": 9,
+   "nToken": 9,
+   "sinyalPerHari": 30.92,
+   "tolak": {
+    "tanpa_token": 80,
+    "tanpa_snapshot": 1,
+    "umur": 48,
+    "pucuk": 32,
+    "tanpa_quote": 10,
+    "konfirmasi": 22
+   },
+   "ev": {
+    "n": 9,
+    "total": 32.64,
+    "tanpaTerbaik": -28.83,
+    "totalStres": 32.64,
+    "menang": 0.44,
+    "lolos": false,
+    "kenapa": "n 9 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; satu hari 66 % dari untung",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     30.4,
+     10.9,
+     23.2,
+     24.9
+    ],
+    "hariTerbesarPct": 66,
+    "paruh1": -34.63,
+    "paruh2": -30.79
+   },
+   "kontrolAcak": {
+    "nSeed": 200,
+    "seedMenang": 10,
+    "median": -11.556655278990547,
+    "p90": 23.126475810375183
+   },
+   "perTier": {
+    "<50k": 2,
+    "50-150k": 6,
+    ">=500k": 1
+   }
+  },
+  {
+   "nama": "robinhood ROT-1 (kontrol iii: satu wallet)",
+   "chain": "robinhood",
+   "N": 1,
+   "kMin": 1,
+   "exitKode": "X2",
+   "modal": 38,
+   "nPemicu": 202,
+   "nMasuk": 9,
+   "nToken": 9,
+   "sinyalPerHari": 30.92,
+   "tolak": {
+    "tanpa_token": 80,
+    "tanpa_snapshot": 1,
+    "umur": 48,
+    "pucuk": 32,
+    "tanpa_quote": 10,
+    "konfirmasi": 22
+   },
+   "ev": {
+    "n": 9,
+    "total": 15.6,
+    "tanpaTerbaik": -21,
+    "totalStres": 15.6,
+    "menang": 0.44,
+    "lolos": false,
+    "kenapa": "n 9 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     13.4,
+     -1,
+     24.3,
+     31
+    ],
+    "hariTerbesarPct": 53.2,
+    "paruh1": -20.21,
+    "paruh2": -30.79
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "<50k": 2,
+    "50-150k": 6,
+    ">=500k": 1
+   }
+  },
+  {
+   "nama": "robinhood ROT-1 (kontrol iii: satu wallet)",
+   "chain": "robinhood",
+   "N": 1,
+   "kMin": 1,
+   "exitKode": "X1",
+   "modal": 8,
+   "nPemicu": 202,
+   "nMasuk": 9,
+   "nToken": 9,
+   "sinyalPerHari": 30.92,
+   "tolak": {
+    "tanpa_token": 80,
+    "tanpa_snapshot": 1,
+    "umur": 48,
+    "pucuk": 32,
+    "tanpa_quote": 10,
+    "konfirmasi": 22
+   },
+   "ev": {
+    "n": 9,
+    "total": 2.13,
+    "tanpaTerbaik": -9.8,
+    "totalStres": 2.13,
+    "menang": 0.44,
+    "lolos": false,
+    "kenapa": "n 9 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; satu hari 73 % dari untung",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     1.5,
+     -2.3,
+     0.4,
+     0.5
+    ],
+    "hariTerbesarPct": 73.5,
+    "paruh1": -8.61,
+    "paruh2": -8.04
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "<50k": 2,
+    "50-150k": 6,
+    ">=500k": 1
+   }
+  },
+  {
+   "nama": "robinhood ROT-1 (kontrol iii: satu wallet)",
+   "chain": "robinhood",
+   "N": 1,
+   "kMin": 1,
+   "exitKode": "X2",
+   "modal": 8,
+   "nPemicu": 202,
+   "nMasuk": 9,
+   "nToken": 9,
+   "sinyalPerHari": 30.92,
+   "tolak": {
+    "tanpa_token": 80,
+    "tanpa_snapshot": 1,
+    "umur": 48,
+    "pucuk": 32,
+    "tanpa_quote": 10,
+    "konfirmasi": 22
+   },
+   "ev": {
+    "n": 9,
+    "total": -1.35,
+    "tanpaTerbaik": -8.2,
+    "totalStres": -1.35,
+    "menang": 0.44,
+    "lolos": false,
+    "kenapa": "n 9 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 2/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     -2,
+     -4.8,
+     0.6,
+     1.8
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": -5.65,
+    "paruh2": -8.04
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "<50k": 2,
+    "50-150k": 6,
+    ">=500k": 1
+   }
+  },
+  {
+   "nama": "solana ROT-5 (rotasi ≥3)",
+   "chain": "solana",
+   "N": 5,
+   "kMin": 3,
+   "exitKode": "X1",
+   "modal": 38,
+   "nPemicu": 132,
+   "nMasuk": 5,
+   "nToken": 5,
+   "sinyalPerHari": 20.27,
+   "tolak": {
+    "tanpa_token": 61,
+    "tanpa_snapshot": 0,
+    "umur": 34,
+    "pucuk": 13,
+    "tanpa_quote": 5,
+    "konfirmasi": 14
+   },
+   "ev": {
+    "n": 5,
+    "total": -17.88,
+    "tanpaTerbaik": -26.74,
+    "totalStres": -53.48,
+    "menang": 0.4,
+    "lolos": false,
+    "kenapa": "n 5 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 1/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 1,
+    "tetangga": [
+     -17.9,
+     -17.9,
+     10.6,
+     -20
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -26.74
+   },
+   "kontrolAcak": {
+    "nSeed": 200,
+    "seedMenang": 148,
+    "median": -7.187486999999997,
+    "p90": 1.119153768326079
+   },
+   "perTier": {
+    "<50k": 4,
+    "50-150k": 1
+   }
+  },
+  {
+   "nama": "solana ROT-5 (rotasi ≥3)",
+   "chain": "solana",
+   "N": 5,
+   "kMin": 3,
+   "exitKode": "X2",
+   "modal": 38,
+   "nPemicu": 132,
+   "nMasuk": 5,
+   "nToken": 5,
+   "sinyalPerHari": 20.27,
+   "tolak": {
+    "tanpa_token": 61,
+    "tanpa_snapshot": 0,
+    "umur": 34,
+    "pucuk": 13,
+    "tanpa_quote": 5,
+    "konfirmasi": 14
+   },
+   "ev": {
+    "n": 5,
+    "total": -30.43,
+    "tanpaTerbaik": -30.66,
+    "totalStres": -30.43,
+    "menang": 0.2,
+    "lolos": false,
+    "kenapa": "n 5 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     -30.4,
+     -30.4,
+     -5.6,
+     -30.4
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -30.66
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "<50k": 4,
+    "50-150k": 1
+   }
+  },
+  {
+   "nama": "solana ROT-5 (rotasi ≥3)",
+   "chain": "solana",
+   "N": 5,
+   "kMin": 3,
+   "exitKode": "X1",
+   "modal": 8,
+   "nPemicu": 132,
+   "nMasuk": 5,
+   "nToken": 5,
+   "sinyalPerHari": 20.27,
+   "tolak": {
+    "tanpa_token": 61,
+    "tanpa_snapshot": 0,
+    "umur": 34,
+    "pucuk": 13,
+    "tanpa_quote": 5,
+    "konfirmasi": 14
+   },
+   "ev": {
+    "n": 5,
+    "total": -5.52,
+    "tanpaTerbaik": -6.86,
+    "totalStres": -12.73,
+    "menang": 0.2,
+    "lolos": false,
+    "kenapa": "n 5 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 1/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 1,
+    "tetangga": [
+     -5.5,
+     -5.5,
+     0.4,
+     -6
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -6.86
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "<50k": 4,
+    "50-150k": 1
+   }
+  },
+  {
+   "nama": "solana ROT-5 (rotasi ≥3)",
+   "chain": "solana",
+   "N": 5,
+   "kMin": 3,
+   "exitKode": "X2",
+   "modal": 8,
+   "nPemicu": 132,
+   "nMasuk": 5,
+   "nToken": 5,
+   "sinyalPerHari": 20.27,
+   "tolak": {
+    "tanpa_token": 61,
+    "tanpa_snapshot": 0,
+    "umur": 34,
+    "pucuk": 13,
+    "tanpa_quote": 5,
+    "konfirmasi": 14
+   },
+   "ev": {
+    "n": 5,
+    "total": -7.94,
+    "tanpaTerbaik": -7.54,
+    "totalStres": -7.94,
+    "menang": 0,
+    "lolos": false,
+    "kenapa": "n 5 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     -7.9,
+     -7.9,
+     -2.8,
+     -7.9
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -7.54
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "<50k": 4,
+    "50-150k": 1
+   }
+  },
+  {
+   "nama": "solana BUY-5 (kontrol ii: tanpa rotasi)",
+   "chain": "solana",
+   "N": 5,
+   "kMin": 0,
+   "exitKode": "X1",
+   "modal": 38,
+   "nPemicu": 221,
+   "nMasuk": 7,
+   "nToken": 7,
+   "sinyalPerHari": 33.94,
+   "tolak": {
+    "tanpa_token": 131,
+    "tanpa_snapshot": 0,
+    "umur": 42,
+    "pucuk": 15,
+    "tanpa_quote": 11,
+    "konfirmasi": 15
+   },
+   "ev": {
+    "n": 7,
+    "total": -43.79,
+    "tanpaTerbaik": -56.12,
+    "totalStres": -43.79,
+    "menang": 0.43,
+    "lolos": false,
+    "kenapa": "n 7 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     -43.8,
+     -48.6,
+     -36.5,
+     -50.3
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -56.12
+   },
+   "kontrolAcak": {
+    "nSeed": 200,
+    "seedMenang": 193,
+    "median": -17.021228909801874,
+    "p90": -0.13367562930868715
+   },
+   "perTier": {
+    "<50k": 7
+   }
+  },
+  {
+   "nama": "solana BUY-5 (kontrol ii: tanpa rotasi)",
+   "chain": "solana",
+   "N": 5,
+   "kMin": 0,
+   "exitKode": "X2",
+   "modal": 38,
+   "nPemicu": 221,
+   "nMasuk": 7,
+   "nToken": 7,
+   "sinyalPerHari": 33.94,
+   "tolak": {
+    "tanpa_token": 131,
+    "tanpa_snapshot": 0,
+    "umur": 42,
+    "pucuk": 15,
+    "tanpa_quote": 11,
+    "konfirmasi": 15
+   },
+   "ev": {
+    "n": 7,
+    "total": -38.02,
+    "tanpaTerbaik": -44.15,
+    "totalStres": -38.02,
+    "menang": 0.29,
+    "lolos": false,
+    "kenapa": "n 7 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     -38,
+     -38,
+     -13.2,
+     -38
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -44.15
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "<50k": 7
+   }
+  },
+  {
+   "nama": "solana BUY-5 (kontrol ii: tanpa rotasi)",
+   "chain": "solana",
+   "N": 5,
+   "kMin": 0,
+   "exitKode": "X1",
+   "modal": 8,
+   "nPemicu": 221,
+   "nMasuk": 7,
+   "nToken": 7,
+   "sinyalPerHari": 33.94,
+   "tolak": {
+    "tanpa_token": 131,
+    "tanpa_snapshot": 0,
+    "umur": 42,
+    "pucuk": 15,
+    "tanpa_quote": 11,
+    "konfirmasi": 15
+   },
+   "ev": {
+    "n": 7,
+    "total": -11.59,
+    "tanpaTerbaik": -13.69,
+    "totalStres": -11.59,
+    "menang": 0.14,
+    "lolos": false,
+    "kenapa": "n 7 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     -11.6,
+     -12.6,
+     -9.9,
+     -12.9
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -13.69
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "<50k": 7
+   }
+  },
+  {
+   "nama": "solana BUY-5 (kontrol ii: tanpa rotasi)",
+   "chain": "solana",
+   "N": 5,
+   "kMin": 0,
+   "exitKode": "X2",
+   "modal": 8,
+   "nPemicu": 221,
+   "nMasuk": 7,
+   "nToken": 7,
+   "sinyalPerHari": 33.94,
+   "tolak": {
+    "tanpa_token": 131,
+    "tanpa_snapshot": 0,
+    "umur": 42,
+    "pucuk": 15,
+    "tanpa_quote": 11,
+    "konfirmasi": 15
+   },
+   "ev": {
+    "n": 7,
+    "total": -10.07,
+    "tanpaTerbaik": -11.05,
+    "totalStres": -10.07,
+    "menang": 0.14,
+    "lolos": false,
+    "kenapa": "n 7 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     -10.1,
+     -10.1,
+     -4.9,
+     -10.1
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -11.05
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "<50k": 7
+   }
+  },
+  {
+   "nama": "solana ROT-10 (rotasi ≥5)",
+   "chain": "solana",
+   "N": 10,
+   "kMin": 5,
+   "exitKode": "X1",
+   "modal": 38,
+   "nPemicu": 54,
+   "nMasuk": 4,
+   "nToken": 4,
+   "sinyalPerHari": 8.29,
+   "tolak": {
+    "tanpa_token": 23,
+    "tanpa_snapshot": 0,
+    "umur": 12,
+    "pucuk": 8,
+    "tanpa_quote": 2,
+    "konfirmasi": 5
+   },
+   "ev": {
+    "n": 4,
+    "total": 23.5,
+    "tanpaTerbaik": 4.07,
+    "totalStres": -12.11,
+    "menang": 0.5,
+    "lolos": false,
+    "kenapa": "n 4 < 30; paruh terlalu kecil; paruh 1 ≤ 0; satu hari 83 % dari untung",
+    "lolosStres": false,
+    "nUnresolved": 1,
+    "tetangga": [
+     15.2,
+     23.5,
+     30.9,
+     21.4
+    ],
+    "hariTerbesarPct": 82.7,
+    "paruh1": 0,
+    "paruh2": 4.07
+   },
+   "kontrolAcak": {
+    "nSeed": 200,
+    "seedMenang": 5,
+    "median": -4.791657999999998,
+    "p90": 8.744234759146465
+   },
+   "perTier": {
+    "50-150k": 2,
+    "<50k": 2
+   }
+  },
+  {
+   "nama": "solana ROT-10 (rotasi ≥5)",
+   "chain": "solana",
+   "N": 10,
+   "kMin": 5,
+   "exitKode": "X2",
+   "modal": 38,
+   "nPemicu": 54,
+   "nMasuk": 4,
+   "nToken": 4,
+   "sinyalPerHari": 8.29,
+   "tolak": {
+    "tanpa_token": 23,
+    "tanpa_snapshot": 0,
+    "umur": 12,
+    "pucuk": 8,
+    "tanpa_quote": 2,
+    "konfirmasi": 5
+   },
+   "ev": {
+    "n": 4,
+    "total": -2.97,
+    "tanpaTerbaik": -7.03,
+    "totalStres": -38.57,
+    "menang": 0.25,
+    "lolos": false,
+    "kenapa": "n 4 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 1,
+    "tetangga": [
+     -3,
+     -3,
+     -3,
+     -3
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -7.03
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "50-150k": 2,
+    "<50k": 2
+   }
+  },
+  {
+   "nama": "solana ROT-10 (rotasi ≥5)",
+   "chain": "solana",
+   "N": 10,
+   "kMin": 5,
+   "exitKode": "X1",
+   "modal": 8,
+   "nPemicu": 54,
+   "nMasuk": 4,
+   "nToken": 4,
+   "sinyalPerHari": 8.29,
+   "tolak": {
+    "tanpa_token": 23,
+    "tanpa_snapshot": 0,
+    "umur": 12,
+    "pucuk": 8,
+    "tanpa_quote": 2,
+    "konfirmasi": 5
+   },
+   "ev": {
+    "n": 4,
+    "total": 3.29,
+    "tanpaTerbaik": -0.23,
+    "totalStres": -3.92,
+    "menang": 0.5,
+    "lolos": false,
+    "kenapa": "n 4 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; satu hari 100 % dari untung",
+    "lolosStres": false,
+    "nUnresolved": 1,
+    "tetangga": [
+     1.6,
+     3.3,
+     4.8,
+     2.9
+    ],
+    "hariTerbesarPct": 100,
+    "paruh1": 0,
+    "paruh2": -0.23
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "50-150k": 2,
+    "<50k": 2
+   }
+  },
+  {
+   "nama": "solana ROT-10 (rotasi ≥5)",
+   "chain": "solana",
+   "N": 10,
+   "kMin": 5,
+   "exitKode": "X2",
+   "modal": 8,
+   "nPemicu": 54,
+   "nMasuk": 4,
+   "nToken": 4,
+   "sinyalPerHari": 8.29,
+   "tolak": {
+    "tanpa_token": 23,
+    "tanpa_snapshot": 0,
+    "umur": 12,
+    "pucuk": 8,
+    "tanpa_quote": 2,
+    "konfirmasi": 5
+   },
+   "ev": {
+    "n": 4,
+    "total": -1.84,
+    "tanpaTerbaik": -2.36,
+    "totalStres": -9.05,
+    "menang": 0.25,
+    "lolos": false,
+    "kenapa": "n 4 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 1,
+    "tetangga": [
+     -1.8,
+     -1.8,
+     -1.8,
+     -1.8
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -2.36
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "50-150k": 2,
+    "<50k": 2
+   }
+  },
+  {
+   "nama": "solana BUY-10 (kontrol ii: tanpa rotasi)",
+   "chain": "solana",
+   "N": 10,
+   "kMin": 0,
+   "exitKode": "X1",
+   "modal": 38,
+   "nPemicu": 103,
+   "nMasuk": 6,
+   "nToken": 6,
+   "sinyalPerHari": 15.82,
+   "tolak": {
+    "tanpa_token": 52,
+    "tanpa_snapshot": 0,
+    "umur": 19,
+    "pucuk": 11,
+    "tanpa_quote": 6,
+    "konfirmasi": 9
+   },
+   "ev": {
+    "n": 6,
+    "total": 3.58,
+    "tanpaTerbaik": -15.84,
+    "totalStres": -32.03,
+    "menang": 0.5,
+    "lolos": false,
+    "kenapa": "n 6 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 2/4 positif; satu hari 94 % dari untung",
+    "lolosStres": false,
+    "nUnresolved": 1,
+    "tetangga": [
+     -4.7,
+     3.6,
+     -10.2,
+     3.6
+    ],
+    "hariTerbesarPct": 93.5,
+    "paruh1": 0,
+    "paruh2": -15.84
+   },
+   "kontrolAcak": {
+    "nSeed": 200,
+    "seedMenang": 30,
+    "median": -8.209245606514912,
+    "p90": 6.020225793761284
+   },
+   "perTier": {
+    "50-150k": 1,
+    "<50k": 5
+   }
+  },
+  {
+   "nama": "solana BUY-10 (kontrol ii: tanpa rotasi)",
+   "chain": "solana",
+   "N": 10,
+   "kMin": 0,
+   "exitKode": "X2",
+   "modal": 38,
+   "nPemicu": 103,
+   "nMasuk": 6,
+   "nToken": 6,
+   "sinyalPerHari": 15.82,
+   "tolak": {
+    "tanpa_token": 52,
+    "tanpa_snapshot": 0,
+    "umur": 19,
+    "pucuk": 11,
+    "tanpa_quote": 6,
+    "konfirmasi": 9
+   },
+   "ev": {
+    "n": 6,
+    "total": -1.26,
+    "tanpaTerbaik": -13.13,
+    "totalStres": -36.86,
+    "menang": 0.5,
+    "lolos": false,
+    "kenapa": "n 6 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 1/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 1,
+    "tetangga": [
+     -1.3,
+     -1.3,
+     2.7,
+     -1.3
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -13.13
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "50-150k": 1,
+    "<50k": 5
+   }
+  },
+  {
+   "nama": "solana BUY-10 (kontrol ii: tanpa rotasi)",
+   "chain": "solana",
+   "N": 10,
+   "kMin": 0,
+   "exitKode": "X1",
+   "modal": 8,
+   "nPemicu": 103,
+   "nMasuk": 6,
+   "nToken": 6,
+   "sinyalPerHari": 15.82,
+   "tolak": {
+    "tanpa_token": 52,
+    "tanpa_snapshot": 0,
+    "umur": 19,
+    "pucuk": 11,
+    "tanpa_quote": 6,
+    "konfirmasi": 9
+   },
+   "ev": {
+    "n": 6,
+    "total": -1.53,
+    "tanpaTerbaik": -5.06,
+    "totalStres": -8.75,
+    "menang": 0.33,
+    "lolos": false,
+    "kenapa": "n 6 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 1,
+    "tetangga": [
+     -3.2,
+     -1.5,
+     -4.2,
+     -1.5
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -5.06
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "50-150k": 1,
+    "<50k": 5
+   }
+  },
+  {
+   "nama": "solana BUY-10 (kontrol ii: tanpa rotasi)",
+   "chain": "solana",
+   "N": 10,
+   "kMin": 0,
+   "exitKode": "X2",
+   "modal": 8,
+   "nPemicu": 103,
+   "nMasuk": 6,
+   "nToken": 6,
+   "sinyalPerHari": 15.82,
+   "tolak": {
+    "tanpa_token": 52,
+    "tanpa_snapshot": 0,
+    "umur": 19,
+    "pucuk": 11,
+    "tanpa_quote": 6,
+    "konfirmasi": 9
+   },
+   "ev": {
+    "n": 6,
+    "total": -2.36,
+    "tanpaTerbaik": -4.37,
+    "totalStres": -9.57,
+    "menang": 0.5,
+    "lolos": false,
+    "kenapa": "n 6 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 1,
+    "tetangga": [
+     -2.4,
+     -2.4,
+     -1.4,
+     -2.4
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -4.37
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "50-150k": 1,
+    "<50k": 5
+   }
+  },
+  {
+   "nama": "solana ROT-1 (kontrol iii: satu wallet)",
+   "chain": "solana",
+   "N": 1,
+   "kMin": 1,
+   "exitKode": "X1",
+   "modal": 38,
+   "nPemicu": 301,
+   "nMasuk": 8,
+   "nToken": 8,
+   "sinyalPerHari": 46.22,
+   "tolak": {
+    "tanpa_token": 182,
+    "tanpa_snapshot": 1,
+    "umur": 64,
+    "pucuk": 13,
+    "tanpa_quote": 16,
+    "konfirmasi": 17
+   },
+   "ev": {
+    "n": 8,
+    "total": -62.78,
+    "tanpaTerbaik": -75.1,
+    "totalStres": -62.78,
+    "menang": 0.38,
+    "lolos": false,
+    "kenapa": "n 8 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     -62.8,
+     -67.5,
+     -55.5,
+     -69.2
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -75.1
+   },
+   "kontrolAcak": {
+    "nSeed": 200,
+    "seedMenang": 200,
+    "median": -15.370586912976869,
+    "p90": 3.0112997073608447
+   },
+   "perTier": {
+    "<50k": 8
+   }
+  },
+  {
+   "nama": "solana ROT-1 (kontrol iii: satu wallet)",
+   "chain": "solana",
+   "N": 1,
+   "kMin": 1,
+   "exitKode": "X2",
+   "modal": 38,
+   "nPemicu": 301,
+   "nMasuk": 8,
+   "nToken": 8,
+   "sinyalPerHari": 46.22,
+   "tolak": {
+    "tanpa_token": 182,
+    "tanpa_snapshot": 1,
+    "umur": 64,
+    "pucuk": 13,
+    "tanpa_quote": 16,
+    "konfirmasi": 17
+   },
+   "ev": {
+    "n": 8,
+    "total": -46.88,
+    "tanpaTerbaik": -59.2,
+    "totalStres": -46.88,
+    "menang": 0.38,
+    "lolos": false,
+    "kenapa": "n 8 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     -46.9,
+     -51.6,
+     -32.1,
+     -53.3
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -59.2
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "<50k": 8
+   }
+  },
+  {
+   "nama": "solana ROT-1 (kontrol iii: satu wallet)",
+   "chain": "solana",
+   "N": 1,
+   "kMin": 1,
+   "exitKode": "X1",
+   "modal": 8,
+   "nPemicu": 301,
+   "nMasuk": 8,
+   "nToken": 8,
+   "sinyalPerHari": 46.22,
+   "tolak": {
+    "tanpa_token": 182,
+    "tanpa_snapshot": 1,
+    "umur": 64,
+    "pucuk": 13,
+    "tanpa_quote": 16,
+    "konfirmasi": 17
+   },
+   "ev": {
+    "n": 8,
+    "total": -15.81,
+    "tanpaTerbaik": -17.91,
+    "totalStres": -15.81,
+    "menang": 0.13,
+    "lolos": false,
+    "kenapa": "n 8 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     -15.8,
+     -16.8,
+     -14.1,
+     -17.2
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -17.91
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "<50k": 8
+   }
+  },
+  {
+   "nama": "solana ROT-1 (kontrol iii: satu wallet)",
+   "chain": "solana",
+   "N": 1,
+   "kMin": 1,
+   "exitKode": "X2",
+   "modal": 8,
+   "nPemicu": 301,
+   "nMasuk": 8,
+   "nToken": 8,
+   "sinyalPerHari": 46.22,
+   "tolak": {
+    "tanpa_token": 182,
+    "tanpa_snapshot": 1,
+    "umur": 64,
+    "pucuk": 13,
+    "tanpa_quote": 16,
+    "konfirmasi": 17
+   },
+   "ev": {
+    "n": 8,
+    "total": -12.52,
+    "tanpaTerbaik": -14.62,
+    "totalStres": -12.52,
+    "menang": 0.13,
+    "lolos": false,
+    "kenapa": "n 8 < 30; tanpa terbaik ≤ 0; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif",
+    "lolosStres": false,
+    "nUnresolved": 0,
+    "tetangga": [
+     -12.5,
+     -13.5,
+     -9.3,
+     -13.9
+    ],
+    "hariTerbesarPct": 0,
+    "paruh1": 0,
+    "paruh2": -14.62
+   },
+   "kontrolAcak": null,
+   "perTier": {
+    "<50k": 8
+   }
+  }
+ ],
+ "ledger": [
+  {
+   "chain": "robinhood",
+   "nama": "robinhood ROT-5 (rotasi ≥3)",
+   "N": 5,
+   "kMin": 3,
+   "nPemicu": 1,
+   "nToken": 1,
+   "nMasuk": 0,
+   "tolak": {
+    "tanpa_token": 0,
+    "tanpa_snapshot": 0,
+    "umur": 1,
+    "pucuk": 0,
+    "tanpa_quote": 0,
+    "konfirmasi": 0
+   },
+   "tokenBerharga": 1
+  },
+  {
+   "chain": "robinhood",
+   "nama": "robinhood BUY-5 (kontrol ii: tanpa rotasi)",
+   "N": 5,
+   "kMin": 0,
+   "nPemicu": 58,
+   "nToken": 58,
+   "nMasuk": 0,
+   "tolak": {
+    "tanpa_token": 53,
+    "tanpa_snapshot": 0,
+    "umur": 3,
+    "pucuk": 1,
+    "tanpa_quote": 0,
+    "konfirmasi": 1
+   },
+   "tokenBerharga": 5
+  },
+  {
+   "chain": "robinhood",
+   "nama": "robinhood ROT-10 (rotasi ≥5)",
+   "N": 10,
+   "kMin": 5,
+   "nPemicu": 1,
+   "nToken": 1,
+   "nMasuk": 0,
+   "tolak": {
+    "tanpa_token": 0,
+    "tanpa_snapshot": 0,
+    "umur": 1,
+    "pucuk": 0,
+    "tanpa_quote": 0,
+    "konfirmasi": 0
+   },
+   "tokenBerharga": 1
+  },
+  {
+   "chain": "robinhood",
+   "nama": "robinhood BUY-10 (kontrol ii: tanpa rotasi)",
+   "N": 10,
+   "kMin": 0,
+   "nPemicu": 22,
+   "nToken": 22,
+   "nMasuk": 0,
+   "tolak": {
+    "tanpa_token": 21,
+    "tanpa_snapshot": 0,
+    "umur": 1,
+    "pucuk": 0,
+    "tanpa_quote": 0,
+    "konfirmasi": 0
+   },
+   "tokenBerharga": 1
+  },
+  {
+   "chain": "robinhood",
+   "nama": "robinhood ROT-1 (kontrol iii: satu wallet)",
+   "N": 1,
+   "kMin": 1,
+   "nPemicu": 202,
+   "nToken": 202,
+   "nMasuk": 9,
+   "tolak": {
+    "tanpa_token": 80,
+    "tanpa_snapshot": 1,
+    "umur": 48,
+    "pucuk": 32,
+    "tanpa_quote": 10,
+    "konfirmasi": 22
+   },
+   "tokenBerharga": 122
+  },
+  {
+   "chain": "solana",
+   "nama": "solana ROT-5 (rotasi ≥3)",
+   "N": 5,
+   "kMin": 3,
+   "nPemicu": 132,
+   "nToken": 132,
+   "nMasuk": 5,
+   "tolak": {
+    "tanpa_token": 61,
+    "tanpa_snapshot": 0,
+    "umur": 34,
+    "pucuk": 13,
+    "tanpa_quote": 5,
+    "konfirmasi": 14
+   },
+   "tokenBerharga": 71
+  },
+  {
+   "chain": "solana",
+   "nama": "solana BUY-5 (kontrol ii: tanpa rotasi)",
+   "N": 5,
+   "kMin": 0,
+   "nPemicu": 221,
+   "nToken": 221,
+   "nMasuk": 7,
+   "tolak": {
+    "tanpa_token": 131,
+    "tanpa_snapshot": 0,
+    "umur": 42,
+    "pucuk": 15,
+    "tanpa_quote": 11,
+    "konfirmasi": 15
+   },
+   "tokenBerharga": 90
+  },
+  {
+   "chain": "solana",
+   "nama": "solana ROT-10 (rotasi ≥5)",
+   "N": 10,
+   "kMin": 5,
+   "nPemicu": 54,
+   "nToken": 54,
+   "nMasuk": 4,
+   "tolak": {
+    "tanpa_token": 23,
+    "tanpa_snapshot": 0,
+    "umur": 12,
+    "pucuk": 8,
+    "tanpa_quote": 2,
+    "konfirmasi": 5
+   },
+   "tokenBerharga": 31
+  },
+  {
+   "chain": "solana",
+   "nama": "solana BUY-10 (kontrol ii: tanpa rotasi)",
+   "N": 10,
+   "kMin": 0,
+   "nPemicu": 103,
+   "nToken": 103,
+   "nMasuk": 6,
+   "tolak": {
+    "tanpa_token": 52,
+    "tanpa_snapshot": 0,
+    "umur": 19,
+    "pucuk": 11,
+    "tanpa_quote": 6,
+    "konfirmasi": 9
+   },
+   "tokenBerharga": 51
+  },
+  {
+   "chain": "solana",
+   "nama": "solana ROT-20 (rotasi ≥10)",
+   "N": 20,
+   "kMin": 10,
+   "nPemicu": 16,
+   "nToken": 16,
+   "nMasuk": 0,
+   "tolak": {
+    "tanpa_token": 7,
+    "tanpa_snapshot": 0,
+    "umur": 1,
+    "pucuk": 7,
+    "tanpa_quote": 1,
+    "konfirmasi": 0
+   },
+   "tokenBerharga": 9
+  },
+  {
+   "chain": "solana",
+   "nama": "solana BUY-20 (kontrol ii: tanpa rotasi)",
+   "N": 20,
+   "kMin": 0,
+   "nPemicu": 42,
+   "nToken": 42,
+   "nMasuk": 0,
+   "tolak": {
+    "tanpa_token": 19,
+    "tanpa_snapshot": 0,
+    "umur": 6,
+    "pucuk": 11,
+    "tanpa_quote": 2,
+    "konfirmasi": 4
+   },
+   "tokenBerharga": 23
+  },
+  {
+   "chain": "solana",
+   "nama": "solana ROT-1 (kontrol iii: satu wallet)",
+   "N": 1,
+   "kMin": 1,
+   "nPemicu": 301,
+   "nToken": 301,
+   "nMasuk": 8,
+   "tolak": {
+    "tanpa_token": 182,
+    "tanpa_snapshot": 1,
+    "umur": 64,
+    "pucuk": 13,
+    "tanpa_quote": 16,
+    "konfirmasi": 17
+   },
+   "tokenBerharga": 119
+  }
+ ],
+ "ujiWaktu": [
+  {
+   "nama": "robinhood ROT-5 (rotasi ≥3)",
+   "chain": "robinhood",
+   "n": 1,
+   "capai50": 1,
+   "medianJedaMnt": 2,
+   "medianMaksNaikPct": 93,
+   "nB": 5,
+   "bCapai50": 0,
+   "bMedianJedaMnt": null,
+   "bMedianMaksNaikPct": 3.2,
+   "z": null
+  },
+  {
+   "nama": "robinhood BUY-5 (kontrol ii: tanpa rotasi)",
+   "chain": "robinhood",
+   "n": 5,
+   "capai50": 2,
+   "medianJedaMnt": 4,
+   "medianMaksNaikPct": 44,
+   "nB": 52,
+   "bCapai50": 5,
+   "bMedianJedaMnt": 14.5,
+   "bMedianMaksNaikPct": 1.2,
+   "z": 1.98
+  },
+  {
+   "nama": "robinhood ROT-10 (rotasi ≥5)",
+   "chain": "robinhood",
+   "n": 1,
+   "capai50": 0,
+   "medianJedaMnt": null,
+   "medianMaksNaikPct": 34.9,
+   "nB": 5,
+   "bCapai50": 0,
+   "bMedianJedaMnt": null,
+   "bMedianMaksNaikPct": 3.2,
+   "z": null
+  },
+  {
+   "nama": "robinhood BUY-10 (kontrol ii: tanpa rotasi)",
+   "chain": "robinhood",
+   "n": 1,
+   "capai50": 0,
+   "medianJedaMnt": null,
+   "medianMaksNaikPct": 34.9,
+   "nB": 5,
+   "bCapai50": 0,
+   "bMedianJedaMnt": null,
+   "bMedianMaksNaikPct": 3.2,
+   "z": null
+  },
+  {
+   "nama": "robinhood ROT-1 (kontrol iii: satu wallet)",
+   "chain": "robinhood",
+   "n": 80,
+   "capai50": 29,
+   "medianJedaMnt": 5.1,
+   "medianMaksNaikPct": 36.1,
+   "nB": 1485,
+   "bCapai50": 205,
+   "bMedianJedaMnt": 15.1,
+   "bMedianMaksNaikPct": 3.5,
+   "z": 5.48
+  },
+  {
+   "nama": "solana ROT-5 (rotasi ≥3)",
+   "chain": "solana",
+   "n": 49,
+   "capai50": 11,
+   "medianJedaMnt": 10,
+   "medianMaksNaikPct": 7.8,
+   "nB": 985,
+   "bCapai50": 122,
+   "bMedianJedaMnt": 24.4,
+   "bMedianMaksNaikPct": 3.5,
+   "z": 2.05
+  },
+  {
+   "nama": "solana BUY-5 (kontrol ii: tanpa rotasi)",
+   "chain": "solana",
+   "n": 51,
+   "capai50": 13,
+   "medianJedaMnt": 4.4,
+   "medianMaksNaikPct": 26.3,
+   "nB": 1169,
+   "bCapai50": 156,
+   "bMedianJedaMnt": 23.3,
+   "bMedianMaksNaikPct": 3.3,
+   "z": 2.46
+  },
+  {
+   "nama": "solana ROT-10 (rotasi ≥5)",
+   "chain": "solana",
+   "n": 22,
+   "capai50": 8,
+   "medianJedaMnt": 10,
+   "medianMaksNaikPct": 16.8,
+   "nB": 474,
+   "bCapai50": 51,
+   "bMedianJedaMnt": 23.7,
+   "bMedianMaksNaikPct": 6.5,
+   "z": 3.63
+  },
+  {
+   "nama": "solana BUY-10 (kontrol ii: tanpa rotasi)",
+   "chain": "solana",
+   "n": 33,
+   "capai50": 11,
+   "medianJedaMnt": 4.3,
+   "medianMaksNaikPct": 10.2,
+   "nB": 752,
+   "bCapai50": 69,
+   "bMedianJedaMnt": 26.9,
+   "bMedianMaksNaikPct": 2.6,
+   "z": 4.49
+  },
+  {
+   "nama": "solana ROT-20 (rotasi ≥10)",
+   "chain": "solana",
+   "n": 8,
+   "capai50": 5,
+   "medianJedaMnt": 8.6,
+   "medianMaksNaikPct": 82.5,
+   "nB": 147,
+   "bCapai50": 27,
+   "bMedianJedaMnt": 26.6,
+   "bMedianMaksNaikPct": 11.2,
+   "z": 3
+  },
+  {
+   "nama": "solana BUY-20 (kontrol ii: tanpa rotasi)",
+   "chain": "solana",
+   "n": 18,
+   "capai50": 7,
+   "medianJedaMnt": 8.9,
+   "medianMaksNaikPct": 34.1,
+   "nB": 367,
+   "bCapai50": 41,
+   "bMedianJedaMnt": 22.3,
+   "bMedianMaksNaikPct": 9.1,
+   "z": 3.48
+  },
+  {
+   "nama": "solana ROT-1 (kontrol iii: satu wallet)",
+   "chain": "solana",
+   "n": 55,
+   "capai50": 12,
+   "medianJedaMnt": 4.4,
+   "medianMaksNaikPct": 13.9,
+   "nB": 1429,
+   "bCapai50": 159,
+   "bMedianJedaMnt": 27.8,
+   "bMedianMaksNaikPct": 3.8,
+   "z": 2.44
+  }
+ ],
+ "kontrol": [
+  {
+   "chain": "solana",
+   "N": 5,
+   "rot": -17.88,
+   "acakSeedMenang": 148,
+   "acakMedian": -7.19,
+   "buy": -43.79,
+   "rot1": -62.78
+  },
+  {
+   "chain": "solana",
+   "N": 10,
+   "rot": 23.5,
+   "acakSeedMenang": 5,
+   "acakMedian": -4.79,
+   "buy": 3.58,
+   "rot1": -62.78
+  }
+ ],
+ "lolosPenuh": [],
+ "portofolio": {
+  "sel": "solana ROT-10 (rotasi ≥5)",
+  "nSinyal": 4,
+  "nMasuk": 3,
+  "ekuitasAkhir": 42.73,
+  "stres": 32.64,
+  "fee": 2.74,
+  "mddPct": -8.05
+ }
+}

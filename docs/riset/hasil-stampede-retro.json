@@ -1,0 +1,269 @@
+{
+ "pada": 1789638564453,
+ "jendela": {
+  "dari": 1789407746950,
+  "sampai": 1789580546950
+ },
+ "nRunner": 10,
+ "nPembanding": 10,
+ "gmgn": {
+  "runner": {
+   "nToken": 10,
+   "nWallet": 466,
+   "kawanan2": 13,
+   "kawanan3": 2
+  },
+  "pembanding": {
+   "nToken": 10,
+   "nWallet": 459,
+   "kawanan2": 20
+  },
+  "irisan": 3,
+  "medianMenitDariSnapPertama": 33.2,
+  "medianPctDariPuncak": -92.7,
+  "medianJedaKe50Mnt": 8.9,
+  "nPasangan": 32,
+  "nCapai50": 14,
+  "walletKawanan": [
+   "0x267444d099b10fb5ed7c3cc7b7c767adca574952",
+   "0x583d290bc5bfa0f7714dc37a1d5abd6ed07ba16c",
+   "0x37328b49e69a82f4f5eff165af9b6c8c832e69da",
+   "0x0a6ebed0155edb4b21d92ad02897a626cd90119e",
+   "0xabbac6c6957c1c96e8623d669184a637df5fcd17",
+   "0x5a7075fb1843d311d8c7a05cb1a5f09a112131cc",
+   "0x3381454380d24f6a9913af81e89ab91700aa0012",
+   "0x6a922944f147307343545f3f471a84017e40c0c1",
+   "0xe6fcae26250b154afd39161a6f2c6160cece71f1",
+   "0x30cb66e50029c8983f88bd7fbea4871f738815ec",
+   "0x8f62a08537cede87d511aca6436274ab4ca080a3",
+   "0x69bca91e2287fa6ed136a32e38d59b3302888d58",
+   "0x52c9467ed336b891c4990b5aba7c5db4fc0d9bf7"
+  ],
+  "detail": [
+   {
+    "wallet": "0x267444d0",
+    "token": "LITVM",
+    "menitDariSnapPertama": 8.5,
+    "pctDariPuncak": -96.1,
+    "jedaKe50Mnt": 1.7
+   },
+   {
+    "wallet": "0x267444d0",
+    "token": "GOLDENARROW",
+    "menitDariSnapPertama": 2.5,
+    "pctDariPuncak": -93.6,
+    "jedaKe50Mnt": 124.1
+   },
+   {
+    "wallet": "0x267444d0",
+    "token": "TRIPAD",
+    "menitDariSnapPertama": 13.2,
+    "pctDariPuncak": -65.9,
+    "jedaKe50Mnt": 25.3
+   },
+   {
+    "wallet": "0x267444d0",
+    "token": "AMC",
+    "menitDariSnapPertama": -1,
+    "pctDariPuncak": -83.7,
+    "jedaKe50Mnt": 13
+   },
+   {
+    "wallet": "0x267444d0",
+    "token": "DOOMSCROLL",
+    "menitDariSnapPertama": -0.5,
+    "pctDariPuncak": -43.8,
+    "jedaKe50Mnt": 31.8
+   },
+   {
+    "wallet": "0x267444d0",
+    "token": "Tiptoe",
+    "menitDariSnapPertama": 11.9,
+    "pctDariPuncak": -82.3,
+    "jedaKe50Mnt": 3.5
+   },
+   {
+    "wallet": "0x267444d0",
+    "token": "FTUSD",
+    "menitDariSnapPertama": -2,
+    "pctDariPuncak": -58.9,
+    "jedaKe50Mnt": 8.9
+   },
+   {
+    "wallet": "0x583d290b",
+    "token": "FTUSD",
+    "menitDariSnapPertama": 41.2,
+    "pctDariPuncak": -96,
+    "jedaKe50Mnt": 13.7
+   },
+   {
+    "wallet": "0x37328b49",
+    "token": "LITVM",
+    "menitDariSnapPertama": 32,
+    "pctDariPuncak": -88.2,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0x37328b49",
+    "token": "GOLDENARROW",
+    "menitDariSnapPertama": 137.2,
+    "pctDariPuncak": -93.6,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0x0a6ebed0",
+    "token": "GOLDENARROW",
+    "menitDariSnapPertama": 13.8,
+    "pctDariPuncak": -93.2,
+    "jedaKe50Mnt": 112.3
+   },
+   {
+    "wallet": "0x0a6ebed0",
+    "token": "DOOMSCROLL",
+    "menitDariSnapPertama": 71.9,
+    "pctDariPuncak": 0,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0xabbac6c6",
+    "token": "GOLDENARROW",
+    "menitDariSnapPertama": 361.4,
+    "pctDariPuncak": -98.9,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0xabbac6c6",
+    "token": "AMC",
+    "menitDariSnapPertama": 1290.6,
+    "pctDariPuncak": -99,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0x5a7075fb",
+    "token": "GOLDENARROW",
+    "menitDariSnapPertama": 161.2,
+    "pctDariPuncak": -98.6,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0x5a7075fb",
+    "token": "FTUSD",
+    "menitDariSnapPertama": 96.1,
+    "pctDariPuncak": -92.7,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0x33814543",
+    "token": "TRIPAD",
+    "menitDariSnapPertama": 30.6,
+    "pctDariPuncak": -56.3,
+    "jedaKe50Mnt": 10.2
+   },
+   {
+    "wallet": "0x33814543",
+    "token": "Tiptoe",
+    "menitDariSnapPertama": 8.8,
+    "pctDariPuncak": -82.3,
+    "jedaKe50Mnt": 3.5
+   },
+   {
+    "wallet": "0x6a922944",
+    "token": "TRIPAD",
+    "menitDariSnapPertama": 1407.9,
+    "pctDariPuncak": -99.3,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0x6a922944",
+    "token": "AMC",
+    "menitDariSnapPertama": 1371.2,
+    "pctDariPuncak": -98.9,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0x6a922944",
+    "token": "DOOMSCROLL",
+    "menitDariSnapPertama": 718,
+    "pctDariPuncak": -98.6,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0x6a922944",
+    "token": "Tiptoe",
+    "menitDariSnapPertama": 80.9,
+    "pctDariPuncak": -97.5,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0xe6fcae26",
+    "token": "TRIPAD",
+    "menitDariSnapPertama": 49.1,
+    "pctDariPuncak": -35.2,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0xe6fcae26",
+    "token": "Tiptoe",
+    "menitDariSnapPertama": 43.9,
+    "pctDariPuncak": -97.5,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0x30cb66e5",
+    "token": "TRIPAD",
+    "menitDariSnapPertama": 70,
+    "pctDariPuncak": -86.3,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0x30cb66e5",
+    "token": "FTUSD",
+    "menitDariSnapPertama": 25.3,
+    "pctDariPuncak": -48.5,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0x8f62a085",
+    "token": "AMC",
+    "menitDariSnapPertama": 4.6,
+    "pctDariPuncak": -80.2,
+    "jedaKe50Mnt": 5.4
+   },
+   {
+    "wallet": "0x8f62a085",
+    "token": "DOOMSCROLL",
+    "menitDariSnapPertama": 81.3,
+    "pctDariPuncak": 0,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0x69bca91e",
+    "token": "musebook",
+    "menitDariSnapPertama": 31.3,
+    "pctDariPuncak": -96.5,
+    "jedaKe50Mnt": 1
+   },
+   {
+    "wallet": "0x69bca91e",
+    "token": "FTUSD",
+    "menitDariSnapPertama": 2.4,
+    "pctDariPuncak": -77.7,
+    "jedaKe50Mnt": 1
+   },
+   {
+    "wallet": "0x52c9467e",
+    "token": "Tiptoe",
+    "menitDariSnapPertama": 33.2,
+    "pctDariPuncak": -83,
+    "jedaKe50Mnt": null
+   },
+   {
+    "wallet": "0x52c9467e",
+    "token": "FTUSD",
+    "menitDariSnapPertama": 746,
+    "pctDariPuncak": -98.5,
+    "jedaKe50Mnt": null
+   }
+  ]
+ }
+}
