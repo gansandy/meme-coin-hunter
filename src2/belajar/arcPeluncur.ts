@@ -148,9 +148,13 @@ export function agregatPeluncur(pools: PoolPeluncur[], o: OpsiPeluncur): BarisPe
 function bacaPools(kini: number): PoolPeluncur[] {
   const db = getDb();
   const batas72 = kini - 72 * 3_600_000;
+  // Jendela ditentukan RIWAYAT LIKUIDITAS (arc_pool_liq), bukan arc_pool.pada_lahir: pada_lahir hanya terisi untuk
+  // pool yang event Initialize-nya sempat terlihat kolektor, sedangkan riwayat likuiditasnya ada untuk jauh lebih
+  // banyak pool. Memakai pada_lahir membuang sebagian besar pool yang datanya sebetulnya lengkap.
   const pools = db.prepare(
-    `SELECT id, pm_liq, kode_hash FROM arc_pool
-      WHERE pm_liq IS NOT NULL AND pm_liq <> '' AND pada_lahir IS NOT NULL AND pada_lahir >= ?`,
+    `SELECT p.id, p.pm_liq, p.kode_hash FROM arc_pool p
+      WHERE p.pm_liq IS NOT NULL AND p.pm_liq <> ''
+        AND EXISTS (SELECT 1 FROM arc_pool_liq l WHERE l.pool_id = p.id AND l.pada >= ?)`,
   ).all(batas72) as Array<{ id: string; pm_liq: string; kode_hash: string | null }>;
   if (pools.length === 0) return [];
   const peta = new Map<string, PoolPeluncur>();
