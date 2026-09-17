@@ -13,31 +13,21 @@
 //   3. `fetch failed` → kursor TIDAK bergeser, gagal beruntun naik, baris gagal tercatat;
 //   4. tick normal (menempel ujung) → satu tarikan saja, baris rh_swap terisi dengan wallet ujung yang benar.
 import Database from "better-sqlite3";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { jalankanMigrasiKe } from "../db/database.js";
 import { jalankanRhSwap, type LogRpc } from "../collectors/rhSwap.js";
-
-const adaSqlNyata = (s: string): boolean =>
-  s.split(/\r?\n/).some((b) => { const t = b.trim(); return t.length > 0 && !t.startsWith("--"); });
 
 let gagal = 0;
 const harap = (ok: boolean, pesan: string, info = ""): void => { console.log(`  ${ok ? "OK " : "GAGAL"} ${pesan}${ok || !info ? "" : " — " + info}`); if (!ok) gagal++; };
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const db = new Database(":memory:");
 {
-  const dir = path.join(__dirname, "..", "db", "migrations");
+  // Pemutar migrasi BERSAMA (sama persis dengan produksi, termasuk penjaga "kolom sudah ada") — lihat
+  // jalankanMigrasiKe() di src2/db/database.ts. Jangan salin ulang logika pemisah statement di sini.
   let ok = true, pesan = "";
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
-    const sql = fs.readFileSync(path.join(dir, f), "utf8");
-    for (const s of sql.split(/;\s*(?:\r?\n|$)/).map((x) => x.trim()).filter((x) => x.length > 0 && adaSqlNyata(x))) {
-      try { db.prepare(s).run(); } catch (e) { ok = false; pesan = `${f}: ${String(e).slice(0, 120)}`; }
-    }
-  }
+  try { jalankanMigrasiKe(db); } catch (e) { ok = false; pesan = String(e).slice(0, 200); }
   db.prepare("CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT)").run();
   console.log("\n== 0. migrasi asli di atas SQLite in-memory ==");
-  harap(ok, "semua migrasi diterapkan (pemecah sama dengan database.ts)", pesan);
+  harap(ok, "semua migrasi diterapkan (pemutar sama dengan database.ts)", pesan);
 }
 
 // ---- pabrik log sintetis ------------------------------------------------------------------------------------

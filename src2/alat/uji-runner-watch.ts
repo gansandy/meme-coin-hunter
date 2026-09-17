@@ -4,10 +4,8 @@
 //   npx tsx src2/alat/uji-runner-watch.ts --json rw-dump.json  → tambah uji data: token F yang terbukti runner (≥3× dalam 6 jam)
 //        vs yang mati (tidak pernah ≥1,2× dan sempat ≤ 0,5×) HARUS terpisah pada skor maks pra-lari (gagal → exit 1).
 // Keluar dengan kode 1 bila ada uji gagal.
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
+import { jalankanMigrasiKe } from "../db/database.js";
 import { hitungMetrik, OPSI_METRIK_DEFAULT, type BarisMikro, type DeretToken } from "../runner/metrik.js";
 import { BONUS_SUMBER, PARAM_BAWAAN, susunWatchlistLengkap } from "../runner/watchlist.js";
 import { aliranBerurut, BOBOT_EARLY, bobotChain, BONUS_TEKANAN, hardFilterMasuk, hitungSkorMasuk, jalurMasuk, KONTEKS_KOSONG, persentilDari, rangeHarga, type BaselineChain, type KonteksMasuk } from "../runner/skorMasuk.js";
@@ -128,10 +126,9 @@ console.log("1) Entry Score sintetis");
 console.log("1d) Watchlist: sumber thesis/alpha/narasi & EARLY (SQLite in-memory, skema migrasi)");
 {
   const db = new Database(":memory:");
-  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
-    for (const stmt of fs.readFileSync(path.join(dir, f), "utf8").split(/;\s*(?:\r?\n|$)/).map((s) => s.trim()).filter(Boolean)) db.prepare(stmt).run();
-  }
+  // Pemutar migrasi BERSAMA (sama persis dengan produksi, termasuk penjaga "kolom sudah ada") — lihat
+  // jalankanMigrasiKe() di src2/db/database.ts. Jangan salin ulang logika pemisah statement di sini.
+  jalankanMigrasiKe(db);
   db.pragma("foreign_keys = OFF");
   const now = T0 + 6 * 3600e3;
   const tok = db.prepare("INSERT INTO tokens (id, chain, address, symbol, status, pair_created_at, first_seen_at, last_updated_at, price_usd, mcap_usd, liquidity_usd, holder_count, vol1h_usd) VALUES (?, 'robinhood', ?, ?, 'NEW', ?, ?, ?, 0.001, 200000, 30000, 150, 20000)");

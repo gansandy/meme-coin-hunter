@@ -4,49 +4,21 @@
 // (umur/MC/pool V3 yang umurnya palsu/pool sepi), pembacaan event Swap V4 (fee, likuiditas, arah, menit ke-),
 // holder puncak & deployer dari log Transfer, tiap syarat anti-rug, dedup 2 kartu, dan format kartu.
 import Database from "better-sqlite3";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { jalankanMigrasiKe } from "../db/database.js";
 import { hitungKelasWalletArc, tokenRunnerArc, type OpsiKelasArc } from "../belajar/arcKelasWallet.js";
 import {
   bacaSwapPool, holderPuncakPct, kandidatMikro, kartuArcMikro, putusanKartu, remJam, saringAntiRug, txMintPertama,
   type FaktaMikro, type KandidatMikro, type LogRpc, type OpsiRug, type StatusMikro,
 } from "../belajar/arcMikro.js";
 
-// Potongan yang isinya HANYA komentar membuat better-sqlite3 melempar "no statements" — penyaring yang sama
-// dengan adaSqlNyata() di src2/db/database.ts, supaya uji ini tidak pecah oleh migrasi orang lain.
-const adaSqlNyata = (s: string): boolean =>
-  s.split(/\r?\n/).some((b) => { const t = b.trim(); return t.length > 0 && !t.startsWith("--"); });
-
-// 18 Sep 2026: dbMemori() menjalankan SEMUA migrasi berturut-turut pada SATU DB baru dalam satu jalan —
-// dan 081_kol_roster_maturitas.sql sengaja menambal drift skema 076 lama lewat ALTER TABLE ADD COLUMN
-// (horizon dkk) yang di 076 versi SEKARANG sudah ada langsung di CREATE TABLE. Jalan tunggal itu pun kena
-// "duplicate column name", persis seperti pemutar migrasi asli — jadi dilewati dengan cara yang SAMA PERSIS
-// dengan kolomSudahAda()/PEMISAH_STATEMEN di src2/db/database.ts, bukan penyaring terpisah yang bisa lupa disamakan.
-const sqlPertama = (stmt: string): string =>
-  stmt.split(/\r?\n/).map((b) => b.trim()).find((b) => b.length > 0 && !b.startsWith("--")) ?? "";
-const kolomSudahAda = (stmt: string, err: unknown): boolean =>
-  /^alter\s+table\b/i.test(sqlPertama(stmt)) && /duplicate column name/i.test(String(err));
-const PEMISAH_STATEMEN = /;[ \t]*(?:--[^\r\n]*)?(?:\r?\n|$)/;
-
 let gagal = 0;
 const harap = (ok: boolean, pesan: string, info = ""): void => { console.log(`  ${ok ? "OK " : "GAGAL"} ${pesan}${ok || !info ? "" : " — " + info}`); if (!ok) gagal++; };
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// Pemutar migrasi BERSAMA (sama persis dengan produksi, termasuk penjaga "kolom sudah ada" — lihat
+// jalankanMigrasiKe() di src2/db/database.ts). Jangan salin ulang logika pemisah statement di sini.
 function dbMemori(): Database.Database {
   const db = new Database(":memory:");
-  const dir = path.join(__dirname, "..", "db", "migrations");
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
-    const sql = fs.readFileSync(path.join(dir, f), "utf8");
-    for (const s of sql.split(PEMISAH_STATEMEN).map((x) => x.trim()).filter((x) => x.length > 0 && adaSqlNyata(x))) {
-      try {
-        db.prepare(s).run();
-      } catch (err) {
-        if (kolomSudahAda(s, err)) continue;
-        throw err;
-      }
-    }
-  }
+  jalankanMigrasiKe(db);
   return db;
 }
 

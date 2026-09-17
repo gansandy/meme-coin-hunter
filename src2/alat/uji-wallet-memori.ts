@@ -9,9 +9,9 @@
 // (8) hitungKualitasWallet murni: tier A menaikkan skor, tier X memberi penalti, data kurang → skor null.
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { DATA_DIR, ensureDataDirs } from "../config.js";
+import { jalankanMigrasiKe } from "../db/database.js";
 import { hitungKualitasWallet, type MasukanKualitas } from "../belajar/walletKonfirmasi.js";
 import { hitungSkorEdge, jalankanWalletMemori, PARAM_WM_DEFAULT, profilWallet, type WalletProfilRow } from "../belajar/walletMemori.js";
 
@@ -20,19 +20,13 @@ function cek(nama: string, kondisi: boolean, detail = ""): void {
   if (kondisi) { lulus++; console.log(`  ✓ ${nama}`); } else { gagal++; console.log(`  ✗ ${nama}${detail ? " — " + detail : ""}`); }
 }
 
-// ---- DB sementara dengan semua migrasi worktree
+// ---- DB sementara dengan semua migrasi worktree — pemutar BERSAMA (sama persis dengan produksi, termasuk
+// penjaga "kolom sudah ada"), lihat jalankanMigrasiKe() di src2/db/database.ts.
 ensureDataDirs();
 const dbPath = path.join(DATA_DIR, "uji-wallet-memori.db");
 for (const f of [dbPath, dbPath + "-wal", dbPath + "-shm"]) if (fs.existsSync(f)) fs.unlinkSync(f);
 const db = new Database(dbPath);
-const dirMig = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
-// Potongan yang isinya HANYA komentar dilewati — persis seperti runSqlScript() di src2/db/database.ts. Tanpa ini
-// satu ";" di akhir baris komentar (mis. 070_tesis_ledger.sql) memotong skrip di tempat yang salah dan
-// better-sqlite3 melempar "The supplied SQL string contains no statements", sehingga uji ini mati sebelum mulai.
-const adaSqlNyata = (s: string): boolean => s.split(/\r?\n/).some((b) => { const t = b.trim(); return t.length > 0 && !t.startsWith("--"); });
-for (const f of fs.readdirSync(dirMig).filter((x) => x.endsWith(".sql")).sort()) {
-  for (const st of fs.readFileSync(path.join(dirMig, f), "utf8").split(/;\s*(?:\r?\n|$)/).map((s) => s.trim()).filter((s) => s.length > 0 && adaSqlNyata(s))) db.prepare(st).run();
-}
+jalankanMigrasiKe(db);
 
 const H = 3_600_000, M = 60_000;
 const t0 = Date.UTC(2026, 8, 8, 3, 0, 0); // 8 Sep 2026 10:00 WIB

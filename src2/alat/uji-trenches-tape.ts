@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { DATA_DIR, ensureDataDirs } from "../config.js";
+import { jalankanMigrasiKe } from "../db/database.js";
 import { SITUS, barisValid, petaHandleWallet, simpanTapeTrenches, type TrenchesTapeRow, type TrenchesTraderRow } from "../collectors/trenchesTape.js";
 
 // UJI KOLEKTOR TAPE TRENCHES (17 Sep 2026) — DB SEMENTARA, TANPA JARINGAN, tidak menyentuh data/hunter.db.
@@ -26,11 +26,9 @@ ensureDataDirs();
 const dbPath = path.join(DATA_DIR, "uji-trenches-tape.db");
 for (const f of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) if (fs.existsSync(f)) fs.unlinkSync(f);
 const db = new Database(dbPath);
-const dirMig = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
-for (const f of fs.readdirSync(dirMig).filter((x) => x.endsWith(".sql")).sort()) {
-  const sql = fs.readFileSync(path.join(dirMig, f), "utf8");
-  for (const st of sql.split(/;\s*(?:\r?\n|$)/).map((s) => s.trim()).filter((s) => s && s.split(/\r?\n/).some((b) => b.trim() && !b.trim().startsWith("--")))) db.prepare(st).run();
-}
+// Pemutar migrasi BERSAMA (sama persis dengan produksi, termasuk penjaga "kolom sudah ada") — lihat
+// jalankanMigrasiKe() di src2/db/database.ts. Jangan salin ulang logika pemisah statement di sini.
+jalankanMigrasiKe(db);
 
 const TS = Math.floor(Date.now() / 1000) - 60;
 

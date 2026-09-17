@@ -16,7 +16,7 @@ export function getDb(): Database.Database {
   db = new Database(dbPath);
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
-  migrate(db);
+  jalankanMigrasiKe(db);
   return db;
 }
 
@@ -68,7 +68,11 @@ function runSqlScript(d: Database.Database, sql: string): void {
   }
 }
 
-function migrate(d: Database.Database): void {
+// Dipakai getDb() untuk hunter.db PRODUKSI, dan dipanggil LANGSUNG oleh berkas src2/alat/uji-*.ts yang butuh
+// DB in-memory/sementara dengan skema asli (SQLite in-memory + migrasi asli). SATU-SATUNYA pemutar migrasi
+// di repo ini — jangan salin ulang runSqlScript/kolomSudahAda/PEMISAH_STATEMEN di berkas uji, panggil ini saja
+// (lihat commit "Satukan pemutar migrasi uji ke jalankanMigrasiKe()", 18 Sep 2026, tema duplicate column).
+export function jalankanMigrasiKe(d: Database.Database): void {
   d.prepare("CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, applied_at INTEGER)").run();
   const dir = path.join(__dirname, "migrations");
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();

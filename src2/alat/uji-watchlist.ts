@@ -6,22 +6,19 @@
 //   opsi: --chains robinhood,bsc  --kuota 60  --top 20  --lantai 5000 (liq minimum bila tidak ada di dump)
 // Keluaran: komposisi tier per chain, 20 teratas per chain dengan alasan, anggota aktif yang akan keluar.
 import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
+import { jalankanMigrasiKe } from "../db/database.js";
 import { PARAM_BAWAAN, susunWatchlistLengkap, type ParamWatchlist } from "../runner/watchlist.js";
 
 const arg = (nama: string): string | null => { const i = process.argv.indexOf(nama); return i > 0 ? process.argv[i + 1] ?? null : null; };
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 interface Dump { dibuat: number; lantai?: Record<string, number>; tabel: Record<string, Array<Record<string, unknown>>> }
 
 function dbDariDump(d: Dump): Database.Database {
   const db = new Database(":memory:");
-  const dir = path.join(__dirname, "..", "db", "migrations");
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
-    for (const stmt of fs.readFileSync(path.join(dir, f), "utf8").split(/;\s*(?:\r?\n|$)/).map((s) => s.trim()).filter(Boolean)) db.prepare(stmt).run();
-  }
+  // Pemutar migrasi BERSAMA (sama persis dengan produksi, termasuk penjaga "kolom sudah ada") — lihat
+  // jalankanMigrasiKe() di src2/db/database.ts. Jangan salin ulang logika pemisah statement di sini.
+  jalankanMigrasiKe(db);
   db.pragma("foreign_keys = OFF"); // dump parsial (positions → proposals, snapshots → tokens tak lengkap)
   let n = 0;
   for (const [tabel, rows] of Object.entries(d.tabel)) {

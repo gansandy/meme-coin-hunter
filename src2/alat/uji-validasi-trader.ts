@@ -7,9 +7,9 @@
 //     snapshot, jendela belum genap → lari null; (3) simpan ke trader_validasi & ringkasHitTrader untuk /trader.
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { DATA_DIR, ensureDataDirs } from "../config.js";
+import { jalankanMigrasiKe } from "../db/database.js";
 import { jalankanValidasi, nilaiValidasi, kumpulkanBeliPertama, ringkasHitTrader, type BeliPertama } from "../belajar/validasiTrader.js";
 
 let lulus = 0, gagal = 0;
@@ -52,10 +52,9 @@ ensureDataDirs();
 const dbPath = path.join(DATA_DIR, "uji-validasi-trader.db");
 for (const f of [dbPath, dbPath + "-wal", dbPath + "-shm"]) if (fs.existsSync(f)) fs.unlinkSync(f);
 const db = new Database(dbPath);
-const dirMig = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
-for (const f of fs.readdirSync(dirMig).filter((x) => x.endsWith(".sql")).sort()) {
-  for (const st of fs.readFileSync(path.join(dirMig, f), "utf8").split(/;\s*(?:\r?\n|$)/).map((s) => s.trim()).filter(Boolean)) db.prepare(st).run();
-}
+// Pemutar migrasi BERSAMA (sama persis dengan produksi, termasuk penjaga "kolom sudah ada") — lihat
+// jalankanMigrasiKe() di src2/db/database.ts. Jangan salin ulang logika pemisah statement di sini.
+jalankanMigrasiKe(db);
 const CA = "0x00000000000000000000000000000000000000f1";
 const t0 = now - 3 * D;
 const tokenId = Number(db.prepare("INSERT INTO tokens (chain, address, symbol, first_seen_at, last_updated_at, pair_created_at, price_usd) VALUES ('robinhood', ?, 'T', ?, ?, ?, 1)").run(CA, t0, now, t0 - H).lastInsertRowid);

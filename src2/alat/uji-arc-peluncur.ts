@@ -9,31 +9,21 @@
 //   4. template bytecode sebagai LABEL RISIKO dengan penyebut sendiri (templateMinPool)
 //   5. kelas wallet A/B — pembeli skrip peluncur hitam TIDAK boleh jadi A/B (kasus NALA: 0x00d78daf…)
 import Database from "better-sqlite3";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { jalankanMigrasiKe } from "../db/database.js";
 import { hitungKelasWalletArc, type OpsiKelasArc } from "../belajar/arcKelasWallet.js";
 import {
   agregatPeluncur, barisPeluncur, infraArc, kunciPeluncur, kunciTemplate, statusPeluncur,
   type BarisPeluncur, type OpsiGerbang, type OpsiPeluncur, type PoolPeluncur,
 } from "../belajar/arcPeluncur.js";
 
-// Potongan yang isinya HANYA komentar membuat better-sqlite3 melempar "no statements" — penyaring yang sama
-// dengan adaSqlNyata() di src2/db/database.ts, supaya uji ini tidak pecah oleh migrasi orang lain.
-const adaSqlNyata = (s: string): boolean =>
-  s.split(/\r?\n/).some((b) => { const t = b.trim(); return t.length > 0 && !t.startsWith("--"); });
-
 let gagal = 0;
 const harap = (ok: boolean, pesan: string, info = ""): void => { console.log(`  ${ok ? "OK " : "GAGAL"} ${pesan}${ok || !info ? "" : " — " + info}`); if (!ok) gagal++; };
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// Pemutar migrasi BERSAMA (sama persis dengan produksi, termasuk penjaga "kolom sudah ada" — lihat
+// jalankanMigrasiKe() di src2/db/database.ts). Jangan salin ulang logika pemisah statement di sini.
 function dbMemori(): Database.Database {
   const db = new Database(":memory:");
-  const dir = path.join(__dirname, "..", "db", "migrations");
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
-    const sql = fs.readFileSync(path.join(dir, f), "utf8");
-    for (const s of sql.split(/;\s*(?:\r?\n|$)/).map((x) => x.trim()).filter((x) => x.length > 0 && adaSqlNyata(x))) db.prepare(s).run();
-  }
+  jalankanMigrasiKe(db);
   return db;
 }
 

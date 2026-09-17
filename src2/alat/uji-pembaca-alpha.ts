@@ -6,19 +6,18 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { loadConfig } from "../config.js";
+import { jalankanMigrasiKe } from "../db/database.js";
 import { bacaJawabanBatch, ekstrakBatch, type PesanMasuk } from "../belajar/pembacaAlphaInti.js";
 import { ambilPesanBaru, laporanCaller, laporanNarasi, nilaiCallerTick, resolusiCaTerpotong, simpanHasilBatch } from "../belajar/pembacaAlpha.js";
 
 loadConfig();
-const migrasiDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../db/migrations");
 const tmp = path.join(os.tmpdir(), `uji-pembaca-alpha-${Date.now()}.db`);
 const db = new Database(tmp);
-for (const f of fs.readdirSync(migrasiDir).filter((x) => x.endsWith(".sql")).sort()) {
-  for (const stmt of fs.readFileSync(path.join(migrasiDir, f), "utf8").split(/;\s*(?:\r?\n|$)/).map((s) => s.trim()).filter(Boolean)) db.prepare(stmt).run();
-}
+// Pemutar migrasi BERSAMA (sama persis dengan produksi, termasuk penjaga "kolom sudah ada") — lihat
+// jalankanMigrasiKe() di src2/db/database.ts. Jangan salin ulang logika pemisah statement di sini.
+jalankanMigrasiKe(db);
 let gagal = 0;
 function cek(nama: string, kondisi: boolean, info?: unknown): void {
   console.log(`${kondisi ? "OK " : "GAGAL"} ${nama}${info !== undefined ? " — " + JSON.stringify(info) : ""}`);

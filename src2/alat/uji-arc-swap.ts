@@ -17,6 +17,7 @@ import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { jalankanMigrasiKe } from "../db/database.js";
 import { pemicuAs, type FaktaAs, type OpsiAs } from "../belajar/arcSniper.js";
 import {
   ambilLogsTerbatas, anggaranBaru, anggaranHabis, arahSwap, bacaLiqLog, bacaSwapLog, BatasKerja, denganBatasWaktu,
@@ -25,11 +26,6 @@ import {
 import {
   agregatPeluncur, median, rugRate24, statPool, type OpsiPeluncur, type PoolPeluncur,
 } from "../belajar/arcPeluncur.js";
-
-// Potongan yang isinya HANYA komentar membuat better-sqlite3 melempar "no statements" — penyaring yang sama
-// dengan adaSqlNyata() di src2/db/database.ts, supaya uji ini tidak pecah oleh migrasi orang lain.
-const adaSqlNyata = (s: string): boolean =>
-  s.split(/\r?\n/).some((b) => { const t = b.trim(); return t.length > 0 && !t.startsWith("--"); });
 
 let gagal = 0;
 const harap = (ok: boolean, pesan: string, info = ""): void => { console.log(`  ${ok ? "OK " : "GAGAL"} ${pesan}${ok || !info ? "" : " — " + info}`); if (!ok) gagal++; };
@@ -210,15 +206,11 @@ console.log("\n== 5. migrasi 064/065 & tabel baru ==");
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const db = new Database(":memory:");
 const dir = path.join(__dirname, "..", "db", "migrations");
+// Pemutar migrasi BERSAMA (sama persis dengan produksi, termasuk penjaga "kolom sudah ada") — lihat
+// jalankanMigrasiKe() di src2/db/database.ts. Jangan salin ulang logika pemisah statement di sini.
 let migrasiOk = true, pesanMigrasi = "";
-for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
-  const sql = fs.readFileSync(path.join(dir, f), "utf8");
-  // pemecah yang SAMA dengan database.ts runSqlScript — potongan berisi komentar saja = bot gagal start
-  for (const s of sql.split(/;\s*(?:\r?\n|$)/).map((x) => x.trim()).filter((x) => x.length > 0 && adaSqlNyata(x))) {
-    try { db.prepare(s).run(); } catch (e) { migrasiOk = false; pesanMigrasi = `${f}: ${String(e).slice(0, 120)}`; }
-  }
-}
-harap(migrasiOk, "semua migrasi (termasuk 064 & 065) diterapkan dengan pemecah database.ts", pesanMigrasi);
+try { jalankanMigrasiKe(db); } catch (e) { migrasiOk = false; pesanMigrasi = String(e).slice(0, 200); }
+harap(migrasiOk, "semua migrasi (termasuk 064 & 065) diterapkan dengan pemutar database.ts", pesanMigrasi);
 
 db.prepare("INSERT INTO arc_pool (id, jenis, token, usdc_sisi, usdc_dec, token_dec, pada_catat, hooks, fee_init, tick_spacing, sqrt0, quote_aset) VALUES (?, 'v4', ?, 1, 6, 18, ?, ?, 3000, 60, ?, 'erc20')")
   .run(POOL, "0x" + "cd".repeat(20), Date.now(), "0x0000000000000000000000000000000000000000", P2_96.toString());
