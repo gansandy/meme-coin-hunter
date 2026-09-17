@@ -432,3 +432,91 @@ di pra-registrasi §T.3 sebelum hasil dilihat, dan tidak dipakai untuk memperbai
 **Biaya per tier tidak menjadi lever di sini**, persis seperti ditulis di muka: ketujuh handle dominan
 Robinhood, dan kurva quote per tier hanya ada untuk Solana → hampir semua sinyal memakai
 `FEE_DEFAULT.robinhood`.
+
+---
+
+# §TAMBAHAN B — Klan yang BENAR: "Elit Global"
+
+Pemilik mengoreksi §0: klan yang dia maksud memang bernama **"Elit Global"** — Fomo peringkat **#88**,
+**18 anggota**, profit 24 jam **+$10.085,09**; anggota teratas hari itu **bjorn (=bjornXBT) +$9.184,96**,
+**Friday7th +$611,05**, **MunchMunch_FOMO +$221,60**, **ippo +$206,66**. Jadi proksi Fantom Troupe di §0
+memang **salah klan** — dan `unipcs` yang saya kira "handle klan itu" sebenarnya anggota **Fantom Troupe**,
+bukan Elit Global.
+
+## B.1 Mencari daftar 18 anggota — dan mengapa hanya 4 yang terverifikasi
+
+| sumber | hasil |
+|---|---|
+| `sumber_china` jenis=`alliance` (produksi) | **tidak ada** "Elit Global"; hanya 15 klan |
+| `985monitor.xyz/fomo-leaderboards.json` (ditarik penuh, 115 KB) | **15 aliansi saja** (Fantom Troupe #1 … Milkers #15). Cermin ini hanya memuat **papan atas**; klan peringkat #88 memang di luar jangkauannya. Tidak satu pun dari 9 handle target muncul di seluruh berkas. |
+| `fomo.family/api/*`, `api.fomo.family/*` | semua mengembalikan **shell SPA** (HTTP 200, HTML yang sama) — tidak ada JSON klan publik tanpa login |
+| WebSearch "Elit Global fomo clan" | tidak ada hasil relevan |
+| `fomoscan.sh/<handle>` | **berhasil untuk alamat**, tetapi halaman fomoscan **tidak menampilkan klan maupun daftar anggota** |
+
+**Kesimpulan: daftar 18 anggota tidak dapat diperoleh tanpa login ke aplikasi Fomo.** Yang terverifikasi
+hanyalah **4 anggota** yang pemilik sendiri baca dari halaman klan. Lima handle sisanya adalah daftar
+pantauan pemilik dari perintah sebelumnya dan **keanggotaannya di Elit Global belum terbukti** — satu di
+antaranya (`unipcs`) malah terbukti anggota klan LAIN.
+
+| handle | status keanggotaan | alamat EVM (kontrak) | alamat Solana |
+|---|---|---|---|
+| **bjornXBT** ("bjorn") | ✅ anggota terverifikasi | `0xecc0c56dc499d4b8df20907a4052b9af6631a390` | `8KeJ4BRodS3MNUqa5b3i3tL5iCMVnVQ8sMASyMu5uecE` |
+| **Friday7th** | ✅ anggota terverifikasi | — (tidak ada di fomoscan) | `7RJgsHFqSNMimrsq7UBpBhawF4NvXKKoEmTs1iWzjdnF` |
+| **MunchMunch_FOMO** | ✅ anggota terverifikasi | **fomoscan 404** (7 ejaan dicoba) | — |
+| **ippo** | ✅ anggota terverifikasi | **fomoscan 404** (3 ejaan dicoba) | — |
+| 0xcryptosaiyan | ❔ belum terbukti anggota | `0x448479536078083d407a37f03863349d4e124268` | `FzC6aPQcrxgf9UmGrULSbeNc3aGo2YFXXPQoA7VuT9ds` |
+| Hands | ❔ belum terbukti anggota | — | `HeiF98juuaCVxu2xGqjsQjRYW7keMXMQMpT2UgEHXHLR` |
+| itszerocap | ❔ belum terbukti anggota | `0xa84c8edd70243399897eb3404623126a7256e1f8` | `CgJRMEFwdTqyuYdemKXiA85i3xMPDbA7yySjMpTr6QsF` |
+| AFoolOne | ❔ belum terbukti anggota | `0xdae46d850edf73071668bc72fdb7faa912637fad` | `73DbKtGybFN3ZEi9u9MviargsNRbM4o4J5hgjmxRREnB` |
+| unipcs | ❌ **anggota Fantom Troupe**, bukan Elit Global | (lihat §1) | (lihat §1) |
+
+**18 baris** diimpor ke `fomo_wallet` (`verifikasi:"fomoscan"`, EVM didaftarkan untuk robinhood/bsc/base,
+Solana terpisah). Jeda fomoscan ≥ 2,5 dtk dipatuhi.
+
+## B.2 Mengapa analisis KE **tidak bisa** diulang untuk klan ini
+
+| handle | `kol_fomo_events` | `sumber_china` | `kol_alert` | `rh_tape` | `wb_tape` | `fomo_wallet_tx` |
+|---|---|---|---|---|---|---|
+| bjornXBT | **0** | 0 | 0 | **0** | 0 | 0 |
+| Friday7th | **0** | 0 | 0 | — | 0 | 0 |
+| MunchMunch_FOMO | **0** | 0 | 0 | — | — | 0 |
+| ippo | **0** | 0 | 0 | — | — | 0 |
+| 0xcryptosaiyan | **0** | 0 | 0 | **0** | 0 | 0 |
+| Hands | **0** | 0 | 0 | — | 0 | 0 |
+| itszerocap | 6 | 0 | 0 | 0 | **20 (10 token)** | 0 |
+| AFoolOne | 1 | 0 | 0 | 0 | **6 (2 token)** | 0 |
+
+**Enam dari delapan handle punya NOL baris di setiap sumber data kita.** Anggota yang pemilik sebut paling
+untung — bjorn, +$9.184,96 dalam 24 jam — **tidak punya satu baris pun** di mana pun. Karena itu:
+
+> **Konfluensi klan, uji tiru, posisi sekarang, dan deteksi side wallet berbasis tape TIDAK DAPAT dihitung
+> untuk Elit Global.** Bukan "hasilnya nol" — melainkan **tidak ada bahan untuk dihitung sama sekali**.
+> Mengulang §2–§4 untuk klan ini sekarang hanya akan menghasilkan tabel kosong yang terlihat seperti
+> analisis. Saya tidak membuat tabel seperti itu.
+
+Ini **bukan** berarti mereka tidak berdagang. Artinya umpan kita (copyfomo, 985monitor, `rh_tape` 147
+wallet, `wb_tape`) **tidak meliput mereka** — `rh_tape` khususnya hanya lubang kunci 147 wallet dari
+seluruh chain Robinhood.
+
+## B.3 Temuan on-chain yang nyata: **alamat mereka adalah KONTRAK, bukan EOA**
+
+Izin pemilik dipakai untuk pemeriksaan on-chain (RPC publik; **Alchemy tidak disentuh**):
+
+| handle | Robinhood nonce | BSC nonce | Base nonce | saldo native | jenis akun |
+|---|---|---|---|---|---|
+| bjornXBT | **11** | 1 | 1 | 0 | **kontrak** |
+| 0xcryptosaiyan | 1 | 1 | 1 | 0 | **kontrak** |
+| itszerocap | 1 | 1 | 1 | 0 | **kontrak** |
+| AFoolOne | 4 | 0 | 1 | 0 | **kontrak** (BSC: belum ada) |
+
+Dua akibat penting:
+
+1. **bjornXBT hidup di chain Robinhood** (nonce 11) — jadi ketiadaannya di `rh_tape` benar-benar soal
+   **cakupan kita**, bukan soal dia tidak berdagang. Ini mengonfirmasi angka +$9.184,96 yang pemilik lihat.
+2. **Semua alamat ini smart-contract wallet** (dompet bawaan Fomo/account abstraction), saldo native nol.
+   Itu mengubah arti "side wallet": dompet semacam ini dibuat oleh **factory yang sama** untuk setiap
+   pengguna dan dioperasikan lewat bundler/paymaster, sehingga "didanai oleh alamat X" **tidak lagi
+   menandakan hubungan pribadi** — seluruh pengguna Fomo akan berbagi pendana yang sama. Penyaring
+   "infrastruktur bersama" karena itu menjadi **wajib, bukan opsional**, dan kesimpulan kepemilikan
+   bersama dari jejak pendanaan pada dompet kontrak **jauh lebih lemah** daripada pada EOA biasa.
+   BSC dan Base dilewati dari jejak pendanaan karena nonce ≤ 1 di sana = hanya penyebaran kontrak.
