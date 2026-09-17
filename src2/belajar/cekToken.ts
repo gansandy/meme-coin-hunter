@@ -104,6 +104,7 @@ export function sumberDbCek(chain: Chain, ca: string, pada = Date.now()): Omit<S
 
 /** Semua panggilan luar: DexScreener (tebak chain) + GMGN 3× (info, keamanan, top trader) — sama persis dengan /cek lama. */
 export async function ambilSumberCek(caInput: string, chainOpt?: string): Promise<SumberCek | null> {
+  if (!caInput || !caInput.trim()) return null; // CA tidak diberikan (bukan token tanpa data — argumen wajib hilang)
   const ca = caInput.trim();
   const petunjuk = chainOpt && chainOpt !== "auto" ? chainOpt : undefined;
   const tebak = await tebakChain(ca, petunjuk);
@@ -325,6 +326,7 @@ export async function kumpulkanCekToken(caInput: string, chainOpt?: string): Pro
 }
 
 export async function laporanCekToken(caInput: string, chainOpt?: string): Promise<string> {
+  if (!caInput || !caInput.trim()) return "Pakai: /cek <alamat kontrak> [robinhood|bsc|base|solana]";
   const ca = caInput.trim();
   const o = await kumpulkanCekToken(ca, chainOpt);
   if (!o) return `Tidak menemukan pair untuk ${ca} di Robinhood/BSC/Base/Solana. Tambahkan chain: /cek <CA> bsc`;
@@ -340,6 +342,7 @@ export async function laporanCekToken(caInput: string, chainOpt?: string): Promi
 // ---------------------------------------------------------------------------------------------
 export interface HasilPantau { ok: boolean; alasan: string; chain: Chain | null; tokenId: number | null; baru: boolean; sejak: number | null; sudahDipantau: boolean }
 export async function pantauTokenManual(caInput: string, chainOpt?: string, sumber = "dashboard"): Promise<HasilPantau> {
+  if (!caInput || !caInput.trim()) return { ok: false, alasan: "CA tidak diberikan", chain: null, tokenId: null, baru: false, sejak: null, sudahDipantau: false };
   const ca = caInput.trim();
   const petunjuk = chainOpt && chainOpt !== "auto" ? chainOpt : undefined;
   if (petunjuk && !chainSah(petunjuk)) return { ok: false, alasan: `chain tidak dikenal: ${petunjuk}`, chain: null, tokenId: null, baru: false, sejak: null, sudahDipantau: false };
