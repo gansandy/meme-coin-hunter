@@ -177,6 +177,23 @@ X = $1.000 dan modal $8 dan fee B (3 %/sisi) semuanya lebih buruk; 24 sel trigge
    `tsc --strict`, diperbaiki sebelum angka mana pun dilaporkan. `tsx` tidak mengecek tipe: **jalankan
    `tsc --noEmit --strict` pada tiap skrip riset baru.**
 
+### Cek silang dengan quote NYATA (riset kurva-quote, agen lain, commit `77d69ac`)
+
+Tabel lantai biaya di atas berasal dari tabel fee proyek. Sementara riset U berjalan,
+`docs/riset/kurva-quote.md` mengukur **80 quote Jupiter dua arah pada 8 token nyata**: rugi roundtrip pada
+**$38 median 6,21 %** (terbaik 1,62 %, terburuk 10,87 %). Angka asumsi kita (**8,98 %**) karena itu
+**konservatif tetapi seorde** — dan kesimpulan U-2 tidak berubah bila dipakai median nyata:
+
+| | dengan asumsi proyek (8,98 %) | dengan quote nyata median $38 (6,21 %) | terukur |
+|---|---:|---:|---:|
+| win rate impas **E1 (TP+15)** | 73,8 % | **63,4 %** | 9,8–18,3 % |
+| win rate impas **E2 (TP+30)** | 44,7 % | **38,5 %** | 7,5–16,0 % |
+
+Jadi meski biaya ditekan sampai median quote nyata, jarak ke impas tetap **22–45 poin**. Butir "rekam quote
+roundtrip nyata" di bawah **sudah sebagian terpenuhi** oleh riset itu; yang belum ada adalah quote
+**bertimestamp berkala** (tiap 60 dtk, sepanjang jendela pengamatan) sehingga lantai biaya bisa dipasangkan
+ke tiap sinyal, bukan hanya diketahui sebagai satu angka rata-rata.
+
 ### Data 60 detik tidak cukup — dan itu jawaban, bukan alasan
 
 Jarak `token_snapshots` median **160 dtk** (p25 67) dan `mikro_token` ±**63 dtk**. Pola scalp berdurasi detik
