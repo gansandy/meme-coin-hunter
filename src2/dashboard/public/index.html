@@ -1176,9 +1176,9 @@ function renderWallet(w, chain) {
     kk.append(el("div", { class: "tabel-wrap" }, tb)); return kk;
   };
   const tierWarna = { A: "LOLOS", B: "TAHAN", C: "TIDAK_TAHU", X: "TOLAK" };
-  g.append(tabel("Wallet dikenal (" + w.walletDikenal.length + ")", ["Wallet", "Tier", "Edge", "Hit", "Runner/token", "Masuk", "Pegang", "Sumber"],
+  g.append(tabel("Wallet dikenal (" + w.walletDikenal.length + ")", ["Wallet", "Tier", "Edge", "Hit", "Runner/token", "Masuk", "Retensi", "Sumber"],
     w.walletDikenal.map((x) => el("tr", null, el("td", null, el("a", { href: gmgnWallet(chain, x.wallet), target: "_blank", rel: "noopener" }, x.handle ?? singkat(x.wallet))), el("td", null, el("span", { class: "hasil " + (tierWarna[x.tier] ?? "TIDAK_TAHU") }, x.tier)),
-      el("td", null, x.skorEdge != null ? Math.round(x.skorEdge) : "—"), el("td", null, x.hitRate != null ? Math.round(x.hitRate * 100) + "%" : "—"), el("td", null, x.nRunner + "/" + x.nToken), el("td", null, x.masukTs ? laluKapan(x.masukTs) : "—"), el("td", null, x.masihPegang == null ? "?" : x.masihPegang ? "ya" : "tidak"), el("td", { style: "color:var(--redup)" }, (x.sumber ?? []).join(", ")))),
+      el("td", null, x.skorEdge != null ? Math.round(x.skorEdge) : "—"), el("td", null, x.hitRate != null ? Math.round(x.hitRate * 100) + "%" : "—"), el("td", null, x.nRunner + "/" + x.nToken), el("td", null, x.masukTs ? laluKapan(x.masukTs) : "—"), el("td", { title: x.sisaPosisi != null ? "sisa " + x.sisaPosisi + " " + (x.sisaSatuan ?? "") : "tanpa bukti saldo" }, x.retensi === "beliTeramati" ? "beli teramati" : (x.retensi ?? "?")), el("td", { style: "color:var(--redup)" }, (x.sumber ?? []).join(", ")))),
     "Belum ada wallet berprofil yang masuk token ini."));
   g.append(tabel("Repeat buyers (" + w.repeatBuyers.length + ")", ["Wallet", "Beli", "USD", "Jual", "Menambah", "Tier"],
     w.repeatBuyers.map((x) => el("tr", null, el("td", null, el("a", { href: gmgnWallet(chain, x.wallet), target: "_blank", rel: "noopener" }, x.handle ?? singkat(x.wallet))), el("td", null, x.nBeli), el("td", null, usd(x.usdBeli)), el("td", null, x.nJual), el("td", { style: "color:" + (x.menambah ? "var(--lolos)" : "var(--redup)") }, x.menambah ? "ya" : "tidak"), el("td", null, x.tier ?? "—"))),

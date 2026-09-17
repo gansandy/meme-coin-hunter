@@ -47,7 +47,12 @@ console.log("\n── 1 & 2. FIFO unit ──");
   ]);
   harap(dekat(p.pnl, 250), `FIFO ambil lot termurah dulu: pnl 250 (dapat ${p.pnl.toFixed(2)})`);
   harap(dekat(p.modal, 200), `modal = biaya lot yang TERPAKAI saja: 200 (dapat ${p.modal.toFixed(2)})`);
-  harap(p.nTutup === 1 && p.nToken === 1, "satu jual termatch = satu trade tutup");
+  // 18 Sep 2026 (kritik Astra §5): satu jual termatch = satu REALISASI (partial fill), BUKAN posisi tertutup.
+  // Sisa 50 unit masih terbuka, jadi nTutup = 0 dan nilai persediaan terbuka harus terlihat.
+  harap(p.nRealisasi === 1 && p.nToken === 1, `satu jual termatch = satu realisasi (dapat ${p.nRealisasi})`);
+  harap(p.nTutup === 0, `posisi masih terbuka 50 unit → nTutup 0, bukan 1 (dapat ${p.nTutup})`);
+  harap(dekat(p.biayaTerbuka, 100) && dekat(p.perToken[0]!.unitTerbuka ?? -1, 50), `persediaan terbuka 50 unit / cost basis $100 (dapat ${p.perToken[0]!.unitTerbuka}/${p.biayaTerbuka.toFixed(2)})`);
+  harap(p.cakupanBiaya !== null && dekat(p.cakupanBiaya, 200 / 300), `cakupan cost basis 200/300 (dapat ${p.cakupanBiaya?.toFixed(3)})`);
   // sisa 50 @ $2 masih terbuka → tidak boleh muncul sebagai untung/rugi
   harap(!p.perToken[0]!.jualTanpaBeli, "sisa posisi terbuka BUKAN 'jual tanpa beli'");
 }
@@ -174,11 +179,12 @@ console.log("\n── 9. peringkat: per dolar × konsistensi, bukan PnL absolut 
 console.log("\n── 10. papan, kohort & kontrol sepadan ──");
 {
   const buat = (nama: string, nTutup: number, ukuran: number, tanpaTerbaik: number, modal: number): RingkasWallet => ({
-    chain: "robinhood", wallet: nama, perToken: [], pnl: tanpaTerbaik, modal, nTutup, nToken: nTutup,
-    nTokenUntung: Math.max(1, nTutup - 1), tanpaTerbaik, nHariAktif: 4, menangPct: 70,
+    chain: "robinhood", wallet: nama, perToken: [], pnl: tanpaTerbaik, modal, nTutup, nRealisasi: nTutup, nToken: nTutup,
+    nTokenUntung: Math.max(1, nTutup - 1), nTokenRiwayatTidakLengkap: 0, biayaTerbuka: 0, cakupanBiaya: 1,
+    tanpaTerbaik, nHariAktif: 4, menangPct: 70,
     perDolar: modal > 0 ? tanpaTerbaik / modal : 0, ukuranMedian: ukuran,
-    skor: skorWp(tanpaTerbaik, modal, Math.max(1, nTutup - 1)), bot: false, infra: false, sniper: false,
-    perkiraan: false, alasanTolak: null,
+    skor: skorWp(tanpaTerbaik, modal, Math.max(1, nTutup - 1)), bot: false, kelas: "unknown", keyakinanKelas: 0,
+    alasanKelas: "sintetis", infra: false, sniper: false, perkiraan: false, alasanTolak: null,
   });
   const semua: RingkasWallet[] = [];
   for (let i = 0; i < 40; i++) semua.push(buat(`w${i}`, 5 + (i % 7), 100 + i * 10, 500 - i * 10, 1000));

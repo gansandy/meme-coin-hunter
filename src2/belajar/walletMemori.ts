@@ -758,6 +758,8 @@ export interface WalletProfilRow {
   hit_rate: number | null; hit_runner: number | null; roi_median: number | null; roi_p25: number | null; konsentrasi_untung: number | null;
   entry_mcap_median: number | null; entry_menit_median: number | null; hold_median_menit: number | null; exit_style: string | null;
   spray_index: number | null; skor_edge: number | null; tier: string | null; sumber_json: string | null; catatan: string | null; diperbarui: number;
+  /** hanya terisi bila baris ini berasal dari `wallet_profil_snapshot` (pembacaan as-of, bukan keadaan kini). */
+  as_of?: number;
 }
 
 export function profilWallet(chain: string, wallet: string, db: Database.Database = getDb()): WalletProfilRow | null {
@@ -783,6 +785,111 @@ export function profilBanyak(chain: string, wallets: string[], db: Database.Data
     for (const r of rows) out.set(r.wallet, r);
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// SNAPSHOT "AS-OF" (migrasi 078) — profil wallet & daftar wallet hebat seperti keadaannya pada satu waktu.
+//
+// Kenapa: `wallet_profil` selalu berisi keadaan TERKINI. Membacanya saat menilai keputusan tanggal D berarti
+// memakai label runner/menang yang baru matang di D+1 dst. (kritik Astra 18 Sep 2026, P0). Snapshot append-only
+// ini membuat pembacaan historis kausal; tanpa snapshot pemanggil WAJIB memberi label "analisis sekarang".
+// ---------------------------------------------------------------------------------------------
+
+/** MURNI: baris dengan as_of TERBESAR yang ≤ `asOf`, per wallet. Baris > asOf (hasil masa depan) dibuang. */
+export function pilihSnapshotAsOf<T extends { wallet: string; as_of: number }>(rows: T[], asOf: number): Map<string, T> {
+  const out = new Map<string, T>();
+  for (const r of rows) {
+    if (!(r.as_of <= asOf)) continue;              // ketat: snapshot D+1 tidak boleh terbaca pada D
+    const lama = out.get(r.wallet);
+    if (!lama || r.as_of > lama.as_of) out.set(r.wallet, r);
+  }
+  return out;
+}
+
+export interface SnapshotProfil { profil: Map<string, WalletProfilRow>; asOf: number | null }
+
+/**
+ * Profil wallet SEPERTI KEADAANNYA pada `asOf`. `asOf === null` pada hasil berarti tidak ada satu pun snapshot
+ * ≤ asOf → pemanggil harus jatuh ke profil kini DAN memberi label "analisis sekarang".
+ */
+export function profilBanyakAsOf(chain: string, wallets: string[], asOf: number, db: Database.Database = getDb()): SnapshotProfil {
+  const out = new Map<string, WalletProfilRow>();
+  if (!wallets.length) return { profil: out, asOf: null };
+  const unik = [...new Set(wallets.map((w) => (w.startsWith("@") ? w.toLowerCase() : normalizeAddress(chain, w))))];
+  let terbaru: number | null = null;
+  try {
+    for (let i = 0; i < unik.length; i += 400) {
+      const potong = unik.slice(i, i + 400);
+      const rows = db.prepare(
+        `SELECT * FROM wallet_profil_snapshot WHERE chain = ? AND as_of <= ? AND wallet IN (${potong.map(() => "?").join(",")})`,
+      ).all(chain, asOf, ...potong) as Array<Record<string, unknown> & { wallet: string; as_of: number }>;
+      for (const [w, r] of pilihSnapshotAsOf(rows, asOf)) {
+        if (terbaru === null || r.as_of > terbaru) terbaru = r.as_of;
+        out.set(w, {
+          chain, wallet: w, handle: (r.handle as string | null) ?? null,
+          n_token: Number(r.n_token ?? 0), n_dinilai: Number(r.n_dinilai ?? 0), n_runner: Number(r.n_runner ?? 0), n_menang: Number(r.n_menang ?? 0),
+          hit_rate: r.hit_rate === null || r.hit_rate === undefined ? null : Number(r.hit_rate),
+          hit_runner: r.hit_runner === null || r.hit_runner === undefined ? null : Number(r.hit_runner),
+          roi_median: r.roi_median === null || r.roi_median === undefined ? null : Number(r.roi_median),
+          roi_p25: null, konsentrasi_untung: r.konsentrasi_untung === null || r.konsentrasi_untung === undefined ? null : Number(r.konsentrasi_untung),
+          entry_mcap_median: null, entry_menit_median: null,
+          hold_median_menit: r.hold_median_menit === null || r.hold_median_menit === undefined ? null : Number(r.hold_median_menit),
+          exit_style: null, spray_index: r.spray_index === null || r.spray_index === undefined ? null : Number(r.spray_index),
+          skor_edge: r.skor_edge === null || r.skor_edge === undefined ? null : Number(r.skor_edge),
+          tier: (r.tier as string | null) ?? null, sumber_json: null, catatan: null, as_of: r.as_of, diperbarui: r.as_of,
+        });
+      }
+    }
+  } catch { return { profil: new Map(), asOf: null }; }   // tabel belum ada → tetap "analisis sekarang"
+  return { profil: out, asOf: terbaru };
+}
+
+/** Daftar wallet hebat (handle huruf kecil) seperti keadaannya pada `asOf`. asOf hasil null = tidak ada snapshot. */
+export function walletHebatAsOf(asOf: number, db: Database.Database = getDb()): { handle: Set<string>; asOf: number | null } {
+  try {
+    const r = db.prepare("SELECT MAX(as_of) a FROM wallet_hebat_snapshot WHERE as_of <= ?").get(asOf) as { a: number | null } | undefined;
+    const pada = r?.a ?? null;
+    if (pada === null) return { handle: new Set(), asOf: null };
+    const rows = db.prepare("SELECT handle FROM wallet_hebat_snapshot WHERE as_of = ?").all(pada) as Array<{ handle: string }>;
+    return { handle: new Set(rows.map((x) => x.handle.toLowerCase())), asOf: pada };
+  } catch { return { handle: new Set(), asOf: null }; }
+}
+
+/**
+ * Rekam keadaan profil + daftar wallet hebat SEKARANG (job harian, dipanggil dari jalankanWalletMemori).
+ * Idempoten per hari: `wm_snapshot_pada` menahan penulisan kedua dalam < `jedaJam`.
+ */
+export function simpanSnapshotProfil(db: Database.Database, now = Date.now(), jedaJam = 24): { ditulis: number; asOf: number | null } {
+  const terakhir = Number(kvBaca(db, "wm_snapshot_pada") ?? 0);
+  if (now - terakhir < jedaJam * 3_600_000) return { ditulis: 0, asOf: terakhir || null };
+  let ditulis = 0;
+  try {
+    const rows = db.prepare(
+      `SELECT chain, wallet, handle, tier, skor_edge, hit_rate, hit_runner, n_token, n_dinilai, n_runner, n_menang,
+              roi_median, konsentrasi_untung, hold_median_menit, spray_index
+         FROM wallet_profil WHERE n_dinilai > 0`,
+    ).all() as Array<Record<string, unknown>>;
+    const ins = db.prepare(
+      `INSERT OR REPLACE INTO wallet_profil_snapshot (as_of, chain, wallet, handle, tier, skor_edge, hit_rate, hit_runner,
+         n_token, n_dinilai, n_runner, n_menang, roi_median, konsentrasi_untung, hold_median_menit, spray_index)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    );
+    const insH = db.prepare("INSERT OR REPLACE INTO wallet_hebat_snapshot (as_of, handle) VALUES (?, ?)");
+    let hebat: string[] = [];
+    try { hebat = JSON.parse(kvBaca(db, "wallet_hebat_daftar") ?? "[]") as string[]; } catch { hebat = []; }
+    const tx = db.transaction(() => {
+      for (const r of rows) {
+        ins.run(now, r.chain, r.wallet, r.handle ?? null, r.tier ?? null, r.skor_edge ?? null, r.hit_rate ?? null, r.hit_runner ?? null,
+          r.n_token ?? null, r.n_dinilai ?? null, r.n_runner ?? null, r.n_menang ?? null, r.roi_median ?? null,
+          r.konsentrasi_untung ?? null, r.hold_median_menit ?? null, r.spray_index ?? null);
+        ditulis++;
+      }
+      for (const h of hebat) if (typeof h === "string" && h) insH.run(now, h.toLowerCase());
+      kvTulis(db, "wm_snapshot_pada", String(now));
+    });
+    tx.immediate();
+  } catch (err) { logger.warn({ err: String(err) }, "wallet-memori: snapshot profil gagal"); return { ditulis: 0, asOf: null }; }
+  return { ditulis, asOf: now };
 }
 
 export interface WalletTokenRow {
@@ -835,6 +942,9 @@ export function jalankanWalletMemori(db: Database.Database, param: ParamWm = PAR
   const terakhirPenuh = Number(kvBaca(db, "wm_profil_penuh_pada") ?? 0);
   const penuh = opsi.penuh ?? now - terakhirPenuh >= 24 * 3_600_000;
   const profil = segarkanWalletProfil(k, { penuh });
+  // Rekam keadaan profil hari ini (1× / 24 jam) supaya pembacaan as-of di kemudian hari tidak melihat masa depan.
+  const snap = simpanSnapshotProfil(db, now);
+  if (snap.ditulis) k.hitung.snapshotProfil = snap.ditulis;
   return { ingest, gabung, nilai, profil, penuh, ms: Date.now() - mulai, hitung: k.hitung };
 }
 

@@ -218,7 +218,7 @@ export async function startBot(): Promise<boolean> {
         `👛 WALLET $${token.symbol ?? "?"} (${token.chain}) ${arg[0].slice(0, 8)}…`,
         teksWalletRingkas(w),
         ...Object.entries(w.komponen).map(([k, v]) => `• ${k}: ${v.adaData ? `${Math.round(v.nilai)}/${v.maks}` : `–/${v.maks}`} ${v.catatan}`),
-        ...["A", "B", "C"].flatMap((t) => tier(t).slice(0, 5).map((x) => `  ${t} ${x.handle ?? x.wallet.slice(0, 8) + "…"} edge ${Math.round(x.skorEdge)} hit ${x.hitRate === null ? "?" : Math.round(x.hitRate * 100) + "%"} runner ${x.nRunner}/${x.nToken}${x.masihPegang === null ? "" : x.masihPegang ? " pegang" : " keluar"}`)),
+        ...["A", "B", "C"].flatMap((t) => tier(t).slice(0, 5).map((x) => `  ${t} ${x.handle ?? x.wallet.slice(0, 8) + "…"} edge ${Math.round(x.skorEdge)} hit ${x.hitRate === null ? "?" : Math.round(x.hitRate * 100) + "%"} runner ${x.nRunner}/${x.nToken}${x.retensi === "beliTeramati" ? " beli-teramati" : x.retensi === "unknown" ? "" : ` ${x.retensi}`}`)),
         ...w.repeatBuyers.slice(0, 5).map((x) => `  repeat ${x.handle ?? x.wallet.slice(0, 8) + "…"} beli ${x.nBeli}× $${Math.round(x.usdBeli)} jual ${x.nJual}×${x.menambah ? " menambah" : ""}`),
         ...(w.catatan.length ? ["Catatan: " + w.catatan.join("; ")] : []),
         tautanDashboardCek(token.chain, arg[0]),
@@ -371,7 +371,8 @@ export async function startBot(): Promise<boolean> {
   });
   bot.command("pm", async (ctx) => {
     const jam = Math.max(1, Math.min(168, Number(String(ctx.match ?? "").trim()) || 24));
-    try { const { ringkasLaporanPm } = await import("../belajar/laporanPm.js"); await ctx.reply(ringkasLaporanPm(jam)); }
+    // Laporan dipotong jadi beberapa pesan (batas Telegram) supaya blok rekening paper $40 di ujung tidak hilang.
+    try { const { bagianLaporanPm } = await import("../belajar/laporanPm.js"); for (const b of bagianLaporanPm(jam)) await ctx.reply(b); }
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
   // Profit v1 A6: /walletemas — wallet dengan PnL terealisasi terbaik dari tape + hasil paper varian WE

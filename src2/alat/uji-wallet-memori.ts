@@ -26,8 +26,12 @@ const dbPath = path.join(DATA_DIR, "uji-wallet-memori.db");
 for (const f of [dbPath, dbPath + "-wal", dbPath + "-shm"]) if (fs.existsSync(f)) fs.unlinkSync(f);
 const db = new Database(dbPath);
 const dirMig = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
+// Potongan yang isinya HANYA komentar dilewati — persis seperti runSqlScript() di src2/db/database.ts. Tanpa ini
+// satu ";" di akhir baris komentar (mis. 070_tesis_ledger.sql) memotong skrip di tempat yang salah dan
+// better-sqlite3 melempar "The supplied SQL string contains no statements", sehingga uji ini mati sebelum mulai.
+const adaSqlNyata = (s: string): boolean => s.split(/\r?\n/).some((b) => { const t = b.trim(); return t.length > 0 && !t.startsWith("--"); });
 for (const f of fs.readdirSync(dirMig).filter((x) => x.endsWith(".sql")).sort()) {
-  for (const st of fs.readFileSync(path.join(dirMig, f), "utf8").split(/;\s*(?:\r?\n|$)/).map((s) => s.trim()).filter(Boolean)) db.prepare(st).run();
+  for (const st of fs.readFileSync(path.join(dirMig, f), "utf8").split(/;\s*(?:\r?\n|$)/).map((s) => s.trim()).filter((s) => s.length > 0 && adaSqlNyata(s))) db.prepare(st).run();
 }
 
 const H = 3_600_000, M = 60_000;

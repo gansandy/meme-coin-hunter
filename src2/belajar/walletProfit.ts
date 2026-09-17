@@ -52,23 +52,51 @@ export interface TradeWp {
   lahirBlok?: number | null;
   /** ms lahir pool (untuk chain tanpa nomor blok); beli ≤ `sniperMs` sesudahnya = sniper. */
   lahirTs?: number | null;
+  /** biaya trade (gas + fee rute) dalam USD bila tersedia — ikut FIFO: menaikkan cost basis beli, memotong hasil jual. */
+  fee?: number | null;
 }
 
 export interface PnlToken {
   token: string;
   pnl: number;
   modal: number;
+  /**
+   * POSISI TERTUTUP: berapa kali posisi token ini benar-benar RATA (antrean FIFO habis), bukan berapa kali menjual.
+   * 18 Sep 2026 (kritik Astra): beli 100 unit lalu 5× jual 1 unit = 1 posisi TERBUKA 95 unit → nTutup 0, bukan 5.
+   */
   nTutup: number;
+  /** jual yang termatch dengan lot beli (partial fill). Inilah arti `nTutup` yang LAMA — dipisah supaya jelas. */
+  nRealisasi: number;
+  /** sisa unit yang belum terjual (mode unit). null = mode perkiraan (tape tanpa jumlah token). */
+  unitTerbuka: number | null;
+  /** cost basis USD dari sisa unit itu — "nilai persediaan terbuka" yang dituntut Astra. */
+  biayaTerbuka: number;
   jualTanpaBeli: boolean;
+  /**
+   * Riwayat posisi tidak lengkap (jual melebihi beli teramati: transfer/airdrop/posisi lebih tua dari tape).
+   * PnL bagian yang termatch boleh dipakai, tetapi token ini TIDAK dihitung sebagai "token menang tervalidasi".
+   */
+  riwayatTidakLengkap: boolean;
+  /** true = PnL dari mode perkiraan (tanpa jumlah token) → "posisi rata" hanya proksi. */
+  perkiraan: boolean;
 }
 
 export interface HasilPnl {
   perToken: PnlToken[];
   pnl: number;
   modal: number;
+  /** posisi yang benar-benar rata (lihat PnlToken.nTutup) — inilah yang dipakai ambang `minTradeTutup`. */
   nTutup: number;
+  /** jual termatch (partial fill) — hitungan aktivitas, BUKAN posisi tertutup. */
+  nRealisasi: number;
   nToken: number;
+  /** token untung yang riwayat posisinya LENGKAP. Token `riwayatTidakLengkap` tidak ikut (kritik Astra §6). */
   nTokenUntung: number;
+  nTokenRiwayatTidakLengkap: number;
+  /** cost basis USD yang masih menggantung sebagai persediaan terbuka. */
+  biayaTerbuka: number;
+  /** cakupan cost basis = modal terealisasi / (modal terealisasi + biaya terbuka). null = tidak terukur. */
+  cakupanBiaya: number | null;
   /** PnL tanpa token PALING UNTUNG — pembeda utama (hasil-pw: pemenang = satu trade beruntung). */
   tanpaTerbaik: number;
 }
@@ -82,6 +110,10 @@ export interface RingkasWallet extends HasilPnl {
   ukuranMedian: number | null;
   skor: number;
   bot: boolean;
+  /** kelas + keyakinan (klasifikasiWallet). `unknown` ≠ terbukti manusia. */
+  kelas: KelasWallet;
+  keyakinanKelas: number;
+  alasanKelas: string;
   infra: boolean;
   sniper: boolean;
   perkiraan: boolean;
@@ -155,30 +187,46 @@ export function pnlFifo(trades: TradeWp[]): HasilPnl {
     const adaQty = daftar.every((d) => d.qty !== null && d.qty > 0);
     hasil.push(adaQty ? fifoUnit(token, daftar) : fifoPerkiraan(token, daftar));
   }
-  const dipakai = hasil.filter((h) => h.nTutup > 0);
+  // "Dipakai" = token yang punya JUAL TERMATCH. Sebelumnya syaratnya nTutup > 0, tetapi setelah nTutup diperketat
+  // menjadi "posisi benar-benar rata", memakai syarat itu akan membuang PnL terealisasi dari partial fill yang sah.
+  const dipakai = hasil.filter((h) => h.nRealisasi > 0);
   const pnl = dipakai.reduce((s, h) => s + h.pnl, 0);
   const modal = dipakai.reduce((s, h) => s + h.modal, 0);
+  const biayaTerbuka = hasil.reduce((s, h) => s + h.biayaTerbuka, 0);
   const terbaik = dipakai.reduce((m, h) => (h.pnl > m ? h.pnl : m), Number.NEGATIVE_INFINITY);
   return {
     perToken: hasil,
     pnl,
     modal,
     nTutup: dipakai.reduce((s, h) => s + h.nTutup, 0),
+    nRealisasi: dipakai.reduce((s, h) => s + h.nRealisasi, 0),
     nToken: dipakai.length,
-    nTokenUntung: dipakai.filter((h) => h.pnl > 0).length,
+    // Riwayat tidak lengkap → PnL bagian matched tetap dihitung, tetapi token itu BUKAN kemenangan tervalidasi.
+    nTokenUntung: dipakai.filter((h) => h.pnl > 0 && !h.riwayatTidakLengkap).length,
+    nTokenRiwayatTidakLengkap: hasil.filter((h) => h.riwayatTidakLengkap).length,
+    biayaTerbuka,
+    cakupanBiaya: modal + biayaTerbuka > 0 ? modal / (modal + biayaTerbuka) : null,
     // Buang SATU token paling untung. Tanpa token sama sekali → 0 (bukan NaN).
     tanpaTerbaik: dipakai.length === 0 ? 0 : pnl - (Number.isFinite(terbaik) ? terbaik : 0),
   };
 }
 
+/**
+ * FIFO per UNIT. Biaya (`fee`) ikut bila tersedia: menaikkan cost basis beli, memotong hasil jual.
+ *
+ * `nTutup` hanya naik ketika antrean beli BENAR-BENAR HABIS sesudah sebuah jual — itulah "posisi tertutup".
+ * Lima kali menjual 1 unit dari posisi 100 unit adalah lima partial fill (`nRealisasi` 5) atas SATU posisi yang
+ * masih terbuka 95 unit (`nTutup` 0). Ambang WP "≥ 5 trade tutup" memakai definisi ini.
+ */
 function fifoUnit(token: string, daftar: TradeWp[]): PnlToken {
   const antre: Array<{ qty: number; harga: number }> = [];
-  let pnl = 0, modal = 0, nTutup = 0, jualTanpaBeli = false;
+  let pnl = 0, modal = 0, nTutup = 0, nRealisasi = 0, jualTanpaBeli = false, pernahBeli = false;
   for (const t of daftar) {
     const qty = t.qty ?? 0;
     if (qty <= 0) continue;
-    const harga = t.usd / qty;
-    if (t.sisi === "beli") { antre.push({ qty, harga }); continue; }
+    const fee = Number.isFinite(t.fee ?? NaN) ? (t.fee as number) : 0;
+    if (t.sisi === "beli") { antre.push({ qty, harga: (t.usd + fee) / qty }); pernahBeli = true; continue; }
+    const harga = (t.usd - fee) / qty;
     let sisa = qty, terpakai = 0;
     while (sisa > 0 && antre.length > 0) {
       const kepala = antre[0]!;
@@ -191,34 +239,47 @@ function fifoUnit(token: string, daftar: TradeWp[]): PnlToken {
       if (kepala.qty <= 1e-12) antre.shift();
     }
     if (sisa > 1e-12) jualTanpaBeli = true;   // token masuk lewat transfer/airdrop atau posisi lebih tua dari tape
-    if (terpakai > 0) nTutup++;
+    if (terpakai > 0) {
+      nRealisasi++;
+      if (antre.length === 0 && pernahBeli) nTutup++;   // posisi rata → satu posisi tertutup
+    }
   }
-  return { token, pnl, modal, nTutup, jualTanpaBeli };
+  const unitTerbuka = antre.reduce((s, a) => s + a.qty, 0);
+  const biayaTerbuka = antre.reduce((s, a) => s + a.qty * a.harga, 0);
+  return { token, pnl, modal, nTutup, nRealisasi, unitTerbuka, biayaTerbuka, jualTanpaBeli, riwayatTidakLengkap: jualTanpaBeli, perkiraan: false };
 }
 
 function fifoPerkiraan(token: string, daftar: TradeWp[]): PnlToken {
+  const kosong = (jualTanpaBeli: boolean, biayaTerbuka = 0): PnlToken => ({
+    token, pnl: 0, modal: 0, nTutup: 0, nRealisasi: 0, unitTerbuka: null, biayaTerbuka,
+    jualTanpaBeli, riwayatTidakLengkap: jualTanpaBeli, perkiraan: true,
+  });
   const beliPertama = daftar.find((d) => d.sisi === "beli");
   // Jual yang mendahului beli teramati pertama = posisi lebih tua dari tape, transfer, atau airdrop.
   // Itu BUKAN laba trading dan tidak boleh ikut dihitung (kritik Astra §C).
   const adaJualSebelumBeli = daftar.some((d) => d.sisi === "jual" && (!beliPertama || d.ts < beliPertama.ts));
-  if (!beliPertama) return { token, pnl: 0, modal: 0, nTutup: 0, jualTanpaBeli: adaJualSebelumBeli };
+  const totalBeliUsd = daftar.filter((d) => d.sisi === "beli").reduce((s, b) => s + b.usd + (Number.isFinite(b.fee ?? NaN) ? (b.fee as number) : 0), 0);
+  if (!beliPertama) return kosong(adaJualSebelumBeli);
   const jual = daftar.filter((d) => d.sisi === "jual" && d.ts >= beliPertama.ts);
   const jualTerakhir = jual[jual.length - 1];
-  if (!jualTerakhir) return { token, pnl: 0, modal: 0, nTutup: 0, jualTanpaBeli: adaJualSebelumBeli };
+  if (!jualTerakhir) return kosong(adaJualSebelumBeli, totalBeliUsd);   // belum ada jual → seluruh modal masih terbuka
   const beli = daftar.filter((d) => d.sisi === "beli" && d.ts <= jualTerakhir.ts);
   // Proksi "posisi sudah rata": jumlah jual minimal sebanyak jumlah beli. Kalau belum, posisi masih terbuka
   // (unrealized) dan menurut rancangan TIDAK dihitung sama sekali.
-  if (jual.length < beli.length) return { token, pnl: 0, modal: 0, nTutup: 0, jualTanpaBeli: adaJualSebelumBeli };
-  const modal = beli.reduce((s, b) => s + b.usd, 0);
-  const masuk = jual.reduce((s, j) => s + j.usd, 0);
+  if (jual.length < beli.length) return kosong(adaJualSebelumBeli, totalBeliUsd);
+  const modal = beli.reduce((s, b) => s + b.usd + (Number.isFinite(b.fee ?? NaN) ? (b.fee as number) : 0), 0);
+  const masuk = jual.reduce((s, j) => s + j.usd - (Number.isFinite(j.fee ?? NaN) ? (j.fee as number) : 0), 0);
   // GUARD PERKIRAAN: tanpa jumlah token, "jual 15× lipat nilai beli lewat jual yang lebih banyak daripada
   // belinya" TIDAK BISA dibedakan dari "menjual kantong yang tidak pernah kita lihat dibeli" (posisi lebih
   // tua dari tape, transfer, airdrop). Token seperti itu dibuang sebagai tidak terverifikasi, bukan dihitung
   // untung besar. Batasnya ada di sini, bukan tersembunyi di pemanggil.
-  if (jual.length > beli.length && modal > 0 && masuk / modal > 10) {
-    return { token, pnl: 0, modal: 0, nTutup: 0, jualTanpaBeli: true };
-  }
-  return { token, pnl: masuk - modal, modal, nTutup: jual.length, jualTanpaBeli: adaJualSebelumBeli };
+  if (jual.length > beli.length && modal > 0 && masuk / modal > 10) return kosong(true);
+  // nTutup = 1: proksi ini hanya menyatakan SATU posisi token ini akhirnya rata. Beberapa jual atas posisi yang
+  // sama adalah partial fill (`nRealisasi`), bukan beberapa posisi tertutup (cacat 5 versi mode perkiraan).
+  return {
+    token, pnl: masuk - modal, modal, nTutup: 1, nRealisasi: jual.length, unitTerbuka: null, biayaTerbuka: 0,
+    jualTanpaBeli: adaJualSebelumBeli, riwayatTidakLengkap: adaJualSebelumBeli, perkiraan: true,
+  };
 }
 
 // ═══════════════════════════ 2. saringan ═══════════════════════════
@@ -238,6 +299,39 @@ export function deteksiBot(trades: TradeWp[], s: SaringWp = SARING_BAKU): boolea
     if (b !== undefined && t.ts - b < s.botMinDetikBalik * 1000) return true;
   }
   return false;
+}
+
+export type KelasWallet = "bot" | "agregator" | "manusia-cepat" | "unknown";
+export interface LabelWallet { kelas: KelasWallet; keyakinan: number; alasan: string }
+
+/**
+ * KELAS + KEYAKINAN, bukan bendera biner (kritik Astra 18 Sep 2026).
+ *
+ * Kecepatan adalah HEURISTIK, bukan bukti: stop cepat manusia, agregator/router, dan bot sungguhan bisa
+ * menghasilkan pola yang mirip. Karena itu hasilnya berkelas dengan keyakinan eksplisit, dan kelas `unknown`
+ * berarti TIDAK ADA BUKTI OTOMASI — bukan "terbukti manusia".
+ */
+export function klasifikasiWallet(trades: TradeWp[], s: SaringWp = SARING_BAKU, opsi: { infra?: boolean } = {}): LabelWallet {
+  if (opsi.infra) return { kelas: "agregator", keyakinan: 0.6, alasan: "alamat muncul sebagai pengirim pada banyak swap (router/agregator)" };
+  const urut = [...trades].sort((a, b) => a.ts - b.ts);
+  let puncak5m = 0, i = 0;
+  for (let j = 0; j < urut.length; j++) {
+    while (urut[j]!.ts - urut[i]!.ts > 5 * 60e3) i++;
+    puncak5m = Math.max(puncak5m, j - i + 1);
+  }
+  const beliTerakhir = new Map<string, number>();
+  let nCepat = 0;
+  for (const t of urut) {
+    if (t.sisi === "beli") { beliTerakhir.set(t.token, t.ts); continue; }
+    const b = beliTerakhir.get(t.token);
+    if (b !== undefined && t.ts - b < s.botMinDetikBalik * 1000) nCepat++;
+  }
+  const ledakan = puncak5m > s.botMaksTxPer5m;
+  if (ledakan && nCepat >= 3) return { kelas: "bot", keyakinan: 0.9, alasan: `${puncak5m} tx/5 mnt DAN ${nCepat} balik < ${s.botMinDetikBalik} dtk` };
+  if (nCepat >= 3) return { kelas: "bot", keyakinan: 0.7, alasan: `${nCepat} balik < ${s.botMinDetikBalik} dtk` };
+  if (ledakan) return { kelas: "bot", keyakinan: 0.6, alasan: `${puncak5m} tx/5 mnt tanpa balik cepat (bisa juga agregator/rute multi-hop)` };
+  if (nCepat >= 1) return { kelas: "manusia-cepat", keyakinan: 0.4, alasan: `${nCepat} balik < ${s.botMinDetikBalik} dtk (stop cepat manusia tidak terbedakan)` };
+  return { kelas: "unknown", keyakinan: 0, alasan: "tidak ada bukti otomasi — BUKAN berarti non-bot" };
 }
 
 /** Sniper/orang dalam: pernah membeli PADA blok lahir pool (atau ≤ `sniperMs` sesudah pool lahir). */
@@ -284,14 +378,15 @@ export function ringkasWallet(
   const bot = deteksiBot(trades, s);
   const sniper = deteksiSniper(trades, s);
   const infra = opsi.infra === true;
+  const label = klasifikasiWallet(trades, s, { infra });
 
   // Urutan alasan sengaja: yang paling menentukan dulu, supaya `alasan_tolak` mudah dibaca di papan.
   let alasanTolak: string | null = null;
   if (infra) alasanTolak = "infrastruktur (router/pool/kontrak), bukan trader";
   else if (bot) alasanTolak = `bot (> ${s.botMaksTxPer5m} tx/5 mnt atau balik < ${s.botMinDetikBalik} dtk)`;
   else if (sniper) alasanTolak = "pernah beli di blok lahir pool (sniper/orang dalam)";
-  else if (p.nTutup < s.minTradeTutup) alasanTolak = `trade tutup ${p.nTutup} < ${s.minTradeTutup}`;
-  else if (p.nTokenUntung < s.minTokenUntung) alasanTolak = `token untung ${p.nTokenUntung} < ${s.minTokenUntung}`;
+  else if (p.nTutup < s.minTradeTutup) alasanTolak = `posisi tertutup ${p.nTutup} < ${s.minTradeTutup} (partial fill ${p.nRealisasi} tidak dihitung sebagai posisi tertutup)`;
+  else if (p.nTokenUntung < s.minTokenUntung) alasanTolak = `token untung tervalidasi ${p.nTokenUntung} < ${s.minTokenUntung}${p.nTokenRiwayatTidakLengkap ? ` (${p.nTokenRiwayatTidakLengkap} token riwayatnya tidak lengkap)` : ""}`;
   else if (hari.size < s.minHariAktif) alasanTolak = `hari aktif ${hari.size} < ${s.minHariAktif}`;
   else if (menangPct < s.minMenangPct) alasanTolak = `menang ${menangPct.toFixed(0)} % < ${s.minMenangPct} %`;
   else if (!(p.tanpaTerbaik > 0)) alasanTolak = `tanpa-terbaik ${p.tanpaTerbaik.toFixed(2)} ≤ 0 (untungnya bergantung satu token)`;
@@ -303,7 +398,8 @@ export function ringkasWallet(
     ...p, chain, wallet,
     nHariAktif: hari.size, menangPct, perDolar, ukuranMedian,
     skor: skorWp(p.tanpaTerbaik, p.modal, p.nTokenUntung),
-    bot, infra, sniper, perkiraan, alasanTolak,
+    bot, kelas: label.kelas, keyakinanKelas: label.keyakinan, alasanKelas: label.alasan,
+    infra, sniper, perkiraan, alasanTolak,
   };
 }
 
@@ -602,7 +698,7 @@ export function hitungPapan(now = Date.now()): RingkasPapan[] {
     }
     const { lolos, ditolak } = susunPapan(semua);
     const tulis = (r: RingkasWallet, peringkat: number | null): void => {
-      const contoh = r.perToken.filter((t) => t.nTutup > 0).sort((a, b) => b.pnl - a.pnl).slice(0, 3)
+      const contoh = r.perToken.filter((t) => t.nRealisasi > 0).sort((a, b) => b.pnl - a.pnl).slice(0, 3)
         .map((t) => ({ token: t.token, pnl: Math.round(t.pnl * 100) / 100 }));
       simpan.run(chain, r.wallet, tanggal, now, mulai, now, handles.get(lower(r.wallet)) ?? null,
         r.nTutup, r.nToken, r.nTokenUntung, r.nHariAktif, r.menangPct, r.pnl, r.tanpaTerbaik, r.modal,
@@ -612,7 +708,7 @@ export function hitungPapan(now = Date.now()): RingkasPapan[] {
     const tx = db.transaction(() => {
       lolos.forEach((r, i) => tulis(r, i + 1));
       // Yang ditolak disimpan hanya bila punya aktivitas nyata — supaya tabel tidak meledak oleh debu.
-      for (const r of ditolak) if (r.nTutup >= 2) tulis(r, null);
+      for (const r of ditolak) if (r.nRealisasi >= 2) tulis(r, null);
     });
     tx();
     out.push({ chain, nBaris: tape.nBaris, nWallet: tape.perWallet.size, nLolos: lolos.length, catatan: tape.catatan });
@@ -689,10 +785,12 @@ export function kohortHariIni(now = Date.now()): Kohort[] {
     if (papan.length === 0) continue;
     const semuaLolos = bacaPapan(chain, tanggal, 1000);
     const asRingkas = (r: BarisPapan): RingkasWallet => ({
-      chain, wallet: r.wallet, perToken: [], pnl: r.pnl_usd, modal: 0, nTutup: r.n_trade_tutup,
-      nToken: 0, nTokenUntung: r.n_token_untung, tanpaTerbaik: r.pnl_tanpa_terbaik, nHariAktif: r.n_hari_aktif,
+      chain, wallet: r.wallet, perToken: [], pnl: r.pnl_usd, modal: 0, nTutup: r.n_trade_tutup, nRealisasi: r.n_trade_tutup,
+      nToken: 0, nTokenUntung: r.n_token_untung, nTokenRiwayatTidakLengkap: 0, biayaTerbuka: 0, cakupanBiaya: null,
+      tanpaTerbaik: r.pnl_tanpa_terbaik, nHariAktif: r.n_hari_aktif,
       menangPct: r.menang_pct, perDolar: r.per_dolar, ukuranMedian: r.ukuran_median, skor: r.skor,
-      bot: false, infra: false, sniper: false, perkiraan: r.perkiraan === 1, alasanTolak: null,
+      bot: false, kelas: "unknown", keyakinanKelas: 0, alasanKelas: "dibaca dari papan (tanpa tape)",
+      infra: false, sniper: false, perkiraan: r.perkiraan === 1, alasanTolak: null,
     });
     const kontrol = kontrolSepadan(semuaLolos.map(asRingkas), papan.map(asRingkas), `${chain}|${tanggal}`);
     out.push({

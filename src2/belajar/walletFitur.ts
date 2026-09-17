@@ -20,8 +20,13 @@
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
+import { normalizeAddress } from "../db/repos.js";
 import { deteksiSupport, zonaAktif, type BarHarga, type TxTapeSup } from "../keputusan/support.js";
 import { logger } from "../util/logger.js";
+
+// IDENTITAS WALLET (kritik Astra 18 Sep 2026): kunci = chain + alamat PENUH. `toLowerCase()` menghancurkan
+// alamat Solana yang base58-nya peka huruf besar/kecil, sehingga satu wallet bisa terpecah atau — lebih buruk —
+// dua wallet berbeda bertabrakan. normalizeAddress() hanya menurunkan huruf untuk chain EVM.
 
 const KV_POS = "wallet_fitur_posisi";        // {rh: lastId, wb: lastId}
 const KV_SKOR = "wallet_fitur_skor_hari";    // hari terakhir yang skornya ditulis
@@ -47,14 +52,14 @@ function ambilBeliBaru(db: Database.Database, batas: number, maks: number): Bari
       WHERE r.id > ? AND lower(r.side) = 'buy' AND r.ts_ms <= ? AND r.wallet IS NOT NULL AND r.usd > 0
       ORDER BY r.id LIMIT ?`,
   ).all(pos.rh, batas, Math.ceil(maks / 2)) as Array<{ id: number; ts: number; wallet: string; handle: string | null; usd: number; tokenId: number }>;
-  for (const r of rh) out.push({ sumber: "rh_tape", sumberId: r.id, ts: r.ts, chain: "robinhood", wallet: r.wallet.toLowerCase(), handle: r.handle, tokenId: r.tokenId, usd: r.usd });
+  for (const r of rh) out.push({ sumber: "rh_tape", sumberId: r.id, ts: r.ts, chain: "robinhood", wallet: normalizeAddress("robinhood", r.wallet), handle: r.handle, tokenId: r.tokenId, usd: r.usd });
   const wb = db.prepare(
     `SELECT w.id, w.ts_ms ts, w.chain, w.wallet, w.handle, w.usd, t.id tokenId
        FROM wb_tape w JOIN tokens t ON t.chain = w.chain AND lower(t.address) = lower(w.token_address)
       WHERE w.id > ? AND lower(w.side) = 'buy' AND w.ts_ms <= ? AND w.wallet IS NOT NULL AND w.usd > 0
       ORDER BY w.id LIMIT ?`,
   ).all(pos.wb, batas, Math.ceil(maks / 2)) as Array<{ id: number; ts: number; chain: string; wallet: string; handle: string | null; usd: number; tokenId: number }>;
-  for (const r of wb) out.push({ sumber: "wb_tape", sumberId: r.id, ts: r.ts, chain: r.chain, wallet: r.wallet.toLowerCase(), handle: r.handle, tokenId: r.tokenId, usd: r.usd });
+  for (const r of wb) out.push({ sumber: "wb_tape", sumberId: r.id, ts: r.ts, chain: r.chain, wallet: normalizeAddress(r.chain, r.wallet), handle: r.handle, tokenId: r.tokenId, usd: r.usd });
   return out.sort((a, b) => a.ts - b.ts);
 }
 
@@ -80,14 +85,14 @@ function tapeToken(db: Database.Database, tokenId: number, chain: string, dari: 
          JOIN tokens t ON t.chain = 'robinhood' AND lower(t.address) = lower(r.token)
         WHERE t.id = ? AND r.ts_ms BETWEEN ? AND ? AND r.wallet IS NOT NULL AND r.usd > 0`,
     ).all(tokenId, dari, sampai) as Array<{ ts: number; wallet: string; side: string; usd: number }>;
-    for (const x of r) if (x.side === "buy" || x.side === "sell") out.push({ ts: x.ts, wallet: x.wallet.toLowerCase(), side: x.side, usd: x.usd });
+    for (const x of r) if (x.side === "buy" || x.side === "sell") out.push({ ts: x.ts, wallet: normalizeAddress("robinhood", x.wallet), side: x.side, usd: x.usd });
   } else {
     const w = db.prepare(
       `SELECT w.ts_ms ts, w.wallet, lower(w.side) side, w.usd FROM wb_tape w
          JOIN tokens t ON t.chain = w.chain AND lower(t.address) = lower(w.token_address)
         WHERE t.id = ? AND w.ts_ms BETWEEN ? AND ? AND w.wallet IS NOT NULL AND w.usd > 0`,
     ).all(tokenId, dari, sampai) as Array<{ ts: number; wallet: string; side: string; usd: number }>;
-    for (const x of w) if (x.side === "buy" || x.side === "sell") out.push({ ts: x.ts, wallet: x.wallet.toLowerCase(), side: x.side, usd: x.usd });
+    for (const x of w) if (x.side === "buy" || x.side === "sell") out.push({ ts: x.ts, wallet: normalizeAddress(chain, x.wallet), side: x.side, usd: x.usd });
   }
   return out.sort((a, b) => a.ts - b.ts);
 }
@@ -220,24 +225,41 @@ export function segarkanSkorWallet(db: Database.Database, hari: string, c: { min
             SUM(CASE WHEN avg_up >= 0 THEN 1 ELSE 0 END) n_ulang
        FROM wallet_trade_fitur WHERE ts < ? GROUP BY chain, wallet HAVING COUNT(*) >= ?`,
   ).all(batas, Math.max(1, c.minTradeSkor)) as Array<{ chain: string; wallet: string; n: number; r_pucuk: number; r_exit_liq: number; r_dip: number; hit: number; n_up: number; n_ulang: number }>;
+  // HOLD MEDIAN (kritik Astra 18 Sep 2026 — kolomnya selalu NULL padahal datanya ada): lama tahan = keluar_ts −
+  // masuk_ts dari `wallet_token`, dibatasi keluar SEBELUM `batas` supaya tetap walk-forward (posisi yang baru
+  // ditutup hari D tidak boleh masuk profil yang dibaca hari D).
+  const holdPer = new Map<string, number[]>();
+  try {
+    for (const h of db.prepare(
+      `SELECT chain, wallet, (keluar_ts - masuk_ts) / 60000.0 menit FROM wallet_token
+        WHERE masuk_ts IS NOT NULL AND keluar_ts IS NOT NULL AND keluar_ts > masuk_ts AND keluar_ts < ?`,
+    ).all(batas) as Array<{ chain: string; wallet: string; menit: number }>) {
+      const k = `${h.chain}|${h.wallet}`;
+      if (!holdPer.has(k)) holdPer.set(k, []);
+      holdPer.get(k)!.push(h.menit);
+    }
+  } catch { /* tabel wallet_token belum ada */ }
   const ins = db.prepare(
     `INSERT INTO wallet_skor (hari, chain, wallet, n, r_pucuk, r_avg_up, r_exit_liq, r_dip, hit, hold_med_menit, skor_dumb, skor_smart, diperbarui_pada)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(hari, chain, wallet) DO UPDATE SET n = excluded.n, r_pucuk = excluded.r_pucuk, r_avg_up = excluded.r_avg_up,
-       r_exit_liq = excluded.r_exit_liq, r_dip = excluded.r_dip, hit = excluded.hit, skor_dumb = excluded.skor_dumb,
-       skor_smart = excluded.skor_smart, diperbarui_pada = excluded.diperbarui_pada`,
+       r_exit_liq = excluded.r_exit_liq, r_dip = excluded.r_dip, hit = excluded.hit, hold_med_menit = excluded.hold_med_menit,
+       skor_dumb = excluded.skor_dumb, skor_smart = excluded.skor_smart, diperbarui_pada = excluded.diperbarui_pada`,
   );
   const kini = Date.now();
+  let nHold = 0;
   const tx = db.transaction(() => {
     for (const r of rows) {
       const rAvgUp = r.n_ulang > 0 ? r.n_up / r.n_ulang : 0;
       const dumb = 100 * (0.4 * r.r_exit_liq + 0.3 * r.r_pucuk + 0.3 * rAvgUp);
       const smart = 100 * (0.5 * r.r_dip + 0.5 * r.hit);
-      ins.run(hari, r.chain, r.wallet, r.n, r.r_pucuk, rAvgUp, r.r_exit_liq, r.r_dip, r.hit, dumb, smart, kini);
+      const hold = median(holdPer.get(`${r.chain}|${r.wallet}`) ?? []);
+      if (hold !== null) nHold++;
+      ins.run(hari, r.chain, r.wallet, r.n, r.r_pucuk, rAvgUp, r.r_exit_liq, r.r_dip, r.hit, hold, dumb, smart, kini);
     }
   });
   tx();
-  logger.info({ hari, wallet: rows.length }, "walletFitur: skor wallet disegarkan (walk-forward)");
+  logger.info({ hari, wallet: rows.length, hold: nHold }, "walletFitur: skor wallet disegarkan (walk-forward)");
 }
 
 /** Wallet Dumb/Smart yang berlaku pada waktu `ts` (dibaca bot & dashboard). */

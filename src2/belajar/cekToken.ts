@@ -263,7 +263,10 @@ export function teksWalletRingkas(w: KualitasWalletToken | null): string {
   if (!w) return "token belum ada di DB";
   const tier = (t: string) => w.walletDikenal.filter((x) => x.tier === t).length;
   const inti = w.walletDikenal.filter((x) => x.tier === "A" || x.tier === "B").slice(0, 3).map((x) => x.handle ?? x.wallet.slice(0, 6) + "…").join(", ");
-  return `skor ${w.skor === null ? "–" : Math.round(w.skor)}${w.dataCukup ? "" : " (data belum cukup)"} · dikenal A${tier("A")}/B${tier("B")}/C${tier("C")}/X${tier("X")}${inti ? ` (${inti})` : ""} · repeat ${w.repeatBuyers.length} · early ${w.earlyWallets.length}${w.rotasi ? ` · rotasi keluar ${w.rotasi.keluar} masuk ${w.rotasi.masuk} (${w.rotasi.masukBerkualitas} berkualitas)` : ""}${w.catatan[0] ? ` · ${w.catatan[0]}` : ""}`;
+  // 18 Sep 2026: reputasi (rekam jejak) dan dukungan aktif (retensi terukur) dicetak TERPISAH — nama besar yang
+  // sudah keluar tidak boleh terbaca sebagai konfirmasi posisi.
+  const dukungan = w.dukunganAktif.adaData ? `${Math.round(w.dukunganAktif.nilai)}/40` : "tak terukur";
+  return `skor ${w.skor === null ? "–" : Math.round(w.skor)}${w.dataCukup ? "" : " (data belum cukup)"}${w.analisisSekarang ? " [analisis sekarang]" : ""} · dikenal A${tier("A")}/B${tier("B")}/C${tier("C")}/X${tier("X")}${inti ? ` (${inti})` : ""} · reputasi ${Math.round(w.reputasi.nilai)}/40 vs dukungan aktif ${dukungan} · repeat ${w.repeatBuyers.length} · early ${w.earlyWallets.length}${w.rotasi ? ` · rotasi keluar ${w.rotasi.keluar} masuk ${w.rotasi.masuk} (${w.rotasi.masukBerkualitas} berkualitas, harga ${w.rotasi.hargaTerkonfirmasi === null ? "?" : w.rotasi.hargaTerkonfirmasi ? "bertahan" : "turun"})` : ""}${w.catatan[0] ? ` · ${w.catatan[0]}` : ""}`;
 }
 export function teksThesisRingkas(t: ThesisToken): string {
   if (t.jumlahCaller === 0) return "tidak ada caller/thesis tercatat";
