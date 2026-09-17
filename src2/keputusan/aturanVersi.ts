@@ -19,7 +19,10 @@
 // ============================================================================
 import type Database from "better-sqlite3";
 
-export type NamaAturan = "SW_ENTRY" | "ABSORPSI" | "TS" | "KAWAL" | "MP" | "VOLUME" | "BUNDLE";
+export type NamaAturan =
+  | "SW_ENTRY" | "ABSORPSI" | "TS" | "KAWAL" | "MP" | "VOLUME" | "BUNDLE"
+  // RANCANGAN Ponyin (18 Sep 2026) — terdaftar sebagai pra-registrasi, `aktif: false`, TIDAK dipakai keputusan.
+  | "PY_DAYPHASE" | "PY_WALLET_ROI" | "PY_FEEHIDUP" | "PY_SCALP4" | "PY_DEXPAID";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -28,6 +31,13 @@ export interface AturanBeku {
   dibekukanPada: number;
   /** false = versi lama; tetap terdaftar sebagai audit, tidak boleh dipakai keputusan baru. */
   aktif: boolean;
+  /**
+   * true = PRA-REGISTRASI sebuah eksperimen yang BELUM PERNAH DIJALANKAN. Ambangnya dibekukan lebih dulu
+   * supaya tidak bisa disetel ulang sesudah melihat hasil; kodenya belum memakainya di mana pun (tidak ada
+   * gerbang, tidak ada varian paper). Selalu berpasangan dengan `aktif: false` sehingga `aturanAktif()`
+   * tidak pernah mengembalikannya.
+   */
+  rancangan?: boolean;
   rationale: string;
   universe: string;
   /** Kasus yang SUDAH dilihat saat ambang dikarang → bukan bukti out-of-sample. */
@@ -172,6 +182,121 @@ export const ATURAN_BEKU: AturanBeku[] = [
       penaltiSedang: 8, penaltiTinggi: 12, penaltiEkstrem: 25, penaltiStruktural: 6, minBuktiPendukung: 1,
     },
   },
+
+  // ══════════════════════════════════════════════════════════════════════════════════════════════════════
+  // RANCANGAN — pra-registrasi 5 aturan dari materi ponyin.id (@elpoyin) Vol. 1 & 2.
+  // Peta lengkap + pra-registrasi penuh (pemicu/exit/ukuran/penyebut/kontrol/periode/kondisi stop):
+  //   docs/riset/ponyin-peta.md §6.
+  // SEMUANYA `aktif: false, rancangan: true` — belum dijalankan, belum dipakai satu pun keputusan, dan
+  // TIDAK ada gerbang yang dipasang. Ambangnya dibekukan SEKARANG justru supaya tidak bisa disetel ulang
+  // sesudah hasil pertama terlihat (kalau meleset → versi baru, bukan edit di tempat).
+  // Materi Ponyin ditulis untuk manusia bermodal 1–10 SOL dengan eksekusi milidetik; konteks kita berbeda
+  // (live OFF, $40, lantai biaya 6–9 %/putaran, latensi fill 45–165 dtk) dan itu sudah ikut membentuk
+  // pilihan kelimanya. Bab yang menuntut kecepatan (A1/A5) atau relasi manusia (A2/A8/A9) sengaja TIDAK
+  // didaftarkan sama sekali.
+  // ══════════════════════════════════════════════════════════════════════════════════════════════════════
+  {
+    nama: "PY_DAYPHASE", versi: "PY-DAYPHASE-1", dibekukanPada: HARI(2026, 9, 17, 20), aktif: false, rancangan: true,  // = 18 Sep 03:00 WIB
+    rationale:
+      "Bab '✦ Day Phase Trade' ponyin.id (@elpoyin): swing 3–7 hari di fase cooldown→sideway, bukan scalp dan " +
+      "bukan hold panjang. Diterjemahkan ke definisi observable SEBELUM satu pun hasil dilihat: dip 50–70 % dari " +
+      "ATH `token_snapshots` (harga ≤ 50 % ATH dan ≥ 30 %), ATH ≥ 3 hari lalu, SIDEWAY ≥ 3 hari (rentang harga " +
+      "3 hari ≤ ±25 %, tanpa low baru), holder_count tidak turun vs 3 hari lalu, narasi hidup = ≥ 1 alert/sebutan " +
+      "dalam 72 j, mcap ≥ $1 jt, likuiditas ≥ $50k; exit TP +50 % jual 100 %, SL −35 %, TIME STOP 7 HARI. " +
+      "KENAPA INI BARU: seluruh backtest kita (hasil-j/o/p/r/mp/dipliq) memakai jendela tahan 6 JAM; horizon " +
+      "3–7 hari belum pernah diuji sama sekali. Tetangga terdekatnya SW (pullback 50–85 %) GAGAL, tetapi pada " +
+      "horizon jam — jadi vonis itu tidak menjawab pertanyaan ini. McLaren (varian M) memakai drawdown 80–90 %, " +
+      "pita yang materi ini justru sebut 'biasanya sudah mati'. Angka 50/70/3/25/50/35/7 dikarang dari membaca " +
+      "materi, BUKAN dioptimalkan pada outcome.",
+    universe:
+      "solana/robinhood/bsc/base · mcap ≥ $1 jt · likuiditas ≥ $50k · ATH tercatat di token_snapshots ≥ 3 hari lalu · " +
+      "punya jalur harga ≥ 10 hari sesudah sinyal (boleh ditambal harga_backfill, wajib dilabeli)",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT],
+    nilai: {
+      mcapMinUsd: 1_000_000, liqMinUsd: 50_000, dipMinPct: 50, dipMaksPct: 70, athMinHari: 3,
+      sidewayMinHari: 3, sidewayRentangMaksPct: 25, holderTurunMaksPct: 0, narasiJendelaJam: 72,
+      tp1Pct: 50, tp1Porsi: 1, slPct: 35, timeStopHari: 7, modalUsd: 38, maksSlot: 3,
+    },
+  },
+  {
+    nama: "PY_WALLET_ROI", versi: "PY-WALLET-ROI-1", dibekukanPada: HARI(2026, 9, 17, 20), aktif: false, rancangan: true,  // = 18 Sep 03:00 WIB
+    rationale:
+      "Bab A3 'Wallet Ping' + rangkuman Space ponyin.id: smart wallet dinilai dari ROI, BUKAN win rate — " +
+      "'win rate 30 % dengan ROI besar jauh lebih berharga', dan trader jago kadang sengaja merusak win rate " +
+      "agar tidak di-copy. Ini BERTABRAKAN LANGSUNG dengan `walletProfit.ts:SARING_BAKU.minMenangPct = 50`. " +
+      "Eksperimen mengubah TEPAT DUA hal dan tidak lebih: (a) lantai win rate 50 → 0, (b) peringkat memakai ROI " +
+      "per dolar yang ditempatkan (tanpaTerbaik ÷ modal). Fitur kedua yang dicatat (belum jadi saringan): LEAD " +
+      "TIME = median menit antara beli wallet dan puncak harga 6 jam berikutnya; materi mengklaim 2–15 menit. " +
+      "Exit DIBEKUKAN mengikuti lengan WP/WPJ X1 yang sudah ada supaya hanya PEMILIHAN wallet yang berubah. " +
+      "Harus mengalahkan DUA kontrol: wallet acak sepadan (WPK) dan papan lama dengan minMenangPct 50.",
+    universe:
+      "wallet di rh_tape (PnL eksak, basis utama) dan wb_tape Solana (perkiraan, wajib dilabeli — harga per " +
+      "trade dari snapshot ±90 dtk, hasil-pw.md) · saringan lain SARING_BAKU tidak diubah",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT],
+    nilai: {
+      minMenangPct: 0, minTradeTutup: 5, minTokenUntung: 3, minHariAktif: 3,
+      peringkat: "roi = tanpaTerbaik / modal", leadTimeMinMenit: 2, leadTimeMaksMenit: 15,
+      spearmanMaksVsLama: 0.9, minWalletLolos: 10,
+    },
+  },
+  {
+    nama: "PY_FEEHIDUP", versi: "PY-FEEHIDUP-1", dibekukanPada: HARI(2026, 9, 17, 20), aktif: false, rancangan: true,  // = 18 Sep 03:00 WIB
+    rationale:
+      "Bab 2 'Global Fees' ponyin.id dalam versi yang BUKAN tautologi. Versi materinya (fee LP ÷ volume) sudah " +
+      "kita buktikan tautologis bila tarif pool konstan (`kualitasVolume.ts:metrikFee`; hasil-volume.md §1.1 " +
+      "426 token, §1.5 clawrena_fee rasio konstan 0,01000). Versi Space-nya berbeda: 'mcap 10.000 → minimal " +
+      "gas fee 0,8–1 SOL' = LANTAI FEE KUMULATIF RELATIF MCAP. Karena fee = tarif × volume, pernyataan itu " +
+      "setara dengan `volume kumulatif sejak lahir ÷ mcap` — penyebutnya mcap, bukan volume, jadi ia mengukur " +
+      "sesuatu yang nyata. ARAHNYA BERLAWANAN dengan saringan wash lama kita (turnover ≥ 40 × likuiditas = " +
+      "buruk, diukur −0,65 pp di hasil-j.md): Ponyin menghukum ekor RENDAH, kita menghukum ekor TINGGI. " +
+      "Karena itu diukur DUA-EKOR sebagai LABEL di observasi_ledger, bukan gerbang. Pita 0,5/2/10/40 dikarang " +
+      "dari membaca materi + pita saringan lama, BUKAN dioptimalkan pada outcome.",
+    universe:
+      "token dengan ≥ 30 swap di tape (wb_tape/rh_swap/arc_swap) DAN mcap terbaca; kegagalan cakupan dilaporkan " +
+      "apa adanya (tidak diisi nol). Kolektor swap hidup 17 Sep → horizon 24 j/7 hari akan BELUM CUKUP DATA berminggu-minggu.",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT],
+    nilai: {
+      minSwap: 30, pitaMati: 0.5, pitaRendah: 2, pitaWajar: 10, pitaTinggi: 40,
+      horizonJam: "6/24/168", selisihMinPp: 2, cakupanMinPct: 40,
+    },
+  },
+  {
+    nama: "PY_SCALP4", versi: "PY-SCALP4-1", dibekukanPada: HARI(2026, 9, 17, 20), aktif: false, rancangan: true,  // = 18 Sep 03:00 WIB
+    rationale:
+      "Bab A7 'Instant Scalping' ponyin.id: empat saringan new pair dengan ATURAN HITUNG 'kena ≥ 2 → skip, " +
+      "kena 1 → jalan'. Yang baru bagi kita BUKAN tiap saringan (tiga dari empat sudah ada terpisah) melainkan " +
+      "aturan hitungnya. Padanan observable: (1) freshWalletRate ≥ 40 % sebagai proksi 'wallet didanai < 1 hari'; " +
+      "(2) median USD top-10 holder < $150 sebagai proksi 'top holder < 0,2 SOL' (memakai ambang " +
+      "minNominalTopHolderUsd yang sudah ada); (3) harga ≥ 3 × snapshot pertama sebagai proksi 'sudah ngepump " +
+      "sejak deploy'; (4) sniperRate ≥ 35 % sebagai PENGGANTI syarat kongesti jaringan — kita TIDAK punya fee " +
+      "jaringan per tx di satu pun tabel, jadi ini PENYIMPANGAN dari materi yang harus ikut dilaporkan, bukan " +
+      "padanan. Diukur sebagai LABEL PY4=0..4, tanpa membuka posisi. HIPOTESIS NOL KUAT: hasil-j.md sudah " +
+      "mengukur bahwa menumpuk saringan higiene MEMPERBURUK hasil (−8,17 % → −10,55 % → −13,09 %), jadi " +
+      "rancangan ini sengaja diprioritaskan paling bawah bersama PY_DEXPAID.",
+    universe: "token umur pool ≤ 60 mnt di solana/robinhood/bsc/base dengan keempat fitur terbaca; fitur hilang → kelompok UNKNOWN sendiri (BUKAN dianggap lolos)",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT],
+    nilai: {
+      umurMaksMenit: 60, freshWalletMinPct: 40, medianTop10MaksUsd: 150, pumpKelipatanMin: 3,
+      sniperMinPct: 35, skipBilaKena: 2, selisihMinPp: 2, cakupanMinPct: 50,
+    },
+  },
+  {
+    nama: "PY_DEXPAID", versi: "PY-DEXPAID-1", dibekukanPada: HARI(2026, 9, 17, 20), aktif: false, rancangan: true,  // = 18 Sep 03:00 WIB
+    rationale:
+      "Bab 5 'Dex Paid, Ads & Boost' ponyin.id: yang menentukan bukan ADA-nya visibilitas berbayar melainkan " +
+      "KAPAN — dipasang di awal launch = dev serius; muncul mendadak SESUDAH pump besar = sinyal distribusi. " +
+      "`semesta30.ts:skorAtensi` sudah memberi −1 untuk `hanyaBoost` tetapi TANPA DIMENSI WAKTU; kalau boost " +
+      "AWAL ternyata positif, penalti sekarang menghukum kelompok yang salah. Kelas: AWAL = kemunculan berbayar " +
+      "pertama ≤ 6 j sesudah pair lahir DAN harga ≤ 1,5 × harga pertama; LAMBAT = terjadi saat harga sudah " +
+      "≥ 3 × harga pertama; TENGAH = selebihnya. HANYA KE DEPAN: `dex_trending` baru hidup ±16 Sep 2026, dan " +
+      "bendera dexPaidAd/dexPaidBoost di gmgn_json TANPA CAP WAKTU — memakainya untuk retro = look-ahead.",
+    universe: "token yang muncul di dex_trending sumber ds:boost-* pada periode observasi, plus kelompok pembanding tanpa boost yang sepadan tier likuiditas & umur (1:1)",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT],
+    nilai: {
+      awalMaksJam: 6, awalHargaMaksKelipatan: 1.5, lambatHargaMinKelipatan: 3,
+      horizonJam: "6/24/72", minTokenBoost: 30, selisihMinPp: 5, hanyaKeDepan: true, minggMinObservasi: 3,
+    },
+  },
 ];
 
 /** Hash stabil (djb2 heksadesimal) atas nilai ambang — perubahan diam-diam akan terlihat di `aturan_versi`. */
@@ -230,8 +355,15 @@ export function catatAturanVersi(db: Database.Database, now = Date.now()): numbe
   return n;
 }
 
-/** Ringkasan untuk rapor `/observasi`. */
+/** Rancangan = pra-registrasi yang BELUM dijalankan dan belum dipakai satu pun keputusan. */
+export const RANCANGAN = ATURAN_BEKU.filter((a) => a.rancangan === true && !a.aktif);
+
+/** Ringkasan untuk rapor `/observasi`. Rancangan ikut ditampilkan, ditandai jelas agar tidak terbaca aktif. */
 export function teksAturanVersi(): string[] {
-  return ATURAN_BEKU.filter((a) => a.aktif).map((a) =>
+  const baris = ATURAN_BEKU.filter((a) => a.aktif).map((a) =>
     `${a.nama} ${a.versi} (beku ${new Date(a.dibekukanPada).toISOString().slice(0, 16)}Z, kasus desain dilihat: ${a.kasusDesainDilihat.join("/")})`);
+  if (RANCANGAN.length) {
+    baris.push(`RANCANGAN (belum dijalankan, tanpa gerbang): ${RANCANGAN.map((a) => a.versi).join(", ")} — docs/riset/ponyin-peta.md §6`);
+  }
+  return baris;
 }
