@@ -1048,6 +1048,39 @@ export const ConfigSchema = z.object({
     holderJatuhPct: 90, dipAtasPct: 15, bufferSlPct: 3, lantaiKerasPct: 50,
     tp1Porsi: 0.5, timeStopMenit: 1440, maksPosisi: 3, kartuThrottleJam: 6,
   }),
+  // DIPLIQ (DL) — sel BEKU dari docs/riset/hasil-dipliq.md §8.2: Solana · DIP ≥ 40 % dari puncak sejak alert KOL
+  // (jendela 6 j) · tier likuiditas $150–500k saat sinyal · konfirmasi 2 bacaan tanpa low baru · TTL masuk 120 dtk ·
+  // exit E3 (TP +30 jual 50 %, sisa keluar saat volume 5 mnt turun 2 interval < 60 % puncak volume sejak masuk,
+  // SL −35 diisi di harga terburuk, time-stop KERAS 60 mnt, lantai impas sesudah TP1). Ukuran $38 dan $8.
+  // ⚠ SATU PUN ANGKA DI SINI TIDAK BOLEH DIUBAH — kalau diubah, ia bukan lagi sel yang dibekukan dan hitungan
+  // 30 token unik baru dimulai dari nol. Shadow prospektif TANPA kartu; DL sengaja TIDAK ada di pt.varianGerbang.
+  dipliq: z.object({
+    aktif: z.boolean().default(true),
+    chains: z.array(z.string()).default(["solana"]),
+    dipPct: z.number().default(40),                 // ≥ 40 % di bawah puncak berjalan sejak alert
+    jendelaJam: z.number().default(6),
+    umurMinMenit: z.number().default(30),
+    liqMin: z.number().default(150_000),            // tier $150–500k pada snapshot KONFIRMASI
+    liqMaks: z.number().default(500_000),
+    konfirmasiBacaan: z.number().int().default(2),  // 2 bacaan berurutan tanpa low baru
+    ttlDetik: z.number().default(120),              // TTL masuk: konfirmasi lebih tua dari ini → tidak masuk
+    tp1Pct: z.number().default(30), tp1Porsi: z.number().default(0.5),
+    volJendelaMenit: z.number().default(5), volKeringPct: z.number().default(60), volBerturut: z.number().int().default(2),
+    slPct: z.number().default(35), timeStopMenit: z.number().int().default(60),
+    modalUsd: z.array(z.number()).default([38, 8]),
+    maksPosisi: z.number().int().default(8),        // per kolom modal (kendala 1 slot/chain diuji di replay, bukan di sini)
+    quoteAktif: z.boolean().default(true), quoteJedaMs: z.number().default(1200), quoteTimeoutMs: z.number().default(8000),
+    // Anggaran berhenti (ditulis di kepala src2/belajar/dipliq.ts): hari ke-7 = 24 Sep 2026.
+    mulaiIso: z.string().default("2026-09-17T00:00:00Z"),
+    targetToken: z.number().int().default(30), hariAnggaran: z.number().int().default(7),
+  }).default({
+    aktif: true, chains: ["solana"], dipPct: 40, jendelaJam: 6, umurMinMenit: 30,
+    liqMin: 150_000, liqMaks: 500_000, konfirmasiBacaan: 2, ttlDetik: 120,
+    tp1Pct: 30, tp1Porsi: 0.5, volJendelaMenit: 5, volKeringPct: 60, volBerturut: 2,
+    slPct: 35, timeStopMenit: 60, modalUsd: [38, 8], maksPosisi: 8,
+    quoteAktif: true, quoteJedaMs: 1200, quoteTimeoutMs: 8000,
+    mulaiIso: "2026-09-17T00:00:00Z", targetToken: 30, hariAnggaran: 7,
+  }),
   // RUNNER WATCH — Runner State Machine PRE-ENTRY (10 Sep 2026, rencana cari-runner §1–§5). Robinhood dulu.
   // pindai=true: watchlist + skor + kartu tanpa posisi; aktif=true: buka posisi paper varian R.
   runnerWatch: z.object({

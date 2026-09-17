@@ -8,6 +8,7 @@ import { notify } from "../events.js";
 import { logger } from "../util/logger.js";
 import { formatJakarta, jakartaDateKey, jakartaHour } from "../util/time.js";
 import { daftarHijauEfektif } from "./daftarHijau.js";
+import { barisPmDl } from "./dipliq.js";
 import { statVarianDuaBiaya } from "./rekonPaper.js";
 import { kalibrasiSkorRug } from "./skorRugToken.js";
 import { ringkasCepat } from "../cepat/pantauWalletCepat.js";
@@ -134,6 +135,13 @@ export function ringkasLaporanPm(jam = 24): string {
     } catch { /* tabel belum ada (migrasi 064 belum jalan) */ }
     for (const b of barisAs) baris.push(`  ${b}`);
   }
+
+  // 3d. VARIAN DL — DIPLIQ shadow prospektif (17 Sep 2026, Astra §B). Penyebut penuh (setiap sinyal, termasuk
+  //     yang ditolak), token unik BARU, dan DUA replay rekening $40 (pusat & stres) — bukan pengurangan di atas
+  //     kertas. Tidak ada kartu untuk varian ini; baris ini satu-satunya tempat ia dilaporkan.
+  try {
+    for (const b of barisPmDl()) baris.push(b);
+  } catch (err) { logger.debug({ err: String(err) }, "laporan PM: ringkasan DL gagal"); }
 
   // 4. Skor rug & daftar trader
   const kal = kalibrasiSkorRug(7, db);

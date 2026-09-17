@@ -197,6 +197,11 @@ async function main(): Promise<void> {
     // Backtest TIDAK LOLOS (n 59, −$299,6, kalah dari masuk-acak) — tetap dipasang sebagai PAPER + kartu 🧭 MP karena
     // ini cara pemilik dan dia mengikutinya manual. Sengaja TIDAK ada di pt.varianGerbang → tidak pernah naik ke live.
     registerJob("mp", () => getConfig().mp.intervalDetik * 1000, jobAman("./belajar/mp.js", "mpTick", () => getConfig().mp.aktif));
+    // VARIAN DL — DIPLIQ shadow prospektif (17 Sep 2026, Astra §B): sel BEKU docs/riset/hasil-dipliq.md §6
+    // (Solana · DIP ≥ 40 % sejak alert KOL · tier likuiditas $150–500k · konfirmasi 2 bacaan · TTL 120 dtk ·
+    // exit E3). Merekam SETIAP sinyal + quote roundtrip NYATA pada ukuran aktual; posisi PAPER $38 & $8 TANPA
+    // kartu. Sengaja TIDAK ada di pt.varianGerbang → tidak pernah naik live. Anggaran berhenti: 24 Sep 2026.
+    registerJob("dipliq", () => 30_000, jobAman("./belajar/dipliq.js", "dipliqTick", () => getConfig().dipliq.aktif));
     registerJob("edge-trader", () => getConfig().pt.intervalJam * 3_600_000, jobAman("./belajar/edgeTrader.js", "edgeTraderTick", () => getConfig().pt.aktif), { runImmediately: true });
     registerJob("pt-siap", () => 30 * 60_000, jobAman("./belajar/edgeTrader.js", "ptSiapTick", () => getConfig().pt.aktif && getConfig().pt.siapLive.aktif));
     registerJob("arc-radar", () => getConfig().arcRadar.intervalDetik * 1000, jobAman("./belajar/arcRadar.js", "arcRadarTick", () => getConfig().arcRadar.aktif), { runImmediately: true });
