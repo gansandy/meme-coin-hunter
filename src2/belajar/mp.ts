@@ -375,8 +375,11 @@ export async function mpTick(): Promise<void> {
             ? `Posisi paper MP #${pos.id} $${modal} dibuka (uji berjalan, bukan perintah beli).`
             : "Posisi paper MP gagal dibuka (harga tidak segar/ditolak penjaga) — kartu ini sinyal manual saja.";
           if (pos) {
-            // exit MP dijalankan oleh pantauExitMp (volume & holder); baris uji_posisi hanya jaring pengaman waktu & SL.
-            kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: KODE_MP, timeStopMenit: e.hardExitMenit, minNaikPct: 0, trailingSetelahTp: 0, lantaiProfitPct: 0 }));
+            // Exit MP dijalankan `pantauExitMp` (volume & holder). Baris uji_posisi = JARING PENGAMAN: hard exit (d)
+            // harus berlaku "apa pun keadaannya", dan pemantau posisi menutup saat `naikPct < minNaikPct` — jadi
+            // minNaikPct sengaja diisi sangat besar supaya batas 6 jam tetap menutup posisi walau snapshot berhenti
+            // datang (bukan time stop bersyarat seperti varian lain yang memakai 10).
+            kvSet(`uji_posisi_${pos.id}`, JSON.stringify({ kode: KODE_MP, timeStopMenit: e.hardExitMenit, minNaikPct: 1e9, trailingSetelahTp: 0, lantaiProfitPct: 0 }));
             kvSet(KV_MP_MASUK + pos.id, JSON.stringify({ harga: (pos.avg_entry_price ?? 0) > 0 ? pos.avg_entry_price! : f.harga, ts: kini, zonaLo: f.zonaLo } satisfies MasukMp));
             logger.info(`MP: posisi #${pos.id} $${f.symbol} ${chain} (narasi ${f.sumber.length} sumber, zona ${f.zonaSkor})`);
           }
