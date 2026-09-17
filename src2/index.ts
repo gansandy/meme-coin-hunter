@@ -160,6 +160,14 @@ async function main(): Promise<void> {
       const { mclarenTick } = await import("./belajar/mclaren.js");
       await mclarenTick();
     });
+    // SHADOW LEDGER OBSERVASI (18 Sep 2026, belajar/observasiLedger.ts): catat metadata pembekuan ambang
+    // (`aturan_versi`) lalu matangkan baris yang horizon bekunya sudah lewat. Tanpa job ini seluruh baris
+    // shadow — termasuk varian BG gerbang bundle — akan selamanya `pending` dan tidak pernah bisa dinilai.
+    // Hanya BACA + tulis kolom hasil; tidak pernah membuka posisi dan tidak memakai modal rekening mana pun.
+    registerJob("observasi-ledger", () => 5 * 60_000, async () => {
+      const { observasiTick } = await import("./belajar/observasiLedger.js");
+      await observasiTick();
+    }, { runImmediately: true });
     // ---- Runner State Machine PRE-ENTRY & lapisan wallet/thesis (10 Sep 2026, rencana cari-runner) ----
     // Modul dibuat bertahap; impor dinamis dijaga agar bot tetap hidup bila modul belum ada.
     const jobAman = (modul: string, fn: string, gate: () => boolean) => async () => {
