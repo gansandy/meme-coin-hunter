@@ -26,7 +26,8 @@ kontrol acak = masuk acak 60 mnt SESUDAH sinyal (acak jam-sama tidak bisa dijala
 - O: exit asimetris (TP 2–10×, trailing lebar) **tidak menyelamatkan** keluarga rugi; fee 3 % pun tidak; dari harga masuk hanya 23,8 % capai 1,8× dan 4,1 % capai 6×.
   Alert KOL & posting alpha **mendarat di puncak lokal** (acak jam-sama menang 9/11). Exit AP sebaiknya SL35 / TP+500 / tahan 6 j (+1.228 tanpa-terbaik).
 - X: 0 tweet pernah masuk sistem sebelum hari ini; 36 token/24 j disebut ≥2 handle (cocok intuisi pemilik "±30 proyek bagus sehari"); Minara +24.034 % & FAZE +2.433 % terlewat → **seleksi** yang bocor, bukan penemuan.
-- Sedang berjalan: N (sniper jujur pool Arc lahir), P (Semesta 30 + scalping SC di semesta sempit), Q (support struktural + skor Dumb/Smart wallet), R (KOL buy = pemicu, entry di retest ≤120 dtk).
+- Q (selesai): support struktural (`src2/keputusan/support.ts`, 10 komponen) = **saringan bahaya, bukan pemicu**: zona valid jatuh ≥30 %/60 mnt hanya 6,5 % (basis 17,2 %, level naif 30,6 %) tetapi pantul ≥+15 % 23,5 % (acak 35,9 %). Skor wallet Dumb/Smart TIDAK stabil antar paruh (Spearman 0,23/0,11); 3 sinyal kalah acak, 0/24 sel lolos. Kolektor `wallet_trade_fitur` dipasang, go/no-go 7 hari (docs/riset/RANCANGAN-DUMB-MONEY.md, hasil-q.md).
+- Sedang berjalan: N (sniper jujur pool Arc lahir), P (Semesta 30 + scalping SC di semesta sempit), R (KOL buy = pemicu, entry di retest ≤120 dtk).
 
 ## Hipotesis pemilik yang harus dihormati
 Trader profit: riset narasi, conviction, entry di koreksi/support (bukan % dari ATH), averaging 1-1-2-4, pantau volume & wallet bagus; scalping berputar di semesta ±30 token/hari;
