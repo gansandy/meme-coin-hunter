@@ -1,0 +1,33 @@
+# KONTEKS PROYEK (diperbarui Claude, 17 Sep 2026 ±15:00 WIB)
+
+**Proyek:** Meme Coin Hunter v2 (`src2/`, TypeScript/tsx, SQLite) — bot pemburu memecoin di Solana, Robinhood Chain, BSC, Arc.
+Berjalan di VPS (systemd). Pemilik: trader manual Indonesia, non-developer. Tujuan tunggal: **PROFIT** dari modal live $40 (Solana).
+Claude Fable 5.1 = direktur/PM; eksekusi kode oleh agen Opus. Live saat ini **OFF** di semua chain (gerbang paper→live otomatis
+hanya membuka bila PnL konservatif paper > 0, ≥8 posisi tutup, menang ≥35 %).
+
+**Sumber sinyal yang ada:** alert beli KOL dari channel Telegram copyfomo (handle, token, harga, ukuran; 7.792 alert/15 hari),
+posting grup alpha (fomomulti), tape wallet (whobought Solana, rhtrenches Robinhood, resolusi tx Arc), radar pool Arc (event Initialize/Swap V4),
+DexScreener trending + checklist higiene (baru 1 hari), RSS Nitter untuk 30 handle X (baru dipasang), snapshot harga per ±60 dtk (20 dtk saat berposisi).
+
+**Model biaya (nyata):** Solana pool 1,25 % + GMGN 1 % per sisi + slippage 1,5 %/sisi + tetap ≈ $0,21/tx → ±9 % per putaran pada $40;
+Robinhood mirip; Arc = fee pool (0,05–60 %, dinamis) + gas $0,004.
+
+**Aturan lolos backtest (`lib-bt.ts` `evaluasi`):** tanpa-posisi-terbaik > 0, dua paruh waktu > 0 (n ≥ 8 tiap paruh), ≥3/4 exit tetangga > 0,
+satu hari ≤ 60 % untung, n ≥ 30, masuk = snapshot pertama ≥ sinyal + 45 dtk, SL diisi di harga terburuk, **posisi berjalur data putus dibuang**,
+kontrol acak = masuk acak 60 mnt SESUDAH sinyal (acak jam-sama tidak bisa dijalankan live).
+
+## Hasil riset sampai sekarang (docs/riset/)
+- A–H: ikut alert KOL (semua handle, inti, filter struktur, tape, teknikal pullback/breakout, gelombang kedua, Arc momentum, DCA tangga): **rugi setelah fee**.
+  Hanya @rugdalio Solana (10 token, 42 posisi) dan **AP** (posting pertama grup alpha ≤60 dtk, 115–129 token unik) lolos.
+- I: banyak posisi TP kecil (scalping) — gagal di semesta luas. J: semesta bersih (higiene) **tidak membalik tanda, memperburuk**; beli acak
+  mengalahkan alert KOL di low-cap bersih. K: pola impuls–tarikan pertama–tertahan — gagal, acak setara. L: mesin paper diperbaiki (harga masuk segar,
+  fill jujur) → AP paper +$63 menjadi konservatif **−$131** (3/21 menang).
+- M: **latensi bukan masalah** — alert tiba 2–3 dtk setelah blok, bot 0 dtk. Edge AP meluruh 20→120 dtk (+947→+357) tapi alert per-trader negatif di semua jeda.
+- O: exit asimetris (TP 2–10×, trailing lebar) **tidak menyelamatkan** keluarga rugi; fee 3 % pun tidak; dari harga masuk hanya 23,8 % capai 1,8× dan 4,1 % capai 6×.
+  Alert KOL & posting alpha **mendarat di puncak lokal** (acak jam-sama menang 9/11). Exit AP sebaiknya SL35 / TP+500 / tahan 6 j (+1.228 tanpa-terbaik).
+- X: 0 tweet pernah masuk sistem sebelum hari ini; 36 token/24 j disebut ≥2 handle (cocok intuisi pemilik "±30 proyek bagus sehari"); Minara +24.034 % & FAZE +2.433 % terlewat → **seleksi** yang bocor, bukan penemuan.
+- Sedang berjalan: N (sniper jujur pool Arc lahir), P (Semesta 30 + scalping SC di semesta sempit), Q (support struktural + skor Dumb/Smart wallet), R (KOL buy = pemicu, entry di retest ≤120 dtk).
+
+## Hipotesis pemilik yang harus dihormati
+Trader profit: riset narasi, conviction, entry di koreksi/support (bukan % dari ATH), averaging 1-1-2-4, pantau volume & wallet bagus; scalping berputar di semesta ±30 token/hari;
+wallet "exit liquidity" sebagai sinyal kontrarian; KOL buy hanya pemicu, entry saat retrace ke harga KOL/support.
