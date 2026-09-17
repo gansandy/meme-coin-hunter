@@ -278,6 +278,14 @@ export async function startBot(): Promise<boolean> {
       await ctx.reply(ringkasKlanElit().slice(0, 3900));
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // WALLET PROFIT (17 Sep 2026, perintah pemilik "cari yang memang profit trade-nya, tidak harus mereka"):
+  //   /walletprofit → papan tersimpan terakhir per chain (alamat PENUH + handle bila ada), stabilitas rank
+  //   D→D+1, ledger seluruh kesempatan (termasuk no-fill) dan hitungan token unik menuju vonis 24 Sep.
+  //   Perintah ini TIDAK menghitung ulang papan — kohort hari ini sengaja dibekukan dari papan kemarin.
+  bot.command("walletprofit", async (ctx) => {
+    try { const { ringkasWalletProfit } = await import("../belajar/walletProfit.js"); await ctx.reply(ringkasWalletProfit().slice(0, 3900)); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // leak.me (12 Sep 2026): /leakme [jam] → pos KOL-follow terbaru, pemetaan CA, hasil 1/6/24 jam
   // wallet hebat (12 Sep 2026): /wallethebat [minBeli] → penilaian on-chain per handle (hit ≥1,8× 24 jam, early), tanda INTI/FWT
   bot.command("wallethebat", async (ctx) => {

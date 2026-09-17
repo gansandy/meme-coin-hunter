@@ -47,11 +47,27 @@ Diukur langsung di DB produksi (sesi ssh baca-saja, 17 Sep 2026 ±21:55 WIB), bu
 
 | sumber | isi 7 hari | batas keras |
 |---|---|---|
-| `rh_swap` (Robinhood, SELURUH chain) | 89.071 swap, 17.098 wallet, 1.462 token, rentang **hanya ±4,7 jam** (kolektor baru menyala 17 Sep) | Rentang < 1 hari → syarat "≥3 hari aktif" **mustahil dipenuhi** sampai ±20 Sep. Papan RH hari-hari pertama akan **kosong**, dan itu hasil yang benar, bukan bug. 3,5 % baris tanpa `wallet`/`token` (swap yang kaki Transfer-nya tidak terbaca) dibuang, bukan ditebak. `usd` hanya terisi bila quote = USDG (35 %); sisanya WETH → PnL dihitung dalam **satuan quote mentah** lalu dikonversi per aset quote. |
+| `rh_swap` (Robinhood, SELURUH chain) | 89.071 swap, 17.098 wallet, 1.462 token, rentang **hanya ±4,7 jam** (kolektor baru menyala 17 Sep) | Rentang < 1 hari → syarat "≥3 hari aktif" **mustahil dipenuhi** sampai ±20 Sep. Papan RH hari-hari pertama akan **kosong**, dan itu hasil yang benar, bukan bug. 3,5 % baris tanpa `wallet`/`token` (swap yang kaki Transfer-nya tidak terbaca) dibuang, bukan ditebak. `usd` hanya terisi pada **35 %** baris (quote USDG); separuh baris bahkan tidak punya `quote` terbaca — lihat §1.1. |
 | `wb_tape` (Solana, whobought) | 160.503 baris, rentang **7,4 hari**, 5.345 wallet, 4.128 token; 3.417 wallet punya ≥1 pasangan beli+jual pada token yang sama | **TIDAK memuat jumlah token** — hanya `usd` + `amountNative`. FIFO unit **tidak bisa** dijalankan. Solana memakai mode **`perkiraan`** (§2.2) dan setiap barisnya ditandai `perkiraan=1` di tabel, di kartu, dan di `/walletprofit`. |
 | `arc_tape` / `bsc_tape` | **63 / 61 baris** (kolektor menyala malam ini) | Praktis kosong. Papan Arc/BSC baru punya arti sesudah beberapa hari. Tidak ada tindakan yang boleh diambil dari papan dengan < 200 baris sumber — modul menolak menerbitkan papan chain itu dan menulis alasannya. |
 | `arc_swap` | ada, tetapi **tanpa kolom wallet** | Dipakai hanya untuk menentukan **blok lahir pool** (saringan sniper), tidak untuk PnL. |
 | `fomo_wallet` | 981 baris, 173 handle | Pemetaan wallet→handle bersifat **hiasan** (ditampilkan di kartu). Tidak pernah menjadi syarat lolos: pemilik minta "tidak harus mereka". |
+
+### 1.1 Harga Robinhood — dari tape itu sendiri, bukan kurs yang ditebak
+
+Percobaan pertama (17 Sep, sebelum papan diterbitkan) memakai hanya baris yang punya kolom `usd`, plus kurs
+untuk aset quote yang dikenal. Hasilnya: **44.270 dari 44.421 trade logis dibuang** — 99,7 %. Papan dari sisa
+0,3 % itu tidak akan mewakili apa pun.
+
+Aturan yang dipakai, dikunci sekarang: untuk tiap token dibentuk deret **"USD per unit token"** dari baris
+`rh_swap` yang MEMANG punya `usd` (quote stabil). Baris tanpa `usd` dan tanpa kurs quote dihargai pada titik
+**terdekat waktunya** di deret token itu sendiri. Token yang **tidak pernah** punya satu pun baris ber-`usd`
+tetap **dibuang seluruhnya** — tidak pernah ditebak dari kurs yang tidak diukur.
+
+Konsekuensi yang wajib ikut dilaporkan: harga sebuah trade bisa berasal dari swap orang lain beberapa detik
+sebelum/sesudahnya, jadi PnL Robinhood adalah **perkiraan pada token yang bergerak cepat**, dan pada token
+yang jarang diperdagangkan titik terdekat bisa jauh. Ini galat atribusi harga yang sama jenisnya dengan yang
+sudah dicatat untuk Solana di `hasil-pw.md` §0 — dicatat, bukan disembunyikan.
 
 Tiga batas tambahan yang tidak boleh hilang dari laporan mana pun:
 
@@ -100,6 +116,20 @@ jual **sesudahnya**, PnL = Σ USD jual − Σ USD beli **yang mendahului jual te
 dihitung bila `jumlah jual ≥ jumlah beli` (proksi "sudah rata"). Modal = Σ USD beli tersebut. Setiap wallet
 Solana di papan membawa bendera `perkiraan=1`. Mode ini **tidak** boleh dibandingkan lurus dengan mode
 `unit`; peringkat disusun **per chain**, tidak pernah lintas chain.
+
+**Guard perkiraan (dikunci).** Bila jumlah jual **melebihi** jumlah beli DAN Σjual/Σbeli **> 10×**, token itu
+**dibuang sebagai tidak terverifikasi**. Alasannya bukan ketidaksukaan pada outlier: tanpa jumlah token,
+"10× dari kantong yang kita lihat dibeli" dan "menjual kantong yang tidak pernah kita lihat dibeli" (posisi
+lebih tua dari tape, transfer, airdrop) **menghasilkan angka yang persis sama**. Ini membuang sebagian
+kemenangan asli — dan itu harga yang dipilih sadar, karena salah ke arah sebaliknya berarti memasukkan
+airdrop ke papan "trader profit".
+
+### 2.2.1 Aset quote dibuang dari semesta token
+
+Percobaan pertama menempatkan sebuah wallet di peringkat 1 sebagian karena **USDC** (`EPjFWdd5Aufq…`)
+dihitung sebagai token yang ia perdagangkan: menukar USDC↔SOL terlihat persis seperti trade untung. Stablecoin
+dan wrapped native (USDC/USDT/wSOL/USDG/WETH/WBNB) karena itu **dibuang dari semesta token** di semua chain,
+sama seperti alamat router dibuang dari semesta wallet.
 
 ### 2.3 Syarat lolos (semua wajib)
 

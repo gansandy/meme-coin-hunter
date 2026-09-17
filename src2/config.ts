@@ -1258,6 +1258,60 @@ export const ConfigSchema = z.object({
     /** true hanya bila ada sel (k, W) yang LOLOS uji di hasil-klan.md — mengatur tanda peringatan di kartu. */
     lolosUji: z.boolean().default(false),
   }).default({ aktif: false, namaKlan: "Fantom Troupe", handleTambahan: ["unipcs", "0xcryptosaiyan", "bjornXBT", "Hands", "itszerocap", "AFoolOne"], k: 3, jendelaMenit: 60, umurMaksJam: 48, chains: ["robinhood", "bsc", "solana"], mcapMaksUsd: 1_000_000, slPct: 30, tp1Pct: 50, porsiTp1: 0.5, timeStopMenit: 360, minNaikPct: 10, maksPosisi: 4, ikutKeluar: true, minJualSideUsd: 300, jedaUlangJam: 6, maksUmurEventMenit: 20, intervalDetik: 300, lolosUji: false }),
+  // VARIAN WP — WALLET PROFIT (pemilik 17 Sep 2026: "Elit Global kalau pusing dibuang saja; cari yang memang
+  // profit trade-nya, tidak harus mereka"). Papan harian per chain berisi wallet yang PnL terealisasinya (FIFO
+  // per token dari tape) positif DAN tidak bergantung satu token; lengan paper WP mengikuti beli mereka KE DEPAN
+  // memakai kohort BEKU dari papan D−1. Pra-registrasi: docs/riset/RANCANGAN-WALLET-PROFIT.md.
+  // ⚠ ANGKA EXIT X1 (tp1Pct/tp1Porsi/trailingPct/slPct/timeStopMenit), saringan, dan modalUsd DIBEKUKAN sampai
+  // vonis 24 Sep 2026. Mengubahnya membuat hitungan 30 token unik mulai dari nol.
+  // WP/WPJ/WPK sengaja TIDAK ada di pt.varianGerbang → tidak bisa naik live otomatis.
+  walletProfit: z.object({
+    aktif: z.boolean().default(true),            // hitung papan + kirim kartu
+    shadow: z.boolean().default(true),           // buka posisi paper WP/WPJ/WPK
+    chains: z.array(z.string()).default(["robinhood", "solana", "bsc", "arc"]),
+    jendelaHari: z.number().min(1).default(7),
+    jamPapanWib: z.number().int().min(0).max(23).default(6),
+    // Papan dari sumber terlalu tipis TIDAK diterbitkan — lebih baik kosong daripada peringkat karangan.
+    minBarisSumber: z.number().int().min(0).default(200),
+    kohortN: z.number().int().min(1).default(20),
+    // ── saringan papan (rancangan §2.3) ──
+    minTradeTutup: z.number().int().min(1).default(5),
+    minTokenUntung: z.number().int().min(1).default(3),
+    minHariAktif: z.number().int().min(1).default(3),
+    minMenangPct: z.number().min(0).default(50),
+    ukuranMinUsd: z.number().min(0).default(50),
+    ukuranMaksUsd: z.number().min(0).default(5_000),
+    botMaksTxPer5m: z.number().int().min(1).default(25),
+    botMinDetikBalik: z.number().min(0).default(10),
+    sniperMs: z.number().min(0).default(0),      // beli ≤ ini sesudah pool lahir = sniper (chain tanpa blok)
+    // ── gerbang entry shadow (rancangan §3) ──
+    umurMaksJam: z.number().min(1).default(48),
+    liqMinUsd: z.number().min(0).default(10_000),
+    liqMinSolanaUsd: z.number().min(0).default(15_000),
+    ttlDetik: z.number().min(10).default(120),   // lewat = no-fill, TETAP masuk ledger sebagai penyebut
+    maksUmurBeliMenit: z.number().min(1).default(10),
+    modalUsd: z.number().min(1).default(8),
+    maksPosisi: z.number().int().min(1).default(6),
+    // ── exit X1 BEKU ──
+    tp1Pct: z.number().default(40),
+    tp1Porsi: z.number().min(0).max(1).default(0.5),
+    trailingPct: z.number().default(25),
+    slPct: z.number().default(25),
+    timeStopMenit: z.number().int().default(60),
+    ikutJualPorsi: z.number().min(0).max(1).default(0.5),  // lengan WPJ keluar saat dia jual ≥ ini
+    maksKartuPerJam: z.number().int().min(0).default(8),
+    intervalDetik: z.number().min(15).default(60),
+    // Kurs quote rh_swap: USDG = $1. Quote tanpa kurs → trade-nya DIBUANG, tidak pernah ditebak.
+    kursQuote: z.record(z.string(), z.number()).default({ "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 1e-6 }),
+  }).default({
+    aktif: true, shadow: true, chains: ["robinhood", "solana", "bsc", "arc"], jendelaHari: 7, jamPapanWib: 6,
+    minBarisSumber: 200, kohortN: 20, minTradeTutup: 5, minTokenUntung: 3, minHariAktif: 3, minMenangPct: 50,
+    ukuranMinUsd: 50, ukuranMaksUsd: 5_000, botMaksTxPer5m: 25, botMinDetikBalik: 10, sniperMs: 0,
+    umurMaksJam: 48, liqMinUsd: 10_000, liqMinSolanaUsd: 15_000, ttlDetik: 120, maksUmurBeliMenit: 10,
+    modalUsd: 8, maksPosisi: 6, tp1Pct: 40, tp1Porsi: 0.5, trailingPct: 25, slPct: 25, timeStopMenit: 60,
+    ikutJualPorsi: 0.5, maksKartuPerJam: 8, intervalDetik: 60,
+    kursQuote: { "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 1e-6 },
+  }),
   saranAlpha: z.object({
     aktif: z.boolean().default(true),
     intervalMenit: z.number().min(5).default(30),

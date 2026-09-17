@@ -266,6 +266,11 @@ async function main(): Promise<void> {
     registerJob("meta-tema", () => getConfig().metaTema.intervalMenit * 60_000, jobAman("./belajar/metaTema.js", "metaTemaTick", () => getConfig().metaTema.aktif));
     registerJob("kolplus", () => getConfig().kolplus.intervalDetik * 1000, jobAman("./belajar/kolPlus.js", "kolPlusTick", () => getConfig().kolplus.aktif));
     registerJob("klan-elit", () => getConfig().klanElit.intervalDetik * 1000, jobAman("./belajar/klanElit.js", "klanElitTick", () => getConfig().klanElit.aktif));
+    // WALLET PROFIT (varian WP, 17 Sep 2026): papan harian per chain 06:00 WIB + shadow ikut kohort BEKU D−1.
+    // Papan dihitung SEKALI sehari (job dicek tiap menit, sama seperti laporan-harian); tick shadow tiap menit.
+    // Paper saja — WP/WPJ/WPK tidak ada di pt.varianGerbang. Pra-registrasi: docs/riset/RANCANGAN-WALLET-PROFIT.md.
+    registerJob("wallet-profit-papan", () => 60_000, jobAman("./belajar/walletProfit.js", "walletProfitPapanTick", () => getConfig().walletProfit.aktif));
+    registerJob("wallet-profit", () => getConfig().walletProfit.intervalDetik * 1000, jobAman("./belajar/walletProfit.js", "walletProfitTick", () => getConfig().walletProfit.aktif));
     registerJob("saran-alpha", () => getConfig().saranAlpha.intervalMenit * 60_000, jobAman("./belajar/saranAlpha.js", "saranAlphaTick", () => getConfig().saranAlpha.aktif && getConfig().pembacaAlpha.aktif));
     registerJob("hood-forensik", () => getConfig().hoodIntel.intervalForensikMenit * 60_000, async () => {
       if (!getConfig().hoodIntel.aktif) return;
