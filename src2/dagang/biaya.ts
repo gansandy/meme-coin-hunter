@@ -1,4 +1,5 @@
 import { getConfig } from "../config.js";
+import { getDb } from "../db/database.js";
 
 // MESIN BIAYA EKSEKUSI — menghitung ongkos pulang-pergi SEBELUM entry.
 //
@@ -30,6 +31,22 @@ export function biayaTetapPerTxUsd(chain?: string | null): number {
   const tabel = p.biayaTetapPerTxUsd as Record<string, number | null | undefined>;
   const v = c ? tabel[c] : undefined;
   return typeof v === "number" ? v : lama;
+}
+
+/**
+ * FEE PERSEN SATU LEG (fee pool + fee GMGN). Dipindah ke sini 18 Sep 2026 supaya `rekeningPaper` bisa
+ * menghitung ulang biaya pada UKURAN REKENING tanpa bergantung pada `eksekutorPaper` (cegah impor melingkar).
+ * ARC: fee LP pool dibaca dari radar (`arc_pool.fee_ppm`, 5–92 % ada), bukan 1 % rata.
+ */
+export function feeTotalPct(token?: { chain?: string | null; pair_address?: string | null } | null): number {
+  const p = getConfig().paper;
+  if (token?.chain === "arc" && token.pair_address) {
+    try {
+      const r = getDb().prepare("SELECT fee_ppm FROM arc_pool WHERE id = ?").get(token.pair_address.toLowerCase()) as { fee_ppm: number | null } | undefined;
+      if (r && r.fee_ppm !== null) return r.fee_ppm / 10_000 + p.feeGmgnPct;
+    } catch { /* tabel belum ada */ }
+  }
+  return p.feeDexPct + p.feeGmgnPct;
 }
 
 /** Sewa akun token (ATA) hanya ada di Solana; chain EVM (bsc/robinhood/base) = 0. */

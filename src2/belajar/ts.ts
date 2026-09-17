@@ -69,12 +69,18 @@ import {
   type BinArus, type SellDecay,
 } from "../keputusan/arusBin.js";
 import { replayDuaCabang, type DuaCabangPortofolio, type SinyalPortofolio } from "../alat/lib-portofolio.js";
+import {
+  batalkanEntry, catatPercobaan, daftarSumber, daftarkanPosisi, denyutSumber, mintaEntry,
+  type PermintaanEntry, type StatusPercobaan,
+} from "../dagang/rekeningPaper.js";
 import { FEE_DEFAULT, type Trade } from "../alat/lib-bt.js";
 import { notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 
 export const KODE_TS = "TS";
 export const VERSI_ATURAN = "TS-2";
+/** Sumber sinyal TS untuk `eligible_from` (rekening paper $40): tesis ledger + snapshot harga + arus bin. */
+export const SUMBER_TS = "ts:tesis+snapshot+arus";
 export type Lengan = "A" | "B" | "C" | "U" | "TS0";
 export const LENGAN_PAPER: Lengan[] = ["A", "B", "C"];
 /** Kode varian posisi paper: TSA8 / TSA38 / TSB8 / … */
@@ -817,8 +823,18 @@ export function membuatLowBaru(deret: BacaanTs[], now: number, jendelaMs = 30 * 
 async function cobaMasuk(db: Database.Database, k: BarisKandidat, lengan: Lengan, w: BarisWatch | undefined, z: ZonaSupport, harga: number, pemicuTs: number, now: number, teks: string, decay: string | null, cakupan: string, p: ParamTs, ring: RingkasTickTs): Promise<void> {
   if (entryLengan(db, k.id, lengan)) return;                       // satu entry per lengan per kandidat
   const lenganNyata: Lengan = k.tesis_status === "ada" ? lengan : "U";
+  // Ledger percobaan rekening $40: satu baris per peluang × lengan × EXIT yang diharapkan (dasar & struktural).
+  const permintaanTs = (exit: Kebijakan): PermintaanEntry => ({
+    varian: KODE_TS, lengan: lenganNyata, exit, sumber: SUMBER_TS, chain: k.chain, ca: k.ca, symbol: k.symbol,
+    aturanUsd: p.modalUsd[0] ?? 8, pada: now, peluangRef: `ts_kandidat:${k.id}`,
+    quote: { harga, pada: pemicuTs, latensiMs: now - pemicuTs },
+  });
+  const catatDua = (status: StatusPercobaan, alasan: string): void => {
+    for (const exit of ["dasar", "struktural"] as Kebijakan[]) catatPercobaan(permintaanTs(exit), status, alasan);
+  };
   if (now - pemicuTs > p.ttlDetik * 1000) {
     catatEntry(db, k, lenganNyata, { virtual: true, now, diterima: now, sentuh: pemicuTs, status: "no_fill", alasan: `TTL masuk ${p.ttlDetik} dtk lewat (pemicu ${Math.round((now - pemicuTs) / 1000)} dtk lalu)`, hargaAcuan: harga, masukPada: null, masukHarga: null, posUtama: null, posKembar: null, w, decay, cakupan }, p);
+    catatDua("expired", `TTL masuk ${p.ttlDetik} dtk lewat`);
     ring.noFill++;
     return;
   }
@@ -826,21 +842,45 @@ async function cobaMasuk(db: Database.Database, k: BarisKandidat, lengan: Lengan
   if (k.tesis_status !== "ada") {
     catatEntry(db, k, "U", { virtual: true, now, diterima: now, sentuh: pemicuTs, status: "masuk", alasan: `lengan U (tesis UNKNOWN): ${teks}`, hargaAcuan: harga, masukPada: pemicuTs, masukHarga: harga, posUtama: null, posKembar: null, w, decay, cakupan }, p);
     transisi(db, k, "ENTRY", `lengan U (kontrol tesis UNKNOWN) masuk virtual`, now, { harga, zona: { lo: z.lo, hi: z.hi } }, "snapshot", cakupan, p);
+    catatDua("skipped", "lengan U virtual (kontrol tesis UNKNOWN) — tidak memakai kas rekening");
     ring.masuk++;
     return;
   }
   const terbuka = posisiTs().length;
   if (terbuka >= p.maksPosisiTerbuka) {
     catatEntry(db, k, lengan, { virtual: true, now, diterima: now, sentuh: pemicuTs, status: "no_fill", alasan: `slot paper penuh (${terbuka}/${p.maksPosisiTerbuka} posisi TS terbuka)`, hargaAcuan: harga, masukPada: null, masukHarga: null, posUtama: null, posKembar: null, w, decay, cakupan }, p);
+    catatDua("slot_penuh", `slot paper varian penuh (${terbuka}/${p.maksPosisiTerbuka})`);
     ring.noFill++;
     return;
   }
   if (!w) return;
+  // GERBANG REKENING $40 (kebijakan TS:<lengan>:dasar). Kebijakan exit STRUKTURAL memakai ENTRY yang sama dan
+  // masih direplay offline (`replayDuaCabang`), jadi ia dicatat sebagai percobaan — bukan arus kas kedua.
+  const izin = mintaEntry(permintaanTs("dasar"));
+  catatPercobaan(permintaanTs("struktural"), izin.boleh ? "skipped" : izin.status,
+    izin.boleh ? "entry & ukuran sama dengan TS:<lengan>:dasar; exit struktural direplay offline (belum punya posisi paper sendiri)" : izin.alasan);
+  if (!izin.boleh) {
+    catatEntry(db, k, lengan, { virtual: true, now, diterima: now, sentuh: pemicuTs, status: "no_fill", alasan: `rekening $40 menolak: ${izin.status} — ${izin.alasan}`, hargaAcuan: harga, masukPada: null, masukHarga: null, posUtama: null, posKembar: null, w, decay, cakupan }, p);
+    ring.noFill++;
+    return;
+  }
   const hasil = await bukaLengan(db, k, lengan, w, harga, teks, now, p);
   if (hasil.posUtama === null && hasil.posKembar === null) {
     catatEntry(db, k, lengan, { virtual: false, now, diterima: now, sentuh: pemicuTs, status: "no_fill", alasan: "bukaPosisiUji menolak (harga tidak segar / penjaga harga / pajak / gagal quote)", hargaAcuan: harga, masukPada: null, masukHarga: null, posUtama: null, posKembar: null, w, decay, cakupan }, p);
+    batalkanEntry(izin.id, "no_quote", "bukaPosisiUji menolak (harga tidak segar / penjaga harga / pajak / gagal quote)", now);
     ring.noFill++;
     return;
+  }
+  if (hasil.posUtama !== null) {
+    const tokTs = k.token_id !== null ? getTokenById(k.token_id) : null;
+    const posUtama = getPosition(hasil.posUtama);
+    daftarkanPosisi(izin.id, hasil.posUtama, {
+      hargaFill: posUtama?.avg_entry_price ?? hasil.hargaMasuk ?? harga,
+      investedUsd: posUtama?.invested_usd || (p.modalUsd[0] ?? 8),
+      chain: k.chain, liqUsd: tokTs?.liquidity_usd ?? null, pairAddress: tokTs?.pair_address ?? null, tokenId: k.token_id,
+    }, now);
+  } else {
+    batalkanEntry(izin.id, "skipped", "hanya posisi kembar yang terbuka; kolom modal utama tidak terisi", now);
   }
   catatEntry(db, k, lengan, { virtual: false, now, diterima: now, sentuh: pemicuTs, status: "masuk", alasan: teks, hargaAcuan: harga, masukPada: now, masukHarga: hasil.hargaMasuk, posUtama: hasil.posUtama, posKembar: hasil.posKembar, w, decay, cakupan }, p);
   transisi(db, k, "ENTRY", `lengan ${lengan} masuk: ${teks}`, now, { harga: hasil.hargaMasuk, zona: { lo: z.lo, hi: z.hi }, decay }, "snapshot+arus", cakupan, p);
@@ -1021,6 +1061,9 @@ export async function tsTick(): Promise<RingkasTickTs | null> {
     if (!adaTabel(db, "ts_kandidat")) return ring;
     const p = paramTs();
     const now = Date.now();
+    // Jam nol statistik per sumber (Astra §1): lookback fitur terpanjang TS = jendela bar support/arus.
+    daftarSumber(SUMBER_TS, p.barJam * 3600e3, `ts: bar support & arus ${p.barJam} j`, now);
+    denyutSumber(SUMBER_TS, now);
 
     const e = pantauExitTs(db, now, p);
     ring.keluar = e.keluar + sinkronTutup(db, now, p);

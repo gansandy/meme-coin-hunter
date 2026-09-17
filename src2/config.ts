@@ -1068,6 +1068,33 @@ export const ConfigSchema = z.object({
     holderJatuhPct: 90, dipAtasPct: 15, bufferSlPct: 3, lantaiKerasPct: 50,
     tp1Porsi: 0.5, timeStopMenit: 1440, maksPosisi: 3, kartuThrottleJam: 6,
   }),
+  // REKENING PAPER $40 PER KEBIJAKAN (18 Sep 2026, Astra P2) — pembatas kas & slot yang membuat hasil eksperimen
+  // punya arti bagi modal pemilik. Kunci kebijakan = varian:lengan:exit (mis. KW:BUY:X1, TS:B:struktural, DL:E3).
+  // Tiap kebijakan rekening TERPISAH: kas awal $40, cadangan biaya $2, TANPA top-up, maks `maksSlot` posisi.
+  // Ukuran = min(aturan lengan, `pctSaldo` % kas, kas tersedia); di bawah `minPosisiUsd` → ditolak `modal_habis`.
+  // ⚠ Angka di sini mengubah ARTI seluruh hasil rekening — ubah hanya lewat keputusan tertulis, bukan untuk
+  // mengejar hasil yang lebih bagus.
+  rekeningPaper: z.object({
+    aktif: z.boolean().default(true),
+    saldoAwalUsd: z.number().default(40),
+    cadanganUsd: z.number().default(2),
+    pctSaldo: z.number().default(25),
+    minPosisiUsd: z.number().default(2),
+    maksSlot: z.number().int().default(3),
+    /** Batas slot khusus per kebijakan (kunci = kunci kebijakan); tidak ada → `maksSlot`. */
+    maksSlotKebijakan: z.record(z.string(), z.number()).default({}),
+    /** Ember token-episode: entry berulang pada token yang sama dalam jendela ini = SATU unit independen. */
+    emberJam: z.number().default(6),
+    /** Batch tulis + penilaian tanda (mark) — beban CPU dijaga: hitung di memori, tulis tiap interval ini. */
+    tulisDetik: z.number().int().min(15).default(60),
+    /** Harga posisi terbuka lebih basi dari ini → posisi ditandai `unresolved` (cabang stres menghapusnya). */
+    basiMenit: z.number().default(45),
+    /** Umpan tanpa denyut selama ini → outage dicatat & eligible_from ditunda. */
+    outageMenit: z.number().default(20),
+  }).default({
+    aktif: true, saldoAwalUsd: 40, cadanganUsd: 2, pctSaldo: 25, minPosisiUsd: 2, maksSlot: 3,
+    maksSlotKebijakan: {}, emberJam: 6, tulisDetik: 60, basiMenit: 45, outageMenit: 20,
+  }),
   // DIPLIQ (DL) — sel BEKU dari docs/riset/hasil-dipliq.md §8.2: Solana · DIP ≥ 40 % dari puncak sejak alert KOL
   // (jendela 6 j) · tier likuiditas $150–500k saat sinyal · konfirmasi 2 bacaan tanpa low baru · TTL masuk 120 dtk ·
   // exit E3 (TP +30 jual 50 %, sisa keluar saat volume 5 mnt turun 2 interval < 60 % puncak volume sejak masuk,

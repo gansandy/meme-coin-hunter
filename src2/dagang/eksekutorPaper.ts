@@ -9,9 +9,9 @@ import {
   type PositionRow,
 } from "../db/repos.js";
 import { addCash } from "./portofolio.js";
-import { biayaTetapPerTxUsd, priceImpactPct, sewaAkunTokenUsd } from "./biaya.js";
+import { biayaTetapPerTxUsd, feeTotalPct, priceImpactPct, sewaAkunTokenUsd } from "./biaya.js";
+import { rekeningJual } from "./rekeningPaper.js";
 import { logger } from "../util/logger.js";
-import { getDb } from "../db/database.js";
 
 // Simulasi fill yang PESIMIS-REALISTIS: slippage = dasar + price impact,
 // fee DEX + estimasi gas + fee GMGN, supaya hasil paper tidak lebih manis dari nyata.
@@ -24,17 +24,9 @@ export interface FillResult {
   slippagePct: number;
 }
 
-function totalFeePct(token?: { chain?: string | null; pair_address?: string | null } | null): number {
-  const p = getConfig().paper;
-  // ARC (17 Sep 2026, "test termasuk fee-nya"): fee LP pool dibaca dari radar (arc_pool.fee_ppm, 5–92 % ada), bukan 1 % rata
-  if (token?.chain === "arc" && token.pair_address) {
-    try {
-      const r = getDb().prepare("SELECT fee_ppm FROM arc_pool WHERE id = ?").get(token.pair_address.toLowerCase()) as { fee_ppm: number | null } | undefined;
-      if (r && r.fee_ppm !== null) return r.fee_ppm / 10_000 + p.feeGmgnPct;
-    } catch { /* tabel belum ada */ }
-  }
-  return p.feeDexPct + p.feeGmgnPct;
-}
+// ARC (17 Sep 2026, "test termasuk fee-nya"): fee LP pool dibaca dari radar (arc_pool.fee_ppm, 5–92 % ada),
+// bukan 1 % rata. Implementasinya pindah ke `biaya.feeTotalPct` supaya `rekeningPaper` memakai rumus yang SAMA.
+const totalFeePct = feeTotalPct;
 
 /**
  * Biaya TETAP per transaksi — dominan di posisi kecil. 10 Sep 2026: per chain
@@ -137,6 +129,10 @@ export function executeSell(
 
   updatePositionAfterSell(pos.id, pos.tokens_qty - qty, pos.realized_pnl_usd + pnl);
   addCash(netUsd);
+  // REKENING PAPER $40 (18 Sep 2026): pelepasan kas saat TP PARSIAL harus terjadi pada waktunya sendiri, bukan
+  // saat posisi tutup — kalau tidak, slot & kas rekening tidak pernah bebas dan hasilnya terlalu pesimis.
+  // Rekening menghitung ULANG fill/fee pada UKURAN REKENING (bukan menskalakan hasil $8/$38 paper).
+  rekeningJual(pos.id, marketPrice, Math.min(1, Math.max(0, fraction)), Date.now(), reason);
   insertTrade({
     positionId: pos.id,
     orderId: order?.id ?? null,

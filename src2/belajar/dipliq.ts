@@ -3,6 +3,7 @@ import { getDb, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
 import { getPosition, getTokenById, listOpenPositions, updatePositionSl, type PositionRow, type TokenRow } from "../db/repos.js";
 import { bukaPosisiUji, cancelPendingForPosition, fillTpPaper, finishPosition } from "../dagang/posisi.js";
 import { executeSell } from "../dagang/eksekutor.js";
+import { batalkanEntry, catatPercobaan, daftarSumber, daftarkanPosisi, denyutSumber, mintaEntry, type PermintaanEntry } from "../dagang/rekeningPaper.js";
 import type { TradePlan } from "../dagang/strategi.js";
 import { replaySatuRekening, type HasilPortofolio, type SinyalPortofolio } from "../alat/lib-portofolio.js";
 import type { Trade } from "../alat/lib-bt.js";
@@ -55,6 +56,10 @@ import { logger } from "../util/logger.js";
 
 export const KODE_DL = "DL";
 export const kodeDl = (modal: number): string => `${KODE_DL}${Math.round(modal)}`;
+/** Sumber sinyal DL untuk `eligible_from` (rekening paper $40): alert KOL + jalur snapshot harga Solana. */
+export const SUMBER_DL = "dipliq:kol_alert+snapshot";
+/** Kunci kebijakan DL. Exit E3 adalah SATU-SATUNYA kebijakan exit sel beku, jadi tanpa bagian lengan. */
+export const KEBIJAKAN_DL = "E3";
 const MINT_SOL = "So11111111111111111111111111111111111111112";
 const MINT_USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const JUP = "https://lite-api.jup.ag/swap/v1/quote";
@@ -352,6 +357,9 @@ export async function dipliqTick(): Promise<RingkasTickDl | null> {
     const db = getDb();
     const p = paramDl();
     const kini = Date.now();
+    // Jam nol statistik per sumber (Astra §1): lookback fitur terpanjang DL = jendela pantau 6 jam sejak alert.
+    daftarSumber(SUMBER_DL, p.jendelaMs, `dipliq: jendela pantau ${cfg.jendelaJam} j sejak alert KOL`, kini);
+    denyutSumber(SUMBER_DL, kini);
     const e = pantauExitDl(kini, p);
     ring.tp1 = e.tp1; ring.keluar = e.keluar;
     await quoteKeluarTertunda();
@@ -398,11 +406,27 @@ export async function dipliqTick(): Promise<RingkasTickDl | null> {
         pemicu.dipPct, pemicu.liq, tier, Number.isFinite(umurMenit) ? umurMenit : null, status, alasan);
       if (info.changes === 0) continue;                                  // alert ini sudah pernah dicatat
       const sinyalId = Number(info.lastInsertRowid);
-      if (status === "ditolak") { ring.ditolak++; continue; }
+      if (status === "ditolak") {
+        ring.ditolak++;
+        catatPercobaan({
+          varian: KODE_DL, exit: KEBIJAKAN_DL, sumber: SUMBER_DL, chain: "solana", ca: tok.address,
+          symbol: tok.symbol, aturanUsd: cfg.modalUsd[0] ?? 38, pada: kini, peluangRef: `dipliq_sinyal:${sinyalId}`,
+        }, "rejected", alasan ?? "ditolak saringan sel beku");
+        continue;
+      }
 
       // ── posisi paper kembar: satu per kolom modal ($38 utama, $8 pembanding) ──
       const token = getTokenById(tok.id);
       const posId: Record<number, number | null> = {};
+      // REKENING PAPER $40, kebijakan `DL:E3` (18 Sep 2026). Ukuran ATURAN = kolom modal utama (modalUsd[0]);
+      // rekening tetap memotongnya ke min(aturan, 25 % kas, kas tersedia) — itulah artinya bagi modal pemilik.
+      const permintaanDl: PermintaanEntry = {
+        varian: KODE_DL, exit: KEBIJAKAN_DL, sumber: SUMBER_DL, chain: "solana", ca: tok.address,
+        symbol: tok.symbol, aturanUsd: cfg.modalUsd[0] ?? 38, pada: kini, peluangRef: `dipliq_sinyal:${sinyalId}`,
+        quote: { harga: pemicu.harga, pada: pemicu.konfirmasiTs, latensiMs: kini - pemicu.konfirmasiTs },
+      };
+      if (!token) catatPercobaan(permintaanDl, "error", "token tidak ada di tabel tokens");
+      const izin = token ? mintaEntry(permintaanDl) : null;
       if (token) {
         const terbukaPer = new Map<string, number>();
         for (const q of posisiDl()) { const k = kvGet(`varian_posisi_${q.id}`) ?? ""; terbukaPer.set(k, (terbukaPer.get(k) ?? 0) + 1); }
@@ -413,6 +437,14 @@ export async function dipliqTick(): Promise<RingkasTickDl | null> {
           const pos = await bukaPosisiUji(token, rencanaDl(token, modal, kini, pemicu, tier, p), kode);
           posId[modal] = pos?.id ?? null;
           if (!pos) continue;
+          // Hanya kolom modal UTAMA yang dipakai rekening $40 (satu kebijakan = satu rekening); kolom pembanding
+          // tetap posisi paper diagnostik dan sengaja tidak menyentuh kas rekening.
+          if (izin?.boleh && modal === (cfg.modalUsd[0] ?? 38)) {
+            daftarkanPosisi(izin.id, pos.id, {
+              hargaFill: pos.avg_entry_price ?? token.price_usd ?? pemicu.harga, investedUsd: pos.invested_usd || modal,
+              chain: token.chain, liqUsd: token.liquidity_usd ?? pemicu.liq, pairAddress: token.pair_address, tokenId: tok.id,
+            }, kini);
+          }
           kvSetJson(`uji_posisi_${pos.id}`, { kode, timeStopMenit: p.timeStopMenit, minNaikPct: 1e9, trailingSetelahTp: 0, lantaiProfitPct: 0 });
           const hargaMasuk = (pos.avg_entry_price ?? 0) > 0 ? pos.avg_entry_price! : (token.price_usd ?? pemicu.harga);
           kvSetJson(`dipliq_masuk_${pos.id}`, { harga: hargaMasuk, ts: kini, tokenId: tok.id, modal, sinyalId, address: tok.address } satisfies MasukDl);
@@ -425,6 +457,10 @@ export async function dipliqTick(): Promise<RingkasTickDl | null> {
         status = "tanpa_quote"; alasan = token ? "bukaPosisiUji menolak (harga tidak segar / penjaga harga / pajak)" : "token tidak ada di tabel tokens";
         ring.tanpaQuote++;
       } else ring.masuk++;
+      // Rekening: izin yang tidak jadi terpakai harus MENGEMBALIKAN kas, kalau tidak slot & modal ikut tersandera.
+      if (izin?.boleh && posId[cfg.modalUsd[0] ?? 38] == null) {
+        batalkanEntry(izin.id, "no_quote", alasan ?? "posisi kolom modal utama tidak terbuka", kini);
+      }
 
       // ── quote roundtrip NYATA pada UKURAN AKTUAL, saat keputusan masuk ──
       const rt: Record<number, number | null> = {};

@@ -23,6 +23,7 @@ import {
 import type { TradePlan, PlanTp } from "./strategi.js";
 import { executeBuy, executeSell } from "./eksekutor.js";
 import { onPositionClosed, currentStakeUsd } from "./sizing.js";
+import { rekeningTutup } from "./rekeningPaper.js";
 import { creditEarlyHoldersForToken } from "../belajar/walletrep.js";
 import { lockToVault } from "./portofolio.js";
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
@@ -1202,6 +1203,9 @@ export function finishPosition(positionId: number, status: "CLOSED" | "RUG", rea
   const pos = getPosition(positionId);
   if (!pos) return;
   closePosition(positionId, status, reason);
+  // REKENING PAPER $40 (18 Sep 2026): kunci realized & bebaskan slot kebijakan. No-op untuk posisi yang tidak
+  // terdaftar pada satu kebijakan pun (lookup Map, tanpa query).
+  try { rekeningTutup(positionId, reason); } catch (err) { logger.warn({ err: String(err) }, "rekeningTutup gagal"); }
   // Rekam jejak wallet: early holder token yang me-rug kita diberi catatan buruk
   if (status === "RUG") void creditEarlyHoldersForToken(pos.token_id, "rug");
   const done = getPosition(positionId)!;

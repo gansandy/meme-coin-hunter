@@ -215,6 +215,10 @@ async function main(): Promise<void> {
     // (dasar & struktural) pada entry yang SAMA. Paper $8 (+ kembar $38), TANPA averaging.
     // TS TIDAK ada di pt.varianGerbang → tidak pernah naik live otomatis.
     registerJob("ts", () => getConfig().ts.intervalDetik * 1000, jobAman("./belajar/ts.js", "tsTick", () => getConfig().ts.aktif));
+    // REKENING PAPER $40 PER KEBIJAKAN (18 Sep 2026, Astra P2): nilai tanda posisi terbuka, perbarui kurva
+    // ekuitas/drawdown, lalu TULIS BATCH satu transaksi. Semua saldo & slot dihitung di memori saat keputusan;
+    // job ini hanya menyimpan — tanpa jaringan, beberapa query per menit (jauh di bawah 1 % CPU batch pagi).
+    registerJob("rekening-paper", () => getConfig().rekeningPaper.tulisDetik * 1000, jobAman("./dagang/rekeningPaper.js", "rekeningPaperTick", () => getConfig().rekeningPaper.aktif));
     registerJob("edge-trader", () => getConfig().pt.intervalJam * 3_600_000, jobAman("./belajar/edgeTrader.js", "edgeTraderTick", () => getConfig().pt.aktif), { runImmediately: true });
     registerJob("pt-siap", () => 30 * 60_000, jobAman("./belajar/edgeTrader.js", "ptSiapTick", () => getConfig().pt.aktif && getConfig().pt.siapLive.aktif));
     registerJob("arc-radar", () => getConfig().arcRadar.intervalDetik * 1000, jobAman("./belajar/arcRadar.js", "arcRadarTick", () => getConfig().arcRadar.aktif), { runImmediately: true });

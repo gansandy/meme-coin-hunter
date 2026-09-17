@@ -35,6 +35,7 @@ import { getDb, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
 import { getTokenByAddress, listOpenPositions, upsertToken, type TokenRow } from "../db/repos.js";
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
 import { bukaPosisiUji } from "../dagang/posisi.js";
+import { batalkanEntry, catatPercobaan, daftarSumber, daftarkanPosisi, denyutSumber, mintaEntry } from "../dagang/rekeningPaper.js";
 import type { TradePlan } from "../dagang/strategi.js";
 import { deteksiSupport, zonaAktif, PELENGKAP, type BarHarga, type TxTapeSup } from "../keputusan/support.js";
 import { notify, notifySinyal } from "../events.js";
@@ -50,6 +51,33 @@ const HURUF: Record<Lengan, string> = { "BUY": "B", "ROT-node": "N", "ROT-edge":
 /** Kode varian paper per lengan × exit. X1 tanpa akhiran, X2 berakhiran "2". */
 export const kodeVarian = (lengan: Lengan, exit: "X1" | "X2"): string => `KW${HURUF[lengan]}${exit === "X2" ? "2" : ""}`;
 export const KODE_KW = [...LENGAN.flatMap((l) => [kodeVarian(l, "X1"), kodeVarian(l, "X2")]), kodeVarian("BUY+SUP", "X1")];
+
+/** Sumber sinyal KW untuk `eligible_from` (rekening paper $40): seluruh tape swap V4 chain Robinhood. */
+export const SUMBER_KW = "kawanan:rh_swap";
+/** Exit yang DIHARAPKAN per lengan — dasar ledger percobaan (peluang × lengan × exit). */
+const exitDiharapkan = (lengan: Lengan): Array<"X1" | "X2"> =>
+  lengan === "BUY+SUP" || !getConfig().kawanan.x2.aktif ? ["X1"] : ["X1", "X2"];
+
+/**
+ * Lookback fitur TERPANJANG KW: jendela kerumunan, jendela rotasi, jendela momentum, dan bar support BUY+SUP.
+ * `eligible_from` = awal pengamatan + angka ini (Astra §1: jam nol statistik bukan waktu proses start).
+ */
+export function lookbackKw(): number {
+  const c = getConfig().kawanan;
+  return Math.max(c.jendelaMenit, c.rotasiMenit, c.momentumMenit, c.sup.barJam * 60) * 60_000;
+}
+
+/** Satu baris percobaan per (peluang, lengan, exit) yang TIDAK lolos saringan — penyebut tidak boleh hilang. */
+function catatTolakKw(b: BarisPeluang, idPeluang: number, tok: TokenRow | undefined): void {
+  for (const x of exitDiharapkan(b.lengan)) {
+    catatPercobaan({
+      varian: "KW", lengan: b.lengan, exit: x, sumber: SUMBER_KW, chain: CHAIN, ca: b.token,
+      symbol: tok?.symbol ?? null, aturanUsd: getConfig().kawanan.ukuranUsd, pada: b.pada,
+      peluangRef: `kawanan_peluang:${idPeluang}`,
+      quote: { harga: b.harga, pada: tok?.last_updated_at ?? null, latensiMs: b.latensiMs },
+    }, "rejected", b.alasan ?? "tidak lolos saringan");
+  }
+}
 
 /** Alamat INFRASTRUKTUR, bukan token/trader (pelajaran retro-kawanan: PoolManager muncul di semua token). */
 const INFRA = new Set([
@@ -274,6 +302,10 @@ export async function kawananTick(): Promise<void> {
   const jendelaMs = cfg.jendelaMenit * 60_000;
   const rotasiMs = cfg.rotasiMenit * 60_000;
 
+  // Jam nol statistik (Astra §1): sinyal sebelum lookback fitur TERPANJANG lengkap = `eksplorasi`, bukan bagian
+  // evaluasi utama. Outage umpan menunda `eligible_from`; tidak pernah di-reset diam-diam.
+  daftarSumber(SUMBER_KW, lookbackKw(), `kawanan: jendela ${cfg.jendelaMenit} mnt, rotasi ${cfg.rotasiMenit} mnt, bar support ${cfg.sup.barJam} j`, kini);
+
   // Kolektor sehat? Data basi → JANGAN menilai apa pun (kawanan turun ≠ kolektor tertinggal).
   const feed = db.prepare("SELECT MAX(pada) p, MAX(diterima) d FROM rh_swap").get() as { p: number | null; d: number | null };
   if (!feed.p || kini - feed.p > cfg.feedBasiDetik * 1000) {
@@ -281,8 +313,9 @@ export async function kawananTick(): Promise<void> {
       kvSet("kawanan_peringatan_feed", String(kini));
       logger.warn(`kawanan: feed rh_swap basi (${feed.p ? Math.round((kini - feed.p) / 1000) : "?"} dtk) — tick dilewati`);
     }
-    return;
+    return;   // denyut sengaja TIDAK diperbarui: jeda ini yang nanti tercatat sebagai outage
   }
+  denyutSumber(SUMBER_KW, kini);
 
   const handles = petaHandleFomo(db);
   const semua = bacaPerdagangan(kini - jendelaMs - rotasiMs, kini, db, handles);
@@ -362,10 +395,16 @@ export async function kawananTick(): Promise<void> {
       };
       const idPeluang = simpanPeluang(baris, db);
       if (lengan === "BUY") { idBuy = idPeluang; buyLolos = baris.lolos; }
-      if (!baris.lolos) continue;
+      // Ledger percobaan (Astra): satu baris per peluang × lengan × exit yang DIHARAPKAN, di-dedup per
+      // TOKEN-EPISODE supaya evaluasi tick berulang tidak dihitung sebagai token baru.
+      if (!baris.lolos) { catatTolakKw(baris, idPeluang, tok); continue; }
 
       kvSet(jedaKunci, String(kini));
-      if (nKartu >= cfg.maksKartuPerJam) { logger.info(`kawanan: kartu dibatasi (${nKartu}/jam) — peluang ${idPeluang} tetap tercatat`); continue; }
+      if (nKartu >= cfg.maksKartuPerJam) {
+        logger.info(`kawanan: kartu dibatasi (${nKartu}/jam) — peluang ${idPeluang} tetap tercatat`);
+        catatTolakKw({ ...baris, alasan: `kartu dibatasi ${cfg.maksKartuPerJam}/jam` }, idPeluang, tok);
+        continue;
+      }
       try {
         await bukaDanKartu(baris, idPeluang, bukaPer, db);
         nKartu++;
@@ -490,7 +529,12 @@ async function prosesTungguSupport(
 
     // TTL habis tanpa zona valid → DENOMINATOR, ditulis ke ledger. Jangan pernah dibuang diam-diam.
     if (kini > t.kadaluarsa) {
-      simpanPeluang(dasar(false, `tanpa_support: TTL ${cfg.sup.ttlMenit} mnt habis, tidak ada zona valid (≥2 komponen) yang tersentuh`), db);
+      const b = dasar(false, `tanpa_support: TTL ${cfg.sup.ttlMenit} mnt habis, tidak ada zona valid (≥2 komponen) yang tersentuh`);
+      const idP = simpanPeluang(b, db);
+      catatPercobaan({
+        varian: "KW", lengan: "BUY+SUP", exit: "X1", sumber: SUMBER_KW, chain: CHAIN, ca: t.token,
+        symbol: tok?.symbol ?? null, aturanUsd: cfg.ukuranUsd, pada: kini, peluangRef: `kawanan_peluang:${idP}`,
+      }, "expired", b.alasan ?? "TTL habis tanpa zona support valid");
       db.prepare("DELETE FROM kv WHERE key = ?").run(r.key);
       continue;
     }
@@ -547,6 +591,12 @@ async function bukaDanKartu(b: BarisPeluang, idPeluang: number, bukaPer: Map<str
   if (!tok || !tok.price_usd || tok.price_usd <= 0) {
     const t = `${kepala}\n${badan}\n⚪ Paper DILEWATI: harga token tidak tersedia.${ekor}`;
     db.prepare("UPDATE kawanan_peluang SET alasan = ? WHERE id = ?").run("lolos filter, tetapi harga token tidak tersedia", idPeluang);
+    for (const x of exitDiharapkan(b.lengan)) {
+      catatPercobaan({
+        varian: "KW", lengan: b.lengan, exit: x, sumber: SUMBER_KW, chain: CHAIN, ca: b.token,
+        symbol: tok?.symbol ?? null, aturanUsd: cfg.ukuranUsd, pada: b.pada, peluangRef: `kawanan_peluang:${idPeluang}`,
+      }, "no_quote", "harga token tidak tersedia saat keputusan");
+    }
     logger.info(t); notify(t); notifySinyal(t); return;
   }
 
@@ -560,7 +610,18 @@ async function bukaDanKartu(b: BarisPeluang, idPeluang: number, bukaPer: Map<str
   const dibuka: string[] = [];
   for (const x of exits) {
     const kode = kodeVarian(b.lengan, x.exit);
-    if ((bukaPer.get(kode) ?? 0) >= cfg.maksPosisi) { dibuka.push(`${kode} penuh (${cfg.maksPosisi})`); continue; }
+    // GERBANG REKENING $40 (kebijakan KW:<lengan>:<exit>): kas, slot, dan dedup token-episode. Ditolak pun
+    // tetap tercatat sebagai percobaan — "0 no-fill" tidak boleh lahir dari peluang yang tidak pernah dicoba.
+    const izin = mintaEntry({
+      varian: "KW", lengan: b.lengan, exit: x.exit, sumber: SUMBER_KW, chain: CHAIN, ca: b.token,
+      symbol: tok.symbol, aturanUsd: cfg.ukuranUsd, pada: Date.now(), peluangRef: `kawanan_peluang:${idPeluang}`,
+      quote: { harga: tok.price_usd, pada: tok.last_updated_at, latensiMs: b.latensiMs },
+    });
+    if (!izin.boleh) { dibuka.push(`${kode} ${izin.status}`); continue; }
+    if ((bukaPer.get(kode) ?? 0) >= cfg.maksPosisi) {
+      batalkanEntry(izin.id, "skipped", `maksPosisi varian ${cfg.maksPosisi} tercapai`);
+      dibuka.push(`${kode} penuh (${cfg.maksPosisi})`); continue;
+    }
     const plan: TradePlan = {
       capitalUsd: cfg.ukuranUsd,
       rungs: [{ label: `UJI_${kode}`, tipe: "market", targetPrice: null, usdAmount: cfg.ukuranUsd, diskonPct: 0 }],
@@ -572,8 +633,15 @@ async function bukaDanKartu(b: BarisPeluang, idPeluang: number, bukaPer: Map<str
     };
     // X2 memakai harga masuk KEMBAR dengan X1: dua kebijakan exit WAJIB dibandingkan pada entry identik.
     const pos = await bukaPosisiUji(tok, plan, kode, undefined, undefined, hargaKembar);
-    if (!pos) { dibuka.push(`${kode} tidak terbuka`); continue; }
+    if (!pos) {
+      batalkanEntry(izin.id, "no_quote", "bukaPosisiUji menolak (harga tidak segar / penjaga harga / pajak)");
+      dibuka.push(`${kode} tidak terbuka`); continue;
+    }
     if (hargaKembar === undefined) hargaKembar = pos.avg_entry_price ?? tok.price_usd;
+    daftarkanPosisi(izin.id, pos.id, {
+      hargaFill: pos.avg_entry_price ?? tok.price_usd, investedUsd: pos.invested_usd || cfg.ukuranUsd,
+      chain: tok.chain, liqUsd: tok.liquidity_usd ?? null, pairAddress: tok.pair_address, tokenId: tok.id,
+    });
     bukaPer.set(kode, (bukaPer.get(kode) ?? 0) + 1);
     kvSet(`varian_posisi_${pos.id}`, kode);
     kvSetJson(`uji_posisi_${pos.id}`, { kode, timeStopMenit: x.ts, minNaikPct: 0, trailingSetelahTp: x.trailing ? 1 : 0, lantaiProfitPct: 0 });
@@ -614,6 +682,26 @@ export function ringkasKawanan(jam = 24, db = getDb()): string {
     `SELECT alasan, count(*) n FROM kawanan_peluang WHERE pada >= ? AND lolos = 0 GROUP BY alasan ORDER BY n DESC LIMIT 5`,
   ).all(sejak) as Array<{ alasan: string; n: number }>;
   if (tolak.length) baris.push(`Alasan gagal tersering: ${tolak.map((t) => `${t.alasan.slice(0, 40)} ×${t.n}`).join(" · ")}`);
+  // DEDUP PELUANG (Astra §"Yang terlewat" + §2): baris `kawanan_peluang` adalah evaluasi TICK berulang.
+  // Unit yang benar adalah TOKEN-EPISODE; di bawah ini token eligible/hari dan penyebab tersaring per episode.
+  try {
+    const ep = db.prepare(
+      `SELECT COUNT(DISTINCT token_episode_id) ep,
+              COUNT(DISTINCT CASE WHEN eligible = 1 THEN token_episode_id END) el,
+              COUNT(DISTINCT CASE WHEN status = 'filled' THEN token_episode_id END) isi,
+              COALESCE(SUM(n_ulang), 0) ulang
+         FROM peluang_percobaan WHERE varian = 'KW' AND pada >= ?`,
+    ).get(sejak) as { ep: number; el: number; isi: number; ulang: number };
+    if (ep.ep) {
+      baris.push(`Token-episode ${jam} j: ${ep.ep} unik (eligible ${ep.el}, terisi ${ep.isi}) dari ${ep.ep + ep.ulang} evaluasi tick — ` +
+        `${(ep.el / Math.max(1, jam / 24)).toFixed(1)} token eligible/hari`);
+      const sebab = db.prepare(
+        `SELECT status, COUNT(DISTINCT token_episode_id) n FROM peluang_percobaan
+          WHERE varian = 'KW' AND pada >= ? AND status != 'filled' GROUP BY status ORDER BY n DESC`,
+      ).all(sejak) as Array<{ status: string; n: number }>;
+      if (sebab.length) baris.push(`  tersaring per token-episode: ${sebab.map((s) => `${s.status} ${s.n}`).join(" · ")}`);
+    }
+  } catch { /* migrasi 078 belum jalan */ }
   // efek tiap filter SENDIRI-SENDIRI (bukan gabungan) — Astra §A: jangan sampai gabungan filter = nol trade.
   const f = db.prepare(
     `SELECT count(*) n, sum(f_rank1) r1, sum(f_umur) u, sum(f_antipump) ap, sum(f_konfirmasi) k
@@ -634,7 +722,10 @@ export function ringkasKawanan(jam = 24, db = getDb()): string {
   } catch { /* migrasi 069 belum jalan */ }
   const tkUnik = db.prepare(`SELECT count(DISTINCT token) n FROM kawanan_peluang WHERE pos_id IS NOT NULL`).get() as { n: number };
   const mulai = kvGet("kawanan_mulai");
-  baris.push(`Token unik TERISI sejak mulai: ${tkUnik.n}/30 (batas operasional hari 7)${mulai ? ` · mulai ${wib(Number(mulai))}` : ""}`);
+  // ATURAN BERHENTI BEKU (RANCANGAN-KAWANAN7 §7): ≥ 30 token unik DAN pembanding BUY polos. Astra 17 Sep:
+  // "laporanmu menyebut 20 token, kontrol acak … Kembalikan laporan pada versi beku." Jangan geser ke 20.
+  baris.push(`Token unik TERISI sejak mulai: ${tkUnik.n}/30${mulai ? ` · mulai ${wib(Number(mulai))}` : ""}`);
+  baris.push(`Aturan berhenti BEKU §7: ≥ 30 token unik DAN pembanding BUY polos (lengan BUY/X1) — kurang dari itu = BELUM TERUKUR, bukan "mekanisme kalah".`);
   const unk = rows.map((r) => r.unk).filter((x): x is number => x !== null);
   if (unk.length) baris.push(`unknown rata-rata ${(unk.reduce((a, b) => a + b, 0) / unk.length).toFixed(1)} % · latensi kolektor p50 ${Math.round(rows[0]?.l50 ?? 0)} ms / p95 ${Math.round(rows[0]?.l95 ?? 0)} ms · jeda pemicu→keputusan ${Math.round((rows[0]?.lat ?? 0) / 1000)} dtk`);
   return baris.join("\n");

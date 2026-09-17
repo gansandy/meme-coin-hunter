@@ -13,6 +13,8 @@ import { ringkasKawanan } from "./kawanan.js";
 import { statVarianDuaBiaya } from "./rekonPaper.js";
 import { kalibrasiSkorRug } from "./skorRugToken.js";
 import { ringkasCepat } from "../cepat/pantauWalletCepat.js";
+import { barisPmTs } from "./ts.js";
+import { barisPmRekening } from "../dagang/rekeningPaper.js";
 
 const usd = (v: number) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(2)}`;
 
@@ -150,6 +152,18 @@ export function ringkasLaporanPm(jam = 24): string {
     baris.push(ringkasKawanan(jam, db));
   } catch (err) { logger.debug({ err: String(err) }, "laporan PM: ringkasan KAWANAN7 gagal"); }
 
+  // 3f. VARIAN TS — tesis → support → absorpsi. Aturan berhenti BEKU: 30 token unik & 20 episode selesai.
+  try {
+    for (const b of barisPmTs()) baris.push(b);
+  } catch (err) { logger.debug({ err: String(err) }, "laporan PM: ringkasan TS gagal"); }
+
+  // 3g. REKENING PAPER $40 PER KEBIJAKAN (18 Sep 2026, Astra P2) — pembatas kas & slot yang membuat angka di
+  //     atas punya arti bagi modal pemilik: saldo, realized/unrealized, fee, MDD, slot, entry yang DITOLAK
+  //     karena modal/slot, eligible_from, dan jumlah TOKEN-EPISODE unik (bukan jumlah tick).
+  try {
+    for (const b of barisPmRekening()) baris.push(b);
+  } catch (err) { logger.debug({ err: String(err) }, "laporan PM: ringkasan rekening paper gagal"); }
+
   // 4. Skor rug & daftar trader
   const kal = kalibrasiSkorRug(7, db);
   baris.push(`\n🧯 Skor rug 7 hari (rug 24 jam): ${kal.map((k) => `${k.rentang} ${k.n ? `${Math.round((k.tingkat ?? 0) * 100)}%/${k.n}` : "-"}`).join(" · ")}`);
@@ -158,7 +172,24 @@ export function ringkasLaporanPm(jam = 24): string {
     const mode = g.gerbangV2.modeDaftarChain[chain] ?? "hijau";
     baris.push(`👥 ${chain}: mode ${mode} · hijau ${ef.handles.size} · merah ${ef.merah.size}${ef.merah.size ? ` (${[...ef.merah].slice(0, 8).join(", ")})` : ""}`);
   }
-  return baris.join("\n").slice(0, 3900);
+  return baris.join("\n");
+}
+
+/**
+ * Laporan dipotong menjadi beberapa pesan ≤ 3900 karakter (batas Telegram). 18 Sep 2026: sesudah blok rekening
+ * paper $40 ditambahkan, satu pesan tidak lagi cukup — dan memotong diam-diam berarti angka yang justru diminta
+ * Astra (saldo, tolak modal/slot, eligible_from) hilang dari laporan.
+ */
+export function bagianLaporanPm(jam = 24, maks = 3900): string[] {
+  const out: string[] = [];
+  let buf = "";
+  for (const b of ringkasLaporanPm(jam).split("\n")) {
+    const potong = b.length > maks ? b.slice(0, maks) : b;
+    if (buf.length + potong.length + 1 > maks) { if (buf) out.push(buf); buf = potong; continue; }
+    buf = buf ? `${buf}\n${potong}` : potong;
+  }
+  if (buf) out.push(buf);
+  return out.length ? out : ["(laporan kosong)"];
 }
 
 export async function laporanPmTick(): Promise<void> {
@@ -167,5 +198,5 @@ export async function laporanPmTick(): Promise<void> {
   const hari = jakartaDateKey();
   if (jakartaHour() !== c.jam || kvGet("laporan_pm_terakhir") === hari) return;
   kvSet("laporan_pm_terakhir", hari);
-  try { notify(ringkasLaporanPm(24)); } catch (err) { logger.warn({ err: String(err) }, "laporan PM gagal"); }
+  try { for (const b of bagianLaporanPm(24)) notify(b); } catch (err) { logger.warn({ err: String(err) }, "laporan PM gagal"); }
 }
