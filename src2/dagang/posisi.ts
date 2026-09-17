@@ -62,6 +62,89 @@ export function activateProposal(proposal: ProposalRow): PositionRow | null {
   return bukaPosisi(proposal, plan, token, null);
 }
 
+// ============================================================================
+// FIDELITAS PAPER (17 Sep 2026, docs/riset/rekon-paper.md). Rekonsiliasi 1.934 posisi tertutup:
+// paper +$6.977 vs konservatif −$3.709 — selisih $10.686. Tiga penyumbang terbesar ditutup di sini:
+//   (a) +$4.406 (41 %) harga masuk BASI → hargaSegarUntukMasuk() dipanggil sebelum membuka; harga masuk
+//       = max(harga segar, harga DB). Slippage TIDAK ditambahkan di sini — eksekutor paper (executeBuy)
+//       sudah mengalikan (1 + slippageDasarPct + price impact), jadi tidak digandakan.
+//   (b) +$1.953 (18 %) TP terisi di level → fillTpPaper(): hanya bila ada bacaan yang BENAR-BENAR ≥ level,
+//       dan isi tidak pernah lebih baik dari level (dulu max(level × 0,98, tik) bisa mengisi di puncak tik,
+//       atau mengisi walau harga sudah jatuh di bawah level).
+//   (c) +$762 (7 %) SL/trailing → fillSlPaper(): min(level, bacaan TERBURUK sejak pengisian terakhir),
+//       sehingga penembusan dalam di antara dua tik terbaca seperti pada riset.
+// Semua ini hanya mengubah ANGKA PAPER: cermin live (eksekutorLive.cerminJualPaper) menjual di pasar dan
+// tidak memakai harga fill paper; pemicu (naikKonfirmasi/turunKonfirmasi/last look) tidak diperlonggar
+// maupun diperketat, jadi waktu eksekusi live tidak berubah.
+// ============================================================================
+
+/** Sumber harga segar untuk harga masuk paper. GMGN sengaja TIDAK dipakai di sini (jatah kuota). */
+export interface DepsHargaSegar {
+  pool: (chain: string, pair: string, token: string) => Promise<number | null>;
+  dex: (chain: Chain, addrs: string[], ttlMs: number) => Promise<Array<{ priceUsd?: number }>>;
+}
+export interface HargaSegar { harga: number | null; sumber: string; jedaMs: number }
+
+/**
+ * Harga SEGAR sesaat sebelum membuka posisi paper (pola last look): pool on-chain untuk EVM & Arc,
+ * DexScreener TANPA cache untuk Solana (dan EVM yang poolnya tidak terbaca). Anggaran waktu total
+ * `batasMs` (bawaan 4 dtk); habis / tidak ada sumber → { harga: null } dan pemanggil membuka dengan
+ * harga DB sambil menandai `tanpaSegar`. Bacaan yang menyimpang > 3× dari harga DB dibuang (pool tipis /
+ * pair salah) — penjaga yang sama dengan pantau cepat.
+ */
+export async function hargaSegarUntukMasuk(
+  token: { chain: string; address: string; pair_address: string | null; price_usd: number | null },
+  deps?: Partial<DepsHargaSegar>,
+  batasMs = 4000,
+): Promise<HargaSegar> {
+  const t0 = Date.now();
+  const sisaMs = () => batasMs - (Date.now() - t0);
+  const batas = async <T>(p: Promise<T>): Promise<T | null> => {
+    const ms = sisaMs();
+    if (ms <= 250) return null;
+    return Promise.race([
+      p.catch(() => null),
+      new Promise<null>((r) => {
+        const t = setTimeout(() => r(null), ms);
+        (t as unknown as { unref?: () => void }).unref?.();
+      }),
+    ]);
+  };
+  const db = token.price_usd ?? 0;
+  const waras = (h: number | null | undefined): number | null =>
+    typeof h === "number" && Number.isFinite(h) && h > 0 && (db <= 0 || (h / db <= 3 && db / h <= 3)) ? h : null;
+  const pool = deps?.pool ?? hargaPoolOnChain;
+  const dex = deps?.dex ?? fetchPairsForTokens;
+  if (/^0x/i.test(token.address) && token.pair_address) {
+    const h = waras(await batas(pool(token.chain, token.pair_address, token.address)));
+    if (h !== null) return { harga: h, sumber: "pool on-chain", jedaMs: Date.now() - t0 };
+  }
+  const pairs = await batas(dex(token.chain as Chain, [token.address], 0));
+  const h = waras(pairs?.[0]?.priceUsd);
+  if (h !== null) return { harga: h, sumber: "dexscreener segar", jedaMs: Date.now() - t0 };
+  return { harga: null, sumber: "tanpa-segar", jedaMs: Date.now() - t0 };
+}
+
+/** Harga masuk paper = yang LEBIH MAHAL antara bacaan segar dan harga DB (paper tak boleh beli di harga basi yang murah). */
+export function hargaMasukPaper(hargaDb: number, segar: number | null): number {
+  return segar !== null && segar > hargaDb ? segar : hargaDb;
+}
+
+/**
+ * Fill TP paper. `pantauTertinggi` = bacaan tertinggi yang mengonfirmasi (tik/close candle), `pantauKini` =
+ * bacaan terburuk saat eksekusi. null = tidak ada bacaan yang benar-benar ≥ level → JANGAN isi (menebak).
+ * Hasil tidak pernah lebih baik dari level; slippage jual ditambahkan eksekutor paper.
+ */
+export function fillTpPaper(level: number, pantauTertinggi: number, pantauKini: number): number | null {
+  if (!(level > 0) || !(pantauTertinggi >= level)) return null;
+  return pantauKini > 0 ? Math.min(level, pantauKini) : level;
+}
+
+/** Fill SL/trailing paper: level, atau bacaan TERBURUK sejak pengisian terakhir bila menembus lebih dalam. */
+export function fillSlPaper(level: number, pantauTerburuk: number): number {
+  return pantauTerburuk > 0 ? Math.min(level, pantauTerburuk) : level;
+}
+
 // Uji varian langsung (dagang/ujiVarian.ts dkk): posisi paper tanpa proposal, bertanda kode.
 // HARGA WAJIB SEGAR: bug 4 Sep 03:15 — 15 posisi uji (terutama F) terisi pada harga baris
 // token yang basi berjam-jam (BAWSAQ masuk 400× di bawah harga nyata, BEAVER 27×) → PnL
@@ -74,7 +157,11 @@ export async function bukaPosisiUji(token: NonNullable<ReturnType<typeof getToke
   if (hargaTetap !== undefined && hargaTetap > 0) {
     const rencana: TradePlan = { ...plan, hargaSaatRencana: hargaTetap };
     const posBaru = bukaPosisi(null, rencana, { ...token, price_usd: hargaTetap }, kode);
-    if (posBaru) kvSetJson(`harga_sinyal_${posBaru.id}`, { sinyal: hargaTetap, dex: token.price_usd ?? hargaTetap, trader: hargaTrader ?? null, masuk: hargaTetap, sumber: "kembar" });
+    if (posBaru) {
+      kvSetJson(`harga_sinyal_${posBaru.id}`, { sinyal: hargaTetap, dex: token.price_usd ?? hargaTetap, trader: hargaTrader ?? null, masuk: hargaTetap, sumber: "kembar" });
+      // Jejak fidelitas: harga sudah disegarkan posisi induk (F4/Arc) detik sebelumnya — bukan `tanpaSegar`.
+      kvSetJson(`paper_masuk_${posBaru.id}`, { hargaDb: token.price_usd ?? hargaTetap, hargaSegar: hargaTetap, sumber: "kembar", jedaMs: 0, tanpaSegar: false, masuk: hargaTetap });
+    }
     return posBaru;
   }
   let segar = token;
@@ -164,9 +251,25 @@ export async function bukaPosisiUji(token: NonNullable<ReturnType<typeof getToke
     notify(`⚪ ${kode} lewat $${token.symbol ?? "?"}: harga DexScreener ${segar.price_usd.toPrecision(3)} bertentangan dengan ${llMasuk.nama} ${llMasuk.nyata?.toPrecision(3)} — posisi tidak dibuka.`);
     return null;
   }
+  // HARGA MASUK SEGAR (17 Sep 2026, rekon-paper.md sebab (a) = +$4.406 / 41 % dari selisih $10.686):
+  // baris token bisa basi puluhan detik, dan entri jujur (snapshot +45 dtk) median 1,085× lebih mahal —
+  // 57 % posisi ≥ 5 %, 37 % ≥ 20 %. Sebelum membuka, ambil harga SEGAR (pool on-chain untuk EVM/Arc,
+  // DexScreener tanpa cache untuk Solana; GMGN tidak dipakai — jatah kuota) dan pakai yang LEBIH MAHAL.
+  // Last look di atas sudah membaca pool untuk EVM → bacaan itu dipakai ulang supaya tidak ada eth_call ganda.
+  // Tanpa harga segar dalam 4 dtk: posisi tetap dibuka dengan harga DB, tetapi ditandai `tanpaSegar`.
+  const hargaDb: number = segar.price_usd ?? 0;
+  if (hargaDb <= 0) return null;
+  const hSegar: HargaSegar = llMasuk.nyata && llMasuk.nama === "pool on-chain"
+    ? { harga: llMasuk.nyata, sumber: "pool on-chain (last look)", jedaMs: 0 }
+    : await hargaSegarUntukMasuk(segar);
+  if (hSegar.harga === null) {
+    logger.warn(`bukaPosisiUji ${kode} $${token.symbol ?? "?"}: tanpa harga segar dalam ${hSegar.jedaMs} ms — dibuka dengan harga DB ${hargaDb.toPrecision(4)} (ditandai tanpaSegar)`);
+  } else if (hSegar.harga > hargaDb * 1.05) {
+    logger.info(`bukaPosisiUji ${kode} $${token.symbol ?? "?"}: harga masuk disegarkan ${hargaDb.toPrecision(4)} → ${hSegar.harga.toPrecision(4)} (+${((hSegar.harga / hargaDb - 1) * 100).toFixed(0)} %, ${hSegar.sumber}, ${hSegar.jedaMs} ms)`);
+  }
   // FW: harga pool sesudah beli trader lebih tinggi dari harga DexScreener yang mungkin masih
   // sebelum beli itu — isi paper memakai yang lebih tinggi (salinan objek; baris token tidak diubah)
-  const hargaDasar: number = segar.price_usd ?? 0;
+  const hargaDasar: number = hargaMasukPaper(hargaDb, hSegar.harga);
   if (hargaDasar <= 0) return null;
   const hargaIsi = hargaMasukMin && hargaMasukMin > hargaDasar ? hargaMasukMin : hargaDasar;
   const rencana: TradePlan = { ...plan, hargaSaatRencana: hargaIsi };
@@ -176,7 +279,11 @@ export async function bukaPosisiUji(token: NonNullable<ReturnType<typeof getToke
   // (copyfomo). Acuan = yang lebih tinggi antara DexScreener dan harga beli trader (bila masuk akal,
   // 0,2–5× DexScreener); tidak pernah lebih ketat dari sebelumnya.
   const traderOk = hargaTrader !== undefined && hargaTrader > 0 && hargaTrader >= hargaSinyal / 5 && hargaTrader <= hargaSinyal * 5 ? hargaTrader : null;
-  if (posBaru) kvSetJson(`harga_sinyal_${posBaru.id}`, { sinyal: Math.max(hargaSinyal, traderOk ?? 0), dex: hargaSinyal, trader: traderOk, masuk: hargaIsi, sumber: llMasuk.nama ?? "DexScreener" });
+  if (posBaru) {
+    kvSetJson(`harga_sinyal_${posBaru.id}`, { sinyal: Math.max(hargaSinyal, traderOk ?? 0), dex: hargaSinyal, trader: traderOk, masuk: hargaIsi, sumber: llMasuk.nama ?? "DexScreener" });
+    // Jejak fidelitas harga masuk (dibaca rekonPaper/diagnosa): apa yang tersimpan vs apa yang dibaca segar.
+    kvSetJson(`paper_masuk_${posBaru.id}`, { hargaDb, hargaSegar: hSegar.harga, sumber: hSegar.sumber, jedaMs: hSegar.jedaMs, tanpaSegar: hSegar.harga === null, masuk: hargaIsi });
+  }
   return posBaru;
 }
 
@@ -865,7 +972,7 @@ async function processPosition(positionId: number): Promise<void> {
   //     state machine mikrostruktur (src2/runner/exitF4R.ts); jalur trailing/SL/TP umum di bawah tidak dipakai F4R.
   //     Rug & thesis stop umum di atas tetap berlaku. Varian lain tidak tersentuh.
   if (["F4R", "R"].includes(kvGet(`varian_posisi_${pos.id}`) ?? "")) { // R (pra-entry) memakai exit state machine yang sama
-    await prosesExitF4R(pos.id, token, price, tickKonfirmasi, effHigh, (Date.now() - waktuMasuk) / 60_000, naikKonfirmasi, turunKonfirmasi);
+    await prosesExitF4R(pos.id, token, price, tickKonfirmasi, effHigh, effLowTutup, (Date.now() - waktuMasuk) / 60_000, naikKonfirmasi, turunKonfirmasi);
     return;
   }
 
@@ -912,8 +1019,11 @@ async function processPosition(positionId: number): Promise<void> {
     const slHarga = after.sl_price;
     const ll = await lastLook(token, price, "SL", (nyata) => nyata <= slHarga * 1.05);
     if (!ll.ok) return;
-    // isi di harga SL (dengan slippage di executor) — kecuali rug, sudah ditangani di atas
-    executeSell(after, null, Math.min(after.sl_price, price, ll.nyata ?? price), 1, "SL");
+    // FILL SL REALISTIS (17 Sep 2026, rekon-paper.md sebab (c) = +$762): pemicunya candle penutupan, jadi
+    // penembusan DALAM di antara dua tik dulu tidak terbaca dan paper mencatat "SL rapi di level". Kini isi
+    // di bacaan TERBURUK sejak pengisian terakhir (close candle / tik / sumber independen), seperti riset.
+    // Slippage jual ditambahkan eksekutor paper — tidak digandakan di sini.
+    executeSell(after, null, fillSlPaper(slHarga, Math.min(effLowTutup, ll.nyata ?? effLowTutup)), 1, "SL");
     cancelPendingForPosition(after.id);
     finishPosition(after.id, "CLOSED", "Stop-loss");
     return;
@@ -927,12 +1037,18 @@ async function processPosition(positionId: number): Promise<void> {
       if (tp.done) continue;
       const target = after.avg_entry_price * (1 + tp.naikPct / 100);
       if (naikKonfirmasi(target)) {
-        // Harga jual = yang LEBIH RENDAH dari dua tick yang mengonfirmasi (konservatif terhadap spike)
-        const sellPrice = Math.max(target * 0.98, Math.min(price, tickKonfirmasi ?? price));
+        // FILL TP REALISTIS (17 Sep 2026, rekon-paper.md sebab (b) = +$1.953): dulu isi di
+        // max(level × 0,98, tik) — bisa LEBIH BAIK dari level (puncak tik) dan tetap terisi walau harga
+        // sudah jatuh di bawah level. Kini: harus ada bacaan yang benar-benar ≥ level, isi PERSIS di level
+        // (atau di bacaan kini bila sudah lebih rendah), tidak pernah lebih baik. Slippage jual ditambahkan
+        // eksekutor paper. Pemicu (naikKonfirmasi + last look) tidak diubah → waktu cermin live sama.
+        const pantauTertinggi = Math.max(price, tickKonfirmasi ?? 0, closeHighSince ?? 0);
+        const pantauKini = Math.min(price, tickKonfirmasi ?? price);
         // LAST LOOK: TP hanya bila harga jual nyata menurut sumber independen (pump palsu = tidak jual)
-        const ll = await lastLook(token, sellPrice, `TP+${tp.naikPct}%`, (nyata) => nyata >= target * 0.95);
+        const ll = await lastLook(token, target, `TP+${tp.naikPct}%`, (nyata) => nyata >= target * 0.95);
         if (!ll.ok) break;
-        const hargaJual = ll.nyata ? Math.max(target * 0.98, Math.min(sellPrice, ll.nyata)) : sellPrice; // isi di harga nyata bila ada
+        const hargaJual = fillTpPaper(target, pantauTertinggi, Math.min(pantauKini, ll.nyata ?? pantauKini));
+        if (hargaJual === null) break; // tidak ada bacaan ≥ level → tidak menebak
         const fill = executeSell(getPosition(after.id)!, null, hargaJual, tp.jualPorsi, `TP+${tp.naikPct}%`);
         tp.done = true;
         changed = true;
@@ -989,6 +1105,7 @@ async function prosesExitF4R(
   price: number,
   tickKonfirmasi: number | null,
   effHigh: number,
+  effLowTutup: number,
   umurMenit: number,
   naikKonfirmasi: (target: number) => boolean,
   turunKonfirmasi: (batas: number) => boolean,
@@ -1034,10 +1151,12 @@ async function prosesExitF4R(
   const nama = token.symbol ?? "?";
   if (k.label.startsWith("TP2+") && f.tp2Pct) {
     const target = pos.avg_entry_price * (1 + f.tp2Pct / 100);
-    const sellPrice = Math.max(target * 0.98, Math.min(price, tickKonfirmasi ?? price));
-    const ll = await lastLook(token, sellPrice, k.label, (nyata) => nyata >= target * 0.95);
+    const pantauKini = Math.min(price, tickKonfirmasi ?? price);
+    const ll = await lastLook(token, target, k.label, (nyata) => nyata >= target * 0.95);
     if (!ll.ok) return;
-    const hargaJual = ll.nyata ? Math.max(target * 0.98, Math.min(sellPrice, ll.nyata)) : sellPrice;
+    // Fill TP realistis (rekon-paper.md (b)) — sama dengan jalur umum
+    const hargaJual = fillTpPaper(target, Math.max(price, tickKonfirmasi ?? 0, effHigh), Math.min(pantauKini, ll.nyata ?? pantauKini));
+    if (hargaJual === null) return;
     const fill = executeSell(getPosition(pos.id)!, null, hargaJual, k.porsi, k.label);
     if (!fill) return;
     kvSet(`f4r_tp2_${pos.id}`, String(Date.now()));
@@ -1049,10 +1168,11 @@ async function prosesExitF4R(
   }
   if (k.label.startsWith("TP+")) {
     const target = pos.avg_entry_price * (1 + f.tp1Pct / 100);
-    const sellPrice = Math.max(target * 0.98, Math.min(price, tickKonfirmasi ?? price));
-    const ll = await lastLook(token, sellPrice, `TP+${f.tp1Pct}%`, (nyata) => nyata >= target * 0.95);
+    const pantauKini = Math.min(price, tickKonfirmasi ?? price);
+    const ll = await lastLook(token, target, `TP+${f.tp1Pct}%`, (nyata) => nyata >= target * 0.95);
     if (!ll.ok) return;
-    const hargaJual = ll.nyata ? Math.max(target * 0.98, Math.min(sellPrice, ll.nyata)) : sellPrice;
+    const hargaJual = fillTpPaper(target, Math.max(price, tickKonfirmasi ?? 0, effHigh), Math.min(pantauKini, ll.nyata ?? pantauKini));
+    if (hargaJual === null) return;
     const fill = executeSell(getPosition(pos.id)!, null, hargaJual, k.porsi, k.label);
     for (const t of tps) if (!t.done && t.naikPct <= f.tp1Pct + 1e-9) t.done = true;
     updatePositionTp(pos.id, JSON.stringify(tps));
@@ -1065,7 +1185,8 @@ async function prosesExitF4R(
   const level = k.slBaru;
   const ll = await lastLook(token, price, k.label, level !== null && /^(SL_|TSL_)/.test(k.label) ? (nyata) => nyata <= level * 1.05 : undefined);
   if (!ll.ok) return;
-  const hargaJual = /^(SL_|TSL_)/.test(k.label) && level !== null ? Math.min(level, price, ll.nyata ?? price) : price;
+  // SL/TSL: isi di bacaan TERBURUK sejak pengisian terakhir (rekon-paper.md (c)); keluar lain = harga pasar kini
+  const hargaJual = /^(SL_|TSL_)/.test(k.label) && level !== null ? fillSlPaper(level, Math.min(effLowTutup, ll.nyata ?? effLowTutup)) : price;
   executeSell(getPosition(pos.id)!, null, hargaJual, 1, k.label);
   cancelPendingForPosition(pos.id);
   finishPosition(pos.id, "CLOSED", `F4R: ${k.alasan}`);

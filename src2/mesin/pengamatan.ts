@@ -26,6 +26,40 @@ function tandaiRug(id: number, alasan: string): void {
   setTokenStatus(id, "RUGGED", alasan);
 }
 
+// ATENSI BERTAHAN (17 Sep 2026, docs/riset/rekon-paper.md): rekonsiliasi menemukan 52 token yang
+// snapshot-nya BASI > 6 jam padahal atensinya belum padam — jalur harga yang putus membuat posisi tidak
+// bisa dinilai ulang (sebab (f) = +$2.522 dari selisih $10.686) dan membuat kapitulasi.ts (varian MK) menilai
+// dasar dari data lama. Token dengan ≥ 3 handle alert BELI yang tersebar ≥ 2 HARI tetap dipotret sampai
+// 7 HARI sejak alert terakhir — bukan hanya 24 jam seperti daftar panas biasa.
+// Hemat kuota: paling banyak ATENSI_MAKS token, dan tiap token paling cepat tiap 2 menit (tick sendiri 60 dtk).
+const ATENSI_MAKS = 60;
+const ATENSI_JEDA_MS = 120_000;
+const ATENSI_HANDLE_MIN = 3;
+const ATENSI_RENTANG_MS = 2 * 24 * 3600e3;
+const ATENSI_UMUR_MS = 7 * 24 * 3600e3;
+const atensiTerakhir = new Map<number, number>();
+
+/** Token ber-atensi bertahan (≥ 3 handle alert beli, tersebar ≥ 2 hari, alert terakhir ≤ 7 hari). */
+export function daftarTokenAtensi(kini = Date.now(), maks = ATENSI_MAKS, dbUji?: { prepare: (sql: string) => { all: (...p: unknown[]) => unknown[] } }): number[] {
+  try {
+    // Dihitung dari sisi ALERT dulu (indeks idx_kol_alert_lower_ca) lalu baru dipetakan ke tokens —
+    // menghindari satu pencarian indeks per baris tokens tiap tick.
+    const rows = (dbUji ?? getDb()).prepare(
+      `SELECT t.id id FROM (
+           SELECT lower(ca) ca, COUNT(DISTINCT handle) h, MAX(pada) terakhir
+             FROM kol_alert WHERE pada > ? AND (arah IS NULL OR arah = 'beli')
+            GROUP BY lower(ca)
+           HAVING COUNT(DISTINCT handle) >= ? AND MAX(pada) - MIN(pada) >= ?) a
+         JOIN tokens t ON lower(t.address) = a.ca
+        WHERE t.status <> 'RUGGED'
+        ORDER BY a.terakhir DESC LIMIT ?`,
+    ).all(kini - ATENSI_UMUR_MS, ATENSI_HANDLE_MIN, ATENSI_RENTANG_MS, Math.floor(maks)) as Array<{ id: number }>;
+    return rows.map((r) => r.id);
+  } catch {
+    return []; // tabel kol_alert belum ada
+  }
+}
+
 // TOKEN PANAS: snapshot tiap menit (user 4 Sep 2026: kepadatan data ala HOOD) untuk token
 // yang sedang runner (kv runner_<id> ≥ 40 dalam 30 mnt), dipegang posisi terbuka, atau ada di
 // antrean call. Panggilan batch DexScreener per chain — 10 Sep 2026 (watchlist mikro, rencana §1.5):
@@ -43,6 +77,19 @@ export async function refreshPanasTick(): Promise<void> {
     try { const j = JSON.parse(r.value) as { pada: number; skor: number }; const id = Number(r.key.slice(7)); if (Number.isFinite(id) && j.pada >= sejak && j.skor >= 40) runner.push({ id, skor: j.skor }); } catch { /* abaikan */ }
   }
   for (const r of runner.sort((a, b) => b.skor - a.skor)) ids.add(r.id);
+  // Atensi bertahan (7 hari) — ditambahkan SEBELUM daftar 24 jam agar tidak terpotong maksSnapshotPanas.
+  {
+    const kini = Date.now();
+    let nAtensi = 0;
+    for (const id of daftarTokenAtensi(kini)) {
+      if (kini - (atensiTerakhir.get(id) ?? 0) < ATENSI_JEDA_MS) continue;
+      atensiTerakhir.set(id, kini);
+      ids.add(id);
+      nAtensi++;
+    }
+    if (atensiTerakhir.size > 5_000) atensiTerakhir.clear();
+    if (nAtensi > 0) logger.debug(`Atensi bertahan: ${nAtensi} token disegarkan (≥ ${ATENSI_HANDLE_MIN} handle, tersebar ≥ 2 hari, ≤ 7 hari)`);
+  }
   // 12 Sep 2026 (user, $ALLINU): token ber-alert KOL 24 jam tetap dipotret per menit SESUDAH posisi tutup — fase distribusi/absorpsi
   // sesudah lari terjadi justru di situ (sebelumnya ALLINU kosong 16 jam). Urut alert terbaru.
   try {
