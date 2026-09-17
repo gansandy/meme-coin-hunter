@@ -53,7 +53,8 @@ const JENDELA_MS = 24 * 3600e3;              // jendela bergulir atensi
 const JENDELA_KOL_MS = 6 * 3600e3;           // jendela handle KOL berbeda
 const MAKS_KARTU_PER_JAM = 20;
 const DEDUP_KARTU_MS = 24 * 3600e3;          // maks 1 kartu 10 besar per token per hari
-const MAKS_PERIKSA = 500;                    // pagu kandidat yang faktanya dibaca per tick (jaga event loop)
+const MAKS_PERIKSA = 500;                    // pagu keras kandidat per tick (jaga event loop)
+const MAKS_FAKTA = 200;                      // kandidat teratas menurut praSkor yang faktanya benar-benar dibaca
 const VOL_MIN_USD = 50_000;                  // syarat penguat "volume 1 jam"
 const SKOR_RUG_MAKS = 55;
 const PAJAK_MAKS_PCT = 5;
@@ -436,10 +437,14 @@ export function hitungSemesta(db: Database.Database, kini: number, opsi: OpsiSem
   const mentah = kumpulkanMentah(db, kini);
   const meta = metaAktif(db, kini);
   const sebabTolak: Record<string, number> = {};
-  // pagu: kandidat dengan sinyal mentah paling banyak diperiksa lebih dulu (fakta = 1–4 query per token)
-  const urutMentah = [...mentah.values()].sort(
-    (a, b) => (b.handle6j.size + b.alpha.size + b.wallet.length + (b.trendingBersih ? 3 : 0)) - (a.handle6j.size + a.alpha.size + a.wallet.length + (a.trendingBersih ? 3 : 0)),
-  ).slice(0, MAKS_PERIKSA);
+  // Pagu baca fakta. Kandidat diurutkan memakai praSkor — yang EKSAK, bukan tebakan: skor akhir = praSkor
+  // ditambah penguat yang paling banyak bernilai +2 (meta +1, volume +1), jadi 30 besar menurut skor akhir pasti
+  // ada di dalam 200 besar menurut praSkor. Membaca fakta 531 kandidat memakan 1,7 dtk event loop tanpa guna.
+  const urutMentah = [...mentah.values()]
+    .map((m) => ({ m, pra: praSkor(m) }))
+    .sort((a, b) => b.pra - a.pra)
+    .slice(0, Math.min(MAKS_PERIKSA, Math.max(MAKS_FAKTA, opsi.maksToken * 5)))
+    .map((x) => x.m);
 
   const lolos: AnggotaSemesta[] = [];
   let nTolak = 0;
