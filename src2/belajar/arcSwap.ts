@@ -1,0 +1,359 @@
+// KOLEKTOR SWAP ARC BERKELANJUTAN (18 Sep 2026) — supaya 72 jam data Riset N terkumpul sendiri.
+//
+// Riset N (docs/riset/hasil-n.md) dijalankan atas 6,7 jam data yang diambil sekali ke DB scratchpad. Kesimpulannya
+// — satu-satunya sel sah yang positif: pool V4/USDC DUA SISI dengan USDC nyata $5–20k, masuk sebelum swap pertama,
+// +$9,6/posisi atas 181 posisi — karena itu berstatus SEMENTARA: uji "dua paruh waktu" dan "satu hari ≤ 60 % untung"
+// tidak sah di bawah satu hari. Modul ini menyalin bagian pengambilan data alat riset (src2/alat/ambil-arc-swap.ts)
+// menjadi job produksi yang berjalan tiap menit, menulis ke DB bot:
+//
+//   arc_swap      — satu baris per event Swap V4 pool berpasangan USDC (jalur harga per swap, bukan ember 5 menit)
+//   arc_pool_liq  — satu baris per event ModifyLiquidity + rekonstruksi kedalaman USDC pool pada harga lahir
+//   arc_pool      — kolom baru hooks / fee_init / tick_spacing / sqrt0 / quote_aset dari event Initialize
+//
+// Dua hal yang WAJIB benar di sini (keduanya pernah salah 17 Sep):
+//   1. int128/int24 di ABI di-SIGN-EXTEND ke 32 byte penuh, jadi tandanya ada di bit 255 — bukan bit 127/23.
+//      Ambang 2^127 membuat setiap angka negatif terbaca ~1,16e71 (semua swap terlihat "jual" bernilai $1e71).
+//   2. Kedalaman USDC dihitung dari state SEBELUM keputusan saja: sqrtPriceX96 dari Initialize + ModifyLiquidity
+//      yang sudah diterima (urut blok, logIndex). Memakai field `liquidity` event Swap = memakai state SESUDAH
+//      orang lain berdagang. Dan tanpa rentang tick, L×√P membuat pool SATU SISI (75 % pool Arc, isinya $0)
+//      terlihat berisi ribuan dolar.
+//
+// Beban RPC: 4 permintaan per tick (blockNumber + 3 getLogs) = ±0,07 req/dtk pada interval 60 dtk, di atas
+// arcRadar (±0,3/dtk) dan arcMikro (±0,7/dtk) yang sudah ada. Diukur tiap tick dan dilaporkan di log.
+import { getConfig } from "../config.js";
+import { getDb, kvGet, kvSet } from "../db/database.js";
+import { logger } from "../util/logger.js";
+import { hargaDariSqrt } from "./arcRadar.js";
+
+const RPC = "https://rpc.mainnet.arc.io";
+export const ARC_CHAIN_ID = 5042;
+const PM = "0x8366a39cc670b4001a1121b8f6a443a643e40951";
+export const USDC_NATIVE = "0x0000000000000000000000000000000000000000";
+export const USDC_ERC20 = "0x3600000000000000000000000000000000000000";
+const T_SWAP_V4 = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f";
+const T_INIT_V4 = "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438";
+const T_MODLIQ_V4 = "0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec";
+export const FEE_DINAMIS = 0x800000;
+const DETIK_PER_BLOK = 0.5;
+const KV_KURSOR = "arc_swap_blok";
+const KV_PANGKAS = "arc_swap_pangkas";
+const P2_96 = 2 ** 96;
+
+const tidur = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export interface LogRpc { address: string; topics: string[]; data: string; transactionHash: string; blockNumber: string; logIndex: string }
+
+// ---------------------------------------------------------------------------------------------------------
+// Pembacaan ABI — sign-extend BENAR (lihat catatan 1 di kepala berkas)
+// ---------------------------------------------------------------------------------------------------------
+export const wordKe = (data: string, i: number): string => data.replace(/^0x/, "").slice(i * 64, (i + 1) * 64);
+export const uint = (w: string): bigint => (w ? BigInt("0x" + w) : 0n);
+/** int ABI: nilai sudah di-sign-extend ke 256 bit, jadi tandanya dibaca di bit 255. */
+export const int256 = (w: string): bigint => { const b = uint(w); return b >= 1n << 255n ? b - (1n << 256n) : b; };
+export const int24 = (w: string): number => Number(int256(w));
+export const alamatDari = (w: string | undefined): string => (w ? ("0x" + w.slice(-40)).toLowerCase() : "");
+export const adalahUsdc = (a: string): boolean => a === USDC_NATIVE || a === USDC_ERC20;
+export const desimalUsdc = (a: string): number => (a === USDC_NATIVE ? 18 : 6);
+export const quoteAset = (a: string): "native" | "erc20" => (a === USDC_NATIVE ? "native" : "erc20");
+
+// ---------------------------------------------------------------------------------------------------------
+// Matematika pool (murni — diuji di src2/alat/uji-arc-swap.ts tanpa jaringan)
+// ---------------------------------------------------------------------------------------------------------
+export interface IsiPool {
+  /** USDC yang BENAR-BENAR dipegang posisi ini pada harga √P (batas keras berapa yang bisa ditarik saat jual). */
+  usdc: number;
+  /** L×√P dalam USDC — dipakai HANYA untuk dampak harga x·y=k, bukan untuk menilai isi pool. */
+  kedalaman: number;
+  /** rentang LP tidak memuat USDC pada harga ini (pool "satu sisi" gaya peluncuran Arc). */
+  satuSisi: boolean;
+}
+
+/**
+ * USDC nyata & kedalaman satu posisi LP pada harga √P.
+ * USDC = currency1 → x·(√P) : usdc = L × (min(√P, √atas) − √bawah)
+ * USDC = currency0 → usdc = L × (1/max(√P, √bawah) − 1/√atas)
+ * Rentang tidak diketahui (null) → dianggap penuh; itu OPTIMISTIS dan ditandai lewat satuSisi = false.
+ */
+export function isiPosisiLp(
+  sqrtX96: bigint, likuiditas: bigint, tickBawah: number | null, tickAtas: number | null, usdcSisi: 0 | 1, usdcDec: number,
+): IsiPool {
+  const s = Number(sqrtX96) / P2_96;
+  const L = Number(likuiditas);
+  if (!Number.isFinite(s) || s <= 0 || !Number.isFinite(L) || L === 0) return { usdc: 0, kedalaman: 0, satuSisi: true };
+  const kedalaman = (usdcSisi === 0 ? L / s : L * s) / 10 ** usdcDec;
+  let usdc = kedalaman;
+  if (tickBawah !== null && tickAtas !== null) {
+    const sBawah = Math.sqrt(1.0001 ** tickBawah), sAtas = Math.sqrt(1.0001 ** tickAtas);
+    const v = usdcSisi === 1
+      ? L * Math.max(Math.min(s, sAtas) - sBawah, 0)
+      : L * Math.max(1 / Math.max(s, sBawah) - 1 / sAtas, 0);
+    usdc = Number.isFinite(v) ? v / 10 ** usdcDec : 0;
+  }
+  const kd = Number.isFinite(kedalaman) ? kedalaman : 0;
+  return { usdc, kedalaman: kd, satuSisi: !(Math.abs(usdc) >= 0.02 * Math.abs(kd)) };
+}
+
+/**
+ * Harga isi beli/jual $M pada pool berkedalaman L$ (hasil x·y=k, diverifikasi pada pool nyata di Riset N:
+ * beli $2.000 pada L$ ≈ $2.479 → harga ×3,27 hitung vs ×3,23 terbaca di rantai). Fee pool & slippage pelaksana
+ * ditambahkan di atasnya. `arah` −1 = jual (harga isi LEBIH RENDAH dari spot).
+ */
+export function hargaIsiAmm(spot: number, modalUsd: number, kedalamanUsd: number, feePct: number, slipPct: number, arah: 1 | -1 = 1): number {
+  if (!(spot > 0)) return 0;
+  const dampak = kedalamanUsd > 0 ? Math.max(1 + (arah * modalUsd) / kedalamanUsd, 0.01) : 1;
+  const ongkos = (1 + feePct / 100) * (1 + slipPct / 100);
+  return arah === 1 ? spot * dampak * ongkos : (spot * dampak) / ongkos;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Pembacaan event (murni — diuji dengan log sintetis, tanpa jaringan)
+// ---------------------------------------------------------------------------------------------------------
+export interface SwapTerbaca { poolId: string; a0: bigint; a1: bigint; sqrt: bigint; liq: bigint; tick: number; feePpm: number; pengirim: string }
+export function bacaSwapLog(l: LogRpc): SwapTerbaca {
+  return {
+    poolId: (l.topics[1] ?? "").toLowerCase(),
+    a0: int256(wordKe(l.data, 0)), a1: int256(wordKe(l.data, 1)),
+    sqrt: uint(wordKe(l.data, 2)), liq: uint(wordKe(l.data, 3)),
+    tick: int24(wordKe(l.data, 4)), feePpm: Number(uint(wordKe(l.data, 5))),
+    pengirim: alamatDari(l.topics[2]),
+  };
+}
+
+export interface LiqTerbaca { poolId: string; tickBawah: number; tickAtas: number; delta: bigint; pengirim: string }
+export function bacaLiqLog(l: LogRpc): LiqTerbaca {
+  return {
+    poolId: (l.topics[1] ?? "").toLowerCase(),
+    tickBawah: int24(wordKe(l.data, 0)), tickAtas: int24(wordKe(l.data, 1)),
+    delta: int256(wordKe(l.data, 2)), pengirim: alamatDari(l.topics[2]),
+  };
+}
+
+/** V4: delta dari sisi pemanggil — USDC negatif = pemanggil MEMBAYAR USDC = BELI token. */
+export function arahSwap(usdcAmt: bigint): 1 | 0 | null {
+  return usdcAmt === 0n ? null : usdcAmt < 0n ? 1 : 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// RPC (serial + jeda + percobaan ulang — aturan sama dengan arcRadar/arcMikro)
+// ---------------------------------------------------------------------------------------------------------
+let terakhirRpc = 0;
+let nReqTick = 0;
+
+export async function rpcArc<T>(method: string, params: unknown[], percobaan = 0): Promise<T> {
+  const jeda = getConfig().arcSwap.jedaRpcMs - (Date.now() - terakhirRpc);
+  if (jeda > 0) await tidur(jeda);
+  terakhirRpc = Date.now();
+  nReqTick++;
+  let j: { result?: T; error?: { message?: string } };
+  try {
+    const r = await fetch(RPC, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(30_000),
+    });
+    j = (await r.json()) as typeof j;
+  } catch (err) {
+    if (percobaan < 2) { await tidur(1200 * (percobaan + 1)); return rpcArc<T>(method, params, percobaan + 1); }
+    throw err;
+  }
+  if (j.error) {
+    const pesan = j.error.message ?? "rpc error";
+    if (/rate limit|internal error|timeout|busy|try again/i.test(pesan) && percobaan < 4) { await tidur(1800 * (percobaan + 1)); return rpcArc<T>(method, params, percobaan + 1); }
+    throw new Error(pesan);
+  }
+  return j.result as T;
+}
+
+/** getLogs dengan potongan ≤ 5000 blok, dibelah dua saat RPC mengeluh "max results" (batas 2000 hasil). */
+async function getLogs(topic: string, dari: number, sampai: number): Promise<LogRpc[]> {
+  const out: LogRpc[] = [];
+  for (let b = dari; b <= sampai; b += 5000) out.push(...(await getLogsPotong(topic, b, Math.min(b + 4999, sampai))));
+  return out;
+}
+
+async function getLogsPotong(topic: string, dari: number, sampai: number): Promise<LogRpc[]> {
+  if (sampai < dari) return [];
+  try {
+    return await rpcArc<LogRpc[]>("eth_getLogs", [{ address: PM, topics: [topic], fromBlock: "0x" + dari.toString(16), toBlock: "0x" + sampai.toString(16) }]);
+  } catch (e) {
+    if (!/max results|range too large|more than|limit|too many/i.test(String(e)) || sampai - dari < 1) throw e;
+    const tengah = Math.floor((dari + sampai) / 2);
+    return [...(await getLogsPotong(topic, dari, tengah)), ...(await getLogsPotong(topic, tengah + 1, sampai))];
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Peta pool (cache kecil; dibersihkan tiap tick supaya kolom baru ikut terbaca)
+// ---------------------------------------------------------------------------------------------------------
+export interface BarisPool {
+  id: string; token: string | null; usdc_sisi: number | null; usdc_dec: number | null; token_dec: number | null;
+  simbol: string | null; nama: string | null; supply: number | null; hooks: string | null; fee_init: number | null;
+  sqrt0: string | null; blok_lahir: number | null; quote_aset: string | null;
+}
+const cachePool = new Map<string, BarisPool | null>();
+export function poolArc(id: string): BarisPool | null {
+  if (cachePool.has(id)) return cachePool.get(id) ?? null;
+  const r = getDb().prepare(
+    `SELECT id, token, usdc_sisi, usdc_dec, token_dec, simbol, nama, supply, hooks, fee_init, sqrt0, blok_lahir, quote_aset
+       FROM arc_pool WHERE id = ?`,
+  ).get(id) as BarisPool | undefined;
+  cachePool.set(id, r ?? null);
+  return r ?? null;
+}
+
+/** Initialize V4 → baris arc_pool + fakta yang tidak pernah disimpan radar (hook, fee statis, tickSpacing, sqrt lahir). */
+function catatInit(logs: LogRpc[], waktuBlok: (b: number) => number): number {
+  const db = getDb();
+  const ins = db.prepare(
+    `INSERT INTO arc_pool (id, jenis, token, usdc_sisi, usdc_dec, blok_lahir, pada_lahir, pada_catat, hooks, fee_init, tick_spacing, sqrt0, quote_aset)
+     VALUES (?, 'v4', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       token = COALESCE(arc_pool.token, excluded.token),
+       usdc_sisi = COALESCE(arc_pool.usdc_sisi, excluded.usdc_sisi),
+       usdc_dec = COALESCE(arc_pool.usdc_dec, excluded.usdc_dec),
+       blok_lahir = COALESCE(arc_pool.blok_lahir, excluded.blok_lahir),
+       pada_lahir = COALESCE(arc_pool.pada_lahir, excluded.pada_lahir),
+       hooks = COALESCE(arc_pool.hooks, excluded.hooks),
+       fee_init = COALESCE(arc_pool.fee_init, excluded.fee_init),
+       tick_spacing = COALESCE(arc_pool.tick_spacing, excluded.tick_spacing),
+       sqrt0 = COALESCE(arc_pool.sqrt0, excluded.sqrt0),
+       quote_aset = COALESCE(arc_pool.quote_aset, excluded.quote_aset)`,
+  );
+  let n = 0;
+  const tulis = db.transaction((rows: LogRpc[]) => {
+    for (const l of rows) {
+      const id = (l.topics[1] ?? "").toLowerCase();
+      if (!id) continue;
+      const c0 = alamatDari(l.topics[2]), c1 = alamatDari(l.topics[3]);
+      const u0 = adalahUsdc(c0), u1 = adalahUsdc(c1);
+      if (u0 === u1) continue; // bukan pasangan USDC (atau USDC/USDC) → tidak diteliti
+      const blok = Number(l.blockNumber);
+      const usdc = u0 ? c0 : c1;
+      ins.run(id, u0 ? c1 : c0, u0 ? 0 : 1, desimalUsdc(usdc), blok, waktuBlok(blok), Date.now(),
+        alamatDari(wordKe(l.data, 2)), Number(uint(wordKe(l.data, 0))), int24(wordKe(l.data, 1)),
+        uint(wordKe(l.data, 3)).toString(), quoteAset(usdc));
+      n++;
+    }
+  });
+  tulis(logs);
+  return n;
+}
+
+/** ModifyLiquidity V4 → rekonstruksi kedalaman USDC pool memakai HARGA LAHIR (state sebelum ada swap). */
+function catatLiq(logs: LogRpc[], waktuBlok: (b: number) => number): { n: number; pool: Set<string> } {
+  const db = getDb();
+  const ins = db.prepare(
+    `INSERT OR IGNORE INTO arc_pool_liq (pool_id, blok, log_index, tx, pada, tick_bawah, tick_atas, delta_liq, liq_kumulatif, usdc_nyata, kedalaman_usd, satu_sisi, pengirim)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const sebelum = db.prepare(
+    `SELECT liq_kumulatif l, usdc_nyata u, kedalaman_usd k FROM arc_pool_liq WHERE pool_id = ? ORDER BY blok DESC, log_index DESC LIMIT 1`,
+  );
+  const pool = new Set<string>();
+  let n = 0;
+  const tulis = db.transaction((rows: LogRpc[]) => {
+    for (const l of rows) {
+      const { poolId: id, tickBawah: tb, tickAtas: ta, delta, pengirim } = bacaLiqLog(l);
+      const p = id ? poolArc(id) : null;
+      if (!p || p.usdc_sisi === null || p.usdc_dec === null || !p.sqrt0) continue;
+      const isi = isiPosisiLp(BigInt(p.sqrt0), delta, tb, ta, p.usdc_sisi as 0 | 1, p.usdc_dec);
+      const lama = sebelum.get(id) as { l: string | null; u: number | null; k: number | null } | undefined;
+      // Kumulatif: delta yang rentangnya memuat harga lahir menambah kedalaman; burn (delta < 0) menguranginya.
+      const lKum = (lama?.l ? BigInt(lama.l) : 0n) + (isi.kedalaman !== 0 ? delta : 0n);
+      const uKum = (lama?.u ?? 0) + isi.usdc;
+      const kKum = (lama?.k ?? 0) + isi.kedalaman;
+      ins.run(id, Number(l.blockNumber), Number(l.logIndex), l.transactionHash, waktuBlok(Number(l.blockNumber)),
+        tb, ta, delta.toString(), lKum.toString(), uKum, kKum, uKum >= 0.02 * Math.abs(kKum) ? 0 : 1, pengirim);
+      pool.add(id);
+      n++;
+    }
+  });
+  tulis(logs);
+  return { n, pool };
+}
+
+/** Swap V4 → jalur harga per swap untuk pool berpasangan USDC. */
+function catatSwap(logs: LogRpc[], waktuBlok: (b: number) => number): { n: number; pool: Set<string> } {
+  const db = getDb();
+  const ins = db.prepare(
+    `INSERT OR IGNORE INTO arc_swap (pool_id, blok, log_index, tx, pada, arah, usd, jumlah_token, harga, sqrt, liq, fee_ppm, pengirim)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const pool = new Set<string>();
+  let n = 0;
+  const tulis = db.transaction((rows: LogRpc[]) => {
+    for (const l of rows) {
+      const s = bacaSwapLog(l);
+      const p = s.poolId ? poolArc(s.poolId) : null;
+      if (!p || p.usdc_sisi === null || p.usdc_dec === null) continue;
+      const usdcAmt = p.usdc_sisi === 0 ? s.a0 : s.a1;
+      const tokAmt = p.usdc_sisi === 0 ? s.a1 : s.a0;
+      const usd = Math.abs(Number(usdcAmt)) / 10 ** p.usdc_dec;
+      const harga = p.token_dec !== null ? hargaDariSqrt(s.sqrt, p.usdc_sisi as 0 | 1, p.usdc_dec, p.token_dec) : null;
+      ins.run(s.poolId, Number(l.blockNumber), Number(l.logIndex), l.transactionHash, waktuBlok(Number(l.blockNumber)),
+        arahSwap(usdcAmt), usd, (tokAmt < 0n ? -tokAmt : tokAmt).toString(), harga, s.sqrt.toString(), s.liq.toString(),
+        s.feePpm, s.pengirim);
+      pool.add(s.poolId);
+      n++;
+    }
+  });
+  tulis(logs);
+  return { n, pool };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Tick
+// ---------------------------------------------------------------------------------------------------------
+let jalan = false;
+
+export async function arcSwapTick(): Promise<void> {
+  const c = getConfig().arcSwap;
+  if (!c.aktif || jalan) return;
+  jalan = true;
+  nReqTick = 0;
+  const t0 = Date.now();
+  try {
+    const top = Number(await rpcArc<string>("eth_blockNumber", []));
+    const kini = Date.now();
+    const waktuBlok = (b: number): number => kini - (top - b) * DETIK_PER_BLOK * 1000;
+    const kursor = Number(kvGet(KV_KURSOR) ?? 0);
+    const dari = Math.max(kursor > 0 ? kursor + 1 : top - 240, top - c.maksBlokPerTick);
+    if (dari > top) return;
+
+    cachePool.clear();
+    const nInit = catatInit(await getLogs(T_INIT_V4, dari, top), waktuBlok);
+    cachePool.clear(); // pool yang baru lahir harus terbaca oleh dua pencatat di bawah
+    const liq = catatLiq(await getLogs(T_MODLIQ_V4, dari, top), waktuBlok);
+    const sw = catatSwap(await getLogs(T_SWAP_V4, dari, top), waktuBlok);
+    kvSet(KV_KURSOR, String(top));
+
+    // Varian paper AS — impor dinamis supaya tidak ada lingkaran impor dan supaya kolektor tetap jalan
+    // meski modul varian dimatikan/rusak (data 72 jam lebih penting daripada varian bayangan).
+    let asTeks = "";
+    try {
+      const m = await import("./arcSniper.js");
+      asTeks = await m.asTick({ top, kini, poolLiqBaru: liq.pool, poolSwapBaru: sw.pool, waktuBlok });
+    } catch (err) {
+      logger.warn({ err: String(err) }, "arc-swap: varian AS gagal");
+    }
+
+    if (Date.now() - Number(kvGet(KV_PANGKAS) ?? 0) > 3600e3) {
+      const batas = kini - c.simpanJam * 3600e3;
+      const db = getDb();
+      db.prepare("DELETE FROM arc_swap WHERE pada < ?").run(batas);
+      db.prepare("DELETE FROM arc_pool_liq WHERE pada < ?").run(batas);
+      db.prepare("DELETE FROM arc_as_kandidat WHERE pada < ?").run(batas);
+      kvSet(KV_PANGKAS, String(Date.now()));
+    }
+
+    const detik = (Date.now() - t0) / 1000;
+    kvSet("arc_swap_beban", JSON.stringify({ pada: Date.now(), req: nReqTick, detik, perDetik: nReqTick / Math.max(detik, 1) }));
+    logger.info(
+      `arc-swap: blok ${dari}-${top}, init ${nInit}, liq ${liq.n} (${liq.pool.size} pool), swap ${sw.n} (${sw.pool.size} pool)` +
+      `${asTeks ? ", " + asTeks : ""}, ${nReqTick} req / ${detik.toFixed(1)} dtk`,
+    );
+  } catch (err) {
+    logger.warn({ err: String(err) }, "arc-swap gagal");
+  } finally {
+    jalan = false;
+  }
+}

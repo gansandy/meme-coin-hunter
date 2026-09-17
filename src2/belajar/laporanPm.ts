@@ -115,6 +115,26 @@ export function ringkasLaporanPm(jam = 24): string {
     if (barisSc.length) baris.push("  (selisih dua kolom = berapa banyak biaya nyata memakan strategi putaran cepat)");
   }
 
+  // 3c. VARIAN AS — ARC SNIPER (18 Sep 2026, tindak lanjut Riset N). Paper apa adanya vs penilaian ulang
+  //     KONSERVATIF (aturan lib-bt, fee nyata) — plus penyebutnya: berapa pool kandidat yang dinilai dan berapa
+  //     yang ditolak karena kita sudah terlambat (pool sudah kena swap sebelum job melihatnya).
+  if (cfg.as.aktif) {
+    const barisAs: string[] = [];
+    for (const modal of cfg.as.modalUsd) {
+      const kode = `AS${Math.round(modal)}`;
+      const d = statVarianDuaBiaya(kode, jam, cfg.sc.feeSkenarioPct, db, now);
+      if (d.nyata.n === 0) continue;
+      barisAs.push(`${kode} ($${modal}): ${d.nyata.n} tutup · paper ${usd(d.nyata.paper)} · konservatif ${usd(d.nyata.kons)} (menang ${d.nyata.menang})`);
+    }
+    try {
+      const k = db.prepare("SELECT COUNT(*) n, SUM(lolos) l, SUM(ada_swap) s, SUM(satu_sisi) ss FROM arc_as_kandidat WHERE pada > ?")
+        .get(sejak) as { n: number; l: number | null; s: number | null; ss: number | null };
+      baris.push(`🎯 AS Arc Sniper (PAPER, live OFF): ${k.n} pool kandidat dinilai · ${k.l ?? 0} masuk · ` +
+        `${k.s ?? 0} ditolak karena sudah ada swap (kita terlambat) · ${k.ss ?? 0} likuiditas satu sisi`);
+    } catch { /* tabel belum ada (migrasi 064 belum jalan) */ }
+    for (const b of barisAs) baris.push(`  ${b}`);
+  }
+
   // 4. Skor rug & daftar trader
   const kal = kalibrasiSkorRug(7, db);
   baris.push(`\n🧯 Skor rug 7 hari (rug 24 jam): ${kal.map((k) => `${k.rentang} ${k.n ? `${Math.round((k.tingkat ?? 0) * 100)}%/${k.n}` : "-"}`).join(" · ")}`);

@@ -1308,6 +1308,39 @@ export const ConfigSchema = z.object({
     feeMaksPct: z.number().min(0).default(3),          // fee LP pool per swap; Arc punya pool 5–92 %
     wajibFeeDiketahui: z.boolean().default(true),
   }).default({ aktif: true, maksPosisiPerVarian: 6, raUmurMaksJam: 3, raNaik15MaksPct: 400, raMinVol15Usd: 8000, raMcMaksUsd: 2_000_000, awMinBeliUsd: 300, awUmurMaksJam: 24, awMcMaksUsd: 1_000_000, feeMaksPct: 3, wajibFeeDiketahui: true }),
+  // KOLEKTOR SWAP ARC (18 Sep 2026, tindak lanjut Riset N): jalur harga PER SWAP + event ModifyLiquidity disimpan
+  // terus-menerus ke arc_swap/arc_pool_liq supaya riset "kelahiran pool" bisa diulang di ≥ 72 jam data (syarat uji
+  // dua paruh waktu & "satu hari ≤ 60 % untung"). Beban: 4 permintaan RPC per tick (±0,07/dtk pada 60 dtk).
+  arcSwap: z.object({
+    aktif: z.boolean().default(true),
+    intervalDetik: z.number().int().min(15).max(600).default(60),
+    jedaRpcMs: z.number().int().min(100).max(5000).default(400),
+    maksBlokPerTick: z.number().int().min(120).max(20_000).default(2400),
+    simpanJam: z.number().min(24).max(336).default(120), // ≥ 72 jam + cadangan agar riset ulang selalu punya 3 hari
+  }).default({ aktif: true, intervalDetik: 60, jedaRpcMs: 400, maksBlokPerTick: 2400, simpanJam: 120 }),
+  // VARIAN AS — ARC SNIPER (18 Sep 2026). PAPER/BAYANGAN SAJA: sengaja TIDAK dimasukkan ke pt.varianGerbang dan
+  // gmgnTrade.varianChain.arc tidak disentuh. Pemicu = satu-satunya sel SAH positif Riset N §3b: pool V4/USDC baru,
+  // ModifyLiquidity pertama DUA SISI dengan USDC nyata $5–20k, fee ≤ 1 %, tanpa hook, belum ada satu swap pun.
+  // Exit DIBEKUKAN pada baris "+10 dtk" riset (SL −40 / TP +200 jual 100 % / hard exit 5 mnt) — bukan exit terbaik
+  // in-sample sel itu; semua exit lain diuji ulang offline dari arc_swap (bt-arc-lahir --dariDb).
+  as: z.object({
+    aktif: z.boolean().default(true),
+    usdcMinUsd: z.number().min(0).default(5000),
+    usdcMaksUsd: z.number().min(0).default(20_000),
+    feeMaksPct: z.number().min(0).default(1),          // fee > 1 % beracun di riset: menang 1 %, −$7,2/posisi
+    maksJedaDetik: z.number().min(1).default(120),     // latensi deteksi lebih besar → 'tanpa_quote', dicatat & dilewati
+    hookPutih: z.array(z.string()).default([]),        // daftar putih hook launchpad, kosong = hanya pool tanpa hook
+    modalUsd: z.array(z.number().min(1)).default([8, 40]),
+    tpPct: z.number().min(5).default(200),
+    slPct: z.number().min(5).max(95).default(40),
+    timeStopMenit: z.number().min(1).default(5),
+    keluarJualLikPct: z.number().min(1).max(100).default(20),
+    maksPosisi: z.number().int().min(1).default(3),    // pool serentak (dikalikan jumlah modal)
+    maksPerJam: z.number().int().min(1).default(10),
+  }).default({
+    aktif: true, usdcMinUsd: 5000, usdcMaksUsd: 20_000, feeMaksPct: 1, maksJedaDetik: 120, hookPutih: [],
+    modalUsd: [8, 40], tpPct: 200, slPct: 40, timeStopMenit: 5, keluarJualLikPct: 20, maksPosisi: 3, maksPerJam: 10,
+  }),
   // ARC MIKRO (17 Sep 2026, user: "aku perlu signal chain arc yang di bawah 8k yang masih baru dan tidak rug,
   // dan ada wallet kualitas A atau B di dalamnya, usia masih di bawah 40 menit — kirim ke signal").
   // Kartu saja (paper/live tidak disentuh): pool V4 muda dari radar → saring MC/umur/likuiditas → anti-rug yang

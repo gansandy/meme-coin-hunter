@@ -1,0 +1,43 @@
+{
+  "dijalankan": "2026-09-17T08:15:42.322Z",
+  "menit": 5,
+  "jedaMs": 2000,
+  "rpc": [
+    {
+      "nama": "rpc.mainnet.arc.io",
+      "n": 138,
+      "gagal": 0,
+      "p50": 130,
+      "p95": 300,
+      "p99": 859,
+      "min": 118,
+      "maks": 1651,
+      "blokTerakhir": 21297827
+    },
+    {
+      "nama": "arc.drpc.org",
+      "n": 146,
+      "gagal": 0,
+      "p50": 47,
+      "p95": 125,
+      "p99": 250,
+      "min": 39,
+      "maks": 264,
+      "blokTerakhir": 21297829
+    }
+  ],
+  "deteksi": {
+    "n": 133,
+    "p50": 69000,
+    "p95": 150500,
+    "min": 500,
+    "maks": 284000,
+    "lolos": 0,
+    "sudahSwap": 35
+  },
+  "quote": {
+    "ok": false,
+    "ms": 0,
+    "pesan": "walletEvm kosong (tidak dijalankan)"
+  }
+}

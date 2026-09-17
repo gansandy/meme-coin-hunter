@@ -20,6 +20,10 @@
 // satu hari ≤ 60 % untung, n ≥ 30. Data < 1 hari → uji "satu hari" lemah, jadi konsentrasi per JAM ikut dilaporkan.
 //
 //   npx tsx src2/alat/bt-arc-lahir.ts --db <path> [--sejak <ms|ISO>] [--menitMaks 60] [--reaksi 1] [--modal 8]
+//
+// --dariDb membaca dari DB PRODUKSI (tabel arc_pool / arc_swap / arc_pool_liq yang diisi job `arc-swap` tiap menit)
+// alih-alih DB scratchpad riset. Dengan itu riset ini tinggal dijalankan ulang setelah 72 jam:
+//   npx tsx src2/alat/bt-arc-lahir.ts --db data/hunter.db --dariDb
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
@@ -42,16 +46,27 @@ if (!DB_PATH) { console.error("wajib --db <path>"); process.exit(1); }
 const sejakArg = argS("sejak", "");
 const SEJAK = sejakArg ? (/^\d+$/.test(sejakArg) ? Number(sejakArg) : Date.parse(sejakArg)) : 0;
 
+const DARI_DB = process.argv.includes("--dariDb");
 const db = new Database(DB_PATH, { readonly: true });
 const P2_96 = 2 ** 96;
+// Alamat USDC Arc — dipakai untuk menyusun kembali currency0/currency1 dari kolom usdc_sisi/usdc_dec DB produksi
+const U_NATIVE = "0x0000000000000000000000000000000000000000";
+const U_ERC20 = "0x3600000000000000000000000000000000000000";
 const f1 = (n: number) => (n >= 0 ? "+" : "") + n.toFixed(2);
 const pct = (a: number, b: number) => (b > 0 ? ((a / b) * 100).toFixed(1) + " %" : "-");
 
 // ------------------------------------------------------------------------------------------------------------
 // 1) Peta blok → waktu (jangkar eth_getBlockByNumber; Arc ±0,507 dtk/blok)
 // ------------------------------------------------------------------------------------------------------------
-const jangkar = db.prepare("SELECT blok, ts FROM arc_blok_jangkar ORDER BY blok").all() as Array<{ blok: number; ts: number }>;
-if (jangkar.length < 2) { console.error("jangkar blok kurang — jalankan ambil-arc-swap.ts dulu"); process.exit(1); }
+// DB produksi tidak punya tabel jangkar: arc_swap sudah menyimpan `pada` (ms) per blok, jadi dua baris ujung cukup.
+const jangkar = DARI_DB
+  ? (db.prepare("SELECT blok, pada ts FROM arc_swap ORDER BY blok ASC LIMIT 1").all() as Array<{ blok: number; ts: number }>)
+    .concat(db.prepare("SELECT blok, pada ts FROM arc_swap ORDER BY blok DESC LIMIT 1").all() as Array<{ blok: number; ts: number }>)
+  : (db.prepare("SELECT blok, ts FROM arc_blok_jangkar ORDER BY blok").all() as Array<{ blok: number; ts: number }>);
+if (jangkar.length < 2 || jangkar[0]!.blok === jangkar[jangkar.length - 1]!.blok) {
+  console.error(DARI_DB ? "arc_swap belum berisi cukup blok — biarkan job arc-swap mengumpulkan data dulu" : "jangkar blok kurang — jalankan ambil-arc-swap.ts dulu");
+  process.exit(1);
+}
 const a0 = jangkar[0]!, a1 = jangkar[jangkar.length - 1]!;
 const DTK_BLOK = (a1.ts - a0.ts) / 1000 / (a1.blok - a0.blok);
 const waktuBlok = (b: number) => a0.ts + (b - a0.blok) * DTK_BLOK * 1000;
@@ -81,9 +96,22 @@ interface Pool {
   feeUmum: number; usdBeliPertama: number; nBlokPertama: number;
 }
 
-const rowsInit = db.prepare("SELECT pool_id, blok, c0, c1, fee, tick_spacing, hooks, sqrt0 FROM arc_init_riset").all() as
-  Array<{ pool_id: string; blok: number; c0: string; c1: string; fee: number; tick_spacing: number; hooks: string; sqrt0: string }>;
-const stSwap = db.prepare("SELECT blok, li, sqrt, liq, usd, beli, fee FROM arc_swap_riset WHERE pool_id = ? ORDER BY blok, li");
+const rowsInit = db.prepare(
+  DARI_DB
+    ? `SELECT id pool_id, blok_lahir blok,
+              CASE WHEN usdc_sisi = 0 THEN (CASE WHEN usdc_dec = 18 THEN '${U_NATIVE}' ELSE '${U_ERC20}' END) ELSE token END c0,
+              CASE WHEN usdc_sisi = 1 THEN (CASE WHEN usdc_dec = 18 THEN '${U_NATIVE}' ELSE '${U_ERC20}' END) ELSE token END c1,
+              COALESCE(fee_init, fee_ppm, 0) fee, COALESCE(tick_spacing, 0) tick_spacing, COALESCE(hooks, '') hooks, sqrt0
+         FROM arc_pool
+        WHERE jenis = 'v4' AND blok_lahir IS NOT NULL AND sqrt0 IS NOT NULL AND token IS NOT NULL AND usdc_sisi IS NOT NULL AND usdc_dec IS NOT NULL`
+    : "SELECT pool_id, blok, c0, c1, fee, tick_spacing, hooks, sqrt0 FROM arc_init_riset",
+).all() as Array<{ pool_id: string; blok: number; c0: string; c1: string; fee: number; tick_spacing: number; hooks: string; sqrt0: string }>;
+if (rowsInit.length === 0) { console.error(DARI_DB ? "arc_pool belum punya pool V4 dengan sqrt0 (kolom baru migrasi 064) — tunggu job arc-swap" : "arc_init_riset kosong"); process.exit(1); }
+const stSwap = db.prepare(
+  DARI_DB
+    ? "SELECT blok, log_index li, sqrt, liq, usd, arah beli, fee_ppm fee FROM arc_swap WHERE pool_id = ? ORDER BY blok, log_index"
+    : "SELECT blok, li, sqrt, liq, usd, beli, fee FROM arc_swap_riset WHERE pool_id = ? ORDER BY blok, li",
+);
 const blokMaks = Math.round((MENIT_MAKS * 60) / DTK_BLOK);
 
 // Blok pertama likuiditas masuk per pool (ModifyLiquidity). Tanpa ini, "beli di harga lahir" bisa berarti membeli
@@ -91,7 +119,10 @@ const blokMaks = Math.round((MENIT_MAKS * 60) / DTK_BLOK);
 const likBlok = new Map<string, number>();
 const likRentang = new Map<string, { sBawah: number; sAtas: number }>();
 try {
-  for (const r of db.prepare("SELECT pool_id, blok_tambah, tick_bawah, tick_atas FROM arc_lik_riset").all() as Array<{ pool_id: string; blok_tambah: number; tick_bawah: number | null; tick_atas: number | null }>) {
+  const qLik = DARI_DB
+    ? "SELECT pool_id, MIN(blok) blok_tambah, tick_bawah, tick_atas FROM arc_pool_liq WHERE delta_liq NOT LIKE '-%' GROUP BY pool_id"
+    : "SELECT pool_id, blok_tambah, tick_bawah, tick_atas FROM arc_lik_riset";
+  for (const r of db.prepare(qLik).all() as Array<{ pool_id: string; blok_tambah: number; tick_bawah: number | null; tick_atas: number | null }>) {
     likBlok.set(r.pool_id, r.blok_tambah);
     if (r.tick_bawah !== null && r.tick_atas !== null) likRentang.set(r.pool_id, { sBawah: Math.sqrt(1.0001 ** r.tick_bawah), sAtas: Math.sqrt(1.0001 ** r.tick_atas) });
   }
@@ -375,17 +406,23 @@ const bucketHook = (p: Pool) => (p.hooks === "0x00000000000000000000000000000000
 const bucketBeliPertama = (p: Pool) => (p.usdBeliPertama < 50 ? "< $50" : p.usdBeliPertama < 250 ? "$50–250" : p.usdBeliPertama < 1000 ? "$250–1k" : "≥ $1k");
 // Pembeli unik di antara ≤7 swap pertama. HANYA pool yang masuk sampel acak arc_tx_sampel — kalau memakai semua
 // pool yang kebetulan punya tx, sampelnya condong ke pool ramai dan angkanya menipu.
+// Mode --dariDb tidak punya tabel tx: job `arc-swap` sengaja TIDAK meresolusi tx.from (satu panggilan RPC per
+// transaksi = beban puluhan kali lipat), dan sel "pembeli unik" toh BOCOR — hanya ada sebagai pembanding.
 const txDari = new Map<string, string>();
-for (const r of db.prepare("SELECT tx, dari FROM arc_tx_riset").all() as Array<{ tx: string; dari: string }>) txDari.set(r.tx, r.dari);
 const sampelTx = new Set<string>();
-try { for (const r of db.prepare("SELECT pool_id FROM arc_tx_sampel").all() as Array<{ pool_id: string }>) sampelTx.add(r.pool_id); } catch { /* belum ada */ }
-const stTx = db.prepare("SELECT tx FROM arc_swap_riset WHERE pool_id = ? ORDER BY blok, li LIMIT 7");
 const pembeliUnik = new Map<string, number>();
-for (const p of pools) {
-  if (!sampelTx.has(p.id)) continue;
-  const tx = (stTx.all(p.id) as Array<{ tx: string }>).map((r) => txDari.get(r.tx)).filter((x): x is string => !!x);
-  if (tx.length >= 5) pembeliUnik.set(p.id, new Set(tx).size);
-}
+const walletAwal = new Map<string, string[]>(); // pool → wallet pembeli di ≤ 7 swap pertama (hanya sampel acak)
+try {
+  for (const r of db.prepare("SELECT tx, dari FROM arc_tx_riset").all() as Array<{ tx: string; dari: string }>) txDari.set(r.tx, r.dari);
+  for (const r of db.prepare("SELECT pool_id FROM arc_tx_sampel").all() as Array<{ pool_id: string }>) sampelTx.add(r.pool_id);
+  const stTx = db.prepare("SELECT tx FROM arc_swap_riset WHERE pool_id = ? ORDER BY blok, li LIMIT 7");
+  for (const p of pools) {
+    if (!sampelTx.has(p.id)) continue;
+    const tx = (stTx.all(p.id) as Array<{ tx: string }>).map((r) => txDari.get(r.tx)).filter((x): x is string => !!x);
+    walletAwal.set(p.id, tx);
+    if (tx.length >= 5) pembeliUnik.set(p.id, new Set(tx).size);
+  }
+} catch { /* tabel riset tidak ada (mode --dariDb) → sel pembeli unik dilewati */ }
 // wallet papan arc_trader yang menang (net_usd > 0) di antara pembeli awal
 const walletMenang = new Set<string>();
 try {
@@ -394,8 +431,7 @@ try {
 const adaPapan = new Set<string>();
 for (const p of pools) {
   if (!pembeliUnik.has(p.id)) continue;
-  const tx = (stTx.all(p.id) as Array<{ tx: string }>).map((r) => txDari.get(r.tx)).filter((x): x is string => !!x);
-  if (tx.some((w) => walletMenang.has(w))) adaPapan.add(p.id);
+  if ((walletAwal.get(p.id) ?? []).some((w) => walletMenang.has(w))) adaPapan.add(p.id);
 }
 
 const kelompok: Kelompok[] = [
@@ -633,6 +669,51 @@ for (let u = 1; u <= 5; u++) {
 }
 cetak();
 
+// --- 4b) KONTROL BERPASANGAN untuk sel AS (syarat peninjau Astra) ---------------------------------------------
+// Pertanyaan yang dijawab: apakah untungnya datang dari "menjadi yang pertama", atau sekadar dari MEMILIH pool
+// jenis ini? Karena itu tiap pool yang LOLOS saringan AS (dua sisi, USDC nyata $5–20k, fee ≤ 1 %, tanpa hook)
+// dipasangkan dengan dirinya sendiri: satu masuk di swap ke-1, satu masuk pada detik ACAK 0–60 dtk setelah
+// likuiditas teramati — pool yang sama, exit yang sama, hanya waktunya berbeda.
+const feePct = (p: Pool) => p.feeUmum / 10_000;
+const poolAs = pools.filter((p) => !p.satuSisi && likRentang.has(p.id) && p.likAwal >= 5000 && p.likAwal <= 20_000
+  && feePct(p) <= 1 && !p.dinamis && (!p.hooks || /^0x0+$/.test(p.hooks)));
+// Exit DIBEKUKAN sama dengan varian paper AS di produksi: SL −40 / TP +200 jual 100 % / hard exit 5 mnt.
+const X_AS: ExitN = { sl: 40, tp1: 200, porsi: 1, trail: 99, ts: 5, jualBesar: false };
+cetak(`### 4b. Kontrol berpasangan sel AS (pool yang sama, waktu masuk berbeda — exit dibekukan ${namaExitN(X_AS)})`);
+cetak();
+cetak(`Penyebut saringan AS: ${pools.length} pool ber-swap → dua sisi ${pools.filter((p) => !p.satuSisi && likRentang.has(p.id)).length} ` +
+  `→ USDC $5–20k ${pools.filter((p) => !p.satuSisi && likRentang.has(p.id) && p.likAwal >= 5000 && p.likAwal <= 20_000).length} ` +
+  `→ fee ≤ 1 % ${pools.filter((p) => !p.satuSisi && likRentang.has(p.id) && p.likAwal >= 5000 && p.likAwal <= 20_000 && feePct(p) <= 1 && !p.dinamis).length} ` +
+  `→ tanpa hook **${poolAs.length}**.`);
+cetak();
+if (poolAs.length === 0) {
+  cetak(`Tidak ada pool yang lolos saringan AS pada data ini.`);
+} else {
+  const titikAwal = poolAs.map((p) => titikMasuk(p, { nama: "swap ke-1", jenis: "k", nilai: 1 })).filter((t): t is Titik => t !== null);
+  // pasangan acak: detik acak 0–60 sesudah blok likuiditas teramati (bukan sesudah blok lahir)
+  const titikAcak: Titik[] = [];
+  for (const p of poolAs) {
+    const lik = likBlok.get(p.id);
+    if (lik === undefined) continue;
+    const blokMasuk = lik + 1 + Math.round((acak() * 60) / DTK_BLOK);
+    let seb: Sw | null = null, i = p.sw.length;
+    for (let j = 0; j < p.sw.length; j++) { if (p.sw[j]!.blok >= blokMasuk) { i = j; break; } seb = p.sw[j]!; }
+    if (i >= p.sw.length) continue; // tidak ada swap sesudah titik itu → tidak bisa dievaluasi
+    titikAcak.push({ p, i, spot: seb ? seb.h : 1, likUsd: seb ? seb.likUsd : p.kedalamanAwal, usdcAda: seb ? seb.usdcAda : p.likAwal, fee: seb ? seb.fee : p.feeUmum, tMasuk: (blokMasuk - p.lahirBlok) * DTK_BLOK });
+  }
+  cetak(`| skenario | n | menang | total $ | /posisi $ | tanpaTerbaik $ | paruh1/paruh2 |`);
+  cetak(`|---|---|---|---|---|---|---|`);
+  for (const [nama, titik] of [["masuk swap ke-1 (AS)", titikAwal], ["kontrol: acak 0–60 dtk sesudah likuiditas", titikAcak]] as const) {
+    if (titik.length === 0) { cetak(`| ${nama} | 0 | - | - | - | - | - |`); continue; }
+    const h = uji(titik, X_AS, MODAL, nama).ev;
+    cetak(`| ${nama} | ${h.n} | ${(h.menang * 100).toFixed(0)} % | ${f1(h.total)} | ${f1(h.total / h.n)} | ${f1(h.tanpaTerbaik)} | ${f1(h.paruh1.tanpaTerbaik)}/${f1(h.paruh2.tanpaTerbaik)} |`);
+  }
+  cetak();
+  cetak(`> ${poolAs.length} pool lolos saringan AS. Bila baris kontrol sama baiknya dengan baris "swap ke-1", ` +
+    `edge-nya ada pada PEMILIHAN pool, bukan pada kecepatan — dan mengejar jendela 2,5–10 dtk tidak perlu.`);
+}
+cetak();
+
 // --- kebutuhan data ---
 cetak(`## 5. Berapa hari data lagi untuk n ≥ 30 per sel`);
 cetak();
@@ -677,10 +758,13 @@ cetak();
 // ------------------------------------------------------------------------------------------------------------
 // 7) Tulis berkas
 // ------------------------------------------------------------------------------------------------------------
+// --out <nama> menulis ke hasil-<nama>.md/.json — dipakai untuk uji asap & untuk menjalankan ulang riset pada
+// data 72 jam tanpa menimpa hasil-n.md yang sudah jadi rujukan direktur.
+const NAMA_OUT = argS("out", "n");
 const dir = path.join(process.cwd(), "docs", "riset");
 fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, "hasil-n.md"), baris.join("\n") + "\n");
-fs.writeFileSync(path.join(dir, "hasil-n.json"), JSON.stringify({
+fs.writeFileSync(path.join(dir, `hasil-${NAMA_OUT}.md`), baris.join("\n") + "\n");
+fs.writeFileSync(path.join(dir, `hasil-${NAMA_OUT}.json`), JSON.stringify({
   dijalankan: new Date().toISOString(), dbPath: DB_PATH, dtkPerBlok: DTK_BLOK,
   jendela: { dari: tMin, sampai: tMaks, jam: jamData },
   data: { initTotal: rowsInit.length, usdcLahir: nLahir, berSwap: pools.length, lahirMati: nTanpaSwap, bukanUsdc: nBukanUsdc },
@@ -690,5 +774,5 @@ fs.writeFileSync(path.join(dir, "hasil-n.json"), JSON.stringify({
   top: semuaHasil.slice(0, 20).map((h) => ({ masuk: h.masuk, exit: h.exit, n: h.ev.n, menang: h.ev.menang, total: h.ev.total, tanpaTerbaik: h.ev.tanpaTerbaik, paruh1: h.ev.paruh1.tanpaTerbaik, paruh2: h.ev.paruh2.tanpaTerbaik, tetangga: h.ev.tetangga, jamTerbesarPct: h.jamPct, tanpaFee: h.ev.tanpaFee, lolos: h.ev.lolos, kenapa: h.ev.kenapa })),
   lolos: lolos.length, kontrol,
 }, null, 2) + "\n");
-console.log(`\ndocs/riset/hasil-n.md + hasil-n.json ditulis (${baris.length} baris).`);
+console.log(`\ndocs/riset/hasil-${NAMA_OUT}.md + hasil-${NAMA_OUT}.json ditulis (${baris.length} baris).`);
 db.close();

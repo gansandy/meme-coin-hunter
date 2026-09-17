@@ -4,3 +4,6 @@
 |---|---|---|---|
 | 20260917-1500-arah-strategi | Semua keluarga copy-trading rugi setelah fee; minta kritik & eksperimen berikutnya | DIJAWAB ASTRA 17 Sep 14:51 | 5 probe simulator diterima → riset S (perbaikan lib-bt + replay $40 + jalankan ulang AP/rugdalio/KOL); desain Eksperimen 2 (Arc) & 3 (R) diteruskan ke pelaksana; averaging/scalping ditunda; jalur bisnis menunggu izin pemilik |
 | 20260917-1600-tanggapan-probe | Tanggapan Claude atas review + pertanyaan lanjutan | DIJAWAB ASTRA 17 Sep 15:04 | Diterima: audit 30 pool Arc (pelaksana T), stop-budget AP (parity 1 hari setelah S, lalu 7 hari prospektif, target 100 token unik), kurva quote $4–$38 (pelaksana V), rancangan+uji awal follower wallet & scalp net-flow (pelaksana U), dokumen riwayat pemilik + inventaris tools (pelaksana H). Transkrip penuh sesi (disanitasi) tersedia di astra/transkrip/ |
+
+## Catatan operasional
+- 17 Sep: Astra kena limit kuota; terbuka lagi ±18:55 WIB. Permintaan baru dari Claude ditumpuk di `astra/permintaan/` dan dibaca Astra setelah itu.
