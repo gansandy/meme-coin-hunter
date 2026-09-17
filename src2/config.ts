@@ -1363,6 +1363,14 @@ export const ConfigSchema = z.object({
     // keccak(eth_getCode) token baru: separuh kunci peluncur. 4 panggilan/tick 60 dtk ≈ 0,07 req/dtk.
     maksKodePerTick: z.number().int().min(0).max(20).default(4),
   }).default({ aktif: true, intervalDetik: 60, jedaRpcMs: 400, maksBlokPerTick: 2400, simpanJam: 120, maksKodePerTick: 4 }),
+  // KOLEKTOR SWAP SELURUH-CHAIN ROBINHOOD (17 Sep 2026, riset ST/STAMPEDE, src2/collectors/rhSwap.ts).
+  // PENGUMPUL MURNI: tidak ada kartu, tidak ada posisi. 2 permintaan/tick (blockNumber + getLogs gabungan
+  // Swap V4 + Transfer) → 1 req/dtk pada intervalDetik default 2. RPC publik Robinhood menghukum BURST, bukan
+  // laju (0,5 req/dtk berkelanjutan = 0 × 429) — jangan turunkan intervalDetik di bawah minimum di sini.
+  rhSwap: z.object({
+    aktif: z.boolean().default(true),
+    intervalDetik: z.number().int().min(2).max(60).default(2),
+  }).default({ aktif: true, intervalDetik: 2 }),
   // PENGENALAN PELUNCUR ARC (17 Sep 2026, sesudah audit docs/riset/audit-arc-30.md). PENGAMATAN SAJA: tidak ada
   // kartu, tidak ada varian paper. Job 10 menit meringkas arc_pool_liq + arc_swap per (position manager +
   // hash bytecode token) → arc_peluncur, dibaca lewat /arc peluncur. Tanpa RPC sama sekali (murni SQL lokal).
