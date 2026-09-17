@@ -9,6 +9,7 @@ import { logger } from "../util/logger.js";
 import { formatJakarta, jakartaDateKey, jakartaHour } from "../util/time.js";
 import { daftarHijauEfektif } from "./daftarHijau.js";
 import { kalibrasiSkorRug } from "./skorRugToken.js";
+import { ringkasCepat } from "../cepat/pantauWalletCepat.js";
 
 const usd = (v: number) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(2)}`;
 
@@ -79,6 +80,13 @@ export function ringkasLaporanPm(jam = 24): string {
     const pnl = s.reduce((a, p) => a + (p.realized_pnl_usd / p.invested_usd) * 8, 0);
     baris.push(`📄 Paper ${v} ${chain}: ${s.length} tutup, menang ${s.filter((p) => p.realized_pnl_usd > 0).length}, per $8 ${usd(pnl)}`);
   }
+
+  // 3b. Jalur cepat (Riset M) — satu baris pengukur bayangan: berapa cepat kita mendengar chain sendiri
+  // dibanding alert copyfomo, dan berapa banyak beli KOL yang copyfomo lewatkan. Tidak ada posisi dari sini.
+  try {
+    const c = ringkasCepat(jam);
+    if (c) baris.push(c);
+  } catch (err) { logger.debug({ err: String(err) }, "laporan PM: ringkasan jalur cepat gagal"); }
 
   // 4. Skor rug & daftar trader
   const kal = kalibrasiSkorRug(7, db);

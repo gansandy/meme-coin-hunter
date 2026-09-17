@@ -489,6 +489,7 @@ export async function buatApp() {
     tutup("sumberData", "birdeyeApiKey");
     tutup("sumberData", "cryptoPanicApiKey");
     if (c.fomoWallet) { c.fomoWallet.rpc = "(disembunyikan)"; c.fomoWallet.wss = "(disembunyikan)"; } // URL RPC bisa memuat kunci (Alchemy/Helius)
+    if (c.cepat) c.cepat.wss = "(disembunyikan)"; // idem: URL WebSocket jalur cepat memuat api-key Helius
     return c;
   });
 
