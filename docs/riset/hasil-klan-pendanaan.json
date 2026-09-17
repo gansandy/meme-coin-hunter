@@ -1,0 +1,409 @@
+{
+  "dibuat": "2026-09-17T13:08:56.468Z",
+  "blokAwal": 39466091,
+  "blokAkhir": 65386091,
+  "hasil": {
+    "bjornXBT": {
+      "alamat": "0xecc0c56dc499d4b8df20907a4052b9af6631a390",
+      "nTokenDisentuh": 26,
+      "chunkOk": 33,
+      "chunkGagal": 19,
+      "masuk": [
+        {
+          "wallet": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+          "n": 23,
+          "token": 11
+        },
+        {
+          "wallet": "0xc93ef1f0f34778a0c80ce33859fbfe2fce9af93e",
+          "n": 4,
+          "token": 1
+        },
+        {
+          "wallet": "0x1aaae8f679118af8f41cad43fc6049417c982edb",
+          "n": 2,
+          "token": 1
+        },
+        {
+          "wallet": "0x6cc1f9e90d5cc025c42e90c0da40b1a4a7d2e939",
+          "n": 2,
+          "token": 1
+        },
+        {
+          "wallet": "0x82753967e6998382fee953067083684d98b2afc1",
+          "n": 2,
+          "token": 1
+        },
+        {
+          "wallet": "0x5d87c316d9c726c019007906d36a7363233f49de",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0x9b0b385518a4f340486cdabde9fb4b8ce35a007b",
+          "n": 1,
+          "token": 1
+        }
+      ],
+      "keluar": [
+        {
+          "wallet": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+          "n": 29,
+          "token": 23
+        }
+      ]
+    },
+    "AFoolOne": {
+      "alamat": "0xdae46d850edf73071668bc72fdb7faa912637fad",
+      "nTokenDisentuh": 93,
+      "chunkOk": 38,
+      "chunkGagal": 14,
+      "masuk": [
+        {
+          "wallet": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+          "n": 144,
+          "token": 34
+        },
+        {
+          "wallet": "0xa1d65242d367501d9a261389a69005e584f4786a",
+          "n": 19,
+          "token": 2
+        },
+        {
+          "wallet": "0xc2f799ff3c16dbe4801a8bf9c9b47177bcfd2479",
+          "n": 10,
+          "token": 10
+        },
+        {
+          "wallet": "0x0000000000000000000000000000000000000000",
+          "n": 3,
+          "token": 1
+        },
+        {
+          "wallet": "0x41790911f33adabc8efc3ca693410c5988f9237d",
+          "n": 3,
+          "token": 3
+        },
+        {
+          "wallet": "0xe30e99b820cb94218d60156e2b5c43346af3b71c",
+          "n": 2,
+          "token": 2
+        },
+        {
+          "wallet": "0xa26134b94dfd5143e2bb74fd4a04200e6e852800",
+          "n": 2,
+          "token": 2
+        },
+        {
+          "wallet": "0x7bfb183a67279a603bed465cb50b0cb1d15c6908",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0x5543dcb1b30965a6fd354b405cc30d8c5ecc163c",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0x05302fd138e173975992b9a01a9d4b67178ffee3",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0x7268ab100a137ddf94ffb15ad7c53ed46d995749",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0x7ac7d34108d833bf24561550d7e237ababea10cf",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0xa6b918b0b63de64aec7ae6a8b1d3df529b0fe8a2",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0xbdd7550eef2853673c47ed0515841b04667dfbfa",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0x6930690e2e037f4a5733f46a8c9fcc6b5dc2000e",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0x674692f08f7d16ef48c6736c80ef3d6ee40448c6",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0xe362edf2e2684f5d34e541ea58e299ab7787e234",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0xd91e3fc2a6e9486e08b20e89086a08f1595d8dbe",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0xa24e001129f433c7a4b73141ee251e64a6730236",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0xab1a1d9431b8bd13cdc9e13a8cf3a62cfe425990",
+          "n": 1,
+          "token": 1
+        }
+      ],
+      "keluar": [
+        {
+          "wallet": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+          "n": 78,
+          "token": 28
+        }
+      ]
+    },
+    "0xcryptosaiyan": {
+      "alamat": "0x448479536078083d407a37f03863349d4e124268",
+      "nTokenDisentuh": 34,
+      "chunkOk": 36,
+      "chunkGagal": 16,
+      "masuk": [
+        {
+          "wallet": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+          "n": 49,
+          "token": 15
+        },
+        {
+          "wallet": "0xe6fd5e5aa3d7947303a014ea43e03366e18c396c",
+          "n": 4,
+          "token": 1
+        },
+        {
+          "wallet": "0x155460080b897b23db3ae463adeca48e2786112b",
+          "n": 2,
+          "token": 2
+        },
+        {
+          "wallet": "0x0000000000000000000000000000000000000000",
+          "n": 2,
+          "token": 1
+        },
+        {
+          "wallet": "0x7bfb183a67279a603bed465cb50b0cb1d15c6908",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0x3e927ab9e5cdaba0d9487646b7ee7cad891518b8",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0x52cacc411835eb711c20b8bb2ae5ff047a6323fd",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0x3d78c5d2062bd73def5a7010d5fdc31015e66e66",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0xf70da97812cb96acdf810712aa562db8dfa3dbef",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0xd2f80125717a0aa5df82730f8b48c4a8c50eac40",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0x6873699644c35edebf171240232005f6e98ecbd1",
+          "n": 1,
+          "token": 1
+        },
+        {
+          "wallet": "0x707dd1d55c74df813e637b5b66599e1cdba179d9",
+          "n": 1,
+          "token": 1
+        }
+      ],
+      "keluar": [
+        {
+          "wallet": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+          "n": 18,
+          "token": 16
+        }
+      ]
+    },
+    "itszerocap": {
+      "alamat": "0xa84c8edd70243399897eb3404623126a7256e1f8",
+      "nTokenDisentuh": 187,
+      "chunkOk": 32,
+      "chunkGagal": 20,
+      "masuk": [
+        {
+          "wallet": "0x778e344d7e92caec1e51e7db4d4c11cfadc1008a",
+          "n": 285,
+          "token": 1
+        },
+        {
+          "wallet": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+          "n": 235,
+          "token": 93
+        },
+        {
+          "wallet": "0x4285d6c17e3e72f90f34260d03ff884c3251b3b4",
+          "n": 131,
+          "token": 1
+        },
+        {
+          "wallet": "0x067292a5e0fbfb57e9c6bff0aac659932939580b",
+          "n": 67,
+          "token": 1
+        },
+        {
+          "wallet": "0xb1a7a3a37f41e4dc9507f9b0f946b7f786c4afb4",
+          "n": 40,
+          "token": 2
+        },
+        {
+          "wallet": "0xe543e1e5b793503f7f4bfdb468f518436285667d",
+          "n": 38,
+          "token": 1
+        },
+        {
+          "wallet": "0xe8b5faf559033a9515142fa1ca4d142565de2bb1",
+          "n": 36,
+          "token": 1
+        },
+        {
+          "wallet": "0xaa46a4b3ef3edcc615a463d1e8541efbbb35ffbb",
+          "n": 34,
+          "token": 1
+        },
+        {
+          "wallet": "0xc2f799ff3c16dbe4801a8bf9c9b47177bcfd2479",
+          "n": 30,
+          "token": 13
+        },
+        {
+          "wallet": "0xe4dea0485d98c3ed0c7dcea52c4d69017b611fd0",
+          "n": 26,
+          "token": 1
+        },
+        {
+          "wallet": "0x0000000000000000000000000000000000000000",
+          "n": 19,
+          "token": 1
+        },
+        {
+          "wallet": "0xc93ef1f0f34778a0c80ce33859fbfe2fce9af93e",
+          "n": 17,
+          "token": 1
+        },
+        {
+          "wallet": "0x44ea6f4805b92b14951c109fed1ef55d6fa6d084",
+          "n": 15,
+          "token": 7
+        },
+        {
+          "wallet": "0x89890b0a137a059c49b563441519242bc1688037",
+          "n": 12,
+          "token": 1
+        },
+        {
+          "wallet": "0x5bae9da80ae420109cbc6d7718e98208ddeeef14",
+          "n": 9,
+          "token": 1
+        },
+        {
+          "wallet": "0xe25e9bc31d24bb652fb6e2e466d7c9c89701173e",
+          "n": 9,
+          "token": 1
+        },
+        {
+          "wallet": "0xf4ae5335fb1956fe24c584eeda31cc34c89971be",
+          "n": 8,
+          "token": 1
+        },
+        {
+          "wallet": "0xbd49c8538414178d06ba809ea684ac4347c3e96d",
+          "n": 6,
+          "token": 1
+        },
+        {
+          "wallet": "0xf1df5af85fc86032d4f8a0e64efa65dab8e89705",
+          "n": 6,
+          "token": 2
+        },
+        {
+          "wallet": "0xf914632c715ab01cd198e0194a4dc80b37bb6a99",
+          "n": 3,
+          "token": 3
+        }
+      ],
+      "keluar": [
+        {
+          "wallet": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+          "n": 137,
+          "token": 76
+        },
+        {
+          "wallet": "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+          "n": 27,
+          "token": 1
+        }
+      ]
+    }
+  },
+  "bersama": [
+    {
+      "wallet": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+      "anggota": [
+        "bjornXBT",
+        "AFoolOne",
+        "0xcryptosaiyan",
+        "itszerocap"
+      ]
+    },
+    {
+      "wallet": "0xc93ef1f0f34778a0c80ce33859fbfe2fce9af93e",
+      "anggota": [
+        "bjornXBT",
+        "itszerocap"
+      ]
+    },
+    {
+      "wallet": "0xc2f799ff3c16dbe4801a8bf9c9b47177bcfd2479",
+      "anggota": [
+        "AFoolOne",
+        "itszerocap"
+      ]
+    },
+    {
+      "wallet": "0x0000000000000000000000000000000000000000",
+      "anggota": [
+        "AFoolOne",
+        "0xcryptosaiyan",
+        "itszerocap"
+      ]
+    },
+    {
+      "wallet": "0x7bfb183a67279a603bed465cb50b0cb1d15c6908",
+      "anggota": [
+        "AFoolOne",
+        "0xcryptosaiyan"
+      ]
+    }
+  ],
+  "nReq": 239,
+  "selesai": true
+}

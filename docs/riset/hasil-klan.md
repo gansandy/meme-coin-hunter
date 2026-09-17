@@ -520,3 +520,42 @@ Dua akibat penting:
    "infrastruktur bersama" karena itu menjadi **wajib, bukan opsional**, dan kesimpulan kepemilikan
    bersama dari jejak pendanaan pada dompet kontrak **jauh lebih lemah** daripada pada EOA biasa.
    BSC dan Base dilewati dari jejak pendanaan karena nonce ≤ 1 di sana = hanya penyebaran kontrak.
+
+## B.4 Jejak pendanaan on-chain — **nol side wallet pribadi**
+
+Izin pemilik dipakai: `eth_getLogs` Transfer **30 hari** (blok 39.466.091 → 65.386.091), chunk 1 juta blok,
+jeda 600 ms, 429 dihormati, **RPC publik Robinhood saja — Alchemy tidak disentuh**. 239 request.
+Angka mentah: `docs/riset/hasil-klan-pendanaan.json`.
+
+**Batas yang harus dibaca lebih dulu:** dari 52 chunk per alamat, **14–20 gagal** (RPC "log query timed
+out" pada rentang lama). Cakupan efektif **62–73 %** jendela 30 hari. Jadi ini **batas bawah** — pasangan
+yang tidak terlihat belum tentu tidak ada.
+
+| lawan transaksi | muncul pada | arah | volume |
+|---|---|---|---|
+| **`0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f`** | **keempat anggota** | masuk **dan** keluar | bjornXBT 23↓/29↑ · AFoolOne 144↓/78↑ · 0xcryptosaiyan 49↓/18↑ · itszerocap 235↓/137↑, sampai **93 token** |
+| `0x0000…0000` (alamat nol) | 3 anggota | masuk | mint/burn |
+| `0xc93ef1f0f34778a0c80ce33859fbfe2fce9af93e` | bjornXBT, itszerocap | masuk | 4 tx / 1 token |
+| `0xc2f799ff3c16dbe4801a8bf9c9b47177bcfd2479` | AFoolOne, itszerocap | masuk | 10 tx / 10 token |
+| `0x7bfb183a67279a603bed465cb50b0cb1d15c6908` | AFoolOne, 0xcryptosaiyan | masuk | 1 tx / 1 token |
+
+**Hasil: tidak ada side wallet pribadi yang ditemukan.** Satu alamat —
+`0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f` — adalah lawan transaksi **setiap** anggota, di **kedua
+arah**, pada puluhan token berbeda. Itu bukan "dompet cadangan seseorang"; itu **router/penyelesaian Fomo
+yang dipakai bersama**, persis kategori yang penyaring "infrastruktur bersama" di §3 dibuat untuk membuang.
+Alamat nol adalah mint/burn. Tiga sisanya dipakai dua anggota sekaligus dengan volume sangat kecil —
+kandidat router/agregator, bukan bukti kepemilikan bersama.
+
+Sesudah infrastruktur dibuang, yang tersisa untuk tiap anggota hanyalah lawan **sekali-dua kali pada satu
+token** — tidak ada pasangan berulang yang bisa disebut side wallet. Pada itszerocap ada beberapa lawan
+ber-frekuensi tinggi tetapi **satu token saja** (`0x778e344d…` 285 tx/1 token, `0x4285d6c1…` 131 tx/1
+token, `0x067292a5…` 67 tx/1 token) — pola khas **kontrak pool/pair** token itu, bukan dompet orang.
+
+**Jadi dugaan pemilik "mungkin mereka punya side wallet yang perlu dideteksi" tidak didukung bukti
+on-chain untuk Elit Global.** Dan sebagaimana diperingatkan di §B.3, pada dompet **kontrak** lahiran satu
+factory, jejak pendanaan memang tidak mampu memisahkan "dompet kedua orang yang sama" dari "pengguna lain
+di platform yang sama" — sehingga hasil nol di sini adalah **nol yang lemah**, bukan bantahan kuat.
+
+Ini juga menutup pertanyaan §3.1 dari sisi lain: 31 "kandidat side wallet" Fantom Troupe yang ditemukan
+lewat co-buy **tidak** memperoleh dukungan pendanaan, dan detektor "side wallet keluar" tetap tanpa daya
+prediksi (n = 10, +30/+60 mnt identik acak).
