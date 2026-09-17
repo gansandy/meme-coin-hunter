@@ -226,17 +226,50 @@ punya cukup kejadian**. Deteksinya tetap dipasang di produksi supaya kejadian te
 
 ---
 
-## 4. Apa yang bisa ditiru, dan jeda waktunya
+## 4. Uji "tiru wallet ini" per handle — **tidak satu pun layak ditiru**
+
+Perintah pemilik: *"analisa cara kerja wallet mereka dan gunakan"*. Jadi setiap handle diuji langsung
+sebagai aturan: **masuk +45 dtk sesudah beli PERTAMA-nya pada tiap token**, exit E1 (SL −30 / TP +50
+jual 50 % / trailing 30 / time-stop keras 60 mnt), $38/posisi, biaya nyata per chain, kontrol acak-sesudah
+50 seed. Penyebut = seluruh pemicu (termasuk yang tidak dapat quote).
+
+| handle | n / sinyal | menang | **total $38** | tanpaTerbaik | konsentrasi | kontrol acak (menang dari 50 seed) | vonis |
+|---|---|---|---|---|---|---|---|
+| ineedtowin | 13/24 | 54 % | **+102,7** | +44,5 | 33 % | −50,5 (**50/50**) | ❌ satu hari **72 %** dari untung; paruh 1 ≤ 0 |
+| n3ar | 2/3 | 100 % | **+120,2** | +5,7 | **95 %** | −2,0 (49/50) | ❌ n=2; satu hari **95 %** dari untung |
+| peakflowstate | 1/2 | 0 % | −1,4 | 0,0 | — | −2,4 (29/50) | ❌ n=1 |
+| itszerocap | 1/3 | 0 % | −3,2 | 0,0 | — | −0,1 (0/50) | ❌ n=1 |
+| smokey0x | 1/2 | 0 % | −8,7 | 0,0 | — | −2,0 (14/50) | ❌ n=1 |
+| **unipcs** | 3/6 | 0 % | **−24,8** | −22,9 | 0 % | −12,1 (2/50) | ❌ kalah dari acak |
+| pedrigavifrenki | 9/17 | 56 % | −25,7 | −38,2 | 44 % | −38,8 (35/50) | ❌ n=9 |
+| traderpow | 4/8 | 0 % | −45,6 | −42,4 | 0 % | −10,3 (1/50) | ❌ kalah dari acak |
+| ndf_sonar_trade | 7/16 | 0 % | −83,9 | −80,2 | 0 % | −27,9 (0/50) | ❌ kalah dari acak |
+| rowdy (pendiri) | 13/21 | 8 % | **−143,5** | −145,0 | 100 % | −30,9 (**0/50**) | ❌ kalah dari acak di 50/50 seed |
+| **thenightowl888** | **59/115** | 36 % | **−177,6** | −272,9 | 22 % | −258,9 (40/50) | ❌ tanpaTerbaik ≤ 0; kedua paruh ≤ 0 |
+| **xfilesboy** | **40/70** | 33 % | **−248,1** | −319,8 | 30 % | −114,8 (1/50) | ❌ kalah dari acak |
+| lilcutie / AFoolOne | — | — | — | — | — | — | tidak ada titik masuk yang punya quote |
+
+**LOLOS: 0 dari 13.** Dua yang totalnya positif gugur karena satu hari menyumbang 72 % dan 95 % dari
+seluruh untung — persis pola yang gerbang `evaluasi` dibuat untuk menangkap.
+
+> **Koreksi terhadap dugaan saya sendiri di §1.** Berdasarkan hit rate saya sempat menandai xfilesboy
+> (38,6 %) dan thenightowl888 (37,3 %) sebagai "kandidat terkuat untuk ditiru". **Uji ini membantah
+> dugaan itu**: keduanya justru paling rugi dalam angka absolut (−$248 dan −$178), dan xfilesboy kalah
+> dari momen acak di 49 dari 50 seed. Artinya **"hit ≥1,8× dalam 24 jam di harga alert" tidak bertahan
+> melewati latensi +45 dtk, exit kita, dan biaya nyata.** Metrik hit rate berguna untuk memeringkat
+> trader, tetapi **bukan** janji bahwa menyalinnya menguntungkan. Ini penguatan langsung `hasil-s`
+> (copy-alert rugi sesudah biaya nyata) pada populasi yang pemilik anggap elit.
+
+### 4.1 Ringkasan: apa yang bisa diambil, dan jeda waktunya
 
 | yang bisa ditiru | jeda kita | layak? |
 |---|---|---|
-| **Masuk pada beli anggota PERTAMA** (k=1) | +45 dtk | Satu-satunya arah yang angkanya positif (+$101…+$127). **Belum lolos** (n kecil, konsentrasi 73–87 %). Perlu diuji ulang dengan n lebih besar sebelum dipakai. |
-| Menunggu anggota kedua/ketiga (konfluensi) | puluhan menit | **Tidak.** Terbukti merusak hasil di 6/6 sel berpasangan. Ini yang paling penting dari seluruh riset ini. |
-| Meniru **xfilesboy** (scalp puncak, masuk t+13 mnt, keluar t+7 mnt) | +45 dtk | Hit 38,6 % (n=114) menarik, tetapi jendela pegangnya hanya **6,9 menit** — latensi kita memakan ~11 % jendela sebelum biaya. Perlu uji khusus. |
-| Meniru **thenightowl888** (n=410, hit 37,3 %, pegang 24 mnt, 2 irisan) | +45 dtk | **Kandidat terkuat**: penyebut terbesar, jendela pegang 24 menit masih muat untuk latensi kita, dan exit 2-irisan sejalan dengan pelajaran `hasil-pw`. |
-| Meniru **unipcs** (PnL terbesar) | — | **Tidak dengan alat kita.** Horizon dia 3,6 hari pada token ber-mcap $7,5 jt; exit 60 mnt/6 j kita salah alat, dan hit 24 jam-nya 0/14. |
-| Mengikuti entri **≤60 dtk sesudah lahir** (thenightowl888) | +45 dtk | **Tidak bisa** — itu akses orang dalam/otomasi peluncuran, kita selalu terlambat. |
-| "Side wallet keluar" sebagai tanda keluar | ±0 | Belum terbukti (n=10, sama dengan acak). Dikumpulkan, belum dipakai. |
+| Menunggu anggota kedua/ketiga (**konfluensi klan**) | puluhan menit | **Tidak.** Merusak hasil di 6/6 sel berpasangan (k=1 +$102…+$127 vs konfluensi −$43…−$101). Temuan terpenting riset ini. |
+| Menyalin **satu** anggota mana pun (k=1 per handle) | +45 dtk | **Tidak.** 0 dari 13 handle lolos; 5 kalah dari momen acak. Angka k=1 agregat yang positif di §2 ternyata berasal dari satu-dua token, bukan dari keunggulan yang berulang. |
+| Meniru **unipcs** (PnL terbesar, $14,07 jt) | — | **Tidak dengan alat kita.** Horizon dia 3,6 hari pada token ber-mcap $7,5 jt; exit 60 mnt/6 j kita salah alat, hit 24 jam 0/14, uji tiru −$24,8 dan kalah acak. |
+| Mengikuti entri **≤60 dtk sesudah lahir** (thenightowl888) | +45 dtk | **Tidak bisa** — akses orang dalam/otomasi peluncuran; pada latensi kita selalu terlambat. |
+| "Side wallet keluar" sebagai tanda keluar | ±0 | Belum terbukti (n=10, +30/+60 mnt identik dengan acak). Dikumpulkan, belum dipakai. |
+| **Yang benar-benar bisa diambil** | — | Tiga hal **negatif** yang menghemat uang: (a) jangan bangun sinyal konfluensi klan; (b) jangan peringkat trader dengan PnL papan peringkat; (c) jangan anggap hit-rate-di-harga-alert sebagai bukti bisa disalin — ia tidak selamat melewati latensi dan biaya kita. |
 
 ---
 
@@ -246,10 +279,16 @@ punya cukup kejadian**. Deteksinya tetap dipasang di produksi supaya kejadian te
   mcap tiap anggota, % anggota, side wallet terdeteksi) dan **👑 KLAN KELUAR** saat anggota/side wallet
   menjual. Posisi **PAPER** varian **KE** lewat `bukaPosisiUji`; **tidak** dimasukkan `pt.varianGerbang`,
   jadi tidak pernah menyentuh live.
-* Karena **tidak ada sel yang lolos**, config dipasang dengan `klanElit.lolosUji = false` → setiap kartu
-  membawa peringatan eksplisit *"Sinyal ini BELUM lolos uji backtest — pantau, jangan dianggap
-  rekomendasi"*, dan parameter memakai default pra-registrasi `k = 3`, `W = 60` (yang di data 14 hari
-  menghasilkan **nol** sinyal — jadi kartu ini akan jarang sekali muncul, sebagaimana mestinya).
+* **`klanElit.aktif` default `false`.** Pra-registrasi §7 mengunci di muka: tidak ada sel yang lolos →
+  varian dipasang **mati**. Saya menahan diri menyalakannya sendiri karena itulah yang saya janjikan
+  sebelum melihat hasil, dan karena `jangan-tambah-aturan-dulu.md` melarang menambah kartu baru sebelum
+  hasil uji terlihat — hasilnya sekarang terlihat, dan negatif.
+  **Menyalakannya satu baris:** `klanElit.aktif = true`.
+  Perlu diketahui sebelum menyalakan: pada `k = 3`, `W = 60` (default pra-registrasi) data 14 hari
+  menghasilkan **NOL** sinyal, jadi menyalakannya praktis tidak melakukan apa-apa. Menurunkannya ke
+  `k = 2` memberi ≈1,7 sinyal/hari, tetapi justru konfigurasi itulah yang diuji **−$71 per $38/posisi**.
+* `klanElit.lolosUji = false` → setiap kartu membawa peringatan eksplisit *"Sinyal ini BELUM lolos uji
+  backtest — pantau, jangan dianggap rekomendasi"*.
 * `klanElit.handleTambahan` = unipcs, 0xcryptosaiyan, bjornXBT, Hands, itszerocap, AFoolOne — dipantau
   ke depan meski empat di antaranya belum terliput data.
 * `/klan` di Telegram: profil klan, konfluensi 24 jam, token yang masih dipegang ≥2 anggota (CA penuh),
@@ -277,6 +316,10 @@ punya cukup kejadian**. Deteksinya tetap dipasang di produksi supaya kejadian te
 2. **Izin jejak pendanaan.** Untuk memastikan 31 kandidat itu benar-benar side wallet (bukan pengikut
    cepat), saya perlu `eth_getLogs` Transfer 30 hari atas ±10 alamat. Kuota Alchemy/Bitquery habis —
    perlu izin Anda dan/atau kunci RPC berbayar.
-3. **Arah berikutnya.** Data mengarah kuat ke **thenightowl888** (n=410, hit 37,3 %, pegang 24 mnt) dan
-   **xfilesboy** (n=114, hit 38,6 %), bukan ke konfluensi klan. Apakah saya lanjutkan dengan uji per-handle
-   penuh atas dua wallet itu (aturan masuk/keluar mereka + kontrol acak), alih-alih meneruskan KE?
+3. **Arah berikutnya.** Riset ini menutup dua jalan sekaligus: konfluensi klan **dan** penyalinan
+   per-handle (0 dari 13 lolos, termasuk unipcs). Saya tidak punya kandidat positif untuk diusulkan dari
+   data klan. Menurut saya langkah paling berguna berikutnya bukan mencari trader lain untuk disalin,
+   melainkan menjawab **mengapa** exit kita menghancurkan hit rate 37–39 %: xfilesboy memegang 6,9 menit
+   dan thenightowl888 23,7 menit, sementara exit uji kita memakai time-stop 60 menit dan TP +50 %.
+   Boleh saya jalankan satu riset pendek yang **mencocokkan exit dengan lama pegang wallet yang ditiru**
+   (mis. time-stop 10/25 mnt, TP +20/+30 %) sebelum kita menyimpulkan wallet-wallet ini tidak berguna?

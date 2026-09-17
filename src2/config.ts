@@ -1143,8 +1143,10 @@ export const ConfigSchema = z.object({
   // VARIAN KE — KLAN ELIT (pemilik 17 Sep 2026): konfluensi beli beberapa anggota satu klan fomo.family pada token
   // yang sama dalam jendela pendek. PAPER saja (kode "KE"), TIDAK pernah masuk pt.varianGerbang.
   // `namaKlan` kosong → klan ber-PnL tertinggi dipakai. Riset: docs/riset/hasil-klan.md.
+  // Pra-registrasi mengunci: TIDAK ada sel (k, W) yang lolos uji -> `aktif` default FALSE.
+  // Nyalakan dengan sadar: klanElit.aktif = true (dan k=3/W=60 menghasilkan NOL sinyal di data 14 hari).
   klanElit: z.object({
-    aktif: z.boolean().default(true),
+    aktif: z.boolean().default(false),
     namaKlan: z.string().default("Fantom Troupe"),        // kosong → klan ber-PnL tertinggi di sumber_china
     handleTambahan: z.array(z.string()).default(["unipcs", "0xcryptosaiyan", "bjornXBT", "Hands", "itszerocap", "AFoolOne"]),
     k: z.number().int().min(2).max(10).default(3),        // anggota berbeda yang harus membeli
@@ -1165,7 +1167,7 @@ export const ConfigSchema = z.object({
     intervalDetik: z.number().min(30).default(300),       // job 5 menit
     /** true hanya bila ada sel (k, W) yang LOLOS uji di hasil-klan.md — mengatur tanda peringatan di kartu. */
     lolosUji: z.boolean().default(false),
-  }).default({ aktif: true, namaKlan: "Fantom Troupe", handleTambahan: ["unipcs", "0xcryptosaiyan", "bjornXBT", "Hands", "itszerocap", "AFoolOne"], k: 3, jendelaMenit: 60, umurMaksJam: 48, chains: ["robinhood", "bsc", "solana"], mcapMaksUsd: 1_000_000, slPct: 30, tp1Pct: 50, porsiTp1: 0.5, timeStopMenit: 360, minNaikPct: 10, maksPosisi: 4, ikutKeluar: true, minJualSideUsd: 300, jedaUlangJam: 6, maksUmurEventMenit: 20, intervalDetik: 300, lolosUji: false }),
+  }).default({ aktif: false, namaKlan: "Fantom Troupe", handleTambahan: ["unipcs", "0xcryptosaiyan", "bjornXBT", "Hands", "itszerocap", "AFoolOne"], k: 3, jendelaMenit: 60, umurMaksJam: 48, chains: ["robinhood", "bsc", "solana"], mcapMaksUsd: 1_000_000, slPct: 30, tp1Pct: 50, porsiTp1: 0.5, timeStopMenit: 360, minNaikPct: 10, maksPosisi: 4, ikutKeluar: true, minJualSideUsd: 300, jedaUlangJam: 6, maksUmurEventMenit: 20, intervalDetik: 300, lolosUji: false }),
   saranAlpha: z.object({
     aktif: z.boolean().default(true),
     intervalMenit: z.number().min(5).default(30),
