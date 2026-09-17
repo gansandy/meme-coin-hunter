@@ -1316,6 +1316,18 @@ export const ConfigSchema = z.object({
     umurMaksJam: z.number().min(0).default(24),
     kartuTiapJam: z.boolean().default(true),
   }).default({ aktif: true, minVol1hUsd: 10_000, minBeli1h: 12, umurMaksJam: 24, kartuTiapJam: true }),
+  // SEMESTA "TRENDING BERSIH" (17 Sep 2026, riset J / kritik direktur): rekam daftar halaman-depan DexScreener +
+  // trending GeckoTerminal tiap 15 menit ke tabel `dex_trending`, lengkap dengan angka PADA saat itu, supaya
+  // beberapa hari lagi ada semesta historis tanpa look-ahead untuk backtest. Murni pengumpul — tidak membuka posisi.
+  // Hemat kuota: ± 17 req/tick; GMGN hanya untuk token BARU, maks `maksSecurityPerTick` panggilan per tick.
+  dexTrending: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().int().min(5).default(15),
+    chains: z.array(z.string()).default(["solana", "robinhood", "bsc", "base", "arc"]),
+    maksSecurityPerTick: z.number().int().min(0).max(100).default(20),
+    cobaLagiJam: z.number().min(1).default(24),   // token yang keamanannya gagal/kosong tidak diminta lagi sebelum ini
+    simpanHari: z.number().int().min(7).default(120),
+  }).default({ aktif: true, intervalMenit: 15, chains: ["solana", "robinhood", "bsc", "base", "arc"], maksSecurityPerTick: 20, cobaLagiJam: 24, simpanHari: 120 }),
   // LAPORAN PM (Profit v1 A7): ringkasan harian live/gerbang/bayangan/skor rug/rem ke chat utama pukul `jam` WIB; juga /pm [jam]
   laporanPm: z.object({
     aktif: z.boolean().default(true),

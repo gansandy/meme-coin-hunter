@@ -197,6 +197,9 @@ async function main(): Promise<void> {
     registerJob("arc-nama", () => getConfig().arcNama.intervalDetik * 1000, jobAman("./belajar/arcNama.js", "arcNamaTick", () => getConfig().arcNama.aktif), { runImmediately: true });
     registerJob("arc-inti", () => getConfig().arcInti.intervalMenit * 60_000, jobAman("./belajar/arcTrader.js", "arcIntiTick", () => getConfig().arcInti.aktif));
     registerJob("arc-pasar", () => 15 * 60_000, jobAman("./belajar/arcTrader.js", "arcPasarTick", () => getConfig().arcPasar.aktif), { runImmediately: true });
+    // SEMESTA "TRENDING BERSIH" (17 Sep 2026, riset J): rekam halaman depan DexScreener + trending Gecko tiap 15 mnt
+    // ke tabel `dex_trending` — pengumpul murni, tidak membuka posisi dan tidak mengirim kartu.
+    registerJob("dex-trending", () => getConfig().dexTrending.intervalMenit * 60_000, jobAman("./belajar/dexTrending.js", "dexTrendingTick", () => getConfig().dexTrending.aktif), { runImmediately: true });
     registerJob("wallet-emas", () => 6 * 3_600_000, jobAman("./belajar/walletEmas.js", "walletEmasTick", () => getConfig().walletEmas.aktif), { runImmediately: true });
     registerJob("we-tape", () => 60_000, jobAman("./belajar/walletEmas.js", "weTick", () => getConfig().walletEmas.aktif && getConfig().walletEmas.bukaPaper));
     registerJob("leakme", () => getConfig().leakMe.intervalDetik * 1000, jobAman("./belajar/leakMe.js", "leakMeTick", () => getConfig().leakMe.aktif));
