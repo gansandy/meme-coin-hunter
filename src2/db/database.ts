@@ -44,9 +44,18 @@ const sqlPertama = (stmt: string): string =>
 const kolomSudahAda = (stmt: string, err: unknown): boolean =>
   /^alter\s+table\b/i.test(sqlPertama(stmt)) && /duplicate column name/i.test(String(err));
 
+// 18 Sep 2026: pemisah semula hanya mengenali ";" yang berada SENDIRIAN di akhir baris (opsional
+// spasi sebelum baris baru). Itu meleset kalau baris statement diberi komentar SETELAH ";" di baris
+// yang sama (mis. "ALTER TABLE x ADD COLUMN y TEXT; -- sudah ada di skema lama") — tidak ada belahan
+// di situ, jadi statement berikutnya IKUT TERGABUNG ke potongan yang sama. Kalau ALTER-nya lalu
+// dilewati karena "duplicate column name" (lihat kolomSudahAda), seluruh potongan gabungan itu ikut
+// dibuang — termasuk statement asli setelahnya yang seharusnya tetap jalan. Belahan sekarang mengizinkan
+// komentar "--...' di antara ";" dan baris baru supaya kasus ini tidak lagi menelan statement berikutnya.
+const PEMISAH_STATEMEN = /;[ \t]*(?:--[^\r\n]*)?(?:\r?\n|$)/;
+
 function runSqlScript(d: Database.Database, sql: string): void {
   const statements = sql
-    .split(/;\s*(?:\r?\n|$)/)
+    .split(PEMISAH_STATEMEN)
     .map((s) => s.trim())
     .filter((s) => s.length > 0 && adaSqlNyata(s));
   for (const stmt of statements) {

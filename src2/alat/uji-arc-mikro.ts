@@ -18,6 +18,17 @@ import {
 const adaSqlNyata = (s: string): boolean =>
   s.split(/\r?\n/).some((b) => { const t = b.trim(); return t.length > 0 && !t.startsWith("--"); });
 
+// 18 Sep 2026: dbMemori() menjalankan SEMUA migrasi berturut-turut pada SATU DB baru dalam satu jalan —
+// dan 081_kol_roster_maturitas.sql sengaja menambal drift skema 076 lama lewat ALTER TABLE ADD COLUMN
+// (horizon dkk) yang di 076 versi SEKARANG sudah ada langsung di CREATE TABLE. Jalan tunggal itu pun kena
+// "duplicate column name", persis seperti pemutar migrasi asli — jadi dilewati dengan cara yang SAMA PERSIS
+// dengan kolomSudahAda()/PEMISAH_STATEMEN di src2/db/database.ts, bukan penyaring terpisah yang bisa lupa disamakan.
+const sqlPertama = (stmt: string): string =>
+  stmt.split(/\r?\n/).map((b) => b.trim()).find((b) => b.length > 0 && !b.startsWith("--")) ?? "";
+const kolomSudahAda = (stmt: string, err: unknown): boolean =>
+  /^alter\s+table\b/i.test(sqlPertama(stmt)) && /duplicate column name/i.test(String(err));
+const PEMISAH_STATEMEN = /;[ \t]*(?:--[^\r\n]*)?(?:\r?\n|$)/;
+
 let gagal = 0;
 const harap = (ok: boolean, pesan: string, info = ""): void => { console.log(`  ${ok ? "OK " : "GAGAL"} ${pesan}${ok || !info ? "" : " — " + info}`); if (!ok) gagal++; };
 
@@ -27,7 +38,14 @@ function dbMemori(): Database.Database {
   const dir = path.join(__dirname, "..", "db", "migrations");
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
     const sql = fs.readFileSync(path.join(dir, f), "utf8");
-    for (const s of sql.split(/;\s*(?:\r?\n|$)/).map((x) => x.trim()).filter((x) => x.length > 0 && adaSqlNyata(x))) db.prepare(s).run();
+    for (const s of sql.split(PEMISAH_STATEMEN).map((x) => x.trim()).filter((x) => x.length > 0 && adaSqlNyata(x))) {
+      try {
+        db.prepare(s).run();
+      } catch (err) {
+        if (kolomSudahAda(s, err)) continue;
+        throw err;
+      }
+    }
   }
   return db;
 }
