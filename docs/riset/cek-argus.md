@@ -266,3 +266,74 @@ beli ≥$1k $3,77 jt**; (3) **satu pemegang lama menjual $293,2k dalam 6 jam** =
 
 **Kartu `📊 ARGUS ARUS WALLET` dikirim** dari server (`--chat=sinyal,arc`, `nice -n 10`, tanpa restart):
 **sinyal msg 69191 · grup ARC msg 69192**, dengan kalimat *"Info, bukan rekomendasi; keputusan pemilik."*
+
+## 9. Pembanding: OPTIMUS yang tiba-tiba naik (permintaan pemilik)
+
+**OPTIMUS bukan token Arc.** Di Arc semua "OPTIMUS" adalah debu ($1,6 rb – $10 rb FDV, 24 j ±−2 %). Yang naik
+adalah **OPTIMUS di chain `robinhood`, CA `0x0ff9072a1ead154d92c2d2fef16afba6028ce2b2`** (`tokens` id 338923,
+chain robinhood), pool utama v4 **OPTIMUS/TSLA `0xa177…663a`** (likuiditas $250 rb, volume 24 j $1,09 jt).
+
+**Waktu lonjakan (OHLCV 1 jam GeckoTerminal): 17 Sep 08:00 UTC** — O $0,00320 → H $0,01040 (**3,25× dalam satu
+jam**), volume jam itu $537 rb vs $8,7 rb jam sebelumnya. Kini $0,00809 (+211 % / 24 j).
+
+**Sumber rekonstruksi.** `rh_swap` produksi hanya punya **376 baris** OPTIMUS, mulai 17 Sep 10:11 dan berlubang →
+**tidak cukup** untuk jendela pra-lonjakan. Karena itu dipakai **log `Transfer` token dari RPC RH** (dijalankan di
+server, `nice -n 10`, 51 permintaan, chunk 20.000 blok, jeda 250 ms): **14.335 log / 21 jam → 4.461 event beli-jual**
+terklasifikasi (hub PoolManager `0x8366a39c…`; pembeli = penerima transfer terakhir dalam tx, penjual = pengirim
+pertama). USD = jumlah token × harga penutupan jam itu. ❔ pendekatan harga per jam, bukan harga per swap.
+
+### 9.1 Per jam, 12 jam sebelum lonjakan
+
+| Jam UTC | Beli | Jual | Netto | Pembeli | Penjual | Beli ≥$1k | Jual ≥$1k |
+|---|---|---|---|---|---|---|---|
+| 20:00 | $2,1k | $3,8k | −$1,6k | 8 | 4 | 1 | 1 |
+| 23:00 | $366 | $1,7k | −$1,3k | 5 | 4 | 0 | 1 |
+| 02:00 | $23 | $2,1k | −$2,1k | 3 | 2 | 0 | 1 |
+| 03:00 | $494 | $3,8k | −$3,3k | 8 | 5 | 0 | 2 |
+| 05:00 | $5,5k | $1,8k | +$3,6k | 14 | 5 | 1 | 1 |
+| 06:00 | $1,2k | $2,3k | −$1,1k | 8 | 6 | 1 | 1 |
+| **07:00** | **$9,8k** | **$1,1k** | **+$8,7k** | 13 | 8 | **6** | **0** |
+| **08:00 (lonjakan)** | $370,4k | $319,6k | +$50,8k | 696 | 443 | 65 | 80 |
+
+* Seluruh 12 jam pra-lonjakan hanya **+$5,6k netto** pada likuiditas $250 rb — **tidak ada akumulasi besar yang
+  terlihat jauh sebelumnya**.
+* **Tanda muncul 1–3 jam sebelum naik**, dan bentuknya adalah **penjual besar mengering**:
+  jual ≥$1k **5 (6–3 j) → 2 (3–0 j) → 0 (jam terakhir)**, sementara beli ≥$1k melonjak ke **6** di jam terakhir.
+* **Pembeli unik naik**: 16 (12–9 j) → 24 (9–6 j) → 22 (6–3 j) → **32 (3–0 j)**.
+* **Top-20 wallet netto pra-lonjakan** (total hanya +$24,0k): **13 MENAMBAH dalam 3 jam terakhir, 0 mengurangi**,
+  7 diam. Tidak ada satu paus pun — netto terbesar $3,1k.
+* **Holder 3.251 → 3.613 (+11 % / 24 j)** (`token_snapshots` id 338923).
+
+### 9.2 Berdampingan — OPTIMUS (−3 j sebelum naik) vs ARGUS (sekarang)
+
+| Metrik | OPTIMUS 3 j sebelum lonjakan | ARGUS 3 j terakhir |
+|---|---|---|
+| Netto USD | **+$8,7k pada jam terakhir**, +$5,6k / 12 j (+3,5 % likuiditas) | **−$101,8k** (−9,2 % likuiditas) |
+| Jual ≥$1k vs beli ≥$1k | **2 vs 7** (jam terakhir **0 vs 6**) | **93 vs 62** (1 j terakhir **44 vs 26**) |
+| Penjual besar | **mengering ke nol** | penjual terbesar $293k / 6 j, masih aktif |
+| Pembeli unik | naik 16 → 32 (2×) | 352 (3 j), tetapi median beli $67 |
+| Top-20 netto menambah / mengurangi | **13 / 0** | 10 / 1 (penambah #1 = treasury buyback) |
+| Holder 24 j | +11 % (3.251 → 3.613) | **tidak terukur** — `token_snapshots` id 4368696 membeku di 10.095 ❔ |
+| Harga 6 j / 24 j | +27 % / +211 % | −14 % / −45,6 % |
+
+### 9.3 Vonis data
+
+**Pola pra-lonjakan OPTIMUS TIDAK sedang terlihat di ARGUS.** Yang mendahului OPTIMUS adalah **penjual bertiket
+besar berhenti total (jual ≥$1k = 0) sambil netto berbalik positif pada likuiditas kecil ($250 rb)**. Di ARGUS,
+tiket jual besar masih **1,5×** tiket beli besar dan netto negatif di keempat jendela. Satu unsur yang mirip —
+wallet besar menambah (10/20 vs 13/20) — melemah karena penambah terbesar ARGUS adalah **treasury buyback**,
+bukan permintaan pasar.
+
+**Pemicu yang layak dipantau di ARGUS bila ingin meniru OPTIMUS:** jumlah **jual ≥$1k per jam turun ke 0–2**
+**dan** netto 1 jam berbalik positif. Sekarang: 44 jual ≥$1k dalam 1 jam.
+
+**Kartu `📊 ARGUS vs OPTIMUS` dikirim** dari server (`--chat=sinyal,arc`, `nice -n 10`): **sinyal msg 69239 ·
+grup ARC msg 69240**.
+
+### 9.4 Catatan alat (untuk perbaikan berikutnya)
+
+* `arc_swap` buta terhadap pool v3 Arc (pool utama ARGUS) — sudah dicatat di bagian 7, terbukti lagi di sini.
+* `rh_swap` hanya mengumpulkan sepotong: 376 baris untuk token yang berdagang $1,35 jt / 24 j.
+* `token_snapshots.holder_count` untuk ARGUS **membeku di 10.095** di semua jendela 1–24 j → tren holder tidak bisa
+  dijawab dari DB; angka GMGN 15.801 di bagian 2 dan 10.095 di snapshot juga tidak konsisten. Perlu diperiksa.
+* RPC `rpc.mainnet.chain.robinhood.com` **tidak bisa dijangkau dari laptop** (connect timeout), bisa dari server.
