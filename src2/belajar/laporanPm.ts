@@ -9,6 +9,7 @@ import { logger } from "../util/logger.js";
 import { formatJakarta, jakartaDateKey, jakartaHour } from "../util/time.js";
 import { daftarHijauEfektif } from "./daftarHijau.js";
 import { barisPmDl } from "./dipliq.js";
+import { ringkasKawanan } from "./kawanan.js";
 import { statVarianDuaBiaya } from "./rekonPaper.js";
 import { kalibrasiSkorRug } from "./skorRugToken.js";
 import { ringkasCepat } from "../cepat/pantauWalletCepat.js";
@@ -142,6 +143,12 @@ export function ringkasLaporanPm(jam = 24): string {
   try {
     for (const b of barisPmDl()) baris.push(b);
   } catch (err) { logger.debug({ err: String(err) }, "laporan PM: ringkasan DL gagal"); }
+
+  // 3e. KAWANAN7 — shadow aliran wallet seluruh launchpad Robinhood (17 Sep 2026, Astra §A). Peluang, fill,
+  //     net per LENGAN, token unik, unknown %, latensi p50/p95. Paper; KW* tidak ada di pt.varianGerbang.
+  try {
+    baris.push(ringkasKawanan(jam, db));
+  } catch (err) { logger.debug({ err: String(err) }, "laporan PM: ringkasan KAWANAN7 gagal"); }
 
   // 4. Skor rug & daftar trader
   const kal = kalibrasiSkorRug(7, db);

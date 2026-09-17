@@ -1469,6 +1469,62 @@ export const ConfigSchema = z.object({
     aktif: z.boolean().default(true),
     intervalDetik: z.number().int().min(2).max(60).default(2),
   }).default({ aktif: true, intervalDetik: 2 }),
+  // KAWANAN 7 HARI (17 Sep 2026, jalur utama Astra §A, src2/belajar/kawanan.ts, pra-registrasi
+  // docs/riset/RANCANGAN-KAWANAN7.md). Job 30 dtk menghitung TIGA LENGAN (BUY / ROT-node / ROT-edge) dari
+  // `rh_swap` + lengan ke-4 BUY+SUP (entry teknikal di zona support), mencatat SETIAP peluang & alasan gagal
+  // ke `kawanan_peluang`, lalu membuka posisi PAPER varian KW* dengan exit X1/X2 yang DIBEKUKAN sebelum hasil
+  // dilihat. KW* TIDAK ada di pt.varianGerbang. Semua ambang di sini TITIK AWAL EKSPLORASI, bukan optimum.
+  kawanan: z.object({
+    aktif: z.boolean().default(true),
+    intervalDetik: z.number().int().min(10).max(300).default(30),
+    n: z.number().int().min(2).max(50).default(5),           // N wallet per lengan
+    jendelaMenit: z.number().min(1).max(60).default(8),      // dihitung MUNDUR dari sekarang
+    rotasiMenit: z.number().min(1).max(60).default(10),      // jual A → beli B maksimal selang ini
+    umurMaksJam: z.number().min(1).max(168).default(24),
+    momentumMenit: z.number().min(1).max(60).default(15),
+    antiPumpPct: z.number().min(0).default(30),              // sudah naik lebih dari ini dalam momentumMenit → gagal
+    lengan: z.array(z.string()).default(["BUY", "ROT-node", "ROT-edge", "BUY+SUP"]),
+    // LENGAN KE-4 "BUY+SUP" (permintaan pemilik: "gabungkan dengan teknikal untuk ambil posisi").
+    // Sinyal BUY memilih TOKEN; entry hanya saat harga menyentuh zona support VALID (≥ 2 komponen independen,
+    // src2/keputusan/support.ts) dengan konfirmasi 2 bacaan tanpa low baru. TTL 30 menit sejak sinyal — bukan
+    // 120 detik. TTL habis tanpa zona valid = `tanpa_support`, DICATAT sebagai denominator dan dibandingkan
+    // BERPASANGAN dengan BUY polos pada token yang sama.
+    sup: z.object({
+      ttlMenit: z.number().min(1).max(240).default(30),
+      konfirmasiBacaan: z.number().int().min(1).max(5).default(2),
+      minSkor: z.number().min(0).max(100).default(40),
+      tolPct: z.number().min(0).default(2),           // toleransi "menyentuh" zona (%)
+      lowBaruTolPct: z.number().min(0).default(1),    // turun lebih dari ini di bawah low bacaan = low BARU
+      barJam: z.number().min(0.5).max(24).default(3), // panjang jalur harga 1 menit untuk deteksi struktur
+    }).default({ ttlMenit: 30, konfirmasiBacaan: 2, minSkor: 40, tolPct: 2, lowBaruTolPct: 1, barJam: 3 }),
+    ukuranUsd: z.number().min(1).default(8),
+    saldoVirtualUsd: z.number().min(1).default(40),           // satu rekening virtual per kebijakan exit
+    maksPosisi: z.number().int().min(1).default(4),           // per kode varian (lengan × exit)
+    jedaUlangMenit: z.number().min(1).default(60),            // satu peluang per token per lengan per jeda ini
+    maksKartuPerJam: z.number().int().min(0).default(6),
+    feedBasiDetik: z.number().int().min(10).default(120),     // rh_swap lebih tua dari ini → tick dilewati
+    walletSibukMinSwapJam: z.number().int().min(10).default(200), // ≥ ini swap/jam = MM/bot, keluar dari hitungan
+    x1: z.object({
+      tpPct: z.number().default(40), porsiTp1: z.number().min(0).max(1).default(0.5),
+      trailingPct: z.number().nullable().default(25), slPct: z.number().default(25),
+      timeStopMenit: z.number().int().default(60),
+    }).default({ tpPct: 40, porsiTp1: 0.5, trailingPct: 25, slPct: 25, timeStopMenit: 60 }),
+    x2: z.object({
+      aktif: z.boolean().default(true), tpPct: z.number().default(100),
+      porsiTp1: z.number().min(0).max(1).default(1), slPct: z.number().default(25),
+      timeStopMenit: z.number().int().default(30),
+    }).default({ aktif: true, tpPct: 100, porsiTp1: 1, slPct: 25, timeStopMenit: 30 }),
+    // ⚠️ zod di repo ini TIDAK mem-parse ulang nilai `.default()` — setiap field WAJIB ditulis lengkap di sini,
+    // kalau tidak `getConfig().kawanan` mengembalikan objek kosong dan job berjalan tanpa ambang.
+  }).default({
+    aktif: true, intervalDetik: 30, n: 5, jendelaMenit: 8, rotasiMenit: 10, umurMaksJam: 24, momentumMenit: 15,
+    antiPumpPct: 30, lengan: ["BUY", "ROT-node", "ROT-edge", "BUY+SUP"],
+    sup: { ttlMenit: 30, konfirmasiBacaan: 2, minSkor: 40, tolPct: 2, lowBaruTolPct: 1, barJam: 3 },
+    ukuranUsd: 8, saldoVirtualUsd: 40, maksPosisi: 4, jedaUlangMenit: 60, maksKartuPerJam: 6,
+    feedBasiDetik: 120, walletSibukMinSwapJam: 200,
+    x1: { tpPct: 40, porsiTp1: 0.5, trailingPct: 25, slPct: 25, timeStopMenit: 60 },
+    x2: { aktif: true, tpPct: 100, porsiTp1: 1, slPct: 25, timeStopMenit: 30 },
+  }),
   // PENGENALAN PELUNCUR ARC (17 Sep 2026, sesudah audit docs/riset/audit-arc-30.md). PENGAMATAN SAJA: tidak ada
   // kartu, tidak ada varian paper. Job 10 menit meringkas arc_pool_liq + arc_swap per (position manager +
   // hash bytecode token) → arc_peluncur, dibaca lewat /arc peluncur. Tanpa RPC sama sekali (murni SQL lokal).

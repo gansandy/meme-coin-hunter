@@ -217,6 +217,10 @@ async function main(): Promise<void> {
     // bukan hanya 120 wallet rh_tape. Pengumpul murni (tidak ada kartu/posisi). 2 req/tick pada intervalDetik
     // default 2 dtk = 1 req/dtk; RPC publik menghukum burst, JANGAN dijalankan paralel dengan tick lain.
     registerJob("rh-swap", () => getConfig().rhSwap.intervalDetik * 1000, jobAman("./collectors/rhSwap.js", "jalankanRhSwap", () => getConfig().rhSwap.aktif));
+    // KAWANAN7 (jalur utama Astra §A): tiga lengan aliran wallet (BUY / ROT-node / ROT-edge) + lengan teknikal
+    // BUY+SUP dari `rh_swap`. Shadow 7 hari, posisi PAPER varian KW* saja — KW* TIDAK ada di pt.varianGerbang,
+    // jadi tidak pernah bisa naik live otomatis. Murni SQL lokal (tanpa RPC tambahan).
+    registerJob("kawanan", () => getConfig().kawanan.intervalDetik * 1000, jobAman("./belajar/kawanan.js", "kawananTick", () => getConfig().kawanan.aktif));
     // PENGENALAN PELUNCUR ARC (audit-arc-30): ringkas arc_pool_liq + arc_swap per position manager + bytecode
     // token → arc_peluncur. Murni SQL lokal, tanpa RPC, tanpa kartu; dibaca lewat /arc peluncur.
     registerJob("arc-peluncur", () => getConfig().arcPeluncur.intervalMenit * 60_000, jobAman("./belajar/arcPeluncur.js", "arcPeluncurTick", () => getConfig().arcPeluncur.aktif));

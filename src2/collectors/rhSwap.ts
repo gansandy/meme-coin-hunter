@@ -164,17 +164,20 @@ export async function jalankanRhSwap(): Promise<void> {
 
     const msDari = await waktuBlok(dari, top);
     const db = getDb();
+    // `diterima` (migrasi 068): waktu baris ini BENAR-BENAR diterima bot, berbeda dari `pada` yang diturunkan
+    // dari nomor blok. Tanpa keduanya, "kawanan turun" tidak bisa dibedakan dari "kolektor tertinggal".
     const ins = db.prepare(
-      `INSERT OR IGNORE INTO rh_swap (blok, log_index, tx, pada, pool_id, token, quote, arah, wallet, pengirim,
+      `INSERT OR IGNORE INTO rh_swap (blok, log_index, tx, pada, diterima, pool_id, token, quote, arah, wallet, pengirim,
          jumlah_token, jumlah_quote, usd, sqrt, liq, fee_ppm)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     );
+    const diterima = Date.now();
     let nWallet = 0;
     db.transaction(() => {
       for (const s of swaps) {
         const p = petakan(s, trs);
         if (p.wallet) nWallet++;
-        ins.run(s.blok, s.logIndex, s.tx, Math.round(msDari + (s.blok - dari) * DETIK_PER_BLOK * 1000),
+        ins.run(s.blok, s.logIndex, s.tx, Math.round(msDari + (s.blok - dari) * DETIK_PER_BLOK * 1000), diterima,
           s.poolId, p.token, p.quote, p.arah, p.wallet, s.pengirim,
           p.jumlahToken, p.jumlahQuote, p.usd, s.sqrt, s.liq, s.feePpm);
       }
