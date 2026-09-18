@@ -307,7 +307,14 @@ export async function kawananTick(): Promise<void> {
   daftarSumber(SUMBER_KW, lookbackKw(), `kawanan: jendela ${cfg.jendelaMenit} mnt, rotasi ${cfg.rotasiMenit} mnt, bar support ${cfg.sup.barJam} j`, kini);
 
   // Kolektor sehat? Data basi → JANGAN menilai apa pun (kawanan turun ≠ kolektor tertinggal).
-  const feed = db.prepare("SELECT MAX(pada) p, MAX(diterima) d FROM rh_swap").get() as { p: number | null; d: number | null };
+  // DUA kueri, bukan satu (18 Sep 2026). Optimasi MAX() SQLite hanya berlaku untuk kueri dengan SATU agregat:
+  // "SELECT MAX(pada), MAX(diterima)" jatuh ke SCAN rh_swap — 5.304 ms tiap tick 30 dtk, yaitu 5 detik event
+  // loop MATI (better-sqlite3 sinkron) yang ikut membekukan kolektor rh-swap. Dipisah: 0 ms + 0 ms, masing-masing
+  // lewat idx_rh_swap_pada / idx_rh_swap_diterima (migrasi 090).
+  const feed = {
+    p: (db.prepare("SELECT MAX(pada) p FROM rh_swap").get() as { p: number | null }).p,
+    d: (db.prepare("SELECT MAX(diterima) d FROM rh_swap").get() as { d: number | null }).d,
+  };
   if (!feed.p || kini - feed.p > cfg.feedBasiDetik * 1000) {
     if (kini - Number(kvGet("kawanan_peringatan_feed") ?? 0) > 3600e3) {
       kvSet("kawanan_peringatan_feed", String(kini));
@@ -324,11 +331,17 @@ export async function kawananTick(): Promise<void> {
   if (!beli.length) return;
 
   // wallet infrastruktur/MM: terlalu banyak swap dalam 1 jam → dihitung terpisah, tidak masuk kawanan.
-  const sibuk = new Set(
-    (db.prepare(
-      `SELECT wallet FROM rh_swap WHERE wallet IS NOT NULL AND pada > ? GROUP BY wallet HAVING count(*) >= ?`,
-    ).all(kini - 3600e3, cfg.walletSibukMinSwapJam) as Array<{ wallet: string }>).map((r) => r.wallet.toLowerCase()),
-  );
+  // INDEXED BY (18 Sep 2026): tanpa petunjuk ini SQLite memilih idx_rh_swap_wallet_pada karena GROUP BY wallet
+  // jadi tidak perlu diurutkan — tetapi itu berarti MEMINDAI SELURUH indeks wallet (2 juta entri): 4.604 ms tiap
+  // tick. Dengan idx_rh_swap_pada_wallet (migrasi 090) yang dibaca hanya baris satu jam terakhir: 71 ms (65x).
+  // Fallback tanpa petunjuk dipertahankan supaya DB uji/DB lama yang belum punya indeks itu tetap jalan.
+  const sqlSibuk = (petunjuk: string): string =>
+    `SELECT wallet FROM rh_swap ${petunjuk} WHERE wallet IS NOT NULL AND pada > ? GROUP BY wallet HAVING count(*) >= ?`;
+  const barisSibuk = ((): Array<{ wallet: string }> => {
+    try { return db.prepare(sqlSibuk("INDEXED BY idx_rh_swap_pada_wallet")).all(kini - 3600e3, cfg.walletSibukMinSwapJam) as Array<{ wallet: string }>; }
+    catch { return db.prepare(sqlSibuk("")).all(kini - 3600e3, cfg.walletSibukMinSwapJam) as Array<{ wallet: string }>; }
+  })();
+  const sibuk = new Set(barisSibuk.map((r) => r.wallet.toLowerCase()));
   const beliBersih = beli.filter((t) => !sibuk.has(t.wallet));
   const per = hitungLengan(beliBersih, jual.filter((t) => !sibuk.has(t.wallet)), rotasiMs);
 

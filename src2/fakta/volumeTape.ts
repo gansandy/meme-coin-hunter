@@ -51,8 +51,10 @@ export function kualitasVolumeToken(db: Database.Database, chain: string, ca: st
     if (chain === "robinhood") {
       if (!adaTabel(db, "rh_swap")) return null;
       const rows = db.prepare(
+        // `token = lower(?)`, bukan `lower(token) = lower(?)`: yang kedua membuang indeks token dan memaksa
+        // pemindaian rentang waktu penuh — 851 ms vs 1 ms pada data produksi (lihat commit d9d62ee).
         `SELECT pada, wallet, arah, usd, fee_ppm, jumlah_token, jumlah_quote FROM rh_swap
-          WHERE lower(token) = lower(?) AND pada BETWEEN ? AND ? AND arah IS NOT NULL
+          WHERE token = lower(?) AND pada BETWEEN ? AND ? AND arah IS NOT NULL
           ORDER BY pada LIMIT ?`).all(ca, t0, t1, MAKS_SWAP) as BarisRh[];
       if (rows.length < 5) return null;
       const swap: SwapVol[] = rows.map((r) => {
