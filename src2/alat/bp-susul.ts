@@ -11,7 +11,7 @@
 // Alat ini tidak pernah menyalakan live dan tidak mengirim order; ia hanya membuat baris ANTRE.
 // ============================================================================
 import { getConfig } from "../config.js";
-import { getDb } from "../db/database.js";
+import { getDb, kvDel } from "../db/database.js";
 import { prosesPesanBp } from "../belajar/mesinBp.js";
 
 const arg = (n: string): string | null => process.argv.find((x) => x.startsWith(`--${n}=`))?.slice(n.length + 3) ?? null;
@@ -46,6 +46,8 @@ async function main(): Promise<void> {
     if (!kering) {
       await prosesPesanBp({ padaPesan: kini, padaTerima: kini, msgId: id, kanal: kanalCall, pengirim: pemilik, teks: ca });
       await prosesPesanBp({ padaPesan: kini + 1, padaTerima: kini + 1, msgId: id + 1, kanal: kanalCall, pengirim: pemilik, teks: teks2 });
+      // Kalimat manual bisa terbaca sebagai "rencana tanpa CA"; jangan sampai diwarisi call berikutnya.
+      kvDel("bp_plan_tanpa_ca");
     }
     n += 2;
   }
