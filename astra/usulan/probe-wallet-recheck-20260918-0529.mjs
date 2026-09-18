@@ -1,0 +1,38 @@
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import assert from 'node:assert/strict';
+import { stripTypeScriptTypes } from 'node:module';
+const root = 'C:/Users/Sandy/Meme Coin Hunter/src2/belajar/';
+const source = fs.readFileSync(root+'walletKonfirmasi.ts','utf8');
+const pure = source.slice(0,source.indexOf('let petaCache')).replace(/^import .*;\r?\n/gm,'');
+const load = async text => import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(text)).toString('base64'));
+const {hitungKualitasWallet} = await load(pure);
+const buyer = {wallet:'synthetic-wallet',handle:'synthetic',nBeli:2,usdBeli:100,nJual:2,masukTs:null,masihPegang:false,sumber:[]};
+const profile = {tier:'A',handle:'synthetic',skor_edge:80,hit_rate:0.8,n_runner:8,n_token:10};
+const input = {chain:'test',pairTs:null,tsKini:100000,batasEarlyMenit:60,pembeli:[buyer],profil:new Map([[buyer.wallet,profile]]),rotasi:null,hargaBertahan:null,rasioBuruk:null,adaMikro:false};
+const flat = hitungKualitasWallet(input);
+const flatFamous = hitungKualitasWallet({...input,walletHebat:new Set(['synthetic'])});
+const unknown = hitungKualitasWallet({...input,pembeli:[{...buyer,masihPegang:null,nJual:0,nBeli:1}]});
+const retained = hitungKualitasWallet({...input,pembeli:[{...buyer,masihPegang:true,nBeli:1,nJual:1}]});
+const rotation = hitungKualitasWallet({...input,rotasi:{tsLama:1,tsBaru:2,keluar:0,masuk:1,pendatang:[buyer.wallet]}});
+const wp = fs.readFileSync(root+'walletProfit.ts','utf8');
+const start = wp.indexOf('export const KODE_WP');
+const end = wp.indexOf('\n// ═',wp.indexOf('export function susunPapan'));
+assert.ok(start>=0 && end>start);
+const {pnlFifo} = await load(wp.slice(start,end));
+const partial = pnlFifo([{ts:0,token:'synthetic-token',sisi:'beli',qty:100,usd:100},...Array.from({length:5},(_,i)=>({ts:i+1,token:'synthetic-token',sisi:'jual',qty:1,usd:2}))]);
+const unverified = pnlFifo([{ts:0,token:'synthetic-token',sisi:'beli',qty:1,usd:1},{ts:1,token:'synthetic-token',sisi:'jual',qty:2,usd:4}]);
+assert.equal(flatFamous.komponen.dikenal.nilai,0);
+assert.equal(unknown.komponen.dikenal.nilai,0);
+assert.ok(retained.komponen.dikenal.nilai>0);
+assert.equal(rotation.komponen.rotasi.nilai,0);
+assert.equal(partial.nTutup,0);
+assert.equal(unverified.nTokenUntung,0);
+// Missing quantities cannot establish whether this sale was a partial or complete exit.
+const quantityMissing = pnlFifo([{ts:0,token:'synthetic-token',sisi:'beli',qty:null,usd:100},{ts:1,token:'synthetic-token',sisi:'jual',qty:null,usd:1}]);
+console.log('REMAINING_APPROXIMATION',JSON.stringify({nTutup:quantityMissing.nTutup,biayaTerbuka:quantityMissing.biayaTerbuka,perToken:quantityMissing.perToken}));
+const report = {syntheticOnly:true,sourceHashes:{walletKonfirmasi:crypto.createHash('sha256').update(source).digest('hex'),walletProfit:crypto.createHash('sha256').update(wp).digest('hex')},cases:{exitedWalletFamousBonus:flatFamous.komponen.dikenal.nilai,unknownOwnershipPoints:unknown.komponen.dikenal.nilai,explicitlyHoldingButOneBuyOneSellPoints:retained.komponen.dikenal.nilai,unknownPriceStabilityRotationPoints:rotation.komponen.rotasi.nilai,fivePartialSellsCountedClosed:partial.nTutup,unmatchedSellStillCountsWinningToken:unverified.nTokenUntung}};
+report.remainingApproximation = {nTutup:quantityMissing.nTutup,biayaTerbuka:quantityMissing.biayaTerbuka,perToken:quantityMissing.perToken};
+fs.writeFileSync(new URL('./probe-wallet-recheck-20260918-0529-results.json',import.meta.url),JSON.stringify(report,null,2));
+console.log(JSON.stringify(report,null,2));
+

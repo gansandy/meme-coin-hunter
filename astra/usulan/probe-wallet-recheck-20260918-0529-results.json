@@ -1,0 +1,33 @@
+{
+  "syntheticOnly": true,
+  "sourceHashes": {
+    "walletKonfirmasi": "62cf7227e6ae927a83732b58f6ee60de30ee7cf1bdb179e17516373f52174b4a",
+    "walletProfit": "8d221c6d91111e5a562c7f642c0bd69e079850d68f7008d3ead8033bdc8e3968"
+  },
+  "cases": {
+    "exitedWalletFamousBonus": 0,
+    "unknownOwnershipPoints": 0,
+    "explicitlyHoldingButOneBuyOneSellPoints": 5,
+    "unknownPriceStabilityRotationPoints": 0,
+    "fivePartialSellsCountedClosed": 0,
+    "unmatchedSellStillCountsWinningToken": 0
+  },
+  "remainingApproximation": {
+    "nTutup": 1,
+    "biayaTerbuka": 0,
+    "perToken": [
+      {
+        "token": "synthetic-token",
+        "pnl": -99,
+        "modal": 100,
+        "nTutup": 1,
+        "nRealisasi": 1,
+        "unitTerbuka": null,
+        "biayaTerbuka": 0,
+        "jualTanpaBeli": false,
+        "riwayatTidakLengkap": false,
+        "perkiraan": true
+      }
+    ]
+  }
+}
