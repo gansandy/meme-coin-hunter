@@ -16,6 +16,7 @@
 //
 // Diuji: `src2/alat/uji-sumber-badi.ts`. Rapor: `src2/alat/rapor-sumber-badi.ts` → `docs/riset/sumber-badi.md`.
 // ============================================================================
+import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb } from "../db/database.js";
@@ -134,6 +135,20 @@ export interface PesanBadi {
   msgId: number;
   pengirim: string | null;
   teks: string;
+}
+
+/**
+ * Handle yang boleh disimpan apa adanya: bot & pemilik grup, bukan anggota biasa.
+ * Percakapan anggota adalah data pribadi orang lain — nama mereka tidak pernah masuk DB/dokumen kita.
+ */
+const HANDLE_PUBLIK = /^(tokenscan|badidog|badidoyo|memebadi)/i;
+
+/** `anggota#<hash>` yang konsisten antar-run (backfill & pembaca live memakai fungsi yang sama). */
+export function samarkanPengirim(username: string | null, id: string | null): string | null {
+  if (username && HANDLE_PUBLIK.test(username)) return username.toLowerCase();
+  const kunci = id ?? username;
+  if (!kunci) return null;
+  return `anggota#${createHash("sha1").update(String(kunci)).digest("hex").slice(0, 6)}`;
 }
 
 /** Nama kanal/topik dari id topik forum, lewat config `badi.topik`. */

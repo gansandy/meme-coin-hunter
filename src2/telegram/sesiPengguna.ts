@@ -151,13 +151,19 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         }
         // SUMBER BADI — catat & ukur saja (tidak ada posisi, kartu, atau antrean call). Topik forum dibaca dari
         // replyTo: pesan langsung di topik memakai replyToMsgId, balasan di dalamnya memakai replyToTopId.
+        // Pesan TANPA replyTo di grup forum berarti topik umum (General, id 1) — 18 Sep 2026: tiga pesan live
+        // pertama tercatat dengan kanal NULL karena ini, padahal backfill memetakannya ke General.
         if (namaChat !== "" && chatBadi.has(namaChat)) {
           const rt = (msg as unknown as { replyTo?: { replyToTopId?: number; replyToMsgId?: number; forumTopic?: boolean } }).replyTo;
-          const topId = rt?.replyToTopId ?? (rt?.forumTopic ? rt.replyToMsgId ?? null : null);
-          const { prosesPesanBadi } = await import("../belajar/sumberBadi.js");
+          const topId = rt?.replyToTopId ?? (rt?.forumTopic ? rt.replyToMsgId : undefined) ?? 1;
+          const { prosesPesanBadi, samarkanPengirim } = await import("../belajar/sumberBadi.js");
           void prosesPesanBadi({
             padaPesan: Number(msg.date) * 1000, padaTerima: diterima, chat: namaChat, chatId,
-            topId, msgId: msg.id, pengirim: namaPengirim || pengirim?.firstName || null, teks,
+            topId, msgId: msg.id,
+            // percakapan anggota = data pribadi orang lain: hanya handle bot/pemilik grup yang disimpan apa
+            // adanya, sisanya jadi anggota#<hash> yang konsisten dengan backfill (backfill-badi.ts).
+            pengirim: samarkanPengirim(namaPengirim || null, String((msg as unknown as { senderId?: unknown }).senderId ?? "") || null),
+            teks,
           }).catch((err) => logger.warn({ err: String(err) }, "sumber BADI gagal"));
           return;
         }
