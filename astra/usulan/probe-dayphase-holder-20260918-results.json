@@ -1,0 +1,106 @@
+{
+  "syntheticOnly": true,
+  "sourceSha256": "9aa3936f912054cefbd13de65d32b7a21987bb371957c2e9a263ff96172accb1",
+  "cases": {
+    "valid": {
+      "status": "stabil",
+      "deltaPct": 1.0000000000000009,
+      "alasan": "holder 100 → 101 (1.0 %)",
+      "kini": {
+        "titik": "kini",
+        "sourceAsOf": 1789725600000,
+        "nHolder": 101,
+        "metode": "same-method",
+        "sumber": "synthetic",
+        "fetchedAt": 1789725600000,
+        "feedSehat": true,
+        "supplyTotal": 1000000
+      },
+      "histori": {
+        "titik": "histori72j",
+        "sourceAsOf": 1789466400000,
+        "nHolder": 100,
+        "metode": "same-method",
+        "sumber": "synthetic",
+        "fetchedAt": 1789725600000,
+        "feedSehat": true,
+        "supplyTotal": 1000000
+      }
+    },
+    "futureSource": {
+      "status": "stabil",
+      "deltaPct": 1.0000000000000009,
+      "alasan": "holder 100 → 101 (1.0 %)",
+      "kini": {
+        "titik": "kini",
+        "sourceAsOf": 1789729200000,
+        "nHolder": 101,
+        "metode": "same-method",
+        "sumber": "synthetic",
+        "fetchedAt": 1789725600000,
+        "feedSehat": true,
+        "supplyTotal": 1000000
+      },
+      "histori": {
+        "titik": "histori72j",
+        "sourceAsOf": 1789466400000,
+        "nHolder": 100,
+        "metode": "same-method",
+        "sumber": "synthetic",
+        "fetchedAt": 1789725600000,
+        "feedSehat": true,
+        "supplyTotal": 1000000
+      }
+    },
+    "staleSource": {
+      "status": "stabil",
+      "deltaPct": 1.0000000000000009,
+      "alasan": "holder 100 → 101 (1.0 %)",
+      "kini": {
+        "titik": "kini",
+        "sourceAsOf": 1789365600000,
+        "nHolder": 101,
+        "metode": "same-method",
+        "sumber": "synthetic",
+        "fetchedAt": 1789725600000,
+        "feedSehat": true,
+        "supplyTotal": 1000000
+      },
+      "histori": {
+        "titik": "histori72j",
+        "sourceAsOf": 1789106400000,
+        "nHolder": 100,
+        "metode": "same-method",
+        "sumber": "synthetic",
+        "fetchedAt": 1789725600000,
+        "feedSehat": true,
+        "supplyTotal": 1000000
+      }
+    },
+    "false72hLabel": {
+      "status": "stabil",
+      "deltaPct": 1.0000000000000009,
+      "alasan": "holder 100 → 101 (1.0 %)",
+      "kini": {
+        "titik": "kini",
+        "sourceAsOf": 1789725600000,
+        "nHolder": 101,
+        "metode": "same-method",
+        "sumber": "synthetic",
+        "fetchedAt": 1789725600000,
+        "feedSehat": true,
+        "supplyTotal": 1000000
+      },
+      "histori": {
+        "titik": "histori72j",
+        "sourceAsOf": 1789722000000,
+        "nHolder": 100,
+        "metode": "same-method",
+        "sumber": "synthetic",
+        "fetchedAt": 1789725600000,
+        "feedSehat": true,
+        "supplyTotal": 1000000
+      }
+    }
+  }
+}
