@@ -318,6 +318,17 @@ export async function startBot(): Promise<boolean> {
       await ctx.reply(teks.slice(0, 3900));
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // SCREENING LOG (18 Sep 2026): /log [n] → n keputusan terakhir dari TIGA jalur (pipa gerbang, shadow
+  //   observasi, rekening paper) — waktu WIB, CA penuh, sumber/varian, verdict LULUS/OBSERVASI/TOLAK, skor,
+  //   gerbang yang menahan + berapa gerbang tercatat, plus penyebut 24 jam. TANPA harga mentah.
+  //   Ini transparansi penyebut: selama ini pemilik hanya melihat KARTU (yang lulus), bukan yang ditolak.
+  bot.command("log", async (ctx) => {
+    const n = Math.max(1, Math.min(50, Number(String(ctx.match ?? "").trim()) || 20));
+    try {
+      const { teksScreeningLog } = await import("../belajar/screeningLog.js");
+      await ctx.reply(teksScreeningLog(undefined, n).slice(0, 3900), { parse_mode: "HTML" });
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // leak.me (12 Sep 2026): /leakme [jam] → pos KOL-follow terbaru, pemetaan CA, hasil 1/6/24 jam
   // wallet hebat (12 Sep 2026): /wallethebat [minBeli] → penilaian on-chain per handle (hit ≥1,8× 24 jam, early), tanda INTI/FWT
   bot.command("wallethebat", async (ctx) => {

@@ -1,0 +1,123 @@
+{
+  "dibuat": "2026-09-18T08:42:27.781Z",
+  "hari": 15,
+  "sumber": "kol_alert arah=beli × tokens × token_snapshots (hanya-baca)",
+  "alertLevel": {
+    "00–06": {
+      "n": 2852,
+      "nHit": 2300,
+      "hitPct": 31.304347826086957,
+      "nRug": 1552,
+      "rugPct": 16.04381443298969
+    },
+    "06–12": {
+      "n": 2386,
+      "nHit": 2024,
+      "hitPct": 32.608695652173914,
+      "nRug": 1445,
+      "rugPct": 14.186851211072664
+    },
+    "12–18": {
+      "n": 1461,
+      "nHit": 1167,
+      "hitPct": 25.878320479862897,
+      "nRug": 826,
+      "rugPct": 14.285714285714286
+    },
+    "18–24": {
+      "n": 1950,
+      "nHit": 1641,
+      "hitPct": 26.20353443022547,
+      "nRug": 951,
+      "rugPct": 13.038906414300737
+    },
+    "SEMUA": {
+      "n": 8649,
+      "nHit": 7132,
+      "hitPct": 29.61301177790241,
+      "nRug": 4774,
+      "rugPct": 14.578969417679096
+    }
+  },
+  "episodeLevel": {
+    "00–06": {
+      "n": 1045,
+      "nHit": 854,
+      "hitPct": 38.05620608899297,
+      "nRug": 539,
+      "rugPct": 9.276437847866418
+    },
+    "06–12": {
+      "n": 798,
+      "nHit": 652,
+      "hitPct": 38.190184049079754,
+      "nRug": 405,
+      "rugPct": 8.88888888888889
+    },
+    "12–18": {
+      "n": 533,
+      "nHit": 402,
+      "hitPct": 32.83582089552239,
+      "nRug": 287,
+      "rugPct": 9.40766550522648
+    },
+    "18–24": {
+      "n": 667,
+      "nHit": 538,
+      "hitPct": 31.226765799256505,
+      "nRug": 301,
+      "rugPct": 8.970099667774086
+    },
+    "SEMUA": {
+      "n": 3043,
+      "nHit": 2446,
+      "hitPct": 35.7318070318888,
+      "nRug": 1532,
+      "rugPct": 9.138381201044387
+    }
+  },
+  "semesta30": {
+    "00–06": {
+      "n": 31,
+      "nHit": 0,
+      "hitPct": null,
+      "nRug": 0,
+      "rugPct": null
+    },
+    "06–12": {
+      "n": 10,
+      "nHit": 0,
+      "hitPct": null,
+      "nRug": 0,
+      "rugPct": null
+    },
+    "12–18": {
+      "n": 64,
+      "nHit": 21,
+      "hitPct": 100,
+      "nRug": 0,
+      "rugPct": null
+    },
+    "18–24": {
+      "n": 39,
+      "nHit": 0,
+      "hitPct": null,
+      "nRug": 0,
+      "rugPct": null
+    },
+    "SEMUA": {
+      "n": 144,
+      "nHit": 21,
+      "hitPct": 100,
+      "nRug": 0,
+      "rugPct": null
+    }
+  },
+  "catatan": "Deskriptif. Tidak dipakai keputusan mana pun. null = belum matang / tidak ada snapshot, tidak pernah dibaca sebagai 0.",
+  "lift": {
+    "00–06": 1.0650512596530528,
+    "06–12": 1.0688008030211564,
+    "12–18": 0.9189521500051231,
+    "18–24": 0.8739206995993296
+  }
+}

@@ -71,6 +71,7 @@ export function pesanBantuan(): string {
     "/jeda — pause screening",
     "/lanjut — lanjutkan screening",
     "/laporan — laporan hari ini",
+    "/log [n] — screening log: n keputusan terakhir (WIB, CA penuh, verdict, skor, gerbang yang menahan) — penyebutnya, bukan hanya yang lolos",
     "/backtest — uji strategi pada candle 3 hari terakhir (hasil dalam 1–3 menit)",
     "/caller [min] — rekam jejak caller grup alpha (berapa CA lari ≥2× dalam 60 mnt)",
     "/narasi [jam] — narasi/tema yang beredar di grup alpha, jumlah CA per tema",
