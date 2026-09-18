@@ -65,7 +65,8 @@ tidak menyebut zona). Semua ×/% dihitung terhadap dasar itu.
 | 9 | 3 Sep 16:09 | QUBIT | **exit sebagian** ("sudah sell init di 800 an, sisa bag") | — | — | — | — | — | — | posting; ≈ +23 % dari tutup hari entry |
 | 10 | 10 Sep 02:02 | MICRODUCK (rh) | rencana ("alert nyala, serokan pertama") | — | — | **−60 %** (3,86 jt, 16 Sep) | **1,22×** (11,78 jt) | 11,78 jt = 1,22× | 6,12 jt = **0,63×** | data kita |
 | 11 | **10 Sep 02:09** | **OPTIMUS** (rh) | rencana serokan ke-2 | **3,5–2 jt** | **ya, 11 Sep** (low 3,04 jt; ia konfirmasi 11 Sep 14:27 "yak terjemput") | **−56 %** (1,54 jt, 14 Sep) — **menembus lantai zonanya sendiri** | **3,39–3,43×** | 10,44 jt (17 Sep 08:00) | 6,26 jt = +79 % dari 3,5 jt | Bitquery + data kita |
-| 12 | **16 Sep 13:17** | **ARGUS** (arc) | rencana tangga | **25 → 20 → 15 jt** | **ya, +57 mnt** @24,35 jt; anak tangga 15 jt ikut kena 17 Sep | **−42 %** (14,05 jt, 17 Sep 15:19) | 1,12× (baru 1 hari) | 27,2 jt | 15,9 jt = **0,65×** dari 24,35 jt | data kita (959 snapshot) |
+| 12 | **16 Sep 13:17** | **ARGUS** (arc) | rencana tangga | **25 → 20 → 15 jt** | **ya, ketiganya** — 25 jt 17 Sep 00:30 WIB · 20 jt 03:50 · **15 jt 09:45 (low 14,36 jt)** | **−58 %** (11,05 jt, 18 Sep 15:00 WIB) | 1,12× (baru 1 hari) | 28,3 jt | 11,57 jt = **0,80×** dari 14,36 jt | pool v3 bar 5 mnt + snapshot |
+| **12b** | **18 Sep 05:23** | **ARGUS** | **exit** ("udah exit di 20M") | — (target 20 jt) | mcap ≥ 20 jt terakhir **17 Sep 16:55–18:25 WIB** (high 21,09 jt) — **±18 jam SEBELUM postingnya** | — | — | — | — | `kol_call` #101 · verifikasi di `cek-argus.md` §12.2 |
 | 13 | 17 Sep 09:27 | OPTIMUS | ulangan rencana (kutipan tweet 10 Sep) | 3,5–2 jt | **belum** (harga 7,2 jt) | — | — | — | — | data kita |
 
 **Sebutan tanpa sikap yang tetap penting (kontra-bukti):**
@@ -164,3 +165,37 @@ Dua keputusan teknis yang perlu diketahui peninjau:
    `$OPTIMUS` Solana bermcap $75 rb — karena tebakan chain dari BENTUK alamat di teks. Sekarang chain hanya
    menyaring bila disebut eksplisit, dan kandidat yang mcap-nya di luar 1/20…20× zona yang disebut **ditolak**:
    lebih baik "token tidak dikenali" (tanpa kartu) daripada kartu dengan mcap salah 98 %.
+
+## 8. Tambahan 18 Sep 2026 — call ARGUS ditutup, dan apa yang benar-benar bisa dibuktikan
+
+Perintah pemilik hari ini: *"@lordjewawut juga mengambil ARGUS: entry ≈$15 jt, exit ≈$20 jt"*. Diuji terhadap
+harga pool utama v3 `0x6a3bacaa…1e02` (supply 1e9 → mcap = harga × 1e9). Rincian penuh: `cek-argus.md` §12.
+
+**Yang ditemukan (RSS Nitter `nitter.meowing.monster`, hanya bisa dari server; 42 posting unik, 28 baru
+masuk `x_sebut` dengan `sumber = nitter-argus`, semua backfill):**
+
+| WIB | Kelas | Kutipan |
+|---|---|---|
+| 16 Sep 20:17:48 | plan | "gamble gembel with size $ARGUS @Arguspad 25M - 20M - 15M 0xece5ca8b…" |
+| 16 Sep 21:01–21:14 | 3 komentar di thread ARGUS | a.l. "semua token bisa jadi oke kalo posisi entrynya pas" |
+| **18 Sep 12:23:46** | **exit** | **"udah exit di 20M"** (balasan ke @CParlindun45763) → `kol_call` #101 |
+| 18 Sep 12:28:29 | exit / retrospektif | "namanya juga gamble, kalo cuan ya exit wkwk" — **mengutip posting ARGUS-nya sendiri** → `kol_call` #102 |
+| 18 Sep 12:31:49 | ukuran | "entry awal selalu $100 , setelah itu baru 🚀🚀" |
+
+**Vonis atas klaim "15 → 20":** **COCOK.** Anak tangga 15 jt tersentuh **17 Sep 09:45 WIB** (low 14,36 jt);
+mcap kembali ≥ 20 jt pada **17 Sep 16:55–17:15** dan **17:35–18:25 WIB** (high 21,09 jt). Jeda ±7 jam 10 menit,
++41,6 % dari low. **Tidak perlu sumber mcap alternatif untuk membenarkan klaim itu.**
+
+**Tiga hal yang membatasi nilainya sebagai rekam jejak:**
+1. **Postingnya retrospektif ±18 jam.** Saat ia menulis "udah exit di 20M", mcap sudah 13,2 jt. Ini bukan call
+   prospektif; ia **tidak pernah memposting pada saat exit**. Untuk penghitungan "≥ 10 call prospektif" di §6,
+   baris ini **tidak boleh dihitung sebagai call** — hanya sebagai klaim hasil.
+2. **Atribusi token tidak langsung.** Halaman status Nitter untuk thread ARGUS menjawab `error-panel` (4×, dua
+   host), jadi pertanyaan induknya tak terlihat. Dasar "20M itu ARGUS" = kutipan-diri 5 menit kemudian.
+3. **GAP wallet yang sama seperti §5 masih berlaku**: tidak ada wallet, jadi ukuran & fill tak terverifikasi.
+   Petunjuk ukuran satu-satunya adalah kalimatnya sendiri: **"entry awal selalu $100"**.
+
+**Yang berubah untuk penilaian §6:** klaim "profitnya selalu besar" tidak bertambah kuat dari ARGUS. Terhadap
+**zona yang ia sebut sendiri (25 jt)**, ARGUS kini **0,46×** (11,57 jt pada 18 Sep 15:29 WIB) dan drawdown
+maksimum dari 25 jt = **−56 %**. Yang terbukti adalah **kemampuan keluar**, bukan pilihan token — dan
+kemampuan keluar itulah satu-satunya yang tidak bisa kita salin tanpa struk.

@@ -511,3 +511,192 @@ Satu keputusan tidak membuat aturan exit. Yang layak dicatat sebagai hipotesis u
 16 jam — persis bentuk "tempat harga berhenti sebentar" yang ditulis di bagian 3, bukan pembalikan; (c) kartu
 pengawal terbanyak adalah **distribusi** (25 dari 46), dan arah harga mengikutinya. Ketiganya menunggu baris
 kedua, ketiga, dan seterusnya di `keputusan_manual` sebelum boleh menjadi aturan.
+
+## 12. KOREKSI PEMILIK, KLAIM @lordjewawut, DAN "DIP PERTAMA" (18 Sep 2026 ±15:30 WIB)
+
+Pemilik mengoreksi bagian 11: **exit-nya di sekitar mcap $17,5 jt, bukan $20 jt.** Ia juga menyebut
+**@lordjewawut ikut mengambil ARGUS — entry ≈$15 jt, exit ≈$20 jt** — dan menduga aturannya **berlaku untuk
+penurunan PERTAMA**, bukan penurunan kedua (yang sedang berlangsung sekarang).
+
+Semua angka di bawah memakai **pool utama v3 `0x6a3bacaa…1e02`, supply 1.000.000.000 → mcap = harga × 1e9**.
+
+### 12.1 Koreksi exit pemilik: $17,5 jt — **TERVERIFIKASI ADA JENDELANYA**
+
+| Pertanyaan | Jawaban data |
+|---|---|
+| Sesudah entry (17 Sep 22:38 WIB, $0,01535), apakah mcap pernah ≥ **$17,5 jt**? | **YA — satu jendela tunggal, 18 Sep 00:52 → 01:55 WIB** (40 snapshot berturut-turut) |
+| Puncaknya berapa? | **$0,0180043 = $18,00 jt, 18 Sep 01:12 WIB** (+17,3 % dari harga masuk) |
+| Sumber independen setuju? | **Tiga setuju:** `token_snapshots` 18,00 jt @01:12 · OHLCV 15 mnt GeckoTerminal 18,00 jt @01:00 (bagian 11.2) · OHLCV 1 mnt GeckoTerminal 17,95 jt @01:35 |
+| Apakah mcap pernah ≥ **$20 jt** sesudah entry? | **TIDAK. Nol snapshot, nol bar.** Bagian 11.2 tetap berlaku |
+
+**Konsekuensi untuk ledger:** exit ≈$17,5 jt **bisa terjadi di data kita**, jadi baris `keputusan_manual` #1
+tidak lagi UNKNOWN penuh: `keluar_harga = 0,0175` (`keluar_harga_status = DIREKONSTRUKSI`), **`hasil_pct =
++14,0 %`** dari $0,01535 (`hasil_status = PERKIRAAN`). Rentang yang konsisten dengan koreksi pemilik adalah
+**+14,0 % … +17,3 %** ($17,5 jt sampai puncak $18,00 jt).
+
+**Yang tetap tidak diketahui, dan jangan dikarang:** pemilik melapor exit **±14:15 WIB**, ±12,5 jam SESUDAH
+jendela $17,5 jt menutup (pukul 01:55 WIB harga sudah turun lagi). Waktu LAPOR ≠ waktu FILL. Ukuran posisi
+tetap UNKNOWN, jadi tidak ada PnL dolar. Angka +14,0 % adalah **rekonstruksi dari jendela harga**, bukan struk.
+
+### 12.2 Klaim @lordjewawut "entry 15 → exit 20": **COCOK DENGAN JENDELA 17 Sep**
+
+Rencana tangganya (16 Sep 20:17:48 WIB): *"gamble gembel with size $ARGUS @Arguspad 25M - 20M - 15M"*.
+Kapan tiap anak tangga benar-benar tersentuh (kunjungan TURUN pertama, bar 5 mnt pool v3):
+
+| Anak tangga | Tersentuh pertama kali | Low bar |
+|---|---|---|
+| 25 jt | 17 Sep **00:30 WIB** | 24,78 jt |
+| 20 jt | 17 Sep **03:50 WIB** | 19,69 jt |
+| **15 jt** | 17 Sep **09:45 WIB** | **14,36 jt** |
+
+Sesudah anak tangga 15 jt itu, mcap kembali **≥ $20 jt dua kali**: **17 Sep 16:55–17:15 WIB** (high 20,33 jt)
+dan **17 Sep 17:35–18:25 WIB** (high **21,09 jt**).
+
+> **Vonis: urutan 15 → 20 bukan hanya mungkin, jendelanya jelas — 17 Sep 09:45 WIB → 16:55 WIB, jeda ±7 jam
+> 10 menit, +41,6 % dari low 14,36 jt (+35,5 % bila entry tepat di 15,00 jt).** Klaim pemilik tentang Jewawut
+> **konsisten dengan data harga kita**, tanpa perlu sumber mcap lain.
+
+Catatan penting yang mengubah tafsirnya: **Jewawut keluar SEBELUM pemilik masuk.** Jendela ≥$20 jt terakhir
+tutup 17 Sep 18:25 WIB; pemilik masuk 22:38 WIB di 15,35 jt. Mereka **tidak berada di trade yang sama**.
+
+**Sumber mcap yang bisa berbeda (kenapa angka orang lain bisa tidak sama):**
+* **FDV agregator vs harga × supply.** Pada 18 Sep ±14:37 WIB GeckoTerminal tingkat token menulis FDV **$11,85 jt**
+  sementara harga pool × 1e9 = **$12,58 jt** — selisih ±6 %. Di ambang 20 jt, selisih sebesar itu = ±$1,2 jt.
+* **Pool lain.** `arc_pool` memuat **banyak baris pool untuk alamat token yang sama**; harga yang dibaca dari
+  pool lain (atau dari copycat di bagian 2.4) tidak sama dengan pool utama v3.
+* **Kami memakai harga pool v3.** Bila Jewawut membaca 20M dari GMGN/DexScreener, angkanya bisa lebih tinggi
+  maupun lebih rendah — umpan itu pernah 19× terlalu tinggi pada kasus ROI (memori `live-roi-pelajaran`).
+
+### 12.3 Posting Jewawut yang ditemukan (RSS Nitter, 18 Sep ±14:58 WIB)
+
+Instance hidup: **`nitter.meowing.monster` (hanya dari SERVER)**. Dari laptop **tidak ada satu pun** dari 20
+instance yang menjawab RSS; `nitter.privacyredirect.com` memasang pemeriksa bot (tidak dilewati, tidak boleh);
+`nitter.netbub.com` menyajikan halaman sampah anti-scraper; `xcancel.com` menjawab HTTP 451. Diambil: timeline,
+`with_replies`, dan `search/rss` `(from:lordjewawut) (ARGUS OR arguspad)` — jeda 3 dtk per permintaan.
+**42 posting unik**, 28 di antaranya baru → `x_sebut` dengan `sumber = nitter-argus`, semua ditandai backfill.
+
+| Waktu UTC | WIB | Kelas | Kutipan (≤200 karakter) |
+|---|---|---|---|
+| 16 Sep 13:17:48 | **16 Sep 20:17:48** | **plan** | "gamble gembel with size $ARGUS @Arguspad 25M - 20M - 15M 0xece5ca8bf9220718e5727754026757512212cb3c" |
+| 16 Sep 14:01:23 | 16 Sep 21:01:23 | komentar (thread ARGUS) | "R to @petsreid\_: kalo suhu sudah bersabda, ane siap jadi kaya raya wkwk" |
+| 16 Sep 14:08:22 | 16 Sep 21:08:22 | komentar (thread ARGUS) | "kebetulan saya ngga kena rug bang glow" |
+| 16 Sep 14:14:05 | 16 Sep 21:14:05 | komentar (thread ARGUS) | "R to @0xOs13: menurut ane,semua token bisa jadi oke kalo posisi entrynya pas" |
+| **18 Sep 05:23:46** | **18 Sep 12:23:46** | **exit** | **"R to @CParlindun45763: udah exit di 20M"** |
+| **18 Sep 05:28:29** | **18 Sep 12:28:29** | **exit / retrospektif** | "namanya juga gamble, kalo cuan ya exit wkwk" — **kutipan-diri atas posting rencana ARGUS 16 Sep** |
+| 18 Sep 05:31:49 | 18 Sep 12:31:49 | retrospektif (ukuran) | "R to @Avocadozai: entry awal selalu $100 , setelah itu baru 🚀🚀" |
+| 18 Sep 05:34:47 | 18 Sep 12:34:47 | retrospektif | "R to @ratelritel: sama2, itu cm kebetulan aja.. mgkn next time bisa rug wkwk" |
+
+Dua baris exit masuk `kol_call` (`id` 101 & 102, `jenis = exit`, `backfill = 1`, **tidak memicu kartu**).
+
+**GAP yang wajib dibaca bersama tabel ini:**
+1. **Halaman status Nitter untuk ketiga thread ARGUS menjawab `error-panel`** (dicoba 4×, dua host). Jadi
+   **pertanyaan induk di balik "udah exit di 20M" tidak terlihat** dan **balasan orang lain pada thread ARGUS
+   tidak bisa dipanen**. Atribusi "20M itu ARGUS" bersandar pada satu hal: **5 menit kemudian ia mengutip
+   postingan ARGUS-nya sendiri dengan "kalo cuan ya exit"**. Kuat, tetapi bukan bukti langsung.
+2. **Postingnya retrospektif.** Saat ia menulis "udah exit di 20M" (18 Sep 12:23 WIB) mcap sudah **13,2 jt**;
+   jendela ≥20 jt terakhir tutup **±18 jam sebelumnya**. Tidak ada kontradiksi — tapi **fill-nya sendiri tetap
+   tak terverifikasi**: ia tidak pernah menyebut wallet (sama seperti seluruh §5 `rekam-jejak-jewawut.md`).
+3. Zona 25M-20M-15M yang ikut terbawa di teks RSS baris 18 Sep **adalah kutipan tweet lama**, bukan rencana
+   baru — kolom zona baris itu sengaja dikosongkan (batas arsip yang sama dicatat di rekam jejak).
+
+### 12.4 Hipotesis "dip pertama" — definisi ditulis lebih dulu
+
+Alat: **`src2/alat/uji-dip-pertama.ts`** (definisi lengkap ada di kepala berkas, ditulis sebelum angka dibaca).
+Ringkasnya, tanpa look-ahead:
+
+* **ATH lokal** = bar tertinggi di antara 12 bar kiri & kanan, **baru boleh dibaca pada bar ke-(i+12)**.
+* **Dip PERTAMA** = kejadian pertama sesudah ATH itu yang (a) turun ≥ **25 %** dari ATH, (b) berada di **zona
+  support valid yang sudah tersedia saat itu** (`deteksiSupport` + `zonaBawahPada` — zona yang buktinya baru
+  sah sesudah reversal tidak dipakai mundur), dan (c) **dikonfirmasi 2 bacaan berturut-turut** di zona.
+* **Pantulan gagal** = harga kembali jatuh di bawah dasar dip pertama. **Dip KEDUA** = sentuhan zona berikutnya
+  sesudah kegagalan itu.
+* **Hasil** = kenaikan maksimum dalam 6 jam dan 24 jam; hit = ≥ +20 % / ≥ +50 %. **Baseline** = entry pada grid
+  tiap 2 jam di token yang sama, horizon & ambang identik.
+
+### 12.5 Kronologi dip ARGUS
+
+**(a) Sumber pool v3 bar 5 menit + volume (mode ketat, zona VALID):**
+
+| Peristiwa | Waktu WIB | Mcap | Catatan |
+|---|---|---|---|
+| ATH lokal | 17 Sep 01:40 | 28,21 jt | sah dibaca 02:40 |
+| **DIP PERTAMA** | **17 Sep 07:15** | **19,02 jt** | −29,2 % dari ATH · skor zona 35 · **pantulan +21,8 % dalam 6 j** (puncak 23,17 jt @08:10) |
+| **DIP KEDUA** | **17 Sep 09:55** | **16,88 jt** | −37,2 % · skor zona 26 · +14,7 % / 6 j · +24,3 % / 24 j |
+| entry pemilik | 17 Sep 22:38 | 15,35 jt | **sesudah dip kedua** — kaki ketiga; atau, terhadap ATH baru 20,99 jt (17 Sep 17:45), ini dip PERTAMA episode berikutnya (−26,9 %) |
+
+**(b) Jendela sejak entry pemilik (OHLCV 1 mnt GeckoTerminal, 1.000 bar, 17 Sep 21:54 → 18 Sep 15:29 WIB):**
+
+| Peristiwa | Waktu WIB | Mcap | Catatan |
+|---|---|---|---|
+| ATH lokal | 18 Sep 01:35 | 17,95 jt | inilah puncak yang menopang koreksi "$17,5 jt" di 12.1 |
+| **DIP PERTAMA** | **18 Sep 09:10** | **13,36 jt** | −25,6 % · **pantulan hanya +5,3 % dalam 6 j → GAGAL** |
+| **DIP KEDUA = SEKARANG** | **18 Sep 14:55** | **11,18 jt** | −37,7 % dari ATH · harga 15:29 WIB **11,57 jt** |
+
+> **Pembacaan pemilik benar untuk ARGUS:** yang sedang berlangsung memang **dip KEDUA**, dan **dip pertamanya
+> (18 Sep 09:10) sudah gagal memantul** (+5,3 % vs +21,8 % pada dip pertama 17 Sep).
+> **Zona support valid terdekat sekarang: $0,01078–0,01185 = mcap 10,78–11,85 jt, skor 76** (bar 1 mnt;
+> komponen swingLow + pantulanUlang + volumeNode + vwapJangkar + bosChoch + emaDinamis) — **harga sekarang ada
+> DI DALAM zona itu**, bukan di atasnya.
+
+❔ **Batas data:** `arc_pool_5m` untuk pool ini **kosong 17 Sep 22:35 → 18 Sep 15:00 WIB** (±16,5 jam;
+indexer arc mati, sejalan dengan `TypeError: fetch failed` di log pengawal). Lubang itu ditambal oleh
+`token_snapshots` (sampai 09:40 WIB) dan OHLCV GeckoTerminal — bukan oleh tebakan.
+
+### 12.6 Uji lintas token — apakah aturan itu berdiri di luar ARGUS?
+
+**Mode KETAT: n = 0 dari 978 token → BELUM CUKUP DATA, bukan hipotesis terbantah.** Sebabnya struktural dan
+sudah diverifikasi: `token_snapshots` tidak menyimpan **volume per bar** maupun **tape wallet**, sedangkan
+`support.ts` hanya menyebut zona "valid" bila ada ≥ 2 komponen dari ≥ 2 **keluarga** berbeda. Tanpa volume &
+tape, satu-satunya keluarga yang bisa terbentuk adalah `struktur` → **zona valid mustahil**, jadi nol entri.
+(ARGUS bisa diuji ketat justru karena `arc_pool_5m` menyimpan `vol_usd` per bar.)
+
+**Mode LONGGAR** (zona skor ≥ 30 yang sudah terkonfirmasi meski belum `valid`; anti-look-ahead tetap berlaku
+lewat `tsKonfirmasi`) — dataset **15 hari, 30 Agt → 18 Sep, 978 token** (312 dilewat: < 200 bar):
+
+| Kelompok | Horizon | n | ≥ +20 % | ≥ +50 % | median |
+|---|---|---|---|---|---|
+| **Dip PERTAMA** | 6 j | 1.510 | **687 = 45,5 %** | 317 = 21,0 % | +16,9 % |
+| Dip KEDUA | 6 j | 971 | 379 = 39,0 % | 180 = 18,5 % | +13,0 % |
+| Baseline (grid 2 j) | 6 j | 22.166 | 6.074 = 27,4 % | 2.807 = 12,7 % | +4,6 % |
+| **Dip PERTAMA** | 24 j | 933 | **574 = 61,5 %** | 363 = 38,9 % | +33,0 % |
+| Dip KEDUA | 24 j | 621 | 361 = 58,1 % | 233 = 37,5 % | +28,4 % |
+| Baseline | 24 j | 15.857 | 6.758 = 42,6 % | 3.908 = 24,6 % | +13,0 % |
+
+**Uji beda proporsi (z):**
+
+| Perbandingan | 6 j ≥+20 % | 24 j ≥+20 % | 6 j ≥+50 % | 24 j ≥+50 % |
+|---|---|---|---|---|
+| dip 1 vs dip 2 | **3,19** | 1,34 | 1,52 | 0,56 |
+| dip 1 vs baseline | **15,07** | **11,31** | — | — |
+| dip 2 vs baseline | **7,89** | **7,65** | — | — |
+
+**Konsentrasi rendah** (jadi ini bukan satu-dua token yang menyetir): hit ≥+20 % tersebar di **377 token unik**
+(dip 1, 6 j) dan **247** (dip 2, 6 j); **5 token teratas hanya 5,2–8,9 % dari seluruh hit**; chain campur
+(solana · robinhood · bsc · base · arc).
+
+**Vonis jujur:**
+1. **Arah aturan pemilik benar di SEMUA sel** — dip pertama ≥ dip kedua ≥ baseline, 6 j maupun 24 j, +20 %
+   maupun +50 %. Tidak ada satu pun sel yang membaliknya.
+2. **Tetapi besarnya kecil dan hanya 1 dari 4 sel yang signifikan** (6 j ≥+20 %, z = 3,19). Pada 24 jam dan
+   pada ambang +50 % selisih dip 1 vs dip 2 ada **di dalam derau** (z = 0,56–1,52).
+3. **Yang benar-benar kuat bukan "pertama vs kedua", melainkan "dip di support vs entry acak"** (z = 7,6–15,1
+   untuk KEDUA dip). Kalau hanya satu kalimat yang boleh dipakai, itulah kalimatnya.
+4. **Seluruh tabel 12.6 memakai support LONGGAR** — lebih lemah daripada yang dipakai bot saat live. Angkanya
+   **batas atas kasar**, bukan aturan siap pakai. Sesuai catatan "jangan tambah aturan dulu": **tidak ada
+   saringan, varian, atau exit baru yang dipasang dari temuan ini.**
+5. Yang akan membuat uji ini sahih: **volume per bar di `token_snapshots`** (atau dataset bar+tape multi-hari
+   seperti `arc_pool_5m` tetapi dengan retensi lebih panjang). Sampai itu ada, mode ketat tetap n = 0.
+
+### 12.7 Yang dikerjakan (18 Sep 2026)
+
+1. **`x_sebut`**: 42 posting Jewawut diurai dengan parser kita sendiri (`uraiRssNitter`), **28 baris baru** masuk
+   dengan `sumber = nitter-argus`, semuanya backfill, **nol kartu dipicu**.
+2. **`kol_call` #101 & #102**: dua posting exit 18 Sep, `jenis = exit`, `backfill = 1`, zona sengaja dikosongkan
+   pada baris kutipan-diri.
+3. **`keputusan_manual` #1 dikoreksi**: `keluar_harga = 0,0175` · `keluar_mcap = 17.500.000` ·
+   `keluar_harga_status = DIREKONSTRUKSI (jendela 18 Sep 00:52-01:55 WIB, pool v3)` · **`hasil_pct = +14,01`** ·
+   `hasil_status = PERKIRAAN`. Catatan lama tidak dihapus — koreksi ditambahkan di bawahnya.
+4. **Alat baru `src2/alat/uji-dip-pertama.ts`** (definisi ditulis sebelum angka; mode ketat & LONGGAR terpisah).
+5. **Kartu `🔎 ARGUS — KOREKSI & DIP PERTAMA`** dikirim dari server (`kirim-telegram.ts --chat=sinyal,arc`,
+   `nice`, satu sesi SSH, **tanpa restart**): **sinyal msg 72356 · grup ARC msg 72357**.
+6. **Tidak ada** saringan, varian, exit, atau perubahan config yang dipasang dari temuan ini.
