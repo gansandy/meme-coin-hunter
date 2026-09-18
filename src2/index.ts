@@ -50,7 +50,11 @@ async function main(): Promise<void> {
     registerJob("refresh-watch", () => 15 * 60_000, refreshWatchedTick);
     // Token panas (runner ≥40, posisi terbuka, antrean call): snapshot tiap menit
     registerJob("refresh-panas", () => 60_000, refreshPanasTick);
-    registerJob("sapuan-rug", () => 20 * 60_000, sweepRugTick, { runImmediately: true });
+    // `berat: true` (18 Sep 2026): sweepRugTick menjalankan dua agregat penuh atas token_snapshots
+    // (GROUP BY token_id atas jutaan baris) — kerja SINKRON puluhan detik yang mematikan event loop.
+    // Indeks penutup di migrasi 091 memangkasnya; serialisasi di sini menjaga agar sisanya tidak
+    // bertabrakan dengan analitik berat lain.
+    registerJob("sapuan-rug", () => 20 * 60_000, sweepRugTick, { runImmediately: true, berat: true });
     // Channel Telegram publik (config.telegram.channelPublik) dipantau lewat web —
     // CA yang muncul di sana jadi call smart money. Tanpa login akun.
     registerJob("pantau-channel", () => 2 * 60_000, async () => {
@@ -237,6 +241,16 @@ async function main(): Promise<void> {
     // TS: timestamp ketersediaan zona (zone_created_at/confirmed_at/constituent/trigger/alert_seen/quote_at) dan
     // snapshot BUKTI WALLET AS-OF untuk SEMUA kandidat, ditulis SEBELUM hasil diketahui (Astra STATUS §2).
     registerJob("ts-bukti", () => 5 * 60_000, jobAman("./belajar/tsBukti.js", "tsBuktiTick", () => getConfig().ts.aktif));
+    // DAY PHASE DISCOVERY (18 Sep 2026, PY-DAYPHASE-2, jawaban Astra STATUS-20260918-2 §"Dua sambungan"):
+    // pemanggil PRODUKSI `nilaiKandidatDayPhase` + penulis `dayphase_kandidat`. Read-only terhadap uang —
+    // tidak ada gerbang, kartu, kas, maupun posisi; batch kecil dengan yield antar batch, concurrency 1.
+    registerJob("dayphase-discovery", () => getConfig().dayphase.intervalMenit * 60_000,
+      jobAman("./belajar/dayphaseDiscovery.js", "dayphaseDiscoveryTick", () => getConfig().dayphase.aktif), { berat: true });
+    // PANTAU DB (18 Sep 2026, Astra §"Operasi database"): ukuran WAL NYATA, wal_checkpoint(PASSIVE) busy/log/
+    // checkpointed, disk free dan kesegaran penulis rh_swap/arc_swap → peringatan Telegram sebelum disk penuh.
+    // `journal_size_limit` BUKAN hard cap WAL aktif ketika reader menahan checkpoint, jadi ini harus diukur.
+    registerJob("pantau-db", () => getConfig().pantauDb.intervalDetik * 1000,
+      jobAman("./belajar/pantauDb.js", "pantauDbTick", () => getConfig().pantauDb.aktif), { batasMs: 15_000 });
     registerJob("edge-trader", () => getConfig().pt.intervalJam * 3_600_000, jobAman("./belajar/edgeTrader.js", "edgeTraderTick", () => getConfig().pt.aktif), { runImmediately: true, berat: true });
     registerJob("pt-siap", () => 30 * 60_000, jobAman("./belajar/edgeTrader.js", "ptSiapTick", () => getConfig().pt.aktif && getConfig().pt.siapLive.aktif));
     registerJob("arc-radar", () => getConfig().arcRadar.intervalDetik * 1000, jobAman("./belajar/arcRadar.js", "arcRadarTick", () => getConfig().arcRadar.aktif), { runImmediately: true });

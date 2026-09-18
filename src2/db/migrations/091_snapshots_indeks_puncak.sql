@@ -1,0 +1,23 @@
+-- INDEKS PENUTUP token_snapshots — blok SINKRON 29 detik milik job `sapuan-rug` (18 Sep 2026).
+--
+-- Diukur di DB produksi (token_snapshots 3.693.933 baris, 201.058 token, tokens 298.542 baris):
+--
+--   listRugTerbuktiDariData   14.374 ms   CO-ROUTINE s | SCAN token_snapshots USING INDEX idx_snapshots_token_ts | …
+--   listTokenUntukSapuanRug   14.623 ms   (rencana sama)
+--   agregat mentahnya saja    14.966 ms   SCAN token_snapshots USING INDEX idx_snapshots_token_ts
+--
+-- `sweepRugTick` menjalankan KEDUANYA tiap tick (20 mnt, dan sekali saat start): ±29 detik kerja SINKRON.
+-- better-sqlite3 sinkron, jadi selama 29 detik itu event loop bot MATI — `setInterval` scheduler tidak
+-- berdetak, `AbortSignal.timeout()` kolektor tidak menyala, dan job 2 detik seperti rh-swap kehilangan
+-- belasan tick sekaligus. Ini blok sinkron TERBESAR yang terukur, di samping ±9,6 dtk milik `kawanan`
+-- (lihat migrasi 090).
+--
+-- SEBABNYA bukan "tidak ada indeks", melainkan indeks yang ADA tidak MENUTUP kolom yang dibaca:
+-- idx_snapshots_token_ts(token_id, ts) tidak memuat liquidity_usd, jadi agregat MAX(liquidity_usd)
+-- harus mengambil 3,7 juta BARIS TABEL satu per satu. Indeks di bawah memuat ketiga kolom yang dipakai
+-- agregat itu (token_id, liquidity_usd, ts), sehingga kueri selesai tanpa menyentuh tabel sama sekali.
+--
+-- Biaya: satu indeks tambahan ±100 MB dan beberapa detik SEKALI saat migrasi dijalankan. Tidak ada kolom,
+-- arti data, maupun kueri lain yang berubah — idx_snapshots_token_ts tetap ada untuk pembacaan deret waktu
+-- per token (getSnapshots), yang tetap lebih ramping untuk keperluan itu.
+CREATE INDEX IF NOT EXISTS idx_snapshots_token_liq_ts ON token_snapshots(token_id, liquidity_usd, ts);

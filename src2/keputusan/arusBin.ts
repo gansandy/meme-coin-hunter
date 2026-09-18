@@ -485,7 +485,11 @@ export function bacaSwap(db: Database.Database, chain: string, address: string, 
   { rows: SwapBaris[]; sumber: SumberArus | null; keandalan: KeandalanArus | null; catatan: string } {
   if (chain === "robinhood" && adaTabel(db, "rh_swap")) {
     const rows = aman(() => db.prepare(
-      "SELECT pada ts, arah, usd, wallet, tx, log_index FROM rh_swap WHERE lower(token) = lower(?) AND pada >= ? AND pada < ? ORDER BY pada",
+      // `token` di rh_swap SELALU disimpan huruf kecil (rhSwap.ts: l.address.toLowerCase()), diperiksa di produksi:
+      // 0 baris dengan token <> lower(token). `lower(token)` di sisi KOLOM membuat indeks idx_rh_swap_token_pada
+      // tak terpakai — SQLite malah memindai idx_rh_swap_wallet_pada seluruhnya: 92.834 ms untuk SATU panggilan,
+      // yaitu 93 detik event loop mati (better-sqlite3 sinkron). Dengan `token = lower(?)`: 6 ms. (18 Sep 2026)
+      "SELECT pada ts, arah, usd, wallet, tx, log_index FROM rh_swap WHERE token = lower(?) AND pada >= ? AND pada < ? ORDER BY pada",
     ).all(address, dari, sampai) as Array<{ ts: number; arah: number | null; usd: number | null; wallet: string | null; tx: string | null; log_index: number | null }>, []);
     return {
       rows: rows.map((r) => ({ ts: r.ts, arah: r.arah === 1 ? 1 : r.arah === 0 ? 0 : null, usd: r.usd, wallet: r.wallet, tx: r.tx, logIndex: r.log_index })),

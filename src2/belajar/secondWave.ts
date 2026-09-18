@@ -405,7 +405,11 @@ export function muatTape(token: TokenRow, dari: number, sampai: number): { rows:
   if (!alamat) return { rows: [], sumber: null };
   if (chain === "robinhood") {
     const rh = db.prepare(
-      "SELECT pada ts, arah, usd, wallet FROM rh_swap WHERE lower(token) = lower(?) AND pada BETWEEN ? AND ?",
+      // `token` di rh_swap SELALU disimpan huruf kecil (rhSwap.ts: l.address.toLowerCase()), diperiksa di produksi:
+      // 0 baris dengan token <> lower(token). `lower(token)` di sisi KOLOM membuat indeks idx_rh_swap_token_pada
+      // tak terpakai — SQLite malah memindai idx_rh_swap_wallet_pada seluruhnya: 92.834 ms untuk SATU panggilan,
+      // yaitu 93 detik event loop mati (better-sqlite3 sinkron). Dengan `token = lower(?)`: 6 ms. (18 Sep 2026)
+      "SELECT pada ts, arah, usd, wallet FROM rh_swap WHERE token = lower(?) AND pada BETWEEN ? AND ?",
     ).all(alamat, dari, sampai) as Array<{ ts: number; arah: number | null; usd: number | null; wallet: string | null }>;
     if (rh.length === 0) return { rows: [], sumber: null };
     return {
