@@ -17,7 +17,67 @@ export function getDb(): Database.Database {
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
   jalankanMigrasiKe(db);
+  pasangPengukurKueri(db);
   return db;
+}
+
+// ============================================================================
+// PENGUKUR KUERI LAMBAT (18 Sep 2026)
+//
+// better-sqlite3 bersifat SINKRON: selama satu kueri berjalan, event loop MATI. Di server 1 core itu berarti
+// satu kueri tanpa indeks bisa menghentikan SELURUH bot — termasuk `setInterval` scheduler dan
+// `AbortSignal.timeout()` milik kolektor. Kasus nyatanya: `SELECT MAX(pada), MAX(diterima) FROM rh_swap`
+// (2 juta baris, `diterima` tanpa indeks) memakan 7,9 DETIK tiap tick `kawanan` — dan itulah sebabnya tick
+// rh-swap berdurasi 45 dtk lalu job-nya beku (lihat migrasi 090 + src2/scheduler.ts).
+//
+// Karena tidak ada log kueri di SQLite, pengukur ini yang menyediakannya: setiap eksekusi statement diukur,
+// dan yang melewati ambang dicatat sekali per menit per bentuk kueri. Bebannya dua Date.now() per eksekusi.
+// Ambang bisa diatur lewat HUNTER_SQL_LAMBAT_MS (0 = matikan).
+// ============================================================================
+const AMBANG_SQL_LAMBAT_MS = Number(process.env.HUNTER_SQL_LAMBAT_MS ?? 400);
+interface CatatanKueri { sql: string; n: number; msMaks: number; msTotal: number; terakhirDilog: number }
+const kueriLambatPeta = new Map<string, CatatanKueri>();
+
+/** Ringkasan kueri paling lambat (dibaca /jobs & alat diagnosa). Urut menurun menurut durasi terburuk. */
+export function kueriLambat(maks = 10): Array<{ sql: string; n: number; msMaks: number; msRata: number }> {
+  return [...kueriLambatPeta.values()]
+    .sort((a, b) => b.msMaks - a.msMaks)
+    .slice(0, maks)
+    .map((c) => ({ sql: c.sql, n: c.n, msMaks: c.msMaks, msRata: Math.round(c.msTotal / c.n) }));
+}
+
+function catatKueriLambat(sql: string, ms: number): void {
+  const kunci = sql.replace(/\s+/g, " ").trim().slice(0, 160);
+  const c = kueriLambatPeta.get(kunci) ?? { sql: kunci, n: 0, msMaks: 0, msTotal: 0, terakhirDilog: 0 };
+  c.n++; c.msTotal += ms; c.msMaks = Math.max(c.msMaks, ms);
+  kueriLambatPeta.set(kunci, c);
+  // Satu baris log per menit per bentuk kueri — cukup untuk menemukan tersangka tanpa membanjiri log.
+  if (Date.now() - c.terakhirDilog > 60_000) {
+    c.terakhirDilog = Date.now();
+    logger.warn({ ms, n: c.n, msMaks: c.msMaks }, `SQL LAMBAT ${ms} ms (event loop berhenti selama itu): ${kunci}`);
+  }
+}
+
+function pasangPengukurKueri(d: Database.Database): void {
+  if (!(AMBANG_SQL_LAMBAT_MS > 0)) return;
+  const prepareAsli = d.prepare.bind(d);
+  (d as unknown as { prepare: (sql: string) => Database.Statement }).prepare = (sql: string): Database.Statement => {
+    const st = prepareAsli(sql) as unknown as Record<string, unknown>;
+    for (const metode of ["all", "get", "run"]) {
+      const asli = st[metode];
+      if (typeof asli !== "function") continue;
+      st[metode] = function (...args: unknown[]): unknown {
+        const t0 = Date.now();
+        try {
+          return (asli as (...a: unknown[]) => unknown).apply(st, args);
+        } finally {
+          const ms = Date.now() - t0;
+          if (ms >= AMBANG_SQL_LAMBAT_MS) catatKueriLambat(sql, ms);
+        }
+      };
+    }
+    return st as unknown as Database.Statement;
+  };
 }
 
 // Jalankan tiap statement SQL satu per satu (migrasi hanya berisi DDL sederhana,

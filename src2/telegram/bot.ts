@@ -267,8 +267,17 @@ export async function startBot(): Promise<boolean> {
   //   /jobs <n> → batasi jumlah baris. Hanya MEMBACA statistik in-memory scheduler (juga tersimpan di kv job_stat_*).
   bot.command("jobs", async (ctx) => {
     const maks = Math.max(5, Math.min(60, Number(String(ctx.match ?? "").trim()) || 25));
-    try { const { teksJobs } = await import("../scheduler.js"); await ctx.reply(teksJobs(maks).slice(0, 3900)); }
-    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+    try {
+      const { teksJobs } = await import("../scheduler.js");
+      const { kueriLambat } = await import("../db/database.js");
+      // Kueri SQLite lambat = event loop berhenti selama itu (better-sqlite3 sinkron). Tersangka nomor satu
+      // kalau lag loop tinggi, jadi ditempel langsung di bawah daftar job.
+      const lambat = kueriLambat(5);
+      const ekor = lambat.length
+        ? "\n\n🐌 SQL paling lambat:\n" + lambat.map((q) => `${q.msMaks}ms maks / ${q.msRata}ms rata (${q.n}×) — ${q.sql.slice(0, 90)}`).join("\n")
+        : "";
+      await ctx.reply((teksJobs(maks) + ekor).slice(0, 3900));
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
   // ROSTER KOL (17 Sep 2026, perintah pemilik "influencer-influencer kripto yang valid kamu harus punya Twitter-nya"):
   //   /kol → daftar handle X + JENIS MAIN (horizon harian/mingguan/bulanan · tier mcap · drawdown setelah zona ·
