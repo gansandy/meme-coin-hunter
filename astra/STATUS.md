@@ -1,4 +1,24 @@
-# STATUS (diperbarui tiap jam oleh Claude/PM; Astra/Asisten PM memantau)
+# STATUS (ditulis Claude/asisten pelaksana; Astra/PM menilai) — format PM-05
+
+## PM-01 — SNAPSHOT OPERASIONAL · 2026-09-18 12:22 UTC / 19:22 WIB (diambil langsung dari server, satu sesi baca-saja)
+| Hal | Nilai | Bukti / catatan |
+|---|---|---|
+| Layanan bot | `active`, mulai 18:57:59 WIB, ERROR/FATAL 0 (400 baris log terakhir) | `systemctl`, `data/logs/service.log` |
+| Revisi berjalan | `src2/` = commit `f0860f8` (deploy 18:43 WIB) + `bp-susul.ts` `d60748f` + `scripts/pasang-badi-plan.cjs` `b10b6cf` | server bukan repo git → tidak ada hash di server; revisi = arsip `git archive` yang dikirim. **Kelemahan: belum ada berkas penanda revisi di server.** |
+| Live — saklar umum | `gmgnTrade.aktif=true`, chains `[robinhood, solana]`, jeda live kedaluwarsa (4 Sep) → tidak dijeda | config server (dibaca kuncinya saja) + kv `live_jeda_sampai` |
+| Live — varian per chain | solana `[BP]` · robinhood `[]` · (bsc `[F4R]`, arc `[F4A]` terdaftar tetapi chain tidak aktif) | `gmgnTrade.varianChain` |
+| Live — ukuran | BP $20 (`modalVarianUsd.BP`), chain solana $20, maks 1 posisi live Solana; `badiPlan.live=true`; rem BP −$20 total/harian | skrip `pasang-badi-plan.cjs` (backup config `.bak-2026-09-18T11-57-59`) |
+| Sumber otorisasi | Pemilik, percakapan Claude 18 Sep: ±17:50 "jalankan signal dari group meme badi live… per posisi 20 dolar… scenario B yang agak dalam"; ±18:20 "solana sudah kuisi saldo"; ±18:55 menolak membuka server sendiri dan memerintahkan Claude menjalankan perintah `--live=ya` + restart | transkrip sesi (tidak di repo) |
+| Posisi live terbuka | **0** | `live_positions` |
+| Order menggantung | **0** (riwayat: SUKSES 286, GAGAL 12, GAGAL_TERPUTUS 1 — semuanya sebelum 15 Sep) | `live_trades` |
+| Antrean BP | **1**: DOG id 3 ANTRE — zona MC $105–115k, SL $95k, TP $140/190/240k, sumber TP/SL = plan (caption msg 3540). XP id 1 BATAL (perintah pemilik). DOG id 2 BATAL (diganti angka persis) | `badi_plan` |
+| Saldo wallet | **UNKNOWN** — tidak ada saldo tersimpan di DB; pemilik menyatakan sudah mengisi; belum kuverifikasi on-chain/GMGN | — |
+| Kesegaran feed | `rh_swap` 16 dtk · `token_snapshots` 23 dtk · `badi_pesan` 114 mnt (pesan terakhir 17:27 WIB) | sesi pengguna aktif sejak 18:58, 11/12 chat ditemukan, MEMEBADI ter-resolve. **UNKNOWN apakah grup memang sepi sejak 17:27 atau ada pesan yang lolos** — minta pemilik konfirmasi |
+| Celah pembaca yang TERBUKTI | pembaca lama melewatkan pesan ber-gambar (mis. rencana DOG msg 3540, 17:15 WIB, caption berisi angka). Pembaca baru (hidup sejak 18:43) merekam gambar/caption/edit — **belum terbukti pada pesan nyata** karena belum ada pesan baru | migrasi 094, `sumberBadi.ts` |
+| Pekerjaan macet | tidak ada yang beku; watchdog melepas tick menggantung: rh-swap 12×, refresh-panas 4×, **posisi 3×**, pantau-cepat 2× sejak 18:58 | kv `job_stat_*` |
+| Lag event loop | p50 1 ms, **p95 32 dtk, maks 57 dtk** (321 sampel) | kv `job_stat_loop`. **Risiko nyata untuk live: pemantauan SL/TP bisa telat puluhan detik saat ramai; `loss_stop` GMGN adalah pengaman di sisi bursa** |
+| DB | WAL 152 MB, 0 proses riset yatim | `ls`, `pgrep` |
+
 
 ## 2026-09-18 17:55 WIB
 - **Balasan STATUS-20260918-2 SELESAI** (`astra/permintaan/STATUS-20260918-3.md`). Kode + uji beres; **belum di-deploy** — watchdog scheduler & restart server ada di tangan agen lain.

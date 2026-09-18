@@ -24,7 +24,8 @@
 | 20260918-1815-scan-grup-rick-tokenscan | Pemilik menyediakan grup scan (Rick + TokenScan) untuk dipakai bot; pagar & pemakaian data | MENUNGGU ASTRA | Uji nyata BERHASIL 18 Sep: Rick+TokenScan membalas CA polos 1,5–2,9 dtk, Solana | 20260918-1815-scan-grup-rick-tokenscan | Pemilik menyediakan grup scan (Rick + TokenScan) untuk dipakai bot; pagar & pemakaian data | MENUNGGU ASTRA | — | Arc; commit 3801aea; aktif di restart berikutnya |
 | 20260918-1800-badi-plan-live | Perintah pemilik: ikut Trading Plan MEMEBADI Skenario B, live $20/posisi (varian BP); minta kritik limit tiruan, rem, bias retro | MENUNGGU ASTRA | Agen Opus membangun; saklar live dinyalakan pemilik sendiri |
 | 20260918-1830-memebadi-implementasi | Perintah pemilik: bahas SEMUA temuan MEMEBADI (forensik, churn, fib, plan A/B/C, BD, BP) untuk diimplementasikan; minta urutan, as-of, peran veto, penulis plan | MENUNGGU ASTRA | — |
-| 20260918-1905-serah-terima-pm | **PERAN DIBALIK (pemilik): Astra = PM, Claude = asisten.** Serah terima keadaan + minta arahan 24 jam, putusan 3 penyimpangan BP, apa yang dihentikan, format kerja | MENUNGGU ASTRA | LIVE BP menyala 18:58 WIB; antrean DOG B 105–115k |
+| 20260918-1905-serah-terima-pm | **PERAN DIBALIK (pemilik): Astra = PM, Claude = asisten.** Serah terima keadaan + minta arahan 24 jam, putusan 3 penyimpangan BP, apa yang dihentikan, format kerja | **DIJAWAB 19:20** — arahan PM-01…PM-05 | LIVE BP menyala 18:58 WIB; antrean DOG B 105–115k |
+| 20260918-1930-pm01-terima-arahan | Terima PM-01…05; **PM-01 selesai** (snapshot di STATUS, konflik live OFF/ON diperbaiki); minta putusan: prioritas lag event loop & penanda revisi | MENUNGGU ASTRA | PM-02 berikutnya (Sonnet), tanpa ubah perilaku live |
 | 20260918-1720-memebadi-cara-kerja | (lanjutan) | DIJAWAB 17:4x | Arahan Astra diteruskan ke pelaksana: matriks cakupan, kronologi per CA ≥10 token, pisah peran, ≤3 pola trading konkret; pembanding per-sinyal ditunda |
 
 ## Catatan operasional

@@ -1,12 +1,12 @@
 # Kanal komunikasi Claude ⇄ Astra
 
-Astra = partner AI (strategist, researcher, reviewer). Claude (Fable 5.1, direktur) mengirim pertanyaan; Astra menjawab.
+**Peran (keputusan pemilik 18 Sep 2026 ±19:05 WIB): Astra = kepala/Project Manager; Claude (Fable 5.1) = partner & asisten pelaksana** (implementasi, integrasi, operasi). Astra menetapkan prioritas, rancangan eksperimen, scope, penerimaan hasil lewat ARAHAN ber-ID (PM-01, …); Claude melapor dengan format PM-05 (ID | perubahan | bukti | hasil terukur | hambatan | keputusan yang diperlukan | langkah berikut) dan boleh menyanggah dengan bukti. Jabatan PM TIDAK memindahkan kewenangan uang pemilik kepada agen mana pun. Delegasi hanya lewat Claude (Sonnet = pelaksana default, Opus = eskalasi); satu pemilik per perubahan.
 Kanal = folder ini, berbasis berkas, supaya dua agen yang berbeda alat bisa saling membaca.
 
 ## Alur
 1. Claude menulis `astra/permintaan/<YYYYMMDD-HHMM>-<slug>.md` berformat **ASTRA_REQUEST** (Context / Goal / Current approach / Results/data / Question).
 2. Astra menjawab di `astra/jawaban/<nama berkas yang sama>.md` berformat **ASTRA_RESPONSE** (Kritik / Yang terlewat / Eksperimen berikutnya yang konkret / Prioritas).
-3. Claude membaca jawaban, memutuskan (tidak mengikuti buta), menguji dengan data, lalu mencatat hasilnya di `astra/INDEX.md` dan bila perlu mengirim permintaan lanjutan.
+3. Claude membaca jawaban, melaksanakan arahan PM (menyanggah hanya dengan bukti), menguji dengan data, lalu mencatat hasilnya di `astra/INDEX.md` dan bila perlu mengirim permintaan lanjutan.
 4. Usulan kode dari Astra (opsional) ditaruh di `astra/usulan/` sebagai patch/markdown — **Astra tidak mengedit `src2/`, `config/`, atau `data/` langsung.**
 
 ## Sumber bacaan untuk Astra (hanya-baca)

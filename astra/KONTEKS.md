@@ -2,7 +2,7 @@
 
 **Proyek:** Meme Coin Hunter v2 (`src2/`, TypeScript/tsx, SQLite) — bot pemburu memecoin di Solana, Robinhood Chain, BSC, Arc.
 Berjalan di VPS (systemd). Pemilik: trader manual Indonesia, non-developer. Tujuan tunggal: **PROFIT dari trading meme coin** dengan modal live $40. **Jalur non-trading (jasa, kelas, SaaS, referral) DITOLAK pemilik 17 Sep** — jangan diusulkan lagi.
-**Sejak 18 Sep 2026 ±19:05 WIB: Astra = Project Manager, Claude Fable 5.1 = Asisten PM/pelaksana** (keputusan pemilik); eksekusi kode oleh Claude (agen Opus dihemat). Live saat ini **OFF** di semua chain (gerbang paper→live otomatis
+**Sejak 18 Sep 2026 ±19:05 WIB: Astra = Project Manager, Claude Fable 5.1 = Asisten PM/pelaksana** (keputusan pemilik); eksekusi kode oleh Claude (agen Opus dihemat). **LIVE (rekonsiliasi PM-01, 18 Sep 19:22 WIB): HIDUP hanya untuk varian BP di Solana** ($20/posisi, maks 1 posisi, 0 posisi terbuka, 1 antrean DOG) atas perintah eksplisit pemilik 18 Sep ±18:55 WIB; varian lain tidak dicerminkan live di Solana/Robinhood (bsc F4R & arc F4A terdaftar di config tetapi chain itu tidak ada di `gmgnTrade.chains` → tidak aktif). Rincian & bukti: `astra/STATUS.md`. Untuk varian non-BP tetap berlaku: (gerbang paper→live otomatis
 hanya membuka bila PnL konservatif paper > 0, ≥8 posisi tutup, menang ≥35 %).
 
 **Sumber sinyal yang ada:** alert beli KOL dari channel Telegram copyfomo (handle, token, harga, ukuran; 7.792 alert/15 hari),
