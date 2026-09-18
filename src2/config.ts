@@ -1059,6 +1059,9 @@ export const ConfigSchema = z.object({
     bufferSlPct: z.number().default(3), lantaiKerasPct: z.number().default(50),
     tp1Porsi: z.number().default(0.5), timeStopMenit: z.number().int().default(1440),
     maksPosisi: z.number().int().default(3), kartuThrottleJam: z.number().default(6),
+    // Keputusan direktur 17 Sep 2026: POSISI tetap ketat (hanya status 'lulus'), tetapi KARTU berstatus
+    // 'observasi' boleh dikirim ke pemilik dengan label UNKNOWN eksplisit di baris pertama (maks 4/jam).
+    kartuObservasi: z.boolean().default(true),
   }).default({
     aktif: false, pindai: true, chains: ["solana"], jendelaJam: 72,
     mcapMin: 80_000, mcapMaks: 3_000_000, liqMin: 25_000, umurJamMin: 24,
@@ -1066,7 +1069,7 @@ export const ConfigSchema = z.object({
     runNone: 1.5, runModerat: 2, runJelas: 3, top10Maks: 60, bundleMaks: 60,
     basisMenit: 60, kompresiMaks: 15, volKeringMaks: 60, volKembaliMin: 1.3,
     holderJatuhPct: 90, dipAtasPct: 15, bufferSlPct: 3, lantaiKerasPct: 50,
-    tp1Porsi: 0.5, timeStopMenit: 1440, maksPosisi: 3, kartuThrottleJam: 6,
+    tp1Porsi: 0.5, timeStopMenit: 1440, maksPosisi: 3, kartuThrottleJam: 6, kartuObservasi: true,
   }),
   // REKENING PAPER $40 PER KEBIJAKAN (18 Sep 2026, Astra P2) — pembatas kas & slot yang membuat hasil eksperimen
   // punya arti bagi modal pemilik. Kunci kebijakan = varian:lengan:exit (mis. KW:BUY:X1, TS:B:struktural, DL:E3).
@@ -1245,6 +1248,9 @@ export const ConfigSchema = z.object({
     volMin1jUsd: z.number().min(0).default(5_000),        // volume 1 jam minimal (tekanan jual yang nyata, bukan sisa debu)
     liqMinUsd: z.number().min(0).default(10_000),
     butuhKolBeliJam: z.number().min(0).default(6),        // wajib ada alert beli KOL dalam N jam terakhir (0 = tidak wajib)
+    // Kartu '🧲 ABSORPSI — KANDIDAT (arus USD: UNKNOWN, dari hitungan saja)' untuk trading manual pemilik.
+    // Tidak pernah membuka posisi, maks 4/jam, hanya bila syarat lain yang terukur lulus (direktur 17 Sep 2026).
+    kartuObservasi: z.boolean().default(true),
     // VARIAN AB (user 12 Sep 2026: "absorpsi terdeteksi dan akumulasi terkonfirmasi, inilah saatnya bot mengambil posisi") — paper.
     // Akumulasi terkonfirmasi = ≥ minBukti dari: holder naik ≥ holderNaikPct % (2 jam), KOL menambah (≥2 beli 24 jam, terakhir ≤3 jam),
     // wallet dikenal menambah (walletQ repeat), arus berbalik (beli1j ≥ jual1j).
@@ -1264,7 +1270,7 @@ export const ConfigSchema = z.object({
       hanyaInti: z.boolean().default(true),                 // pemicu hanya alert trader inti (bukan Fb/F4b)
       dariAbsorpsi: z.boolean().default(false),             // true = job absorpsi juga boleh membuka (rule lama, terbukti lemah)
     }).default({ aktif: true, maksPosisi: 4, kunciJam: 12, minBukti: 2, holderNaikPct: 3, slPct: 35, timeStopMenit: 720, chains: ["robinhood", "bsc", "solana", "base"], mcapMaksUsd: 1_000_000, hanyaInti: true, dariAbsorpsi: false }),
-  }).default({ aktif: true, intervalMenit: 5, turunMinPct: 30, minJual1j: 30, rasioJualBeli: 0.8, jendelaMenit: 60, rentangMaksPct: 12, turunJendelaMaksPct: 6, mcapMinUsd: 50_000, mcapMaksUsd: 20_000_000, jedaJam: 6, turunMaksPct: 85, volMin1jUsd: 5_000, liqMinUsd: 10_000, butuhKolBeliJam: 6, ab: { aktif: true, maksPosisi: 4, kunciJam: 12, minBukti: 2, holderNaikPct: 3, slPct: 35, timeStopMenit: 720, chains: ["robinhood", "bsc", "solana", "base"], mcapMaksUsd: 1_000_000, hanyaInti: true, dariAbsorpsi: false } }),
+  }).default({ aktif: true, intervalMenit: 5, turunMinPct: 30, minJual1j: 30, rasioJualBeli: 0.8, jendelaMenit: 60, rentangMaksPct: 12, turunJendelaMaksPct: 6, mcapMinUsd: 50_000, mcapMaksUsd: 20_000_000, jedaJam: 6, turunMaksPct: 85, volMin1jUsd: 5_000, liqMinUsd: 10_000, butuhKolBeliJam: 6, kartuObservasi: true, ab: { aktif: true, maksPosisi: 4, kunciJam: 12, minBukti: 2, holderNaikPct: 3, slPct: 35, timeStopMenit: 720, chains: ["robinhood", "bsc", "solana", "base"], mcapMaksUsd: 1_000_000, hanyaInti: true, dariAbsorpsi: false } }),
   // WALLET HEBAT (user 12 Sep 2026): penilaian on-chain per handle wallet KOL dengan ukuran early (src2/belajar/walletHebat.ts).
   walletHebat: z.object({
     aktif: z.boolean().default(true),

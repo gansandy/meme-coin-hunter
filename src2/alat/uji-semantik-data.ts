@@ -5,7 +5,10 @@
 //
 // Tiap blok di bawah membangun DATA yang akan LOLOS bila kontraknya dilanggar, lalu menuntut kode menolaknya.
 //   npx tsx src2/alat/uji-semantik-data.ts
-import { adaTumpangTindih, binTertutup, responsJual, saringTumpangTindih, unionWallet, type BarisArus } from "../belajar/arusBin.js";
+import { binTertutup, unionWallet, type BarisArus } from "../belajar/arusBin.js";   // adaptor bentuk lama (SW/absorpsi)
+import {
+  adaTumpangTindih, hanyaSwap, kelompokkanKeBin, kisiBinUtc, responsJual, ringkasBin, saringTumpangTindih, type BarisLedger,
+} from "../keputusan/arusBin.js";                                                  // kontrak tunggal
 import { nilaiSW, nilaiSafetySW, type Deret, type ParamSW } from "../belajar/secondWave.js";
 import { deteksiSupport, KELUARGA, type BarHarga } from "../keputusan/support.js";
 import type { TokenRow } from "../db/repos.js";
@@ -89,6 +92,19 @@ judul("[1] swap ≠ transfer — hanya swap yang menjadi permintaan/penawaran");
     `beli ${a.beliUsd}→${b.beliUsd}, jual ${a.jualUsd}→${b.jualUsd}`);
   cek("baris bukan-swap dilaporkan, bukan disembunyikan", b.nBukanSwap === 3, `nBukanSwap ${b.nBukanSwap}`);
   cek("wallet transfer tidak menjadi pembeli", unionWallet(b.bin).pembeli === 1, `pembeli unik ${unionWallet(b.bin).pembeli}`);
+
+  // adaptor bentuk lama = kontrak tunggal: jalur langsung `hanyaSwap` → `kisiBinUtc` → `kelompokkanKeBin` memberi angka yang sama
+  const ledger: BarisLedger[] = plusBukanSwap.map((r) => ({
+    ts: r.ts, jenis: r.jenis, arah: r.arah === "beli" ? 1 : r.arah === "jual" ? 0 : null, usd: r.usd, wallet: r.wallet, tx: null, logIndex: null,
+  }));
+  const { swap, bukan } = hanyaSwap(ledger);
+  const k = ringkasBin(kelompokkanKeBin(swap, kisiBinUtc(T0, T0 + BIN * 2, BIN), () => false));
+  cek("adaptor SW/absorpsi = kontrak tunggal (keputusan/arusBin): bukan-swap, beli, jual, bin terukur, pembeli unik sama",
+    bukan.length === b.nBukanSwap && k.beliTerukurUsd === b.beliUsd && k.jualTerukurUsd === b.jualUsd && k.binTerukur === b.binTerukur && k.pembeli.length === 1,
+    `bukan-swap ${bukan.length}, beli ${k.beliTerukurUsd}, jual ${k.jualTerukurUsd}, bin terukur ${k.binTerukur}/${k.nBin}`);
+  cek("bin tanpa swap: kontrak = UNKNOWN (jumlah ketat null), adaptor = terukur:false — bukan nol yang terbaca 'sepi'",
+    k.beliUsd === null && k.binUnknown === 1 && b.bin.filter((x) => !x.terukur).length === 1,
+    `jumlah ketat ${String(k.beliUsd)}, batas bawah ${k.beliTerukurUsd}, binUnknown ${k.binUnknown}`);
 }
 
 // ═══════════════════════ 2. MISSING ≠ ZERO ═══════════════════════

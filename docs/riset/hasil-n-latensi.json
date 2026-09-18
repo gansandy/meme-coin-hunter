@@ -1,40 +1,32 @@
 {
-  "dijalankan": "2026-09-17T08:15:42.322Z",
+  "dijalankan": "2026-09-17T21:25:59.683Z",
   "menit": 5,
   "jedaMs": 2000,
   "rpc": [
     {
       "nama": "rpc.mainnet.arc.io",
-      "n": 138,
+      "n": 140,
       "gagal": 0,
-      "p50": 130,
-      "p95": 300,
-      "p99": 859,
-      "min": 118,
-      "maks": 1651,
-      "blokTerakhir": 21297827
+      "p50": 132,
+      "p95": 154,
+      "p99": 298,
+      "min": 120,
+      "maks": 305,
+      "blokTerakhir": 21391291
     },
     {
       "nama": "arc.drpc.org",
       "n": 146,
       "gagal": 0,
-      "p50": 47,
-      "p95": 125,
-      "p99": 250,
+      "p50": 46,
+      "p95": 59,
+      "p99": 123,
       "min": 39,
-      "maks": 264,
-      "blokTerakhir": 21297829
+      "maks": 216,
+      "blokTerakhir": 21391291
     }
   ],
-  "deteksi": {
-    "n": 133,
-    "p50": 69000,
-    "p95": 150500,
-    "min": 500,
-    "maks": 284000,
-    "lolos": 0,
-    "sudahSwap": 35
-  },
+  "deteksi": null,
   "quote": {
     "ok": false,
     "ms": 0,

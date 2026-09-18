@@ -25,10 +25,11 @@
 //
 // Modul ini MURNI untuk bagian perhitungannya (bisa diuji tanpa DB/jaringan); pembacaan DB dipisah di bawah.
 //
-// ⚠ DUPLIKASI YANG DISENGAJA (17 Sep 2026 malam): agen SW/absorpsi menulis `src2/belajar/arusBin.ts` pada malam
-// yang sama dengan kontrak yang sama, supaya dua pekerjaan paralel tidak saling merusak. Kesepakatan tertulis di
-// kepala berkas itu: SETELAH keduanya masuk main, berkas INI menjadi kontrak tunggal dan `belajar/arusBin.ts`
-// diubah menjadi adaptor tipis. Jangan menambah sumber ketiga.
+// KONTRAK TUNGGAL (digabung 17 Sep 2026 malam): agen SW/absorpsi sempat menulis `src2/belajar/arusBin.ts` paralel
+// dengan kontrak yang sama; isinya kini dipindah ke sini (`hanyaSwap`, `kisiBinUtc`, `ringkasBin`, `median`,
+// `adaTumpangTindih`/`saringTumpangTindih`, `responsJual`) dan berkas itu tinggal ADAPTOR TIPIS bentuk lama untuk
+// `secondWave.ts`/`absorpsi.ts`. Pemakai baru mengimpor berkas INI. Jangan menambah sumber ketiga.
+// Diuji: `src2/alat/uji-ts.ts` (kontrak TS) dan `src2/alat/uji-semantik-data.ts` (kontrak data + adaptor).
 // ============================================================================
 import type Database from "better-sqlite3";
 
@@ -44,6 +45,38 @@ export interface SwapBaris {
   wallet: string | null;       // null = tidak teratribusi
   tx: string | null;
   logIndex: number | null;
+  /** Selalu "swap" (boleh dikosongkan). Ada supaya `BarisLedger` yang BELUM disaring tidak bisa lolos ke pengelompokan. */
+  jenis?: "swap";
+}
+
+/** Jenis baris buku besar mentah. Hanya `swap` yang boleh menjadi arus beli/jual (KONTRAK 1). */
+export type JenisArus = "swap" | "transfer" | "lp" | "unknown";
+
+/** Baris buku besar mentah yang BELUM disaring — bisa swap, transfer biasa, deposit/withdraw LP, atau tidak jelas. */
+export interface BarisLedger extends Omit<SwapBaris, "jenis"> { jenis: JenisArus }
+
+/**
+ * GERBANG KONTRAK 1 — swap ≠ transfer. Satu-satunya jalan dari `BarisLedger` ke `SwapBaris`: transfer/LP/unknown
+ * dibuang dari arus (dilaporkan lewat `bukan`, bukan disembunyikan) dan TIDAK PERNAH ditebak sebagai beli/jual
+ * walaupun barisnya membawa `arah`/`usd`. Baris bukan-swap hanya boleh dipakai untuk atribusi wallet di luar modul ini.
+ */
+export function hanyaSwap(rows: ReadonlyArray<BarisLedger>): { swap: SwapBaris[]; bukan: BarisLedger[] } {
+  const swap: SwapBaris[] = [], bukan: BarisLedger[] = [];
+  for (const r of rows) {
+    if (r.jenis === "swap") swap.push({ ts: r.ts, arah: r.arah, usd: r.usd, wallet: r.wallet, tx: r.tx, logIndex: r.logIndex, jenis: "swap" });
+    else bukan.push(r);
+  }
+  return { swap, bukan };
+}
+
+/**
+ * Identitas wallet: alamat EVM (awalan `0x`) tidak peka huruf besar-kecil → diseragamkan ke huruf kecil supaya union
+ * dan konsentrasi tidak menghitung `0xAbC` dan `0xabc` sebagai dua orang. Alamat base58 (Solana) PEKA huruf dan
+ * tidak pernah berawalan `0x` (base58 tidak punya angka nol) → dibiarkan apa adanya. Kosong/null = tidak teratribusi.
+ */
+export function normalisasiWallet(w: string | null | undefined): string | null {
+  if (!w) return null;
+  return w.startsWith("0x") || w.startsWith("0X") ? w.toLowerCase() : w;
 }
 
 export interface BatasBin { mulai: number; akhir: number; tertutup: boolean }
@@ -91,6 +124,19 @@ export function batasBinUtc(sampai: number, panjangMs: number, n: number): { ter
   return { tertutup, berjalan: { mulai: akhirPenuh, akhir: sampai, tertutup: false } };
 }
 
+/**
+ * Semua bin TERTUTUP pada kisi UTC `panjangMs` di dalam [dari, sampai]: `dari` dibulatkan ke bawah ke kisi, bin yang
+ * belum penuh pada `sampai` (bucket berjalan) TIDAK dibuat. Batasnya turunan `batasBinUtc`, jadi identik pada dua
+ * pemindaian, dan menjumlahkan bin = menjumlahkan periode yang sama persis tanpa tumpang tindih (ROLLING ≠ INTERVAL).
+ */
+export function kisiBinUtc(dari: number, sampai: number, panjangMs: number): BatasBin[] {
+  if (!(panjangMs > 0)) throw new Error("panjangMs harus > 0");
+  const mulai = Math.floor(dari / panjangMs) * panjangMs;
+  const akhirPenuh = Math.floor(sampai / panjangMs) * panjangMs;
+  const n = Math.max(0, Math.round((akhirPenuh - mulai) / panjangMs));
+  return batasBinUtc(sampai, panjangMs, n).tertutup;
+}
+
 // ─────────────────────────────────────────── 2. Pengelompokan ───────────────────────────────────────────
 
 /**
@@ -115,7 +161,8 @@ export function kelompokkanKeBin(rows: SwapBaris[], batas: BatasBin[], cakupanDi
     for (const r of isi) {
       if (r.arah === null) { tanpaArah++; continue; }
       if (r.usd === null || !Number.isFinite(r.usd)) tanpaUsd++; else { adaUsd = true; if (r.arah === 1) beli += r.usd; else jual += r.usd; }
-      if (r.wallet) { (r.arah === 1 ? pembeli : penjual).add(r.wallet); } else tanpaWallet++;
+      const w = normalisasiWallet(r.wallet);
+      if (w) { (r.arah === 1 ? pembeli : penjual).add(w); } else tanpaWallet++;
       if (r.arah === 1) nBeli++; else nJual++;
     }
     const liput = isi.length > 0 || cakupanDiketahui(b.mulai, b.akhir);
@@ -131,7 +178,7 @@ export function kelompokkanKeBin(rows: SwapBaris[], batas: BatasBin[], cakupanDi
 }
 
 /** UNION wallet unik lintas bin — BUKAN jumlah. Satu pembeli di 3 bin tetap satu pembeli. */
-export function unikGabung(bins: BinArus[]): { pembeli: string[]; penjual: string[] } {
+export function unikGabung(bins: ReadonlyArray<Pick<BinArus, "pembeli" | "penjual">>): { pembeli: string[]; penjual: string[] } {
   const p = new Set<string>(), j = new Set<string>();
   for (const b of bins) { for (const w of b.pembeli) p.add(w); for (const w of b.penjual) j.add(w); }
   return { pembeli: [...p], penjual: [...j] };
@@ -158,6 +205,46 @@ export function jumlahUsd(bins: BinArus[], arah: "beli" | "jual"): number | null
   return n;
 }
 
+export interface RingkasBin {
+  nBin: number; binTerukur: number; binUnknown: number;
+  /** Jumlah KETAT seluruh bin: null bila ADA satu saja bin UNKNOWN (gap tidak disamarkan jadi nol). */
+  beliUsd: number | null; jualUsd: number | null; netUsd: number | null;
+  /** Jumlah atas bin TERUKUR saja = BATAS BAWAH periode bila `binUnknown > 0`; bukan total periode. */
+  beliTerukurUsd: number; jualTerukurUsd: number;
+  nSwap: number; nTanpaUsd: number; nTanpaWallet: number; nTanpaArah: number;
+  /** % swap yang nominalnya masuk arus (swap tanpa arah tidak pernah masuk); null bila tidak ada swap. */
+  cakupanUsdPct: number | null;
+  /** % swap berarah yang walletnya teratribusi; null bila tidak ada swap berarah. */
+  cakupanWalletPct: number | null;
+  pembeli: string[]; penjual: string[];   // UNION lintas bin, bukan penjumlahan per bin
+}
+
+/**
+ * Ringkasan satu deret bin dengan DUA jumlah yang dibedakan secara eksplisit: jumlah KETAT (null bila ada bin
+ * UNKNOWN) dan jumlah bin TERUKUR (batas bawah, wajib dibaca bersama `binUnknown`). Pemakai memilih dengan sadar;
+ * tidak ada jalur yang diam-diam mengubah UNKNOWN menjadi nol.
+ */
+export function ringkasBin(bins: ReadonlyArray<BinArus>): RingkasBin {
+  let beliT = 0, jualT = 0, terukur = 0, nArah = 0, tanpaUsd = 0, tanpaWallet = 0, tanpaArah = 0;
+  for (const b of bins) {
+    nArah += b.nBeli + b.nJual; tanpaUsd += b.nTanpaUsd; tanpaWallet += b.nTanpaWallet; tanpaArah += b.nTanpaArah;
+    if (b.beliUsd !== null && b.jualUsd !== null) { terukur++; beliT += b.beliUsd; jualT += b.jualUsd; }
+  }
+  const semua = [...bins];
+  const beli = jumlahUsd(semua, "beli"), jual = jumlahUsd(semua, "jual");
+  const nSwap = nArah + tanpaArah;
+  const { pembeli, penjual } = unikGabung(bins);
+  return {
+    nBin: bins.length, binTerukur: terukur, binUnknown: bins.length - terukur,
+    beliUsd: beli, jualUsd: jual, netUsd: beli !== null && jual !== null ? beli - jual : null,
+    beliTerukurUsd: beliT, jualTerukurUsd: jualT,
+    nSwap, nTanpaUsd: tanpaUsd, nTanpaWallet: tanpaWallet, nTanpaArah: tanpaArah,
+    cakupanUsdPct: nSwap ? ((nArah - tanpaUsd) / nSwap) * 100 : null,
+    cakupanWalletPct: nArah ? ((nArah - tanpaWallet) / nArah) * 100 : null,
+    pembeli, penjual,
+  };
+}
+
 export interface TrenJual { turun: boolean | null; awalPerMenit: number | null; akhirPerMenit: number | null; detail: string }
 
 /**
@@ -181,7 +268,16 @@ export function trenJual(bins: BinArus[], minUsd = 100): TrenJual {
   return { turun: z < a, awalPerMenit: a, akhirPerMenit: z, detail: `jual/menit ${a.toFixed(0)} → ${z.toFixed(0)}` };
 }
 
-const median = (v: number[]): number | null => { if (!v.length) return null; const s = [...v].sort((a, b) => a - b); return s[Math.floor((s.length - 1) / 2)]!; };
+/**
+ * Median baku (rata-rata dua nilai tengah bila genap); nilai non-finite diabaikan; null bila kosong.
+ * Untuk baseline token SENDIRI (sellDecay, base-dip SW), bukan ambang lintas token.
+ */
+export function median(v: ReadonlyArray<number>): number | null {
+  const s = v.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+  if (!s.length) return null;
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+}
 
 export interface SellDecay {
   status: "YA" | "TIDAK" | "UNKNOWN";
@@ -233,10 +329,11 @@ export function p90JualPerWalletBin(bins: BinArus[], rows: SwapBaris[]): { amban
   for (const r of rows) {
     if (r.arah !== 0 || r.usd === null || !Number.isFinite(r.usd)) continue;
     totalJual += r.usd;
-    if (!r.wallet) { tanpaWallet += r.usd; continue; }
+    const w = normalisasiWallet(r.wallet);
+    if (!w) { tanpaWallet += r.usd; continue; }
     const b = t.find((x) => r.ts >= x.mulai && r.ts < x.akhir);
     if (!b) continue;
-    const k = `${r.wallet}|${b.mulai}`;
+    const k = `${w}|${b.mulai}`;
     per.set(k, (per.get(k) ?? 0) + r.usd);
   }
   if (totalJual <= 0) return { ambang: null, n: 0, detail: "tidak ada jual pada baseline" };
@@ -275,8 +372,9 @@ export function konsentrasiPenjual(rows: SwapBaris[]): { porsi: number | null; w
   for (const r of rows) {
     if (r.arah !== 0 || r.usd === null || !Number.isFinite(r.usd)) continue;
     total += r.usd;
-    if (!r.wallet) { tanpa += r.usd; continue; }
-    per.set(r.wallet, (per.get(r.wallet) ?? 0) + r.usd);
+    const w = normalisasiWallet(r.wallet);
+    if (!w) { tanpa += r.usd; continue; }
+    per.set(w, (per.get(w) ?? 0) + r.usd);
   }
   if (total <= 0 || tanpa > total * 0.5) return { porsi: null, wallet: null, totalUsd: total };
   const top = [...per.entries()].sort((a, b) => b[1] - a[1])[0];
@@ -293,9 +391,67 @@ export interface ResponsHarga { nilai: number | null; detail: string }
 export function responsPerSeribu(hargaAwal: number, hargaAkhir: number, tekananUsd: number | null, minUsd = 1000): ResponsHarga {
   if (tekananUsd === null) return { nilai: null, detail: "tekanan UNKNOWN" };
   if (!(hargaAwal > 0) || !(hargaAkhir > 0)) return { nilai: null, detail: "harga tidak terbaca" };
-  if (tekananUsd < minUsd) return { nilai: null, detail: `tekanan $${Math.round(tekananUsd)} < $${minUsd} (penyebut terlalu kecil)` };
   const d = ((hargaAkhir / hargaAwal) - 1) * 100;
-  return { nilai: (d / tekananUsd) * 1000, detail: `${d.toFixed(2)} % per $${Math.round(tekananUsd).toLocaleString("en-US")} tekanan` };
+  const nilai = perSeribu(d, tekananUsd, minUsd);
+  if (nilai === null) return { nilai: null, detail: `tekanan $${Math.round(tekananUsd)} < $${minUsd} (penyebut terlalu kecil)` };
+  return { nilai, detail: `${d.toFixed(2)} % per $${Math.round(tekananUsd).toLocaleString("en-US")} tekanan` };
+}
+
+/** Inti bersama `responsPerSeribu`/`responsJual`: poin-persen perubahan harga per $1.000 tekanan SEARAH; null bila penyebut < `minUsd`. */
+function perSeribu(dPct: number, tekananUsd: number, minUsd: number): number | null {
+  return tekananUsd >= minUsd ? (dPct / tekananUsd) * 1000 : null;
+}
+
+export interface ResponsJual {
+  jualUsd: number; beliUsd: number; netUsd: number;
+  dHargaPct: number;
+  /** poin-persen perubahan harga per $1.000 tekanan JUAL; null bila jual < `jualMinUsd` (penyebut tidak stabil). */
+  per1kJual: number | null;
+  /** poin-persen perubahan harga per 1 % kedalaman yang dijual; null bila likuiditas/jual tidak diketahui. */
+  perPctLiq: number | null;
+  unknown: string[];
+}
+
+/**
+ * Respons harga terhadap TEKANAN JUAL, dinormalisasi kedalaman (koreksi Astra §3: ΔPrice/NetFlow tidak stabil di
+ * sekitar net ≈ 0 dan mudah salah tanda — penyebut di sini tekanan JUAL, bukan net). Dipakai absorpsi untuk
+ * membandingkan dua periode tertutup: tekanan jual yang sama menekan harga lebih sedikit? Ukuran ASOSIASI, bukan
+ * dampak kausal. Tanda mengikuti harga: negatif = harga turun saat dijual; `-perPctLiq` = "penurunan per 1 % kedalaman".
+ */
+export function responsJual(o: { beliUsd: number; jualUsd: number; dHargaPct: number; likuiditasUsd: number | null; jualMinUsd?: number }): ResponsJual {
+  const jualMin = o.jualMinUsd ?? 1_000;
+  const unknown: string[] = [];
+  const per1kJual = perSeribu(o.dHargaPct, o.jualUsd, jualMin);
+  if (per1kJual === null) unknown.push(`tekanan jual $${Math.round(o.jualUsd)} < $${jualMin} (penyebut tidak stabil)`);
+  let perPctLiq: number | null = null;
+  if (o.likuiditasUsd === null || !(o.likuiditasUsd > 0)) unknown.push("likuiditas/kedalaman tidak diketahui");
+  else if (per1kJual !== null) perPctLiq = o.dHargaPct / ((o.jualUsd / o.likuiditasUsd) * 100);
+  return { jualUsd: o.jualUsd, beliUsd: o.beliUsd, netUsd: o.beliUsd - o.jualUsd, dHargaPct: o.dHargaPct, per1kJual, perPctLiq, unknown };
+}
+
+// ─────────────────────────────────────── 2b. Sumber yang SUDAH teragregasi ───────────────────────────────────────
+// Baris `mikro_token` (agregat interval RH/BSC) bukan swap per baris: rentang bloknya bisa saling tumpang tindih
+// (rolling), dan menjumlahkan interval yang tumpang tindih = menghitung jual dua kali. Periksa dulu, saring, baru jumlah.
+
+/** Apakah daftar interval (mis. baris `mikro_token`) saling tumpang tindih? Dipakai SEBELUM menjumlahkan. */
+export function adaTumpangTindih(iv: ReadonlyArray<{ mulai: number; selesai: number }>): boolean {
+  const u = iv.filter((x) => Number.isFinite(x.mulai) && Number.isFinite(x.selesai) && x.selesai > x.mulai)
+    .sort((a, b) => a.mulai - b.mulai);
+  for (let i = 1; i < u.length; i++) if (u[i]!.mulai < u[i - 1]!.selesai) return true;
+  return false;
+}
+
+/** Buang interval yang tumpang tindih dengan interval sebelumnya (pertahankan yang paling awal) dan interval cacat. */
+export function saringTumpangTindih<T extends { mulai: number; selesai: number }>(iv: ReadonlyArray<T>): { pakai: T[]; dibuang: number } {
+  const u = [...iv].sort((a, b) => a.mulai - b.mulai);
+  const pakai: T[] = [];
+  let batas = -Infinity, dibuang = 0;
+  for (const x of u) {
+    if (!(Number.isFinite(x.mulai) && Number.isFinite(x.selesai) && x.selesai > x.mulai)) { dibuang++; continue; }
+    if (x.mulai < batas) { dibuang++; continue; }
+    pakai.push(x); batas = x.selesai;
+  }
+  return { pakai, dibuang };
 }
 
 /** Dua deret bin dengan panjang berbeda harus merekonsiliasi rentang yang SAMA (syarat Astra §6). */
