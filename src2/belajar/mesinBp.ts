@@ -131,6 +131,7 @@ function callTerbaru(now: number): CallTertunda | null {
 
 /** Kartu TRADING PLAN bot disimpan sebentar supaya call untuk CA yang sama bisa memakainya. */
 const kunciKartu = (ca: string) => `bp_kartu_${ca.toLowerCase()}`;
+const KUNCI_PLAN_TANPA_CA = "bp_plan_tanpa_ca";
 
 // ---------------------------------------------------------------------------
 // 3. MASUKAN: satu pesan MEMEBADI
@@ -152,7 +153,15 @@ export async function prosesPesanBp(p: PesanBp): Promise<void> {
     // (a) kartu TRADING PLAN dari bot → simpan sebagai pelengkap zona/TP/SL untuk CA-nya.
     const kartu = parsePlanBadiSemua(p.teks, p.kanal, p.pengirim);
     for (const pl of kartu.plan) {
-      if (!pl.ca) continue;
+      if (!pl.ca) {
+        // Rencana TANPA CA dari pemilik grup (kasus XP 18 Sep: rencana ditulis 17:04, CA baru ditempel 17:06).
+        // Disimpan sebentar; call grade A berikutnya dalam 20 menit mewarisinya sebagai kartu rencananya.
+        if (cfg.pemilikGrup.some((x) => x.toLowerCase() === (p.pengirim ?? "").toLowerCase())) {
+          kvSetJson(KUNCI_PLAN_TANPA_CA, { plan: pl, pada: p.padaPesan });
+          logger.info(`BP: rencana tanpa CA (${pl.ticker ?? "?"}) disimpan, menunggu CA ≤ 20 mnt`);
+        }
+        continue;
+      }
       kvSetJson(kunciKartu(pl.ca), { plan: pl, pada: p.padaPesan });
       // Rencana untuk CA yang SUDAH antre tanpa TP/SL dari rencana → lengkapi sekarang.
       lengkapiDariKartu(pl, p);
@@ -165,6 +174,13 @@ export async function prosesPesanBp(p: PesanBp): Promise<void> {
     // (c) CALL grade A: CA ditempel pemilik grup di kanal call.
     const call = bacaCallGradeA(p.teks, { kanal: p.kanal, pengirim: p.pengirim, pemilikGrup: cfg.pemilikGrup, kanalCall: cfg.kanalCall });
     for (const ca of call.ca) {
+      // Warisi rencana tanpa CA yang ditulis pemilik grup ≤ 20 menit SEBELUM CA ini (hanya bila satu CA).
+      const yatim = kvGetJson<{ plan: PlanBadi; pada: number } | null>(KUNCI_PLAN_TANPA_CA, null);
+      if (yatim && call.ca.length === 1 && p.padaPesan >= yatim.pada && p.padaPesan - yatim.pada <= 20 * MENIT) {
+        kvSetJson(kunciKartu(ca), { plan: { ...yatim.plan, ca }, pada: yatim.pada });
+        kvDel(KUNCI_PLAN_TANPA_CA);
+        logger.info(`BP: rencana ${yatim.plan.ticker ?? "?"} ditautkan ke CA ${ca.slice(0, 8)}…`);
+      }
       kvSetJson(kunciCall(ca), {
         ca, ticker: null, msgId: p.msgId, padaPesan: p.padaPesan, padaTerima: p.padaTerima,
         kanal: p.kanal, pengirim: p.pengirim, kalimat: [], sudahAntre: false,
