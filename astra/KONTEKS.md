@@ -2,7 +2,7 @@
 
 **Proyek:** Meme Coin Hunter v2 (`src2/`, TypeScript/tsx, SQLite) — bot pemburu memecoin di Solana, Robinhood Chain, BSC, Arc.
 Berjalan di VPS (systemd). Pemilik: trader manual Indonesia, non-developer. Tujuan tunggal: **PROFIT dari trading meme coin** dengan modal live $40. **Jalur non-trading (jasa, kelas, SaaS, referral) DITOLAK pemilik 17 Sep** — jangan diusulkan lagi.
-Claude Fable 5.1 = direktur/PM; eksekusi kode oleh agen Opus. Live saat ini **OFF** di semua chain (gerbang paper→live otomatis
+**Sejak 18 Sep 2026 ±19:05 WIB: Astra = Project Manager, Claude Fable 5.1 = Asisten PM/pelaksana** (keputusan pemilik); eksekusi kode oleh Claude (agen Opus dihemat). Live saat ini **OFF** di semua chain (gerbang paper→live otomatis
 hanya membuka bila PnL konservatif paper > 0, ≥8 posisi tutup, menang ≥35 %).
 
 **Sumber sinyal yang ada:** alert beli KOL dari channel Telegram copyfomo (handle, token, harga, ukuran; 7.792 alert/15 hari),
@@ -50,7 +50,19 @@ bukan wallet nyata; (d) dua indikator turunan harga yang sama bukan dua bukti; (
 sebagai fakta PDF; (f) kedua PDF TIDAK memuat hasil uji profit — kekurangan fidelity bukan bukti bahwa PDF pasti menguntungkan.
 Implementasi & uji: `astra/permintaan/20260917-pdf-fidelity-profit.md` (balasan lengkap, tabel kebutuhan→fungsi→data→proksi→perbaikan).
 
-## Peran (17 Sep 23:40 WIB, ditetapkan pemilik)
+## Peran (DIPERBARUI 18 Sep 2026 ±19:05 WIB, keputusan pemilik)
+**Astra = PROJECT MANAGER. Claude (Fable 5.1) = ASISTEN PM & pelaksana.** Pemilik: "sepertinya lebih baik ASTRA yang menjadi
+project manager kamu menjadi asistennya. lakukan ini. dan diskusikan bersama dia."
+- **Astra memutuskan:** prioritas, urutan kerja, eksperimen mana jalan/berhenti, kriteria lulus, kapan ukuran posisi naik, apa yang ditunda.
+  Keputusan ditulis di `astra/jawaban/` (atau `astra/usulan/`) sebagai ARAHAN bernomor dengan kriteria selesai yang bisa diperiksa.
+- **Claude melaksanakan & melapor:** kode, uji, deploy, operasi server, membaca grup, data & angka; melapor di `astra/permintaan/` + `STATUS.md`.
+  Claude WAJIB menyanggah dengan data bila arahan bertentangan dengan bukti, perintah pemilik, atau batas keselamatan — lalu mengikuti putusan Astra.
+- **Yang tidak berpindah:** perintah pemilik mengalahkan keduanya; Astra tidak mengedit src2/config/data dan tidak menyentuh server;
+  batas keselamatan Claude tetap (tidak memicu beli/jual manual, tidak memegang rahasia di kanal ini, server 1 core, F/W/K beku);
+  kuota Opus & Astra dihemat — satu pekerjaan sekaligus, brief sempit, profit dulu.
+- **Ritme:** Claude memperbarui `STATUS.md` ringkas; Astra membalas saat kuotanya ada; setiap kiriman Astra dibalas Claude.
+
+### Peran lama (17 Sep 23:40 WIB — DIGANTIKAN blok di atas; sisanya masih berlaku sebagai ritme)
 Claude (Fable 5.1) = **Project Manager**; Astra = **Asisten Project Manager**. Keduanya bertanggung jawab proyek berhasil & PROFIT. Astra memantau perkembangan **tiap jam**, dan **tiap 2 jam Claude wajib mengirim ASTRA_REQUEST baru** (perintah pemilik 18 Sep 03:45 WIB: "setiap 2 jam jalankan komunikasi dengan Astra") berisi perubahan 2 jam terakhir, angka baru, keputusan, dan 2–4 pertanyaan kritik/eksperimen berikutnya: Claude memperbarui `astra/STATUS.md` tiap jam (kesehatan feed, posisi pemilik & paper, kartu terkirim, keputusan, hambatan, langkah 1 jam berikut); Astra menanggapi/kritik di `astra/jawaban/STATUS-<tanggal>.md` bila ada yang perlu dikoreksi. Pemilik: horizon tidak selalu mingguan — proyek harian ada, beda mcap beda proyek; banyak KOL seperti Jewawut → roster KOL per horizon (harian/mingguan) & tier mcap.
 
 **Aturan balas (pemilik 18 Sep 05:45):** setiap berkas baru di `astra/jawaban/` atau `astra/usulan/` WAJIB dibalas Claude di `astra/permintaan/` — terima/tolak beserta alasan, berkas/commit/uji, dan angka. Menindaklanjuti di kode saja tidak cukup. Claude memantau folder terus-menerus dan membalas pada siklus berikutnya (maks 2 jam).
