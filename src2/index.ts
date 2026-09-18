@@ -32,7 +32,10 @@ async function main(): Promise<void> {
   const port = Number(process.env.HUNTER_PORT ?? (mode === "AKTIF" ? cfg.dashboard.port : cfg.dashboard.port + 1));
   await startDashboard(port);
 
-  registerJob("penilaian", () => getConfig().screener.intervalPenilaianDetik * 1000, decisionTick, { runImmediately: true });
+  // `berat: true` (18 Sep 2026): satu siklus penilaian pernah memakan 494 dtk di server 1 core. Job berat
+  // dijalankan SATU PER SATU oleh scheduler, jadi ia tidak lagi berebut core dengan analitik lain sementara
+  // kolektor real-time (rh-swap 2 dtk) menunggu gilirannya.
+  registerJob("penilaian", () => getConfig().screener.intervalPenilaianDetik * 1000, decisionTick, { runImmediately: true, berat: true });
 
   if (mode === "AKTIF") {
     const botOk = await startBot();
@@ -165,11 +168,14 @@ async function main(): Promise<void> {
     // tanpa dedup nama, jadi observasiTick() berjalan DUA KALI tiap 5 menit dan menggandakan beban 1 core.)
     // ---- Runner State Machine PRE-ENTRY & lapisan wallet/thesis (10 Sep 2026, rencana cari-runner) ----
     // Modul dibuat bertahap; impor dinamis dijaga agar bot tetap hidup bila modul belum ada.
-    const jobAman = (modul: string, fn: string, gate: () => boolean) => async () => {
+    // `signal` datang dari watchdog scheduler (18 Sep 2026): diteruskan apa adanya ke tick, sehingga kolektor
+    // yang memakainya (rhSwap) benar-benar membatalkan fetch-nya saat tick dinyatakan menggantung. Tick yang
+    // belum memakai signal cukup mengabaikan argumennya — tidak ada yang berubah bagi mereka.
+    const jobAman = (modul: string, fn: string, gate: () => boolean) => async (signal: AbortSignal) => {
       if (!gate()) return;
       try {
-        const m = (await import(modul)) as Record<string, () => Promise<void>>;
-        await m[fn]!();
+        const m = (await import(modul)) as Record<string, (signal?: AbortSignal) => Promise<void>>;
+        await m[fn]!(signal);
       } catch (err) {
         if (!/Cannot find module|ERR_MODULE_NOT_FOUND/.test(String(err))) throw err;
       }
@@ -177,17 +183,17 @@ async function main(): Promise<void> {
     registerJob("runner-watchlist", () => 5 * 60_000, jobAman("./runner/watchlist.js", "susunWatchlistTick", () => getConfig().runnerWatch.pindai || getConfig().runnerWatch.aktif));
     registerJob("runner-watch", () => 60_000, jobAman("./belajar/runnerWatch.js", "runnerWatchTick", () => getConfig().runnerWatch.pindai || getConfig().runnerWatch.aktif));
     registerJob("second-wave", () => 60_000, jobAman("./belajar/secondWave.js", "secondWaveTick", () => getConfig().sw.pindai || getConfig().sw.aktif));
-    registerJob("runner-baseline", () => 24 * 3_600_000, jobAman("./runner/baseline.js", "runnerBaselineTick", () => getConfig().runnerWatch.pindai || getConfig().runnerWatch.aktif));
-    registerJob("mikro-bersih", () => 24 * 3_600_000, jobAman("./runner/watchlist.js", "mikroBersihTick", () => getConfig().mikro.aktif));
-    registerJob("wallet-memori", () => getConfig().walletMemori.intervalMenit * 60_000, jobAman("./belajar/walletMemori.js", "walletMemoriTick", () => getConfig().walletMemori.aktif));
-    registerJob("trader-validasi", () => getConfig().walletMemori.validasiTraderJam * 3_600_000, jobAman("./belajar/validasiTrader.js", "validasiTraderTick", () => getConfig().walletMemori.aktif));
+    registerJob("runner-baseline", () => 24 * 3_600_000, jobAman("./runner/baseline.js", "runnerBaselineTick", () => getConfig().runnerWatch.pindai || getConfig().runnerWatch.aktif), { berat: true });
+    registerJob("mikro-bersih", () => 24 * 3_600_000, jobAman("./runner/watchlist.js", "mikroBersihTick", () => getConfig().mikro.aktif), { berat: true });
+    registerJob("wallet-memori", () => getConfig().walletMemori.intervalMenit * 60_000, jobAman("./belajar/walletMemori.js", "walletMemoriTick", () => getConfig().walletMemori.aktif), { berat: true });
+    registerJob("trader-validasi", () => getConfig().walletMemori.validasiTraderJam * 3_600_000, jobAman("./belajar/validasiTrader.js", "validasiTraderTick", () => getConfig().walletMemori.aktif), { berat: true });
     registerJob("thesis-kol", () => 60_000, jobAman("./belajar/thesisKol.js", "thesisKolTick", () => getConfig().thesisKol.aktif));
     registerJob("absorpsi", () => getConfig().absorpsi.intervalMenit * 60_000, jobAman("./belajar/absorpsi.js", "absorpsiTick", () => getConfig().absorpsi.aktif));
-    registerJob("wallet-hebat", () => 30 * 60_000, jobAman("./belajar/walletHebat.js", "walletHebatTick", () => getConfig().walletHebat.aktif));
+    registerJob("wallet-hebat", () => 30 * 60_000, jobAman("./belajar/walletHebat.js", "walletHebatTick", () => getConfig().walletHebat.aktif), { berat: true });
     // PROFIT v1 (PM 15 Sep 2026): skor rug token baru + label 24 jam; daftar hijau trader per chain untuk gerbang live v2
-    registerJob("skor-rug", () => 5 * 60_000, jobAman("./belajar/skorRugToken.js", "skorRugTick", () => getConfig().skorRug.aktif));
-    registerJob("daftar-hijau", () => 6 * 3_600_000, jobAman("./belajar/daftarHijau.js", "daftarHijauTick", () => getConfig().gmgnTrade.gerbangV2.aktif), { runImmediately: true });
-    registerJob("laporan-pm", () => 60_000, jobAman("./belajar/laporanPm.js", "laporanPmTick", () => getConfig().laporanPm.aktif));
+    registerJob("skor-rug", () => 5 * 60_000, jobAman("./belajar/skorRugToken.js", "skorRugTick", () => getConfig().skorRug.aktif), { berat: true });
+    registerJob("daftar-hijau", () => 6 * 3_600_000, jobAman("./belajar/daftarHijau.js", "daftarHijauTick", () => getConfig().gmgnTrade.gerbangV2.aktif), { runImmediately: true, berat: true });
+    registerJob("laporan-pm", () => 60_000, jobAman("./belajar/laporanPm.js", "laporanPmTick", () => getConfig().laporanPm.aktif), { berat: true });
     registerJob("arc-siap", () => 30 * 60_000, jobAman("./belajar/arcSiap.js", "arcSiapTick", () => getConfig().arcSiap.aktif), { runImmediately: true });
     // Arc: pemindai trader on-chain (60 mnt) & denyut pasar + token baru ramai (15 mnt) → grup ARC
     registerJob("arc-trader", () => 60 * 60_000, jobAman("./belajar/arcTrader.js", "arcTraderTick", () => getConfig().arcTrader.aktif), { runImmediately: true });
@@ -227,32 +233,32 @@ async function main(): Promise<void> {
     // Job ini hanya MENILAI ledger (dan menulis metadata pembekuan ambang); pencatatan barisnya dilakukan
     // varian masing-masing. Tidak pernah membuka posisi dan tidak memakai kas rekening live/paper mana pun.
     registerJob("observasi-ledger", () => 5 * 60_000, jobAman("./belajar/observasiLedger.js", "observasiTick",
-      () => getConfig().sw.pindai || getConfig().sw.aktif || getConfig().absorpsi.aktif || getConfig().mp.aktif || getConfig().ts.aktif), { runImmediately: true });
+      () => getConfig().sw.pindai || getConfig().sw.aktif || getConfig().absorpsi.aktif || getConfig().mp.aktif || getConfig().ts.aktif), { runImmediately: true, berat: true });
     // TS: timestamp ketersediaan zona (zone_created_at/confirmed_at/constituent/trigger/alert_seen/quote_at) dan
     // snapshot BUKTI WALLET AS-OF untuk SEMUA kandidat, ditulis SEBELUM hasil diketahui (Astra STATUS §2).
     registerJob("ts-bukti", () => 5 * 60_000, jobAman("./belajar/tsBukti.js", "tsBuktiTick", () => getConfig().ts.aktif));
-    registerJob("edge-trader", () => getConfig().pt.intervalJam * 3_600_000, jobAman("./belajar/edgeTrader.js", "edgeTraderTick", () => getConfig().pt.aktif), { runImmediately: true });
+    registerJob("edge-trader", () => getConfig().pt.intervalJam * 3_600_000, jobAman("./belajar/edgeTrader.js", "edgeTraderTick", () => getConfig().pt.aktif), { runImmediately: true, berat: true });
     registerJob("pt-siap", () => 30 * 60_000, jobAman("./belajar/edgeTrader.js", "ptSiapTick", () => getConfig().pt.aktif && getConfig().pt.siapLive.aktif));
     registerJob("arc-radar", () => getConfig().arcRadar.intervalDetik * 1000, jobAman("./belajar/arcRadar.js", "arcRadarTick", () => getConfig().arcRadar.aktif), { runImmediately: true });
     registerJob("arc-nama", () => getConfig().arcNama.intervalDetik * 1000, jobAman("./belajar/arcNama.js", "arcNamaTick", () => getConfig().arcNama.aktif), { runImmediately: true });
-    registerJob("arc-inti", () => getConfig().arcInti.intervalMenit * 60_000, jobAman("./belajar/arcTrader.js", "arcIntiTick", () => getConfig().arcInti.aktif));
-    registerJob("arc-pasar", () => 15 * 60_000, jobAman("./belajar/arcTrader.js", "arcPasarTick", () => getConfig().arcPasar.aktif), { runImmediately: true });
+    registerJob("arc-inti", () => getConfig().arcInti.intervalMenit * 60_000, jobAman("./belajar/arcTrader.js", "arcIntiTick", () => getConfig().arcInti.aktif), { berat: true });
+    registerJob("arc-pasar", () => 15 * 60_000, jobAman("./belajar/arcTrader.js", "arcPasarTick", () => getConfig().arcPasar.aktif), { runImmediately: true, berat: true });
     // ARC MIKRO (17 Sep 2026, user: "signal chain arc di bawah 8k, masih baru, tidak rug, ada wallet kelas A/B,
     // usia < 40 mnt — kirim ke signal"): kartu ke penerima sinyal + grup ARC. Kartu saja, tidak membuka posisi.
     registerJob("arc-mikro", () => getConfig().arcMikro.intervalDetik * 1000, jobAman("./belajar/arcMikro.js", "arcMikroTick", () => getConfig().arcMikro.aktif));
     // Kolektor swap/likuiditas Arc (Riset N butuh ≥ 72 jam data) + varian paper AS yang dipicu dari data itu
-    registerJob("arc-swap", () => getConfig().arcSwap.intervalDetik * 1000, jobAman("./belajar/arcSwap.js", "arcSwapTick", () => getConfig().arcSwap.aktif));
+    registerJob("arc-swap", () => getConfig().arcSwap.intervalDetik * 1000, jobAman("./belajar/arcSwap.js", "arcSwapTick", () => getConfig().arcSwap.aktif), { batasMs: 75_000 });
     // KOLEKTOR SWAP SELURUH-CHAIN ROBINHOOD (riset ST/STAMPEDE): tiap event Swap V4 + Transfer PoolManager,
     // bukan hanya 120 wallet rh_tape. Pengumpul murni (tidak ada kartu/posisi). 2 req/tick pada intervalDetik
     // default 2 dtk = 1 req/dtk; RPC publik menghukum burst, JANGAN dijalankan paralel dengan tick lain.
-    registerJob("rh-swap", () => getConfig().rhSwap.intervalDetik * 1000, jobAman("./collectors/rhSwap.js", "jalankanRhSwap", () => getConfig().rhSwap.aktif));
+    registerJob("rh-swap", () => getConfig().rhSwap.intervalDetik * 1000, jobAman("./collectors/rhSwap.js", "jalankanRhSwap", () => getConfig().rhSwap.aktif), { batasMs: 20_000 });
     // KAWANAN7 (jalur utama Astra §A): tiga lengan aliran wallet (BUY / ROT-node / ROT-edge) + lengan teknikal
     // BUY+SUP dari `rh_swap`. Shadow 7 hari, posisi PAPER varian KW* saja — KW* TIDAK ada di pt.varianGerbang,
     // jadi tidak pernah bisa naik live otomatis. Murni SQL lokal (tanpa RPC tambahan).
     registerJob("kawanan", () => getConfig().kawanan.intervalDetik * 1000, jobAman("./belajar/kawanan.js", "kawananTick", () => getConfig().kawanan.aktif));
     // PENGENALAN PELUNCUR ARC (audit-arc-30): ringkas arc_pool_liq + arc_swap per position manager + bytecode
     // token → arc_peluncur. Murni SQL lokal, tanpa RPC, tanpa kartu; dibaca lewat /arc peluncur.
-    registerJob("arc-peluncur", () => getConfig().arcPeluncur.intervalMenit * 60_000, jobAman("./belajar/arcPeluncur.js", "arcPeluncurTick", () => getConfig().arcPeluncur.aktif));
+    registerJob("arc-peluncur", () => getConfig().arcPeluncur.intervalMenit * 60_000, jobAman("./belajar/arcPeluncur.js", "arcPeluncurTick", () => getConfig().arcPeluncur.aktif), { berat: true });
     // SEMESTA "TRENDING BERSIH" (17 Sep 2026, riset J): rekam halaman depan DexScreener + trending Gecko tiap 15 mnt
     // ke tabel `dex_trending` — pengumpul murni, tidak membuka posisi dan tidak mengirim kartu.
     registerJob("dex-trending", () => getConfig().dexTrending.intervalMenit * 60_000, jobAman("./belajar/dexTrending.js", "dexTrendingTick", () => getConfig().dexTrending.aktif), { runImmediately: true });
@@ -260,14 +266,14 @@ async function main(): Promise<void> {
     // (gratis, tanpa kunci) → tabel `x_sebut`. Pengumpul murni; BAKU MATI sampai direktur menyalakan.
     // FITUR WALLET (Riset Q, 17 Sep 2026): rekam fitur tiap beli tape + skor Dumb/Smart per wallet (walk-forward)
     // ke `wallet_trade_fitur`/`wallet_skor`. Pengumpul murni: tidak membuka posisi, tidak mengirim kartu.
-    registerJob("wallet-fitur", () => getConfig().walletFitur.intervalMenit * 60_000, jobAman("./belajar/walletFitur.js", "walletFiturTick", () => getConfig().walletFitur.aktif));
+    registerJob("wallet-fitur", () => getConfig().walletFitur.intervalMenit * 60_000, jobAman("./belajar/walletFitur.js", "walletFiturTick", () => getConfig().walletFitur.aktif), { berat: true });
     registerJob("x-sebut", () => getConfig().xSebut.intervalMenit * 60_000, jobAman("./belajar/xSebut.js", "xSebutTick", () => getConfig().xSebut.aktif));
     // CALL KOL (17 Sep 2026): timeline `kolCall.handle` (lordjewawut dkk) → tabel kol_call + kartu 📣 JEWAWUT
     // berlabel SUMBER TUNGGAL. Tidak membuka posisi; rekam jejak & gap: docs/riset/rekam-jejak-jewawut.md.
-    registerJob("kol-call", () => getConfig().kolCall.intervalMenit * 60_000, jobAman("./belajar/kolCall.js", "kolCallTick", () => getConfig().kolCall.aktif));
+    registerJob("kol-call", () => getConfig().kolCall.intervalMenit * 60_000, jobAman("./belajar/kolCall.js", "kolCallTick", () => getConfig().kolCall.aktif), { berat: true });
     // ROSTER KOL (17 Sep 2026): susun ulang kol_roster dari x_sebut + kol_alert + fomo_wallet + sumber_china.
     // Murni baca-DB (tanpa jaringan), jadi aman dijalankan di server 1 core; fomoscan hanya dipakai alat manual.
-    registerJob("kol-roster", () => getConfig().kolRoster.intervalJam * 3_600_000, jobAman("./belajar/kolRoster.js", "kolRosterTick", () => getConfig().kolRoster.aktif));
+    registerJob("kol-roster", () => getConfig().kolRoster.intervalJam * 3_600_000, jobAman("./belajar/kolRoster.js", "kolRosterTick", () => getConfig().kolRoster.aktif), { berat: true });
     // TAPE TRENCHES (17 Sep 2026, docs/riset/trenches-arc-bsc.md): circletrenches.com (Arc) & bsctrenches.com (BSC),
     // kembar rhtrenches — WS wss://<host>/ws + polling cadangan /api/tape → arc_tape / bsc_tape. Satu WS per chain.
     // Pasif: tidak membuka posisi, tidak menulis fomo_wallet; hanya kartu 👑 ELIT GLOBAL (maks 1/token/jam).
@@ -276,7 +282,7 @@ async function main(): Promise<void> {
     // SEMESTA 30 (17 Sep 2026, user: "proyek bagus paling 30 sehari, bukan beberapa ribu — semestamu ngawur"):
     // ≤30 token yang benar-benar diperhatikan pasar dari sumber yang sudah ada → tabel semesta30 + kv semesta30_terkini,
     // kartu 10 besar & kartu harian ke penerima sinyal, rapor ukur (/semesta hasil). Tidak membuka posisi.
-    registerJob("semesta30", () => getConfig().semesta30.intervalMenit * 60_000, jobAman("./belajar/semesta30.js", "semesta30Tick", () => getConfig().semesta30.aktif), { runImmediately: true });
+    registerJob("semesta30", () => getConfig().semesta30.intervalMenit * 60_000, jobAman("./belajar/semesta30.js", "semesta30Tick", () => getConfig().semesta30.aktif), { runImmediately: true, berat: true });
     // LEDGER TESIS (17 Sep 2026, contoh pemilik $MI di Arc + usul partner Astra): tiap 10 mnt token dengan sebutan
     // baru (x_sebut / grup alpha / alert KOL) & umur ≤ 7 hari dirangkum menjadi tesis bertimestamp dari BUKTI saja
     // (tabel tesis_ledger). Kartu 📜 TESIS BARU hanya bila kepercayaan ≥ sedang, ≥2 sumber independen, mcap ≤ $1 jt.
@@ -295,7 +301,7 @@ async function main(): Promise<void> {
     // PENGUKUR BAYANGAN — tidak membuka posisi, tidak mengirim kartu. Tick 60 dtk hanya menjaga soket &
     // menjalankan pencocokan alert; deteksi sendiri datang dari soket, bukan dari tick.
     registerJob("cepat-wallet", () => 60_000, jobAman("./cepat/pantauWalletCepat.js", "pantauCepatWalletTick", () => getConfig().cepat.aktif), { runImmediately: true });
-    registerJob("wallet-emas", () => 6 * 3_600_000, jobAman("./belajar/walletEmas.js", "walletEmasTick", () => getConfig().walletEmas.aktif), { runImmediately: true });
+    registerJob("wallet-emas", () => 6 * 3_600_000, jobAman("./belajar/walletEmas.js", "walletEmasTick", () => getConfig().walletEmas.aktif), { runImmediately: true, berat: true });
     registerJob("we-tape", () => 60_000, jobAman("./belajar/walletEmas.js", "weTick", () => getConfig().walletEmas.aktif && getConfig().walletEmas.bukaPaper));
     registerJob("leakme", () => getConfig().leakMe.intervalDetik * 1000, jobAman("./belajar/leakMe.js", "leakMeTick", () => getConfig().leakMe.aktif));
     registerJob("meta-tema", () => getConfig().metaTema.intervalMenit * 60_000, jobAman("./belajar/metaTema.js", "metaTemaTick", () => getConfig().metaTema.aktif));
@@ -304,7 +310,7 @@ async function main(): Promise<void> {
     // WALLET PROFIT (varian WP, 17 Sep 2026): papan harian per chain 06:00 WIB + shadow ikut kohort BEKU D−1.
     // Papan dihitung SEKALI sehari (job dicek tiap menit, sama seperti laporan-harian); tick shadow tiap menit.
     // Paper saja — WP/WPJ/WPK tidak ada di pt.varianGerbang. Pra-registrasi: docs/riset/RANCANGAN-WALLET-PROFIT.md.
-    registerJob("wallet-profit-papan", () => 60_000, jobAman("./belajar/walletProfit.js", "walletProfitPapanTick", () => getConfig().walletProfit.aktif));
+    registerJob("wallet-profit-papan", () => 60_000, jobAman("./belajar/walletProfit.js", "walletProfitPapanTick", () => getConfig().walletProfit.aktif), { berat: true });
     registerJob("wallet-profit", () => getConfig().walletProfit.intervalDetik * 1000, jobAman("./belajar/walletProfit.js", "walletProfitTick", () => getConfig().walletProfit.aktif));
     registerJob("saran-alpha", () => getConfig().saranAlpha.intervalMenit * 60_000, jobAman("./belajar/saranAlpha.js", "saranAlphaTick", () => getConfig().saranAlpha.aktif && getConfig().pembacaAlpha.aktif));
     registerJob("hood-forensik", () => getConfig().hoodIntel.intervalForensikMenit * 60_000, async () => {

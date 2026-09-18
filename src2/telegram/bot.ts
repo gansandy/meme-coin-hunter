@@ -262,6 +262,14 @@ export async function startBot(): Promise<boolean> {
       await ctx.reply(ringkasKolPlus().slice(0, 3900));
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // KESEHATAN JOB (18 Sep 2026, bug rh-swap beku): /jobs → umur tick terakhir, p50/p95 durasi, jumlah `hang`
+  //   (tick yang dilepas paksa oleh watchdog), gagal beruntun, dan LAG EVENT LOOP. Job paling bermasalah di atas.
+  //   /jobs <n> → batasi jumlah baris. Hanya MEMBACA statistik in-memory scheduler (juga tersimpan di kv job_stat_*).
+  bot.command("jobs", async (ctx) => {
+    const maks = Math.max(5, Math.min(60, Number(String(ctx.match ?? "").trim()) || 25));
+    try { const { teksJobs } = await import("../scheduler.js"); await ctx.reply(teksJobs(maks).slice(0, 3900)); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // ROSTER KOL (17 Sep 2026, perintah pemilik "influencer-influencer kripto yang valid kamu harus punya Twitter-nya"):
   //   /kol → daftar handle X + JENIS MAIN (horizon harian/mingguan/bulanan · tier mcap · drawdown setelah zona ·
   //   chain) + rekam jejak call (n call, ≥2×/24 j, ≥2×/7 h, rug 7 hari, zona tersentuh) dan kolom TERPISAH alert

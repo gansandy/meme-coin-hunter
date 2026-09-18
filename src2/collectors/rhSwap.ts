@@ -85,15 +85,32 @@ const alamatTopic = (t: string | undefined): string => (t ? ("0x" + t.slice(-40)
 const abs = (b: bigint): bigint => (b < 0n ? -b : b);
 
 let nReq = 0;
-let jalan = false;
+/**
+ * Berapa banyak tick jalankanRhSwap yang sedang hidup. DULU ini `let jalan = false`, dan itu adalah penjaga
+ * KEDUA yang bisa membekukan kolektor selamanya (yang pertama `job.running` di scheduler): begitu satu tick
+ * menggantung — 18 Sep 2026: tick 45.452 ms berakhir TimeoutError lalu NOL tick > 9 menit — `jalan` tidak
+ * pernah kembali false dan setiap tick berikutnya langsung `return`. Watchdog scheduler melepas `job.running`,
+ * jadi penjaga di sini harus ikut melonggar: maksimal DUA tick hidup bersamaan (yang menggantung + penggantinya).
+ * Tulisan rh_swap idempoten (INSERT OR IGNORE) dan kursor maju dalam transaksi, jadi tumpang tindih singkat aman.
+ */
+let jalan = 0;
+const JALAN_MAKS = 2;
 
 /** Satu panggilan JSON-RPC. Disuntikkan pada uji supaya skenario tertinggal/kejar/gagal bisa dijalankan tanpa jaringan. */
 export type PanggilRpc = <T>(method: string, params: unknown[]) => Promise<T>;
 
-const rpcJaringan: PanggilRpc = async <T,>(method: string, params: unknown[]): Promise<T> => {
+/**
+ * RPC jaringan. `sig` adalah sinyal watchdog scheduler: begitu tick dinyatakan menggantung, fetch yang sedang
+ * berjalan DIBATALKAN sungguhan. `AbortSignal.timeout(15_000)` sendirian tidak cukup — timer itu juga korban
+ * event loop yang kelaparan (18 Sep: timeout 15 dtk baru menyala di detik ke-45), sedangkan abort dari watchdog
+ * datang dari timer scheduler yang sudah menyerah lebih dulu. Keduanya dipakai bersama lewat AbortSignal.any.
+ */
+const buatRpcJaringan = (sig?: AbortSignal): PanggilRpc => async <T,>(method: string, params: unknown[]): Promise<T> => {
+  const batas = AbortSignal.timeout(15_000);
   const r = await fetch(RPC, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: nReq, method, params }), signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({ jsonrpc: "2.0", id: nReq, method, params }),
+    signal: sig ? AbortSignal.any([batas, sig]) : batas,
   });
   if (r.status === 429) throw new Error("429 (rate limit) — turunkan laju tick");
   const j = (await r.json()) as { result?: T; error?: { message?: string } };
@@ -182,6 +199,8 @@ export interface OpsiRhSwap {
   anggaranMs?: number;
   /** Jeda antar tarikan kejar (uji memakai 0 supaya cepat). */
   jedaTarikanMs?: number;
+  /** Sinyal batal dari watchdog scheduler — diteruskan ke setiap fetch dan diperiksa antar tarikan. */
+  signal?: AbortSignal;
 }
 
 /** `pada` adalah PRIMARY KEY rh_swap_tick — beberapa tarikan dalam satu milidetik tidak boleh saling menimpa. */
@@ -206,12 +225,15 @@ const tidur = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
  * Satu tick job `rh-swap`. Normal: 2 permintaan (blockNumber + getLogs gabungan) = ±1 req/dtk pada interval 2 dtk.
  * Saat tertinggal: sampai TARIKAN_MAKS tarikan berjeda, dan SETIAP tarikan sukses menyimpan kursornya sendiri.
  */
-export async function jalankanRhSwap(opsi: OpsiRhSwap = {}): Promise<void> {
-  if (jalan) return;
-  jalan = true;
+export async function jalankanRhSwap(opsiAtauSignal: OpsiRhSwap | AbortSignal = {}): Promise<void> {
+  // Scheduler memanggil tick sebagai fn(signal); alat & uji memanggil dengan objek opsi. Terima keduanya.
+  const opsi: OpsiRhSwap = opsiAtauSignal instanceof AbortSignal ? { signal: opsiAtauSignal } : opsiAtauSignal;
+  if (jalan >= JALAN_MAKS) return;
+  jalan++;
+  const sig = opsi.signal;
   // nReq dihitung DI SINI, bukan di dalam pemanggil jaringan: `n_req` di rh_swap_tick harus jujur untuk RPC
   // apa pun (termasuk RPC uji), dan baris "n_req 0" adalah gejala pertama bug mandek 17 Sep.
-  const dasar = opsi.rpc ?? rpcJaringan;
+  const dasar = opsi.rpc ?? buatRpcJaringan(sig);
   const panggil: PanggilRpc = async <T,>(m: string, p: unknown[]): Promise<T> => { nReq++; return await dasar<T>(m, p); };
   const anggaranMs = opsi.anggaranMs ?? ANGGARAN_TICK_MS;
   const jedaTarikan = opsi.jedaTarikanMs ?? JEDA_TARIKAN_MS;
@@ -222,7 +244,7 @@ export async function jalankanRhSwap(opsi: OpsiRhSwap = {}): Promise<void> {
     db = opsi.db ?? getDb();
     // Backoff sesudah gagal jaringan: diam tanpa menyentuh kursor (kursor TIDAK pernah bergeser karena gagal).
     const backoffSampai = Number(kvAmbil(db, KV_BACKOFF) ?? 0);
-    if (Date.now() < backoffSampai) { jalan = false; return; }
+    if (Date.now() < backoffSampai) return;   // pencacah `jalan` diturunkan di finally
 
     const top = parseInt(await panggil<string>("eth_blockNumber", []), 16);
     if (!Number.isFinite(top)) throw new Error("blockNumber tidak sah");
@@ -242,11 +264,13 @@ export async function jalankanRhSwap(opsi: OpsiRhSwap = {}): Promise<void> {
         tertinggal: top - kursorBaru,
         gagal: `lompat kursor: blok ${lompatDari}-${kursorBaru} DILEWATI (${top - kursor} blok tertinggal > ${LOMPAT_AMBANG}); kursor disimpan = ${tersimpan}`,
       });
-      jalan = false;
-      return;
+      return;   // pencacah `jalan` diturunkan di finally
     }
 
     for (let tarikan = 0; tarikan < TARIKAN_MAKS; tarikan++) {
+      // Watchdog sudah menyerah pada tick ini → berhenti dengan rapi. Kursor yang sudah tersimpan tetap sah,
+      // jadi tick berikutnya melanjutkan persis dari blok terakhir yang benar-benar ditulis (bukan mengulang).
+      if (sig?.aborted) { logger.warn("rh-swap: tick di-abort watchdog — berhenti, kursor tersimpan dipakai tick berikutnya"); break; }
       const dari = kursor + 1;
       if (dari > top) break;
       // Rentang menyusut sesudah gagal beruntun (mis. respons terlalu besar / timeout), lalu pulih sendiri.
@@ -323,6 +347,6 @@ export async function jalankanRhSwap(opsi: OpsiRhSwap = {}): Promise<void> {
     }
     logger.warn({ err: gagal }, "rh-swap gagal");
   } finally {
-    jalan = false;
+    jalan = Math.max(0, jalan - 1);
   }
 }
