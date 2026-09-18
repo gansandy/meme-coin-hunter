@@ -59,8 +59,7 @@ async function main(): Promise<void> {
     const teks = readFileSync(berkas, "utf8");
     const pada = Number(arg("pada") ?? Date.now() - 60_000);
     const id = Number(arg("msg") ?? 9_500_000 + Math.floor(Date.now() / 1000) % 400_000);
-    console.log(`${kering ? "[kering] " : ""}rencana ${teks.split("
-")[0]} → CA ${caRencana.slice(0, 8)}…`);
+    console.log(`${kering ? "[kering] " : ""}rencana ${teks.split(/\r?\n/)[0]} → CA ${caRencana.slice(0, 8)}…`);
     if (!kering) {
       await prosesPesanBp({ padaPesan: pada, padaTerima: Date.now(), msgId: id, kanal: kanalCall, pengirim: pemilik, teks });
       await prosesPesanBp({ padaPesan: pada + 120_000, padaTerima: Date.now(), msgId: id + 1, kanal: kanalCall, pengirim: pemilik, teks: caRencana });
