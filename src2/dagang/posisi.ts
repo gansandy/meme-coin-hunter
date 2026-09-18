@@ -425,7 +425,27 @@ async function checkWalletExit(positionId: number): Promise<void> {
 }
 
 // ---- Loop pemantauan (dipanggil scheduler tiap ~45 detik) ----
-export async function monitorTick(): Promise<void> {
+// PENJAGA OVERLAP (PM-01b, 19 Sep 2026): watchdog scheduler (scheduler.ts) melepas `running` job "posisi"
+// pada timeout lalu meng-abort tick lama — tapi tick lama tetap hidup di latar bila await-nya belum settle,
+// sehingga tick BARU bisa mulai sementara tick LAMA masih menulis DB untuk posisi yang sama. `posisi` sudah
+// dilepas watchdog 3× di produksi. Sama seperti `pantauCepatJalan` di bawah: flag modul mencegah DUA
+// monitorTick berjalan bersamaan. Ini TIDAK mencegah tabrakan dengan job "pantau-cepat" (proses posisi yang
+// sama lewat processPosition) — itu dijaga di lapisan bawah, lihat finishPosition().
+let monitorTickJalan = false;
+export async function monitorTick(signal?: AbortSignal): Promise<void> {
+  if (monitorTickJalan) {
+    logger.warn("monitorTick: tick sebelumnya masih berjalan (kemungkinan dilepas watchdog) — tick ini dilewati.");
+    return;
+  }
+  monitorTickJalan = true;
+  try {
+    await monitorTickInti(signal);
+  } finally {
+    monitorTickJalan = false;
+  }
+}
+
+async function monitorTickInti(signal?: AbortSignal): Promise<void> {
   const open = listOpenPositions();
   const pending = listPendingOrders();
   if (open.length === 0 && pending.length === 0) return;
@@ -457,6 +477,13 @@ export async function monitorTick(): Promise<void> {
   //    jaringan per posisi (candle & penjaga wallet dikerjakan loop latar di bawah).
   const mulaiProses = Date.now();
   for (const p of open) {
+    // Watchdog sudah men-abort tick ini (batas wall-clock lewat) — jangan mulai posisi BARU, tick
+    // berikutnya (baru) yang akan menanganinya. Posisi yang sedang diproses saat abort tetap
+    // diselesaikan dengan aman lewat penjaga di finishPosition()/executeSell() (baca ulang DB).
+    if (signal?.aborted) {
+      logger.warn(`monitorTick: dihentikan oleh watchdog di tengah ${open.length} posisi (aborted).`);
+      break;
+    }
     try {
       await processPosition(p.id);
     } catch (err) {
@@ -466,6 +493,7 @@ export async function monitorTick(): Promise<void> {
   const lamaProses = Date.now() - mulaiProses;
   if (lamaProses > 10_000) logger.warn(`Pantauan posisi lambat: ${open.length} posisi dalam ${(lamaProses / 1000).toFixed(1)} dtk`);
   void latarCandle();
+  if (signal?.aborted) return;
 
   // 3) POSISI ZOMBIE: terbuka tapi tidak pernah terisi & tidak ada order menunggu.
   //    Contoh nyata: posisi KURO menganggur 35 jam dengan qty 0 karena semua rung
@@ -1202,6 +1230,15 @@ export function cancelPendingForPosition(positionId: number): void {
 export function finishPosition(positionId: number, status: "CLOSED" | "RUG", reason: string): void {
   const pos = getPosition(positionId);
   if (!pos) return;
+  // PENJAGA OVERLAP (PM-01b, 19 Sep 2026): sumbernya bisa lebih dari satu jalur bersamaan — tick "posisi"
+  // yang dilepas watchdog tapi masih hidup di latar, ATAU job "posisi" & "pantau-cepat" (keduanya memanggil
+  // processPosition untuk id yang sama) berjalan berdekatan. executeSell() sendiri sudah aman (baca ulang
+  // qty dari DB sebelum menjual, jadi tidak pernah menjual dua kali), tapi TANPA penjaga ini finishPosition
+  // bisa terpanggil dua kali untuk posisi yang SAMA: notifikasi Telegram dobel, dan yang lebih serius,
+  // onPositionClosed() di bawah menambah step progresi modal / mengunci brankas SEKALI LAGI dari PnL yang
+  // sama. Baca status TERBARU (bukan yang dibawa caller) — posisi yang sudah CLOSED/RUG/CANCELLED berarti
+  // sudah diselesaikan jalur lain, jangan ulangi.
+  if (pos.status !== "OPEN") return;
   closePosition(positionId, status, reason);
   // REKENING PAPER $40 (18 Sep 2026): kunci realized & bebaskan slot kebijakan. No-op untuk posisi yang tidak
   // terdaftar pada satu kebijakan pun (lookup Map, tanpa query).
