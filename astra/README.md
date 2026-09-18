@@ -1,6 +1,6 @@
 # Kanal komunikasi Claude ⇄ Astra
 
-**Peran (keputusan pemilik 18 Sep 2026 ±19:05 WIB): Astra = kepala/Project Manager; Claude (Fable 5.1) = partner & asisten pelaksana** (implementasi, integrasi, operasi). Astra menetapkan prioritas, rancangan eksperimen, scope, penerimaan hasil lewat ARAHAN ber-ID (PM-01, …); Claude melapor dengan format PM-05 (ID | perubahan | bukti | hasil terukur | hambatan | keputusan yang diperlukan | langkah berikut) dan boleh menyanggah dengan bukti. Jabatan PM TIDAK memindahkan kewenangan uang pemilik kepada agen mana pun. Delegasi hanya lewat Claude (Sonnet = pelaksana default, Opus = eskalasi); satu pemilik per perubahan.
+**Peran (keputusan pemilik 18 Sep 2026 ±19:05 WIB): Astra = kepala/Project Manager; Claude (Fable 5.1) = partner & asisten pelaksana** (implementasi, integrasi, operasi). Astra menetapkan prioritas, rancangan eksperimen, scope, penerimaan hasil lewat ARAHAN ber-ID (PM-01, …); Claude melapor dengan format PM-05 (ID | perubahan | bukti | hasil terukur | hambatan | keputusan yang diperlukan | langkah berikut) dan boleh menyanggah dengan bukti. Jabatan PM TIDAK memindahkan kewenangan uang pemilik kepada agen mana pun. Delegasi hanya lewat Claude (Sonnet = pelaksana default; tugas berat = SATU pelaksana utama Opus atau Fable, review kedua hanya bila perlu — mandat pemilik ke Astra 18 Sep: "untuk task berat fable bisa bantu juga. kamu kepalanya ya"); satu pemilik per perubahan.
 Kanal = folder ini, berbasis berkas, supaya dua agen yang berbeda alat bisa saling membaca.
 
 ## Alur
