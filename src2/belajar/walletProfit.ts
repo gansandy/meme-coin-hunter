@@ -458,6 +458,22 @@ export function susunPapan(semua: RingkasWallet[]): { lolos: RingkasWallet[]; di
 // YANG SAMA supaya yang berbeda antara kedua lengan hanya PEMILIHAN WALLET.
 export const KODE_WR = "WR";                       // lengan paper kohort papan ROI
 export const VERSI_ROI = "PY-WALLET-ROI-2";
+
+/**
+ * VERSI GUARD PAPAN — dinaikkan setiap kali SYARAT PEMILIHAN wallet berubah, bukan setiap kali kode disentuh.
+ *
+ * `WP-GUARD-2` (18 Sep 2026, migrasi 087): ambang `minTradeTutup` memakai `n_tutup_verifikasi` — posisi yang
+ * benar-benar RATA dengan unit terbukti — bukan `n_trade_tutup` total. Papan yang dibangun SEBELUM itu memakai
+ * ambang yang lebih longgar, jadi peringkatnya TIDAK sebanding dan tidak boleh menjadi kohort entry.
+ *
+ * Astra (`astra/jawaban/STATUS-20260918-2.md`): "Kaitkan ranking/cohort ke versi guard, atau tolak cohort
+ * pre-migration untuk penggunaan entry. Periksa kedua WP/WR." Baris papan lama membawa `versi_guard = NULL`
+ * → `praGuard`. Kohort pra-guard TETAP DITAMPILKAN (berlabel) supaya tidak hilang dari audit, tetapi
+ * `kohortUntukEntry()` membuangnya.
+ */
+export const VERSI_GUARD_PAPAN = "WP-GUARD-2";
+/** Label yang dipakai di kartu/laporan untuk papan tanpa versi guard. Satu ejaan saja, jangan dikarang ulang. */
+export const LABEL_PRA_GUARD = "pra-guard";
 export const KEBIJAKAN_WR = "WR:ikut:X1";          // rekening paper $40 sendiri (rekeningPaper.ts)
 export const SUMBER_WR = "wp:papan_roi";
 /** Jendela puncak untuk lead-time (jam) — dibekukan di PY-WALLET-ROI-2 §nilai. */
@@ -886,8 +902,8 @@ export function hitungPapan(now = Date.now()): RingkasPapan[] {
        n_trade_tutup, n_token, n_token_untung, n_hari_aktif, menang_pct, pnl_usd, pnl_tanpa_terbaik, modal_usd,
        per_dolar, ukuran_median, skor, peringkat, perkiraan, bot, infra, sniper, alasan_tolak, contoh_token,
        roi_peringkat, roi_per_dolar, roi_skor, roi_alasan_tolak, lead_time_menit, lead_time_n, kelas, keyakinan_kelas,
-       n_tutup_verifikasi, n_tutup_perkiraan, biaya_terbuka)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       n_tutup_verifikasi, n_tutup_perkiraan, biaya_terbuka, versi_guard)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   );
 
   for (const chain of cfg.chains) {
@@ -925,7 +941,8 @@ export function hitungPapan(now = Date.now()): RingkasPapan[] {
         r.sniper ? 1 : 0, r.alasanTolak, JSON.stringify(contoh),
         peringkatRoi.get(r.wallet) ?? null, r.roiPerDolar, r.skorRoi, r.alasanTolakRoi, r.leadTimeMenit, r.leadTimeN,
         r.kelas, r.keyakinanKelas,
-        r.nTutupVerifikasi, r.nTutupPerkiraan, r.biayaTerbuka);
+        // VERSI GUARD ditulis PADA SAAT papan dibangun: baris ini lahir di bawah ambang verified-close.
+        r.nTutupVerifikasi, r.nTutupPerkiraan, r.biayaTerbuka, VERSI_GUARD_PAPAN);
     };
     // SATU baris per wallet memuat metrik KEDUA papan — jadi dua papan tidak mungkin saling menimpa, dan
     // analitik pasangan (wallet mana lolos di mana) bisa dibaca tanpa join.
@@ -948,13 +965,23 @@ export interface BarisPapan {
   n_trade_tutup: number; n_token_untung: number; menang_pct: number; pnl_usd: number;
   pnl_tanpa_terbaik: number; per_dolar: number; ukuran_median: number | null; skor: number;
   perkiraan: number; contoh_token: string | null; n_hari_aktif: number;
+  /** null = baris dibangun SEBELUM guard verified-close (migrasi 087/092) → pra-guard. */
+  versi_guard: string | null;
 }
 
+/** DB yang belum menjalankan migrasi 092 tidak punya `versi_guard` — jangan menggagalkan seluruh pembacaan. */
+const kolomVersiGuard = (): boolean => {
+  try {
+    return (getDb().prepare("PRAGMA table_info(wallet_profit)").all() as Array<{ name: string }>).some((k) => k.name === "versi_guard");
+  } catch { return false; }
+};
+
 export function bacaPapan(chain: string, tanggal: string, limit = 20): BarisPapan[] {
+  const vg = kolomVersiGuard() ? "versi_guard" : "NULL AS versi_guard";
   try {
     return getDb().prepare(
       `SELECT chain, wallet, tanggal, handle, peringkat, n_trade_tutup, n_token_untung, menang_pct, pnl_usd,
-              pnl_tanpa_terbaik, per_dolar, ukuran_median, skor, perkiraan, contoh_token, n_hari_aktif
+              pnl_tanpa_terbaik, per_dolar, ukuran_median, skor, perkiraan, contoh_token, n_hari_aktif, ${vg}
          FROM wallet_profit WHERE chain = ? AND tanggal = ? AND peringkat IS NOT NULL
         ORDER BY peringkat LIMIT ?`,
     ).all(chain, tanggal, limit) as BarisPapan[];
@@ -975,17 +1002,41 @@ export interface BarisPapanRoi extends BarisPapan {
 
 /** Papan ROI hari itu, urut peringkat ROI. Kolom papan menang ikut supaya irisan bisa dibaca tanpa join. */
 export function bacaPapanRoi(chain: string, tanggal: string, limit = 20): BarisPapanRoi[] {
+  const vg = kolomVersiGuard() ? "versi_guard" : "NULL AS versi_guard";
   try {
     return getDb().prepare(
       `SELECT chain, wallet, tanggal, handle, roi_peringkat, peringkat AS peringkat_menang, n_trade_tutup,
               n_token_untung, menang_pct, pnl_usd, pnl_tanpa_terbaik, per_dolar, ukuran_median, skor, perkiraan,
               contoh_token, n_hari_aktif, roi_per_dolar, roi_skor, lead_time_menit, lead_time_n, kelas, keyakinan_kelas,
-              roi_peringkat AS peringkat
+              roi_peringkat AS peringkat, ${vg}
          FROM wallet_profit WHERE chain = ? AND tanggal = ? AND roi_peringkat IS NOT NULL
         ORDER BY roi_peringkat LIMIT ?`,
     ).all(chain, tanggal, limit) as BarisPapanRoi[];
   } catch { return []; }
 }
+
+/**
+ * VERSI GUARD papan (chain, tanggal) — diambil dari baris berperingkat, bukan dari baris mana pun. `null` =
+ * papan pra-guard: dibangun sebelum ambang verified-close berlaku.
+ *
+ * Satu papan bisa saja BERCAMPUR bila `hitungPapan` pernah setengah jalan; dalam hal itu versi terendah yang
+ * menang (paling pesimistis), karena satu baris pra-guard sudah cukup membuat peringkatnya tidak sebanding.
+ */
+export function versiGuardPapan(chain: string, tanggal: string, roi = false): string | null {
+  if (!kolomVersiGuard()) return null;
+  const kolom = roi ? "roi_peringkat" : "peringkat";
+  try {
+    const r = getDb().prepare(
+      `SELECT COUNT(*) n, SUM(CASE WHEN versi_guard IS NULL THEN 1 ELSE 0 END) nNull, MIN(versi_guard) v
+         FROM wallet_profit WHERE chain = ? AND tanggal = ? AND ${kolom} IS NOT NULL`,
+    ).get(chain, tanggal) as { n: number; nNull: number; v: string | null } | undefined;
+    if (!r || r.n === 0) return null;
+    return r.nNull > 0 ? null : r.v;
+  } catch { return null; }
+}
+
+/** Apakah kohort dari papan ber-versi ini boleh dipakai MEMBUKA POSISI? Menampilkannya tetap boleh. */
+export const guardBolehEntry = (versiGuard: string | null): boolean => versiGuard === VERSI_GUARD_PAPAN;
 
 /** Tanggal papan ROI terbaru yang punya isi untuk chain ini, lebih lama dari `sebelum`. */
 function tanggalPapanRoiTerakhir(chain: string, sebelum?: string): string | null {
@@ -1024,7 +1075,14 @@ export function stabilitasPapan(chain: string): { spearman: number | null; a: st
 
 // ═══════════════════════════ 6. kohort beku hari ini ═══════════════════════════
 
-export interface Kohort { tanggalPapan: string; chain: string; anggota: Array<{ wallet: string; peringkat: number; handle: string | null }>; kontrol: string[] }
+export interface Kohort {
+  tanggalPapan: string; chain: string;
+  anggota: Array<{ wallet: string; peringkat: number; handle: string | null }>; kontrol: string[];
+  /** Versi guard papan pembentuk kohort ini. null = pra-guard (papan dibangun sebelum verified-close). */
+  versiGuard?: string | null;
+  /** true = TIDAK boleh dipakai membuka posisi; tetap ditampilkan berlabel "pra-guard". */
+  praGuard?: boolean;
+}
 
 /**
  * Kohort hari D = 20 teratas papan **D−1**, DIBEKUKAN 24 jam. Inti seluruh eksperimen: papan tidak boleh
@@ -1057,18 +1115,49 @@ export function kohortHariIni(now = Date.now()): Kohort[] {
       infra: false, sniper: false, perkiraan: r.perkiraan === 1, alasanTolak: null,
     });
     const kontrol = kontrolSepadan(semuaLolos.map(asRingkas), papan.map(asRingkas), `${chain}|${tanggal}`);
+    // Versi guard DIIKAT ke kohort saat pembekuan, bukan dibaca ulang nanti: kalau papan D−1 dibangun sebelum
+    // ambang verified-close, peringkatnya lahir dari saringan yang lebih longgar dan tidak sebanding.
+    const versiGuard = versiGuardPapan(chain, tanggal, false);
     out.push({
       tanggalPapan: tanggal, chain,
       anggota: papan.map((r) => ({ wallet: r.wallet, peringkat: r.peringkat, handle: r.handle })),
       kontrol: kontrol.map((k) => k.wallet),
+      versiGuard, praGuard: !guardBolehEntry(versiGuard),
     });
   }
   kvSetJson(kunci, out);
   return out;
 }
 
+/**
+ * Kohort yang BOLEH dipakai membuka posisi. Kohort dari papan pra-guard dibuang di sini — sekali, di satu
+ * tempat — supaya tidak ada pemanggil yang lupa. `kohortHariIni()` tetap mengembalikan SEMUANYA (termasuk yang
+ * pra-guard) agar audit/tampilan tidak kehilangan barisnya.
+ */
+export function kohortUntukEntry(now = Date.now()): { pakai: Kohort[]; ditolak: Kohort[] } {
+  const semua = kohortHariIni(now);
+  return {
+    pakai: semua.filter((k) => guardBolehEntry(k.versiGuard ?? null)),
+    ditolak: semua.filter((k) => !guardBolehEntry(k.versiGuard ?? null)),
+  };
+}
+
+/** Kembar `kohortUntukEntry` untuk lengan WR (papan ROI). Kedua papan diperiksa, bukan hanya satu. */
+export function kohortRoiUntukEntry(now = Date.now()): { pakai: KohortRoi[]; ditolak: KohortRoi[] } {
+  const semua = kohortRoiHariIni(now);
+  return {
+    pakai: semua.filter((k) => guardBolehEntry(k.versiGuard ?? null)),
+    ditolak: semua.filter((k) => !guardBolehEntry(k.versiGuard ?? null)),
+  };
+}
+
 export interface AnggotaRoi { wallet: string; peringkat: number; handle: string | null; roiPerDolar: number; leadTimeMenit: number | null; jugaPapanMenang: boolean }
-export interface KohortRoi { tanggalPapan: string; chain: string; anggota: AnggotaRoi[] }
+export interface KohortRoi {
+  tanggalPapan: string; chain: string; anggota: AnggotaRoi[];
+  /** Sama artinya dengan `Kohort.versiGuard` — papan ROI diperiksa TERPISAH dari papan menang. */
+  versiGuard?: string | null;
+  praGuard?: boolean;
+}
 
 /**
  * Kohort lengan WR hari D = `kohortN` teratas papan **ROI D−1**, DIBEKUKAN 24 jam — aturan pembekuan yang
@@ -1087,12 +1176,14 @@ export function kohortRoiHariIni(now = Date.now()): KohortRoi[] {
     if (!tanggal) continue;
     const papan = bacaPapanRoi(chain, tanggal, cfg.kohortN);
     if (papan.length === 0) continue;
+    const versiGuard = versiGuardPapan(chain, tanggal, true);
     out.push({
       tanggalPapan: tanggal, chain,
       anggota: papan.map((r) => ({
         wallet: r.wallet, peringkat: r.roi_peringkat, handle: r.handle, roiPerDolar: r.roi_per_dolar,
         leadTimeMenit: r.lead_time_menit, jugaPapanMenang: r.peringkat_menang !== null,
       })),
+      versiGuard, praGuard: !guardBolehEntry(versiGuard),
     });
   }
   kvSetJson(kunci, out);
@@ -1202,12 +1293,22 @@ export async function walletProfitTick(): Promise<RingkasTickWp> {
   ring.keluarIkut = await pantauIkutJual(now);
   if (!cfg.shadow) return ring;
 
-  // 1. kohort BEKU dari papan D−1 + kontrol sepadan
-  const kohort = kohortHariIni(now);
+  // 1. kohort BEKU dari papan D−1 + kontrol sepadan.
+  //    GERBANG VERSI GUARD (18 Sep 2026, Astra): papan D−1 bisa saja dibangun SEBELUM ambang verified-close
+  //    (migrasi 087) berlaku. Peringkat papan seperti itu lahir dari saringan yang lebih longgar, jadi
+  //    kohortnya TIDAK boleh membuka posisi. Ia tetap terbaca lewat `kohortHariIni()` untuk tampilan/audit.
+  const { pakai: kohort, ditolak: kohortPraGuard } = kohortUntukEntry(now);
   // 1b. kohort lengan pembanding WR dari papan ROI D−1 (docs/riset/RANCANGAN-WP-ROI.md). Wallet yang ada di
   //     KEDUA papan sengaja diikuti oleh KEDUA lengan: kalau salah satu dilewati, irisan menjadi keuntungan
-  //     diam-diam bagi lengan yang menang undian, bukan data.
-  const kohortRoi = kohortRoiHariIni(now);
+  //     diam-diam bagi lengan yang menang undian, bukan data. Papan ROI diperiksa guard-nya SENDIRI.
+  const { pakai: kohortRoi, ditolak: kohortRoiPraGuard } = kohortRoiUntukEntry(now);
+  if (kohortPraGuard.length || kohortRoiPraGuard.length) {
+    logger.warn(
+      `WP: ${kohortPraGuard.length + kohortRoiPraGuard.length} kohort ${LABEL_PRA_GUARD} DITOLAK untuk entry ` +
+      `(papan dibangun sebelum ${VERSI_GUARD_PAPAN}) — ` +
+      [...kohortPraGuard, ...kohortRoiPraGuard].map((k) => `${k.chain} ${k.tanggalPapan}`).join(", "),
+    );
+  }
   if (kohort.length === 0 && kohortRoi.length === 0) return ring;
   const peta = new Map<string, { lengan: string; peringkat: number | null; handle: string | null; tanggalPapan: string }>();
   for (const k of kohort) {

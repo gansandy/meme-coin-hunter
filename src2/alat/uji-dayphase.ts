@@ -1,26 +1,27 @@
 // ============================================================================================================
-// UJI PY-DAYPHASE-1 + P0 18 Sep 2026 — future-data filter, timestamp provenance, kapasitas rekening.
+// UJI PY-DAYPHASE-2 + P0 18 Sep 2026 — future-data filter, kesegaran holder, provenance, kapasitas rekening.
 //
 // Yang dibuktikan di sini adalah KONTRAK yang diminta Astra (`astra/jawaban/STATUS-20260918.md`), bukan rumus:
-//   1. TIDAK ADA FUTURE-DATA FILTER: universe PY-DAYPHASE-1 tidak menyebut data sesudah sinyal, dan penilaian
+//   1. TIDAK ADA FUTURE-DATA FILTER: universe PY-DAYPHASE-2 tidak menyebut data sesudah sinyal, dan penilaian
 //      kandidat memberi hasil SAMA persis apakah jalur harga masa depan ada atau tidak.
 //   2. `observed_peak` as-of + `ATH_TERPOTONG` (riwayat tidak mencakup kelahiran → observasi, bukan lengan utama).
 //   3. SIDEWAYS: 72 j bar 1 j TERTUTUP UTC, range PENUH ≤ 25 %, recent_min(24 j) ≥ prior_min(48 j),
 //      coverage ≥ 90 %, gap ≤ 2 j, bar hilang TIDAK di-forward-fill, gagal coverage = MISSING_HISTORY.
-//   4. HOLDER: butuh DUA endpoint valid + provenance; source_as_of identik = SATU observasi.
+//   4. HOLDER: butuh DUA endpoint valid + provenance; source_as_of identik = SATU observasi. §5b memuat
+//      PORT PROBE ASTRA (4 kasus) atas KONTRAK KESEGARAN H1–H6 yang membatalkan PY-DAYPHASE-1.
 //   5. NARASI: satu sebutan = ATENSI, bukan tesis; sumber tipis = UNKNOWN.
 //   6. TIMESTAMP TS: quote tidak ditemukan → `quote_pada` NULL + alasan (bukan waktu keputusan), dan bukti
 //      wallet membawa recorded_at / event_at / source_available_at / reconstruction.
 //   7. REKENING: $38 × 3 slot > $40 → hanya 1 posisi terdanai; SL 35 % = 33,25 % rekening.
 //   8. Sampling follow-up deterministik dan SAMA untuk kandidat ditolak maupun diterima.
-//   9. Versi PY-DAYPHASE-1 beku pada waktu NYATA (bukan 03:00) dan hash-nya tidak bergeser diam-diam.
+//   9. Versi PY-DAYPHASE-2 beku pada waktu NYATA (18 Sep 10:20 UTC) dan hash-nya tidak bergeser diam-diam.
 //
 //   npx tsx src2/alat/uji-dayphase.ts
 // ============================================================================================================
 import Database from "better-sqlite3";
 import { jalankanMigrasiKe } from "../db/database.js";
 import {
-  ATH_TERPOTONG, MISSING_HISTORY, ambangDayPhase, barTertutupUtc, ikutSampling, nilaiHolder,
+  ATH_TERPOTONG, KONTRAK_HOLDER, MISSING_HISTORY, ambangDayPhase, barTertutupUtc, ikutSampling, nilaiHolder,
   nilaiKandidatDayPhase, nilaiNarasi, nilaiSideways, puncakAsOf, saringAsOf,
   type BacaanHolder, type TitikHarga,
 } from "../keputusan/dayPhase.js";
@@ -52,15 +53,19 @@ function jalurDatar(sampai: number, jam: number, harga: number, jitter = 0): Tit
 console.log("── 1. TIDAK ADA future-data filter ──");
 {
   const versi = aturanAktif("PY_DAYPHASE");
-  cek("PY-DAYPHASE-1 adalah versi AKTIF", versi?.versi === "PY-DAYPHASE-1", String(versi?.versi));
+  cek("PY-DAYPHASE-2 adalah versi AKTIF", versi?.versi === "PY-DAYPHASE-2", String(versi?.versi));
+  cek("PY-DAYPHASE-1 DIPENSIUNKAN (tetap terdaftar sebagai jejak audit)",
+    !!ATURAN_BEKU.find((x) => x.versi === "PY-DAYPHASE-1" && !x.aktif));
   cek("universe TIDAK mensyaratkan jalur harga sesudah sinyal",
     !!versi && !/punya jalur harga ≥ 10 hari/i.test(versi.universe), versi?.universe ?? "");
   cek("universe menyatakan hanya data ≤ ts keputusan",
     !!versi && /≤ ts keputusan/i.test(versi.universe), versi?.universe ?? "");
   const draft = ATURAN_BEKU.find((x) => x.versi === "PY-DAYPHASE-0-DRAFT");
   cek("draft lama tetap terdaftar sebagai jejak audit, tidak aktif", !!draft && !draft.aktif);
-  cek("beku pada waktu NYATA 18 Sep 08:20 UTC, bukan 03:00 WIB milik draft",
-    versi?.dibekukanPada === Date.UTC(2026, 8, 18, 8, 20, 0), new Date(versi?.dibekukanPada ?? 0).toISOString());
+  cek("beku pada waktu NYATA 18 Sep 10:20 UTC (saat kontrak kesegaran holder ditulis)",
+    versi?.dibekukanPada === Date.UTC(2026, 8, 18, 10, 20, 0), new Date(versi?.dibekukanPada ?? 0).toISOString());
+  cek("toleransi kesegaran holder TERTULIS di nilai beku, bukan tersirat di kode",
+    versi?.nilai.holderKiniSegarJam === 6 && versi?.nilai.holderHistoriTolJam === 12);
   cek("hash nilai beku tercatat & stabil", !!versi && hashAturan(versi.nilai).length === 8);
   cek("entry MATI pada versi discovery ini", versi?.nilai.entryAktif === false);
   cek("maturity dihitung sejak FILL, bukan deadline kalender", versi?.nilai.maturitySejak === "fill");
@@ -201,6 +206,61 @@ console.log("\n── 5. Holder: dua endpoint + provenance ──");
     nilaiHolder([dua[0]!, { ...dua[1]!, fetchedAt: T0 + JAM }], T0).status === "missing_history");
 }
 
+// ══════════════════════════════════════════════════════════════════════════════════════════════════════════
+// 5b. REGRESI KONTRAK KESEGARAN HOLDER — port langsung probe Astra
+// `astra/usulan/probe-dayphase-holder-20260918.mjs` (hasil asli: `-results.json`, sha256 sumber
+// 9aa3936f91…). Probe itu menemukan SATU kasus sah dan TIGA kasus cacat yang SEMUANYA dinilai `stabil` oleh
+// PY-DAYPHASE-1. Di sini keempatnya diulang apa adanya — masukan, ambang dan ts keputusan yang sama persis —
+// tetapi sekarang tiga yang cacat WAJIB `missing_history`. Kasus valid wajib TETAP `stabil`: pengetatan yang
+// menolak semuanya bukan perbaikan, itu hanya cara lain untuk berhenti mengukur.
+console.log("\n── 5b. Regresi probe Astra: kesegaran & provenance holder ──");
+{
+  const T = Date.UTC(2026, 8, 18, 10);                       // T probe Astra, apa adanya
+  const H = 3600e3;
+  const baris = (titik: "kini" | "histori72j", sourceAsOf: number, nHolder: number): BacaanHolder =>
+    ({ titik, sourceAsOf, nHolder, metode: "same-method", sumber: "synthetic", fetchedAt: T, feedSehat: true, supplyTotal: 1_000_000 });
+
+  const valid = nilaiHolder([baris("histori72j", T - 72 * H, 100), baris("kini", T, 101)], T, a);
+  cek("[probe:valid] histori tepat 72 j + kini segar → stabil", valid.status === "stabil", valid.alasan);
+  cek("[probe:valid] umur data dilaporkan dari source_as_of",
+    valid.umurKiniJam === 0 && valid.umurHistoriJam === 72, `${valid.umurKiniJam}/${valid.umurHistoriJam}`);
+  cek("[probe:valid] tidak ada klausa kontrak yang dilanggar", valid.pelanggaran.length === 0, valid.pelanggaran.join(" · "));
+
+  // (2) source_as_of endpoint KINI satu jam DI MASA DEPAN — versi 1 menilai ini `stabil`.
+  const futureSource = nilaiHolder([baris("histori72j", T - 72 * H, 100), baris("kini", T + H, 101)], T, a);
+  cek("[probe:futureSource] source_as_of di MASA DEPAN → missing_history",
+    futureSource.status === "missing_history", futureSource.alasan);
+  cek("[probe:futureSource] klausa H1 disebut apa adanya",
+    futureSource.pelanggaran.some((p) => p.startsWith("H1")), futureSource.pelanggaran.join(" · "));
+
+  // (3) endpoint "kini" berumur 100 jam (dan histori 172 jam) — versi 1 menilai ini `stabil`.
+  const staleSource = nilaiHolder([baris("histori72j", T - 172 * H, 100), baris("kini", T - 100 * H, 101)], T, a);
+  cek("[probe:staleSource] endpoint kini berumur 100 j → missing_history",
+    staleSource.status === "missing_history", staleSource.alasan);
+  cek("[probe:staleSource] klausa H2 (kini basi) & H3 (histori meleset) disebut",
+    staleSource.pelanggaran.some((p) => p.startsWith("H2")) && staleSource.pelanggaran.some((p) => p.startsWith("H3")),
+    staleSource.pelanggaran.join(" · "));
+
+  // (4) baris BERLABEL `histori72j` yang datanya ternyata 1 jam lalu — versi 1 menilai ini `stabil`.
+  const false72hLabel = nilaiHolder([baris("histori72j", T - H, 100), baris("kini", T, 101)], T, a);
+  cek("[probe:false72hLabel] label 'histori72j' TIDAK dipercaya sebagai bukti umur → missing_history",
+    false72hLabel.status === "missing_history", false72hLabel.alasan);
+  cek("[probe:false72hLabel] klausa H3 menyebut umur SEBENARNYA baris berlabel histori",
+    false72hLabel.pelanggaran.some((p) => p.startsWith("H3") && /1\.0 j/.test(p)), false72hLabel.pelanggaran.join(" · "));
+
+  // Batas toleransi diuji DI KEDUA SISI supaya "±12 jam" benar-benar berarti 12 jam, bukan angka hiasan.
+  cek("histori 84 j (tepat di tepi toleransi) masih diterima",
+    nilaiHolder([baris("histori72j", T - 84 * H, 100), baris("kini", T, 101)], T, a).status === "stabil");
+  cek("histori 85 j (di luar toleransi) ditolak",
+    nilaiHolder([baris("histori72j", T - 85 * H, 100), baris("kini", T, 101)], T, a).status === "missing_history");
+  cek("kini 6 j (tepat di tepi toleransi) masih diterima",
+    nilaiHolder([baris("histori72j", T - 72 * H, 100), baris("kini", T - 6 * H, 101)], T, a).status === "stabil");
+  cek("kini 7 j (di luar toleransi) ditolak",
+    nilaiHolder([baris("histori72j", T - 72 * H, 100), baris("kini", T - 7 * H, 101)], T, a).status === "missing_history");
+  cek("KONTRAK_HOLDER menyebut keenam klausa H1–H6",
+    ["H1", "H2", "H3", "H4", "H5", "H6"].every((k) => KONTRAK_HOLDER.includes(k)));
+}
+
 console.log("\n── 6. Narasi: tesis vs atensi vs unknown ──");
 {
   cek("tesis_ledger + invalidasi + bukti sebelum keputusan → tesis",
@@ -268,7 +328,7 @@ console.log("\n── 8. Rekening: $38 × 3 slot > $40 ──");
   cek("teksnya menyebut no-fill yang DICATAT untuk sinyal bersamaan", /no-fill/i.test(d.teks), d.teks);
   const kecil = dampakUkuranAkun(10, 35, { saldoAwal: 40, cadangan: 2, maksSlot: 3 });
   cek("ukuran $10 → 3 slot benar-benar terdanai (rancangan BERBEDA)", kecil.slotTerdanai === 3);
-  cek("versi PY-DAYPHASE-1 memakai maksSlot 1, konsisten dengan kas",
+  cek("versi PY-DAYPHASE-2 memakai maksSlot 1, konsisten dengan kas",
     aturanAktif("PY_DAYPHASE")?.nilai.maksSlot === 1);
 }
 

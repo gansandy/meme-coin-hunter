@@ -1573,6 +1573,29 @@ export const ConfigSchema = z.object({
     topik: z.record(z.string(), z.string()).default({}),
     minCallTerukur: z.number().int().min(1).default(20),
   }).default({ aktif: true, status: "catat-saja", chats: ["memebadi"], topik: {}, minCallTerukur: 20 }),
+  // GRUP SCAN (18 Sep 2026) — SATU-SATUNYA jalur MENULIS ke Telegram lewat sesi akun pemilik. Pemilik membuat grup
+  // khusus ("Scan Group": akun pemilik + bot Rick + bot TokenScan) dan mengizinkan bot mengirim CA ke sana supaya
+  // kartu data tokennya bisa dibaca. Pagar keras & alasannya ada di `src2/belajar/scanGrup.ts`.
+  //
+  // BAKU MATI. Dinyalakan hanya lewat `scripts/pasang-scan-grup.cjs --judul="Scan Group"` sesudah pemilik memberi
+  // judul grup PERSIS; kalau judul tidak ketemu di dialog akun (= akun sesi belum diundang) atau ambigu, atau
+  // komposisi anggotanya tidak cocok, fitur MATI SENDIRI dengan log warn. Bot tidak pernah join lewat undangan.
+  scanGrup: z.object({
+    aktif: z.boolean().default(false),
+    judul: z.string().default(""),                 // judul grup PERSIS; kosong = fitur mati
+    chatId: z.string().nullable().default(null),   // menang atas judul bila diisi
+    // Username bot yang WAJIB hadir di grup (verifikasi anti-salah-grup). Kosong = jangan ditebak: username
+    // sebenarnya dibaca dari daftar peserta saat resolve, dan balasan diterima dari bot mana pun di grup itu.
+    bot: z.array(z.string()).default([]),
+    // Bentuk kiriman per bot, mis. {"tokenscan":"{ca}","rick":"/x {ca}"} — Rick bermode privasi hanya melihat
+    // perintah/mention. Dua format yang menghasilkan teks SAMA dikirim SEKALI. Kosong = CA polos sekali.
+    formatPerBot: z.record(z.string(), z.string()).default({}),
+    maksAnggota: z.number().int().min(2).default(8), // grup berjudul sama tapi ramai = grup yang salah → mati
+    jedaDetik: z.number().int().min(5).default(20),
+    maksHarian: z.number().int().min(1).default(150),
+    dedupMenit: z.number().int().min(1).default(30),
+    tungguBalasDetik: z.number().int().min(5).default(25),
+  }).default({ aktif: false, judul: "", chatId: null, bot: [], formatPerBot: {}, maksAnggota: 8, jedaDetik: 20, maksHarian: 150, dedupMenit: 30, tungguBalasDetik: 25 }),
   // VARIAN MK — KAPITULASI / "McLAREN ENTRY" (17 Sep 2026, riset docs/riset/hasil-g.md; user: "masuk di dasar range
   // terkuat yang bakal memantul"). Satu-satunya daerah keluarga G yang membayar: token umur ≥ 24 j, MC ≥ $1 jt, atensi
   // BERTAHAN (≥ 3 handle berbeda tersebar ≥ 2 hari), holder tidak turun & likuiditas ≥ 0,7× 24 j lalu, harga ≤ 0,60 ×
@@ -1898,6 +1921,32 @@ export const ConfigSchema = z.object({
     cobaLagiJam: z.number().min(1).default(24),   // token yang keamanannya gagal/kosong tidak diminta lagi sebelum ini
     simpanHari: z.number().int().min(7).default(120),
   }).default({ aktif: true, intervalMenit: 15, chains: ["solana", "robinhood", "bsc", "base", "arc"], maksSecurityPerTick: 20, cobaLagiJam: 24, simpanHari: 120 }),
+  // DAY PHASE DISCOVERY (18 Sep 2026, PY-DAYPHASE-2) — job READ-ONLY yang menilai kandidat dari data AS-OF dan
+  // menulis `dayphase_kandidat`. Tidak ada gerbang, tidak ada kartu, tidak ada posisi: `entryAktif` di bawah
+  // adalah PENANDA yang sengaja tidak dibaca kode mana pun — entry Day Phase belum ada jalurnya sama sekali.
+  // Batch kecil + yield antar batch supaya server 1 core tidak kelaparan (insiden tick menggantung 18 Sep).
+  dayphase: z.object({
+    aktif: z.boolean().default(true),
+    intervalMenit: z.number().int().min(5).default(15),
+    maksPerTick: z.number().int().min(1).max(1000).default(60),
+    batch: z.number().int().min(1).max(200).default(20),
+    /** Satu token tidak dinilai ulang sebelum jeda ini lewat — antibanjir baris, bukan penyaring hasil. */
+    jedaJam: z.number().min(0.5).default(6),
+    chains: z.array(z.string()).default(["solana", "robinhood", "bsc", "base"]),
+    entryAktif: z.boolean().default(false),
+  }).default({ aktif: true, intervalMenit: 15, maksPerTick: 60, batch: 20, jedaJam: 6, chains: ["solana", "robinhood", "bsc", "base"], entryAktif: false }),
+  // PANTAU DB (18 Sep 2026, Astra): `journal_size_limit` membatasi file yang DITINGGALKAN sesudah reset, bukan
+  // hard cap WAL AKTIF ketika reader menahan checkpoint. Job ini mengukur ukuran WAL, hasil checkpoint PASSIVE,
+  // disk free dan kesegaran penulis — lalu memperingatkan ke Telegram SEBELUM disk penuh.
+  pantauDb: z.object({
+    aktif: z.boolean().default(true),
+    intervalDetik: z.number().int().min(15).default(60),
+    walPeringatanMb: z.number().int().min(64).default(1024),
+    penulisBasiMenit: z.number().min(1).default(5),
+    diskMinPersen: z.number().min(1).max(90).default(15),
+    /** Jeda minimum antar peringatan Telegram supaya satu insiden tidak menjadi 60 pesan per jam. */
+    peringatanJedaMenit: z.number().min(1).default(30),
+  }).default({ aktif: true, intervalDetik: 60, walPeringatanMb: 1024, penulisBasiMenit: 5, diskMinPersen: 15, peringatanJedaMenit: 30 }),
   // FITUR TRADE WALLET + SKOR DUMB/SMART (Riset Q, 17 Sep 2026, ide user "exit liquidity score").
   // Pengumpul MURNI dari tape yang sudah masuk (rh_tape/wb_tape) + token_snapshots + zona support struktural
   // (src2/keputusan/support.ts) → tabel `wallet_trade_fitur` & `wallet_skor`. Tanpa API baru, tidak membuka posisi,

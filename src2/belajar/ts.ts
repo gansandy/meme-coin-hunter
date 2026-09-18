@@ -40,6 +40,13 @@
 // DUA JAM DISIMPAN TERPISAH: clock sumber (blok/tape) dan `diterima` (saat SISTEM KITA membacanya). Baris tesis
 // `backfill = 1` tidak pernah menjadi sinyal. TANPA AVERAGING: support pecah / tesis rusak = BATAL, bukan tambah.
 //
+// BUKTI WALLET BUKAN MASUKAN KEPUTUSAN (dinyatakan eksplisit 18 Sep 2026 atas permintaan Astra). Tidak satu pun
+// lengan A/B/C/U membaca reputasi/retensi/identitas wallet: keputusannya dari tesis, zona support tersimpan,
+// konfirmasi sentuh, arus bin/SELL_DECAY, TTL, slot dan gerbang rekening $40. `snapshotBuktiSaatKeputusan()`
+// tetap dipanggil di `catatEntry()` sebagai STUDI OBSERVASI TERPISAH (kovariat prospektif, reconstruction = 0)
+// supaya `studiKohortTs()` tidak lagi bergantung pada rekonstruksi susulan. Kalau kelak wallet BENAR-BENAR ikut
+// menentukan entry, itu VERSI ATURAN BARU dan panggilannya harus pindah ke sebelum cabang keputusan.
+//
 // ┌──────────────────────────────────────────────────────────────────────────────────────────────────────┐
 // │ ANGGARAN BERHENTI — ditulis di muka, 25 September 2026:                                               │
 // │   • ≥ 30 token unik terisi DAN ≥ 20 episode label runner (untuk recall) DAN net lengan terbaik > 0     │
@@ -59,6 +66,8 @@ import { getDb, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
 import { getPosition, getTokenById, listOpenPositions, updatePositionSl, type PositionRow } from "../db/repos.js";
 import { bukaPosisiUji, cancelPendingForPosition, finishPosition, fillTpPaper } from "../dagang/posisi.js";
 import { executeSell } from "../dagang/eksekutor.js";
+// STUDI OBSERVASI TERPISAH (bukan masukan keputusan) — lihat catatan panjang di `catatEntry()`.
+import { snapshotBuktiSaatKeputusan } from "./tsBukti.js";
 import type { TradePlan } from "../dagang/strategi.js";
 import {
   deteksiResistance, deteksiSupport, resistanceTerdekat,
@@ -678,6 +687,31 @@ function catatEntry(db: Database.Database, k: BarisKandidat, lengan: Lengan, o: 
   ).run(k.id, lengan, o.virtual ? 1 : 0, o.now, o.diterima, o.sentuh, o.status, o.alasan, o.hargaAcuan, o.masukPada, o.masukHarga,
     o.posUtama, o.posKembar, o.w?.invalidasi_harga ?? null, o.w?.tp1_harga ?? null, o.w?.tp2_harga ?? null, k.horizon_habis,
     o.decay, o.cakupan, p.versiAturan);
+
+  // ── SNAPSHOT BUKTI WALLET SAAT KEPUTUSAN (18 Sep 2026, Astra STATUS-20260918-2 §"Dua sambungan") ─────────
+  //
+  // PERNYATAAN EKSPLISIT, JANGAN DIHAPUS: **ENTRY TS TIDAK MEMAKAI BUKTI WALLET.** Lengan A/B/C/U memutuskan
+  // dari tesis (`tesis_status`), zona support tersimpan, konfirmasi sentuh, SELL_DECAY/arus bin, TTL, slot dan
+  // gerbang rekening $40 — tidak satu pun cabang di `cobaMasuk()`/`evaluasiKandidat()` membaca reputasi,
+  // retensi, atau identitas wallet. Karena itu `buktiWalletAsOf()` di sini adalah STUDI OBSERVASI TERPISAH
+  // (kovariat), BUKAN masukan keputusan.
+  //
+  // Kenapa tetap dipanggil DI SINI dan bukan dibiarkan pada job susulan `simpanBuktiWallet()`: job susulan
+  // berjalan sampai 3 hari kemudian dan barisnya jujur berlabel `reconstruction = 1` — ia tidak membuktikan
+  // bukti itu TERSEDIA sebelum keputusan. Dengan memotretnya pada saat keputusan, `studiKohortTs()` punya
+  // lengan yang benar-benar prospektif (`reconstruction = 0`, `recorded_at ≈ event_at`). Kalau suatu hari
+  // wallet BENAR-BENAR masuk ke keputusan TS, panggilan ini sudah berada di tempat yang tepat — tetapi saat
+  // itu ia harus dipindahkan ke SEBELUM cabang keputusan dan dicatat sebagai versi aturan BARU.
+  //
+  // Gagal diam-diam bila migrasi 087 belum jalan; tidak boleh menggagalkan entry.
+  if (k.token_id !== null) {
+    try {
+      snapshotBuktiSaatKeputusan(
+        { kandidatId: k.id, tokenId: k.token_id, chain: k.chain, ca: k.ca, versiAturan: p.versiAturan, sourceAvailableAt: o.diterima },
+        o.now, db, o.now,
+      );
+    } catch { /* studi observasi: kegagalannya tidak pernah mengubah keputusan */ }
+  }
 }
 
 async function evaluasiKandidat(db: Database.Database, k: BarisKandidat, now: number, p: ParamTs, ring: RingkasTickTs): Promise<void> {

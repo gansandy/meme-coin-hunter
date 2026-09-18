@@ -1,5 +1,5 @@
 // ============================================================================================================
-// DAY PHASE — DEFINISI OBSERVABLE FINAL (PY-DAYPHASE-1, beku 18 Sep 2026 08:20 UTC).
+// DAY PHASE — DEFINISI OBSERVABLE FINAL (PY-DAYPHASE-2, beku 18 Sep 2026 10:20 UTC).
 //
 // Modul ini MURNI: tidak menyentuh DB, jaringan, kas, kartu, maupun posisi. Ia hanya menerjemahkan definisi
 // yang sudah dibekukan di `aturanVersi.ts` menjadi fungsi yang bisa diuji, supaya definisinya tidak bisa
@@ -18,6 +18,11 @@
 //      sebagai kovariat. Sumber tipis = UNKNOWN.
 //   5. HOLDER butuh DUA pembacaan endpoint valid (histori 72 j & kini) dengan metode SAMA dan provenance.
 //      `source_as_of` yang sama = SATU observasi. Jumlah holder tidak ada → JANGAN diganti jumlah buyer.
+//      PY-DAYPHASE-2 (18 Sep 2026 10:20 UTC) menambahkan KONTRAK KESEGARAN yang sebelumnya hanya tersirat —
+//      lihat `KONTRAK_HOLDER` di bawah. Probe Astra (`astra/usulan/probe-dayphase-holder-20260918.mjs`)
+//      membuktikan versi 1 menilai `stabil` pada tiga masukan yang jelas cacat: `source_as_of` KINI satu jam
+//      DI MASA DEPAN, endpoint "kini" berumur 100 jam, dan baris berlabel `histori72j` yang datanya ternyata
+//      hanya 1 jam lalu. Label `titik` dari pemanggil sejak kini TIDAK dipercaya sebagai bukti umur data.
 //
 // Status kandidat SELALU salah satu dari: `eligible` | `observasi` | `ditolak` | `missing`. `missing` BUKAN
 // penolakan dan BUKAN return nol — ia masuk penyebut COVERAGE, tidak masuk penyebut RETURN TERUKUR.
@@ -25,7 +30,7 @@
 // ============================================================================================================
 import { aturanAktif } from "./aturanVersi.js";
 
-export const VERSI_DAYPHASE = "PY-DAYPHASE-1";
+export const VERSI_DAYPHASE = "PY-DAYPHASE-2";
 
 /** Label `missing_required` yang dipakai lintas modul — jangan mengarang varian ejaannya di tempat lain. */
 export const MISSING_HISTORY = "MISSING_HISTORY";
@@ -33,13 +38,20 @@ export const ATH_TERPOTONG = "ATH_TERPOTONG";
 
 const N = (v: unknown, jatuh: number): number => (typeof v === "number" && Number.isFinite(v) ? v : jatuh);
 
-/** Ambang beku PY-DAYPHASE-1, dibaca dari `aturanVersi` supaya tidak ada salinan kedua yang bisa bergeser. */
-export function ambangDayPhase(): {
+export interface AmbangDayPhase {
   mcapMinUsd: number; liqMinUsd: number; dipMinPct: number; dipMaksPct: number; peakMinHari: number;
   sidewaysJam: number; sidewaysBarMenit: number; sidewaysRangeMaks: number; sidewaysCoverageMin: number;
   sidewaysGapMaksJam: number; recentMinJam: number; priorMinJam: number;
-  holderHistoriJam: number; timeStopHari: number; modalUsd: number; maksSlot: number;
-} {
+  holderHistoriJam: number;
+  /** Toleransi EKSPLISIT PY-DAYPHASE-2: umur maksimum endpoint "kini" (jam) pada ts keputusan. */
+  holderKiniSegarJam: number;
+  /** Toleransi EKSPLISIT PY-DAYPHASE-2: jendela ± (jam) di sekitar `decision − holderHistoriJam`. */
+  holderHistoriTolJam: number;
+  timeStopHari: number; modalUsd: number; maksSlot: number;
+}
+
+/** Ambang beku PY-DAYPHASE-2, dibaca dari `aturanVersi` supaya tidak ada salinan kedua yang bisa bergeser. */
+export function ambangDayPhase(): AmbangDayPhase {
   const a = aturanAktif("PY_DAYPHASE");
   const v = (a?.versi === VERSI_DAYPHASE ? a.nilai : {}) as Record<string, unknown>;
   return {
@@ -49,6 +61,7 @@ export function ambangDayPhase(): {
     sidewaysRangeMaks: N(v.sidewaysRangeMaks, 0.25), sidewaysCoverageMin: N(v.sidewaysCoverageMin, 0.9),
     sidewaysGapMaksJam: N(v.sidewaysGapMaksJam, 2), recentMinJam: N(v.recentMinJam, 24),
     priorMinJam: N(v.priorMinJam, 48), holderHistoriJam: N(v.holderHistoriJam, 72),
+    holderKiniSegarJam: N(v.holderKiniSegarJam, 6), holderHistoriTolJam: N(v.holderHistoriTolJam, 12),
     timeStopHari: N(v.timeStopHari, 7), modalUsd: N(v.modalUsd, 38), maksSlot: N(v.maksSlot, 1),
   };
 }
@@ -221,31 +234,111 @@ export type StatusHolder = "stabil" | "turun" | "missing_history" | "supply_beru
 export interface HasilHolder {
   status: StatusHolder; deltaPct: number | null; alasan: string;
   kini: BacaanHolder | null; histori: BacaanHolder | null;
+  /** Klausa kontrak yang DILANGGAR (kosong = kontrak lolos). Dilaporkan apa adanya, bukan diringkas jadi bool. */
+  pelanggaran: string[];
+  /** Umur data (jam) pada ts keputusan — dihitung dari `source_as_of`, BUKAN dari label `titik`. */
+  umurKiniJam: number | null;
+  umurHistoriJam: number | null;
 }
 
 /**
- * Bandingkan holder sekarang vs 72 jam lalu. Menolak membandingkan bila: salah satu endpoint hilang, metodenya
- * berbeda, `source_as_of` tidak ada atau SAMA (itu satu observasi, bukan dua), umpannya tidak terbukti sehat,
- * atau supply berubah (rebase/migrasi) — semuanya `missing_history`/`supply_berubah`, bukan "stabil".
+ * KONTRAK KESEGARAN HOLDER — dibekukan bersama PY-DAYPHASE-2 (18 Sep 2026 10:20 UTC). Ditulis sebagai teks
+ * supaya bisa dikutip apa adanya di laporan; toleransinya EKSPLISIT, bukan tersirat di kode.
+ */
+export const KONTRAK_HOLDER = [
+  "H1 URUTAN WAKTU: source_as_of ≤ fetched_at ≤ ts_keputusan. Satu pun yang terbalik = data dari masa depan.",
+  "H2 ENDPOINT KINI SEGAR: ts_keputusan − source_as_of ∈ [0, holderKiniSegarJam] (baku 6 jam).",
+  "H3 ENDPOINT HISTORI TEPAT: |source_as_of − (ts_keputusan − holderHistoriJam)| ≤ holderHistoriTolJam (baku ±12 jam).",
+  "H4 NILAI SAH: n_holder finite dan ≥ 0 pada KEDUA titik (null = endpoint tidak memberi, bukan nol).",
+  "H5 SEBANDING: metode hitung SAMA; source_as_of BERBEDA (identik = satu observasi); umpan terbukti sehat.",
+  "H6 LABEL BUKAN BUKTI: peran 'kini'/'histori72j' ditentukan dari source_as_of, bukan dari label pemanggil.",
+].join(" · ");
+
+/** Satu baris pembacaan + hasil pemeriksaan H1/H4 atasnya. Dipakai internal `nilaiHolder`. */
+interface BacaanDiperiksa { b: BacaanHolder; umurJam: number; tolak: string | null }
+
+/**
+ * Bandingkan holder sekarang vs `holderHistoriJam` lalu. Menolak membandingkan bila KONTRAK_HOLDER dilanggar:
+ * urutan waktu terbalik (sumber dari masa depan), endpoint "kini" basi, endpoint histori tidak benar-benar
+ * berada di sekitar `decision − 72 j`, nilai tidak finite/negatif, metode berbeda, `source_as_of` hilang atau
+ * SAMA (itu satu observasi), umpan tidak terbukti sehat, atau supply berubah (rebase/migrasi).
+ *
+ * Label `titik` dari pemanggil TIDAK dipercaya: peran tiap baris dihitung ulang dari `source_as_of`-nya. Baris
+ * berlabel `histori72j` yang datanya ternyata 1 jam lalu tidak akan pernah mengisi slot histori — cacat inilah
+ * yang dibuktikan probe Astra pada versi 1.
  */
 export function nilaiHolder(bacaan: BacaanHolder[], tsKeputusan: number, a = ambangDayPhase()): HasilHolder {
-  const sah = bacaan.filter((b) => b.fetchedAt <= tsKeputusan && b.nHolder !== null);
-  const kini = sah.filter((b) => b.titik === "kini").sort((x, y) => y.fetchedAt - x.fetchedAt)[0] ?? null;
-  const histori = sah.filter((b) => b.titik === "histori72j").sort((x, y) => y.fetchedAt - x.fetchedAt)[0] ?? null;
+  const JAM_MS = 3600e3;
+  const histTarget = tsKeputusan - N(a.holderHistoriJam, 72) * JAM_MS;
+  const tolKiniMs = Math.max(0, N(a.holderKiniSegarJam, 6)) * JAM_MS;
+  const tolHistMs = Math.max(0, N(a.holderHistoriTolJam, 12)) * JAM_MS;
+  const pelanggaran: string[] = [];
+  const jam = (ms: number): string => (ms / JAM_MS).toFixed(1);
+
+  // ── H1/H4/H5(sebagian): saring baris yang tidak sah SEBELUM peran ditentukan ──────────────────────────────
+  const diperiksa: BacaanDiperiksa[] = bacaan.map((b) => {
+    const label = `${b.titik}/${b.sumber}`;
+    if (b.nHolder === null) return { b, umurJam: NaN, tolak: `H4 ${label}: endpoint tidak memberi jumlah holder (null ≠ nol, JANGAN diganti jumlah buyer)` };
+    if (!Number.isFinite(b.nHolder) || b.nHolder < 0) return { b, umurJam: NaN, tolak: `H4 ${label}: n_holder ${b.nHolder} tidak finite/negatif` };
+    if (!Number.isFinite(b.fetchedAt)) return { b, umurJam: NaN, tolak: `H1 ${label}: fetched_at tidak finite` };
+    if (b.sourceAsOf === null || !Number.isFinite(b.sourceAsOf)) return { b, umurJam: NaN, tolak: `H1 ${label}: source_as_of tidak dinyatakan sumber → umur data tidak diketahui` };
+    if (b.sourceAsOf > b.fetchedAt) return { b, umurJam: NaN, tolak: `H1 ${label}: source_as_of ${jam(b.sourceAsOf - b.fetchedAt)} j SESUDAH fetched_at → sumber mengaku data dari masa depan` };
+    if (b.fetchedAt > tsKeputusan) return { b, umurJam: NaN, tolak: `H1 ${label}: fetched_at ${jam(b.fetchedAt - tsKeputusan)} j SESUDAH ts keputusan → look-ahead` };
+    if (b.sourceAsOf > tsKeputusan) return { b, umurJam: NaN, tolak: `H1 ${label}: source_as_of ${jam(b.sourceAsOf - tsKeputusan)} j SESUDAH ts keputusan → look-ahead` };
+    if (!b.feedSehat) return { b, umurJam: NaN, tolak: `H5 ${label}: kesehatan umpan tidak terbukti sepanjang periode (nilai sama berulang bukan bukti sehat maupun beku)` };
+    return { b, umurJam: (tsKeputusan - b.sourceAsOf) / JAM_MS, tolak: null };
+  });
+  for (const d of diperiksa) if (d.tolak) pelanggaran.push(d.tolak);
+  const sah = diperiksa.filter((d) => d.tolak === null);
+
+  // ── H2/H3/H6: peran ditentukan dari source_as_of, bukan dari label pemanggil ─────────────────────────────
+  // Jendela KINI [decision − tolKini, decision] dan jendela HISTORI [target − tolHist, target + tolHist] tidak
+  // pernah beririsan selama holderHistoriJam > holderKiniSegarJam + holderHistoriTolJam (72 > 6 + 12).
+  const dalamKini = sah.filter((d) => tsKeputusan - d.b.sourceAsOf! <= tolKiniMs);
+  const dalamHistori = sah.filter((d) => Math.abs(d.b.sourceAsOf! - histTarget) <= tolHistMs);
+  // Yang paling segar untuk "kini"; yang paling DEKAT target untuk "histori" (bukan yang paling baru diambil).
+  const dKini = [...dalamKini].sort((x, y) => y.b.sourceAsOf! - x.b.sourceAsOf!)[0] ?? null;
+  const dHistori = [...dalamHistori].sort((x, y) => Math.abs(x.b.sourceAsOf! - histTarget) - Math.abs(y.b.sourceAsOf! - histTarget))[0] ?? null;
+  const kini = dKini?.b ?? null;
+  const histori = dHistori?.b ?? null;
+  const umurKiniJam = dKini ? dKini.umurJam : null;
+  const umurHistoriJam = dHistori ? dHistori.umurJam : null;
+
   const out = (status: StatusHolder, alasan: string, deltaPct: number | null = null): HasilHolder =>
-    ({ status, deltaPct, alasan, kini, histori });
-  if (!kini || !histori) return out("missing_history", `${MISSING_HISTORY}: butuh DUA endpoint valid (kini & histori ${a.holderHistoriJam} j); ada ${[kini && "kini", histori && "histori"].filter(Boolean).join("+") || "tidak satu pun"}`);
-  if (kini.metode !== histori.metode) return out("missing_history", `${MISSING_HISTORY}: metode hitung berbeda ("${histori.metode}" vs "${kini.metode}") → angkanya tidak sebanding`);
-  if (kini.sourceAsOf === null || histori.sourceAsOf === null) return out("missing_history", `${MISSING_HISTORY}: source_as_of tidak dinyatakan sumber → umur data tidak diketahui`);
-  if (kini.sourceAsOf === histori.sourceAsOf) return out("missing_history", `${MISSING_HISTORY}: source_as_of identik → SATU observasi diulang, bukan dua titik waktu`);
-  if (!kini.feedSehat || !histori.feedSehat) return out("missing_history", `${MISSING_HISTORY}: kesehatan umpan tidak terbukti sepanjang periode (nilai sama berulang bukan bukti sehat maupun beku)`);
+    ({ status, deltaPct, alasan, kini, histori, pelanggaran, umurKiniJam, umurHistoriJam });
+
+  if (!dKini) {
+    // Sebutkan baris TERSEGAR yang ada supaya alasannya bisa ditindaklanjuti, bukan sekadar "tidak ada".
+    const terdekat = [...sah].sort((x, y) => x.umurJam - y.umurJam)[0] ?? null;
+    pelanggaran.push(terdekat
+      ? `H2: endpoint kini berumur ${terdekat.umurJam.toFixed(1)} j > toleransi ${a.holderKiniSegarJam} j (label "${terdekat.b.titik}" tidak mengubah umur data)`
+      : `H2: tidak ada satu pun pembacaan sah untuk endpoint kini`);
+  }
+  if (!dHistori) {
+    const terdekat = [...sah].sort((x, y) => Math.abs(x.b.sourceAsOf! - histTarget) - Math.abs(y.b.sourceAsOf! - histTarget))[0] ?? null;
+    pelanggaran.push(terdekat
+      ? `H3: tidak ada pembacaan di sekitar decision − ${a.holderHistoriJam} j (±${a.holderHistoriTolJam} j); terdekat berumur ${terdekat.umurJam.toFixed(1)} j, berlabel "${terdekat.b.titik}"`
+      : `H3: tidak ada satu pun pembacaan sah untuk endpoint histori ${a.holderHistoriJam} j`);
+  }
+  if (!kini || !histori) {
+    return out("missing_history", `${MISSING_HISTORY}: butuh DUA endpoint valid (kini ≤ ${a.holderKiniSegarJam} j & histori ${a.holderHistoriJam} j ±${a.holderHistoriTolJam} j) — ${pelanggaran.join(" · ")}`);
+  }
+  if (kini.metode !== histori.metode) {
+    pelanggaran.push(`H5: metode hitung berbeda ("${histori.metode}" vs "${kini.metode}")`);
+    return out("missing_history", `${MISSING_HISTORY}: metode hitung berbeda ("${histori.metode}" vs "${kini.metode}") → angkanya tidak sebanding`);
+  }
+  if (kini.sourceAsOf === histori.sourceAsOf) {
+    pelanggaran.push("H5: source_as_of identik");
+    return out("missing_history", `${MISSING_HISTORY}: source_as_of identik → SATU observasi diulang, bukan dua titik waktu`);
+  }
   const supplyBeda = kini.supplyTotal != null && histori.supplyTotal != null && histori.supplyTotal > 0
     && Math.abs(kini.supplyTotal / histori.supplyTotal - 1) > 0.01;
   const delta = histori.nHolder! > 0 ? (kini.nHolder! / histori.nHolder! - 1) * 100 : null;
   if (supplyBeda) return out("supply_berubah", `supply berubah > 1 % (rebase/migrasi) → perbandingan holder tidak sah`, delta);
+  const umur = `umur kini ${umurKiniJam!.toFixed(1)} j, histori ${umurHistoriJam!.toFixed(1)} j`;
   return delta !== null && delta >= 0
-    ? out("stabil", `holder ${histori.nHolder} → ${kini.nHolder} (${delta.toFixed(1)} %)`, delta)
-    : out("turun", `holder ${histori.nHolder} → ${kini.nHolder} (${delta === null ? "?" : delta.toFixed(1)} %)`, delta);
+    ? out("stabil", `holder ${histori.nHolder} → ${kini.nHolder} (${delta.toFixed(1)} %; ${umur})`, delta)
+    : out("turun", `holder ${histori.nHolder} → ${kini.nHolder} (${delta === null ? "?" : delta.toFixed(1)} %; ${umur})`, delta);
 }
 
 // ═══════════════════════════ 4. narasi: tesis, bukan frekuensi sebutan ═══════════════════════════
@@ -357,7 +450,7 @@ export function nilaiKandidatDayPhase(m: MasukanKandidat, a = ambangDayPhase()):
     alasan: status === "missing" ? missingKeras.join(" · ")
       : status === "ditolak" ? tolak.join(" · ")
         : status === "observasi" ? `memenuhi seluruh definisi TERUKUR, tetapi ${ATH_TERPOTONG} → observasi, bukan lengan utama drawdown`
-          : "memenuhi seluruh definisi PY-DAYPHASE-1 dari data ≤ ts keputusan",
+          : `memenuhi seluruh definisi ${VERSI_DAYPHASE} dari data ≤ ts keputusan`,
     puncak, sideways, holder, narasi, dipPct: dip,
   };
 }

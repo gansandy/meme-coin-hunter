@@ -191,6 +191,24 @@ sendiri** mencapai **≥ 2× harga acuan keputusan** dalam jendela 6 jam. Jendel
 Data awal hanya untuk definisi/baseline; sesudah itu **freeze** dan koleksi ke depan. Jam-jam pertama kolektor
 RH **bukan** riwayat tujuh hari.
 
+### 6b. Bukti wallet **bukan** masukan keputusan (18 Sep 2026)
+
+Ditulis eksplisit atas permintaan Astra (`astra/jawaban/STATUS-20260918-2.md`): **entry TS tidak memakai bukti
+wallet.** Tidak satu pun cabang di `cobaMasuk()`/`evaluasiKandidat()` (`src2/belajar/ts.ts`) membaca reputasi,
+retensi, atau identitas wallet — lengan A/B/C/U memutuskan dari tesis (`tesis_status`), zona support yang sudah
+**tersimpan sebelum diuji**, konfirmasi sentuh, arus bin/`SELL_DECAY`, TTL masuk, slot paper dan gerbang
+rekening $40.
+
+Karena itu `snapshotBuktiSaatKeputusan()` dipanggil di `catatEntry()` sebagai **studi observasi terpisah**,
+bukan sebagai masukan: ia memotret `buktiWalletAsOf()` pada **saat keputusan** sehingga barisnya benar-benar
+prospektif (`reconstruction = 0`, `recorded_at ≈ event_at`). Sebelumnya satu-satunya sumber baris itu adalah
+job susulan `simpanBuktiWallet()` yang berjalan sampai tiga hari kemudian dan jujur berlabel
+`reconstruction = 1` — baris seperti itu **tidak** membuktikan buktinya tersedia sebelum keputusan, jadi
+`studiKohortTs()` tidak boleh bersandar padanya.
+
+Konsekuensi yang harus dipatuhi: kalau kelak wallet **benar-benar** ikut menentukan entry, itu **versi aturan
+baru**, panggilannya pindah ke **sebelum** cabang keputusan, dan kohort lama tidak disambung ke kohort baru.
+
 ---
 
 ## 7. Anggaran berhenti — **25 September 2026**

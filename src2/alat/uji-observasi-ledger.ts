@@ -22,8 +22,9 @@ import {
   bandingkanDepthAsOf, depthAsOf, periodeDenganDepth, responsPeriode, type PeriodeDepth, type TitikDepth,
 } from "../keputusan/depthAsOf.js";
 import {
-  catatObservasi, emberObservasi, jalankanExitShadow, matangkanObservasi, putuskanFill, raporObservasi,
-  HORIZON_BEKU, UKURAN_SHADOW_USD,
+  catatObservasi, coverageTindakLanjut, daftarTokenTindakLanjut, emberObservasi, jalankanExitShadow,
+  matangkanObservasi, metrikAntrean, putuskanFill, raporObservasi,
+  CADENCE_TINDAK_LANJUT_MENIT, HORIZON_BEKU, UKURAN_SHADOW_USD,
 } from "../belajar/observasiLedger.js";
 import { retensiDominan, studiKohortTs, zonaPadan } from "../belajar/tsBukti.js";
 import { AMBANG_ENTRY_SW } from "../belajar/secondWave.js";
@@ -290,6 +291,101 @@ console.log("── 6. Bukti wallet AS-OF & studi pendamping TS ──");
   harap(s.takDiketahui.n === 1, "bukti wallet yang baru muncul SESUDAH keputusan tidak dipakai (as-of ditegakkan)");
   harap(s.dengan.fill + s.tanpa.fill + s.takDiketahui.fill === 3, "lengan analitik memakai kandidat & entry yang SAMA (bukan lengan aktif baru)");
   harap(s.versi.startsWith("TS-KOHORT-"), "studi pendamping punya versi sendiri (aturan eksekusi berubah = versi baru)");
+}
+
+// ══════════════════════════════════════════════════════════════════════════════════════════════════
+// 6. ANTREAN ADIL TINDAK LANJUT (Astra `astra/jawaban/STATUS-20260918-2.md` §"Yang terlewat").
+//
+// Cacat yang diuji: `ORDER BY horizon_habis LIMIT 60` memilih 60 token yang SAMA setiap tick, sehingga token
+// ke-61 dan seterusnya tidak pernah dipotret sekali pun sampai horizonnya habis. "P = 1" hanya berarti semua
+// MASUK ANTREAN — bukan semua DIOBSERVASI. Di sini 200 token pending dijalankan beberapa tick dan SETIAP
+// token wajib mendapat giliran dalam budget cadence.
+console.log("── 6. Antrean adil tindak lanjut (> 60 token, beberapa tick) ──");
+{
+  const dbA = new Database(":memory:");
+  jalankanMigrasi(dbA, "074_ts.sql");
+  jalankanMigrasi(dbA, "080_observasi_ledger.sql");
+  dbA.prepare("CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT)").run();
+  dbA.prepare("ALTER TABLE observasi_ledger ADD COLUMN sampling_p REAL").run();
+  dbA.prepare("ALTER TABLE observasi_ledger ADD COLUMN sampling_diikuti INTEGER NOT NULL DEFAULT 1").run();
+  // DDL antrean diambil dari BERKAS MIGRASI 089 yang sesungguhnya (statement lain di berkas itu menyentuh
+  // tabel yang tidak ada di DB uji ini) — jadi yang diuji benar-benar skema produksi, bukan salinan.
+  {
+    const sql = fs.readFileSync(path.join(dir, "092_guard_papan_antrean.sql"), "utf8");
+    const potong = sql.split(/;\s*(?:\r?\n|$)/).map((s) => s.trim())
+      .filter((s) => s.length > 0 && s.includes("tindak_lanjut_antre") && /^(CREATE|create)/m.test(s.split("\n").find((b) => b.trim() && !b.trim().startsWith("--")) ?? ""));
+    harap(potong.length === 3, "DDL antrean (1 tabel + 2 indeks) terbaca dari migrasi 092", `→ ${potong.length}`);
+    for (const s of potong) dbA.prepare(s).run();
+  }
+
+  const N_TOKEN = 200, BUDGET = 60, TICK = 60_000;
+  const isi = dbA.prepare(
+    `INSERT INTO observasi_ledger (kunci, pada, varian, chain, ca, token_id, versi_aturan, status, alasan,
+       ukuran_usd, exit_aturan, horizon_jam, horizon_habis, fee_pct, fee_tetap, no_fill_aturan, fill, maturity)
+     VALUES (?, ?, 'BG', 'solana', ?, ?, 'UJI-1', 'ditolak', 'uji antrean', 8, 'x', 6, ?, 0.01, 0.1, 'x', 'fill', 'pending')`,
+  );
+  for (let i = 1; i <= N_TOKEN; i++) isi.run(`k${i}`, T0, `CA${i}`, i, T0 + 6 * J);
+
+  // Tick berjalan tiap 60 dtk dengan budget 60 token — 200 token butuh 4 tick untuk satu putaran penuh.
+  const dilayani = new Map<number, number[]>();
+  const tickKe: number[][] = [];
+  for (let t = 0; t < 4; t++) {
+    const now = T0 + t * TICK;
+    const batch = daftarTokenTindakLanjut(dbA, now, BUDGET);
+    tickKe.push(batch);
+    for (const id of batch) dilayani.set(id, [...(dilayani.get(id) ?? []), now]);
+  }
+  harap(tickKe.slice(0, 3).every((b) => b.length === BUDGET), "tiap tick memakai budget penuh selama antrean masih panjang",
+    `→ ${tickKe.map((b) => b.length).join("/")}`);
+  harap(tickKe[3]!.length === N_TOKEN - 3 * BUDGET, "tick terakhir hanya melayani SISA antrean, tidak mengulang yang sudah dapat giliran",
+    `→ ${tickKe[3]!.length}`);
+  harap(dilayani.size === N_TOKEN, "SEMUA 200 token mendapat giliran dalam 4 tick (tidak ada yang terlantar)",
+    `→ ${dilayani.size}`);
+  harap([...dilayani.values()].every((v) => v.length === 1), "tidak ada token yang dilayani dua kali sebelum cadence-nya habis");
+  // Inti cacat lama: dengan `ORDER BY horizon_habis LIMIT 60` batch kedua akan SAMA PERSIS dengan batch pertama.
+  harap(tickKe[1]!.every((id) => !tickKe[0]!.includes(id)), "batch kedua TIDAK mengulang batch pertama (cursor adil, bukan LIMIT statis)");
+
+  // Sesudah cadence lewat, token pertama kembali jatuh tempo — antrean berputar, bukan berhenti.
+  const putaranDua = daftarTokenTindakLanjut(dbA, T0 + (CADENCE_TINDAK_LANJUT_MENIT + 1) * 60_000, BUDGET);
+  harap(putaranDua.length === BUDGET && putaranDua.every((id) => tickKe[0]!.includes(id)),
+    "sesudah cadence lewat, putaran berikutnya dimulai dari token yang paling lama tidak dilayani",
+    `→ ${putaranDua.length}`);
+
+  const m = metrikAntrean(dbA);
+  harap(m.dilayani === N_TOKEN + BUDGET, "served dicatat apa adanya", `→ ${m.dilayani}`);
+  harap(m.diminta >= m.dilayani, "requested ≥ served (yang tidak kebagian budget tetap tercatat sebagai permintaan)",
+    `→ ${m.diminta} vs ${m.dilayani}`);
+  harap(m.telat === 0, "tidak ada yang telat ketika kapasitas mencukupi", `→ ${m.telat}`);
+
+  // COVERAGE ≠ sampling_diikuti = 1. Semua baris di sini punya sampling_diikuti = 1, tetapi dengan budget yang
+  // terlalu kecil sebagian token habis horizonnya TANPA pernah dipotret — itulah yang harus terbaca.
+  const dbB = new Database(":memory:");
+  jalankanMigrasi(dbB, "074_ts.sql");
+  jalankanMigrasi(dbB, "080_observasi_ledger.sql");
+  dbB.prepare("CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT)").run();
+  dbB.prepare("ALTER TABLE observasi_ledger ADD COLUMN sampling_diikuti INTEGER NOT NULL DEFAULT 1").run();
+  for (const s of fs.readFileSync(path.join(dir, "092_guard_papan_antrean.sql"), "utf8")
+    .split(/;\s*(?:\r?\n|$)/).map((x) => x.trim())
+    .filter((x) => x.includes("tindak_lanjut_antre") && /^(CREATE|create)/m.test(x.split("\n").find((b) => b.trim() && !b.trim().startsWith("--")) ?? ""))) dbB.prepare(s).run();
+  const isiB = dbB.prepare(
+    `INSERT INTO observasi_ledger (kunci, pada, varian, chain, ca, token_id, versi_aturan, status, alasan,
+       ukuran_usd, exit_aturan, horizon_jam, horizon_habis, fee_pct, fee_tetap, no_fill_aturan, fill, maturity)
+     VALUES (?, ?, 'BG', 'solana', ?, ?, 'UJI-1', 'ditolak', 'uji coverage', 8, 'x', 1, ?, 0.01, 0.1, 'x', 'fill', 'pending')`,
+  );
+  for (let i = 1; i <= 50; i++) isiB.run(`b${i}`, T0, `CB${i}`, i, T0 + 30 * M);
+  daftarTokenTindakLanjut(dbB, T0, 5);                     // budget 5 dari 50 token
+  daftarTokenTindakLanjut(dbB, T0 + TICK, 5);
+  daftarTokenTindakLanjut(dbB, T0 + 31 * M, 5);            // horizon sudah lewat → sisanya dihitung GAGAL
+  const mB = metrikAntrean(dbB);
+  harap(mB.gagal === 40 && mB.selesai === 10,
+    "token yang horizonnya habis TANPA pernah dipotret dihitung `gagal`, bukan dianggap ter-cover",
+    `→ gagal ${mB.gagal}, selesai ${mB.selesai}`);
+  const cov = coverageTindakLanjut(mB);
+  harap(cov !== null && Math.abs(cov - 0.2) < 1e-9,
+    "coverage = pangsa token yang BENAR-BENAR dilayani (0,2), BUKAN sampling_diikuti = 1 (yang tetap 100 %)",
+    `→ ${cov}`);
+  harap((dbB.prepare("SELECT COUNT(*) n FROM observasi_ledger WHERE sampling_diikuti = 1").get() as { n: number }).n === 50,
+    "seluruh 50 baris tetap sampling_diikuti = 1 — itu sebabnya angka itu tidak boleh dilaporkan sebagai coverage");
 }
 
 console.log(`\n${gagal === 0 ? "✅ SEMUA LULUS" : "❌ ADA YANG GAGAL"} — ${ok} lulus, ${gagal} gagal`);

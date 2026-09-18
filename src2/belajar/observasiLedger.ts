@@ -114,20 +114,147 @@ export const FOLLOWUP_P = 1;
 export { ikutSampling };
 
 /**
+ * CADENCE TINDAK LANJUT — paling cepat berapa lama sekali SATU token boleh dilayani lagi. Ini yang membuat
+ * antrean berputar: token yang baru saja dipotret mundur ke belakang barisan, sehingga budget per tick dipakai
+ * untuk token yang BELUM dapat giliran, bukan untuk token yang sama berulang kali.
+ *
+ * Kapasitas = (60 dtk / tick) × `maks` per tick × (CADENCE menit) token. Pada maks 60 & cadence 15 menit itu
+ * 900 token per putaran; di atas itu antrean melar dan `n_telat` naik — ITU yang harus dibaca sebagai sinyal
+ * kapasitas, bukan `sampling_diikuti = 1`.
+ */
+export const CADENCE_TINDAK_LANJUT_MENIT = 15;
+/** Batas baris yang disinkronkan per tick — antrean harus BOUNDED, bukan "semua pending apa pun jumlahnya". */
+const SINKRON_MAKS = 5_000;
+export const KV_METRIK_ANTREAN = "tindak_lanjut_metrik";
+
+/**
+ * Pembukuan antrean, KUMULATIF sejak kolom ini ada. `coverage` SENGAJA tidak didefinisikan sebagai
+ * `sampling_diikuti = 1` (itu hanya "dipilih masuk antrean"), melainkan sebagai pangsa token yang benar-benar
+ * DILAYANI minimal sekali sebelum horizonnya habis.
+ */
+export interface MetrikAntrean {
+  /** token × tick yang JATUH TEMPO (due) — permintaan yang masuk. */
+  diminta: number;
+  /** token × tick yang benar-benar dikembalikan ke kolektor dalam budget. */
+  dilayani: number;
+  /** dilayani lebih dari SATU cadence sesudah jatuh tempo — antrean sedang melar. */
+  telat: number;
+  /** horizon habis padahal token itu TIDAK PERNAH sekali pun dilayani — inilah starvation yang nyata. */
+  gagal: number;
+  /** token yang horizonnya habis SESUDAH pernah dilayani ≥ 1 kali. */
+  selesai: number;
+  /** panjang antrean saat metrik ini dibaca. */
+  antre: number;
+  pembaruanTerakhir: number;
+}
+
+const metrikKosong = (): MetrikAntrean =>
+  ({ diminta: 0, dilayani: 0, telat: 0, gagal: 0, selesai: 0, antre: 0, pembaruanTerakhir: 0 });
+
+// kv DIBACA/DITULIS pada `db` yang diberikan, bukan lewat getDb() global: uji integrasi memakai DB memori dan
+// metriknya harus ikut ke situ, bukan bocor ke hunter.db produksi.
+const kvJsonDb = <T>(db: Database.Database, key: string, jatuh: T): T => aman(() => {
+  const r = db.prepare("SELECT value FROM kv WHERE key = ?").get(key) as { value: string } | undefined;
+  return r ? (JSON.parse(r.value) as T) : jatuh;
+}, jatuh);
+const kvJsonDbSet = (db: Database.Database, key: string, nilai: unknown): void => {
+  aman(() => db.prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .run(key, JSON.stringify(nilai)), undefined);
+};
+
+export function metrikAntrean(db: Database.Database = getDb()): MetrikAntrean {
+  const m = kvJsonDb(db, KV_METRIK_ANTREAN, metrikKosong());
+  m.antre = aman(() => (db.prepare("SELECT COUNT(*) n FROM tindak_lanjut_antre").get() as { n: number }).n, 0);
+  return m;
+}
+
+/** `coverage` yang benar: pangsa token yang PERNAH dilayani sebelum horizonnya habis. */
+export const coverageTindakLanjut = (m: MetrikAntrean): number | null =>
+  m.selesai + m.gagal > 0 ? m.selesai / (m.selesai + m.gagal) : null;
+
+/**
  * TOKEN YANG MASIH HARUS DIIKUTI — kandidat shadow ledger yang horizonnya BELUM lewat, TERMASUK yang berstatus
  * `ditolak`. Inilah perbaikan langsung atas survivorship retro bundle: kolektor berhenti memotret token yang
  * sudah ditolak, sehingga 1.686 dari 1.891 token 'ditolak karena bundle' tidak pernah punya harga acuan.
- * Dibatasi `maks` supaya beban umpan terkendali; urutan = horizon yang paling cepat habis lebih dulu.
+ *
+ * ANTREAN ADIL (18 Sep 2026, Astra `astra/jawaban/STATUS-20260918-2.md`). Versi lama:
+ *   `SELECT DISTINCT token_id … ORDER BY horizon_habis LIMIT 60`
+ * memilih 60 token yang SAMA setiap tick selama horizon mereka masih yang tercepat habis — token ke-61 dan
+ * seterusnya tidak pernah dipotret sekali pun sampai kedaluwarsa. "P = 1" hanya berarti semuanya masuk
+ * antrean, bukan semuanya diobservasi.
+ *
+ * Versi ini memakai `last_attempt`/`next_due` pada tabel `tindak_lanjut_antre` (migrasi 092):
+ *   • dedup per token terjadi di KUNCI PRIMER, bukan di `DISTINCT` yang lalu dipotong `LIMIT`;
+ *   • yang dilayani = yang JATUH TEMPO paling lama, lalu yang PALING LAMA tidak dilayani (cursor adil);
+ *   • sesudah dilayani token diantre ulang pada `now + cadence` — mundur ke belakang barisan;
+ *   • requested/served/late/failed dicatat supaya kapasitas TERUKUR, bukan diasumsikan.
+ * DB yang belum menjalankan migrasi 092 jatuh ke perilaku lama supaya bot tetap hidup.
  */
 export function daftarTokenTindakLanjut(db: Database.Database = getDb(), now = Date.now(), maks = 60): number[] {
   if (!adaTabel(db, "observasi_ledger")) return [];
+  const budget = Math.max(0, Math.floor(maks));
   const pakaiSampling = adaKolom(db, "observasi_ledger", "sampling_diikuti");
-  return aman(() => (db.prepare(
-    `SELECT DISTINCT token_id FROM observasi_ledger
+  const pending = `SELECT token_id, MAX(horizon_habis) hh FROM observasi_ledger
       WHERE token_id IS NOT NULL AND maturity = 'pending' AND horizon_habis > ?
         ${pakaiSampling ? "AND sampling_diikuti = 1" : ""}
-      ORDER BY horizon_habis LIMIT ?`,
-  ).all(now, Math.max(0, Math.floor(maks))) as Array<{ token_id: number }>).map((r) => r.token_id), []);
+      GROUP BY token_id ORDER BY hh LIMIT ${SINKRON_MAKS}`;
+  if (!adaTabel(db, "tindak_lanjut_antre")) {
+    // Jalur mundur: tetap bounded, tetap dedup — tetapi TANPA keadilan. Hanya untuk DB pra-089.
+    return aman(() => (db.prepare(pending).all(now) as Array<{ token_id: number }>).slice(0, budget).map((r) => r.token_id), []);
+  }
+  if (budget === 0) return [];
+  const cadenceMs = CADENCE_TINDAK_LANJUT_MENIT * 60e3;
+  const m = kvJsonDb(db, KV_METRIK_ANTREAN, metrikKosong());
+
+  return aman(() => {
+    const keluar: number[] = [];
+    db.transaction(() => {
+      // 1. SINKRON — kandidat pending yang belum ada di antrean masuk dengan `next_due = now` (langsung jatuh
+      //    tempo), yang sudah ada hanya diperpanjang horizonnya. `next_due` token lama TIDAK direset: kalau
+      //    direset tiap tick, token yang baru saja dilayani akan melompat ke depan lagi — starvation yang sama
+      //    dengan bentuk berbeda.
+      db.prepare(
+        // `WHERE true` WAJIB: tanpa itu SQLite membaca `ON CONFLICT` sebagai kondisi JOIN terhadap subquery dan
+        // melempar syntax error di `DO` — lihat sqlite.org/lang_upsert.html §"Parsing Ambiguity".
+        `INSERT INTO tindak_lanjut_antre (token_id, pertama_pada, horizon_habis, next_due)
+         SELECT token_id, ?, hh, ? FROM (${pending}) WHERE true
+         ON CONFLICT(token_id) DO UPDATE SET horizon_habis = MAX(excluded.horizon_habis, tindak_lanjut_antre.horizon_habis)`,
+      ).run(now, now, now);
+
+      // 2. BERSIH-BERSIH — horizon habis: yang tidak pernah dilayani dihitung `gagal` (starvation nyata),
+      //    yang pernah dilayani dihitung `selesai`. Barisnya dibuang dari antrean, angkanya TIDAK dibuang.
+      const kadaluarsa = db.prepare("SELECT n_dilayani FROM tindak_lanjut_antre WHERE horizon_habis <= ?").all(now) as Array<{ n_dilayani: number }>;
+      for (const k of kadaluarsa) { if (k.n_dilayani > 0) m.selesai++; else m.gagal++; }
+      db.prepare("DELETE FROM tindak_lanjut_antre WHERE horizon_habis <= ?").run(now);
+
+      // 3. PERMINTAAN — semua yang jatuh tempo dihitung `diminta`, termasuk yang tidak kebagian budget.
+      const nDue = (db.prepare("SELECT COUNT(*) n FROM tindak_lanjut_antre WHERE next_due <= ?").get(now) as { n: number }).n;
+      m.diminta += nDue;
+      db.prepare("UPDATE tindak_lanjut_antre SET n_diminta = n_diminta + 1 WHERE next_due <= ?").run(now);
+
+      // 4. CURSOR ADIL — jatuh tempo paling lama dulu; seri diputus oleh yang paling lama tidak dilayani
+      //    (last_attempt NULL = belum pernah, jadi ia menang lebih dulu).
+      const dipilih = db.prepare(
+        `SELECT token_id, next_due FROM tindak_lanjut_antre WHERE next_due <= ?
+          ORDER BY next_due ASC, COALESCE(last_attempt, 0) ASC, token_id ASC LIMIT ?`,
+      ).all(now, budget) as Array<{ token_id: number; next_due: number }>;
+
+      // 5. ANTRE ULANG sesudah percobaan — ini yang membuat token berikutnya kebagian tick berikutnya.
+      const tandai = db.prepare(
+        "UPDATE tindak_lanjut_antre SET last_attempt = ?, next_due = ?, n_dilayani = n_dilayani + 1, n_telat = n_telat + ? WHERE token_id = ?",
+      );
+      for (const d of dipilih) {
+        const telat = now - d.next_due > cadenceMs ? 1 : 0;
+        m.dilayani++; m.telat += telat;
+        tandai.run(now, now + cadenceMs, telat, d.token_id);
+        keluar.push(d.token_id);
+      }
+      m.antre = (db.prepare("SELECT COUNT(*) n FROM tindak_lanjut_antre").get() as { n: number }).n;
+      m.pembaruanTerakhir = now;
+    })();
+    kvJsonDbSet(db, KV_METRIK_ANTREAN, m);
+    return keluar;
+  }, []);
 }
 
 const normCa = (chain: string, a: string): string => (a.startsWith("0x") ? a.toLowerCase() : chain === "solana" ? a : a.toLowerCase());

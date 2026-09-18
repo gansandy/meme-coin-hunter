@@ -24,7 +24,9 @@ export type NamaAturan =
   // RANCANGAN Ponyin (18 Sep 2026) — terdaftar sebagai pra-registrasi, `aktif: false`, TIDAK dipakai keputusan.
   | "PY_DAYPHASE" | "PY_WALLET_ROI" | "PY_FEEHIDUP" | "PY_SCALP4" | "PY_DEXPAID"
   // RANCANGAN sumber luar MEMEBADI (18 Sep 2026) — pra-registrasi, `aktif: false`, sumber masih `catat-saja`.
-  | "BD_SUMBER";
+  | "BD_SUMBER"
+  // ALUR MEMEBADI dikodekan apa adanya sebagai varian paper BD (18 Sep 2026) — docs/riset/RANCANGAN-BD.md.
+  | "BD_DIP2TAHAP";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -222,8 +224,14 @@ export const ATURAN_BEKU: AturanBeku[] = [
   {
     // BEKU 18 Sep 2026 08:20 UTC = 15:20 WIB — waktu keputusan definisi final ini BENAR-BENAR diambil, bukan
     // 03:00 WIB milik draft (rincian di bawah belum ada pada jam itu). Hash nilai tercatat di `aturan_versi`.
-    nama: "PY_DAYPHASE", versi: "PY-DAYPHASE-1", dibekukanPada: BEKU(2026, 9, 18, 8, 20), aktif: true,
+    nama: "PY_DAYPHASE", versi: "PY-DAYPHASE-1", dibekukanPada: BEKU(2026, 9, 18, 8, 20), aktif: false,
     rationale:
+      "DIPENSIUNKAN 18 Sep 2026 10:20 UTC, DIGANTI PY-DAYPHASE-2. Tetap terdaftar apa adanya sebagai jejak " +
+      "audit. Sebab penggantian (probe Astra `astra/usulan/probe-dayphase-holder-20260918.mjs`): aturan holder " +
+      "versi ini hanya menyaring `fetched_at ≤ keputusan` dan `source_as_of` berbeda, sehingga TIGA masukan " +
+      "yang jelas cacat tetap dinilai `stabil` — `source_as_of` endpoint KINI satu jam DI MASA DEPAN, endpoint " +
+      "KINI berumur 100 jam, dan baris berlabel `histori72j` yang datanya ternyata hanya 1 jam lalu. Definisi " +
+      "kesegaran berubah = versi baru; ambang lain TIDAK disentuh. Isi asli versi ini:\n" +
       "DEFINISI FINAL Day Phase (ponyin.id '✦ Day Phase Trade'), disepakati dengan Astra pada balasan lanjutan " +
       "`astra/jawaban/STATUS-20260918.md`. AKTIF HANYA UNTUK DISCOVERY + COVERAGE AUDIT PROSPEKTIF: tidak ada " +
       "gerbang, tidak ada kartu, tidak ada kas, tidak ada entry. Enam keputusan definisi, semuanya diambil " +
@@ -265,6 +273,43 @@ export const ATURAN_BEKU: AturanBeku[] = [
       sidewaysJam: 72, sidewaysBarMenit: 60, sidewaysRangeMaks: 0.25,
       sidewaysCoverageMin: 0.9, sidewaysGapMaksJam: 2, recentMinJam: 24, priorMinJam: 48,
       holderEndpointMin: 2, holderHistoriJam: 72, narasiJendelaJam: 72, narasiButuhTesis: true,
+      tp1Pct: 50, tp1Porsi: 1, slPct: 35, timeStopHari: 7, maturitySejak: "fill",
+      modalUsd: 38, maksSlot: 1, samplingHashProspektif: true, entryAktif: false,
+    },
+  },
+  {
+    // BEKU 18 Sep 2026 10:20 UTC = 17:20 WIB — waktu NYATA kontrak kesegaran holder ditulis, bukan waktu
+    // pembekuan versi 1. Satu-satunya perbedaan terhadap PY-DAYPHASE-1 adalah §6 (holder) yang diperketat.
+    nama: "PY_DAYPHASE", versi: "PY-DAYPHASE-2", dibekukanPada: BEKU(2026, 9, 18, 10, 20), aktif: true,
+    rationale:
+      "PY-DAYPHASE-1 + KONTRAK KESEGARAN HOLDER YANG EKSPLISIT. Semua keputusan definisi (1)–(5) versi 1 " +
+      "berlaku APA ADANYA dan tidak satu pun ambangnya digeser: tanpa future-data filter, observed_peak as-of, " +
+      "kapitalisasi dinyatakan, sideways 72 j bar 1 j tertutup UTC (range penuh ≤ 0,25 + recent_min ≥ " +
+      "prior_min, coverage ≥ 90 %, gap ≤ 2 j), narasi butuh baris `tesis_ledger`. Yang BERUBAH hanya §6:\n" +
+      "(6') HOLDER — kontrak dengan TOLERANSI TERTULIS, bukan tersirat. H1 urutan waktu " +
+      "`source_as_of ≤ fetched_at ≤ ts_keputusan` (satu pun terbalik = data masa depan, ditolak). H2 endpoint " +
+      "KINI segar: `ts_keputusan − source_as_of ≤ holderKiniSegarJam` = 6 jam. H3 endpoint HISTORI benar-benar " +
+      "berada di sekitar `ts_keputusan − 72 j`, toleransi ±`holderHistoriTolJam` = 12 jam. H4 `n_holder` " +
+      "finite dan ≥ 0 (null = endpoint tidak memberi, BUKAN nol, dan tidak pernah diganti jumlah buyer). " +
+      "H5 metode hitung SAMA, `source_as_of` BERBEDA, umpan terbukti sehat. H6 LABEL `titik` DARI PEMANGGIL " +
+      "TIDAK DIPERCAYA sebagai bukti umur: peran 'kini'/'histori72j' dihitung ulang dari `source_as_of`. " +
+      "Pelanggaran mana pun → `missing_history` dengan klausa yang dilanggar ditulis apa adanya, BUKAN " +
+      "`stabil`.\n" +
+      "Angka 6 jam dan ±12 jam dikarang dari cadence kolektor kita (endpoint holder dipanggil per tick, jadi " +
+      "6 jam sudah sangat longgar) DAN dari kenyataan bahwa endpoint histori pihak ketiga hanya menjanjikan " +
+      "resolusi harian — BUKAN dioptimalkan pada outcome mana pun; belum ada satu pun kandidat yang dinilai " +
+      "saat angka ini dibekukan. Entry tetap MATI: versi ini hanya untuk discovery + coverage audit.",
+    universe:
+      "solana/robinhood/bsc/base · HANYA data ≤ ts keputusan · mcap/FDV ≥ $1 jt (dasar dinyatakan) · likuiditas " +
+      "≥ $50k · observed_peak as-of ≥ 3 hari lalu dari riwayat yang kita punya · holder wajib DUA pembacaan " +
+      "endpoint yang lolos kontrak kesegaran H1–H6 · TANPA syarat apa pun tentang data SESUDAH sinyal",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT],
+    nilai: {
+      mcapMinUsd: 1_000_000, liqMinUsd: 50_000, dipMinPct: 50, dipMaksPct: 70, peakMinHari: 3,
+      sidewaysJam: 72, sidewaysBarMenit: 60, sidewaysRangeMaks: 0.25,
+      sidewaysCoverageMin: 0.9, sidewaysGapMaksJam: 2, recentMinJam: 24, priorMinJam: 48,
+      holderEndpointMin: 2, holderHistoriJam: 72, holderKiniSegarJam: 6, holderHistoriTolJam: 12,
+      narasiJendelaJam: 72, narasiButuhTesis: true,
       tp1Pct: 50, tp1Porsi: 1, slPct: 35, timeStopHari: 7, maturitySejak: "fill",
       modalUsd: 38, maksSlot: 1, samplingHashProspektif: true, entryAktif: false,
     },
@@ -390,6 +435,47 @@ export const ATURAN_BEKU: AturanBeku[] = [
     universe: "semua pesan MEMEBADI yang terbaca sesi pemilik, seluruh topik, tanpa penyaringan mcap/chain",
     kasusDesainDilihat: ["kartu pamer $XP 28.8x Called at $61.75K (satu-satunya contoh yang pernah kami lihat)"],
     nilai: { minCallTerukur: 20, minHit2xPct: 35, maksRugPct: 25, minLayakEksekusiPct: 60, minRasioBaseline: 1.2, maksJedaDetik: 120, stopHit2xPct: 25, stopN: 40, stopRugPct: 40 },
+  },
+  {
+    nama: "BD_DIP2TAHAP", versi: "BD-2", dibekukanPada: BEKU(2026, 9, 18, 16, 30), aktif: true,   // = 18 Sep 23:30 WIB
+    rationale:
+      "ALUR MEMEBADI DIKODEKAN APA ADANYA (perintah pemilik: 'pelajari cara kerja bot mereka, lalu pakai'). Ini BUKAN " +
+      "varian hasil optimasi kami: semesta, 8 gerbang fast, pemicu entry dan exit memakai ANGKA MEREKA yang tersurat di " +
+      "riwayat grup (docs/riset/memebadi-cara-kerja.md §2 provenance, §3 alur, §5 pelajaran entri, §6 tiga pola). " +
+      "Gerbang fast: likuiditas hard $10k (kartu 15 Sep; versi 6 Sep $6k diuji sebagai lengan sensitivitas) / soft $20k; " +
+      "liq/MC >= 3 %; marketcap_range $40k-$500k; top10 WARN > 30 % (warn TIDAK PERNAH menolak); churn_bot > 5 swap/holder/jam " +
+      "ATAU vol24/MC > 10x; renounced; extensions; rugcheck. Satu tanda silang = REJECT. Gerbang WAJIB yang tidak terukur = " +
+      "UNKNOWN -> status `observasi`, TIDAK PERNAH lolos; gerbang WARN yang tidak terukur tidak memblokir. Entry = Pola 1 + " +
+      "Pola 2 berurutan: dip 50-80 % dari ATH TERAMATI AS-OF (> 80 % batal) + volume 1 jam masih hidup, lalu support DUA TAHAP " +
+      "(sentuh zona -> JANGAN beli -> valid bila memantul +3 % dengan konfirmasi volume 5 mnt dua bar, batal bila jebol -3 %), " +
+      "TTL masuk 120 dtk dengan tiruan limit order 'isi hanya bila harga <= pemicu + 1 %'. Exit mereka: TP 2x jual 75 %, moonbag " +
+      "25 % trailing 40 %, CL -50 % dua bacaan harga terburuk, churn exit vol24/MC > 20x, likuiditas ditarik, horizon 7 hari. " +
+      "ANGKA KAMI (dokumen tidak menyebut, tidak boleh disetel ulang sesudah hasil -> BD-3): volume 1 jam 'hidup' = >= 25 % " +
+      "puncak vol 1 j sejak lahir; konfirmasi 5 mnt = 2 bar >= median 5 mnt 60 menit sebelum sentuhan; trailing moonbag 40 %; " +
+      "likuiditas ditarik = < 50 % puncak sejak masuk; sentuhan kadaluarsa 6 jam; rugcheck = skorRug keras ATAU skor >= 60. " +
+      "BIAYA: klaim 1-2 % di dokumen studi DITOLAK — kurva-quote.md mengukur 5,12-9,78 % roundtrip quote pada likuiditas " +
+      "$17-37k (pita semesta BD), jadi model biaya BD memakai pita likuiditas terukur + $0,207 biaya tetap per tx. " +
+      "PENGAKUAN BIAS: 12 token kronologi dokumen studi (XP, GB, RYLO, HUHCAT, S, FATPARROT, CMDT, WIFBIKE, SPORTS, MOBI, " +
+      "NUT, LCAT, ZEREBLAST, BIKETYSON) SUDAH dilihat saat ambang ini dikarang — backtest 15 hari adalah EKSPLORASI DESAIN, " +
+      "dan evaluasi hanya sah dari baris observasi_ledger varian BD yang dicatat SESUDAH waktu pembekuan ini. " +
+      "Pra-registrasi penuh: docs/riset/RANCANGAN-BD.md.",
+    universe:
+      "Solana; pasangan baru / token umur <= 72 j; MC $40k-$500k; sumber kandidat baru|trending|xsebut(>=3 akun X unik)|kol|badi(backfill=0)",
+    kasusDesainDilihat: [
+      ...KASUS_DESAIN_DILIHAT,
+      "XP", "GB", "RYLO", "HUHCAT", "S", "FATPARROT", "CMDT", "WIFBIKE", "SPORTS", "MOBI", "NUT", "LCAT", "ZEREBLAST", "BIKETYSON",
+    ],
+    nilai: {
+      umurMaksJam: 72, mcapMinUsd: 40_000, mcapMaksUsd: 500_000,
+      liqHardUsd: 10_000, liqSoftUsd: 20_000, liqMcMinPct: 3, top10WarnPct: 30,
+      churnSwapPerHolderJam: 5, churnVolMcKali: 10, churnExitVolMcKali: 20, rugSkorMaks: 60,
+      xSebutMinAkun: 3, dipMinPct: 50, dipMaksPct: 80, vol1jHidupPct: 25,
+      pantulPct: 3, jebolPct: 3, konfirmasiBar: 2, konfirmasiBarMenit: 5, konfirmasiBaselineMenit: 60,
+      sentuhKadaluarsaJam: 6, ttlDetik: 120, isiMaksDiAtasPemicuPct: 1,
+      tpKali: 2, tpPorsi: 0.75, moonbagTrailPct: 40, clPct: 50, clBacaan: 2,
+      liqDitarikPct: 50, horizonHari: 7, supportMinSkor: 40, supportTolPct: 2,
+      modalUsd: 38, modalBandingUsd: 8,
+    },
   },
 ];
 

@@ -1,0 +1,42 @@
+{
+  "syntheticOnly": true,
+  "sourceSha256": "7cabdd4dad5cbfc3601e94e9dc2c4c27c670a09961d6e132a5865b566d16cf3a",
+  "cases": {
+    "valid": {
+      "status": "stabil",
+      "alasan": "holder 100 → 101 (1.0 %; umur kini 0.0 j, histori 72.0 j)",
+      "pelanggaran": [],
+      "umurKiniJam": 0,
+      "umurHistoriJam": 72
+    },
+    "futureSource": {
+      "status": "missing_history",
+      "alasan": "MISSING_HISTORY: butuh DUA endpoint valid (kini ≤ 6 j & histori 72 j ±12 j) — H1 kini/synthetic: source_as_of 1.0 j SESUDAH fetched_at → sumber mengaku data dari masa depan · H2: endpoint kini berumur 72.0 j > toleransi 6 j (label \"histori72j\" tidak mengubah umur data)",
+      "pelanggaran": [
+        "H1 kini/synthetic: source_as_of 1.0 j SESUDAH fetched_at → sumber mengaku data dari masa depan",
+        "H2: endpoint kini berumur 72.0 j > toleransi 6 j (label \"histori72j\" tidak mengubah umur data)"
+      ],
+      "umurKiniJam": null,
+      "umurHistoriJam": 72
+    },
+    "staleSource": {
+      "status": "missing_history",
+      "alasan": "MISSING_HISTORY: butuh DUA endpoint valid (kini ≤ 6 j & histori 72 j ±12 j) — H2: endpoint kini berumur 100.0 j > toleransi 6 j (label \"kini\" tidak mengubah umur data) · H3: tidak ada pembacaan di sekitar decision − 72 j (±12 j); terdekat berumur 100.0 j, berlabel \"kini\"",
+      "pelanggaran": [
+        "H2: endpoint kini berumur 100.0 j > toleransi 6 j (label \"kini\" tidak mengubah umur data)",
+        "H3: tidak ada pembacaan di sekitar decision − 72 j (±12 j); terdekat berumur 100.0 j, berlabel \"kini\""
+      ],
+      "umurKiniJam": null,
+      "umurHistoriJam": null
+    },
+    "false72hLabel": {
+      "status": "missing_history",
+      "alasan": "MISSING_HISTORY: butuh DUA endpoint valid (kini ≤ 6 j & histori 72 j ±12 j) — H3: tidak ada pembacaan di sekitar decision − 72 j (±12 j); terdekat berumur 1.0 j, berlabel \"histori72j\"",
+      "pelanggaran": [
+        "H3: tidak ada pembacaan di sekitar decision − 72 j (±12 j); terdekat berumur 1.0 j, berlabel \"histori72j\""
+      ],
+      "umurKiniJam": 0,
+      "umurHistoriJam": null
+    }
+  }
+}

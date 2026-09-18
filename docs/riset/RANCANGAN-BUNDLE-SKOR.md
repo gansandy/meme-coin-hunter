@@ -98,14 +98,40 @@ beralasan "Bundle …" → **1.891 token unik ditolak karena bundle**. Token uni
 | token unik ditolak karena bundle | 1.891 | penyebut **coverage** |
 | − tanpa harga acuan `p0` (±15 mnt) | −1.686 | kolektor berhenti memotret token yang sudah ditolak |
 | = punya `p0` | **205** | kandidat yang secara prinsip bisa diukur |
-| − jendela 48 j **belum lengkap** pada potret 17 Sep 19:50 UTC | −31 | *censoring* — keputusan terjadi < 48 j sebelum potret |
+| − **31 belum terklasifikasi** | −31 | **dugaan pending** (censoring) — *belum diukur, lihat di bawah* |
 | = n analisis 48 j | **174** | penyebut **return terukur** |
 
-31 baris itu **tidak dibuang dan tidak dihitung kalah**: mereka berstatus `pending` karena jendelanya belum
-lewat, persis aturan censoring yang sama yang membuat kolom 7 hari turun ke n = 96 (jendela lebih panjang →
-lebih banyak baris belum lengkap). Penjelasan ini **belum diverifikasi ulang di server** (kueri verifikasinya:
-hitung token ditolak-bundle dengan `p0` yang `keputusan_pada > potret − 48 j`); sampai itu dijalankan, angka 31
-adalah **rekonsiliasi aritmatika**, bukan pengukuran. Dua penyebut itu kini dipisah di kode juga
+**31 belum terklasifikasi; dugaan pending.** Koreksi 18 Sep 2026 atas permintaan Astra: versi lama tabel ini
+menulis "*censoring*" sebagai **arti** baris tersebut. Itu melampaui bukti. Yang benar-benar kita punya hanya
+`1.891 − 1.686 − 174 = 31`; **pengurangan aritmetika tidak membuktikan penyebab missing.** Dugaan yang paling
+masuk akal tetap censoring (keputusan terjadi < 48 j sebelum potret, jadi jendelanya belum lengkap — pola yang
+sama membuat kolom 7 hari turun ke n = 96), tetapi ada penyebab lain yang belum disingkirkan: `p0` ada tetapi
+harga acuan keluar hilang, token rug sebelum jendela selesai, atau baris ganda yang lolos dedup.
+
+Yang pasti: 31 baris itu **tidak dibuang dan tidak dihitung kalah**.
+
+**Kueri BOUNDED untuk menjalankannya pada snapshot konsisten di laptop** (read-only; salin `hunter.db` dulu,
+jangan dijalankan sebagai sesi riset panjang di server):
+
+```sql
+-- POTRET = 1789674600000 (17 Sep 2026 19:50 UTC). Ganti bila memakai potret lain.
+WITH p AS (SELECT 1789674600000 AS potret),
+     tolak AS (   -- token unik yang DITOLAK karena bundle, dengan harga acuan p0
+       SELECT DISTINCT o.token_id, MIN(o.pada) AS keputusan_pada
+         FROM observasi_ledger o, p
+        WHERE o.varian = 'BG' AND o.alasan_tolak LIKE '%bundle%'
+          AND o.entry_harga IS NOT NULL AND o.pada <= p.potret
+        GROUP BY o.token_id)
+SELECT
+  SUM(CASE WHEN keputusan_pada >  (SELECT potret FROM p) - 48*3600000 THEN 1 ELSE 0 END) AS dugaan_censoring,
+  SUM(CASE WHEN keputusan_pada <= (SELECT potret FROM p) - 48*3600000 THEN 1 ELSE 0 END) AS jendela_lengkap,
+  COUNT(*) AS total_punya_p0
+FROM tolak;
+```
+
+Baris `dugaan_censoring` harus keluar **31** kalau dugaan itu benar. Selisih apa pun **wajib ditulis apa
+adanya** di sini, bukan dibulatkan ke penjelasan yang sudah terlanjur dipakai. Sampai kueri ini dijalankan,
+angka 31 adalah **rekonsiliasi aritmatika**, bukan pengukuran. Dua penyebut itu kini dipisah di kode juga
 (`observasi_ledger` → `penyebutCoverage` vs `penyebutTerukur`).
 
 **Bacaan.** Yang ditolak karena bundle **hampir tidak bisa dibedakan** dari yang lolos semua gerbang:
