@@ -84,6 +84,13 @@ dashboard/          server + public/index.html (FE baru: jejak keputusan)
   config → scp → `tar -xzf` di `/opt/memehunter` → `systemctl restart memecoinhunter`.
 - Kembali ke laptop bila perlu: `systemctl disable --now memecoinhunter` di server,
   salin `data/hunter.db` balik, lalu `npm start` di laptop.
+- **Job beku & event loop (18 Sep 2026).** Server 1 core + better-sqlite3 yang SINKRON = satu kueri
+  berat menghentikan SELURUH bot (timer, timeout kolektor, semuanya). Tiga alat untuk melihatnya:
+  `/jobs` di Telegram (umur tick, p50/p95, `hang`, gagal beruntun, lag event loop, 5 SQL terlambat),
+  kv `job_stat_<nama>` & `job_stat_loop`, dan baris log `SQL LAMBAT <ms> ms` (ambang
+  `HUNTER_SQL_LAMBAT_MS`, baku 400). Watchdog scheduler melepas tick yang melewati batasnya
+  (rh-swap 20 dtk, arc-swap 75 dtk, job cepat 10× interval, analitik 15 mnt) dan meng-abort-nya,
+  jadi satu tick menggantung tidak bisa lagi membekukan job selamanya.
 - Arahan user 3 Sep 04:10: **semua di server, laptop tidak dipakai lagi.** `scripts/start.bat`
   di laptop kini meminta konfirmasi "YA" sebelum menjalankan bot. Di server: logrotate
   harian (7 hari, `/etc/logrotate.d/memecoinhunter`), cadangan DB konsisten harian 03:15
