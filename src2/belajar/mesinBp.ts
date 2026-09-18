@@ -120,7 +120,15 @@ function bacaCallTertunda(ca: string): CallTertunda | null {
 function callTerbaru(now: number): CallTertunda | null {
   const jendela = getConfig().badiPlan.jendelaInstruksiMenit * MENIT;
   let terbaik: CallTertunda | null = null;
-  for (const r of db().prepare("SELECT key FROM kv WHERE key LIKE 'bp_call_%'").all() as Array<{ key: string }>) {
+  // PM-01b (19 Sep 2026): `LIKE 'bp_call_%'` memindai SELURUH tabel kv (471 ms terukur di produksi) —
+  // SQLite tidak memakai indeks PK untuk LIKE di sini walau prefiksnya tetap (lihat EXPLAIN QUERY PLAN:
+  // "SCAN kv"). Rentang literal jadi SEARCH ber-indeks (key>? AND key<?) — terukur ~0 ms untuk kv besar.
+  // "`" = karakter tepat setelah "_" di ASCII, jadi batas atasnya persis "semua string berawalan bp_call_".
+  // CATATAN SEMANTIK: LIKE memaknai "_" sebagai wildcard SATU KARAKTER (bukan literal), jadi versi lama
+  // secara teknis juga cocok dengan "bp_callX…" untuk X apa pun — satu-satunya penulis kunci ini
+  // (kunciCall di atas) SELALU memakai garis bawah literal, jadi hasilnya identik untuk data nyata.
+  // Rentang ini juga LEBIH BENAR: tidak lagi bisa kebobolan mencocokkan kunci lain yang kebetulan berpola sama.
+  for (const r of db().prepare("SELECT key FROM kv WHERE key >= 'bp_call_' AND key < 'bp_call`'").all() as Array<{ key: string }>) {
     const c = kvGetJson<CallTertunda | null>(r.key, null);
     if (!c) continue;
     if (now - c.padaPesan > jendela) { kvDel(r.key); continue; }
