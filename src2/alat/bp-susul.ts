@@ -51,6 +51,22 @@ async function main(): Promise<void> {
     }
     n += 2;
   }
+  // --rencana-berkas=<path> --ca=<CA> [--msg=<id asli>] [--pada=<ms>] : rencana pemilik grup yang teksnya ada di
+  // CAPTION gambar (DOG 18 Sep, msg 3540) — disuapkan RENCANA dulu, lalu CA, persis urutan aslinya di grup.
+  const berkas = arg("rencana-berkas"); const caRencana = arg("ca");
+  if (berkas && caRencana) {
+    const { readFileSync } = await import("node:fs");
+    const teks = readFileSync(berkas, "utf8");
+    const pada = Number(arg("pada") ?? Date.now() - 60_000);
+    const id = Number(arg("msg") ?? 9_500_000 + Math.floor(Date.now() / 1000) % 400_000);
+    console.log(`${kering ? "[kering] " : ""}rencana ${teks.split("
+")[0]} → CA ${caRencana.slice(0, 8)}…`);
+    if (!kering) {
+      await prosesPesanBp({ padaPesan: pada, padaTerima: Date.now(), msgId: id, kanal: kanalCall, pengirim: pemilik, teks });
+      await prosesPesanBp({ padaPesan: pada + 120_000, padaTerima: Date.now(), msgId: id + 1, kanal: kanalCall, pengirim: pemilik, teks: caRencana });
+    }
+    n += 2;
+  }
   await new Promise((r) => setTimeout(r, 1500)); // beri waktu kartu Telegram terkirim
   const antre = getDb().prepare("SELECT id, ticker, varian, status, alasan, zona_bawah, zona_atas, sl_level, tp_json, sumber_tp_sl, supply FROM badi_plan ORDER BY id DESC LIMIT 8").all();
   console.log(`disuapkan ${n} pesan; rencana terbaru:`);
