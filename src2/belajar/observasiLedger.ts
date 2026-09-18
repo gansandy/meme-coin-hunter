@@ -44,7 +44,10 @@ import { logger } from "../util/logger.js";
 // "WR" = lengan pembanding WALLET-ROI (PY-WALLET-ROI-2, 18 Sep 2026): kohort dari papan ROI (tanpa lantai win
 // rate) — lihat docs/riset/RANCANGAN-WP-ROI.md. Lengan WP yang lama sengaja BELUM disambung ke ledger ini:
 // WP dibekukan, dan menyambungkannya sekarang akan mengubah lengan yang sedang diukur.
-export type VarianObservasi = "SW" | "AB" | "MP" | "TS" | "BG" | "WR";
+// "BD" = varian alur MEMEBADI apa adanya (BD-2, 18 Sep 2026): gerbang fast → dip 50–80 % dari ATH as-of →
+// support dua tahap +3 %/−3 %. Kandidat dengan gerbang WAJIB yang UNKNOWN dicatat berstatus `observasi`, tidak
+// pernah `lulus` — lihat docs/riset/RANCANGAN-BD.md §2.
+export type VarianObservasi = "SW" | "AB" | "MP" | "TS" | "BG" | "WR" | "BD";
 export type StatusObservasi = "lulus" | "observasi" | "ditolak";
 export type FillObservasi = "fill" | "no_fill" | "unpriced";
 export type Maturity = "pending" | "selesai" | "tak_terukur";
@@ -74,7 +77,7 @@ export const SL_BAKU_PCT = 25;
  * Horizon BEKU per varian (jam), ditetapkan sebelum hasil. TS memakai horizon per JENIS narasi yang sudah
  * dibekukan di varian itu sendiri dan mengirimkannya lewat `horizonJam`.
  */
-export const HORIZON_BEKU: Record<VarianObservasi, number> = { SW: 24, AB: 12, MP: 6, TS: 12, BG: 48, WR: 24 };
+export const HORIZON_BEKU: Record<VarianObservasi, number> = { SW: 24, AB: 12, MP: 6, TS: 12, BG: 48, WR: 24, BD: 168 };
 
 const adaTabel = (db: Database.Database, n: string): boolean =>
   !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);

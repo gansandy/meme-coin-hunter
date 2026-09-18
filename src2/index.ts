@@ -228,6 +228,11 @@ async function main(): Promise<void> {
     // (dasar & struktural) pada entry yang SAMA. Paper $8 (+ kembar $38), TANPA averaging.
     // TS TIDAK ada di pt.varianGerbang → tidak pernah naik live otomatis.
     registerJob("ts", () => getConfig().ts.intervalDetik * 1000, jobAman("./belajar/ts.js", "tsTick", () => getConfig().ts.aktif));
+    // VARIAN BD (18 Sep 2026) — ALUR MEMEBADI dikodekan APA ADANYA dengan angka mereka: 8 gerbang fast →
+    // dip 50–80 % dari ATH TERAMATI as-of + volume 1 j hidup → support DUA TAHAP (sentuh → JANGAN beli →
+    // pantul +3 % = valid / jebol −3 % = batal). Gerbang WAJIB yang UNKNOWN tidak pernah dibaca sebagai lolos.
+    // Job bounded + yield antar batch (server 1 core). BD TIDAK ada di pt.varianGerbang → paper saja.
+    registerJob("bd", () => getConfig().bd.intervalDetik * 1000, jobAman("./belajar/bd.js", "bdTick", () => getConfig().bd.aktif));
     // REKENING PAPER $40 PER KEBIJAKAN (18 Sep 2026, Astra P2): nilai tanda posisi terbuka, perbarui kurva
     // ekuitas/drawdown, lalu TULIS BATCH satu transaksi. Semua saldo & slot dihitung di memori saat keputusan;
     // job ini hanya menyimpan — tanpa jaringan, beberapa query per menit (jauh di bawah 1 % CPU batch pagi).

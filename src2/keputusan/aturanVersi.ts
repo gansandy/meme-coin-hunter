@@ -437,7 +437,7 @@ export const ATURAN_BEKU: AturanBeku[] = [
     nilai: { minCallTerukur: 20, minHit2xPct: 35, maksRugPct: 25, minLayakEksekusiPct: 60, minRasioBaseline: 1.2, maksJedaDetik: 120, stopHit2xPct: 25, stopN: 40, stopRugPct: 40 },
   },
   {
-    nama: "BD_DIP2TAHAP", versi: "BD-2", dibekukanPada: BEKU(2026, 9, 18, 16, 30), aktif: true,   // = 18 Sep 23:30 WIB
+    nama: "BD_DIP2TAHAP", versi: "BD-2", dibekukanPada: BEKU(2026, 9, 18, 11, 0), aktif: true,   // = 18 Sep 18:00 WIB
     rationale:
       "ALUR MEMEBADI DIKODEKAN APA ADANYA (perintah pemilik: 'pelajari cara kerja bot mereka, lalu pakai'). Ini BUKAN " +
       "varian hasil optimasi kami: semesta, 8 gerbang fast, pemicu entry dan exit memakai ANGKA MEREKA yang tersurat di " +

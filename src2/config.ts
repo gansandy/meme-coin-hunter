@@ -1667,6 +1667,67 @@ export const ConfigSchema = z.object({
     maksPosisiChain: 1, dedupJam: 6,
     exit: { naikMinPct: 20, volTurunPct: 60, volBerturut: 2, holderTurunPct: 2, slPct: 25, hardExitMenit: 360 },
   }),
+  // VARIAN BD — alur MEMEBADI dikodekan APA ADANYA (18 Sep 2026). Ambang di bawah adalah ANGKA MEREKA yang
+  // tersurat di docs/riset/memebadi-cara-kerja.md §2/§3/§6; yang tidak mereka sebut ditandai "angka kami" di
+  // docs/riset/RANCANGAN-BD.md dan dibekukan sebagai BD-2 (keputusan/aturanVersi.ts). Mengubah salah satu angka
+  // di sini = VERSI BARU (BD-3), bukan penyetelan ulang. BD tidak ada di pt.varianGerbang → paper saja.
+  bd: z.object({
+    aktif: z.boolean().default(true),
+    intervalDetik: z.number().int().min(30).max(600).default(60),
+    chains: z.array(z.string()).default(["solana"]),
+    umurMaksJam: z.number().min(1).default(72),
+    mcapMinUsd: z.number().min(0).default(40_000),
+    mcapMaksUsd: z.number().min(0).default(500_000),
+    liqHardUsd: z.number().min(0).default(10_000),      // kartu 15 Sep; versi 6 Sep $6k = lengan sensitivitas backtest
+    liqSoftUsd: z.number().min(0).default(20_000),
+    liqMcMinPct: z.number().min(0).default(3),
+    top10WarnPct: z.number().min(0).default(30),        // WARN saja — tidak pernah menolak
+    churnSwapPerHolderJam: z.number().min(0).default(5),
+    churnVolMcKali: z.number().min(0).default(10),
+    rugSkorMaks: z.number().min(0).max(100).default(60), // angka kami (padanan "rugcheck" mereka)
+    xSebutMinAkun: z.number().int().min(1).default(3),
+    xSebutJendelaJam: z.number().min(1).default(72),
+    dipMinPct: z.number().min(0).max(100).default(50),
+    dipMaksPct: z.number().min(0).max(100).default(80),
+    vol1jHidupPct: z.number().min(0).max(100).default(25),   // angka kami
+    pantulPct: z.number().min(0).default(3),
+    jebolPct: z.number().min(0).default(3),
+    konfirmasiBar: z.number().int().min(1).default(2),
+    konfirmasiBarMenit: z.number().int().min(1).default(5),
+    konfirmasiBaselineMenit: z.number().int().min(5).default(60),
+    sentuhKadaluarsaJam: z.number().min(0.5).default(6),     // angka kami
+    ttlDetik: z.number().int().min(10).default(120),
+    isiMaksDiAtasPemicuPct: z.number().min(0).default(1),    // tiruan limit order "kejemput"
+    supportMinSkor: z.number().min(0).max(100).default(40),
+    supportTolPct: z.number().min(0).default(2),
+    barJam: z.number().min(1).default(6),
+    exit: z.object({
+      tpKali: z.number().min(1).default(2),
+      tpPorsi: z.number().min(0).max(1).default(0.75),
+      moonbagTrailPct: z.number().min(1).max(100).default(40),   // angka kami
+      clPct: z.number().min(1).max(95).default(50),
+      clBacaan: z.number().int().min(1).default(2),
+      churnExitVolMcKali: z.number().min(1).default(20),
+      liqDitarikPct: z.number().min(1).max(100).default(50),     // angka kami
+      horizonHari: z.number().min(1).default(7),
+    }).default({ tpKali: 2, tpPorsi: 0.75, moonbagTrailPct: 40, clPct: 50, clBacaan: 2, churnExitVolMcKali: 20, liqDitarikPct: 50, horizonHari: 7 }),
+    modalUsd: z.number().min(1).default(38),
+    maksPosisiTerbuka: z.number().int().min(1).default(1),
+    dedupJam: z.number().min(1).default(6),
+    maksKandidatBaruPerTick: z.number().int().min(1).default(25),
+    maksEvalPerTick: z.number().int().min(1).default(60),
+    maksAktif: z.number().int().min(1).default(400),
+    maksKartuPerJam: z.number().int().min(0).default(6),
+  }).default({
+    aktif: true, intervalDetik: 60, chains: ["solana"], umurMaksJam: 72, mcapMinUsd: 40_000, mcapMaksUsd: 500_000,
+    liqHardUsd: 10_000, liqSoftUsd: 20_000, liqMcMinPct: 3, top10WarnPct: 30, churnSwapPerHolderJam: 5,
+    churnVolMcKali: 10, rugSkorMaks: 60, xSebutMinAkun: 3, xSebutJendelaJam: 72, dipMinPct: 50, dipMaksPct: 80,
+    vol1jHidupPct: 25, pantulPct: 3, jebolPct: 3, konfirmasiBar: 2, konfirmasiBarMenit: 5, konfirmasiBaselineMenit: 60,
+    sentuhKadaluarsaJam: 6, ttlDetik: 120, isiMaksDiAtasPemicuPct: 1, supportMinSkor: 40, supportTolPct: 2, barJam: 6,
+    exit: { tpKali: 2, tpPorsi: 0.75, moonbagTrailPct: 40, clPct: 50, clBacaan: 2, churnExitVolMcKali: 20, liqDitarikPct: 50, horizonHari: 7 },
+    modalUsd: 38, maksPosisiTerbuka: 1, dedupJam: 6, maksKandidatBaruPerTick: 25, maksEvalPerTick: 60,
+    maksAktif: 400, maksKartuPerJam: 6,
+  }),
   // POSISI PAPER ARC dari sinyal on-chain (Tahap B, 16 Sep 2026): RA = radar runner, AW = wallet terpantau beli; exit = uji.arcF4a
   arcPaper: z.object({
     aktif: z.boolean().default(true),

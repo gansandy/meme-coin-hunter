@@ -337,6 +337,12 @@ export async function startBot(): Promise<boolean> {
     try { const { teksTs } = await import("../belajar/ts.js"); await ctx.reply(teksTs().slice(0, 3900), { parse_mode: "HTML" }); }
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // VARIAN BD (18 Sep 2026) — alur MEMEBADI apa adanya: /bd → n kandidat per STATE, vonis gerbang fast
+  //   (LOLOS/UNKNOWN/REJECT), sumber kandidat, entry terisi, dan vonis backtest. Paper saja.
+  bot.command("bd", async (ctx) => {
+    try { const { teksBd } = await import("../belajar/bd.js"); await ctx.reply(teksBd().slice(0, 3900)); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // SHADOW LEDGER OBSERVASI (18 Sep 2026, Astra §3 "shadow observasi"): /observasi [hari] → rapor SELURUH
   //   kandidat SW/AB/MP/TS yang memenuhi definisi beku, termasuk yang TIDAK pernah dikirim sebagai kartu.
   //   Isi: lulus/observasi/ditolak, kandidat unik vs total baris, kehilangan harga/CA/tape/depth,

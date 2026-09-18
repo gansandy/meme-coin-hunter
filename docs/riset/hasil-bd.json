@@ -1,0 +1,598 @@
+{
+  "pada": 1789729528872,
+  "kini": 1789580546950,
+  "hari": 15,
+  "jedaDetik": 45,
+  "rancangan": "docs/riset/RANCANGAN-BD.md",
+  "aturan": "BD-2",
+  "semesta": {
+    "tokenChain": 0,
+    "tanpaLahir": 0,
+    "tanpaSnap": 119,
+    "lolos": 367,
+    "perSumber": {
+      "baru": 354,
+      "kol": 322
+    },
+    "n": 367,
+    "dexTrending": false,
+    "xSebut": false,
+    "badiPesan": false,
+    "vol1hKolom": false
+  },
+  "corong": {
+    "tokenDinilai": 268,
+    "gerbangReject": 119,
+    "gerbangUnknown": 131,
+    "gerbangLolos": 18,
+    "rejectPerGerbang": {
+      "marketcap_range": 114,
+      "likuiditas": 31,
+      "liq/MC": 5,
+      "churn_bot": 21
+    },
+    "unknownPerGerbang": {
+      "renounced": 131,
+      "extensions": 131,
+      "rugcheck": 131
+    },
+    "dipBatal80": 2,
+    "dipLolos": 23,
+    "volMati": 5,
+    "volUnknown": 1,
+    "zonaSupport": 2,
+    "zonaLowDip": 18,
+    "tanpaZona": 0,
+    "sentuh": 20,
+    "valid": 3,
+    "batal": 15,
+    "kadaluarsa": 2,
+    "menungguKonfirmasi": 0
+  },
+  "corongSensitivitas": {
+    "unknownDiizinkan": {
+      "tokenDinilai": 268,
+      "gerbangReject": 119,
+      "gerbangUnknown": 131,
+      "gerbangLolos": 18,
+      "rejectPerGerbang": {
+        "marketcap_range": 114,
+        "likuiditas": 31,
+        "liq/MC": 5,
+        "churn_bot": 21
+      },
+      "unknownPerGerbang": {
+        "renounced": 131,
+        "extensions": 131,
+        "rugcheck": 131
+      },
+      "dipBatal80": 17,
+      "dipLolos": 108,
+      "volMati": 26,
+      "volUnknown": 27,
+      "zonaSupport": 1,
+      "zonaLowDip": 98,
+      "tanpaZona": 0,
+      "sentuh": 99,
+      "valid": 12,
+      "batal": 79,
+      "kadaluarsa": 5,
+      "menungguKonfirmasi": 3
+    },
+    "liqHard6k": {
+      "tokenDinilai": 268,
+      "gerbangReject": 119,
+      "gerbangUnknown": 131,
+      "gerbangLolos": 18,
+      "rejectPerGerbang": {
+        "marketcap_range": 114,
+        "likuiditas": 15,
+        "liq/MC": 5,
+        "churn_bot": 21
+      },
+      "unknownPerGerbang": {
+        "renounced": 131,
+        "extensions": 131,
+        "rugcheck": 131
+      },
+      "dipBatal80": 17,
+      "dipLolos": 108,
+      "volMati": 26,
+      "volUnknown": 27,
+      "zonaSupport": 1,
+      "zonaLowDip": 98,
+      "tanpaZona": 0,
+      "sentuh": 99,
+      "valid": 12,
+      "batal": 79,
+      "kadaluarsa": 5,
+      "menungguKonfirmasi": 3
+    },
+    "tanpaKonfirmasiVol": {
+      "tokenDinilai": 268,
+      "gerbangReject": 119,
+      "gerbangUnknown": 131,
+      "gerbangLolos": 18,
+      "rejectPerGerbang": {
+        "marketcap_range": 114,
+        "likuiditas": 31,
+        "liq/MC": 5,
+        "churn_bot": 21
+      },
+      "unknownPerGerbang": {
+        "renounced": 131,
+        "extensions": 131,
+        "rugcheck": 131
+      },
+      "dipBatal80": 17,
+      "dipLolos": 108,
+      "volMati": 26,
+      "volUnknown": 27,
+      "zonaSupport": 1,
+      "zonaLowDip": 98,
+      "tanpaZona": 0,
+      "sentuh": 99,
+      "valid": 12,
+      "batal": 79,
+      "kadaluarsa": 5,
+      "menungguKonfirmasi": 3
+    }
+  },
+  "nSinyal": {
+    "beku": 3,
+    "unknownDiizinkan": 12,
+    "liqHard6k": 12,
+    "tanpaKonfirmasiVol": 12,
+    "kontrolTanpaDuaTahap": 99,
+    "kontrolTanpaDip": 43
+  },
+  "lengan": [
+    {
+      "nama": "BD BEKU (UNKNOWN menolak) · exit MEREKA $38",
+      "n": 2,
+      "nSinyal": 3,
+      "nToken": 2,
+      "menang": 1,
+      "total": 69.72560512452941,
+      "tanpaTerbaik": 28.338655497393077,
+      "paruh1": {
+        "n": 1,
+        "total": 28.338655497393077,
+        "tanpaTerbaik": 0
+      },
+      "paruh2": {
+        "n": 1,
+        "total": 41.38694962713633,
+        "tanpaTerbaik": 0
+      },
+      "hariTerbesarPct": 59.356888410246924,
+      "tanpaFee": 78.53757621284876,
+      "dd": 0,
+      "nUnresolved": 0,
+      "totalStres": 69.72560512452941,
+      "tanpaQuote": 0,
+      "takKejemput": 1,
+      "alasan": {
+        "moonbag trailing": 2
+      },
+      "lolos": false,
+      "kenapa": "n 2 < 30; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0"
+    },
+    {
+      "nama": "BD BEKU · exit MEREKA $8",
+      "n": 2,
+      "nSinyal": 3,
+      "nToken": 2,
+      "menang": 1,
+      "total": 13.376440408852243,
+      "tanpaTerbaik": 5.348174730692463,
+      "paruh1": {
+        "n": 1,
+        "total": 5.348174730692463,
+        "tanpaTerbaik": 0
+      },
+      "paruh2": {
+        "n": 1,
+        "total": 8.02826567815978,
+        "tanpaTerbaik": 0
+      },
+      "hariTerbesarPct": 60.017952704718404,
+      "tanpaFee": 16.53422657112606,
+      "dd": 0,
+      "nUnresolved": 0,
+      "totalStres": 13.376440408852243,
+      "tanpaQuote": 0,
+      "takKejemput": 1,
+      "alasan": {
+        "moonbag trailing": 2
+      },
+      "lolos": false,
+      "kenapa": "n 2 < 30; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; satu hari 60 % dari untung"
+    },
+    {
+      "nama": "BD BEKU · exit pw (B2) $38",
+      "n": 2,
+      "nSinyal": 3,
+      "nToken": 2,
+      "menang": 1,
+      "total": 59.92534393219078,
+      "tanpaTerbaik": 10.02070764319037,
+      "paruh1": {
+        "n": 1,
+        "total": 10.02070764319037,
+        "tanpaTerbaik": 0
+      },
+      "paruh2": {
+        "n": 1,
+        "total": 49.90463628900041,
+        "tanpaTerbaik": 0
+      },
+      "hariTerbesarPct": 83.27801396596169,
+      "tanpaFee": 69.02945547680184,
+      "dd": 0,
+      "nUnresolved": 0,
+      "totalStres": 59.92534393219078,
+      "tanpaQuote": 0,
+      "takKejemput": 1,
+      "alasan": {
+        "trailing": 2
+      },
+      "lolos": false,
+      "kenapa": "n 2 < 30; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0; satu hari 83 % dari untung"
+    },
+    {
+      "nama": "sensitivitas: UNKNOWN diizinkan · exit MEREKA $38",
+      "n": 3,
+      "nSinyal": 12,
+      "nToken": 3,
+      "menang": 1,
+      "total": 106.30432779857884,
+      "tanpaTerbaik": 64.91737817144251,
+      "paruh1": {
+        "n": 1,
+        "total": 36.57872267404943,
+        "tanpaTerbaik": 0
+      },
+      "paruh2": {
+        "n": 2,
+        "total": 69.72560512452941,
+        "tanpaTerbaik": 28.338655497393077
+      },
+      "hariTerbesarPct": 38.93251618650434,
+      "tanpaFee": 121.65240511018716,
+      "dd": 0,
+      "nUnresolved": 0,
+      "totalStres": 106.30432779857884,
+      "tanpaQuote": 6,
+      "takKejemput": 3,
+      "alasan": {
+        "moonbag trailing": 3
+      },
+      "lolos": false,
+      "kenapa": "n 3 < 30; paruh terlalu kecil; paruh 1 ≤ 0"
+    },
+    {
+      "nama": "sensitivitas: UNKNOWN diizinkan · exit MEREKA $8",
+      "n": 3,
+      "nSinyal": 12,
+      "nToken": 3,
+      "menang": 1,
+      "total": 20.41401430485985,
+      "tanpaTerbaik": 12.385748626700071,
+      "paruh1": {
+        "n": 1,
+        "total": 7.037573896007608,
+        "tanpaTerbaik": 0
+      },
+      "paruh2": {
+        "n": 2,
+        "total": 13.376440408852243,
+        "tanpaTerbaik": 5.348174730692463
+      },
+      "hariTerbesarPct": 39.32722667020242,
+      "tanpaFee": 25.61103265477625,
+      "dd": 0,
+      "nUnresolved": 0,
+      "totalStres": 20.41401430485985,
+      "tanpaQuote": 6,
+      "takKejemput": 3,
+      "alasan": {
+        "moonbag trailing": 3
+      },
+      "lolos": false,
+      "kenapa": "n 3 < 30; paruh terlalu kecil; paruh 1 ≤ 0"
+    },
+    {
+      "nama": "sensitivitas: UNKNOWN diizinkan · exit pw (B2) $38",
+      "n": 3,
+      "nSinyal": 12,
+      "nToken": 3,
+      "menang": 1,
+      "total": 86.11809548421076,
+      "tanpaTerbaik": 36.21345919521035,
+      "paruh1": {
+        "n": 1,
+        "total": 26.19275155201997,
+        "tanpaTerbaik": 0
+      },
+      "paruh2": {
+        "n": 2,
+        "total": 59.92534393219078,
+        "tanpaTerbaik": 10.02070764319037
+      },
+      "hariTerbesarPct": 57.949070991880134,
+      "tanpaFee": 100.91044406995775,
+      "dd": 0,
+      "nUnresolved": 0,
+      "totalStres": 86.11809548421076,
+      "tanpaQuote": 6,
+      "takKejemput": 3,
+      "alasan": {
+        "trailing": 3
+      },
+      "lolos": false,
+      "kenapa": "n 3 < 30; paruh terlalu kecil; paruh 1 ≤ 0"
+    },
+    {
+      "nama": "sensitivitas: UNKNOWN diizinkan · exit MEREKA $38 (fee FEE_DEFAULT lib-bt)",
+      "n": 3,
+      "nSinyal": 12,
+      "nToken": 3,
+      "menang": 0.6666666666666666,
+      "total": 71.75813247111634,
+      "tanpaTerbaik": 29.792378656246484,
+      "paruh1": {
+        "n": 1,
+        "total": 37.17015517466169,
+        "tanpaTerbaik": 0
+      },
+      "paruh2": {
+        "n": 2,
+        "total": 34.587977296454646,
+        "tanpaTerbaik": -7.37777651841521
+      },
+      "hariTerbesarPct": 53.029976341614116,
+      "tanpaFee": 121.65240511018716,
+      "dd": -7.37777651841521,
+      "nUnresolved": 1,
+      "totalStres": 41.13590898953154,
+      "tanpaQuote": 6,
+      "takKejemput": 3,
+      "alasan": {
+        "moonbag trailing": 2,
+        "unresolved (gap data)": 1
+      },
+      "lolos": false,
+      "kenapa": "n 3 < 30; paruh terlalu kecil; paruh 1 ≤ 0; paruh 2 ≤ 0"
+    },
+    {
+      "nama": "sensitivitas: likuiditas hard $6k (versi 6 Sep) · exit MEREKA $38",
+      "n": 3,
+      "nSinyal": 12,
+      "nToken": 3,
+      "menang": 1,
+      "total": 106.30432779857884,
+      "tanpaTerbaik": 64.91737817144251,
+      "paruh1": {
+        "n": 1,
+        "total": 36.57872267404943,
+        "tanpaTerbaik": 0
+      },
+      "paruh2": {
+        "n": 2,
+        "total": 69.72560512452941,
+        "tanpaTerbaik": 28.338655497393077
+      },
+      "hariTerbesarPct": 38.93251618650434,
+      "tanpaFee": 121.65240511018716,
+      "dd": 0,
+      "nUnresolved": 0,
+      "totalStres": 106.30432779857884,
+      "tanpaQuote": 6,
+      "takKejemput": 3,
+      "alasan": {
+        "moonbag trailing": 3
+      },
+      "lolos": false,
+      "kenapa": "n 3 < 30; paruh terlalu kecil; paruh 1 ≤ 0"
+    },
+    {
+      "nama": "sensitivitas: tanpa konfirmasi volume 5 mnt · exit MEREKA $38",
+      "n": 3,
+      "nSinyal": 12,
+      "nToken": 3,
+      "menang": 1,
+      "total": 106.30432779857884,
+      "tanpaTerbaik": 64.91737817144251,
+      "paruh1": {
+        "n": 1,
+        "total": 36.57872267404943,
+        "tanpaTerbaik": 0
+      },
+      "paruh2": {
+        "n": 2,
+        "total": 69.72560512452941,
+        "tanpaTerbaik": 28.338655497393077
+      },
+      "hariTerbesarPct": 38.93251618650434,
+      "tanpaFee": 121.65240511018716,
+      "dd": 0,
+      "nUnresolved": 0,
+      "totalStres": 106.30432779857884,
+      "tanpaQuote": 6,
+      "takKejemput": 3,
+      "alasan": {
+        "moonbag trailing": 3
+      },
+      "lolos": false,
+      "kenapa": "n 3 < 30; paruh terlalu kecil; paruh 1 ≤ 0"
+    },
+    {
+      "nama": "kontrol (ii) \"dip tanpa 2 tahap\" (beli saat sentuh) $38",
+      "n": 39,
+      "nSinyal": 99,
+      "nToken": 39,
+      "menang": 0.48717948717948717,
+      "total": 234.32344379349206,
+      "tanpaTerbaik": 110.92587814165773,
+      "paruh1": {
+        "n": 19,
+        "total": 242.08148071694305,
+        "tanpaTerbaik": 118.68391506510872
+      },
+      "paruh2": {
+        "n": 20,
+        "total": -7.758036923450977,
+        "tanpaTerbaik": -60.14102823136365
+      },
+      "hariTerbesarPct": 36.311659734903095,
+      "tanpaFee": 377.9442144315319,
+      "dd": -137.8873617141365,
+      "nUnresolved": 9,
+      "totalStres": -245.18560182090914,
+      "tanpaQuote": 32,
+      "takKejemput": 28,
+      "alasan": {
+        "unresolved (gap data)": 9,
+        "akhir data": 1,
+        "moonbag trailing": 12,
+        "likuiditas ditarik": 6,
+        "churn exit": 5,
+        "CL −50 %": 6
+      },
+      "lolos": false,
+      "kenapa": "paruh 2 ≤ 0"
+    },
+    {
+      "nama": "kontrol (iii) \"2 tahap tanpa syarat dip\" $38",
+      "n": 21,
+      "nSinyal": 43,
+      "nToken": 21,
+      "menang": 0.19047619047619047,
+      "total": -259.3757841733443,
+      "tanpaTerbaik": -299.8885534126288,
+      "paruh1": {
+        "n": 10,
+        "total": -114.42983204796806,
+        "tanpaTerbaik": -131.27366769960736
+      },
+      "paruh2": {
+        "n": 11,
+        "total": -144.94595212537624,
+        "tanpaTerbaik": -185.4587213646608
+      },
+      "hariTerbesarPct": 0,
+      "tanpaFee": -225.92041152969347,
+      "dd": -264.8512586403082,
+      "nUnresolved": 9,
+      "totalStres": -514.6737697824313,
+      "tanpaQuote": 13,
+      "takKejemput": 9,
+      "alasan": {
+        "akhir data": 4,
+        "unresolved (gap data)": 9,
+        "CL −50 %": 7,
+        "moonbag trailing": 1
+      },
+      "lolos": false,
+      "kenapa": "n 21 < 30; tanpa terbaik ≤ 0; paruh 1 ≤ 0; paruh 2 ≤ 0; exit tetangga 0/4 positif"
+    }
+  ],
+  "netPerAlasan": {
+    "moonbag trailing": 106.30432779857884
+  },
+  "konsentrasi": {
+    "tokenUnik": 3,
+    "tokenTerbaikPctUntung": 38.93251618650434,
+    "hariTerbesarPct": 38.93251618650434
+  },
+  "acak": {
+    "n": 200,
+    "p10": -50.246141138157896,
+    "median": -36.670386057859375,
+    "p90": 9.917569155731321,
+    "bd": 106.30432779857884,
+    "kalah": 200
+  },
+  "portofolio_mereka": {
+    "pusat": {
+      "cabang": "pusat",
+      "saldoAwal": 40,
+      "saldoAkhir": 72.76,
+      "realized": 32.76,
+      "ekuitasAkhir": 72.76,
+      "fee": 4.84,
+      "mdd": -25.68,
+      "mddPct": -27,
+      "puncak": 95.11,
+      "terendah": 39.44,
+      "nSinyal": 3,
+      "nMasuk": 3,
+      "lewatModal": 0,
+      "modalDilewati": 0,
+      "lewatSlot": 0,
+      "unresolved": 0,
+      "eksposur": 0
+    },
+    "stres": {
+      "cabang": "stres",
+      "saldoAwal": 40,
+      "saldoAkhir": 72.76,
+      "realized": 32.76,
+      "ekuitasAkhir": 72.76,
+      "fee": 4.84,
+      "mdd": -25.68,
+      "mddPct": -27,
+      "puncak": 95.11,
+      "terendah": 39.44,
+      "nSinyal": 3,
+      "nMasuk": 3,
+      "lewatModal": 0,
+      "modalDilewati": 0,
+      "lewatSlot": 0,
+      "unresolved": 0,
+      "eksposur": 0
+    }
+  },
+  "portofolio_pw": {
+    "pusat": {
+      "cabang": "pusat",
+      "saldoAwal": 40,
+      "saldoAkhir": 64.33,
+      "realized": 24.33,
+      "ekuitasAkhir": 64.33,
+      "fee": 4.53,
+      "mdd": -10.31,
+      "mddPct": -13.8,
+      "puncak": 74.64,
+      "terendah": 39.44,
+      "nSinyal": 3,
+      "nMasuk": 3,
+      "lewatModal": 0,
+      "modalDilewati": 0,
+      "lewatSlot": 0,
+      "unresolved": 0,
+      "eksposur": 0
+    },
+    "stres": {
+      "cabang": "stres",
+      "saldoAwal": 40,
+      "saldoAkhir": 64.33,
+      "realized": 24.33,
+      "ekuitasAkhir": 64.33,
+      "fee": 4.53,
+      "mdd": -10.31,
+      "mddPct": -13.8,
+      "puncak": 74.64,
+      "terendah": 39.44,
+      "nSinyal": 3,
+      "nMasuk": 3,
+      "lewatModal": 0,
+      "modalDilewati": 0,
+      "lewatSlot": 0,
+      "unresolved": 0,
+      "eksposur": 0
+    }
+  },
+  "vonis": "BELUM CUKUP DATA"
+}
