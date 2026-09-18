@@ -26,7 +26,9 @@ export type NamaAturan =
   // RANCANGAN sumber luar MEMEBADI (18 Sep 2026) — pra-registrasi, `aktif: false`, sumber masih `catat-saja`.
   | "BD_SUMBER"
   // ALUR MEMEBADI dikodekan apa adanya sebagai varian paper BD (18 Sep 2026) — docs/riset/RANCANGAN-BD.md.
-  | "BD_DIP2TAHAP";
+  | "BD_DIP2TAHAP"
+  // Varian BP: MENGIKUTI call grup MEMEBADI apa adanya, atas perintah pemilik (18 Sep 2026).
+  | "BP_PLAN";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -475,6 +477,44 @@ export const ATURAN_BEKU: AturanBeku[] = [
       tpKali: 2, tpPorsi: 0.75, moonbagTrailPct: 40, clPct: 50, clBacaan: 2,
       liqDitarikPct: 50, horizonHari: 7, supportMinSkor: 40, supportTolPct: 2,
       modalUsd: 38, modalBandingUsd: 8,
+    },
+  },
+  {
+    nama: "BP_PLAN", versi: "BP-1", dibekukanPada: BEKU(2026, 9, 18, 11, 30), aktif: true,   // = 18 Sep 18:30 WIB
+    rationale:
+      "MENGIKUTI CALL GRUP MEMEBADI APA ADANYA — perintah pemilik 18 Sep 2026: 'ikuti saran dia gunakan saldo yang ada " +
+      "per posisi 20 dolar test. ikuti tp dan SL yang dikasi dan ambil di yang scenario B yang agak dalam'. Ini BUKAN " +
+      "varian hasil optimasi kami dan sengaja TIDAK memakai saringan strategi kami sendiri (skor rug, daftar hijau, umur " +
+      "token, anti-kejar konfluensi): menambahkannya akan membuat sinyal mereka tidak pernah tereksekusi sehingga uji " +
+      "pemilik tidak menjawab apa pun. SATUAN SINYAL = call pemilik grup (Badidoyo) di topik 'CA grade A' + kalimat " +
+      "instruksinya; alert BADI ALPHA yang tidak naik ke grade A BUKAN sinyal BP. ZONA: huruf skenario mereka TIDAK " +
+      "konsisten ($LCAT A = beli di support & B = breakout; gambar DOG A = Base Reclaim & B = Deep Discount), jadi yang " +
+      "dipakai adalah JENIS (support/pullback/dip/flush vs breakout/reclaim) lalu zona TERENDAH di antara yang berjenis " +
+      "support; tanpa skenario support sama sekali, zona terendah apa pun jenisnya. EXIT: TP & SL dari teks rencana " +
+      "mereka apa adanya; bila rencana tidak menyebut, kebiasaan grup TP +100 % jual 75 %, moonbag 25 %, CL -50 % " +
+      "(ditandai sumberTpSl='bawaan_grup' di kartu). Porsi jual tidak pernah mereka tulis -> 75 % dibagi RATA ke semua " +
+      "TP, moonbag 25 %. TANPA time-stop buatan kami. " +
+      "ANGKA KAMI (bukan angka mereka, tidak boleh disetel ulang sesudah melihat hasil -> BP-2): trailing moonbag 40 %, " +
+      "kedaluwarsa rencana 24 jam, toleransi isi 1 % di atas batas atas zona, last look tunda bila umpan vs pool beda >= 2x, " +
+      "jendela kalimat instruksi 90 menit, umur kartu TRADING PLAN yang boleh dipakai 12 jam. " +
+      "PENYIMPANGAN YANG DIAKUI: stop sebagian rencana mereka berbasis CLOSE candle 15m, sedangkan SL paper kami berbasis " +
+      "SENTUHAN harga -> kami keluar LEBIH CEPAT daripada rencana mereka, jadi hasil BP cenderung UNDERSTATE rencana itu. " +
+      "PENGAKUAN BIAS: tujuh rencana teks (pill, ZEREBLAST, UNIPCS, DOG, LCAT, ROOM, XP) dan 16 kartu RINGKASAN HARIAN " +
+      "SUDAH dilihat saat aturan ini ditulis; evaluasi hanya sah dari baris badi_plan yang dicatat SESUDAH pembekuan ini. " +
+      "Pra-registrasi penuh: docs/riset/RANCANGAN-BP.md.",
+    universe:
+      "Solana; CA yang ditempel pemilik grup MEMEBADI di topik 'CA grade A' (121 dari 197 pesan topik itu), tanpa " +
+      "penyaringan mcap/likuiditas/umur dari pihak kami",
+    kasusDesainDilihat: [
+      ...KASUS_DESAIN_DILIHAT,
+      "pill", "ZEREBLAST", "UNIPCS", "DOG", "LCAT", "ROOM", "XP", "RINGKASAN HARIAN 3-18 Sep",
+    ],
+    nilai: {
+      modalUsd: 20, maksPosisi: 2, kedaluwarsaJam: 24, remRugiTotalUsd: 20, remRugiHarianUsd: 20,
+      tpKaliBawaanPct: 100, tpPorsiBawaan: 0.75, moonbagPorsi: 0.25, clBawaanPct: 50,
+      trailingMoonbagPct: 40, toleransiZonaPct: 1, tolakBedaHargaKali: 2,
+      jendelaInstruksiMenit: 90, umurKartuJam: 12, tfKonfirmasi: "15m",
+      liqMinLiveUsd: 10_000, impactMaksPct: 5,
     },
   },
 ];

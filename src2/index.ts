@@ -233,6 +233,12 @@ async function main(): Promise<void> {
     // pantul +3 % = valid / jebol −3 % = batal). Gerbang WAJIB yang UNKNOWN tidak pernah dibaca sebagai lolos.
     // Job bounded + yield antar batch (server 1 core). BD TIDAK ada di pt.varianGerbang → paper saja.
     registerJob("bd", () => getConfig().bd.intervalDetik * 1000, jobAman("./belajar/bd.js", "bdTick", () => getConfig().bd.aktif));
+    // VARIAN BP (18 Sep 2026) — MENGIKUTI CALL GRUP MEMEBADI apa adanya atas perintah pemilik ($20/posisi,
+    // Solana, TP/SL dari rencana mereka, zona support TERDALAM). Rencana didaftarkan real-time lewat hook di
+    // sumberBadi; job ini hanya MEMANTAU rencana berstatus ANTRE (satu panggilan DexScreener per tick untuk
+    // semua tokennya). BP adalah SATU-SATUNYA varian di sini yang boleh naik live, dan hanya bila pemilik
+    // sendiri menjalankan `scripts/pasang-badi-plan.cjs --live=ya`; BPa & BPg paper selamanya.
+    registerJob("bp", () => getConfig().badiPlan.intervalDetik * 1000, jobAman("./belajar/mesinBp.js", "bpTick", () => getConfig().badiPlan.aktif));
     // REKENING PAPER $40 PER KEBIJAKAN (18 Sep 2026, Astra P2): nilai tanda posisi terbuka, perbarui kurva
     // ekuitas/drawdown, lalu TULIS BATCH satu transaksi. Semua saldo & slot dihitung di memori saat keputusan;
     // job ini hanya menyimpan — tanpa jaringan, beberapa query per menit (jauh di bawah 1 % CPU batch pagi).

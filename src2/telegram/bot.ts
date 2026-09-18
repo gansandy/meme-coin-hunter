@@ -333,6 +333,11 @@ export async function startBot(): Promise<boolean> {
   //   /ts → watchlist aktif (zona bawah + berikutnya, uji selesai, invalidasi, TP1/TP2, horizon, CA penuh) +
   //   rapor n kandidat per STATE, ledger entry per lengan, net tiap (lengan × kebijakan exit) pada cabang
   //   pusat & stres, dan label diagnostik runner. Tiap lengan = rekening $40 TERPISAH, jangan dijumlahkan.
+  // BP ("Badi Plan", 18 Sep 2026): rencana antre, posisi terisi, hasil, dan status saklar live + rem.
+  bot.command("bp", async (ctx) => {
+    try { const { teksBp } = await import("../belajar/mesinBp.js"); await ctx.reply(teksBp(), { parse_mode: "HTML" }); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("ts", async (ctx) => {
     try { const { teksTs } = await import("../belajar/ts.js"); await ctx.reply(teksTs().slice(0, 3900), { parse_mode: "HTML" }); }
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }

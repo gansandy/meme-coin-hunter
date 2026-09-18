@@ -185,6 +185,15 @@ export async function prosesPesanBadi(p: PesanBadi, o: { db?: Database.Database 
     p.editDate ?? null, p.fwdDari ?? null, p.punyaMedia ? 1 : 0, p.groupedId ?? null);
   if (r.changes === 0) return 0; // pesan sudah pernah dicatat
   const pesanId = Number(r.lastInsertRowid);
+  // VARIAN BP (18 Sep 2026, perintah pemilik "ikuti signal group meme badi live"): satu-satunya jalur yang
+  // BOLEH bertindak atas pesan MEMEBADI. Dipasang di sini supaya SETIAP pesan baru (call, kalimat instruksi,
+  // kartu TRADING PLAN, pembatalan) lewat satu pintu, dan idempoten karena hanya jalan saat baris ini BARU.
+  // Modul ini sendiri tetap `catat-saja`: ia tidak membuka posisi dan tidak mengirim kartu.
+  if (getConfig().badiPlan.aktif) {
+    void import("./mesinBp.js")
+      .then((m) => m.prosesPesanBp({ padaPesan: p.padaPesan, padaTerima: p.padaTerima, msgId: p.msgId, kanal, pengirim: p.pengirim, teks: p.teks }))
+      .catch((err) => logger.warn({ err: String(err) }, "BP: hook pesan gagal"));
+  }
   if (!jenisMenjadiCall(kartu.jenis)) return 0;
 
   const dariKlaim = kartu.jenis === "klaim-hasil";

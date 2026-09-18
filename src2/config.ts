@@ -1573,6 +1573,54 @@ export const ConfigSchema = z.object({
     topik: z.record(z.string(), z.string()).default({}),
     minCallTerukur: z.number().int().min(1).default(20),
   }).default({ aktif: true, status: "catat-saja", chats: ["memebadi"], topik: {}, minCallTerukur: 20 }),
+  // VARIAN BP ("Badi Plan", 18 Sep 2026) — MENGIKUTI CALL GRUP MEMEBADI atas perintah pemilik: "ikuti saran dia
+  // gunakan saldo yang ada per posisi 20 dolar test. ikuti tp dan SL yang dikasi dan ambil di yang scenario B yang
+  // agak dalam". Satuan sinyalnya CALL PEMILIK GRUP di topik "CA grade A" + kalimat instruksinya, BUKAN kartu bot
+  // dan BUKAN alert BADI ALPHA. Mesin: src2/belajar/mesinBp.ts; parser: src2/belajar/badiPlan.ts.
+  //
+  // LIVE BAKU MATI. Uang nyata hanya mengalir bila SEMUA ini benar: badiPlan.live = true DAN "BP" ada di
+  // gmgnTrade.varianChain.solana DAN gmgnTrade.modalVarianUsd.BP = 20 DAN gmgnTrade.aktif. Ketiganya dipasang
+  // sekaligus oleh `node scripts/pasang-badi-plan.cjs --live=ya`, yang DIJALANKAN PEMILIK SENDIRI.
+  badiPlan: z.object({
+    aktif: z.boolean().default(true),        // paper + antre + kartu
+    live: z.boolean().default(false),        // saklar uang nyata — hanya pemilik yang menyalakan
+    chain: z.string().default("solana"),
+    modalUsd: z.number().default(20),
+    maksPosisi: z.number().int().default(2),
+    cadanganFeeUsd: z.number().default(3),
+    kedaluwarsaJam: z.number().default(24),
+    remRugiTotalUsd: z.number().default(20),
+    remRugiHarianUsd: z.number().default(20),
+    /** pengirim yang SAH sebagai sumber instruksi. `mrbadidoyo` tidak cocok dengan HANDLE_PUBLIK di
+     *  sumberBadi.ts sehingga tersimpan sebagai hash `anggota#ba34f5` (949 pesan, penulis semua RINGKASAN
+     *  HARIAN & 121 pesan CA grade A). Keduanya didaftarkan supaya identitasnya tidak putus. */
+    pemilikGrup: z.array(z.string()).default(["anggota#ba34f5", "mrbadidoyo", "badidoyo"]),
+    kanalCall: z.array(z.string()).default(["CA grade A"]),
+    kanalInstruksi: z.array(z.string()).default(["CA grade A", "TOKEN HOT DI X", "General"]),
+    jendelaInstruksiMenit: z.number().default(90),   // call -> kalimat instruksi menyusul (LCAT: 1 & 37 mnt)
+    umurKartuJam: z.number().default(12),            // umur maksimum kartu TRADING PLAN yang boleh dipakai
+    intervalDetik: z.number().default(15),
+    maksPantau: z.number().int().default(8),         // rencana ANTRE yang dipantau per tick (server 1 core)
+    toleransiZonaPct: z.number().default(1),         // isi hanya bila harga <= batas atas zona + 1 %
+    tolakBedaHargaKali: z.number().default(2),       // last look: umpan vs pool beda >= 2x -> tunda isi
+    gasTanpaZonaPaper: z.boolean().default(true),    // call "Gas" tanpa zona -> posisi PAPER BPg (tidak pernah live)
+    konfirmasiCandle: z.boolean().default(true),     // hormati syarat "candle 15m close di atas $X"
+    tfKonfirmasi: z.string().default("15m"),
+    /** ANGKA KAMI, bukan angka mereka: rencana mereka tidak pernah mengatur sisa sesudah TP terakhir. */
+    trailingMoonbagPct: z.number().default(40),
+    fibLabel: z.boolean().default(true),             // LABEL fib di kartu; tidak pernah mengubah keputusan
+    fibJendelaJam: z.number().default(24),
+    fibTolPct: z.number().default(3),
+  }).default({
+    aktif: true, live: false, chain: "solana", modalUsd: 20, maksPosisi: 2, cadanganFeeUsd: 3,
+    kedaluwarsaJam: 24, remRugiTotalUsd: 20, remRugiHarianUsd: 20,
+    pemilikGrup: ["anggota#ba34f5", "mrbadidoyo", "badidoyo"],
+    kanalCall: ["CA grade A"], kanalInstruksi: ["CA grade A", "TOKEN HOT DI X", "General"],
+    jendelaInstruksiMenit: 90, umurKartuJam: 12, intervalDetik: 15, maksPantau: 8,
+    toleransiZonaPct: 1, tolakBedaHargaKali: 2, gasTanpaZonaPaper: true,
+    konfirmasiCandle: true, tfKonfirmasi: "15m", trailingMoonbagPct: 40,
+    fibLabel: true, fibJendelaJam: 24, fibTolPct: 3,
+  }),
   // GRUP SCAN (18 Sep 2026) — SATU-SATUNYA jalur MENULIS ke Telegram lewat sesi akun pemilik. Pemilik membuat grup
   // khusus ("Scan Group": akun pemilik + bot Rick + bot TokenScan) dan mengizinkan bot mengirim CA ke sana supaya
   // kartu data tokennya bisa dibaca. Pagar keras & alasannya ada di `src2/belajar/scanGrup.ts`.

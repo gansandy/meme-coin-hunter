@@ -522,3 +522,73 @@ export function resistanceTerdekat(h: HasilSupport, minSkor = 35): ZonaSupport |
   const c = h.zona.filter((z) => z.valid && z.skor >= minSkor && z.hi > h.harga!);
   return c.length ? c.sort((a, b) => a.lo - b.lo)[0]! : null;
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════
+// FIBONACCI — LABEL SAJA (18 Sep 2026, permintaan pemilik lewat PM).
+//
+// Pemilik melihat MEMEBADI memakai fib sebagai PENGUAT level, bukan sebagai pemicu sendiri:
+//   [TOKEN HOT DI X/2036, 15 Sep] "S5 $295-314K (MAJOR: node $127K + fib 0.618)"
+//   [CA DARI MEMBER/2591, 16 Sep] "Target 1 = 61.8% retracement"
+//
+// ⚠ BATAS YANG DISENGAJA: fungsi di bawah TIDAK menyentuh `BOBOT`, `PELENGKAP`, `KELUARGA`,
+// `deteksiSupport`, maupun ambang mana pun di atasnya. Eksperimen yang sudah BEKU (TS, KAWANAN7
+// BUY+SUP, DIPLIQ) memakai skor itu apa adanya; menambah fib ke skor akan memutus perbandingan
+// sebelum/sesudah mereka. Sampai ada pra-registrasi baru, fib hanya boleh muncul sebagai LABEL di
+// kartu dan kolom catatan.
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════
+
+/** Rasio retracement yang dipakai grup (dan pasar pada umumnya). */
+export const RASIO_FIB = [0.382, 0.5, 0.618, 0.786] as const;
+
+export interface LevelFib { rasio: number; harga: number }
+
+/**
+ * Retracement fib dari satu impuls naik `swingLow` → `swingHigh`, MURNI (tanpa DB/jaringan/waktu).
+ * harga(r) = swingHigh - (swingHigh - swingLow) * r, jadi 0,618 berada DI BAWAH 0,382 — makin dalam
+ * retracement-nya, makin rendah harganya. Mengembalikan [] bila impulsnya tidak sah (high ≤ low).
+ *
+ * TANPA LOOK-AHEAD: pemanggil wajib menyerahkan swing yang seluruhnya terbentuk sebelum `pada`
+ * (mis. dari `deteksiSupport(...).zona` yang sudah menghormati `pada`, atau dari bar ≤ `pada`).
+ */
+export function levelFibonacci(swingLow: number, swingHigh: number): LevelFib[] {
+  if (!(swingLow > 0) || !(swingHigh > swingLow)) return [];
+  const rentang = swingHigh - swingLow;
+  return RASIO_FIB.map((r) => ({ rasio: r, harga: swingHigh - rentang * r }));
+}
+
+/**
+ * Impuls naik yang dipakai menggambar retracement, dari bar dengan ts ≤ `pada`:
+ *   puncak = harga TERTINGGI di jendela · dasar = harga TERENDAH SEBELUM puncak itu.
+ * Ini definisi yang dipakai saat menarik fib di chart (dari dasar impuls ke puncaknya), dan sengaja
+ * BUKAN "low mana pun yang diikuti bar lebih tinggi" — yang terakhir itu akan memilih pantulan kecil
+ * paling baru sebagai "puncak" (100 → 80 → 160 → 120 akan terbaca 80 → 120, bukan 80 → 160).
+ * null bila bar kurang dari 2, tidak ada bar sebelum puncak, atau tidak ada kenaikan.
+ */
+export function impulsTerakhir(bar: BarHarga[], pada: number): { low: number; high: number; tsLow: number; tsHigh: number } | null {
+  const b = bar.filter((x) => x.ts <= pada && x.harga > 0).sort((x, y) => x.ts - y.ts);
+  if (b.length < 2) return null;
+  let iHigh = 0;
+  for (let i = 1; i < b.length; i++) if (b[i]!.harga > b[iHigh]!.harga) iHigh = i;
+  if (iHigh === 0) return null; // puncak di bar pertama → tidak ada impuls naik di jendela ini
+  let iLow = 0;
+  for (let i = 1; i < iHigh; i++) if (b[i]!.harga < b[iLow]!.harga) iLow = i;
+  const h = { low: b[iLow]!.harga, high: b[iHigh]!.harga, tsLow: b[iLow]!.ts, tsHigh: b[iHigh]!.ts };
+  return h.high > h.low ? h : null;
+}
+
+/**
+ * LABEL konfluensi: apakah zona [lo, hi] berimpit (≤ `tolPct` %) dengan salah satu level fib.
+ * Mengembalikan teks siap tempel di kartu ("fib 0,618 ≈ $28,4k") atau null. Tidak pernah dipakai
+ * sebagai gerbang, skor, atau alasan menolak/menerima apa pun.
+ */
+export function konfluensiFib(lo: number, hi: number, fib: LevelFib[], tolPct = 3): string | null {
+  if (!(lo > 0) || !(hi >= lo) || fib.length === 0) return null;
+  const tengah = (lo + hi) / 2;
+  const cocok = fib
+    .map((f) => ({ f, jarakPct: Math.min(Math.abs(f.harga - lo), Math.abs(f.harga - hi), Math.abs(f.harga - tengah)) / tengah * 100 }))
+    .filter((x) => x.jarakPct <= tolPct)
+    .sort((a, b) => a.jarakPct - b.jarakPct);
+  if (cocok.length === 0) return null;
+  const t = cocok[0]!;
+  return `fib ${String(t.f.rasio).replace(".", ",")} ≈ ${t.f.harga >= 1 ? "$" + t.f.harga.toFixed(2) : "$" + t.f.harga.toPrecision(3)} (beda ${t.jarakPct.toFixed(1)} %)`;
+}
