@@ -432,16 +432,26 @@ async function checkWalletExit(positionId: number): Promise<void> {
 // monitorTick berjalan bersamaan. Ini TIDAK mencegah tabrakan dengan job "pantau-cepat" (proses posisi yang
 // sama lewat processPosition) — itu dijaga di lapisan bawah, lihat finishPosition().
 let monitorTickJalan = false;
+let monitorTickMulai = 0;
+// Katup pengaman (tinjauan Fable 19 Sep): tick yang TIDAK PERNAH settle tidak boleh mematikan pemantauan SL/TP
+// selamanya. Setelah 5 menit flag dianggap basi dan tick baru diizinkan; penutupan ganda tetap dicegah finishPosition().
+const MONITOR_TICK_BASI_MS = 5 * 60_000;
 export async function monitorTick(signal?: AbortSignal): Promise<void> {
+  if (monitorTickJalan && Date.now() - monitorTickMulai >= MONITOR_TICK_BASI_MS) {
+    logger.warn("monitorTick: tick lama menggantung > 5 menit — flag dianggap basi, tick baru dijalankan.");
+    monitorTickJalan = false;
+  }
   if (monitorTickJalan) {
     logger.warn("monitorTick: tick sebelumnya masih berjalan (kemungkinan dilepas watchdog) — tick ini dilewati.");
     return;
   }
   monitorTickJalan = true;
+  const mulaiKu = (monitorTickMulai = Date.now());
   try {
     await monitorTickInti(signal);
   } finally {
-    monitorTickJalan = false;
+    // Hanya tick pemilik flag yang boleh melepasnya (tick basi yang selesai belakangan tidak mengganggu tick baru).
+    if (monitorTickMulai === mulaiKu) monitorTickJalan = false;
   }
 }
 
