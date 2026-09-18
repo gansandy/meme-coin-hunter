@@ -91,6 +91,8 @@ async function main(): Promise<void> {
   for (const [k, n] of [...perTopik.entries()].sort((a, b) => b[1] - a[1])) console.log(`  ${k}: ${n}`);
 }
 
-if (process.argv[1]?.includes("backfill-badi")) {
+// Cocok PERSIS berkas ini: `includes("backfill-badi")` juga benar untuk backfill-badi-media.ts yang
+// mengimpor topikPesan() dari sini — lintasan pertama tidak boleh ikut jalan saat lintasan kedua dipanggil.
+if (/backfill-badi\.[cm]?ts$/.test(process.argv[1] ?? "")) {
   main().then(() => process.exit(0)).catch((e) => { console.error(String(e).slice(0, 400)); process.exit(1); });
 }

@@ -1,0 +1,1813 @@
+{
+ "dibuat": 1789730964722,
+ "dibuatWib": "2026-09-18 18:29",
+ "sumber": "badi_pesan backfill=1 (CA grade A 197 + RINGKASAN HARIAN 26); gambar di data/badi-media (gitignored)",
+ "peringatan": "kelipatan = KLAIM mereka (acuan First Call TokenScan saat CA ditempel, tanpa biaya/slippage/fill) — BELUM diverifikasi harga oleh kita",
+ "rekap": {
+  "nCall": 35,
+  "hijau": 14,
+  "merah": 8,
+  "kuning": 0,
+  "tanpaHasil": 13,
+  "nBarisRingkasan": 49,
+  "perHari": {
+   "2026-09-03": {
+    "call": 1,
+    "hijau": 0,
+    "merah": 1,
+    "kuning": 0,
+    "tanpaHasil": 0
+   },
+   "2026-09-04": {
+    "call": 6,
+    "hijau": 3,
+    "merah": 0,
+    "kuning": 0,
+    "tanpaHasil": 3
+   },
+   "2026-09-05": {
+    "call": 2,
+    "hijau": 0,
+    "merah": 1,
+    "kuning": 0,
+    "tanpaHasil": 1
+   },
+   "2026-09-06": {
+    "call": 8,
+    "hijau": 3,
+    "merah": 2,
+    "kuning": 0,
+    "tanpaHasil": 3
+   },
+   "2026-09-07": {
+    "call": 2,
+    "hijau": 0,
+    "merah": 1,
+    "kuning": 0,
+    "tanpaHasil": 1
+   },
+   "2026-09-08": {
+    "call": 3,
+    "hijau": 1,
+    "merah": 0,
+    "kuning": 0,
+    "tanpaHasil": 2
+   },
+   "2026-09-09": {
+    "call": 2,
+    "hijau": 1,
+    "merah": 0,
+    "kuning": 0,
+    "tanpaHasil": 1
+   },
+   "2026-09-10": {
+    "call": 1,
+    "hijau": 0,
+    "merah": 1,
+    "kuning": 0,
+    "tanpaHasil": 0
+   },
+   "2026-09-11": {
+    "call": 1,
+    "hijau": 1,
+    "merah": 0,
+    "kuning": 0,
+    "tanpaHasil": 0
+   },
+   "2026-09-17": {
+    "call": 7,
+    "hijau": 4,
+    "merah": 1,
+    "kuning": 0,
+    "tanpaHasil": 2
+   },
+   "2026-09-18": {
+    "call": 2,
+    "hijau": 1,
+    "merah": 1,
+    "kuning": 0,
+    "tanpaHasil": 0
+   }
+  },
+  "barisRingkasanTanpaCall": 29
+ },
+ "calls": [
+  {
+   "msgId": 73,
+   "pada": 1788448930000,
+   "padaWib": "2026-09-03 22:22",
+   "hari": "2026-09-03",
+   "ca": "C1JVw9Eecb13VRiVyV4QpXFpQNaJjmXWAXoFaGynpump",
+   "ticker": "HIERO",
+   "mcapSaatCall": 44140,
+   "teksCall": "MC 40k",
+   "instruksi": [
+    {
+     "msgId": 89,
+     "padaWib": "2026-09-03 23:59",
+     "teks": "Sementara sy masih aped di $HIERO yg lainnya masih belum ada yg lolos menurut sy"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🔴",
+    "kelipatan": null,
+    "catatan": "HIERO loss",
+    "tanggal": "2026-09-03",
+    "msgId": 222
+   }
+  },
+  {
+   "msgId": 102,
+   "pada": 1788462232000,
+   "padaWib": "2026-09-04 02:03",
+   "hari": "2026-09-04",
+   "ca": "CbyTNf7UPzvewHh4Zp6umogM2RWahhmGRJWLJnPwpump",
+   "ticker": "BIKETYSON",
+   "mcapSaatCall": 448350,
+   "teksCall": "Amati komunitas dan cari dip",
+   "instruksi": [],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 6.7,
+    "catatan": "Biketyson 6,7X",
+    "tanggal": "2026-09-03",
+    "msgId": 222
+   }
+  },
+  {
+   "msgId": 107,
+   "pada": 1788464142000,
+   "padaWib": "2026-09-04 02:35",
+   "hari": "2026-09-04",
+   "ca": "Ae5bfgg6DbxqZny2JSsuGYJnhQEKzNkqVL7SsdqUpump",
+   "ticker": "CYBERCABS",
+   "mcapSaatCall": 75850,
+   "teksCall": "Gas",
+   "instruksi": [],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 2.7,
+    "catatan": "Cybercabs 2,7X",
+    "tanggal": "2026-09-03",
+    "msgId": 222
+   }
+  },
+  {
+   "msgId": 115,
+   "pada": 1788466725000,
+   "padaWib": "2026-09-04 03:18",
+   "hari": "2026-09-04",
+   "ca": "917vmMXeo1Cim7W92Cd8MPF7j3624xYmh9xksnc1pump",
+   "ticker": "USELESSCAT",
+   "mcapSaatCall": 69000,
+   "teksCall": null,
+   "instruksi": [],
+   "gambarDekat": [],
+   "hasil": null
+  },
+  {
+   "msgId": 213,
+   "pada": 1788519898000,
+   "padaWib": "2026-09-04 18:04",
+   "hari": "2026-09-04",
+   "ca": "8yyU8D2mB7DTDxAHpGkkVsvGdPvWfQCQHqPdqLMnpump",
+   "ticker": "BRUCEBEE",
+   "mcapSaatCall": 12970,
+   "teksCall": "Nemu token ini. Tp devnya selalu gagal bikin token. Apa perlu di coba??",
+   "instruksi": [
+    {
+     "msgId": 227,
+     "padaWib": "2026-09-04 18:30",
+     "teks": "Bismillah running"
+    },
+    {
+     "msgId": 236,
+     "padaWib": "2026-09-04 20:18",
+     "teks": "Kalau cari dip mungkin cari entri di MC550"
+    },
+    {
+     "msgId": 238,
+     "padaWib": "2026-09-04 20:57",
+     "teks": "Ternyata dipnya cuma sampe 650"
+    },
+    {
+     "msgId": 245,
+     "padaWib": "2026-09-04 21:25",
+     "teks": "Ini masih ku pantau, nunggu dip, kalau kolnya udah keluar baru aped"
+    },
+    {
+     "msgId": 249,
+     "padaWib": "2026-09-04 21:35",
+     "teks": "Kolnya udah pada keluar, tinggal slinglor sama sheep. Tp belum aped. Masih mantau dulu. Kalau volume semakin sepi sy nggak masuk"
+    },
+    {
+     "msgId": 250,
+     "padaWib": "2026-09-04 21:36",
+     "teks": "Gas lah. Mumpung di 150 k"
+    }
+   ],
+   "gambarDekat": [
+    "ca-grade-a/225.jpg",
+    "ca-grade-a/226.jpg"
+   ],
+   "hasil": null
+  },
+  {
+   "msgId": 242,
+   "pada": 1788531138000,
+   "padaWib": "2026-09-04 21:12",
+   "hari": "2026-09-04",
+   "ca": "9CzNGAEutxKHJ5CwYC5Lk8X8YzgYrQnvKChP2BFEpump",
+   "ticker": "MEMES",
+   "mcapSaatCall": 520000,
+   "teksCall": "Tp masih banyak influencer disini. Tunggu dip, Mungkin kalau aped profit dikit segera keluar, biasanya kalau mereka udah jual coin langsung nyungsep",
+   "instruksi": [
+    {
+     "msgId": 245,
+     "padaWib": "2026-09-04 21:25",
+     "teks": "Ini masih ku pantau, nunggu dip, kalau kolnya udah keluar baru aped"
+    },
+    {
+     "msgId": 249,
+     "padaWib": "2026-09-04 21:35",
+     "teks": "Kolnya udah pada keluar, tinggal slinglor sama sheep. Tp belum aped. Masih mantau dulu. Kalau volume semakin sepi sy nggak masuk"
+    },
+    {
+     "msgId": 250,
+     "padaWib": "2026-09-04 21:36",
+     "teks": "Gas lah. Mumpung di 150 k"
+    },
+    {
+     "msgId": 257,
+     "padaWib": "2026-09-04 22:19",
+     "teks": "Ternyata beneran nyungsep. Untung belum jadi aped🤔"
+    },
+    {
+     "msgId": 262,
+     "padaWib": "2026-09-04 23:42",
+     "teks": "Yg td ikut aped di sini udah naik hampir 2X"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 3.6,
+    "catatan": "Meme 3,6X",
+    "tanggal": "2026-09-09",
+    "msgId": 1128
+   }
+  },
+  {
+   "msgId": 263,
+   "pada": 1788541138000,
+   "padaWib": "2026-09-04 23:58",
+   "hari": "2026-09-04",
+   "ca": "F6tYSwaS8kJozNK9wQKwfrGNNmgYCArDdub6E4T1pump",
+   "ticker": "USELESSTROLL",
+   "mcapSaatCall": 84400,
+   "teksCall": "⚡ LAUNCH BARU COCOK MEME (umur 5 menit) 📝 Keyword viral: useless 🪙 USELESSTROLL — Useless Troll MC: $75.9K CA: ⚡ https://trade.padre.gg/trade/solana/F6tYSwaS8",
+   "instruksi": [],
+   "gambarDekat": [],
+   "hasil": null
+  },
+  {
+   "msgId": 277,
+   "pada": 1788549255000,
+   "padaWib": "2026-09-05 02:14",
+   "hari": "2026-09-05",
+   "ca": "5Cbrtd7xGDYrqAgMCrib44Jsw6oZyyru6srAUMoxpump",
+   "ticker": null,
+   "mcapSaatCall": 56.78,
+   "teksCall": "🟡 🎯 BADIDOYO ALPHA — SELFIE 🟡 👁 AMATI DULU 💰 MC: $56,780 | FDV: $56,780 💧 Liq: ⚠️ $18,486 (33% dari MC) 📈 1h: 36.31% | 5m: -5.64% ⚖️ Buy/Sell 1h: 1,016/9",
+   "instruksi": [],
+   "gambarDekat": [],
+   "hasil": null
+  },
+  {
+   "msgId": 325,
+   "pada": 1788621717000,
+   "padaWib": "2026-09-05 22:21",
+   "hari": "2026-09-05",
+   "ca": "BeEsw3envYayPeS9nLa7nGo1PpcmKkVK8Z7xdFtvpump",
+   "ticker": "GPT6A",
+   "mcapSaatCall": 85860,
+   "teksCall": "🟡 🎯 BADIDOYO ALPHA — GPT6A 🟡 👁 AMATI DULU 💰 MC: $81,720 | FDV: $81,720 💧 Liq: ✅ $23,042 (28% dari MC) 📈 1h: 92.71% | 5m: -6.86% ⚖️ Buy/Sell 1h: 4,821/1,2",
+   "instruksi": [
+    {
+     "msgId": 328,
+     "padaWib": "2026-09-05 22:24",
+     "teks": "Pantau dulu, cari dip"
+    },
+    {
+     "msgId": 329,
+     "padaWib": "2026-09-05 22:24",
+     "teks": "Ambil 30/50 % karena feenya separuh batas normal"
+    },
+    {
+     "msgId": 330,
+     "padaWib": "2026-09-05 22:25",
+     "teks": "Kalau sy pribadi kalau ambil dip 50-80% dari ATH"
+    },
+    {
+     "msgId": 332,
+     "padaWib": "2026-09-05 22:32",
+     "teks": "Nu ggu jemputan di MC22k"
+    },
+    {
+     "msgId": 333,
+     "padaWib": "2026-09-05 22:34",
+     "teks": "Kejemput malah bablas 🤣🤣"
+    },
+    {
+     "msgId": 335,
+     "padaWib": "2026-09-05 22:39",
+     "teks": "Junam😱"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🔴",
+    "kelipatan": null,
+    "catatan": "GPT6A",
+    "tanggal": "2026-09-05",
+    "msgId": 404
+   }
+  },
+  {
+   "msgId": 341,
+   "pada": 1788629696000,
+   "padaWib": "2026-09-06 00:34",
+   "hari": "2026-09-06",
+   "ca": "2CPhCZqMg94nZ59Qds3tQ2sS9L6rPMLs9MkzvQ6Kpump",
+   "ticker": "PVP",
+   "mcapSaatCall": 71700,
+   "teksCall": "📋 LAPORAN BADIDOG — ANALISA MENDALAM Token: PVP (PumpVsPons) CA: DEX: PumpSwap (migrated from pump.fun) Pair: D9MEdFzosynkkoEnQExNvv1XUsP3Pc6B1jjMSNYYMcjB Umur",
+   "instruksi": [
+    {
+     "msgId": 353,
+     "padaWib": "2026-09-06 01:23",
+     "teks": "Cari dip"
+    },
+    {
+     "msgId": 355,
+     "padaWib": "2026-09-06 01:25",
+     "teks": "> Bottom line: Tony fundamentalnya OK tapi churn & creator exit bikin kurang yakin. PVP (token sebelumnya) lebih menarik untuk entry early — momentum lebih bers"
+    },
+    {
+     "msgId": 360,
+     "padaWib": "2026-09-06 01:45",
+     "teks": "Terjemput entry di MC 28k"
+    },
+    {
+     "msgId": 367,
+     "padaWib": "2026-09-06 02:16",
+     "teks": "Alhamdulillah... Naik 3X dari dip"
+    },
+    {
+     "msgId": 371,
+     "padaWib": "2026-09-06 02:44",
+     "teks": "Naik 7X🤑"
+    },
+    {
+     "msgId": 382,
+     "padaWib": "2026-09-06 08:15",
+     "teks": "Gas"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 3,
+    "catatan": "PVP 3X",
+    "tanggal": "2026-09-05",
+    "msgId": 404
+   }
+  },
+  {
+   "msgId": 341,
+   "pada": 1788629696000,
+   "padaWib": "2026-09-06 00:34",
+   "hari": "2026-09-06",
+   "ca": "D9MEdFzosynkkoEnQExNvv1XUsP3Pc6B1jjMSNYYMcjB",
+   "ticker": null,
+   "mcapSaatCall": 3.7,
+   "teksCall": "📋 LAPORAN BADIDOG — ANALISA MENDALAM Token: PVP (PumpVsPons) CA: 2CPhCZqMg94nZ59Qds3tQ2sS9L6rPMLs9MkzvQ6Kpump DEX: PumpSwap (migrated from pump.fun) Pair: Umur",
+   "instruksi": [
+    {
+     "msgId": 353,
+     "padaWib": "2026-09-06 01:23",
+     "teks": "Cari dip"
+    },
+    {
+     "msgId": 355,
+     "padaWib": "2026-09-06 01:25",
+     "teks": "> Bottom line: Tony fundamentalnya OK tapi churn & creator exit bikin kurang yakin. PVP (token sebelumnya) lebih menarik untuk entry early — momentum lebih bers"
+    },
+    {
+     "msgId": 360,
+     "padaWib": "2026-09-06 01:45",
+     "teks": "Terjemput entry di MC 28k"
+    },
+    {
+     "msgId": 367,
+     "padaWib": "2026-09-06 02:16",
+     "teks": "Alhamdulillah... Naik 3X dari dip"
+    },
+    {
+     "msgId": 371,
+     "padaWib": "2026-09-06 02:44",
+     "teks": "Naik 7X🤑"
+    },
+    {
+     "msgId": 382,
+     "padaWib": "2026-09-06 08:15",
+     "teks": "Gas"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": null
+  },
+  {
+   "msgId": 350,
+   "pada": 1788632492000,
+   "padaWib": "2026-09-06 01:21",
+   "hari": "2026-09-06",
+   "ca": "3sSbDu4q4rfKirh7k1gTNteMJaDQYWUSbgJ5dTXXpump",
+   "ticker": "TONY",
+   "mcapSaatCall": 121560,
+   "teksCall": "🟡 🎯 BADIDOYO ALPHA — Tony 🟡 👁 AMATI DULU 💰 MC: $122,884 | FDV: $122,884 💧 Liq: ✅ $28,781 (23% dari MC) 📈 1h: 192% | 5m: 46.01% ⚖️ Buy/Sell 1h: 3,625/2,92",
+   "instruksi": [
+    {
+     "msgId": 353,
+     "padaWib": "2026-09-06 01:23",
+     "teks": "Cari dip"
+    },
+    {
+     "msgId": 355,
+     "padaWib": "2026-09-06 01:25",
+     "teks": "> Bottom line: Tony fundamentalnya OK tapi churn & creator exit bikin kurang yakin. PVP (token sebelumnya) lebih menarik untuk entry early — momentum lebih bers"
+    },
+    {
+     "msgId": 360,
+     "padaWib": "2026-09-06 01:45",
+     "teks": "Terjemput entry di MC 28k"
+    },
+    {
+     "msgId": 367,
+     "padaWib": "2026-09-06 02:16",
+     "teks": "Alhamdulillah... Naik 3X dari dip"
+    },
+    {
+     "msgId": 371,
+     "padaWib": "2026-09-06 02:44",
+     "teks": "Naik 7X🤑"
+    },
+    {
+     "msgId": 382,
+     "padaWib": "2026-09-06 08:15",
+     "teks": "Gas"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 7,
+    "catatan": "Tony 7X",
+    "tanggal": "2026-09-05",
+    "msgId": 404
+   }
+  },
+  {
+   "msgId": 354,
+   "pada": 1788632729000,
+   "padaWib": "2026-09-06 01:25",
+   "hari": "2026-09-06",
+   "ca": "Byo3JRvYwiDiRbq9ehkEup5rpx5A48y4foegGWyagMVX",
+   "ticker": null,
+   "mcapSaatCall": null,
+   "teksCall": "📋 LAPORAN BADIDOG — ANALISA MENDALAM Token: Tony CA: 3sSbDu4q4rfKirh7k1gTNteMJaDQYWUSbgJ5dTXXpump DEX: PumpSwap (migrated from pump.fun) + Meteora/Orca minor p",
+   "instruksi": [
+    {
+     "msgId": 355,
+     "padaWib": "2026-09-06 01:25",
+     "teks": "> Bottom line: Tony fundamentalnya OK tapi churn & creator exit bikin kurang yakin. PVP (token sebelumnya) lebih menarik untuk entry early — momentum lebih bers"
+    },
+    {
+     "msgId": 360,
+     "padaWib": "2026-09-06 01:45",
+     "teks": "Terjemput entry di MC 28k"
+    },
+    {
+     "msgId": 367,
+     "padaWib": "2026-09-06 02:16",
+     "teks": "Alhamdulillah... Naik 3X dari dip"
+    },
+    {
+     "msgId": 371,
+     "padaWib": "2026-09-06 02:44",
+     "teks": "Naik 7X🤑"
+    },
+    {
+     "msgId": 382,
+     "padaWib": "2026-09-06 08:15",
+     "teks": "Gas"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": null
+  },
+  {
+   "msgId": 383,
+   "pada": 1788657306000,
+   "padaWib": "2026-09-06 08:15",
+   "hari": "2026-09-06",
+   "ca": "3URpNcV9wAPjwMAyuBsPjwwkGN9wFJuwcRs3RMbdpair",
+   "ticker": "PAIRZ",
+   "mcapSaatCall": 403650,
+   "teksCall": "🎯 PAIRZ (Pump.fun) CA: Lihat di: GMGN https://gmgn.ai/sol/token/3URpNcV9wAPjwMAyuBsPjwwkGN9wFJuwcRs3RMbdpair · OKX https://web3.okx.com/web3/detail/token/501_3",
+   "instruksi": [
+    {
+     "msgId": 382,
+     "padaWib": "2026-09-06 08:15",
+     "teks": "Gas"
+    },
+    {
+     "msgId": 399,
+     "padaWib": "2026-09-06 10:12",
+     "teks": "Gas lah tipis2, siapa tau meledak🤭"
+    },
+    {
+     "msgId": 401,
+     "padaWib": "2026-09-06 10:30",
+     "teks": "Barusan dev paid dex"
+    },
+    {
+     "msgId": 408,
+     "padaWib": "2026-09-06 11:40",
+     "teks": "Niat bener devnya. Biasanya coin meme di lock 2-4 minggu. Ini 5 tahun 😄"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": null
+  },
+  {
+   "msgId": 395,
+   "pada": 1788663867000,
+   "padaWib": "2026-09-06 10:04",
+   "hari": "2026-09-06",
+   "ca": "CL36KyGaMN8Wcd5VE1RyXdYKsXTva2MigumiMz3npump",
+   "ticker": "FATPARROT",
+   "mcapSaatCall": 4250,
+   "teksCall": null,
+   "instruksi": [
+    {
+     "msgId": 399,
+     "padaWib": "2026-09-06 10:12",
+     "teks": "Gas lah tipis2, siapa tau meledak🤭"
+    },
+    {
+     "msgId": 401,
+     "padaWib": "2026-09-06 10:30",
+     "teks": "Barusan dev paid dex"
+    },
+    {
+     "msgId": 408,
+     "padaWib": "2026-09-06 11:40",
+     "teks": "Niat bener devnya. Biasanya coin meme di lock 2-4 minggu. Ini 5 tahun 😄"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 3,
+    "catatan": "Fatparrot 3X",
+    "tanggal": "2026-09-06",
+    "msgId": 650
+   }
+  },
+  {
+   "msgId": 444,
+   "pada": 1788707245000,
+   "padaWib": "2026-09-06 22:07",
+   "hari": "2026-09-06",
+   "ca": "2rA7wLGp7EqXZdpGx268ZojNNKWovkUWRKEa96VBpump",
+   "ticker": "GEKKO",
+   "mcapSaatCall": 54420,
+   "teksCall": null,
+   "instruksi": [
+    {
+     "msgId": 454,
+     "padaWib": "2026-09-06 22:17",
+     "teks": "Gassss"
+    },
+    {
+     "msgId": 469,
+     "padaWib": "2026-09-07 00:42",
+     "teks": "Yg td telat entri Fatparrot jangan lupa amankan modal👍🏻👍🏻"
+    },
+    {
+     "msgId": 470,
+     "padaWib": "2026-09-07 00:43",
+     "teks": "Yg entri barengan saya di 4k udah 3X 🚀🚀🚀"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🔴",
+    "kelipatan": null,
+    "catatan": "Gekko",
+    "tanggal": "2026-09-06",
+    "msgId": 650
+   }
+  },
+  {
+   "msgId": 450,
+   "pada": 1788707838000,
+   "padaWib": "2026-09-06 22:17",
+   "hari": "2026-09-06",
+   "ca": "dkL4mqWW7pzjezJKfwEp98qNjMHHowoYZdpHvXNpump",
+   "ticker": "SOLANA",
+   "mcapSaatCall": 56820,
+   "teksCall": null,
+   "instruksi": [
+    {
+     "msgId": 454,
+     "padaWib": "2026-09-06 22:17",
+     "teks": "Gassss"
+    },
+    {
+     "msgId": 469,
+     "padaWib": "2026-09-07 00:42",
+     "teks": "Yg td telat entri Fatparrot jangan lupa amankan modal👍🏻👍🏻"
+    },
+    {
+     "msgId": 470,
+     "padaWib": "2026-09-07 00:43",
+     "teks": "Yg entri barengan saya di 4k udah 3X 🚀🚀🚀"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🔴",
+    "kelipatan": null,
+    "catatan": "Solanateam",
+    "tanggal": "2026-09-06",
+    "msgId": 650
+   }
+  },
+  {
+   "msgId": 498,
+   "pada": 1788750441000,
+   "padaWib": "2026-09-07 10:07",
+   "hari": "2026-09-07",
+   "ca": "9GGGhze1NnQwcABTzxdxx89BEFLFtDueHhkwh6japump",
+   "ticker": "CATGPT",
+   "mcapSaatCall": 386000,
+   "teksCall": "🟡 🎯 BADIDOYO ALPHA — CatGPT 🟡 👁 AMATI DULU 💰 MC: $266,601 | FDV: $266,601 💧 Liq: ✅ $44,213 (17% dari MC) 📈 1h: 517% | 5m: 122% ⚖️ Buy/Sell 1h: 4,608/3,86",
+   "instruksi": [
+    {
+     "msgId": 502,
+     "padaWib": "2026-09-07 10:12",
+     "teks": "Amankan modal....."
+    },
+    {
+     "msgId": 658,
+     "padaWib": "2026-09-07 18:03",
+     "teks": "Hati2 banyak kol. Takutnya di dam"
+    },
+    {
+     "msgId": 659,
+     "padaWib": "2026-09-07 18:04",
+     "teks": "Kalau sy pribadi nunggu dip"
+    },
+    {
+     "msgId": 660,
+     "padaWib": "2026-09-07 18:05",
+     "teks": "Di 15k"
+    },
+    {
+     "msgId": 661,
+     "padaWib": "2026-09-07 18:05",
+     "teks": "Cupsey, scaro baru out"
+    }
+   ],
+   "gambarDekat": [
+    "ca-grade-a/503.jpg"
+   ],
+   "hasil": null
+  },
+  {
+   "msgId": 655,
+   "pada": 1788778994000,
+   "padaWib": "2026-09-07 18:03",
+   "hari": "2026-09-07",
+   "ca": "DZWQT5dq1UtdFdWxaJNx4fQ2m89XCRKHg8N1wD5Kpump",
+   "ticker": "SUGAR",
+   "mcapSaatCall": 47200,
+   "teksCall": "🟡 🎯 BADIDOYO ALPHA — SUGAR 🟡 👁 AMATI DULU 💰 MC: $51,873 | FDV: $51,873 💧 Liq: ⚠️ $17,788 (34% dari MC) 📈 1h: 20.05% | 5m: 20.05% ⚖️ Buy/Sell 1h: 723/541 ",
+   "instruksi": [
+    {
+     "msgId": 658,
+     "padaWib": "2026-09-07 18:03",
+     "teks": "Hati2 banyak kol. Takutnya di dam"
+    },
+    {
+     "msgId": 659,
+     "padaWib": "2026-09-07 18:04",
+     "teks": "Kalau sy pribadi nunggu dip"
+    },
+    {
+     "msgId": 660,
+     "padaWib": "2026-09-07 18:05",
+     "teks": "Di 15k"
+    },
+    {
+     "msgId": 661,
+     "padaWib": "2026-09-07 18:05",
+     "teks": "Cupsey, scaro baru out"
+    },
+    {
+     "msgId": 667,
+     "padaWib": "2026-09-07 18:09",
+     "teks": "Sy masuk di 6k. Tipis2😂"
+    },
+    {
+     "msgId": 730,
+     "padaWib": "2026-09-08 00:09",
+     "teks": "Cari dip"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🔴",
+    "kelipatan": null,
+    "catatan": "Sugar",
+    "tanggal": "2026-09-07",
+    "msgId": 651
+   }
+  },
+  {
+   "msgId": 731,
+   "pada": 1788800992000,
+   "padaWib": "2026-09-08 00:09",
+   "hari": "2026-09-08",
+   "ca": "61KTwuGCkY6J5wb1GLNvUsWrYGnSfUJ1sNmAJ2X9pump",
+   "ticker": "BIDET",
+   "mcapSaatCall": 277910,
+   "teksCall": "🟡 🎯 BADIDOYO ALPHA — BIDET 🟡 👁 AMATI DULU 💰 MC: $195,720 | FDV: $195,720 💧 Liq: ✅ $36,882 (19% dari MC) 📈 1h: 359% | 5m: 62.38% ⚖️ Buy/Sell 1h: 3,233/2,9",
+   "instruksi": [
+    {
+     "msgId": 730,
+     "padaWib": "2026-09-08 00:09",
+     "teks": "Cari dip"
+    },
+    {
+     "msgId": 734,
+     "padaWib": "2026-09-08 00:10",
+     "teks": "Pantau. Cari dip"
+    },
+    {
+     "msgId": 771,
+     "padaWib": "2026-09-08 01:01",
+     "teks": "Yg udah ketinggalan bidet jangan masuk"
+    },
+    {
+     "msgId": 772,
+     "padaWib": "2026-09-08 01:02",
+     "teks": "Ku cek lg devnya tukang farm"
+    },
+    {
+     "msgId": 779,
+     "padaWib": "2026-09-08 01:43",
+     "teks": "Cari dip di 100 k"
+    },
+    {
+     "msgId": 780,
+     "padaWib": "2026-09-08 01:53",
+     "teks": "Dipnya lebih dari 80% jangan masuk"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": null
+  },
+  {
+   "msgId": 776,
+   "pada": 1788806619000,
+   "padaWib": "2026-09-08 01:43",
+   "hari": "2026-09-08",
+   "ca": "3GXtoGmXaZHYEASkeDxejdrSWpeqqRWxCdzUVAagpump",
+   "ticker": "PUMPCAT",
+   "mcapSaatCall": 108950,
+   "teksCall": "🟡 🎯 BADIDOYO ALPHA — PUMPCAT 🟡 👁 AMATI DULU 💰 MC: $97,903 | FDV: $97,903 💧 Liq: ✅ $25,031 (26% dari MC) 📈 1h: 129% | 5m: 94.09% ⚖️ Buy/Sell 1h: 1,325/1,0",
+   "instruksi": [
+    {
+     "msgId": 779,
+     "padaWib": "2026-09-08 01:43",
+     "teks": "Cari dip di 100 k"
+    },
+    {
+     "msgId": 780,
+     "padaWib": "2026-09-08 01:53",
+     "teks": "Dipnya lebih dari 80% jangan masuk"
+    },
+    {
+     "msgId": 781,
+     "padaWib": "2026-09-08 01:53",
+     "teks": "Habis momentumnya"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": null
+  },
+  {
+   "msgId": 864,
+   "pada": 1788854178000,
+   "padaWib": "2026-09-08 14:56",
+   "hari": "2026-09-08",
+   "ca": "7NACVp3qt8xLQcWtQYZnqsk6k8kn334s2TopimmRpump",
+   "ticker": "STOXVAULT",
+   "mcapSaatCall": 9450,
+   "teksCall": null,
+   "instruksi": [
+    {
+     "msgId": 867,
+     "padaWib": "2026-09-08 14:56",
+     "teks": "Gas,,,"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 2,
+    "catatan": "Stoxvault 2X",
+    "tanggal": "2026-09-08",
+    "msgId": 942
+   }
+  },
+  {
+   "msgId": 1101,
+   "pada": 1788896559000,
+   "padaWib": "2026-09-09 02:42",
+   "hari": "2026-09-09",
+   "ca": "7uRpCQWBrKW5sLQXxcofHDFBHSz1gmD1S97Ysg4Ppump",
+   "ticker": "MEME",
+   "mcapSaatCall": 24580,
+   "teksCall": "🟡 🎯 BADIDOYO ALPHA — meme 🟡 👁 AMATI DULU 💰 MC: $75,807 | FDV: $75,807 💧 Liq: ✅ $21,818 (29% dari MC) 📈 1h: 78.17% | 5m: 78.17% ⚖️ Buy/Sell 1h: 1,015/805 ",
+   "instruksi": [],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 3.6,
+    "catatan": "Meme 3,6X",
+    "tanggal": "2026-09-09",
+    "msgId": 1128
+   }
+  },
+  {
+   "msgId": 1195,
+   "pada": 1788954984000,
+   "padaWib": "2026-09-09 18:56",
+   "hari": "2026-09-09",
+   "ca": "0xB095274743941e953c746F9C228DA9c18Bb6ec29",
+   "ticker": "LAPTOP",
+   "mcapSaatCall": null,
+   "teksCall": "Test: $LAPTOP monitor ready for launch tomorrow (Sep 9). CA candidate: (unverified). Will alert when official.",
+   "instruksi": [
+    {
+     "msgId": 1197,
+     "padaWib": "2026-09-09 18:56",
+     "teks": "Tetep hati-hati2 ya... Karena semua nggak tau bakal jd apa ini coin🤭"
+    },
+    {
+     "msgId": 1215,
+     "padaWib": "2026-09-09 19:10",
+     "teks": "Skip 🙅‍♂"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": null
+  },
+  {
+   "msgId": 1397,
+   "pada": 1789041143000,
+   "padaWib": "2026-09-10 18:52",
+   "hari": "2026-09-10",
+   "ca": "88dEruH7T3LgaxauUZsmgjhR6DrDS6wVMppEBcTspump",
+   "ticker": "CADENCE",
+   "mcapSaatCall": 97270,
+   "teksCall": null,
+   "instruksi": [],
+   "gambarDekat": [
+    "ca-grade-a/1419.jpg"
+   ],
+   "hasil": {
+    "tanda": "🔴",
+    "kelipatan": null,
+    "catatan": "Cadence",
+    "tanggal": "2026-09-10",
+    "msgId": 1353
+   }
+  },
+  {
+   "msgId": 1480,
+   "pada": 1789112687000,
+   "padaWib": "2026-09-11 14:44",
+   "hari": "2026-09-11",
+   "ca": "EwP9Eq6sbcBg366udgF1w6JoHw3yiBt38pKxdoQLJ2dQ",
+   "ticker": "GSTONK",
+   "mcapSaatCall": 33480,
+   "teksCall": null,
+   "instruksi": [],
+   "gambarDekat": [
+    "ca-grade-a/1486.jpg"
+   ],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 3.6,
+    "catatan": "Gstonk 3,6X",
+    "tanggal": "2026-09-11",
+    "msgId": 1558
+   }
+  },
+  {
+   "msgId": 2598,
+   "pada": 1789581493000,
+   "padaWib": "2026-09-17 00:58",
+   "hari": "2026-09-17",
+   "ca": "A9AHYeqb7nQk7LZUraw7rBCzYRjy2DRvE6NqWfFHKRdH",
+   "ticker": "HUHCAT",
+   "mcapSaatCall": 543750,
+   "teksCall": null,
+   "instruksi": [
+    {
+     "msgId": 2606,
+     "padaWib": "2026-09-17 01:16",
+     "teks": "Nggak ada yg ketinggalan lg kan???"
+    },
+    {
+     "msgId": 2616,
+     "padaWib": "2026-09-17 01:46",
+     "teks": "Running"
+    },
+    {
+     "msgId": 2624,
+     "padaWib": "2026-09-17 03:58",
+     "teks": "Yg td ketinggalan HUHCAT mungkin bisa masuk di area entry 400an"
+    },
+    {
+     "msgId": 2637,
+     "padaWib": "2026-09-17 04:37",
+     "teks": "Gas"
+    },
+    {
+     "msgId": 2686,
+     "padaWib": "2026-09-17 05:02",
+     "teks": "Cari entry area suport garis kuning"
+    },
+    {
+     "msgId": 2695,
+     "padaWib": "2026-09-17 05:51",
+     "teks": "Udah kejemput, bismilah running"
+    }
+   ],
+   "gambarDekat": [
+    "ca-grade-a/2594.jpg",
+    "ca-grade-a/2595.jpg"
+   ],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 4,
+    "catatan": "Huhcat 4X",
+    "tanggal": "2026-09-17",
+    "msgId": 2693
+   }
+  },
+  {
+   "msgId": 2634,
+   "pada": 1789594616000,
+   "padaWib": "2026-09-17 04:36",
+   "hari": "2026-09-17",
+   "ca": "pgtgG6UCiyA49ShyETG2wpcMAvtLSvNp22UaJ1FWp3P",
+   "ticker": "XP",
+   "mcapSaatCall": 61750,
+   "teksCall": null,
+   "instruksi": [
+    {
+     "msgId": 2637,
+     "padaWib": "2026-09-17 04:37",
+     "teks": "Gas"
+    },
+    {
+     "msgId": 2686,
+     "padaWib": "2026-09-17 05:02",
+     "teks": "Cari entry area suport garis kuning"
+    },
+    {
+     "msgId": 2695,
+     "padaWib": "2026-09-17 05:51",
+     "teks": "Udah kejemput, bismilah running"
+    },
+    {
+     "msgId": 2697,
+     "padaWib": "2026-09-17 05:54",
+     "teks": "Instan langsung cuan 2x🤑🤑🤑"
+    },
+    {
+     "msgId": 2712,
+     "padaWib": "2026-09-17 06:07",
+     "teks": "Nyisahin 25% buat moonbag 🤑"
+    },
+    {
+     "msgId": 2717,
+     "padaWib": "2026-09-17 06:24",
+     "teks": "Huhcat season 2 td sy suruh ambil entry di 400 an, ada yg ikut aped juga? Udah naik 50%"
+    }
+   ],
+   "gambarDekat": [
+    "ca-grade-a/2619.jpg",
+    "token-hot-di-x/2656.jpg",
+    "ca-grade-a/2662.jpg",
+    "ca-grade-a/2683.jpg"
+   ],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 24,
+    "catatan": "Xp 24X",
+    "tanggal": "2026-09-17",
+    "msgId": 2693
+   }
+  },
+  {
+   "msgId": 2677,
+   "pada": 1789596035000,
+   "padaWib": "2026-09-17 05:00",
+   "hari": "2026-09-17",
+   "ca": "9GEUA6pXNmf1c8nujWRoJDq17K8gfMyWBNp5d9cfw8xG",
+   "ticker": "GB",
+   "mcapSaatCall": 334050,
+   "teksCall": "Pantau ini",
+   "instruksi": [
+    {
+     "msgId": 2686,
+     "padaWib": "2026-09-17 05:02",
+     "teks": "Cari entry area suport garis kuning"
+    },
+    {
+     "msgId": 2695,
+     "padaWib": "2026-09-17 05:51",
+     "teks": "Udah kejemput, bismilah running"
+    },
+    {
+     "msgId": 2697,
+     "padaWib": "2026-09-17 05:54",
+     "teks": "Instan langsung cuan 2x🤑🤑🤑"
+    },
+    {
+     "msgId": 2712,
+     "padaWib": "2026-09-17 06:07",
+     "teks": "Nyisahin 25% buat moonbag 🤑"
+    },
+    {
+     "msgId": 2717,
+     "padaWib": "2026-09-17 06:24",
+     "teks": "Huhcat season 2 td sy suruh ambil entry di 400 an, ada yg ikut aped juga? Udah naik 50%"
+    },
+    {
+     "msgId": 2786,
+     "padaWib": "2026-09-17 09:05",
+     "teks": "Pantau"
+    }
+   ],
+   "gambarDekat": [
+    "token-hot-di-x/2656.jpg",
+    "ca-grade-a/2662.jpg",
+    "ca-grade-a/2683.jpg"
+   ],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 2.5,
+    "catatan": "Gb 2,5X",
+    "tanggal": "2026-09-17",
+    "msgId": 2693
+   }
+  },
+  {
+   "msgId": 2778,
+   "pada": 1789610611000,
+   "padaWib": "2026-09-17 09:03",
+   "hari": "2026-09-17",
+   "ca": "4hMvdY7KbsCzHnRE7Js6kNFyTdkqKMeTv9GPYD5ppump",
+   "ticker": "ZEREBLAST",
+   "mcapSaatCall": 161930,
+   "teksCall": null,
+   "instruksi": [
+    {
+     "msgId": 2786,
+     "padaWib": "2026-09-17 09:05",
+     "teks": "Pantau"
+    },
+    {
+     "msgId": 2785,
+     "padaWib": "2026-09-17 09:05",
+     "teks": "ZEREBLAST kalau dia bisa reclaim 260k dan bertahan di atas itu, baru layak untuk entri. Kalau gak bisa, SKIP aja."
+    },
+    {
+     "msgId": 2789,
+     "padaWib": "2026-09-17 09:05",
+     "teks": "ada pertanyaan? langsung di grup diskusi"
+    },
+    {
+     "msgId": 2882,
+     "padaWib": "2026-09-17 15:03",
+     "teks": "Pantau ini"
+    }
+   ],
+   "gambarDekat": [
+    "ca-grade-a/2785.jpg"
+   ],
+   "hasil": null
+  },
+  {
+   "msgId": 2879,
+   "pada": 1789632197000,
+   "padaWib": "2026-09-17 15:03",
+   "hari": "2026-09-17",
+   "ca": "DWZqne4tLESk3oijs5WDrLwdcoB26Gz5vTfL2nkWpaid",
+   "ticker": "DOG",
+   "mcapSaatCall": 201480,
+   "teksCall": null,
+   "instruksi": [
+    {
+     "msgId": 2882,
+     "padaWib": "2026-09-17 15:03",
+     "teks": "Pantau ini"
+    },
+    {
+     "msgId": 3107,
+     "padaWib": "2026-09-17 22:38",
+     "teks": "Mungkin yg mau masuk S token call dari @sehvc bisa aped"
+    },
+    {
+     "msgId": 3110,
+     "padaWib": "2026-09-17 22:39",
+     "teks": "Cari dip"
+    },
+    {
+     "msgId": 3112,
+     "padaWib": "2026-09-17 22:39",
+     "teks": "50 / 80% dari ath"
+    },
+    {
+     "msgId": 3122,
+     "padaWib": "2026-09-17 22:49",
+     "teks": "Gas,,, high risk"
+    }
+   ],
+   "gambarDekat": [
+    "token-hot-di-x/2865.jpg",
+    "ca-grade-a/2885.jpg"
+   ],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 2,
+    "catatan": "Dog 2X",
+    "tanggal": null,
+    "msgId": 3398
+   }
+  },
+  {
+   "msgId": 3103,
+   "pada": 1789659453000,
+   "padaWib": "2026-09-17 22:37",
+   "hari": "2026-09-17",
+   "ca": "8jZTEysTtA2f57evMwWyrWXQAnSksGRtCYp6vQUw7L76",
+   "ticker": null,
+   "mcapSaatCall": 76580,
+   "teksCall": null,
+   "instruksi": [
+    {
+     "msgId": 3107,
+     "padaWib": "2026-09-17 22:38",
+     "teks": "Mungkin yg mau masuk S token call dari @sehvc bisa aped"
+    },
+    {
+     "msgId": 3110,
+     "padaWib": "2026-09-17 22:39",
+     "teks": "Cari dip"
+    },
+    {
+     "msgId": 3112,
+     "padaWib": "2026-09-17 22:39",
+     "teks": "50 / 80% dari ath"
+    },
+    {
+     "msgId": 3122,
+     "padaWib": "2026-09-17 22:49",
+     "teks": "Gas,,, high risk"
+    },
+    {
+     "msgId": 3202,
+     "padaWib": "2026-09-18 01:12",
+     "teks": "Td yg ngikutin arahan dip di 50k udah naik 5X"
+    },
+    {
+     "msgId": 3256,
+     "padaWib": "2026-09-18 02:47",
+     "teks": "Entry Area 28k-30k"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": null
+  },
+  {
+   "msgId": 3119,
+   "pada": 1789660134000,
+   "padaWib": "2026-09-17 22:48",
+   "hari": "2026-09-17",
+   "ca": "DJSZB5UhweLSbUZzFUYrnyvREJFan2FogSgtmcvSpump",
+   "ticker": "COREY",
+   "mcapSaatCall": 10390,
+   "teksCall": null,
+   "instruksi": [
+    {
+     "msgId": 3122,
+     "padaWib": "2026-09-17 22:49",
+     "teks": "Gas,,, high risk"
+    },
+    {
+     "msgId": 3202,
+     "padaWib": "2026-09-18 01:12",
+     "teks": "Td yg ngikutin arahan dip di 50k udah naik 5X"
+    },
+    {
+     "msgId": 3256,
+     "padaWib": "2026-09-18 02:47",
+     "teks": "Entry Area 28k-30k"
+    },
+    {
+     "msgId": 3296,
+     "padaWib": "2026-09-18 03:23",
+     "teks": "Ikut rencana B masuk di 38k"
+    },
+    {
+     "msgId": 3332,
+     "padaWib": "2026-09-18 04:22",
+     "teks": "Tipis2 aja... Gas siapa tau nyusul mcat sekarang mc 25"
+    },
+    {
+     "msgId": 3335,
+     "padaWib": "2026-09-18 04:23",
+     "teks": "Mungkin bisa cari dip dari ath"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🔴",
+    "kelipatan": null,
+    "catatan": "Corey",
+    "tanggal": "2026-09-17",
+    "msgId": 2693
+   }
+  },
+  {
+   "msgId": 3253,
+   "pada": 1789674390000,
+   "padaWib": "2026-09-18 02:46",
+   "hari": "2026-09-18",
+   "ca": "AxUwe3ex83MCKvsvhXwW2adw5L4dENwHyy5t5MX7crUV",
+   "ticker": "LCAT",
+   "mcapSaatCall": 34080,
+   "teksCall": null,
+   "instruksi": [
+    {
+     "msgId": 3256,
+     "padaWib": "2026-09-18 02:47",
+     "teks": "Entry Area 28k-30k"
+    },
+    {
+     "msgId": 3296,
+     "padaWib": "2026-09-18 03:23",
+     "teks": "Ikut rencana B masuk di 38k"
+    },
+    {
+     "msgId": 3332,
+     "padaWib": "2026-09-18 04:22",
+     "teks": "Tipis2 aja... Gas siapa tau nyusul mcat sekarang mc 25"
+    },
+    {
+     "msgId": 3335,
+     "padaWib": "2026-09-18 04:23",
+     "teks": "Mungkin bisa cari dip dari ath"
+    },
+    {
+     "msgId": 3337,
+     "padaWib": "2026-09-18 04:30",
+     "teks": "Dah naik 50%"
+    },
+    {
+     "msgId": 3341,
+     "padaWib": "2026-09-18 05:12",
+     "teks": "2X"
+    }
+   ],
+   "gambarDekat": [
+    "token-hot-di-x/3251.jpg",
+    "ca-grade-a/3256.jpg",
+    "ca-grade-a/3298.jpg"
+   ],
+   "hasil": {
+    "tanda": "🔴",
+    "kelipatan": null,
+    "catatan": "Lcat",
+    "tanggal": null,
+    "msgId": 3398
+   }
+  },
+  {
+   "msgId": 3329,
+   "pada": 1789680129000,
+   "padaWib": "2026-09-18 04:22",
+   "hari": "2026-09-18",
+   "ca": "67xgFKXbjsiaVAzettTXz1474Wjg71V38docHipCmoon",
+   "ticker": "MDOG",
+   "mcapSaatCall": 27030,
+   "teksCall": null,
+   "instruksi": [
+    {
+     "msgId": 3332,
+     "padaWib": "2026-09-18 04:22",
+     "teks": "Tipis2 aja... Gas siapa tau nyusul mcat sekarang mc 25"
+    },
+    {
+     "msgId": 3335,
+     "padaWib": "2026-09-18 04:23",
+     "teks": "Mungkin bisa cari dip dari ath"
+    },
+    {
+     "msgId": 3337,
+     "padaWib": "2026-09-18 04:30",
+     "teks": "Dah naik 50%"
+    },
+    {
+     "msgId": 3341,
+     "padaWib": "2026-09-18 05:12",
+     "teks": "2X"
+    }
+   ],
+   "gambarDekat": [],
+   "hasil": {
+    "tanda": "🟢",
+    "kelipatan": 2,
+    "catatan": "Mdog 2X",
+    "tanggal": null,
+    "msgId": 3398
+   }
+  }
+ ],
+ "ringkasanHarian": [
+  {
+   "tanggal": "2026-09-03",
+   "simbol": "HIERO",
+   "tanda": "🔴",
+   "kelipatan": null,
+   "catatan": "HIERO loss",
+   "msgId": 222,
+   "padaWib": "2026-09-04 18:29"
+  },
+  {
+   "tanggal": "2026-09-03",
+   "simbol": "USSELESCAT",
+   "tanda": "🟢",
+   "kelipatan": 2.2,
+   "catatan": "Usselescat 2,2X",
+   "msgId": 222,
+   "padaWib": "2026-09-04 18:29"
+  },
+  {
+   "tanggal": "2026-09-03",
+   "simbol": "CYBERCABS",
+   "tanda": "🟢",
+   "kelipatan": 2.7,
+   "catatan": "Cybercabs 2,7X",
+   "msgId": 222,
+   "padaWib": "2026-09-04 18:29"
+  },
+  {
+   "tanggal": "2026-09-03",
+   "simbol": "BIKETYSON",
+   "tanda": "🟢",
+   "kelipatan": 6.7,
+   "catatan": "Biketyson 6,7X",
+   "msgId": 222,
+   "padaWib": "2026-09-04 18:29"
+  },
+  {
+   "tanggal": "2026-09-04",
+   "simbol": "USSELESTROLL",
+   "tanda": "🟡",
+   "kelipatan": null,
+   "catatan": "Usselestroll CL harga entry",
+   "msgId": 315,
+   "padaWib": "2026-09-05 18:20"
+  },
+  {
+   "tanggal": "2026-09-04",
+   "simbol": "SELFIE",
+   "tanda": "🟢",
+   "kelipatan": 2,
+   "catatan": "Selfie 2X",
+   "msgId": 315,
+   "padaWib": "2026-09-05 18:20"
+  },
+  {
+   "tanggal": "2026-09-05",
+   "simbol": "GPT6A",
+   "tanda": "🔴",
+   "kelipatan": null,
+   "catatan": "GPT6A",
+   "msgId": 404,
+   "padaWib": "2026-09-06 10:42"
+  },
+  {
+   "tanggal": "2026-09-05",
+   "simbol": "PVP",
+   "tanda": "🟢",
+   "kelipatan": 3,
+   "catatan": "PVP 3X",
+   "msgId": 404,
+   "padaWib": "2026-09-06 10:42"
+  },
+  {
+   "tanggal": "2026-09-05",
+   "simbol": "TONY",
+   "tanda": "🟢",
+   "kelipatan": 7,
+   "catatan": "Tony 7X",
+   "msgId": 404,
+   "padaWib": "2026-09-06 10:42"
+  },
+  {
+   "tanggal": "2026-09-06",
+   "simbol": "SOLANATEAM",
+   "tanda": "🔴",
+   "kelipatan": null,
+   "catatan": "Solanateam",
+   "msgId": 650,
+   "padaWib": "2026-09-07 16:42"
+  },
+  {
+   "tanggal": "2026-09-06",
+   "simbol": "FATPARROT",
+   "tanda": "🟢",
+   "kelipatan": 3,
+   "catatan": "Fatparrot 3X",
+   "msgId": 650,
+   "padaWib": "2026-09-07 16:42"
+  },
+  {
+   "tanggal": "2026-09-06",
+   "simbol": "PARZ",
+   "tanda": "🟡",
+   "kelipatan": null,
+   "catatan": "Parz CL entry",
+   "msgId": 650,
+   "padaWib": "2026-09-07 16:42"
+  },
+  {
+   "tanggal": "2026-09-06",
+   "simbol": "GEKKO",
+   "tanda": "🔴",
+   "kelipatan": null,
+   "catatan": "Gekko",
+   "msgId": 650,
+   "padaWib": "2026-09-07 16:42"
+  },
+  {
+   "tanggal": "2026-09-07",
+   "simbol": "CATGBT",
+   "tanda": "🟢",
+   "kelipatan": 3,
+   "catatan": "Catgbt 3X",
+   "msgId": 651,
+   "padaWib": "2026-09-07 16:44"
+  },
+  {
+   "tanggal": "2026-09-07",
+   "simbol": "SUGAR",
+   "tanda": "🔴",
+   "kelipatan": null,
+   "catatan": "Sugar",
+   "msgId": 651,
+   "padaWib": "2026-09-07 16:44"
+  },
+  {
+   "tanggal": "2026-09-07",
+   "simbol": "BIDDET",
+   "tanda": "🟢",
+   "kelipatan": 2,
+   "catatan": "Biddet 2X",
+   "msgId": 651,
+   "padaWib": "2026-09-07 16:44"
+  },
+  {
+   "tanggal": "2026-09-08",
+   "simbol": "SPACEBALL",
+   "tanda": "🟢",
+   "kelipatan": 4.9,
+   "catatan": "Spaceball 4,9X",
+   "msgId": 942,
+   "padaWib": "2026-09-08 16:21"
+  },
+  {
+   "tanggal": "2026-09-08",
+   "simbol": "HIPPO",
+   "tanda": "🟢",
+   "kelipatan": 6.2,
+   "catatan": "Hippo 6,2X",
+   "msgId": 942,
+   "padaWib": "2026-09-08 16:21"
+  },
+  {
+   "tanggal": "2026-09-08",
+   "simbol": "PUGCOIN",
+   "tanda": "🟢",
+   "kelipatan": 25,
+   "catatan": "Pugcoin 25X",
+   "msgId": 942,
+   "padaWib": "2026-09-08 16:21"
+  },
+  {
+   "tanggal": "2026-09-08",
+   "simbol": "STOXVAULT",
+   "tanda": "🟢",
+   "kelipatan": 2,
+   "catatan": "Stoxvault 2X",
+   "msgId": 942,
+   "padaWib": "2026-09-08 16:21"
+  },
+  {
+   "tanggal": "2026-09-09",
+   "simbol": "MEME",
+   "tanda": "🟢",
+   "kelipatan": 3.6,
+   "catatan": "Meme 3,6X",
+   "msgId": 1128,
+   "padaWib": "2026-09-09 03:33"
+  },
+  {
+   "tanggal": "2026-09-09",
+   "simbol": "SPHR",
+   "tanda": "🟢",
+   "kelipatan": 2,
+   "catatan": "Sphr 2X",
+   "msgId": 1128,
+   "padaWib": "2026-09-09 03:33"
+  },
+  {
+   "tanggal": "2026-09-09",
+   "simbol": "ASSET",
+   "tanda": "🔴",
+   "kelipatan": null,
+   "catatan": "Asset",
+   "msgId": 1128,
+   "padaWib": "2026-09-09 03:33"
+  },
+  {
+   "tanggal": "2026-09-09",
+   "simbol": "HOODLANA",
+   "tanda": "🟢",
+   "kelipatan": 3,
+   "catatan": "Hoodlana 3X",
+   "msgId": 1128,
+   "padaWib": "2026-09-09 03:33"
+  },
+  {
+   "tanggal": "2026-09-09",
+   "simbol": "USSELESLAPTOP",
+   "tanda": "🟢",
+   "kelipatan": 3,
+   "catatan": "Usseleslaptop 3X",
+   "msgId": 1128,
+   "padaWib": "2026-09-09 03:33"
+  },
+  {
+   "tanggal": "2026-09-10",
+   "simbol": "BELLA",
+   "tanda": "🔴",
+   "kelipatan": null,
+   "catatan": "Bella",
+   "msgId": 1353,
+   "padaWib": "2026-09-10 11:19"
+  },
+  {
+   "tanggal": "2026-09-10",
+   "simbol": "ASTRAA",
+   "tanda": "🟡",
+   "kelipatan": null,
+   "catatan": "Astraa CL harga entry",
+   "msgId": 1353,
+   "padaWib": "2026-09-10 11:19"
+  },
+  {
+   "tanggal": "2026-09-10",
+   "simbol": "CADENCE",
+   "tanda": "🔴",
+   "kelipatan": null,
+   "catatan": "Cadence",
+   "msgId": 1353,
+   "padaWib": "2026-09-10 11:19"
+  },
+  {
+   "tanggal": "2026-09-11",
+   "simbol": "GSTONK",
+   "tanda": "🟢",
+   "kelipatan": 3.6,
+   "catatan": "Gstonk 3,6X",
+   "msgId": 1558,
+   "padaWib": "2026-09-11 18:30"
+  },
+  {
+   "tanggal": "2026-09-11",
+   "simbol": "EMBERCAT",
+   "tanda": "🟢",
+   "kelipatan": 5.7,
+   "catatan": "Embercat 5,7X",
+   "msgId": 1558,
+   "padaWib": "2026-09-11 18:30"
+  },
+  {
+   "tanggal": "2026-09-12",
+   "simbol": "REVOLVE",
+   "tanda": "🔴",
+   "kelipatan": null,
+   "catatan": "Revolve",
+   "msgId": 1822,
+   "padaWib": "2026-09-13 19:30"
+  },
+  {
+   "tanggal": "2026-09-13",
+   "simbol": "MPAIR",
+   "tanda": "🟢",
+   "kelipatan": 8,
+   "catatan": "Mpair 8X",
+   "msgId": 1823,
+   "padaWib": "2026-09-13 19:31"
+  },
+  {
+   "tanggal": "2026-09-13",
+   "simbol": "GIGALON",
+   "tanda": "🟢",
+   "kelipatan": 3,
+   "catatan": "Gigalon.......... 3X",
+   "msgId": 1823,
+   "padaWib": "2026-09-13 19:31"
+  },
+  {
+   "tanggal": "2026-09-13",
+   "simbol": "BONERO",
+   "tanda": "🔴",
+   "kelipatan": null,
+   "catatan": "Bonero",
+   "msgId": 1823,
+   "padaWib": "2026-09-13 19:31"
+  },
+  {
+   "tanggal": "2026-09-14",
+   "simbol": "INDEX",
+   "tanda": "🟢",
+   "kelipatan": 2,
+   "catatan": "Index 2X",
+   "msgId": 1919,
+   "padaWib": "2026-09-14 21:05"
+  },
+  {
+   "tanggal": "2026-09-14",
+   "simbol": "SATS",
+   "tanda": "🟢",
+   "kelipatan": 4,
+   "catatan": "Sats 4X",
+   "msgId": 1919,
+   "padaWib": "2026-09-14 21:05"
+  },
+  {
+   "tanggal": "2026-09-14",
+   "simbol": "PS500",
+   "tanda": "🟢",
+   "kelipatan": 5.4,
+   "catatan": "Ps500  5,4X",
+   "msgId": 1919,
+   "padaWib": "2026-09-14 21:05"
+  },
+  {
+   "tanggal": "2026-09-15",
+   "simbol": "BRAIN",
+   "tanda": "🟢",
+   "kelipatan": 2,
+   "catatan": "Brain 2X",
+   "msgId": 2512,
+   "padaWib": "2026-09-16 22:38"
+  },
+  {
+   "tanggal": "2026-09-16",
+   "simbol": "NUT",
+   "tanda": "🔴",
+   "kelipatan": null,
+   "catatan": "Nut",
+   "msgId": 2514,
+   "padaWib": "2026-09-16 22:39"
+  },
+  {
+   "tanggal": "2026-09-16",
+   "simbol": "RYLO",
+   "tanda": "🟢",
+   "kelipatan": 4,
+   "catatan": "Rylo 4X",
+   "msgId": 2514,
+   "padaWib": "2026-09-16 22:39"
+  },
+  {
+   "tanggal": "2026-09-16",
+   "simbol": "POT",
+   "tanda": "🟢",
+   "kelipatan": 7.7,
+   "catatan": "Pot 7,7X",
+   "msgId": 2514,
+   "padaWib": "2026-09-16 22:39"
+  },
+  {
+   "tanggal": "2026-09-17",
+   "simbol": "HUHCAT",
+   "tanda": "🟢",
+   "kelipatan": 4,
+   "catatan": "Huhcat 4X",
+   "msgId": 2693,
+   "padaWib": "2026-09-17 05:08"
+  },
+  {
+   "tanggal": "2026-09-17",
+   "simbol": "XP",
+   "tanda": "🟢",
+   "kelipatan": 24,
+   "catatan": "Xp 24X",
+   "msgId": 2693,
+   "padaWib": "2026-09-17 05:08"
+  },
+  {
+   "tanggal": "2026-09-17",
+   "simbol": "GB",
+   "tanda": "🟢",
+   "kelipatan": 2.5,
+   "catatan": "Gb 2,5X",
+   "msgId": 2693,
+   "padaWib": "2026-09-17 05:08"
+  },
+  {
+   "tanggal": "2026-09-17",
+   "simbol": "S",
+   "tanda": "🟢",
+   "kelipatan": 5,
+   "catatan": "S  5X",
+   "msgId": 2693,
+   "padaWib": "2026-09-17 05:08"
+  },
+  {
+   "tanggal": "2026-09-17",
+   "simbol": "COREY",
+   "tanda": "🔴",
+   "kelipatan": null,
+   "catatan": "Corey",
+   "msgId": 2693,
+   "padaWib": "2026-09-17 05:08"
+  },
+  {
+   "tanggal": null,
+   "simbol": "DOG",
+   "tanda": "🟢",
+   "kelipatan": 2,
+   "catatan": "Dog 2X",
+   "msgId": 3398,
+   "padaWib": "2026-09-18 12:43"
+  },
+  {
+   "tanggal": null,
+   "simbol": "MDOG",
+   "tanda": "🟢",
+   "kelipatan": 2,
+   "catatan": "Mdog 2X",
+   "msgId": 3398,
+   "padaWib": "2026-09-18 12:43"
+  },
+  {
+   "tanggal": null,
+   "simbol": "LCAT",
+   "tanda": "🔴",
+   "kelipatan": null,
+   "catatan": "Lcat",
+   "msgId": 3398,
+   "padaWib": "2026-09-18 12:43"
+  }
+ ]
+}

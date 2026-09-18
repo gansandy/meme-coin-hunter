@@ -204,6 +204,9 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
             // adanya, sisanya jadi anggota#<hash> yang konsisten dengan backfill (backfill-badi.ts).
             pengirim: samarkanPengirim(namaPengirim || null, String((msg as unknown as { senderId?: unknown }).senderId ?? "") || null),
             teks,
+            // 18 Sep 2026 (migrasi 094): media/edit/forward ikut direkam. Rencana entri pemilik grup sering
+            // berupa GAMBAR chart ber-zona, dan ringkasan harian mereka disunting berkali-kali dalam sehari.
+            ...jejakMediaBadi(msg),
           }).catch((err) => logger.warn({ err: String(err) }, "sumber BADI gagal"));
           return;
         }
@@ -258,6 +261,61 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         logger.warn({ err: String(err) }, "pembaca DM gagal memproses pesan");
       }
     }, new NewMessage({ incoming: true }));
+
+    // ── MEMEBADI: SUNTINGAN & PESAN MEDIA-SAJA (18 Sep 2026, migrasi 094) ───────────────────────
+    // Pembaca utama di atas berhenti pada `if (!teks) return`, jadi dua hal penting hilang:
+    //   (a) pesan MEDIA-SAJA — rencana entri pemilik grup sering hanya gambar chart ber-zona;
+    //   (b) SUNTINGAN — "RINGKASAN HARIAN" mereka diedit berkali-kali dalam satu hari, dan hasil
+    //       🟢/🔴/🟡 sebuah call bisa berubah setelah pertama ditulis.
+    // Dua handler tambahan di bawah HANYA berlaku untuk chat MEMEBADI dan tetap catat-saja: tidak ada
+    // posisi, kartu, antrean call, dan tidak ada `badi_call` baru dari suntingan.
+    if (chatBadi.size > 0) {
+      const labelBadi = async (m: { chatId?: unknown; getChat?: () => Promise<unknown> }): Promise<string | null> => {
+        const info = (await m.getChat?.().catch(() => null)) as { username?: string; title?: string } | null;
+        const label = (info?.username ?? "").toLowerCase()
+          || aliasKeLabel.get(String(m.chatId ?? "").toLowerCase())
+          || aliasKeLabel.get((info?.title ?? "").trim().toLowerCase())
+          || "";
+        return label && chatBadi.has(label) ? label : null;
+      };
+      const { EditedMessage } = await import("telegram/events/EditedMessage.js");
+      klien.addEventHandler(async (ev: NewMessageEvent) => {
+        try {
+          const msg = ev.message;
+          const namaChat = await labelBadi(msg as never);
+          if (!namaChat) return;
+          const { catatSuntinganBadi } = await import("../belajar/sumberBadi.js");
+          const j = jejakMediaBadi(msg);
+          catatSuntinganBadi({
+            chatId: String(msg.chatId ?? ""), msgId: msg.id, teks: msg.message ?? "",
+            editDate: j.editDate, punyaMedia: j.punyaMedia, groupedId: j.groupedId,
+          });
+        } catch (err) { logger.warn({ err: String(err) }, "suntingan BADI gagal dicatat"); }
+      }, new EditedMessage({}));
+
+      klien.addEventHandler(async (ev: NewMessageEvent) => {
+        try {
+          const msg = ev.message;
+          if (msg.message) return; // sudah ditangani pembaca utama
+          if (!jejakMediaBadi(msg).punyaMedia) return;
+          const namaChat = await labelBadi(msg as never);
+          if (!namaChat) return;
+          const rt = (msg as unknown as { replyTo?: { replyToTopId?: number; replyToMsgId?: number; forumTopic?: boolean } }).replyTo;
+          const { prosesPesanBadi, samarkanPengirim } = await import("../belajar/sumberBadi.js");
+          const pengirim = (await msg.getSender().catch(() => null)) as { username?: string } | null;
+          await prosesPesanBadi({
+            padaPesan: Number(msg.date) * 1000, padaTerima: Date.now(), chat: namaChat,
+            chatId: String(msg.chatId ?? ""),
+            topId: rt?.replyToTopId ?? (rt?.forumTopic ? rt.replyToMsgId : undefined) ?? 1,
+            msgId: msg.id,
+            pengirim: samarkanPengirim((pengirim?.username ?? "").toLowerCase() || null, String((msg as unknown as { senderId?: unknown }).senderId ?? "") || null),
+            teks: "", // gambar tanpa caption: isinya dibaca terpisah dari data/badi-media/ (backfill-badi-media.ts)
+            ...jejakMediaBadi(msg),
+          });
+        } catch (err) { logger.warn({ err: String(err) }, "media BADI gagal dicatat"); }
+      }, new NewMessage({ incoming: true }));
+    }
+
     logger.info(
       `Sesi pengguna Telegram aktif sebagai ${namaSaya} — membaca DM dari: ${[...pantau].map((u) => "@" + u).join(", ")}` +
         (chatPantau.size > 0 ? ` | channel/grup: ${[...chatPantau].map((u) => "@" + u).join(", ")}` : ""),
@@ -277,6 +335,35 @@ export async function hentikanSesiPengguna(): Promise<void> {
   }
 }
 
+
+/**
+ * Jejak media/edit/forward satu pesan MEMEBADI (migrasi 094) — dipakai pembaca utama, handler media-saja,
+ * dan handler suntingan. Asal forward diringkas TANPA panggilan API tambahan dan tanpa membuka identitas
+ * anggota: kanal memakai id-nya, pengguna menjadi `anggota#<hash>` lewat samarkanPengirim di backfill.
+ * Pratinjau tautan (MessageMediaWebPage) BUKAN media — kalau dihitung, hampir semua pesan berisi link
+ * akan tercatat "punya media" dan kolom itu kehilangan artinya.
+ */
+function jejakMediaBadi(msg: unknown): { editDate: number | null; fwdDari: string | null; punyaMedia: boolean; groupedId: string | null } {
+  const m = msg as {
+    editDate?: number; groupedId?: unknown; media?: { className?: string };
+    fwdFrom?: { fromName?: string; postAuthor?: string; date?: number; fromId?: { channelId?: unknown; chatId?: unknown; userId?: unknown } };
+  };
+  const f = m.fwdFrom;
+  let fwdDari: string | null = null;
+  if (f) {
+    const ch = f.fromId?.channelId ?? f.fromId?.chatId;
+    const asal = ch != null ? `kanal:${String(ch)}`
+      : f.fromId?.userId != null ? `pengguna:${String(f.fromId.userId).slice(-4)}`
+      : f.fromName ? "tersembunyi" : "tak-dikenal";
+    fwdDari = [asal, f.postAuthor ? `oleh:${f.postAuthor.slice(0, 40)}` : ""].filter(Boolean).join(" ").slice(0, 200);
+  }
+  return {
+    editDate: m.editDate ? Number(m.editDate) * 1000 : null,
+    fwdDari,
+    punyaMedia: !!m.media && m.media.className !== "MessageMediaWebPage",
+    groupedId: m.groupedId != null ? String(m.groupedId) : null,
+  };
+}
 
 /** Token ini sedang/baru kita ambil: posisi paper varian sinyal (telegram.varianSinyal) ≤ 24 jam, atau posisi live. */
 function tokenPunyaPosisiSinyal(ca: string): boolean {

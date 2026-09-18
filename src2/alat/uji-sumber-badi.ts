@@ -13,8 +13,9 @@
 // ============================================================================
 import Database from "better-sqlite3";
 import {
-  durasiMenit, jenisMenjadiCall, kelayakanEksekusiBadi, ringkasBadi, uraiPesanBadi, ukurCallBadi,
+  catatSuntinganBadi, durasiMenit, jenisMenjadiCall, kelayakanEksekusiBadi, ringkasBadi, uraiPesanBadi, ukurCallBadi,
 } from "../belajar/sumberBadi.js";
+import { jalankanMigrasiKe } from "../db/database.js";
 import { ATURAN_BEKU } from "../keputusan/aturanVersi.js";
 
 let gagal = 0, lulus = 0;
@@ -152,6 +153,42 @@ console.log("\n8. BD-1 terdaftar sebagai RANCANGAN (pra-registrasi, tidak aktif)
   ok("BD-1 rancangan & tidak aktif", a?.rancangan === true && a?.aktif === false);
   ok("ambang minCallTerukur = 20", a?.nilai.minCallTerukur === 20, String(a?.nilai.minCallTerukur));
   ok("kondisi stop ikut dibekukan", a?.nilai.stopHit2xPct === 25 && a?.nilai.stopN === 40);
+}
+
+// ---------------------------------------------------------------------------
+// 18 Sep 2026 (migrasi 094): ringkasan harian mereka DISUNTING berkali-kali dalam satu hari — "Huhcat 2X"
+// sempat menjadi "Huhcat 4X". Kalau suntingan menimpa diam-diam, yang tersisa hanya versi terakhir dan
+// "apa yang tertulis saat itu" hilang. Skema asli dipakai lewat jalankanMigrasiKe() (bukan DDL tiruan),
+// sekaligus membuktikan migrasi 094 berjalan di atas 086/088.
+console.log("\n9. SUNTINGAN: versi lama disimpan, baris diperbarui, call tidak bertambah");
+{
+  const d2 = new Database(":memory:");
+  jalankanMigrasiKe(d2);
+  const kolom = (d2.prepare("PRAGMA table_info(badi_pesan)").all() as Array<{ name: string }>).map((c) => c.name);
+  ok("kolom 094 ada", ["edit_date", "fwd_dari", "punya_media", "grouped_id"].every((c) => kolom.includes(c)), kolom.join(","));
+
+  const CHAT = "-1004366953810";
+  d2.prepare(
+    `INSERT INTO badi_pesan (pada_pesan, pada_terima, chat, chat_id, top_id, kanal, msg_id, pengirim, jenis,
+       ticker, status, mcap_saat, klaim_kali, klaim_durasi_menit, ca_json, teks, punya_media)
+     VALUES (?, ?, 'memebadi', ?, 220, 'RINGKASAN HARIAN', 3445, 'badidoyo', 'ringkasan', NULL, NULL, NULL,
+       NULL, NULL, '[]', ?, 0)`,
+  ).run(T0, T0, CHAT, "RINGKASAN HARIAN\n🟢 Huhcat 2X");
+
+  const berubah = catatSuntinganBadi({ chatId: CHAT, msgId: 3445, teks: "RINGKASAN HARIAN\n🟢 Huhcat 4X", editDate: T0 + J }, { db: d2, now: T0 + J });
+  ok("suntingan tercatat", berubah === true);
+  const baris = d2.prepare("SELECT teks, edit_date FROM badi_pesan WHERE msg_id = 3445").get() as { teks: string; edit_date: number | null };
+  ok("baris kini versi terbaru", baris.teks.includes("4X"), baris.teks);
+  ok("edit_date tersimpan", baris.edit_date === T0 + J, String(baris.edit_date));
+  const versi = d2.prepare("SELECT teks_lama, edit_date_lama FROM badi_pesan_versi WHERE msg_id = 3445").all() as Array<{ teks_lama: string; edit_date_lama: number | null }>;
+  ok("versi SEBELUMNYA tersimpan utuh", versi.length === 1 && versi[0]!.teks_lama.includes("2X"), JSON.stringify(versi));
+  ok("versi pertama tanpa edit_date lama", versi[0]!.edit_date_lama === null, String(versi[0]?.edit_date_lama));
+  ok("suntingan tidak membuat call baru", (d2.prepare("SELECT COUNT(*) n FROM badi_call").get() as { n: number }).n === 0);
+
+  const ulang = catatSuntinganBadi({ chatId: CHAT, msgId: 3445, teks: "RINGKASAN HARIAN\n🟢 Huhcat 4X", editDate: T0 + J }, { db: d2, now: T0 + 2 * J });
+  ok("isi sama → tidak menambah versi", ulang === false && (d2.prepare("SELECT COUNT(*) n FROM badi_pesan_versi").get() as { n: number }).n === 1);
+  ok("pesan tak dikenal → tidak membuat baris", catatSuntinganBadi({ chatId: CHAT, msgId: 999999, teks: "x" }, { db: d2 }) === false);
+  d2.close();
 }
 
 console.log(`\n=== ${lulus} lulus, ${gagal} gagal ===`);

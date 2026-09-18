@@ -34,10 +34,22 @@ masih dikembalikan server** (msg_id 12). Dibaca 3.062 pesan, tersimpan 2.809 (ya
   lain. Kalau ada topik yang dihapus sebelum kita bergabung, ia tidak bisa diketahui.
 - Dari rentang id 12–3520 (3.509 id) hanya 2.809 tersimpan → **700 id tidak ada teksnya**: pesan
   media-saja (screenshot chart, kartu PNL, gambar), stiker, pesan layanan (join/leave/pin), dan pesan yang
-  sudah dihapus. **Semua gambar tidak terbaca** — ini gap paling penting, karena sebagian rencana entri
-  pemilik disampaikan lewat gambar chart ("kotak ungu", "garis kuning").
-- **Status edit/forward tidak direkam** pada backfill ini (`fwd_from`, `edit_date` tidak diambil) → asal
-  forward = *unknown*. Kalau dibutuhkan, perlu lintasan kedua.
+  sudah dihapus.
+- **LINTASAN KEDUA (18 Sep 18:16 WIB, `src2/alat/backfill-badi-media.ts`) menutup sebagian gap itu.**
+  3.085 pesan dibaca ulang hanya untuk metadata; 2.812 baris `badi_pesan` diperbarui dengan kolom baru
+  migrasi 094 (`edit_date`, `fwd_dari`, `punya_media`, `grouped_id`). Hasil hitungnya: **229 pesan
+  ber-media** (212 foto + 9 stiker + 6 gif + 2 video), **266 pesan pernah DISUNTING**, **75 pesan forward**.
+  Foto yang benar-benar diunduh: **75** (CA grade A 28, PNL 25, TOKEN HOT DI X 13, BADI ALPHA 9), ukuran
+  sedang ≤ 1280 px, ±6,6 MB, tersimpan di `data/badi-media/` yang **gitignored — gambar tidak ikut commit**.
+  137 foto di General/CA DARI MEMBER dilewati (media anggota di topik ramai, bukan kiriman pemilik/bot).
+  Yang **sudah dibaca dengan mata**: 31 foto CA grade A + TOKEN HOT DI X (11–18 Sep), 12 di antaranya
+  dirinci di [`memebadi-buku-besar.md`](memebadi-buku-besar.md) §3.
+- **Pesan media-saja tetap bukan baris `badi_pesan`** pada lintasan ini (isinya ada di indeks media), jadi
+  angka 2.809 di tabel atas tidak berubah. Pembaca live sekarang mencatatnya (handler media-saja + handler
+  suntingan di `sesiPengguna.ts`), berlaku mulai restart berikutnya.
+- **Suntingan tidak lagi menimpa diam-diam.** `catatSuntinganBadi()` menyalin versi lama ke
+  `badi_pesan_versi` sebelum memperbarui baris — penting karena RINGKASAN HARIAN mereka diedit berkali-kali
+  dalam satu hari (HUHCAT sempat ditulis 2X lalu direvisi 4X).
 - Topik dipulihkan dari `replyTo`: `replyToTopId`, atau `replyToMsgId` bila `forumTopic`. 103 pesan yang
   menunjuk pesan induk (balasan berantai) ditelusuri rekursif ke topik akarnya. Balasan **dibaca sebagai
   konteks**, bukan hanya regex CA: kronologi di §4 dibangun dari pesan CA **plus** obrolan ±5–20 menit di
@@ -268,6 +280,23 @@ Itu **satu sinyal**, bukan tiga.
   [TOKEN HOT DI X, 16 Sep 22:27–22:29] — dijelaskan berulang ke anggota yang salah paham.
 - Aturan KOL: jangan masuk saat banyak KOL masih di dalam; tunggu mereka keluar [General, 7–8 Sep].
 - Aturan fee: cek total fee dev; patokan kasar **fee ≈ MC ÷ 10 dalam SOL** [General, 4 Sep 17:56–17:57].
+
+**(a2) Yang ternyata ada DI GAMBAR, bukan di teks** (18 Sep, sesudah 31 gambar dibaca — rincian di
+[`memebadi-buku-besar.md`](memebadi-buku-besar.md) §3). Ini mengoreksi catatan lama "gambar tidak terbaca":
+
+- Rencana entri mereka berbentuk **zona MARKET CAP yang digambar di chart**, bukan angka di kalimat. Teksnya
+  hanya menunjuk ("kotak ungu", "garis kuning") — tanpa gambar, instruksinya memang tidak lengkap.
+- Dua bentuk yang konsisten: **kotak/zona** (rentang MC, mis. LCAT $28–32k, BRAIN $330–390k, SATS $80–95k,
+  DOG $150–180k) dan **garis tunggal** (level reclaim/support, mis. ZEREBLAST $260k, GB $182k).
+- Rencana bernama muncul sejak 18 Sep: satu gambar bisa memuat **dua skenario berlabel** —
+  `SKENARIO A – BASE RECLAIM` (±$140–150k) vs `SKENARIO B – DEEP DISCOUNT` (±$105–120k) pada $DOG
+  [CA grade A/3540, 18 Sep 17:15].
+- Zona bisa **di bawah** harga saat itu (tunggu dip/retest — RYLO $50–62k saat harga $89k) atau **di atas**
+  (reclaim dulu, baru sah — ZEREBLAST).
+- **Kartu klaim hasil TokenScan (`$XP 28.8x · Called at $61.75K`) juga gambar** — parser teks tidak pernah
+  melihatnya, jadi `badi_call` `dari_klaim = 1` kurang hitung.
+- Ada pula **screenshot eksekusi**: entri LCAT nyata di MC ±$39,7k [CA grade A/3298, 18 Sep 03:25] padahal
+  rencananya sendiri $28–30k — pelanggaran rencana terlihat di gambar, bukan di teks.
 
 **(b) Laporan entri saat itu — menunjukkan cara masuk, bukan alasan.**
 - "Udah kejemput" / "antri di 30k nggak kejemput" → **limit order**, bukan market.

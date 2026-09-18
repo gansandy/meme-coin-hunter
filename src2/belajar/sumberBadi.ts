@@ -135,6 +135,14 @@ export interface PesanBadi {
   msgId: number;
   pengirim: string | null;
   teks: string;
+  /** msg.editDate × 1000 — ringkasan harian mereka disunting berkali-kali dalam satu hari (migrasi 094). */
+  editDate?: number | null;
+  /** asal forward, sudah diringkas & disamarkan ("kanal: …" / "anggota#…"); null = bukan forward. */
+  fwdDari?: string | null;
+  /** pesan membawa media (foto/video/stiker/dokumen) — gambarnya sendiri ada di data/badi-media/. */
+  punyaMedia?: boolean;
+  /** msg.groupedId — album: beberapa gambar dikirim sebagai satu pesan di layar. */
+  groupedId?: string | null;
 }
 
 /**
@@ -168,11 +176,13 @@ export async function prosesPesanBadi(p: PesanBadi, o: { db?: Database.Database 
   const kartu = uraiPesanBadi(p.teks, { kanal });
   const r = db.prepare(
     `INSERT OR IGNORE INTO badi_pesan (pada_pesan, pada_terima, chat, chat_id, top_id, kanal, msg_id, pengirim,
-       jenis, ticker, status, mcap_saat, klaim_kali, klaim_durasi_menit, ca_json, teks)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       jenis, ticker, status, mcap_saat, klaim_kali, klaim_durasi_menit, ca_json, teks,
+       edit_date, fwd_dari, punya_media, grouped_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(p.padaPesan, p.padaTerima, p.chat, p.chatId, p.topId, kanal, p.msgId, p.pengirim,
     kartu.jenis, kartu.ticker, kartu.status, kartu.mcapSaat, kartu.klaimKali, kartu.klaimDurasiMenit,
-    JSON.stringify(kartu.ca), p.teks.slice(0, 4000));
+    JSON.stringify(kartu.ca), p.teks.slice(0, 4000),
+    p.editDate ?? null, p.fwdDari ?? null, p.punyaMedia ? 1 : 0, p.groupedId ?? null);
   if (r.changes === 0) return 0; // pesan sudah pernah dicatat
   const pesanId = Number(r.lastInsertRowid);
   if (!jenisMenjadiCall(kartu.jenis)) return 0;
@@ -209,6 +219,44 @@ export async function prosesPesanBadi(p: PesanBadi, o: { db?: Database.Database 
     }
   }
   return n;
+}
+
+/**
+ * Pesan MEMEBADI yang DISUNTING (migrasi 094). Ringkasan harian mereka diedit berkali-kali dalam satu hari —
+ * hasil 🟢/🔴/🟡 sebuah call bisa berubah setelah pertama ditulis, dan versi terakhirlah yang kita lihat.
+ * Supaya "apa yang tertulis saat itu" tidak hilang: versi LAMA disalin ke `badi_pesan_versi` lebih dulu,
+ * baru baris `badi_pesan` diperbarui. Tidak pernah membuat `badi_call` baru — suntingan bukan call baru.
+ * Mengembalikan true bila ada baris yang benar-benar berubah.
+ */
+export function catatSuntinganBadi(
+  p: { chatId: string; msgId: number; teks: string; editDate?: number | null; punyaMedia?: boolean; groupedId?: string | null },
+  o: { db?: Database.Database; now?: number } = {},
+): boolean {
+  const db = o.db ?? getDb();
+  const now = o.now ?? Date.now();
+  const lama = db.prepare("SELECT id, teks, edit_date FROM badi_pesan WHERE chat_id = ? AND msg_id = ?")
+    .get(p.chatId, p.msgId) as { id: number; teks: string; edit_date: number | null } | undefined;
+  if (!lama) return false; // pesan asalnya tidak pernah tercatat (mis. media-saja sebelum kolom ini ada)
+  const teksBaru = p.teks.slice(0, 4000);
+  if (teksBaru === lama.teks && (p.editDate ?? null) === lama.edit_date) return false;
+  const kanal = (db.prepare("SELECT kanal FROM badi_pesan WHERE id = ?").get(lama.id) as { kanal: string | null } | undefined)?.kanal ?? null;
+  const kartu = uraiPesanBadi(teksBaru, { kanal });
+  db.transaction(() => {
+    db.prepare(
+      `INSERT INTO badi_pesan_versi (pesan_id, chat_id, msg_id, teks_lama, edit_date_lama, edit_date_baru, direkam)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(lama.id, p.chatId, p.msgId, lama.teks, lama.edit_date, p.editDate ?? null, now);
+    db.prepare(
+      `UPDATE badi_pesan SET teks = ?, edit_date = ?, jenis = ?, ticker = ?, status = ?, mcap_saat = ?,
+         klaim_kali = ?, klaim_durasi_menit = ?, ca_json = ?,
+         punya_media = CASE WHEN ? = 1 THEN 1 ELSE punya_media END,
+         grouped_id = COALESCE(?, grouped_id)
+       WHERE id = ?`,
+    ).run(teksBaru, p.editDate ?? null, kartu.jenis, kartu.ticker, kartu.status, kartu.mcapSaat,
+      kartu.klaimKali, kartu.klaimDurasiMenit, JSON.stringify(kartu.ca),
+      p.punyaMedia ? 1 : 0, p.groupedId ?? null, lama.id);
+  })();
+  return true;
 }
 
 // ---------------------------------------------------------------------------
