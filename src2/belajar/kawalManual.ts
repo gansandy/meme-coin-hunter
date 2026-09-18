@@ -842,10 +842,19 @@ export function zonaTp(p: PosisiKawal, o: OpsiKawal, harga: number | null = null
 // =========================================================================================================
 // 8. TICK & KARTU
 // =========================================================================================================
+// POSISI YANG SUDAH DITUTUP PEMILIK (18 Sep 2026, sesudah exit $ARGUS).
+// Skema zod config MEMBUANG kunci yang tidak dikenal, jadi `status:"ditutup"` di config saja TIDAK akan terlihat
+// oleh kode. Penjaganya adalah kunci kv ini — dipasang `scripts/tutup-kawal-manual.cjs` — supaya job `kawal-manual`
+// yang hidup pada deploy berikutnya tidak membuka kembali pengawasan (dan cermin paper) untuk posisi yang mati.
+export const KV_TUTUP = (ca: string) => `kawal_manual_tutup_${ca.toLowerCase()}`;
+export const sudahDitutup = (ca: string): boolean => Boolean(kvGet(KV_TUTUP(ca)));
+
 export function daftarPosisi(): PosisiKawal[] {
   const c = getConfig().kawalManual;
   if (!c?.aktif) return [];
-  return c.posisi.map((p) => ({ ...p, posisiId: p.posisiId ?? (Number(kvGet(KV_POS(p.ca)) ?? 0) || null) }));
+  return c.posisi
+    .filter((p) => !sudahDitutup(p.ca))
+    .map((p) => ({ ...p, posisiId: p.posisiId ?? (Number(kvGet(KV_POS(p.ca)) ?? 0) || null) }));
 }
 
 const JEJAK = "Cermin $40 = SIMULASI (bukan ukuran nyata pemilik). Kartu ≠ stop/TP terpasang — eksekusi tetap di tangan pemilik.";

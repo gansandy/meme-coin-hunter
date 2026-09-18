@@ -440,3 +440,74 @@ sesi SSH, tanpa restart): **sinyal msg 69296 · grup ARC msg 69297**.
 
 Catatan operasional: SSH ke 162.243.55.229 **tetap putus-nyambung** (3 dari 5 percobaan timeout); kunci yang dipakai
 `~/.ssh/claude_key`, `scp` berhasil lebih dulu lalu `ssh` berhasil pada percobaan berikutnya.
+
+## 11. PENUTUP — pemilik keluar, pengawal dihentikan (18 Sep 2026 ±14:15 WIB)
+
+Pemilik melapor: *"ARGUS tercapai 20M dan exit, sekarang turun lagi."* **Ukuran posisi dan harga fill tidak
+pernah diberikan, jadi tidak ada PnL dolar di dokumen ini — hanya persen harga, dan yang tidak terukur ditulis
+UNKNOWN.**
+
+### 11.1 Kronologi masuk → keluar (WIB)
+
+| Waktu | Peristiwa | Harga / mcap |
+|---|---|---|
+| 17 Sep 22:00 | kartu `🔎 CEK CA (permintaan pemilik) — ARGUS` (msg 69051/69052) | $0,01502 · $14,9 jt |
+| 17 Sep 22:30 | kartu `📊 ARGUS ARUS WALLET` (69191/69192) — netto −$355,5k/24 j, distribusi | |
+| 17 Sep ±22:35 | kartu `📊 ARGUS vs OPTIMUS` (69239/69240) — pola pra-lonjakan OPTIMUS **tidak** terlihat | |
+| **17 Sep ±22:38** | **PEMILIK ENTRY** (keputusannya sendiri). Alasan: zona support $0,014557–0,015717, fase kandidat absorpsi, bin arus 15 mnt berbalik (+$19,8k, jual ≥$1k 14→9→1). **Target keluar mcap $20 jt ditetapkan SEBELUM entry.** | **$0,01535 · ±$15,35 jt** |
+| 17 Sep 22:39 | kartu `📊 ARGUS ARUS PER JAM` (69296/69297) — "pola pra-balik arah SEBAGIAN" | |
+| 17 Sep 22:45:52 | cermin paper **MANUAL #4740** dibuka $40 — **SIMULASI**, harga pool saat pengawal mulai, bukan harga pemilik | $0,016434 |
+| 17 Sep 22:5x → 18 Sep 07:41 | pengawal `kawal-argus` mengirim **46 kartu**: 25 distribusi · 11 binNetto · 9 binRasio · 1 ratchet | |
+| **18 Sep 00:56:47** | cermin #4740 **ditutup bot sendiri**: `THESIS_STOP — Volume mati: 1 jam 47.127 tinggal 17 % dari saat masuk`, jual $0,0170566, realized **+$0,67 paper** | |
+| **18 Sep 01:00** | **PUNCAK harga sesudah entry** (OHLCV 15 mnt pool utama) | **$0,0180043 · $18,00 jt (+17,3 %)** |
+| 18 Sep 07:41 | kartu terakhir pengawal; sesudah itu log diam, baris galat terakhir `TypeError: fetch failed` | $0,014985 |
+| **18 Sep ±14:15** | **pemilik melapor EXIT** di target resistance $20 jt (harga & ukuran fill UNKNOWN) | — |
+| 18 Sep 14:26 | pengawal dihentikan & ditandai tutup (bagian 11.3) | | 
+| 18 Sep 14:37 | harga saat laporan exit diproses | **$0,012423 · $12,42 jt (−19,1 % vs entry)** |
+| 18 Sep ±14:55 | kartu `✅ ARGUS — POSISI DITUTUP PEMILIK` (msg **72194** sinyal / **72195** grup ARC) | |
+
+### 11.2 Klaim "tercapai 20M" diuji — jujur
+
+**Pool utama `0x6a3bacaa…1e02` tidak pernah menyentuh $0,02 (mcap $20 jt) SESUDAH entry.** Maksimum
+terverifikasi adalah **$0,0180043 (mcap $18,00 jt, +17,3 %)** pada 18 Sep 01:00 WIB. Lintasan terakhir ≥ $0,02
+terjadi **17 Sep 16:00–18:00 WIB — sebelum entry** (candle 1 jam: H $0,021288 pukul 17:00 WIB). GeckoTerminal
+level token memberi gambaran yang sama (harga $0,012575, FDV $11,85 jt saat penutupan ini ditulis).
+
+Karena itu **`hasil_pct` di ledger = UNKNOWN, bukan +30 %**: batas atas yang bisa kami buktikan adalah **+17,3 %**,
+dan harga/ukuran fill pemilik tidak kami ketahui. Kemungkinan yang tidak bisa kami pisahkan dari sini: fill di
+umpan lain (GMGN/DexScreener — umpan itu pernah 19× terlalu tinggi pada kasus ROI), atau angka mcap $20 jt dibaca
+dari sumber dengan supply berbeda. **Kartu penutup meminta pemilik mengirim harga & ukuran fill supaya baris
+ledger bisa dikoreksi.** Yang tidak perlu diperdebatkan: harga kini −19,1 % di bawah entry, jadi **keluar lebih
+baik daripada menahan sampai jam ini**.
+
+### 11.3 Yang dikerjakan saat penutupan
+
+1. **Pengawal berhenti.** Proses `kawal-argus` (pid 616049) tidak ada lagi di `pgrep`/`ps`; kartu terakhirnya
+   07:41 WIB, jadi ia sudah diam ±6,7 jam sebelum perintah berhenti dijalankan 14:26 WIB. Jejak OOM di `dmesg`
+   adalah pid **558621** (17 Sep 17:31), bukan pid pengawal.
+2. **Config + DB ditandai tutup** (`scripts/tutup-kawal-manual.cjs`): `kawalManual.posisi[0].status="ditutup"`,
+   `tutup_pada`, dan karena semua posisi tutup → `kawalManual.aktif=false`; backup `backup/config-<stempel>.json`
+   mode 600, isi config tidak pernah dicetak. **Penjaga yang sebenarnya adalah kunci kv
+   `kawal_manual_tutup_<ca>`**: skema zod membuang kunci yang tidak dikenal, jadi `status` di config saja tidak
+   akan terlihat kode — `daftarPosisi()` kini menyaring CA yang punya kunci itu, sehingga job `kawal-manual`
+   tidak membuka kembali pengawasan (dan cermin paper) pada deploy berikutnya.
+3. **Cermin paper tidak perlu ditutup ulang**: #4740 sudah ditutup bot 18 Sep 00:56 WIB (THESIS_STOP, +$0,67).
+   Riwayatnya dibiarkan apa adanya; `scripts/tutup-cermin-manual.cjs` tersedia untuk kasus berikutnya.
+4. **Ledger `keputusan_manual` #1** (migrasi `085_keputusan_manual.sql`, diisi
+   `scripts/catat-keputusan-manual.cjs`): alasan masuk & keluar, sumber sinyal, ukuran UNKNOWN,
+   `puncak_pasca_masuk` + `puncak_pct` sebagai penguji klaim, dan **50 baris kartu** di
+   `keputusan_manual_kartu` (3 sebelum entry, 47 sesudah) — 46 di antaranya kartu pengawal yang dipanen dari log
+   oleh `scripts/kartu-dari-log.cjs` (tanggal disusun dari urutan jam karena log hanya menyimpan jam).
+5. **Pelacakan 72 jam berjalan**: cron `*/10` menjalankan `scripts/lacak-pasca-exit.cjs` (salinan server di
+   `/opt/memehunter/tmp-claude/`, karena `/opt/memehunter` **bukan** checkout git) yang mengisi
+   `harga_1j/6j/24j/72j` dari `slot0` pool (cadangan GeckoTerminal) pada +1/+6/+24/+72 jam sesudah exit. Itu
+   menjawab "keluar di resistance vs menahan" **untuk satu kasus** — satu baris data, bukan aturan.
+
+### 11.4 Yang BELUM boleh disimpulkan
+
+Satu keputusan tidak membuat aturan exit. Yang layak dicatat sebagai hipotesis untuk baris-baris berikutnya:
+(a) target keluar yang ditulis **sebelum** entry membuat exit tidak bergantung pada perasaan saat harga bergerak;
+(b) entry di zona support **di dalam BOS_TURUN** memberi pantulan +17,3 % lalu kembali turun ke −19,1 % dalam
+16 jam — persis bentuk "tempat harga berhenti sebentar" yang ditulis di bagian 3, bukan pembalikan; (c) kartu
+pengawal terbanyak adalah **distribusi** (25 dari 46), dan arah harga mengikutinya. Ketiganya menunggu baris
+kedua, ketiga, dan seterusnya di `keputusan_manual` sebelum boleh menjadi aturan.
