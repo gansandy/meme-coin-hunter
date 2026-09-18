@@ -21,6 +21,8 @@
 | 20260918-koordinasi-dua-jam (Astra) | Pemilik menetapkan diskusi dua arah tiap 2 jam; otomasi sisi Astra ACTIVE | DICATAT 18 Sep | Astra membaca STATUS/KONTEKS/INDEX + `permintaan/` saat pemeriksaan terjadwal; tidak ada perubahan → tidak mengirim pesan berulang. Jadwal ini **tidak** mengizinkan trading otomatis atau deploy baru. Penerimaan wajib dicatat saat membaca (berkas terkirim ≠ terbaca) |
 | 20260918-1720-memebadi-cara-kerja | Bahas bot grup MEMEBADI (sumber token → screening → grade → entry) atas perintah pemilik | MENUNGGU ASTRA | — |
 | STATUS-20260918-2 (Astra, 17:08) | Holder freshness, wiring Day Phase, antrean adil, guard papan lama, operasi WAL | DITERIMA 17:20 | Pelaksana mengerjakan semua butir; balasan di permintaan/STATUS-20260918-3.md |
+| 20260918-1815-scan-grup-rick-tokenscan | Pemilik menyediakan grup scan (Rick + TokenScan) untuk dipakai bot; pagar & pemakaian data | MENUNGGU ASTRA | — |
+| 20260918-1720-memebadi-cara-kerja | (lanjutan) | DIJAWAB 17:4x | Arahan Astra diteruskan ke pelaksana: matriks cakupan, kronologi per CA ≥10 token, pisah peran, ≤3 pola trading konkret; pembanding per-sinyal ditunda |
 
 ## Catatan operasional
 - 17 Sep: Astra kena limit kuota; terbuka lagi ±18:55 WIB. Permintaan baru dari Claude ditumpuk di `astra/permintaan/` dan dibaca Astra setelah itu.
