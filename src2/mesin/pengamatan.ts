@@ -17,6 +17,7 @@ import { getDb, kvGet, kvSet } from "../db/database.js";
 import { isHostBanned } from "../util/http.js";
 import { logger } from "../util/logger.js";
 import { isPaused } from "./penilaian.js";
+import { daftarTokenTindakLanjut } from "../belajar/observasiLedger.js";
 
 // PENGAMATAN: menyegarkan token yang sedang dipantau (snapshot untuk tren,
 // deteksi rug), dan SAPUAN RUG untuk token yang sudah tidak dipantau — di situlah
@@ -96,6 +97,12 @@ export async function refreshPanasTick(): Promise<void> {
     for (const r of db.prepare("SELECT t.id FROM tokens t JOIN kol_alert a ON lower(a.ca) = lower(t.address) AND (a.chain IS NULL OR a.chain = t.chain) WHERE a.pada > ? AND t.status <> 'RUGGED' GROUP BY t.id ORDER BY MAX(a.pada) DESC LIMIT 200").all(Date.now() - 24 * 3600e3) as Array<{ id: number }>) ids.add(r.id);
   } catch { /* tabel belum ada */ }
   for (const r of db.prepare("SELECT key FROM kv WHERE key LIKE 'call_smart_%'").all() as Array<{ key: string }>) ids.add(Number(r.key.slice(11)));
+  // FOLLOW-UP PROSPEKTIF (18 Sep 2026, perintah Astra). Kandidat shadow ledger yang horizonnya BELUM lewat
+  // tetap dipotret — TERMASUK yang DITOLAK. Tanpa ini kolektor berhenti memantau token yang ditolak dan
+  // penyebutnya hancur: pada retro bundle 15 hari, 1.686 dari 1.891 token 'ditolak karena bundle' tidak punya
+  // satu pun harga acuan, sehingga perbandingannya menguntungkan kelompok yang ditolak. Dibatasi 60 token per
+  // tick; keputusan "diikuti" sudah dibekukan per kandidat (sampling deterministik hash-ID) SEJAK keputusan.
+  try { for (const id of daftarTokenTindakLanjut(db, Date.now(), 60)) ids.add(id); } catch { /* tabel belum ada */ }
   const byChain = new Map<Chain, string[]>();
   for (const id of [...ids].slice(0, getConfig().runnerWatch.maksSnapshotPanas)) {
     const t = getTokenById(id);

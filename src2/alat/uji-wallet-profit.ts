@@ -55,7 +55,8 @@ console.log("\n── 1 & 2. FIFO unit ──");
   // Sisa 50 unit masih terbuka, jadi nTutup = 0 dan nilai persediaan terbuka harus terlihat.
   harap(p.nRealisasi === 1 && p.nToken === 1, `satu jual termatch = satu realisasi (dapat ${p.nRealisasi})`);
   harap(p.nTutup === 0, `posisi masih terbuka 50 unit → nTutup 0, bukan 1 (dapat ${p.nTutup})`);
-  harap(dekat(p.biayaTerbuka, 100) && dekat(p.perToken[0]!.unitTerbuka ?? -1, 50), `persediaan terbuka 50 unit / cost basis $100 (dapat ${p.perToken[0]!.unitTerbuka}/${p.biayaTerbuka.toFixed(2)})`);
+  harap(p.nTutupVerifikasi === 0 && p.nTutupPerkiraan === 0, "mode unit tanpa posisi rata → verifikasi 0 DAN perkiraan 0");
+  harap(dekat(p.biayaTerbuka ?? -1, 100) && dekat(p.perToken[0]!.unitTerbuka ?? -1, 50), `persediaan terbuka 50 unit / cost basis $100 (dapat ${p.perToken[0]!.unitTerbuka}/${p.biayaTerbuka?.toFixed(2)})`);
   harap(p.cakupanBiaya !== null && dekat(p.cakupanBiaya, 200 / 300), `cakupan cost basis 200/300 (dapat ${p.cakupanBiaya?.toFixed(3)})`);
   // sisa 50 @ $2 masih terbuka → tidak boleh muncul sebagai untung/rugi
   harap(!p.perToken[0]!.jualTanpaBeli, "sisa posisi terbuka BUKAN 'jual tanpa beli'");
@@ -155,6 +156,19 @@ console.log("\n── 8. saringan sisanya ──");
   const r = ringkasWallet("robinhood", "0xsehat", sehat);
   harap(r.alasanTolak === null, `wallet sehat lolos (alasan: ${r.alasanTolak})`);
   harap(r.nTutup === 5 && r.nTokenUntung === 4, `n=5 tutup, 4 token untung (dapat ${r.nTutup}/${r.nTokenUntung})`);
+  // 18 Sep 2026 (Astra): tape dengan qty → seluruh posisi rata TERVERIFIKASI, dan ambang memakai angka INI.
+  harap(r.nTutupVerifikasi === 5 && r.nTutupPerkiraan === 0, `5 posisi tertutup TERVERIFIKASI (dapat ${r.nTutupVerifikasi} verifikasi / ${r.nTutupPerkiraan} perkiraan)`);
+
+  // Tape TANPA jumlah token (wb_tape Solana): posisi rata hanya PROKSI → tidak boleh melewati minTradeTutup.
+  const tanpaQty = sehat.map((x) => ({ ...x, qty: null }));
+  const perkiraan = ringkasWallet("solana", "SoLperkiraan", tanpaQty);
+  harap(perkiraan.nTutupVerifikasi === 0 && perkiraan.nTutupPerkiraan === 5,
+    `qty null → 0 verifikasi / 5 perkiraan (dapat ${perkiraan.nTutupVerifikasi}/${perkiraan.nTutupPerkiraan})`);
+  harap(perkiraan.alasanTolak !== null && /TERVERIFIKASI/.test(perkiraan.alasanTolak),
+    `wallet mode perkiraan DITOLAK papan menang meski nTutup 5 (dapat: ${perkiraan.alasanTolak})`);
+  harap(alasanTolakRoi(perkiraan) !== null && /TERVERIFIKASI/.test(alasanTolakRoi(perkiraan)!),
+    `wallet mode perkiraan DITOLAK papan ROI juga (dapat: ${alasanTolakRoi(perkiraan)})`);
+  harap(perkiraan.biayaTerbuka === null, "mode perkiraan → biaya posisi terbuka null (TAK TERUKUR), bukan 0");
   harap(dekat(r.menangPct, 80), `menang 80 % (dapat ${r.menangPct.toFixed(0)})`);
   harap(r.nHariAktif === 5, `hari aktif 5 (dapat ${r.nHariAktif})`);
   harap(dekat(r.ukuranMedian ?? 0, 200), `ukuran median $200 (dapat ${r.ukuranMedian})`);
@@ -184,6 +198,7 @@ console.log("\n── 10. papan, kohort & kontrol sepadan ──");
 {
   const buat = (nama: string, nTutup: number, ukuran: number, tanpaTerbaik: number, modal: number): RingkasWallet => ({
     chain: "robinhood", wallet: nama, perToken: [], pnl: tanpaTerbaik, modal, nTutup, nRealisasi: nTutup, nToken: nTutup,
+    nTutupVerifikasi: nTutup, nTutupPerkiraan: 0,
     nTokenUntung: Math.max(1, nTutup - 1), nTokenRiwayatTidakLengkap: 0, biayaTerbuka: 0, cakupanBiaya: 1,
     tanpaTerbaik, nHariAktif: 4, menangPct: 70,
     perDolar: modal > 0 ? tanpaTerbaik / modal : 0, ukuranMedian: ukuran,

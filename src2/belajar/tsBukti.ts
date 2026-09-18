@@ -180,9 +180,12 @@ export function zonaPadan(zona: ZonaSupport[], tengah: number): ZonaSupport | nu
  */
 export function isiTimestampZona(db: Database.Database = getDb(), now = Date.now(), batas = 20): number {
   if (!adaTabel(db, "ts_watch") || !adaKolom(db, "ts_watch", "zona_konfirmasi_pada")) return 0;
+  if (!adaKolom(db, "ts_watch", "zona_recorded_at")) return 0;   // migrasi 087 belum jalan
+  // Penanda "sudah diproses" adalah `zona_recorded_at` (waktu tulis NYATA), BUKAN `quote_pada`: sejak quote yang
+  // tidak ditemukan dibiarkan NULL, memakai quote_pada sebagai penanda akan mengulang baris yang sama selamanya.
   const rows = aman(() => db.prepare(
     "SELECT id, pada, kandidat_id, chain, ca, token_id, zona_lo, zona_hi, zona_tengah FROM ts_watch" +
-    " WHERE quote_pada IS NULL AND pada >= ? ORDER BY pada DESC LIMIT ?",
+    " WHERE zona_recorded_at IS NULL AND pada >= ? ORDER BY pada DESC LIMIT ?",
   ).all(now - 24 * 3600e3, batas) as BarisWatchTs[], []);
   let n = 0;
   for (const w of rows) {
@@ -201,11 +204,18 @@ export function isiTimestampZona(db: Database.Database = getDb(), now = Date.now
         if (z) { tsDibuat = z.tsDibuat; tsKonfirmasi = z.tsKonfirmasi; tsBukti = z.tsBukti; }
       }
     }
+    // QUOTE TIDAK DITEMUKAN ⇒ `quote_pada` TETAP NULL. Sebelum 18 Sep di sini ada COALESCE(quotePada, w.pada),
+    // yang diam-diam mengubah "tidak ada quote" menjadi "quote terverifikasi pada waktu keputusan" — latensi
+    // quote_at − trigger_at lalu terbaca 0 dan `fill` terlihat sah. Alasannya ditulis, bukan disembunyikan.
+    const quoteAlasan = quotePada !== null ? null
+      : w.token_id === null ? "token_id tidak dikenal — jalur harga tidak bisa dibaca"
+        : w.zona_tengah === null || !(w.zona_tengah > 0) ? "zona_tengah tidak tersimpan"
+          : "tidak ada quote pool/snapshot ≤ waktu keputusan (bar < 16 atau zona tidak padan)";
     db.prepare(
       "UPDATE ts_watch SET zona_dibuat_pada = ?, zona_konfirmasi_pada = ?, zona_bukti_ts = ?, pemicu_pada = ?," +
-      " alert_dilihat_pada = ?, quote_pada = COALESCE(?, ?) WHERE id = ?",
+      " alert_dilihat_pada = ?, quote_pada = ?, quote_alasan = ?, zona_recorded_at = ? WHERE id = ?",
     ).run(tsDibuat, tsKonfirmasi, JSON.stringify(tsBukti.slice(0, 24)), k?.sentuh_pada ?? null,
-      k?.bukti_diterima ?? null, quotePada, w.pada, w.id);
+      k?.bukti_diterima ?? null, quotePada, quoteAlasan, now, w.id);
     n++;
   }
   return n;
@@ -226,6 +236,7 @@ interface BarisKandidatTs {
  */
 export function simpanBuktiWallet(db: Database.Database = getDb(), now = Date.now(), batas = 25): number {
   if (!adaTabel(db, "ts_kandidat") || !adaTabel(db, "ts_wallet_bukti")) return 0;
+  const adaProvenance = adaKolom(db, "ts_wallet_bukti", "recorded_at");
   const rows = aman(() => db.prepare(
     "SELECT * FROM ts_kandidat WHERE pada >= ? AND NOT EXISTS (SELECT 1 FROM ts_wallet_bukti b WHERE b.kandidat_id = ts_kandidat.id)" +
     " ORDER BY pada DESC LIMIT ?",
@@ -235,13 +246,31 @@ export function simpanBuktiWallet(db: Database.Database = getDb(), now = Date.no
     if (k.token_id === null) continue;
     const tsKeputusan = k.keputusan_pada || k.pada;
     const b = buktiWalletAsOf(k.token_id, tsKeputusan);
-    aman(() => db.prepare(
-      `INSERT OR IGNORE INTO ts_wallet_bukti (pada, kandidat_id, token_id, chain, ca, reputasi, dukungan_aktif,
-         retensi, independen, unknown, sumber, todo, versi_aturan)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(tsKeputusan, k.id, k.token_id, k.chain, k.ca, b.reputasi, b.dukunganAktif, b.retensi, b.independen,
-      b.unknown, `${b.sumber}${b.analisisSekarang ? " (ANALISIS SEKARANG — bukan bukti kausal)" : ""}`,
-      b.todo.length ? JSON.stringify(b.todo) : null, k.versi_aturan), undefined);
+    // TIGA WAKTU YANG BERBEDA, jangan pernah disatukan (kritik Astra 18 Sep):
+    //   • `pada`/`event_at`      = ts KEPUTUSAN yang dirujuk bukti (as-of);
+    //   • `recorded_at`          = kapan baris ini BENAR-BENAR ditulis — job ini berjalan sampai 3 hari
+    //                              sesudahnya, jadi recorded_at ≫ event_at adalah hal yang normal DAN PENTING;
+    //   • `source_available_at`  = paling awal sumbernya terbaca sistem kita (bukti_diterima alert), null bila
+    //                              tidak diketahui — TIDAK boleh diganti waktu keputusan.
+    // `reconstruction = 1` selalu, karena job susulan TIDAK membuktikan bukti itu tersedia sebelum keputusan.
+    // Kohort PROSPEKTIF yang memakai wallet DI DALAM keputusan wajib memanggil `buktiWalletAsOf()` pada saat
+    // keputusan dan menyimpan hasilnya dengan reconstruction = 0 — lihat `snapshotBuktiSaatKeputusan()`.
+    const sumber = `${b.sumber}${b.analisisSekarang ? " (ANALISIS SEKARANG — bukan bukti kausal)" : ""}` +
+      " · REKONSTRUKSI as-of oleh job susulan";
+    aman(() => (adaProvenance
+      ? db.prepare(
+        `INSERT OR IGNORE INTO ts_wallet_bukti (pada, kandidat_id, token_id, chain, ca, reputasi, dukungan_aktif,
+           retensi, independen, unknown, sumber, todo, versi_aturan, recorded_at, event_at, source_available_at, reconstruction)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      ).run(tsKeputusan, k.id, k.token_id, k.chain, k.ca, b.reputasi, b.dukunganAktif, b.retensi, b.independen,
+        b.unknown, sumber, b.todo.length ? JSON.stringify(b.todo) : null, k.versi_aturan,
+        now, tsKeputusan, k.bukti_diterima ?? null)
+      : db.prepare(
+        `INSERT OR IGNORE INTO ts_wallet_bukti (pada, kandidat_id, token_id, chain, ca, reputasi, dukungan_aktif,
+           retensi, independen, unknown, sumber, todo, versi_aturan)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(tsKeputusan, k.id, k.token_id, k.chain, k.ca, b.reputasi, b.dukunganAktif, b.retensi, b.independen,
+        b.unknown, sumber, b.todo.length ? JSON.stringify(b.todo) : null, k.versi_aturan)), undefined);
     if (adaKolom(db, "ts_entry", "bukti_wallet_json")) {
       aman(() => db.prepare("UPDATE ts_entry SET bukti_wallet_json = ?, bukti_wallet_pada = ? WHERE kandidat_id = ? AND bukti_wallet_json IS NULL")
         .run(JSON.stringify(b), tsKeputusan, k.id), undefined);
@@ -249,6 +278,34 @@ export function simpanBuktiWallet(db: Database.Database = getDb(), now = Date.no
     n++;
   }
   return n;
+}
+
+/**
+ * SNAPSHOT PROSPEKTIF — dipanggil DI DALAM alur keputusan, pada saat keputusan itu dibuat, sehingga barisnya
+ * bukan rekonstruksi: `recorded_at ≈ event_at` dan `reconstruction = 0`. Kohort prospektif yang memakai wallet
+ * SEBAGAI BAGIAN dari keputusan wajib memakai fungsi ini, bukan menunggu job `simpanBuktiWallet()`.
+ *
+ * `sourceAvailableAt` = paling awal sumbernya terbaca sistem kita (mis. `bukti_diterima` alert). null bila tidak
+ * diketahui — TIDAK PERNAH diganti waktu keputusan.
+ */
+export function snapshotBuktiSaatKeputusan(
+  arg: { kandidatId: number; tokenId: number; chain: string; ca: string; versiAturan: string; sourceAvailableAt?: number | null },
+  tsKeputusan: number = Date.now(),
+  db: Database.Database = getDb(),
+  now: number = Date.now(),
+): BuktiWalletAsOf {
+  const b = buktiWalletAsOf(arg.tokenId, tsKeputusan);
+  if (adaTabel(db, "ts_wallet_bukti") && adaKolom(db, "ts_wallet_bukti", "recorded_at")) {
+    aman(() => db.prepare(
+      `INSERT OR IGNORE INTO ts_wallet_bukti (pada, kandidat_id, token_id, chain, ca, reputasi, dukungan_aktif,
+         retensi, independen, unknown, sumber, todo, versi_aturan, recorded_at, event_at, source_available_at, reconstruction)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+    ).run(tsKeputusan, arg.kandidatId, arg.tokenId, arg.chain, arg.ca, b.reputasi, b.dukunganAktif, b.retensi,
+      b.independen, b.unknown, `${b.sumber} · SNAPSHOT SAAT KEPUTUSAN`,
+      b.todo.length ? JSON.stringify(b.todo) : null, arg.versiAturan, now, tsKeputusan,
+      arg.sourceAvailableAt ?? null), undefined);
+  }
+  return b;
 }
 
 // ═══════════════════════════ 4. Kandidat TS ke shadow ledger ═══════════════════════════
@@ -339,8 +396,13 @@ export function studiKohortTs(db: Database.Database = getDb(), now = Date.now(),
     " WHERE varian = 'TS' AND pada >= ? ORDER BY pada",
   ).all(now - hari * 86400e3) as Array<{ chain: string; ca: string; pada: number; fill: string; maturity: string; net_usd: number | null; mae_pct: number | null; mfe_pct: number | null }>, []);
   if (!rows.length) return out;
-  const bukti = aman(() => db.prepare("SELECT chain, ca, pada, dukungan_aktif, retensi FROM ts_wallet_bukti ORDER BY pada").all() as
-    Array<{ chain: string; ca: string; pada: number; dukungan_aktif: number | null; retensi: string }>, []);
+  const adaRek = adaKolom(db, "ts_wallet_bukti", "reconstruction");
+  const bukti = aman(() => db.prepare(
+    `SELECT chain, ca, pada, dukungan_aktif, retensi, ${adaRek ? "reconstruction" : "1 AS reconstruction"} FROM ts_wallet_bukti ORDER BY pada`,
+  ).all() as Array<{ chain: string; ca: string; pada: number; dukungan_aktif: number | null; retensi: string; reconstruction: number }>, []);
+  // Berapa banyak bukti yang dipakai studi ini hanya REKONSTRUKSI as-of (ditulis job susulan). Angka ini masuk
+  // catatan supaya hasil studi tidak pernah dibaca seolah buktinya terbukti tersedia sebelum keputusan.
+  const nRekon = bukti.filter((b) => b.reconstruction === 1).length;
   const peta = new Map<string, Array<{ pada: number; dukungan: number | null; retensi: string }>>();
   for (const b of bukti) {
     const k = `${b.chain}|${b.ca.toLowerCase()}`;
@@ -369,6 +431,7 @@ export function studiKohortTs(db: Database.Database = getDb(), now = Date.now(),
     out[k].maeMedianPct = median(mae[k]!);
     out[k].mfeMedianPct = median(mfe[k]!);
   }
+  out.catatan += ` · ${nRekon}/${bukti.length} bukti adalah REKONSTRUKSI as-of (job susulan), bukan snapshot saat keputusan`;
   out.ada = true;
   return out;
 }

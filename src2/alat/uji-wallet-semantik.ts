@@ -111,19 +111,20 @@ console.log("\n── 5. partial fill ≠ posisi tertutup ──");
   harap(partial.nTutup === 0, `beli 100 unit + 5× jual 1 unit → 0 posisi tertutup (dapat ${partial.nTutup}; probe lama: 5)`);
   harap(partial.nRealisasi === 5, `tetap 5 realisasi/partial fill (dapat ${partial.nRealisasi})`);
   harap(dekat(partial.perToken[0]!.unitTerbuka ?? -1, 95), `persediaan terbuka 95 unit (dapat ${partial.perToken[0]!.unitTerbuka})`);
-  harap(dekat(partial.biayaTerbuka, 95), `cost basis terbuka $95 (dapat ${partial.biayaTerbuka.toFixed(2)})`);
+  harap(dekat(partial.biayaTerbuka ?? -1, 95), `cost basis terbuka $95 (dapat ${partial.biayaTerbuka?.toFixed(2)})`);
   harap(partial.cakupanBiaya !== null && dekat(partial.cakupanBiaya, 5 / 100), `cakupan cost basis 5 % (dapat ${((partial.cakupanBiaya ?? 0) * 100).toFixed(1)} %)`);
 
   // ambang "≥ 5 trade tutup" memakai definisi baru
   const trades: TradeWp[] = [t("beli", T, 100, 200)];
   for (let i = 0; i < 6; i++) trades.push(t("jual", T + (i + 1) * 864e5, 1, 5));
   const r = ringkasWallet("robinhood", "0xparsial", trades, { saring: { ...SARING_BAKU, minTokenUntung: 1, minHariAktif: 1, minMenangPct: 0, ukuranMinUsd: 0 } });
-  harap(r.alasanTolak !== null && /posisi tertutup 0/.test(r.alasanTolak), `enam partial fill TIDAK memenuhi ambang 5 posisi tertutup (dapat: ${r.alasanTolak})`);
+  harap(r.alasanTolak !== null && /posisi tertutup TERVERIFIKASI 0/.test(r.alasanTolak), `enam partial fill TIDAK memenuhi ambang 5 posisi tertutup (dapat: ${r.alasanTolak})`);
 
   // posisi yang benar-benar rata tetap dihitung satu
   const rata = pnlFifo([t("beli", T, 100, 100), t("jual", T + M, 50, 75), t("jual", T + 2 * M, 50, 75)]);
   harap(rata.nTutup === 1 && rata.nRealisasi === 2, `dua jual yang MERATAKAN satu posisi = 1 posisi tertutup, 2 realisasi (dapat ${rata.nTutup}/${rata.nRealisasi})`);
-  harap(dekat(rata.biayaTerbuka, 0) && rata.cakupanBiaya === 1, "posisi rata → tidak ada persediaan terbuka, cakupan 100 %");
+  harap(dekat(rata.biayaTerbuka ?? -1, 0) && rata.cakupanBiaya === 1, "posisi rata → tidak ada persediaan terbuka, cakupan 100 %");
+  harap(rata.nTutupVerifikasi === 1 && rata.nTutupPerkiraan === 0, "posisi rata dengan unit terbukti = TERVERIFIKASI");
 
   // FIFO memasukkan fee bila tersedia
   const berfee = pnlFifo([t("beli", T, 100, 100, 5), t("jual", T + M, 100, 120, 5)]);

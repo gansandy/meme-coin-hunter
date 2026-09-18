@@ -783,6 +783,52 @@ export function ringkasRekening(): RingkasKebijakan[] {
   return [...out.values()].sort((a, b) => a.kebijakan.localeCompare(b.kebijakan));
 }
 
+// ───────────────────────────────── kapasitas rekening vs ukuran posisi ─────────────────────────────────
+//
+// ARITMATIKA YANG TIDAK BOLEH DISEMBUNYIKAN (Astra, 18 Sep 2026): $38 × 3 slot = $114 sedangkan rekeningnya $40.
+// Kapasitas maksimum 3 slot boleh tetap tertulis, tetapi PADA UKURAN $38 kas hanya mendanai SATU posisi
+// (sesudah cadangan biaya). Sinyal bersamaan lain menjadi `modal_habis` dan DICATAT sebagai no-fill — bukan
+// diam-diam dilewati. Kalau yang diinginkan benar-benar "tiga posisi kecil", itu RANCANGAN BERBEDA dengan
+// versi aturannya sendiri; return gabungan tiga rekening tidak pernah boleh dibaca sebagai return pemilik.
+//
+// Stop 35 % pada $38 = risiko harga $13,30 = 33,25 % REKENING sebelum biaya/gap. Angka akun inilah yang
+// ditampilkan `/pm`, bukan hanya "SL −35 %" pada token.
+
+export interface DampakUkuran {
+  saldoAwal: number; cadangan: number; ukuranUsd: number; maksSlot: number;
+  /** berapa posisi seukuran itu yang benar-benar bisa didanai kas (sesudah cadangan). */
+  slotTerdanai: number;
+  /** ukuran × maksSlot — dibandingkan dengan kas untuk menunjukkan selisihnya apa adanya. */
+  butuhUsd: number;
+  slPct: number;
+  /** kerugian USD bila SL kena pada satu posisi seukuran itu. */
+  slUsd: number;
+  /** kerugian itu sebagai persen REKENING, sebelum biaya & gap. */
+  slPctRekening: number;
+  teks: string;
+}
+
+/** Dampak akun dari satu ukuran posisi + satu SL. Murni aritmatika — tidak membaca DB dan tidak mengubah apa pun. */
+export function dampakUkuranAkun(ukuranUsd: number, slPct: number, opsi: { saldoAwal?: number; cadangan?: number; maksSlot?: number } = {}): DampakUkuran {
+  const c = getConfig().rekeningPaper;
+  const saldoAwal = opsi.saldoAwal ?? c.saldoAwalUsd;
+  const cadangan = opsi.cadangan ?? c.cadanganUsd;
+  const maksSlot = opsi.maksSlot ?? c.maksSlot;
+  const belanja = Math.max(0, saldoAwal - cadangan);
+  const slotTerdanai = ukuranUsd > 0 ? Math.min(maksSlot, Math.floor(belanja / ukuranUsd)) : 0;
+  const slUsd = (ukuranUsd * slPct) / 100;
+  return {
+    saldoAwal, cadangan, ukuranUsd, maksSlot, slotTerdanai,
+    butuhUsd: ukuranUsd * maksSlot, slPct, slUsd,
+    slPctRekening: saldoAwal > 0 ? (slUsd / saldoAwal) * 100 : 0,
+    teks:
+      `ukuran $${ukuranUsd.toFixed(2)} × ${maksSlot} slot = $${(ukuranUsd * maksSlot).toFixed(2)} vs kas belanja ` +
+      `$${belanja.toFixed(2)} (rekening $${saldoAwal.toFixed(2)} − cadangan $${cadangan.toFixed(2)}) → ` +
+      `hanya ${slotTerdanai} posisi terdanai; sinyal bersamaan lain = no-fill 'modal_habis' yang DICATAT. ` +
+      `SL ${slPct} % = −$${slUsd.toFixed(2)} = ${(saldoAwal > 0 ? (slUsd / saldoAwal) * 100 : 0).toFixed(2)} % REKENING sebelum biaya/gap`,
+  };
+}
+
 const uang = (v: number): string => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(2)}`;
 const wib = (ts: number | null): string =>
   ts === null ? "-" : new Date(ts).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -822,6 +868,10 @@ export function barisPmRekening(): string[] {
     const o = db.prepare("SELECT sumber, mulai, selesai FROM feed_outage WHERE terdeteksi >= ? ORDER BY mulai DESC LIMIT 5").all(Date.now() - 86400e3) as Array<{ sumber: string; mulai: number; selesai: number | null }>;
     if (o.length) out.push(`  outage 24 j: ${o.map((x) => `${x.sumber} ${wib(x.mulai)}→${x.selesai === null ? "berjalan" : wib(x.selesai)}`).join(" · ")}`);
   }
+  // DAMPAK AKUN dari ukuran yang dipakai rancangan Day Phase ($38, SL 35 %) — ditampilkan sebagai persen
+  // REKENING, bukan hanya persen token, supaya "SL −35 %" tidak terbaca kecil.
+  const dp = dampakUkuranAkun(38, 35);
+  out.push(`  DAY PHASE (PY-DAYPHASE-1, discovery saja — belum ada entry): ${dp.teks}`);
   out.push(
     "  ATURAN BERHENTI (BEKU, jangan digeser): KAWANAN7 §7 = ≥ 30 token unik DAN pembanding BUY polos · " +
     "DL = 30 token BARU · TS = 30 token & 20 episode. Kurang dari itu → BELUM TERUKUR, bukan \"strategi gagal\".",

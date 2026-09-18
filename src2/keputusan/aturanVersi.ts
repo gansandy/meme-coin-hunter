@@ -49,6 +49,8 @@ export interface AturanBeku {
 
 /** Waktu pembekuan ditulis dalam UTC. Tanggal harian yang dipakai tim adalah WIB (UTC+7) — lihat komentar per baris. */
 const HARI = (y: number, m: number, d: number, jam = 0): number => Date.UTC(y, m - 1, d, jam, 0, 0);
+/** Sama, tetapi sampai MENIT — dipakai ketika waktu pembekuan yang sebenarnya harus tercatat apa adanya. */
+const BEKU = (y: number, m: number, d: number, jam: number, menit: number): number => Date.UTC(y, m - 1, d, jam, menit, 0);
 
 /** Kasus desain yang sudah dilihat pemilik & agen saat ambang-ambang di bawah dikarang (pengakuan bias). */
 export const KASUS_DESAIN_DILIHAT = ["ARGUS", "OPTIMUS", "MUSEBOOK"] as const;
@@ -198,26 +200,73 @@ export const ATURAN_BEKU: AturanBeku[] = [
   // didaftarkan sama sekali.
   // ══════════════════════════════════════════════════════════════════════════════════════════════════════
   {
-    nama: "PY_DAYPHASE", versi: "PY-DAYPHASE-1", dibekukanPada: HARI(2026, 9, 17, 20), aktif: false, rancangan: true,  // = 18 Sep 03:00 WIB
+    nama: "PY_DAYPHASE", versi: "PY-DAYPHASE-0-DRAFT", dibekukanPada: HARI(2026, 9, 17, 20), aktif: false, rancangan: true,  // = 18 Sep 03:00 WIB
     rationale:
-      "Bab '✦ Day Phase Trade' ponyin.id (@elpoyin): swing 3–7 hari di fase cooldown→sideway, bukan scalp dan " +
-      "bukan hold panjang. Diterjemahkan ke definisi observable SEBELUM satu pun hasil dilihat: dip 50–70 % dari " +
-      "ATH `token_snapshots` (harga ≤ 50 % ATH dan ≥ 30 %), ATH ≥ 3 hari lalu, SIDEWAY ≥ 3 hari (rentang harga " +
-      "3 hari ≤ ±25 %, tanpa low baru), holder_count tidak turun vs 3 hari lalu, narasi hidup = ≥ 1 alert/sebutan " +
-      "dalam 72 j, mcap ≥ $1 jt, likuiditas ≥ $50k; exit TP +50 % jual 100 %, SL −35 %, TIME STOP 7 HARI. " +
-      "KENAPA INI BARU: seluruh backtest kita (hasil-j/o/p/r/mp/dipliq) memakai jendela tahan 6 JAM; horizon " +
-      "3–7 hari belum pernah diuji sama sekali. Tetangga terdekatnya SW (pullback 50–85 %) GAGAL, tetapi pada " +
-      "horizon jam — jadi vonis itu tidak menjawab pertanyaan ini. McLaren (varian M) memakai drawdown 80–90 %, " +
-      "pita yang materi ini justru sebut 'biasanya sudah mati'. Angka 50/70/3/25/50/35/7 dikarang dari membaca " +
-      "materi, BUKAN dioptimalkan pada outcome.",
+      "DRAFT PERTAMA, DIGANTI PY-DAYPHASE-1 (18 Sep 08:20 UTC). Disimpan APA ADANYA sebagai jejak audit; tidak " +
+      "boleh dipakai keputusan baru. Dua cacat yang membuatnya diganti, keduanya ditemukan Astra: (a) universe-nya " +
+      "mensyaratkan token 'punya jalur harga ≥ 10 hari SESUDAH sinyal' — itu FUTURE-DATA FILTER yang membuat " +
+      "semesta menyeleksi survivor secara otomatis; (b) 'ATH' `token_snapshots` bukan ATH, hanya puncak yang " +
+      "kebetulan tercakup riwayat kita. Isi aslinya: dip 50–70 % dari ATH, ATH ≥ 3 hari lalu, SIDEWAY ≥ 3 hari " +
+      "(rentang ≤ ±25 %, tanpa low baru), holder_count tidak turun vs 3 hari lalu, narasi hidup = ≥ 1 sebutan " +
+      "dalam 72 j, mcap ≥ $1 jt, likuiditas ≥ $50k; exit TP +50 %, SL −35 %, time stop 7 hari.",
     universe:
-      "solana/robinhood/bsc/base · mcap ≥ $1 jt · likuiditas ≥ $50k · ATH tercatat di token_snapshots ≥ 3 hari lalu · " +
-      "punya jalur harga ≥ 10 hari sesudah sinyal (boleh ditambal harga_backfill, wajib dilabeli)",
+      "VERSI MATI — jangan dipakai. (asli: solana/robinhood/bsc/base · mcap ≥ $1 jt · likuiditas ≥ $50k · ATH " +
+      "≥ 3 hari lalu · punya jalur harga ≥ 10 hari sesudah sinyal ← syarat masa depan yang membatalkan versi ini)",
     kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT],
     nilai: {
       mcapMinUsd: 1_000_000, liqMinUsd: 50_000, dipMinPct: 50, dipMaksPct: 70, athMinHari: 3,
       sidewayMinHari: 3, sidewayRentangMaksPct: 25, holderTurunMaksPct: 0, narasiJendelaJam: 72,
       tp1Pct: 50, tp1Porsi: 1, slPct: 35, timeStopHari: 7, modalUsd: 38, maksSlot: 3,
+    },
+  },
+  {
+    // BEKU 18 Sep 2026 08:20 UTC = 15:20 WIB — waktu keputusan definisi final ini BENAR-BENAR diambil, bukan
+    // 03:00 WIB milik draft (rincian di bawah belum ada pada jam itu). Hash nilai tercatat di `aturan_versi`.
+    nama: "PY_DAYPHASE", versi: "PY-DAYPHASE-1", dibekukanPada: BEKU(2026, 9, 18, 8, 20), aktif: true,
+    rationale:
+      "DEFINISI FINAL Day Phase (ponyin.id '✦ Day Phase Trade'), disepakati dengan Astra pada balasan lanjutan " +
+      "`astra/jawaban/STATUS-20260918.md`. AKTIF HANYA UNTUK DISCOVERY + COVERAGE AUDIT PROSPEKTIF: tidak ada " +
+      "gerbang, tidak ada kartu, tidak ada kas, tidak ada entry. Enam keputusan definisi, semuanya diambil " +
+      "SEBELUM satu pun outcome dilihat:\n" +
+      "(1) TANPA FUTURE-DATA FILTER. Kelayakan kandidat ditentukan HANYA dari data yang ada pada ts keputusan. " +
+      "Syarat draft 'punya jalur harga ≥ 10 hari sesudah sinyal' DIHAPUS. Outcome berstatus TERPISAH " +
+      "(mature/pending/missing/unresolved); backfill boleh memperkaya outcome tetapi TIDAK PERNAH mengubah apa " +
+      "yang dianggap diketahui saat entry. Quote keluar tidak ada = UNRESOLVED + skenario stres, bukan nol.\n" +
+      "(2) OBSERVED_PEAK AS-OF, bukan 'ATH'. Puncak yang diketahui dari riwayat kita pada ts keputusan, dengan " +
+      "timestamp puncak itu. Riwayat tidak mencakup peluncuran/puncak relevan → `ATH_TERPOTONG`: kandidat masuk " +
+      "OBSERVASI, tidak masuk lengan utama yang mengklaim drawdown dari puncak. Lengan observed-peak boleh " +
+      "menjadi studi lain kelak; jangan dicampur.\n" +
+      "(3) KAPITALISASI DINYATAKAN. Angka sumber ponyin memakai FDV; kalau kita memakai circulating mcap, itu " +
+      "ADAPTASI dan ditulis di `dasar_kapitalisasi`. FDV dan mcap tidak pernah dipertukarkan diam-diam.\n" +
+      "(4) SIDEWAYS = 72 jam bar 1 JAM TERTUTUP UTC dengan (H/L − 1) ≤ 0,25 sebagai RANGE PENUH (bukan pita " +
+      "±25 % yang dua kali lebih lebar), DAN `recent_min(24 j) ≥ prior_min(48 j sebelumnya)` untuk 'tanpa low " +
+      "baru'. Coverage ≥ 90 % bar dan tidak ada gap > 2 jam; bar hilang TIDAK di-forward-fill menjadi flat. " +
+      "Gagal coverage → `MISSING_HISTORY`, tetap dicatat, tidak pernah dibaca sebagai sideways. Ini definisi " +
+      "PENGUKURAN, bukan ambang profit terbukti.\n" +
+      "(5) NARASI butuh baris `tesis_ledger` dengan identitas token, bukti SEBELUM keputusan, dan invalidasi. " +
+      "SATU sebutan = atensi/kovariat, BUKAN tesis. Nitter tipis = UNKNOWN, bukan 'narasi mati'. Frekuensi " +
+      "sebutan tidak pernah dilaporkan sebagai 'metode narasi teruji'.\n" +
+      "(6) HOLDER butuh DUA pembacaan endpoint valid (histori 72 j DAN kini) dengan metode hitung SAMA dan " +
+      "provenance (`fetched_at`, `source_as_of`, kesehatan umpan). Dua baris dengan `source_as_of` sama = SATU " +
+      "observasi. Perubahan supply/rebase/migrasi dicatat. Jumlah holder tidak tersedia → JANGAN diganti jumlah " +
+      "buyer: itu hipotesis lain dan butuh versi lain.\n" +
+      "MATURITY 7 hari dihitung SEJAK FILL masing-masing kandidat, bukan deadline kalender; banyak `pending` di " +
+      "akhir studi berarti BELUM TERUKUR, bukan 'gagal'. Follow-up prospektif berjalan pada cadence & horizon " +
+      "YANG SAMA untuk kandidat DITOLAK maupun DITERIMA (sampling deterministik hash-ID bila beban terbatas, " +
+      "probabilitasnya dicatat sejak keputusan). Angka 50/70/3/0,25/50/35/7 dikarang dari membaca materi, BUKAN " +
+      "dioptimalkan pada outcome; exit belum dipakai sama sekali pada versi discovery ini.",
+    universe:
+      "solana/robinhood/bsc/base · HANYA data ≤ ts keputusan · mcap/FDV ≥ $1 jt (dasar dinyatakan) · likuiditas " +
+      "≥ $50k · observed_peak as-of ≥ 3 hari lalu dari riwayat yang kita punya · TANPA syarat apa pun tentang " +
+      "data SESUDAH sinyal (harga, holder, maupun kelangsungan hidup token)",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT],
+    nilai: {
+      mcapMinUsd: 1_000_000, liqMinUsd: 50_000, dipMinPct: 50, dipMaksPct: 70, peakMinHari: 3,
+      sidewaysJam: 72, sidewaysBarMenit: 60, sidewaysRangeMaks: 0.25,
+      sidewaysCoverageMin: 0.9, sidewaysGapMaksJam: 2, recentMinJam: 24, priorMinJam: 48,
+      holderEndpointMin: 2, holderHistoriJam: 72, narasiJendelaJam: 72, narasiButuhTesis: true,
+      tp1Pct: 50, tp1Porsi: 1, slPct: 35, timeStopHari: 7, maturitySejak: "fill",
+      modalUsd: 38, maksSlot: 1, samplingHashProspektif: true, entryAktif: false,
     },
   },
   {

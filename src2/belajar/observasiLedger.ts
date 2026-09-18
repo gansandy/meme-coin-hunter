@@ -35,6 +35,8 @@ import type Database from "better-sqlite3";
 import { getDb } from "../db/database.js";
 import { FEE_DEFAULT } from "../alat/lib-bt.js";
 import { catatAturanVersi, teksAturanVersi, versiEfektif, type NamaAturan } from "../keputusan/aturanVersi.js";
+// Sampling deterministik hidup di modul MURNI `dayPhase.ts` supaya satu definisi dipakai semua pemakainya.
+import { ikutSampling } from "../keputusan/dayPhase.js";
 import { logger } from "../util/logger.js";
 
 // "BG" = shadow GERBANG BUNDLE (BUNDLE-SKOR-1, 18 Sep 2026): setiap keputusan yang menyentuh bundle dicatat,
@@ -89,6 +91,45 @@ const adaKolomBundle = (db: Database.Database): boolean => {
   kolomBundle.set(db, ada);
   return ada;
 };
+/** Kolom apa pun, dengan cache per (db, tabel.kolom) — DB lama tidak boleh menggagalkan seluruh baris. */
+const kolomCache = new WeakMap<Database.Database, Map<string, boolean>>();
+const adaKolom = (db: Database.Database, tabel: string, kolom: string): boolean => {
+  let m = kolomCache.get(db);
+  if (!m) { m = new Map(); kolomCache.set(db, m); }
+  const k = `${tabel}.${kolom}`;
+  const c = m.get(k);
+  if (c !== undefined) return c;
+  const ada = aman(() => (db.prepare(`PRAGMA table_info(${tabel})`).all() as Array<{ name: string }>).some((x) => x.name === kolom), false);
+  m.set(k, ada);
+  return ada;
+};
+
+/**
+ * PROBABILITAS SAMPLING follow-up prospektif, DIBEKUKAN di sini (bukan disetel per pemanggil). 1 = semua
+ * kandidat diikuti — ditolak maupun lolos, pada cadence & horizon yang SAMA. Kalau beban umpan memaksa turun,
+ * turunkan angka ini SATU KALI sebagai versi baru dan biarkan baris lama membawa `sampling_p` lamanya; jangan
+ * pernah memilih baris mana yang diikuti sesudah melihat outcome.
+ */
+export const FOLLOWUP_P = 1;
+export { ikutSampling };
+
+/**
+ * TOKEN YANG MASIH HARUS DIIKUTI — kandidat shadow ledger yang horizonnya BELUM lewat, TERMASUK yang berstatus
+ * `ditolak`. Inilah perbaikan langsung atas survivorship retro bundle: kolektor berhenti memotret token yang
+ * sudah ditolak, sehingga 1.686 dari 1.891 token 'ditolak karena bundle' tidak pernah punya harga acuan.
+ * Dibatasi `maks` supaya beban umpan terkendali; urutan = horizon yang paling cepat habis lebih dulu.
+ */
+export function daftarTokenTindakLanjut(db: Database.Database = getDb(), now = Date.now(), maks = 60): number[] {
+  if (!adaTabel(db, "observasi_ledger")) return [];
+  const pakaiSampling = adaKolom(db, "observasi_ledger", "sampling_diikuti");
+  return aman(() => (db.prepare(
+    `SELECT DISTINCT token_id FROM observasi_ledger
+      WHERE token_id IS NOT NULL AND maturity = 'pending' AND horizon_habis > ?
+        ${pakaiSampling ? "AND sampling_diikuti = 1" : ""}
+      ORDER BY horizon_habis LIMIT ?`,
+  ).all(now, Math.max(0, Math.floor(maks))) as Array<{ token_id: number }>).map((r) => r.token_id), []);
+}
+
 const normCa = (chain: string, a: string): string => (a.startsWith("0x") ? a.toLowerCase() : chain === "solana" ? a : a.toLowerCase());
 const feeChain = (chain: string) => FEE_DEFAULT[chain] ?? FEE_DEFAULT.solana!;
 
@@ -183,13 +224,18 @@ export function catatObservasi(m: MasukanObservasi, dbIn?: Database.Database): n
       ...(m.entryHarga !== null && m.entryHarga > 0 ? [] : ["harga" as Kehilangan]),
     ])];
     const pakaiBundle = adaKolomBundle(db);
+    // FOLLOW-UP PROSPEKTIF (migrasi 087): keputusan "kandidat ini diikuti" diambil SEKARANG, deterministik dari
+    // hash identitasnya, dan berlaku SAMA untuk yang ditolak maupun yang lolos. Probabilitasnya disimpan agar
+    // penyebutnya bisa dikoreksi. Tidak pernah dipilih sesudah outcome terlihat.
+    const pakaiSampling = adaKolom(db, "observasi_ledger", "sampling_diikuti");
+    const sampel = ikutSampling(m.chain, ca || String(m.tokenId ?? ""), FOLLOWUP_P);
     const r = db.prepare(
       `INSERT INTO observasi_ledger (kunci, pada, varian, chain, ca, token_id, symbol, versi_aturan, status,
          missing_required, hilang, alasan, observed_score, observed_max, coverage, entry_harga, entry_sumber,
          quote_pada, pemicu_pada, alert_dilihat_pada, latensi_ms, ukuran_usd, exit_aturan, horizon_jam,
          horizon_habis, invalidasi_harga, tp1_harga, tp2_harga, fee_pct, fee_tetap, no_fill_aturan, fill,
-         no_fill_alasan, kartu_dikirim, posisi_dibuka, catatan${pakaiBundle ? ", bundle_pct, alasan_tolak, vonis_lama, bundle_struktural" : ""})
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${pakaiBundle ? ", ?, ?, ?, ?" : ""})`,
+         no_fill_alasan, kartu_dikirim, posisi_dibuka, catatan${pakaiBundle ? ", bundle_pct, alasan_tolak, vonis_lama, bundle_struktural" : ""}${pakaiSampling ? ", sampling_p, sampling_diikuti" : ""})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${pakaiBundle ? ", ?, ?, ?, ?" : ""}${pakaiSampling ? ", ?, ?" : ""})`,
     ).run(
       kunci, m.pada, m.varian, m.chain, ca, m.tokenId, m.symbol, versiEfektif(m.aturan, m.nilaiAmbang), m.status,
       JSON.stringify(m.missingRequired), JSON.stringify(hilang), m.alasan.slice(0, 1000),
@@ -201,6 +247,7 @@ export function catatObservasi(m: MasukanObservasi, dbIn?: Database.Database): n
       ...(pakaiBundle
         ? [m.bundlePct ?? null, m.alasanTolak ? m.alasanTolak.slice(0, 1000) : null, m.vonisLama ?? null, m.bundleStruktural ? 1 : 0]
         : []),
+      ...(pakaiSampling ? [sampel.p, sampel.diikuti ? 1 : 0] : []),
     );
     return Number(r.lastInsertRowid);
   }, null);
@@ -337,6 +384,18 @@ export function matangkanObservasi(db: Database.Database = getDb(), now = Date.n
 export interface BarisRapor {
   varian: string; lulus: number; observasi: number; ditolak: number;
   kandidatUnik: number; total: number;
+  /**
+   * DUA PENYEBUT YANG BERBEDA (perintah Astra 18 Sep — "pisahkan penyebut coverage dari penyebut return yang
+   * sungguh terukur; missing tidak boleh dibuang, dihitung kalah, atau diam-diam dianggap zero return"):
+   *   • `penyebutCoverage` = SEMUA kandidat yang tersaring (screened), termasuk ditolak/no-fill/missing/pending;
+   *   • `penyebutTerukur`  = baris yang benar-benar punya return terukur (selesai DAN net_usd bukan null).
+   * Membagi menang dengan `penyebutCoverage` berarti menghitung missing sebagai kalah; membagi coverage dengan
+   * `penyebutTerukur` berarti membuang biaya kehilangan data. Keduanya salah, karena itu keduanya disimpan.
+   */
+  penyebutCoverage: number;
+  penyebutTerukur: number;
+  /** `missing` = definisi tidak bisa DIUKUR (bukan penolakan, bukan return nol). */
+  missing: number;
   fill: number; noFill: number; unpriced: number;
   selesai: number; pending: number; takTerukur: number;
   netUsd: number | null; menang: number;
@@ -354,6 +413,7 @@ export interface RaporObservasi {
 
 const KOSONG_BARIS = (varian: string): BarisRapor => ({
   varian, lulus: 0, observasi: 0, ditolak: 0, kandidatUnik: 0, total: 0,
+  penyebutCoverage: 0, penyebutTerukur: 0, missing: 0,
   fill: 0, noFill: 0, unpriced: 0, selesai: 0, pending: 0, takTerukur: 0,
   netUsd: null, menang: 0, diamNaik: 0, diamNetUsd: 0,
 });
@@ -379,10 +439,13 @@ export function raporObservasi(db: Database.Database = getDb(), now = Date.now()
   const total = KOSONG_BARIS("SEMUA");
   const tambah = (b: BarisRapor, r: BarisLedgerRow): void => {
     b.total++;
+    b.penyebutCoverage++;                                   // tiap kandidat tersaring masuk penyebut COVERAGE
+    if (r.missing_required !== "[]" && r.missing_required.length > 2) b.missing++;
     if (r.status === "lulus") b.lulus++; else if (r.status === "observasi") b.observasi++; else b.ditolak++;
     if (r.fill === "fill") b.fill++; else if (r.fill === "no_fill") b.noFill++; else b.unpriced++;
     if (r.maturity === "selesai") b.selesai++; else if (r.maturity === "pending") b.pending++; else b.takTerukur++;
     if (r.maturity === "selesai" && r.net_usd !== null) {
+      b.penyebutTerukur++;                                  // HANYA ini yang boleh menjadi penyebut RETURN
       b.netUsd = (b.netUsd ?? 0) + r.net_usd;
       if (r.net_usd > 0) b.menang++;
       // BIAYA DIAM: kandidat yang TIDAK dikirim sebagai kartu tetapi hasilnya positif pada horizon beku.
@@ -422,6 +485,10 @@ export interface BarisShadowBundle {
   kelompok: string; n: number; selesai: number; pending: number; takTerukur: number;
   menang: number; netUsd: number | null; naik2x: number; rug: number; struktural: number;
   bundleMedian: number | null;
+  /** penyebut COVERAGE = semua kandidat kelompok ini (= `n`); dipisah supaya tidak tertukar dengan yang di bawah. */
+  penyebutCoverage: number;
+  /** penyebut RETURN TERUKUR = baris selesai DENGAN net terukur. Menang/n adalah angka yang menyesatkan. */
+  penyebutTerukur: number;
 }
 
 /**
@@ -440,7 +507,7 @@ export function raporBundleShadow(db: Database.Database = getDb(), now = Date.no
     vonis_lama: string | null; bundle_pct: number | null; bundle_struktural: number; pada: number;
   }>, []);
   if (!rows.length) return { ada: false, baris: [], sejakIso: null };
-  const kosong = (k: string): BarisShadowBundle => ({ kelompok: k, n: 0, selesai: 0, pending: 0, takTerukur: 0, menang: 0, netUsd: null, naik2x: 0, rug: 0, struktural: 0, bundleMedian: null });
+  const kosong = (k: string): BarisShadowBundle => ({ kelompok: k, n: 0, selesai: 0, pending: 0, takTerukur: 0, menang: 0, netUsd: null, naik2x: 0, rug: 0, struktural: 0, bundleMedian: null, penyebutCoverage: 0, penyebutTerukur: 0 });
   const peta = new Map<string, BarisShadowBundle>();
   const nilaiBundlePerKelompok = new Map<string, number[]>();
   for (const r of rows) {
@@ -452,6 +519,7 @@ export function raporBundleShadow(db: Database.Database = getDb(), now = Date.no
     const b = peta.get(k) ?? kosong(k);
     peta.set(k, b);
     b.n++;
+    b.penyebutCoverage++;
     if (r.bundle_struktural) b.struktural++;
     if (r.bundle_pct !== null) {
       const arr = nilaiBundlePerKelompok.get(k) ?? [];
@@ -460,6 +528,7 @@ export function raporBundleShadow(db: Database.Database = getDb(), now = Date.no
     }
     if (r.maturity === "selesai") b.selesai++; else if (r.maturity === "pending") b.pending++; else b.takTerukur++;
     if (r.maturity === "selesai" && r.net_usd !== null) {
+      b.penyebutTerukur++;                                  // HANYA ini yang boleh menjadi penyebut RETURN
       b.netUsd = (b.netUsd ?? 0) + r.net_usd;
       if (r.net_usd > 0) b.menang++;
     }
@@ -491,10 +560,16 @@ export function teksBundleShadow(db: Database.Database = getDb(), now = Date.now
     out.push(
       `${b.kelompok}: ${b.n} baris · bundle median ${b.bundleMedian === null ? "—" : `${b.bundleMedian.toFixed(0)} %`}` +
       ` · struktural ${b.struktural} · ≥2× (MFE) ${b.naik2x} · rug −90 % (MAE) ${b.rug}` +
-      ` · net ${uang(b.netUsd)} (${b.selesai} selesai, ${b.pending} pending, ${b.takTerukur} tak terukur)`,
+      ` · net ${uang(b.netUsd)} (${b.selesai} selesai, ${b.pending} pending, ${b.takTerukur} tak terukur)` +
+      ` · penyebut coverage ${b.penyebutCoverage} / return terukur ${b.penyebutTerukur}`,
     );
   }
-  out.push(`MFE/MAE DIAGNOSTIK — bukan return yang bisa direalisasikan; pending = censoring, bukan kalah.`);
+  out.push(
+    `MFE/MAE DIAGNOSTIK — bukan return yang bisa direalisasikan; pending = censoring, bukan kalah.`,
+    `FOLLOW-UP PROSPEKTIF: kandidat DITOLAK dan DITERIMA direkam & dimatangkan pada cadence + horizon YANG SAMA.`,
+    `Retro 15 hari di docs/riset/RANCANGAN-BUNDLE-SKOR.md §3.1 adalah DESKRIPSI SUBSET TERAMATI dengan coverage`,
+    `(1.686 dari 1.891 token yang ditolak tidak punya harga acuan) — bukan kesimpulan bahwa gerbang bundle berguna atau tidak.`,
+  );
   return out.join("\n");
 }
 
@@ -508,6 +583,9 @@ export function teksObservasi(db: Database.Database = getDb(), now = Date.now(),
     `TOTAL: ${r.total.total} baris · ${r.total.kandidatUnik} kandidat unik · lulus ${r.total.lulus} · observasi ${r.total.observasi} · ditolak ${r.total.ditolak}`,
     `fill ${r.total.fill} · no_fill ${r.total.noFill} · unpriced ${r.total.unpriced} (no_fill/unpriced TIDAK dihitung sebagai return)`,
     `maturity: ${r.total.selesai} selesai · ${r.total.pending} pending (censoring, bukan kalah) · ${r.total.takTerukur} tak terukur`,
+    `DUA PENYEBUT — coverage ${r.total.penyebutCoverage} (semua kandidat tersaring, termasuk ditolak/missing/no-fill/pending)` +
+    ` vs return terukur ${r.total.penyebutTerukur} (selesai & net terukur) · ${r.total.missing} baris membawa syarat MISSING.` +
+    ` Missing TIDAK dibuang, TIDAK dihitung kalah, dan TIDAK dianggap return nol.`,
     `net pada horizon beku (ukuran hipotetis $${UKURAN_SHADOW_USD}, fee+slip per chain): ${uang(r.total.netUsd)} dari ${r.total.selesai} baris selesai (${r.total.menang} positif)`,
     `BIAYA DIAM: ${r.total.diamNaik} kandidat TIDAK dikirim tetapi net positif → ${uang(r.total.diamNetUsd)}`,
     ``,

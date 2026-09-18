@@ -87,6 +87,27 @@ beralasan "Bundle …" → **1.891 token unik ditolak karena bundle**. Token uni
 | DITOLAK `distribusi` sebab LAIN | 48 j | 506 | 9,9 % | 4,2 % | 1,2 % | 7,3 % | 1,00× |
 | | 7 hari | 103 | 13,6 % | 7,8 % | 2,9 % | 4,9 % | 1,01× |
 
+> **LABEL WAJIB (18 Sep 2026, perintah Astra).** Seluruh §3.1 adalah **deskripsi subset teramati dengan
+> coverage 10,8 %** — *bukan* kesimpulan bahwa gerbang bundle berguna atau tidak berguna. Retro ini
+> **inconclusive**; yang menentukan adalah follow-up prospektif §4 pada baris `BG` sesudah pembekuan.
+
+**Rekonsiliasi penyebut (diminta Astra: "1.891 − 1.686 = 205, tetapi n analisis 174; jelaskan 31 sisanya").**
+
+| tahap | n | arti |
+|---|---|---|
+| token unik ditolak karena bundle | 1.891 | penyebut **coverage** |
+| − tanpa harga acuan `p0` (±15 mnt) | −1.686 | kolektor berhenti memotret token yang sudah ditolak |
+| = punya `p0` | **205** | kandidat yang secara prinsip bisa diukur |
+| − jendela 48 j **belum lengkap** pada potret 17 Sep 19:50 UTC | −31 | *censoring* — keputusan terjadi < 48 j sebelum potret |
+| = n analisis 48 j | **174** | penyebut **return terukur** |
+
+31 baris itu **tidak dibuang dan tidak dihitung kalah**: mereka berstatus `pending` karena jendelanya belum
+lewat, persis aturan censoring yang sama yang membuat kolom 7 hari turun ke n = 96 (jendela lebih panjang →
+lebih banyak baris belum lengkap). Penjelasan ini **belum diverifikasi ulang di server** (kueri verifikasinya:
+hitung token ditolak-bundle dengan `p0` yang `keputusan_pada > potret − 48 j`); sampai itu dijalankan, angka 31
+adalah **rekonsiliasi aritmatika**, bukan pengukuran. Dua penyebut itu kini dipisah di kode juga
+(`observasi_ledger` → `penyebutCoverage` vs `penyebutTerukur`).
+
 **Bacaan.** Yang ditolak karena bundle **hampir tidak bisa dibedakan** dari yang lolos semua gerbang:
 ≥2× 25,3 % vs 28,5 %, ≥10× 4,6 % vs 4,6 %, rug 15,5 % vs 16,8 % (bundle malah **sedikit lebih jarang rug**).
 Sebagai perbandingan, penolakan `distribusi` karena sebab LAIN memang memisahkan (≥2× hanya 9,9 %) — jadi
@@ -164,6 +185,22 @@ Empat kelompok yang dibandingkan:
 | dulu TOLAK → tetap TOLAK | bundle tinggi + bukti distribusi nyata / peluncur hitam |
 | dulu lolos → kini TOLAK | seharusnya ~0; kalau banyak, aturan baru justru mengetatkan diam-diam |
 | dulu lolos → tetap lolos | garis dasar |
+
+**FOLLOW-UP PROSPEKTIF KANDIDAT DITOLAK (18 Sep 2026).** Cacat yang membuat §3.1 tidak bisa disimpulkan —
+kolektor berhenti memotret token yang sudah ditolak — ditutup di jalur produksi, bukan sekadar dicatat:
+
+- `daftarTokenTindakLanjut()` (`observasiLedger.ts`) mengembalikan token kandidat shadow yang horizonnya
+  **belum lewat, termasuk yang berstatus `ditolak`**, dan `refreshPanasTick()` (`mesin/pengamatan.ts`) tetap
+  memotretnya (batas 60 token/tick supaya beban umpan terkendali). Kandidat ditolak dan diterima karena itu
+  memakai **cadence dan horizon yang sama**.
+- Keputusan "kandidat ini diikuti" **deterministik dari hash `chain|ca`** dan diambil **sejak keputusan**
+  (`ikutSampling()`, `FOLLOWUP_P = 1` untuk sekarang), lalu disimpan apa adanya di `observasi_ledger.sampling_p`
+  / `sampling_diikuti`. Tidak ada pemilihan sesudah outcome terlihat; kalau `p` nanti diturunkan karena beban,
+  itu **versi baru** dan baris lama tetap membawa `p` lamanya.
+- Horizon `BG` tetap 48 jam. Astra benar bahwa 48 jam **menjawab pertanyaan 48 jam**, bukan Day Phase 7 hari;
+  keduanya tidak boleh disambung sebagai satu eksperimen.
+- Perubahan bundle dari **gerbang** menjadi **skor** tetap berstatus **hipotesis versi baru** (`BUNDLE-SKOR-1`),
+  belum disahkan oleh retro yang missing-nya besar.
 
 Metrik per kelompok: `n`, bundle median, jumlah `≥2×` (MFE ≥ 100 %, **diagnostik**), `rug` (MAE ≤ −90 %),
 `net_usd` pada horizon beku, serta `pending` (censoring, **bukan kalah**) dan `tak_terukur`.
