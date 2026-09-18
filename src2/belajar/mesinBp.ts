@@ -680,7 +680,18 @@ export function rencanaBp(b: BarisPlan, hargaPemicu: number, modal: number, kini
 
 async function isiRencana(b: BarisPlan, token: TokenRow, hargaPemicu: number, mc: number | null, syaratTakTerverifikasi = false): Promise<void> {
   const cfg = getConfig().badiPlan;
-  const pos = await bukaPosisiUji(token, rencanaBp(b, hargaPemicu, cfg.modalUsd, Date.now()), b.varian);
+  // KLAIM ATOMIK (insiden 18 Sep 23:25 WIB): watchdog melepas tick "bp" yang menggantung 135 dtk, tick baru jalan,
+  // lalu KEDUANYA mengisi rencana DOG yang sama → dua posisi (#5043 & #5044). Hanya satu pemanggil yang boleh
+  // memindahkan ANTRE → MENGISI; yang kalah berhenti di sini, sebelum ada efek samping (posisi paper / cermin live).
+  const klaim = db().prepare("UPDATE badi_plan SET status = 'MENGISI' WHERE id = ? AND status = 'ANTRE'").run(b.id);
+  if (klaim.changes !== 1) { logger.warn(`BP #${b.id}: pengisian ganda dicegah (rencana sudah diklaim tick lain)`); return; }
+  let pos: Awaited<ReturnType<typeof bukaPosisiUji>> = null;
+  try {
+    pos = await bukaPosisiUji(token, rencanaBp(b, hargaPemicu, cfg.modalUsd, Date.now()), b.varian);
+  } finally {
+    // Gagal/terlempar → kembalikan ke ANTRE supaya bisa dicoba lagi; status MENGISI tidak boleh tertinggal.
+    if (!pos) db().prepare("UPDATE badi_plan SET status = 'ANTRE' WHERE id = ? AND status = 'MENGISI'").run(b.id);
+  }
   if (!pos) {
     peristiwa(b.id, "tolak", { harga: hargaPemicu, mc, catatan: "bukaPosisiUji menolak (harga tidak segar / penjaga harga / pajak)" });
     return;

@@ -113,6 +113,11 @@ if (nyala) {
   sol.add("BP"); // HANYA BP. BPa (pembanding) & BPg (call "Gas" tanpa zona) paper selamanya.
   cfg.gmgnTrade.varianChain.solana = [...sol];
   cfg.gmgnTrade.modalVarianUsd.BP = modal;
+  // Insiden 18 Sep 23:25 WIB: beli live DOG DILEWATI "gerbang v2: tidak ada alert beli trader pemicu" — gerbang itu
+  // milik jalur ikut-alert copyfomo, bukan jalur call MEMEBADI. BP dibebaskan darinya (seperti PT); pengaman bencana
+  // (honeypot/pajak/likuiditas/rute, maks posisi, rem) TETAP berlaku.
+  cfg.gmgnTrade.gerbangV2 = cfg.gmgnTrade.gerbangV2 ?? {};
+  cfg.gmgnTrade.gerbangV2.varianBebas = [...new Set([...(cfg.gmgnTrade.gerbangV2.varianBebas ?? ["PT", "AP", "MK"]), "BP"])];
   // Pemilik 18 Sep: "aku minta 20 dolar per posisi untuk solana dipakai ke signal badi ini" — /live_cek menampilkan
   // modal CHAIN (dulu $8), jadi samakan juga supaya tidak ada angka $8 yang membingungkan. Nilai lama disimpan
   // agar --live=tidak bisa mengembalikannya.
@@ -125,6 +130,7 @@ if (nyala) {
   sol.delete("BP");
   cfg.gmgnTrade.varianChain.solana = [...sol];
   delete cfg.gmgnTrade.modalVarianUsd.BP;
+  if (cfg.gmgnTrade.gerbangV2 && Array.isArray(cfg.gmgnTrade.gerbangV2.varianBebas)) cfg.gmgnTrade.gerbangV2.varianBebas = cfg.gmgnTrade.gerbangV2.varianBebas.filter((v) => v !== "BP");
   if (cfg.badiPlan.modalChainSolanaSebelum !== undefined) {
     cfg.gmgnTrade.modalChainUsd = cfg.gmgnTrade.modalChainUsd ?? {};
     if (cfg.badiPlan.modalChainSolanaSebelum === null) delete cfg.gmgnTrade.modalChainUsd.solana;
