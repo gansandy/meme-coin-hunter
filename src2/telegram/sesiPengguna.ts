@@ -6,6 +6,10 @@ import { simpanThesisCopyfomo } from "../belajar/thesisKol.js";
 import { getConfig } from "../config.js";
 import { getDb, kvSet, kvSetJson } from "../db/database.js";
 import { catatCallSmartMoney } from "../belajar/callSmartMoney.js";
+import {
+  chatScanAktif, pasangScanGrup, terimaBalasanScan,
+  type DialogRingkas, type KlienScan, type PesertaRingkas,
+} from "../belajar/scanGrup.js";
 import { notify, notifyArc, notifySinyal } from "../events.js";
 import { ekstrakCa } from "../util/ca.js";
 import { logger } from "../util/logger.js";
@@ -61,6 +65,8 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
     // KESEHATAN CHAT (10 Sep 2026 malam, user: "pembaca alpha kok ga keliatan"): Whale_AI_net/elonalert/elonvitalikalerts
     // tidak pernah masuk dm_pantau. Saat mulai, daftar dialog akun dibaca sekali (juga mengisi cache entity GramJS) dan tiap
     // chat yang dikonfigurasi ditandai ditemukan/tidak → kv sesi_chat_status (tab Alpha dashboard) + log peringatan.
+    // GRUP SCAN: daftar dialog dipakai ulang untuk me-resolve chat whitelist (belajar/scanGrup.ts).
+    const daftarDialog: DialogRingkas[] = [];
     try {
       const dialogs = await klien.getDialogs({ limit: 500 });
       const peta = new Map<string, { jenis: string; judul: string | null }>();
@@ -68,6 +74,10 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         const e = d.entity as unknown as { username?: string; title?: string; firstName?: string; broadcast?: boolean; megagroup?: boolean; className?: string } | undefined;
         const jenis = e?.broadcast ? "channel" : e?.megagroup ? "supergroup" : e?.className === "User" ? "user" : "grup";
         const info = { jenis, judul: e?.title ?? e?.firstName ?? null };
+        // Sisa migrasi grup→supergrup ikut muncul dengan judul yang SAMA (kasus nyata "Scan Group", 18 Sep 2026)
+        // dan akan membuat resolusi ambigu. Yang mati/ditinggalkan dibuang di sini, bukan ditebak belakangan.
+        const mati = (e as unknown as { deactivated?: boolean; left?: boolean } | undefined);
+        if (e?.title && !mati?.deactivated && !mati?.left) daftarDialog.push({ id: String((d as { id?: unknown }).id ?? ""), judul: e.title, entity: d.entity });
         if (e?.username) peta.set(e.username.toLowerCase(), info);
         // grup tanpa username: kenali lewat alias (chat id atau judul persis)
         const idStr = String((d as { id?: unknown }).id ?? "").toLowerCase();
@@ -96,6 +106,26 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
       if (hilang.length > 0) logger.warn(`Sesi pengguna: ${hilang.length} chat yang dikonfigurasi TIDAK ADA di daftar dialog akun (belum join / username salah): ${hilang.join(", ")} — pesannya tidak akan pernah terbaca`);
       logger.info(`Sesi pengguna: ${dialogs.length} dialog dibaca, ${semua.size - hilang.length}/${semua.size} chat konfigurasi ditemukan`);
     } catch (err) { logger.warn({ err: String(err) }, "Sesi pengguna: gagal membaca daftar dialog"); }
+
+    // ── GRUP SCAN (Rick/TokenScan) — SATU-SATUNYA jalur MENULIS lewat sesi ini ──────────────────
+    // Pagar keras & alasannya ada di `belajar/scanGrup.ts`. Di sini hanya: serahkan klien yang SUDAH hidup
+    // (tidak pernah membuat koneksi sesi kedua) + daftar dialog + cara membaca peserta. Gagal resolve /
+    // verifikasi → fitur mati sendiri, sesi pembaca tetap jalan seperti biasa.
+    try {
+      const klienScan = klien as unknown as KlienScan;
+      await pasangScanGrup(klienScan, daftarDialog, async (peer): Promise<PesertaRingkas[]> => {
+        const ps = await klien!.getParticipants(peer as never, { limit: 100 });
+        return [...ps].map((p) => {
+          const u = p as unknown as { username?: string; usernames?: Array<{ username?: string }>; firstName?: string; title?: string; bot?: boolean };
+          return {
+            username: u.username ?? u.usernames?.[0]?.username ?? null,
+            nama: u.firstName ?? u.title ?? null,
+            bot: !!u.bot,
+          };
+        });
+      });
+    } catch (err) { logger.warn({ err: String(err) }, "Sesi pengguna: grup scan gagal dipasang (fitur mati, pembaca tetap jalan)"); }
+
     const chatAsingDicatat = new Set<string>();
     klien.addEventHandler(async (ev: NewMessageEvent) => {
       try {
@@ -105,6 +135,16 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         if (!teks) return;
         const pengirim = (await msg.getSender().catch(() => null)) as { username?: string; firstName?: string; bot?: boolean } | null;
         const namaPengirim = (pengirim?.username ?? "").toLowerCase();
+        // GRUP SCAN: kartu balasan Rick/TokenScan ditempel ke permintaan yang menunggu di belajar/scanGrup.ts.
+        // Tidak memicu posisi, kartu, atau antrean call apa pun — grup ini bukan sumber sinyal, hanya alat ukur.
+        if (chatScanAktif(String(msg.chatId ?? ""))) {
+          const rt = (msg as unknown as { replyTo?: { replyToMsgId?: number } }).replyTo;
+          terimaBalasanScan({
+            chatId: String(msg.chatId ?? ""), msgId: msg.id, balasKe: rt?.replyToMsgId ?? null,
+            pengirim: pengirim?.username ?? pengirim?.firstName ?? null, teks, pada: diterima,
+          });
+          return;
+        }
         // Channel/grup yang dipantau: cocokkan username chat-nya (pengirim bisa siapa saja)
         let namaChat = "";
         type ChatInfo = { username?: string; title?: string; broadcast?: boolean; megagroup?: boolean };

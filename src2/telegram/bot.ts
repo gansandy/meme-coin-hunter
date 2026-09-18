@@ -92,6 +92,7 @@ export async function startBot(): Promise<boolean> {
       { command: "fomowallet", description: "Wallet trader Fomo (varian FW) & keunggulan waktu" },
       { command: "fw_banding", description: "Uji pembanding FW vs alert copyfomo: /fw_banding 24" },
       { command: "cek", description: "Cek kelayakan token: /cek <CA> [chain]" },
+      { command: "scan", description: "Minta kartu Rick/TokenScan di grup scan: /scan <CA> [chain]" },
       { command: "thesis", description: "Thesis & caller KOL lintas sumber: /thesis <CA> [chain]" },
       { command: "walletq", description: "Kualitas wallet pemegang (confirmation layer): /walletq <CA> [chain]" },
       { command: "pantau", description: "Masukkan token ke watchlist runner (data mikro): /pantau <CA> [chain]" },
@@ -199,6 +200,21 @@ export async function startBot(): Promise<boolean> {
     if (!arg[0]) { await ctx.reply("Pakai: /cek <alamat kontrak> [robinhood|bsc|base|solana]"); return; }
     await ctx.reply("Memeriksa…");
     try { await ctx.reply((await laporanCekToken(arg[0], arg[1])).slice(0, 4000), { link_preview_options: { is_disabled: true } }); } catch (err) { await ctx.reply(`Gagal memeriksa: ${String(err).slice(0, 200)}`); }
+  });
+  // /scan <CA> [chain] — minta kartu Rick/TokenScan lewat grup scan (belajar/scanGrup.ts) lalu tampilkan HASIL
+  // TERURAI + TEKS MENTAH. Teks mentah sengaja ikut supaya alias parser bisa diperbaiki dari kartu yang nyata.
+  // Tanpa argumen: status rem/kuota/chat yang terpasang. Ini satu-satunya perintah yang memicu pengiriman.
+  bot.command("scan", async (ctx) => {
+    const arg = (ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean);
+    const { blokScanCek, mintaScan, teksStatusScan } = await import("../belajar/scanGrup.js");
+    if (!arg[0]) { await ctx.reply(teksStatusScan().slice(0, 4000)); return; }
+    await ctx.reply("Meminta kartu ke grup scan…");
+    try {
+      const h = await mintaScan(arg[0], arg[1] ?? null, "cek");
+      if (!h) { await ctx.reply(`Tidak ada permintaan yang dikirim.\n\n${teksStatusScan().slice(0, 3000)}`); return; }
+      const mentah = h.teksMentah ? `\n\n--- TEKS MENTAH (${h.bot ?? "?"}) ---\n${h.teksMentah}` : "";
+      await ctx.reply((blokScanCek(h) + mentah).slice(0, 4000), { link_preview_options: { is_disabled: true } });
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
   // /walletq <CA> [chain] — lapisan wallet (kualitasWalletToken) saja, DB tanpa jaringan (10 Sep 2026, §8)
   bot.command("walletq", async (ctx) => {

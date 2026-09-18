@@ -590,6 +590,10 @@ async function bukaDanKartu(b: BarisPeluang, idPeluang: number, bukaPer: Map<str
   const sym = tok?.symbol ?? "?";
   const ekor = `\n\`${b.token}\`\nhttps://gmgn.ai/robinhood/token/${b.token}`;
   const kepala = `🐦 KAWANAN (uji 7 hari) — $${sym} · lengan ${b.lengan}`;
+  // LABEL kartu Rick/TokenScan (belajar/scanGrup.ts) — menyerah cepat bila kuota grup penuh; kartu KAWANAN
+  // tidak pernah tertahan karenanya, dan tidak ada peluang yang ditolak karena angkanya (diukur, bukan gerbang).
+  const { barisScanUntukKartu } = await import("./scanGrup.js");
+  const barisScan = await barisScanUntukKartu(b.token, CHAIN);
   const badan = [
     `${b.n} wallet ${b.lengan === "BUY" ? "membeli" : b.lengan === "ROT-node" ? "rotasi (jual token lain ≤ " + cfg.rotasiMenit + " mnt lalu beli ini)" : b.lengan === "ROT-edge" ? `pindah dari SATU sumber yang sama (\`${(b.sumberA ?? "?").slice(0, 12)}…\`)` : "membeli"} dalam ${cfg.jendelaMenit} mnt`,
     ...(b.lengan === "BUY+SUP"
@@ -598,6 +602,7 @@ async function bukaDanKartu(b: BarisPeluang, idPeluang: number, bukaPer: Map<str
     `Pembeli unik ${b.nBuy} · ROT-node ${b.nRotNode} · ROT-edge ${b.nRotEdge}`,
     `Umur ${b.umurMenit === null ? "?" : Math.round(b.umurMenit) + " mnt"} · likuiditas ${usdFmt(b.likuiditas)} · momentum 15 mnt ${b.momPct === null ? "?" : (b.momPct >= 0 ? "+" : "") + b.momPct.toFixed(0) + " %"}`,
     `unknown (swap tanpa wallet) ${b.unknownPct === null ? "?" : b.unknownPct.toFixed(0) + " %"} · latensi kolektor p50 ${b.lagP50 ?? "?"} ms · jeda pemicu→keputusan ${b.latensiMs === null ? "?" : Math.round(b.latensiMs / 1000) + " dtk"}`,
+    ...(barisScan ? [barisScan] : []),
     `⚠️ EKSPERIMEN, BELUM TERBUKTI — uji 7 hari, paper saja, bukan ajakan beli.`,
   ].join("\n");
 

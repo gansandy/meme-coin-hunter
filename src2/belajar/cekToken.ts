@@ -305,9 +305,12 @@ export function formatTeksCekLama(o: ObjekCek): string {
   ].join("\n");
 }
 
-/** Teks /cek: lama + baris baru + tautan dashboard. `barisVol` = LABEL kualitas volume (VOLUME-1). */
-export function formatTeksCek(o: ObjekCek, barisVol?: string | null): string {
-  return [
+/**
+ * Teks /cek: lama + baris baru + tautan dashboard. `barisVol` = LABEL kualitas volume (VOLUME-1),
+ * `blokScan` = LABEL kartu Rick/TokenScan dari grup scan (belajar/scanGrup.ts). Keduanya DIUKUR, bukan gerbang.
+ */
+export function formatTeksCek(o: ObjekCek, barisVol?: string | null, blokScan?: string | null): string {
+  return ([
     formatTeksCekLama(o),
     ``,
     // Diukur, BUKAN gerbang. Baris `Volume 24j` di atas adalah UKURAN; baris ini adalah MUTUnya.
@@ -315,8 +318,9 @@ export function formatTeksCek(o: ObjekCek, barisVol?: string | null): string {
     `👛 Wallet: ${teksWalletRingkas(o.wallet)}`,
     `💭 Thesis: ${teksThesisRingkas(o.thesis)}`,
     `🏃 Runner: ${teksRunnerRingkas(o.runner)}`,
+    blokScan ?? null,
     o.tautan.dashboard,
-  ].join("\n");
+  ] as Array<string | null>).filter((b): b is string => b !== null).join("\n");
 }
 
 /** Objek lengkap untuk dashboard/Telegram; null bila pair tidak ditemukan di chain mana pun. */
@@ -332,7 +336,15 @@ export async function laporanCekToken(caInput: string, chainOpt?: string): Promi
   if (!o) return `Tidak menemukan pair untuk ${ca} di Robinhood/BSC/Base/Solana. Tambahkan chain: /cek <CA> bsc`;
   let barisVol: string | null = null;
   try { barisVol = barisVolumeToken(getDb(), o.chain, o.ca); } catch { barisVol = null; }
-  return formatTeksCek(o, barisVol);
+  // Blok "Scan (Rick/TokenScan)": permintaan pemilik lewat /cek punya PRIORITAS TERTINGGI di antrean grup scan.
+  // LABEL, bukan gerbang — hasilnya tidak pernah mengubah vonis /cek, hanya menambah baris.
+  let blokScan: string | null = null;
+  try {
+    const { blokScanCek, mintaScan } = await import("./scanGrup.js");
+    const h = await mintaScan(o.ca, o.chain, "cek");
+    if (h) blokScan = blokScanCek(h);
+  } catch { blokScan = null; }
+  return formatTeksCek(o, barisVol, blokScan);
 }
 
 // ---------------------------------------------------------------------------------------------

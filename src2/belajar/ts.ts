@@ -779,7 +779,7 @@ async function evaluasiKandidat(db: Database.Database, k: BarisKandidat, now: nu
   if (k.state === "THESIS_WATCH") transisi(db, k, "SUPPORT_WATCH", `zona ${z.lo.toPrecision(4)}–${z.hi.toPrecision(4)} disimpan sebelum diuji (${keluarga.join("+")})`, now, { zona: { lo: z.lo, hi: z.hi, skor: z.skor }, keluarga, uji: uji.nUji }, "snapshot+tape", "-", p);
 
   // kartu watchlist sekali per kandidat bertesis
-  if (k.tesis_status === "ada" && k.kartu === 0 && w) kartuWatchlist(db, k, w, z, z2, sup, uji, keluarga, harga, liq, now, p);
+  if (k.tesis_status === "ada" && k.kartu === 0 && w) await kartuWatchlist(db, k, w, z, z2, sup, uji, keluarga, harga, liq, now, p);
 
   // (e) arus bin — 15 mnt UTC TERTUTUP = keputusan; cakupan wajib lulus sebelum label
   const arus15 = arusToken(db, k.chain, k.ca, now, "m15");
@@ -933,8 +933,12 @@ async function cobaMasuk(db: Database.Database, k: BarisKandidat, lengan: Lengan
   ].join("\n"), now, p);
 }
 
-function kartuWatchlist(db: Database.Database, k: BarisKandidat, w: BarisWatch, z: ZonaSupport, z2: ZonaSupport | null, sup: HasilSupport, uji: RingkasUji, keluarga: string[], harga: number, liq: number | null, now: number, p: ParamTs): void {
+async function kartuWatchlist(db: Database.Database, k: BarisKandidat, w: BarisWatch, z: ZonaSupport, z2: ZonaSupport | null, sup: HasilSupport, uji: RingkasUji, keluarga: string[], harga: number, liq: number | null, now: number, p: ParamTs): Promise<void> {
   const t = aman(() => db.prepare("SELECT tesis FROM tesis_ledger WHERE id = ?").get(k.tesis_id) as { tesis: string } | undefined, undefined);
+  // LABEL kartu Rick/TokenScan (belajar/scanGrup.ts) — menyerah cepat bila kuota grup sedang penuh, supaya
+  // kartu watchlist TIDAK PERNAH tertahan karenanya. Diukur, bukan gerbang: tidak ada kandidat yang ditolak.
+  const { barisScanUntukKartu } = await import("./scanGrup.js");
+  const barisScan = await barisScanUntukKartu(k.ca, k.chain);
   const jarak = ((harga / z.tengah) - 1) * 100;
   const kartu = [
     `📜 WATCHLIST TS · $${k.symbol ?? "?"} (${k.chain.toUpperCase()}) — eksperimen, BUKAN perintah beli`,
@@ -948,6 +952,7 @@ function kartuWatchlist(db: Database.Database, k: BarisKandidat, w: BarisWatch, 
     `Kedalaman: likuiditas pool $${liq ? Math.round(liq).toLocaleString("en-US") : "?"} — PROXY TVL, bukan executable depth`,
     // LABEL kualitas volume (VOLUME-1) — diukur, BUKAN gerbang: tidak ada kandidat yang ditolak karenanya.
     aman(() => barisVolumeToken(db, k.chain, k.ca, now), null) ?? `Volume: ❔ tape swap tidak tersedia untuk ${k.chain}`,
+    ...(barisScan ? [barisScan] : []),
     `Dua skenario entry: (B) BASE_DIP = absorpsi/SELL_DECAY di zona, cepat tapi belum terkonfirmasi · (C) RECLAIM = tutup 15 mnt di atas ${z.hi.toPrecision(4)} + retest bertahan, lebih lambat tapi terkonfirmasi. Keduanya dinilai TERPISAH.`,
     `Invalidasi: harga < ${z.invalidasi.toPrecision(4)} pada ${p.invalidasiBacaan} bacaan, ATAU tesis dibatalkan`,
     `TP1 ${w.tp1_harga ? w.tp1_harga.toPrecision(4) : "belum ada supply terdekat terukur"} · TP2 ${w.tp2_harga ? w.tp2_harga.toPrecision(4) : "?"} · horizon ${k.horizon_jam} j → ${wib(k.horizon_habis)}`,

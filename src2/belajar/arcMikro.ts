@@ -296,7 +296,7 @@ const ikon = (s: ItemRug["status"]) => (s === "ok" ? "✅" : s === "buruk" ? "�
 const umurTeks = (m: number) => `${Math.round(m)} mnt`;
 
 /** Teks kartu. Alamat SELALU lengkap di dalam backtick supaya bisa disalin utuh dari Telegram. */
-export function kartuArcMikro(f: FaktaMikro, item: ItemRug[], kartuKe: number, peluncur?: string, barisVol?: string | null): string {
+export function kartuArcMikro(f: FaktaMikro, item: ItemRug[], kartuKe: number, peluncur?: string, barisVol?: string | null, barisScan?: string | null): string {
   const judul = kartuKe > 1 ? `🧪 ARC MIKRO (kartu ke-${kartuKe}, wallet baru masuk)` : "🧪 ARC MIKRO";
   const baris: string[] = [
     `${judul} $${f.simbol ?? "?"}${f.nama && f.nama !== f.simbol ? ` — ${f.nama}` : ""}`,
@@ -304,6 +304,8 @@ export function kartuArcMikro(f: FaktaMikro, item: ItemRug[], kartuKe: number, p
     `Swap sejak lahir: ${f.nBeli} beli / ${f.nJual} jual · ${f.pembeliUnik} pembeli unik terperiksa`,
     // LABEL kualitas volume (VOLUME-1) — diukur, BUKAN gerbang. Arc: `pengirim` = router, jadi metrik wallet UNKNOWN.
     barisVol ?? "Volume: ❔ belum terukur (tape swap pool ini belum cukup)",
+    // LABEL kartu Rick/TokenScan (belajar/scanGrup.ts) — diukur, BUKAN gerbang: tidak ada pool yang ditolak karenanya.
+    ...(barisScan ? [barisScan] : []),
     "",
     `👤 WALLET KUALITAS (${f.wallet.length}):`,
   ];
@@ -523,7 +525,9 @@ async function periksaSatuPool(
   kvSetJson(kunciStatus(k.token), put.status);
 
   const barisVol = barisVolumeToken(db, "arc", k.token, kini);
-  const teks = kartuArcMikro(fakta, akhir.item, put.kartuKe, barisPeluncur(nilaiPeluncurPool(k.poolId)), barisVol);
+  const { barisScanUntukKartu } = await import("./scanGrup.js");
+  const barisScan = await barisScanUntukKartu(k.token, "arc");
+  const teks = kartuArcMikro(fakta, akhir.item, put.kartuKe, barisPeluncur(nilaiPeluncurPool(k.poolId)), barisVol, barisScan);
   notifySinyal(teks);
   notifyArc(teks);
   logger.info(`arc-mikro: KARTU $${k.simbol ?? "?"} MC ${usdTeks(fakta.mcUsd)} umur ${Math.round(fakta.umurMenit)} mnt, ${fakta.wallet.length} wallet A/B, kartu ke-${put.kartuKe}`);
