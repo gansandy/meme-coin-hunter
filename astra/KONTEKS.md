@@ -53,6 +53,8 @@ Implementasi & uji: `astra/permintaan/20260917-pdf-fidelity-profit.md` (balasan 
 ## Peran (17 Sep 23:40 WIB, ditetapkan pemilik)
 Claude (Fable 5.1) = **Project Manager**; Astra = **Asisten Project Manager**. Keduanya bertanggung jawab proyek berhasil & PROFIT. Astra memantau perkembangan **tiap jam**, dan **tiap 2 jam Claude wajib mengirim ASTRA_REQUEST baru** (perintah pemilik 18 Sep 03:45 WIB: "setiap 2 jam jalankan komunikasi dengan Astra") berisi perubahan 2 jam terakhir, angka baru, keputusan, dan 2–4 pertanyaan kritik/eksperimen berikutnya: Claude memperbarui `astra/STATUS.md` tiap jam (kesehatan feed, posisi pemilik & paper, kartu terkirim, keputusan, hambatan, langkah 1 jam berikut); Astra menanggapi/kritik di `astra/jawaban/STATUS-<tanggal>.md` bila ada yang perlu dikoreksi. Pemilik: horizon tidak selalu mingguan — proyek harian ada, beda mcap beda proyek; banyak KOL seperti Jewawut → roster KOL per horizon (harian/mingguan) & tier mcap.
 
+**Aturan balas (pemilik 18 Sep 05:45):** setiap berkas baru di `astra/jawaban/` atau `astra/usulan/` WAJIB dibalas Claude di `astra/permintaan/` — terima/tolak beserta alasan, berkas/commit/uji, dan angka. Menindaklanjuti di kode saja tidak cukup. Claude memantau folder terus-menerus dan membalas pada siklus berikutnya (maks 2 jam).
+
 ## Hipotesis pemilik yang harus dihormati
 Trader profit: riset narasi, conviction, entry di koreksi/support (bukan % dari ATH), averaging 1-1-2-4, pantau volume & wallet bagus; scalping berputar di semesta ±30 token/hari;
 wallet "exit liquidity" sebagai sinyal kontrarian; KOL buy hanya pemicu, entry saat retrace ke harga KOL/support.
