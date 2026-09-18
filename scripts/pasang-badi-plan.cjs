@@ -113,12 +113,24 @@ if (nyala) {
   sol.add("BP"); // HANYA BP. BPa (pembanding) & BPg (call "Gas" tanpa zona) paper selamanya.
   cfg.gmgnTrade.varianChain.solana = [...sol];
   cfg.gmgnTrade.modalVarianUsd.BP = modal;
+  // Pemilik 18 Sep: "aku minta 20 dolar per posisi untuk solana dipakai ke signal badi ini" — /live_cek menampilkan
+  // modal CHAIN (dulu $8), jadi samakan juga supaya tidak ada angka $8 yang membingungkan. Nilai lama disimpan
+  // agar --live=tidak bisa mengembalikannya.
+  cfg.gmgnTrade.modalChainUsd = cfg.gmgnTrade.modalChainUsd ?? {};
+  if (cfg.badiPlan.modalChainSolanaSebelum === undefined) cfg.badiPlan.modalChainSolanaSebelum = cfg.gmgnTrade.modalChainUsd.solana ?? null;
+  cfg.gmgnTrade.modalChainUsd.solana = modal;
   cfg.gmgnTrade.chains = [...new Set([...(cfg.gmgnTrade.chains ?? []), "solana"])];
 } else {
   cfg.badiPlan.live = false;
   sol.delete("BP");
   cfg.gmgnTrade.varianChain.solana = [...sol];
   delete cfg.gmgnTrade.modalVarianUsd.BP;
+  if (cfg.badiPlan.modalChainSolanaSebelum !== undefined) {
+    cfg.gmgnTrade.modalChainUsd = cfg.gmgnTrade.modalChainUsd ?? {};
+    if (cfg.badiPlan.modalChainSolanaSebelum === null) delete cfg.gmgnTrade.modalChainUsd.solana;
+    else cfg.gmgnTrade.modalChainUsd.solana = cfg.badiPlan.modalChainSolanaSebelum;
+    delete cfg.badiPlan.modalChainSolanaSebelum;
+  }
   // chains & varian lain sengaja TIDAK disentuh: PT dan varian live lain memakainya juga.
 }
 
