@@ -233,6 +233,13 @@ async function main(): Promise<void> {
     // pantul +3 % = valid / jebol −3 % = batal). Gerbang WAJIB yang UNKNOWN tidak pernah dibaca sebagai lolos.
     // Job bounded + yield antar batch (server 1 core). BD TIDAK ada di pt.varianGerbang → paper saja.
     registerJob("bd", () => getConfig().bd.intervalDetik * 1000, jobAman("./belajar/bd.js", "bdTick", () => getConfig().bd.aktif));
+    // PENULIS RENCANA (PR-1, 19 Sep 2026) — bot meniru cara grup MEMEBADI SENDIRI: token dari sumber alpha kita
+    // (kol_alert, dex_trending, semesta30, x_sebut, tesis_ledger, badi_pesan) → forensik gerbang cepat BD →
+    // rencana level (retest breakout / pangkal impuls / simpul volume) + konfluensi fib 0,5/0,618/0,786 dalam
+    // satuan MARKET CAP → skenario A/B/C dengan R:R → kartu 📐. Bounded: ≤ 12 token & ≤ 4 pelacakan per tick,
+    // jeda 1,5 dtk antar panggilan GMGN. TIDAK PERNAH membuka posisi (bukan varian dagang).
+    registerJob("penulis-rencana", () => getConfig().penulisRencana.intervalDetik * 1000,
+      jobAman("./belajar/penulisRencana.js", "penulisRencanaTick", () => getConfig().penulisRencana.aktif));
     // VARIAN BP (18 Sep 2026) — MENGIKUTI CALL GRUP MEMEBADI apa adanya atas perintah pemilik ($20/posisi,
     // Solana, TP/SL dari rencana mereka, zona support TERDALAM). Rencana didaftarkan real-time lewat hook di
     // sumberBadi; job ini hanya MEMANTAU rencana berstatus ANTRE (satu panggilan DexScreener per tick untuk

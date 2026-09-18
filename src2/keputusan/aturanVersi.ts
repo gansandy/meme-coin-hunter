@@ -28,7 +28,9 @@ export type NamaAturan =
   // ALUR MEMEBADI dikodekan apa adanya sebagai varian paper BD (18 Sep 2026) — docs/riset/RANCANGAN-BD.md.
   | "BD_DIP2TAHAP"
   // Varian BP: MENGIKUTI call grup MEMEBADI apa adanya, atas perintah pemilik (18 Sep 2026).
-  | "BP_PLAN";
+  | "BP_PLAN"
+  // PENULIS RENCANA: bot MENULIS trading plan sendiri dengan cara mereka (19 Sep 2026) — paper & kartu saja.
+  | "PR_PLAN";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -515,6 +517,45 @@ export const ATURAN_BEKU: AturanBeku[] = [
       trailingMoonbagPct: 40, toleransiZonaPct: 1, tolakBedaHargaKali: 2,
       jendelaInstruksiMenit: 90, umurKartuJam: 12, tfKonfirmasi: "15m",
       liqMinLiveUsd: 10_000, impactMaksPct: 5,
+    },
+  },
+  {
+    nama: "PR_PLAN", versi: "PR-1", dibekukanPada: BEKU(2026, 9, 18, 20, 58), aktif: true,   // = 19 Sep 03:58 WIB
+    rationale:
+      "PENULIS RENCANA — perintah pemilik 19 Sep 2026: 'tiru cara grup MEMEBADI sepenuhnya oleh BOT: alpha dari banyak " +
+      "sumber kita sendiri, forensik bot, bot MENULIS TRADING PLAN (level support + Fibonacci), kartu ke pemilik'. " +
+      "Berbeda dari BP (yang MENYALIN rencana mereka) dan dari BD (yang menyalin MESIN ENTRY mereka): PR menulis " +
+      "rencananya SENDIRI dengan cara mereka menggambar level. SEMESTA: token yang muncul di >= 1 sumber alpha kita " +
+      "dalam 24 jam (kol_alert beli, dex_trending, semesta30, x_sebut, tesis_ledger, badi_pesan backfill=0) DAN tidak " +
+      "REJECT pada 8 gerbang cepat BD; gerbang wajib yang tidak terukur tetap UNKNOWN (dicetak ❔, TIDAK PERNAH ✅ dan " +
+      "tidak pernah disebut lolos di kartu). LEVEL (satuan MARKET CAP, lilin 15 m, 48 jam, as-of): (a) retest breakout = " +
+      "pivot high yang sudah ditembus close >= +2 % dan kini di bawah harga; (b) pangkal impuls = low lilin pembuka " +
+      "lompatan >= 1,3x dalam <= 8 lilin; (c) dasar rentang = bin volume terbanyak (40 bin) yang low-nya diuji >= 2x. " +
+      "Zona = level +/- 5 %. Konfluensi fib 0,5/0,618/0,786 dari impuls terakhir dengan toleransi 3 %; berimpit 0,618 = " +
+      "label MAJOR (label saja, bukan skor — skor support.ts TIDAK disentuh). SKENARIO: A retest dangkal (level " +
+      "tertinggi di bawah harga), B pullback dalam (level terdalam masih di atas invalidasi = low impuls), C kejar di " +
+      "atas resistance terdekat; konfirmasi = close 15 m di atas batas bawah zona, SL = close 15 m di bawah level " +
+      "struktur berikutnya - 3 %, TP1-3 = resistance berikutnya/ATH jendela, R:R < 1,5 => SKIP. Ukuran <= 1-2 % " +
+      "likuiditas pool; likuiditas tidak terukur => ukuran tidak dihitung. " +
+      "ANGKA KAMI (dokumen grup tidak menyebutnya; meleset => PR-2, bukan edit di tempat): zona +/- 5 %, toleransi fib " +
+      "3 %, R:R minimum 1,5, pivot n=2, 40 bin volume, impuls <= 8 lilin & >= 1,3x, breakout >= +2 %, buffer SL 3 %, " +
+      "dedup level 3 %, minimum 32 lilin 15 m, horizon pelacak hasil 48 jam. " +
+      "PELACAK HASIL: per skenario ditandai zona tersentuh (A/B dari atas lewat low, C dari bawah lewat high) lalu mana " +
+      "duluan TP1 (high) atau SL (CLOSE 15 m, aturan kartu); satu lilin kena keduanya => dicatat SL (konservatif). " +
+      "PENGAKUAN BIAS: kartu rencana DOG/LCAT/XP grup SUDAH dilihat saat cara menggambar level ini dikarang, jadi " +
+      "kecocokan angka pada token-token itu adalah EKSPLORASI DESAIN, bukan validasi. Evaluasi hanya sah dari baris " +
+      "rencana_bot yang ditulis SESUDAH waktu pembekuan ini. PAPER & KARTU SAJA: tidak pernah membuka posisi.",
+    universe:
+      "Solana; token yang muncul di >= 1 sumber alpha internal dalam 24 jam; tanpa batas umur token; gerbang cepat BD " +
+      "bukan REJECT; lilin 15 m GMGN >= 32 bar dan pasokan (mcap/harga) terukur",
+    kasusDesainDilihat: [
+      ...KASUS_DESAIN_DILIHAT,
+      "DOG", "LCAT", "XP", "HUHCAT", "rencana TRADING PLAN MEMEBADI 15-18 Sep",
+    ],
+    nilai: {
+      jamSumber: 24, lilinMenit: 15, lilinJumlah: 192, minBar: 32, zonaLebarPct: 5, tolFibPct: 3, rrMin: 1.5,
+      pivotN: 2, binVolume: 40, impulsMaksBar: 8, impulsMinKali: 1.3, breakoutMinPct: 2, slBufferPct: 3,
+      dedupPct: 3, horizonLacakJam: 48, maksTokenPerTick: 12, maksKartuPerJam: 4, dedupJam: 6, modalUsd: 0,
     },
   },
 ];

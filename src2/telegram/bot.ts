@@ -348,6 +348,17 @@ export async function startBot(): Promise<boolean> {
     try { const { teksBd } = await import("../belajar/bd.js"); await ctx.reply(teksBd().slice(0, 3900)); }
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // PENULIS RENCANA (19 Sep 2026): /rencana → 5 rencana terakhir + rekap hasil per skenario;
+  //   /rencana <CA> → bot menulis trading plan (level + fib, satuan market cap) untuk token itu saat itu juga.
+  //   Paper & kartu saja — modul ini tidak pernah membuka posisi.
+  bot.command("rencana", async (ctx) => {
+    const arg = String(ctx.match ?? "").trim();
+    try {
+      const m = await import("../belajar/penulisRencana.js");
+      if (arg.length >= 32) { await ctx.reply((await m.rencanaSekarang(arg)).slice(0, 3900), { parse_mode: "Markdown" }); return; }
+      await ctx.reply(m.teksRencana().slice(0, 3900));
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // SHADOW LEDGER OBSERVASI (18 Sep 2026, Astra §3 "shadow observasi"): /observasi [hari] → rapor SELURUH
   //   kandidat SW/AB/MP/TS yang memenuhi definisi beku, termasuk yang TIDAK pernah dikirim sebagai kartu.
   //   Isi: lulus/observasi/ditolak, kandidat unik vs total baris, kehilangan harga/CA/tape/depth,

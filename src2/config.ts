@@ -1776,6 +1776,30 @@ export const ConfigSchema = z.object({
     modalUsd: 38, maksPosisiTerbuka: 1, dedupJam: 6, maksKandidatBaruPerTick: 25, maksEvalPerTick: 60,
     maksAktif: 400, maksKartuPerJam: 6,
   }),
+  // PENULIS RENCANA (PR-1, 19 Sep 2026) — bot meniru cara grup MEMEBADI sendiri: alpha dari sumber KITA →
+  // forensik (gerbang cepat BD) → rencana level support + Fibonacci dalam satuan market cap → kartu.
+  // PAPER & KARTU SAJA: tidak pernah membuka posisi, tidak ada di pt.varianGerbang.
+  penulisRencana: z.object({
+    aktif: z.boolean().default(true),
+    intervalDetik: z.number().int().min(60).max(1800).default(300),
+    chains: z.array(z.string()).default(["solana"]),
+    jamSumber: z.number().min(1).max(72).default(24),      // jendela "muncul di sumber alpha kita"
+    maksTokenPerTick: z.number().int().min(1).max(24).default(12),
+    maksLacakPerTick: z.number().int().min(0).max(12).default(4),
+    maksKartuPerJam: z.number().int().min(0).max(12).default(4),
+    dedupJam: z.number().min(1).default(6),
+    jedaGmgnMs: z.number().int().min(500).default(1500),   // jeda antar panggilan GMGN (sopan + hemat CPU)
+    lilinJumlah: z.number().int().min(48).max(400).default(192),  // 192 × 15 m = 48 jam
+    horizonLacakJam: z.number().min(6).max(168).default(48),
+    minBar: z.number().int().min(16).max(200).default(32),
+    rrMin: z.number().min(1).default(1.5),
+    zonaLebarPct: z.number().min(1).max(20).default(5),
+    tolFibPct: z.number().min(0.5).max(10).default(3),
+  }).default({
+    aktif: true, intervalDetik: 300, chains: ["solana"], jamSumber: 24, maksTokenPerTick: 12, maksLacakPerTick: 4,
+    maksKartuPerJam: 4, dedupJam: 6, jedaGmgnMs: 1500, lilinJumlah: 192, horizonLacakJam: 48, minBar: 32,
+    rrMin: 1.5, zonaLebarPct: 5, tolFibPct: 3,
+  }),
   // POSISI PAPER ARC dari sinyal on-chain (Tahap B, 16 Sep 2026): RA = radar runner, AW = wallet terpantau beli; exit = uji.arcF4a
   arcPaper: z.object({
     aktif: z.boolean().default(true),
