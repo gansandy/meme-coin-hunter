@@ -7,6 +7,7 @@ import { getConfig } from "../config.js";
 import { getDb, kvSet, kvSetJson } from "../db/database.js";
 import { catatCallSmartMoney } from "../belajar/callSmartMoney.js";
 import { notify, notifyArc, notifySinyal } from "../events.js";
+import { ekstrakCa } from "../util/ca.js";
 import { logger } from "../util/logger.js";
 
 // ============================================================================
@@ -20,20 +21,6 @@ import { logger } from "../util/logger.js";
 // atau menekan tombol atas nama user.
 // ============================================================================
 
-const RE_EVM = /0x[a-fA-F0-9]{40}/g;
-const RE_SOL = /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g;
-
-function ekstrakCa(teks: string): string[] {
-  const out = new Set<string>();
-  for (const m of teks.match(RE_EVM) ?? []) out.add(m);
-  for (const m of teks.match(RE_SOL) ?? []) {
-    // buang yang jelas bukan alamat (kata panjang huruf semua / angka semua)
-    if (/^[0-9]+$/.test(m) || /^[a-zA-Z]+$/.test(m)) continue;
-    out.add(m);
-  }
-  return [...out];
-}
-
 let klien: TelegramClient | null = null;
 
 export async function mulaiSesiPengguna(): Promise<boolean> {
@@ -45,7 +32,11 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
   const chatTweet = new Set(getConfig().tweet.chats.map((u) => u.replace(/^@/, "").toLowerCase()));
   // Varian AP (17 Sep 2026, riset hasil-b): grup alpha yang postingan pertamanya dipakai sebagai titik masuk paper
   const chatAp = new Set(getConfig().ap.chats.map((u) => u.replace(/^@/, "").toLowerCase()));
-  const chatCatat = new Set([...cfg.chatCatatSaja.map((u) => u.replace(/^@/, "").toLowerCase()), ...chatTweet]);
+  // Sumber BADI (18 Sep 2026): grup MEMEBADI hanya DICATAT & DIUKUR (badi_pesan/badi_call). Tidak pernah
+  // memicu posisi/kartu/antrean call — lihat belajar/sumberBadi.ts dan docs/riset/sumber-badi.md.
+  const cfgBadi = getConfig().badi;
+  const chatBadi = new Set(cfgBadi.aktif ? cfgBadi.chats.map((u) => u.replace(/^@/, "").toLowerCase()) : []);
+  const chatCatat = new Set([...cfg.chatCatatSaja.map((u) => u.replace(/^@/, "").toLowerCase()), ...chatTweet, ...chatBadi]);
   // alias → label: grup tanpa username dicocokkan lewat chat id atau judul persis (config telegram.chatIdAlias)
   const aliasKeLabel = new Map<string, string>();
   for (const [label, daftar] of Object.entries(cfg.chatIdAlias ?? {})) {
@@ -157,6 +148,18 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         if (namaChat !== "" && chatAp.has(namaChat) && ca.length > 0) {
           const { prosesPostAlphaAp } = await import("../belajar/apPostAlpha.js");
           void prosesPostAlphaAp({ pada: diterima, chat: namaChat, msgId: msg.id, teks }).catch((err) => logger.warn({ err: String(err) }, "varian AP gagal"));
+        }
+        // SUMBER BADI — catat & ukur saja (tidak ada posisi, kartu, atau antrean call). Topik forum dibaca dari
+        // replyTo: pesan langsung di topik memakai replyToMsgId, balasan di dalamnya memakai replyToTopId.
+        if (namaChat !== "" && chatBadi.has(namaChat)) {
+          const rt = (msg as unknown as { replyTo?: { replyToTopId?: number; replyToMsgId?: number; forumTopic?: boolean } }).replyTo;
+          const topId = rt?.replyToTopId ?? (rt?.forumTopic ? rt.replyToMsgId ?? null : null);
+          const { prosesPesanBadi } = await import("../belajar/sumberBadi.js");
+          void prosesPesanBadi({
+            padaPesan: Number(msg.date) * 1000, padaTerima: diterima, chat: namaChat, chatId,
+            topId, msgId: msg.id, pengirim: namaPengirim || pengirim?.firstName || null, teks,
+          }).catch((err) => logger.warn({ err: String(err) }, "sumber BADI gagal"));
+          return;
         }
         if (catatSaja) return; // sumber riset (user 7 Sep 2026: channel Cielo/topfomo/alpha) — dicatat saja, tidak memicu apa pun
         if (ca.length === 0) {

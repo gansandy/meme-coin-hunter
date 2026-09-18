@@ -1009,6 +1009,8 @@ function kartuJamIni(now: number): number[] {
 // ---------------------------------------------------------------------------
 export interface HasilLabel {
   zonaSentuhPada: number | null; zonaSentuhMcap: number | null; dasarUkur: number | null;
+  /** puncak6j ditambah 18 Sep 2026 untuk pengukuran sumber luar (belajar/sumberBadi.ts); sifatnya sama. */
+  puncak6j: number | null;
   puncak24j: number | null; puncak72j: number | null; puncak7h: number | null; dasar7h: number | null;
   /** true = angka di atas berasal dari `harga_backfill` (candle bursa), BUKAN snapshot pengamatan kita. */
   dariBackfill: boolean;
@@ -1029,7 +1031,7 @@ export function hitungHasilCall(
   o: { tokenId: number; waktu: number; zonaHi: number | null; mcapSaat: number | null; chain?: string | null; ca?: string | null; rasioMcap?: number | null },
   now = Date.now(),
 ): HasilLabel {
-  const kosong: HasilLabel = { zonaSentuhPada: null, zonaSentuhMcap: null, dasarUkur: null, puncak24j: null, puncak72j: null, puncak7h: null, dasar7h: null, dariBackfill: false };
+  const kosong: HasilLabel = { zonaSentuhPada: null, zonaSentuhMcap: null, dasarUkur: null, puncak6j: null, puncak24j: null, puncak72j: null, puncak7h: null, dasar7h: null, dariBackfill: false };
   const sampaiMs = Math.min(now, o.waktu + 14 * 24 * JAM);
   let rows = db.prepare(
     "SELECT ts, mcap_usd m FROM token_snapshots WHERE token_id = ? AND ts >= ? AND ts <= ? AND mcap_usd IS NOT NULL ORDER BY ts",
@@ -1064,7 +1066,7 @@ export function hitungHasilCall(
   const sub7 = sesudah.filter((r) => r.ts <= t1 + 168 * JAM);
   return {
     zonaSentuhPada: sentuhPada, zonaSentuhMcap: sentuhMcap, dasarUkur: dasar,
-    puncak24j: puncak(24), puncak72j: puncak(72), puncak7h: puncak(168),
+    puncak6j: puncak(6), puncak24j: puncak(24), puncak72j: puncak(72), puncak7h: puncak(168),
     dasar7h: sub7.length ? Math.min(...sub7.map((r) => r.m)) : null,
     dariBackfill,
   };

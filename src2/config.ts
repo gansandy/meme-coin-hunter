@@ -1559,6 +1559,20 @@ export const ConfigSchema = z.object({
       ts: z.number().int().min(5).default(60),
     }).default({ sl: 25, tp1: 150, porsi: 0.5, trail: 30, ts: 60 }),
   }).default({ aktif: true, chats: ["fomomulti"], chains: ["solana"], maksPosisiChain: 1, maksLatensiDetik: 60, exit: { sl: 25, tp1: 150, porsi: 0.5, trail: 30, ts: 60 } }),
+  // SUMBER BADI — grup Telegram MEMEBADI (18 Sep 2026, pemilik: "kita bisa pelajari ini"). Grup berisi bot sinyal
+  // buatan orang lain (TokenScan, BADIDOG) dengan topik forum: CA grade A, CA DARI MEMBER, TOKEN HOT DI X,
+  // RINGKASAN HARIAN, INFO PENTING, BADI ALPHA, PNL. STATUS catat-saja: pesan hanya DICATAT ke badi_pesan/badi_call
+  // (migrasi 086) untuk diukur; tidak ada posisi, tidak ada kartu, tidak masuk antrean call. Naik status hanya setelah
+  // >= 20 call terukur DAN ambang BD-1 di keputusan/aturanVersi.ts terpenuhi (docs/riset/sumber-badi.md).
+  badi: z.object({
+    aktif: z.boolean().default(true),
+    status: z.enum(["catat-saja", "kartu", "paper"]).default("catat-saja"),
+    // label chat (telegram.chatIdAlias) yang isinya diurai sumberBadi; harus juga ada di telegram.chatCatatSaja
+    chats: z.array(z.string()).default(["memebadi"]),
+    // id topik forum -> nama kanal yang dipakai di laporan. Diisi setelah topik terbaca dari sesi.
+    topik: z.record(z.string(), z.string()).default({}),
+    minCallTerukur: z.number().int().min(1).default(20),
+  }).default({ aktif: true, status: "catat-saja", chats: ["memebadi"], topik: {}, minCallTerukur: 20 }),
   // VARIAN MK — KAPITULASI / "McLAREN ENTRY" (17 Sep 2026, riset docs/riset/hasil-g.md; user: "masuk di dasar range
   // terkuat yang bakal memantul"). Satu-satunya daerah keluarga G yang membayar: token umur ≥ 24 j, MC ≥ $1 jt, atensi
   // BERTAHAN (≥ 3 handle berbeda tersebar ≥ 2 hari), holder tidak turun & likuiditas ≥ 0,7× 24 j lalu, harga ≤ 0,60 ×

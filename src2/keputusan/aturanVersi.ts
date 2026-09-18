@@ -22,7 +22,9 @@ import type Database from "better-sqlite3";
 export type NamaAturan =
   | "SW_ENTRY" | "ABSORPSI" | "TS" | "KAWAL" | "MP" | "VOLUME" | "BUNDLE"
   // RANCANGAN Ponyin (18 Sep 2026) — terdaftar sebagai pra-registrasi, `aktif: false`, TIDAK dipakai keputusan.
-  | "PY_DAYPHASE" | "PY_WALLET_ROI" | "PY_FEEHIDUP" | "PY_SCALP4" | "PY_DEXPAID";
+  | "PY_DAYPHASE" | "PY_WALLET_ROI" | "PY_FEEHIDUP" | "PY_SCALP4" | "PY_DEXPAID"
+  // RANCANGAN sumber luar MEMEBADI (18 Sep 2026) — pra-registrasi, `aktif: false`, sumber masih `catat-saja`.
+  | "BD_SUMBER";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -323,6 +325,22 @@ export const ATURAN_BEKU: AturanBeku[] = [
       awalMaksJam: 6, awalHargaMaksKelipatan: 1.5, lambatHargaMinKelipatan: 3,
       horizonJam: "6/24/72", minTokenBoost: 30, selisihMinPp: 5, hanyaKeDepan: true, minggMinObservasi: 3,
     },
+  },
+  {
+    nama: "BD_SUMBER", versi: "BD-1", dibekukanPada: HARI(2026, 9, 18, 15), aktif: false, rancangan: true,  // = 18 Sep 22:00 WIB
+    rationale:
+      "Ambang untuk sumber luar grup MEMEBADI (TokenScan/BADIDOG) DIBEKUKAN SEBELUM satu pun call mereka terukur " +
+      "— saat baris ini ditulis n = 0, jadi tidak mungkin dipilih setelah melihat hasil. Sumber berstatus `catat-saja` " +
+      "(config badi.status) sampai >= 20 call yang KITA LIHAT LANGSUNG terukur (dari_klaim = 0; kartu pamer " +
+      "'28.8x Called at' tidak pernah ikut menghitung). Naik ke kartu-sinyal hanya bila, pada >= 20 call terukur: " +
+      "hit >= 2x dalam 72 j >= 35 % DAN rug/-90 % 7 hari <= 25 % DAN >= 60 % call layak dieksekusi $8-$38 " +
+      "(biaya pulang-pergi <= 8 %) DAN hit >= 2x mereka >= 1,2x baseline token seumur pada periode yang sama. " +
+      "Varian paper BD hanya sesudah kartu berjalan >= 7 hari. STOP: hit >= 2x < 25 % pada n >= 40, atau rug > 40 %, " +
+      "atau jeda median pesan->terima > 120 dtk (tidak bisa dieksekusi), atau >= 3 kasus CA yang tidak pernah " +
+      "terpetakan ke token nyata — sumber dikembalikan ke catat-saja dan tidak dicoba lagi tanpa data baru.",
+    universe: "semua pesan MEMEBADI yang terbaca sesi pemilik, seluruh topik, tanpa penyaringan mcap/chain",
+    kasusDesainDilihat: ["kartu pamer $XP 28.8x Called at $61.75K (satu-satunya contoh yang pernah kami lihat)"],
+    nilai: { minCallTerukur: 20, minHit2xPct: 35, maksRugPct: 25, minLayakEksekusiPct: 60, minRasioBaseline: 1.2, maksJedaDetik: 120, stopHit2xPct: 25, stopN: 40, stopRugPct: 40 },
   },
 ];
 
