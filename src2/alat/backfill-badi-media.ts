@@ -151,7 +151,8 @@ async function main(): Promise<void> {
   const kandidat: Kandidat[] = [];
   const pengirimPerMsg = new Map<number, { pengirim: string | null; publik: boolean }>();
   const jenisMediaLain = new Map<string, number>();
-  let offsetId = 0, dibaca = 0, diperbarui = 0, adaMedia = 0, adaEdit = 0, adaFwd = 0;
+  // --mulai=<msg_id>: mulai mundur dari id ini (mengambil pesan < id) — untuk menarik gambar lama tertentu tanpa menyapu ulang semuanya.
+  let offsetId = Number(arg("mulai", "0")) || 0, dibaca = 0, diperbarui = 0, adaMedia = 0, adaEdit = 0, adaFwd = 0;
 
   for (;;) {
     const batch = await klien.getMessages(ent, { limit: 100, offsetId });
