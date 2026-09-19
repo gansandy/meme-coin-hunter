@@ -726,6 +726,10 @@ export const ConfigSchema = z.object({
     slippageBeliPct: z.number().min(1).max(90).default(20),
     slippageJualPct: z.number().min(1).max(90).default(30),
     antiMev: z.boolean().default(true),
+    // Solana: GMGN MENOLAK swap ber-condition_orders tanpa priority_fee + tip_fee (400 "priority_fee is required", COINCAT BP
+    // 19 Sep 2026 20:51 WIB — beli live gagal). Satuan SOL, minimum GMGN 0.00001. Dipasang di SEMUA swap Solana.
+    priorityFeeSol: z.number().min(0.00001).max(0.01).default(0.0005),
+    tipFeeSol: z.number().min(0.00001).max(0.01).default(0.0002),
     // Tingkat gas EVM dari /v1/trade/gas_price: "rendah" = tier low (user: "termurah yang masih
     // jalan"; di Robinhood low & average sama-sama ±6 dtk), "normal" = average, "cepat" = high
     gasTingkat: z.enum(["rendah", "normal", "cepat"]).default("rendah"),
@@ -810,7 +814,7 @@ export const ConfigSchema = z.object({
       kelipatanBeliLanjutanMaks: 1.5, skorRugMaks: 55, liqMinChainUsd: { solana: 15_000, robinhood: 10_000, bsc: 10_000 },
       umurMaksJamChain: { solana: 24, robinhood: 24 }, varianBebas: ["PT", "AP", "MK"], hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
     },
-    likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
+    likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, priorityFeeSol: 0.0005, tipFeeSol: 0.0002, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
     antiKejarPct: 40, antiKejarTraderKali: 1.3, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10CekChains: ["bsc", "solana"], liqMinMasukChainUsd: { solana: 15_000 }, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30, mcapMaksMasukUsd: 500_000,
     pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 51, tanpaSl: false, hanyaCadanganVarian: ["F4R"], slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 },
     tokenNative: {

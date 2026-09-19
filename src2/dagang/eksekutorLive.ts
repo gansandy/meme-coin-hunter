@@ -817,6 +817,7 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
   };
   if (t.antiMev && (p.chain === "bsc" || p.chain === "solana")) body.is_anti_mev = true;
   if (gas) body.gas_price = gas;
+  if (p.chain === "solana") { body.priority_fee = String(t.priorityFeeSol); body.tip_fee = String(t.tipFeeSol); } // wajib bila condition_orders (GMGN 400)
   const kondisi = kondisiPengaman(p);
   if (kondisi) {
     body.condition_orders = kondisi;
