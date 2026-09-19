@@ -178,7 +178,7 @@ console.log("\n7. PIPA-RD-2 ujung-ke-ujung: veto BREAKDOWN, invalidasi T3, versi
   harap(n4.mikro.reclaim.vonis === "GAGAL" && ["WATCH", "REJECT"].includes(rd.aksi) && n4.skor.veto.some((v) => v.kode === "BREAKDOWN") && status(idJ) === "T4_ANTRE" && r!.siap === 0, `struktur JEBOL → ${rd.aksi} (≤ WATCH) dengan VETO BREAKDOWN; token TIDAK menjadi SIAP`);
   harap((db.prepare("SELECT COUNT(*) n FROM pipa_antre WHERE pipa_token_id = ?").get(idJ) as { n: number }).n === 0 && !terkirim.slice(sebelum).some((k) => k.topik === "siapEntry"), "tanpa READY ENTRY, tanpa antre PA");
   const kartuJ = terkirim.slice(sebelum).find((k) => k.topik === "deteksiRunner" && k.teks.includes(TJ));
-  harap(!!kartuJ && /🚫 VETO BREAKDOWN/.test(kartuJ.teks) && /★5: /.test(kartuJ.teks) && /Alasan aksi:/.test(kartuJ.teks) && rd.versi_aturan === VERSI_RD && VERSI_RD === "PIPA-RD-2", "kartu 🏃 memuat veto + hitungan ★5 + alasan; baris bertanda PIPA-RD-2");
+  harap(!!kartuJ && /🚫 VETO BREAKDOWN/.test(kartuJ.teks) && /★5: /.test(kartuJ.teks) && /Alasan aksi:/.test(kartuJ.teks) && rd.versi_aturan === VERSI_RD && VERSI_RD === "PIPA-RD-3", "kartu 🏃 memuat veto + hitungan ★5 + alasan; baris bertanda PIPA-RD-2");
   harap(/VETO BREAKDOWN/.test((db.prepare("SELECT alasan FROM pipa_token WHERE id = ?").get(idJ) as { alasan: string }).alasan), "alasan token mencatat veto");
   db.prepare("UPDATE pipa_token SET status = 'T4_HABIS' WHERE id = ?").run(idJ);
 
@@ -195,11 +195,11 @@ console.log("\n7. PIPA-RD-2 ujung-ke-ujung: veto BREAKDOWN, invalidasi T3, versi
   const nKartu = terkirim.filter((k) => k.topik === "deteksiRunner").length;
   await rdTick(W + 2 * MENIT, undefined, db, alatMati, kirim, async (_d, t, asOf) => (t.ca === TV ? bagus(KINI, t.ca) : buruk(asOf, t.ca)));
   const rv = db.prepare("SELECT arah, delta, versi_aturan FROM pipa_rd WHERE pipa_token_id = ? ORDER BY pada DESC LIMIT 1").get(idV) as { arah: string | null; delta: number | null; versi_aturan: string };
-  harap(rv.versi_aturan === "PIPA-RD-2" && rv.arah === null && rv.delta === null && nRd(idV) === 2, "baris RD-1 tetap TERBACA (masih di tabel) tetapi TIDAK masuk deret akselerasi RD-2 (arah ❔, bukan +37)");
+  harap(rv.versi_aturan === "PIPA-RD-3" && rv.arah === null && rv.delta === null && nRd(idV) === 2, "baris RD-1 tetap TERBACA (masih di tabel) tetapi TIDAK masuk deret akselerasi RD-2 (arah ❔, bukan +37)");
   harap(terkirim.filter((k) => k.topik === "deteksiRunner").length === nKartu + 1, "kartu pertama RD-2 tetap terbit walau RD-1 pernah mengirim kartu");
   // (d) antre/posisi PA dari RD-1 dibiarkan; antre baru bertanda RD-2
   const aV = db.prepare("SELECT versi_aturan, status FROM pipa_antre WHERE pipa_token_id = ?").get(idV) as { versi_aturan: string; status: string } | undefined;
-  harap(status(idV) === "SIAP" && aV?.versi_aturan === "PIPA-RD-2" && aV.status === "ANTRE", "READY ENTRY RD-2 (≥ 3 ★5 LOLOS, 0 GAGAL) → antre PA bertanda PIPA-RD-2");
+  harap(status(idV) === "SIAP" && aV?.versi_aturan === "PIPA-RD-3" && aV.status === "ANTRE", "READY ENTRY RD-2 (≥ 3 ★5 LOLOS, 0 GAGAL) → antre PA bertanda PIPA-RD-2");
   const lamaPa = db.prepare("SELECT status, versi_aturan FROM pipa_antre WHERE pipa_token_id = ?").get(id1) as { status: string; versi_aturan: string };
   harap(lamaPa.status === "TP" && lamaPa.versi_aturan !== "" && (db.prepare("SELECT COUNT(*) n FROM pipa_antre").get() as { n: number }).n === 2, "baris PA lama tidak disentuh evaluasi RD-2");
 }

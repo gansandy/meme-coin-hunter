@@ -91,6 +91,13 @@ export async function refreshPanasTick(): Promise<void> {
     if (atensiTerakhir.size > 5_000) atensiTerakhir.clear();
     if (nAtensi > 0) logger.debug(`Atensi bertahan: ${nAtensi} token disegarkan (≥ ${ATENSI_HANDLE_MIN} handle, tersebar ≥ 2 hari, ≤ 7 hari)`);
   }
+  // ARUS-2 (20 Sep 2026): token PIPA AKTIF (lolos T1 → T2/T3/T3D/PLAN/T4/SIAP ≤ 24 j) ikut dipotret per menit — cek mikro #1/#3/#4/#8 butuh deret
+  // harga + likuiditas as-of; tanpa ini token pipa yang alert KOL-nya > 24 jam / terpotong batas 320 hanya punya lilin 15 m & likuiditas sejak T4.
+  // Kolektor yang SAMA (batch DexScreener 30 alamat/panggilan) — ≤ 12 token → paling banyak +1 panggilan per chain per menit, biasanya +0.
+  try {
+    const ca = getConfig().pipa;
+    if (ca.aktif && ca.arus.snapshotPanas) for (const r of db.prepare("SELECT token_id id FROM pipa_token WHERE token_id IS NOT NULL AND (status IN ('PLAN', 'T4_ANTRE', 'T4_JALAN', 'T3D_ANTRE', 'T3D_JALAN', 'T3_ANTRE', 'T3_JALAN', 'T2_ANTRE', 'T2_JALAN') OR (status = 'SIAP' AND diperbarui_pada > ?)) ORDER BY diperbarui_pada DESC LIMIT ?").all(Date.now() - ca.arus.siapJam * 3600e3, ca.arus.maksToken) as Array<{ id: number }>) ids.add(r.id);
+  } catch { /* tabel pipa belum ada */ }
   // 12 Sep 2026 (user, $ALLINU): token ber-alert KOL 24 jam tetap dipotret per menit SESUDAH posisi tutup — fase distribusi/absorpsi
   // sesudah lari terjadi justru di situ (sebelumnya ALLINU kosong 16 jam). Urut alert terbaru.
   try {

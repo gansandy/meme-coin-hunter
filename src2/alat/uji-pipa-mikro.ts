@@ -272,7 +272,7 @@ console.log("\nPIPA-RD-2 — nilai 'gratis' dihapus, veto, syarat ★5, kartu");
   const kartu = kartuRunnerDetection({ symbol: "Wire", chain: "robinhood", ca: "0x15f3d1ba06aeeb26470bf4995305f58082a20859" }, hWire, akselerasiSkor([]), "rh_swap (on-chain penuh)");
   console.log(kartu.split("\n").map((x) => `     | ${x}`).join("\n"));
   harap(/\[36\] BUKAN_ABSORPSI/.test(kartu) && /volume 0,6×/.test(kartu) && /\[5\] BREAKDOWN/.test(kartu) && /★5: 1 LOLOS · 1 GAGAL · 2 ⚠️ · 1 ❔/.test(kartu), "kartu 🏃: tiap cek = ikon + [NILAI] + LABEL + bukti angka; baris hitungan ★5");
-  harap(/🚫 VETO BREAKDOWN/.test(kartu) && /Alasan aksi:/.test(kartu) && /structure\* 5 × bobot 25 → \+/.test(kartu) && /cakupan/.test(kartu) && /PIPA-RD-2/.test(kartu), "kartu 🏃: veto aktif + alasan aksi + komponen × bobot → kontribusi + cakupan + versi");
+  harap(/🚫 VETO BREAKDOWN/.test(kartu) && /Alasan aksi:/.test(kartu) && /structure\* 5 × bobot 25 → \+/.test(kartu) && /cakupan/.test(kartu) && /PIPA-RD-3/.test(kartu), "kartu 🏃: veto aktif + alasan aksi + komponen × bobot → kontribusi + cakupan + versi");
   harap(/❔ likuiditas as-of tidak terbaca/.test(kartu) && /❔ harga as-of tidak terbaca/.test(kartu) && /❔ sisi CHART tidak lengkap: likuiditas tidak terukur/.test(kartu) && !/\[❔\] UNKNOWN\n   [^❔]/.test(kartu), "tiap ❔ membawa PENYEBAB");
   harap(kartu.length < 4000, `kartu muat satu pesan Telegram (${kartu.length} karakter)`);
   const hB = nilaiRunnerDetection(dataBagus());
@@ -304,10 +304,10 @@ console.log("\nRunner Detection gabungan & registrasi versi");
   harap(sol.mikro.migrasiLikuiditas.nilai === null && sol.mikro.migrasiLikuiditas.label === "TAK_BERLAKU", "#7 di Solana = null berlabel TAK_BERLAKU");
   harap((Object.keys(h.mikro) as KodeMikro[]).every((k) => typeof h.mikro[k].mentah === "object" && h.mikro[k].asOf === KINI), "tiap cek membawa mentah + asOf");
   const rd1 = ATURAN_BEKU.find((a) => a.versi === "PIPA-RD-1");
-  harap(!!rd1 && rd1.aktif === false && rd1.nilai.rhRouteConcentration === 20 && VERSI_RD === "PIPA-RD-2" && aturanAktif("PIPA-RD")!.nilai.rhStructure === 25, "PIPA-RD-1 tetap TERDAFTAR (beku, nonaktif, nilai lama utuh); versi aktif = PIPA-RD-2");
-  for (const [n, v] of [["PIPA-RD", "PIPA-RD-2"], ["PIPA-GATE", "PIPA-GATE-2"], ["PIPA-KEBIJAKAN", "PIPA-KEBIJAKAN-1"]] as const) {
+  harap(!!rd1 && rd1.aktif === false && rd1.nilai.rhRouteConcentration === 20 && VERSI_RD === "PIPA-RD-3" && aturanAktif("PIPA-RD")!.nilai.rhStructure === 25, "PIPA-RD-1 tetap TERDAFTAR (beku, nonaktif, nilai lama utuh); versi aktif = PIPA-RD-3 (bobot sama dengan RD-2)");
+  for (const [n, v] of [["PIPA-RD", "PIPA-RD-3"], ["PIPA-GATE", "PIPA-GATE-2"], ["PIPA-KEBIJAKAN", "PIPA-KEBIJAKAN-1"]] as const) {
     const a = aturanAktif(n);
-    harap(!!a && a.versi === v && a.dibekukanPada > Date.UTC(2026, 8, 19) && a.dibekukanPada < Date.UTC(2026, 8, 20), `${v} terdaftar & dibekukan 19 Sep 2026 (waktu nyata)`);
+    harap(!!a && a.versi === v && a.dibekukanPada > Date.UTC(2026, 8, 19) && a.dibekukanPada < Date.UTC(2026, 8, 21), `${v} terdaftar & dibekukan 19–20 Sep 2026 (waktu nyata)`);
   }
   harap(new Set(ATURAN_BEKU.map((a) => a.versi)).size === ATURAN_BEKU.length, "tidak ada versi ganda di ATURAN_BEKU");
 }

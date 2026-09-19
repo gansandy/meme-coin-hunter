@@ -70,6 +70,8 @@ export interface PembeliMikro {
 export interface PoolToken {
   pair: string; dex: string | null; baseToken: string; quote: string | null;
   liqUsd: number | null; vol1jUsd: number | null; jual1j: number | null; dibuatPada: number | null;
+  /** ARUS-2: harga token (USD) & harga dalam quote pool (DexScreener priceUsd/priceNative) — rasio = kurs quote→USD (ETH/USD untuk WETH). */
+  hargaUsd?: number | null; hargaNatif?: number | null;
 }
 export interface PotretPool { ts: number; pool: PoolToken[] }
 

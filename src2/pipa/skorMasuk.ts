@@ -19,7 +19,9 @@
 import type { KodeMikro, VonisMikro } from "./mikro/tipe.js";
 import type { KodePelengkap } from "./mikro/pelengkap.js";
 
-export const VERSI_RD = "PIPA-RD-2";
+// PIPA-RD-3 (20 Sep 2026, ARUS-2): rumus, bobot, ambang, veto, syarat ★5 SAMA dengan RD-2. Yang berubah = dari data apa cek ARUS dihitung
+// (jendela efektif token ramai, agregat volume untuk #8, USD rh_swap ber-quote WETH + cakupan per blok) — lihat aturanVersi PIPA-RD-3.
+export const VERSI_RD = "PIPA-RD-3";
 export type KelasBobot = "solana" | "bsc" | "robinhood";
 export type SumberKomponen = KodeMikro | KodePelengkap;
 export type AksiEntry = "REJECT" | "WATCH" | "SMALL_PROBE" | "VALID_ENTRY" | "HIGH_CONVICTION" | "UNKNOWN";

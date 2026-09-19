@@ -28,7 +28,10 @@ import { cekReakumulasi } from "./mikro/reakumulasi.js";
 import { cekMemoriWallet } from "./mikro/memoriWallet.js";
 import { cekRotasiWallet } from "./mikro/rotasiWallet.js";
 import { cekMigrasiLikuiditas } from "./mikro/migrasiLikuiditas.js";
-import { cekVolumeTanpaHarga } from "./mikro/volumeTanpaHarga.js";
+import { cekVolumeAgregat, cekVolumeTanpaHarga } from "./mikro/volumeTanpaHarga.js";
+import type { BinArus } from "../keputusan/arusBin.js";
+import type { JendelaEfektif } from "./arusPenuh.js";
+import { EFEKTIF } from "./arusPenuh.js";
 import { likuiditasDasar, memoriPasar, nilaiKonsentrasiRute, trenHolder, type HasilPelengkap, type KodePelengkap } from "./mikro/pelengkap.js";
 import { alatKumpulBaku, kumpulMikro, pangkasPipaPool, type AlatKumpul, type DataMikro } from "./mikro/kumpul.js";
 import { pangkasTrade } from "./arusPenuh.js";
@@ -51,17 +54,22 @@ export interface HasilRd { mikro: Record<KodeMikro, HasilMikro>; pelengkap: Reco
 export function nilaiRunnerDetection(d: DataMikro, bobot?: Record<string, Record<string, number>> | null, konteks: KonteksGerbang = {}): HasilRd {
   const asOf = d.asOf; const evm = d.chain !== "solana";
   const periode = periodeDariBin(d.bin15, d.seri, asOf);
+  // PIPA-RD-3 (ARUS-2): cek arus dihitung dari bin BAKU dulu; HANYA bila bin baku tidak terliput (token ramai: 300 trade Gecko < jendela)
+  // dipakai JENDELA EFEKTIF (transaksi lengkap, ≥ 5 mnt & ≥ 100 trade) berlabel di bukti; kurang dari itu → WARMING_UP + perkiraan siap.
+  const ef = pakaiEfektif(d);
+  const volBaku = ef(cekVolumeTanpaHarga({ asOf, bin: d.bin15, seri: d.seri, tier: d.tier }), 120, (bin) => cekVolumeTanpaHarga({ asOf, bin, seri: d.seri, tier: d.tier }));
+  const volAgregat = volBaku.nilai === null && KODE_KURANG.has(volBaku.status ?? "") && d.agregat ? cekVolumeAgregat({ asOf, agregat: d.agregat, seri: d.seri }) : null;
   const mikro: Record<KodeMikro, HasilMikro> = {
-    absorpsi: cekAbsorpsi({ asOf, bin: d.bin5, seri: d.seri, pembeli: d.pembeli }),
+    absorpsi: ef(cekAbsorpsi({ asOf, bin: d.bin5, seri: d.seri, pembeli: d.pembeli }), 35, (bin) => cekAbsorpsi({ asOf, bin, seri: d.seri, pembeli: d.pembeli })),
     reclaim: cekReclaim({ asOf, lilin: d.lilin, bin: d.bin15 }),
-    efisiensiTurun: cekEfisiensiTurun({ asOf, periode }),
-    reakumulasi: cekReakumulasi({ asOf, lilin: d.lilin, seri: d.seri, periode, bin: d.bin15, tier: d.tier }),
+    efisiensiTurun: ef(cekEfisiensiTurun({ asOf, periode }), 120, (bin) => cekEfisiensiTurun({ asOf, periode: periodeDariBin(bin, d.seri, asOf) })),
+    reakumulasi: ef(cekReakumulasi({ asOf, lilin: d.lilin, seri: d.seri, periode, bin: d.bin15, tier: d.tier }), 120, (bin) => cekReakumulasi({ asOf, lilin: d.lilin, seri: d.seri, periode: periodeDariBin(bin, d.seri, asOf), bin, tier: d.tier }), EFEKTIF.minMenitReakumulasi),
     memoriWallet: cekMemoriWallet({ asOf, pembeli: d.pembeli }),
-    rotasiWallet: cekRotasiWallet({ asOf, bin: d.bin15, seri: d.seri, pemegangLama: d.pemegangLama, tier: d.tier }),
+    rotasiWallet: ef(cekRotasiWallet({ asOf, bin: d.bin15, seri: d.seri, pemegangLama: d.pemegangLama, tier: d.tier }), 120, (bin) => cekRotasiWallet({ asOf, bin, seri: d.seri, pemegangLama: d.pemegangLama, tier: d.tier })),
     migrasiLikuiditas: d.chain === "solana"
       ? berkode("NOT_APPLICABLE", takTerukur("migrasiLikuiditas", asOf, "tidak berlaku di Solana (pemilik: Robinhood & BSC, juga Arc)", {}, "TAK_BERLAKU"))
       : cekMigrasiLikuiditas({ asOf, ca: d.ca, evm, lalu: d.potretLalu, kini: d.potretKini }),
-    volumeTanpaHarga: cekVolumeTanpaHarga({ asOf, bin: d.bin15, seri: d.seri, tier: d.tier }),
+    volumeTanpaHarga: volAgregat && volAgregat.nilai !== null ? volAgregat : volBaku,
   };
   const pelengkap: Record<KodePelengkap, HasilPelengkap> = {
     likuiditasDasar: likuiditasDasar(d.seri, asOf), trenHolder: trenHolder(d.seri, asOf), memoriPasar: memoriPasar(d.lilin, asOf),
@@ -71,12 +79,37 @@ export function nilaiRunnerDetection(d: DataMikro, bobot?: Record<string, Record
   for (const k of Object.keys(mikro) as KodeMikro[]) nilai[k] = mikro[k].nilai;
   for (const k of Object.keys(pelengkap) as KodePelengkap[]) nilai[k] = pelengkap[k].nilai;
   const mcKini = konteks.mcKini ?? mcAsOf(d);
-  const skor = gerbangBintang5(tandaiArusParsial(hitungSkorEntry(d.chain, nilai, bobot), !!d.arusParsial), mikro, { ...konteks, mcKini });
+  const dariAgregat = new Set((Object.keys(mikro) as KodeMikro[]).filter((k) => mikro[k].mentah["sumber"] === "agregat"));
+  const skor = gerbangBintang5(tandaiArusAgregat(tandaiArusParsial(hitungSkorEntry(d.chain, nilai, bobot), !!d.arusParsial), dariAgregat), mikro, { ...konteks, mcKini });
   const lads = hitungLads({
     demand: mikro.absorpsi.nilai, liquidity: mikro.migrasiLikuiditas.nilai ?? pelengkap.likuiditasDasar.nilai, smartWalletQuality: mikro.memoriWallet.nilai,
     walletRotation: mikro.rotasiWallet.nilai, runnerMemory: pelengkap.memoriPasar.nilai, volumeEfficiency: mikro.volumeTanpaHarga.nilai,
   }, penaltiResponsHarga(mikro.efisiensiTurun.mentah));
   return { mikro, pelengkap, skor, lads };
+}
+
+/** Status cek yang berarti "data arus kurang" (BUKAN "pola tidak ada") — hanya ini yang boleh dicoba ulang dengan jendela efektif/agregat. */
+export const KODE_KURANG: ReadonlySet<string> = new Set(["FETCH_FAILED", "PARTIAL_COVERAGE", "WARMING_UP"]);
+type HitungUlang = (bin: BinArus[]) => HasilMikro;
+/**
+ * Pembungkus jendela efektif. `baku` TERUKUR → dikembalikan apa adanya (jendela efektif tidak pernah "memilih jawaban"). `baku` ❔ karena
+ * data kurang DAN sumber arus = Gecko yang jendela bakunya belum penuh → hitung ulang pada bin efektif; hasil terukur diberi label
+ * jendela di bukti + `mentah.jendelaEfektif`, cakupan ≤ porsi jendela baku yang benar-benar terliput. Tidak ada jendela efektif →
+ * status WARMING_UP + perkiraan siap (nilai TETAP null — UNKNOWN ≠ lolos).
+ */
+export function pakaiEfektif(d: DataMikro): (baku: HasilMikro, jendelaBakuMenit: number, hitung: HitungUlang, minMenit?: number) => HasilMikro {
+  const st = d.efektif ?? null; const je: JendelaEfektif | null = st?.efektif ?? null;
+  const bakuKurang = !!st && !d.arusParsial && !(d.cakupanArus?.penuh && d.cakupanArus5?.penuh);
+  return (baku, jendelaBakuMenit, hitung, minMenit = 0) => {
+    if (baku.nilai !== null || !bakuKurang || !KODE_KURANG.has(baku.status ?? "")) return baku;
+    if (je && je.menit >= minMenit) {
+      const h = hitung(je.bin);
+      if (h.nilai !== null) return { ...h, cakupan: Math.min(h.cakupan, Math.round(Math.min(1, je.menit / jendelaBakuMenit) * 100) / 100), bukti: `[${je.label}] ${h.bukti}`.slice(0, 260), mentah: { ...h.mentah, jendelaEfektif: { menit: je.menit, nTrade: je.nTrade, binDetik: je.panjangBinMs / 1000, dari: je.dari, sampai: je.sampai, jendelaBakuMenit } } };
+      return { ...baku, mentah: { ...baku.mentah, jendelaEfektifDicoba: { menit: je.menit, nTrade: je.nTrade, alasan: h.bukti } } };
+    }
+    if (!je && st) return { ...baku, status: "WARMING_UP", bukti: `${baku.bukti} · WARMING_UP: ${st.alasan ?? "jendela arus belum cukup"}${st.siapDalamMenit ? `, perkiraan siap ≈ ${st.siapDalamMenit} mnt` : ""}`.slice(0, 260), mentah: { ...baku.mentah, warmingUp: { alasan: st.alasan, siapDalamMenit: st.siapDalamMenit } } };
+    return baku;
+  };
 }
 
 /** MC as-of = penutupan lilin 15 m TERTUTUP terakhir (≤ asOf). */
@@ -94,6 +127,16 @@ export function tandaiArusParsial(s: HasilSkorEntry, parsial: boolean): HasilSko
   const nama = KOMPONEN_ARUS[s.kelas]!;
   const wajibHilang = s.wajibHilang.includes(nama) ? s.wajibHilang : [...s.wajibHilang, nama];
   return { ...s, aksi: "UNKNOWN", vonis: "UNKNOWN", wajibHilang, alasan: `komponen WAJIB ${nama} hanya dari arus PARSIAL (tape wallet terpantau) — tidak memenuhi syarat; skor ${s.skor ?? "❔"} TIDAK boleh menjadi aksi` };
+}
+
+/** Komponen ARUS wajib yang nilainya HANYA berasal dari cek bersumber AGREGAT (tanpa transaksi/wallet) = tidak memenuhi syarat wajib. */
+export function tandaiArusAgregat(s: HasilSkorEntry, dariAgregat: ReadonlySet<string>): HasilSkorEntry {
+  if (!dariAgregat.size) return s;
+  const nama = KOMPONEN_ARUS[s.kelas]!; const k = s.komponen.find((x) => x.nama === nama);
+  const terukur = k?.sumber.filter((x) => x.nilai !== null) ?? [];
+  if (!k || !terukur.length || !terukur.every((x) => dariAgregat.has(x.kode))) return s;
+  const wajibHilang = s.wajibHilang.includes(nama) ? s.wajibHilang : [...s.wajibHilang, nama];
+  return { ...s, aksi: "UNKNOWN", vonis: "UNKNOWN", wajibHilang, alasan: `komponen WAJIB ${nama} hanya terisi dari AGREGAT volume (tanpa transaksi/wallet) — tidak memenuhi syarat; skor ${s.skor ?? "❔"} TIDAK boleh menjadi aksi` };
 }
 
 /**

@@ -20,7 +20,8 @@ import type Database from "better-sqlite3";
 import { arusToken, batasBinUtc, kelompokkanKeBin, type BinArus, type SwapBaris } from "../../keputusan/arusBin.js";
 import type { LilinMc } from "../../belajar/penulisRencana.js";
 import { kunciCa } from "../identitas.js";
-import { arusPenuh, poolUtama, type AmbilTrade, type CakupanArus } from "../arusPenuh.js";
+import { arusPenuh, poolUtama, type AmbilTrade, type CakupanArus, type StatusEfektif } from "../arusPenuh.js";
+import type { AgregatVolume } from "./volumeTanpaHarga.js";
 import { kunciW, PANJANG_LILIN_MS, type PembeliMikro, type PoolToken, type PotretPool, type TierWallet, type TitikSeri } from "./tipe.js";
 
 const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { return jatuh; } };
@@ -51,6 +52,10 @@ export interface DataMikro {
   sumberArus: string | null; arusBerwallet: boolean;
   /** true = arus hanya tape wallet terpantau → TIDAK memenuhi syarat komponen wajib (PIPA-RS-1). */
   arusParsial?: boolean; cakupanArus?: CakupanArus | null; barisArus?: SwapBaris[]; pool?: string | null;
+  /** ARUS-2: cakupan bin 5 m (untuk #1) + jendela efektif token ramai (arusPenuh.jendelaEfektif). Hanya ada bila sumber arus = Gecko. */
+  cakupanArus5?: CakupanArus | null; efektif?: StatusEfektif | null;
+  /** ARUS-2: agregat volume 1 jam DexScreener (token_snapshots.vol1h_usd) — TANPA wallet, TANPA pemisahan beli/jual USD. Hanya untuk #8. */
+  agregat?: AgregatVolume | null;
   pembeli: PembeliMikro[] | null; pemegangLama: string[] | null; tier: Map<string, TierWallet> | null;
   potretLalu: PotretPool | null; potretKini: PotretPool | null;
   nPanggilan: number; catatan: string[];
@@ -63,12 +68,13 @@ function cacheSimpan(kunci: string, nilai: unknown, now: number): void { if (cac
 export const _kosongkanCacheKumpul = (): void => cache.clear();
 
 // ─────────── #7: semua pair DexScreener (pemanggil BARU) ───────────
-interface DsPairPenuh { chainId?: string; pairAddress?: string; dexId?: string; baseToken?: { address?: string }; quoteToken?: { symbol?: string }; liquidity?: { usd?: number }; volume?: { h1?: number }; txns?: { h1?: { sells?: number } }; pairCreatedAt?: number }
+interface DsPairPenuh { priceUsd?: string | number; priceNative?: string | number; chainId?: string; pairAddress?: string; dexId?: string; baseToken?: { address?: string }; quoteToken?: { symbol?: string }; liquidity?: { usd?: number }; volume?: { h1?: number }; txns?: { h1?: { sells?: number } }; pairCreatedAt?: number }
 export function pairKePool(data: ReadonlyArray<DsPairPenuh>): PoolToken[] {
   return data.filter((p) => p.pairAddress && p.baseToken?.address).map((p) => ({
     pair: p.pairAddress!, dex: p.dexId ?? null, baseToken: p.baseToken!.address!, quote: p.quoteToken?.symbol ?? null,
     liqUsd: typeof p.liquidity?.usd === "number" ? p.liquidity.usd : null, vol1jUsd: typeof p.volume?.h1 === "number" ? p.volume.h1 : null,
     jual1j: typeof p.txns?.h1?.sells === "number" ? p.txns.h1.sells : null, dibuatPada: typeof p.pairCreatedAt === "number" ? p.pairCreatedAt : null,
+    hargaUsd: Number(p.priceUsd) > 0 ? Number(p.priceUsd) : null, hargaNatif: Number(p.priceNative) > 0 ? Number(p.priceNative) : null,
   }));
 }
 export const CHAIN_MIGRASI = new Set(["robinhood", "bsc", "base"]);
@@ -212,7 +218,7 @@ export async function kumpulMikro(db: Database.Database, t: { chain: string; ca:
 
   // 3) arus → bin 5 m × 12 & 15 m × 8
   let bin5: BinArus[] = []; let bin15: BinArus[] = []; let sumberArus: string | null = null; let baris: SwapBaris[] = [];
-  let arusParsial = false; let cakupanArus: CakupanArus | null = null;
+  let arusParsial = false; let cakupanArus: CakupanArus | null = null; let cakupanArus5: CakupanArus | null = null; let efektif: StatusEfektif | null = null;
   const terukurN = (b: BinArus[]): number => b.filter((x) => x.beliUsd !== null && x.jualUsd !== null).length;
   const a5 = aman(() => arusToken(db, t.chain, t.ca, asOf, "m5"), null); const a15 = aman(() => arusToken(db, t.chain, t.ca, asOf, "m15"), null);
   // (a) on-chain penuh milik kita
@@ -221,7 +227,7 @@ export async function kumpulMikro(db: Database.Database, t: { chain: string; ca:
   const pool = o.pool ?? poolUtama(db, t.tokenId);
   if (!sumberArus && alat.tradePool && !berhenti()) {
     const g = await arusPenuh(db, { chain: t.chain, ca: t.ca, pool }, asOf, { ambil: alat.tradePool, bolehPanggil: () => ang.pakai(1), signal: o.signal }).catch(() => null);
-    if (g) { catatan.push(...g.catatan); cakupanArus = g.cakupan15; if (terukurN(g.bin15) > 0) { bin5 = g.bin5; bin15 = g.bin15; baris = g.baris; sumberArus = g.sumber; } }
+    if (g) { catatan.push(...g.catatan); cakupanArus = g.cakupan15; cakupanArus5 = g.cakupan5; efektif = g.efektif; if (terukurN(g.bin15) > 0 || g.efektif.efektif) { bin5 = g.bin5; bin15 = g.bin15; baris = g.baris; sumberArus = g.sumber; } }
     else if (!pool) catatan.push("arus Gecko: pool utama token tidak diketahui (tokens.pair_address kosong)");
   }
   // (c) tape parsial — dipakai untuk TAMPIL & atribusi wallet, tetapi TIDAK memenuhi syarat wajib
@@ -234,7 +240,7 @@ export async function kumpulMikro(db: Database.Database, t: { chain: string; ca:
   }
   if (arusParsial) catatan.push("arus PARSIAL (tape wallet terpantau) — komponen arus wajib dianggap TIDAK terukur");
   if (!sumberArus) catatan.push(`arus: chain ${t.chain} tidak punya umpan arus untuk token ini`);
-  const arusBerwallet = bin15.some((b) => b.pembeli.length + b.penjual.length > 0);
+  let arusBerwallet = bin15.some((b) => b.pembeli.length + b.penjual.length > 0);
   if (sumberArus && !arusBerwallet) catatan.push("arus tanpa atribusi wallet → cek #5/#6 dan syarat wallet #1/#4/#8 tak terukur dari arus");
 
   // 4) pembeli + profil as-of
@@ -296,6 +302,14 @@ export async function kumpulMikro(db: Database.Database, t: { chain: string; ca:
       if (r) potretLalu = aman(() => ({ ts: r.pada, pool: JSON.parse(r.pool_json) as PoolToken[] }), null);
     }
   }
+  // 5b) ARUS-2 — Robinhood: rh_swap (kolektor on-chain sendiri) = sumber UTAMA; USD swap ber-quote WETH dikonversi dengan ETH/USD as-of
+  //     dari potret pool di atas (tanpa panggilan tambahan); cakupan per RENTANG BLOK tick sukses (kursor tertinggal/melompat = celah).
+  if (t.chain === "robinhood") {
+    const rh = await import("../arusRh.js");
+    const r = aman(() => rh.arusRhOnchain(db, t.ca, asOf, rh.ethUsdAsOf(db, t.chain, kunciCa(t.chain, t.ca), potretKini, asOf)), null);
+    if (r && r.baris.length) { bin5 = r.bin5; bin15 = r.bin15; sumberArus = r.sumber; arusParsial = false; arusBerwallet = bin15.some((b) => b.pembeli.length + b.penjual.length > 0); catatan.push(...r.catatan); }
+    else if (r) catatan.push(...r.catatan);
+  }
   // 6) LIKUIDITAS: token_snapshots jarang → reserve pool utama (potret DexScreener; Solana memanggil sendiri, 1 panggilan)
   const liqRapat = seri.filter((x) => x.ts >= asOf - 3600e3 && x.liq !== null && x.liq > 0).length >= 3;
   if (!liqRapat && adaTabel(db, "pipa_pool")) {
@@ -325,7 +339,17 @@ export async function kumpulMikro(db: Database.Database, t: { chain: string; ca:
       catatan.push(`harga: ${ss.nHarga} titik per menit dari rh_swap (dijangkarkan ke skala lilin)${ss.nLiq ? `; likuiditas: ${ss.nLiq} titik PERKIRAAN dari rh_swap (L × √harga)` : "; likuiditas rh_swap tanpa jangkar USD → tidak dipakai"}`);
     } else catatan.push("rh_swap: tidak ada swap ber-jumlah untuk token ini dalam 3 jam (cadangan harga/likuiditas kosong)");
   }
-  return { arusParsial, cakupanArus, barisArus: baris, pool, asOf, chain: t.chain, ca: t.ca, lilin, seri, bin5, bin15, sumberArus, arusBerwallet, pembeli, pemegangLama, tier, potretLalu, potretKini, nPanggilan: ang.terpakai, catatan };
+  // 8) ARUS-2 — agregat volume 1 jam (pelengkap TINGKAT-AGREGAT untuk #8 saja): dua total 1 jam yang TIDAK tumpang tindih, dibaca as-of.
+  const agregat = t.tokenId === null ? null : agregatVolume(db, t.tokenId, asOf);
+  return { cakupanArus5, efektif, agregat, arusParsial, cakupanArus, barisArus: baris, pool, asOf, chain: t.chain, ca: t.ca, lilin, seri, bin5, bin15, sumberArus, arusBerwallet, pembeli, pemegangLama, tier, potretLalu, potretKini, nPanggilan: ang.terpakai, catatan };
+}
+
+/** Dua total volume 1 jam DexScreener yang tidak tumpang tindih: as-of `asOf` dan as-of `asOf − 60 mnt` (titik ≤ 10 mnt lebih tua). */
+export function agregatVolume(db: Database.Database, tokenId: number, asOf: number): AgregatVolume | null {
+  const ambil = (pada: number): { ts: number; v: number | null; b: number | null; s: number | null } | undefined => aman(() => db.prepare("SELECT ts, vol1h_usd v, buys1h b, sells1h s FROM token_snapshots WHERE token_id = ? AND ts <= ? AND ts >= ? AND vol1h_usd IS NOT NULL ORDER BY ts DESC LIMIT 1").get(tokenId, pada, pada - 10 * 60_000) as { ts: number; v: number | null; b: number | null; s: number | null } | undefined, undefined);
+  const akhir = ambil(asOf); const awal = ambil(asOf - 3600e3);
+  if (!akhir || !awal || akhir.v === null || awal.v === null) return null;
+  return { tsAwal: awal.ts, tsAkhir: akhir.ts, volAwalUsd: awal.v, volAkhirUsd: akhir.v, nBeliAkhir: akhir.b, nJualAkhir: akhir.s, sumber: "agregat DexScreener h1 (token_snapshots.vol1h_usd) — volume TOTAL, tanpa wallet" };
 }
 
 /** Rawat `pipa_pool` (dipanggil sekali per tick). */

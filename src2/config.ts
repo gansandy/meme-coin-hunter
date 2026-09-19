@@ -1888,6 +1888,18 @@ export const ConfigSchema = z.object({
         robinhood: { liquidityMigration: 15, routeConcentration: 10, walletCohorts: 15, volumeTvlEfficiency: 20, newWalletBehavior: 15, structure: 25 },
       },
     }),
+    // ARUS-2 (20 Sep 2026): akumulator trade pool Gecko sejak token LOLOS T1 (pipa/arusAkumulasi.ts). Hanya KETERSEDIAAN data.
+    // Anggaran: ≤ maksToken aktif, ≤ maksPanggilanPerTick per tick 60 dtk, dan tetap di bawah rem modul 8 req/mnt (dipakai bersama T4/RS).
+    arus: z.object({
+      aktif: z.boolean().default(true),
+      chains: z.array(z.string()).default(["solana", "bsc", "base"]),   // robinhood/arc punya arus on-chain sendiri (rh_swap/arc_swap)
+      maksToken: z.number().int().min(1).max(12).default(12),
+      maksPanggilanPerTick: z.number().int().min(1).max(6).default(4),
+      segarMenit: z.number().min(1).max(10).default(4),                 // pool sepi / batas atas jeda
+      segarMinDetik: z.number().min(30).max(300).default(60),           // pool ramai: jeda = ½ rentang 300 trade, tidak lebih rapat dari ini
+      siapJam: z.number().min(1).max(72).default(24),                   // token SIAP masih diakumulasi selama ini
+      snapshotPanas: z.boolean().default(true),                         // token pipa aktif ikut snapshot per menit `refresh-panas` (deret harga+likuiditas)
+    }).default({ aktif: true, chains: ["solana", "bsc", "base"], maksToken: 12, maksPanggilanPerTick: 4, segarMenit: 4, segarMinDetik: 60, siapJam: 24, snapshotPanas: true }),
     // RUNNER STATE (pasca-entry, PIPA-RS-1, 19 Sep 2026): PA paper = aturan diterapkan; BP live & manual = KARTU SARAN saja.
     rs: z.object({
       aktif: z.boolean().default(true),
@@ -1933,6 +1945,7 @@ export const ConfigSchema = z.object({
         robinhood: { liquidityMigration: 15, routeConcentration: 10, walletCohorts: 15, volumeTvlEfficiency: 20, newWalletBehavior: 15, structure: 25 },
       },
     },
+    arus: { aktif: true, chains: ["solana", "bsc", "base"], maksToken: 12, maksPanggilanPerTick: 4, segarMenit: 4, segarMinDetik: 60, siapJam: 24, snapshotPanas: true },
     rs: { aktif: true, terapkanPa: true, maksPosisi: 6, intervalEvalMenit: 5, maksPanggilanPerPosisi: 8, kartuDeltaSkor: 8, tslBufferPct: 2.5, tahanMaksJam: 72 },
     pa: { aktif: true, modalUsd: 20, antreKedaluwarsaJam: 24, tahanMaksJam: 72, biayaPct: 2 },
     alpha: {

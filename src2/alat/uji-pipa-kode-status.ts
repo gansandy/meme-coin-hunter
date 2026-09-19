@@ -64,7 +64,7 @@ console.log("\n3. NO_PATTERN: bukan LOLOS, bukan GAGAL; 'tanpa tekanan jual' buk
   harap(["VALID_ENTRY", "HIGH_CONVICTION"].every((x) => gA.aksi !== x) && SYARAT_B5.validUnknownMaks === 1, "2 ❔ (walau NO_PATTERN) tetap GAGAL syarat ≤ 1 ❔ — RD-2 tidak dilonggarkan");
   const nakal: CekRingkas = { ...cekA, efisiensiTurun: { vonis: "LOLOS", label: "X", status: "NO_PATTERN" } };
   harap(ringkasBintang5(nakal).lolos.length === 3 && ringkasBintang5(nakal).unknown.includes("efisiensiTurun"), "pengaman: NO_PATTERN yang keliru bervonis LOLOS dihitung ❔, bukan LOLOS");
-  harap(/pola tak terbentuk: 2/.test(rA.teks) && VERSI_RD === "PIPA-RD-2", "teks ★5 menyebut jumlah pola tak terbentuk; versi RD tidak berubah (aturan sama)");
+  harap(/pola tak terbentuk: 2/.test(rA.teks) && VERSI_RD === "PIPA-RD-3", "teks ★5 menyebut jumlah pola tak terbentuk; versi RD tidak berubah (aturan sama)");
 }
 
 console.log("\n4. Kartu + pipa_nilai");

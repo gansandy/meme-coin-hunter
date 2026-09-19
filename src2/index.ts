@@ -247,6 +247,8 @@ async function main(): Promise<void> {
     // RUNNER DETECTION (T4) + paper PA (PIPA-RD-2; RD-1 beku): ≤ 8 token, evaluasi ulang tiap 5 menit; tanpa jalur live.
     // INTAKE-1 MEMEBADI: antrean resolusi CA yang gagal (retry terbatas 1/5/15/45 mnt, tahan restart). Hanya menulis badi_call — tanpa posisi/kartu/BP.
     registerJob("badi-resolusi", () => 60_000, jobAman("./belajar/sumberBadi.js", "badiResolusiTick", () => getConfig().badi.aktif));
+    // ARUS-2 (20 Sep 2026): akumulasi trade pool Gecko sejak LOLOS T1 (≤ 12 token, ≤ 4 panggilan/tick, di bawah rem 8 req/mnt) — hanya ketersediaan data.
+    registerJob("pipa-arus", () => 60_000, jobAman("./pipa/arusAkumulasi.js", "pipaArusTick", () => getConfig().pipa.aktif && getConfig().pipa.arus.aktif));
     registerJob("pipa-rd", () => 60_000, jobAman("./pipa/runnerDetection.js", "pipaRdTick", () => getConfig().pipa.aktif && getConfig().pipa.rd.aktif));
     // RUNNER STATE pasca-entry (PIPA-RS-1): PA paper diterapkan; BP live & entry manual = kartu saran saja (tanpa order).
     registerJob("pipa-rs", () => 60_000, jobAman("./pipa/runnerState.js", "pipaRsTick", () => getConfig().pipa.aktif && getConfig().pipa.rs.aktif));

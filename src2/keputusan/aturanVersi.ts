@@ -884,7 +884,7 @@ export const ATURAN_BEKU: AturanBeku[] = [
     },
   },
   {
-    nama: "PIPA-RD", versi: "PIPA-RD-2", dibekukanPada: BEKU(2026, 9, 19, 14, 0), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 21:00 WIB
+    nama: "PIPA-RD", versi: "PIPA-RD-2", dibekukanPada: BEKU(2026, 9, 19, 14, 0), aktif: false,   // diganti PIPA-RD-3 (20 Sep); baris lama tetap terbaca   // waktu nyata penulisan (UTC) = 19 Sep 21:00 WIB
     rationale:
       "KOREKSI PIPA-RD-1 atas keluhan pemilik (kasus $Wire robinhood 19 Sep 18:03 WIB: skor 76 VALID_ENTRY + antre paper padahal reclaim = " +
       "BREAKDOWN nilai 5, absorpsi = BUKAN_ABSORPSI 36, memoriWallet 100 dari '1 dari 432 pembeli terbukti', konsentrasiRute 90 hanya karena " +
@@ -922,6 +922,47 @@ export const ATURAN_BEKU: AturanBeku[] = [
       ladsDemand: 0.25, ladsLiquidity: 0.2, ladsSmartWallet: 0.2, ladsRotation: 0.15, ladsRunnerMemory: 0.1, ladsVolumeEfficiency: 0.1, ladsPenalti: 0.2,
       intervalMenit: 5, jendelaJam: 6, maksToken: 8, maksPanggilanPerToken: 15, maksKartuPerJam: 6, kartuUlangDeltaSkor: 8,
       paModalUsd: 20, paAntreJam: 24, paTahanJam: 72, paBiayaPct: 2, paLive: false,
+    },
+  },
+  {
+    nama: "PIPA-RD", versi: "PIPA-RD-3", dibekukanPada: BEKU(2026, 9, 19, 17, 55), aktif: true,   // waktu nyata penulisan (UTC) = 20 Sep 00:55 WIB
+    rationale:
+      "PIPA-RD-2 + ARUS-2 atas perintah pemilik 20 Sep ('kenapa banyak yang tidak terukur? harus terukur itu'; produksi: 42 % evaluasi " +
+      "UNKNOWN, dominan komponen arus WAJIB - Solana buySellFlow, Robinhood volumeTvlEfficiency). RUMUS cek, bobot, ambang aksi, veto, syarat " +
+      "bintang-5, cakupan >= 60 % TIDAK BERUBAH dan TIDAK dilonggarkan. Yang berubah = DARI DATA APA cek arus dihitung: (1) JENDELA EFEKTIF - " +
+      "bila bin baku (5 m x 7 / 15 m x 8 sejajar UTC) tidak terliput karena 300 trade GeckoTerminal hanya menutup beberapa menit, cek #1/#3/#6/#8 " +
+      "(dan #4 bila jendela >= 30 mnt) dihitung ulang pada rentang yang BENAR-BENAR terliput bersambung sampai panggilan terakhir (<= 6 mnt " +
+      "lalu, <= 2 jam), dibagi <= 8 bin sama panjang >= 60 dtk dari transaksi lengkap, HANYA bila >= 5 menit DAN >= 100 trade; bukti diberi " +
+      "label jendela, cakupan cek <= porsi jendela baku yang terliput; hasil baku yang TERUKUR tidak pernah diganti; di bawah ambang -> " +
+      "WARMING_UP + perkiraan siap (nilai tetap null). (2) AGREGAT - #8 volumeTanpaHarga boleh memakai dua total volume 1 jam DexScreener " +
+      "yang tidak tumpang tindih (volume TOTAL, tanpa wallet): hanya VOLUME_DATAR / EKSPANSI_SEHAT yang bisa diputuskan, cabang SERAP vs " +
+      "DISTRIBUSI tetap UNKNOWN, cakupan 0,5, dan komponen arus WAJIB yang hanya terisi dari agregat tetap dianggap tidak terukur. #3 " +
+      "efisiensiTurun TIDAK diisi agregat (agregat tidak punya net flow USD); #5/#6/#1 sisi wallet tidak pernah dari agregat. (3) ROBINHOOD - " +
+      "rh_swap (kolektor on-chain sendiri) = sumber utama; USD swap ber-quote WETH (dulu NULL -> semua bin arus null) = jumlah WETH on-chain x " +
+      "ETH/USD as-of (DexScreener priceUsd/priceNative potret #7); cakupan bin dari RENTANG BLOK tick sukses rh_swap_tick (kursor " +
+      "tertinggal/melompat = celah; bin separuh-terliput dibuang) - lebih KETAT daripada RD-2 yang menganggap bin ber-trade selalu terliput. " +
+      "KETERSEDIAAN data (bukan rumus): akumulator arus sejak LOLOS T1 (pipa/arusAkumulasi.ts, jadwal adaptif 1/2 rentang 300 trade, <= 12 " +
+      "token, <= 4 panggilan/tick, rem 8 req/mnt), arsip rentang terliput saat PUTUS (pipa_trade_segmen: celah = celah), snapshot per menit " +
+      "token pipa aktif lewat refresh-panas. Skor RD-3 tidak dibandingkan dengan RD-2 (deret akselerasi & kartu-terakhir per versi).",
+    universe: "token pipa berstatus PLAN/T4_ANTRE (lolos T0-T3); solana, bsc, robinhood (arc memakai tabel robinhood); paper saja",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "ALLINU", "DOG", "XP", "WIRE (robinhood 0x15f3...0859, 19 Sep 18:03 WIB)", "laporan produksi 20 Sep: 11/17 UNKNOWN Solana = buySellFlow; RH cakupan 65 % wajibHilang volumeTvlEfficiency"],
+    nilai: {
+      solLiquidity: 15, solBuySellFlow: 20, solWalletQuality: 20, solHolderDistribution: 15, solVolumeAcceleration: 10, solStructure: 10, solMarketMemory: 10,
+      bscLiquidityRegime: 25, bscHolderRotation: 20, bscBuySellFlow: 15, bscVolumeExpansion: 15, bscWalletQuality: 10, bscStructure: 10, bscMemory: 5,
+      rhLiquidityMigration: 15, rhRouteConcentration: 10, rhWalletCohorts: 15, rhVolumeTvlEfficiency: 20, rhNewWalletBehavior: 15, rhStructure: 25,
+      solWajib: "buySellFlow,liquidity,structure", bscWajib: "buySellFlow,liquidityRegime,structure", rhWajib: "volumeTvlEfficiency,liquidityMigration,structure",
+      batasWatch: 55, batasProbe: 65, batasValid: 75, batasHigh: 85, cakupanMinPct: 60,
+      b5ValidLolosMin: 3, b5ValidUnknownMaks: 1, b5ProbeLolosMin: 2, b5GagalMaks: 0,
+      vetoBreakdownMaks: "WATCH", vetoDistribusi: "REJECT", vetoInvalidasiT3: "REJECT",
+      memMinTerbukti: 3, memPangsaMin: 0.05, memPangsaPenuh: 0.25, memUsdMin: 50, memUsdMaks: 5000, memTipisMaks: 35, memCakupanNegatif: 0.5,
+      ruteSatuPool: 50, ruteLiqSehatUsd: 20000, rutePorsiKonsentrasi: 0.8, rutePorsiTerpecah: 0.5, holderDatar: 50, liqArahDatar: 0,
+      isiMajuLilinBar: 4,
+      ladsDemand: 0.25, ladsLiquidity: 0.2, ladsSmartWallet: 0.2, ladsRotation: 0.15, ladsRunnerMemory: 0.1, ladsVolumeEfficiency: 0.1, ladsPenalti: 0.2,
+      intervalMenit: 5, jendelaJam: 6, maksToken: 8, maksPanggilanPerToken: 15, maksKartuPerJam: 6, kartuUlangDeltaSkor: 8,
+      paModalUsd: 20, paAntreJam: 24, paTahanJam: 72, paBiayaPct: 2, paLive: false,
+      efektifMinMenit: 5, efektifMinTrade: 100, efektifMinBinDetik: 60, efektifMaksBin: 8, efektifMaksMenit: 120, efektifBasiMaksMenit: 6, efektifMinMenitReakumulasi: 30,
+      agregatJendelaMenit: 60, agregatCakupan: 0.5, agregatMemenuhiWajib: false, rhToleransiBlok: 100, rhKursEthMaksUmurJam: 6,
+      arusMaksToken: 12, arusMaksPanggilanPerTick: 4, arusSegarMenit: 4, arusSegarMinDetik: 60,
     },
   },
   {
