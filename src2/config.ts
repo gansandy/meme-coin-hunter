@@ -1817,7 +1817,13 @@ export const ConfigSchema = z.object({
   // TANPA logika strategi baru, TANPA posisi. Angka di sini ikut dibekukan di keputusan/aturanVersi.ts (PIPA-1).
   pipa: z.object({
     aktif: z.boolean().default(true),
-    chains: z.array(z.string()).default(["solana", "bsc", "robinhood"]),
+    // Pemilik 19 Sep: CORONG hanya Solana + Robinhood. Chain lain tetap DICATAT di pipa_alpha (chainsCatat) → status CHAIN_DITUNDA, tanpa kartu.
+    chains: z.array(z.string()).default(["solana", "robinhood"]),
+    chainsCatat: z.array(z.string()).default(["solana", "bsc", "robinhood"]),
+    // UNKNOWN T0/T1 karena data gagal diambil → antre ulang (menit) lalu FINAL; kandidat lebih tua dari kedaluwarsaMenit → EXPIRED.
+    retry: z.object({ jedaMenit: z.array(z.number().min(1)).max(5).default([5, 15, 45]), kedaluwarsaMenit: z.number().min(10).default(120) }).default({ jedaMenit: [5, 15, 45], kedaluwarsaMenit: 120 }),
+    valuasiProksiMargin: z.number().min(1).default(2),             // FDV/proksi di [batas, batas×margin) → jalur UNKNOWN berlabel
+    scanTidakMemblokir: z.boolean().default(true),                 // T0 hanya memakai scan yang SUDAH ada; permintaan scan baru untuk token LOLOS T0, ditempel belakangan
     maksBatch: z.number().int().min(1).max(4).default(4),          // token per tahap per tick (server 1 core)
     dedupJam: z.number().min(1).default(6),
     klaimBasiMenit: z.number().min(2).default(10),                 // klaim *_JALAN lebih tua dari ini dilepas kembali
@@ -1889,7 +1895,7 @@ export const ConfigSchema = z.object({
       handleKuat: ["jewawut"], kanalGradeA: ["CA grade A"], maksAntreBaruPerPutaran: 12,
     }),
   }).default({
-    aktif: true, chains: ["solana", "bsc", "robinhood"], maksBatch: 4, dedupJam: 6, klaimBasiMenit: 10,
+    aktif: true, chains: ["solana", "robinhood"], chainsCatat: ["solana", "bsc", "robinhood"], retry: { jedaMenit: [5, 15, 45], kedaluwarsaMenit: 120 }, valuasiProksiMargin: 2, scanTidakMemblokir: true, maksBatch: 4, dedupJam: 6, klaimBasiMenit: 10,
     scanBatasAntreMs: 20_000, pakaiGerbangDistribusi: true, newPairJam: 6, newPairMcUsd: 40_000, dayPhaseHari: 3, maksKartuPerJam: 6,
     deep: { aktif: true, maksTokenPerJam: 6, maksPanggilanPerToken: 25, cacheMenit: 30, batasDetik: 45, jedaGmgnMs: 1500, maksCadanganUmur: 6 },
     rd: {

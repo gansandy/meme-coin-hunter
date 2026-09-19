@@ -49,11 +49,15 @@ const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { ret
 const adaTabel = (db: Database.Database, n: string): boolean =>
   !!aman(() => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n), undefined);
 
+import { bacaOtoritasMint, jalurDariValuasi, LABEL_VALUASI, putuskanUlang, valuasiBerjenjang, type JenisUnknown, type OtoritasMint, type Valuasi } from "./cekStandar.js";
+
 export type Tahap = "T0" | "T1" | "T2" | "T3";
 export type JalurPipa = "NEW_PAIR" | "STRUKTUR" | "DAY_PHASE";
 export type GerbangCepat = GerbangBd | HasilGerbangPipa;
 export interface KartuTertunda { topik: TopikPipa; teks: string }
 export interface HasilTahap {
+  /** Terisi bila UNKNOWN berasal dari data yang GAGAL DIAMBIL / cakupan wajib kosong (bukan vonis) → boleh antre ulang. */
+  jenisUnknown?: JenisUnknown;
   vonis: VonisPipa; alasan: string; nilai: Record<string, unknown>; asOf: number;
   /** Status tujuan yang MENGALAHKAN `statusSesudah` (OUTSIDE_BADI_SCOPE: NEW_PAIR_BELUM_ADA / T2_ANTRE). */
   statusPaksa?: string;
@@ -66,6 +70,8 @@ export const T4_TERPASANG = true;
 export const STATUS_PLAN = "PLAN";
 export const STATUS_T4_ANTRE = "T4_ANTRE";
 export const STATUS_NEW_PAIR_BELUM_ADA = "NEW_PAIR_BELUM_ADA";
+export const STATUS_EXPIRED = "EXPIRED";
+export const STATUS_CHAIN_DITUNDA = "CHAIN_DITUNDA";
 
 /** Catat galat SQL/adaptor. Tidak pernah melempar. */
 export function catatGalat(db: Database.Database, tempat: string, err: unknown, chain: string | null = null, ca: string | null = null, now = Date.now()): void {
@@ -85,12 +91,21 @@ export function coba<T>(db: Database.Database, tempat: string, fn: () => T, chai
 export interface BarisPipa {
   id: number; chain: string; ca: string; ca_kunci: string; token_id: number | null; symbol: string | null;
   status: string; jalur: string | null; umur_jam: number | null; n_sumber: number;
+  percobaan?: number | null; dibuat_pada?: number | null;
 }
 
 /** Semua ketergantungan luar (jaringan/modul berat) lewat sini supaya corong bisa diuji tanpa jaringan. */
 export interface AlatPipa {
   scan(ca: string, chain: string): Promise<HasilScan | null>;
   cek(ca: string, chain: string): Promise<ObjekCek | null>;
+  /** Cek + sumber mentahnya (pair DexScreener & info GMGN) supaya JENIS valuasi bisa ditentukan. Opsional (alat tiruan lama). */
+  cekPenuh?(ca: string, chain: string): Promise<{ cek: ObjekCek | null; ds: { marketCap: number | null; fdv: number | null } | null; gmgnMcap: number | null }>;
+  /** Solana: otoritas mint via RPC (1 panggilan). Opsional. */
+  otoritasMint?(ca: string): Promise<OtoritasMint>;
+  /** EVM: total supply on-chain (untuk PROKSI harga × total supply). Opsional. */
+  pasokanTotal?(chain: string, ca: string): Promise<number | null>;
+  /** Minta scan grup DI LATAR untuk token yang sudah LOLOS T0; hasil ditempel ke `pipa_nilai` tahap SCAN bila datang. Tidak ditunggu. */
+  scanLatar?(db: Database.Database, pipaTokenId: number, ca: string, chain: string): void;
   gerbangCepat(db: Database.Database, tokenId: number | null, ca: string, now: number, chain?: string, t0?: OtoritasT0 | null): { gerbang: GerbangCepat | null; pasokan: number | null; liq: number | null; mcap: number | null; sumberOtoritas?: string };
   distribusi(tokenId: number, chain: string): Promise<{ hasil: "LOLOS" | "TOLAK" | "TIDAK_TAHU"; alasan: string; bukti: Record<string, unknown> } | null>;
   narasiTema(db: Database.Database, now: number): Array<{ keluarga: string; momentum: number; nAlert24j: number; ca: Set<string> }>;
@@ -106,8 +121,32 @@ export async function alatBaku(): Promise<AlatPipa> {
   const pr = await import("../belajar/penulisRencana.js");
   const mt = await import("../belajar/metaTema.js");
   return {
-    scan: async (ca, chain) => { const m = await import("../belajar/scanGrup.js"); return m.mintaScan(ca, chain, "latar", { batasAntreMs: getConfig().pipa.scanBatasAntreMs }); },
+    // SCAN TIDAK MEMBLOKIR T0 (19 Sep): sebelumnya T0 menunggu antre scan ≤ 20 dtk + balasan ≤ 25 dtk PER TOKEN (4 token/tick →
+    // tick 60 dtk molor jadi ±3 menit; kuota 150/hari & rem 20 dtk membuat antre→T0 median 25 menit). Kini T0 hanya membaca scan
+    // yang SUDAH ada (`scanSegar`, DB saja); permintaan baru dikirim di latar untuk token yang LOLOS T0 (`scanLatar`).
+    scan: async (ca, chain) => { const m = await import("../belajar/scanGrup.js"); return getConfig().pipa.scanTidakMemblokir ? m.scanSegar(ca) : m.mintaScan(ca, chain, "latar", { batasAntreMs: getConfig().pipa.scanBatasAntreMs }); },
     cek: async (ca, chain) => { const m = await import("../belajar/cekToken.js"); const s = await m.ambilSumberCek(ca, chain); return s ? m.susunObjekCek(s) : null; },
+    cekPenuh: async (ca, chain) => {
+      const m = await import("../belajar/cekToken.js"); const s = await m.ambilSumberCek(ca, chain);
+      return { cek: s ? m.susunObjekCek(s) : null, ds: s?.pair ? { marketCap: s.pair.marketCap ?? null, fdv: s.pair.fdv ?? null } : null, gmgnMcap: s?.info?.mcap ?? null };
+    },
+    otoritasMint: (ca) => bacaOtoritasMint(ca),
+    pasokanTotal: async (chain, ca) => {
+      const m = await import("../belajar/pantauWalletFomo.js");
+      const [sup, des] = await Promise.all([m.rpc(chain, "eth_call", [{ to: ca, data: "0x18160ddd" }, "latest"], { hanyaPublik: true }), m.rpc(chain, "eth_call", [{ to: ca, data: "0x313ce567" }, "latest"], { hanyaPublik: true })]);
+      if (typeof sup !== "string" || typeof des !== "string" || sup.length < 3 || des.length < 3) return null;
+      const d = Number(BigInt(des)); const n = Number(BigInt(sup)) / 10 ** d;
+      return Number.isFinite(n) && n > 0 && d <= 36 ? n : null;
+    },
+    scanLatar: (db, pipaTokenId, ca, chain) => {
+      void (async () => {
+        const m = await import("../belajar/scanGrup.js"); const t0 = Date.now();
+        const h = await m.mintaScan(ca, chain, "latar", { batasAntreMs: 15 * 60_000 });
+        if (!h || h.gagal) return;
+        aman(() => db.prepare("INSERT INTO pipa_nilai (pipa_token_id, tahap, pada, as_of, vonis, alasan, nilai_json, versi_aturan) VALUES (?, 'SCAN', ?, ?, 'CATAT', ?, ?, ?)")
+          .run(pipaTokenId, Date.now(), h.dibalas ?? Date.now(), `scan grup ditempel belakangan (${h.bot ?? "?"}; tunggu ${Math.round((Date.now() - t0) / 1000)} dtk) — enrichment, bukan bukti wajib`, JSON.stringify({ bot: h.bot, dariCache: h.dariCache, latensiMs: h.latensiMs, tungguMs: Date.now() - t0, data: h.data }), VERSI_PIPA), null);
+      })().catch(() => undefined);
+    },
     // PIPA-GATE-1: snapshot as-of + gerbangPipa (membungkus gerbangBd BD-2 apa adanya — BD-2 tidak diubah).
     gerbangCepat: (db, tokenId, _ca, now, chain = "solana", t0 = null) => bacaGerbangCepatPipa(db, tokenId, chain, now, t0),
     distribusi: async (tokenId, chain) => {
@@ -171,7 +210,7 @@ export function statusSesudah(tahap: Tahap, vonis: VonisPipa, t4Terpasang: boole
  */
 export function selesaikanTahap(db: Database.Database, id: number, tahap: Tahap, h: HasilTahap, now: number, klaimId: string, tambahan: { jalur?: string | null; umurJam?: number | null } = {}): boolean {
   const ke = h.statusPaksa ?? statusSesudah(tahap, h.vonis);
-  const berhenti = ke === "TOLAK" || ke === "UNKNOWN" || ke === "TANPA_RENCANA" || ke === STATUS_NEW_PAIR_BELUM_ADA;
+  const berhenti = ke === "TOLAK" || ke === "UNKNOWN" || ke === "TANPA_RENCANA" || ke === STATUS_NEW_PAIR_BELUM_ADA || ke === STATUS_EXPIRED;
   const kolom = tahap.toLowerCase();
   const r = coba(db, `selesai:${tahap}`, () => db.transaction(() => {
     const u = db.prepare(
@@ -209,7 +248,9 @@ export interface PeriksaT0 { nama: string; vonis: VonisPipa; detail: string; per
  * tidak terukur = UNKNOWN (berhenti); komponen OPSIONAL tidak terukur = tetap maju tetapi dikembalikan di
  * `opsionalHilang` supaya ❔ TERLIHAT di kartu. Perilaku = PIPA-1 (tidak ada saringan baru), kini tertulis.
  */
-export function vonisT0(cek: ObjekCek | null, scan: DataScan | null, chain = "solana"): { vonis: VonisPipa; alasan: string; periksa: PeriksaT0[]; opsionalHilang: string[] } {
+export interface EkstraT0 { valuasi?: Valuasi | null; otoritas?: OtoritasMint | null }
+export function vonisT0(cek: ObjekCek | null, scan: DataScan | null, chain = "solana", ekstra: EkstraT0 = {}): { vonis: VonisPipa; alasan: string; periksa: PeriksaT0[]; opsionalHilang: string[]; jenisUnknown: JenisUnknown | null } {
+  const ot = ekstra.otoritas?.ok ? ekstra.otoritas : null;
   const periksa: PeriksaT0[] = [];
   const k = cek?.keamanan ?? null;
   const tambah = (nama: string, vonis: VonisPipa, detail: string): void => {
@@ -219,26 +260,41 @@ export function vonisT0(cek: ObjekCek | null, scan: DataScan | null, chain = "so
   };
   const tiga = (nama: string, buruk: boolean | null, ya: string, tidak: string): void => tambah(nama, buruk === null ? "UNKNOWN" : buruk ? "TOLAK" : "LOLOS", buruk === null ? "tidak terukur" : buruk ? ya : tidak);
   const gab = (...v: Array<boolean | null | undefined>): boolean | null => (v.some((x) => x === true) ? true : v.some((x) => x === false) ? false : null);
-  tiga("honeypot", k?.honeypot ?? null, "HONEYPOT", "bukan honeypot");
-  tiga("mint/freeze", gab(k?.mintAuthority, k?.freezeAuthority, scan?.mintAktif, scan?.freezeAktif), "mint/freeze authority AKTIF", "tidak ada yang aktif (kepastian KEDUANYA dicabut diperiksa gerbang renounced T1)");
-  const pajakList = [k?.pajakBeliPct, k?.pajakJualPct, scan?.pajakBeliPct, scan?.pajakJualPct].filter((x): x is number => typeof x === "number" && Number.isFinite(x));
+  // SELLABILITY: hanya bukti yang MENGUKUR kemampuan jual (data honeypot GMGN/GoPlus). Otoritas RPC ≠ uji jual → tidak pernah mengisi baris ini.
+  const hp = k?.honeypot ?? null;
+  tambah("honeypot", hp === null ? "UNKNOWN" : hp ? "TOLAK" : "LOLOS", hp === null ? "sellability tidak terukur — belum ada bukti uji jual (otoritas/extension RPC BUKAN uji jual)" : hp ? "HONEYPOT (data keamanan)" : "bukan honeypot menurut data keamanan (uji jual pihak ketiga)");
+  const mf = gab(k?.mintAuthority, k?.freezeAuthority, scan?.mintAktif, scan?.freezeAktif, ot?.authorityMint, ot?.authorityFreeze);
+  tambah("mint/freeze", mf === null ? "UNKNOWN" : mf ? "TOLAK" : "LOLOS", mf === null ? "tidak terukur" : mf ? `mint/freeze authority AKTIF${ot ? ` (RPC: mint ${ot.authorityMint ? "AKTIF" : "dicabut"}, freeze ${ot.authorityFreeze ? "AKTIF" : "dicabut"})` : ""} — bendera risiko`
+    : `tidak ada authority aktif${ot ? " (RPC akun mint)" : ""} — pemeriksaan OTORITAS, bukan bukti bisa-jual`);
+  if (chain === "solana" && ekstra.otoritas) {
+    const o = ekstra.otoritas;
+    if (!o.ok || o.extensions === null) tambah("extensions", "UNKNOWN", `tidak terbaca (${o.galat ?? "extensions tak ter-parse"})`);
+    else if (o.extBerbahaya.length) tambah("extensions", "TOLAK", `Token-2022 extension berbahaya: ${o.extBerbahaya.join(", ")} (setara freeze authority: bisa membekukan/menarik/memblokir transfer)`);
+    else if (o.extTakDikenal.length) tambah("extensions", "UNKNOWN", `extension TIDAK dikenali modul ini: ${o.extTakDikenal.join(", ")} — tidak ditebak aman`);
+    else tambah("extensions", "LOLOS", o.program === "spl-token" ? "SPL klasik — tanpa extension" : `Token-2022: ${o.extensions.length ? o.extensions.join(", ") : "tanpa extension"}${o.extBendera.length ? ` · ⚠️ bendera: ${o.extBendera.join(", ")}` : ""}`);
+  }
+  const pajakList = [k?.pajakBeliPct, k?.pajakJualPct, scan?.pajakBeliPct, scan?.pajakJualPct, ot?.pajakPct].filter((x): x is number => typeof x === "number" && Number.isFinite(x));
   const pajak = pajakList.length ? Math.max(...pajakList) : null;
   tambah("pajak", pajak === null ? "UNKNOWN" : pajak >= 10 ? "TOLAK" : "LOLOS", pajak === null ? "tidak terukur" : `${pajak.toFixed(1)} %`);
   const scam = cek?.distribusi.txIn?.scam ?? null;
   tambah("scam transfer-in", scam ? "TOLAK" : cek?.distribusi.txIn ? "LOLOS" : "UNKNOWN", scam ?? (cek?.distribusi.txIn ? "tidak terdeteksi" : "tidak terukur"));
   const p = cek?.pasar ?? null;
-  const pasarOk = !!p && p.harga !== null && p.mc !== null && p.liq !== null;
-  tambah("pasar", pasarOk ? "LOLOS" : "UNKNOWN", pasarOk ? "harga, mcap, likuiditas terukur" : "harga/mcap/likuiditas tidak lengkap");
-  tambah("data keamanan", k?.adaData ? "LOLOS" : "UNKNOWN", k?.adaData ? "ada" : "tidak ada laporan keamanan");
-  tambah("scan grup", scan ? "LOLOS" : "UNKNOWN", scan ? "ada balasan bot pemindai" : "tidak ada balasan (bukan berarti aman)");
+  const val = ekstra.valuasi ?? null;
+  const adaMc = (p?.mc ?? null) !== null || val !== null;
+  const pasarOk = !!p && p.harga !== null && adaMc && p.liq !== null;
+  const hilangPasar = [p?.harga == null ? "harga" : null, !adaMc ? "valuasi" : null, p?.liq == null ? "likuiditas" : null].filter(Boolean).join(", ");
+  tambah("pasar", pasarOk ? "LOLOS" : "UNKNOWN", pasarOk ? `harga, likuiditas, valuasi terukur${val ? ` — ${LABEL_VALUASI[val.jenis]} (${val.sumber})` : ""}` : `tidak terukur: ${hilangPasar || "cek gagal"}`);
+  const adaKeamanan = !!k?.adaData || !!ot;
+  tambah("data keamanan", adaKeamanan ? "LOLOS" : "UNKNOWN", k?.adaData ? "ada" : ot ? "laporan keamanan pihak ketiga kosong → dipenuhi sumber LANGSUNG: akun mint via RPC (otoritas, extension, pajak)" : "tidak ada laporan keamanan");
+  tambah("scan grup", scan ? "LOLOS" : "UNKNOWN", scan ? "ada balasan bot pemindai" : "belum ada (scan TIDAK memblokir T0 — diminta di latar sesudah LOLOS, ditempel belakangan; enrichment, bukan bukti wajib)");
 
   const opsionalHilang = periksa.filter((x) => x.peran === "OPSIONAL" && x.vonis === "UNKNOWN").map((x) => x.nama);
   const tolak = periksa.filter((x) => x.vonis === "TOLAK");
-  if (tolak.length) return { vonis: "TOLAK", alasan: tolak.map((x) => `${x.nama}: ${x.detail}`).join("; "), periksa, opsionalHilang };
+  if (tolak.length) return { vonis: "TOLAK", alasan: tolak.map((x) => `${x.nama}: ${x.detail}`).join("; "), periksa, opsionalHilang, jenisUnknown: null };
   const wajibHilang = periksa.filter((x) => x.peran === "WAJIB" && x.vonis === "UNKNOWN").map((x) => x.nama);
-  if (!cek) return { vonis: "UNKNOWN", alasan: "tidak terukur: cek gagal", periksa, opsionalHilang };
-  if (wajibHilang.length) return { vonis: "UNKNOWN", alasan: `komponen WAJIB tidak terukur: ${wajibHilang.join(", ")}`, periksa, opsionalHilang };
-  return { vonis: "LOLOS", alasan: `tidak ada vektor keras; komponen wajib (pasar, data keamanan) terukur${opsionalHilang.length ? ` · opsional ❔: ${opsionalHilang.join(", ")}` : ""}`, periksa, opsionalHilang };
+  if (!cek) return { vonis: "UNKNOWN", alasan: "GALAT PENGAMBILAN: cek gagal (semua sumber kosong — rate limit/timeout?)", periksa, opsionalHilang, jenisUnknown: "GALAT_AMBIL" };
+  if (wajibHilang.length) return { vonis: "UNKNOWN", alasan: `CAKUPAN: komponen WAJIB tidak terukur: ${wajibHilang.join(", ")}`, periksa, opsionalHilang, jenisUnknown: "CAKUPAN" };
+  return { vonis: "LOLOS", alasan: `tidak ada vektor keras; komponen wajib (pasar, data keamanan) terukur${opsionalHilang.length ? ` · opsional ❔: ${opsionalHilang.join(", ")}` : ""}`, periksa, opsionalHilang, jenisUnknown: null };
 }
 
 export interface MasukanT1 {
@@ -278,26 +334,50 @@ export function vonisT1(m: MasukanT1): { vonis: VonisPipa; alasan: string; opsio
 const pct = (v: number | null | undefined): string => (typeof v === "number" && Number.isFinite(v) ? `${v.toFixed(1)} %` : "❔");
 
 async function jalankanT0(db: Database.Database, b: BarisPipa, a: AlatPipa, now: number): Promise<{ h: HasilTahap; umurJam: number | null; jalur: JalurPipa | null }> {
+  const tMulai = Date.now();
   const scan = await a.scan(b.ca, b.chain).catch(() => null);
-  const cek = await a.cek(b.ca, b.chain).catch(() => null);
+  const tScan = Date.now() - tMulai;
+  const penuh = a.cekPenuh ? await a.cekPenuh(b.ca, b.chain).catch(() => null) : null;
+  const cek = a.cekPenuh ? penuh?.cek ?? null : await a.cek(b.ca, b.chain).catch(() => null);
   const data = scan && !scan.gagal ? scan.data : null;
-  const v = vonisT0(cek, data, b.chain);
+  const k = cek?.keamanan ?? null;
+  // Otoritas mint Solana via RPC — HANYA bila sumber pihak ketiga kosong di salah satu butir (1 panggilan, sumber langsung).
+  let otoritas: OtoritasMint | null = null;
+  const perluOtoritas = b.chain === "solana" && !!a.otoritasMint && (!k?.adaData || (k.mintAuthority ?? data?.mintAktif ?? null) === null || (k.freezeAuthority ?? data?.freezeAktif ?? null) === null || (k.pajakJualPct ?? data?.pajakJualPct ?? null) === null || (cek?.pasar.mc ?? null) === null);
+  if (perluOtoritas) otoritas = await a.otoritasMint!(b.ca).catch(() => null);
+  // Valuasi berjenjang + JENIS. Alat lama tanpa `cekPenuh` → nilai `pasar.mc` apa adanya (jenis tidak dinyatakan pemanggil).
+  let pasokanTotal = otoritas?.pasokanTotal ?? null; let sumberPasokan: string | null = pasokanTotal !== null ? "RPC akun mint Solana (total supply)" : null;
+  const adaDs = (penuh?.ds?.marketCap ?? penuh?.ds?.fdv ?? penuh?.gmgnMcap ?? null) !== null;
+  if (a.cekPenuh && !adaDs && pasokanTotal === null && b.chain !== "solana" && a.pasokanTotal && (cek?.pasar.harga ?? null) !== null) { pasokanTotal = await a.pasokanTotal(b.chain, b.ca).catch(() => null); if (pasokanTotal !== null) sumberPasokan = `totalSupply() on-chain ${b.chain}`; }
+  const asOfCek = cek?.pada ?? now;
+  const valuasi: Valuasi | null = a.cekPenuh
+    ? valuasiBerjenjang({ dsMarketCap: penuh?.ds?.marketCap ?? null, dsFdv: penuh?.ds?.fdv ?? null, gmgnMcap: penuh?.gmgnMcap ?? null, harga: cek?.pasar.harga ?? null, pasokanTotal, sumberPasokan, asOf: asOfCek })
+    : (cek?.pasar.mc ?? data?.mcapUsd ?? null) !== null ? { nilai: (cek?.pasar.mc ?? data?.mcapUsd)!, jenis: "mc_sirkulasi", sumber: "cek.pasar.mc (jenis tidak dinyatakan pemanggil lama)", asOf: asOfCek } : null;
+  const v = vonisT0(cek, data, b.chain, { valuasi, otoritas });
   const umurMenit = cek?.pasar.umurMenit ?? data?.umurMenit ?? null;
   const umurJam = umurMenit === null ? null : umurMenit / 60;
-  const jalur = jalurDari(umurJam, cek?.pasar.mc ?? data?.mcapUsd ?? null);
+  const cfg = getConfig().pipa;
+  const jv = jalurDariValuasi(valuasi, umurJam, jalurDari, { batasBawahUsd: cfg.newPairMcUsd, batasAtasUsd: 500_000, margin: cfg.valuasiProksiMargin });
+  const jalur = jv.jalur;
   let barisScan: string | null = null;
   if (scan && !scan.gagal) { const m = await import("../belajar/scanGrup.js"); barisScan = aman(() => m.barisScanRingkas(scan), null); }
+  const periksa = valuasi && valuasi.jenis !== "mc_sirkulasi" ? [...v.periksa, { nama: "valuasi", vonis: (jv.proksiDekatBatas ? "UNKNOWN" : "LOLOS") as VonisPipa, detail: jv.label, peran: "OPSIONAL" as const }] : v.periksa;
   const teks = kartuCekStandar({
-    symbol: cek?.simbol ?? b.symbol, chain: b.chain, ca: b.ca, vonis: v.vonis, alasan: v.alasan, mc: cek?.pasar.mc ?? null, liq: cek?.pasar.liq ?? null,
-    umurJam, jalur, scan: barisScan, periksa: v.periksa, opsionalHilang: v.opsionalHilang,
+    symbol: cek?.simbol ?? b.symbol, chain: b.chain, ca: b.ca, vonis: v.vonis, alasan: v.alasan, mc: valuasi?.nilai ?? cek?.pasar.mc ?? null, liq: cek?.pasar.liq ?? null,
+    umurJam, jalur, scan: barisScan, periksa, opsionalHilang: v.opsionalHilang,
   });
+  const ukur = aman(() => db.prepare("SELECT pertama_terlihat p FROM pipa_alpha WHERE chain = ? AND ca_kunci = ? ORDER BY diperbarui_pada DESC LIMIT 1").get(b.chain, b.ca_kunci) as { p: number } | undefined, undefined);
   return {
     umurJam, jalur,
-    h: { vonis: v.vonis, alasan: v.alasan, asOf: cek?.pada ?? now, kartu: { topik: "cekStandar", teks }, nilai: {
-      periksa: v.periksa, opsionalHilang: v.opsionalHilang, versiKebijakan: VERSI_KEBIJAKAN, pasar: cek?.pasar ?? null, keamanan: cek?.keamanan ?? null,
+    h: { vonis: v.vonis, alasan: v.alasan, asOf: asOfCek, jenisUnknown: v.jenisUnknown ?? undefined, kartu: { topik: "cekStandar", teks }, nilai: {
+      periksa, opsionalHilang: v.opsionalHilang, jenisUnknown: v.jenisUnknown, versiCek: "PIPA-CEK-1", versiKebijakan: VERSI_KEBIJAKAN, pasar: cek?.pasar ?? null, keamanan: cek?.keamanan ?? null,
+      valuasi: valuasi ? { nilai: valuasi.nilai, jenis_valuasi: valuasi.jenis, sumber: valuasi.sumber, as_of: valuasi.asOf } : null, jalurValuasi: jv,
+      otoritas: otoritas ? { sumber: otoritas.sumber, ok: otoritas.ok, galat: otoritas.galat, program: otoritas.program, authority_mint: otoritas.authorityMint, authority_freeze: otoritas.authorityFreeze, extensions: otoritas.extensions, ext_berbahaya: otoritas.extBerbahaya, ext_bendera: otoritas.extBendera, ext_tak_dikenal: otoritas.extTakDikenal, pajak_pct: otoritas.pajakPct, sellability: "UNKNOWN (RPC otoritas tidak mengukur kemampuan jual)" } : null,
       distribusi: cek ? { holderCount: cek.distribusi.holderCount, top10Pct: cek.distribusi.top10Pct, bundlePct: cek.distribusi.bundlePct, sniperPct: cek.distribusi.sniperPct, devPct: cek.distribusi.devPct, freshPct: cek.distribusi.freshPct, launchpad: cek.distribusi.launchpad, txIn: cek.distribusi.txIn ?? null } : null,
       saringanF4: cek?.saringanF4 ?? null,
       scan: scan ? { bot: scan.bot, dariCache: scan.dariCache, gagal: scan.gagal, alasan: scan.alasan, latensiMs: scan.latensiMs, data: scan.data } : null,
+      // waktu DIPISAH (koreksi PM 4): usia event sumber · tunggu antre · scan · total T0
+      waktu: { usiaSumberMs: ukur ? now - ukur.p : null, tungguAntreMs: b.dibuat_pada ? now - b.dibuat_pada : null, scanMs: tScan, t0Ms: Date.now() - tMulai, percobaan: (b.percobaan ?? 0) + 1 },
       umurJam, jalur,
     } },
   };
@@ -369,7 +449,9 @@ async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
     deep: deep?.hasil ? barisKartuDeep(deep.hasil) : deepTanda ? [`🔬 DEEP ANALYSIS — ${deepTanda}`] : undefined,
     deep5: ds ? [{ nama: "fresh", nilai: pct(ds.freshPct) }, { nama: "insider", nilai: pct(ds.insiderPct) }, { nama: "top10", nilai: pct(ds.top10Pct) }, { nama: "bundle", nilai: pct(ds.bundlePct) }, { nama: "dev", nilai: ds.devRiwayat ?? "❔" }] : [],
   });
-  return { vonis: v.vonis, alasan: v.alasan, asOf: now, statusPaksa, kartu: { topik: "forensik", teks }, nilai: {
+  // NEW_PAIR_BELUM_ADA: jurus Ponyin DITUNDA pemilik (19 Sep) → berhenti TANPA kartu. UNKNOWN karena gerbang tak terukur = boleh antre ulang.
+  const jenisUnknown: JenisUnknown | undefined = v.vonis === "UNKNOWN" && !statusPaksa ? (!gq.ok ? "GALAT_AMBIL" : g.gerbang === null ? "CAKUPAN" : undefined) : undefined;
+  return { vonis: v.vonis, alasan: v.alasan, asOf: now, statusPaksa, jenisUnknown, kartu: statusPaksa === STATUS_NEW_PAIR_BELUM_ADA ? undefined : { topik: "forensik", teks }, nilai: {
     gerbang: g.gerbang, versiGerbang: VERSI_GERBANG_PIPA, versiKebijakan: VERSI_KEBIJAKAN, lingkupBadi: v1.luar ?? (g.gerbang && "lingkup" in g.gerbang ? g.gerbang.lingkup : null), sumberOtoritas: g.sumberOtoritas ?? null,
     opsionalHilang: v1.opsionalHilang, galatSql, mcap: g.mcap, liq: g.liq, pasokan: g.pasokan, rug, bundle, distribusi: dist, scam, scamTerukur: !!gmgn, deep5,
     deep: deep ? { tanda: deepTanda, dariCache: deep.dariCache, sebabKosong: deep.sebabKosong, nPanggilan: deep.nPanggilan, durasiMs: deep.durasiMs, catatan: deep.catatan, hasil: deep.hasil } : deepTanda ? { tanda: deepTanda, hasil: null } : null } };
@@ -465,27 +547,35 @@ async function jalankanT3(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
 
 // ═══════════════════════════ 3. Tick ═══════════════════════════
 
-export interface RingkasTickPipa { t0: number; t1: number; t2: number; t3: number; siap: number; plan: number; tolak: number; unknown: number; dilepas: number; ditolakKlaim: number; kartu: number; galat: string[] }
+export interface RingkasTickPipa { t0: number; t1: number; t2: number; t3: number; siap: number; plan: number; tolak: number; unknown: number; dilepas: number; ditolakKlaim: number; kartu: number; diulang?: number; expired?: number; galat: string[] }
 
 let jalan = false;
 
 /** Proses ≤ `maksBatch` token per tahap. Urutan T3→T0 supaya token yang sudah jauh selesai dulu (corong mengalir). */
-export async function corongTick(now = Date.now(), signal?: AbortSignal, db: Database.Database = getDb(), alat?: AlatPipa): Promise<RingkasTickPipa | null> {
+/** `opsi.retry` (default false supaya pemanggil/uji lama tidak berubah): job produksi `pipaTick` menyalakannya. */
+export async function corongTick(now = Date.now(), signal?: AbortSignal, db: Database.Database = getDb(), alat?: AlatPipa, opsi: { retry?: boolean } = {}): Promise<RingkasTickPipa | null> {
   if (!adaTabel(db, "pipa_token")) return null;
   const cfg = getConfig().pipa;
   const ring: RingkasTickPipa = { t0: 0, t1: 0, t2: 0, t3: 0, siap: 0, plan: 0, tolak: 0, unknown: 0, dilepas: lepasKlaimBasi(db, now, cfg.klaimBasiMenit), ditolakKlaim: 0, kartu: 0, galat: [] };
   const a = alat ?? await alatBaku();
+  const adaKolom = !!aman(() => db.prepare("SELECT 1 FROM pragma_table_info('pipa_token') WHERE name = 'coba_lagi_pada'").get(), undefined);
+  const adaRetry = adaKolom && opsi.retry === true;
   let tema: ReturnType<AlatPipa["narasiTema"]> | null = null;
   for (const tahap of ["T3", "T2", "T1", "T0"] as Tahap[]) {
     if (signal?.aborted) break;
     const aq = coba(db, `corong:antre:${tahap}`, () => db.prepare(
-      "SELECT id, chain, ca, ca_kunci, token_id, symbol, status, jalur, umur_jam, n_sumber FROM pipa_token WHERE status = ? ORDER BY n_sumber DESC, dibuat_pada LIMIT ?",
-    ).all(`${tahap}_ANTRE`, cfg.maksBatch) as BarisPipa[]);
+      `SELECT id, chain, ca, ca_kunci, token_id, symbol, status, jalur, umur_jam, n_sumber${adaKolom ? ", percobaan, dibuat_pada" : ""} FROM pipa_token WHERE status = ?${adaKolom ? " AND (coba_lagi_pada IS NULL OR coba_lagi_pada <= ?)" : ""} ORDER BY n_sumber DESC, dibuat_pada LIMIT ?`,
+    ).all(...(adaKolom ? [`${tahap}_ANTRE`, now, cfg.maksBatch] : [`${tahap}_ANTRE`, cfg.maksBatch])) as BarisPipa[]);
     if (!aq.ok) { ring.galat.push(`antre ${tahap}: ${aq.galat}`); continue; }     // GALAT ≠ antrean kosong
     for (const b of aq.nilai) {
       if (signal?.aborted) break;
       const klaimId = klaim(db, b.id, `${tahap}_ANTRE`, `${tahap}_JALAN`, now);
       if (klaimId === null) continue;   // proses lain sudah mengambilnya
+      if (adaRetry && (b.percobaan ?? 0) > 0 && b.dibuat_pada && now - b.dibuat_pada > cfg.retry.kedaluwarsaMenit * 60_000) {
+        // antre ulang yang baru terlayani SESUDAH kedaluwarsa → jangan menilai sinyal lama; simpan EXPIRED
+        if (selesaikanTahap(db, b.id, tahap, { vonis: "UNKNOWN", statusPaksa: STATUS_EXPIRED, alasan: `kandidat kedaluwarsa saat dilayani ulang (umur ${Math.round((now - b.dibuat_pada) / 60_000)} mnt > ${cfg.retry.kedaluwarsaMenit} mnt)`, asOf: now, nilai: { expired: true, percobaan: b.percobaan } }, now, klaimId)) ring.expired = (ring.expired ?? 0) + 1;
+        continue;
+      }
       let h: HasilTahap; let tambahan: { jalur?: string | null; umurJam?: number | null } = {};
       try {
         if (tahap === "T0") { const x = await jalankanT0(db, b, a, now); h = x.h; tambahan = { jalur: x.jalur, umurJam: x.umurJam }; ring.t0++; }
@@ -497,11 +587,34 @@ export async function corongTick(now = Date.now(), signal?: AbortSignal, db: Dat
         catatGalat(db, `tahap:${tahap}`, err, b.chain, b.ca);
         h = { vonis: "UNKNOWN", alasan: `tahap ${tahap} gagal: ${String(err).slice(0, 160)}`, asOf: now, nilai: { galat: String(err).slice(0, 300) } };
       }
+      // RETRY (T0/T1): UNKNOWN karena data gagal diambil / cakupan wajib kosong ≠ vonis final. Antre ulang TANPA kartu; layanan
+      // berikutnya mengambil data SEGAR (harga/struktur/arus saat itu, bukan kutipan awal). Basi → EXPIRED (disimpan).
+      if (adaRetry && (tahap === "T0" || tahap === "T1") && h.vonis === "UNKNOWN" && !h.statusPaksa && h.jenisUnknown) {
+        const ku = putuskanUlang({ percobaan: (b.percobaan ?? 0) + 1, dibuatPada: b.dibuat_pada ?? now, now, jedaMenit: cfg.retry.jedaMenit, kedaluwarsaMenit: cfg.retry.kedaluwarsaMenit });
+        if (ku.aksi === "ULANG") {
+          const ok = coba(db, `ulang:${tahap}`, () => db.transaction(() => {
+            const u = db.prepare("UPDATE pipa_token SET status = ?, percobaan = percobaan + 1, coba_lagi_pada = ?, alasan = ?, klaim_pada = NULL, klaim_id = NULL, diperbarui_pada = ? WHERE id = ? AND status = ? AND klaim_id = ?")
+              .run(`${tahap}_ANTRE`, ku.cobaLagiPada, `${h.alasan} · ${ku.alasan}`.slice(0, 400), now, b.id, `${tahap}_JALAN`, klaimId);
+            if (u.changes !== 1) return false;
+            db.prepare("INSERT INTO pipa_nilai (pipa_token_id, tahap, pada, as_of, vonis, alasan, nilai_json, versi_aturan) VALUES (?, ?, ?, ?, 'ULANG', ?, ?, ?)")
+              .run(b.id, tahap, now, h.asOf, `${h.jenisUnknown}: ${h.alasan} · ${ku.alasan}`.slice(0, 400), JSON.stringify({ ...(h.nilai as Record<string, unknown>), percobaan: (b.percobaan ?? 0) + 1, cobaLagiPada: ku.cobaLagiPada }), VERSI_PIPA);
+            return true;
+          })(), b.chain, b.ca);
+          if (ok.ok && ok.nilai) ring.diulang = (ring.diulang ?? 0) + 1; else ring.ditolakKlaim++;
+          await yieldLoop(); continue;
+        }
+        h = ku.aksi === "EXPIRED" ? { ...h, statusPaksa: STATUS_EXPIRED, alasan: `${h.alasan} · ${ku.alasan}`, kartu: undefined } : { ...h, alasan: `${h.alasan} · ${ku.alasan}` };
+        if (ku.aksi === "EXPIRED") ring.expired = (ring.expired ?? 0) + 1;
+      }
       if (selesaikanTahap(db, b.id, tahap, h, Date.now(), klaimId, tambahan)) {
         const ke = h.statusPaksa ?? statusSesudah(tahap, h.vonis);
+        // maju ke tahap berikutnya → hitungan percobaan milik tahap ITU dimulai dari nol
+        if (adaKolom && /_ANTRE$/.test(ke)) aman(() => db.prepare("UPDATE pipa_token SET percobaan = 0, coba_lagi_pada = NULL WHERE id = ?").run(b.id), null);
         if (ke === STATUS_PLAN || ke === STATUS_T4_ANTRE) { ring.plan++; ring.siap++; } else if (ke === "TOLAK") ring.tolak++; else if (ke === "UNKNOWN" || ke === "TANPA_RENCANA" || ke === STATUS_NEW_PAIR_BELUM_ADA) ring.unknown++;
         // Kartu HANYA sesudah hasil DITERIMA (klaim_id cocok). Hasil pemanggil lama yang klaimnya kedaluwarsa tidak berkartu.
         if (h.kartu && aman(() => a.kartu(db, h.kartu!.topik, b.chain, b.ca, h.kartu!.teks, now), false)) ring.kartu++;
+        // prioritas kuota scan = token yang SUDAH LOLOS T0 (bukan semua alpha); tidak ditunggu
+        if (tahap === "T0" && h.vonis === "LOLOS" && getConfig().pipa.scanTidakMemblokir) aman(() => a.scanLatar?.(db, b.id, b.ca, b.chain), undefined);
       } else {
         ring.ditolakKlaim++;
         logger.debug(`PIPA ${tahap} ${b.ca}: hasil DITOLAK (klaim kedaluwarsa/diambil pihak lain atau galat) — tanpa kartu`);
@@ -512,6 +625,16 @@ export async function corongTick(now = Date.now(), signal?: AbortSignal, db: Dat
   return ring;
 }
 
+/**
+ * Pemilik 19 Sep: corong hanya `pipa.chains` (solana + robinhood). Baris chain lain yang MASIH mengantre (termasuk PLAN/T4)
+ * dipindah ke CHAIN_DITUNDA — disimpan, tidak diproses, tanpa kartu. Entry manual & posisi yang sudah terisi tidak disentuh.
+ */
+export function tundaChainLain(db: Database.Database, now: number, chains: string[] = getConfig().pipa.chains): number {
+  if (!chains.length) return 0;
+  return aman(() => db.prepare(`UPDATE pipa_token SET status = '${STATUS_CHAIN_DITUNDA}', alasan = 'chain ditunda pemilik (corong: ' || ? || ') — disimpan, tidak diproses', klaim_pada = NULL, klaim_id = NULL, diperbarui_pada = ?
+    WHERE asal = 'alpha' AND status IN ('T0_ANTRE', 'T1_ANTRE', 'T2_ANTRE', 'T3_ANTRE', 'PLAN', 'T4_ANTRE') AND chain NOT IN (${chains.map(() => "?").join(",")})`).run(chains.join(", "), now, ...chains).changes, 0);
+}
+
 /** Job `pipa` (60 dtk) — didaftarkan lewat `jobAman` di index.ts. */
 export async function pipaTick(signal?: AbortSignal): Promise<void> {
   if (!getConfig().pipa.aktif || jalan) return;
@@ -520,7 +643,9 @@ export async function pipaTick(signal?: AbortSignal): Promise<void> {
     const m = await import("./alphaMasuk.js");
     await m.alphaMasukTick(Date.now(), signal);
     if (signal?.aborted) return;
-    const r = await corongTick(Date.now(), signal);
+    const nTunda = tundaChainLain(getDb(), Date.now());
+    if (nTunda) logger.debug(`PIPA: ${nTunda} baris chain di luar corong → CHAIN_DITUNDA`);
+    const r = await corongTick(Date.now(), signal, getDb(), undefined, { retry: true });
     if (r && (r.t0 || r.t1 || r.t2 || r.t3 || r.dilepas || r.galat.length)) logger.debug(`PIPA corong: T0 ${r.t0} · T1 ${r.t1} · T2 ${r.t2} · T3 ${r.t3} · plan ${r.plan} · tolak ${r.tolak} · unknown ${r.unknown} · klaim dilepas ${r.dilepas} · hasil ditolak ${r.ditolakKlaim} · galat ${r.galat.length}`);
   } catch (err) {
     logger.warn({ err: String(err) }, "pipaTick gagal");

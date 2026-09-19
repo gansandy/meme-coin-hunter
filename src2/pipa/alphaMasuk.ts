@@ -111,7 +111,10 @@ export interface OpsiAlpha {
   hijau?: (chain: string) => Set<string>;
   /** uji: ganti pengirim kartu. */
   kartu?: typeof kirimKartuPipa;
+  /** false = chain DITUNDA pemilik: tetap dicatat di pipa_alpha, baris pipa_token berstatus CHAIN_DITUNDA, TANPA kartu. Default true. */
+  corong?: boolean;
 }
+export const STATUS_CHAIN_DITUNDA = "CHAIN_DITUNDA";
 
 /** Satu putaran satu chain: baca sumber → `pipa_alpha` → antrekan yang layak (klaim atomik via UNIQUE kunci). */
 export async function alphaMasukChain(db: Database.Database, chain: string, now: number, opsi: OpsiAlpha = {}): Promise<RingkasPutaranAlpha> {
@@ -166,7 +169,8 @@ export async function alphaMasukChain(db: Database.Database, chain: string, now:
   const baruSaja = db.prepare("SELECT 1 FROM pipa_token WHERE chain = ? AND ca_kunci = ? AND asal = 'alpha' AND dibuat_pada >= ? LIMIT 1");
   const sisip = db.prepare(
     `INSERT OR IGNORE INTO pipa_token (kunci, chain, ca, ca_kunci, token_id, symbol, asal, n_sumber, n_keluarga, status, dibuat_pada, diperbarui_pada, versi_aturan)
-     VALUES (?, ?, ?, ?, ?, ?, 'alpha', ?, ?, 'T0_ANTRE', ?, ?, ?)`);
+     VALUES (?, ?, ?, ?, ?, ?, 'alpha', ?, ?, ?, ?, ?, ?)`);
+  const keCorong = opsi.corong !== false;
   const nilai = db.prepare("INSERT INTO pipa_nilai (pipa_token_id, tahap, pada, as_of, vonis, alasan, nilai_json, versi_aturan) VALUES (?, 'ALPHA', ?, ?, 'LOLOS', ?, ?, ?)");
   for (const r of ringkas) {
     if (!r.layak) continue;
@@ -177,8 +181,9 @@ export async function alphaMasukChain(db: Database.Database, chain: string, now:
     const ca = tok?.address ?? r.ca;
     const kunci = `${chain}|${r.caKunci}|${emberPipa(now, cfg.dedupJam)}`;
     let h: Database.RunResult | null = null;
-    try { h = sisip.run(kunci, chain, ca, r.caKunci, tok?.id ?? null, tok?.symbol ?? r.symbol, r.nSumber, r.nKeluarga, now, now, VERSI_PIPA); } catch (err) { catat("antre pipa_token", err); }
+    try { h = sisip.run(kunci, chain, ca, r.caKunci, tok?.id ?? null, tok?.symbol ?? r.symbol, r.nSumber, r.nKeluarga, keCorong ? "T0_ANTRE" : STATUS_CHAIN_DITUNDA, now, now, VERSI_PIPA); } catch (err) { catat("antre pipa_token", err); }
     if (!h || h.changes !== 1) continue;            // proses lain sudah mengantrekan token ini
+    if (!keCorong) { aman(() => db.prepare("UPDATE pipa_token SET alasan = ? WHERE id = ?").run(`chain ${chain} ditunda pemilik (corong: ${cfg.chains.join(", ")}) — dicatat, tidak diproses, tanpa kartu`, Number(h!.lastInsertRowid)), undefined); continue; }
     ring.nAntreBaru++;
     aman(() => nilai.run(Number(h.lastInsertRowid), now, now, r.alasanLayak, JSON.stringify({ sumber: r.sumber, keluarga: r.keluarga, kuat: r.kuat, pertama: r.pertama, terakhir: r.terakhir }), VERSI_PIPA), undefined);
     if (kirim(db, "alpha", chain, ca, kartuAlpha({ ...r, ca, symbol: tok?.symbol ?? r.symbol, chain }), now)) ring.nKartu++;
@@ -195,9 +200,9 @@ export async function alphaMasukTick(now = Date.now(), signal?: AbortSignal, db:
   if (!adaTabel(db, "pipa_alpha")) return null;
   KV_ALPHA_TERAKHIR.pada = now;
   const out: RingkasPutaranAlpha[] = [];
-  for (const chain of cfg.chains) {
+  for (const chain of [...new Set([...cfg.chains, ...cfg.chainsCatat])]) {
     if (signal?.aborted) break;
-    try { out.push(await alphaMasukChain(db, chain, now)); }
+    try { out.push(await alphaMasukChain(db, chain, now, { corong: cfg.chains.includes(chain) })); }
     catch (err) { logger.debug(`pipa alpha ${chain} gagal — ${String(err)}`); }
     await yieldLoop();
   }

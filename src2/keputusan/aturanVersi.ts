@@ -39,7 +39,9 @@ export type NamaAturan =
   // RUNNER DETECTION (T4): 8 cek mikro + skor entry per chain + LADS v2 + paper PA (19 Sep 2026).
   | "PIPA-RD"
   // RUNNER STATE pasca-entry + ARUS PENUH GeckoTerminal (19 Sep 2026).
-  | "PIPA-RS";
+  | "PIPA-RS"
+  // STANDARD CHECK minim UNKNOWN: valuasi berjenis, otoritas mint RPC, retry + EXPIRED, scan tidak memblokir, batas chain (19 Sep 2026).
+  | "PIPA-CEK";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -712,6 +714,26 @@ export const ATURAN_BEKU: AturanBeku[] = [
       intervalEvalMenit: 5, maksPosisi: 6, maksPanggilanPerPosisi: 8, kartuDeltaSkor: 8, tahanMaksJam: 72,
       geckoMaksPerMenit: 8, geckoSegarMenit: 4, tradeRetensiJam: 48, parsialMemenuhiWajib: false, bpLive: false, manualOrder: false,
     },
+  },
+  {
+    nama: "PIPA-CEK", versi: "PIPA-CEK-1", dibekukanPada: BEKU(2026, 9, 19, 11, 15), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 18:15 WIB
+    rationale:
+      "STANDARD CHECK (T0) minim UNKNOWN tanpa mengarang bukti — perintah pemilik 19 Sep + koreksi PM (astra/usulan/20260919-standard-check-dan-" +
+      "fokus-terbaru.md). VALUASI berjenjang dengan JENIS: harga x pasokan beredar / DexScreener marketCap (bila != fdv) = mc_sirkulasi; " +
+      "marketCap == fdv, fdv, GMGN mcap = fdv; harga x total supply (RPC mint Solana / totalSupply() EVM) = proksi_total_supply. FDV/proksi = " +
+      "BATAS ATAS MC: < $40k pasti NEW_PAIR; [40k, 40k x margin 2) = jalur UNKNOWN berlabel; [500k, 1 jt) = lingkup Badi ditandai. OTORITAS " +
+      "mint Solana via getAccountInfo jsonParsed (1 panggilan, hanya bila sumber pihak ketiga kosong): authority aktif = bendera (aturan " +
+      "mint/freeze lama tetap TOLAK), extension berbahaya (nonTransferable, permanentDelegate, transferHook, defaultAccountState=frozen, " +
+      "pausable) = TOLAK setara freeze authority, extension tak dikenal / parse gagal = UNKNOWN, TransferFee = pajak (aturan >= 10 % lama). " +
+      "SELLABILITY/honeypot TIDAK PERNAH diisi RPC — hanya data yang mengukur kemampuan jual. Data keamanan wajib boleh dipenuhi RPC akun " +
+      "mint (sumber langsung). RETRY T0/T1: UNKNOWN berjenis GALAT_AMBIL/CAKUPAN antre ulang 5/15/45 mnt (maks 3x) dengan data segar, " +
+      "kedaluwarsa 120 mnt -> EXPIRED (disimpan); kartu hanya hasil final/LOLOS/TOLAK. SCAN grup tidak memblokir T0: hanya cache; permintaan " +
+      "baru di latar untuk token LOLOS T0, ditempel ke pipa_nilai tahap SCAN (enrichment). CORONG hanya solana+robinhood; chain lain " +
+      "CHAIN_DITUNDA tanpa kartu; NEW_PAIR_BELUM_ADA tanpa kartu; SIAP pra-RD = SIAP_LEGACY tanpa backfill.",
+    universe: "token pipa asal alpha di T0/T1; solana + robinhood",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "Click (RH, mc null)", "xp (Solana, semua null)", "GREENLAND (honeypot/mint-freeze null)", "PYUSD & USDC (uji parse RPC nyata)"],
+    nilai: { batasBawahUsd: 40000, batasAtasUsd: 500000, valuasiProksiMargin: 2, retryJeda1: 5, retryJeda2: 15, retryJeda3: 45, kedaluwarsaMenit: 120, pajakTolakPct: 10,
+      chains: "solana,robinhood", scanMemblokir: false, rpcMengisiSellability: false, extBerbahaya: "nonTransferable,permanentDelegate,transferHook,defaultAccountState=frozen,pausable" },
   },
 ];
 
