@@ -14,7 +14,7 @@
 //                    pernah FAIL di sumber; dua kartu yang ada saling bertentangan (PASS vs WARN) → KONFLIK → WARN
 //                    (tidak memblokir). TIDAK menebak AND: bila kelak ada kartu FAIL dengan sh saja, aturan ini salah
 //                    dan harus naik versi.
-//   (c) marketcap  : di luar $40k–$500k BUKAN REJECT → vonis `OUTSIDE_BADI_SCOPE`; semua baris gerbang menjadi ❔
+//   (c) marketcap  : di luar $40k–$500k BUKAN REJECT → vonis `OUTSIDE_STANDARD_SCOPE` (nama lama `OUTSIDE_BADI_SCOPE` = alias baca); semua baris gerbang menjadi ❔
 //                    "mentah" (ambang Badi tidak dikalibrasi di luar semestanya). Batas ikut DI DALAM:
 //                    39.999 → DI_BAWAH · 40.000 & 500.000 → DALAM · 500.001 → DI_ATAS.
 // Murni kecuali `bacaMasukanGerbangPipa` (pembaca snapshot as-of, READ-ONLY).
@@ -24,7 +24,12 @@ import { gerbangBd, paramBd, rugAsOf, type BarisGerbang, type HasilGerbang, type
 export const VERSI_GERBANG_PIPA = "PIPA-GATE-1";
 
 export type LingkupBadi = "DALAM" | "DI_BAWAH" | "DI_ATAS" | "TAK_TERUKUR";
-export type VonisGerbangPipa = HasilGerbang["vonis"] | "OUTSIDE_BADI_SCOPE";
+export type VonisGerbangPipa = HasilGerbang["vonis"] | "OUTSIDE_STANDARD_SCOPE";
+/** Nama baru (perintah pemilik 19 Sep) + alias BACA untuk baris lama di pipa_nilai / pipa_token. */
+export const VONIS_LUAR_LINGKUP = "OUTSIDE_STANDARD_SCOPE";
+export const ALIAS_LUAR_LINGKUP = ["OUTSIDE_STANDARD_SCOPE", "OUTSIDE_BADI_SCOPE", "NEW_PAIR_BELUM_ADA"] as const;
+export const adalahLuarLingkup = (s: string | null | undefined): boolean => !!s && (ALIAS_LUAR_LINGKUP as readonly string[]).includes(s);
+export const ALASAN_DI_BAWAH = "MC < $40k (jalur new pair ditunda pemilik)";
 
 export interface MasukanGerbangPipa extends Omit<MasukanGerbang, "mintAuthority" | "freezeAuthority"> {
   chain: string;
@@ -82,22 +87,22 @@ export function gerbangPipa(m: MasukanGerbangPipa, p: ParamBd): HasilGerbangPipa
     if (b.nama === "churn_bot") return gerbangChurn(m, p);
     if (b.nama === "renounced") return gerbangRenounced(m.chain, m.mintAuthority, m.freezeAuthority);
     if (b.nama === "marketcap_range" && (lingkup === "DI_BAWAH" || lingkup === "DI_ATAS")) {
-      return { nama: b.nama, wajib: false, vonis: "unknown" as VonisGerbang, detail: `${uang(m.mcapUsd as number)} ${lingkup === "DI_BAWAH" ? `< ${uang(p.mcapMinUsd)}` : `> ${uang(p.mcapMaksUsd)}`} — OUTSIDE_BADI_SCOPE (bukan REJECT)` };
+      return { nama: b.nama, wajib: false, vonis: "unknown" as VonisGerbang, detail: `${uang(m.mcapUsd as number)} ${lingkup === "DI_BAWAH" ? `< ${uang(p.mcapMinUsd)}` : `> ${uang(p.mcapMaksUsd)}`} — di luar lingkup standar (bukan REJECT)` };
     }
     return b;
   });
   const luar = lingkup === "DI_BAWAH" || lingkup === "DI_ATAS";
   if (luar) {
-    // Di luar semesta kalibrasi: nilai mentah tetap terlihat, TIDAK ADA yang lolos/gagal atas nama ambang Badi.
+    // Di luar semesta kalibrasi: nilai mentah tetap terlihat, TIDAK ADA yang lolos/gagal atas nama ambang standar.
     baris = baris.map((b) => (b.nama === "marketcap_range" ? b : { nama: b.nama, wajib: false, vonis: "unknown" as VonisGerbang, detail: `mentah: ${b.detail}${b.vonis === "unknown" ? "" : ` (di dalam semesta = ${b.vonis})`}` }));
   }
   const nGagal = baris.filter((b) => b.wajib && b.vonis === "gagal").length;
   const nUnknown = baris.filter((b) => b.wajib && b.vonis === "unknown").length;
   const nOk = baris.filter((b) => b.vonis === "lolos").length;
-  const vonis: VonisGerbangPipa = luar ? "OUTSIDE_BADI_SCOPE" : nGagal > 0 ? "REJECT" : nUnknown > 0 ? "UNKNOWN" : "LOLOS";
+  const vonis: VonisGerbangPipa = luar ? VONIS_LUAR_LINGKUP : nGagal > 0 ? "REJECT" : nUnknown > 0 ? "UNKNOWN" : "LOLOS";
   const nWarn = baris.filter((b) => b.vonis === "warn").length;
   const alasan = luar
-    ? (lingkup === "DI_BAWAH" ? `OUTSIDE_BADI_SCOPE: MC ${uang(m.mcapUsd as number)} < ${uang(p.mcapMinUsd)} → jalur NEW_PAIR` : `OUTSIDE_BADI_SCOPE: MC ${uang(m.mcapUsd as number)} > ${uang(p.mcapMaksUsd)} → ambang Badi ❔ nilai mentah`)
+    ? (lingkup === "DI_BAWAH" ? `OUTSIDE_STANDARD_SCOPE: ${ALASAN_DI_BAWAH} — MC ${uang(m.mcapUsd as number)} < ${uang(p.mcapMinUsd)}` : `OUTSIDE_STANDARD_SCOPE: di luar lingkup standar (> $500k): ambang standar tidak berlaku, nilai mentah — MC ${uang(m.mcapUsd as number)} > ${uang(p.mcapMaksUsd)}`)
     : nGagal > 0 ? `❌ ${baris.filter((b) => b.wajib && b.vonis === "gagal").map((b) => `${b.nama}: ${b.detail}`).join("; ")}`
       : nUnknown > 0 ? `❔ gerbang wajib tidak terukur: ${baris.filter((b) => b.wajib && b.vonis === "unknown").map((b) => b.nama).join(", ")}`
         : `gerbang wajib terlewati${nWarn ? ` (${nWarn} ⚠️)` : ""}`;

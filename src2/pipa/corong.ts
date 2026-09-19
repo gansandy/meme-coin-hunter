@@ -16,7 +16,7 @@
 //   · klaim ber-ID: `klaim()` mengembalikan `klaim_id` unik, `selesaikanTahap` HANYA menerima hasil bila klaim_id masih
 //     sama (A klaim → kedaluwarsa → B klaim → A selesai = DITOLAK); kartu HANYA dikirim sesudah hasil diterima;
 //   · galat SQL dicatat ke `pipa_galat` — "kueri gagal" ≠ "tidak ada token";
-//   · gerbang cepat = PIPA-GATE-1 (`gerbangCepat.ts`), BD-2 tidak disentuh; OUTSIDE_BADI_SCOPE ≠ REJECT;
+//   · gerbang cepat = PIPA-GATE-1 (`gerbangCepat.ts`), BD-2 tidak disentuh; OUTSIDE_STANDARD_SCOPE ≠ REJECT;
 //   · T3 LOLOS = status `PLAN` (BUKAN siap entry). Urutan pemilik: STANDARD CHECK → DEEP ANALYSIS → RUNNER DETECTION
 //     (T4, BELUM ADA) → READY ENTRY → RUNNER STATE. Begitu evaluator T4 ada: `T4_TERPASANG = true` → T3 LOLOS → `T4_ANTRE`;
 //   · WAJIB vs OPSIONAL per chain: `kebijakan.ts`.
@@ -40,7 +40,7 @@ import { alasanScamDariGmgnJsonStr } from "../keputusan/scamTransferIn.js";
 import { randomUUID } from "node:crypto";
 import { VERSI_PIPA, yieldLoop } from "./alphaMasuk.js";
 import { kunciLonggar } from "./identitas.js";
-import { bacaGerbangCepatPipa, VERSI_GERBANG_PIPA, type HasilGerbangPipa, type LingkupBadi, type OtoritasT0 } from "./gerbangCepat.js";
+import { adalahLuarLingkup, ALASAN_DI_BAWAH, bacaGerbangCepatPipa, VERSI_GERBANG_PIPA, type HasilGerbangPipa, type LingkupBadi, type OtoritasT0 } from "./gerbangCepat.js";
 import { barisOpsionalHilang, peran, VERSI_KEBIJAKAN } from "./kebijakan.js";
 import { barisKartuDeep, putusanDeepT1, type DeepTercatat } from "./deepAnalysis.js";
 import { kartuCekStandar, kartuForensik, kartuPlan, kirimKartuPipa, type TerpenuhiPlan, type TopikPipa, type VonisPipa } from "./kartu.js";
@@ -61,8 +61,10 @@ export interface HasilTahap {
   /** Terisi bila UNKNOWN berasal dari data yang GAGAL DIAMBIL / cakupan wajib kosong (bukan vonis) → boleh antre ulang. */
   jenisUnknown?: JenisUnknown;
   vonis: VonisPipa; alasan: string; nilai: Record<string, unknown>; asOf: number;
-  /** Status tujuan yang MENGALAHKAN `statusSesudah` (OUTSIDE_BADI_SCOPE: NEW_PAIR_BELUM_ADA / T2_ANTRE). */
+  /** Status tujuan yang MENGALAHKAN `statusSesudah` (OUTSIDE_STANDARD_SCOPE: < $40k berhenti / > $500k → T2_ANTRE). */
   statusPaksa?: string;
+  /** Kartu susulan (T3D: kartu 📐 PLAN yang DITAHAN sejak T3) — dikirim sesudah `kartu`, juga hanya bila hasil diterima. */
+  kartuLain?: KartuTertunda[];
   /** Kartu yang BARU dikirim bila `selesaikanTahap` menerima hasil ini (klaim_id cocok). */
   kartu?: KartuTertunda | null;
   /** T3D: kuota deep habis → token DIKEMBALIKAN ke `T3D_ANTRE` (menunggu; bukan dilewati, bukan ditolak). */
@@ -74,6 +76,9 @@ export const T4_TERPASANG = true;
 export const STATUS_PLAN = "PLAN";
 export const STATUS_T4_ANTRE = "T4_ANTRE";
 export const STATUS_T3D_ANTRE = "T3D_ANTRE";
+/** MC < $40k: berhenti di gerbang TANPA kartu (jalur new pair ditunda pemilik, 19 Sep). Baris lama `NEW_PAIR_BELUM_ADA` = alias baca (migrasi 105 menyalinnya). */
+export const STATUS_LUAR_LINGKUP = "OUTSIDE_STANDARD_SCOPE";
+/** @deprecated nama lama — hanya alias BACA. */
 export const STATUS_NEW_PAIR_BELUM_ADA = "NEW_PAIR_BELUM_ADA";
 export const STATUS_EXPIRED = "EXPIRED";
 export const STATUS_CHAIN_DITUNDA = "CHAIN_DITUNDA";
@@ -217,7 +222,7 @@ export function statusSesudah(tahap: Tahap, vonis: VonisPipa, t4Terpasang: boole
  */
 export function selesaikanTahap(db: Database.Database, id: number, tahap: Tahap, h: HasilTahap, now: number, klaimId: string, tambahan: { jalur?: string | null; umurJam?: number | null } = {}): boolean {
   const ke = h.statusPaksa ?? statusSesudah(tahap, h.vonis);
-  const berhenti = ke === "TOLAK" || ke === "UNKNOWN" || ke === "TANPA_RENCANA" || ke === STATUS_NEW_PAIR_BELUM_ADA || ke === STATUS_EXPIRED;
+  const berhenti = ke === "TOLAK" || ke === "UNKNOWN" || ke === "TANPA_RENCANA" || adalahLuarLingkup(ke) || ke === STATUS_EXPIRED;
   const kolom = tahap.toLowerCase();
   const setKolom = tahap === "T3D" ? "" : `vonis_${kolom} = ?, pada_${kolom} = ?, `;   // T3D: tanpa kolom sendiri (tanpa migrasi) — jejaknya di pipa_nilai tahap 'T3D'
   const r = coba(db, `selesai:${tahap}`, () => db.transaction(() => {
@@ -318,7 +323,7 @@ export interface MasukanT1 {
 /**
  * MURNI. T1 menurut `kebijakan.ts`: satu penolak = TOLAK; gerbang cepat = satu-satunya komponen WAJIB (tak terukur →
  * UNKNOWN berhenti); rug/bundle/distribusi/scam OPSIONAL — hilang → tetap maju, nama-namanya di `opsionalHilang`
- * (❔ di kartu). `luar` terisi bila gerbang menyatakan OUTSIDE_BADI_SCOPE (bukan REJECT): pemanggil menentukan tujuan.
+ * (❔ di kartu). `luar` terisi bila gerbang menyatakan OUTSIDE_STANDARD_SCOPE (alias lama OUTSIDE_BADI_SCOPE; bukan REJECT): pemanggil menentukan tujuan.
  */
 export function vonisT1(m: MasukanT1): { vonis: VonisPipa; alasan: string; opsionalHilang: string[]; luar: LingkupBadi | null } {
   const opsionalHilang: string[] = [];
@@ -334,7 +339,7 @@ export function vonisT1(m: MasukanT1): { vonis: VonisPipa; alasan: string; opsio
   if (m.scam) tolak.push(`scam transfer-in: ${m.scam}`);
   if (tolak.length) return { vonis: "TOLAK", alasan: tolak.join("; "), opsionalHilang, luar: null };
   const ekor = opsionalHilang.length ? ` · opsional ❔: ${opsionalHilang.join(", ")}` : "";
-  if (m.gerbang?.vonis === "OUTSIDE_BADI_SCOPE") return { vonis: "UNKNOWN", alasan: `${m.gerbang.alasan}${ekor}`, opsionalHilang, luar: "lingkup" in m.gerbang ? m.gerbang.lingkup : null };
+  if (m.gerbang && adalahLuarLingkup(m.gerbang.vonis)) return { vonis: "UNKNOWN", alasan: `${m.gerbang.alasan}${ekor}`, opsionalHilang, luar: "lingkup" in m.gerbang ? m.gerbang.lingkup : null };
   if (m.gerbang?.vonis === "LOLOS") return { vonis: "LOLOS", alasan: `gerbang cepat LOLOS (${m.gerbang.skorKepatuhanPct.toFixed(0)} % ✅); tanpa penolak${ekor}`, opsionalHilang, luar: null };
   return { vonis: "UNKNOWN", alasan: m.gerbang ? `gerbang cepat UNKNOWN — ${m.gerbang.alasan}` : "gerbang cepat (WAJIB) tidak terukur (tanpa snapshot as-of)", opsionalHilang, luar: null };
 }
@@ -374,6 +379,14 @@ async function jalankanT0(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
     symbol: cek?.simbol ?? b.symbol, chain: b.chain, ca: b.ca, vonis: v.vonis, alasan: v.alasan, mc: valuasi?.nilai ?? cek?.pasar.mc ?? null, liq: cek?.pasar.liq ?? null,
     umurJam, jalur, scan: barisScan, periksa, opsionalHilang: v.opsionalHilang,
   });
+  // MC PASTI < $40k (MC beredar, atau FDV/proksi = batas atas MC, di bawah batas): JANGAN lolos ke tahap mana pun & TANPA kartu.
+  // TOLAK tetap TOLAK (bukti buruk terukur) tetapi juga tanpa kartu. Proksi DEKAT batas → jalur null → bukan cabang ini (tetap UNKNOWN berlabel).
+  if (jalur === "NEW_PAIR") {
+    const tolak = v.vonis === "TOLAK";
+    const alasan = tolak ? v.alasan : `${ALASAN_DI_BAWAH} — ${jv.label}`;
+    return { umurJam, jalur, h: { vonis: tolak ? "TOLAK" : "UNKNOWN", statusPaksa: tolak ? undefined : STATUS_LUAR_LINGKUP, alasan, asOf: asOfCek, kartu: undefined, nilai: {
+      luarLingkup: "DI_BAWAH", periksa, valuasi: valuasi ? { nilai: valuasi.nilai, jenis_valuasi: valuasi.jenis, sumber: valuasi.sumber, as_of: valuasi.asOf } : null, jalurValuasi: jv, vonisCek: v.vonis, alasanCek: v.alasan, umurJam, jalur } } };
+  }
   const ukur = aman(() => db.prepare("SELECT pertama_terlihat p FROM pipa_alpha WHERE chain = ? AND ca_kunci = ? ORDER BY diperbarui_pada DESC LIMIT 1").get(b.chain, b.ca_kunci) as { p: number } | undefined, undefined);
   return {
     umurJam, jalur,
@@ -427,11 +440,11 @@ async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
   // Galat SQL pada komponen WAJIB ≠ "tidak ada data": dinyatakan terang di alasan.
   if (v.vonis === "UNKNOWN" && !gq.ok) v = { vonis: "UNKNOWN", alasan: `GALAT SQL gerbang cepat (bukan ketiadaan data): ${gq.galat}` };
 
-  // OUTSIDE_BADI_SCOPE (bukan REJECT): < $40k → jalur NEW_PAIR (Ponyin, BELUM ADA → berhenti berlabel jelas);
+  // OUTSIDE_STANDARD_SCOPE (bukan REJECT): < $40k → BERHENTI tanpa kartu (jalur new pair ditunda pemilik);
   // > $500k → maju ke T2/T3, semua ambang Badi ❔ nilai mentah.
   let statusPaksa: string | undefined;
-  if (v1.luar === "DI_BAWAH") { statusPaksa = STATUS_NEW_PAIR_BELUM_ADA; v = { vonis: "UNKNOWN", alasan: `${v1.alasan} — jalur NEW_PAIR (Ponyin) BELUM DIBANGUN: berhenti di sini, BUKAN ditolak` }; }
-  else if (v1.luar === "DI_ATAS") { statusPaksa = "T2_ANTRE"; v = { vonis: "UNKNOWN", alasan: `${v1.alasan} — maju ke narasi/struktur TANPA vonis Badi` }; }
+  if (v1.luar === "DI_BAWAH") { statusPaksa = STATUS_LUAR_LINGKUP; v = { vonis: "UNKNOWN", alasan: `${ALASAN_DI_BAWAH} — ${v1.alasan}` }; }
+  else if (v1.luar === "DI_ATAS") { statusPaksa = "T2_ANTRE"; v = { vonis: "UNKNOWN", alasan: `${v1.alasan} — maju ke narasi/struktur TANPA vonis ambang standar` }; }
 
   // PIPA-2: T1 TIDAK memanggil deep analysis (mahal, berkuota) — deep dijalankan di T3D, hanya untuk token yang lolos narasi & punya plan.
   const deepMenyusul = v.vonis === "LOLOS" || statusPaksa === "T2_ANTRE";
@@ -439,7 +452,7 @@ async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
   const opsi = barisOpsionalHilang(v1.opsionalHilang);
   const teks = kartuForensik({
     symbol: b.symbol, chain: b.chain, ca: b.ca, vonis: v.vonis, alasan: v.alasan, gerbang: g.gerbang,
-    judulStatus: statusPaksa === STATUS_NEW_PAIR_BELUM_ADA ? "OUTSIDE_BADI_SCOPE → NEW_PAIR (belum ada)" : statusPaksa ? "OUTSIDE_BADI_SCOPE → maju, ambang Badi ❔" : undefined,
+    judulStatus: statusPaksa === STATUS_LUAR_LINGKUP ? "OUTSIDE_STANDARD_SCOPE → berhenti (MC < $40k)" : statusPaksa ? "OUTSIDE_STANDARD_SCOPE → maju, ambang standar ❔" : undefined,
     tambahan: [
       { nama: "skor rug", ikon: rug === null ? "❔" : rug.keras ? "❌" : rug.skor >= 50 ? "⚠️" : "✅", detail: rug === null ? "tidak terukur" : `${rug.skor} — ${rug.ringkas}` },
       { nama: "bundle (proksi kartu)", ikon: bundle === null || bundle.bundlePct === null ? "❔" : bundle.tolak ? "❌" : bundle.benderaTinggi ? "⚠️" : "✅", detail: bundle?.bundlePct === null || !bundle ? "tidak terukur" : bundle.tolak ?? bundle.label ?? `${bundle.bundlePct.toFixed(0)} %` },
@@ -450,10 +463,10 @@ async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
     deep: deepMenyusul ? ["🔬 Deep analysis on-chain menyusul bila token lolos narasi & punya plan"] : undefined,
     deep5: ds ? [{ nama: "fresh", nilai: pct(ds.freshPct) }, { nama: "insider", nilai: pct(ds.insiderPct) }, { nama: "top10", nilai: pct(ds.top10Pct) }, { nama: "bundle", nilai: pct(ds.bundlePct) }, { nama: "dev", nilai: ds.devRiwayat ?? "❔" }] : [],
   });
-  // NEW_PAIR_BELUM_ADA: jurus Ponyin DITUNDA pemilik (19 Sep) → berhenti TANPA kartu. UNKNOWN karena gerbang tak terukur = boleh antre ulang.
+  // MC < $40k (OUTSIDE_STANDARD_SCOPE): jalur new pair DITUNDA pemilik (19 Sep) → berhenti TANPA kartu. UNKNOWN karena gerbang tak terukur = boleh antre ulang.
   const jenisUnknown: JenisUnknown | undefined = v.vonis === "UNKNOWN" && !statusPaksa ? (!gq.ok ? "GALAT_AMBIL" : g.gerbang === null ? "CAKUPAN" : undefined) : undefined;
-  return { vonis: v.vonis, alasan: v.alasan, asOf: now, statusPaksa, jenisUnknown, kartu: statusPaksa === STATUS_NEW_PAIR_BELUM_ADA ? undefined : { topik: "forensik", teks }, nilai: {
-    gerbang: g.gerbang, versiGerbang: VERSI_GERBANG_PIPA, versiKebijakan: VERSI_KEBIJAKAN, lingkupBadi: v1.luar ?? (g.gerbang && "lingkup" in g.gerbang ? g.gerbang.lingkup : null), sumberOtoritas: g.sumberOtoritas ?? null,
+  return { vonis: v.vonis, alasan: v.alasan, asOf: now, statusPaksa, jenisUnknown, kartu: statusPaksa === STATUS_LUAR_LINGKUP ? undefined : { topik: "forensik", teks }, nilai: {
+    gerbang: g.gerbang, versiGerbang: VERSI_GERBANG_PIPA, versiKebijakan: VERSI_KEBIJAKAN, lingkupStandar: v1.luar ?? (g.gerbang && "lingkup" in g.gerbang ? g.gerbang.lingkup : null), lingkupBadi: v1.luar ?? (g.gerbang && "lingkup" in g.gerbang ? g.gerbang.lingkup : null), sumberOtoritas: g.sumberOtoritas ?? null,
     opsionalHilang: v1.opsionalHilang, galatSql, mcap: g.mcap, liq: g.liq, pasokan: g.pasokan, rug, bundle, distribusi: dist, scam, scamTerukur: !!gmgn, deep5,
     deep: null, deepTahap: "T3D" } };
 }
@@ -534,15 +547,16 @@ async function jalankanT3(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
   if (d.alasan !== null) return { vonis: "UNKNOWN", alasan: d.alasan, asOf: now, nilai: { nLilin: 0, pasokan: d.pasokan, liq: d.liq } };
   const r = a.tulis(d.lilin, now, d.liq);
   const ambil = r.ada && r.skenario.some((s) => s.ambil);
-  let kartu: KartuTertunda | null = null; let terpenuhi: TerpenuhiPlan | null = null;
+  // PIPA-2: kartu 📐 PLAN DITAHAN (disimpan di nilai T3) dan baru terbit SESUDAH T3D diterima — token yang di-TOLAK deep tidak pernah berkartu PLAN.
+  const kartu: KartuTertunda | null = null; let terpenuhi: TerpenuhiPlan | null = null; let kartuPlanTeks: string | null = null;
   if (ambil) {
     terpenuhi = terpenuhiPlan(db, b);
-    kartu = { topik: "siapEntry", teks: kartuPlan({ symbol: b.symbol, chain: b.chain, ca: b.ca, terpenuhi, r }) };
+    kartuPlanTeks = kartuPlan({ symbol: b.symbol, chain: b.chain, ca: b.ca, terpenuhi, r });
   }
   return {
     vonis: ambil ? "LOLOS" : r.ada ? "TOLAK" : "UNKNOWN", asOf: r.asOf, kartu,
     alasan: ambil ? `PLAN struktur ${r.skenario.filter((s) => s.ambil).map((s) => s.kode).join("/")} — BELUM dievaluasi Runner Detection` : r.ada ? "semua skenario SKIP (R:R / target tidak terdefinisi)" : r.alasan,
-    nilai: { ada: r.ada, terpenuhi, runnerDetection: "BELUM_ADA", mcKini: r.mcKini, ath: r.ath, invalidasi: r.invalidasi, impuls: r.impuls, fib: r.fib, level: r.level, resistance: r.resistance, skenario: r.skenario, nLilin: r.nLilin, versiRencana: r.versiAturan, pasokan: d.pasokan, liq: d.liq },
+    nilai: { ada: r.ada, terpenuhi, kartuPlanTeks, runnerDetection: "BELUM_ADA", mcKini: r.mcKini, ath: r.ath, invalidasi: r.invalidasi, impuls: r.impuls, fib: r.fib, level: r.level, resistance: r.resistance, skenario: r.skenario, nLilin: r.nLilin, versiRencana: r.versiAturan, pasokan: d.pasokan, liq: d.liq },
   };
 }
 
@@ -554,7 +568,9 @@ async function jalankanT3(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
  */
 async function jalankanT3D(db: Database.Database, b: BarisPipa, a: AlatPipa, now: number, signal?: AbortSignal): Promise<HasilTahap> {
   const c = getConfig().pipa.deep;
-  if (b.chain !== "solana") return { vonis: "LOLOS", alasan: "deep: tidak tersedia untuk chain ini", asOf: now, nilai: { deep: null, tanda: "deep: tidak tersedia untuk chain ini", versiUrutan: VERSI_URUTAN } };
+  const planTeks = aman(() => (JSON.parse((db.prepare("SELECT nilai_json FROM pipa_nilai WHERE pipa_token_id = ? AND tahap = 'T3' AND vonis = 'LOLOS' ORDER BY id DESC LIMIT 1").get(b.id) as { nilai_json: string } | undefined)?.nilai_json ?? "null") as { kartuPlanTeks?: string | null } | null)?.kartuPlanTeks ?? null, null);
+  const kartuLain: KartuTertunda[] = planTeks ? [{ topik: "siapEntry", teks: planTeks }] : [];
+  if (b.chain !== "solana") return { vonis: "LOLOS", alasan: "deep: tidak tersedia untuk chain ini", asOf: now, kartuLain, nilai: { deep: null, tanda: "deep: tidak tersedia untuk chain ini", versiUrutan: VERSI_URUTAN } };
   let deep: DeepTercatat | null = null;
   if (c.aktif) deep = a.deep ? await a.deep(db, b.chain, b.ca, now, signal).catch((err): DeepTercatat => ({ hasil: null, dariCache: false, sebabKosong: `galat: ${String(err).slice(0, 100)}`, nPanggilan: 0, durasiMs: 0, catatan: [] })) : null;
   const sebab = !c.aktif ? "nonaktif (pipa.deep.aktif)" : deep?.sebabKosong ?? "tidak dijalankan";
@@ -575,7 +591,7 @@ async function jalankanT3D(db: Database.Database, b: BarisPipa, a: AlatPipa, now
     ...(deep?.hasil ? barisKartuDeep(deep.hasil) : [`🔬 DEEP ANALYSIS — ${p.tanda}`]),
     `Putusan: ${alasan}`,
   ].join("\n");
-  return { vonis, alasan, asOf: now, kartu: { topik: "forensik", teks, tanpaDedup: true }, nilai: {
+  return { vonis, alasan, asOf: now, kartu: { topik: "forensik", teks, tanpaDedup: true }, kartuLain: p.tolak ? [] : kartuLain.map((k) => ({ ...k, teks: `${k.teks}\n🔬 ${p.tanda}` })), nilai: {
     tanda: p.tanda, kuotaHabis, menungguMs: menunggu, versiUrutan: VERSI_URUTAN,
     deep: deep ? { dariCache: deep.dariCache, sebabKosong: deep.sebabKosong, nPanggilan: deep.nPanggilan, durasiMs: deep.durasiMs, catatan: deep.catatan, hasil: deep.hasil } : null } };
 }
@@ -652,9 +668,10 @@ export async function corongTick(now = Date.now(), signal?: AbortSignal, db: Dat
         const ke = h.statusPaksa ?? statusSesudah(tahap, h.vonis);
         // maju ke tahap berikutnya → hitungan percobaan milik tahap ITU dimulai dari nol
         if (adaKolom && /_ANTRE$/.test(ke)) aman(() => db.prepare("UPDATE pipa_token SET percobaan = 0, coba_lagi_pada = NULL WHERE id = ?").run(b.id), null);
-        if (ke === STATUS_PLAN || ke === STATUS_T4_ANTRE) { ring.plan++; ring.siap++; } else if (ke === "TOLAK") ring.tolak++; else if (ke === "UNKNOWN" || ke === "TANPA_RENCANA" || ke === STATUS_NEW_PAIR_BELUM_ADA) ring.unknown++;
+        if (ke === STATUS_PLAN || ke === STATUS_T4_ANTRE) { ring.plan++; ring.siap++; } else if (ke === "TOLAK") ring.tolak++; else if (ke === "UNKNOWN" || ke === "TANPA_RENCANA" || adalahLuarLingkup(ke)) ring.unknown++;
         // Kartu HANYA sesudah hasil DITERIMA (klaim_id cocok). Hasil pemanggil lama yang klaimnya kedaluwarsa tidak berkartu.
         if (h.kartu && aman(() => a.kartu(db, h.kartu!.topik, b.chain, b.ca, h.kartu!.teks, now, h.kartu!.tanpaDedup ? { tanpaDedup: true } : undefined), false)) ring.kartu++;
+        for (const k of h.kartuLain ?? []) if (aman(() => a.kartu(db, k.topik, b.chain, b.ca, k.teks, now, k.tanpaDedup ? { tanpaDedup: true } : undefined), false)) ring.kartu++;
         // prioritas kuota scan = token yang SUDAH LOLOS T0 (bukan semua alpha); tidak ditunggu
         if (tahap === "T0" && h.vonis === "LOLOS" && getConfig().pipa.scanTidakMemblokir) aman(() => a.scanLatar?.(db, b.id, b.ca, b.chain), undefined);
       } else {

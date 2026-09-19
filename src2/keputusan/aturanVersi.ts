@@ -728,7 +728,10 @@ export const ATURAN_BEKU: AturanBeku[] = [
       "bertanda 'deep: ❔'). Kuota habis = MENUNGGU di T3D_ANTRE (bukan dilewati/ditolak), maks 30 menit sejak T3 lalu maju bertanda " +
       "'deep: ❔ kuota'; urutan layanan n_sumber terbanyak lalu tertua. Kuota 6 -> 15 token/jam; cache 30 menit & anggaran per token " +
       "tetap. Nilai mentah ke pipa_nilai tahap 'T3D' (versi_aturan PIPA-2); baris PIPA-1 lama (deep di nilai T1) tetap terbaca. " +
-      "Tidak menambah saringan — hanya memindahkan yang sudah ada.",
+      "Tidak menambah saringan — hanya memindahkan yang sudah ada. Kartu PLAN (siapEntry) DITAHAN sampai T3D diterima: token yang " +
+      "di-TOLAK deep tidak pernah berkartu PLAN. NAMA (perintah pemilik 19 Sep): OUTSIDE_BADI_SCOPE -> OUTSIDE_STANDARD_SCOPE / 'di luar " +
+      "lingkup standar'; MC < $40k = BERHENTI di gerbang (T0 bila valuasi pasti < batas, atau T1) TANPA kartu, status OUTSIDE_STANDARD_SCOPE " +
+      "(jalur new pair ditunda pemilik); status lama NEW_PAIR_BELUM_ADA = alias baca (migrasi 105). > $500k perilaku tetap (maju, nilai mentah).",
     universe: "token pipa yang lolos T3 (punya plan); deep hanya solana",
     kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "snapshot produksi 19 Sep: 51 lolos T1 / 29 TANPA_RENCANA"],
     nilai: { deepDiTahap: "T3D", t1MemanggilDeep: false, maksTokenPerJam: 15, tungguKuotaMenit: 30, cacheMenit: 30, maksPanggilanPerToken: 25, urutanLayanan: "n_sumber DESC, dibuat_pada", modalUsd: 0 },

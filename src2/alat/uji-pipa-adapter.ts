@@ -102,7 +102,7 @@ console.log("\nA. Token LENGKAP lewat adapter asli: alpha → T0 → T1 (PIPA-GA
 }
 
 // ═══════════════════════════ B. kehilangan data wajib ═══════════════════════════
-console.log("\nB. Kehilangan data WAJIB → UNKNOWN berhenti (bukan lolos, bukan tolak); OUTSIDE_BADI_SCOPE");
+console.log("\nB. Kehilangan data WAJIB → UNKNOWN berhenti (bukan lolos, bukan tolak); OUTSIDE_STANDARD_SCOPE");
 {
   const { db, terkirim, alat, kartu } = siapkan();
   tanamToken(db, CA_B, { snapshot: false }); duaKeluarga(db, CA_B);
@@ -113,17 +113,18 @@ console.log("\nB. Kehilangan data WAJIB → UNKNOWN berhenti (bukan lolos, bukan
   harap(b.status === "UNKNOWN" && b.tahap_berhenti === "T1" && /WAJIB\) tidak terukur/.test(b.alasan), `tanpa snapshot as-of → gerbang cepat (WAJIB) tak terukur → UNKNOWN @T1 ("${b.alasan.slice(0, 70)}")`);
   harap(b2.status === "UNKNOWN" && b2.tahap_berhenti === "T1" && /renounced/.test(b2.alasan), `mint authority null (freeze false) → renounced UNKNOWN → berhenti ("${b2.alasan.slice(0, 80)}")`);
   harap(!terkirim.some((k) => k.topik === "siapEntry"), "tidak ada kartu PLAN untuk token yang kehilangan data wajib");
-  // OUTSIDE_BADI_SCOPE lewat adapter asli
+  // OUTSIDE_STANDARD_SCOPE lewat adapter asli
   tanamToken(db, CA_K, { mc: 30_000 }); duaKeluarga(db, CA_K);
   tanamToken(db, CA_G, { mc: 900_000 }); duaKeluarga(db, CA_G);
   await alphaMasukChain(db, "solana", KINI + 10, { hijau: () => new Set(), kartu });
   await putar(db, alat, 6);
   const k = status(db, CA_K); const g = status(db, CA_G);
-  harap(k.status === "NEW_PAIR_BELUM_ADA" && k.tahap_berhenti === "T1" && k.vonis_t1 === "UNKNOWN" && /BUKAN ditolak/.test(k.alasan), "MC $30k → OUTSIDE_BADI_SCOPE → berhenti berlabel NEW_PAIR_BELUM_ADA (bukan TOLAK)");
-  harap(g.status === "T4_ANTRE" && g.vonis_t1 === "UNKNOWN" && g.vonis_t3 === "LOLOS", `MC $900k → OUTSIDE_BADI_SCOPE → MAJU ke T2/T3 (vonis T1 UNKNOWN, bukan REJECT) → ${g.status}`);
+  harap(k.status === "OUTSIDE_STANDARD_SCOPE" && (k.tahap_berhenti === "T0" || k.tahap_berhenti === "T1") && k.vonis_t1 !== "LOLOS" && /MC < \$40k \(jalur new pair ditunda pemilik\)/.test(k.alasan), `MC $30k → OUTSIDE_STANDARD_SCOPE: berhenti di gerbang (@${k.tahap_berhenti}), tidak lolos ke tahap mana pun (bukan TOLAK)`);
+  harap(!terkirim.some((x) => x.ca === CA_K && x.topik !== "alpha"), "MC $30k: TANPA kartu cek standar / forensik / plan");
+  harap(g.status === "T4_ANTRE" && g.vonis_t1 === "UNKNOWN" && g.vonis_t3 === "LOLOS", `MC $900k → OUTSIDE_STANDARD_SCOPE → MAJU ke T2/T3 (vonis T1 UNKNOWN, bukan REJECT) → ${g.status}`);
   const fg = terkirim.find((x) => x.topik === "forensik" && x.ca === CA_G)!;
   if (process.env.PIPA_UJI_DUMP) db.prepare("VACUUM INTO ?").run(process.env.PIPA_UJI_DUMP);   // bahan uji asap pipa-snapshot.ts (berkas sementara)
-  harap(/OUTSIDE_BADI_SCOPE → maju, ambang Badi ❔/.test(fg.teks) && /❔ likuiditas: mentah:/.test(fg.teks), "kartu > $500k: semua ambang Badi ❔ nilai mentah");
+  harap(/OUTSIDE_STANDARD_SCOPE → maju, ambang standar ❔/.test(fg.teks) && /di luar lingkup standar \(> \$500k\): ambang standar tidak berlaku, nilai mentah/.test(fg.teks) && /❔ likuiditas: mentah:/.test(fg.teks) && !/BADI_SCOPE|lingkup Badi/i.test(fg.teks), "kartu > $500k: 'di luar lingkup standar (> $500k): ambang standar tidak berlaku, nilai mentah', semua ambang ❔");
 }
 
 // ═══════════════════════════ C. gagal SQL ═══════════════════════════

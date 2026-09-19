@@ -5,6 +5,8 @@ import { getConfig } from "../config.js";
 import { jalankanMigrasiKe } from "../db/database.js";
 import { aturanAktif } from "../keputusan/aturanVersi.js";
 import type { HasilGerbang } from "../belajar/bd.js";
+import { readFileSync } from "node:fs";
+import { teksPipa } from "../pipa/perintah.js";
 import { corongTick, klaim, lepasKlaimBasi, selesaikanTahap, statusSesudah, type AlatPipa } from "../pipa/corong.js";
 import {
   AMBANG_DEEP, VERSI_DEEP, barisKartuDeep, deepUntukToken, holderDariGmgn, kumpulkanDeep, nilaiDeep, putusanDeepT1,
@@ -250,8 +252,9 @@ console.log("\n5. Cache 30 menit, kuota per jam, sambungan T1");
   const alat = (deep: AlatPipa["deep"]): AlatPipa => ({
     scan: async () => null, cek: async () => null, gerbangCepat: () => ({ gerbang, pasokan: 1e9, liq: 30_000, mcap: 100_000 }), distribusi: async () => null, narasiTema: () => [],
     lilin: async () => ({ lilin: [], pasokan: null, liq: null, alasan: "uji: tanpa lilin" }), tulis: () => { throw new Error("tak dipakai"); },
-    kartu: (_d, _t, _c, _ca, teks) => { kartuTeks.push(teks); return true; }, deep,
+    kartu: (_d, topik, _c, ca, teks) => { kartuTeks.push(teks); kartuTopik.push(`${topik}|${ca}`); return true; }, deep,
   });
+  const kartuTopik: string[] = [];
   const db3 = new Database(":memory:"); jalankanMigrasiKe(db3);
   const masuk = (ca: string, chain = "solana", status = "T3D_ANTRE", nSumber = 1, dibuat = kini, padaT3: number | null = kini): number => Number(db3.prepare(
     "INSERT INTO pipa_token (kunci, chain, ca, ca_kunci, status, n_sumber, dibuat_pada, diperbarui_pada, pada_t3, versi_aturan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PIPA-1')").run(`${chain}|${ca}`, chain, ca, ca.toLowerCase(), status, nSumber, dibuat, kini, padaT3).lastInsertRowid);
@@ -287,6 +290,30 @@ console.log("\n5. Cache 30 menit, kuota per jam, sambungan T1");
   harap(dipanggil === 0 && lihat(idF).status === "T4_ANTRE" && /deep: tidak tersedia untuk chain ini/.test(lihat(idF).alasan) && kartuTeks.length === nKartu, "chain non-Solana: lewat T3D tanpa memanggil deep, bercatatan, tanpa kartu");
   const idG = masuk("TokLuar"); await corongTick(kini + 6, undefined, db3, alat(hasilTetap(dasar(dua0((i) => (i < 9 ? { lahirDetik: TOKEN_LAHIR + JAM } : {})), { mcUsd: 2_000_000 }))));
   harap(lihat(idG).status === "T4_ANTRE" && /nilai mentah \(> \$500k\)/.test(lihat(idG).alasan), "MC $2M dengan nilai mentah buruk → TIDAK ditolak, label 'nilai mentah (> $500k)'");
+
+  // kartu 📐 PLAN ditahan sejak T3 → terbit HANYA sesudah T3D diterima (LOLOS / tak-terukur-maju); TOLAK deep = tidak pernah berkartu PLAN
+  const tanamPlan = (id: number): void => { db3.prepare("INSERT INTO pipa_nilai (pipa_token_id, tahap, pada, as_of, vonis, alasan, nilai_json, versi_aturan) VALUES (?, 'T3', ?, ?, 'LOLOS', 'uji', ?, 'PIPA-1')").run(id, kini, kini, JSON.stringify({ kartuPlanTeks: "📐 PLAN uji" })); };
+  const idP1 = masuk("PlanTolak"); tanamPlan(idP1); await corongTick(kini + 9, undefined, db3, alat(hasilTetap(dasar(dua0(), { dev: { ...devBersih, nTokenDibuat: 10_304 } }))));
+  const idP2 = masuk("PlanLolos"); tanamPlan(idP2); await corongTick(kini + 10, undefined, db3, alat(hasilTetap(dasar(dua0()))));
+  const idP3 = masuk("PlanTakTerukur"); tanamPlan(idP3); await corongTick(kini + 11, undefined, db3, alat(async () => { throw new Error("rpc"); }));
+  const idP4 = masuk("0xPlanRh", "robinhood"); tanamPlan(idP4); await corongTick(kini + 12, undefined, db3, alat(hitung));
+  harap(lihat(idP1).status === "TOLAK" && !kartuTopik.includes("siapEntry|PlanTolak") && kartuTopik.includes("forensik|PlanTolak"), "deep TOLAK → TIDAK PERNAH berkartu 📐 PLAN (hanya kartu deep)");
+  harap(lihat(idP2).status === "T4_ANTRE" && lihat(idP4).status === "T4_ANTRE" && kartuTopik.includes("siapEntry|PlanLolos") && kartuTopik.includes("siapEntry|PlanTakTerukur") && kartuTopik.includes("siapEntry|0xPlanRh"), "kartu 📐 PLAN terbit sesudah T3D diterima: LOLOS · tak-terukur-maju · chain non-Solana");
+  harap(lihat(idP3).status === "T4_ANTRE" && kartuTeks.some((x) => /^📐 PLAN uji\n🔬 deep: ❔ galat/.test(x)), "kartu PLAN membawa tanda deep (❔ bila tak terukur)");
+
+  // MC < $40k di gerbang T1 (nama baru & alias lama) → berhenti TANPA kartu, status OUTSIDE_STANDARD_SCOPE
+  for (const [ca, nama] of [["TokKecil", "OUTSIDE_STANDARD_SCOPE"], ["TokKecilLama", "OUTSIDE_BADI_SCOPE"]] as const) {
+    const gK = { vonis: nama, lingkup: "DI_BAWAH", alasan: "MC $39,999 < $40,000", skorKepatuhanPct: 0, baris: [] } as unknown as HasilGerbang;
+    const idK2 = masuk(ca, "solana", "T1_ANTRE"); const nSblm = kartuTopik.length;
+    await corongTick(kini + 13, undefined, db3, { ...alat(hitung), gerbangCepat: () => ({ gerbang: gK, pasokan: 1e9, liq: 9_000, mcap: 39_999 }) });
+    const K2 = lihat(idK2, "T1");
+    harap(K2.status === "OUTSIDE_STANDARD_SCOPE" && K2.tahap_berhenti === "T1" && /MC < \$40k \(jalur new pair ditunda pemilik\)/.test(K2.alasan) && kartuTopik.length === nSblm, `gerbang ${nama} DI_BAWAH → status OUTSIDE_STANDARD_SCOPE @T1, tanpa kartu, tidak maju`);
+  }
+  // migrasi 105 idempoten: baris lama NEW_PAIR_BELUM_ADA → OUTSIDE_STANDARD_SCOPE
+  const idL = masuk("TokLama", "solana", "NEW_PAIR_BELUM_ADA");
+  const sql105 = readFileSync(new URL("../db/migrations/105_pipa_luar_lingkup_standar.sql", import.meta.url), "utf8").trim();
+  const n105a = db3.prepare(sql105).run().changes; const n105b = db3.prepare(sql105).run().changes;
+  harap(n105a === 1 && n105b === 0 && lihat(idL).status === "OUTSIDE_STANDARD_SCOPE" && /lingkup standar/.test(teksPipa(db3, kini)) && !/NEW_PAIR_BELUM_ADA|BADI_SCOPE/.test(teksPipa(db3, kini)), "migrasi 105 (2× = idempoten) menyalin status lama; /pipa tidak lagi menampilkan nama lama");
 
   // kuota habis → MENUNGGU di T3D_ANTRE; sesudah 30 menit maju bertanda
   const tunggu = getConfig().pipa.deep.tungguKuotaMenit;

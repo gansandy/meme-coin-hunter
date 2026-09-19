@@ -33,7 +33,7 @@ export const MANIFEST_AMBANG: Ambang[] = [
   { kunci: "marketcap_range", nama: "rentang market cap", nilai: "40.000–500.000", unit: "USD", penyebut: "-", pembanding: "40.000 ≤ MC ≤ 500.000 (kedua batas ikut di dalam)",
     peran: "INFO", semesta: "penentu semesta itu sendiri", unknown: "MC null → gerbang UNKNOWN (berhenti)",
     sumber: "msg 341 (5 Sep 2026) & 354: 'rentang $40k–$500k'", status: "DIAMATI",
-    catatan: "PIPA-GATE-1: di luar rentang = OUTSIDE_BADI_SCOPE (BUKAN REJECT). < $40k → jalur NEW_PAIR (Ponyin; $40k = keputusan pemilik 19 Sep untuk FIELD jalur, belum disetujui sebagai batas strategi Ponyin). > $500k → maju dengan semua ambang Badi ❔ nilai mentah." },
+    catatan: "PIPA-GATE-1: di luar rentang = OUTSIDE_STANDARD_SCOPE / di luar lingkup standar (BUKAN REJECT; nama lama OUTSIDE_BADI_SCOPE). < $40k → BERHENTI tanpa kartu, jalur new pair ditunda pemilik (Ponyin; $40k = keputusan pemilik 19 Sep untuk FIELD jalur, belum disetujui sebagai batas strategi Ponyin). > $500k → maju dengan semua ambang Badi ❔ nilai mentah." },
   { kunci: "likuiditas", nama: "likuiditas pool", nilai: "hard 10.000 · soft 20.000", unit: "USD", penyebut: "-", pembanding: "< hard = FAIL · hard ≤ x < soft = WARN",
     peran: "FAIL", semesta: S, unknown: "null → UNKNOWN (wajib)",
     sumber: "msg 341 (5 Sep) menulis hard $6k / soft $20k; kartu 15 Sep hard $10k (dipakai BD-2)", status: "KONFLIK",

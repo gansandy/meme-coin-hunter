@@ -43,7 +43,7 @@ export function jalurDariValuasi(v: Valuasi | null, umurJam: number | null, dasa
   // FDV/proksi = BATAS ATAS MC beredar
   if (v.nilai < o.batasBawahUsd) return { jalur: dasar(umurJam, v.nilai), label: `${LABEL_VALUASI[v.jenis]} $${Math.round(v.nilai)} < batas — MC beredar ≤ nilai ini, jadi pasti di bawah batas`, proksiDekatBatas: false };
   if (v.nilai < o.batasBawahUsd * o.margin) return { jalur: null, label: `UNKNOWN: hanya ${LABEL_VALUASI[v.jenis]} $${Math.round(v.nilai)} — dekat batas $${o.batasBawahUsd}; MC beredar bisa di bawahnya`, proksiDekatBatas: true };
-  if (v.nilai >= o.batasAtasUsd && v.nilai < o.batasAtasUsd * o.margin) return { jalur: dasar(umurJam, v.nilai), label: `${LABEL_VALUASI[v.jenis]} $${Math.round(v.nilai)} — dekat batas atas $${o.batasAtasUsd}: lingkup Badi ❔ (MC beredar bisa masih di dalam)`, proksiDekatBatas: true };
+  if (v.nilai >= o.batasAtasUsd && v.nilai < o.batasAtasUsd * o.margin) return { jalur: dasar(umurJam, v.nilai), label: `${LABEL_VALUASI[v.jenis]} $${Math.round(v.nilai)} — dekat batas atas $${o.batasAtasUsd}: lingkup standar ❔ (MC beredar bisa masih di dalam)`, proksiDekatBatas: true };
   return { jalur: dasar(umurJam, v.nilai), label: `${LABEL_VALUASI[v.jenis]} — ${v.sumber}`, proksiDekatBatas: false };
 }
 

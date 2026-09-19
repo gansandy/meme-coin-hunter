@@ -153,12 +153,12 @@ console.log(`\n6. Gerbang cepat ${VERSI_GERBANG_PIPA} (BD-2 tidak diubah)`);
   // (c) lingkup
   const L = (mc: number) => gerbangPipa(M({ mcapUsd: mc, liqUsd: mc * 0.3, vol24Usd: mc }), p);
   harap(lingkupBadi(39_999, p) === "DI_BAWAH" && lingkupBadi(40_000, p) === "DALAM" && lingkupBadi(500_000, p) === "DALAM" && lingkupBadi(500_001, p) === "DI_ATAS" && lingkupBadi(null, p) === "TAK_TERUKUR", "(c) batas: 39.999 DI_BAWAH · 40.000 DALAM · 500.000 DALAM · 500.001 DI_ATAS · null TAK_TERUKUR");
-  harap(L(39_999).vonis === "OUTSIDE_BADI_SCOPE" && L(500_001).vonis === "OUTSIDE_BADI_SCOPE" && L(40_000).vonis === "LOLOS" && L(500_000).vonis === "LOLOS", "(c) di luar rentang = OUTSIDE_BADI_SCOPE (bukan REJECT); tepat di batas = dinilai normal");
+  harap(L(39_999).vonis === "OUTSIDE_STANDARD_SCOPE" && L(500_001).vonis === "OUTSIDE_STANDARD_SCOPE" && /MC < \$40k \(jalur new pair ditunda pemilik\)/.test(L(39_999).alasan) && /di luar lingkup standar \(> \$500k\): ambang standar tidak berlaku, nilai mentah/.test(L(500_001).alasan) && L(40_000).vonis === "LOLOS" && L(500_000).vonis === "LOLOS", "(c) 39.999 / 500.001 = OUTSIDE_STANDARD_SCOPE (bukan REJECT); tepat di batas = dinilai normal");
   harap(gerbangBd(M({ mcapUsd: 500_001, liqUsd: 150_000, vol24Usd: 500_001 }), p).vonis === "REJECT", "(c) BD-2 (beku) tetap REJECT di 500.001 — tidak diubah");
   const atas = L(2_000_000);
   harap(atas.baris.every((b) => b.vonis === "unknown" && !b.wajib) && atas.baris.some((b) => /^mentah: /.test(b.detail)) && atas.nGagal === 0, "(c) > $500k: SEMUA baris ❔ 'mentah', tidak ada yang lolos/gagal atas nama ambang Badi");
   const jelek = gerbangPipa(M({ mcapUsd: 2_000_000, liqUsd: 1_000, vol24Usd: 2_000_000 * 50, mintAuthority: true }), p);
-  harap(jelek.vonis === "OUTSIDE_BADI_SCOPE" && jelek.baris.some((b) => /di dalam semesta = gagal/.test(b.detail)), "(c) nilai buruk di luar semesta tetap TERLIHAT ('di dalam semesta = gagal') tetapi tidak memvonis");
+  harap(jelek.vonis === "OUTSIDE_STANDARD_SCOPE" && jelek.baris.some((b) => /di dalam semesta = gagal/.test(b.detail)), "(c) nilai buruk di luar semesta tetap TERLIHAT ('di dalam semesta = gagal') tetapi tidak memvonis");
   const v = vonisT1({ gerbang: L(39_999), rug: null, bundle: null, distribusi: null, scam: null, scamTerukur: false });
   harap(v.vonis === "UNKNOWN" && v.luar === "DI_BAWAH" && vonisT1({ gerbang: L(500_001), rug: null, bundle: null, distribusi: null, scam: "didebu", scamTerukur: true }).vonis === "TOLAK", "(c) vonisT1: OUTSIDE → UNKNOWN + luar; penolak KITA (scam) tetap menolak di luar semesta");
   harap(gerbangPipa(M({ mcapUsd: null }), p).vonis === "UNKNOWN", "(c) MC null → UNKNOWN (bukan OUTSIDE)");
