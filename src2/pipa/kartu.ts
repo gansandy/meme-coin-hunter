@@ -98,8 +98,19 @@ export function kirimKartuPipa(db: Database.Database, topik: TopikPipa, chain: s
     // DB yang belum bermigrasi 100 (tanpa kolom ca_kunci_status) → tulis bentuk lama
     ?? aman(() => db.prepare("INSERT OR IGNORE INTO pipa_kartu (kunci, topik, chain, ca_kunci, pada, tujuan) VALUES (?, ?, ?, ?, ?, ?)").run(kunci, topik, chain, caKunci, now, tujuan), null);
   if (!h || h.changes !== 1) return false;
-  (opsi.kirim ?? notifyPipa)(topik, teks);
+  (opsi.kirim ?? notifyPipa)(topik, denganTautan(chain, ca, teks));
   return true;
+}
+
+/** Baris tautan di kaki SEMUA kartu pipa (pemilik 20 Sep 2026: "gada link ke gmgn"). URL polos → otomatis bisa diklik di
+ *  Telegram baik kartu HTML maupun Markdown ringan; tidak ditambahkan dua kali. */
+const JALUR_GMGN: Record<string, string> = { solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" };
+const JALUR_DEX: Record<string, string> = { solana: "solana", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" };
+export function denganTautan(chain: string, ca: string, teks: string): string {
+  if (teks.includes("gmgn.ai/")) return teks;
+  const g = JALUR_GMGN[chain], d = JALUR_DEX[chain];
+  const baris = [g ? `GMGN: https://gmgn.ai/${g}/token/${ca}` : null, d ? `Dex: https://dexscreener.com/${d}/${ca}` : null].filter(Boolean);
+  return baris.length ? [teks, ...baris].join("\n") : teks;
 }
 
 // ═══════════════════════════ 3. Isi kartu ═══════════════════════════

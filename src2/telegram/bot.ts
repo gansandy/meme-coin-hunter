@@ -1059,7 +1059,9 @@ export async function sendMessageKe(chat: number, text: string, markdown = false
   const topik = messageThreadId ? { message_thread_id: messageThreadId } : {};
   try {
     const msg = markdown
-      ? await bot.api.sendMessage(chat, markdownRinganKeHtml(text), { link_preview_options: { is_disabled: true }, parse_mode: "HTML", ...topik })
+      // Kartu yang SUDAH HTML (READY ENTRY, Runner State, PA: <b>/<code>) jangan di-escape ulang — 20 Sep 2026 pemilik: "CA di group
+      // entry ga bisa dicopy" (tag tampil mentah). Kartu bergaya Markdown ringan tetap dikonversi.
+      ? await bot.api.sendMessage(chat, /<\/(b|code|i|a|pre)>/.test(text) ? text : markdownRinganKeHtml(text), { link_preview_options: { is_disabled: true }, parse_mode: "HTML", ...topik })
       : await bot.api.sendMessage(chat, text, { link_preview_options: { is_disabled: true }, ...topik });
     return msg.message_id;
   } catch (err) {
