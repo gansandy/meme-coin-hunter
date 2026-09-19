@@ -5,7 +5,7 @@ import { getConfig } from "../config.js";
 import { jalankanMigrasiKe } from "../db/database.js";
 import { aturanAktif } from "../keputusan/aturanVersi.js";
 import type { HasilGerbang } from "../belajar/bd.js";
-import { corongTick, type AlatPipa } from "../pipa/corong.js";
+import { corongTick, klaim, lepasKlaimBasi, selesaikanTahap, statusSesudah, type AlatPipa } from "../pipa/corong.js";
 import {
   AMBANG_DEEP, VERSI_DEEP, barisKartuDeep, deepUntukToken, holderDariGmgn, kumpulkanDeep, nilaiDeep, putusanDeepT1,
   type DevDeep, type HolderDeep, type KlienDeep, type MasukanDeep,
@@ -244,37 +244,83 @@ console.log("\n5. Cache 30 menit, kuota per jam, sambungan T1");
   harap((await deepUntukToken(db2, "solana", "Tok0", kini + 200, undefined, tq.kl, opsi)).dariCache, "kuota habis tidak menghalangi jawaban dari cache");
   harap((await deepUntukToken(db2, "solana", "TokLebih", kini + 3601e3, undefined, tq.kl, opsi)).hasil !== null, "sejam kemudian kuota pulih");
 
-  // sambungan corong: T1 LOLOS → deep; GAGAL/AVOID = TOLAK; ❔ = maju bertanda
+  // ── PIPA-2: deep TIDAK di T1; tahap T3D sesudah T3 LOLOS, sebelum T4_ANTRE ──
   const gerbang = { vonis: "LOLOS", alasan: "", skorKepatuhanPct: 88, baris: [] } as unknown as HasilGerbang;
   const kartuTeks: string[] = [];
   const alat = (deep: AlatPipa["deep"]): AlatPipa => ({
     scan: async () => null, cek: async () => null, gerbangCepat: () => ({ gerbang, pasokan: 1e9, liq: 30_000, mcap: 100_000 }), distribusi: async () => null, narasiTema: () => [],
-    lilin: async () => ({ lilin: [], pasokan: null, liq: null, alasan: "uji" }), tulis: () => { throw new Error("tak dipakai"); },
+    lilin: async () => ({ lilin: [], pasokan: null, liq: null, alasan: "uji: tanpa lilin" }), tulis: () => { throw new Error("tak dipakai"); },
     kartu: (_d, _t, _c, _ca, teks) => { kartuTeks.push(teks); return true; }, deep,
   });
   const db3 = new Database(":memory:"); jalankanMigrasiKe(db3);
-  const masuk = (ca: string, chain = "solana"): number => Number(db3.prepare("INSERT INTO pipa_token (kunci, chain, ca, ca_kunci, status, dibuat_pada, diperbarui_pada, versi_aturan) VALUES (?, ?, ?, ?, 'T1_ANTRE', ?, ?, 'PIPA-1')").run(`${chain}|${ca}`, chain, ca, ca.toLowerCase(), kini, kini).lastInsertRowid);
-  const lihat = (id: number) => db3.prepare("SELECT t.status, t.alasan, n.nilai_json FROM pipa_token t JOIN pipa_nilai n ON n.pipa_token_id = t.id AND n.tahap = 'T1' WHERE t.id = ?").get(id) as { status: string; alasan: string; nilai_json: string };
+  const masuk = (ca: string, chain = "solana", status = "T3D_ANTRE", nSumber = 1, dibuat = kini, padaT3: number | null = kini): number => Number(db3.prepare(
+    "INSERT INTO pipa_token (kunci, chain, ca, ca_kunci, status, n_sumber, dibuat_pada, diperbarui_pada, pada_t3, versi_aturan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PIPA-1')").run(`${chain}|${ca}`, chain, ca, ca.toLowerCase(), status, nSumber, dibuat, kini, padaT3).lastInsertRowid);
+  const lihat = (id: number, tahap = "T3D") => db3.prepare("SELECT t.status, t.alasan, t.tahap_berhenti, n.nilai_json, n.vonis, n.versi_aturan FROM pipa_token t LEFT JOIN pipa_nilai n ON n.pipa_token_id = t.id AND n.tahap = ? WHERE t.id = ?").get(tahap, id) as { status: string; alasan: string; tahap_berhenti: string | null; nilai_json: string | null; vonis: string | null; versi_aturan: string | null };
   const hasilTetap = (m: MasukanDeep): AlatPipa["deep"] => async () => ({ hasil: nilaiDeep(m), dariCache: false, sebabKosong: null, nPanggilan: 3, durasiMs: 10, catatan: [] });
 
+  // T1 tidak pernah memanggil deep
+  let nT1 = 0; const hitung: AlatPipa["deep"] = async () => { nT1++; throw new Error("deep tidak boleh dipanggil di sini"); };
+  const idT1 = masuk("TokT1", "solana", "T1_ANTRE"); await corongTick(kini, undefined, db3, alat(hitung));
+  const T1 = lihat(idT1, "T1");
+  harap(nT1 === 0 && T1.status === "T2_ANTRE" && !/deep/.test(T1.alasan) && (JSON.parse(T1.nilai_json!) as { deep: unknown; deepTahap: string }).deep === null, "T1 LOLOS (Solana) → T2_ANTRE TANPA memanggil deep; pipa_nilai T1 deep = null");
+  harap(kartuTeks.some((x) => /🔬 FORENSIK/.test(x) && /Deep analysis on-chain menyusul bila token lolos narasi & punya plan/.test(x)), "kartu T1 forensik memuat baris 'deep menyusul'");
+  // token TANPA_RENCANA tidak pernah memakai kuota deep (T2 → T3 tanpa lilin → TANPA_RENCANA)
+  for (let i = 1; i <= 4; i++) await corongTick(kini + i, undefined, db3, alat(hitung));
+  harap(nT1 === 0 && lihat(idT1).status === "TANPA_RENCANA" && lihat(idT1).nilai_json === null, "token TANPA_RENCANA: deep 0 panggilan, tidak ada baris T3D");
+
+  kartuTeks.length = 0;
   const idA = masuk("TokBersih"); await corongTick(kini, undefined, db3, alat(hasilTetap(dasar(dua0((i) => (i < 3 ? { saldoSol: 1 } : {}))))));
-  const A = lihat(idA); const nA = JSON.parse(A.nilai_json) as { deep: { hasil: { komponen: unknown[]; risikoInsider: number } } };
-  harap(A.status === "T2_ANTRE" && /deep: ⚠️ BUY_NOW/.test(A.alasan) && nA.deep.hasil.komponen.length === 9, `deep bersih + WARN → T1 LOLOS maju, WARN tidak menolak; 9 komponen mentah di pipa_nilai (${A.alasan.slice(-60)})`);
-  harap(kartuTeks.some((x) => /🔬 DEEP ANALYSIS — ambang MEMEBADI/.test(x) && /Risiko insider .*TINGGI = BURUK/.test(x) && /📋 BUY_NOW/.test(x)), "kartu forensik memuat blok 🔬 DEEP ANALYSIS + skor + rekomendasi");
+  const A = lihat(idA); const nA = JSON.parse(A.nilai_json!) as { deep: { hasil: { komponen: unknown[]; risikoInsider: number } } };
+  harap(A.status === "T4_ANTRE" && A.vonis === "LOLOS" && A.versi_aturan === "PIPA-2" && /deep: ⚠️ BUY_NOW/.test(A.alasan) && nA.deep.hasil.komponen.length === 9, `T3D deep bersih + WARN → T4_ANTRE, WARN tidak menolak; 9 komponen mentah di pipa_nilai 'T3D' (${A.alasan.slice(-60)})`);
+  harap(kartuTeks.length === 1 && /🔬 DEEP ANALYSIS ✅ LOLOS/.test(kartuTeks[0]!) && /🔬 DEEP ANALYSIS — ambang MEMEBADI/.test(kartuTeks[0]!) && /Risiko insider .*TINGGI = BURUK/.test(kartuTeks[0]!) && /📋 BUY_NOW/.test(kartuTeks[0]!), "kartu 🔬 DEEP ANALYSIS lengkap (komponen + risikoInsider + rekomendasi) dikirim di T3D");
 
   const idB = masuk("TokPabrik"); await corongTick(kini + 1, undefined, db3, alat(hasilTetap(dasar(dua0(), { dev: { ...devBersih, nTokenDibuat: 10_304 } }))));
-  harap(lihat(idB).status === "TOLAK" && /deep GAGAL/.test(lihat(idB).alasan), "deep GAGAL (dev pabrik) → T1 TOLAK");
+  harap(lihat(idB).status === "TOLAK" && lihat(idB).tahap_berhenti === "T3D" && /deep GAGAL/.test(lihat(idB).alasan), "deep GAGAL (dev pabrik) → TOLAK @T3D, tidak pernah sampai T4");
   const idC = masuk("TokSkor"); await corongTick(kini + 2, undefined, db3, alat(async () => ({ hasil: { ...nilaiDeep(dasar(dua0())), rekomendasi: "AVOID", alasanRekomendasi: "skor insider 75/100" }, dariCache: false, sebabKosong: null, nPanggilan: 3, durasiMs: 1, catatan: [] })));
-  harap(lihat(idC).status === "TOLAK" && /deep AVOID/.test(lihat(idC).alasan), "rekomendasi AVOID tanpa komponen GAGAL → T1 TOLAK");
+  harap(lihat(idC).status === "TOLAK" && /deep AVOID/.test(lihat(idC).alasan), "rekomendasi AVOID tanpa komponen GAGAL → TOLAK @T3D");
   const idD = masuk("TokRpcMati"); await corongTick(kini + 3, undefined, db3, alat(hasilTetap(dasar(null, { feeDevSol: null, dev: null, escrowTerukur: false }))));
   const D = lihat(idD);
-  harap(D.status === "T2_ANTRE" && /deep: ❔ cakupan 0 %/.test(D.alasan) && /deep: ❔ cakupan 0 %/.test(D.nilai_json), "deep tak terukur → T1 TETAP maju, kartu & pipa_nilai bertanda 'deep: ❔ cakupan 0 %'");
+  harap(D.status === "T4_ANTRE" && D.vonis === "UNKNOWN" && /deep: ❔ cakupan 0 %/.test(D.alasan) && /deep: ❔ cakupan 0 %/.test(D.nilai_json!), "deep tak terukur → vonis UNKNOWN (≠ lolos) tetapi TETAP maju ke T4 bertanda 'deep: ❔ cakupan 0 %'");
   const idE = masuk("TokGalat"); await corongTick(kini + 4, undefined, db3, alat(async () => { throw new Error("RPC meledak"); }));
-  harap(lihat(idE).status === "T2_ANTRE" && /deep: ❔ galat/.test(lihat(idE).alasan), "deep melempar galat → corong TIDAK berhenti, bertanda ❔");
-  let dipanggil = 0; const idF = masuk("0xBscToken", "bsc"); await corongTick(kini + 5, undefined, db3, alat(async () => { dipanggil++; throw new Error("x"); }));
-  harap(dipanggil === 0 && lihat(idF).status === "T2_ANTRE" && !/deep/.test(lihat(idF).alasan), "token BSC: deep tidak dipanggil, T1 seperti Fase 1");
+  harap(lihat(idE).status === "T4_ANTRE" && /deep: ❔ galat/.test(lihat(idE).alasan), "deep melempar galat → corong TIDAK berhenti, maju bertanda ❔");
+  let dipanggil = 0; const nKartu = kartuTeks.length; const idF = masuk("0xRhToken", "robinhood"); await corongTick(kini + 5, undefined, db3, alat(async () => { dipanggil++; throw new Error("x"); }));
+  harap(dipanggil === 0 && lihat(idF).status === "T4_ANTRE" && /deep: tidak tersedia untuk chain ini/.test(lihat(idF).alasan) && kartuTeks.length === nKartu, "chain non-Solana: lewat T3D tanpa memanggil deep, bercatatan, tanpa kartu");
   const idG = masuk("TokLuar"); await corongTick(kini + 6, undefined, db3, alat(hasilTetap(dasar(dua0((i) => (i < 9 ? { lahirDetik: TOKEN_LAHIR + JAM } : {})), { mcUsd: 2_000_000 }))));
-  harap(lihat(idG).status === "T2_ANTRE" && /nilai mentah \(> \$500k\)/.test(lihat(idG).alasan), "MC $2M dengan nilai mentah buruk → TIDAK ditolak, label 'nilai mentah (> $500k)'");
+  harap(lihat(idG).status === "T4_ANTRE" && /nilai mentah \(> \$500k\)/.test(lihat(idG).alasan), "MC $2M dengan nilai mentah buruk → TIDAK ditolak, label 'nilai mentah (> $500k)'");
+
+  // kuota habis → MENUNGGU di T3D_ANTRE; sesudah 30 menit maju bertanda
+  const tunggu = getConfig().pipa.deep.tungguKuotaMenit;
+  const habis: AlatPipa["deep"] = async () => ({ hasil: null, dariCache: false, sebabKosong: "kuota 15 token/jam habis", nPanggilan: 0, durasiMs: 0, catatan: [] });
+  const nK0 = kartuTeks.length; const idH = masuk("TokTunggu");
+  const r1 = await corongTick(kini + 60_000, undefined, db3, alat(habis));
+  harap(tunggu === 30 && lihat(idH).status === "T3D_ANTRE" && lihat(idH).nilai_json === null && /menunggu kuota/.test(lihat(idH).alasan) && r1!.menungguDeep === 1 && kartuTeks.length === nK0, "kuota habis → token MENUNGGU di T3D_ANTRE (bukan dilewati/ditolak), tanpa kartu & tanpa baris nilai");
+  await corongTick(kini + 29 * 60_000, undefined, db3, alat(habis));
+  harap(lihat(idH).status === "T3D_ANTRE", "menit ke-29: masih menunggu");
+  await corongTick(kini + 31 * 60_000, undefined, db3, alat(habis));
+  harap(lihat(idH).status === "T4_ANTRE" && lihat(idH).vonis === "UNKNOWN" && /deep: ❔ kuota/.test(lihat(idH).alasan) && /"kuotaHabis":true/.test(lihat(idH).nilai_json!), "sesudah 30 menit → maju ke T4_ANTRE bertanda 'deep: ❔ kuota' (tercatat)");
+  const idI = masuk("TokPulih"); await corongTick(kini + 60_000, undefined, db3, alat(habis));
+  await corongTick(kini + 5 * 60_000, undefined, db3, alat(hasilTetap(dasar(dua0()))));
+  harap(lihat(idI).status === "T4_ANTRE" && lihat(idI).vonis === "LOLOS", "kuota pulih saat menunggu → deep dijalankan, LOLOS → T4_ANTRE");
+
+  // urutan layanan: n_sumber terbanyak dulu, lalu yang tertua
+  const urut: string[] = [];
+  masuk("U1", "solana", "T3D_ANTRE", 1, kini - 5000); masuk("U3", "solana", "T3D_ANTRE", 3, kini); masuk("U2tua", "solana", "T3D_ANTRE", 2, kini - 9000); masuk("U2muda", "solana", "T3D_ANTRE", 2, kini - 1000);
+  await corongTick(kini + 7, undefined, db3, alat(async (_d, _c, ca) => { urut.push(ca); return { hasil: nilaiDeep(dasar(dua0())), dariCache: false, sebabKosong: null, nPanggilan: 3, durasiMs: 1, catatan: [] }; }));
+  harap(urut.join(",") === "U3,U2tua,U2muda,U1", `urutan layanan T3D: n_sumber DESC lalu tertua (${urut.join(",")})`);
+
+  // klaim A/B pada T3D
+  const idK = masuk("TokKlaim");
+  const kA = klaim(db3, idK, "T3D_ANTRE", "T3D_JALAN", kini);
+  harap(kA !== null && klaim(db3, idK, "T3D_ANTRE", "T3D_JALAN", kini) === null, "klaim T3D: A menang, klaim kedua kalah");
+  harap(lepasKlaimBasi(db3, kini + 3600e3, 10) === 1, "klaim T3D basi dilepas kembali ke T3D_ANTRE");
+  const kB = klaim(db3, idK, "T3D_ANTRE", "T3D_JALAN", kini + 3600e3);
+  const hK = { vonis: "LOLOS" as const, alasan: "uji", asOf: kini, nilai: {} };
+  harap(kB !== null && !selesaikanTahap(db3, idK, "T3D", hK, kini + 3600e3, kA!) && selesaikanTahap(db3, idK, "T3D", hK, kini + 3600e3, kB!) && lihat(idK).status === "T4_ANTRE", "hasil A (klaim kedaluwarsa) DITOLAK; hasil B diterima → T4_ANTRE");
+  let nSerentak = 0; masuk("TokSerentak");
+  const dS: AlatPipa["deep"] = async () => { nSerentak++; await new Promise((r) => setTimeout(r, 5)); return { hasil: nilaiDeep(dasar(dua0())), dariCache: false, sebabKosong: null, nPanggilan: 3, durasiMs: 1, catatan: [] }; };
+  await Promise.all([corongTick(kini + 8, undefined, db3, alat(dS)), corongTick(kini + 8, undefined, db3, alat(dS))]);
+  harap(nSerentak === 1, `dua tick serentak: deep dipanggil tepat 1× untuk 1 token (${nSerentak})`);
+  harap(statusSesudah("T3", "LOLOS") === "T3D_ANTRE" && statusSesudah("T3D", "LOLOS") === "T4_ANTRE" && statusSesudah("T3D", "UNKNOWN") === "T4_ANTRE" && statusSesudah("T3D", "TOLAK") === "TOLAK" && statusSesudah("T3D", "LOLOS", false) === "PLAN", "perpindahan: T3 LOLOS → T3D_ANTRE; T3D LOLOS/UNKNOWN → T4_ANTRE; T3D TOLAK berhenti");
 }
 
 // ═══════════════════════════ 6. Versi aturan beku ═══════════════════════════
@@ -284,7 +330,10 @@ console.log("\n6. Versi aturan");
   harap(!!a && a.versi === VERSI_DEEP && a.dibekukanPada <= Date.now(), "PIPA-DEEP-1 terdaftar & frozen_at tidak di masa depan");
   const n = a!.nilai as Record<string, number>;
   harap(Object.entries(AMBANG_DEEP).every(([kk, v]) => n[kk] === v), "setiap ambang AMBANG_DEEP = nilai beku");
-  harap(n.maksTokenPerJam === c.maksTokenPerJam && n.maksPanggilanPerToken === c.maksPanggilanPerToken && n.cacheMenit === c.cacheMenit && c.maksPanggilanPerToken <= 25 && c.batasDetik <= 45, "config pipa.deep = nilai beku; ≤ 25 panggilan, ≤ 45 dtk");
+  const u = aturanAktif("PIPA-URUTAN"); const nu = (u?.nilai ?? {}) as Record<string, number | string | boolean>;
+  harap(!!u && u.versi === "PIPA-2" && u.dibekukanPada <= Date.now() && nu.t1MemanggilDeep === false && nu.deepDiTahap === "T3D", "PIPA-2 (urutan: deep di T3D) terdaftar & frozen_at tidak di masa depan");
+  harap(nu.maksTokenPerJam === c.maksTokenPerJam && c.maksTokenPerJam === 15 && nu.tungguKuotaMenit === c.tungguKuotaMenit, "kuota deep 15 token/jam & batas tunggu 30 mnt = nilai beku PIPA-2 (PIPA-DEEP-1 tetap mencatat 6 — baris lama terbaca)");
+  harap(n.maksPanggilanPerToken === c.maksPanggilanPerToken && n.cacheMenit === c.cacheMenit && c.maksPanggilanPerToken <= 25 && c.batasDetik <= 45, "config pipa.deep = nilai beku; ≤ 25 panggilan, ≤ 45 dtk");
 }
 
 console.log(`\n${gagal === 0 ? "SEMUA UJI LULUS" : `${gagal} UJI GAGAL`}`);

@@ -1836,13 +1836,15 @@ export const ConfigSchema = z.object({
     // DEEP ANALYSIS (PIPA-DEEP-1, 19 Sep 2026): forensik dalam dihitung sendiri untuk token Solana lolos gerbang cepat T1.
     deep: z.object({
       aktif: z.boolean().default(true),
-      maksTokenPerJam: z.number().int().min(0).default(6),
+      maksTokenPerJam: z.number().int().min(0).default(15),   // PIPA-2: 6 → 15 (deep kini hanya untuk token ber-plan; 3–6 panggilan GMGN/token)
+      /** T3D: batas tunggu kuota deep sebelum maju bertanda "deep: ❔ kuota". */
+      tungguKuotaMenit: z.number().min(0).default(30),
       maksPanggilanPerToken: z.number().int().min(1).max(25).default(25),
       cacheMenit: z.number().min(1).default(30),
       batasDetik: z.number().min(5).max(45).default(45),
       jedaGmgnMs: z.number().int().min(1500).default(1500),
       maksCadanganUmur: z.number().int().min(0).max(12).default(6),   // cadangan RPC umur wallet bila GMGN tak memberi
-    }).default({ aktif: true, maksTokenPerJam: 6, maksPanggilanPerToken: 25, cacheMenit: 30, batasDetik: 45, jedaGmgnMs: 1500, maksCadanganUmur: 6 }),
+    }).default({ aktif: true, maksTokenPerJam: 15, tungguKuotaMenit: 30, maksPanggilanPerToken: 25, cacheMenit: 30, batasDetik: 45, jedaGmgnMs: 1500, maksCadanganUmur: 6 }),
     // RUNNER DETECTION (T4, PIPA-RD-1, 19 Sep 2026): 8 cek mikro + skor entry per chain. Bobot = dokumen pemilik (titik awal walk-forward).
     rd: z.object({
       aktif: z.boolean().default(true),
@@ -1897,7 +1899,7 @@ export const ConfigSchema = z.object({
   }).default({
     aktif: true, chains: ["solana", "robinhood"], chainsCatat: ["solana", "bsc", "robinhood"], retry: { jedaMenit: [5, 15, 45], kedaluwarsaMenit: 120 }, valuasiProksiMargin: 2, scanTidakMemblokir: true, maksBatch: 4, dedupJam: 6, klaimBasiMenit: 10,
     scanBatasAntreMs: 20_000, pakaiGerbangDistribusi: true, newPairJam: 6, newPairMcUsd: 40_000, dayPhaseHari: 3, maksKartuPerJam: 6,
-    deep: { aktif: true, maksTokenPerJam: 6, maksPanggilanPerToken: 25, cacheMenit: 30, batasDetik: 45, jedaGmgnMs: 1500, maksCadanganUmur: 6 },
+    deep: { aktif: true, maksTokenPerJam: 15, tungguKuotaMenit: 30, maksPanggilanPerToken: 25, cacheMenit: 30, batasDetik: 45, jedaGmgnMs: 1500, maksCadanganUmur: 6 },
     rd: {
       aktif: true, intervalMenit: 5, jendelaJam: 6, maksToken: 8, maksPanggilanPerToken: 15, maksKartuPerJam: 6, kartuUlangDeltaSkor: 8, batasDetikPerToken: 25,
       bobot: {

@@ -51,10 +51,12 @@ const adaTabel = (db: Database.Database, n: string): boolean =>
 
 import { bacaOtoritasMint, jalurDariValuasi, LABEL_VALUASI, putuskanUlang, valuasiBerjenjang, type JenisUnknown, type OtoritasMint, type Valuasi } from "./cekStandar.js";
 
-export type Tahap = "T0" | "T1" | "T2" | "T3";
+export type Tahap = "T0" | "T1" | "T2" | "T3" | "T3D";
+/** PIPA-2 (19 Sep 2026, perintah pemilik): deep analysis (mahal, berkuota) pindah dari T1 ke tahap T3D — SESUDAH T3 LOLOS, SEBELUM T4. */
+export const VERSI_URUTAN = "PIPA-2";
 export type JalurPipa = "NEW_PAIR" | "STRUKTUR" | "DAY_PHASE";
 export type GerbangCepat = GerbangBd | HasilGerbangPipa;
-export interface KartuTertunda { topik: TopikPipa; teks: string }
+export interface KartuTertunda { topik: TopikPipa; teks: string; /** kartu KEDUA di topik yang sama (T3D sesudah T1 di `forensik`) — lewati dedup 6 jam; aman karena tahap berklaim. */ tanpaDedup?: boolean }
 export interface HasilTahap {
   /** Terisi bila UNKNOWN berasal dari data yang GAGAL DIAMBIL / cakupan wajib kosong (bukan vonis) → boleh antre ulang. */
   jenisUnknown?: JenisUnknown;
@@ -63,12 +65,15 @@ export interface HasilTahap {
   statusPaksa?: string;
   /** Kartu yang BARU dikirim bila `selesaikanTahap` menerima hasil ini (klaim_id cocok). */
   kartu?: KartuTertunda | null;
+  /** T3D: kuota deep habis → token DIKEMBALIKAN ke `T3D_ANTRE` (menunggu; bukan dilewati, bukan ditolak). */
+  tunggu?: boolean;
 }
 
 /** Evaluator RUNNER DETECTION (T4) = `runnerDetection.ts` (PIPA-RD-1, 19 Sep 2026) → T3 LOLOS masuk `T4_ANTRE`. Baris lama berstatus `PLAN` ikut diambil evaluator. */
 export const T4_TERPASANG = true;
 export const STATUS_PLAN = "PLAN";
 export const STATUS_T4_ANTRE = "T4_ANTRE";
+export const STATUS_T3D_ANTRE = "T3D_ANTRE";
 export const STATUS_NEW_PAIR_BELUM_ADA = "NEW_PAIR_BELUM_ADA";
 export const STATUS_EXPIRED = "EXPIRED";
 export const STATUS_CHAIN_DITUNDA = "CHAIN_DITUNDA";
@@ -111,7 +116,7 @@ export interface AlatPipa {
   narasiTema(db: Database.Database, now: number): Array<{ keluarga: string; momentum: number; nAlert24j: number; ca: Set<string> }>;
   lilin(chain: string, ca: string, pasokan: number | null, liq: number | null): Promise<{ lilin: LilinMc[]; pasokan: number | null; liq: number | null; alasan: string | null }>;
   tulis(lilin: LilinMc[], now: number, liq: number | null): Rencana;
-  kartu(db: Database.Database, topik: TopikPipa, chain: string, ca: string, teks: string, now: number): boolean;
+  kartu(db: Database.Database, topik: TopikPipa, chain: string, ca: string, teks: string, now: number, opsi?: { tanpaDedup?: boolean }): boolean;
   /** DEEP ANALYSIS (PIPA-DEEP-1) — opsional supaya alat tiruan lama tetap sah; tanpa ini deep dicatat "tidak dijalankan". */
   deep?(db: Database.Database, chain: string, ca: string, now: number, signal?: AbortSignal): Promise<DeepTercatat>;
 }
@@ -159,7 +164,7 @@ export async function alatBaku(): Promise<AlatPipa> {
     narasiTema: (db, now) => aman(() => mt.hitungMetaTema(db, now), []).map((m) => ({ keluarga: m.keluarga, momentum: m.momentum, nAlert24j: m.nAlert24j, ca: new Set(m.token.map((t) => kunciLonggar(t.ca))) })),   // metaTema sudah me-lowercase CA → hanya kunci LONGGAR
     lilin: (chain, ca, pasokan, liq) => pr.ambilLilinMc(chain, ca, getConfig().penulisRencana.lilinJumlah, pasokan, liq),
     tulis: (lilin, now, liq) => { const p = getConfig().penulisRencana; return pr.tulisRencana(lilin, now, { minBar: p.minBar, rrMin: p.rrMin, zonaLebarPct: p.zonaLebarPct, tolFibPct: p.tolFibPct, likuiditasUsd: liq }); },
-    kartu: (db, topik, chain, ca, teks, now) => kirimKartuPipa(db, topik, chain, ca, teks, now),
+    kartu: (db, topik, chain, ca, teks, now, opsi) => kirimKartuPipa(db, topik, chain, ca, teks, now, opsi ?? {}),
     deep: async (db, chain, ca, now, signal) => { const m = await import("./deepAnalysis.js"); return m.deepUntukToken(db, chain, ca, now, signal); },
   };
 }
@@ -180,14 +185,14 @@ export function klaim(db: Database.Database, id: number, dari: string, ke: strin
 /** Lepas klaim basi (proses mati di tengah tahap) supaya token tidak macet selamanya. */
 export function lepasKlaimBasi(db: Database.Database, now: number, menit: number): number {
   let n = 0;
-  for (const t of ["T0", "T1", "T2", "T3"]) {
+  for (const t of ["T0", "T1", "T2", "T3", "T3D"]) {
     const h = aman(() => db.prepare("UPDATE pipa_token SET status = ?, klaim_pada = NULL, klaim_id = NULL, diperbarui_pada = ? WHERE status = ? AND klaim_pada < ?").run(`${t}_ANTRE`, now, `${t}_JALAN`, now - menit * 60_000), null);
     n += h?.changes ?? 0;
   }
   return n;
 }
 
-const BERIKUT: Record<Tahap, string> = { T0: "T1_ANTRE", T1: "T2_ANTRE", T2: "T3_ANTRE", T3: STATUS_PLAN };
+const BERIKUT: Record<Tahap, string> = { T0: "T1_ANTRE", T1: "T2_ANTRE", T2: "T3_ANTRE", T3: STATUS_T3D_ANTRE, T3D: STATUS_PLAN };
 
 /**
  * Status sesudah sebuah tahap. SATU-SATUNYA tempat vonis diterjemahkan ke perpindahan:
@@ -195,9 +200,11 @@ const BERIKUT: Record<Tahap, string> = { T0: "T1_ANTRE", T1: "T2_ANTRE", T2: "T3
  *   T2   : narasi bukan gerbang keras di Fase 1 → LOLOS & UNKNOWN sama-sama maju, vonis tetap tercatat apa adanya.
  *   T3   : LOLOS = `PLAN` (rencana struktur ADA, BELUM dievaluasi Runner Detection — BUKAN siap entry); bila evaluator
  *          T4 terpasang → `T4_ANTRE`. Selain itu TANPA_RENCANA. (Baris lama berstatus `SIAP` = PIPA-1 sebelum koreksi.)
+ *   PIPA-2: T3 LOLOS → `T3D_ANTRE` (deep analysis); T3D: TOLAK berhenti, LOLOS & UNKNOWN (deep tak terukur, bertanda ❔) → T4_ANTRE/PLAN.
  */
 export function statusSesudah(tahap: Tahap, vonis: VonisPipa, t4Terpasang: boolean = T4_TERPASANG): string {
-  if (tahap === "T3") return vonis === "LOLOS" ? (t4Terpasang ? STATUS_T4_ANTRE : STATUS_PLAN) : "TANPA_RENCANA";
+  if (tahap === "T3") return vonis === "LOLOS" ? STATUS_T3D_ANTRE : "TANPA_RENCANA";
+  if (tahap === "T3D") return vonis === "TOLAK" ? "TOLAK" : t4Terpasang ? STATUS_T4_ANTRE : STATUS_PLAN;
   if (vonis === "LOLOS") return BERIKUT[tahap];
   if (tahap === "T2" && vonis === "UNKNOWN") return BERIKUT[tahap];
   return vonis;   // "TOLAK" | "UNKNOWN"
@@ -212,14 +219,15 @@ export function selesaikanTahap(db: Database.Database, id: number, tahap: Tahap,
   const ke = h.statusPaksa ?? statusSesudah(tahap, h.vonis);
   const berhenti = ke === "TOLAK" || ke === "UNKNOWN" || ke === "TANPA_RENCANA" || ke === STATUS_NEW_PAIR_BELUM_ADA || ke === STATUS_EXPIRED;
   const kolom = tahap.toLowerCase();
+  const setKolom = tahap === "T3D" ? "" : `vonis_${kolom} = ?, pada_${kolom} = ?, `;   // T3D: tanpa kolom sendiri (tanpa migrasi) — jejaknya di pipa_nilai tahap 'T3D'
   const r = coba(db, `selesai:${tahap}`, () => db.transaction(() => {
     const u = db.prepare(
-      `UPDATE pipa_token SET status = ?, vonis_${kolom} = ?, pada_${kolom} = ?, alasan = ?, tahap_berhenti = ?, klaim_pada = NULL, klaim_id = NULL, diperbarui_pada = ?,
+      `UPDATE pipa_token SET status = ?, ${setKolom}alasan = ?, tahap_berhenti = ?, klaim_pada = NULL, klaim_id = NULL, diperbarui_pada = ?,
               jalur = COALESCE(?, jalur), umur_jam = COALESCE(?, umur_jam)
-        WHERE id = ? AND status = ? AND klaim_id = ?`).run(ke, h.vonis, now, h.alasan.slice(0, 400), berhenti ? tahap : null, now, tambahan.jalur ?? null, tambahan.umurJam ?? null, id, `${tahap}_JALAN`, klaimId);
+        WHERE id = ? AND status = ? AND klaim_id = ?`).run(ke, ...(tahap === "T3D" ? [] : [h.vonis, now]), h.alasan.slice(0, 400), berhenti ? tahap : null, now, tambahan.jalur ?? null, tambahan.umurJam ?? null, id, `${tahap}_JALAN`, klaimId);
     if (u.changes !== 1) return false;
     db.prepare("INSERT INTO pipa_nilai (pipa_token_id, tahap, pada, as_of, vonis, alasan, nilai_json, versi_aturan) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(id, tahap, now, h.asOf, h.vonis, h.alasan.slice(0, 400), JSON.stringify(h.nilai), VERSI_PIPA);
+      .run(id, tahap, now, h.asOf, h.vonis, h.alasan.slice(0, 400), JSON.stringify(h.nilai), tahap === "T3D" ? VERSI_URUTAN : VERSI_PIPA);
     return true;
   })());
   return r.ok ? r.nilai : false;
@@ -425,15 +433,8 @@ async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
   if (v1.luar === "DI_BAWAH") { statusPaksa = STATUS_NEW_PAIR_BELUM_ADA; v = { vonis: "UNKNOWN", alasan: `${v1.alasan} — jalur NEW_PAIR (Ponyin) BELUM DIBANGUN: berhenti di sini, BUKAN ditolak` }; }
   else if (v1.luar === "DI_ATAS") { statusPaksa = "T2_ANTRE"; v = { vonis: "UNKNOWN", alasan: `${v1.alasan} — maju ke narasi/struktur TANPA vonis Badi` }; }
 
-  // DEEP ANALYSIS (PIPA-DEEP-1): HANYA sesudah gerbang cepat LOLOS. GAGAL/AVOID = TOLAK; WARN tidak menolak;
-  // tak terukur (RPC/kuota/cakupan < 50 %) → T1 tetap maju, kartu & pipa_nilai menandai "deep: ❔ …".
-  let deep: DeepTercatat | null = null; let deepTanda: string | null = null;
-  if (v.vonis === "LOLOS" && b.chain === "solana" && getConfig().pipa.deep.aktif) {
-    deep = a.deep ? await a.deep(db, b.chain, b.ca, now, signal).catch((err): DeepTercatat => ({ hasil: null, dariCache: false, sebabKosong: `galat: ${String(err).slice(0, 100)}`, nPanggilan: 0, durasiMs: 0, catatan: [] })) : null;
-    const p = putusanDeepT1(deep?.hasil ?? null, deep?.sebabKosong ?? "tidak dijalankan");
-    deepTanda = p.tanda;
-    v = p.tolak ? { vonis: "TOLAK", alasan: p.tolak } : { vonis: v.vonis, alasan: `${v.alasan} · ${p.tanda}` };
-  }
+  // PIPA-2: T1 TIDAK memanggil deep analysis (mahal, berkuota) — deep dijalankan di T3D, hanya untuk token yang lolos narasi & punya plan.
+  const deepMenyusul = v.vonis === "LOLOS" || statusPaksa === "T2_ANTRE";
   const ikon = (ok: boolean | null, warn = false): "✅" | "⚠️" | "❌" | "❔" => (ok === null ? "❔" : ok ? (warn ? "⚠️" : "✅") : "❌");
   const opsi = barisOpsionalHilang(v1.opsionalHilang);
   const teks = kartuForensik({
@@ -446,7 +447,7 @@ async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
       { nama: "scam transfer-in", ikon: scam ? "❌" : gmgn ? "✅" : "❔", detail: scam ?? (gmgn ? "tidak terdeteksi" : "tidak terukur") },
     ],
     catatan: [...(opsi ? [opsi] : []), ...(galatSql.length ? [`🛑 GALAT SQL (bukan "tidak ada data"): ${galatSql.join("; ")}`] : [])],
-    deep: deep?.hasil ? barisKartuDeep(deep.hasil) : deepTanda ? [`🔬 DEEP ANALYSIS — ${deepTanda}`] : undefined,
+    deep: deepMenyusul ? ["🔬 Deep analysis on-chain menyusul bila token lolos narasi & punya plan"] : undefined,
     deep5: ds ? [{ nama: "fresh", nilai: pct(ds.freshPct) }, { nama: "insider", nilai: pct(ds.insiderPct) }, { nama: "top10", nilai: pct(ds.top10Pct) }, { nama: "bundle", nilai: pct(ds.bundlePct) }, { nama: "dev", nilai: ds.devRiwayat ?? "❔" }] : [],
   });
   // NEW_PAIR_BELUM_ADA: jurus Ponyin DITUNDA pemilik (19 Sep) → berhenti TANPA kartu. UNKNOWN karena gerbang tak terukur = boleh antre ulang.
@@ -454,7 +455,7 @@ async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
   return { vonis: v.vonis, alasan: v.alasan, asOf: now, statusPaksa, jenisUnknown, kartu: statusPaksa === STATUS_NEW_PAIR_BELUM_ADA ? undefined : { topik: "forensik", teks }, nilai: {
     gerbang: g.gerbang, versiGerbang: VERSI_GERBANG_PIPA, versiKebijakan: VERSI_KEBIJAKAN, lingkupBadi: v1.luar ?? (g.gerbang && "lingkup" in g.gerbang ? g.gerbang.lingkup : null), sumberOtoritas: g.sumberOtoritas ?? null,
     opsionalHilang: v1.opsionalHilang, galatSql, mcap: g.mcap, liq: g.liq, pasokan: g.pasokan, rug, bundle, distribusi: dist, scam, scamTerukur: !!gmgn, deep5,
-    deep: deep ? { tanda: deepTanda, dariCache: deep.dariCache, sebabKosong: deep.sebabKosong, nPanggilan: deep.nPanggilan, durasiMs: deep.durasiMs, catatan: deep.catatan, hasil: deep.hasil } : deepTanda ? { tanda: deepTanda, hasil: null } : null } };
+    deep: null, deepTahap: "T3D" } };
 }
 
 export type KelasNarasi = "TESIS_BERSUMBER" | "PERHATIAN_SAJA" | "KOSONG";
@@ -545,9 +546,43 @@ async function jalankanT3(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
   };
 }
 
+/**
+ * T3D — DEEP ANALYSIS (PIPA-2): hanya token yang SUDAH lolos T3 (punya plan). Aturan putusan = `putusanDeepT1` apa adanya:
+ * komponen GAGAL / AVOID = TOLAK; WARN tidak menolak; tak terukur / cakupan < 50 % → maju bertanda "deep: ❔ …".
+ * Kuota habis → `tunggu` (kembali ke T3D_ANTRE) sampai `tungguKuotaMenit` sejak T3, lalu maju bertanda "deep: ❔ kuota".
+ * Chain non-Solana langsung lewat tanpa memanggil deep.
+ */
+async function jalankanT3D(db: Database.Database, b: BarisPipa, a: AlatPipa, now: number, signal?: AbortSignal): Promise<HasilTahap> {
+  const c = getConfig().pipa.deep;
+  if (b.chain !== "solana") return { vonis: "LOLOS", alasan: "deep: tidak tersedia untuk chain ini", asOf: now, nilai: { deep: null, tanda: "deep: tidak tersedia untuk chain ini", versiUrutan: VERSI_URUTAN } };
+  let deep: DeepTercatat | null = null;
+  if (c.aktif) deep = a.deep ? await a.deep(db, b.chain, b.ca, now, signal).catch((err): DeepTercatat => ({ hasil: null, dariCache: false, sebabKosong: `galat: ${String(err).slice(0, 100)}`, nPanggilan: 0, durasiMs: 0, catatan: [] })) : null;
+  const sebab = !c.aktif ? "nonaktif (pipa.deep.aktif)" : deep?.sebabKosong ?? "tidak dijalankan";
+  const kuotaHabis = !!deep && deep.hasil === null && /^kuota/.test(deep.sebabKosong ?? "");
+  let menunggu: number | null = null;
+  if (kuotaHabis) {
+    const sejak = aman(() => (db.prepare("SELECT COALESCE(pada_t3, diperbarui_pada) p FROM pipa_token WHERE id = ?").get(b.id) as { p: number | null } | undefined)?.p ?? null, null) ?? now;
+    menunggu = Math.max(0, now - sejak);
+    if (menunggu < c.tungguKuotaMenit * 60_000) return { vonis: "UNKNOWN", tunggu: true, alasan: `deep: menunggu kuota (${deep!.sebabKosong}) — ${Math.round(menunggu / 60_000)}/${c.tungguKuotaMenit} mnt`, asOf: now, nilai: {} };
+  }
+  const p = kuotaHabis ? { tolak: null, tanda: `deep: ❔ kuota (menunggu ${Math.round((menunggu ?? 0) / 60_000)} mnt; ${deep!.sebabKosong})` } : putusanDeepT1(deep?.hasil ?? null, sebab);
+  const terukur = !!deep?.hasil && !p.tolak && !p.tanda.startsWith("deep: ❔");
+  const vonis: VonisPipa = p.tolak ? "TOLAK" : terukur ? "LOLOS" : "UNKNOWN";
+  const alasan = p.tolak ?? `${p.tanda}${vonis === "UNKNOWN" ? " — tak terukur ≠ lolos; tetap maju ke Runner Detection bertanda" : ""}`;
+  const teks = [
+    `🔬 DEEP ANALYSIS ${vonis === "TOLAK" ? "❌ TOLAK" : vonis === "LOLOS" ? "✅ LOLOS" : "❔ TAK TERUKUR"} — $${b.symbol ?? "?"} (${b.chain})\n\`${b.ca}\``,
+    "Dijalankan SESUDAH token lolos narasi & punya plan (T3D) — sebelum Runner Detection.",
+    ...(deep?.hasil ? barisKartuDeep(deep.hasil) : [`🔬 DEEP ANALYSIS — ${p.tanda}`]),
+    `Putusan: ${alasan}`,
+  ].join("\n");
+  return { vonis, alasan, asOf: now, kartu: { topik: "forensik", teks, tanpaDedup: true }, nilai: {
+    tanda: p.tanda, kuotaHabis, menungguMs: menunggu, versiUrutan: VERSI_URUTAN,
+    deep: deep ? { dariCache: deep.dariCache, sebabKosong: deep.sebabKosong, nPanggilan: deep.nPanggilan, durasiMs: deep.durasiMs, catatan: deep.catatan, hasil: deep.hasil } : null } };
+}
+
 // ═══════════════════════════ 3. Tick ═══════════════════════════
 
-export interface RingkasTickPipa { t0: number; t1: number; t2: number; t3: number; siap: number; plan: number; tolak: number; unknown: number; dilepas: number; ditolakKlaim: number; kartu: number; diulang?: number; expired?: number; galat: string[] }
+export interface RingkasTickPipa { t0: number; t1: number; t2: number; t3: number; t3d?: number; menungguDeep?: number; siap: number; plan: number; tolak: number; unknown: number; dilepas: number; ditolakKlaim: number; kartu: number; diulang?: number; expired?: number; galat: string[] }
 
 let jalan = false;
 
@@ -561,7 +596,7 @@ export async function corongTick(now = Date.now(), signal?: AbortSignal, db: Dat
   const adaKolom = !!aman(() => db.prepare("SELECT 1 FROM pragma_table_info('pipa_token') WHERE name = 'coba_lagi_pada'").get(), undefined);
   const adaRetry = adaKolom && opsi.retry === true;
   let tema: ReturnType<AlatPipa["narasiTema"]> | null = null;
-  for (const tahap of ["T3", "T2", "T1", "T0"] as Tahap[]) {
+  for (const tahap of ["T3D", "T3", "T2", "T1", "T0"] as Tahap[]) {
     if (signal?.aborted) break;
     const aq = coba(db, `corong:antre:${tahap}`, () => db.prepare(
       `SELECT id, chain, ca, ca_kunci, token_id, symbol, status, jalur, umur_jam, n_sumber${adaKolom ? ", percobaan, dibuat_pada" : ""} FROM pipa_token WHERE status = ?${adaKolom ? " AND (coba_lagi_pada IS NULL OR coba_lagi_pada <= ?)" : ""} ORDER BY n_sumber DESC, dibuat_pada LIMIT ?`,
@@ -581,11 +616,18 @@ export async function corongTick(now = Date.now(), signal?: AbortSignal, db: Dat
         if (tahap === "T0") { const x = await jalankanT0(db, b, a, now); h = x.h; tambahan = { jalur: x.jalur, umurJam: x.umurJam }; ring.t0++; }
         else if (tahap === "T1") { h = await jalankanT1(db, b, a, now, signal); ring.t1++; }
         else if (tahap === "T2") { tema ??= a.narasiTema(db, now); h = jalankanT2(db, b, tema, now); ring.t2++; }
+        else if (tahap === "T3D") { h = await jalankanT3D(db, b, a, now, signal); ring.t3d = (ring.t3d ?? 0) + 1; }
         else { h = await jalankanT3(db, b, a, now); ring.t3++; }
       } catch (err) {
         // Tahap gagal = TIDAK TERUKUR, bukan lolos.
         catatGalat(db, `tahap:${tahap}`, err, b.chain, b.ca);
         h = { vonis: "UNKNOWN", alasan: `tahap ${tahap} gagal: ${String(err).slice(0, 160)}`, asOf: now, nilai: { galat: String(err).slice(0, 300) } };
+      }
+      // T3D menunggu kuota deep: klaim dilepas, token kembali ke antrean (urutan layanan tetap n_sumber DESC lalu tertua). Tanpa kartu/pipa_nilai.
+      if (tahap === "T3D" && h.tunggu) {
+        aman(() => db.prepare("UPDATE pipa_token SET status = ?, alasan = ?, klaim_pada = NULL, klaim_id = NULL, diperbarui_pada = ? WHERE id = ? AND status = ? AND klaim_id = ?").run(STATUS_T3D_ANTRE, h.alasan.slice(0, 400), now, b.id, "T3D_JALAN", klaimId), null);
+        ring.menungguDeep = (ring.menungguDeep ?? 0) + 1;
+        await yieldLoop(); continue;
       }
       // RETRY (T0/T1): UNKNOWN karena data gagal diambil / cakupan wajib kosong ≠ vonis final. Antre ulang TANPA kartu; layanan
       // berikutnya mengambil data SEGAR (harga/struktur/arus saat itu, bukan kutipan awal). Basi → EXPIRED (disimpan).
@@ -612,7 +654,7 @@ export async function corongTick(now = Date.now(), signal?: AbortSignal, db: Dat
         if (adaKolom && /_ANTRE$/.test(ke)) aman(() => db.prepare("UPDATE pipa_token SET percobaan = 0, coba_lagi_pada = NULL WHERE id = ?").run(b.id), null);
         if (ke === STATUS_PLAN || ke === STATUS_T4_ANTRE) { ring.plan++; ring.siap++; } else if (ke === "TOLAK") ring.tolak++; else if (ke === "UNKNOWN" || ke === "TANPA_RENCANA" || ke === STATUS_NEW_PAIR_BELUM_ADA) ring.unknown++;
         // Kartu HANYA sesudah hasil DITERIMA (klaim_id cocok). Hasil pemanggil lama yang klaimnya kedaluwarsa tidak berkartu.
-        if (h.kartu && aman(() => a.kartu(db, h.kartu!.topik, b.chain, b.ca, h.kartu!.teks, now), false)) ring.kartu++;
+        if (h.kartu && aman(() => a.kartu(db, h.kartu!.topik, b.chain, b.ca, h.kartu!.teks, now, h.kartu!.tanpaDedup ? { tanpaDedup: true } : undefined), false)) ring.kartu++;
         // prioritas kuota scan = token yang SUDAH LOLOS T0 (bukan semua alpha); tidak ditunggu
         if (tahap === "T0" && h.vonis === "LOLOS" && getConfig().pipa.scanTidakMemblokir) aman(() => a.scanLatar?.(db, b.id, b.ca, b.chain), undefined);
       } else {
@@ -632,7 +674,7 @@ export async function corongTick(now = Date.now(), signal?: AbortSignal, db: Dat
 export function tundaChainLain(db: Database.Database, now: number, chains: string[] = getConfig().pipa.chains): number {
   if (!chains.length) return 0;
   return aman(() => db.prepare(`UPDATE pipa_token SET status = '${STATUS_CHAIN_DITUNDA}', alasan = 'chain ditunda pemilik (corong: ' || ? || ') — disimpan, tidak diproses', klaim_pada = NULL, klaim_id = NULL, diperbarui_pada = ?
-    WHERE asal = 'alpha' AND status IN ('T0_ANTRE', 'T1_ANTRE', 'T2_ANTRE', 'T3_ANTRE', 'PLAN', 'T4_ANTRE') AND chain NOT IN (${chains.map(() => "?").join(",")})`).run(chains.join(", "), now, ...chains).changes, 0);
+    WHERE asal = 'alpha' AND status IN ('T0_ANTRE', 'T1_ANTRE', 'T2_ANTRE', 'T3_ANTRE', 'T3D_ANTRE', 'PLAN', 'T4_ANTRE') AND chain NOT IN (${chains.map(() => "?").join(",")})`).run(chains.join(", "), now, ...chains).changes, 0);
 }
 
 /** Job `pipa` (60 dtk) — didaftarkan lewat `jobAman` di index.ts. */
@@ -646,7 +688,7 @@ export async function pipaTick(signal?: AbortSignal): Promise<void> {
     const nTunda = tundaChainLain(getDb(), Date.now());
     if (nTunda) logger.debug(`PIPA: ${nTunda} baris chain di luar corong → CHAIN_DITUNDA`);
     const r = await corongTick(Date.now(), signal, getDb(), undefined, { retry: true });
-    if (r && (r.t0 || r.t1 || r.t2 || r.t3 || r.dilepas || r.galat.length)) logger.debug(`PIPA corong: T0 ${r.t0} · T1 ${r.t1} · T2 ${r.t2} · T3 ${r.t3} · plan ${r.plan} · tolak ${r.tolak} · unknown ${r.unknown} · klaim dilepas ${r.dilepas} · hasil ditolak ${r.ditolakKlaim} · galat ${r.galat.length}`);
+    if (r && (r.t0 || r.t1 || r.t2 || r.t3 || r.t3d || r.dilepas || r.galat.length)) logger.debug(`PIPA corong: T0 ${r.t0} · T1 ${r.t1} · T2 ${r.t2} · T3 ${r.t3} · T3D ${r.t3d ?? 0} (tunggu kuota ${r.menungguDeep ?? 0}) · plan ${r.plan} · tolak ${r.tolak} · unknown ${r.unknown} · klaim dilepas ${r.dilepas} · hasil ditolak ${r.ditolakKlaim} · galat ${r.galat.length}`);
   } catch (err) {
     logger.warn({ err: String(err) }, "pipaTick gagal");
   } finally {

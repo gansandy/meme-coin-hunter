@@ -26,6 +26,8 @@ export function teksPipa(db: Database.Database = getDb(), now = Date.now()): str
   const nMasuk = satu("SELECT COUNT(*) n FROM pipa_token WHERE asal = 'alpha' AND dibuat_pada >= ?", dari);
   const v = (kol: string, nilai: string): number => satu(`SELECT COUNT(*) n FROM pipa_token WHERE asal = 'alpha' AND dibuat_pada >= ? AND ${kol} = ?`, dari, nilai);
   const baris = (t: string): string => `${t.toUpperCase()}: ✅ ${v(`vonis_${t}`, "LOLOS")} · ❌ ${v(`vonis_${t}`, "TOLAK")} · ❔ ${v(`vonis_${t}`, "UNKNOWN")}`;
+  // T3D (PIPA-2: deep analysis SESUDAH T3, sebelum T4) tidak punya kolom vonis sendiri → dibaca dari pipa_nilai (indeks `pada`)
+  const d3 = (vonis: string): number => satu("SELECT COUNT(*) n FROM pipa_nilai WHERE pada >= ? AND tahap = 'T3D' AND vonis = ?", dari, vonis);
   const antre = aman(() => db.prepare("SELECT status, COUNT(*) n FROM pipa_token WHERE status LIKE 'T%' AND dibuat_pada >= ? GROUP BY status").all(dari) as Array<{ status: string; n: number }>, []);
   const siap = aman(() => db.prepare("SELECT symbol, chain, ca FROM pipa_token WHERE status IN ('PLAN', 'T4_ANTRE', 'SIAP') AND dibuat_pada >= ? ORDER BY diperbarui_pada DESC LIMIT 6").all(dari) as Array<{ symbol: string | null; chain: string; ca: string }>, []);
   const manual = satu("SELECT COUNT(*) n FROM pipa_token WHERE asal = 'manual' AND dibuat_pada >= ?", dari);
@@ -33,6 +35,7 @@ export function teksPipa(db: Database.Database = getDb(), now = Date.now()): str
     `🧪 PIPA ${VERSI_PIPA} — corong hari ini (sejak 00:00 WIB)`,
     `Alpha tercatat ${nTercatat} → layak ${nLayak} → masuk corong ${nMasuk}`,
     baris("t0"), baris("t1"), baris("t2"), baris("t3"),
+    `T3D (deep, hanya token ber-plan): ✅ ${d3("LOLOS")} · ❌ ${d3("TOLAK")} · ❔ ${d3("UNKNOWN")} (maju bertanda) · menunggu kuota/antre: ${v("status", "T3D_ANTRE") + v("status", "T3D_JALAN")}`,
     `RUNNER DETECTION dipantau (PLAN/T4): ${v("status", "PLAN") + v("status", "T4_ANTRE") + v("status", "T4_JALAN")} · 📐 SIAP (RD ≥ 75): ${v("status", "SIAP")} · jendela habis: ${v("status", "T4_HABIS")} · NEW_PAIR menunggu jalur Ponyin: ${v("status", "NEW_PAIR_BELUM_ADA")} · entry manual: ${manual}`,
     `SIAP legacy (PIPA-1, sebelum RD — bukan hasil RD, tanpa antre paper): ${satu("SELECT COUNT(*) n FROM pipa_token WHERE status = 'SIAP_LEGACY'")} · chain ditunda: ${v("status", "CHAIN_DITUNDA")} · menunggu antre ulang: ${satu("SELECT COUNT(*) n FROM pipa_token WHERE status LIKE 'T%_ANTRE' AND coba_lagi_pada > ?", now)} · EXPIRED: ${v("status", "EXPIRED")}`,
     ...(antre.length ? [`Antre: ${antre.map((a) => `${a.status} ${a.n}`).join(" · ")}`] : []),

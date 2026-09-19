@@ -118,7 +118,7 @@ const gerbang = (vonis: HasilGerbang["vonis"]): HasilGerbang => ({ vonis, baris:
   harap(vonisT1({ ...kosong, gerbang: gerbang("LOLOS"), scam: "didebu" }).vonis === "TOLAK", "T1: scam transfer-in mengalahkan gerbang LOLOS");
   harap(vonisT1({ ...kosong, gerbang: gerbang("LOLOS"), distribusi: { hasil: "TIDAK_TAHU", alasan: "-" } }).vonis === "LOLOS", "T1: distribusi TIDAK_TAHU tidak menolak & tidak meloloskan sendiri");
   harap(statusSesudah("T0", "UNKNOWN") === "UNKNOWN" && statusSesudah("T1", "UNKNOWN") === "UNKNOWN", "T0/T1 UNKNOWN → berhenti (status UNKNOWN), tidak maju");
-  harap(statusSesudah("T0", "LOLOS") === "T1_ANTRE" && statusSesudah("T3", "UNKNOWN") === "TANPA_RENCANA" && statusSesudah("T3", "LOLOS", false) === "PLAN" && statusSesudah("T3", "LOLOS", true) === "T4_ANTRE", "perpindahan tahap sesuai: T3 LOLOS = PLAN (bukan SIAP); T4 terpasang → T4_ANTRE");
+  harap(statusSesudah("T0", "LOLOS") === "T1_ANTRE" && statusSesudah("T3", "UNKNOWN") === "TANPA_RENCANA" && statusSesudah("T3", "LOLOS") === "T3D_ANTRE" && statusSesudah("T3D", "LOLOS", false) === "PLAN" && statusSesudah("T3D", "LOLOS", true) === "T4_ANTRE", "perpindahan tahap sesuai: T3 LOLOS → T3D_ANTRE (deep, PIPA-2) → PLAN (bukan SIAP); T4 terpasang → T4_ANTRE");
 }
 
 // ═══════════════════════════ 4. Corong + klaim atomik ═══════════════════════════
@@ -157,7 +157,9 @@ console.log("\n4. Corong T0→T3 dengan alat tiruan + klaim atomik");
   const s3b = db.prepare("SELECT status FROM pipa_token WHERE ca = ?").get(CA3) as { status: string };
   harap(s3b.status === "UNKNOWN", "sesudah banyak tick, token UNKNOWN tetap TIDAK pernah maju");
   const nNilai = (db.prepare("SELECT COUNT(*) n FROM pipa_nilai WHERE pipa_token_id = ?").get(id2) as { n: number }).n;
-  harap(nNilai === 5, `pipa_nilai: ALPHA+T0+T1+T2+T3 = 5 baris (${nNilai})`);
+  harap(nNilai === 6, `pipa_nilai: ALPHA+T0+T1+T2+T3+T3D = 6 baris (${nNilai})`);
+  const urutTahap = (db.prepare("SELECT tahap FROM pipa_nilai WHERE pipa_token_id = ? ORDER BY id").all(id2) as Array<{ tahap: string }>).map((r) => r.tahap).join(">");
+  harap(urutTahap === "ALPHA>T0>T1>T2>T3>T3D", `PIPA-2: deep (T3D) dijalankan SESUDAH T3 LOLOS, sebelum T4_ANTRE (${urutTahap})`);
   const t2 = db.prepare("SELECT vonis, nilai_json FROM pipa_nilai WHERE pipa_token_id = ? AND tahap = 'T2'").get(id2) as { vonis: string; nilai_json: string };
   const n2 = JSON.parse(t2.nilai_json) as { nAlert24j: number; kelas: string; perhatian: { nAlert24j: number }; tesis: unknown };
   harap(t2.vonis === "UNKNOWN" && n2.kelas === "PERHATIAN_SAJA" && n2.perhatian.nAlert24j === 1 && n2.tesis === null, "T2: 1 alert = PERHATIAN PASAR saja → UNKNOWN (bukan bukti narasi), tetap maju");

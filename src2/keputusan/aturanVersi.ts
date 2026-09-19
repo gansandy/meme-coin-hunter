@@ -41,7 +41,9 @@ export type NamaAturan =
   // RUNNER STATE pasca-entry + ARUS PENUH GeckoTerminal (19 Sep 2026).
   | "PIPA-RS"
   // STANDARD CHECK minim UNKNOWN: valuasi berjenis, otoritas mint RPC, retry + EXPIRED, scan tidak memblokir, batas chain (19 Sep 2026).
-  | "PIPA-CEK";
+  | "PIPA-CEK"
+  // PERUBAHAN URUTAN corong: deep analysis pindah dari T1 ke tahap T3D (sesudah T3, sebelum T4) — PIPA-2 (19 Sep 2026).
+  | "PIPA-URUTAN";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -714,6 +716,22 @@ export const ATURAN_BEKU: AturanBeku[] = [
       intervalEvalMenit: 5, maksPosisi: 6, maksPanggilanPerPosisi: 8, kartuDeltaSkor: 8, tahanMaksJam: 72,
       geckoMaksPerMenit: 8, geckoSegarMenit: 4, tradeRetensiJam: 48, parsialMemenuhiWajib: false, bpLive: false, manualOrder: false,
     },
+  },
+  {
+    nama: "PIPA-URUTAN", versi: "PIPA-2", dibekukanPada: BEKU(2026, 9, 19, 11, 36), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 18:36 WIB
+    rationale:
+      "PERUBAHAN URUTAN corong (perintah pemilik 19 Sep: deep analysis mahal & berkuota jangan dijalankan sebelum token lolos cek lain; " +
+      "bukti produksi: 29 dari 51 token lolos T1 berakhir TANPA_RENCANA di T3 = lebih dari separuh kuota deep terbuang). T1 TIDAK lagi " +
+      "memanggil deep (tetap: gerbang cepat PIPA-GATE-1 + rug + bundle + distribusi + scam + deep-5 proksi kartu). Tahap baru T3D " +
+      "SESUDAH T3 LOLOS dan SEBELUM T4_ANTRE: T3D_ANTRE -> klaim ber-klaim_id -> deep (hanya Solana; chain lain lewat bercatatan) -> " +
+      "aturan putusan PIPA-DEEP-1 TIDAK diubah (komponen GAGAL / AVOID = TOLAK; WARN tidak menolak; tak terukur / cakupan < 50 % = maju " +
+      "bertanda 'deep: ❔'). Kuota habis = MENUNGGU di T3D_ANTRE (bukan dilewati/ditolak), maks 30 menit sejak T3 lalu maju bertanda " +
+      "'deep: ❔ kuota'; urutan layanan n_sumber terbanyak lalu tertua. Kuota 6 -> 15 token/jam; cache 30 menit & anggaran per token " +
+      "tetap. Nilai mentah ke pipa_nilai tahap 'T3D' (versi_aturan PIPA-2); baris PIPA-1 lama (deep di nilai T1) tetap terbaca. " +
+      "Tidak menambah saringan — hanya memindahkan yang sudah ada.",
+    universe: "token pipa yang lolos T3 (punya plan); deep hanya solana",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "snapshot produksi 19 Sep: 51 lolos T1 / 29 TANPA_RENCANA"],
+    nilai: { deepDiTahap: "T3D", t1MemanggilDeep: false, maksTokenPerJam: 15, tungguKuotaMenit: 30, cacheMenit: 30, maksPanggilanPerToken: 25, urutanLayanan: "n_sumber DESC, dibuat_pada", modalUsd: 0 },
   },
   {
     nama: "PIPA-CEK", versi: "PIPA-CEK-1", dibekukanPada: BEKU(2026, 9, 19, 11, 15), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 18:15 WIB

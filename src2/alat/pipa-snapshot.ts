@@ -51,6 +51,9 @@ out.alpha = adaTabel("pipa_alpha") ? db.prepare("SELECT COUNT(*) tercatat, COALE
 out.statusSemua = db.prepare("SELECT status, COUNT(*) n FROM pipa_token GROUP BY status ORDER BY n DESC").all();
 out.statusJendela = db.prepare("SELECT status, jalur, COUNT(*) n FROM pipa_token WHERE dibuat_pada >= ? GROUP BY status, jalur ORDER BY n DESC").all(dari);
 out.vonisPerTahap = Object.fromEntries(["t0", "t1", "t2", "t3"].map((t) => [t.toUpperCase(), db.prepare(`SELECT vonis_${t} vonis, COUNT(*) n FROM pipa_token WHERE dibuat_pada >= ? AND vonis_${t} IS NOT NULL GROUP BY vonis_${t}`).all(dari)]));
+// T3D (PIPA-2: deep sesudah T3) — tanpa kolom vonis di pipa_token; dibaca dari pipa_nilai lewat indeks `pada`
+(out.vonisPerTahap as Record<string, unknown>).T3D = db.prepare("SELECT vonis, COUNT(*) n FROM pipa_nilai WHERE pada >= ? AND tahap = 'T3D' GROUP BY vonis").all(dari);
+out.deepT3D = { antre: (db.prepare("SELECT COUNT(*) n FROM pipa_token WHERE status = 'T3D_ANTRE'").get() as { n: number }).n, deepSejam: adaTabel("pipa_deep") ? (db.prepare("SELECT COUNT(*) n FROM pipa_deep WHERE pada >= ?").get(Date.now() - 3600e3) as { n: number }).n : null };
 out.kartu = adaTabel("pipa_kartu") ? db.prepare("SELECT topik, tujuan, COUNT(*) n FROM pipa_kartu WHERE pada >= ? GROUP BY topik, tujuan").all(dari) : null;
 
 // (3) alasan berhenti teratas

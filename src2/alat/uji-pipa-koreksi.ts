@@ -70,9 +70,9 @@ console.log("\n1b. Rekonsiliasi ca_kunci lama (huruf kecil) — dry-run, terapka
 // ═══════════════════════════ 3. Label PLAN / T4 ═══════════════════════════
 console.log("\n3. T3 = PLAN (bukan SIAP ENTRY); T4_ANTRE disediakan");
 {
-  harap(statusSesudah("T3", "LOLOS", false) === STATUS_PLAN && STATUS_PLAN === "PLAN", "T3 LOLOS → status PLAN selama evaluator Runner Detection belum ada (t4Terpasang = false)");
-  harap(T4_TERPASANG && statusSesudah("T3", "LOLOS") === STATUS_T4_ANTRE, "PIPA-RD-1 (19 Sep): evaluator T4 TERPASANG → baku T3 LOLOS = T4_ANTRE (tetap BUKAN SIAP)");
-  harap(statusSesudah("T3", "LOLOS", true) === STATUS_T4_ANTRE && STATUS_T4_ANTRE === "T4_ANTRE", "begitu T4 terpasang → T3 LOLOS masuk T4_ANTRE (Runner Detection) — urutan pemilik benar");
+  harap(statusSesudah("T3", "LOLOS") === "T3D_ANTRE" && statusSesudah("T3D", "LOLOS", false) === STATUS_PLAN && STATUS_PLAN === "PLAN", "PIPA-2: T3 LOLOS → T3D_ANTRE (deep); T3D lolos → PLAN selama evaluator Runner Detection belum ada (t4Terpasang = false)");
+  harap(T4_TERPASANG && statusSesudah("T3D", "LOLOS") === STATUS_T4_ANTRE && statusSesudah("T3D", "TOLAK") === "TOLAK", "PIPA-RD-1 + PIPA-2: evaluator T4 TERPASANG → T3D lolos = T4_ANTRE (tetap BUKAN SIAP); deep TOLAK berhenti sebelum T4");
+  harap(statusSesudah("T3D", "UNKNOWN", true) === STATUS_T4_ANTRE && STATUS_T4_ANTRE === "T4_ANTRE", "deep tak terukur (UNKNOWN bertanda) tetap masuk T4_ANTRE (Runner Detection) — urutan pemilik benar");
   harap(statusSesudah("T3", "TOLAK") === "TANPA_RENCANA" && statusSesudah("T2", "UNKNOWN") === "T3_ANTRE" && statusSesudah("T1", "UNKNOWN") === "UNKNOWN", "perpindahan lain tidak berubah");
   const r = { mcKini: 100_000, invalidasi: 50_000, catatanUkuran: "ukuran kecil", skenario: [{ kode: "A", nama: "retest", ambil: true, alasanSkip: null, zonaLo: 80_000, zonaHi: 90_000, entry: 85_000, sl: 70_000, tp: [150_000], rr: 3, konfirmasi: "", dasar: "", major: false }] };
   const k1 = kartuPlan({ symbol: "X", chain: "solana", ca: SOL_A, r: r as never, terpenuhi: { narasi: "PERHATIAN_SAJA", narasiTeks: "3 alert", wallet: "ADA_BELI_MUTU_BELUM_DINILAI", walletTeks: "ada beli keluarga A, mutu wallet BELUM dinilai" } });
