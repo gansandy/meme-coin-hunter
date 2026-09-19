@@ -495,7 +495,7 @@ export const ATURAN_BEKU: AturanBeku[] = [
     },
   },
   {
-    nama: "BP_PLAN", versi: "BP-1", dibekukanPada: BEKU(2026, 9, 18, 11, 30), aktif: true,   // = 18 Sep 18:30 WIB
+    nama: "BP_PLAN", versi: "BP-1", dibekukanPada: BEKU(2026, 9, 18, 11, 30), aktif: false,   // = 18 Sep 18:30 WIB; DIGANTI BP-2 19 Sep (tetap terdaftar & beku, baris badi_plan BP-1 tetap terbaca)
     rationale:
       "MENGIKUTI CALL GRUP MEMEBADI APA ADANYA — perintah pemilik 18 Sep 2026: 'ikuti saran dia gunakan saldo yang ada " +
       "per posisi 20 dolar test. ikuti tp dan SL yang dikasi dan ambil di yang scenario B yang agak dalam'. Ini BUKAN " +
@@ -572,7 +572,7 @@ export const ATURAN_BEKU: AturanBeku[] = [
     },
   },
   {
-    nama: "PR_PLAN", versi: "PR-2", dibekukanPada: BEKU(2026, 9, 19, 13, 17), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 20:17 WIB
+    nama: "PR_PLAN", versi: "PR-2", dibekukanPada: BEKU(2026, 9, 19, 13, 17), aktif: false,   // waktu nyata penulisan (UTC) = 19 Sep 20:17 WIB; DIGANTI PR-3 19 Sep (tetap terdaftar & beku)
     rationale:
       "PR-2 menggantikan PR-1 karena DUA bukti baru dari pemilik grup MEMEBADI (Badidoyo). " +
       "(1) ARAH FIB: chart RICH 11 Sep 13:06 WIB (data/badi-media/badi-alpha/1475.jpg) — ia menggambar retracement dengan " +
@@ -612,6 +612,94 @@ export const ATURAN_BEKU: AturanBeku[] = [
       rrMin: 1.5, pivotN: 2, binVolume: 40, impulsMaksBar: 8, impulsMinKali: 1.3, konsolidasiPct: 10, breakoutMinPct: 2,
       slBufferPct: 3, dedupPct: 3, horizonLacakJam: 48, maksTokenPerTick: 12, maksKartuPerJam: 4, dedupJam: 6, modalUsd: 0,
       fibArah: "dasar=0,puncak=1", fibRasio: "0.236/0.382/0.5/0.618/0.786", fibMajor: "0.5/0.618", fibHabis: 0.236, lompatanUkuran: "usd",
+    },
+  },
+  {
+    nama: "BP_PLAN", versi: "BP-2", dibekukanPada: BEKU(2026, 9, 19, 13, 47), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 20:47 WIB
+    rationale:
+      "BP-2 = BP-1 + PORSI TP MENGIKUTI RENCANA MEREKA. PERUBAHAN PERILAKU LIVE ATAS PERINTAH PEMILIK 19 Sep 2026: " +
+      "'ikuti cara bot dia yang kamu lihat barusan' — TRADING PLAN bot MEMEBADI $COINCAT (gambar 19 Sep 20:14 WIB, " +
+      "data/badi-media/general/3931.jpg). Format baru mereka: tiga zona Aggressive/Standard/Conservative (MC), Hard SL + " +
+      "Soft SL, TP1 jual 30 % / TP2 jual 30 % / TP3 jual 25 % / Runner 15 % 'trail SL ke breakeven after TP2', ukuran " +
+      "maks 2-3 % portofolio. BP-1 menulis 'porsi jual tidak pernah mereka tulis -> 75 % dibagi rata, moonbag 25 %'; " +
+      "kini mereka MENULISNYA, jadi: bila rencana memuat porsi -> dipakai PERSIS sebagai persen KUANTITAS AWAL " +
+      "(30+30+25 = 85 %, sisa 15 % runner; mesin posisi memakai porsi-dari-sisa sehingga dikonversi 30 % / 42,86 % / " +
+      "62,5 %); bila rencana menulis breakeven sesudah TP-n -> trailing & lantai impas baru aktif sesudah TP ke-n " +
+      "(kv uji_posisi: trailingSetelahTp = n, lantaiProfitPct = 0, TANPA time-stop); bila rencana TIDAK memuat porsi -> " +
+      "perilaku BP-1 apa adanya (kartu menulis 'porsi bawaan'). ZONA: tiga zona format baru semuanya berjenis support; " +
+      "zona terdalam = Conservative -> varian BP (perintah pemilik tetap 'yang agak dalam', dan pemilik grup sendiri " +
+      "menyorot Conservative); Aggressive -> BPa paper. SL = HARD SL; SOFT SL hanya DICATAT sebagai label (syaratnya " +
+      "'break trendline + volume spike sell' tidak bisa dieksekusi mesin sentuhan-harga kami) — penyimpangan yang diakui. " +
+      "Rencana yang sudah ANTRE/TERISI TIDAK diubah otomatis; satu-satunya jalur ubah = alat src2/alat/bp-perbarui-porsi.ts " +
+      "untuk baris ANTRE (menolak TERISI), dijalankan koordinator. Selebihnya SAMA dengan BP-1 (satuan sinyal, modal $20, " +
+      "kedaluwarsa, toleransi zona, last look, trailing moonbag 40 % = ANGKA KAMI). " +
+      "PENGAKUAN BIAS: rencana COINCAT 19 Sep SUDAH dilihat saat BP-2 ditulis; evaluasi hanya sah dari baris badi_plan " +
+      "ber-versi BP-2 sesudah pembekuan ini.",
+    universe:
+      "Solana; CA yang ditempel pemilik grup MEMEBADI di topik 'CA grade A', tanpa penyaringan mcap/likuiditas/umur dari pihak kami",
+    kasusDesainDilihat: [
+      ...KASUS_DESAIN_DILIHAT,
+      "pill", "ZEREBLAST", "UNIPCS", "DOG", "LCAT", "ROOM", "XP", "RINGKASAN HARIAN 3-18 Sep", "COINCAT",
+    ],
+    nilai: {
+      modalUsd: 20, maksPosisi: 2, kedaluwarsaJam: 24, remRugiTotalUsd: 20, remRugiHarianUsd: 20,
+      tpKaliBawaanPct: 100, tpPorsiBawaan: 0.75, moonbagPorsi: 0.25, clBawaanPct: 50,
+      trailingMoonbagPct: 40, toleransiZonaPct: 1, tolakBedaHargaKali: 2,
+      jendelaInstruksiMenit: 90, umurKartuJam: 12, tfKonfirmasi: "15m",
+      liqMinLiveUsd: 10_000, impactMaksPct: 5,
+      porsiDariRencana: true, porsiSatuan: "kuantitas-awal", slDipakai: "hard", softSl: "label", runnerBeDariRencana: true,
+    },
+  },
+  {
+    nama: "PR_PLAN", versi: "PR-3", dibekukanPada: BEKU(2026, 9, 19, 13, 47), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 20:47 WIB
+    rationale:
+      "PR-3 menggantikan PR-2 atas PERINTAH PEMILIK 19 Sep 2026 'ikuti cara bot dia yang kamu lihat barusan' — TRADING PLAN " +
+      "bot MEMEBADI $COINCAT (data/badi-media/general/3931.jpg): Entry Zones Aggressive $140-155K 'near VWAP + 50 % retrace " +
+      "dari ATH, higher low support' / Standard $125-140K '0,618 fib retrace, volume cluster' / Conservative $110-125K " +
+      "'0,786 fib, ATL second base + trendline support'; Hard SL $95K 'break VWAP + lower low', Soft SL $105K 'break " +
+      "trendline naik, volume spike sell'; TP1 $200K jual 30 % (retest ATH), TP2 $280K jual 30 % (ekstensi fib 1,618), TP3 " +
+      "$400K jual 25 %, Runner 15 % trail SL ke breakeven sesudah TP2; ukuran maks 2-3 % portofolio. " +
+      "KONVENSI FIB PR-3: RETRACE DIUKUR DARI PUNCAK impuls TERAKHIR (level = puncak - r x (puncak - dasar), r = 0,5 / " +
+      "0,618 / 0,786; makin dalam makin besar r) — ditulis eksplisit di kartu ('retrace 0,618 dari puncak'). Ini hampir " +
+      "simetris dengan cara gambar Badidoyo di PR-2 (r dari dasar = 1 - r dari puncak) tetapi BUKAN himpunan level yang " +
+      "sama, jadi hasil PR-2 dan PR-3 tidak dicampur. IMPULS TERAKHIR = zigzag mundur dari high sumbu tertinggi as-of: " +
+      "dasar = low terendah sebelum ada lilin lebih awal yang high-nya >= dasar x 1,25, kaki >= 1,3x dan >= 3 lilin. Zona = level +/- 5 % " +
+      "(zona lebih dalam dipotong agar tidak menimpa). RATIONALE DIHITUNG, bukan ditempel: level struktur PR-2 " +
+      "(retest-breakout / pangkal impuls / dasar rentang) yang tengahnya di dalam zona, klaster volume (bin >= 2x rata-rata), " +
+      "VWAP berjangkar dari awal impuls (Sigma tipikal x volume / Sigma volume; volume nol => null, 'VWAP tidak terukur'), " +
+      "higher-low terakhir; tanpa satu pun => 'fib saja (lemah)' (tetap dilacak agar bisa dibandingkan). HARD SL = 3 % di " +
+      "bawah penyangga tertinggi (level struktur / VWAP / dasar impuls) yang masih di bawah zona Conservative; SOFT SL = " +
+      "trendline naik (dasar impuls -> higher-low) atau higher-low terakhir di antara Hard SL dan zona Conservative + " +
+      "syarat lilin merah bervolume >= 2x rata-rata 20 lilin — LABEL SAJA, pelacak memakai Hard SL. TP1 = resistance " +
+      "terdekat di atas harga / ATH; TP2 = ekstensi 1,618 dari impuls (dasar + 1,618 x rentang) atau resistance berikutnya " +
+      "bila lebih dekat; TP3 = ekstensi berikutnya (2,618) dibulatkan ke angka psikologis bila selisih <= 10 %; tiap TP >= " +
+      "10 % di atas TP sebelumnya. PORSI 30/30/25 dari kuantitas AWAL + runner 15 %, stop sisa ke breakeven sesudah TP2. " +
+      "R:R per zona per TP terhadap Hard SL; zona SKIP bila R:R ke TP1 < 1,5, MC sudah di bawah zona, atau MC <= Hard SL " +
+      "(strukturHabis). 'Kejar di atas resistance' (C) tetap DINILAI tetapi hanya catatan SKIP. PELACAK: per zona -> " +
+      "tersentuh? -> TP1/TP2/TP3 vs Hard SL (close), hasil berbobot porsi dalam R (runner sesudah TP3 dinilai 0 R, stop " +
+      "breakeven = 0 R untuk sisa); rekap /rencana per versi. Catatan ukuran: maks 2-3 % portofolio DAN <= 1-2 % " +
+      "likuiditas pool, pakai yang lebih kecil. Selebihnya SAMA dengan PR-2 (semesta, gerbang cepat, mundur resolusi 15 m " +
+      "-> 5 m -> 1 m, level struktur, tanpa look-ahead). " +
+      "ANGKA KAMI (tanpa data; meleset => PR-4): zigzag 25 %, klaster 2x, jarak TP 10 %, pembulatan psikologis 10 %, " +
+      "volume Soft SL 2x, MAJOR = zona 0,618 berkonfluensi (TITIK AWAL, bukan temuan — mereka menyebutnya 'sweet spot'). " +
+      "PENGAKUAN BIAS: rencana COINCAT mereka SUDAH dilihat dan PR-3 dicoba pada COINCAT nyata saat dikarang => kecocokan " +
+      "pada token itu = eksplorasi desain. Evaluasi hanya sah dari baris rencana_bot ber-versi PR-3 sesudah pembekuan. " +
+      "PAPER & KARTU SAJA.",
+    universe:
+      "Solana; token yang muncul di >= 1 sumber alpha internal dalam 24 jam; tanpa batas umur token; gerbang cepat BD " +
+      "bukan REJECT; lilin GMGN 15 m >= 32, atau 5 m >= 24, atau 1 m >= 30; pasokan (mcap/harga) terukur; ada impuls >= 1,3x",
+    kasusDesainDilihat: [
+      ...KASUS_DESAIN_DILIHAT,
+      "DOG", "LCAT", "XP", "HUHCAT", "rencana TRADING PLAN MEMEBADI 15-18 Sep", "RICH", "COINCAT", "CDOG", "juicelee",
+      "TRADING PLAN bot MEMEBADI COINCAT 19 Sep (3931.jpg)",
+    ],
+    nilai: {
+      jamSumber: 24, lilinMenit: 15, lilinJumlah: 192, minBar: 32, minBar5m: 24, minBar1m: 30, zonaLebarPct: 5, tolFibPct: 3,
+      rrMin: 1.5, pivotN: 2, binVolume: 40, impulsMaksBar: 8, impulsMinKali: 1.3, konsolidasiPct: 10, breakoutMinPct: 2,
+      slBufferPct: 3, dedupPct: 3, horizonLacakJam: 48, maksTokenPerTick: 12, maksKartuPerJam: 4, dedupJam: 6, modalUsd: 0,
+      fibArah: "retrace-dari-puncak", fibRasio: "0.5/0.618/0.786", zona: "Aggressive/Standard/Conservative",
+      zigzagPct: 25, impulsMinBar: 3, klasterVolKali: 2, tpJarakMinPct: 10, softSlVolKali: 2,
+      porsiTp: "30/30/25", porsiRunner: 15, runnerBeSetelahTp: 2, ekstensiTp: "1.618/2.618/4.236", slPelacak: "hard",
     },
   },
   {
@@ -731,6 +819,47 @@ export const ATURAN_BEKU: AturanBeku[] = [
     },
   },
   {
+    nama: "PIPA-RD", versi: "PIPA-RD-2", dibekukanPada: BEKU(2026, 9, 19, 14, 0), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 21:00 WIB
+    rationale:
+      "KOREKSI PIPA-RD-1 atas keluhan pemilik (kasus $Wire robinhood 19 Sep 18:03 WIB: skor 76 VALID_ENTRY + antre paper padahal reclaim = " +
+      "BREAKDOWN nilai 5, absorpsi = BUKAN_ABSORPSI 36, memoriWallet 100 dari '1 dari 432 pembeli terbukti', konsentrasiRute 90 hanya karena " +
+      "satu pool; di kelas robinhood cek bintang-5 #1/#2/#4 tidak menentukan). PERUBAHAN: (1) memoriWallet = PANGSA pembeli terbukti profit " +
+      "berbobot ukuran beli (USD dijepit 50-5000; penyebut = SEMUA pembeli independen): tipis (< 3 wallet terbukti ATAU pangsa < 5 %) -> " +
+      "nilai 10-35 WASPADA, tidak pernah > 35; 0 terbukti padahal >= 50 % berprofil -> 15 GAGAL; cukup -> 40 + 60 x (pangsa-5 %)/(25 %-5 %), " +
+      "LOLOS bila >= 60; poin tier hanya dicatat. (2) Tanpa hadiah untuk ketiadaan informasi: konsentrasiRute satu pool = 50 'tanpa sinyal', " +
+      "tinggi (60-85) hanya bila >= 2 pool, pool utama >= $20k dan porsi >= 80 %; terpecah < 50 % = 35; trenHolder datar (|d| < 1 %) = 50; " +
+      "likuiditasDasar arah datar = +0 (dulu +8). (3) Robinhood/Arc: komponen structure (#2 reclaim + #4 reakumulasi) DITAMBAH dan WAJIB; " +
+      "bobot 15/10/15/20/15/25 (liquidityMigration/routeConcentration/walletCohorts/volumeTvlEfficiency/newWalletBehavior/structure) = TITIK " +
+      "AWAL dalam semangat lima fokus pemilik; #1 absorpsi tetap di volumeTvlEfficiency. Solana & BSC tidak berubah (sudah membobot absorpsi " +
+      "& structure). (4) VETO di atas skor, tidak bisa ditutup komponen lain: reclaim bervonis GAGAL (BREAKDOWN / JEBOL_BELUM_REBUT / " +
+      "REBUT_LALU_JEBOL_LAGI) -> aksi maks WATCH; absorpsi BUKAN_ABSORPSI bersamaan volume-tanpa-harga DISTRIBUSI -> REJECT; MC as-of <= SL " +
+      "semua skenario T3 yang diambil -> REJECT. (5) SYARAT bintang-5 (#1-#5): aksi >= VALID_ENTRY butuh >= 3 LOLOS, 0 GAGAL, <= 1 UNKNOWN, " +
+      "selain itu turun ke SMALL_PROBE; SMALL_PROBE butuh >= 2 LOLOS & 0 GAGAL, selain itu WATCH. Ambang = TITIK AWAL. (6) Pengumpul: harga " +
+      "dari lilin diisi-maju saat lilin kosong (tanpa trade = harga tetap, <= 4 bar), Robinhood mendapat seri harga & likuiditas dari rh_swap " +
+      "(harga = quote/token per menit dijangkarkan ke skala lilin; likuiditas = L x sqrt(harga) dijangkarkan ke reserve USD terukur, berlabel " +
+      "perkiraan) sehingga likuiditas 2 jam ke belakang tidak lagi kosong hanya karena potret pool baru mulai saat token masuk T4. (7) Kartu " +
+      "menampilkan nilai + label + bukti tiap cek, hitungan bintang-5, kontribusi komponen, veto, alasan aksi, penyebab tiap UNKNOWN. Deret " +
+      "akselerasi & kartu-terakhir hanya antar baris versi SAMA. Interval skor, cakupan >= 60 %, LADS v2, batas tick, paper PA = sama dengan " +
+      "RD-1. Posisi/antre PA dari RD-1 dibiarkan berjalan; antre baru bertanda PIPA-RD-2.",
+    universe: "token pipa berstatus PLAN/T4_ANTRE (lolos T0-T3); solana, bsc, robinhood (arc memakai tabel robinhood); paper saja",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "ALLINU", "DOG", "XP", "WIRE (robinhood 0x15f3...0859, 19 Sep 18:03 WIB)"],
+    nilai: {
+      solLiquidity: 15, solBuySellFlow: 20, solWalletQuality: 20, solHolderDistribution: 15, solVolumeAcceleration: 10, solStructure: 10, solMarketMemory: 10,
+      bscLiquidityRegime: 25, bscHolderRotation: 20, bscBuySellFlow: 15, bscVolumeExpansion: 15, bscWalletQuality: 10, bscStructure: 10, bscMemory: 5,
+      rhLiquidityMigration: 15, rhRouteConcentration: 10, rhWalletCohorts: 15, rhVolumeTvlEfficiency: 20, rhNewWalletBehavior: 15, rhStructure: 25,
+      solWajib: "buySellFlow,liquidity,structure", bscWajib: "buySellFlow,liquidityRegime,structure", rhWajib: "volumeTvlEfficiency,liquidityMigration,structure",
+      batasWatch: 55, batasProbe: 65, batasValid: 75, batasHigh: 85, cakupanMinPct: 60,
+      b5ValidLolosMin: 3, b5ValidUnknownMaks: 1, b5ProbeLolosMin: 2, b5GagalMaks: 0,
+      vetoBreakdownMaks: "WATCH", vetoDistribusi: "REJECT", vetoInvalidasiT3: "REJECT",
+      memMinTerbukti: 3, memPangsaMin: 0.05, memPangsaPenuh: 0.25, memUsdMin: 50, memUsdMaks: 5000, memTipisMaks: 35, memCakupanNegatif: 0.5,
+      ruteSatuPool: 50, ruteLiqSehatUsd: 20000, rutePorsiKonsentrasi: 0.8, rutePorsiTerpecah: 0.5, holderDatar: 50, liqArahDatar: 0,
+      isiMajuLilinBar: 4,
+      ladsDemand: 0.25, ladsLiquidity: 0.2, ladsSmartWallet: 0.2, ladsRotation: 0.15, ladsRunnerMemory: 0.1, ladsVolumeEfficiency: 0.1, ladsPenalti: 0.2,
+      intervalMenit: 5, jendelaJam: 6, maksToken: 8, maksPanggilanPerToken: 15, maksKartuPerJam: 6, kartuUlangDeltaSkor: 8,
+      paModalUsd: 20, paAntreJam: 24, paTahanJam: 72, paBiayaPct: 2, paLive: false,
+    },
+  },
+  {
     nama: "PIPA-RS", versi: "PIPA-RS-1", dibekukanPada: BEKU(2026, 9, 19, 11, 0), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 18:00 WIB
     rationale:
       "RUNNER STATE pasca-entry + ARUS PENUH — dokumen pemilik 19 Sep 2026 (SS3-SS6) + kontrak rumus PM B-F/P2. ARUS: urutan sumber on-chain " +
@@ -818,47 +947,6 @@ export function aturanAktif(nama: NamaAturan): AturanBeku | null {
  * Label versi yang DICATAT pada tiap keputusan. Bila `nilaiKini` (nilai yang benar-benar dipakai kode saat ini)
  * berbeda dari nilai yang dibekukan, label mendapat akhiran `+drift:<hash>` — supaya baris hasil tidak diam-diam
  * ikut versi beku padahal ambangnya sudah bergeser.
-  {
-    nama: "PIPA-RD", versi: "PIPA-RD-2", dibekukanPada: BEKU(2026, 9, 19, 14, 0), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 21:00 WIB
-    rationale:
-      "KOREKSI PIPA-RD-1 atas keluhan pemilik (kasus $Wire robinhood 19 Sep 18:03 WIB: skor 76 VALID_ENTRY + antre paper padahal reclaim = " +
-      "BREAKDOWN nilai 5, absorpsi = BUKAN_ABSORPSI 36, memoriWallet 100 dari '1 dari 432 pembeli terbukti', konsentrasiRute 90 hanya karena " +
-      "satu pool; di kelas robinhood cek bintang-5 #1/#2/#4 tidak menentukan). PERUBAHAN: (1) memoriWallet = PANGSA pembeli terbukti profit " +
-      "berbobot ukuran beli (USD dijepit 50-5000; penyebut = SEMUA pembeli independen): tipis (< 3 wallet terbukti ATAU pangsa < 5 %) -> " +
-      "nilai 10-35 WASPADA, tidak pernah > 35; 0 terbukti padahal >= 50 % berprofil -> 15 GAGAL; cukup -> 40 + 60 x (pangsa-5 %)/(25 %-5 %), " +
-      "LOLOS bila >= 60; poin tier hanya dicatat. (2) Tanpa hadiah untuk ketiadaan informasi: konsentrasiRute satu pool = 50 'tanpa sinyal', " +
-      "tinggi (60-85) hanya bila >= 2 pool, pool utama >= $20k dan porsi >= 80 %; terpecah < 50 % = 35; trenHolder datar (|d| < 1 %) = 50; " +
-      "likuiditasDasar arah datar = +0 (dulu +8). (3) Robinhood/Arc: komponen structure (#2 reclaim + #4 reakumulasi) DITAMBAH dan WAJIB; " +
-      "bobot 15/10/15/20/15/25 (liquidityMigration/routeConcentration/walletCohorts/volumeTvlEfficiency/newWalletBehavior/structure) = TITIK " +
-      "AWAL dalam semangat lima fokus pemilik; #1 absorpsi tetap di volumeTvlEfficiency. Solana & BSC tidak berubah (sudah membobot absorpsi " +
-      "& structure). (4) VETO di atas skor, tidak bisa ditutup komponen lain: reclaim bervonis GAGAL (BREAKDOWN / JEBOL_BELUM_REBUT / " +
-      "REBUT_LALU_JEBOL_LAGI) -> aksi maks WATCH; absorpsi BUKAN_ABSORPSI bersamaan volume-tanpa-harga DISTRIBUSI -> REJECT; MC as-of <= SL " +
-      "semua skenario T3 yang diambil -> REJECT. (5) SYARAT bintang-5 (#1-#5): aksi >= VALID_ENTRY butuh >= 3 LOLOS, 0 GAGAL, <= 1 UNKNOWN, " +
-      "selain itu turun ke SMALL_PROBE; SMALL_PROBE butuh >= 2 LOLOS & 0 GAGAL, selain itu WATCH. Ambang = TITIK AWAL. (6) Pengumpul: harga " +
-      "dari lilin diisi-maju saat lilin kosong (tanpa trade = harga tetap, <= 4 bar), Robinhood mendapat seri harga & likuiditas dari rh_swap " +
-      "(harga = quote/token per menit dijangkarkan ke skala lilin; likuiditas = L x sqrt(harga) dijangkarkan ke reserve USD terukur, berlabel " +
-      "perkiraan) sehingga likuiditas 2 jam ke belakang tidak lagi kosong hanya karena potret pool baru mulai saat token masuk T4. (7) Kartu " +
-      "menampilkan nilai + label + bukti tiap cek, hitungan bintang-5, kontribusi komponen, veto, alasan aksi, penyebab tiap UNKNOWN. Deret " +
-      "akselerasi & kartu-terakhir hanya antar baris versi SAMA. Interval skor, cakupan >= 60 %, LADS v2, batas tick, paper PA = sama dengan " +
-      "RD-1. Posisi/antre PA dari RD-1 dibiarkan berjalan; antre baru bertanda PIPA-RD-2.",
-    universe: "token pipa berstatus PLAN/T4_ANTRE (lolos T0-T3); solana, bsc, robinhood (arc memakai tabel robinhood); paper saja",
-    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "ALLINU", "DOG", "XP", "WIRE (robinhood 0x15f3...0859, 19 Sep 18:03 WIB)"],
-    nilai: {
-      solLiquidity: 15, solBuySellFlow: 20, solWalletQuality: 20, solHolderDistribution: 15, solVolumeAcceleration: 10, solStructure: 10, solMarketMemory: 10,
-      bscLiquidityRegime: 25, bscHolderRotation: 20, bscBuySellFlow: 15, bscVolumeExpansion: 15, bscWalletQuality: 10, bscStructure: 10, bscMemory: 5,
-      rhLiquidityMigration: 15, rhRouteConcentration: 10, rhWalletCohorts: 15, rhVolumeTvlEfficiency: 20, rhNewWalletBehavior: 15, rhStructure: 25,
-      solWajib: "buySellFlow,liquidity,structure", bscWajib: "buySellFlow,liquidityRegime,structure", rhWajib: "volumeTvlEfficiency,liquidityMigration,structure",
-      batasWatch: 55, batasProbe: 65, batasValid: 75, batasHigh: 85, cakupanMinPct: 60,
-      b5ValidLolosMin: 3, b5ValidUnknownMaks: 1, b5ProbeLolosMin: 2, b5GagalMaks: 0,
-      vetoBreakdownMaks: "WATCH", vetoDistribusi: "REJECT", vetoInvalidasiT3: "REJECT",
-      memMinTerbukti: 3, memPangsaMin: 0.05, memPangsaPenuh: 0.25, memUsdMin: 50, memUsdMaks: 5000, memTipisMaks: 35, memCakupanNegatif: 0.5,
-      ruteSatuPool: 50, ruteLiqSehatUsd: 20000, rutePorsiKonsentrasi: 0.8, rutePorsiTerpecah: 0.5, holderDatar: 50, liqArahDatar: 0,
-      isiMajuLilinBar: 4,
-      ladsDemand: 0.25, ladsLiquidity: 0.2, ladsSmartWallet: 0.2, ladsRotation: 0.15, ladsRunnerMemory: 0.1, ladsVolumeEfficiency: 0.1, ladsPenalti: 0.2,
-      intervalMenit: 5, jendelaJam: 6, maksToken: 8, maksPanggilanPerToken: 15, maksKartuPerJam: 6, kartuUlangDeltaSkor: 8,
-      paModalUsd: 20, paAntreJam: 24, paTahanJam: 72, paBiayaPct: 2, paLive: false,
-    },
-  },
  */
 export function versiEfektif(nama: NamaAturan, nilaiKini?: Record<string, number | string | boolean>): string {
   const a = aturanAktif(nama);

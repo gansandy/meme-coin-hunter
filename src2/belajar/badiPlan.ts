@@ -53,7 +53,9 @@
 // ============================================================================
 import { ekstrakCa } from "../util/ca.js";
 
-export const VERSI_PARSER_BP = "BP-parser-1";
+// BP-parser-2 (19 Sep 2026): + format TIGA ZONA bot MEMEBADI (Aggressive/Standard/Conservative, Hard/Soft SL, "Sell 30%" per TP,
+// "Runner 15% - trail SL ke breakeven after TP2"). Format lama terbaca persis seperti BP-parser-1.
+export const VERSI_PARSER_BP = "BP-parser-2";
 
 /** Kebiasaan exit grup, tersurat sejak INFO PENTING 3 Sep (docs/riset/memebadi-cara-kerja.md §5). */
 export const BAWAAN_GRUP = { tpKaliPct: 100, tpPorsi: 0.75, moonbagPorsi: 0.25, slPct: 50 } as const;
@@ -267,7 +269,13 @@ export function bacaTp(potongan: string): number[] {
 // 3. KARTU "TRADING PLAN" DARI BOT
 // ---------------------------------------------------------------------------
 
-export interface TpPlan { mc: number | null; harga: number | null; porsiJual: number | null }
+export interface TpPlan {
+  mc: number | null; harga: number | null;
+  /** porsi terhadap SISA saat TP terpicu (semantik mesin posisi) — diisi `lengkapiPorsi`. */
+  porsiJual: number | null;
+  /** BP-2: porsi yang DITULIS rencana mereka, pecahan kuantitas AWAL ("Sell 30%" → 0,30). null/undefined = rencana tidak menulisnya. */
+  porsiAwal?: number | null;
+}
 export interface SlPlan { mc: number | null; harga: number | null; pct: number | null }
 
 export interface SkenarioPlan {
@@ -300,6 +308,15 @@ export interface SkenarioPlan {
   sl: SlPlan | null;
   tp: TpPlan[];
   urutan: number;
+  // ── BP-2: format tiga zona (opsional; rencana format lama tidak memilikinya) ──
+  /** Soft SL mereka — LABEL saja (syarat "break trendline + volume spike" tidak dieksekusi); `sl` = HARD SL. */
+  softSl?: number | null;
+  /** porsi runner (pecahan kuantitas awal, "Runner … 15%"). */
+  runnerPorsi?: number | null;
+  /** "trail SL ke breakeven after TP2" → 2. */
+  runnerBeSetelahTp?: number | null;
+  /** kolom Rationale apa adanya. */
+  rationale?: string | null;
 }
 
 export interface PlanBadi {
@@ -322,7 +339,7 @@ export interface PlanBadi {
   pengirim: string | null;
 }
 
-const RE_ADA_PLAN = /trading\s*plan|rencana\s*(?:dagang|entri)|area\s+entr[iy]|entr[iy]\s*area/i;
+const RE_ADA_PLAN = /trading\s*plan|rencana\s*(?:dagang|entri)|area\s+entr[iy]|entr[iy]\s*area|entr[iy]\s+zones?/i;
 const RE_BASIS_MC = /market\s*cap,?\s*bukan\s*harga|semua\s+level\s*=\s*mc|basis\s*:\s*mc|level\s*=\s*market\s*cap|semua\s+level\s+mc/i;
 const RE_SUPPLY = new RegExp(String.raw`supply[^\d\n]{0,30}(${NUM})\s*(${SUF})`, "gi");
 const RE_TICKER = /\$([A-Za-z][A-Za-z0-9_]{1,14})\b/;
@@ -403,6 +420,94 @@ function bacaBasis(teks: string, contoh: number | null): "mc" | "harga" {
   return "mc";
 }
 
+// ---------------------------------------------------------------------------
+// 3b. FORMAT TIGA ZONA bot MEMEBADI (BP-2, 19 Sep 2026 — gambar $COINCAT general/3931.jpg)
+// ---------------------------------------------------------------------------
+//   Entry Zones (Market Cap basis)      | Aggressive | $140K-$155K | … | rationale |  (juga Standard, Conservative)
+//   Invalidation / Stop Loss            | Hard SL | $95K | … |   ·   | Soft SL | $105K | … |
+//   Take Profit Targets                 | TP1 | $200K | … | 1.5:1 | Sell 30% - … |  …  | Runner | $500K+ | … | 15% - trail SL ke breakeven after TP2 |
+// Dibaca PER BARIS (tabel ber-"|" maupun teks bebas "Aggressive: $140K-$155K …"). Kolom "Price Est." ($0.000140) tidak pernah
+// terbaca sebagai level karena pencocokan selalu berjangkar pada NAMA baris dan mengambil angka PERTAMA sesudahnya (kolom MC).
+
+export type NamaZonaBadi = "aggressive" | "standard" | "conservative";
+export interface TigaZona {
+  zona: Array<{ nama: NamaZonaBadi; bawah: number; atas: number; rationale: string | null }>;
+  hardSl: number | null; softSl: number | null;
+  /** TP urut; `porsiAwal` = pecahan kuantitas AWAL, null bila baris itu tidak menulis "Sell n%". */
+  tp: Array<{ n: number; level: number; porsiAwal: number | null }>;
+  runnerPorsi: number | null; runnerBeSetelahTp: number | null;
+}
+
+const NAMA_ZONA: Array<[RegExp, NamaZonaBadi]> = [[/^ag+res+i[fv]e?$/i, "aggressive"], [/^standar[dt]?$/i, "standard"], [/^[ck]onservati[fv]e?$/i, "conservative"]];
+const RE_BARIS_ZONA = new RegExp(String.raw`^[\W_]*([a-z]+)\b[^$\d\n]{0,30}\$?\s*(${NUM})\s*(${SUF})?\s*-\s*\$?\s*(${NUM})\s*(${SUF})?`, "i");
+const RE_BARIS_SL = new RegExp(String.raw`^[\W_]*(hard|soft)\s*(?:sl|stop(?:\s*loss)?)\b[^$\d\n]{0,30}\$?\s*(${NUM})\s*(${SUF})?`, "i");
+const RE_BARIS_TP = new RegExp(String.raw`^[\W_]*tp\s*([1-4])\b[^$\d\n]{0,30}\$?\s*(${NUM})\s*(${SUF})?`, "i");
+const RE_PORSI_JUAL = /(?:sell|jual)\s*:?\s*(\d{1,3}(?:[.,]\d+)?)\s*%/i;
+const RE_BARIS_RUNNER = /^[\W_]*(?:runner|moon\s*bag)\b/i;
+const RE_BE_SETELAH = /(?:break\s*-?\s*even|\bbe\b|impas)[^\n|]{0,24}?(?:after|setelah|sesudah|stlh)\s*tp\s*([1-4])|(?:after|setelah|sesudah)\s*tp\s*([1-4])[^\n|]{0,40}?(?:break\s*-?\s*even|\bbe\b|impas)/i;
+
+/** Baca format tiga zona. null bila < 2 zona berentang terbaca (= bukan format ini). Murni. */
+export function bacaTigaZona(teksAsli: string): TigaZona | null {
+  const teks = normalTeks(teksAsli);
+  if (!/\bag+res+i[fv]e?\b|\b[ck]onservati[fv]e?\b/i.test(teks)) return null;
+  const out: TigaZona = { zona: [], hardSl: null, softSl: null, tp: [], runnerPorsi: null, runnerBeSetelahTp: null };
+  for (const baris of teks.split("\n")) {
+    const b = baris.replace(/\*+/g, "").trim();
+    if (!b) continue;
+    const sel = b.split("|").map((x) => x.trim()).filter(Boolean);
+    const z = b.match(RE_BARIS_ZONA);
+    const nama = z ? NAMA_ZONA.find(([re]) => re.test(z[1]!))?.[1] : undefined;
+    if (z && nama) {
+      const x = bacaLevel(z[2]!, z[3] ?? z[5]), y = bacaLevel(z[4]!, z[5] ?? z[3]);
+      if (x !== null && y !== null && x > 0 && y > 0 && !out.zona.some((q) => q.nama === nama)) {
+        const rationale = sel.length >= 3 ? sel[sel.length - 1]! : b.slice((z.index ?? 0) + z[0].length).replace(/^[\s\-:,]+/, "");
+        out.zona.push({ nama, bawah: Math.min(x, y), atas: Math.max(x, y), rationale: rationale ? rationale.slice(0, 200) : null });
+      }
+      continue;
+    }
+    const sl = b.match(RE_BARIS_SL);
+    if (sl) {
+      const v = bacaLevel(sl[2]!, sl[3]);
+      if (v !== null && v > 0) { if (/hard/i.test(sl[1]!)) out.hardSl ??= v; else out.softSl ??= v; }
+      continue;
+    }
+    const tp = b.match(RE_BARIS_TP);
+    if (tp) {
+      const v = bacaLevel(tp[2]!, tp[3]);
+      const p = b.match(RE_PORSI_JUAL);
+      const porsi = p ? Number(p[1]!.replace(",", ".")) / 100 : null;
+      if (v !== null && v > 0 && !out.tp.some((q) => q.n === Number(tp[1])))
+        out.tp.push({ n: Number(tp[1]), level: v, porsiAwal: porsi !== null && porsi > 0 && porsi <= 1 ? porsi : null });
+      continue;
+    }
+    if (RE_BARIS_RUNNER.test(b)) {
+      const p = b.match(/(\d{1,3}(?:[.,]\d+)?)\s*%/);
+      const porsi = p ? Number(p[1]!.replace(",", ".")) / 100 : null;
+      if (porsi !== null && porsi > 0 && porsi < 1) out.runnerPorsi ??= porsi;
+      const be = b.match(RE_BE_SETELAH);
+      if (be) out.runnerBeSetelahTp ??= Number(be[1] ?? be[2]);
+    }
+  }
+  out.tp.sort((a, c) => a.n - c.n);
+  // Porsi hanya sah bila SEMUA TP menulisnya dan totalnya (+ runner) tidak melebihi 100 %; selain itu dianggap tidak ditulis.
+  const total = out.tp.reduce((a, t) => a + (t.porsiAwal ?? 0), 0) + (out.runnerPorsi ?? 0);
+  if (out.tp.some((t) => t.porsiAwal === null) || total > 1.0001) for (const t of out.tp) t.porsiAwal = null;
+  return out.zona.length >= 2 ? out : null;
+}
+
+/**
+ * Porsi "persen kuantitas AWAL" (30/30/25) → porsi terhadap SISA saat TP terpicu (semantik `tps` mesin posisi & GMGN
+ * `hold_amount`): 0,30 · 0,30/0,70 = 0,4286 · 0,25/0,40 = 0,625. Sisa sesudah TP terakhir (15 %) = runner. Murni.
+ */
+export function porsiAwalKeSisa(porsiAwal: number[]): number[] {
+  let sisa = 1;
+  return porsiAwal.map((p) => {
+    const dariSisa = sisa > 1e-9 ? Math.min(1, p / sisa) : 0;
+    sisa -= p;
+    return Number(dariSisa.toFixed(4));
+  });
+}
+
 export interface HasilParse {
   plan: PlanBadi[];
   /** alasan kenapa TIDAK ada rencana terbaca — "unknown" TIDAK PERNAH dibaca sebagai lolos. */
@@ -444,8 +549,21 @@ export function parsePlanBadiSemua(teksAsli: string, kanal?: string | null, peng
   const plan: PlanBadi[] = [];
   for (const bg of bagian) {
     const skenario: SkenarioPlan[] = [];
-    const mentah: Array<{ sl: number | null; tp: number[] }> = [];
-    for (const b of pecahSkenario(bg.teks)) {
+    const mentah: Array<{ sl: number | null; tp: number[]; porsiAwal?: Array<number | null> }> = [];
+    // BP-2: format tiga zona → tiap zona = satu skenario JENIS SUPPORT (beli di retrace); SL = HARD SL; TP & porsi dipakai bersama.
+    const tz = bacaTigaZona(bg.teks);
+    if (tz) {
+      tz.zona.forEach((z, i) => {
+        skenario.push({
+          kode: z.nama, nama: z.nama[0]!.toUpperCase() + z.nama.slice(1), mcBawah: z.bawah, mcAtas: z.atas, tunggal: false,
+          jenis: "support", konfirmasiCloseDiAtas: null, slBerbasisClose: false, slCloseTf: null, syarat: null,
+          sl: null, tp: [], urutan: i + 1,
+          softSl: tz.softSl, runnerPorsi: tz.runnerPorsi, runnerBeSetelahTp: tz.runnerBeSetelahTp, rationale: z.rationale,
+        });
+        mentah.push({ sl: tz.hardSl, tp: tz.tp.map((t) => t.level), porsiAwal: tz.tp.map((t) => t.porsiAwal) });
+      });
+    }
+    for (const b of tz ? [] : pecahSkenario(bg.teks)) {
       const zona = bacaZona(b.teks);
       if (!zona) continue; // blok tanpa rentang zona (mis. "3️⃣ INVALIDASI") bukan skenario masuk
       const syarat = b.teks.match(/tunggu[^\n.]{0,120}|candle[^\n.]{0,120}|konfirmasi[^\n.]{0,120}/i)?.[0] ?? null;
@@ -465,9 +583,9 @@ export function parsePlanBadiSemua(teksAsli: string, kanal?: string | null, peng
 
     const basis = bacaBasis(bg.teks, skenario[0]!.mcBawah);
     skenario.forEach((s, i) => {
-      const { sl, tp } = mentah[i]!;
+      const { sl, tp, porsiAwal } = mentah[i]!;
       s.sl = sl === null ? null : basis === "mc" ? { mc: sl, harga: null, pct: null } : { mc: null, harga: sl, pct: null };
-      s.tp = tp.map((v) => (basis === "mc" ? { mc: v, harga: null, porsiJual: null } : { mc: null, harga: v, porsiJual: null }));
+      s.tp = tp.map((v, j) => ({ ...(basis === "mc" ? { mc: v, harga: null } : { mc: null, harga: v }), porsiJual: null, porsiAwal: porsiAwal?.[j] ?? null }));
     });
 
     // "ambil yang agak dalam" (perintah pemilik) = skenario JENIS SUPPORT dengan zona TERENDAH. Kalau

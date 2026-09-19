@@ -33,6 +33,19 @@
 //   • PANGKAL IMPULS = garis KONSOLIDASI tepat sebelum lompatan terbesar (median close lilin konsolidasi), bukan low satu lilin.
 //   Baris `rencana_bot` lama (PR-1) tetap terbaca; rekap `/rencana` memisahkan versi.
 //
+// PR-3 (19 Sep 2026, perintah pemilik "ikuti cara bot dia" — TRADING PLAN bot MEMEBADI $COINCAT, data/badi-media/general/3931.jpg)
+// — PR-1 & PR-2 tetap terdaftar & beku, baris lamanya tetap terbaca:
+//   • TIGA ZONA **Aggressive / Standard / Conservative** = retrace fib 0,5 / 0,618 / 0,786 DARI PUNCAK impuls TERAKHIR
+//     (zigzag mundur dari ATH jendela), lebar ± zonaLebarPct. Konfluensi DIHITUNG: level struktur (retest-breakout /
+//     pangkal impuls / dasar rentang), klaster volume, VWAP BERJANGKAR (dari awal impuls; Σ tipikal×vol / Σ vol; volume
+//     nol → null + "VWAP tidak terukur"), higher-low terakhir. Tanpa konfluensi → "fib saja (lemah)".
+//   • HARD SL (dipakai pelacak) = di bawah level struktur/VWAP/dasar impuls tertinggi yang masih di bawah zona Conservative
+//     (jebol = lower low). SOFT SL (label/syarat saja) = trendline naik / higher-low terakhir + lonjakan volume jual.
+//   • TP1/TP2/TP3 + RUNNER, porsi 30/30/25/15 dari kuantitas AWAL: TP1 = resistance terdekat/ATH, TP2 = ekstensi 1,618
+//     (atau resistance berikutnya bila lebih dekat), TP3 = ekstensi 2,618 dibulatkan ke angka psikologis; runner trailing,
+//     SL ke breakeven sesudah TP2. R:R per zona per TP. "Kejar di atas resistance" tetap DINILAI tetapi hanya catatan SKIP.
+//   • Pelacak: per zona → tersentuh? → TP1/TP2/TP3 vs Hard SL, hasil berbobot porsi (ekuivalen R), per versi.
+//
 // Uji sintetis tanpa jaringan: `npx tsx src2/alat/uji-penulis-rencana.ts`.
 // ============================================================================
 import type Database from "better-sqlite3";
@@ -41,14 +54,14 @@ import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import { fetchKlineOpen, fetchTokenInfo } from "../collectors/gmgnOpen.js";
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
 import type { Candle, Chain, DiscoveredToken } from "../collectors/types.js";
-import { levelFibDariDasar, type LevelFib } from "../keputusan/support.js";
+import type { LevelFib } from "../keputusan/support.js";
 import { gerbangBd, paramBd, rugAsOf, type HasilGerbang } from "./bd.js";
 import { barisScanRingkas, type DataScan, type HasilScan } from "./scanGrup.js";
 import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 
 export const KODE_PR = "PR";
-export const VERSI_ATURAN_PR = "PR-2";
+export const VERSI_ATURAN_PR = "PR-3";
 
 /** Resolusi lilin yang boleh dipakai penulis rencana (PR-2: 15 m baku; 5 m / 1 m hanya untuk pool muda). */
 export type ResolusiPr = "15m" | "5m" | "1m";
@@ -77,7 +90,16 @@ export interface LevelStruktur {
 
 export interface Resistance { harga: number; jenis: "pivot" | "ath" }
 
-export type KodeSkenario = "A" | "B" | "C";
+/** PR-1/PR-2: A/B/C. PR-3: AGR (Aggressive) / STD (Standard) / KON (Conservative); C = catatan kejar-breakout (selalu SKIP). */
+export type KodeSkenario = "A" | "B" | "C" | "AGR" | "STD" | "KON";
+
+/** PR-3 — porsi jual rencana MEMEBADI (persen kuantitas AWAL): TP1 30 · TP2 30 · TP3 25 · runner 15, SL runner → breakeven sesudah TP2. */
+export const PORSI_PR3 = { tp: [0.30, 0.30, 0.25] as readonly number[], runner: 0.15, runnerBeSetelahTp: 2 } as const;
+export const RETRACE_PR3: ReadonlyArray<{ kode: KodeSkenario; nama: string; rasio: number }> = [
+  { kode: "AGR", nama: "Aggressive", rasio: 0.5 },
+  { kode: "STD", nama: "Standard", rasio: 0.618 },
+  { kode: "KON", nama: "Conservative", rasio: 0.786 },
+];
 
 export interface Skenario {
   kode: KodeSkenario;
@@ -91,6 +113,21 @@ export interface Skenario {
   konfirmasi: string;
   dasar: string;
   major: boolean;
+  // ── PR-3 (medan opsional; skenario PR-1/PR-2 lama tidak memilikinya) ──
+  /** rasio retrace DARI PUNCAK impuls terakhir (0,5 / 0,618 / 0,786). */
+  retrace?: number;
+  /** konfluensi yang DIHITUNG di dalam zona (kosong → fibSaja). */
+  konfluensi?: string[];
+  fibSaja?: boolean;
+  /** porsi jual tiap TP sebagai pecahan kuantitas AWAL (30/30/25) + sisa runner. */
+  porsi?: number[];
+  runnerPorsi?: number;
+  /** SL runner digeser ke breakeven (entry) sesudah TP ke-n. */
+  runnerBeSetelahTp?: number;
+  /** R:R tiap TP terhadap entry zona ini & Hard SL. */
+  rrTp?: number[];
+  /** Soft SL — LABEL/syarat saja, pelacak memakai `sl` (= Hard SL). */
+  softSl?: number | null;
 }
 
 export interface Rencana {
@@ -110,8 +147,15 @@ export interface Rencana {
   versiAturan: string;
   /** PR-2: resolusi lilin yang dipakai (disimpulkan dari jarak antar-lilin). Rencana PR-1 lama tidak punya medan ini. */
   resolusi?: ResolusiPr;
-  /** PR-2: harga as-of di bawah fib 0,236 (0 = dasar) → struktur impuls habis, cara baca Badidoyo = SKIP. */
+  /** PR-2: harga as-of di bawah fib 0,236 (0 = dasar) → struktur impuls habis, cara baca Badidoyo = SKIP. PR-3: MC as-of ≤ Hard SL. */
   strukturHabis?: boolean;
+  // ── PR-3 ──
+  /** VWAP berjangkar dari awal impuls terakhir; nilai null = volume lilin tidak tersedia ("VWAP tidak terukur"). */
+  vwap?: { nilai: number | null; jangkarTs: number; nLilin: number } | null;
+  hardSl?: { harga: number; dasar: string } | null;
+  softSl?: { harga: number | null; syarat: string } | null;
+  tpRencana?: Array<{ harga: number; porsi: number; dasar: string }>;
+  higherLow?: number | null;
 }
 
 export interface OpsiRencana {
@@ -144,12 +188,23 @@ export interface OpsiRencana {
   dedupPct: number;
   /** Likuiditas pool USD untuk catatan ukuran; null = ❔. */
   likuiditasUsd: number | null;
+  /** PR-3 — pembalikan minimum (persen) yang menutup satu kaki zigzag saat mencari impuls TERAKHIR. */
+  zigzagPct: number;
+  /** PR-3 — panjang minimum kaki impuls terakhir (lilin dari dasar ke puncak). */
+  impulsMinBar: number;
+  /** PR-3 — bin dianggap klaster volume bila volumenya ≥ ini × rata-rata bin. */
+  klasterVolKali: number;
+  /** PR-3 — TP berikutnya wajib ≥ ini persen di atas TP sebelumnya. */
+  tpJarakMinPct: number;
+  /** PR-3 — Soft SL: lonjakan volume jual = volume lilin ≥ ini × rata-rata 20 lilin. */
+  softSlVolKali: number;
 }
 
 export const OPSI_RENCANA: OpsiRencana = {
   minBar: 32, minBar5m: 24, minBar1m: 30, konsolidasiPct: 10, zonaLebarPct: 5, tolFibPct: 3, rrMin: 1.5, pivotN: 2, binVolume: 40,
   impulsMaksBar: 8, impulsMinKali: 1.3, breakoutMinPct: 2, slBufferPct: 3, dedupPct: 3,
   likuiditasUsd: null,
+  zigzagPct: 25, impulsMinBar: 3, klasterVolKali: 2, tpJarakMinPct: 10, softSlVolKali: 2,
 };
 
 // ═══════════════════════════ 2. Penulis rencana — MURNI (tanpa DB, tanpa jaringan) ═══════════════════════════
@@ -329,13 +384,89 @@ export function resolusiDari(l: LilinMc[]): ResolusiPr {
 }
 export const minBarUntuk = (o: OpsiRencana, r: ResolusiPr): number => (r === "15m" ? o.minBar : r === "5m" ? o.minBar5m : o.minBar1m);
 
+// ─────────── PR-3: alat bantu murni (impuls terakhir, VWAP berjangkar, higher-low, klaster volume, angka psikologis) ───────────
+
+export interface ImpulsMc { low: number; high: number; tsLow: number; tsHigh: number; iLow: number; iHigh: number }
+
 /**
- * RENCANA LENGKAP — fungsi MURNI (tanpa I/O), satuan MARKET CAP.
- *
- * Skenario mereka: A = retest dangkal (level struktur TERTINGGI di bawah harga), B = pullback dalam (level struktur
- * TERDALAM yang masih di atas invalidasi), C = kejar di atas resistance terdekat. Tiap skenario mendapat zona,
- * syarat konfirmasi (close 15 m di atas batas bawah zona), SL (close 15 m di bawah level struktur BERIKUTNYA),
- * TP1–3 (resistance berikutnya / ATH) dan R:R. R:R < `rrMin` → SKIP, bukan dipaksakan.
+ * IMPULS TERAKHIR menuju puncak jendela (as-of): zigzag MUNDUR dari high sumbu tertinggi. Dasar = low terendah yang ditemui
+ * sebelum ada lilin LEBIH AWAL yang high-nya ≥ dasar × (1 + zigzagPct %) (= dasar itu memang swing low), dengan syarat
+ * kaki sudah ≥ impulsMinKali× DAN ≥ impulsMinBar lilin (satu sumbu liar bukan impuls). Tidak ada pembalikan → dasar = low terendah sebelum puncak (sama dengan `impulsSumbu`). Murni.
+ */
+export function impulsTerakhirMc(l: LilinMc[], o: Pick<OpsiRencana, "zigzagPct" | "impulsMinKali" | "impulsMinBar">): ImpulsMc | null {
+  if (l.length < 2) return null;
+  let iH = 0;
+  for (let i = 1; i < l.length; i++) if (l[i]!.high > l[iH]!.high) iH = i;
+  let iM = iH, m = l[iH]!.low;
+  for (let j = iH - 1; j >= 0; j--) {
+    if (l[j]!.low < m) { m = l[j]!.low; iM = j; continue; }
+    if (iH - iM >= o.impulsMinBar && l[iH]!.high / m >= o.impulsMinKali && l[j]!.high >= m * (1 + o.zigzagPct / 100)) break;
+  }
+  const h = l[iH]!.high;
+  if (!(m > 0) || !(h / m >= o.impulsMinKali)) return null;
+  return { low: m, high: h, tsLow: l[iM]!.ts, tsHigh: l[iH]!.ts, iLow: iM, iHigh: iH };
+}
+
+/** VWAP berjangkar dari lilin `iJangkar` s.d. lilin terakhir: Σ(harga tipikal × volume) / Σ volume. Volume nol/tiada → nilai null. Murni. */
+export function vwapBerjangkar(l: LilinMc[], iJangkar: number): { nilai: number | null; jangkarTs: number; nLilin: number } | null {
+  if (iJangkar < 0 || iJangkar >= l.length) return null;
+  let pv = 0, v = 0;
+  for (let i = iJangkar; i < l.length; i++) {
+    const c = l[i]!;
+    if (!(c.vol > 0)) continue;
+    pv += (c.high + c.low + c.close) / 3 * c.vol; v += c.vol;
+  }
+  return { nilai: v > 0 ? pv / v : null, jangkarTs: l[iJangkar]!.ts, nLilin: l.length - iJangkar };
+}
+
+/** Higher-low TERAKHIR sesudah dasar impuls: pivot low terakhir yang lebih tinggi daripada pivot low sebelumnya (atau dasar impuls). Murni. */
+export function higherLowTerakhir(l: LilinMc[], imp: ImpulsMc, pivotN: number): { harga: number; i: number } | null {
+  const piv = pivotIdx(l, pivotN).low.filter((i) => i > imp.iLow);
+  let sebelum = imp.low, hasil: { harga: number; i: number } | null = null;
+  for (const i of piv) {
+    if (l[i]!.low > sebelum) hasil = { harga: l[i]!.low, i };
+    sebelum = l[i]!.low;
+  }
+  return hasil;
+}
+
+/** Ada bin harga di dalam [lo, hi] yang volumenya ≥ `kali` × rata-rata bin? (klaster volume). Volume nol → false. Murni. */
+export function klasterVolumeDi(l: LilinMc[], lo: number, hi: number, nBin: number, kali: number): boolean {
+  const bawah = Math.min(...l.map((x) => x.low)), atas = Math.max(...l.map((x) => x.high));
+  if (!(atas > bawah)) return false;
+  const lebar = (atas - bawah) / nBin;
+  const bin = new Array<number>(nBin).fill(0);
+  let total = 0;
+  for (const c of l) {
+    if (!(c.vol > 0)) continue;
+    const i = Math.max(0, Math.min(nBin - 1, Math.floor(((c.high + c.low + c.close) / 3 - bawah) / lebar)));
+    bin[i] = bin[i]! + c.vol; total += c.vol;
+  }
+  if (!(total > 0)) return false;
+  const rata = total / nBin;
+  for (let i = 0; i < nBin; i++) {
+    const tengah = bawah + (i + 0.5) * lebar;
+    if (tengah >= lo && tengah <= hi && bin[i]! >= kali * rata) return true;
+  }
+  return false;
+}
+
+const MANTISA_PSIKOLOGIS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10];
+/** Angka bulat psikologis TERDEKAT dengan `x` ($400K, $1,5 jt, …). Murni. */
+export function angkaPsikologis(x: number): number {
+  if (!(x > 0)) return x;
+  const p = 10 ** Math.floor(Math.log10(x));
+  let best = p;
+  for (const m of MANTISA_PSIKOLOGIS) if (Math.abs(m * p - x) < Math.abs(best - x)) best = m * p;
+  return best;
+}
+
+const labelRetrace = (rasio: number, harga: number): string => `retrace ${teksRasio(rasio)} dari puncak (${uangFib(harga)})`;
+
+/**
+ * RENCANA LENGKAP PR-3 — fungsi MURNI (tanpa I/O), satuan MARKET CAP. Format & metode TRADING PLAN bot MEMEBADI:
+ * tiga zona Aggressive/Standard/Conservative (retrace 0,5/0,618/0,786 DARI PUNCAK impuls terakhir) dengan rationale yang
+ * DIHITUNG, Hard SL + Soft SL, TP1/TP2/TP3 + runner berporsi 30/30/25/15, R:R per zona. Lihat kepala berkas.
  */
 export function tulisRencana(lilinIn: LilinMc[], pada: number, opsiIn?: Partial<OpsiRencana>): Rencana {
   const o: OpsiRencana = { ...OPSI_RENCANA, ...(opsiIn ?? {}) };
@@ -349,134 +480,220 @@ export function tulisRencana(lilinIn: LilinMc[], pada: number, opsiIn?: Partial<
 
   const mcKini = l[l.length - 1]!.close;
   const ath = Math.max(...l.map((x) => x.high));
-  const impuls = impulsSumbu(l);
-  const fib = impuls ? levelFibDariDasar(impuls.low, impuls.high) : [];
-  const f236 = fib.find((f) => f.rasio === 0.236) ?? null;
-  const strukturHabis = f236 !== null && mcKini < f236.harga;
+  const imp = impulsTerakhirMc(l, o);
+  const resistance = resistanceDi(l, o);
+  if (imp === null) {
+    const r = kosongRencana(pada, `tidak ada impuls ≥ ${o.impulsMinKali}× menuju puncak jendela — retrace fib tidak terdefinisi`, l.length, mcKini);
+    r.ath = ath; r.resistance = resistance; r.resolusi = resolusi;
+    return r;
+  }
+  const impuls = { low: imp.low, high: imp.high, tsLow: imp.tsLow, tsHigh: imp.tsHigh };
+  const rentang = imp.high - imp.low;
+  const fib: LevelFib[] = RETRACE_PR3.map((z) => ({ rasio: z.rasio, harga: imp.high - z.rasio * rentang }));
   const level = levelStruktur(l, o);
   for (const z of level) {
     const k = fibBerimpit(z.lo, z.hi, fib, o.tolFibPct);
-    z.fib = k ? `${labelFib(k.f)} beda ${k.jarakPct.toFixed(1)} %` : null;
+    z.fib = k ? `${labelRetrace(k.f.rasio, k.f.harga)} beda ${k.jarakPct.toFixed(1)} %` : null;
     z.major = k !== null && (k.f.rasio === 0.5 || k.f.rasio === 0.618);
   }
-  const resistance = resistanceDi(l, o);
-  const invalidasi = impuls ? impuls.low : Math.min(...l.map((x) => x.low));
+  const vwap = vwapBerjangkar(l, imp.iLow);
+  const hl = higherLowTerakhir(l, imp, o.pivotN);
 
-  if (level.length === 0) {
-    const r = kosongRencana(pada, "tidak ada level struktur di bawah harga (belum ada breakout yang diretest, pangkal impuls, maupun simpul volume yang diuji ≥ 2×)", l.length, mcKini);
-    r.ath = ath; r.impuls = impuls; r.fib = fib; r.resistance = resistance; r.invalidasi = invalidasi;
-    r.resolusi = resolusi; r.strukturHabis = strukturHabis;
-    return r;
+  // ── zona: retrace ± zonaLebarPct, zona yang lebih dalam dipotong agar tidak menimpa zona di atasnya ──
+  const zona = RETRACE_PR3.map((z, i) => ({ ...z, lvl: fib[i]!.harga, lo: fib[i]!.harga * (1 - o.zonaLebarPct / 100), hi: fib[i]!.harga * (1 + o.zonaLebarPct / 100) }));
+  for (let i = 1; i < zona.length; i++) zona[i]!.hi = Math.min(zona[i]!.hi, zona[i - 1]!.lo);
+  const kons = zona[zona.length - 1]!;
+
+  // ── Hard SL: di bawah penyangga TERTINGGI yang masih di bawah zona Conservative (jebol = lower low, struktur rusak) ──
+  const penyangga: Array<{ harga: number; dasar: string }> = [
+    ...level.map((z) => ({ harga: z.lo, dasar: `${z.jenis} ${uangMc(z.tengah)}` })),
+    ...(vwap && vwap.nilai !== null ? [{ harga: vwap.nilai, dasar: `VWAP berjangkar ${uangMc(vwap.nilai)}` }] : []),
+    { harga: imp.low, dasar: `dasar impuls ${uangMc(imp.low)}` },
+  ].filter((p) => p.harga > 0 && p.harga < kons.lo * 0.99).sort((a, b) => b.harga - a.harga);
+  const sangga = penyangga[0] ?? { harga: imp.low, dasar: `dasar impuls ${uangMc(imp.low)}` };
+  const hardSl = { harga: sangga.harga * (1 - o.slBufferPct / 100), dasar: `${o.slBufferPct} % di bawah ${sangga.dasar} — jebol = lower low (struktur rusak)` };
+
+  // ── Soft SL (LABEL): trendline naik / higher-low terakhir di antara Hard SL dan zona Conservative + lonjakan volume jual ──
+  const kandidatSoft: Array<{ harga: number; dasar: string }> = [];
+  if (hl !== null) {
+    kandidatSoft.push({ harga: hl.harga, dasar: `higher-low terakhir ${uangMc(hl.harga)}` });
+    if (hl.i > imp.iLow) {
+      const garis = imp.low + (hl.harga - imp.low) / (hl.i - imp.iLow) * (l.length - 1 - imp.iLow);
+      if (garis > 0) kandidatSoft.push({ harga: garis, dasar: `trendline naik (dasar impuls → higher-low) kini di ${uangMc(garis)}` });
+    }
   }
+  const soft = kandidatSoft.filter((p) => p.harga > hardSl.harga && p.harga < kons.lo).sort((a, b) => b.harga - a.harga)[0] ?? null;
+  const syaratSoft = `close ${tf} di bawahnya DENGAN lilin merah bervolume ≥ ${o.softSlVolKali}× rata-rata 20 lilin`;
+  const softSl = soft
+    ? { harga: soft.harga as number | null, syarat: `${soft.dasar}; ${syaratSoft}` }
+    : { harga: null as number | null, syarat: `tidak terdefinisi — tidak ada trendline naik/higher-low di antara Hard SL dan zona Conservative` };
 
-  const tpDari = (entry: number): number[] => {
-    const t = resistance.filter((r) => r.harga > entry * 1.02).map((r) => r.harga);
-    if (t.length === 0 && ath > entry * 1.02) t.push(ath);
-    return t.slice(0, 3);
-  };
-  const levelBawah = (batas: number): number | null => {
-    const c = level.filter((z) => z.tengah < batas * 0.995).map((z) => z.lo);
-    return c.length ? Math.max(...c) : null;
-  };
-  const buat = (kode: KodeSkenario, nama: string, zonaLo: number, zonaHi: number, dasar: string, major: boolean, konfirmasi: string): Skenario => {
-    const entry = (zonaLo + zonaHi) / 2;
-    const bawah = levelBawah(zonaLo);
-    const sl = (bawah ?? invalidasi) * (1 - o.slBufferPct / 100);
-    const tp = tpDari(entry);
+  // ── TP1/TP2/TP3: resistance terdekat/ATH → ekstensi 1,618 (atau resistance berikutnya bila lebih dekat) → ekstensi berikutnya dibulatkan psikologis ──
+  const eks = (k: number): number => imp.low + k * rentang;
+  const jarak = 1 + o.tpJarakMinPct / 100;
+  const r0 = resistance[0] ?? null;
+  const tp1 = r0 ? { harga: r0.harga, dasar: r0.jenis === "ath" || r0.harga >= ath * 0.97 ? "retest zona ATH" : "resistance (pivot) terdekat" } : { harga: ath, dasar: "retest zona ATH" };
+  const rBerikut = resistance.find((r) => r.harga >= tp1.harga * jarak) ?? null;
+  const e2 = [1.618, 2.618, 4.236].find((k) => eks(k) >= tp1.harga * jarak) ?? 4.236;
+  const tp2 = rBerikut !== null && rBerikut.harga < eks(e2)
+    ? { harga: rBerikut.harga, dasar: `resistance berikutnya (lebih dekat daripada ekstensi ${teksRasio(e2)})` }
+    : { harga: eks(e2), dasar: `ekstensi fib ${teksRasio(e2)} dari impuls (${(eks(e2) / imp.high).toFixed(2).replace(".", ",")}× puncak)` };
+  const e3 = [2.618, 4.236, 6.854].find((k) => eks(k) >= tp2.harga * jarak) ?? 6.854;
+  const bulat = angkaPsikologis(eks(e3));
+  const tp3 = bulat >= tp2.harga * jarak && Math.abs(bulat - eks(e3)) / eks(e3) <= 0.1
+    ? { harga: bulat, dasar: `ekstensi fib ${teksRasio(e3)} (${uangFib(eks(e3))}) → angka psikologis` }
+    : { harga: eks(e3), dasar: `ekstensi fib ${teksRasio(e3)} dari impuls` };
+  const tpRencana = [tp1, tp2, tp3].map((t, i) => ({ ...t, porsi: PORSI_PR3.tp[i]! }));
+
+  const strukturHabis = mcKini <= hardSl.harga;
+  const skenario: Skenario[] = zona.map((z) => {
+    const konfluensi: string[] = [
+      ...level.filter((s) => s.tengah >= z.lo && s.tengah <= z.hi).map((s) => `${s.jenis} ${uangMc(s.tengah)}`),
+      ...(vwap && vwap.nilai !== null && vwap.nilai >= z.lo && vwap.nilai <= z.hi ? [`VWAP berjangkar ${uangMc(vwap.nilai)}`] : []),
+      ...(hl !== null && hl.harga >= z.lo && hl.harga <= z.hi ? [`higher-low terakhir ${uangMc(hl.harga)}`] : []),
+      ...(klasterVolumeDi(l, z.lo, z.hi, o.binVolume, o.klasterVolKali) ? ["klaster volume"] : []),
+    ];
+    const fibSaja = konfluensi.length === 0;
+    const entry = (z.lo + z.hi) / 2;
+    const tp = tpRencana.map((t) => t.harga).filter((t) => t > entry * 1.02);
+    const risiko = entry - hardSl.harga;
+    const rrTp = risiko > 0 ? tp.map((t) => (t - entry) / risiko) : [];
+    const rr = rrTp[0] ?? null;
+    const alasanSkip = strukturHabis ? `MC ${uangMc(mcKini)} ≤ Hard SL ${uangMc(hardSl.harga)} — struktur rusak, tidak ada beli-di-retrace dari impuls ini`
+      : mcKini < z.lo ? `MC ${uangMc(mcKini)} sudah di BAWAH zona — zona ini gagal menahan`
+        : !(z.hi > z.lo) || risiko <= 0 ? "zona bertumpuk dengan Hard SL → tidak layak"
+          : tp.length < tpRencana.length ? "target tidak terdefinisi di atas entry"
+            : rr !== null && rr < o.rrMin ? `R:R ke TP1 ${rr.toFixed(2)} < ${o.rrMin}` : null;
+    return {
+      kode: z.kode, nama: z.nama, ambil: alasanSkip === null, alasanSkip,
+      zonaLo: z.lo, zonaHi: z.hi, entry, sl: hardSl.harga, tp, rr,
+      konfirmasi: `zona tersentuh lalu close ${tf} bertahan di atas ${uangMc(z.lo)} (batas bawah zona)`,
+      dasar: `${labelRetrace(z.rasio, z.lvl)} · ${fibSaja ? "fib saja (lemah) — tanpa konfluensi struktur/VWAP/volume" : konfluensi.join(" + ")}`,
+      major: !fibSaja && z.rasio === 0.618,
+      retrace: z.rasio, konfluensi, fibSaja,
+      porsi: [...PORSI_PR3.tp], runnerPorsi: PORSI_PR3.runner, runnerBeSetelahTp: PORSI_PR3.runnerBeSetelahTp,
+      rrTp, softSl: softSl.harga,
+    };
+  });
+
+  // ── "kejar di atas resistance": tetap DINILAI, tetapi hanya CATATAN SKIP (rencana mereka membeli di retrace, tidak mengejar) ──
+  if (r0 !== null) {
+    const lo = r0.harga, hi = r0.harga * (1 + o.zonaLebarPct / 100), entry = (lo + hi) / 2;
+    const bawah = level.filter((z) => z.tengah < lo * 0.995).map((z) => z.lo);
+    const sl = (bawah.length ? Math.max(...bawah) : hardSl.harga) * (1 - o.slBufferPct / 100);
+    const tp = [...new Set([...resistance.map((r) => r.harga), tp2.harga, tp3.harga])].filter((t) => t > entry * 1.02).sort((a, b) => a - b).slice(0, 3);
     const rr = tp.length && entry > sl ? (tp[0]! - entry) / (entry - sl) : null;
-    const alasanSkip = tp.length === 0 ? "tidak ada resistance/ATH di atas entry → target tidak terdefinisi"
-      : entry <= sl ? "SL di atas entry (level struktur bertumpuk) → tidak layak"
-        : rr !== null && rr < o.rrMin ? `R:R ${rr.toFixed(2)} < ${o.rrMin}` : null;
-    // PR-2: harga sudah di bawah fib 0,236 → beli-di-support (A/B) dari impuls ini TIDAK diterbitkan. C (kejar breakout) bukan beli-di-support.
-    const habis = strukturHabis && kode !== "C" ? `di bawah ${labelFib(f236!)} — struktur impuls habis (cara baca Badidoyo: SKIP)` : null;
-    const skip = habis ?? alasanSkip;
-    return { kode, nama, ambil: skip === null, alasanSkip: skip, zonaLo, zonaHi, entry, sl, tp, rr, konfirmasi, dasar, major };
-  };
-
-  const dangkal = level[0]!;                                        // level tertinggi di bawah harga
-  // PR-2: level DI BAWAH pangkal impuls milik struktur sebelumnya (COINCAT nyata: retest bonding curve $7k) — bukan "pullback dalam" impuls ini.
-  const pangkal = level.find((z) => z.jenis === "pangkal-impuls") ?? null;
-  const lantaiB = pangkal ? pangkal.tengah * (1 - o.dedupPct / 100) : 0;
-  const dalamKandidat = level.filter((z) => z.hi > invalidasi && z.tengah >= lantaiB);   // PR-2: dasar = low SUMBU, jadi zona pangkal impuls boleh menempel di atasnya
-  const dalam = dalamKandidat.length ? dalamKandidat[dalamKandidat.length - 1]! : null;
-  const skenario: Skenario[] = [];
-
-  skenario.push(buat("A", "retest dangkal", dangkal.lo, dangkal.hi,
-    `${dangkal.jenis} ${uangMc(dangkal.tengah)}${dangkal.fib ? ` · ${dangkal.fib}` : ""}`, dangkal.major,
-    `close ${tf} di atas ${uangMc(dangkal.lo)} (batas bawah zona)`));
-
-  if (dalam !== null && dalam !== dangkal) {
-    skenario.push(buat("B", "pullback dalam", dalam.lo, dalam.hi,
-      `${dalam.jenis} ${uangMc(dalam.tengah)}${dalam.fib ? ` · ${dalam.fib}` : ""} (level terdalam masih di atas invalidasi ${uangMc(invalidasi)})`, dalam.major,
-      `close ${tf} di atas ${uangMc(dalam.lo)} (batas bawah zona)`));
-  } else {
     skenario.push({
-      kode: "B", nama: "pullback dalam", ambil: false,
-      alasanSkip: "hanya satu level struktur di atas invalidasi — skenario B sama dengan A, tidak ditulis dua kali",
-      zonaLo: dangkal.lo, zonaHi: dangkal.hi, entry: dangkal.tengah, sl: invalidasi * (1 - o.slBufferPct / 100),
-      tp: [], rr: null, konfirmasi: "—", dasar: `invalidasi ${uangMc(invalidasi)}`, major: false,
+      kode: "C", nama: "kejar di atas resistance", ambil: false,
+      alasanSkip: `catatan saja — cara rencana MEMEBADI = beli di retrace, bukan mengejar (dinilai: R:R ${rr === null ? "❔" : rr.toFixed(2)})`,
+      zonaLo: lo, zonaHi: hi, entry, sl, tp, rr,
+      konfirmasi: `close ${tf} DI ATAS ${uangMc(r0.harga)}`, dasar: `resistance ${r0.jenis === "ath" ? "ATH" : "pivot"} ${uangMc(r0.harga)}`, major: false,
     });
-  }
-
-  const rTerdekat = resistance[0] ?? null;
-  if (rTerdekat !== null) {
-    const lo = rTerdekat.harga, hi = rTerdekat.harga * (1 + o.zonaLebarPct / 100);
-    skenario.push(buat("C", "kejar di atas resistance", lo, hi,
-      `resistance ${rTerdekat.jenis === "ath" ? "ATH" : "pivot"} ${uangMc(rTerdekat.harga)}`, false,
-      `close ${tf} DI ATAS ${uangMc(rTerdekat.harga)} (tanpa itu: tidak mengejar)`));
   } else {
     skenario.push({
       kode: "C", nama: "kejar di atas resistance", ambil: false,
-      alasanSkip: "harga sudah di ATH jendela — tidak ada resistance untuk ditembus, target tidak terdefinisi",
-      zonaLo: mcKini, zonaHi: mcKini, entry: mcKini, sl: dangkal.lo * (1 - o.slBufferPct / 100),
-      tp: [], rr: null, konfirmasi: "—", dasar: "ATH jendela", major: false,
+      alasanSkip: "catatan saja — harga sudah di ATH jendela, tidak ada resistance untuk ditembus",
+      zonaLo: mcKini, zonaHi: mcKini, entry: mcKini, sl: hardSl.harga, tp: [], rr: null, konfirmasi: "—", dasar: "ATH jendela", major: false,
     });
   }
 
-  const catatanUkuran = o.likuiditasUsd !== null && o.likuiditasUsd > 0
-    ? `Ukuran ≤ 1–2 % likuiditas pool (${uangMc(o.likuiditasUsd)}) = $${(o.likuiditasUsd * 0.01).toFixed(0)}–$${(o.likuiditasUsd * 0.02).toFixed(0)} per posisi`
-    : "Ukuran: likuiditas pool ❔ tidak terukur — batas 1–2 % tidak bisa dihitung, jangan pakai ukuran tebakan";
+  const ukuranLiq = o.likuiditasUsd !== null && o.likuiditasUsd > 0
+    ? `≤ 1–2 % likuiditas pool (${uangMc(o.likuiditasUsd)}) = $${(o.likuiditasUsd * 0.01).toFixed(0)}–$${(o.likuiditasUsd * 0.02).toFixed(0)} per posisi`
+    : "likuiditas pool ❔ tidak terukur — batas 1–2 % tidak bisa dihitung, jangan pakai ukuran tebakan";
+  const catatanUkuran = `Ukuran: maks 2–3 % portofolio per posisi DAN ${ukuranLiq} — pakai yang LEBIH KECIL`;
 
+  const nLayak = skenario.filter((s) => s.ambil).length;
   return {
     ada: true,
-    alasan: `${level.length} level struktur · ${resistance.length} resistance · ${skenario.filter((s) => s.ambil).length}/3 skenario layak · lilin ${tf}${strukturHabis ? " · STRUKTUR HABIS (di bawah fib 0,236)" : ""}`,
-    asOf: pada, mcKini, ath, invalidasi, impuls, fib, level, resistance, skenario, catatanUkuran,
+    alasan: `impuls ${uangMc(imp.low)} → ${uangMc(imp.high)} · ${nLayak}/3 zona layak · ${skenario.filter((s) => s.fibSaja).length} zona fib saja · VWAP ${vwap && vwap.nilai !== null ? uangMc(vwap.nilai) : "tidak terukur"} · lilin ${tf}${strukturHabis ? " · STRUKTUR RUSAK (MC ≤ Hard SL)" : ""}`,
+    asOf: pada, mcKini, ath, invalidasi: hardSl.harga, impuls, fib, level, resistance, skenario, catatanUkuran,
     nLilin: l.length, versiAturan: VERSI_ATURAN_PR, resolusi, strukturHabis,
+    vwap, hardSl, softSl, tpRencana, higherLow: hl?.harga ?? null,
   };
 }
 
 // ═══════════════════════════ 3. Pelacak hasil (paper, TANPA posisi) ═══════════════════════════
 
-export type HasilKode = "TIDAK_SENTUH" | "BERJALAN" | "TP1" | "SL";
+export type HasilKode = "TIDAK_SENTUH" | "BERJALAN" | "TP1" | "TP2" | "TP3" | "SL";
 export interface HasilSkenario {
   kode: KodeSkenario; sentuh: boolean; sentuhPada: number | null;
   hasil: HasilKode; hasilPada: number | null; catatan: string;
+  /** true = tidak ada lagi yang ditunggu (pelacak boleh menutup baris). Hasil lama tanpa medan ini: TP1/SL = tuntas. */
+  tuntas?: boolean;
+  // ── PR-3 (skenario berporsi) ──
+  /** jumlah TP yang tercapai sebelum posisi tiruan berakhir. */
+  tpKena?: number;
+  /** bagaimana sisa berakhir: SL = Hard SL, BE = stop breakeven sesudah TP ke-n, TP3 = semua target tercapai (runner dinilai 0 R). */
+  akhir?: "SL" | "BE" | "TP3" | null;
+  /** hasil berbobot porsi dalam satuan R (1 R = entry − Hard SL): Σ porsi×R:R TP yang kena − sisa×1 bila SL; BE = 0 untuk sisa. */
+  rBerbobot?: number | null;
 }
 
 /**
- * Tandai tiap skenario pada lilin SESUDAH `asOf`: apakah zona tersentuh, lalu mana yang lebih dulu — TP1 atau SL.
- * A & B disentuh dari ATAS (`low ≤ zonaHi`), C dari BAWAH (`high ≥ zonaLo`). SL memakai CLOSE 15 m (aturan kartu),
- * TP1 memakai HIGH. Bila keduanya terjadi pada lilin yang sama, SL yang dicatat (konservatif, tidak mengarang urutan).
+ * Tandai tiap skenario pada lilin SESUDAH `asOf`: apakah zona tersentuh, lalu apa yang terjadi.
+ * Zona beli-di-retrace disentuh dari ATAS (`low ≤ zonaHi`), C dari BAWAH (`high ≥ zonaLo`). SL memakai CLOSE (aturan kartu),
+ * TP memakai HIGH. Bila SL dan TP terjadi pada lilin yang sama, SL yang dicatat (konservatif, tidak mengarang urutan).
+ *   • Skenario lama (tanpa `porsi`): TP1 vs SL — perilaku PR-1/PR-2 tidak berubah.
+ *   • Skenario PR-3 (ber-`porsi`): TP1 → TP2 → TP3 vs Hard SL; sesudah TP ke-`runnerBeSetelahTp` stop sisa pindah ke entry
+ *     (breakeven); `rBerbobot` = hasil ekuivalen R berbobot porsi. Runner sesudah TP3 dinilai 0 R (tidak mengarang trailing).
  * Murni: tanpa DB, tanpa jaringan.
  */
 export function lacakHasil(skenario: Skenario[], lilinSesudah: LilinMc[], asOf: number): HasilSkenario[] {
   const l = lilinSesudah.filter((c) => c.ts > asOf && c.low > 0).sort((a, b) => a.ts - b.ts);
-  return skenario.map((s) => {
-    if (!s.ambil) return { kode: s.kode, sentuh: false, sentuhPada: null, hasil: "TIDAK_SENTUH" as HasilKode, hasilPada: null, catatan: `SKIP: ${s.alasanSkip ?? "—"}` };
+  return skenario.map((s): HasilSkenario => {
+    if (!s.ambil) return { kode: s.kode, sentuh: false, sentuhPada: null, hasil: "TIDAK_SENTUH", hasilPada: null, catatan: `SKIP: ${s.alasanSkip ?? "—"}`, tuntas: true };
     let iSentuh = -1;
     for (let i = 0; i < l.length; i++) {
       const kena = s.kode === "C" ? l[i]!.high >= s.zonaLo : l[i]!.low <= s.zonaHi;
       if (kena) { iSentuh = i; break; }
     }
-    if (iSentuh < 0) return { kode: s.kode, sentuh: false, sentuhPada: null, hasil: "TIDAK_SENTUH", hasilPada: null, catatan: `zona ${uangMc(s.zonaLo)}–${uangMc(s.zonaHi)} belum tersentuh dalam ${l.length} lilin` };
-    const tp1 = s.tp[0] ?? null;
-    for (let i = iSentuh; i < l.length; i++) {
-      const kenaSl = l[i]!.close <= s.sl;
-      const kenaTp = tp1 !== null && l[i]!.high >= tp1;
-      if (kenaSl) return { kode: s.kode, sentuh: true, sentuhPada: l[iSentuh]!.ts, hasil: "SL", hasilPada: l[i]!.ts, catatan: `close ${uangMc(l[i]!.close)} ≤ SL ${uangMc(s.sl)}` };
-      if (kenaTp) return { kode: s.kode, sentuh: true, sentuhPada: l[iSentuh]!.ts, hasil: "TP1", hasilPada: l[i]!.ts, catatan: `high ${uangMc(l[i]!.high)} ≥ TP1 ${uangMc(tp1!)}` };
+    if (iSentuh < 0) return { kode: s.kode, sentuh: false, sentuhPada: null, hasil: "TIDAK_SENTUH", hasilPada: null, catatan: `zona ${uangMc(s.zonaLo)}–${uangMc(s.zonaHi)} belum tersentuh dalam ${l.length} lilin`, tuntas: false };
+    const sentuhPada = l[iSentuh]!.ts;
+    if (!Array.isArray(s.porsi) || s.porsi.length === 0) {
+      const tp1 = s.tp[0] ?? null;
+      for (let i = iSentuh; i < l.length; i++) {
+        const kenaSl = l[i]!.close <= s.sl;
+        const kenaTp = tp1 !== null && l[i]!.high >= tp1;
+        if (kenaSl) return { kode: s.kode, sentuh: true, sentuhPada, hasil: "SL", hasilPada: l[i]!.ts, catatan: `close ${uangMc(l[i]!.close)} ≤ SL ${uangMc(s.sl)}`, tuntas: true };
+        if (kenaTp) return { kode: s.kode, sentuh: true, sentuhPada, hasil: "TP1", hasilPada: l[i]!.ts, catatan: `high ${uangMc(l[i]!.high)} ≥ TP1 ${uangMc(tp1!)}`, tuntas: true };
+      }
+      return { kode: s.kode, sentuh: true, sentuhPada, hasil: "BERJALAN", hasilPada: null, catatan: "zona tersentuh, belum TP1 maupun SL", tuntas: false };
     }
-    return { kode: s.kode, sentuh: true, sentuhPada: l[iSentuh]!.ts, hasil: "BERJALAN", hasilPada: null, catatan: "zona tersentuh, belum TP1 maupun SL" };
+    // ── PR-3: berporsi ──
+    const porsi = s.porsi;
+    const risiko = s.entry - s.sl;
+    const nTp = Math.min(s.tp.length, porsi.length);
+    let kena = 0, r = 0, sisa = 1, stop = s.sl, padaTerakhir: number | null = null;
+    const label = (): HasilKode => (kena === 0 ? "BERJALAN" : (`TP${Math.min(kena, 3)}` as HasilKode));
+    for (let i = iSentuh; i < l.length; i++) {
+      const c = l[i]!;
+      if (c.close <= stop) {
+        const be = stop > s.sl;
+        if (!be) r -= sisa;                                     // sisa kena Hard SL = −1 R × sisa; stop breakeven = 0 R
+        return {
+          kode: s.kode, sentuh: true, sentuhPada, hasil: kena === 0 ? "SL" : label(), hasilPada: c.ts, tuntas: true,
+          tpKena: kena, akhir: be ? "BE" : "SL", rBerbobot: risiko > 0 ? Number(r.toFixed(3)) : null,
+          catatan: `${kena ? `TP1–TP${kena} kena, lalu ` : ""}close ${uangMc(c.close)} ≤ ${be ? "stop breakeven" : "Hard SL"} ${uangMc(stop)} · sisa ${(sisa * 100).toFixed(0)} %`,
+        };
+      }
+      while (kena < nTp && c.high >= s.tp[kena]!) {
+        if (risiko > 0) r += porsi[kena]! * (s.tp[kena]! - s.entry) / risiko;
+        sisa -= porsi[kena]!; kena++; padaTerakhir = c.ts;
+        if (s.runnerBeSetelahTp !== undefined && kena >= s.runnerBeSetelahTp) stop = Math.max(stop, s.entry);
+      }
+      if (kena >= nTp) {
+        return {
+          kode: s.kode, sentuh: true, sentuhPada, hasil: label(), hasilPada: c.ts, tuntas: true,
+          tpKena: kena, akhir: "TP3", rBerbobot: risiko > 0 ? Number(r.toFixed(3)) : null,
+          catatan: `semua TP tercapai (high ${uangMc(c.high)}); runner ${(sisa * 100).toFixed(0)} % dinilai 0 R (trailing tidak dikarang)`,
+        };
+      }
+    }
+    return {
+      kode: s.kode, sentuh: true, sentuhPada, hasil: label(), hasilPada: padaTerakhir, tuntas: false,
+      tpKena: kena, akhir: null, rBerbobot: risiko > 0 ? Number(r.toFixed(3)) : null,
+      catatan: kena ? `TP1–TP${kena} kena, sisa ${(sisa * 100).toFixed(0)} % masih berjalan (stop ${uangMc(stop)})` : "zona tersentuh, belum TP1 maupun Hard SL",
+    };
   });
 }
 
@@ -550,7 +767,7 @@ export interface FaktaRencana {
   gerbang: HasilGerbang | null; scan: string | null; liq: number | null;
 }
 
-/** Kartu `📐 RENCANA BOT` — forensik, struktur, skenario A/B/C dengan angka, dan peringatan jujur. */
+/** Kartu `📐 RENCANA BOT` — forensik, struktur, zona Aggressive/Standard/Conservative (PR-3; A/B/C untuk baris lama), SL, TP berporsi, dan peringatan jujur. */
 export function kartuRencana(f: FaktaRencana, r: Rencana): string {
   const g = f.gerbang;
   const ikon = (v: string): string => (v === "lolos" ? "✅" : v === "warn" ? "⚠️" : v === "gagal" ? "❌" : "❔");
@@ -561,7 +778,20 @@ export function kartuRencana(f: FaktaRencana, r: Rencana): string {
   const resK: ResolusiPr = r.resolusi ?? "15m";
   const tfK = `${MENIT_RESOLUSI[resK]} m`;
   const lama = r.versiAturan === "PR-1";   // rencana lama: fib diukur dari PUNCAK — jangan dicetak dengan label cara baru
+  const pr2 = r.versiAturan === "PR-2";    // PR-2: fib 0 = dasar. PR-3 ke atas: retrace DARI PUNCAK impuls terakhir (ditulis eksplisit).
+  const persen = (p: number): string => `${Math.round(p * 100)} %`;
   const sk = (s: Skenario): string[] => {
+    if (Array.isArray(s.porsi)) {
+      // PR-3 — format TRADING PLAN MEMEBADI: zona + rationale terhitung, R:R per TP.
+      const kepala = `${s.nama}${s.major ? " 🟣" : ""} — zona ${uangMc(s.zonaLo)}–${uangMc(s.zonaHi)} (entry ${uangMc(s.entry)})`;
+      if (!s.ambil) return [`${kepala} — ⛔ SKIP: ${s.alasanSkip}`, `   Rationale: ${s.dasar}`];
+      return [
+        kepala,
+        `   Rationale: ${s.dasar}`,
+        `   Konfirmasi: ${s.konfirmasi}`,
+        `   R:R vs Hard SL: ${(s.rrTp ?? []).map((x, i) => `TP${i + 1} ${x.toFixed(1)}:1`).join(" · ")}`,
+      ];
+    }
     if (!s.ambil) return [`${s.kode}. ${s.nama} — ⛔ SKIP: ${s.alasanSkip}`];
     return [
       `${s.kode}. ${s.nama}${s.major ? " — 🟣 MAJOR (struktur + fib 0,5/0,618)" : ""}`,
@@ -585,12 +815,27 @@ export function kartuRencana(f: FaktaRencana, r: Rencana): string {
       ? [
         `STRUKTUR (satuan market cap, as-of ${new Date(r.asOf).toISOString().slice(5, 16)}Z):`,
         ...struktur, ...res,
-        `   Invalidasi rencana: ${uangMc(r.invalidasi)}${r.impuls ? ` (pangkal impuls ${uangMc(r.impuls.low)} → ${uangMc(r.impuls.high)})` : ""}`,
-        ...(!lama && r.fib.length ? [`   Fib (0 = dasar, 1 = puncak): ${r.fib.map(labelFib).join(" · ")}`] : []),
-        ...(r.strukturHabis ? [`   ⛔ MC ${uangMc(r.mcKini)} di bawah ${labelFib(r.fib.find((x) => x.rasio === 0.236)!)} — struktur impuls habis (cara baca Badidoyo: SKIP)`] : []),
+        `   Invalidasi rencana: ${uangMc(r.invalidasi)}${r.impuls ? ` (${r.hardSl ? "impuls terakhir" : "pangkal impuls"} ${uangMc(r.impuls.low)} → ${uangMc(r.impuls.high)})` : ""}`,
+        ...(pr2 && r.fib.length ? [`   Fib (0 = dasar, 1 = puncak): ${r.fib.map(labelFib).join(" · ")}`] : []),
+        ...(!lama && !pr2 && r.fib.length ? [
+          `   Retrace fib DARI PUNCAK impuls terakhir (0 = puncak, 1 = dasar): ${r.fib.map((x) => `${String(x.rasio).replace(".", ",")} = ${uangMc(x.harga)}`).join(" · ")}`,
+          `   VWAP berjangkar (dari awal impuls): ${r.vwap && r.vwap.nilai !== null ? uangMc(r.vwap.nilai) : "VWAP tidak terukur (volume lilin tidak tersedia)"}${r.higherLow ? ` · higher-low terakhir ${uangMc(r.higherLow)}` : ""}`,
+        ] : []),
+        ...(!lama && !pr2 && r.strukturHabis ? [`   ⛔ MC ${uangMc(r.mcKini)} ≤ Hard SL ${uangMc(r.hardSl?.harga ?? null)} — struktur rusak, semua zona SKIP`] : []),
+        ...(pr2 && r.strukturHabis ? [`   ⛔ MC ${uangMc(r.mcKini)} di bawah ${labelFib(r.fib.find((x) => x.rasio === 0.236)!)} — struktur impuls habis (cara baca Badidoyo: SKIP)`] : []),
         "",
-        "SKENARIO:",
-        ...r.skenario.flatMap(sk),
+        ...(r.tpRencana && r.hardSl ? [
+          "ENTRY ZONES (market cap):",
+          ...r.skenario.flatMap(sk),
+          "",
+          "INVALIDASI / STOP LOSS:",
+          `   Hard SL ${uangMc(r.hardSl.harga)} — close ${tfK} di bawahnya · ${r.hardSl.dasar}`,
+          `   Soft SL ${r.softSl?.harga != null ? uangMc(r.softSl.harga) : "❔"} — ${r.softSl?.syarat ?? "tidak terdefinisi"} (label; pelacak memakai Hard SL)`,
+          "",
+          "TAKE PROFIT (porsi dari kuantitas AWAL):",
+          ...r.tpRencana.map((t, i) => `   TP${i + 1} ${uangMc(t.harga)} — jual ${persen(t.porsi)} · ${t.dasar}`),
+          `   Runner ${persen(PORSI_PR3.runner)} — trailing; SL ke breakeven sesudah TP${PORSI_PR3.runnerBeSetelahTp}`,
+        ] : ["SKENARIO:", ...r.skenario.flatMap(sk)]),
         "",
         r.catatanUkuran,
       ]
@@ -777,7 +1022,7 @@ async function lacakTick(db: Database.Database, now: number, p: ParamPr, ring: R
     await jeda(p.jedaGmgnMs);
     if (c.length === 0) continue;
     const hasil = lacakHasil(sk, keMc(c, b.pasokan), b.as_of);
-    const tuntas = hasil.every((h) => h.hasil === "TP1" || h.hasil === "SL" || (!h.sentuh && h.catatan.startsWith("SKIP")));
+    const tuntas = hasil.every((h) => h.tuntas === true);
     const kadaluarsa = now - b.as_of >= p.horizonLacakJam * 3600e3;
     aman(() => db.prepare("UPDATE rencana_bot SET hasil_json = ?, hasil_pada = ?, selesai = ? WHERE id = ?")
       .run(JSON.stringify(hasil).slice(0, 4000), now, tuntas || kadaluarsa ? 1 : 0, b.id), undefined);
@@ -854,15 +1099,18 @@ export function teksRencana(db: Database.Database = getDb(), now = Date.now(), n
     "SELECT symbol, ca, pada, mc_kini, n_sumber, sumber_alpha, gerbang_vonis, major, ada_rencana, alasan, skenario_json, hasil_json FROM rencana_bot ORDER BY pada DESC LIMIT ?",
   ).all(Math.max(1, Math.min(20, n))) as Array<{ symbol: string | null; ca: string; pada: number; mc_kini: number | null; n_sumber: number; sumber_alpha: string; gerbang_vonis: string | null; major: number; ada_rencana: number; alasan: string | null; skenario_json: string | null; hasil_json: string | null }>, []);
   const semua = aman(() => db.prepare("SELECT hasil_json, versi_aturan FROM rencana_bot WHERE hasil_json IS NOT NULL").all() as Array<{ hasil_json: string; versi_aturan: string | null }>, []);
-  const rekap = new Map<string, { n: number; sentuh: number; tp1: number; sl: number }>();
+  const rekap = new Map<string, { n: number; sentuh: number; tp1: number; tp2: number; tp3: number; sl: number; nR: number; sumR: number }>();
   for (const r of semua) {
     const h = aman(() => JSON.parse(r.hasil_json) as HasilSkenario[], []);
     if (!Array.isArray(h)) continue;
     for (const x of h) {
       const kunciRekap = `${r.versi_aturan ?? "PR-1"} ${x.kode}`;   // versi TIDAK dicampur: PR-1 (fib dari puncak) ≠ PR-2 (fib dari dasar)
-      const a = rekap.get(kunciRekap) ?? { n: 0, sentuh: 0, tp1: 0, sl: 0 };
+      const a = rekap.get(kunciRekap) ?? { n: 0, sentuh: 0, tp1: 0, tp2: 0, tp3: 0, sl: 0, nR: 0, sumR: 0 };
       a.n++; if (x.sentuh) a.sentuh++;
-      if (x.hasil === "TP1") a.tp1++; else if (x.hasil === "SL") a.sl++;
+      const nTp = typeof x.tpKena === "number" ? x.tpKena : x.hasil === "TP1" ? 1 : 0;   // hasil lama (PR-1/PR-2) hanya mengenal TP1
+      if (nTp >= 1) a.tp1++; if (nTp >= 2) a.tp2++; if (nTp >= 3) a.tp3++;
+      if (x.hasil === "SL") a.sl++;
+      if (x.tuntas === true && typeof x.rBerbobot === "number") { a.nR++; a.sumR += x.rBerbobot; }
       rekap.set(kunciRekap, a);
     }
   }
@@ -873,12 +1121,12 @@ export function teksRencana(db: Database.Database = getDb(), now = Date.now(), n
     "",
     "Rekap hasil per VERSI & skenario (n = rencana yang sudah dilacak; versi tidak dicampur):",
     ...(rekap.size === 0 ? ["  belum ada hasil terlacak"] : [...rekap.entries()].sort().map(([k, a]) =>
-      `  ${k}: n ${a.n} · zona tersentuh ${a.sentuh} · TP1 ${a.tp1} · SL ${a.sl}${a.tp1 + a.sl >= 30 ? "" : " (n < 30 → BELUM ada klaim hit rate)"}`)),
+      `  ${k}: n ${a.n} · zona tersentuh ${a.sentuh} · TP1 ${a.tp1}${a.tp2 || a.tp3 || a.nR ? ` · TP2 ${a.tp2} · TP3 ${a.tp3}` : ""} · SL ${a.sl}${a.nR ? ` · hasil berbobot porsi ${a.sumR >= 0 ? "+" : ""}${a.sumR.toFixed(2)} R dari ${a.nR} tuntas (rata ${(a.sumR / a.nR).toFixed(2)} R)` : ""}${a.tp1 + a.sl >= 30 ? "" : " (n < 30 → BELUM ada klaim hit rate)"}`)),
     "",
     `${baris.length} rencana terakhir:`,
     ...baris.map((b) => {
       const sk = aman(() => JSON.parse(b.skenario_json ?? "[]") as Skenario[], []);
-      const layak = sk.filter((s) => s.ambil).map((s) => `${s.kode} ${uangMc(s.zonaLo)}–${uangMc(s.zonaHi)} R:R ${s.rr === null ? "?" : s.rr.toFixed(1)}`);
+      const layak = sk.filter((s) => s.ambil).map((s) => `${s.kode}${s.fibSaja ? " (fib saja)" : ""} ${uangMc(s.zonaLo)}–${uangMc(s.zonaHi)} R:R ${s.rr === null ? "?" : s.rr.toFixed(1)}`);
       return `• $${b.symbol ?? "?"} ${new Date(b.pada).toISOString().slice(5, 16)}Z · MC ${uangMc(b.mc_kini)} · ${b.n_sumber} sumber (${b.sumber_alpha}) · gerbang ${b.gerbang_vonis ?? "❔"}${b.major ? " · MAJOR" : ""}\n  ${b.ada_rencana ? (layak.join(" | ") || "semua skenario SKIP") : `tidak ada rencana — ${b.alasan ?? "?"}`}`;
     }),
     "",

@@ -25,9 +25,11 @@ import { impulsTerakhir, konfluensiFib, levelFibonacci } from "../keputusan/supp
 import {
   bacaCallGradeA, bacaInstruksiPemilik, bacaLevel, bacaSl, bacaTp, bacaZona, deteksiPembatalanBadi,
   gabungInstruksi, jenisSkenario, lengkapiPorsi, parsePlanBadi, parsePlanBadiSemua, uraiRingkasanHarian,
+  bacaTigaZona, porsiAwalKeSisa,
 } from "../belajar/badiPlan.js";
 import {
   isiRencana, pakaiBukaPosisiUntukUji, pilihZona, pulihkanMengisiBasi, rekonsiliasiSetelahKlaim, type BarisPlan,
+  perbaruiPorsiAntre, porsiDariRencana, porsiDariSkenario, rencanaBp, susunTpBaris, teksTpKartu, type TpBaris,
 } from "../belajar/mesinBp.js";
 
 let gagal = 0, lulus = 0;
@@ -325,7 +327,11 @@ console.log("\n16. ATURAN BEKU BP_PLAN terdaftar");
 {
   const a = ATURAN_BEKU.find((x) => x.nama === "BP_PLAN" && x.aktif);
   ok("BP_PLAN aktif ada", !!a);
-  ok("versi BP-1", a?.versi === "BP-1", String(a?.versi));
+  ok("versi BP-2 aktif", a?.versi === "BP-2", String(a?.versi));
+  const bp1 = ATURAN_BEKU.find((x) => x.nama === "BP_PLAN" && x.versi === "BP-1");
+  ok("BP-1 tetap terdaftar & beku (tidak aktif, nilainya utuh)", !!bp1 && !bp1.aktif && bp1.nilai.tpPorsiBawaan === 0.75 && bp1.dibekukanPada === Date.UTC(2026, 8, 18, 11, 30));
+  ok("rationale BP-2 menyebut perintah pemilik & perubahan perilaku LIVE", (a?.rationale ?? "").includes("ikuti cara bot dia") && (a?.rationale ?? "").includes("PERUBAHAN PERILAKU LIVE"));
+  ok("waktu pembekuan BP-2 nyata (tidak di masa depan)", (a?.dibekukanPada ?? Infinity) <= Date.now());
   ok("modal $20 tercatat", a?.nilai.modalUsd === 20, String(a?.nilai.modalUsd));
   ok("bukan sekadar rancangan (dipakai kode)", a?.rancangan !== true);
   ok("kasus desain yang sudah dilihat diakui", (a?.kasusDesainDilihat ?? []).includes("LCAT"));
@@ -521,6 +527,128 @@ console.log("\n19. isiRencana — INJEKSI KEGAGALAN (PM-01b/PM-02): !pos BUKAN b
     ok("19d pemanggil lama TIDAK menimpa (status & position_id tetap sama seperti keputusan pemanggil baru)",
       sLama.status === sBaru.status && sLama.position_id === sBaru.position_id, JSON.stringify(sLama));
     ok("19d TIDAK ada posisi kedua tercipta dari pemanggil lama", posisiUntukToken(tokenId) === 1, String(posisiUntukToken(tokenId)));
+  }
+
+  // -------------------------------------------------------------------------
+  console.log("\n20. BP-2 — FORMAT TIGA ZONA bot MEMEBADI ($COINCAT 19 Sep): porsi TP mengikuti rencana mereka");
+  {
+    const CA_CC = "98XfXyhDpit1UbVnZ8WK3wQzcn4TsdxG6Ymx1UVUMgDR";
+    const TABEL = [
+      "TRADING PLAN - $COINCAT", `CA: ${CA_CC}`,
+      "Entry Zones (Market Cap basis)",
+      "| Zone | MC Range | Price Est. | Rationale |",
+      "| Aggressive | $140K-$155K | $0.000140-$0.000155 | Near VWAP + 50% retrace dari ATH, higher low support |",
+      "| Standard | $125K-$140K | $0.000125-$0.000140 | Sweet spot - 0.618 fib retrace, volume cluster |",
+      "| Conservative | **$110K |",
+      "| Conservative | $110K-$125K | $0.000110-$0.000125 | 0.786 fib, ATL second base + trendline support |",
+      "Invalidation / Stop Loss",
+      "| Hard SL | $95K | ~$0.000095 | Break VWAP + lower low (structure broken) |",
+      "| Soft SL | $105K | ~$0.000105 | Break trendline naik, volume spike sell |",
+      "Take Profit Targets",
+      "| TP1 | $200K | ~$0.000200 | 1.5:1 | Sell 30% - retest ATH zone |",
+      "| TP2 | $280K | ~$0.000280 | 2.5:1 | Sell 30% - 1.38x ATH, extension fib 1.618 |",
+      "| TP3 | $400K | ~$0.000400 | 4:1 | Sell 25% |",
+      "| Runner | $500K+ | ~$0.000500+ | 6:1+ | 15% - trail SL ke breakeven after TP2 |",
+      "Position Sizing & Risk", "- Max allocation: 2-3% portfolio",
+    ].join("\n");
+    const tz = bacaTigaZona(TABEL);
+    ok("tiga zona terbaca (Aggressive/Standard/Conservative)", tz?.zona.map((z) => z.nama).join() === "aggressive,standard,conservative", JSON.stringify(tz?.zona));
+    ok("rentang MC, bukan kolom Price Est.", tz?.zona[0]?.bawah === 140_000 && tz.zona[0].atas === 155_000 && tz.zona[2]?.bawah === 110_000 && tz.zona[2].atas === 125_000, JSON.stringify(tz?.zona));
+    ok("baris terpotong '| Conservative | **$110K |' tidak merusak zona", tz?.zona.filter((z) => z.nama === "conservative").length === 1);
+    ok("rationale ikut dicatat", (tz?.zona[1]?.rationale ?? "").includes("0.618 fib"), String(tz?.zona[1]?.rationale));
+    ok("Hard SL $95K · Soft SL $105K", tz?.hardSl === 95_000 && tz.softSl === 105_000, `${tz?.hardSl}/${tz?.softSl}`);
+    ok("TP $200K/$280K/$400K dengan porsi 30/30/25", JSON.stringify(tz?.tp) === JSON.stringify([{ n: 1, level: 200_000, porsiAwal: 0.3 }, { n: 2, level: 280_000, porsiAwal: 0.3 }, { n: 3, level: 400_000, porsiAwal: 0.25 }]), JSON.stringify(tz?.tp));
+    ok("Runner 15 % · breakeven sesudah TP2", tz?.runnerPorsi === 0.15 && tz.runnerBeSetelahTp === 2, `${tz?.runnerPorsi}/${tz?.runnerBeSetelahTp}`);
+
+    const p = parsePlanBadi(TABEL, "General", "badidogbot");
+    ok("rencana terbaca, CA & ticker benar", p?.ca === CA_CC && p.ticker === "COINCAT", `${p?.ca} ${p?.ticker}`);
+    ok("zona TERDALAM = Conservative $110–125K, jenis support", p?.dalam?.kode === "conservative" && p.dalam.jenis === "support" && p.dalam.mcBawah === 110_000 && p.dalam.mcAtas === 125_000, JSON.stringify(p?.dalam));
+    ok("pembanding BPa = Aggressive", p?.dangkal?.kode === "aggressive", String(p?.dangkal?.kode));
+    ok("SL = HARD SL $95K; Soft SL hanya label", p?.dalam?.sl?.mc === 95_000 && p.dalam.softSl === 105_000, JSON.stringify(p?.dalam?.sl));
+    ok("TP/SL bersumber 'plan', basis mc, parser BP-parser-2", p?.sumberTpSl === "plan" && p.basis === "mc" && p.versiParser === "BP-parser-2");
+    const pr = porsiDariSkenario(p?.dalam);
+    ok("porsi rencana terbawa ke skenario", JSON.stringify(pr?.porsiAwal) === "[0.3,0.3,0.25]" && pr?.runnerBeSetelahTp === 2 && pr.softSl === 105_000, JSON.stringify(pr));
+
+    const BEBAS = "Entry zones $KUCING\nAggressive: $140K-$155K near VWAP\nStandard: $125K - $140K 0.618 fib\nConservative: 110-125K 0.786 fib\nHard SL: $95K\nSoft SL $105K\nTP1 $200K sell 30%\nTP2 $280K jual 30%\nTP3 $400K sell 25%\nRunner 15%, SL ke BE setelah TP2";
+    const tb = bacaTigaZona(BEBAS);
+    ok("format teks bebas (tanpa '|') terbaca sama", tb?.zona.length === 3 && tb.zona[2]?.bawah === 110_000 && tb.hardSl === 95_000 && tb.tp.map((t) => t.porsiAwal).join() === "0.3,0.3,0.25" && tb.runnerBeSetelahTp === 2, JSON.stringify(tb));
+    const tanpaPorsi = bacaTigaZona(BEBAS.replace(/ (sell|jual) \d+%/g, ""));
+    ok("rencana tiga zona TANPA 'Sell n%' → porsi null (tidak dikarang)", tanpaPorsi?.tp.every((t) => t.porsiAwal === null) === true);
+    const sebagian = bacaTigaZona(BEBAS.replace("TP3 $400K sell 25%", "TP3 $400K"));
+    ok("porsi hanya di sebagian TP → dianggap tidak ditulis", sebagian?.tp.every((t) => t.porsiAwal === null) === true);
+    ok("rencana format LAMA bukan format tiga zona", bacaTigaZona("SKENARIO A - beli di support\nEntri: MC $28-30K\nStop: $24,5K\nTP1 $34K TP2 $40K") === null);
+
+    // porsi = persen kuantitas AWAL
+    const dariSisa = porsiAwalKeSisa([0.3, 0.3, 0.25]);
+    ok("30/30/25 dari awal → dari-sisa 0,30 / 0,4286 / 0,625", JSON.stringify(dariSisa) === "[0.3,0.4286,0.625]", JSON.stringify(dariSisa));
+    let qty = 100; const jual: number[] = [];
+    for (const d of dariSisa) { const j = qty * d; jual.push(Math.round(j * 10) / 10); qty -= j; }
+    ok("simulasi 100 token: terjual 30 + 30 + 25 = 85, sisa 15 (BUKAN persen dari sisa)", jual.join() === "30,30,25" && Math.abs(qty - 15) < 0.05, `${jual.join()} sisa ${qty.toFixed(2)}`);
+
+    const zona = pilihZona(bacaInstruksiPemilik(""), p!);
+    const zBp = zona.find((z) => z.varian === "BP")!;
+    ok("pilihZona: BP = Conservative, porsi rencana ikut", zBp.bawah === 110_000 && JSON.stringify(zBp.porsi?.porsiAwal) === "[0.3,0.3,0.25]" && zBp.slLevel === 95_000, JSON.stringify(zBp));
+    const supply = 1e9;
+    const tpBaru = susunTpBaris(zBp.tp, (lvl) => lvl / supply, zBp.porsi ?? null);
+    ok("tp_json: porsiJual dari-sisa + porsiAwal + meta di elemen pertama", tpBaru.map((t) => t.porsiJual).join() === "0.3,0.4286,0.625" && tpBaru[0]!.runnerBeSetelahTp === 2 && tpBaru[0]!.softSlLevel === 105_000 && porsiDariRencana(tpBaru), JSON.stringify(tpBaru));
+    ok("kartu menulis porsi rencana + runner + BE", teksTpKartu(tpBaru, (n) => `$${n}`).includes("jual 30%") && teksTpKartu(tpBaru, (n) => `$${n}`).includes("runner 15%") && teksTpKartu(tpBaru, (n) => `$${n}`).includes("breakeven sesudah TP2"));
+
+    const tokenId = buatToken(CA_CC, "COINCAT");
+    const barisDengan = (tp: TpBaris[], status = "ANTRE"): BarisPlan => {
+      const id = Number(dbUji.prepare(
+        `INSERT INTO badi_plan (pada_pesan, pada_terima, pada_antre, msg_id, sumber, ca, chain, token_id, ticker, varian, basis, supply,
+           zona_bawah, zona_atas, harga_bawah, harga_atas, sl_level, sl_harga, tp_json, sumber_tp_sl, status, versi_aturan, versi_parser)
+         VALUES (?, ?, ?, ?, 'call_grade_a', ?, 'solana', ?, 'COINCAT', 'BP', 'mc', 1e9, 110000, 125000, 0.00011, 0.000125, 95000, 0.000095, ?, 'plan', ?, 'BP-2', 'BP-parser-2')`,
+      ).run(now, now, now, Math.floor(Math.random() * 1e9), CA_CC, tokenId, JSON.stringify(tp), status).lastInsertRowid);
+      return dbUji.prepare("SELECT * FROM badi_plan WHERE id = ?").get(id) as BarisPlan;
+    };
+    const bBaru = barisDengan(tpBaru);
+    const rb = rencanaBp(bBaru, 0.00012, 20, now);
+    ok("rencanaBp: jualPorsi PERSIS konversi 30/30/25 dari kuantitas awal", rb.tps.map((t) => t.jualPorsi).join() === "0.3,0.4286,0.625", JSON.stringify(rb.tps));
+    ok("rencanaBp: SL = Hard SL rencana", rb.slStrukturalPrice === 0.000095 && Math.abs(rb.slPct - (1 - 0.000095 / 0.00012) * 100) < 1e-6, String(rb.slPct));
+    ok("catatan rencana menyebut porsi DARI RENCANA + BE sesudah TP2", rb.catatan.join(" ").includes("Porsi DARI RENCANA") && rb.catatan.join(" ").includes("breakeven sesudah TP2"));
+
+    // rencana LAMA tanpa porsi → perilaku lama
+    const lama = parsePlanBadi(`TRADING PLAN - $LCAT\nCA: ${CA_LCAT}\nSKENARIO A - BELI DI SUPPORT\nEntri: MC $28-30K\nStop: MC $24,5K\nTP1 $34K TP2 $40K TP3 $50K`, "TOKEN HOT DI X", "badidogbot");
+    ok("rencana lama: tidak ada porsi rencana", porsiDariSkenario(lama?.dalam) === null && lama?.dalam?.mcBawah === 28_000);
+    const zLama = pilihZona(bacaInstruksiPemilik(""), lama!).find((z) => z.varian === "BP")!;
+    const tpLama = susunTpBaris(zLama.tp, (lvl) => lvl / supply, zLama.porsi ?? null);
+    const acuan = lengkapiPorsi(zLama.tp.map(() => ({ mc: null, harga: null, porsiJual: null }))).map((t) => t.porsiJual);
+    ok("rencana lama: porsi = lengkapiPorsi (75 % dibagi rata, moonbag 25 %) — perilaku BP-1 utuh", JSON.stringify(tpLama.map((t) => t.porsiJual)) === JSON.stringify(acuan) && !porsiDariRencana(tpLama) && tpLama.every((t) => t.porsiAwal === undefined), JSON.stringify(tpLama));
+    ok("rencana lama: kartu menulis 'porsi bawaan'", teksTpKartu(tpLama, (n) => `$${n}`).includes("porsi bawaan"));
+    ok("rencana lama: catatan rencanaBp menulis 'Porsi bawaan'", rencanaBp(barisDengan(tpLama), 0.00012, 20, now).catatan.join(" ").includes("Porsi bawaan"));
+
+    // isiRencana: BE sesudah TP2 → kv uji_posisi (trailing + lantai impas sesudah TP2, tanpa time-stop)
+    const bukaTiruan = async (token: TokenRow): Promise<PositionRow> => {
+      const pos = insertPosition({ tokenId: token.id, proposalId: null, capitalUsd: 20, slPct: 20, tpJson: "[]", trailingPct: 40, progressionStep: 0 });
+      dbUji.prepare("UPDATE positions SET avg_entry_price = 0.00012, tokens_qty = 10, invested_usd = 20 WHERE id = ?").run(pos.id);
+      return dbUji.prepare("SELECT * FROM positions WHERE id = ?").get(pos.id) as PositionRow;
+    };
+    pakaiBukaPosisiUntukUji(bukaTiruan as never);
+    await isiRencana(bBaru, tokenStub(tokenId, "COINCAT"), 0.00012, 120_000);
+    const sBaru = statusDb(bBaru.id);
+    const kvBaru = dbUji.prepare("SELECT value FROM kv WHERE key = ?").get(`uji_posisi_${sBaru.position_id}`) as { value: string } | undefined;
+    const u = kvBaru ? JSON.parse(kvBaru.value) as { trailingSetelahTp: number; lantaiProfitPct: number; timeStopMenit: number; minNaikPct: number } : null;
+    ok("TERISI + uji_posisi: trailingSetelahTp 2, lantai impas 0 %, time-stop mati", sBaru.status === "TERISI" && u?.trailingSetelahTp === 2 && u.lantaiProfitPct === 0 && u.timeStopMenit >= 1e9 && u.minNaikPct <= -1e9, JSON.stringify(u));
+    const bLama = barisDengan(tpLama);
+    await isiRencana(bLama, tokenStub(tokenId, "COINCAT"), 0.00012, 120_000);
+    const sLama2 = statusDb(bLama.id);
+    ok("rencana lama TERISI TANPA uji_posisi (perilaku BP-1: tidak diisi)", sLama2.status === "TERISI" && dbUji.prepare("SELECT 1 FROM kv WHERE key = ?").get(`uji_posisi_${sLama2.position_id}`) === undefined);
+    pakaiBukaPosisiUntukUji(null);
+
+    // alat bp-perbarui-porsi: hanya ANTRE
+    const bAntre = barisDengan(tpLama);
+    const kering = perbaruiPorsiAntre(bAntre.id, [30, 30, 25], 2, true);
+    ok("--kering tidak mengubah baris", kering.ok && (dbUji.prepare("SELECT tp_json FROM badi_plan WHERE id = ?").get(bAntre.id) as { tp_json: string }).tp_json === JSON.stringify(tpLama), kering.pesan);
+    const h = perbaruiPorsiAntre(bAntre.id, [30, 30, 25], 2);
+    const tpSesudah = JSON.parse((dbUji.prepare("SELECT tp_json FROM badi_plan WHERE id = ?").get(bAntre.id) as { tp_json: string }).tp_json) as TpBaris[];
+    ok("baris ANTRE diperbarui: 30/30/25 dari awal, BE sesudah TP2, level & harga TP utuh", h.ok && tpSesudah.map((t) => t.porsiJual).join() === "0.3,0.4286,0.625" && tpSesudah[0]!.runnerBeSetelahTp === 2 && tpSesudah.map((t) => t.level).join() === tpLama.map((t) => t.level).join() && tpSesudah.map((t) => t.harga).join() === tpLama.map((t) => t.harga).join(), h.pesan);
+    ok("status tetap ANTRE, SL tidak disentuh", statusDb(bAntre.id).status === "ANTRE" && (dbUji.prepare("SELECT sl_level FROM badi_plan WHERE id = ?").get(bAntre.id) as { sl_level: number }).sl_level === 95_000);
+    const hTerisi = perbaruiPorsiAntre(bLama.id, [30, 30, 25], 2);
+    ok("baris TERISI DITOLAK (posisi terbuka tidak disentuh)", !hTerisi.ok && hTerisi.pesan.includes("TERISI") && (dbUji.prepare("SELECT tp_json FROM badi_plan WHERE id = ?").get(bLama.id) as { tp_json: string }).tp_json === JSON.stringify(tpLama), hTerisi.pesan);
+    ok("jumlah porsi ≠ jumlah TP → ditolak", !perbaruiPorsiAntre(bAntre.id, [50, 50], null).ok);
+    ok("total porsi > 100 % → ditolak", !perbaruiPorsiAntre(bAntre.id, [50, 40, 30], null).ok);
+    ok("id tidak ada → ditolak", !perbaruiPorsiAntre(999_999, [30, 30, 25], 2).ok);
   }
 
   _pakaiDbUntukUji(null); // lepaskan DB uji — jangan bocor ke pemanggil lain di proses yang sama

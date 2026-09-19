@@ -53,7 +53,7 @@ import { formatJakarta } from "../util/time.js";
 import { versiEfektif } from "../keputusan/aturanVersi.js";
 import {
   BAWAAN_GRUP, bacaCallGradeA, bacaInstruksiPemilik, deteksiPembatalanBadi, gabungInstruksi,
-  lengkapiPorsi, parsePlanBadiSemua, VERSI_PARSER_BP,
+  lengkapiPorsi, parsePlanBadiSemua, porsiAwalKeSisa, VERSI_PARSER_BP,
   type InstruksiPemilik, type PlanBadi, type SkenarioPlan,
 } from "./badiPlan.js";
 
@@ -94,7 +94,57 @@ export interface BarisPlan {
   pada_klaim: number | null;
 }
 
-export interface TpBaris { level: number; harga: number; porsiJual: number }
+/**
+ * Satu TP di `badi_plan.tp_json`. `porsiJual` = porsi terhadap SISA saat TP terpicu (semantik mesin posisi).
+ * BP-2 (19 Sep 2026): bila rencana mereka MENULIS porsi ("Sell 30%"), `porsiAwal` menyimpan angka mereka (pecahan kuantitas
+ * AWAL) dan `porsiJual` adalah konversinya. Meta rencana disimpan di elemen PERTAMA (tanpa migrasi kolom):
+ * `runnerBeSetelahTp` ("trail SL ke breakeven after TP2" → 2), `runnerPorsi`, `softSlLevel` (LABEL — tidak dieksekusi).
+ */
+export interface TpBaris {
+  level: number; harga: number; porsiJual: number;
+  porsiAwal?: number | null;
+  runnerBeSetelahTp?: number | null; runnerPorsi?: number | null; softSlLevel?: number | null;
+}
+
+export interface PorsiRencana { porsiAwal: number[]; runnerPorsi: number | null; runnerBeSetelahTp: number | null; softSl: number | null }
+
+/** Porsi yang DITULIS rencana untuk sebuah skenario kartu; null bila rencana tidak menulisnya (→ perilaku BP-1 "porsi bawaan"). */
+export function porsiDariSkenario(sk: SkenarioPlan | null | undefined): PorsiRencana | null {
+  if (!sk || sk.tp.length === 0) return null;
+  const p = sk.tp.map((t) => t.porsiAwal ?? null);
+  if (p.some((x) => x === null || !(x > 0))) return null;
+  return { porsiAwal: p as number[], runnerPorsi: sk.runnerPorsi ?? null, runnerBeSetelahTp: sk.runnerBeSetelahTp ?? null, softSl: sk.softSl ?? null };
+}
+
+/**
+ * Bangun baris TP. Rencana memuat porsi (dan jumlahnya cocok dengan jumlah TP) → dipakai PERSIS sebagai persen kuantitas AWAL
+ * (30/30/25 → dari-sisa 0,30/0,4286/0,625; sisa 15 % = runner). Tidak memuat → `lengkapiPorsi` (perilaku BP-1).
+ */
+export function susunTpBaris(level: number[], hargaDari: (lvl: number) => number, porsi: PorsiRencana | null): TpBaris[] {
+  if (porsi && porsi.porsiAwal.length === level.length && level.length > 0) {
+    const dariSisa = porsiAwalKeSisa(porsi.porsiAwal);
+    return level.map((lvl, i) => ({
+      level: lvl, harga: hargaDari(lvl), porsiJual: dariSisa[i]!, porsiAwal: porsi.porsiAwal[i]!,
+      ...(i === 0 ? { runnerBeSetelahTp: porsi.runnerBeSetelahTp, runnerPorsi: porsi.runnerPorsi, softSlLevel: porsi.softSl } : {}),
+    }));
+  }
+  return lengkapiPorsi(level.map(() => ({ mc: null, harga: null, porsiJual: null })))
+    .map((t, i) => ({ level: level[i]!, harga: hargaDari(level[i]!), porsiJual: t.porsiJual ?? 0 }));
+}
+
+/** true = porsi di `tp_json` berasal dari rencana mereka (bukan pembagian rata bawaan). */
+export const porsiDariRencana = (tp: TpBaris[]): boolean => tp.length > 0 && tp.every((t) => typeof t.porsiAwal === "number" && t.porsiAwal > 0);
+
+/** Teks TP untuk kartu: porsi rencana ditulis sebagai persen kuantitas AWAL + runner; porsi bawaan ditandai. */
+export function teksTpKartu(tp: TpBaris[], uang: (n: number) => string): string {
+  if (tp.length === 0) return "";
+  if (porsiDariRencana(tp)) {
+    const sisa = Math.max(0, 1 - tp.reduce((a, t) => a + (t.porsiAwal ?? 0), 0));
+    const be = tp[0]!.runnerBeSetelahTp;
+    return `TP ${tp.map((t, i) => `TP${i + 1} ${uang(t.level)} jual ${Math.round((t.porsiAwal ?? 0) * 100)}%`).join(" · ")} · runner ${Math.round(sisa * 100)}%${be ? ` (SL → breakeven sesudah TP${be})` : ""} — porsi DARI RENCANA mereka (persen kuantitas awal)`;
+  }
+  return `TP ${tp.map((t, i) => `TP${i + 1} ${uang(t.level)} jual ${Math.round(t.porsiJual * 100)}%`).join(" · ")} — porsi bawaan (rencana tidak menulis porsi; persen dari sisa)`;
+}
 
 const db = (): Database.Database => getDb();
 
@@ -246,6 +296,8 @@ export interface ZonaTerpilih {
   supply: number | null;
   invalidasi: number | null;
   asal: string;
+  /** BP-2: porsi yang ditulis rencana untuk TP di atas (hanya bila `tp` berasal dari kartu yang sama); null/undefined = porsi bawaan. */
+  porsi?: PorsiRencana | null;
 }
 
 /**
@@ -272,6 +324,7 @@ export function pilihZona(
       slBerbasisClose: kartu?.dalam?.slBerbasisClose ?? false,
       slLevel: ins.sl ?? kartu?.dalam?.sl?.mc ?? kartu?.dalam?.sl?.harga ?? null,
       tp: ins.tp.length > 0 ? ins.tp : tpKartu(kartu?.dalam ?? null),
+      porsi: ins.tp.length > 0 ? null : porsiDariSkenario(kartu?.dalam),
       sumberTpSl: (ins.tp.length > 0 && ins.sl !== null) || (kartu && kartu.sumberTpSl === "plan") ? "plan" : "bawaan_grup",
       basis: kartu?.basis ?? "mc", supply: kartu?.supply ?? null, invalidasi: kartu?.invalidasi ?? null,
       asal: "instruksi pemilik grup",
@@ -283,6 +336,7 @@ export function pilihZona(
       jenis: "lain", konfirmasiClose: null, slBerbasisClose: false,
       slLevel: ins.sl ?? kartu?.dalam?.sl?.mc ?? kartu?.dalam?.sl?.harga ?? null,
       tp: ins.tp.length > 0 ? ins.tp : tpKartu(kartu?.dalam ?? null),
+      porsi: ins.tp.length > 0 ? null : porsiDariSkenario(kartu?.dalam),
       sumberTpSl: ins.tp.length > 0 && ins.sl !== null ? "plan" : kartu?.sumberTpSl ?? "bawaan_grup",
       basis: kartu?.basis ?? "mc", supply: kartu?.supply ?? null, invalidasi: kartu?.invalidasi ?? null,
       asal: "instruksi pemilik grup (masuk di)",
@@ -294,7 +348,7 @@ export function pilihZona(
       bawah: kartu.dalam.mcBawah, atas: kartu.dalam.mcAtas, tunggal: kartu.dalam.tunggal,
       jenis: kartu.dalam.jenis, konfirmasiClose: kartu.dalam.konfirmasiCloseDiAtas, slBerbasisClose: kartu.dalam.slBerbasisClose,
       slLevel: kartu.dalam.sl?.mc ?? kartu.dalam.sl?.harga ?? null,
-      tp: tpKartu(kartu.dalam), sumberTpSl: kartu.sumberTpSl,
+      tp: tpKartu(kartu.dalam), porsi: porsiDariSkenario(kartu.dalam), sumberTpSl: kartu.sumberTpSl,
       basis: kartu.basis, supply: kartu.supply, invalidasi: kartu.invalidasi,
       asal: `kartu TRADING PLAN, skenario "${kartu.dalam.kode}" jenis ${kartu.dalam.jenis} (zona terdalam)`,
     });
@@ -304,7 +358,7 @@ export function pilihZona(
         bawah: kartu.dangkal.mcBawah, atas: kartu.dangkal.mcAtas, tunggal: kartu.dangkal.tunggal,
         jenis: kartu.dangkal.jenis, konfirmasiClose: kartu.dangkal.konfirmasiCloseDiAtas, slBerbasisClose: kartu.dangkal.slBerbasisClose,
         slLevel: kartu.dangkal.sl?.mc ?? kartu.dangkal.sl?.harga ?? null,
-        tp: tpKartu(kartu.dangkal), sumberTpSl: kartu.sumberTpSl,
+        tp: tpKartu(kartu.dangkal), porsi: porsiDariSkenario(kartu.dangkal), sumberTpSl: kartu.sumberTpSl,
         basis: kartu.basis, supply: kartu.supply, invalidasi: kartu.invalidasi,
         asal: `kartu TRADING PLAN, skenario "${kartu.dangkal.kode}" jenis ${kartu.dangkal.jenis} (zona terdangkal, PAPER saja)`,
       });
@@ -392,8 +446,7 @@ async function cobaAntre(ca: string, p: PesanBp): Promise<void> {
     const hargaBawah = !perluSupply ? z.bawah : supply ? z.bawah / supply : 0;
     const hargaAtas = !perluSupply ? z.atas : supply ? z.atas / supply : 0;
     const slHarga = z.slLevel === null ? null : !perluSupply ? z.slLevel : supply ? z.slLevel / supply : null;
-    const tp: TpBaris[] = lengkapiPorsi(z.tp.map((v) => ({ mc: perluSupply ? v : null, harga: perluSupply ? null : v, porsiJual: null })))
-      .map((t, i) => ({ level: z.tp[i]!, harga: perluSupply ? (supply ? z.tp[i]! / supply : 0) : z.tp[i]!, porsiJual: t.porsiJual ?? 0 }));
+    const tp: TpBaris[] = susunTpBaris(z.tp, (lvl) => (perluSupply ? (supply ? lvl / supply : 0) : lvl), z.porsi ?? null);
 
     let status = "ANTRE";
     let alasan: string | null = null;
@@ -445,8 +498,8 @@ function lengkapiDariKartu(pl: PlanBadi, p: PesanBp): void {
   const bagi = (v: number): number => (baris.basis === "mc" && supply ? v / supply : v);
   const slLevel = pl.dalam.sl?.mc ?? pl.dalam.sl?.harga ?? null;
   const tpLevel = pl.dalam.tp.map((t) => (t.mc ?? t.harga)!).filter((v) => v > 0);
-  const tp: TpBaris[] = lengkapiPorsi(tpLevel.map(() => ({ mc: null, harga: null, porsiJual: null })))
-    .map((t, i) => ({ level: tpLevel[i]!, harga: bagi(tpLevel[i]!), porsiJual: t.porsiJual ?? 0 }));
+  const porsiKartu = tpLevel.length === pl.dalam.tp.length ? porsiDariSkenario(pl.dalam) : null;
+  const tp: TpBaris[] = susunTpBaris(tpLevel, bagi, porsiKartu);
   db().prepare("UPDATE badi_plan SET sl_level = ?, sl_harga = ?, tp_json = ?, sumber_tp_sl = 'plan' WHERE id = ?")
     .run(slLevel, slLevel === null ? null : bagi(slLevel), JSON.stringify(tp), baris.id);
   peristiwa(baris.id, "ganti", { catatan: `TP/SL dilengkapi kartu TRADING PLAN msg ${p.msgId}` });
@@ -518,8 +571,8 @@ function kirimKartuAntre(b: BarisPlan, z: ZonaTerpilih): void {
   const baris = [
     `📋 <b>BP ANTRE</b> — $${esc(b.ticker ?? "?")} (${b.varian}${b.varian === KODE_BP ? "" : ", paper saja"})`,
     `Zona ${b.zona_tunggal ? `${fmt(b.zona_bawah)} (level tunggal)` : `${fmt(b.zona_bawah)}–${fmt(b.zona_atas)}`}${b.basis === "mc" ? " MC" : ""} · asal: ${esc(z.asal)}`,
-    tp.length ? `TP ${tp.map((t, i) => `TP${i + 1} ${fmt(t.level)} jual ${Math.round(t.porsiJual * 100)}%`).join(" · ")}` : "TP: belum ada di rencana",
-    b.sl_level !== null ? `SL ${fmt(b.sl_level)}` : `SL: belum ada di rencana`,
+    tp.length ? teksTpKartu(tp, fmt) : "TP: belum ada di rencana",
+    b.sl_level !== null ? `SL ${fmt(b.sl_level)}${tp[0]?.softSlLevel ? ` (Hard SL; Soft SL mereka ${fmt(tp[0].softSlLevel)} = label, tidak dieksekusi)` : ""}` : `SL: belum ada di rencana`,
     b.sumber_tp_sl === "bawaan_grup"
       ? `⚠️ TP/SL <b>BUKAN dari rencana mereka</b> — dipakai kebiasaan grup (TP +${BAWAAN_GRUP.tpKaliPct} % jual ${Math.round(BAWAAN_GRUP.tpPorsi * 100)} %, moonbag ${Math.round(BAWAAN_GRUP.moonbagPorsi * 100)} %, CL −${BAWAAN_GRUP.slPct} %).`
       : `TP/SL dari rencana mereka apa adanya.`,
@@ -673,7 +726,8 @@ async function periksaSatu(b: BarisPlan, h: number, mc: number | null, now: numb
  * `hargaPemicu` supaya pemantau posisi baku dan order cadangan GMGN memakai angka yang sama; sesudah
  * posisi terbuka, `sl_price` ditimpa dengan HARGA SL RENCANA yang sebenarnya, jadi SL paper persis di
  * level mereka. Selisih pemicu vs isi tercatat (`harga_pemicu` & `harga_isi`) supaya bisa diaudit.
- * TIDAK ada time-stop buatan kita (perintah pemilik): `uji_posisi_<id>` sengaja tidak diisi.
+ * TIDAK ada time-stop buatan kita (perintah pemilik): `uji_posisi_<id>` tidak diisi — KECUALI (BP-2) rencana menulis
+ * "SL ke breakeven sesudah TP<n>": `isiRencana` mengisinya HANYA untuk trailingSetelahTp/lantai impas, dengan time-stop dimatikan.
  */
 export function rencanaBp(b: BarisPlan, hargaPemicu: number, modal: number, kini: number): TradePlan {
   const cfg = getConfig().badiPlan;
@@ -702,7 +756,10 @@ export function rencanaBp(b: BarisPlan, hargaPemicu: number, modal: number, kini
       `(skenario "${b.skenario_kode ?? "-"}" ${b.skenario_nama ?? ""}). ` +
       (pakaiBawaan
         ? `TP/SL BUKAN dari rencana mereka — kebiasaan grup TP +${BAWAAN_GRUP.tpKaliPct} % jual ${Math.round(BAWAAN_GRUP.tpPorsi * 100)} %, moonbag ${Math.round(BAWAAN_GRUP.moonbagPorsi * 100)} %, CL −${BAWAAN_GRUP.slPct} %.`
-        : `TP/SL dari rencana mereka apa adanya (SL ${fmt(b.sl_level ?? 0)}, TP ${tp.map((t) => fmt(t.level)).join("/")}).`) +
+        : `TP/SL dari rencana mereka apa adanya (SL ${fmt(b.sl_level ?? 0)}, TP ${tp.map((t) => fmt(t.level)).join("/")}). ` +
+          (porsiDariRencana(tp)
+            ? `Porsi DARI RENCANA (BP-2, persen kuantitas awal): ${tp.map((t) => Math.round((t.porsiAwal ?? 0) * 100)).join("/")} %, runner ${Math.round(Math.max(0, 1 - tp.reduce((a, t) => a + (t.porsiAwal ?? 0), 0)) * 100)} %${tp[0]?.runnerBeSetelahTp ? `, SL runner → breakeven sesudah TP${tp[0].runnerBeSetelahTp}` : ""}.`
+            : `Porsi bawaan (rencana tidak menulis porsi).`)) +
       ` Tanpa time-stop buatan kita. ${b.varian === KODE_BP ? "Boleh dicerminkan live bila saklar badiPlan.live + gmgnTrade hidup." : "PAPER saja, tidak pernah live."}`,
     ],
   };
@@ -812,6 +869,10 @@ export async function isiRencana(b: BarisPlan, token: TokenRow, hargaPemicu: num
   }
   // SL paper persis di level rencana mereka (bukan hasil pembulatan persen terhadap harga pemicu).
   if (b.sl_harga !== null && b.sl_harga > 0) updatePositionSl(pos.id, b.sl_harga);
+  // BP-2: rencana menulis "trail SL ke breakeven after TP<n>" → trailing + lantai IMPAS baru aktif sesudah TP ke-n (sebelum itu
+  // hanya Hard SL, persis rencana mereka). TANPA time-stop: timeStopMenit tak terhingga & minNaikPct −∞ (perintah pemilik BP-1 tetap).
+  const beSetelah = (JSON.parse(b.tp_json) as TpBaris[])[0]?.runnerBeSetelahTp ?? null;
+  if (beSetelah !== null && beSetelah > 0) kvSetJson(`uji_posisi_${pos.id}`, { kode: b.varian, timeStopMenit: 1e9, minNaikPct: -1e9, trailingSetelahTp: beSetelah, lantaiProfitPct: 0 });
   const hargaIsi = pos.avg_entry_price && pos.avg_entry_price > 0 ? pos.avg_entry_price : hargaPemicu;
   const mcIsi = b.supply ? hargaIsi * b.supply : null;
   // Dijaga `AND status = 'MENGISI'` seperti tulisan lain sesudah klaim: pemanggil ini pemilik sah klaim
@@ -829,8 +890,8 @@ export async function isiRencana(b: BarisPlan, token: TokenRow, hargaPemicu: num
     `🟢 <b>BP MASUK</b> — $${esc(token.symbol ?? b.ticker ?? "?")} (${b.varian}, ${live ? "paper + LIVE" : "PAPER"})`,
     `Isi ${hargaIsi.toPrecision(4)}${mcIsi ? ` · MC ${fmt(mcIsi)}` : ""} · pemicu ${hargaPemicu.toPrecision(4)} (selisih ${slip >= 0 ? "+" : ""}${slip.toFixed(1)} %)`,
     `Zona rencana ${b.zona_tunggal ? fmt(b.zona_bawah) : `${fmt(b.zona_bawah)}–${fmt(b.zona_atas)}`}${b.basis === "mc" ? " MC" : ""} · modal $${cfg.modalUsd}`,
-    tp.length ? `TP ${tp.map((x, i) => `TP${i + 1} ${fmt(x.level)} jual ${Math.round(x.porsiJual * 100)}%`).join(" · ")}` : "",
-    b.sl_level !== null ? `SL ${fmt(b.sl_level)}` : `SL −${BAWAAN_GRUP.slPct} % (kebiasaan grup)`,
+    tp.length ? teksTpKartu(tp, fmt) : "",
+    b.sl_level !== null ? `SL ${fmt(b.sl_level)}${tp[0]?.softSlLevel ? ` (Hard SL; Soft SL mereka ${fmt(tp[0].softSlLevel)} = label, tidak dieksekusi)` : ""}` : `SL −${BAWAAN_GRUP.slPct} % (kebiasaan grup)`,
     b.sumber_tp_sl === "bawaan_grup" ? `⚠️ TP/SL <b>bukan dari rencana mereka</b> — kebiasaan grup.` : "",
     syaratTakTerverifikasi ? `⚠️ Syarat candle ${cfg.tfKonfirmasi} rencana mereka TIDAK bisa diverifikasi (data candle kosong) — tetap masuk, dicatat apa adanya.` : "",
     b.sl_berbasis_close ? `ℹ️ Stop rencana mereka berbasis CLOSE candle; SL paper kita berbasis SENTUHAN → kita keluar lebih cepat daripada rencana.` : "",
@@ -840,6 +901,41 @@ export async function isiRencana(b: BarisPlan, token: TokenRow, hargaPemicu: num
   ].filter(Boolean).join("\n");
   notify(t); notifySinyal(t);
   logger.info(`BP #${b.id} TERISI: ${b.varian} $${token.symbol ?? "?"} @ ${hargaIsi.toPrecision(4)} (posisi #${pos.id})`);
+}
+
+// ---------------------------------------------------------------------------
+// 7b. PERBARUI PORSI RENCANA ANTRE (BP-2) — dipakai alat `src2/alat/bp-perbarui-porsi.ts`
+// ---------------------------------------------------------------------------
+
+/**
+ * Ganti porsi TP sebuah rencana yang MASIH ANTRE dengan porsi rencana mereka (persen kuantitas AWAL, mis. [30, 30, 25]) dan,
+ * bila diminta, "SL runner → breakeven sesudah TP<n>". HANYA baris ANTRE: MENGISI/TERISI/BATAL/… DITOLAK (posisi yang sudah
+ * terbuka tidak pernah diubah). Level TP & SL tidak disentuh. UPDATE dijaga `AND status = 'ANTRE'` (aman terhadap tick yang
+ * sedang mengklaim). Jumlah porsi wajib sama dengan jumlah TP di baris; total ≤ 100 %.
+ */
+export function perbaruiPorsiAntre(id: number, porsiPersen: number[], runnerBeSetelahTp: number | null, kering = false): { ok: boolean; pesan: string } {
+  const b = db().prepare("SELECT * FROM badi_plan WHERE id = ?").get(id) as BarisPlan | undefined;
+  if (!b) return { ok: false, pesan: `rencana #${id} tidak ditemukan` };
+  if (b.status !== "ANTRE") return { ok: false, pesan: `rencana #${id} berstatus ${b.status} — hanya baris ANTRE yang boleh diubah (posisi terbuka/terisi TIDAK disentuh)` };
+  let tp: TpBaris[];
+  try { tp = JSON.parse(b.tp_json) as TpBaris[]; } catch { return { ok: false, pesan: `tp_json rencana #${id} tidak terbaca` }; }
+  if (!Array.isArray(tp) || tp.length === 0) return { ok: false, pesan: `rencana #${id} tidak punya TP — porsi tidak bisa dipasang` };
+  if (porsiPersen.length !== tp.length) return { ok: false, pesan: `jumlah porsi (${porsiPersen.length}) ≠ jumlah TP di rencana (${tp.length})` };
+  if (porsiPersen.some((p) => !Number.isFinite(p) || p <= 0)) return { ok: false, pesan: "porsi wajib angka positif (persen kuantitas awal)" };
+  const total = porsiPersen.reduce((a, p) => a + p, 0);
+  if (total > 100 + 1e-9) return { ok: false, pesan: `total porsi ${total} % > 100 %` };
+  if (runnerBeSetelahTp !== null && (!Number.isInteger(runnerBeSetelahTp) || runnerBeSetelahTp < 1 || runnerBeSetelahTp > tp.length)) return { ok: false, pesan: `--runner-be-setelah wajib 1..${tp.length}` };
+  const baru = susunTpBaris(tp.map((t) => t.level), (lvl) => tp.find((t) => t.level === lvl)!.harga, {
+    porsiAwal: porsiPersen.map((p) => p / 100), runnerPorsi: Number((1 - total / 100).toFixed(4)),
+    runnerBeSetelahTp, softSl: tp[0]?.softSlLevel ?? null,
+  });
+  const ringkas = (x: TpBaris[]): string => x.map((t, i) => `TP${i + 1} ${fmt(t.level)} dari-sisa ${(t.porsiJual * 100).toFixed(1)} %${typeof t.porsiAwal === "number" ? ` (awal ${Math.round(t.porsiAwal * 100)} %)` : ""}`).join(" · ");
+  const pesan = `#${id} $${b.ticker ?? "?"} ${b.varian}: ${ringkas(tp)}  →  ${ringkas(baru)} · runner ${(100 - total).toFixed(0)} %${runnerBeSetelahTp ? ` · SL → breakeven sesudah TP${runnerBeSetelahTp}` : ""}`;
+  if (kering) return { ok: true, pesan: `[kering] ${pesan}` };
+  const r = db().prepare("UPDATE badi_plan SET tp_json = ? WHERE id = ? AND status = 'ANTRE'").run(JSON.stringify(baru), id);
+  if (r.changes !== 1) return { ok: false, pesan: `rencana #${id} berubah status saat diperbarui — TIDAK diubah` };
+  peristiwa(id, "ganti", { catatan: `porsi TP diperbarui ke rencana mereka (BP-2): ${porsiPersen.join("/")} % kuantitas awal${runnerBeSetelahTp ? `, BE sesudah TP${runnerBeSetelahTp}` : ""}` });
+  return { ok: true, pesan };
 }
 
 // ---------------------------------------------------------------------------

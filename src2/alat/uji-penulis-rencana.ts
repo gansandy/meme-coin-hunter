@@ -1,20 +1,20 @@
-// Uji PENULIS RENCANA (PR-2, 19 Sep 2026; PR-1 beku) — npx tsx src2/alat/uji-penulis-rencana.ts
+// Uji PENULIS RENCANA (PR-3, 19 Sep 2026; PR-1 & PR-2 beku) — npx tsx src2/alat/uji-penulis-rencana.ts
 // TANPA jaringan, TANPA Telegram, TANPA DB produksi. Yang diuji:
 //   (1) level: retest breakout, pangkal impuls, dasar rentang/simpul volume, dedup;
 //   (2) fib CARA BADIDOYO (0 = dasar): konfluensi & label MAJOR pada 0,5/0,618;
-//   (3) skenario A/B/C, R:R, SKIP di bawah 1,5, SL dari level struktur berikutnya;
+//   (3) PR-3: tiga zona Aggressive/Standard/Conservative (retrace DARI PUNCAK), Hard/Soft SL, TP berporsi, R:R, SKIP;
 //   (4) data kurang → "tidak ada rencana" + alasan;  (5) TANPA look-ahead;
 //   (6) pelacak hasil TP1 vs SL (SL konservatif bila satu lilin kena keduanya);
 //   (7) dedup & kuota kartu;  (8) UNKNOWN gerbang tidak pernah menjadi ✅/lolos;
 //   (9) PR-2 aktif & PR-1 tetap terdaftar beku, konsisten dengan config;
 //   (10) angka fib RICH persis gambar Badidoyo;  (11) strukturHabis;  (12) mundur resolusi 15 m → 5 m → 1 m;
-//   (13) kasus sintetis COINCAT (pool muda, pangkal impuls ≈ $45K).
+//   (13) kasus sintetis COINCAT (pool muda, pangkal impuls ≈ $45K);  (14) PR-3: VWAP, ekstensi 1,618, fib saja, pelacak berporsi.
 import Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { gerbangBd, paramBd, type MasukanGerbang } from "../belajar/bd.js";
 import {
   emberPr, kartuRencana, lacakHasil, levelStruktur, pivotIdx, simpanRencana, tulisRencana, OPSI_RENCANA,
-  labelFib, lilinDenganMundur, resolusiDari, type ResolusiPr,
+  labelFib, lilinDenganMundur, resolusiDari, type ResolusiPr, impulsTerakhirMc, vwapBerjangkar, angkaPsikologis, PORSI_PR3, type Skenario,
   VERSI_ATURAN_PR, type Forensik, type KandidatRencana, type LilinMc, type OpsiRencana, type Rencana,
 } from "../belajar/penulisRencana.js";
 import { jalankanMigrasiKe } from "../db/database.js";
@@ -59,16 +59,17 @@ console.log("\n1. Level horizontal cara mereka");
   harap(lv.every((zi, i) => lv.every((zj, j) => i === j || Math.abs(zi.tengah - zj.tengah) / zi.tengah * 100 > O.dedupPct)), "tidak ada dua level berjarak ≤ 3 % (dedup bekerja)");
   const r = tulisRencana(l, KINI, { likuiditasUsd: 40_000 });
   harap(r.ada, `rencana tertulis: ${r.alasan}`);
-  harap(r.skenario.length === 3 && r.skenario.map((s) => s.kode).join("") === "ABC", "tepat tiga skenario A/B/C");
-  harap(r.catatanUkuran.includes("1–2 %"), "catatan ukuran ≤ 1–2 % likuiditas pool ikut ditulis");
+  harap(r.skenario.length === 4 && r.skenario.map((s) => s.kode).join(",") === "AGR,STD,KON,C", "tiga zona Aggressive/Standard/Conservative + catatan C");
+  harap(r.skenario.slice(0, 3).map((s) => s.nama).join("/") === "Aggressive/Standard/Conservative", "nama zona persis format mereka");
+  harap(r.catatanUkuran.includes("1–2 %") && r.catatanUkuran.includes("2–3 % portofolio"), "catatan ukuran: maks 2–3 % portofolio DAN ≤ 1–2 % likuiditas pool");
   const a = r.skenario[0]!;
   harap(a.zonaLo < a.entry && a.entry < a.zonaHi, "entry skenario A = tengah zona");
-  harap(a.sl < a.zonaLo, "SL skenario A di bawah batas bawah zona (level struktur berikutnya − buffer)");
-  harap(a.konfirmasi.startsWith("close 15 m di atas"), `konfirmasi A = close 15 m di atas batas bawah zona`);
-  const b = r.skenario[1]!;
-  harap(!b.ambil || b.zonaLo < a.zonaLo, "skenario B (pullback dalam) lebih rendah daripada A, atau di-SKIP dengan alasan");
-  const c = r.skenario[2]!;
-  harap(c.zonaLo >= r.mcKini!, "skenario C berada di ATAS harga sekarang (kejar di atas resistance)");
+  harap(a.sl < a.zonaLo && a.sl === r.hardSl!.harga, "SL tiap zona = Hard SL, di bawah batas bawah zona");
+  harap(a.konfirmasi.includes("close 15 m bertahan di atas"), `konfirmasi = close 15 m bertahan di atas batas bawah zona`);
+  const [z1, z2, z3] = r.skenario;
+  harap(z1!.zonaLo >= z2!.zonaHi && z2!.zonaLo >= z3!.zonaHi && z1!.entry > z2!.entry && z2!.entry > z3!.entry, "zona makin dalam & tidak saling menimpa (Aggressive > Standard > Conservative)");
+  const c = r.skenario[3]!;
+  harap(c.kode === "C" && !c.ambil && (c.alasanSkip ?? "").startsWith("catatan saja") && c.zonaLo >= r.mcKini!, `C tetap dinilai tetapi hanya catatan SKIP: ${c.alasanSkip}`);
 }
 
 // ═══════════════════════════ 2. Dasar rentang / simpul volume ═══════════════════════════
@@ -89,27 +90,32 @@ console.log("\n2. Dasar rentang (simpul volume, low diuji ≥ 2×)");
   harap(lv.some((z) => z.jenis === "pangkal-impuls"), "pangkal impuls tetap terpisah dari simpul volume (dedup 3 % tidak menelan keduanya)");
 }
 
-// ═══════════════════════════ 3. Fibonacci & MAJOR ═══════════════════════════
-console.log("\n3. Konfluensi fib cara Badidoyo (0 = dasar) dan label MAJOR");
+// ═══════════════════════════ 3. Retrace dari puncak, konfluensi, MAJOR ═══════════════════════════
+console.log("\n3. PR-3: retrace fib DARI PUNCAK impuls terakhir + konfluensi terhitung");
 {
-  // Impuls 99k → 202k (sumbu); fib 0,5 = 150,5k. Taruh konsolidasi/breakout tepat di sana supaya konfluensi terjadi.
+  // Impuls 99k → 202k (sumbu). Retrace 0,5 dari puncak = 150,5k: konsolidasi/breakout ditaruh tepat di sana.
   const h = [
     ...Array(12).fill(100_000) as number[],
-    120_000, 150_000, 144_000, 151_000, 145_000,        // konsolidasi di sekitar 150k …
+    120_000, 150_000, 144_000, 151_000, 145_000,
     ...Array(4).fill(147_000) as number[],
-    160_000, 180_000, 200_000,                           // … lalu ditembus ke 200k (impuls 100k → 200k)
+    160_000, 180_000, 200_000,
     ...Array(8).fill(190_000) as number[],
     175_000, 165_000, 160_000,
   ];
   const r = tulisRencana(lilinDari(h), KINI);
-  harap(r.fib.length === 5 && r.fib[0]!.rasio === 0.236, `lima level fib (0,236 … 0,786) dari impuls terakhir (${r.impuls ? `${Math.round(r.impuls.low / 1000)}k → ${Math.round(r.impuls.high / 1000)}k` : "—"})`);
-  harap(r.level.some((z) => z.fib !== null), `≥ 1 level berlabel konfluensi fib (${r.level.map((z) => z.fib ?? "-").join(" | ")})`);
-  harap(r.level.some((z) => z.major), "level yang berimpit fib 0,5 ditandai MAJOR");
-  const fMajor = r.fib.filter((f) => f.rasio === 0.5 || f.rasio === 0.618);
-  harap(r.level.filter((z) => z.major).every((z) => fMajor.some((f) => Math.abs(z.tengah - f.harga) / z.tengah * 100 <= 3)), "MAJOR hanya bila jarak ke fib 0,5 / 0,618 ≤ 3 %");
-  harap(r.level.filter((z) => z.fib !== null).every((z) => /^fib 0,\d+ \(\$[\d,]+K\)/.test(z.fib!)), `label berbentuk "fib 0,5 ($150,5K)" (${r.level.map((z) => z.fib ?? "-").join(" | ")})`);
-  harap(r.strukturHabis === false && r.resolusi === "15m", "harga di atas 0,236 → strukturHabis false; resolusi 15 m");
-  harap(kartuRencana({ symbol: "UJI", chain: "solana", ca: "CA", sumber: ["kol"], sumberPertama: "kol", gerbang: null, scan: null, liq: 30_000 }, r).includes("MAJOR"), "label MAJOR muncul di kartu");
+  harap(r.fib.length === 3 && r.fib.map((x) => x.rasio).join("/") === "0.5/0.618/0.786", `tiga level retrace (impuls ${r.impuls ? `${Math.round(r.impuls.low / 1000)}k → ${Math.round(r.impuls.high / 1000)}k` : "—"})`);
+  const imp = r.impuls!;
+  harap(r.fib.every((x) => Math.abs(x.harga - (imp.high - x.rasio * (imp.high - imp.low))) < 1e-6), "level = puncak − r × (puncak − dasar) — diukur DARI PUNCAK");
+  harap(r.fib[0]!.harga > r.fib[1]!.harga && r.fib[1]!.harga > r.fib[2]!.harga, "makin besar rasio makin DALAM (0,786 paling bawah)");
+  for (let i = 0; i < 3; i++) harap(Math.abs((r.skenario[i]!.zonaLo + r.skenario[i]!.zonaHi) / 2 - r.fib[i]!.harga) / r.fib[i]!.harga <= 0.05, `zona ${r.skenario[i]!.nama} berimpit retrace ${r.fib[i]!.rasio}`);
+  harap(r.level.some((z) => z.fib !== null && /^retrace 0,\d+ dari puncak \(\$[\d,]+K\)/.test(z.fib)), `label level menulis konvensi "retrace … dari puncak" (${r.level.map((z) => z.fib ?? "-").join(" | ")})`);
+  const agr = r.skenario[0]!;
+  harap(agr.fibSaja === false && (agr.konfluensi ?? []).length > 0, `zona Aggressive berkonfluensi terhitung: ${agr.dasar}`);
+  harap(r.skenario.slice(0, 3).filter((s) => s.fibSaja).every((s) => s.dasar.includes("fib saja (lemah)")), "zona tanpa konfluensi berlabel 'fib saja (lemah)'");
+  harap(r.strukturHabis === false && r.resolusi === "15m", "MC di atas Hard SL → strukturHabis false; resolusi 15 m");
+  const kartu = kartuRencana({ symbol: "UJI", chain: "solana", ca: "CA", sumber: ["kol"], sumberPertama: "kol", gerbang: null, scan: null, liq: 30_000 }, r);
+  harap(kartu.includes("Retrace fib DARI PUNCAK") && kartu.includes("retrace 0,618 dari puncak"), "kartu menulis konvensi fib dengan jelas");
+  harap(kartu.includes("ENTRY ZONES") && kartu.includes("Hard SL") && kartu.includes("Soft SL") && kartu.includes("jual 30 %") && kartu.includes("jual 25 %") && kartu.includes("Runner 15 %") && kartu.includes("breakeven sesudah TP2"), "kartu berformat mereka: zona, Hard/Soft SL, TP berporsi, runner");
 }
 
 // ═══════════════════════════ 4. R:R, SKIP, dan data kurang ═══════════════════════════
@@ -123,11 +129,11 @@ console.log("\n4. R:R, SKIP, data kurang");
   // Naik mulus tanpa breakout yang diretest & tanpa low diuji 2× → level bisa kosong atau hanya pangkal impuls.
   const naik = Array.from({ length: 40 }, (_, i) => 100_000 + i * 5_000);
   const r = tulisRencana(lilinDari(naik), KINI);
-  harap(r.ada || r.alasan.includes("tidak ada level struktur"), `harga naik lurus → ${r.ada ? "rencana dari pangkal impuls" : r.alasan}`);
-  if (r.ada) {
-    const c = r.skenario.find((s) => s.kode === "C")!;
-    harap(!c.ambil && (c.alasanSkip ?? "").includes("ATH"), `harga di ATH jendela → C di-SKIP: ${c.alasanSkip}`);
-  }
+  harap(r.ada, `harga naik lurus → rencana retrace tetap tertulis: ${r.alasan}`);
+  const c = r.skenario.find((s) => s.kode === "C")!;
+  harap(!c.ambil && (c.alasanSkip ?? "").startsWith("catatan saja"), `C hanya catatan SKIP: ${c.alasanSkip}`);
+  const datar = tulisRencana(lilinDari(Array(40).fill(100_000) as number[]), KINI);
+  harap(!datar.ada && datar.alasan.includes("tidak ada impuls"), `harga datar (tanpa impuls ≥ 1,3×) → tidak ada rencana: ${datar.alasan}`);
 }
 {
   // R:R buruk: resistance tepat di atas harga, level struktur jauh di bawah → TP1 dekat, SL jauh.
@@ -138,7 +144,7 @@ console.log("\n4. R:R, SKIP, data kurang");
     ...Array(14).fill(151_000) as number[],
   ];
   const r = tulisRencana(lilinDari(h), KINI, { rrMin: 5 });
-  harap(r.skenario.filter((s) => s.ambil).length < 3, "dengan rrMin 5, sebagian skenario wajib SKIP");
+  harap(r.skenario.filter((s) => s.ambil).length < 3, "dengan rrMin 5, sebagian zona wajib SKIP");
   harap(r.skenario.filter((s) => !s.ambil).every((s) => (s.alasanSkip ?? "").length > 0), "setiap SKIP menyertakan alasan");
   harap(r.skenario.filter((s) => s.ambil).every((s) => s.rr !== null && s.rr >= 5), "skenario yang diambil selalu memenuhi R:R minimum");
 }
@@ -170,7 +176,9 @@ console.log("\n6. Pelacak hasil (TP1 vs SL)");
   ];
   const l = lilinDari(h);
   const r = tulisRencana(l, KINI);
-  const a = r.skenario.find((s) => s.kode === "A")!;
+  // pelacak LAMA (skenario tanpa porsi = baris PR-1/PR-2) tidak berubah
+  const z = r.skenario.find((s) => s.kode === "KON")!;
+  const a: Skenario = { kode: "A", nama: "retest dangkal", ambil: true, alasanSkip: null, zonaLo: z.zonaLo, zonaHi: z.zonaHi, entry: z.entry, sl: z.sl, tp: z.tp, rr: z.rr, konfirmasi: "-", dasar: "-", major: false };
   const t1 = KINI;                                   // pelacak hanya membaca lilin dengan ts > as-of
   const tp1 = a.tp[0] ?? a.entry * 1.5;
   const naik: LilinMc[] = [
@@ -189,6 +197,7 @@ console.log("\n6. Pelacak hasil (TP1 vs SL)");
   harap(lacakHasil([a], [], KINI)[0]!.hasil === "TIDAK_SENTUH", "tanpa lilin sesudahnya → TIDAK_SENTUH, bukan menebak");
   harap(lacakHasil([a], naik.map((c, i) => ({ ...c, ts: KINI - (i + 1) * M15 })), KINI)[0]!.hasil === "TIDAK_SENTUH", "lilin SEBELUM as-of diabaikan pelacak");
   const skip = r.skenario.find((s) => !s.ambil);
+  harap(!!skip, "ada skenario SKIP untuk diuji (C selalu catatan)");
   if (skip) harap(lacakHasil([skip], naik, KINI)[0]!.catatan.startsWith("SKIP"), "skenario SKIP tidak pernah dihitung sebagai hasil");
 }
 
@@ -209,7 +218,7 @@ console.log("\n7. Dedup rencana & kuota kartu");
   const baris = db.prepare("SELECT ada_rencana, n_sumber, sumber_alpha, versi_aturan, skenario_json FROM rencana_bot WHERE id = ?").get(id1) as { ada_rencana: number; n_sumber: number; sumber_alpha: string; versi_aturan: string; skenario_json: string };
   harap(baris.n_sumber === 2 && baris.sumber_alpha === "kol+trending", "sumber alpha per token tercatat apa adanya");
   harap(baris.versi_aturan === VERSI_ATURAN_PR, `versi aturan tercatat (${baris.versi_aturan})`);
-  harap(JSON.parse(baris.skenario_json).length === 3, "skenario tersimpan lengkap sebagai JSON");
+  harap(JSON.parse(baris.skenario_json).length === 4, "skenario tersimpan lengkap sebagai JSON (3 zona + catatan C)");
   harap((db.prepare("SELECT COUNT(*) n FROM rencana_bot WHERE hasil_json IS NOT NULL").get() as { n: number }).n === 0, "rencana baru belum punya hasil (pelacak belum jalan) — tidak ada hasil yang dikarang");
   db.close();
 }
@@ -244,18 +253,22 @@ console.log("\n8. UNKNOWN gerbang cepat tidak pernah dibaca sebagai lolos");
 }
 
 // ═══════════════════════════ 9. Pendaftaran aturan beku ═══════════════════════════
-console.log("\n9. PR-2 aktif, PR-1 tetap terdaftar & beku");
+console.log("\n9. PR-3 aktif, PR-1 & PR-2 tetap terdaftar & beku");
 {
   const a = aturanAktif("PR_PLAN");
   harap(a !== null && a.versi === VERSI_ATURAN_PR, `PR_PLAN aktif dengan versi ${a?.versi ?? "—"}`);
   harap(a !== null && a.dibekukanPada <= Date.now(), "waktu pembekuan adalah waktu NYATA (tidak di masa depan)");
-  harap(a !== null && !a.rancangan, "PR-2 bukan rancangan — kodenya memang memakainya");
+  harap(a !== null && a.versi === "PR-3" && !a.rancangan, "PR-3 bukan rancangan — kodenya memang memakainya");
   const semuaPr = ATURAN_BEKU.filter((x) => x.nama === "PR_PLAN");
-  harap(semuaPr.length === 2 && semuaPr.filter((x) => x.aktif).length === 1, "dua baris PR_PLAN, tepat satu aktif (versi baru = baris baru, bukan edit di tempat)");
+  harap(semuaPr.length === 3 && semuaPr.filter((x) => x.aktif).length === 1, "tiga baris PR_PLAN, tepat satu aktif (versi baru = baris baru, bukan edit di tempat)");
+  const pr2 = semuaPr.find((x) => x.versi === "PR-2");
+  harap(!!pr2 && !pr2.aktif && pr2.nilai.fibArah === "dasar=0,puncak=1" && pr2.dibekukanPada === Date.UTC(2026, 8, 19, 13, 17), "PR-2 tetap terdaftar, beku, nilainya tidak diubah");
   const pr1 = semuaPr.find((x) => x.versi === "PR-1");
   harap(!!pr1 && !pr1.aktif && pr1.nilai.minBar === 32 && pr1.dibekukanPada === Date.UTC(2026, 8, 18, 20, 58), "PR-1 tetap terdaftar, beku, nilainya tidak diubah");
   harap(a !== null && ["RICH", "COINCAT", "CDOG", "juicelee"].every((k) => a.kasusDesainDilihat.includes(k)), "kasus yang dilihat (RICH, COINCAT, CDOG, juicelee) diakui");
-  harap(a !== null && a.rationale.includes("TITIK AWAL"), "rationale mengakui MAJOR 0,5/0,618 = titik awal, bukan temuan");
+  harap(a !== null && a.rationale.includes("TITIK AWAL"), "rationale mengakui MAJOR = titik awal, bukan temuan");
+  harap(a !== null && a.rationale.includes("ikuti cara bot dia") && a.rationale.includes("DARI PUNCAK"), "rationale mencatat perintah pemilik & konvensi fib dari puncak");
+  harap(a !== null && a.nilai.porsiTp === PORSI_PR3.tp.map((x) => x * 100).join("/") && a.nilai.porsiRunner === PORSI_PR3.runner * 100 && a.nilai.runnerBeSetelahTp === PORSI_PR3.runnerBeSetelahTp, "porsi 30/30/25 + runner 15 % (BE sesudah TP2) dibekukan sama dengan kode");
   const c = getConfig().penulisRencana;
   const cocok: Array<[string, number, number]> = [
     ["jamSumber", c.jamSumber, a!.nilai.jamSumber as number],
@@ -271,7 +284,7 @@ console.log("\n9. PR-2 aktif, PR-1 tetap terdaftar & beku");
     ["maksKartuPerJam", c.maksKartuPerJam, a!.nilai.maksKartuPerJam as number],
     ["dedupJam", c.dedupJam, a!.nilai.dedupJam as number],
   ];
-  for (const [nama, kini, beku] of cocok) harap(kini === beku, `config.penulisRencana.${nama} = ${kini} sama dengan ambang beku PR-1 (${beku})`);
+  for (const [nama, kini, beku] of cocok) harap(kini === beku, `config.penulisRencana.${nama} = ${kini} sama dengan ambang beku (${beku})`);
   const pure: Array<[string, number, number]> = [
     ["pivotN", OPSI_RENCANA.pivotN, a!.nilai.pivotN as number],
     ["binVolume", OPSI_RENCANA.binVolume, a!.nilai.binVolume as number],
@@ -283,9 +296,14 @@ console.log("\n9. PR-2 aktif, PR-1 tetap terdaftar & beku");
     ["breakoutMinPct", OPSI_RENCANA.breakoutMinPct, a!.nilai.breakoutMinPct as number],
     ["slBufferPct", OPSI_RENCANA.slBufferPct, a!.nilai.slBufferPct as number],
     ["dedupPct", OPSI_RENCANA.dedupPct, a!.nilai.dedupPct as number],
+    ["zigzagPct", OPSI_RENCANA.zigzagPct, a!.nilai.zigzagPct as number],
+    ["impulsMinBar", OPSI_RENCANA.impulsMinBar, a!.nilai.impulsMinBar as number],
+    ["klasterVolKali", OPSI_RENCANA.klasterVolKali, a!.nilai.klasterVolKali as number],
+    ["tpJarakMinPct", OPSI_RENCANA.tpJarakMinPct, a!.nilai.tpJarakMinPct as number],
+    ["softSlVolKali", OPSI_RENCANA.softSlVolKali, a!.nilai.softSlVolKali as number],
   ];
-  for (const [nama, kini, beku] of pure) harap(kini === beku, `OPSI_RENCANA.${nama} = ${kini} sama dengan ambang beku PR-1 (${beku})`);
-  harap(hashAturan(a!.nilai).length === 8, "hash ambang PR-1 terbentuk (drift akan terlihat)");
+  for (const [nama, kini, beku] of pure) harap(kini === beku, `OPSI_RENCANA.${nama} = ${kini} sama dengan ambang beku (${beku})`);
+  harap(hashAturan(a!.nilai).length === 8, "hash ambang terbentuk (drift akan terlihat)");
 }
 
 // ═══════════════════════════ 10. Fib RICH — angka persis gambar Badidoyo ═══════════════════════════
@@ -305,20 +323,28 @@ console.log("\n10. Fib cara Badidoyo: RICH 11 Sep (dasar $1,46K, puncak $134K)")
 }
 
 // ═══════════════════════════ 11. strukturHabis ═══════════════════════════
-console.log("\n11. strukturHabis: harga di bawah fib 0,236 → beli-di-support tidak diterbitkan");
+console.log("\n11. strukturHabis (PR-3): MC ≤ Hard SL → semua zona SKIP beralasan");
 {
-  // Dasar 10k → puncak 200k (0,236 ≈ 54,8k) → jatuh ke 30k. Ada konsolidasi 20k di bawah harga (level struktur tersedia).
+  // Dasar 10k → puncak 200k → jatuh ke 9,5k (di bawah dasar impuls = lower low).
   const h = [
     ...Array(14).fill(10_000) as number[], 20_000, 21_000, 19_500, 20_500, 20_000, 20_000,
-    60_000, 120_000, 200_000, 180_000, 150_000, 120_000, 90_000, 70_000, 50_000, 40_000, 35_000, 32_000, 30_000, 30_000,
+    60_000, 120_000, 200_000, 180_000, 150_000, 120_000, 90_000, 70_000, 50_000, 40_000, 30_000, 20_000, 12_000, 9_500,
   ];
   const r = tulisRencana(lilinDari(h), KINI);
-  harap(r.strukturHabis === true, `strukturHabis = true (MC ${r.mcKini} < 0,236 ${Math.round(r.fib[0]?.harga ?? 0)})`);
-  const ab = r.skenario.filter((s) => s.kode !== "C");
-  harap(r.ada && ab.length === 2 && ab.every((s) => !s.ambil && (s.alasanSkip ?? "").includes("struktur impuls habis")), `A & B SKIP beralasan: ${ab[0]?.alasanSkip ?? "—"}`);
+  harap(r.strukturHabis === true, `strukturHabis = true (MC ${r.mcKini} ≤ Hard SL ${Math.round(r.hardSl?.harga ?? 0)})`);
+  const zona = r.skenario.filter((s) => s.kode !== "C");
+  harap(r.ada && zona.length === 3 && zona.every((s) => !s.ambil && (s.alasanSkip ?? "").includes("struktur rusak")), `tiga zona SKIP beralasan: ${zona[0]?.alasanSkip ?? "—"}`);
   const kartu = kartuRencana({ symbol: "HABIS", chain: "solana", ca: "CA", sumber: ["kol"], sumberPertama: "kol", gerbang: null, scan: null, liq: 30_000 }, r);
-  harap(kartu.includes("di bawah fib 0,236") && kartu.includes("struktur impuls habis (cara baca Badidoyo: SKIP)"), "kartu menulis kalimat struktur habis");
-  harap(kartu.includes("Fib (0 = dasar, 1 = puncak): fib 0,236 ("), "kartu mencetak kelima level fib dengan angka");
+  harap(kartu.includes("struktur rusak, semua zona SKIP"), "kartu menulis kalimat struktur rusak");
+  // harga di BAWAH satu zona tetapi di atas Hard SL → hanya zona itu yang SKIP
+  const h2 = [...h.slice(0, 23), 180_000, 150_000, 120_000, 100_000, 90_000, 80_000, 75_000, 72_000, 70_000, 70_000, 70_000];
+  const r2 = tulisRencana(lilinDari(h2), KINI);
+  const bawah = r2.skenario.filter((s) => s.kode !== "C" && r2.mcKini! < s.zonaLo);
+  harap(bawah.length > 0 && bawah.every((s) => !s.ambil && (s.alasanSkip ?? "").includes("di BAWAH zona")), `zona yang sudah dilewati harga → SKIP "gagal menahan" (${bawah.map((s) => s.kode).join(",")})`);
+  // baris PR-2 lama tetap tercetak dengan label fib cara lama
+  const lama: Rencana = { ...r, versiAturan: "PR-2", hardSl: undefined, tpRencana: undefined, fib: levelFibDariDasar(10_000, 200_000), strukturHabis: true, skenario: [{ kode: "A", nama: "retest dangkal", ambil: false, alasanSkip: "di bawah fib 0,236", zonaLo: 1, zonaHi: 2, entry: 1.5, sl: 1, tp: [], rr: null, konfirmasi: "-", dasar: "-", major: false }] };
+  const kLama = kartuRencana({ symbol: "LAMA", chain: "solana", ca: "CA", sumber: ["kol"], sumberPertama: "kol", gerbang: null, scan: null, liq: 1 }, lama);
+  harap(kLama.includes("Fib (0 = dasar, 1 = puncak): fib 0,236 (") && kLama.includes("SKENARIO:") && kLama.includes("A. retest dangkal"), "baris PR-2 lama tetap terbaca & tercetak dengan konvensi lamanya");
 }
 
 // ═══════════════════════════ 12. Mundur resolusi ═══════════════════════════
@@ -360,16 +386,80 @@ console.log("\n13. COINCAT sintetis: pool 80+ menit, lilin 5 m, datar $40–50K 
   harap(r.ada && r.resolusi === "5m", `rencana tertulis dari lilin 5 m: ${r.alasan}`);
   const pi = r.level.find((z) => z.jenis === "pangkal-impuls");
   harap(!!pi && pi.tengah >= 43_000 && pi.tengah <= 47_000, `pangkal impuls ≈ $45K (${pi ? Math.round(pi.tengah) : "—"}) — ${pi?.catatan ?? ""}`);
-  const b = r.skenario.find((s) => s.kode === "B")!;
-  harap(!!pi && b.zonaLo === pi.lo && b.zonaHi === pi.hi, `skenario B (pullback dalam) berada di pangkal impuls: zona ${Math.round(b.zonaLo)}–${Math.round(b.zonaHi)}${b.ambil ? "" : ` (SKIP: ${b.alasanSkip})`}`);
-  harap(r.strukturHabis === false, "harga $130K di atas fib 0,236 → struktur belum habis");
+  const kon = r.skenario.find((s) => s.kode === "KON")!;
+  harap(kon.zonaHi < r.mcKini! && kon.sl < kon.zonaLo, `zona Conservative ${Math.round(kon.zonaLo)}–${Math.round(kon.zonaHi)} di bawah harga, Hard SL ${Math.round(kon.sl)} di bawah zona — ${r.hardSl?.dasar}`);
+  harap(r.strukturHabis === false, "harga $130K di atas Hard SL → struktur belum rusak");
   const kartu = kartuRencana({ symbol: "COINCAT", chain: "solana", ca: "CA", sumber: ["badi"], sumberPertama: "badi", gerbang: null, scan: null, liq: 25_000 }, r);
   harap(kartu.includes("lilin 5 m — pool muda, level lebih rapuh"), "kartu mencatat resolusi & peringatan pool muda");
   harap(kartu.includes("close 5 m"), "konfirmasi/SL kartu memakai resolusi 5 m");
+  harap(kartu.includes("$COINCAT") && kartu.includes("Aggressive") && kartu.includes("Standard") && kartu.includes("Conservative"), "kartu COINCAT memuat tiga zona format mereka");
   // tanpa look-ahead pada data pool muda
   const potong = l[19]!.ts;
   const r1 = tulisRencana(l.slice(0, 20), potong, { minBar5m: 12 }), r2 = tulisRencana(l, potong, { minBar5m: 12 });
   harap(JSON.stringify(r1.level) === JSON.stringify(r2.level) && JSON.stringify(r1.fib) === JSON.stringify(r2.fib), "lilin sesudah as-of tidak mengubah level/fib (tanpa look-ahead)");
+}
+
+// ═══════════════════════════ 14. PR-3: VWAP, ekstensi, pelacak berporsi ═══════════════════════════
+console.log("\n14. PR-3: impuls terakhir, VWAP berjangkar, ekstensi 1,618, R:R per zona, pelacak berporsi");
+{
+  // Kaki lama 20k → 60k, pullback ke 40k (swing low sah: high sebelumnya ≥ 40k × 1,25), lalu impuls TERAKHIR 40k → 100k, retrace ke 80k.
+  const h = [
+    ...Array(20).fill(20_000) as number[], 30_000, 45_000, 60_000, 58_000, 52_000, 46_000, 41_000, 40_000, 40_500, 41_000,
+    50_000, 65_000, 80_000, 100_000, 96_000, 92_000, 88_000, 84_000, 82_000, 80_000,
+  ];
+  const vol = h.map((_, i) => (i >= 27 ? 2_000 : 500));
+  const l = lilinDari(h).map((c, i) => ({ ...c, vol: vol[i]! }));
+  const imp = impulsTerakhirMc(l, OPSI_RENCANA)!;
+  harap(Math.abs(imp.low - 40_000 * 0.99) < 1 && Math.abs(imp.high - 100_000 * 1.01) < 1, `impuls TERAKHIR = ${Math.round(imp.low)} → ${Math.round(imp.high)} (bukan dasar jendela 20k)`);
+  const v = vwapBerjangkar(l, imp.iLow)!;
+  let pv = 0, vv = 0;
+  for (let i = imp.iLow; i < l.length; i++) { pv += (l[i]!.high + l[i]!.low + l[i]!.close) / 3 * l[i]!.vol; vv += l[i]!.vol; }
+  harap(v.nilai !== null && Math.abs(v.nilai - pv / vv) < 1e-6 && v.nLilin === l.length - imp.iLow, `VWAP berjangkar = Σ(tipikal × vol)/Σvol sejak awal impuls (${Math.round(v.nilai ?? 0)})`);
+  const r = tulisRencana(l, KINI, { likuiditasUsd: 50_000 });
+  harap(r.ada && r.vwap?.nilai !== null && Math.abs(r.vwap!.nilai! - pv / vv) < 1e-6, "rencana memuat VWAP yang sama");
+  const tanpaVol = tulisRencana(l.map((c) => ({ ...c, vol: 0 })), KINI);
+  const kTanpa = kartuRencana({ symbol: "NV", chain: "solana", ca: "CA", sumber: ["kol"], sumberPertama: "kol", gerbang: null, scan: null, liq: null }, tanpaVol);
+  harap(tanpaVol.ada && tanpaVol.vwap?.nilai === null && kTanpa.includes("VWAP tidak terukur"), "volume lilin tidak tersedia → VWAP null + kartu 'VWAP tidak terukur' (bukan ditebak)");
+  harap(tanpaVol.skenario.every((s) => !(s.konfluensi ?? []).some((k) => k.includes("VWAP") || k.includes("klaster"))), "tanpa volume: tidak ada konfluensi VWAP/klaster yang dikarang");
+  const rentang = imp.high - imp.low;
+  const tp = r.tpRencana!;
+  harap(tp.length === 3 && Math.abs(tp[0]!.harga - imp.high) / imp.high < 0.001 && tp[0]!.dasar.includes("ATH"), `TP1 = retest zona ATH (${Math.round(tp[0]!.harga)})`);
+  harap(Math.abs(tp[1]!.harga - (imp.low + 1.618 * rentang)) < 1e-6 && tp[1]!.dasar.includes("1,618"), `TP2 = ekstensi fib 1,618 dari impuls (${Math.round(tp[1]!.harga)})`);
+  harap(tp[2]!.harga >= tp[1]!.harga * 1.1 && tp[2]!.harga === angkaPsikologis(imp.low + 2.618 * rentang), `TP3 = ekstensi 2,618 → angka psikologis (${Math.round(tp[2]!.harga)})`);
+  harap(angkaPsikologis(402_000) === 400_000 && angkaPsikologis(1_450_000) === 1_500_000, "angka psikologis: $402K → $400K, $1,45 jt → $1,5 jt");
+  harap(tp.map((t) => t.porsi).join("/") === "0.3/0.3/0.25" && Math.abs(tp.reduce((a, t) => a + t.porsi, 0) + PORSI_PR3.runner - 1) < 1e-9, "porsi 30/30/25 dari kuantitas AWAL + runner 15 % = 100 %");
+  for (const s of r.skenario.filter((x) => x.kode !== "C")) {
+    const risiko = s.entry - s.sl;
+    harap((s.rrTp ?? []).length === 3 && s.rrTp!.every((x, i) => Math.abs(x - (s.tp[i]! - s.entry) / risiko) < 1e-9) && s.rr === s.rrTp![0], `R:R per TP dihitung untuk zona ${s.nama} (${s.rrTp!.map((x) => x.toFixed(1)).join("/")})`);
+  }
+  harap(r.skenario[2]!.rr! > r.skenario[0]!.rr!, "zona lebih dalam → R:R lebih besar (Hard SL sama)");
+  harap(r.hardSl !== undefined && r.hardSl !== null && r.hardSl.harga < r.skenario[2]!.zonaLo && r.hardSl.dasar.includes("lower low"), `Hard SL di bawah zona Conservative: ${r.hardSl?.dasar}`);
+  harap(r.softSl !== undefined && r.softSl !== null && (r.softSl.harga === null ? r.softSl.syarat.includes("tidak terdefinisi") : r.softSl.harga > r.hardSl!.harga && r.softSl.syarat.includes("volume")), `Soft SL = label bersyarat volume, di atas Hard SL: ${r.softSl?.syarat}`);
+  harap(r.invalidasi === r.hardSl!.harga, "invalidasi rencana = Hard SL");
+
+  // tanpa look-ahead
+  const masaDepan: LilinMc[] = Array.from({ length: 10 }, (_, i) => ({ ts: l[l.length - 1]!.ts + (i + 1) * M15, open: 500_000, high: 900_000, low: 5_000, close: 800_000, vol: 99_999 }));
+  harap(JSON.stringify(tulisRencana([...l, ...masaDepan], l[l.length - 1]!.ts)) === JSON.stringify(tulisRencana(l, l[l.length - 1]!.ts)), "PR-3 tanpa look-ahead: lilin sesudah as-of tidak mengubah apa pun");
+
+  // pelacak berporsi
+  const s0 = r.skenario.find((x) => x.kode === "STD" && x.ambil) ?? r.skenario.find((x) => x.ambil)!;
+  harap(!!s0, `ada zona layak untuk dilacak (${s0?.nama})`);
+  const lil = (i: number, high: number, low: number, close: number): LilinMc => ({ ts: KINI + i * M15, open: close, high, low, close, vol: 1 });
+  const sentuh = lil(1, s0.entry * 1.01, s0.zonaHi * 0.99, s0.entry);
+  const rr = s0.rrTp!;
+  const h1 = lacakHasil([s0], [sentuh, lil(2, s0.tp[0]! * 1.001, s0.entry, s0.entry), lil(3, s0.entry, s0.sl * 0.9, s0.sl * 0.95)], KINI)[0]!;
+  harap(h1.hasil === "TP1" && h1.akhir === "SL" && h1.tuntas === true && Math.abs(h1.rBerbobot! - (0.3 * rr[0]! - 0.7)) < 0.002, `TP1 lalu Hard SL → 0,3×R1 − 0,7 R = ${h1.rBerbobot} (${h1.catatan})`);
+  const h2 = lacakHasil([s0], [sentuh, lil(2, s0.tp[1]! * 1.001, s0.entry, s0.tp[0]!), lil(3, s0.tp[0]!, s0.entry * 0.97, s0.entry * 0.98)], KINI)[0]!;
+  harap(h2.hasil === "TP2" && h2.akhir === "BE" && Math.abs(h2.rBerbobot! - (0.3 * rr[0]! + 0.3 * rr[1]!)) < 0.002, `TP1+TP2 lalu stop BREAKEVEN (sisa 40 % = 0 R) → ${h2.rBerbobot} R`);
+  const h3 = lacakHasil([s0], [sentuh, lil(2, s0.tp[2]! * 1.001, s0.entry, s0.tp[2]!)], KINI)[0]!;
+  harap(h3.hasil === "TP3" && h3.akhir === "TP3" && h3.tpKena === 3 && Math.abs(h3.rBerbobot! - (0.3 * rr[0]! + 0.3 * rr[1]! + 0.25 * rr[2]!)) < 0.002, `semua TP → Σ porsi×R = ${h3.rBerbobot} R, runner 15 % dinilai 0 R`);
+  const h4 = lacakHasil([s0], [sentuh, lil(2, s0.entry, s0.sl * 0.9, s0.sl * 0.95)], KINI)[0]!;
+  harap(h4.hasil === "SL" && h4.rBerbobot === -1, "Hard SL tanpa TP → −1 R");
+  const h5 = lacakHasil([s0], [sentuh, lil(2, s0.tp[0]! * 1.2, s0.sl * 0.8, s0.sl * 0.9)], KINI)[0]!;
+  harap(h5.hasil === "SL" && h5.rBerbobot === -1, "satu lilin kena TP & Hard SL → SL (konservatif)");
+  const h6 = lacakHasil([s0], [sentuh, lil(2, s0.tp[0]! * 1.001, s0.entry, s0.entry)], KINI)[0]!;
+  harap(h6.hasil === "TP1" && h6.tuntas === false && h6.akhir === null, "TP1 kena, sisa masih berjalan → belum tuntas");
+  harap(lacakHasil([s0], [lil(1, s0.zonaHi * 1.5, s0.zonaHi * 1.2, s0.zonaHi * 1.3)], KINI)[0]!.sentuh === false, "zona tidak tersentuh → TIDAK_SENTUH");
 }
 
 console.log(`\n${gagal === 0 ? "SEMUA UJI LULUS" : `${gagal} UJI GAGAL`}`);
