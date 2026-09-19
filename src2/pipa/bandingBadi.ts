@@ -28,7 +28,7 @@ import type { SecurityReport } from "../collectors/types.js";
 import { vonisT0, vonisT1 } from "./corong.js";
 import { valuasiBerjenjang, type OtoritasMint, type Valuasi } from "./cekStandar.js";
 import { gerbangPipa, adalahLuarLingkup, type HasilGerbangPipa } from "./gerbangCepat.js";
-import { putusanDeepT1, type DeepTercatat, type HasilDeep } from "./deepAnalysis.js";
+import { labelRekomendasi, putusanDeepT1, type DeepTercatat, type HasilDeep } from "./deepAnalysis.js";
 
 export const VERSI_BANDING = "PIPA-BANDING-1";
 const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { return jatuh; } };
@@ -339,7 +339,7 @@ export function bandingkan(m: SisiMereka, k: SisiKita): HasilBanding {
   const teksMereka = m.alasan.map((x) => x.teks).join(" ").toLowerCase();
   const hanyaKita = k.penolak.filter((p) => !(/churn|vol24\/mc/i.test(p) && /churn|volume/.test(teksMereka)) && !(/rug/i.test(p) && /rugcheck/.test(teksMereka)) && !(/bundle/i.test(p) && /bundl/.test(teksMereka)) && !(/likuiditas|liq/i.test(p) && /likuiditas|liq/.test(teksMereka)) && !(/top10|top-10/i.test(p) && /top[-\s]?10/.test(teksMereka)));
   if (hanyaKita.length && m.vonis !== "HINDARI") semua.push({ jenis: "CEK_KITA_TAK_MEREKA_PUNYA", detail: hanyaKita.map((x) => x.slice(0, 120)).join(" · ") });
-  if (k.deep.dijalankan && m.peran !== "BADIDOG" && !semua.some((x) => x.jenis === "CEK_KITA_TAK_MEREKA_PUNYA")) semua.push({ jenis: "CEK_KITA_TAK_MEREKA_PUNYA", detail: `deep on-chain kita (${k.deep.rekomendasi}, risiko insider ${k.deep.risikoInsider}/100) — pesan mereka tanpa forensik holder` });
+  if (k.deep.dijalankan && m.peran !== "BADIDOG" && !semua.some((x) => x.jenis === "CEK_KITA_TAK_MEREKA_PUNYA")) semua.push({ jenis: "CEK_KITA_TAK_MEREKA_PUNYA", detail: `deep on-chain kita (${labelRekomendasi(k.deep.rekomendasi)}, risiko insider ${k.deep.risikoInsider}/100) — pesan mereka tanpa forensik holder` });
 
   const vb = vonisBerbeda(m.vonis, k.vonis);
   let utama: Beda;

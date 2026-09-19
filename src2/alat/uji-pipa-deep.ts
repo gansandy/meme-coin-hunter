@@ -274,8 +274,8 @@ console.log("\n5. Cache 30 menit, kuota per jam, sambungan T1");
   kartuTeks.length = 0;
   const idA = masuk("TokBersih"); await corongTick(kini, undefined, db3, alat(hasilTetap(dasar(dua0((i) => (i < 3 ? { saldoSol: 1 } : {}))))));
   const A = lihat(idA); const nA = JSON.parse(A.nilai_json!) as { deep: { hasil: { komponen: unknown[]; risikoInsider: number } } };
-  harap(A.status === "T4_ANTRE" && A.vonis === "LOLOS" && A.versi_aturan === "PIPA-2" && /deep: ⚠️ BUY_NOW/.test(A.alasan) && nA.deep.hasil.komponen.length === 9, `T3D deep bersih + WARN → T4_ANTRE, WARN tidak menolak; 9 komponen mentah di pipa_nilai 'T3D' (${A.alasan.slice(-60)})`);
-  harap(kartuTeks.length === 1 && /🔬 DEEP ANALYSIS ✅ LOLOS/.test(kartuTeks[0]!) && /🔬 DEEP ANALYSIS — ambang MEMEBADI/.test(kartuTeks[0]!) && /Risiko insider .*TINGGI = BURUK/.test(kartuTeks[0]!) && /📋 BUY_NOW/.test(kartuTeks[0]!), "kartu 🔬 DEEP ANALYSIS lengkap (komponen + risikoInsider + rekomendasi) dikirim di T3D");
+  harap(A.status === "T4_ANTRE" && A.vonis === "LOLOS" && A.versi_aturan === "PIPA-2" && /deep: ⚠️ RISIKO RENDAH — bukan sinyal entry/.test(A.alasan) && !/BUY_NOW/.test(A.alasan) && nA.deep.hasil.komponen.length === 9, `T3D deep bersih + WARN → T4_ANTRE, WARN tidak menolak; 9 komponen mentah di pipa_nilai 'T3D' (${A.alasan.slice(-60)})`);
+  harap(kartuTeks.length === 1 && /🔬 DEEP ANALYSIS ✅ LOLOS/.test(kartuTeks[0]!) && /🔬 DEEP ANALYSIS — ambang MEMEBADI/.test(kartuTeks[0]!) && /Risiko insider .*TINGGI = BURUK/.test(kartuTeks[0]!) && /📋 RISIKO RENDAH — bukan sinyal entry/.test(kartuTeks[0]!) && !/BUY_NOW/.test(kartuTeks[0]!), "kartu 🔬 DEEP ANALYSIS lengkap (komponen + risikoInsider + rekomendasi) dikirim di T3D");
 
   const idB = masuk("TokPabrik"); await corongTick(kini + 1, undefined, db3, alat(hasilTetap(dasar(dua0(), { dev: { ...devBersih, nTokenDibuat: 10_304 } }))));
   harap(lihat(idB).status === "TOLAK" && lihat(idB).tahap_berhenti === "T3D" && /deep GAGAL/.test(lihat(idB).alasan), "deep GAGAL (dev pabrik) → TOLAK @T3D, tidak pernah sampai T4");
@@ -354,7 +354,7 @@ console.log("\n5. Cache 30 menit, kuota per jam, sambungan T1");
 console.log("\n6. Versi aturan");
 {
   const a = aturanAktif("PIPA-DEEP"); const c = getConfig().pipa.deep;
-  harap(!!a && a.versi === VERSI_DEEP && a.dibekukanPada <= Date.now(), "PIPA-DEEP-1 terdaftar & frozen_at tidak di masa depan");
+  harap(!!a && a.versi === VERSI_DEEP && a.dibekukanPada <= Date.now(), "PIPA-DEEP-2 terdaftar & frozen_at tidak di masa depan");
   const n = a!.nilai as Record<string, number>;
   harap(Object.entries(AMBANG_DEEP).every(([kk, v]) => n[kk] === v), "setiap ambang AMBANG_DEEP = nilai beku");
   const u = aturanAktif("PIPA-URUTAN"); const nu = (u?.nilai ?? {}) as Record<string, number | string | boolean>;

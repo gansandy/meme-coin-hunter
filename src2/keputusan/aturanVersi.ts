@@ -732,7 +732,7 @@ export const ATURAN_BEKU: AturanBeku[] = [
       pajakTolakPct: 10, newPairJam: 6, dayPhaseHari: 3, maksKartuPerJam: 6, modalUsd: 0,
     },
   },  {
-    nama: "PIPA-DEEP", versi: "PIPA-DEEP-1", dibekukanPada: BEKU(2026, 9, 19, 9, 5), aktif: true,   // waktu nyata penulisan (UTC)
+    nama: "PIPA-DEEP", versi: "PIPA-DEEP-1", dibekukanPada: BEKU(2026, 9, 19, 9, 5), aktif: false,   // diganti PIPA-DEEP-2 (19 Sep malam); baris lama tetap terbaca   // waktu nyata penulisan (UTC)
     rationale:
       "DEEP ANALYSIS topik T1 — perintah pemilik 19 Sep 2026: forensik dalam dihitung SENDIRI meniru cek bot MEMEBADI " +
       "(deep_ca.py, fee-wash gate, wallet-forensics), 'samakan untuk under 500k': ambang mereka dipakai PERSIS hanya bila " +
@@ -759,6 +759,30 @@ export const ATURAN_BEKU: AturanBeku[] = [
       saldoSolMin: 2, exitJualPct: 50, exitLolosMaks: 1, feePembagiMc: 10000, feeLolosPct: 70, feeWarnPct: 40, transferInSampel: 15,
       transferInBendera: 10, sumberBerulangPctSupply: 15, devPabrik: 100, devWarnMin: 20, likuiditasSoftUsd: 20000,
       newPairMcUsd: 40000, skorAvoid: 70, skorMonitor: 30, cakupanMinPct: 50, maksTokenPerJam: 6, maksPanggilanPerToken: 25, cacheMenit: 30, modalUsd: 0,
+    },
+  },
+  {
+    nama: "PIPA-DEEP", versi: "PIPA-DEEP-2", dibekukanPada: BEKU(2026, 9, 19, 16, 30), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 23:30 WIB
+    rationale:
+      "PIPA-DEEP-1 + BATAS CAKUPAN PARSIAL (kritik PM Astra 'perbandingan-badi' butir 4-5, terverifikasi di deepAnalysis.ts DEEP-1 baris " +
+      "151/155: 1 dari 10 wallet terukur & tidak fresh = LOLOS; funder kosong = 'berbeda-beda'). AMBANG ANGKA MEMEBADI TIDAK BERUBAH. " +
+      "(2) top-10 lahir: GAGAL bila fresh TERBUKTI >= 6; LOLOS hanya bila fresh terbukti + wallet tak terukur < 6; selain itu UNKNOWN " +
+      "(nilai batas bawah tetap disimpan & tetap menyumbang poin risiko). Umur batas-atas yang jatuh di jendela fresh = tak terukur. " +
+      "(3) pendanaan bundler: WARN bila TERBUKTI >= 2 fresh satu funder; LOLOS hanya bila semua funder fresh terbaca & berbeda dan tidak " +
+      "ada umur tak terukur, atau calon pasangan < 2; selain itu UNKNOWN — funder hilang BUKAN funder berbeda. Komponen parsial tidak " +
+      "dihitung dalam cakupan. REKOMENDASI: enum BUY_NOW tetap, teks kartu = 'RISIKO RENDAH — bukan sinyal entry', dan hanya keluar bila " +
+      "fresh48, top10Lahir, bundlerDana, transferIn, escrow terukur PENUH (transferIn/escrow: terukur = diminta); kurang satu = MONITOR " +
+      "'tidak terdeteksi pada data tersedia' (bukan 'tidak ada'). Cache pipa_deep versi lama dinilai ulang dari masukan tersimpan. " +
+      "Aturan T3D tidak berubah (GAGAL/AVOID = TOLAK). Hasil DEEP-1 dan DEEP-2 tidak boleh disambung sebagai satu kohort.",
+    universe:
+      "solana; token pipa yang lolos gerbang cepat T1; <= 6 token/jam, <= 25 panggilan jaringan & <= 45 dtk per token, cache 30 menit",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "PVP", "PAD", "Moth", "LCAT", "HABIBINU (BUY_NOW terbaca sinyal beli, 19 Sep)"],
+    nilai: {
+      mcMaksUsd: 500000, freshJam: 48, freshSampel: 20, freshMinTerukur: 10, freshGagalPct: 50, top10LahirJam: 6, top10LahirGagal: 6,
+      saldoSolMin: 2, exitJualPct: 50, exitLolosMaks: 1, feePembagiMc: 10000, feeLolosPct: 70, feeWarnPct: 40, transferInSampel: 15,
+      transferInBendera: 10, sumberBerulangPctSupply: 15, devPabrik: 100, devWarnMin: 20, likuiditasSoftUsd: 20000,
+      newPairMcUsd: 40000, skorAvoid: 70, skorMonitor: 30, cakupanMinPct: 50, maksTokenPerJam: 6, maksPanggilanPerToken: 25, cacheMenit: 30,
+      top10LahirBatasAtas: true, funderHilangUnknown: true, buyNowButuhPendukungPenuh: "fresh48,top10Lahir,bundlerDana,transferIn,escrow", modalUsd: 0,
     },
   },
   {

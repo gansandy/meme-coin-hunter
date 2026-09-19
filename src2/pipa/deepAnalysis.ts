@@ -21,7 +21,23 @@ import type Database from "better-sqlite3";
 import { kunciCa } from "./identitas.js";
 import { getConfig } from "../config.js";
 
-export const VERSI_DEEP = "PIPA-DEEP-1";
+// PIPA-DEEP-2 (19 Sep 2026 malam; kritik PM Astra "perbandingan-badi" butir 4 & 5):
+//   • top10Lahir memakai BATAS BAWAH/ATAS: GAGAL bila fresh TERBUKTI ≥ 6; LOLOS hanya bila fresh terbukti + wallet TAK TERUKUR < 6;
+//     selain itu UNKNOWN. (DEEP-1: 1 dari 10 terukur & tidak fresh → LOLOS padahal 9 sisanya bisa memuat ≥ 6 fresh.)
+//   • bundlerDana: funder HILANG ≠ funder BERBEDA. LOLOS hanya bila mustahil ada 2 wallet fresh satu funder pada data yang terbaca
+//     (fresh ber-funder + wallet tak pasti < 2, atau semua funder terbaca & berbeda); selain itu UNKNOWN. WARN tetap bila TERBUKTI ≥ 2.
+//   • BUY_NOW (enum internal TETAP) = penilaian RISIKO, bukan sinyal entry: teks kartu "RISIKO RENDAH — bukan sinyal entry", dan hanya
+//     keluar bila SEMUA cek pendukung klaim hidden-supply terukur PENUH (`PENDUKUNG_HIDDEN_SUPPLY`). Kurang satu → MONITOR dengan
+//     kalimat "tidak terdeteksi pada data tersedia" (≠ "tidak ada").
+//   • pembilang/penyebut DIMINTA vs TERUKUR tampil di bukti komponen. Ambang angka MEMEBADI tidak berubah.
+export const VERSI_DEEP = "PIPA-DEEP-2";
+/** Komponen yang HARUS terukur penuh sebelum kalimat "tanpa hidden supply terdeteksi" / BUY_NOW boleh keluar. */
+export const PENDUKUNG_HIDDEN_SUPPLY = ["fresh48", "top10Lahir", "bundlerDana", "transferIn", "escrow"] as const;
+/** Teks kartu untuk enum rekomendasi. BUY_NOW TIDAK PERNAH dicetak mentah: ia penilaian risiko, bukan perintah beli. */
+export const LABEL_REKOMENDASI: Record<Rekomendasi, string> = {
+  BUY_NOW: "RISIKO RENDAH — bukan sinyal entry", WAIT_UNLOCK: "WAIT_UNLOCK", WAIT_BUNDLE_REDUCE: "WAIT_BUNDLE_REDUCE", WAIT_LIQUIDITY: "WAIT_LIQUIDITY", MONITOR: "MONITOR", AVOID: "AVOID",
+};
+export const labelRekomendasi = (r: string | null | undefined): string | null => (r == null ? null : (LABEL_REKOMENDASI as Record<string, string>)[r] ?? r);
 
 // ═══════════════════════════ (a) PENILAI MURNI ═══════════════════════════
 
@@ -124,6 +140,10 @@ export function nilaiDeep(m: MasukanDeep): HasilDeep {
     // di luar semesta kalibrasi: nilai mentah tetap, vonis ❔ — TIDAK PERNAH lolos/tolak
     komponen.push({ kunci, nama, nilai, ambang, vonis: nilai === null ? "UNKNOWN" : dalam ? vonis : "UNKNOWN", bukti: nilai === null ? `tidak terukur — ${bukti}` : bukti, mentah });
   };
+  /** Cakupan PARSIAL: nilai (batas bawah terbukti) DISIMPAN, vonis dipaksa UNKNOWN, bukti menyebut pembilang/penyebut. */
+  const tambahParsial = (kunci: string, nama: string, nilai: number, ambang: string, bukti: string, mentah: Record<string, unknown>): void => {
+    komponen.push({ kunci, nama, nilai, ambang, vonis: "UNKNOWN", bukti: `cakupan parsial — ${bukti}`, mentah: { ...mentah, parsial: true } });
+  };
   const non = m.holders ? m.holders.filter((h) => !h.pool) : null;
   const top10 = non ? non.slice(0, 10) : null;
 
@@ -138,23 +158,41 @@ export function nilaiDeep(m: MasukanDeep): HasilDeep {
       tambah("fresh48", "fresh wallet 48 j", p, `GAGAL > ${A.freshGagalPct} %`, p > A.freshGagalPct ? "GAGAL" : "LOLOS", `${f1(p)} % — ${n} dari ${terukur.length} sampel holder teratas non-pool (SAMPEL ${A.freshSampel}, bukan semua holder; gagal > ${A.freshGagalPct} %)`, { n, sampel: terukur.length, sampelDiminta: sampel.length });
     }
   }
-  // 2 & 3. top-10 lahir setelah token + pendanaan bundler
-  let nFunderSama = 0;
+  // 2 & 3. top-10 lahir setelah token + pendanaan bundler — BATAS BAWAH/ATAS (PIPA-DEEP-2)
+  let nFunderSama = 0; let nFreshTerbukti: number | null = null;
   {
-    const terukur = (top10 ?? []).filter((h) => h.lahirDetik !== null);
-    if (!top10 || m.tokenLahirDetik === null || terukur.length === 0) {
-      tambah("top10Lahir", "top-10 lahir setelah token", null, `GAGAL ≥ ${A.top10LahirGagal}`, "UNKNOWN", m.tokenLahirDetik === null ? "waktu lahir token tidak diketahui" : "umur wallet top-10 tidak terukur");
-      tambah("bundlerDana", "pendanaan bundler", null, "bendera bila ≥ 2 wallet fresh satu funder", "UNKNOWN", "bergantung pada komponen top-10 lahir");
+    const amb2 = `GAGAL ≥ ${A.top10LahirGagal} · LOLOS hanya bila terbukti + tak terukur < ${A.top10LahirGagal}`;
+    const amb3 = "WARN bila TERBUKTI ≥ 2 wallet fresh satu funder · funder hilang ≠ funder berbeda";
+    if (!top10 || top10.length === 0 || m.tokenLahirDetik === null) {
+      tambah("top10Lahir", "top-10 lahir setelah token", null, amb2, "UNKNOWN", m.tokenLahirDetik === null ? "waktu lahir token tidak diketahui" : "daftar top-10 holder tidak tersedia", { diminta: top10?.length ?? 0, terukur: 0 });
+      tambah("bundlerDana", "pendanaan bundler", null, amb3, "UNKNOWN", "bergantung pada komponen top-10 lahir", { diminta: top10?.length ?? 0, terukur: 0 });
     } else {
       const batas = m.tokenLahirDetik - A.top10LahirJam * 3600;
-      const fresh = terukur.filter((h) => !h.lahirBatasAtas && (h.lahirDetik as number) > batas);
-      tambah("top10Lahir", "top-10 lahir setelah token", fresh.length, `GAGAL ≥ ${A.top10LahirGagal}`, fresh.length >= A.top10LahirGagal ? "GAGAL" : "LOLOS",
-        `${fresh.length}/${terukur.length} wallet lahir < umur token + ${A.top10LahirJam} j`, { terukur: terukur.length, wallet: fresh.map((h) => h.alamat) });
-      const fd = terbanyak(fresh.map((h) => h.funder).filter((x): x is string => !!x));
+      const diminta = top10.length;
+      // PASTI: lahir terbaca & bukan batas-atas → fresh / bukan fresh; batas-atas ≤ batas → PASTI bukan fresh. Batas-atas > batas = TAK PASTI.
+      const fresh = top10.filter((h) => h.lahirDetik !== null && !h.lahirBatasAtas && h.lahirDetik > batas);
+      const bukanFresh = top10.filter((h) => h.lahirDetik !== null && h.lahirDetik <= batas);
+      const takPasti = diminta - fresh.length - bukanFresh.length;
+      const terukur = diminta - takPasti;
+      nFreshTerbukti = fresh.length;
+      const pecahan = `fresh terbukti ${fresh.length} · bukan fresh ${bukanFresh.length} · tak terukur ${takPasti} — terukur ${terukur}/${diminta} diminta (lahir < umur token + ${A.top10LahirJam} j)`;
+      const mentah2 = { diminta, terukur, takTerukur: takPasti, freshTerbukti: fresh.length, batasAtasFresh: fresh.length + takPasti, wallet: fresh.map((h) => h.alamat) };
+      if (fresh.length >= A.top10LahirGagal) tambah("top10Lahir", "top-10 lahir setelah token", fresh.length, amb2, "GAGAL", pecahan, mentah2);
+      else if (fresh.length + takPasti < A.top10LahirGagal) tambah("top10Lahir", "top-10 lahir setelah token", fresh.length, amb2, "LOLOS", pecahan, mentah2);
+      else if (terukur === 0) tambah("top10Lahir", "top-10 lahir setelah token", null, amb2, "UNKNOWN", `umur wallet top-10 tidak terukur (0/${diminta})`, mentah2);
+      else tambahParsial("top10Lahir", "top-10 lahir setelah token", fresh.length, amb2, `${pecahan}; batas atas ${fresh.length + takPasti} ≥ ${A.top10LahirGagal} → tidak bisa dinyatakan LOLOS`, mentah2);
+
+      const berFunder = fresh.filter((h) => !!h.funder); const funderHilang = fresh.length - berFunder.length;
+      const fd = terbanyak(berFunder.map((h) => h.funder as string));
       nFunderSama = fd && fd.n >= 2 ? fd.n : 0;
-      tambah("bundlerDana", "pendanaan bundler", nFunderSama, "bendera bila ≥ 2 wallet fresh satu funder", nFunderSama >= 2 ? "WARN" : "LOLOS",
-        fresh.length === 0 ? "bersih: tidak ada wallet fresh di top-10" : nFunderSama >= 2 ? `${nFunderSama} wallet fresh didanai satu sumber ${fd!.kunci.slice(0, 8)}…` : `${fresh.length} wallet fresh, funder berbeda-beda`,
-        { funder: nFunderSama >= 2 ? fd!.kunci : null, nFresh: fresh.length });
+      const calon = berFunder.length + funderHilang + takPasti;      // wallet yang BISA ikut membentuk pasangan fresh-satu-funder
+      const mentah3 = { funder: nFunderSama >= 2 ? fd!.kunci : null, nFresh: fresh.length, funderTerbaca: berFunder.length, funderHilang, umurTakTerukur: takPasti, diminta, terukur };
+      const rinci = `fresh ${fresh.length} (funder terbaca ${berFunder.length}, hilang ${funderHilang}) · umur tak terukur ${takPasti}/${diminta}`;
+      if (nFunderSama >= 2) tambah("bundlerDana", "pendanaan bundler", nFunderSama, amb3, "WARN", `${nFunderSama} wallet fresh didanai satu sumber ${fd!.kunci.slice(0, 8)}… · ${rinci}`, mentah3);
+      else if (funderHilang + takPasti === 0) tambah("bundlerDana", "pendanaan bundler", 0, amb3, "LOLOS", fresh.length === 0 ? `bersih: tidak ada wallet fresh di top-10 (terukur ${terukur}/${diminta})` : `${fresh.length} wallet fresh, funder TERBACA semua & berbeda-beda`, mentah3);
+      else if (calon < 2) tambah("bundlerDana", "pendanaan bundler", 0, amb3, "LOLOS", `hanya ${calon} wallet yang mungkin fresh — pasangan satu funder mustahil · ${rinci}`, mentah3);
+      else if (terukur === 0) tambah("bundlerDana", "pendanaan bundler", null, amb3, "UNKNOWN", `umur wallet top-10 tidak terukur (0/${diminta})`, mentah3);
+      else tambahParsial("bundlerDana", "pendanaan bundler", 0, amb3, `tidak TERDETEKSI pada data tersedia, bukan "tidak ada": ${rinci} — funder hilang ≠ funder berbeda`, mentah3);
     }
   }
   // 4. saldo top-10 < 2 SOL (WARN saja)
@@ -192,7 +230,8 @@ export function nilaiDeep(m: MasukanDeep): HasilDeep {
   // 7. transfer-in top-15 + sumber berulang
   let nTransferIn: number | null = null; let sumberPct: number | null = null;
   {
-    const t = (non ?? []).slice(0, A.transferInSampel).filter((h) => h.transferIn !== null);
+    const sampelTi = (non ?? []).slice(0, A.transferInSampel);
+    const t = sampelTi.filter((h) => h.transferIn !== null);
     if (!non || t.length === 0) tambah("transferIn", "transfer-in top-15", null, `bendera ≥ ${A.transferInBendera}/${A.transferInSampel}`, "UNKNOWN", "cara perolehan token top holder tidak tersedia");
     else {
       const masuk = t.filter((h) => h.transferIn === true); nTransferIn = masuk.length;
@@ -204,7 +243,7 @@ export function nilaiDeep(m: MasukanDeep): HasilDeep {
       const bendera = nTransferIn >= A.transferInBendera; const bundel = sumberPct >= A.sumberBerulangPctSupply;
       tambah("transferIn", "transfer-in top-15", nTransferIn, `bendera ≥ ${A.transferInBendera}/${A.transferInSampel}; sumber berulang ≥ ${A.sumberBerulangPctSupply} % supply = WAIT_BUNDLE_REDUCE`, bendera || bundel ? "WARN" : "LOLOS",
         `${nTransferIn}/${t.length} dapat token lewat transfer${bendera ? " — bendera insider/hidden supply" : ""}${top ? ` · sumber berulang ${top.kunci.slice(0, 8)}… → ${top.n} holder, ${f1(top.pct)} % supply` : ""}`,
-        { terukur: t.length, sumberBerulang: top });
+        { diminta: sampelTi.length, terukur: t.length, sumberBerulang: top });
     }
   }
   // 8. profil pembuat
@@ -220,7 +259,8 @@ export function nilaiDeep(m: MasukanDeep): HasilDeep {
   // 9. escrow / vesting (deteksi kasar)
   let nEscrow = 0; let escrowPra = false;
   {
-    const diperiksa = (non ?? []).slice(0, A.transferInSampel).filter((h) => h.programPemilik !== undefined);
+    const sampelEs = (non ?? []).slice(0, A.transferInSampel);
+    const diperiksa = sampelEs.filter((h) => h.programPemilik !== undefined);
     if (!m.escrowTerukur || diperiksa.length === 0) tambah("escrow", "escrow/vesting", null, "bendera bila top holder = akun program lock", "UNKNOWN", "program pemilik akun top holder tidak terbaca (RPC)");
     else {
       const e = diperiksa.filter((h) => h.programPemilik && (PROGRAM_ESCROW[h.programPemilik] || PROGRAM_TOKEN.has(h.programPemilik)));
@@ -229,7 +269,7 @@ export function nilaiDeep(m: MasukanDeep): HasilDeep {
       const pctE = e.reduce((a, h) => a + (h.pctSupply ?? 0), 0);
       tambah("escrow", "escrow/vesting", nEscrow, "bendera bila top holder = akun program lock", nEscrow > 0 ? "WARN" : "LOLOS",
         nEscrow === 0 ? `0/${diperiksa.length} top holder berupa akun escrow` : `${nEscrow} akun escrow (${e.map((h) => PROGRAM_ESCROW[h.programPemilik as string] ?? "akun token mandiri").join(", ")}) · ${f1(pctE)} % supply${escrowPra ? " · DIISI SEBELUM pool dibuka" : ""}`,
-        { pctSupply: pctE, praOpen: escrowPra, akun: e.map((h) => h.alamat) });
+        { diminta: sampelEs.length, terukur: diperiksa.length, pctSupply: pctE, praOpen: escrowPra, akun: e.map((h) => h.alamat) });
     }
   }
 
@@ -240,13 +280,19 @@ export function nilaiDeep(m: MasukanDeep): HasilDeep {
   if (sumberPct !== null) poin(sumberPct >= A.sumberBerulangPctSupply ? 20 : sumberPct >= 5 ? 10 : 0, `sumber berulang ${f1(sumberPct)} % supply`);
   poin(nEscrow > 0 ? 15 : 0, "escrow"); poin(escrowPra ? 10 : 0, "escrow pra-open");
   poin(Math.min(15, nFunderSama * 5), `${nFunderSama} wallet fresh satu funder`);
-  const k2 = komponen.find((k) => k.kunci === "top10Lahir")?.nilai ?? null; if (k2 !== null) poin(Math.min(10, k2 * 2), `${k2} top-10 lahir setelah token`);
+  const k2 = nFreshTerbukti; if (k2 !== null) poin(Math.min(10, k2 * 2), `${k2} top-10 lahir setelah token (terbukti)`);
   const k1 = komponen.find((k) => k.kunci === "fresh48")?.nilai ?? null; if (k1 !== null) poin(k1 > A.freshGagalPct ? 5 : 0, "fresh 48 j > 50 %");
   poin(nDev !== null && nDev >= A.devPabrik ? 5 : 0, "dev pabrik token");
   poin(umurDevSaatLahir !== null && umurDevSaatLahir < 48 * 3600 ? 5 : 0, "dev wallet < 48 j saat token lahir");
   skor = Math.max(0, Math.min(100, Math.round(skor)));
 
-  const terukur = komponen.filter((k) => k.nilai !== null).length;
+  // cakupan: komponen PARSIAL (nilai batas-bawah ada, vonis UNKNOWN) TIDAK dihitung terukur
+  const terukur = komponen.filter((k) => k.nilai !== null && k.mentah["parsial"] !== true).length;
+  const pendukungKurang = PENDUKUNG_HIDDEN_SUPPLY.map((kc) => komponen.find((k) => k.kunci === kc)!).filter((k) => {
+    if (k.nilai === null || k.mentah["parsial"] === true) return true;
+    const d = k.mentah["diminta"]; const t = k.mentah["terukur"];
+    return (k.kunci === "transferIn" || k.kunci === "escrow") && typeof d === "number" && typeof t === "number" && t < d;
+  });
   const cakupanPct = Math.round((1000 * terukur) / komponen.length) / 10;
   const gagal = komponen.filter((k) => k.vonis === "GAGAL"); const warn = komponen.filter((k) => k.vonis === "WARN");
 
@@ -260,7 +306,8 @@ export function nilaiDeep(m: MasukanDeep): HasilDeep {
   else if (m.liqUsd !== null && m.liqUsd < A.likuiditasSoftUsd) { rekomendasi = "WAIT_LIQUIDITY"; alasan = `likuiditas $${Math.round(m.liqUsd).toLocaleString("en-US")} < soft $20k`; }
   else if (cakupanPct < 50) { rekomendasi = "MONITOR"; alasan = `cakupan ${cakupanPct} % — terlalu banyak komponen tak terukur`; }
   else if (skor >= 30 || (nTransferIn !== null && nTransferIn >= A.transferInBendera)) { rekomendasi = "MONITOR"; alasan = `potensi klaster insider (risiko ${skor}/100) — BENDERA, bukan otomatis AVOID (msg 575: insider vs structured winner)`; }
-  else { rekomendasi = "BUY_NOW"; alasan = `struktur bersih (risiko insider ${skor}/100, tinggi = buruk), tanpa hidden supply`; }
+  else if (pendukungKurang.length) { rekomendasi = "MONITOR"; alasan = `hidden supply TIDAK TERDETEKSI pada data tersedia — BUKAN "tidak ada": cek pendukung belum terukur penuh (${pendukungKurang.map((k) => k.nama).join(", ")}); risiko insider ${skor}/100 hanya batas bawah`; }
+  else { rekomendasi = "BUY_NOW"; alasan = `RISIKO RENDAH — bukan sinyal entry: hidden supply tidak terdeteksi dan SEMUA cek pendukung terukur penuh (risiko insider ${skor}/100, tinggi = buruk). Entry tetap lewat Runner Detection + plan.`; }
 
   return {
     versi: VERSI_DEEP, komponen, risikoInsider: skor, rincianSkor: rincian, rekomendasi, alasanRekomendasi: alasan, cakupanPct, dalamSemesta: dalam,
@@ -276,7 +323,7 @@ export function putusanDeepT1(h: HasilDeep | null, sebabKosong = "tidak dijalank
   if (h.rekomendasi === "AVOID") return { tolak: `deep AVOID — ${h.alasanRekomendasi}`, tanda: "deep: ❌ AVOID" };
   if (h.cakupanPct < 50) return { tolak: null, tanda: `deep: ❔ cakupan ${h.cakupanPct} %` };
   if (!h.dalamSemesta) return { tolak: null, tanda: `deep: ❔ ${h.label}` };
-  return { tolak: null, tanda: `deep: ${h.nWarn ? "⚠️" : "✅"} ${h.rekomendasi} · risiko insider ${h.risikoInsider}/100 (tinggi = buruk) · cakupan ${h.cakupanPct} %` };
+  return { tolak: null, tanda: `deep: ${h.nWarn ? "⚠️" : "✅"} ${labelRekomendasi(h.rekomendasi)} · risiko insider ${h.risikoInsider}/100 (tinggi = buruk) · cakupan ${h.cakupanPct} %` };
 }
 
 const IKON_DEEP: Record<VonisDeep, string> = { LOLOS: "✅", WARN: "⚠️", GAGAL: "❌", UNKNOWN: "❔" };
@@ -287,7 +334,8 @@ export function barisKartuDeep(h: HasilDeep): string[] {
     `🔬 DEEP ANALYSIS — ${h.label} · cakupan ${h.cakupanPct} %`,
     ...h.komponen.map((k) => `${IKON_DEEP[k.vonis]} ${k.nama}: ${k.bukti}`),
     `Risiko insider ${h.risikoInsider}/100 — TINGGI = BURUK (arah terbalik dari skor sumber msg 575)${h.rincianSkor.length ? ` (${h.rincianSkor.join(", ")})` : ""}`,
-    `📋 ${h.rekomendasi} — ${h.alasanRekomendasi}`,
+    `📋 ${labelRekomendasi(h.rekomendasi)}${h.rekomendasi === "BUY_NOW" ? "" : ` — ${h.alasanRekomendasi}`}`,
+    ...(h.rekomendasi === "BUY_NOW" ? [`   ${h.alasanRekomendasi}`] : []),
   ];
 }
 
@@ -438,12 +486,15 @@ export async function deepUntukToken(db: Database.Database, chain: string, ca: s
   if (!c.aktif) return kosong("nonaktif (pipa.deep.aktif)");
   if (chain !== "solana") return kosong("hanya Solana");
   const kunci = kunciCa(chain, ca);   // Solana: ejaan asli (peka huruf)
-  const lama = aman(() => db.prepare("SELECT hasil_json, n_panggilan, durasi_ms FROM pipa_deep WHERE chain = ? AND ca_kunci = ? AND pada >= ? ORDER BY pada DESC LIMIT 1").get(chain, kunci, now - c.cacheMenit * 60_000) as
-    { hasil_json: string; n_panggilan: number; durasi_ms: number } | undefined, undefined);
+  const lama = aman(() => db.prepare("SELECT hasil_json, masukan_json, n_panggilan, durasi_ms FROM pipa_deep WHERE chain = ? AND ca_kunci = ? AND pada >= ? ORDER BY pada DESC LIMIT 1").get(chain, kunci, now - c.cacheMenit * 60_000) as
+    { hasil_json: string; masukan_json: string | null; n_panggilan: number; durasi_ms: number } | undefined, undefined);
   if (lama) {
     const h = aman(() => JSON.parse(lama.hasil_json) as HasilDeep & { skorInsiderLama?: number }, null);
     if (h && h.risikoInsider === undefined) h.risikoInsider = Number((h as unknown as Record<string, unknown>)["skor" + "Insider"] ?? 0);   // cache tulisan versi lama
-    if (h) return { hasil: h, dariCache: true, sebabKosong: null, nPanggilan: 0, durasiMs: 0, catatan: ["dari cache"] };
+    if (h && h.versi === VERSI_DEEP) return { hasil: h, dariCache: true, sebabKosong: null, nPanggilan: 0, durasiMs: 0, catatan: ["dari cache"] };
+    // cache tulisan versi aturan LAMA: data mentahnya masih segar → dinilai ULANG dengan aturan kini (tanpa jaringan); tidak pernah memakai vonis lama
+    const mLama = aman(() => JSON.parse(lama.masukan_json ?? "null") as MasukanDeep | null, null);
+    if (mLama && typeof mLama === "object" && "nowDetik" in mLama) return { hasil: nilaiDeep(mLama), dariCache: true, sebabKosong: null, nPanggilan: 0, durasiMs: 0, catatan: [`dari cache data (dinilai ulang ${VERSI_DEEP})`] };
   }
   const asal = kuota?.asal ?? null; const maksJam = kuota ? kuota.maksPerJam : c.maksTokenPerJam;
   // DB tanpa kolom `asal` (migrasi 106 belum jalan) → hitungan lama (semua baris), supaya kuota tidak pernah lepas.
