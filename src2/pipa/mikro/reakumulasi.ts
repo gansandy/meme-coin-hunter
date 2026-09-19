@@ -67,7 +67,9 @@ export function cekReakumulasi(m: MasukanReakumulasi, o = OPSI_REAKUMULASI): Has
   if (chartLolos && walletOk === true) { nilai = 85 + Math.min(10, (nAbsorpsi - o.minAbsorpsi) * 5); vonis = "LOLOS"; label = "REAKUMULASI_CHART_DAN_WALLET"; }
   else if (chartLolos && walletOk === null) { nilai = 58; vonis = "WASPADA"; label = "REAKUMULASI_CHART_SAJA"; }   // wallet hilang TIDAK menaikkan
   else if (chartLolos) { nilai = 45; vonis = "WASPADA"; label = "CHART_TANPA_WALLET"; }
-  else { nilai = nChart * 12; vonis = nChart >= 2 ? "WASPADA" : "GAGAL"; label = "BUKAN_REAKUMULASI"; }
+  // PIPA-RD-2: ★5 GAGAL kini MEMBLOKIR ready entry → GAGAL hanya untuk bukti MELAWAN (likuiditas tidak bertahan). Pola yang
+  // sekadar TIDAK ADA (belum kompresi / absorpsi belum berulang) = WASPADA, sejajar dengan #2 TANPA_JEBOL. Nilai tidak berubah.
+  else { nilai = nChart * 12; vonis = liqBertahan === false ? "GAGAL" : "WASPADA"; label = liqBertahan === false ? "LIKUIDITAS_TIDAK_BERTAHAN" : "BUKAN_REAKUMULASI"; }
   return hasil(K, m.asOf, {
     nilai, vonis, label, cakupan: walletOk === null ? 0.75 : 1, mentah,
     bukti: `rentang lilin ${rasioRentang === null ? "❔" : `${rasioRentang.toFixed(2)}×`} (${barTenang} lilin tenang), likuiditas ${pct(liqAwal && liqAkhir ? (liqAkhir / liqAwal - 1) * 100 : null)}, ${nAbsorpsi} jual terserap dari ${jual.length}; wallet bermutu ${walletOk === null ? "❔" : `${mutuAwal}→${mutuAkhir}`}`,

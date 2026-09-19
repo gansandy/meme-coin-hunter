@@ -9,6 +9,13 @@
 //     Arus per-wallet tidak ada → bin tanpa alamat → cek yang butuh wallet = null + alasan (UNKNOWN ≠ lolos).
 //   • #7: SEMUA pair token dari DexScreener (`semuaPairToken`, pemanggil BARU — `fetchPairsForTokens` lama tidak diubah),
 //     potret disimpan ke `pipa_pool` supaya evaluasi berikutnya punya pembanding.
+//   • PIPA-RD-2 — CADANGAN BERJENJANG harga & likuiditas (kasus $Wire: "harga as-of tidak terbaca" / "likuiditas tidak terukur"
+//     pada token Robinhood yang jelas punya harga & pool). PENYEBAB: (1) `token_snapshots` RH jarang → harga hanya dari
+//     penutupan lilin 15 m; satu lilin KOSONG (tanpa trade) atau kline telat membuat titik terakhir > 20 mnt (`nilaiAsOf` basi)
+//     → null; (2) likuiditas hanya dari `pipa_pool`, yang BARU mulai diisi saat token masuk T4 → likuiditas "2 jam lalu" (cek
+//     #4/#8) PASTI kosong pada jam-jam pertama. JENJANG harga: snapshot rapat → penutupan lilin + ISI-MAJU lilin kosong (≤ 4 bar)
+//     → rh_swap per menit (quote ÷ token, dijangkarkan ke skala yang ada). JENJANG likuiditas: token_snapshots → reserve
+//     DexScreener (`pipa_pool`) → rh_swap `liq` (L × √harga dijangkarkan ke reserve USD terukur; PERKIRAAN, hanya mengisi celah).
 import type Database from "better-sqlite3";
 import { arusToken, batasBinUtc, kelompokkanKeBin, type BinArus, type SwapBaris } from "../../keputusan/arusBin.js";
 import type { LilinMc } from "../../belajar/penulisRencana.js";
@@ -79,6 +86,66 @@ export async function alatKumpulBaku(): Promise<AlatKumpul> {
     tradePool: (await import("../arusPenuh.js")).ambilTradeGecko, likuiditasPool: (chain, ca) => semuaPairToken(chain, ca, true) };
 }
 
+// ─────────── PIPA-RD-2: seri harga & likuiditas dari rh_swap (murni) ───────────
+export interface BarisSwapHarga { ts: number; pool: string; quote: string | null; jt: string | null; jq: string | null; liq: string | null }
+export interface TitikSwap { ts: number; harga: number; L: number | null }
+/** rh_swap → satu titik per menit dari pasangan (pool, quote) TERBANYAK: harga relatif = jumlah_quote ÷ jumlah_token (median), L terakhir. */
+export function titikSwapPerMenit(rows: ReadonlyArray<BarisSwapHarga>): TitikSwap[] {
+  const hitung = new Map<string, number>();
+  for (const r of rows) { const k = `${r.pool}|${r.quote ?? ""}`; hitung.set(k, (hitung.get(k) ?? 0) + 1); }
+  const utama = [...hitung.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (!utama) return [];
+  const perMenit = new Map<number, { h: number[]; L: number | null }>();
+  for (const r of rows) {
+    if (`${r.pool}|${r.quote ?? ""}` !== utama) continue;
+    const jt = Number(r.jt), jq = Number(r.jq);
+    if (!(jt > 0) || !(jq > 0)) continue;
+    const m = Math.floor(r.ts / 60_000) * 60_000 + 60_000;            // titik = AKHIR menit (tidak pernah mendahului swap-nya)
+    const x = perMenit.get(m) ?? { h: [], L: null }; x.h.push(jq / jt);
+    const L = Number(r.liq); if (L > 0) x.L = L;
+    perMenit.set(m, x);
+  }
+  return [...perMenit.entries()].sort((a, b) => a[0] - b[0]).map(([ts, x]) => { const v = [...x.h].sort((a, b) => a - b); return { ts, harga: v[Math.floor(v.length / 2)]!, L: x.L }; });
+}
+/**
+ * Sisipkan titik swap ke `seri` pada SKALA yang sudah ada: harga dijangkarkan ke titik harga terakhir seri (lilin/snapshot);
+ * likuiditas USD ≈ g × L × √harga dengan g dari titik likuiditas TERUKUR terdekat — hanya mengisi waktu yang tidak punya
+ * likuiditas terukur dalam 20 menit sebelumnya. Tanpa jangkar likuiditas → liq tetap null (tidak dikarang).
+ */
+export function sisipSeriSwap(seri: ReadonlyArray<TitikSeri>, titik: ReadonlyArray<TitikSwap>, asOf: number): { seri: TitikSeri[]; nHarga: number; nLiq: number } {
+  const t = titik.filter((x) => x.ts <= asOf);
+  if (!t.length) return { seri: [...seri], nHarga: 0, nLiq: 0 };
+  const swapPada = (ts: number): TitikSwap | null => { let k: TitikSwap | null = null; for (const x of t) { if (x.ts <= ts) k = x; else break; } return k ?? t[0]!; };
+  const berHarga = seri.filter((x) => x.harga !== null && x.harga > 0 && x.ts <= asOf).sort((a, b) => a.ts - b.ts);
+  const jh = berHarga[berHarga.length - 1] ?? null;
+  const f = jh ? jh.harga! / swapPada(jh.ts)!.harga : 1;
+  const berLiq = seri.filter((x) => x.liq !== null && x.liq > 0 && x.ts <= asOf).sort((a, b) => a.ts - b.ts);
+  const jl = berLiq[berLiq.length - 1] ?? null; const sj = jl ? swapPada(jl.ts) : null;
+  const g = jl && sj && sj.L ? jl.liq! / (sj.L * Math.sqrt(sj.harga)) : null;
+  const keluar = [...seri]; let nLiq = 0;
+  for (const x of t) {
+    const adaTerukur = berLiq.some((r) => r.ts <= x.ts && x.ts - r.ts <= 20 * 60_000);
+    const liq = g !== null && x.L && !adaTerukur ? g * x.L * Math.sqrt(x.harga) : null;
+    if (liq !== null) nLiq++;
+    keluar.push({ ts: x.ts, harga: x.harga * f, mc: null, liq, holders: null });
+  }
+  keluar.sort((a, b) => a.ts - b.ts);
+  return { seri: keluar, nHarga: t.length, nLiq };
+}
+export const ISI_MAJU_MAKS_BAR = 4;
+/** Penutupan lilin → titik harga; lilin KOSONG (tanpa trade = harga tetap) diisi-maju ≤ 4 bar, juga dari lilin terakhir ke asOf. */
+export function titikDariLilin(lilin: ReadonlyArray<LilinMc>, asOf: number): { titik: TitikSeri[]; nIsiMaju: number } {
+  const l = lilin.filter((c) => c.ts + PANJANG_LILIN_MS <= asOf && c.close > 0).sort((a, b) => a.ts - b.ts);
+  const titik: TitikSeri[] = []; let nIsiMaju = 0;
+  for (let i = 0; i < l.length; i++) {
+    const c = l[i]!; const tutup = c.ts + PANJANG_LILIN_MS;
+    titik.push({ ts: tutup, harga: c.close, mc: c.close, liq: null, holders: null });
+    const sampai = i + 1 < l.length ? l[i + 1]!.ts : asOf;            // lilin berikutnya BUKA di sini; penutupannya menyusul sendiri
+    for (let k = 1; k <= ISI_MAJU_MAKS_BAR && tutup + k * PANJANG_LILIN_MS <= sampai; k++) { titik.push({ ts: tutup + k * PANJANG_LILIN_MS, harga: c.close, mc: c.close, liq: null, holders: null }); nIsiMaju++; }
+  }
+  return { titik, nIsiMaju };
+}
+
 // ─────────── arus ───────────
 function binDariBaris(rows: SwapBaris[], asOf: number, panjangMs: number, n: number): BinArus[] {
   const { tertutup } = batasBinUtc(asOf, panjangMs, n);
@@ -136,9 +203,10 @@ export async function kumpulMikro(db: Database.Database, t: { chain: string; ca:
   if (!rapat && lilin.length) {
     // Snapshot harga jarang → SATU sumber harga yang konsisten: penutupan lilin (harga relatif = MC; hanya rasio yang dipakai cek).
     seri = seri.map((s) => ({ ...s, harga: null }));
-    for (const c of lilin) if (c.ts + PANJANG_LILIN_MS <= asOf) seri.push({ ts: c.ts + PANJANG_LILIN_MS, harga: c.close, mc: c.close, liq: null, holders: null });
+    const tl = titikDariLilin(lilin, asOf);
+    seri.push(...tl.titik);
     seri.sort((a, b) => a.ts - b.ts);
-    catatan.push("harga: penutupan lilin 15 m (snapshot per menit tidak rapat)");
+    catatan.push(`harga: penutupan lilin 15 m (snapshot per menit tidak rapat)${tl.nIsiMaju ? `; ${tl.nIsiMaju} bar kosong diisi-maju (tanpa trade = harga tetap)` : ""}`);
   }
   if (!seri.length) catatan.push("token_snapshots kosong — likuiditas/holder as-of tidak terukur");
 
@@ -242,6 +310,20 @@ export async function kumpulMikro(db: Database.Database, t: { chain: string; ca:
     let n = 0;
     for (const r of rw) { const l = aman(() => liqDari(JSON.parse(r.pool_json) as PoolToken[]), null); if (l !== null) { seri.push({ ts: r.pada, harga: null, mc: null, liq: l, holders: null }); n++; } }
     if (n) { seri.sort((a, b) => a.ts - b.ts); catatan.push(`likuiditas: ${n} titik reserve pool utama (DexScreener) — token_snapshots jarang`); }
+  }
+  // 7) PIPA-RD-2 — Robinhood: harga per menit & likuiditas historis dari rh_swap (indeks token+pada; ≤ 3 jam, ≤ 20.000 baris)
+  const liqRapat2j = seri.filter((x) => x.ts >= asOf - 150 * 60_000 && x.ts <= asOf - 100 * 60_000 && x.liq !== null && x.liq > 0).length > 0;
+  if (t.chain === "robinhood" && (!rapat || !liqRapat2j) && adaTabel(db, "rh_swap")) {
+    const rw = aman(() => db.prepare("SELECT pada ts, pool_id pool, quote, jumlah_token jt, jumlah_quote jq, liq FROM rh_swap WHERE token = lower(?) AND pada >= ? AND pada <= ? ORDER BY pada LIMIT 20000").all(t.ca, asOf - 3 * 3600e3, asOf) as BarisSwapHarga[], []);
+    const asli = new Set(seri);
+    const ss = sisipSeriSwap(seri, titikSwapPerMenit(rw), asOf);
+    if (ss.nHarga && rapat) {                                          // harga snapshot sudah rapat → hanya likuiditas yang ditambal
+      seri = [...seri, ...ss.seri.filter((x) => !asli.has(x) && x.liq !== null).map((x) => ({ ...x, harga: null }))].sort((a, b) => a.ts - b.ts);
+      if (ss.nLiq) catatan.push(`likuiditas: ${ss.nLiq} titik PERKIRAAN dari rh_swap (L × √harga, dijangkarkan ke reserve terukur)`);
+    } else if (ss.nHarga) {
+      seri = ss.seri;
+      catatan.push(`harga: ${ss.nHarga} titik per menit dari rh_swap (dijangkarkan ke skala lilin)${ss.nLiq ? `; likuiditas: ${ss.nLiq} titik PERKIRAAN dari rh_swap (L × √harga)` : "; likuiditas rh_swap tanpa jangkar USD → tidak dipakai"}`);
+    } else catatan.push("rh_swap: tidak ada swap ber-jumlah untuk token ini dalam 3 jam (cadangan harga/likuiditas kosong)");
   }
   return { arusParsial, cakupanArus, barisArus: baris, pool, asOf, chain: t.chain, ca: t.ca, lilin, seri, bin5, bin15, sumberArus, arusBerwallet, pembeli, pemegangLama, tier, potretLalu, potretKini, nPanggilan: ang.terpakai, catatan };
 }

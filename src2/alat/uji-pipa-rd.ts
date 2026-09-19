@@ -1,4 +1,4 @@
-// UJI PIPA FASE 2 — tahap T4 RUNNER DETECTION + paper PA (PIPA-RD-1). SQLite in-memory, TANPA jaringan.
+// UJI PIPA FASE 2 — tahap T4 RUNNER DETECTION + paper PA (PIPA-RD-2; RD-1 beku). SQLite in-memory, TANPA jaringan.
 //   npx tsx src2/alat/uji-pipa-rd.ts
 import Database from "better-sqlite3";
 import { jalankanMigrasiKe } from "../db/database.js";
@@ -9,7 +9,8 @@ import { kumpulMikro, _kosongkanCacheKumpul, type AlatKumpul, type DataMikro } f
 import { perluKartuRd, pilihSkenario, rdTick, type KirimKartu } from "../pipa/runnerDetection.js";
 import { paBocorKeLive, paTick, pnlBersihPct, putuskanPa, type AlatPa } from "../pipa/paperPa.js";
 import type { Skenario } from "../belajar/penulisRencana.js";
-import { dataBagus, KINI } from "./pipa-mikro-sintetis.js";
+import { dataBagus, KINI, lilinDenganSupport } from "./pipa-mikro-sintetis.js";
+import { VERSI_RD } from "../pipa/skorMasuk.js";
 
 let gagal = 0;
 const harap = (ok: boolean, pesan: string): void => { console.log(`  ${ok ? "OK  " : "GAGAL"} ${pesan}`); if (!ok) gagal++; };
@@ -158,6 +159,49 @@ console.log("\n6. Pengumpul: anggaran panggilan, AbortSignal, sumber hilang = nu
   harap(/bsc_tape/.test(tape.sumberArus ?? "") && tape.arusBerwallet && tape.pembeli!.find((p) => p.wallet === "0xw1")!.klasterDana === "0xfunder" && tape.bin15.some((b) => b.beliUsd === 700), "BSC: arus dari bsc_tape (berwallet, PARSIAL) + klaster pendanaan dari kolom funding");
   const rencana = db.prepare("EXPLAIN QUERY PLAN SELECT ts_ms FROM bsc_tape WHERE token = ? AND ts_ms >= ? AND ts_ms < ? ORDER BY ts_ms").all("x", 1, 2) as Array<{ detail: string }>;
   harap(rencana.some((r) => /idx_bsc_tape_token_ts/.test(r.detail)), "kueri arus bsc_tape memakai indeks (token, ts_ms) — tanpa pemindaian tabel");
+}
+
+
+console.log("\n7. PIPA-RD-2 ujung-ke-ujung: veto BREAKDOWN, invalidasi T3, versi tidak dicampur, antre RD-1 dibiarkan");
+{
+  db.prepare("DELETE FROM pipa_kartu").run();                        // kuota kartu/jam bagian 4 tidak relevan di sini
+  db.prepare("UPDATE pipa_token SET status = 'T4_HABIS' WHERE status IN ('PLAN', 'T4_ANTRE')").run();   // sisa bagian 4 tidak ikut berebut 8 slot
+  const W = KINI + 3 * 3600e3;                                       // waktu tick; DATA sintetis tetap as-of KINI
+  // (a) data BAGUS tetapi struktur JEBOL: lilin terakhir tutup jauh di bawah support dan tidak direbut
+  const TJ = "0xeeee000000000000000000000000000000000007"; const idJ = tambahToken(TJ, { padaT3: W - 10 * MENIT });
+  const jebol = (ca: string): DataMikro => { const d = bagus(KINI, ca); d.lilin = lilinDenganSupport([[124, 125, 70, 72, 9000], [72, 74, 68, 70, 5000], [70, 72, 66, 69, 4000], [69, 71, 65, 68, 4000], [68, 70, 64, 67, 4000], [67, 69, 63, 66, 4000]]); return d; };
+  const sebelum = terkirim.length;
+  const r = await rdTick(W, undefined, db, alatMati, kirim, async (_d, t, asOf) => (t.ca === TJ ? jebol(t.ca) : buruk(asOf, t.ca)));
+  const rd = db.prepare("SELECT skor, aksi, aksi_mentah, versi_aturan FROM pipa_rd WHERE pipa_token_id = ? ORDER BY pada DESC LIMIT 1").get(idJ) as { skor: number; aksi: string; aksi_mentah: string; versi_aturan: string };
+  const n4 = JSON.parse((db.prepare("SELECT nilai_json FROM pipa_nilai WHERE pipa_token_id = ? AND tahap = 'T4' ORDER BY id DESC LIMIT 1").get(idJ) as { nilai_json: string }).nilai_json) as { skor: { veto: Array<{ kode: string }>; bintang5: { teks: string }; alasan: string }; mikro: { reclaim: { vonis: string; label: string } } };
+  console.log(`     jebol: skor ${rd.skor} mentah ${rd.aksi_mentah} → ${rd.aksi} · reclaim ${n4.mikro.reclaim.label} · ★5 ${n4.skor.bintang5.teks}`);
+  harap(n4.mikro.reclaim.vonis === "GAGAL" && ["WATCH", "REJECT"].includes(rd.aksi) && n4.skor.veto.some((v) => v.kode === "BREAKDOWN") && status(idJ) === "T4_ANTRE" && r!.siap === 0, `struktur JEBOL → ${rd.aksi} (≤ WATCH) dengan VETO BREAKDOWN; token TIDAK menjadi SIAP`);
+  harap((db.prepare("SELECT COUNT(*) n FROM pipa_antre WHERE pipa_token_id = ?").get(idJ) as { n: number }).n === 0 && !terkirim.slice(sebelum).some((k) => k.topik === "siapEntry"), "tanpa READY ENTRY, tanpa antre PA");
+  const kartuJ = terkirim.slice(sebelum).find((k) => k.topik === "deteksiRunner" && k.teks.includes(TJ));
+  harap(!!kartuJ && /🚫 VETO BREAKDOWN/.test(kartuJ.teks) && /★5: /.test(kartuJ.teks) && /Alasan aksi:/.test(kartuJ.teks) && rd.versi_aturan === VERSI_RD && VERSI_RD === "PIPA-RD-2", "kartu 🏃 memuat veto + hitungan ★5 + alasan; baris bertanda PIPA-RD-2");
+  harap(/VETO BREAKDOWN/.test((db.prepare("SELECT alasan FROM pipa_token WHERE id = ?").get(idJ) as { alasan: string }).alasan), "alasan token mencatat veto");
+  db.prepare("UPDATE pipa_token SET status = 'T4_HABIS' WHERE id = ?").run(idJ);
+
+  // (b) MC as-of (112) sudah di bawah SL semua skenario T3 → REJECT walau data bagus
+  const TI = "0xeeee000000000000000000000000000000000008"; const idI = tambahToken(TI, { padaT3: W - 10 * MENIT, skenario: [sk("A", { entry: 150, sl: 120, tp: [200] })] });
+  await rdTick(W + MENIT, undefined, db, alatMati, kirim, async (_d, t, asOf) => (t.ca === TI ? bagus(KINI, t.ca) : buruk(asOf, t.ca)));
+  harap((db.prepare("SELECT aksi FROM pipa_rd WHERE pipa_token_id = ? ORDER BY pada DESC LIMIT 1").get(idI) as { aksi: string }).aksi === "REJECT" && status(idI) === "T4_ANTRE", "MC as-of di bawah invalidasi (SL) rencana T3 → REJECT, bukan SIAP");
+  db.prepare("UPDATE pipa_token SET status = 'T4_HABIS' WHERE id = ?").run(idI);
+
+  // (c) deret akselerasi tidak mencampur versi: baris RD-1 lama (skor 40, himpunan & cakupan sama) diabaikan
+  const TV = "0xeeee000000000000000000000000000000000009"; const idV = tambahToken(TV, { padaT3: W - 30 * MENIT });
+  const hBagus = (await import("../pipa/runnerDetection.js")).nilaiRunnerDetection(bagus(KINI, TV));
+  db.prepare("INSERT INTO pipa_rd (pipa_token_id, pada, as_of, skor, aksi, aksi_mentah, vonis, cakupan_pct, himpunan, kartu, versi_aturan) VALUES (?, ?, ?, 40, 'REJECT', 'REJECT', 'TERUKUR', ?, ?, 1, 'PIPA-RD-1')").run(idV, W - 10 * MENIT, W - 10 * MENIT, hBagus.skor.cakupanPct, hBagus.skor.himpunan);
+  const nKartu = terkirim.filter((k) => k.topik === "deteksiRunner").length;
+  await rdTick(W + 2 * MENIT, undefined, db, alatMati, kirim, async (_d, t, asOf) => (t.ca === TV ? bagus(KINI, t.ca) : buruk(asOf, t.ca)));
+  const rv = db.prepare("SELECT arah, delta, versi_aturan FROM pipa_rd WHERE pipa_token_id = ? ORDER BY pada DESC LIMIT 1").get(idV) as { arah: string | null; delta: number | null; versi_aturan: string };
+  harap(rv.versi_aturan === "PIPA-RD-2" && rv.arah === null && rv.delta === null && nRd(idV) === 2, "baris RD-1 tetap TERBACA (masih di tabel) tetapi TIDAK masuk deret akselerasi RD-2 (arah ❔, bukan +37)");
+  harap(terkirim.filter((k) => k.topik === "deteksiRunner").length === nKartu + 1, "kartu pertama RD-2 tetap terbit walau RD-1 pernah mengirim kartu");
+  // (d) antre/posisi PA dari RD-1 dibiarkan; antre baru bertanda RD-2
+  const aV = db.prepare("SELECT versi_aturan, status FROM pipa_antre WHERE pipa_token_id = ?").get(idV) as { versi_aturan: string; status: string } | undefined;
+  harap(status(idV) === "SIAP" && aV?.versi_aturan === "PIPA-RD-2" && aV.status === "ANTRE", "READY ENTRY RD-2 (≥ 3 ★5 LOLOS, 0 GAGAL) → antre PA bertanda PIPA-RD-2");
+  const lamaPa = db.prepare("SELECT status, versi_aturan FROM pipa_antre WHERE pipa_token_id = ?").get(id1) as { status: string; versi_aturan: string };
+  harap(lamaPa.status === "TP" && lamaPa.versi_aturan !== "" && (db.prepare("SELECT COUNT(*) n FROM pipa_antre").get() as { n: number }).n === 2, "baris PA lama tidak disentuh evaluasi RD-2");
 }
 
 console.log(gagal ? `\n${gagal} UJI GAGAL` : "\nSEMUA UJI LULUS");

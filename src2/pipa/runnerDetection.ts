@@ -9,6 +9,10 @@
 // • Aksi ≥ VALID_ENTRY (skor ≥ 75, cakupan ≥ 60 %, komponen wajib terukur) → status `SIAP` + kartu 📐 READY ENTRY yang
 //   sesungguhnya + antre paper PA (`paperPa.ts`). 65–<75 = label "small probe" TANPA posisi. UNKNOWN ≠ lolos.
 // • Tanpa posisi live, tanpa order. Modul beku hanya dipanggil.
+// • PIPA-RD-2 (19 Sep malam, kasus $Wire): di atas skor ada VETO (reclaim BREAKDOWN → maks WATCH; BUKAN_ABSORPSI + DISTRIBUSI
+//   → REJECT; MC di bawah invalidasi T3 → REJECT) dan SYARAT ★5 (READY ENTRY = ≥ 3 LOLOS, 0 GAGAL, ≤ 1 ❔) — `skorMasuk.
+//   gerbangBintang5`. Kartu menampilkan nilai + bukti tiap cek, hitungan ★5, kontribusi komponen, veto, alasan aksi. Deret
+//   akselerasi & "kartu terakhir" HANYA dari baris ber-`versi_aturan` sama (RD-1 tidak dicampur). Antre PA lama dibiarkan.
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb } from "../db/database.js";
@@ -29,7 +33,7 @@ import { likuiditasDasar, memoriPasar, nilaiKonsentrasiRute, trenHolder, type Ha
 import { alatKumpulBaku, kumpulMikro, pangkasPipaPool, type AlatKumpul, type DataMikro } from "./mikro/kumpul.js";
 import { pangkasTrade } from "./arusPenuh.js";
 import { takTerukur, URUTAN_MIKRO, type HasilMikro, type KodeMikro } from "./mikro/tipe.js";
-import { akselerasiSkor, BOBOT_BAKU, hitungLads, hitungSkorEntry, penaltiResponsHarga, URUTAN_AKSI, VERSI_RD, type AkselerasiRd, type AksiEntry, type HasilLads, type HasilSkorEntry, type SumberKomponen, type TitikSkorRd } from "./skorMasuk.js";
+import { akselerasiSkor, BOBOT_BAKU, gerbangBintang5, hitungLads, hitungSkorEntry, penaltiResponsHarga, URUTAN_AKSI, VERSI_RD, type AkselerasiRd, type AksiEntry, type HasilLads, type HasilSkorEntry, type KonteksGerbang, type SumberKomponen, type TitikSkorRd } from "./skorMasuk.js";
 
 const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { return jatuh; } };
 const adaTabel = (db: Database.Database, n: string): boolean => !!aman(() => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n), undefined);
@@ -44,7 +48,7 @@ const STATUS_PANTAU = ["PLAN", "T4_ANTRE"];
 export interface HasilRd { mikro: Record<KodeMikro, HasilMikro>; pelengkap: Record<KodePelengkap, HasilPelengkap>; skor: HasilSkorEntry; lads: HasilLads }
 
 /** DataMikro → 8 cek + pelengkap + skor entry + LADS. Murni; `d` boleh memuat data masa depan (tiap cek memotong ≤ asOf). */
-export function nilaiRunnerDetection(d: DataMikro, bobot?: Record<string, Record<string, number>> | null): HasilRd {
+export function nilaiRunnerDetection(d: DataMikro, bobot?: Record<string, Record<string, number>> | null, konteks: KonteksGerbang = {}): HasilRd {
   const asOf = d.asOf; const evm = d.chain !== "solana";
   const periode = periodeDariBin(d.bin15, d.seri, asOf);
   const mikro: Record<KodeMikro, HasilMikro> = {
@@ -66,13 +70,22 @@ export function nilaiRunnerDetection(d: DataMikro, bobot?: Record<string, Record
   const nilai: Partial<Record<SumberKomponen, number | null>> = {};
   for (const k of Object.keys(mikro) as KodeMikro[]) nilai[k] = mikro[k].nilai;
   for (const k of Object.keys(pelengkap) as KodePelengkap[]) nilai[k] = pelengkap[k].nilai;
-  const skor = tandaiArusParsial(hitungSkorEntry(d.chain, nilai, bobot), !!d.arusParsial);
+  const mcKini = konteks.mcKini ?? mcAsOf(d);
+  const skor = gerbangBintang5(tandaiArusParsial(hitungSkorEntry(d.chain, nilai, bobot), !!d.arusParsial), mikro, { ...konteks, mcKini });
   const lads = hitungLads({
     demand: mikro.absorpsi.nilai, liquidity: mikro.migrasiLikuiditas.nilai ?? pelengkap.likuiditasDasar.nilai, smartWalletQuality: mikro.memoriWallet.nilai,
     walletRotation: mikro.rotasiWallet.nilai, runnerMemory: pelengkap.memoriPasar.nilai, volumeEfficiency: mikro.volumeTanpaHarga.nilai,
   }, penaltiResponsHarga(mikro.efisiensiTurun.mentah));
   return { mikro, pelengkap, skor, lads };
 }
+
+/** MC as-of = penutupan lilin 15 m TERTUTUP terakhir (≤ asOf). */
+export function mcAsOf(d: DataMikro): number | null {
+  const l = d.lilin.filter((c) => c.ts + 900_000 <= d.asOf && c.close > 0);
+  return l.length ? l[l.length - 1]!.close : null;
+}
+/** SL skenario T3 yang DIAMBIL (bahan veto INVALIDASI_T3). */
+export const slSkenarioDiambil = (sk: ReadonlyArray<Skenario> | null | undefined): number[] => (sk ?? []).filter((x) => x.ambil && x.tp.length > 0 && x.entry > x.sl).map((x) => x.sl);
 
 /** Komponen ARUS wajib per kelas bobot — tape parsial boleh TAMPIL tetapi tidak memenuhi syarat wajib (PIPA-RS-1). */
 export const KOMPONEN_ARUS: Record<string, string> = { solana: "buySellFlow", bsc: "buySellFlow", robinhood: "volumeTvlEfficiency" };
@@ -101,6 +114,30 @@ export function bobotRdSah(cfg: Record<string, Record<string, number>> | null | 
 const IKON: Record<HasilMikro["vonis"], string> = { LOLOS: "✅", WASPADA: "⚠️", GAGAL: "❌", UNKNOWN: "❔" };
 const NAMA_AKSI: Record<AksiEntry, string> = { UNKNOWN: "❔ UNKNOWN (bukan lolos)", REJECT: "⛔ REJECT", WATCH: "👀 WATCH", SMALL_PROBE: "🧪 SMALL PROBE (label saja, tanpa posisi)", VALID_ENTRY: "✅ VALID ENTRY", HIGH_CONVICTION: "🔥 HIGH CONVICTION" };
 
+const NAMA_PELENGKAP: Record<KodePelengkap, string> = { likuiditasDasar: "likuiditas dasar", trenHolder: "tren holder", memoriPasar: "memori pasar", konsentrasiRute: "konsentrasi rute" };
+/** Satu cek = ikon vonis + NILAI + label + bukti angka. ❔ selalu membawa PENYEBAB (bukti cek tak terukur = "❔ <alasan>"). */
+function barisCek(m: HasilMikro): string {
+  const bukti = m.vonis === "UNKNOWN" && !m.bukti.startsWith("❔") ? `❔ ${m.bukti}` : m.bukti;
+  return `${IKON[m.vonis]} ${"★".repeat(m.bintang)} #${m.nomor} ${m.nama} [${m.nilai ?? "❔"}] ${m.label}\n   ${esc(bukti)}`;
+}
+/** Komponen berbobot + KONTRIBUSI ke skor (bobot × nilai ÷ bobot terukur) + sumbernya. */
+function barisKomponen(s: HasilSkorEntry): string[] {
+  const terukur = s.komponen.filter((k) => k.nilai !== null && k.bobot > 0).reduce((a, k) => a + k.bobot, 0);
+  return s.komponen.map((k) => {
+    const sumber = k.sumber.map((x) => `${x.kode} ${x.nilai === null ? "❔" : Math.round(x.nilai)}`).join(", ");
+    return k.nilai === null ? `• ${k.nama}${k.wajib ? "*" : ""} (bobot ${k.bobot}): ❔ tidak terukur — ${sumber}`
+      : `• ${k.nama}${k.wajib ? "*" : ""} ${Math.round(k.nilai)} × bobot ${k.bobot} → +${(k.bobot * k.nilai / (terukur || 1)).toFixed(1)}  (${sumber})`;
+  });
+}
+function barisGerbang(s: HasilSkorEntry): string[] {
+  const b = s.bintang5;
+  return [
+    ...(b ? [`★5: ${b.teks}${b.gagal.length ? `  (GAGAL: ${b.gagal.join(", ")})` : ""}${b.unknown.length ? `  (❔: ${b.unknown.join(", ")})` : ""} — syarat READY ENTRY ≥ 3 LOLOS · 0 GAGAL · ≤ 1 ❔`] : []),
+    ...(s.veto?.length ? s.veto.map((v) => `🚫 VETO ${v.kode} (maks ${v.maks}): ${esc(v.alasan)}`) : ["Veto aktif: tidak ada"]),
+    `Alasan aksi: ${esc(s.alasan)}${s.aksiSkor && s.aksiSkor !== s.aksi ? ` [dari skor saja: ${s.aksiSkor}]` : ""}`,
+  ];
+}
+
 export function kartuRunnerDetection(t: { symbol: string | null; chain: string; ca: string }, h: HasilRd, ak: AkselerasiRd, sumberArus: string | null): string {
   const s = h.skor;
   const baris = [
@@ -108,15 +145,18 @@ export function kartuRunnerDetection(t: { symbol: string | null; chain: string; 
     `<code>${esc(t.ca)}</code>`,
     `Skor ${s.skor ?? "❔"}${ak.arah ? ` ${ak.arah}${ak.delta !== null ? ` (${ak.delta >= 0 ? "+" : ""}${ak.delta})` : ""}` : ""} · cakupan ${s.cakupanPct} % · ${NAMA_AKSI[s.aksi]}`,
     ...(ak.deret.length >= 2 ? [`Deret sebanding: ${ak.deret.slice(-5).join(" → ")}`] : ak.catatan && ak.arah === null ? [`Arah: ❔ ${ak.catatan}`] : []),
-    ...(s.vonis === "UNKNOWN" ? [`❔ ${esc(s.alasan)}`] : []),
+    ...barisGerbang(s),
     "",
-    ...URUTAN_MIKRO.map((k) => { const m = h.mikro[k]; return `${IKON[m.vonis]} ${"★".repeat(m.bintang)} #${m.nomor} ${m.nama}${m.nilai !== null ? ` [${m.nilai}]` : ""}\n   ${esc(m.bukti)}`; }),
+    ...URUTAN_MIKRO.map((k) => barisCek(h.mikro[k])),
     "",
-    `Komponen ${s.kelas}: ${s.komponen.map((k) => `${k.nama}${k.wajib ? "*" : ""} ${k.nilai === null ? "❔" : Math.round(k.nilai)}×${k.bobot}`).join(" · ")}  (* wajib)`,
+    `Pelengkap: ${(Object.keys(h.pelengkap) as KodePelengkap[]).map((k) => { const p = h.pelengkap[k]; return `${NAMA_PELENGKAP[k]} [${p.nilai ?? "❔"}${p.tanpaSinyal ? " tanpa sinyal" : ""}] ${esc(p.bukti)}`; }).join(" · ")}`,
+    "",
+    `Komponen ${s.kelas} (* wajib) → skor ${s.skor ?? "❔"}:`,
+    ...barisKomponen(s),
     `LADS v2 ${h.lads.lads ?? "❔"} (dasar ${h.lads.dasar ?? "❔"} − penalti ${h.lads.pengurang.toFixed(1)}; cakupan ${h.lads.cakupanPct} %)`,
     `Arus: ${esc(sumberArus ?? "❔ tidak ada")} · ${VERSI_RD} · skor ABSOLUT (titik awal walk-forward), BUKAN probabilitas`,
   ];
-  return baris.join("\n");
+  return baris.join("\n").slice(0, 4000);
 }
 
 export interface SkenarioTerpilih extends Skenario { alasanPilih: string }
@@ -130,25 +170,32 @@ export function pilihSkenario(skenario: ReadonlyArray<Skenario>, mcKini: number 
 const uang = (n: number): string => (n >= 1e6 ? `$${(n / 1e6).toFixed(2)} jt` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}k` : `$${n.toFixed(0)}`);
 
 export function kartuReadyEntry(t: { symbol: string | null; chain: string; ca: string }, h: HasilRd, sk: SkenarioTerpilih | null, modalUsd: number): string {
-  const memenuhi = URUTAN_MIKRO.map((k) => h.mikro[k]).filter((m) => m.vonis === "LOLOS");
+  const b5 = URUTAN_MIKRO.map((k) => h.mikro[k]).filter((m) => m.bintang === 5);
+  const b4 = URUTAN_MIKRO.map((k) => h.mikro[k]).filter((m) => m.bintang !== 5);
   return [
     `📐 <b>READY ENTRY</b> — $${esc(t.symbol ?? "?")} (${t.chain})`,
     `<code>${esc(t.ca)}</code>`,
     `Runner Detection: skor ${h.skor.skor} · ${NAMA_AKSI[h.skor.aksi]} · cakupan ${h.skor.cakupanPct} % · LADS ${h.lads.lads ?? "❔"}`,
-    `Memenuhi: ${memenuhi.length ? memenuhi.map((m) => `#${m.nomor} ${m.label}`).join(" · ") : "—"}`,
-    `Komponen: ${h.skor.komponen.map((k) => `${k.nama} ${k.nilai === null ? "❔" : Math.round(k.nilai)}`).join(" · ")}`,
+    ...barisGerbang(h.skor),
+    "",
+    "Cek ★5 (penentu):",
+    ...b5.map(barisCek),
+    `Cek ★4: ${b4.map((m) => `${IKON[m.vonis]} #${m.nomor} [${m.nilai ?? "❔"}] ${m.label}${m.vonis === "UNKNOWN" ? ` (${esc(m.bukti.replace(/^❔\s*/, "").slice(0, 90))})` : ""}`).join(" · ")}`,
+    "",
+    `Komponen ${h.skor.kelas} (* wajib):`,
+    ...barisKomponen(h.skor),
     "",
     sk ? `Rencana T3 skenario ${sk.kode} — ${esc(sk.nama)}\nZona ${uang(sk.zonaLo)}–${uang(sk.zonaHi)} MC · entry ${uang(sk.entry)} · SL ${uang(sk.sl)} · TP ${sk.tp.map(uang).join(" / ")} · R:R ${sk.rr?.toFixed(1) ?? "❔"}\nKonfirmasi: ${esc(sk.konfirmasi)}\n(${esc(sk.alasanPilih)})`
       : "❔ Tidak ada skenario T3 yang masih sah (SL sudah tertembus / rencana tak terbaca) — TANPA antre.",
     "",
     sk ? `🧾 PAPER PA: antre limit tiruan $${modalUsd} di entry — BUKAN order live.` : "",
-    "Skor = titik awal walk-forward, BUKAN probabilitas menang.",
-  ].filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n");
+    `${VERSI_RD} · skor = titik awal walk-forward, BUKAN probabilitas menang.`,
+  ].filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n").slice(0, 4000);
 }
 
 // ═══════════════════════════ 3. Tick ═══════════════════════════
 export interface RingkasTickRd { dievaluasi: number; siap: number; probe: number; unknown: number; habis: number; dilepas: number; ditolakKlaim: number; kartu: number; antre: number; galat: string[]; msMaks: number; panggilanMaks: number }
-interface BarisRdLalu { pada: number; skor: number | null; aksi: string; himpunan: string; cakupan_pct: number; kartu: number }
+interface BarisRdLalu { pada: number; skor: number | null; aksi: string; himpunan: string; cakupan_pct: number; kartu: number; versi_aturan: string | null }
 
 /** Perlu kartu? Pertama kali; atau aksi berubah (bolak-balik UNKNOWN↔REJECT diabaikan); atau skor bergeser ≥ `delta` sejak kartu terakhir. */
 export function perluKartuRd(kini: { skor: number | null; aksi: AksiEntry }, kartuTerakhir: { skor: number | null; aksi: string } | null, delta: number): boolean {
@@ -183,39 +230,42 @@ export async function rdTick(now = Date.now(), signal?: AbortSignal, db: Databas
   aman(() => pangkasTrade(db, now), 0);
   for (const b of aq.nilai) {
     if (signal?.aborted) break;
-    const lalu = aman(() => db.prepare("SELECT pada, skor, aksi, himpunan, cakupan_pct, kartu FROM pipa_rd WHERE pipa_token_id = ? ORDER BY pada DESC LIMIT 30").all(b.id) as BarisRdLalu[], []);
+    const lalu = aman(() => db.prepare("SELECT pada, skor, aksi, himpunan, cakupan_pct, kartu, versi_aturan FROM pipa_rd WHERE pipa_token_id = ? ORDER BY pada DESC LIMIT 30").all(b.id) as BarisRdLalu[], []);
     if (lalu[0] && now - lalu[0].pada < rd.intervalMenit * 60_000 - 5_000) continue;         // belum waktunya
     if (!STATUS_PANTAU.includes(b.status)) continue;
     const klaimId = klaim(db, b.id, b.status, STATUS_T4_JALAN, now);
     if (klaimId === null) continue;
     const t0 = Date.now();
     let h: HasilRd | null = null; let d: DataMikro | null = null; let galat: string | null = null;
+    // rencana T3 (as-of T3) dibaca SEBELUM evaluasi: SL skenario = invalidasi untuk veto INVALIDASI_T3
+    const r3 = aman(() => db.prepare("SELECT nilai_json FROM pipa_nilai WHERE pipa_token_id = ? AND tahap = 'T3' ORDER BY id DESC LIMIT 1").get(b.id) as { nilai_json: string } | undefined, undefined);
+    const n3 = aman(() => JSON.parse(r3?.nilai_json ?? "null") as { skenario?: Skenario[] } | null, null);
     try {
       const batas = new Promise<never>((_, tolak) => { setTimeout(() => tolak(new Error(`batas ${rd.batasDetikPerToken} dtk per token`)), rd.batasDetikPerToken * 1000).unref?.(); });
       d = await Promise.race([kumpulFn(db, { chain: b.chain, ca: b.ca, tokenId: b.token_id }, now, a, { maksPanggilan: rd.maksPanggilanPerToken, signal }), batas]);
-      h = nilaiRunnerDetection(d, bs.bobot);
+      h = nilaiRunnerDetection(d, bs.bobot, { slSkenario: slSkenarioDiambil(n3?.skenario) });
     } catch (err) { galat = String(err instanceof Error ? err.message : err).slice(0, 200); catatGalat(db, "rd:evaluasi", err, b.chain, b.ca); }
     const ms = Date.now() - t0;
     ring.msMaks = Math.max(ring.msMaks, ms); ring.panggilanMaks = Math.max(ring.panggilanMaks, d?.nPanggilan ?? 0);
 
-    const deret: TitikSkorRd[] = [...lalu].reverse().map((r) => ({ ts: r.pada, skor: r.skor, himpunan: r.himpunan, cakupanPct: r.cakupan_pct }));
+    // deret & kartu terakhir HANYA dari versi aturan yang SAMA — skor RD-1 tidak sebanding dengan RD-2
+    const seVersi = lalu.filter((r) => r.versi_aturan === VERSI_RD);
+    const deret: TitikSkorRd[] = [...seVersi].reverse().map((r) => ({ ts: r.pada, skor: r.skor, himpunan: r.himpunan, cakupanPct: r.cakupan_pct }));
     if (h) deret.push({ ts: now, skor: h.skor.skor, himpunan: h.skor.himpunan, cakupanPct: h.skor.cakupanPct });
     const ak = akselerasiSkor(deret);
     const aksi: AksiEntry = h?.skor.aksi ?? "UNKNOWN";
     const siap = !!h && URUTAN_AKSI.indexOf(aksi) >= URUTAN_AKSI.indexOf("VALID_ENTRY");
-    const kartuTerakhir = lalu.find((r) => r.kartu === 1) ?? null;
+    const kartuTerakhir = seVersi.find((r) => r.kartu === 1) ?? null;
     const mauKartu = !!h && perluKartuRd({ skor: h.skor.skor, aksi }, kartuTerakhir, rd.kartuUlangDeltaSkor);
 
     // READY ENTRY: rencana T3 dari pipa_nilai (as-of T3) + MC kini dari lilin terakhir
     let sk: SkenarioTerpilih | null = null;
     if (siap) {
-      const r3 = aman(() => db.prepare("SELECT nilai_json FROM pipa_nilai WHERE pipa_token_id = ? AND tahap = 'T3' ORDER BY id DESC LIMIT 1").get(b.id) as { nilai_json: string } | undefined, undefined);
-      const n3 = aman(() => JSON.parse(r3?.nilai_json ?? "null") as { skenario?: Skenario[] } | null, null);
       const mcKini = d && d.lilin.length ? d.lilin[d.lilin.length - 1]!.close : null;
       sk = pilihSkenario(n3?.skenario ?? [], mcKini);
     }
     const ke = siap ? STATUS_SIAP : "T4_ANTRE";
-    const alasan = h ? `RD ${h.skor.skor ?? "❔"} ${aksi} (cakupan ${h.skor.cakupanPct} %)` : `RD gagal: ${galat}`;
+    const alasan = h ? `RD ${h.skor.skor ?? "❔"} ${aksi} (cakupan ${h.skor.cakupanPct} %; ★5 ${h.skor.bintang5?.teks ?? "❔"}${h.skor.veto?.length ? `; VETO ${h.skor.veto.map((v) => v.kode).join("+")}` : ""})` : `RD gagal: ${galat}`;
     let rdId = 0;
     const selesai = coba(db, "rd:selesai", () => db.transaction(() => {
       const u = db.prepare("UPDATE pipa_token SET status = ?, alasan = ?, klaim_pada = NULL, klaim_id = NULL, diperbarui_pada = ? WHERE id = ? AND status = ? AND klaim_id = ?").run(ke, alasan.slice(0, 400), now, b.id, STATUS_T4_JALAN, klaimId);

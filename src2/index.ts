@@ -244,7 +244,7 @@ async function main(): Promise<void> {
     registerJob("pipa", () => 60_000, jobAman("./pipa/corong.js", "pipaTick", () => getConfig().pipa.aktif));
     // BANDING MEMEBADI vs pipa (PIPA-BANDING-1): ≤ 2 CA/tick, ≤ 10/jam, deep ≤ 4/jam (kuota terpisah); alat belajar, di luar corong.
     registerJob("pipa-banding", () => 60_000, jobAman("./pipa/bandingBadi.js", "pipaBandingTick", () => getConfig().pipa.aktif && getConfig().pipa.banding.aktif));
-    // RUNNER DETECTION (T4) + paper PA (PIPA-RD-1): ≤ 8 token, evaluasi ulang tiap 5 menit; tanpa jalur live.
+    // RUNNER DETECTION (T4) + paper PA (PIPA-RD-2; RD-1 beku): ≤ 8 token, evaluasi ulang tiap 5 menit; tanpa jalur live.
     registerJob("pipa-rd", () => 60_000, jobAman("./pipa/runnerDetection.js", "pipaRdTick", () => getConfig().pipa.aktif && getConfig().pipa.rd.aktif));
     // RUNNER STATE pasca-entry (PIPA-RS-1): PA paper diterapkan; BP live & entry manual = kartu saran saja (tanpa order).
     registerJob("pipa-rs", () => 60_000, jobAman("./pipa/runnerState.js", "pipaRsTick", () => getConfig().pipa.aktif && getConfig().pipa.rs.aktif));

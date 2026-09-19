@@ -695,7 +695,7 @@ export const ATURAN_BEKU: AturanBeku[] = [
     nilai: { t0Wajib: "pasar,data keamanan", t1Wajib: "gerbang cepat", t2Wajib: "", modalUsd: 0 },
   },
   {
-    nama: "PIPA-RD", versi: "PIPA-RD-1", dibekukanPada: BEKU(2026, 9, 19, 10, 25), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 17:25 WIB
+    nama: "PIPA-RD", versi: "PIPA-RD-1", dibekukanPada: BEKU(2026, 9, 19, 10, 25), aktif: false,   // diganti PIPA-RD-2 (19 Sep malam); baris lama tetap terbaca // waktu nyata penulisan (UTC) = 19 Sep 17:25 WIB
     rationale:
       "RUNNER DETECTION (T4) + SKOR ENTRY (T5) + paper PA — dokumen pemilik 19 Sep 2026 (tujuh gambar) + kontrak rumus PM A-F. Delapan " +
       "cek mikro murni as-of (src2/pipa/mikro): #1 absorpsi (harga akhir >= -5 %, lembah >= -12 %, >= 60 % bar volume naik & paruh akhir " +
@@ -818,6 +818,47 @@ export function aturanAktif(nama: NamaAturan): AturanBeku | null {
  * Label versi yang DICATAT pada tiap keputusan. Bila `nilaiKini` (nilai yang benar-benar dipakai kode saat ini)
  * berbeda dari nilai yang dibekukan, label mendapat akhiran `+drift:<hash>` — supaya baris hasil tidak diam-diam
  * ikut versi beku padahal ambangnya sudah bergeser.
+  {
+    nama: "PIPA-RD", versi: "PIPA-RD-2", dibekukanPada: BEKU(2026, 9, 19, 14, 0), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 21:00 WIB
+    rationale:
+      "KOREKSI PIPA-RD-1 atas keluhan pemilik (kasus $Wire robinhood 19 Sep 18:03 WIB: skor 76 VALID_ENTRY + antre paper padahal reclaim = " +
+      "BREAKDOWN nilai 5, absorpsi = BUKAN_ABSORPSI 36, memoriWallet 100 dari '1 dari 432 pembeli terbukti', konsentrasiRute 90 hanya karena " +
+      "satu pool; di kelas robinhood cek bintang-5 #1/#2/#4 tidak menentukan). PERUBAHAN: (1) memoriWallet = PANGSA pembeli terbukti profit " +
+      "berbobot ukuran beli (USD dijepit 50-5000; penyebut = SEMUA pembeli independen): tipis (< 3 wallet terbukti ATAU pangsa < 5 %) -> " +
+      "nilai 10-35 WASPADA, tidak pernah > 35; 0 terbukti padahal >= 50 % berprofil -> 15 GAGAL; cukup -> 40 + 60 x (pangsa-5 %)/(25 %-5 %), " +
+      "LOLOS bila >= 60; poin tier hanya dicatat. (2) Tanpa hadiah untuk ketiadaan informasi: konsentrasiRute satu pool = 50 'tanpa sinyal', " +
+      "tinggi (60-85) hanya bila >= 2 pool, pool utama >= $20k dan porsi >= 80 %; terpecah < 50 % = 35; trenHolder datar (|d| < 1 %) = 50; " +
+      "likuiditasDasar arah datar = +0 (dulu +8). (3) Robinhood/Arc: komponen structure (#2 reclaim + #4 reakumulasi) DITAMBAH dan WAJIB; " +
+      "bobot 15/10/15/20/15/25 (liquidityMigration/routeConcentration/walletCohorts/volumeTvlEfficiency/newWalletBehavior/structure) = TITIK " +
+      "AWAL dalam semangat lima fokus pemilik; #1 absorpsi tetap di volumeTvlEfficiency. Solana & BSC tidak berubah (sudah membobot absorpsi " +
+      "& structure). (4) VETO di atas skor, tidak bisa ditutup komponen lain: reclaim bervonis GAGAL (BREAKDOWN / JEBOL_BELUM_REBUT / " +
+      "REBUT_LALU_JEBOL_LAGI) -> aksi maks WATCH; absorpsi BUKAN_ABSORPSI bersamaan volume-tanpa-harga DISTRIBUSI -> REJECT; MC as-of <= SL " +
+      "semua skenario T3 yang diambil -> REJECT. (5) SYARAT bintang-5 (#1-#5): aksi >= VALID_ENTRY butuh >= 3 LOLOS, 0 GAGAL, <= 1 UNKNOWN, " +
+      "selain itu turun ke SMALL_PROBE; SMALL_PROBE butuh >= 2 LOLOS & 0 GAGAL, selain itu WATCH. Ambang = TITIK AWAL. (6) Pengumpul: harga " +
+      "dari lilin diisi-maju saat lilin kosong (tanpa trade = harga tetap, <= 4 bar), Robinhood mendapat seri harga & likuiditas dari rh_swap " +
+      "(harga = quote/token per menit dijangkarkan ke skala lilin; likuiditas = L x sqrt(harga) dijangkarkan ke reserve USD terukur, berlabel " +
+      "perkiraan) sehingga likuiditas 2 jam ke belakang tidak lagi kosong hanya karena potret pool baru mulai saat token masuk T4. (7) Kartu " +
+      "menampilkan nilai + label + bukti tiap cek, hitungan bintang-5, kontribusi komponen, veto, alasan aksi, penyebab tiap UNKNOWN. Deret " +
+      "akselerasi & kartu-terakhir hanya antar baris versi SAMA. Interval skor, cakupan >= 60 %, LADS v2, batas tick, paper PA = sama dengan " +
+      "RD-1. Posisi/antre PA dari RD-1 dibiarkan berjalan; antre baru bertanda PIPA-RD-2.",
+    universe: "token pipa berstatus PLAN/T4_ANTRE (lolos T0-T3); solana, bsc, robinhood (arc memakai tabel robinhood); paper saja",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "ALLINU", "DOG", "XP", "WIRE (robinhood 0x15f3...0859, 19 Sep 18:03 WIB)"],
+    nilai: {
+      solLiquidity: 15, solBuySellFlow: 20, solWalletQuality: 20, solHolderDistribution: 15, solVolumeAcceleration: 10, solStructure: 10, solMarketMemory: 10,
+      bscLiquidityRegime: 25, bscHolderRotation: 20, bscBuySellFlow: 15, bscVolumeExpansion: 15, bscWalletQuality: 10, bscStructure: 10, bscMemory: 5,
+      rhLiquidityMigration: 15, rhRouteConcentration: 10, rhWalletCohorts: 15, rhVolumeTvlEfficiency: 20, rhNewWalletBehavior: 15, rhStructure: 25,
+      solWajib: "buySellFlow,liquidity,structure", bscWajib: "buySellFlow,liquidityRegime,structure", rhWajib: "volumeTvlEfficiency,liquidityMigration,structure",
+      batasWatch: 55, batasProbe: 65, batasValid: 75, batasHigh: 85, cakupanMinPct: 60,
+      b5ValidLolosMin: 3, b5ValidUnknownMaks: 1, b5ProbeLolosMin: 2, b5GagalMaks: 0,
+      vetoBreakdownMaks: "WATCH", vetoDistribusi: "REJECT", vetoInvalidasiT3: "REJECT",
+      memMinTerbukti: 3, memPangsaMin: 0.05, memPangsaPenuh: 0.25, memUsdMin: 50, memUsdMaks: 5000, memTipisMaks: 35, memCakupanNegatif: 0.5,
+      ruteSatuPool: 50, ruteLiqSehatUsd: 20000, rutePorsiKonsentrasi: 0.8, rutePorsiTerpecah: 0.5, holderDatar: 50, liqArahDatar: 0,
+      isiMajuLilinBar: 4,
+      ladsDemand: 0.25, ladsLiquidity: 0.2, ladsSmartWallet: 0.2, ladsRotation: 0.15, ladsRunnerMemory: 0.1, ladsVolumeEfficiency: 0.1, ladsPenalti: 0.2,
+      intervalMenit: 5, jendelaJam: 6, maksToken: 8, maksPanggilanPerToken: 15, maksKartuPerJam: 6, kartuUlangDeltaSkor: 8,
+      paModalUsd: 20, paAntreJam: 24, paTahanJam: 72, paBiayaPct: 2, paLive: false,
+    },
+  },
  */
 export function versiEfektif(nama: NamaAturan, nilaiKini?: Record<string, number | string | boolean>): string {
   const a = aturanAktif(nama);

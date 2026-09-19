@@ -6,7 +6,8 @@ import { clamp, lilinTertutup, nilaiAsOf, pct, usd, type PoolToken, type TitikSe
 import { konsentrasiRute } from "./migrasiLikuiditas.js";
 
 export type KodePelengkap = "likuiditasDasar" | "trenHolder" | "memoriPasar" | "konsentrasiRute";
-export interface HasilPelengkap { kode: KodePelengkap; nilai: number | null; bukti: string; mentah: Record<string, unknown> }
+/** `tanpaSinyal` (PIPA-RD-2): terukur tetapi DATAR / tidak membedakan apa pun → nilai NETRAL 50, tidak pernah hadiah. */
+export interface HasilPelengkap { kode: KodePelengkap; nilai: number | null; bukti: string; mentah: Record<string, unknown>; tanpaSinyal?: boolean }
 
 /** Likuiditas: tingkat (vs $20k soft MEMEBADI) + arah 2 jam. */
 export function likuiditasDasar(seri: ReadonlyArray<TitikSeri>, asOf: number): HasilPelengkap {
@@ -14,8 +15,9 @@ export function likuiditasDasar(seri: ReadonlyArray<TitikSeri>, asOf: number): H
   if (kini === null) return { kode: "likuiditasDasar", nilai: null, bukti: "❔ likuiditas as-of tidak terbaca", mentah: {} };
   const d = lalu !== null ? (kini / lalu - 1) * 100 : null;
   const tingkat = kini >= 100_000 ? 70 : kini >= 50_000 ? 62 : kini >= 20_000 ? 52 : kini >= 10_000 ? 35 : 15;
-  const arah = d === null ? 0 : d >= 5 ? 15 : d >= -5 ? 8 : d >= -15 ? -10 : -30;
-  return { kode: "likuiditasDasar", nilai: clamp(tingkat + arah), bukti: `likuiditas ${usd(kini)} (${pct(d)} / 2 jam)`, mentah: { liqKini: kini, liq2jLalu: lalu, dLiq2jPct: d } };
+  // PIPA-RD-2: arah DATAR (−5..+5 %) atau tak terukur = 0 poin (dulu +8 "gratis"); hanya NAIK nyata yang menambah.
+  const arah = d === null ? 0 : d >= 5 ? 15 : d >= -5 ? 0 : d >= -15 ? -10 : -30;
+  return { kode: "likuiditasDasar", nilai: clamp(tingkat + arah), bukti: `likuiditas ${usd(kini)} (${d === null ? "arah 2 jam ❔ belum ada pembanding" : `${pct(d)} / 2 jam${d >= -5 && d < 5 ? ", datar = tanpa tambahan" : ""}`})`, mentah: { liqKini: kini, liq2jLalu: lalu, dLiq2jPct: d } };
 }
 
 /** Tren jumlah holder 1 jam. */
@@ -23,7 +25,8 @@ export function trenHolder(seri: ReadonlyArray<TitikSeri>, asOf: number): HasilP
   const kini = nilaiAsOf(seri, asOf, "holders", 30 * 60_000); const lalu = nilaiAsOf(seri, asOf - 3600e3, "holders", 40 * 60_000);
   if (kini === null || lalu === null) return { kode: "trenHolder", nilai: null, bukti: "❔ jumlah holder as-of tidak terbaca", mentah: { holdersKini: kini, holders1jLalu: lalu } };
   const d = (kini / lalu - 1) * 100;
-  return { kode: "trenHolder", nilai: clamp(d >= 10 ? 85 : d >= 3 ? 70 : d >= 0 ? 55 : d >= -3 ? 40 : 15), bukti: `holder ${lalu}→${kini} (${pct(d)} / jam)`, mentah: { holdersKini: kini, holders1jLalu: lalu, dHolderPct: d } };
+  const datar = d > -1 && d < 1;                       // PIPA-RD-2: datar = NETRAL 50 "tanpa sinyal" (dulu 55)
+  return { kode: "trenHolder", tanpaSinyal: datar, nilai: clamp(d >= 10 ? 85 : d >= 3 ? 70 : d >= 1 ? 58 : datar ? 50 : d >= -3 ? 40 : 15), bukti: `holder ${lalu}→${kini} (${pct(d)} / jam)${datar ? " — datar, tanpa sinyal" : ""}`, mentah: { holdersKini: kini, holders1jLalu: lalu, dHolderPct: d } };
 }
 
 /** Memori pasar: token PERNAH lari (puncak ÷ dasar sebelum puncak) dan kini masih menyimpan sebagian kenaikan. */
@@ -38,10 +41,22 @@ export function memoriPasar(lilin: ReadonlyArray<LilinMc>, asOf: number): HasilP
   return { kode: "memoriPasar", nilai: clamp(pernahLari + posisi), bukti: `pernah lari ${kali.toFixed(1)}× (puncak ${usd(ath)}), kini −${ddPct.toFixed(0)} % dari puncak`, mentah: { athMc: ath, dasarMc: dasar, lariKali: kali, drawdownPct: ddPct, barSejakAth: l.length - 1 - iAth } };
 }
 
-/** Konsentrasi rute (Robinhood): porsi likuiditas di pool terbesar. Titik awal: satu pool dalam = rute jual sederhana. */
-export function nilaiKonsentrasiRute(pool: ReadonlyArray<PoolToken> | null): HasilPelengkap {
-  if (!pool || !pool.length) return { kode: "konsentrasiRute", nilai: null, bukti: "❔ daftar pool tidak tersedia", mentah: {} };
+/**
+ * Konsentrasi rute (Robinhood). PIPA-RD-2: SATU pool = NETRAL 50 "tanpa sinyal" — ketiadaan pool lain BUKAN informasi
+ * (RD-1 memberi 90 hanya karena cuma ada satu pool: kasus $Wire). Nilai tinggi HANYA bila ≥ 2 pool DAN likuiditas sehat
+ * (pool utama ≥ $20k) terkonsentrasi di pool utama (≥ 80 % → 60..85). Terpecah (< 50 %) = 35; pool utama tipis = maks 45.
+ */
+export const OPSI_RUTE = { liqSehatUsd: 20_000, porsiKonsentrasi: 0.8, porsiTerpecah: 0.5 };
+export function nilaiKonsentrasiRute(pool: ReadonlyArray<PoolToken> | null, o = OPSI_RUTE): HasilPelengkap {
+  if (!pool || !pool.length) return { kode: "konsentrasiRute", nilai: null, bukti: "❔ daftar pool tidak tersedia (DexScreener tidak mengembalikan pair token ini)", mentah: {} };
   const k = konsentrasiRute(pool);
-  if (k.porsiUtama === null) return { kode: "konsentrasiRute", nilai: null, bukti: "❔ likuiditas pool tidak terukur", mentah: { ...k } };
-  return { kode: "konsentrasiRute", nilai: clamp(30 + k.porsiUtama * 60), bukti: `${k.nPool} pool, ${(k.porsiUtama * 100).toFixed(0)} % likuiditas di pool utama`, mentah: { ...k } };
+  if (k.porsiUtama === null) return { kode: "konsentrasiRute", nilai: null, bukti: "❔ likuiditas pool tidak terukur (pair ada, kolom liquidity.usd kosong)", mentah: { ...k } };
+  const liqUtama = Math.max(0, ...pool.map((p) => (typeof p.liqUsd === "number" && p.liqUsd > 0 ? p.liqUsd : 0)));
+  const mentah = { ...k, liqUtamaUsd: liqUtama };
+  if (k.nPool < 2) return { kode: "konsentrasiRute", nilai: 50, tanpaSinyal: true, bukti: `hanya 1 pool (${usd(liqUtama)}) — tidak ada rute lain untuk dibandingkan: NETRAL 50, tanpa sinyal`, mentah };
+  const teks = `${k.nPool} pool, ${(k.porsiUtama * 100).toFixed(0)} % likuiditas di pool utama ${usd(liqUtama)}`;
+  if (liqUtama < o.liqSehatUsd) return { kode: "konsentrasiRute", nilai: Math.min(45, k.porsiUtama >= o.porsiTerpecah ? 45 : 35), bukti: `${teks} — pool utama TIPIS (< ${usd(o.liqSehatUsd)})`, mentah };
+  if (k.porsiUtama >= o.porsiKonsentrasi) return { kode: "konsentrasiRute", nilai: clamp(60 + ((k.porsiUtama - o.porsiKonsentrasi) / (1 - o.porsiKonsentrasi)) * 25), bukti: `${teks} — terkonsentrasi & sehat`, mentah };
+  if (k.porsiUtama >= o.porsiTerpecah) return { kode: "konsentrasiRute", nilai: 50, tanpaSinyal: true, bukti: `${teks} — tidak terkonsentrasi jelas: netral`, mentah };
+  return { kode: "konsentrasiRute", nilai: 35, bukti: `${teks} — likuiditas TERPECAH`, mentah };
 }

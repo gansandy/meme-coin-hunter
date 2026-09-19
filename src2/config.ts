@@ -1864,7 +1864,7 @@ export const ConfigSchema = z.object({
       kanal: z.array(z.string()).default(["CA grade A", "CA DARI MEMBER", "TOKEN HOT DI X", "BADI ALPHA"]),
       kanalBotSaja: z.array(z.string()).default(["General"]),   // hanya bila pengirim bot / pemilik grup
     }).default({ aktif: true, dedupJam: 6, maksPerJam: 10, maksDeepPerJam: 4, maksKartuPerJam: 6, maksPerTick: 2, antreKedaluwarsaMenit: 30, klaimBasiMenit: 10, peran: { memebadi_bot: "TEMON", "anggota#72dfd2": "TEMON", badidogbot: "BADIDOG" }, kanal: ["CA grade A", "CA DARI MEMBER", "TOKEN HOT DI X", "BADI ALPHA"], kanalBotSaja: ["General"] }),
-    // RUNNER DETECTION (T4, PIPA-RD-1, 19 Sep 2026): 8 cek mikro + skor entry per chain. Bobot = dokumen pemilik (titik awal walk-forward).
+    // RUNNER DETECTION (T4, PIPA-RD-2 — RD-1 beku, 19 Sep 2026): 8 cek mikro + skor entry per chain. Bobot = dokumen pemilik (titik awal walk-forward).
     rd: z.object({
       aktif: z.boolean().default(true),
       intervalMenit: z.number().min(1).default(5),                 // evaluasi ulang tiap 5 menit
@@ -1880,7 +1880,8 @@ export const ConfigSchema = z.object({
       bobot: {
         solana: { liquidity: 15, buySellFlow: 20, walletQuality: 20, holderDistribution: 15, volumeAcceleration: 10, structure: 10, marketMemory: 10 },
         bsc: { liquidityRegime: 25, holderRotation: 20, buySellFlow: 15, volumeExpansion: 15, walletQuality: 10, structure: 10, memory: 5 },
-        robinhood: { liquidityMigration: 20, routeConcentration: 20, walletCohorts: 20, volumeTvlEfficiency: 20, newWalletBehavior: 20 },
+        // PIPA-RD-2 (19 Sep malam): + structure (#2 reclaim, #4 reakumulasi) — cek ★5 harus menentukan; titik awal.
+        robinhood: { liquidityMigration: 15, routeConcentration: 10, walletCohorts: 15, volumeTvlEfficiency: 20, newWalletBehavior: 15, structure: 25 },
       },
     }),
     // RUNNER STATE (pasca-entry, PIPA-RS-1, 19 Sep 2026): PA paper = aturan diterapkan; BP live & manual = KARTU SARAN saja.
@@ -1925,7 +1926,7 @@ export const ConfigSchema = z.object({
       bobot: {
         solana: { liquidity: 15, buySellFlow: 20, walletQuality: 20, holderDistribution: 15, volumeAcceleration: 10, structure: 10, marketMemory: 10 },
         bsc: { liquidityRegime: 25, holderRotation: 20, buySellFlow: 15, volumeExpansion: 15, walletQuality: 10, structure: 10, memory: 5 },
-        robinhood: { liquidityMigration: 20, routeConcentration: 20, walletCohorts: 20, volumeTvlEfficiency: 20, newWalletBehavior: 20 },
+        robinhood: { liquidityMigration: 15, routeConcentration: 10, walletCohorts: 15, volumeTvlEfficiency: 20, newWalletBehavior: 15, structure: 25 },
       },
     },
     rs: { aktif: true, terapkanPa: true, maksPosisi: 6, intervalEvalMenit: 5, maksPanggilanPerPosisi: 8, kartuDeltaSkor: 8, tslBufferPct: 2.5, tahanMaksJam: 72 },

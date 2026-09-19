@@ -8,10 +8,18 @@
 //   `cakupanPct` (bobot terukur ÷ bobot total). Cakupan < 60 % ATAU komponen WAJIB hilang → vonis UNKNOWN (aksi UNKNOWN).
 // • Skor BUKAN probabilitas. Interval tanpa overlap: s<55 reject · 55≤s<65 watch · 65≤s<75 small probe · 75≤s<85 valid
 //   entry · s≥85 high conviction. Nilai ABSOLUT — titik awal walk-forward; normalisasi persentil menyusul (Fase 3).
-import type { KodeMikro } from "./mikro/tipe.js";
+//
+// PIPA-RD-2 (19 Sep 2026 malam, kasus $Wire: skor 76 VALID_ENTRY padahal reclaim = BREAKDOWN & absorpsi = BUKAN_ABSORPSI):
+//   1. Robinhood/Arc: komponen `structure` (#2 reclaim + #4 reakumulasi) DITAMBAHKAN dan WAJIB; bobot disusun ulang
+//      15/10/15/20/15/25 (titik awal). #1 absorpsi tetap di volumeTvlEfficiency. Semua kelas kini membobot absorpsi & struktur.
+//   2. `gerbangBintang5`: VETO keras di atas skor + syarat jumlah cek ★5 untuk aksi ≥ SMALL_PROBE. Skor tinggi TIDAK bisa
+//      menutup veto. Ambang (3 LOLOS / 0 GAGAL / ≤ 1 ❔; probe 2 LOLOS / 0 GAGAL) = TITIK AWAL.
+//   3. Nilai "gratis" dihapus di sumbernya (memoriWallet proporsional, konsentrasiRute 1 pool = 50, holder datar = 50).
+//   Bobot RD-1 dibekukan di `aturanVersi` (PIPA-RD-1, aktif: false); baris lama `pipa_rd` tetap terbaca lewat `versi_aturan`.
+import type { KodeMikro, VonisMikro } from "./mikro/tipe.js";
 import type { KodePelengkap } from "./mikro/pelengkap.js";
 
-export const VERSI_RD = "PIPA-RD-1";
+export const VERSI_RD = "PIPA-RD-2";
 export type KelasBobot = "solana" | "bsc" | "robinhood";
 export type SumberKomponen = KodeMikro | KodePelengkap;
 export type AksiEntry = "REJECT" | "WATCH" | "SMALL_PROBE" | "VALID_ENTRY" | "HIGH_CONVICTION" | "UNKNOWN";
@@ -23,8 +31,10 @@ export const BOBOT_BAKU: Record<KelasBobot, Record<string, number>> = {
   solana: { liquidity: 15, buySellFlow: 20, walletQuality: 20, holderDistribution: 15, volumeAcceleration: 10, structure: 10, marketMemory: 10 },
   // BSC "liquidity + holder rotation"
   bsc: { liquidityRegime: 25, holderRotation: 20, buySellFlow: 15, volumeExpansion: 15, walletQuality: 10, structure: 10, memory: 5 },
-  // ROBINHOOD — lima fokus pemilik, bobot awal rata (TITIK AWAL)
-  robinhood: { liquidityMigration: 20, routeConcentration: 20, walletCohorts: 20, volumeTvlEfficiency: 20, newWalletBehavior: 20 },
+  // ROBINHOOD — lima fokus pemilik + `structure` (RD-2: cek ★5 #2/#4 harus menentukan). TITIK AWAL: flow/efisiensi (memuat ★5
+  // #1 & #3) 20, structure (★5 #2 & #4) 25, wallet cohorts (★5 #5) 15, liquidity migration 15, new-wallet behavior 15,
+  // route concentration 10 (paling sering "tanpa sinyal": mayoritas token RH hanya punya satu pool).
+  robinhood: { liquidityMigration: 15, routeConcentration: 10, walletCohorts: 15, volumeTvlEfficiency: 20, newWalletBehavior: 15, structure: 25 },
 };
 
 /** Komponen ← sumber (rata sumber yang TERUKUR). Tiap cek mikro muncul tepat sekali per chain. */
@@ -39,17 +49,17 @@ export const PEMETAAN: Record<KelasBobot, Record<string, SumberKomponen[]>> = {
   },
   robinhood: {
     liquidityMigration: ["migrasiLikuiditas", "likuiditasDasar"], routeConcentration: ["konsentrasiRute"], walletCohorts: ["memoriWallet"],
-    volumeTvlEfficiency: ["efisiensiTurun", "volumeTanpaHarga", "absorpsi"], newWalletBehavior: ["rotasiWallet"],
+    volumeTvlEfficiency: ["efisiensiTurun", "volumeTanpaHarga", "absorpsi"], newWalletBehavior: ["rotasiWallet"], structure: ["reclaim", "reakumulasi"],
   },
 };
-/** Robinhood: #2 reclaim & #4 reakumulasi TIDAK masuk lima fokus pemilik → tampil di kartu, tidak berbobot (tertulis, bukan lupa). */
-export const TANPA_BOBOT: Record<KelasBobot, SumberKomponen[]> = { solana: [], bsc: [], robinhood: ["reclaim", "reakumulasi", "trenHolder", "memoriPasar"] };
+/** Robinhood: pelengkap trenHolder & memoriPasar tampil di kartu, tidak berbobot. (RD-1 juga tidak membobot #2/#4 — dicabut di RD-2.) */
+export const TANPA_BOBOT: Record<KelasBobot, SumberKomponen[]> = { solana: [], bsc: [], robinhood: ["trenHolder", "memoriPasar"] };
 
 /** Komponen WAJIB terukur sebelum aksi apa pun selain UNKNOWN boleh keluar. */
 export const WAJIB: Record<KelasBobot, string[]> = {
   solana: ["buySellFlow", "liquidity", "structure"],
   bsc: ["buySellFlow", "liquidityRegime", "structure"],
-  robinhood: ["volumeTvlEfficiency", "liquidityMigration"],
+  robinhood: ["volumeTvlEfficiency", "liquidityMigration", "structure"],
 };
 export const CAKUPAN_MIN_PCT = 60;
 export const BATAS_AKSI = { watch: 55, probe: 65, valid: 75, high: 85 } as const;
@@ -72,6 +82,61 @@ export interface HasilSkorEntry {
   /** himpunan komponen terukur (urut abjad) — akselerasi HANYA dibandingkan antar-snapshot dengan himpunan SAMA. */
   himpunan: string;
   alasan: string;
+  /** PIPA-RD-2 — diisi `gerbangBintang5`; tanpa gerbang = undefined (uji rumus skor murni). */
+  aksiSkor?: AksiEntry;
+  bintang5?: RingkasBintang5;
+  veto?: VetoRd[];
+}
+
+// ═══════════════════════════ PIPA-RD-2: VETO + syarat cek ★5 ═══════════════════════════
+export const BINTANG5: KodeMikro[] = ["absorpsi", "reclaim", "efisiensiTurun", "reakumulasi", "memoriWallet"];
+/** TITIK AWAL (perintah pemilik 19 Sep): READY ENTRY butuh ≥ 3 ★5 LOLOS, 0 GAGAL, ≤ 1 ❔; SMALL_PROBE ≥ 2 LOLOS, 0 GAGAL. */
+export const SYARAT_B5 = { validLolosMin: 3, validUnknownMaks: 1, probeLolosMin: 2, gagalMaks: 0 } as const;
+export interface RingkasBintang5 { lolos: KodeMikro[]; waspada: KodeMikro[]; gagal: KodeMikro[]; unknown: KodeMikro[]; teks: string }
+export interface VetoRd { kode: "BREAKDOWN" | "DISTRIBUSI" | "INVALIDASI_T3"; maks: "WATCH" | "REJECT"; alasan: string }
+export type CekRingkas = Partial<Record<KodeMikro, { vonis: VonisMikro; label: string; nilai?: number | null }>>;
+export interface KonteksGerbang { mcKini?: number | null; slSkenario?: number[] | null }
+
+export function ringkasBintang5(cek: CekRingkas): RingkasBintang5 {
+  const r: RingkasBintang5 = { lolos: [], waspada: [], gagal: [], unknown: [], teks: "" };
+  for (const k of BINTANG5) { const v = cek[k]?.vonis ?? "UNKNOWN"; (v === "LOLOS" ? r.lolos : v === "WASPADA" ? r.waspada : v === "GAGAL" ? r.gagal : r.unknown).push(k); }
+  r.teks = `${r.lolos.length} LOLOS · ${r.gagal.length} GAGAL · ${r.waspada.length} ⚠️ · ${r.unknown.length} ❔`;
+  return r;
+}
+const turunkan = (a: AksiEntry, maks: AksiEntry): AksiEntry => (URUTAN_AKSI.indexOf(a) > URUTAN_AKSI.indexOf(maks) ? maks : a);
+
+/**
+ * Lapisan DI ATAS skor. (b) VETO: reclaim GAGAL (tutup di bawah support, belum/tidak direbut, atau direbut lalu jebol lagi)
+ * → maks WATCH; absorpsi BUKAN_ABSORPSI + volume-tanpa-harga DISTRIBUSI → REJECT; MC as-of ≤ SL SEMUA skenario T3 yang
+ * diambil → REJECT. (c) syarat jumlah ★5. Aksi UNKNOWN tetap UNKNOWN kecuali veto REJECT (bukti terukur bahwa tesis batal).
+ */
+export function gerbangBintang5(s: HasilSkorEntry, cek: CekRingkas, k: KonteksGerbang = {}): HasilSkorEntry {
+  const b5 = ringkasBintang5(cek);
+  const veto: VetoRd[] = [];
+  const rc = cek.reclaim;
+  if (rc && rc.vonis === "GAGAL") veto.push({ kode: "BREAKDOWN", maks: "WATCH", alasan: `reclaim(#2) = ${rc.label}: struktur JEBOL (tutup di bawah support, tidak direbut) — aksi maksimal WATCH berapa pun skornya` });
+  if (cek.absorpsi?.label === "BUKAN_ABSORPSI" && cek.volumeTanpaHarga?.label === "DISTRIBUSI") veto.push({ kode: "DISTRIBUSI", maks: "REJECT", alasan: "absorpsi(#1) BUKAN_ABSORPSI bersamaan volume-tanpa-harga(#8) DISTRIBUSI (volume naik, smart wallet & likuiditas turun) — REJECT" });
+  const sl = (k.slSkenario ?? []).filter((x) => Number.isFinite(x) && x > 0);
+  if (typeof k.mcKini === "number" && k.mcKini > 0 && sl.length && sl.every((x) => k.mcKini! <= x)) veto.push({ kode: "INVALIDASI_T3", maks: "REJECT", alasan: `MC as-of ${Math.round(k.mcKini)} sudah di bawah invalidasi (SL) semua skenario T3 yang diambil (${sl.map((x) => Math.round(x)).join(" / ")}) — REJECT` });
+
+  let aksi = s.aksi; const alasan: string[] = [];
+  if (aksi !== "UNKNOWN") {
+    const tinggi = URUTAN_AKSI.indexOf(aksi) >= URUTAN_AKSI.indexOf("VALID_ENTRY");
+    if (tinggi && !(b5.lolos.length >= SYARAT_B5.validLolosMin && b5.gagal.length <= SYARAT_B5.gagalMaks && b5.unknown.length <= SYARAT_B5.validUnknownMaks)) {
+      aksi = "SMALL_PROBE"; alasan.push(`skor ${s.skor} setara ${s.aksi} TETAPI syarat ★5 (≥ ${SYARAT_B5.validLolosMin} LOLOS, 0 GAGAL, ≤ ${SYARAT_B5.validUnknownMaks} ❔) tidak terpenuhi: ${b5.teks}`);
+    }
+    if (aksi === "SMALL_PROBE" && !(b5.lolos.length >= SYARAT_B5.probeLolosMin && b5.gagal.length <= SYARAT_B5.gagalMaks)) {
+      aksi = "WATCH"; alasan.push(`SMALL_PROBE butuh ≥ ${SYARAT_B5.probeLolosMin} ★5 LOLOS & 0 GAGAL (${b5.teks}) → WATCH`);
+    }
+  }
+  for (const v of veto) {
+    if (aksi === "UNKNOWN" && v.maks !== "REJECT") continue;
+    const baru = aksi === "UNKNOWN" ? "REJECT" : turunkan(aksi, v.maks);
+    alasan.push(`VETO ${v.kode}: ${v.alasan}`);
+    aksi = baru;
+  }
+  const berubah = aksi !== s.aksi;
+  return { ...s, aksiSkor: s.aksi, aksi, vonis: aksi === "UNKNOWN" ? "UNKNOWN" : "TERUKUR", bintang5: b5, veto, alasan: alasan.length ? `${s.alasan} · ${alasan.join(" · ")}${berubah ? ` ⇒ ${aksi}` : ` (aksi dari skor sudah ${aksi})`}` : `${s.alasan} · ★5 ${b5.teks} · tanpa veto` };
 }
 
 export function hitungSkorEntry(chain: string, nilai: Partial<Record<SumberKomponen, number | null>>, bobotIn?: Record<string, Record<string, number>> | null): HasilSkorEntry {

@@ -1,4 +1,4 @@
-// UJI PIPA FASE 2 — delapan cek mikro + skor entry + LADS v2 + akselerasi (PIPA-RD-1). MURNI, tanpa DB/jaringan.
+// UJI PIPA FASE 2 — delapan cek mikro + skor entry + LADS v2 + akselerasi (PIPA-RD-2; RD-1 beku). MURNI, tanpa DB/jaringan.
 //   npx tsx src2/alat/uji-pipa-mikro.ts
 import type { PeriodeDepth } from "../keputusan/depthAsOf.js";
 import { getConfig } from "../config.js";
@@ -10,9 +10,11 @@ import { cekMemoriWallet, riwayatPembeliToken } from "../pipa/mikro/memoriWallet
 import { cekRotasiWallet } from "../pipa/mikro/rotasiWallet.js";
 import { cekMigrasiLikuiditas } from "../pipa/mikro/migrasiLikuiditas.js";
 import { cekVolumeTanpaHarga } from "../pipa/mikro/volumeTanpaHarga.js";
-import { INFO_MIKRO, URUTAN_MIKRO, type KodeMikro, type TierWallet } from "../pipa/mikro/tipe.js";
-import { akselerasiSkor, aksiDari, BOBOT_BAKU, BOBOT_LADS, hitungLads, hitungSkorEntry, PEMETAAN, penaltiResponsHarga, TANPA_BOBOT, WAJIB, type KelasBobot } from "../pipa/skorMasuk.js";
-import { nilaiRunnerDetection } from "../pipa/runnerDetection.js";
+import { hasil as hasilMikro, INFO_MIKRO, takTerukur, URUTAN_MIKRO, type HasilMikro, type KodeMikro, type TierWallet } from "../pipa/mikro/tipe.js";
+import { likuiditasDasar, nilaiKonsentrasiRute, trenHolder } from "../pipa/mikro/pelengkap.js";
+import { sisipSeriSwap, titikDariLilin, titikSwapPerMenit } from "../pipa/mikro/kumpul.js";
+import { akselerasiSkor, aksiDari, BINTANG5, BOBOT_BAKU, BOBOT_LADS, gerbangBintang5, VERSI_RD, hitungLads, hitungSkorEntry, PEMETAAN, penaltiResponsHarga, TANPA_BOBOT, WAJIB, type KelasBobot } from "../pipa/skorMasuk.js";
+import { kartuReadyEntry, kartuRunnerDetection, nilaiRunnerDetection, type HasilRd } from "../pipa/runnerDetection.js";
 import { ATURAN_BEKU, aturanAktif } from "../keputusan/aturanVersi.js";
 import { bin, contohAbsorpsi, dataBagus, hebat, KINI, lilin, lilinDenganSupport, lilinKompresi, M15, M5, pembeli, pool, titik } from "./pipa-mikro-sintetis.js";
 
@@ -163,7 +165,8 @@ console.log("\nSKOR ENTRY per chain");
     const sekali = URUTAN_MIKRO.every((m) => pakai.filter((x) => x === m).length + TANPA_BOBOT[k].filter((x) => x === m).length === 1);
     harap(total === 100 && sekali && sama(Object.keys(BOBOT_BAKU[k]).sort(), Object.keys(PEMETAAN[k]).sort()) && WAJIB[k].every((w) => w in BOBOT_BAKU[k]), `${k}: bobot = 100, tiap cek mikro muncul TEPAT sekali (bintang tidak dihitung dua kali), wajib ⊂ komponen`);
   }
-  harap(BOBOT_BAKU.solana.buySellFlow === 20 && BOBOT_BAKU.solana.walletQuality === 20 && BOBOT_BAKU.bsc.liquidityRegime === 25 && BOBOT_BAKU.bsc.holderRotation === 20 && BOBOT_BAKU.bsc.memory === 5 && Object.values(BOBOT_BAKU.robinhood).every((x) => x === 20), "bobot = dokumen pemilik (Solana 15/20/20/15/10/10/10 · BSC 25/20/15/15/10/10/5 · RH rata 20)");
+  harap(BOBOT_BAKU.solana.buySellFlow === 20 && BOBOT_BAKU.solana.walletQuality === 20 && BOBOT_BAKU.bsc.liquidityRegime === 25 && BOBOT_BAKU.bsc.holderRotation === 20 && BOBOT_BAKU.bsc.memory === 5 && sama(BOBOT_BAKU.robinhood, { liquidityMigration: 15, routeConcentration: 10, walletCohorts: 15, volumeTvlEfficiency: 20, newWalletBehavior: 15, structure: 25 }), "bobot = dokumen pemilik (Solana 15/20/20/15/10/10/10 · BSC 25/20/15/15/10/10/5) · RH RD-2 15/10/15/20/15/25 (+structure)");
+  for (const k of ["solana", "bsc", "robinhood"] as KelasBobot[]) { const pakai = Object.values(PEMETAAN[k]).flat(); harap(pakai.includes("absorpsi") && pakai.includes("reclaim") && pakai.includes("reakumulasi") && WAJIB[k].includes("structure"), `${k}: absorpsi & struktur/reclaim BERBOBOT, structure WAJIB (RD-2)`); }
   harap(sama(getConfig().pipa.rd.bobot, BOBOT_BAKU), "config pipa.rd.bobot = BOBOT_BAKU");
   const semua = { absorpsi: 80, efisiensiTurun: 80, memoriWallet: 80, rotasiWallet: 80, trenHolder: 80, volumeTanpaHarga: 80, reclaim: 80, reakumulasi: 80, memoriPasar: 80, likuiditasDasar: 80, migrasiLikuiditas: 80 };
   const penuh = hitungSkorEntry("bsc", semua);
@@ -177,7 +180,9 @@ console.log("\nSKOR ENTRY per chain");
   const tipis = hitungSkorEntry("bsc", { absorpsi: 95, likuiditasDasar: 95, reclaim: 95 });
   harap(tipis.skor === 95 && tipis.cakupanPct === 50 && tipis.aksi === "UNKNOWN", "cakupan 50 % < 60 % → UNKNOWN walau skor 95 (hilang TIDAK menaikkan conviction)");
   const rh = hitungSkorEntry("robinhood", { migrasiLikuiditas: 70, konsentrasiRute: 90, efisiensiTurun: 85, reclaim: 99 });
-  harap(rh.cakupanPct === 60 && rh.aksi === "VALID_ENTRY" && Math.abs(rh.skor! - 81.7) < 0.05 && hitungSkorEntry("arc", {}).kelas === "robinhood", "Robinhood: 3/5 komponen = 60 % cukup; #2 reclaim tampil tapi TIDAK berbobot; Arc memakai tabel RH");
+  harap(rh.cakupanPct === 70 && rh.aksi === "HIGH_CONVICTION" && Math.abs(rh.skor! - 87.5) < 0.05 && hitungSkorEntry("arc", {}).kelas === "robinhood", "Robinhood RD-2: #2 reclaim BERBOBOT (structure 25) → 4/6 komponen = 70 %; Arc memakai tabel RH");
+  const rhTanpa = hitungSkorEntry("robinhood", { migrasiLikuiditas: 70, konsentrasiRute: 90, efisiensiTurun: 85, memoriWallet: 90, rotasiWallet: 90 });
+  harap(rhTanpa.aksi === "UNKNOWN" && rhTanpa.wajibHilang.includes("structure"), "Robinhood RD-2: structure tidak terukur → UNKNOWN (dulu lolos tanpa struktur)");
   harap(hitungSkorEntry("solana", {}).skor === null && hitungSkorEntry("solana", {}).aksi === "UNKNOWN", "tanpa komponen terukur → skor null, UNKNOWN");
 }
 
@@ -199,6 +204,94 @@ console.log("\nLADS v2 & akselerasi");
   harap(sebagian.arah === "↓" && sebagian.nSebanding === 2, "hanya snapshot berurutan yang sebanding dipakai");
 }
 
+
+console.log("\nPIPA-RD-2 — nilai 'gratis' dihapus, veto, syarat ★5, kartu");
+{
+  // (1) memoriWallet "1 dari 432": 431 pembeli tier C tanpa rekam jejak cukup + 1 terbukti → RD-1 memberi 100
+  const ramai = [hebat("H1"), ...Array.from({ length: 431 }, (_, i) => pembeli(`C${i}`, { tier: "C", hitRate: 0.2, nDinilai: 1, roiMedian: -0.1, profilAsOf: KINI - 3600e3, labelPnl: "terverifikasi" }))];
+  const mw = cekMemoriWallet({ asOf: KINI, pembeli: ramai });
+  harap(mw.nilai !== null && mw.nilai <= 35 && mw.label === "JEJAK_TIPIS" && mw.vonis !== "LOLOS" && /1 dari 432/.test(mw.bukti) && /pangsa 0[.,]2 %/.test(mw.bukti), `"1 dari 432 pembeli terbukti" → nilai ${mw.nilai} ≤ 35 ${mw.label} (RD-1: 100) — ${mw.bukti.slice(0, 90)}…`);
+  const paus = cekMemoriWallet({ asOf: KINI, pembeli: [hebat("H1", { usdBeli: 900_000 }), hebat("H2", { usdBeli: 10 }), ...Array.from({ length: 60 }, (_, i) => pembeli(`Z${i}`, { tier: "C", nDinilai: 1, hitRate: 0, profilAsOf: KINI - 1 }))] });
+  harap(paus.nilai !== null && paus.nilai <= 35, `ukuran beli dijepit (paus $900k tidak mendominasi) + < 3 wallet terbukti → tetap TIPIS (${paus.nilai})`);
+  const nol = cekMemoriWallet({ asOf: KINI, pembeli: Array.from({ length: 20 }, (_, i) => pembeli(`Q${i}`, { tier: "C", nDinilai: 4, hitRate: 0.1, roiMedian: -0.5, profilAsOf: KINI - 1 })) });
+  harap(nol.vonis === "GAGAL" && nol.nilai === 15 && nol.label === "PEMBELI_TANPA_JEJAK", "0 terbukti padahal semua berprofil = bukti NEGATIF → 15 GAGAL");
+  const cukup = cekMemoriWallet({ asOf: KINI, pembeli: [hebat("H1"), hebat("H2"), hebat("H3"), hebat("H4"), ...Array.from({ length: 12 }, (_, i) => pembeli(`R${i}`))] });
+  harap(cukup.vonis === "LOLOS" && cukup.nilai === 100, `4 dari 16 terbukti (pangsa 25 %) → ${cukup.nilai} LOLOS`);
+
+  // (2) konsentrasi rute & pelengkap datar
+  const satu = nilaiKonsentrasiRute([pool("0xP1", 300_000)]);
+  harap(satu.nilai === 50 && satu.tanpaSinyal === true && /tanpa sinyal/.test(satu.bukti), "SATU pool → NETRAL 50 'tanpa sinyal' (RD-1: 90)");
+  harap(nilaiKonsentrasiRute([pool("0xP1", 90_000), pool("0xP2", 10_000)]).nilai! > 60 && nilaiKonsentrasiRute([pool("0xP1", 9_000), pool("0xP2", 1_000)]).nilai! <= 45 && nilaiKonsentrasiRute([pool("0xP1", 40_000), pool("0xP2", 35_000), pool("0xP3", 30_000)]).nilai === 35, "≥ 2 pool: terkonsentrasi & sehat > 60 · pool utama tipis ≤ 45 · terpecah 35");
+  harap(nilaiKonsentrasiRute(null).nilai === null && /DexScreener/.test(nilaiKonsentrasiRute(null).bukti), "pool tak tersedia → null + PENYEBAB tertulis");
+  const sh = [titik(KINI - 3600e3, 1, 100_000, 1000), titik(KINI - 60_000, 1, 100_000, 1003)];
+  harap(trenHolder(sh, KINI).nilai === 50 && trenHolder(sh, KINI).tanpaSinyal === true, "holder datar (+0,3 %) → 50 tanpa sinyal (RD-1: 55)");
+  const sl = [titik(KINI - 2 * 3600e3, 1, 100_000, 1), titik(KINI - 60_000, 1, 101_000, 1)];
+  harap(likuiditasDasar(sl, KINI).nilai === 70, "likuiditas $101k datar → 70 (tingkat saja; arah datar +0, RD-1: +8)");
+
+  // (3) FIXTURE $Wire (robinhood, 19 Sep 18:03 WIB) — nilai PERSIS dari produksi
+  const m = (kode: KodeMikro, nilai: number | null, vonis: HasilMikro["vonis"], label: string, bukti: string): HasilMikro => (nilai === null ? takTerukur(kode, KINI, bukti, {}, label) : hasilMikro(kode, KINI, { nilai, vonis, label, bukti, cakupan: 1, mentah: {} }));
+  const wire = (mem: HasilMikro): Record<KodeMikro, HasilMikro> => ({
+    absorpsi: m("absorpsi", 36, "WASPADA", "BUKAN_ABSORPSI", "tidak terpenuhi: volumeNaik, tekananBeli — harga −2,1 %, volume 0,6×, 74 wallet akumulasi"),
+    reclaim: m("reclaim", 5, "GAGAL", "BREAKDOWN", "tutup di bawah support $244.0k (tembus 30.0 %) dan TIDAK direbut kembali"),
+    efisiensiTurun: m("efisiensiTurun", 70, "LOLOS", "ABSORPSI", "jual terserap lebih baik"),
+    reakumulasi: m("reakumulasi", null, "UNKNOWN", "UNKNOWN", "sisi CHART tidak lengkap: likuiditas tidak terukur"),
+    memoriWallet: mem,
+    rotasiWallet: m("rotasiWallet", null, "UNKNOWN", "UNKNOWN", "harga as-of tidak terbaca — 'harga tidak runtuh' tidak bisa dinilai"),
+    migrasiLikuiditas: m("migrasiLikuiditas", 70, "LOLOS", "STABIL", "pool utama $61.0k → $60.2k (-1 %), total 1 pool $60.2k"),
+    volumeTanpaHarga: m("volumeTanpaHarga", null, "UNKNOWN", "UNKNOWN", "harga as-of paruh jendela tidak terbaca"),
+  });
+  const nilaiDari = (mk: Record<KodeMikro, HasilMikro>, rute: number): Record<string, number | null> => ({ ...Object.fromEntries(Object.entries(mk).map(([k, v]) => [k, v.nilai])), konsentrasiRute: rute, memoriPasar: 35 });
+  const lama = wire(m("memoriWallet", 100, "WASPADA", "JEJAK_TIPIS", "1 dari 432 pembeli independen terbukti profit"));
+  // bobot RD-1 (rata 20, tanpa structure) direkonstruksi → membuktikan fixture = kasus produksi (skor 76 VALID_ENTRY)
+  const rd1Skor = (70 * 20 + 90 * 20 + 100 * 20 + ((70 + 36) / 2) * 20) / 80;
+  harap(Math.round(rd1Skor) >= 75, `fixture = kasus produksi: rumus RD-1 memberi ${rd1Skor.toFixed(1)} → VALID_ENTRY (bug yang dikeluhkan pemilik)`);
+  const baruMw = wire(mw);
+  const sWire = gerbangBintang5(hitungSkorEntry("robinhood", nilaiDari(baruMw, satu.nilai!)), baruMw);
+  harap(sWire.skor !== null && sWire.skor < 55 && (sWire.aksi === "REJECT" || sWire.aksi === "WATCH") && sWire.veto!.some((v) => v.kode === "BREAKDOWN") && sWire.bintang5!.lolos.length === 1 && sWire.bintang5!.gagal.length === 1, `$Wire RD-2: skor ${sWire.skor} → ${sWire.aksi} (≤ WATCH) + VETO BREAKDOWN · ★5 ${sWire.bintang5!.teks}`);
+  // (4) veto TIDAK bisa ditutup skor 90: semua nilai 95 kecuali reclaim BREAKDOWN, bahkan dengan nilai reclaim dipalsukan 95
+  const tinggi = wire(m("memoriWallet", 95, "LOLOS", "PEMBELI_BERJEJAK", "x"));
+  for (const k of ["absorpsi", "efisiensiTurun", "reakumulasi"] as KodeMikro[]) tinggi[k] = m(k, 95, "LOLOS", "OK", "x");
+  const n95 = { absorpsi: 95, reclaim: 95, efisiensiTurun: 95, reakumulasi: 95, memoriWallet: 95, rotasiWallet: 95, migrasiLikuiditas: 95, volumeTanpaHarga: 95, konsentrasiRute: 95 };
+  const sVeto = gerbangBintang5(hitungSkorEntry("robinhood", n95), tinggi);
+  harap(sVeto.skor === 95 && sVeto.aksiSkor === "HIGH_CONVICTION" && sVeto.aksi === "WATCH" && /VETO BREAKDOWN/.test(sVeto.alasan), `skor ${sVeto.skor} (HIGH_CONVICTION) + reclaim BREAKDOWN → ${sVeto.aksi}: veto tidak bisa ditutup skor`);
+  const distribusi = { ...tinggi, reclaim: m("reclaim", 90, "LOLOS", "RECLAIM", "x"), absorpsi: m("absorpsi", 36, "WASPADA", "BUKAN_ABSORPSI", "x"), volumeTanpaHarga: m("volumeTanpaHarga", 10, "GAGAL", "DISTRIBUSI", "x") };
+  harap(gerbangBintang5(hitungSkorEntry("robinhood", n95), distribusi).aksi === "REJECT", "BUKAN_ABSORPSI + DISTRIBUSI → REJECT walau skor 95");
+  const sehat = { ...tinggi, reclaim: m("reclaim", 90, "LOLOS", "RECLAIM", "x") };
+  harap(gerbangBintang5(hitungSkorEntry("robinhood", n95), sehat, { mcKini: 80, slSkenario: [90, 100] }).aksi === "REJECT" && gerbangBintang5(hitungSkorEntry("robinhood", n95), sehat, { mcKini: 95, slSkenario: [90, 100] }).aksi === "HIGH_CONVICTION", "MC as-of di bawah SL SEMUA skenario T3 → REJECT; masih ada skenario sah → tidak diveto");
+  // (5) batas syarat ★5
+  const b5 = (v: Array<HasilMikro["vonis"]>): Record<KodeMikro, HasilMikro> => { const x = { ...sehat }; BINTANG5.forEach((k, i) => { x[k] = v[i] === "UNKNOWN" ? m(k, null, "UNKNOWN", "UNKNOWN", "data hilang") : m(k, 95, v[i]!, "X", "x"); }); return x; };
+  const aksi = (v: Array<HasilMikro["vonis"]>): string => gerbangBintang5(hitungSkorEntry("robinhood", n95), b5(v)).aksi;
+  harap(aksi(["LOLOS", "LOLOS", "LOLOS", "WASPADA", "UNKNOWN"]) === "HIGH_CONVICTION", "3 LOLOS · 0 GAGAL · 1 ❔ → lolos syarat (batas bawah)");
+  harap(aksi(["LOLOS", "LOLOS", "LOLOS", "UNKNOWN", "UNKNOWN"]) === "SMALL_PROBE", "3 LOLOS tetapi 2 ❔ → turun ke SMALL_PROBE");
+  harap(aksi(["LOLOS", "LOLOS", "WASPADA", "WASPADA", "WASPADA"]) === "SMALL_PROBE" && aksi(["LOLOS", "WASPADA", "WASPADA", "WASPADA", "WASPADA"]) === "WATCH", "2 LOLOS → SMALL_PROBE; 1 LOLOS → WATCH");
+  harap(aksi(["LOLOS", "LOLOS", "LOLOS", "LOLOS", "GAGAL"]) === "WATCH", "4 LOLOS tetapi 1 ★5 GAGAL → bukan READY ENTRY, bukan probe → WATCH");
+  harap(/syarat ★5/.test(gerbangBintang5(hitungSkorEntry("robinhood", n95), b5(["LOLOS", "LOLOS", "LOLOS", "UNKNOWN", "UNKNOWN"])).alasan), "penurunan aksi selalu beralasan tertulis");
+
+  // (6) kartu: nilai + label + bukti, hitungan ★5, kontribusi, veto, alasan, PENYEBAB ❔
+  const hWire: HasilRd = { mikro: baruMw, pelengkap: { likuiditasDasar: likuiditasDasar([], KINI), trenHolder: trenHolder([], KINI), memoriPasar: { kode: "memoriPasar", nilai: 35, bukti: "pernah lari 4.1×, kini −77 % dari puncak", mentah: {} }, konsentrasiRute: satu }, skor: sWire, lads: hitungLads({ demand: 36 }, null) };
+  const kartu = kartuRunnerDetection({ symbol: "Wire", chain: "robinhood", ca: "0x15f3d1ba06aeeb26470bf4995305f58082a20859" }, hWire, akselerasiSkor([]), "rh_swap (on-chain penuh)");
+  console.log(kartu.split("\n").map((x) => `     | ${x}`).join("\n"));
+  harap(/\[36\] BUKAN_ABSORPSI/.test(kartu) && /volume 0,6×/.test(kartu) && /\[5\] BREAKDOWN/.test(kartu) && /★5: 1 LOLOS · 1 GAGAL · 2 ⚠️ · 1 ❔/.test(kartu), "kartu 🏃: tiap cek = ikon + [NILAI] + LABEL + bukti angka; baris hitungan ★5");
+  harap(/🚫 VETO BREAKDOWN/.test(kartu) && /Alasan aksi:/.test(kartu) && /structure\* 5 × bobot 25 → \+/.test(kartu) && /cakupan/.test(kartu) && /PIPA-RD-2/.test(kartu), "kartu 🏃: veto aktif + alasan aksi + komponen × bobot → kontribusi + cakupan + versi");
+  harap(/❔ likuiditas as-of tidak terbaca/.test(kartu) && /❔ harga as-of tidak terbaca/.test(kartu) && /❔ sisi CHART tidak lengkap: likuiditas tidak terukur/.test(kartu) && !/\[❔\] UNKNOWN\n   [^❔]/.test(kartu), "tiap ❔ membawa PENYEBAB");
+  harap(kartu.length < 4000, `kartu muat satu pesan Telegram (${kartu.length} karakter)`);
+  const hB = nilaiRunnerDetection(dataBagus());
+  const ready = kartuReadyEntry({ symbol: "UJI", chain: "bsc", ca: "0xToken" }, hB, null, 20);
+  harap(/★5: \d LOLOS · 0 GAGAL/.test(ready) && /Cek ★5 \(penentu\)/.test(ready) && /× bobot \d+ → \+/.test(ready) && /Veto aktif: tidak ada/.test(ready) && /Alasan aksi:/.test(ready) && (ready.match(/\[\d+\]/g) ?? []).length >= 6, "kartu 📐 READY ENTRY: nilai+bukti ★5, hitungan ★5, kontribusi komponen, veto, alasan");
+
+  // (7) cadangan berjenjang harga & likuiditas
+  const tl = titikDariLilin([{ ts: KINI - 4 * M15, open: 100, high: 101, low: 99, close: 100, vol: 1 }], KINI);
+  harap(tl.nIsiMaju === 3 && tl.titik[tl.titik.length - 1]!.ts === KINI && tl.titik[tl.titik.length - 1]!.harga === 100, "lilin kosong (tanpa trade) diisi-maju → harga as-of TERBACA (dulu ❔ sesudah 20 menit)");
+  harap(titikDariLilin([{ ts: KINI - 10 * M15, open: 1, high: 1, low: 1, close: 1, vol: 1 }], KINI).titik.every((x) => x.ts <= KINI - 5 * M15), "isi-maju dibatasi 4 bar — harga basi > 1 jam tetap ❔");
+  const sw = titikSwapPerMenit([
+    { ts: KINI - 120 * 60_000, pool: "P", quote: "WETH", jt: "1000", jq: "2", liq: "500" }, { ts: KINI - 120 * 60_000 + 5, pool: "LAIN", quote: "USDG", jt: "1", jq: "9", liq: "1" },
+    { ts: KINI - 10 * 60_000, pool: "P", quote: "WETH", jt: "1000", jq: "8", liq: "500" }, { ts: KINI - 3 * 60_000, pool: "P", quote: "WETH", jt: "1000", jq: "8", liq: "500" }]);
+  const ss = sisipSeriSwap([titik(KINI - 5 * 60_000, 400, 60_000, 1)], sw, KINI);
+  const l2j = ss.seri.find((x) => x.ts <= KINI - 119 * 60_000)!;
+  harap(sw.length === 3 && ss.nLiq === 2 && ss.seri.find((x) => x.ts > KINI - 4 * 60_000 && x.mc === null)!.liq === null && Math.abs(l2j.harga! - 100) < 1e-6 && Math.abs(l2j.liq! - 30_000) < 1e-6, "rh_swap → harga per menit dijangkarkan ke skala seri (400 → 100 dua jam lalu) + likuiditas PERKIRAAN L×√harga ($60k → $30k) hanya di celah");
+  harap(sisipSeriSwap([], sw, KINI).nLiq === 0, "tanpa jangkar likuiditas USD → likuiditas TIDAK dikarang");
+}
+
 console.log("\nRunner Detection gabungan & registrasi versi");
 {
   const h = nilaiRunnerDetection(dataBagus());
@@ -210,7 +303,9 @@ console.log("\nRunner Detection gabungan & registrasi versi");
   const sol = nilaiRunnerDetection(dataBagus("solana", "SoLToken"));
   harap(sol.mikro.migrasiLikuiditas.nilai === null && sol.mikro.migrasiLikuiditas.label === "TAK_BERLAKU", "#7 di Solana = null berlabel TAK_BERLAKU");
   harap((Object.keys(h.mikro) as KodeMikro[]).every((k) => typeof h.mikro[k].mentah === "object" && h.mikro[k].asOf === KINI), "tiap cek membawa mentah + asOf");
-  for (const [n, v] of [["PIPA-RD", "PIPA-RD-1"], ["PIPA-GATE", "PIPA-GATE-1"], ["PIPA-KEBIJAKAN", "PIPA-KEBIJAKAN-1"]] as const) {
+  const rd1 = ATURAN_BEKU.find((a) => a.versi === "PIPA-RD-1");
+  harap(!!rd1 && rd1.aktif === false && rd1.nilai.rhRouteConcentration === 20 && VERSI_RD === "PIPA-RD-2" && aturanAktif("PIPA-RD")!.nilai.rhStructure === 25, "PIPA-RD-1 tetap TERDAFTAR (beku, nonaktif, nilai lama utuh); versi aktif = PIPA-RD-2");
+  for (const [n, v] of [["PIPA-RD", "PIPA-RD-2"], ["PIPA-GATE", "PIPA-GATE-1"], ["PIPA-KEBIJAKAN", "PIPA-KEBIJAKAN-1"]] as const) {
     const a = aturanAktif(n);
     harap(!!a && a.versi === v && a.dibekukanPada > Date.UTC(2026, 8, 19) && a.dibekukanPada < Date.UTC(2026, 8, 20), `${v} terdaftar & dibekukan 19 Sep 2026 (waktu nyata)`);
   }
