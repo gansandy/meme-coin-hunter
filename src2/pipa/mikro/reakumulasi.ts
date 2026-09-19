@@ -7,7 +7,7 @@ import type { PeriodeDepth } from "../../keputusan/depthAsOf.js";
 import type { LilinMc } from "../../belajar/penulisRencana.js";
 import { TIMING_DEFAULT } from "../../runner/akselerasi.js";
 import { responsDuaSisi } from "./efisiensiTurun.js";
-import { bermutu, binSampai, hasil, kunciW, lilinTertutup, median, nilaiAsOf, pct, takTerukur, type HasilMikro, type TierWallet, type TitikSeri } from "./tipe.js";
+import { bermutu, binSampai, hasil, kunciW, lilinTertutup, median, nilaiAsOf, pct, berkode, takTerukur, type HasilMikro, type TierWallet, type TitikSeri } from "./tipe.js";
 
 export interface MasukanReakumulasi {
   asOf: number; lilin: ReadonlyArray<LilinMc>; seri: ReadonlyArray<TitikSeri>;
@@ -28,7 +28,7 @@ export const OPSI_REAKUMULASI = {
 export function cekReakumulasi(m: MasukanReakumulasi, o = OPSI_REAKUMULASI): HasilMikro {
   const K = "reakumulasi" as const;
   const l = lilinTertutup(m.lilin, m.asOf);
-  if (l.length < o.nKini + o.nLalu) return takTerukur(K, m.asOf, `hanya ${l.length} lilin tertutup (butuh ${o.nKini + o.nLalu})`, { nLilin: l.length });
+  if (l.length < o.nKini + o.nLalu) return berkode("WARMING_UP", takTerukur(K, m.asOf, `hanya ${l.length} lilin tertutup (butuh ${o.nKini + o.nLalu})`, { nLilin: l.length }));
   const kini = l.slice(-o.nKini); const lalu = l.slice(-(o.nKini + o.nLalu), -o.nKini);
   const rentang = (c: LilinMc): number => (c.high - c.low) / c.close * 100;
   const rKini = median(kini.map(rentang))!; const rLalu = median(lalu.map(rentang))!;
@@ -58,7 +58,7 @@ export function cekReakumulasi(m: MasukanReakumulasi, o = OPSI_REAKUMULASI): Has
   }
   const mentah = { rentangKiniPct: rKini, rentangLaluPct: rLalu, rasioRentang, barTenang, kompresi, liqAwal, liqAkhir, liqBertahan, nPeriodeJual: jual.length, nAbsorpsi, absorpsiBerulang, walletBermutuAwal: mutuAwal, walletBermutuAkhir: mutuAkhir, walletOk };
   if (liqBertahan === null || absorpsiBerulang === null) {
-    return takTerukur(K, m.asOf, `sisi CHART tidak lengkap: ${[liqBertahan === null ? "likuiditas" : "", absorpsiBerulang === null ? "arus (absorpsi berulang)" : ""].filter(Boolean).join(", ")} tidak terukur`, mentah, "UNKNOWN", 0.4);
+    return berkode("PARTIAL_COVERAGE", takTerukur(K, m.asOf, `sisi CHART tidak lengkap: ${[liqBertahan === null ? "likuiditas" : "", absorpsiBerulang === null ? "arus (absorpsi berulang)" : ""].filter(Boolean).join(", ")} tidak terukur`, mentah, "UNKNOWN", 0.4));
   }
   const chart = [kompresi, liqBertahan, absorpsiBerulang];
   const nChart = chart.filter(Boolean).length;

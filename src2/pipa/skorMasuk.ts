@@ -92,15 +92,22 @@ export interface HasilSkorEntry {
 export const BINTANG5: KodeMikro[] = ["absorpsi", "reclaim", "efisiensiTurun", "reakumulasi", "memoriWallet"];
 /** TITIK AWAL (perintah pemilik 19 Sep): READY ENTRY butuh ≥ 3 ★5 LOLOS, 0 GAGAL, ≤ 1 ❔; SMALL_PROBE ≥ 2 LOLOS, 0 GAGAL. */
 export const SYARAT_B5 = { validLolosMin: 3, validUnknownMaks: 1, probeLolosMin: 2, gagalMaks: 0 } as const;
-export interface RingkasBintang5 { lolos: KodeMikro[]; waspada: KodeMikro[]; gagal: KodeMikro[]; unknown: KodeMikro[]; teks: string }
+/** `tanpaPola` = cek ★5 berstatus NO_PATTERN (pola tidak terbentuk). INFORMASI SAJA: cek itu TETAP berada di keranjang vonisnya
+ * (❔ / ⚠️) — tidak pernah dipindah ke LOLOS, tidak dihitung GAGAL, dan TIDAK dikeluarkan dari batas ≤ 1 ❔ (syarat RD-2 tidak dilonggarkan). */
+export interface RingkasBintang5 { lolos: KodeMikro[]; waspada: KodeMikro[]; gagal: KodeMikro[]; unknown: KodeMikro[]; tanpaPola: KodeMikro[]; teks: string }
 export interface VetoRd { kode: "BREAKDOWN" | "DISTRIBUSI" | "INVALIDASI_T3"; maks: "WATCH" | "REJECT"; alasan: string }
-export type CekRingkas = Partial<Record<KodeMikro, { vonis: VonisMikro; label: string; nilai?: number | null }>>;
+export type CekRingkas = Partial<Record<KodeMikro, { vonis: VonisMikro; label: string; nilai?: number | null; status?: string }>>;
 export interface KonteksGerbang { mcKini?: number | null; slSkenario?: number[] | null }
 
 export function ringkasBintang5(cek: CekRingkas): RingkasBintang5 {
-  const r: RingkasBintang5 = { lolos: [], waspada: [], gagal: [], unknown: [], teks: "" };
-  for (const k of BINTANG5) { const v = cek[k]?.vonis ?? "UNKNOWN"; (v === "LOLOS" ? r.lolos : v === "WASPADA" ? r.waspada : v === "GAGAL" ? r.gagal : r.unknown).push(k); }
-  r.teks = `${r.lolos.length} LOLOS · ${r.gagal.length} GAGAL · ${r.waspada.length} ⚠️ · ${r.unknown.length} ❔`;
+  const r: RingkasBintang5 = { lolos: [], waspada: [], gagal: [], unknown: [], tanpaPola: [], teks: "" };
+  for (const k of BINTANG5) {
+    const v = cek[k]?.vonis ?? "UNKNOWN"; const polaNihil = cek[k]?.status === "NO_PATTERN";
+    // Pengaman: NO_PATTERN yang (keliru) datang bervonis LOLOS/GAGAL diperlakukan ❔ — tidak pernah LOLOS, tidak pernah GAGAL.
+    (polaNihil && (v === "LOLOS" || v === "GAGAL") ? r.unknown : v === "LOLOS" ? r.lolos : v === "WASPADA" ? r.waspada : v === "GAGAL" ? r.gagal : r.unknown).push(k);
+    if (polaNihil) r.tanpaPola.push(k);
+  }
+  r.teks = `${r.lolos.length} LOLOS · ${r.gagal.length} GAGAL · ${r.waspada.length} ⚠️ · ${r.unknown.length} ❔${r.tanpaPola.length ? ` (pola tak terbentuk: ${r.tanpaPola.length} — bukan LOLOS, bukan GAGAL)` : ""}`;
   return r;
 }
 const turunkan = (a: AksiEntry, maks: AksiEntry): AksiEntry => (URUTAN_AKSI.indexOf(a) > URUTAN_AKSI.indexOf(maks) ? maks : a);

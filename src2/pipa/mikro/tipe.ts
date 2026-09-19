@@ -7,6 +7,7 @@
 // Modul lama (absorpsi.ts, ts.ts, runner/*, depthAsOf.ts, walletKonfirmasi.ts) HANYA dibaca/dipanggil.
 import type { BinArus } from "../../keputusan/arusBin.js";
 import type { LilinMc } from "../../belajar/penulisRencana.js";
+import type { KodeStatus } from "../kodeStatus.js";
 
 export type KodeMikro =
   | "absorpsi" | "reclaim" | "efisiensiTurun" | "reakumulasi" | "memoriWallet"
@@ -26,6 +27,11 @@ export interface HasilMikro {
   cakupan: number;               // 0..1 porsi masukan yang benar-benar terukur
   mentah: Record<string, unknown>;
   asOf: number;
+  /**
+   * KODE STATUS ALASAN (kodeStatus.ts) — MENGAPA cek ini tidak menghasilkan vonis tegas. HANYA label: tidak pernah dibaca
+   * rumus skor / syarat ★5 untuk MENAIKKAN apa pun. NO_PATTERN = data ada, pola tidak terbentuk → bukan LOLOS, bukan GAGAL.
+   */
+  status?: KodeStatus;
 }
 
 export const INFO_MIKRO: Record<KodeMikro, { nomor: number; nama: string; bintang: 5 | 4 }> = {
@@ -97,12 +103,17 @@ export function nilaiAsOf(seri: ReadonlyArray<TitikSeri>, ts: number, kolom: "ha
 export const volBin = (b: BinArus): number | null => (b.beliUsd !== null && b.jualUsd !== null ? b.beliUsd + b.jualUsd : null);
 export const jumlah = (v: ReadonlyArray<number>): number => v.reduce((a, b) => a + b, 0);
 
-export function hasil(kode: KodeMikro, asOf: number, x: { nilai: number | null; vonis: VonisMikro; label: string; bukti: string; cakupan: number; mentah: Record<string, unknown> }): HasilMikro {
+export function hasil(kode: KodeMikro, asOf: number, x: { nilai: number | null; vonis: VonisMikro; label: string; bukti: string; cakupan: number; mentah: Record<string, unknown>; status?: KodeStatus }): HasilMikro {
   const i = INFO_MIKRO[kode];
-  return { kode, nomor: i.nomor, nama: i.nama, bintang: i.bintang, nilai: x.nilai === null ? null : clamp(Math.round(x.nilai)), vonis: x.vonis, label: x.label, bukti: x.bukti.slice(0, 220), cakupan: clamp(x.cakupan, 0, 1), mentah: x.mentah, asOf };
+  // NO_PATTERN tidak pernah boleh menumpang vonis LOLOS/GAGAL (pola tidak terbentuk ≠ lolos, ≠ gagal).
+  if (x.status === "NO_PATTERN" && (x.vonis === "LOLOS" || x.vonis === "GAGAL")) throw new Error(`cek ${kode}: NO_PATTERN tidak boleh bervonis ${x.vonis}`);
+  return { ...(x.status ? { status: x.status } : {}), kode, nomor: i.nomor, nama: i.nama, bintang: i.bintang, nilai: x.nilai === null ? null : clamp(Math.round(x.nilai)), vonis: x.vonis, label: x.label, bukti: x.bukti.slice(0, 220), cakupan: clamp(x.cakupan, 0, 1), mentah: x.mentah, asOf };
 }
 export const takTerukur = (kode: KodeMikro, asOf: number, alasan: string, mentah: Record<string, unknown> = {}, label = "UNKNOWN", cakupan = 0): HasilMikro =>
   hasil(kode, asOf, { nilai: null, vonis: "UNKNOWN", label, bukti: `❔ ${alasan}`, cakupan, mentah });
+
+/** Tempel kode status pada hasil tak-terukur. Vonis/nilai TIDAK disentuh. */
+export const berkode = (status: KodeStatus, h: HasilMikro): HasilMikro => ({ ...h, status });
 
 /** Peta tier sah as-of: profil yang as-of-nya SESUDAH `asOf` dibuang; penerima transfer dibuang. */
 export function tierSah(pembeli: ReadonlyArray<PembeliMikro> | null | undefined, asOf: number): Map<string, TierWallet> | null {

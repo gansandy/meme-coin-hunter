@@ -12,7 +12,7 @@
 //            (nTerbukti 0 padahal ≥ 50 % pembeli berprofil = bukti NEGATIF → 15 GAGAL "PEMBELI_TANPA_JEJAK")
 //   CUKUP  = nilai = 40 + 60 × (pangsa − 5 %)/(25 % − 5 %)  (40..100); LOLOS bila nilai ≥ 60 (pangsa ≥ 11,7 %)
 //   tier X ≥ 40 % dari yang berprofil → maks 30 GAGAL (tetap). Semua ambang = TITIK AWAL walk-forward.
-import { hasil, kunciW, takTerukur, type HasilMikro, type PembeliMikro } from "./tipe.js";
+import { hasil, kunciW, berkode, takTerukur, type HasilMikro, type PembeliMikro } from "./tipe.js";
 
 export interface MasukanMemori { asOf: number; pembeli: ReadonlyArray<PembeliMikro> | null }
 export const OPSI_MEMORI = { minPembeli: 3, minDinilai: 3, hitMin: 0.5, poinPenuh: 25, minTerbukti: 3, pangsaMin: 0.05, pangsaPenuh: 0.25, usdMin: 50, usdMaks: 5000, cakupanNegatif: 0.5, bobot: { A: 10, B: 5, C: 1, X: 0 } as Record<string, number>, porsiXBuruk: 0.4, cakupanMin: 0.2 };
@@ -45,7 +45,7 @@ export function riwayatPembeliToken(pembeli: ReadonlyArray<PembeliMikro>, asOf: 
 
 export function cekMemoriWallet(m: MasukanMemori, o = OPSI_MEMORI): HasilMikro {
   const K = "memoriWallet" as const;
-  if (!m.pembeli) return takTerukur(K, m.asOf, "daftar pembeli per-wallet tidak tersedia untuk chain/token ini", {});
+  if (!m.pembeli) return berkode("UNSUPPORTED", takTerukur(K, m.asOf, "daftar pembeli per-wallet tidak tersedia untuk chain/token ini", {}));
   const r = riwayatPembeliToken(m.pembeli, m.asOf, o);
   const n = r.independen.length;
   const berprofil = r.independen.filter((x) => x.tier !== null || x.nDinilai !== null);
@@ -56,8 +56,8 @@ export function cekMemoriWallet(m: MasukanMemori, o = OPSI_MEMORI): HasilMikro {
   const perkiraan = berprofil.filter((x) => x.labelPnl !== "terverifikasi").length;
   const labelPnl = !berprofil.length ? null : perkiraan === 0 ? "terverifikasi" : perkiraan === berprofil.length ? "perkiraan" : "campuran";
   const mentah = { nPembeliIndependen: n, nBerprofil: berprofil.length, nTerbukti: terbukti.length, nTierX: nX, poinTier: poin, labelPnl, dibuangTransfer: r.dibuangTransfer, dibuangLookAhead: r.dibuangLookAhead, dibuangKlaster: r.dibuangKlaster, tanpaKlaster: r.tanpaKlaster, contoh: terbukti.slice(0, 5) };
-  if (n < o.minPembeli) return takTerukur(K, m.asOf, `hanya ${n} pembeli independen teramati (minimum ${o.minPembeli})`, mentah, "UNKNOWN", cakupan);
-  if (cakupan < o.cakupanMin && !terbukti.length) return takTerukur(K, m.asOf, `${berprofil.length}/${n} pembeli punya profil — rekam jejak TIDAK DIKETAHUI (bukan berarti buruk/baik)`, mentah, "TANPA_PROFIL", cakupan);
+  if (n < o.minPembeli) return berkode("PARTIAL_COVERAGE", takTerukur(K, m.asOf, `hanya ${n} pembeli independen teramati (minimum ${o.minPembeli})`, mentah, "UNKNOWN", cakupan));
+  if (cakupan < o.cakupanMin && !terbukti.length) return berkode("PARTIAL_COVERAGE", takTerukur(K, m.asOf, `${berprofil.length}/${n} pembeli punya profil — rekam jejak TIDAK DIKETAHUI (bukan berarti buruk/baik)`, mentah, "TANPA_PROFIL", cakupan));
   // pangsa pembeli terbukti, berbobot ukuran beli (dijepit)
   const berUsd = r.independen.filter((x) => x.usdBeli !== null && x.usdBeli > 0).length;
   const pakaiUsd = berUsd * 2 >= n;

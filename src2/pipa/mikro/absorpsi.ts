@@ -3,7 +3,7 @@
 // Menutup kekurangan §2a atas `belajar/absorpsi.ts:137` (tidak diubah): tren volume per bin 5 m DIUJI, likuiditas harus
 // stabil/naik (bukan sekadar "tidak anjlok"), bukti akumulasi wallet ≥ 1 WAJIB (tak terukur → UNKNOWN, bukan lolos).
 import type { BinArus } from "../../keputusan/arusBin.js";
-import { binSampai, hasil, jumlah, kunciW, nilaiAsOf, pct, takTerukur, volBin, type HasilMikro, type PembeliMikro, type TitikSeri } from "./tipe.js";
+import { binSampai, hasil, jumlah, kunciW, nilaiAsOf, pct, berkode, takTerukur, volBin, type HasilMikro, type PembeliMikro, type TitikSeri } from "./tipe.js";
 
 export interface MasukanAbsorpsi { asOf: number; bin: ReadonlyArray<BinArus>; seri: ReadonlyArray<TitikSeri>; pembeli?: ReadonlyArray<PembeliMikro> | null }
 export const OPSI_ABSORPSI = {
@@ -19,11 +19,11 @@ export function cekAbsorpsi(m: MasukanAbsorpsi, o = OPSI_ABSORPSI): HasilMikro {
   const K = "absorpsi" as const;
   const bin = binSampai(m.bin, m.asOf, o.nBin);
   const terukur = bin.filter((b) => volBin(b) !== null);
-  if (terukur.length < o.minBinTerukur) return takTerukur(K, m.asOf, `arus terukur hanya ${terukur.length}/${o.nBin} bin (minimum ${o.minBinTerukur})`, { nBin: bin.length, nTerukur: terukur.length });
+  if (terukur.length < o.minBinTerukur) return berkode(terukur.length === 0 ? "FETCH_FAILED" : "PARTIAL_COVERAGE", takTerukur(K, m.asOf, `arus terukur hanya ${terukur.length}/${o.nBin} bin (minimum ${o.minBinTerukur})`, { nBin: bin.length, nTerukur: terukur.length }));
   const awal = terukur[0]!.mulai; const akhir = terukur[terukur.length - 1]!.akhir;
   const hAwal = nilaiAsOf(m.seri, awal, "harga"); const harga = terukur.map((b) => nilaiAsOf(m.seri, b.akhir, "harga"));
   const hTerbaca = harga.filter((h): h is number => h !== null);
-  if (hAwal === null || hTerbaca.length < Math.ceil(terukur.length / 2) || harga[harga.length - 1] === null) return takTerukur(K, m.asOf, "harga as-of per bin tidak terbaca", { nHarga: hTerbaca.length });
+  if (hAwal === null || hTerbaca.length < Math.ceil(terukur.length / 2) || harga[harga.length - 1] === null) return berkode("PARTIAL_COVERAGE", takTerukur(K, m.asOf, "harga as-of per bin tidak terbaca", { nHarga: hTerbaca.length }));
   const dAkhirPct = (harga[harga.length - 1]! / hAwal - 1) * 100;
   const lembahPct = (Math.min(...hTerbaca) / hAwal - 1) * 100;
   const vol = terukur.map((b) => volBin(b)!);
@@ -55,7 +55,7 @@ export function cekAbsorpsi(m: MasukanAbsorpsi, o = OPSI_ABSORPSI): HasilMikro {
   };
   const mentah = { nBin: terukur.length, dAkhirPct, lembahPct, porsiVolNaik: porsiNaik, volParuhKali: volKali, beliUsd: sBeli, jualUsd: sJual, beliNaik, liqAwal, liqAkhir, dLiqPct, nAkumulator: walletTerukur ? akum.size : null, syarat };
   const hilang = (Object.entries(syarat) as Array<[string, boolean | null]>).filter(([, v]) => v === null).map(([k]) => k);
-  if (hilang.length) return takTerukur(K, m.asOf, `syarat WAJIB tidak terukur: ${hilang.join(", ")} (UNKNOWN ≠ lolos)`, mentah, "UNKNOWN", 1 - hilang.length / 5);
+  if (hilang.length) return berkode("PARTIAL_COVERAGE", takTerukur(K, m.asOf, `syarat WAJIB tidak terukur: ${hilang.join(", ")} (UNKNOWN ≠ lolos)`, mentah, "UNKNOWN", 1 - hilang.length / 5));
   const ya = Object.values(syarat).filter((v) => v === true).length;
   const semua = ya === 5;
   const gagal = (Object.entries(syarat) as Array<[string, boolean | null]>).filter(([, v]) => v === false).map(([k]) => k);

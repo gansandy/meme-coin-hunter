@@ -1,5 +1,6 @@
 // PIPA FASE 1 — kartu & topik Telegram. Kuota ≤ N kartu/jam PER TOPIK, dedup per token 6 jam (klaim atomik lewat
 // UNIQUE `pipa_kartu.kunci`), CA selalu dalam backtick. Bila grup/topik belum dipasang → chat utama + awalan topik.
+import { KODE_STATUS, type KodeStatus } from "./kodeStatus.js";
 import type Database from "better-sqlite3";
 import { getConfig, saveConfig, type Config } from "../config.js";
 import { notifyPipa } from "../events.js";
@@ -129,17 +130,24 @@ export function kartuAlpha(r: { symbol: string | null; chain: string; ca: string
 export type VonisPipa = "LOLOS" | "TOLAK" | "UNKNOWN";
 const IKON: Record<VonisPipa, string> = { LOLOS: "✅", TOLAK: "❌", UNKNOWN: "❔" };
 
-export function kartuCekStandar(f: { symbol: string | null; chain: string; ca: string; vonis: VonisPipa; alasan: string; mc: number | null; liq: number | null; umurJam: number | null; jalur: string | null; scan: string | null; periksa: Array<{ nama: string; vonis: VonisPipa; detail: string; peran?: string }>; opsionalHilang?: string[] }): string {
+export function kartuCekStandar(f: { symbol: string | null; chain: string; ca: string; vonis: VonisPipa; alasan: string; mc: number | null; liq: number | null; umurJam: number | null; jalur: string | null; scan: string | null; periksa: Array<{ kode?: string; nama: string; vonis: VonisPipa; detail: string; peran?: string }>; opsionalHilang?: string[] }): string {
   const opsi = barisOpsionalHilang(f.opsionalHilang ?? []);
   return [
     kepala(`${IKON[f.vonis]} CEK STANDAR ${f.vonis}`, f.symbol, f.chain, f.ca),
     `MC ${uang(f.mc)} · liq ${uang(f.liq)} · umur ${f.umurJam === null ? "❔" : f.umurJam < 48 ? `${f.umurJam.toFixed(1)} jam` : `${(f.umurJam / 24).toFixed(1)} hari`} · jalur ${f.jalur ?? "❔"}`,
-    ...f.periksa.map((p) => `${IKON[p.vonis]} ${p.nama}${p.peran === "WAJIB" ? " [wajib]" : ""}: ${p.detail}`),
+    ...f.periksa.map((p) => `${IKON[p.vonis]} ${p.nama}${p.peran === "WAJIB" ? " [wajib]" : ""}: ${p.detail}${p.kode && p.vonis === "UNKNOWN" ? ` [${p.kode}]` : ""}`),
     ...(opsi ? [opsi] : []),
     ...(f.scan ? [`🤖 ${f.scan}`] : ["🤖 scan grup: tidak ada balasan (bukan berarti aman)"]),
     `Putusan: ${f.alasan}`,
     ...(f.vonis === "UNKNOWN" ? ["❔ UNKNOWN ≠ lolos — komponen WAJIB tidak terukur: token BERHENTI di sini sampai datanya terukur."] : []),
   ].join("\n");
+}
+
+/** Ringkasan KODE STATUS untuk kartu: satu baris "❔ alasan: FETCH_FAILED×2 (cekA, cekB) · NO_PATTERN×1 (cekC)". null = tidak ada. */
+export function barisKodeStatus(butir: ReadonlyArray<{ nama: string; status?: KodeStatus | null }>): string | null {
+  const ada = butir.filter((b): b is { nama: string; status: KodeStatus } => !!b.status);
+  if (!ada.length) return null;
+  return `Kode alasan: ${KODE_STATUS.filter((k) => ada.some((b) => b.status === k)).map((k) => { const n = ada.filter((b) => b.status === k); return `${k}×${n.length} (${n.map((b) => b.nama).join(", ")})`; }).join(" · ")}`;
 }
 
 export function kartuForensik(f: { symbol: string | null; chain: string; ca: string; vonis: VonisPipa; alasan: string; gerbang: (Omit<GerbangBd, "vonis"> & { vonis: string; versi?: string }) | null; judulStatus?: string; catatan?: string[]; tambahan: Array<{ nama: string; ikon: "✅" | "⚠️" | "❌" | "❔"; detail: string }>; deep5: Array<{ nama: string; nilai: string }>; deep?: string[] }): string {

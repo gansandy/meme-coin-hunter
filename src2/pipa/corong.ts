@@ -49,6 +49,7 @@ const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { ret
 const adaTabel = (db: Database.Database, n: string): boolean =>
   !!aman(() => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n), undefined);
 
+import type { KodeStatus } from "./kodeStatus.js";
 import { bacaOtoritasMint, jalurDariValuasi, LABEL_VALUASI, putuskanUlang, valuasiBerjenjang, type JenisUnknown, type OtoritasMint, type Valuasi } from "./cekStandar.js";
 
 export type Tahap = "T0" | "T1" | "T2" | "T3" | "T3D";
@@ -255,7 +256,7 @@ export function jalurDari(umurJam: number | null, mcUsd: number | null = null): 
   return "STRUKTUR";
 }
 
-export interface PeriksaT0 { nama: string; vonis: VonisPipa; detail: string; peran?: "WAJIB" | "OPSIONAL" | "TAK_BERLAKU" }
+export interface PeriksaT0 { nama: string; vonis: VonisPipa; detail: string; peran?: "WAJIB" | "OPSIONAL" | "TAK_BERLAKU"; /** kode status alasan (hanya baris UNKNOWN) — label, tidak memengaruhi vonis */ kode?: KodeStatus }
 
 /**
  * MURNI. T0 menurut tabel `kebijakan.ts`: satu komponen terukur BURUK = TOLAK; komponen WAJIB (pasar, data keamanan)
@@ -267,10 +268,10 @@ export function vonisT0(cek: ObjekCek | null, scan: DataScan | null, chain = "so
   const ot = ekstra.otoritas?.ok ? ekstra.otoritas : null;
   const periksa: PeriksaT0[] = [];
   const k = cek?.keamanan ?? null;
-  const tambah = (nama: string, vonis: VonisPipa, detail: string): void => {
+  const tambah = (nama: string, vonis: VonisPipa, detail: string, kode?: KodeStatus): void => {
     const pr = peran("T0", nama, chain);
     if (pr === "TAK_BERLAKU") return;
-    periksa.push({ nama, vonis, detail, peran: pr });
+    periksa.push({ nama, vonis, detail, peran: pr, ...(vonis === "UNKNOWN" ? { kode: kode ?? "FETCH_FAILED" } : {}) });
   };
   const tiga = (nama: string, buruk: boolean | null, ya: string, tidak: string): void => tambah(nama, buruk === null ? "UNKNOWN" : buruk ? "TOLAK" : "LOLOS", buruk === null ? "tidak terukur" : buruk ? ya : tidak);
   const gab = (...v: Array<boolean | null | undefined>): boolean | null => (v.some((x) => x === true) ? true : v.some((x) => x === false) ? false : null);
@@ -284,7 +285,7 @@ export function vonisT0(cek: ObjekCek | null, scan: DataScan | null, chain = "so
     const o = ekstra.otoritas;
     if (!o.ok || o.extensions === null) tambah("extensions", "UNKNOWN", `tidak terbaca (${o.galat ?? "extensions tak ter-parse"})`);
     else if (o.extBerbahaya.length) tambah("extensions", "TOLAK", `Token-2022 extension berbahaya: ${o.extBerbahaya.join(", ")} (setara freeze authority: bisa membekukan/menarik/memblokir transfer)`);
-    else if (o.extTakDikenal.length) tambah("extensions", "UNKNOWN", `extension TIDAK dikenali modul ini: ${o.extTakDikenal.join(", ")} — tidak ditebak aman`);
+    else if (o.extTakDikenal.length) tambah("extensions", "UNKNOWN", `extension TIDAK dikenali modul ini: ${o.extTakDikenal.join(", ")} — tidak ditebak aman`, "UNSUPPORTED");
     else tambah("extensions", "LOLOS", o.program === "spl-token" ? "SPL klasik — tanpa extension" : `Token-2022: ${o.extensions.length ? o.extensions.join(", ") : "tanpa extension"}${o.extBendera.length ? ` · ⚠️ bendera: ${o.extBendera.join(", ")}` : ""}`);
   }
   const pajakList = [k?.pajakBeliPct, k?.pajakJualPct, scan?.pajakBeliPct, scan?.pajakJualPct, ot?.pajakPct].filter((x): x is number => typeof x === "number" && Number.isFinite(x));

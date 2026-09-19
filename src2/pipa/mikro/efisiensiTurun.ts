@@ -6,7 +6,7 @@
 // AWAL periode (`depthAsOf.ts`, dipanggil apa adanya: `responsPeriode` untuk angka bruto + `perubahanLp` untuk kesebandingan).
 import type { BinArus } from "../../keputusan/arusBin.js";
 import { OPSI_DEPTH, depthAsOf, perubahanLp, responsPeriode, type PeriodeDepth, type TitikDepth } from "../../keputusan/depthAsOf.js";
-import { binSampai, hasil, median, nilaiAsOf, takTerukur, usd, type HasilMikro, type TitikSeri } from "./tipe.js";
+import { binSampai, hasil, median, nilaiAsOf, berkode, takTerukur, usd, type HasilMikro, type TitikSeri } from "./tipe.js";
 
 export const GUARD_NET_FLOW_PCT = 0.05;   // = metrik.ts:161
 export const GUARD_NET_ARAH_PCT = 0.2;    // = metrik.ts:164 (netSell ≥ 0,2 % likuiditas); dipakai simetris untuk sisi beli
@@ -53,7 +53,7 @@ export interface MasukanEfisiensi { asOf: number; periode: ReadonlyArray<Periode
 export function cekEfisiensiTurun(m: MasukanEfisiensi, o = OPSI_EFISIENSI): HasilMikro {
   const K = "efisiensiTurun" as const;
   const per = m.periode.filter((p) => p.t1 <= m.asOf).sort((a, b) => a.t0 - b.t0).slice(-o.maksPeriode);
-  if (!per.length) return takTerukur(K, m.asOf, "tidak ada periode arus tertutup", {});
+  if (!per.length) return berkode("FETCH_FAILED", takTerukur(K, m.asOf, "tidak ada periode arus tertutup", {}));
   const r = per.map(responsDuaSisi);
   const hitung = (k: KelasPeriode): number => r.filter((x) => x.kelas === k).length;
   const jual = r.filter((x) => x.kelas === "JUAL"); const beli = r.filter((x) => x.kelas === "BELI");
@@ -63,14 +63,14 @@ export function cekEfisiensiTurun(m: MasukanEfisiensi, o = OPSI_EFISIENSI): Hasi
     const alasan = hitung("UNKNOWN") === r.length ? "depth/harga/arus periode tidak terukur"
       : hitung("TAK_STABIL") + hitung("KECIL") === r.length - hitung("UNKNOWN") ? "net flow ≈ 0 di semua periode — rasio TIDAK STABIL, tidak dihitung"
         : "tidak ada periode net jual bermakna (tidak ada tekanan untuk diserap)";
-    return takTerukur(K, m.asOf, alasan, { ...mentahDasar, efBeliKini: efBeli }, beli.length ? "TANPA_TEKANAN_JUAL" : hitung("TAK_STABIL") ? "TAK_STABIL" : "UNKNOWN", 0.3);
+    return berkode(beli.length || hitung("TAK_STABIL") + hitung("KECIL") > 0 ? "NO_PATTERN" : "FETCH_FAILED", takTerukur(K, m.asOf, alasan, { ...mentahDasar, efBeliKini: efBeli }, beli.length ? "TANPA_TEKANAN_JUAL" : hitung("TAK_STABIL") ? "TAK_STABIL" : "UNKNOWN", 0.3));
   }
   const kini = jual[jual.length - 1]!; const lalu = jual.slice(0, -1);
-  if (!lalu.length) return takTerukur(K, m.asOf, `baru satu periode net jual (${usd(kini.jualUsd)} → ${kini.dHargaPct!.toFixed(1)} %) — belum ada pembanding`, { ...mentahDasar, efJualKini: kini.efisiensi, efBeliKini: efBeli }, "SATU_PERIODE", 0.5);
+  if (!lalu.length) return berkode("WARMING_UP", takTerukur(K, m.asOf, `baru satu periode net jual (${usd(kini.jualUsd)} → ${kini.dHargaPct!.toFixed(1)} %) — belum ada pembanding`, { ...mentahDasar, efJualKini: kini.efisiensi, efBeliKini: efBeli }, "SATU_PERIODE", 0.5));
   // Kesebandingan: LP berubah besar antar periode = perubahan kedalaman menyamar sebagai perubahan respons.
   const pKini = per.find((p) => p.t0 === kini.t0)!; const pLalu = per.find((p) => p.t0 === lalu[lalu.length - 1]!.t0)!;
   const lpUbah = perubahanLp(pKini, pLalu);
-  if (lpUbah !== null && lpUbah > o.lpUbahMaksPct) return takTerukur(K, m.asOf, `LP berubah ${lpUbah.toFixed(0)} % antar periode — TAK SEBANDING`, { ...mentahDasar, lpUbahPct: lpUbah }, "TAK_SEBANDING", 0.5);
+  if (lpUbah !== null && lpUbah > o.lpUbahMaksPct) return berkode("PARTIAL_COVERAGE", takTerukur(K, m.asOf, `LP berubah ${lpUbah.toFixed(0)} % antar periode — TAK SEBANDING`, { ...mentahDasar, lpUbahPct: lpUbah }, "TAK_SEBANDING", 0.5));
   const efLalu = median(lalu.map((x) => x.efisiensi!))!;
   const efKini = kini.efisiensi!;
   // efLalu = 0 → jual sebelumnya pun tidak menekan harga: tidak ada yang bisa "membaik"; nilai dari efKini absolut.

@@ -5,7 +5,7 @@
 // `penulisRencana.levelStruktur` (dipanggil, tidak diubah) atas lilin SEBELUM lilin pemicu saja.
 import type { BinArus } from "../../keputusan/arusBin.js";
 import { levelStruktur, OPSI_RENCANA, type LevelStruktur, type LilinMc, type OpsiRencana } from "../../belajar/penulisRencana.js";
-import { binSampai, hasil, lilinTertutup, median, takTerukur, usd, PANJANG_LILIN_MS, type HasilMikro } from "./tipe.js";
+import { binSampai, hasil, lilinTertutup, median, berkode, takTerukur, usd, PANJANG_LILIN_MS, type HasilMikro } from "./tipe.js";
 
 export interface MasukanReclaim { asOf: number; lilin: ReadonlyArray<LilinMc>; bin?: ReadonlyArray<BinArus> | null; opsiLevel?: Partial<OpsiRencana> }
 export type PolaReclaim = "CLOSE_BREAKDOWN_RECLAIM" | "WICK_SWEEP_RECLAIM" | "JEBOL_BELUM_REBUT" | "BREAKDOWN" | "REBUT_LALU_JEBOL_LAGI" | "TANPA_JEBOL" | "UNKNOWN";
@@ -23,7 +23,7 @@ export function cekReclaim(m: MasukanReclaim, o = OPSI_RECLAIM): HasilMikro {
   const K = "reclaim" as const;
   const l = lilinTertutup(m.lilin, m.asOf);
   const n = l.length;
-  if (n < o.minLilin) return takTerukur(K, m.asOf, `hanya ${n} lilin 15 m tertutup (minimum ${o.minLilin})`, { nLilin: n });
+  if (n < o.minLilin) return berkode("WARMING_UP", takTerukur(K, m.asOf, `hanya ${n} lilin 15 m tertutup (minimum ${o.minLilin})`, { nLilin: n }));
   const opsi: OpsiRencana = { ...OPSI_RENCANA, ...(m.opsiLevel ?? {}) };
   let ev: Peristiwa | null = null; let adaSupport = false;
   for (let j = Math.max(8, n - o.jendelaBar); j < n; j++) {
@@ -39,8 +39,8 @@ export function cekReclaim(m: MasukanReclaim, o = OPSI_RECLAIM): HasilMikro {
     }
   }
   if (!ev) {
-    if (!adaSupport) return takTerukur(K, m.asOf, "belum ada support terbentuk di bawah harga (levelStruktur kosong)", { nLilin: n, pola: "UNKNOWN" });
-    return hasil(K, m.asOf, { nilai: 45, vonis: "WASPADA", label: "TANPA_JEBOL", cakupan: 1, mentah: { pola: "TANPA_JEBOL", nLilin: n }, bukti: `support ada tetapi tidak pernah ditembus dalam ${o.jendelaBar} lilin — BUKAN reclaim` });
+    if (!adaSupport) return berkode("NO_PATTERN", takTerukur(K, m.asOf, "belum ada support terbentuk di bawah harga (levelStruktur kosong)", { nLilin: n, pola: "UNKNOWN" }));
+    return hasil(K, m.asOf, { status: "NO_PATTERN", nilai: 45, vonis: "WASPADA", label: "TANPA_JEBOL", cakupan: 1, mentah: { pola: "TANPA_JEBOL", nLilin: n }, bukti: `support ada tetapi tidak pernah ditembus dalam ${o.jendelaBar} lilin — BUKAN reclaim` });
   }
   const { j, garis, zona } = ev;
   let k = -1;

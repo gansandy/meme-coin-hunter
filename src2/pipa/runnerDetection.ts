@@ -20,7 +20,7 @@ import { logger } from "../util/logger.js";
 import type { Skenario } from "../belajar/penulisRencana.js";
 import { yieldLoop } from "./alphaMasuk.js";
 import { catatGalat, coba, klaim, type BarisPipa } from "./corong.js";
-import { kirimKartuPipa, type TopikPipa } from "./kartu.js";
+import { barisKodeStatus, kirimKartuPipa, type TopikPipa } from "./kartu.js";
 import { cekAbsorpsi } from "./mikro/absorpsi.js";
 import { cekReclaim } from "./mikro/reclaim.js";
 import { cekEfisiensiTurun, periodeDariBin } from "./mikro/efisiensiTurun.js";
@@ -32,7 +32,7 @@ import { cekVolumeTanpaHarga } from "./mikro/volumeTanpaHarga.js";
 import { likuiditasDasar, memoriPasar, nilaiKonsentrasiRute, trenHolder, type HasilPelengkap, type KodePelengkap } from "./mikro/pelengkap.js";
 import { alatKumpulBaku, kumpulMikro, pangkasPipaPool, type AlatKumpul, type DataMikro } from "./mikro/kumpul.js";
 import { pangkasTrade } from "./arusPenuh.js";
-import { takTerukur, URUTAN_MIKRO, type HasilMikro, type KodeMikro } from "./mikro/tipe.js";
+import { berkode, takTerukur, URUTAN_MIKRO, type HasilMikro, type KodeMikro } from "./mikro/tipe.js";
 import { akselerasiSkor, BOBOT_BAKU, gerbangBintang5, hitungLads, hitungSkorEntry, penaltiResponsHarga, URUTAN_AKSI, VERSI_RD, type AkselerasiRd, type AksiEntry, type HasilLads, type HasilSkorEntry, type KonteksGerbang, type SumberKomponen, type TitikSkorRd } from "./skorMasuk.js";
 
 const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { return jatuh; } };
@@ -59,7 +59,7 @@ export function nilaiRunnerDetection(d: DataMikro, bobot?: Record<string, Record
     memoriWallet: cekMemoriWallet({ asOf, pembeli: d.pembeli }),
     rotasiWallet: cekRotasiWallet({ asOf, bin: d.bin15, seri: d.seri, pemegangLama: d.pemegangLama, tier: d.tier }),
     migrasiLikuiditas: d.chain === "solana"
-      ? takTerukur("migrasiLikuiditas", asOf, "tidak berlaku di Solana (pemilik: Robinhood & BSC, juga Arc)", {}, "TAK_BERLAKU")
+      ? berkode("NOT_APPLICABLE", takTerukur("migrasiLikuiditas", asOf, "tidak berlaku di Solana (pemilik: Robinhood & BSC, juga Arc)", {}, "TAK_BERLAKU"))
       : cekMigrasiLikuiditas({ asOf, ca: d.ca, evm, lalu: d.potretLalu, kini: d.potretKini }),
     volumeTanpaHarga: cekVolumeTanpaHarga({ asOf, bin: d.bin15, seri: d.seri, tier: d.tier }),
   };
@@ -111,14 +111,20 @@ export function bobotRdSah(cfg: Record<string, Record<string, number>> | null | 
 }
 
 // ═══════════════════════════ 2. Kartu ═══════════════════════════
+const NAMA_PELENGKAP: Record<KodePelengkap, string> = { likuiditasDasar: "likuiditas dasar", trenHolder: "tren holder", memoriPasar: "memori pasar", konsentrasiRute: "konsentrasi rute" };
 const IKON: Record<HasilMikro["vonis"], string> = { LOLOS: "✅", WASPADA: "⚠️", GAGAL: "❌", UNKNOWN: "❔" };
+const ikonCek = (m: HasilMikro): string => (m.status === "NOT_APPLICABLE" ? "➖" : IKON[m.vonis]);
+/** Baris ringkas kode status seluruh cek mikro + pelengkap (kartu RD & READY ENTRY). */
+export function barisKodeRd(h: HasilRd): string[] {
+  const b = barisKodeStatus([...URUTAN_MIKRO.map((k) => ({ nama: `#${h.mikro[k].nomor}`, status: h.mikro[k].status ?? null })), ...(Object.keys(h.pelengkap) as KodePelengkap[]).map((k) => ({ nama: NAMA_PELENGKAP[k], status: h.pelengkap[k].status ?? null }))]);
+  return b ? [b] : [];
+}
 const NAMA_AKSI: Record<AksiEntry, string> = { UNKNOWN: "❔ UNKNOWN (bukan lolos)", REJECT: "⛔ REJECT", WATCH: "👀 WATCH", SMALL_PROBE: "🧪 SMALL PROBE (label saja, tanpa posisi)", VALID_ENTRY: "✅ VALID ENTRY", HIGH_CONVICTION: "🔥 HIGH CONVICTION" };
 
-const NAMA_PELENGKAP: Record<KodePelengkap, string> = { likuiditasDasar: "likuiditas dasar", trenHolder: "tren holder", memoriPasar: "memori pasar", konsentrasiRute: "konsentrasi rute" };
 /** Satu cek = ikon vonis + NILAI + label + bukti angka. ❔ selalu membawa PENYEBAB (bukti cek tak terukur = "❔ <alasan>"). */
 function barisCek(m: HasilMikro): string {
   const bukti = m.vonis === "UNKNOWN" && !m.bukti.startsWith("❔") ? `❔ ${m.bukti}` : m.bukti;
-  return `${IKON[m.vonis]} ${"★".repeat(m.bintang)} #${m.nomor} ${m.nama} [${m.nilai ?? "❔"}] ${m.label}\n   ${esc(bukti)}`;
+  return `${ikonCek(m)} ${"★".repeat(m.bintang)} #${m.nomor} ${m.nama} [${m.nilai ?? "❔"}] ${m.label}${m.status ? ` ‹${m.status}›` : ""}\n   ${esc(bukti)}`;
 }
 /** Komponen berbobot + KONTRIBUSI ke skor (bobot × nilai ÷ bobot terukur) + sumbernya. */
 function barisKomponen(s: HasilSkorEntry): string[] {
@@ -149,6 +155,7 @@ export function kartuRunnerDetection(t: { symbol: string | null; chain: string; 
     "",
     ...URUTAN_MIKRO.map((k) => barisCek(h.mikro[k])),
     "",
+    ...barisKodeRd(h),
     `Pelengkap: ${(Object.keys(h.pelengkap) as KodePelengkap[]).map((k) => { const p = h.pelengkap[k]; return `${NAMA_PELENGKAP[k]} [${p.nilai ?? "❔"}${p.tanpaSinyal ? " tanpa sinyal" : ""}] ${esc(p.bukti)}`; }).join(" · ")}`,
     "",
     `Komponen ${s.kelas} (* wajib) → skor ${s.skor ?? "❔"}:`,
@@ -180,7 +187,8 @@ export function kartuReadyEntry(t: { symbol: string | null; chain: string; ca: s
     "",
     "Cek ★5 (penentu):",
     ...b5.map(barisCek),
-    `Cek ★4: ${b4.map((m) => `${IKON[m.vonis]} #${m.nomor} [${m.nilai ?? "❔"}] ${m.label}${m.vonis === "UNKNOWN" ? ` (${esc(m.bukti.replace(/^❔\s*/, "").slice(0, 90))})` : ""}`).join(" · ")}`,
+    ...barisKodeRd(h),
+    `Cek ★4: ${b4.map((m) => `${ikonCek(m)} #${m.nomor} [${m.nilai ?? "❔"}] ${m.label}${m.vonis === "UNKNOWN" ? ` (${esc(m.bukti.replace(/^❔\s*/, "").slice(0, 90))})` : ""}`).join(" · ")}`,
     "",
     `Komponen ${h.skor.kelas} (* wajib):`,
     ...barisKomponen(h.skor),
@@ -275,9 +283,9 @@ export async function rdTick(now = Date.now(), signal?: AbortSignal, db: Databas
       db.prepare("INSERT INTO pipa_nilai (pipa_token_id, tahap, pada, as_of, vonis, alasan, nilai_json, versi_aturan) VALUES (?, 'T4', ?, ?, ?, ?, ?, ?)")
         .run(b.id, now, now, siap ? "LOLOS" : h?.skor.vonis === "TERUKUR" ? "CATAT" : "UNKNOWN", alasan.slice(0, 400), JSON.stringify(h ? {
           skor: h.skor, lads: h.lads, akselerasi: ak, skenarioTerpilih: sk,
-          mikro: Object.fromEntries(URUTAN_MIKRO.map((k) => [k, { nilai: h!.mikro[k].nilai, vonis: h!.mikro[k].vonis, label: h!.mikro[k].label, cakupan: h!.mikro[k].cakupan, bukti: h!.mikro[k].bukti, mentah: h!.mikro[k].mentah }])),
+          mikro: Object.fromEntries(URUTAN_MIKRO.map((k) => [k, { nilai: h!.mikro[k].nilai, vonis: h!.mikro[k].vonis, status: h!.mikro[k].status ?? null, label: h!.mikro[k].label, cakupan: h!.mikro[k].cakupan, bukti: h!.mikro[k].bukti, mentah: h!.mikro[k].mentah }])),
           pelengkap: h.pelengkap, sumberArus: d?.sumberArus ?? null, catatan: d?.catatan ?? [], nPanggilan: d?.nPanggilan ?? 0, ms, normalisasi: "absolut, titik awal walk-forward",
-        } : { galat }), VERSI_RD);
+        } : { galat, status: "FETCH_FAILED" }), VERSI_RD);
       if (siap && sk && adaTabel(db, "pipa_antre")) {
         const pa = getConfig().pipa.pa;
         const mcKini = d && d.lilin.length ? d.lilin[d.lilin.length - 1]!.close : null;

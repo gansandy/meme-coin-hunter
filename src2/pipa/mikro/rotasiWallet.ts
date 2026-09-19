@@ -3,7 +3,7 @@
 // §2a: `metrik.hitungRotasiHolder` hanya menghitung alamat; `kawanan` = jual A→beli B (RH saja). Di sini rotasi berbobot
 // KUALITAS (konsep `walletKonfirmasi.RotasiWallet.masukBerkualitas`): siapa yang keluar, siapa yang masuk, harga bertahan?
 import type { BinArus } from "../../keputusan/arusBin.js";
-import { bermutu, binSampai, hasil, kunciW, nilaiAsOf, pct, takTerukur, type HasilMikro, type TierWallet, type TitikSeri } from "./tipe.js";
+import { bermutu, binSampai, hasil, kunciW, nilaiAsOf, pct, berkode, takTerukur, type HasilMikro, type TierWallet, type TitikSeri } from "./tipe.js";
 
 export interface MasukanRotasi {
   asOf: number; bin: ReadonlyArray<BinArus>; seri: ReadonlyArray<TitikSeri>;
@@ -19,8 +19,8 @@ export function cekRotasiWallet(m: MasukanRotasi, o = OPSI_ROTASI): HasilMikro {
   const bin = binSampai(m.bin, m.asOf, o.nBin);
   const pembeli = new Set<string>(); const penjual = new Set<string>();
   for (const b of bin) { for (const w of b.pembeli) pembeli.add(kunciW(w)); for (const w of b.penjual) penjual.add(kunciW(w)); }
-  if (!bin.length || pembeli.size + penjual.size < o.minWallet) return takTerukur(K, m.asOf, `arus per-wallet tidak cukup (${pembeli.size} pembeli, ${penjual.size} penjual teratribusi)`, { nBin: bin.length });
-  if (!m.pemegangLama) return takTerukur(K, m.asOf, "pemegang lama tidak diketahui — retensi vs pergantian tidak bisa dibedakan", { nPembeli: pembeli.size, nPenjual: penjual.size }, "UNKNOWN", 0.4);
+  if (!bin.length || pembeli.size + penjual.size < o.minWallet) return berkode("PARTIAL_COVERAGE", takTerukur(K, m.asOf, `arus per-wallet tidak cukup (${pembeli.size} pembeli, ${penjual.size} penjual teratribusi)`, { nBin: bin.length }));
+  if (!m.pemegangLama) return berkode("PARTIAL_COVERAGE", takTerukur(K, m.asOf, "pemegang lama tidak diketahui — retensi vs pergantian tidak bisa dibedakan", { nPembeli: pembeli.size, nPenjual: penjual.size }, "UNKNOWN", 0.4));
   const lama = new Set(m.pemegangLama.map(kunciW));
   const lamaKeluar = [...penjual].filter((w) => lama.has(w) && !pembeli.has(w));      // pemegang lama yang menjual & tidak membeli lagi
   const samaBeliLagi = [...pembeli].filter((w) => lama.has(w));                       // RETENSI: wallet yang sama menambah
@@ -33,14 +33,14 @@ export function cekRotasiWallet(m: MasukanRotasi, o = OPSI_ROTASI): HasilMikro {
   const hargaBertahan = dHargaPct === null ? null : dHargaPct >= o.hargaBertahanMinPct;
   const porsiBaru = pembeli.size ? baru.length / pembeli.size : 0;
   const mentah = { nPembeli: pembeli.size, nPenjual: penjual.size, nLamaKeluar: lamaKeluar.length, nSamaBeliLagi: samaBeliLagi.length, nBaru: baru.length, nBaruBertahan: baruBertahan.length, nBaruBermutu: baruBermutu, tierTerukur, porsiBaru, dHargaPct, hargaBertahan };
-  if (hargaBertahan === null) return takTerukur(K, m.asOf, "harga as-of tidak terbaca — 'harga tidak runtuh' tidak bisa dinilai", mentah, "UNKNOWN", 0.6);
+  if (hargaBertahan === null) return berkode("PARTIAL_COVERAGE", takTerukur(K, m.asOf, "harga as-of tidak terbaca — 'harga tidak runtuh' tidak bisa dinilai", mentah, "UNKNOWN", 0.6));
 
   let kelas: KelasRotasi; let nilai: number; let vonis: HasilMikro["vonis"];
   if (!lamaKeluar.length) {
     if (samaBeliLagi.length > baru.length) { kelas = "RETENSI_WALLET_SAMA"; nilai = hargaBertahan ? 55 : 35; vonis = "WASPADA"; }
     else { kelas = "TANPA_ROTASI"; nilai = hargaBertahan ? 50 : 30; vonis = "WASPADA"; }
   } else if (!baruBertahan.length || !hargaBertahan) { kelas = "KELUAR_TANPA_PENGGANTI"; nilai = hargaBertahan ? 30 : 12; vonis = "GAGAL"; }
-  else if (baruBermutu === null || !tierTerukur) return takTerukur(K, m.asOf, `${lamaKeluar.length} pemegang lama keluar, ${baruBertahan.length} wallet baru masuk, harga ${pct(dHargaPct)} — KUALITAS wallet baru tidak terukur`, mentah, "ROTASI_MUTU_UNKNOWN", 0.7);
+  else if (baruBermutu === null || !tierTerukur) return berkode("PARTIAL_COVERAGE", takTerukur(K, m.asOf, `${lamaKeluar.length} pemegang lama keluar, ${baruBertahan.length} wallet baru masuk, harga ${pct(dHargaPct)} — KUALITAS wallet baru tidak terukur`, mentah, "ROTASI_MUTU_UNKNOWN", 0.7));
   else if (baruBermutu >= o.mutuMin && baruBermutu / baruBertahan.length >= o.porsiMutuMin) { kelas = "ROTASI_SEHAT"; nilai = Math.min(95, 75 + baruBermutu * 5); vonis = "LOLOS"; }
   else { kelas = "ROTASI_TANPA_MUTU"; nilai = 42; vonis = "WASPADA"; }
   return hasil(K, m.asOf, {

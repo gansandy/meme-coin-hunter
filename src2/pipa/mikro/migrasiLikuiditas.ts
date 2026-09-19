@@ -3,7 +3,7 @@
 // label "KEMUNGKINAN MIGRASI" sampai terverifikasi; tidak otomatis rug maupun aman. §2a: kolektor lama menyimpan SATU pair
 // → di sini masukan = SEMUA pool token pada dua potret waktu (pengumpul baru di `kumpul.ts`, kolektor lama tidak diubah).
 // Bukti perpindahan LP on-chain BELUM ada → kelas TERVERIFIKASI tidak pernah dikeluarkan versi ini.
-import { hasil, pos, takTerukur, usd, type HasilMikro, type PoolToken, type PotretPool } from "./tipe.js";
+import { hasil, pos, berkode, takTerukur, usd, type HasilMikro, type PoolToken, type PotretPool } from "./tipe.js";
 
 export interface MasukanMigrasi { asOf: number; ca: string; evm: boolean; lalu: PotretPool | null; kini: PotretPool | null }
 export const OPSI_MIGRASI = { turunPct: 20, penggantiPorsiMin: 0.5, segarMenit: 15, jarakMinMenit: 8, jarakMaksMenit: 180 };
@@ -20,20 +20,20 @@ export function konsentrasiRute(p: ReadonlyArray<PoolToken>): { porsiUtama: numb
 
 export function cekMigrasiLikuiditas(m: MasukanMigrasi, o = OPSI_MIGRASI): HasilMikro {
   const K = "migrasiLikuiditas" as const;
-  if (!m.kini || m.kini.ts > m.asOf) return takTerukur(K, m.asOf, "daftar semua pool token tidak tersedia", {});
+  if (!m.kini || m.kini.ts > m.asOf) return berkode("FETCH_FAILED", takTerukur(K, m.asOf, "daftar semua pool token tidak tersedia", {}));
   const identik = (p: PotretPool): PoolToken[] => p.pool.filter((x) => samaToken(x.baseToken, m.ca, m.evm));
   const kini = identik(m.kini);
   const dibuangBukanIdentik = m.kini.pool.length - kini.length;
   const rute = konsentrasiRute(kini);
   const dasar = { nPoolKini: kini.length, totalKini: total(kini), porsiUtama: rute.porsiUtama, dibuangBukanIdentik, poolKini: kini.slice(0, 6) };
-  if (!kini.length) return takTerukur(K, m.asOf, "tidak ada pool dengan token identik", dasar);
-  if ((m.asOf - m.kini.ts) / 60_000 > o.segarMenit) return takTerukur(K, m.asOf, `potret pool basi ${Math.round((m.asOf - m.kini.ts) / 60_000)} mnt`, dasar, "UNKNOWN", 0.3);
-  if (!m.lalu || m.lalu.ts >= m.kini.ts) return takTerukur(K, m.asOf, "baru satu potret pool — arah likuiditas belum bisa dibandingkan", dasar, "SATU_POTRET", 0.5);
+  if (!kini.length) return berkode("FETCH_FAILED", takTerukur(K, m.asOf, "tidak ada pool dengan token identik", dasar));
+  if ((m.asOf - m.kini.ts) / 60_000 > o.segarMenit) return berkode("STALE", takTerukur(K, m.asOf, `potret pool basi ${Math.round((m.asOf - m.kini.ts) / 60_000)} mnt`, dasar, "UNKNOWN", 0.3));
+  if (!m.lalu || m.lalu.ts >= m.kini.ts) return berkode("WARMING_UP", takTerukur(K, m.asOf, "baru satu potret pool — arah likuiditas belum bisa dibandingkan", dasar, "SATU_POTRET", 0.5));
   const jarak = (m.kini.ts - m.lalu.ts) / 60_000;
-  if (jarak < o.jarakMinMenit || jarak > o.jarakMaksMenit) return takTerukur(K, m.asOf, `jarak dua potret ${jarak.toFixed(0)} mnt di luar ${o.jarakMinMenit}–${o.jarakMaksMenit} mnt`, dasar, "SATU_POTRET", 0.5);
+  if (jarak < o.jarakMinMenit || jarak > o.jarakMaksMenit) return berkode("WARMING_UP", takTerukur(K, m.asOf, `jarak dua potret ${jarak.toFixed(0)} mnt di luar ${o.jarakMinMenit}–${o.jarakMaksMenit} mnt`, dasar, "SATU_POTRET", 0.5));
   const lalu = identik(m.lalu);
   const utamaLalu = [...lalu].sort((a, b) => (b.liqUsd ?? 0) - (a.liqUsd ?? 0))[0];
-  if (!utamaLalu || !pos(utamaLalu.liqUsd)) return takTerukur(K, m.asOf, "pool utama potret sebelumnya tidak terukur", dasar, "UNKNOWN", 0.5);
+  if (!utamaLalu || !pos(utamaLalu.liqUsd)) return berkode("PARTIAL_COVERAGE", takTerukur(K, m.asOf, "pool utama potret sebelumnya tidak terukur", dasar, "UNKNOWN", 0.5));
   const utamaKini = kini.find((x) => x.pair.toLowerCase() === utamaLalu.pair.toLowerCase()) ?? null;
   const liqUtamaKini = utamaKini && pos(utamaKini.liqUsd) ? utamaKini.liqUsd : 0;
   const hilang = utamaLalu.liqUsd - liqUtamaKini;
