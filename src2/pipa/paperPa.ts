@@ -88,7 +88,7 @@ export interface RingkasTickPa { diperiksa: number; terisi: number; tp: number; 
 let jalan = false;
 const kirimBaku: KirimKartu = (db, topik, chain, ca, teks, now) => kirimKartuPipa(db, topik, chain, ca, teks, now, { tanpaDedup: true });
 
-export async function paTick(now = Date.now(), signal?: AbortSignal, db: Database.Database = getDb(), alat?: AlatPa, kirim: KirimKartu = kirimBaku, gmgn: Parameters<typeof paBocorKeLive>[0] = getConfig().gmgnTrade): Promise<RingkasTickPa | null> {
+export async function paTick(now = Date.now(), signal?: AbortSignal, db: Database.Database = getDb(), alat?: AlatPa, kirim: KirimKartu = kirimBaku, gmgn: Parameters<typeof paBocorKeLive>[0] = getConfig().gmgnTrade, rsMengelola = false): Promise<RingkasTickPa | null> {
   if (!adaTabel(db, "pipa_antre") || jalan) return null;
   const ring: RingkasTickPa = { diperiksa: 0, terisi: 0, tp: 0, sl: 0, waktu: 0, kedaluwarsa: 0, dipulihkan: 0, ditolakLive: false };
   if (paBocorKeLive(gmgn)) { ring.ditolakLive = true; catatGalat(db, "pa:live", new Error("varian PA ditemukan di konfigurasi gmgnTrade — PA paper SAJA; tick PA dihentikan"), null, null, now); return ring; }
@@ -96,7 +96,8 @@ export async function paTick(now = Date.now(), signal?: AbortSignal, db: Databas
   try {
     const o = getConfig().pipa.pa;
     ring.dipulihkan = pulihkanMengisiBasiPa(db, now);
-    const hidup = aman(() => db.prepare("SELECT * FROM pipa_antre WHERE status IN ('ANTRE', 'TERISI') ORDER BY pada_antre LIMIT 40").all() as BarisAntre[], []);
+    // `rsMengelola` (PIPA-RS-1): posisi TERISI diserahkan ke Runner State — exit sementara TP1/SL penuh TIDAK dijalankan di sini.
+    const hidup = aman(() => db.prepare(`SELECT * FROM pipa_antre WHERE status IN (${rsMengelola ? "'ANTRE'" : "'ANTRE', 'TERISI'"}) ORDER BY pada_antre LIMIT 40`).all() as BarisAntre[], []);
     if (!hidup.length) return ring;
     const a = alat ?? await alatPaBaku();
     const perChain = new Map<string, BarisAntre[]>();

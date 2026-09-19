@@ -37,7 +37,9 @@ export type NamaAturan =
   // Koreksi P1 PIPA (19 Sep 2026) — didaftarkan menyusul bersama PIPA-RD (sebelumnya hanya konstanta di berkasnya).
   | "PIPA-GATE" | "PIPA-KEBIJAKAN"
   // RUNNER DETECTION (T4): 8 cek mikro + skor entry per chain + LADS v2 + paper PA (19 Sep 2026).
-  | "PIPA-RD";
+  | "PIPA-RD"
+  // RUNNER STATE pasca-entry + ARUS PENUH GeckoTerminal (19 Sep 2026).
+  | "PIPA-RS";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -679,6 +681,36 @@ export const ATURAN_BEKU: AturanBeku[] = [
       guardNetFlowPct: 0.05, guardNetArahPct: 0.2, lpUbahMaksPct: 25, tolJebol: 0.01, maksBarRebut: 4, maksTembusPct: 15,
       intervalMenit: 5, jendelaJam: 6, maksToken: 8, maksPanggilanPerToken: 15, maksKartuPerJam: 6, kartuUlangDeltaSkor: 8,
       paModalUsd: 20, paAntreJam: 24, paTahanJam: 72, paBiayaPct: 2, paLive: false,
+    },
+  },
+  {
+    nama: "PIPA-RS", versi: "PIPA-RS-1", dibekukanPada: BEKU(2026, 9, 19, 11, 0), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 18:00 WIB
+    rationale:
+      "RUNNER STATE pasca-entry + ARUS PENUH — dokumen pemilik 19 Sep 2026 (SS3-SS6) + kontrak rumus PM B-F/P2. ARUS: urutan sumber on-chain " +
+      "penuh (rh_swap/arc_swap) -> GeckoTerminal trades seluruh pool (300 trade/panggilan, dedup ke pipa_trade, rentang terliput di " +
+      "pipa_trade_liput: bin kosong di dalam rentang = nol, di luar = UNKNOWN, retensi 48 j, rem 8 req/mnt di atas token-bucket host) -> tape " +
+      "parsial (TIDAK memenuhi komponen arus wajib; berlaku juga untuk skor entry PIPA-RD-1 sejak versi ini). ENAM CEK berurutan: sell " +
+      "pressure -> price response (dua deret jual/beli terpisah, per $1k, tekanan min $200) -> liquidity (+-5 %/30 m; kemungkinan migrasi " +
+      "belum terverifikasi = tak terukur) -> smart wallets (RETENSI wallet tier A/B yang SAMA sejak entry) -> new buyers (hitungan + kualitas " +
+      "riwayat, min 2 berprofil) -> structure (runner/metrik.hitungStruktur kausal). Arah: rasio 30 m vs 30 m sebelumnya >= 2 = naik kuat, >= " +
+      "1,25 naik, <= 0,8 turun. TIGA STATE dari lima kondisi (EXPANSION enam): state sah bila cocok >= n-1 dan TANPA kondisi berlawanan; smart " +
+      "wallet/pembeli baru turun menggugurkan EXPANSION; < 3 kondisi terukur = UNKNOWN; selain itu MIXED. RUNNER SCORE 30/20/15/15/10/10 " +
+      "dengan komponen hilang TETAP di penyebut (tidak menaikkan skor), wajib absorption+structure+liquidityRegime, cakupan >= 60 %, pita " +
+      "40/55/65/75/85. Akselerasi hanya antar snapshot berhimpunan sama. REACCUMULATION STATE = LADS naik + likuiditas naik + smart wallet " +
+      "naik + structure reclaim. TSL STRUKTURAL: di bawah higher-low terakhir yang sudah terkonfirmasi (kedalaman >= 8 %, konfirmasi 2 titik, " +
+      "buffer 2,5 % — contoh pemilik HL 177 -> stop 170-175 dan 172 = keluar; buffer 3 % memberi 171,7 sehingga 172 belum keluar), aktif " +
+      "sejak entry (stop awal = SL rencana), tidak pernah turun. TP PARSIAL: +50 % jual 20 % kuantitas AWAL, +100 % jual 20 % kuantitas AWAL, " +
+      "sisa 60 %; evaluasi ulang wajib; DISTRIBUTION = keluar sisa. Diterapkan HANYA pada paper PA (klaim per aksi unik); LIVE BP & entry " +
+      "manual = kartu saran. Semua nilai ABSOLUT = titik awal walk-forward, bukan hasil uji.",
+    universe: "posisi paper PA TERISI, live_positions varian BP OPEN (baca saja), entry manual /entry; <= 6 posisi; solana, bsc, robinhood, arc",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "ALLINU", "jalur pemilik 100-118-143-177-205", "contoh TP 20 %+20 % = sisa 60 %"],
+    nilai: {
+      bobotAbsorption: 30, bobotStructure: 20, bobotLiquidityRegime: 15, bobotSmartWalletPersistence: 15, bobotNewBuyerQuality: 10, bobotVolumeEfficiency: 10,
+      wajib: "absorption,structure,liquidityRegime", cakupanMinPct: 60, pitaDead: 40, pitaDistRisk: 55, pitaRecovery: 65, pitaReacc: 75, pitaExpansion: 85,
+      rasioNaikKuat: 2, rasioNaik: 1.25, rasioTurun: 0.8, liqArahPct: 5, minTekananUsd: 200, minBerprofil: 2, minKondisiTerukur: 3,
+      tslKedalamanPct: 8, tslKonfirmasiTitik: 2, tslBufferPct: 2.5, tp1Kali: 1.5, tp1QtyAwalPct: 20, tp2Kali: 2, tp2QtyAwalPct: 20,
+      intervalEvalMenit: 5, maksPosisi: 6, maksPanggilanPerPosisi: 8, kartuDeltaSkor: 8, tahanMaksJam: 72,
+      geckoMaksPerMenit: 8, geckoSegarMenit: 4, tradeRetensiJam: 48, parsialMemenuhiWajib: false, bpLive: false, manualOrder: false,
     },
   },
 ];

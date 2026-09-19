@@ -197,7 +197,7 @@ export async function startBot(): Promise<boolean> {
         return;
       }
       // Perintah pipa boleh dijalankan pemilik dari DALAM grup pipa (dijawab di topik yang sama).
-      if (pemilikPipa && ctx.chat && ctx.chat.id === getConfig().telegram.grupPipa.chatId && /^\/(pipa|entry|keluar)(@\w+)?(\s|$)/.test(teksMasuk)) {
+      if (pemilikPipa && ctx.chat && ctx.chat.id === getConfig().telegram.grupPipa.chatId && /^\/(pipa|entry|keluar|rd|rs)(@\w+)?(\s|$)/.test(teksMasuk)) {
         await next();
         return;
       }
@@ -388,6 +388,14 @@ export async function startBot(): Promise<boolean> {
       const m = await import("../pipa/perintah.js");
       await ctx.reply((arg.length >= 32 ? m.teksPipaCa(arg) : m.teksPipa()).slice(0, 3900), { parse_mode: "Markdown" }).catch(async () => { await ctx.reply((arg.length >= 32 ? m.teksPipaCa(arg) : m.teksPipa()).slice(0, 3900)); });
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
+  bot.command("rd", async (ctx) => {
+    try { const m = await import("../pipa/perintah.js"); await ctx.reply(m.teksRd().slice(0, 3900)); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
+  bot.command("rs", async (ctx) => {
+    try { const m = await import("../pipa/perintah.js"); await ctx.reply(m.teksRs().slice(0, 3900)); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
   bot.command("entry", async (ctx) => {
     try { const m = await import("../pipa/perintah.js"); await ctx.reply(m.entryManual(String(ctx.match ?? "")).pesan); }

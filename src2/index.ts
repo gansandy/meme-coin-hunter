@@ -244,6 +244,8 @@ async function main(): Promise<void> {
     registerJob("pipa", () => 60_000, jobAman("./pipa/corong.js", "pipaTick", () => getConfig().pipa.aktif));
     // RUNNER DETECTION (T4) + paper PA (PIPA-RD-1): ≤ 8 token, evaluasi ulang tiap 5 menit; tanpa jalur live.
     registerJob("pipa-rd", () => 60_000, jobAman("./pipa/runnerDetection.js", "pipaRdTick", () => getConfig().pipa.aktif && getConfig().pipa.rd.aktif));
+    // RUNNER STATE pasca-entry (PIPA-RS-1): PA paper diterapkan; BP live & entry manual = kartu saran saja (tanpa order).
+    registerJob("pipa-rs", () => 60_000, jobAman("./pipa/runnerState.js", "pipaRsTick", () => getConfig().pipa.aktif && getConfig().pipa.rs.aktif));
     // VARIAN BP (18 Sep 2026) — MENGIKUTI CALL GRUP MEMEBADI apa adanya atas perintah pemilik ($20/posisi,
     // Solana, TP/SL dari rencana mereka, zona support TERDALAM). Rencana didaftarkan real-time lewat hook di
     // sumberBadi; job ini hanya MEMANTAU rencana berstatus ANTRE (satu panggilan DexScreener per tick untuk

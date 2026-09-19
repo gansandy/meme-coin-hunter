@@ -27,8 +27,9 @@ import { cekMigrasiLikuiditas } from "./mikro/migrasiLikuiditas.js";
 import { cekVolumeTanpaHarga } from "./mikro/volumeTanpaHarga.js";
 import { likuiditasDasar, memoriPasar, nilaiKonsentrasiRute, trenHolder, type HasilPelengkap, type KodePelengkap } from "./mikro/pelengkap.js";
 import { alatKumpulBaku, kumpulMikro, pangkasPipaPool, type AlatKumpul, type DataMikro } from "./mikro/kumpul.js";
+import { pangkasTrade } from "./arusPenuh.js";
 import { takTerukur, URUTAN_MIKRO, type HasilMikro, type KodeMikro } from "./mikro/tipe.js";
-import { akselerasiSkor, hitungLads, hitungSkorEntry, penaltiResponsHarga, URUTAN_AKSI, VERSI_RD, type AkselerasiRd, type AksiEntry, type HasilLads, type HasilSkorEntry, type SumberKomponen, type TitikSkorRd } from "./skorMasuk.js";
+import { akselerasiSkor, BOBOT_BAKU, hitungLads, hitungSkorEntry, penaltiResponsHarga, URUTAN_AKSI, VERSI_RD, type AkselerasiRd, type AksiEntry, type HasilLads, type HasilSkorEntry, type SumberKomponen, type TitikSkorRd } from "./skorMasuk.js";
 
 const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { return jatuh; } };
 const adaTabel = (db: Database.Database, n: string): boolean => !!aman(() => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n), undefined);
@@ -65,12 +66,35 @@ export function nilaiRunnerDetection(d: DataMikro, bobot?: Record<string, Record
   const nilai: Partial<Record<SumberKomponen, number | null>> = {};
   for (const k of Object.keys(mikro) as KodeMikro[]) nilai[k] = mikro[k].nilai;
   for (const k of Object.keys(pelengkap) as KodePelengkap[]) nilai[k] = pelengkap[k].nilai;
-  const skor = hitungSkorEntry(d.chain, nilai, bobot);
+  const skor = tandaiArusParsial(hitungSkorEntry(d.chain, nilai, bobot), !!d.arusParsial);
   const lads = hitungLads({
     demand: mikro.absorpsi.nilai, liquidity: mikro.migrasiLikuiditas.nilai ?? pelengkap.likuiditasDasar.nilai, smartWalletQuality: mikro.memoriWallet.nilai,
     walletRotation: mikro.rotasiWallet.nilai, runnerMemory: pelengkap.memoriPasar.nilai, volumeEfficiency: mikro.volumeTanpaHarga.nilai,
   }, penaltiResponsHarga(mikro.efisiensiTurun.mentah));
   return { mikro, pelengkap, skor, lads };
+}
+
+/** Komponen ARUS wajib per kelas bobot — tape parsial boleh TAMPIL tetapi tidak memenuhi syarat wajib (PIPA-RS-1). */
+export const KOMPONEN_ARUS: Record<string, string> = { solana: "buySellFlow", bsc: "buySellFlow", robinhood: "volumeTvlEfficiency" };
+export function tandaiArusParsial(s: HasilSkorEntry, parsial: boolean): HasilSkorEntry {
+  if (!parsial) return s;
+  const nama = KOMPONEN_ARUS[s.kelas]!;
+  const wajibHilang = s.wajibHilang.includes(nama) ? s.wajibHilang : [...s.wajibHilang, nama];
+  return { ...s, aksi: "UNKNOWN", vonis: "UNKNOWN", wajibHilang, alasan: `komponen WAJIB ${nama} hanya dari arus PARSIAL (tape wallet terpantau) — tidak memenuhi syarat; skor ${s.skor ?? "❔"} TIDAK boleh menjadi aksi` };
+}
+
+/**
+ * PENGAMAN RUNTIME: bobot config ≠ bobot BEKU PIPA-RD-1 → galat dicatat + bobot BEKU yang dipakai (tidak diam-diam).
+ * Mengembalikan bobot yang boleh dipakai dan daftar selisih (kosong = sama).
+ */
+export function bobotRdSah(cfg: Record<string, Record<string, number>> | null | undefined): { bobot: Record<string, Record<string, number>>; selisih: string[] } {
+  const selisih: string[] = [];
+  for (const [kelas, baku] of Object.entries(BOBOT_BAKU)) {
+    const c = cfg?.[kelas];
+    if (!c) { selisih.push(`${kelas}: tidak ada di config`); continue; }
+    for (const k of new Set([...Object.keys(baku), ...Object.keys(c)])) if ((baku as Record<string, number>)[k] !== c[k]) selisih.push(`${kelas}.${k}: config ${c[k] ?? "—"} ≠ beku ${(baku as Record<string, number>)[k] ?? "—"}`);
+  }
+  return { bobot: BOBOT_BAKU, selisih };
 }
 
 // ═══════════════════════════ 2. Kartu ═══════════════════════════
@@ -154,6 +178,9 @@ export async function rdTick(now = Date.now(), signal?: AbortSignal, db: Databas
     `SELECT id, chain, ca, ca_kunci, token_id, symbol, status, jalur, umur_jam, n_sumber FROM pipa_token WHERE status IN ('PLAN', 'T4_ANTRE') ORDER BY n_sumber DESC, COALESCE(pada_t3, dibuat_pada) LIMIT ?`).all(rd.maksToken) as BarisPipa[]);
   if (!aq.ok) { ring.galat.push(`antre: ${aq.galat}`); return ring; }
   const a = alat ?? await alatKumpulBaku();
+  const bs = bobotRdSah(rd.bobot);
+  if (bs.selisih.length) { ring.galat.push(`bobot config ≠ beku ${VERSI_RD}`); catatGalat(db, "rd:bobot", new Error(`config.pipa.rd.bobot berbeda dari bobot beku ${VERSI_RD} → bobot BEKU dipakai: ${bs.selisih.slice(0, 6).join("; ")}`), null, null, now); }
+  aman(() => pangkasTrade(db, now), 0);
   for (const b of aq.nilai) {
     if (signal?.aborted) break;
     const lalu = aman(() => db.prepare("SELECT pada, skor, aksi, himpunan, cakupan_pct, kartu FROM pipa_rd WHERE pipa_token_id = ? ORDER BY pada DESC LIMIT 30").all(b.id) as BarisRdLalu[], []);
@@ -166,7 +193,7 @@ export async function rdTick(now = Date.now(), signal?: AbortSignal, db: Databas
     try {
       const batas = new Promise<never>((_, tolak) => { setTimeout(() => tolak(new Error(`batas ${rd.batasDetikPerToken} dtk per token`)), rd.batasDetikPerToken * 1000).unref?.(); });
       d = await Promise.race([kumpulFn(db, { chain: b.chain, ca: b.ca, tokenId: b.token_id }, now, a, { maksPanggilan: rd.maksPanggilanPerToken, signal }), batas]);
-      h = nilaiRunnerDetection(d, rd.bobot);
+      h = nilaiRunnerDetection(d, bs.bobot);
     } catch (err) { galat = String(err instanceof Error ? err.message : err).slice(0, 200); catatGalat(db, "rd:evaluasi", err, b.chain, b.ca); }
     const ms = Date.now() - t0;
     ring.msMaks = Math.max(ring.msMaks, ms); ring.panggilanMaks = Math.max(ring.panggilanMaks, d?.nPanggilan ?? 0);
@@ -233,7 +260,8 @@ export async function pipaRdTick(signal?: AbortSignal): Promise<void> {
     if (r && (r.dievaluasi || r.habis || r.dilepas || r.galat.length)) logger.debug(`PIPA RD: evaluasi ${r.dievaluasi} · SIAP ${r.siap} · probe ${r.probe} · unknown ${r.unknown} · habis ${r.habis} · kartu ${r.kartu} · antre PA ${r.antre} · maks ${r.msMaks} ms/${r.panggilanMaks} panggilan · galat ${r.galat.length}`);
     if (signal?.aborted || !c.pa.aktif) return;
     const m = await import("./paperPa.js");
-    await m.paTick(Date.now(), signal);
+    // Runner State aktif → posisi TERISI dikelola `runnerState.ts` (TSL struktural + TP parsial), bukan TP1/SL penuh.
+    await m.paTick(Date.now(), signal, undefined, undefined, undefined, undefined, c.rs.aktif && c.rs.terapkanPa);
   } catch (err) {
     logger.warn({ err: String(err) }, "pipaRdTick gagal");
   } finally { jalan = false; }

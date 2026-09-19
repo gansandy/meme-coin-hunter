@@ -1856,6 +1856,17 @@ export const ConfigSchema = z.object({
         robinhood: { liquidityMigration: 20, routeConcentration: 20, walletCohorts: 20, volumeTvlEfficiency: 20, newWalletBehavior: 20 },
       },
     }),
+    // RUNNER STATE (pasca-entry, PIPA-RS-1, 19 Sep 2026): PA paper = aturan diterapkan; BP live & manual = KARTU SARAN saja.
+    rs: z.object({
+      aktif: z.boolean().default(true),
+      terapkanPa: z.boolean().default(true),                       // false = PA kembali ke exit sementara TP1/SL
+      maksPosisi: z.number().int().min(1).max(6).default(6),
+      intervalEvalMenit: z.number().min(1).default(5),             // evaluasi state penuh; harga/TSL/TP diperiksa tiap tick 60 dtk
+      maksPanggilanPerPosisi: z.number().int().min(1).max(15).default(8),
+      kartuDeltaSkor: z.number().min(1).default(8),
+      tslBufferPct: z.number().min(0).max(20).default(2.5),
+      tahanMaksJam: z.number().min(1).default(72),
+    }).default({ aktif: true, terapkanPa: true, maksPosisi: 6, intervalEvalMenit: 5, maksPanggilanPerPosisi: 8, kartuDeltaSkor: 8, tslBufferPct: 2.5, tahanMaksJam: 72 }),
     // PAPER PA: SIAP → antre limit tiruan di zona rencana T3. TIDAK PERNAH live (PA tidak boleh ada di gmgnTrade.varian*).
     pa: z.object({
       aktif: z.boolean().default(true),
@@ -1889,6 +1900,7 @@ export const ConfigSchema = z.object({
         robinhood: { liquidityMigration: 20, routeConcentration: 20, walletCohorts: 20, volumeTvlEfficiency: 20, newWalletBehavior: 20 },
       },
     },
+    rs: { aktif: true, terapkanPa: true, maksPosisi: 6, intervalEvalMenit: 5, maksPanggilanPerPosisi: 8, kartuDeltaSkor: 8, tslBufferPct: 2.5, tahanMaksJam: 72 },
     pa: { aktif: true, modalUsd: 20, antreKedaluwarsaJam: 24, tahanMaksJam: 72, biayaPct: 2 },
     alpha: {
       intervalDetik: 300, jendelaJam: 24, minKeluarga: 2, hijauMinUsd: 450, konfluensiMinCaller: 3,

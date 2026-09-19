@@ -124,7 +124,7 @@ export function entryManual(arg: string, db: Database.Database = getDb(), now = 
     const teks = [
       `🧭 ENTRY MANUAL DICATAT — $${tok?.symbol ?? "?"} (${chain})`, `\`${ca}\``,
       `Masuk ${wib(now)} · harga ${u.harga === null ? "❔ UNKNOWN (tidak dilaporkan)" : `$${u.harga}`} · ukuran ❔ UNKNOWN`,
-      `Sumber: ${sumberSinyal}`, `Ledger #${hasil.kid}. Pemantauan state pasca-entry menyusul di Fase 2 — sekarang HANYA dicatat. Tutup: /keluar ${ca}`,
+      `Sumber: ${sumberSinyal}`, `Ledger #${hasil.kid}. Runner State (kartu SARAN tiap perubahan state, tanpa order) memantau entry ini sampai /keluar. Tutup: /keluar ${ca}`,
     ].join("\n");
     (opsi.kartu ?? ((d, t, c, a, x, n) => kirimKartuPipa(d, t, c, a, x, n, { tanpaDedup: true })))(db, "pascaEntry", chain, ca, teks, now);
     return { ok: true, keputusanId: hasil.kid, pipaTokenId: hasil.pid, pesan: `✅ Entry manual dicatat (ledger #${hasil.kid}). Kartu konfirmasi dikirim ke topik PASCA-ENTRY.` };
@@ -166,4 +166,38 @@ export function keluarManual(arg: string, db: Database.Database = getDb(), now =
   } catch (err) {
     return { ok: false, keputusanId: p.kid, pipaTokenId: p.id, pesan: `Gagal mencatat keluar: ${String(err).slice(0, 200)}` };
   }
+}
+
+// ═══════════════════════════ /rd & /rs ═══════════════════════════
+
+/** `/rd` — 5 evaluasi T4 terakhir + antrean paper PA. */
+export function teksRd(db: Database.Database = getDb()): string {
+  const ev = aman(() => db.prepare(`SELECT r.pada, r.skor, r.aksi, r.cakupan_pct, r.wajib_hilang, r.lads, r.arah, t.symbol, t.chain, t.ca FROM pipa_rd r JOIN pipa_token t ON t.id = r.pipa_token_id ORDER BY r.pada DESC LIMIT 5`).all() as
+    Array<{ pada: number; skor: number | null; aksi: string; cakupan_pct: number; wajib_hilang: string | null; lads: number | null; arah: string | null; symbol: string | null; chain: string; ca: string }>, []);
+  const pa = aman(() => db.prepare("SELECT symbol, chain, status, skenario, entry_mc, sl_mc, mc_isi, pnl_pct, pada_antre FROM pipa_antre ORDER BY pada_antre DESC LIMIT 8").all() as
+    Array<{ symbol: string | null; chain: string; status: string; skenario: string; entry_mc: number; sl_mc: number; mc_isi: number | null; pnl_pct: number | null; pada_antre: number }>, []);
+  const u = (n: number | null): string => (n === null ? "❔" : n >= 1e6 ? `$${(n / 1e6).toFixed(2)} jt` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}k` : `$${n.toFixed(0)}`);
+  return [
+    "🏃 RUNNER DETECTION — 5 evaluasi T4 terakhir",
+    ...(ev.length ? ev.map((e) => `${wib(e.pada).slice(11)} $${e.symbol ?? "?"} (${e.chain}) skor ${e.skor ?? "❔"}${e.arah ?? ""} · ${e.aksi} · cakupan ${e.cakupan_pct} %${e.wajib_hilang ? ` · wajib hilang: ${e.wajib_hilang}` : ""} · LADS ${e.lads ?? "❔"}`) : ["(belum ada evaluasi)"]),
+    "", "🧾 Antrean paper PA (8 terbaru)",
+    ...(pa.length ? pa.map((a) => `$${a.symbol ?? "?"} (${a.chain}) ${a.status} · skenario ${a.skenario} · entry ${u(a.entry_mc)} · SL ${u(a.sl_mc)}${a.mc_isi !== null ? ` · isi ${u(a.mc_isi)}` : ""}${a.pnl_pct !== null ? ` · ${a.pnl_pct >= 0 ? "+" : ""}${a.pnl_pct.toFixed(1)} %` : ""}`) : ["(kosong)"]),
+    "UNKNOWN ≠ lolos. Skor = titik awal walk-forward, bukan probabilitas.",
+  ].join("\n");
+}
+
+/** `/rs` — posisi yang dipantau Runner State + state terakhir. */
+export function teksRs(db: Database.Database = getDb()): string {
+  const pos = aman(() => db.prepare(`SELECT p.id, p.jenis, p.symbol, p.chain, p.ca, p.entry_mc, p.stop_mc, p.qty_sisa_pct, p.pnl_usd, p.state_terakhir,
+      (SELECT skor FROM pipa_rs r WHERE r.pos_id = p.id ORDER BY pada DESC LIMIT 1) skor, (SELECT pita FROM pipa_rs r WHERE r.pos_id = p.id ORDER BY pada DESC LIMIT 1) pita,
+      (SELECT saran FROM pipa_rs r WHERE r.pos_id = p.id ORDER BY pada DESC LIMIT 1) saran, (SELECT mc FROM pipa_rs r WHERE r.pos_id = p.id ORDER BY pada DESC LIMIT 1) mc
+    FROM pipa_rs_pos p WHERE p.status = 'PANTAU' ORDER BY p.entry_ts`).all() as
+    Array<{ id: number; jenis: string; symbol: string | null; chain: string; ca: string; entry_mc: number | null; stop_mc: number | null; qty_sisa_pct: number; pnl_usd: number; state_terakhir: string | null; skor: number | null; pita: string | null; saran: string | null; mc: number | null }>, []);
+  const u = (n: number | null): string => (n === null ? "❔" : n >= 1e6 ? `$${(n / 1e6).toFixed(2)} jt` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}k` : `$${n.toFixed(0)}`);
+  const label: Record<string, string> = { PA: "paper PA (diterapkan)", BP: "LIVE BP (saran saja)", MANUAL: "manual (saran saja)" };
+  return [
+    `🧭 RUNNER STATE — ${pos.length} posisi dipantau (maks 6)`,
+    ...(pos.length ? pos.map((p) => `$${p.symbol ?? "?"} (${p.chain}) · ${label[p.jenis] ?? p.jenis}\n   ${p.state_terakhir ?? "❔ belum dievaluasi"} · skor ${p.skor ?? "❔"} ${p.pita ?? ""} · saran ${p.saran ?? "❔"}\n   entry ${u(p.entry_mc)} → ${u(p.mc)} · TSL ${u(p.stop_mc)} · sisa ${p.qty_sisa_pct.toFixed(0)} %${p.jenis === "PA" ? ` · PnL paper $${p.pnl_usd.toFixed(2)}` : ""}\n   ${p.ca}`) : ["(tidak ada posisi — PA TERISI, BP live terbuka, atau /entry manual akan muncul di sini)"]),
+    "BP live & manual: kartu SARAN saja, bot tidak mengirim order dari Runner State.",
+  ].join("\n");
 }
