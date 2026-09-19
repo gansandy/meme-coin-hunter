@@ -762,7 +762,7 @@ export const ATURAN_BEKU: AturanBeku[] = [
     },
   },
   {
-    nama: "PIPA-GATE", versi: "PIPA-GATE-1", dibekukanPada: BEKU(2026, 9, 19, 9, 59), aktif: true,   // = waktu commit 12cb6ef (19 Sep 16:59 WIB); didaftarkan menyusul
+    nama: "PIPA-GATE", versi: "PIPA-GATE-1", dibekukanPada: BEKU(2026, 9, 19, 9, 59), aktif: false,   // diganti PIPA-GATE-2 (19 Sep malam); baris lama tetap terbaca   // = waktu commit 12cb6ef (19 Sep 16:59 WIB); didaftarkan menyusul
     rationale:
       "Gerbang cepat T1 PIPA (src2/pipa/gerbangCepat.ts) — membungkus gerbangBd BD-2 TANPA mengubahnya. (a) renounced LOLOS hanya " +
       "bila mint DAN freeze DIKETAHUI nonaktif; satu aktif = GAGAL; selain itu UNKNOWN; EVM tidak berlaku. (b) churn dari matriks " +
@@ -771,6 +771,22 @@ export const ATURAN_BEKU: AturanBeku[] = [
     universe: "token pipa di T1; semua chain pipa (renounced hanya Solana)",
     kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "PVP", "kartu MEMEBADI 341/354/1464"],
     nilai: { mcMinUsd: 40000, mcMaksUsd: 500000, volMcGagalKali: 10, swapsPerHolderWarn: 5, renouncedButuhKeduanyaDiketahui: true, luarLingkupBukanReject: true, modalUsd: 0 },
+  },
+  {
+    nama: "PIPA-GATE", versi: "PIPA-GATE-2", dibekukanPada: BEKU(2026, 9, 19, 16, 30), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 23:30 WIB
+    rationale:
+      "PIPA-GATE-1 + BUKTI LANGSUNG (surat PM 'standard-check' butir 2 + data produksi 19 Sep: 12 dari 20 UNKNOWN T1 = renounced tidak " +
+      "terukur, 7 = extensions/rugcheck). AMBANG TIDAK BERUBAH; yang berubah SUMBER bukti: (d) authority mint/freeze, daftar extension " +
+      "Token-2022 dan TransferFee dari akun mint Solana via RPC (hasil T0, atau 1 panggilan segar di T1) diteruskan ke gerbang; skorRug " +
+      "SEGAR (dihitung T1 dari security/gmgn) dipakai bila tabel skor_rug belum punya baris as-of. Parse gagal / extension tak dikenal / " +
+      "pajak tak terbaca / mint authority tak terbaca = TETAP UNKNOWN; extension berbahaya, pajak > 0, authority aktif = GAGAL. " +
+      "(e) authority/freeze/extension DIPISAH dari sellability: baris informasi 'sellability' hanya diisi bukti uji jual pihak ketiga; " +
+      "authority nonaktif TIDAK PERNAH menjadi bukti bisa dijual. (f) cek khas Solana di chain EVM = NOT_APPLICABLE, keluar dari penyebut " +
+      "kepatuhan. Hasil T1 sebelum/sesudah versi ini TIDAK boleh disambung sebagai satu kohort.",
+    universe: "token pipa di T1; semua chain pipa (renounced & extension RPC hanya Solana)",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "PVP", "kartu MEMEBADI 341/354/1464", "HABIBINU (T1 UNKNOWN renounced 19 Sep)"],
+    nilai: { mcMinUsd: 40000, mcMaksUsd: 500000, volMcGagalKali: 10, swapsPerHolderWarn: 5, renouncedButuhKeduanyaDiketahui: true, luarLingkupBukanReject: true,
+      otoritasRpcDiteruskan: true, extensionTakDikenalUnknown: true, rugSegarCadangan: true, sellabilityTerpisah: true, evmTidakBerlaku: true, modalUsd: 0 },
   },
   {
     nama: "PIPA-KEBIJAKAN", versi: "PIPA-KEBIJAKAN-1", dibekukanPada: BEKU(2026, 9, 19, 9, 59), aktif: true,   // = waktu commit 12cb6ef; didaftarkan menyusul

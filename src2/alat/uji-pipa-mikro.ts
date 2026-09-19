@@ -305,7 +305,7 @@ console.log("\nRunner Detection gabungan & registrasi versi");
   harap((Object.keys(h.mikro) as KodeMikro[]).every((k) => typeof h.mikro[k].mentah === "object" && h.mikro[k].asOf === KINI), "tiap cek membawa mentah + asOf");
   const rd1 = ATURAN_BEKU.find((a) => a.versi === "PIPA-RD-1");
   harap(!!rd1 && rd1.aktif === false && rd1.nilai.rhRouteConcentration === 20 && VERSI_RD === "PIPA-RD-2" && aturanAktif("PIPA-RD")!.nilai.rhStructure === 25, "PIPA-RD-1 tetap TERDAFTAR (beku, nonaktif, nilai lama utuh); versi aktif = PIPA-RD-2");
-  for (const [n, v] of [["PIPA-RD", "PIPA-RD-2"], ["PIPA-GATE", "PIPA-GATE-1"], ["PIPA-KEBIJAKAN", "PIPA-KEBIJAKAN-1"]] as const) {
+  for (const [n, v] of [["PIPA-RD", "PIPA-RD-2"], ["PIPA-GATE", "PIPA-GATE-2"], ["PIPA-KEBIJAKAN", "PIPA-KEBIJAKAN-1"]] as const) {
     const a = aturanAktif(n);
     harap(!!a && a.versi === v && a.dibekukanPada > Date.UTC(2026, 8, 19) && a.dibekukanPada < Date.UTC(2026, 8, 20), `${v} terdaftar & dibekukan 19 Sep 2026 (waktu nyata)`);
   }

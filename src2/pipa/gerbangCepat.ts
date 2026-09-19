@@ -17,11 +17,20 @@
 //   (c) marketcap  : di luar $40k–$500k BUKAN REJECT → vonis `OUTSIDE_STANDARD_SCOPE` (nama lama `OUTSIDE_BADI_SCOPE` = alias baca); semua baris gerbang menjadi ❔
 //                    "mentah" (ambang Badi tidak dikalibrasi di luar semestanya). Batas ikut DI DALAM:
 //                    39.999 → DI_BAWAH · 40.000 & 500.000 → DALAM · 500.001 → DI_ATAS.
+// PIPA-GATE-2 (19 Sep 2026 malam; data produksi: 12 dari 20 UNKNOWN T1 = "renounced tidak terukur", 7 = "extensions, rugcheck"):
+//   (d) BUKTI LANGSUNG diteruskan ke gerbang: akun mint Solana via RPC (authority mint/freeze, daftar extension Token-2022,
+//       TransferFee) dan skorRug SEGAR (dihitung T1 dari security/gmgn token ini) bila tabel `skor_rug` belum punya baris as-of.
+//       Ambang TIDAK berubah; yang berubah hanya SUMBER bukti. Parse gagal / extension tak dikenal / pajak tak terbaca = TETAP
+//       UNKNOWN (berkode). Bukti RPC yang BURUK (extension berbahaya, pajak > 0, authority aktif) = GAGAL.
+//   (e) authority / freeze / extension DIPISAH dari SELLABILITY: authority nonaktif BUKAN bukti bisa dijual. Gerbang ini tidak
+//       pernah menulis "bisa dijual"; baris `sellability` (tidak wajib, informasi) selalu tampil dengan status apa adanya.
+//   (f) cek khas Solana di chain EVM = kode NOT_APPLICABLE (➖), bukan UNKNOWN; tidak dihitung dalam penyebut kepatuhan.
 // Murni kecuali `bacaMasukanGerbangPipa` (pembaca snapshot as-of, READ-ONLY).
 import type Database from "better-sqlite3";
+import type { KodeStatus } from "./kodeStatus.js";
 import { gerbangBd, paramBd, rugAsOf, type BarisGerbang, type HasilGerbang, type MasukanGerbang, type ParamBd, type VonisGerbang } from "../belajar/bd.js";
 
-export const VERSI_GERBANG_PIPA = "PIPA-GATE-1";
+export const VERSI_GERBANG_PIPA = "PIPA-GATE-2";
 
 export type LingkupBadi = "DALAM" | "DI_BAWAH" | "DI_ATAS" | "TAK_TERUKUR";
 export type VonisGerbangPipa = HasilGerbang["vonis"] | "OUTSIDE_STANDARD_SCOPE";
@@ -36,9 +45,26 @@ export interface MasukanGerbangPipa extends Omit<MasukanGerbang, "mintAuthority"
   /** true = AKTIF, false = DIKETAHUI nonaktif, null = tidak diketahui. WAJIB eksplisit (tidak ada turunan dari skorRug). */
   mintAuthority: boolean | null;
   freezeAuthority: boolean | null;
+  /** (d) akun mint Solana via RPC. null/undefined = tidak dibaca. */
+  otoritasRpc?: BuktiOtoritasRpc | null;
+  /** (d) skorRug segar — dipakai HANYA bila `rug` (as-of tabel skor_rug) null. */
+  rugSegar?: MasukanGerbang["rug"];
+  /** (e) bukti yang MENGUKUR kemampuan jual (data honeypot pihak ketiga): true = honeypot, false = bukan, null = tidak terukur. */
+  honeypot?: boolean | null;
 }
 
-export interface HasilGerbangPipa extends Omit<HasilGerbang, "vonis"> {
+/** Bentuk ringkas `cekStandar.OtoritasMint` (juga bentuk yang disimpan T0 di pipa_nilai.otoritas). */
+export interface BuktiOtoritasRpc {
+  ok: boolean; galat: string | null; program: string | null;
+  authorityMint: boolean | null; authorityFreeze: boolean | null;
+  extensions: string[] | null; extBerbahaya: string[]; extBendera: string[]; extTakDikenal: string[];
+  pajakPct: number | null;
+}
+
+export interface BarisGerbangPipa extends BarisGerbang { kode?: KodeStatus }
+
+export interface HasilGerbangPipa extends Omit<HasilGerbang, "vonis" | "baris"> {
+  baris: BarisGerbangPipa[];
   vonis: VonisGerbangPipa;
   lingkup: LingkupBadi;
   versi: string;
@@ -55,12 +81,39 @@ export function lingkupBadi(mcUsd: number | null, p: Pick<ParamBd, "mcapMinUsd" 
 }
 
 /** MURNI. (a) */
-export function gerbangRenounced(chain: string, mint: boolean | null, freeze: boolean | null): BarisGerbang {
-  if (chain !== "solana") return { nama: "renounced", wajib: false, vonis: "unknown", detail: "tidak berlaku di chain EVM (mint/freeze authority khas Solana) — lihat extensions & rugcheck" };
+export function gerbangRenounced(chain: string, mint: boolean | null, freeze: boolean | null): BarisGerbangPipa {
+  if (chain !== "solana") return { nama: "renounced", wajib: false, vonis: "unknown", kode: "NOT_APPLICABLE", detail: "tidak berlaku di chain EVM (mint/freeze authority khas Solana) — lihat extensions & rugcheck" };
   if (mint === true || freeze === true) return { nama: "renounced", wajib: true, vonis: "gagal", detail: `${mint === true ? "mint" : ""}${mint === true && freeze === true ? " & " : ""}${freeze === true ? "freeze" : ""} authority masih AKTIF` };
   if (mint === false && freeze === false) return { nama: "renounced", wajib: true, vonis: "lolos", detail: "mint & freeze DIKETAHUI nonaktif" };
   const tahu = (x: boolean | null): string => (x === false ? "nonaktif" : "tidak diketahui");
-  return { nama: "renounced", wajib: true, vonis: "unknown", detail: `mint ${tahu(mint)} · freeze ${tahu(freeze)} — keduanya harus DIKETAHUI nonaktif` };
+  return { nama: "renounced", wajib: true, vonis: "unknown", kode: mint === null && freeze === null ? "FETCH_FAILED" : "PARTIAL_COVERAGE", detail: `mint ${tahu(mint)} · freeze ${tahu(freeze)} — keduanya harus DIKETAHUI nonaktif` };
+}
+
+/**
+ * MURNI. (d) baris `extensions` Solana dari akun mint RPC. `bd` = baris BD-2 apa adanya (turunan skorRug).
+ * Aturan (ambang BD-2 tidak berubah: pajak > 0 = GAGAL; bisa mint = GAGAL):
+ *   bukti RPC buruk → GAGAL · BD-2 sudah GAGAL → tetap GAGAL · RPC bersih & LENGKAP (extension terbaca, semua dikenali, pajak
+ *   terbaca, mint authority diketahui nonaktif) → LOLOS · selain itu UNKNOWN berkode. Tanpa bukti RPC → baris BD-2 apa adanya.
+ */
+export function gerbangExtensionsSolana(bd: BarisGerbang, o: BuktiOtoritasRpc | null | undefined): BarisGerbangPipa {
+  if (!o) return bd.vonis === "unknown" ? { ...bd, kode: "FETCH_FAILED" } : bd;
+  if (bd.vonis === "gagal") return bd;
+  if (!o.ok) return bd.vonis === "unknown" ? { ...bd, kode: "FETCH_FAILED", detail: `${bd.detail} · RPC akun mint gagal: ${o.galat ?? "?"}` } : bd;
+  const buruk = [...o.extBerbahaya.map((e) => `extension berbahaya ${e}`), ...(o.pajakPct !== null && o.pajakPct > 0 ? [`pajak transfer ${o.pajakPct.toFixed(1)} % (TransferFee)`] : []), ...(o.authorityMint === true ? ["mint authority AKTIF (bisa mint)"] : [])];
+  if (buruk.length) return { nama: "extensions", wajib: true, vonis: "gagal", detail: `${buruk.join("; ")} — RPC akun mint` };
+  if (o.extensions === null) return { nama: "extensions", wajib: true, vonis: "unknown", kode: "UNSUPPORTED", detail: "daftar extension Token-2022 tidak ter-parse — tidak ditebak aman" };
+  if (o.extTakDikenal.length) return { nama: "extensions", wajib: true, vonis: "unknown", kode: "UNSUPPORTED", detail: `extension TIDAK dikenali: ${o.extTakDikenal.join(", ")} — tidak ditebak aman` };
+  if (o.pajakPct === null) return { nama: "extensions", wajib: true, vonis: "unknown", kode: "PARTIAL_COVERAGE", detail: "TransferFee ada tetapi besarnya tidak terbaca" };
+  if (o.authorityMint === null) return { nama: "extensions", wajib: true, vonis: "unknown", kode: "PARTIAL_COVERAGE", detail: "mint authority tidak terbaca → 'bisa mint' tidak terukur" };
+  const daftar = o.program === "spl-token" ? "SPL klasik tanpa extension" : `Token-2022: ${o.extensions.length ? o.extensions.join(", ") : "tanpa extension"}`;
+  return { nama: "extensions", wajib: true, vonis: "lolos", detail: `${daftar} · pajak 0 % · tidak mintable${o.extBendera.length ? ` · ⚠️ bendera: ${o.extBendera.join(", ")}` : ""} — RPC akun mint (pemeriksaan kontrak, BUKAN bukti bisa dijual)` };
+}
+
+/** MURNI. (e) SELLABILITY — baris informasi TIDAK wajib; hanya bukti yang mengukur kemampuan jual yang mengisinya. */
+export function barisSellability(honeypot: boolean | null | undefined): BarisGerbangPipa {
+  if (honeypot === true) return { nama: "sellability", wajib: false, vonis: "gagal", detail: "HONEYPOT menurut data keamanan (uji jual pihak ketiga)" };
+  if (honeypot === false) return { nama: "sellability", wajib: false, vonis: "lolos", detail: "bukan honeypot menurut uji jual pihak ketiga" };
+  return { nama: "sellability", wajib: false, vonis: "unknown", kode: "FETCH_FAILED", detail: "kemampuan jual TIDAK terukur — authority/freeze/extension bersih BUKAN bukti bisa dijual" };
 }
 
 /** MURNI. (b) — lihat matriks di kepala berkas. */
@@ -76,16 +129,23 @@ export function gerbangChurn(m: Pick<MasukanGerbang, "swapPerJam" | "holder" | "
   return { nama: "churn_bot", wajib: true, vonis, detail };
 }
 
-const IKON = (v: VonisGerbang): string => (v === "lolos" ? "✅" : v === "warn" ? "⚠️" : v === "gagal" ? "❌" : "❔");
+const IKON = (v: VonisGerbang, kode?: KodeStatus): string => (kode === "NOT_APPLICABLE" ? "➖" : v === "lolos" ? "✅" : v === "warn" ? "⚠️" : v === "gagal" ? "❌" : "❔");
 
-/** MURNI. Gerbang cepat PIPA-GATE-1. */
+/** MURNI. Gerbang cepat PIPA-GATE-2. */
 export function gerbangPipa(m: MasukanGerbangPipa, p: ParamBd): HasilGerbangPipa {
-  const bd = gerbangBd({ ...m, mintAuthority: m.mintAuthority, freezeAuthority: m.freezeAuthority }, p);   // BD-2 apa adanya
+  const rugDipakai = m.rug ?? m.rugSegar ?? null; const rugDariSegar = m.rug === null && !!m.rugSegar;
+  const bd = gerbangBd({ mcapUsd: m.mcapUsd, liqUsd: m.liqUsd, vol24Usd: m.vol24Usd, holder: m.holder, swapPerJam: m.swapPerJam, top10Pct: m.top10Pct, pajakMaksPct: m.pajakMaksPct, rug: rugDipakai, mintAuthority: m.mintAuthority, freezeAuthority: m.freezeAuthority }, p);   // BD-2 apa adanya
+  // Authority: bendera eksplisit pemanggil → bukti RPC (sumber langsung). Satu sumber bilang AKTIF = AKTIF.
+  const o = m.chain === "solana" && m.otoritasRpc?.ok ? m.otoritasRpc : null;
+  const gabung = (a: boolean | null, b: boolean | null | undefined): boolean | null => (a === true || b === true ? true : a ?? b ?? null);
+  const mint = gabung(m.mintAuthority, o?.authorityMint); const freeze = gabung(m.freezeAuthority, o?.authorityFreeze);
   const lingkup = lingkupBadi(m.mcapUsd, p);
   const uang = (n: number): string => `$${Math.round(n).toLocaleString("en-US")}`;
-  let baris: BarisGerbang[] = bd.baris.map((b) => {
+  let baris: BarisGerbangPipa[] = bd.baris.map((b): BarisGerbangPipa => {
     if (b.nama === "churn_bot") return gerbangChurn(m, p);
-    if (b.nama === "renounced") return gerbangRenounced(m.chain, m.mintAuthority, m.freezeAuthority);
+    if (b.nama === "renounced") return gerbangRenounced(m.chain, mint, freeze);
+    if (b.nama === "extensions" && m.chain === "solana") return gerbangExtensionsSolana(b, m.otoritasRpc);
+    if (b.nama === "rugcheck") return b.vonis === "unknown" ? { ...b, kode: "FETCH_FAILED" } : rugDariSegar ? { ...b, detail: `${b.detail} (skorRug SEGAR dihitung T1 — tabel skor_rug belum punya baris as-of)` } : b;
     if (b.nama === "marketcap_range" && (lingkup === "DI_BAWAH" || lingkup === "DI_ATAS")) {
       return { nama: b.nama, wajib: false, vonis: "unknown" as VonisGerbang, detail: `${uang(m.mcapUsd as number)} ${lingkup === "DI_BAWAH" ? `< ${uang(p.mcapMinUsd)}` : `> ${uang(p.mcapMaksUsd)}`} — di luar lingkup standar (bukan REJECT)` };
     }
@@ -94,22 +154,24 @@ export function gerbangPipa(m: MasukanGerbangPipa, p: ParamBd): HasilGerbangPipa
   const luar = lingkup === "DI_BAWAH" || lingkup === "DI_ATAS";
   if (luar) {
     // Di luar semesta kalibrasi: nilai mentah tetap terlihat, TIDAK ADA yang lolos/gagal atas nama ambang standar.
-    baris = baris.map((b) => (b.nama === "marketcap_range" ? b : { nama: b.nama, wajib: false, vonis: "unknown" as VonisGerbang, detail: `mentah: ${b.detail}${b.vonis === "unknown" ? "" : ` (di dalam semesta = ${b.vonis})`}` }));
+    baris = baris.map((b): BarisGerbangPipa => (b.nama === "marketcap_range" ? { ...b, kode: "FILTERED" } : b.kode === "NOT_APPLICABLE" ? b : { nama: b.nama, wajib: false, vonis: "unknown" as VonisGerbang, kode: "FILTERED", detail: `mentah: ${b.detail}${b.vonis === "unknown" ? "" : ` (di dalam semesta = ${b.vonis})`}` }));
   }
   const nGagal = baris.filter((b) => b.wajib && b.vonis === "gagal").length;
   const nUnknown = baris.filter((b) => b.wajib && b.vonis === "unknown").length;
   const nOk = baris.filter((b) => b.vonis === "lolos").length;
+  const nBerlaku = baris.filter((b) => b.kode !== "NOT_APPLICABLE").length;   // (f) cek tak-berlaku bukan penyebut
+  baris.push(barisSellability(m.honeypot));                                   // (e) informasi — sesudah hitungan, tidak pernah ikut vonis/kepatuhan
   const vonis: VonisGerbangPipa = luar ? VONIS_LUAR_LINGKUP : nGagal > 0 ? "REJECT" : nUnknown > 0 ? "UNKNOWN" : "LOLOS";
   const nWarn = baris.filter((b) => b.vonis === "warn").length;
   const alasan = luar
     ? (lingkup === "DI_BAWAH" ? `OUTSIDE_STANDARD_SCOPE: ${ALASAN_DI_BAWAH} — MC ${uang(m.mcapUsd as number)} < ${uang(p.mcapMinUsd)}` : `OUTSIDE_STANDARD_SCOPE: di luar lingkup standar (> $500k): ambang standar tidak berlaku, nilai mentah — MC ${uang(m.mcapUsd as number)} > ${uang(p.mcapMaksUsd)}`)
     : nGagal > 0 ? `❌ ${baris.filter((b) => b.wajib && b.vonis === "gagal").map((b) => `${b.nama}: ${b.detail}`).join("; ")}`
-      : nUnknown > 0 ? `❔ gerbang wajib tidak terukur: ${baris.filter((b) => b.wajib && b.vonis === "unknown").map((b) => b.nama).join(", ")}`
+      : nUnknown > 0 ? `❔ gerbang wajib tidak terukur: ${baris.filter((b) => b.wajib && b.vonis === "unknown").map((b) => `${b.nama}${b.kode ? ` [${b.kode}]` : ""}`).join(", ")}`
         : `gerbang wajib terlewati${nWarn ? ` (${nWarn} ⚠️)` : ""}`;
   return {
     vonis, lingkup, versi: VERSI_GERBANG_PIPA, vonisBd2: bd.vonis, baris, alasan, nGagal, nUnknown,
-    skorKepatuhanPct: Math.round((nOk / baris.length) * 100),
-    ringkas: baris.map((b) => `${IKON(b.vonis)} ${b.nama}`).join(" · "),
+    skorKepatuhanPct: Math.round((nOk / Math.max(1, nBerlaku)) * 100),
+    ringkas: baris.map((b) => `${IKON(b.vonis, b.kode)} ${b.nama}`).join(" · "),
   };
 }
 
@@ -119,6 +181,8 @@ const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { ret
 const tigaNilai = (x: unknown): boolean | null => (x === true ? true : x === false ? false : null);
 
 export interface OtoritasT0 { mintAuthority: boolean | null; freezeAuthority: boolean | null }
+/** (d) bukti langsung yang diteruskan corong T1 → gerbang. Semua opsional; ketiadaan = perilaku PIPA-GATE-1. */
+export interface BuktiLangsungGerbang { otoritasRpc?: BuktiOtoritasRpc | null; rugSegar?: MasukanGerbang["rug"]; honeypot?: boolean | null }
 export interface HasilGerbangCepatPipa { gerbang: HasilGerbangPipa | null; pasokan: number | null; liq: number | null; mcap: number | null; sumberOtoritas: string }
 
 /**
@@ -126,7 +190,7 @@ export interface HasilGerbangCepatPipa { gerbang: HasilGerbangPipa | null; pasok
  * Authority: `tokens.security_json` (eksplisit) → cadangan: hasil cek T0 (`pipa_nilai` T0 `keamanan`) → null.
  * Kueri hanya lewat kunci primer / indeks (token_id, ts) — tanpa `lower(kolom)`.
  */
-export function bacaGerbangCepatPipa(db: Database.Database, tokenId: number | null, chain: string, kini: number, t0: OtoritasT0 | null = null): HasilGerbangCepatPipa {
+export function bacaGerbangCepatPipa(db: Database.Database, tokenId: number | null, chain: string, kini: number, t0: OtoritasT0 | null = null, bukti: BuktiLangsungGerbang | null = null): HasilGerbangCepatPipa {
   const kosong: HasilGerbangCepatPipa = { gerbang: null, pasokan: null, liq: null, mcap: null, sumberOtoritas: "tidak ada" };
   if (tokenId === null) return kosong;
   const s = aman(() => db.prepare(
@@ -134,16 +198,19 @@ export function bacaGerbangCepatPipa(db: Database.Database, tokenId: number | nu
   ).get(tokenId, kini) as { p: number; liq: number | null; mcap: number | null; hold: number | null; vol24: number | null } | undefined, undefined);
   if (!s) return kosong;
   const tok = aman(() => db.prepare("SELECT security_json, gmgn_json FROM tokens WHERE id = ?").get(tokenId) as { security_json: string | null; gmgn_json: string | null } | undefined, undefined);
-  const sec = aman(() => JSON.parse(tok?.security_json ?? "null") as { top10HolderPct?: number; mintAuthority?: boolean | null; freezeAuthority?: boolean | null; buyTaxPct?: number | null; sellTaxPct?: number | null } | null, null);
+  const sec = aman(() => JSON.parse(tok?.security_json ?? "null") as { top10HolderPct?: number; mintAuthority?: boolean | null; freezeAuthority?: boolean | null; buyTaxPct?: number | null; sellTaxPct?: number | null; isHoneypot?: boolean | null } | null, null);
   const gm = aman(() => JSON.parse(tok?.gmgn_json ?? "null") as { top10HolderRate?: number } | null, null);
   const top10 = sec && typeof sec.top10HolderPct === "number" ? sec.top10HolderPct
     : gm && typeof gm.top10HolderRate === "number" ? (gm.top10HolderRate <= 1 ? gm.top10HolderRate * 100 : gm.top10HolderRate) : null;
   const mintSec = tigaNilai(sec?.mintAuthority); const freezeSec = tigaNilai(sec?.freezeAuthority);
   const mint = mintSec ?? t0?.mintAuthority ?? null; const freeze = freezeSec ?? t0?.freezeAuthority ?? null;
-  const sumberOtoritas = `mint:${mintSec !== null ? "security_json" : t0?.mintAuthority != null ? "cek T0" : "tidak ada"} · freeze:${freezeSec !== null ? "security_json" : t0?.freezeAuthority != null ? "cek T0" : "tidak ada"}`;
+  const rpc = chain === "solana" && bukti?.otoritasRpc?.ok ? bukti.otoritasRpc : null;
+  const asal = (s: boolean | null, t: boolean | null | undefined, r: boolean | null | undefined): string => (s !== null ? "security_json" : t != null ? "cek T0" : r != null ? "RPC akun mint" : "tidak ada");
+  const sumberOtoritas = `mint:${asal(mintSec, t0?.mintAuthority, rpc?.authorityMint)} · freeze:${asal(freezeSec, t0?.freezeAuthority, rpc?.authorityFreeze)}`;
   const gerbang = gerbangPipa({
     chain, mcapUsd: s.mcap, liqUsd: s.liq, vol24Usd: s.vol24, holder: s.hold, swapPerJam: null, top10Pct: top10,
     rug: rugAsOf(db, tokenId, kini), mintAuthority: mint, freezeAuthority: freeze,
+    otoritasRpc: bukti?.otoritasRpc ?? null, rugSegar: bukti?.rugSegar ?? null, honeypot: bukti?.honeypot ?? tigaNilai(sec?.isHoneypot),
   }, paramBd());
   return { gerbang, liq: s.liq, mcap: s.mcap, pasokan: s.mcap !== null && s.mcap > 0 && s.p > 0 ? s.mcap / s.p : null, sumberOtoritas };
 }

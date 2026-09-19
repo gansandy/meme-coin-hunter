@@ -40,7 +40,7 @@ import { alasanScamDariGmgnJsonStr } from "../keputusan/scamTransferIn.js";
 import { randomUUID } from "node:crypto";
 import { VERSI_PIPA, yieldLoop } from "./alphaMasuk.js";
 import { kunciLonggar } from "./identitas.js";
-import { adalahLuarLingkup, ALASAN_DI_BAWAH, bacaGerbangCepatPipa, VERSI_GERBANG_PIPA, type HasilGerbangPipa, type LingkupBadi, type OtoritasT0 } from "./gerbangCepat.js";
+import { adalahLuarLingkup, ALASAN_DI_BAWAH, bacaGerbangCepatPipa, VERSI_GERBANG_PIPA, type BuktiLangsungGerbang, type BuktiOtoritasRpc, type HasilGerbangPipa, type LingkupBadi, type OtoritasT0 } from "./gerbangCepat.js";
 import { barisOpsionalHilang, peran, VERSI_KEBIJAKAN } from "./kebijakan.js";
 import { barisKartuDeep, putusanDeepT1, type DeepTercatat } from "./deepAnalysis.js";
 import { kartuCekStandar, kartuForensik, kartuPlan, kirimKartuPipa, type TerpenuhiPlan, type TopikPipa, type VonisPipa } from "./kartu.js";
@@ -116,7 +116,7 @@ export interface AlatPipa {
   pasokanTotal?(chain: string, ca: string): Promise<number | null>;
   /** Minta scan grup DI LATAR untuk token yang sudah LOLOS T0; hasil ditempel ke `pipa_nilai` tahap SCAN bila datang. Tidak ditunggu. */
   scanLatar?(db: Database.Database, pipaTokenId: number, ca: string, chain: string): void;
-  gerbangCepat(db: Database.Database, tokenId: number | null, ca: string, now: number, chain?: string, t0?: OtoritasT0 | null): { gerbang: GerbangCepat | null; pasokan: number | null; liq: number | null; mcap: number | null; sumberOtoritas?: string };
+  gerbangCepat(db: Database.Database, tokenId: number | null, ca: string, now: number, chain?: string, t0?: OtoritasT0 | null, bukti?: BuktiLangsungGerbang | null): { gerbang: GerbangCepat | null; pasokan: number | null; liq: number | null; mcap: number | null; sumberOtoritas?: string };
   distribusi(tokenId: number, chain: string): Promise<{ hasil: "LOLOS" | "TOLAK" | "TIDAK_TAHU"; alasan: string; bukti: Record<string, unknown> } | null>;
   narasiTema(db: Database.Database, now: number): Array<{ keluarga: string; momentum: number; nAlert24j: number; ca: Set<string> }>;
   lilin(chain: string, ca: string, pasokan: number | null, liq: number | null): Promise<{ lilin: LilinMc[]; pasokan: number | null; liq: number | null; alasan: string | null }>;
@@ -158,7 +158,7 @@ export async function alatBaku(): Promise<AlatPipa> {
       })().catch(() => undefined);
     },
     // PIPA-GATE-1: snapshot as-of + gerbangPipa (membungkus gerbangBd BD-2 apa adanya — BD-2 tidak diubah).
-    gerbangCepat: (db, tokenId, _ca, now, chain = "solana", t0 = null) => bacaGerbangCepatPipa(db, tokenId, chain, now, t0),
+    gerbangCepat: (db, tokenId, _ca, now, chain = "solana", t0 = null, bukti = null) => bacaGerbangCepatPipa(db, tokenId, chain, now, t0, bukti),
     distribusi: async (tokenId, chain) => {
       const [f, k, g] = await Promise.all([import("../fakta/fakta.js"), import("../keputusan/konteks.js"), import("../keputusan/gerbang/distribusi.js")]);
       const fakta = await f.rakitFakta(tokenId, "HEMAT", { pakaiDbJikaSegar: true });
@@ -407,16 +407,27 @@ async function jalankanT0(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
 
 const tigaNilai = (x: unknown): boolean | null => (x === true ? true : x === false ? false : null);
 
+/** MURNI. `pipa_nilai` T0 `otoritas` (snake_case) → bukti gerbang. Bentuk tak dikenal → null (tidak pernah "bersih"). */
+export function otoritasDariNilaiT0(o: Record<string, unknown> | null | undefined): BuktiOtoritasRpc | null {
+  if (!o || typeof o !== "object" || typeof o["ok"] !== "boolean") return null;
+  const daftar = (x: unknown): string[] => (Array.isArray(x) ? x.filter((y): y is string => typeof y === "string") : []);
+  return {
+    ok: o["ok"], galat: typeof o["galat"] === "string" ? o["galat"] : null, program: typeof o["program"] === "string" ? o["program"] : null,
+    authorityMint: tigaNilai(o["authority_mint"]), authorityFreeze: tigaNilai(o["authority_freeze"]),
+    extensions: Array.isArray(o["extensions"]) ? daftar(o["extensions"]) : null,
+    extBerbahaya: daftar(o["ext_berbahaya"]), extBendera: daftar(o["ext_bendera"]), extTakDikenal: daftar(o["ext_tak_dikenal"]),
+    pajakPct: typeof o["pajak_pct"] === "number" && Number.isFinite(o["pajak_pct"]) ? (o["pajak_pct"] as number) : null,
+  };
+}
+
 async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now: number, signal?: AbortSignal): Promise<HasilTahap> {
   const galatSql: string[] = [];
   // Authority dari hasil cek T0 token INI (cadangan bila security_json tidak memuatnya) — eksplisit, bukan turunan skorRug.
   const t0q = coba(db, "T1:pipa_nilai_T0", () => db.prepare("SELECT nilai_json FROM pipa_nilai WHERE pipa_token_id = ? AND tahap = 'T0' ORDER BY id DESC LIMIT 1").get(b.id) as { nilai_json: string } | undefined, b.chain, b.ca);
   if (!t0q.ok) galatSql.push(`pipa_nilai T0: ${t0q.galat}`);
-  const kT0 = aman(() => (JSON.parse((t0q.ok ? t0q.nilai?.nilai_json : null) ?? "null") as { keamanan?: { mintAuthority?: unknown; freezeAuthority?: unknown } | null } | null)?.keamanan ?? null, null);
+  const nT0 = aman(() => JSON.parse((t0q.ok ? t0q.nilai?.nilai_json : null) ?? "null") as { keamanan?: { mintAuthority?: unknown; freezeAuthority?: unknown; honeypot?: unknown } | null; otoritas?: Record<string, unknown> | null } | null, null);
+  const kT0 = nT0?.keamanan ?? null;
   const t0: OtoritasT0 | null = kT0 ? { mintAuthority: tigaNilai(kT0.mintAuthority), freezeAuthority: tigaNilai(kT0.freezeAuthority) } : null;
-  const gq = coba(db, "T1:gerbangCepat", () => a.gerbangCepat(db, b.token_id, b.ca, now, b.chain, t0), b.chain, b.ca);
-  if (!gq.ok) galatSql.push(`gerbang cepat: ${gq.galat}`);
-  const g = gq.ok ? gq.nilai : { gerbang: null, pasokan: null, liq: null, mcap: null };
   const tq = b.token_id === null ? null : coba(db, "T1:tokens", () => db.prepare("SELECT security_json, gmgn_json, liquidity_usd, mcap_usd, vol24h_usd FROM tokens WHERE id = ?").get(b.token_id) as
     { security_json: string | null; gmgn_json: string | null; liquidity_usd: number | null; mcap_usd: number | null; vol24h_usd: number | null } | undefined, b.chain, b.ca);
   if (tq && !tq.ok) galatSql.push(`tokens: ${tq.galat}`);
@@ -425,6 +436,19 @@ async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
   const gmgn = aman(() => JSON.parse(tok?.gmgn_json ?? "null") as Record<string, unknown> | null, null);
   const scam = tok ? aman(() => alasanScamDariGmgnJsonStr(tok.gmgn_json), null) : null;
   const rug = tok && (sec || gmgn) ? aman(() => hitungSkorRug({ chain: b.chain, security: sec, gmgn, liquidityUsd: tok.liquidity_usd, mcapUsd: tok.mcap_usd, vol24hUsd: tok.vol24h_usd, scam }), null) : null;
+
+  // PIPA-GATE-2 (d): BUKTI LANGSUNG → gerbang cepat. Akun mint Solana: hasil RPC T0 token INI; bila T0 tidak membacanya (sumber
+  // pihak ketiga waktu itu lengkap) atau gagal → SATU panggilan RPC segar di sini. Chain EVM tidak pernah memanggilnya.
+  let otoritasRpc: BuktiOtoritasRpc | null = b.chain === "solana" ? otoritasDariNilaiT0(nT0?.otoritas ?? null) : null;
+  let sumberRpc: string | null = otoritasRpc ? "T0" : null;
+  if (b.chain === "solana" && !otoritasRpc?.ok && a.otoritasMint) {
+    const segar = await a.otoritasMint(b.ca).catch(() => null);
+    if (segar) { otoritasRpc = segar; sumberRpc = "T1 (segar)"; }
+  }
+  const bukti: BuktiLangsungGerbang = { otoritasRpc, rugSegar: rug ? { skor: rug.skor, keras: rug.keras, komponen: rug.komponen } : null, honeypot: tigaNilai(sec?.isHoneypot) ?? tigaNilai(kT0?.honeypot) };
+  const gq = coba(db, "T1:gerbangCepat", () => a.gerbangCepat(db, b.token_id, b.ca, now, b.chain, t0, bukti), b.chain, b.ca);
+  if (!gq.ok) galatSql.push(`gerbang cepat: ${gq.galat}`);
+  const g = gq.ok ? gq.nilai : { gerbang: null, pasokan: null, liq: null, mcap: null };
 
   // deep-5 dari PROKSI kartu scan terakhir (label "proksi kartu") — dicatat, TIDAK menolak. On-chain = Fase 3.
   const sq = adaTabel(db, "scan_bot") ? coba(db, "T1:scan_bot", () => db.prepare("SELECT json_terurai FROM scan_bot WHERE ca = ? AND json_terurai IS NOT NULL ORDER BY diminta_pada DESC LIMIT 1").get(b.ca) as { json_terurai: string } | undefined, b.chain, b.ca) : null;
@@ -468,6 +492,7 @@ async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
   const jenisUnknown: JenisUnknown | undefined = v.vonis === "UNKNOWN" && !statusPaksa ? (!gq.ok ? "GALAT_AMBIL" : g.gerbang === null ? "CAKUPAN" : undefined) : undefined;
   return { vonis: v.vonis, alasan: v.alasan, asOf: now, statusPaksa, jenisUnknown, kartu: statusPaksa === STATUS_LUAR_LINGKUP ? undefined : { topik: "forensik", teks }, nilai: {
     gerbang: g.gerbang, versiGerbang: VERSI_GERBANG_PIPA, versiKebijakan: VERSI_KEBIJAKAN, lingkupStandar: v1.luar ?? (g.gerbang && "lingkup" in g.gerbang ? g.gerbang.lingkup : null), lingkupBadi: v1.luar ?? (g.gerbang && "lingkup" in g.gerbang ? g.gerbang.lingkup : null), sumberOtoritas: g.sumberOtoritas ?? null,
+    buktiLangsung: { otoritasRpc, sumberRpc, rugSegarDipakai: !!rug && !!g.gerbang && "baris" in g.gerbang && g.gerbang.baris.some((x) => x.nama === "rugcheck" && /SEGAR/.test(x.detail)), sellability: bukti.honeypot === null ? "UNKNOWN" : bukti.honeypot ? "HONEYPOT" : "bukan honeypot (uji pihak ketiga)" },
     opsionalHilang: v1.opsionalHilang, galatSql, mcap: g.mcap, liq: g.liq, pasokan: g.pasokan, rug, bundle, distribusi: dist, scam, scamTerukur: !!gmgn, deep5,
     deep: null, deepTahap: "T3D" } };
 }

@@ -146,7 +146,7 @@ export function kartuForensik(f: { symbol: string | null; chain: string; ca: str
   const ik = (v: string): string => (v === "lolos" ? "✅" : v === "warn" ? "⚠️" : v === "gagal" ? "❌" : "❔");
   return [
     kepala(`🔬 FORENSIK ${f.judulStatus ? `❔ ${f.judulStatus}` : `${IKON[f.vonis]} ${f.vonis}`}`, f.symbol, f.chain, f.ca),
-    ...(f.gerbang ? [`Gerbang cepat ${f.gerbang.versi ?? "BD-2"} (${f.gerbang.skorKepatuhanPct.toFixed(0)} % ✅) — ⚠️ = WARN-only, tidak menolak:`, ...f.gerbang.baris.map((b) => `${ik(b.vonis)} ${b.nama}: ${b.detail}`)] : ["❔ gerbang cepat: tidak ada snapshot as-of — tidak terukur"]),
+    ...(f.gerbang ? [`Gerbang cepat ${f.gerbang.versi ?? "BD-2"} (${f.gerbang.skorKepatuhanPct.toFixed(0)} % ✅) — ⚠️ = WARN-only, tidak menolak:`, ...f.gerbang.baris.map((b) => { const kode = (b as { kode?: string }).kode; return `${kode === "NOT_APPLICABLE" ? "➖" : ik(b.vonis)} ${b.nama}: ${b.detail}${kode && b.vonis === "unknown" ? ` [${kode}]` : ""}`; })] : ["❔ gerbang cepat: tidak ada snapshot as-of — tidak terukur"]),
     ...f.tambahan.map((t) => `${t.ikon} ${t.nama}: ${t.detail}`),
     ...(f.catatan ?? []),
     ...(f.deep5.length ? [`Deep-5 (PROKSI KARTU scan, bukan on-chain): ${f.deep5.map((d) => `${d.nama} ${d.nilai}`).join(" · ")}`] : ["Deep-5 (proksi kartu): tidak ada kartu scan — ❔"]),

@@ -91,14 +91,14 @@ console.log("\nA. Token LENGKAP lewat adapter asli: alpha → T0 → T1 (PIPA-GA
   const s = status(db, CA_A);
   harap(s.status === "T4_ANTRE" && s.vonis_t0 === "LOLOS" && s.vonis_t1 === "LOLOS" && s.vonis_t2 === "LOLOS" && s.vonis_t3 === "LOLOS", `sampai PLAN (${JSON.stringify(s).slice(0, 160)})`);
   const n1 = nilai(db, s.id, "T1") as unknown as { versiGerbang: string; sumberOtoritas: string; gerbang: { vonis: string; lingkup: string; baris: Array<{ nama: string; vonis: string }> }; opsionalHilang: string[] };
-  harap(n1.versiGerbang === "PIPA-GATE-1" && n1.gerbang.vonis === "LOLOS" && n1.gerbang.lingkup === "DALAM" && /security_json/.test(n1.sumberOtoritas) && n1.gerbang.baris.find((b) => b.nama === "renounced")!.vonis === "lolos", "T1: gerbang ASLI dari snapshot+security_json+skor_rug; authority dari security_json (T0 tidak tahu)");
+  harap(n1.versiGerbang === "PIPA-GATE-2" && n1.gerbang.vonis === "LOLOS" && n1.gerbang.lingkup === "DALAM" && /security_json/.test(n1.sumberOtoritas) && n1.gerbang.baris.find((b) => b.nama === "renounced")!.vonis === "lolos", "T1: gerbang ASLI dari snapshot+security_json+skor_rug; authority dari security_json (T0 tidak tahu)");
   harap(n1.opsionalHilang.includes("distribusi holder") && n1.opsionalHilang.includes("bundle"), `opsional yang hilang TERCATAT (${n1.opsionalHilang.join(", ")})`);
   const n2 = nilai(db, s.id, "T2") as unknown as { kelas: string; perhatian: { nAlert24j: number; nCallUnik24j: number }; tesis: { bersumber: boolean } };
   harap(n2.kelas === "TESIS_BERSUMBER" && n2.tesis.bersumber && n2.perhatian.nAlert24j === 1 && n2.perhatian.nCallUnik24j === 1, "T2 asli: tesis bersumber DAN perhatian pasar dicatat TERPISAH");
   const plan = terkirim.find((k) => k.topik === "siapEntry");
   harap(!!plan && /PLAN — BELUM DIEVALUASI RUNNER DETECTION/.test(plan.teks) && /struktur \+ narasi \(wallet ❔\)/.test(plan.teks), "kartu T3 = PLAN, menyebut 'struktur + narasi (wallet ❔)'");
   const f = terkirim.find((k) => k.topik === "forensik")!;
-  harap(/Gerbang cepat PIPA-GATE-1/.test(f.teks) && /❔ opsional TIDAK terukur/.test(f.teks), "kartu forensik menyebut versi gerbang + ❔ opsional yang hilang");
+  harap(/Gerbang cepat PIPA-GATE-2/.test(f.teks) && /❔ opsional TIDAK terukur/.test(f.teks), "kartu forensik menyebut versi gerbang + ❔ opsional yang hilang");
 }
 
 // ═══════════════════════════ B. kehilangan data wajib ═══════════════════════════
