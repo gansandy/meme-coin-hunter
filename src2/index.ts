@@ -245,6 +245,8 @@ async function main(): Promise<void> {
     // BANDING MEMEBADI vs pipa (PIPA-BANDING-2): ≤ 2 CA/tick, ≤ 10/jam, deep ≤ 4/jam (kuota terpisah); alat belajar, di luar corong.
     registerJob("pipa-banding", () => 60_000, jobAman("./pipa/bandingBadi.js", "pipaBandingTick", () => getConfig().pipa.aktif && getConfig().pipa.banding.aktif));
     // RUNNER DETECTION (T4) + paper PA (PIPA-RD-2; RD-1 beku): ≤ 8 token, evaluasi ulang tiap 5 menit; tanpa jalur live.
+    // INTAKE-1 MEMEBADI: antrean resolusi CA yang gagal (retry terbatas 1/5/15/45 mnt, tahan restart). Hanya menulis badi_call — tanpa posisi/kartu/BP.
+    registerJob("badi-resolusi", () => 60_000, jobAman("./belajar/sumberBadi.js", "badiResolusiTick", () => getConfig().badi.aktif));
     registerJob("pipa-rd", () => 60_000, jobAman("./pipa/runnerDetection.js", "pipaRdTick", () => getConfig().pipa.aktif && getConfig().pipa.rd.aktif));
     // RUNNER STATE pasca-entry (PIPA-RS-1): PA paper diterapkan; BP live & entry manual = kartu saran saja (tanpa order).
     registerJob("pipa-rs", () => 60_000, jobAman("./pipa/runnerState.js", "pipaRsTick", () => getConfig().pipa.aktif && getConfig().pipa.rs.aktif));

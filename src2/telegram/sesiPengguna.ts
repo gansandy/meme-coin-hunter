@@ -197,7 +197,9 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
           const rt = (msg as unknown as { replyTo?: { replyToTopId?: number; replyToMsgId?: number; forumTopic?: boolean } }).replyTo;
           const topId = rt?.replyToTopId ?? (rt?.forumTopic ? rt.replyToMsgId : undefined) ?? 1;
           const { prosesPesanBadi, samarkanPengirim } = await import("../belajar/sumberBadi.js");
+          const konteks = await konteksBadi(msg, chatId, ca.length > 0);
           void prosesPesanBadi({
+            ...konteks,
             padaPesan: Number(msg.date) * 1000, padaTerima: diterima, chat: namaChat, chatId,
             topId, msgId: msg.id,
             // percakapan anggota = data pribadi orang lain: hanya handle bot/pemilik grup yang disimpan apa
@@ -284,11 +286,13 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
           const msg = ev.message;
           const namaChat = await labelBadi(msg as never);
           if (!namaChat) return;
-          const { catatSuntinganBadi } = await import("../belajar/sumberBadi.js");
+          // INTAKE-1 (19 Sep 2026): suntingan yang kini memuat CA membangun badi_call (idempoten); versi lama tetap disimpan;
+          // TIDAK memanggil mesinBp — order/rencana historis tidak pernah diputar ulang.
+          const { prosesSuntinganBadi, konteksDariPesanTelegram } = await import("../belajar/sumberBadi.js");
           const j = jejakMediaBadi(msg);
-          catatSuntinganBadi({
+          await prosesSuntinganBadi({
             chatId: String(msg.chatId ?? ""), msgId: msg.id, teks: msg.message ?? "",
-            editDate: j.editDate, punyaMedia: j.punyaMedia, groupedId: j.groupedId,
+            editDate: j.editDate, punyaMedia: j.punyaMedia, groupedId: j.groupedId, urlEntitas: konteksDariPesanTelegram(msg).urlEntitas,
           });
         } catch (err) { logger.warn({ err: String(err) }, "suntingan BADI gagal dicatat"); }
       }, new EditedMessage({}));
@@ -303,7 +307,11 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
           const rt = (msg as unknown as { replyTo?: { replyToTopId?: number; replyToMsgId?: number; forumTopic?: boolean } }).replyTo;
           const { prosesPesanBadi, samarkanPengirim } = await import("../belajar/sumberBadi.js");
           const pengirim = (await msg.getSender().catch(() => null)) as { username?: string } | null;
+          // CAPTION: di MTProto caption media ADA di `msg.message` → pesan ber-caption sudah lewat pembaca utama sebagai teks.
+          // Yang sampai ke sini benar-benar TANPA teks; CA hanya bisa datang dari KONTEKS (balasan / URL tombol). Isi gambar = OCR, belum ada.
+          const konteks = await konteksBadi(msg, String(msg.chatId ?? ""), false);
           await prosesPesanBadi({
+            ...konteks,
             padaPesan: Number(msg.date) * 1000, padaTerima: Date.now(), chat: namaChat,
             chatId: String(msg.chatId ?? ""),
             topId: rt?.replyToTopId ?? (rt?.forumTopic ? rt.replyToMsgId : undefined) ?? 1,
@@ -343,6 +351,25 @@ export async function hentikanSesiPengguna(): Promise<void> {
  * Pratinjau tautan (MessageMediaWebPage) BUKAN media — kalau dihitung, hampir semua pesan berisi link
  * akan tercatat "punya media" dan kolom itu kehilangan artinya.
  */
+/**
+ * INTAKE-1: konteks CA pesan MEMEBADI — pesan yang DIBALAS + URL entitas. Pesan yang dibalas dicari di DB (`badi_pesan`) oleh
+ * sumberBadi; HANYA bila pesan itu belum tercatat dan teks sendiri tanpa CA, teksnya diambil dari Telegram (1 panggilan baca).
+ */
+async function konteksBadi(msg: unknown, chatId: string, adaCaDiTeks: boolean): Promise<{ balasKeMsgId: number | null; teksBalasan: string | null; urlEntitas: string[] }> {
+  const { konteksDariPesanTelegram } = await import("../belajar/sumberBadi.js");
+  const k = konteksDariPesanTelegram(msg);
+  let teksBalasan: string | null = null;
+  if (k.balasKeMsgId !== null && !adaCaDiTeks) {
+    let adaDiDb = false;
+    try { adaDiDb = !!getDb().prepare("SELECT 1 FROM badi_pesan WHERE chat_id = ? AND msg_id = ?").get(chatId, k.balasKeMsgId); } catch { adaDiDb = false; }
+    if (!adaDiDb) {
+      const asal = (await (msg as { getReplyMessage?: () => Promise<{ message?: string } | undefined> }).getReplyMessage?.().catch(() => undefined)) ?? undefined;
+      teksBalasan = asal?.message ? asal.message.slice(0, 4000) : null;
+    }
+  }
+  return { ...k, teksBalasan };
+}
+
 function jejakMediaBadi(msg: unknown): { editDate: number | null; fwdDari: string | null; punyaMedia: boolean; groupedId: string | null } {
   const m = msg as {
     editDate?: number; groupedId?: unknown; media?: { className?: string };

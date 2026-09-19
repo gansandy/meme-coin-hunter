@@ -23,6 +23,7 @@ import { getDb } from "../db/database.js";
 import { estimasiBiayaPulangPergi } from "../dagang/biaya.js";
 import { bacaAngkaSkala, hitungHasilCall, resolusiSebutan } from "./kolCall.js";
 import { ekstrakCa } from "../util/ca.js";
+import { kunciCa } from "../pipa/identitas.js";
 import { logger } from "../util/logger.js";
 
 const JAM = 3_600_000;
@@ -143,7 +144,17 @@ export interface PesanBadi {
   punyaMedia?: boolean;
   /** msg.groupedId — album: beberapa gambar dikirim sebagai satu pesan di layar. */
   groupedId?: string | null;
+  // ── INTAKE-1 (19 Sep 2026, audit PM Astra): KONTEKS pesan. Kasus nyata 19 Sep: pemilik grup mengetik "Cek" sebagai BALASAN ke
+  //    pesan ber-CA — teksnya sendiri tanpa CA, token tidak pernah dikenali. Ketiganya hanya SUMBER CA; teks tersimpan tetap `teks`.
+  /** msg_id pesan yang DIBALAS (bukan akar topik forum). CA-nya dicari di `badi_pesan` lebih dulu (tanpa jaringan). */
+  balasKeMsgId?: number | null;
+  /** teks pesan yang dibalas bila pembaca sempat mengambilnya (cadangan bila pesan itu tidak ada di DB). */
+  teksBalasan?: string | null;
+  /** URL di entitas tautan (MessageEntityTextUrl / tombol) — CA sering hanya ada di URL dexscreener/gmgn, bukan di teks. */
+  urlEntitas?: string[];
 }
+
+export type AsalCa = "teks" | "tautan" | "balasan" | "suntingan";
 
 /**
  * Handle yang boleh disimpan apa adanya: bot & pemilik grup, bukan anggota biasa.
@@ -170,7 +181,7 @@ export function namaKanal(topId: number | null): string | null {
  * Catat satu pesan MEMEBADI + call-call yang bisa dikenali. Mengembalikan jumlah baris `badi_call` baru.
  * TIDAK PERNAH membuka posisi, mengirim kartu, atau memasukkan CA ke antrean call smart money.
  */
-export async function prosesPesanBadi(p: PesanBadi, o: { db?: Database.Database } = {}): Promise<number> {
+export async function prosesPesanBadi(p: PesanBadi, o: { db?: Database.Database; resolusi?: ResolusiFn } = {}): Promise<number> {
   const db = o.db ?? getDb();
   const kanal = namaKanal(p.topId);
   const kartu = uraiPesanBadi(p.teks, { kanal });
@@ -202,47 +213,213 @@ export async function prosesPesanBadi(p: PesanBadi, o: { db?: Database.Database 
       .then((m) => m.hookPesanBanding({ pesanId, padaPesan: p.padaPesan, msgId: p.msgId, kanal, pengirim: p.pengirim, teks: p.teks, jenis: kartu.jenis }, db))
       .catch((err) => logger.warn({ err: String(err) }, "banding MEMEBADI: hook pesan gagal"));
   }
-  if (!jenisMenjadiCall(kartu.jenis)) return 0;
+  // CA dari KONTEKS (tautan / pesan yang dibalas) — hanya bila teks sendiri tidak memuat CA.
+  const konteks = kartu.ca.length > 0 ? [] : caKonteksBadi(db, p);
+  const pewaris = konteks.length > 0 && bolehMewarisiCa(kartu.jenis, p.pengirim);
+  if ((konteks.length > 0 || p.balasKeMsgId != null) && kolomAda(db, "badi_pesan", "ca_konteks_json")) db.prepare("UPDATE badi_pesan SET ca_konteks_json = ?, balas_ke_msg_id = ? WHERE id = ?").run(konteks.length ? JSON.stringify(konteks) : null, p.balasKeMsgId ?? null, pesanId);
+  if (!jenisMenjadiCall(kartu.jenis) && !pewaris) return 0;
 
   const dariKlaim = kartu.jenis === "klaim-hasil";
   // Waktu call sebenarnya untuk kartu pamer = saat kartu dikirim MINUS durasi yang mereka klaim.
   const padaCall = dariKlaim && kartu.klaimDurasiMenit != null ? p.padaPesan - kartu.klaimDurasiMenit * 60_000 : p.padaPesan;
   const jedaDetik = Math.max(0, Math.round((p.padaTerima - p.padaPesan) / 1000));
+  const dasar: Omit<BahanCall, "ca" | "asalCa"> = { pesanId, msgId: p.msgId, pada: padaCall, kanal, jenis: jenisMenjadiCall(kartu.jenis) ? kartu.jenis : "sinyal", dariKlaim, ticker: kartu.ticker, mcapSaat: kartu.mcapSaat, klaimKali: kartu.klaimKali, jedaDetik };
 
   let n = 0;
-  const target: Array<string | null> = kartu.ca.length > 0 ? [...kartu.ca] : [null];
-  for (const caDisebut of target) {
-    if (caDisebut === null && !kartu.ticker) continue; // tidak ada yang bisa diidentifikasi
-    try {
-      // Resolusi ticker→CA memakai jalur yang sudah ada (kolCall.resolusiSebutan) — tidak diduplikasi di sini.
-      const h = await resolusiSebutan(kartu.ticker, caDisebut, null, { db });
-      const u = h.utama;
-      const caFinal = caDisebut ?? (h.ambigu ? null : u?.ca ?? null);
-      if (!caFinal) continue; // ticker ambigu → lebih baik kosong daripada token salah
-      const sudah = db.prepare("SELECT 1 FROM badi_call WHERE pesan_id = ? AND lower(ca) = lower(?)").get(pesanId, caFinal);
-      if (sudah) continue;
-      const tokenId = u && u.chainDidukung
-        ? ((db.prepare("SELECT id FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(u.chain, u.ca) as { id: number } | undefined)?.id ?? null)
-        : null;
-      db.prepare(
-        `INSERT INTO badi_call (pesan_id, pada, kanal, jenis, dari_klaim, ticker, ca, chain, token_id,
-           mcap_saat, mcap_kita, likuiditas, klaim_kali, jeda_detik)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(pesanId, padaCall, kanal, kartu.jenis, dariKlaim ? 1 : 0, kartu.ticker, caFinal,
-        u?.chain ?? null, tokenId, kartu.mcapSaat, u?.mcap ?? null, u?.liq ?? null, kartu.klaimKali, jedaDetik);
-      n++;
-    } catch (err) {
-      logger.warn({ err: String(err) }, "sumberBadi: resolusi call gagal");
-    }
+  const target: Array<{ ca: string | null; asalCa: AsalCa }> = kartu.ca.length > 0 ? kartu.ca.map((ca) => ({ ca, asalCa: "teks" as const }))
+    : pewaris ? konteks.map((k) => ({ ca: k.ca, asalCa: k.asal })) : [{ ca: null, asalCa: "teks" as const }];
+  for (const t of target) {
+    if (t.ca === null && !kartu.ticker) continue; // tidak ada yang bisa diidentifikasi
+    if ((await bangunCallBadi(db, { ...dasar, ...t }, o.resolusi, p.padaTerima)) === "DIBUAT") n++;
   }
   return n;
+}
+
+// ---------------------------------------------------------------------------
+// 2b. INTAKE-1 — konteks CA, pembangun call idempoten, antrean resolusi TAHAN RESTART (19 Sep 2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * MURNI. Bentuk pesan GramJS → konteks intake. Di grup FORUM, pesan yang ditulis LANGSUNG di sebuah topik membawa
+ * `replyTo.replyToMsgId` = id akar topik (forumTopic = true, tanpa replyToTopId) — itu BUKAN balasan. Balasan sejati di dalam
+ * topik membawa replyToTopId (akar) + replyToMsgId (pesan yang dibalas). Di topik umum (General) balasan = replyToMsgId saja.
+ * URL: entitas MessageEntityTextUrl (`url`) + tombol inline ber-URL. Entitas MessageEntityUrl sudah ada di teks.
+ */
+export function konteksDariPesanTelegram(msg: unknown): { balasKeMsgId: number | null; urlEntitas: string[] } {
+  const m = (msg ?? {}) as {
+    replyTo?: { replyToMsgId?: number; replyToTopId?: number; forumTopic?: boolean } | null;
+    entities?: Array<{ url?: unknown }> | null;
+    replyMarkup?: { rows?: Array<{ buttons?: Array<{ url?: unknown }> }> } | null;
+  };
+  const rt = m.replyTo ?? null;
+  const balasKeMsgId = rt && typeof rt.replyToMsgId === "number" && !(rt.forumTopic && rt.replyToTopId == null) ? rt.replyToMsgId : null;
+  const url: string[] = [];
+  for (const e of m.entities ?? []) if (typeof e?.url === "string" && e.url) url.push(e.url);
+  for (const r of m.replyMarkup?.rows ?? []) for (const b of r.buttons ?? []) if (typeof b?.url === "string" && b.url) url.push(b.url);
+  return { balasKeMsgId, urlEntitas: [...new Set(url)].slice(0, 20) };
+}
+
+export type ResolusiFn = typeof resolusiSebutan;
+export interface BahanCall {
+  pesanId: number; msgId: number | null; pada: number; kanal: string | null; jenis: JenisBadi; dariKlaim: boolean;
+  ticker: string | null; ca: string | null; asalCa: AsalCa; mcapSaat: number | null; klaimKali: number | null; jedaDetik: number | null;
+}
+export type HasilBangunCall = "DIBUAT" | "SUDAH_ADA" | "UNRESOLVED" | "AMBIGU";
+
+/** Jeda retry (menit) — maks 4 percobaan ulang; lebih tua dari `KEDALUWARSA_RESOLUSI_JAM` → EXPIRED (disimpan, tidak dihapus). */
+export const JEDA_RESOLUSI_MENIT = [1, 5, 15, 45] as const;
+export const KEDALUWARSA_RESOLUSI_JAM = 6;
+
+const adaTabelBadi = (db: Database.Database, n: string): boolean => { try { return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n); } catch { return false; } };
+
+/** Pewarisan CA konteks: hanya bot/pemilik grup (handle publik + `badiPlan.pemilikGrup`) atau pesan di kanal yang memang ber-jenis call. */
+function bolehMewarisiCa(jenis: JenisBadi, pengirim: string | null): boolean {
+  if (jenis === "ringkasan" || jenis === "klaim-hasil") return false;
+  if (jenisMenjadiCall(jenis)) return true;
+  if (!pengirim) return false;
+  const pemilik = (() => { try { return getConfig().badiPlan.pemilikGrup.map((x) => x.toLowerCase()); } catch { return [] as string[]; } })();
+  return HANDLE_PUBLIK.test(pengirim) || pemilik.includes(pengirim.toLowerCase());
+}
+
+/**
+ * CA dari KONTEKS pesan, urut prioritas: URL entitas → pesan yang dibalas (DB `badi_pesan` dulu, lalu `teksBalasan`).
+ * MURNI terhadap jaringan. Dedup memakai `kunciCa` (Solana peka huruf — dua ejaan = dua token).
+ */
+export function caKonteksBadi(db: Database.Database, p: Pick<PesanBadi, "chatId" | "balasKeMsgId" | "teksBalasan" | "urlEntitas">): Array<{ ca: string; asal: AsalCa }> {
+  const out: Array<{ ca: string; asal: AsalCa }> = []; const lihat = new Set<string>();
+  const tambah = (ca: string, asal: AsalCa): void => { const k = kunciCa(null, ca); if (lihat.has(k)) return; lihat.add(k); out.push({ ca, asal }); };
+  for (const u of p.urlEntitas ?? []) for (const ca of ekstrakCa(u)) tambah(ca, "tautan");
+  if (p.balasKeMsgId != null) {
+    const r = db.prepare("SELECT ca_json, teks FROM badi_pesan WHERE chat_id = ? AND msg_id = ?").get(p.chatId, p.balasKeMsgId) as { ca_json: string | null; teks: string | null } | undefined;
+    let dariDb: string[] = [];
+    try { dariDb = r ? (JSON.parse(r.ca_json ?? "[]") as string[]) : []; } catch { dariDb = []; }
+    if (!dariDb.length && r?.teks) dariDb = ekstrakCa(r.teks);
+    for (const ca of dariDb) tambah(ca, "balasan");
+  }
+  if (p.teksBalasan) for (const ca of ekstrakCa(p.teksBalasan)) tambah(ca, "balasan");
+  return out.slice(0, 6);
+}
+
+function antreResolusi(db: Database.Database, b: BahanCall, status: "UNRESOLVED" | "AMBIGU", kode: string, galat: string, now: number): void {
+  if (!adaTabelBadi(db, "badi_resolusi_antre")) { logger.warn({ galat }, "sumberBadi: resolusi gagal & tabel antrean belum ada (migrasi 108)"); return; }
+  const kunci = b.ca ? kunciCa(null, b.ca) : `$${(b.ticker ?? "?").toUpperCase()}`;
+  db.prepare(
+    `INSERT INTO badi_resolusi_antre (pesan_id, msg_id, kunci, ticker, ca, asal_ca, status, kode, percobaan, coba_lagi_pada, galat, bahan_json, dibuat, diperbarui)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+     ON CONFLICT (pesan_id, kunci) DO UPDATE SET galat = excluded.galat, diperbarui = excluded.diperbarui`,
+  ).run(b.pesanId, b.msgId, kunci, b.ticker, b.ca, b.asalCa, status, kode, status === "UNRESOLVED" ? now + JEDA_RESOLUSI_MENIT[0] * 60_000 : null, galat.slice(0, 300), JSON.stringify(b), now, now);
+}
+
+/**
+ * Satu (pesan, CA|ticker) → baris `badi_call`. IDEMPOTEN (kunci = pesan_id + kunciCa). Gagal resolusi TIDAK hilang:
+ *   • pengambilan data melempar galat → antrean UNRESOLVED [FETCH_FAILED] (retry terbatas, tahan restart);
+ *   • ticker tanpa CA yang tidak/belum ditemukan → UNRESOLVED [UNRESOLVED_CA]; ticker AMBIGU → status AMBIGU (final, terlihat;
+ *     tidak pernah ditebak).
+ * TIDAK membuka posisi, TIDAK memanggil mesinBp — hanya menulis call.
+ */
+export async function bangunCallBadi(db: Database.Database, b: BahanCall, resolusi: ResolusiFn = resolusiSebutan, now = Date.now()): Promise<HasilBangunCall> {
+  let h: Awaited<ReturnType<ResolusiFn>>;
+  try {
+    // Resolusi ticker→CA memakai jalur yang sudah ada (kolCall.resolusiSebutan) — tidak diduplikasi di sini.
+    h = await resolusi(b.ticker, b.ca, null, { db });
+  } catch (err) {
+    antreResolusi(db, b, "UNRESOLVED", "FETCH_FAILED", String(err instanceof Error ? err.message : err), now);
+    logger.warn({ err: String(err), msgId: b.msgId }, "sumberBadi: resolusi call gagal → antrean UNRESOLVED");
+    return "UNRESOLVED";
+  }
+  const u = h.utama;
+  const caFinal = b.ca ?? (h.ambigu ? null : u?.ca ?? null);
+  if (!caFinal) {
+    // ticker ambigu → lebih baik kosong daripada token salah — TETAPI tercatat, bukan hilang
+    antreResolusi(db, b, h.ambigu ? "AMBIGU" : "UNRESOLVED", "UNRESOLVED_CA", h.ambigu ? `ticker $${b.ticker} ambigu (${h.kandidat.length} kandidat)` : h.sebab ?? `ticker $${b.ticker} belum ditemukan`, now);
+    return h.ambigu ? "AMBIGU" : "UNRESOLVED";
+  }
+  const kunci = kunciCa(u?.chain ?? null, caFinal);
+  const sudah = (db.prepare("SELECT ca FROM badi_call WHERE pesan_id = ?").all(b.pesanId) as Array<{ ca: string | null }>).some((r) => r.ca !== null && kunciCa(null, r.ca) === kunci);
+  if (sudah) return "SUDAH_ADA";
+  let tokenId: number | null = null;
+  if (u && u.chainDidukung) {
+    // kunci primer/indeks (chain, address) — TANPA lower(kolom): Solana peka huruf; EVM dicoba ejaan asli lalu huruf kecil
+    const q = db.prepare("SELECT id FROM tokens WHERE chain = ? AND address = ?");
+    tokenId = (q.get(u.chain, u.ca) as { id: number } | undefined)?.id ?? (kunciCa(u.chain, u.ca) !== u.ca ? (q.get(u.chain, kunciCa(u.chain, u.ca)) as { id: number } | undefined)?.id ?? null : null);
+  }
+  const punyaAsal = kolomAda(db, "badi_call", "asal_ca");
+  db.prepare(
+    `INSERT INTO badi_call (pesan_id, pada, kanal, jenis, dari_klaim, ticker, ca, chain, token_id,
+       mcap_saat, mcap_kita, likuiditas, klaim_kali, jeda_detik${punyaAsal ? ", asal_ca" : ""})
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${punyaAsal ? ", ?" : ""})`,
+  ).run(...[b.pesanId, b.pada, b.kanal, b.jenis, b.dariKlaim ? 1 : 0, b.ticker, caFinal,
+    u?.chain ?? null, tokenId, b.mcapSaat, u?.mcap ?? null, u?.liq ?? null, b.klaimKali, b.jedaDetik, ...(punyaAsal ? [b.asalCa] : [])]);
+  return "DIBUAT";
+}
+const kolomAda = (db: Database.Database, tabel: string, kolom: string): boolean => { try { return !!db.prepare(`SELECT 1 FROM pragma_table_info('${tabel}') WHERE name = ?`).get(kolom); } catch { return false; } };
+
+export interface RingkasResolusi { dicoba: number; pulih: number; final: number; kedaluwarsa: number; masihAntre: number }
+/** Layani antrean UNRESOLVED yang jatuh tempo. ≤ `maks` baris per panggilan; retry TERBATAS; status selalu terlihat di tabel. */
+export async function ulangResolusiBadi(db: Database.Database = getDb(), now = Date.now(), o: { resolusi?: ResolusiFn; maks?: number } = {}): Promise<RingkasResolusi> {
+  const r: RingkasResolusi = { dicoba: 0, pulih: 0, final: 0, kedaluwarsa: 0, masihAntre: 0 };
+  if (!adaTabelBadi(db, "badi_resolusi_antre")) return r;
+  r.kedaluwarsa = db.prepare("UPDATE badi_resolusi_antre SET status = 'EXPIRED', kode = 'EXPIRED', diperbarui = ? WHERE status = 'UNRESOLVED' AND dibuat < ?").run(now, now - KEDALUWARSA_RESOLUSI_JAM * JAM).changes;
+  const baris = db.prepare("SELECT id, percobaan, bahan_json FROM badi_resolusi_antre WHERE status = 'UNRESOLVED' AND coba_lagi_pada <= ? ORDER BY coba_lagi_pada LIMIT ?").all(now, o.maks ?? 3) as Array<{ id: number; percobaan: number; bahan_json: string }>;
+  for (const x of baris) {
+    let b: BahanCall; try { b = JSON.parse(x.bahan_json) as BahanCall; } catch { db.prepare("UPDATE badi_resolusi_antre SET status = 'GAGAL_FINAL', galat = 'bahan_json rusak', diperbarui = ? WHERE id = ?").run(now, x.id); r.final++; continue; }
+    r.dicoba++;
+    const percobaan = x.percobaan + 1;
+    db.prepare("UPDATE badi_resolusi_antre SET percobaan = ?, diperbarui = ? WHERE id = ?").run(percobaan, now, x.id);   // dicatat SEBELUM mencoba (tahan crash)
+    const h = await bangunCallBadi(db, b, o.resolusi, now);
+    if (h === "DIBUAT" || h === "SUDAH_ADA") { db.prepare("UPDATE badi_resolusi_antre SET status = 'RESOLVED', coba_lagi_pada = NULL, diperbarui = ? WHERE id = ?").run(now, x.id); r.pulih++; }
+    else if (h === "AMBIGU") { db.prepare("UPDATE badi_resolusi_antre SET status = 'AMBIGU', coba_lagi_pada = NULL, diperbarui = ? WHERE id = ?").run(now, x.id); r.final++; }
+    else if (percobaan >= JEDA_RESOLUSI_MENIT.length) { db.prepare("UPDATE badi_resolusi_antre SET status = 'GAGAL_FINAL', coba_lagi_pada = NULL, diperbarui = ? WHERE id = ?").run(now, x.id); r.final++; }
+    else db.prepare("UPDATE badi_resolusi_antre SET status = 'UNRESOLVED', coba_lagi_pada = ?, diperbarui = ? WHERE id = ?").run(now + JEDA_RESOLUSI_MENIT[percobaan]! * 60_000, now, x.id);
+  }
+  r.masihAntre = (db.prepare("SELECT COUNT(*) n FROM badi_resolusi_antre WHERE status = 'UNRESOLVED'").get() as { n: number }).n;
+  return r;
+}
+
+let resolusiJalan = false;
+/** Job `badi-resolusi` (60 dtk). Hanya menulis `badi_call` / status antrean — tanpa posisi, tanpa kartu, tanpa BP. */
+export async function badiResolusiTick(signal?: AbortSignal): Promise<void> {
+  if (resolusiJalan || signal?.aborted || !getConfig().badi.aktif) return;
+  resolusiJalan = true;
+  try {
+    const r = await ulangResolusiBadi();
+    if (r.dicoba || r.kedaluwarsa) logger.info({ ...r }, "MEMEBADI: antrean resolusi CA");
+  } catch (err) { logger.warn({ err: String(err) }, "badiResolusiTick gagal"); } finally { resolusiJalan = false; }
+}
+
+/**
+ * SUNTINGAN yang kini memuat CA (klaim PM butir 2): versi lama disimpan `catatSuntinganBadi`; CA yang BARU muncul dibangun menjadi
+ * `badi_call` (idempoten; `pada` = waktu SUNTINGAN — saat CA benar-benar tersedia, bukan waktu pesan asli; `asal_ca` = 'suntingan').
+ * TIDAK memanggil mesinBp dan TIDAK memutar ulang order/rencana historis.
+ */
+export async function prosesSuntinganBadi(
+  p: { chatId: string; msgId: number; teks: string; editDate?: number | null; punyaMedia?: boolean; groupedId?: string | null; urlEntitas?: string[] },
+  o: { db?: Database.Database; now?: number; resolusi?: ResolusiFn } = {},
+): Promise<{ berubah: boolean; callBaru: number }> {
+  const db = o.db ?? getDb(); const now = o.now ?? Date.now();
+  const berubah = catatSuntinganBadi(p, { db, now });
+  if (!berubah) return { berubah, callBaru: 0 };
+  const r = db.prepare("SELECT id, kanal, jenis, ticker, mcap_saat, klaim_kali, ca_json, pengirim FROM badi_pesan WHERE chat_id = ? AND msg_id = ?").get(p.chatId, p.msgId) as
+    { id: number; kanal: string | null; jenis: JenisBadi; ticker: string | null; mcap_saat: number | null; klaim_kali: number | null; ca_json: string | null; pengirim: string | null } | undefined;
+  if (!r || r.jenis === "ringkasan" || r.jenis === "klaim-hasil") return { berubah, callBaru: 0 };   // rekap/kartu pamer yang disunting BUKAN call baru
+  let ca: string[] = []; try { ca = JSON.parse(r.ca_json ?? "[]") as string[]; } catch { ca = []; }
+  const target: Array<{ ca: string; asalCa: AsalCa }> = ca.map((c) => ({ ca: c, asalCa: "suntingan" as const }));
+  if (!target.length && bolehMewarisiCa(r.jenis, r.pengirim)) for (const u of p.urlEntitas ?? []) for (const c of ekstrakCa(u)) target.push({ ca: c, asalCa: "tautan" });
+  if (!target.length || (!jenisMenjadiCall(r.jenis) && !bolehMewarisiCa(r.jenis, r.pengirim))) return { berubah, callBaru: 0 };
+  const pada = p.editDate ?? now; let callBaru = 0;
+  for (const t of target.slice(0, 6)) {
+    const h = await bangunCallBadi(db, { pesanId: r.id, msgId: p.msgId, pada, kanal: r.kanal, jenis: jenisMenjadiCall(r.jenis) ? r.jenis : "sinyal", dariKlaim: false, ticker: r.ticker, ...t, mcapSaat: r.mcap_saat, klaimKali: r.klaim_kali, jedaDetik: Math.max(0, Math.round((now - pada) / 1000)) }, o.resolusi, now);
+    if (h === "DIBUAT") callBaru++;
+  }
+  return { berubah, callBaru };
 }
 
 /**
  * Pesan MEMEBADI yang DISUNTING (migrasi 094). Ringkasan harian mereka diedit berkali-kali dalam satu hari —
  * hasil 🟢/🔴/🟡 sebuah call bisa berubah setelah pertama ditulis, dan versi terakhirlah yang kita lihat.
  * Supaya "apa yang tertulis saat itu" tidak hilang: versi LAMA disalin ke `badi_pesan_versi` lebih dulu,
- * baru baris `badi_pesan` diperbarui. Tidak pernah membuat `badi_call` baru — suntingan bukan call baru.
+ * baru baris `badi_pesan` diperbarui. Fungsi INI tidak membuat `badi_call`; CA yang baru muncul lewat suntingan ditangani
+ * `prosesSuntinganBadi` (INTAKE-1) — idempoten, tanpa memutar ulang BP/order historis.
  * Mengembalikan true bila ada baris yang benar-benar berubah.
  */
 export function catatSuntinganBadi(
