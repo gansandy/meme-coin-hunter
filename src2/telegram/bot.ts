@@ -132,6 +132,12 @@ export async function startBot(): Promise<boolean> {
       if (ctx.channelPost) { await next(); return; }
       const teksMasuk = ctx.message?.text ?? "";
       const dariPemilik = ctx.from?.id === chatId;
+      // Akun KEDUA pemilik (penerima sinyal, dipasangkan lewat kode /kode_sinyal dari chat utama → terbukti miliknya).
+      // Pemilik 19 Sep: akun inilah yang ia pakai di grup pipa. Wewenangnya TERBATAS pada grup pipa (/pasang, /pipa,
+      // /entry, /keluar) — TIDAK termasuk perintah uang (/live_on, /live_off, /live_jual_semua, config) yang tetap
+      // hanya dari chat utama pemilik.
+      const idSinyal = Number(getConfig().telegram.chatIdSinyal) || 0;
+      const pemilikPipa = dariPemilik || (idSinyal > 0 && ctx.from?.id === idSinyal);
       // Pemasangan chat kedua penerima sinyal (akun lain user): butuh kode dari /kode_sinyal di chat utama
       if (ctx.chat?.type === "private" && teksMasuk.startsWith("/pasang_sinyal")) {
         const kode = teksMasuk.split(/\s+/)[1] ?? "";
@@ -176,7 +182,7 @@ export async function startBot(): Promise<boolean> {
       // Pola ketat (spasi wajib sesudah /pasang) supaya /pasang_arc & /pasang_sinyal di atas tidak pernah tertangkap di sini.
       // Diagnosa (19 Sep): /pasang yang sampai tetapi BUKAN dari akun pemilik dulu diabaikan diam-diam → pemilik
       // tidak tahu kenapa "tidak ada reaksi". Sekarang dicatat dan dijawab singkat (admin anonim = id 1087968824).
-      if (!dariPemilik && ctx.chat && /^\/pasang(@\w+)?(\s|$)/.test(teksMasuk)) {
+      if (!pemilikPipa && ctx.chat && /^\/pasang(@\w+)?(\s|$)/.test(teksMasuk)) {
         const anonim = ctx.from?.id === 1087968824 || !!ctx.message?.sender_chat;
         logger.warn(`/pasang DITOLAK di chat ${ctx.chat.id} (${ctx.chat.title ?? "?"}): pengirim ${ctx.from?.id ?? "?"} @${ctx.from?.username ?? "?"}${anonim ? " (ADMIN ANONIM)" : ""} ≠ pemilik`);
         await ctx.reply(anonim
@@ -184,14 +190,14 @@ export async function startBot(): Promise<boolean> {
           : "Perintah /pasang hanya diterima dari akun pemilik bot (akun yang dipakai di chat utama bot).").catch(() => undefined);
         return;
       }
-      if (dariPemilik && ctx.chat && /^\/pasang(@\w+)?(\s|$)/.test(teksMasuk)) {
+      if (pemilikPipa && ctx.chat && /^\/pasang(@\w+)?(\s|$)/.test(teksMasuk)) {
         const m = await import("../pipa/kartu.js");
         const h = m.pasangTopik(teksMasuk, ctx.chat.id, ctx.message?.message_thread_id ?? null);
         await ctx.reply(h.pesan);
         return;
       }
       // Perintah pipa boleh dijalankan pemilik dari DALAM grup pipa (dijawab di topik yang sama).
-      if (dariPemilik && ctx.chat && ctx.chat.id === getConfig().telegram.grupPipa.chatId && /^\/(pipa|entry|keluar)(@\w+)?(\s|$)/.test(teksMasuk)) {
+      if (pemilikPipa && ctx.chat && ctx.chat.id === getConfig().telegram.grupPipa.chatId && /^\/(pipa|entry|keluar)(@\w+)?(\s|$)/.test(teksMasuk)) {
         await next();
         return;
       }
