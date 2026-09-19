@@ -1,0 +1,1364 @@
+{
+ "dibuat": "2026-09-19",
+ "sumber": "tmp-claude/badi-bot-semua.json (408 pesan)",
+ "fixtureDikeluarkan": [
+  {
+   "msg_id": 13,
+   "kanal": "BADI ALPHA",
+   "tanggal": "2026-09-02T12:55:35.000Z",
+   "penanda": "PESAN UJI",
+   "cuplikan": "🟡 🎯 BADIDOYO ALPHA — TRUMP1 🟡\n👁  AMATI DULU (skor 75%)\n2ddMcFkjrhdpQhJ3ZmG4DyPnkF3wZ36heCrNRGoppump\n\n💰 MC: $63.662 | 💧 Liq: $22.897 | ⏱ 6,1 jam\n📈 Vol24: "
+  },
+  {
+   "msg_id": 22,
+   "kanal": "BADI ALPHA",
+   "tanggal": "2026-09-02T15:09:29.000Z",
+   "penanda": "PESAN UJI",
+   "cuplikan": "🟡 🎯 BADIDOYO ALPHA — ESCAPETEST 🟡\n👁  AMATI DULU\nEscTest1111111111111111111111111111111111111\n\n🚦 Gate: ✅5 ⚠️3 ❌0 (skor 62%)\n🔬 deep: WATCH | fresh48h=10.0% "
+  },
+  {
+   "msg_id": 274,
+   "kanal": "BADI ALPHA",
+   "tanggal": "2026-09-04T18:30:27.000Z",
+   "penanda": "CONTOH FORMAT",
+   "cuplikan": "🧪 CONTOH FORMAT — simulasi, bukan sinyal live\n\n🎯 CONTOHCOIN (letsbonk)\nCA: dummy — ini simulasi format laporan\nUmur: 2,3 jam · MC: $31.2k · Likuiditas: $12.5k"
+  },
+  {
+   "msg_id": 275,
+   "kanal": "BADI ALPHA",
+   "tanggal": "2026-09-04T18:35:45.000Z",
+   "penanda": "CONTOH FORMAT",
+   "cuplikan": "🧪 CONTOH FORMAT v2 (dengan link GMGN & OKX) — simulasi, bukan sinyal live\n\n🎯 BONK (contoh: token ternama, link asli, metrik dummy)\nCA: DezXAZ8z7PnrnRJjz3wXBoR"
+  }
+ ],
+ "churn": {
+  "n": 67,
+  "sel": {
+   "sh>5 & vm>10": {
+    "PASS": 0,
+    "WARN": 0,
+    "FAIL": 64,
+    "contoh": {
+     "PASS": [],
+     "WARN": [],
+     "FAIL": [
+      20,
+      21,
+      31,
+      34,
+      40
+     ]
+    }
+   },
+   "sh>5 & vm≤10": {
+    "PASS": 1,
+    "WARN": 1,
+    "FAIL": 0,
+    "contoh": {
+     "PASS": [
+      341
+     ],
+     "WARN": [
+      354
+     ],
+     "FAIL": []
+    }
+   },
+   "sh? & vm>10": {
+    "PASS": 0,
+    "WARN": 0,
+    "FAIL": 1,
+    "contoh": {
+     "PASS": [],
+     "WARN": [],
+     "FAIL": [
+      1464
+     ]
+    }
+   }
+  },
+  "baris": [
+   {
+    "msg_id": 20,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-02T14:30:54.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 8.1,
+    "volMcKali": 11.5,
+    "umur": null
+   },
+   {
+    "msg_id": 21,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-02T14:30:59.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 43.7,
+    "volMcKali": 104.1,
+    "umur": null
+   },
+   {
+    "msg_id": 31,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-02T17:00:33.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 78.1,
+    "volMcKali": 157.1,
+    "umur": null
+   },
+   {
+    "msg_id": 34,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-02T23:40:35.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 18.7,
+    "volMcKali": 42.7,
+    "umur": null
+   },
+   {
+    "msg_id": 40,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-03T02:31:14.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 20.5,
+    "volMcKali": 23.9,
+    "umur": null
+   },
+   {
+    "msg_id": 45,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-03T02:51:03.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 7.8,
+    "volMcKali": 267.5,
+    "umur": null
+   },
+   {
+    "msg_id": 46,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-03T03:00:45.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 15.4,
+    "volMcKali": 11.8,
+    "umur": null
+   },
+   {
+    "msg_id": 53,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-03T14:10:50.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 42.9,
+    "volMcKali": 111.2,
+    "umur": null
+   },
+   {
+    "msg_id": 60,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-03T14:31:22.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 18.7,
+    "volMcKali": 47.1,
+    "umur": null
+   },
+   {
+    "msg_id": 70,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-03T14:50:30.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 12.5,
+    "volMcKali": 18,
+    "umur": null
+   },
+   {
+    "msg_id": 83,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-03T16:30:39.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 25.5,
+    "volMcKali": 79,
+    "umur": null
+   },
+   {
+    "msg_id": 84,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-03T16:30:42.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 14.4,
+    "volMcKali": 315.6,
+    "umur": null
+   },
+   {
+    "msg_id": 94,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-03T17:10:31.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 9.8,
+    "volMcKali": 177.5,
+    "umur": null
+   },
+   {
+    "msg_id": 100,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-03T18:20:27.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 8.7,
+    "volMcKali": 11.3,
+    "umur": null
+   },
+   {
+    "msg_id": 113,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-03T20:10:31.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 84.7,
+    "volMcKali": 208.8,
+    "umur": null
+   },
+   {
+    "msg_id": 123,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-03T22:11:02.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 23.7,
+    "volMcKali": 354.3,
+    "umur": null
+   },
+   {
+    "msg_id": 139,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-04T02:40:34.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 14,
+    "volMcKali": 445.1,
+    "umur": null
+   },
+   {
+    "msg_id": 143,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-04T03:20:31.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 5.5,
+    "volMcKali": 98.7,
+    "umur": null
+   },
+   {
+    "msg_id": 147,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-04T04:50:33.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 7,
+    "volMcKali": 238.1,
+    "umur": null
+   },
+   {
+    "msg_id": 151,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-04T05:21:33.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 6.9,
+    "volMcKali": 265.3,
+    "umur": null
+   },
+   {
+    "msg_id": 155,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-04T06:21:07.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 5.4,
+    "volMcKali": 125.3,
+    "umur": null
+   },
+   {
+    "msg_id": 174,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-04T10:01:44.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 28.4,
+    "volMcKali": 247.1,
+    "umur": null
+   },
+   {
+    "msg_id": 192,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-04T10:41:56.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 22,
+    "volMcKali": 498.9,
+    "umur": null
+   },
+   {
+    "msg_id": 235,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-04T12:42:12.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 9.6,
+    "volMcKali": 451.3,
+    "umur": null
+   },
+   {
+    "msg_id": 251,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-04T14:42:01.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 7.4,
+    "volMcKali": 20.4,
+    "umur": null
+   },
+   {
+    "msg_id": 254,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-04T14:51:07.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 7.5,
+    "volMcKali": 16.4,
+    "umur": null
+   },
+   {
+    "msg_id": 260,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-04T15:51:08.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 8.2,
+    "volMcKali": 22.3,
+    "umur": null
+   },
+   {
+    "msg_id": 296,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-04T21:21:22.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 5.9,
+    "volMcKali": 143.5,
+    "umur": null
+   },
+   {
+    "msg_id": 298,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-04T21:51:27.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 13.4,
+    "volMcKali": 20.6,
+    "umur": null
+   },
+   {
+    "msg_id": 336,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-05T15:40:33.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 62.1,
+    "volMcKali": 147.6,
+    "umur": null
+   },
+   {
+    "msg_id": 341,
+    "kanal": "CA grade A",
+    "tanggal": "2026-09-05T17:34:56.000Z",
+    "status": "PASS",
+    "swapsPerHolderJam": 6.6,
+    "volMcKali": 3.7,
+    "umur": "8 menit"
+   },
+   {
+    "msg_id": 347,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-05T18:10:56.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 12,
+    "volMcKali": 11.2,
+    "umur": null
+   },
+   {
+    "msg_id": 354,
+    "kanal": "CA grade A",
+    "tanggal": "2026-09-05T18:25:29.000Z",
+    "status": "WARN",
+    "swapsPerHolderJam": 7.4,
+    "volMcKali": 3,
+    "umur": "25 menit"
+   },
+   {
+    "msg_id": 369,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-05T19:30:27.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 25.6,
+    "volMcKali": 31.2,
+    "umur": null
+   },
+   {
+    "msg_id": 374,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-05T22:30:25.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 8.6,
+    "volMcKali": 16.9,
+    "umur": null
+   },
+   {
+    "msg_id": 486,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-07T00:11:16.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 9.6,
+    "volMcKali": 315,
+    "umur": null
+   },
+   {
+    "msg_id": 493,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-07T00:50:50.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 14.6,
+    "volMcKali": 34.1,
+    "umur": null
+   },
+   {
+    "msg_id": 501,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-07T03:10:39.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 19,
+    "volMcKali": 86,
+    "umur": null
+   },
+   {
+    "msg_id": 524,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-07T03:30:46.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 14.8,
+    "volMcKali": 18.7,
+    "umur": null
+   },
+   {
+    "msg_id": 668,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-07T11:10:44.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 12.5,
+    "volMcKali": 21.7,
+    "umur": null
+   },
+   {
+    "msg_id": 718,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-07T13:00:45.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 12.2,
+    "volMcKali": 10.1,
+    "umur": null
+   },
+   {
+    "msg_id": 728,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-07T16:50:53.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 34.2,
+    "volMcKali": 40.4,
+    "umur": null
+   },
+   {
+    "msg_id": 768,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-07T17:41:23.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 9.7,
+    "volMcKali": 10.6,
+    "umur": null
+   },
+   {
+    "msg_id": 783,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-07T19:00:46.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 15.1,
+    "volMcKali": 40.9,
+    "umur": null
+   },
+   {
+    "msg_id": 792,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-07T20:10:35.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 13.5,
+    "volMcKali": 33.9,
+    "umur": null
+   },
+   {
+    "msg_id": 832,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-08T05:30:35.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 22.7,
+    "volMcKali": 29,
+    "umur": null
+   },
+   {
+    "msg_id": 1063,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-08T15:21:01.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 52.9,
+    "volMcKali": 110.3,
+    "umur": null
+   },
+   {
+    "msg_id": 1136,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-08T20:50:48.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 22.5,
+    "volMcKali": 13.9,
+    "umur": null
+   },
+   {
+    "msg_id": 1138,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-08T21:00:36.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 13.5,
+    "volMcKali": 20.5,
+    "umur": null
+   },
+   {
+    "msg_id": 1149,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-08T22:30:33.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 15.3,
+    "volMcKali": 10.6,
+    "umur": null
+   },
+   {
+    "msg_id": 1152,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-08T22:50:55.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 9,
+    "volMcKali": 15.7,
+    "umur": null
+   },
+   {
+    "msg_id": 1155,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-08T23:30:30.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 18.9,
+    "volMcKali": 43,
+    "umur": null
+   },
+   {
+    "msg_id": 1291,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-09T14:21:36.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 15.3,
+    "volMcKali": 27.1,
+    "umur": null
+   },
+   {
+    "msg_id": 1308,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-09T17:20:59.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 14.4,
+    "volMcKali": 25.8,
+    "umur": null
+   },
+   {
+    "msg_id": 1333,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-09T19:10:29.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 15.6,
+    "volMcKali": 20.9,
+    "umur": null
+   },
+   {
+    "msg_id": 1337,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-09T19:40:35.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 33.2,
+    "volMcKali": 171.3,
+    "umur": null
+   },
+   {
+    "msg_id": 1340,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-09T22:02:06.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 5.9,
+    "volMcKali": 11.1,
+    "umur": null
+   },
+   {
+    "msg_id": 1343,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-09T22:30:53.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 12.7,
+    "volMcKali": 17.1,
+    "umur": null
+   },
+   {
+    "msg_id": 1346,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-09T23:00:52.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 9.2,
+    "volMcKali": 49.9,
+    "umur": null
+   },
+   {
+    "msg_id": 1350,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-10T02:20:35.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 16.7,
+    "volMcKali": 10.6,
+    "umur": null
+   },
+   {
+    "msg_id": 1464,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-11T00:00:52.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": null,
+    "volMcKali": 35.7,
+    "umur": null
+   },
+   {
+    "msg_id": 1467,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-11T00:20:23.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 11.8,
+    "volMcKali": 16.4,
+    "umur": null
+   },
+   {
+    "msg_id": 1477,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-11T06:10:26.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 17.4,
+    "volMcKali": 16.3,
+    "umur": null
+   },
+   {
+    "msg_id": 1598,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-12T01:50:14.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 10.1,
+    "volMcKali": 10.2,
+    "umur": null
+   },
+   {
+    "msg_id": 1886,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-13T22:30:59.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 17.2,
+    "volMcKali": 45.2,
+    "umur": null
+   },
+   {
+    "msg_id": 1997,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-15T00:00:23.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 9.2,
+    "volMcKali": 28.6,
+    "umur": null
+   },
+   {
+    "msg_id": 2239,
+    "kanal": "BADI ALPHA",
+    "tanggal": "2026-09-15T21:40:13.000Z",
+    "status": "FAIL",
+    "swapsPerHolderJam": 18.9,
+    "volMcKali": 11.4,
+    "umur": null
+   }
+  ]
+ },
+ "feeDev": {
+  "n": 82,
+  "pita": {
+   "FAIL": {
+    "n": 19,
+    "min": 1,
+    "maks": 39
+   },
+   "WARN": {
+    "n": 19,
+    "min": 40,
+    "maks": 66
+   },
+   "PASS": {
+    "n": 44,
+    "min": 74,
+    "maks": 234
+   }
+  },
+  "baris": [
+   {
+    "msg_id": 69,
+    "tanggal": "2026-09-03T14:50:08.000Z",
+    "devSol": 3.3,
+    "patokanSol": 10.4,
+    "pct": 32,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 95,
+    "tanggal": "2026-09-03T17:20:37.000Z",
+    "devSol": 2.3,
+    "patokanSol": 9.6,
+    "pct": 24,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 99,
+    "tanggal": "2026-09-03T18:10:08.000Z",
+    "devSol": 1.4,
+    "patokanSol": 8.6,
+    "pct": 16,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 101,
+    "tanggal": "2026-09-03T19:01:18.000Z",
+    "devSol": 31.2,
+    "patokanSol": 39.9,
+    "pct": 78,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 119,
+    "tanggal": "2026-09-03T20:40:37.000Z",
+    "devSol": 2.5,
+    "patokanSol": 11.3,
+    "pct": 23,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 120,
+    "tanggal": "2026-09-03T20:50:36.000Z",
+    "devSol": 2.7,
+    "patokanSol": 6.9,
+    "pct": 39,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 142,
+    "tanggal": "2026-09-04T03:20:07.000Z",
+    "devSol": 1.8,
+    "patokanSol": 8.1,
+    "pct": 22,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 146,
+    "tanggal": "2026-09-04T04:50:06.000Z",
+    "devSol": 3,
+    "patokanSol": 11.1,
+    "pct": 27,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 150,
+    "tanggal": "2026-09-04T05:20:06.000Z",
+    "devSol": 1.9,
+    "patokanSol": 10.1,
+    "pct": 19,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 154,
+    "tanggal": "2026-09-04T06:20:36.000Z",
+    "devSol": 1.2,
+    "patokanSol": 7.6,
+    "pct": 16,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 173,
+    "tanggal": "2026-09-04T10:00:10.000Z",
+    "devSol": 2.8,
+    "patokanSol": 8.6,
+    "pct": 33,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 180,
+    "tanggal": "2026-09-04T10:10:07.000Z",
+    "devSol": 2.5,
+    "patokanSol": 16.2,
+    "pct": 15,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 234,
+    "tanggal": "2026-09-04T12:40:06.000Z",
+    "devSol": 2.6,
+    "patokanSol": 8.8,
+    "pct": 30,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 239,
+    "tanggal": "2026-09-04T14:00:09.000Z",
+    "devSol": 1.5,
+    "patokanSol": 26.7,
+    "pct": 6,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 255,
+    "tanggal": "2026-09-04T15:01:30.000Z",
+    "devSol": 14.4,
+    "patokanSol": 9.2,
+    "pct": 156,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 258,
+    "tanggal": "2026-09-04T15:41:44.000Z",
+    "devSol": 2.5,
+    "patokanSol": 4.3,
+    "pct": 58,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 295,
+    "tanggal": "2026-09-04T21:20:06.000Z",
+    "devSol": 1.3,
+    "patokanSol": 8.6,
+    "pct": 16,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 340,
+    "tanggal": "2026-09-05T17:21:12.000Z",
+    "devSol": 9.6,
+    "patokanSol": 5.1,
+    "pct": 190,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 349,
+    "tanggal": "2026-09-05T18:20:39.000Z",
+    "devSol": 9.4,
+    "patokanSol": 12.3,
+    "pct": 76,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 350,
+    "tanggal": "2026-09-05T18:21:32.000Z",
+    "devSol": 9.4,
+    "patokanSol": 12.3,
+    "pct": 76,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 372,
+    "tanggal": "2026-09-05T22:20:59.000Z",
+    "devSol": 2.4,
+    "patokanSol": 5.5,
+    "pct": 44,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 378,
+    "tanggal": "2026-09-06T00:10:30.000Z",
+    "devSol": 8.7,
+    "patokanSol": 7.2,
+    "pct": 121,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 473,
+    "tanggal": "2026-09-06T21:47:41.000Z",
+    "devSol": 6.9,
+    "patokanSol": 10.5,
+    "pct": 66,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 475,
+    "tanggal": "2026-09-06T22:00:52.000Z",
+    "devSol": 7.8,
+    "patokanSol": 13.5,
+    "pct": 58,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 476,
+    "tanggal": "2026-09-06T23:40:23.000Z",
+    "devSol": 4.1,
+    "patokanSol": 7.4,
+    "pct": 55,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 484,
+    "tanggal": "2026-09-07T00:10:09.000Z",
+    "devSol": 1.8,
+    "patokanSol": 12.2,
+    "pct": 15,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 489,
+    "tanggal": "2026-09-07T00:20:08.000Z",
+    "devSol": 3.2,
+    "patokanSol": 18.2,
+    "pct": 18,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 490,
+    "tanggal": "2026-09-07T00:30:45.000Z",
+    "devSol": 2.1,
+    "patokanSol": 4.8,
+    "pct": 44,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 654,
+    "tanggal": "2026-09-07T11:01:34.000Z",
+    "devSol": 4.3,
+    "patokanSol": 5.2,
+    "pct": 83,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 655,
+    "tanggal": "2026-09-07T11:03:14.000Z",
+    "devSol": 4.3,
+    "patokanSol": 5.2,
+    "pct": 83,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 678,
+    "tanggal": "2026-09-07T12:01:33.000Z",
+    "devSol": 12.3,
+    "patokanSol": 13.4,
+    "pct": 91,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 725,
+    "tanggal": "2026-09-07T16:01:14.000Z",
+    "devSol": 5.3,
+    "patokanSol": 6.8,
+    "pct": 77,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 729,
+    "tanggal": "2026-09-07T17:01:28.000Z",
+    "devSol": 16.6,
+    "patokanSol": 19.6,
+    "pct": 85,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 731,
+    "tanggal": "2026-09-07T17:09:52.000Z",
+    "devSol": 16.6,
+    "patokanSol": 19.6,
+    "pct": 85,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 740,
+    "tanggal": "2026-09-07T17:17:47.000Z",
+    "devSol": 16.6,
+    "patokanSol": 19.6,
+    "pct": 85,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 775,
+    "tanggal": "2026-09-07T18:41:08.000Z",
+    "devSol": 12.7,
+    "patokanSol": 9.8,
+    "pct": 129,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 776,
+    "tanggal": "2026-09-07T18:43:39.000Z",
+    "devSol": 12.7,
+    "patokanSol": 9.8,
+    "pct": 129,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 791,
+    "tanggal": "2026-09-07T20:10:07.000Z",
+    "devSol": 3.1,
+    "patokanSol": 14.6,
+    "pct": 21,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 802,
+    "tanggal": "2026-09-07T22:10:45.000Z",
+    "devSol": 11.6,
+    "patokanSol": 10.5,
+    "pct": 110,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 807,
+    "tanggal": "2026-09-07T23:32:13.000Z",
+    "devSol": 6.8,
+    "patokanSol": 6.4,
+    "pct": 107,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 812,
+    "tanggal": "2026-09-08T03:10:58.000Z",
+    "devSol": 11.1,
+    "patokanSol": 7.4,
+    "pct": 150,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 830,
+    "tanggal": "2026-09-08T05:20:36.000Z",
+    "devSol": 5.7,
+    "patokanSol": 4.8,
+    "pct": 118,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 835,
+    "tanggal": "2026-09-08T06:21:26.000Z",
+    "devSol": 7,
+    "patokanSol": 7,
+    "pct": 99,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 892,
+    "tanggal": "2026-09-08T08:30:40.000Z",
+    "devSol": 7.2,
+    "patokanSol": 7.1,
+    "pct": 101,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1061,
+    "tanggal": "2026-09-08T15:11:21.000Z",
+    "devSol": 4,
+    "patokanSol": 6.7,
+    "pct": 60,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 1098,
+    "tanggal": "2026-09-08T19:40:32.000Z",
+    "devSol": 6.1,
+    "patokanSol": 7.6,
+    "pct": 80,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1101,
+    "tanggal": "2026-09-08T19:42:39.000Z",
+    "devSol": 6.1,
+    "patokanSol": 7.6,
+    "pct": 80,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1129,
+    "tanggal": "2026-09-08T20:40:38.000Z",
+    "devSol": 4.8,
+    "patokanSol": 6.6,
+    "pct": 74,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1147,
+    "tanggal": "2026-09-08T22:20:37.000Z",
+    "devSol": 29.3,
+    "patokanSol": 22.3,
+    "pct": 131,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1150,
+    "tanggal": "2026-09-08T22:40:49.000Z",
+    "devSol": 2.6,
+    "patokanSol": 5.1,
+    "pct": 51,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 1153,
+    "tanggal": "2026-09-08T23:01:50.000Z",
+    "devSol": 2.3,
+    "patokanSol": 4,
+    "pct": 58,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 1156,
+    "tanggal": "2026-09-08T23:41:16.000Z",
+    "devSol": 8.7,
+    "patokanSol": 8,
+    "pct": 109,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1162,
+    "tanggal": "2026-09-09T05:51:48.000Z",
+    "devSol": 6.6,
+    "patokanSol": 5.7,
+    "pct": 115,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1285,
+    "tanggal": "2026-09-09T14:03:18.000Z",
+    "devSol": 3.1,
+    "patokanSol": 7.2,
+    "pct": 43,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 1288,
+    "tanggal": "2026-09-09T14:10:48.000Z",
+    "devSol": 7.6,
+    "patokanSol": 7.6,
+    "pct": 101,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1305,
+    "tanggal": "2026-09-09T17:01:54.000Z",
+    "devSol": 8.4,
+    "patokanSol": 4.5,
+    "pct": 187,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1330,
+    "tanggal": "2026-09-09T19:01:00.000Z",
+    "devSol": 12.2,
+    "patokanSol": 9,
+    "pct": 136,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1335,
+    "tanggal": "2026-09-09T19:20:11.000Z",
+    "devSol": 1.9,
+    "patokanSol": 6.5,
+    "pct": 29,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 1338,
+    "tanggal": "2026-09-09T21:10:43.000Z",
+    "devSol": 29.6,
+    "patokanSol": 36.4,
+    "pct": 81,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1341,
+    "tanggal": "2026-09-09T22:21:05.000Z",
+    "devSol": 4.1,
+    "patokanSol": 9.1,
+    "pct": 45,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 1344,
+    "tanggal": "2026-09-09T22:50:52.000Z",
+    "devSol": 2.8,
+    "patokanSol": 6.5,
+    "pct": 42,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 1347,
+    "tanggal": "2026-09-10T02:10:36.000Z",
+    "devSol": 15.8,
+    "patokanSol": 13.8,
+    "pct": 114,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1361,
+    "tanggal": "2026-09-10T07:11:06.000Z",
+    "devSol": 10.2,
+    "patokanSol": 9.5,
+    "pct": 107,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1362,
+    "tanggal": "2026-09-10T09:01:00.000Z",
+    "devSol": 8.4,
+    "patokanSol": 5.5,
+    "pct": 154,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1453,
+    "tanggal": "2026-09-10T17:30:53.000Z",
+    "devSol": 3.3,
+    "patokanSol": 4.4,
+    "pct": 74,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1459,
+    "tanggal": "2026-09-10T22:50:31.000Z",
+    "devSol": 7.7,
+    "patokanSol": 5.3,
+    "pct": 146,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1461,
+    "tanggal": "2026-09-10T23:01:13.000Z",
+    "devSol": 12,
+    "patokanSol": 26.7,
+    "pct": 45,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 1465,
+    "tanggal": "2026-09-11T00:11:22.000Z",
+    "devSol": 6.7,
+    "patokanSol": 7.8,
+    "pct": 86,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1471,
+    "tanggal": "2026-09-11T03:50:09.000Z",
+    "devSol": 0.4,
+    "patokanSol": 28.1,
+    "pct": 1,
+    "status": "FAIL"
+   },
+   {
+    "msg_id": 1472,
+    "tanggal": "2026-09-11T06:00:41.000Z",
+    "devSol": 8.7,
+    "patokanSol": 11,
+    "pct": 79,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1596,
+    "tanggal": "2026-09-12T01:30:27.000Z",
+    "devSol": 8.9,
+    "patokanSol": 4.8,
+    "pct": 184,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1697,
+    "tanggal": "2026-09-12T18:40:29.000Z",
+    "devSol": 28.4,
+    "patokanSol": 12.1,
+    "pct": 234,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1702,
+    "tanggal": "2026-09-12T23:40:26.000Z",
+    "devSol": 2.7,
+    "patokanSol": 6,
+    "pct": 45,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 1706,
+    "tanggal": "2026-09-13T00:20:57.000Z",
+    "devSol": 3.7,
+    "patokanSol": 8.8,
+    "pct": 42,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 1740,
+    "tanggal": "2026-09-13T05:10:27.000Z",
+    "devSol": 23.1,
+    "patokanSol": 42.6,
+    "pct": 54,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 1836,
+    "tanggal": "2026-09-13T14:36:04.000Z",
+    "devSol": 20.9,
+    "patokanSol": 33.3,
+    "pct": 63,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 1869,
+    "tanggal": "2026-09-13T16:20:46.000Z",
+    "devSol": 31.2,
+    "patokanSol": 23.2,
+    "pct": 134,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1884,
+    "tanggal": "2026-09-13T22:20:36.000Z",
+    "devSol": 11,
+    "patokanSol": 11.7,
+    "pct": 95,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 1967,
+    "tanggal": "2026-09-14T20:10:23.000Z",
+    "devSol": 3.1,
+    "patokanSol": 6.3,
+    "pct": 49,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 1992,
+    "tanggal": "2026-09-14T23:50:21.000Z",
+    "devSol": 5.8,
+    "patokanSol": 14.6,
+    "pct": 40,
+    "status": "WARN"
+   },
+   {
+    "msg_id": 2211,
+    "tanggal": "2026-09-15T20:20:50.000Z",
+    "devSol": 24.4,
+    "patokanSol": 16.8,
+    "pct": 145,
+    "status": "PASS"
+   },
+   {
+    "msg_id": 2229,
+    "tanggal": "2026-09-15T21:20:25.000Z",
+    "devSol": 45.5,
+    "patokanSol": 20.1,
+    "pct": 227,
+    "status": "PASS"
+   }
+  ]
+ }
+}

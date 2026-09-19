@@ -63,8 +63,9 @@ console.log("\n1. Aturan masuk topik ALPHA (murni)");
 console.log("\n2. pipa_alpha + antre corong + kartu (DB in-memory)");
 const db = dbBaru();
 const terkirim: Array<{ topik: TopikPipa; ca: string }> = [];
+const teksTerkirim: string[] = [];
 const kartuUji = (d: Database.Database, topik: TopikPipa, chain: string, ca: string, teks: string, now: number, o = {}): boolean =>
-  kirimKartuPipa(d, topik, chain, ca, teks, now, { ...o, kirim: (t) => { terkirim.push({ topik: t as TopikPipa, ca }); } });
+  kirimKartuPipa(d, topik, chain, ca, teks, now, { ...o, kirim: (t) => { terkirim.push({ topik: t as TopikPipa, ca }); teksTerkirim.push(teks); } });
 {
   const ia = db.prepare("INSERT INTO kol_alert (pada, handle, arah, symbol, chain, ca, size_usd) VALUES (?, ?, 'beli', ?, 'solana', ?, ?)");
   const it = db.prepare("INSERT INTO dex_trending (ts, chain, ca, sumber) VALUES (?, 'solana', ?, 'uji')");
@@ -117,7 +118,7 @@ const gerbang = (vonis: HasilGerbang["vonis"]): HasilGerbang => ({ vonis, baris:
   harap(vonisT1({ ...kosong, gerbang: gerbang("LOLOS"), scam: "didebu" }).vonis === "TOLAK", "T1: scam transfer-in mengalahkan gerbang LOLOS");
   harap(vonisT1({ ...kosong, gerbang: gerbang("LOLOS"), distribusi: { hasil: "TIDAK_TAHU", alasan: "-" } }).vonis === "LOLOS", "T1: distribusi TIDAK_TAHU tidak menolak & tidak meloloskan sendiri");
   harap(statusSesudah("T0", "UNKNOWN") === "UNKNOWN" && statusSesudah("T1", "UNKNOWN") === "UNKNOWN", "T0/T1 UNKNOWN → berhenti (status UNKNOWN), tidak maju");
-  harap(statusSesudah("T0", "LOLOS") === "T1_ANTRE" && statusSesudah("T3", "UNKNOWN") === "TANPA_RENCANA" && statusSesudah("T3", "LOLOS") === "SIAP", "perpindahan tahap sesuai");
+  harap(statusSesudah("T0", "LOLOS") === "T1_ANTRE" && statusSesudah("T3", "UNKNOWN") === "TANPA_RENCANA" && statusSesudah("T3", "LOLOS") === "PLAN" && statusSesudah("T3", "LOLOS", true) === "T4_ANTRE", "perpindahan tahap sesuai: T3 LOLOS = PLAN (bukan SIAP); T4 terpasang → T4_ANTRE");
 }
 
 // ═══════════════════════════ 4. Corong + klaim atomik ═══════════════════════════
@@ -140,9 +141,9 @@ console.log("\n4. Corong T0→T3 dengan alat tiruan + klaim atomik");
     kartu: kartuUji,
   };
   const id2 = (db.prepare("SELECT id FROM pipa_token WHERE ca = ?").get(CA2) as { id: number }).id;
-  harap(klaim(db, id2, "T0_ANTRE", "T0_JALAN", KINI), "klaim pertama menang");
+  harap(klaim(db, id2, "T0_ANTRE", "T0_JALAN", KINI) !== null, "klaim pertama menang (mengembalikan klaim_id)");
   harap(!klaim(db, id2, "T0_ANTRE", "T0_JALAN", KINI), "klaim kedua atas baris yang sama KALAH (tidak ada proses ganda)");
-  db.prepare("UPDATE pipa_token SET status = 'T0_ANTRE', klaim_pada = NULL WHERE id = ?").run(id2);
+  db.prepare("UPDATE pipa_token SET status = 'T0_ANTRE', klaim_pada = NULL, klaim_id = NULL WHERE id = ?").run(id2);
 
   // dua tick SERENTAK atas antrean yang sama: tiap token hanya boleh diproses sekali
   const [a1, a2] = await Promise.all([corongTick(KINI + 1000, undefined, db, alat), corongTick(KINI + 1000, undefined, db, alat)]);
@@ -151,15 +152,18 @@ console.log("\n4. Corong T0→T3 dengan alat tiruan + klaim atomik");
   harap(s3.status === "UNKNOWN" && s3.vonis_t0 === "UNKNOWN" && s3.tahap_berhenti === "T0", "token UNKNOWN di T0 BERHENTI (status UNKNOWN @T0)");
   for (let i = 0; i < 4; i++) await corongTick(KINI + 2000 + i, undefined, db, alat);
   const s2 = db.prepare("SELECT status, vonis_t0, vonis_t1, vonis_t2, vonis_t3, jalur FROM pipa_token WHERE ca = ?").get(CA2) as Record<string, string>;
-  harap(s2.status === "SIAP" && s2.vonis_t0 === "LOLOS" && s2.vonis_t1 === "LOLOS" && s2.vonis_t3 === "LOLOS", `token lolos sampai SIAP (${JSON.stringify(s2)})`);
+  harap(s2.status === "PLAN" && s2.vonis_t0 === "LOLOS" && s2.vonis_t1 === "LOLOS" && s2.vonis_t3 === "LOLOS", `token lolos sampai PLAN — BUKAN 'SIAP' (${JSON.stringify(s2)})`);
   harap(s2.jalur === "STRUKTUR", "jalur terisi STRUKTUR untuk umur 10 jam (field saja di fase ini)");
   const s3b = db.prepare("SELECT status FROM pipa_token WHERE ca = ?").get(CA3) as { status: string };
   harap(s3b.status === "UNKNOWN", "sesudah banyak tick, token UNKNOWN tetap TIDAK pernah maju");
   const nNilai = (db.prepare("SELECT COUNT(*) n FROM pipa_nilai WHERE pipa_token_id = ?").get(id2) as { n: number }).n;
   harap(nNilai === 5, `pipa_nilai: ALPHA+T0+T1+T2+T3 = 5 baris (${nNilai})`);
   const t2 = db.prepare("SELECT vonis, nilai_json FROM pipa_nilai WHERE pipa_token_id = ? AND tahap = 'T2'").get(id2) as { vonis: string; nilai_json: string };
-  harap(t2.vonis === "LOLOS" && (JSON.parse(t2.nilai_json) as { nAlert24j: number }).nAlert24j === 1, "T2 mencatat jumlah alert 24 j mentah");
-  harap(terkirim.some((t) => t.topik === "siapEntry" && t.ca === CA2) && terkirim.some((t) => t.topik === "forensik") && terkirim.some((t) => t.topik === "cekStandar" && t.ca === CA3), "kartu CEK STANDAR / FORENSIK / SIAP ENTRY terkirim ke topiknya");
+  const n2 = JSON.parse(t2.nilai_json) as { nAlert24j: number; kelas: string; perhatian: { nAlert24j: number }; tesis: unknown };
+  harap(t2.vonis === "UNKNOWN" && n2.kelas === "PERHATIAN_SAJA" && n2.perhatian.nAlert24j === 1 && n2.tesis === null, "T2: 1 alert = PERHATIAN PASAR saja → UNKNOWN (bukan bukti narasi), tetap maju");
+  harap(terkirim.some((t) => t.topik === "siapEntry" && t.ca === CA2) && terkirim.some((t) => t.topik === "forensik") && terkirim.some((t) => t.topik === "cekStandar" && t.ca === CA3), "kartu CEK STANDAR / FORENSIK / PLAN terkirim ke topiknya");
+  harap(teksTerkirim.some((t) => /PLAN — BELUM DIEVALUASI RUNNER DETECTION/.test(t) && /Terpenuhi: STRUKTUR SAJA/.test(t) && /BUKAN READY ENTRY/.test(t)), "kartu T3 berjudul PLAN — BELUM DIEVALUASI RUNNER DETECTION + menyebut yang terpenuhi");
+  harap(!teksTerkirim.some((t) => /SIAP ENTRY/.test(t)), "tidak ada kartu berjudul SIAP ENTRY");
   harap(/masuk corong 2/.test(teksPipa(db, KINI + 5000)) && /T0: ✅ 1 · ❌ 0 · ❔ 1/.test(teksPipa(db, KINI + 5000)), "/pipa meringkas corong hari ini");
   harap(/T3/.test(teksPipaCa(CA2, db)) && /Alpha: 2 sumber/.test(teksPipaCa(CA2, db)), "/pipa <CA> menampilkan jejak tahap");
 }
@@ -170,7 +174,10 @@ console.log("\n5. Kuota ≤ 6/jam per topik & dedup 6 jam per token");
   const d = dbBaru();
   let n = 0;
   const k = (topik: TopikPipa, ca: string, now: number): boolean => kirimKartuPipa(d, topik, "solana", ca, "x", now, { kirim: () => { n++; } });
-  harap(k("alpha", "TokenA", KINI) && !k("alpha", "TokenA", KINI + JAM) && !k("alpha", "tokena", KINI + 5 * JAM), "token sama di topik sama dalam 6 jam → hanya 1 kartu (beda huruf pun sama)");
+  harap(k("alpha", "TokenA", KINI) && !k("alpha", "TokenA", KINI + JAM), "token sama di topik sama dalam 6 jam → hanya 1 kartu");
+  harap(k("alpha", "tokena", KINI + 2 * JAM), "Solana peka huruf: 'tokena' ≠ 'TokenA' → token LAIN, berkartu sendiri");
+  const kE = (ca: string, now: number): boolean => kirimKartuPipa(d, "alpha", "bsc", ca, "x", now, { kirim: () => { n++; } });
+  harap(kE("0xAbCdEf0000000000000000000000000000000001", KINI) && !kE("0xabcdef0000000000000000000000000000000001", KINI + JAM), "EVM tidak peka huruf: variasi case = token SAMA → dedup");
   harap(k("forensik", "TokenA", KINI), "topik lain tidak terkena dedup itu");
   harap(k("alpha", "TokenA", KINI + 6.1 * JAM), "sesudah 6 jam boleh lagi");
   const maks = getConfig().pipa.maksKartuPerJam;
@@ -220,7 +227,7 @@ console.log("\n7. /entry & /keluar menulis ledger keputusan_manual");
   const k = db.prepare("SELECT chain, ca, masuk_harga, masuk_harga_status, ukuran_usd, ukuran_status, proses, sumber_sinyal, keluar_pada FROM keputusan_manual WHERE id = ?").get(e.keputusanId) as Record<string, unknown>;
   harap(k.chain === "solana" && k.ca === CA2 && k.masuk_harga === 0.0012 && k.masuk_harga_status === "dilaporkan" && k.proses === "manual", "ledger: chain dari jejak pipa, harga dilaporkan");
   harap(k.ukuran_usd === null && k.ukuran_status === "UNKNOWN", "ukuran TIDAK dikarang (NULL + UNKNOWN)");
-  harap(/pipa \(SIAP/.test(String(k.sumber_sinyal)), "sumber sinyal menyebut jejak pipa");
+  harap(/pipa \(PLAN/.test(String(k.sumber_sinyal)), "sumber sinyal menyebut jejak pipa (status PLAN)");
   const pt = db.prepare("SELECT jalur, status, keputusan_manual_id FROM pipa_token WHERE id = ?").get(e.pipaTokenId) as Record<string, unknown>;
   harap(pt.jalur === "MANUAL" && pt.status === "MANUAL_MASUK" && pt.keputusan_manual_id === e.keputusanId, "baris pipa_token jalur MANUAL");
   harap(terkirim.slice(sebelum).some((t) => t.topik === "pascaEntry"), "kartu konfirmasi ke topik pascaEntry");

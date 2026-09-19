@@ -18,6 +18,7 @@
 //   RPC Solana getMultipleAccounts: program pemilik akun top holder (escrow/vesting dikenal).
 //   RPC getSignaturesForAddress: CADANGAN umur wallet bila GMGN tak memberi native_transfer.
 import type Database from "better-sqlite3";
+import { kunciCa } from "./identitas.js";
 import { getConfig } from "../config.js";
 
 export const VERSI_DEEP = "PIPA-DEEP-1";
@@ -76,7 +77,7 @@ export interface MasukanDeep {
 
 export interface KomponenDeep { kunci: string; nama: string; nilai: number | null; ambang: string; vonis: VonisDeep; bukti: string; mentah: Record<string, unknown> }
 export interface HasilDeep {
-  versi: string; komponen: KomponenDeep[]; skorInsider: number; rincianSkor: string[]; rekomendasi: Rekomendasi; alasanRekomendasi: string;
+  versi: string; komponen: KomponenDeep[]; risikoInsider: number; rincianSkor: string[]; rekomendasi: Rekomendasi; alasanRekomendasi: string;
   cakupanPct: number; dalamSemesta: boolean; label: string; mcUsd: number | null; nGagal: number; nWarn: number;
 }
 
@@ -98,7 +99,11 @@ const terbanyak = (arr: string[]): { kunci: string; n: number } | null => {
 /**
  * MURNI. Sembilan komponen → skor insider 0–100 + rekomendasi.
  *
- * RUMUS SKOR INSIDER (tinggi = buruk; semangat MEMEBADI: transfer-in & hidden supply bobot terbesar; komponen null = 0 poin,
+ * NAMA & ARAH: `risikoInsider` 0–100, TINGGI = BURUK. Sengaja BUKAN "skor insider": sumber (msg 575) memakai skor dengan
+ * arah sebaliknya (≥ 50 = BUY_NOW) sekaligus label "INSIDER 65/100" (tinggi = insider) — dua skor berlawanan arah di
+ * bawah nama mirip. Angka kita TIDAK BOLEH dibandingkan dengan ambang "≥ 50" milik sumber (manifestAmbang.ts).
+ * Kolom DB `pipa_deep.skor_insider` tetap (nama lama) dan berisi nilai `risikoInsider` ini.
+ * RUMUS RISIKO INSIDER (tinggi = buruk; semangat MEMEBADI: transfer-in & hidden supply bobot terbesar; komponen null = 0 poin,
  * tetapi cakupan dilaporkan terpisah):
  *   transfer-in top-15: ≥ 10 → +30 · 7–9 → +15
  *   satu sumber transfer berulang (≥ 2 holder): ≥ 15 % supply → +20 · 5–15 % → +10
@@ -249,16 +254,16 @@ export function nilaiDeep(m: MasukanDeep): HasilDeep {
   if (!dalam) { rekomendasi = "MONITOR"; alasan = m.mcUsd === null ? "MC tidak terukur — nilai mentah saja" : "MC > $500k: di luar semesta kalibrasi MEMEBADI — nilai mentah saja"; }
   else if (nDev !== null && nDev >= A.devPabrik) { rekomendasi = "AVOID"; alasan = `dev pabrik token (${nDev} token)`; }
   else if (gagal.length) { rekomendasi = "AVOID"; alasan = `komponen GAGAL: ${gagal.map((k) => k.nama).join(", ")}`; }
-  else if (skor >= 70) { rekomendasi = "AVOID"; alasan = `skor insider ${skor}/100`; }
+  else if (skor >= 70) { rekomendasi = "AVOID"; alasan = `risiko insider ${skor}/100 (tinggi = buruk)`; }
   else if (nEscrow > 0) { rekomendasi = "WAIT_UNLOCK"; alasan = `escrow/vesting di top holder${escrowPra ? " (diisi sebelum pool dibuka)" : ""} — jadwal unlock tidak terukur`; }
   else if (sumberPct !== null && sumberPct >= A.sumberBerulangPctSupply) { rekomendasi = "WAIT_BUNDLE_REDUCE"; alasan = `transfer-in ${f1(sumberPct)} % supply dari satu sumber berulang`; }
   else if (m.liqUsd !== null && m.liqUsd < A.likuiditasSoftUsd) { rekomendasi = "WAIT_LIQUIDITY"; alasan = `likuiditas $${Math.round(m.liqUsd).toLocaleString("en-US")} < soft $20k`; }
   else if (cakupanPct < 50) { rekomendasi = "MONITOR"; alasan = `cakupan ${cakupanPct} % — terlalu banyak komponen tak terukur`; }
-  else if (skor >= 30 || (nTransferIn !== null && nTransferIn >= A.transferInBendera)) { rekomendasi = "MONITOR"; alasan = `potensi klaster insider (skor ${skor}/100)`; }
-  else { rekomendasi = "BUY_NOW"; alasan = `struktur bersih (skor insider ${skor}/100), tanpa hidden supply`; }
+  else if (skor >= 30 || (nTransferIn !== null && nTransferIn >= A.transferInBendera)) { rekomendasi = "MONITOR"; alasan = `potensi klaster insider (risiko ${skor}/100) — BENDERA, bukan otomatis AVOID (msg 575: insider vs structured winner)`; }
+  else { rekomendasi = "BUY_NOW"; alasan = `struktur bersih (risiko insider ${skor}/100, tinggi = buruk), tanpa hidden supply`; }
 
   return {
-    versi: VERSI_DEEP, komponen, skorInsider: skor, rincianSkor: rincian, rekomendasi, alasanRekomendasi: alasan, cakupanPct, dalamSemesta: dalam,
+    versi: VERSI_DEEP, komponen, risikoInsider: skor, rincianSkor: rincian, rekomendasi, alasanRekomendasi: alasan, cakupanPct, dalamSemesta: dalam,
     label: dalam ? "ambang MEMEBADI (≤ $500k)" : "nilai mentah (> $500k)", mcUsd: m.mcUsd, nGagal: gagal.length, nWarn: warn.length,
   };
 }
@@ -271,7 +276,7 @@ export function putusanDeepT1(h: HasilDeep | null, sebabKosong = "tidak dijalank
   if (h.rekomendasi === "AVOID") return { tolak: `deep AVOID — ${h.alasanRekomendasi}`, tanda: "deep: ❌ AVOID" };
   if (h.cakupanPct < 50) return { tolak: null, tanda: `deep: ❔ cakupan ${h.cakupanPct} %` };
   if (!h.dalamSemesta) return { tolak: null, tanda: `deep: ❔ ${h.label}` };
-  return { tolak: null, tanda: `deep: ${h.nWarn ? "⚠️" : "✅"} ${h.rekomendasi} · insider ${h.skorInsider}/100 · cakupan ${h.cakupanPct} %` };
+  return { tolak: null, tanda: `deep: ${h.nWarn ? "⚠️" : "✅"} ${h.rekomendasi} · risiko insider ${h.risikoInsider}/100 (tinggi = buruk) · cakupan ${h.cakupanPct} %` };
 }
 
 const IKON_DEEP: Record<VonisDeep, string> = { LOLOS: "✅", WARN: "⚠️", GAGAL: "❌", UNKNOWN: "❔" };
@@ -281,7 +286,7 @@ export function barisKartuDeep(h: HasilDeep): string[] {
   return [
     `🔬 DEEP ANALYSIS — ${h.label} · cakupan ${h.cakupanPct} %`,
     ...h.komponen.map((k) => `${IKON_DEEP[k.vonis]} ${k.nama}: ${k.bukti}`),
-    `Skor insider ${h.skorInsider}/100${h.rincianSkor.length ? ` (${h.rincianSkor.join(", ")})` : ""}`,
+    `Risiko insider ${h.risikoInsider}/100 — TINGGI = BURUK (arah terbalik dari skor sumber msg 575)${h.rincianSkor.length ? ` (${h.rincianSkor.join(", ")})` : ""}`,
     `📋 ${h.rekomendasi} — ${h.alasanRekomendasi}`,
   ];
 }
@@ -429,10 +434,14 @@ export async function deepUntukToken(db: Database.Database, chain: string, ca: s
   const kosong = (sebab: string): DeepTercatat => ({ hasil: null, dariCache: false, sebabKosong: sebab, nPanggilan: 0, durasiMs: 0, catatan: [] });
   if (!c.aktif) return kosong("nonaktif (pipa.deep.aktif)");
   if (chain !== "solana") return kosong("hanya Solana");
-  const kunci = ca.toLowerCase();
+  const kunci = kunciCa(chain, ca);   // Solana: ejaan asli (peka huruf)
   const lama = aman(() => db.prepare("SELECT hasil_json, n_panggilan, durasi_ms FROM pipa_deep WHERE chain = ? AND ca_kunci = ? AND pada >= ? ORDER BY pada DESC LIMIT 1").get(chain, kunci, now - c.cacheMenit * 60_000) as
     { hasil_json: string; n_panggilan: number; durasi_ms: number } | undefined, undefined);
-  if (lama) { const h = aman(() => JSON.parse(lama.hasil_json) as HasilDeep, null); if (h) return { hasil: h, dariCache: true, sebabKosong: null, nPanggilan: 0, durasiMs: 0, catatan: ["dari cache"] }; }
+  if (lama) {
+    const h = aman(() => JSON.parse(lama.hasil_json) as HasilDeep & { skorInsiderLama?: number }, null);
+    if (h && h.risikoInsider === undefined) h.risikoInsider = Number((h as unknown as Record<string, unknown>)["skor" + "Insider"] ?? 0);   // cache tulisan versi lama
+    if (h) return { hasil: h, dariCache: true, sebabKosong: null, nPanggilan: 0, durasiMs: 0, catatan: ["dari cache"] };
+  }
   const sejam = aman(() => (db.prepare("SELECT COUNT(*) n FROM pipa_deep WHERE pada >= ?").get(now - 3600e3) as { n: number }).n, 0);
   if (sejam >= c.maksTokenPerJam) return kosong(`kuota ${c.maksTokenPerJam} token/jam habis`);
   if (signal?.aborted) return kosong("dibatalkan");
@@ -443,6 +452,6 @@ export async function deepUntukToken(db: Database.Database, chain: string, ca: s
   const ringkas = { ...k.masukan, holders: k.masukan.holders?.filter((h) => !h.pool).slice(0, AMBANG_DEEP.freshSampel) ?? null };
   aman(() => db.prepare(
     "INSERT INTO pipa_deep (chain, ca, ca_kunci, pada, mc_usd, skor_insider, rekomendasi, cakupan_pct, n_gagal, n_panggilan, durasi_ms, hasil_json, masukan_json, catatan_json, versi_aturan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-  ).run(chain, ca, kunci, now, hasil.mcUsd, hasil.skorInsider, hasil.rekomendasi, hasil.cakupanPct, hasil.nGagal, k.nPanggilan, k.durasiMs, JSON.stringify(hasil), JSON.stringify(ringkas), JSON.stringify(k.catatan), VERSI_DEEP), null);
+  ).run(chain, ca, kunci, now, hasil.mcUsd, hasil.risikoInsider, hasil.rekomendasi, hasil.cakupanPct, hasil.nGagal, k.nPanggilan, k.durasiMs, JSON.stringify(hasil), JSON.stringify(ringkas), JSON.stringify(k.catatan), VERSI_DEEP), null);
   return { hasil, dariCache: false, sebabKosong: null, nPanggilan: k.nPanggilan, durasiMs: k.durasiMs, catatan: k.catatan };
 }

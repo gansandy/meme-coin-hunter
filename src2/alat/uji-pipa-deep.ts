@@ -80,11 +80,11 @@ console.log("\n1. Komponen di ambang & tepi (murni)");
   const ti = (n: number) => nilaiDeep(dasar(dua0((i) => (i < n ? { transferIn: true, buyTx: 0, sumberTransfer: `S${i}` } : {}))));
   harap(k(ti(9), "transferIn").nilai === 9 && k(ti(9), "transferIn").vonis === "LOLOS", "transfer-in 9/15 → LOLOS");
   harap(k(ti(10), "transferIn").nilai === 10 && k(ti(10), "transferIn").vonis === "WARN" && /hidden supply/.test(k(ti(10), "transferIn").bukti), "transfer-in 10/15 → bendera insider/hidden supply");
-  harap(ti(10).skorInsider === 30 && ti(9).skorInsider === 15 && ti(6).skorInsider === 0, "skor: transfer-in ≥ 10 = +30, 7–9 = +15, < 7 = 0");
+  harap(ti(10).risikoInsider === 30 && ti(9).risikoInsider === 15 && ti(6).risikoInsider === 0, "skor: transfer-in ≥ 10 = +30, 7–9 = +15, < 7 = 0");
   harap(ti(10).rekomendasi === "MONITOR", "bendera transfer-in tanpa sumber berulang → MONITOR");
   const wb = (pct: number) => nilaiDeep(dasar(dua0((i) => (i < 3 ? { transferIn: true, buyTx: 0, sumberTransfer: "SATU", pctSupply: pct } : {}))));
-  harap(wb(5).rekomendasi === "WAIT_BUNDLE_REDUCE" && k(wb(5), "transferIn").vonis === "WARN" && wb(5).skorInsider === 20, "sumber berulang 15,0 % supply → WAIT_BUNDLE_REDUCE (+20)");
-  harap(wb(4.9).rekomendasi === "BUY_NOW" && wb(4.9).skorInsider === 10, "sumber berulang 14,7 % supply → tidak WAIT_BUNDLE_REDUCE (+10)");
+  harap(wb(5).rekomendasi === "WAIT_BUNDLE_REDUCE" && k(wb(5), "transferIn").vonis === "WARN" && wb(5).risikoInsider === 20, "sumber berulang 15,0 % supply → WAIT_BUNDLE_REDUCE (+20)");
+  harap(wb(4.9).rekomendasi === "BUY_NOW" && wb(4.9).risikoInsider === 10, "sumber berulang 14,7 % supply → tidak WAIT_BUNDLE_REDUCE (+10)");
 
   // dev 99 vs 100
   const d = (n: number | null) => nilaiDeep(dasar(dua0(), { dev: { ...devBersih, nTokenDibuat: n } }));
@@ -114,13 +114,13 @@ console.log("\n2. MC > $500k, data hilang, skor & enum rekomendasi");
   harap(putusanDeepT1(null, "kuota 6 token/jam habis").tanda === "deep: ❔ kuota 6 token/jam habis" && putusanDeepT1(null).tolak === null, "deep tidak dijalankan → tanda ❔ + sebab, tidak menolak");
 
   const bersih = nilaiDeep(dasar(dua0()));
-  harap(bersih.rekomendasi === "BUY_NOW" && bersih.skorInsider === 0 && bersih.cakupanPct === 100 && bersih.nGagal === 0, "struktur bersih → BUY_NOW, skor 0, cakupan 100 %");
+  harap(bersih.rekomendasi === "BUY_NOW" && bersih.risikoInsider === 0 && bersih.cakupanPct === 100 && bersih.nGagal === 0, "struktur bersih → BUY_NOW, skor 0, cakupan 100 %");
   harap(nilaiDeep(dasar(dua0(), { liqUsd: 19_999 })).rekomendasi === "WAIT_LIQUIDITY" && nilaiDeep(dasar(dua0(), { liqUsd: 20_000 })).rekomendasi === "BUY_NOW", "likuiditas $19.999 → WAIT_LIQUIDITY; $20.000 → BUY_NOW (soft $20k, BUKAN $2M)");
   harap(nilaiDeep(dasar(dua0(), { liqUsd: 1_500_000 })).rekomendasi === "BUY_NOW", "likuiditas $1,5M tidak kena WAIT_LIQUIDITY (ambang $2M mereka tidak dipakai)");
   const gagalFee = nilaiDeep(dasar(dua0(), { feeDevSol: 1 }));
   harap(gagalFee.rekomendasi === "AVOID" && /fee dev/.test(putusanDeepT1(gagalFee).tolak ?? ""), "satu komponen GAGAL (fee 11 %) → AVOID + T1 TOLAK");
   const maks = nilaiDeep(dasar(dua0((i) => (i < 12 ? { transferIn: true, buyTx: 0, sumberTransfer: "SATU", pctSupply: 3, lahirDetik: TOKEN_LAHIR + JAM, funder: "B", programPemilik: i === 0 ? "strmRqUCoQUgGUan5YhzUZa6KqdzwX5L6FpUxfmKg5m" : "11111111111111111111111111111111", transferInDetik: TOKEN_LAHIR + 60 } : {})), { dev: { ...devBersih, nTokenDibuat: 400, lahirDetik: TOKEN_LAHIR - JAM } }));
-  harap(maks.skorInsider === 100 && maks.rekomendasi === "AVOID", `skor dipotong ke 100 (${maks.skorInsider}; ${maks.rincianSkor.join(", ")})`);
+  harap(maks.risikoInsider === 100 && maks.rekomendasi === "AVOID", `skor dipotong ke 100 (${maks.risikoInsider}; ${maks.rincianSkor.join(", ")})`);
   const enumSah = new Set(["BUY_NOW", "WAIT_UNLOCK", "WAIT_BUNDLE_REDUCE", "WAIT_LIQUIDITY", "MONITOR", "AVOID"]);
   harap([bersih, maks, kosong, luar, gagalFee].every((r) => enumSah.has(r.rekomendasi)), "rekomendasi selalu salah satu dari 6 enum MEMEBADI");
 }
@@ -145,17 +145,17 @@ console.log("\n3. Tiruan kasus nyata (pesan bot 341 PVP, 1618 PAD, 3248 Moth/LCA
   const pad = nilaiDeep(dasar(dua0((i) => (i === 2 ? { pctSupply: 2.44, transferIn: true, buyTx: 0, sumberTransfer: "HPjJ1AwVbvGy", transferInDetik: lahirPad + 360, programPemilik: "strmRqUCoQUgGUan5YhzUZa6KqdzwX5L6FpUxfmKg5m" } : {})),
     { tokenLahirDetik: lahirPad, poolBukaDetik: lahirPad + 360 + 264, dev: { alamat: "HPjJ1AwVbvGy", lahirDetik: lahirPad - 22.8 * JAM, funder: "FX", nPenerimaFunder: 2, nTokenDibuat: 1 } }));
   harap(k(pad, "escrow").nilai === 1 && k(pad, "escrow").vonis === "WARN" && k(pad, "escrow").mentah.praOpen === true && /Streamflow/.test(k(pad, "escrow").bukti) && /SEBELUM pool dibuka/.test(k(pad, "escrow").bukti), "PAD: escrow Streamflow pra-open → bendera");
-  harap(pad.rekomendasi === "WAIT_UNLOCK" && pad.skorInsider === 30, `PAD → WAIT_UNLOCK, skor 15 escrow + 10 pra-open + 5 dev muda = ${pad.skorInsider}`);
+  harap(pad.rekomendasi === "WAIT_UNLOCK" && pad.risikoInsider === 30, `PAD → WAIT_UNLOCK, skor 15 escrow + 10 pra-open + 5 dev muda = ${pad.risikoInsider}`);
   harap(k(nilaiDeep(dasar(dua0(), { escrowTerukur: false })), "escrow").nilai === null, "escrow tak terukur (RPC gagal) → null, bukan 0");
 
   // Moth (msg 3248): dev 10.304 token → SPAM_FACTORY/AVOID walau struktur bersih; LCAT: 51 token, liq $14k → WAIT_LIQUIDITY
   const moth = nilaiDeep(dasar(dua0(), { mcUsd: 54_300, liqUsd: 20_600, dev: { alamat: "FFdB", lahirDetik: NOW - 142 * HARI, funder: "X", nPenerimaFunder: 2, nTokenDibuat: 10_304 } }));
-  harap(moth.rekomendasi === "AVOID" && k(moth, "dev").vonis === "GAGAL" && /SPAM_FACTORY/.test(k(moth, "dev").bukti) && moth.skorInsider === 5 && !!putusanDeepT1(moth).tolak, "Moth: dev 10.304 token → AVOID (skor insider tetap 5 — struktur bersih)");
+  harap(moth.rekomendasi === "AVOID" && k(moth, "dev").vonis === "GAGAL" && /SPAM_FACTORY/.test(k(moth, "dev").bukti) && moth.risikoInsider === 5 && !!putusanDeepT1(moth).tolak, "Moth: dev 10.304 token → AVOID (skor insider tetap 5 — struktur bersih)");
   const lcat = nilaiDeep(dasar(dua0(), { mcUsd: 32_100, liqUsd: 14_000, dev: { alamat: "L", lahirDetik: NOW - 113 * HARI, funder: "Y", nPenerimaFunder: 3, nTokenDibuat: 51 } }));
   harap(lcat.rekomendasi === "WAIT_LIQUIDITY" && k(lcat, "dev").vonis === "WARN" && k(lcat, "dev").nilai === 51, "LCAT: 51 token (WARN, mentah dicatat), liq $14k → WAIT_LIQUIDITY");
 
   const kartu = barisKartuDeep(pad);
-  harap(kartu.length === 12 && /ambang MEMEBADI \(≤ \$500k\)/.test(kartu[0]!) && /Skor insider 30\/100/.test(kartu[10]!) && /WAIT_UNLOCK/.test(kartu[11]!), "kartu: judul berlabel ambang + 9 baris komponen + skor + rekomendasi");
+  harap(kartu.length === 12 && /ambang MEMEBADI \(≤ \$500k\)/.test(kartu[0]!) && /Risiko insider 30\/100 — TINGGI = BURUK/.test(kartu[10]!) && /WAIT_UNLOCK/.test(kartu[11]!), "kartu: judul berlabel ambang + 9 baris komponen + skor + rekomendasi");
 }
 
 // ═══════════════════════════ 4. Pengumpul: pemetaan GMGN, anggaran, abort ═══════════════════════════
@@ -258,9 +258,9 @@ console.log("\n5. Cache 30 menit, kuota per jam, sambungan T1");
   const hasilTetap = (m: MasukanDeep): AlatPipa["deep"] => async () => ({ hasil: nilaiDeep(m), dariCache: false, sebabKosong: null, nPanggilan: 3, durasiMs: 10, catatan: [] });
 
   const idA = masuk("TokBersih"); await corongTick(kini, undefined, db3, alat(hasilTetap(dasar(dua0((i) => (i < 3 ? { saldoSol: 1 } : {}))))));
-  const A = lihat(idA); const nA = JSON.parse(A.nilai_json) as { deep: { hasil: { komponen: unknown[]; skorInsider: number } } };
+  const A = lihat(idA); const nA = JSON.parse(A.nilai_json) as { deep: { hasil: { komponen: unknown[]; risikoInsider: number } } };
   harap(A.status === "T2_ANTRE" && /deep: ⚠️ BUY_NOW/.test(A.alasan) && nA.deep.hasil.komponen.length === 9, `deep bersih + WARN → T1 LOLOS maju, WARN tidak menolak; 9 komponen mentah di pipa_nilai (${A.alasan.slice(-60)})`);
-  harap(kartuTeks.some((x) => /🔬 DEEP ANALYSIS — ambang MEMEBADI/.test(x) && /Skor insider/.test(x) && /📋 BUY_NOW/.test(x)), "kartu forensik memuat blok 🔬 DEEP ANALYSIS + skor + rekomendasi");
+  harap(kartuTeks.some((x) => /🔬 DEEP ANALYSIS — ambang MEMEBADI/.test(x) && /Risiko insider .*TINGGI = BURUK/.test(x) && /📋 BUY_NOW/.test(x)), "kartu forensik memuat blok 🔬 DEEP ANALYSIS + skor + rekomendasi");
 
   const idB = masuk("TokPabrik"); await corongTick(kini + 1, undefined, db3, alat(hasilTetap(dasar(dua0(), { dev: { ...devBersih, nTokenDibuat: 10_304 } }))));
   harap(lihat(idB).status === "TOLAK" && /deep GAGAL/.test(lihat(idB).alasan), "deep GAGAL (dev pabrik) → T1 TOLAK");

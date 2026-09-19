@@ -100,9 +100,23 @@ export interface JejakAlpha {
  *  - `wallet_play` juga tanpa indeks waktu → keluarga A sisi wallet dibaca dari tabel `sinyal` (idx pada).
  */
 export function bacaJejakAlpha(db: Database.Database, chain: string, kini: number, jam: number): JejakAlpha[] {
+  return bacaJejakAlphaRinci(db, chain, kini, jam).jejak;
+}
+
+export interface GalatSumber { sumber: string; pesan: string }
+
+/**
+ * Sama dengan `bacaJejakAlpha`, tetapi kueri yang GAGAL dilaporkan di `galat` — "kueri gagal" TIDAK BOLEH terlihat
+ * sama dengan "sumber tidak punya token" (review PM 19 Sep). Pemanggil mencatatnya ke `pipa_galat`.
+ */
+export function bacaJejakAlphaRinci(db: Database.Database, chain: string, kini: number, jam: number): { jejak: JejakAlpha[]; galat: GalatSumber[] } {
   const dari = kini - jam * 3600e3;
   const out: JejakAlpha[] = [];
-  const q = <T>(sql: string, ...a: unknown[]): T[] => aman(() => db.prepare(sql).all(...(a as never[])) as T[], []);
+  const galat: GalatSumber[] = [];
+  const q = <T>(sql: string, ...a: unknown[]): T[] => {
+    try { return db.prepare(sql).all(...(a as never[])) as T[]; }
+    catch (err) { galat.push({ sumber: sql.match(/FROM\s+(\w+)/i)?.[1] ?? "?", pesan: String(err instanceof Error ? err.message : err).slice(0, 200) }); return []; }
+  };
   const t = (ca: unknown, sumber: NamaSumberPipa, pada: number, x: Partial<JejakAlpha> = {}): void => {
     if (typeof ca !== "string" || ca.length < 20 || !Number.isFinite(pada)) return;
     out.push({ ca, sumber, keluarga: KELUARGA_SUMBER[sumber], pada, handle: x.handle ?? null, usd: x.usd ?? null, symbol: x.symbol ?? null, tanda: x.tanda ?? null });
@@ -144,5 +158,5 @@ export function bacaJejakAlpha(db: Database.Database, chain: string, kini: numbe
   if (adaTabel(db, "rencana_bot")) for (const r of q<{ ca: string; pada: number; symbol: string | null }>(
     "SELECT ca, pada, symbol FROM rencana_bot WHERE pada >= ? AND pada <= ? AND chain = ? AND ada_rencana = 1", dari, kini, chain)) t(r.ca, "rencana_bot", r.pada, { symbol: r.symbol });
 
-  return out;
+  return { jejak: out, galat };
 }

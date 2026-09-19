@@ -5,6 +5,7 @@ import type Database from "better-sqlite3";
 import { getDb } from "../db/database.js";
 import { VERSI_PIPA, cariToken } from "./alphaMasuk.js";
 import { kirimKartuPipa, type TopikPipa } from "./kartu.js";
+import { kunciCa } from "./identitas.js";
 
 const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { return jatuh; } };
 const wib = (ms: number): string => new Date(ms + 7 * 3600e3).toISOString().slice(0, 16).replace("T", " ") + " WIB";
@@ -26,13 +27,13 @@ export function teksPipa(db: Database.Database = getDb(), now = Date.now()): str
   const v = (kol: string, nilai: string): number => satu(`SELECT COUNT(*) n FROM pipa_token WHERE asal = 'alpha' AND dibuat_pada >= ? AND ${kol} = ?`, dari, nilai);
   const baris = (t: string): string => `${t.toUpperCase()}: ✅ ${v(`vonis_${t}`, "LOLOS")} · ❌ ${v(`vonis_${t}`, "TOLAK")} · ❔ ${v(`vonis_${t}`, "UNKNOWN")}`;
   const antre = aman(() => db.prepare("SELECT status, COUNT(*) n FROM pipa_token WHERE status LIKE 'T%' AND dibuat_pada >= ? GROUP BY status").all(dari) as Array<{ status: string; n: number }>, []);
-  const siap = aman(() => db.prepare("SELECT symbol, chain, ca FROM pipa_token WHERE status = 'SIAP' AND dibuat_pada >= ? ORDER BY diperbarui_pada DESC LIMIT 6").all(dari) as Array<{ symbol: string | null; chain: string; ca: string }>, []);
+  const siap = aman(() => db.prepare("SELECT symbol, chain, ca FROM pipa_token WHERE status IN ('PLAN', 'T4_ANTRE', 'SIAP') AND dibuat_pada >= ? ORDER BY diperbarui_pada DESC LIMIT 6").all(dari) as Array<{ symbol: string | null; chain: string; ca: string }>, []);
   const manual = satu("SELECT COUNT(*) n FROM pipa_token WHERE asal = 'manual' AND dibuat_pada >= ?", dari);
   return [
     `🧪 PIPA ${VERSI_PIPA} — corong hari ini (sejak 00:00 WIB)`,
     `Alpha tercatat ${nTercatat} → layak ${nLayak} → masuk corong ${nMasuk}`,
     baris("t0"), baris("t1"), baris("t2"), baris("t3"),
-    `Siap entry: ${v("status", "SIAP")} · entry manual: ${manual}`,
+    `PLAN (struktur ada, BELUM dievaluasi Runner Detection): ${v("status", "PLAN") + v("status", "T4_ANTRE") + v("status", "SIAP")} · NEW_PAIR menunggu jalur Ponyin: ${v("status", "NEW_PAIR_BELUM_ADA")} · entry manual: ${manual}`,
     ...(antre.length ? [`Antre: ${antre.map((a) => `${a.status} ${a.n}`).join(" · ")}`] : []),
     ...siap.map((s) => `📐 $${s.symbol ?? "?"} (${s.chain}) \`${s.ca}\``),
     "UNKNOWN ≠ lolos. Jejak satu token: /pipa <CA>",
@@ -42,7 +43,7 @@ export function teksPipa(db: Database.Database = getDb(), now = Date.now()): str
 /** Jejak satu token: sumber alpha + vonis & alasan tiap tahap. */
 export function teksPipaCa(caIn: string, db: Database.Database = getDb()): string {
   const ca = caIn.trim();
-  const kunci = ca.toLowerCase();
+  const kunci = kunciCa(null, ca);   // chain belum diketahui: bentuk alamat menentukan (0x… → huruf kecil; Solana apa adanya)
   const alpha = aman(() => db.prepare("SELECT chain, ca, symbol, n_sumber, n_keluarga, keluarga, kuat, layak, alasan_layak, pertama_terlihat, sumber_json FROM pipa_alpha WHERE ca_kunci = ? ORDER BY diperbarui_pada DESC LIMIT 1").get(kunci) as
     { chain: string; ca: string; symbol: string | null; n_sumber: number; n_keluarga: number; keluarga: string; kuat: string | null; layak: number; alasan_layak: string | null; pertama_terlihat: number; sumber_json: string } | undefined, undefined);
   const tok = aman(() => db.prepare("SELECT id, chain, ca, symbol, asal, jalur, umur_jam, status, tahap_berhenti, alasan, dibuat_pada FROM pipa_token WHERE ca_kunci = ? ORDER BY dibuat_pada DESC LIMIT 3").all(kunci) as
@@ -82,7 +83,7 @@ function uraiArg(arg: string): { ca: string | null; harga: number | null; chain:
 
 /** Chain dari jejak pipa; Solana dari bentuk alamat. EVM tanpa jejak → pemilik harus menyebut chain (tidak ditebak). */
 function chainUntuk(db: Database.Database, ca: string): string | null {
-  const k = ca.toLowerCase();
+  const k = kunciCa(null, ca);
   const a = aman(() => db.prepare("SELECT chain FROM pipa_token WHERE ca_kunci = ? ORDER BY dibuat_pada DESC LIMIT 1").get(k) as { chain: string } | undefined, undefined)
     ?? aman(() => db.prepare("SELECT chain FROM pipa_alpha WHERE ca_kunci = ? ORDER BY diperbarui_pada DESC LIMIT 1").get(k) as { chain: string } | undefined, undefined);
   if (a) return a.chain;
@@ -99,7 +100,7 @@ export function entryManual(arg: string, db: Database.Database = getDb(), now = 
   const ca = tok?.address ?? u.ca;
   const masihBuka = aman(() => db.prepare("SELECT id FROM keputusan_manual WHERE chain = ? AND ca = ? AND keluar_pada IS NULL AND proses = 'manual' ORDER BY masuk_pada DESC LIMIT 1").get(chain, ca) as { id: number } | undefined, undefined);
   if (masihBuka) return { ok: false, keputusanId: masihBuka.id, pipaTokenId: null, pesan: `Entry manual untuk \`${ca}\` masih terbuka (ledger #${masihBuka.id}). Tutup dulu dengan /keluar ${ca}` };
-  const jejak = aman(() => db.prepare("SELECT status, n_sumber, n_keluarga FROM pipa_token WHERE chain = ? AND ca_kunci = ? AND asal = 'alpha' ORDER BY dibuat_pada DESC LIMIT 1").get(chain, ca.toLowerCase()) as { status: string; n_sumber: number; n_keluarga: number } | undefined, undefined);
+  const jejak = aman(() => db.prepare("SELECT status, n_sumber, n_keluarga FROM pipa_token WHERE chain = ? AND ca_kunci = ? AND asal = 'alpha' ORDER BY dibuat_pada DESC LIMIT 1").get(chain, kunciCa(chain, ca)) as { status: string; n_sumber: number; n_keluarga: number } | undefined, undefined);
   const sumberSinyal = jejak ? `pipa (${jejak.status}, ${jejak.n_sumber} sumber/${jejak.n_keluarga} keluarga)` : "pemilik sendiri (tanpa jejak pipa)";
   const kunci = `${tok?.symbol ?? "?"}|${chain}|${ca}|${utc(now)}`;
   try {
@@ -114,7 +115,7 @@ export function entryManual(arg: string, db: Database.Database = getDb(), now = 
       const p = db.prepare(
         `INSERT INTO pipa_token (kunci, chain, ca, ca_kunci, token_id, symbol, asal, jalur, n_sumber, n_keluarga, status, keputusan_manual_id, dibuat_pada, diperbarui_pada, versi_aturan)
          VALUES (?, ?, ?, ?, ?, ?, 'manual', 'MANUAL', ?, ?, 'MANUAL_MASUK', ?, ?, ?, ?)`,
-      ).run(`manual|${chain}|${ca.toLowerCase()}|${now}`, chain, ca, ca.toLowerCase(), tok?.id ?? null, tok?.symbol ?? null, jejak?.n_sumber ?? 0, jejak?.n_keluarga ?? 0, kid, now, now, VERSI_PIPA);
+      ).run(`manual|${chain}|${kunciCa(chain, ca)}|${now}`, chain, ca, kunciCa(chain, ca), tok?.id ?? null, tok?.symbol ?? null, jejak?.n_sumber ?? 0, jejak?.n_keluarga ?? 0, kid, now, now, VERSI_PIPA);
       const pid = Number(p.lastInsertRowid);
       db.prepare("INSERT INTO pipa_nilai (pipa_token_id, tahap, pada, as_of, vonis, alasan, nilai_json, versi_aturan) VALUES (?, 'MANUAL', ?, ?, 'CATAT', ?, ?, ?)")
         .run(pid, now, now, "entry manual pemilik", JSON.stringify({ aksi: "masuk", harga: u.harga, hargaStatus: u.harga === null ? "UNKNOWN" : "dilaporkan", jejakPipa: jejak ?? null }), VERSI_PIPA);
@@ -136,7 +137,7 @@ export function entryManual(arg: string, db: Database.Database = getDb(), now = 
 export function keluarManual(arg: string, db: Database.Database = getDb(), now = Date.now(), opsi: OpsiManual = {}): HasilPerintah {
   const u = uraiArg(arg);
   if (u.galat || !u.ca) return { ok: false, keputusanId: null, pipaTokenId: null, pesan: `Pakai: /keluar <CA> [harga USD] — ${u.galat ?? ""}` };
-  const p = aman(() => db.prepare("SELECT id, chain, ca, symbol, keputusan_manual_id kid FROM pipa_token WHERE ca_kunci = ? AND asal = 'manual' AND status = 'MANUAL_MASUK' ORDER BY dibuat_pada DESC LIMIT 1").get(u.ca!.toLowerCase()) as
+  const p = aman(() => db.prepare("SELECT id, chain, ca, symbol, keputusan_manual_id kid FROM pipa_token WHERE ca_kunci = ? AND asal = 'manual' AND status = 'MANUAL_MASUK' ORDER BY dibuat_pada DESC LIMIT 1").get(kunciCa(null, u.ca!)) as
     { id: number; chain: string; ca: string; symbol: string | null; kid: number | null } | undefined, undefined);
   if (!p || p.kid === null) return { ok: false, keputusanId: null, pipaTokenId: null, pesan: `Tidak ada entry manual terbuka untuk \`${u.ca}\`.` };
   try {

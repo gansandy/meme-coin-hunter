@@ -11,7 +11,8 @@ import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb } from "../db/database.js";
 import { logger } from "../util/logger.js";
-import { bacaJejakAlpha, type JejakAlpha, type KeluargaAlpha, type NamaSumberPipa } from "./semestaAlpha.js";
+import { bacaJejakAlphaRinci, type JejakAlpha, type KeluargaAlpha, type NamaSumberPipa } from "./semestaAlpha.js";
+import { kunciCa } from "./identitas.js";
 import { kartuAlpha, kirimKartuPipa } from "./kartu.js";
 
 export const VERSI_PIPA = "PIPA-1";
@@ -40,10 +41,10 @@ export interface KonteksAturan {
 }
 
 /** MURNI: jejak mentah → ringkasan per token + vonis aturan masuk. Tanpa DB, tanpa jaringan. */
-export function ringkasAlpha(jejak: JejakAlpha[], k: KonteksAturan): RingkasAlpha[] {
+export function ringkasAlpha(jejak: JejakAlpha[], k: KonteksAturan, chain: string | null = null): RingkasAlpha[] {
   const peta = new Map<string, { ca: string; symbol: string | null; per: Map<NamaSumberPipa, SumberRingkas>; pertama: number; terakhir: number; jejak: JejakAlpha[] }>();
   for (const j of jejak) {
-    const kunci = j.ca.toLowerCase();
+    const kunci = kunciCa(chain, j.ca);   // EVM huruf kecil; Solana APA ADANYA — beda huruf = token berbeda, TIDAK digabung
     let a = peta.get(kunci);
     if (!a) { a = { ca: j.ca, symbol: null, per: new Map(), pertama: j.pada, terakhir: j.pada, jejak: [] }; peta.set(kunci, a); }
     if (a.symbol === null && j.symbol) a.symbol = j.symbol;
@@ -103,7 +104,7 @@ export function cariToken(db: Database.Database, chain: string, ca: string): { i
   return null;
 }
 
-export interface RingkasPutaranAlpha { chain: string; nToken: number; nLayak: number; nAntreBaru: number; nKartu: number }
+export interface RingkasPutaranAlpha { chain: string; nToken: number; nLayak: number; nAntreBaru: number; nKartu: number; /** kueri sumber yang GAGAL (≠ sumber kosong) */ galat: string[] }
 
 export interface OpsiAlpha {
   /** uji: ganti daftar hijau (produksi: `daftarHijauEfektif`). */
@@ -115,7 +116,13 @@ export interface OpsiAlpha {
 /** Satu putaran satu chain: baca sumber → `pipa_alpha` → antrekan yang layak (klaim atomik via UNIQUE kunci). */
 export async function alphaMasukChain(db: Database.Database, chain: string, now: number, opsi: OpsiAlpha = {}): Promise<RingkasPutaranAlpha> {
   const cfg = getConfig().pipa;
-  const ring: RingkasPutaranAlpha = { chain, nToken: 0, nLayak: 0, nAntreBaru: 0, nKartu: 0 };
+  const ring: RingkasPutaranAlpha = { chain, nToken: 0, nLayak: 0, nAntreBaru: 0, nKartu: 0, galat: [] };
+  const catat = (tempat: string, err: unknown): void => {
+    const pesan = String(err instanceof Error ? err.message : err).slice(0, 300);
+    ring.galat.push(`${tempat}: ${pesan}`);
+    logger.warn(`PIPA galat [alpha:${tempat}] ${chain}: ${pesan}`);
+    try { db.prepare("INSERT INTO pipa_galat (pada, tempat, chain, ca, pesan) VALUES (?, ?, ?, NULL, ?)").run(now, `alpha:${tempat}`, chain, pesan); } catch { /* migrasi 100 belum ada */ }
+  };
   let hijau = new Set<string>();
   try {
     if (opsi.hijau) hijau = opsi.hijau(chain);
@@ -125,7 +132,9 @@ export async function alphaMasukChain(db: Database.Database, chain: string, now:
     minKeluarga: cfg.alpha.minKeluarga, hijauMinUsd: cfg.alpha.hijauMinUsd, konfluensiMinCaller: cfg.alpha.konfluensiMinCaller,
     hijau, rosterValid: rosterValid(db), handleKuat: new Set(cfg.alpha.handleKuat.map(kecil)), kanalGradeA: cfg.alpha.kanalGradeA,
   };
-  const ringkas = ringkasAlpha(bacaJejakAlpha(db, chain, now, cfg.alpha.jendelaJam), k);
+  const baca = bacaJejakAlphaRinci(db, chain, now, cfg.alpha.jendelaJam);
+  for (const g of baca.galat) catat(g.sumber, g.pesan);          // sumber GAGAL dibaca ≠ sumber tidak punya token
+  const ringkas = ringkasAlpha(baca.jejak, k, chain);
   ring.nToken = ringkas.length;
   await yieldLoop();
 
@@ -142,13 +151,13 @@ export async function alphaMasukChain(db: Database.Database, chain: string, now:
   // Tulis per potongan 100 baris supaya satu transaksi sinkron tidak menahan event loop lama.
   for (let i = 0; i < ringkas.length; i += 100) {
     const potong = ringkas.slice(i, i + 100);
-    aman(() => db.transaction(() => {
+    try { db.transaction(() => {
       for (const r of potong) upsert.run({
         chain, ca: r.ca, caKunci: r.caKunci, symbol: r.symbol, nSumber: r.nSumber, nKeluarga: r.nKeluarga, keluarga: r.keluarga.join("+"),
         pertama: r.pertama, terakhir: r.terakhir, sumberJson: JSON.stringify(r.sumber), kuat: r.kuat, layak: r.layak ? 1 : 0,
         alasan: r.alasanLayak, layakPada: r.layak ? now : null, now, versi: VERSI_PIPA,
       });
-    })(), undefined);
+    })(); } catch (err) { catat("tulis pipa_alpha", err); }
     await yieldLoop();
   }
 
@@ -167,7 +176,8 @@ export async function alphaMasukChain(db: Database.Database, chain: string, now:
     const tok = cariToken(db, chain, r.ca);
     const ca = tok?.address ?? r.ca;
     const kunci = `${chain}|${r.caKunci}|${emberPipa(now, cfg.dedupJam)}`;
-    const h = aman(() => sisip.run(kunci, chain, ca, r.caKunci, tok?.id ?? null, tok?.symbol ?? r.symbol, r.nSumber, r.nKeluarga, now, now, VERSI_PIPA), null);
+    let h: Database.RunResult | null = null;
+    try { h = sisip.run(kunci, chain, ca, r.caKunci, tok?.id ?? null, tok?.symbol ?? r.symbol, r.nSumber, r.nKeluarga, now, now, VERSI_PIPA); } catch (err) { catat("antre pipa_token", err); }
     if (!h || h.changes !== 1) continue;            // proses lain sudah mengantrekan token ini
     ring.nAntreBaru++;
     aman(() => nilai.run(Number(h.lastInsertRowid), now, now, r.alasanLayak, JSON.stringify({ sumber: r.sumber, keluarga: r.keluarga, kuat: r.kuat, pertama: r.pertama, terakhir: r.terakhir }), VERSI_PIPA), undefined);
@@ -191,6 +201,6 @@ export async function alphaMasukTick(now = Date.now(), signal?: AbortSignal, db:
     catch (err) { logger.debug(`pipa alpha ${chain} gagal — ${String(err)}`); }
     await yieldLoop();
   }
-  logger.debug(`PIPA alpha: ${out.map((r) => `${r.chain} ${r.nToken} tok/${r.nLayak} layak/${r.nAntreBaru} antre/${r.nKartu} kartu`).join(" · ")}`);
+  logger.debug(`PIPA alpha: ${out.map((r) => `${r.chain} ${r.nToken} tok/${r.nLayak} layak/${r.nAntreBaru} antre/${r.nKartu} kartu${r.galat.length ? `/${r.galat.length} GALAT` : ""}`).join(" · ")}`);
   return out;
 }
