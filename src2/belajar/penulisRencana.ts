@@ -25,6 +25,14 @@
 //     "❔ gerbang wajib tidak terukur — BUKAN lolos", tidak pernah dicetak ✅, dan selalu kalah prioritas dari LOLOS.
 //   • Ini rencana MESIN yang BELUM TERBUKTI. Tidak ada klaim hit rate sampai `hasil_json` terisi cukup banyak.
 //
+// PR-2 (19 Sep 2026, bukti gambar Badidoyo RICH 11 Sep & kasus COINCAT 19 Sep) — PR-1 tetap terdaftar & beku:
+//   • FIB CARA BADIDOYO: 0 = DASAR impuls (low sumbu), 1 = PUNCAK (high sumbu); level 0,236·0,382·0,5·0,618·0,786
+//     (`levelFibDariDasar`). MAJOR = level struktur berimpit 0,5 ATAU 0,618 (titik awal, bukan temuan).
+//     Harga as-of di bawah 0,236 → `strukturHabis`: skenario beli-di-support (A/B) TIDAK diterbitkan.
+//   • POOL MUDA: lilin 15 m kurang → 5 m → 1 m (`ambilLilinMc` dengan opsi `mundur`); resolusi dicatat di rencana & kartu.
+//   • PANGKAL IMPULS = garis KONSOLIDASI tepat sebelum lompatan terbesar (median close lilin konsolidasi), bukan low satu lilin.
+//   Baris `rencana_bot` lama (PR-1) tetap terbaca; rekap `/rencana` memisahkan versi.
+//
 // Uji sintetis tanpa jaringan: `npx tsx src2/alat/uji-penulis-rencana.ts`.
 // ============================================================================
 import type Database from "better-sqlite3";
@@ -33,18 +41,22 @@ import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import { fetchKlineOpen, fetchTokenInfo } from "../collectors/gmgnOpen.js";
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
 import type { Candle, Chain, DiscoveredToken } from "../collectors/types.js";
-import { impulsTerakhir, konfluensiFib, levelFibonacci, type BarHarga, type LevelFib } from "../keputusan/support.js";
+import { levelFibDariDasar, type LevelFib } from "../keputusan/support.js";
 import { gerbangBd, paramBd, rugAsOf, type HasilGerbang } from "./bd.js";
 import { barisScanRingkas, type DataScan, type HasilScan } from "./scanGrup.js";
 import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 
 export const KODE_PR = "PR";
-export const VERSI_ATURAN_PR = "PR-1";
+export const VERSI_ATURAN_PR = "PR-2";
+
+/** Resolusi lilin yang boleh dipakai penulis rencana (PR-2: 15 m baku; 5 m / 1 m hanya untuk pool muda). */
+export type ResolusiPr = "15m" | "5m" | "1m";
+export const MENIT_RESOLUSI: Record<ResolusiPr, number> = { "15m": 15, "5m": 5, "1m": 1 };
 
 // ═══════════════════════════ 1. Tipe ═══════════════════════════
 
-/** Satu lilin 15 menit dalam satuan MARKET CAP USD. `ts` = ms UTC pembuka lilin. */
+/** Satu lilin (15 m baku; 5 m / 1 m untuk pool muda) dalam satuan MARKET CAP USD. `ts` = ms UTC pembuka lilin. */
 export interface LilinMc { ts: number; open: number; high: number; low: number; close: number; vol: number }
 
 export type JenisLevel = "retest-breakout" | "pangkal-impuls" | "dasar-rentang";
@@ -58,7 +70,7 @@ export interface LevelStruktur {
   vol: number;
   /** Label konfluensi fib siap tempel, atau null. */
   fib: string | null;
-  /** true = zona berimpit fib 0,618 → "MAJOR" seperti kartu mereka. */
+  /** true = zona berimpit fib 0,5 atau 0,618 (cara Badidoyo, 0 = dasar) → "MAJOR". PR-1 lama: hanya 0,618 dari puncak. */
   major: boolean;
   catatan: string;
 }
@@ -96,11 +108,20 @@ export interface Rencana {
   catatanUkuran: string;
   nLilin: number;
   versiAturan: string;
+  /** PR-2: resolusi lilin yang dipakai (disimpulkan dari jarak antar-lilin). Rencana PR-1 lama tidak punya medan ini. */
+  resolusi?: ResolusiPr;
+  /** PR-2: harga as-of di bawah fib 0,236 (0 = dasar) → struktur impuls habis, cara baca Badidoyo = SKIP. */
+  strukturHabis?: boolean;
 }
 
 export interface OpsiRencana {
   /** Lilin 15 m minimum sebelum rencana boleh ditulis (24 j = 96 lilin; 32 = 8 jam, batas paling longgar). */
   minBar: number;
+  /** PR-2 — minimum lilin untuk resolusi cadangan pool muda. */
+  minBar5m: number;
+  minBar1m: number;
+  /** PR-2 — lilin bersebelahan dianggap satu konsolidasi dengan lilin pangkal bila close-nya dalam ± ini persen dari close pangkal. */
+  konsolidasiPct: number;
   /** Lebar zona di sekitar level, ± persen. */
   zonaLebarPct: number;
   /** Toleransi konfluensi fib (persen). */
@@ -126,7 +147,7 @@ export interface OpsiRencana {
 }
 
 export const OPSI_RENCANA: OpsiRencana = {
-  minBar: 32, zonaLebarPct: 5, tolFibPct: 3, rrMin: 1.5, pivotN: 2, binVolume: 40,
+  minBar: 32, minBar5m: 24, minBar1m: 30, konsolidasiPct: 10, zonaLebarPct: 5, tolFibPct: 3, rrMin: 1.5, pivotN: 2, binVolume: 40,
   impulsMaksBar: 8, impulsMinKali: 1.3, breakoutMinPct: 2, slBufferPct: 3, dedupPct: 3,
   likuiditasUsd: null,
 };
@@ -186,17 +207,28 @@ export function levelStruktur(l: LilinMc[], o: OpsiRencana): LevelStruktur[] {
 
   // (b) pangkal impuls
   {
-    let terbaik: { i: number; kali: number } | null = null;
+    // PR-2: "lompatan terbesar" = kenaikan MARKET CAP terbesar dalam USD (yang terlihat mata di chart), dengan syarat ≥ impulsMinKali×.
+    // PR-1 memilih RASIO terbesar — pada COINCAT nyata itu memilih loncatan bonding curve $3k→$20k, bukan $45K→$200K yang digambar Badidoyo.
+    let terbaik: { i: number; kali: number; naik: number } | null = null;
     for (let i = 0; i < l.length - 1; i++) {
       for (let k = 1; k <= o.impulsMaksBar && i + k < l.length; k++) {
         const kali = l[i]!.low > 0 ? l[i + k]!.high / l[i]!.low : 0;
-        if (kali >= o.impulsMinKali && (terbaik === null || kali > terbaik.kali)) terbaik = { i, kali };
+        const naik = l[i + k]!.high - l[i]!.low;
+        if (kali >= o.impulsMinKali && (terbaik === null || naik > terbaik.naik)) terbaik = { i, kali, naik };
       }
     }
     if (terbaik !== null) {
-      const lvl = l[terbaik.i]!.low;
+      // PR-2: level = garis KONSOLIDASI tepat sebelum lompatan (median CLOSE lilin bersebelahan yang close-nya ± konsolidasiPct dari badan-bawah lilin pangkal),
+      // bukan low satu lilin — Badidoyo menaruh garis COINCAT $45K di tengah-bawah konsolidasi $40–50K, bukan di sumbu terendah.
+      const c0 = Math.min(l[terbaik.i]!.open, l[terbaik.i]!.close);   // harga konsolidasi SEBELUM lilin pangkal melompat
+      const serentang = (c: LilinMc): boolean => Math.abs(c.close - c0) / c0 * 100 <= o.konsolidasiPct;
+      const lows: number[] = [c0];
+      for (let j = terbaik.i - 1; j >= 0 && serentang(l[j]!); j--) lows.push(l[j]!.close);
+      for (let j = terbaik.i + 1; j < l.length && serentang(l[j]!); j++) lows.push(l[j]!.close);
+      lows.sort((a, b) => a - b);
+      const lvl = lows.length % 2 ? lows[(lows.length - 1) / 2]! : (lows[lows.length / 2 - 1]! + lows[lows.length / 2]!) / 2;
       if (lvl > 0 && lvl < mcKini) {
-        out.push({ jenis: "pangkal-impuls", lo: lvl * (1 - o.zonaLebarPct / 100), hi: lvl * (1 + o.zonaLebarPct / 100), tengah: lvl, sentuh: 0, vol: 0, fib: null, major: false, catatan: `dasar lilin awal lompatan ${terbaik.kali.toFixed(1)}×` });
+        out.push({ jenis: "pangkal-impuls", lo: lvl * (1 - o.zonaLebarPct / 100), hi: lvl * (1 + o.zonaLebarPct / 100), tengah: lvl, sentuh: 0, vol: 0, fib: null, major: false, catatan: `dasar konsolidasi (${lows.length} lilin) tepat sebelum lompatan ${terbaik.kali.toFixed(1)}×` });
       }
     }
   }
@@ -259,6 +291,44 @@ export function resistanceDi(l: LilinMc[], o: OpsiRencana): Resistance[] {
   return out;
 }
 
+const teksRasio = (r: number): string => String(r).replace(".", ",");
+/** Uang ringkas satu desimal untuk label fib — meniru tulisan di chart mereka ("$52,3K"). */
+const uangFib = (n: number): string =>
+  n >= 1e6 ? `$${(n / 1e6).toFixed(2).replace(".", ",")}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1).replace(".", ",")}K` : `$${n.toFixed(0)}`;
+/** Label satu level fib cara Badidoyo: "fib 0,382 ($52,3K)". */
+export const labelFib = (f: LevelFib): string => `fib ${teksRasio(f.rasio)} (${uangFib(f.harga)})`;
+
+/** Impuls cara menggambar di chart: PUNCAK = high sumbu tertinggi (as-of), DASAR = low sumbu terendah sampai dengan puncak itu. Murni. */
+export function impulsSumbu(l: LilinMc[]): { low: number; high: number; tsLow: number; tsHigh: number } | null {
+  if (l.length < 2) return null;
+  let iH = 0;
+  for (let i = 1; i < l.length; i++) if (l[i]!.high > l[iH]!.high) iH = i;
+  let iL = 0;
+  for (let i = 1; i <= iH; i++) if (l[i]!.low < l[iL]!.low) iL = i;
+  const h = { low: l[iL]!.low, high: l[iH]!.high, tsLow: l[iL]!.ts, tsHigh: l[iH]!.ts };
+  return h.high > h.low ? h : null;
+}
+
+/** Level fib (0 = dasar) yang berimpit ≤ `tolPct` % dengan zona [lo, hi]; yang terdekat, atau null. Murni. */
+export function fibBerimpit(lo: number, hi: number, fib: LevelFib[], tolPct: number): { f: LevelFib; jarakPct: number } | null {
+  const tengah = (lo + hi) / 2;
+  if (!(tengah > 0)) return null;
+  const c = fib.map((f) => ({ f, jarakPct: Math.abs(f.harga - tengah) / tengah * 100 }))
+    .filter((x) => x.jarakPct <= tolPct).sort((a, b) => a.jarakPct - b.jarakPct);
+  return c[0] ?? null;
+}
+
+/** Resolusi disimpulkan dari median jarak antar-lilin (tanpa mengubah tanda tangan pemanggil lama). */
+export function resolusiDari(l: LilinMc[]): ResolusiPr {
+  if (l.length < 2) return "15m";
+  const d: number[] = [];
+  for (let i = 1; i < l.length; i++) d.push(l[i]!.ts - l[i - 1]!.ts);
+  d.sort((a, b) => a - b);
+  const m = d[Math.floor(d.length / 2)]! / 60e3;
+  return m <= 2.5 ? "1m" : m <= 9 ? "5m" : "15m";
+}
+export const minBarUntuk = (o: OpsiRencana, r: ResolusiPr): number => (r === "15m" ? o.minBar : r === "5m" ? o.minBar5m : o.minBar1m);
+
 /**
  * RENCANA LENGKAP — fungsi MURNI (tanpa I/O), satuan MARKET CAP.
  *
@@ -272,17 +342,22 @@ export function tulisRencana(lilinIn: LilinMc[], pada: number, opsiIn?: Partial<
   const l = lilinIn
     .filter((c) => c.ts <= pada && c.low > 0 && c.high >= c.low && c.close > 0)
     .sort((a, b) => a.ts - b.ts);
-  if (l.length < o.minBar) return kosongRencana(pada, `data kurang: ${l.length} lilin 15 m ≤ as-of (minimum ${o.minBar})`, l.length);
+  const resolusi = resolusiDari(l);
+  const tf = `${MENIT_RESOLUSI[resolusi]} m`;
+  const minBar = minBarUntuk(o, resolusi);
+  if (l.length < minBar) { const k = kosongRencana(pada, `data kurang: ${l.length} lilin ${tf} ≤ as-of (minimum ${minBar})`, l.length); k.resolusi = resolusi; return k; }
 
   const mcKini = l[l.length - 1]!.close;
   const ath = Math.max(...l.map((x) => x.high));
-  const impuls = impulsTerakhir(l.map<BarHarga>((c) => ({ ts: c.ts, harga: c.close, vol: c.vol })), pada);
-  const fib = impuls ? levelFibonacci(impuls.low, impuls.high) : [];
+  const impuls = impulsSumbu(l);
+  const fib = impuls ? levelFibDariDasar(impuls.low, impuls.high) : [];
+  const f236 = fib.find((f) => f.rasio === 0.236) ?? null;
+  const strukturHabis = f236 !== null && mcKini < f236.harga;
   const level = levelStruktur(l, o);
   for (const z of level) {
-    z.fib = konfluensiFib(z.lo, z.hi, fib, o.tolFibPct);
-    const f618 = fib.find((f) => f.rasio === 0.618);
-    z.major = !!f618 && Math.abs(z.tengah - f618.harga) / z.tengah * 100 <= o.tolFibPct;
+    const k = fibBerimpit(z.lo, z.hi, fib, o.tolFibPct);
+    z.fib = k ? `${labelFib(k.f)} beda ${k.jarakPct.toFixed(1)} %` : null;
+    z.major = k !== null && (k.f.rasio === 0.5 || k.f.rasio === 0.618);
   }
   const resistance = resistanceDi(l, o);
   const invalidasi = impuls ? impuls.low : Math.min(...l.map((x) => x.low));
@@ -290,6 +365,7 @@ export function tulisRencana(lilinIn: LilinMc[], pada: number, opsiIn?: Partial<
   if (level.length === 0) {
     const r = kosongRencana(pada, "tidak ada level struktur di bawah harga (belum ada breakout yang diretest, pangkal impuls, maupun simpul volume yang diuji ≥ 2×)", l.length, mcKini);
     r.ath = ath; r.impuls = impuls; r.fib = fib; r.resistance = resistance; r.invalidasi = invalidasi;
+    r.resolusi = resolusi; r.strukturHabis = strukturHabis;
     return r;
   }
 
@@ -311,22 +387,28 @@ export function tulisRencana(lilinIn: LilinMc[], pada: number, opsiIn?: Partial<
     const alasanSkip = tp.length === 0 ? "tidak ada resistance/ATH di atas entry → target tidak terdefinisi"
       : entry <= sl ? "SL di atas entry (level struktur bertumpuk) → tidak layak"
         : rr !== null && rr < o.rrMin ? `R:R ${rr.toFixed(2)} < ${o.rrMin}` : null;
-    return { kode, nama, ambil: alasanSkip === null, alasanSkip, zonaLo, zonaHi, entry, sl, tp, rr, konfirmasi, dasar, major };
+    // PR-2: harga sudah di bawah fib 0,236 → beli-di-support (A/B) dari impuls ini TIDAK diterbitkan. C (kejar breakout) bukan beli-di-support.
+    const habis = strukturHabis && kode !== "C" ? `di bawah ${labelFib(f236!)} — struktur impuls habis (cara baca Badidoyo: SKIP)` : null;
+    const skip = habis ?? alasanSkip;
+    return { kode, nama, ambil: skip === null, alasanSkip: skip, zonaLo, zonaHi, entry, sl, tp, rr, konfirmasi, dasar, major };
   };
 
   const dangkal = level[0]!;                                        // level tertinggi di bawah harga
-  const dalamKandidat = level.filter((z) => z.tengah > invalidasi);
+  // PR-2: level DI BAWAH pangkal impuls milik struktur sebelumnya (COINCAT nyata: retest bonding curve $7k) — bukan "pullback dalam" impuls ini.
+  const pangkal = level.find((z) => z.jenis === "pangkal-impuls") ?? null;
+  const lantaiB = pangkal ? pangkal.tengah * (1 - o.dedupPct / 100) : 0;
+  const dalamKandidat = level.filter((z) => z.hi > invalidasi && z.tengah >= lantaiB);   // PR-2: dasar = low SUMBU, jadi zona pangkal impuls boleh menempel di atasnya
   const dalam = dalamKandidat.length ? dalamKandidat[dalamKandidat.length - 1]! : null;
   const skenario: Skenario[] = [];
 
   skenario.push(buat("A", "retest dangkal", dangkal.lo, dangkal.hi,
     `${dangkal.jenis} ${uangMc(dangkal.tengah)}${dangkal.fib ? ` · ${dangkal.fib}` : ""}`, dangkal.major,
-    `close 15 m di atas ${uangMc(dangkal.lo)} (batas bawah zona)`));
+    `close ${tf} di atas ${uangMc(dangkal.lo)} (batas bawah zona)`));
 
   if (dalam !== null && dalam !== dangkal) {
     skenario.push(buat("B", "pullback dalam", dalam.lo, dalam.hi,
       `${dalam.jenis} ${uangMc(dalam.tengah)}${dalam.fib ? ` · ${dalam.fib}` : ""} (level terdalam masih di atas invalidasi ${uangMc(invalidasi)})`, dalam.major,
-      `close 15 m di atas ${uangMc(dalam.lo)} (batas bawah zona)`));
+      `close ${tf} di atas ${uangMc(dalam.lo)} (batas bawah zona)`));
   } else {
     skenario.push({
       kode: "B", nama: "pullback dalam", ambil: false,
@@ -341,7 +423,7 @@ export function tulisRencana(lilinIn: LilinMc[], pada: number, opsiIn?: Partial<
     const lo = rTerdekat.harga, hi = rTerdekat.harga * (1 + o.zonaLebarPct / 100);
     skenario.push(buat("C", "kejar di atas resistance", lo, hi,
       `resistance ${rTerdekat.jenis === "ath" ? "ATH" : "pivot"} ${uangMc(rTerdekat.harga)}`, false,
-      `close 15 m DI ATAS ${uangMc(rTerdekat.harga)} (tanpa itu: tidak mengejar)`));
+      `close ${tf} DI ATAS ${uangMc(rTerdekat.harga)} (tanpa itu: tidak mengejar)`));
   } else {
     skenario.push({
       kode: "C", nama: "kejar di atas resistance", ambil: false,
@@ -357,9 +439,9 @@ export function tulisRencana(lilinIn: LilinMc[], pada: number, opsiIn?: Partial<
 
   return {
     ada: true,
-    alasan: `${level.length} level struktur · ${resistance.length} resistance · ${skenario.filter((s) => s.ambil).length}/3 skenario layak`,
+    alasan: `${level.length} level struktur · ${resistance.length} resistance · ${skenario.filter((s) => s.ambil).length}/3 skenario layak · lilin ${tf}${strukturHabis ? " · STRUKTUR HABIS (di bawah fib 0,236)" : ""}`,
     asOf: pada, mcKini, ath, invalidasi, impuls, fib, level, resistance, skenario, catatanUkuran,
-    nLilin: l.length, versiAturan: VERSI_ATURAN_PR,
+    nLilin: l.length, versiAturan: VERSI_ATURAN_PR, resolusi, strukturHabis,
   };
 }
 
@@ -476,20 +558,23 @@ export function kartuRencana(f: FaktaRencana, r: Rencana): string {
     ? `Gerbang cepat (${g.vonis}, kepatuhan ${g.skorKepatuhanPct} %): ${g.baris.map((b) => `${ikon(b.vonis)} ${b.nama}`).join(" · ")}`
     : "Gerbang cepat: ❔ tidak terukur (tidak ada snapshot as-of) — BUKAN lolos";
   const unknown = g ? g.baris.filter((b) => b.vonis === "unknown").map((b) => b.nama) : [];
+  const resK: ResolusiPr = r.resolusi ?? "15m";
+  const tfK = `${MENIT_RESOLUSI[resK]} m`;
+  const lama = r.versiAturan === "PR-1";   // rencana lama: fib diukur dari PUNCAK — jangan dicetak dengan label cara baru
   const sk = (s: Skenario): string[] => {
     if (!s.ambil) return [`${s.kode}. ${s.nama} — ⛔ SKIP: ${s.alasanSkip}`];
     return [
-      `${s.kode}. ${s.nama}${s.major ? " — 🟣 MAJOR (struktur + fib 0,618)" : ""}`,
+      `${s.kode}. ${s.nama}${s.major ? " — 🟣 MAJOR (struktur + fib 0,5/0,618)" : ""}`,
       `   Zona ${uangMc(s.zonaLo)}–${uangMc(s.zonaHi)} · ${s.dasar}`,
       `   Konfirmasi: ${s.konfirmasi}`,
-      `   SL: close 15 m di bawah ${uangMc(s.sl)} · TP ${s.tp.map(uangMc).join(" / ")} · R:R ${s.rr === null ? "❔" : s.rr.toFixed(2)}`,
+      `   SL: close ${tfK} di bawah ${uangMc(s.sl)} · TP ${s.tp.map(uangMc).join(" / ")} · R:R ${s.rr === null ? "❔" : s.rr.toFixed(2)}`,
     ];
   };
   const struktur = r.level.slice(0, 4).map((z) => `   S ${uangMc(z.lo)}–${uangMc(z.hi)} (${z.jenis}, diuji ${z.sentuh}×)${z.fib ? ` · ${z.fib}` : ""}${z.major ? " · MAJOR" : ""}`);
   const res = r.resistance.slice(0, 3).map((x) => `   R ${uangMc(x.harga)} (${x.jenis})`);
   return [
     `📐 RENCANA BOT — $${f.symbol ?? "?"} (${f.chain.toUpperCase()})`,
-    `MC ${uangMc(r.mcKini)} · ATH jendela ${uangMc(r.ath)} · likuiditas ${uangMc(f.liq)} · ${r.nLilin} lilin 15 m`,
+    `MC ${uangMc(r.mcKini)} · ATH jendela ${uangMc(r.ath)} · likuiditas ${uangMc(f.liq)} · ${r.nLilin} lilin ${tfK}${resK === "15m" ? "" : " — pool muda, level lebih rapuh"}`,
     `Sumber alpha (${f.sumber.length}): ${f.sumber.join(" + ")} · pertama terlihat: ${f.sumberPertama}`,
     barisGerbang,
     unknown.length ? `❔ tidak terukur: ${unknown.join(", ")} — dicatat UNKNOWN, TIDAK PERNAH dibaca sebagai lolos`
@@ -501,6 +586,8 @@ export function kartuRencana(f: FaktaRencana, r: Rencana): string {
         `STRUKTUR (satuan market cap, as-of ${new Date(r.asOf).toISOString().slice(5, 16)}Z):`,
         ...struktur, ...res,
         `   Invalidasi rencana: ${uangMc(r.invalidasi)}${r.impuls ? ` (pangkal impuls ${uangMc(r.impuls.low)} → ${uangMc(r.impuls.high)})` : ""}`,
+        ...(!lama && r.fib.length ? [`   Fib (0 = dasar, 1 = puncak): ${r.fib.map(labelFib).join(" · ")}`] : []),
+        ...(r.strukturHabis ? [`   ⛔ MC ${uangMc(r.mcKini)} di bawah ${labelFib(r.fib.find((x) => x.rasio === 0.236)!)} — struktur impuls habis (cara baca Badidoyo: SKIP)`] : []),
         "",
         "SKENARIO:",
         ...r.skenario.flatMap(sk),
@@ -508,7 +595,7 @@ export function kartuRencana(f: FaktaRencana, r: Rencana): string {
         r.catatanUkuran,
       ]
       : [`TIDAK ADA RENCANA — ${r.alasan}`]),
-    `⚠️ Rencana MESIN, BELUM TERBUKTI: aturan ${VERSI_ATURAN_PR}, paper saja, bukan perintah beli. Hit rate baru sah sesudah kolom hasil rencana_bot terisi (n ≥ 30).`,
+    `⚠️ Rencana MESIN, BELUM TERBUKTI: aturan ${r.versiAturan || VERSI_ATURAN_PR}, paper saja, bukan perintah beli. Hit rate baru sah sesudah kolom hasil rencana_bot terisi (n ≥ 30).`,
     `CA (ketuk untuk salin):\n\`${f.ca}\``,
     `https://gmgn.ai/sol/token/${f.ca}`,
   ].join("\n");
@@ -534,12 +621,43 @@ export const keMc = (c: Candle[], pasokan: number): LilinMc[] =>
     ts: x.ts * 1000, open: x.open * pasokan, high: x.high * pasokan, low: x.low * pasokan, close: x.close * pasokan, vol: x.volume,
   }));
 
-/** Ambil lilin 15 m + pasokan + likuiditas untuk satu token. Satu panggilan kline, dan (bila perlu) satu token info. */
+export interface MundurResolusi { minBar: number; minBar5m: number; minBar1m: number; jedaMs: number }
+export type AmbilKline = (chain: Chain, ca: string, resolusi: ResolusiPr, jumlah: number) => Promise<Candle[]>;
+
+/**
+ * PR-2 — POOL MUDA: 15 m cukup → TIDAK memanggil 5 m. Kurang → 5 m; masih kurang → 1 m; semua kurang → lilin terbanyak
+ * dikembalikan apa adanya (penulis akan menjawab "data kurang", bukan menebak). Jeda `jedaMs` antar panggilan.
+ * `ambil` bisa disuntik untuk uji tanpa jaringan.
+ */
+export async function lilinDenganMundur(
+  chain: string, ca: string, jumlah: number, m: MundurResolusi,
+  ambil: AmbilKline = (ch, a, r, n) => fetchKlineOpen(ch, a, r, n),
+): Promise<{ lilin: Candle[]; resolusi: ResolusiPr; dicoba: ResolusiPr[] }> {
+  const urut: Array<[ResolusiPr, number]> = [["15m", m.minBar], ["5m", m.minBar5m], ["1m", m.minBar1m]];
+  const dicoba: ResolusiPr[] = [];
+  let terbaik: { lilin: Candle[]; resolusi: ResolusiPr } = { lilin: [], resolusi: "15m" };
+  for (const [r, min] of urut) {
+    if (dicoba.length > 0) await jeda(m.jedaMs);
+    const c = await ambil(chain as Chain, ca, r, jumlah).catch(() => [] as Candle[]);
+    dicoba.push(r);
+    if (c.length >= min) return { lilin: c, resolusi: r, dicoba };
+    if (c.length > terbaik.lilin.length) terbaik = { lilin: c, resolusi: r };
+  }
+  return { ...terbaik, dicoba };
+}
+
+/**
+ * Ambil lilin + pasokan + likuiditas untuk satu token. Tanpa `mundur` = perilaku lama (15 m saja; dipakai pengumpul mikro).
+ * Dengan `mundur` (PR-2, penulis rencana & T3): pool muda jatuh ke 5 m lalu 1 m.
+ */
 export async function ambilLilinMc(
-  chain: string, ca: string, jumlah: number, pasokanDb: number | null, liqDb: number | null,
-): Promise<{ lilin: LilinMc[]; pasokan: number | null; liq: number | null; alasan: string | null }> {
-  const c = await fetchKlineOpen(chain as Chain, ca, "15m", jumlah).catch(() => [] as Candle[]);
-  if (c.length === 0) return { lilin: [], pasokan: pasokanDb, liq: liqDb, alasan: "GMGN tidak mengembalikan lilin 15 m" };
+  chain: string, ca: string, jumlah: number, pasokanDb: number | null, liqDb: number | null, mundur?: MundurResolusi,
+): Promise<{ lilin: LilinMc[]; pasokan: number | null; liq: number | null; alasan: string | null; resolusi?: ResolusiPr }> {
+  const ambil = mundur
+    ? await lilinDenganMundur(chain, ca, jumlah, mundur)
+    : { lilin: await fetchKlineOpen(chain as Chain, ca, "15m", jumlah).catch(() => [] as Candle[]), resolusi: "15m" as ResolusiPr };
+  const c = ambil.lilin;
+  if (c.length === 0) return { lilin: [], pasokan: pasokanDb, liq: liqDb, alasan: `GMGN tidak mengembalikan lilin ${mundur ? "15 m / 5 m / 1 m" : "15 m"}` };
   let pasokan = pasokanDb, liq = liqDb;
   if (pasokan === null || !(pasokan > 0)) {
     const info = await fetchTokenInfo(chain as Chain, ca).catch(() => null);
@@ -555,7 +673,7 @@ export async function ambilLilinMc(
     if (liq === null && t && typeof t.liquidityUsd === "number") liq = t.liquidityUsd;
   }
   if (pasokan === null || !(pasokan > 0)) return { lilin: [], pasokan: null, liq, alasan: "pasokan (mcap/harga) tidak terukur — rencana market cap tidak boleh ditebak" };
-  return { lilin: keMc(c, pasokan), pasokan, liq, alasan: null };
+  return { lilin: keMc(c, pasokan), pasokan, liq, alasan: null, resolusi: ambil.resolusi };
 }
 
 // ═══════════════════════════ 8. Simpan & rapor ═══════════════════════════
@@ -591,7 +709,7 @@ export function simpanRencana(
       r.mcKini, r.ath, f.liq, f.pasokan, r.nLilin,
       r.ada ? 1 : 0, r.alasan.slice(0, 600), r.level.some((z) => z.major) ? 1 : 0,
       JSON.stringify(r.level).slice(0, 8000), JSON.stringify(r.fib).slice(0, 2000),
-      JSON.stringify(r.skenario).slice(0, 8000), VERSI_ATURAN_PR,
+      JSON.stringify(r.skenario).slice(0, 8000), r.versiAturan || VERSI_ATURAN_PR,
     );
     return res.changes > 0 ? Number(res.lastInsertRowid) : null;
   }, null);
@@ -607,7 +725,7 @@ interface ParamPr {
   aktif: boolean; intervalDetik: number; chains: string[]; jamSumber: number;
   maksTokenPerTick: number; maksLacakPerTick: number; maksKartuPerJam: number; dedupJam: number;
   jedaGmgnMs: number; lilinJumlah: number; horizonLacakJam: number; minBar: number; rrMin: number;
-  zonaLebarPct: number; tolFibPct: number;
+  zonaLebarPct: number; tolFibPct: number; minBar5m: number; minBar1m: number;
 }
 
 const paramPr = (): ParamPr => {
@@ -617,11 +735,18 @@ const paramPr = (): ParamPr => {
     maksTokenPerTick: c.maksTokenPerTick, maksLacakPerTick: c.maksLacakPerTick, maksKartuPerJam: c.maksKartuPerJam,
     dedupJam: c.dedupJam, jedaGmgnMs: c.jedaGmgnMs, lilinJumlah: c.lilinJumlah, horizonLacakJam: c.horizonLacakJam,
     minBar: c.minBar, rrMin: c.rrMin, zonaLebarPct: c.zonaLebarPct, tolFibPct: c.tolFibPct,
+    minBar5m: c.minBar5m, minBar1m: c.minBar1m,
   };
 };
 
+/** Opsi mundur resolusi dari config — dipakai job PR dan pipa T3. */
+export const mundurDariConfig = (): MundurResolusi => {
+  const c = getConfig().penulisRencana;
+  return { minBar: c.minBar, minBar5m: c.minBar5m, minBar1m: c.minBar1m, jedaMs: c.jedaGmgnMs };
+};
+
 const opsiDari = (p: ParamPr, liq: number | null): Partial<OpsiRencana> =>
-  ({ minBar: p.minBar, rrMin: p.rrMin, zonaLebarPct: p.zonaLebarPct, tolFibPct: p.tolFibPct, likuiditasUsd: liq });
+  ({ minBar: p.minBar, minBar5m: p.minBar5m, minBar1m: p.minBar1m, rrMin: p.rrMin, zonaLebarPct: p.zonaLebarPct, tolFibPct: p.tolFibPct, likuiditasUsd: liq });
 
 /** Tulis satu rencana untuk satu kandidat (dipakai job dan `/rencana CA`). Satu–dua panggilan GMGN. */
 export async function rencanaUntuk(
@@ -629,7 +754,7 @@ export async function rencanaUntuk(
 ): Promise<{ r: Rencana; f: Forensik } | { tolak: string }> {
   const f = forensikRencana(db, k.tokenId, k.ca, now);
   if (f.gerbang?.vonis === "REJECT") return { tolak: `gerbang cepat REJECT — ${f.gerbang.alasan}` };
-  const d = await ambilLilinMc(k.chain, k.ca, p.lilinJumlah, f.pasokan, f.liq);
+  const d = await ambilLilinMc(k.chain, k.ca, p.lilinJumlah, f.pasokan, f.liq, { minBar: p.minBar, minBar5m: p.minBar5m, minBar1m: p.minBar1m, jedaMs: p.jedaGmgnMs });
   f.pasokan = d.pasokan; f.liq = d.liq;
   if (d.alasan !== null) return { r: kosongRencana(now, d.alasan, 0), f };
   return { r: tulisRencana(d.lilin, now, opsiDari(p, d.liq)), f };
@@ -728,16 +853,17 @@ export function teksRencana(db: Database.Database = getDb(), now = Date.now(), n
   const baris = aman(() => db.prepare(
     "SELECT symbol, ca, pada, mc_kini, n_sumber, sumber_alpha, gerbang_vonis, major, ada_rencana, alasan, skenario_json, hasil_json FROM rencana_bot ORDER BY pada DESC LIMIT ?",
   ).all(Math.max(1, Math.min(20, n))) as Array<{ symbol: string | null; ca: string; pada: number; mc_kini: number | null; n_sumber: number; sumber_alpha: string; gerbang_vonis: string | null; major: number; ada_rencana: number; alasan: string | null; skenario_json: string | null; hasil_json: string | null }>, []);
-  const semua = aman(() => db.prepare("SELECT hasil_json FROM rencana_bot WHERE hasil_json IS NOT NULL").all() as Array<{ hasil_json: string }>, []);
+  const semua = aman(() => db.prepare("SELECT hasil_json, versi_aturan FROM rencana_bot WHERE hasil_json IS NOT NULL").all() as Array<{ hasil_json: string; versi_aturan: string | null }>, []);
   const rekap = new Map<string, { n: number; sentuh: number; tp1: number; sl: number }>();
   for (const r of semua) {
     const h = aman(() => JSON.parse(r.hasil_json) as HasilSkenario[], []);
     if (!Array.isArray(h)) continue;
     for (const x of h) {
-      const a = rekap.get(x.kode) ?? { n: 0, sentuh: 0, tp1: 0, sl: 0 };
+      const kunciRekap = `${r.versi_aturan ?? "PR-1"} ${x.kode}`;   // versi TIDAK dicampur: PR-1 (fib dari puncak) ≠ PR-2 (fib dari dasar)
+      const a = rekap.get(kunciRekap) ?? { n: 0, sentuh: 0, tp1: 0, sl: 0 };
       a.n++; if (x.sentuh) a.sentuh++;
       if (x.hasil === "TP1") a.tp1++; else if (x.hasil === "SL") a.sl++;
-      rekap.set(x.kode, a);
+      rekap.set(kunciRekap, a);
     }
   }
   const total = aman(() => (db.prepare("SELECT COUNT(*) n FROM rencana_bot").get() as { n: number }).n, 0);
@@ -745,7 +871,7 @@ export function teksRencana(db: Database.Database = getDb(), now = Date.now(), n
     `📐 PENULIS RENCANA (${VERSI_ATURAN_PR}, ${c.aktif ? "aktif" : "MATI"}) — paper & kartu saja, tidak pernah membuka posisi`,
     `Rencana tersimpan: ${total} · dinilai ${new Date(now).toISOString().slice(0, 16)}Z`,
     "",
-    "Rekap hasil per skenario (n = rencana yang sudah dilacak):",
+    "Rekap hasil per VERSI & skenario (n = rencana yang sudah dilacak; versi tidak dicampur):",
     ...(rekap.size === 0 ? ["  belum ada hasil terlacak"] : [...rekap.entries()].sort().map(([k, a]) =>
       `  ${k}: n ${a.n} · zona tersentuh ${a.sentuh} · TP1 ${a.tp1} · SL ${a.sl}${a.tp1 + a.sl >= 30 ? "" : " (n < 30 → BELUM ada klaim hit rate)"}`)),
     "",

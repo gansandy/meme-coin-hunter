@@ -1805,13 +1805,16 @@ export const ConfigSchema = z.object({
     lilinJumlah: z.number().int().min(48).max(400).default(192),  // 192 × 15 m = 48 jam
     horizonLacakJam: z.number().min(6).max(168).default(48),
     minBar: z.number().int().min(16).max(200).default(32),
+    // PR-2 (19 Sep 2026) — POOL MUDA: lilin 15 m < minBar → 5 m (≥ minBar5m) → 1 m (≥ minBar1m). Kasus COINCAT (pool 80 menit).
+    minBar5m: z.number().int().min(12).max(200).default(24),
+    minBar1m: z.number().int().min(12).max(400).default(30),
     rrMin: z.number().min(1).default(1.5),
     zonaLebarPct: z.number().min(1).max(20).default(5),
     tolFibPct: z.number().min(0.5).max(10).default(3),
   }).default({
     aktif: true, intervalDetik: 300, chains: ["solana"], jamSumber: 24, maksTokenPerTick: 12, maksLacakPerTick: 4,
     maksKartuPerJam: 4, dedupJam: 6, jedaGmgnMs: 1500, lilinJumlah: 192, horizonLacakJam: 48, minBar: 32,
-    rrMin: 1.5, zonaLebarPct: 5, tolFibPct: 3,
+    minBar5m: 24, minBar1m: 30, rrMin: 1.5, zonaLebarPct: 5, tolFibPct: 3,
   }),
   // PIPA TERPADU — FASE 1 (PIPA-1, 19 Sep 2026): lem & grup. ALPHA → T0 cek ringan → T1 forensik → T2 narasi → T3 struktur.
   // TANPA logika strategi baru, TANPA posisi. Angka di sini ikut dibekukan di keputusan/aturanVersi.ts (PIPA-1).

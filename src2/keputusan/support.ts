@@ -592,3 +592,22 @@ export function konfluensiFib(lo: number, hi: number, fib: LevelFib[], tolPct = 
   const t = cocok[0]!;
   return `fib ${String(t.f.rasio).replace(".", ",")} ≈ ${t.f.harga >= 1 ? "$" + t.f.harga.toFixed(2) : "$" + t.f.harga.toPrecision(3)} (beda ${t.jarakPct.toFixed(1)} %)`;
 }
+
+// ============================================================================
+// FIBONACCI CARA BADIDOYO (PR-2, 19 Sep 2026) — 0 = DASAR impuls, 1 = PUNCAK.
+//
+// Bukti: chart RICH 11 Sep 13:06 WIB yang digambar pemilik grup MEMEBADI (data/badi-media/badi-alpha/1475.jpg):
+// dasar $1,46K · puncak $134K → 0,786 $106K · 0,618 $83,6K · 0,5 $67,9K · 0,382 $52,3K · 0,236 $32,8K (disorot).
+// Harga menembus 0,236 → ia menulis SKIP (struktur impuls habis).
+// `levelFibonacci` di atas mengukur dari PUNCAK (arah sebaliknya) dan TETAP dipakai label BP apa adanya — fungsi ini
+// TAMBAHAN, bukan pengganti. LABEL saja; skor `deteksiSupport` tidak disentuh.
+// ============================================================================
+
+export const RASIO_FIB_DASAR = [0.236, 0.382, 0.5, 0.618, 0.786] as const;
+
+/** level(r) = dasar + r × (puncak − dasar). MURNI. Kosong bila masukan tidak sah. Urutan: rasio naik (0,236 dulu). */
+export function levelFibDariDasar(dasar: number, puncak: number): LevelFib[] {
+  if (!(dasar > 0) || !(puncak > dasar) || !Number.isFinite(puncak)) return [];
+  const rentang = puncak - dasar;
+  return RASIO_FIB_DASAR.map((r) => ({ rasio: r, harga: dasar + rentang * r }));
+}

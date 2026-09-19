@@ -533,7 +533,7 @@ export const ATURAN_BEKU: AturanBeku[] = [
     },
   },
   {
-    nama: "PR_PLAN", versi: "PR-1", dibekukanPada: BEKU(2026, 9, 18, 20, 58), aktif: true,   // = 19 Sep 03:58 WIB
+    nama: "PR_PLAN", versi: "PR-1", dibekukanPada: BEKU(2026, 9, 18, 20, 58), aktif: false,   // = 19 Sep 03:58 WIB; DIGANTI PR-2 19 Sep (tetap terdaftar & beku, baris rencana_bot PR-1 tetap terbaca)
     rationale:
       "PENULIS RENCANA — perintah pemilik 19 Sep 2026: 'tiru cara grup MEMEBADI sepenuhnya oleh BOT: alpha dari banyak " +
       "sumber kita sendiri, forensik bot, bot MENULIS TRADING PLAN (level support + Fibonacci), kartu ke pemilik'. " +
@@ -569,6 +569,49 @@ export const ATURAN_BEKU: AturanBeku[] = [
       jamSumber: 24, lilinMenit: 15, lilinJumlah: 192, minBar: 32, zonaLebarPct: 5, tolFibPct: 3, rrMin: 1.5,
       pivotN: 2, binVolume: 40, impulsMaksBar: 8, impulsMinKali: 1.3, breakoutMinPct: 2, slBufferPct: 3,
       dedupPct: 3, horizonLacakJam: 48, maksTokenPerTick: 12, maksKartuPerJam: 4, dedupJam: 6, modalUsd: 0,
+    },
+  },
+  {
+    nama: "PR_PLAN", versi: "PR-2", dibekukanPada: BEKU(2026, 9, 19, 13, 17), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 20:17 WIB
+    rationale:
+      "PR-2 menggantikan PR-1 karena DUA bukti baru dari pemilik grup MEMEBADI (Badidoyo). " +
+      "(1) ARAH FIB: chart RICH 11 Sep 13:06 WIB (data/badi-media/badi-alpha/1475.jpg) — ia menggambar retracement dengan " +
+      "0 = DASAR impuls ($1,46K) dan 1 = PUNCAK ($134K): 0,786 $106K, 0,618 $83,6K, 0,5 $67,9K, 0,382 $52,3K, 0,236 $32,8K " +
+      "(disorot); harga menembus 0,236 => ia menulis SKIP. PR-1 mengukur dari PUNCAK (arah sebaliknya) dan tidak punya " +
+      "0,236, sehingga hitungan fib PR-1 (mis. CDOG, juicelee) TIDAK sebanding dengan miliknya. PR-2: level(r) = dasar + " +
+      "r x (puncak - dasar), r = 0,236/0,382/0,5/0,618/0,786; dasar = LOW SUMBU terendah sampai dengan puncak, puncak = " +
+      "HIGH SUMBU tertinggi as-of (PR-1 memakai close). Konfluensi = tengah zona struktur berjarak <= 3 % dari sebuah " +
+      "level. MAJOR = berimpit 0,5 ATAU 0,618 — pilihan MAJOR ini TITIK AWAL, BUKAN TEMUAN (kartu grup menyebut 'fib " +
+      "0.618' sebagai MAJOR; 0,5 kami tambahkan tanpa data) dan harus dinilai dari hasil. strukturHabis = MC as-of di " +
+      "bawah 0,236 => skenario beli-di-support (A dan B) TIDAK diterbitkan dari impuls itu (SKIP beralasan); C (kejar di " +
+      "atas resistance) tetap dinilai karena bukan beli-di-support. " +
+      "(2) POOL MUDA: COINCAT 19 Sep 19:36 WIB (pool 80 menit) — PR-1 menjawab 'data kurang: 22 lilin 15 m (minimum 32)' " +
+      "padahal Badidoyo menggambar support $45K dari +/- 12 lilin (konsolidasi tepat sesudah migrasi = pangkal impuls). " +
+      "PR-2: lilin 15 m < 32 => lilin 5 m (>= 24) => lilin 1 m (>= 30), jeda 1,5 dtk; semua kurang => TIDAK ADA RENCANA. " +
+      "Resolusi dicatat di rencana & kartu ('pool muda, level lebih rapuh'); konfirmasi/SL kartu memakai resolusi itu. " +
+      "PANGKAL IMPULS kini = MEDIAN close lilin KONSOLIDASI (lilin bersebelahan dengan lilin pangkal yang close-nya " +
+      "dalam +/- 10 % badan-bawah lilin pangkal), bukan low satu lilin; dan 'lompatan terbesar' kini = kenaikan market " +
+      "cap terbesar dalam USD (<= 8 lilin, >= 1,3x), bukan rasio terbesar — pada COINCAT nyata rasio terbesar jatuh di " +
+      "bonding curve $3k->$20k, bukan lompatan $45K->$200K yang digambar Badidoyo. Level terdalam (B) sah bila batas atas zonanya di " +
+      "atas invalidasi (dasar sumbu) DAN tidak di bawah pangkal impuls (level di bawahnya milik struktur sebelumnya, " +
+      "mis. retest bonding curve $7k pada COINCAT). Selebihnya SAMA dengan PR-1 (semesta, gerbang cepat, retest breakout, simpul " +
+      "volume, zona +/- 5 %, R:R >= 1,5, SL, TP, pelacak hasil). Pelacak hasil tetap membaca lilin 15 m. " +
+      "ANGKA KAMI (tanpa data; meleset => PR-3): minimum 24 lilin 5 m / 30 lilin 1 m, pita konsolidasi 10 %, MAJOR 0,5. " +
+      "PENGAKUAN BIAS: RICH, COINCAT, CDOG, juicelee SUDAH dilihat saat PR-2 dikarang => kecocokan pada token itu = " +
+      "eksplorasi desain. Evaluasi hanya sah dari baris rencana_bot ber-versi PR-2 sesudah waktu pembekuan; rekap " +
+      "/rencana memisahkan PR-1 dan PR-2. PAPER & KARTU SAJA.",
+    universe:
+      "Solana; token yang muncul di >= 1 sumber alpha internal dalam 24 jam; tanpa batas umur token; gerbang cepat BD " +
+      "bukan REJECT; lilin GMGN 15 m >= 32, atau 5 m >= 24, atau 1 m >= 30; pasokan (mcap/harga) terukur",
+    kasusDesainDilihat: [
+      ...KASUS_DESAIN_DILIHAT,
+      "DOG", "LCAT", "XP", "HUHCAT", "rencana TRADING PLAN MEMEBADI 15-18 Sep", "RICH", "COINCAT", "CDOG", "juicelee",
+    ],
+    nilai: {
+      jamSumber: 24, lilinMenit: 15, lilinJumlah: 192, minBar: 32, minBar5m: 24, minBar1m: 30, zonaLebarPct: 5, tolFibPct: 3,
+      rrMin: 1.5, pivotN: 2, binVolume: 40, impulsMaksBar: 8, impulsMinKali: 1.3, konsolidasiPct: 10, breakoutMinPct: 2,
+      slBufferPct: 3, dedupPct: 3, horizonLacakJam: 48, maksTokenPerTick: 12, maksKartuPerJam: 4, dedupJam: 6, modalUsd: 0,
+      fibArah: "dasar=0,puncak=1", fibRasio: "0.236/0.382/0.5/0.618/0.786", fibMajor: "0.5/0.618", fibHabis: 0.236, lompatanUkuran: "usd",
     },
   },
   {

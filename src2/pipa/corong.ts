@@ -167,8 +167,9 @@ export async function alatBaku(): Promise<AlatPipa> {
       return { hasil: h.hasil as "LOLOS" | "TOLAK" | "TIDAK_TAHU", alasan: h.alasan, bukti: h.bukti };
     },
     narasiTema: (db, now) => aman(() => mt.hitungMetaTema(db, now), []).map((m) => ({ keluarga: m.keluarga, momentum: m.momentum, nAlert24j: m.nAlert24j, ca: new Set(m.token.map((t) => kunciLonggar(t.ca))) })),   // metaTema sudah me-lowercase CA → hanya kunci LONGGAR
-    lilin: (chain, ca, pasokan, liq) => pr.ambilLilinMc(chain, ca, getConfig().penulisRencana.lilinJumlah, pasokan, liq),
-    tulis: (lilin, now, liq) => { const p = getConfig().penulisRencana; return pr.tulisRencana(lilin, now, { minBar: p.minBar, rrMin: p.rrMin, zonaLebarPct: p.zonaLebarPct, tolFibPct: p.tolFibPct, likuiditasUsd: liq }); },
+    // PR-2: T3 memakai mundur resolusi 15 m → 5 m → 1 m untuk pool muda (resolusi disimpulkan penulis dari jarak lilin).
+    lilin: (chain, ca, pasokan, liq) => pr.ambilLilinMc(chain, ca, getConfig().penulisRencana.lilinJumlah, pasokan, liq, pr.mundurDariConfig()),
+    tulis: (lilin, now, liq) => { const p = getConfig().penulisRencana; return pr.tulisRencana(lilin, now, { minBar: p.minBar, minBar5m: p.minBar5m, minBar1m: p.minBar1m, rrMin: p.rrMin, zonaLebarPct: p.zonaLebarPct, tolFibPct: p.tolFibPct, likuiditasUsd: liq }); },
     kartu: (db, topik, chain, ca, teks, now, opsi) => kirimKartuPipa(db, topik, chain, ca, teks, now, opsi ?? {}),
     deep: async (db, chain, ca, now, signal) => { const m = await import("./deepAnalysis.js"); return m.deepUntukToken(db, chain, ca, now, signal); },
   };
@@ -556,7 +557,7 @@ async function jalankanT3(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
   return {
     vonis: ambil ? "LOLOS" : r.ada ? "TOLAK" : "UNKNOWN", asOf: r.asOf, kartu,
     alasan: ambil ? `PLAN struktur ${r.skenario.filter((s) => s.ambil).map((s) => s.kode).join("/")} — BELUM dievaluasi Runner Detection` : r.ada ? "semua skenario SKIP (R:R / target tidak terdefinisi)" : r.alasan,
-    nilai: { ada: r.ada, terpenuhi, kartuPlanTeks, runnerDetection: "BELUM_ADA", mcKini: r.mcKini, ath: r.ath, invalidasi: r.invalidasi, impuls: r.impuls, fib: r.fib, level: r.level, resistance: r.resistance, skenario: r.skenario, nLilin: r.nLilin, versiRencana: r.versiAturan, pasokan: d.pasokan, liq: d.liq },
+    nilai: { ada: r.ada, terpenuhi, kartuPlanTeks, runnerDetection: "BELUM_ADA", mcKini: r.mcKini, ath: r.ath, invalidasi: r.invalidasi, impuls: r.impuls, fib: r.fib, level: r.level, resistance: r.resistance, skenario: r.skenario, nLilin: r.nLilin, resolusi: r.resolusi ?? "15m", strukturHabis: r.strukturHabis ?? false, versiRencana: r.versiAturan, pasokan: d.pasokan, liq: d.liq },
   };
 }
 
