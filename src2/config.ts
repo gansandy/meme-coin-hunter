@@ -71,10 +71,11 @@ export const ConfigSchema = z.object({
         alpha: z.number().int().default(0),
         cekStandar: z.number().int().default(0),
         forensik: z.number().int().default(0),
+        deteksiRunner: z.number().int().default(0),   // 🏃 RUNNER DETECTION (Fase 2); config lama tanpa kunci ini tetap sah
         siapEntry: z.number().int().default(0),
         pascaEntry: z.number().int().default(0),
-      }).default({ alpha: 0, cekStandar: 0, forensik: 0, siapEntry: 0, pascaEntry: 0 }),
-    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, siapEntry: 0, pascaEntry: 0 } }),
+      }).default({ alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0 }),
+    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0 } }),
     varianSinyal: z.array(z.string()).default(["W", "F", "F4"]),
   }),
   chains: z.object({
@@ -1822,9 +1823,20 @@ export const ConfigSchema = z.object({
     klaimBasiMenit: z.number().min(2).default(10),                 // klaim *_JALAN lebih tua dari ini dilepas kembali
     scanBatasAntreMs: z.number().int().min(1000).default(20_000),
     pakaiGerbangDistribusi: z.boolean().default(true),             // T1 memanggil rakitFakta HEMAT + gerbangDistribusi
-    newPairJam: z.number().min(0).default(6),
+    newPairJam: z.number().min(0).default(6),                      // USANG sejak 19 Sep (jalur NEW_PAIR kini dari MC); dipertahankan demi config & PIPA-1 beku
+    newPairMcUsd: z.number().min(0).default(40_000),               // jalur NEW_PAIR (jurus Ponyin) = MC < $40k — keputusan pemilik 19 Sep
     dayPhaseHari: z.number().min(1).default(3),
     maksKartuPerJam: z.number().int().min(0).max(30).default(6),   // per topik
+    // DEEP ANALYSIS (PIPA-DEEP-1, 19 Sep 2026): forensik dalam dihitung sendiri untuk token Solana lolos gerbang cepat T1.
+    deep: z.object({
+      aktif: z.boolean().default(true),
+      maksTokenPerJam: z.number().int().min(0).default(6),
+      maksPanggilanPerToken: z.number().int().min(1).max(25).default(25),
+      cacheMenit: z.number().min(1).default(30),
+      batasDetik: z.number().min(5).max(45).default(45),
+      jedaGmgnMs: z.number().int().min(1500).default(1500),
+      maksCadanganUmur: z.number().int().min(0).max(12).default(6),   // cadangan RPC umur wallet bila GMGN tak memberi
+    }).default({ aktif: true, maksTokenPerJam: 6, maksPanggilanPerToken: 25, cacheMenit: 30, batasDetik: 45, jedaGmgnMs: 1500, maksCadanganUmur: 6 }),
     alpha: z.object({
       intervalDetik: z.number().int().min(60).default(300),
       jendelaJam: z.number().min(1).max(72).default(24),
@@ -1840,7 +1852,8 @@ export const ConfigSchema = z.object({
     }),
   }).default({
     aktif: true, chains: ["solana", "bsc", "robinhood"], maksBatch: 4, dedupJam: 6, klaimBasiMenit: 10,
-    scanBatasAntreMs: 20_000, pakaiGerbangDistribusi: true, newPairJam: 6, dayPhaseHari: 3, maksKartuPerJam: 6,
+    scanBatasAntreMs: 20_000, pakaiGerbangDistribusi: true, newPairJam: 6, newPairMcUsd: 40_000, dayPhaseHari: 3, maksKartuPerJam: 6,
+    deep: { aktif: true, maksTokenPerJam: 6, maksPanggilanPerToken: 25, cacheMenit: 30, batasDetik: 45, jedaGmgnMs: 1500, maksCadanganUmur: 6 },
     alpha: {
       intervalDetik: 300, jendelaJam: 24, minKeluarga: 2, hijauMinUsd: 450, konfluensiMinCaller: 3,
       handleKuat: ["jewawut"], kanalGradeA: ["CA grade A"], maksAntreBaruPerPutaran: 12,

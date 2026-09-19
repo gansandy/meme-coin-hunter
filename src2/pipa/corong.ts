@@ -11,7 +11,8 @@
 // ATURAN DATA: UNKNOWN ≠ LOLOS (token berhenti di T0/T1); data hilang = null, tidak pernah 0; SEMUA nilai komponen
 // mentah as-of keputusan ditulis ke `pipa_nilai`.
 //
-// TODO (Fase 1b — BUKAN bagian fase ini): field `jalur` sudah diisi (NEW_PAIR < 6 jam / STRUKTUR / DAY_PHASE), tetapi
+// TODO (Fase 1b — BUKAN bagian fase ini): field `jalur` sudah diisi (NEW_PAIR = MC < $40k [keputusan pemilik 19 Sep,
+// bukan umur] / STRUKTUR / DAY_PHASE), tetapi
 // SEMUA jalur masih melewati T1–T3 yang sama. Jalur NEW_PAIR harus dialihkan ke `pipa/newPair.ts` (PY-FEEHIDUP,
 // PY-SCALP4, PY-DEXPAID) dan TIDAK melewati T3; DAY_PHASE ke `keputusan/dayPhase.ts`. Cek mikro T4 = Fase 2.
 import type Database from "better-sqlite3";
@@ -27,6 +28,7 @@ import { hitungSkorRug, type HasilSkorRug } from "../keputusan/skorRug.js";
 import { nilaiBundle, type VonisBundle } from "../keputusan/bundleSkor.js";
 import { alasanScamDariGmgnJsonStr } from "../keputusan/scamTransferIn.js";
 import { VERSI_PIPA, yieldLoop } from "./alphaMasuk.js";
+import { barisKartuDeep, putusanDeepT1, type DeepTercatat } from "./deepAnalysis.js";
 import { kartuCekStandar, kartuForensik, kartuSiapEntry, kirimKartuPipa, type TopikPipa, type VonisPipa } from "./kartu.js";
 
 const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { return jatuh; } };
@@ -52,6 +54,8 @@ export interface AlatPipa {
   lilin(chain: string, ca: string, pasokan: number | null, liq: number | null): Promise<{ lilin: LilinMc[]; pasokan: number | null; liq: number | null; alasan: string | null }>;
   tulis(lilin: LilinMc[], now: number, liq: number | null): Rencana;
   kartu(db: Database.Database, topik: TopikPipa, chain: string, ca: string, teks: string, now: number): boolean;
+  /** DEEP ANALYSIS (PIPA-DEEP-1) — opsional supaya alat tiruan lama tetap sah; tanpa ini deep dicatat "tidak dijalankan". */
+  deep?(db: Database.Database, chain: string, ca: string, now: number, signal?: AbortSignal): Promise<DeepTercatat>;
 }
 
 /** Alat produksi. Modul berat dimuat malas (sekali per tick) supaya uji tidak menyeret jaringan/GramJS. */
@@ -74,6 +78,7 @@ export async function alatBaku(): Promise<AlatPipa> {
     lilin: (chain, ca, pasokan, liq) => pr.ambilLilinMc(chain, ca, getConfig().penulisRencana.lilinJumlah, pasokan, liq),
     tulis: (lilin, now, liq) => { const p = getConfig().penulisRencana; return pr.tulisRencana(lilin, now, { minBar: p.minBar, rrMin: p.rrMin, zonaLebarPct: p.zonaLebarPct, tolFibPct: p.tolFibPct, likuiditasUsd: liq }); },
     kartu: (db, topik, chain, ca, teks, now) => kirimKartuPipa(db, topik, chain, ca, teks, now),
+    deep: async (db, chain, ca, now, signal) => { const m = await import("./deepAnalysis.js"); return m.deepUntukToken(db, chain, ca, now, signal); },
   };
 }
 
@@ -129,11 +134,17 @@ export function selesaikanTahap(db: Database.Database, id: number, tahap: Tahap,
 
 // ═══════════════════════════ 2. Tahap (fungsi vonis MURNI + pembungkus) ═══════════════════════════
 
-export function jalurDari(umurJam: number | null): JalurPipa | null {
-  if (umurJam === null || !Number.isFinite(umurJam)) return null;
+/**
+ * Pemilih field `jalur`. KEPUTUSAN PEMILIK 19 Sep 2026: jalur NEW_PAIR (jurus Ponyin) = token dengan MARKET CAP < $40.000
+ * — BUKAN berdasarkan umur. $40k–$500k = semesta ambang MEMEBADI (deep analysis memakai ambang mereka persis);
+ * > $500k = deep melaporkan nilai mentah ❔. MC tak terukur → jalur null (tidak ditebak dari umur).
+ * Logika new pair sendiri tetap TODO (Fase 1b); ini hanya FIELD.
+ */
+export function jalurDari(umurJam: number | null, mcUsd: number | null = null): JalurPipa | null {
+  if (mcUsd === null || !Number.isFinite(mcUsd)) return null;
   const c = getConfig().pipa;
-  if (umurJam < c.newPairJam) return "NEW_PAIR";
-  if (umurJam >= c.dayPhaseHari * 24) return "DAY_PHASE";
+  if (mcUsd < c.newPairMcUsd) return "NEW_PAIR";
+  if (umurJam !== null && Number.isFinite(umurJam) && umurJam >= c.dayPhaseHari * 24) return "DAY_PHASE";
   return "STRUKTUR";
 }
 
@@ -197,7 +208,7 @@ async function jalankanT0(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
   const v = vonisT0(cek, data);
   const umurMenit = cek?.pasar.umurMenit ?? data?.umurMenit ?? null;
   const umurJam = umurMenit === null ? null : umurMenit / 60;
-  const jalur = jalurDari(umurJam);
+  const jalur = jalurDari(umurJam, cek?.pasar.mc ?? data?.mcapUsd ?? null);
   let barisScan: string | null = null;
   if (scan && !scan.gagal) { const m = await import("../belajar/scanGrup.js"); barisScan = aman(() => m.barisScanRingkas(scan), null); }
   a.kartu(db, "cekStandar", b.chain, b.ca, kartuCekStandar({
@@ -216,7 +227,7 @@ async function jalankanT0(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
   };
 }
 
-async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now: number): Promise<HasilTahap> {
+async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now: number, signal?: AbortSignal): Promise<HasilTahap> {
   const g = aman(() => a.gerbangCepat(db, b.token_id, b.ca, now), { gerbang: null, pasokan: null, liq: null, mcap: null });
   const tok = b.token_id === null ? undefined : aman(() => db.prepare("SELECT security_json, gmgn_json, liquidity_usd, mcap_usd, vol24h_usd FROM tokens WHERE id = ?").get(b.token_id) as
     { security_json: string | null; gmgn_json: string | null; liquidity_usd: number | null; mcap_usd: number | null; vol24h_usd: number | null } | undefined, undefined);
@@ -234,7 +245,17 @@ async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
   let dist: Awaited<ReturnType<AlatPipa["distribusi"]>> = null;
   if (getConfig().pipa.pakaiGerbangDistribusi && b.token_id !== null) dist = await a.distribusi(b.token_id, b.chain).catch(() => null);
 
-  const v = vonisT1({ gerbang: g.gerbang, rug, bundle, distribusi: dist, scam, scamTerukur: !!gmgn });
+  let v = vonisT1({ gerbang: g.gerbang, rug, bundle, distribusi: dist, scam, scamTerukur: !!gmgn });
+
+  // DEEP ANALYSIS (PIPA-DEEP-1): HANYA sesudah gerbang cepat LOLOS. GAGAL/AVOID = TOLAK; WARN tidak menolak;
+  // tak terukur (RPC/kuota/cakupan < 50 %) → T1 tetap maju, kartu & pipa_nilai menandai "deep: ❔ …".
+  let deep: DeepTercatat | null = null; let deepTanda: string | null = null;
+  if (v.vonis === "LOLOS" && b.chain === "solana" && getConfig().pipa.deep.aktif) {
+    deep = a.deep ? await a.deep(db, b.chain, b.ca, now, signal).catch((err): DeepTercatat => ({ hasil: null, dariCache: false, sebabKosong: `galat: ${String(err).slice(0, 100)}`, nPanggilan: 0, durasiMs: 0, catatan: [] })) : null;
+    const p = putusanDeepT1(deep?.hasil ?? null, deep?.sebabKosong ?? "tidak dijalankan");
+    deepTanda = p.tanda;
+    v = p.tolak ? { vonis: "TOLAK", alasan: p.tolak } : { vonis: v.vonis, alasan: `${v.alasan} · ${p.tanda}` };
+  }
   const ikon = (ok: boolean | null, warn = false): "✅" | "⚠️" | "❌" | "❔" => (ok === null ? "❔" : ok ? (warn ? "⚠️" : "✅") : "❌");
   a.kartu(db, "forensik", b.chain, b.ca, kartuForensik({
     symbol: b.symbol, chain: b.chain, ca: b.ca, vonis: v.vonis, alasan: v.alasan, gerbang: g.gerbang,
@@ -244,9 +265,11 @@ async function jalankanT1(db: Database.Database, b: BarisPipa, a: AlatPipa, now:
       { nama: "distribusi holder", ikon: dist === null ? "❔" : dist.hasil === "TIDAK_TAHU" ? "❔" : ikon(dist.hasil === "LOLOS"), detail: dist?.alasan ?? "tidak terukur" },
       { nama: "scam transfer-in", ikon: scam ? "❌" : gmgn ? "✅" : "❔", detail: scam ?? (gmgn ? "tidak terdeteksi" : "tidak terukur") },
     ],
+    deep: deep?.hasil ? barisKartuDeep(deep.hasil) : deepTanda ? [`🔬 DEEP ANALYSIS — ${deepTanda}`] : undefined,
     deep5: ds ? [{ nama: "fresh", nilai: pct(ds.freshPct) }, { nama: "insider", nilai: pct(ds.insiderPct) }, { nama: "top10", nilai: pct(ds.top10Pct) }, { nama: "bundle", nilai: pct(ds.bundlePct) }, { nama: "dev", nilai: ds.devRiwayat ?? "❔" }] : [],
   }), now);
-  return { vonis: v.vonis, alasan: v.alasan, asOf: now, nilai: { gerbang: g.gerbang, mcap: g.mcap, liq: g.liq, pasokan: g.pasokan, rug, bundle, distribusi: dist, scam, scamTerukur: !!gmgn, deep5 } };
+  return { vonis: v.vonis, alasan: v.alasan, asOf: now, nilai: { gerbang: g.gerbang, mcap: g.mcap, liq: g.liq, pasokan: g.pasokan, rug, bundle, distribusi: dist, scam, scamTerukur: !!gmgn, deep5,
+    deep: deep ? { tanda: deepTanda, dariCache: deep.dariCache, sebabKosong: deep.sebabKosong, nPanggilan: deep.nPanggilan, durasiMs: deep.durasiMs, catatan: deep.catatan, hasil: deep.hasil } : deepTanda ? { tanda: deepTanda, hasil: null } : null } };
 }
 
 function jalankanT2(db: Database.Database, b: BarisPipa, tema: ReturnType<AlatPipa["narasiTema"]>, now: number): HasilTahap {
@@ -311,7 +334,7 @@ export async function corongTick(now = Date.now(), signal?: AbortSignal, db: Dat
       let h: HasilTahap; let tambahan: { jalur?: string | null; umurJam?: number | null } = {};
       try {
         if (tahap === "T0") { const x = await jalankanT0(db, b, a, now); h = x.h; tambahan = { jalur: x.jalur, umurJam: x.umurJam }; ring.t0++; }
-        else if (tahap === "T1") { h = await jalankanT1(db, b, a, now); ring.t1++; }
+        else if (tahap === "T1") { h = await jalankanT1(db, b, a, now, signal); ring.t1++; }
         else if (tahap === "T2") { tema ??= a.narasiTema(db, now); h = jalankanT2(db, b, tema, now); ring.t2++; }
         else { h = await jalankanT3(db, b, a, now); ring.t3++; }
       } catch (err) {

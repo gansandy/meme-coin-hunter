@@ -6,10 +6,12 @@ import { notifyPipa } from "../events.js";
 import type { HasilGerbang as GerbangBd } from "../belajar/bd.js";
 import type { Rencana } from "../belajar/penulisRencana.js";
 
-export type TopikPipa = "alpha" | "cekStandar" | "forensik" | "siapEntry" | "pascaEntry";
-export const TOPIK_PIPA: TopikPipa[] = ["alpha", "cekStandar", "forensik", "siapEntry", "pascaEntry"];
+// ENAM topik (keputusan pemilik 19 Sep), urut: alpha → standardCheck → deepAnalysis → runnerDetection (8 cek mikro + skor
+// SEBELUM entry, Fase 2) → readyEntry → runnerState (pemantauan SESUDAH entry).
+export type TopikPipa = "alpha" | "cekStandar" | "forensik" | "deteksiRunner" | "siapEntry" | "pascaEntry";
+export const TOPIK_PIPA: TopikPipa[] = ["alpha", "cekStandar", "forensik", "deteksiRunner", "siapEntry", "pascaEntry"];
 export const NAMA_TOPIK: Record<TopikPipa, string> = {
-  alpha: "🛰 ALPHA", cekStandar: "✅ CEK STANDAR", forensik: "🔬 DEEP ANALYSIS", siapEntry: "📐 READY ENTRY", pascaEntry: "🧭 RUNNER STATE",
+  alpha: "🛰 ALPHA", cekStandar: "✅ CEK STANDAR", forensik: "🔬 DEEP ANALYSIS", deteksiRunner: "🏃 RUNNER DETECTION", siapEntry: "📐 READY ENTRY", pascaEntry: "🧭 RUNNER STATE",
 };
 export const topikSah = (s: string | null | undefined): s is TopikPipa => !!s && (TOPIK_PIPA as string[]).includes(s);
 
@@ -47,18 +49,19 @@ export function pasangTopik(teks: string, chatId: number, threadId: number | nul
   // internal TIDAK diganti supaya config/tabel lama tetap sah; /pasang menerima nama baru maupun lama.
   const ALIAS: Record<string, TopikPipa> = {
     deepanalysis: "forensik", deep: "forensik", deepanalisis: "forensik",
+    runnerdetection: "deteksiRunner", detection: "deteksiRunner", deteksirunner: "deteksiRunner",
     runnerstate: "pascaEntry", runner: "pascaEntry",
     standardcheck: "cekStandar", standard: "cekStandar", readyentry: "siapEntry", ready: "siapEntry",
   };
   const kunci = nama.toLowerCase().replace(/[^a-z]/g, "");
   const cocok = TOPIK_PIPA.find((t) => t.toLowerCase() === kunci) ?? ALIAS[kunci];
-  if (!cocok) return { ok: false, topik: null, pesan: "Pakai: /pasang <alpha|standardCheck|deepAnalysis|runnerState|readyEntry> — diketik DI DALAM topik yang dituju." };
+  if (!cocok) return { ok: false, topik: null, pesan: "Pakai: /pasang <alpha|standardCheck|deepAnalysis|runnerDetection|readyEntry|runnerState> — diketik DI DALAM topik yang dituju." };
   if (!threadId || !Number.isFinite(threadId)) return { ok: false, topik: cocok, pesan: "Perintah ini harus diketik DI DALAM sebuah topik (grup ber-forum). Pesan ini tidak membawa message_thread_id." };
   const c = getConfig();
   const g = c.telegram.grupPipa;
   if (g.chatId && g.chatId !== chatId) {
     // pindah grup: topik lama tidak berlaku di grup baru
-    g.topik = { alpha: 0, cekStandar: 0, forensik: 0, siapEntry: 0, pascaEntry: 0 };
+    g.topik = { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0 };
   }
   g.chatId = chatId;
   g.topik[cocok] = threadId;
@@ -133,13 +136,14 @@ export function kartuCekStandar(f: { symbol: string | null; chain: string; ca: s
   ].join("\n");
 }
 
-export function kartuForensik(f: { symbol: string | null; chain: string; ca: string; vonis: VonisPipa; alasan: string; gerbang: GerbangBd | null; tambahan: Array<{ nama: string; ikon: "✅" | "⚠️" | "❌" | "❔"; detail: string }>; deep5: Array<{ nama: string; nilai: string }> }): string {
+export function kartuForensik(f: { symbol: string | null; chain: string; ca: string; vonis: VonisPipa; alasan: string; gerbang: GerbangBd | null; tambahan: Array<{ nama: string; ikon: "✅" | "⚠️" | "❌" | "❔"; detail: string }>; deep5: Array<{ nama: string; nilai: string }>; deep?: string[] }): string {
   const ik = (v: string): string => (v === "lolos" ? "✅" : v === "warn" ? "⚠️" : v === "gagal" ? "❌" : "❔");
   return [
     kepala(`🔬 FORENSIK ${IKON[f.vonis]} ${f.vonis}`, f.symbol, f.chain, f.ca),
     ...(f.gerbang ? [`Gerbang cepat (${f.gerbang.skorKepatuhanPct.toFixed(0)} % ✅):`, ...f.gerbang.baris.map((b) => `${ik(b.vonis)} ${b.nama}: ${b.detail}`)] : ["❔ gerbang cepat: tidak ada snapshot as-of — tidak terukur"]),
     ...f.tambahan.map((t) => `${t.ikon} ${t.nama}: ${t.detail}`),
     ...(f.deep5.length ? [`Deep-5 (PROKSI KARTU scan, bukan on-chain): ${f.deep5.map((d) => `${d.nama} ${d.nilai}`).join(" · ")}`] : ["Deep-5 (proksi kartu): tidak ada kartu scan — ❔"]),
+    ...(f.deep ?? []),
     `Putusan: ${f.alasan}`,
   ].join("\n");
 }

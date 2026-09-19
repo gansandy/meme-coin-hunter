@@ -32,7 +32,8 @@ export type NamaAturan =
   // PENULIS RENCANA: bot MENULIS trading plan sendiri dengan cara mereka (19 Sep 2026) — paper & kartu saja.
   | "PR_PLAN"
   // PIPA TERPADU Fase 1 (19 Sep 2026): lem ALPHA → T0 → T1 → T2 → T3 + aturan masuk topik ALPHA. Tanpa posisi.
-  | "PIPA";
+  | "PIPA"
+  | "PIPA-DEEP";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -588,6 +589,35 @@ export const ATURAN_BEKU: AturanBeku[] = [
     nilai: {
       jendelaJam: 24, minKeluarga: 2, hijauMinUsd: 450, konfluensiMinCaller: 3, dedupJam: 6, maksBatch: 4,
       pajakTolakPct: 10, newPairJam: 6, dayPhaseHari: 3, maksKartuPerJam: 6, modalUsd: 0,
+    },
+  },  {
+    nama: "PIPA-DEEP", versi: "PIPA-DEEP-1", dibekukanPada: BEKU(2026, 9, 19, 9, 5), aktif: true,   // waktu nyata penulisan (UTC)
+    rationale:
+      "DEEP ANALYSIS topik T1 — perintah pemilik 19 Sep 2026: forensik dalam dihitung SENDIRI meniru cek bot MEMEBADI " +
+      "(deep_ca.py, fee-wash gate, wallet-forensics), 'samakan untuk under 500k': ambang mereka dipakai PERSIS hanya bila " +
+      "MC <= $500k; di atas itu / MC tak terukur setiap komponen melaporkan nilai mentah dengan vonis UNKNOWN. Hanya token " +
+      "SOLANA yang gerbang cepat T1-nya LOLOS. Komponen: (1) fresh wallet 48 j dari 20 sampel holder non-pool, GAGAL > 50 % " +
+      "(min 10 terukur); (2) top-10 lahir < umur token + 6 j, GAGAL >= 6; (3) wallet fresh top-10 satu funder >= 2 = WARN; " +
+      "(4) saldo top-10 < 2 SOL = WARN saja; (5) top-10 exit >= 50 % — MEMEBADI hanya pernah menulis PASS (0-1/10), > 1 = WARN; " +
+      "(6) fee dev (GMGN total_fee, SOL) vs patokan MC/10000 SOL: >= 70 % LOLOS, 40-70 % WARN, < 40 % GAGAL; (7) transfer-in " +
+      ">= 10/15 top holder = bendera (WARN), sumber berulang >= 15 % supply = WAIT_BUNDLE_REDUCE; (8) dev >= 100 token = " +
+      "GAGAL/AVOID, 20-99 WARN; (9) escrow kasar (pemilik akun = Streamflow/Jupiter Lock/akun token mandiri) = WARN + " +
+      "WAIT_UNLOCK. Skor insider 0-100: transfer-in >=10 +30 (7-9 +15), sumber berulang >=15 % +20 (5-15 % +10), escrow +15, " +
+      "pra-open +10, funder sama +5/wallet maks 15, top-10 fresh +2/wallet maks 10, fresh48 > 50 % +5, dev pabrik +5, dev " +
+      "wallet < 48 j saat token lahir +5. Rekomendasi: AVOID (dev pabrik / komponen GAGAL / skor >= 70) > WAIT_UNLOCK > " +
+      "WAIT_BUNDLE_REDUCE > WAIT_LIQUIDITY (< $20k soft, BUKAN $2M mereka) > MONITOR (skor >= 30 / bendera transfer-in / " +
+      "cakupan < 50 %) > BUY_NOW. T1: komponen GAGAL atau AVOID = TOLAK; WARN tidak menolak; cakupan < 50 % / kuota / RPC " +
+      "gagal = T1 tetap maju bertanda 'deep: ❔'. UNKNOWN tidak pernah dibaca lolos; data hilang = null. Tanpa posisi. " +
+      "FIELD jalur sejak versi ini (keputusan pemilik 19 Sep): NEW_PAIR = MC < $40k (bukan umur < 6 jam seperti PIPA-1); " +
+      "$40k-$500k = ambang MEMEBADI; > $500k = nilai mentah. MC tak terukur = jalur null. Masih field saja.",
+    universe:
+      "solana; token pipa yang lolos gerbang cepat T1; <= 6 token/jam, <= 25 panggilan jaringan & <= 45 dtk per token, cache 30 menit",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "PVP", "PAD", "Moth", "LCAT"],
+    nilai: {
+      mcMaksUsd: 500000, freshJam: 48, freshSampel: 20, freshMinTerukur: 10, freshGagalPct: 50, top10LahirJam: 6, top10LahirGagal: 6,
+      saldoSolMin: 2, exitJualPct: 50, exitLolosMaks: 1, feePembagiMc: 10000, feeLolosPct: 70, feeWarnPct: 40, transferInSampel: 15,
+      transferInBendera: 10, sumberBerulangPctSupply: 15, devPabrik: 100, devWarnMin: 20, likuiditasSoftUsd: 20000,
+      newPairMcUsd: 40000, skorAvoid: 70, skorMonitor: 30, cakupanMinPct: 50, maksTokenPerJam: 6, maksPanggilanPerToken: 25, cacheMenit: 30, modalUsd: 0,
     },
   },
 ];

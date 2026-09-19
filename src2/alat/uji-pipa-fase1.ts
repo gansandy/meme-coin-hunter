@@ -185,7 +185,7 @@ console.log("\n6. /pasang menyimpan thread id; fallback ke chat utama");
 {
   const tg = getConfig().telegram;
   const cadangan = JSON.parse(JSON.stringify(tg.grupPipa)) as Config["telegram"]["grupPipa"];
-  tg.grupPipa = { chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, siapEntry: 0, pascaEntry: 0 } };
+  tg.grupPipa = { chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0 } };
   let disimpan: Config | null = null;
   const simpan = (c: Config): void => { disimpan = c; };                       // TIDAK menulis config.json
   const log: string[] = [];
@@ -200,6 +200,9 @@ console.log("\n6. /pasang menyimpan thread id; fallback ke chat utama");
   harap(h.ok && ds !== null && ds.telegram.grupPipa.chatId === -100123 && ds.telegram.grupPipa.topik.alpha === 77, "/pasang alpha menyimpan chat id + message_thread_id lewat saveConfig");
   pasangTopik("/pasang siapEntry", -100123, 88, simpan);
   harap(tg.grupPipa.topik.alpha === 77 && tg.grupPipa.topik.siapEntry === 88, "topik kedua tidak menimpa topik pertama");
+  harap(["runnerDetection", "detection", "deteksiRunner", "runner-detection"].every((n) => pasangTopik(`/pasang ${n}`, -100123, 91, simpan).topik === "deteksiRunner") && tg.grupPipa.topik.deteksiRunner === 91, "/pasang runnerDetection|detection|deteksiRunner → topik BARU deteksiRunner");
+  harap(pasangTopik("/pasang runnerState", -100123, 92, simpan).topik === "pascaEntry" && pasangTopik("/pasang runner", -100123, 92, simpan).topik === "pascaEntry" && tg.grupPipa.topik.deteksiRunner === 91, "/pasang runnerState|runner tetap → pascaEntry (tidak menimpa deteksiRunner)");
+  harap(/alpha\|standardCheck\|deepAnalysis\|runnerDetection\|readyEntry\|runnerState/.test(pasangTopik("/pasang ngawur", -100123, 7, simpan).pesan), "bantuan /pasang memuat keenam nama Inggris");
   log.length = 0;
   harap((await kirimKeTopik("alpha", "halo", p, tg)) === "topik" && log[0] === "ke:-100123:77", "sesudah dipasang → dikirim ke thread 77");
   harap((await kirimKeTopik("forensik", "halo", p, tg)) === "utama", "topik yang BELUM dipasang tetap jatuh ke chat utama");
