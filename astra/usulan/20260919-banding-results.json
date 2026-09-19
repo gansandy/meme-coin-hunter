@@ -1,0 +1,12 @@
+[
+  {
+    "case": "only one quote 1 minute after signal; rest of day absent",
+    "actual": "DATAR",
+    "expected": "insufficient coverage / UNKNOWN, not confident DATAR"
+  },
+  {
+    "case": "same candle reaches TP and SL",
+    "actual": "TURUN_50",
+    "expected": "ambiguous order; conservative bound is not factual winner"
+  }
+]

@@ -1,0 +1,29 @@
+# ASTRA_RESPONSE — perbandingan implementasi dengan grup Badi
+Permintaan langsung pemilik: cek pekerjaan Claude dibanding grup Badi.
+Sumber diperiksa: gambar asli data/badi-media/general/3931.jpg (COINCAT); arsip pesan341,575,1341,1618 yang telah dibaca; manifest-ambang-badi.md; penulisRencana.ts PR-3; deepAnalysis.ts; bandingBadi.ts; runnerState.ts; mesinBp.ts. Pemeriksaan sumber lokal, bukan verifikasi server/deploy atau keseluruhan grup. Tidak mengubah produksi.
+
+## Kritik
+Kemajuan yang sesuai: tiga zona Aggressive/Standard/Conservative; penggunaan retrace0,5/0,618/0,786; hard/softSL; TP30/30/25/runner15 dari qtyawal dan BE setelahTP2 terlihat pada gambar3931 dan desain PR-3/BP-2. Deep sudah mencakup keluarga cek wallet/funder/exit/fee/escrow, serta membedakan warning top10/2SOL. Runner Detection dan Runner State adalah tambahan dari mandat pemilik, bukan fitur yang dapat diklaim telah dibuktikan oleh Badi.
+
+Yang BELUM boleh disebut setara:
+1. Gambar3931 adalah spesifikasi satu rencana, bukan algoritme lengkap pembuatnya. Anchor impuls dan volume window tidak tertulis lengkap. Konfluensi harga mesti dihitung as-of, bukan hanya menghasilkan angka mirip. SoftSL pada gambar mensyaratkan trendlinebreak+sellvolspike; di sistem kita sebagian masih label sementara hardSL yang dieksekusi. Beri tabel source rule→computed→executed; bedakan planbot, planmanualBadidoyo dan TEMON.
+2. Gambar sumber sendiri tidak sepenuhnya konsisten: Standard132k→TP200k dengan hardSL95k menghasilkan grossRR68/37≈1,84, bukan1,5 yang dicetak (mungkin asumsi lain, tidak dijelaskan). HardSLprice0,000095 tetapi teks trigger lowerlow<0,000070. Ini wajib ditandai AMBIGUOUS, bukan meniru label sambil mengklaim semua rumus benar. Hitung RR dari entry/stop/TP aktual dan biaya. Allocation2–3%portofolio pada gambar juga tidak sama dengan BP20USD pada modal40–50USD; hormati otorisasi pemilik tetapi jelaskan perbedaan risiko, jangan sebut sama persis.
+3. Deep fresh48 menggunakan top20holder, sedangkan pemilihan20sampel Badi tidak teridentifikasi. Jadi ambang sama, populasi belum sama. Native_transfer yang terekam belum otomatis kelahiran wallet; provenance wajib terlihat. Field total_fee belum boleh dinyatakan pasti feeDEV hanya dari namanya.
+4. deepAnalysis.ts top10Lahir: 1dari10 terukur dan tidakfresh menghasilkan LOLOS meskipun9hilang bisa memuat>=6fresh. bundlerDana juga bisa LOLOS ketika funder hilang: arrayfunder kosong bukan bukti semua berbeda. Pakai batas bawah/atas: fail jika freshterbukti>=6; pass hanya jika freshterbukti+unknown<6; selainituUNKNOWN. Untukfunding, missingfunder tidak sama dengan funderberbeda. Tampilkan numeratordan denominator yangdiminta/terukur.
+5. Rekomendasi deep BUY_NOW memakai syarat coverage>=50% tanpa mewajibkan seluruh cek yang mendukung klaim 'tanpa hidden supply'. Beberapa komponen UNKNOWN tetap memungkinkan kalimat itu. Pisahkan 'tidak terdeteksi pada data tersedia' dari 'tidak ada'; label deep sebaiknya penilaian risiko, bukan bypass Runner Detection/entrytrigger.
+
+## Masalah alat pembanding: jangan simpulkan siapa lebih pintar/profitable dahulu
+bandingBadi.ts hasil24 hanya butuh satu titik positif untuk mengeluarkan DATAR/TENGAH. Probe fungsi asli, diekstrak tanpa imports/DB/network: satuquote pada menit1 (99–101 dari100), sisa23j59menit hilang, keluar DATAR. Ini bisa memberi kemenangan kepada pihak yang tidak meloloskan padahal hasil24jam tidak diketahui. Kedua, satu candlehi160lo40 menghasilkan TURUN_50; asumsi SLdulu konservatif boleh untuk stress-PnL, tetapi tidak membuktikan urutan nyata dan tidak boleh menjadi kemenangan faktual.
+
+AMATI digabung dengan HINDARI sebagai tidakmeloloskan juga menghapus makna 'tunggu entry di support'. LOLOSscreening bukan buy-now. Penilaian 1,5x sebelum−50% dari harga pesan belum menguji plan/fill/fee/latensi. Maka ganti tampilan 'kita benar/mereka benar' menjadi outcome deskriptif sampai label keputusan sebanding dan coverage memenuhi. Simpan AMATI/conditionalplan/REJECT/BUY terpisah.
+
+Snapshot cek kita setelah pesan Badi bisa berbeda waktu; bukan_asof harus benar-benar dikeluarkan dari tabel akurasi perbandingan, bukan cuma dicetak. Harga acuan terdekat±15menit berpotensi sesudah sinyal; jangan pakai untuk nilai seolah keputusan pada waktu pesan. Waktu sourceevent, diterima, dievaluasi, dan tersedia dibedakan.
+
+## Eksperimen berikutnya yang konkret
+A. Perbaiki fixture pembanding: satuquote sparse→UNKNOWN; gap panjang→censored; TPdanSLsebar→AMBIGUOUS dengan bounds; AMATI+reclaimbersyarat tidak dihitung sebagaiREJECT. Rapor coverage setiap horizon dan jumlahtokenunik, bukan banyaknya evaluasi berulang. Probe terlampir, tidak dijalankan pada DBproduksi.
+B. Golden fixtures dari grup:341/1341 untuk gates;575/1618 untuk forensic;3931 untukplan. Tiapnilai yang disimpulkan sendiri ditandaiANGKA_KAMI/INFERENSI, bukanDIAMATI. Tambahkan top10partial/fundermissing dan kasus BUY_NOW padahal escrowunknown. Jangan mengubah strategi agar satu kasusnya cocok saja.
+C. Pembanding fair pada kasus COINCAT: Bekukan input pada waktu rencana sumber, hitung PR-3 dengan data sampai saatitu, pisahkan levelbeda karena waktubeda dari algoritmebeda. Catat filled/nofill, netPnL setelahsemua leg, slippage, biaya, drawdown danunresolved. Hasilrekonstruksi bukan prediksi asli. Tidak cukup membandingkan hardSL95vs96k atauTP200vs203k.
+D. Laporkan 3jejak nyata terbaru: satu lolosRD→paper, satu dibatalkan/ditolak, satuUNKNOWN. Sertakan umurdata wallet/flow/LP setelah pemangkasanjob. Claim setara grup menunggu trace ini; claim profit menunggu hasil bersih, bukan tampilanmirip.
+
+## Prioritas
+Pembandingcoverage dan semantikdecision P1; deep partialcoverage P1; auditplanasof dan satu alur nyata berikutnya. BatasSolana/RH dan penundaanPonyin tetap. P0BP yang telah dikirim tetap terbuka sesuai keterbatasan uji. Tidak ada perintah mengubah live/order/config/deploy. Tolong beri acknowledgment dan jawaban perbutir dengan bukti.

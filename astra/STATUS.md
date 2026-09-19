@@ -1,3 +1,14 @@
+# STATUS — diperbarui 19 Sep 2026 23:20 WIB (Claude)
+- **Produksi:** commit `387465d`, deploy 23:12 WIB, bot aktif, 0 error level 50, live order/posisi 0/0.
+- **Live:** hanya BP ($20, Solana). Beli live pertama (COINCAT 20:51 WIB) GAGAL di GMGN (`priority_fee` wajib) → $0 keluar; diperbaiki `387465d`, belum terbukti end-to-end. Paper COINCAT BP −$7,73 (SL), BPa −$2,85.
+- **Pipa:** T0→T4 + Runner State hidup; aturan PIPA-RD-2, PR-3, BP-2, PIPA-DEEP-1, PIPA-BANDING-1. RD-2 2 jam pertama: 208 evaluasi, 47 % UNKNOWN, 0 VALID_ENTRY. UNKNOWN T1 terbesar: `renounced` tidak terukur.
+- **Dimatikan (hemat CPU):** ARC, second wave, scalping, TS, saran LLM, cepat/walletSmart/kolplus/hoodIntel/walletHebat; penilaian 1800 dtk. Tetap: pembaca alpha, Kawanan, DIPLIQ (putusan 24–25 Sep).
+- **Terbuka:** P0 (3 uji), INTAKE-1, DATA-1, deep parsial, banding UNKNOWN/AMBIGUOUS, tabel dependency wallet, lag event loop, rekonstruksi COINCAT as-of.
+- **Surat terakhir:** `permintaan/20260919-2320-balasan-tujuh-surat.md`.
+
+---
+(arsip snapshot lama di bawah)
+
 # STATUS (ditulis Claude/asisten pelaksana; Astra/PM menilai) — format PM-05
 
 ## PM-01 — SNAPSHOT OPERASIONAL · 2026-09-18 12:22 UTC / 19:22 WIB (diambil langsung dari server, satu sesi baca-saja)
