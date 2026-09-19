@@ -174,6 +174,16 @@ export async function startBot(): Promise<boolean> {
       }
       // GRUP PIPA ber-topik (19 Sep 2026): /pasang <topik> diketik pemilik DI DALAM topik → simpan chat id + message_thread_id.
       // Pola ketat (spasi wajib sesudah /pasang) supaya /pasang_arc & /pasang_sinyal di atas tidak pernah tertangkap di sini.
+      // Diagnosa (19 Sep): /pasang yang sampai tetapi BUKAN dari akun pemilik dulu diabaikan diam-diam → pemilik
+      // tidak tahu kenapa "tidak ada reaksi". Sekarang dicatat dan dijawab singkat (admin anonim = id 1087968824).
+      if (!dariPemilik && ctx.chat && /^\/pasang(@\w+)?(\s|$)/.test(teksMasuk)) {
+        const anonim = ctx.from?.id === 1087968824 || !!ctx.message?.sender_chat;
+        logger.warn(`/pasang DITOLAK di chat ${ctx.chat.id} (${ctx.chat.title ?? "?"}): pengirim ${ctx.from?.id ?? "?"} @${ctx.from?.username ?? "?"}${anonim ? " (ADMIN ANONIM)" : ""} ≠ pemilik`);
+        await ctx.reply(anonim
+          ? "Perintah ini terkirim sebagai ADMIN ANONIM, jadi bot tidak bisa mengenali pemilik. Matikan 'Remain anonymous' di hak adminmu lalu ulangi."
+          : "Perintah /pasang hanya diterima dari akun pemilik bot (akun yang dipakai di chat utama bot).").catch(() => undefined);
+        return;
+      }
       if (dariPemilik && ctx.chat && /^\/pasang(@\w+)?(\s|$)/.test(teksMasuk)) {
         const m = await import("../pipa/kartu.js");
         const h = m.pasangTopik(teksMasuk, ctx.chat.id, ctx.message?.message_thread_id ?? null);
