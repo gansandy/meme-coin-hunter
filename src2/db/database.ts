@@ -8,8 +8,10 @@ import { logger } from "../util/logger.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let db: Database.Database | null = null;
+let dbUjiPaksa: Database.Database | null = null;
 
 export function getDb(): Database.Database {
+  if (dbUjiPaksa) return dbUjiPaksa;
   if (db) return db;
   ensureDataDirs();
   const dbPath = path.join(DATA_DIR, "hunter.db");
@@ -19,6 +21,16 @@ export function getDb(): Database.Database {
   jalankanMigrasiKe(db);
   pasangPengukurKueri(db);
   return db;
+}
+
+/**
+ * UJI SAJA (PM-01b/PM-02, 19 Sep 2026): arahkan SELURUH pemanggil `getDb()` (termasuk modul lain yang tidak
+ * punya injeksi DB sendiri, mis. `dagang/posisi.ts`) ke SQLite in-memory terisolasi, tanpa pernah menyentuh
+ * `data/hunter.db` produksi. `null` mengembalikan ke DB produksi (singleton `db` yang sudah terbuka, bila
+ * ada, tetap dipakai — pemanggilan ini TIDAK menutupnya). Jangan dipanggil dari bot.
+ */
+export function _pakaiDbUntukUji(d: Database.Database | null): void {
+  dbUjiPaksa = d;
 }
 
 // ============================================================================

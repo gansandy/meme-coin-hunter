@@ -180,6 +180,23 @@ const RE_KONFIRMASI_CLOSE = new RegExp(
   "i",
 );
 const RE_SL_CLOSE = /(?:stop|sl|invalidasi)[^\n]{0,40}?(?:close|tutup)\s*\d{0,2}\s*m?\s*(?:balik\s*)?di\s*bawah|(?:close|tutup)\s*\d{1,2}\s*m[^\n]{0,20}di\s*bawah/i;
+// Timeframe stop berbasis close, DUA urutan kata yang keduanya nyata dipakai grup:
+//   Indonesia: "close 15m di bawah MC $24,5K" — timeframe SESUDAH kata close.
+//   Inggris (caption DOG, PM-02): "SL: 1h close < $115K" / "5m close < $640K" — timeframe SEBELUM close,
+//   dan arahnya "<" (bukan "di bawah"). Untuk SL, "<" SELALU berarti turun/invalidasi (beda dengan syarat
+//   konfirmasi masuk di RE_KONFIRMASI_CLOSE yang wajib "di atas"/">" — di sini tidak ada makna ganda: stop
+//   yang tersentuh "di atas" tidak masuk akal).
+const RE_SL_CLOSE_TF = new RegExp(
+  String.raw`(\d{1,2}\s*(?:m|h))\s*(?:candle\s*)?(?:close|tutup)\b[^\n]{0,30}?(?:<|di\s*bawah)` +
+  String.raw`|(?:close|tutup)\s*(\d{1,2}\s*(?:m|h))\b[^\n]{0,30}?(?:<|di\s*bawah)`,
+  "i",
+);
+/** "1h"/"5m"/"15m" dari kalimat SL berbasis close, apa pun urutan katanya. */
+function bacaSlCloseTf(teks: string): string | null {
+  const m = teks.match(RE_SL_CLOSE_TF);
+  const tf = m?.[1] ?? m?.[2] ?? null;
+  return tf ? tf.replace(/\s+/g, "").toLowerCase() : null;
+}
 
 /**
  * Jenis skenario dari kata kuncinya. Label huruf mereka ("SKENARIO A/B") TIDAK konsisten antar rencana —
@@ -271,8 +288,13 @@ export interface SkenarioPlan {
   jenis: "support" | "breakout" | "lain";
   /** "candle 15m close di atas $27K" — syarat konfirmasi MEREKA, dipakai sebelum mengisi. */
   konfirmasiCloseDiAtas: number | null;
-  /** true = stop mereka berbasis CLOSE candle, bukan sentuhan harga ("Stop: close 15m di bawah MC $24,5K"). */
+  /** true = stop mereka berbasis CLOSE candle, bukan sentuhan harga ("Stop: close 15m di bawah MC $24,5K",
+   *  "SL: 1h close < $115K"). */
   slBerbasisClose: boolean;
+  /** timeframe stop close ("1h"/"5m"/"15m", dari `slBerbasisClose`); null bila tidak disebutkan/tidak berbasis close.
+   *  HANYA label yang dibaca — jalur eksekusi mesinBp tetap memakai SENTUHAN harga apa adanya (lihat catatan
+   *  "sl_berbasis_close" di kartu 🟢 BP MASUK); pemilik yang memutuskan bila field ini nanti dipakai mengubah cara SL dinilai. */
+  slCloseTf: string | null;
   /** kalimat syarat (candle close, volume) — DICATAT, tidak dijadikan gerbang tambahan. */
   syarat: string | null;
   sl: SlPlan | null;
@@ -346,6 +368,11 @@ const JUDUL: Array<{ re: RegExp; kode: (m: RegExpMatchArray) => string }> = [
   { re: /^\s*([A-D])\.\s+(\S.*)$/, kode: (m) => m[1]!.toUpperCase() },
   { re: /^\s*([1-4])️?⃣\s*(.*)$/, kode: (m) => m[1]! },
   { re: /^\s*setup\s+(\w+)\s*[:.-]\s*(.*)$/i, kode: (m) => m[1]!.toLowerCase() },
+  // Judul TANPA kata "skenario" dan TANPA titik sesudah huruf — "A — Buy the base reclaim (priority utama
+  // — PALING defensible)" (caption DOG, PM-02 19 Sep 2026). Dash sudah disamakan jadi "-" oleh normalTeks()
+  // sebelum baris ini diperiksa. Wajib SATU huruf di awal baris lalu "-" lalu spasi, supaya kalimat biasa
+  // yang kebetulan diawali huruf besar tidak ikut tertangkap sebagai judul skenario.
+  { re: /^\s*([A-D])\s*-\s+(\S.*)$/, kode: (m) => m[1]!.toUpperCase() },
 ];
 
 interface Blok { kode: string; nama: string; teks: string; urutan: number }
@@ -427,7 +454,8 @@ export function parsePlanBadiSemua(teksAsli: string, kanal?: string | null, peng
         kode: b.kode, nama: b.nama, mcBawah: zona.bawah, mcAtas: zona.atas, tunggal: zona.tunggal,
         jenis: jenisSkenario(b.nama, b.teks),
         konfirmasiCloseDiAtas: kf ? bacaLevel(kf[1]!, kf[2]) : null,
-        slBerbasisClose: RE_SL_CLOSE.test(b.teks),
+        slBerbasisClose: RE_SL_CLOSE.test(b.teks) || RE_SL_CLOSE_TF.test(b.teks),
+        slCloseTf: bacaSlCloseTf(b.teks),
         syarat: syarat ? syarat.trim().slice(0, 160) : null,
         sl: null, tp: [], urutan: b.urutan,
       });

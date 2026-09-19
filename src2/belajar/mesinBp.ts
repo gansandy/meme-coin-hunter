@@ -57,6 +57,14 @@ import {
   type InstruksiPemilik, type PlanBadi, type SkenarioPlan,
 } from "./badiPlan.js";
 
+/**
+ * UJI SAJA (PM-01b/PM-02, injeksi kegagalan): ganti implementasi `bukaPosisiUji` yang dipakai `isiRencana`,
+ * mis. mensimulasikan "efek sudah terjadi (posisi tercatat) lalu melempar" tanpa jaringan sungguhan.
+ * `null` = pakai `bukaPosisiUji` asli dari `dagang/posisi.ts`. Jangan dipanggil dari bot.
+ */
+let bukaPosisiUjiPakai: typeof bukaPosisiUji | null = null;
+export function pakaiBukaPosisiUntukUji(fn: typeof bukaPosisiUji | null): void { bukaPosisiUjiPakai = fn; }
+
 export const KODE_BP = "BP";
 export const KODE_BPA = "BPa";
 export const KODE_BPG = "BPg";
@@ -82,6 +90,8 @@ export interface BarisPlan {
   status: string; alasan: string | null; position_id: number | null;
   pada_pesan: number; pada_antre: number; instruksi: string | null;
   harga_pemicu: number | null; harga_isi: number | null; mc_isi: number | null; pada_isi: number | null;
+  /** saat klaim ANTRE->MENGISI (migrasi 100). null untuk baris lama dari sebelum migrasi itu. */
+  pada_klaim: number | null;
 }
 
 export interface TpBaris { level: number; harga: number; porsiJual: number }
@@ -555,6 +565,9 @@ export async function bpTick(): Promise<void> {
   const cfg = getConfig().badiPlan;
   if (!cfg.aktif) return;
   const now = Date.now();
+  // Pemulihan restart (PM-02): baris MENGISI yatim (proses lama berhenti sebelum menutup status) —
+  // direkonsiliasi di sini, bukan startup terpisah, supaya tertangkap ≤ 1 interval `bp` sesudah proses baru mulai.
+  pulihkanMengisiBasi(now);
   const semua = antre();
   if (semua.length === 0) return;
 
@@ -686,30 +699,118 @@ export function rencanaBp(b: BarisPlan, hargaPemicu: number, modal: number, kini
   };
 }
 
-async function isiRencana(b: BarisPlan, token: TokenRow, hargaPemicu: number, mc: number | null, syaratTakTerverifikasi = false): Promise<void> {
+/**
+ * Cari posisi paper yang MUNGKIN sudah terbuka untuk rencana ini walau `isiRencana` tidak sempat
+ * mengonfirmasinya (exception sesudah efek, atau proses berhenti di tengah). Cocok bila: token & varian
+ * (kolom `varian_posisi_<id>`) sama DENGAN baris rencana, posisi dibuka pada/sesudah `sejak` (saat klaim),
+ * dan posisi itu belum ditautkan ke rencana badi_plan MANA PUN (satu posisi hanya boleh jadi hasil SATU
+ * rencana — mencegah rekonsiliasi menautkan posisi yang sebenarnya milik call lain untuk token yang sama).
+ */
+function cariPosisiRekonsiliasi(b: BarisPlan, sejak: number): PositionRow[] {
+  if (!b.token_id) return [];
+  const dipakai = new Set(
+    (db().prepare("SELECT position_id FROM badi_plan WHERE position_id IS NOT NULL AND id <> ?").all(b.id) as Array<{ position_id: number }>)
+      .map((r) => r.position_id),
+  );
+  return (db().prepare("SELECT * FROM positions WHERE token_id = ? AND opened_at >= ? ORDER BY opened_at").all(b.token_id, sejak) as PositionRow[])
+    .filter((p) => (kvGet(`varian_posisi_${p.id}`) ?? "") === b.varian && !dipakai.has(p.id));
+}
+
+/**
+ * Status baris sesudah klaim TIDAK BISA dipastikan (bukaPosisiUji melempar, atau baris MENGISI ditemukan
+ * yatim saat start/tick berikutnya). `!pos` bukan bukti "belum terjadi apa-apa" — REKONSILIASI dulu:
+ *   • tepat satu posisi kandidat ditemukan → tautkan, tandai TERISI, JANGAN antre ulang (mencegah beli ganda
+ *     seperti insiden DOG 18 Sep — pengisian yang sebenarnya sudah berhasil tidak boleh dicoba lagi).
+ *   • nol atau lebih dari satu kandidat (ambigu) → status baru `PERLU_CEK`, TIDAK diantre ulang otomatis,
+ *     kartu peringatan ke pemilik untuk tinjauan manual.
+ * Semua tulisan dijaga `WHERE status = 'MENGISI'` supaya pemanggil LAMA yang selesai belakangan (sesudah
+ * pemanggil/rekonsiliasi lain sudah memutuskan) tidak bisa menimpa keputusan yang lebih baru.
+ */
+export function rekonsiliasiSetelahKlaim(b: BarisPlan, sejak: number, alasan: string): void {
+  const kandidat = cariPosisiRekonsiliasi(b, sejak);
+  if (kandidat.length === 1) {
+    const pos = kandidat[0]!;
+    const hargaIsi = pos.avg_entry_price && pos.avg_entry_price > 0 ? pos.avg_entry_price : null;
+    const mcIsi = b.supply && hargaIsi ? hargaIsi * b.supply : null;
+    const r = db().prepare(
+      "UPDATE badi_plan SET status = 'TERISI', position_id = ?, harga_isi = COALESCE(harga_isi, ?), mc_isi = COALESCE(mc_isi, ?), pada_isi = ? WHERE id = ? AND status = 'MENGISI'",
+    ).run(pos.id, hargaIsi, mcIsi, Date.now(), b.id);
+    if (r.changes === 0) return; // sudah diputuskan pemanggil/rekonsiliasi lain — jangan menimpa
+    peristiwa(b.id, "rekonsiliasi", { harga: hargaIsi, mc: mcIsi, catatan: `${alasan} — posisi #${pos.id} ditemukan & ditautkan (tidak diantre ulang)` });
+    logger.warn(`BP #${b.id}: rekonsiliasi menautkan posisi #${pos.id} (${alasan})`);
+    const t = `⚠️ <b>BP REKONSILIASI</b>: $${esc(b.ticker ?? "?")} (${b.varian}) — kesalahan saat mengisi (${esc(alasan.slice(0, 160))}), tetapi posisi #${pos.id} SUDAH terbuka. Ditautkan, TIDAK dibeli ulang.\n<code>${esc(b.ca)}</code>`;
+    notify(t); notifySinyal(t);
+    return;
+  }
+  const detail = kandidat.length > 1
+    ? `${alasan} — ${kandidat.length} posisi kandidat ditemukan (ambigu: ${kandidat.map((p) => p.id).join(",")})`
+    : `${alasan} — tidak ditemukan posisi cocok`;
+  const r = db().prepare("UPDATE badi_plan SET status = 'PERLU_CEK', alasan = ? WHERE id = ? AND status = 'MENGISI'").run(detail, b.id);
+  if (r.changes === 0) return; // sudah diputuskan pemanggil/rekonsiliasi lain
+  peristiwa(b.id, "perlu_cek", { catatan: detail });
+  logger.error(`BP #${b.id}: PERLU_CEK — ${detail}`);
+  const t = `🔴 <b>BP PERLU_CEK</b>: $${esc(b.ticker ?? "?")} (${b.varian}) — status tak bisa dipastikan (${esc(alasan.slice(0, 160))}). TIDAK diantre ulang otomatis — tinjau manual sebelum melanjutkan.\n<code>${esc(b.ca)}</code>`;
+  notify(t); notifySinyal(t);
+}
+
+/**
+ * Baris MENGISI yang lebih tua dari `MENGISI_BASI_MENIT` menit dianggap yatim: proses yang mengklaimnya
+ * kemungkinan berhenti (restart/crash) sebelum sempat mengonfirmasi hasil. Direkonsiliasi dengan cara yang
+ * SAMA seperti kegagalan di tengah `isiRencana` — bukan otomatis dikembalikan ke ANTRE (itulah pola bug DOG).
+ * Dipanggil dari `bpTick` sendiri (bukan hook startup terpisah) supaya baris yatim tertangkap dalam satu
+ * interval `badiPlan.intervalDetik` sesudah proses baru mulai, tanpa perlu menyentuh index.ts.
+ */
+const MENGISI_BASI_MENIT = 3;
+export function pulihkanMengisiBasi(now: number): void {
+  const basi = db().prepare(
+    "SELECT * FROM badi_plan WHERE status = 'MENGISI' AND ? - COALESCE(pada_klaim, pada_antre) > ?",
+  ).all(now, MENGISI_BASI_MENIT * MENIT) as BarisPlan[];
+  for (const b of basi) {
+    rekonsiliasiSetelahKlaim(b, b.pada_klaim ?? b.pada_antre, `baris MENGISI basi >${MENGISI_BASI_MENIT} mnt (proses lama kemungkinan berhenti sebelum menutup status)`);
+  }
+}
+
+export async function isiRencana(b: BarisPlan, token: TokenRow, hargaPemicu: number, mc: number | null, syaratTakTerverifikasi = false): Promise<void> {
   const cfg = getConfig().badiPlan;
   // KLAIM ATOMIK (insiden 18 Sep 23:25 WIB): watchdog melepas tick "bp" yang menggantung 135 dtk, tick baru jalan,
   // lalu KEDUANYA mengisi rencana DOG yang sama → dua posisi (#5043 & #5044). Hanya satu pemanggil yang boleh
   // memindahkan ANTRE → MENGISI; yang kalah berhenti di sini, sebelum ada efek samping (posisi paper / cermin live).
-  const klaim = db().prepare("UPDATE badi_plan SET status = 'MENGISI' WHERE id = ? AND status = 'ANTRE'").run(b.id);
+  const tsKlaim = Date.now();
+  const klaim = db().prepare("UPDATE badi_plan SET status = 'MENGISI', pada_klaim = ? WHERE id = ? AND status = 'ANTRE'").run(tsKlaim, b.id);
   if (klaim.changes !== 1) { logger.warn(`BP #${b.id}: pengisian ganda dicegah (rencana sudah diklaim tick lain)`); return; }
+  const buka = bukaPosisiUjiPakai ?? bukaPosisiUji;
   let pos: Awaited<ReturnType<typeof bukaPosisiUji>> = null;
+  let gagal: unknown = null;
   try {
-    pos = await bukaPosisiUji(token, rencanaBp(b, hargaPemicu, cfg.modalUsd, Date.now()), b.varian);
-  } finally {
-    // Gagal/terlempar → kembalikan ke ANTRE supaya bisa dicoba lagi; status MENGISI tidak boleh tertinggal.
-    if (!pos) db().prepare("UPDATE badi_plan SET status = 'ANTRE' WHERE id = ? AND status = 'MENGISI'").run(b.id);
+    pos = await buka(token, rencanaBp(b, hargaPemicu, cfg.modalUsd, Date.now()), b.varian);
+  } catch (err) {
+    gagal = err;
   }
   if (!pos) {
-    peristiwa(b.id, "tolak", { harga: hargaPemicu, mc, catatan: "bukaPosisiUji menolak (harga tidak segar / penjaga harga / pajak)" });
+    if (!gagal) {
+      // bukaPosisiUji MENOLAK BERSIH (mengembalikan null, tidak melempar) — tidak ada efek samping (tidak ada
+      // posisi/kv ditulis), aman dikembalikan ke ANTRE supaya rencana bisa dicoba lagi tick berikutnya.
+      db().prepare("UPDATE badi_plan SET status = 'ANTRE' WHERE id = ? AND status = 'MENGISI'").run(b.id);
+      peristiwa(b.id, "tolak", { harga: hargaPemicu, mc, catatan: "bukaPosisiUji menolak (harga tidak segar / penjaga harga / pajak)" });
+      return;
+    }
+    // MELEMPAR sesudah klaim: `!pos` di sini BUKAN bukti "belum terjadi apa-apa" — bukaPosisiUji menulis
+    // posisi (insertPosition) & tag varian SEGERA di awal bukaPosisi(), sebelum langkah-langkah sesudahnya
+    // (jejak fidelitas dsb.) yang bisa saja melempar. Rekonsiliasi dulu — jangan antre ulang buta.
+    logger.warn({ err: String(gagal) }, `BP #${b.id}: bukaPosisiUji melempar sesudah klaim — mengecek apakah posisi sudah terbentuk sebelum memutuskan`);
+    rekonsiliasiSetelahKlaim(b, tsKlaim, `bukaPosisiUji melempar sesudah klaim: ${String(gagal)}`);
     return;
   }
   // SL paper persis di level rencana mereka (bukan hasil pembulatan persen terhadap harga pemicu).
   if (b.sl_harga !== null && b.sl_harga > 0) updatePositionSl(pos.id, b.sl_harga);
   const hargaIsi = pos.avg_entry_price && pos.avg_entry_price > 0 ? pos.avg_entry_price : hargaPemicu;
   const mcIsi = b.supply ? hargaIsi * b.supply : null;
-  db().prepare("UPDATE badi_plan SET status = 'TERISI', position_id = ?, harga_pemicu = ?, harga_isi = ?, mc_isi = ?, pada_isi = ? WHERE id = ?")
+  // Dijaga `AND status = 'MENGISI'` seperti tulisan lain sesudah klaim: pemanggil ini pemilik sah klaim
+  // (baris ini sendiri yang lolos UPDATE atomik di atas), tapi bila sebuah rekonsiliasi basi (>3 mnt) entah
+  // bagaimana sempat menyusul lebih dulu (kelambatan ekstrem), tulisan itu tidak boleh ditimpa dua kali.
+  const tulisTerisi = db().prepare("UPDATE badi_plan SET status = 'TERISI', position_id = ?, harga_pemicu = ?, harga_isi = ?, mc_isi = ?, pada_isi = ? WHERE id = ? AND status = 'MENGISI'")
     .run(pos.id, hargaPemicu, hargaIsi, mcIsi, Date.now(), b.id);
+  if (tulisTerisi.changes === 0) { logger.warn(`BP #${b.id}: sudah diputuskan rekonsiliasi lain sebelum sempat menutup TERISI (posisi #${pos.id} tetap terbuka, tidak dibeli ulang)`); return; }
   peristiwa(b.id, "isi", { harga: hargaIsi, mc: mcIsi, catatan: `posisi paper #${pos.id}` });
 
   const tp = JSON.parse(b.tp_json) as TpBaris[];

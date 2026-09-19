@@ -18,14 +18,17 @@
 //   • saklar live mati = varian BP TIDAK ada di jalur cermin live; hidup = tepat $20 untuk BP saja.
 // ============================================================================
 import Database from "better-sqlite3";
-import { jalankanMigrasiKe } from "../db/database.js";
+import { _pakaiDbUntukUji, jalankanMigrasiKe } from "../db/database.js";
+import { insertPosition, type PositionRow, type TokenRow } from "../db/repos.js";
 import { ATURAN_BEKU } from "../keputusan/aturanVersi.js";
 import { impulsTerakhir, konfluensiFib, levelFibonacci } from "../keputusan/support.js";
 import {
   bacaCallGradeA, bacaInstruksiPemilik, bacaLevel, bacaSl, bacaTp, bacaZona, deteksiPembatalanBadi,
   gabungInstruksi, jenisSkenario, lengkapiPorsi, parsePlanBadi, parsePlanBadiSemua, uraiRingkasanHarian,
 } from "../belajar/badiPlan.js";
-import { pilihZona } from "../belajar/mesinBp.js";
+import {
+  isiRencana, pakaiBukaPosisiUntukUji, pilihZona, pulihkanMengisiBasi, rekonsiliasiSetelahKlaim, type BarisPlan,
+} from "../belajar/mesinBp.js";
 
 let gagal = 0, lulus = 0;
 const ok = (nama: string, syarat: boolean, detail = ""): void => {
@@ -326,6 +329,201 @@ console.log("\n16. ATURAN BEKU BP_PLAN terdaftar");
   ok("modal $20 tercatat", a?.nilai.modalUsd === 20, String(a?.nilai.modalUsd));
   ok("bukan sekadar rancangan (dipakai kode)", a?.rancangan !== true);
   ok("kasus desain yang sudah dilihat diakui", (a?.kasusDesainDilihat ?? []).includes("LCAT"));
+}
+
+// ---------------------------------------------------------------------------
+console.log("\n17. FIXTURE DOG (PM-02 19 Sep 2026) — judul TANPA 'Skenario', SL berbasis close 1h/5m/15m, syarat apa adanya");
+{
+  // Header "TRADING PLAN" (gerbang RE_ADA_PLAN) + baris PERSIS seperti diberikan PM — caption asli tidak
+  // tersedia di tmp-claude/, jadi header kartu ditambahkan supaya fixture menembus gerbang yang sama dengan
+  // caption nyata (pola sama seperti fixture LCAT/ZEREBLAST di atas: judul "TRADING PLAN — $TICKER" lebih dulu).
+  const CA_DOG = "9xQFtfCkwLmxvpZ8VZ5TPHDdSaGkbNc1JJi5T9RaZBxa";
+  const dog = `📈 TRADING PLAN — $DOG ${CA_DOG}
+A — Buy the base reclaim (priority utama — PALING defensible)
+Entry: MC $130–145K (S1, double-bottom zone)
+SL: 1h close < $115K …
+TP1 $190K (+38%) · TP2 $240K (+76%) · TP3 $321K (ATH, +131%)
+******************
+Skenario B — Dip-buy hibernation (deep discount)
+Entry: MC $105–115K (S2, hibernation range lows) — hanya kalau candle reversal + vol spike
+SL: 1h close < $95K → risk ±10%
+TP1 $140K · TP2 $190K · TP3 $240K`;
+  const p = parsePlanBadi(dog, "TOKEN HOT DI X", "badidogbot");
+  ok("rencana terbaca", !!p, String(p));
+  ok("DUA skenario (judul 'A — ...' TANPA kata Skenario tetap terbaca)", p?.skenario.length === 2, String(p?.skenario.length));
+  ok("skenario pertama kode A, zona $130-145K", p?.skenario[0]?.kode === "A" && p.skenario[0].mcBawah === 130_000, JSON.stringify([p?.skenario[0]?.kode, p?.skenario[0]?.mcBawah]));
+  ok("skenario kedua kode B, zona $105-115K", p?.skenario[1]?.kode === "B" && p.skenario[1].mcBawah === 105_000, JSON.stringify([p?.skenario[1]?.kode, p?.skenario[1]?.mcBawah]));
+  ok("B = TERDALAM (dip/deep discount, mcBawah 105K < A 130K)", p?.dalam?.kode === "B" && p.dalam.mcBawah === 105_000, JSON.stringify([p?.dalam?.kode, p?.dalam?.mcBawah]));
+  ok("A = zona dangkal (pembanding BPa)", p?.dangkal?.kode === "A" && p.dangkal.mcBawah === 130_000, JSON.stringify([p?.dangkal?.kode, p?.dangkal?.mcBawah]));
+  ok("jenis B = support (dip-buy / deep discount)", p?.dalam?.jenis === "support", String(p?.dalam?.jenis));
+  ok("jenis A = breakout (base reclaim)", p?.dangkal?.jenis === "breakout", String(p?.dangkal?.jenis));
+
+  ok("SL A 'SL: 1h close < $115K' → slBerbasisClose true", p?.dangkal?.slBerbasisClose === true);
+  ok("SL A timeframe '1h'", p?.dangkal?.slCloseTf === "1h", String(p?.dangkal?.slCloseTf));
+  ok("SL A level 115K", p?.dangkal?.sl?.mc === 115_000, String(p?.dangkal?.sl?.mc));
+  ok("SL B 'SL: 1h close < $95K' → slBerbasisClose true, tf '1h'", p?.dalam?.slBerbasisClose === true && p.dalam.slCloseTf === "1h", JSON.stringify([p?.dalam?.slBerbasisClose, p?.dalam?.slCloseTf]));
+  ok("SL B level 95K", p?.dalam?.sl?.mc === 95_000, String(p?.dalam?.sl?.mc));
+
+  ok("TP A: 190K/240K/321K (kurung persen tidak ikut tertangkap)", JSON.stringify(p?.dangkal?.tp.map((t) => t.mc)) === JSON.stringify([190_000, 240_000, 321_000]), JSON.stringify(p?.dangkal?.tp.map((t) => t.mc)));
+  ok("TP B: 140K/190K/240K", JSON.stringify(p?.dalam?.tp.map((t) => t.mc)) === JSON.stringify([140_000, 190_000, 240_000]), JSON.stringify(p?.dalam?.tp.map((t) => t.mc)));
+
+  ok("syarat B 'candle reversal + vol spike' masuk apa adanya", (p?.dalam?.syarat ?? "").startsWith("candle reversal + vol spike"), String(p?.dalam?.syarat));
+
+  // Bentuk lain "close" berbasis TF yang juga nyata dipakai grup: "5m close < $640K" (XP) dan urutan
+  // Indonesia "close 15m di bawah" (LCAT, sudah diuji di bagian 4) — keduanya harus tetap dibaca TF-nya.
+  const xp = parsePlanBadi(
+    `Trading plan $XP\nA. Beli di support\nArea entri $600-620K\nSL: 5m close < $580K\nTP1 $700K`,
+    "TOKEN HOT DI X", "badidogbot",
+  );
+  ok("'5m close < $580K' → slBerbasisClose true, tf '5m'", xp?.dalam?.slBerbasisClose === true && xp.dalam.slCloseTf === "5m", JSON.stringify([xp?.dalam?.slBerbasisClose, xp?.dalam?.slCloseTf]));
+
+  // syarat "5m candle vol > $15K + price stabil 2 candle" (varian kalimat lain, bukan dari DOG) — dicatat
+  // apa adanya, tidak dijadikan gerbang tambahan mesin.
+  const volSyarat = parsePlanBadi(
+    `Trading plan $VOLX\nA. Beli di support\nArea entri $50-55K\nSL: close 15m di bawah $45K\n5m candle vol > $15K + price stabil 2 candle sebelum entri\nTP1 $70K`,
+    "TOKEN HOT DI X", "badidogbot",
+  );
+  ok("syarat '5m candle vol > $15K + price stabil 2 candle' masuk apa adanya", (volSyarat?.dalam?.syarat ?? "").startsWith("candle vol > $15K"), String(volSyarat?.dalam?.syarat));
+}
+
+// ---------------------------------------------------------------------------
+console.log("\n18. PARSER: caption DIEDIT & pembatalan tetap terbaca (fungsi murni — hasil hanya bergantung teks apa adanya)");
+{
+  const asli = `Trading plan $EDIT\nA. Beli di support\nArea entri $80-90K\nSL: close 15m di bawah $70K\nTP1 $110K`;
+  const diedit = `Trading plan $EDIT (REVISI)\nA. Beli di support\nArea entri $75-85K\nSL: close 15m di bawah $65K\nTP1 $105K`;
+  const pAsli = parsePlanBadi(asli, "TOKEN HOT DI X", "badidogbot");
+  const pEdit = parsePlanBadi(diedit, "TOKEN HOT DI X", "badidogbot");
+  ok("caption asli terbaca $80-90K", pAsli?.dalam?.mcBawah === 80_000, String(pAsli?.dalam?.mcBawah));
+  ok("caption SESUDAH diedit terbaca ANGKA BARU $75-85K (bukan angka lama)", pEdit?.dalam?.mcBawah === 75_000, String(pEdit?.dalam?.mcBawah));
+  ok("SL ikut berubah ke angka revisi $65K", pEdit?.dalam?.sl?.mc === 65_000, String(pEdit?.dalam?.sl?.mc));
+
+  const opsi = { pengirim: "anggota#ba34f5", pemilikGrup: PEMILIK };
+  ok("'Skip' dari pemilik tetap terbaca sebagai pembatalan", deteksiPembatalanBadi("EDIT skip semua, salah baca chart", opsi).batal === true);
+  ok("'batal' dari pemilik tetap terbaca sebagai pembatalan", deteksiPembatalanBadi("EDIT batal, salah token", opsi).batal === true);
+  ok("pembatalan bersyarat pada caption yang diedit TETAP bukan pembatalan", deteksiPembatalanBadi("EDIT kalau gak reclaim 120k, batal aja", opsi).batal === false);
+}
+
+// ---------------------------------------------------------------------------
+console.log("\n19. isiRencana — INJEKSI KEGAGALAN (PM-01b/PM-02): !pos BUKAN bukti 'belum terjadi apa-apa'");
+{
+  const dbUji = new Database(":memory:");
+  jalankanMigrasiKe(dbUji);
+  _pakaiDbUntukUji(dbUji); // SQLite in-memory terisolasi — TIDAK PERNAH menyentuh data/hunter.db
+
+  const now = Date.now();
+  const buatToken = (addr: string, symbol: string): number => Number(dbUji.prepare(
+    `INSERT INTO tokens (chain, address, pair_address, symbol, name, first_seen_at, last_updated_at, pair_created_at, price_usd, mcap_usd, liquidity_usd, vol24h_usd, vol1h_usd, buys1h, sells1h, holder_count, source, status)
+     VALUES ('solana', ?, ?, ?, ?, ?, ?, ?, 0.00003, 30000, 50000, 100000, 20000, 50, 30, 300, 'uji', 'WATCH')`,
+  ).run(addr, addr + "-pair", symbol, symbol, now, now, now - 3600_000).lastInsertRowid);
+
+  const buatRencana = (tokenId: number, ca: string, varian = "BP"): BarisPlan => {
+    const id = Number(dbUji.prepare(
+      `INSERT INTO badi_plan (pada_pesan, pada_terima, pada_antre, msg_id, sumber, ca, chain, token_id, ticker, varian, basis,
+         zona_bawah, zona_atas, harga_bawah, harga_atas, sl_level, sl_harga, tp_json, sumber_tp_sl, status, versi_aturan, versi_parser)
+       VALUES (?, ?, ?, ?, 'call_grade_a', ?, 'solana', ?, 'UJI19', ?, 'mc', 28000, 30000, 0.000028, 0.00003, 24500, 0.0000245, '[]', 'plan', 'ANTRE', 'BP-1', 'BP-parser-1')`,
+    ).run(now, now, now, Math.floor(Math.random() * 1e9), ca, tokenId, varian).lastInsertRowid);
+    return dbUji.prepare("SELECT * FROM badi_plan WHERE id = ?").get(id) as BarisPlan;
+  };
+  const statusDb = (id: number): { status: string; position_id: number | null } =>
+    dbUji.prepare("SELECT status, position_id FROM badi_plan WHERE id = ?").get(id) as { status: string; position_id: number | null };
+  const posisiUntukToken = (tokenId: number): number =>
+    (dbUji.prepare("SELECT COUNT(*) n FROM positions WHERE token_id = ?").get(tokenId) as { n: number }).n;
+  const tokenStub = (id: number, symbol: string): TokenRow => ({ id, symbol, chain: "solana", address: `addr-${id}` } as unknown as TokenRow);
+
+  console.log("  19a. reject BERSIH sebelum efek (bukaPosisiUji mengembalikan null, TIDAK melempar) → kembali ANTRE");
+  {
+    const tokenId = buatToken("CA19A", "UJI19A");
+    const b = buatRencana(tokenId, "CA19A");
+    let panggilan = 0;
+    pakaiBukaPosisiUntukUji(async () => { panggilan++; return null; });
+    await isiRencana(b, tokenStub(tokenId, "UJI19A"), 0.000029, 29000);
+    const s = statusDb(b.id);
+    ok("19a status kembali ANTRE", s.status === "ANTRE", JSON.stringify(s));
+    ok("19a position_id tetap null", s.position_id === null, JSON.stringify(s));
+    ok("19a bukaPosisiUji dipanggil TEPAT SEKALI", panggilan === 1, String(panggilan));
+    ok("19a TIDAK ADA posisi tercipta untuk token ini", posisiUntukToken(tokenId) === 0, String(posisiUntukToken(tokenId)));
+  }
+
+  console.log("  19b. efek SUKSES (posisi tercipta) lalu MELEMPAR → TIDAK diantre ulang, tertaut ke posisi, TIDAK dibeli dua kali");
+  {
+    const tokenId = buatToken("CA19B", "UJI19B");
+    const b = buatRencana(tokenId, "CA19B");
+    let panggilan = 0;
+    pakaiBukaPosisiUntukUji(async (token) => {
+      panggilan++;
+      // Efek NYATA ditulis ke DB SEBELUM melempar — persis pola bukaPosisi() asli (insertPosition + tag
+      // varian_posisi_<id> segera di awal), lalu langkah SESUDAHNYA (mis. kvSetJson jejak fidelitas) gagal.
+      // Inilah bentuk konkret insiden DOG: `!pos` di isiRencana tidak boleh dibaca "belum terjadi apa-apa".
+      const pos = insertPosition({ tokenId: token.id, proposalId: null, capitalUsd: 20, slPct: 50, tpJson: "[]", trailingPct: null, progressionStep: 0 });
+      dbUji.prepare("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)").run(`varian_posisi_${pos.id}`, "BP");
+      dbUji.prepare("UPDATE positions SET avg_entry_price = 1.0, tokens_qty = 10, invested_usd = 20 WHERE id = ?").run(pos.id);
+      throw new Error("uji: melempar sesudah efek (mis. kvSetJson jejak fidelitas gagal)");
+    });
+    await isiRencana(b, tokenStub(tokenId, "UJI19B"), 0.000029, 29000);
+    const s = statusDb(b.id);
+    ok("19b status TERISI (bukan ANTRE)", s.status === "TERISI", JSON.stringify(s));
+    ok("19b position_id tertaut ke posisi yang terbentuk", s.position_id !== null, JSON.stringify(s));
+    ok("19b bukaPosisiUji dipanggil TEPAT SEKALI", panggilan === 1, String(panggilan));
+    ok("19b HANYA SATU posisi untuk token ini (tidak diantre ulang → tidak dibeli dua kali)", posisiUntukToken(tokenId) === 1, String(posisiUntukToken(tokenId)));
+  }
+  pakaiBukaPosisiUntukUji(null); // baris 19c/19d tidak lewat isiRencana lagi, tapi bersihkan seperti kebiasaan uji lain
+
+  console.log("  19c. baris MENGISI YATIM (proses lama berhenti sebelum menutup status) → direkonsiliasi saat tick berikutnya, BUKAN otomatis ANTRE");
+  {
+    // (i) posisi SUDAH terbentuk sebelum "crash" (dibuka SESUDAH klaim) → ditemukan & ditautkan.
+    const tokenId = buatToken("CA19C1", "UJI19C1");
+    const b = buatRencana(tokenId, "CA19C1");
+    const posLama = insertPosition({ tokenId, proposalId: null, capitalUsd: 20, slPct: 50, tpJson: "[]", trailingPct: null, progressionStep: 0 });
+    dbUji.prepare("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)").run(`varian_posisi_${posLama.id}`, "BP");
+    const tsKlaim = now - 4 * 60_000; // 4 menit lalu — lewat ambang basi (3 menit)
+    dbUji.prepare("UPDATE badi_plan SET status = 'MENGISI', pada_klaim = ? WHERE id = ?").run(tsKlaim, b.id);
+    dbUji.prepare("UPDATE positions SET opened_at = ? WHERE id = ?").run(tsKlaim + 500, posLama.id);
+    pulihkanMengisiBasi(now);
+    const s1 = statusDb(b.id);
+    ok("19c(i) direkonsiliasi → TERISI", s1.status === "TERISI", JSON.stringify(s1));
+    ok("19c(i) ditautkan ke posisi yang SUDAH ADA (bukan posisi baru)", s1.position_id === posLama.id, JSON.stringify(s1));
+    ok("19c(i) TIDAK ada posisi kedua tercipta", posisiUntukToken(tokenId) === 1, String(posisiUntukToken(tokenId)));
+
+    // (ii) TIDAK ada posisi ditemukan — status tak bisa dipastikan → PERLU_CEK, TIDAK diantre ulang otomatis.
+    const tokenId2 = buatToken("CA19C2", "UJI19C2");
+    const b2 = buatRencana(tokenId2, "CA19C2");
+    dbUji.prepare("UPDATE badi_plan SET status = 'MENGISI', pada_klaim = ? WHERE id = ?").run(now - 4 * 60_000, b2.id);
+    pulihkanMengisiBasi(now);
+    const s2 = statusDb(b2.id);
+    ok("19c(ii) tanpa posisi cocok → PERLU_CEK (BUKAN ANTRE — tidak diantre ulang buta)", s2.status === "PERLU_CEK", JSON.stringify(s2));
+
+    // (iii) baris MENGISI yang MASIH BARU (belum lewat ambang basi) TIDAK disentuh — proses lama mungkin
+    // masih sungguhan berjalan, bukan yatim.
+    const tokenId3 = buatToken("CA19C3", "UJI19C3");
+    const b3 = buatRencana(tokenId3, "CA19C3");
+    dbUji.prepare("UPDATE badi_plan SET status = 'MENGISI', pada_klaim = ? WHERE id = ?").run(now - 30_000, b3.id);
+    pulihkanMengisiBasi(now);
+    const s3 = statusDb(b3.id);
+    ok("19c(iii) MENGISI yang masih baru (30 dtk) TIDAK disentuh (belum basi)", s3.status === "MENGISI", JSON.stringify(s3));
+  }
+
+  console.log("  19d. pemanggil LAMA yang selesai BELAKANGAN (sesudah pemanggil/rekonsiliasi lain memutuskan) TIDAK menimpa");
+  {
+    const tokenId = buatToken("CA19D", "UJI19D");
+    const b = buatRencana(tokenId, "CA19D");
+    const posBenar = insertPosition({ tokenId, proposalId: null, capitalUsd: 20, slPct: 50, tpJson: "[]", trailingPct: null, progressionStep: 0 });
+    dbUji.prepare("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)").run(`varian_posisi_${posBenar.id}`, "BP");
+    const tsKlaim = now - 10 * 60_000;
+    dbUji.prepare("UPDATE badi_plan SET status = 'MENGISI', pada_klaim = ? WHERE id = ?").run(tsKlaim, b.id);
+    // pemanggil "baru" (mis. pulihkanMengisiBasi tick berikutnya) memutuskan lebih dulu → tertaut TERISI.
+    rekonsiliasiSetelahKlaim(b, tsKlaim, "uji: pemanggil baru");
+    const sBaru = statusDb(b.id);
+    ok("19d pemanggil baru menautkan TERISI", sBaru.status === "TERISI" && sBaru.position_id === posBenar.id, JSON.stringify(sBaru));
+    // pemanggil "lama" (tick yang menggantung lebih dulu tapi baru SEKARANG selesai, memakai snapshot lama
+    // yang sama) mencoba lagi — tulisannya harus GAGAL (dijaga `WHERE status = 'MENGISI'`, sudah bukan MENGISI).
+    rekonsiliasiSetelahKlaim(b, tsKlaim, "uji: pemanggil lama (usang, menyusul belakangan)");
+    const sLama = statusDb(b.id);
+    ok("19d pemanggil lama TIDAK menimpa (status & position_id tetap sama seperti keputusan pemanggil baru)",
+      sLama.status === sBaru.status && sLama.position_id === sBaru.position_id, JSON.stringify(sLama));
+    ok("19d TIDAK ada posisi kedua tercipta dari pemanggil lama", posisiUntukToken(tokenId) === 1, String(posisiUntukToken(tokenId)));
+  }
+
+  _pakaiDbUntukUji(null); // lepaskan DB uji — jangan bocor ke pemanggil lain di proses yang sama
 }
 
 console.log(`\n${gagal === 0 ? "✅" : "❌"} ${lulus} lulus, ${gagal} gagal`);

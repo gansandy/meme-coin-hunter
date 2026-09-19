@@ -436,6 +436,14 @@ let monitorTickMulai = 0;
 // Katup pengaman (tinjauan Fable 19 Sep): tick yang TIDAK PERNAH settle tidak boleh mematikan pemantauan SL/TP
 // selamanya. Setelah 5 menit flag dianggap basi dan tick baru diizinkan; penutupan ganda tetap dicegah finishPosition().
 const MONITOR_TICK_BASI_MS = 5 * 60_000;
+/**
+ * UJI SAJA (PM-01b, 19 Sep 2026): bila diisi, `monitorTickInti` menunggu promise ini SEBELUM menyentuh DB/
+ * jaringan — dipakai `uji-scheduler-overlap.ts` untuk membuat monitorTick() ASLI "menggantung" dengan waktu
+ * yang SEPENUHNYA terkontrol test (bukan mirror/tiruan pola), tanpa panggilan jaringan sungguhan. `null`
+ * (bawaan) = tidak ada penundaan — perilaku produksi tidak berubah sama sekali. Jangan dipanggil dari bot.
+ */
+let tundaMonitorTickUntukUji: (() => Promise<void>) | null = null;
+export function pakaiTundaMonitorTickUntukUji(fn: (() => Promise<void>) | null): void { tundaMonitorTickUntukUji = fn; }
 export async function monitorTick(signal?: AbortSignal): Promise<void> {
   if (monitorTickJalan && Date.now() - monitorTickMulai >= MONITOR_TICK_BASI_MS) {
     logger.warn("monitorTick: tick lama menggantung > 5 menit — flag dianggap basi, tick baru dijalankan.");
@@ -456,6 +464,7 @@ export async function monitorTick(signal?: AbortSignal): Promise<void> {
 }
 
 async function monitorTickInti(signal?: AbortSignal): Promise<void> {
+  if (tundaMonitorTickUntukUji) await tundaMonitorTickUntukUji();
   const open = listOpenPositions();
   const pending = listPendingOrders();
   if (open.length === 0 && pending.length === 0) return;
