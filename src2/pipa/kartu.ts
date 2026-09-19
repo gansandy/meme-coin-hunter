@@ -9,7 +9,7 @@ import type { Rencana } from "../belajar/penulisRencana.js";
 export type TopikPipa = "alpha" | "cekStandar" | "forensik" | "siapEntry" | "pascaEntry";
 export const TOPIK_PIPA: TopikPipa[] = ["alpha", "cekStandar", "forensik", "siapEntry", "pascaEntry"];
 export const NAMA_TOPIK: Record<TopikPipa, string> = {
-  alpha: "🛰 ALPHA", cekStandar: "✅ CEK STANDAR", forensik: "🔬 FORENSIK", siapEntry: "📐 SIAP ENTRY", pascaEntry: "🧭 PASCA-ENTRY",
+  alpha: "🛰 ALPHA", cekStandar: "✅ CEK STANDAR", forensik: "🔬 DEEP ANALYSIS", siapEntry: "📐 READY ENTRY", pascaEntry: "🧭 RUNNER STATE",
 };
 export const topikSah = (s: string | null | undefined): s is TopikPipa => !!s && (TOPIK_PIPA as string[]).includes(s);
 
@@ -43,8 +43,16 @@ export async function kirimKeTopik(topik: TopikPipa, pesan: string, p: PengirimT
  */
 export function pasangTopik(teks: string, chatId: number, threadId: number | null | undefined, simpan: (c: Config) => unknown = saveConfig): { ok: boolean; pesan: string; topik: TopikPipa | null } {
   const nama = (teks.trim().split(/\s+/)[1] ?? "").trim();
-  const cocok = TOPIK_PIPA.find((t) => t.toLowerCase() === nama.toLowerCase());
-  if (!cocok) return { ok: false, topik: null, pesan: `Pakai: /pasang <${TOPIK_PIPA.join("|")}> — diketik DI DALAM topik yang dituju.` };
+  // Nama tampilan pilihan pemilik (19 Sep): Deep Analysis (dulu forensik) & Runner State (dulu pasca-entry). Kunci
+  // internal TIDAK diganti supaya config/tabel lama tetap sah; /pasang menerima nama baru maupun lama.
+  const ALIAS: Record<string, TopikPipa> = {
+    deepanalysis: "forensik", deep: "forensik", deepanalisis: "forensik",
+    runnerstate: "pascaEntry", runner: "pascaEntry",
+    standardcheck: "cekStandar", standard: "cekStandar", readyentry: "siapEntry", ready: "siapEntry",
+  };
+  const kunci = nama.toLowerCase().replace(/[^a-z]/g, "");
+  const cocok = TOPIK_PIPA.find((t) => t.toLowerCase() === kunci) ?? ALIAS[kunci];
+  if (!cocok) return { ok: false, topik: null, pesan: "Pakai: /pasang <alpha|standardCheck|deepAnalysis|runnerState|readyEntry> — diketik DI DALAM topik yang dituju." };
   if (!threadId || !Number.isFinite(threadId)) return { ok: false, topik: cocok, pesan: "Perintah ini harus diketik DI DALAM sebuah topik (grup ber-forum). Pesan ini tidak membawa message_thread_id." };
   const c = getConfig();
   const g = c.telegram.grupPipa;
