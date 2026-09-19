@@ -372,6 +372,15 @@ async function cobaAntre(ca: string, p: PesanBp): Promise<void> {
 
   const chain = (cfg.chain as Chain);
   const token = await tokenUntuk(ca, chain);
+  // Zona TERSIRAT ("Cari dip 40-50" → $40k–$50k): hanya sah bila masuk akal terhadap MC saat ini — di BAWAH harga
+  // (ini dip) dan tidak absurd (≥ 10 % MC). MC tak diketahui / tak wajar → tidak diantre, dicatat, tunggu kalimat lain.
+  if (ins.zonaTersirat && ins.zona) {
+    const mcKini = token?.mcap_usd ?? null;
+    if (!mcKini || !(ins.zona.atas < mcKini * 1.05 && ins.zona.atas >= mcKini * 0.1)) {
+      logger.warn(`BP: zona tersirat $${ins.zona.bawah}–$${ins.zona.atas} TIDAK diantre (MC kini ${mcKini ?? "tak diketahui"} — di luar kewajaran)`);
+      return;
+    }
+  }
   const versi = versiEfektif("BP_PLAN");
 
   for (const z of zona) {

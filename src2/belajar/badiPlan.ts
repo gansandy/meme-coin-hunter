@@ -532,6 +532,8 @@ export function bacaCallGradeA(
 }
 
 export interface InstruksiPemilik {
+  /** true = zona dibaca dari angka ribuan tanpa satuan ("Cari dip 40-50"); wajib dicek kewajarannya terhadap MC. */
+  zonaTersirat?: boolean;
   /** zona entri yang DIA tulis sendiri, mis. "Entry Area 28k-30k". */
   zona: Zona | null;
   /** "masuk di 38k" / "ikut rencana B masuk di 38k" — satu harga, bukan rentang. */
@@ -574,7 +576,15 @@ const RE_JANGAN_BAWAH = /di\s*bawah\s*itu\s*jangan|jangan\s*(?:masuk|entri)[^\n]
  */
 export function bacaInstruksiPemilik(teksAsli: string): InstruksiPemilik {
   const teks = normalTeks(teksAsli);
-  const zona = bacaZona(teks);
+  let zona = bacaZona(teks);
+  // "Cari dip 40-50" (COINCAT, msg 3885, 19 Sep): pemilik grup menulis zona MC dalam RIBUAN tanpa satuan, tanpa
+  // "%"/"ath" — gambar susulannya menegaskan garis $45K. Dibaca sebagai zona TERSIRAT $40k–$50k; kewajaran
+  // terhadap MC saat call diperiksa pemanggil (mesinBp) sebelum diantre. Kalimat ber-% / "ath" tetap aturan dip %.
+  let zonaTersirat = false;
+  if (!zona && !/%|ath/i.test(teks)) {
+    const d = teks.match(/\bdip\s+(\d{1,3})\s*-\s*(\d{1,3})(?![\d.,]|\s*[kKmM%])/i);
+    if (d) { const a = Number(d[1]) * 1000, b = Number(d[2]) * 1000; if (a > 0 && b > 0) { zona = { bawah: Math.min(a, b), atas: Math.max(a, b), tunggal: false }; zonaTersirat = true; } }
+  }
   const dip = teks.match(RE_DIP);
   const reclaim = teks.match(RE_RECLAIM);
   const masuk = teks.match(RE_MASUK_DI);
@@ -582,7 +592,7 @@ export function bacaInstruksiPemilik(teksAsli: string): InstruksiPemilik {
   const tp = bacaTp(teks);
   const sl = bacaSl(teks);
   const out: InstruksiPemilik = {
-    zona,
+    zona, zonaTersirat,
     masukDi: masuk ? bacaLevel(masuk[1]!, masuk[2]) : null,
     rencanaHuruf: teks.match(RE_RENCANA_HURUF)?.[1]?.toUpperCase() ?? null,
     dipDariAthPct: dip ? [Math.min(Number(dip[1]), Number(dip[2])), Math.max(Number(dip[1]), Number(dip[2]))] : null,
@@ -606,7 +616,7 @@ export function gabungInstruksi(daftar: InstruksiPemilik[]): InstruksiPemilik {
     gas: false, pantau: false, skip: false, janganDiBawahZona: false, tp: [], sl: null, ada: false,
   };
   for (const i of daftar) {
-    if (i.zona) h.zona = i.zona;
+    if (i.zona) { h.zona = i.zona; h.zonaTersirat = !!i.zonaTersirat; }
     if (i.masukDi !== null) h.masukDi = i.masukDi;
     if (i.rencanaHuruf) h.rencanaHuruf = i.rencanaHuruf;
     if (i.dipDariAthPct) h.dipDariAthPct = i.dipDariAthPct;
