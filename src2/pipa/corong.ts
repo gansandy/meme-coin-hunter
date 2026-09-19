@@ -61,8 +61,8 @@ export interface HasilTahap {
   kartu?: KartuTertunda | null;
 }
 
-/** Evaluator RUNNER DETECTION (T4) belum ada. true → T3 LOLOS masuk `T4_ANTRE`; false → berhenti berlabel `PLAN`. */
-export const T4_TERPASANG = false;
+/** Evaluator RUNNER DETECTION (T4) = `runnerDetection.ts` (PIPA-RD-1, 19 Sep 2026) → T3 LOLOS masuk `T4_ANTRE`. Baris lama berstatus `PLAN` ikut diambil evaluator. */
+export const T4_TERPASANG = true;
 export const STATUS_PLAN = "PLAN";
 export const STATUS_T4_ANTRE = "T4_ANTRE";
 export const STATUS_NEW_PAIR_BELUM_ADA = "NEW_PAIR_BELUM_ADA";

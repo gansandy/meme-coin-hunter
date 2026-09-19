@@ -89,7 +89,7 @@ console.log("\nA. Token LENGKAP lewat adapter asli: alpha → T0 → T1 (PIPA-GA
   harap(pa.ca_kunci === CA_A && pa.ca === CA_A, `pipa_alpha.ca_kunci menyimpan huruf ASLI Solana (${pa.keluarga})`);
   await putar(db, alat);
   const s = status(db, CA_A);
-  harap(s.status === "PLAN" && s.vonis_t0 === "LOLOS" && s.vonis_t1 === "LOLOS" && s.vonis_t2 === "LOLOS" && s.vonis_t3 === "LOLOS", `sampai PLAN (${JSON.stringify(s).slice(0, 160)})`);
+  harap(s.status === "T4_ANTRE" && s.vonis_t0 === "LOLOS" && s.vonis_t1 === "LOLOS" && s.vonis_t2 === "LOLOS" && s.vonis_t3 === "LOLOS", `sampai PLAN (${JSON.stringify(s).slice(0, 160)})`);
   const n1 = nilai(db, s.id, "T1") as unknown as { versiGerbang: string; sumberOtoritas: string; gerbang: { vonis: string; lingkup: string; baris: Array<{ nama: string; vonis: string }> }; opsionalHilang: string[] };
   harap(n1.versiGerbang === "PIPA-GATE-1" && n1.gerbang.vonis === "LOLOS" && n1.gerbang.lingkup === "DALAM" && /security_json/.test(n1.sumberOtoritas) && n1.gerbang.baris.find((b) => b.nama === "renounced")!.vonis === "lolos", "T1: gerbang ASLI dari snapshot+security_json+skor_rug; authority dari security_json (T0 tidak tahu)");
   harap(n1.opsionalHilang.includes("distribusi holder") && n1.opsionalHilang.includes("bundle"), `opsional yang hilang TERCATAT (${n1.opsionalHilang.join(", ")})`);
@@ -120,7 +120,7 @@ console.log("\nB. Kehilangan data WAJIB → UNKNOWN berhenti (bukan lolos, bukan
   await putar(db, alat, 6);
   const k = status(db, CA_K); const g = status(db, CA_G);
   harap(k.status === "NEW_PAIR_BELUM_ADA" && k.tahap_berhenti === "T1" && k.vonis_t1 === "UNKNOWN" && /BUKAN ditolak/.test(k.alasan), "MC $30k → OUTSIDE_BADI_SCOPE → berhenti berlabel NEW_PAIR_BELUM_ADA (bukan TOLAK)");
-  harap(g.status === "PLAN" && g.vonis_t1 === "UNKNOWN" && g.vonis_t3 === "LOLOS", `MC $900k → OUTSIDE_BADI_SCOPE → MAJU ke T2/T3 (vonis T1 UNKNOWN, bukan REJECT) → ${g.status}`);
+  harap(g.status === "T4_ANTRE" && g.vonis_t1 === "UNKNOWN" && g.vonis_t3 === "LOLOS", `MC $900k → OUTSIDE_BADI_SCOPE → MAJU ke T2/T3 (vonis T1 UNKNOWN, bukan REJECT) → ${g.status}`);
   const fg = terkirim.find((x) => x.topik === "forensik" && x.ca === CA_G)!;
   if (process.env.PIPA_UJI_DUMP) db.prepare("VACUUM INTO ?").run(process.env.PIPA_UJI_DUMP);   // bahan uji asap pipa-snapshot.ts (berkas sementara)
   harap(/OUTSIDE_BADI_SCOPE → maju, ambang Badi ❔/.test(fg.teks) && /❔ likuiditas: mentah:/.test(fg.teks), "kartu > $500k: semua ambang Badi ❔ nilai mentah");
@@ -169,7 +169,7 @@ console.log("\nD. Repost sumber yang sama lintas kanal = SATU; perhatian ≠ nar
   const s = status(db, CA_D); const n2 = nilai(db, s.id, "T2") as unknown as { kelas: string; perhatian: { nCall24j: number; nCallUnik24j: number; nBadiBaris24j: number; nBadiKanal24j: number; sumberPerhatianIndependen: number } };
   harap(n2.perhatian.nCall24j === 2 && n2.perhatian.nCallUnik24j === 1, "T2: 2 baris kol_call dari SATU tweet → nCallUnik = 1");
   harap(n2.perhatian.nBadiBaris24j === 3 && n2.perhatian.nBadiKanal24j === 3 && n2.perhatian.sumberPerhatianIndependen === 2, "T2: MEMEBADI 3 kanal = 1 sumber → sumber perhatian independen = 2 (1 penulis + MEMEBADI), bukan 5");
-  harap(n2.kelas === "PERHATIAN_SAJA" && s.vonis_t2 === "UNKNOWN" && s.status === "PLAN", "perhatian tanpa tesis bersumber → T2 UNKNOWN (tetap maju) — BUKAN bukti narasi");
+  harap(n2.kelas === "PERHATIAN_SAJA" && s.vonis_t2 === "UNKNOWN" && s.status === "T4_ANTRE", "perhatian tanpa tesis bersumber → T2 UNKNOWN (tetap maju) — BUKAN bukti narasi");
   const plan = terkirim.find((k) => k.topik === "siapEntry")!;
   harap(/Terpenuhi: STRUKTUR SAJA/.test(plan.teks) && /HANYA perhatian pasar/.test(plan.teks), "kartu PLAN menulis terang: STRUKTUR SAJA, narasi = hanya perhatian pasar");
 }

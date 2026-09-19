@@ -1837,6 +1837,33 @@ export const ConfigSchema = z.object({
       jedaGmgnMs: z.number().int().min(1500).default(1500),
       maksCadanganUmur: z.number().int().min(0).max(12).default(6),   // cadangan RPC umur wallet bila GMGN tak memberi
     }).default({ aktif: true, maksTokenPerJam: 6, maksPanggilanPerToken: 25, cacheMenit: 30, batasDetik: 45, jedaGmgnMs: 1500, maksCadanganUmur: 6 }),
+    // RUNNER DETECTION (T4, PIPA-RD-1, 19 Sep 2026): 8 cek mikro + skor entry per chain. Bobot = dokumen pemilik (titik awal walk-forward).
+    rd: z.object({
+      aktif: z.boolean().default(true),
+      intervalMenit: z.number().min(1).default(5),                 // evaluasi ulang tiap 5 menit
+      jendelaJam: z.number().min(0.5).max(24).default(6),          // token dipantau ≤ 6 jam sejak PLAN
+      maksToken: z.number().int().min(1).max(8).default(8),        // ≤ 8 token dipantau sekaligus (server 1 core)
+      maksPanggilanPerToken: z.number().int().min(1).max(15).default(15),
+      maksKartuPerJam: z.number().int().min(0).max(30).default(6),
+      kartuUlangDeltaSkor: z.number().min(1).default(8),           // kirim ulang hanya bila aksi berubah / skor berubah ≥ ini
+      batasDetikPerToken: z.number().min(5).max(60).default(25),
+      bobot: z.record(z.string(), z.record(z.string(), z.number())),
+    }).default({
+      aktif: true, intervalMenit: 5, jendelaJam: 6, maksToken: 8, maksPanggilanPerToken: 15, maksKartuPerJam: 6, kartuUlangDeltaSkor: 8, batasDetikPerToken: 25,
+      bobot: {
+        solana: { liquidity: 15, buySellFlow: 20, walletQuality: 20, holderDistribution: 15, volumeAcceleration: 10, structure: 10, marketMemory: 10 },
+        bsc: { liquidityRegime: 25, holderRotation: 20, buySellFlow: 15, volumeExpansion: 15, walletQuality: 10, structure: 10, memory: 5 },
+        robinhood: { liquidityMigration: 20, routeConcentration: 20, walletCohorts: 20, volumeTvlEfficiency: 20, newWalletBehavior: 20 },
+      },
+    }),
+    // PAPER PA: SIAP → antre limit tiruan di zona rencana T3. TIDAK PERNAH live (PA tidak boleh ada di gmgnTrade.varian*).
+    pa: z.object({
+      aktif: z.boolean().default(true),
+      modalUsd: z.number().min(1).default(20),
+      antreKedaluwarsaJam: z.number().min(1).default(24),
+      tahanMaksJam: z.number().min(1).default(72),
+      biayaPct: z.number().min(0).default(2),                      // biaya pulang-pergi paper (persen modal)
+    }).default({ aktif: true, modalUsd: 20, antreKedaluwarsaJam: 24, tahanMaksJam: 72, biayaPct: 2 }),
     alpha: z.object({
       intervalDetik: z.number().int().min(60).default(300),
       jendelaJam: z.number().min(1).max(72).default(24),
@@ -1854,6 +1881,15 @@ export const ConfigSchema = z.object({
     aktif: true, chains: ["solana", "bsc", "robinhood"], maksBatch: 4, dedupJam: 6, klaimBasiMenit: 10,
     scanBatasAntreMs: 20_000, pakaiGerbangDistribusi: true, newPairJam: 6, newPairMcUsd: 40_000, dayPhaseHari: 3, maksKartuPerJam: 6,
     deep: { aktif: true, maksTokenPerJam: 6, maksPanggilanPerToken: 25, cacheMenit: 30, batasDetik: 45, jedaGmgnMs: 1500, maksCadanganUmur: 6 },
+    rd: {
+      aktif: true, intervalMenit: 5, jendelaJam: 6, maksToken: 8, maksPanggilanPerToken: 15, maksKartuPerJam: 6, kartuUlangDeltaSkor: 8, batasDetikPerToken: 25,
+      bobot: {
+        solana: { liquidity: 15, buySellFlow: 20, walletQuality: 20, holderDistribution: 15, volumeAcceleration: 10, structure: 10, marketMemory: 10 },
+        bsc: { liquidityRegime: 25, holderRotation: 20, buySellFlow: 15, volumeExpansion: 15, walletQuality: 10, structure: 10, memory: 5 },
+        robinhood: { liquidityMigration: 20, routeConcentration: 20, walletCohorts: 20, volumeTvlEfficiency: 20, newWalletBehavior: 20 },
+      },
+    },
+    pa: { aktif: true, modalUsd: 20, antreKedaluwarsaJam: 24, tahanMaksJam: 72, biayaPct: 2 },
     alpha: {
       intervalDetik: 300, jendelaJam: 24, minKeluarga: 2, hijauMinUsd: 450, konfluensiMinCaller: 3,
       handleKuat: ["jewawut"], kanalGradeA: ["CA grade A"], maksAntreBaruPerPutaran: 12,

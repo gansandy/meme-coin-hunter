@@ -1,0 +1,240 @@
+// PIPA FASE 2 — T4 RUNNER DETECTION (PIPA-RD-1, 19 Sep 2026). Urutan pemilik: STANDARD CHECK → DEEP ANALYSIS → RUNNER
+// DETECTION (berkas ini: 8 cek mikro + skor entry per chain) → READY ENTRY → RUNNER STATE (pasca-entry, BELUM dikerjakan).
+//
+// • Mengambil token `PLAN` / `T4_ANTRE` (lolos T0–T3). Token TIDAK "sekali lewat": dievaluasi ulang tiap `intervalMenit`
+//   (5) selama ≤ `jendelaJam` (6) sejak PLAN; tiap evaluasi = satu baris `pipa_rd` (deret skor as-of → AKSELERASI, hanya
+//   antar-snapshot dengan himpunan komponen & cakupan SAMA) + nilai mentah SEMUA cek ke `pipa_nilai` (tahap 'T4').
+// • Klaim ber-ID seperti tahap lain (`corong.klaim`): hasil hanya diterima bila `klaim_id` masih milik pemanggil; kartu
+//   HANYA sesudah hasil diterima. ≤ `maksToken` (8) token dipantau sekaligus, `setImmediate` antar token, AbortSignal.
+// • Aksi ≥ VALID_ENTRY (skor ≥ 75, cakupan ≥ 60 %, komponen wajib terukur) → status `SIAP` + kartu 📐 READY ENTRY yang
+//   sesungguhnya + antre paper PA (`paperPa.ts`). 65–<75 = label "small probe" TANPA posisi. UNKNOWN ≠ lolos.
+// • Tanpa posisi live, tanpa order. Modul beku hanya dipanggil.
+import type Database from "better-sqlite3";
+import { getConfig } from "../config.js";
+import { getDb } from "../db/database.js";
+import { logger } from "../util/logger.js";
+import type { Skenario } from "../belajar/penulisRencana.js";
+import { yieldLoop } from "./alphaMasuk.js";
+import { catatGalat, coba, klaim, type BarisPipa } from "./corong.js";
+import { kirimKartuPipa, type TopikPipa } from "./kartu.js";
+import { cekAbsorpsi } from "./mikro/absorpsi.js";
+import { cekReclaim } from "./mikro/reclaim.js";
+import { cekEfisiensiTurun, periodeDariBin } from "./mikro/efisiensiTurun.js";
+import { cekReakumulasi } from "./mikro/reakumulasi.js";
+import { cekMemoriWallet } from "./mikro/memoriWallet.js";
+import { cekRotasiWallet } from "./mikro/rotasiWallet.js";
+import { cekMigrasiLikuiditas } from "./mikro/migrasiLikuiditas.js";
+import { cekVolumeTanpaHarga } from "./mikro/volumeTanpaHarga.js";
+import { likuiditasDasar, memoriPasar, nilaiKonsentrasiRute, trenHolder, type HasilPelengkap, type KodePelengkap } from "./mikro/pelengkap.js";
+import { alatKumpulBaku, kumpulMikro, pangkasPipaPool, type AlatKumpul, type DataMikro } from "./mikro/kumpul.js";
+import { takTerukur, URUTAN_MIKRO, type HasilMikro, type KodeMikro } from "./mikro/tipe.js";
+import { akselerasiSkor, hitungLads, hitungSkorEntry, penaltiResponsHarga, URUTAN_AKSI, VERSI_RD, type AkselerasiRd, type AksiEntry, type HasilLads, type HasilSkorEntry, type SumberKomponen, type TitikSkorRd } from "./skorMasuk.js";
+
+const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { return jatuh; } };
+const adaTabel = (db: Database.Database, n: string): boolean => !!aman(() => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n), undefined);
+const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+export const STATUS_T4_JALAN = "T4_JALAN";
+export const STATUS_SIAP = "SIAP";
+export const STATUS_T4_HABIS = "T4_HABIS";
+const STATUS_PANTAU = ["PLAN", "T4_ANTRE"];
+
+// ═══════════════════════════ 1. Evaluasi MURNI ═══════════════════════════
+export interface HasilRd { mikro: Record<KodeMikro, HasilMikro>; pelengkap: Record<KodePelengkap, HasilPelengkap>; skor: HasilSkorEntry; lads: HasilLads }
+
+/** DataMikro → 8 cek + pelengkap + skor entry + LADS. Murni; `d` boleh memuat data masa depan (tiap cek memotong ≤ asOf). */
+export function nilaiRunnerDetection(d: DataMikro, bobot?: Record<string, Record<string, number>> | null): HasilRd {
+  const asOf = d.asOf; const evm = d.chain !== "solana";
+  const periode = periodeDariBin(d.bin15, d.seri, asOf);
+  const mikro: Record<KodeMikro, HasilMikro> = {
+    absorpsi: cekAbsorpsi({ asOf, bin: d.bin5, seri: d.seri, pembeli: d.pembeli }),
+    reclaim: cekReclaim({ asOf, lilin: d.lilin, bin: d.bin15 }),
+    efisiensiTurun: cekEfisiensiTurun({ asOf, periode }),
+    reakumulasi: cekReakumulasi({ asOf, lilin: d.lilin, seri: d.seri, periode, bin: d.bin15, tier: d.tier }),
+    memoriWallet: cekMemoriWallet({ asOf, pembeli: d.pembeli }),
+    rotasiWallet: cekRotasiWallet({ asOf, bin: d.bin15, seri: d.seri, pemegangLama: d.pemegangLama, tier: d.tier }),
+    migrasiLikuiditas: d.chain === "solana"
+      ? takTerukur("migrasiLikuiditas", asOf, "tidak berlaku di Solana (pemilik: Robinhood & BSC, juga Arc)", {}, "TAK_BERLAKU")
+      : cekMigrasiLikuiditas({ asOf, ca: d.ca, evm, lalu: d.potretLalu, kini: d.potretKini }),
+    volumeTanpaHarga: cekVolumeTanpaHarga({ asOf, bin: d.bin15, seri: d.seri, tier: d.tier }),
+  };
+  const pelengkap: Record<KodePelengkap, HasilPelengkap> = {
+    likuiditasDasar: likuiditasDasar(d.seri, asOf), trenHolder: trenHolder(d.seri, asOf), memoriPasar: memoriPasar(d.lilin, asOf),
+    konsentrasiRute: nilaiKonsentrasiRute(d.potretKini?.pool.filter((p) => (evm ? p.baseToken.toLowerCase() === d.ca.toLowerCase() : p.baseToken === d.ca)) ?? null),
+  };
+  const nilai: Partial<Record<SumberKomponen, number | null>> = {};
+  for (const k of Object.keys(mikro) as KodeMikro[]) nilai[k] = mikro[k].nilai;
+  for (const k of Object.keys(pelengkap) as KodePelengkap[]) nilai[k] = pelengkap[k].nilai;
+  const skor = hitungSkorEntry(d.chain, nilai, bobot);
+  const lads = hitungLads({
+    demand: mikro.absorpsi.nilai, liquidity: mikro.migrasiLikuiditas.nilai ?? pelengkap.likuiditasDasar.nilai, smartWalletQuality: mikro.memoriWallet.nilai,
+    walletRotation: mikro.rotasiWallet.nilai, runnerMemory: pelengkap.memoriPasar.nilai, volumeEfficiency: mikro.volumeTanpaHarga.nilai,
+  }, penaltiResponsHarga(mikro.efisiensiTurun.mentah));
+  return { mikro, pelengkap, skor, lads };
+}
+
+// ═══════════════════════════ 2. Kartu ═══════════════════════════
+const IKON: Record<HasilMikro["vonis"], string> = { LOLOS: "✅", WASPADA: "⚠️", GAGAL: "❌", UNKNOWN: "❔" };
+const NAMA_AKSI: Record<AksiEntry, string> = { UNKNOWN: "❔ UNKNOWN (bukan lolos)", REJECT: "⛔ REJECT", WATCH: "👀 WATCH", SMALL_PROBE: "🧪 SMALL PROBE (label saja, tanpa posisi)", VALID_ENTRY: "✅ VALID ENTRY", HIGH_CONVICTION: "🔥 HIGH CONVICTION" };
+
+export function kartuRunnerDetection(t: { symbol: string | null; chain: string; ca: string }, h: HasilRd, ak: AkselerasiRd, sumberArus: string | null): string {
+  const s = h.skor;
+  const baris = [
+    `🏃 <b>RUNNER DETECTION</b> — $${esc(t.symbol ?? "?")} (${t.chain})`,
+    `<code>${esc(t.ca)}</code>`,
+    `Skor ${s.skor ?? "❔"}${ak.arah ? ` ${ak.arah}${ak.delta !== null ? ` (${ak.delta >= 0 ? "+" : ""}${ak.delta})` : ""}` : ""} · cakupan ${s.cakupanPct} % · ${NAMA_AKSI[s.aksi]}`,
+    ...(ak.deret.length >= 2 ? [`Deret sebanding: ${ak.deret.slice(-5).join(" → ")}`] : ak.catatan && ak.arah === null ? [`Arah: ❔ ${ak.catatan}`] : []),
+    ...(s.vonis === "UNKNOWN" ? [`❔ ${esc(s.alasan)}`] : []),
+    "",
+    ...URUTAN_MIKRO.map((k) => { const m = h.mikro[k]; return `${IKON[m.vonis]} ${"★".repeat(m.bintang)} #${m.nomor} ${m.nama}${m.nilai !== null ? ` [${m.nilai}]` : ""}\n   ${esc(m.bukti)}`; }),
+    "",
+    `Komponen ${s.kelas}: ${s.komponen.map((k) => `${k.nama}${k.wajib ? "*" : ""} ${k.nilai === null ? "❔" : Math.round(k.nilai)}×${k.bobot}`).join(" · ")}  (* wajib)`,
+    `LADS v2 ${h.lads.lads ?? "❔"} (dasar ${h.lads.dasar ?? "❔"} − penalti ${h.lads.pengurang.toFixed(1)}; cakupan ${h.lads.cakupanPct} %)`,
+    `Arus: ${esc(sumberArus ?? "❔ tidak ada")} · ${VERSI_RD} · skor ABSOLUT (titik awal walk-forward), BUKAN probabilitas`,
+  ];
+  return baris.join("\n");
+}
+
+export interface SkenarioTerpilih extends Skenario { alasanPilih: string }
+/** Skenario T3 terpilih untuk antre: `ambil`, SL masih di bawah MC kini, R:R tertinggi (seri → MAJOR dulu). */
+export function pilihSkenario(skenario: ReadonlyArray<Skenario>, mcKini: number | null): SkenarioTerpilih | null {
+  const layak = skenario.filter((s) => s.ambil && s.tp.length > 0 && s.entry > s.sl && (mcKini === null || mcKini > s.sl));
+  if (!layak.length) return null;
+  const p = [...layak].sort((a, b) => (b.rr ?? 0) - (a.rr ?? 0) || Number(b.major) - Number(a.major))[0]!;
+  return { ...p, alasanPilih: `R:R tertinggi di antara ${layak.length} skenario layak${p.major ? " (zona MAJOR)" : ""}` };
+}
+const uang = (n: number): string => (n >= 1e6 ? `$${(n / 1e6).toFixed(2)} jt` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}k` : `$${n.toFixed(0)}`);
+
+export function kartuReadyEntry(t: { symbol: string | null; chain: string; ca: string }, h: HasilRd, sk: SkenarioTerpilih | null, modalUsd: number): string {
+  const memenuhi = URUTAN_MIKRO.map((k) => h.mikro[k]).filter((m) => m.vonis === "LOLOS");
+  return [
+    `📐 <b>READY ENTRY</b> — $${esc(t.symbol ?? "?")} (${t.chain})`,
+    `<code>${esc(t.ca)}</code>`,
+    `Runner Detection: skor ${h.skor.skor} · ${NAMA_AKSI[h.skor.aksi]} · cakupan ${h.skor.cakupanPct} % · LADS ${h.lads.lads ?? "❔"}`,
+    `Memenuhi: ${memenuhi.length ? memenuhi.map((m) => `#${m.nomor} ${m.label}`).join(" · ") : "—"}`,
+    `Komponen: ${h.skor.komponen.map((k) => `${k.nama} ${k.nilai === null ? "❔" : Math.round(k.nilai)}`).join(" · ")}`,
+    "",
+    sk ? `Rencana T3 skenario ${sk.kode} — ${esc(sk.nama)}\nZona ${uang(sk.zonaLo)}–${uang(sk.zonaHi)} MC · entry ${uang(sk.entry)} · SL ${uang(sk.sl)} · TP ${sk.tp.map(uang).join(" / ")} · R:R ${sk.rr?.toFixed(1) ?? "❔"}\nKonfirmasi: ${esc(sk.konfirmasi)}\n(${esc(sk.alasanPilih)})`
+      : "❔ Tidak ada skenario T3 yang masih sah (SL sudah tertembus / rencana tak terbaca) — TANPA antre.",
+    "",
+    sk ? `🧾 PAPER PA: antre limit tiruan $${modalUsd} di entry — BUKAN order live.` : "",
+    "Skor = titik awal walk-forward, BUKAN probabilitas menang.",
+  ].filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n");
+}
+
+// ═══════════════════════════ 3. Tick ═══════════════════════════
+export interface RingkasTickRd { dievaluasi: number; siap: number; probe: number; unknown: number; habis: number; dilepas: number; ditolakKlaim: number; kartu: number; antre: number; galat: string[]; msMaks: number; panggilanMaks: number }
+interface BarisRdLalu { pada: number; skor: number | null; aksi: string; himpunan: string; cakupan_pct: number; kartu: number }
+
+/** Perlu kartu? Pertama kali; atau aksi berubah (bolak-balik UNKNOWN↔REJECT diabaikan); atau skor bergeser ≥ `delta` sejak kartu terakhir. */
+export function perluKartuRd(kini: { skor: number | null; aksi: AksiEntry }, kartuTerakhir: { skor: number | null; aksi: string } | null, delta: number): boolean {
+  if (!kartuTerakhir) return true;
+  const diam = new Set(["UNKNOWN", "REJECT"]);
+  if (kini.aksi !== kartuTerakhir.aksi && !(diam.has(kini.aksi) && diam.has(kartuTerakhir.aksi))) return true;
+  return kini.skor !== null && kartuTerakhir.skor !== null && Math.abs(kini.skor - kartuTerakhir.skor) >= delta;
+}
+
+export type KirimKartu = (db: Database.Database, topik: TopikPipa, chain: string, ca: string, teks: string, now: number) => boolean;
+const kirimBaku: KirimKartu = (db, topik, chain, ca, teks, now) => kirimKartuPipa(db, topik, chain, ca, teks, now, { tanpaDedup: true });
+
+let jalan = false;
+
+export async function rdTick(now = Date.now(), signal?: AbortSignal, db: Database.Database = getDb(), alat?: AlatKumpul, kirim: KirimKartu = kirimBaku, kumpulFn: typeof kumpulMikro = kumpulMikro): Promise<RingkasTickRd | null> {
+  if (!adaTabel(db, "pipa_token") || !adaTabel(db, "pipa_rd")) return null;
+  const c = getConfig().pipa; const rd = c.rd;
+  const ring: RingkasTickRd = { dievaluasi: 0, siap: 0, probe: 0, unknown: 0, habis: 0, dilepas: 0, ditolakKlaim: 0, kartu: 0, antre: 0, galat: [], msMaks: 0, panggilanMaks: 0 };
+  // klaim T4 basi → kembali antre (evaluasi tidak punya efek samping di luar transaksi penutupnya)
+  ring.dilepas = aman(() => db.prepare("UPDATE pipa_token SET status = 'T4_ANTRE', klaim_pada = NULL, klaim_id = NULL, diperbarui_pada = ? WHERE status = ? AND klaim_pada < ?").run(now, STATUS_T4_JALAN, now - c.klaimBasiMenit * 60_000).changes, 0);
+  // jendela pantau habis
+  ring.habis = aman(() => db.prepare(`UPDATE pipa_token SET status = ?, alasan = ?, diperbarui_pada = ? WHERE status IN ('PLAN', 'T4_ANTRE') AND COALESCE(pada_t3, dibuat_pada) < ?`)
+    .run(STATUS_T4_HABIS, `Runner Detection: ${rd.jendelaJam} jam tanpa mencapai VALID ENTRY`, now, now - rd.jendelaJam * 3600e3).changes, 0);
+  pangkasPipaPool(db, now);
+
+  const aq = coba(db, "rd:antre", () => db.prepare(
+    `SELECT id, chain, ca, ca_kunci, token_id, symbol, status, jalur, umur_jam, n_sumber FROM pipa_token WHERE status IN ('PLAN', 'T4_ANTRE') ORDER BY n_sumber DESC, COALESCE(pada_t3, dibuat_pada) LIMIT ?`).all(rd.maksToken) as BarisPipa[]);
+  if (!aq.ok) { ring.galat.push(`antre: ${aq.galat}`); return ring; }
+  const a = alat ?? await alatKumpulBaku();
+  for (const b of aq.nilai) {
+    if (signal?.aborted) break;
+    const lalu = aman(() => db.prepare("SELECT pada, skor, aksi, himpunan, cakupan_pct, kartu FROM pipa_rd WHERE pipa_token_id = ? ORDER BY pada DESC LIMIT 30").all(b.id) as BarisRdLalu[], []);
+    if (lalu[0] && now - lalu[0].pada < rd.intervalMenit * 60_000 - 5_000) continue;         // belum waktunya
+    if (!STATUS_PANTAU.includes(b.status)) continue;
+    const klaimId = klaim(db, b.id, b.status, STATUS_T4_JALAN, now);
+    if (klaimId === null) continue;
+    const t0 = Date.now();
+    let h: HasilRd | null = null; let d: DataMikro | null = null; let galat: string | null = null;
+    try {
+      const batas = new Promise<never>((_, tolak) => { setTimeout(() => tolak(new Error(`batas ${rd.batasDetikPerToken} dtk per token`)), rd.batasDetikPerToken * 1000).unref?.(); });
+      d = await Promise.race([kumpulFn(db, { chain: b.chain, ca: b.ca, tokenId: b.token_id }, now, a, { maksPanggilan: rd.maksPanggilanPerToken, signal }), batas]);
+      h = nilaiRunnerDetection(d, rd.bobot);
+    } catch (err) { galat = String(err instanceof Error ? err.message : err).slice(0, 200); catatGalat(db, "rd:evaluasi", err, b.chain, b.ca); }
+    const ms = Date.now() - t0;
+    ring.msMaks = Math.max(ring.msMaks, ms); ring.panggilanMaks = Math.max(ring.panggilanMaks, d?.nPanggilan ?? 0);
+
+    const deret: TitikSkorRd[] = [...lalu].reverse().map((r) => ({ ts: r.pada, skor: r.skor, himpunan: r.himpunan, cakupanPct: r.cakupan_pct }));
+    if (h) deret.push({ ts: now, skor: h.skor.skor, himpunan: h.skor.himpunan, cakupanPct: h.skor.cakupanPct });
+    const ak = akselerasiSkor(deret);
+    const aksi: AksiEntry = h?.skor.aksi ?? "UNKNOWN";
+    const siap = !!h && URUTAN_AKSI.indexOf(aksi) >= URUTAN_AKSI.indexOf("VALID_ENTRY");
+    const kartuTerakhir = lalu.find((r) => r.kartu === 1) ?? null;
+    const mauKartu = !!h && perluKartuRd({ skor: h.skor.skor, aksi }, kartuTerakhir, rd.kartuUlangDeltaSkor);
+
+    // READY ENTRY: rencana T3 dari pipa_nilai (as-of T3) + MC kini dari lilin terakhir
+    let sk: SkenarioTerpilih | null = null;
+    if (siap) {
+      const r3 = aman(() => db.prepare("SELECT nilai_json FROM pipa_nilai WHERE pipa_token_id = ? AND tahap = 'T3' ORDER BY id DESC LIMIT 1").get(b.id) as { nilai_json: string } | undefined, undefined);
+      const n3 = aman(() => JSON.parse(r3?.nilai_json ?? "null") as { skenario?: Skenario[] } | null, null);
+      const mcKini = d && d.lilin.length ? d.lilin[d.lilin.length - 1]!.close : null;
+      sk = pilihSkenario(n3?.skenario ?? [], mcKini);
+    }
+    const ke = siap ? STATUS_SIAP : "T4_ANTRE";
+    const alasan = h ? `RD ${h.skor.skor ?? "❔"} ${aksi} (cakupan ${h.skor.cakupanPct} %)` : `RD gagal: ${galat}`;
+    let rdId = 0;
+    const selesai = coba(db, "rd:selesai", () => db.transaction(() => {
+      const u = db.prepare("UPDATE pipa_token SET status = ?, alasan = ?, klaim_pada = NULL, klaim_id = NULL, diperbarui_pada = ? WHERE id = ? AND status = ? AND klaim_id = ?").run(ke, alasan.slice(0, 400), now, b.id, STATUS_T4_JALAN, klaimId);
+      if (u.changes !== 1) return false;
+      rdId = Number(db.prepare("INSERT INTO pipa_rd (pipa_token_id, pada, as_of, skor, aksi, aksi_mentah, vonis, cakupan_pct, himpunan, wajib_hilang, lads, arah, delta, n_panggilan, ms, versi_aturan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(b.id, now, now, h?.skor.skor ?? null, aksi, h?.skor.aksiMentah ?? "UNKNOWN", h?.skor.vonis ?? "UNKNOWN", h?.skor.cakupanPct ?? 0, h?.skor.himpunan ?? "", h?.skor.wajibHilang.join(",") ?? null, h?.lads.lads ?? null, ak.arah, ak.delta, d?.nPanggilan ?? 0, ms, VERSI_RD).lastInsertRowid);
+      db.prepare("INSERT INTO pipa_nilai (pipa_token_id, tahap, pada, as_of, vonis, alasan, nilai_json, versi_aturan) VALUES (?, 'T4', ?, ?, ?, ?, ?, ?)")
+        .run(b.id, now, now, siap ? "LOLOS" : h?.skor.vonis === "TERUKUR" ? "CATAT" : "UNKNOWN", alasan.slice(0, 400), JSON.stringify(h ? {
+          skor: h.skor, lads: h.lads, akselerasi: ak, skenarioTerpilih: sk,
+          mikro: Object.fromEntries(URUTAN_MIKRO.map((k) => [k, { nilai: h!.mikro[k].nilai, vonis: h!.mikro[k].vonis, label: h!.mikro[k].label, cakupan: h!.mikro[k].cakupan, bukti: h!.mikro[k].bukti, mentah: h!.mikro[k].mentah }])),
+          pelengkap: h.pelengkap, sumberArus: d?.sumberArus ?? null, catatan: d?.catatan ?? [], nPanggilan: d?.nPanggilan ?? 0, ms, normalisasi: "absolut, titik awal walk-forward",
+        } : { galat }), VERSI_RD);
+      if (siap && sk && adaTabel(db, "pipa_antre")) {
+        const pa = getConfig().pipa.pa;
+        const mcKini = d && d.lilin.length ? d.lilin[d.lilin.length - 1]!.close : null;
+        const i = db.prepare(`INSERT OR IGNORE INTO pipa_antre (pipa_token_id, chain, ca, ca_kunci, symbol, varian, status, skenario, zona_lo, zona_hi, entry_mc, sl_mc, tp_mc, tp_json, modal_usd, skor, mc_antre, pada_antre, versi_aturan)
+          VALUES (?, ?, ?, ?, ?, 'PA', 'ANTRE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(b.id, b.chain, b.ca, b.ca_kunci, b.symbol, sk.kode, sk.zonaLo, sk.zonaHi, sk.entry, sk.sl, sk.tp[0]!, JSON.stringify(sk.tp), pa.modalUsd, h!.skor.skor, mcKini, now, VERSI_RD);
+        if (i.changes === 1) ring.antre++;
+      }
+      return true;
+    })(), b.chain, b.ca);
+    if (!selesai.ok || !selesai.nilai) { ring.ditolakKlaim++; await yieldLoop(); continue; }
+    ring.dievaluasi++;
+    if (siap) ring.siap++; else if (aksi === "SMALL_PROBE") ring.probe++; else if (aksi === "UNKNOWN") ring.unknown++;
+    // Kartu HANYA sesudah hasil diterima.
+    if (h && d && mauKartu && aman(() => kirim(db, "deteksiRunner", b.chain, b.ca, kartuRunnerDetection(b, h!, ak, d!.sumberArus), now), false)) {
+      ring.kartu++; aman(() => db.prepare("UPDATE pipa_rd SET kartu = 1 WHERE id = ?").run(rdId), null);
+    }
+    if (h && siap && aman(() => kirim(db, "siapEntry", b.chain, b.ca, kartuReadyEntry(b, h!, sk, getConfig().pipa.pa.modalUsd), now), false)) ring.kartu++;
+    await yieldLoop();
+  }
+  return ring;
+}
+
+/** Job `pipa-rd` (60 dtk): Runner Detection lalu antre/posisi paper PA. */
+export async function pipaRdTick(signal?: AbortSignal): Promise<void> {
+  const c = getConfig().pipa;
+  if (!c.aktif || !c.rd.aktif || jalan) return;
+  jalan = true;
+  try {
+    const r = await rdTick(Date.now(), signal);
+    if (r && (r.dievaluasi || r.habis || r.dilepas || r.galat.length)) logger.debug(`PIPA RD: evaluasi ${r.dievaluasi} · SIAP ${r.siap} · probe ${r.probe} · unknown ${r.unknown} · habis ${r.habis} · kartu ${r.kartu} · antre PA ${r.antre} · maks ${r.msMaks} ms/${r.panggilanMaks} panggilan · galat ${r.galat.length}`);
+    if (signal?.aborted || !c.pa.aktif) return;
+    const m = await import("./paperPa.js");
+    await m.paTick(Date.now(), signal);
+  } catch (err) {
+    logger.warn({ err: String(err) }, "pipaRdTick gagal");
+  } finally { jalan = false; }
+}

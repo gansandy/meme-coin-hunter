@@ -242,6 +242,8 @@ async function main(): Promise<void> {
       jobAman("./belajar/penulisRencana.js", "penulisRencanaTick", () => getConfig().penulisRencana.aktif));
     // PIPA TERPADU Fase 1 (19 Sep 2026): ALPHA → T0 → T1 → T2 → T3, batch ≤ 4 token/tahap, tanpa posisi.
     registerJob("pipa", () => 60_000, jobAman("./pipa/corong.js", "pipaTick", () => getConfig().pipa.aktif));
+    // RUNNER DETECTION (T4) + paper PA (PIPA-RD-1): ≤ 8 token, evaluasi ulang tiap 5 menit; tanpa jalur live.
+    registerJob("pipa-rd", () => 60_000, jobAman("./pipa/runnerDetection.js", "pipaRdTick", () => getConfig().pipa.aktif && getConfig().pipa.rd.aktif));
     // VARIAN BP (18 Sep 2026) — MENGIKUTI CALL GRUP MEMEBADI apa adanya atas perintah pemilik ($20/posisi,
     // Solana, TP/SL dari rencana mereka, zona support TERDALAM). Rencana didaftarkan real-time lewat hook di
     // sumberBadi; job ini hanya MEMANTAU rencana berstatus ANTRE (satu panggilan DexScreener per tick untuk

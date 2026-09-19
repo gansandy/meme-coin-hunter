@@ -33,7 +33,7 @@ export function teksPipa(db: Database.Database = getDb(), now = Date.now()): str
     `🧪 PIPA ${VERSI_PIPA} — corong hari ini (sejak 00:00 WIB)`,
     `Alpha tercatat ${nTercatat} → layak ${nLayak} → masuk corong ${nMasuk}`,
     baris("t0"), baris("t1"), baris("t2"), baris("t3"),
-    `PLAN (struktur ada, BELUM dievaluasi Runner Detection): ${v("status", "PLAN") + v("status", "T4_ANTRE") + v("status", "SIAP")} · NEW_PAIR menunggu jalur Ponyin: ${v("status", "NEW_PAIR_BELUM_ADA")} · entry manual: ${manual}`,
+    `RUNNER DETECTION dipantau (PLAN/T4): ${v("status", "PLAN") + v("status", "T4_ANTRE") + v("status", "T4_JALAN")} · 📐 SIAP (RD ≥ 75): ${v("status", "SIAP")} · jendela habis: ${v("status", "T4_HABIS")} · NEW_PAIR menunggu jalur Ponyin: ${v("status", "NEW_PAIR_BELUM_ADA")} · entry manual: ${manual}`,
     ...(antre.length ? [`Antre: ${antre.map((a) => `${a.status} ${a.n}`).join(" · ")}`] : []),
     ...siap.map((s) => `📐 $${s.symbol ?? "?"} (${s.chain}) \`${s.ca}\``),
     "UNKNOWN ≠ lolos. Jejak satu token: /pipa <CA>",

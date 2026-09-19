@@ -33,7 +33,11 @@ export type NamaAturan =
   | "PR_PLAN"
   // PIPA TERPADU Fase 1 (19 Sep 2026): lem ALPHA → T0 → T1 → T2 → T3 + aturan masuk topik ALPHA. Tanpa posisi.
   | "PIPA"
-  | "PIPA-DEEP";
+  | "PIPA-DEEP"
+  // Koreksi P1 PIPA (19 Sep 2026) — didaftarkan menyusul bersama PIPA-RD (sebelumnya hanya konstanta di berkasnya).
+  | "PIPA-GATE" | "PIPA-KEBIJAKAN"
+  // RUNNER DETECTION (T4): 8 cek mikro + skor entry per chain + LADS v2 + paper PA (19 Sep 2026).
+  | "PIPA-RD";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -618,6 +622,63 @@ export const ATURAN_BEKU: AturanBeku[] = [
       saldoSolMin: 2, exitJualPct: 50, exitLolosMaks: 1, feePembagiMc: 10000, feeLolosPct: 70, feeWarnPct: 40, transferInSampel: 15,
       transferInBendera: 10, sumberBerulangPctSupply: 15, devPabrik: 100, devWarnMin: 20, likuiditasSoftUsd: 20000,
       newPairMcUsd: 40000, skorAvoid: 70, skorMonitor: 30, cakupanMinPct: 50, maksTokenPerJam: 6, maksPanggilanPerToken: 25, cacheMenit: 30, modalUsd: 0,
+    },
+  },
+  {
+    nama: "PIPA-GATE", versi: "PIPA-GATE-1", dibekukanPada: BEKU(2026, 9, 19, 9, 59), aktif: true,   // = waktu commit 12cb6ef (19 Sep 16:59 WIB); didaftarkan menyusul
+    rationale:
+      "Gerbang cepat T1 PIPA (src2/pipa/gerbangCepat.ts) — membungkus gerbangBd BD-2 TANPA mengubahnya. (a) renounced LOLOS hanya " +
+      "bila mint DAN freeze DIKETAHUI nonaktif; satu aktif = GAGAL; selain itu UNKNOWN; EVM tidak berlaku. (b) churn dari matriks " +
+      "67 kartu nyata: vol24/MC > 10x = GAGAL; swaps/holder/jam > 5 tanpa vol/MC > 10x = WARN (sumber bertentangan), tidak menebak AND. " +
+      "(c) marketcap di luar $40k-$500k = OUTSIDE_BADI_SCOPE (bukan REJECT); batas ikut di dalam (40.000 & 500.000 DALAM).",
+    universe: "token pipa di T1; semua chain pipa (renounced hanya Solana)",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "PVP", "kartu MEMEBADI 341/354/1464"],
+    nilai: { mcMinUsd: 40000, mcMaksUsd: 500000, volMcGagalKali: 10, swapsPerHolderWarn: 5, renouncedButuhKeduanyaDiketahui: true, luarLingkupBukanReject: true, modalUsd: 0 },
+  },
+  {
+    nama: "PIPA-KEBIJAKAN", versi: "PIPA-KEBIJAKAN-1", dibekukanPada: BEKU(2026, 9, 19, 9, 59), aktif: true,   // = waktu commit 12cb6ef; didaftarkan menyusul
+    rationale:
+      "Tabel komponen WAJIB vs OPSIONAL T0-T2 (src2/pipa/kebijakan.ts): WAJIB hilang = tahap UNKNOWN & berhenti; OPSIONAL hilang = " +
+      "maju dengan tanda tanya terlihat di kartu; terukur BURUK = TOLAK di kedua peran. T0 wajib: pasar + data keamanan. T1 wajib: " +
+      "gerbang cepat. T2: tidak ada yang wajib (narasi bukan gerbang keras). Menuliskan perilaku PIPA-1, tidak menambah saringan.",
+    universe: "token pipa T0-T2; kelas chain solana | evm",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT],
+    nilai: { t0Wajib: "pasar,data keamanan", t1Wajib: "gerbang cepat", t2Wajib: "", modalUsd: 0 },
+  },
+  {
+    nama: "PIPA-RD", versi: "PIPA-RD-1", dibekukanPada: BEKU(2026, 9, 19, 10, 25), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 17:25 WIB
+    rationale:
+      "RUNNER DETECTION (T4) + SKOR ENTRY (T5) + paper PA — dokumen pemilik 19 Sep 2026 (tujuh gambar) + kontrak rumus PM A-F. Delapan " +
+      "cek mikro murni as-of (src2/pipa/mikro): #1 absorpsi (harga akhir >= -5 %, lembah >= -12 %, >= 60 % bar volume naik & paruh akhir " +
+      ">= 1,2x, beli naik & beli >= 0,9 jual, likuiditas -5..+25 %, >= 1 wallet akumulasi WAJIB); #2 failed breakdown reclaim (support " +
+      "levelStruktur dari lilin SEBELUM pemicu; tembus = < garis x 0,99; CLOSE-breakdown rebut <= 4 lilin vs WICK-sweep dipisah; diserap = " +
+      "tembus <= 15 %; pembeli kembali > median baseline); #3 downside efficiency (net flow / depth awal; guard 0,05 % & 0,2 % dari " +
+      "runner/metrik.ts; sisi jual & beli terpisah; LP berubah > 25 % = tak sebanding; net flow ~0 = UNKNOWN); #4 ugly reaccumulation " +
+      "(rentang lilin <= 0,7x + >= 4 lilin tenang |d| <= 8 %, likuiditas >= 90 %, >= 2 jual terserap ef <= 0,5, wallet bermutu tidak turun); " +
+      "#5 wallet memory (profil as-of <= sinyal, transfer dibuang, satu klaster = satu suara, tier A10/B5/C1 penuh 25 poin, Solana = " +
+      "perkiraan); #6 rotasi (pemegang lama keluar + wallet BARU bermutu bertahan + harga >= -10 %; retensi wallet sama dipisah); #7 " +
+      "migrasi likuiditas (pool utama turun >= 20 % + pool lain token identik bertambah >= 50 % yang hilang + rute jual hidup = " +
+      "KEMUNGKINAN MIGRASI nilai 50, tidak pernah otomatis aman/rug); #8 volume tanpa harga (beli >= 1,5x + respons turun: smart naik & " +
+      "liq stabil = SERAP, smart turun & liq turun = DISTRIBUSI, tak terukur = UNKNOWN). Skor = rata berbobot komponen TERUKUR per chain; " +
+      "tiap cek masuk tepat satu komponen, bintang TIDAK dikalikan lagi; aksi butuh cakupan >= 60 % DAN komponen wajib terukur, selain itu " +
+      "UNKNOWN. Interval: <55 reject, 55-<65 watch, 65-<75 small probe, 75-<85 valid entry, >=85 high conviction; skor BUKAN probabilitas. " +
+      "LADS v2: 0,25/0,20/0,20/0,15/0,10/0,10 lalu DIKURANGI 0,20 x penalti respons harga (hanya sisi jual memburuk), clamp 0-100. " +
+      "Akselerasi hanya antar snapshot dengan himpunan komponen & cakupan SAMA. Evaluasi tiap 5 menit <= 6 jam sejak PLAN, <= 8 token, " +
+      "<= 15 panggilan jaringan/token. Aksi >= valid entry -> SIAP + antre limit tiruan PA $20 di entry skenario terpilih T3 (R:R " +
+      "tertinggi), exit sementara TP1/SL rencana, antre 24 j, tahan 72 j, biaya 2 %. PA TIDAK PERNAH live. Bobot Robinhood rata 20 = " +
+      "TITIK AWAL (pemilik hanya memberi lima fokus). Semua nilai ABSOLUT = titik awal walk-forward, bukan hasil uji.",
+    universe: "token pipa berstatus PLAN/T4_ANTRE (lolos T0-T3); solana, bsc, robinhood (arc memakai tabel robinhood); paper saja",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "ALLINU", "DOG", "XP", "contoh sintetis pemilik 100-92-95-91-96-94-99", "contoh $100k -25 % lalu -4 %"],
+    nilai: {
+      solLiquidity: 15, solBuySellFlow: 20, solWalletQuality: 20, solHolderDistribution: 15, solVolumeAcceleration: 10, solStructure: 10, solMarketMemory: 10,
+      bscLiquidityRegime: 25, bscHolderRotation: 20, bscBuySellFlow: 15, bscVolumeExpansion: 15, bscWalletQuality: 10, bscStructure: 10, bscMemory: 5,
+      rhLiquidityMigration: 20, rhRouteConcentration: 20, rhWalletCohorts: 20, rhVolumeTvlEfficiency: 20, rhNewWalletBehavior: 20,
+      solWajib: "buySellFlow,liquidity,structure", bscWajib: "buySellFlow,liquidityRegime,structure", rhWajib: "volumeTvlEfficiency,liquidityMigration",
+      batasWatch: 55, batasProbe: 65, batasValid: 75, batasHigh: 85, cakupanMinPct: 60,
+      ladsDemand: 0.25, ladsLiquidity: 0.2, ladsSmartWallet: 0.2, ladsRotation: 0.15, ladsRunnerMemory: 0.1, ladsVolumeEfficiency: 0.1, ladsPenalti: 0.2,
+      guardNetFlowPct: 0.05, guardNetArahPct: 0.2, lpUbahMaksPct: 25, tolJebol: 0.01, maksBarRebut: 4, maksTembusPct: 15,
+      intervalMenit: 5, jendelaJam: 6, maksToken: 8, maksPanggilanPerToken: 15, maksKartuPerJam: 6, kartuUlangDeltaSkor: 8,
+      paModalUsd: 20, paAntreJam: 24, paTahanJam: 72, paBiayaPct: 2, paLive: false,
     },
   },
 ];
