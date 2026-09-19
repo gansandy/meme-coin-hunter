@@ -429,7 +429,10 @@ const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { ret
  * Pintu tunggal untuk corong T1: cache `cacheMenit` (tabel pipa_deep) → kuota `maksTokenPerJam` → kumpulkan → nilai → simpan.
  * Mengembalikan hasil null + sebab bila nonaktif / bukan Solana / kuota habis / dibatalkan.
  */
-export async function deepUntukToken(db: Database.Database, chain: string, ca: string, now: number, signal?: AbortSignal, klien?: KlienDeep, opsi: Partial<OpsiKumpul> = {}): Promise<DeepTercatat> {
+/** Kuota TERPISAH per asal (19 Sep, banding MEMEBADI): baris `pipa_deep.asal` = asal ini dihitung terhadap `maksPerJam` miliknya;
+ *  tanpa argumen = corong (asal NULL) terhadap `pipa.deep.maksTokenPerJam`. Cache dipakai bersama lintas asal. */
+export interface KuotaDeep { asal: string; maksPerJam: number }
+export async function deepUntukToken(db: Database.Database, chain: string, ca: string, now: number, signal?: AbortSignal, klien?: KlienDeep, opsi: Partial<OpsiKumpul> = {}, kuota?: KuotaDeep): Promise<DeepTercatat> {
   const c = getConfig().pipa.deep;
   const kosong = (sebab: string): DeepTercatat => ({ hasil: null, dariCache: false, sebabKosong: sebab, nPanggilan: 0, durasiMs: 0, catatan: [] });
   if (!c.aktif) return kosong("nonaktif (pipa.deep.aktif)");
@@ -442,16 +445,20 @@ export async function deepUntukToken(db: Database.Database, chain: string, ca: s
     if (h && h.risikoInsider === undefined) h.risikoInsider = Number((h as unknown as Record<string, unknown>)["skor" + "Insider"] ?? 0);   // cache tulisan versi lama
     if (h) return { hasil: h, dariCache: true, sebabKosong: null, nPanggilan: 0, durasiMs: 0, catatan: ["dari cache"] };
   }
-  const sejam = aman(() => (db.prepare("SELECT COUNT(*) n FROM pipa_deep WHERE pada >= ?").get(now - 3600e3) as { n: number }).n, 0);
-  if (sejam >= c.maksTokenPerJam) return kosong(`kuota ${c.maksTokenPerJam} token/jam habis`);
+  const asal = kuota?.asal ?? null; const maksJam = kuota ? kuota.maksPerJam : c.maksTokenPerJam;
+  // DB tanpa kolom `asal` (migrasi 106 belum jalan) → hitungan lama (semua baris), supaya kuota tidak pernah lepas.
+  const sejam = aman(() => (db.prepare("SELECT COUNT(*) n FROM pipa_deep WHERE pada >= ? AND COALESCE(asal, '') = ?").get(now - 3600e3, asal ?? "") as { n: number }).n, null)
+    ?? aman(() => (db.prepare("SELECT COUNT(*) n FROM pipa_deep WHERE pada >= ?").get(now - 3600e3) as { n: number }).n, 0);
+  if (sejam >= maksJam) return kosong(`kuota ${maksJam} token/jam habis${asal ? ` (${asal})` : ""}`);
   if (signal?.aborted) return kosong("dibatalkan");
 
   const k = await kumpulkanDeep(ca, klien ?? await klienBaku(), { maksPanggilan: c.maksPanggilanPerToken, batasMs: c.batasDetik * 1000, jedaGmgnMs: c.jedaGmgnMs, maksCadanganUmur: c.maksCadanganUmur, signal, ...opsi });
   if (k.dibatalkan && k.masukan.holders === null) return { ...kosong("dibatalkan"), nPanggilan: k.nPanggilan, durasiMs: k.durasiMs, catatan: k.catatan };
   const hasil = nilaiDeep(k.masukan);
   const ringkas = { ...k.masukan, holders: k.masukan.holders?.filter((h) => !h.pool).slice(0, AMBANG_DEEP.freshSampel) ?? null };
-  aman(() => db.prepare(
+  const idBaru = aman(() => db.prepare(
     "INSERT INTO pipa_deep (chain, ca, ca_kunci, pada, mc_usd, skor_insider, rekomendasi, cakupan_pct, n_gagal, n_panggilan, durasi_ms, hasil_json, masukan_json, catatan_json, versi_aturan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-  ).run(chain, ca, kunci, now, hasil.mcUsd, hasil.risikoInsider, hasil.rekomendasi, hasil.cakupanPct, hasil.nGagal, k.nPanggilan, k.durasiMs, JSON.stringify(hasil), JSON.stringify(ringkas), JSON.stringify(k.catatan), VERSI_DEEP), null);
+  ).run(chain, ca, kunci, now, hasil.mcUsd, hasil.risikoInsider, hasil.rekomendasi, hasil.cakupanPct, hasil.nGagal, k.nPanggilan, k.durasiMs, JSON.stringify(hasil), JSON.stringify(ringkas), JSON.stringify(k.catatan), VERSI_DEEP).lastInsertRowid, null);
+  if (asal && idBaru !== null) aman(() => db.prepare("UPDATE pipa_deep SET asal = ? WHERE id = ?").run(asal, idBaru), null);
   return { hasil, dariCache: false, sebabKosong: null, nPanggilan: k.nPanggilan, durasiMs: k.durasiMs, catatan: k.catatan };
 }

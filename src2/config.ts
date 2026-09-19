@@ -1845,6 +1845,22 @@ export const ConfigSchema = z.object({
       jedaGmgnMs: z.number().int().min(1500).default(1500),
       maksCadanganUmur: z.number().int().min(0).max(12).default(6),   // cadangan RPC umur wallet bila GMGN tak memberi
     }).default({ aktif: true, maksTokenPerJam: 15, tungguKuotaMenit: 30, maksPanggilanPerToken: 25, cacheMenit: 30, batasDetik: 45, jedaGmgnMs: 1500, maksCadanganUmur: 6 }),
+    // BANDING MEMEBADI (19 Sep 2026, perintah pemilik): tiap CA baru di grup mereka diuji di cek standar + gerbang + deep KITA lalu
+    // disandingkan. BUKAN bagian corong: tidak membuat antre paper, tidak menyentuh pipa_token. Kuota deep TERPISAH & kecil.
+    banding: z.object({
+      aktif: z.boolean().default(true),
+      dedupJam: z.number().min(1).default(6),
+      maksPerJam: z.number().int().min(0).max(30).default(10),
+      maksDeepPerJam: z.number().int().min(0).max(15).default(4),
+      maksKartuPerJam: z.number().int().min(0).max(30).default(6),
+      maksPerTick: z.number().int().min(1).max(3).default(2),
+      antreKedaluwarsaMenit: z.number().min(5).default(30),      // lewat ini hasil cek kita bukan lagi "as-of pesan mereka"
+      klaimBasiMenit: z.number().min(2).default(10),
+      /** pengirim (sudah disamarkan) → peran. Pemilik grup diambil dari badiPlan.pemilikGrup. */
+      peran: z.record(z.string(), z.string()).default({ memebadi_bot: "TEMON", "anggota#72dfd2": "TEMON", badidogbot: "BADIDOG" }),
+      kanal: z.array(z.string()).default(["CA grade A", "CA DARI MEMBER", "TOKEN HOT DI X", "BADI ALPHA"]),
+      kanalBotSaja: z.array(z.string()).default(["General"]),   // hanya bila pengirim bot / pemilik grup
+    }).default({ aktif: true, dedupJam: 6, maksPerJam: 10, maksDeepPerJam: 4, maksKartuPerJam: 6, maksPerTick: 2, antreKedaluwarsaMenit: 30, klaimBasiMenit: 10, peran: { memebadi_bot: "TEMON", "anggota#72dfd2": "TEMON", badidogbot: "BADIDOG" }, kanal: ["CA grade A", "CA DARI MEMBER", "TOKEN HOT DI X", "BADI ALPHA"], kanalBotSaja: ["General"] }),
     // RUNNER DETECTION (T4, PIPA-RD-1, 19 Sep 2026): 8 cek mikro + skor entry per chain. Bobot = dokumen pemilik (titik awal walk-forward).
     rd: z.object({
       aktif: z.boolean().default(true),
@@ -1900,6 +1916,7 @@ export const ConfigSchema = z.object({
     aktif: true, chains: ["solana", "robinhood"], chainsCatat: ["solana", "bsc", "robinhood"], retry: { jedaMenit: [5, 15, 45], kedaluwarsaMenit: 120 }, valuasiProksiMargin: 2, scanTidakMemblokir: true, maksBatch: 4, dedupJam: 6, klaimBasiMenit: 10,
     scanBatasAntreMs: 20_000, pakaiGerbangDistribusi: true, newPairJam: 6, newPairMcUsd: 40_000, dayPhaseHari: 3, maksKartuPerJam: 6,
     deep: { aktif: true, maksTokenPerJam: 15, tungguKuotaMenit: 30, maksPanggilanPerToken: 25, cacheMenit: 30, batasDetik: 45, jedaGmgnMs: 1500, maksCadanganUmur: 6 },
+    banding: { aktif: true, dedupJam: 6, maksPerJam: 10, maksDeepPerJam: 4, maksKartuPerJam: 6, maksPerTick: 2, antreKedaluwarsaMenit: 30, klaimBasiMenit: 10, peran: { memebadi_bot: "TEMON", "anggota#72dfd2": "TEMON", badidogbot: "BADIDOG" }, kanal: ["CA grade A", "CA DARI MEMBER", "TOKEN HOT DI X", "BADI ALPHA"], kanalBotSaja: ["General"] },
     rd: {
       aktif: true, intervalMenit: 5, jendelaJam: 6, maksToken: 8, maksPanggilanPerToken: 15, maksKartuPerJam: 6, kartuUlangDeltaSkor: 8, batasDetikPerToken: 25,
       bobot: {

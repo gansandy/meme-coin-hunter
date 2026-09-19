@@ -194,6 +194,14 @@ export async function prosesPesanBadi(p: PesanBadi, o: { db?: Database.Database 
       .then((m) => m.prosesPesanBp({ padaPesan: p.padaPesan, padaTerima: p.padaTerima, msgId: p.msgId, kanal, pengirim: p.pengirim, teks: p.teks }))
       .catch((err) => logger.warn({ err: String(err) }, "BP: hook pesan gagal"));
   }
+  // BANDING MEMEBADI vs PIPA (19 Sep 2026, perintah pemilik "setiap dia ada CA baru coba test di tempat kita"): pola hook yang sama
+  // dengan BP — hanya saat baris BARU. Hook ini cuma MENGANTRE di badi_banding (tanpa jaringan); cek & kartu dikerjakan job
+  // `pipa-banding`. Tidak memasukkan token ke corong, tidak menyentuh mesinBp.
+  if (getConfig().pipa.aktif && getConfig().pipa.banding.aktif) {
+    void import("../pipa/bandingBadi.js")
+      .then((m) => m.hookPesanBanding({ pesanId, padaPesan: p.padaPesan, msgId: p.msgId, kanal, pengirim: p.pengirim, teks: p.teks, jenis: kartu.jenis }, db))
+      .catch((err) => logger.warn({ err: String(err) }, "banding MEMEBADI: hook pesan gagal"));
+  }
   if (!jenisMenjadiCall(kartu.jenis)) return 0;
 
   const dariKlaim = kartu.jenis === "klaim-hasil";
