@@ -701,7 +701,25 @@ export async function pantauCepatTick(deps?: Partial<DepsPantauCepat>): Promise<
   return hasil;
 }
 
+// PENJAGA PER-POSISI (P-F, 19 Sep 2026 — disingkap uji-p0-eksekusi.ts (a2)). executeSell() membaca ulang qty dari DB, jadi jual
+// PENUH tidak pernah ganda; TETAPI jual PARSIAL (TP1/TP2 = porsi × qty TERSISA) oleh dua processPosition yang berselang-seling
+// pada posisi yang sama (job "posisi" + job "pantau-cepat" punya flag TERPISAH, dan keduanya menunggu `await lastLook` SESUDAH
+// membaca tp.done) menjual porsi itu DUA KALI (50 % + 50 % sisa = 75 %) — dan tiap fill paper dicerminkan ke LIVE. Penjaga ini
+// membuat satu posisi hanya diproses SATU jalur pada satu waktu; jalur kedua dilewati (jalur pertama sudah memegang harga segar).
+// Katup basi sama dengan monitorTick: proses yang tak pernah settle tidak boleh mematikan SL/TP posisi itu selamanya.
+const posisiDiproses = new Map<number, number>();
+export async function denganKunciPosisi<T>(positionId: number, fn: () => Promise<T>): Promise<T | undefined> {
+  const mulai = posisiDiproses.get(positionId);
+  if (mulai !== undefined && Date.now() - mulai < MONITOR_TICK_BASI_MS) return undefined;
+  const mulaiKu = Date.now();
+  posisiDiproses.set(positionId, mulaiKu);
+  try { return await fn(); } finally { if (posisiDiproses.get(positionId) === mulaiKu) posisiDiproses.delete(positionId); }
+}
 async function processPosition(positionId: number): Promise<void> {
+  await denganKunciPosisi(positionId, () => processPositionInti(positionId));
+}
+
+async function processPositionInti(positionId: number): Promise<void> {
   const cfg = getConfig();
   const pos = getPosition(positionId);
   if (!pos || pos.status !== "OPEN") return;
