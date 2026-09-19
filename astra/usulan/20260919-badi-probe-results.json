@@ -1,0 +1,74 @@
+[
+  {
+    "name": "PVP msg341 numbers, local rug surrogate",
+    "vonis": "REJECT",
+    "gates": [
+      {
+        "nama": "top10",
+        "wajib": false,
+        "vonis": "lolos",
+        "detail": "19.4 %"
+      },
+      {
+        "nama": "churn_bot",
+        "wajib": true,
+        "vonis": "gagal",
+        "detail": "6.56 swap/holder/jam > 5"
+      },
+      {
+        "nama": "renounced",
+        "wajib": true,
+        "vonis": "lolos",
+        "detail": "mint & freeze sudah dilepas"
+      }
+    ]
+  },
+  {
+    "name": "unknown mint + known freeze, no rug",
+    "vonis": "REJECT",
+    "gates": [
+      {
+        "nama": "top10",
+        "wajib": false,
+        "vonis": "lolos",
+        "detail": "19.4 %"
+      },
+      {
+        "nama": "churn_bot",
+        "wajib": true,
+        "vonis": "gagal",
+        "detail": "6.56 swap/holder/jam > 5"
+      },
+      {
+        "nama": "renounced",
+        "wajib": true,
+        "vonis": "lolos",
+        "detail": "mint & freeze sudah dilepas"
+      }
+    ]
+  },
+  {
+    "name": "top10 31 percent only",
+    "vonis": "LOLOS",
+    "gates": [
+      {
+        "nama": "top10",
+        "wajib": false,
+        "vonis": "warn",
+        "detail": "31.0 % > 30 %"
+      },
+      {
+        "nama": "churn_bot",
+        "wajib": true,
+        "vonis": "lolos",
+        "detail": "0.08 swap/holder/jam · vol24/MC 3.7×"
+      },
+      {
+        "nama": "renounced",
+        "wajib": true,
+        "vonis": "lolos",
+        "detail": "mint & freeze sudah dilepas"
+      }
+    ]
+  }
+]
