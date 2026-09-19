@@ -20,7 +20,7 @@ import { batalStopGmgn, teksDaftarStopGmgn } from "../dagang/stopGmgn.js";
 import { kvGetJson, kvSetJson } from "../db/database.js";
 import type { Chain } from "../collectors/types.js";
 import { getSummary, resetPortfolio } from "../dagang/portofolio.js";
-import { onNotify, onNotifyArc, onNotifySinyal } from "../events.js";
+import { onNotify, onNotifyArc, onNotifyPipa, onNotifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 import { laporanCekToken } from "../belajar/cekToken.js";
 import {
@@ -170,6 +170,19 @@ export async function startBot(): Promise<boolean> {
         c.telegram.chatIdArc = 0;
         saveConfig(c);
         await ctx.reply("✅ Grup ARC dicabut — pesan Arc kembali ke chat utama bot.");
+        return;
+      }
+      // GRUP PIPA ber-topik (19 Sep 2026): /pasang <topik> diketik pemilik DI DALAM topik → simpan chat id + message_thread_id.
+      // Pola ketat (spasi wajib sesudah /pasang) supaya /pasang_arc & /pasang_sinyal di atas tidak pernah tertangkap di sini.
+      if (dariPemilik && ctx.chat && /^\/pasang(@\w+)?(\s|$)/.test(teksMasuk)) {
+        const m = await import("../pipa/kartu.js");
+        const h = m.pasangTopik(teksMasuk, ctx.chat.id, ctx.message?.message_thread_id ?? null);
+        await ctx.reply(h.pesan);
+        return;
+      }
+      // Perintah pipa boleh dijalankan pemilik dari DALAM grup pipa (dijawab di topik yang sama).
+      if (dariPemilik && ctx.chat && ctx.chat.id === getConfig().telegram.grupPipa.chatId && /^\/(pipa|entry|keluar)(@\w+)?(\s|$)/.test(teksMasuk)) {
+        await next();
         return;
       }
       if (dariPemilik && ctx.chat && teksMasuk.startsWith("/izinkan")) {
@@ -351,6 +364,23 @@ export async function startBot(): Promise<boolean> {
   // PENULIS RENCANA (19 Sep 2026): /rencana → 5 rencana terakhir + rekap hasil per skenario;
   //   /rencana <CA> → bot menulis trading plan (level + fib, satuan market cap) untuk token itu saat itu juga.
   //   Paper & kartu saja — modul ini tidak pernah membuka posisi.
+  // PIPA TERPADU Fase 1 (19 Sep 2026): /pipa ringkasan corong hari ini · /pipa <CA> jejak satu token ·
+  // /entry <CA> [harga] [chain] & /keluar <CA> [harga] = CATATAN keputusan manual pemilik (tidak ada order).
+  bot.command("pipa", async (ctx) => {
+    const arg = String(ctx.match ?? "").trim();
+    try {
+      const m = await import("../pipa/perintah.js");
+      await ctx.reply((arg.length >= 32 ? m.teksPipaCa(arg) : m.teksPipa()).slice(0, 3900), { parse_mode: "Markdown" }).catch(async () => { await ctx.reply((arg.length >= 32 ? m.teksPipaCa(arg) : m.teksPipa()).slice(0, 3900)); });
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
+  bot.command("entry", async (ctx) => {
+    try { const m = await import("../pipa/perintah.js"); await ctx.reply(m.entryManual(String(ctx.match ?? "")).pesan); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
+  bot.command("keluar", async (ctx) => {
+    try { const m = await import("../pipa/perintah.js"); await ctx.reply(m.keluarManual(String(ctx.match ?? "")).pesan); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("rencana", async (ctx) => {
     const arg = String(ctx.match ?? "").trim();
     try {
@@ -800,6 +830,13 @@ export async function startBot(): Promise<boolean> {
     await sendMessage(pesan);
   });
 
+  // Kartu PIPA → topik grup pipa (message_thread_id); belum dipasang / gagal → chat utama dengan awalan nama topik
+  onNotifyPipa(async (topik, pesan) => {
+    const m = await import("../pipa/kartu.js");
+    if (!m.topikSah(topik)) { await sendMessage(pesan); return; }
+    await m.kirimKeTopik(topik, pesan, { ke: (chat, teks, thread) => sendMessageKe(chat, teks, true, thread), utama: (teks) => sendMessage(teks) });
+  });
+
   // Proposal baru dari pipeline → kirim dengan tombol / auto-aktivasi
   onNewProposal(async (ev) => onProposal(ev));
 
@@ -987,17 +1024,19 @@ export function markdownRinganKeHtml(text: string): string {
   return out + esc(text.slice(last));
 }
 
-export async function sendMessageKe(chat: number, text: string, markdown = false): Promise<number | null> {
+/** `messageThreadId` (opsional, 19 Sep 2026) = topik forum tujuan. Tanpa argumen itu perilaku lama tidak berubah. */
+export async function sendMessageKe(chat: number, text: string, markdown = false, messageThreadId?: number | null): Promise<number | null> {
   if (!bot || !chat) return null;
+  const topik = messageThreadId ? { message_thread_id: messageThreadId } : {};
   try {
     const msg = markdown
-      ? await bot.api.sendMessage(chat, markdownRinganKeHtml(text), { link_preview_options: { is_disabled: true }, parse_mode: "HTML" })
-      : await bot.api.sendMessage(chat, text, { link_preview_options: { is_disabled: true } });
+      ? await bot.api.sendMessage(chat, markdownRinganKeHtml(text), { link_preview_options: { is_disabled: true }, parse_mode: "HTML", ...topik })
+      : await bot.api.sendMessage(chat, text, { link_preview_options: { is_disabled: true }, ...topik });
     return msg.message_id;
   } catch (err) {
     // HTML gagal (seharusnya tidak) → kirim polos supaya pesan tidak hilang
     if (markdown) {
-      try { const m = await bot.api.sendMessage(chat, text, { link_preview_options: { is_disabled: true } }); return m.message_id; } catch { /* lanjut ke log */ }
+      try { const m = await bot.api.sendMessage(chat, text, { link_preview_options: { is_disabled: true }, ...topik }); return m.message_id; } catch { /* lanjut ke log */ }
     }
     logger.warn({ err: String(err), chat }, "sendMessageKe gagal");
     return null;

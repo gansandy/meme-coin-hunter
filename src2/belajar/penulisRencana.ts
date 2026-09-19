@@ -404,59 +404,10 @@ const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { ret
 const adaTabel = (db: Database.Database, n: string): boolean =>
   !!aman(() => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n), undefined);
 
-export type SumberAlpha = "kol" | "trending" | "semesta30" | "xsebut" | "tesis" | "badi";
-
-export interface KandidatRencana {
-  tokenId: number | null; chain: string; ca: string; symbol: string | null;
-  sumber: SumberAlpha[]; sumberPertama: SumberAlpha; pertamaPada: number;
-}
-
-/**
- * Semesta penulis rencana: token yang muncul di ≥ 1 sumber alpha KITA dalam `jamSumber` jam terakhir.
- * Beda dari `semestaBd`: tidak ada batas umur token (rencana justru berguna untuk bekas runner), dan
- * `semesta30` + `tesis_ledger` ikut dibaca. Semua query memakai kolom apa adanya — TIDAK ADA `lower(kolom)`
- * pada kolom tanpa indeks (perbandingan huruf kecil dilakukan di memori).
- */
-export function semestaRencana(db: Database.Database, chain: string, kini: number, jamSumber: number, maks = 300): KandidatRencana[] {
-  const peta = new Map<string, { sumber: Set<SumberAlpha>; pertama: SumberAlpha; pada: number }>();
-  const tambah = (ca: string | null | undefined, s: SumberAlpha, pada: number): void => {
-    if (!ca || typeof ca !== "string") return;
-    const k = ca.toLowerCase();
-    const a = peta.get(k);
-    if (!a) { peta.set(k, { sumber: new Set([s]), pertama: s, pada }); return; }
-    a.sumber.add(s);
-    if (pada < a.pada) { a.pertama = s; a.pada = pada; }
-  };
-  const q = <T>(sql: string, ...a: unknown[]): T[] => aman(() => db.prepare(sql).all(...(a as never[])) as T[], []);
-  const dari = kini - jamSumber * 3600e3;
-
-  for (const r of q<{ ca: string; pada: number }>("SELECT ca, pada FROM kol_alert WHERE arah = 'beli' AND chain = ? AND pada >= ? AND pada <= ?", chain, dari, kini)) tambah(r.ca, "kol", r.pada);
-  for (const r of q<{ ca: string; ts: number }>("SELECT ca, ts FROM dex_trending WHERE chain = ? AND ts >= ? AND ts <= ?", chain, dari, kini)) tambah(r.ca, "trending", r.ts);
-  if (adaTabel(db, "semesta30")) for (const r of q<{ ca: string; masuk_pada: number }>("SELECT ca, masuk_pada FROM semesta30 WHERE chain = ? AND diperbarui_pada >= ? AND masuk_pada <= ?", chain, dari, kini)) tambah(r.ca, "semesta30", r.masuk_pada);
-  if (adaTabel(db, "tesis_ledger")) for (const r of q<{ ca: string; pada: number }>("SELECT ca, pada FROM tesis_ledger WHERE chain = ? AND pada >= ? AND pada <= ?", chain, dari, kini)) tambah(r.ca, "tesis", r.pada);
-  if (adaTabel(db, "x_sebut")) {
-    for (const r of q<{ ca_json: string; waktu: number }>("SELECT ca_json, waktu FROM x_sebut WHERE waktu >= ? AND waktu <= ?", dari, kini)) {
-      const d = aman(() => JSON.parse(r.ca_json) as unknown, null);
-      if (Array.isArray(d)) for (const ca of d) tambah(typeof ca === "string" ? ca : null, "xsebut", r.waktu);
-    }
-  }
-  if (adaTabel(db, "badi_pesan")) {
-    for (const r of q<{ ca_json: string; pada_pesan: number }>("SELECT ca_json, pada_pesan FROM badi_pesan WHERE backfill = 0 AND pada_pesan >= ? AND pada_pesan <= ? AND ca_json IS NOT NULL", dari, kini)) {
-      const d = aman(() => JSON.parse(r.ca_json) as unknown, null);
-      if (Array.isArray(d)) for (const ca of d) tambah(typeof ca === "string" ? ca : null, "badi", r.pada_pesan);
-    }
-  }
-
-  const qTok = db.prepare("SELECT id, address, symbol FROM tokens WHERE chain = ? AND address = ? COLLATE NOCASE LIMIT 1");
-  const out: KandidatRencana[] = [];
-  for (const [ca, a] of peta) {
-    const t = aman(() => qTok.get(chain, ca) as { id: number; address: string; symbol: string | null } | undefined, undefined);
-    out.push({ tokenId: t?.id ?? null, chain, ca: t?.address ?? ca, symbol: t?.symbol ?? null, sumber: [...a.sumber], sumberPertama: a.pertama, pertamaPada: a.pada });
-    if (out.length >= maks) break;
-  }
-  // Prioritas: jumlah sumber alpha terbanyak lebih dulu (MAJOR fib baru diketahui sesudah rencana ditulis).
-  return out.sort((x, y) => y.sumber.length - x.sumber.length || y.pertamaPada - x.pertamaPada);
-}
+// Semesta alpha DIPINDAH ke modul bersama `pipa/semestaAlpha.ts` (19 Sep 2026, Pipa Fase 1) — isi fungsi tidak berubah;
+// diekspor ulang di sini supaya pemanggil & uji lama tetap bekerja.
+import { semestaRencana, type KandidatRencana, type SumberAlpha } from "../pipa/semestaAlpha.js";
+export { semestaRencana, type KandidatRencana, type SumberAlpha };
 
 // ═══════════════════════════ 5. Forensik: gerbang cepat BD + label scanGrup ═══════════════════════════
 

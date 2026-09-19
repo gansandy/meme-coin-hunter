@@ -63,6 +63,18 @@ export const ConfigSchema = z.object({
     // GRUP ARC (user 16 Sep 2026): SEMUA sinyal & info chain arc (alert copyfomo arc, kartu F4A, konfluensi, exit,
     // status arc-siap, ringkasan pasar & wallet bagus Arc) dikirim ke grup ini. Dipasang dengan /pasang_arc di grup itu.
     chatIdArc: z.number().default(0),
+    // GRUP PIPA ber-topik (19 Sep 2026): pemilik mengetik /pasang <nama> DI DALAM tiap topik → bot menyimpan chat id +
+    // message_thread_id. chatId 0 / topik 0 = belum dipasang → kartu jatuh ke chat utama dengan awalan nama topik.
+    grupPipa: z.object({
+      chatId: z.number().default(0),
+      topik: z.object({
+        alpha: z.number().int().default(0),
+        cekStandar: z.number().int().default(0),
+        forensik: z.number().int().default(0),
+        siapEntry: z.number().int().default(0),
+        pascaEntry: z.number().int().default(0),
+      }).default({ alpha: 0, cekStandar: 0, forensik: 0, siapEntry: 0, pascaEntry: 0 }),
+    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, siapEntry: 0, pascaEntry: 0 } }),
     varianSinyal: z.array(z.string()).default(["W", "F", "F4"]),
   }),
   chains: z.object({
@@ -1799,6 +1811,40 @@ export const ConfigSchema = z.object({
     aktif: true, intervalDetik: 300, chains: ["solana"], jamSumber: 24, maksTokenPerTick: 12, maksLacakPerTick: 4,
     maksKartuPerJam: 4, dedupJam: 6, jedaGmgnMs: 1500, lilinJumlah: 192, horizonLacakJam: 48, minBar: 32,
     rrMin: 1.5, zonaLebarPct: 5, tolFibPct: 3,
+  }),
+  // PIPA TERPADU — FASE 1 (PIPA-1, 19 Sep 2026): lem & grup. ALPHA → T0 cek ringan → T1 forensik → T2 narasi → T3 struktur.
+  // TANPA logika strategi baru, TANPA posisi. Angka di sini ikut dibekukan di keputusan/aturanVersi.ts (PIPA-1).
+  pipa: z.object({
+    aktif: z.boolean().default(true),
+    chains: z.array(z.string()).default(["solana", "bsc", "robinhood"]),
+    maksBatch: z.number().int().min(1).max(4).default(4),          // token per tahap per tick (server 1 core)
+    dedupJam: z.number().min(1).default(6),
+    klaimBasiMenit: z.number().min(2).default(10),                 // klaim *_JALAN lebih tua dari ini dilepas kembali
+    scanBatasAntreMs: z.number().int().min(1000).default(20_000),
+    pakaiGerbangDistribusi: z.boolean().default(true),             // T1 memanggil rakitFakta HEMAT + gerbangDistribusi
+    newPairJam: z.number().min(0).default(6),
+    dayPhaseHari: z.number().min(1).default(3),
+    maksKartuPerJam: z.number().int().min(0).max(30).default(6),   // per topik
+    alpha: z.object({
+      intervalDetik: z.number().int().min(60).default(300),
+      jendelaJam: z.number().min(1).max(72).default(24),
+      minKeluarga: z.number().int().min(1).default(2),
+      hijauMinUsd: z.number().min(0).default(450),
+      konfluensiMinCaller: z.number().int().min(2).default(3),
+      handleKuat: z.array(z.string()).default(["jewawut"]),        // + kol_roster.status = 'valid'
+      kanalGradeA: z.array(z.string()).default(["CA grade A"]),
+      maksAntreBaruPerPutaran: z.number().int().min(1).default(12),
+    }).default({
+      intervalDetik: 300, jendelaJam: 24, minKeluarga: 2, hijauMinUsd: 450, konfluensiMinCaller: 3,
+      handleKuat: ["jewawut"], kanalGradeA: ["CA grade A"], maksAntreBaruPerPutaran: 12,
+    }),
+  }).default({
+    aktif: true, chains: ["solana", "bsc", "robinhood"], maksBatch: 4, dedupJam: 6, klaimBasiMenit: 10,
+    scanBatasAntreMs: 20_000, pakaiGerbangDistribusi: true, newPairJam: 6, dayPhaseHari: 3, maksKartuPerJam: 6,
+    alpha: {
+      intervalDetik: 300, jendelaJam: 24, minKeluarga: 2, hijauMinUsd: 450, konfluensiMinCaller: 3,
+      handleKuat: ["jewawut"], kanalGradeA: ["CA grade A"], maksAntreBaruPerPutaran: 12,
+    },
   }),
   // POSISI PAPER ARC dari sinyal on-chain (Tahap B, 16 Sep 2026): RA = radar runner, AW = wallet terpantau beli; exit = uji.arcF4a
   arcPaper: z.object({

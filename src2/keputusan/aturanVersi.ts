@@ -30,7 +30,9 @@ export type NamaAturan =
   // Varian BP: MENGIKUTI call grup MEMEBADI apa adanya, atas perintah pemilik (18 Sep 2026).
   | "BP_PLAN"
   // PENULIS RENCANA: bot MENULIS trading plan sendiri dengan cara mereka (19 Sep 2026) — paper & kartu saja.
-  | "PR_PLAN";
+  | "PR_PLAN"
+  // PIPA TERPADU Fase 1 (19 Sep 2026): lem ALPHA → T0 → T1 → T2 → T3 + aturan masuk topik ALPHA. Tanpa posisi.
+  | "PIPA";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -556,6 +558,36 @@ export const ATURAN_BEKU: AturanBeku[] = [
       jamSumber: 24, lilinMenit: 15, lilinJumlah: 192, minBar: 32, zonaLebarPct: 5, tolFibPct: 3, rrMin: 1.5,
       pivotN: 2, binVolume: 40, impulsMaksBar: 8, impulsMinKali: 1.3, breakoutMinPct: 2, slBufferPct: 3,
       dedupPct: 3, horizonLacakJam: 48, maksTokenPerTick: 12, maksKartuPerJam: 4, dedupJam: 6, modalUsd: 0,
+    },
+  },
+  {
+    nama: "PIPA", versi: "PIPA-1", dibekukanPada: BEKU(2026, 9, 19, 2, 53), aktif: true,   // waktu nyata penulisan (UTC)
+    rationale:
+      "PIPA TERPADU FASE 1 — perintah pemilik 19 Sep 2026: 'kita sudah memiliki banyak strategy, hanya perlu " +
+      "menggabungkannya menjadi 1'. Fase ini HANYA lem: tidak ada logika strategi baru, tidak ada posisi. " +
+      "ATURAN MASUK TOPIK ALPHA: token berkartu bila (i) muncul di >= 2 KELUARGA sumber berbeda dalam 24 jam " +
+      "(A beli nyata: kol_alert beli, sinyal gmgn-signal, sinyal wallet, thesis_kol; B atensi KOL: kol_call, " +
+      "leakme_sinyal, tesis_ledger; C pasar: dex_trending, semesta30; D grup: badi_call, badi_plan, rencana_bot) ATAU " +
+      "(ii) 1 sumber KUAT: call grade A MEMEBADI (badi_plan.sumber = call_grade_a atau badi_call di kanal grade A), " +
+      "kol_call dari handle roster status valid / daftar handleKuat, kol_alert beli >= $450 oleh trader daftar hijau " +
+      "chain itu, atau >= 3 handle berbeda membeli (konfluensi). Sisanya dicatat di pipa_alpha TANPA kartu. " +
+      "TAHAP: T0 cek ringan (scanGrup + susunObjekCek): TOLAK bila honeypot / mint atau freeze aktif / pajak >= 10 % / " +
+      "scam transfer-in; LOLOS hanya bila harga+mcap+likuiditas terukur DAN data keamanan ada; selain itu UNKNOWN. " +
+      "T1 forensik: gerbangBd REJECT, skorRug keras, nilaiBundle tolak, gerbangDistribusi TOLAK, scam transfer-in => " +
+      "TOLAK; gerbangBd LOLOS tanpa penolak => LOLOS; selain itu UNKNOWN. deep-5 (fresh/insider/dev/top10/bundle) " +
+      "berasal dari PROKSI kartu scan dan berlabel 'proksi kartu' — dicatat, TIDAK menolak. T2 narasi: dicatat " +
+      "(meta tema, tesis, jumlah sebutan); LOLOS bila >= 1 bukti narasi terukur, tanpa bukti = UNKNOWN tetapi TIDAK " +
+      "menghentikan corong (narasi bukan gerbang keras di Fase 1) — status vonis tetap tercatat UNKNOWN. " +
+      "T3 struktur: penulisRencana.tulisRencana apa adanya; ada skenario 'ambil' => SIAP, selain itu TANPA_RENCANA. " +
+      "UNKNOWN TIDAK PERNAH dibaca sebagai LOLOS pada T0/T1; data hilang = null. Jalur (NEW_PAIR < 6 jam / STRUKTUR / " +
+      "DAY_PHASE >= 3 hari) hanya FIELD di fase ini. Evaluasi hanya sah dari baris sesudah waktu pembekuan.",
+    universe:
+      "solana, bsc, robinhood; token yang muncul di >= 1 sumber alpha internal dalam 24 jam; corong hanya untuk yang " +
+      "memenuhi aturan masuk ALPHA; dedup 6 jam per token; batch <= 4 token per tahap per menit",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "DOG", "LCAT", "XP"],
+    nilai: {
+      jendelaJam: 24, minKeluarga: 2, hijauMinUsd: 450, konfluensiMinCaller: 3, dedupJam: 6, maksBatch: 4,
+      pajakTolakPct: 10, newPairJam: 6, dayPhaseHari: 3, maksKartuPerJam: 6, modalUsd: 0,
     },
   },
 ];

@@ -48,3 +48,20 @@ export function notifyChain(chain: string | null | undefined, pesan: string): vo
   if (chain === "arc") notifyArc(pesan);
   else notify(pesan);
 }
+
+// JALUR GRUP PIPA ber-topik (19 Sep 2026): kartu pipa dikirim ke topik (message_thread_id) grup pipa. Bila bot Telegram
+// belum memasang handler ATAU topik belum dipasang, pesan jatuh ke chat utama dengan awalan nama topik — tidak ada
+// pesan hilang. `topik` sengaja string supaya events.ts tidak mengimpor modul pipa.
+type HandlerPipa = (topik: string, pesan: string) => void | Promise<void>;
+const handlersPipa: HandlerPipa[] = [];
+
+export function onNotifyPipa(fn: HandlerPipa): void {
+  handlersPipa.push(fn);
+}
+
+export function notifyPipa(topik: string, pesan: string): void {
+  if (handlersPipa.length === 0) { notify(`[PIPA ${topik}]\n${pesan}`); return; }
+  for (const fn of handlersPipa) {
+    Promise.resolve(fn(topik, pesan)).catch(() => {});
+  }
+}
