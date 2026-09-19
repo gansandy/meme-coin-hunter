@@ -28,9 +28,17 @@ import type { SecurityReport } from "../collectors/types.js";
 import { vonisT0, vonisT1 } from "./corong.js";
 import { valuasiBerjenjang, type OtoritasMint, type Valuasi } from "./cekStandar.js";
 import { gerbangPipa, adalahLuarLingkup, type HasilGerbangPipa } from "./gerbangCepat.js";
+import { kunciToken } from "./identitas.js";
 import { labelRekomendasi, putusanDeepT1, type DeepTercatat, type HasilDeep } from "./deepAnalysis.js";
 
-export const VERSI_BANDING = "PIPA-BANDING-1";
+// PIPA-BANDING-2 (19 Sep 2026 malam; kritik PM Astra "perbandingan-badi" + probe astra/usulan/banding-probe.mjs):
+//   • hasil 24 j: cakupan harga kurang (satu quote, < minTitik, celah panjang, jendela tak terliput sampai akhir) → UNKNOWN /
+//     CENSORED, BUKAN DATAR; lilin yang memuat TP dan SL sekaligus → AMBIGUOUS dengan batas optimis/konservatif, bukan fakta.
+//   • EMPAT label keputusan: BUY · AMATI (plan bersyarat) · REJECT · UNKNOWN. AMATI ≠ HINDARI. "LOLOS screening" kita = AMATI
+//     (lolos saringan ≠ beli sekarang); modul ini tidak pernah menghasilkan BUY untuk sisi kita.
+//   • evaluasi BUKAN as-of keluar dari tabel rekap; harga dasar susulan hanya dari titik ≤ waktu pesan.
+//   • tampilan "siapa benar" DIHAPUS → hasil deskriptif + cakupan + jumlah TOKEN UNIK (bukan banyaknya evaluasi).
+export const VERSI_BANDING = "PIPA-BANDING-2";
 const aman = <T>(fn: () => T, jatuh: T): T => { try { return fn(); } catch { return jatuh; } };
 const jamWib = (ms: number): string => new Date(ms + 7 * 3600e3).toISOString().slice(11, 16) + " WIB";
 const tglWib = (ms: number): string => { const d = new Date(ms + 7 * 3600e3).toISOString(); return `${d.slice(8, 10)}/${d.slice(5, 7)} ${d.slice(11, 16)}`; };
@@ -297,10 +305,19 @@ const pc = (n: number | null | undefined): string => (n === null || n === undefi
 const jm = (n: number | null | undefined): string => (n === null || n === undefined || !Number.isFinite(n) ? "—" : n < 1 ? `${Math.round(n * 60)} mnt` : n < 72 ? `${n.toFixed(1)} j` : `${(n / 24).toFixed(1)} hr`);
 const rel = (a: number, b: number): number => (Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b), 1e-9)) * 100;
 
-/** Apakah dua vonis "berbeda" untuk rekap: satu pihak meloloskan, pihak lain tidak. null = salah satu tanpa vonis/UNKNOWN. */
+export type LabelKeputusan = "BUY" | "AMATI" | "REJECT" | "UNKNOWN";
+/** MURNI. Sisi mereka → empat label. AMATI (tunggu entry di support / plan bersyarat) TIDAK digabung dengan HINDARI. */
+export const labelMereka = (v: VonisMereka): LabelKeputusan => (v === "LAYAK" ? "BUY" : v === "AMATI" ? "AMATI" : v === "HINDARI" ? "REJECT" : "UNKNOWN");
+/** MURNI. Sisi kita: LOLOS = lolos SARINGAN (T0+T1+deep) → AMATI/plan bersyarat, BUKAN BUY (entry butuh Runner Detection + plan + trigger). */
+export const labelKita = (v: VonisKita): LabelKeputusan => (v === "LOLOS" ? "AMATI" : v === "TOLAK" ? "REJECT" : "UNKNOWN");
+/**
+ * Apakah dua keputusan BERTENTANGAN: satu pihak REJECT, pihak lain tidak (BUY/AMATI). BUY vs AMATI = sama-sama tidak menolak
+ * (beda tingkat, bukan pertentangan). null = salah satu UNKNOWN / tanpa vonis.
+ */
 export function vonisBerbeda(m: VonisMereka, k: VonisKita): boolean | null {
-  if (m === "TANPA_VONIS" || k === "UNKNOWN") return null;
-  return (m === "LAYAK") !== (k === "LOLOS");
+  const a = labelMereka(m), b = labelKita(k);
+  if (a === "UNKNOWN" || b === "UNKNOWN") return null;
+  return (a === "REJECT") !== (b === "REJECT");
 }
 
 export function bandingkan(m: SisiMereka, k: SisiKita): HasilBanding {
@@ -344,7 +361,7 @@ export function bandingkan(m: SisiMereka, k: SisiKita): HasilBanding {
   const vb = vonisBerbeda(m.vonis, k.vonis);
   let utama: Beda;
   if (m.vonis === "TANPA_VONIS") utama = { jenis: "MEREKA_TANPA_VONIS", detail: "pesan mereka tidak memuat vonis — hanya angka yang disandingkan" };
-  else if (vb === false) utama = { jenis: "SEPAKAT", detail: `keduanya ${k.vonis === "LOLOS" ? "meloloskan" : "tidak meloloskan"} (mereka ${m.vonis}, kita ${k.vonis})` };
+  else if (vb === false) utama = { jenis: "SEPAKAT", detail: `keduanya ${k.vonis === "LOLOS" ? "tidak menolak" : "menolak"} (mereka ${m.vonis} → ${labelMereka(m.vonis)}, kita ${k.vonis} → ${labelKita(k.vonis)}${labelMereka(m.vonis) !== labelKita(k.vonis) ? "; beda TINGKAT, bukan pertentangan" : ""})` };
   else utama = URUTAN.map((j) => semua.find((x) => x.jenis === j)).find((x): x is Beda => !!x) ?? { jenis: "AMBANG_BEDA", detail: "vonis berbeda tanpa beda data/fakta yang terdeteksi — beda ada di aturan kelulusan (ambang) masing-masing" };
 
   const f = (nama: string, a: string, b: string, beda = false): BarisField => ({ nama, mereka: a, kita: b, beda });
@@ -362,7 +379,14 @@ export function bandingkan(m: SisiMereka, k: SisiKita): HasilBanding {
 // ═══════════════════════════ 4. HASIL — label 1 j / 6 j / 24 j & definisi "benar" ═══════════════════════════
 
 export interface Titik { ts: number; hi: number; lo: number }
-export type Hasil24 = "NAIK_1_5X" | "TURUN_50" | "DATAR" | "TENGAH";
+/** UNKNOWN = cakupan tak cukup untuk label apa pun · CENSORED = jendela terpotong/bercelah sebelum ada kejadian pasti · AMBIGUOUS = TP & SL dalam satu lilin. */
+export type Hasil24 = "NAIK_1_5X" | "TURUN_50" | "DATAR" | "TENGAH" | "UNKNOWN" | "CENSORED" | "AMBIGUOUS";
+export const HASIL24_PASTI: readonly Hasil24[] = ["NAIK_1_5X", "TURUN_50", "DATAR", "TENGAH"];
+/** TITIK AWAL (dibekukan PIPA-BANDING-2): ≥ 6 titik, celah antar-titik (termasuk awal & akhir jendela) ≤ 180 menit. */
+export const OPSI_HASIL24 = { minTitik: 6, celahMaksMenit: 180, tp: 1.5, sl: 0.5, datarMaks: 1.2, jam: 24 } as const;
+export interface CakupanHasil24 { nTitik: number; celahMaksMenit: number | null; terliputJam: number; porsiTerliput: number; maks: number | null; min: number | null }
+export interface RincianHasil24 { label: Hasil24; cakupan: CakupanHasil24; batas: { optimis: Hasil24; konservatif: Hasil24 } | null; alasan: string }
+
 /** MURNI. Kelipatan maks & min dari `dasar` dalam (pada, pada + jam]. null = tidak ada titik harga. */
 export function labelKali(titik: Titik[], dasar: number | null, pada: number, jam: number): { maks: number; min: number } | null {
   if (dasar === null || !(dasar > 0)) return null;
@@ -371,24 +395,37 @@ export function labelKali(titik: Titik[], dasar: number | null, pada: number, ja
   return { maks: Math.max(...t.map((x) => x.hi)) / dasar, min: Math.min(...t.map((x) => x.lo)) / dasar };
 }
 /**
- * MURNI. DEFINISI (tertulis, sederhana): NAIK_1_5X = harga menyentuh ≥ 1,5× SEBELUM −50 %; TURUN_50 = −50 % lebih dulu (lilin
- * yang memuat keduanya dihitung TURUN dulu — konservatif); DATAR = maks < 1,2× tanpa −50 %; TENGAH = 1,2–1,5× (tidak ada yang benar).
+ * MURNI. HASIL DESKRIPTIF 24 j dari harga dasar — BUKAN vonis siapa benar.
+ *   NAIK_1_5X = ≥ 1,5× teramati lebih dulu · TURUN_50 = ≤ 0,5× lebih dulu · DATAR = maks < 1,2× · TENGAH = 1,2–1,5×.
+ * Kejadian pasti (TP/SL) hanya FAKTUAL bila TIDAK didahului celah > celahMaks (di dalam celah, kejadian sebaliknya bisa terjadi
+ * lebih dulu) → kalau didahului celah: CENSORED. Lilin pertama yang memuat TP DAN SL → AMBIGUOUS + batas (urutan tak diketahui).
+ * Tanpa kejadian pasti: < minTitik → UNKNOWN; ada celah panjang / jendela tidak terliput sampai akhir → CENSORED; selain itu DATAR/TENGAH.
  */
-export function hasil24(titik: Titik[], dasar: number | null, pada: number): Hasil24 | null {
+export function rincianHasil24(titik: Titik[], dasar: number | null, pada: number, o: { minTitik: number; celahMaksMenit: number; tp: number; sl: number; datarMaks: number; jam: number } = OPSI_HASIL24): RincianHasil24 | null {
   if (dasar === null || !(dasar > 0)) return null;
-  const t = titik.filter((x) => x.ts > pada && x.ts <= pada + 24 * 3600e3 && x.hi > 0 && x.lo > 0).sort((a, b) => a.ts - b.ts);
+  const akhir = pada + o.jam * 3600e3; const celahMs = o.celahMaksMenit * 60_000;
+  const t = titik.filter((x) => x.ts > pada && x.ts <= akhir && x.hi > 0 && x.lo > 0).sort((a, b) => a.ts - b.ts);
   if (!t.length) return null;
-  let maks = 0;
-  for (const x of t) { if (x.lo / dasar <= 0.5) return "TURUN_50"; if (x.hi / dasar >= 1.5) return "NAIK_1_5X"; maks = Math.max(maks, x.hi / dasar); }
-  return maks < 1.2 ? "DATAR" : "TENGAH";
+  let maks = 0; let min = Infinity; let lalu = pada; let celahMaks = 0; let adaCelah = false;
+  const cak = (sampai: number): CakupanHasil24 => ({ nTitik: t.length, celahMaksMenit: Math.round(celahMaks / 60_000), terliputJam: Math.round(((sampai - pada) / 3600e3) * 10) / 10, porsiTerliput: Math.round(((sampai - pada) / (akhir - pada)) * 100) / 100, maks: maks > 0 ? maks : null, min: Number.isFinite(min) ? min : null });
+  for (const x of t) {
+    const celah = x.ts - lalu; celahMaks = Math.max(celahMaks, celah); if (celah > celahMs) adaCelah = true; lalu = x.ts;
+    maks = Math.max(maks, x.hi / dasar); min = Math.min(min, x.lo / dasar);
+    const kenaSl = x.lo / dasar <= o.sl; const kenaTp = x.hi / dasar >= o.tp;
+    if (!kenaSl && !kenaTp) continue;
+    const c = cak(x.ts);
+    if (adaCelah) return { label: "CENSORED", cakupan: c, batas: { optimis: "NAIK_1_5X", konservatif: "TURUN_50" }, alasan: `${kenaTp && kenaSl ? "TP & SL" : kenaTp ? "TP" : "SL"} teramati SESUDAH celah data ${c.celahMaksMenit} mnt (> ${o.celahMaksMenit}) — kejadian sebaliknya bisa terjadi di dalam celah; urutan tidak diketahui` };
+    if (kenaSl && kenaTp) return { label: "AMBIGUOUS", cakupan: c, batas: { optimis: "NAIK_1_5X", konservatif: "TURUN_50" }, alasan: "satu lilin memuat ≥ 1,5× DAN ≤ 0,5× — urutan di dalam lilin tidak diketahui; batas konservatif BUKAN fakta" };
+    return { label: kenaTp ? "NAIK_1_5X" : "TURUN_50", cakupan: c, batas: null, alasan: kenaTp ? "≥ 1,5× teramati lebih dulu, tanpa celah panjang sebelumnya" : "≤ 0,5× teramati lebih dulu, tanpa celah panjang sebelumnya" };
+  }
+  const ekor = akhir - lalu; celahMaks = Math.max(celahMaks, ekor);
+  const c = cak(lalu);
+  const kalauLengkap: Hasil24 = maks < o.datarMaks ? "DATAR" : "TENGAH";
+  if (t.length < o.minTitik) return { label: "UNKNOWN", cakupan: c, batas: null, alasan: `hanya ${t.length} titik harga (< ${o.minTitik}) dalam 24 j — hasil TIDAK DIKETAHUI (bukan ${kalauLengkap})` };
+  if (adaCelah || ekor > celahMs) return { label: "CENSORED", cakupan: c, batas: null, alasan: `cakupan terpotong: celah terpanjang ${Math.round(celahMaks / 60_000)} mnt (> ${o.celahMaksMenit}), terliput sampai jam ke-${c.terliputJam} — yang teramati ${kalauLengkap.toLowerCase()} (maks ${maks.toFixed(2)}×), sisanya tidak diketahui` };
+  return { label: kalauLengkap, cakupan: c, batas: null, alasan: `maks ${maks.toFixed(2)}× · min ${min.toFixed(2)}× pada ${t.length} titik, celah terpanjang ${Math.round(celahMaks / 60_000)} mnt` };
 }
-/** MURNI. Pihak yang MELOLOSKAN benar bila NAIK_1_5X; pihak yang TIDAK meloloskan benar bila TURUN_50 / DATAR. Hanya untuk vonis berbeda. */
-export function siapaBenar(m: VonisMereka, k: VonisKita, h: Hasil24 | null): "KITA" | "MEREKA" | "TAK_ADA" | null {
-  if (h === null || vonisBerbeda(m, k) !== true) return null;
-  if (h === "TENGAH") return "TAK_ADA";
-  const lolosBenar = h === "NAIK_1_5X";
-  return (k === "LOLOS") === lolosBenar ? "KITA" : "MEREKA";
-}
+export const hasil24 = (titik: Titik[], dasar: number | null, pada: number): Hasil24 | null => rincianHasil24(titik, dasar, pada)?.label ?? null;
 
 // ═══════════════════════════ 5. ANTRE (hook) ═══════════════════════════
 
@@ -502,14 +539,14 @@ export function kartuBanding(ca: string, chain: string, m: SisiMereka, k: SisiKi
   const lain = b.semua.filter((x) => x.jenis !== b.utama).slice(0, 4);
   return [
     `⚖️ BANDING — $${tk} (${chain})`, `\`${ca}\``,
-    `MEREKA ${IK[m.vonis]} ${m.vonis} — ${m.peran}${m.kanal ? ` · ${m.kanal}` : ""} · ${jamWib(m.pada)}${m.vonisTeks ? ` · "${m.vonisTeks.slice(0, 70)}"` : ""}`,
+    `MEREKA ${IK[m.vonis]} ${m.vonis} [${labelMereka(m.vonis)}] — ${m.peran}${m.kanal ? ` · ${m.kanal}` : ""} · ${jamWib(m.pada)}${m.vonisTeks ? ` · "${m.vonisTeks.slice(0, 70)}"` : ""}`,
     ...(alasan ? [`  alasan: ${alasan}`] : []), ...(m.dataKosong.length ? [`  ⚠️ data mereka KOSONG: ${m.dataKosong.join(", ")}`] : []),
-    `KITA ${IK[k.vonis]} ${k.vonis} — as-of ${jamWib(k.asOf)}${k.bukanAsOf ? " (BUKAN as-of pesan)" : ""}`,
+    `KITA ${IK[k.vonis]} ${k.vonis} [${labelKita(k.vonis)}${k.vonis === "LOLOS" ? " = lolos SARINGAN, plan bersyarat — bukan beli" : ""}] — as-of ${jamWib(k.asOf)}${k.bukanAsOf ? " (BUKAN as-of pesan)" : ""}`,
     `  T0 cek standar ${IK[k.t0.vonis]} · T1 gerbang ${k.t1.luarLingkup ? "❔ di luar lingkup standar" : IK[k.t1.vonis]}${k.t1.ringkasGerbang ? ` (${k.t1.ringkasGerbang})` : ""}`,
     `  ${k.deep.tanda}${k.deep.dariCache ? " (cache)" : ""}`, ...(k.penolak.length ? [`  penolak: ${k.penolak.join("; ").slice(0, 300)}`] : []),
     "field · mereka → kita", ...b.field.filter((x) => x.mereka !== "—" || x.kita !== "—").map((x) => `${x.beda ? "≠" : "·"} ${x.nama}: ${x.mereka} → ${x.kita}`),
     `BEDA UTAMA: ${b.utama} — ${b.detailUtama.slice(0, 320)}`, ...lain.map((x) => `  + ${x.jenis}: ${x.detail.slice(0, 200)}`),
-    "Hasil 1 j / 6 j / 24 j menyusul di /banding. Alat belajar — bukan sinyal, tidak masuk corong.",
+    "Hasil 1 j / 6 j / 24 j (deskriptif + cakupan) menyusul di /banding. Alat belajar — bukan sinyal, tidak masuk corong.",
   ].join("\n").slice(0, 3800);
 }
 
@@ -587,14 +624,17 @@ export async function ukurHasil(db: Database.Database, now: number, muat: () => 
       if (al?.lilin) { panggilan++; const l = await al.lilin(x.chain, x.ca).catch(() => []); if (l.length) titik = l.map((c) => ({ ts: c.ts, hi: c.high, lo: c.low })); }
     }
     // dasar: harga as-of cek kita (waktu-nyata); susulan → titik harga terdekat ± 15 mnt dari pesan; tidak ada = null (label kosong)
-    const dekat = titik.filter((t) => t.ts >= x.pada - 15 * 60_000 && t.ts <= x.pada + 15 * 60_000).sort((p, q) => Math.abs(p.ts - x.pada) - Math.abs(q.ts - x.pada))[0];
+    // PIPA-BANDING-2: HANYA titik ≤ waktu pesan (harga SESUDAH sinyal tidak boleh jadi dasar keputusan "pada waktu pesan")
+    const dekat = titik.filter((t) => t.ts >= x.pada - 15 * 60_000 && t.ts <= x.pada).sort((p, q) => q.ts - p.ts)[0];
     const dasar = x.harga_asof ?? (dekat ? (dekat.hi + dekat.lo) / 2 : null);
     const k1 = labelKali(titik, dasar, x.pada, 1), k6 = labelKali(titik, dasar, x.pada, 6), k24 = labelKali(titik, dasar, x.pada, 24);
-    const h24 = tahap === 24 ? hasil24(titik, dasar, x.pada) : null;
-    const benar = tahap === 24 ? siapaBenar((x.vm ?? "TANPA_VONIS") as VonisMereka, (x.vk ?? "UNKNOWN") as VonisKita, h24) : null;
+    const r24 = tahap === 24 ? rincianHasil24(titik, dasar, x.pada) : null;
+    const h24 = r24?.label ?? null;
+    const benar = null;   // PIPA-BANDING-2: "siapa benar" DIHAPUS — kolom lama dibiarkan NULL
     aman(() => db.prepare(
       "UPDATE badi_banding SET ukur_tahap = ?, diukur_pada = ?, maks_kali_1j = COALESCE(?, maks_kali_1j), min_kali_1j = COALESCE(?, min_kali_1j), maks_kali_6j = COALESCE(?, maks_kali_6j), min_kali_6j = COALESCE(?, min_kali_6j), maks_kali_24j = ?, min_kali_24j = ?, hasil_24j = ?, benar_24j = ? WHERE id = ?",
     ).run(tahap, now, k1?.maks ?? null, k1?.min ?? null, tahap >= 6 ? k6?.maks ?? null : null, tahap >= 6 ? k6?.min ?? null : null, tahap === 24 ? k24?.maks ?? null : null, tahap === 24 ? k24?.min ?? null : null, h24, benar, x.id), null);
+    if (tahap === 24) aman(() => db.prepare("UPDATE badi_banding SET cakupan_24j_json = ?, versi_hasil = ? WHERE id = ?").run(r24 ? JSON.stringify({ ...r24.cakupan, batas: r24.batas, alasan: r24.alasan }) : null, VERSI_BANDING, x.id), null);
     n++;
   }
   return n;
@@ -608,30 +648,62 @@ export async function pipaBandingTick(signal?: AbortSignal): Promise<void> {
 // ═══════════════════════════ 7. /banding ═══════════════════════════
 
 const kali = (n: number | null): string => (n === null ? "—" : `${n.toFixed(2)}×`);
+const IK_LABEL: Record<LabelKeputusan, string> = { BUY: "🟢", AMATI: "🟡", REJECT: "🔴", UNKNOWN: "❔" };
+const URUT_HASIL: Hasil24[] = ["NAIK_1_5X", "TURUN_50", "TENGAH", "DATAR", "AMBIGUOUS", "CENSORED", "UNKNOWN"];
+
+export interface BarisRekapBanding { mereka: LabelKeputusan; kita: LabelKeputusan; nToken: number; nEvaluasi: number; hasil: Partial<Record<Hasil24 | "BELUM_MATANG" | "ATURAN_LAMA", number>>; nPasti: number }
+/**
+ * MURNI. Rekap DESKRIPTIF per pasangan label (mereka × kita). Satuan = TOKEN UNIK (chain+CA, evaluasi as-of PERTAMA); evaluasi
+ * berulang hanya menambah `nEvaluasi`. Baris BUKAN as-of harus sudah dibuang pemanggil. Hasil dari aturan lama (tanpa
+ * `versi_hasil` PIPA-BANDING-2) dihitung `ATURAN_LAMA` — tidak dicampur (DATAR lama bisa berasal dari satu quote).
+ */
+export function rekapBanding(baris: ReadonlyArray<{ kunci: string; pada: number; vm: string | null; vk: string | null; hasil: string | null; versiHasil: string | null; tahap: number }>): BarisRekapBanding[] {
+  const pertama = new Map<string, (typeof baris)[number]>(); const nEval = new Map<string, number>();
+  for (const b of [...baris].sort((p, q) => p.pada - q.pada)) { if (!pertama.has(b.kunci)) pertama.set(b.kunci, b); nEval.set(b.kunci, (nEval.get(b.kunci) ?? 0) + 1); }
+  const peta = new Map<string, BarisRekapBanding>();
+  for (const [kunci, b] of pertama) {
+    const m = labelMereka((b.vm ?? "TANPA_VONIS") as VonisMereka), k = labelKita((b.vk ?? "UNKNOWN") as VonisKita);
+    const r = peta.get(`${m}|${k}`) ?? { mereka: m, kita: k, nToken: 0, nEvaluasi: 0, hasil: {}, nPasti: 0 };
+    r.nToken++; r.nEvaluasi += nEval.get(kunci) ?? 1;
+    const h: Hasil24 | "BELUM_MATANG" | "ATURAN_LAMA" = b.tahap < 24 || b.hasil === null ? (b.tahap >= 24 ? "UNKNOWN" : "BELUM_MATANG") : b.versiHasil !== VERSI_BANDING ? "ATURAN_LAMA" : (b.hasil as Hasil24);
+    r.hasil[h] = (r.hasil[h] ?? 0) + 1; if ((HASIL24_PASTI as readonly string[]).includes(h)) r.nPasti++;
+    peta.set(`${m}|${k}`, r);
+  }
+  return [...peta.values()].sort((p, q) => q.nToken - p.nToken);
+}
+
 export function teksBanding(db: Database.Database = getDb(), now = Date.now()): string {
-  type B = { pada: number; ticker: string | null; ca: string; peran_mereka: string | null; vm: string | null; vk: string | null; beda_utama: string | null; vonis_beda: number | null; bukan_asof: number; a1: number | null; i1: number | null; a6: number | null; i6: number | null; a24: number | null; i24: number | null; hasil_24j: string | null; benar_24j: string | null; detail_json: string | null };
+  type B = { pada: number; ticker: string | null; ca: string; chain: string | null; peran_mereka: string | null; vm: string | null; vk: string | null; beda_utama: string | null; vonis_beda: number | null; bukan_asof: number; a1: number | null; i1: number | null; a6: number | null; i6: number | null; a24: number | null; i24: number | null; hasil_24j: string | null; ukur_tahap: number; cakupan: string | null; versi_hasil: string | null; detail_json: string | null };
+  const kolomBaru = aman(() => (db.prepare("SELECT 1 FROM pragma_table_info('badi_banding') WHERE name = 'versi_hasil'").get() ? "cakupan_24j_json cakupan, versi_hasil" : "NULL cakupan, NULL versi_hasil"), "NULL cakupan, NULL versi_hasil");
   const semua = aman(() => db.prepare(
-    "SELECT pada, ticker, ca, peran_mereka, vonis_norm_mereka vm, vonis_norm_kita vk, beda_utama, vonis_beda, bukan_asof, maks_kali_1j a1, min_kali_1j i1, maks_kali_6j a6, min_kali_6j i6, maks_kali_24j a24, min_kali_24j i24, hasil_24j, benar_24j, detail_json FROM badi_banding WHERE status = 'SELESAI' AND vonis_norm_kita IS NOT NULL ORDER BY pada DESC LIMIT 400",
+    `SELECT pada, ticker, ca, chain, peran_mereka, vonis_norm_mereka vm, vonis_norm_kita vk, beda_utama, vonis_beda, bukan_asof, maks_kali_1j a1, min_kali_1j i1, maks_kali_6j a6, min_kali_6j i6, maks_kali_24j a24, min_kali_24j i24, hasil_24j, ukur_tahap, ${kolomBaru}, detail_json FROM badi_banding WHERE status = 'SELESAI' AND vonis_norm_kita IS NOT NULL ORDER BY pada DESC LIMIT 400`,
   ).all() as B[], []);
   if (!semua.length) return "⚖️ BANDING MEMEBADI vs pipa — belum ada banding selesai.";
-  const out: string[] = [`⚖️ BANDING MEMEBADI vs pipa (${VERSI_BANDING}) — ${jamWib(now)}`, "10 terakhir:"];
+  const lab = (x: B): string => `mereka ${IK[x.vm ?? ""] ?? ""}${x.vm ?? "?"}→${labelMereka((x.vm ?? "TANPA_VONIS") as VonisMereka)} (${x.peran_mereka ?? "?"}) vs kita ${IK[x.vk ?? ""] ?? ""}${x.vk}→${labelKita((x.vk ?? "UNKNOWN") as VonisKita)}`;
+  const out: string[] = [`⚖️ BANDING MEMEBADI vs pipa (${VERSI_BANDING}) — ${jamWib(now)}`, "10 terakhir (hasil = DESKRIPTIF, bukan vonis siapa benar):"];
   for (const x of semua.slice(0, 10)) {
-    out.push(`${tglWib(x.pada)} $${x.ticker ?? "?"} — mereka ${IK[x.vm ?? ""] ?? ""}${x.vm ?? "?"} (${x.peran_mereka ?? "?"}) vs kita ${IK[x.vk ?? ""] ?? ""}${x.vk}${x.bukan_asof ? " [bukan as-of pesan]" : ""}`);
-    out.push(`   ${x.beda_utama ?? "?"} · 1j ${kali(x.a1)}/${kali(x.i1)} · 6j ${kali(x.a6)}/${kali(x.i6)} · 24j ${kali(x.a24)}/${kali(x.i24)}${x.hasil_24j ? ` → ${x.hasil_24j}${x.benar_24j ? ` (benar: ${x.benar_24j})` : ""}` : ""}`);
+    const c = aman(() => JSON.parse(x.cakupan ?? "null") as { nTitik?: number; celahMaksMenit?: number | null; terliputJam?: number; batas?: { optimis: string; konservatif: string } | null } | null, null);
+    const hasil = !x.hasil_24j ? "" : x.versi_hasil !== VERSI_BANDING ? ` → ${x.hasil_24j} (aturan lama, tanpa cek cakupan)` : ` → ${x.hasil_24j}${c?.batas ? ` [optimis ${c.batas.optimis} · konservatif ${c.batas.konservatif}]` : ""}${c ? ` · cakupan ${c.nTitik ?? "?"} titik, celah maks ${c.celahMaksMenit ?? "?"} mnt, terliput ${c.terliputJam ?? "?"} j` : ""}`;
+    out.push(`${tglWib(x.pada)} $${x.ticker ?? "?"} — ${lab(x)}${x.bukan_asof ? " [bukan as-of pesan — di luar rekap]" : ""}`);
+    out.push(`   ${x.beda_utama ?? "?"} · 1j ${kali(x.a1)}/${kali(x.i1)} · 6j ${kali(x.a6)}/${kali(x.i6)} · 24j ${kali(x.a24)}/${kali(x.i24)}${hasil}`);
     out.push(`   \`${x.ca}\``);
   }
   const nyata = semua.filter((x) => x.bukan_asof === 0);
+  const kunci = (x: B): string => kunciToken(x.chain ?? "?", x.ca);
+  const unik = new Set(nyata.map(kunci));
   const berVonis = nyata.filter((x) => x.vonis_beda !== null); const beda = berVonis.filter((x) => x.vonis_beda === 1);
-  const matang = beda.filter((x) => x.hasil_24j !== null);
-  const hit = (s: string): number => matang.filter((x) => x.benar_24j === s).length;
-  out.push("", `REKAP (waktu-nyata saja, n = ${nyata.length}; susulan ${semua.length - nyata.length} baris TIDAK dihitung):`);
-  out.push(`• kedua pihak bervonis: n = ${berVonis.length} → vonis BERBEDA ${beda.length}, sepakat ${berVonis.length - beda.length}`);
-  out.push(`• vonis berbeda & hasil 24 j matang: n = ${matang.length} → kita benar ${hit("KITA")} · mereka benar ${hit("MEREKA")} · tak ada ${hit("TAK_ADA")}${matang.length < 10 ? " (n kecil — belum bisa disimpulkan)" : ""}`);
+  out.push("", `REKAP (as-of saja): ${unik.size} TOKEN UNIK dari ${nyata.length} evaluasi; ${semua.length - nyata.length} evaluasi bukan as-of DIKELUARKAN.`);
+  out.push(`• kedua pihak berkeputusan: ${berVonis.length} evaluasi → bertentangan (satu REJECT, lain tidak) ${beda.length} · tidak bertentangan ${berVonis.length - beda.length}`);
+  out.push("• label mereka × kita → token unik [hasil 24 j deskriptif] (cakupan = porsi token ber-hasil PASTI):");
+  for (const r of rekapBanding(nyata.map((x) => ({ kunci: kunci(x), pada: x.pada, vm: x.vm, vk: x.vk, hasil: x.hasil_24j, versiHasil: x.versi_hasil, tahap: x.ukur_tahap })))) {
+    const rinci = [...URUT_HASIL, "ATURAN_LAMA" as const, "BELUM_MATANG" as const].filter((h) => r.hasil[h]).map((h) => `${h} ${r.hasil[h]}`).join(" · ");
+    out.push(`   ${IK_LABEL[r.mereka]}${r.mereka} × ${IK_LABEL[r.kita]}${r.kita}: ${r.nToken} token (${r.nEvaluasi} evaluasi) [${rinci || "—"}] cakupan ${r.nToken ? Math.round((100 * r.nPasti) / r.nToken) : 0} %${r.nPasti < 10 ? " — n kecil, belum bisa disimpulkan" : ""}`);
+  }
   const perBeda = new Map<string, number>(); for (const x of beda) perBeda.set(x.beda_utama ?? "?", (perBeda.get(x.beda_utama ?? "?") ?? 0) + 1);
-  if (perBeda.size) out.push(`• beda utama saat vonis berbeda: ${[...perBeda].sort((p, q) => q[1] - p[1]).map(([k, v]) => `${k} ${v}`).join(" · ")}`);
+  if (perBeda.size) out.push(`• beda utama saat keputusan bertentangan: ${[...perBeda].sort((p, q) => q[1] - p[1]).map(([k, v]) => `${k} ${v}`).join(" · ")}`);
   const cekM = new Map<string, number>();
   for (const x of semua) for (const kat of aman(() => (JSON.parse(x.detail_json ?? "{}") as { banding?: HasilBanding }).banding?.cekMerekaTakKitaPunya ?? [], [] as string[])) cekM.set(kat, (cekM.get(kat) ?? 0) + 1);
   if (cekM.size) out.push(`• cek mereka yang TIDAK kita punya (semua baris, n = ${semua.length}): ${[...cekM].sort((p, q) => q[1] - p[1]).slice(0, 6).map(([k, v]) => `${k} ${v}`).join(" · ")}`);
-  out.push("", "Definisi benar (24 j dari harga as-of): yang MELOLOSKAN benar bila ≥ 1,5× tercapai sebelum −50 %; yang TIDAK meloloskan (HINDARI/AMATI/TOLAK) benar bila −50 % lebih dulu atau maks < 1,2×; 1,2–1,5× = tak ada yang benar.");
+  out.push("", `Hasil 24 j = DESKRIPSI harga dari harga as-of (bukan fill/fee/latensi, bukan uji plan): NAIK_1_5X / TURUN_50 = kejadian yang teramati lebih dulu; AMBIGUOUS = TP & SL dalam satu lilin (batas optimis/konservatif); CENSORED = celah > ${OPSI_HASIL24.celahMaksMenit} mnt / jendela terpotong; UNKNOWN = < ${OPSI_HASIL24.minTitik} titik harga. Label: BUY · AMATI (plan bersyarat; LOLOS saringan kita = AMATI) · REJECT · UNKNOWN. Tidak ada tabel "siapa benar" sampai label keputusan sebanding & cakupan memenuhi.`);
   return out.join("\n");
 }

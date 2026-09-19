@@ -1,4 +1,4 @@
-// UJI BANDING MEMEBADI vs PIPA (PIPA-BANDING-1, 19 Sep 2026) — murni + SQLite in-memory, TANPA jaringan.
+// UJI BANDING MEMEBADI vs PIPA (PIPA-BANDING-2, 19 Sep 2026) — murni + SQLite in-memory, TANPA jaringan.
 //   npx tsx src2/alat/uji-pipa-banding.ts
 // 1 parser vonis/alasan/data-kosong pada teks NYATA · 2 klasifikasi beda utama tiap jenis · 3 hook: dedup, kanal, chain, tempel vonis
 // 4 tick: tidak menyentuh corong/antre paper, klaim A/B, kuota banding & kartu · 5 kuota deep TERPISAH · 6 label hasil & definisi "benar" · 7 /banding
@@ -6,7 +6,7 @@ import Database from "better-sqlite3";
 import { jalankanMigrasiKe } from "../db/database.js";
 import type { ObjekCek } from "../belajar/cekToken.js";
 import { deepUntukToken, type KlienDeep } from "../pipa/deepAnalysis.js";
-import { angkaMereka, bandingkan, bandingTick, cekKita, hasil24, hookPesanBanding, kartuBanding, klaimBanding, labelKali, selesaikanBanding, siapaBenar, teksBanding, uraiSisiMereka, vonisBerbeda,
+import { angkaMereka, bandingkan, bandingTick, cekKita, hasil24, hookPesanBanding, kartuBanding, klaimBanding, labelKali, selesaikanBanding, teksBanding, uraiSisiMereka, vonisBerbeda,
   type AlatBanding, type SisiMereka, type Titik } from "../pipa/bandingBadi.js";
 import { TEKS_NYATA as T } from "./uji-pipa-banding-teks.js";
 
@@ -115,7 +115,7 @@ console.log("\n2. Pembanding — klasifikasi BEDA UTAMA tiap jenis");
   harap(bandingkan(mAmb, k).utama === "AMBANG_BEDA", `data sama, mereka menolak liq < $40k → ${bandingkan(mAmb, k).utama}`);
   harap(bandingkan(j, kTolak).utama === "SEPAKAT" && bandingkan(j, kTolak).vonisBeda === false, "mereka HINDARI & kita TOLAK → SEPAKAT");
   harap(bandingkan(urai(CA_JUICE, "anggota#x", "CA DARI MEMBER"), k).utama === "MEREKA_TANPA_VONIS", "pesan tanpa vonis → MEREKA_TANPA_VONIS (bukan 'berbeda')");
-  harap(vonisBerbeda("AMATI", "LOLOS") === true && vonisBerbeda("LAYAK", "LOLOS") === false && vonisBerbeda("HINDARI", "UNKNOWN") === null, "vonisBerbeda: AMATI≠LOLOS · LAYAK=LOLOS · UNKNOWN → null");
+  harap(vonisBerbeda("AMATI", "LOLOS") === false && vonisBerbeda("AMATI", "TOLAK") === true && vonisBerbeda("LAYAK", "LOLOS") === false && vonisBerbeda("HINDARI", "UNKNOWN") === null, "vonisBerbeda: AMATI≠LOLOS · LAYAK=LOLOS · UNKNOWN → null");
 }
 
 console.log("\n3. Hook: kanal, chain, dedup 6 jam, tempel vonis susulan");
@@ -197,31 +197,28 @@ console.log("\n6. Label hasil 1 j / 6 j / 24 j & definisi 'benar'");
   const naik: Titik[] = [t(10, 1.1), t(50, 1.3), t(200, 1.6), t(600, 0.4)];
   harap(JSON.stringify(labelKali(naik, 1, P, 1)) === JSON.stringify({ maks: 1.3, min: 1.1 }) && labelKali(naik, 1, P, 6)!.maks === 1.6 && labelKali(naik, 1, P, 24)!.min === 0.4, "labelKali 1 j / 6 j / 24 j: maks & min kelipatan dari harga as-of");
   harap(labelKali([], 1, P, 1) === null && labelKali(naik, null, P, 1) === null && hasil24([], 1, P) === null, "data hilang → null (bukan 1,00×)");
-  harap(hasil24(naik, 1, P) === "NAIK_1_5X", "1,6× tercapai SEBELUM −60 % → NAIK_1_5X");
+  harap(hasil24(naik, 1, P) === "NAIK_1_5X", "1,6× tercapai SEBELUM −60 %, tanpa celah panjang → NAIK_1_5X");
   harap(hasil24([t(30, 1.2), t(90, 0.45), t(300, 2)], 1, P) === "TURUN_50", "−55 % lebih dulu, baru 2× → TURUN_50");
-  harap(hasil24([t(30, 1.7, 0.4)], 1, P) === "TURUN_50", "satu lilin memuat keduanya → TURUN dulu (konservatif)");
-  harap(hasil24([t(30, 1.1), t(900, 0.8)], 1, P) === "DATAR" && hasil24([t(30, 1.35), t(900, 0.8)], 1, P) === "TENGAH", "maks < 1,2× → DATAR · 1,2–1,5× → TENGAH");
-  harap(siapaBenar("HINDARI", "LOLOS", "NAIK_1_5X") === "KITA" && siapaBenar("HINDARI", "LOLOS", "TURUN_50") === "MEREKA" && siapaBenar("AMATI", "LOLOS", "DATAR") === "MEREKA", "kita LOLOS vs mereka HINDARI: naik → KITA benar · −50 %/datar → MEREKA benar");
-  harap(siapaBenar("LAYAK", "TOLAK", "NAIK_1_5X") === "MEREKA" && siapaBenar("LAYAK", "TOLAK", "DATAR") === "KITA" && siapaBenar("HINDARI", "LOLOS", "TENGAH") === "TAK_ADA", "mereka LAYAK vs kita TOLAK: naik → MEREKA · datar → KITA · TENGAH → TAK_ADA");
-  harap(siapaBenar("HINDARI", "TOLAK", "TURUN_50") === null && siapaBenar("TANPA_VONIS", "LOLOS", "NAIK_1_5X") === null && siapaBenar("HINDARI", "LOLOS", null) === null, "sepakat / tanpa vonis / hasil belum ada → null (tidak dihitung)");
-  const a: AlatBanding = { ...alat(cekTiruan()), lilin: async () => [{ ts: KINI + 30 * 60_000, high: 0.00018, low: 0.00014 }, { ts: KINI + 5 * 3600e3, high: 0.00026, low: 0.0002 }] };
+  harap(hasil24([t(30, 1.7, 0.4)], 1, P) === "AMBIGUOUS", "PIPA-BANDING-2: satu lilin memuat keduanya → AMBIGUOUS (dulu TURUN_50)");
+  harap(hasil24([t(30, 1.1), t(900, 0.8)], 1, P) === "UNKNOWN", "PIPA-BANDING-2: dua titik saja → UNKNOWN (dulu DATAR)");
+  const a: AlatBanding = { ...alat(cekTiruan()), lilin: async () => [{ ts: KINI + 30 * 60_000, high: 0.00018, low: 0.00014 }, { ts: KINI + 2.5 * 3600e3, high: 0.0002, low: 0.00016 }, { ts: KINI + 5 * 3600e3, high: 0.00026, low: 0.0002 }] };
   db.prepare("UPDATE badi_banding SET status = 'KEDALUWARSA' WHERE status = 'ANTRE'").run();
   for (const jam of [1.1, 6.1, 24.1]) await bandingTick(KINI + jam * 3600e3, undefined, db, a, { tanpaKartu: true });
   const r = db.prepare("SELECT ukur_tahap t, maks_kali_24j a, min_kali_24j i, hasil_24j h, benar_24j b FROM badi_banding WHERE ca = ?").get(CA_JUICE) as { t: number; a: number; i: number; h: string; b: string };
-  harap(r.t === 24 && Math.abs(r.a - 0.00026 / 0.00015) < 1e-9 && r.h === "NAIK_1_5X" && r.b === "KITA", `juicelee (harga tiruan) 24 j: tahap ${r.t}, maks ${r.a?.toFixed(2)}× → ${r.h}, benar: ${r.b}`);
+  harap(r.t === 24 && Math.abs(r.a - 0.00026 / 0.00015) < 1e-9 && r.h === "NAIK_1_5X" && r.b === null, `juicelee (harga tiruan) 24 j: tahap ${r.t}, maks ${r.a?.toFixed(2)}× → ${r.h}, benar: ${r.b}`);
 }
 
 console.log("\n7. /banding & susulan");
 {
   const teks = teksBanding(db, KINI + 25 * 3600e3); if (process.argv.includes("--lihat")) console.log(teks);
-  harap(teks.includes("10 terakhir") && teks.includes("$juicelee") && /`So1anaKuota13D+`/.test(teks) && /vonis BERBEDA 11/.test(teks) && /kita benar 1 /.test(teks) && /n kecil/.test(teks) && /cek mereka yang TIDAK kita punya/.test(teks) && /Definisi benar/.test(teks),
-    "10 terakhir + rekap (vonis berbeda, siapa benar, n kecil ditulis, cek mereka terbanyak, definisi tertulis)");
+  harap(teks.includes("10 terakhir") && teks.includes("$juicelee") && /`So1anaKuota13D+`/.test(teks) && /TOKEN UNIK dari \d+ evaluasi/.test(teks) && /bertentangan \(satu REJECT, lain tidak\) \d+/.test(teks) && !/kita benar|mereka benar|benar:/.test(teks) && /n kecil/.test(teks) && /cek mereka yang TIDAK kita punya/.test(teks) && /Tidak ada tabel "siapa benar"/.test(teks) && /NAIK_1_5X 1/.test(teks),
+    "10 terakhir + rekap DESKRIPTIF (token unik, label × label, cakupan, n kecil; TANPA 'siapa benar')");
   const dS = new Database(":memory:"); jalankanMigrasiKe(dS);
   hookPesanBanding({ padaPesan: KINI - 40 * 3600e3, msgId: 1, kanal: "CA DARI MEMBER", pengirim: "memebadi_bot", teks: `${TEKS_JUICE}\n${CA_JUICE}` }, dS, KINI, { backfill: true });
   const rs = await bandingTick(KINI, undefined, dS, alat(cekTiruan()), { tanpaKartu: true, maks: 1, tanpaUkur: true });
   const s = dS.prepare("SELECT bukan_asof b, harga_asof h, kartu_pada k FROM badi_banding").get() as { b: number; h: number | null; k: number | null };
   const tS = teksBanding(dS, KINI);
-  harap(rs.diproses === 1 && rs.kedaluwarsa === 0 && s.b === 1 && s.h === null && s.k === null && /\[bukan as-of pesan\]/.test(tS) && /waktu-nyata saja, n = 0; susulan 1/.test(tS), "susulan 40 jam lalu: tidak kedaluwarsa, berlabel 'bukan as-of pesan', tanpa harga as-of, tanpa kartu, di luar rekap");
+  harap(rs.diproses === 1 && rs.kedaluwarsa === 0 && s.b === 1 && s.h === null && s.k === null && /\[bukan as-of pesan — di luar rekap]/.test(tS) && /0 TOKEN UNIK dari 0 evaluasi; 1 evaluasi bukan as-of DIKELUARKAN/.test(tS), "susulan 40 jam lalu: tidak kedaluwarsa, berlabel 'bukan as-of pesan', tanpa harga as-of, tanpa kartu, di luar rekap");
 }
 
 console.log(gagal === 0 ? "\nSEMUA LULUS" : `\n${gagal} GAGAL`);

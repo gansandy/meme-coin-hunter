@@ -242,7 +242,7 @@ async function main(): Promise<void> {
       jobAman("./belajar/penulisRencana.js", "penulisRencanaTick", () => getConfig().penulisRencana.aktif));
     // PIPA TERPADU Fase 1 (19 Sep 2026): ALPHA → T0 → T1 → T2 → T3, batch ≤ 4 token/tahap, tanpa posisi.
     registerJob("pipa", () => 60_000, jobAman("./pipa/corong.js", "pipaTick", () => getConfig().pipa.aktif));
-    // BANDING MEMEBADI vs pipa (PIPA-BANDING-1): ≤ 2 CA/tick, ≤ 10/jam, deep ≤ 4/jam (kuota terpisah); alat belajar, di luar corong.
+    // BANDING MEMEBADI vs pipa (PIPA-BANDING-2): ≤ 2 CA/tick, ≤ 10/jam, deep ≤ 4/jam (kuota terpisah); alat belajar, di luar corong.
     registerJob("pipa-banding", () => 60_000, jobAman("./pipa/bandingBadi.js", "pipaBandingTick", () => getConfig().pipa.aktif && getConfig().pipa.banding.aktif));
     // RUNNER DETECTION (T4) + paper PA (PIPA-RD-2; RD-1 beku): ≤ 8 token, evaluasi ulang tiap 5 menit; tanpa jalur live.
     registerJob("pipa-rd", () => 60_000, jobAman("./pipa/runnerDetection.js", "pipaRdTick", () => getConfig().pipa.aktif && getConfig().pipa.rd.aktif));

@@ -43,7 +43,9 @@ export type NamaAturan =
   // STANDARD CHECK minim UNKNOWN: valuasi berjenis, otoritas mint RPC, retry + EXPIRED, scan tidak memblokir, batas chain (19 Sep 2026).
   | "PIPA-CEK"
   // PERUBAHAN URUTAN corong: deep analysis pindah dari T1 ke tahap T3D (sesudah T3, sebelum T4) — PIPA-2 (19 Sep 2026).
-  | "PIPA-URUTAN";
+  | "PIPA-URUTAN"
+  // PEMBANDING MEMEBADI vs pipa (alat belajar, di luar corong) — didaftarkan menyusul bersama PIPA-BANDING-2 (19 Sep 2026).
+  | "PIPA-BANDING";
 
 export interface AturanBeku {
   nama: NamaAturan;
@@ -811,6 +813,29 @@ export const ATURAN_BEKU: AturanBeku[] = [
     kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "PVP", "kartu MEMEBADI 341/354/1464", "HABIBINU (T1 UNKNOWN renounced 19 Sep)"],
     nilai: { mcMinUsd: 40000, mcMaksUsd: 500000, volMcGagalKali: 10, swapsPerHolderWarn: 5, renouncedButuhKeduanyaDiketahui: true, luarLingkupBukanReject: true,
       otoritasRpcDiteruskan: true, extensionTakDikenalUnknown: true, rugSegarCadangan: true, sellabilityTerpisah: true, evmTidakBerlaku: true, modalUsd: 0 },
+  },
+  {
+    nama: "PIPA-BANDING", versi: "PIPA-BANDING-1", dibekukanPada: BEKU(2026, 9, 19, 12, 0), aktif: false,   // didaftarkan menyusul; diganti PIPA-BANDING-2
+    rationale:
+      "Pembanding MEMEBADI vs pipa versi pertama (src2/pipa/bandingBadi.ts): hasil 24 j NAIK_1_5X / TURUN_50 / DATAR / TENGAH dari titik " +
+      "harga APA PUN (satu quote cukup untuk DATAR), lilin TP+SL = TURUN_50 (konservatif dianggap fakta), AMATI digabung HINDARI sebagai " +
+      "'tidak meloloskan', tabel 'siapa benar'. Cacat dibuktikan probe PM (astra/usulan/banding-probe.mjs). Baris hasil lama = versi_hasil NULL.",
+    universe: "CA di pesan grup MEMEBADI; alat belajar, tanpa posisi",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "juicelee"],
+    nilai: { tp: 1.5, sl: 0.5, datarMaks: 1.2, minTitik: 1, celahMaksMenit: 0, amatiDigabungHindari: true, siapaBenar: true, modalUsd: 0 },
+  },
+  {
+    nama: "PIPA-BANDING", versi: "PIPA-BANDING-2", dibekukanPada: BEKU(2026, 9, 19, 16, 40), aktif: true,   // waktu nyata penulisan (UTC) = 19 Sep 23:40 WIB
+    rationale:
+      "Koreksi atas kritik PM Astra 'perbandingan-badi' (terverifikasi di bandingBadi.ts BANDING-1 baris 382-383). Hasil 24 j = DESKRIPSI " +
+      "berbasis cakupan: < 6 titik = UNKNOWN; celah > 180 mnt / jendela terpotong = CENSORED; kejadian TP/SL sesudah celah panjang = " +
+      "CENSORED + batas; lilin pertama yang memuat TP dan SL = AMBIGUOUS + batas optimis/konservatif (bukan kemenangan faktual). Empat " +
+      "label keputusan BUY / AMATI (plan bersyarat) / REJECT / UNKNOWN; LOLOS saringan kita = AMATI, bukan BUY; pertentangan = satu REJECT " +
+      "dan lain tidak. Evaluasi bukan as-of keluar dari rekap; harga dasar susulan hanya titik <= waktu pesan. 'Siapa benar' dihapus; " +
+      "rekap per TOKEN UNIK (chain+CA, evaluasi as-of pertama) + cakupan hasil pasti. Ambang cakupan 6 titik / 180 mnt = TITIK AWAL.",
+    universe: "CA di pesan grup MEMEBADI; alat belajar, tanpa posisi",
+    kasusDesainDilihat: [...KASUS_DESAIN_DILIHAT, "juicelee", "probe PM satu-quote & lilin TP+SL", "HABIBINU", "INURANUS"],
+    nilai: { tp: 1.5, sl: 0.5, datarMaks: 1.2, minTitik: 6, celahMaksMenit: 180, amatiDigabungHindari: false, siapaBenar: false, rekapPerTokenUnik: true, bukanAsOfDikeluarkan: true, modalUsd: 0 },
   },
   {
     nama: "PIPA-KEBIJAKAN", versi: "PIPA-KEBIJAKAN-1", dibekukanPada: BEKU(2026, 9, 19, 9, 59), aktif: true,   // = waktu commit 12cb6ef; didaftarkan menyusul

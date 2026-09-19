@@ -1,5 +1,5 @@
 // ============================================================================
-// BANDING SUSUL — SATU kali, ringan: CA MEMEBADI N jam terakhir diuji di cek standar + gerbang + deep KITA (PIPA-BANDING-1).
+// BANDING SUSUL — SATU kali, ringan: CA MEMEBADI N jam terakhir diuji di cek standar + gerbang + deep KITA (PIPA-BANDING-2).
 //   MCH_RISET=1 nice -n 10 npx tsx src2/alat/banding-susul.ts --jam=48 [--maks=20] [--jeda=20] [--kering]
 //
 // • TANPA kartu. Baris ditandai `bukan_asof = 1` → di /banding berlabel "[bukan as-of pesan]" dan TIDAK masuk rekap
