@@ -181,7 +181,7 @@ try {
   const now = Date.now();
   kelipatanUji.forEach((kk, i) => {
     const ca = `ujitoken${i}${"1".repeat(20)}`;
-    const r = insBc.run(sumberUji, 5000 + i, callerUji, callerUji, ca, now - i * 60_000);
+    const r = insBc.run(sumberUji, 5000 + i, callerUji, callerUji, ca, now - 48 * 3_600_000 - i * 60_000); // papan hanya menghitung call >= 24 j
     insHasil.run(Number(r.lastInsertRowid), now, kk, kk, kk >= 2 ? 1 : 0);
   });
   const papan = papanCaller({ sejakHari: 3650, minCall: 5 });
