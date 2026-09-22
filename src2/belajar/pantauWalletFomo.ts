@@ -534,3 +534,40 @@ async function bukaFW(chain: string, wallet: string, handle: string | null, toke
   const naik = hargaMasuk > row.price_usd ? ` (DexScreener $${row.price_usd.toPrecision(4)}; dinaikkan ${((hargaMasuk / row.price_usd - 1) * 100).toFixed(0)}% = perkiraan harga sesudah beli trader)` : "";
   notify(`🎯 Sinyal ${kode} (${siapa} beli $${Math.round(usd)}, ${v.alasan}, ${chain}, via ${sumber}) ${nama}: posisi paper #${pos.id} $${modal} @ $${hargaMasuk.toPrecision(4)}${naik}.\nTP +43% jual 40%, +130% jual 30%, sisa trailing 35%; SL -35%. Deteksi→posisi ${((Date.now() - deteksi) / 1000).toFixed(1)} dtk.`);
 }
+
+
+// VERIFIKASI ULANG (23 Sep 2026). Temuan: 17–23 Sep ±65 % transfer masuk wallet Robinhood tercatat "tx/struk tidak ditemukan" —
+// struk diminta beberapa detik setelah log terlihat (RPC belum mengindeks) dan tidak pernah dicoba lagi, padahal struknya ADA
+// (diuji ulang: status 0x1 di Alchemy & RPC publik). Beli sungguhan ikut hilang dari data per address. Job ini mengulang
+// verifikasi baris itu (terbaru dulu, ≤ 7 hari), hanya MEMPERBARUI baris — tidak membuka posisi, tidak mengirim kartu.
+// Masih tak ditemukan setelah 24 jam → ditandai final agar tidak diulang terus.
+const ALASAN_TAK_ADA = "tx/struk tidak ditemukan";
+export async function verifikasiUlangTick(maks = 40): Promise<{ dicoba: number; beli: number; bukan: number; final: number }> {
+  const db = getDb();
+  const kini = Date.now();
+  const rows = db.prepare(
+    "SELECT id, chain, wallet, token_address, tx_hash, ts FROM fomo_wallet_tx WHERE verifikasi = ? AND ts >= ? ORDER BY ts DESC LIMIT ?",
+  ).all(ALASAN_TAK_ADA, kini - 7 * 86400e3, maks) as Array<{ id: number; chain: string; wallet: string; token_address: string; tx_hash: string; ts: number }>;
+  const hasil = { dicoba: 0, beli: 0, bukan: 0, final: 0 };
+  const perbarui = db.prepare("UPDATE fomo_wallet_tx SET verifikasi = ?, usd = ?, payer = ?, harga_efektif = ?, block = COALESCE(?, block) WHERE id = ?");
+  for (const r of rows) {
+    hasil.dicoba++;
+    let v: HasilVerifikasi;
+    try {
+      const dec = await desimalToken(r.chain, r.token_address);
+      v = await verifikasiBeli(r.chain, r.wallet, r.token_address, r.tx_hash, dec);
+    } catch (err) {
+      logger.debug({ err: String(err).slice(0, 120) }, `FW ulang: ${r.tx_hash.slice(0, 10)} gagal`);
+      continue;
+    }
+    if (!v.ok && v.alasan === ALASAN_TAK_ADA) {
+      if (kini - r.ts > 24 * 3600e3) { db.prepare("UPDATE fomo_wallet_tx SET verifikasi = ? WHERE id = ?").run(ALASAN_TAK_ADA + " (final)", r.id); hasil.final++; }
+      continue;
+    }
+    perbarui.run(v.ok ? "beli" : v.alasan, v.usd, v.payer, v.hargaEfektif, v.blok || null, r.id);
+    if (v.ok) hasil.beli++; else hasil.bukan++;
+    await new Promise((res) => setTimeout(res, 250));
+  }
+  if (hasil.dicoba) logger.info(`FW verifikasi ulang: ${hasil.dicoba} dicoba · ${hasil.beli} ternyata BELI · ${hasil.bukan} bukan beli · ${hasil.final} final`);
+  return hasil;
+}

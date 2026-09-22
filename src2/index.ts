@@ -102,6 +102,11 @@ async function main(): Promise<void> {
     }, { runImmediately: true });
     // Varian FW (user 5 Sep 2026): penemu wallet trader copyfomo (alert ↔ transaksi) tiap 5 mnt,
     // pemantau chain wallet terkonfirmasi tiap 5 dtk (RPC publik, tanpa jatah GMGN)
+    registerJob("fw-verifikasi-ulang", () => 60_000, async () => {
+      if (!getConfig().fomoWallet.aktif) return;
+      const { verifikasiUlangTick } = await import("./belajar/pantauWalletFomo.js");
+      await verifikasiUlangTick(40);
+    });
     registerJob("fomo-wallet-temu", () => getConfig().fomoWallet.intervalTemuMenit * 60_000, async () => {
       if (!getConfig().fomoWallet.aktif) return;
       const { temukanWalletFomoTick } = await import("./belajar/walletFomoTrader.js");
