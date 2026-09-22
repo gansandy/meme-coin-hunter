@@ -28,6 +28,9 @@ const HOST_LIMITS: Record<string, { capacity: number; refillPerSec: number }> = 
   // kolektor pasif hanya 2–3 GET per 10 menit; batas ketat supaya tidak pernah membebani.
   "985monitor.xyz": { capacity: 1, refillPerSec: 0.1 },
   "rhtrenches.com": { capacity: 1, refillPerSec: 0.1 },
+  // Tape publik degentape.com (23 Sep 2026): polling tiap config.degentape.pollDetik (default 20 dtk) — ±1
+  // permintaan tiap 20 dtk normal, backfill (src2/alat/degentape-susul.ts) menahan jarak ≥2 dtk sendiri.
+  "degentape.com": { capacity: 2, refillPerSec: 0.3 },
   default: { capacity: 2, refillPerSec: 0.5 },
 };
 

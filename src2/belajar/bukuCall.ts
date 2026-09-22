@@ -182,7 +182,7 @@ function cariTriggerManusia(chatId: string | null, sebelumPada: number, caTarget
 
 interface CandidCall {
   sumber: string; chatId: string | null; msgId: number | null; pengirimMentah: string | null;
-  caller: string; jenisCaller: "manusia" | "kol_teks" | "bot"; aksi: "call" | "buy" | "sell" | "thesis" | "check" | "kartu_bot";
+  caller: string; jenisCaller: "manusia" | "kol_teks" | "bot" | "wallet"; aksi: "call" | "buy" | "sell" | "thesis" | "check" | "kartu_bot";
   chain: string | null; ca: string; pada: number; mcTeks: number | null; mcJenis: string | null; labelRisiko: string | null; teks: string | null;
 }
 
@@ -312,12 +312,32 @@ function uraiBarisKolAlert(row: RowKolAlert): CandidCall[] {
   }];
 }
 
-export interface RingkasBukuCallTick { dmDiproses: number; kolDiproses: number; disimpan: number }
+// dt_tape (degentape, 23 Sep 2026, migrasi 112) — HANYA kind='swap' & verified=1 dihitung beli/jual; airdrop/
+// kartu lain disimpan di dt_tape untuk riwayat tapi tidak masuk buku_call. caller = handle (jenis_caller
+// 'wallet' — sumber di sini BUKAN teks yang diketik manusia, melainkan trade on-chain wallet yang dilacak).
+interface RowDtTape {
+  id: number; ts: number; chain: string; token: string | null; symbol: string | null; handle: string | null;
+  wallet_chain: string | null; side: string | null; kind: string | null; verified: number | null;
+  usd: number | null; price: number | null; mcap: number | null;
+}
+function uraiBarisDtTape(row: RowDtTape): CandidCall[] {
+  if (row.kind !== "swap" || row.verified !== 1) return [];
+  if (!row.token || !row.handle) return [];
+  if (row.side !== "buy" && row.side !== "sell") return [];
+  return [{
+    sumber: "degentape", chatId: null, msgId: row.id, pengirimMentah: row.wallet_chain,
+    caller: normCaller(row.handle), jenisCaller: "wallet", aksi: row.side,
+    chain: row.chain, ca: row.token, pada: row.ts, mcTeks: row.mcap, mcJenis: row.mcap !== null ? "mcap" : null,
+    labelRisiko: null, teks: null,
+  }];
+}
 
-/** Job ringan (tanpa jaringan): urai baris baru dm_pantau + kol_alert → buku_call. */
+export interface RingkasBukuCallTick { dmDiproses: number; kolDiproses: number; dtDiproses: number; disimpan: number }
+
+/** Job ringan (tanpa jaringan): urai baris baru dm_pantau + kol_alert + dt_tape (degentape) → buku_call. */
 export async function bukuCallTick(): Promise<RingkasBukuCallTick> {
   const cfg = getConfig().bukuCall;
-  if (!cfg.aktif) return { dmDiproses: 0, kolDiproses: 0, disimpan: 0 };
+  if (!cfg.aktif) return { dmDiproses: 0, kolDiproses: 0, dtDiproses: 0, disimpan: 0 };
   const db = getDb();
   let disimpan = 0;
 
@@ -335,8 +355,15 @@ export async function bukuCallTick(): Promise<RingkasBukuCallTick> {
   }
   if (kolRows.length > 0) kvSet("buku_call_kursor_kol", String(kolRows[kolRows.length - 1]!.id));
 
-  if (dmRows.length > 0 || kolRows.length > 0) logger.debug({ dm: dmRows.length, kol: kolRows.length, disimpan }, "buku-call tick");
-  return { dmDiproses: dmRows.length, kolDiproses: kolRows.length, disimpan };
+  const kursorDt = Number(kvGet("buku_call_kursor_dt_tape") ?? "0");
+  const dtRows = db.prepare(`SELECT id, ts, chain, token, symbol, handle, wallet_chain, side, kind, verified, usd, price, mcap FROM dt_tape WHERE id > ? ORDER BY id ASC LIMIT ?`).all(kursorDt, cfg.batch) as RowDtTape[];
+  for (const row of dtRows) {
+    for (const c of uraiBarisDtTape(row)) if (simpanCandidat(c) !== null) disimpan++;
+  }
+  if (dtRows.length > 0) kvSet("buku_call_kursor_dt_tape", String(dtRows[dtRows.length - 1]!.id));
+
+  if (dmRows.length > 0 || kolRows.length > 0 || dtRows.length > 0) logger.debug({ dm: dmRows.length, kol: kolRows.length, dt: dtRows.length, disimpan }, "buku-call tick");
+  return { dmDiproses: dmRows.length, kolDiproses: kolRows.length, dtDiproses: dtRows.length, disimpan };
 }
 
 // ============================================================================
@@ -370,12 +397,44 @@ function puncakDalam(candles: Array<{ ts: number; high: number; low: number }>, 
   return { puncak, dasar };
 }
 
+/** Sama seperti puncakDalam, tapi juga mengembalikan ts (detik) lilin yang membentuk puncak — dipakai untuk waktu_ke_puncak_*. */
+function puncakDenganWaktu(candles: Array<{ ts: number; high: number; low: number }>, fromMs: number, toMs: number): { puncak: number | null; dasar: number | null; tsPuncak: number | null } {
+  const fromS = Math.floor(fromMs / 1000), toS = Math.floor(toMs / 1000);
+  let puncak: number | null = null, dasar: number | null = null, tsPuncak: number | null = null;
+  for (const c of candles) {
+    if (c.ts < fromS || c.ts > toS) continue;
+    if (puncak === null || c.high > puncak) { puncak = c.high; tsPuncak = c.ts; }
+    if (dasar === null || c.low < dasar) dasar = c.low;
+  }
+  return { puncak, dasar, tsPuncak };
+}
+
+/** −50% dulu sebelum 2× dalam jendela [callPadaMs, callPadaMs+jamJendela j]? Sama-sama di lilin yang sama = ambigu (null). */
+function sentuhInfo(candles: Array<{ ts: number; high: number; low: number }>, hargaCall: number | null, callPadaMs: number, jamJendela: number): { sentuh2x: number; sentuhMin50Dulu: number | null } {
+  if (!hargaCall) return { sentuh2x: 0, sentuhMin50Dulu: null };
+  const fromS = Math.floor(callPadaMs / 1000), toS = Math.floor((callPadaMs + jamJendela * 3_600_000) / 1000);
+  let tsMin50: number | null = null, ts2x: number | null = null;
+  for (const c of candles) {
+    if (c.ts < fromS || c.ts > toS) continue;
+    if (tsMin50 === null && c.low <= hargaCall * 0.5) tsMin50 = c.ts;
+    if (ts2x === null && c.high >= hargaCall * 2) ts2x = c.ts;
+  }
+  const sentuh2x = ts2x !== null ? 1 : 0;
+  const sentuhMin50Dulu = tsMin50 === null && ts2x === null ? null : tsMin50 === null ? 0 : ts2x === null ? 1 : tsMin50 === ts2x ? null : tsMin50 < ts2x ? 1 : 0;
+  return { sentuh2x, sentuhMin50Dulu };
+}
+
 export interface HasilLilin {
   hargaCall: number | null; hargaMasukPengikut: number | null;
   puncak1j: number | null; puncak6j: number | null; puncak24j: number | null; puncak72j: number | null;
   dasarSebelumPuncak24j: number | null; kelipatanPengikut24j: number | null;
   ret1j: number | null; ret6j: number | null; ret24j: number | null;
   sentuh2x24j: number; sentuhMin50Dulu: number | null; cakupan: "lengkap" | "parsial" | "tanpa_data";
+  // JENDELA 7 HARI (168 j) — pemilik 23 Sep: trader profit memegang berhari-hari (24,5x 1h14j, 7,7x 6h,
+  // 154x 32h); jendela 24j saja memotong runner yang baru meledak belakangan. DI SAMPING kolom 24j/72j
+  // di atas, bukan menggantikannya.
+  puncak7h: number | null; ret7h: number | null; kelipatanPengikut7h: number | null;
+  sentuh2x7h: number; sentuhMin50Dulu7h: number | null; waktuKePuncak7hJam: number | null;
 }
 
 /**
@@ -394,6 +453,7 @@ export function hitungHasilDariLilin(
       hargaCall: null, hargaMasukPengikut: null, puncak1j: null, puncak6j: null, puncak24j: null, puncak72j: null,
       dasarSebelumPuncak24j: null, kelipatanPengikut24j: null, ret1j: null, ret6j: null, ret24j: null,
       sentuh2x24j: 0, sentuhMin50Dulu: null, cakupan: "tanpa_data",
+      puncak7h: null, ret7h: null, kelipatanPengikut7h: null, sentuh2x7h: 0, sentuhMin50Dulu7h: null, waktuKePuncak7hJam: null,
     };
   }
   const hargaCall = hargaPada(candles, callPadaMs);
@@ -403,6 +463,7 @@ export function hitungHasilDariLilin(
   const p6 = puncakDalam(candles, callPadaMs, callPadaMs + 6 * 3_600_000);
   const p24 = puncakDalam(candles, callPadaMs, callPadaMs + 24 * 3_600_000);
   const p72 = puncakDalam(candles, callPadaMs, callPadaMs + 72 * 3_600_000);
+  const p168 = puncakDenganWaktu(candles, callPadaMs, callPadaMs + 168 * 3_600_000);
   const kelipatan = (v: number | null) => (v === null || !hargaCall ? null : v / hargaCall);
 
   // −50% dulu sebelum 2×? Lilin PERTAMA yang low<=call*0.5 vs lilin PERTAMA yang high>=call*2.
@@ -423,6 +484,9 @@ export function hitungHasilDariLilin(
 
   const cakupan: HasilLilin["cakupan"] = jamTersedia >= opts.perbaruiSetelahJam ? "lengkap" : jamTersedia >= opts.nilaiSetelahJam ? "parsial" : "tanpa_data";
   const p1k = kelipatan(p1.puncak), p6k = kelipatan(p6.puncak), p24k = kelipatan(p24.puncak);
+  const p168k = kelipatan(p168.puncak);
+  const s7h = sentuhInfo(candles, hargaCall, callPadaMs, 168);
+  const waktuKePuncak7hJam = p168.tsPuncak !== null ? (p168.tsPuncak * 1000 - callPadaMs) / 3_600_000 : null;
   return {
     hargaCall, hargaMasukPengikut,
     puncak1j: p1k, puncak6j: p6k, puncak24j: p24k, puncak72j: kelipatan(p72.puncak),
@@ -430,6 +494,9 @@ export function hitungHasilDariLilin(
     kelipatanPengikut24j: p24.puncak !== null && hargaMasukPengikut ? p24.puncak / hargaMasukPengikut : null,
     ret1j: p1k !== null ? p1k - 1 : null, ret6j: p6k !== null ? p6k - 1 : null, ret24j: p24k !== null ? p24k - 1 : null,
     sentuh2x24j: sentuh2x, sentuhMin50Dulu, cakupan,
+    puncak7h: p168k, ret7h: p168k !== null ? p168k - 1 : null,
+    kelipatanPengikut7h: p168.puncak !== null && hargaMasukPengikut ? p168.puncak / hargaMasukPengikut : null,
+    sentuh2x7h: s7h.sentuh2x, sentuhMin50Dulu7h: s7h.sentuhMin50Dulu, waktuKePuncak7hJam,
   };
 }
 
@@ -451,7 +518,7 @@ export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanG
       `SELECT bc.id, bc.chain, bc.ca, bc.pada FROM buku_call bc
        LEFT JOIN buku_call_hasil h ON h.call_id = bc.id
        WHERE (bc.pertama_di_chat = 1 OR bc.aksi IN ('buy','sell')) AND bc.pada <= @batasNilai AND bc.chain IS NOT NULL
-         AND (h.call_id IS NULL OR (h.cakupan != 'lengkap' AND (${lewat(6)} OR ${lewat(24)} OR ${lewat(72)})))
+         AND (h.call_id IS NULL OR (h.cakupan != 'lengkap' AND (${lewat(6)} OR ${lewat(24)} OR ${lewat(72)} OR ${lewat(168)})))
        ORDER BY (bc.pada >= @batasPerbarui) DESC, bc.pada DESC LIMIT 500`,
     )
     .all({ now, batasNilai, batasPerbarui }) as Kandidat[];
@@ -461,14 +528,18 @@ export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanG
   let panggilanGmgn = 0, dinilai = 0;
   const simpan = db.prepare(
     `INSERT INTO buku_call_hasil (call_id, dinilai_pada, harga_call, harga_masuk_pengikut, puncak_1j, puncak_6j, puncak_24j, puncak_72j,
-       dasar_sebelum_puncak_24j, kelipatan_pengikut_24j, ret_1j, ret_6j, ret_24j, sentuh_2x_24j, sentuh_min50_dulu, cakupan, sumber_harga, versi)
+       dasar_sebelum_puncak_24j, kelipatan_pengikut_24j, ret_1j, ret_6j, ret_24j, sentuh_2x_24j, sentuh_min50_dulu, cakupan, sumber_harga, versi,
+       puncak_7h, ret_7h, kelipatan_pengikut_7h, sentuh_2x_7h, sentuh_min50_dulu_7h, waktu_ke_puncak_7h_jam)
      VALUES (@call_id, @dinilai_pada, @harga_call, @harga_masuk_pengikut, @puncak_1j, @puncak_6j, @puncak_24j, @puncak_72j,
-       @dasar, @kelipatan_pengikut_24j, @ret_1j, @ret_6j, @ret_24j, @sentuh_2x, @sentuh_min50, @cakupan, 'gmgn-open', 1)
+       @dasar, @kelipatan_pengikut_24j, @ret_1j, @ret_6j, @ret_24j, @sentuh_2x, @sentuh_min50, @cakupan, 'gmgn-open', 1,
+       @puncak_7h, @ret_7h, @kelipatan_pengikut_7h, @sentuh_2x_7h, @sentuh_min50_7h, @waktu_ke_puncak_7h_jam)
      ON CONFLICT(call_id) DO UPDATE SET dinilai_pada=excluded.dinilai_pada, harga_call=excluded.harga_call,
        harga_masuk_pengikut=excluded.harga_masuk_pengikut, puncak_1j=excluded.puncak_1j, puncak_6j=excluded.puncak_6j,
        puncak_24j=excluded.puncak_24j, puncak_72j=excluded.puncak_72j, dasar_sebelum_puncak_24j=excluded.dasar_sebelum_puncak_24j,
        kelipatan_pengikut_24j=excluded.kelipatan_pengikut_24j, ret_1j=excluded.ret_1j, ret_6j=excluded.ret_6j, ret_24j=excluded.ret_24j,
-       sentuh_2x_24j=excluded.sentuh_2x_24j, sentuh_min50_dulu=excluded.sentuh_min50_dulu, cakupan=excluded.cakupan, versi=buku_call_hasil.versi+1`,
+       sentuh_2x_24j=excluded.sentuh_2x_24j, sentuh_min50_dulu=excluded.sentuh_min50_dulu, cakupan=excluded.cakupan, versi=buku_call_hasil.versi+1,
+       puncak_7h=excluded.puncak_7h, ret_7h=excluded.ret_7h, kelipatan_pengikut_7h=excluded.kelipatan_pengikut_7h,
+       sentuh_2x_7h=excluded.sentuh_2x_7h, sentuh_min50_dulu_7h=excluded.sentuh_min50_dulu_7h, waktu_ke_puncak_7h_jam=excluded.waktu_ke_puncak_7h_jam`,
   );
   for (const k of kandidat) {
     if (panggilanGmgn >= cfg.maksCaPerTick) break;
@@ -477,12 +548,24 @@ export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanG
     let candles = cache.get(kunci);
     if (!candles) {
       const fromMs = k.pada - 5 * 60_000; // sedikit margin sebelum call untuk harga_call yang akurat
-      const toMs = Math.min(now, k.pada + cfg.perbaruiSetelahJam * 3_600_000);
       const jamSejak = (now - k.pada) / 3_600_000;
-      candles = await fetchKlineOpenRentang(chain, k.ca, resolusiUntuk(jamSejak), fromMs, toMs);
+      // 0-72 j: resolusi halus (1m/5m) seperti semula. Bagian > 72 j (sampai perbaruiSetelahJam, kini 168 j =
+      // 7 hari) dipecah jadi PANGGILAN KEDUA beresolusi kasar (1 j) supaya jumlah lilin per panggilan tetap
+      // wajar (168-72=96 lilin 1 j, bukan ribuan lilin 1 m/5 m) — lihat catatan pemilik 23 Sep di migrasi 111.
+      const toMsInti = Math.min(now, k.pada + 72 * 3_600_000);
+      let c1 = await fetchKlineOpenRentang(chain, k.ca, resolusiUntuk(jamSejak), fromMs, toMsInti);
       panggilanGmgn++;
-      cache.set(kunci, candles);
       if (panggilanGmgn < cfg.maksCaPerTick) await tunggu(cfg.jedaGmgnMs);
+      if (now > k.pada + 72 * 3_600_000 && cfg.perbaruiSetelahJam > 72 && panggilanGmgn < cfg.maksCaPerTick) {
+        const fromMs2 = k.pada + 72 * 3_600_000;
+        const toMs2 = Math.min(now, k.pada + cfg.perbaruiSetelahJam * 3_600_000);
+        const c2 = await fetchKlineOpenRentang(chain, k.ca, "1h", fromMs2, toMs2);
+        panggilanGmgn++;
+        c1 = [...c1, ...c2];
+        if (panggilanGmgn < cfg.maksCaPerTick) await tunggu(cfg.jedaGmgnMs);
+      }
+      candles = c1;
+      cache.set(kunci, candles);
     }
     const h = hitungHasilDariLilin(candles, k.pada, now, { nilaiSetelahJam: cfg.nilaiSetelahJam, perbaruiSetelahJam: cfg.perbaruiSetelahJam });
     simpan.run({
@@ -491,6 +574,8 @@ export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanG
       dasar: h.dasarSebelumPuncak24j, kelipatan_pengikut_24j: h.kelipatanPengikut24j,
       ret_1j: h.ret1j, ret_6j: h.ret6j, ret_24j: h.ret24j,
       sentuh_2x: h.sentuh2x24j, sentuh_min50: h.sentuhMin50Dulu, cakupan: h.cakupan,
+      puncak_7h: h.puncak7h, ret_7h: h.ret7h, kelipatan_pengikut_7h: h.kelipatanPengikut7h,
+      sentuh_2x_7h: h.sentuh2x7h, sentuh_min50_7h: h.sentuhMin50Dulu7h, waktu_ke_puncak_7h_jam: h.waktuKePuncak7hJam,
     });
     dinilai++;
   }
@@ -505,6 +590,10 @@ export interface BarisPapan {
   pctPuncak24Ge2x: number | null; medianKelipatanPengikut24j: number | null; pctMin50Dulu: number | null;
   medianMcSaatCall: number | null; medianJejakGlobalMenit: number | null;
   medianTanpa3Terbaik: number | null;
+  // JENDELA 7 HARI (168 j) — DI SAMPING kolom 24j di atas (perintah pemilik 23 Sep: tampilkan keduanya).
+  // nCall7h bisa < nCall karena syaratnya lebih ketat (berumur ≥ 168 j, bukan ≥ 24 j).
+  nCall7h: number; pctPuncak7hGe2x: number | null; medianKelipatanPengikut7h: number | null; pctMin50Dulu7h: number | null;
+  medianTanpa3Terbaik7h: number | null;
 }
 function median(xs: number[]): number | null {
   if (xs.length === 0) return null;
@@ -512,29 +601,48 @@ function median(xs: number[]): number | null {
   const mid = Math.floor(s.length / 2);
   return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
 }
-export function papanCaller(opts: { sejakHari?: number; chain?: string; minCall?: number } = {}): BarisPapan[] {
+export function papanCaller(opts: { sejakHari?: number; chain?: string; minCall?: number; horizon?: "24j" | "7h" } = {}): BarisPapan[] {
   const sejakHari = opts.sejakHari ?? 30;
   const minCall = opts.minCall ?? 5;
+  const horizon = opts.horizon ?? "24j";
   const db = getDb();
-  const batas = Date.now() - sejakHari * 86_400_000;
-  // Metrik papan = jendela 24 j → hanya call yang sudah berumur ≥ 24 j (call lebih muda masih parsial, tidak ikut peringkat).
-  const where = ["bc.pada >= ?", `bc.pada <= ${Date.now() - 24 * 3_600_000}`];
+  const now = Date.now();
+  const batas = now - sejakHari * 86_400_000;
+  // Baris diambil TANPA batas umur di SQL — kelayakan tiap metrik (24j butuh umur ≥24j, 7h butuh umur ≥168j,
+  // sama pola dengan aturan lama) dinilai per baris di bawah, supaya kedua kolom bisa ditampilkan sekaligus.
+  const where = ["bc.pada >= ?"];
   const params: unknown[] = [batas];
   if (opts.chain) { where.push("bc.chain = ?"); params.push(opts.chain); }
   const rows = db
     .prepare(
-      `SELECT bc.sumber, bc.caller, bc.ca, bc.pada, bc.mc_teks, h.puncak_24j, h.kelipatan_pengikut_24j, h.sentuh_min50_dulu
+      `SELECT bc.sumber, bc.caller, bc.ca, bc.pada, bc.mc_teks, h.puncak_24j, h.kelipatan_pengikut_24j, h.sentuh_min50_dulu,
+              h.puncak_7h, h.kelipatan_pengikut_7h, h.sentuh_min50_dulu_7h
        FROM buku_call bc LEFT JOIN buku_call_hasil h ON h.call_id = bc.id
        WHERE ${where.join(" AND ")} ORDER BY bc.caller`,
     )
-    .all(...params) as Array<{ sumber: string; caller: string; ca: string; pada: number; mc_teks: number | null; puncak_24j: number | null; kelipatan_pengikut_24j: number | null; sentuh_min50_dulu: number | null }>;
+    .all(...params) as Array<{
+      sumber: string; caller: string; ca: string; pada: number; mc_teks: number | null;
+      puncak_24j: number | null; kelipatan_pengikut_24j: number | null; sentuh_min50_dulu: number | null;
+      puncak_7h: number | null; kelipatan_pengikut_7h: number | null; sentuh_min50_dulu_7h: number | null;
+    }>;
+
+  const usia24j = now - 24 * 3_600_000, usia168j = now - 168 * 3_600_000;
+  const rows24j = rows.filter((r) => r.pada <= usia24j);
+  const rows7h = rows.filter((r) => r.pada <= usia168j);
 
   const grup = new Map<string, typeof rows>();
-  for (const r of rows) {
+  for (const r of rows24j) {
     const kunci = `${r.sumber}|${r.caller}`;
     const arr = grup.get(kunci) ?? [];
     arr.push(r);
     grup.set(kunci, arr);
+  }
+  const grup7h = new Map<string, typeof rows>();
+  for (const r of rows7h) {
+    const kunci = `${r.sumber}|${r.caller}`;
+    const arr = grup7h.get(kunci) ?? [];
+    arr.push(r);
+    grup7h.set(kunci, arr);
   }
   // Jejak global: waktu call pertama global per CA (dari seluruh buku_call, tidak difilter sejakHari/chain)
   const dulu = new Map<string, number>();
@@ -552,6 +660,15 @@ export function papanCaller(opts: { sejakHari?: number; chain?: string; minCall?
     const jejak = arr.map((r) => { const g = dulu.get(r.ca); return g !== undefined ? (r.pada - g) / 60_000 : null; }).filter((x): x is number => x !== null);
     const urutTerbaik = [...kelipatans].sort((a, b) => b - a);
     const tanpa3 = urutTerbaik.slice(3);
+
+    const arr7h = grup7h.get(kunci) ?? [];
+    const caUnik7h = new Set(arr7h.map((r) => r.ca));
+    const kelipatans7h = arr7h.map((r) => r.kelipatan_pengikut_7h).filter((x): x is number => x !== null);
+    const puncaks7h = arr7h.map((r) => r.puncak_7h).filter((x): x is number => x !== null);
+    const min507h = arr7h.map((r) => r.sentuh_min50_dulu_7h).filter((x): x is number => x !== null);
+    const urutTerbaik7h = [...kelipatans7h].sort((a, b) => b - a);
+    const tanpa37h = urutTerbaik7h.slice(3);
+
     out.push({
       sumber, caller, nCall: caUnik.size,
       pctPuncak24Ge2x: puncaks.length ? (puncaks.filter((v) => v >= 2).length / puncaks.length) * 100 : null,
@@ -560,21 +677,27 @@ export function papanCaller(opts: { sejakHari?: number; chain?: string; minCall?
       medianMcSaatCall: median(mcs),
       medianJejakGlobalMenit: median(jejak),
       medianTanpa3Terbaik: median(tanpa3),
+      nCall7h: caUnik7h.size,
+      pctPuncak7hGe2x: puncaks7h.length ? (puncaks7h.filter((v) => v >= 2).length / puncaks7h.length) * 100 : null,
+      medianKelipatanPengikut7h: median(kelipatans7h),
+      pctMin50Dulu7h: min507h.length ? (min507h.filter((v) => v === 1).length / min507h.length) * 100 : null,
+      medianTanpa3Terbaik7h: median(tanpa37h),
     });
   }
-  return out.sort((a, b) => (b.medianKelipatanPengikut24j ?? -1) - (a.medianKelipatanPengikut24j ?? -1));
+  const kunciUrut = (b: BarisPapan) => (horizon === "7h" ? b.medianKelipatanPengikut7h : b.medianKelipatanPengikut24j);
+  return out.sort((a, b) => (kunciUrut(b) ?? -1) - (kunciUrut(a) ?? -1));
 }
 
-export function rincianCaller(caller: string, opts: { sejakHari?: number } = {}): Array<{ sumber: string; ca: string; aksi: string; pada: number; puncak24j: number | null; kelipatanPengikut24j: number | null; cakupan: string | null }> {
+export function rincianCaller(caller: string, opts: { sejakHari?: number } = {}): Array<{ sumber: string; ca: string; aksi: string; pada: number; puncak24j: number | null; kelipatanPengikut24j: number | null; cakupan: string | null; puncak7h: number | null; kelipatanPengikut7h: number | null }> {
   const db = getDb();
   const batas = Date.now() - (opts.sejakHari ?? 60) * 86_400_000;
   const rows = db
     .prepare(
-      `SELECT bc.sumber, bc.ca, bc.aksi, bc.pada, h.puncak_24j, h.kelipatan_pengikut_24j, h.cakupan
+      `SELECT bc.sumber, bc.ca, bc.aksi, bc.pada, h.puncak_24j, h.kelipatan_pengikut_24j, h.cakupan, h.puncak_7h, h.kelipatan_pengikut_7h
        FROM buku_call bc LEFT JOIN buku_call_hasil h ON h.call_id = bc.id
        WHERE bc.caller = ? AND bc.pada >= ? ORDER BY bc.pada DESC LIMIT 100`,
     )
-    .all(normCaller(caller), batas) as Array<{ sumber: string; ca: string; aksi: string; pada: number; puncak_24j: number | null; kelipatan_pengikut_24j: number | null; cakupan: string | null }>;
+    .all(normCaller(caller), batas) as Array<{ sumber: string; ca: string; aksi: string; pada: number; puncak_24j: number | null; kelipatan_pengikut_24j: number | null; cakupan: string | null; puncak_7h: number | null; kelipatan_pengikut_7h: number | null }>;
   // camelCase untuk pemanggil (Telegram/CLI)
-  return rows.map((r) => ({ sumber: r.sumber, ca: r.ca, aksi: r.aksi, pada: r.pada, puncak24j: r.puncak_24j, kelipatanPengikut24j: r.kelipatan_pengikut_24j, cakupan: r.cakupan }));
+  return rows.map((r) => ({ sumber: r.sumber, ca: r.ca, aksi: r.aksi, pada: r.pada, puncak24j: r.puncak_24j, kelipatanPengikut24j: r.kelipatan_pengikut_24j, cakupan: r.cakupan, puncak7h: r.puncak_7h, kelipatanPengikut7h: r.kelipatan_pengikut_7h }));
 }

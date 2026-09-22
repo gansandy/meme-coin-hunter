@@ -20,7 +20,7 @@ function uji(nama: string, ok: boolean, detail?: unknown) {
 async function jalankanSampaiHabis(maksPutaran = 200): Promise<void> {
   for (let i = 0; i < maksPutaran; i++) {
     const r = await bukuCallTick();
-    if (r.dmDiproses === 0 && r.kolDiproses === 0) return;
+    if (r.dmDiproses === 0 && r.kolDiproses === 0 && r.dtDiproses === 0) return;
   }
 }
 
@@ -166,6 +166,36 @@ const lilinPengikut = [
 const h5 = hitungHasilDariLilin(lilinPengikut, t0, t0 + 73 * 3_600_000, cakupanOpts);
 uji("harga_call = open lilin call (1)", h5.hargaCall === 1, h5.hargaCall);
 uji("harga_masuk_pengikut = open lilin +2 mnt (1.3, bukan 1 atau 2)", h5.hargaMasukPengikut === 1.3, h5.hargaMasukPengikut);
+
+// ---------------------------------------------------------------------------
+console.log("\n== hitungHasilDariLilin: jendela 7 hari (168 j), puncak di hari ke-5 ==");
+const jam = (n: number) => t0 + n * 3_600_000;
+// Lilin sintetis kasar (1j) menutupi 0..168j; puncak (5x) terjadi di hari ke-5 (jam 120), jauh di luar
+// jendela 24j lama — kalau kode masih memotong di 72j/24j, puncak_7h akan salah/null.
+const lilin7Hari = [
+  { ts: t0 / 1000, open: 1, high: 1, low: 1, close: 1 },
+  { ts: jam(2) / 1000, open: 1.3, high: 1.3, low: 1.3, close: 1.3 }, // harga_masuk_pengikut = open ini = 1.3
+  { ts: jam(24) / 1000, open: 1.3, high: 1.8, low: 1.2, close: 1.5 }, // puncak_24j = 1.8
+  { ts: jam(72) / 1000, open: 1.5, high: 1.95, low: 1.4, close: 1.9 }, // puncak_72j = 1.95 (< 2x, belum sentuh_2x)
+  { ts: jam(96) / 1000, open: 1.9, high: 1.95, low: 0.4, close: 0.5 }, // -50% dulu di jam 96
+  { ts: jam(120) / 1000, open: 0.5, high: 5.0, low: 0.5, close: 4.8 }, // PUNCAK 5x di hari ke-5 (jam 120) — 2x pertama kali di sini
+  { ts: jam(150) / 1000, open: 4.8, high: 4.9, low: 3.0, close: 3.5 },
+  { ts: jam(168) / 1000, open: 3.5, high: 3.6, low: 3.0, close: 3.2 },
+];
+const h7 = hitungHasilDariLilin(lilin7Hari, t0, t0 + 169 * 3_600_000, { nilaiSetelahJam: 1, perbaruiSetelahJam: 168 });
+uji("puncak_24j = 1.8x (tidak terpengaruh puncak hari-5)", h7.puncak24j === 1.8, h7.puncak24j);
+uji("puncak_72j = 1.95x (tidak terpengaruh puncak hari-5)", h7.puncak72j === 1.95, h7.puncak72j);
+uji("puncak_7h = 5.0x (menangkap puncak di hari ke-5, DI LUAR jendela 24j/72j)", h7.puncak7h === 5.0, h7.puncak7h);
+uji("ret_7h = 4.0 (5x - 1)", h7.ret7h === 4.0, h7.ret7h);
+uji("kelipatan_pengikut_7h = puncak(5.0)/harga_masuk_pengikut(1.3)", Math.abs((h7.kelipatanPengikut7h ?? 0) - 5.0 / 1.3) < 1e-9, h7.kelipatanPengikut7h);
+uji("waktu_ke_puncak_7h_jam = 120 (jam call+120)", h7.waktuKePuncak7hJam === 120, h7.waktuKePuncak7hJam);
+uji("sentuh_2x_7h = 1", h7.sentuh2x7h === 1, h7.sentuh2x7h);
+uji("sentuh_min50_dulu_7h = 1 (-50% di jam 96 sebelum 2x/5x di jam 120)", h7.sentuhMin50Dulu7h === 1, h7.sentuhMin50Dulu7h);
+uji("cakupan = lengkap (umur >= 168j)", h7.cakupan === "lengkap", h7.cakupan);
+
+// umur belum 168 j → cakupan parsial meski sudah lewat 72 j (aturan baru: "lengkap" baru sesudah 168 j)
+const h7Parsial = hitungHasilDariLilin(lilin7Hari, t0, t0 + 100 * 3_600_000, { nilaiSetelahJam: 1, perbaruiSetelahJam: 168 });
+uji("umur 100 j (< 168 j): cakupan parsial, BUKAN lengkap", h7Parsial.cakupan === "parsial", h7Parsial.cakupan);
 
 // ---------------------------------------------------------------------------
 console.log("\n== papanCaller: tanpa 3 terbaik ==");

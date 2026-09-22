@@ -94,6 +94,13 @@ async function main(): Promise<void> {
       const { bukuCallHasilTick } = await import("./belajar/bukuCall.js");
       await bukuCallHasilTick();
     });
+    // PEREKAM DEGENTAPE (23 Sep 2026, MODE HANYA DATA): polling REST degentape.com/api/tape (config.degentape) →
+    // tabel dt_tape (migrasi 112). Diurai ke buku_call oleh bukuCallTick sendiri (kursor terpisah).
+    registerJob("degentape", () => getConfig().degentape.pollDetik * 1000, async () => {
+      if (!getConfig().degentape.aktif) return;
+      const { degentapeTick } = await import("./collectors/degentape.js");
+      await degentapeTick();
+    }, { runImmediately: true });
     // Buku sinyal: label hasil 1/6/24 jam tiap jam (market memory)
     registerJob("label-sinyal", () => 60 * 60_000, async () => {
       const { labelSinyalTick } = await import("./belajar/sinyal.js");

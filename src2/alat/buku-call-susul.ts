@@ -17,17 +17,18 @@ async function main(): Promise<void> {
     kvSet("buku_call_kursor_kol", "0");
     console.log("Kursor direset ke 0 — mengurai ulang seluruh riwayat.");
   }
-  let totalDm = 0, totalKol = 0, totalDisimpan = 0, putaran = 0;
+  let totalDm = 0, totalKol = 0, totalDt = 0, totalDisimpan = 0, putaran = 0;
   for (;;) {
     const r = await bukuCallTick();
     totalDm += r.dmDiproses;
     totalKol += r.kolDiproses;
+    totalDt += r.dtDiproses;
     totalDisimpan += r.disimpan;
     putaran++;
-    if (r.dmDiproses === 0 && r.kolDiproses === 0) break;
-    if (putaran % 10 === 0) console.log(`… putaran ${putaran}: ${totalDm} dm_pantau, ${totalKol} kol_alert, ${totalDisimpan} tersimpan sejauh ini`);
+    if (r.dmDiproses === 0 && r.kolDiproses === 0 && r.dtDiproses === 0) break;
+    if (putaran % 10 === 0) console.log(`… putaran ${putaran}: ${totalDm} dm_pantau, ${totalKol} kol_alert, ${totalDt} dt_tape, ${totalDisimpan} tersimpan sejauh ini`);
   }
-  console.log(`Selesai — ${putaran} putaran. dm_pantau diproses: ${totalDm}, kol_alert diproses: ${totalKol}, baris buku_call tersimpan: ${totalDisimpan}.`);
+  console.log(`Selesai — ${putaran} putaran. dm_pantau diproses: ${totalDm}, kol_alert diproses: ${totalKol}, dt_tape diproses: ${totalDt}, baris buku_call tersimpan: ${totalDisimpan}.`);
 
   const db = getDb();
   const perSumber = db.prepare(`SELECT sumber, COUNT(*) n, COUNT(DISTINCT caller) callers FROM buku_call GROUP BY sumber ORDER BY n DESC`).all() as Array<{ sumber: string; n: number; callers: number }>;

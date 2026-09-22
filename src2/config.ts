@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","degentape"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","degentape"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -2396,8 +2396,19 @@ export const ConfigSchema = z.object({
     maksCaPerTick: z.number().int().min(1).default(20),   // job buku-call-hasil: batas panggilan GMGN per tick
     jedaGmgnMs: z.number().int().min(0).default(1_500),   // jarak minimum antar panggilan GMGN
     nilaiSetelahJam: z.number().min(1).default(1),       // umur minimum call sebelum dinilai
-    perbaruiSetelahJam: z.number().min(1).default(72),    // umur maksimum yang masih diperbarui (puncak_72j)
-  }).default({ aktif: true, batch: 2000, maksCaPerTick: 20, jedaGmgnMs: 1_500, nilaiSetelahJam: 1, perbaruiSetelahJam: 72 }),
+    // 72 → 168 j (23 Sep 2026, jendela ukur 7 hari): pemilik — trader profit memegang berhari-hari (24,5x
+    // 1h14j, 7,7x 6h, 154x 32h). "lengkap" (puncak_7h dkk final) baru sesudah 168 j, bukan 72 j lagi.
+    perbaruiSetelahJam: z.number().min(1).default(168),    // umur maksimum yang masih diperbarui (puncak_7h)
+  }).default({ aktif: true, batch: 2000, maksCaPerTick: 20, jedaGmgnMs: 1_500, nilaiSetelahJam: 1, perbaruiSetelahJam: 168 }),
+  // PEREKAM DEGENTAPE (23 Sep 2026, MODE HANYA DATA): tape publik trade wallet yang dilacak degentape.com
+  // (±1.046 wallet, semua chain) — REST GET https://degentape.com/api/tape?chains=...&limit=300&window=30d,
+  // polling (bukan WebSocket, lebih sederhana & andal). Kolektor src2/collectors/degentape.ts, tabel dt_tape
+  // (migrasi 112), masuk buku_call sumber='degentape' lewat bukuCallTick (kursor sendiri).
+  degentape: z.object({
+    aktif: z.boolean().default(true),
+    chains: z.array(z.string()).default(["solana", "robinhood"]),
+    pollDetik: z.number().int().min(5).default(20),
+  }).default({ aktif: true, chains: ["solana", "robinhood"], pollDetik: 20 }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —
