@@ -107,6 +107,21 @@ function hasilVarian(sejak: number): { ditutup: BarisVarian[]; terbuka: Array<{ 
 }
 
 // ---------- wallet FW: terpercaya / kandidat / blokir ----------
+/** PENANDA SCAM (pemilik 23 Sep 2026: "usulmu benar"): token yang MASUK ke wallet trader terpantau tanpa event Swap = dikirim,
+ *  bukan dibeli (trik membuat KOL tampak memegang token). Dikelompokkan per token: berapa wallet KOL berbeda dikirimi, siapa saja,
+ *  dan apakah ada KOL yang kemudian BENAR-BENAR membeli token yang sama (pembeda kiriman alokasi sah vs dusting). Solana + Robinhood. */
+function tokenDikirimTanpaBeli(jam: number) {
+  const sejak = Date.now() - jam * 3600e3;
+  const rows = getDb().prepare(
+    `SELECT chain, token_address, COUNT(DISTINCT wallet) n_wallet, COUNT(*) n_kirim, GROUP_CONCAT(DISTINCT handle) handle, MIN(ts) pertama, MAX(ts) terakhir,
+            (SELECT COUNT(DISTINCT b.wallet) FROM fomo_wallet_tx b WHERE b.chain = k.chain AND b.token_address = k.token_address AND b.verifikasi = 'beli') n_beli
+       FROM fomo_wallet_tx k
+      WHERE ts >= ? AND verifikasi LIKE 'tidak ada event Swap%' AND chain IN ('solana', 'robinhood')
+      GROUP BY chain, token_address ORDER BY n_wallet DESC, terakhir DESC LIMIT 60`,
+  ).all(sejak) as Array<{ chain: string; token_address: string; n_wallet: number; n_kirim: number; handle: string | null; pertama: number; terakhir: number; n_beli: number }>;
+  return rows.map((r) => ({ ...r, symbol: getTokenByAddress(r.chain, r.token_address)?.symbol ?? null }));
+}
+
 function ringkasWalletFomo() {
   const cfg = getConfig();
   const handleBlokir = new Set(cfg.uji.handleBlokir.map((h) => h.toLowerCase()));
@@ -134,7 +149,7 @@ function ringkasWalletFomo() {
   // lower(t.address) memindai seluruh tabel tokens (>1 juta baris) — 78 dtk di DB produksi.
   const txTerbaru = (getDb().prepare(
     `SELECT id, chain, wallet, handle, token_address, tx_hash, ts, usd, alert_pada, posisi_id, verifikasi, harga_efektif
-     FROM fomo_wallet_tx ORDER BY ts DESC LIMIT 60`,
+     FROM fomo_wallet_tx WHERE verifikasi = 'beli' AND chain IN ('solana', 'robinhood') ORDER BY ts DESC LIMIT 60`,
   ).all() as Array<Record<string, unknown> & { chain: string; token_address: string }>).map((x) => ({
     ...x, symbol: getTokenByAddress(x.chain, x.token_address)?.symbol ?? null,
   }));
@@ -151,6 +166,7 @@ function ringkasWalletFomo() {
     traderInti: [...traderInti],
     wallet: semua,
     txTerbaru,
+    tokenDikirim: tokenDikirimTanpaBeli(72),
     verifikasi24j: statistikVerifikasi(24),
     keunggulan24j: statistikKeunggulan(24),
     tolakOnchain: Number(kvGet("fw_tolak_n") ?? 0),

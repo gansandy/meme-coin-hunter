@@ -296,8 +296,10 @@
     <div class="kartu-grid stagger" id="kartuWallet" style="margin-top:12px"></div>
     <div class="filter" id="filterWallet" style="margin-top:12px"></div>
     <div class="tabel-wrap" id="walletDaftar"></div>
-    <h2>Transaksi chain terbaru wallet terpantau <span class="ket">— struk beli yang tertangkap pemantau (2 dtk); "unggul" = berapa detik sebelum alert copyfomo</span></h2>
+    <h2>Beli terverifikasi wallet terpantau <span class="ket">— hanya transaksi yang benar-benar SWAP (Solana &amp; Robinhood); "unggul" = berapa detik sebelum alert copyfomo</span></h2>
     <div class="tabel-wrap" id="walletTxDaftar"></div>
+    <h2>⚠️ Token dikirim ke KOL tanpa dibeli <span class="ket">— 72 jam; token masuk ke wallet trader tanpa swap (dusting/airdrop). Banyak KOL dikirimi + tidak ada yang beli = penanda scam</span></h2>
+    <div class="tabel-wrap" id="walletKirimDaftar"></div>
     <h2>🧠 Wallet Memory <span class="ket">— profil edge per wallet (wallet_profil): tier A/B/C dari hit rate runner, ROI median, gaya exit; X = spray/bot</span></h2>
     <div class="kartu-grid stagger" id="kartuProfil"></div>
     <div class="filter" id="filterProfil" style="margin-top:12px"></div>
@@ -810,6 +812,25 @@ async function muatWallet() {
         el("td", null, x.posisi_id ? "#" + x.posisi_id : "—")));
     }
     td.append(t);
+  }
+  const tk = bersih($("#walletKirimDaftar"));
+  const kirim = w.tokenDikirim ?? [];
+  if (!kirim.length) tk.append(el("div", { class: "kosong-teks" }, "Tidak ada token kiriman tanpa beli dalam 72 jam."));
+  else {
+    const t = el("table", { class: "ringkas" });
+    t.append(el("tr", null, ["Token", "Chain", "Wallet KOL dikirimi", "Kiriman", "Siapa", "KOL yang benar-benar beli", "Terakhir"].map((h) => el("th", null, h))));
+    for (const x of kirim) {
+      const curiga = x.n_wallet >= 2 && x.n_beli === 0;
+      t.append(el("tr", null,
+        el("td", null, el("a", { href: gmgnUrl(x.chain, x.token_address), target: "_blank", rel: "noopener" }, "$" + (x.symbol ?? (x.token_address ?? "").slice(0, 8) + "…"))),
+        el("td", null, (x.chain ?? "").toUpperCase()),
+        el("td", { style: "color:" + (curiga ? "var(--tolak)" : "var(--redup)") }, String(x.n_wallet) + (curiga ? " ⚠️" : "")),
+        el("td", null, String(x.n_kirim)),
+        el("td", { style: "white-space:normal;color:var(--redup)" }, (x.handle ?? "").split(",").slice(0, 6).join(", ")),
+        el("td", { style: "color:" + (x.n_beli > 0 ? "var(--lolos)" : "var(--redup)") }, String(x.n_beli)),
+        el("td", null, laluKapan(x.terakhir))));
+    }
+    tk.append(t);
   }
   try { await muatProfilWallet(); } catch (e) { console.error(e); $("#profilDaftar").append(el("div", { class: "kosong-teks" }, "Wallet Memory gagal dimuat: " + (e && e.message ? e.message : e))); }
 }
