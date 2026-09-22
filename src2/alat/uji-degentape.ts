@@ -61,6 +61,8 @@ loadConfig();
 const db = getDb();
 try {
   db.prepare(`DELETE FROM dt_tape WHERE id >= ?`).run(ID_BASE);
+  db.prepare(`DELETE FROM buku_call WHERE sumber = 'degentape' AND msg_id >= ?`).run(ID_BASE);
+  db.prepare(`DELETE FROM kv WHERE key = 'buku_call_kursor_dt_tape'`).run(); // uji harus bisa diulang: kursor sisa run sebelumnya melewatkan fixture
   const n1 = simpanBarisTape([fixtureSolanaSwap, fixtureRobinhoodSwap, fixtureAirdrop]);
   uji("3 baris baru tersimpan", n1 === 3, n1);
   const n2 = simpanBarisTape([fixtureSolanaSwap, fixtureRobinhoodSwap, fixtureAirdrop]);
