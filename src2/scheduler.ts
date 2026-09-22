@@ -103,12 +103,20 @@ function amanInterval(j: Job): number {
   }
 }
 
+// MODE HANYA DATA (23 Sep 2026): daftar job yang boleh jalan; null = semua. Diisi index.ts dari config `hanyaData` SEBELUM
+// pendaftaran job. Job di luar daftar tidak didaftarkan sama sekali (tidak pernah jalan, tidak memakan CPU).
+let izinJob: Set<string> | null = null;
+const jobDitolak: string[] = [];
+export function setIzinJob(daftar: string[] | null): void { izinJob = daftar ? new Set(daftar) : null; }
+export function daftarJobDitolak(): string[] { return [...jobDitolak]; }
+
 export function registerJob(
   name: string,
   intervalMs: () => number,
   fn: FnTick,
   opts: OpsiJob = {},
 ): void {
+  if (izinJob && !izinJob.has(name)) { jobDitolak.push(name); return; }
   // 18 Sep 2026: dulu fungsi ini hanya push(). Dua agen yang bekerja paralel masing-masing mendaftarkan
   // "observasi-ledger" di index.ts, jadi tick yang sama berjalan DUA KALI tiap interval — beban ganda di
   // server 1 core, dan dua penulis bersamaan ke tabel yang sama. Nama job sekarang unik: pendaftaran kedua

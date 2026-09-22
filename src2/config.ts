@@ -30,6 +30,15 @@ export const ConfigSchema = z.object({
     modeEksekusi: z.enum(["SEMI_AUTO", "AUTO"]).default("SEMI_AUTO"),
     modeTrading: z.enum(["PAPER", "REAL"]).default("PAPER"),
   }),
+  // MODE HANYA DATA (perintah pemilik 23 Sep 2026: "hapus semua paper varian, hentikan semua, jangan ada pengerjaan yang memakan
+  // processor; yang diperlukan nanti data signal call siapa yang profit per address"). Bila aktif: HANYA job di `jobIzin` yang
+  // didaftarkan scheduler, dan TIDAK ADA posisi (paper maupun cermin live) yang dibuka kecuali varian di `varianIzin`.
+  // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
+  hanyaData: z.object({
+    aktif: z.boolean().default(false),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian"]),
+    varianIzin: z.array(z.string()).default([]),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),

@@ -294,6 +294,9 @@ function bukaPosisi(
   token: NonNullable<ReturnType<typeof getTokenById>>,
   varian: string | null,
 ): PositionRow | null {
+  // MODE HANYA DATA (23 Sep 2026): satu-satunya titik penulisan posisi paper (dan pemicu cermin live) — tolak semua varian di luar izin.
+  const hd = getConfig().hanyaData;
+  if (hd.aktif && !(varian && hd.varianIzin.includes(varian))) { logger.debug(`MODE HANYA DATA: posisi ${varian ?? "proposal"} ${token.symbol ?? "?"} tidak dibuka`); return null; }
   const pos = insertPosition({
     tokenId: token.id,
     proposalId: proposal?.id ?? null,

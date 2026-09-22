@@ -1,7 +1,7 @@
 import { loadConfig, getConfig } from "./config.js";
 import { getDb, kvGet, kvSet } from "./db/database.js";
 import { logger } from "./util/logger.js";
-import { registerJob, startScheduler } from "./scheduler.js";
+import { registerJob, startScheduler, setIzinJob, daftarJobDitolak } from "./scheduler.js";
 import { decisionTick, modeSekarang } from "./mesin/penilaian.js";
 import { discoveryTick, newsTick } from "./mesin/penemuan.js";
 import { refreshWatchedTick, refreshPanasTick, sweepRugTick } from "./mesin/pengamatan.js";
@@ -28,6 +28,9 @@ async function main(): Promise<void> {
   const cfg = loadConfig();
   getDb(); // menerapkan migrasi 007 (keputusan, kesehatan)
   initPortfolio();
+
+  // MODE HANYA DATA — harus dipasang SEBELUM job pertama didaftarkan.
+  if (cfg.hanyaData.aktif) { setIzinJob(cfg.hanyaData.jobIzin); logger.info(`MODE HANYA DATA: hanya ${cfg.hanyaData.jobIzin.length} job diizinkan; varian posisi diizinkan: ${cfg.hanyaData.varianIzin.join(",") || "(tidak ada)"}`); }
 
   const port = Number(process.env.HUNTER_PORT ?? (mode === "AKTIF" ? cfg.dashboard.port : cfg.dashboard.port + 1));
   await startDashboard(port);
@@ -387,6 +390,7 @@ async function main(): Promise<void> {
   }
 
   startScheduler();
+  if (cfg.hanyaData.aktif) logger.info(`MODE HANYA DATA: ${daftarJobDitolak().length} job TIDAK didaftarkan: ${daftarJobDitolak().join(", ")}`);
   logger.info(
     `Siap [${mode}]. ${cfg.umum.modeTrading}/${cfg.umum.modeEksekusi}, persona ${cfg.strategi.persona}, dashboard http://${cfg.dashboard.host === "0.0.0.0" ? "<IP server>" : "127.0.0.1"}:${port}${cfg.dashboard.kataSandi ? " (login)" : ""}` +
       (mode === "BAYANGAN" ? " — hanya mencatat keputusan, tidak mengubah apa pun." : ""),
