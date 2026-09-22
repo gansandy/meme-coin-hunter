@@ -82,6 +82,18 @@ async function main(): Promise<void> {
       const { sinyalGmgnTick } = await import("./belajar/sinyalGmgn.js");
       await sinyalGmgnTick();
     }, { runImmediately: true });
+    // BUKU CALL PER CALLER (23 Sep 2026, MODE HANYA DATA): urai dm_pantau/kol_alert → buku_call (ringan, tanpa
+    // jaringan), lalu nilai hasilnya via GMGN (dibatasi jumlah & jeda per tick — lihat config.bukuCall).
+    registerJob("buku-call", () => 60_000, async () => {
+      if (!getConfig().bukuCall.aktif) return;
+      const { bukuCallTick } = await import("./belajar/bukuCall.js");
+      await bukuCallTick();
+    }, { runImmediately: true });
+    registerJob("buku-call-hasil", () => 5 * 60_000, async () => {
+      if (!getConfig().bukuCall.aktif) return;
+      const { bukuCallHasilTick } = await import("./belajar/bukuCall.js");
+      await bukuCallHasilTick();
+    });
     // Buku sinyal: label hasil 1/6/24 jam tiap jam (market memory)
     registerJob("label-sinyal", () => 60 * 60_000, async () => {
       const { labelSinyalTick } = await import("./belajar/sinyal.js");

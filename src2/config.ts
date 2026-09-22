@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -2387,6 +2387,17 @@ export const ConfigSchema = z.object({
     mundurHari: z.number().default(14),
     kirimSinyal: z.boolean().default(true),
   }).default({ aktif: true, beliKeN: 3, thesisJam: 48, maksKelipatanDariPertama: 2.5, mundurHari: 14, kirimSinyal: true }),
+  // BUKU CALL PER CALLER (23 Sep 2026, MODE HANYA DATA): tujuan baru pemilik — "data signal call siapa yang
+  // profit per address/caller". Job `buku-call` mengurai dm_pantau/kol_alert → tabel buku_call (ringan, tanpa
+  // panggilan jaringan). Job `buku-call-hasil` yang memanggil GMGN (dibatasi jedaGmgnMs & maksCaPerTick).
+  bukuCall: z.object({
+    aktif: z.boolean().default(true),
+    batch: z.number().int().min(1).default(2000),        // baris sumber mentah per tick job buku-call
+    maksCaPerTick: z.number().int().min(1).default(20),   // job buku-call-hasil: batas panggilan GMGN per tick
+    jedaGmgnMs: z.number().int().min(0).default(1_500),   // jarak minimum antar panggilan GMGN
+    nilaiSetelahJam: z.number().min(1).default(24),       // umur minimum call sebelum dinilai
+    perbaruiSetelahJam: z.number().min(1).default(72),    // umur maksimum yang masih diperbarui (puncak_72j)
+  }).default({ aktif: true, batch: 2000, maksCaPerTick: 20, jedaGmgnMs: 1_500, nilaiSetelahJam: 24, perbaruiSetelahJam: 72 }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —

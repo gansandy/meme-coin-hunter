@@ -474,6 +474,38 @@ export async function fetchKlineOpen(
     .sort((a, b) => a.ts - b.ts);
 }
 
+// ---------- Kline RENTANG WAKTU EKSPLISIT (buku_call, 23 Sep 2026) ----------
+// `fetchKlineOpen` di atas SELALU berakhir di `Date.now()` — cocok untuk pemantauan langsung, TIDAK cocok
+// untuk menilai call lama (mis. call 5 hari lalu perlu lilin dari saat itu s/d +72 j, bukan s/d sekarang).
+// Fungsi ini memanggil endpoint yang sama dengan `from`/`to` (MILIDETIK) apa adanya. Pemanggil (bukuCall.ts)
+// yang bertanggung jawab menahan jarak antar panggilan (≥ 1,5 dtk) dan memakai SATU cache per (chain, ca).
+export async function fetchKlineOpenRentang(
+  chain: Chain,
+  address: string,
+  resolution: ResolusiKline,
+  fromMs: number,
+  toMs: number,
+  cacheTtlMs = 3_600_000,
+): Promise<Candle[]> {
+  const d = await apiGet<{ list?: Array<Record<string, unknown>> }>(
+    "/v1/market/token_kline",
+    { chain: CHAIN_PATH[chain], address, resolution, from: Math.max(0, Math.round(fromMs)), to: Math.round(toMs) },
+    cacheTtlMs,
+  );
+  const list = d?.list ?? [];
+  return list
+    .map((r) => ({
+      ts: Math.round((num(r.time) ?? 0) / 1000),
+      open: num(r.open) ?? 0,
+      high: num(r.high) ?? 0,
+      low: num(r.low) ?? 0,
+      close: num(r.close) ?? 0,
+      volume: num(r.volume) ?? 0,
+    }))
+    .filter((c) => c.ts > 0 && c.close > 0)
+    .sort((a, b) => a.ts - b.ts);
+}
+
 // ---------- Keamanan resmi ----------
 export async function fetchSecurityOpen(chain: Chain, address: string): Promise<SecurityReport | null> {
   const d = await apiGet<Record<string, unknown>>("/v1/token/security", { chain: CHAIN_PATH[chain], address }, 300_000);

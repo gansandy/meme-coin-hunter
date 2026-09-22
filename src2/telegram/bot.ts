@@ -334,6 +334,35 @@ export async function startBot(): Promise<boolean> {
     try { const { ringkasKolRoster } = await import("../belajar/kolRoster.js"); await ctx.reply(ringkasKolRoster(maks).slice(0, 3900)); }
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // PAPAN CALLER (23 Sep 2026, MODE HANYA DATA — buku_call): /papan [hari] [chain] → top 20 caller urut median
+  //   kelipatan_pengikut_24j (minimal 5 call). /papan <nama caller> → rincian call caller itu. Hanya MEMBACA
+  //   buku_call/buku_call_hasil (diisi job buku-call/buku-call-hasil).
+  bot.command("papan", async (ctx) => {
+    const arg = String(ctx.match ?? "").trim();
+    try {
+      const { papanCaller, rincianCaller } = await import("../belajar/bukuCall.js");
+      const bagian = arg.split(/\s+/).filter(Boolean);
+      const angkaAtauChain = new Set(["solana", "bsc", "base", "robinhood", "arc"]);
+      if (bagian.length > 0 && !/^\d+$/.test(bagian[0]!) && !angkaAtauChain.has(bagian[0]!.toLowerCase())) {
+        const baris = rincianCaller(bagian.join(" "));
+        if (baris.length === 0) { await ctx.reply(`Belum ada call tercatat untuk "${arg}".`); return; }
+        const teks = [`Rincian call "${arg}" (${baris.length} baris):`, ...baris.slice(0, 25).map((b) => {
+          const t = new Date(b.pada).toISOString().slice(0, 16).replace("T", " ");
+          return `${t} [${b.sumber}] ${b.aksi} ${b.ca.slice(0, 10)}… puncak24j ${b.puncak24j?.toFixed(2) ?? "?"}x, kelipatan_pengikut ${b.kelipatanPengikut24j?.toFixed(2) ?? "?"}x (${b.cakupan ?? "?"})`;
+        })].join("\n");
+        await ctx.reply(teks.slice(0, 3900));
+        return;
+      }
+      let sejakHari = 30, chain: string | undefined;
+      for (const b of bagian) { if (/^\d+$/.test(b)) sejakHari = Number(b); else if (angkaAtauChain.has(b.toLowerCase())) chain = b.toLowerCase(); }
+      const papan = papanCaller({ sejakHari, chain, minCall: 5 });
+      if (papan.length === 0) { await ctx.reply("Belum ada caller dengan ≥5 call di jendela ini."); return; }
+      const teks = [`Papan caller — ${sejakHari} hari terakhir${chain ? `, ${chain}` : ""} (≥5 call):`, ...papan.slice(0, 20).map((b, i) =>
+        `${i + 1}. ${b.caller} [${b.sumber}] n=${b.nCall}, median kelipatan pengikut 24j ${b.medianKelipatanPengikut24j?.toFixed(2) ?? "?"}x` +
+        ` (tanpa 3 terbaik ${b.medianTanpa3Terbaik?.toFixed(2) ?? "?"}x), ≥2x ${b.pctPuncak24Ge2x?.toFixed(0) ?? "?"}%`)].join("\n");
+      await ctx.reply(teks.slice(0, 3900));
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // KLAN ELIT (17 Sep 2026, perintah pemilik): /klan → profil klan, konfluensi 24 jam, token yang masih dipegang
   //   ≥2 anggota (CA penuh), posisi paper KE, side wallet terdeteksi.
   //   /klan tambah <handle> | hapus <handle> → daftar handle tambahan (kv klanelit_handles_tambahan)
