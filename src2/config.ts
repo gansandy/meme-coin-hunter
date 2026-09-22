@@ -2395,9 +2395,9 @@ export const ConfigSchema = z.object({
     batch: z.number().int().min(1).default(2000),        // baris sumber mentah per tick job buku-call
     maksCaPerTick: z.number().int().min(1).default(20),   // job buku-call-hasil: batas panggilan GMGN per tick
     jedaGmgnMs: z.number().int().min(0).default(1_500),   // jarak minimum antar panggilan GMGN
-    nilaiSetelahJam: z.number().min(1).default(24),       // umur minimum call sebelum dinilai
+    nilaiSetelahJam: z.number().min(1).default(1),       // umur minimum call sebelum dinilai
     perbaruiSetelahJam: z.number().min(1).default(72),    // umur maksimum yang masih diperbarui (puncak_72j)
-  }).default({ aktif: true, batch: 2000, maksCaPerTick: 20, jedaGmgnMs: 1_500, nilaiSetelahJam: 24, perbaruiSetelahJam: 72 }),
+  }).default({ aktif: true, batch: 2000, maksCaPerTick: 20, jedaGmgnMs: 1_500, nilaiSetelahJam: 1, perbaruiSetelahJam: 72 }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —

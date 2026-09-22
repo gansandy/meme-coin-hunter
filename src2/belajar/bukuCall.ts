@@ -441,16 +441,20 @@ export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanG
   const batasNilai = now - cfg.nilaiSetelahJam * 3_600_000;
   const batasPerbarui = now - cfg.perbaruiSetelahJam * 3_600_000;
 
-  // Kandidat: call pertama_di_chat=1 atau aksi buy/sell, cukup umur, belum dinilai ATAU sudah dinilai tapi < 72j & belum final.
+  // PENILAIAN BERTAHAP (pemilik 23 Sep: "call baru kenapa dinilainya 24 jam? kan sudah basi"): nilai pertama sesudah
+  // `nilaiSetelahJam` (default 1 j), lalu dinilai ULANG hanya saat melewati patokan berikutnya 6 j / 24 j / 72 j — bukan tiap tick.
+  // Call baru (≤ 72 j) didahulukan, tumpukan riwayat lama sesudahnya.
+  const H = 3_600_000;
+  const lewat = (jam: number) => `(h.dinilai_pada - bc.pada < ${jam * H} AND @now - bc.pada >= ${jam * H})`;
   const kandidat = db
     .prepare(
       `SELECT bc.id, bc.chain, bc.ca, bc.pada FROM buku_call bc
        LEFT JOIN buku_call_hasil h ON h.call_id = bc.id
-       WHERE (bc.pertama_di_chat = 1 OR bc.aksi IN ('buy','sell')) AND bc.pada <= ? AND bc.chain IS NOT NULL
-         AND (h.call_id IS NULL OR (h.cakupan != 'lengkap' AND bc.pada >= ?))
-       ORDER BY bc.pada ASC LIMIT 500`,
+       WHERE (bc.pertama_di_chat = 1 OR bc.aksi IN ('buy','sell')) AND bc.pada <= @batasNilai AND bc.chain IS NOT NULL
+         AND (h.call_id IS NULL OR (h.cakupan != 'lengkap' AND (${lewat(6)} OR ${lewat(24)} OR ${lewat(72)})))
+       ORDER BY (bc.pada >= @batasPerbarui) DESC, bc.pada DESC LIMIT 500`,
     )
-    .all(batasNilai, batasPerbarui) as Kandidat[];
+    .all({ now, batasNilai, batasPerbarui }) as Kandidat[];
   if (kandidat.length === 0) return { dinilai: 0, panggilanGmgn: 0 };
 
   const cache = new Map<string, Array<{ ts: number; open: number; high: number; low: number; close: number }>>();
@@ -513,7 +517,8 @@ export function papanCaller(opts: { sejakHari?: number; chain?: string; minCall?
   const minCall = opts.minCall ?? 5;
   const db = getDb();
   const batas = Date.now() - sejakHari * 86_400_000;
-  const where = ["bc.pada >= ?"];
+  // Metrik papan = jendela 24 j → hanya call yang sudah berumur ≥ 24 j (call lebih muda masih parsial, tidak ikut peringkat).
+  const where = ["bc.pada >= ?", `bc.pada <= ${Date.now() - 24 * 3_600_000}`];
   const params: unknown[] = [batas];
   if (opts.chain) { where.push("bc.chain = ?"); params.push(opts.chain); }
   const rows = db
