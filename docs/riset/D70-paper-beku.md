@@ -74,3 +74,21 @@ Perbaikan: fungsi murni BERHENTI pada peristiwa pertama; isi masuk/keluar = quot
 quote jual gagal = coba ulang, > 1 jam = dinilai 0 dan dilaporkan); lilin setelah pemicu dalam batch dilewati; job tiap 60 dtk (sebelumnya 5 mnt)
 sehingga jeda keputusan ≈ backtest (isi di open lilin 1 mnt berikutnya). Harga lilin pemicu disimpan (`harga_pemicu_masuk/keluar`) sebagai pembanding.
 Uji `uji-dip-kertas.ts` 14/14 (termasuk "lilin sesudah pemicu tidak dipakai keluar di batch yang sama").
+
+## VERSI 4 — 24 Sep 04:57 WIB — pra-registrasi endpoint (arahan Astra jawaban/20260924-0430-balasan-d70-v2)
+- **Primer (dipilih SEBELUM data prospektif, tidak diganti):** `conv_s50` Solana. **Endpoint primer:** PnL bersih rekening S50 (0, /posisi,
+  10 slot, biaya nyata dari quote Jupiter) + drawdown, dan selisih PnL S50 − k15 pada PELUANG YANG SAMA (satu baris per arm per sinyal).
+  Keunggulan relatif saja tidak cukup; untung absolut juga dinilai. D70 & semua subgroup (MC, waktu masuk, populasi) = eksploratif.
+  Klaim konfirmatori >1 arm/endpoint memakai koreksi Holm; ketidakpastian dengan bootstrap blok per hari/token (pasangan antar-arm dijaga).
+  14 hari bisa kurang → dilaporkan "belum konklusif" bila demikian.
+- **TP 1,5× = PEMICU HARGA** (close lilin ≥ 1,5 × harga isi quote), bukan jaminan hasil bersih; hasil yang dilaporkan = quote jual nyata.
+- **Cap waktu:** lilin_masuk_ts/lilin_keluar_ts (buka lilin pemicu; tutup = +60/900 dtk), masuk_ts/keluar_ts (keputusan), q_masuk_pada/q_keluar_pada
+  (quote diterima), dicatat_pada (baris sinyal), tag_jupiter + tag_pada (tag saat sinyal, tidak diubah surut).
+- **Quote jual gagal** → posisi tetap terbuka (dicoba ulang); > 1 jam → status `tak_cair` bernilai 0 (bukan tutup normal).
+- **Rekening stres:** posisi tanpa harga segar (> 6 j tanpa lilin, atau menunggu quote jual) dinilai 0 untuk syarat buka posisi baru; ringkasan
+  menampilkan ekuitas biasa & stres. Kas idle tetap bagian portofolio (bukan trade 0).
+- Fixture: `uji-dip-kertas-tick.ts` 9/9 (quote beli gagal, berhenti di pemicu, lilin belum tutup, quote jual gagal → tak_cair, 7 hari, slot penuh);
+  `uji-dip-kertas.ts` 14/14.
+- **Koreksi narasi:** periode 25 Agu–8 Sep on-chain S50 −2 % vs k15 −1 % → selisih **−1 poin** (bukan "sama"). n antar-arm berbeda (mis. 527 vs 672)
+  → selisih rata-rata trade terisi bukan estimasi bersih manfaat menunggu; evaluasi prospektif memakai per-peluang.
+- Penerimaan data 72 jam dimulai ulang dari v4 (04:57 24 Sep → 27 Sep 04:57); data v2/v3 sebelumnya tidak dicampur sebagai prospektif.
