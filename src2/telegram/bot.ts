@@ -954,7 +954,9 @@ export async function startBot(): Promise<boolean> {
     if (!m.topikSah(topik)) { await sendMessage(pesan); return; }
     // Kartu Conviction/Top Tier/Early dikirim LEWAT AKUN PEMILIK (Phanes tidak membaca pesan bot); gagal → bot.
     const t = m.tujuanTopik(getConfig().telegram, topik);
-    if (t && getConfig().telegram.kirimLewatAkun.topik.includes(topik)) {
+    // Kartu UPDATE Conviction tetap lewat BOT (pemilik 24 Sep: supaya Phanes tidak memindai token yang sama berulang kali).
+    const kartuUpdate = pesan.includes("UPDATE CONVICTION");
+    if (t && !kartuUpdate && getConfig().telegram.kirimLewatAkun.topik.includes(topik)) {
       const { kirimKartuLewatAkun } = await import("./sesiPengguna.js");
       if (await kirimKartuLewatAkun(topik, t.threadId, pesan).catch(() => false)) return;
     }
