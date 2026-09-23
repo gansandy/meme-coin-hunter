@@ -81,7 +81,9 @@ export async function sambungWa(opsi: { onQr?: (qr: string) => void; onTerbuka?:
           // (admin noin & hiieell) yang disimpan. Daftar pengirim kosong = tidak ada yang disimpan.
           const izin = getConfig().ujiKertas.grup.filter((g) => g.chat.toLowerCase() === cfg.labelChat.toLowerCase()).flatMap((g) => g.pengirim);
           hitung.grupCocok++;
-          if (!izin.some((x) => pengirim.toLowerCase().includes(x.toLowerCase()))) {
+          // cocok lewat nama tampilan ATAU nomor/JID peserta (participant / participantPn / participantAlt — WA kini sering memakai LID)
+          const idPeserta = [m.key?.participant, m.key?.participantPn, m.key?.participantAlt, m.participant].map((x) => String(x ?? "")).join(" ");
+          if (!izin.some((x) => pengirim.toLowerCase().includes(x.toLowerCase()) || (/^\d{8,}$/.test(x) && idPeserta.includes(x)))) {
             if (adminGrup.get(jid)?.has(String(m.key?.participant ?? ""))) hitung.adminLain.set(pengirim, (hitung.adminLain.get(pengirim) ?? 0) + 1);
             continue;
           }
