@@ -108,22 +108,23 @@ function rekeningD(arm: ArmDip, nowS = Math.floor(Date.now() / 1000)): KeadaanRe
 // ── v2 (24 Sep 04:28, arahan Astra): identitas aset dari metadata Jupiter + fill dari QUOTE pertama sesudah keputusan ──
 const JUP = "https://lite-api.jup.ag";
 const SOL = "So11111111111111111111111111111111111111112";
+export const SOL_MINT = SOL;
 const TAG_BUKAN_MEME = ["xstocks", "stocks", "rwa", "stablecoin"];
 interface MetaToken { decimals: number | null; tags: string[] }
-async function metaJupiter(mint: string): Promise<MetaToken | null> {
+export async function metaJupiter(mint: string): Promise<MetaToken | null> {
   try {
     const j = (await (await fetch(`${JUP}/tokens/v2/search?query=${mint}`, { signal: AbortSignal.timeout(8000) })).json()) as Array<{ id?: string; decimals?: number; tags?: string[] }>;
     const t = j.find((x) => x.id === mint);
     return t ? { decimals: typeof t.decimals === "number" ? t.decimals : null, tags: t.tags ?? [] } : null;
   } catch { return null; }
 }
-async function quoteJup(input: string, output: string, amount: string): Promise<string | null> {
+export async function quoteJup(input: string, output: string, amount: string): Promise<string | null> {
   const r = await fetch(`${JUP}/swap/v1/quote?inputMint=${input}&outputMint=${output}&amount=${amount}&slippageBps=300`, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const q = (await r.json()) as { outAmount?: string };
   return q.outAmount && Number(q.outAmount) > 0 ? q.outAmount : null;
 }
-async function hargaSolUsd(): Promise<number | null> {
+export async function hargaSolUsd(): Promise<number | null> {
   try { const o = await quoteJup(SOL, "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "1000000000"); return o ? Number(o) / 1e6 : null; } catch { return null; }
 }
 /** Quote beli $modal → {USD/token, token mentah}; null + alasan bila rute tidak ada. */

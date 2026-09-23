@@ -125,6 +125,12 @@ async function main(): Promise<void> {
       const { dipKertasTick } = await import("./belajar/dipKonfluensi.js");
       await dipKertasTick();
     });
+    // PAPER NOID (24 Sep 2026): n_p50 menunggu −50 % ≤ 1 jam + cek quote jual posisi aktif (TP 2×/3×) tiap 30 dtk.
+    registerJob("noid-kertas", () => 30_000, async () => {
+      if (!getConfig().ujiKertas.aktif || !getConfig().ujiKertas.noid.aktif) return;
+      const { noidKertasTick } = await import("./belajar/noidKertas.js");
+      await noidKertasTick();
+    });
     // TOPIK ⚡ EARLY (23 Sep 2026): alpha pertama pada token ≤ 60 mnt → cek Ponyin paralel → kartu (tiap 10 dtk).
     registerJob("early", () => 10_000, async () => {
       if (!getConfig().early.aktif) return;

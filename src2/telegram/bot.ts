@@ -402,7 +402,7 @@ export async function startBot(): Promise<boolean> {
   });
   // /ujikertas → hasil uji kertas grup early (AWSnum, WhatsApp): semua CA vs lolos filter early
   bot.command("ujikertas", async (ctx) => {
-    try { const { ringkasUjiKertas } = await import("../belajar/ujiKertas.js"); const { ringkasDipKertas } = await import("../belajar/dipKonfluensi.js"); await ctx.reply([ringkasUjiKertas(), ringkasDipKertas()].join("\n").slice(0, 3900), { parse_mode: "HTML" }); }
+    try { const { ringkasUjiKertas } = await import("../belajar/ujiKertas.js"); const { ringkasDipKertas } = await import("../belajar/dipKonfluensi.js"); const { ringkasNoidKertas } = await import("../belajar/noidKertas.js"); await ctx.reply([ringkasUjiKertas(), ringkasDipKertas(), ringkasNoidKertas()].join("\n").slice(0, 3900), { parse_mode: "HTML" }); }
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
   // /conviction → kartu conviction 24 jam + hitungan token yang ditolak saringan hari ini (per alasan)

@@ -177,6 +177,11 @@ export async function sambungWa(opsi: { onQr?: (qr: string) => void; onTerbuka?:
           if (ca.length) {
             const { catatBarisUji } = await import("../belajar/ujiKertas.js");
             void catatBarisUji({ pada, dari, topik_id: null, ca_json: JSON.stringify(ca) }).catch((err) => logger.warn({ err: String(err) }, "WhatsApp → uji kertas gagal"));
+            // PAPER NOID (24 Sep): call admin noid (bukan hiieell) → tiga aturan beku di belajar/noidKertas.ts
+            if (!/hiieell/i.test(pengirim)) {
+              const { catatCallNoid } = await import("../belajar/noidKertas.js");
+              void catatCallNoid(ca[0]!, pada).catch((err) => logger.warn({ err: String(err) }, "WhatsApp → paper noid gagal"));
+            }
           }
         } catch (err) { logger.warn({ err: String(err) }, "WhatsApp: pesan gagal diproses"); }
       }
