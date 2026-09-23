@@ -22,48 +22,53 @@ const LILIN_DTK = 900;
 const JAM_1M_DTK = 3600; // jam pertama sesudah sinyal memakai lilin 1 mnt (sama dengan backtest)
 
 export interface LilinD { ts: number; open: number; high: number; low: number; close: number }
-export interface KeadaanD { puncak: number | null; masukTs: number | null; hargaMasuk: number | null; keluarTs: number | null; hargaKeluar: number | null; alasan: string | null; terakhir: number | null }
+/** hargaMasuk/hargaKeluar = harga NYATA dipakai keputusan (quote bila ada); pemicuMasuk/pemicuKeluar = close lilin pemicu ×slip (setara backtest). */
+export interface KeadaanD { puncak: number | null; masukTs: number | null; hargaMasuk: number | null; keluarTs: number | null; hargaKeluar: number | null; alasan: string | null; terakhir: number | null; pemicuMasuk?: number | null; pemicuKeluar?: number | null }
+export type PeristiwaD = "masuk" | "keluar" | "kedaluwarsa" | null;
+export type HasilLangkah = KeadaanD & { selesai: boolean; peristiwa: PeristiwaD; sampai: number | null };
 
 /**
- * FUNGSI MURNI (bertahap): proses lilin 15 mnt yang SUDAH TUTUP (urut waktu, detik) sejak titik terakhir.
- * t0 = waktu sinyal (detik). Lilin sebelum t0+120 dtk diabaikan. Puncak hanya dari lilin SEBELUM lilin pemicu.
- * Masuk: close ≤ puncak × (1 − dd) → harga close × slipMasuk. Keluar: close ≥ masuk × tp → close × slipKeluar.
- * Batas: lilin ber-ts > t0 + umurJam → keluar di close lilin terakhir sebelumnya ("hari7"); belum masuk → kedaluwarsa.
+ * FUNGSI MURNI v3 (24 Sep 04:52; v2 menilai masuk & keluar dari lilin yang sudah lewat dalam satu batch sebelum quote → salah):
+ * proses lilin TERTUTUP (urut waktu, detik) dan BERHENTI pada peristiwa pertama (masuk / keluar / kedaluwarsa), supaya pemanggil
+ * mengambil quote NYATA saat itu. `sampai` = ts lilin terakhir yang dikonsumsi. t0 = sinyal (detik); lilin < t0+120 dtk diabaikan.
+ * Masuk: d70 close ≤ puncak(lilin sebelumnya)×0,3 · s50 close ≤ 0,5×close lilin pertama · k15 lilin pertama. Pemicu = close×1,02.
+ * Posisi: hanya lilin ber-ts > masukTs (waktu isi nyata) yang dinilai; keluar bila close ≥ hargaMasuk×1,5 (pemicu = close×0,98).
+ * Lilin > t0+umurJam: posisi → keluar "hari7" di close terakhir; belum masuk → kedaluwarsa.
  */
-export function langkahD70(st: KeadaanD, lilin: LilinD[], t0: number, a = ATURAN_D70): KeadaanD & { selesai: boolean } {
-  return langkahDip("d70", st, lilin, t0, a.ddPct / 100, a.tpX, a);
-}
-/** FUNGSI MURNI S50: sama dengan D70 tetapi patokan = close lilin pertama ≥ t0+120 dtk (disimpan di `puncak`), masuk close ≤ 0,5 × patokan. */
-export function langkahS50(st: KeadaanD, lilin: LilinD[], t0: number, a = ATURAN_S50): KeadaanD & { selesai: boolean } {
-  return langkahDip("s50", st, lilin, t0, 1 - a.levelX, a.tpX, a);
-}
-/** FUNGSI MURNI K15 (kontrol): masuk di close lilin pertama ≥ t0+120 dtk, keluar sama (close ≥ 1,5× / hari 7). */
-export function langkahK15(st: KeadaanD, lilin: LilinD[], t0: number, a = ATURAN_S50): KeadaanD & { selesai: boolean } {
-  return langkahDip("k15", st, lilin, t0, 0, a.tpX, a);
-}
 function langkahDip(arm: ArmDip, st: KeadaanD, lilin: LilinD[], t0: number, turun: number, tpX: number,
-  a: { slipMasuk: number; slipKeluar: number; mulaiDetik: number; umurJam: number }): KeadaanD & { selesai: boolean } {
-  const s = { ...st };
+  a: { slipMasuk: number; slipKeluar: number; mulaiDetik: number; umurJam: number }): HasilLangkah {
+  const s: KeadaanD = { ...st };
   const akhir = t0 + a.umurJam * 3600;
+  let sampai: number | null = null;
+  const hasil = (peristiwa: PeristiwaD): HasilLangkah => ({ ...s, selesai: s.keluarTs !== null || peristiwa === "kedaluwarsa", peristiwa, sampai });
+  if (s.keluarTs !== null) return hasil(null);
   for (const c of lilin) {
-    if (s.keluarTs !== null) break;
-    if (c.ts < t0 + a.mulaiDetik) continue;
     if (c.ts > akhir) {
-      if (s.hargaMasuk !== null) { s.keluarTs = c.ts; s.hargaKeluar = s.terakhir ?? c.open; s.alasan = "hari7"; }
-      return { ...s, selesai: true };
+      if (s.hargaMasuk !== null) { s.keluarTs = c.ts; s.pemicuKeluar = s.terakhir ?? c.open; s.hargaKeluar = s.pemicuKeluar; s.alasan = "hari7"; return hasil("keluar"); }
+      return hasil("kedaluwarsa");
     }
-    if (s.hargaMasuk === null && arm === "k15") { s.puncak = c.close; s.hargaMasuk = c.close * a.slipMasuk; s.masukTs = c.ts; s.terakhir = c.close; continue; }
+    sampai = c.ts;
+    if (c.ts < t0 + a.mulaiDetik) continue;
     if (s.hargaMasuk === null) {
-      if (s.puncak !== null && s.puncak > 0 && c.close <= s.puncak * (1 - turun)) { s.hargaMasuk = c.close * a.slipMasuk; s.masukTs = c.ts; s.terakhir = c.close; continue; }
+      const picu = arm === "k15" ? s.puncak === null : s.puncak !== null && s.puncak > 0 && c.close <= s.puncak * (1 - turun);
+      if (picu) {
+        if (arm === "k15") s.puncak = c.close;
+        s.pemicuMasuk = c.close * a.slipMasuk; s.hargaMasuk = s.pemicuMasuk; s.masukTs = c.ts; s.terakhir = c.close;
+        return hasil("masuk");
+      }
       if (arm === "d70") s.puncak = Math.max(s.puncak ?? 0, c.high);
-      else if (s.puncak === null) s.puncak = c.close; // s50: patokan tetap = close lilin pertama
+      else if (s.puncak === null) s.puncak = c.close; // s50: patokan = close lilin pertama
       continue;
     }
+    if (s.masukTs !== null && c.ts <= s.masukTs) continue; // sebelum isi nyata
     s.terakhir = c.close;
-    if (c.close >= s.hargaMasuk * tpX) { s.keluarTs = c.ts; s.hargaKeluar = c.close * a.slipKeluar; s.alasan = "tp"; }
+    if (c.close >= s.hargaMasuk * tpX) { s.keluarTs = c.ts; s.pemicuKeluar = c.close * a.slipKeluar; s.hargaKeluar = s.pemicuKeluar; s.alasan = "tp"; return hasil("keluar"); }
   }
-  return { ...s, selesai: s.keluarTs !== null };
+  return hasil(null);
 }
+export function langkahD70(st: KeadaanD, lilin: LilinD[], t0: number, a = ATURAN_D70): HasilLangkah { return langkahDip("d70", st, lilin, t0, a.ddPct / 100, a.tpX, a); }
+export function langkahS50(st: KeadaanD, lilin: LilinD[], t0: number, a = ATURAN_S50): HasilLangkah { return langkahDip("s50", st, lilin, t0, 1 - a.levelX, a.tpX, a); }
+export function langkahK15(st: KeadaanD, lilin: LilinD[], t0: number, a = ATURAN_S50): HasilLangkah { return langkahDip("k15", st, lilin, t0, 0, a.tpX, a); }
 
 /** Pemicu konfluensi (sama dengan backtest D): `baru` adalah beli pertama handle ini dan handle BERBEDA ke-2 untuk token itu,
  *  ≤ 24 jam sesudah beli pertama handle pertama. `alerts` = beli token ini dalam jendela (urut apa saja). */
@@ -146,18 +151,26 @@ export async function catatSinyalD(ca: string, handle: string, pada: number, mc:
   return baru;
 }
 
-/** Tiap 5 mnt: baca lilin 15 mnt yang sudah tutup untuk baris pantau/aktif (≤ maks per tick). */
+/** Tiap 60 dtk: lilin TERTUTUP sejak titik terakhir (1 mnt di jam pertama, lalu 15 mnt); berhenti pada peristiwa → quote NYATA saat itu. */
 export async function dipKertasTick(nowMs = Date.now(), maks = 12): Promise<number> {
   const db = getDb();
   const nowS = Math.floor(nowMs / 1000);
   const modal = getConfig().ujiKertas.modalUsd;
   const rows = db.prepare(`SELECT * FROM dip_kertas WHERE status IN ('pantau','aktif')
-      AND (dinilai_sampai IS NULL OR dinilai_sampai + CASE WHEN dinilai_sampai < pada / 1000 + ? THEN 120 ELSE ? END <= ?) ORDER BY COALESCE(dinilai_sampai, 0) LIMIT ?`)
-    .all(JAM_1M_DTK, 2 * LILIN_DTK, nowS, maks) as Array<BarisD & { q_token_raw: string | null; q_gagal: string | null }>;
+      AND (dinilai_sampai IS NULL OR keluar_ts IS NOT NULL OR dinilai_sampai + CASE WHEN dinilai_sampai < pada / 1000 + ? THEN 120 ELSE ? END <= ?)
+      ORDER BY COALESCE(dinilai_sampai, 0) LIMIT ?`)
+    .all(JAM_1M_DTK, 2 * LILIN_DTK, nowS, maks) as Array<BarisD & { q_token_raw: string | null; q_gagal: string | null; harga_pemicu_masuk: number | null; harga_pemicu_keluar: number | null }>;
   let n = 0;
   for (const r of rows) {
+    n++;
     const t0 = Math.floor(r.pada / 1000);
-    // SAMA DENGAN BACKTEST: lilin 1 mnt untuk [sinyal − 60 dtk, sinyal + 1 jam], lilin 15 mnt sesudahnya; hanya lilin yang sudah tutup.
+    // (a) keluar sudah diputuskan tetapi quote jual gagal sebelumnya → coba lagi; > 1 jam gagal = tidak terbukti cair (nilai 0, dilaporkan)
+    if (r.status === "aktif" && r.keluar_ts !== null) {
+      const qk = r.q_token_raw ? await quoteKeluar(r.ca, r.q_token_raw) : { harga: null, gagal: "jual: tanpa quote beli" };
+      if (qk.harga !== null) db.prepare("UPDATE dip_kertas SET status = 'tutup', harga_keluar = ?, q_harga_keluar = ? WHERE id = ?").run(qk.harga, qk.harga, r.id);
+      else if (nowS - r.keluar_ts > 3600) db.prepare("UPDATE dip_kertas SET status = 'tutup', harga_keluar = 0, q_gagal = ? WHERE id = ?").run([r.q_gagal, `${qk.gagal} >1 jam — dinilai 0`].filter(Boolean).join("; "), r.id);
+      continue;
+    }
     const dariS = r.dinilai_sampai !== null ? r.dinilai_sampai + 1 : t0 - 60;
     let tutup: LilinD[] = [];
     try {
@@ -171,32 +184,36 @@ export async function dipKertasTick(nowMs = Date.now(), maks = 12): Promise<numb
         tutup = tutup.concat(b.filter((c) => c.ts >= mulai15 && c.ts + LILIN_DTK <= nowS));
       }
     } catch (err) { logger.warn({ err: String(err) }, "dip kertas: lilin gagal"); continue; }
-    const st0: KeadaanD = { puncak: r.puncak, masukTs: r.masuk_ts, hargaMasuk: r.harga_masuk, keluarTs: r.keluar_ts, hargaKeluar: r.harga_keluar, alasan: r.alasan_keluar, terakhir: r.harga_terakhir };
+    const terakhirTutup = tutup.length ? tutup[tutup.length - 1]!.ts : r.dinilai_sampai;
+    const st0: KeadaanD = { puncak: r.puncak, masukTs: r.masuk_ts, hargaMasuk: r.harga_masuk, keluarTs: null, hargaKeluar: null, alasan: null, terakhir: r.harga_terakhir,
+      pemicuMasuk: r.harga_pemicu_masuk };
     const st = r.arm === "s50" ? langkahS50(st0, tutup, t0) : r.arm === "k15" ? langkahK15(st0, tutup, t0) : langkahD70(st0, tutup, t0);
-    const sampai = tutup.length ? tutup[tutup.length - 1]!.ts : r.dinilai_sampai;
     const batasLewat = t0 + ATURAN_D70.umurJam * 3600 + 2 * LILIN_DTK < nowS;
-    let status = r.status;
-    let qMasuk: { harga: number | null; raw: string | null; gagal: string | null } | null = null;
-    let qKeluar: { harga: number | null; gagal: string | null } | null = null;
-    if (r.status === "pantau" && st.hargaMasuk !== null) {
+    const upd = (kolom: Record<string, unknown>): void => {
+      const k = Object.keys(kolom);
+      db.prepare(`UPDATE dip_kertas SET ${k.map((x) => `${x} = ?`).join(", ")} WHERE id = ?`).run(...k.map((x) => kolom[x] as never), r.id);
+    };
+    if (st.peristiwa === "masuk") {
       const rek = rekeningD(r.arm);
-      if (!rek.bolehBuka) status = "tidak_terisi";
-      else { status = "aktif"; qMasuk = await quoteMasuk(r.ca, modal); }
+      if (!rek.bolehBuka) { upd({ status: "tidak_terisi", alasan_status: rek.alasan, puncak: st.puncak, dinilai_sampai: terakhirTutup }); continue; }
+      // isi NYATA = quote sekarang; lilin sesudah pemicu dalam batch ini dilewati (belum berposisi saat itu)
+      const q = await quoteMasuk(r.ca, modal);
+      if (q.harga === null) { upd({ status: "tidak_terisi", alasan_status: `quote beli gagal: ${q.gagal}`, puncak: st.puncak, dinilai_sampai: terakhirTutup, harga_pemicu_masuk: st.pemicuMasuk }); continue; }
+      upd({ status: "aktif", puncak: st.puncak, dinilai_sampai: terakhirTutup, masuk_ts: nowS, harga_pemicu_masuk: st.pemicuMasuk, harga_masuk: q.harga ?? st.pemicuMasuk,
+        q_harga_masuk: q.harga, q_token_raw: q.raw, q_gagal: q.gagal, harga_terakhir: st.terakhir });
+      continue;
     }
-    if (status === "aktif" && st.keluarTs === null && batasLewat) { st.keluarTs = nowS; st.hargaKeluar = st.terakhir; st.alasan = "hari7"; } // tanpa lilin sesudah hari 7
-    if (status === "aktif" && st.keluarTs !== null) {
-      status = "tutup";
-      const raw = qMasuk?.raw ?? r.q_token_raw;
-      qKeluar = raw ? await quoteKeluar(r.ca, raw) : { harga: null, gagal: "jual: tanpa quote beli" };
+    if (st.peristiwa === "keluar" || (r.status === "aktif" && batasLewat)) {
+      const pemicu = st.peristiwa === "keluar" ? st.pemicuKeluar ?? null : r.harga_terakhir;
+      const alasan = st.peristiwa === "keluar" ? st.alasan : "hari7";
+      const qk = r.q_token_raw ? await quoteKeluar(r.ca, r.q_token_raw) : { harga: null, gagal: "jual: tanpa quote beli" };
+      upd({ keluar_ts: nowS, harga_pemicu_keluar: pemicu, alasan_keluar: alasan, dinilai_sampai: st.sampai ?? terakhirTutup, harga_terakhir: st.terakhir,
+        ...(qk.harga !== null ? { status: "tutup", harga_keluar: qk.harga, q_harga_keluar: qk.harga } : { q_gagal: [r.q_gagal, qk.gagal].filter(Boolean).join("; ") }) });
+      continue;
     }
-    if (status === "pantau" && st.hargaMasuk === null && (st.selesai || batasLewat)) status = "kedaluwarsa";
-    const gagal = [r.q_gagal, qMasuk?.gagal, qKeluar?.gagal].filter(Boolean).join("; ") || null;
-    db.prepare(`UPDATE dip_kertas SET puncak = ?, dinilai_sampai = ?, masuk_ts = ?, harga_masuk = ?, keluar_ts = ?, harga_keluar = ?, alasan_keluar = ?, harga_terakhir = ?, status = ?,
-        q_harga_masuk = COALESCE(q_harga_masuk, ?), q_token_raw = COALESCE(q_token_raw, ?), q_harga_keluar = COALESCE(q_harga_keluar, ?), q_gagal = ? WHERE id = ?`)
-      .run(st.puncak, sampai, status === "tidak_terisi" ? null : st.masukTs, status === "tidak_terisi" ? null : st.hargaMasuk, st.keluarTs, st.hargaKeluar, st.alasan, st.terakhir, status,
-        qMasuk?.harga ?? null, qMasuk?.raw ?? null, qKeluar?.harga ?? null, gagal, r.id);
-    n++;
-    await new Promise((res) => setTimeout(res, 800));
+    if (st.peristiwa === "kedaluwarsa" || (r.status === "pantau" && batasLewat)) { upd({ status: "kedaluwarsa", puncak: st.puncak, dinilai_sampai: terakhirTutup }); continue; }
+    upd({ puncak: st.puncak, dinilai_sampai: st.sampai ?? r.dinilai_sampai, harga_terakhir: st.terakhir });
+    await new Promise((res) => setTimeout(res, 300));
   }
   return n;
 }

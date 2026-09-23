@@ -66,3 +66,11 @@ masuk k15 baru terbentuk 15–30 mnt sesudah sinyal). Diperbaiki sebelum ada bar
 copyfomo SOL: masuk <1 j n53 +26 % · 1–6 j n46 +42 % · 6–24 j n23 +15 % · >24 j n14 +36 %; MC <100k +26 · 100–500k +28 · 0,5–2 jt +30 · ≥2 jt +45.
 on-chain KOL: <1 j n89 +12 % · 1–6 j +32 · 6–24 j +30 · >24 j +13; MC <100k n24 **−11 %** · 100–500k +39 · 0,5–2 jt +8 · ≥2 jt +24.
 Pemenang kena TP cepat: lama tahan median 1,5–2 j (p75 5–7 j) sesudah masuk.
+
+## VERSI 3 — 24 Sep 04:52 WIB (bug ditemukan saat penerimaan data)
+Baris pertama (rodotfun 27XVtv…, sinyal 04:31) diproses v2 pukul 04:49 dalam SATU batch berisi 17 mnt lilin: masuk & keluar ditetapkan dari
+lilin yang sudah lewat, quote diambil sesudahnya (harga sudah memantul) → hasil fiktif. Baris itu ditandai `batal_bug` (tidak dihapus).
+Perbaikan: fungsi murni BERHENTI pada peristiwa pertama; isi masuk/keluar = quote Jupiter saat diproses (quote beli gagal = tidak_terisi;
+quote jual gagal = coba ulang, > 1 jam = dinilai 0 dan dilaporkan); lilin setelah pemicu dalam batch dilewati; job tiap 60 dtk (sebelumnya 5 mnt)
+sehingga jeda keputusan ≈ backtest (isi di open lilin 1 mnt berikutnya). Harga lilin pemicu disimpan (`harga_pemicu_masuk/keluar`) sebagai pembanding.
+Uji `uji-dip-kertas.ts` 14/14 (termasuk "lilin sesudah pemicu tidak dipakai keluar di batch yang sama").

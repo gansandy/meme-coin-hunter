@@ -118,7 +118,7 @@ async function main(): Promise<void> {
       await ujiKertasNilaiTick();
     });
     // PAPER conv_d70 (24 Sep 2026): lilin 15 mnt tertutup untuk sinyal konfluensi → masuk saat koreksi 70 %, jual 1,5×.
-    registerJob("dip-kertas", () => 5 * 60_000, async () => {
+    registerJob("dip-kertas", () => 60_000, async () => {
       if (!getConfig().ujiKertas.aktif) return;
       const { dipKertasTick } = await import("./belajar/dipKonfluensi.js");
       await dipKertasTick();

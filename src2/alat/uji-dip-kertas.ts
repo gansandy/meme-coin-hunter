@@ -1,4 +1,4 @@
-// UJI PAPER conv_d70 (24 Sep 2026) — fungsi murni langkahD70 & pemicuD. Tanpa jaringan.
+// UJI PAPER conv_d70/s50/k15 (24 Sep 2026, v3 berbasis peristiwa) — fungsi murni langkah* & pemicuD. Tanpa jaringan.
 //   npx tsx src2/alat/uji-dip-kertas.ts
 import { langkahD70, langkahS50, langkahK15, pemicuD, type KeadaanD } from "../belajar/dipKonfluensi.js";
 
@@ -8,41 +8,38 @@ const t0 = 1_790_000_000;
 const L = (xs: Array<[number, number, number, number]>) => xs.map(([h, l, c, i]) => ({ ts: t0 + 900 * (i + 1), open: c, high: h, low: l, close: c }));
 const kosong: KeadaanD = { puncak: null, masukTs: null, hargaMasuk: null, keluarTs: null, hargaKeluar: null, alasan: null, terakhir: null };
 
-console.log("== langkahD70 ==");
+console.log("== langkahD70 (berhenti di peristiwa) ==");
 {
-  // lilin pertama: high 10, close 2 → belum masuk (puncak baru dari lilin ini); lilin 2 close 2,9 ≤ 3 → masuk 2,958; lilin 3 close 4,5 ≥ 4,437 → keluar 4,41
-  const s = langkahD70(kosong, L([[10, 2, 2, 0], [3, 2.8, 2.9, 1], [4.6, 3, 4.5, 2]]), t0);
-  uji("puncak tidak dipakai di lilin yang sama; masuk di close×1,02", Math.abs((s.hargaMasuk ?? 0) - 2.958) < 1e-9, s);
-  uji("keluar saat close ≥ 1,5× → close×0,98", s.alasan === "tp" && Math.abs((s.hargaKeluar ?? 0) - 4.41) < 1e-9 && s.selesai, s);
-  // bertahap: proses dua batch = satu batch
-  const a = langkahD70(kosong, L([[10, 2, 2, 0]]), t0);
-  const b = langkahD70(a, L([[3, 2.8, 2.9, 1], [4.6, 3, 4.5, 2]]), t0);
-  uji("bertahap sama dengan sekaligus", b.hargaKeluar === s.hargaKeluar && b.hargaMasuk === s.hargaMasuk, b);
-  // tidak pernah koreksi 70 % → kedaluwarsa saat lilin melewati 7 hari
+  const lil = L([[10, 2, 2, 0], [3, 2.8, 2.9, 1], [4.6, 3, 4.5, 2]]);
+  const m = langkahD70(kosong, lil, t0);
+  uji("puncak tidak dipakai di lilin yang sama; peristiwa masuk di lilin 2, pemicu close×1,02", m.peristiwa === "masuk" && Math.abs((m.pemicuMasuk ?? 0) - 2.958) < 1e-9 && m.sampai === lil[1]!.ts, m);
+  uji("BERHENTI: lilin 3 (sudah lewat) tidak dipakai untuk keluar di batch yang sama", m.keluarTs === null, m);
+  // pemanggil mengisi harga nyata (quote) 3,0 pada waktu isi = ts lilin 2 + 300; lilin 3 (ts lilin2+900) boleh dinilai
+  const isi: KeadaanD = { ...m, hargaMasuk: 3.0, masukTs: lil[1]!.ts + 300 };
+  const k = langkahD70(isi, [lil[2]!], t0);
+  uji("keluar dinilai terhadap harga isi nyata: close 4,5 ≥ 3×1,5 → pemicu 4,41", k.peristiwa === "keluar" && k.alasan === "tp" && Math.abs((k.pemicuKeluar ?? 0) - 4.41) < 1e-9, k);
+  const isiTelat: KeadaanD = { ...m, hargaMasuk: 3.0, masukTs: lil[2]!.ts };
+  uji("lilin ≤ waktu isi nyata diabaikan", langkahD70(isiTelat, [lil[2]!], t0).peristiwa === null);
   const tanpa = langkahD70(kosong, [...L([[10, 8, 9, 0], [9, 5, 5, 1]]), { ts: t0 + 169 * 3600, open: 5, high: 5, low: 5, close: 5 }], t0);
-  uji("tanpa koreksi → selesai tanpa masuk", tanpa.selesai && tanpa.hargaMasuk === null, tanpa);
-  // masuk lalu tidak pulih → keluar hari7 di close terakhir sebelum batas
-  const mati = langkahD70(kosong, [...L([[10, 2, 2, 0], [3, 2, 2.5, 1], [2.6, 0.5, 0.6, 2]]), { ts: t0 + 170 * 3600, open: 0.5, high: 0.5, low: 0.5, close: 0.5 }], t0);
-  uji("masuk tanpa pulih → hari7 di close terakhir (0,6)", mati.alasan === "hari7" && mati.hargaKeluar === 0.6, mati);
-  // lilin sebelum t0+120 dtk diabaikan
+  uji("tanpa koreksi → kedaluwarsa", tanpa.peristiwa === "kedaluwarsa" && tanpa.hargaMasuk === null, tanpa);
+  const posisi: KeadaanD = { ...kosong, puncak: 10, hargaMasuk: 3, masukTs: t0 + 100, terakhir: 0.6 };
+  const mati = langkahD70(posisi, [{ ts: t0 + 170 * 3600, open: 0.5, high: 0.5, low: 0.5, close: 0.5 }], t0);
+  uji("berposisi lewat 7 hari → keluar hari7 di close terakhir (0,6)", mati.peristiwa === "keluar" && mati.alasan === "hari7" && mati.pemicuKeluar === 0.6, mati);
   const awal = langkahD70(kosong, [{ ts: t0, open: 1, high: 100, low: 1, close: 1 }, ...L([[2, 1.9, 2, 0]])], t0);
   uji("lilin sebelum t0+120 dtk tidak masuk puncak", awal.puncak === 2, awal);
 }
 
 console.log("== langkahS50 ==");
 {
-  // patokan = close lilin pertama (4); masuk saat close ≤ 2 → lilin 3 close 1,9 → 1,938; keluar close ≥ 2,907 → lilin 4 close 3 → 2,94
   const s = langkahS50(kosong, L([[5, 3, 4, 0], [9, 3, 8, 1], [2.5, 1.8, 1.9, 2], [3.1, 2, 3, 3]]), t0);
-  uji("patokan = close lilin pertama, BUKAN puncak (8)", s.puncak === 4, s);
-  uji("masuk close ≤ 0,5×patokan → close×1,02", Math.abs((s.hargaMasuk ?? 0) - 1.938) < 1e-9, s);
-  uji("keluar close ≥ 1,5× → close×0,98", s.alasan === "tp" && Math.abs((s.hargaKeluar ?? 0) - 2.94) < 1e-9, s);
+  uji("patokan = close lilin pertama (4), bukan puncak", s.puncak === 4, s);
+  uji("masuk close ≤ 0,5×patokan → pemicu 1,938, berhenti", s.peristiwa === "masuk" && Math.abs((s.pemicuMasuk ?? 0) - 1.938) < 1e-9, s);
 }
 
 console.log("== langkahK15 (kontrol) ==");
 {
   const s = langkahK15(kosong, L([[5, 3, 4, 0], [9, 3, 6.2, 1]]), t0);
-  uji("kontrol masuk di close lilin pertama ×1,02", Math.abs((s.hargaMasuk ?? 0) - 4.08) < 1e-9, s);
-  uji("kontrol keluar close ≥ 1,5× (6,2 ≥ 6,12)", s.alasan === "tp" && Math.abs((s.hargaKeluar ?? 0) - 6.076) < 1e-9, s);
+  uji("kontrol masuk di lilin pertama, pemicu close×1,02", s.peristiwa === "masuk" && Math.abs((s.pemicuMasuk ?? 0) - 4.08) < 1e-9, s);
 }
 
 console.log("== pemicuD ==");
