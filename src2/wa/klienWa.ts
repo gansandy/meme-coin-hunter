@@ -54,8 +54,12 @@ export async function sambungWa(opsi: { onQr?: (qr: string) => void; onTerbuka?:
           if (subjek === undefined) { subjek = (await sock.groupMetadata(jid).catch(() => ({ subject: "" }))).subject ?? ""; namaGrup.set(jid, subjek); }
           const cocok = cfg.grup.find((g) => subjek!.toLowerCase().includes(g.toLowerCase()));
           if (!cocok) continue;
-          const ca = [...new Set(teks.match(RE_CA) ?? [])];
           const pengirim = String(m.pushName ?? m.key?.participant ?? "?").replace(/\//g, " ");
+          // PRIVASI (23 Sep): obrolan anggota lain = data pribadi orang lain → hanya pesan dari pengirim yang dipakai uji kertas
+          // (admin noin & hiieell) yang disimpan. Daftar pengirim kosong = tidak ada yang disimpan.
+          const izin = getConfig().ujiKertas.grup.filter((g) => g.chat.toLowerCase() === cfg.labelChat.toLowerCase()).flatMap((g) => g.pengirim);
+          if (!izin.some((x) => pengirim.toLowerCase().includes(x.toLowerCase()))) continue;
+          const ca = [...new Set(teks.match(RE_CA) ?? [])];
           const dari = `${cfg.labelChat}/${pengirim}`;
           const msgId = parseInt(crypto.createHash("sha1").update(String(m.key?.id ?? "")).digest("hex").slice(0, 12), 16);
           const pada = Date.now();
