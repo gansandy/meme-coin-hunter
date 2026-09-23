@@ -2430,6 +2430,7 @@ export const ConfigSchema = z.object({
   ujiKertas: z.object({
     aktif: z.boolean().default(true),
     maksNilaiPerTick: z.number().int().min(1).default(10),
+    modalUsd: z.number().min(0.01).default(5),            // modal simulasi per posisi (pemilik 23 Sep: $5)
     grup: z.array(z.object({
       nama: z.string(),
       aktif: z.boolean().default(true),
@@ -2442,7 +2443,7 @@ export const ConfigSchema = z.object({
       { nama: "awsnum", aktif: true, chat: "awsnumsignal", topikId: null, pengirim: [], tpModalX: 2, moonbagX: 14 },
       { nama: "wa_noin", aktif: false, chat: "wa:moonchad", topikId: null, pengirim: ["noin", "hiieell"], tpModalX: 2, moonbagX: 6 },
     ]),
-  }).default({ aktif: true, maksNilaiPerTick: 10, grup: [
+  }).default({ aktif: true, maksNilaiPerTick: 10, modalUsd: 5, grup: [
     { nama: "awsnum", aktif: true, chat: "awsnumsignal", topikId: null, pengirim: [], tpModalX: 2, moonbagX: 14 },
     { nama: "wa_noin", aktif: false, chat: "wa:moonchad", topikId: null, pengirim: ["noin", "hiieell"], tpModalX: 2, moonbagX: 6 },
   ] }),

@@ -146,7 +146,8 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
 export function ringkasUjiKertas(): string {
   const db = getDb();
   const med = (x: number[]) => { if (!x.length) return NaN; const s = [...x].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
-  const baris: string[] = ["📒 UJI KERTAS grup early (tanpa SL; jual 50 % di TP modal, sisa di moonbag; nilai akhir = hari ke-7 / sekarang)"];
+  const modal = getConfig().ujiKertas.modalUsd;
+  const baris: string[] = [`📒 UJI KERTAS grup early — ${modal}/posisi, tanpa SL; jual 50 % di TP modal, sisa di moonbag; nilai akhir = hari ke-7 / sekarang (belum termasuk fee)`];
   for (const g of getConfig().ujiKertas.grup) {
     const semua = db.prepare("SELECT * FROM uji_kertas WHERE grup = ? AND hasil_x IS NOT NULL").all(g.nama) as Array<{ hasil_x: number; lolos_filter: number; kena_tp_modal: number; kena_moonbag: number; selesai: number }>;
     const total = (db.prepare("SELECT COUNT(*) n FROM uji_kertas WHERE grup = ?").get(g.nama) as { n: number }).n;
@@ -155,7 +156,9 @@ export function ringkasUjiKertas(): string {
       if (!x.length) { baris.push(`• ${label}: belum ada data`); continue; }
       const h = x.map((r) => r.hasil_x), urut = [...h].sort((a, b) => b - a);
       const rata = (a: number[]) => a.reduce((p, c) => p + c, 0) / a.length;
-      baris.push(`• ${label}: n=${x.length} (selesai ${x.filter((r) => r.selesai).length}) · rata-rata ${((rata(h) - 1) * 100).toFixed(0)}% · median ${((med(h) - 1) * 100).toFixed(0)}%` +
+      const pnl = h.reduce((p, c) => p + (c - 1) * modal, 0);
+      baris.push(`• ${label}: n=${x.length} (selesai ${x.filter((r) => r.selesai).length}) · modal ${(x.length * modal).toFixed(0)} → ${(x.length * modal + pnl).toFixed(2)} (PnL ${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)})` +
+        ` · rata-rata ${((rata(h) - 1) * 100).toFixed(0)}% · median ${((med(h) - 1) * 100).toFixed(0)}%` +
         ` · profit ${Math.round((x.filter((r) => r.hasil_x > 1).length / x.length) * 100)}% · kena TP modal ${Math.round((x.filter((r) => r.kena_tp_modal).length / x.length) * 100)}% · moonbag ${x.filter((r) => r.kena_moonbag).length}` +
         (urut.length > 5 ? ` · tanpa 3 terbaik ${((rata(urut.slice(3)) - 1) * 100).toFixed(0)}%` : ""));
     }
