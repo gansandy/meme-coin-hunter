@@ -92,3 +92,10 @@ Uji `uji-dip-kertas.ts` 14/14 (termasuk "lilin sesudah pemicu tidak dipakai kelu
 - **Koreksi narasi:** periode 25 Agu–8 Sep on-chain S50 −2 % vs k15 −1 % → selisih **−1 poin** (bukan "sama"). n antar-arm berbeda (mis. 527 vs 672)
   → selisih rata-rata trade terisi bukan estimasi bersih manfaat menunggu; evaluasi prospektif memakai per-peluang.
 - Penerimaan data 72 jam dimulai ulang dari v4 (04:57 24 Sep → 27 Sep 04:57); data v2/v3 sebelumnya tidak dicampur sebagai prospektif.
+
+## VERSI 5 — 24 Sep 05:03 WIB (koreksi Astra lewat pemilik)
+- Quote jual gagal ≠ tutup: posisi tetap BELUM TERSELESAIKAN (`aktif` + keluar_ts + q_gagal), `harga_keluar` tetap NULL, dicoba ulang tiap tick;
+  7 hari tanpa rute jual → `belum_selesai` (final, dilaporkan terpisah, tetap di penyebut & memakai slot). Status `tak_cair`/nilai 0 v4 DIHAPUS.
+  Nilai 0 hanya dipakai di valuasi STRES (skenario rugi penuh), bukan dianggap penjualan.
+- Label ringkasan "terbukti bisa dieksekusi" diganti "quote masuk & keluar tersedia (quote ≠ bukti transaksi)".
+- Fixture `uji-dip-kertas-tick.ts` 11/11 (tambah: >1 jam tetap terbuka tanpa harga 0; quote muncul kemudian → tutup; 7 hari → belum_selesai).

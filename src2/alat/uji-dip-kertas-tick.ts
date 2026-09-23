@@ -1,5 +1,5 @@
 // FIXTURE dipKertasTick (24 Sep 2026, arahan Astra): quote gagal, rute hilang, lilin belum tutup, batch berhenti di peristiwa,
-// batas 7 hari, modal/slot penuh, tak_cair. SQLite in-memory + migrasi; lilin & quote palsu (tanpa jaringan).
+// batas 7 hari, modal/slot penuh, quote jual gagal = belum terselesaikan (v5). SQLite in-memory + migrasi; lilin & quote palsu (tanpa jaringan).
 //   npx tsx src2/alat/uji-dip-kertas-tick.ts
 import Database from "better-sqlite3";
 import { jalankanMigrasiKe, _pakaiDbUntukUji } from "../db/database.js";
@@ -53,7 +53,7 @@ console.log("== lilin belum tutup diabaikan ==");
   uji("pemicu di lilin belum tutup tidak dipakai → masih pantau", r.status === "pantau" && r.masuk_ts === null, r);
 }
 
-console.log("== quote jual gagal → tetap terbuka, lalu tak_cair > 1 jam ==");
+console.log("== quote jual gagal → BELUM TERSELESAIKAN (bukan tutup, tanpa harga 0) ==");
 {
   const d = baru(); tambah(d, "k15");
   const now = T0 + 120 + 120;
@@ -64,7 +64,16 @@ console.log("== quote jual gagal → tetap terbuka, lalu tak_cair > 1 jam ==");
   uji("keluar diputuskan tapi quote gagal → tetap aktif + q_gagal", r.status === "aktif" && r.keluar_ts !== null && String(r.q_gagal).includes("jual"), r);
   await dipKertasTick((now + 180 + 3700) * 1000, 12, deps(lil, 10, null));
   const r2 = baris(d, "k15");
-  uji("> 1 jam tanpa rute jual → tak_cair bernilai 0", r2.status === "tak_cair" && r2.harga_keluar === 0, r2);
+  uji("> 1 jam tanpa rute jual → tetap aktif, harga_keluar NULL (bukan 0)", r2.status === "aktif" && r2.harga_keluar === null, r2);
+  await dipKertasTick((now + 180 + 3700) * 1000, 12, deps(lil, 10, 15.5));
+  const r3 = baris(d, "k15");
+  uji("quote jual muncul kemudian → tutup dengan harga quote 15,5", r3.status === "tutup" && r3.harga_keluar === 15.5, r3);
+  const d2 = baru(); tambah(d2, "k15");
+  await dipKertasTick(now * 1000, 12, deps(lilin1m([10, 10]), 10, null));
+  await dipKertasTick((now + 180) * 1000, 12, deps(lil, 10, null));
+  await dipKertasTick((now + 180 + 8 * 86_400) * 1000, 12, deps(lil, 10, null));
+  const r4 = baris(d2, "k15");
+  uji("7 hari tanpa rute jual → belum_selesai (final), harga_keluar tetap NULL", r4.status === "belum_selesai" && r4.harga_keluar === null, r4);
 }
 
 console.log("== batas 7 hari ==");

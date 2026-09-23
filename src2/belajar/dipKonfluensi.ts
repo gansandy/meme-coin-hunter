@@ -85,16 +85,17 @@ export function pemicuD(alerts: Array<{ id: number; pada: number; handle: string
 
 type BarisD = { id: number; arm: ArmDip; ca: string; chain: string; pada: number; status: string; puncak: number | null; dinilai_sampai: number | null; masuk_ts: number | null; harga_masuk: number | null; keluar_ts: number | null; harga_keluar: number | null; alasan_keluar: string | null; harga_terakhir: number | null };
 
-/** Rekening per arm. `biasa`: posisi aktif dinilai close terakhir. `stres`: posisi aktif tanpa harga segar (> 6 jam tanpa lilin,
- *  atau keluar sudah diputuskan tetapi quote jual belum ada) dinilai 0. Buka posisi baru memakai `stres` (Astra: stale mark tidak
- *  boleh mengizinkan entry tambahan). `tak_cair` (quote jual gagal > 1 jam) = tutup bernilai 0. */
+/** Rekening per arm. `biasa`: posisi terbuka/belum terselesaikan dinilai close terakhir. `stres`: posisi tanpa harga segar (> 6 jam
+ *  tanpa lilin, atau keluar sudah diputuskan tetapi belum ada quote jual) dinilai 0 = skenario rugi penuh, BUKAN penjualan.
+ *  Buka posisi baru memakai `stres` (Astra: stale mark tidak boleh mengizinkan entry tambahan). */
 function rekeningD(arm: ArmDip, nowS = Math.floor(Date.now() / 1000)): KeadaanRekening & { stres: KeadaanRekening } {
   const cfg = getConfig().ujiKertas;
   const rek = { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 };
-  const rows = getDb().prepare("SELECT status, harga_masuk, harga_keluar, harga_terakhir, chain, dinilai_sampai, keluar_ts FROM dip_kertas WHERE arm = ? AND status IN ('aktif','tutup','tak_cair')").all(arm) as Array<{ status: string; harga_masuk: number; harga_keluar: number | null; harga_terakhir: number | null; chain: string; dinilai_sampai: number | null; keluar_ts: number | null }>;
+  const rows = getDb().prepare("SELECT status, harga_masuk, harga_keluar, harga_terakhir, chain, dinilai_sampai, keluar_ts FROM dip_kertas WHERE arm = ? AND status IN ('aktif','tutup','belum_selesai')").all(arm) as Array<{ status: string; harga_masuk: number; harga_keluar: number | null; harga_terakhir: number | null; chain: string; dinilai_sampai: number | null; keluar_ts: number | null }>;
   const bersih = (x: number, ch: string | null) => nilaiBersih(x, cfg.modalUsd, feeTotalPct({ chain: ch }), biayaTetapPerTxUsd(ch));
   const nilai = (stres: boolean) => rows.map((r) => {
-    if (r.status !== "aktif") return { status: "tutup", chain: r.chain, hasil_x: (r.harga_keluar ?? 0) / r.harga_masuk };
+    if (r.status === "tutup") return { status: "tutup", chain: r.chain, hasil_x: (r.harga_keluar ?? 0) / r.harga_masuk };
+    // aktif / belum_selesai (termasuk keluar diputuskan tanpa quote jual) = BELUM TERSELESAIKAN: tetap memakai modal & slot
     const basi = r.keluar_ts !== null || r.harga_terakhir === null || r.dinilai_sampai === null || nowS - r.dinilai_sampai > 6 * 3600;
     return { status: "aktif", chain: r.chain, hasil_x: stres && basi ? 0 : r.harga_terakhir ? r.harga_terakhir / r.harga_masuk : null };
   });
@@ -186,8 +187,9 @@ export async function dipKertasTick(nowMs = Date.now(), maks = 12, deps: DepsDip
     if (r.status === "aktif" && r.keluar_ts !== null) {
       const qk = r.q_token_raw ? await deps.qKeluar(r.ca, r.q_token_raw) : { harga: null, gagal: "jual: tanpa quote beli" };
       if (qk.harga !== null) db.prepare("UPDATE dip_kertas SET status = 'tutup', harga_keluar = ?, q_harga_keluar = ?, q_keluar_pada = ? WHERE id = ?").run(qk.harga, qk.harga, nowMs, r.id);
-      // > 1 jam tanpa rute jual: TIDAK TERBUKTI BISA DICAIRKAN (bukan tutup normal) — rekening menilainya 0 (stres rugi penuh)
-      else if (nowS - r.keluar_ts > 3600) db.prepare("UPDATE dip_kertas SET status = 'tak_cair', harga_keluar = 0, q_gagal = ? WHERE id = ?").run([r.q_gagal, `${qk.gagal} >1 jam`].filter(Boolean).join("; "), r.id);
+      // Tanpa quote jual: posisi BELUM TERSELESAIKAN (v5, Astra) — bukan tutup, harga_keluar tetap NULL; nilai 0 hanya di valuasi STRES.
+      // Dicoba ulang tiap tick; sesudah 7 hari sejak keputusan keluar → status 'belum_selesai' (final, dilaporkan terpisah, tetap di penyebut).
+      else if (nowS - r.keluar_ts > 7 * 86_400) db.prepare("UPDATE dip_kertas SET status = 'belum_selesai', q_gagal = ? WHERE id = ?").run([r.q_gagal, `${qk.gagal} 7 hari tanpa rute jual`].filter(Boolean).join("; "), r.id);
       continue;
     }
     const dariS = r.dinilai_sampai !== null ? r.dinilai_sampai + 1 : t0 - 60;
@@ -248,11 +250,12 @@ export function ringkasDipKertas(): string {
     const menang = tutup.filter((r) => r.k > r.m).length;
     const q = db.prepare("SELECT q_harga_masuk m, q_harga_keluar k, q_gagal g FROM dip_kertas WHERE arm = ? AND status = 'tutup'").all(arm) as Array<{ m: number | null; k: number | null; g: string | null }>;
     const qOk = q.filter((r) => r.m && r.k);
+    const belum = (db.prepare("SELECT COUNT(*) n FROM dip_kertas WHERE arm = ? AND (status = 'belum_selesai' OR (status = 'aktif' AND keluar_ts IS NOT NULL))").get(arm) as { n: number }).n;
     const qRata = qOk.length ? qOk.reduce((x, r) => x + (r.k! / r.m! - 1), 0) / qOk.length : null;
     return [
       `<b>conv_${arm}</b> (KOL ke-2 ≤24 j → ${judul[arm]} → jual tutup ≥1,5× · 7 hari · tanpa SL) — ${c.map((x) => `${x.status} ${x.n}`).join(" · ") || "belum ada sinyal"}`,
       `💼 rekening $50 (slot 10, batas rugi $25, biaya GMGN bersih): ekuitas $${rek.ekuitas.toFixed(2)} (stres $${rek.stres.ekuitas.toFixed(2)}) · kas $${rek.kas.toFixed(2)} · tutup ${tutup.length} (menang ${menang})`,
-      `🧾 quote Jupiter (tutup): ${qOk.length}/${q.length} terbukti bisa dieksekusi${qRata === null ? "" : ` · rata-rata ${(qRata * 100).toFixed(1)}%`} · tanpa quote jual ${q.filter((r) => (r.g ?? "").includes("jual")).length}`,
+      `🧾 quote Jupiter (tutup): ${qOk.length}/${q.length} dengan quote masuk & keluar tersedia (quote ≠ bukti transaksi)${qRata === null ? "" : ` · rata-rata ${(qRata * 100).toFixed(1)}%`} · belum terselesaikan (tanpa quote jual) ${belum}`,
     ].join("\n");
   }).join("\n\n");
 }
