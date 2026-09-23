@@ -8,7 +8,7 @@ Aturan tetangga (1,5×, 72 j, 3×) ≈ 0 → hasil utama bisa hasil memilih; kar
 ## Arm (tidak boleh diubah selama periode)
 | Arm | Sinyal | Masuk | Keluar | Rekening |
 |---|---|---|---|---|
-| `conv_f` | pemicu averaging Solana (conviction.ts, TANPA saringan kartu), sinyal pertama per CA | harga GMGN saat sinyal diproses (±1–3 dtk sesudah alert) | jual SEMUA di 2× (high lilin 30 dtk 6 j pertama, lalu 15 mnt), tanpa SL, batas 7 hari (nilai = close hari ke-7) | $50 awal, $5/posisi, maks 10 aktif, berhenti buka bila ekuitas ≤ $25 |
+| `conv_f` | pemicu averaging Solana dengan beli KOL ke-4 atau lebih (= backtest nBeli > 3; kartu memakai ambang 3), TANPA saringan kartu, sinyal pertama per CA | harga GMGN saat sinyal diproses (±1–3 dtk sesudah alert) | jual SEMUA di 2× (high lilin 30 dtk 6 j pertama, lalu 15 mnt), tanpa SL, batas 7 hari (nilai = close hari ke-7) | $50 awal, $5/posisi, maks 10 aktif, berhenti buka bila ekuitas ≤ $25 |
 | `conv_a` (pembanding) | beli PERTAMA KOL di token Solana, sampel deterministik 1/3 per CA (FNV-1a) | sama | sama | sama, terpisah |
 Satu posisi per token, tanpa averaging; call KOL berikutnya hanya bukti tambahan.
 Status: `aktif` / `tutup` / `tidak_terisi` (slot/batas rugi — tetap dicatat) / `unknown` (tanpa harga; bukan profit 0).
