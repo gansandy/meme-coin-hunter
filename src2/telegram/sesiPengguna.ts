@@ -4,7 +4,7 @@ import { NewMessage, type NewMessageEvent } from "telegram/events/index.js";
 import { prosesAlertFomo } from "../belajar/alertFomo.js";
 import { simpanThesisCopyfomo } from "../belajar/thesisKol.js";
 import { getConfig } from "../config.js";
-import { getDb, kvSet, kvSetJson } from "../db/database.js";
+import { getDb, kvGet, kvSet, kvSetJson } from "../db/database.js";
 import { catatCallSmartMoney } from "../belajar/callSmartMoney.js";
 import {
   chatScanAktif, pasangScanGrup, terimaBalasanScan,
@@ -21,11 +21,48 @@ import { logger } from "../util/logger.js";
 // user sendiri (scripts/buat-sesi-telegram.cjs), proses ini masuk sebagai akun user,
 // HANYA MEMBACA pesan masuk dari pengirim yang terdaftar di telegram.dmPantau,
 // menyimpannya mentah ke tabel dm_pantau, dan meneruskan CA yang ditemukan ke jalur
-// "call smart money" (nama caller ikut bila terbaca). Tidak pernah mengirim pesan
-// atau menekan tombol atas nama user.
+// "call smart money" (nama caller ikut bila terbaca). Menulis HANYA lewat dua jalur berpagar: scan grup dan
+// kirimKartuLewatAkun (kartu ke topik GanCrypto, disetujui pemilik 24 Sep 2026). Tidak pernah menekan tombol.
 // ============================================================================
 
 let klien: TelegramClient | null = null;
+// Entitas dialog (id bertanda Bot API, mis. -100…) → dipakai jalur KIRIM KARTU ke grup pipa (lihat kirimKartuLewatAkun).
+const entitasDialog = new Map<string, unknown>();
+const riwayatKirim: number[] = [];
+let antreanKirim: Promise<unknown> = Promise.resolve();
+
+/**
+ * KIRIM KARTU LEWAT AKUN PEMILIK ke topik grup GanCrypto (24 Sep 2026, perintah & persetujuan pemilik: Phanes tidak membaca
+ * pesan bot — bot Telegram tidak bisa membaca pesan bot lain — jadi kartu Conviction/Top Tier/Early dikirim oleh akun
+ * manusia; Phanes membaca CA di dalamnya). JALUR MENULIS KEDUA sesi ini (pertama: scan grup). Pagar keras:
+ *   - hanya chat telegram.grupPipa.chatId, hanya topik di telegram.kirimLewatAkun.topik;
+ *   - isi = kartu buatan bot sendiri (HTML), wajib memuat satu CA sah; tidak ada teks bebas dari luar;
+ *   - maks telegram.kirimLewatAkun.maksPerJam per jam, antre berurutan dengan jeda ≥ 3 dtk; saklar .aktif.
+ * Mengembalikan false bila tidak dikirim → pemanggil (bot.ts) mengirim lewat bot sebagai cadangan.
+ */
+export function kirimKartuLewatAkun(topik: string, threadId: number, teksHtml: string): Promise<boolean> {
+  const tugas = antreanKirim.then(() => kirimSatu(topik, threadId, teksHtml));
+  antreanKirim = tugas.catch(() => undefined);
+  return tugas;
+}
+async function kirimSatu(topik: string, threadId: number, teksHtml: string): Promise<boolean> {
+  const tg = getConfig().telegram;
+  const cfgK = tg.kirimLewatAkun;
+  if (!cfgK.aktif || !klien || !tg.grupPipa.chatId || !cfgK.topik.includes(topik)) return false;
+  if (!/<code>(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})<\/code>/.test(teksHtml)) return false; // hanya kartu ber-CA
+  const now = Date.now();
+  while (riwayatKirim.length && now - riwayatKirim[0]! > 3_600_000) riwayatKirim.shift();
+  if (riwayatKirim.length >= cfgK.maksPerJam) { logger.warn("kirim lewat akun: batas per jam tercapai → bot"); return false; }
+  const terakhir = riwayatKirim[riwayatKirim.length - 1] ?? 0;
+  if (now - terakhir < 3000) await new Promise((r) => setTimeout(r, 3000 - (now - terakhir)));
+  const peer = entitasDialog.get(String(tg.grupPipa.chatId));
+  if (!peer) { logger.warn(`kirim lewat akun: grup ${tg.grupPipa.chatId} tidak ada di dialog akun (akun belum join?) → bot`); return false; }
+  try {
+    await klien.sendMessage(peer as never, { message: teksHtml, replyTo: threadId, parseMode: "html", linkPreview: false });
+    riwayatKirim.push(Date.now());
+    return true;
+  } catch (err) { logger.warn({ err: String(err) }, "kirim lewat akun gagal → bot"); return false; }
+}
 
 export async function mulaiSesiPengguna(): Promise<boolean> {
   const cfg = getConfig().telegram;
@@ -78,6 +115,7 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         // dan akan membuat resolusi ambigu. Yang mati/ditinggalkan dibuang di sini, bukan ditebak belakangan.
         const mati = (e as unknown as { deactivated?: boolean; left?: boolean } | undefined);
         if (e?.title && !mati?.deactivated && !mati?.left) daftarDialog.push({ id: String((d as { id?: unknown }).id ?? ""), judul: e.title, entity: d.entity });
+        if (e?.title && !mati?.deactivated && !mati?.left) entitasDialog.set(String((d as { id?: unknown }).id ?? ""), d.entity);
         if (e?.username) peta.set(e.username.toLowerCase(), info);
         // grup tanpa username: kenali lewat alias (chat id atau judul persis)
         const idStr = String((d as { id?: unknown }).id ?? "").toLowerCase();

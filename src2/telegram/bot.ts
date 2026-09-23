@@ -952,6 +952,12 @@ export async function startBot(): Promise<boolean> {
   onNotifyPipa(async (topik, pesan) => {
     const m = await import("../pipa/kartu.js");
     if (!m.topikSah(topik)) { await sendMessage(pesan); return; }
+    // Kartu Conviction/Top Tier/Early dikirim LEWAT AKUN PEMILIK (Phanes tidak membaca pesan bot); gagal → bot.
+    const t = m.tujuanTopik(getConfig().telegram, topik);
+    if (t && getConfig().telegram.kirimLewatAkun.topik.includes(topik)) {
+      const { kirimKartuLewatAkun } = await import("./sesiPengguna.js");
+      if (await kirimKartuLewatAkun(topik, t.threadId, pesan).catch(() => false)) return;
+    }
     await m.kirimKeTopik(topik, pesan, { ke: (chat, teks, thread) => sendMessageKe(chat, teks, true, thread), utama: (teks) => sendMessage(teks) });
   });
 

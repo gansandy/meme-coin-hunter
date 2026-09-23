@@ -72,6 +72,13 @@ export const ConfigSchema = z.object({
     // GRUP ARC (user 16 Sep 2026): SEMUA sinyal & info chain arc (alert copyfomo arc, kartu F4A, konfluensi, exit,
     // status arc-siap, ringkasan pasar & wallet bagus Arc) dikirim ke grup ini. Dipasang dengan /pasang_arc di grup itu.
     chatIdArc: z.number().default(0),
+    // KIRIM KARTU LEWAT AKUN PEMILIK (24 Sep 2026): kartu topik ini dikirim oleh akun sesi pengguna (bukan bot) supaya
+    // Phanes (bot) membaca CA-nya — bot tidak bisa membaca pesan bot lain. Gagal/batas → bot sebagai cadangan.
+    kirimLewatAkun: z.object({
+      aktif: z.boolean().default(true),
+      topik: z.array(z.string()).default(["conviction", "topTier", "early"]),
+      maksPerJam: z.number().int().min(1).default(60),
+    }).default({ aktif: true, topik: ["conviction", "topTier", "early"], maksPerJam: 60 }),
     // GRUP PIPA ber-topik (19 Sep 2026): pemilik mengetik /pasang <nama> DI DALAM tiap topik → bot menyimpan chat id +
     // message_thread_id. chatId 0 / topik 0 = belum dipasang → kartu jatuh ke chat utama dengan awalan nama topik.
     grupPipa: z.object({
