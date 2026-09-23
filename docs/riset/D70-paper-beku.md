@@ -31,7 +31,7 @@ Penerimaan data 72 jam → 27 Sep; prospektif 14 hari → 11 Okt; pematangan 7 h
 Laporan wajib: per MC (≥/< $200k), no-fill, kedaluwarsa, rugi terburuk, tanpa pemenang terbesar, drawdown rekening.
 Tidak ada live dari hasil ini tanpa keputusan pemilik.
 
-## Arm kedua `conv_s50` — DIBEKUKAN 24 Sep ±04:35 WIB (sebelum data prospektif, migrasi 124)
+## Arm kedua `conv_s50` — DIBEKUKAN 24 Sep ±04:22 WIB (sebelum data prospektif, migrasi 124)
 Kekokohan D70 diuji di Robinhood (alert copyfomo, n170): dip70/TP1,5 −2 % (dip80 +12 %) → angka patokan puncak rapuh antar-chain.
 Patokan HARGA SINYAL lebih kokoh di tiga sumber (biaya Jupiter/RH ±2 %/leg): masuk saat close 15m ≤ 50 % close lilin pertama ≥ sinyal+120 dtk,
 jual close ≥ 1,5×, 7 hari, tanpa SL — copyfomo SOL n136 **+31 %** (tanpa-2 +28, menang 75 %); on-chain KOL ≥$200k n137 **+23 %** (+18);

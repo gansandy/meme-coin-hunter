@@ -1,4 +1,4 @@
--- dip_kertas mendukung beberapa arm beku (24 Sep 2026 ±04:30): d70 (patokan puncak) & s50 (patokan harga sinyal).
+-- dip_kertas mendukung beberapa arm beku (24 Sep 2026 ±04:22): d70 (patokan puncak) & s50 (patokan harga sinyal).
 -- Tabel baru dipasang 04:16 dan masih kosong → aman dibuat ulang dengan UNIQUE (arm, chain, ca).
 DROP TABLE IF EXISTS dip_kertas;
 CREATE TABLE dip_kertas (
