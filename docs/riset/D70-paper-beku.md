@@ -61,3 +61,8 @@ copyfomo BSC n60: S50 +10 %, D70 −2 %, kontrol −18 %. Urutan S50 > D70 > kon
 ## Koreksi implementasi 04:43 — resolusi lilin disamakan dengan backtest
 Backtest memakai lilin 1 mnt untuk [sinyal−60 dtk, sinyal+1 jam] lalu 15 mnt; implementasi awal memakai 15 mnt sejak awal (patokan S50 &
 masuk k15 baru terbentuk 15–30 mnt sesudah sinyal). Diperbaiki sebelum ada baris yang diproses (baris pertama rodotfun belum punya lilin tertutup).
+
+## Eksplorasi 04:47 (tidak mengubah arm) — S50 per waktu masuk & MC sinyal (isi open lilin berikut, biaya Jupiter)
+copyfomo SOL: masuk <1 j n53 +26 % · 1–6 j n46 +42 % · 6–24 j n23 +15 % · >24 j n14 +36 %; MC <100k +26 · 100–500k +28 · 0,5–2 jt +30 · ≥2 jt +45.
+on-chain KOL: <1 j n89 +12 % · 1–6 j +32 · 6–24 j +30 · >24 j +13; MC <100k n24 **−11 %** · 100–500k +39 · 0,5–2 jt +8 · ≥2 jt +24.
+Pemenang kena TP cepat: lama tahan median 1,5–2 j (p75 5–7 j) sesudah masuk.
