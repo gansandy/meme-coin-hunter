@@ -44,3 +44,13 @@ Memeriksa apakah F (KOL beli ke-4+ di ≤50 % MC beli tertingginya, belum jual) 
    diuji dengan data yang kita punya (tanpa API berbayar)? Kandidat saya: (a) quote Jupiter + fee rendah untuk memangkas biaya
    putaran (pemilik: eksekusi via Jupiter, tanpa fee bot 1 %/leg) lalu uji ulang F/A dengan biaya itu; (b) exit informatif dari
    jual wallet (±12 poin di atas acak) dikombinasikan dengan F; (c) berhenti mencari sinyal masuk dan fokus ke biaya/eksekusi.
+
+## Tambahan ±04:10 — biaya eksekusi Jupiter (pemilik: "bisa lewat jupiter? termurah dan cepat")
+Uji hanya-baca (lite-api.jup.ag, tanpa kunci): 6 token paper terbaru (pump.fun bonding curve & Pump AMM) — rute ada semua,
+rugi putaran $5 beli→jual segera **1,3–3,4 %** (termasuk fee pool & impact), quote 40–240 ms; `/swap` tanpa tanda tangan:
+fee prioritas "auto" 53 lamport, CU 164k → biaya jaringan ≈ $0,001/tx (setelan GMGN kita ±$0,08/tx + fee bot 1 %/leg).
+Model biaya Jupiter `(x·0,9875²·5 − 0,004)/5 − 1` pada data validasi B (60 hari on-chain KOL copyfomo):
+F semua n61 avg +6 / tanpa-2 +3 / menang 49 % · F ≥ $200k 2× n34 +7 / +1 · F ≥ $200k 1,5× n34 **+11 / +8 / 74 %** ·
+F ≥ $200k luar sampel (sebelum 3 Sep) 2× n16 −11 · A ≥ $200k −25. → Biaya adalah tuas terbesar (±10 poin); F di sekitar impas.
+Pertanyaan tambahan: layakkah membangun eksekutor Jupiter (wallet sendiri, kunci dimasukkan pemilik lewat skrip) sebelum ada sinyal
+yang terbukti, supaya semua uji paper memakai biaya nyata terendah? (Tanpa live sampai pemilik memutuskan.)
