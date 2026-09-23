@@ -19,6 +19,7 @@ export const ATURAN_S50 = { levelX: 0.5, tpX: 1.5, slipMasuk: 1.02, slipKeluar: 
 export const ARM_DIP = ["d70", "s50", "k15"] as const;
 export type ArmDip = (typeof ARM_DIP)[number];
 const LILIN_DTK = 900;
+const JAM_1M_DTK = 3600; // jam pertama sesudah sinyal memakai lilin 1 mnt (sama dengan backtest)
 
 export interface LilinD { ts: number; open: number; high: number; low: number; close: number }
 export interface KeadaanD { puncak: number | null; masukTs: number | null; hargaMasuk: number | null; keluarTs: number | null; hargaKeluar: number | null; alasan: string | null; terakhir: number | null }
@@ -150,15 +151,26 @@ export async function dipKertasTick(nowMs = Date.now(), maks = 12): Promise<numb
   const db = getDb();
   const nowS = Math.floor(nowMs / 1000);
   const modal = getConfig().ujiKertas.modalUsd;
-  const rows = db.prepare(`SELECT * FROM dip_kertas WHERE status IN ('pantau','aktif') AND (dinilai_sampai IS NULL OR dinilai_sampai + ? <= ?) ORDER BY COALESCE(dinilai_sampai, 0) LIMIT ?`)
-    .all(2 * LILIN_DTK, nowS, maks) as Array<BarisD & { q_token_raw: string | null; q_gagal: string | null }>;
+  const rows = db.prepare(`SELECT * FROM dip_kertas WHERE status IN ('pantau','aktif')
+      AND (dinilai_sampai IS NULL OR dinilai_sampai + CASE WHEN dinilai_sampai < pada / 1000 + ? THEN 120 ELSE ? END <= ?) ORDER BY COALESCE(dinilai_sampai, 0) LIMIT ?`)
+    .all(JAM_1M_DTK, 2 * LILIN_DTK, nowS, maks) as Array<BarisD & { q_token_raw: string | null; q_gagal: string | null }>;
   let n = 0;
   for (const r of rows) {
     const t0 = Math.floor(r.pada / 1000);
-    const dari = r.dinilai_sampai !== null ? (r.dinilai_sampai + 1) * 1000 : r.pada;
-    let lil: LilinD[];
-    try { lil = await fetchKlineOpenRentang("solana", r.ca, "15m", dari, nowMs, 0); } catch (err) { logger.warn({ err: String(err) }, "dip kertas: lilin gagal"); continue; }
-    const tutup = lil.filter((c) => c.ts + LILIN_DTK <= nowS); // hanya lilin yang sudah tutup
+    // SAMA DENGAN BACKTEST: lilin 1 mnt untuk [sinyal − 60 dtk, sinyal + 1 jam], lilin 15 mnt sesudahnya; hanya lilin yang sudah tutup.
+    const dariS = r.dinilai_sampai !== null ? r.dinilai_sampai + 1 : t0 - 60;
+    let tutup: LilinD[] = [];
+    try {
+      if (dariS < t0 + JAM_1M_DTK) {
+        const a = await fetchKlineOpenRentang("solana", r.ca, "1m", dariS * 1000, Math.min(nowMs, (t0 + JAM_1M_DTK) * 1000), 0);
+        tutup = a.filter((c) => c.ts >= dariS && c.ts < t0 + JAM_1M_DTK && c.ts + 60 <= nowS);
+      }
+      if (nowS > t0 + JAM_1M_DTK) {
+        const mulai15 = Math.max(dariS, t0 + JAM_1M_DTK + 1);
+        const b = await fetchKlineOpenRentang("solana", r.ca, "15m", mulai15 * 1000, nowMs, 0);
+        tutup = tutup.concat(b.filter((c) => c.ts >= mulai15 && c.ts + LILIN_DTK <= nowS));
+      }
+    } catch (err) { logger.warn({ err: String(err) }, "dip kertas: lilin gagal"); continue; }
     const st0: KeadaanD = { puncak: r.puncak, masukTs: r.masuk_ts, hargaMasuk: r.harga_masuk, keluarTs: r.keluar_ts, hargaKeluar: r.harga_keluar, alasan: r.alasan_keluar, terakhir: r.harga_terakhir };
     const st = r.arm === "s50" ? langkahS50(st0, tutup, t0) : r.arm === "k15" ? langkahK15(st0, tutup, t0) : langkahD70(st0, tutup, t0);
     const sampai = tutup.length ? tutup[tutup.length - 1]!.ts : r.dinilai_sampai;

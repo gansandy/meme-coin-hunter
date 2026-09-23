@@ -57,3 +57,7 @@ Efek absolut hanya pada KOL copyfomo (pemicu arm prospektif).
 
 ## Catatan 04:35 — BSC
 copyfomo BSC n60: S50 +10 %, D70 −2 %, kontrol −18 %. Urutan S50 > D70 > kontrol konsisten di 5 populasi.
+
+## Koreksi implementasi 04:43 — resolusi lilin disamakan dengan backtest
+Backtest memakai lilin 1 mnt untuk [sinyal−60 dtk, sinyal+1 jam] lalu 15 mnt; implementasi awal memakai 15 mnt sejak awal (patokan S50 &
+masuk k15 baru terbentuk 15–30 mnt sesudah sinyal). Diperbaiki sebelum ada baris yang diproses (baris pertama rodotfun belum punya lilin tertutup).
