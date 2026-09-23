@@ -218,6 +218,9 @@ function simpanCandidat(c: CandidCall): number | null {
 function uraiBarisDmPantau(row: RowDmPantau): CandidCall[] {
   const { chat, pengirim } = pecahDari(row.dari);
   if (chat === CHAT_MEMEBADI || chat === "copyfomo_bot") return []; // memebadi dikecualikan; copyfomo via kol_alert
+  // Grup UJI KERTAS (AWSnum, WhatsApp) TERPISAH dari sinyal utama (pemilik 23 Sep): tidak masuk buku call, jadi tidak
+  // pernah memicu kartu Early/Top Tier/Conviction di grup GanCrypto. Diproses sendiri oleh belajar/ujiKertas.ts.
+  if (getConfig().ujiKertas.grup.some((g) => g.chat.toLowerCase() === chat)) return [];
   const teks = row.teks ?? "";
   const pada = row.pada;
   const out: CandidCall[] = [];
