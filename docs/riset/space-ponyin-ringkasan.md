@@ -235,3 +235,13 @@ Hampir seluruhnya cerita scam influencer (mobil/uang sewaan, akun dilaporkan mas
 1. **"Jasa copy trade" = menjual wallet sendiri sebagai exit liquidity**: penjual menjual akses wallet (±Rp300 rb), pembeli meng-copy, ia beli → candle naik karena copy trader → ia jual. Wallet publik Ponyin dipantau ±300 wallet, ±70 benar-benar copy (ukuran kecil). → Menguatkan: mengikuti wallet yang banyak di-copy = jadi exit liquidity; hasil pengikut harus dihitung dengan latensi nyata.
 2. **Weekend**: jangan agresif; cocok untuk token MC besar/"CEX play" yang sedang dip, scalp +20–30 % dengan ukuran besar; TP sering kena Senin–Selasa.
 3. Satu penipu bisa membuat akun baru; dikenali dari kesamaan gaya bahasa (AI agent Ponyin: kecocokan 92 %), IP & waktu pembuatan. → Relevan untuk menggabungkan akun caller duplikat.
+
+## Space 7 bagian 3 (Gemini dari pemilik)
+Awal bagian = obrolan konten (dox atau tidak, TikTok/X). Poin trading:
+1. **Menyaring wallet (cara Ponyin):** saat ketinggalan runner, jangan FOMO; buka token runner BARU (dari bonding ke ±$500k dalam <1–2 jam) dan cari wallet yang beli **5–15 mnt sebelum candle naik**, masih hold, dan trade-nya rapi (trader jago atau insider).
+   - Win rate bisa dimanipulasi (trader jago sengaja rugi kecil 5–10 % di token sepi agar tak diikuti) → pakai **ROI terealisasi** (untung benar-benar ditarik, bukan round-trip). Patokan: win rate ≥ 60 %, ROI ≥ 70 % (sumber: Cielo).
+   - Trader lowkey menyimpan saldo kecil (±5–30 SOL); saldo 100–200 SOL biasanya influencer/caller.
+   - Jangan langsung track: catat dulu, beri label keahlian (meme vs utility), dan pantau hanya di bidang keahliannya.
+2. **Global fee vs mcap BUKAN detektor rug**, hanya penanda holder asli vs bot. Kenali dulu jenis rug (hard rug, liquidity rug, slow rug), baru pakai alat. "Semua meme pada akhirnya rug" → paham bentuk rug = tahu kapan masuk/keluar.
+
+**Relevansi bot:** poin 1 = spesifikasi penilaian wallet di buku call (entry sebelum pump + ROI terealisasi + label bidang), sejalan dengan usulan A. Poin 2 = jangan pakai fee/mcap sebagai saringan rug.
