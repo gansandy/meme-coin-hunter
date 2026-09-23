@@ -19,3 +19,16 @@ TP 2 tanpa SL 1 jam), tanpa-2 −1 %; tidak ada sel yang positif di kedua paruh 
 **Kesimpulan:** call noid sering memompa cepat lalu mati; ikut mekanis ≈ impas paling baik (keluar ≤ 1 jam), aturan paper sekarang
 (moonbag tanpa SL) paling rugi. Sampel 3 hari → belum konklusif; paper wa_noin tetap jalan (pencocokan noid aktif sejak 24 Sep 05:16).
 Admin lain dengan banyak pesan (B. W Napitupulu, Lily) belum diuji — menunggu izin pemilik (aturan privasi: hanya noid/hiieell).
+
+## Moonbag, TP 3× dan "tunggu turun dulu" (06:15–06:25, pertanyaan pemilik)
+- Puncak dari harga call: maks 8,8× (4sELc 19K→143K), 8,1×, 7,2×; tidak ada ≥ 10× di 21–24 Sep. Semua varian moonbag rugi
+  (TP modal 2× + moonbag ditahan −31 %; 80 % di +30 % + moonbag trailing 50 % −8 %; TP semua +25 % −3 %).
+- Cara noid ($5, TP ≥ 3×), masuk +10 dtk: jual semua 3× −$16/58 (−5 %; paruh 1 +$15/27, paruh 2 −$30/31); 4× −$21; 5× −$65;
+  3× + SL 30 +$3; 3× + jual di 6 jam +$5. Hanya 14/58 mencapai 3×.
+- Tunggu dip (80 sel, P0 = close menit pesan): terbaik −20 % dari puncak ≤ 60 dtk jual 2× +$9/15 trade, −50 % dari call ≤ 5 mnt
+  jual 3× +$7/10; semua positif paruh 1 & negatif paruh 2 → belum edge. Ekspor tanpa detik → uji detik hanya bisa ke depan.
+
+## Paper noid ke depan (terpasang 24 Sep 06:28 WIB, sampai 26 Sep 06:30; izin pemilik "2 hari saja")
+Aturan dikunci SEBELUM data prospektif: n_langsung (beli saat pesan, jual 3×), n_pk20 (≤ 80 % puncak quote dalam 60 dtk, jual 2×),
+n_p50 (≤ 50 % quote pertama dalam 1 jam, jual 3×); $5, tanpa SL; harga = quote Jupiter nyata; TP bila quote jual ≥ tpX × masuk.
+Keputusan 26 Sep: arm tanpa PnL positif yang jelas → dibuang semua (pemilik).
