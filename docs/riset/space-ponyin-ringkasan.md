@@ -245,3 +245,10 @@ Awal bagian = obrolan konten (dox atau tidak, TikTok/X). Poin trading:
 2. **Global fee vs mcap BUKAN detektor rug**, hanya penanda holder asli vs bot. Kenali dulu jenis rug (hard rug, liquidity rug, slow rug), baru pakai alat. "Semua meme pada akhirnya rug" → paham bentuk rug = tahu kapan masuk/keluar.
 
 **Relevansi bot:** poin 1 = spesifikasi penilaian wallet di buku call (entry sebelum pump + ROI terealisasi + label bidang), sejalan dengan usulan A. Poin 2 = jangan pakai fee/mcap sebagai saringan rug.
+
+## Space 7 bagian 4 (Gemini dari pemilik, penutup)
+1. **Supply dipindah ke wallet lain:** wallet yang "jual tanpa pernah beli" biasanya menerima token dari wallet utamanya (airdrop/transfer) lalu jual di sana. Umum. → Transfer masuk ≠ beli (sejalan dengan fw-verifikasi-beli); penjual bisa dari klaster yang sama dengan pembeli awal.
+2. **Token OG:** cari lewat bot Telegram (`/s <nama>` → deploy paling awal), lalu saring: ada smart wallet / wallet kabal di dalamnya? "OG always win" = narasi gorengan; yang menang tetap yang punya demand dan pelaku yang menjalankan. Pengecualian: dev lama bereputasi yang comeback/CTO.
+3. **Deploy langsung bonding** bisa hasil bundle (contoh "Gold", orang Indonesia, bundle 10k→1M). Tetap berisiko.
+
+**Relevansi bot:** poin 1 penting untuk buku call: penjual besar tanpa beli = periksa transfer masuk dan klasternya, jangan dianggap wallet baru.
