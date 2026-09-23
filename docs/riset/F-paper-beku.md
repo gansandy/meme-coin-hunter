@@ -1,4 +1,4 @@
-# Paper F Solana — aturan DIBEKUKAN 24 Sep 2026 ±04:40 WIB (arahan Astra, astra/jawaban/20260924-0410-…)
+# Paper F Solana — aturan DIBEKUKAN 24 Sep 2026 ±03:45 WIB (arahan Astra, astra/jawaban/20260924-0410-…)
 
 Hipotesis (eksplorasi data lama, BUKAN bukti): sinyal F = KOL copyfomo yang sudah ≥ `conviction.minBeliAveraging` beli dan
 belum pernah jual membeli lagi di MC ≤ 50 % MC beli tertingginya. Backtest 3–23 Sep (per token, n22, biaya eksplisit $5):
@@ -16,7 +16,7 @@ Biaya (nilai BERSIH): fee 2,25 %/leg (bot 1 % + pool 1,25 %, `feeTotalPct`) ×2 
 → `bersih = (x × 0,9775² × 5 − 0,414) / 5`. Belum dimodelkan: dampak harga pada $5 (≈0), tx gagal, TP tidak terisi di high lilin.
 
 ## Jadwal
-1. **Penerimaan data 72 jam** (sampai 27 Sep 04:40 WIB): hentikan pembukaan baru bila CA/timestamp salah, harga masuk basi,
+1. **Penerimaan data 72 jam** (sampai 27 Sep 03:45 WIB): hentikan pembukaan baru bila CA/timestamp salah, harga masuk basi,
    baris ganda, atau posisi keluar tidak bisa direkonsiliasi. Periksa: jeda alert→catat, harga masuk vs lilin 30 dtk.
 2. **Prospektif 14 hari** (27 Sep → 11 Okt) + **pematangan 7 hari** untuk sinyal terakhir (→ 18 Okt).
    Evaluasi HANYA di akhir; aturan tidak diubah karena hasil sementara. Sampel kurang = belum konklusif (bukan diperpanjang/lolos).
@@ -25,10 +25,10 @@ Biaya (nilai BERSIH): fee 2,25 %/leg (bot 1 % + pool 1,25 %, `feeTotalPct`) ×2 
 
 Reproduksi backtest: `scratchpad/btAll.cjs`, `btAll2.cjs` (disalin ke docs/riset/skrip/), data `kol_alert.json` 23 Sep + `lilin-conv-v2.json`.
 
-Tambahan 24 Sep 05:20 (kolom bukti, aturan tidak berubah): tiap posisi conv_* mencatat quote Jupiter nyata $5 (lite-api, beli→jual segera):
+Tambahan 24 Sep 03:50 (kolom bukti, aturan tidak berubah): tiap posisi conv_* mencatat quote Jupiter nyata $5 (lite-api, beli→jual segera):
 `q_harga_masuk`, `q_roundtrip_pct`, `q_ms`, `q_gagal` (migrasi 122) — dasar menilai jalur eksekusi Jupiter (tanpa fee bot 1 %/leg).
 
-## Analisis sekunder DIDAFTARKAN SEBELUM data prospektif (24 Sep ±05:40 WIB)
+## Analisis sekunder DIDAFTARKAN SEBELUM data prospektif (24 Sep ±03:55 WIB)
 Validasi independen (wallet_activity GMGN, 30 hari, 86 wallet KOL; definisi F sama; masuk t+2 mnt; 2×/7 hari; biaya $5):
 F n83 → avg −33 %, median −75 %, menang 31 %. Per MC saat sinyal: <$20k n38 −50 % · $20–50k n23 −10 % · $50–200k n19 −34 %
 · ≥ $200k n3 +28 %. Sinyal F copyfomo hampir semua ≥ $200k (n18: +30 %, 12 menang; $50–200k n4: −46 %).

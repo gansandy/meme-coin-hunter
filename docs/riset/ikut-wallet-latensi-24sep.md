@@ -37,7 +37,7 @@ Early 60 kartu: semua exit negatif (−7 … −23 %), puncak 30 mnt median 1,22
 (>120/mnt dilepas 24 jam), harga dari struk (tanpa DexScreener, sumber jeda 38 dtk), 4 pekerja, coba ulang getTransaction.
 Jeda blok→deteksi kini ±1,6 dtk.
 
-## 6. Tambahan setelah kritik Astra (24 Sep 04:10–05:00)
+## 6. Tambahan setelah kritik Astra (24 Sep ±03:10–03:50)
 - **Metode identik d = 0**: memakai lilin (high beli/low jual) juga pada d = 0 → median −13 %, tanpa-2 −6 %, menang 23 %
   (d2 −17/−13/17 %, d5 −14/−13/17 %, d15 −10/−12/15 %). Gap ke lilin terakhir p50 0 dtk, p90 0/1/2/6 dtk (d0/2/5/15).
   Artinya skenario harga (beli di high, jual di low detik yang sama) saja sudah menghapus edge; latensi menambah sedikit.

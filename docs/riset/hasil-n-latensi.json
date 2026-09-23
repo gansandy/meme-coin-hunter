@@ -1,5 +1,5 @@
 {
-  "dijalankan": "2026-09-17T21:25:59.683Z",
+  "dijalankan": "2026-09-18T07:57:25.651Z",
   "menit": 5,
   "jedaMs": 2000,
   "rpc": [
@@ -7,23 +7,23 @@
       "nama": "rpc.mainnet.arc.io",
       "n": 140,
       "gagal": 0,
-      "p50": 132,
-      "p95": 154,
-      "p99": 298,
-      "min": 120,
-      "maks": 305,
-      "blokTerakhir": 21391291
+      "p50": 135,
+      "p95": 170,
+      "p99": 364,
+      "min": 116,
+      "maks": 404,
+      "blokTerakhir": 21465988
     },
     {
       "nama": "arc.drpc.org",
-      "n": 146,
-      "gagal": 0,
-      "p50": 46,
-      "p95": 59,
-      "p99": 123,
-      "min": 39,
-      "maks": 216,
-      "blokTerakhir": 21391291
+      "n": 139,
+      "gagal": 7,
+      "p50": 47,
+      "p95": 90,
+      "p99": 331,
+      "min": 40,
+      "maks": 406,
+      "blokTerakhir": 21465989
     }
   ],
   "deteksi": null,
