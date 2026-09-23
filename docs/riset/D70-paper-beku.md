@@ -54,3 +54,6 @@ Uji: `uji-dip-kertas.ts` 15/15; smoke quote ALLINU putaran $5 0,97 %.
 ## Catatan 04:33 — populasi GMGN tidak mengulang
 Wallet KOL papan GMGN (86, 30 hari): S50 n527 0 %, D70 −5 %, kontrol −15 % → keunggulan relatif ±15 poin ada, untung absolut tidak.
 Efek absolut hanya pada KOL copyfomo (pemicu arm prospektif).
+
+## Catatan 04:35 — BSC
+copyfomo BSC n60: S50 +10 %, D70 −2 %, kontrol −18 %. Urutan S50 > D70 > kontrol konsisten di 5 populasi.
