@@ -38,3 +38,14 @@ Lewat Jupiter hasil naik ±10 poin. Syarat live lewat Jupiter: wallet Solana bar
 ## Info untuk trading manual (statistik, bukan saran)
 Kartu Conviction pemicu konfluensi 👥: beli saat kartu muncul rata-rata negatif; menunggu harga turun separuh jauh lebih baik di data lama.
 Pemicu averaging 📉 (F) lebih baik dari beli pertama KOL tetapi di luar sampel ≈ impas.
+
+## Tambahan 05:12 — riwayat AWSnum topik GMGN 🎯 (1.512 sinyal dibaca lewat sesi pengguna; sampel 400 token unik, 20–23 Sep)
+Lilin 1 dtk 15 mnt pertama, lalu 1 mnt & 15 mnt; biaya Jupiter; masuk +3 dtk di high detik itu.
+| aturan | avg | median | menang |
+|---|---|---|---|
+| paper sekarang: TP modal 2× (50 %) + moonbag 14×, tanpa SL | −30 % | −82 % | 36 % |
+| moonbag 6× (gaya WA) | −26 % | −82 % | 36 % |
+| jual semua 2× | −19 … −21 % | −82 % | 35 % |
+| S50 / D70 (tunggu jatuh, jual 1,5×) | −20 % | −43 … −32 % | 28–29 % |
+Puncak sesudah masuk: median 1,59×; ≥2× 36 %, ≥6× 8 %, ≥14× 3 %. Semua aturan rugi — token mikro baru mati, bukan sekadar koreksi.
+Paper awsnum tetap berjalan (permintaan pemilik) dengan ekspektasi negatif.
