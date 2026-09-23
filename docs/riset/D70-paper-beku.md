@@ -117,3 +117,18 @@ Kartu Conviction pemicu konfluensi kini memuat baris "Level tunggu S50" (info, l
 ## Eksplorasi 05:15 — S50 untuk pemicu kartu (KOL ke-2 ≤ 30 mnt) vs 30 mnt–24 j (copyfomo SOL, isi open berikut, biaya Jupiter)
 ≤ 30 mnt: S50 n77/83 terisi +33 % (tanpa-2 +29, menang 77 %) vs beli langsung −14 %. 30 mnt–24 j: S50 +28 % vs −9 %.
 → baris "Level tunggu S50" di kartu konfluensi (30 mnt) konsisten dengan data lama.
+
+## Luar sampel periode tertua 05:34 (tidak mengubah arm; primer tetap S50 sesuai praregistrasi)
+Riwayat GMGN 38 wallet KOL copyfomo 27 Apr–27 Jul (3.941 tx; kaki rute dibuang via kuotasi SOL/WSOL/USDC/USDT + daftar aset rute).
+Konfluensi (KOL ke-2 ≤ 24 j) sebelum 25 Jul, isi open lilin berikut, biaya Jupiter:
+| arm | n | avg | median | tanpa-2 | menang |
+|---|---|---|---|---|---|
+| S50 | 23 | **−7 %** | −32 % | −17 % | 48 % |
+| D70 | 24 | **+37 %** | +55 % | +23 % | 75 % |
+| k15 (langsung) | 29 | +1 % | +45 % | −9 % | 59 % |
+Rekap on-chain per periode (S50 / D70 / k15): Apr–Jul −7/+37/+1 · 25 Jul–10 Agu +24/+41/−15 · 10–25 Agu +16/+9/−19 · 25 Agu–8 Sep −2/−1/−1 ·
+8–20 Sep +38/+29/−11. D70 positif 4/5 periode, S50 3/5. Sampel kecil; primer tidak diganti (Astra); keduanya dilaporkan di evaluasi.
+Validasi sumber harga: lilin GMGN vs trade Bitquery (8DPB5j, 9GyRGm) selisih 0–2,5 % di lilin pemicu & keluar.
+
+## Eksplorasi 05:34 — tiru trader swing (median tahan ≥ 1 j, MC ≥ 00k; 6 wallet, 143 posisi termasuk yang belum dijual)
+jeda 0 / 60 / 300 dtk: avg +29/+20/+28 %, median −14/−17/−19 %, tanpa-2 +5/+1/+1 %, menang 27–30 % → untung dari 1–2 runner (lotre), bukan kandidat.
