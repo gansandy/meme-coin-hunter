@@ -36,3 +36,15 @@ Early 60 kartu: semua exit negatif (−7 … −23 %), puncak 30 mnt median 1,22
 5hAg ratusan/mnt → antrean 2 tx/dtk penuh, beli wallet lain terbuang (hanya 2 deteksi/25 mnt). Perbaikan: penahan banjir
 (>120/mnt dilepas 24 jam), harga dari struk (tanpa DexScreener, sumber jeda 38 dtk), 4 pekerja, coba ulang getTransaction.
 Jeda blok→deteksi kini ±1,6 dtk.
+
+## 6. Tambahan setelah kritik Astra (24 Sep 04:10–05:00)
+- **Metode identik d = 0**: memakai lilin (high beli/low jual) juga pada d = 0 → median −13 %, tanpa-2 −6 %, menang 23 %
+  (d2 −17/−13/17 %, d5 −14/−13/17 %, d15 −10/−12/15 %). Gap ke lilin terakhir p50 0 dtk, p90 0/1/2/6 dtk (d0/2/5/15).
+  Artinya skenario harga (beli di high, jual di low detik yang sama) saja sudah menghapus edge; latensi menambah sedikit.
+- **Grid masuk bersyarat** (tunggu w = 15–600 dtk, masuk hanya bila harga bergerak x % dari harga wallet; 813 episode,
+  exit F1–F4/TS): tidak ada sel positif; terbaik −3 % (≈ biaya). Tidak ada edge kotor di horizon menit.
+- **Hipotesis Astra 5b — jual wallet sebagai info exit** (kawanan, masuk +5 dtk, n213): exit saat anggota pertama jual
+  avg +14 / median −5 / tanpa-2 +4 vs exit waktu ACAK dengan distribusi lama tahan sama (30 permutasi): avg median 0
+  (rentang −9…+20), tanpa-2 median −8. Informasi ada (±12 poin), nilai absolut tipis.
+- **F Solana, biaya eksplisit** (2,25 %/leg + $0,207/tx): $5 +16 % (tanpa-2 +9), $20 +22 %, $50 +23 %; A −19…−26 %.
+  Dibekukan sebagai paper prospektif: docs/riset/F-paper-beku.md.
