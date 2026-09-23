@@ -15,6 +15,7 @@ import { nilaiHolderNewPair, type HolderMentah } from "./bukuCallWallet.js";
 import { logger } from "../util/logger.js";
 import { bacaPemimpin } from "./pemimpin.js";
 import { biayaTetapPerTxUsd, feeTotalPct } from "../dagang/biaya.js";
+import { quoteRoundtrip } from "./dipliq.js";
 
 const num = (v: unknown): number | null => { if (v === null || v === undefined || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
 const H = 3_600_000, TUJUH_HARI = 7 * 24 * H;
@@ -137,6 +138,15 @@ export async function catatCaUji(g: GrupUji, ca: string, chainDiketahui: Chain |
     const r = db.prepare(`INSERT OR IGNORE INTO uji_kertas (grup, chain, ca, pengirim, pada, harga_masuk, mc_masuk, lolos_filter, alasan_filter, tp_modal_x, moonbag_x, dinilai_sampai, status, alasan_status)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(g.nama, chain, ca, pengirim.slice(0, 60), pada, harga, mc, lolos ? 1 : 0, [...s.alasan, ...bd.teks].join("; ").slice(0, 300) || null, g.tpModalX, g.moonbagX, nowMs, status, alasanStatus);
+    // Grup ber-rekening Solana: quote Jupiter nyata $modal (beli → jual segera) sebagai bukti eksekusi (kolom tambahan).
+    if (r.changes > 0 && g.rekening && chain === "solana") {
+      try {
+        const q = await quoteRoundtrip(ca, getConfig().ujiKertas.modalUsd);
+        const des = num(raw.decimals);
+        const qHarga = q.outBeli && des !== null && Number(q.outBeli) > 0 ? getConfig().ujiKertas.modalUsd / (Number(q.outBeli) / 10 ** des) : null;
+        db.prepare("UPDATE uji_kertas SET q_harga_masuk = ?, q_roundtrip_pct = ?, q_ms = ?, q_gagal = ? WHERE grup = ? AND ca = ?").run(qHarga, q.roundtripPct, q.msBeli, q.gagal, g.nama, ca);
+      } catch (err) { logger.debug({ err: String(err) }, "uji kertas: quote Jupiter gagal"); }
+    }
     return r.changes > 0;
   } finally { sedangDiproses.delete(`${g.nama}|${ca}`); }
 }

@@ -24,3 +24,6 @@ Biaya (nilai BERSIH): fee 2,25 %/leg (bot 1 % + pool 1,25 %, `feeTotalPct`) ×2 
    semua tidak_terisi/unknown — `conv_f` vs `conv_a`. Tidak ada live dari hasil ini tanpa keputusan pemilik.
 
 Reproduksi backtest: `scratchpad/btAll.cjs`, `btAll2.cjs` (disalin ke docs/riset/skrip/), data `kol_alert.json` 23 Sep + `lilin-conv-v2.json`.
+
+Tambahan 24 Sep 05:20 (kolom bukti, aturan tidak berubah): tiap posisi conv_* mencatat quote Jupiter nyata $5 (lite-api, beli→jual segera):
+`q_harga_masuk`, `q_roundtrip_pct`, `q_ms`, `q_gagal` (migrasi 122) — dasar menilai jalur eksekusi Jupiter (tanpa fee bot 1 %/leg).
