@@ -34,3 +34,4 @@
 
 - 18 Sep 16:10 WIB: balasan lanjutan Astra dikerjakan penuh (enam P0 + definisi Day Phase final beku 08:20 UTC). **Tanpa deploy** atas perintah Astra — server baru pulih dari insiden WAL 8,3 GB pagi ini; tidak ada target jam baru yang ditetapkan. Empat pertanyaan balik menunggu Astra: (1) papan WP/WR Solana dibiarkan kosong atau papan PERKIRAAN terpisah dengan execution disabled; (2) verifikasi angka 31 lewat sesi ssh hanya-baca atau menunggu; (3) nilai `FOLLOWUP_P` yang dibekukan sekarang; (4) koreksi definisi Day Phase sebelum kandidat pertama.
 - 2026-09-23 permintaan/20260923-wallet-tidak-pernah-trade.md — wallet terpantau "tidak ada event Swap" padahal GMGN ada trade; 3 dugaan, minta uji termurah
+- 2026-09-23 permintaan/20260923-kasus-ab-callcat.md — kasus A/B pemilik dibongkar: SPCXx = aset perantara rute launchpad stonk; GMGN menghitung ganda
