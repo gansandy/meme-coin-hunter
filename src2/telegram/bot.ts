@@ -389,6 +389,16 @@ export async function startBot(): Promise<boolean> {
     try { const { ringkasConviction } = await import("../belajar/conviction.js"); await ctx.reply(ringkasConviction()); }
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // /rapor <handle> → rapor KOL (label bagus/sampah/cepat jual + angka); tanpa argumen → ringkasan per label
+  bot.command("rapor", async (ctx) => {
+    try {
+      const { bacaRaporKol } = await import("../belajar/kolRapor.js");
+      const r = bacaRaporKol(); const h = String(ctx.match ?? "").trim().replace(/^@/, "").toLowerCase();
+      if (h) { const x = r[h]; await ctx.reply(x ? `${h}: ${x.teks}\nn token ${x.n}, dinilai ${x.nDinilai}, median pengikut ${x.medPengikut?.toFixed(2) ?? "?"}×, median pegang ${x.medPegangMnt?.toFixed(0) ?? "?"} mnt (jual terukur ${x.nJualTerukur})` : `Belum ada rapor untuk ${h}.`); return; }
+      const grup: Record<string, string[]> = {}; for (const [k, x] of Object.entries(r)) (grup[x.label] ??= []).push(k);
+      await ctx.reply(["bagus", "cepatJual", "sampah"].map((l) => `${l} (${grup[l]?.length ?? 0}): ${(grup[l] ?? []).slice(0, 40).join(", ")}`).join("\n\n").slice(0, 3900));
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   bot.command("jamcall", async (ctx) => {
     try {
       const { laporanJamDanLabel } = await import("../belajar/bukuCallWallet.js");

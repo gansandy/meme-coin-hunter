@@ -76,3 +76,15 @@ console.log("== susunUpdate (kartu lanjutan) ==");
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 if (gagal) process.exit(1);
+
+// ---- rapor KOL (label) ----
+import("../belajar/kolRapor.js").then(({ labelKol }) => {
+  let l2 = 0, g2 = 0; const u = (n: string, ok: boolean, d?: unknown) => { if (ok) { l2++; console.log(`  ✓ ${n}`); } else { g2++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
+  console.log("== labelKol ==");
+  u("≥2× 55 %, median 1,8× → bagus", labelKol({ n: 12, nDinilai: 9, pct2x: 55, medPengikut: 1.8, medPegangMnt: 600, pctCepat: 10, nJualTerukur: 6 }).label === "bagus");
+  u("≥2× 8 % → sampah", labelKol({ n: 20, nDinilai: 12, pct2x: 8, medPengikut: 1.2, medPegangMnt: 300, pctCepat: 20, nJualTerukur: 8 }).label === "sampah");
+  u("median pegang 4 mnt → cepat jual (meski hasil bagus)", labelKol({ n: 20, nDinilai: 12, pct2x: 60, medPengikut: 2, medPegangMnt: 4, pctCepat: 70, nJualTerukur: 10 }).label === "cepatJual");
+  u("n=3 → data kurang", labelKol({ n: 3, nDinilai: 3, pct2x: 100, medPengikut: 3, medPegangMnt: null, pctCepat: null, nJualTerukur: 0 }).label === "kurang");
+  u("jual terukur < 4 → bukan cepat jual", labelKol({ n: 10, nDinilai: 8, pct2x: 30, medPengikut: 1.3, medPegangMnt: 2, pctCepat: 100, nJualTerukur: 2 }).label === "netral");
+  console.log(`${l2} lulus, ${g2} gagal (rapor)`); if (g2) process.exit(1);
+});
