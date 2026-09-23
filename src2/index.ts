@@ -111,6 +111,8 @@ async function main(): Promise<void> {
       if (!getConfig().ujiKertas.aktif) return;
       const { ujiKertasTick } = await import("./belajar/ujiKertas.js");
       await ujiKertasTick();
+      const { risetRiwayatTick } = await import("./telegram/sesiPengguna.js"); // riset sekali jalan via kv (24 Sep)
+      void risetRiwayatTick();
     });
     registerJob("uji-kertas-nilai", () => 5 * 60_000, async () => {
       if (!getConfig().ujiKertas.aktif) return;

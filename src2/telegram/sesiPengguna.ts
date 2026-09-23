@@ -464,3 +464,38 @@ function ringkasThesis(teks: string): string {
   const isi = baris.filter((b, i) => i > 0 && b && !/^[📊💰⛓]/.test(b) && !/^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(b)).join("\n");
   return `💭 THESIS — ${judul}\n${[mcap, bag, chain].filter(Boolean).join(" · ")}\n${isi}`;
 }
+
+/**
+ * RISET SEKALI JALAN (24 Sep 2026): baca riwayat satu topik grup lewat sesi pengguna yang SUDAH berjalan (tanpa klien kedua →
+ * tidak ada risiko sesi ganda). Dipicu kv `riset_riwayat_minta` = {"chat":"awsnumsignal","topik":6845,"batas":3000,"pola":"^🎯"}
+ * (dibaca oleh job uji-kertas), lalu kv dihapus. Hanya pesan cocok pola & ber-CA yang disimpan ke riset_riwayat_pesan (tidak memicu apa pun).
+ */
+let risetJalan = false;
+export async function risetRiwayatTick(): Promise<void> {
+  if (risetJalan || !klien) return;
+  const minta = kvGet("riset_riwayat_minta");
+  if (!minta) return;
+  risetJalan = true;
+  kvSet("riset_riwayat_minta", "");
+  try {
+    const p = JSON.parse(minta) as { chat: string; topik: number | null; batas: number; pola: string | null };
+    const re = p.pola ? new RegExp(p.pola, "u") : null;
+    const ent = await klien.getEntity(p.chat);
+    const simpan = getDb().prepare("INSERT OR IGNORE INTO riset_riwayat_pesan (chat, topik, msg_id, pada, teks, ca_json) VALUES (?, ?, ?, ?, ?, ?)");
+    let n = 0, cocok = 0;
+    for await (const m of klien.iterMessages(ent, { limit: Math.min(p.batas, 10_000), ...(p.topik ? { replyTo: p.topik } : {}) })) {
+      n++;
+      const teks = (m as { message?: string }).message ?? "";
+      if (re && !re.test(teks)) continue;
+      const ca = ekstrakCa(teks);
+      if (!ca.length) continue;
+      simpan.run(p.chat.toLowerCase(), p.topik, (m as { id: number }).id, ((m as { date?: number }).date ?? 0) * 1000, teks.slice(0, 300), JSON.stringify(ca));
+      cocok++;
+    }
+    logger.info(`riset riwayat ${p.chat}/${p.topik ?? "-"}: ${n} pesan dibaca, ${cocok} sinyal ber-CA disimpan`);
+  } catch (err) {
+    logger.warn({ err: String(err) }, "riset riwayat gagal");
+  } finally {
+    risetJalan = false;
+  }
+}
