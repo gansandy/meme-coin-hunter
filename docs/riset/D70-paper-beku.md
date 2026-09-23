@@ -1,4 +1,4 @@
-# Paper conv_d70 — aturan DIBEKUKAN 24 Sep 2026 ±04:45 WIB (sebelum data prospektif)
+# Paper conv_d70 — aturan DIBEKUKAN 24 Sep 2026 ±04:17 WIB (sebelum data prospektif)
 
 ## Hipotesis (eksplorasi — banyak kombinasi diuji, jadi BUKAN bukti)
 Token Solana yang dibeli **KOL ke-2 berbeda ≤ 24 jam** sesudah KOL pertama sering dipompa lalu jatuh dalam. Membeli **sesudah
