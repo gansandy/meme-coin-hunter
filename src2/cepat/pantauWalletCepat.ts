@@ -28,6 +28,7 @@ import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb, kvGet, kvSet } from "../db/database.js";
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
+import { hargaNativeUsd } from "../dagang/gmgnTrade.js";
 import { urlRpcSolana, samarkanUrl, WSOL } from "../dagang/solanaRpc.js";
 import { logger } from "../util/logger.js";
 
@@ -151,7 +152,8 @@ export function daftarWalletCepat(maks: number, tambahan: string[]): WalletPanta
   } catch { /* abaikan */ }
   const out0: WalletPantau[] = [];
   // KAWANAN (24 Sep): wallet bagus dari config kawanan.dompet didengar LEBIH DULU (alamat mentah, tanpa fomo_wallet)
-  if (getConfig().kawananDompet.aktif) for (const d of getConfig().kawananDompet.dompet) out0.push({ wallet: d.w, handle: d.label });
+  const banjir = walletBanjir();
+  if (getConfig().kawananDompet.aktif) for (const d of getConfig().kawananDompet.dompet) if (!banjir.has(d.w)) out0.push({ wallet: d.w, handle: d.label });
   if (set.size === 0) return out0.slice(0, maks);
   const blokir = new Set(getConfig().fomoWallet.walletBlokir.map((w) => w.toLowerCase()));
   const rows = db.prepare(
@@ -161,7 +163,7 @@ export function daftarWalletCepat(maks: number, tambahan: string[]): WalletPanta
   const sudah = new Set<string>(out0.map((x) => x.wallet));
   for (const r of rows) {
     if (!set.has((r.handle ?? "").toLowerCase())) continue;
-    if (blokir.has(r.wallet.toLowerCase()) || sudah.has(r.wallet)) continue;
+    if (blokir.has(r.wallet.toLowerCase()) || sudah.has(r.wallet) || banjir.has(r.wallet)) continue;
     sudah.add(r.wallet);
     out.push({ wallet: r.wallet, handle: r.handle });
     if (out.length >= maks) break;
@@ -174,7 +176,8 @@ export function daftarWalletCepat(maks: number, tambahan: string[]): WalletPanta
 interface TugasTx { signature: string; wallet: string; handle: string; pada: number }
 const antrean: TugasTx[] = [];
 const sudahLihat = new Set<string>(); // signature yang sudah diproses/masuk antrean
-let antreanJalan = false;
+let pekerjaAktif = 0;
+const MAKS_PEKERJA = 4;
 
 function dorongAntrean(t: TugasTx): void {
   const k = `${t.signature}|${t.wallet}`;
@@ -183,14 +186,14 @@ function dorongAntrean(t: TugasTx): void {
   if (sudahLihat.size > 20_000) sudahLihat.clear();
   if (antrean.length > 500) { antrean.shift(); statistik.antreanPenuh++; } // WS banjir → buang yang tertua
   antrean.push(t);
-  if (!antreanJalan) void jalankanAntrean();
+  while (pekerjaAktif < MAKS_PEKERJA && antrean.length > 0) void jalankanAntrean();
 }
 
 export const statistik = { pesan: 0, deteksi: 0, gagalTx: 0, antreanPenuh: 0, sambung: 0 };
 
+/** Satu pekerja antrean; ≤ MAKS_PEKERJA berjalan bersamaan (24 Sep: satu antrean serial + DexScreener = jeda 10–40 dtk). */
 async function jalankanAntrean(): Promise<void> {
-  if (antreanJalan) return;
-  antreanJalan = true;
+  pekerjaAktif++;
   try {
     while (antrean.length > 0) {
       const t = antrean.shift()!;
@@ -199,7 +202,7 @@ async function jalankanAntrean(): Promise<void> {
       await new Promise((r) => setTimeout(r, Math.round(1000 / perDetik)));
     }
   } finally {
-    antreanJalan = false;
+    pekerjaAktif--;
   }
 }
 
@@ -238,12 +241,46 @@ async function hargaToken(mint: string): Promise<{ harga: number | null; sumber:
   return { harga: null, sumber: null, symbol: row?.symbol ?? null };
 }
 
+let solTerakhir: { pada: number; usd: number } | null = null;
+/** Harga SOL: cache 60 dtk; bila sumber lambat/gagal pakai nilai terakhir (≤ 30 mnt) supaya jalur deteksi tidak menunggu. */
+async function hargaSolCepat(): Promise<number | null> {
+  if (solTerakhir && Date.now() - solTerakhir.pada < 60_000) return solTerakhir.usd;
+  const segar = hargaNativeUsd("solana").then((u) => { if (u) solTerakhir = { pada: Date.now(), usd: u }; return u; }).catch(() => null);
+  if (solTerakhir && Date.now() - solTerakhir.pada < 30 * 60_000) return solTerakhir.usd; // segarkan di latar
+  return segar;
+}
+
+// ── PENAHAN BANJIR (24 Sep 2026): `mentions` ikut menangkap transaksi ORANG LAIN yang menyebut wallet itu (mis. wallet
+// operator/fee program bot: jijo 4BdK & radi FAic ±300 notifikasi/dtk). Satu wallet seperti itu memenuhi antrean dan
+// membuang beli dari wallet lain. Wallet > BANJIR_PER_MENIT notifikasi dilepas 24 jam (kv cepat_banjir).
+const BANJIR_PER_MENIT = 120;
+const hitungSub = new Map<number, { mulai: number; n: number }>();
+function walletBanjir(now = Date.now()): Set<string> {
+  try {
+    const m = JSON.parse(kvGet("cepat_banjir") ?? "{}") as Record<string, number>;
+    return new Set(Object.entries(m).filter(([, t]) => now - t < 24 * 3600_000).map(([w]) => w));
+  } catch { return new Set(); }
+}
+function tandaiBanjir(w: WalletPantau, n: number): void {
+  try {
+    const m = JSON.parse(kvGet("cepat_banjir") ?? "{}") as Record<string, number>;
+    m[w.wallet] = Date.now();
+    kvSet("cepat_banjir", JSON.stringify(m));
+  } catch { /* abaikan */ }
+  logger.warn(`cepat: wallet ${w.handle} (${w.wallet.slice(0, 4)}) banjir ${n} notifikasi/mnt — dilepas 24 jam`);
+}
+
 async function prosesSignature(t: TugasTx): Promise<void> {
   const tx = await ambilTx(t.signature);
   const baca = bacaTxSolana(tx, t.wallet);
   if (baca.jenis !== "beli" || !baca.token) return;
-  const h = await hargaToken(baca.token);
-  const usd = baca.usdcKeluar >= MIN_USDC ? baca.usdcKeluar : h.harga !== null ? baca.qty * h.harga : null;
+  // Harga eksekusi dari struk sendiri (SOL/USDC keluar ÷ token masuk) — tanpa menunggu DexScreener (24 Sep: sumber jeda 38 dtk).
+  const sol = baca.usdcKeluar >= MIN_USDC ? null : await hargaSolCepat();
+  const usdStruk = baca.usdcKeluar >= MIN_USDC ? baca.usdcKeluar : sol !== null && baca.solKeluar > 0 ? baca.solKeluar * sol : null;
+  const h = usdStruk !== null && baca.qty > 0
+    ? { harga: usdStruk / baca.qty, sumber: "struk", symbol: null as string | null }
+    : await hargaToken(baca.token);
+  const usd = usdStruk ?? (h.harga !== null ? baca.qty * h.harga : null);
   const cfg = getConfig().cepat;
   if (usd !== null && usd < cfg.minUsdCatat) return;
   const waktuDeteksi = Date.now();
@@ -291,9 +328,11 @@ function tutupSoket(): void {
   sock = null;
   subKeWallet.clear();
   idKeWallet.clear();
+  hitungSub.clear();
 }
 
-function pastikanSoket(wallets: WalletPantau[]): void {
+function pastikanSoket(walletsAwal: WalletPantau[]): void {
+  let wallets = walletsAwal;
   const cfg = getConfig().cepat;
   const kunci = wallets.map((w) => w.wallet).sort().join(",");
   if (sock && sock.readyState <= 1 && kunci === kunciWallet) return; // hidup & daftar wallet tidak berubah
@@ -341,6 +380,18 @@ function pastikanSoket(wallets: WalletPantau[]): void {
       if (j.params?.result?.value?.err) return; // tx gagal — tidak perlu getTransaction
       const w = subKeWallet.get(sub);
       if (!w) return;
+      const now = Date.now();
+      const hs = hitungSub.get(sub);
+      if (!hs || now - hs.mulai > 60_000) hitungSub.set(sub, { mulai: now, n: 1 });
+      else if (++hs.n > BANJIR_PER_MENIT) {
+        subKeWallet.delete(sub);
+        hitungSub.delete(sub);
+        try { s.send(JSON.stringify({ jsonrpc: "2.0", id: 9_000_000 + sub, method: "logsUnsubscribe", params: [sub] })); } catch { /* abaikan */ }
+        tandaiBanjir(w, hs.n);
+        kunciWallet = wallets.filter((x) => x.wallet !== w.wallet).map((x) => x.wallet).sort().join(","); // soket tetap, tanpa sambung ulang
+        wallets = wallets.filter((x) => x.wallet !== w.wallet);
+        return;
+      }
       dorongAntrean({ signature: sig, wallet: w.wallet, handle: w.handle, pada: Date.now() });
     } catch (err) {
       logger.debug({ err: String(err) }, "cepat: pesan WS tidak terbaca");
