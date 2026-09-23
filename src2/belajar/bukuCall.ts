@@ -19,7 +19,7 @@ import { getDb, kvGet, kvSet } from "../db/database.js";
 import { kunciCa } from "../pipa/identitas.js";
 import type { Chain } from "../collectors/types.js";
 import { getConfig } from "../config.js";
-import { fetchKlineOpenRentang, type ResolusiKline } from "../collectors/gmgnOpen.js";
+import { fetchKlineOpenRentang, jumlahHalamanKline, type ResolusiKline } from "../collectors/gmgnOpen.js";
 import { logger } from "../util/logger.js";
 
 // ---------- util kecil ----------
@@ -371,9 +371,6 @@ export async function bukuCallTick(): Promise<RingkasBukuCallTick> {
 // ============================================================================
 const tunggu = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-function resolusiUntuk(jamSejak: number): ResolusiKline {
-  return jamSejak <= 6 ? "1m" : "5m";
-}
 
 interface Kandidat { id: number; chain: string; ca: string; pada: number }
 
@@ -543,7 +540,7 @@ export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanG
        LEFT JOIN buku_call_hasil h ON h.call_id = bc.id
        WHERE (bc.pertama_di_chat = 1 OR bc.aksi IN ('buy','sell')) AND bc.pada <= @batasNilai AND bc.chain IS NOT NULL
          AND (h.call_id IS NULL OR (h.cakupan != 'lengkap' AND (${lewat(6)} OR ${lewat(24)} OR ${lewat(72)} OR ${lewat(168)})))
-       ORDER BY (bc.pada >= @batasPerbarui) DESC, bc.pada DESC LIMIT 500`,
+       ORDER BY (bc.jenis_caller != 'wallet') DESC, (bc.pada >= @batasPerbarui) DESC, bc.pada DESC LIMIT 500`,
     )
     .all({ now, batasNilai, batasPerbarui }) as Kandidat[];
   if (kandidat.length === 0) return { dinilai: 0, panggilanGmgn: 0 };
@@ -566,35 +563,39 @@ export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanG
        sentuh_2x_24j=excluded.sentuh_2x_24j, sentuh_min50_dulu=excluded.sentuh_min50_dulu, cakupan=excluded.cakupan, versi=buku_call_hasil.versi+1,
        puncak_7h=excluded.puncak_7h, ret_7h=excluded.ret_7h, kelipatan_pengikut_7h=excluded.kelipatan_pengikut_7h,
        sentuh_2x_7h=excluded.sentuh_2x_7h, sentuh_min50_dulu_7h=excluded.sentuh_min50_dulu_7h, waktu_ke_puncak_7h_jam=excluded.waktu_ke_puncak_7h_jam,
-       puncak_5m=COALESCE(buku_call_hasil.puncak_5m, excluded.puncak_5m), puncak_15m=COALESCE(buku_call_hasil.puncak_15m, excluded.puncak_15m),
-       kelipatan_pengikut_15m=COALESCE(buku_call_hasil.kelipatan_pengikut_15m, excluded.kelipatan_pengikut_15m),
-       ts_mulai_pump=COALESCE(buku_call_hasil.ts_mulai_pump, excluded.ts_mulai_pump)`,
+       puncak_5m=excluded.puncak_5m, puncak_15m=excluded.puncak_15m, kelipatan_pengikut_15m=excluded.kelipatan_pengikut_15m,
+       ts_mulai_pump=excluded.ts_mulai_pump`,
   );
   for (const k of kandidat) {
     if (panggilanGmgn >= cfg.maksCaPerTick) break;
     const chain = k.chain as Chain;
-    const kunci = `${chain}|${k.ca}`;
+    // Kunci cache per (CA, menit call): lilin bergantung pada waktu call — call lain pada CA yang sama di jam berbeda
+    // TIDAK boleh memakai jendela lilin call ini.
+    const kunci = `${chain}|${k.ca}|${Math.floor(k.pada / 60_000)}`;
     let candles = cache.get(kunci);
-    const lilin1m = resolusiUntuk((now - k.pada) / 3_600_000) === "1m";
     if (!candles) {
-      const fromMs = k.pada - 5 * 60_000; // sedikit margin sebelum call untuk harga_call yang akurat
-      const jamSejak = (now - k.pada) / 3_600_000;
-      // 0-72 j: resolusi halus (1m/5m) seperti semula. Bagian > 72 j (sampai perbaruiSetelahJam, kini 168 j =
-      // 7 hari) dipecah jadi PANGGILAN KEDUA beresolusi kasar (1 j) supaya jumlah lilin per panggilan tetap
-      // wajar (168-72=96 lilin 1 j, bukan ribuan lilin 1 m/5 m) — lihat catatan pemilik 23 Sep di migrasi 111.
-      const toMsInti = Math.min(now, k.pada + 72 * 3_600_000);
-      let c1 = await fetchKlineOpenRentang(chain, k.ca, resolusiUntuk(jamSejak), fromMs, toMsInti);
-      panggilanGmgn++;
-      if (panggilanGmgn < cfg.maksCaPerTick) await tunggu(cfg.jedaGmgnMs);
-      if (now > k.pada + 72 * 3_600_000 && cfg.perbaruiSetelahJam > 72 && panggilanGmgn < cfg.maksCaPerTick) {
-        const fromMs2 = k.pada + 72 * 3_600_000;
-        const toMs2 = Math.min(now, k.pada + cfg.perbaruiSetelahJam * 3_600_000);
-        const c2 = await fetchKlineOpenRentang(chain, k.ca, "1h", fromMs2, toMs2);
-        panggilanGmgn++;
-        c1 = [...c1, ...c2];
-        if (panggilanGmgn < cfg.maksCaPerTick) await tunggu(cfg.jedaGmgnMs);
+      // TIGA RENTANG (23 Sep 2026, perbaikan batas 100 lilin GMGN — lihat fetchKlineOpenRentang):
+      //   1 m  : call−5 mnt .. +60 mnt   → harga call, harga masuk pengikut (+2 mnt), puncak 5/15 mnt   (1 halaman)
+      //   15 m : +60 mnt .. +72 j         → puncak 6/24/72 j, awal pump                                  (≤ 3 halaman)
+      //   1 j  : +72 j .. +168 j          → puncak 7 hari                                                 (1 halaman)
+      const H1 = 3_600_000;
+      const rentang: Array<[ResolusiKline, number, number]> = [
+        ["1m", k.pada - 5 * 60_000, Math.min(now, k.pada + H1)],
+        ["15m", k.pada + H1, Math.min(now, k.pada + 72 * H1)],
+        ["1h", k.pada + 72 * H1, Math.min(now, k.pada + cfg.perbaruiSetelahJam * H1)],
+      ];
+      const kumpul: Array<{ ts: number; open: number; high: number; low: number; close: number }> = [];
+      for (const [res, dari, sampai] of rentang) {
+        if (sampai <= dari) continue;
+        if (panggilanGmgn >= cfg.maksCaPerTick && kumpul.length) break;
+        const c = await fetchKlineOpenRentang(chain, k.ca, res, dari, sampai);
+        panggilanGmgn += jumlahHalamanKline(res, dari, sampai);
+        // lilin kasar yang tumpang tindih dengan rentang halus sebelumnya dibuang (ts lilin = awal lilin)
+        const batas = kumpul.length ? kumpul[kumpul.length - 1]!.ts : -Infinity;
+        kumpul.push(...c.filter((x) => x.ts > batas));
+        await tunggu(cfg.jedaGmgnMs);
       }
-      candles = c1;
+      candles = kumpul;
       cache.set(kunci, candles);
     }
     const h = hitungHasilDariLilin(candles, k.pada, now, { nilaiSetelahJam: cfg.nilaiSetelahJam, perbaruiSetelahJam: cfg.perbaruiSetelahJam });
@@ -606,9 +607,8 @@ export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanG
       sentuh_2x: h.sentuh2x24j, sentuh_min50: h.sentuhMin50Dulu, cakupan: h.cakupan,
       puncak_7h: h.puncak7h, ret_7h: h.ret7h, kelipatan_pengikut_7h: h.kelipatanPengikut7h,
       sentuh_2x_7h: h.sentuh2x7h, sentuh_min50_7h: h.sentuhMin50Dulu7h, waktu_ke_puncak_7h_jam: h.waktuKePuncak7hJam,
-      // 5/15 mnt hanya dari lilin 1 menit (penilaian pertama); sesudahnya COALESCE mempertahankan nilai lama.
-      puncak_5m: lilin1m ? h.puncak5m : null, puncak_15m: lilin1m ? h.puncak15m : null,
-      kelipatan_pengikut_15m: lilin1m ? h.kelipatanPengikut15m : null, ts_mulai_pump: h.tsMulaiPump,
+      // 5/15 mnt selalu dari lilin 1 menit (rentang pertama).
+      puncak_5m: h.puncak5m, puncak_15m: h.puncak15m, kelipatan_pengikut_15m: h.kelipatanPengikut15m, ts_mulai_pump: h.tsMulaiPump,
     });
     dinilai++;
   }

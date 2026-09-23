@@ -479,6 +479,15 @@ export async function fetchKlineOpen(
 // untuk menilai call lama (mis. call 5 hari lalu perlu lilin dari saat itu s/d +72 j, bukan s/d sekarang).
 // Fungsi ini memanggil endpoint yang sama dengan `from`/`to` (MILIDETIK) apa adanya. Pemanggil (bukuCall.ts)
 // yang bertanggung jawab menahan jarak antar panggilan (≥ 1,5 dtk) dan memakai SATU cache per (chain, ca).
+// BATAS 100 LILIN (diuji 23 Sep 2026): endpoint hanya mengembalikan 100 lilin TERAKHIR dari rentang yang diminta
+// (minta 360 lilin 1m → dapat 100, 260 menit pertama hilang). Karena itu rentang dipecah per halaman ≤ 100 lilin.
+export const MAKS_LILIN_PER_PANGGILAN = 100;
+const MENIT_RESOLUSI: Record<ResolusiKline, number> = { "30s": 0.5, "1m": 1, "5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440 };
+/** Jumlah panggilan API yang dibutuhkan fetchKlineOpenRentang untuk rentang ini (untuk anggaran pemanggil). */
+export function jumlahHalamanKline(resolution: ResolusiKline, fromMs: number, toMs: number): number {
+  const langkah = MAKS_LILIN_PER_PANGGILAN * MENIT_RESOLUSI[resolution] * 60_000;
+  return Math.max(1, Math.ceil(Math.max(0, toMs - fromMs) / langkah));
+}
 export async function fetchKlineOpenRentang(
   chain: Chain,
   address: string,
@@ -486,14 +495,25 @@ export async function fetchKlineOpenRentang(
   fromMs: number,
   toMs: number,
   cacheTtlMs = 3_600_000,
+  jedaHalamanMs = 400,
 ): Promise<Candle[]> {
-  const d = await apiGet<{ list?: Array<Record<string, unknown>> }>(
-    "/v1/market/token_kline",
-    { chain: CHAIN_PATH[chain], address, resolution, from: Math.max(0, Math.round(fromMs)), to: Math.round(toMs) },
-    cacheTtlMs,
-  );
-  const list = d?.list ?? [];
-  return list
+  const langkah = MAKS_LILIN_PER_PANGGILAN * MENIT_RESOLUSI[resolution] * 60_000;
+  const list: Array<Record<string, unknown>> = [];
+  const awal = Math.max(0, Math.round(fromMs)), akhir = Math.round(toMs);
+  for (let a = awal; a < akhir || a === awal; a += langkah) {
+    const b = Math.min(akhir, a + langkah);
+    if (a > awal && jedaHalamanMs > 0) await new Promise((r) => setTimeout(r, jedaHalamanMs));
+    const d = await apiGet<{ list?: Array<Record<string, unknown>> }>(
+      "/v1/market/token_kline",
+      { chain: CHAIN_PATH[chain], address, resolution, from: a, to: b },
+      cacheTtlMs,
+    );
+    list.push(...(d?.list ?? []));
+    if (b >= akhir) break;
+  }
+  const unik = new Map<number, Record<string, unknown>>();
+  for (const r of list) unik.set(num(r.time) ?? 0, r);
+  return [...unik.values()]
     .map((r) => ({
       ts: Math.round((num(r.time) ?? 0) / 1000),
       open: num(r.open) ?? 0,
