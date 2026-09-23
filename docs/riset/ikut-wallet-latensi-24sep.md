@@ -48,3 +48,20 @@ Jeda blok→deteksi kini ±1,6 dtk.
   (rentang −9…+20), tanpa-2 median −8. Informasi ada (±12 poin), nilai absolut tipis.
 - **F Solana, biaya eksplisit** (2,25 %/leg + $0,207/tx): $5 +16 % (tanpa-2 +9), $20 +22 %, $50 +23 %; A −19…−26 %.
   Dibekukan sebagai paper prospektif: docs/riset/F-paper-beku.md.
+
+## 7. "Di GMGN banyak yang profit gila-gilaan" (pertanyaan pemilik, 24 Sep ±05:50 WIB) — data yang sama, dua uji baru
+- **Keahlian wallet top GMGN NYATA dan menetap.** 29 wallet dengan ≥ 10 token di tiap paruh (17–20 Sep vs 20–24 Sep, harga & waktu
+  mereka sendiri): Spearman ROI paruh 1 vs paruh 2 = **0,45**; 20 dari 29 positif di kedua paruh; sepertiga teratas paruh 1 →
+  paruh 2 rata-rata **+36 %** ROI, sepertiga terbawah −3,5 %. Jadi profit besar di papan GMGN bukan sekadar kebetulan.
+- **Tetapi edge itu milik eksekusi mereka.** Gaya wallet dari median lama tahan paruh LAMA (tanpa look-ahead), hasil ikut dengan
+  exit cermin di 3 hari terakhir (biaya model §intro):
+  | gaya (n wallet) | jeda 0 (harga dia) | jeda 2 dtk | jeda 15 dtk |
+  |---|---|---|---|
+  | tahan < 1 mnt (14) | avg +46 / median +11 % | −15 / −20 % | −10 / −7 % |
+  | 1–10 mnt (15) | +18 / −2 % | −10 / −18 % | −10 / −14 % |
+  | 10–60 mnt (5) | +73 / −4 % (tanpa-2 +15) | +32 / −11 % (tanpa-2 −10) | +26 / −11 % (tanpa-2 −12) |
+  | ≥ 1 jam (5) | −7 / −5 % | −24 / −16 % | −22 / −16 % |
+  Hipotesis "wallet yang tahan lama bisa ditiru walau telat" GAGAL: wallet ≥ 1 jam bahkan rugi di harga mereka sendiri pada periode ini.
+- Kesimpulan untuk pemilik: yang "gila-gilaan" itu nyata tetapi berasal dari masuk di detik pertama (sniper/peluncuran, sering orang
+  dalam) + ekor gemuk; papan & postingan X hanya menampilkan pemenang. Bot $50 di VPS 1 core tidak bisa bersaing di milidetik →
+  jalur kita tetap yang TIDAK butuh kecepatan (S50: tunggu harga jatuh setelah konfluensi).
