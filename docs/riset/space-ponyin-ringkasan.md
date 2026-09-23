@@ -214,3 +214,10 @@ Satu poin sinyal: **multi-wallet diisi dari CEX supaya bubble map tidak terhubun
 1. **Size play (MC jutaan, likuiditas tebal)**: bensinnya BERITA, bukan volume trader. Beli sebelum hype/berita (contoh Neet dibagikan di 9M karena dev aktif & berita diperkirakan keluar beberapa minggu kemudian), cicil jual saat berita keluar/media ramai dan MC mentok (Penguin mentok ±70M). Klip vs DCA disesuaikan ukuran posisi terhadap likuiditas. [3:56–5:56]
 2. **Cara menemukan caller kecil bagus** [9:56–11:26]: dari token yang sedang lari, tempel CA di pencarian X (filter dimatikan), gulir, cari shill yang organik (bukan bot), cek profil: follower kecil (<1.000) tetapi riwayat call-nya bagus & disertai analisis → masukkan ke daftar pantau kecil. CT besar sudah terlambat karena copy trader-nya ramai. → Bisa diotomatiskan dari buku call: caller yang menyebut CA SEBELUM token lari dan follower/sebutan kecil.
 3. Dex paid bisa DICABUT/dipindahkan dev bahkan saat token masih jalan (pola baru). [15:11–15:56]
+
+## Space 10 bagian 1 (Gemini dari pemilik)
+1. **Wallet CTO vs cabal** (menegaskan 10/1 Whisper): pantau CT yang suka memberi CTO, lihat transaksi 5–10 mnt sebelum ia shill → wallet yang "nyerok"; cocokkan di beberapa shill (shill A beli A, shill B beli B). Wallet CTO saldo besar & jarang ganti; wallet cabal/dev/insider saldo kecil (**≤5–7 SOL**) & ganti tiap 2–3 hari.
+2. **Bot di token**: volume bot = transaksi sangat banyak di banyak token; market maker = banyak transaksi di token yang sama. Volume bot baru "sehat" di ±100–200K+; di bawah itu bearish.
+3. **Sideways sehat vs di-farm (low cap)**: sehat = turun sedikit lalu balik (75K → 62–58K → naik); farm = ayunan dalam berulang (40K → 20K → 27K → 14K → 20K), pemain beli bawah jual atas berulang. → Fitur: kedalaman ayunan berulang sesudah call.
+4. **Jangan langsung beli saat caller call**: cek dulu, masuk kecil untuk menandai, riset, baru tambah. Live trade Ponyin: penonton mendahului limit TP-nya (TP 20K, penonton jual di 19K).
+5. Slippage & gas disesuaikan volume: gas lebih tinggi = masuk duluan; slippage harus > lonjakan harga.
