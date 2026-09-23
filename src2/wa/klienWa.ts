@@ -41,6 +41,15 @@ export async function sambungWa(opsi: { onQr?: (qr: string) => void; onTerbuka?:
   });
   if (opsi.bacaPesan) {
     const namaGrup = new Map<string, string>();
+    const adminGrup = new Map<string, Set<string>>();
+    // DIAGNOSTIK (24 Sep): hitungan per jam + nama tampilan ADMIN grup yang tidak cocok daftar pengirim (isi pesan anggota tetap tidak disimpan)
+    const hitung = { masuk: 0, grupCocok: 0, disimpan: 0, adminLain: new Map<string, number>(), sejak: Date.now() };
+    const laporHitung = (): void => {
+      if (Date.now() - hitung.sejak < 3_600_000) return;
+      const lain = [...hitung.adminLain.entries()].map(([n, k]) => `${n}×${k}`).join(", ");
+      logger.info(`WhatsApp 1 jam: ${hitung.masuk} pesan grup, ${hitung.grupCocok} di grup terpantau, ${hitung.disimpan} disimpan${lain ? ` · admin lain (tidak disimpan): ${lain}` : ""}`);
+      hitung.masuk = 0; hitung.grupCocok = 0; hitung.disimpan = 0; hitung.adminLain.clear(); hitung.sejak = Date.now();
+    };
     sock.ev.on("messages.upsert", async (ev: { messages: any[]; type: string }) => {
       if (ev.type !== "notify") return;
       const cfg = getConfig().wa;
@@ -48,17 +57,35 @@ export async function sambungWa(opsi: { onQr?: (qr: string) => void; onTerbuka?:
         try {
           const jid: string = m.key?.remoteJid ?? "";
           if (!jid.endsWith("@g.us") || m.key?.fromMe) continue;
-          const teks: string = m.message?.conversation ?? m.message?.extendedTextMessage?.text ?? m.message?.imageMessage?.caption ?? "";
+          // buka pembungkus pesan sementara / sekali lihat / suntingan sebelum membaca teks
+          let isi = m.message ?? {};
+          for (let i = 0; i < 4; i++) {
+            const dalam = isi.ephemeralMessage?.message ?? isi.viewOnceMessage?.message ?? isi.viewOnceMessageV2?.message ?? isi.documentWithCaptionMessage?.message ?? isi.editedMessage?.message;
+            if (!dalam) break;
+            isi = dalam;
+          }
+          const teks: string = isi.conversation ?? isi.extendedTextMessage?.text ?? isi.imageMessage?.caption ?? isi.videoMessage?.caption ?? isi.documentMessage?.caption ?? "";
+          hitung.masuk++;
+          laporHitung();
           if (!teks) continue;
           let subjek = namaGrup.get(jid);
-          if (subjek === undefined) { subjek = (await sock.groupMetadata(jid).catch(() => ({ subject: "" }))).subject ?? ""; namaGrup.set(jid, subjek); }
+          if (subjek === undefined) {
+            const meta = (await sock.groupMetadata(jid).catch(() => ({ subject: "", participants: [] }))) as { subject?: string; participants?: Array<{ id: string; admin?: string | null }> };
+            subjek = meta.subject ?? ""; namaGrup.set(jid, subjek);
+            adminGrup.set(jid, new Set((meta.participants ?? []).filter((p) => p.admin).map((p) => p.id)));
+          }
           const cocok = cfg.grup.find((g) => subjek!.toLowerCase().includes(g.toLowerCase()));
           if (!cocok) continue;
           const pengirim = String(m.pushName ?? m.key?.participant ?? "?").replace(/\//g, " ");
           // PRIVASI (23 Sep): obrolan anggota lain = data pribadi orang lain → hanya pesan dari pengirim yang dipakai uji kertas
           // (admin noin & hiieell) yang disimpan. Daftar pengirim kosong = tidak ada yang disimpan.
           const izin = getConfig().ujiKertas.grup.filter((g) => g.chat.toLowerCase() === cfg.labelChat.toLowerCase()).flatMap((g) => g.pengirim);
-          if (!izin.some((x) => pengirim.toLowerCase().includes(x.toLowerCase()))) continue;
+          hitung.grupCocok++;
+          if (!izin.some((x) => pengirim.toLowerCase().includes(x.toLowerCase()))) {
+            if (adminGrup.get(jid)?.has(String(m.key?.participant ?? ""))) hitung.adminLain.set(pengirim, (hitung.adminLain.get(pengirim) ?? 0) + 1);
+            continue;
+          }
+          hitung.disimpan++;
           const ca = [...new Set(teks.match(RE_CA) ?? [])];
           const dari = `${cfg.labelChat}/${pengirim}`;
           const msgId = parseInt(crypto.createHash("sha1").update(String(m.key?.id ?? "")).digest("hex").slice(0, 12), 16);
