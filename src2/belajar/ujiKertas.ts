@@ -40,6 +40,29 @@ export function nilaiHasil(kenaTp: boolean, kenaMoon: boolean, terakhirX: number
   return terakhirX;
 }
 
+/** VARIAN D (pemilik 23 Sep): 50 % @2×, 25 % @10×, sisa 25 % tanpa batas atas; SL sisa di 10× begitu 10× tercapai.
+ *  FUNGSI MURNI, bertahap (keadaan lama + lilin baru). SL hanya dinilai pada lilin SESUDAH lilin yang menyentuh 10×. */
+export function jalankanVarianD(
+  st: { kenaTp: boolean; kena10: boolean; stop: boolean },
+  lilin: Array<{ high: number; low: number; close: number }>, hargaMasuk: number,
+): { kenaTp: boolean; kena10: boolean; stop: boolean; terakhirX: number | null } {
+  let { kenaTp, kena10, stop } = st;
+  let terakhirX: number | null = null;
+  for (const c of lilin) {
+    const hx = c.high / hargaMasuk, lx = c.low / hargaMasuk;
+    if (kena10 && !stop && lx <= 10) stop = true;          // SL di 10× (lilin sesudah 10× tersentuh)
+    if (!kenaTp && hx >= 2) kenaTp = true;
+    if (kenaTp && !kena10 && hx >= 10) kena10 = true;
+    terakhirX = c.close / hargaMasuk;
+  }
+  return { kenaTp, kena10, stop, terakhirX };
+}
+export function nilaiVarianD(kenaTp: boolean, kena10: boolean, stop: boolean, terakhirX: number): number {
+  if (!kenaTp) return terakhirX;
+  if (!kena10) return 0.5 * 2 + 0.5 * terakhirX;
+  return 0.5 * 2 + 0.25 * 10 + 0.25 * (stop ? 10 : Math.max(terakhirX, 10));
+}
+
 async function tebakChain(ca: string): Promise<Chain | null> {
   if (!ca.startsWith("0x")) return "solana";
   try {
@@ -133,9 +156,13 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
     } catch (err) { logger.warn({ err: String(err) }, "uji kertas: lilin gagal"); continue; }
     const st = jalankanExit({ puncakX: r.puncak_x ?? null, kenaTp: !!r.kena_tp_modal, kenaMoon: !!r.kena_moonbag }, lil.filter((c) => c.ts * 1000 >= Number(r.pada)), Number(r.harga_masuk), Number(r.tp_modal_x), Number(r.moonbag_x));
     const terakhirX = st.terakhirX ?? (r.harga_terakhir ? Number(r.harga_terakhir) / Number(r.harga_masuk) : 1);
-    const selesai = st.kenaMoon || sampai >= Number(r.pada) + TUJUH_HARI ? 1 : 0;
-    db.prepare(`UPDATE uji_kertas SET dinilai_sampai = ?, puncak_x = ?, kena_tp_modal = ?, kena_moonbag = ?, harga_terakhir = ?, hasil_x = ?, selesai = ? WHERE id = ?`)
-      .run(sampai, st.puncakX, st.kenaTp ? 1 : 0, st.kenaMoon ? 1 : 0, terakhirX * Number(r.harga_masuk), nilaiHasil(st.kenaTp, st.kenaMoon, terakhirX, Number(r.tp_modal_x), Number(r.moonbag_x)), selesai, r.id);
+    const lilinSesudah = lil.filter((c) => c.ts * 1000 >= Number(r.pada));
+    const dd = jalankanVarianD({ kenaTp: !!r.kena_tp_modal, kena10: !!r.d_kena10, stop: !!r.d_stop }, lilinSesudah, Number(r.harga_masuk));
+    // selesai bila KEDUA varian sudah keluar penuh (A: moonbag kena; D: sisa keluar di SL 10×) atau 7 hari lewat
+    const selesai = (st.kenaMoon && dd.stop) || sampai >= Number(r.pada) + TUJUH_HARI ? 1 : 0;
+    db.prepare(`UPDATE uji_kertas SET dinilai_sampai = ?, puncak_x = ?, kena_tp_modal = ?, kena_moonbag = ?, harga_terakhir = ?, hasil_x = ?, selesai = ?, d_kena10 = ?, d_stop = ?, d_hasil_x = ? WHERE id = ?`)
+      .run(sampai, st.puncakX, st.kenaTp ? 1 : 0, st.kenaMoon ? 1 : 0, terakhirX * Number(r.harga_masuk), nilaiHasil(st.kenaTp, st.kenaMoon, terakhirX, Number(r.tp_modal_x), Number(r.moonbag_x)), selesai,
+        dd.kena10 ? 1 : 0, dd.stop ? 1 : 0, nilaiVarianD(dd.kenaTp, dd.kena10, dd.stop, dd.terakhirX ?? terakhirX), r.id);
     n++;
     await new Promise((res) => setTimeout(res, 800));
   }
@@ -149,17 +176,22 @@ export function ringkasUjiKertas(): string {
   const modal = getConfig().ujiKertas.modalUsd;
   const baris: string[] = [`📒 UJI KERTAS grup early — ${modal}/posisi, tanpa SL; jual 50 % di TP modal, sisa di moonbag; nilai akhir = hari ke-7 / sekarang (belum termasuk fee)`];
   for (const g of getConfig().ujiKertas.grup) {
-    const semua = db.prepare("SELECT * FROM uji_kertas WHERE grup = ? AND hasil_x IS NOT NULL").all(g.nama) as Array<{ hasil_x: number; lolos_filter: number; kena_tp_modal: number; kena_moonbag: number; selesai: number }>;
+    const semuaMentah = db.prepare("SELECT * FROM uji_kertas WHERE grup = ? AND hasil_x IS NOT NULL").all(g.nama) as Array<{ hasil_x: number; d_hasil_x: number | null; d_kena10: number; lolos_filter: number; kena_tp_modal: number; kena_moonbag: number; selesai: number }>;
+    const semua = semuaMentah;
     const total = (db.prepare("SELECT COUNT(*) n FROM uji_kertas WHERE grup = ?").get(g.nama) as { n: number }).n;
     baris.push(`\n<b>${g.nama}</b> (TP modal ${g.tpModalX}× · moonbag ${g.moonbagX}×) — ${total} CA tercatat, ${semua.length} sudah dinilai`);
-    for (const [label, x] of [["semua (langsung aped)", semua], ["lolos filter early", semua.filter((r) => r.lolos_filter === 1)]] as const) {
+    for (const [label, x] of [
+      [`A · semua (langsung aped)`, semua], [`A · lolos filter early`, semua.filter((r) => r.lolos_filter === 1)],
+      [`D · semua (50%@2× · 25%@10× · sisa SL 10×)`, semua.filter((r) => r.d_hasil_x !== null).map((r) => ({ ...r, hasil_x: r.d_hasil_x!, kena_moonbag: r.d_kena10 }))],
+      [`D · lolos filter early`, semua.filter((r) => r.d_hasil_x !== null && r.lolos_filter === 1).map((r) => ({ ...r, hasil_x: r.d_hasil_x!, kena_moonbag: r.d_kena10 }))],
+    ] as const) {
       if (!x.length) { baris.push(`• ${label}: belum ada data`); continue; }
       const h = x.map((r) => r.hasil_x), urut = [...h].sort((a, b) => b - a);
       const rata = (a: number[]) => a.reduce((p, c) => p + c, 0) / a.length;
       const pnl = h.reduce((p, c) => p + (c - 1) * modal, 0);
       baris.push(`• ${label}: n=${x.length} (selesai ${x.filter((r) => r.selesai).length}) · modal ${(x.length * modal).toFixed(0)} → ${(x.length * modal + pnl).toFixed(2)} (PnL ${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)})` +
         ` · rata-rata ${((rata(h) - 1) * 100).toFixed(0)}% · median ${((med(h) - 1) * 100).toFixed(0)}%` +
-        ` · profit ${Math.round((x.filter((r) => r.hasil_x > 1).length / x.length) * 100)}% · kena TP modal ${Math.round((x.filter((r) => r.kena_tp_modal).length / x.length) * 100)}% · moonbag ${x.filter((r) => r.kena_moonbag).length}` +
+        ` · profit ${Math.round((x.filter((r) => r.hasil_x > 1).length / x.length) * 100)}% · kena TP modal ${Math.round((x.filter((r) => r.kena_tp_modal).length / x.length) * 100)}% · ${label.startsWith("D") ? "tembus 10×" : "moonbag"} ${x.filter((r) => r.kena_moonbag).length}` +
         (urut.length > 5 ? ` · tanpa 3 terbaik ${((rata(urut.slice(3)) - 1) * 100).toFixed(0)}%` : ""));
     }
   }

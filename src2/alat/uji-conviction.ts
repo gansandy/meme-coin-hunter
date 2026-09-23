@@ -166,3 +166,20 @@ import("../belajar/ujiKertas.js").then(({ jalankanExit, nilaiHasil }) => {
   u("lanjutan dari keadaan lama (sudah TP), moonbag 6× kena", d.kenaMoon && d.puncakX === 7, d);
   console.log(`${l6} lulus, ${g6} gagal (uji kertas)`); if (g6) process.exit(1);
 });
+
+// ---- uji kertas varian D ----
+import("../belajar/ujiKertas.js").then(({ jalankanVarianD, nilaiVarianD }) => {
+  let l7 = 0, g7 = 0; const u = (n: string, ok: boolean, d?: unknown) => { if (ok) { l7++; console.log(`  ✓ ${n}`); } else { g7++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
+  console.log("== varian D ==");
+  const L = (a: Array<[number, number, number]>) => a.map(([high, low, close]) => ({ high, low, close }));
+  const st0 = { kenaTp: false, kena10: false, stop: false };
+  const naik = jalankanVarianD(st0, L([[2.5, 1, 2], [12, 3, 11], [30, 11, 28]]), 1);
+  u("naik ke 30× tanpa balik ke 10× → 1 + 2,5 + 0,25×28 = 10,5×", !naik.stop && nilaiVarianD(naik.kenaTp, naik.kena10, naik.stop, naik.terakhirX!) === 10.5, naik);
+  const balik = jalankanVarianD(st0, L([[2.5, 1, 2], [12, 3, 11], [11, 6, 6]]), 1);
+  u("sentuh 12× lalu balik ke 6× → sisa keluar di SL 10× → 1 + 2,5 + 2,5 = 6×", balik.stop && nilaiVarianD(balik.kenaTp, balik.kena10, balik.stop, balik.terakhirX!) === 6, balik);
+  const tengah = jalankanVarianD(st0, L([[3, 1, 2.8], [5, 0.2, 0.3]]), 1);
+  u("2× lalu jatuh ke 0,3× (belum 10×) → 1 + 0,5×0,3 = 1,15×", Math.abs(nilaiVarianD(tengah.kenaTp, tengah.kena10, tengah.stop, tengah.terakhirX!) - 1.15) < 1e-9, tengah);
+  const nol = jalankanVarianD(st0, L([[1.5, 0.1, 0.05]]), 1);
+  u("tidak pernah 2× → nilai = harga akhir 0,05×", nilaiVarianD(nol.kenaTp, nol.kena10, nol.stop, nol.terakhirX!) === 0.05, nol);
+  console.log(`${l7} lulus, ${g7} gagal (varian D)`); if (g7) process.exit(1);
+});
