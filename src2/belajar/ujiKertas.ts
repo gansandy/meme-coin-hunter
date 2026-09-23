@@ -112,11 +112,11 @@ async function sumberPemimpin(nowMs: number): Promise<number> {
   const db = getDb();
   const kursor = Number(kvGet("uji_kertas_kursor_dt") ?? NaN);
   if (!Number.isFinite(kursor)) { kvSet("uji_kertas_kursor_dt", String((db.prepare("SELECT MAX(id) m FROM dt_tape").get() as { m: number | null }).m ?? 0)); return 0; }
-  const rows = db.prepare("SELECT id, ts, chain, token, wallet_chain w, handle h, mcap m FROM dt_tape WHERE id > ? AND kind = swap AND side = buy ORDER BY id LIMIT 2000").all(kursor) as Array<{ id: number; ts: number; chain: string; token: string; w: string; h: string | null; m: number | null }>;
+  const rows = db.prepare("SELECT id, ts, chain, token, wallet_chain w, handle h, mcap m FROM dt_tape WHERE id > ? AND kind = 'swap' AND side = 'buy' ORDER BY id LIMIT 2000").all(kursor) as Array<{ id: number; ts: number; chain: string; token: string; w: string; h: string | null; m: number | null }>;
   if (!rows.length) return 0;
   kvSet("uji_kertas_kursor_dt", String(rows[rows.length - 1]!.id));
   const pem = new Set(bacaPemimpin().map((p) => p.w));
-  const lebihAwal = db.prepare("SELECT 1 FROM dt_tape WHERE wallet_chain = ? AND token = ? AND side = buy AND ts < ? LIMIT 1");
+  const lebihAwal = db.prepare("SELECT 1 FROM dt_tape WHERE wallet_chain = ? AND token = ? AND side = 'buy' AND ts < ? LIMIT 1");
   const mcMaks = getConfig().pemimpin.mcMaksUsd;
   let baru = 0;
   for (const r of rows) {
@@ -135,7 +135,7 @@ export async function ujiKertasTick(nowMs = Date.now()): Promise<number> {
   const db = getDb();
   const kursor = Number(kvGet("uji_kertas_kursor") ?? NaN);
   if (!Number.isFinite(kursor)) { kvSet("uji_kertas_kursor", String((db.prepare("SELECT MAX(id) m FROM dm_pantau").get() as { m: number | null }).m ?? 0)); return 0; }
-  const rows = db.prepare("SELECT id, pada, dari, topik_id, ca_json FROM dm_pantau WHERE id > ? ORDER BY id LIMIT 500").all(kursor) as Array<{ id: number; pada: number; dari: string | null; topik_id: number | null; ca_json: string | null }>;
+  const rows = db.prepare("SELECT id, pada, dari, topik_id, ca_json, teks FROM dm_pantau WHERE id > ? ORDER BY id LIMIT 500").all(kursor) as Array<{ id: number; pada: number; dari: string | null; topik_id: number | null; ca_json: string | null; teks: string | null }>;
   let baru = await sumberPemimpin(nowMs).catch((err) => { logger.warn({ err: String(err) }, "uji kertas: sumber pemimpin gagal"); return 0; });
   if (!rows.length) return baru;
   kvSet("uji_kertas_kursor", String(rows[rows.length - 1]!.id));
@@ -146,7 +146,7 @@ export async function ujiKertasTick(nowMs = Date.now()): Promise<number> {
 
 /** Satu pesan grup uji → catat CA pertama + harga masuk. Dipanggil LANGSUNG saat pesan tiba (sesiPengguna) supaya harga
  *  "aped" diambil ±1 dtk sesudah pesan; tick 10 dtk hanya cadangan (UNIQUE mencegah ganda). */
-export async function catatBarisUji(r: { pada: number; dari: string | null; topik_id: number | null; ca_json: string | null }, nowMs = Date.now()): Promise<number> {
+export async function catatBarisUji(r: { pada: number; dari: string | null; topik_id: number | null; ca_json: string | null; teks?: string | null }, nowMs = Date.now()): Promise<number> {
   const cfg = getConfig().ujiKertas;
   if (!cfg.aktif) return 0;
   const db = getDb();
@@ -156,6 +156,7 @@ export async function catatBarisUji(r: { pada: number; dari: string | null; topi
     for (const g of cfg.grup) {
       if (!g.aktif || chat !== g.chat.toLowerCase()) continue;
       if (g.topikId !== null && r.topik_id !== g.topikId) continue;
+      if (g.polaTeks && !new RegExp(g.polaTeks, "u").test(r.teks ?? "")) continue; // mis. AWSnum: hanya sinyal awal "🎯"
       if (g.pengirim.length && !g.pengirim.some((p) => pengirimMentah.toLowerCase().includes(p.toLowerCase()))) continue;
       let cas: string[] = []; try { cas = JSON.parse(r.ca_json ?? "[]"); } catch { cas = []; }
       for (const ca of cas.slice(0, 3)) {

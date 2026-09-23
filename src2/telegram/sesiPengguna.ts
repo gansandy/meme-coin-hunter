@@ -222,7 +222,7 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         // UJI KERTAS grup early (AWSnum): proses LANGSUNG saat pesan tiba → harga "aped" ±1 dtk sesudah pesan. Tidak ditunggu.
         if (namaChat !== "" && ca.length > 0 && getConfig().ujiKertas.aktif && getConfig().ujiKertas.grup.some((g) => g.aktif && g.chat.toLowerCase() === namaChat)) {
           const { catatBarisUji } = await import("../belajar/ujiKertas.js");
-          void catatBarisUji({ pada: diterima, dari: nama, topik_id: topikId, ca_json: JSON.stringify(ca) }).catch((err) => logger.warn({ err: String(err) }, "uji kertas langsung gagal"));
+          void catatBarisUji({ pada: diterima, dari: nama, topik_id: topikId, ca_json: JSON.stringify(ca), teks }).catch((err) => logger.warn({ err: String(err) }, "uji kertas langsung gagal"));
         }
         if (namaChat !== "" && chatTweet.has(namaChat)) {
           // Varian T: urai tweet tokoh → kata kunci → token narasi (paper). Tidak ditunggu agar pembaca DM tidak tertahan.

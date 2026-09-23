@@ -55,12 +55,14 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
      WHERE id > ? AND chain IS NOT NULL AND aksi IN ('buy','call') AND jenis_caller != 'bot' AND sumber NOT IN ('conviction','early') ORDER BY id LIMIT 2000`,
   ).all(kursor) as Baris[];
   if (!rows.length) return out;
-  kvSet("early_kursor", String(rows[rows.length - 1]!.id));
+  let idSelesai = kursor; // kursor maju hanya sampai baris yang benar-benar diproses (batas per tick)
   const jam = kvGetJson<number[]>("early_kirim_jam", []).filter((t) => nowMs - t < 3_600_000);
   const rapor = bacaRaporKol();
   const dilihat = new Set<string>();
   const top = daftarTopTier();
   for (const r of rows) {
+    if (out.baru + out.ditolak + out.tua >= cfg.maksCekPerTick) break; // sisa baris diproses tick berikutnya
+    idSelesai = r.id;
     if (!cfg.chains.includes(r.chain) || nowMs - r.pada > 10 * 60_000) continue; // alpha basi (> 10 mnt) bukan "early"
     // PEMICU HARUS ALPHA BAGUS (pemilik 23 Sep, jam pertama: 24 kartu, hampir semua wallet degentape ⚡cepat jual di MC 4–15k):
     //  - pemicu berlabel rapor cepat jual / sampah diabaikan;
@@ -123,6 +125,7 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
         .run(r.id, `early-${nBendera}bendera`, r.chain, r.ca, nowMs, s.mcap ?? r.mc_teks, `pemicu ${r.caller}`, teks.slice(0, 2000));
     } catch (err) { logger.warn({ err: String(err) }, "early: catat buku_call gagal"); }
   }
+  kvSet("early_kursor", String(idSelesai));
   kvSetJson("early_kirim_jam", jam);
   if (out.baru || out.kartu) logger.info(out, "early");
   return out;

@@ -2463,17 +2463,18 @@ export const ConfigSchema = z.object({
       chat: z.string(),                                   // label chat di dm_pantau (username Telegram, atau "wa:<nama>" untuk WhatsApp)
       topikId: z.number().int().nullable().default(null), // topik forum (null = semua topik)
       pengirim: z.array(z.string()).default([]),          // kosong = semua pengirim
+      polaTeks: z.string().nullable().default(null),       // regex wajib cocok pada teks pesan (null = semua); AWSnum: "^🎯"
       tpModalX: z.number().default(2),
       moonbagX: z.number().default(14),
     })).default([
-      { nama: "awsnum", aktif: true, chat: "awsnumsignal", topikId: null, pengirim: [], tpModalX: 2, moonbagX: 14 },
-      { nama: "wa_noin", aktif: false, chat: "wa:moonchad", topikId: null, pengirim: ["noin", "hiieell"], tpModalX: 2, moonbagX: 6 },
-      { nama: "pemimpin", aktif: true, chat: "degentape:pemimpin", topikId: null, pengirim: [], tpModalX: 2, moonbagX: 14 },
+      { nama: "awsnum", aktif: true, chat: "awsnumsignal", topikId: 6845, pengirim: [], polaTeks: "^🎯", tpModalX: 2, moonbagX: 14 },
+      { nama: "wa_noin", aktif: false, chat: "wa:moonchad", topikId: null, pengirim: ["noin", "hiieell"], polaTeks: null, tpModalX: 2, moonbagX: 6 },
+      { nama: "pemimpin", aktif: true, chat: "degentape:pemimpin", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 14 },
     ]),
   }).default({ aktif: true, maksNilaiPerTick: 10, modalUsd: 5, grup: [
-    { nama: "awsnum", aktif: true, chat: "awsnumsignal", topikId: null, pengirim: [], tpModalX: 2, moonbagX: 14 },
-    { nama: "wa_noin", aktif: false, chat: "wa:moonchad", topikId: null, pengirim: ["noin", "hiieell"], tpModalX: 2, moonbagX: 6 },
-    { nama: "pemimpin", aktif: true, chat: "degentape:pemimpin", topikId: null, pengirim: [], tpModalX: 2, moonbagX: 14 },
+    { nama: "awsnum", aktif: true, chat: "awsnumsignal", topikId: 6845, pengirim: [], polaTeks: "^🎯", tpModalX: 2, moonbagX: 14 },
+    { nama: "wa_noin", aktif: false, chat: "wa:moonchad", topikId: null, pengirim: ["noin", "hiieell"], polaTeks: null, tpModalX: 2, moonbagX: 6 },
+    { nama: "pemimpin", aktif: true, chat: "degentape:pemimpin", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 14 },
   ] }),
   // TOPIK ⚡ EARLY (23 Sep 2026, pemilik): new pair cara Ponyin, cek & kirim dalam hitungan detik → src2/belajar/early.ts.
   early: z.object({
@@ -2482,13 +2483,14 @@ export const ConfigSchema = z.object({
     umurMaksMenit: z.number().min(1).default(60),        // token lebih tua dari ini bukan "early"
     tolakLabel: z.array(z.string()).default(["cepatJual", "sampah"]), // pemicu berlabel rapor ini diabaikan
     degentapeHanyaTopTier: z.boolean().default(true),     // wallet degentape jadi pemicu hanya bila Top Tier
+    maksCekPerTick: z.number().int().min(1).default(8),   // token dicek GMGN per tick 10 dtk (tick lama → watchdog)
     maksKartuPerJam: z.number().int().min(1).default(20),
     bendera: z.object({
       freshMaks: z.number().default(0.3),                  // ① wallet fresh ≥ 30 %
       saldoMinSol: z.number().default(0.2),                 // ② median saldo SOL top-10 holder < 0,2 (Ponyin)
       pumpMaks: z.number().default(3),                      // ④ MC sekarang ≥ 3× MC saat sinyal
     }).default({ freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3 }),
-  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3 } }),
+  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksCekPerTick: 8, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3 } }),
   // TOPIK 🏆 TOP TIER TRADER (23 Sep 2026, pemilik): semua beli pertama trader inti + KOL bagus → src2/belajar/topTier.ts.
   topTier: z.object({
     aktif: z.boolean().default(true),
