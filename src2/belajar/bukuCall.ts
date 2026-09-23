@@ -375,12 +375,23 @@ const tunggu = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 interface Kandidat { id: number; chain: string; ca: string; pada: number }
 
 /** Harga pada/sesudah `targetMs` dari lilin (candle.ts dalam DETIK): open lilin yang memuat waktu, tanpa look-ahead. */
-function hargaPada(candles: Array<{ ts: number; open: number; close: number }>, targetMs: number): number | null {
+// PERBAIKAN 23 Sep 2026 (validasi vs GeckoTerminal): dulu diambil OPEN lilin PERTAMA dengan ts ≥ target — untuk call di
+// tengah menit (07:09:54) itu lilin MENIT BERIKUTNYA (07:10), jadi harga call sudah memuat lonjakan sesudah call (contoh
+// nyata +33 %). Sekarang: lilin yang MEMUAT waktu itu (ts ≤ target < ts + durasi). "buka" = open (harga call, tanpa
+// melihat ke depan); "tutup" = close (harga masuk pengikut di ujung menit +2). Menit tanpa transaksi → close lilin terakhir
+// sebelumnya (harga tidak berubah); tidak ada sama sekali sebelumnya → open lilin pertama sesudahnya.
+function hargaPada(candles: Array<{ ts: number; open: number; close: number }>, targetMs: number, mode: "buka" | "tutup" = "buka"): number | null {
+  if (!candles.length) return null;
   const targetS = Math.floor(targetMs / 1000);
-  for (let i = 0; i < candles.length; i++) {
-    if (candles[i]!.ts >= targetS) return candles[i]!.open;
+  let i = -1;
+  for (let j = 0; j < candles.length; j++) { if (candles[j]!.ts <= targetS) i = j; else break; }
+  if (i >= 0) {
+    const c = candles[i]!;
+    const durasi = i + 1 < candles.length ? Math.min(candles[i + 1]!.ts - c.ts, 3600) : i > 0 ? Math.min(c.ts - candles[i - 1]!.ts, 3600) : 60;
+    if (targetS < c.ts + durasi) return mode === "buka" ? c.open : c.close; // lilin memuat target
+    return c.close;                                                           // menit sepi: harga terakhir sebelum target
   }
-  return candles.length > 0 ? candles[candles.length - 1]!.close : null;
+  return candles[0]!.open;
 }
 
 function puncakDalam(candles: Array<{ ts: number; high: number; low: number }>, fromMs: number, toMs: number): { puncak: number | null; dasar: number | null } {
@@ -460,7 +471,7 @@ export function hitungHasilDariLilin(
     };
   }
   const hargaCall = hargaPada(candles, callPadaMs);
-  const hargaMasukPengikut = hargaPada(candles, callPadaMs + 2 * 60_000);
+  const hargaMasukPengikut = hargaPada(candles, callPadaMs + 2 * 60_000, "tutup");
   const jamTersedia = (nowMs - callPadaMs) / 3_600_000;
   const p1 = puncakDalam(candles, callPadaMs, callPadaMs + 3_600_000);
   const p6 = puncakDalam(candles, callPadaMs, callPadaMs + 6 * 3_600_000);

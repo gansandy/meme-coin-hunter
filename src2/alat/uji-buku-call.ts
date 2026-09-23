@@ -174,7 +174,7 @@ const jam = (n: number) => t0 + n * 3_600_000;
 // jendela 24j lama — kalau kode masih memotong di 72j/24j, puncak_7h akan salah/null.
 const lilin7Hari = [
   { ts: t0 / 1000, open: 1, high: 1, low: 1, close: 1 },
-  { ts: jam(2) / 1000, open: 1.3, high: 1.3, low: 1.3, close: 1.3 }, // harga_masuk_pengikut = open ini = 1.3
+  { ts: t0 / 1000 + 120, open: 1.3, high: 1.3, low: 1.3, close: 1.3 }, // lilin yang MEMUAT call+2 mnt → harga_masuk_pengikut = 1.3
   { ts: jam(24) / 1000, open: 1.3, high: 1.8, low: 1.2, close: 1.5 }, // puncak_24j = 1.8
   { ts: jam(72) / 1000, open: 1.5, high: 1.95, low: 1.4, close: 1.9 }, // puncak_72j = 1.95 (< 2x, belum sentuh_2x)
   { ts: jam(96) / 1000, open: 1.9, high: 1.95, low: 0.4, close: 0.5 }, // -50% dulu di jam 96
