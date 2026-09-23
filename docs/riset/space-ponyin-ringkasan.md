@@ -209,3 +209,8 @@ Satu poin sinyal: **multi-wallet diisi dari CEX supaya bubble map tidak terhubun
 - **10/0 [12:45]**: caller kecil yang konsisten — pindai ulang riwayat call-nya.
 - **10/1 [02:22–05:02] Beda tipe wallet**: wallet **CTO** saldo besar dan jarang ganti wallet; wallet **cabal/deployer/insider** ganti wallet tiap 2–3 hari. Cari wallet yang masuk sebelum seorang CTO "menyegel" (ambil alih) token. **Bot volume vs market maker**: transaksi sangat banyak; volume bot biasa dipakai di token ±100–200K.
 - **10/1 [11:32–12:54]**: gas fee lebih tinggi = masuk lebih dulu; slippage harus > kenaikan harga yang dikejar (mis. 10 % tidak cukup saat harga lompat >10 %).
+
+## Space 10 bagian 0 (Gemini dari pemilik, melengkapi versi Whisper)
+1. **Size play (MC jutaan, likuiditas tebal)**: bensinnya BERITA, bukan volume trader. Beli sebelum hype/berita (contoh Neet dibagikan di 9M karena dev aktif & berita diperkirakan keluar beberapa minggu kemudian), cicil jual saat berita keluar/media ramai dan MC mentok (Penguin mentok ±70M). Klip vs DCA disesuaikan ukuran posisi terhadap likuiditas. [3:56–5:56]
+2. **Cara menemukan caller kecil bagus** [9:56–11:26]: dari token yang sedang lari, tempel CA di pencarian X (filter dimatikan), gulir, cari shill yang organik (bukan bot), cek profil: follower kecil (<1.000) tetapi riwayat call-nya bagus & disertai analisis → masukkan ke daftar pantau kecil. CT besar sudah terlambat karena copy trader-nya ramai. → Bisa diotomatiskan dari buku call: caller yang menyebut CA SEBELUM token lari dan follower/sebutan kecil.
+3. Dex paid bisa DICABUT/dipindahkan dev bahkan saat token masih jalan (pola baru). [15:11–15:56]
