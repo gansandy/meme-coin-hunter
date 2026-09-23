@@ -53,6 +53,15 @@ function umurText(t: TokenRow): string {
 
 export function pesanBotAktif(): string {
   const cfg = getConfig();
+  // MODE HANYA DATA (23 Sep 2026): label lama "mode SIMULASI, eksekusi auto" membingungkan pemilik — saat hanyaData aktif
+  // tidak ada posisi paper maupun live yang dibuka, jadi pesan startup menyebut itu dengan jelas.
+  if (cfg.hanyaData.aktif) {
+    return (
+      `🤖 Bot aktif ✅ — MODE HANYA DATA: hanya merekam call & menilai hasil. ` +
+      `Tidak ada posisi simulasi maupun uang asli (live ${cfg.gmgnTrade.aktif ? "⚠️ AKTIF" : "mati"}).\n` +
+      `Ketik /papan, /jamcall, /ssw, /samping.`
+    );
+  }
   return (
     `🤖 Bot aktif ✅ (mode ${cfg.umum.modeTrading === "PAPER" ? "SIMULASI" : "UANG ASLI"}, eksekusi ${esc(cfg.umum.modeEksekusi)})\n` +
     `Chain: ${(["solana", "bsc", "base"] as const).filter((c) => cfg.chains[c]).map(chainLabel).join(", ")}\n` +
