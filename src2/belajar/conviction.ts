@@ -22,7 +22,8 @@ import { bacaRaporKol, type RaporKol } from "./kolRapor.js";
 /** Label rapor pendek untuk nama KOL di kartu: ⭐ bagus / 🗑 sampah / ⚡ cepat jual / netral / (kosong bila data kurang). */
 export function labelPendek(r: RaporKol | undefined): string {
   if (!r) return "";
-  return r.label === "bagus" ? " ⭐bagus" : r.label === "sampah" ? " 🗑sampah" : r.label === "cepatJual" ? " ⚡cepat jual" : r.label === "netral" ? " ·netral" : "";
+  const n = `(n${r.nDinilai})`;
+  return r.label === "bagus" ? ` ⭐bagus${n}` : r.label === "sampah" ? ` 🗑sampah${n}` : r.label === "cepatJual" ? ` ⚡cepat jual${n}` : r.label === "netral" ? ` ·netral${n}` : "";
 }
 
 export interface AlertKol { id: number; pada: number; handle: string; arah: string; chain: string | null; ca: string | null; symbol: string | null; size_usd: number | null; mcap_usd: number | null }
@@ -55,7 +56,7 @@ export function evaluasiPemicu(alerts: AlertKol[], baru: AlertKol, kolBagus: Set
   const nBeliSaya = saya.filter(isBeli).length + 1, jualSaya = saya.some(isJual);
   const mcMaksSebelum = Math.max(0, ...saya.filter(isBeli).map((a) => a.mcap_usd ?? 0));
   if (nBeliSaya >= o.minBeliAveraging && !jualSaya && baru.mcap_usd && mcMaksSebelum && baru.mcap_usd <= mcMaksSebelum * (o.averagingMaksPct / 100)) {
-    out.pemicu.push({ jenis: "averaging", teks: `📉 <b>${baru.handle}</b> averaging: beli ke-${nBeliSaya} di MC ${k$(baru.mcap_usd)} (≤${o.averagingMaksPct}% dari beli tertingginya ${k$(mcMaksSebelum)}), belum pernah jual` });
+    out.pemicu.push({ jenis: "averaging", teks: `📉 <b>${baru.handle}</b> averaging: beli ke-${nBeliSaya} di MC ${k$(baru.mcap_usd)} (≤${o.averagingMaksPct}% dari beli tertingginya ${k$(mcMaksSebelum)}), belum ada jual teramati` });
   }
   const batas = baru.pada - o.konfluensiMenit * 60_000;
   const kolJendela = new Set(semua.filter((a) => isBeli(a) && a.pada >= batas).map((a) => a.handle));
@@ -138,7 +139,7 @@ function hitungTolak(alasan: string[], nowMs: number): void {
   kvSetJson(k, j);
 }
 
-async function saring(chain: string, ca: string, nowMs: number): Promise<HasilSaringan> {
+export async function saring(chain: string, ca: string, nowMs: number): Promise<HasilSaringan> {
   const cfg = getConfig().conviction;
   const jeda = getConfig().bukuCall.jedaGmgnMs;
   const sec = await fetchSecurityOpen(chain as Chain, ca).catch(() => null); await tunggu(jeda);
@@ -201,15 +202,15 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     ].map((r) => [String(r.n).toLowerCase(), r])).values()].filter((r) => !h.kol.some((k) => k.handle.toLowerCase() === String(r.n).toLowerCase()));
     const rapor = bacaRaporKol();
     // KOL lain yang beli token ini 24 j terakhir menurut fomoleaderboardfeed & degentape (informasi, bukan pemicu).
-    const kolLain = (db.prepare("SELECT caller, sumber, COUNT(*) n FROM buku_call WHERE ca = ? AND aksi = 'buy' AND sumber IN ('fomoleaderboardfeed','degentape') AND pada >= ? GROUP BY caller")
-      .all(a.ca, nowMs - 86_400_000) as Array<{ caller: string; sumber: string; n: number }>).filter((r) => !h.kol.some((k) => k.handle.toLowerCase() === r.caller.toLowerCase()));
+    const kolLain = (db.prepare("SELECT caller, sumber, COUNT(*) n FROM buku_call WHERE ca = ? AND chain = ? AND aksi = 'buy' AND sumber IN ('fomoleaderboardfeed','degentape') AND pada >= ? GROUP BY caller")
+      .all(a.ca, a.chain, nowMs - 86_400_000) as Array<{ caller: string; sumber: string; n: number }>).filter((r) => !h.kol.some((k) => k.handle.toLowerCase() === r.caller.toLowerCase()));
     let holder: ReturnType<typeof nilaiHolderNewPair> | null = null;
     if (s.newPair) { const hm = await fetchTopHoldersMentah(a.chain as Chain, a.ca!, 50).catch(() => null); if (hm) holder = nilaiHolderNewPair(hm as HolderMentah[], a.chain!, getConfig().bukuCall.wallet); }
     // Thesis dari DUA sumber: copyfomo (thesis_kol) + fomoleaderboardfeed (buku_call aksi 'thesis', teks mentah → baris
     // sesudah judul "$SYM thesis handle (@x)" sampai sebelum "Position:").
     const thesis = [
-      ...(db.prepare("SELECT handle, teks, pada FROM thesis_kol WHERE ca = ? AND pada >= ? ORDER BY pada DESC LIMIT 30").all(a.ca, nowMs - 3 * 86_400_000) as Array<{ handle: string; teks: string | null; pada: number }>),
-      ...(db.prepare("SELECT caller handle, teks, pada FROM buku_call WHERE ca = ? AND aksi = 'thesis' AND pada >= ? ORDER BY pada DESC LIMIT 30").all(a.ca, nowMs - 3 * 86_400_000) as Array<{ handle: string; teks: string | null; pada: number }>)
+      ...(db.prepare("SELECT handle, teks, pada FROM thesis_kol WHERE ca = ? AND (chain = ? OR chain IS NULL) AND pada >= ? ORDER BY pada DESC LIMIT 30").all(a.ca, a.chain, nowMs - 3 * 86_400_000) as Array<{ handle: string; teks: string | null; pada: number }>),
+      ...(db.prepare("SELECT caller handle, teks, pada FROM buku_call WHERE ca = ? AND chain = ? AND aksi = 'thesis' AND pada >= ? ORDER BY pada DESC LIMIT 30").all(a.ca, a.chain, nowMs - 3 * 86_400_000) as Array<{ handle: string; teks: string | null; pada: number }>)
         .map((t) => ({ ...t, teks: (t.teks ?? "").split(/\r?\n/).slice(1).map((l) => l.trim()).filter((l) => l && !/^(Position|Unrealized|Market cap|Proceeds|Remaining|Realized)/.test(l))[0] ?? "" })), // baris pertama = thesis (Inggris); baris ke-2 terjemahan Mandarin dibuang
     ].sort((x, y) => y.pada - x.pada);
     const thesisUnik = [...new Map(thesis.filter((t) => t.teks && t.teks.trim()).map((t) => [t.handle.toLowerCase(), t])).values()];
@@ -222,7 +223,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     ];
     if (holder) baris.push(`🧬 holder new pair: <b>${holder.label ?? "?"}</b> · ${holder.nCoinbase} dana Coinbase · ${holder.nCexLain} CEX lain${holder.alasan.length ? ` · ⚠ ${holder.alasan.join("; ")}` : ""}`);
     baris.push("<b>KOL di dalam:</b>");
-    for (const k of h.kol.slice(0, 8)) baris.push(`${k.bagus ? "⭐" : traderInti.has(k.handle.toLowerCase()) ? "🔹" : "•"} ${esc(k.handle)}${labelPendek(rapor[k.handle.toLowerCase()])} — ${k.nBeli}× beli $${Math.round(k.usd).toLocaleString("en-US")}${k.nJual ? `, ${k.nJual}× jual` : ", belum jual"} · MC beli ${k$(k.mcMin)}–${k$(k.mcMaks)}`);
+    for (const k of h.kol.slice(0, 8)) baris.push(`${k.bagus ? "⭐" : traderInti.has(k.handle.toLowerCase()) ? "🔹" : "•"} ${esc(k.handle)}${labelPendek(rapor[k.handle.toLowerCase()])} — ${k.nBeli}× beli $${Math.round(k.usd).toLocaleString("en-US")}${k.nJual ? `, ${k.nJual}× jual` : ", belum ada jual teramati"} · MC beli ${k$(k.mcMin)}–${k$(k.mcMaks)}`);
     if (kolLain.length) baris.push(`🧾 juga beli 24 j (leaderboard/degentape): ${kolLain.slice(0, 8).map((r) => `${esc(r.caller)}${labelPendek(rapor[r.caller.toLowerCase()])}${r.n > 1 ? ` ${r.n}×` : ""}`).join(", ")}`);
     if (kolWallet.length) baris.push(`👛 wallet KOL lain terdeteksi di top trader: ${kolWallet.slice(0, 6).map((r) => `${esc(String(r.n))}${labelPendek(rapor[String(r.n).toLowerCase()])}`).join(", ")}`);
     if (ssw.length) baris.push(`🧠 Super Smart Wallet di dalam: ${ssw.length}`);
@@ -261,7 +262,10 @@ export interface PeristiwaUpdate { pada: number; handle: string; jenis: "beli" |
 export function susunUpdate(ev: PeristiwaUpdate[], riwayatBeli: Map<string, number>, rapor: Record<string, RaporKol> = {}): string[] {
   const baris: string[] = [];
   const perKol = new Map<string, PeristiwaUpdate[]>();
-  for (const e of [...ev].sort((x, y) => x.pada - y.pada)) (perKol.get(e.handle.toLowerCase()) ?? perKol.set(e.handle.toLowerCase(), []).get(e.handle.toLowerCase())!).push(e);
+  // dedup lintas feed: peristiwa beli/jual yang sama (handle + jenis + ember 2 mnt) cukup sekali; simpan yang punya $
+  const unik = new Map<string, PeristiwaUpdate>();
+  for (const e of ev) { const k = e.jenis === "thesis" ? `t|${e.handle.toLowerCase()}|${e.pada}` : `${e.jenis}|${e.handle.toLowerCase()}|${Math.floor(e.pada / 120_000)}`; const ada = unik.get(k); if (!ada || (!ada.usd && e.usd)) unik.set(k, e); }
+  for (const e of [...unik.values()].sort((x, y) => x.pada - y.pada)) (perKol.get(e.handle.toLowerCase()) ?? perKol.set(e.handle.toLowerCase(), []).get(e.handle.toLowerCase())!).push(e);
   for (const [, arr] of perKol) {
     const nama = esc(arr[0]!.handle) + labelPendek(rapor[arr[0]!.handle.toLowerCase()]);
     const beli = arr.filter((e) => e.jenis === "beli"), jual = arr.filter((e) => e.jenis === "jual");
@@ -288,18 +292,22 @@ export async function convictionUpdateTick(nowMs = Date.now()): Promise<number> 
     if (nowMs - t.updatePada < cfg.jedaUpdateMenit * 60_000) continue;
     const sejak = t.updatePada;
     const ev: PeristiwaUpdate[] = [
-      ...(db.prepare("SELECT pada, handle, arah, mcap_usd mc, size_usd usd FROM kol_alert WHERE ca = ? AND pada > ?").all(t.ca, sejak) as Array<{ pada: number; handle: string; arah: string; mc: number | null; usd: number | null }>)
+      ...(db.prepare("SELECT pada, handle, arah, mcap_usd mc, size_usd usd FROM kol_alert WHERE ca = ? AND chain = ? AND pada > ?").all(t.ca, t.chain, sejak) as Array<{ pada: number; handle: string; arah: string; mc: number | null; usd: number | null }>)
         .filter((r) => isBeli(r) || isJual(r)).map((r) => ({ pada: r.pada, handle: r.handle, jenis: (isBeli(r) ? "beli" : "jual") as "beli" | "jual", mc: r.mc, usd: r.usd, teks: null })),
-      ...(db.prepare("SELECT pada, caller handle, aksi, mc_teks mc, teks FROM buku_call WHERE ca = ? AND sumber IN ('fomoleaderboardfeed','degentape') AND pada > ? AND aksi IN ('buy','sell','thesis')").all(t.ca, sejak) as Array<{ pada: number; handle: string; aksi: string; mc: number | null; teks: string | null }>)
+      ...(db.prepare("SELECT pada, caller handle, aksi, mc_teks mc, teks FROM buku_call WHERE ca = ? AND chain = ? AND sumber IN ('fomoleaderboardfeed','degentape') AND pada > ? AND aksi IN ('buy','sell','thesis')").all(t.ca, t.chain, sejak) as Array<{ pada: number; handle: string; aksi: string; mc: number | null; teks: string | null }>)
         .map((r) => ({ pada: r.pada, handle: r.handle, jenis: (r.aksi === "buy" ? "beli" : r.aksi === "sell" ? "jual" : "thesis") as PeristiwaUpdate["jenis"], mc: r.mc, usd: null,
           teks: r.aksi === "thesis" ? (r.teks ?? "").split(/\r?\n/).slice(1).map((l) => l.trim()).filter((l) => l && !/^(Position|Unrealized|Market cap|Proceeds|Remaining|Realized)/.test(l))[0] ?? null : null })),
-      ...(db.prepare("SELECT pada, handle, teks FROM thesis_kol WHERE ca = ? AND pada > ?").all(t.ca, sejak) as Array<{ pada: number; handle: string; teks: string | null }>)
+      ...(db.prepare("SELECT pada, handle, teks FROM thesis_kol WHERE ca = ? AND (chain = ? OR chain IS NULL) AND pada > ?").all(t.ca, t.chain, sejak) as Array<{ pada: number; handle: string; teks: string | null }>)
         .map((r) => ({ pada: r.pada, handle: r.handle, jenis: "thesis" as const, mc: null, usd: null, teks: r.teks })),
     ];
     if (!ev.length) continue;
+    // Riwayat beli per KOL: SATU transaksi bisa muncul di beberapa feed (copyfomo + leaderboard + degentape) → dedup per
+    // (handle, ember 2 mnt) supaya "beli ke-N" tidak berlipat (review Astra 23 Sep).
+    const ember = new Set<string>();
+    for (const r of db.prepare("SELECT handle, pada FROM kol_alert WHERE ca = ? AND chain = ? AND pada <= ? AND arah IN ('beli','buy')").all(t.ca, t.chain, sejak) as Array<{ handle: string; pada: number }>) ember.add(`${r.handle.toLowerCase()}|${Math.floor(r.pada / 120_000)}`);
+    for (const r of db.prepare("SELECT caller handle, pada FROM buku_call WHERE ca = ? AND chain = ? AND sumber IN ('fomoleaderboardfeed','degentape') AND aksi = 'buy' AND pada <= ?").all(t.ca, t.chain, sejak) as Array<{ handle: string; pada: number }>) ember.add(`${r.handle.toLowerCase()}|${Math.floor(r.pada / 120_000)}`);
     const riwayat = new Map<string, number>();
-    for (const r of db.prepare("SELECT handle, arah FROM kol_alert WHERE ca = ? AND pada <= ?").all(t.ca, sejak) as Array<{ handle: string; arah: string }>) if (isBeli(r)) riwayat.set(r.handle.toLowerCase(), (riwayat.get(r.handle.toLowerCase()) ?? 0) + 1);
-    for (const r of db.prepare("SELECT caller handle FROM buku_call WHERE ca = ? AND sumber IN ('fomoleaderboardfeed','degentape') AND aksi = 'buy' AND pada <= ?").all(t.ca, sejak) as Array<{ handle: string }>) riwayat.set(r.handle.toLowerCase(), (riwayat.get(r.handle.toLowerCase()) ?? 0) + 1);
+    for (const e of ember) { const h = e.split("|")[0]!; riwayat.set(h, (riwayat.get(h) ?? 0) + 1); }
     const baris = susunUpdate(ev, riwayat, bacaRaporKol());
     t.updatePada = nowMs; berubah = true;
     if (!baris.length) continue;

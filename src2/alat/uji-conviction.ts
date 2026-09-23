@@ -61,7 +61,8 @@ console.log("== susunUpdate (kartu lanjutan) ==");
 {
   const ev = [
     { pada: 1, handle: "RugDalio", jenis: "beli" as const, mc: 305e3, usd: 2400, teks: null },
-    { pada: 2, handle: "RugDalio", jenis: "beli" as const, mc: 390e3, usd: 1500, teks: null },
+    { pada: 300_000, handle: "RugDalio", jenis: "beli" as const, mc: 390e3, usd: 1500, teks: null },
+    { pada: 300_500, handle: "RugDalio", jenis: "beli" as const, mc: 390e3, usd: null, teks: null }, // transaksi sama dari feed lain → dedup
     { pada: 3, handle: "basedglock", jenis: "beli" as const, mc: 400e3, usd: null, teks: null },
     { pada: 4, handle: "maxpain", jenis: "jual" as const, mc: 825e3, usd: null, teks: null },
     { pada: 5, handle: "basedglock", jenis: "thesis" as const, mc: null, usd: null, teks: "The only place <i> want" },
@@ -77,14 +78,27 @@ console.log("== susunUpdate (kartu lanjutan) ==");
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 if (gagal) process.exit(1);
 
-// ---- rapor KOL (label) ----
-import("../belajar/kolRapor.js").then(({ labelKol }) => {
+// ---- rapor KOL: label + episode (fixture review Astra 23 Sep) ----
+import("../belajar/kolRapor.js").then(({ labelKol, susunEpisode }) => {
   let l2 = 0, g2 = 0; const u = (n: string, ok: boolean, d?: unknown) => { if (ok) { l2++; console.log(`  ✓ ${n}`); } else { g2++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
+  const st = (x: Partial<Parameters<typeof labelKol>[0]>) => ({ n: 10, nDinilai: 8, pct2x: 30, medPengikut: 1.3, medPegangMnt: 300, pctCepat: 10, nJualTerukur: 6, nBelumJual: 2, ...x });
   console.log("== labelKol ==");
-  u("≥2× 55 %, median 1,8× → bagus", labelKol({ n: 12, nDinilai: 9, pct2x: 55, medPengikut: 1.8, medPegangMnt: 600, pctCepat: 10, nJualTerukur: 6 }).label === "bagus");
-  u("≥2× 8 % → sampah", labelKol({ n: 20, nDinilai: 12, pct2x: 8, medPengikut: 1.2, medPegangMnt: 300, pctCepat: 20, nJualTerukur: 8 }).label === "sampah");
-  u("median pegang 4 mnt → cepat jual (meski hasil bagus)", labelKol({ n: 20, nDinilai: 12, pct2x: 60, medPengikut: 2, medPegangMnt: 4, pctCepat: 70, nJualTerukur: 10 }).label === "cepatJual");
-  u("n=3 → data kurang", labelKol({ n: 3, nDinilai: 3, pct2x: 100, medPengikut: 3, medPegangMnt: null, pctCepat: null, nJualTerukur: 0 }).label === "kurang");
-  u("jual terukur < 4 → bukan cepat jual", labelKol({ n: 10, nDinilai: 8, pct2x: 30, medPengikut: 1.3, medPegangMnt: 2, pctCepat: 100, nJualTerukur: 2 }).label === "netral");
+  u("potensi ≥2× 55 %, median 1,8× → bagus", labelKol(st({ pct2x: 55, medPengikut: 1.8 })).label === "bagus");
+  u("≥2× 8 % → sampah", labelKol(st({ pct2x: 8 })).label === "sampah");
+  u("70 % token dijual ≤15 mnt → cepat jual", labelKol(st({ pct2x: 60, medPengikut: 2, pctCepat: 70, nJualTerukur: 10 })).label === "cepatJual");
+  u("n=3 → data kurang", labelKol(st({ nDinilai: 3 })).label === "kurang");
+  u("jual terukur < 4 → bukan cepat jual", labelKol(st({ pctCepat: 100, nJualTerukur: 2 })).label === "netral");
+  console.log("== susunEpisode ==");
+  const e1 = susunEpisode([
+    { id: 1, k: "a", chain: "robinhood", ca: "0xx", aksi: "buy", pada: 200 },   // backfill terlambat: id kecil, waktu belakangan
+    { id: 2, k: "a", chain: "robinhood", ca: "0xx", aksi: "buy", pada: 100 },
+    { id: 3, k: "a", chain: "robinhood", ca: "0xx", aksi: "sell", pada: 90 },   // jual SEBELUM beli pertama → diabaikan
+    { id: 4, k: "a", chain: "robinhood", ca: "0xx", aksi: "sell", pada: 210 },
+    { id: 5, k: "a", chain: "base", ca: "0xx", aksi: "buy", pada: 50 },         // CA sama, chain beda → episode terpisah
+  ]);
+  const rh = e1.get("a|robinhood|0xx");
+  u("beli pertama = baris paling awal menurut waktu (id 2, bukan id 1)", rh?.idBeli === 2 && rh.beli1 === 100, rh);
+  u("jual pertama = jual SESUDAH beli pertama (210, bukan 90)", rh?.jual1 === 210, rh);
+  u("chain beda = episode terpisah", e1.size === 2 && e1.get("a|base|0xx")?.jual1 === null, [...e1.keys()]);
   console.log(`${l2} lulus, ${g2} gagal (rapor)`); if (g2) process.exit(1);
 });
