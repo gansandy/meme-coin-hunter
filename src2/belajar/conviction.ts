@@ -192,7 +192,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     // koreksi 70 % lalu jual 1,5× (dip-kertas). Tidak memengaruhi kartu.
     if (a.chain === "solana" && getConfig().ujiKertas.aktif) {
       const beliToken = semua.filter(isBeli).map((x) => ({ id: x.id, pada: x.pada, handle: x.handle }));
-      void import("./dipKonfluensi.js").then((m) => { if (m.pemicuD(beliToken, { id: a.id, pada: a.pada, handle: a.handle })) m.catatSinyalD(a.ca!, a.handle, a.pada, a.mcap_usd ?? null); })
+      void import("./dipKonfluensi.js").then((m) => (m.pemicuD(beliToken, { id: a.id, pada: a.pada, handle: a.handle }) ? m.catatSinyalD(a.ca!, a.handle, a.pada, a.mcap_usd ?? null) : false))
         .catch((err) => logger.warn({ err: String(err) }, "conviction: catat paper D70 gagal"));
     }
     // PEMBANDING conv_a: beli PERTAMA KOL di token Solana (sampel deterministik 1/3 per CA supaya kuota GMGN hemat), exit sama.

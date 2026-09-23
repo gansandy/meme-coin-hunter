@@ -1,6 +1,6 @@
 // UJI PAPER conv_d70 (24 Sep 2026) — fungsi murni langkahD70 & pemicuD. Tanpa jaringan.
 //   npx tsx src2/alat/uji-dip-kertas.ts
-import { langkahD70, langkahS50, pemicuD, type KeadaanD } from "../belajar/dipKonfluensi.js";
+import { langkahD70, langkahS50, langkahK15, pemicuD, type KeadaanD } from "../belajar/dipKonfluensi.js";
 
 let lulus = 0, gagal = 0;
 const uji = (n: string, ok: boolean, d?: unknown) => { if (ok) { lulus++; console.log(`  ✓ ${n}`); } else { gagal++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
@@ -36,6 +36,13 @@ console.log("== langkahS50 ==");
   uji("patokan = close lilin pertama, BUKAN puncak (8)", s.puncak === 4, s);
   uji("masuk close ≤ 0,5×patokan → close×1,02", Math.abs((s.hargaMasuk ?? 0) - 1.938) < 1e-9, s);
   uji("keluar close ≥ 1,5× → close×0,98", s.alasan === "tp" && Math.abs((s.hargaKeluar ?? 0) - 2.94) < 1e-9, s);
+}
+
+console.log("== langkahK15 (kontrol) ==");
+{
+  const s = langkahK15(kosong, L([[5, 3, 4, 0], [9, 3, 6.2, 1]]), t0);
+  uji("kontrol masuk di close lilin pertama ×1,02", Math.abs((s.hargaMasuk ?? 0) - 4.08) < 1e-9, s);
+  uji("kontrol keluar close ≥ 1,5× (6,2 ≥ 6,12)", s.alasan === "tp" && Math.abs((s.hargaKeluar ?? 0) - 6.076) < 1e-9, s);
 }
 
 console.log("== pemicuD ==");
