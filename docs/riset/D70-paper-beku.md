@@ -157,3 +157,5 @@ meremehkan drawdown mark-to-market (posisi terbuka dinilai di modal).
 ## Eksplorasi 05:43 — mekanisme S50: status jual 2 KOL pertama saat masuk (copyfomo SOL, kausal)
 kedua sudah jual n29 +37 % (menang 79 %) · satu sudah jual n67 +23 % (70 %) · belum ada jual n40 +38 % (80 %) → pantulan tidak bergantung
 pada KOL masih memegang. (Pecahan "total KOL ≥ 4 → +61 %" memakai jumlah KOL yang baru diketahui belakangan = LOOK-AHEAD, tidak boleh dipakai.)
+Versi kausal (05:44): jumlah KOL yang SUDAH beli saat masuk S50 — 2 KOL n98 +31 % · 3 KOL n27 +29 % · ≥ 4 KOL n11 +33 % → tidak berbeda;
+angka "≥ 4 KOL +61 %" sepenuhnya artefak look-ahead.
