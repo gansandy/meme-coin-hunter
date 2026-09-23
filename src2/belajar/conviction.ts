@@ -179,6 +179,12 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     const semua = ambil.all(a.ca, a.chain, a.pada - cfg.jendelaHari * 86_400_000) as AlertKol[];
     const h = evaluasiPemicu(semua, a, kolBagus, opsi);
     if (h.pemicu.length) kandidat.set(`${a.chain}|${a.ca}`, { a, h });
+    // PAPER F (riset 24 Sep, docs/riset/ikut-wallet-latensi-24sep.md): averaging Solana per token +25 % dengan jual semua 2×,
+    // tanpa SL, 7 hari. Dicatat ke uji kertas grup "conv_f" TANPA saringan (sama dengan backtest); tidak memengaruhi kartu.
+    if (a.chain === "solana" && h.pemicu.some((p) => p.jenis === "averaging")) {
+      const g = getConfig().ujiKertas.grup.find((x) => x.aktif && x.nama === "conv_f");
+      if (g) void import("./ujiKertas.js").then((m) => m.catatCaUji(g, a.ca!, "solana", a.handle, a.pada, nowMs)).catch((err) => logger.warn({ err: String(err) }, "conviction: catat paper F gagal"));
+    }
   }
   out.kandidat = kandidat.size;
   const kirimJam = kvGetJson<number[]>("conviction_kirim_jam", []).filter((t) => nowMs - t < 3_600_000);
