@@ -149,13 +149,16 @@ export function daftarWalletCepat(maks: number, tambahan: string[]): WalletPanta
     const st = JSON.parse(kvGet("edge_trader_solana") ?? "null") as { lolos?: Array<{ handle?: string }> } | null;
     for (const l of st?.lolos ?? []) if (l.handle) set.add(l.handle.toLowerCase());
   } catch { /* abaikan */ }
-  if (set.size === 0) return [];
+  const out0: WalletPantau[] = [];
+  // KAWANAN (24 Sep): wallet bagus dari config kawanan.dompet didengar LEBIH DULU (alamat mentah, tanpa fomo_wallet)
+  if (getConfig().kawananDompet.aktif) for (const d of getConfig().kawananDompet.dompet) out0.push({ wallet: d.w, handle: d.label });
+  if (set.size === 0) return out0.slice(0, maks);
   const blokir = new Set(getConfig().fomoWallet.walletBlokir.map((w) => w.toLowerCase()));
   const rows = db.prepare(
     "SELECT handle, wallet, hits FROM fomo_wallet WHERE chain = 'solana' AND wallet IS NOT NULL ORDER BY hits DESC, last_seen DESC",
   ).all() as Array<{ handle: string; wallet: string; hits: number }>;
-  const out: WalletPantau[] = [];
-  const sudah = new Set<string>();
+  const out: WalletPantau[] = [...out0];
+  const sudah = new Set<string>(out0.map((x) => x.wallet));
   for (const r of rows) {
     if (!set.has((r.handle ?? "").toLowerCase())) continue;
     if (blokir.has(r.wallet.toLowerCase()) || sudah.has(r.wallet)) continue;

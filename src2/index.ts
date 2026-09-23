@@ -94,6 +94,9 @@ async function main(): Promise<void> {
       const { bukuCallHasilTick } = await import("./belajar/bukuCall.js");
       await bukuCallHasilTick();
     });
+    // KAWANAN DOMPET BAGUS (24 Sep 2026): sinyal tiap 60 dtk, simulasi gaya masuk tiap 5 mnt (paper).
+    registerJob("kawanan-dompet", () => 60_000, async () => { if (!getConfig().kawananDompet.aktif) return; const m = await import("./belajar/kawananDompet.js"); m.kawananTick(); });
+    registerJob("kawanan-dompet-nilai", () => 5 * 60_000, async () => { if (!getConfig().kawananDompet.aktif) return; const m = await import("./belajar/kawananDompet.js"); await m.kawananNilaiTick(); });
     // WALLET PEMIMPIN (24 Sep 2026): hitung ulang tiap jam + ringkasan per jam ke chat utama (bukan GanCrypto).
     registerJob("pemimpin", () => 60 * 60_000, async () => {
       if (!getConfig().pemimpin.aktif) return;
