@@ -87,7 +87,7 @@ function rekeningD(arm: ArmDip) {
   return hitungRekening(baris, rek, cfg.modalUsd, (x, ch) => nilaiBersih(x, cfg.modalUsd, feeTotalPct({ chain: ch }), biayaTetapPerTxUsd(ch)));
 }
 
-// ── v2 (24 Sep ±04:45, arahan Astra): identitas aset dari metadata Jupiter + fill dari QUOTE pertama sesudah keputusan ──
+// ── v2 (24 Sep 04:28, arahan Astra): identitas aset dari metadata Jupiter + fill dari QUOTE pertama sesudah keputusan ──
 const JUP = "https://lite-api.jup.ag";
 const SOL = "So11111111111111111111111111111111111111112";
 const TAG_BUKAN_MEME = ["xstocks", "stocks", "rwa", "stablecoin"];

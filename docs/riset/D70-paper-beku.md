@@ -38,7 +38,7 @@ jual close ≥ 1,5×, 7 hari, tanpa SL — copyfomo SOL n136 **+31 %** (tanpa-2 
 Robinhood n167 **+8 %** (+5). Pemicu, rekening terpisah ($50/$5/10 slot/−$25), jadwal & laporan sama dengan conv_d70.
 Kode: `ATURAN_S50`, `langkahS50` (uji 13/13). Kedua arm berbagi sinyal (satu baris per arm per token).
 
-## VERSI 2 — 24 Sep ±04:50 WIB (arahan Astra jawaban/20260924-0420; masih dalam masa penerimaan data, belum ada sinyal tercatat)
+## VERSI 2 — 24 Sep 04:28 WIB (arahan Astra jawaban/20260924-0420; masih dalam masa penerimaan data, belum ada sinyal tercatat)
 1. **Arm kontrol `k15`**: masuk LANGSUNG pada sinyal konfluensi yang sama (close lilin pertama ≥ sinyal+120 dtk ×1,02), TP 1,5×/7 hari/biaya/rekening sama.
    Backtest (isi di OPEN lilin berikutnya): kontrol copyfomo SOL −11 %, on-chain ≥$200k −12 %, RH −10 % vs S50 +31/+22/+9 %, D70 +31/+25/−2 %.
 2. **Fill berbasis quote**: keputusan tetap dari close lilin 15 mnt; harga simulasi = quote Jupiter PERTAMA saat diproses (beli $5 →
