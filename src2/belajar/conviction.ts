@@ -1,5 +1,5 @@
 // SINYAL CONVICTION (23 Sep 2026, perintah pemilik) → topik 💎 CONVICTION di grup GanCrypto.
-// Sumber: alert beli/jual KOL copyfomo (kol_alert) + thesis KOL (thesis_kol). Tiga pemicu (backtest 3–23 Sep, 20 hari):
+// Sumber: alert beli/jual KOL copyfomo (kol_alert) + thesis KOL (thesis_kol copyfomo + thesis fomoleaderboardfeed di buku_call). Tiga pemicu (backtest 3–23 Sep, 20 hari):
 //   📉 AVERAGING  — KOL yang sudah ≥ 3× beli & BELUM PERNAH jual membeli lagi di MC ≤ 50 % dari MC beli tertingginya
 //                   (pola RugDalio di ALLINU: 39 beli, 0 jual, tetap beli 1,2M → 305k lalu naik ke 26M)
 //   👥 KONFLUENSI — ≥ 2 KOL berbeda beli token yang sama dalam 30 mnt (ALLINU: KOL ke-2 masuk di 961k)
@@ -190,7 +190,13 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     const kolWallet = cocok("SELECT wallet w, handle n FROM fomo_wallet WHERE chain = ?", a.chain).filter((r) => !h.kol.some((k) => k.handle.toLowerCase() === String(r.n).toLowerCase()));
     let holder: ReturnType<typeof nilaiHolderNewPair> | null = null;
     if (s.newPair) { const hm = await fetchTopHoldersMentah(a.chain as Chain, a.ca!, 50).catch(() => null); if (hm) holder = nilaiHolderNewPair(hm as HolderMentah[], a.chain!, getConfig().bukuCall.wallet); }
-    const thesis = db.prepare("SELECT handle, teks FROM thesis_kol WHERE ca = ? AND pada >= ? ORDER BY pada DESC LIMIT 30").all(a.ca, nowMs - 3 * 86_400_000) as Array<{ handle: string; teks: string | null }>;
+    // Thesis dari DUA sumber: copyfomo (thesis_kol) + fomoleaderboardfeed (buku_call aksi 'thesis', teks mentah → baris
+    // sesudah judul "$SYM thesis handle (@x)" sampai sebelum "Position:").
+    const thesis = [
+      ...(db.prepare("SELECT handle, teks, pada FROM thesis_kol WHERE ca = ? AND pada >= ? ORDER BY pada DESC LIMIT 30").all(a.ca, nowMs - 3 * 86_400_000) as Array<{ handle: string; teks: string | null; pada: number }>),
+      ...(db.prepare("SELECT caller handle, teks, pada FROM buku_call WHERE ca = ? AND aksi = 'thesis' AND pada >= ? ORDER BY pada DESC LIMIT 30").all(a.ca, nowMs - 3 * 86_400_000) as Array<{ handle: string; teks: string | null; pada: number }>)
+        .map((t) => ({ ...t, teks: (t.teks ?? "").split(/\r?\n/).slice(1).map((l) => l.trim()).filter((l) => l && !/^(Position|Unrealized|Market cap|Proceeds|Remaining|Realized)/.test(l))[0] ?? "" })), // baris pertama = thesis (Inggris); baris ke-2 terjemahan Mandarin dibuang
+    ].sort((x, y) => y.pada - x.pada);
     const thesisUnik = [...new Map(thesis.filter((t) => t.teks && t.teks.trim()).map((t) => [t.handle.toLowerCase(), t])).values()];
     const skor = h.kol.reduce((x, k) => x + (k.bagus ? 2 : 1), 0) + (averaging ? 2 : 0) + Math.min(2, thesisUnik.length) + 2 * ssw.length - 2 * samping.length;
     const sym = a.symbol ?? s.symbol ?? "?";
