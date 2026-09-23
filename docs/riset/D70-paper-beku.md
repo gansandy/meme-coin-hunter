@@ -136,3 +136,8 @@ jeda 0 / 60 / 300 dtk: avg +29/+20/+28 %, median −14/−17/−19 %, tanpa-2 +5
 ## Eksplorasi 05:36 — kawanan wallet top GMGN (228 sinyal ≥ 2 wallet ≤ 10 mnt) dengan aturan yang sama
 S50 n128 −11 % · D70 n128 −6 % · langsung n226 −11 % (≥ $200k: −4/−4/−7). Pola "tunggu jatuh" TIDAK berlaku di sini;
 positif hanya pada konfluensi KOL copyfomo (KOL manusia berpengikut). Dugaan mekanisme (belum terbukti): arus pengikut masuk lalu keluar → pantulan.
+
+## Eksplorasi 05:39 — konfluensi pengguna Fomo (degentape, ≥ $200k, sinyal 22–23 Sep, horizon terpotong 1–2 hari)
+S50 n71 +5 % (tanpa-2 +2, menang 51 %) · D70 n56 +14 % (+8, 59 %) · langsung n140 −19 % (−21, 29 %). $200k–2 jt: +8 / +15 / −17; ≥ $2 jt: −9 / +4 / −24.
+Rekap populasi (menunggu − langsung): copyfomo SOL +42, on-chain KOL +34, BSC +28, RH +19, degentape +24…+33, GMGN-KOL +15, kawanan wallet top 0…+5.
+Pola relatif konsisten; untung absolut hanya populasi KOL/pengguna Fomo; D70 ≥ S50 di 3 dari 5 populasi (primer tetap S50).
