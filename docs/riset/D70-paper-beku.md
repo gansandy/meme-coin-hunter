@@ -113,3 +113,7 @@ Dasar Fib = low 24 j sebelum sinyal; puncak = high sesudah sinyal (lilin sebelum
 Zona 50–60 %/fib 0,618 hampir selalu tercapai tetapi lebih dangkal → hasil lebih kecil; TP "kembali ke fib 0,382" lebih buruk dari 1,5×.
 Banyak token lahir < 24 j sebelum sinyal → low ≈ 0 → level Fib ≈ % dari puncak.
 Kartu Conviction pemicu konfluensi kini memuat baris "Level tunggu S50" (info, label uji kertas) atas permintaan pemilik.
+
+## Eksplorasi 05:15 — S50 untuk pemicu kartu (KOL ke-2 ≤ 30 mnt) vs 30 mnt–24 j (copyfomo SOL, isi open berikut, biaya Jupiter)
+≤ 30 mnt: S50 n77/83 terisi +33 % (tanpa-2 +29, menang 77 %) vs beli langsung −14 %. 30 mnt–24 j: S50 +28 % vs −9 %.
+→ baris "Level tunggu S50" di kartu konfluensi (30 mnt) konsisten dengan data lama.
