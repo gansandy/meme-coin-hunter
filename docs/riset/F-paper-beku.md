@@ -27,3 +27,10 @@ Reproduksi backtest: `scratchpad/btAll.cjs`, `btAll2.cjs` (disalin ke docs/riset
 
 Tambahan 24 Sep 05:20 (kolom bukti, aturan tidak berubah): tiap posisi conv_* mencatat quote Jupiter nyata $5 (lite-api, beli→jual segera):
 `q_harga_masuk`, `q_roundtrip_pct`, `q_ms`, `q_gagal` (migrasi 122) — dasar menilai jalur eksekusi Jupiter (tanpa fee bot 1 %/leg).
+
+## Analisis sekunder DIDAFTARKAN SEBELUM data prospektif (24 Sep ±05:40 WIB)
+Validasi independen (wallet_activity GMGN, 30 hari, 86 wallet KOL; definisi F sama; masuk t+2 mnt; 2×/7 hari; biaya $5):
+F n83 → avg −33 %, median −75 %, menang 31 %. Per MC saat sinyal: <$20k n38 −50 % · $20–50k n23 −10 % · $50–200k n19 −34 %
+· ≥ $200k n3 +28 %. Sinyal F copyfomo hampir semua ≥ $200k (n18: +30 %, 12 menang; $50–200k n4: −46 %).
+→ Pada evaluasi akhir `conv_f` WAJIB dilaporkan juga terpisah untuk `mc_masuk ≥ $200k` vs `< $200k` (hipotesis: efek F hanya ada
+di token yang sudah besar; averaging di token mikro = menangkap token mati). Aturan arm tidak diubah.
