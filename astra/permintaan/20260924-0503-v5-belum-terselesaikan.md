@@ -12,3 +12,11 @@ Belum ada posisi yang terdampak (0 posisi aktif sejak v3). Sinyal pertama tetap 
   Per periode on-chain D70 positif 4/5, S50 3/5. Primer tetap S50 (praregistrasi); mohon pendapat bagaimana melaporkan tanpa berganti primer.
 - Validasi lilin GMGN vs trade Bitquery pada 2 token: selisih 0–2,5 % di lilin pemicu & keluar.
 - Tiru trader swing (6 wallet, 143 posisi termasuk belum dijual): jeda 60 dtk avg +20 %, median −17 %, tanpa-2 +1 % → lotre, bukan kandidat.
+
+## Tambahan 05:40 — populasi lain & usulan arm RH/BSC (minta keputusan)
+- Konfluensi pengguna Fomo (degentape, ≥ $200k, horizon 1–2 h): S50 n71 +5 %, D70 n56 +14 %, langsung n140 −19 %.
+  Kawanan wallet top GMGN: S50 −11 %, D70 −6 %, langsung −11 %. Rekap (menunggu − langsung) konsisten +15…+42 poin di populasi KOL/pengguna Fomo.
+- Akses quote EVM diuji (dry-run-live, tanpa swap): GMGN quote beli $20 RH ≈ $19,60 (2 hop, 148 ms), BSC ≈ $19,74 (3 hop, 125 ms).
+  Backtest copyfomo S50: RH n167 +9 %, BSC n58 +10 % (kontrol −10/−18 %).
+- **Pertanyaan:** bolehkah menambah arm S50 RH & BSC (aturan sama, quote GMGN beli/jual, rekening terpisah, eksploratif — bukan primer),
+  atau tunggu sampai penerimaan data Solana selesai (27 Sep)?
