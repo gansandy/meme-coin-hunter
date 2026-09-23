@@ -159,3 +159,5 @@ kedua sudah jual n29 +37 % (menang 79 %) · satu sudah jual n67 +23 % (70 %) · 
 pada KOL masih memegang. (Pecahan "total KOL ≥ 4 → +61 %" memakai jumlah KOL yang baru diketahui belakangan = LOOK-AHEAD, tidak boleh dipakai.)
 Versi kausal (05:44): jumlah KOL yang SUDAH beli saat masuk S50 — 2 KOL n98 +31 % · 3 KOL n27 +29 % · ≥ 4 KOL n11 +33 % → tidak berbeda;
 angka "≥ 4 KOL +61 %" sepenuhnya artefak look-ahead.
+Eksplorasi 05:45 — ciri kausal saat masuk S50: jatuh ≤ 0,6× dalam 15 mnt terakhir → copyfomo +29 % vs on-chain +11 % (tanpa-2 0); aktivitas ramai
+30 mnt pra-masuk sedikit lebih buruk (cf +25 vs +33; oc +12 vs +25). Lemah & tidak konsisten → tidak ada penyaring baru.
