@@ -10,6 +10,7 @@ import { fetchKlineOpenRentang } from "../collectors/gmgnOpen.js";
 import { hitungRekening, nilaiBersih, type KeadaanRekening } from "./ujiKertas.js";
 import { biayaTetapPerTxUsd, feeTotalPct } from "../dagang/biaya.js";
 import { logger } from "../util/logger.js";
+import { notify } from "../events.js";
 
 export const ATURAN_D70 = { ddPct: 70, tpX: 1.5, slipMasuk: 1.02, slipKeluar: 0.98, mulaiDetik: 120, umurJam: 168, jendelaKolJam: 24, mcMaksUsd: 50_000_000 } as const;
 // Arm kedua (dibekukan ±04:22, sebelum data prospektif): patokan = HARGA SINYAL (close lilin pertama ≥ sinyal+120 dtk), masuk saat
@@ -83,7 +84,7 @@ export function pemicuD(alerts: Array<{ id: number; pada: number; handle: string
   return urut.length >= 2 && urut[1]![0] === hb && urut[1]![1] === baru.pada && baru.pada - urut[0]![1] <= jendelaJam * 3_600_000;
 }
 
-type BarisD = { id: number; arm: ArmDip; ca: string; chain: string; pada: number; status: string; puncak: number | null; dinilai_sampai: number | null; masuk_ts: number | null; harga_masuk: number | null; keluar_ts: number | null; harga_keluar: number | null; alasan_keluar: string | null; harga_terakhir: number | null };
+type BarisD = { id: number; arm: ArmDip; ca: string; chain: string; pada: number; mc_sinyal: number | null; status: string; puncak: number | null; dinilai_sampai: number | null; masuk_ts: number | null; harga_masuk: number | null; keluar_ts: number | null; harga_keluar: number | null; alasan_keluar: string | null; harga_terakhir: number | null };
 
 /** Rekening per arm. `biasa`: posisi terbuka/belum terselesaikan dinilai close terakhir. `stres`: posisi tanpa harga segar (> 6 jam
  *  tanpa lilin, atau keluar sudah diputuskan tetapi belum ada quote jual) dinilai 0 = skenario rugi penuh, BUKAN penjualan.
@@ -215,6 +216,16 @@ export async function dipKertasTick(nowMs = Date.now(), maks = 12, deps: DepsDip
       db.prepare(`UPDATE dip_kertas SET ${k.map((x) => `${x} = ?`).join(", ")} WHERE id = ?`).run(...k.map((x) => kolom[x] as never), r.id);
     };
     if (st.peristiwa === "masuk") {
+      // INFO TRADING MANUAL (saklar ujiKertas.notifS50, izin pemilik): level S50 tercapai → pesan ke chat bot utama (bukan grup)
+      if (r.arm === "s50" && getConfig().ujiKertas.notifS50) {
+        const mcKini = r.mc_sinyal && st.puncak && st.terakhir ? (r.mc_sinyal * st.terakhir) / st.puncak : null;
+        const k = (v: number | null) => (v === null ? "?" : v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : `$${Math.round(v / 1e3)}k`);
+        notify(`🎯 Level S50 tercapai (uji kertas, BELUM terbukti)
+MC ≈ ${k(mcKini)} (≤ 50% harga saat konfluensi, MC sinyal ${k(r.mc_sinyal)})
+Target jual ≈ MC ${k(mcKini ? mcKini * 1.5 : null)} (1,5×) · maks 7 hari sejak sinyal · tanpa SL
+${r.ca}
+https://gmgn.ai/sol/token/${r.ca}`);
+      }
       const rek = rekeningD(r.arm, nowS);
       if (!rek.bolehBuka) { upd({ status: "tidak_terisi", alasan_status: rek.alasan, puncak: st.puncak, dinilai_sampai: terakhirTutup }); continue; }
       // isi NYATA = quote sekarang; lilin sesudah pemicu dalam batch ini dilewati (belum berposisi saat itu)
