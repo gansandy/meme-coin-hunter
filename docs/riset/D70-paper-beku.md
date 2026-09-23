@@ -141,3 +141,15 @@ positif hanya pada konfluensi KOL copyfomo (KOL manusia berpengikut). Dugaan mek
 S50 n71 +5 % (tanpa-2 +2, menang 51 %) · D70 n56 +14 % (+8, 59 %) · langsung n140 −19 % (−21, 29 %). $200k–2 jt: +8 / +15 / −17; ≥ $2 jt: −9 / +4 / −24.
 Rekap populasi (menunggu − langsung): copyfomo SOL +42, on-chain KOL +34, BSC +28, RH +19, degentape +24…+33, GMGN-KOL +15, kawanan wallet top 0…+5.
 Pola relatif konsisten; untung absolut hanya populasi KOL/pengguna Fomo; D70 ≥ S50 di 3 dari 5 populasi (primer tetap S50).
+
+## Eksplorasi 05:41 — simulasi rekening kronologis ($50, $5/posisi, 10 slot, berhenti bila ekuitas ≤ $25; biaya Jupiter; posisi terbuka dinilai di modal)
+| sumber | arm | posisi | terlewat (slot/kas) | rekening akhir | max drawdown (realisasi) |
+|---|---|---|---|---|---|
+| copyfomo SOL 3–23 Sep | S50 | 84 | 52 | $160 | 20 % |
+| | D70 | 71 | 77 | $131 | 21 % |
+| | k15 | 44 | 107 | $46 | 54 % |
+| on-chain KOL 25 Jul–20 Sep | S50 | 154 | 38 | $242 | 20 % |
+| | D70 | 148 | 48 | $214 | 31 % |
+| | k15 | 40 | 174 | $8 | 88 % |
+Slot terkunci oleh posisi tanpa SL (sampai 7 hari) → banyak sinyal terlewat; kapasitas modal ikut menentukan hasil. Drawdown realisasi
+meremehkan drawdown mark-to-market (posisi terbuka dinilai di modal).
