@@ -29,6 +29,8 @@ export function labelPendek(r: RaporKol | undefined): string {
 
 export interface AlertKol { id: number; pada: number; handle: string; arah: string; chain: string | null; ca: string | null; symbol: string | null; size_usd: number | null; mcap_usd: number | null }
 export const isBeli = (a: { arah: string }) => /^(beli|buy)$/i.test(a.arah);
+/** Sampel deterministik 1/3 per CA (hash FNV-1a) untuk arm pembanding paper conv_a. */
+export function sampelSepertiga(ca: string): boolean { let h = 2166136261; for (let i = 0; i < ca.length; i++) { h ^= ca.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % 3 === 0; }
 export const isJual = (a: { arah: string }) => /^(jual|sell)$/i.test(a.arah);
 
 export interface KolRingkas { handle: string; nBeli: number; nJual: number; usd: number; mcMaks: number | null; mcMin: number | null; bagus: boolean; pertama: number }
@@ -184,6 +186,11 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     if (a.chain === "solana" && h.pemicu.some((p) => p.jenis === "averaging")) {
       const g = getConfig().ujiKertas.grup.find((x) => x.aktif && x.nama === "conv_f");
       if (g) void import("./ujiKertas.js").then((m) => m.catatCaUji(g, a.ca!, "solana", a.handle, a.pada, nowMs)).catch((err) => logger.warn({ err: String(err) }, "conviction: catat paper F gagal"));
+    }
+    // PEMBANDING conv_a: beli PERTAMA KOL di token Solana (sampel deterministik 1/3 per CA supaya kuota GMGN hemat), exit sama.
+    if (a.chain === "solana" && !semua.some((x) => x.id !== a.id && isBeli(x) && x.pada <= a.pada) && sampelSepertiga(a.ca!)) {
+      const g = getConfig().ujiKertas.grup.find((x) => x.aktif && x.nama === "conv_a");
+      if (g) void import("./ujiKertas.js").then((m) => m.catatCaUji(g, a.ca!, "solana", a.handle, a.pada, nowMs)).catch((err) => logger.warn({ err: String(err) }, "conviction: catat paper A gagal"));
     }
   }
   out.kandidat = kandidat.size;

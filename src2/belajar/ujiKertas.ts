@@ -14,6 +14,7 @@ import { benderaPonyin } from "./early.js";
 import { nilaiHolderNewPair, type HolderMentah } from "./bukuCallWallet.js";
 import { logger } from "../util/logger.js";
 import { bacaPemimpin } from "./pemimpin.js";
+import { biayaTetapPerTxUsd, feeTotalPct } from "../dagang/biaya.js";
 
 const num = (v: unknown): number | null => { if (v === null || v === undefined || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
 const H = 3_600_000, TUJUH_HARI = 7 * 24 * H;
@@ -64,6 +65,38 @@ export function nilaiVarianD(kenaTp: boolean, kena10: boolean, stop: boolean, te
   return 0.5 * 2 + 0.25 * 10 + 0.25 * (stop ? 10 : Math.max(terakhirX, 10));
 }
 
+/** NILAI BERSIH per 1 modal (24 Sep, Astra: biaya eksplisit pada UKURAN posisi, bukan % rata):
+ *  fee persen per leg (bot + pool) dua kali + biaya tetap per tx (prioritas/tip/base) dua kali. */
+export function nilaiBersih(x: number, modalUsd: number, feePctLeg: number, tetapPerTxUsd: number): number {
+  const p = feePctLeg / 100;
+  return (x * (1 - p) * (1 - p) * modalUsd - 2 * tetapPerTxUsd) / modalUsd;
+}
+
+export interface KeadaanRekening { kas: number; ekuitas: number; aktif: number; tutup: number; tidakTerisi: number; unknown: number; realisasi: number; bolehBuka: boolean; alasan: string | null }
+type BarisRek = { status: string | null; hasil_x: number | null; chain: string | null };
+/** FUNGSI MURNI: saldo satu rekening grup (kas = modal awal − modal terpakai + nilai bersih posisi yang sudah tutup). */
+export function hitungRekening(rows: BarisRek[], rek: { modalAwalUsd: number; maksSlot: number; batasRugiUsd: number }, modalUsd: number, bersih: (x: number, chain: string | null) => number): KeadaanRekening {
+  let kas = rek.modalAwalUsd, ekuitas = 0, aktif = 0, tutup = 0, tidakTerisi = 0, unknown = 0, realisasi = 0;
+  for (const r of rows) {
+    if (r.status === "tidak_terisi") { tidakTerisi++; continue; }
+    if (r.status === "unknown") { unknown++; continue; }
+    kas -= modalUsd;
+    const nilai = r.hasil_x === null ? modalUsd : modalUsd * bersih(r.hasil_x, r.chain); // belum dinilai = tanda di modal
+    if (r.status === "tutup") { tutup++; kas += nilai; realisasi += nilai - modalUsd; } else { aktif++; ekuitas += nilai; }
+  }
+  ekuitas += kas;
+  const alasan = aktif >= rek.maksSlot ? `slot penuh (${aktif}/${rek.maksSlot})`
+    : ekuitas <= rek.modalAwalUsd - rek.batasRugiUsd ? `batas rugi rekening (ekuitas $${ekuitas.toFixed(2)})`
+    : kas < modalUsd ? `kas kurang ($${kas.toFixed(2)})` : null;
+  return { kas, ekuitas, aktif, tutup, tidakTerisi, unknown, realisasi, bolehBuka: alasan === null, alasan };
+}
+function keadaanRekeningGrup(g: GrupUji): KeadaanRekening | null {
+  if (!g.rekening) return null;
+  const modal = getConfig().ujiKertas.modalUsd;
+  const rows = getDb().prepare("SELECT status, hasil_x, chain FROM uji_kertas WHERE grup = ?").all(g.nama) as BarisRek[];
+  return hitungRekening(rows, g.rekening, modal, (x, ch) => nilaiBersih(x, modal, feeTotalPct({ chain: ch }), biayaTetapPerTxUsd(ch)));
+}
+
 async function tebakChain(ca: string): Promise<Chain | null> {
   if (!ca.startsWith("0x")) return "solana";
   try {
@@ -97,9 +130,13 @@ export async function catatCaUji(g: GrupUji, ca: string, chainDiketahui: Chain |
     const bd = benderaPonyin({ freshRate: num((raw.stat as Record<string, unknown> | undefined)?.fresh_wallet_rate), medianSaldoTop: saldo.length ? saldo[Math.floor(saldo.length / 2)]! : null, holder, mcSekarang: null, mcSinyal: null, chain }, getConfig().early.bendera);
     const nBd = [bd.fresh, bd.saldoKecil, bd.holderCuriga].filter(Boolean).length;
     const lolos = s.lolos && nBd < 2;
-    const r = db.prepare(`INSERT OR IGNORE INTO uji_kertas (grup, chain, ca, pengirim, pada, harga_masuk, mc_masuk, lolos_filter, alasan_filter, tp_modal_x, moonbag_x, dinilai_sampai)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(g.nama, chain, ca, pengirim.slice(0, 60), pada, harga, mc, lolos ? 1 : 0, [...s.alasan, ...bd.teks].join("; ").slice(0, 300) || null, g.tpModalX, g.moonbagX, nowMs);
+    // status rekening: tanpa harga = unknown (bukan profit 0); slot penuh / batas rugi = tidak_terisi (tetap tercatat)
+    const rek = keadaanRekeningGrup(g);
+    const status = !(harga && harga > 0) ? "unknown" : rek && !rek.bolehBuka ? "tidak_terisi" : "aktif";
+    const alasanStatus = status === "unknown" ? "harga GMGN tidak tersedia" : status === "tidak_terisi" ? rek!.alasan : null;
+    const r = db.prepare(`INSERT OR IGNORE INTO uji_kertas (grup, chain, ca, pengirim, pada, harga_masuk, mc_masuk, lolos_filter, alasan_filter, tp_modal_x, moonbag_x, dinilai_sampai, status, alasan_status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(g.nama, chain, ca, pengirim.slice(0, 60), pada, harga, mc, lolos ? 1 : 0, [...s.alasan, ...bd.teks].join("; ").slice(0, 300) || null, g.tpModalX, g.moonbagX, nowMs, status, alasanStatus);
     return r.changes > 0;
   } finally { sedangDiproses.delete(`${g.nama}|${ca}`); }
 }
@@ -172,7 +209,7 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
   const cfg = getConfig().ujiKertas;
   if (!cfg.aktif) return 0;
   const db = getDb();
-  const rows = db.prepare(`SELECT * FROM uji_kertas WHERE selesai = 0 AND harga_masuk > 0 AND (dinilai_sampai IS NULL OR dinilai_sampai < ?) ORDER BY dinilai_sampai LIMIT ?`)
+  const rows = db.prepare(`SELECT * FROM uji_kertas WHERE selesai = 0 AND harga_masuk > 0 AND COALESCE(status, 'aktif') NOT IN ('tidak_terisi', 'unknown') AND (dinilai_sampai IS NULL OR dinilai_sampai < ?) ORDER BY dinilai_sampai LIMIT ?`)
     .all(nowMs - 15 * 60_000, cfg.maksNilaiPerTick) as Array<Record<string, number & string>>;
   let n = 0;
   for (const r of rows) {
@@ -192,10 +229,12 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
     const lilinSesudah = lil.filter((c) => c.ts * 1000 >= Number(r.pada));
     const dd = jalankanVarianD({ kenaTp: !!r.kena_tp_modal, kena10: !!r.d_kena10, stop: !!r.d_stop }, lilinSesudah, Number(r.harga_masuk));
     // selesai bila KEDUA varian sudah keluar penuh (A: moonbag kena; D: sisa keluar di SL 10×) atau 7 hari lewat
-    const selesai = (st.kenaMoon && dd.stop) || sampai >= Number(r.pada) + TUJUH_HARI ? 1 : 0;
-    db.prepare(`UPDATE uji_kertas SET dinilai_sampai = ?, puncak_x = ?, kena_tp_modal = ?, kena_moonbag = ?, harga_terakhir = ?, hasil_x = ?, selesai = ?, d_kena10 = ?, d_stop = ?, d_hasil_x = ? WHERE id = ?`)
+    // jual-semua (tp = moonbag, grup conv_*) → keluar penuh begitu TP kena; varian D tidak relevan untuk grup itu
+    const jualSemua = Number(r.tp_modal_x) === Number(r.moonbag_x);
+    const selesai = (st.kenaMoon && (dd.stop || jualSemua)) || sampai >= Number(r.pada) + TUJUH_HARI ? 1 : 0;
+    db.prepare(`UPDATE uji_kertas SET dinilai_sampai = ?, puncak_x = ?, kena_tp_modal = ?, kena_moonbag = ?, harga_terakhir = ?, hasil_x = ?, selesai = ?, d_kena10 = ?, d_stop = ?, d_hasil_x = ?, status = CASE WHEN ? = 1 THEN 'tutup' ELSE COALESCE(status, 'aktif') END WHERE id = ?`)
       .run(sampai, st.puncakX, st.kenaTp ? 1 : 0, st.kenaMoon ? 1 : 0, terakhirX * Number(r.harga_masuk), nilaiHasil(st.kenaTp, st.kenaMoon, terakhirX, Number(r.tp_modal_x), Number(r.moonbag_x)), selesai,
-        dd.kena10 ? 1 : 0, dd.stop ? 1 : 0, nilaiVarianD(dd.kenaTp, dd.kena10, dd.stop, dd.terakhirX ?? terakhirX), r.id);
+        dd.kena10 ? 1 : 0, dd.stop ? 1 : 0, nilaiVarianD(dd.kenaTp, dd.kena10, dd.stop, dd.terakhirX ?? terakhirX), selesai, r.id);
     n++;
     await new Promise((res) => setTimeout(res, 800));
   }
@@ -213,6 +252,11 @@ export function ringkasUjiKertas(): string {
     const semua = semuaMentah;
     const total = (db.prepare("SELECT COUNT(*) n FROM uji_kertas WHERE grup = ?").get(g.nama) as { n: number }).n;
     baris.push(`\n<b>${g.nama}</b> (TP modal ${g.tpModalX}× · moonbag ${g.moonbagX}×) — ${total} CA tercatat, ${semua.length} sudah dinilai`);
+    const rek = keadaanRekeningGrup(g);
+    if (rek && g.rekening) {
+      baris.push(`💼 rekening $${g.rekening.modalAwalUsd} (slot ${g.rekening.maksSlot}, batas rugi $${g.rekening.batasRugiUsd}, nilai BERSIH biaya): ekuitas $${rek.ekuitas.toFixed(2)} · kas $${rek.kas.toFixed(2)} · aktif ${rek.aktif} · tutup ${rek.tutup} (realisasi ${rek.realisasi >= 0 ? "+" : ""}$${rek.realisasi.toFixed(2)}) · tidak terisi ${rek.tidakTerisi} · unknown ${rek.unknown}${rek.bolehBuka ? "" : ` · ⛔ ${rek.alasan}`}`);
+      continue; // grup ber-rekening: varian A/D di bawah tidak relevan (jual semua di TP)
+    }
     for (const [label, x] of [
       [`A · semua (langsung aped)`, semua], [`A · lolos filter early`, semua.filter((r) => r.lolos_filter === 1)],
       [`D · semua (50%@2× · 25%@10× · sisa SL 10×)`, semua.filter((r) => r.d_hasil_x !== null).map((r) => ({ ...r, hasil_x: r.d_hasil_x!, kena_moonbag: r.d_kena10 }))],

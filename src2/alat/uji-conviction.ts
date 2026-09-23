@@ -183,3 +183,21 @@ import("../belajar/ujiKertas.js").then(({ jalankanVarianD, nilaiVarianD }) => {
   u("tidak pernah 2× → nilai = harga akhir 0,05×", nilaiVarianD(nol.kenaTp, nol.kena10, nol.stop, nol.terakhirX!) === 0.05, nol);
   console.log(`${l7} lulus, ${g7} gagal (varian D)`); if (g7) process.exit(1);
 });
+
+// ---- rekening paper conv_* (24 Sep): nilai bersih biaya, slot, batas rugi, status ----
+import("../belajar/ujiKertas.js").then(({ nilaiBersih, hitungRekening }) => {
+  let l8 = 0, g8 = 0; const u = (n: string, ok: boolean, d?: unknown) => { if (ok) { l8++; console.log(`  ✓ ${n}`); } else { g8++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
+  console.log("== rekening paper ==");
+  // 2× pada $5, fee 2,25 %/leg, tetap $0,207/tx → (2×0,9775²×5 − 0,414)/5 = 1,8284
+  u("nilai bersih 2× @ $5", Math.abs(nilaiBersih(2, 5, 2.25, 0.207) - (2 * 0.9775 * 0.9775 * 5 - 0.414) / 5) < 1e-12);
+  const rek = { modalAwalUsd: 50, maksSlot: 2, batasRugiUsd: 25 };
+  const b = (x: number) => x; // tanpa biaya supaya angka mudah dicek
+  const r1 = hitungRekening([{ status: "aktif", hasil_x: 1, chain: "solana" }, { status: "aktif", hasil_x: 0.5, chain: "solana" }], rek, 5, b);
+  u("2 aktif = slot penuh", !r1.bolehBuka && r1.aktif === 2 && Math.abs(r1.ekuitas - 47.5) < 1e-9, r1);
+  const r2 = hitungRekening([{ status: "tutup", hasil_x: 2, chain: "solana" }, { status: "tidak_terisi", hasil_x: null, chain: "solana" }, { status: "unknown", hasil_x: null, chain: "solana" }], rek, 5, b);
+  u("tutup 2× → kas 55; tidak_terisi & unknown tidak memakai kas", r2.bolehBuka && Math.abs(r2.kas - 55) < 1e-9 && r2.tidakTerisi === 1 && r2.unknown === 1 && Math.abs(r2.realisasi - 5) < 1e-9, r2);
+  const rugi = Array.from({ length: 5 }, () => ({ status: "tutup", hasil_x: 0, chain: "solana" }));
+  const r3 = hitungRekening(rugi, rek, 5, b);
+  u("5 posisi nol → ekuitas 25 = batas rugi → berhenti buka", !r3.bolehBuka && /batas rugi/.test(r3.alasan ?? ""), r3);
+  console.log(`${l8} lulus, ${g8} gagal (rekening)`); if (g8) process.exit(1);
+});
