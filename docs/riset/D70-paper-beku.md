@@ -132,3 +132,7 @@ Validasi sumber harga: lilin GMGN vs trade Bitquery (8DPB5j, 9GyRGm) selisih 0�
 
 ## Eksplorasi 05:34 — tiru trader swing (median tahan ≥ 1 j, MC ≥ 00k; 6 wallet, 143 posisi termasuk yang belum dijual)
 jeda 0 / 60 / 300 dtk: avg +29/+20/+28 %, median −14/−17/−19 %, tanpa-2 +5/+1/+1 %, menang 27–30 % → untung dari 1–2 runner (lotre), bukan kandidat.
+
+## Eksplorasi 05:36 — kawanan wallet top GMGN (228 sinyal ≥ 2 wallet ≤ 10 mnt) dengan aturan yang sama
+S50 n128 −11 % · D70 n128 −6 % · langsung n226 −11 % (≥ $200k: −4/−4/−7). Pola "tunggu jatuh" TIDAK berlaku di sini;
+positif hanya pada konfluensi KOL copyfomo (KOL manusia berpengikut). Dugaan mekanisme (belum terbukti): arus pengikut masuk lalu keluar → pantulan.
