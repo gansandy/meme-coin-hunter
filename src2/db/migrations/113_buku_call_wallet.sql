@@ -20,8 +20,8 @@ CREATE TABLE IF NOT EXISTS buku_call_token (
   umur_menit_saat_call REAL,        -- dari open_timestamp GMGN (NULL = tidak diketahui)
   jenis TEXT,                       -- new_pair | lanjutan | NULL (umur tidak diketahui)
   mcap_usd REAL,
-  total_fee_usd REAL,
-  rasio_fee_mc REAL,                -- total_fee_usd / mcap_usd (Ponyin: rendah = holder/volume buatan, BUKAN detektor rug)
+  total_fee_usd REAL,               -- (114: diganti nama total_fee_native, satuan SOL/ETH)
+  rasio_fee_mc REAL,                -- (114: diganti nama fee_sol_per_10k)
   label_fee TEXT,                   -- sehat | rendah | NULL
   -- cek holder (hanya jenis = new_pair)
   holder_dicek INTEGER,             -- jumlah holder wallet (bukan pool) yang dinilai

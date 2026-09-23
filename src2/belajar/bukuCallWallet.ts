@@ -3,7 +3,8 @@
 //
 //  A. Label token (sekali per CA, dekat call pertama):
 //     - jenis NEW PAIR (umur < bukuCall.wallet.newPairJam) vs LANJUTAN
-//     - rasio global fee : MC (Ponyin: rendah = holder/volume buatan; BUKAN detektor rug)
+//     - global fee SOL per MC $10k (Ponyin: rendah = holder/volume buatan; BUKAN detektor rug). GMGN total_fee = satuan
+//       NATIVE; market cap tidak dikirim token info → harga × circulating_supply; umur = creation_timestamp.
 //     - KHUSUS new pair, cek holder (pemilik): dana dari Coinbase (KYC ketat → lebih aman), saldo native seragam
 //       (satu orang), funder sama (bundle), supply per wallet ≤ 2 %.
 //  B. Wallet "jual ke pengikut": beli 10..1 mnt SEBELUM call lalu jual 0..30 mnt SESUDAH. Berulang di ≥ 2–3 call
@@ -146,34 +147,38 @@ export async function bukuCallWalletTick(nowMs = Date.now()): Promise<{ token: n
     return r as TraderMentah[];
   };
 
-  // ---- A. label token: CA baru (call pertama global ≤ 2 j lalu, belum dicek) ----
+  // ---- A. label token: CA baru dari CALL (bukan tape wallet degentape), call pertama ≤ 2 j lalu, belum dicek ----
   const tokenBaru = db.prepare(
     `SELECT bc.chain, bc.ca, MIN(bc.pada) p FROM buku_call bc
-     WHERE bc.chain IS NOT NULL AND bc.pada >= ?
+     WHERE bc.chain IS NOT NULL AND bc.pada >= ? AND bc.jenis_caller IN ('manusia','kol_teks')
        AND NOT EXISTS (SELECT 1 FROM buku_call_token t WHERE t.chain = bc.chain AND t.ca = bc.ca)
      GROUP BY bc.chain, bc.ca ORDER BY p DESC LIMIT 20`,
   ).all(nowMs - 2 * 3_600_000) as Array<{ chain: string; ca: string; p: number }>;
   const simpanToken = db.prepare(
-    `INSERT OR REPLACE INTO buku_call_token (chain, ca, call_pertama_pada, dicek_pada, umur_menit_saat_call, jenis, mcap_usd, total_fee_usd,
-       rasio_fee_mc, label_fee, holder_dicek, n_coinbase, n_cex_lain, n_funder_sama_maks, n_saldo_seragam_maks, maks_supply_pct, n_lebih_2pct,
+    `INSERT OR REPLACE INTO buku_call_token (chain, ca, call_pertama_pada, dicek_pada, umur_menit_saat_call, jenis, mcap_usd, total_fee_native,
+       fee_sol_per_10k, label_fee, holder_dicek, n_coinbase, n_cex_lain, n_funder_sama_maks, n_saldo_seragam_maks, maks_supply_pct, n_lebih_2pct,
        label_holder, alasan_holder)
      VALUES (@chain, @ca, @p, @now, @umur, @jenis, @mcap, @fee, @rasio, @labelFee, @hd, @cb, @cex, @fs, @ss, @maks, @lebih, @lh, @alasan)`,
   );
+  const batasSisaToken = cfg.maksPanggilanPerTick - cfg.maksTokenPerTick * 2; // tiap token ≤ 2 panggilan (info + holder)
   for (const t of tokenBaru) {
-    if (ang.sisa <= 0) break;
+    if (ang.sisa <= Math.max(0, batasSisaToken)) break;
     const info = await panggil(ang, () => fetchTokenInfo(t.chain as Chain, t.ca, 0));
-    if (info === null && ang.sisa <= 0) break;
-    const umur = info?.openTimestampMs ? (t.p - info.openTimestampMs) / 60_000 : null;
+    const raw = (info?.raw ?? {}) as Record<string, unknown>;
+    const lahirS = num(raw.creation_timestamp) || num((raw.pool as Record<string, unknown> | undefined)?.creation_timestamp) || num(raw.open_timestamp);
+    const umur = lahirS ? (t.p - lahirS * 1000) / 60_000 : null;
     const jenis = umur === null ? null : umur < cfg.newPairJam * 60 ? "new_pair" : "lanjutan";
-    const rasio = info?.totalFeeUsd !== null && info?.totalFeeUsd !== undefined && info.mcap ? info.totalFeeUsd / info.mcap : null;
+    const mcap = info?.mcap ?? (info?.price && num(raw.circulating_supply) ? info.price * num(raw.circulating_supply)! : null);
+    const feeNative = num(raw.total_fee);
+    const rasio = t.chain === "solana" && feeNative !== null && mcap ? feeNative / (mcap / 10_000) : null;
     let nh: NilaiHolder | null = null;
     if (jenis === "new_pair") {
       const h = await panggil(ang, () => fetchTopHoldersMentah(t.chain as Chain, t.ca, 50));
       if (h) nh = nilaiHolderNewPair(h as HolderMentah[], t.chain, cfg);
     }
     simpanToken.run({
-      chain: t.chain, ca: t.ca, p: t.p, now: nowMs, umur, jenis, mcap: info?.mcap ?? null, fee: info?.totalFeeUsd ?? null, rasio,
-      labelFee: rasio === null ? null : rasio >= cfg.rasioFeeMcSehat ? "sehat" : "rendah",
+      chain: t.chain, ca: t.ca, p: t.p, now: nowMs, umur, jenis, mcap, fee: feeNative, rasio,
+      labelFee: rasio === null ? null : rasio >= cfg.feeSolPer10kSehat ? "sehat" : "rendah",
       hd: nh?.holderDicek ?? null, cb: nh?.nCoinbase ?? null, cex: nh?.nCexLain ?? null, fs: nh?.nFunderSamaMaks ?? null,
       ss: nh?.nSaldoSeragamMaks ?? null, maks: nh?.maksSupplyPct ?? null, lebih: nh?.nLebih2pct ?? null, lh: nh?.label ?? null,
       alasan: nh ? nh.alasan.join("; ") || null : null,
@@ -192,7 +197,7 @@ export async function bukuCallWalletTick(nowMs = Date.now()): Promise<{ token: n
   // ---- B. pra-call: call manusia pertama di chat, umur 45 mnt..48 j (sesudah jendela jual 30 mnt selesai) ----
   const callPra = db.prepare(
     `SELECT bc.id, bc.caller, bc.chain, bc.ca, bc.pada FROM buku_call bc
-     WHERE bc.pertama_di_chat = 1 AND bc.jenis_caller != 'bot' AND bc.chain IS NOT NULL AND bc.pada BETWEEN ? AND ?
+     WHERE bc.pertama_di_chat = 1 AND bc.jenis_caller IN ('manusia','kol_teks') AND bc.chain IS NOT NULL AND bc.pada BETWEEN ? AND ?
        AND NOT EXISTS (SELECT 1 FROM buku_call_wallet_cek c WHERE c.call_id = bc.id AND c.peran = 'pra_call')
      ORDER BY bc.pada DESC LIMIT 30`,
   ).all(nowMs - 48 * 3_600_000, nowMs - (cfg.jualSesudahMenit + 15) * 60_000) as Array<{ id: number; caller: string; chain: string; ca: string; pada: number }>;
@@ -320,7 +325,7 @@ export function laporanJamDanLabel(sejakHari = 14, chain?: string): string {
     ["new pair · holder bersih", (r) => r.jenis === "new_pair" && r.label_holder === "bersih"],
     ["new pair · holder curiga", (r) => r.jenis === "new_pair" && r.label_holder === "curiga"],
     ["new pair · ada dana Coinbase", (r) => r.jenis === "new_pair" && (r.n_coinbase ?? 0) > 0],
-    ["fee:MC sehat", (r) => r.label_fee === "sehat"], ["fee:MC rendah", (r) => r.label_fee === "rendah"],
+    ["fee ≥0,8 SOL/$10k MC", (r) => r.label_fee === "sehat"], ["fee rendah", (r) => r.label_fee === "rendah"],
   ];
   for (const [nama, f] of grup) { const arr = rows.filter(f); if (arr.length) baris.push(`  ${nama}: ${ringkas(arr)}`); }
   return baris.join("\n");

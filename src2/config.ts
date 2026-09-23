@@ -2403,9 +2403,10 @@ export const ConfigSchema = z.object({
     // src2/belajar/bukuCallWallet.ts. Hanya merekam; tidak memutuskan dagang.
     wallet: z.object({
       aktif: z.boolean().default(true),
-      maksPanggilanPerTick: z.number().int().min(1).default(8), // panggilan GMGN per tick (tiap 5 mnt)
+      maksPanggilanPerTick: z.number().int().min(1).default(12), // panggilan GMGN per tick (tiap 5 mnt)
+      maksTokenPerTick: z.number().int().min(0).default(4),      // dari jatah itu: maksimal token dilabel per tick (sisanya cek wallet)
       newPairJam: z.number().min(0.1).default(6),               // umur token saat call < ini = NEW PAIR, selebihnya LANJUTAN
-      rasioFeeMcSehat: z.number().min(0).default(0.01),          // total_fee/mcap ≥ ini = "sehat" (±0,8–1 SOL per MC $10k)
+      feeSolPer10kSehat: z.number().min(0).default(0.8),         // Solana: global fee ≥ 0,8 SOL per MC $10k = "sehat" (Ponyin)
       maksSupplyPct: z.number().min(0).default(2),               // new pair: wallet > 2 % supply = curiga
       minSaldoSeragam: z.number().int().min(2).default(3),       // ≥ 3 holder saldo identik = curiga (satu orang)
       minFunderSama: z.number().int().min(2).default(3),         // ≥ 3 holder didanai alamat sama = curiga (bundle)
@@ -2413,9 +2414,9 @@ export const ConfigSchema = z.object({
       jualSesudahMenit: z.number().min(1).default(30),           // jual 0..30 mnt SESUDAH call
       praPumpMenit: z.tuple([z.number(), z.number()]).default([15, 2]),   // beli 15..2 mnt sebelum awal pump
       sswMinRunner: z.number().int().min(1).default(2),          // wallet pra-pump di ≥ 2 runner berbeda → cek statistik
-    }).default({ aktif: true, maksPanggilanPerTick: 8, newPairJam: 6, rasioFeeMcSehat: 0.01, maksSupplyPct: 2, minSaldoSeragam: 3,
+    }).default({ aktif: true, maksPanggilanPerTick: 12, maksTokenPerTick: 4, newPairJam: 6, feeSolPer10kSehat: 0.8, maksSupplyPct: 2, minSaldoSeragam: 3,
       minFunderSama: 3, praCallMenit: [10, 1], jualSesudahMenit: 30, praPumpMenit: [15, 2], sswMinRunner: 2 }),
-  }).default({ aktif: true, batch: 2000, maksCaPerTick: 20, jedaGmgnMs: 1_500, nilaiSetelahJam: 1, perbaruiSetelahJam: 168, wallet: { aktif: true, maksPanggilanPerTick: 8, newPairJam: 6, rasioFeeMcSehat: 0.01, maksSupplyPct: 2, minSaldoSeragam: 3, minFunderSama: 3, praCallMenit: [10, 1], jualSesudahMenit: 30, praPumpMenit: [15, 2], sswMinRunner: 2 } }),
+  }).default({ aktif: true, batch: 2000, maksCaPerTick: 20, jedaGmgnMs: 1_500, nilaiSetelahJam: 1, perbaruiSetelahJam: 168, wallet: { aktif: true, maksPanggilanPerTick: 12, maksTokenPerTick: 4, newPairJam: 6, feeSolPer10kSehat: 0.8, maksSupplyPct: 2, minSaldoSeragam: 3, minFunderSama: 3, praCallMenit: [10, 1], jualSesudahMenit: 30, praPumpMenit: [15, 2], sswMinRunner: 2 } }),
   // PEREKAM DEGENTAPE (23 Sep 2026, MODE HANYA DATA): tape publik trade wallet yang dilacak degentape.com
   // (±1.046 wallet, semua chain) — REST GET https://degentape.com/api/tape?chains=...&limit=300&window=30d,
   // polling (bukan WebSocket, lebih sederhana & andal). Kolektor src2/collectors/degentape.ts, tabel dt_tape
