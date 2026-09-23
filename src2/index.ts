@@ -98,8 +98,9 @@ async function main(): Promise<void> {
     // topik 💎 CONVICTION. Tiap 30 dtk supaya kartu tiba < 1 menit sesudah alert.
     registerJob("conviction", () => 30_000, async () => {
       if (!getConfig().conviction.aktif) return;
-      const { convictionTick } = await import("./belajar/conviction.js");
+      const { convictionTick, convictionUpdateTick } = await import("./belajar/conviction.js");
       await convictionTick();
+      await convictionUpdateTick();
     });
     // BUKU CALL WALLET & LABEL TOKEN (23 Sep 2026, pemilik sesudah Space Ponyin): new pair vs lanjutan, fee:MC, cek holder
     // new pair (Coinbase/saldo seragam/≤2 %), wallet samping caller (pra-call), Super Smart Wallet (pra-pump). Hanya merekam.

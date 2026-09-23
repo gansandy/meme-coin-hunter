@@ -217,6 +217,10 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     notifyPipa("conviction", teks);
     kirimJam.push(nowMs); out.kartu++;
     kvSetJson(`conviction_kartu_${kunci}`, { pada: nowMs, nKol: h.nKolJendela, mcAvg: averaging ? a.mcap_usd : terakhir?.mcAvg ?? null });
+    // daftarkan token untuk UPDATE lanjutan (KOL tambah/jual, thesis baru) selama 3 hari
+    const aktif = kvGetJson<Record<string, AktifConviction>>("conviction_aktif", {});
+    aktif[kunci] = { chain: a.chain!, ca: a.ca!, sym, kartuPada: nowMs, updatePada: nowMs };
+    kvSetJson("conviction_aktif", aktif);
     // catat ke buku_call → dinilai otomatis (puncak 5 mnt … 7 hari) oleh buku-call-hasil
     try {
       db.prepare(`INSERT OR IGNORE INTO buku_call (sumber, chat_id, msg_id, pengirim_mentah, caller, jenis_caller, aksi, chain, ca, pada, mc_teks, mc_jenis, pertama_di_chat, pertama_global, label_risiko, teks)
@@ -227,6 +231,69 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
   kvSetJson("conviction_kirim_jam", kirimJam);
   if (out.kandidat || out.kartu) logger.info(out, "conviction");
   return out;
+}
+
+// ============================================================================
+// UPDATE LANJUTAN (pemilik 23 Sep): token yang sudah dapat kartu → beri tahu bila KOL Fomo lain menambah/menjual posisi
+// atau ada thesis baru. Sumber: kol_alert (copyfomo) + buku_call fomoleaderboardfeed (beli/jual/thesis) + thesis_kol.
+// Digabung per token, paling cepat tiap `jedaUpdateMenit`; token aktif 3 hari sejak kartu terakhir.
+// ============================================================================
+export interface AktifConviction { chain: string; ca: string; sym: string; kartuPada: number; updatePada: number }
+export interface PeristiwaUpdate { pada: number; handle: string; jenis: "beli" | "jual" | "thesis"; mc: number | null; usd: number | null; teks: string | null }
+
+/** FUNGSI MURNI: peristiwa sejak update terakhir → baris kartu update (kosong = tidak ada yang perlu dikabarkan). */
+export function susunUpdate(ev: PeristiwaUpdate[], riwayatBeli: Map<string, number>): string[] {
+  const baris: string[] = [];
+  const perKol = new Map<string, PeristiwaUpdate[]>();
+  for (const e of [...ev].sort((x, y) => x.pada - y.pada)) (perKol.get(e.handle.toLowerCase()) ?? perKol.set(e.handle.toLowerCase(), []).get(e.handle.toLowerCase())!).push(e);
+  for (const [, arr] of perKol) {
+    const nama = esc(arr[0]!.handle);
+    const beli = arr.filter((e) => e.jenis === "beli"), jual = arr.filter((e) => e.jenis === "jual");
+    if (beli.length) {
+      const sebelum = riwayatBeli.get(arr[0]!.handle.toLowerCase()) ?? 0;
+      const usd = beli.reduce((x, e) => x + (e.usd ?? 0), 0), mc = beli[beli.length - 1]!.mc;
+      baris.push(`➕ <b>${nama}</b> ${sebelum ? `tambah posisi (beli ke-${sebelum + beli.length})` : "BARU masuk"}${usd ? ` $${Math.round(usd).toLocaleString("en-US")}` : ""}${mc ? ` · MC ${k$(mc)}` : ""}${beli.length > 1 ? ` · ${beli.length}× beli` : ""}`);
+    }
+    if (jual.length) baris.push(`🔴 <b>${nama}</b> JUAL${jual.length > 1 ? ` ${jual.length}×` : ""}${jual[jual.length - 1]!.mc ? ` · MC ${k$(jual[jual.length - 1]!.mc)}` : ""}`);
+    const th = arr.filter((e) => e.jenis === "thesis" && e.teks);
+    if (th.length) baris.push(`📝 thesis baru <b>${nama}</b>: "${esc(th[th.length - 1]!.teks!.replace(/\s+/g, " ").slice(0, 140))}"`);
+  }
+  return baris;
+}
+
+export async function convictionUpdateTick(nowMs = Date.now()): Promise<number> {
+  const cfg = getConfig().conviction;
+  if (!cfg.aktif) return 0;
+  const db = getDb();
+  const aktif = kvGetJson<Record<string, AktifConviction>>("conviction_aktif", {});
+  let kirim = 0, berubah = false;
+  for (const [kunci, t] of Object.entries(aktif)) {
+    if (nowMs - t.kartuPada > 3 * 86_400_000) { delete aktif[kunci]; berubah = true; continue; }
+    if (nowMs - t.updatePada < cfg.jedaUpdateMenit * 60_000) continue;
+    const sejak = t.updatePada;
+    const ev: PeristiwaUpdate[] = [
+      ...(db.prepare("SELECT pada, handle, arah, mcap_usd mc, size_usd usd FROM kol_alert WHERE ca = ? AND pada > ?").all(t.ca, sejak) as Array<{ pada: number; handle: string; arah: string; mc: number | null; usd: number | null }>)
+        .filter((r) => isBeli(r) || isJual(r)).map((r) => ({ pada: r.pada, handle: r.handle, jenis: (isBeli(r) ? "beli" : "jual") as "beli" | "jual", mc: r.mc, usd: r.usd, teks: null })),
+      ...(db.prepare("SELECT pada, caller handle, aksi, mc_teks mc, teks FROM buku_call WHERE ca = ? AND sumber = 'fomoleaderboardfeed' AND pada > ? AND aksi IN ('buy','sell','thesis')").all(t.ca, sejak) as Array<{ pada: number; handle: string; aksi: string; mc: number | null; teks: string | null }>)
+        .map((r) => ({ pada: r.pada, handle: r.handle, jenis: (r.aksi === "buy" ? "beli" : r.aksi === "sell" ? "jual" : "thesis") as PeristiwaUpdate["jenis"], mc: r.mc, usd: null,
+          teks: r.aksi === "thesis" ? (r.teks ?? "").split(/\r?\n/).slice(1).map((l) => l.trim()).filter((l) => l && !/^(Position|Unrealized|Market cap|Proceeds|Remaining|Realized)/.test(l))[0] ?? null : null })),
+      ...(db.prepare("SELECT pada, handle, teks FROM thesis_kol WHERE ca = ? AND pada > ?").all(t.ca, sejak) as Array<{ pada: number; handle: string; teks: string | null }>)
+        .map((r) => ({ pada: r.pada, handle: r.handle, jenis: "thesis" as const, mc: null, usd: null, teks: r.teks })),
+    ];
+    if (!ev.length) continue;
+    const riwayat = new Map<string, number>();
+    for (const r of db.prepare("SELECT handle, arah FROM kol_alert WHERE ca = ? AND pada <= ?").all(t.ca, sejak) as Array<{ handle: string; arah: string }>) if (isBeli(r)) riwayat.set(r.handle.toLowerCase(), (riwayat.get(r.handle.toLowerCase()) ?? 0) + 1);
+    for (const r of db.prepare("SELECT caller handle FROM buku_call WHERE ca = ? AND sumber = 'fomoleaderboardfeed' AND aksi = 'buy' AND pada <= ?").all(t.ca, sejak) as Array<{ handle: string }>) riwayat.set(r.handle.toLowerCase(), (riwayat.get(r.handle.toLowerCase()) ?? 0) + 1);
+    const baris = susunUpdate(ev, riwayat);
+    t.updatePada = nowMs; berubah = true;
+    if (!baris.length) continue;
+    const mcAkhir = [...ev].reverse().find((e) => e.mc)?.mc ?? null;
+    const teks = denganTautan(t.chain, t.ca, [`🔔 <b>UPDATE CONVICTION · $${esc(t.sym)}</b> · ${t.chain.toUpperCase()}${mcAkhir ? ` · MC ${k$(mcAkhir)}` : ""}`, ...baris.slice(0, 12), `<code>${t.ca}</code>`].join("\n"));
+    notifyPipa("conviction", teks);
+    kirim++;
+  }
+  if (berubah) kvSetJson("conviction_aktif", aktif);
+  return kirim;
 }
 
 /** /conviction → ringkasan hari ini: kartu terkirim + hitungan token ditolak per alasan. */

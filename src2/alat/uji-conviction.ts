@@ -1,6 +1,6 @@
 // UJI SINYAL CONVICTION (23 Sep 2026) — fungsi murni evaluasiPemicu & nilaiSaringan. Tanpa jaringan/DB.
 //   npx tsx src2/alat/uji-conviction.ts
-import { evaluasiPemicu, nilaiSaringan, type AlertKol } from "../belajar/conviction.js";
+import { evaluasiPemicu, nilaiSaringan, susunUpdate, type AlertKol } from "../belajar/conviction.js";
 
 let lulus = 0, gagal = 0;
 function uji(nama: string, ok: boolean, detail?: unknown) {
@@ -55,6 +55,23 @@ console.log("== nilaiSaringan ==");
   const rk = nilaiSaringan({ sec, info: { ...baru, raw: { ...baru.raw, total_fee: "50" } }, traders: ramai, chain: "solana", nowMs: now }, b);
   uji("50 wallet = 300/400 transaksi (75 %) → perputaran bot ditolak", !rk.lolos && rk.alasan.some((a) => a.startsWith("perputaran bot")), rk);
   uji("data GMGN kosong → tidak ditolak (UNKNOWN ≠ gagal)", nilaiSaringan({ sec: null, info: null, traders: null, chain: "solana", nowMs: now }, b).lolos);
+}
+
+console.log("== susunUpdate (kartu lanjutan) ==");
+{
+  const ev = [
+    { pada: 1, handle: "RugDalio", jenis: "beli" as const, mc: 305e3, usd: 2400, teks: null },
+    { pada: 2, handle: "RugDalio", jenis: "beli" as const, mc: 390e3, usd: 1500, teks: null },
+    { pada: 3, handle: "basedglock", jenis: "beli" as const, mc: 400e3, usd: null, teks: null },
+    { pada: 4, handle: "maxpain", jenis: "jual" as const, mc: 825e3, usd: null, teks: null },
+    { pada: 5, handle: "basedglock", jenis: "thesis" as const, mc: null, usd: null, teks: "The only place <i> want" },
+  ];
+  const b = susunUpdate(ev, new Map([["rugdalio", 12]]));
+  uji("KOL lama tambah posisi → beli ke-14, total $3,900", b.some((x) => x.includes("RugDalio") && x.includes("beli ke-14") && x.includes("$3,900")), b);
+  uji("KOL baru → BARU masuk", b.some((x) => x.includes("basedglock") && x.includes("BARU masuk")), b);
+  uji("jual dikabarkan 🔴", b.some((x) => x.startsWith("🔴") && x.includes("maxpain")), b);
+  uji("thesis baru di-escape HTML", b.some((x) => x.includes("thesis baru") && x.includes("&lt;i&gt;")), b);
+  uji("tanpa peristiwa → kosong", susunUpdate([], new Map()).length === 0);
 }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
