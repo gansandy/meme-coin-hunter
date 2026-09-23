@@ -215,7 +215,9 @@ export async function bukuCallWalletTick(nowMs = Date.now()): Promise<{ token: n
   // ---- C. pra-pump: call yang sudah punya ts_mulai_pump (sentuh 2×), sekali per CA (call paling awal) ----
   const callPump = db.prepare(
     // MIN(bc.pada) di daftar SELECT → SQLite mengambil kolom lain dari baris call PALING AWAL per CA.
-    `SELECT bc.id, bc.caller, bc.chain, bc.ca, h.ts_mulai_pump pump, MIN(bc.pada) p0 FROM buku_call bc JOIN buku_call_hasil h ON h.call_id = bc.id
+    // CROSS JOIN memaksa hasil (±1k baris) jadi loop luar; dulu SQLite memindai buku_call (180k) + subquery per baris = 98 dtk
+    // event loop berhenti (24 Sep 04:34). Sekarang ±70 ms.
+    `SELECT bc.id, bc.caller, bc.chain, bc.ca, h.ts_mulai_pump pump, MIN(bc.pada) p0 FROM buku_call_hasil h CROSS JOIN buku_call bc ON bc.id = h.call_id
      WHERE h.ts_mulai_pump IS NOT NULL AND bc.chain IS NOT NULL AND h.ts_mulai_pump <= ?
        AND NOT EXISTS (SELECT 1 FROM buku_call_wallet_cek c JOIN buku_call b2 ON b2.id = c.call_id
                        WHERE c.peran = 'pra_pump' AND b2.chain = bc.chain AND b2.ca = bc.ca)
