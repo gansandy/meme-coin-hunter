@@ -50,3 +50,7 @@ Kode: `ATURAN_S50`, `langkahS50` (uji 13/13). Kedua arm berbagi sinyal (satu bar
 4. Batas waktu: tidak ada entry sesudah sinyal+7 hari; posisi aktif diselesaikan pada lilin pertama sesudah batas (atau saat tidak ada lilin) dengan quote jual.
 5. Sinyal KOL lanjutan tidak mereset puncak/jam (UNIQUE arm+chain+CA). Tidak ada penambahan grid selama evaluasi.
 Uji: `uji-dip-kertas.ts` 15/15; smoke quote ALLINU putaran $5 0,97 %.
+
+## Catatan 04:40 — populasi GMGN tidak mengulang
+Wallet KOL papan GMGN (86, 30 hari): S50 n527 0 %, D70 −5 %, kontrol −15 % → keunggulan relatif ±15 poin ada, untung absolut tidak.
+Efek absolut hanya pada KOL copyfomo (pemicu arm prospektif).
