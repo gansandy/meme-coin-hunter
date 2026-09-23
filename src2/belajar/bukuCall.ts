@@ -538,7 +538,10 @@ export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanG
     .prepare(
       `SELECT bc.id, bc.chain, bc.ca, bc.pada FROM buku_call bc
        LEFT JOIN buku_call_hasil h ON h.call_id = bc.id
-       WHERE (bc.pertama_di_chat = 1 OR bc.aksi IN ('buy','sell')) AND bc.pada <= @batasNilai AND bc.chain IS NOT NULL
+       WHERE (bc.pertama_di_chat = 1
+              -- 23 Sep: cukup BELI PERTAMA tiap caller per token (rapor KOL memakai itu); beli ulang & jual tidak dinilai harga
+              OR (bc.aksi = 'buy' AND NOT EXISTS (SELECT 1 FROM buku_call b0 WHERE b0.ca = bc.ca AND b0.caller = bc.caller AND b0.aksi = 'buy' AND b0.pada < bc.pada)))
+         AND bc.pada <= @batasNilai AND bc.chain IS NOT NULL
          AND (h.call_id IS NULL OR (h.cakupan != 'lengkap' AND (${lewat(6)} OR ${lewat(24)} OR ${lewat(72)} OR ${lewat(168)})))
        ORDER BY (bc.jenis_caller != 'wallet') DESC, (bc.pada >= @batasPerbarui) DESC, bc.pada DESC LIMIT 500`,
     )
