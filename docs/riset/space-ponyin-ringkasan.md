@@ -221,3 +221,11 @@ Satu poin sinyal: **multi-wallet diisi dari CEX supaya bubble map tidak terhubun
 3. **Sideways sehat vs di-farm (low cap)**: sehat = turun sedikit lalu balik (75K → 62–58K → naik); farm = ayunan dalam berulang (40K → 20K → 27K → 14K → 20K), pemain beli bawah jual atas berulang. → Fitur: kedalaman ayunan berulang sesudah call.
 4. **Jangan langsung beli saat caller call**: cek dulu, masuk kecil untuk menandai, riset, baru tambah. Live trade Ponyin: penonton mendahului limit TP-nya (TP 20K, penonton jual di 19K).
 5. Slippage & gas disesuaikan volume: gas lebih tinggi = masuk duluan; slippage harus > lonjakan harga.
+
+## Space 7 bagian 1 (Gemini dari pemilik)
+Sebagian besar soal proyek private sale/airdrop (One Football Club, tokenized stock) — tidak relevan untuk micin. Poin yang berguna:
+1. **Satu trader bisa punya beberapa akun caller**: di leaderboard Callscan (peringkat ±11–20) ada trader dengan tiga akun sekaligus; influencer membuat akun terpisah untuk kontrak dengan terminal berbeda (GMGN, Trojan, dst.). → Di papan caller, beberapa "caller" bisa satu orang; perlu penggabungan (wallet sama / call bersamaan).
+2. **Caller dibayar terminal/sponsor**: terminal (GMGN disebut sangat kaya) memberi insentif besar ke pemakai volume tinggi (±$10 juta/bulan) dan influencer; badge terminal (Trojan) katanya hanya untuk call "bersih". → Insentif caller = volume, bukan hasil pengikut.
+3. **TA di token MC ±12K tidak berguna** (jual 1 SOL saja merusak pola).
+4. Contoh: Tsuki (seni) masuk 8K → ±500K; call dari "Setsu" (jago token bertema seni).
+5. Proyek private sale: cek halaman funding di whitepaper (dana lama dipakai ulang = tanda palsu), alamat kantor wajib; proyek yang ditunda "karena dev sakit" — lebih aman bila dana dikunci pihak ketiga.
