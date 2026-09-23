@@ -142,10 +142,12 @@ function hitungTolak(alasan: string[], nowMs: number): void {
 
 export async function saring(chain: string, ca: string, nowMs: number): Promise<HasilSaringan> {
   const cfg = getConfig().conviction;
-  const jeda = getConfig().bukuCall.jedaGmgnMs;
-  const sec = await fetchSecurityOpen(chain as Chain, ca).catch(() => null); await tunggu(jeda);
-  const info = await fetchTokenInfo(chain as Chain, ca, 0).catch(() => null); await tunggu(jeda);
-  const traders = await fetchTopTradersMentah(chain as Chain, ca, 100).catch(() => null); await tunggu(jeda);
+  // SUPER CEPAT (pemilik 23 Sep): tiga panggilan GMGN PARALEL (±1 dtk), bukan berurutan dengan jeda 1,5 dtk (±5 dtk).
+  const [sec, info, traders] = await Promise.all([
+    fetchSecurityOpen(chain as Chain, ca).catch(() => null),
+    fetchTokenInfo(chain as Chain, ca, 0).catch(() => null),
+    fetchTopTradersMentah(chain as Chain, ca, 100).catch(() => null),
+  ]);
   const h = nilaiSaringan({ sec, info: info ? { raw: info.raw, mcap: info.mcap, price: info.price } : null, traders, chain, nowMs }, { ...cfg.saringan, newPairJam: getConfig().bukuCall.wallet.newPairJam });
   const raw = (info?.raw ?? {}) as Record<string, unknown>;
   return { ...h, traders: traders ?? [], symbol: (raw.symbol as string) ?? null };

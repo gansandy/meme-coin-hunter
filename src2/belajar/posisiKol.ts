@@ -29,6 +29,8 @@ export function hitungPosisi(tx: Transaksi[], resmi: Map<string, PosisiKol["resm
     if (t.sisi === "beli") { p.nBeli++; p.usdBeli += t.usd ?? 0; } else { p.nJual++; p.usdJual += t.usd ?? 0; }
     out.set(h, p);
   }
+  // KOL yang hanya punya angka resmi Fomo (thesis leaderboard memuat Position/PnL) tanpa baris beli/jual teramati
+  for (const [h, r] of resmi) if (r && !out.has(h)) out.set(h, { handle: h, nBeli: 0, usdBeli: 0, nJual: 0, usdJual: 0, mcRataBeli: null, resmi: r });
   for (const [h, p] of out) {
     const beli = [...unik.values()].filter((t) => t.handle.toLowerCase() === h && t.sisi === "beli" && t.mc);
     const bobot = beli.reduce((a, t) => a + (t.usd ?? 1), 0);
@@ -58,7 +60,7 @@ const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?
 
 /** Satu baris ringkas posisi KOL untuk kartu. `mcSekarang` dari saringan (GMGN). */
 export function teksPosisi(p: PosisiKol, mcSekarang: number | null, nowMs = Date.now()): string {
-  const bagian = [`${p.nBeli} beli${p.usdBeli ? ` $${k$(p.usdBeli)}` : ""}`];
+  const bagian = p.nBeli ? [`${p.nBeli} beli${p.usdBeli ? ` $${k$(p.usdBeli)}` : ""}`] : [];
   if (p.resmi && nowMs - p.resmi.pada < 24 * 3_600_000 && (p.resmi.posisiUsd !== null || p.resmi.pnlPct !== null)) {
     bagian.push(`posisi $${k$(p.resmi.posisiUsd)}${p.resmi.pnlPct !== null ? `, unrealized ${p.resmi.pnlPct >= 0 ? "+" : ""}${p.resmi.pnlPct.toFixed(0)}% (Fomo)` : ""}`);
   } else if (p.mcRataBeli && mcSekarang) {

@@ -94,8 +94,8 @@ async function main(): Promise<void> {
       const { bukuCallHasilTick } = await import("./belajar/bukuCall.js");
       await bukuCallHasilTick();
     });
-    // TOPIK 🏆 TOP TIER TRADER (23 Sep 2026): beli pertama trader inti/KOL bagus → kartu (tiap 30 dtk).
-    registerJob("top-tier", () => 30_000, async () => {
+    // TOPIK 🏆 TOP TIER TRADER (23 Sep 2026): beli pertama trader inti/KOL bagus → kartu (tiap 10 dtk, saringan paralel).
+    registerJob("top-tier", () => 10_000, async () => {
       if (!getConfig().topTier.aktif) return;
       const { topTierTick } = await import("./belajar/topTier.js");
       await topTierTick();
@@ -107,8 +107,8 @@ async function main(): Promise<void> {
       raporKolTick();
     }, { runImmediately: true });
     // SINYAL CONVICTION (23 Sep 2026): alert KOL copyfomo → pemicu averaging/konfluensi/KOL bagus → saringan → kartu
-    // topik 💎 CONVICTION. Tiap 30 dtk supaya kartu tiba < 1 menit sesudah alert.
-    registerJob("conviction", () => 30_000, async () => {
+    // topik 💎 CONVICTION. Tiap 10 dtk + saringan paralel → kartu tiba ±5–15 dtk sesudah alert.
+    registerJob("conviction", () => 10_000, async () => {
       if (!getConfig().conviction.aktif) return;
       const { convictionTick, convictionUpdateTick } = await import("./belajar/conviction.js");
       await convictionTick();

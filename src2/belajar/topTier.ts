@@ -63,7 +63,7 @@ export async function topTierTick(nowMs = Date.now()): Promise<{ baru: number; k
     // Posisi KOL di token ini (3 hari, semua feed, dedup): jumlah beli, $, perkiraan untung/rugi vs MC sekarang.
     const posisi = ambilPosisi(db, r.chain, r.ca, nowMs - 3 * 86_400_000);
     const mcKini = s?.mcap ?? r.mc_teks;
-    const lain = [...posisi.values()].filter((p) => p.handle.toLowerCase() !== h && p.nBeli > 0).sort((a, b) => b.usdBeli - a.usdBeli).slice(0, 6);
+    const lain = [...posisi.values()].filter((p) => p.handle.toLowerCase() !== h && (p.nBeli > 0 || p.resmi)).sort((a, b) => b.usdBeli - a.usdBeli).slice(0, 6);
     const thesis = (db.prepare("SELECT caller, teks FROM buku_call WHERE ca = ? AND chain = ? AND aksi = 'thesis' ORDER BY pada DESC LIMIT 3").all(r.ca, r.chain) as Array<{ caller: string; teks: string | null }>)
       .map((t) => ({ caller: t.caller, teks: (t.teks ?? "").split(/\r?\n/).slice(1).map((l) => l.trim()).filter((l) => l && !/^(Position|Unrealized|Market cap)/.test(l))[0] ?? "" }))
       .filter((t) => t.teks);
