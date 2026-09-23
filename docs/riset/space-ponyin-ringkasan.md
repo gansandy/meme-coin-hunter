@@ -229,3 +229,9 @@ Sebagian besar soal proyek private sale/airdrop (One Football Club, tokenized st
 3. **TA di token MC ±12K tidak berguna** (jual 1 SOL saja merusak pola).
 4. Contoh: Tsuki (seni) masuk 8K → ±500K; call dari "Setsu" (jago token bertema seni).
 5. Proyek private sale: cek halaman funding di whitepaper (dana lama dipakai ulang = tanda palsu), alamat kantor wajib; proyek yang ditunda "karena dev sakit" — lebih aman bila dana dikunci pihak ketiga.
+
+## Space 7 bagian 2 (Gemini dari pemilik)
+Hampir seluruhnya cerita scam influencer (mobil/uang sewaan, akun dilaporkan massal, penipu "jasa copy trade" dan jual-beli SOL, pelacakan pelaku). Poin yang berguna:
+1. **"Jasa copy trade" = menjual wallet sendiri sebagai exit liquidity**: penjual menjual akses wallet (±Rp300 rb), pembeli meng-copy, ia beli → candle naik karena copy trader → ia jual. Wallet publik Ponyin dipantau ±300 wallet, ±70 benar-benar copy (ukuran kecil). → Menguatkan: mengikuti wallet yang banyak di-copy = jadi exit liquidity; hasil pengikut harus dihitung dengan latensi nyata.
+2. **Weekend**: jangan agresif; cocok untuk token MC besar/"CEX play" yang sedang dip, scalp +20–30 % dengan ukuran besar; TP sering kena Senin–Selasa.
+3. Satu penipu bisa membuat akun baru; dikenali dari kesamaan gaya bahasa (AI agent Ponyin: kecocokan 92 %), IP & waktu pembuatan. → Relevan untuk menggabungkan akun caller duplikat.
