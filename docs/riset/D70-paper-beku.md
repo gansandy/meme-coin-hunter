@@ -161,3 +161,7 @@ Versi kausal (05:44): jumlah KOL yang SUDAH beli saat masuk S50 — 2 KOL n98 +3
 angka "≥ 4 KOL +61 %" sepenuhnya artefak look-ahead.
 Eksplorasi 05:45 — ciri kausal saat masuk S50: jatuh ≤ 0,6× dalam 15 mnt terakhir → copyfomo +29 % vs on-chain +11 % (tanpa-2 0); aktivitas ramai
 30 mnt pra-masuk sedikit lebih buruk (cf +25 vs +33; oc +12 vs +25). Lemah & tidak konsisten → tidak ada penyaring baru.
+
+## Skrip evaluasi praspesifikasi (05:46, sebelum data prospektif)
+`src2/alat/evaluasi-dip-kertas.ts`: status lengkap per arm, hasil per trade (biasa & stres), rugi terburuk, tanpa quote jual, subgroup MC,
+selisih S50 − k15 per peluang (kas idle = 0) + bootstrap blok harian 2000× (benih 7), label SEMENTARA sebelum 18 Okt. Rekening & drawdown: /ujikertas.

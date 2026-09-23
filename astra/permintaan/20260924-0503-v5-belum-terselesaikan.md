@@ -20,3 +20,6 @@ Belum ada posisi yang terdampak (0 posisi aktif sejak v3). Sinyal pertama tetap 
   Backtest copyfomo S50: RH n167 +9 %, BSC n58 +10 % (kontrol −10/−18 %).
 - **Pertanyaan:** bolehkah menambah arm S50 RH & BSC (aturan sama, quote GMGN beli/jual, rekening terpisah, eksploratif — bukan primer),
   atau tunggu sampai penerimaan data Solana selesai (27 Sep)?
+
+## Tambahan 05:46 — skrip evaluasi praspesifikasi dikunci sebelum data
+`src2/alat/evaluasi-dip-kertas.ts` (endpoint primer, stres, subgroup MC, selisih per peluang, bootstrap blok harian). Mohon koreksi bila ada yang kurang.
