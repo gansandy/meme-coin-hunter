@@ -13,6 +13,7 @@ import { nilaiSaringan } from "./conviction.js";
 import { benderaPonyin } from "./early.js";
 import { nilaiHolderNewPair, type HolderMentah } from "./bukuCallWallet.js";
 import { logger } from "../util/logger.js";
+import { bacaPemimpin } from "./pemimpin.js";
 
 const num = (v: unknown): number | null => { if (v === null || v === undefined || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
 const H = 3_600_000, TUJUH_HARI = 7 * 24 * H;
@@ -73,6 +74,60 @@ async function tebakChain(ca: string): Promise<Chain | null> {
   } catch { return null; }
 }
 
+type GrupUji = ReturnType<typeof getConfig>["ujiKertas"]["grup"][number];
+/** Catat SATU CA untuk grup uji (kemunculan pertama saja): harga masuk GMGN sekarang + filter early. true = baris baru. */
+export async function catatCaUji(g: GrupUji, ca: string, chainDiketahui: Chain | null, pengirim: string, pada: number, nowMs = Date.now()): Promise<boolean> {
+  const db = getDb();
+  if (db.prepare("SELECT 1 FROM uji_kertas WHERE grup = ? AND ca = ?").get(g.nama, ca) || sedangDiproses.has(`${g.nama}|${ca}`)) return false;
+  sedangDiproses.add(`${g.nama}|${ca}`);
+  try {
+    const chain = chainDiketahui ?? await tebakChain(ca);
+    if (!chain) return false;
+    const [sec, info, traders, holders] = await Promise.all([
+      fetchSecurityOpen(chain, ca).catch(() => null), fetchTokenInfo(chain, ca, 0).catch(() => null),
+      fetchTopTradersMentah(chain, ca, 100).catch(() => null), fetchTopHoldersMentah(chain, ca, 50).catch(() => null),
+    ]);
+    const raw = (info?.raw ?? {}) as Record<string, unknown>;
+    const harga = info?.price ?? null;
+    const mc = info?.mcap ?? (harga && num(raw.circulating_supply) ? harga * num(raw.circulating_supply)! : null);
+    const s = nilaiSaringan({ sec, info: info ? { raw: info.raw, mcap: info.mcap, price: info.price } : null, traders, chain, nowMs }, { ...getConfig().conviction.saringan, newPairJam: getConfig().bukuCall.wallet.newPairJam });
+    const holder = holders ? nilaiHolderNewPair(holders as HolderMentah[], chain, getConfig().bukuCall.wallet) : null;
+    const saldo = (holders ?? []).filter((h) => (num(h.addr_type) ?? 0) === 0 && !String(h.exchange ?? "").trim()).slice(0, 10)
+      .map((h) => num(h.native_balance)).filter((x): x is number => x !== null).map((x) => x / (chain === "solana" ? 1e9 : 1e18)).sort((a, b) => a - b);
+    const bd = benderaPonyin({ freshRate: num((raw.stat as Record<string, unknown> | undefined)?.fresh_wallet_rate), medianSaldoTop: saldo.length ? saldo[Math.floor(saldo.length / 2)]! : null, holder, mcSekarang: null, mcSinyal: null, chain }, getConfig().early.bendera);
+    const nBd = [bd.fresh, bd.saldoKecil, bd.holderCuriga].filter(Boolean).length;
+    const lolos = s.lolos && nBd < 2;
+    const r = db.prepare(`INSERT OR IGNORE INTO uji_kertas (grup, chain, ca, pengirim, pada, harga_masuk, mc_masuk, lolos_filter, alasan_filter, tp_modal_x, moonbag_x, dinilai_sampai)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(g.nama, chain, ca, pengirim.slice(0, 60), pada, harga, mc, lolos ? 1 : 0, [...s.alasan, ...bd.teks].join("; ").slice(0, 300) || null, g.tpModalX, g.moonbagX, nowMs);
+    return r.changes > 0;
+  } finally { sedangDiproses.delete(`${g.nama}|${ca}`); }
+}
+
+/** SUMBER "IKUT PEMIMPIN" (24 Sep): beli PERTAMA wallet pemimpin (kv pemimpin_daftar) di tape degentape → posisi kertas.
+ *  Hanya token kecil/muda (MC ≤ pemimpin.mcMaksUsd) — posisi raksasa di token jutaan (kasus cupsey/baton) tidak diikuti. */
+async function sumberPemimpin(nowMs: number): Promise<number> {
+  const g = getConfig().ujiKertas.grup.find((x) => x.aktif && x.chat.toLowerCase() === "degentape:pemimpin");
+  if (!g) return 0;
+  const db = getDb();
+  const kursor = Number(kvGet("uji_kertas_kursor_dt") ?? NaN);
+  if (!Number.isFinite(kursor)) { kvSet("uji_kertas_kursor_dt", String((db.prepare("SELECT MAX(id) m FROM dt_tape").get() as { m: number | null }).m ?? 0)); return 0; }
+  const rows = db.prepare("SELECT id, ts, chain, token, wallet_chain w, handle h, mcap m FROM dt_tape WHERE id > ? AND kind = swap AND side = buy ORDER BY id LIMIT 2000").all(kursor) as Array<{ id: number; ts: number; chain: string; token: string; w: string; h: string | null; m: number | null }>;
+  if (!rows.length) return 0;
+  kvSet("uji_kertas_kursor_dt", String(rows[rows.length - 1]!.id));
+  const pem = new Set(bacaPemimpin().map((p) => p.w));
+  const lebihAwal = db.prepare("SELECT 1 FROM dt_tape WHERE wallet_chain = ? AND token = ? AND side = buy AND ts < ? LIMIT 1");
+  const mcMaks = getConfig().pemimpin.mcMaksUsd;
+  let baru = 0;
+  for (const r of rows) {
+    if (!pem.has(r.w) || nowMs - r.ts > 10 * 60_000) continue;
+    if (r.m && r.m > mcMaks) continue;
+    if (lebihAwal.get(r.w, r.token, r.ts)) continue; // hanya beli PERTAMA pemimpin di token ini
+    if (await catatCaUji(g, r.token, r.chain as Chain, r.h ?? r.w.slice(0, 8), r.ts, nowMs)) baru++;
+  }
+  return baru;
+}
+
 /** Catat CA baru dari grup uji (tiap 10 dtk). */
 export async function ujiKertasTick(nowMs = Date.now()): Promise<number> {
   const cfg = getConfig().ujiKertas;
@@ -81,9 +136,9 @@ export async function ujiKertasTick(nowMs = Date.now()): Promise<number> {
   const kursor = Number(kvGet("uji_kertas_kursor") ?? NaN);
   if (!Number.isFinite(kursor)) { kvSet("uji_kertas_kursor", String((db.prepare("SELECT MAX(id) m FROM dm_pantau").get() as { m: number | null }).m ?? 0)); return 0; }
   const rows = db.prepare("SELECT id, pada, dari, topik_id, ca_json FROM dm_pantau WHERE id > ? ORDER BY id LIMIT 500").all(kursor) as Array<{ id: number; pada: number; dari: string | null; topik_id: number | null; ca_json: string | null }>;
-  if (!rows.length) return 0;
+  let baru = await sumberPemimpin(nowMs).catch((err) => { logger.warn({ err: String(err) }, "uji kertas: sumber pemimpin gagal"); return 0; });
+  if (!rows.length) return baru;
   kvSet("uji_kertas_kursor", String(rows[rows.length - 1]!.id));
-  let baru = 0;
   for (const r of rows) baru += await catatBarisUji(r, nowMs);
   if (baru) logger.info({ baru }, "uji kertas: CA baru (tick cadangan)");
   return baru;
@@ -95,7 +150,6 @@ export async function catatBarisUji(r: { pada: number; dari: string | null; topi
   const cfg = getConfig().ujiKertas;
   if (!cfg.aktif) return 0;
   const db = getDb();
-  const ada = db.prepare("SELECT 1 FROM uji_kertas WHERE grup = ? AND ca = ?");
   let baru = 0;
   {
     const [chat, pengirimMentah] = [String(r.dari ?? "").split("/")[0]!.toLowerCase(), String(r.dari ?? "").split("/").slice(1).join("/")];
@@ -105,29 +159,7 @@ export async function catatBarisUji(r: { pada: number; dari: string | null; topi
       if (g.pengirim.length && !g.pengirim.some((p) => pengirimMentah.toLowerCase().includes(p.toLowerCase()))) continue;
       let cas: string[] = []; try { cas = JSON.parse(r.ca_json ?? "[]"); } catch { cas = []; }
       for (const ca of cas.slice(0, 3)) {
-        if (ada.get(g.nama, ca) || sedangDiproses.has(`${g.nama}|${ca}`)) continue; // hanya kemunculan PERTAMA per grup
-        sedangDiproses.add(`${g.nama}|${ca}`);
-        const chain = await tebakChain(ca);
-        if (!chain) continue;
-        const [sec, info, traders, holders] = await Promise.all([
-          fetchSecurityOpen(chain, ca).catch(() => null), fetchTokenInfo(chain, ca, 0).catch(() => null),
-          fetchTopTradersMentah(chain, ca, 100).catch(() => null), fetchTopHoldersMentah(chain, ca, 50).catch(() => null),
-        ]);
-        const raw = (info?.raw ?? {}) as Record<string, unknown>;
-        const harga = info?.price ?? null;
-        const mc = info?.mcap ?? (harga && num(raw.circulating_supply) ? harga * num(raw.circulating_supply)! : null);
-        const s = nilaiSaringan({ sec, info: info ? { raw: info.raw, mcap: info.mcap, price: info.price } : null, traders, chain, nowMs }, { ...getConfig().conviction.saringan, newPairJam: getConfig().bukuCall.wallet.newPairJam });
-        const holder = holders ? nilaiHolderNewPair(holders as HolderMentah[], chain, getConfig().bukuCall.wallet) : null;
-        const saldo = (holders ?? []).filter((h) => (num(h.addr_type) ?? 0) === 0 && !String(h.exchange ?? "").trim()).slice(0, 10)
-          .map((h) => num(h.native_balance)).filter((x): x is number => x !== null).map((x) => x / (chain === "solana" ? 1e9 : 1e18)).sort((a, b) => a - b);
-        const bd = benderaPonyin({ freshRate: num((raw.stat as Record<string, unknown> | undefined)?.fresh_wallet_rate), medianSaldoTop: saldo.length ? saldo[Math.floor(saldo.length / 2)]! : null, holder, mcSekarang: null, mcSinyal: null, chain }, getConfig().early.bendera);
-        const nBd = [bd.fresh, bd.saldoKecil, bd.holderCuriga].filter(Boolean).length;
-        const lolos = s.lolos && nBd < 2;
-        db.prepare(`INSERT OR IGNORE INTO uji_kertas (grup, chain, ca, pengirim, pada, harga_masuk, mc_masuk, lolos_filter, alasan_filter, tp_modal_x, moonbag_x, dinilai_sampai)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-          .run(g.nama, chain, ca, pengirimMentah.slice(0, 60), r.pada, harga, mc, lolos ? 1 : 0, [...s.alasan, ...bd.teks].join("; ").slice(0, 300) || null, g.tpModalX, g.moonbagX, nowMs);
-        sedangDiproses.delete(`${g.nama}|${ca}`);
-        baru++;
+        if (await catatCaUji(g, ca, null, pengirimMentah, r.pada, nowMs)) baru++;
       }
     }
   }

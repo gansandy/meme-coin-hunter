@@ -94,6 +94,13 @@ async function main(): Promise<void> {
       const { bukuCallHasilTick } = await import("./belajar/bukuCall.js");
       await bukuCallHasilTick();
     });
+    // WALLET PEMIMPIN (24 Sep 2026): hitung ulang tiap jam + ringkasan per jam ke chat utama (bukan GanCrypto).
+    registerJob("pemimpin", () => 60 * 60_000, async () => {
+      if (!getConfig().pemimpin.aktif) return;
+      const m = await import("./belajar/pemimpin.js");
+      m.pemimpinTick();
+      if (getConfig().pemimpin.laporanJam) { const { notify } = await import("./events.js"); notify(m.ringkasJam()); }
+    }, { runImmediately: true });
     // PEMBACA WHATSAPP (23 Sep 2026): hanya bila wa.aktif & sesi login ada. Gagal tidak boleh mengganggu bot.
     void import("./wa/klienWa.js").then((m) => m.mulaiPembacaWa()).catch((err) => logger.warn({ err: String(err) }, "WhatsApp: gagal mulai"));
     // UJI KERTAS GRUP EARLY (23 Sep 2026): catat CA grup uji (10 dtk) + nilai bertahap (5 mnt). Tidak mengirim kartu.
