@@ -136,3 +136,17 @@ import("../belajar/posisiKol.js").then(({ hitungPosisi, teksPosisi }) => {
   u("angka resmi Fomo (leaderboard) diutamakan", teksPosisi(resmi.get("basedglock")!, 100_000, 1000).includes("unrealized +50% (Fomo)"), teksPosisi(resmi.get("basedglock")!, 100_000, 1000));
   console.log(`${l4} lulus, ${g4} gagal (posisi)`); if (g4) process.exit(1);
 });
+
+// ---- early: 4 bendera Ponyin ----
+import("../belajar/early.js").then(({ benderaPonyin }) => {
+  let l5 = 0, g5 = 0; const u = (n: string, ok: boolean, d?: unknown) => { if (ok) { l5++; console.log(`  ✓ ${n}`); } else { g5++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
+  console.log("== early (bendera Ponyin) ==");
+  const b = { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3 };
+  const bersih = benderaPonyin({ freshRate: 0.1, medianSaldoTop: 1.5, holder: null, mcSekarang: 30_000, mcSinyal: 20_000, chain: "solana" }, b);
+  u("token bersih → 0 bendera", !bersih.fresh && !bersih.saldoKecil && !bersih.holderCuriga && !bersih.sudahPump, bersih);
+  const farm = benderaPonyin({ freshRate: 0.6, medianSaldoTop: 0.05, holder: null, mcSekarang: 30_000, mcSinyal: 20_000, chain: "solana" }, b);
+  u("fresh 60 % + saldo 0,05 SOL → 2 bendera", farm.fresh && farm.saldoKecil && farm.teks.length === 2, farm);
+  u("sudah 4× sejak sinyal → bendera ④", benderaPonyin({ freshRate: null, medianSaldoTop: null, holder: null, mcSekarang: 80_000, mcSinyal: 20_000, chain: "solana" }, b).sudahPump);
+  u("saldo SOL tidak dinilai di Robinhood", !benderaPonyin({ freshRate: null, medianSaldoTop: 0.01, holder: null, mcSekarang: null, mcSinyal: null, chain: "robinhood" }, b).saldoKecil);
+  console.log(`${l5} lulus, ${g5} gagal (early)`); if (g5) process.exit(1);
+});

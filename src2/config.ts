@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","degentape"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","degentape"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","degentape"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","degentape"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -85,8 +85,9 @@ export const ConfigSchema = z.object({
         pascaEntry: z.number().int().default(0),
         conviction: z.number().int().default(0),      // 💎 CONVICTION (23 Sep 2026)
         topTier: z.number().int().default(0),         // 🏆 TOP TIER TRADER (23 Sep 2026)
-      }).default({ alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0 }),
-    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0 } }),
+        early: z.number().int().default(0),           // ⚡ EARLY (23 Sep 2026)
+      }).default({ alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0 }),
+    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0 } }),
     varianSinyal: z.array(z.string()).default(["W", "F", "F4"]),
   }),
   chains: z.object({
@@ -2419,6 +2420,18 @@ export const ConfigSchema = z.object({
     }).default({ aktif: true, maksPanggilanPerTick: 12, maksTokenPerTick: 4, newPairJam: 6, feeSolPer10kSehat: 0.8, maksSupplyPct: 2, minSaldoSeragam: 3,
       minFunderSama: 3, praCallMenit: [10, 1], jualSesudahMenit: 30, praPumpMenit: [15, 2], sswMinRunner: 2 }),
   }).default({ aktif: true, batch: 2000, maksCaPerTick: 20, jedaGmgnMs: 1_500, nilaiSetelahJam: 1, perbaruiSetelahJam: 168, wallet: { aktif: true, maksPanggilanPerTick: 12, maksTokenPerTick: 4, newPairJam: 6, feeSolPer10kSehat: 0.8, maksSupplyPct: 2, minSaldoSeragam: 3, minFunderSama: 3, praCallMenit: [10, 1], jualSesudahMenit: 30, praPumpMenit: [15, 2], sswMinRunner: 2 } }),
+  // TOPIK ⚡ EARLY (23 Sep 2026, pemilik): new pair cara Ponyin, cek & kirim dalam hitungan detik → src2/belajar/early.ts.
+  early: z.object({
+    aktif: z.boolean().default(true),
+    chains: z.array(z.string()).default(["solana", "robinhood"]),
+    umurMaksMenit: z.number().min(1).default(60),        // token lebih tua dari ini bukan "early"
+    maksKartuPerJam: z.number().int().min(1).default(20),
+    bendera: z.object({
+      freshMaks: z.number().default(0.3),                  // ① wallet fresh ≥ 30 %
+      saldoMinSol: z.number().default(0.2),                 // ② median saldo SOL top-10 holder < 0,2 (Ponyin)
+      pumpMaks: z.number().default(3),                      // ④ MC sekarang ≥ 3× MC saat sinyal
+    }).default({ freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3 }),
+  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3 } }),
   // TOPIK 🏆 TOP TIER TRADER (23 Sep 2026, pemilik): semua beli pertama trader inti + KOL bagus → src2/belajar/topTier.ts.
   topTier: z.object({
     aktif: z.boolean().default(true),

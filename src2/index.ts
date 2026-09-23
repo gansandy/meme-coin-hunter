@@ -94,6 +94,12 @@ async function main(): Promise<void> {
       const { bukuCallHasilTick } = await import("./belajar/bukuCall.js");
       await bukuCallHasilTick();
     });
+    // TOPIK ⚡ EARLY (23 Sep 2026): alpha pertama pada token ≤ 60 mnt → cek Ponyin paralel → kartu (tiap 10 dtk).
+    registerJob("early", () => 10_000, async () => {
+      if (!getConfig().early.aktif) return;
+      const { earlyTick } = await import("./belajar/early.js");
+      await earlyTick();
+    });
     // TOPIK 🏆 TOP TIER TRADER (23 Sep 2026): beli pertama trader inti/KOL bagus → kartu (tiap 10 dtk, saringan paralel).
     registerJob("top-tier", () => 10_000, async () => {
       if (!getConfig().topTier.aktif) return;
