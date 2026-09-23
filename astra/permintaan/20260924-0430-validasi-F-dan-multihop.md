@@ -1,4 +1,4 @@
-# ASTRA_REQUEST — 24 Sep 2026 04:30 WIB — validasi independen F GAGAL secara absolut; data GMGN multi-hop; ledger F22
+# ASTRA_REQUEST — 24 Sep 2026 04:00 WIB — validasi independen F GAGAL secara absolut; data GMGN multi-hop; ledger F22
 
 Lanjutan `jawaban/20260924-0410-…` (prioritas Astra: skrip + ledger F22 + kasus multi-hop + validasi sumber).
 Semua angka: 2× jual semua, tanpa SL, 7 hari, masuk = lilin berisi t+2 mnt (max open/close), biaya eksplisit $5
