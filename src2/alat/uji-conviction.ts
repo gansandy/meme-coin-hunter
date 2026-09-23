@@ -102,3 +102,14 @@ import("../belajar/kolRapor.js").then(({ labelKol, susunEpisode }) => {
   u("chain beda = episode terpisah", e1.size === 2 && e1.get("a|base|0xx")?.jual1 === null, [...e1.keys()]);
   console.log(`${l2} lulus, ${g2} gagal (rapor)`); if (g2) process.exit(1);
 });
+
+// ---- mute: pengenalan CA dari perintah / kartu ----
+import("../belajar/conviction.js").then(({ caDariTeks, kunciMute }) => {
+  let l3 = 0, g3 = 0; const u = (n: string, ok: boolean, d?: unknown) => { if (ok) { l3++; console.log(`  ✓ ${n}`); } else { g3++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
+  console.log("== mute ==");
+  u("CA EVM dari /mute", caDariTeks("0x4874845b0d4acffd896dde1e42828a543717af7f") === "0x4874845b0d4acffd896dde1e42828a543717af7f");
+  u("CA Solana dari teks kartu", caDariTeks("💎 CONVICTION · $ALLINU\n4MMQY9bwkxxTtsK3W227Q5ABT6yFY8Pmn9Ze7wmAXKY8\nGMGN: https://gmgn.ai/sol/token/4MMQY9bwkxxTtsK3W227Q5ABT6yFY8Pmn9Ze7wmAXKY8") === "4MMQY9bwkxxTtsK3W227Q5ABT6yFY8Pmn9Ze7wmAXKY8");
+  u("EVM dinormalkan huruf kecil, Solana apa adanya", kunciMute("0xABCdef0000000000000000000000000000000001") === "0xabcdef0000000000000000000000000000000001" && kunciMute("4MMQY9bw") === "4MMQY9bw");
+  u("tanpa CA → null", caDariTeks("/mute") === null);
+  console.log(`${l3} lulus, ${g3} gagal (mute)`); if (g3) process.exit(1);
+});

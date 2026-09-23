@@ -182,6 +182,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
   for (const [kunci, { a, h }] of kandidat) {
     if (kirimJam.length >= cfg.maksKartuPerJam) break;
     if (Number(kvGet(`conviction_tolak_ca_${kunci}`) ?? 0) > nowMs) continue; // ditolak < 6 j lalu: jangan cek ulang
+    if (tokenDimute(a.ca!)) continue;                                          // di-mute pemilik (/mute)
     const terakhir = kvGetJson<{ pada: number; nKol: number; mcAvg: number | null } | null>(`conviction_kartu_${kunci}`, null);
     const averaging = h.pemicu.find((p) => p.jenis === "averaging");
     const layakUlang = !terakhir || nowMs - terakhir.pada >= cfg.jedaKartuTokenMenit * 60_000 || h.nKolJendela > terakhir.nKol
@@ -289,6 +290,7 @@ export async function convictionUpdateTick(nowMs = Date.now()): Promise<number> 
   let kirim = 0, berubah = false;
   for (const [kunci, t] of Object.entries(aktif)) {
     if (nowMs - t.kartuPada > 3 * 86_400_000) { delete aktif[kunci]; berubah = true; continue; }
+    if (tokenDimute(t.ca)) { delete aktif[kunci]; berubah = true; continue; }
     if (nowMs - t.updatePada < cfg.jedaUpdateMenit * 60_000) continue;
     const sejak = t.updatePada;
     const ev: PeristiwaUpdate[] = [
@@ -318,6 +320,36 @@ export async function convictionUpdateTick(nowMs = Date.now()): Promise<number> 
   }
   if (berubah) kvSetJson("conviction_aktif", aktif);
   return kirim;
+}
+
+// ============================================================================
+// MUTE (pemilik 23 Sep): token yang menurut pemilik sudah terlalu tinggi → tidak dikirim lagi (kartu & update).
+// Disimpan di kv conviction_mute { kunciCa: { oleh, pada } }; kunci = CA huruf kecil untuk EVM, apa adanya untuk Solana.
+// ============================================================================
+const RE_CA_EVM = /0x[0-9a-fA-F]{40}/, RE_CA_SOL = /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/;
+export const kunciMute = (ca: string): string => (ca.startsWith("0x") ? ca.toLowerCase() : ca);
+export function caDariTeks(teks: string): string | null { return teks.match(RE_CA_EVM)?.[0] ?? teks.match(RE_CA_SOL)?.[0] ?? null; }
+export function tokenDimute(ca: string): boolean { return !!kvGetJson<Record<string, unknown>>("conviction_mute", {})[kunciMute(ca)]; }
+/** /mute <CA> · balas kartu dengan /mute · /unmute <CA> · /mutelist → teks balasan. */
+export function perintahMute(teks: string, teksBalasan: string, oleh: string, nowMs = Date.now()): string {
+  const cmd = teks.trim().split(/\s+/)[0]!.toLowerCase().replace(/@\w+$/, "");
+  const mute = kvGetJson<Record<string, { oleh: string; pada: number; sym?: string }>>("conviction_mute", {});
+  if (cmd === "/mutelist") {
+    const e = Object.entries(mute);
+    return e.length ? `🔇 Token di-mute (${e.length}):\n` + e.map(([k, v]) => `${v.sym ? "$" + v.sym + " " : ""}${k} — oleh @${v.oleh}`).join("\n") : "Belum ada token yang di-mute.";
+  }
+  const ca = caDariTeks(teks.replace(/^\/\S+/, "")) ?? caDariTeks(teksBalasan);
+  if (!ca) return "Sertakan CA (/mute <CA>) atau balas kartu Conviction dengan /mute.";
+  const k = kunciMute(ca);
+  const sym = teksBalasan.match(/\$([A-Za-z0-9_.\-]{1,20})/)?.[1];
+  const nama = `${sym ? "$" + sym + " " : ""}${k}`;
+  if (cmd === "/unmute") { delete mute[k]; kvSetJson("conviction_mute", mute); return `🔔 ${nama} tidak di-mute lagi.`; }
+  mute[k] = { oleh, pada: nowMs, ...(sym ? { sym } : {}) };
+  kvSetJson("conviction_mute", mute);
+  const aktif = kvGetJson<Record<string, AktifConviction>>("conviction_aktif", {});
+  for (const key of Object.keys(aktif)) if (kunciMute(aktif[key]!.ca) === k) delete aktif[key];
+  kvSetJson("conviction_aktif", aktif);
+  return `🔇 ${nama} di-mute oleh @${oleh}: tidak ada kartu Conviction/UPDATE lagi untuk token ini. /unmute untuk membatalkan.`;
 }
 
 /** /conviction → ringkasan hari ini: kartu terkirim + hitungan token ditolak per alasan. */

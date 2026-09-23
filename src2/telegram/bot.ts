@@ -196,6 +196,17 @@ export async function startBot(): Promise<boolean> {
         await ctx.reply(h.pesan);
         return;
       }
+      // MUTE CONVICTION (23 Sep 2026, pemilik): di grup pipa, HANYA username di conviction.muteUser (globalsquad) yang boleh
+      // /mute <CA> (atau balas kartu dengan /mute) → token itu tidak dapat kartu Conviction/UPDATE lagi. /unmute, /mutelist.
+      if (ctx.chat && ctx.chat.id === getConfig().telegram.grupPipa.chatId && /^\/(mute|unmute|mutelist)(@\w+)?(\s|$)/i.test(teksMasuk)) {
+        const izin = getConfig().conviction.muteUser.map((u) => u.toLowerCase().replace(/^@/, ""));
+        if (!izin.includes((ctx.from?.username ?? "").toLowerCase())) { await ctx.reply("Hanya " + izin.map((u) => "@" + u).join(", ") + " yang boleh memakai /mute.").catch(() => undefined); return; }
+        const m = await import("../belajar/conviction.js");
+        const balasan = (ctx.message?.reply_to_message as { text?: string } | undefined)?.text ?? "";
+        const h = m.perintahMute(teksMasuk, balasan, ctx.from?.username ?? "?");
+        await ctx.reply(h, { reply_parameters: ctx.message ? { message_id: ctx.message.message_id } : undefined }).catch(() => undefined);
+        return;
+      }
       // Perintah pipa boleh dijalankan pemilik dari DALAM grup pipa (dijawab di topik yang sama).
       if (pemilikPipa && ctx.chat && ctx.chat.id === getConfig().telegram.grupPipa.chatId && /^\/(pipa|entry|keluar|rd|rs|banding)(@\w+)?(\s|$)/.test(teksMasuk)) {
         await next();
