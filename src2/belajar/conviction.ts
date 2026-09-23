@@ -246,6 +246,11 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
       ...h.pemicu.map((p) => p.teks),
       `✅ lolos saringan${s.label.length ? ` · ${s.label.join(" · ")}` : ""}`,
     ];
+    // LEVEL TUNGGU S50 (24 Sep, pemilik "coba jalankan"): info, bukan pemicu — paper conv_s50 menguji aturan ini (docs/riset/D70-paper-beku.md).
+    const mcKartu = s.mcap ?? a.mcap_usd;
+    if (h.pemicu.some((p) => p.jenis === "konfluensi") && mcKartu) {
+      baris.push(`📉 <b>Level tunggu S50</b> (uji kertas, BELUM terbukti): beli bila MC ≤ ${k$(mcKartu * 0.5)} (50% MC sekarang) · jual ≈ MC ${k$(mcKartu * 0.75)} (1,5×) · maks 7 hari · tanpa SL — data lama: beli langsung rata-rata negatif`);
+    }
     if (holder) baris.push(`🧬 holder new pair: <b>${holder.label ?? "?"}</b> · ${holder.nCoinbase} dana Coinbase · ${holder.nCexLain} CEX lain${holder.alasan.length ? ` · ⚠ ${holder.alasan.join("; ")}` : ""}`);
     baris.push("<b>KOL di dalam:</b>");
     const posisi = ambilPosisi(db, a.chain!, a.ca!, nowMs - cfg.jendelaHari * 86_400_000);

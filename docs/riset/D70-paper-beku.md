@@ -99,3 +99,17 @@ Uji `uji-dip-kertas.ts` 14/14 (termasuk "lilin sesudah pemicu tidak dipakai kelu
   Nilai 0 hanya dipakai di valuasi STRES (skenario rugi penuh), bukan dianggap penjualan.
 - Label ringkasan "terbukti bisa dieksekusi" diganti "quote masuk & keluar tersedia (quote ≠ bukti transaksi)".
 - Fixture `uji-dip-kertas-tick.ts` 11/11 (tambah: >1 jam tetap terbuka tanpa harga 0; quote muncul kemudian → tutup; 7 hari → belum_selesai).
+
+## Eksplorasi 05:10 — support 50–60 % & Fibonacci (permintaan pemilik; tidak mengubah arm)
+Dasar Fib = low 24 j sebelum sinyal; puncak = high sesudah sinyal (lilin sebelumnya); isi open lilin berikut ×1,02; TP close ≥ 1,5× (biaya Jupiter):
+| level beli | tercapai (copyfomo / on-chain) | copyfomo SOL avg/tanpa-2 | on-chain avg/tanpa-2 |
+|---|---|---|---|
+| puncak −50 % | 100 % / 93 % | +7 / +4 | +5 / 0 |
+| puncak −60 % | 99 % / 92 % | +17 / +15 | +11 / +6 |
+| fib 0,618 | 100 % / 99 % | +18 / +16 | +12 / +6 |
+| fib 0,64 | 100 % / 99 % | +18 / +15 | +11 / +5 |
+| fib 0,786 | 99 % / 96 % | +25 / +23 | +11 / +8 |
+| puncak −70 % (D70) | 98 % / 92 % | +31 / +25 | +19 / +13 |
+Zona 50–60 %/fib 0,618 hampir selalu tercapai tetapi lebih dangkal → hasil lebih kecil; TP "kembali ke fib 0,382" lebih buruk dari 1,5×.
+Banyak token lahir < 24 j sebelum sinyal → low ≈ 0 → level Fib ≈ % dari puncak.
+Kartu Conviction pemicu konfluensi kini memuat baris "Level tunggu S50" (info, label uji kertas) atas permintaan pemilik.
