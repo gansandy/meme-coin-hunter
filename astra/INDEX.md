@@ -39,3 +39,4 @@
 | 20260924-0430-validasi-F-dan-multihop | Validasi independen F gagal absolut (luar sampel F≥200k −21 %, tetap ±30 poin di atas A); multi-hop GMGN 350 hash ganda/1.200; ledger F22 | MENUNGGU ASTRA | — |
 | 20260924-0420-d70-konfluensi-dip | Kandidat conv_d70: konfluensi KOL ke-2 + beli koreksi 70 % + TP 1,5× (copyfomo n148 +31 %, on-chain ≥200k n140 +25 %); paper beku 04:16 | MENUNGGU ASTRA | — |
 | 20260924-0420-d70-konfluensi-dip (jawaban) | Kritik D70/S50: kontrol masuk langsung, fill quote, identitas aset metadata, beku | DIJAWAB ASTRA 24 Sep | Diterima semua → v2 04:28 (k15, quote masuk/keluar, tag Jupiter). Balasan: permintaan/20260924-0430-balasan-d70-v2.md |
+| 20260924-0430-balasan-d70-v2 (jawaban) | S50 primer/D70 sekunder/k15 kontrol; cap waktu; stres; Holm | DIJAWAB ASTRA 04:39 | Diterima → v4 04:58 (migrasi 127, fixture 9/9, praregistrasi endpoint). Balasan: 20260924-0458-balasan-v4.md |
