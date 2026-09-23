@@ -1,0 +1,234 @@
+// SINYAL CONVICTION (23 Sep 2026, perintah pemilik) → topik 💎 CONVICTION di grup GanCrypto.
+// Sumber: alert beli/jual KOL copyfomo (kol_alert) + thesis KOL (thesis_kol). Tiga pemicu (backtest 3–23 Sep, 20 hari):
+//   📉 AVERAGING  — KOL yang sudah ≥ 3× beli & BELUM PERNAH jual membeli lagi di MC ≤ 50 % dari MC beli tertingginya
+//                   (pola RugDalio di ALLINU: 39 beli, 0 jual, tetap beli 1,2M → 305k lalu naik ke 26M)
+//   👥 KONFLUENSI — ≥ 2 KOL berbeda beli token yang sama dalam 30 mnt (ALLINU: KOL ke-2 masuk di 961k)
+//   ⭐ KOL BAGUS  — KOL terbukti (config conviction.kolBagus) beli ke-3 tanpa jual
+// Sebelum kartu dikirim, SARINGAN PERTAMA (1–4 panggilan GMGN, di-cache per token): rug keras, bot/degen, bundler,
+// top-10, perputaran bot (konsentrasi 50 wallet tersibuk), scam transfer-in, global fee (Solana new pair).
+// Token yang DITOLAK tidak dikirim, tidak dilacak, tidak disimpan — hanya dihitung per hari per alasan (kv).
+// Kartu yang lolos juga dicatat ke buku_call (sumber 'conviction') supaya hasilnya dinilai otomatis.
+import { getDb, kvGet, kvSet, kvGetJson, kvSetJson } from "../db/database.js";
+import { getConfig } from "../config.js";
+import type { Chain } from "../collectors/types.js";
+import { fetchSecurityOpen, fetchTokenInfo, fetchTopHoldersMentah, fetchTopTradersMentah } from "../collectors/gmgnOpen.js";
+import { alasanScamTransferIn, ringkasTransferIn, TAG_KOL } from "../keputusan/scamTransferIn.js";
+import { nilaiHolderNewPair, type HolderMentah } from "./bukuCallWallet.js";
+import { notifyPipa } from "../events.js";
+import { denganTautan } from "../pipa/kartu.js";
+import { logger } from "../util/logger.js";
+
+export interface AlertKol { id: number; pada: number; handle: string; arah: string; chain: string | null; ca: string | null; symbol: string | null; size_usd: number | null; mcap_usd: number | null }
+export const isBeli = (a: { arah: string }) => /^(beli|buy)$/i.test(a.arah);
+export const isJual = (a: { arah: string }) => /^(jual|sell)$/i.test(a.arah);
+
+export interface KolRingkas { handle: string; nBeli: number; nJual: number; usd: number; mcMaks: number | null; mcMin: number | null; bagus: boolean; pertama: number }
+export interface OpsiPemicu { minBeliAveraging: number; averagingMaksPct: number; konfluensiMenit: number; minKolKonfluensi: number }
+export interface HasilPemicu { pemicu: Array<{ jenis: "averaging" | "konfluensi" | "kolBagus"; teks: string }>; kol: KolRingkas[]; nKolJendela: number }
+
+const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}k`);
+
+/**
+ * FUNGSI MURNI: semua alert token ini sampai & termasuk `baru` (urut waktu) → pemicu yang menyala OLEH alert `baru`.
+ * Tanpa look-ahead: hanya alert dengan pada ≤ baru.pada yang dipakai.
+ */
+export function evaluasiPemicu(alerts: AlertKol[], baru: AlertKol, kolBagus: Set<string>, o: OpsiPemicu): HasilPemicu {
+  const sebelum = alerts.filter((a) => a.pada <= baru.pada && a.id !== baru.id).sort((a, b) => a.pada - b.pada || a.id - b.id);
+  const semua = [...sebelum, baru];
+  const per = new Map<string, KolRingkas>();
+  for (const a of semua) {
+    const h = a.handle; const r = per.get(h) ?? { handle: h, nBeli: 0, nJual: 0, usd: 0, mcMaks: null, mcMin: null, bagus: kolBagus.has(h.toLowerCase()), pertama: a.pada };
+    if (isBeli(a)) { r.nBeli++; r.usd += a.size_usd ?? 0; if (a.mcap_usd) { r.mcMaks = Math.max(r.mcMaks ?? 0, a.mcap_usd); r.mcMin = Math.min(r.mcMin ?? Infinity, a.mcap_usd); } }
+    else if (isJual(a)) r.nJual++;
+    per.set(h, r);
+  }
+  const out: HasilPemicu = { pemicu: [], kol: [...per.values()].sort((a, b) => Number(b.bagus) - Number(a.bagus) || b.usd - a.usd), nKolJendela: 0 };
+  if (!isBeli(baru)) return out;
+  const saya = sebelum.filter((a) => a.handle === baru.handle);
+  const nBeliSaya = saya.filter(isBeli).length + 1, jualSaya = saya.some(isJual);
+  const mcMaksSebelum = Math.max(0, ...saya.filter(isBeli).map((a) => a.mcap_usd ?? 0));
+  if (nBeliSaya >= o.minBeliAveraging && !jualSaya && baru.mcap_usd && mcMaksSebelum && baru.mcap_usd <= mcMaksSebelum * (o.averagingMaksPct / 100)) {
+    out.pemicu.push({ jenis: "averaging", teks: `📉 <b>${baru.handle}</b> averaging: beli ke-${nBeliSaya} di MC ${k$(baru.mcap_usd)} (≤${o.averagingMaksPct}% dari beli tertingginya ${k$(mcMaksSebelum)}), belum pernah jual` });
+  }
+  const batas = baru.pada - o.konfluensiMenit * 60_000;
+  const kolJendela = new Set(semua.filter((a) => isBeli(a) && a.pada >= batas).map((a) => a.handle));
+  out.nKolJendela = kolJendela.size;
+  const barusMasuk = !saya.some((a) => isBeli(a) && a.pada >= batas); // KOL ini baru masuk di jendela → jumlah KOL bertambah
+  if (kolJendela.size >= o.minKolKonfluensi && barusMasuk) {
+    out.pemicu.push({ jenis: "konfluensi", teks: `👥 ${kolJendela.size} KOL masuk dalam ${o.konfluensiMenit} mnt: ${[...kolJendela].join(", ")}` });
+  }
+  if (kolBagus.has(baru.handle.toLowerCase()) && nBeliSaya === 3 && !jualSaya) {
+    out.pemicu.push({ jenis: "kolBagus", teks: `⭐ <b>${baru.handle}</b> (KOL terbukti) beli ke-3 tanpa jual` });
+  }
+  return out;
+}
+
+// ============================================================================
+// Saringan pertama
+// ============================================================================
+export interface HasilSaringan { lolos: boolean; alasan: string[]; label: string[]; mcap: number | null; umurMenit: number | null; newPair: boolean; traders: Array<Record<string, unknown>>; symbol: string | null }
+
+/** FUNGSI MURNI atas data GMGN yang sudah diambil (diuji terpisah). */
+export function nilaiSaringan(
+  d: { sec: { isHoneypot: boolean | null; buyTaxPct: number | null; sellTaxPct: number | null; isMintable: boolean | null; freezeAuthority: boolean | null; mintAuthority: boolean | null } | null;
+       info: { raw: Record<string, unknown>; mcap: number | null; price: number | null } | null; traders: Array<Record<string, unknown>> | null; chain: string; nowMs: number },
+  b: { botDegenMaks: number; bundlerMaks: number; top10Maks: number; konsentrasiTop50Maks: number; feeSolPer10kMin: number; newPairJam: number },
+): Omit<HasilSaringan, "traders" | "symbol"> {
+  const alasan: string[] = [], label: string[] = [];
+  const n = (v: unknown) => { const x = Number(v); return v === null || v === undefined || v === "" || !Number.isFinite(x) ? null : x; };
+  const s = d.sec;
+  if (s?.isHoneypot) alasan.push("honeypot");
+  if ((s?.buyTaxPct ?? 0) > 10 || (s?.sellTaxPct ?? 0) > 10) alasan.push("pajak > 10%");
+  if (s?.mintAuthority === true || (d.chain !== "solana" && s?.isMintable === true)) alasan.push("mint aktif");
+  if (s?.freezeAuthority === true) alasan.push("freeze aktif");
+  const raw = d.info?.raw ?? {}, stat = (raw.stat ?? {}) as Record<string, unknown>, harga = (raw.price ?? {}) as Record<string, unknown>;
+  const bot = n(stat.bot_degen_rate), bundler = n(stat.top_bundler_trader_percentage), top10 = n(stat.top_10_holder_rate);
+  if (bot !== null) { if (bot >= b.botDegenMaks) alasan.push(`bot/degen ${(bot * 100).toFixed(0)}%`); else if (bot >= 0.5) label.push(`bot/degen ${(bot * 100).toFixed(0)}%`); }
+  if (bundler !== null) { if (bundler >= b.bundlerMaks) alasan.push(`bundler ${(bundler * 100).toFixed(0)}%`); else if (bundler >= 0.3) label.push(`bundler ${(bundler * 100).toFixed(0)}%`); }
+  if (top10 !== null) { if (top10 >= b.top10Maks) alasan.push(`top-10 ${(top10 * 100).toFixed(0)}%`); else if (top10 >= 0.3) label.push(`top-10 ${(top10 * 100).toFixed(0)}%`); }
+  const lahirS = n(raw.creation_timestamp) || n((raw.pool as Record<string, unknown> | undefined)?.creation_timestamp) || n(raw.open_timestamp);
+  const umurMenit = lahirS ? (d.nowMs - lahirS * 1000) / 60_000 : null;
+  const newPair = umurMenit !== null && umurMenit < b.newPairJam * 60;
+  const mcap = d.info?.mcap ?? (d.info?.price && n(raw.circulating_supply) ? d.info.price * n(raw.circulating_supply)! : null);
+  // perputaran bot (kalibrasi 9 Sep: bot 54–56 %, kerumunan asli 15–19 %): porsi transaksi 50 wallet tersibuk dari
+  // top trader ÷ swap 24 j — hanya bermakna untuk token < 24 j (swap 24 j ≈ seluruh riwayat).
+  const swaps24 = n(harga.swaps_24h);
+  if (d.traders && swaps24 && umurMenit !== null && umurMenit < 24 * 60) {
+    const tx = d.traders.map((t) => (n(t.buy_tx_count_cur) ?? 0) + (n(t.sell_tx_count_cur) ?? 0)).sort((a, c) => c - a);
+    const kons = tx.slice(0, 50).reduce((a, c) => a + c, 0) / swaps24;
+    if (kons >= b.konsentrasiTop50Maks) alasan.push(`perputaran bot: 50 wallet = ${(Math.min(kons, 1) * 100).toFixed(0)}% transaksi`);
+  }
+  if (d.traders) {
+    const r = ringkasTransferIn(d.traders.filter((t) => t.address).map((t) => {
+      const bal = n(t.amount_cur) ?? 0, buyTx = n(t.buy_tx_count_cur);
+      const tags = [...new Set([...(Array.isArray(t.tags) ? t.tags : []), ...(Array.isArray(t.maker_token_tags) ? t.maker_token_tags : [])].map(String))];
+      return { address: String(t.address), buyTx, tags, kol: tags.some((x) => TAG_KOL.test(x)), didebu: (buyTx ?? 0) === 0 && ((n(t.transfer_in_count) ?? 0) > 0 || bal > 0) };
+    }));
+    const scam = alasanScamTransferIn(r);
+    if (scam) alasan.push(`scam transfer-in (${scam})`);
+  }
+  const fee = n(raw.total_fee);
+  if (d.chain === "solana" && fee !== null && mcap) {
+    const f10k = fee / (mcap / 10_000);
+    if (f10k < b.feeSolPer10kMin) { if (newPair) alasan.push(`global fee ${f10k.toFixed(2)} SOL/$10k MC`); else label.push(`global fee rendah ${f10k.toFixed(2)} SOL/$10k`); }
+    else label.push(`global fee ${f10k.toFixed(1)} SOL/$10k ✅`);
+  }
+  return { lolos: alasan.length === 0, alasan, label, mcap, umurMenit, newPair };
+}
+
+// ============================================================================
+// Job
+// ============================================================================
+const tunggu = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const tanggal = (ms: number) => new Date(ms + 7 * 3_600_000).toISOString().slice(0, 10);
+
+function hitungTolak(alasan: string[], nowMs: number): void {
+  const k = `conviction_tolak_${tanggal(nowMs)}`;
+  const j = kvGetJson<Record<string, number>>(k, {});
+  for (const a of alasan) { const kunci = a.replace(/\s*\d+(\.\d+)?%.*$/, "").replace(/\(.*$/, "").trim(); j[kunci] = (j[kunci] ?? 0) + 1; }
+  j.total = (j.total ?? 0) + 1;
+  kvSetJson(k, j);
+}
+
+async function saring(chain: string, ca: string, nowMs: number): Promise<HasilSaringan> {
+  const cfg = getConfig().conviction;
+  const jeda = getConfig().bukuCall.jedaGmgnMs;
+  const sec = await fetchSecurityOpen(chain as Chain, ca).catch(() => null); await tunggu(jeda);
+  const info = await fetchTokenInfo(chain as Chain, ca, 0).catch(() => null); await tunggu(jeda);
+  const traders = await fetchTopTradersMentah(chain as Chain, ca, 100).catch(() => null); await tunggu(jeda);
+  const h = nilaiSaringan({ sec, info: info ? { raw: info.raw, mcap: info.mcap, price: info.price } : null, traders, chain, nowMs }, { ...cfg.saringan, newPairJam: getConfig().bukuCall.wallet.newPairJam });
+  const raw = (info?.raw ?? {}) as Record<string, unknown>;
+  return { ...h, traders: traders ?? [], symbol: (raw.symbol as string) ?? null };
+}
+
+export async function convictionTick(nowMs = Date.now()): Promise<{ alert: number; kandidat: number; ditolak: number; kartu: number }> {
+  const cfg = getConfig().conviction;
+  const out = { alert: 0, kandidat: 0, ditolak: 0, kartu: 0 };
+  if (!cfg.aktif) return out;
+  const db = getDb();
+  const kursor = Number(kvGet("conviction_kursor") ?? NaN);
+  if (!Number.isFinite(kursor)) { // pertama kali: mulai dari sekarang, jangan banjiri grup dengan riwayat
+    kvSet("conviction_kursor", String((db.prepare("SELECT MAX(id) m FROM kol_alert").get() as { m: number | null }).m ?? 0));
+    return out;
+  }
+  const baru = db.prepare("SELECT id, pada, handle, arah, chain, ca, symbol, size_usd, mcap_usd FROM kol_alert WHERE id > ? ORDER BY id LIMIT 500").all(kursor) as AlertKol[];
+  if (!baru.length) return out;
+  kvSet("conviction_kursor", String(baru[baru.length - 1]!.id));
+  out.alert = baru.length;
+  const kolBagus = new Set(cfg.kolBagus.map((h) => h.toLowerCase()));
+  const traderInti = new Set(kvGetJson<string[]>("trader_inti", []).map((h) => h.toLowerCase()));
+  const opsi: OpsiPemicu = cfg;
+  // Satu evaluasi per token per tick: alert beli terakhir yang memicu.
+  const kandidat = new Map<string, { a: AlertKol; h: HasilPemicu }>();
+  const ambil = db.prepare("SELECT id, pada, handle, arah, chain, ca, symbol, size_usd, mcap_usd FROM kol_alert WHERE ca = ? AND chain = ? AND pada >= ? ORDER BY pada, id");
+  for (const a of baru) {
+    if (!a.ca || !a.chain || !isBeli(a) || nowMs - a.pada > 30 * 60_000) continue; // alert basi (> 30 mnt) tidak dipakai
+    if (!cfg.chains.includes(a.chain)) continue;
+    const semua = ambil.all(a.ca, a.chain, a.pada - cfg.jendelaHari * 86_400_000) as AlertKol[];
+    const h = evaluasiPemicu(semua, a, kolBagus, opsi);
+    if (h.pemicu.length) kandidat.set(`${a.chain}|${a.ca}`, { a, h });
+  }
+  out.kandidat = kandidat.size;
+  const kirimJam = kvGetJson<number[]>("conviction_kirim_jam", []).filter((t) => nowMs - t < 3_600_000);
+  for (const [kunci, { a, h }] of kandidat) {
+    if (kirimJam.length >= cfg.maksKartuPerJam) break;
+    if (Number(kvGet(`conviction_tolak_ca_${kunci}`) ?? 0) > nowMs) continue; // ditolak < 6 j lalu: jangan cek ulang
+    const terakhir = kvGetJson<{ pada: number; nKol: number; mcAvg: number | null } | null>(`conviction_kartu_${kunci}`, null);
+    const averaging = h.pemicu.find((p) => p.jenis === "averaging");
+    const layakUlang = !terakhir || nowMs - terakhir.pada >= cfg.jedaKartuTokenMenit * 60_000 || h.nKolJendela > terakhir.nKol
+      || (averaging && a.mcap_usd && (terakhir.mcAvg === null || a.mcap_usd <= terakhir.mcAvg * 0.7));
+    if (!layakUlang) continue;
+    let s: HasilSaringan;
+    try { s = await saring(a.chain!, a.ca!, nowMs); } catch (err) { logger.warn({ err: String(err) }, "conviction: saringan gagal"); continue; }
+    if (!s.lolos) { out.ditolak++; hitungTolak(s.alasan, nowMs); kvSet(`conviction_tolak_ca_${kunci}`, String(nowMs + 6 * 3_600_000)); continue; }
+    // ---- siapa di dalam (top trader GMGN dicocokkan dengan daftar kita) ----
+    const alamat = new Set(s.traders.map((t) => String(t.address ?? "")));
+    const cocok = (sql: string, ...p: unknown[]) => { try { return (db.prepare(sql).all(...p) as Array<{ w: string; n: string }>).filter((r) => alamat.has(r.w)); } catch { return []; } };
+    const ssw = cocok("SELECT wallet w, n_runner n FROM buku_call_ssw WHERE chain = ?", a.chain);
+    const samping = cocok("SELECT DISTINCT wallet w, caller n FROM buku_call_wallet WHERE peran = 'pra_call' AND chain = ?", a.chain);
+    const kolWallet = cocok("SELECT wallet w, handle n FROM fomo_wallet WHERE chain = ?", a.chain).filter((r) => !h.kol.some((k) => k.handle.toLowerCase() === String(r.n).toLowerCase()));
+    let holder: ReturnType<typeof nilaiHolderNewPair> | null = null;
+    if (s.newPair) { const hm = await fetchTopHoldersMentah(a.chain as Chain, a.ca!, 50).catch(() => null); if (hm) holder = nilaiHolderNewPair(hm as HolderMentah[], a.chain!, getConfig().bukuCall.wallet); }
+    const thesis = db.prepare("SELECT handle, teks FROM thesis_kol WHERE ca = ? AND pada >= ? ORDER BY pada DESC LIMIT 30").all(a.ca, nowMs - 3 * 86_400_000) as Array<{ handle: string; teks: string | null }>;
+    const thesisUnik = [...new Map(thesis.filter((t) => t.teks && t.teks.trim()).map((t) => [t.handle.toLowerCase(), t])).values()];
+    const skor = h.kol.reduce((x, k) => x + (k.bagus ? 2 : 1), 0) + (averaging ? 2 : 0) + Math.min(2, thesisUnik.length) + 2 * ssw.length - 2 * samping.length;
+    const sym = a.symbol ?? s.symbol ?? "?";
+    const baris: string[] = [
+      `💎 <b>CONVICTION · $${esc(sym)}</b> · ${a.chain!.toUpperCase()} · MC ${k$(s.mcap ?? a.mcap_usd)}${s.umurMenit !== null ? ` · umur ${s.umurMenit < 120 ? `${Math.round(s.umurMenit)} mnt` : `${(s.umurMenit / 60).toFixed(1)} j`}` : ""}${s.newPair ? " · NEW PAIR" : ""} · skor ${skor}`,
+      ...h.pemicu.map((p) => p.teks),
+      `✅ lolos saringan${s.label.length ? ` · ${s.label.join(" · ")}` : ""}`,
+    ];
+    if (holder) baris.push(`🧬 holder new pair: <b>${holder.label ?? "?"}</b> · ${holder.nCoinbase} dana Coinbase · ${holder.nCexLain} CEX lain${holder.alasan.length ? ` · ⚠ ${holder.alasan.join("; ")}` : ""}`);
+    baris.push("<b>KOL di dalam:</b>");
+    for (const k of h.kol.slice(0, 8)) baris.push(`${k.bagus ? "⭐" : traderInti.has(k.handle.toLowerCase()) ? "🔹" : "•"} ${esc(k.handle)} — ${k.nBeli}× beli $${Math.round(k.usd).toLocaleString("en-US")}${k.nJual ? `, ${k.nJual}× jual` : ", belum jual"} · MC beli ${k$(k.mcMin)}–${k$(k.mcMaks)}`);
+    if (kolWallet.length) baris.push(`👛 wallet KOL lain terdeteksi di top trader: ${kolWallet.slice(0, 5).map((r) => esc(String(r.n))).join(", ")}`);
+    if (ssw.length) baris.push(`🧠 Super Smart Wallet di dalam: ${ssw.length}`);
+    if (samping.length) baris.push(`⚠ wallet pola samping caller di dalam: ${samping.slice(0, 3).map((r) => esc(String(r.n))).join(", ")}`);
+    if (thesisUnik.length) baris.push(`📝 thesis: ${thesisUnik.slice(0, 3).map((t) => `${esc(t.handle)}: "${esc((t.teks ?? "").replace(/\s+/g, " ").slice(0, 90))}"`).join(" | ")}`);
+    baris.push(`<code>${a.ca}</code>`);
+    const teks = denganTautan(a.chain!, a.ca!, baris.join("\n"));
+    notifyPipa("conviction", teks);
+    kirimJam.push(nowMs); out.kartu++;
+    kvSetJson(`conviction_kartu_${kunci}`, { pada: nowMs, nKol: h.nKolJendela, mcAvg: averaging ? a.mcap_usd : terakhir?.mcAvg ?? null });
+    // catat ke buku_call → dinilai otomatis (puncak 5 mnt … 7 hari) oleh buku-call-hasil
+    try {
+      db.prepare(`INSERT OR IGNORE INTO buku_call (sumber, chat_id, msg_id, pengirim_mentah, caller, jenis_caller, aksi, chain, ca, pada, mc_teks, mc_jenis, pertama_di_chat, pertama_global, label_risiko, teks)
+        VALUES ('conviction', NULL, ?, 'conviction', ?, 'bot', 'call', ?, ?, ?, ?, 'mcap', 1, 0, ?, ?)`)
+        .run(Math.floor(nowMs / 1000), `conviction-${h.pemicu.map((p) => p.jenis).join("+")}`, a.chain, a.ca, nowMs, s.mcap ?? a.mcap_usd, `skor ${skor}`, teks.slice(0, 2000));
+    } catch (err) { logger.warn({ err: String(err) }, "conviction: catat buku_call gagal"); }
+  }
+  kvSetJson("conviction_kirim_jam", kirimJam);
+  if (out.kandidat || out.kartu) logger.info(out, "conviction");
+  return out;
+}
+
+/** /conviction → ringkasan hari ini: kartu terkirim + hitungan token ditolak per alasan. */
+export function ringkasConviction(nowMs = Date.now()): string {
+  const tolak = kvGetJson<Record<string, number>>(`conviction_tolak_${tanggal(nowMs)}`, {});
+  const kartu = kvGetJson<number[]>("conviction_kirim_jam", []).filter((t) => nowMs - t < 3_600_000).length;
+  const n = (getDb().prepare("SELECT COUNT(*) n FROM buku_call WHERE sumber = 'conviction' AND pada >= ?").get(nowMs - 86_400_000) as { n: number }).n;
+  const { total, ...alasan } = tolak;
+  return [`💎 Conviction: ${n} kartu 24 jam (${kartu} jam ini).`,
+    `Ditolak saringan hari ini: ${total ?? 0}${Object.keys(alasan).length ? ` — ${Object.entries(alasan).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ")}` : ""}`].join("\n");
+}

@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","degentape"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","degentape"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","degentape"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","degentape"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -83,8 +83,9 @@ export const ConfigSchema = z.object({
         deteksiRunner: z.number().int().default(0),   // 🏃 RUNNER DETECTION (Fase 2); config lama tanpa kunci ini tetap sah
         siapEntry: z.number().int().default(0),
         pascaEntry: z.number().int().default(0),
-      }).default({ alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0 }),
-    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0 } }),
+        conviction: z.number().int().default(0),      // 💎 CONVICTION (23 Sep 2026)
+      }).default({ alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0 }),
+    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0 } }),
     varianSinyal: z.array(z.string()).default(["W", "F", "F4"]),
   }),
   chains: z.object({
@@ -2417,6 +2418,30 @@ export const ConfigSchema = z.object({
     }).default({ aktif: true, maksPanggilanPerTick: 12, maksTokenPerTick: 4, newPairJam: 6, feeSolPer10kSehat: 0.8, maksSupplyPct: 2, minSaldoSeragam: 3,
       minFunderSama: 3, praCallMenit: [10, 1], jualSesudahMenit: 30, praPumpMenit: [15, 2], sswMinRunner: 2 }),
   }).default({ aktif: true, batch: 2000, maksCaPerTick: 20, jedaGmgnMs: 1_500, nilaiSetelahJam: 1, perbaruiSetelahJam: 168, wallet: { aktif: true, maksPanggilanPerTick: 12, maksTokenPerTick: 4, newPairJam: 6, feeSolPer10kSehat: 0.8, maksSupplyPct: 2, minSaldoSeragam: 3, minFunderSama: 3, praCallMenit: [10, 1], jualSesudahMenit: 30, praPumpMenit: [15, 2], sswMinRunner: 2 } }),
+  // SINYAL CONVICTION (23 Sep 2026, pemilik) → topik 💎 CONVICTION grup GanCrypto. Lihat src2/belajar/conviction.ts.
+  // Backtest 3–23 Sep (puncak 7 hari dari harga pengikut): averaging turun dalam Solana per token median 2,1×, ≥2× 59 %
+  // (pembanding 1,6× / 37 %); Robinhood 1,7× / 43 % (1,5× / 33 %); BSC jelek → tidak dipakai.
+  conviction: z.object({
+    aktif: z.boolean().default(true),
+    chains: z.array(z.string()).default(["solana", "robinhood"]),
+    kolBagus: z.array(z.string()).default(["RugDalio", "cryptochi3f_", "SolSwizzle", "Tsukikage", "soby0x", "loganlim_x", "NotARandomUser", "m0f0", "sadcrissy", "SpicyPeruvian_"]),
+    jendelaHari: z.number().min(1).default(14),            // riwayat alert per token yang dibaca
+    minBeliAveraging: z.number().int().min(2).default(3),
+    averagingMaksPct: z.number().min(1).max(100).default(50),
+    konfluensiMenit: z.number().min(1).default(30),
+    minKolKonfluensi: z.number().int().min(2).default(2),
+    jedaKartuTokenMenit: z.number().min(1).default(60),     // kartu ulang token sama: sesudah jeda, KOL bertambah, atau averaging lebih dalam
+    maksKartuPerJam: z.number().int().min(1).default(12),
+    saringan: z.object({
+      botDegenMaks: z.number().default(0.7),                 // ALLINU (runner 100×): bot/degen 55 %, bundler 49 % → tetap lolos
+      bundlerMaks: z.number().default(0.6),
+      top10Maks: z.number().default(0.5),
+      konsentrasiTop50Maks: z.number().default(0.45),        // kalibrasi perputaran bot 9 Sep
+      feeSolPer10kMin: z.number().default(0.8),              // Ponyin; menolak hanya untuk new pair Solana
+    }).default({ botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8 }),
+  }).default({ aktif: true, chains: ["solana", "robinhood"], kolBagus: ["RugDalio", "cryptochi3f_", "SolSwizzle", "Tsukikage", "soby0x", "loganlim_x", "NotARandomUser", "m0f0", "sadcrissy", "SpicyPeruvian_"],
+    jendelaHari: 14, minBeliAveraging: 3, averagingMaksPct: 50, konfluensiMenit: 30, minKolKonfluensi: 2, jedaKartuTokenMenit: 60, maksKartuPerJam: 12,
+    saringan: { botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8 } }),
   // PEREKAM DEGENTAPE (23 Sep 2026, MODE HANYA DATA): tape publik trade wallet yang dilacak degentape.com
   // (±1.046 wallet, semua chain) — REST GET https://degentape.com/api/tape?chains=...&limit=300&window=30d,
   // polling (bukan WebSocket, lebih sederhana & andal). Kolektor src2/collectors/degentape.ts, tabel dt_tape

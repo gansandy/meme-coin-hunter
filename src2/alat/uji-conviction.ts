@@ -1,0 +1,61 @@
+// UJI SINYAL CONVICTION (23 Sep 2026) — fungsi murni evaluasiPemicu & nilaiSaringan. Tanpa jaringan/DB.
+//   npx tsx src2/alat/uji-conviction.ts
+import { evaluasiPemicu, nilaiSaringan, type AlertKol } from "../belajar/conviction.js";
+
+let lulus = 0, gagal = 0;
+function uji(nama: string, ok: boolean, detail?: unknown) {
+  if (ok) { lulus++; console.log(`  ✓ ${nama}`); } else { gagal++; console.log(`  ✗ ${nama}`, detail === undefined ? "" : JSON.stringify(detail)); }
+}
+const o = { minBeliAveraging: 3, averagingMaksPct: 50, konfluensiMenit: 30, minKolKonfluensi: 2 };
+const M = 60_000, T0 = 1_789_000_000_000;
+let id = 0;
+const al = (mnt: number, handle: string, arah: string, mc: number, usd = 1000): AlertKol => ({ id: ++id, pada: T0 + mnt * M, handle, arah, chain: "solana", ca: "CA", symbol: "ALLINU", size_usd: usd, mcap_usd: mc });
+
+console.log("== evaluasiPemicu: pola RugDalio (ALLINU) ==");
+{
+  const seq = [al(0, "soby0x", "beli", 258e3), al(3, "soby0x", "jual", 703e3), al(5, "SolSwizzle", "beli", 961e3),
+    al(14, "RugDalio", "beli", 1.23e6), al(15, "RugDalio", "beli", 1.39e6), al(16, "RugDalio", "beli", 5.6e6)];
+  const kol = new Set(["rugdalio"]);
+  const h5 = evaluasiPemicu(seq.slice(0, 3), seq[2]!, kol, o);
+  uji("KOL ke-2 dalam 30 mnt → konfluensi", h5.pemicu.some((p) => p.jenis === "konfluensi") && h5.nKolJendela === 2, h5);
+  const h3 = evaluasiPemicu(seq, seq[5]!, kol, o);
+  uji("beli ke-3 KOL bagus tanpa jual → ⭐", h3.pemicu.some((p) => p.jenis === "kolBagus"), h3.pemicu);
+  uji("beli ke-3 di harga NAIK bukan averaging", !h3.pemicu.some((p) => p.jenis === "averaging"));
+  const turun = al(24 * 60, "RugDalio", "beli", 305e3, 2400);
+  const hA = evaluasiPemicu([...seq, turun], turun, kol, o);
+  uji("beli di 305k (≤50% dari 5,6M) tanpa jual → 📉 averaging", hA.pemicu.some((p) => p.jenis === "averaging"), hA.pemicu);
+  uji("tidak ada konfluensi baru (KOL lama, jendela lewat)", !hA.pemicu.some((p) => p.jenis === "konfluensi"));
+  const r = hA.kol.find((k) => k.handle === "RugDalio")!;
+  uji("ringkasan KOL: 4× beli, 0 jual, MC 305k–5,6M, ditandai bagus", r.nBeli === 4 && r.nJual === 0 && r.mcMin === 305e3 && r.mcMaks === 5.6e6 && r.bagus, r);
+  const jual = al(24 * 60 + 1, "SolSwizzle", "jual", 300e3);
+  const sesudahJual = al(24 * 60 + 2, "SolSwizzle", "beli", 250e3);
+  const hS = evaluasiPemicu([...seq, jual, al(24 * 60 + 1, "SolSwizzle", "beli", 260e3), sesudahJual], sesudahJual, kol, o);
+  uji("KOL yang pernah jual → bukan averaging", !hS.pemicu.some((p) => p.jenis === "averaging"));
+  uji("alert jual tidak memicu apa pun", evaluasiPemicu(seq, seq[1]!, kol, o).pemicu.length === 0);
+  const masaDepan = al(999, "X", "beli", 1e5);
+  uji("tanpa look-ahead: alert sesudah `baru` diabaikan", evaluasiPemicu([...seq, masaDepan], seq[2]!, kol, o).kol.every((k) => k.handle !== "X"));
+}
+
+console.log("== nilaiSaringan ==");
+{
+  const b = { botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8, newPairJam: 6 };
+  const now = 1_790_000_000_000;
+  const sec = { isHoneypot: false, buyTaxPct: 0, sellTaxPct: 0, isMintable: false, freezeAuthority: false, mintAuthority: false };
+  // data GMGN nyata ALLINU (23 Sep): bot 55 %, bundler 48,7 %, top-10 18,8 %, fee 819 SOL, MC ±10 jt
+  const allinu = { raw: { stat: { bot_degen_rate: "0.5509", top_bundler_trader_percentage: "0.4873", top_10_holder_rate: "0.1881" }, total_fee: "819", creation_timestamp: (now - 11 * 86_400_000) / 1000, price: { swaps_24h: 11231 } }, mcap: 10e6, price: null };
+  const r = nilaiSaringan({ sec, info: allinu, traders: [], chain: "solana", nowMs: now }, b);
+  uji("ALLINU lolos (bot 55 %, bundler 49 % hanya label)", r.lolos && r.label.some((l) => l.startsWith("bundler")), r);
+  const bundel = { ...allinu, raw: { ...allinu.raw, stat: { ...allinu.raw.stat, top_bundler_trader_percentage: "0.72" } } };
+  uji("bundler 72 % → ditolak", !nilaiSaringan({ sec, info: bundel, traders: [], chain: "solana", nowMs: now }, b).lolos);
+  uji("mint aktif → ditolak", !nilaiSaringan({ sec: { ...sec, mintAuthority: true }, info: allinu, traders: [], chain: "solana", nowMs: now }, b).lolos);
+  const baru = { raw: { stat: {}, total_fee: "0.2", creation_timestamp: (now - 40 * M) / 1000, price: { swaps_24h: 400 } }, mcap: 50_000, price: null };
+  const rb = nilaiSaringan({ sec, info: baru, traders: [], chain: "solana", nowMs: now }, b);
+  uji("new pair fee 0,2 SOL di MC $50k (0,04 SOL/$10k) → ditolak global fee", !rb.lolos && rb.newPair && rb.alasan.some((a) => a.startsWith("global fee")), rb);
+  const ramai = Array.from({ length: 60 }, (_, i) => ({ address: `w${i}`, buy_tx_count_cur: i < 50 ? 5 : 1, sell_tx_count_cur: 1, amount_cur: 1 }));
+  const rk = nilaiSaringan({ sec, info: { ...baru, raw: { ...baru.raw, total_fee: "50" } }, traders: ramai, chain: "solana", nowMs: now }, b);
+  uji("50 wallet = 300/400 transaksi (75 %) → perputaran bot ditolak", !rk.lolos && rk.alasan.some((a) => a.startsWith("perputaran bot")), rk);
+  uji("data GMGN kosong → tidak ditolak (UNKNOWN ≠ gagal)", nilaiSaringan({ sec: null, info: null, traders: null, chain: "solana", nowMs: now }, b).lolos);
+}
+
+console.log(`\n${lulus} lulus, ${gagal} gagal`);
+if (gagal) process.exit(1);
