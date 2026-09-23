@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","degentape"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","degentape"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","degentape"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","degentape"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -2420,6 +2420,26 @@ export const ConfigSchema = z.object({
     }).default({ aktif: true, maksPanggilanPerTick: 12, maksTokenPerTick: 4, newPairJam: 6, feeSolPer10kSehat: 0.8, maksSupplyPct: 2, minSaldoSeragam: 3,
       minFunderSama: 3, praCallMenit: [10, 1], jualSesudahMenit: 30, praPumpMenit: [15, 2], sswMinRunner: 2 }),
   }).default({ aktif: true, batch: 2000, maksCaPerTick: 20, jedaGmgnMs: 1_500, nilaiSetelahJam: 1, perbaruiSetelahJam: 168, wallet: { aktif: true, maksPanggilanPerTick: 12, maksTokenPerTick: 4, newPairJam: 6, feeSolPer10kSehat: 0.8, maksSupplyPct: 2, minSaldoSeragam: 3, minFunderSama: 3, praCallMenit: [10, 1], jualSesudahMenit: 30, praPumpMenit: [15, 2], sswMinRunner: 2 } }),
+  // UJI KERTAS GRUP EARLY (23 Sep 2026, pemilik) — TERPISAH dari sinyal utama; lihat src2/belajar/ujiKertas.ts.
+  ujiKertas: z.object({
+    aktif: z.boolean().default(true),
+    maksNilaiPerTick: z.number().int().min(1).default(10),
+    grup: z.array(z.object({
+      nama: z.string(),
+      aktif: z.boolean().default(true),
+      chat: z.string(),                                   // label chat di dm_pantau (username Telegram, atau "wa:<nama>" untuk WhatsApp)
+      topikId: z.number().int().nullable().default(null), // topik forum (null = semua topik)
+      pengirim: z.array(z.string()).default([]),          // kosong = semua pengirim
+      tpModalX: z.number().default(2),
+      moonbagX: z.number().default(14),
+    })).default([
+      { nama: "awsnum", aktif: true, chat: "awsnumsignal", topikId: null, pengirim: [], tpModalX: 2, moonbagX: 14 },
+      { nama: "wa_noin", aktif: false, chat: "wa:moonchad", topikId: null, pengirim: ["noin", "hiieell"], tpModalX: 2, moonbagX: 6 },
+    ]),
+  }).default({ aktif: true, maksNilaiPerTick: 10, grup: [
+    { nama: "awsnum", aktif: true, chat: "awsnumsignal", topikId: null, pengirim: [], tpModalX: 2, moonbagX: 14 },
+    { nama: "wa_noin", aktif: false, chat: "wa:moonchad", topikId: null, pengirim: ["noin", "hiieell"], tpModalX: 2, moonbagX: 6 },
+  ] }),
   // TOPIK ⚡ EARLY (23 Sep 2026, pemilik): new pair cara Ponyin, cek & kirim dalam hitungan detik → src2/belajar/early.ts.
   early: z.object({
     aktif: z.boolean().default(true),

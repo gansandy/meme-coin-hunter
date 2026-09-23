@@ -150,3 +150,19 @@ import("../belajar/early.js").then(({ benderaPonyin }) => {
   u("saldo SOL tidak dinilai di Robinhood", !benderaPonyin({ freshRate: null, medianSaldoTop: 0.01, holder: null, mcSekarang: null, mcSinyal: null, chain: "robinhood" }, b).saldoKecil);
   console.log(`${l5} lulus, ${g5} gagal (early)`); if (g5) process.exit(1);
 });
+
+// ---- uji kertas: aturan exit ----
+import("../belajar/ujiKertas.js").then(({ jalankanExit, nilaiHasil }) => {
+  let l6 = 0, g6 = 0; const u = (n: string, ok: boolean, d?: unknown) => { if (ok) { l6++; console.log(`  ✓ ${n}`); } else { g6++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
+  console.log("== uji kertas ==");
+  const L = (h: number[], c: number[]) => h.map((x, i) => ({ high: x, close: c[i]! }));
+  const a = jalankanExit({ puncakX: null, kenaTp: false, kenaMoon: false }, L([1.5, 2.2, 16, 9], [1.4, 2, 12, 8]), 1, 2, 14);
+  u("naik ke 16× → TP modal & moonbag kena → 0,5×2 + 0,5×14 = 8×", a.kenaTp && a.kenaMoon && nilaiHasil(a.kenaTp, a.kenaMoon, a.terakhirX!, 2, 14) === 8, a);
+  const b = jalankanExit({ puncakX: null, kenaTp: false, kenaMoon: false }, L([2.5, 1], [2, 0.3]), 1, 2, 14);
+  u("sentuh 2× lalu jatuh ke 0,3× → 1 + 0,15 = 1,15×", b.kenaTp && !b.kenaMoon && Math.abs(nilaiHasil(b.kenaTp, b.kenaMoon, b.terakhirX!, 2, 14) - 1.15) < 1e-9, b);
+  const c = jalankanExit({ puncakX: null, kenaTp: false, kenaMoon: false }, L([1.2, 0.5], [0.9, 0.1]), 1, 2, 14);
+  u("tidak pernah 2× → nilai = harga akhir 0,1×", !c.kenaTp && nilaiHasil(c.kenaTp, c.kenaMoon, c.terakhirX!, 2, 14) === 0.1, c);
+  const d = jalankanExit({ puncakX: 3, kenaTp: true, kenaMoon: false }, L([7], [6.5]), 1, 2, 6);
+  u("lanjutan dari keadaan lama (sudah TP), moonbag 6× kena", d.kenaMoon && d.puncakX === 7, d);
+  console.log(`${l6} lulus, ${g6} gagal (uji kertas)`); if (g6) process.exit(1);
+});

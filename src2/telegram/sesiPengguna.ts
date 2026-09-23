@@ -171,9 +171,12 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         const ca = ekstrakCa(teks);
         const chatId = String(msg.chatId ?? "");
         const padaDm = Date.now();
+        // Topik forum (23 Sep 2026, uji kertas AWSnum topik gmgn): sama dengan logika Badi di bawah; NULL bila bukan grup forum.
+        const rtTopik = (msg as unknown as { replyTo?: { replyToTopId?: number; replyToMsgId?: number; forumTopic?: boolean } }).replyTo;
+        const topikId = (chatInfo as { forum?: boolean } | null)?.forum ? (rtTopik?.replyToTopId ?? (rtTopik?.forumTopic ? rtTopik.replyToMsgId : undefined) ?? 1) : null;
         const rDm = getDb()
-          .prepare("INSERT OR IGNORE INTO dm_pantau (pada, dari, chat_id, msg_id, teks, ca_json) VALUES (?, ?, ?, ?, ?, ?)")
-          .run(padaDm, nama, chatId, msg.id, teks.slice(0, 4000), JSON.stringify(ca));
+          .prepare("INSERT OR IGNORE INTO dm_pantau (pada, dari, chat_id, msg_id, teks, ca_json, topik_id) VALUES (?, ?, ?, ?, ?, ?, ?)")
+          .run(padaDm, nama, chatId, msg.id, teks.slice(0, 4000), JSON.stringify(ca), topikId);
         if (namaChat !== "" && chatTweet.has(namaChat)) {
           // Varian T: urai tweet tokoh → kata kunci → token narasi (paper). Tidak ditunggu agar pembaca DM tidak tertahan.
           const { prosesPesanTweet } = await import("../belajar/tweetPemicu.js");

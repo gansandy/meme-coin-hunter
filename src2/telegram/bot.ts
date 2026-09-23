@@ -395,6 +395,11 @@ export async function startBot(): Promise<boolean> {
     try { const { laporanSsw } = await import("../belajar/bukuCallWallet.js"); const n = Number(String(ctx.match ?? "").trim()) || 2; await ctx.reply(laporanSsw(n).slice(0, 3900)); }
     catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // /ujikertas → hasil uji kertas grup early (AWSnum, WhatsApp): semua CA vs lolos filter early
+  bot.command("ujikertas", async (ctx) => {
+    try { const { ringkasUjiKertas } = await import("../belajar/ujiKertas.js"); await ctx.reply(ringkasUjiKertas().slice(0, 3900), { parse_mode: "HTML" }); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // /conviction → kartu conviction 24 jam + hitungan token yang ditolak saringan hari ini (per alasan)
   bot.command("conviction", async (ctx) => {
     try { const { ringkasConviction } = await import("../belajar/conviction.js"); await ctx.reply(ringkasConviction()); }

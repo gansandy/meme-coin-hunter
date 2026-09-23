@@ -94,6 +94,17 @@ async function main(): Promise<void> {
       const { bukuCallHasilTick } = await import("./belajar/bukuCall.js");
       await bukuCallHasilTick();
     });
+    // UJI KERTAS GRUP EARLY (23 Sep 2026): catat CA grup uji (10 dtk) + nilai bertahap (5 mnt). Tidak mengirim kartu.
+    registerJob("uji-kertas", () => 10_000, async () => {
+      if (!getConfig().ujiKertas.aktif) return;
+      const { ujiKertasTick } = await import("./belajar/ujiKertas.js");
+      await ujiKertasTick();
+    });
+    registerJob("uji-kertas-nilai", () => 5 * 60_000, async () => {
+      if (!getConfig().ujiKertas.aktif) return;
+      const { ujiKertasNilaiTick } = await import("./belajar/ujiKertas.js");
+      await ujiKertasNilaiTick();
+    });
     // TOPIK ⚡ EARLY (23 Sep 2026): alpha pertama pada token ≤ 60 mnt → cek Ponyin paralel → kartu (tiap 10 dtk).
     registerJob("early", () => 10_000, async () => {
       if (!getConfig().early.aktif) return;
