@@ -34,3 +34,8 @@ F n83 → avg −33 %, median −75 %, menang 31 %. Per MC saat sinyal: <$20k n3
 · ≥ $200k n3 +28 %. Sinyal F copyfomo hampir semua ≥ $200k (n18: +30 %, 12 menang; $50–200k n4: −46 %).
 → Pada evaluasi akhir `conv_f` WAJIB dilaporkan juga terpisah untuk `mc_masuk ≥ $200k` vs `< $200k` (hipotesis: efek F hanya ada
 di token yang sudah besar; averaging di token mikro = menangkap token mati). Aturan arm tidak diubah.
+
+## Validasi independen (24 Sep ±04:30 WIB) — klaim profit F DITARIK
+Wallet on-chain KOL copyfomo (38 wallet, 60 hari, aset rute dibuang): F ≥ $200k n34 avg −4 %; **sebelum 3 Sep (di luar sampel) n16 −21 %**;
+sesudah n18 +12 %. Pembanding A −35…−43 %. F = ±30 poin lebih baik dari A, tetapi tidak untung bersih. Arm paper tetap berjalan beku.
+Rincian: astra/permintaan/20260924-0430-validasi-F-dan-multihop.md.
