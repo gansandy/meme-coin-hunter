@@ -7,7 +7,7 @@ import path from "node:path";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import pino from "pino";
-import { getDb } from "../db/database.js";
+import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { logger } from "../util/logger.js";
 
@@ -15,6 +15,18 @@ export const DIR_AUTH = path.resolve("data/wa-auth");
 const RE_CA = /(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})/g;
 
 type Soket = { ev: { on: (e: string, fn: (x: any) => void) => void }; groupMetadata: (jid: string) => Promise<{ subject: string }>; end: (e?: Error) => void };
+let putaranRiwayat: NodeJS.Timeout | null = null; // satu putaran permintaan riwayat per proses (sambung ulang mengganti yang lama)
+
+/** Teks pesan setelah membuka pembungkus pesan sementara / sekali lihat / suntingan. */
+function bacaTeks(m: any): string {
+  let isi = m.message ?? {};
+  for (let i = 0; i < 4; i++) {
+    const dalam = isi.ephemeralMessage?.message ?? isi.viewOnceMessage?.message ?? isi.viewOnceMessageV2?.message ?? isi.documentWithCaptionMessage?.message ?? isi.editedMessage?.message;
+    if (!dalam) break;
+    isi = dalam;
+  }
+  return isi.conversation ?? isi.extendedTextMessage?.text ?? isi.imageMessage?.caption ?? isi.videoMessage?.caption ?? isi.documentMessage?.caption ?? "";
+}
 
 /** Buka koneksi WhatsApp. `onQr` dipanggil tiap QR baru (login pertama). Menyambung ulang sendiri kecuali logout. */
 export async function sambungWa(opsi: { onQr?: (qr: string) => void; onTerbuka?: () => void; bacaPesan: boolean }): Promise<Soket> {
@@ -50,50 +62,118 @@ export async function sambungWa(opsi: { onQr?: (qr: string) => void; onTerbuka?:
       logger.info(`WhatsApp 1 jam: ${hitung.masuk} pesan grup, ${hitung.grupCocok} di grup terpantau, ${hitung.disimpan} disimpan${lain ? ` · admin lain (tidak disimpan): ${lain}` : ""}`);
       hitung.masuk = 0; hitung.grupCocok = 0; hitung.disimpan = 0; hitung.adminLain.clear(); hitung.sejak = Date.now();
     };
-    sock.ev.on("messages.upsert", async (ev: { messages: any[]; type: string }) => {
-      if (ev.type !== "notify") return;
+    const grupTerpantau = async (jid: string): Promise<boolean> => {
+      let subjek = namaGrup.get(jid);
+      if (subjek === undefined) {
+        const meta = (await sock.groupMetadata(jid).catch(() => ({ subject: "", participants: [] }))) as { subject?: string; participants?: Array<{ id: string; admin?: string | null }> };
+        subjek = meta.subject ?? ""; namaGrup.set(jid, subjek);
+        adminGrup.set(jid, new Set((meta.participants ?? []).filter((p) => p.admin).map((p) => p.id)));
+      }
+      return getConfig().wa.grup.some((g) => subjek!.toLowerCase().includes(g.toLowerCase()));
+    };
+    const namaPengirim = (m: any): string => String(m.pushName ?? m.key?.participant ?? m.participant ?? "?").replace(/\//g, " ");
+    // PRIVASI (23 Sep): obrolan anggota lain = data pribadi orang lain → hanya pesan dari pengirim yang dipakai uji kertas
+    // (admin noid & hiieell) yang disimpan. Daftar pengirim kosong = tidak ada yang disimpan.
+    // Cocok lewat nama tampilan, nomor/JID peserta (participant / participantPn / participantAlt — WA kini sering memakai LID),
+    // JID yang sudah terbukti milik pengirim izin, atau pemetaan LID → nomor milik pustaka WA.
+    const jidIzin = new Set<string>(kvGetJson<string[]>("wa_jid_izin", []));
+    const dariIzin = async (m: any, pengirim: string): Promise<boolean> => {
       const cfg = getConfig().wa;
+      const izin = getConfig().ujiKertas.grup.filter((g) => g.chat.toLowerCase() === cfg.labelChat.toLowerCase()).flatMap((g) => g.pengirim);
+      if (izin.length === 0) return false;
+      const peserta = String(m.key?.participant ?? m.participant ?? "");
+      if (peserta && jidIzin.has(peserta)) return true;
+      let idPeserta = [m.key?.participant, m.key?.participantPn, m.key?.participantAlt, m.participant].map((x) => String(x ?? "")).join(" ");
+      if (peserta.endsWith("@lid")) {
+        const pn = await Promise.resolve((sock as any).signalRepository?.lidMapping?.getPNForLID?.(peserta)).catch(() => null);
+        idPeserta += " " + String(pn ?? "");
+      }
+      const ok = izin.some((x) => pengirim.toLowerCase().includes(x.toLowerCase()) || (/^\d{8,}$/.test(x) && idPeserta.includes(x)));
+      if (ok && peserta && !jidIzin.has(peserta)) { jidIzin.add(peserta); kvSetJson("wa_jid_izin", [...jidIzin]); }
+      return ok;
+    };
+
+    // RIWAYAT GRUP (24 Sep 2026, pemilik: "cek history grup wa … test dari group noid, banyak CA"): HP pemilik diminta mengirim
+    // riwayat lama (on-demand, ≤ 50 pesan per permintaan, HP harus online) lewat kv wa_riwayat_minta = {"halaman": N}.
+    // Pesan pengirim izin disimpan ke riset_riwayat_pesan (BUKAN dm_pantau → tidak memicu uji kertas / buku call dengan waktu salah).
+    // Patokan halaman = kunci pesan TERLAMA per grup yang pernah terlihat (id + waktu saja; isi pesan anggota tidak disimpan).
+    const terlama = new Map<string, { key: any; ts: number }>();
+    const catatKunci = (m: any): void => {
+      const ts = Number(m.messageTimestamp ?? 0);
+      const jid = String(m.key?.remoteJid ?? "");
+      if (!ts || !m.key?.id) return;
+      const t = terlama.get(jid);
+      if (!t || ts < t.ts) terlama.set(jid, { key: m.key, ts });
+    };
+    let menunggu = 0, tanpaJawab = 0;
+    sock.ev.on("messaging-history.set", async (h: { messages?: any[]; syncType?: number }) => {
+      let lihat = 0, simpan = 0, adaCa = 0;
+      for (const m of h.messages ?? []) {
+        try {
+          const jid = String(m.key?.remoteJid ?? "");
+          if (!jid.endsWith("@g.us") || !(await grupTerpantau(jid))) continue;
+          lihat++; catatKunci(m);
+          const teks = bacaTeks(m);
+          if (!teks || m.key?.fromMe) continue;
+          const pengirim = namaPengirim(m);
+          if (!(await dariIzin(m, pengirim))) continue;
+          const ca = [...new Set(teks.match(RE_CA) ?? [])];
+          const msgId = parseInt(crypto.createHash("sha1").update(String(m.key?.id ?? "")).digest("hex").slice(0, 12), 16);
+          getDb().prepare("INSERT OR IGNORE INTO riset_riwayat_pesan (chat, topik, msg_id, pada, teks, ca_json) VALUES (?, NULL, ?, ?, ?, ?)")
+            .run(getConfig().wa.labelChat, msgId, Number(m.messageTimestamp) * 1000, `${pengirim}: ${teks}`.slice(0, 300), JSON.stringify(ca));
+          simpan++; if (ca.length) adaCa++;
+        } catch (err) { logger.warn({ err: String(err) }, "WhatsApp riwayat: pesan gagal diproses"); }
+      }
+      if (lihat) {
+        menunggu = 0; tanpaJawab = 0;
+        const tl = [...terlama.values()].map((t) => new Date(t.ts * 1000 + 7 * 3_600_000).toISOString().slice(0, 16)).join(", ");
+        logger.info(`WhatsApp riwayat (jenis ${h.syncType ?? "?"}): ${lihat} pesan grup terpantau, ${simpan} dari admin disimpan (${adaCa} ber-CA) · terlama ${tl} WIB`);
+      }
+    });
+    if (putaranRiwayat) clearInterval(putaranRiwayat);
+    putaranRiwayat = setInterval(() => {
+      const minta = kvGetJson<{ halaman?: number; satuan?: "ms" | "s" } | null>("wa_riwayat_minta", null);
+      if (!minta?.halaman || minta.halaman <= 0 || terlama.size === 0) return;
+      if (menunggu && Date.now() - menunggu < 90_000) return; // tunggu jawaban HP
+      if (menunggu) {
+        tanpaJawab++;
+        logger.warn(`WhatsApp riwayat: HP tidak menjawab dalam 90 dtk (${tanpaJawab}×)`);
+        if (tanpaJawab >= 3) { kvSetJson("wa_riwayat_minta", { ...minta, halaman: 0 }); menunggu = 0; return; }
+      }
+      for (const [jid, t] of terlama) {
+        if (!namaGrup.get(jid)) continue;
+        void Promise.resolve((sock as any).fetchMessageHistory(50, t.key, minta.satuan === "s" ? t.ts : t.ts * 1000))
+          .catch((err: unknown) => logger.warn({ err: String(err) }, "WhatsApp riwayat: permintaan gagal"));
+      }
+      menunggu = Date.now();
+      kvSetJson("wa_riwayat_minta", { ...minta, halaman: minta.halaman - 1 });
+    }, 20_000);
+
+    sock.ev.on("messages.upsert", async (ev: { messages: any[]; type: string }) => {
       for (const m of ev.messages) {
         try {
           const jid: string = m.key?.remoteJid ?? "";
           if (!jid.endsWith("@g.us") || m.key?.fromMe) continue;
-          // buka pembungkus pesan sementara / sekali lihat / suntingan sebelum membaca teks
-          let isi = m.message ?? {};
-          for (let i = 0; i < 4; i++) {
-            const dalam = isi.ephemeralMessage?.message ?? isi.viewOnceMessage?.message ?? isi.viewOnceMessageV2?.message ?? isi.documentWithCaptionMessage?.message ?? isi.editedMessage?.message;
-            if (!dalam) break;
-            isi = dalam;
-          }
-          const teks: string = isi.conversation ?? isi.extendedTextMessage?.text ?? isi.imageMessage?.caption ?? isi.videoMessage?.caption ?? isi.documentMessage?.caption ?? "";
+          if (ev.type !== "notify") { if (await grupTerpantau(jid)) catatKunci(m); continue; } // pesan susulan: kunci saja (patokan riwayat)
+          const teks = bacaTeks(m);
           hitung.masuk++;
           laporHitung();
           if (!teks) continue;
-          let subjek = namaGrup.get(jid);
-          if (subjek === undefined) {
-            const meta = (await sock.groupMetadata(jid).catch(() => ({ subject: "", participants: [] }))) as { subject?: string; participants?: Array<{ id: string; admin?: string | null }> };
-            subjek = meta.subject ?? ""; namaGrup.set(jid, subjek);
-            adminGrup.set(jid, new Set((meta.participants ?? []).filter((p) => p.admin).map((p) => p.id)));
-          }
-          const cocok = cfg.grup.find((g) => subjek!.toLowerCase().includes(g.toLowerCase()));
-          if (!cocok) continue;
-          const pengirim = String(m.pushName ?? m.key?.participant ?? "?").replace(/\//g, " ");
-          // PRIVASI (23 Sep): obrolan anggota lain = data pribadi orang lain → hanya pesan dari pengirim yang dipakai uji kertas
-          // (admin noin & hiieell) yang disimpan. Daftar pengirim kosong = tidak ada yang disimpan.
-          const izin = getConfig().ujiKertas.grup.filter((g) => g.chat.toLowerCase() === cfg.labelChat.toLowerCase()).flatMap((g) => g.pengirim);
+          if (!(await grupTerpantau(jid))) continue;
+          catatKunci(m);
+          const pengirim = namaPengirim(m);
           hitung.grupCocok++;
-          // cocok lewat nama tampilan ATAU nomor/JID peserta (participant / participantPn / participantAlt — WA kini sering memakai LID)
-          const idPeserta = [m.key?.participant, m.key?.participantPn, m.key?.participantAlt, m.participant].map((x) => String(x ?? "")).join(" ");
-          if (!izin.some((x) => pengirim.toLowerCase().includes(x.toLowerCase()) || (/^\d{8,}$/.test(x) && idPeserta.includes(x)))) {
+          if (!(await dariIzin(m, pengirim))) {
             if (adminGrup.get(jid)?.has(String(m.key?.participant ?? ""))) hitung.adminLain.set(pengirim, (hitung.adminLain.get(pengirim) ?? 0) + 1);
             continue;
           }
           hitung.disimpan++;
           const ca = [...new Set(teks.match(RE_CA) ?? [])];
-          const dari = `${cfg.labelChat}/${pengirim}`;
+          const dari = `${getConfig().wa.labelChat}/${pengirim}`;
           const msgId = parseInt(crypto.createHash("sha1").update(String(m.key?.id ?? "")).digest("hex").slice(0, 12), 16);
           const pada = Date.now();
           getDb().prepare("INSERT OR IGNORE INTO dm_pantau (pada, dari, chat_id, msg_id, teks, ca_json, topik_id) VALUES (?, ?, ?, ?, ?, ?, NULL)")
-            .run(pada, dari, jid, msgId, `[${subjek}] ${teks}`.slice(0, 4000), JSON.stringify(ca));
+            .run(pada, dari, jid, msgId, `[${namaGrup.get(jid) ?? ""}] ${teks}`.slice(0, 4000), JSON.stringify(ca));
           if (ca.length) {
             const { catatBarisUji } = await import("../belajar/ujiKertas.js");
             void catatBarisUji({ pada, dari, topik_id: null, ca_json: JSON.stringify(ca) }).catch((err) => logger.warn({ err: String(err) }, "WhatsApp → uji kertas gagal"));
