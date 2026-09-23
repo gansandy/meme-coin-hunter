@@ -39,3 +39,5 @@ di token yang sudah besar; averaging di token mikro = menangkap token mati). Atu
 Wallet on-chain KOL copyfomo (38 wallet, 60 hari, aset rute dibuang): F ≥ $200k n34 avg −4 %; **sebelum 3 Sep (di luar sampel) n16 −21 %**;
 sesudah n18 +12 %. Pembanding A −35…−43 %. F = ±30 poin lebih baik dari A, tetapi tidak untung bersih. Arm paper tetap berjalan beku.
 Rincian: astra/permintaan/20260924-0430-validasi-F-dan-multihop.md.
+Pembanding lain (60 hari on-chain KOL copyfomo, biaya Jupiter, 2×/7 hari): KOL ke-2 ≤24 j n213 −13 %; KOL ke-3 n71 −25 %;
+beli pertama ≥ $2k n379 −16 % (TP 1,5×: −5…−10 %). F satu-satunya pola KOL di sekitar impas/positif (n61 +6 %).
