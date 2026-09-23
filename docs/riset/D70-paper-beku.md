@@ -1,0 +1,32 @@
+# Paper conv_d70 — aturan DIBEKUKAN 24 Sep 2026 ±04:45 WIB (sebelum data prospektif)
+
+## Hipotesis (eksplorasi — banyak kombinasi diuji, jadi BUKAN bukti)
+Token Solana yang dibeli **KOL ke-2 berbeda ≤ 24 jam** sesudah KOL pertama sering dipompa lalu jatuh dalam. Membeli **sesudah
+koreksi dalam** unggul dibanding beli saat sinyal. Backtest paling konservatif (masuk & keluar di CLOSE lilin 15 mnt, slip 2 %,
+puncak hanya dari lilin sebelumnya, biaya Jupiter `(x·0,9875²·5 − 0,004)/5 − 1`):
+
+| sumber | n | dip70/tp1,5 avg | tanpa-2 | menang | paruh 1 / 2 |
+|---|---|---|---|---|---|
+| alert copyfomo 3–23 Sep, semua MC | 148 | +31 % | +25 % | 72 % | +34 / +26 |
+| alert copyfomo, MC ≥ $200k | 106 | +31 % | +28 % | 76 % | +39 / +17 |
+| on-chain 38 wallet KOL copyfomo 60 hari, MC ≥ $200k | 140 | +25 % | +18 % | 70 % | +13 / +40 |
+| on-chain, MC < $200k | 56 | +5 % | −6 % | 55 % | +10 / −5 |
+| pembanding: beli LANGSUNG saat sinyal (copyfomo ≥ $200k, 2×) | 108 | +3 % | +1 % | 51 % | — |
+| pembanding: 1 KOL saja + dip70/tp1,5 (on-chain ≥ $200k) | 64 | −8 % | −12 % | 53 % | — |
+Kelemahan yang diketahui: tetangga dip60/80 & tp2 pada on-chain paruh pertama (sebelum 3 Sep) negatif; lilin 15 mnt (bukan detik);
+jendela data 7 hari dari sinyal; banyak pengujian → risiko hasil memilih. Karena itu hanya evaluasi prospektif yang dinilai.
+
+## Aturan beku (`src2/belajar/dipKonfluensi.ts`, `ATURAN_D70`)
+- Pemicu: alert beli copyfomo Solana; handle ini beli pertamanya di token itu; ia handle BERBEDA ke-2 (urut beli pertama) dan
+  ≤ 24 j sesudah beli pertama handle pertama (riwayat 14 hari). Buang CA berawalan `Xs` (saham tertokenisasi) & MC > $50 jt.
+- Pantau lilin GMGN 15 mnt yang sudah TUTUP sejak sinyal + 120 dtk. Puncak = high tertinggi lilin SEBELUM lilin pemicu.
+- Masuk: close ≤ 30 % puncak → harga = close × 1,02 (+ quote Jupiter $5 dicatat sebagai bukti).
+- Keluar: close ≥ 1,5 × masuk → close × 0,98; atau close terakhir saat sinyal berumur 7 hari. Tanpa SL. Belum masuk dalam 7 hari = kedaluwarsa.
+- Rekening: $50 awal, $5/posisi, maks 10 aktif, berhenti buka bila ekuitas ≤ $25 (nilai bersih biaya GMGN konservatif; laporan
+  akhir juga dengan biaya Jupiter). Status: pantau / aktif / tutup / kedaluwarsa / tidak_terisi.
+- Uji: `src2/alat/uji-dip-kertas.ts` (10 assertion).
+
+## Jadwal (sama dengan conv_f)
+Penerimaan data 72 jam → 27 Sep; prospektif 14 hari → 11 Okt; pematangan 7 hari → 18 Okt; evaluasi sekali di akhir.
+Laporan wajib: per MC (≥/< $200k), no-fill, kedaluwarsa, rugi terburuk, tanpa pemenang terbesar, drawdown rekening.
+Tidak ada live dari hasil ini tanpa keputusan pemilik.

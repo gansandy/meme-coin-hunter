@@ -188,6 +188,13 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
       const g = getConfig().ujiKertas.grup.find((x) => x.aktif && x.nama === "conv_f");
       if (g) void import("./ujiKertas.js").then((m) => m.catatCaUji(g, a.ca!, "solana", a.handle, a.pada, nowMs)).catch((err) => logger.warn({ err: String(err) }, "conviction: catat paper F gagal"));
     }
+    // PAPER conv_d70 (24 Sep, docs/riset/D70-paper-beku.md): KOL ke-2 berbeda ≤ 24 j sesudah KOL pertama → dipantau untuk
+    // koreksi 70 % lalu jual 1,5× (dip-kertas). Tidak memengaruhi kartu.
+    if (a.chain === "solana" && getConfig().ujiKertas.aktif) {
+      const beliToken = semua.filter(isBeli).map((x) => ({ id: x.id, pada: x.pada, handle: x.handle }));
+      void import("./dipKonfluensi.js").then((m) => { if (m.pemicuD(beliToken, { id: a.id, pada: a.pada, handle: a.handle })) m.catatSinyalD(a.ca!, a.handle, a.pada, a.mcap_usd ?? null); })
+        .catch((err) => logger.warn({ err: String(err) }, "conviction: catat paper D70 gagal"));
+    }
     // PEMBANDING conv_a: beli PERTAMA KOL di token Solana (sampel deterministik 1/3 per CA supaya kuota GMGN hemat), exit sama.
     if (a.chain === "solana" && !semua.some((x) => x.id !== a.id && isBeli(x) && x.pada <= a.pada) && sampelSepertiga(a.ca!)) {
       const g = getConfig().ujiKertas.grup.find((x) => x.aktif && x.nama === "conv_a");

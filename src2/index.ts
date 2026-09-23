@@ -117,6 +117,12 @@ async function main(): Promise<void> {
       const { ujiKertasNilaiTick } = await import("./belajar/ujiKertas.js");
       await ujiKertasNilaiTick();
     });
+    // PAPER conv_d70 (24 Sep 2026): lilin 15 mnt tertutup untuk sinyal konfluensi → masuk saat koreksi 70 %, jual 1,5×.
+    registerJob("dip-kertas", () => 5 * 60_000, async () => {
+      if (!getConfig().ujiKertas.aktif) return;
+      const { dipKertasTick } = await import("./belajar/dipKonfluensi.js");
+      await dipKertasTick();
+    });
     // TOPIK ⚡ EARLY (23 Sep 2026): alpha pertama pada token ≤ 60 mnt → cek Ponyin paralel → kartu (tiap 10 dtk).
     registerJob("early", () => 10_000, async () => {
       if (!getConfig().early.aktif) return;
