@@ -168,6 +168,16 @@ uji("harga_call = open lilin call (1)", h5.hargaCall === 1, h5.hargaCall);
 uji("harga_masuk_pengikut = open lilin +2 mnt (1.3, bukan 1 atau 2)", h5.hargaMasukPengikut === 1.3, h5.hargaMasukPengikut);
 
 // ---------------------------------------------------------------------------
+// Regresi 23 Sep (validasi vs GeckoTerminal, token Robinhood 0xdb9016…): call 07:09:54, lonjakan +33 % di lilin 07:10.
+// Harga call = OPEN lilin yang MEMUAT waktu call (07:09), BUKAN lilin sesudahnya.
+{
+  const tc = Date.UTC(2026, 8, 23, 7, 9, 54), m0 = Date.UTC(2026, 8, 23, 7, 9) / 1000;
+  const lil = [0, 1, 2, 3].map((k) => ({ ts: m0 + k * 60, open: [0.000765, 0.001015, 0.000982, 0.001003][k]!, high: 0.00105, low: 0.00073, close: [0.001015, 0.000982, 0.001003, 0.001034][k]! }));
+  const hr = hitungHasilDariLilin(lil, tc, tc + 2 * 3_600_000, { nilaiSetelahJam: 1, perbaruiSetelahJam: 168 });
+  uji("call di tengah menit → harga call = open lilin yang memuat call (0.000765)", hr.hargaCall === 0.000765, hr.hargaCall);
+  uji("harga masuk pengikut = close lilin yang memuat call+2 mnt (07:11 → 0.001003)", hr.hargaMasukPengikut === 0.001003, hr.hargaMasukPengikut);
+}
+
 console.log("\n== hitungHasilDariLilin: jendela 7 hari (168 j), puncak di hari ke-5 ==");
 const jam = (n: number) => t0 + n * 3_600_000;
 // Lilin sintetis kasar (1j) menutupi 0..168j; puncak (5x) terjadi di hari ke-5 (jam 120), jauh di luar
