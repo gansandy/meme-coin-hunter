@@ -23,3 +23,8 @@ Belum ada posisi yang terdampak (0 posisi aktif sejak v3). Sinyal pertama tetap 
 
 ## Tambahan 05:46 — skrip evaluasi praspesifikasi dikunci sebelum data
 `src2/alat/evaluasi-dip-kertas.ts` (endpoint primer, stres, subgroup MC, selisih per peluang, bootstrap blok harian). Mohon koreksi bila ada yang kurang.
+
+## Tambahan 05:46 — usulan sumber sinyal kedua (minta keputusan, belum dipasang)
+Konfluensi pengguna Fomo dari degentape (pengguna ke-2 berbeda ≤ 24 j, MC ≥ $200k): ±70 sinyal/hari vs copyfomo ±7/hari.
+Backtest (horizon terpotong 1–2 hari): S50 +5 %, D70 +14 %, langsung −19 %. Usul: arm eksploratif terpisah (sumber=degentape) dengan aturan S50/D70/k15
+yang sama, rekening terpisah — mempercepat bukti prospektif relatif (menunggu vs langsung) tanpa menyentuh primer copyfomo.
