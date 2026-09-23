@@ -271,7 +271,12 @@ function tandaiBanjir(w: WalletPantau, n: number): void {
 }
 
 async function prosesSignature(t: TugasTx): Promise<void> {
-  const tx = await ambilTx(t.signature);
+  // Notifikasi logs datang lebih dulu daripada getTransaction siap (24 Sep: 7tkP/CFkd hilang "tanpa meta") → coba ulang ≤ 4×.
+  let tx = await ambilTx(t.signature);
+  for (let i = 0; i < 4 && !tx?.meta; i++) {
+    await new Promise((r) => setTimeout(r, 400 * (i + 1)));
+    tx = await ambilTx(t.signature);
+  }
   const baca = bacaTxSolana(tx, t.wallet);
   if (baca.jenis !== "beli" || !baca.token) return;
   // Harga eksekusi dari struk sendiri (SOL/USDC keluar ÷ token masuk) — tanpa menunggu DexScreener (24 Sep: sumber jeda 38 dtk).

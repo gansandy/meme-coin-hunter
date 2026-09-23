@@ -68,7 +68,8 @@ export function cariKawanan(beli: BeliDompet[], minDompet: number, jendelaMnt: n
   for (const [token, arr] of perToken) {
     arr.sort((a, b) => a.ts - b.ts);
     const pertama = new Map<string, BeliDompet>();
-    for (const b of arr) if (!pertama.has(b.w)) pertama.set(b.w, b);
+    // kunci = label: wallet satu operator (mis. 7tkP & CFkd 100 % token sama) diberi label sama → dihitung satu
+    for (const b of arr) if (!pertama.has(b.label)) pertama.set(b.label, b);
     const urut = [...pertama.values()];
     for (let i = minDompet - 1; i < urut.length; i++) {
       const jendela = urut.slice(0, i + 1).filter((b) => urut[i]!.ts - b.ts <= jendelaMnt * 60_000);
