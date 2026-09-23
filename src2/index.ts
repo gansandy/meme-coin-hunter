@@ -94,6 +94,8 @@ async function main(): Promise<void> {
       const { bukuCallHasilTick } = await import("./belajar/bukuCall.js");
       await bukuCallHasilTick();
     });
+    // PEMBACA WHATSAPP (23 Sep 2026): hanya bila wa.aktif & sesi login ada. Gagal tidak boleh mengganggu bot.
+    void import("./wa/klienWa.js").then((m) => m.mulaiPembacaWa()).catch((err) => logger.warn({ err: String(err) }, "WhatsApp: gagal mulai"));
     // UJI KERTAS GRUP EARLY (23 Sep 2026): catat CA grup uji (10 dtk) + nilai bertahap (5 mnt). Tidak mengirim kartu.
     registerJob("uji-kertas", () => 10_000, async () => {
       if (!getConfig().ujiKertas.aktif) return;

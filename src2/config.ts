@@ -2420,6 +2420,12 @@ export const ConfigSchema = z.object({
     }).default({ aktif: true, maksPanggilanPerTick: 12, maksTokenPerTick: 4, newPairJam: 6, feeSolPer10kSehat: 0.8, maksSupplyPct: 2, minSaldoSeragam: 3,
       minFunderSama: 3, praCallMenit: [10, 1], jualSesudahMenit: 30, praPumpMenit: [15, 2], sswMinRunner: 2 }),
   }).default({ aktif: true, batch: 2000, maksCaPerTick: 20, jedaGmgnMs: 1_500, nilaiSetelahJam: 1, perbaruiSetelahJam: 168, wallet: { aktif: true, maksPanggilanPerTick: 12, maksTokenPerTick: 4, newPairJam: 6, feeSolPer10kSehat: 0.8, maksSupplyPct: 2, minSaldoSeragam: 3, minFunderSama: 3, praCallMenit: [10, 1], jualSesudahMenit: 30, praPumpMenit: [15, 2], sswMinRunner: 2 } }),
+  // PEMBACA WHATSAPP (23 Sep 2026): hanya membaca grup untuk uji kertas; login QR oleh pemilik (src2/alat/wa-login.ts).
+  wa: z.object({
+    aktif: z.boolean().default(false),
+    grup: z.array(z.string()).default(["moonchad", "bot scan"]), // potongan nama grup/komunitas yang dibaca
+    labelChat: z.string().default("wa:moonchad"),                // label chat di dm_pantau (dicocokkan ujiKertas.grup[].chat)
+  }).default({ aktif: false, grup: ["moonchad", "bot scan"], labelChat: "wa:moonchad" }),
   // UJI KERTAS GRUP EARLY (23 Sep 2026, pemilik) — TERPISAH dari sinyal utama; lihat src2/belajar/ujiKertas.ts.
   ujiKertas: z.object({
     aktif: z.boolean().default(true),
