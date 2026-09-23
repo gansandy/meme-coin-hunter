@@ -18,6 +18,7 @@ import { notifyPipa } from "../events.js";
 import { denganTautan } from "../pipa/kartu.js";
 import { logger } from "../util/logger.js";
 import { bacaRaporKol, type RaporKol } from "./kolRapor.js";
+import { ambilPosisi, teksPosisi } from "./posisiKol.js";
 
 /** Label rapor pendek untuk nama KOL di kartu: ⭐ bagus / 🗑 sampah / ⚡ cepat jual / netral / (kosong bila data kurang). */
 export function labelPendek(r: RaporKol | undefined): string {
@@ -224,8 +225,10 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     ];
     if (holder) baris.push(`🧬 holder new pair: <b>${holder.label ?? "?"}</b> · ${holder.nCoinbase} dana Coinbase · ${holder.nCexLain} CEX lain${holder.alasan.length ? ` · ⚠ ${holder.alasan.join("; ")}` : ""}`);
     baris.push("<b>KOL di dalam:</b>");
-    for (const k of h.kol.slice(0, 8)) baris.push(`${k.bagus ? "⭐" : traderInti.has(k.handle.toLowerCase()) ? "🔹" : "•"} ${esc(k.handle)}${labelPendek(rapor[k.handle.toLowerCase()])} — ${k.nBeli}× beli $${Math.round(k.usd).toLocaleString("en-US")}${k.nJual ? `, ${k.nJual}× jual` : ", belum ada jual teramati"} · MC beli ${k$(k.mcMin)}–${k$(k.mcMaks)}`);
-    if (kolLain.length) baris.push(`🧾 juga beli 24 j (leaderboard/degentape): ${kolLain.slice(0, 8).map((r) => `${esc(r.caller)}${labelPendek(rapor[r.caller.toLowerCase()])}${r.n > 1 ? ` ${r.n}×` : ""}`).join(", ")}`);
+    const posisi = ambilPosisi(db, a.chain!, a.ca!, nowMs - cfg.jendelaHari * 86_400_000);
+    for (const k of h.kol.slice(0, 8)) { const p = posisi.get(k.handle.toLowerCase()); if (p) { baris.push(`${k.bagus ? "⭐" : traderInti.has(k.handle.toLowerCase()) ? "🔹" : "•"} ${esc(k.handle)}${labelPendek(rapor[k.handle.toLowerCase()])}: ${teksPosisi(p, s.mcap ?? a.mcap_usd, nowMs)}`); continue; }
+      baris.push(`${k.bagus ? "⭐" : traderInti.has(k.handle.toLowerCase()) ? "🔹" : "•"} ${esc(k.handle)}${labelPendek(rapor[k.handle.toLowerCase()])} — ${k.nBeli}× beli $${Math.round(k.usd).toLocaleString("en-US")}${k.nJual ? `, ${k.nJual}× jual` : ", belum ada jual teramati"} · MC beli ${k$(k.mcMin)}–${k$(k.mcMaks)}`); }
+    if (kolLain.length) baris.push(`🧾 juga beli 24 j (leaderboard/degentape): ${kolLain.slice(0, 8).map((r) => `${esc(r.caller)}${labelPendek(rapor[r.caller.toLowerCase()])}${r.n > 1 ? ` (${r.n} beli)` : ""}`).join(", ")}`);
     if (kolWallet.length) baris.push(`👛 wallet KOL lain terdeteksi di top trader: ${kolWallet.slice(0, 6).map((r) => `${esc(String(r.n))}${labelPendek(rapor[String(r.n).toLowerCase()])}`).join(", ")}`);
     if (ssw.length) baris.push(`🧠 Super Smart Wallet di dalam: ${ssw.length}`);
     if (samping.length) baris.push(`⚠ wallet pola samping caller di dalam: ${samping.slice(0, 3).map((r) => esc(String(r.n))).join(", ")}`);

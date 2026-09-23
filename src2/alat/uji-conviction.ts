@@ -113,3 +113,26 @@ import("../belajar/conviction.js").then(({ caDariTeks, kunciMute }) => {
   u("tanpa CA → null", caDariTeks("/mute") === null);
   console.log(`${l3} lulus, ${g3} gagal (mute)`); if (g3) process.exit(1);
 });
+
+// ---- posisi KOL per token ----
+import("../belajar/posisiKol.js").then(({ hitungPosisi, teksPosisi }) => {
+  let l4 = 0, g4 = 0; const u = (n: string, ok: boolean, d?: unknown) => { if (ok) { l4++; console.log(`  ✓ ${n}`); } else { g4++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
+  console.log("== posisi KOL ==");
+  const M = 60_000;
+  const p = hitungPosisi([
+    { handle: "RugDalio", sisi: "beli", usd: 1000, mc: 1e6, pada: 0 },
+    { handle: "rugdalio", sisi: "beli", usd: null, mc: 1e6, pada: 30_000 },   // transaksi sama dari feed lain → dedup
+    { handle: "RugDalio", sisi: "beli", usd: 3000, mc: 3e5, pada: 10 * M },
+    { handle: "maxpain", sisi: "beli", usd: 2000, mc: 5e5, pada: 0 },
+    { handle: "maxpain", sisi: "jual", usd: 2500, mc: 8e5, pada: 20 * M },
+  ], new Map());
+  const r = p.get("rugdalio")!;
+  u("dedup lintas feed: 2 beli, $4.000", r.nBeli === 2 && r.usdBeli === 4000, r);
+  u("rata MC beli tertimbang $: (1M×1000 + 300k×3000)/4000 = 475k", Math.abs((r.mcRataBeli ?? 0) - 475_000) < 1, r.mcRataBeli);
+  const t = teksPosisi(r, 950_000, 0);
+  u("teks: +100% dari rata MC beli, belum ada jual", t.includes("+100%") && t.includes("belum ada jual teramati"), t);
+  u("jual tercatat", teksPosisi(p.get("maxpain")!, 800_000, 0).includes("1 jual $3k"), teksPosisi(p.get("maxpain")!, 800_000, 0));
+  const resmi = hitungPosisi([{ handle: "basedglock", sisi: "beli", usd: 7000, mc: 4e5, pada: 0 }], new Map([["basedglock", { posisiUsd: 10890, pnlUsd: 3859, pnlPct: 50.14, pada: 0 }]]));
+  u("angka resmi Fomo (leaderboard) diutamakan", teksPosisi(resmi.get("basedglock")!, 100_000, 1000).includes("unrealized +50% (Fomo)"), teksPosisi(resmi.get("basedglock")!, 100_000, 1000));
+  console.log(`${l4} lulus, ${g4} gagal (posisi)`); if (g4) process.exit(1);
+});

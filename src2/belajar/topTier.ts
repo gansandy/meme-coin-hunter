@@ -10,6 +10,7 @@ import { denganTautan } from "../pipa/kartu.js";
 import { saring, labelPendek, type HasilSaringan } from "./conviction.js";
 import { bacaRaporKol } from "./kolRapor.js";
 import { logger } from "../util/logger.js";
+import { ambilPosisi, teksPosisi } from "./posisiKol.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}k`);
@@ -59,10 +60,10 @@ export async function topTierTick(nowMs = Date.now()): Promise<{ baru: number; k
       try { s = await saring(r.chain, r.ca, nowMs); } catch (err) { logger.warn({ err: String(err) }, "top tier: saringan gagal"); }
       if (s && !s.lolos) { out.ditolak++; const k = `toptier_tolak_${new Date(nowMs + 7 * 3_600_000).toISOString().slice(0, 10)}`; kvSet(k, String(Number(kvGet(k) ?? 0) + 1)); continue; }
     }
-    const lain = (db.prepare(
-      `SELECT caller, COUNT(*) n FROM buku_call WHERE ca = ? AND chain = ? AND aksi = 'buy' AND lower(caller) != ? AND pada >= ?
-       AND sumber IN ('copyfomo','fomoleaderboardfeed','degentape') GROUP BY lower(caller) ORDER BY n DESC LIMIT 10`,
-    ).all(r.ca, r.chain, h, nowMs - 3 * 86_400_000) as Array<{ caller: string; n: number }>);
+    // Posisi KOL di token ini (3 hari, semua feed, dedup): jumlah beli, $, perkiraan untung/rugi vs MC sekarang.
+    const posisi = ambilPosisi(db, r.chain, r.ca, nowMs - 3 * 86_400_000);
+    const mcKini = s?.mcap ?? r.mc_teks;
+    const lain = [...posisi.values()].filter((p) => p.handle.toLowerCase() !== h && p.nBeli > 0).sort((a, b) => b.usdBeli - a.usdBeli).slice(0, 6);
     const thesis = (db.prepare("SELECT caller, teks FROM buku_call WHERE ca = ? AND chain = ? AND aksi = 'thesis' ORDER BY pada DESC LIMIT 3").all(r.ca, r.chain) as Array<{ caller: string; teks: string | null }>)
       .map((t) => ({ caller: t.caller, teks: (t.teks ?? "").split(/\r?\n/).slice(1).map((l) => l.trim()).filter((l) => l && !/^(Position|Unrealized|Market cap)/.test(l))[0] ?? "" }))
       .filter((t) => t.teks);
@@ -72,7 +73,7 @@ export async function topTierTick(nowMs = Date.now()): Promise<{ baru: number; k
       `🟢 <b>${esc(r.caller)}</b>${labelPendek(rapor[h])} beli pertama${r.mc_teks ? ` di MC ${k$(r.mc_teks)}` : ""} · ${top.get(h)} · via ${r.sumber}`,
       s ? `✅ lolos saringan${s.label.length ? ` · ${s.label.join(" · ")}` : ""}` : "❔ saringan tidak dijalankan",
     ];
-    if (lain.length) baris.push(`👥 KOL lain di token ini (3 hari): ${lain.map((x) => `${esc(x.caller)}${labelPendek(rapor[x.caller.toLowerCase()])}${x.n > 1 ? ` ${x.n}×` : ""}`).join(", ")}`);
+    if (lain.length) { baris.push("<b>KOL lain di token ini (3 hari):</b>"); for (const p of lain) baris.push(`• ${esc(p.handle)}${labelPendek(rapor[p.handle.toLowerCase()])}: ${teksPosisi(p, mcKini, nowMs)}`); }
     if (thesis.length) baris.push(`📝 thesis: ${thesis.map((t) => `${esc(t.caller)}: "${esc(t.teks.slice(0, 90))}"`).join(" | ")}`);
     baris.push(`<code>${r.ca}</code>`);
     notifyPipa("topTier", denganTautan(r.chain, r.ca, baris.join("\n")));
