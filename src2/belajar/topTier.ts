@@ -10,7 +10,7 @@ import { denganTautan } from "../pipa/kartu.js";
 import { saring, labelPendek, type HasilSaringan } from "./conviction.js";
 import { bacaRaporKol } from "./kolRapor.js";
 import { logger } from "../util/logger.js";
-import { ambilPosisi, teksPosisi } from "./posisiKol.js";
+import { ambilPosisi, teksPosisi, ukuranBeliUsd } from "./posisiKol.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}k`);
@@ -27,7 +27,7 @@ export function daftarTopTier(): Map<string, string> {
   return m;
 }
 
-interface Baris { id: number; sumber: string; caller: string; chain: string; ca: string; pada: number; mc_teks: number | null; teks: string | null }
+interface Baris { id: number; sumber: string; msg_id: number | null; caller: string; chain: string; ca: string; pada: number; mc_teks: number | null; teks: string | null }
 
 export async function topTierTick(nowMs = Date.now()): Promise<{ baru: number; kartu: number; ditolak: number }> {
   const cfg = getConfig().topTier;
@@ -37,7 +37,7 @@ export async function topTierTick(nowMs = Date.now()): Promise<{ baru: number; k
   const kursor = Number(kvGet("toptier_kursor") ?? NaN);
   if (!Number.isFinite(kursor)) { kvSet("toptier_kursor", String((db.prepare("SELECT MAX(id) m FROM buku_call").get() as { m: number | null }).m ?? 0)); return out; }
   const rows = db.prepare(
-    `SELECT id, sumber, caller, chain, ca, pada, mc_teks, teks FROM buku_call
+    `SELECT id, sumber, msg_id, caller, chain, ca, pada, mc_teks, teks FROM buku_call
      WHERE id > ? AND aksi = 'buy' AND chain IS NOT NULL AND sumber IN ('copyfomo','fomoleaderboardfeed','degentape') ORDER BY id LIMIT 2000`,
   ).all(kursor) as Baris[];
   if (!rows.length) return out;
@@ -67,10 +67,11 @@ export async function topTierTick(nowMs = Date.now()): Promise<{ baru: number; k
     const thesis = (db.prepare("SELECT caller, teks FROM buku_call WHERE ca = ? AND chain = ? AND aksi = 'thesis' ORDER BY pada DESC LIMIT 3").all(r.ca, r.chain) as Array<{ caller: string; teks: string | null }>)
       .map((t) => ({ caller: t.caller, teks: (t.teks ?? "").split(/\r?\n/).slice(1).map((l) => l.trim()).filter((l) => l && !/^(Position|Unrealized|Market cap)/.test(l))[0] ?? "" }))
       .filter((t) => t.teks);
+    const usdBeli = ukuranBeliUsd(db, r.sumber, r.msg_id, r.teks);
     const sym = (r.teks ?? "").match(/\$([A-Za-z0-9_.\-]{1,20})/)?.[1] ?? s?.symbol ?? "?";
     const baris = [
       `🏆 <b>TOP TIER · $${esc(sym)}</b> · ${r.chain.toUpperCase()} · MC ${k$(s?.mcap ?? r.mc_teks)}${s?.umurMenit != null ? ` · umur ${s.umurMenit < 120 ? `${Math.round(s.umurMenit)} mnt` : `${(s.umurMenit / 60).toFixed(1)} j`}` : ""}${s?.newPair ? " · NEW PAIR" : ""}`,
-      `🟢 <b>${esc(r.caller)}</b>${labelPendek(rapor[h])} beli pertama${r.mc_teks ? ` di MC ${k$(r.mc_teks)}` : ""} · ${top.get(h)} · via ${r.sumber}`,
+      `🟢 <b>${esc(r.caller)}</b>${labelPendek(rapor[h])} beli pertama${usdBeli !== null ? ` <b>${Math.round(usdBeli).toLocaleString("en-US")}</b>` : ""}${r.mc_teks ? ` di MC ${k$(r.mc_teks)}` : ""} · ${top.get(h)} · via ${r.sumber}`,
       s ? `✅ lolos saringan${s.label.length ? ` · ${s.label.join(" · ")}` : ""}` : "❔ saringan tidak dijalankan",
     ];
     if (lain.length) { baris.push("<b>KOL lain di token ini (3 hari):</b>"); for (const p of lain) baris.push(`• ${esc(p.handle)}${labelPendek(rapor[p.handle.toLowerCase()])}: ${teksPosisi(p, mcKini, nowMs)}`); }

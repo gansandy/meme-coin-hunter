@@ -12,7 +12,7 @@ import { fetchSecurityOpen, fetchTokenInfo, fetchTopHoldersMentah, fetchTopTrade
 import { nilaiSaringan, labelPendek } from "./conviction.js";
 import { nilaiHolderNewPair, type HolderMentah, type NilaiHolder } from "./bukuCallWallet.js";
 import { bacaRaporKol } from "./kolRapor.js";
-import { ambilPosisi, teksPosisi } from "./posisiKol.js";
+import { ambilPosisi, teksPosisi, ukuranBeliUsd } from "./posisiKol.js";
 import { notifyPipa } from "../events.js";
 import { denganTautan } from "../pipa/kartu.js";
 import { logger } from "../util/logger.js";
@@ -41,7 +41,7 @@ export function benderaPonyin(
   return { fresh, saldoKecil, holderCuriga, sudahPump, teks: t };
 }
 
-interface Baris { id: number; sumber: string; caller: string; jenis_caller: string; chain: string; ca: string; pada: number; mc_teks: number | null; aksi: string; teks: string | null }
+interface Baris { id: number; sumber: string; msg_id: number | null; caller: string; jenis_caller: string; chain: string; ca: string; pada: number; mc_teks: number | null; aksi: string; teks: string | null }
 
 export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kartu: number; ditolak: number; tua: number }> {
   const cfg = getConfig().early;
@@ -51,7 +51,7 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
   const kursor = Number(kvGet("early_kursor") ?? NaN);
   if (!Number.isFinite(kursor)) { kvSet("early_kursor", String((db.prepare("SELECT MAX(id) m FROM buku_call").get() as { m: number | null }).m ?? 0)); return out; }
   const rows = db.prepare(
-    `SELECT id, sumber, caller, jenis_caller, chain, ca, pada, mc_teks, aksi, teks FROM buku_call
+    `SELECT id, sumber, msg_id, caller, jenis_caller, chain, ca, pada, mc_teks, aksi, teks FROM buku_call
      WHERE id > ? AND chain IS NOT NULL AND aksi IN ('buy','call') AND jenis_caller != 'bot' AND sumber NOT IN ('conviction','early') ORDER BY id LIMIT 2000`,
   ).all(kursor) as Baris[];
   if (!rows.length) return out;
@@ -101,12 +101,13 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
       kvSetJson(k, j);
       continue;
     }
+    const usdBeli = ukuranBeliUsd(db, r.sumber, r.msg_id, r.teks);
     const sym = (r.teks ?? "").match(/\$([A-Za-z0-9_.\-]{1,20})/)?.[1] ?? (raw.symbol as string) ?? "?";
     const posisi = ambilPosisi(db, r.chain, r.ca, nowMs - 86_400_000);
     const kol = [...posisi.values()].filter((p) => p.nBeli > 0 || p.resmi).sort((a, b) => b.usdBeli - a.usdBeli).slice(0, 6);
     const baris = [
       `⚡ <b>EARLY · $${esc(sym)}</b> · ${r.chain.toUpperCase()} · MC ${k$(s.mcap ?? r.mc_teks)} · umur ${Math.round(umur)} mnt`,
-      `🟢 pemicu: <b>${esc(r.caller)}</b>${labelPendek(rapor[r.caller.toLowerCase()])} ${r.aksi === "buy" ? "beli" : "call"}${r.mc_teks ? ` di MC ${k$(r.mc_teks)}` : ""} · via ${r.sumber}`,
+      `🟢 pemicu: <b>${esc(r.caller)}</b>${labelPendek(rapor[r.caller.toLowerCase()])} ${r.aksi === "buy" ? "beli" : "call"}${usdBeli !== null ? ` <b>${Math.round(usdBeli).toLocaleString("en-US")}</b>` : ""}${r.mc_teks ? ` di MC ${k$(r.mc_teks)}` : ""} · via ${r.sumber}`,
       `✅ lolos saringan${s.label.length ? ` · ${s.label.join(" · ")}` : ""}`,
       holder ? `🧬 holder: <b>${holder.label ?? "?"}</b> · supply maks ${holder.maksSupplyPct?.toFixed(1) ?? "?"}% · ${holder.nCoinbase} dana Coinbase · ${holder.nCexLain} CEX lain${medianSaldo !== null && r.chain === "solana" ? ` · saldo top holder median ${medianSaldo.toFixed(2)} SOL` : ""}` : "🧬 holder: ❔",
       nBendera ? `⚠ bendera Ponyin (1 dari 4): ${bendera.teks.join(" · ")}` : "🟩 0 dari 4 bendera Ponyin",

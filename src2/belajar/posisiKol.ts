@@ -56,6 +56,20 @@ export function ambilPosisi(db: Database.Database, chain: string, ca: string, se
   return hitungPosisi(tx, resmi);
 }
 
+/**
+ * Ukuran beli ($) satu baris buku_call dari SUMBER ASLINYA (buku_call tidak menyimpan $):
+ *   copyfomo → kol_alert.size_usd (msg_id = kol_alert.id) · degentape → dt_tape.usd (msg_id = dt_tape.id) ·
+ *   fomoleaderboardfeed → teks "Bought: $x". null bila tidak diketahui.
+ */
+export function ukuranBeliUsd(db: Database.Database, sumber: string, msgId: number | null, teks: string | null): number | null {
+  try {
+    if (sumber === "copyfomo" && msgId !== null) return (db.prepare("SELECT size_usd u FROM kol_alert WHERE id = ?").get(msgId) as { u: number | null } | undefined)?.u ?? null;
+    if (sumber === "degentape" && msgId !== null) return (db.prepare("SELECT usd u FROM dt_tape WHERE id = ?").get(msgId) as { u: number | null } | undefined)?.u ?? null;
+    if (sumber === "fomoleaderboardfeed") return uang((teks ?? "").match(/Bought\s*:\s*\$?([\d,.]+)/i)?.[1]);
+  } catch { /* tabel/kolom tidak ada */ }
+  return null;
+}
+
 const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `${Math.round(v / 1e3)}k` : `${Math.round(v)}`);
 
 /** Satu baris ringkas posisi KOL untuk kartu. `mcSekarang` dari saringan (GMGN). */

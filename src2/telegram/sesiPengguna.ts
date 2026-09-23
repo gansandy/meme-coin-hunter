@@ -55,7 +55,11 @@ async function kirimSatu(topik: string, threadId: number, teksHtml: string): Pro
   if (riwayatKirim.length >= cfgK.maksPerJam) { logger.warn("kirim lewat akun: batas per jam tercapai → bot"); return false; }
   const terakhir = riwayatKirim[riwayatKirim.length - 1] ?? 0;
   if (now - terakhir < 3000) await new Promise((r) => setTimeout(r, 3000 - (now - terakhir)));
-  const peer = entitasDialog.get(String(tg.grupPipa.chatId));
+  let peer = entitasDialog.get(String(tg.grupPipa.chatId));
+  if (!peer) {
+    // akun mungkin baru ditambahkan ke grup sesudah bot mulai → coba resolve langsung, simpan bila berhasil
+    try { peer = await klien.getEntity(tg.grupPipa.chatId as never); entitasDialog.set(String(tg.grupPipa.chatId), peer); } catch { peer = undefined; }
+  }
   if (!peer) { logger.warn(`kirim lewat akun: grup ${tg.grupPipa.chatId} tidak ada di dialog akun (akun belum join?) → bot`); return false; }
   try {
     await klien.sendMessage(peer as never, { message: teksHtml, replyTo: threadId, parseMode: "html", linkPreview: false });
