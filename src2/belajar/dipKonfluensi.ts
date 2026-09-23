@@ -13,6 +13,11 @@ import { biayaTetapPerTxUsd, feeTotalPct } from "../dagang/biaya.js";
 import { logger } from "../util/logger.js";
 
 export const ATURAN_D70 = { ddPct: 70, tpX: 1.5, slipMasuk: 1.02, slipKeluar: 0.98, mulaiDetik: 120, umurJam: 168, jendelaKolJam: 24, mcMaksUsd: 50_000_000 } as const;
+// Arm kedua (dibekukan ±04:30, sebelum data prospektif): patokan = HARGA SINYAL (close lilin pertama ≥ sinyal+120 dtk), masuk saat
+// close ≤ 50 % patokan, jual close ≥ 1,5×. Backtest: copyfomo SOL n136 +31 %, on-chain ≥$200k n137 +23 %, Robinhood n167 +8 %.
+export const ATURAN_S50 = { levelX: 0.5, tpX: 1.5, slipMasuk: 1.02, slipKeluar: 0.98, mulaiDetik: 120, umurJam: 168 } as const;
+export const ARM_DIP = ["d70", "s50"] as const;
+export type ArmDip = (typeof ARM_DIP)[number];
 const LILIN_DTK = 900;
 
 export interface LilinD { ts: number; open: number; high: number; low: number; close: number }
@@ -25,6 +30,14 @@ export interface KeadaanD { puncak: number | null; masukTs: number | null; harga
  * Batas: lilin ber-ts > t0 + umurJam → keluar di close lilin terakhir sebelumnya ("hari7"); belum masuk → kedaluwarsa.
  */
 export function langkahD70(st: KeadaanD, lilin: LilinD[], t0: number, a = ATURAN_D70): KeadaanD & { selesai: boolean } {
+  return langkahDip("d70", st, lilin, t0, a.ddPct / 100, a.tpX, a);
+}
+/** FUNGSI MURNI S50: sama dengan D70 tetapi patokan = close lilin pertama ≥ t0+120 dtk (disimpan di `puncak`), masuk close ≤ 0,5 × patokan. */
+export function langkahS50(st: KeadaanD, lilin: LilinD[], t0: number, a = ATURAN_S50): KeadaanD & { selesai: boolean } {
+  return langkahDip("s50", st, lilin, t0, 1 - a.levelX, a.tpX, a);
+}
+function langkahDip(arm: ArmDip, st: KeadaanD, lilin: LilinD[], t0: number, turun: number, tpX: number,
+  a: { slipMasuk: number; slipKeluar: number; mulaiDetik: number; umurJam: number }): KeadaanD & { selesai: boolean } {
   const s = { ...st };
   const akhir = t0 + a.umurJam * 3600;
   for (const c of lilin) {
@@ -35,12 +48,13 @@ export function langkahD70(st: KeadaanD, lilin: LilinD[], t0: number, a = ATURAN
       return { ...s, selesai: true };
     }
     if (s.hargaMasuk === null) {
-      if (s.puncak !== null && s.puncak > 0 && c.close <= s.puncak * (1 - a.ddPct / 100)) { s.hargaMasuk = c.close * a.slipMasuk; s.masukTs = c.ts; s.terakhir = c.close; continue; }
-      s.puncak = Math.max(s.puncak ?? 0, c.high);
+      if (s.puncak !== null && s.puncak > 0 && c.close <= s.puncak * (1 - turun)) { s.hargaMasuk = c.close * a.slipMasuk; s.masukTs = c.ts; s.terakhir = c.close; continue; }
+      if (arm === "d70") s.puncak = Math.max(s.puncak ?? 0, c.high);
+      else if (s.puncak === null) s.puncak = c.close; // s50: patokan tetap = close lilin pertama
       continue;
     }
     s.terakhir = c.close;
-    if (c.close >= s.hargaMasuk * a.tpX) { s.keluarTs = c.ts; s.hargaKeluar = c.close * a.slipKeluar; s.alasan = "tp"; }
+    if (c.close >= s.hargaMasuk * tpX) { s.keluarTs = c.ts; s.hargaKeluar = c.close * a.slipKeluar; s.alasan = "tp"; }
   }
   return { ...s, selesai: s.keluarTs !== null };
 }
@@ -58,12 +72,12 @@ export function pemicuD(alerts: Array<{ id: number; pada: number; handle: string
   return urut.length >= 2 && urut[1]![0] === hb && urut[1]![1] === baru.pada && baru.pada - urut[0]![1] <= jendelaJam * 3_600_000;
 }
 
-type BarisD = { id: number; ca: string; chain: string; pada: number; status: string; puncak: number | null; dinilai_sampai: number | null; masuk_ts: number | null; harga_masuk: number | null; keluar_ts: number | null; harga_keluar: number | null; alasan_keluar: string | null; harga_terakhir: number | null };
+type BarisD = { id: number; arm: ArmDip; ca: string; chain: string; pada: number; status: string; puncak: number | null; dinilai_sampai: number | null; masuk_ts: number | null; harga_masuk: number | null; keluar_ts: number | null; harga_keluar: number | null; alasan_keluar: string | null; harga_terakhir: number | null };
 
-function rekeningD() {
+function rekeningD(arm: ArmDip) {
   const cfg = getConfig().ujiKertas;
   const rek = { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 };
-  const rows = getDb().prepare("SELECT status, harga_masuk, harga_keluar, harga_terakhir, chain FROM dip_kertas WHERE status IN ('aktif','tutup')").all() as Array<{ status: string; harga_masuk: number; harga_keluar: number | null; harga_terakhir: number | null; chain: string }>;
+  const rows = getDb().prepare("SELECT status, harga_masuk, harga_keluar, harga_terakhir, chain FROM dip_kertas WHERE arm = ? AND status IN ('aktif','tutup')").all(arm) as Array<{ status: string; harga_masuk: number; harga_keluar: number | null; harga_terakhir: number | null; chain: string }>;
   const baris = rows.map((r) => ({ status: r.status, chain: r.chain, hasil_x: r.status === "tutup" ? (r.harga_keluar ?? 0) / r.harga_masuk : r.harga_terakhir ? r.harga_terakhir / r.harga_masuk : null }));
   return hitungRekening(baris, rek, cfg.modalUsd, (x, ch) => nilaiBersih(x, cfg.modalUsd, feeTotalPct({ chain: ch }), biayaTetapPerTxUsd(ch)));
 }
@@ -71,8 +85,12 @@ function rekeningD() {
 /** Catat sinyal baru (dipanggil conviction.ts). true = baris baru. */
 export function catatSinyalD(ca: string, handle: string, pada: number, mc: number | null): boolean {
   if (ca.startsWith("Xs") || (mc !== null && mc > ATURAN_D70.mcMaksUsd)) return false; // saham tertokenisasi / aset besar
-  const r = getDb().prepare("INSERT OR IGNORE INTO dip_kertas (ca, chain, pada, handle, mc_sinyal, status) VALUES (?, 'solana', ?, ?, ?, 'pantau')").run(ca, pada, handle.slice(0, 60), mc);
-  return r.changes > 0;
+  let baru = false;
+  for (const arm of ARM_DIP) {
+    const r = getDb().prepare("INSERT OR IGNORE INTO dip_kertas (arm, ca, chain, pada, handle, mc_sinyal, status) VALUES (?, ?, 'solana', ?, ?, ?, 'pantau')").run(arm, ca, pada, handle.slice(0, 60), mc);
+    baru = baru || r.changes > 0;
+  }
+  return baru;
 }
 
 /** Tiap 5 mnt: baca lilin 15 mnt yang sudah tutup untuk baris pantau/aktif (≤ maks per tick). */
@@ -89,12 +107,12 @@ export async function dipKertasTick(nowMs = Date.now(), maks = 12): Promise<numb
     try { lil = await fetchKlineOpenRentang("solana", r.ca, "15m", dari, nowMs, 0); } catch (err) { logger.warn({ err: String(err) }, "dip kertas: lilin gagal"); continue; }
     const tutup = lil.filter((c) => c.ts + LILIN_DTK <= nowS); // hanya lilin yang sudah tutup
     const st0: KeadaanD = { puncak: r.puncak, masukTs: r.masuk_ts, hargaMasuk: r.harga_masuk, keluarTs: r.keluar_ts, hargaKeluar: r.harga_keluar, alasan: r.alasan_keluar, terakhir: r.harga_terakhir };
-    const st = langkahD70(st0, tutup, t0);
+    const st = r.arm === "s50" ? langkahS50(st0, tutup, t0) : langkahD70(st0, tutup, t0);
     const sampai = tutup.length ? tutup[tutup.length - 1]!.ts : r.dinilai_sampai;
     let status = r.status;
     let q: number | null = null;
     if (r.status === "pantau" && st.hargaMasuk !== null) {
-      const rek = rekeningD();
+      const rek = rekeningD(r.arm);
       if (!rek.bolehBuka) status = "tidak_terisi";
       else {
         status = "aktif";
@@ -118,10 +136,15 @@ export async function dipKertasTick(nowMs = Date.now(), maks = 12): Promise<numb
 /** Ringkasan untuk /ujikertas. */
 export function ringkasDipKertas(): string {
   const db = getDb();
-  const c = db.prepare("SELECT status, COUNT(*) n FROM dip_kertas GROUP BY status").all() as Array<{ status: string; n: number }>;
-  const rek = rekeningD();
-  const tutup = db.prepare("SELECT harga_masuk m, harga_keluar k FROM dip_kertas WHERE status = 'tutup'").all() as Array<{ m: number; k: number }>;
-  const menang = tutup.filter((r) => r.k > r.m).length;
-  return `\n<b>conv_d70</b> (KOL ke-2 ≤24 j → tunggu tutup ≤30 % puncak → jual tutup ≥1,5× · 7 hari · tanpa SL) — ${c.map((x) => `${x.status} ${x.n}`).join(" · ") || "belum ada sinyal"}` +
-    `\n💼 rekening $50 (slot 10, batas rugi $25, biaya GMGN bersih): ekuitas $${rek.ekuitas.toFixed(2)} · kas $${rek.kas.toFixed(2)} · tutup ${tutup.length} (menang ${menang})`;
+  const judul: Record<ArmDip, string> = { d70: "tunggu tutup ≤30 % PUNCAK", s50: "tunggu tutup ≤50 % HARGA SINYAL" };
+  return ARM_DIP.map((arm) => {
+    const c = db.prepare("SELECT status, COUNT(*) n FROM dip_kertas WHERE arm = ? GROUP BY status").all(arm) as Array<{ status: string; n: number }>;
+    const rek = rekeningD(arm);
+    const tutup = db.prepare("SELECT harga_masuk m, harga_keluar k FROM dip_kertas WHERE arm = ? AND status = 'tutup'").all(arm) as Array<{ m: number; k: number }>;
+    const menang = tutup.filter((r) => r.k > r.m).length;
+    return [
+      `<b>conv_${arm}</b> (KOL ke-2 ≤24 j → ${judul[arm]} → jual tutup ≥1,5× · 7 hari · tanpa SL) — ${c.map((x) => `${x.status} ${x.n}`).join(" · ") || "belum ada sinyal"}`,
+      `💼 rekening $50 (slot 10, batas rugi $25, biaya GMGN bersih): ekuitas $${rek.ekuitas.toFixed(2)} · kas $${rek.kas.toFixed(2)} · tutup ${tutup.length} (menang ${menang})`,
+    ].join("\n");
+  }).join("\n\n");
 }

@@ -1,6 +1,6 @@
 // UJI PAPER conv_d70 (24 Sep 2026) — fungsi murni langkahD70 & pemicuD. Tanpa jaringan.
 //   npx tsx src2/alat/uji-dip-kertas.ts
-import { langkahD70, pemicuD, type KeadaanD } from "../belajar/dipKonfluensi.js";
+import { langkahD70, langkahS50, pemicuD, type KeadaanD } from "../belajar/dipKonfluensi.js";
 
 let lulus = 0, gagal = 0;
 const uji = (n: string, ok: boolean, d?: unknown) => { if (ok) { lulus++; console.log(`  ✓ ${n}`); } else { gagal++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
@@ -27,6 +27,15 @@ console.log("== langkahD70 ==");
   // lilin sebelum t0+120 dtk diabaikan
   const awal = langkahD70(kosong, [{ ts: t0, open: 1, high: 100, low: 1, close: 1 }, ...L([[2, 1.9, 2, 0]])], t0);
   uji("lilin sebelum t0+120 dtk tidak masuk puncak", awal.puncak === 2, awal);
+}
+
+console.log("== langkahS50 ==");
+{
+  // patokan = close lilin pertama (4); masuk saat close ≤ 2 → lilin 3 close 1,9 → 1,938; keluar close ≥ 2,907 → lilin 4 close 3 → 2,94
+  const s = langkahS50(kosong, L([[5, 3, 4, 0], [9, 3, 8, 1], [2.5, 1.8, 1.9, 2], [3.1, 2, 3, 3]]), t0);
+  uji("patokan = close lilin pertama, BUKAN puncak (8)", s.puncak === 4, s);
+  uji("masuk close ≤ 0,5×patokan → close×1,02", Math.abs((s.hargaMasuk ?? 0) - 1.938) < 1e-9, s);
+  uji("keluar close ≥ 1,5× → close×0,98", s.alasan === "tp" && Math.abs((s.hargaKeluar ?? 0) - 2.94) < 1e-9, s);
 }
 
 console.log("== pemicuD ==");
