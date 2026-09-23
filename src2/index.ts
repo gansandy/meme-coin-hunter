@@ -94,6 +94,13 @@ async function main(): Promise<void> {
       const { bukuCallHasilTick } = await import("./belajar/bukuCall.js");
       await bukuCallHasilTick();
     });
+    // BUKU CALL WALLET & LABEL TOKEN (23 Sep 2026, pemilik sesudah Space Ponyin): new pair vs lanjutan, fee:MC, cek holder
+    // new pair (Coinbase/saldo seragam/≤2 %), wallet samping caller (pra-call), Super Smart Wallet (pra-pump). Hanya merekam.
+    registerJob("buku-call-wallet", () => 5 * 60_000, async () => {
+      if (!getConfig().bukuCall.aktif || !getConfig().bukuCall.wallet.aktif) return;
+      const { bukuCallWalletTick } = await import("./belajar/bukuCallWallet.js");
+      await bukuCallWalletTick();
+    });
     // PEREKAM DEGENTAPE (23 Sep 2026, MODE HANYA DATA): polling REST degentape.com/api/tape (config.degentape) →
     // tabel dt_tape (migrasi 112). Diurai ke buku_call oleh bukuCallTick sendiri (kursor terpisah).
     registerJob("degentape", () => getConfig().degentape.pollDetik * 1000, async () => {

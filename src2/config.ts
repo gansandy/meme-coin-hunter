@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","degentape"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","degentape"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","degentape"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","degentape"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -2399,7 +2399,23 @@ export const ConfigSchema = z.object({
     // 72 → 168 j (23 Sep 2026, jendela ukur 7 hari): pemilik — trader profit memegang berhari-hari (24,5x
     // 1h14j, 7,7x 6h, 154x 32h). "lengkap" (puncak_7h dkk final) baru sesudah 168 j, bukan 72 j lagi.
     perbaruiSetelahJam: z.number().min(1).default(168),    // umur maksimum yang masih diperbarui (puncak_7h)
-  }).default({ aktif: true, batch: 2000, maksCaPerTick: 20, jedaGmgnMs: 1_500, nilaiSetelahJam: 1, perbaruiSetelahJam: 168 }),
+    // WALLET & LABEL TOKEN (23 Sep 2026, pemilik sesudah rangkuman Space Ponyin) — job buku-call-wallet, lihat
+    // src2/belajar/bukuCallWallet.ts. Hanya merekam; tidak memutuskan dagang.
+    wallet: z.object({
+      aktif: z.boolean().default(true),
+      maksPanggilanPerTick: z.number().int().min(1).default(8), // panggilan GMGN per tick (tiap 5 mnt)
+      newPairJam: z.number().min(0.1).default(6),               // umur token saat call < ini = NEW PAIR, selebihnya LANJUTAN
+      rasioFeeMcSehat: z.number().min(0).default(0.01),          // total_fee/mcap ≥ ini = "sehat" (±0,8–1 SOL per MC $10k)
+      maksSupplyPct: z.number().min(0).default(2),               // new pair: wallet > 2 % supply = curiga
+      minSaldoSeragam: z.number().int().min(2).default(3),       // ≥ 3 holder saldo identik = curiga (satu orang)
+      minFunderSama: z.number().int().min(2).default(3),         // ≥ 3 holder didanai alamat sama = curiga (bundle)
+      praCallMenit: z.tuple([z.number(), z.number()]).default([10, 1]),   // beli 10..1 mnt SEBELUM call
+      jualSesudahMenit: z.number().min(1).default(30),           // jual 0..30 mnt SESUDAH call
+      praPumpMenit: z.tuple([z.number(), z.number()]).default([15, 2]),   // beli 15..2 mnt sebelum awal pump
+      sswMinRunner: z.number().int().min(1).default(2),          // wallet pra-pump di ≥ 2 runner berbeda → cek statistik
+    }).default({ aktif: true, maksPanggilanPerTick: 8, newPairJam: 6, rasioFeeMcSehat: 0.01, maksSupplyPct: 2, minSaldoSeragam: 3,
+      minFunderSama: 3, praCallMenit: [10, 1], jualSesudahMenit: 30, praPumpMenit: [15, 2], sswMinRunner: 2 }),
+  }).default({ aktif: true, batch: 2000, maksCaPerTick: 20, jedaGmgnMs: 1_500, nilaiSetelahJam: 1, perbaruiSetelahJam: 168, wallet: { aktif: true, maksPanggilanPerTick: 8, newPairJam: 6, rasioFeeMcSehat: 0.01, maksSupplyPct: 2, minSaldoSeragam: 3, minFunderSama: 3, praCallMenit: [10, 1], jualSesudahMenit: 30, praPumpMenit: [15, 2], sswMinRunner: 2 } }),
   // PEREKAM DEGENTAPE (23 Sep 2026, MODE HANYA DATA): tape publik trade wallet yang dilacak degentape.com
   // (±1.046 wallet, semua chain) — REST GET https://degentape.com/api/tape?chains=...&limit=300&window=30d,
   // polling (bukan WebSocket, lebih sederhana & andal). Kolektor src2/collectors/degentape.ts, tabel dt_tape

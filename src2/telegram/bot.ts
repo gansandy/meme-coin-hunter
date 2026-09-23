@@ -372,6 +372,26 @@ export async function startBot(): Promise<boolean> {
       await ctx.reply(teks.slice(0, 3900));
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // BUKU CALL WALLET (23 Sep 2026, pemilik sesudah Space Ponyin) — hanya membaca tabel migrasi 113:
+  //   /samping [hari] → wallet samping caller (beli 1–10 mnt sebelum call, jual ≤30 mnt sesudah, berulang ≥2 call)
+  //   /ssw [minRunner] → Super Smart Wallet (beli 2–15 mnt sebelum pump di ≥2 runner, ROI realisasi)
+  //   /jamcall [hari] [chain] → hasil call per jam WIB & hari, 5/15 mnt, dan per label token (new pair/lanjutan/holder/fee)
+  bot.command("samping", async (ctx) => {
+    try { const { laporanSamping } = await import("../belajar/bukuCallWallet.js"); const n = Number(String(ctx.match ?? "").trim()) || 30; await ctx.reply(laporanSamping(n).slice(0, 3900)); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
+  bot.command("ssw", async (ctx) => {
+    try { const { laporanSsw } = await import("../belajar/bukuCallWallet.js"); const n = Number(String(ctx.match ?? "").trim()) || 2; await ctx.reply(laporanSsw(n).slice(0, 3900)); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
+  bot.command("jamcall", async (ctx) => {
+    try {
+      const { laporanJamDanLabel } = await import("../belajar/bukuCallWallet.js");
+      let hari = 14, chain: string | undefined;
+      for (const b of String(ctx.match ?? "").trim().split(/\s+/).filter(Boolean)) { if (/^\d+$/.test(b)) hari = Number(b); else chain = b.toLowerCase(); }
+      await ctx.reply(laporanJamDanLabel(hari, chain).slice(0, 3900));
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // KLAN ELIT (17 Sep 2026, perintah pemilik): /klan → profil klan, konfluensi 24 jam, token yang masih dipegang
   //   ≥2 anggota (CA penuh), posisi paper KE, side wallet terdeteksi.
   //   /klan tambah <handle> | hapus <handle> → daftar handle tambahan (kv klanelit_handles_tambahan)

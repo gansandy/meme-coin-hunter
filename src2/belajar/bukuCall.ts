@@ -435,6 +435,11 @@ export interface HasilLilin {
   // di atas, bukan menggantikannya.
   puncak7h: number | null; ret7h: number | null; kelipatanPengikut7h: number | null;
   sentuh2x7h: number; sentuhMin50Dulu7h: number | null; waktuKePuncak7hJam: number | null;
+  // 5/15 MENIT (23 Sep, Space Ponyin: rata-rata pegang micin Solana ±1 mnt) — hanya bermakna dengan lilin 1 menit.
+  puncak5m: number | null; puncak15m: number | null; kelipatanPengikut15m: number | null;
+  // Awal pump (ms): lilin TERENDAH sesudah call sebelum sentuh 2× pertama (≤ 168 j). NULL = tidak pernah 2×.
+  // Dipakai untuk mencari wallet yang beli 2–15 mnt sebelum pump (Super Smart Wallet) — lihat bukuCallWallet.ts.
+  tsMulaiPump: number | null;
 }
 
 /**
@@ -454,6 +459,7 @@ export function hitungHasilDariLilin(
       dasarSebelumPuncak24j: null, kelipatanPengikut24j: null, ret1j: null, ret6j: null, ret24j: null,
       sentuh2x24j: 0, sentuhMin50Dulu: null, cakupan: "tanpa_data",
       puncak7h: null, ret7h: null, kelipatanPengikut7h: null, sentuh2x7h: 0, sentuhMin50Dulu7h: null, waktuKePuncak7hJam: null,
+      puncak5m: null, puncak15m: null, kelipatanPengikut15m: null, tsMulaiPump: null,
     };
   }
   const hargaCall = hargaPada(candles, callPadaMs);
@@ -487,6 +493,21 @@ export function hitungHasilDariLilin(
   const p168k = kelipatan(p168.puncak);
   const s7h = sentuhInfo(candles, hargaCall, callPadaMs, 168);
   const waktuKePuncak7hJam = p168.tsPuncak !== null ? (p168.tsPuncak * 1000 - callPadaMs) / 3_600_000 : null;
+  const p5 = puncakDalam(candles, callPadaMs, callPadaMs + 5 * 60_000);
+  const p15 = puncakDalam(candles, callPadaMs, callPadaMs + 15 * 60_000);
+  let tsMulaiPump: number | null = null;
+  if (hargaCall) {
+    const fromS = Math.floor(callPadaMs / 1000), toS = Math.floor((callPadaMs + 168 * 3_600_000) / 1000);
+    // lilin yang MEMUAT waktu call ikut dihitung (ts lilin ≤ call < ts+durasi) — pakai batas bawah 1 lilin sebelumnya
+    const awal = candles.filter((c) => c.ts <= fromS).pop()?.ts ?? fromS;
+    let ts2x: number | null = null;
+    for (const c of candles) { if (c.ts < awal || c.ts > toS) continue; if (c.high >= hargaCall * 2) { ts2x = c.ts; break; } }
+    if (ts2x !== null) {
+      let rendah: { ts: number; low: number } | null = null;
+      for (const c of candles) { if (c.ts < awal || c.ts > ts2x) continue; if (!rendah || c.low < rendah.low) rendah = { ts: c.ts, low: c.low }; }
+      tsMulaiPump = rendah ? rendah.ts * 1000 : null;
+    }
+  }
   return {
     hargaCall, hargaMasukPengikut,
     puncak1j: p1k, puncak6j: p6k, puncak24j: p24k, puncak72j: kelipatan(p72.puncak),
@@ -497,6 +518,9 @@ export function hitungHasilDariLilin(
     puncak7h: p168k, ret7h: p168k !== null ? p168k - 1 : null,
     kelipatanPengikut7h: p168.puncak !== null && hargaMasukPengikut ? p168.puncak / hargaMasukPengikut : null,
     sentuh2x7h: s7h.sentuh2x, sentuhMin50Dulu7h: s7h.sentuhMin50Dulu, waktuKePuncak7hJam,
+    puncak5m: kelipatan(p5.puncak), puncak15m: kelipatan(p15.puncak),
+    kelipatanPengikut15m: p15.puncak !== null && hargaMasukPengikut ? p15.puncak / hargaMasukPengikut : null,
+    tsMulaiPump,
   };
 }
 
@@ -529,23 +553,29 @@ export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanG
   const simpan = db.prepare(
     `INSERT INTO buku_call_hasil (call_id, dinilai_pada, harga_call, harga_masuk_pengikut, puncak_1j, puncak_6j, puncak_24j, puncak_72j,
        dasar_sebelum_puncak_24j, kelipatan_pengikut_24j, ret_1j, ret_6j, ret_24j, sentuh_2x_24j, sentuh_min50_dulu, cakupan, sumber_harga, versi,
-       puncak_7h, ret_7h, kelipatan_pengikut_7h, sentuh_2x_7h, sentuh_min50_dulu_7h, waktu_ke_puncak_7h_jam)
+       puncak_7h, ret_7h, kelipatan_pengikut_7h, sentuh_2x_7h, sentuh_min50_dulu_7h, waktu_ke_puncak_7h_jam,
+       puncak_5m, puncak_15m, kelipatan_pengikut_15m, ts_mulai_pump)
      VALUES (@call_id, @dinilai_pada, @harga_call, @harga_masuk_pengikut, @puncak_1j, @puncak_6j, @puncak_24j, @puncak_72j,
        @dasar, @kelipatan_pengikut_24j, @ret_1j, @ret_6j, @ret_24j, @sentuh_2x, @sentuh_min50, @cakupan, 'gmgn-open', 1,
-       @puncak_7h, @ret_7h, @kelipatan_pengikut_7h, @sentuh_2x_7h, @sentuh_min50_7h, @waktu_ke_puncak_7h_jam)
+       @puncak_7h, @ret_7h, @kelipatan_pengikut_7h, @sentuh_2x_7h, @sentuh_min50_7h, @waktu_ke_puncak_7h_jam,
+       @puncak_5m, @puncak_15m, @kelipatan_pengikut_15m, @ts_mulai_pump)
      ON CONFLICT(call_id) DO UPDATE SET dinilai_pada=excluded.dinilai_pada, harga_call=excluded.harga_call,
        harga_masuk_pengikut=excluded.harga_masuk_pengikut, puncak_1j=excluded.puncak_1j, puncak_6j=excluded.puncak_6j,
        puncak_24j=excluded.puncak_24j, puncak_72j=excluded.puncak_72j, dasar_sebelum_puncak_24j=excluded.dasar_sebelum_puncak_24j,
        kelipatan_pengikut_24j=excluded.kelipatan_pengikut_24j, ret_1j=excluded.ret_1j, ret_6j=excluded.ret_6j, ret_24j=excluded.ret_24j,
        sentuh_2x_24j=excluded.sentuh_2x_24j, sentuh_min50_dulu=excluded.sentuh_min50_dulu, cakupan=excluded.cakupan, versi=buku_call_hasil.versi+1,
        puncak_7h=excluded.puncak_7h, ret_7h=excluded.ret_7h, kelipatan_pengikut_7h=excluded.kelipatan_pengikut_7h,
-       sentuh_2x_7h=excluded.sentuh_2x_7h, sentuh_min50_dulu_7h=excluded.sentuh_min50_dulu_7h, waktu_ke_puncak_7h_jam=excluded.waktu_ke_puncak_7h_jam`,
+       sentuh_2x_7h=excluded.sentuh_2x_7h, sentuh_min50_dulu_7h=excluded.sentuh_min50_dulu_7h, waktu_ke_puncak_7h_jam=excluded.waktu_ke_puncak_7h_jam,
+       puncak_5m=COALESCE(buku_call_hasil.puncak_5m, excluded.puncak_5m), puncak_15m=COALESCE(buku_call_hasil.puncak_15m, excluded.puncak_15m),
+       kelipatan_pengikut_15m=COALESCE(buku_call_hasil.kelipatan_pengikut_15m, excluded.kelipatan_pengikut_15m),
+       ts_mulai_pump=COALESCE(buku_call_hasil.ts_mulai_pump, excluded.ts_mulai_pump)`,
   );
   for (const k of kandidat) {
     if (panggilanGmgn >= cfg.maksCaPerTick) break;
     const chain = k.chain as Chain;
     const kunci = `${chain}|${k.ca}`;
     let candles = cache.get(kunci);
+    const lilin1m = resolusiUntuk((now - k.pada) / 3_600_000) === "1m";
     if (!candles) {
       const fromMs = k.pada - 5 * 60_000; // sedikit margin sebelum call untuk harga_call yang akurat
       const jamSejak = (now - k.pada) / 3_600_000;
@@ -576,6 +606,9 @@ export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanG
       sentuh_2x: h.sentuh2x24j, sentuh_min50: h.sentuhMin50Dulu, cakupan: h.cakupan,
       puncak_7h: h.puncak7h, ret_7h: h.ret7h, kelipatan_pengikut_7h: h.kelipatanPengikut7h,
       sentuh_2x_7h: h.sentuh2x7h, sentuh_min50_7h: h.sentuhMin50Dulu7h, waktu_ke_puncak_7h_jam: h.waktuKePuncak7hJam,
+      // 5/15 mnt hanya dari lilin 1 menit (penilaian pertama); sesudahnya COALESCE mempertahankan nilai lama.
+      puncak_5m: lilin1m ? h.puncak5m : null, puncak_15m: lilin1m ? h.puncak15m : null,
+      kelipatan_pengikut_15m: lilin1m ? h.kelipatanPengikut15m : null, ts_mulai_pump: h.tsMulaiPump,
     });
     dinilai++;
   }
