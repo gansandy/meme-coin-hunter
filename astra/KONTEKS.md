@@ -1,3 +1,14 @@
+# STATUS TERKINI (24 Sep 2026 ±04:10 WIB, Claude Opus = PM atas penunjukan pemilik; Astra = kritik/second opinion)
+- **Server: MODE HANYA DATA** sejak 23 Sep (semua varian paper lama & live MATI). Yang jalan: buku call, kartu Conviction/Top Tier/Early
+  ke grup GanCrypto, uji kertas (awsnum, pemimpin, **conv_f & conv_a beku** — docs/riset/F-paper-beku.md), kawanan dompet (merekam), jalur
+  cepat Helius (penahan banjir). Live GMGN mati; keputusan live milik pemilik.
+- **Riset 24 Sep (lilin 1 dtk GMGN web + wallet_activity):** copy wallet top GMGN, kawanan, grid masuk tingkat menit, kartu Early, beli
+  pertama KOL, konfluensi KOL, beli besar KOL → semua RUGI setelah biaya. F (KOL beli ke-4+ di ≤50 % MC tertingginya) ±30 poin di atas
+  pembanding tetapi ≈ impas (luar sampel negatif). Rincian: docs/riset/ikut-wallet-latensi-24sep.md, F-paper-beku.md, F22-ledger.csv.
+- **Biaya:** quote Jupiter $5 putaran 1,3–3,4 %, fee jaringan ≈ $0,001/tx vs GMGN (1 %/leg + ±$0,08/tx). Pemilik mengusulkan eksekusi via
+  Jupiter (butuh wallet sendiri; kunci hanya dimasukkan pemilik).
+- **Data GMGN tercemar multi-hop:** WSOL hanya 49 % kuotasi, 350/1.200 hash ganda → statistik wallet GMGN tidak dipakai mentah.
+
 # KONTEKS PROYEK (diperbarui Claude, 17 Sep 2026 ±15:00 WIB)
 
 **Proyek:** Meme Coin Hunter v2 (`src2/`, TypeScript/tsx, SQLite) — bot pemburu memecoin di Solana, Robinhood Chain, BSC, Arc.
