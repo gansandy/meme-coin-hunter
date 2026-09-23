@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { TelegramClient } from "telegram";
 import { StringSession } from "telegram/sessions/index.js";
 import { NewMessage, type NewMessageEvent } from "telegram/events/index.js";
@@ -469,6 +471,8 @@ function ringkasThesis(teks: string): string {
  * RISET SEKALI JALAN (24 Sep 2026): baca riwayat satu topik grup lewat sesi pengguna yang SUDAH berjalan (tanpa klien kedua →
  * tidak ada risiko sesi ganda). Dipicu kv `riset_riwayat_minta` = {"chat":"awsnumsignal","topik":6845,"batas":3000,"pola":"^🎯"}
  * (dibaca oleh job uji-kertas), lalu kv dihapus. Hanya pesan cocok pola & ber-CA yang disimpan ke riset_riwayat_pesan (tidak memicu apa pun).
+ * `"unduh": true` (24 Sep, pemilik menaruh ekspor chat WA di grup GanCrypto): DOKUMEN yang nama berkasnya cocok pola (tanpa beda
+ * huruf besar/kecil, ≤ 30 MB) diunduh ke data/riset/<msg_id>-<nama>. `"chat": "grupPipa"` = grup GanCrypto (telegram.grupPipa.chatId).
  */
 let risetJalan = false;
 export async function risetRiwayatTick(): Promise<void> {
@@ -478,13 +482,24 @@ export async function risetRiwayatTick(): Promise<void> {
   risetJalan = true;
   kvSet("riset_riwayat_minta", "");
   try {
-    const p = JSON.parse(minta) as { chat: string; topik: number | null; batas: number; pola: string | null };
-    const re = p.pola ? new RegExp(p.pola, "u") : null;
-    const ent = await klien.getEntity(p.chat);
+    const p = JSON.parse(minta) as { chat: string; topik: number | null; batas: number; pola: string | null; unduh?: boolean };
+    const re = p.pola ? new RegExp(p.pola, p.unduh ? "iu" : "u") : null;
+    const ent = await klien.getEntity((p.chat === "grupPipa" ? getConfig().telegram.grupPipa.chatId : p.chat) as never);
     const simpan = getDb().prepare("INSERT OR IGNORE INTO riset_riwayat_pesan (chat, topik, msg_id, pada, teks, ca_json) VALUES (?, ?, ?, ?, ?, ?)");
     let n = 0, cocok = 0;
     for await (const m of klien.iterMessages(ent, { limit: Math.min(p.batas, 10_000), ...(p.topik ? { replyTo: p.topik } : {}) })) {
       n++;
+      if (p.unduh) {
+        const dok = (m as { media?: { document?: { size?: unknown; attributes?: Array<{ fileName?: string }> } } }).media?.document;
+        const nama = dok?.attributes?.find((a) => a.fileName)?.fileName;
+        if (!dok || !nama || (re && !re.test(nama)) || Number(dok.size ?? 0) > 30e6) continue;
+        const berkas = path.join("data", "riset", `${(m as { id: number }).id}-${nama.replace(/[^\w.-]/g, "_")}`);
+        fs.mkdirSync(path.dirname(berkas), { recursive: true });
+        await klien.downloadMedia(m as never, { outputFile: berkas });
+        logger.info(`riset unduh: ${berkas} (${fs.existsSync(berkas) ? fs.statSync(berkas).size : 0} byte)`);
+        cocok++;
+        continue;
+      }
       const teks = (m as { message?: string }).message ?? "";
       if (re && !re.test(teks)) continue;
       const ca = ekstrakCa(teks);
