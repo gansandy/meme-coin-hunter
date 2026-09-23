@@ -153,3 +153,7 @@ Pola relatif konsisten; untung absolut hanya populasi KOL/pengguna Fomo; D70 ≥
 | | k15 | 40 | 174 | $8 | 88 % |
 Slot terkunci oleh posisi tanpa SL (sampai 7 hari) → banyak sinyal terlewat; kapasitas modal ikut menentukan hasil. Drawdown realisasi
 meremehkan drawdown mark-to-market (posisi terbuka dinilai di modal).
+
+## Eksplorasi 05:43 — mekanisme S50: status jual 2 KOL pertama saat masuk (copyfomo SOL, kausal)
+kedua sudah jual n29 +37 % (menang 79 %) · satu sudah jual n67 +23 % (70 %) · belum ada jual n40 +38 % (80 %) → pantulan tidak bergantung
+pada KOL masih memegang. (Pecahan "total KOL ≥ 4 → +61 %" memakai jumlah KOL yang baru diketahui belakangan = LOOK-AHEAD, tidak boleh dipakai.)
