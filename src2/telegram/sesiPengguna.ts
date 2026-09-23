@@ -177,6 +177,11 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         const rDm = getDb()
           .prepare("INSERT OR IGNORE INTO dm_pantau (pada, dari, chat_id, msg_id, teks, ca_json, topik_id) VALUES (?, ?, ?, ?, ?, ?, ?)")
           .run(padaDm, nama, chatId, msg.id, teks.slice(0, 4000), JSON.stringify(ca), topikId);
+        // UJI KERTAS grup early (AWSnum): proses LANGSUNG saat pesan tiba → harga "aped" ±1 dtk sesudah pesan. Tidak ditunggu.
+        if (namaChat !== "" && ca.length > 0 && getConfig().ujiKertas.aktif && getConfig().ujiKertas.grup.some((g) => g.aktif && g.chat.toLowerCase() === namaChat)) {
+          const { catatBarisUji } = await import("../belajar/ujiKertas.js");
+          void catatBarisUji({ pada: diterima, dari: nama, topik_id: topikId, ca_json: JSON.stringify(ca) }).catch((err) => logger.warn({ err: String(err) }, "uji kertas langsung gagal"));
+        }
         if (namaChat !== "" && chatTweet.has(namaChat)) {
           // Varian T: urai tweet tokoh → kata kunci → token narasi (paper). Tidak ditunggu agar pembaca DM tidak tertahan.
           const { prosesPesanTweet } = await import("../belajar/tweetPemicu.js");

@@ -16,6 +16,7 @@ import { logger } from "../util/logger.js";
 
 const num = (v: unknown): number | null => { if (v === null || v === undefined || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
 const H = 3_600_000, TUJUH_HARI = 7 * 24 * H;
+const sedangDiproses = new Set<string>(); // cegah dua jalur (langsung + tick cadangan) memanggil GMGN untuk CA yang sama
 
 /** FUNGSI MURNI: jalankan aturan exit pada deret lilin (urut waktu) mulai dari keadaan sebelumnya. */
 export function jalankanExit(
@@ -60,8 +61,20 @@ export async function ujiKertasTick(nowMs = Date.now()): Promise<number> {
   if (!rows.length) return 0;
   kvSet("uji_kertas_kursor", String(rows[rows.length - 1]!.id));
   let baru = 0;
+  for (const r of rows) baru += await catatBarisUji(r, nowMs);
+  if (baru) logger.info({ baru }, "uji kertas: CA baru (tick cadangan)");
+  return baru;
+}
+
+/** Satu pesan grup uji → catat CA pertama + harga masuk. Dipanggil LANGSUNG saat pesan tiba (sesiPengguna) supaya harga
+ *  "aped" diambil ±1 dtk sesudah pesan; tick 10 dtk hanya cadangan (UNIQUE mencegah ganda). */
+export async function catatBarisUji(r: { pada: number; dari: string | null; topik_id: number | null; ca_json: string | null }, nowMs = Date.now()): Promise<number> {
+  const cfg = getConfig().ujiKertas;
+  if (!cfg.aktif) return 0;
+  const db = getDb();
   const ada = db.prepare("SELECT 1 FROM uji_kertas WHERE grup = ? AND ca = ?");
-  for (const r of rows) {
+  let baru = 0;
+  {
     const [chat, pengirimMentah] = [String(r.dari ?? "").split("/")[0]!.toLowerCase(), String(r.dari ?? "").split("/").slice(1).join("/")];
     for (const g of cfg.grup) {
       if (!g.aktif || chat !== g.chat.toLowerCase()) continue;
@@ -69,7 +82,8 @@ export async function ujiKertasTick(nowMs = Date.now()): Promise<number> {
       if (g.pengirim.length && !g.pengirim.some((p) => pengirimMentah.toLowerCase().includes(p.toLowerCase()))) continue;
       let cas: string[] = []; try { cas = JSON.parse(r.ca_json ?? "[]"); } catch { cas = []; }
       for (const ca of cas.slice(0, 3)) {
-        if (ada.get(g.nama, ca)) continue;                     // hanya kemunculan PERTAMA per grup
+        if (ada.get(g.nama, ca) || sedangDiproses.has(`${g.nama}|${ca}`)) continue; // hanya kemunculan PERTAMA per grup
+        sedangDiproses.add(`${g.nama}|${ca}`);
         const chain = await tebakChain(ca);
         if (!chain) continue;
         const [sec, info, traders, holders] = await Promise.all([
@@ -89,11 +103,11 @@ export async function ujiKertasTick(nowMs = Date.now()): Promise<number> {
         db.prepare(`INSERT OR IGNORE INTO uji_kertas (grup, chain, ca, pengirim, pada, harga_masuk, mc_masuk, lolos_filter, alasan_filter, tp_modal_x, moonbag_x, dinilai_sampai)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .run(g.nama, chain, ca, pengirimMentah.slice(0, 60), r.pada, harga, mc, lolos ? 1 : 0, [...s.alasan, ...bd.teks].join("; ").slice(0, 300) || null, g.tpModalX, g.moonbagX, nowMs);
+        sedangDiproses.delete(`${g.nama}|${ca}`);
         baru++;
       }
     }
   }
-  if (baru) logger.info({ baru }, "uji kertas: CA baru");
   return baru;
 }
 
@@ -109,11 +123,12 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
     const dari = Math.max(Number(r.pada), Number(r.dinilai_sampai ?? r.pada)), sampai = Math.min(nowMs, Number(r.pada) + TUJUH_HARI);
     if (sampai <= dari) continue;
     let lil: Awaited<ReturnType<typeof fetchKlineOpenRentang>> = [];
-    // Jam pertama pakai lilin 1 mnt (lonjakan SEBELUM kita aped tidak ikut: hanya lilin yang mulai sesudah waktu CA muncul),
-    // sesudahnya 15 mnt (hemat panggilan).
+    // 6 JAM PERTAMA pakai lilin 30 DETIK (terhalus GMGN; high lilin memuat lonjakan sedetik pun) — pemilik 23 Sep:
+    // "gunakan detik, menit masih terlalu lama". Lonjakan SEBELUM kita aped tidak ikut (hanya lilin sesudah waktu CA muncul).
+    // Sesudah 6 jam: 15 mnt (hemat panggilan).
     try {
-      const batas1m = Number(r.pada) + H;
-      if (dari < batas1m) lil = await fetchKlineOpenRentang(String(r.chain) as Chain, String(r.ca), "1m", dari, Math.min(sampai, batas1m), 0);
+      const batas1m = Number(r.pada) + 6 * H;
+      if (dari < batas1m) lil = await fetchKlineOpenRentang(String(r.chain) as Chain, String(r.ca), "30s", dari, Math.min(sampai, batas1m), 0);
       if (sampai > batas1m) lil = [...lil, ...(await fetchKlineOpenRentang(String(r.chain) as Chain, String(r.ca), "15m", Math.max(dari, batas1m), sampai, 0)).filter((c) => !lil.length || c.ts > lil[lil.length - 1]!.ts)];
     } catch (err) { logger.warn({ err: String(err) }, "uji kertas: lilin gagal"); continue; }
     const st = jalankanExit({ puncakX: r.puncak_x ?? null, kenaTp: !!r.kena_tp_modal, kenaMoon: !!r.kena_moonbag }, lil.filter((c) => c.ts * 1000 >= Number(r.pada)), Number(r.harga_masuk), Number(r.tp_modal_x), Number(r.moonbag_x));
