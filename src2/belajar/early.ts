@@ -16,6 +16,7 @@ import { ambilPosisi, teksPosisi } from "./posisiKol.js";
 import { notifyPipa } from "../events.js";
 import { denganTautan } from "../pipa/kartu.js";
 import { logger } from "../util/logger.js";
+import { daftarTopTier } from "./topTier.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}k`);
@@ -58,8 +59,15 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
   const jam = kvGetJson<number[]>("early_kirim_jam", []).filter((t) => nowMs - t < 3_600_000);
   const rapor = bacaRaporKol();
   const dilihat = new Set<string>();
+  const top = daftarTopTier();
   for (const r of rows) {
     if (!cfg.chains.includes(r.chain) || nowMs - r.pada > 10 * 60_000) continue; // alpha basi (> 10 mnt) bukan "early"
+    // PEMICU HARUS ALPHA BAGUS (pemilik 23 Sep, jam pertama: 24 kartu, hampir semua wallet degentape ⚡cepat jual di MC 4–15k):
+    //  - pemicu berlabel rapor cepat jual / sampah diabaikan;
+    //  - wallet degentape hanya bila termasuk Top Tier (trader inti, KOL terbukti, ⭐bagus).
+    const lbl = rapor[r.caller.toLowerCase()]?.label;
+    if (lbl && cfg.tolakLabel.includes(lbl)) continue;
+    if (r.sumber === "degentape" && cfg.degentapeHanyaTopTier && !top.has(r.caller.toLowerCase())) continue;
     const kunci = `early_${r.chain}|${r.ca}`;
     if (dilihat.has(kunci) || kvGet(kunci)) continue;
     dilihat.add(kunci);

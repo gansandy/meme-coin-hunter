@@ -2445,13 +2445,15 @@ export const ConfigSchema = z.object({
     aktif: z.boolean().default(true),
     chains: z.array(z.string()).default(["solana", "robinhood"]),
     umurMaksMenit: z.number().min(1).default(60),        // token lebih tua dari ini bukan "early"
+    tolakLabel: z.array(z.string()).default(["cepatJual", "sampah"]), // pemicu berlabel rapor ini diabaikan
+    degentapeHanyaTopTier: z.boolean().default(true),     // wallet degentape jadi pemicu hanya bila Top Tier
     maksKartuPerJam: z.number().int().min(1).default(20),
     bendera: z.object({
       freshMaks: z.number().default(0.3),                  // ① wallet fresh ≥ 30 %
       saldoMinSol: z.number().default(0.2),                 // ② median saldo SOL top-10 holder < 0,2 (Ponyin)
       pumpMaks: z.number().default(3),                      // ④ MC sekarang ≥ 3× MC saat sinyal
     }).default({ freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3 }),
-  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3 } }),
+  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3 } }),
   // TOPIK 🏆 TOP TIER TRADER (23 Sep 2026, pemilik): semua beli pertama trader inti + KOL bagus → src2/belajar/topTier.ts.
   topTier: z.object({
     aktif: z.boolean().default(true),
