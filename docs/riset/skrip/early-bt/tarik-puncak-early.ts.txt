@@ -1,0 +1,39 @@
+// Riset (hanya baca): call ⚡ EARLY 24 jam — PUNCAK setelah entry dari candle GMGN (1m jam pertama, 5m sesudahnya).
+// Entry = close candle 1m yang memuat waktu call (latensi ±1 mnt). Jalankan: MCH_RISET=1 nice npx tsx src2/zz-early-puncak.ts
+import { getDb } from "./db/database.js";
+import { fetchKlineOpenRentang } from "./collectors/gmgnOpen.js";
+import type { Chain } from "./collectors/types.js";
+import { writeFileSync } from "node:fs";
+
+const db = getDb();
+const now = Date.now();
+const calls = db.prepare("SELECT pada, chain, ca, mc_teks, caller, label_risiko, substr(teks, 1, 80) t FROM buku_call WHERE sumber = 'early' AND pada > ? ORDER BY pada")
+  .all(now - 24 * 3_600_000) as Array<{ pada: number; chain: string; ca: string; mc_teks: number; caller: string; label_risiko: string; t: string }>;
+const tidur = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const hasil: unknown[] = [];
+for (const c of calls) {
+  try {
+    const a = await fetchKlineOpenRentang(c.chain as Chain, c.ca, "1m", c.pada - 60_000, Math.min(now, c.pada + 60 * 60_000), 0, 1200);
+    await tidur(1200);
+    const b = now - c.pada > 60 * 60_000 ? await fetchKlineOpenRentang(c.chain as Chain, c.ca, "5m", c.pada + 60 * 60_000, now, 0, 1200) : [];
+    await tidur(1200);
+    const lilin = [...a, ...b].sort((x, y) => x.ts - y.ts);
+    const iMasuk = lilin.findIndex((k) => k.ts * 1000 <= c.pada && k.ts * 1000 + 60_000 > c.pada);
+    const masuk = iMasuk >= 0 ? lilin[iMasuk]!.close : lilin.find((k) => k.ts * 1000 >= c.pada)?.open;
+    if (!masuk) { hasil.push({ ...c, gagal: true }); continue; }
+    const sesudah = lilin.filter((k) => k.ts * 1000 > c.pada);
+    let puncak = 1, tPuncak = 0, lembah = 1, lembahSebelumPuncak = 1, kena: Record<string, { t: number; turun50Dulu: boolean } | null> = { "1.3": null, "2": null, "3": null, "5": null, "10": null };
+    for (const k of sesudah) {
+      const hi = k.high / masuk, lo = k.low / masuk;
+      // urutan dalam satu lilin tak diketahui: anggap low dulu (konservatif)
+      lembah = Math.min(lembah, lo);
+      for (const x of Object.keys(kena)) if (!kena[x] && hi >= Number(x)) kena[x] = { t: Math.round((k.ts * 1000 - c.pada) / 60_000), turun50Dulu: lembah <= 0.5 };
+      if (hi > puncak) { puncak = hi; tPuncak = Math.round((k.ts * 1000 - c.pada) / 60_000); lembahSebelumPuncak = lembah; }
+    }
+    const akhir = sesudah.length ? sesudah[sesudah.length - 1]!.close / masuk : 1;
+    hasil.push({ pada: c.pada, chain: c.chain, ca: c.ca, sym: (c.t.match(/EARLY · (?:<\/?b>)?\$?([^<·]+)/) ?? [])[1]?.trim(), mc: c.mc_teks, ben: c.caller, pem: c.label_risiko, puncak, tPuncak, lembahSebelumPuncak, akhir, kena, nLilin: sesudah.length });
+  } catch (e) { hasil.push({ ...c, gagal: String(e) }); }
+}
+writeFileSync("data/riset/early-puncak.json", JSON.stringify(hasil));
+console.log("selesai", hasil.length);
+process.exit(0);
