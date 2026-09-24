@@ -53,3 +53,11 @@ jumlah keduanya mendekati klaimnya ($84K/$54K) → MUNGKIN dompet kedua (belum t
 Kelipatan puncak 24 j dari harga pengikut (kartu + 2 mnt): ≥ 1,3× 12/20, ≥ 1,5× 8/20, ≥ 2× 1/20 (SI 2,97×); −50 % dulu 4/20.
 Keputusan PM 16:00: tiap kartu = paper grup `conv_kartu` (TP modal 1,5×, moonbag 14×, rekening $50/10/$25) + masuk antrean riset
 fundamental (CLI `konviksi`). Nilai 48 jam; bila positif sesudah biaya → usulan live kecil ke pemilik.
+## Thesis KOL di balik 16 token kartu CONVICTION (dibaca 24 Sep ±16:15; data: thesis_kol + buku_call thesis + kol_alert)
+Conviction bot = UANG KOL (konfluensi/averaging/beli ke-3), bukan riset bot. Isi thesis vs hasil (puncak 24 j dari harga ikut):
+SI 2,97× — KATALIS baru (Trump menyebut AI "Super Intelligence"), 7 KOL, frankdegods $86K · BLUF 1,87× — "good tek" · Agrippa 1,66× —
+KATALIS + PAIR META (Zuckerberg follow agen AI, pair META) · LinkedInu 1,66× — PAIR META (Microsoft) · QUANTA 1,19× (puncak 2,83×) —
+fundamental likuiditas Pons/RWA · JOLLY 1,44× (−50 % dulu) — "Meta Connect besok, pair META" · URANUS 1,14× — kutipan Elon + hadiah SPCX
+· ALLINU 1,29× — kultus (15 KOL, kartu di MC $8 jt) · YOYO 1,11× / Tilcayo 1,06× — teknologi / berita tanpa katalis pasar · LILY 1,60× /
+MuseNews 1,15× — tanpa thesis. Pola: katalis konkret baru / pair meta + banyak KOL berposisi besar = terbaik (sama dengan cara Jewawut).
+Diterapkan ke prompt riset 15 mnt (klasifikasi thesis KOL: katalis / pair meta / fundamental / hype).
