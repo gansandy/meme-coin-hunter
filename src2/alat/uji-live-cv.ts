@@ -12,7 +12,7 @@ import { getConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe, kvSet } from "../db/database.js";
 import { closeLivePosition, getLivePosition, insertLivePosition, insertLiveTrade, updateLivePositionAfterSell, updateLiveTrade, type LivePositionRow } from "../db/live.js";
 import { kondisiPengaman, type PermintaanBeli } from "../dagang/eksekutorLive.js";
-import { _pakaiDepsCvUntukUji, barisPmCv, cvSetelahKartu, cvTick, nilaiKembar, pnlCvTotal, tautkanKembar, type KartuCv } from "../dagang/liveCv.js";
+import { _pakaiDepsCvUntukUji, aturanCv, tpsCv, barisPmCv, cvSetelahKartu, cvTick, nilaiKembar, pnlCvTotal, tautkanKembar, type KartuCv } from "../dagang/liveCv.js";
 
 let gagal = 0, lulus = 0;
 const ok = (nama: string, syarat: boolean, detail = ""): void => {
@@ -161,7 +161,7 @@ console.log("\n3. BELI — satu beli per token, parameter benar, idempoten");
 console.log("\n4. GERBANG — kartu ulang, batas posisi, rem chain, beli gagal/galat");
 {
   const d = dbBaru();
-  d.prepare("INSERT INTO uji_kertas (grup, chain, ca, pengirim, pada, harga_masuk, tp_modal_x, moonbag_x) VALUES ('conv_kartu3x', 'solana', 'CAulang11', 'x', ?, 0.01, 3, 14)").run(jam - 2 * 3_600_000);
+  d.prepare("INSERT INTO uji_kertas (grup, chain, ca, pengirim, pada, harga_masuk, tp_modal_x, moonbag_x) VALUES ('conv_kartu3x_semua', 'solana', 'CAulang11', 'x', ?, 0.01, 3, 14)").run(jam - 2 * 3_600_000);
   let r = await cvSetelahKartu(kartu("CAulang11"));
   ok("kembar paper tercatat di kartu SEBELUMNYA → LEWAT", r.hasil === "lewat" && statusCv(d, "CAulang11") === "LEWAT", JSON.stringify(r));
   cfg.gmgnTrade.cv.maksPosisi = 2;
@@ -205,7 +205,7 @@ console.log("\n5. REM RUGI TOTAL — terealisasi + belum ≤ −$30 → saklar m
   kvSet(`live_cv_x_${c}`, JSON.stringify({ x: 0, pada: jam }));
   r = await cvSetelahKartu(kartu("CArugi555"));
   ok("total ≤ −30 → LEWAT rem CV", r.hasil === "lewat" && /rem CV/.test(r.alasan ?? ""), JSON.stringify(r));
-  ok("saklar cv.aktif DIMATIKAN + simpanConfig + notify REM CV", !cfg.gmgnTrade.cv.aktif && simpan === 1 && notifs.some((t) => /REM CV/.test(t)), `aktif=${cfg.gmgnTrade.cv.aktif} simpan=${simpan}`);
+  ok("saklar cv.aktif DIMATIKAN + simpanConfig + notify REM CV", !cfg.gmgnTrade.cv.aktif && simpan === 1 && notifs.some((t) => /REM LIVE CONVICTION/.test(t)), `aktif=${cfg.gmgnTrade.cv.aktif} simpan=${simpan}`);
   r = await cvSetelahKartu(kartu("CArugi666"));
   ok("sesudah rem: kartu berikutnya diam (butuh pemilik menyalakan lagi)", r.hasil === "diam" && beliPanggil.length === 4, JSON.stringify(r));
   ok("remCv tidak menyimpan config dua kali", simpan === 1, String(simpan));
@@ -274,19 +274,30 @@ console.log("\n7. LAPORAN /pm — live vs kembar paper kartu yang sama");
 {
   const d = dbBaru();
   await cvSetelahKartu(kartu("CAlapor11"));
-  d.prepare("INSERT INTO uji_kertas (grup, chain, ca, pengirim, pada, harga_masuk, tp_modal_x, moonbag_x, kena_tp_modal, kena_moonbag, harga_terakhir, hasil_x, status) VALUES ('conv_kartu3x', 'solana', 'CAlapor11', 'x', ?, 0.01, 3, 14, 1, 0, 0.02, 2.5, 'aktif')").run(jam);
+  d.prepare("INSERT INTO uji_kertas (grup, chain, ca, pengirim, pada, harga_masuk, tp_modal_x, moonbag_x, kena_tp_modal, kena_moonbag, harga_terakhir, hasil_x, status) VALUES ('conv_kartu3x_semua', 'solana', 'CAlapor11', 'x', ?, 0.01, 3, 14, 1, 0, 0.02, 2.5, 'aktif')").run(jam);
   harga = 0.03; await cvTick(); await cvTick(); // TP bot → 1/3 terjual di 3×
   harga = 0.02; await cvTick();
   const baris = barisPmCv();
   const teks = baris.join("\n");
   ok("baris CV memuat beli 1 & terbuka 1", /beli 1/.test(teks) && /terbuka 1/.test(teks), teks);
-  ok("baris memuat pembanding kembar paper (1 kartu sama)", /vs kembar paper conv_kartu3x \(1 kartu sama\)/.test(teks), teks);
+  ok("baris memuat pembanding kembar paper (1 kartu sama)", /vs kembar paper conv_kartu3x_semua \(1 kartu sama\)/.test(teks), teks);
   // live: 1/3 di 3× (= $10) + 2/3 di 2× (≈ $13,33) → +133 %; paper aturan live: 1/3×3 + 2/3×2 − 1 = +133 %; paper 50 %: 2,5 − 1 = +150 %
   ok("live +133 % · paper +150 % · paper aturan live +133 %", /live \+133%/.test(teks) && /paper \+150%/.test(teks) && /paper aturan live \+133%/.test(teks), teks);
   ok("nilaiKembar: moonbag kena → 1/3×3 + 2/3×14 = 10,33", Math.abs(nilaiKembar(true, true, 5, 3, 14, 1 / 3) - (1 + 28 / 3)) < 1e-9);
   ok("nilaiKembar porsi 0,5 = nilaiHasil paper (0,5×3 + 0,5×14)", Math.abs(nilaiKembar(true, true, 5, 3, 14, 0.5) - 8.5) < 1e-9);
   cfg.gmgnTrade.cv.aktif = false; dbBaru(); cfg.gmgnTrade.cv.aktif = false;
   ok("saklar mati & tanpa data → satu baris 'saklar MATI'", barisPmCv().length === 1 && /saklar MATI/.test(barisPmCv()[0]!), barisPmCv().join(" | "));
+}
+
+console.log("\n8. KEMBAR = BACKTEST: grup conv_kartu3x_semua (moonbag 3×) → jual SEMUA di 3×, satu order");
+{
+  const grupAwal = cfg.ujiKertas.grup;
+  cfg.ujiKertas.grup = [...grupAwal.filter((g) => g.nama !== "conv_kartu3x_semua"), { ...(grupAwal[0] ?? {}), nama: "conv_kartu3x_semua", aktif: true, tpModalX: 3, moonbagX: 3 } as unknown as (typeof grupAwal)[number]];
+  const a = aturanCv();
+  ok("aturanCv: tpPorsi 1, moonX 3", a.tpPorsi === 1 && a.moonX === 3, JSON.stringify(a));
+  const t = tpsCv(a);
+  ok("tpsCv: satu order +200 % jual 100 %", t.length === 1 && Math.abs(t[0]!.naikPct - 200) < 1e-9 && t[0]!.jualPorsi === 1, JSON.stringify(t));
+  cfg.ujiKertas.grup = grupAwal;
 }
 
 ok("tidak ada permintaan jaringan sama sekali", nFetch === 0, String(nFetch));

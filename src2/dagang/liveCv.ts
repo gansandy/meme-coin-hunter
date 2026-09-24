@@ -41,7 +41,8 @@ import { kunciApiTrade } from "./gmgnTrade.js";
 import { hargaIndependen } from "./penjagaHarga.js";
 import { desimalMintSolanaRpc } from "./solanaRpc.js";
 
-export const GRUP_KEMBAR_CV = "conv_kartu3x";
+// Kembar paper = aturan yang TERBUKTI di backtest (konviksi-bt c_tp3: jual SEMUA di 3×, tanpa stop, horizon 7 hari) — direktur 24 Sep.
+export const GRUP_KEMBAR_CV = "conv_kartu3x_semua";
 export const HORIZON_CV_MS = 7 * 86_400_000;          // = TUJUH_HARI ujiKertas
 const MOONBAG_X_BAWAAN = 14;                          // bila grup kembar tidak ada di config
 const KLAIM_BASI_MS = 10 * 60_000;                    // KLAIM tanpa hasil > 10 mnt = proses berhenti di tengah beli
@@ -96,10 +97,13 @@ export interface AturanCv { tpX: number; tpPorsi: number; moonX: number; trailin
 export function aturanCv(): AturanCv {
   const cv = getConfig().gmgnTrade.cv;
   const g = getConfig().ujiKertas.grup.find((x) => x.nama === GRUP_KEMBAR_CV);
-  return { tpX: cv.tpModalX, tpPorsi: 1 / cv.tpModalX, moonX: g?.moonbagX ?? MOONBAG_X_BAWAAN, trailingPct: cv.moonbagTrailingPct };
+  // grup kembar dengan moonbagX ≤ tpModalX = "jual semua di TP" (sama dengan backtest); selain itu jual 1/tpX (modal kembali) + moonbag
+  const semua = !!g && g.moonbagX <= cv.tpModalX;
+  return { tpX: cv.tpModalX, tpPorsi: semua ? 1 : 1 / cv.tpModalX, moonX: semua ? cv.tpModalX : (g?.moonbagX ?? MOONBAG_X_BAWAAN), trailingPct: cv.moonbagTrailingPct };
 }
 /** Order TP untuk beliLive/kondisiPengaman (persen naik dari harga beli live; porsi dari sisa yang dipegang). */
 export function tpsCv(a: AturanCv): Array<{ naikPct: number; jualPorsi: number }> {
+  if (a.tpPorsi >= 1 || a.moonX <= a.tpX) return [{ naikPct: (a.tpX - 1) * 100, jualPorsi: 1 }];
   return [{ naikPct: (a.tpX - 1) * 100, jualPorsi: a.tpPorsi }, { naikPct: (a.moonX - 1) * 100, jualPorsi: 1 }];
 }
 
@@ -153,13 +157,13 @@ export function remCv(): string | null {
   const cv = cfg.gmgnTrade.cv;
   const p = pnlCvTotal();
   if (p.total > -cv.batasRugiTotalUsd) return null;
-  const alasan = `rugi CV $${(-p.total).toFixed(2)} (terealisasi ${p.terealisasi.toFixed(2)}, belum ${p.belum.toFixed(2)}) ≥ batas $${cv.batasRugiTotalUsd}`;
+  const alasan = `rugi live conviction $${(-p.total).toFixed(2)} (terealisasi ${p.terealisasi.toFixed(2)}, belum ${p.belum.toFixed(2)}) ≥ batas $${cv.batasRugiTotalUsd}`;
   if (cv.aktif) {
     cfg.gmgnTrade.cv.aktif = false;
     deps.simpanConfig(cfg);
     // titik baru: bila pemilik menyalakan lagi sesudah meninjau, anggaran rugi dihitung dari nol (posisi lama tetap dijaga exit-nya)
     kvSet("live_cv_rem_sejak", String(deps.sekarang() + 1));
-    deps.notify(`⛔ REM CV: ${alasan}. Saklar gmgnTrade.cv.aktif DIMATIKAN otomatis — tidak ada beli CV baru. Posisi CV terbuka tetap dijaga (TP/moonbag/hari ke-7). Nyalakan lagi hanya setelah ditinjau pemilik.`);
+    deps.notify(`⛔ REM LIVE CONVICTION: ${alasan}. Saklar gmgnTrade.cv.aktif DIMATIKAN otomatis — tidak ada beli conviction baru. Posisi live conviction terbuka tetap dijaga (TP/moonbag/hari ke-7). Nyalakan lagi hanya setelah ditinjau pemilik.`);
     logger.warn(`CV: live dimatikan — ${alasan}`);
   }
   return alasan;
@@ -233,7 +237,7 @@ export async function cvSetelahKartu(k: KartuCv): Promise<{ hasil: "diam" | "sud
   } catch (err) {
     // status beli TIDAK pasti (swap mungkin terkirim) → jangan pernah dicoba ulang otomatis; liveTick memulihkan dari saldo on-chain
     tandai(id, "PERLU_CEK", `galat: ${String(err).slice(0, 200)}`);
-    deps.notify(`🔴 CV PERLU_CEK $${k.symbol ?? "?"}: galat saat beli live (${String(err).slice(0, 160)}). Tidak diulang otomatis — cek wallet.\n${k.ca}`);
+    deps.notify(`🔴 LIVE CONVICTION PERLU_CEK $${k.symbol ?? "?"}: galat saat beli live (${String(err).slice(0, 160)}). Tidak diulang otomatis — cek wallet.\n${k.ca}`);
     logger.error({ err: String(err) }, "CV: beli live galat");
     return { hasil: "gagal", alasan: String(err) };
   }
@@ -296,7 +300,7 @@ async function cvTickInti(): Promise<void> {
       }
       const isi = await hargaIsi(lp);
       if (!isi) {
-        if (!kvGet(`live_cv_tanpa_isi_${lp.id}`)) { kvSet(`live_cv_tanpa_isi_${lp.id}`, "1"); deps.notify(`⚠️ CV #${lp.id} $${lp.symbol ?? "?"}: harga isi tidak diketahui — exit hanya lewat order GMGN & hari ke-7.`); }
+        if (!kvGet(`live_cv_tanpa_isi_${lp.id}`)) { kvSet(`live_cv_tanpa_isi_${lp.id}`, "1"); deps.notify(`⚠️ Live conviction #${lp.id} $${lp.symbol ?? "?"}: harga isi tidak diketahui — exit hanya lewat order GMGN & hari ke-7.`); }
         continue;
       }
       const harga = await deps.hargaKini(lp.chain, lp.token_address);
@@ -319,7 +323,7 @@ async function cvTickInti(): Promise<void> {
         if (ok) {
           // order GMGN (TP & moonbag) dibatalkan supaya tidak menjual ganda; moonbag kini dijaga bot (cadangan 14× & hari ke-7)
           await deps.batalkanPengaman(segar);
-          deps.notify(`💎 CV #${lp.id} $${lp.symbol ?? "?"}: TP modal ${a.tpX}× dijual bot (${Math.round(a.tpPorsi * 100)}%). Order GMGN dibatalkan; moonbag dijaga bot sampai ${a.moonX}× / hari ke-7.`);
+          deps.notify(`💎 Live conviction #${lp.id} $${lp.symbol ?? "?"}: TP modal ${a.tpX}× dijual bot (${Math.round(a.tpPorsi * 100)}%). Order GMGN dibatalkan; moonbag dijaga bot sampai ${a.moonX}× / hari ke-7.`);
         } else kvSet(kTp, ""); // jual tidak terjadi → boleh dicoba lagi
         kvSet(`live_cv_tp1_n_${lp.id}`, "");
         continue;
@@ -356,10 +360,10 @@ export function barisPmCv(): string[] {
   const cv = getConfig().gmgnTrade.cv;
   const n = db.prepare("SELECT status, COUNT(*) n FROM live_cv GROUP BY status").all() as Array<{ status: string; n: number }>;
   const hit = (s: string) => n.find((r) => r.status === s)?.n ?? 0;
-  if (!cv.aktif && n.length === 0) return [`💎 CV live (conviction): saklar MATI · belum ada keputusan`];
+  if (!cv.aktif && n.length === 0) return [`💎 Live conviction: saklar MATI · belum ada keputusan`];
   const p = pnlCvTotal();
   const u = (v: number) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(2)}`;
-  const out = [`💎 CV live (conviction, $${cv.modalUsd}, TP ${cv.tpModalX}×): saklar ${cv.aktif ? "🟢" : "🔴 mati"} · beli ${hit("BELI")} · terbuka ${p.nBuka} · tutup ${p.nTutup} PnL ${u(p.terealisasi)} · belum terealisasi ≈ ${u(p.belum)} · rem −$${cv.batasRugiTotalUsd}` +
+  const out = [`💎 Live conviction ($${cv.modalUsd}, TP ${cv.tpModalX}×): saklar ${cv.aktif ? "🟢" : "🔴 mati"} · beli ${hit("BELI")} · terbuka ${p.nBuka} · tutup ${p.nTutup} PnL ${u(p.terealisasi)} · belum terealisasi ≈ ${u(p.belum)} · rem −$${cv.batasRugiTotalUsd}` +
     ` · lewat ${hit("LEWAT")} · gagal ${hit("GAGAL")}${hit("PERLU_CEK") ? ` · ⚠ PERLU_CEK ${hit("PERLU_CEK")}` : ""}`];
   const lewat = db.prepare("SELECT alasan, COUNT(*) n FROM live_cv WHERE status = 'LEWAT' GROUP BY substr(alasan, 1, 24) ORDER BY n DESC LIMIT 3").all() as Array<{ alasan: string | null; n: number }>;
   if (lewat.length) out.push(`  lewat: ${lewat.map((r) => `${(r.alasan ?? "-").slice(0, 40)} ${r.n}×`).join(" · ")}`);
