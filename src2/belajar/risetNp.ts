@@ -134,7 +134,7 @@ export const sampelMek = (ca: string): boolean => (fnv(ca) & 3) === 0;
 
 /** Radar v3: dua bacaan rank GMGN digabung — urut VOLUME 1 j (yang sudah ramai) dan urut WAKTU PEMBUATAN (new pair terbaru, termasuk
  *  yang belum bond; cara pr6spr: pantau pair baru & masuk sebelum ramai). Galat satu bacaan tidak menggagalkan yang lain. */
-async function ambilRank(): Promise<{ rank: BarisRank[]; galat: string | null }> {
+export async function ambilRank(): Promise<{ rank: BarisRank[]; galat: string | null }> {
   const key = kunciOpenApi();
   if (!key) return { rank: [], galat: "tanpa kunci GMGN" };
   const baca = async (order_by: string): Promise<{ rank: BarisRank[]; galat: string | null }> => {
@@ -216,7 +216,7 @@ async function bukaPosisi(arm: ArmNp, ca: string, padaMs: number, deps: DepsNoid
 }
 
 /** Simpan satu token as-of ke riset_np: gerbang lama (np_mek) + gerbang riset v3 (status antri bila lolos keamanan keras). */
-export function simpanKandidatNp(t: BarisRank, nowMs: number, sumber: "radar" | "x" | "manual", umurMaksRisetJam: number):
+export function simpanKandidatNp(t: BarisRank, nowMs: number, sumber: "radar" | "x" | "manual" | "katalis", umurMaksRisetJam: number):
   { g: ReturnType<typeof nilaiGerbangNp>; gr: ReturnType<typeof nilaiGerbangRisetNp> } {
   const cfg = getConfig().risetNp;
   const nowS = Math.floor(nowMs / 1000);
@@ -239,7 +239,7 @@ export function simpanKandidatNp(t: BarisRank, nowMs: number, sumber: "radar" | 
 
 /** Token temuan X/manual → riset_np (data GMGN OpenAPI as-of sekarang). Umur maks 30 hari (narasi X tidak harus new pair). */
 export interface DepsTambahNp { info: (ca: string) => Promise<Record<string, unknown> | null>; keamanan: (ca: string) => Promise<Record<string, unknown> | null> }
-export async function tambahTokenNp(ca: string, sumber: "x" | "manual", deps: DepsTambahNp, nowMs = Date.now()): Promise<{ ok: boolean; pesan: string }> {
+export async function tambahTokenNp(ca: string, sumber: "x" | "manual" | "katalis", deps: DepsTambahNp, nowMs = Date.now()): Promise<{ ok: boolean; pesan: string }> {
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(ca)) return { ok: false, pesan: "bukan CA Solana" };
   const db = getDb();
   const lama = db.prepare("SELECT status, riset_lolos, riset_alasan FROM riset_np WHERE ca = ?").get(ca) as { status: string; riset_lolos: number | null; riset_alasan: string | null } | undefined;

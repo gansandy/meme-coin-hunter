@@ -148,6 +148,13 @@ async function main(): Promise<void> {
       const { tanggaKolTick } = await import("./belajar/tanggaKol.js");
       await tanggaKolTick();
     });
+    // DETEKTOR KATALIS (24 Sep 2026): ledakan token simbol/URL X sama (mis. "K2 economy" Elon) → kartu forensik,
+    // TANPA eksekusi; reuse cache rank risetNp tiap 60 dtk.
+    registerJob("katalis", () => 60_000, async () => {
+      if (!getConfig().risetNp.aktif) return;
+      const { katalisTick } = await import("./belajar/katalis.js");
+      await katalisTick();
+    });
     // TOPIK ⚡ EARLY (23 Sep 2026): alpha pertama pada token ≤ 60 mnt → cek Ponyin paralel → kartu (tiap 10 dtk).
     registerJob("early", () => 10_000, async () => {
       if (!getConfig().early.aktif) return;
