@@ -117,6 +117,35 @@ terbukti langsung muncul di 6 dari 9 token kontrol dengan tag identik.
   alasan tekstual di WA maupun saat dia sendiri posting di channel awsnum, metodenya tidak bisa disimpulkan dari
   teks — hanya bisa didekati statistik seperti di atas, dan n=13 masih jauh dari cukup.
 
+## 5. Pencarian dompet kecil ($4–10) — 25 Sep
+
+Metode berbeda dari Langkah B: bukan top-100 profit/holder GMGN, tapi **semua** transaksi beli on-chain senilai
+$2–$20 (Bitquery `pool_recent_trades`, `side=buy`, `min_trade_usd=2`, hasil disaring ≤$20) di jendela
+[call awsnum − 5 mnt, pesan WA noid + 3 mnt] untuk tiap 13 CA noid (3 CA tanpa call awsnum sebelumnya memakai
+jendela sempit di sekitar pesan noid saja). Jendela & waktu persis diambil langsung dari `uji_kertas` (grup
+`wa_noin`/`awsnum`), bukan dari `mcCall` MC saja.
+
+- 12/13 jendela menghasilkan data (1 jendela, 2Ya9cDjw, nol transaksi $2–20 di jendela sempitnya).
+- Total **1.617 dompet berbeda** melakukan beli $2–20 di 12 jendela itu. **251 dompet muncul di ≥2 CA**, 82 di
+  ≥3 CA, 31 di ≥4 CA. Dua dompet paling sering (`AgmLJBMDCqWynYnQiPCuj9ewsNNsBJXyzoUhD9LJzN51` 12/12 CA,
+  `FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT` 11/12 CA) muncul di HAMPIR SEMUA token — jelas bot
+  universal, bukan penanda noid.
+- Verifikasi Bitquery `trader_profile` (jendela 7 hari) untuk 31 dompet yang muncul di ≥4 CA: **semuanya bot**.
+  Rentang 70–72.040 token berbeda per 7 hari (≈10 sampai >10.000 token/hari), volume beli $819–$679 juta/7 hari.
+  Bahkan dompet dengan jejak paling kecil di grup ini, `9WwXHALYURoBX1boPygDaeVZ9hp3jW2VQfSvHSM74c1X` (70
+  token/7hari ≈10/hari, win rate 46%, realized +$347/7hari), sudah pernah terbukti bot generik di riset
+  `keterkaitan-awsnum-noid.md` (2 runner, 0 kontrol saat itu; sekarang tampil lagi tapi tetap ≥10 token/hari,
+  jauh di atas profil "beli $4-10 manual pada segelintir token" yang diharapkan).
+- Tidak ada dompet di antara 82 kandidat (≥3 CA) yang menyerupai trader manual bervolume rendah — semuanya
+  minimal puluhan token/minggu, kebanyakan ribuan.
+
+**Kesimpulan**: pendekatan "semua transaksi $2–$20" (bukan cuma top-100 profit) tetap **tidak menemukan** dompet
+noid yang kredibel. Volume beli kecil di token baru pump.fun didominasi bot sniper/arbitrase yang menyapu
+hampir setiap peluncuran dalam rentang dolar itu — beli $4-10 manual noid (kalau ada) tenggelam di tengah
+ribuan beli bot serupa nilainya, dan tidak bisa dipisahkan hanya dari besaran transaksi + jendela waktu.
+Anggaran dipakai: 13 panggilan `pool_recent_trades` + 2 panggilan `trader_profile` (31 dompet) = 15 dari 25
+Bitquery; ±30 menit.
+
 ## Batasan
 
 - Sampel 1 hari (24 Sep), 13 CA noid, 259 call awsnum pembanding — kecil untuk kesimpulan kuat.
@@ -127,5 +156,8 @@ terbukti langsung muncul di 6 dari 9 token kontrol dengan tag identik.
   tetap membuktikan keduanya juga bot bervolume tinggi, bukan pelacak spesifik).
 - GMGN `token_traders`/`token_holders` dibatasi top-100 — dompet kecil di luar itu tak akan pernah ketemu.
 - Anggaran dipakai: ±35 request GMGN (dari 250), 1 panggilan Bitquery (dari 15), ±45 menit.
+- § 5 (pencarian $2–20) hanya menguji 31 dari 82 dompet ≥3 CA (yang ≥4 CA) via `trader_profile` — sisanya
+  (overlap 3 CA) tidak diverifikasi satu-satu karena anggaran, tapi polanya (overlap lebih rendah = sinyal lebih
+  lemah) membuat kecil kemungkinan salah satunya jadi kandidat kredibel.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
