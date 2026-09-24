@@ -1,0 +1,49 @@
+{
+  "sumber": "gmgn.ai, same-origin fetch via browser, 24 Sep 2026 ~17:28 WIB",
+  "catatan_metode": "Lihat insider-prapump.md untuk deviasi metode (GMGN tidak punya ranking historis multi-hari) dan batasan lengkap.",
+  "now_unix": 1790245721,
+  "endpoint_valid_interval": ["1h", "6h", "24h"],
+  "endpoint_interval_invalid_dicoba": ["1d", "3d", "5d", "7d", "10d", "30d", "72h", "168h"],
+  "runner_pool": [
+    {"sym": "AGI", "addr": "CaWZeUM4FvX9dPkjGc2xHS6tSN3qJfTWyvaG77aM5o7h", "created_wib": "2026-09-04 21:46", "holder_count": 4038, "pumpIdx_menit": 10, "half": "lama", "n_prapump": 1, "pump_terdeteksi": true},
+    {"sym": "WOW", "addr": "72yxYmhLgDGwdyi2b9GjDynBB6VuG3kDxNKqDbzXh5bi", "created_wib": "2026-09-14 16:58", "holder_count": 4109, "pumpIdx_menit": 10, "half": "lama", "n_prapump": 0, "pump_terdeteksi": true},
+    {"sym": "Holdoween", "addr": "BxftAowY2dVa2h9KMqDTPk4oMxzU9k6uVbZuoorXpump", "created_wib": "2026-09-16 07:58", "holder_count": 2745, "pumpIdx_menit": null, "half": "dibuang", "n_prapump": null, "pump_terdeteksi": false, "alasan_dibuang": "tidak ada candle memenuhi syarat naik >=50% dalam <=15 menit setelah menit-10, dalam window 6 jam pertama"},
+    {"sym": "CALI", "addr": "8k4sBtEeK4pf26noKqApv8NBTnuSJcbdwpKYknk5PbAA", "created_wib": "2026-09-17 19:10", "holder_count": 3682, "pumpIdx_menit": 84, "half": "lama", "n_prapump": 0, "pump_terdeteksi": true},
+    {"sym": "Lobby", "addr": "EGTFrUPym8JnEMAddZjuhBkcSGEGTM75qymxUZgTpump", "created_wib": "2026-09-20 16:22", "holder_count": 1129, "pumpIdx_menit": 10, "half": "lama", "n_prapump": 2, "pump_terdeteksi": true},
+    {"sym": "suit", "addr": "AVXPQqxd32ABAP5F7shHKNeWBpos9miktdH3uKqgXYJZ", "created_wib": "2026-09-22 07:10", "holder_count": 2745, "pumpIdx_menit": 10, "half": "lama", "n_prapump": 8, "pump_terdeteksi": true},
+    {"sym": "RUNUP", "addr": "runupS9JpTdB169taDKykxa2y8fqxghqeJYCqr9cAk3", "created_wib": "2026-09-22 19:22", "holder_count": 1427, "pumpIdx_menit": 10, "half": "lama", "n_prapump": 2, "pump_terdeteksi": true},
+    {"sym": "UPTOBER", "addr": "8Vte25yt28L8BfLXm8DrzjSYEyaKX8yry6hRKRmX7FGd", "created_wib": "2026-09-22 22:40", "holder_count": 2946, "pumpIdx_menit": null, "half": "dibuang", "n_prapump": null, "pump_terdeteksi": false, "alasan_dibuang": "tidak ada candle memenuhi syarat naik >=50% dalam <=15 menit setelah menit-10, dalam window 6 jam pertama"},
+    {"sym": "DUEL", "addr": "CASs9vMniGPtsnnKrV9uziBHA7JU5dS9MQY15WsRqVfx", "created_wib": "2026-09-22 22:58", "holder_count": 1616, "pumpIdx_menit": 10, "half": "lama", "n_prapump": 1, "pump_terdeteksi": true},
+    {"sym": "MINECOIN", "addr": "44J1LiJu17k25UDCjoJ3H2EMbbne5dmqn576J4ZNyBYT", "created_wib": "2026-09-23 09:52", "holder_count": 1300, "pumpIdx_menit": 10, "half": "lama", "n_prapump": 5, "pump_terdeteksi": true},
+    {"sym": "BLUE", "addr": "6gxc6ZWCMA2XzwWFGD9CKFHe8UMBmPxdKDHC1w3HfzDw", "created_wib": "2026-09-23 10:28", "holder_count": 1176, "pumpIdx_menit": 11, "half": "lama", "n_prapump": 11, "pump_terdeteksi": true},
+    {"sym": "GOUR", "addr": "5xxnT772vG9jMGJp7XNXkKzdErUFBnzGdszGL5mVpump", "created_wib": "2026-09-23 16:46", "holder_count": 786, "pumpIdx_menit": 14, "half": "lama", "n_prapump": 6, "pump_terdeteksi": true},
+    {"sym": "WALTER", "addr": "AbkkkbRU8SZ69sZWsykkeutL1sf1Ds1fiu1yDQ8mMVo7", "created_wib": "2026-09-23 17:22", "holder_count": 1500, "pumpIdx_menit": 10, "half": "baru", "n_prapump": 16, "pump_terdeteksi": true},
+    {"sym": "MASK", "addr": "HuAXPyDWDaMYFKuwQHpqL1oPnj93zdzWmtvFGzCeCUa7", "created_wib": "2026-09-23 18:04", "holder_count": 1758, "pumpIdx_menit": 11, "half": "baru", "n_prapump": 2, "pump_terdeteksi": true},
+    {"sym": "metball", "addr": "QrevJp2pxTYFe39SiZfGJ3koUffLtuSNdxLf2ymV8Y5", "created_wib": "2026-09-23 18:34", "holder_count": 621, "pumpIdx_menit": 10, "half": "baru", "n_prapump": 5, "pump_terdeteksi": true},
+    {"sym": "GO", "addr": "D1YZZg9dBZ7AbfknZVbaeVLto36eySwoFYEVhZrD4F4n", "created_wib": "2026-09-23 20:52", "holder_count": 1227, "pumpIdx_menit": 10, "half": "baru", "n_prapump": 3, "pump_terdeteksi": true},
+    {"sym": "BLUF", "addr": "c4AtfqMRbC9FuHtVEHDhCm453tytU9E34MXXrp6bLuf", "created_wib": "2026-09-23 22:52", "holder_count": 2719, "pumpIdx_menit": 10, "half": "baru", "n_prapump": 18, "pump_terdeteksi": true},
+    {"sym": "SGO", "addr": "BTzHfjKZnPpNaojtNs38eKReNssZM5LEbRrdK5ZrVyN7", "created_wib": "2026-09-23 23:16", "holder_count": 747, "pumpIdx_menit": 22, "half": "baru", "n_prapump": 5, "pump_terdeteksi": true},
+    {"sym": "LEVERHYPPO", "addr": "2Ghxme9RXa2vatoRPGnQgNKCXNZy2N3X7PbH4kzxHYPE", "created_wib": "2026-09-24 00:34", "holder_count": 875, "pumpIdx_menit": 10, "half": "baru", "n_prapump": 10, "pump_terdeteksi": true},
+    {"sym": "HYPERCAT", "addr": "7Qy2cXpdj4Fu2DUPVWdN3oogM3JSwLUV2LZaKVgVcPZh", "created_wib": "2026-09-24 00:40", "holder_count": 1309, "pumpIdx_menit": 10, "half": "baru", "n_prapump": 20, "pump_terdeteksi": true},
+    {"sym": "PURRP", "addr": "27XVtvjVVwBgZKDfBQfQ3L8TvWvBWCDYL7vBnFtjbdLc", "created_wib": "2026-09-24 03:52", "holder_count": 713, "pumpIdx_menit": 10, "half": "baru", "n_prapump": 2, "pump_terdeteksi": true},
+    {"sym": "familiars", "addr": "2PENPmfgJfq6CG3k4byj4oWwHf8SerqakmYHMkUupump", "created_wib": "2026-09-24 06:22", "holder_count": 4841, "pumpIdx_menit": 10, "half": "baru", "n_prapump": 11, "pump_terdeteksi": true}
+  ],
+  "daftar_insider_pra_registrasi": [],
+  "catatan_daftar_insider": "Kosong. Syarat: dompet pra-pump (start_holding_at dalam 2-15 menit sebelum menit-pump, dari top-100 trader orderby=profit, bukan dev/sniper/bundler/bot) muncul di >=2 token PARUH LAMA (10 token: AGI,WOW,CALI,Lobby,suit,RUNUP,DUEL,MINECOIN,BLUE,GOUR). Dari 127 dompet pra-pump unik yang terkumpul di 20 token (paruh lama+baru gabungan), TIDAK ADA yang muncul >=2x hanya di paruh lama.",
+  "temuan_sampingan_tidak_memenuhi_syarat": {
+    "dompet": "6yJ31rTuwegHvbrdyunsBnjtgTHkQrw6NrvMrrQaL8AV",
+    "muncul_di": ["MINECOIN (paruh lama)", "BLUF (paruh baru)"],
+    "keterangan": "satu-satunya dompet yang muncul pra-pump di 2 token dari 20 total, tapi lintas paruh (bukan 2x di paruh lama) sehingga TIDAK memenuhi syarat pra-registrasi untuk masuk daftar insider; disebut sebagai catatan, bukan temuan"
+  },
+  "uji_paruh_baru": null,
+  "catatan_uji": "Tidak dijalankan karena daftar insider kosong (tidak ada dompet untuk diuji recall/presisi/baseline).",
+  "batasan_utama": [
+    "GMGN /api/v1/rank/sol/swaps/<interval> hanya menerima interval 1h/6h/24h (7d/30d/1d/3d/5d/10d/72h/168h semua 400 invalid interval; parameter ts= diabaikan diam-diam, tidak memberi snapshot historis). Tidak ada cara mengambil ranking top-gainer 5-10 hari lalu secara live.",
+    "Pool 22 token dikumpulkan dari gabungan rank 24h+6h HARI INI (sekali ambil, bukan multi-hari), difilter holder>=500/liq>=20rb/bukan wash/rug<0.5, lalu diurutkan by creation_timestamp — hasilnya rentang umur 11 jam s.d. ~20 hari (median ~1 hari), BUKAN rentang 5-10 hari yang rata seperti diminta; 2 token ekstrem berumur 169 & 211 hari (kemungkinan token lama yang pump ulang, bukan runner baru) sengaja dibuang.",
+    "token_traders diambil orderby=profit limit=100 saja — dompet pra-pump yang membeli lalu rugi/keluar (bukan top-100 profit) tidak akan terlihat; ini bias survivorship yang bisa MENYEMBUNYIKAN insider sungguhan.",
+    "Definisi menit-pump (naik >=50% dalam <=15 menit setelah menit-10) terpicu di menit ke-10 (paling awal yang diizinkan) untuk 15/20 token — menandakan volatilitas menit-menit awal token pump.fun/raydium baru nyaris selalu memenuhi syarat ini, sehingga window pra-pump efektif hanya menit ke-2 s.d. ke-8 kehidupan token untuk mayoritas sampel, bukan window 'sebelum lonjakan besar yang jelas berbeda dari keributan normal peluncuran'.",
+    "N=10 token di paruh lama untuk membentuk daftar; populasi dompet trader Solana sangat besar, jadi 0 overlap pada N kecil ini adalah bukti lemah (power rendah), bukan bukti kuat 'insider tidak ada sama sekali'.",
+    "Field 'creator' dari rank dipakai untuk exclude dev, tapi dompet funder/terafiliasi creator tidak dicek terpisah.",
+    "Sesi dibatasi waktu (~40 menit) sehingga tidak menguji ulang dengan window pra-pump lebih ketat/lebih longgar atau limit trader >100."
+  ]
+}
