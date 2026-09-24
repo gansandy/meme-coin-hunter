@@ -1,0 +1,374 @@
+{
+  "ringkasanData": {
+    "totalKartu": 985,
+    "tanpaTokenRow": 0,
+    "tanpaSnapshot": 32,
+    "event": 953,
+    "horizonTerpotong": 671,
+    "matang": 282
+  },
+  "laporan": {
+    "solana": {
+      "adaJualDalam7Hari": {
+        "n": 339,
+        "total": 393,
+        "medianMenit": 100.51456666666667
+      },
+      "deskriptif": {
+        "rasioHargaJualPerKartu": {
+          "n": 333,
+          "median": 0.996209501666101
+        },
+        "perubahan60mntSesudahJual": {
+          "n": 240,
+          "median": -0.040474089350122366,
+          "pctNegatif": 0.5916666666666667
+        }
+      },
+      "semua": {
+        "base": {
+          "n": 393,
+          "totalUSD": 186.67665177494956,
+          "meanPct": 0.09500084059793908,
+          "win": 0.3384223918575064,
+          "pnlTanpa2TerbaikUSD": 167.42996427495012,
+          "nTriggered": 0
+        },
+        "J1": {
+          "n": 393,
+          "totalUSD": 71.58786688176838,
+          "meanPct": 0.036431484418202716,
+          "win": 0.30025445292620867,
+          "pnlTanpa2TerbaikUSD": 52.341179381769514,
+          "nTriggered": 311
+        },
+        "J50": {
+          "n": 393,
+          "totalUSD": 97.78457600952079,
+          "meanPct": 0.04976314300738972,
+          "win": 0.30788804071246817,
+          "pnlTanpa2TerbaikUSD": 78.53788850952206,
+          "nTriggered": 235
+        },
+        "JH": {
+          "n": 393,
+          "totalUSD": 128.51025932835904,
+          "meanPct": 0.06539962306786734,
+          "win": 0.3511450381679389,
+          "pnlTanpa2TerbaikUSD": 109.2635718283587,
+          "nTriggered": 311
+        }
+      },
+      "matang": {
+        "base": {
+          "n": 104,
+          "totalUSD": 381.6780754404787,
+          "meanPct": 0.7339962989239969,
+          "win": 0.6538461538461539,
+          "pnlTanpa2TerbaikUSD": 362.43138794047866,
+          "nTriggered": 0
+        },
+        "J1": {
+          "n": 104,
+          "totalUSD": 149.5186033109515,
+          "meanPct": 0.2875357755979835,
+          "win": 0.5,
+          "pnlTanpa2TerbaikUSD": 130.27191581095155,
+          "nTriggered": 89
+        },
+        "J50": {
+          "n": 104,
+          "totalUSD": 222.90936698073313,
+          "meanPct": 0.42867185957833315,
+          "win": 0.5576923076923077,
+          "pnlTanpa2TerbaikUSD": 203.66267948073315,
+          "nTriggered": 52
+        },
+        "JH": {
+          "n": 104,
+          "totalUSD": 265.42033937571506,
+          "meanPct": 0.5104237295686824,
+          "win": 0.6634615384615384,
+          "pnlTanpa2TerbaikUSD": 246.17365187571494,
+          "nTriggered": 89
+        }
+      },
+      "perPeriode": {
+        "3-13Sep": {
+          "semua": {
+            "base": {
+              "n": 194,
+              "totalUSD": 151.66614502617102,
+              "meanPct": 0.15635685054244447,
+              "win": 0.3556701030927835,
+              "pnlTanpa2TerbaikUSD": 132.41945752617156,
+              "nTriggered": 0
+            },
+            "J1": {
+              "n": 194,
+              "totalUSD": 101.29432671896048,
+              "meanPct": 0.10442714094738191,
+              "win": 0.29381443298969073,
+              "pnlTanpa2TerbaikUSD": 82.0476392189604,
+              "nTriggered": 157
+            },
+            "J50": {
+              "n": 194,
+              "totalUSD": 123.69651016759512,
+              "meanPct": 0.12752217543051048,
+              "win": 0.32989690721649484,
+              "pnlTanpa2TerbaikUSD": 104.44982266759605,
+              "nTriggered": 121
+            },
+            "JH": {
+              "n": 194,
+              "totalUSD": 126.16623587256574,
+              "meanPct": 0.13006828440470694,
+              "win": 0.3556701030927835,
+              "pnlTanpa2TerbaikUSD": 106.91954837256559,
+              "nTriggered": 157
+            }
+          }
+        },
+        "14-24Sep": {
+          "semua": {
+            "base": {
+              "n": 199,
+              "totalUSD": 35.01050674877883,
+              "meanPct": 0.035186438943496365,
+              "win": 0.32160804020100503,
+              "pnlTanpa2TerbaikUSD": 15.76381924877914,
+              "nTriggered": 0
+            },
+            "J1": {
+              "n": 199,
+              "totalUSD": -29.706459837191986,
+              "meanPct": -0.02985573852984118,
+              "win": 0.3065326633165829,
+              "pnlTanpa2TerbaikUSD": -48.95314733719194,
+              "nTriggered": 154
+            },
+            "J50": {
+              "n": 199,
+              "totalUSD": -25.911934158074345,
+              "meanPct": -0.02604214488248678,
+              "win": 0.2864321608040201,
+              "pnlTanpa2TerbaikUSD": -45.15862165807392,
+              "nTriggered": 114
+            },
+            "JH": {
+              "n": 199,
+              "totalUSD": 2.344023455793419,
+              "meanPct": 0.002355802468134042,
+              "win": 0.34673366834170855,
+              "pnlTanpa2TerbaikUSD": -16.902664044206468,
+              "nTriggered": 154
+            }
+          }
+        }
+      }
+    },
+    "robinhood": {
+      "adaJualDalam7Hari": {
+        "n": 511,
+        "total": 560,
+        "medianMenit": 80.61396666666667
+      },
+      "deskriptif": {
+        "rasioHargaJualPerKartu": {
+          "n": 485,
+          "median": 0.9734757147778159
+        },
+        "perubahan60mntSesudahJual": {
+          "n": 344,
+          "median": -0.01945181255526096,
+          "pctNegatif": 0.5901162790697675
+        }
+      },
+      "semua": {
+        "base": {
+          "n": 560,
+          "totalUSD": -246.72287453464367,
+          "meanPct": -0.08811531233380118,
+          "win": 0.29642857142857143,
+          "pnlTanpa2TerbaikUSD": -265.96956203464316,
+          "nTriggered": 0
+        },
+        "J1": {
+          "n": 560,
+          "totalUSD": -201.77019044823146,
+          "meanPct": -0.07206078230293993,
+          "win": 0.2125,
+          "pnlTanpa2TerbaikUSD": -221.0168779482289,
+          "nTriggered": 459
+        },
+        "J50": {
+          "n": 560,
+          "totalUSD": -278.78301458343526,
+          "meanPct": -0.09956536235122679,
+          "win": 0.25535714285714284,
+          "pnlTanpa2TerbaikUSD": -298.02970208343396,
+          "nTriggered": 344
+        },
+        "JH": {
+          "n": 560,
+          "totalUSD": -225.16453249143754,
+          "meanPct": -0.08041590446122765,
+          "win": 0.2785714285714286,
+          "pnlTanpa2TerbaikUSD": -244.41121999143712,
+          "nTriggered": 459
+        }
+      },
+      "matang": {
+        "base": {
+          "n": 178,
+          "totalUSD": 102.35726712036778,
+          "meanPct": 0.11500816530378406,
+          "win": 0.42134831460674155,
+          "pnlTanpa2TerbaikUSD": 83.11057962036767,
+          "nTriggered": 0
+        },
+        "J1": {
+          "n": 178,
+          "totalUSD": 4.13723242003657,
+          "meanPct": 0.004648575752850059,
+          "win": 0.16292134831460675,
+          "pnlTanpa2TerbaikUSD": -15.109455079963496,
+          "nTriggered": 160
+        },
+        "J50": {
+          "n": 178,
+          "totalUSD": -1.70761022302634,
+          "meanPct": -0.001918663171939746,
+          "win": 0.3089887640449438,
+          "pnlTanpa2TerbaikUSD": -20.95429772302641,
+          "nTriggered": 119
+        },
+        "JH": {
+          "n": 178,
+          "totalUSD": 52.9272497702021,
+          "meanPct": 0.059468819966519204,
+          "win": 0.38764044943820225,
+          "pnlTanpa2TerbaikUSD": 33.68056227020215,
+          "nTriggered": 160
+        }
+      },
+      "perPeriode": {
+        "3-13Sep": {
+          "semua": {
+            "base": {
+              "n": 373,
+              "totalUSD": -182.17710593855162,
+              "meanPct": -0.09768209433702489,
+              "win": 0.2949061662198391,
+              "pnlTanpa2TerbaikUSD": -201.4237934385509,
+              "nTriggered": 0
+            },
+            "J1": {
+              "n": 373,
+              "totalUSD": -118.65749827682743,
+              "meanPct": -0.06362332347282976,
+              "win": 0.19571045576407506,
+              "pnlTanpa2TerbaikUSD": -137.90418577682513,
+              "nTriggered": 303
+            },
+            "J50": {
+              "n": 373,
+              "totalUSD": -190.98280816321773,
+              "meanPct": -0.10240365048966082,
+              "win": 0.24932975871313673,
+              "pnlTanpa2TerbaikUSD": -210.2294956632162,
+              "nTriggered": 253
+            },
+            "JH": {
+              "n": 373,
+              "totalUSD": -151.02330210768955,
+              "meanPct": -0.08097764188079873,
+              "win": 0.2868632707774799,
+              "pnlTanpa2TerbaikUSD": -170.26998960768898,
+              "nTriggered": 303
+            }
+          }
+        },
+        "14-24Sep": {
+          "semua": {
+            "base": {
+              "n": 187,
+              "totalUSD": -64.54576859609189,
+              "meanPct": -0.0690329075894031,
+              "win": 0.2994652406417112,
+              "pnlTanpa2TerbaikUSD": -83.79245609609187,
+              "nTriggered": 0
+            },
+            "J1": {
+              "n": 187,
+              "totalUSD": -83.11269217140412,
+              "meanPct": -0.08889057986246433,
+              "win": 0.24598930481283424,
+              "pnlTanpa2TerbaikUSD": -102.35937967140413,
+              "nTriggered": 156
+            },
+            "J50": {
+              "n": 187,
+              "totalUSD": -87.8002064202176,
+              "meanPct": -0.09390396408579421,
+              "win": 0.26737967914438504,
+              "pnlTanpa2TerbaikUSD": -107.04689392021756,
+              "nTriggered": 91
+            },
+            "JH": {
+              "n": 187,
+              "totalUSD": -74.14123038374807,
+              "meanPct": -0.07929543356550595,
+              "win": 0.2620320855614973,
+              "pnlTanpa2TerbaikUSD": -93.38791788374792,
+              "nTriggered": 156
+            }
+          }
+        }
+      }
+    }
+  },
+  "bootstrap": {
+    "solana": {
+      "J1-base": {
+        "nHari": 22,
+        "nIter": 1000,
+        "pointDiff": -0.05856935617973636,
+        "ci90": [
+          -0.16127987923856454,
+          0.04187490830735311
+        ]
+      },
+      "J50-base": {
+        "nHari": 22,
+        "nIter": 1000,
+        "pointDiff": -0.04523769759054936,
+        "ci90": [
+          -0.12944160361968768,
+          0.03110965986651737
+        ]
+      }
+    },
+    "robinhood": {
+      "J1-base": {
+        "nHari": 22,
+        "nIter": 1000,
+        "pointDiff": 0.016054530030861255,
+        "ci90": [
+          -0.0652239049490167,
+          0.08085492473206382
+        ]
+      },
+      "J50-base": {
+        "nHari": 22,
+        "nIter": 1000,
+        "pointDiff": -0.011450050017425606,
+        "ci90": [
+          -0.06284064604701722,
+          0.034149368811625
+        ]
+      }
+    }
+  }
+}
