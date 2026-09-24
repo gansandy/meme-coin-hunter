@@ -78,7 +78,7 @@ console.log("== radar + sampel mekanis + penolakan disimpan ==");
   const d = baru();
   const daftar = Array.from({ length: 60 }, (_, i) => tok({ address: ca(i) }));
   const nSampel = daftar.filter((t) => sampelMek(t.address)).length;
-  const r = await radarNpTick(T, deps(() => 1, 1), [...daftar, tok({ address: "BURUK", top_10_holder_rate: 0.6 })]);
+  const r = await radarNpTick(T, deps(() => 1, 1), [...daftar, tok({ address: "BURUK", top_10_holder_rate: 0.6, renounced_mint: 0 })]);
   uji("61 baru, 60 lolos, 1 dilewati", r.baru === 61 && r.lolos === 60, r);
   uji(`np_mek = min(sampel ${nSampel}, maks 6/jam)`, r.mek === Math.min(nSampel, 6), r);
   const nasib = d.prepare("SELECT mek, count(*) n FROM riset_np GROUP BY mek").all() as Array<{ mek: string | null; n: number }>;
@@ -224,7 +224,7 @@ console.log("== ENTRY quote gagal dicoba ulang; kedaluwarsa tercatat ==");
 console.log("== LIMIT & KELUAR & validasi putusan ==");
 {
   const d = baru();
-  await radarNpTick(T, deps(() => 1, 1), [tok({ address: "CAL", price: 0.0001, market_cap: 100_000 }), tok({ address: "CAG", top_10_holder_rate: 0.9 })]);
+  await radarNpTick(T, deps(() => 1, 1), [tok({ address: "CAL", price: 0.0001, market_cap: 100_000 }), tok({ address: "CAG", top_10_holder_rate: 0.9, renounced_freeze_account: 0 })]);
   terapkanPutusanNp([{ ...ENTRY("CAL"), putusan: "LIMIT", limitMc: 60_000, berlakuJam: 12 }], T + 1000);
   await tick(deps(() => 0.00008, 0.00008), T + 2000);
   uji("LIMIT belum tercapai → belum berposisi", !pos(d, "np_riset", "CAL"), pos(d, "np_riset", "CAL"));

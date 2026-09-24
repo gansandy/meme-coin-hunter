@@ -83,6 +83,21 @@ export function nilaiGerbangNp(t: BarisRank, g: GerbangNp, nowS: number): { lolo
   return { lolos: alasan.length === 0, alasan, hilang, cakupan: (KOLOM_KRITIS.length - hilang.length) / KOLOM_KRITIS.length };
 }
 
+/** FUNGSI MURNI v3 (24 Sep ±15:00): gerbang SEMESTA RISET — hanya keamanan keras. Angka ekonomi (MC, bundler, rug, jarak dari puncak,
+ *  vol/MC) tidak menolak; itu fitur yang dinilai riset fundamental (dev, situs, validasi CA, narasi — metode PDF & pr6spr). */
+export function nilaiGerbangRisetNp(t: BarisRank, nowS: number, umurMaksJam: number): { lolos: boolean; alasan: string[] } {
+  const alasan: string[] = [];
+  const ts = t.creation_timestamp;
+  if (!(ts && ts > 0 && ts <= nowS + 60)) alasan.push("umur invalid/tak diketahui");
+  else if ((nowS - ts) / 3600 > umurMaksJam) alasan.push(`umur ${((nowS - ts) / 3600).toFixed(1)} j`);
+  if (!(Number(t.price ?? 0) > 0)) alasan.push("tanpa harga");
+  if (t.is_honeypot === 1) alasan.push("honeypot");
+  if (t.renounced_mint === 0 || t.renounced_freeze_account === 0) alasan.push("mint/freeze aktif");
+  if (t.is_wash_trading === true) alasan.push("wash trading");
+  if (!t.twitter_username && !t.website) alasan.push("tanpa X/website");
+  return { lolos: alasan.length === 0, alasan };
+}
+
 /** FUNGSI MURNI: skor prioritas antrean riset (bukan sinyal beli). */
 export function skorNp(t: BarisRank): number {
   const mc = Number(t.market_cap ?? 0);
@@ -189,6 +204,56 @@ async function bukaPosisi(arm: ArmNp, ca: string, padaMs: number, deps: DepsNoid
   return r.changes > 0 ? "masuk" : "ada";
 }
 
+/** Simpan satu token as-of ke riset_np: gerbang lama (np_mek) + gerbang riset v3 (status antri bila lolos keamanan keras). */
+export function simpanKandidatNp(t: BarisRank, nowMs: number, sumber: "radar" | "x" | "manual", umurMaksRisetJam: number):
+  { g: ReturnType<typeof nilaiGerbangNp>; gr: ReturnType<typeof nilaiGerbangRisetNp> } {
+  const cfg = getConfig().risetNp;
+  const nowS = Math.floor(nowMs / 1000);
+  const g = nilaiGerbangNp(t, cfg.gerbang, nowS);
+  const gr = nilaiGerbangRisetNp(t, nowS, umurMaksRisetJam);
+  const harga = Number(t.price ?? 0);
+  const mentah = Object.fromEntries(KOLOM_MENTAH.filter((k) => t[k] !== undefined && t[k] !== null).map((k) => [k, t[k]]));
+  const alasan = [...g.alasan, ...(g.hilang.length ? [`UNKNOWN: ${g.hilang.join(",")}`] : [])].join("; ") || null;
+  getDb().prepare(`INSERT OR IGNORE INTO riset_np (ca, symbol, name, pertama_pada, dibuat_pada, mc, vol1h, holders, top10, bundler, rug, sniper, smart, renowned,
+    dev_hold, tw_token_count, twitter, website, telegram, launchpad, creator, gerbang_lolos, gerbang_alasan, gerbang_cakupan, gerbang_hilang, skor, status, mentah_json, supply,
+    riset_lolos, riset_alasan, sumber_temuan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(t.address, String(t.symbol ?? "").slice(0, 40), String(t.name ?? "").slice(0, 80), nowMs, (t.creation_timestamp ?? 0) * 1000, t.market_cap ?? null, t.volume ?? null,
+      t.holder_count ?? null, t.top_10_holder_rate ?? null, t.bundler_rate ?? null, t.rug_ratio ?? null, t.sniper_count ?? null, t.smart_degen_count ?? null,
+      t.renowned_count ?? null, t.dev_team_hold_rate ?? null, t.twitter_create_token_count ?? null, String(t.twitter_username ?? "") || null, String(t.website ?? "") || null,
+      String(t.telegram ?? "") || null, String(t.launchpad_platform ?? t.launchpad ?? "") || null, String(t.creator ?? "") || null,
+      g.lolos ? 1 : 0, alasan, g.cakupan, g.hilang.join(",") || null, skorNp(t), gr.lolos ? "antri" : "dilewati", JSON.stringify(mentah),
+      harga > 0 && t.market_cap ? t.market_cap / harga : null, gr.lolos ? 1 : 0, gr.alasan.join("; ") || null, sumber);
+  return { g, gr };
+}
+
+/** Token temuan X/manual → riset_np (data GMGN OpenAPI as-of sekarang). Umur maks 30 hari (narasi X tidak harus new pair). */
+export interface DepsTambahNp { info: (ca: string) => Promise<Record<string, unknown> | null>; keamanan: (ca: string) => Promise<Record<string, unknown> | null> }
+export async function tambahTokenNp(ca: string, sumber: "x" | "manual", deps: DepsTambahNp, nowMs = Date.now()): Promise<{ ok: boolean; pesan: string }> {
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(ca)) return { ok: false, pesan: "bukan CA Solana" };
+  const db = getDb();
+  if (db.prepare("SELECT 1 FROM riset_np WHERE ca = ?").get(ca)) {
+    const r = db.prepare("SELECT status, riset_lolos, riset_alasan FROM riset_np WHERE ca = ?").get(ca) as { status: string; riset_lolos: number; riset_alasan: string | null };
+    return { ok: r.riset_lolos === 1, pesan: `sudah ada (${r.status}${r.riset_alasan ? `: ${r.riset_alasan}` : ""})` };
+  }
+  const [i, s] = await Promise.all([deps.info(ca).catch(() => null), deps.keamanan(ca).catch(() => null)]);
+  if (!i) return { ok: false, pesan: "info GMGN tidak ada" };
+  const o = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+  const n = (v: unknown) => (v === null || v === undefined || v === "" ? undefined : Number(v));
+  const price = o(i.price), link = o(i.link), dev = o(i.dev), stat = o(i.stat);
+  const harga = n(price.price) ?? 0, supply = n(i.circulating_supply) ?? n(i.total_supply) ?? 0;
+  const bit = (v: unknown) => (v === true || v === 1 ? 1 : v === false || v === 0 ? 0 : undefined);
+  const t: BarisRank = { address: ca, symbol: String(i.symbol ?? ""), name: String(i.name ?? ""), creation_timestamp: n(i.creation_timestamp), price: harga,
+    market_cap: harga * supply || undefined, volume: n(price.volume_1h), holder_count: n(i.holder_count), top_10_holder_rate: n(stat.top_10_holder_rate),
+    bundler_rate: n(stat.top_bundler_trader_percentage), dev_team_hold_rate: n(stat.dev_team_hold_rate), twitter_create_token_count: n(dev.twitter_create_token_count),
+    twitter_username: String(link.twitter_username ?? "") || undefined, website: String(link.website ?? "") || undefined, telegram: String(link.telegram ?? "") || undefined,
+    launchpad_platform: String(i.launchpad_platform ?? "") || undefined, creator: String(dev.creator_address ?? "") || undefined,
+    history_highest_market_cap: n(i.ath_price) !== undefined ? n(i.ath_price)! * supply : undefined,
+    is_honeypot: s ? (n(s.honeypot) ?? bit(s.is_honeypot)) : undefined,
+    renounced_mint: s ? bit(s.renounced_mint) : undefined, renounced_freeze_account: s ? bit(s.renounced_freeze_account) : undefined };
+  const { gr } = simpanKandidatNp(t, nowMs, sumber, 30 * 24);
+  return { ok: gr.lolos, pesan: gr.lolos ? `masuk antrean riset (${t.symbol}, MC $${Math.round((t.market_cap ?? 0) / 1000)}K)` : `ditolak keamanan keras: ${gr.alasan.join("; ")}` };
+}
+
 /** Job riset-np (5 mnt): catat kandidat baru + buka np_mek untuk sampel yang lolos gerbang DENGAN cakupan lengkap. Detak ke kv riset_np_radar. */
 export async function radarNpTick(nowMs = Date.now(), deps: DepsNoid = DEPS_ASLI, rankUji?: BarisRank[]): Promise<{ baru: number; lolos: number; mek: number }> {
   const cfg = getConfig().risetNp;
@@ -204,26 +269,16 @@ export async function radarNpTick(nowMs = Date.now(), deps: DepsNoid = DEPS_ASLI
   if (galat) logger.warn(`riset new pair: radar GMGN gagal — ${galat}`);
   const muda = daftar.filter((t) => t.creation_timestamp && t.creation_timestamp <= nowS + 60 && nowS - t.creation_timestamp <= cfg.gerbang.umurMaksJam * 3600);
   const ada = db.prepare("SELECT 1 FROM riset_np WHERE ca = ?");
-  const tambah = db.prepare(`INSERT OR IGNORE INTO riset_np (ca, symbol, name, pertama_pada, dibuat_pada, mc, vol1h, holders, top10, bundler, rug, sniper, smart, renowned,
-    dev_hold, tw_token_count, twitter, website, telegram, launchpad, creator, gerbang_lolos, gerbang_alasan, gerbang_cakupan, gerbang_hilang, skor, status, mentah_json, supply)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const nasibMek = db.prepare("UPDATE riset_np SET mek = ? WHERE ca = ?");
   const mekJamIni = (db.prepare("SELECT count(*) n FROM riset_np WHERE mek = 'masuk' AND pertama_pada > ?").get(nowMs - 3_600_000) as { n: number }).n;
   let slot = Math.max(0, cfg.maksMekPerJam - mekJamIni);
   for (const t of muda) {
     if (ada.get(t.address)) continue;
-    const g = nilaiGerbangNp(t, cfg.gerbang, nowS);
-    const harga = Number(t.price ?? 0);
-    const mentah = Object.fromEntries(KOLOM_MENTAH.filter((k) => t[k] !== undefined && t[k] !== null).map((k) => [k, t[k]]));
-    const alasan = [...g.alasan, ...(g.hilang.length ? [`UNKNOWN: ${g.hilang.join(",")}`] : [])].join("; ") || null;
-    tambah.run(t.address, String(t.symbol ?? "").slice(0, 40), String(t.name ?? "").slice(0, 80), nowMs, t.creation_timestamp! * 1000, t.market_cap ?? null, t.volume ?? null,
-      t.holder_count ?? null, t.top_10_holder_rate ?? null, t.bundler_rate ?? null, t.rug_ratio ?? null, t.sniper_count ?? null, t.smart_degen_count ?? null,
-      t.renowned_count ?? null, t.dev_team_hold_rate ?? null, t.twitter_create_token_count ?? null, String(t.twitter_username ?? "") || null, String(t.website ?? "") || null,
-      String(t.telegram ?? "") || null, String(t.launchpad_platform ?? t.launchpad ?? "") || null, String(t.creator ?? "") || null,
-      g.lolos ? 1 : 0, alasan, g.cakupan, g.hilang.join(",") || null, skorNp(t), g.lolos ? "antri" : "dilewati", JSON.stringify(mentah), harga > 0 && t.market_cap ? t.market_cap / harga : null);
+    const { g, gr } = simpanKandidatNp(t, nowMs, "radar", cfg.gerbang.umurMaksJam);
     out.baru++;
+    if (gr.lolos) out.lolos++;
+    // np_mek (pembanding TANPA riset) tetap memakai gerbang lama yang ketat + cakupan penuh
     if (!g.lolos) continue;
-    out.lolos++;
     if (!cfg.armMek || !sampelMek(t.address)) { nasibMek.run("luar_sampel", t.address); continue; }
     if (g.cakupan < 1) { nasibMek.run("cakupan_kurang", t.address); continue; }
     if (slot <= 0) { nasibMek.run("batas", t.address); continue; }
@@ -443,8 +498,9 @@ export function ringkasRisetNp(nowMs = Date.now()): string {
 export function daftarKandidatNp(n: number, nowMs = Date.now()): { radar: unknown; kandidat: Array<Record<string, unknown>>; pantau: unknown[]; limitTunggu: unknown[]; posisi: unknown[] } {
   const db = getDb();
   const kandidat = db.prepare(`SELECT ca, symbol, name, round((? - dibuat_pada) / 60000.0) umur_mnt, round(mc) mc, round(vol1h) vol1h, holders, top10, bundler, rug, sniper, smart,
-    renowned, dev_hold, tw_token_count, twitter, website, telegram, launchpad, creator, round(skor, 1) skor, gerbang_cakupan, gerbang_hilang FROM riset_np
-    WHERE status = 'antri' AND gerbang_lolos = 1 AND pertama_pada > ? ORDER BY skor DESC LIMIT ?`).all(nowMs, nowMs - JENDELA_DAFTAR_MS, n) as Array<Record<string, unknown>>;
+    renowned, dev_hold, tw_token_count, twitter, website, telegram, launchpad, creator, round(skor, 1) skor, gerbang_cakupan, gerbang_hilang,
+    gerbang_alasan fitur_angka, sumber_temuan FROM riset_np
+    WHERE status = 'antri' AND riset_lolos = 1 AND pertama_pada > ? ORDER BY (sumber_temuan = 'x') DESC, skor DESC LIMIT ?`).all(nowMs, nowMs - JENDELA_DAFTAR_MS, n) as Array<Record<string, unknown>>;
   const tandai = db.prepare("UPDATE riset_np SET didaftar_pada = COALESCE(didaftar_pada, ?), n_didaftar = n_didaftar + 1 WHERE ca = ?");
   db.transaction(() => { for (const k of kandidat) tandai.run(nowMs, k.ca); })();
   const pantau = db.prepare(`SELECT ca, symbol, round((? - dibuat_pada) / 60000.0) umur_mnt, round(mc) mc_awal, twitter, website, creator, putusan_pada, thesis, invalidasi
@@ -463,7 +519,7 @@ export function terapkanPutusanNp(daftar: unknown, nowMs = Date.now()): { ok: nu
   const db = getDb();
   const tolak: string[] = [];
   if (!Array.isArray(daftar)) return { ok: 0, tolak: ["bukan array"] };
-  const baca = db.prepare("SELECT gerbang_lolos, gerbang_alasan, pertama_pada FROM riset_np WHERE ca = ?");
+  const baca = db.prepare("SELECT riset_lolos, riset_alasan, pertama_pada FROM riset_np WHERE ca = ?");
   const nLimitHidup = (db.prepare(`SELECT count(*) n FROM riset_np WHERE putusan = 'LIMIT' AND limit_sampai > ?
     AND NOT EXISTS (SELECT 1 FROM riset_np_kertas k WHERE k.arm = 'np_riset' AND k.ca = riset_np.ca AND k.pada = riset_np.putusan_pada)`).get(nowMs) as { n: number }).n;
   let limitBaru = 0;
@@ -477,9 +533,9 @@ export function terapkanPutusanNp(daftar: unknown, nowMs = Date.now()): { ok: nu
     if (!angka(p.skor) || !angka(p.limitMc) || !angka(p.berlakuJam) || (p.thesis !== undefined && typeof p.thesis !== "string") || (p.invalidasi !== undefined && typeof p.invalidasi !== "string")
       || (p.sumber !== undefined && !(Array.isArray(p.sumber) && p.sumber.every((s) => typeof s === "string")))) { tolak.push(`${p.ca}: tipe kolom salah`); continue; }
     if ((p.putusan === "ENTRY" || p.putusan === "LIMIT") && (!teks(p.thesis) || !teks(p.invalidasi) || !(p.sumber ?? []).some(teks))) { tolak.push(`${p.ca}: ${p.putusan} wajib thesis, invalidasi, dan sumber`); continue; }
-    const r = baca.get(p.ca) as { gerbang_lolos: number; gerbang_alasan: string | null; pertama_pada: number } | undefined;
+    const r = baca.get(p.ca) as { riset_lolos: number | null; riset_alasan: string | null; pertama_pada: number } | undefined;
     if (!r) { tolak.push(`${p.ca}: tidak ada di riset_np`); continue; }
-    if ((p.putusan === "ENTRY" || p.putusan === "LIMIT") && r.gerbang_lolos !== 1) { tolak.push(`${p.ca}: luar semesta — gagal gerbang (${r.gerbang_alasan ?? "?"})`); continue; }
+    if ((p.putusan === "ENTRY" || p.putusan === "LIMIT") && r.riset_lolos !== 1) { tolak.push(`${p.ca}: luar semesta — gagal keamanan keras (${r.riset_alasan ?? "?"})`); continue; }
     if (p.putusan !== "KELUAR" && p.putusan !== "HINDARI" && r.pertama_pada <= nowMs - JENDELA_SEMESTA_MS) { tolak.push(`${p.ca}: luar semesta — > 24 j sejak terlihat`); continue; }
     let limitSampai: number | null = null;
     if (p.putusan === "LIMIT") {
