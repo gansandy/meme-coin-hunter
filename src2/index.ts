@@ -142,6 +142,13 @@ async function main(): Promise<void> {
       const { nadirTick } = await import("./belajar/nadir.js");
       await nadirTick();
     });
+    // ARUS DOMPET (25 Sep 2026): pantau arus dompet per posisi terbuka (siapa jual/beli, % tas, kelas wallet) dari top
+    // holder GMGN. Tick 15 dtk; jadwal per posisi mengikuti pasar (PANAS 40 dtk maks 2 / HANGAT 60 dtk / DINGIN 3 mnt),
+    // anggaran ≤ 10 panggilan GMGN/menit, gate di dalam: ada posisi terbuka. Pantauan saja — tidak mengubah exit.
+    registerJob("arus-dompet", () => 15_000, async () => {
+      const { arusTick } = await import("./belajar/arusDompet.js");
+      await arusTick();
+    });
     // RISET NEW PAIR (24 Sep 2026): radar kandidat tiap 5 mnt + paper (isi putusan Claude, exit bertahap) tiap 60 dtk.
     registerJob("riset-np", () => 300_000, async () => {
       if (!getConfig().risetNp.aktif) return;

@@ -270,8 +270,8 @@ export async function fetchTopHoldersOpen(chain: Chain, address: string): Promis
 }
 
 /** Top holder MENTAH (pipa/deepAnalysis.ts: native_balance, native_transfer, sell_amount_percentage, token_transfer_in, addr_type). */
-export async function fetchTopHoldersMentah(chain: Chain, address: string, limit = 50): Promise<Array<Record<string, unknown>>> {
-  const d = await apiGet<unknown>("/v1/market/token_top_holders", { chain: CHAIN_PATH[chain], address, limit }, 300_000);
+export async function fetchTopHoldersMentah(chain: Chain, address: string, limit = 50, cacheTtlMs = 300_000): Promise<Array<Record<string, unknown>>> {
+  const d = await apiGet<unknown>("/v1/market/token_top_holders", { chain: CHAIN_PATH[chain], address, limit }, cacheTtlMs);
   const list = (Array.isArray(d) ? d : (d as { list?: unknown[] } | null)?.list) as Array<Record<string, unknown>> | undefined;
   return list ?? [];
 }
