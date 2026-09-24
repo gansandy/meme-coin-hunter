@@ -143,6 +143,11 @@ async function main(): Promise<void> {
       const { kertasNpTick } = await import("./belajar/risetNp.js");
       await kertasNpTick();
     });
+    // TANGGA KOL (24 Sep 2026): PAPER — hanya ukur watchlist buy-ladder MC (mis. Lord Jewawut) tiap 300 dtk.
+    registerJob("tangga-kol", () => 300_000, async () => {
+      const { tanggaKolTick } = await import("./belajar/tanggaKol.js");
+      await tanggaKolTick();
+    });
     // TOPIK ⚡ EARLY (23 Sep 2026): alpha pertama pada token ≤ 60 mnt → cek Ponyin paralel → kartu (tiap 10 dtk).
     registerJob("early", () => 10_000, async () => {
       if (!getConfig().early.aktif) return;

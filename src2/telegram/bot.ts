@@ -402,9 +402,9 @@ export async function startBot(): Promise<boolean> {
   });
   // /ujikertas → hasil uji kertas grup early (AWSnum, WhatsApp): semua CA vs lolos filter early
   bot.command("ujikertas", async (ctx) => {
-    try { const { ringkasUjiKertas } = await import("../belajar/ujiKertas.js"); const { ringkasDipKertas } = await import("../belajar/dipKonfluensi.js"); const { ringkasNoidKertas } = await import("../belajar/noidKertas.js"); const { ringkasRisetNp } = await import("../belajar/risetNp.js");
+    try { const { ringkasUjiKertas } = await import("../belajar/ujiKertas.js"); const { ringkasDipKertas } = await import("../belajar/dipKonfluensi.js"); const { ringkasNoidKertas } = await import("../belajar/noidKertas.js"); const { ringkasRisetNp } = await import("../belajar/risetNp.js"); const { ringkasTanggaKol } = await import("../belajar/tanggaKol.js");
       // tiap bagian dikirim sendiri, dipecah per baris ≤ 3900 karakter (potong di tengah tag HTML = pesan ditolak)
-      for (const bagian of [ringkasUjiKertas(), ringkasDipKertas(), ringkasNoidKertas(), ringkasRisetNp()]) {
+      for (const bagian of [ringkasUjiKertas(), ringkasDipKertas(), ringkasNoidKertas(), ringkasRisetNp(), ringkasTanggaKol()]) {
         const potong: string[] = []; let cur = "";
         for (const l of bagian.split("\n")) { const calon = cur ? `${cur}\n${l}` : l; if (calon.length > 3900) { if (cur.trim()) potong.push(cur); cur = l.slice(0, 3900); } else cur = calon; }
         if (cur.trim()) potong.push(cur);
