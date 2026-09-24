@@ -57,3 +57,18 @@ belum terselesaikan tetap menahan modal & slot. Biaya = `kontrakPaper.bersihPape
 pembanding per PELUANG (semua token yang diberi putusan pertama, termasuk HINDARI/PANTAU): np_riset − np_bayang (np_riset tidak
 berposisi = idle 0; mark basi = UNKNOWN, dipisah) + seleksi (bayang ENTRY/LIMIT vs HINDARI/PANTAU). Setelah ≥ 30 posisi per arm:
 PnL bersih, median, tanpa-2-terbaik, bootstrap blok per hari.
+
+## v3 (24 Sep ±15:30) — riset FUNDAMENTAL cara pr6spr (menggantikan urutan "saring angka dulu")
+Pemilik: "fundamentalmu kok ga jalan? … mereka ga cuma mengukur2 angka"; "30k angka dari mana?" → batas MC $30K dkk. adalah karangan
+Claude (bukan PDF/X) dan dicabut untuk jalur riset. Sumber: thread pr6spr 20 Agu ("$200 into multi millions") + artikel 23 Sep.
+- **Semesta riset** = radar GMGN (urut volume 1 j + urut waktu pembuatan / new pair terbaru, umur ≤ 6 j) + token temuan X
+  (`riset-np.ts tambah <ca> x`, umur ≤ 30 hari). Tolak keras hanya honeypot, mint/freeze aktif, wash trading, tanpa X & website.
+  np_mek (pembanding tanpa riset) tetap gerbang lama.
+- **Urutan putaran:** timeline Following (KOL PDF) → tambah CA → daftar → posisi → riset checklist → putusan → jurnal.
+- **Checklist pr6spr:** (a) meme vs proyek; (b) dev pernah membuat coin tembus jutaan? diikuti founder/tokoh? (STAMP); (c) kualitas
+  situs/GitHub/docs/API; (d) validasi mint resmi lewat X ATAU API/situs proyek (X7); (e) bukti sosial akun proyek; (f) meta hari ini —
+  narasi dicari & belum ada runner; coin PERTAMA (ticker pendek, gambar jelas) menang, deploy ulang yang gagal biasanya gagal lagi;
+  (g) distribusi/bundling/fresh = fitur, bukan vonis ("coin yang cukup bagus naik apa pun distribusinya").
+- **Ukuran & jual (catatan, paper tetap $5):** pr6spr 3–10 % port per coin, ±5 % saat yakin; di 2× jual 25–50 %, sisanya ditahan bila bagus.
+- **Keterbatasan jujur:** pr6spr masuk dalam hitungan menit (pra-bond); putaran kita 30 mnt → cocok untuk PROYEK yang butuh jam
+  (X7: CA baru diumumkan beberapa jam kemudian), kurang cocok untuk meme cepat.

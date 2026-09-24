@@ -132,16 +132,25 @@ const fnv = (s: string): number => { let h = 0x811c9dc5; for (let i = 0; i < s.l
 /** Sampel arm mekanis: 1/4 kandidat lolos gerbang, deterministik per CA (tidak tergantung urutan/jam). */
 export const sampelMek = (ca: string): boolean => (fnv(ca) & 3) === 0;
 
+/** Radar v3: dua bacaan rank GMGN digabung — urut VOLUME 1 j (yang sudah ramai) dan urut WAKTU PEMBUATAN (new pair terbaru, termasuk
+ *  yang belum bond; cara pr6spr: pantau pair baru & masuk sebelum ramai). Galat satu bacaan tidak menggagalkan yang lain. */
 async function ambilRank(): Promise<{ rank: BarisRank[]; galat: string | null }> {
   const key = kunciOpenApi();
   if (!key) return { rank: [], galat: "tanpa kunci GMGN" };
-  const url = buildUrl("/v1/market/rank", { chain: "sol", interval: "1h", order_by: "volume", direction: "desc", limit: 100 });
-  const res = await getJson<{ code?: number; data?: { code?: number; data?: { rank?: BarisRank[] }; rank?: BarisRank[] } }>(url, { cacheTtlMs: 60_000, retries: 0, timeoutMs: 15_000, headers: { "X-APIKEY": key } });
-  if (res.code !== 0) return { rank: [], galat: `code ${res.code}` };
-  if (res.data?.code !== undefined && res.data.code !== 0) return { rank: [], galat: `code dalam ${res.data.code}` };
-  const rank = res.data?.data?.rank ?? res.data?.rank;
-  if (!Array.isArray(rank)) return { rank: [], galat: "bentuk respons: rank tidak ada" };
-  return { rank: rank.filter((t) => typeof t.address === "string" && t.address), galat: null };
+  const baca = async (order_by: string): Promise<{ rank: BarisRank[]; galat: string | null }> => {
+    const url = buildUrl("/v1/market/rank", { chain: "sol", interval: "1h", order_by, direction: "desc", limit: 100 });
+    const res = await getJson<{ code?: number; data?: { code?: number; data?: { rank?: BarisRank[] }; rank?: BarisRank[] } }>(url, { cacheTtlMs: 60_000, retries: 0, timeoutMs: 15_000, headers: { "X-APIKEY": key } });
+    if (res.code !== 0) return { rank: [], galat: `${order_by}: code ${res.code}` };
+    if (res.data?.code !== undefined && res.data.code !== 0) return { rank: [], galat: `${order_by}: code dalam ${res.data.code}` };
+    const rank = res.data?.data?.rank ?? res.data?.rank;
+    if (!Array.isArray(rank)) return { rank: [], galat: `${order_by}: bentuk respons` };
+    return { rank: rank.filter((t) => typeof t.address === "string" && t.address), galat: null };
+  };
+  const hasil = await Promise.all(["volume", "creation_timestamp"].map((o) => baca(o).catch((e) => ({ rank: [] as BarisRank[], galat: `${o}: ${String(e).slice(0, 80)}` }))));
+  const unik = new Map<string, BarisRank>();
+  for (const h of hasil) for (const t of h.rank) if (!unik.has(t.address)) unik.set(t.address, t);
+  const galat = hasil.map((h) => h.galat).filter(Boolean).join("; ") || null;
+  return { rank: [...unik.values()], galat: unik.size ? (galat ? `sebagian: ${galat}` : null) : galat };
 }
 
 type BarisKertas = { id: number; arm: ArmNp; ca: string; pada: number; status: string; harga_masuk: number | null; harga_terakhir: number | null; sisa: number;
