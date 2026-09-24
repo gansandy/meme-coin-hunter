@@ -79,3 +79,21 @@ https://x.com/pr6spr/status/2090816578044461316 (21 Agu 2026): Crocs mengumumkan
   - Pemilik mengusulkan 18:00–04:00 WIB.
   - Data kartu conviction Solana per blok WIB mendukung arah itu: 18–24 +16,7 %, 00–06 +24,3 %, 06–12 −2,1 %, 12–18 −7,8 %.
   - Diuji maju sebagai paper conv_kartu3x_1804 (18–04) dan conv_kartu3x_malam (21–07).
+
+## Video "Watch Me Make $75,000 Trading Memecoins (LIVE)" (https://youtu.be/v9W9zKxgas0, dari pemilik 24 Sep malam)
+Ringkasan parafrase dari transkrip (trading langsung bersama Cupsey, Orangie dkk.):
+1. **Main vs beta play:**
+   - Aset induk (ZEC) sedang naik → cari meme ekosistemnya.
+   - "Main" (kucing, MC $100 jt+) sudah ada; dev yang sama merilis versi anjing = beta play, target 3–5 jt karena main-nya di 100 jt.
+2. **Kesegaran berita:** token berbasis studi yang ternyata dari Februari dijual — berita lama tidak akan viral.
+3. **Chart palsu:** "tidak ada fee dibayar" = volume tidak nyata. Di chain yang semuanya bundel, trading = judi. Sama dengan konsep global fee Ponyin.
+4. **Reputasi deployer:** ND4 di-deploy whale yang membakar 2.500 ETH → "skor kepercayaan" dari riwayat.
+5. **Main runner = nama yang diberikan sosok resmi:**
+   - "Baton" (nama korporasi pump.fun), nama dari co-founder → satu yang asli di antara 9 tiruan.
+   - Target dari valuasi relatif token sejenis (Stonks & SMP 2,5–3 jt → target 3–5 jt).
+6. **Token platform/launchpad (Ember, launchpad saham):**
+   - Masuk tepat saat bonding ±$40K.
+   - Jual sedikit di 180K, jual lagi saat konsolidasi.
+   - Tambah saat momentum breakout, jual wick, sisanya ditahan sampai $5 jt.
+7. **Fee kreator ke selebriti:** Billycoin mengarahkan fee ke pencipta Dogecoin; setelah beliau mentweet CA → wick 700K, dijual di wick.
+8. **Manajemen:** jual ke wick, beli lagi saat momentum, tinggalkan sisa kecil "berjaga-jaga".
