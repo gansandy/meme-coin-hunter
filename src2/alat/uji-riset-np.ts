@@ -260,6 +260,8 @@ console.log("== rekening $50 / 10 slot: posisi ke-11 ditolak (probe Astra: kas h
   uji("11 ENTRY → 10 aktif + 1 tidak_terisi 'rekening: slot penuh'", t.ok === 11 && st.find((x) => x.status === "aktif")?.n === 10 && st.find((x) => x.status === "tidak_terisi")?.n === 1 && String(tolak?.alasan).startsWith("rekening"), { st, tolak });
   const rek = rekeningNp("np_riset", T + 1000);
   uji("kas $0, 10 slot terpakai, bolehBuka false", dekat(rek.kas, 0) && rek.aktif === 10 && !rek.bolehBuka, rek);
+  const nBayang = (d.prepare("SELECT count(*) n FROM riset_np_kertas WHERE arm = 'np_bayang' AND status = 'aktif'").get() as { n: number }).n;
+  uji("keputusan PM 24 Sep: np_bayang (pembanding) TIDAK diblok rekening → 11 aktif; rekeningnya tetap dilaporkan (kas negatif)", nBayang === 11 && rekeningNp("np_bayang", T + 1000).kas < 0, nBayang);
 }
 
 console.log("== pembanding per peluang termasuk HINDARI (probe Astra) ==");

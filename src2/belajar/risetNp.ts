@@ -195,8 +195,10 @@ type Quote = Awaited<ReturnType<DepsNoid["beli"]>>;
 /** Buka posisi paper: cek rekening arm (stres) → quote beli nyata. `simpanGagal` false = quote gagal tidak dicatat (dicoba lagi). */
 async function bukaPosisi(arm: ArmNp, ca: string, padaMs: number, deps: DepsNoid, opsi: { qSiap?: Quote; putusanAwal?: string | null; simpanGagal: boolean }): Promise<"masuk" | "quote_gagal" | "rekening" | "ada"> {
   const db = getDb();
+  // np_bayang = PEMBANDING per peluang (bukan akun): tidak diblok kas/slot supaya setiap putusan terukur (keputusan PM 24 Sep 15:50,
+  // sesudah kas bayang habis dan XDesk jadi UNKNOWN). Rekeningnya tetap dihitung & dilaporkan. np_mek & np_riset tetap diblok rekening.
   const rek = rekeningNp(arm, deps.now());
-  if (!rek.bolehBuka) {
+  if (!rek.bolehBuka && arm !== "np_bayang") {
     db.prepare("INSERT OR IGNORE INTO riset_np_kertas (arm, ca, pada, putusan_awal, status, alasan) VALUES (?, ?, ?, ?, 'tidak_terisi', ?)").run(arm, ca, padaMs, opsi.putusanAwal ?? null, `rekening: ${rek.alasan}`);
     return "rekening";
   }
