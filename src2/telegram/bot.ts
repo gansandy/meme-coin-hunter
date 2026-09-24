@@ -23,6 +23,7 @@ import { getSummary, resetPortfolio } from "../dagang/portofolio.js";
 import { onNotify, onNotifyArc, onNotifyPipa, onNotifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 import { laporanCekToken } from "../belajar/cekToken.js";
+import { barisHarianPraPump } from "../belajar/bukuPraPump.js";
 import {
   gmgnUrl,
   pesanBantuan,
@@ -402,9 +403,9 @@ export async function startBot(): Promise<boolean> {
   });
   // /ujikertas → hasil uji kertas grup early (AWSnum, WhatsApp): semua CA vs lolos filter early
   bot.command("ujikertas", async (ctx) => {
-    try { const { ringkasUjiKertas } = await import("../belajar/ujiKertas.js"); const { ringkasDipKertas } = await import("../belajar/dipKonfluensi.js"); const { ringkasNoidKertas } = await import("../belajar/noidKertas.js"); const { ringkasRisetNp } = await import("../belajar/risetNp.js"); const { ringkasTanggaKol } = await import("../belajar/tanggaKol.js"); const { ringkasKatalis } = await import("../belajar/katalis.js"); const { ringkasNadir } = await import("../belajar/nadir.js");
+    try { const { ringkasUjiKertas } = await import("../belajar/ujiKertas.js"); const { ringkasDipKertas } = await import("../belajar/dipKonfluensi.js"); const { ringkasNoidKertas } = await import("../belajar/noidKertas.js"); const { ringkasRisetNp } = await import("../belajar/risetNp.js"); const { ringkasTanggaKol } = await import("../belajar/tanggaKol.js"); const { ringkasKatalis } = await import("../belajar/katalis.js"); const { ringkasNadir } = await import("../belajar/nadir.js"); const { ringkasPraPump } = await import("../belajar/bukuPraPump.js");
       // tiap bagian dikirim sendiri, dipecah per baris ≤ 3900 karakter (potong di tengah tag HTML = pesan ditolak)
-      for (const bagian of [ringkasUjiKertas(), ringkasDipKertas(), ringkasNoidKertas(), ringkasRisetNp(), ringkasTanggaKol(), ringkasKatalis(), ringkasNadir()]) {
+      for (const bagian of [ringkasUjiKertas(), ringkasDipKertas(), ringkasNoidKertas(), ringkasRisetNp(), ringkasTanggaKol(), ringkasKatalis(), ringkasNadir(), ringkasPraPump()]) {
         const potong: string[] = []; let cur = "";
         for (const l of bagian.split("\n")) { const calon = cur ? `${cur}\n${l}` : l; if (calon.length > 3900) { if (cur.trim()) potong.push(cur); cur = l.slice(0, 3900); } else cur = calon; }
         if (cur.trim()) potong.push(cur);
@@ -1144,7 +1145,8 @@ export function buatLaporan(): string {
     (p) => p.closed_at !== null && jakartaDateKey(new Date(p.closed_at)) === today,
   );
   const proposalsToday = countProposalsSince(new Date().setHours(0, 0, 0, 0));
-  return pesanLaporanHarian(getSummary(), closed, proposalsToday);
+  // satu baris buku pra-pump (runner baru, dompet naik/turun kelas) — teks polos, gagal tidak mengganggu laporan
+  return `${pesanLaporanHarian(getSummary(), closed, proposalsToday)}\n\n${barisHarianPraPump()}`;
 }
 
 /** Kirim teks polos ke chat tertentu (chat kedua penerima sinyal). */

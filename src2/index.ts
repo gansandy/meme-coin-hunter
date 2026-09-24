@@ -149,6 +149,18 @@ async function main(): Promise<void> {
       const { arusTick } = await import("./belajar/arusDompet.js");
       await arusTick();
     });
+    // BUKU BESAR PRA-PUMP + PENILAIAN DOMPET BELAJAR (25 Sep 2026, belajar/bukuPraPump.ts): runner ≥ 5×/24 jam dari token_snapshots,
+    // pembeli pra-pump (top trader GMGN ≤ 10 panggilan/tick), penyebut dari tape tanpa biaya, skor Beta berpeluruhan → kelas
+    // INSIDER/ALPHA/KOL/PAUS/BAHAYA + riwayat, kejujuran KOL. Tiap 30 mnt, berat. Paper/pantauan — tidak menyentuh live.
+    registerJob("pra-pump", () => 30 * 60_000, async () => {
+      const { praPumpTick } = await import("./belajar/bukuPraPump.js");
+      await praPumpTick();
+    }, { berat: true });
+    // SINYAL DOMPET ALPHA: ≥ 2 wallet INSIDER/ALPHA tak terkait beli token sama ≤ 60 mnt → kartu (maks 6/jam) + paper grup dompet_alpha.
+    registerJob("dompet-sinyal", () => 60_000, async () => {
+      const { dompetSinyalTick } = await import("./belajar/bukuPraPump.js");
+      await dompetSinyalTick();
+    });
     // ARUS DOMPET tahap 2 — STREAM PER TRANSAKSI (25 Sep 2026, cepat/streamPosisi.ts): websocket Helius logsSubscribe
     // untuk ≤ 3 posisi PANAS Solana, event pump.fun/PumpSwap didekode dari log (tanpa getTransaction), state per detik.
     // Tick 15 dtk hanya memilih target; flag arusDompet.stream (default false) — mati → soket ditutup, snapshot mengambil alih.

@@ -31,6 +31,7 @@ import { fetchPairsForTokens } from "../collectors/dexscreener.js";
 import { hargaNativeUsd } from "../dagang/gmgnTrade.js";
 import { urlRpcSolana, samarkanUrl, WSOL } from "../dagang/solanaRpc.js";
 import { logger } from "../util/logger.js";
+import { AMBANG_PRA_PUMP, walletCepatDompet } from "../belajar/bukuPraPump.js";
 
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const USDT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
@@ -154,7 +155,13 @@ export function daftarWalletCepat(maks: number, tambahan: string[]): WalletPanta
   // KAWANAN (24 Sep): wallet bagus dari config kawanan.dompet didengar LEBIH DULU (alamat mentah, tanpa fomo_wallet)
   const banjir = walletBanjir();
   if (getConfig().kawananDompet.aktif) for (const d of getConfig().kawananDompet.dompet) if (!banjir.has(d.w)) out0.push({ wallet: d.w, handle: d.label });
-  if (set.size === 0) return out0.slice(0, maks);
+  // DOMPET BELAJAR (25 Sep, belajar/bukuPraPump.ts): wallet INSIDER/ALPHA Solana teratas mendapat ≤ 15 slot yang DICADANGKAN
+  // (handle "dompet:<kelas>"); KOL mengisi sisanya. Tetap dalam batas cepat.maksWallet. Saklar: CEPAT_TAMBAH_DOMPET.
+  const dompet = walletCepatDompet(Math.min(AMBANG_PRA_PUMP.cepatSlotDompet, Math.max(0, maks - out0.length)))
+    .filter((d) => !banjir.has(d.wallet) && !out0.some((x) => x.wallet === d.wallet));
+  maks = Math.max(out0.length, maks - dompet.length);
+  const tutupDompet = (x: WalletPantau[]): WalletPantau[] => { const ada = new Set(x.map((y) => y.wallet)); return [...x, ...dompet.filter((d) => !ada.has(d.wallet))]; };
+  if (set.size === 0) return tutupDompet(out0.slice(0, maks));
   const blokir = new Set(getConfig().fomoWallet.walletBlokir.map((w) => w.toLowerCase()));
   const rows = db.prepare(
     "SELECT handle, wallet, hits FROM fomo_wallet WHERE chain = 'solana' AND wallet IS NOT NULL ORDER BY hits DESC, last_seen DESC",
@@ -168,7 +175,7 @@ export function daftarWalletCepat(maks: number, tambahan: string[]): WalletPanta
     out.push({ wallet: r.wallet, handle: r.handle });
     if (out.length >= maks) break;
   }
-  return out;
+  return tutupDompet(out);
 }
 
 // ───────────────────────────────── 4. antrean getTransaction (batas laju)
@@ -466,7 +473,7 @@ export function ringkasCepat(jam = 24, now = Date.now()): string | null {
   const ada = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cepat_deteksi'").get();
   if (!ada) return null;
   const sejak = now - jam * 3600_000;
-  const rows = db.prepare("SELECT delta_alert_ms d, waktu_alert wa, tanpa_alert ta, waktu_blok wb, waktu_deteksi wd FROM cepat_deteksi WHERE waktu_deteksi >= ?").all(sejak) as Array<{ d: number | null; wa: number | null; ta: number; wb: number | null; wd: number }>;
+  const rows = db.prepare("SELECT delta_alert_ms d, waktu_alert wa, tanpa_alert ta, waktu_blok wb, waktu_deteksi wd FROM cepat_deteksi WHERE waktu_deteksi >= ? AND (handle IS NULL OR handle NOT LIKE 'dompet:%')").all(sejak) as Array<{ d: number | null; wa: number | null; ta: number; wb: number | null; wd: number }>;
   if (rows.length === 0) return `⚡ Jalur cepat: 0 deteksi ${jam} jam (wallet ${daftarWalletCepat(getConfig().cepat.maksWallet, getConfig().cepat.handleTambahan).length})`;
   const med = (a: number[]): number | null => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]!; };
   const dAlert = med(rows.filter((r) => r.d !== null).map((r) => Math.round(r.d! / 1000)));

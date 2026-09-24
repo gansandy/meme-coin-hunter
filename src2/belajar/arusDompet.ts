@@ -23,6 +23,7 @@ import type Database from "better-sqlite3";
 import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import type { Chain } from "../collectors/types.js";
 import { logger } from "../util/logger.js";
+import { kelasDompet, type KelasDompet } from "./bukuPraPump.js";
 
 const MENIT = 60_000, JAM = 60 * MENIT;
 
@@ -76,9 +77,12 @@ export const JADWAL_ARUS = {
 
 // Saklar modul (paper/pantauan). Mati → job tidak memanggil apa pun.
 export const ARUS_AKTIF = true;
+// PENILAIAN DOMPET BELAJAR (25 Sep 2026, belajar/bukuPraPump.ts → dompet_skor): INSIDER/ALPHA ikut dihitung BAGUS, BAHAYA
+// tidak pernah BAGUS (seperti tier X); label INSIDER/ALPHA/BAHAYA/PAUS ditambahkan ke kelas kejadian. Mati → perilaku lama persis.
+export const ARUS_PAKAI_KELAS_BELAJAR = true;
 
 export type JenisKejadian = "MASUK" | "TAMBAH" | "KURANGI" | "KELUAR";
-export type KelasWallet = "BAGUS" | "PENAHAN" | "SCALPER" | "WHALE" | "SNIPER" | "BUNDLER" | "KOL" | "SMART" | "UNKNOWN";
+export type KelasWallet = "BAGUS" | "PENAHAN" | "SCALPER" | "WHALE" | "SNIPER" | "BUNDLER" | "KOL" | "SMART" | "INSIDER" | "ALPHA" | "BAHAYA" | "PAUS" | "UNKNOWN";
 export type StateArus = "EKSPANSI" | "ABSORPSI" | "DISTRIBUSI" | "MATI" | "UNKNOWN";
 export type TingkatPantau = "PANAS" | "HANGAT" | "DINGIN";
 
@@ -94,6 +98,8 @@ export interface SnapshotArus { ts: number; holders: HolderArus[]; limit: number
 export interface ProfilWallet {
   tier: string | null; skorEdge: number | null; hitRate: number | null; hitRunner: number | null; nDinilai: number | null;
   holdMedianMenit: number | null; sprayIndex: number | null; roiMedian: number | null;
+  /** Kelas dompet belajar (dompet_skor, bukuPraPump.ts) — opsional; null/absen = belum dinilai. */
+  kelasBelajar?: KelasDompet | null;
 }
 export interface KejadianArus {
   wallet: string; jenis: JenisKejadian;
@@ -177,7 +183,10 @@ export function kelasWallet(tags: string[], usd: number | null, profil: ProfilWa
   if (profil) {
     const tierBagus = profil.tier === "A" || profil.tier === "B";
     const hitBagus = (profil.hitRunner ?? 0) >= AMBANG_ARUS.bagusHitRunner && (profil.nDinilai ?? 0) >= AMBANG_ARUS.bagusMinDinilai;
-    if (profil.tier !== "X" && (tierBagus || hitBagus)) k.push("BAGUS");
+    const kb = ARUS_PAKAI_KELAS_BELAJAR ? profil.kelasBelajar ?? null : null;
+    const belajarBagus = kb === "INSIDER" || kb === "ALPHA";
+    if (profil.tier !== "X" && kb !== "BAHAYA" && (tierBagus || hitBagus || belajarBagus)) k.push("BAGUS");
+    if (kb === "INSIDER" || kb === "ALPHA" || kb === "BAHAYA" || kb === "PAUS") k.push(kb);
     if (profil.holdMedianMenit !== null && profil.holdMedianMenit >= AMBANG_ARUS.penahanHoldMenit) k.push("PENAHAN");
     if (profil.holdMedianMenit !== null && profil.holdMedianMenit < AMBANG_ARUS.scalperHoldMenit) k.push("SCALPER");
   }
@@ -442,7 +451,8 @@ export function daftarPosisiTerbuka(nowMs = Date.now(), db: Database.Database = 
 
 const kunciPos = (chain: string, ca: string) => `${chain}:${ca}`;
 
-/** Profil terbaru per wallet dari wallet_profil_snapshot (idx_wps_asof: chain, wallet, as_of DESC — tanpa lower()). */
+/** Profil terbaru per wallet dari wallet_profil_snapshot (idx_wps_asof: chain, wallet, as_of DESC — tanpa lower()) + kelas
+ *  dompet belajar (dompet_skor, PK). Wallet tanpa profil tapi punya kelas belajar → profil kosong berisi kelas itu saja. */
 export function muatProfil(db: Database.Database, chain: string, wallets: string[]): Map<string, ProfilWallet> {
   const st = db.prepare(
     "SELECT tier, skor_edge, hit_rate, hit_runner, n_dinilai, hold_median_menit, spray_index, roi_median FROM wallet_profil_snapshot WHERE chain = ? AND wallet = ? ORDER BY as_of DESC LIMIT 1",
@@ -450,10 +460,14 @@ export function muatProfil(db: Database.Database, chain: string, wallets: string
   const out = new Map<string, ProfilWallet>();
   for (const w of new Set(wallets)) {
     const r = st.get(chain, w) as Record<string, number | string | null> | undefined;
-    if (!r) continue;
+    const kb = ARUS_PAKAI_KELAS_BELAJAR ? kelasDompet(chain, w, db)?.kelas ?? null : null;
+    if (!r) {
+      if (kb) out.set(w, { tier: null, skorEdge: null, hitRate: null, hitRunner: null, nDinilai: null, holdMedianMenit: null, sprayIndex: null, roiMedian: null, kelasBelajar: kb });
+      continue;
+    }
     out.set(w, {
       tier: (r.tier as string | null) ?? null, skorEdge: num(r.skor_edge), hitRate: num(r.hit_rate), hitRunner: num(r.hit_runner), nDinilai: num(r.n_dinilai),
-      holdMedianMenit: num(r.hold_median_menit), sprayIndex: num(r.spray_index), roiMedian: num(r.roi_median),
+      holdMedianMenit: num(r.hold_median_menit), sprayIndex: num(r.spray_index), roiMedian: num(r.roi_median), ...(kb ? { kelasBelajar: kb } : {}),
     });
   }
   return out;
