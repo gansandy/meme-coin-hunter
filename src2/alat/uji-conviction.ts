@@ -1,6 +1,6 @@
 // UJI SINYAL CONVICTION (23 Sep 2026) — fungsi murni evaluasiPemicu & nilaiSaringan. Tanpa jaringan/DB.
 //   npx tsx src2/alat/uji-conviction.ts
-import { evaluasiPemicu, nilaiSaringan, susunUpdate, type AlertKol } from "../belajar/conviction.js";
+import { evaluasiPemicu, infoJualAlert, nilaiSaringan, sisaBagKol, susunUpdate, type AlertKol } from "../belajar/conviction.js";
 
 let lulus = 0, gagal = 0;
 function uji(nama: string, ok: boolean, detail?: unknown) {
@@ -73,6 +73,25 @@ console.log("== susunUpdate (kartu lanjutan) ==");
   uji("jual dikabarkan 🔴", b.some((x) => x.startsWith("🔴") && x.includes("maxpain")), b);
   uji("thesis baru di-escape HTML", b.some((x) => x.includes("thesis baru") && x.includes("&lt;i&gt;")), b);
   uji("tanpa peristiwa → kosong", susunUpdate([], new Map()).length === 0);
+}
+
+console.log("== info jual KOL (berapa banyak) ==");
+{
+  const a50 = ["🔴 jotagezin sold SALLY", "💵  size  $1.6k", "💰  sold at  0.4x", "📦  bag sold  50%", "", "Aot"].join("\n");
+  const aAll = ["🔴 picadura sold SALLY", "💰  sold at  0.7x", "📦  bag sold  all of it", ""].join("\n");
+  uji("bag sold 50% → 0,5 & 0,4×", infoJualAlert(a50).porsi === 0.5 && infoJualAlert(a50).diX === 0.4, infoJualAlert(a50));
+  uji("all of it → 1", infoJualAlert(aAll).porsi === 1, infoJualAlert(aAll));
+  uji("tanpa info → null", infoJualAlert("🔴 x sold").porsi === null);
+  const sisa = sisaBagKol([{ handle: "A", pada: 1, porsi: 0.5 }, { handle: "A", pada: 2, porsi: 0.5 }, { handle: "B", pada: 1, porsi: 1 }, { handle: "C", pada: 1, porsi: null }]);
+  uji("sisa kumulatif 50%+50% → 25%", Math.abs(sisa.get("a")! - 0.25) < 1e-9, [...sisa]);
+  uji("jual semua → 0; tanpa porsi → null", sisa.get("b") === 0 && sisa.get("c") === null, [...sisa]);
+  const ev = [
+    { pada: 1, handle: "jotagezin", jenis: "jual" as const, mc: 55e3, usd: 1600, teks: null, porsiJual: 0.5, jualDiX: 0.4 },
+    { pada: 2, handle: "picadura", jenis: "jual" as const, mc: 53e3, usd: 930, teks: null, porsiJual: 1, jualDiX: 0.7 },
+  ];
+  const b = susunUpdate(ev, new Map(), {}, new Map([["jotagezin", 0.5], ["picadura", 0]]));
+  uji("baris jual memuat $, porsi, sisa, kelipatan", b.some((x) => x.includes("jotagezin") && x.includes("$1,600") && x.includes("jual 50% bag") && x.includes("sisa ±50%") && x.includes("di 0.4×")), b);
+  uji("jual semua → HABIS", b.some((x) => x.includes("picadura") && x.includes("HABIS")), b);
 }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);

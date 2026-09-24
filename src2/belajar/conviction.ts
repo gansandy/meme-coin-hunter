@@ -391,10 +391,30 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
 // Digabung per token, paling cepat tiap `jedaUpdateMenit`; token aktif 3 hari sejak kartu terakhir.
 // ============================================================================
 export interface AktifConviction { chain: string; ca: string; sym: string; kartuPada: number; updatePada: number }
-export interface PeristiwaUpdate { pada: number; handle: string; jenis: "beli" | "jual" | "thesis"; mc: number | null; usd: number | null; teks: string | null }
+export interface PeristiwaUpdate { pada: number; handle: string; jenis: "beli" | "jual" | "thesis"; mc: number | null; usd: number | null; teks: string | null; porsiJual?: number | null; jualDiX?: number | null }
+
+/** FUNGSI MURNI (25 Sep, pemilik: "butuh info KOL jual berapa banyak"): baca alert jual copyfomo
+ *  ("📦  bag sold  50%" / "all of it", "💰  sold at  0.4x") → porsi bag yang dijual di transaksi ini (0–1) & kelipatan jual. */
+export function infoJualAlert(teks: string | null | undefined): { porsi: number | null; diX: number | null } {
+  const t = String(teks ?? "");
+  const b = t.match(/bag sold\s+(all of it|all|[\d.]+\s*%)/i);
+  const porsi = !b ? null : /all/i.test(b[1]!) ? 1 : Math.min(1, Math.max(0, Number(b[1]!.replace(/[%\s]/g, "")) / 100));
+  const x = t.match(/sold at\s+([\d.]+)\s*x/i);
+  return { porsi: porsi !== null && Number.isFinite(porsi) ? porsi : null, diX: x ? Number(x[1]) : null };
+}
+
+/** FUNGSI MURNI: sisa bag per KOL dari SEMUA jual yang teramati (urut waktu): sisa = Π(1 − porsi); null = ada jual tanpa porsi. */
+export function sisaBagKol(jual: Array<{ handle: string; pada: number; porsi: number | null }>): Map<string, number | null> {
+  const out = new Map<string, number | null>();
+  for (const j of [...jual].sort((a, b) => a.pada - b.pada)) {
+    const h = j.handle.toLowerCase(), cur = out.has(h) ? out.get(h)! : 1;
+    out.set(h, cur === null || j.porsi === null ? null : cur * (1 - j.porsi));
+  }
+  return out;
+}
 
 /** FUNGSI MURNI: peristiwa sejak update terakhir → baris kartu update (kosong = tidak ada yang perlu dikabarkan). */
-export function susunUpdate(ev: PeristiwaUpdate[], riwayatBeli: Map<string, number>, rapor: Record<string, RaporKol> = {}): string[] {
+export function susunUpdate(ev: PeristiwaUpdate[], riwayatBeli: Map<string, number>, rapor: Record<string, RaporKol> = {}, sisaBag: Map<string, number | null> = new Map()): string[] {
   const baris: string[] = [];
   const perKol = new Map<string, PeristiwaUpdate[]>();
   // dedup lintas feed: peristiwa beli/jual yang sama (handle + jenis + ember 2 mnt) cukup sekali; simpan yang punya $
@@ -409,7 +429,17 @@ export function susunUpdate(ev: PeristiwaUpdate[], riwayatBeli: Map<string, numb
       const usd = beli.reduce((x, e) => x + (e.usd ?? 0), 0), mc = beli[beli.length - 1]!.mc;
       baris.push(`➕ <b>${nama}</b> ${sebelum ? `tambah posisi (beli ke-${sebelum + beli.length})` : "BARU masuk"}${usd ? ` $${Math.round(usd).toLocaleString("en-US")}` : ""}${mc ? ` · MC ${k$(mc)}` : ""}${beli.length > 1 ? ` · ${beli.length}× beli` : ""}`);
     }
-    if (jual.length) baris.push(`🔴 <b>${nama}</b> JUAL${jual.length > 1 ? ` ${jual.length}×` : ""}${jual[jual.length - 1]!.mc ? ` · MC ${k$(jual[jual.length - 1]!.mc)}` : ""}`);
+    if (jual.length) {
+      // berapa banyak: $ jual, porsi bag per transaksi, sisa bag kumulatif (semua jual teramati), kelipatan jual
+      const usdJ = jual.reduce((x, e) => x + (e.usd ?? 0), 0);
+      const porsi = jual.map((e) => e.porsiJual).filter((v): v is number => v !== null && v !== undefined);
+      const sisa = sisaBag.get(arr[0]!.handle.toLowerCase());
+      const diX = [...jual].reverse().find((e) => e.jualDiX)?.jualDiX ?? null;
+      const habis = sisa !== undefined && sisa !== null && sisa <= 0.02;
+      const teksPorsi = habis ? "<b>HABIS (jual semua)</b>"
+        : porsi.length ? `jual ${porsi.map((v) => `${Math.round(v * 100)}%`).join(" + ")} bag${sisa !== undefined && sisa !== null ? ` · sisa ±${Math.round(sisa * 100)}%` : ""}` : "porsi bag tidak diketahui";
+      baris.push(`🔴 <b>${nama}</b> JUAL${jual.length > 1 ? ` ${jual.length}×` : ""}${usdJ ? ` $${Math.round(usdJ).toLocaleString("en-US")}` : ""} · ${teksPorsi}${diX ? ` · di ${diX}×` : ""}${jual[jual.length - 1]!.mc ? ` · MC ${k$(jual[jual.length - 1]!.mc)}` : ""}`);
+    }
     const th = arr.filter((e) => e.jenis === "thesis" && e.teks);
     if (th.length) baris.push(`📝 thesis baru <b>${nama}</b>: "${esc(th[th.length - 1]!.teks!.replace(/\s+/g, " ").slice(0, 140))}"`);
   }
@@ -428,8 +458,8 @@ export async function convictionUpdateTick(nowMs = Date.now()): Promise<number> 
     if (nowMs - t.updatePada < cfg.jedaUpdateMenit * 60_000) continue;
     const sejak = t.updatePada;
     const ev: PeristiwaUpdate[] = [
-      ...(db.prepare("SELECT pada, handle, arah, mcap_usd mc, size_usd usd FROM kol_alert WHERE ca = ? AND chain = ? AND pada > ?").all(t.ca, t.chain, sejak) as Array<{ pada: number; handle: string; arah: string; mc: number | null; usd: number | null }>)
-        .filter((r) => isBeli(r) || isJual(r)).map((r) => ({ pada: r.pada, handle: r.handle, jenis: (isBeli(r) ? "beli" : "jual") as "beli" | "jual", mc: r.mc, usd: r.usd, teks: null })),
+      ...(db.prepare("SELECT pada, handle, arah, mcap_usd mc, size_usd usd, teks FROM kol_alert WHERE ca = ? AND chain = ? AND pada > ?").all(t.ca, t.chain, sejak) as Array<{ pada: number; handle: string; arah: string; mc: number | null; usd: number | null; teks: string | null }>)
+        .filter((r) => isBeli(r) || isJual(r)).map((r) => { const j = isJual(r) ? infoJualAlert(r.teks) : null; return { pada: r.pada, handle: r.handle, jenis: (isBeli(r) ? "beli" : "jual") as "beli" | "jual", mc: r.mc, usd: r.usd, teks: null, porsiJual: j?.porsi ?? null, jualDiX: j?.diX ?? null }; }),
       ...(db.prepare("SELECT pada, caller handle, aksi, mc_teks mc, teks FROM buku_call WHERE ca = ? AND chain = ? AND sumber IN ('fomoleaderboardfeed','degentape') AND pada > ? AND aksi IN ('buy','sell','thesis')").all(t.ca, t.chain, sejak) as Array<{ pada: number; handle: string; aksi: string; mc: number | null; teks: string | null }>)
         .map((r) => ({ pada: r.pada, handle: r.handle, jenis: (r.aksi === "buy" ? "beli" : r.aksi === "sell" ? "jual" : "thesis") as PeristiwaUpdate["jenis"], mc: r.mc, usd: null,
           teks: r.aksi === "thesis" ? (r.teks ?? "").split(/\r?\n/).slice(1).map((l) => l.trim()).filter((l) => l && !/^(Position|Unrealized|Market cap|Proceeds|Remaining|Realized)/.test(l))[0] ?? null : null })),
@@ -444,7 +474,9 @@ export async function convictionUpdateTick(nowMs = Date.now()): Promise<number> 
     for (const r of db.prepare("SELECT caller handle, pada FROM buku_call WHERE ca = ? AND chain = ? AND sumber IN ('fomoleaderboardfeed','degentape') AND aksi = 'buy' AND pada <= ?").all(t.ca, t.chain, sejak) as Array<{ handle: string; pada: number }>) ember.add(`${r.handle.toLowerCase()}|${Math.floor(r.pada / 120_000)}`);
     const riwayat = new Map<string, number>();
     for (const e of ember) { const h = e.split("|")[0]!; riwayat.set(h, (riwayat.get(h) ?? 0) + 1); }
-    const baris = susunUpdate(ev, riwayat, bacaRaporKol());
+    const sisaBag = sisaBagKol((db.prepare("SELECT handle, pada, teks FROM kol_alert WHERE ca = ? AND chain = ? AND arah IN ('jual','sell')").all(t.ca, t.chain) as Array<{ handle: string; pada: number; teks: string | null }>)
+      .map((r) => ({ handle: r.handle, pada: r.pada, porsi: infoJualAlert(r.teks).porsi })));
+    const baris = susunUpdate(ev, riwayat, bacaRaporKol(), sisaBag);
     t.updatePada = nowMs; berubah = true;
     if (!baris.length) continue;
     const mcAkhir = [...ev].reverse().find((e) => e.mc)?.mc ?? null;
