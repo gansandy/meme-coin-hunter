@@ -65,3 +65,20 @@ kapitulasi vs seleksi caller) belum terbukti. Hanya data prospektif yang dinilai
   blok per hari. Semua status dilaporkan (tidak_terisi, kedaluwarsa, belum_selesai, dikecualikan).
 - Jadwal: cek kualitas data 72 jam; nilai sesudah ≥ 30 posisi r80 tertutup ATAU 14 hari sinyal + 7 hari pematangan (mana yang lebih akhir).
   Interval memuat 0 → "belum konklusif". Aturan tidak diubah di tengah jalan; perubahan = versi baru dengan tanggal mulai baru.
+
+## VALIDASI OUT-OF-SAMPLE — PRAREGISTRASI (ditulis 24 Sep 13:16 WIB, SEBELUM data holdout diambil)
+Tujuan: menguji aturan yang SUDAH dibekukan (r80 primer, r70 sekunder, rk kontrol) pada call yang TIDAK dipakai saat aturan ditemukan.
+- **Periode holdout:** call ≥ $1 jt PERTAMA pada 17 Sep 08:30 – 21 Sep 13:00 WIB (in-sample berakhir 17 Sep 08:30; ≥ 3 hari data sesudah
+  call terakhir). Eligibility = persis `catatSinyalRunnerTick`: `buku_call` Solana, `mc_jenis = 'mcap'`, MC teks $1–20 jt, tidak ada call
+  ≥ $1 jt sebelumnya untuk CA itu; umur token ≤ 30 hari saat call (GMGN `creation_timestamp`); tag Jupiter xstocks/stocks/rwa/stablecoin
+  → dikecualikan (dilaporkan, tetap di penyebut peluang).
+- **Mesin:** fungsi produksi `langkahRunner` (commit a9d29f1) tanpa modifikasi, lilin GMGN 15 mnt dari sinyal s.d. sekarang (primer,
+  sama dengan studi in-sample); sensitivitas: lilin 1 mnt untuk jam pertama lalu 15 mnt (sama dengan mesin paper).
+- **Biaya:** praregistrasi `bersihPraReg` (x·0,9875²·5 − 0,004)/5 − 1; sensitivitas `bersihPaper` (GMGN konservatif).
+- **Jendela terpotong:** horizon 7 hari tetapi data berhenti di waktu analisis → posisi yang belum TP dan belum 7 hari = TERBUKA: dinilai
+  close terakhir (biasa) dan 0 (stres); token tanpa lilin > 24 jam sebelum akhir data = 0 (sama dengan studi in-sample).
+- **Endpoint primer:** (1) rata-rata hasil bersih per posisi r80 (biasa & stres); (2) selisih per PELUANG r80 − rk (idle = 0), bootstrap blok
+  per hari sinyal 90 %. **Kriteria "terkonfirmasi"**: (1) > 0 pada valuasi stres DAN batas bawah interval (2) > 0. **"Gagal"**: (1) ≤ 0 pada
+  valuasi biasa. Selain itu "belum konklusif". Tidak ada varian lain yang diuji di holdout (bukan grid).
+- **Sekunder (dilaporkan, bukan kriteria):** r70; semesta as-of call PERTAMA $200K–$1 jt pada periode yang sama dengan aturan r80 yang sama.
+- **Audit:** reimplementasi independen oleh agen terpisah dari data lilin mentah + tinjauan adversarial look-ahead sebelum hasil dipakai.
