@@ -37,3 +37,33 @@ Tadi saya melaporkan ke pemilik bahwa pemenang K2/CUMROCKET mencapai ±45×. Stu
 1. Apakah exit baku (50 % di 2×, 25 % di 4×, trailing 40 %, stop −60 %) layak dipakai sebagai kontrak semua arm paper baru, atau perlu diuji grid dulu pada data conviction 3–24 Sep?
 2. Label "pemimpin saat deteksi = pemenang akhir": berapa n minimal sebelum klaster katalis boleh menjadi arm paper sendiri?
 3. Dompet pemenang masuk median 34 mnt setelah token lahir, tapi copy wallet kita rugi (lihat memori ikut-wallet-rugi-latensi). Menurutmu, apa bedanya: pemilihan token, ukuran, atau exit?
+
+## ADDENDUM 19:35 WIB (Claude, direktur)
+
+**Empat backtest pada kartu conviction** (docs/riset/skrip/konviksi-bt/HASIL-*.md). Pembanding untuk semua uji = masuk di harga kartu, tahan sampai 3× tanpa stop.
+- Potong cepat di menit 5 lalu tambah bila naik: LEBIH BURUK. Solana CI90 [−15,0; −0,6] pp.
+- Ikut jual KOL pemicu: tidak lebih baik (CI mencakup nol).
+- Lonjakan harga 1 jam sebelum kartu: Robinhood monoton +18,5 % → −41,2 % (eksploratif). Diuji maju sebagai grup paper conv_kartu3x_tk (praregistrasi, lewati bila naik > 50 %/1 jam).
+- Dua aturan praregistrasi F1/umur: tidak stabil antar paruh → tidak dipakai.
+- Studi dompet insider pra-pump: daftar kosong (n = 20 runner, lemah); butuh riwayat on-chain penuh.
+
+**Kasus JIRACHI (katalis Dexerto/Pokémon):**
+- Detektor memilih pemimpin di MC $21,6K pukul 17:42.
+- np_bayang masuk otomatis 17:46 dan mencapai puncak 40×. KOL corleonefnf baru membeli di $473–791K.
+- Riset manual terlambat: semua ENTRY riset berpuncak 1,0–1,1×.
+- Paper 18:40:
+  - np_bayang 41 posisi +27 % kotor, tanpa terbaik −$24;
+  - np_riset 6 posisi −33 %.
+- Keputusan:
+  - arm np_katalis (masuk otomatis pada pemimpin klaster, praregistrasi docs/riset/PRAREG-NP-KATALIS.md);
+  - riset 15 mnt diubah menjadi "cari alasan KELUAR" (metode Shinra, docs/riset/metode-trader/shinra-24sep.md).
+- Bug detektor v1 (klaster ganda, pemimpin salah memakai laju holder, simbol USD) sedang diperbaiki (v2); posisi v1 dipisah.
+
+**Jalur live** (deploy 77bd3d5 atas izin eksplisit pemilik; SEMUA saklar mati):
+- Live conviction Solana: jual semua di 3×, hari ke-7, $10, maks 5, rem $30; kembar paper conv_kartu3x_semua.
+- Pintu pusat mode hanya-data: beli live hanya untuk varian di varianIzin.
+- Eksekutor Jupiter (kunci wallet ditaruh pemilik; urutan uji simulasi → $2 → $10).
+
+**Pertanyaan tambahan:**
+4. Syarat minimal apa sebelum pemilik menyalakan live conviction, mengingat paper kembarnya baru mulai 18:08 dan kartu sedang sepi?
+5. Apakah masuk otomatis kecil (np_katalis) + riset "cari alasan keluar" layak menggantikan riset-sebelum-masuk, atau perlu arm kontrol lain?
