@@ -972,7 +972,9 @@ export async function startBot(): Promise<boolean> {
       const { kirimKartuLewatAkun } = await import("./sesiPengguna.js");
       if (await kirimKartuLewatAkun(topik, t.threadId, pesan).catch(() => false)) return;
     }
-    await m.kirimKeTopik(topik, pesan, { ke: (chat, teks, thread) => sendMessageKe(chat, teks, true, thread), utama: (teks) => sendMessage(teks) });
+    // utama pakai sendMessageKe (bukan sendMessage) — kartu PIPA berformat HTML, sendMessage polos pakai parse_mode Markdown
+    // dan menolaknya ("can't parse entities"); sendMessageKe(markdown=true) sudah mendeteksi tag HTML lewat regex.
+    await m.kirimKeTopik(topik, pesan, { ke: (chat, teks, thread) => sendMessageKe(chat, teks, true, thread), utama: (teks) => sendMessageKe(chatId, teks, true) });
   });
 
   // Proposal baru dari pipeline → kirim dengan tombol / auto-aktivasi
