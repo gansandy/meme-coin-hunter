@@ -146,6 +146,64 @@ ribuan beli bot serupa nilainya, dan tidak bisa dipisahkan hanya dari besaran tr
 Anggaran dipakai: 13 panggilan `pool_recent_trades` + 2 panggilan `trader_profile` (31 dompet) = 15 dari 25
 Bitquery; ±30 menit.
 
+## 6. Uji ulang berbasis perilaku (koreksi pemilik: 100–300 token/minggu wajar) — 25 Sep
+
+**Koreksi pemilik**: "kalau main new pair ya bisa 100 hingga 300 token seminggu, masuk akal" — jadi ambang
+"≥70 token/minggu = pasti bot" di §5 **salah** untuk trader new pair manusia aktif. Ditinjau ulang dengan kriteria
+perilaku, bukan jumlah token.
+
+**Kendala data**: daftar 31 alamat §5 (dari saringan "beli $2–20, muncul di ≥4 dari 12 CA noid") **tidak
+tersimpan** — hanya rentang agregat (70–72.040 token/minggu) yang tercatat di prosa; JSON riset
+(`noid-saringan-dompet.json`) cuma menyimpan 4 dompet dari metode berbeda (Langkah B, top-100 profit GMGN).
+Upaya menyusun ulang 31 alamat via `pool_recent_trades` (6 CA, oldest+buy$2-20) **gagal total**: kredit
+Bitquery MCP sudah habis ("account has spent all credits") — 0 dari 6 panggilan berhasil, tidak ada `trader_profile`
+yang bisa dijalankan sama sekali hari ini. Jadi §6 **tidak bisa** menguji 31 kandidat asli; diuji 2 dompet yang
+alamatnya masih ada (dari Langkah B, ≥3 dari 13 CA noid) via GMGN web sebagai spot-check pengganti.
+
+| dompet | token/minggu (Bitquery, 24 Sep) | uji perilaku GMGN (25 Sep) | vonis |
+|---|---:|---|---|
+| `9WwXHALYURoBX1boPygDaeVZ9hp3jW2VQfSvHSM74c1X` | 70 (di bawah rentang 100–300 pemilik) | Holdings/Trades: ≥8 posisi dengan **ukuran beli seragam $11,12–$11,50** (RETIRE, Claude, ANTHRO, POX, APE, ALCHEM, dst — beda token, beda hari, nilai beli hampir identik); beberapa lain $10–34 tak jauh beda. CV ukuran beli sangat rendah untuk mayoritas transaksi. | **BOT** (sniper jumlah-tetap) — count rendah tapi pola beli seragam adalah penanda bot yang lebih kuat daripada token/minggu |
+| `8b5kXvEuM3LG2aG4DCdRjZHDFu3wPifdx5K8RMTY32ab` | 169 (DI DALAM rentang 100–300 "wajar" pemilik) | Holdings/Trades: hold time TURF 45d, CHEESE 3m, "↑" 1m, 째무 3m, AIFC 1m, DOGE 1m, TILOX 41d — **mayoritas posisi dijual dalam <5 menit**, beberapa <1 menit; ukuran beli bervariasi luas ($11–$350, CV tinggi, jadi bukan sniper jumlah-tetap). | **BOT/scalper** — meski token/minggu-nya kini "masuk akal" secara jumlah per koreksi pemilik, hold time sub-menit pada hampir semua posisi tetap ciri bot, bukan manusia yang mantengin chart |
+
+Kedua dompet juga sama-sama membeli `SVDu...G3gb` (salah satu dari 3 CA noid yang TIDAK ada call awsnum
+sebelumnya) — konsisten dengan §3/§5: ini kolam sniper/early-buyer umum di token baru pump.fun, bukan
+pengikut noid yang spesifik.
+
+**Kesimpulan §6 (jujur, terbatas)**:
+1. **Koreksi pemilik soal ambang benar secara prinsip** — jumlah token/minggu sendirian bukan bukti bot; 169
+   token/minggu (dompet ke-2) memang wajar untuk trader new-pair aktif dan sebelumnya salah dikategorikan
+   "bot sapu sedang" hanya dari angka itu.
+2. **Tapi kedua spot-check tetap berakhir BOT** ketika diuji dengan perilaku (ukuran beli seragam pada dompet
+   1; hold time sub-menit hampir universal pada dompet 2) — jadi revisi ambang **tidak otomatis mengubah
+   vonis** dompet manapun yang sempat diuji; ia mengubah *metode* penilaian dari "count saja" ke "count +
+   perilaku", dan perilaku tetap menang.
+3. **Tidak bisa disimpulkan untuk 31 kandidat asli §5** — datanya hilang dan Bitquery mati hari ini. Kalau
+   ingin menuntaskan uji perilaku pada kandidat ≤400 token/minggu yang sebenarnya (bukan pengganti ini),
+   §5 perlu diulang dari nol (12 panggilan `pool_recent_trades` window $2–20 + simpan daftar 31 alamat ke JSON
+   kali ini) setelah kredit Bitquery pulih.
+4. **Jam aktif (WIB) & CV numerik presisi tidak terverifikasi** — GMGN web hanya menampilkan waktu relatif
+   ("5h", "10h" lalu) di tampilan Holdings, bukan timestamp absolut; tanpa Bitquery `trader_trades`
+   (mati hari ini), distribusi jam tidur tidak bisa dihitung. Vonis di atas murni dari hold-duration dan
+   ukuran-beli yang memang tersedia di GMGN.
+
+### Langkah 3 — cek kode: apakah ada aturan buang-dompet murni dari jumlah token?
+
+Diperiksa `src2/belajar/bukuPraPump.ts` (skoring insider) dan `src2/belajar/walletMemori.ts` (skoring wallet):
+tidak ada yang membuang/menandai dompet sebagai bot HANYA dari `n_token`/`sprayIndex`. Satu-satunya aturan
+terkait ada di `walletMemori.ts:614-622` (`hitungSkorEdge`): `sprayIndex` (token unik 7 hari / 7) hanya
+menurunkan skor (`faktorSpray` ×0,4 pada >10/hari, ×0,7 pada 5–10/hari) bila `sprayTerbuktiJelek` — yaitu
+**hasil sudah terbukti jelek** (`nDinilai >= 5 && hitRunnerSusut < 0.2`), bukan count sendirian. Ini sudah
+sejalan dengan memori "spray-produktif" (12 Sep: penalti spray hanya bila hasil terbukti jelek) — **tidak
+perlu diubah**.
+
+**Namun** ambang `sprayIndex` itu sendiri (>10 token/hari ≈ >70/minggu untuk penalti penuh, 5–10/hari ≈
+35–70/minggu untuk penalti sebagian) memakai angka yang persis di titik yang baru dikoreksi pemilik sebagai
+"masih wajar untuk trader new-pair aktif" (100–300/minggu ≈ 14–43/hari). Karena penalti ini tetap digerbangi
+hasil buruk (bukan exclude keras), risikonya kecil — tapi **usul konkret** (belum diterapkan, kode tidak
+diubah): naikkan ambang `sprayIndex` di `hitungSkorEdge` dari `>10`/`5–10` per hari menjadi mendekati
+`>43`/`15–43` per hari (selaras 100–300/minggu), supaya trader new-pair manusia yang genuinely aktif tidak
+kena penalti spray hanya karena frekuensi, tetap dengan gerbang `sprayTerbuktiJelek` yang sudah benar.
+
 ## Batasan
 
 - Sampel 1 hari (24 Sep), 13 CA noid, 259 call awsnum pembanding — kecil untuk kesimpulan kuat.
