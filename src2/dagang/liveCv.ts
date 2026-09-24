@@ -49,6 +49,7 @@ import { modeEksekutorCv } from "./jupiterSolana.js";
 import { kunciApiTrade } from "./gmgnTrade.js";
 import { hargaIndependen } from "./penjagaHarga.js";
 import { desimalMintSolanaRpc } from "./solanaRpc.js";
+import { dalamJamWib } from "../belajar/conviction.js";
 
 // Kembar paper = aturan yang TERBUKTI di backtest (konviksi-bt c_tp3: jual SEMUA di 3×, tanpa stop, horizon 7 hari) — direktur 24 Sep.
 export const GRUP_KEMBAR_CV = "conv_kartu3x_semua";
@@ -202,6 +203,8 @@ export function saklarCv(chain: string): string | null {
   if (!cv.chains.includes(chain as never)) return `chain ${chain} bukan chain CV`;
   if (!cfg.gmgnTrade.chains.includes(chain as never)) return `chain ${chain} tidak di gmgnTrade.chains`;
   if (cfg.gmgnTrade.konfirmasi) return "mode konfirmasi tombol belum didukung CV";
+  // JAM WIB (24 Sep, docs/riset/skrip/konviksi-bt/HASIL-JAM-TAMBAH.md): null = semua jam, perilaku baku tidak berubah.
+  if (!dalamJamWib(deps.sekarang(), cv.jamWib)) return "di luar jam";
   return null;
 }
 

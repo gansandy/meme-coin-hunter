@@ -826,6 +826,9 @@ export const ConfigSchema = z.object({
       moonbagTrailingPct: z.number().min(5).max(95).nullable().default(null),
       // null = ikut gmgnTrade.mcapMaksMasukUsd ($500k); 0 = tanpa batas. Backtest: 236/281 kartu matang MC > $1 jt.
       mcapMaksMasukUsd: z.number().min(0).nullable().default(null),
+      // JAM WIB (24 Sep, docs/riset/skrip/konviksi-bt/HASIL-JAM-TAMBAH.md): jendela WIB [dari, sampai) untuk beli live CV
+      // (melewati tengah malam bila dari > sampai, mis. 21→7 = 21:00–06:59). null = semua jam (baku, perilaku tidak berubah).
+      jamWib: z.object({ dari: z.number().int().min(0).max(23), sampai: z.number().int().min(0).max(23) }).nullable().default(null),
       // EKSEKUTOR (24 Sep 2026, izin pemilik): "gmgn" = jalur lama (swap + order TP di server GMGN, fee GMGN 1 %/kaki);
       // "jupiter" = swap Jupiter dari wallet SENDIRI (src2/dagang/eksekutorJupiter.ts; hanya fee AMM + jaringan/prioritas; TANPA
       // order di server → exit 3× & hari ke-7 oleh job live-cv); "jupiter-simulasi" = bangun + simulateTransaction, TIDAK mengirim.
@@ -839,7 +842,7 @@ export const ConfigSchema = z.object({
         maksPrioritasLamports: z.number().int().min(0).max(5_000_000).default(200_000),
         batasWaktuKonfirmasiDetik: z.number().min(10).max(300).default(60),
       }).default({ fileKunci: "config/solana-kunci.json", pubkeySimulasi: null, slippageBps: 300, maksPrioritasLamports: 200_000, batasWaktuKonfirmasiDetik: 60 }),
-    }).default({ aktif: false, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null, eksekutor: "gmgn", jupiter: { fileKunci: "config/solana-kunci.json", pubkeySimulasi: null, slippageBps: 300, maksPrioritasLamports: 200_000, batasWaktuKonfirmasiDetik: 60 } }),
+    }).default({ aktif: false, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null, jamWib: null, eksekutor: "gmgn", jupiter: { fileKunci: "config/solana-kunci.json", pubkeySimulasi: null, slippageBps: 300, maksPrioritasLamports: 200_000, batasWaktuKonfirmasiDetik: 60 } }),
     // true = setiap beli live minta tombol konfirmasi di Telegram (3 menit); false = otomatis
     konfirmasi: z.boolean().default(false),
     pollDetik: z.number().min(1).default(3),
@@ -865,7 +868,7 @@ export const ConfigSchema = z.object({
       umurMaksJamChain: { solana: 24, robinhood: 24 }, varianBebas: ["PT", "AP", "MK"], hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
     },
     likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, priorityFeeSol: 0.0005, tipFeeSol: 0.0002, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
-    cv: { aktif: false, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null, eksekutor: "gmgn", jupiter: { fileKunci: "config/solana-kunci.json", pubkeySimulasi: null, slippageBps: 300, maksPrioritasLamports: 200_000, batasWaktuKonfirmasiDetik: 60 } },
+    cv: { aktif: false, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null, jamWib: null, eksekutor: "gmgn", jupiter: { fileKunci: "config/solana-kunci.json", pubkeySimulasi: null, slippageBps: 300, maksPrioritasLamports: 200_000, batasWaktuKonfirmasiDetik: 60 } },
     antiKejarPct: 40, antiKejarTraderKali: 1.3, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10CekChains: ["bsc", "solana"], liqMinMasukChainUsd: { solana: 15_000 }, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30, mcapMaksMasukUsd: 500_000,
     pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 51, tanpaSl: false, hanyaCadanganVarian: ["F4R"], slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 },
     tokenNative: {
@@ -2527,19 +2530,24 @@ export const ConfigSchema = z.object({
       // Praregistrasi "TANPA KEJAR" (24 Sep, docs/riset/skrip/konviksi-bt/PRAREG-TANPA-KEJAR.md): lewati kartu bila harga
       // sudah naik lebih dari ini dalam 60 mnt sebelum kartu. null = tanpa saringan (grup lama, perilaku tidak berubah).
       maksNaik1jPct: z.number().nullable().default(null),
+      // Saringan CHAIN & JAM WIB (24 Sep, docs/riset/skrip/konviksi-bt/HASIL-JAM-TAMBAH.md & PRAREG-MALAM.md): null/absen
+      // = tanpa saringan (grup lama, perilaku tidak berubah). jamWib = jendela WIB [dari, sampai), melewati tengah malam
+      // bila dari > sampai (mis. 21→7 = 21:00–06:59).
+      chains: z.array(z.string()).nullable().default(null),
+      jamWib: z.object({ dari: z.number().int().min(0).max(23), sampai: z.number().int().min(0).max(23) }).nullable().default(null),
     })).default([
-      { nama: "awsnum", aktif: true, chat: "awsnumsignal", topikId: 6845, pengirim: [], polaTeks: "^🎯", tpModalX: 2, moonbagX: 14, rekening: null, maksNaik1jPct: null },
-      { nama: "wa_noin", aktif: false, chat: "wa:moonchad", topikId: null, pengirim: ["noin", "hiieell"], polaTeks: null, tpModalX: 2, moonbagX: 6, rekening: null, maksNaik1jPct: null },
-      { nama: "pemimpin", aktif: true, chat: "degentape:pemimpin", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 14, rekening: null, maksNaik1jPct: null },
-      { nama: "conv_f", aktif: true, chat: "internal:conviction_f", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 2, rekening: { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 }, maksNaik1jPct: null }, // averaging Solana: jual semua 2×
-      { nama: "conv_a", aktif: true, chat: "internal:conviction_a", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 2, rekening: { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 }, maksNaik1jPct: null }, // pembanding: beli pertama KOL Solana (sampel 1/3)
+      { nama: "awsnum", aktif: true, chat: "awsnumsignal", topikId: 6845, pengirim: [], polaTeks: "^🎯", tpModalX: 2, moonbagX: 14, rekening: null, maksNaik1jPct: null, chains: null, jamWib: null },
+      { nama: "wa_noin", aktif: false, chat: "wa:moonchad", topikId: null, pengirim: ["noin", "hiieell"], polaTeks: null, tpModalX: 2, moonbagX: 6, rekening: null, maksNaik1jPct: null, chains: null, jamWib: null },
+      { nama: "pemimpin", aktif: true, chat: "degentape:pemimpin", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 14, rekening: null, maksNaik1jPct: null, chains: null, jamWib: null },
+      { nama: "conv_f", aktif: true, chat: "internal:conviction_f", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 2, rekening: { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 }, maksNaik1jPct: null, chains: null, jamWib: null }, // averaging Solana: jual semua 2×
+      { nama: "conv_a", aktif: true, chat: "internal:conviction_a", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 2, rekening: { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 }, maksNaik1jPct: null, chains: null, jamWib: null }, // pembanding: beli pertama KOL Solana (sampel 1/3)
     ]),
   }).default({ aktif: true, maksNilaiPerTick: 10, modalUsd: 5, notifS50: false, runner: false, noid: { aktif: false, sampaiMs: 0 }, grup: [
-    { nama: "awsnum", aktif: true, chat: "awsnumsignal", topikId: 6845, pengirim: [], polaTeks: "^🎯", tpModalX: 2, moonbagX: 14, rekening: null, maksNaik1jPct: null },
-    { nama: "wa_noin", aktif: false, chat: "wa:moonchad", topikId: null, pengirim: ["noin", "hiieell"], polaTeks: null, tpModalX: 2, moonbagX: 6, rekening: null, maksNaik1jPct: null },
-    { nama: "pemimpin", aktif: true, chat: "degentape:pemimpin", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 14, rekening: null, maksNaik1jPct: null },
-    { nama: "conv_f", aktif: true, chat: "internal:conviction_f", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 2, rekening: { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 }, maksNaik1jPct: null }, // averaging Solana: jual semua 2×
-    { nama: "conv_a", aktif: true, chat: "internal:conviction_a", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 2, rekening: { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 }, maksNaik1jPct: null }, // pembanding: beli pertama KOL Solana (sampel 1/3)
+    { nama: "awsnum", aktif: true, chat: "awsnumsignal", topikId: 6845, pengirim: [], polaTeks: "^🎯", tpModalX: 2, moonbagX: 14, rekening: null, maksNaik1jPct: null, chains: null, jamWib: null },
+    { nama: "wa_noin", aktif: false, chat: "wa:moonchad", topikId: null, pengirim: ["noin", "hiieell"], polaTeks: null, tpModalX: 2, moonbagX: 6, rekening: null, maksNaik1jPct: null, chains: null, jamWib: null },
+    { nama: "pemimpin", aktif: true, chat: "degentape:pemimpin", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 14, rekening: null, maksNaik1jPct: null, chains: null, jamWib: null },
+    { nama: "conv_f", aktif: true, chat: "internal:conviction_f", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 2, rekening: { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 }, maksNaik1jPct: null, chains: null, jamWib: null }, // averaging Solana: jual semua 2×
+    { nama: "conv_a", aktif: true, chat: "internal:conviction_a", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 2, rekening: { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 }, maksNaik1jPct: null, chains: null, jamWib: null }, // pembanding: beli pertama KOL Solana (sampel 1/3)
   ] }),
   // TOPIK ⚡ EARLY (23 Sep 2026, pemilik): new pair cara Ponyin, cek & kirim dalam hitungan detik → src2/belajar/early.ts.
   early: z.object({

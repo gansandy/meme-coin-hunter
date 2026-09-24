@@ -33,7 +33,7 @@ function aturConfig(): void {
   cfg.hanyaData.aktif = false;
   const g = cfg.gmgnTrade;
   g.aktif = true; g.konfirmasi = false; g.chains = ["solana", "robinhood"];
-  g.cv = { aktif: true, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null, eksekutor: "gmgn", jupiter: { fileKunci: "config/solana-kunci.json", pubkeySimulasi: null, slippageBps: 300, maksPrioritasLamports: 200_000, batasWaktuKonfirmasiDetik: 60 } };
+  g.cv = { aktif: true, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null, jamWib: null, eksekutor: "gmgn", jupiter: { fileKunci: "config/solana-kunci.json", pubkeySimulasi: null, slippageBps: 300, maksPrioritasLamports: 200_000, batasWaktuKonfirmasiDetik: 60 } };
   g.maksPosisiLive = 20; g.maksBeliPerJam = 100; g.maksPosisiChain = { solana: 20 }; g.maksBeliPerJamChain = { solana: 100 }; g.maksBeliPerTokenPerHari = 1;
   // rem chain ASLI tetap diuji lewat kv live_jeda_chain_*; rem 7 hari dikosongkan supaya remChain tidak pernah memanggil saveConfig di uji
   g.maksRugiHarianChainUsd = {}; g.maksRugi7HariChainUsd = {};
@@ -116,6 +116,16 @@ console.log("\n1. SAKLAR — tidak ada beli, tidak ada baris");
   cfg.gmgnTrade.chains = ["solana"]; cfg.gmgnTrade.konfirmasi = true;
   r = await cvSetelahKartu(kartu("CAkonfirm1"));
   ok("mode konfirmasi tombol → diam (belum didukung CV)", r.hasil === "diam", JSON.stringify(r));
+  cfg.gmgnTrade.konfirmasi = false;
+  // JAM WIB (24 Sep, docs/riset/skrip/konviksi-bt/HASIL-JAM-TAMBAH.md): cv.jamWib null → baku, semua jam boleh (diuji di
+  // atas, tanpa jamWib diisi). Diisi → di luar jendela = diam "di luar jam", tanpa efek (sama seperti saklar lain di sini).
+  const wibMidnightUtc = Date.UTC(2026, 0, 1, 0, 0, 0) - 7 * 3_600_000;
+  const wibMs = (h: number, m = 0) => wibMidnightUtc + h * 3_600_000 + m * 60_000;
+  cfg.gmgnTrade.cv.jamWib = { dari: 21, sampai: 7 };
+  jam = wibMs(12, 0); // siang WIB → di luar jendela malam
+  r = await cvSetelahKartu(kartu("CAjamsiang"));
+  ok("jamWib diisi, siang WIB (di luar jendela) → diam 'di luar jam'", r.hasil === "diam" && r.alasan === "di luar jam", JSON.stringify(r));
+  cfg.gmgnTrade.cv.jamWib = null; jam = Date.now();
   ok("TIDAK ada beliLive dipanggil", beliPanggil.length === 0, String(beliPanggil.length));
   ok("TIDAK ada baris live_cv (saklar = tanpa efek)", nLiveCv(d) === 0, String(nLiveCv(d)));
 }

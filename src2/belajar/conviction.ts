@@ -167,6 +167,36 @@ export function bolehCatatTk(maksNaik1jPct: number | null, naik1j: number | null
   return { catat: true, alasanLewat: null };
 }
 
+// ============================================================================
+// SARINGAN CHAIN & JAM WIB (24 Sep 2026, docs/riset/skrip/konviksi-bt/HASIL-JAM-TAMBAH.md): kartu conviction Solana
+// jam 21:00–07:00 WIB (n 226, rata-rata +26,5 %, matang +121 %) jauh lebih baik dari 07:00–21:00 (−8,7 %); bootstrap
+// selisih +35 pp (CI90 [+18,6; +53,8], hipotesis ditulis sebelum data). Robinhood tidak signifikan → saringan opsional
+// per grup, tidak mengubah grup lama (chains/jamWib null/absen = tanpa saringan).
+// ============================================================================
+export interface JendelaJamWib { dari: number; sampai: number }
+
+/**
+ * FUNGSI MURNI: apakah `nowMs` (epoch ms UTC) jatuh dalam jendela jam WIB [dari, sampai) (WIB = UTC+7).
+ * Jendela melewati tengah malam bila dari > sampai (mis. {dari:21, sampai:7} = 21:00–06:59 WIB). null = tanpa saringan (selalu true).
+ */
+export function dalamJamWib(nowMs: number, jendela: JendelaJamWib | null): boolean {
+  if (!jendela) return true;
+  const jamWib = Math.floor(((nowMs + 7 * 3_600_000) % 86_400_000) / 3_600_000);
+  return jendela.dari <= jendela.sampai ? jamWib >= jendela.dari && jamWib < jendela.sampai : jamWib >= jendela.dari || jamWib < jendela.sampai;
+}
+
+/** FUNGSI MURNI: keputusan catat/lewati gabungan untuk grup ujiKertas — chain, jam WIB, lalu maksNaik1jPct (TANPA KEJAR). */
+export function bolehCatatGrup(
+  g: { maksNaik1jPct: number | null; chains?: string[] | null; jamWib?: JendelaJamWib | null },
+  chain: string,
+  nowMs: number,
+  naik1j: number | null,
+): { catat: boolean; alasanLewat: string | null } {
+  if (g.chains && !g.chains.includes(chain)) return { catat: false, alasanLewat: "chain" };
+  if (!dalamJamWib(nowMs, g.jamWib ?? null)) return { catat: false, alasanLewat: "jam" };
+  return bolehCatatTk(g.maksNaik1jPct, naik1j);
+}
+
 /** Jejak "dilewati" TANPA KEJAR: hitungan per grup per alasan per hari (kv), supaya penyebut terukur tanpa tabel baru. */
 function catatDilewatiTk(grup: string, alasanLewat: string, nowMs: number): void {
   const k = `conviction_tk_dilewati_${tanggal(nowMs)}`;
@@ -329,13 +359,13 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     // posisi paper di harga saat kartu (grup ujiKertas "conv_kartu", TP modal & rekening dari config). Tidak memengaruhi kartu/live.
     if (getConfig().ujiKertas.aktif) {
       // semua grup "conv_kartu*" (varian exit: 1,5× / 2× / 3× — keputusan direktur 24 Sep 17:00) mencatat kartu yang sama.
-      // Grup ber-maksNaik1jPct (praregistrasi TANPA KEJAR): lewati bila naik 60 mnt > ambang atau data kurang — grup lama
-      // (maksNaik1jPct null) tidak terpengaruh, bolehCatatTk selalu true untuknya.
+      // Grup ber-chains/jamWib/maksNaik1jPct: lewati bila chain tak cocok, di luar jam WIB, atau naik 60 mnt > ambang (TANPA
+      // KEJAR) / data kurang — grup lama (semua field null/absen) tidak terpengaruh, bolehCatatGrup selalu true untuknya.
       const alasanCall = `conviction-${h.pemicu.map((p) => p.jenis).join("+")}`;
       for (const g of getConfig().ujiKertas.grup.filter((x) => x.aktif && x.nama.startsWith("conv_kartu"))) {
         const naik1j = g.maksNaik1jPct !== null ? hitungNaik1j(a.chain!, a.ca!, nowMs) : null;
-        const { catat, alasanLewat } = bolehCatatTk(g.maksNaik1jPct, naik1j);
-        if (!catat) { logger.info({ grup: g.nama, ca: a.ca, naik1j, ambang: g.maksNaik1jPct }, `conviction: paper ${g.nama} dilewati (${alasanLewat})`); catatDilewatiTk(g.nama, alasanLewat!, nowMs); continue; }
+        const { catat, alasanLewat } = bolehCatatGrup(g, a.chain!, nowMs, naik1j);
+        if (!catat) { logger.info({ grup: g.nama, ca: a.ca, naik1j, ambang: g.maksNaik1jPct, chains: g.chains, jamWib: g.jamWib }, `conviction: paper ${g.nama} dilewati (${alasanLewat})`); catatDilewatiTk(g.nama, alasanLewat!, nowMs); continue; }
         void import("./ujiKertas.js").then((m) => m.catatCaUji(g, a.ca!, a.chain as Chain, alasanCall, nowMs, nowMs))
           .catch((err) => logger.warn({ err: String(err) }, `conviction: catat paper ${g.nama} gagal`));
       }

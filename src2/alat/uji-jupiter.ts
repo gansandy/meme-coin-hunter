@@ -144,7 +144,7 @@ function aturConfig(): void {
   cfg.hanyaData.aktif = false; cfg.hanyaData.varianIzin = [];
   const g = cfg.gmgnTrade;
   g.aktif = true; g.konfirmasi = false; g.chains = ["solana"]; g.walletSolana = "WalletGmgnUji1111111111111111111111111111111";
-  g.cv = { aktif: true, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null, eksekutor: "jupiter", jupiter: { fileKunci: "config/solana-kunci.json", pubkeySimulasi: null, slippageBps: 300, maksPrioritasLamports: 200_000, batasWaktuKonfirmasiDetik: 60 } };
+  g.cv = { aktif: true, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null, jamWib: null, eksekutor: "jupiter", jupiter: { fileKunci: "config/solana-kunci.json", pubkeySimulasi: null, slippageBps: 300, maksPrioritasLamports: 200_000, batasWaktuKonfirmasiDetik: 60 } };
   g.maksPosisiLive = 20; g.maksBeliPerJam = 100; g.maksPosisiChain = { solana: 20 }; g.maksBeliPerJamChain = { solana: 100 }; g.maksBeliPerTokenPerHari = 5;
   g.maksRugiHarianChainUsd = {}; g.maksRugi7HariChainUsd = {}; g.maksRugiHarianUsd = 1_000;
   g.modalPctSaldo = {};

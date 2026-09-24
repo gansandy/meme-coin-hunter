@@ -2,7 +2,7 @@
 //   npx tsx src2/alat/uji-conviction-tk.ts
 import Database from "better-sqlite3";
 import { jalankanMigrasiKe, _pakaiDbUntukUji } from "../db/database.js";
-import { naik1jPct, hitungNaik1j, bolehCatatTk } from "../belajar/conviction.js";
+import { naik1jPct, hitungNaik1j, bolehCatatTk, dalamJamWib, bolehCatatGrup } from "../belajar/conviction.js";
 
 let lulus = 0, gagal = 0;
 const uji = (n: string, ok: boolean, d?: unknown) => { if (ok) { lulus++; console.log(`  ✓ ${n}`); } else { gagal++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
@@ -72,6 +72,47 @@ console.log("== hitungNaik1j: query DB berindeks + toleransi snapshot ==");
   uji("snapshot 60 mnt terdekat ke tanda dipakai (2,0 bukan 4,0) → +50%", r5 !== null && Math.abs(r5 - 50) < 1e-6, r5);
 
   _pakaiDbUntukUji(null);
+}
+
+console.log("== dalamJamWib: jendela WIB (UTC+7), melewati tengah malam ==");
+{
+  // WIB tengah malam (00:00) = UTC 17:00 hari sebelumnya. wibMs(h, m) = ms epoch pada jam WIB h:m di tanggal acuan.
+  const wibMidnightUtc = Date.UTC(2026, 0, 1, 0, 0, 0) - 7 * 3_600_000;
+  const wibMs = (h: number, m = 0) => wibMidnightUtc + h * 3_600_000 + m * 60_000;
+  const jendela = { dari: 21, sampai: 7 };
+  uji("null → selalu true (tanpa saringan)", dalamJamWib(wibMs(12), null));
+  uji("20:59 WIB → tidak (sebelum jendela)", !dalamJamWib(wibMs(20, 59), jendela));
+  uji("21:00 WIB → ya (tepat mulai)", dalamJamWib(wibMs(21, 0), jendela));
+  uji("23:59 WIB → ya (dalam jendela, sebelum tengah malam)", dalamJamWib(wibMs(23, 59), jendela));
+  uji("00:00 WIB → ya (sesudah tengah malam)", dalamJamWib(wibMs(0, 0), jendela));
+  uji("06:59 WIB → ya (tepat sebelum akhir)", dalamJamWib(wibMs(6, 59), jendela));
+  uji("07:00 WIB → tidak (tepat akhir, eksklusif)", !dalamJamWib(wibMs(7, 0), jendela));
+  uji("12:00 WIB → tidak (siang, luar jendela)", !dalamJamWib(wibMs(12, 0), jendela));
+  const siang = { dari: 7, sampai: 21 }; // jendela biasa (tanpa lewat tengah malam)
+  uji("jendela biasa 7→21: 12:00 → ya", dalamJamWib(wibMs(12, 0), siang));
+  uji("jendela biasa 7→21: 21:00 → tidak (eksklusif)", !dalamJamWib(wibMs(21, 0), siang));
+  uji("jendela biasa 7→21: 06:59 → tidak", !dalamJamWib(wibMs(6, 59), siang));
+}
+
+console.log("== bolehCatatGrup: gabungan chain + jam WIB + maksNaik1jPct ==");
+{
+  const wibMidnightUtc = Date.UTC(2026, 0, 1, 0, 0, 0) - 7 * 3_600_000;
+  const wibMs = (h: number, m = 0) => wibMidnightUtc + h * 3_600_000 + m * 60_000;
+  const malam = wibMs(22, 0), siang = wibMs(12, 0);
+  uji("grup lama (semua null/absen) → selalu catat siang & malam", bolehCatatGrup({ maksNaik1jPct: null }, "solana", siang, null).catat && bolehCatatGrup({ maksNaik1jPct: null }, "bsc", malam, 999).catat);
+  const gChain = { maksNaik1jPct: null, chains: ["solana"] };
+  uji("chain cocok (solana) → catat", bolehCatatGrup(gChain, "solana", siang, null).catat);
+  const rTolakChain = bolehCatatGrup(gChain, "bsc", siang, null);
+  uji("chain tidak cocok (bsc, grup solana-only) → lewati alasan 'chain'", !rTolakChain.catat && rTolakChain.alasanLewat === "chain", JSON.stringify(rTolakChain));
+  const gJam = { maksNaik1jPct: null, jamWib: { dari: 21, sampai: 7 } };
+  uji("dalam jam WIB (malam) → catat", bolehCatatGrup(gJam, "solana", malam, null).catat);
+  const rTolakJam = bolehCatatGrup(gJam, "solana", siang, null);
+  uji("di luar jam WIB (siang) → lewati alasan 'jam'", !rTolakJam.catat && rTolakJam.alasanLewat === "jam", JSON.stringify(rTolakJam));
+  // gabungan: chain & jam lolos, lalu maksNaik1jPct tetap berlaku sesudahnya
+  const gGabung = { maksNaik1jPct: 50, chains: ["solana"], jamWib: { dari: 21, sampai: 7 } };
+  uji("chain & jam lolos, naik1j 80% > ambang 50% → tetap lewati (alasan naik)", !bolehCatatGrup(gGabung, "solana", malam, 80).catat && bolehCatatGrup(gGabung, "solana", malam, 80).alasanLewat === "naik 80%");
+  uji("chain & jam & naik1j semua lolos → catat", bolehCatatGrup(gGabung, "solana", malam, 20).catat);
+  uji("chain gagal duluan (bsc) → alasan 'chain', bukan dievaluasi jam/naik dulu", bolehCatatGrup(gGabung, "bsc", siang, 20).alasanLewat === "chain");
 }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
