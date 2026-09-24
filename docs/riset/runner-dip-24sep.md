@@ -103,3 +103,5 @@ pada 2 token (dicek terpisah).
 ≥ $1 jt; menunggu kapitulasi merugi lebih kecil"). r80 tidak dipakai untuk uang live dan TIDAK di-tuning ulang. Arm paper r70/r80/rk tetap
 berjalan sesuai praregistrasi (data prospektif independen). Laporan pematangan informatif sesudah 28 Sep 13:00 (horizon sinyal holdout
 terakhir) — vonis holdout tetap GAGAL apa pun hasilnya.
+Cek urutan (13:50): 20/61 sinyal punya call ≥ $1 jt lebih AWAL menurut waktu (1–149 mnt) yang masuk DB belakangan (id lebih besar); pemilihan
+menurut id = perilaku produksi (`catatSinyalRunnerTick`) sesuai praregistrasi, jadi dipertahankan; 1 token call paling awalnya < 17 Sep 08:30.
