@@ -340,6 +340,14 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
           .catch((err) => logger.warn({ err: String(err) }, `conviction: catat paper ${g.nama} gagal`));
       }
     }
+    // LIVE CV (24 Sep 2026): kartu yang sama → jalur beli live varian CV (src2/dagang/liveCv.ts). Saklar gmgnTrade.cv.aktif BAKU
+    // MATI; semua gerbang lain (hanyaData, chain, rem, satu beli per token) di dalam cvSetelahKartu. Tidak memengaruhi kartu/paper.
+    if (getConfig().gmgnTrade.cv.aktif) {
+      const alasanCv = `conviction-${h.pemicu.map((p) => p.jenis).join("+")}`;
+      void import("../dagang/liveCv.js").then((m) => m.cvSetelahKartu({ chain: a.chain!, ca: a.ca!, symbol: sym, kartuPada: nowMs, alasan: alasanCv }))
+        .then((r) => { if (r.hasil !== "diam") logger.info({ ca: a.ca, ...r }, "conviction: live CV"); })
+        .catch((err) => logger.warn({ err: String(err) }, "conviction: live CV gagal"));
+    }
   }
   kvSetJson("conviction_kirim_jam", kirimJam);
   if (out.kandidat || out.kartu) logger.info(out, "conviction");

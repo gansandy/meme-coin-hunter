@@ -809,6 +809,24 @@ export const ConfigSchema = z.object({
       slDasarLantaiPct: z.number().min(0).default(12),
       slDasarJangkarUsd: z.number().min(1).default(2),
     }).default({ aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 51, tanpaSl: false, hanyaCadanganVarian: ["F4R"], slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 }),
+    // VARIAN LIVE CV — kartu CONVICTION Solana (24 Sep 2026; backtest docs/riset/skrip/konviksi-bt/HASIL*.md: masuk di harga
+    // kartu, tahan tanpa stop sampai 3×; stop/potong cepat/ikut jual KOL semuanya memperburuk). Kembar paper = ujiKertas
+    // grup "conv_kartu3x". Modul src2/dagang/liveCv.ts; uji src2/alat/uji-live-cv.ts. BAKU MATI — hanya pemilik yang menyalakan.
+    // Beli hanya bila cv.aktif && !hanyaData.aktif && gmgnTrade.aktif (tidak dijeda) && chain di cv.chains DAN gmgnTrade.chains.
+    // Exit: jual 1/tpModalX posisi (= modal) di tpModalX × harga isi nyata, sisa = moonbag dijual di moonbagX grup kembar (14×)
+    // atau hari ke-7. TANPA loss_stop. Rem: rugi CV (terealisasi + belum) ≤ −batasRugiTotalUsd → cv.aktif dimatikan otomatis.
+    cv: z.object({
+      aktif: z.boolean().default(false),
+      chains: z.array(z.enum(["solana", "bsc", "base", "robinhood", "arc"])).default(["solana"]),
+      modalUsd: z.number().min(1).default(10),
+      maksPosisi: z.number().int().min(1).default(5),
+      batasRugiTotalUsd: z.number().min(1).default(30),
+      tpModalX: z.number().min(1.1).default(3),
+      // null = moonbag tanpa trailing (kembar paper); angka = trailing sisa sesudah TP modal (GMGN + cadangan bot)
+      moonbagTrailingPct: z.number().min(5).max(95).nullable().default(null),
+      // null = ikut gmgnTrade.mcapMaksMasukUsd ($500k); 0 = tanpa batas. Backtest: 236/281 kartu matang MC > $1 jt.
+      mcapMaksMasukUsd: z.number().min(0).nullable().default(null),
+    }).default({ aktif: false, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null }),
     // true = setiap beli live minta tombol konfirmasi di Telegram (3 menit); false = otomatis
     konfirmasi: z.boolean().default(false),
     pollDetik: z.number().min(1).default(3),
@@ -834,6 +852,7 @@ export const ConfigSchema = z.object({
       umurMaksJamChain: { solana: 24, robinhood: 24 }, varianBebas: ["PT", "AP", "MK"], hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
     },
     likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, priorityFeeSol: 0.0005, tipFeeSol: 0.0002, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
+    cv: { aktif: false, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null },
     antiKejarPct: 40, antiKejarTraderKali: 1.3, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10CekChains: ["bsc", "solana"], liqMinMasukChainUsd: { solana: 15_000 }, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30, mcapMaksMasukUsd: 500_000,
     pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 51, tanpaSl: false, hanyaCadanganVarian: ["F4R"], slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 },
     tokenNative: {

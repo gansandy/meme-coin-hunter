@@ -301,7 +301,12 @@ export interface PermintaanBeli {
   /** Rencana keluar paper (untuk jaring pengaman sisi server GMGN) */
   slPct?: number | null;
   tps?: Array<{ naikPct: number; jualPorsi: number }>;
+  /** Batas mcap masuk khusus permintaan ini (varian CV); undefined = gmgnTrade.mcapMaksMasukUsd. 0 = tanpa batas. */
+  mcapMaksUsd?: number;
 }
+
+/** Varian live kartu CONVICTION (src2/dagang/liveCv.ts). Exit: TP modal + moonbag, TANPA loss_stop. */
+export const VARIAN_LIVE_CV = "CV";
 
 // ---------- JARING PENGAMAN KEDUA: order kondisi di server GMGN ----------
 // Ditempelkan ke swap beli (condition_orders, sell_ratio_type hold_amount = % dari yang masih dipegang saat
@@ -310,9 +315,19 @@ export interface PermintaanBeli {
 // trailingSetelahPct dengan drawdown trailingDrawdownPct. TP bertahap tetap urusan bot (kehilangan sebagian
 // profit tidak "menghancurkan"; kehilangan modal iya). Bila bot mati atau umpannya rusak, GMGN tetap
 // mengeksekusi (latensi server GMGN < 0,3 dtk).
-function kondisiPengaman(p: PermintaanBeli): KondisiOrder[] | null {
+export function kondisiPengaman(p: PermintaanBeli): KondisiOrder[] | null {
   const c = getConfig().gmgnTrade.pengamanServer;
   if (!c.aktif) return null;
+  // VARIAN CV (24 Sep 2026): TP modal + moonbag dari p.tps, trailing hanya bila cv.moonbagTrailingPct diisi, TANPA loss_stop
+  // (backtest kartu conviction: stop apa pun memperburuk). Varian lain tidak melewati cabang ini.
+  if (p.varian === VARIAN_LIVE_CV) {
+    const daftarCv: KondisiOrder[] = (p.tps ?? []).map((tp) => ({ order_type: "profit_stop", side: "sell", price_scale: String(Math.round(tp.naikPct)), sell_ratio: String(Math.round(tp.jualPorsi * 100)) }));
+    const trail = getConfig().gmgnTrade.cv.moonbagTrailingPct;
+    if (trail !== null && p.tps && p.tps.length > 0) {
+      daftarCv.push({ order_type: "profit_stop_trace", side: "sell", price_scale: String(Math.round(Math.min(...p.tps.map((t) => t.naikPct)))), sell_ratio: "100", drawdown_rate: String(trail) });
+    }
+    return daftarCv.length ? daftarCv : null;
+  }
   const sl = p.slPct ?? getConfig().strategi.stopLossPct;
   // 6 Sep 2026 00:40 ($Ponsan): exit live DIPEGANG GMGN SEPENUHNYA, relatif ke harga beli LIVE (bukan paper):
   // TP bertahap sesuai rencana (hold_amount = porsi dari sisa, sama dengan semantik paper), trailing sisa
@@ -468,6 +483,19 @@ export async function rekonsiliasiPosisiLive(lp0: LivePositionRow): Promise<void
   } catch (err) {
     logger.warn({ err: String(err), lp: lp.id }, "rekonsiliasi posisi live gagal");
   }
+}
+
+/**
+ * Porsi token posisi live yang MASIH ada di wallet (saldo on-chain ÷ jumlah beli), HANYA MEMBACA (24 Sep 2026, varian CV):
+ * pembukuan penjualan GMGN tetap satu penulis (rekonsiliasiPosisiLive di liveTick). null = saldo/jumlah beli tak terbaca.
+ */
+export async function porsiSaldoLive(lp: LivePositionRow): Promise<number | null> {
+  const wallet = walletUntuk(lp.chain as Chain);
+  const beli = tokenDibeli(lp);
+  if (!wallet || !beli || beli <= 0n) return null;
+  const saldo = await saldoToken(lp.chain as Chain, wallet, lp.token_address);
+  if (saldo === null) return null;
+  return Number((saldo * 10_000n) / beli) / 10_000;
 }
 
 interface HasilPindaiJualLuar { nativeOut: number; tokenKeluar: bigint; hashPertama: string | null }
@@ -692,13 +720,14 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
       const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: ${secSegar.isHoneypot === true ? "honeypot" : `pajak beli ${secSegar.buyTaxPct ?? "?"}% / jual ${secSegar.sellTaxPct ?? "?"}%`} — tidak dibeli live.`; notify(_p); logger.info(_p); return null;
     }
   } catch { /* GMGN tidak menjawab → lanjut ke cek lain */ }
+  const mcapMaks = p.mcapMaksUsd ?? t.mcapMaksMasukUsd; // CV boleh punya batas sendiri (gmgnTrade.cv.mcapMaksMasukUsd); varian lain = global
   // BATAS MCAP (user 11 Sep 2026): token dengan mcap > gmgnTrade.mcapMaksMasukUsd tidak dibeli live (paper F4 tetap jalan).
-  if (t.mcapMaksMasukUsd > 0) {
+  if (mcapMaks > 0) {
     let mcap: number | null = null;
     try { mcap = (await fetchTokenInfo(p.chain, p.address, 60_000))?.mcap ?? null; } catch { mcap = null; }
     if (!mcap) mcap = (getDb().prepare("SELECT mcap_usd FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(p.chain, p.address) as { mcap_usd: number | null } | undefined)?.mcap_usd ?? null;
-    if (mcap && mcap > t.mcapMaksMasukUsd) {
-      const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: mcap $${Math.round(mcap / 1000)}k > batas $${Math.round(t.mcapMaksMasukUsd / 1000)}k — tidak dibeli live.`; notify(_p); logger.info(_p); return null;
+    if (mcap && mcap > mcapMaks) {
+      const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: mcap $${Math.round(mcap / 1000)}k > batas $${Math.round(mcapMaks / 1000)}k — tidak dibeli live.`; notify(_p); logger.info(_p); return null;
     }
   }
   // SARINGAN TAMBAHAN (7 Sep 2026): $1000000 & $豹拉 masuk saat harga pool sudah 3× harga beli trader (dorongan beli
@@ -770,12 +799,12 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
     // MCAP SAAT QUOTE (12 Sep 2026, $UP): cek mcap di atas memakai angka alert/GMGN yang tertinggal — alert bilang $465k, tapi
     // harga pool sudah 69 % di atas DexScreener dan isi live jadi $567k (> batas $500k). Di sini mcap dihitung ulang dari harga
     // quote × pasokan (mcap_usd/price_usd dari snapshot yang sama di tabel tokens), jadi batasnya berlaku pada harga yang benar-benar dibayar.
-    if (t.mcapMaksMasukUsd > 0 && Number.isFinite(hargaQuote) && hargaQuote > 0) {
+    if (mcapMaks > 0 && Number.isFinite(hargaQuote) && hargaQuote > 0) {
       const tk = getDb().prepare("SELECT mcap_usd, price_usd FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(p.chain, p.address) as { mcap_usd: number | null; price_usd: number | null } | undefined;
       if (tk?.mcap_usd && tk.price_usd && tk.price_usd > 0) {
         const mcapQuote = hargaQuote * (tk.mcap_usd / tk.price_usd);
-        if (mcapQuote > t.mcapMaksMasukUsd) {
-          const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: mcap pada harga quote ≈ $${Math.round(mcapQuote / 1000)}k > batas $${Math.round(t.mcapMaksMasukUsd / 1000)}k (DB $${Math.round(tk.mcap_usd / 1000)}k tertinggal) — tidak dibeli live.`; notify(_p); logger.info(_p); return null;
+        if (mcapQuote > mcapMaks) {
+          const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: mcap pada harga quote ≈ $${Math.round(mcapQuote / 1000)}k > batas $${Math.round(mcapMaks / 1000)}k (DB $${Math.round(tk.mcap_usd / 1000)}k tertinggal) — tidak dibeli live.`; notify(_p); logger.info(_p); return null;
         }
       }
     }
@@ -1067,20 +1096,29 @@ function alasanTolakCermin(posId: number, token: TokenRow, varian: string | null
   // masuk (F4 $CRCL 4 Sep 15:01: masuk 49×, thesis stop 9 dtk kemudian, live rugi gas $2,94).
   const turnover = (token.liquidity_usd ?? 0) > 0 ? (token.vol24h_usd ?? 0) / (token.liquidity_usd ?? 1) : 0;
   if (turnover >= 40) return `turnover ${turnover.toFixed(0)}× likuiditas (pola sebelum LP ditarik)`;
+  return alasanBatasLive(token.chain, token.address) ?? "";
+}
+
+/**
+ * Batas & rem UMUM beli live yang berlaku untuk semua varian (dipisah dari alasanTolakCermin 24 Sep 2026 supaya varian CV
+ * yang tidak lewat posisi paper memakai batas yang SAMA — urutan & isi tidak berubah): maks posisi live total, maks beli per
+ * jam, maks posisi & beli per jam per chain, beli per token per hari, rem rugi harian/7 hari per chain. null = boleh.
+ */
+export function alasanBatasLive(chain: string, address: string): string | null {
+  const t = getConfig().gmgnTrade;
   if (listOpenLivePositions().length >= t.maksPosisiLive) return `posisi live sudah ${t.maksPosisiLive}`;
   if (beliSatuJamTerakhir() >= t.maksBeliPerJam) return `sudah ${t.maksBeliPerJam} beli live dalam 1 jam`;
   // PROFIT v1 (PM 15 Sep 2026): batas per chain, satu beli live per token per hari, rem rugi per chain
-  const chain = token.chain;
   const maksPosC = t.maksPosisiChain[chain];
   if (maksPosC !== undefined && listOpenLivePositions().filter((l) => l.chain === chain).length >= maksPosC) return `posisi live ${chain} sudah ${maksPosC}`;
   const beliJam = listLiveTradesSince(Date.now() - 3600_000).filter((tr) => tr.side === "BUY" && tr.status !== "GAGAL" && tr.chain === chain);
   const maksBeliC = t.maksBeliPerJamChain[chain];
   if (maksBeliC !== undefined && beliJam.length >= maksBeliC) return `sudah ${maksBeliC} beli live ${chain} dalam 1 jam`;
-  const beliTokenHariIni = listLiveTradesSince(awalHariJakarta()).filter((tr) => tr.side === "BUY" && tr.status !== "GAGAL" && tr.chain === chain && tr.token_address.toLowerCase() === token.address.toLowerCase()).length;
+  const beliTokenHariIni = listLiveTradesSince(awalHariJakarta()).filter((tr) => tr.side === "BUY" && tr.status !== "GAGAL" && tr.chain === chain && tr.token_address.toLowerCase() === address.toLowerCase()).length;
   if (beliTokenHariIni >= t.maksBeliPerTokenPerHari) return `token ini sudah dibeli live ${beliTokenHariIni}× hari ini`;
   const rem = remChain(chain);
   if (rem) return rem;
-  return "";
+  return null;
 }
 
 /** PnL live tertutup untuk satu chain sejak waktu tertentu (hanya posisi yang dibuka sesudah remSejakMs). */
@@ -1460,6 +1498,7 @@ async function pasangSlDasar(lp: LivePositionRow, tahap: TahapLantai): Promise<v
   const g = getConfig().gmgnTrade;
   const c = g.pengamanServer;
   if (lp.varian && c.hanyaCadanganVarian.includes(lp.varian)) return; // exit dipegang bot (F4R): lantai sesudah TP1 diputuskan mesin runner
+  if (lp.varian === VARIAN_LIVE_CV) return; // CV: moonbag TANPA lantai/stop (exit oleh src2/dagang/liveCv.ts)
   if (!tahap.chains.includes(lp.chain) || lp.status !== "OPEN" || lp.sisa_bps > tahap.sisaMaksBps || lp.sisa_bps <= 0) return;
   // BACA ULANG posisi (8 Sep 2026, 长衫 lp25: jangkar $2 dibeli SESUDAH thesis stop menjual habis di tick yang sama →
   // debu $2 di posisi kosong). Baris lp yang diterima bisa basi; juga tolak bila baru saja ada jual 100%.

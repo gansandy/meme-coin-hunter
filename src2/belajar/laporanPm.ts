@@ -15,6 +15,7 @@ import { kalibrasiSkorRug } from "./skorRugToken.js";
 import { ringkasCepat } from "../cepat/pantauWalletCepat.js";
 import { barisPmTs } from "./ts.js";
 import { barisPmRekening } from "../dagang/rekeningPaper.js";
+import { barisPmCv } from "../dagang/liveCv.js";
 
 const usd = (v: number) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(2)}`;
 
@@ -43,6 +44,8 @@ export function ringkasLaporanPm(jam = 24): string {
   const alasan = db.prepare(`SELECT (SELECT reason FROM live_trades t WHERE t.live_position_id = lp.id AND t.side = 'SELL' AND t.status = 'SUKSES' AND t.usd > 0 ORDER BY t.id DESC LIMIT 1) AS r,
     COUNT(*) AS n, COALESCE(SUM(lp.pnl_usd), 0) AS pnl FROM live_positions lp WHERE lp.status = 'CLOSED' AND lp.closed_at >= ? GROUP BY r ORDER BY pnl`).all(sejak) as Array<{ r: string | null; n: number; pnl: number }>;
   if (alasan.length) baris.push(`Exit: ${alasan.map((a) => `${(a.r ?? "-").replace(/^F4R: /, "").slice(0, 16)} ${a.n}× ${usd(a.pnl)}`).join(" · ")}`);
+  // VARIAN CV (kartu conviction live, 24 Sep 2026): n, terbuka, PnL terealisasi/belum, lewat, live vs kembar paper conv_kartu3x
+  try { for (const b of barisPmCv()) baris.push(b); } catch (err) { logger.debug({ err: String(err) }, "laporan PM: ringkasan CV gagal"); }
   const beli = db.prepare("SELECT chain, COUNT(*) AS n FROM live_trades WHERE side = 'BUY' AND status = 'SUKSES' AND ts >= ? GROUP BY chain").all(sejak) as Array<{ chain: string; n: number }>;
   baris.push(`Beli live: ${beli.length ? beli.map((b) => `${b.chain} ${b.n}`).join(", ") : "0"}`);
   // Tahap B0 wawasan 2 (16 Sep 2026, "kamu bisa jadi exit-nya"): latensi alert copyfomo → posisi live dibuka. Median > 30 dtk berarti
