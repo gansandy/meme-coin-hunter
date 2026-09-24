@@ -107,6 +107,75 @@ export function nilaiTangga(st: { porsiTerjual: number; grossX: number }, xTerak
   return st.grossX + sisa * xTerakhir;
 }
 
+export interface LevelMasuk { x: number; porsi: number } // level[0] = "awal" (x diabaikan, selalu terisi di harga sinyal); level>0 = "turun" (terisi bila harga <= x × harga sinyal)
+export interface CfgMasukTangga { level: LevelMasuk[]; hariIsi: number; batalSetelahJual: boolean }
+export interface LotMasuk { porsi: number; harga: number }
+export interface StateMasukTangga { terisi: Array<LotMasuk | null>; ladderDibatalkan: boolean; sudahJual: boolean; grossXTerjual: number }
+
+/** FUNGSI MURNI: rata-rata isi HARMONIK BERJALAN — hanya dari level yang SUDAH terisi sejauh ini (pola sama
+ *  seperti nilaiTangga di tanggaKol.ts). null bila belum ada level terisi sama sekali. */
+export function avgBerjalanMasuk(terisi: Array<LotMasuk | null>): number | null {
+  let sp = 0, sph = 0;
+  for (const t of terisi) if (t) { sp += t.porsi; sph += t.porsi / t.harga; }
+  return sp > 0 && sph > 0 ? sp / sph : null;
+}
+/** FUNGSI MURNI: total porsi (dari 1 modal penuh) yang sudah terisi (dibeli), terlepas sudah dijual atau belum. */
+export function porsiTerisiMasuk(terisi: Array<LotMasuk | null>): number {
+  return terisi.reduce((s, t) => s + (t ? t.porsi : 0), 0);
+}
+
+/** MASUK BERTAHAP "T1" — averaging TURUN ala Lord Jewawut (25 Sep 2026, docs/riset/skrip/tangga-avg-bt/
+ *  HASIL-TANGGA-AVG.md "v2 — kronologis", tiru bt-tangga-avg-v2.cjs simulasiTangga PERSIS). FUNGSI MURNI,
+ *  bertahap (state lama + lilin baru, TANPA look-ahead — tiap lilin hanya memakai harga sampai & termasuk
+ *  lilin itu). Level[0] ("awal") selalu terisi di harga sinyal begitu state kosong (terisi[] belum sepanjang
+ *  cfg.level). Level "turun" terisi begitu LOW lilin <= x × hargaSinyal DAN masih dalam jendela hariIsi hari
+ *  sejak waktuSinyalMs — harga isi = LOW lilin itu (harga saat menyentuh level, sama seperti backtest; LOW
+ *  dipakai, bukan close/high, supaya konsisten dengan konvensi SL/trailing lain di file ini yang memakai sisi
+ *  terburuk lilin). Gap-down BOLEH mengisi beberapa level sekaligus dalam satu lilin. TP dicek dari rata-rata
+ *  BERJALAN (harmonik, hanya level yang sudah terisi): begitu high/rataBerjalan >= tpX, jual SEMUA yang sedang
+ *  dipegang DIPATOK persis di tpX × rataBerjalan (limit sell, bukan harga overshoot — sama seperti jalankanTangga
+ *  M3 & bt-tangga-avg-v2), sehingga x realisasi atas MODAL YANG TERPAKAI otomatis = tpX persis. Porsi yang
+ *  belum pernah terisi TETAP TUNAI (1×, bukan ikut terjual — lihat nilaiMasukTangga). Sesudah jual, bila
+ *  cfg.batalSetelahJual, level yang belum terisi DIBATALKAN (tidak dibeli lagi, ladder selesai). */
+export function jalankanMasukTangga(
+  st: StateMasukTangga, lilin: Array<{ ts: number; high: number; low: number; close: number }>,
+  hargaSinyal: number, waktuSinyalMs: number, cfg: CfgMasukTangga, tpX: number,
+): StateMasukTangga & { terakhirHarga: number | null } {
+  let terisi: Array<LotMasuk | null> = st.terisi.length === cfg.level.length ? [...st.terisi] : cfg.level.map(() => null);
+  let { ladderDibatalkan, sudahJual, grossXTerjual } = st;
+  if (!terisi[0]) terisi[0] = { porsi: cfg.level[0]!.porsi, harga: hargaSinyal }; // level "awal" — selalu terisi segera, sekali saja
+  const batasIsiMs = waktuSinyalMs + cfg.hariIsi * 86_400_000;
+  let terakhirHarga: number | null = null;
+  for (const c of lilin) {
+    const tsMs = c.ts * 1000; // TitikLilin.ts dalam DETIK (sama seperti ambilLilinPenilaian)
+    if (!ladderDibatalkan && !sudahJual && tsMs <= batasIsiMs) {
+      const rasio = c.low / hargaSinyal;
+      terisi = terisi.map((t, i) => (t || i === 0 ? t : rasio <= cfg.level[i]!.x ? { porsi: cfg.level[i]!.porsi, harga: c.low } : t));
+    }
+    if (!sudahJual) {
+      const avg = avgBerjalanMasuk(terisi);
+      if (avg !== null && c.high / avg >= tpX) {
+        sudahJual = true;
+        grossXTerjual = tpX; // dipatok persis di target — sama seperti M3/backtest
+        if (cfg.batalSetelahJual) ladderDibatalkan = true;
+      }
+    }
+    terakhirHarga = c.close;
+  }
+  return { terisi, ladderDibatalkan, sudahJual, grossXTerjual, terakhirHarga };
+}
+/** Nilai per 1 modal PENUH (BUKAN per modal terpakai — konsisten dgn cara ringkasUjiKertas melaporkan "hasil vs
+ *  modal penuh"): porsi belum terisi = TUNAI murni (1×); porsi terisi & sudah dijual (TP) = grossXTerjual (tpX,
+ *  dipatok); porsi terisi & BELUM dijual = mark-to-last (hargaTerakhir / rataBerjalan). */
+export function nilaiMasukTangga(st: { terisi: Array<LotMasuk | null>; sudahJual: boolean; grossXTerjual: number }, hargaTerakhir: number): number {
+  const terisiP = porsiTerisiMasuk(st.terisi);
+  const tunai = 1 - terisiP;
+  if (terisiP <= 1e-12) return 1; // belum ada level terisi sama sekali (mis. baru dicatat, belum ada lilin)
+  if (st.sudahJual) return terisiP * st.grossXTerjual + tunai;
+  const avg = avgBerjalanMasuk(st.terisi)!;
+  return terisiP * (hargaTerakhir / avg) + tunai;
+}
+
 /** NILAI BERSIH per 1 modal (24 Sep, Astra: biaya eksplisit pada UKURAN posisi, bukan % rata):
  *  fee persen per leg (bot + pool) dua kali + biaya tetap per tx (prioritas/tip/base) dua kali. */
 export function nilaiBersih(x: number, modalUsd: number, feePctLeg: number, tetapPerTxUsd: number): number {
@@ -375,6 +444,9 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
   for (const r of rows) {
     // grup ber-tangga (M3, 25 Sep): horizon PER GRUP (mis. 21 hari) ganti TUJUH_HARI baku; grup tanpa tangga tidak berubah.
     const gTangga = cfg.grup.find((g) => g.nama === String(r.grup))?.tangga ?? null;
+    // grup ber-masukTangga (T1, 25 Sep): TIDAK punya horizonHari sendiri (hanya hariIsi, masa isi ladder) —
+    // horizon posisi tetap TUJUH_HARI baku, sama seperti grup lama.
+    const gMasukTangga = cfg.grup.find((g) => g.nama === String(r.grup))?.masukTangga ?? null;
     const horizonMs = gTangga ? gTangga.horizonHari * 24 * H : TUJUH_HARI;
     const dari = Math.max(Number(r.pada), Number(r.dinilai_sampai ?? r.pada)), sampai = Math.min(nowMs, Number(r.pada) + horizonMs);
     if (sampai <= dari) continue;
@@ -385,6 +457,19 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
     // jeda hanya bila BENAR memanggil GMGN (jaringan) — baris bersumber token_snapshots (DB saja, mayoritas
     // sesudah baris C) hanya menyerahkan giliran event loop (setImmediate), TIDAK menunggu 800 ms (baris D).
     const jeda = () => new Promise<void>((res) => (hasilLilin.sumber === "gmgn" ? setTimeout(res, 500) : setImmediate(res)));
+    if (gMasukTangga) {
+      let prevM: StateMasukTangga = { terisi: [], ladderDibatalkan: false, sudahJual: false, grossXTerjual: 0 };
+      try { if (r.masuk_tangga_json) prevM = JSON.parse(String(r.masuk_tangga_json)) as StateMasukTangga; } catch { /* state korup: mulai ulang dari harga_masuk */ }
+      const stM = jalankanMasukTangga(prevM, lilinSesudah, Number(r.harga_masuk), Number(r.pada), gMasukTangga, Number(r.tp_modal_x));
+      const terakhirHarga = stM.terakhirHarga ?? (r.harga_terakhir ? Number(r.harga_terakhir) : Number(r.harga_masuk));
+      const selesaiM = stM.sudahJual || sampai >= Number(r.pada) + horizonMs ? 1 : 0;
+      db.prepare(`UPDATE uji_kertas SET dinilai_sampai = ?, kena_tp_modal = ?, kena_moonbag = ?, harga_terakhir = ?, hasil_x = ?, selesai = ?, masuk_tangga_json = ?, status = CASE WHEN ? = 1 THEN 'tutup' ELSE COALESCE(status, 'aktif') END WHERE id = ?`)
+        .run(sampai, stM.sudahJual ? 1 : 0, stM.sudahJual ? 1 : 0, terakhirHarga, nilaiMasukTangga(stM, terakhirHarga), selesaiM,
+          JSON.stringify({ terisi: stM.terisi, ladderDibatalkan: stM.ladderDibatalkan, sudahJual: stM.sudahJual, grossXTerjual: stM.grossXTerjual }), selesaiM, r.id);
+      n++;
+      await jeda();
+      continue;
+    }
     if (gTangga) {
       const puncakAwal = r.puncak_x != null ? Number(r.puncak_x) : 1;
       let prevT: StateTangga = { tahapIdx: 0, porsiTerjual: 0, grossX: 0, puncakX: puncakAwal, keluarSemua: false };
@@ -428,6 +513,23 @@ function barisTangga(cfgT: CfgTangga, semua: Array<{ hasil_x: number; selesai: n
     ` · x realisasi rata-rata ${rata(xReal).toFixed(2)}× (median ${med(xReal).toFixed(2)}×)`;
 }
 
+/** Baris ringkasan grup MASUK TANGGA (T1, 25 Sep): % modal terpakai (porsi level yang sudah terisi) & hasil_x
+ *  SUDAH relatif terhadap modal PENUH (1 - porsi terisi tetap tunai di 1×, lihat nilaiMasukTangga) — baris ini
+ *  menampilkan KEDUANYA: % modal terpakai rata-rata, dan hasil rata-rata/median terhadap modal penuh. */
+function barisMasukTangga(cfgM: CfgMasukTangga, semua: Array<{ hasil_x: number; selesai: number; masuk_tangga_json: string | null }>): string {
+  const levelTeks = cfgM.level.map((l, i) => (i === 0 ? `${Math.round(l.porsi * 100)}%@sinyal` : `+${Math.round(l.porsi * 100)}%@${l.x}×`)).join(" · ");
+  if (!semua.length) return `🪜 masuk tangga (${levelTeks} · isi ${cfgM.hariIsi} hari): belum ada data`;
+  const med = (x: number[]) => { if (!x.length) return NaN; const s = [...x].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
+  const rata = (a: number[]) => a.reduce((p, c) => p + c, 0) / a.length;
+  const porsi = semua.map((r) => {
+    try { return r.masuk_tangga_json ? porsiTerisiMasuk((JSON.parse(r.masuk_tangga_json) as { terisi: Array<LotMasuk | null> }).terisi) : 0; } catch { return 0; }
+  });
+  const h = semua.map((r) => r.hasil_x);
+  return `🪜 masuk tangga (${levelTeks} · isi ${cfgM.hariIsi} hari): n=${semua.length} (selesai ${semua.filter((r) => r.selesai).length})` +
+    ` · modal terpakai rata-rata ${(rata(porsi) * 100).toFixed(0)}%` +
+    ` · hasil vs modal PENUH: rata-rata ${((rata(h) - 1) * 100).toFixed(0)}% (median ${((med(h) - 1) * 100).toFixed(0)}%)`;
+}
+
 /** /ujikertas → ringkasan per grup: semua CA vs yang lolos filter early. */
 export function ringkasUjiKertas(): string {
   const db = getDb();
@@ -435,7 +537,7 @@ export function ringkasUjiKertas(): string {
   const modal = getConfig().ujiKertas.modalUsd;
   const baris: string[] = [`📒 UJI KERTAS grup early — ${modal}/posisi, tanpa SL; jual 50 % di TP modal, sisa di moonbag; nilai akhir = hari ke-7 / sekarang (belum termasuk fee)`];
   for (const g of getConfig().ujiKertas.grup) {
-    const semuaMentah = db.prepare("SELECT * FROM uji_kertas WHERE grup = ? AND hasil_x IS NOT NULL").all(g.nama) as Array<{ hasil_x: number; d_hasil_x: number | null; d_kena10: number; lolos_filter: number; kena_tp_modal: number; kena_moonbag: number; selesai: number; puncak_x: number | null; tangga_json: string | null }>;
+    const semuaMentah = db.prepare("SELECT * FROM uji_kertas WHERE grup = ? AND hasil_x IS NOT NULL").all(g.nama) as Array<{ hasil_x: number; d_hasil_x: number | null; d_kena10: number; lolos_filter: number; kena_tp_modal: number; kena_moonbag: number; selesai: number; puncak_x: number | null; tangga_json: string | null; masuk_tangga_json: string | null }>;
     const semua = semuaMentah;
     const total = (db.prepare("SELECT COUNT(*) n FROM uji_kertas WHERE grup = ?").get(g.nama) as { n: number }).n;
     baris.push(`\n<b>${g.nama}</b> (TP modal ${g.tpModalX}× · moonbag ${g.moonbagX}×) — ${total} CA tercatat, ${semua.length} sudah dinilai`);
@@ -443,6 +545,7 @@ export function ringkasUjiKertas(): string {
     if (rek && g.rekening) {
       baris.push(`💼 rekening $${g.rekening.modalAwalUsd} (slot ${g.rekening.maksSlot}, batas rugi $${g.rekening.batasRugiUsd}, nilai BERSIH biaya): ekuitas $${rek.ekuitas.toFixed(2)} · kas $${rek.kas.toFixed(2)} · aktif ${rek.aktif} · tutup ${rek.tutup} (realisasi ${rek.realisasi >= 0 ? "+" : ""}$${rek.realisasi.toFixed(2)}) · tidak terisi ${rek.tidakTerisi} · unknown ${rek.unknown}${rek.bolehBuka ? "" : ` · ⛔ ${rek.alasan}`}`);
     }
+    if (g.masukTangga) { baris.push(barisMasukTangga(g.masukTangga, semua)); continue; } // grup MASUK TANGGA (T1): varian A/D di bawah tidak relevan (averaging + E3 sendiri)
     if (g.tangga) { baris.push(barisTangga(g.tangga, semua)); continue; } // grup TANGGA (M3): varian A/D di bawah tidak relevan (exit bertahap sendiri)
     if (rek && g.rekening) continue; // grup ber-rekening lama: varian A/D di bawah tidak relevan (jual semua di TP)
     // TANPA SARINGAN (25 Sep 2026): lolos_filter selalu NULL untuk grup ini — sembunyikan irisan "lolos filter" (tak berarti apa-apa).

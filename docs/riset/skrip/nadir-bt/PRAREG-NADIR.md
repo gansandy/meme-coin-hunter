@@ -148,3 +148,67 @@ sampai pemilik menjalankan skrip config di server.
 - State per posisi: kolom `tangga_json` (migrasi `142_uji_kertas_tangga.sql`, ALTER ADD COLUMN); `puncak_x`
   dipakai ulang dari kolom yang sudah ada.
 - Uji: `src2/alat/uji-tangga-exit.ts`.
+
+---
+
+# Tangga T1 (25 Sep) — masuk bertahap ala Lord Jewawut (nadir_tangga_t1)
+
+Ditulis SEBELUM data hasil terkumpul. Dasar: `docs/riset/skrip/tangga-avg-bt/HASIL-TANGGA-AVG.md`, bagian
+**"v2 — kronologis tanpa look-ahead"** + `bt-tangga-avg-v2.cjs`. Pada semesta **nadir (N0 v2) — solana**, T1
+(10/20/70, ambang 0,70×/0,50×) exit E3 mengalahkan FULL dengan CI90% bootstrap-per-hari di atas nol (nadir-solana
+T1/E3: mean%($5) 30,6% vs FULL 9,9%, diff +20,7pp CI90% [+3,8%, +38,6%]). **Robinhood & gabungan TIDAK
+signifikan** sesudah koreksi v2 (CI90% mencakup nol, kadang negatif) — karena itu grup ini dibatasi **Solana
+saja** (`chains: ["solana"]`), sama seperti alasan `conv_kartu3x_malam` dibatasi Solana di `PRAREG-MALAM.md`.
+
+## Aturan (dikunci)
+
+- Grup ujiKertas **nadir_tangga_t1**: pemicu N0 yang sama (`grupNadirAktif`, prefiks `nadir_`), TAPI DIBATASI
+  **chain = solana** (`chains: ["solana"]`), modal masuk BERTAHAP: 10% di harga sinyal (titik nadir), +20%
+  (kumulatif 30%) bila harga ≤0,70× sinyal, +70% (kumulatif 100%) bila ≤0,50×; masa isi **7 hari**. Exit **E3**:
+  jual SEMUA begitu harga ≥3× rata-rata BERJALAN (harmonik, hanya level terisi — tanpa look-ahead), dipatok
+  persis di target; level belum terisi DIBATALKAN sesudahnya. Porsi tak terisi tetap TUNAI. Rekening paper
+  $50 / 10 slot / batas rugi $25.
+- Field config: `ujiKertas.grup[].masukTangga` (sama seperti `conv_tangga_t1` — lihat `PRAREG-MALAM.md` untuk
+  detail lengkap field & kode). Horizon posisi tetap 7 hari baku (bukan 21 hari seperti backtest offline).
+- **Catatan jujur**: `nadir.ts` (`nadirTick`) memanggil `catatCaUji` untuk SEMUA grup `nadir_*` aktif tanpa
+  menyaring `chains` di sisi pemanggil (beda dengan `conv_kartu*` yang disaring lewat `bolehCatatGrup` di
+  `conviction.ts`) — field `chains: ["solana"]` pada grup ini TIDAK otomatis menolak baris Robinhood di jalur
+  nadir saat ini. Di luar cakupan perbaikan tugas ini (fokusnya mesin tangga masuk, bukan penyaringan chain per
+  grup nadir); dicatat di sini supaya evaluasi TIDAK keliru mengira Robinhood otomatis tersaring.
+
+## Pembanding
+
+**nadir_e3** (proksi B3, jual semua di 3×, modal 100% sekaligus) — pemicu N0 yang sama, exit paling sederhana
+sebagai baseline. `nadir_tangga_t1` vs `nadir_e3` adalah A/B murni pada populasi pemicu nadir yang sama
+(satu-satunya beda adalah cara masuk), dibaca hanya untuk chain Solana.
+
+## Metrik
+
+PnL bersih per posisi rekening (`nilaiBersih`/`hitungRekening`), **plus** % modal terpakai rata-rata & hasil vs
+modal PENUH (baris `🪜 masuk tangga` di `ringkasUjiKertas()`), sama seperti `conv_tangga_t1`.
+
+## Evaluasi paling awal
+
+Yang **lebih dulu tercapai** dari:
+1. ≥30 posisi **tutup** (Solana) di grup `nadir_tangga_t1`, ATAU
+2. **18 Oktober 2026**.
+
+## Kriteria lulus
+
+PnL bersih per posisi `nadir_tangga_t1` > `nadir_e3` (Solana), **dan** tetap positif pada versi "tanpa 2 posisi
+terbaik".
+
+## Tanggal mulai
+
+Hari grup `nadir_tangga_t1` diaktifkan di server (`saveConfig`, skrip pola `hd29.ts`), BUKAN tanggal dokumen ini
+ditulis. Grup belum aktif sampai pemilik menjalankan skrip config di server.
+
+## Kode
+
+- Field config: `ujiKertas.grup[].masukTangga` (`{ level, hariIsi, batalSetelahJual } | null`) — `src2/config.ts`.
+- Fungsi murni: `jalankanMasukTangga`, `nilaiMasukTangga`, `avgBerjalanMasuk`, `porsiTerisiMasuk` —
+  `src2/belajar/ujiKertas.ts`.
+- Titik pakai: `ujiKertasNilaiTick()` — cabang `gMasukTangga`.
+- State per posisi: kolom `masuk_tangga_json` (migrasi `146_masuk_tangga.sql`, ALTER ADD COLUMN).
+- Uji: `src2/alat/uji-masuk-tangga.ts`.
+- Skrip aktivasi (belum dijalankan): pola `hd29.ts`.

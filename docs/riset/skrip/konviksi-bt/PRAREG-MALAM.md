@@ -139,3 +139,72 @@ aktif sampai pemilik menjalankan skrip config di server.
 - State per posisi: kolom `tangga_json` (migrasi `142_uji_kertas_tangga.sql`, ALTER ADD COLUMN); `puncak_x`
   dipakai ulang dari kolom yang sudah ada.
 - Uji: `src2/alat/uji-tangga-exit.ts`.
+
+---
+
+# Tangga T1 (25 Sep) — masuk bertahap ala Lord Jewawut (conv_tangga_t1)
+
+Ditulis SEBELUM data hasil terkumpul. Dasar: `docs/riset/skrip/tangga-avg-bt/HASIL-TANGGA-AVG.md`, bagian
+**"v2 — kronologis tanpa look-ahead"** (koreksi bug look-ahead v1) + `bt-tangga-avg-v2.cjs`. Pada semesta
+**kartu (CONVICTION)** — solana, robinhood, gabungan — T1 (10/20/70, ambang isi 0,70×/0,50×) exit E3 (jual semua
+di 3× rata-rata berjalan) mengalahkan FULL di CI90% bootstrap-per-hari seluruhnya di atas nol pada sebagian
+besar sel, edge realistis **+7 s/d +10 pp** dari modal $5 (kartu-gabungan T1/E3: mean%($5) 10,0% vs FULL 0,9%,
+diff +9,1pp CI90% [+3,9%, +14,8%]) — jauh lebih kecil dari klaim v1 yang sudah dikoreksi (jangan pakai v1).
+
+## Aturan (dikunci)
+
+- Grup ujiKertas **conv_tangga_t1**: kartu CONVICTION yang sama (chain solana & robinhood, harga masuk = harga
+  saat kartu), TAPI modal masuk BERTAHAP alih-alih 100% sekaligus: 10% di harga sinyal, +20% (kumulatif 30%)
+  bila harga turun ≤0,70× sinyal, +70% (kumulatif 100%) bila ≤0,50×; masa isi **7 hari**. Exit **E3**: begitu
+  harga ≥3× RATA-RATA BERJALAN (harmonik, hanya dari level yang sudah terisi sejauh itu — TANPA look-ahead),
+  jual SEMUA yang sedang dipegang (dipatok persis di 3×rata-rata, bukan harga overshoot); level yang belum
+  terisi DIBATALKAN begitu itu terjadi. Porsi yang tidak pernah terisi tetap **TUNAI** (nilai 1×, bukan rugi).
+  Rekening paper $50 / 10 slot / batas rugi $25 (pola sama seperti `conv_kartu3x_semua`).
+- Field config: `ujiKertas.grup[].masukTangga` (`{ level, hariIsi, batalSetelahJual } | null`), null = grup
+  lama (termasuk `conv_kartu3x_semua`) tidak berubah. TIDAK boleh digabung dengan `tangga` (exit M3) pada grup
+  yang sama — ditolak saat parse config (`src2/config.ts`, `.refine`).
+- Horizon posisi (mark-to-last bila belum keluar) tetap **7 hari** baku (`TUJUH_HARI`) — BUKAN 21 hari seperti
+  backtest offline (backtest punya lebih banyak waktu untuk exit; paper live dievaluasi lebih cepat, disengaja
+  supaya siklus evaluasi tidak terlalu panjang — dicatat sebagai perbedaan metodologis yang jujur).
+
+## Pembanding
+
+**conv_kartu3x_semua** — kembar paper resmi, kartu CONVICTION yang sama, TP/moonbag 3× yang sama (jual SEMUA
+di 3×), TAPI modal 100% sekaligus di harga sinyal (tanpa averaging turun). `conv_tangga_t1` vs
+`conv_kartu3x_semua` adalah A/B murni pada populasi kartu yang sama (satu-satunya beda adalah cara masuk).
+
+## Metrik
+
+PnL bersih per posisi rekening (`nilaiBersih`/`hitungRekening`), **plus** dua metrik khusus tangga masuk yang
+ditampilkan baris `🪜 masuk tangga` di `ringkasUjiKertas()`: **% modal terpakai rata-rata** (porsi level yang
+sempat terisi — backtest: 58–67% untuk T1 pada kartu) dan **hasil vs modal PENUH** (bukan vs modal terpakai —
+porsi tak terisi ikut dihitung di 1×/tunai, supaya perbandingan adil terhadap `conv_kartu3x_semua` yang selalu
+100% terpakai).
+
+## Evaluasi paling awal
+
+Yang **lebih dulu tercapai** dari:
+1. ≥30 posisi **tutup** di grup `conv_tangga_t1`, ATAU
+2. **18 Oktober 2026**.
+
+## Kriteria lulus
+
+PnL bersih per posisi `conv_tangga_t1` > `conv_kartu3x_semua` (populasi kartu yang sama), **dan** tetap positif
+pada versi "tanpa 2 posisi terbaik" (bukti bukan cuma dari satu-dua runner ekstrem).
+
+## Tanggal mulai
+
+Hari grup `conv_tangga_t1` diaktifkan di server (`saveConfig`, skrip pola `hd29.ts`), BUKAN tanggal dokumen ini
+ditulis. Grup ini belum aktif sampai pemilik menjalankan skrip config di server.
+
+## Kode
+
+- Field config: `ujiKertas.grup[].masukTangga` (`{ level, hariIsi, batalSetelahJual } | null`) — `src2/config.ts`,
+  nullable, default null = grup lama tidak berubah; `.refine` menolak digabung dengan `tangga` atau dipakai
+  dengan `tpModalX !== moonbagX`.
+- Fungsi murni: `jalankanMasukTangga`, `nilaiMasukTangga`, `avgBerjalanMasuk`, `porsiTerisiMasuk` —
+  `src2/belajar/ujiKertas.ts`.
+- Titik pakai: `ujiKertasNilaiTick()` — cabang `gMasukTangga` (sebelum cabang `gTangga`/exit lama).
+- State per posisi: kolom `masuk_tangga_json` (migrasi `146_masuk_tangga.sql`, ALTER ADD COLUMN).
+- Uji: `src2/alat/uji-masuk-tangga.ts` (termasuk cocok-uji dengan simulasi `bt-tangga-avg-v2.cjs`).
+- Skrip aktivasi (belum dijalankan): pola `hd29.ts`.

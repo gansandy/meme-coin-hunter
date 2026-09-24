@@ -362,7 +362,8 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
       // Grup ber-chains/jamWib/maksNaik1jPct: lewati bila chain tak cocok, di luar jam WIB, atau naik 60 mnt > ambang (TANPA
       // KEJAR) / data kurang — grup lama (semua field null/absen) tidak terpengaruh, bolehCatatGrup selalu true untuknya.
       const alasanCall = `conviction-${h.pemicu.map((p) => p.jenis).join("+")}`;
-      for (const g of getConfig().ujiKertas.grup.filter((x) => x.aktif && x.nama.startsWith("conv_kartu"))) {
+      // "conv_tangga*" (25 Sep, masuk bertahap T1) ikut prefiks yang sama — bukan grup lain (mis. "conv_a"/"conv_f").
+      for (const g of getConfig().ujiKertas.grup.filter((x) => x.aktif && (x.nama.startsWith("conv_kartu") || x.nama.startsWith("conv_tangga")))) {
         const naik1j = g.maksNaik1jPct !== null ? hitungNaik1j(a.chain!, a.ca!, nowMs) : null;
         const { catat, alasanLewat } = bolehCatatGrup(g, a.chain!, nowMs, naik1j);
         if (!catat) { logger.info({ grup: g.nama, ca: a.ca, naik1j, ambang: g.maksNaik1jPct, chains: g.chains, jamWib: g.jamWib }, `conviction: paper ${g.nama} dilewati (${alasanLewat})`); catatDilewatiTk(g.nama, alasanLewat!, nowMs); continue; }
