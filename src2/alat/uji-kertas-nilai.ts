@@ -7,6 +7,9 @@
 //      grup biasa & grup tangga M3) TANPA panggilan jaringan sama sekali saat snapshot tersedia (GMGN hanya
 //      cadangan) — dibuktikan dengan globalThis.fetch yang MELEMPAR bila dipanggil.
 //   D. Kecepatan: batch beberapa baris bersumber snapshot selesai jauh di bawah 800 ms/baris (jeda lama lama).
+//   E. TANPA SARINGAN (25 Sep 2026, pemilik: "filter kita tidak usah dipakai di call awsnum, tidak berguna"):
+//      grup dengan tanpaSaringan=true hanya memanggil GMGN token/info (harga & MC), TIDAK security/top traders/
+//      top holders — lolos_filter dicatat NULL. Grup lain (tanpaSaringan null/absen) tetap 4 panggilan seperti semula.
 //   npx tsx src2/alat/uji-kertas-nilai.ts
 import Database from "better-sqlite3";
 import { jalankanMigrasiKe, _pakaiDbUntukUji } from "../db/database.js";
@@ -26,7 +29,8 @@ const T0 = 1_790_000_000_000;
 // tanpa gmgnApiKey (default kosong di uji ini), tapi pagar fetch ini membuktikan langsung tidak ada percobaan.
 let nFetch = 0;
 const fetchAsli = globalThis.fetch;
-globalThis.fetch = (async (masukan: unknown) => { nFetch++; throw new Error(`UJI: jaringan DILARANG (${String(masukan).slice(0, 80)})`); }) as typeof fetch;
+const fetchDilarang = (async (masukan: unknown) => { nFetch++; throw new Error(`UJI: jaringan DILARANG (${String(masukan).slice(0, 80)})`); }) as typeof fetch;
+globalThis.fetch = fetchDilarang;
 
 const db = new Database(":memory:");
 jalankanMigrasiKe(db);
@@ -202,6 +206,52 @@ console.log("== baris D: kecepatan — batch snapshot selesai jauh di bawah 800 
   const elapsedMs = Date.now() - mulai;
   uji("5 baris snapshot dinilai", n === 5, n);
   uji(`selesai jauh di bawah bekas 800 ms/baris flat (${elapsedMs} ms untuk 5 baris)`, elapsedMs < 2000, elapsedMs);
+}
+
+console.log("== baris E: TANPA SARINGAN — grup tanpaSaringan hanya fetchTokenInfo, grup lain tetap 4 panggilan GMGN ==");
+{
+  // Aktifkan cabang GMGN sungguhan sebentar (apiGet pulang null tanpa kunci) supaya panggilan bisa dihitung;
+  // dikembalikan ke null di akhir blok supaya bagian lain file ini tidak terpengaruh.
+  getConfig().sumberData.gmgnApiKey = "uji-fake-key";
+  const panggilanJalur: Record<string, number> = {};
+  globalThis.fetch = (async (masukan: unknown) => {
+    const url = String(masukan);
+    const jalur = new URL(url).pathname;
+    panggilanJalur[jalur] = (panggilanJalur[jalur] ?? 0) + 1;
+    const data = jalur === "/v1/token/info" ? { price: 1.5, market_cap: 100_000 } : jalur === "/v1/token/security" ? {} : { list: [] };
+    return { ok: true, status: 200, json: async () => ({ code: 0, data }) } as unknown as Response;
+  }) as typeof fetch;
+
+  getConfig().ujiKertas.grup = [
+    { nama: "t_tanpa", aktif: true, chat: "x", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 14, rekening: null, maksNaik1jPct: null, chains: null, jamWib: null, tangga: null, tanpaSaringan: true },
+  ] as never;
+  const gTanpa = getConfig().ujiKertas.grup[0]!;
+  const T6 = T0 + 6000 * M;
+  await catatCaUji(gTanpa, "CA_TANPA_SARINGAN", "solana" as never, "x", T6, T6);
+  const rowTanpa = db.prepare("SELECT lolos_filter, alasan_filter, harga_masuk FROM uji_kertas WHERE ca = ?").get("CA_TANPA_SARINGAN") as Record<string, unknown>;
+  uji("tanpaSaringan=true: hanya /v1/token/info dipanggil (1×), tanpa security/traders/holders",
+    panggilanJalur["/v1/token/info"] === 1 && !panggilanJalur["/v1/token/security"] && !panggilanJalur["/v1/market/token_top_traders"] && !panggilanJalur["/v1/market/token_top_holders"],
+    panggilanJalur);
+  uji("tanpaSaringan=true: lolos_filter NULL, alasan_filter 'tanpa saringan'", rowTanpa.lolos_filter === null && rowTanpa.alasan_filter === "tanpa saringan", rowTanpa);
+  uji("tanpaSaringan=true: harga tetap terisi dari GMGN (bukan NULL)", dekat(rowTanpa.harga_masuk as number, 1.5), rowTanpa);
+
+  for (const k of Object.keys(panggilanJalur)) delete panggilanJalur[k];
+  getConfig().ujiKertas.grup = [
+    { nama: "t_normal", aktif: true, chat: "x", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 14, rekening: null, maksNaik1jPct: null, chains: null, jamWib: null, tangga: null },
+  ] as never;
+  const gNormal = getConfig().ujiKertas.grup[0]!;
+  await catatCaUji(gNormal, "CA_NORMAL_SARINGAN", "solana" as never, "x", T6, T6);
+  const rowNormal = db.prepare("SELECT lolos_filter FROM uji_kertas WHERE ca = ?").get("CA_NORMAL_SARINGAN") as Record<string, unknown>;
+  const totalPanggilan = Object.values(panggilanJalur).reduce((a, b) => a + b, 0);
+  uji("tanpaSaringan null (grup lama): tetap 4 panggilan GMGN (info+security+traders+holders)",
+    totalPanggilan === 4 && panggilanJalur["/v1/token/info"] === 1 && panggilanJalur["/v1/token/security"] === 1
+      && panggilanJalur["/v1/market/token_top_traders"] === 1 && panggilanJalur["/v1/market/token_top_holders"] === 1,
+    panggilanJalur);
+  uji("tanpaSaringan null (grup lama): lolos_filter tetap 0/1 (bukan NULL, perilaku tidak berubah)",
+    rowNormal.lolos_filter === 0 || rowNormal.lolos_filter === 1, rowNormal);
+
+  getConfig().sumberData.gmgnApiKey = null;
+  globalThis.fetch = fetchDilarang;
 }
 
 globalThis.fetch = fetchAsli;

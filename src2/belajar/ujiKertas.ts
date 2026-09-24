@@ -205,10 +205,23 @@ export async function catatCaUji(g: GrupUji, ca: string, chainDiketahui: Chain |
   try {
     const chain = chainDiketahui ?? await tebakChain(ca);
     if (!chain) return false;
-    const [sec, info, traders, holders] = await Promise.all([
-      fetchSecurityOpen(chain, ca).catch(() => null), fetchTokenInfo(chain, ca, 0).catch(() => null),
-      fetchTopTradersMentah(chain, ca, 100).catch(() => null), fetchTopHoldersMentah(chain, ca, 50).catch(() => null),
-    ]);
+    // TANPA SARINGAN (25 Sep 2026, pemilik: "filter kita tidak usah dipakai di call awsnum, tidak berguna" —
+    // data: lolos filter 16,7 % runner vs tidak lolos 16,2 %, tak beda). Hemat beban GMGN (4 panggilan/CA →
+    // 1) pada grup yang ditandai: hanya fetchTokenInfo untuk harga & MC, lewati security/traders/holders dan
+    // nilaiSaringan/benderaPonyin sama sekali. lolos_filter dicatat NULL (bukan 0/1 — bukan "gagal saringan").
+    const tanpaSaringan = g.tanpaSaringan === true;
+    let sec: Awaited<ReturnType<typeof fetchSecurityOpen>> = null;
+    let info: Awaited<ReturnType<typeof fetchTokenInfo>> = null;
+    let traders: Awaited<ReturnType<typeof fetchTopTradersMentah>> | null = null;
+    let holders: Awaited<ReturnType<typeof fetchTopHoldersMentah>> | null = null;
+    if (tanpaSaringan) {
+      info = await fetchTokenInfo(chain, ca, 0).catch(() => null);
+    } else {
+      [sec, info, traders, holders] = await Promise.all([
+        fetchSecurityOpen(chain, ca).catch(() => null), fetchTokenInfo(chain, ca, 0).catch(() => null),
+        fetchTopTradersMentah(chain, ca, 100).catch(() => null), fetchTopHoldersMentah(chain, ca, 50).catch(() => null),
+      ]);
+    }
     const raw = (info?.raw ?? {}) as Record<string, unknown>;
     const hargaGmgn = info?.price ?? null;
     // FALLBACK HARGA (baris A, 25 Sep 2026): GMGN gagal/dibanned → coba token_snapshots terdekat DI WAKTU KARTU
@@ -220,13 +233,21 @@ export async function catatCaUji(g: GrupUji, ca: string, chainDiketahui: Chain |
       if (snap) { harga = snap.harga; sumberHarga = "snapshot"; }
     }
     const mc = info?.mcap ?? (harga && num(raw.circulating_supply) ? harga * num(raw.circulating_supply)! : null);
-    const s = nilaiSaringan({ sec, info: info ? { raw: info.raw, mcap: info.mcap, price: info.price } : null, traders, chain, nowMs }, { ...getConfig().conviction.saringan, newPairJam: getConfig().bukuCall.wallet.newPairJam });
-    const holder = holders ? nilaiHolderNewPair(holders as HolderMentah[], chain, getConfig().bukuCall.wallet) : null;
-    const saldo = (holders ?? []).filter((h) => (num(h.addr_type) ?? 0) === 0 && !String(h.exchange ?? "").trim()).slice(0, 10)
-      .map((h) => num(h.native_balance)).filter((x): x is number => x !== null).map((x) => x / (chain === "solana" ? 1e9 : 1e18)).sort((a, b) => a - b);
-    const bd = benderaPonyin({ freshRate: num((raw.stat as Record<string, unknown> | undefined)?.fresh_wallet_rate), medianSaldoTop: saldo.length ? saldo[Math.floor(saldo.length / 2)]! : null, holder, mcSekarang: null, mcSinyal: null, chain }, getConfig().early.bendera);
-    const nBd = [bd.fresh, bd.saldoKecil, bd.holderCuriga].filter(Boolean).length;
-    const lolos = s.lolos && nBd < 2;
+    let lolosFilter: 1 | 0 | null;
+    let alasanFilter: string | null;
+    if (tanpaSaringan) {
+      lolosFilter = null;
+      alasanFilter = "tanpa saringan";
+    } else {
+      const s = nilaiSaringan({ sec, info: info ? { raw: info.raw, mcap: info.mcap, price: info.price } : null, traders, chain, nowMs }, { ...getConfig().conviction.saringan, newPairJam: getConfig().bukuCall.wallet.newPairJam });
+      const holder = holders ? nilaiHolderNewPair(holders as HolderMentah[], chain, getConfig().bukuCall.wallet) : null;
+      const saldo = (holders ?? []).filter((h) => (num(h.addr_type) ?? 0) === 0 && !String(h.exchange ?? "").trim()).slice(0, 10)
+        .map((h) => num(h.native_balance)).filter((x): x is number => x !== null).map((x) => x / (chain === "solana" ? 1e9 : 1e18)).sort((a, b) => a - b);
+      const bd = benderaPonyin({ freshRate: num((raw.stat as Record<string, unknown> | undefined)?.fresh_wallet_rate), medianSaldoTop: saldo.length ? saldo[Math.floor(saldo.length / 2)]! : null, holder, mcSekarang: null, mcSinyal: null, chain }, getConfig().early.bendera);
+      const nBd = [bd.fresh, bd.saldoKecil, bd.holderCuriga].filter(Boolean).length;
+      lolosFilter = (s.lolos && nBd < 2) ? 1 : 0;
+      alasanFilter = [...s.alasan, ...bd.teks].join("; ").slice(0, 300) || null;
+    }
     // status rekening: tanpa harga sama sekali (GMGN & snapshot) = menunggu_harga (dicoba ulang, lihat
     // ujiKertasIsiHargaMenunggu) sampai 30 mnt sejak kartu, baru unknown; slot penuh / batas rugi = tidak_terisi.
     const rek = harga ? keadaanRekeningGrup(g) : null;
@@ -236,7 +257,7 @@ export async function catatCaUji(g: GrupUji, ca: string, chainDiketahui: Chain |
       : sumberHarga === "snapshot" ? "harga_snapshot" : null;
     const r = db.prepare(`INSERT OR IGNORE INTO uji_kertas (grup, chain, ca, pengirim, pada, harga_masuk, mc_masuk, lolos_filter, alasan_filter, tp_modal_x, moonbag_x, dinilai_sampai, status, alasan_status)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(g.nama, chain, ca, pengirim.slice(0, 60), pada, harga, mc, lolos ? 1 : 0, [...s.alasan, ...bd.teks].join("; ").slice(0, 300) || null, g.tpModalX, g.moonbagX, nowMs, status, alasanStatus);
+      .run(g.nama, chain, ca, pengirim.slice(0, 60), pada, harga, mc, lolosFilter, alasanFilter, g.tpModalX, g.moonbagX, nowMs, status, alasanStatus);
     // Grup ber-rekening Solana: quote Jupiter nyata $modal (beli → jual segera) sebagai bukti eksekusi (kolom tambahan).
     if (r.changes > 0 && g.rekening && chain === "solana") {
       try {
@@ -424,11 +445,15 @@ export function ringkasUjiKertas(): string {
     }
     if (g.tangga) { baris.push(barisTangga(g.tangga, semua)); continue; } // grup TANGGA (M3): varian A/D di bawah tidak relevan (exit bertahap sendiri)
     if (rek && g.rekening) continue; // grup ber-rekening lama: varian A/D di bawah tidak relevan (jual semua di TP)
-    for (const [label, x] of [
+    // TANPA SARINGAN (25 Sep 2026): lolos_filter selalu NULL untuk grup ini — sembunyikan irisan "lolos filter" (tak berarti apa-apa).
+    const daftarLabel = g.tanpaSaringan
+      ? ([[`A · semua (langsung aped)`, semua], [`D · semua (50%@2× · 25%@10× · sisa SL 10×)`, semua.filter((r) => r.d_hasil_x !== null).map((r) => ({ ...r, hasil_x: r.d_hasil_x!, kena_moonbag: r.d_kena10 }))]] as const)
+      : ([
       [`A · semua (langsung aped)`, semua], [`A · lolos filter early`, semua.filter((r) => r.lolos_filter === 1)],
       [`D · semua (50%@2× · 25%@10× · sisa SL 10×)`, semua.filter((r) => r.d_hasil_x !== null).map((r) => ({ ...r, hasil_x: r.d_hasil_x!, kena_moonbag: r.d_kena10 }))],
       [`D · lolos filter early`, semua.filter((r) => r.d_hasil_x !== null && r.lolos_filter === 1).map((r) => ({ ...r, hasil_x: r.d_hasil_x!, kena_moonbag: r.d_kena10 }))],
-    ] as const) {
+    ] as const);
+    for (const [label, x] of daftarLabel) {
       if (!x.length) { baris.push(`• ${label}: belum ada data`); continue; }
       const h = x.map((r) => r.hasil_x), urut = [...h].sort((a, b) => b - a);
       const rata = (a: number[]) => a.reduce((p, c) => p + c, 0) / a.length;
