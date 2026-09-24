@@ -5,10 +5,12 @@
 //   LOG_LEVEL=error nice -n 19 node_modules/.bin/tsx src2/alat/riset-np.ts ringkas      → ringkasan radar & tiga arm paper
 //   LOG_LEVEL=error nice -n 19 node_modules/.bin/tsx src2/alat/riset-np.ts tambah <ca> [x|manual] → token temuan X masuk antrean riset (v3)
 //   LOG_LEVEL=error nice -n 19 node_modules/.bin/tsx src2/alat/riset-np.ts konviksi [jam]   → kartu CONVICTION (KOL beli/averaging/konfluensi) terbaru untuk diriset
+//   LOG_LEVEL=error nice -n 19 node_modules/.bin/tsx src2/alat/riset-np.ts intel <ca> [chain=solana] → KARTU INTEL (belajar/intel.ts): teks kartu + JSON {data, hasil}
 import fs from "node:fs";
 import { daftarKandidatNp, terapkanPutusanNp, ringkasRisetNp, tambahTokenNp } from "../belajar/risetNp.js";
 import { fetchTokenInfo, buildUrl, kunciOpenApi } from "../collectors/gmgnOpen.js";
 import { getJson } from "../util/http.js";
+import type { Chain } from "../collectors/types.js";
 
 const [perintah, arg] = process.argv.slice(2);
 if (perintah === "daftar") {
@@ -37,7 +39,15 @@ if (perintah === "daftar") {
   process.exit(0);
 } else if (perintah === "ringkas") {
   console.log(ringkasRisetNp().replace(/<\/?b>/g, ""));
+} else if (perintah === "intel" && arg) {
+  const chain = (process.argv[4] as Chain | undefined) ?? "solana";
+  const { kumpulkanIntel, nilaiIntel, formatKartuIntel, depsIntelBaku } = await import("../belajar/intel.js");
+  const data = await kumpulkanIntel(chain, arg, await depsIntelBaku());
+  const hasil = nilaiIntel(data);
+  console.log(formatKartuIntel(hasil, { chain, ca: arg }));
+  console.log(JSON.stringify({ data, hasil }));
+  process.exit(0);
 } else {
-  console.log("pakai: daftar [n] | putusan <file.json> | ringkas | tambah <ca> [x|manual] | konviksi [jam]");
+  console.log("pakai: daftar [n] | putusan <file.json> | ringkas | tambah <ca> [x|manual] | konviksi [jam] | intel <ca> [chain=solana]");
   process.exit(1);
 }
