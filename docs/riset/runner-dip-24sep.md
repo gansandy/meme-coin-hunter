@@ -82,3 +82,24 @@ Tujuan: menguji aturan yang SUDAH dibekukan (r80 primer, r70 sekunder, rk kontro
   valuasi biasa. Selain itu "belum konklusif". Tidak ada varian lain yang diuji di holdout (bukan grid).
 - **Sekunder (dilaporkan, bukan kriteria):** r70; semesta as-of call PERTAMA $200K–$1 jt pada periode yang sama dengan aturan r80 yang sama.
 - **Audit:** reimplementasi independen oleh agen terpisah dari data lilin mentah + tinjauan adversarial look-ahead sebelum hasil dipakai.
+
+## VONIS OUT-OF-SAMPLE (24 Sep 13:45 WIB) — **GAGAL** menurut kriteria praregistrasi
+Holdout 17 Sep 08:30 – 21 Sep 13:00 WIB, 61 sinyal (15 dikecualikan: 13 umur > 30 hari, 2 tag), lilin GMGN 15 mnt diambil 24 Sep 13:21,
+mesin `langkahRunner` a9d29f1, biaya praregistrasi. Skrip `src2/alat/validasi-runner-oos.ts`; data & audit `docs/riset/skrip/oos-runner/`.
+| | r80 (primer) | r70 | rk (kontrol) |
+|---|---|---|---|
+| posisi | 38 (TP 20, terbuka 17, hari7 1) | 41 | 46 |
+| rata bersih per posisi (biasa / stres) | **−5,3 % / −18,2 %** | −6,9 % / −20,2 % | −19,1 % / −29,0 % |
+| median / menang | +43,9 % / 53 % | | −49,4 % / 43 % |
+Per peluang (penyebut 61, dikecualikan = 0): r80 − rk **+11,1 %** [bootstrap blok 5 hari 90 %: 2,6; 21,5], stres +10,6 % [7,4; 14,9].
+Kriteria: "gagal" bila (1) ≤ 0 pada valuasi biasa → −5,3 % → **GAGAL**. Sekunder as-of $200K–$1 jt: r80 −0,3 % (stres −10,0 %),
+r80 − rk +20,1 % (13 token tumpang tindih dengan semesta runner → bukan konfirmasi independen).
+**Audit (workflow 5 agen):** reimplementasi independen dari spesifikasi saja → identik (255 posisi-arm, 0 selisih). Koreksi yang diterapkan:
+penyebut per peluang 61 (sebelumnya 46: +14,8 %), median tengah, sensitivitas 1m+15m lama (−1,4 %) adalah artefak jangkar pengambilan lilin 1m
+per CA → terkoreksi r80 −5,1 %, r80 − rk +18,4 %. Tidak ada temuan yang menggeser vonis. Ancaman validitas: jendela terpotong (median 128 j;
+17 posisi r80 terbuka dinilai close terakhir), 5 hari sinyal, eksekusi = close lilin (bukan quote nyata), urutan id `buku_call` ≠ urutan waktu
+pada 2 token (dicek terpisah).
+**Makna:** aturan r80 TIDAK terbukti menguntungkan secara absolut di luar sampel; yang bertahan hanya efek relatif ("jangan beli saat call
+≥ $1 jt; menunggu kapitulasi merugi lebih kecil"). r80 tidak dipakai untuk uang live dan TIDAK di-tuning ulang. Arm paper r70/r80/rk tetap
+berjalan sesuai praregistrasi (data prospektif independen). Laporan pematangan informatif sesudah 28 Sep 13:00 (horizon sinyal holdout
+terakhir) — vonis holdout tetap GAGAL apa pun hasilnya.

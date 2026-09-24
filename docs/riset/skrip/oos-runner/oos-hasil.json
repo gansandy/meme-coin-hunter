@@ -1,0 +1,1767 @@
+{
+ "diambil": "2026-09-24T06:21:13.294Z",
+ "runner|15m|praReg": {
+  "nSinyal": 61,
+  "nDinilai": 46,
+  "dikecualikan": [
+   "tag xstocks",
+   "umur token 676 hari",
+   "umur token 42 hari",
+   "umur token 338 hari",
+   "umur token 612 hari",
+   "umur token 140 hari",
+   "umur token 492 hari",
+   "umur token 455 hari",
+   "umur token 71 hari",
+   "umur token 131 hari",
+   "umur token 900 hari",
+   "umur token 847 hari",
+   "umur token 338 hari",
+   "tag xstocks",
+   "umur token 101 hari"
+  ],
+  "perArm": {
+   "r70": {
+    "n": 41,
+    "rata": -0.06910741789215019,
+    "rataStres": -0.20166494460717851,
+    "median": 0.44253971954974447,
+    "tanpa2": -0.11923384024754181,
+    "menang": 0.5121951219512195,
+    "keadaan": {
+     "tp": 21,
+     "terbuka": 19,
+     "menunggu": 5,
+     "hari7": 1
+    }
+   },
+   "r80": {
+    "n": 38,
+    "rata": -0.052885167317324525,
+    "rataStres": -0.18177853334744498,
+    "median": 0.4388405717738083,
+    "tanpa2": -0.10675863725658358,
+    "menang": 0.5263157894736842,
+    "keadaan": {
+     "tp": 20,
+     "terbuka": 17,
+     "menunggu": 8,
+     "hari7": 1
+    }
+   },
+   "rk": {
+    "n": 46,
+    "rata": -0.19142088465296106,
+    "rataStres": -0.2904694230111998,
+    "median": -0.49411861327317014,
+    "tanpa2": -0.24783517097727287,
+    "menang": 0.43478260869565216,
+    "keadaan": {
+     "hari7": 2,
+     "tp": 20,
+     "terbuka": 24
+    }
+   }
+  },
+  "r80_rk": {
+   "rata": 0.11140531698324388,
+   "p5": 0.025744545950531317,
+   "p95": 0.21528808890816875,
+   "n": 61,
+   "hari": 5
+  },
+  "r80_rk_stres": {
+   "rata": 0.10580342936577511,
+   "p5": 0.0738824528048108,
+   "p95": 0.14931334102440463,
+   "n": 61,
+   "hari": 5
+  },
+  "r70_rk": {
+   "rata": 0.09790092722062374,
+   "p5": 0.028478042702980395,
+   "p95": 0.17479034360694307,
+   "n": 61,
+   "hari": 5
+  }
+ },
+ "runner|15m|konservatif": {
+  "nSinyal": 61,
+  "nDinilai": 46,
+  "dikecualikan": [
+   "tag xstocks",
+   "umur token 676 hari",
+   "umur token 42 hari",
+   "umur token 338 hari",
+   "umur token 612 hari",
+   "umur token 140 hari",
+   "umur token 492 hari",
+   "umur token 455 hari",
+   "umur token 71 hari",
+   "umur token 131 hari",
+   "umur token 900 hari",
+   "umur token 847 hari",
+   "umur token 338 hari",
+   "tag xstocks",
+   "umur token 101 hari"
+  ],
+  "perArm": {
+   "r70": {
+    "n": 41,
+    "rata": -0.1652059673961185,
+    "rataStres": -0.2957576083840252,
+    "median": 0.3386988281678698,
+    "tanpa2": -0.2145738671866578,
+    "menang": 0.5121951219512195,
+    "keadaan": {
+     "tp": 21,
+     "terbuka": 19,
+     "menunggu": 5,
+     "hari7": 1
+    }
+   },
+   "r80": {
+    "n": 38,
+    "rata": -0.14922919500496312,
+    "rataStres": -0.27617212208493386,
+    "median": 0.33505565660022707,
+    "tanpa2": -0.2022874413420648,
+    "menang": 0.5263157894736842,
+    "keadaan": {
+     "tp": 20,
+     "terbuka": 17,
+     "menunggu": 8,
+     "hari7": 1
+    }
+   },
+   "rk": {
+    "n": 46,
+    "rata": -0.28566856349503367,
+    "rataStres": -0.38321828051653933,
+    "median": -0.5837858124660051,
+    "tanpa2": -0.3412291780999947,
+    "menang": 0.43478260869565216,
+    "keadaan": {
+     "hari7": 2,
+     "tp": 20,
+     "terbuka": 24
+    }
+   }
+  },
+  "r80_rk": {
+   "rata": 0.12245974607513027,
+   "p5": 0.046146293136502606,
+   "p95": 0.21393509868557095,
+   "n": 61,
+   "hari": 5
+  },
+  "r80_rk_stres": {
+   "rata": 0.11694262728743139,
+   "p5": 0.0812710533162457,
+   "p95": 0.16229671693384304,
+   "n": 61,
+   "hari": 5
+  },
+  "r70_rk": {
+   "rata": 0.1043821189759129,
+   "p5": 0.03346643219150906,
+   "p95": 0.17725824054523273,
+   "n": 61,
+   "hari": 5
+  }
+ },
+ "runner|detail": [
+  {
+   "ca": "4qpraJNwVi8yXn2hx6xxVnsifin1PEhJ8Nv61sab5a3U",
+   "hari": "2026-09-17",
+   "mc": 1070000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.616",
+   "r70": "tp 1.500",
+   "rk": "hari7 0.027"
+  },
+  {
+   "ca": "AyYNfPtftg2zDP4ZbgcoQMggQtwLh4zpfVVmUJs2thto",
+   "hari": "2026-09-18",
+   "mc": 1370000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.508",
+   "r70": "tp 1.607",
+   "rk": "tp 1.576"
+  },
+  {
+   "ca": "FvhorDts9M8uJekzs3pBcYUPUjWtCTrGLhdv3ADHyeRY",
+   "hari": "2026-09-18",
+   "mc": 1420000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.507",
+   "r70": "tp 1.649",
+   "rk": "tp 1.733"
+  },
+  {
+   "ca": "9U1f18idDeySFnYrurxqT1f5n5nE4g4Uk5LLzP69bh1",
+   "hari": "2026-09-18",
+   "mc": 1210000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.119",
+   "r70": "tp 1.491",
+   "rk": "tp 1.475"
+  },
+  {
+   "ca": "241aTYhVXZ4WBVSFpfY37RqoCGBQ73KiRFAKvTtnmoon",
+   "hari": "2026-09-18",
+   "mc": 1520000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.137",
+   "r70": "tp 1.603",
+   "rk": "tp 1.753"
+  },
+  {
+   "ca": "6LrDt7nBiHraUuk9PZoUL8Qy9WX6pnSpDz1RkWWRR7hN",
+   "hari": "2026-09-18",
+   "mc": 1850000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.730",
+   "r70": "tp 1.497",
+   "rk": "tp 1.589"
+  },
+  {
+   "ca": "XspzcW1PRtgf6Wj92HCiZdjzKCyFekVD8P5Ueh3dRMX",
+   "hari": "2026-09-18",
+   "mc": 7330000,
+   "status": "dikecualikan",
+   "alasan": "tag xstocks",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "GJSfEpiK9RnmRt9AnZi3FL1b2K6AApcW1SzTs2FeHGis",
+   "hari": "2026-09-18",
+   "mc": 1720000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.488",
+   "r70": "terbuka 0.271",
+   "rk": "tp 1.740"
+  },
+  {
+   "ca": "7M3gDRgozcumFsiTeXwjB8cYxpg7Q9R7rH7rkw2Fpump",
+   "hari": "2026-09-18",
+   "mc": 1680000,
+   "status": "dikecualikan",
+   "alasan": "umur token 676 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "91ryaCo5yGpYZM3bs6GUPs97VWJQj7RozBmqPULgpump",
+   "hari": "2026-09-18",
+   "mc": 3250000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.172",
+   "r70": "terbuka 0.097",
+   "rk": "tp 1.538"
+  },
+  {
+   "ca": "4QsNTBKwHgyYUUHq9tDzk1CCVu7y5hK7z3GE9R36pump",
+   "hari": "2026-09-18",
+   "mc": 7520000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "menunggu",
+   "r70": "menunggu",
+   "rk": "terbuka 0.454"
+  },
+  {
+   "ca": "65eAVaiM8XZKqY6NsEY5cx4XcGWDGZadbHaGVL5QxikW",
+   "hari": "2026-09-19",
+   "mc": 1210000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.034",
+   "r70": "terbuka 0.018",
+   "rk": "terbuka 0.010"
+  },
+  {
+   "ca": "72yxYmhLgDGwdyi2b9GjDynBB6VuG3kDxNKqDbzXh5bi",
+   "hari": "2026-09-19",
+   "mc": 1130000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.504",
+   "r70": "terbuka 0.907",
+   "rk": "tp 1.642"
+  },
+  {
+   "ca": "6AUURRdHb9TrfPHv9AMofa8NEVoZDXcsbWKcUBpFSRXs",
+   "hari": "2026-09-19",
+   "mc": 2600000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.471",
+   "r70": "tp 1.573",
+   "rk": "tp 1.557"
+  },
+  {
+   "ca": "pgtgG6UCiyA49ShyETG2wpcMAvtLSvNp22UaJ1FWp3P",
+   "hari": "2026-09-19",
+   "mc": 1900000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.134",
+   "r70": "terbuka 0.100",
+   "rk": "terbuka 0.031"
+  },
+  {
+   "ca": "HgcxVs6kJhPAaGqnPNGaa7zYgNT49hJrLufiqcNMuYZT",
+   "hari": "2026-09-19",
+   "mc": 1370000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.913",
+   "r70": "tp 1.505",
+   "rk": "tp 1.600"
+  },
+  {
+   "ca": "fvHLJUwsynVHJrssbZ8MLNyku9jt2izUspbBD4Spump",
+   "hari": "2026-09-19",
+   "mc": 1540000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.542",
+   "r70": "terbuka 0.353",
+   "rk": "tp 1.600"
+  },
+  {
+   "ca": "GTBxUiw6wJdmmkCGZgRHLyYxqu1vG4KtRpeox6yDpump",
+   "hari": "2026-09-20",
+   "mc": 3740000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.545",
+   "r70": "tp 1.682",
+   "rk": "tp 1.517"
+  },
+  {
+   "ca": "DDVUsN8sDFxbaX6gNBoD44kjZhFETWJnwAn4EX1dpump",
+   "hari": "2026-09-20",
+   "mc": 2000000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "menunggu",
+   "r70": "menunggu",
+   "rk": "terbuka 0.585"
+  },
+  {
+   "ca": "4UHmZGe6X4DZ5dxYGiGXMhi3Sp34uPWtHB7qDMyvRbYB",
+   "hari": "2026-09-20",
+   "mc": 1230000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.558",
+   "r70": "tp 1.762",
+   "rk": "tp 1.750"
+  },
+  {
+   "ca": "CTMV7yXV1mpucM7svPEtmVFBB8g6hqHGVPczmbYrj9Jb",
+   "hari": "2026-09-20",
+   "mc": 1250000,
+   "status": "dikecualikan",
+   "alasan": "umur token 42 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "EKtmPPLaCbEEKiwoHHtV7TsRsmPXs5CMGtQtZFSiinsc",
+   "hari": "2026-09-21",
+   "mc": 2020000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.179",
+   "r70": "terbuka 0.112",
+   "rk": "tp 1.857"
+  },
+  {
+   "ca": "EqFG72Z35r8cAV8mKu3UK2L8NUTR1ZNyMr88E4BnwN8Q",
+   "hari": "2026-09-21",
+   "mc": 1850000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.532",
+   "r70": "terbuka 0.063",
+   "rk": "terbuka 0.021"
+  },
+  {
+   "ca": "AqoPZcUumKUBHrnfBsNtoNuneYEjoimaiWYq8GH8gpX9",
+   "hari": "2026-09-21",
+   "mc": 4300000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.748",
+   "r70": "terbuka 0.667",
+   "rk": "terbuka 0.208"
+  },
+  {
+   "ca": "7uvLyn87LSxW2GdwdEeiwmSJwQLVrcVyo7SRVcLbbtGc",
+   "hari": "2026-09-21",
+   "mc": 1210000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.068",
+   "r70": "terbuka 0.045",
+   "rk": "terbuka 0.019"
+  },
+  {
+   "ca": "GZik7vJSnDAao9tbbcLrMGKfxLu7VCjoAtkDhsv8A3iE",
+   "hari": "2026-09-17",
+   "mc": 1170000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "hari7 0.029",
+   "r70": "hari7 0.018",
+   "rk": "hari7 0.009"
+  },
+  {
+   "ca": "BANKJmvhT8tiJRsBSS1n2HryMBPvT5Ze4HU95DUAmeta",
+   "hari": "2026-09-17",
+   "mc": 3560000,
+   "status": "dikecualikan",
+   "alasan": "umur token 338 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "Cy1GS2FqefgaMbi45UunrUzin1rfEmTUYnomddzBpump",
+   "hari": "2026-09-17",
+   "mc": 1040000,
+   "status": "dikecualikan",
+   "alasan": "umur token 612 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "3bHzNdUb9Ko2EZyYvg2okPHQt1tJP8CFLZfkKrvBNtAc",
+   "hari": "2026-09-17",
+   "mc": 1090000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.537",
+   "r70": "terbuka 0.589",
+   "rk": "tp 1.502"
+  },
+  {
+   "ca": "6SjVTj1VGwFSXn7wEjwFm77LvACeTqB7sQUebYKX8Ds5",
+   "hari": "2026-09-17",
+   "mc": 1310000,
+   "status": "dikecualikan",
+   "alasan": "umur token 140 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "HtTYHz1Kf3rrQo6AqDLmss7gq5WrkWAaXn3tupUZbonk",
+   "hari": "2026-09-17",
+   "mc": 2770000,
+   "status": "dikecualikan",
+   "alasan": "umur token 492 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "4Ee7xRodjp7kBGTZsHj9FE87UQWJuPke7ENzzGWBbFCc",
+   "hari": "2026-09-17",
+   "mc": 1040000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.444",
+   "r70": "terbuka 0.298",
+   "rk": "terbuka 0.095"
+  },
+  {
+   "ca": "ARENA551cbiMFSFzXv1V1RDxufZEw9Q2Kbd5uD7FrFeR",
+   "hari": "2026-09-18",
+   "mc": 8490000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.482",
+   "r70": "tp 1.518",
+   "rk": "tp 2.349"
+  },
+  {
+   "ca": "D25bi7oHQjqkVrzbfuM6k2gzVNHTSpBLhtakDCzCCDUB",
+   "hari": "2026-09-18",
+   "mc": 3900000,
+   "status": "dikecualikan",
+   "alasan": "umur token 455 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "7qVyANei9jYf173z4FBKcmKp3nXDDBKiXAWh7aT2perk",
+   "hari": "2026-09-18",
+   "mc": 1930000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.576",
+   "r70": "terbuka 0.027",
+   "rk": "terbuka 0.011"
+  },
+  {
+   "ca": "6iLrk475gh1yUv1tQKSC5nUugAHgxeTUf2GTo1Xvsz5m",
+   "hari": "2026-09-18",
+   "mc": 1580000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "menunggu",
+   "r70": "menunggu",
+   "rk": "terbuka 0.680"
+  },
+  {
+   "ca": "5gDnzAC4EEFmTjFzFjHUXS7wx5Cdvi2NTKGZT61meta",
+   "hari": "2026-09-18",
+   "mc": 1020000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.521",
+   "r70": "tp 1.767",
+   "rk": "terbuka 0.111"
+  },
+  {
+   "ca": "CREDBHvVqREBCAxMihzr8D1nepHMr2gmQoZWpmgGmeta",
+   "hari": "2026-09-18",
+   "mc": 6810000,
+   "status": "dikecualikan",
+   "alasan": "umur token 71 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "3W3K5i4T2vARM1UzJHh48dw4uNhjtg3Wk8GS2inmNUZV",
+   "hari": "2026-09-18",
+   "mc": 1120000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.691",
+   "r70": "tp 1.559",
+   "rk": "terbuka 0.236"
+  },
+  {
+   "ca": "vAddewUHuYgRDrL6n3kXtBXMT635evJz8K93j6Wm1Ba",
+   "hari": "2026-09-19",
+   "mc": 1040000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "menunggu",
+   "r70": "terbuka 0.923",
+   "rk": "terbuka 0.342"
+  },
+  {
+   "ca": "9CPfv7rc6vxBd3jtovmZtf5Zy8bdvssv8c4BwzbGk147",
+   "hari": "2026-09-19",
+   "mc": 1010000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.920",
+   "r70": "tp 1.487",
+   "rk": "tp 1.677"
+  },
+  {
+   "ca": "Ea9TZ2XC7AkgfKrFV5MnTKig5YWJoZH7xt4d4BnYpump",
+   "hari": "2026-09-19",
+   "mc": 1020000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.028",
+   "r70": "terbuka 0.019",
+   "rk": "terbuka 0.009"
+  },
+  {
+   "ca": "3Dej5wv7kiRzFrUkYaBpxKZDDZ91hMSU8JJsh7DTy8S4",
+   "hari": "2026-09-19",
+   "mc": 1120000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 2.082",
+   "r70": "tp 2.082",
+   "rk": "terbuka 0.012"
+  },
+  {
+   "ca": "biddm3N7RjyjfcnzmjgrQJ24QKooBGUy1RYP1aEgtzW",
+   "hari": "2026-09-19",
+   "mc": 1070000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.027",
+   "r70": "terbuka 0.015",
+   "rk": "terbuka 0.006"
+  },
+  {
+   "ca": "7HgfXftRBBqsYtAEYcqjGLQrNJLL6Tww9ek4rE3Apump",
+   "hari": "2026-09-19",
+   "mc": 1560000,
+   "status": "dikecualikan",
+   "alasan": "umur token 131 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "G7iK3prSzAA4vzcJWvsLUEsdCqzR7PnMzJV61vSdFSNW",
+   "hari": "2026-09-19",
+   "mc": 13050000,
+   "status": "dikecualikan",
+   "alasan": "umur token 900 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "4JHXtNwMogExmcxXB1Ykb1A9s6yyAWKYG7xRurnT14Ws",
+   "hari": "2026-09-19",
+   "mc": 1220000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.851",
+   "r70": "tp 1.501",
+   "rk": "terbuka 0.245"
+  },
+  {
+   "ca": "4i5FqkfYDAPcEVcXyuVyaaBcz3bpwJPqDkmaF36kpump",
+   "hari": "2026-09-19",
+   "mc": 1200000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.578",
+   "r70": "tp 1.833",
+   "rk": "terbuka 0.047"
+  },
+  {
+   "ca": "tipp4C4Jnpft26HC9VXNjUPidojZqxXf8nzKvrKf5BS",
+   "hari": "2026-09-20",
+   "mc": 1330000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.608",
+   "r70": "tp 1.503",
+   "rk": "terbuka 0.012"
+  },
+  {
+   "ca": "PEPEqnuuCDbBC89p1u9vpnP1KQ2oj1xTcQBsjt9X55m",
+   "hari": "2026-09-20",
+   "mc": 1190000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "menunggu",
+   "r70": "menunggu",
+   "rk": "terbuka 1.017"
+  },
+  {
+   "ca": "AaEhFTX4naHSWSXz9TVe5QgLbtSLT8ZqYJGZzDDcoroh",
+   "hari": "2026-09-20",
+   "mc": 1020000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "menunggu",
+   "r70": "terbuka 0.939",
+   "rk": "tp 1.610"
+  },
+  {
+   "ca": "B5WTLaRwaUQpKk7ir1wniNB6m5o8GgMrimhKMYan2R6B",
+   "hari": "2026-09-20",
+   "mc": 1880000,
+   "status": "dikecualikan",
+   "alasan": "umur token 847 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "DUe1qheefigxhjboRqKkGWjSTeYivjLo6yq763redsRC",
+   "hari": "2026-09-20",
+   "mc": 1070000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.423",
+   "r70": "tp 1.481",
+   "rk": "tp 1.671"
+  },
+  {
+   "ca": "2hkhFLWQKUcvUNh7eUkfZVz3rYfxXqFNeVLYMotrzFky",
+   "hari": "2026-09-20",
+   "mc": 1130000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "menunggu",
+   "r70": "tp 1.480",
+   "rk": "terbuka 0.436"
+  },
+  {
+   "ca": "GKeUT73KRsvWVYNfQPdghxdHTKKGUAESf3t8BZmfXvih",
+   "hari": "2026-09-20",
+   "mc": 1230000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "menunggu",
+   "r70": "menunggu",
+   "rk": "tp 1.735"
+  },
+  {
+   "ca": "95pCcNPexz8rg1Sazi2GscfAGSFy3NXSPDL9TdEMZE2V",
+   "hari": "2026-09-21",
+   "mc": 1020000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.058",
+   "r70": "terbuka 0.054",
+   "rk": "terbuka 0.016"
+  },
+  {
+   "ca": "GgT4FpomaanrjKCvSeQzix8TiPXNQKWwfAANFm8282Vf",
+   "hari": "2026-09-21",
+   "mc": 1130000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.076",
+   "r70": "terbuka 0.076",
+   "rk": "terbuka 0.059"
+  },
+  {
+   "ca": "H74CYmXgMkYHYuSRsZt6RJb4NYp2u72Vw8BS5huApump",
+   "hari": "2026-09-21",
+   "mc": 2020000,
+   "status": "dikecualikan",
+   "alasan": "umur token 338 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "Wb33GwzjQLvvVhV2XB3YonQZQFM9zhXiU7AZB931Uts",
+   "hari": "2026-09-21",
+   "mc": 1130000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.500",
+   "r70": "tp 1.500",
+   "rk": "terbuka 0.010"
+  },
+  {
+   "ca": "Xsf9mBktVB9BSU5kf4nHxPq5hCBJ2j2ui3ecFGxPRGc",
+   "hari": "2026-09-21",
+   "mc": 1400000,
+   "status": "dikecualikan",
+   "alasan": "tag xstocks",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "68Nq68CrtLVpyvK5Un7UADiNczaGf39hBbj3diRsYj6D",
+   "hari": "2026-09-21",
+   "mc": 1050000,
+   "status": "dikecualikan",
+   "alasan": "umur token 101 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  }
+ ],
+ "runner|1m+15m|praReg": {
+  "nSinyal": 61,
+  "nDinilai": 46,
+  "dikecualikan": [
+   "tag xstocks",
+   "umur token 676 hari",
+   "umur token 42 hari",
+   "umur token 338 hari",
+   "umur token 612 hari",
+   "umur token 140 hari",
+   "umur token 492 hari",
+   "umur token 455 hari",
+   "umur token 71 hari",
+   "umur token 131 hari",
+   "umur token 900 hari",
+   "umur token 847 hari",
+   "umur token 338 hari",
+   "tag xstocks",
+   "umur token 101 hari"
+  ],
+  "perArm": {
+   "r70": {
+    "n": 41,
+    "rata": -0.05679173273637281,
+    "rataStres": -0.19369404206059102,
+    "median": 0.44253971954974447,
+    "tanpa2": -0.10628658149403218,
+    "menang": 0.5121951219512195,
+    "keadaan": {
+     "tp": 21,
+     "terbuka": 19,
+     "menunggu": 5,
+     "hari7": 1
+    }
+   },
+   "r80": {
+    "n": 38,
+    "rata": -0.013961413650300732,
+    "rataStres": -0.13870207209906377,
+    "median": 0.44707931805798606,
+    "tanpa2": -0.06567245283028057,
+    "menang": 0.5526315789473685,
+    "keadaan": {
+     "tp": 21,
+     "terbuka": 16,
+     "menunggu": 8,
+     "hari7": 1
+    }
+   },
+   "rk": {
+    "n": 46,
+    "rata": -0.2583135089544351,
+    "rataStres": -0.3570494203028271,
+    "median": -0.6024662390923565,
+    "tanpa2": -0.30626529621295834,
+    "menang": 0.41304347826086957,
+    "keadaan": {
+     "hari7": 2,
+     "tp": 19,
+     "terbuka": 25
+    }
+   }
+  },
+  "r80_rk": {
+   "rata": 0.18609651956053425,
+   "p5": 0.08474657715577219,
+   "p95": 0.2690330168778075,
+   "n": 61,
+   "hari": 5
+  },
+  "r80_rk_stres": {
+   "rata": 0.18284581301910857,
+   "p5": 0.0827525530346927,
+   "p95": 0.25276894817565265,
+   "n": 61,
+   "hari": 5
+  },
+  "r70_rk": {
+   "rata": 0.15662230114283168,
+   "p5": 0.02058809007515195,
+   "p95": 0.25650663403466456,
+   "n": 61,
+   "hari": 5
+  }
+ },
+ "runner|1m+15m|konservatif": {
+  "nSinyal": 61,
+  "nDinilai": 46,
+  "dikecualikan": [
+   "tag xstocks",
+   "umur token 676 hari",
+   "umur token 42 hari",
+   "umur token 338 hari",
+   "umur token 612 hari",
+   "umur token 140 hari",
+   "umur token 492 hari",
+   "umur token 455 hari",
+   "umur token 71 hari",
+   "umur token 131 hari",
+   "umur token 900 hari",
+   "umur token 847 hari",
+   "umur token 338 hari",
+   "tag xstocks",
+   "umur token 101 hari"
+  ],
+  "perArm": {
+   "r70": {
+    "n": 41,
+    "rata": -0.15307664553245967,
+    "rataStres": -0.2879073230520667,
+    "median": 0.3386988281678698,
+    "tanpa2": -0.2018225288171704,
+    "menang": 0.5121951219512195,
+    "keadaan": {
+     "tp": 21,
+     "terbuka": 19,
+     "menunggu": 5,
+     "hari7": 1
+    }
+   },
+   "r80": {
+    "n": 38,
+    "rata": -0.11089444298772524,
+    "rataStres": -0.23374750204794462,
+    "median": 0.3431697326073536,
+    "tanpa2": -0.1618229808794248,
+    "menang": 0.5526315789473685,
+    "keadaan": {
+     "tp": 21,
+     "terbuka": 16,
+     "menunggu": 8,
+     "hari7": 1
+    }
+   },
+   "rk": {
+    "n": 46,
+    "rata": -0.35154895587229185,
+    "rataStres": -0.4487907766153734,
+    "median": -0.6904939013868796,
+    "tanpa2": -0.3987751275581989,
+    "menang": 0.41304347826086957,
+    "keadaan": {
+     "hari7": 2,
+     "tp": 19,
+     "terbuka": 25
+    }
+   }
+  },
+  "r80_rk": {
+   "rata": 0.19602070715724376,
+   "p5": 0.09899476527259042,
+   "p95": 0.27340587801843663,
+   "n": 61,
+   "hari": 5
+  },
+  "r80_rk_stres": {
+   "rata": 0.19281919092598826,
+   "p5": 0.09087011390062463,
+   "p95": 0.2580458936926915,
+   "n": 61,
+   "hari": 5
+  },
+  "r70_rk": {
+   "rata": 0.1622149098900751,
+   "p5": 0.02647724692857911,
+   "p95": 0.26233955643199924,
+   "n": 61,
+   "hari": 5
+  }
+ },
+ "asof_200k_1jt|15m|praReg": {
+  "nSinyal": 49,
+  "nDinilai": 39,
+  "dikecualikan": [
+   "tag stocks",
+   "umur token 80 hari",
+   "tag stocks",
+   "umur token 120 hari",
+   "umur token 145 hari",
+   "umur token 206 hari",
+   "umur token 163 hari",
+   "umur token 380 hari",
+   "umur token 182 hari",
+   "umur token 36 hari"
+  ],
+  "perArm": {
+   "r70": {
+    "n": 38,
+    "rata": 0.050440362081555834,
+    "rataStres": -0.023681012937080453,
+    "median": 0.46429462537329513,
+    "tanpa2": -0.016857640423248207,
+    "menang": 0.6052631578947368,
+    "keadaan": {
+     "tp": 23,
+     "terbuka": 13,
+     "menunggu": 1,
+     "hari7": 2
+    }
+   },
+   "r80": {
+    "n": 36,
+    "rata": -0.00305556776954333,
+    "rataStres": -0.10016321395587154,
+    "median": 0.45286388729861204,
+    "tanpa2": -0.047557416671925014,
+    "menang": 0.5833333333333334,
+    "keadaan": {
+     "tp": 21,
+     "terbuka": 13,
+     "menunggu": 3,
+     "hari7": 2
+    }
+   },
+   "rk": {
+    "n": 39,
+    "rata": -0.255512661917668,
+    "rataStres": -0.3371428649878778,
+    "median": -0.7498338324951083,
+    "tanpa2": -0.3222939146814726,
+    "menang": 0.4358974358974359,
+    "keadaan": {
+     "terbuka": 21,
+     "tp": 16,
+     "hari7": 2
+    }
+   }
+  },
+  "r80_rk": {
+   "rata": 0.20112231377725498,
+   "p5": 0.12309957608023217,
+   "p95": 0.3499918926131407,
+   "n": 49,
+   "hari": 5
+  },
+  "r80_rk_stres": {
+   "rata": 0.19474889861460948,
+   "p5": 0.13486131151784636,
+   "p95": 0.31259568450978964,
+   "n": 49,
+   "hari": 5
+  },
+  "r70_rk": {
+   "rata": 0.2424842362017995,
+   "p5": 0.1545836137479015,
+   "p95": 0.407196374808872,
+   "n": 49,
+   "hari": 5
+  }
+ },
+ "asof_200k_1jt|15m|konservatif": {
+  "nSinyal": 49,
+  "nDinilai": 39,
+  "dikecualikan": [
+   "tag stocks",
+   "umur token 80 hari",
+   "tag stocks",
+   "umur token 120 hari",
+   "umur token 145 hari",
+   "umur token 206 hari",
+   "umur token 163 hari",
+   "umur token 380 hari",
+   "umur token 182 hari",
+   "umur token 36 hari"
+  ],
+  "perArm": {
+   "r70": {
+    "n": 38,
+    "rata": -0.04746720718538588,
+    "rataStres": -0.12046696344793179,
+    "median": 0.360124534615363,
+    "tanpa2": -0.11374684350583604,
+    "menang": 0.6052631578947368,
+    "keadaan": {
+     "tp": 23,
+     "terbuka": 13,
+     "menunggu": 1,
+     "hari7": 2
+    }
+   },
+   "r80": {
+    "n": 36,
+    "rata": -0.10015362644280804,
+    "rataStres": -0.1957918212422052,
+    "median": 0.348866768645114,
+    "tanpa2": -0.14398206489648896,
+    "menang": 0.5833333333333334,
+    "keadaan": {
+     "tp": 21,
+     "terbuka": 13,
+     "menunggu": 3,
+     "hari7": 2
+    }
+   },
+   "rk": {
+    "n": 39,
+    "rata": -0.34879049178603777,
+    "rataStres": -0.4291854510847449,
+    "median": -0.8356315003142337,
+    "tanpa2": -0.4145611979209344,
+    "menang": 0.41025641025641024,
+    "keadaan": {
+     "terbuka": 21,
+     "tp": 16,
+     "hari7": 2
+    }
+   }
+  },
+  "r80_rk": {
+   "rata": 0.20402650260641597,
+   "p5": 0.12750418380482376,
+   "p95": 0.34469574867172337,
+   "n": 49,
+   "hari": 5
+  },
+  "r80_rk_stres": {
+   "rata": 0.19774953117521743,
+   "p5": 0.1390879384229013,
+   "p95": 0.3078654271079142,
+   "n": 49,
+   "hari": 5
+  },
+  "r70_rk": {
+   "rata": 0.24079745523695537,
+   "p5": 0.15465166329110547,
+   "p95": 0.40397836830243905,
+   "n": 49,
+   "hari": 5
+  }
+ },
+ "asof_200k_1jt|detail": [
+  {
+   "ca": "Wb33GwzjQLvvVhV2XB3YonQZQFM9zhXiU7AZB931Uts",
+   "hari": "2026-09-21",
+   "mc": 345800,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.500",
+   "r70": "tp 1.500",
+   "rk": "terbuka 0.010"
+  },
+  {
+   "ca": "HG4XsNtdwxoZKW2JsSWTyek8KcQQ9hok23XcGiv4pump",
+   "hari": "2026-09-21",
+   "mc": 600540,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.045",
+   "r70": "terbuka 0.026",
+   "rk": "terbuka 0.022"
+  },
+  {
+   "ca": "3QgAJyTGGKfp1QPHBV6tV5P1kq2KwvPBfdG4jjxvZobF",
+   "hari": "2026-09-20",
+   "mc": 853480,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.092",
+   "r70": "terbuka 0.063",
+   "rk": "terbuka 0.025"
+  },
+  {
+   "ca": "4UHmZGe6X4DZ5dxYGiGXMhi3Sp34uPWtHB7qDMyvRbYB",
+   "hari": "2026-09-20",
+   "mc": 815400,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.558",
+   "r70": "tp 1.762",
+   "rk": "tp 1.601"
+  },
+  {
+   "ca": "CYPHuMmCL1GxJWa2tsPhLKykC7GrHJTCHwbXD4g5uawK",
+   "hari": "2026-09-20",
+   "mc": 599160,
+   "status": "dikecualikan",
+   "alasan": "tag stocks",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "BXrbjRfUH35Y9fDxmHw9GambqVHZ6McmgfRXGqkzUjQr",
+   "hari": "2026-09-20",
+   "mc": 554880,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.478",
+   "r70": "tp 1.484",
+   "rk": "terbuka 0.257"
+  },
+  {
+   "ca": "2RSnd9sEt7kyLBtDr262xBNwBsgegz5qcSFtDeSkFLEX",
+   "hari": "2026-09-20",
+   "mc": 385000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.477",
+   "r70": "tp 1.477",
+   "rk": "terbuka 0.024"
+  },
+  {
+   "ca": "9CPfv7rc6vxBd3jtovmZtf5Zy8bdvssv8c4BwzbGk147",
+   "hari": "2026-09-20",
+   "mc": 832300,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.920",
+   "r70": "tp 1.585",
+   "rk": "tp 1.537"
+  },
+  {
+   "ca": "BtFegYSVBRxyiKj3pDotZm4eASjoD51x6vp1VuryB12K",
+   "hari": "2026-09-20",
+   "mc": 245100,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.651",
+   "r70": "tp 1.639",
+   "rk": "tp 1.698"
+  },
+  {
+   "ca": "8pCYnTGuzeLEs5PQkB9pofFrKetSgxySYffCXDwQy8hf",
+   "hari": "2026-09-20",
+   "mc": 322200,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.529",
+   "r70": "tp 1.529",
+   "rk": "terbuka 0.042"
+  },
+  {
+   "ca": "FhRfUoGTgQYJ1EJGcNtqr1Qxt4AA3K1Honikzjxkakr7",
+   "hari": "2026-09-19",
+   "mc": 276000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.757",
+   "r70": "tp 2.779",
+   "rk": "tp 1.797"
+  },
+  {
+   "ca": "FKWAyaxNccZCgT142vdMT6658geBEJb7cdNNkMb86Kwo",
+   "hari": "2026-09-19",
+   "mc": 312600,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.629",
+   "r70": "terbuka 0.052",
+   "rk": "terbuka 0.028"
+  },
+  {
+   "ca": "4JHXtNwMogExmcxXB1Ykb1A9s6yyAWKYG7xRurnT14Ws",
+   "hari": "2026-09-19",
+   "mc": 219200,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.519",
+   "r70": "tp 1.535",
+   "rk": "tp 1.585"
+  },
+  {
+   "ca": "7JQ3MyKXkFxcmpekTebuwJV4p7MiPFzN2MYKDqJSnhTQ",
+   "hari": "2026-09-19",
+   "mc": 354100,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.265",
+   "r70": "terbuka 0.265",
+   "rk": "terbuka 0.071"
+  },
+  {
+   "ca": "fvHLJUwsynVHJrssbZ8MLNyku9jt2izUspbBD4Spump",
+   "hari": "2026-09-19",
+   "mc": 341400,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.542",
+   "r70": "terbuka 0.353",
+   "rk": "tp 2.012"
+  },
+  {
+   "ca": "D1sm1V3pHGTv32ugeXoer4a91xqfuh4jJBYQwePSKVez",
+   "hari": "2026-09-19",
+   "mc": 258800,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.517",
+   "r70": "tp 1.567",
+   "rk": "terbuka 0.780"
+  },
+  {
+   "ca": "PEPEqnuuCDbBC89p1u9vpnP1KQ2oj1xTcQBsjt9X55m",
+   "hari": "2026-09-19",
+   "mc": 559900,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "menunggu",
+   "r70": "menunggu",
+   "rk": "terbuka 1.117"
+  },
+  {
+   "ca": "MsGDybWRSNdNXkdDZhEksgzugT5CbVWUG2wkhwgpump",
+   "hari": "2026-09-19",
+   "mc": 546840,
+   "status": "dikecualikan",
+   "alasan": "umur token 80 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "HgcxVs6kJhPAaGqnPNGaa7zYgNT49hJrLufiqcNMuYZT",
+   "hari": "2026-09-19",
+   "mc": 298900,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.913",
+   "r70": "tp 1.505",
+   "rk": "tp 1.483"
+  },
+  {
+   "ca": "DKNGQFNGQmoBdXSRGKJ8tTu7uPDasw5JDcfMmWniNfow",
+   "hari": "2026-09-19",
+   "mc": 760800,
+   "status": "dikecualikan",
+   "alasan": "tag stocks",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "BifUDWQFpbTrSxYXBnqCpAVYgcyQGzHzJk2MDmeM2Gyv",
+   "hari": "2026-09-19",
+   "mc": 691800,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.670",
+   "r70": "tp 1.862",
+   "rk": "terbuka 0.068"
+  },
+  {
+   "ca": "8wxkvAfEns76yBzu4MnbV7VnXWjg3iDPA9uwAQ6cpump",
+   "hari": "2026-09-19",
+   "mc": 918520,
+   "status": "dikecualikan",
+   "alasan": "umur token 120 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "bELnp2cSawfhgr9pRt2buoiktWyPegYMMancrwp6Tgb",
+   "hari": "2026-09-19",
+   "mc": 259899.99999999997,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.199",
+   "r70": "terbuka 0.126",
+   "rk": "terbuka 0.044"
+  },
+  {
+   "ca": "5gDnzAC4EEFmTjFzFjHUXS7wx5Cdvi2NTKGZT61meta",
+   "hari": "2026-09-18",
+   "mc": 242200,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "menunggu",
+   "r70": "terbuka 0.763",
+   "rk": "tp 1.767"
+  },
+  {
+   "ca": "7P48QkgheGNX4X5yZM8JCi4bzEyxQf8xE6juCdDau9rw",
+   "hari": "2026-09-18",
+   "mc": 371800,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.831",
+   "r70": "tp 1.764",
+   "rk": "terbuka 0.045"
+  },
+  {
+   "ca": "FKaJuPmxjYm9u4iDHxdYvA947vbjBQjpevQsBBVLns8z",
+   "hari": "2026-09-18",
+   "mc": 260200,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.075",
+   "r70": "terbuka 0.043",
+   "rk": "terbuka 0.031"
+  },
+  {
+   "ca": "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1",
+   "hari": "2026-09-18",
+   "mc": 676600,
+   "status": "dikecualikan",
+   "alasan": "umur token 145 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "55VWo7QQpqfYwratKUZHhSSnSghyTVCJx54yNoWVpump",
+   "hari": "2026-09-18",
+   "mc": 332500,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.146",
+   "r70": "terbuka 0.094",
+   "rk": "terbuka 0.043"
+  },
+  {
+   "ca": "FzEh8uAxjUWRgGhzb4TGGBBsKUzsZn8zoSoZGmEppump",
+   "hari": "2026-09-18",
+   "mc": 670300,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.517",
+   "r70": "tp 1.653",
+   "rk": "terbuka 0.033"
+  },
+  {
+   "ca": "AWGCDT2gd8JadbYbYyZy1iKxfWokPNgrEQoU24zUpump",
+   "hari": "2026-09-18",
+   "mc": 479980,
+   "status": "dikecualikan",
+   "alasan": "umur token 206 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "FTjYFyQLRX34RmfX1Xxh1VUJe9c2H8WFr7XophMa55g4",
+   "hari": "2026-09-18",
+   "mc": 408600,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.767",
+   "r70": "tp 1.723",
+   "rk": "tp 1.489"
+  },
+  {
+   "ca": "8gMWXHfSwBRSLc2wKtLv24JYboCAsKaEqfC5cXLeZJXL",
+   "hari": "2026-09-18",
+   "mc": 715900,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.561",
+   "r70": "tp 1.521",
+   "rk": "terbuka 0.049"
+  },
+  {
+   "ca": "51mZoUpp9sZ5vHTW5SzvpLLNr3QfpTtk7D3vgWDuzxY1",
+   "hari": "2026-09-18",
+   "mc": 344400,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.094",
+   "r70": "terbuka 0.084",
+   "rk": "terbuka 0.028"
+  },
+  {
+   "ca": "uniHfuPhEQSrtpzXpJZDCSq53yaejKKpNhFUiKoHKHV",
+   "hari": "2026-09-18",
+   "mc": 440300,
+   "status": "dikecualikan",
+   "alasan": "umur token 163 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "EbT2jpoeRJVFNWAFJE97EGfQF3iwHsEY8sh17fGbL5ER",
+   "hari": "2026-09-18",
+   "mc": 855040,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "menunggu",
+   "r70": "terbuka 0.891",
+   "rk": "terbuka 0.331"
+  },
+  {
+   "ca": "pgtgG6UCiyA49ShyETG2wpcMAvtLSvNp22UaJ1FWp3P",
+   "hari": "2026-09-18",
+   "mc": 909600,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.134",
+   "r70": "terbuka 0.100",
+   "rk": "tp 1.615"
+  },
+  {
+   "ca": "9U1f18idDeySFnYrurxqT1f5n5nE4g4Uk5LLzP69bh1",
+   "hari": "2026-09-18",
+   "mc": 713800,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.119",
+   "r70": "tp 1.491",
+   "rk": "tp 1.473"
+  },
+  {
+   "ca": "EC5zBYNL8mrr96SWc2adEXMpZ1ncdKdQvmLULKmm78Q4",
+   "hari": "2026-09-18",
+   "mc": 443500,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.495",
+   "r70": "tp 1.679",
+   "rk": "tp 1.597"
+  },
+  {
+   "ca": "CrrcQsPD5zNW2hEKhBy5ARP1haGBKAmoqsgD8dqPpump",
+   "hari": "2026-09-18",
+   "mc": 703100,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "terbuka 0.043",
+   "r70": "terbuka 0.029",
+   "rk": "terbuka 0.014"
+  },
+  {
+   "ca": "FDEF2U9geiWS7sdGPCUo2r1wGswkJr2mmVTECiH6pump",
+   "hari": "2026-09-17",
+   "mc": 780480,
+   "status": "dikecualikan",
+   "alasan": "umur token 380 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "8k4sBtEeK4pf26noKqApv8NBTnuSJcbdwpKYknk5PbAA",
+   "hari": "2026-09-17",
+   "mc": 238800,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.558",
+   "r70": "tp 1.545",
+   "rk": "tp 1.551"
+  },
+  {
+   "ca": "AyYNfPtftg2zDP4ZbgcoQMggQtwLh4zpfVVmUJs2thto",
+   "hari": "2026-09-17",
+   "mc": 400400,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.508",
+   "r70": "tp 1.579",
+   "rk": "tp 1.739"
+  },
+  {
+   "ca": "536Y2Cf53iJ64N8JsQHnVPkCTPoXLhAHx5dCRX7XW7fM",
+   "hari": "2026-09-17",
+   "mc": 218000,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.509",
+   "r70": "tp 1.587",
+   "rk": "terbuka 0.202"
+  },
+  {
+   "ca": "4qpraJNwVi8yXn2hx6xxVnsifin1PEhJ8Nv61sab5a3U",
+   "hari": "2026-09-17",
+   "mc": 773500,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.616",
+   "r70": "tp 1.583",
+   "rk": "hari7 0.029"
+  },
+  {
+   "ca": "EN2nnxrg8uUi6x2sJkzNPd2eT6rB9rdSoQNNaENA4RZA",
+   "hari": "2026-09-17",
+   "mc": 901190,
+   "status": "dikecualikan",
+   "alasan": "umur token 182 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "8g8TYcAcR6mEtvZ7X1TcMNPGtcdhDR3az5FqJpwBfcui",
+   "hari": "2026-09-17",
+   "mc": 206000,
+   "status": "dikecualikan",
+   "alasan": "umur token 36 hari",
+   "r80": "idle",
+   "r70": "idle",
+   "rk": "idle"
+  },
+  {
+   "ca": "GgePjaaXRYgU5foqPjbZANbVHGqJY7gTCoeYq7vjpump",
+   "hari": "2026-09-17",
+   "mc": 226500,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "hari7 0.086",
+   "r70": "hari7 0.086",
+   "rk": "hari7 0.033"
+  },
+  {
+   "ca": "CNTcaYTBBrSjYQXrWSL3T126eCjYnmvAhSwYBXBScLLM",
+   "hari": "2026-09-17",
+   "mc": 213800,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "tp 1.486",
+   "r70": "tp 1.625",
+   "rk": "tp 1.487"
+  },
+  {
+   "ca": "GZik7vJSnDAao9tbbcLrMGKfxLu7VCjoAtkDhsv8A3iE",
+   "hari": "2026-09-17",
+   "mc": 531200,
+   "status": "dinilai",
+   "alasan": null,
+   "r80": "hari7 0.029",
+   "r70": "hari7 0.018",
+   "rk": "tp 2.051"
+  }
+ ],
+ "asof_200k_1jt|1m+15m|praReg": {
+  "nSinyal": 49,
+  "nDinilai": 39,
+  "dikecualikan": [
+   "tag stocks",
+   "umur token 80 hari",
+   "tag stocks",
+   "umur token 120 hari",
+   "umur token 145 hari",
+   "umur token 206 hari",
+   "umur token 163 hari",
+   "umur token 380 hari",
+   "umur token 182 hari",
+   "umur token 36 hari"
+  ],
+  "perArm": {
+   "r70": {
+    "n": 38,
+    "rata": 0.018615026018837005,
+    "rataStres": -0.056532646745779076,
+    "median": 0.459812721006973,
+    "tanpa2": -0.024715569186875428,
+    "menang": 0.6052631578947368,
+    "keadaan": {
+     "terbuka": 12,
+     "tp": 23,
+     "menunggu": 1,
+     "hari7": 3
+    }
+   },
+   "r80": {
+    "n": 36,
+    "rata": 0.08101283805854179,
+    "rataStres": -0.013953624385084148,
+    "median": 0.45950149592436706,
+    "tanpa2": 0.002162641514562306,
+    "menang": 0.6111111111111112,
+    "keadaan": {
+     "tp": 22,
+     "terbuka": 12,
+     "menunggu": 3,
+     "hari7": 2
+    }
+   },
+   "rk": {
+    "n": 39,
+    "rata": -0.3281570640316354,
+    "rataStres": -0.4150997423591386,
+    "median": -0.8400043586930965,
+    "tanpa2": -0.4260175582748404,
+    "menang": 0.38461538461538464,
+    "keadaan": {
+     "tp": 14,
+     "terbuka": 22,
+     "hari7": 3
+    }
+   }
+  },
+  "r80_rk": {
+   "rata": 0.320705870762067,
+   "p5": 0.17506275699187834,
+   "p95": 0.402148300602734,
+   "n": 49,
+   "hari": 5
+  },
+  "r80_rk_stres": {
+   "rata": 0.3201338668192526,
+   "p5": 0.18748935441165454,
+   "p95": 0.404639052351568,
+   "n": 49,
+   "hari": 5
+  },
+  "r70_rk": {
+   "rata": 0.27562237726427735,
+   "p5": 0.05716257464017827,
+   "p95": 0.4054847564966034,
+   "n": 49,
+   "hari": 5
+  }
+ },
+ "asof_200k_1jt|1m+15m|konservatif": {
+  "nSinyal": 49,
+  "nDinilai": 39,
+  "dikecualikan": [
+   "tag stocks",
+   "umur token 80 hari",
+   "tag stocks",
+   "umur token 120 hari",
+   "umur token 145 hari",
+   "umur token 206 hari",
+   "umur token 163 hari",
+   "umur token 380 hari",
+   "umur token 182 hari",
+   "umur token 36 hari"
+  ],
+  "perArm": {
+   "r70": {
+    "n": 38,
+    "rata": -0.07881095620472016,
+    "rataStres": -0.15282148008039376,
+    "median": 0.35571045127906065,
+    "tanpa2": -0.12148586459562284,
+    "menang": 0.6052631578947368,
+    "keadaan": {
+     "terbuka": 12,
+     "tp": 23,
+     "menunggu": 1,
+     "hari7": 3
+    }
+   },
+   "r80": {
+    "n": 36,
+    "rata": -0.017357359734480104,
+    "rataStres": -0.11088677159115266,
+    "median": 0.3554039357136479,
+    "tanpa2": -0.09501438009489709,
+    "menang": 0.6111111111111112,
+    "keadaan": {
+     "tp": 22,
+     "terbuka": 12,
+     "menunggu": 3,
+     "hari7": 2
+    }
+   },
+   "rk": {
+    "n": 39,
+    "rata": -0.42033562497905624,
+    "rataStres": -0.5059626701482115,
+    "median": -0.9244375489454637,
+    "tanpa2": -0.5167152755952258,
+    "menang": 0.358974358974359,
+    "keadaan": {
+     "tp": 14,
+     "terbuka": 22,
+     "hari7": 3
+    }
+   }
+  },
+  "r80_rk": {
+   "rata": 0.3218004984437125,
+   "p5": 0.17503919554555095,
+   "p95": 0.40536950627049345,
+   "n": 49,
+   "hari": 5
+  },
+  "r80_rk_stres": {
+   "rata": 0.3212371501734439,
+   "p5": 0.18727775132771715,
+   "p95": 0.40865717374089267,
+   "n": 49,
+   "hari": 5
+  },
+  "r70_rk": {
+   "rata": 0.2734341436408944,
+   "p5": 0.056297579679592036,
+   "p95": 0.40241129971386863,
+   "n": 49,
+   "hari": 5
+  }
+ }
+}

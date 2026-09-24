@@ -1,0 +1,84 @@
+{
+ "res": [
+  {
+   "u": "runner",
+   "arm": "r80",
+   "n": 38,
+   "origMedian": 0.44425258202692564,
+   "upperMiddleFromReimpl": 0.44425258202692564,
+   "avgMedianReimpl": 0.4388405717738083,
+   "origTanpa2": -0.10675863725658358,
+   "tanpa2FromReimpl": -0.10675863725658358
+  },
+  {
+   "u": "runner",
+   "arm": "r70",
+   "n": 41,
+   "origMedian": 0.44253971954974447,
+   "upperMiddleFromReimpl": 0.44253971954974447,
+   "avgMedianReimpl": 0.44253971954974447,
+   "origTanpa2": -0.11923384024754181,
+   "tanpa2FromReimpl": -0.11923384024754181
+  },
+  {
+   "u": "runner",
+   "arm": "rk",
+   "n": 46,
+   "origMedian": -0.4302351372995219,
+   "upperMiddleFromReimpl": -0.4302351372995219,
+   "avgMedianReimpl": -0.49411861327317014,
+   "origTanpa2": -0.24783517097727287,
+   "tanpa2FromReimpl": -0.24783517097727287
+  },
+  {
+   "u": "asof",
+   "arm": "r80",
+   "n": 36,
+   "origMedian": 0.45740264886461124,
+   "upperMiddleFromReimpl": 0.45740264886461124,
+   "avgMedianReimpl": 0.45286388729861204,
+   "origTanpa2": -0.047557416671925014,
+   "tanpa2FromReimpl": -0.047557416671925014
+  },
+  {
+   "u": "asof",
+   "arm": "r70",
+   "n": 38,
+   "origMedian": 0.4669889077624674,
+   "upperMiddleFromReimpl": 0.4669889077624674,
+   "avgMedianReimpl": 0.46429462537329513,
+   "origTanpa2": -0.016857640423248207,
+   "tanpa2FromReimpl": -0.016857640423248207
+  },
+  {
+   "u": "asof",
+   "arm": "rk",
+   "n": 39,
+   "origMedian": -0.7498338324951083,
+   "upperMiddleFromReimpl": -0.7498338324951083,
+   "avgMedianReimpl": -0.7498338324951083,
+   "origTanpa2": -0.3222939146814726,
+   "tanpa2FromReimpl": -0.3222939146814726
+  }
+ ],
+ "denom": [
+  {
+   "u": "runner",
+   "nEval": 46,
+   "nAll": 61,
+   "diffEval": 0.14773313773864946,
+   "diffAll": 0.11140531698324385,
+   "diffStressEval": 0.14030454763722353,
+   "diffStressAll": 0.10580342936577511
+  },
+  {
+   "u": "asof",
+   "nEval": 39,
+   "nAll": 49,
+   "diffEval": 0.25269213782270494,
+   "diffAll": 0.20112231377725498,
+   "diffStressEval": 0.24468451364399643,
+   "diffStressAll": 0.19474889861460942
+  }
+ ]
+}
