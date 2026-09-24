@@ -128,6 +128,55 @@ export function nilaiSaringan(
 }
 
 // ============================================================================
+// PRAREGISTRASI "TANPA KEJAR" (24 Sep 2026, docs/riset/skrip/konviksi-bt/PRAREG-TANPA-KEJAR.md): backtest F4
+// (docs/riset/skrip/konviksi-bt/HASIL-KEJAR.md) menemukan kartu yang muncul sesudah harga naik > 50 % dalam 60 mnt
+// sebelumnya hasilnya jauh lebih buruk di Robinhood (+18,5 % → −41,2 % monoton). Grup ujiKertas dengan maksNaik1jPct
+// mengunci aturan ini SEBELUM diuji maju: catat kartu hanya bila kenaikan 60 mnt ≤ ambang (data kurang = lewati).
+// ============================================================================
+
+/** FUNGSI MURNI: kenaikan harga dalam persen dari `harga60mntLalu` ke `hargaSekarang` (null = data tidak valid). */
+export function naik1jPct(hargaSekarang: number, harga60mntLalu: number): number | null {
+  if (!(hargaSekarang > 0) || !(harga60mntLalu > 0)) return null;
+  return (hargaSekarang / harga60mntLalu - 1) * 100;
+}
+
+/**
+ * DB, tanpa jaringan: kenaikan harga 60 mnt sebelum `nowMs` dari token_snapshots (indeks token_id+ts), tanpa look-ahead.
+ * Toleransi: snapshot "sekarang" paling tua 10 mnt sebelum nowMs; snapshot "60 mnt lalu" dalam rentang 45–90 mnt
+ * sebelum nowMs (dipilih yang paling dekat ke tanda 60 mnt). Di luar toleransi atau data hilang → null.
+ */
+export function hitungNaik1j(chain: string, ca: string, nowMs: number): number | null {
+  const db = getDb();
+  const tok = db.prepare("SELECT id FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(chain, ca) as { id: number } | undefined;
+  if (!tok) return null;
+  const sekarang = db.prepare(`SELECT price_usd FROM token_snapshots WHERE token_id = ? AND ts <= ? AND ts >= ? AND price_usd IS NOT NULL AND price_usd > 0 ORDER BY ts DESC LIMIT 1`)
+    .get(tok.id, nowMs, nowMs - 10 * 60_000) as { price_usd: number } | undefined;
+  if (!sekarang) return null;
+  const target = nowMs - 60 * 60_000, lo = nowMs - 90 * 60_000, hi = nowMs - 45 * 60_000;
+  const dulu = db.prepare(`SELECT price_usd FROM token_snapshots WHERE token_id = ? AND ts >= ? AND ts <= ? AND price_usd IS NOT NULL AND price_usd > 0 ORDER BY ABS(ts - ?) ASC LIMIT 1`)
+    .get(tok.id, lo, hi, target) as { price_usd: number } | undefined;
+  if (!dulu) return null;
+  return naik1jPct(sekarang.price_usd, dulu.price_usd);
+}
+
+/** FUNGSI MURNI: keputusan catat/lewati untuk grup ber-`maksNaik1jPct` (null = grup lama, selalu catat, perilaku tidak berubah). */
+export function bolehCatatTk(maksNaik1jPct: number | null, naik1j: number | null): { catat: boolean; alasanLewat: string | null } {
+  if (maksNaik1jPct === null) return { catat: true, alasanLewat: null };
+  if (naik1j === null) return { catat: false, alasanLewat: "data kurang" };
+  if (naik1j > maksNaik1jPct) return { catat: false, alasanLewat: `naik ${naik1j.toFixed(0)}%` };
+  return { catat: true, alasanLewat: null };
+}
+
+/** Jejak "dilewati" TANPA KEJAR: hitungan per grup per alasan per hari (kv), supaya penyebut terukur tanpa tabel baru. */
+function catatDilewatiTk(grup: string, alasanLewat: string, nowMs: number): void {
+  const k = `conviction_tk_dilewati_${tanggal(nowMs)}`;
+  const j = kvGetJson<Record<string, number>>(k, {});
+  const kunci = `${grup}|${alasanLewat.replace(/\s*-?\d+%.*$/, "").trim()}`; // "naik 82%" → "naik" (bucket per alasan, bukan per angka)
+  j[kunci] = (j[kunci] ?? 0) + 1;
+  kvSetJson(k, j);
+}
+
+// ============================================================================
 // Job
 // ============================================================================
 const tunggu = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -279,10 +328,17 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     // PAPER conv_kartu (24 Sep ±16:30, keputusan PM sesudah 20 kartu pertama semua naik sesudah dikirim — SI 2,97×): setiap kartu = satu
     // posisi paper di harga saat kartu (grup ujiKertas "conv_kartu", TP modal & rekening dari config). Tidak memengaruhi kartu/live.
     if (getConfig().ujiKertas.aktif) {
-      // semua grup "conv_kartu*" (varian exit: 1,5× / 2× / 3× — keputusan direktur 24 Sep 17:00) mencatat kartu yang sama
-      for (const g of getConfig().ujiKertas.grup.filter((x) => x.aktif && x.nama.startsWith("conv_kartu")))
-        void import("./ujiKertas.js").then((m) => m.catatCaUji(g, a.ca!, a.chain as Chain, `conviction-${h.pemicu.map((p) => p.jenis).join("+")}`, nowMs, nowMs))
+      // semua grup "conv_kartu*" (varian exit: 1,5× / 2× / 3× — keputusan direktur 24 Sep 17:00) mencatat kartu yang sama.
+      // Grup ber-maksNaik1jPct (praregistrasi TANPA KEJAR): lewati bila naik 60 mnt > ambang atau data kurang — grup lama
+      // (maksNaik1jPct null) tidak terpengaruh, bolehCatatTk selalu true untuknya.
+      const alasanCall = `conviction-${h.pemicu.map((p) => p.jenis).join("+")}`;
+      for (const g of getConfig().ujiKertas.grup.filter((x) => x.aktif && x.nama.startsWith("conv_kartu"))) {
+        const naik1j = g.maksNaik1jPct !== null ? hitungNaik1j(a.chain!, a.ca!, nowMs) : null;
+        const { catat, alasanLewat } = bolehCatatTk(g.maksNaik1jPct, naik1j);
+        if (!catat) { logger.info({ grup: g.nama, ca: a.ca, naik1j, ambang: g.maksNaik1jPct }, `conviction: paper ${g.nama} dilewati (${alasanLewat})`); catatDilewatiTk(g.nama, alasanLewat!, nowMs); continue; }
+        void import("./ujiKertas.js").then((m) => m.catatCaUji(g, a.ca!, a.chain as Chain, alasanCall, nowMs, nowMs))
           .catch((err) => logger.warn({ err: String(err) }, `conviction: catat paper ${g.nama} gagal`));
+      }
     }
   }
   kvSetJson("conviction_kirim_jam", kirimJam);
