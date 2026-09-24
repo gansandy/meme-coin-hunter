@@ -1,0 +1,638 @@
+{
+  "ringkasanData": {
+    "universe": 1630,
+    "tanpaTokenRow": 91,
+    "tanpaSnapshotEntryA": 138,
+    "lolosDasar": 1401,
+    "pumpTercapai": 240,
+    "zonaNadirTersentuh_semestaV2": 191,
+    "posisiN0": 189,
+    "tanpaEntryPathSesudahNadir": 2,
+    "ditandaiMatiNilaiNol": {
+      "E3": 6,
+      "ET_sisa": 0
+    },
+    "nowMsSaatRun": 1790270455510,
+    "waktuTotalMs": 21278
+  },
+  "laporan": {
+    "solana": {
+      "E3": {
+        "n": 101,
+        "winrate": 0.37623762376237624,
+        "meanPctPerPosisi": 0.12599033491920314,
+        "totalUSD": 63.62511913419758,
+        "pnlTanpa2TerbaikUSD": 44.37843163419752,
+        "medianHoldJam": 37.923028611111114
+      },
+      "ET": {
+        "n": 101,
+        "winrate": 0.49504950495049505,
+        "meanPctPerPosisi": 0.11297820619157788,
+        "totalUSD": 57.053994126746815,
+        "pnlTanpa2TerbaikUSD": 33.02701573315226,
+        "medianHoldJam": 24.089480555555557
+      },
+      "perPeriode": {
+        "masuk3-12Sep": {
+          "E3": {
+            "n": 24,
+            "winrate": 0.4166666666666667,
+            "meanPctPerPosisi": 0.36478085209081207,
+            "totalUSD": 43.77370225089746,
+            "pnlTanpa2TerbaikUSD": 24.527014750897436,
+            "medianHoldJam": 53.950699722222225
+          },
+          "ET": {
+            "n": 24,
+            "winrate": 0.4583333333333333,
+            "meanPctPerPosisi": 0.16376442765017726,
+            "totalUSD": 19.651731318021266,
+            "pnlTanpa2TerbaikUSD": -3.0129293479407373,
+            "medianHoldJam": 33.748844722222216
+          }
+        },
+        "masuk13-24Sep": {
+          "E3": {
+            "n": 77,
+            "winrate": 0.36363636363636365,
+            "meanPctPerPosisi": 0.05156212177480561,
+            "totalUSD": 19.851416883300168,
+            "pnlTanpa2TerbaikUSD": 0.6047293833000618,
+            "medianHoldJam": 37.29671944444444
+          },
+          "ET": {
+            "n": 77,
+            "winrate": 0.5064935064935064,
+            "meanPctPerPosisi": 0.09714873456811834,
+            "totalUSD": 37.40226280872555,
+            "pnlTanpa2TerbaikUSD": 15.926044851641121,
+            "medianHoldJam": 23.921614166666668
+          }
+        }
+      },
+      "perJamWib": {
+        "malam18-04WIB": {
+          "E3": {
+            "n": 44,
+            "winrate": 0.36363636363636365,
+            "meanPctPerPosisi": 0.13523143713341138,
+            "totalUSD": 29.750916169350518,
+            "pnlTanpa2TerbaikUSD": 10.50422866935049,
+            "medianHoldJam": 53.390474166666664
+          },
+          "ET": {
+            "n": 44,
+            "winrate": 0.4318181818181818,
+            "meanPctPerPosisi": 0.06791356709055237,
+            "totalUSD": 14.940984759921527,
+            "pnlTanpa2TerbaikUSD": -9.085993633673063,
+            "medianHoldJam": 23.925264305555558
+          }
+        },
+        "siang04-18WIB": {
+          "E3": {
+            "n": 57,
+            "winrate": 0.38596491228070173,
+            "meanPctPerPosisi": 0.11885685250823541,
+            "totalUSD": 33.8742029648471,
+            "pnlTanpa2TerbaikUSD": 14.627515464847106,
+            "medianHoldJam": 37.351322777777774
+          },
+          "ET": {
+            "n": 57,
+            "winrate": 0.543859649122807,
+            "meanPctPerPosisi": 0.14776494514675556,
+            "totalUSD": 42.11300936682531,
+            "pnlTanpa2TerbaikUSD": 22.920676135665065,
+            "medianHoldJam": 25.008488888888888
+          }
+        }
+      }
+    },
+    "robinhood": {
+      "E3": {
+        "n": 88,
+        "winrate": 0.375,
+        "meanPctPerPosisi": 0.1117747427775765,
+        "totalUSD": 49.180886822133665,
+        "pnlTanpa2TerbaikUSD": 29.934199322133693,
+        "medianHoldJam": 23.006375416666668
+      },
+      "ET": {
+        "n": 88,
+        "winrate": 0.4318181818181818,
+        "meanPctPerPosisi": 0.15862569500581103,
+        "totalUSD": 69.79530580255687,
+        "pnlTanpa2TerbaikUSD": 31.9634287553243,
+        "medianHoldJam": 17.267848333333333
+      },
+      "perPeriode": {
+        "masuk3-12Sep": {
+          "E3": {
+            "n": 50,
+            "winrate": 0.34,
+            "meanPctPerPosisi": 0.022155381573695503,
+            "totalUSD": 5.538845393423875,
+            "pnlTanpa2TerbaikUSD": -13.707842106576104,
+            "medianHoldJam": 22.011424722222223
+          },
+          "ET": {
+            "n": 50,
+            "winrate": 0.34,
+            "meanPctPerPosisi": -0.02949432322129781,
+            "totalUSD": -7.373580805324439,
+            "pnlTanpa2TerbaikUSD": -29.194544856395964,
+            "medianHoldJam": 11.371780833333332
+          }
+        },
+        "masuk13-24Sep": {
+          "E3": {
+            "n": 38,
+            "winrate": 0.42105263157894735,
+            "meanPctPerPosisi": 0.22969495488794622,
+            "totalUSD": 43.64204142870979,
+            "pnlTanpa2TerbaikUSD": 24.395353928709774,
+            "medianHoldJam": 23.523251527777777
+          },
+          "ET": {
+            "n": 38,
+            "winrate": 0.5526315789473685,
+            "meanPctPerPosisi": 0.4061520347783227,
+            "totalUSD": 77.16888660788132,
+            "pnlTanpa2TerbaikUSD": 40.7613867571838,
+            "medianHoldJam": 22.63559875
+          }
+        }
+      },
+      "perJamWib": {
+        "malam18-04WIB": {
+          "E3": {
+            "n": 39,
+            "winrate": 0.2564102564102564,
+            "meanPctPerPosisi": -0.13082323570587764,
+            "totalUSD": -25.510530962646122,
+            "pnlTanpa2TerbaikUSD": -44.75721846264614,
+            "medianHoldJam": 24.969820555555554
+          },
+          "ET": {
+            "n": 39,
+            "winrate": 0.3076923076923077,
+            "meanPctPerPosisi": -0.07324851951217765,
+            "totalUSD": -14.283461304874642,
+            "pnlTanpa2TerbaikUSD": -32.634179415140565,
+            "medianHoldJam": 18.358338888888888
+          }
+        },
+        "siang04-18WIB": {
+          "E3": {
+            "n": 49,
+            "winrate": 0.46938775510204084,
+            "meanPctPerPosisi": 0.30486292973379503,
+            "totalUSD": 74.6914177847798,
+            "pnlTanpa2TerbaikUSD": 55.44473028477982,
+            "medianHoldJam": 21.758555
+          },
+          "ET": {
+            "n": 49,
+            "winrate": 0.5306122448979592,
+            "meanPctPerPosisi": 0.3431786412548225,
+            "totalUSD": 84.0787671074315,
+            "pnlTanpa2TerbaikUSD": 46.246890060198936,
+            "medianHoldJam": 12.352934722222223
+          }
+        }
+      }
+    },
+    "gabungan": {
+      "E3": {
+        "n": 189,
+        "winrate": 0.37566137566137564,
+        "meanPctPerPosisi": 0.11937143487442467,
+        "totalUSD": 112.80600595633122,
+        "pnlTanpa2TerbaikUSD": 93.5593184563313,
+        "medianHoldJam": 34.64788166666666
+      },
+      "ET": {
+        "n": 189,
+        "winrate": 0.4656084656084656,
+        "meanPctPerPosisi": 0.1342320634172526,
+        "totalUSD": 126.84929992930367,
+        "pnlTanpa2TerbaikUSD": 87.63128471233519,
+        "medianHoldJam": 21.579825833333334
+      },
+      "perPeriode": {
+        "masuk3-12Sep": {
+          "E3": {
+            "n": 74,
+            "winrate": 0.36486486486486486,
+            "meanPctPerPosisi": 0.133277155795463,
+            "totalUSD": 49.312547644321334,
+            "pnlTanpa2TerbaikUSD": 30.06586014432132,
+            "medianHoldJam": 31.477570416666666
+          },
+          "ET": {
+            "n": 74,
+            "winrate": 0.3783783783783784,
+            "meanPctPerPosisi": 0.03318419057485625,
+            "totalUSD": 12.278150512696822,
+            "pnlTanpa2TerbaikUSD": -11.596317471228204,
+            "medianHoldJam": 16.269801666666666
+          }
+        },
+        "masuk13-24Sep": {
+          "E3": {
+            "n": 115,
+            "winrate": 0.3826086956521739,
+            "meanPctPerPosisi": 0.11042340576001729,
+            "totalUSD": 63.49345831200994,
+            "pnlTanpa2TerbaikUSD": 44.246770812009814,
+            "medianHoldJam": 35.00123388888889
+          },
+          "ET": {
+            "n": 115,
+            "winrate": 0.5217391304347826,
+            "meanPctPerPosisi": 0.19925417289844669,
+            "totalUSD": 114.57114941660689,
+            "pnlTanpa2TerbaikUSD": 76.58676195970463,
+            "medianHoldJam": 23.0689825
+          }
+        }
+      },
+      "perJamWib": {
+        "malam18-04WIB": {
+          "E3": {
+            "n": 83,
+            "winrate": 0.3132530120481928,
+            "meanPctPerPosisi": 0.01021779567880572,
+            "totalUSD": 4.240385206704382,
+            "pnlTanpa2TerbaikUSD": -15.00630229329567,
+            "medianHoldJam": 34.94920805555556
+          },
+          "ET": {
+            "n": 83,
+            "winrate": 0.37349397590361444,
+            "meanPctPerPosisi": 0.0015843938675828382,
+            "totalUSD": 0.6575234550468814,
+            "pnlTanpa2TerbaikUSD": -23.369454938547698,
+            "medianHoldJam": 22.915739722222224
+          }
+        },
+        "siang04-18WIB": {
+          "E3": {
+            "n": 106,
+            "winrate": 0.42452830188679247,
+            "meanPctPerPosisi": 0.20484079386722034,
+            "totalUSD": 108.56562074962692,
+            "pnlTanpa2TerbaikUSD": 89.31893324962691,
+            "medianHoldJam": 33.07854833333333
+          },
+          "ET": {
+            "n": 106,
+            "winrate": 0.5377358490566038,
+            "meanPctPerPosisi": 0.238097691460862,
+            "totalUSD": 126.19177647425681,
+            "pnlTanpa2TerbaikUSD": 88.3598994270242,
+            "medianHoldJam": 21.270469166666665
+          }
+        }
+      }
+    },
+    "N0_malam": {
+      "gabungan": {
+        "E3": {
+          "n": 83,
+          "winrate": 0.3132530120481928,
+          "meanPctPerPosisi": 0.01021779567880572,
+          "totalUSD": 4.240385206704382,
+          "pnlTanpa2TerbaikUSD": -15.00630229329567,
+          "medianHoldJam": 34.94920805555556
+        },
+        "ET": {
+          "n": 83,
+          "winrate": 0.37349397590361444,
+          "meanPctPerPosisi": 0.0015843938675828382,
+          "totalUSD": 0.6575234550468814,
+          "pnlTanpa2TerbaikUSD": -23.369454938547698,
+          "medianHoldJam": 22.915739722222224
+        },
+        "perPeriode": {
+          "masuk3-12Sep": {
+            "E3": {
+              "n": 36,
+              "winrate": 0.25,
+              "meanPctPerPosisi": -0.0630825356193777,
+              "totalUSD": -11.354856411487985,
+              "pnlTanpa2TerbaikUSD": -30.601543911487994,
+              "medianHoldJam": 62.38123319444445
+            },
+            "ET": {
+              "n": 36,
+              "winrate": 0.2222222222222222,
+              "meanPctPerPosisi": -0.21676721345921682,
+              "totalUSD": -39.018098422659016,
+              "pnlTanpa2TerbaikUSD": -60.179331899195866,
+              "medianHoldJam": 16.31852361111111
+            }
+          },
+          "masuk13-24Sep": {
+            "E3": {
+              "n": 47,
+              "winrate": 0.3617021276595745,
+              "meanPctPerPosisi": 0.06636273029018024,
+              "totalUSD": 15.595241618192368,
+              "pnlTanpa2TerbaikUSD": -3.651445881807642,
+              "medianHoldJam": 32.78105027777778
+            },
+            "ET": {
+              "n": 47,
+              "winrate": 0.48936170212765956,
+              "meanPctPerPosisi": 0.16883243352215277,
+              "totalUSD": 39.67562187770591,
+              "pnlTanpa2TerbaikUSD": 18.1994039206214,
+              "medianHoldJam": 23.928914444444445
+            }
+          }
+        },
+        "perJamWib": {
+          "malam18-04WIB": {
+            "E3": {
+              "n": 83,
+              "winrate": 0.3132530120481928,
+              "meanPctPerPosisi": 0.01021779567880572,
+              "totalUSD": 4.240385206704382,
+              "pnlTanpa2TerbaikUSD": -15.00630229329567,
+              "medianHoldJam": 34.94920805555556
+            },
+            "ET": {
+              "n": 83,
+              "winrate": 0.37349397590361444,
+              "meanPctPerPosisi": 0.0015843938675828382,
+              "totalUSD": 0.6575234550468814,
+              "pnlTanpa2TerbaikUSD": -23.369454938547698,
+              "medianHoldJam": 22.915739722222224
+            }
+          },
+          "siang04-18WIB": {
+            "E3": {
+              "n": 0
+            },
+            "ET": {
+              "n": 0
+            }
+          }
+        }
+      },
+      "solana": {
+        "E3": {
+          "n": 44,
+          "winrate": 0.36363636363636365,
+          "meanPctPerPosisi": 0.13523143713341138,
+          "totalUSD": 29.750916169350518,
+          "pnlTanpa2TerbaikUSD": 10.50422866935049,
+          "medianHoldJam": 53.390474166666664
+        },
+        "ET": {
+          "n": 44,
+          "winrate": 0.4318181818181818,
+          "meanPctPerPosisi": 0.06791356709055237,
+          "totalUSD": 14.940984759921527,
+          "pnlTanpa2TerbaikUSD": -9.085993633673063,
+          "medianHoldJam": 23.925264305555558
+        },
+        "perPeriode": {
+          "masuk3-12Sep": {
+            "E3": {
+              "n": 14,
+              "winrate": 0.35714285714285715,
+              "meanPctPerPosisi": 0.3186148560200265,
+              "totalUSD": 22.30303992140186,
+              "pnlTanpa2TerbaikUSD": 3.0563524214018543,
+              "medianHoldJam": 69.18512847222223
+            },
+            "ET": {
+              "n": 14,
+              "winrate": 0.2857142857142857,
+              "meanPctPerPosisi": -0.13270119838670844,
+              "totalUSD": -9.289083887069593,
+              "pnlTanpa2TerbaikUSD": -25.968129703522994,
+              "medianHoldJam": 14.780926666666668
+            }
+          },
+          "masuk13-24Sep": {
+            "E3": {
+              "n": 30,
+              "winrate": 0.36666666666666664,
+              "meanPctPerPosisi": 0.049652508319657666,
+              "totalUSD": 7.447876247948661,
+              "pnlTanpa2TerbaikUSD": -11.798811252051351,
+              "medianHoldJam": 35.32012569444444
+            },
+            "ET": {
+              "n": 30,
+              "winrate": 0.5,
+              "meanPctPerPosisi": 0.16153379097994075,
+              "totalUSD": 24.230068646991118,
+              "pnlTanpa2TerbaikUSD": 2.753850689906619,
+              "medianHoldJam": 28.354982361111112
+            }
+          }
+        },
+        "perJamWib": {
+          "malam18-04WIB": {
+            "E3": {
+              "n": 44,
+              "winrate": 0.36363636363636365,
+              "meanPctPerPosisi": 0.13523143713341138,
+              "totalUSD": 29.750916169350518,
+              "pnlTanpa2TerbaikUSD": 10.50422866935049,
+              "medianHoldJam": 53.390474166666664
+            },
+            "ET": {
+              "n": 44,
+              "winrate": 0.4318181818181818,
+              "meanPctPerPosisi": 0.06791356709055237,
+              "totalUSD": 14.940984759921527,
+              "pnlTanpa2TerbaikUSD": -9.085993633673063,
+              "medianHoldJam": 23.925264305555558
+            }
+          },
+          "siang04-18WIB": {
+            "E3": {
+              "n": 0
+            },
+            "ET": {
+              "n": 0
+            }
+          }
+        }
+      },
+      "robinhood": {
+        "E3": {
+          "n": 39,
+          "winrate": 0.2564102564102564,
+          "meanPctPerPosisi": -0.13082323570587764,
+          "totalUSD": -25.510530962646122,
+          "pnlTanpa2TerbaikUSD": -44.75721846264614,
+          "medianHoldJam": 24.969820555555554
+        },
+        "ET": {
+          "n": 39,
+          "winrate": 0.3076923076923077,
+          "meanPctPerPosisi": -0.07324851951217765,
+          "totalUSD": -14.283461304874642,
+          "pnlTanpa2TerbaikUSD": -32.634179415140565,
+          "medianHoldJam": 18.358338888888888
+        },
+        "perPeriode": {
+          "masuk3-12Sep": {
+            "E3": {
+              "n": 22,
+              "winrate": 0.18181818181818182,
+              "meanPctPerPosisi": -0.30598087575354405,
+              "totalUSD": -33.65789633288985,
+              "pnlTanpa2TerbaikUSD": -52.904583832889855,
+              "medianHoldJam": 34.23357541666667
+            },
+            "ET": {
+              "n": 22,
+              "winrate": 0.18181818181818182,
+              "meanPctPerPosisi": -0.27026376850535844,
+              "totalUSD": -29.729014535589418,
+              "pnlTanpa2TerbaikUSD": -46.26915938970438,
+              "medianHoldJam": 16.9925525
+            }
+          },
+          "masuk13-24Sep": {
+            "E3": {
+              "n": 17,
+              "winrate": 0.35294117647058826,
+              "meanPctPerPosisi": 0.09585135729698484,
+              "totalUSD": 8.147365370243708,
+              "pnlTanpa2TerbaikUSD": -11.099322129756297,
+              "medianHoldJam": 22.915739722222224
+            },
+            "ET": {
+              "n": 17,
+              "winrate": 0.47058823529411764,
+              "meanPctPerPosisi": 0.18171239094958572,
+              "totalUSD": 15.445553230714786,
+              "pnlTanpa2TerbaikUSD": -2.2836125879738827,
+              "medianHoldJam": 22.915739722222224
+            }
+          }
+        },
+        "perJamWib": {
+          "malam18-04WIB": {
+            "E3": {
+              "n": 39,
+              "winrate": 0.2564102564102564,
+              "meanPctPerPosisi": -0.13082323570587764,
+              "totalUSD": -25.510530962646122,
+              "pnlTanpa2TerbaikUSD": -44.75721846264614,
+              "medianHoldJam": 24.969820555555554
+            },
+            "ET": {
+              "n": 39,
+              "winrate": 0.3076923076923077,
+              "meanPctPerPosisi": -0.07324851951217765,
+              "totalUSD": -14.283461304874642,
+              "pnlTanpa2TerbaikUSD": -32.634179415140565,
+              "medianHoldJam": 18.358338888888888
+            }
+          },
+          "siang04-18WIB": {
+            "E3": {
+              "n": 0
+            },
+            "ET": {
+              "n": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "bootstrap": {
+    "solana": {
+      "E3": {
+        "n": 101,
+        "nHari": 18,
+        "pointMean": 0.12599033491920314,
+        "ci90": [
+          -0.01088262728032066,
+          0.2676465594651318
+        ]
+      },
+      "ET": {
+        "n": 101,
+        "nHari": 18,
+        "pointMean": 0.11297820619157788,
+        "ci90": [
+          0.03128275873169416,
+          0.20223283590184807
+        ]
+      }
+    },
+    "robinhood": {
+      "E3": {
+        "n": 88,
+        "nHari": 21,
+        "pointMean": 0.1117747427775765,
+        "ci90": [
+          -0.056311264138197946,
+          0.2654744843834883
+        ]
+      },
+      "ET": {
+        "n": 88,
+        "nHari": 21,
+        "pointMean": 0.15862569500581103,
+        "ci90": [
+          0.010151684934108412,
+          0.32550046610890065
+        ]
+      }
+    },
+    "gabungan": {
+      "E3": {
+        "n": 189,
+        "nHari": 21,
+        "pointMean": 0.11937143487442467,
+        "ci90": [
+          0.0009110237577663231,
+          0.23987355225183585
+        ]
+      },
+      "ET": {
+        "n": 189,
+        "nHari": 21,
+        "pointMean": 0.1342320634172526,
+        "ci90": [
+          0.04906044209847557,
+          0.2196669021457513
+        ]
+      }
+    },
+    "N0_malam_gabungan": {
+      "E3": {
+        "n": 83,
+        "nHari": 18,
+        "pointMean": 0.01021779567880572,
+        "ci90": [
+          -0.10396212042149153,
+          0.13712011903054325
+        ]
+      },
+      "ET": {
+        "n": 83,
+        "nHari": 18,
+        "pointMean": 0.0015843938675828382,
+        "ci90": [
+          -0.1359799804915316,
+          0.16944879862787532
+        ]
+      }
+    }
+  }
+}

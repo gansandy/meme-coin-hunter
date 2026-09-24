@@ -148,4 +148,97 @@ LinkedInu (solana, 20 Sep, x=3,0×).
 - Output mentah lengkap (semua pecahan per chain/varian/exit/periode/jam + bootstrap + 5 contoh):
   `docs/riset/skrip/nadir-bt/bt-nadir-out.json`
 
+---
+
+# v2 — tanpa survivorship look-ahead (25 Sep 2026, koreksi atas Batasan #1 di atas)
+
+Koreksi Astra: syarat kelayakan semesta v1 "masih ada snapshot ≥24 jam sesudah titik nadir" memakai informasi
+MASA DEPAN relatif ke titik keputusan (entry) sebagai gerbang SELEKSI sampel — token yang rug/didrop dari radar
+tepat sesudah nadir (kandidat terburuk) sistematis DIBUANG dari semesta, bukan dinilai rugi. Itu look-ahead pada
+level sampel, bukan pada level harga per-baris. Diulang dengan `bt-nadir-v2.cjs` (turunan `bt-nadir.cjs`, TIDAK
+diubah), 1 proses server, ~21 detik, file sementara sudah dihapus.
+
+## Yang diubah (dikunci sebelum dijalankan)
+- **Semesta N0 v2** = SEMUA token yang pump ≥3× lalu menyentuh zona 10–30% dari P (deteksi causal identik v1),
+  **TANPA** filter "hidup ≥24 jam" (191 token, sama persis dengan `zonaNadirTersentuh` v1 SEBELUM filter alive
+  dibuang → 189 dapat harga masuk+path, 2 tanpa data).
+- Masuk N0 = snapshot pertama ≥ (waktu sentuh zona + 2 menit) — sama seperti v1, konvensi latensi eksekusi
+  (bukan look-ahead: eksekusi SESUDAH sinyal, bukan mengintip masa depan).
+- **Valuasi bila data snapshot berhenti sebelum horizon 7 hari** (rug/didrop dari radar/likuiditas hilang),
+  dikunci SEBELUM dijalankan:
+  `diamMs = min(horizonAkhir, waktuSkripDijalankan) − ts_snapshot_terakhir_yang_ada`
+  `matiNol = diamMs > 24 jam DAN harga_terakhir/harga_masuk < 5%` → **nilai = 0** (dianggap rug, tak bisa
+  dijual, TIDAK ada biaya transaksi jual dihitung untuk bagian ini).
+  Selain itu (termasuk kasus wajar "horizon belum lewat saat skrip dijalankan") → **nilai = harga snapshot
+  terakhir yang tersedia** (mark-to-last, sama seperti "close7h"/"trunc" di skrip lain repo ini).
+  Aturan ini hanya memakai data yang tersedia PADA WAKTU BACKTEST DIJALANKAN (`nowMs` dikunci sekali di awal
+  run, sama untuk semua token) — bukan mengintip nasib token relatif ke titik entry-nya masing-masing.
+- Hanya varian **N0** dilaporkan (R1/R2 di luar cakupan permintaan ulang ini), ditambah **N0-malam** (masuk
+  18–04 WIB) sebagai pecahan tersendiri.
+
+## Hasil N0 v2 — per chain & gabungan ($5/posisi, net biaya)
+| chain | exit | n | winrate | rata % | total $ | total $ tanpa 2 terbaik | median tahan (jam) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| solana | E3 | 101 | 37,6% | +12,6% | +63,63 | +44,38 | 37,9 |
+| solana | ET | 101 | 49,5% | +11,3% | +57,05 | +33,03 | 24,1 |
+| robinhood | E3 | 88 | 37,5% | +11,2% | +49,18 | +29,93 | 23,0 |
+| robinhood | ET | 88 | 43,2% | +15,9% | +69,80 | +31,96 | 17,3 |
+| **gabungan** | **E3** | **189** | **37,6%** | **+11,9%** | **+112,81** | **+93,56** | 34,6 |
+| **gabungan** | **ET** | **189** | **46,6%** | **+13,4%** | **+126,85** | **+87,63** | 21,6 |
+
+6/189 posisi (E3) ditandai `mati_nilai_nol` (rug/nilai 0); 0 kasus untuk sisa posisi ET (TP sempat tersentuh
+atau data belum cukup diam sebelum ditulis nol).
+
+## Split waktu masuk & jam WIB (gabungan, rata-rata %)
+| pecahan | E3 | ET |
+|---|---:|---:|
+| masuk 3–12 Sep | +13,3% (n74) | +3,3% (n74) |
+| masuk 13–24 Sep | +11,0% (n115) | +19,9% (n115) |
+| malam 18–04 WIB | +1,0% (n83) | +0,2% (n83) |
+| siang 04–18 WIB | +20,5% (n106) | +23,8% (n106) |
+
+**N0-malam (varian diminta terpisah)**: gabungan E3 +1,0% (n83, CI90 [−10,4%; +13,7%] memuat nol), ET +0,2%
+(n83, CI90 [−13,6%; +16,9%] memuat nol) — **tidak ada edge malam WIB**, jauh lebih lemah dari siang WIB
+(+20,5%/+23,8%). Per chain: solana-malam E3 +13,5%/ET +6,8% (n44); robinhood-malam E3 **−13,1%**/ET −7,3%
+(n39, negatif).
+
+## Bootstrap per hari (1000×), CI90% vs 0
+| chain | E3 | ET |
+|---|---|---|
+| solana | +12,6% [−1,1%; +26,8%] — memuat nol | **+11,3% [+3,1%; +20,2%]** — signifikan positif |
+| robinhood | +11,2% [−5,6%; +26,5%] — memuat nol | **+15,9% [+1,0%; +32,6%]** — signifikan positif |
+| **gabungan** | **+11,9% [+0,1%; +24,0%]** — signifikan positif (tipis, batas bawah ~0) | **+13,4% [+4,9%; +22,0%]** — signifikan positif |
+
+## Bandingkan dengan v1 (kuantifikasi bias survivorship)
+| | v1 (dgn filter hidup, BIAS) | v2 (tanpa filter, dikoreksi) | selisih |
+|---|---:|---:|---:|
+| n posisi N0 | 137 | 189 | +52 (token mati/rug kini ikut dinilai) |
+| rata % E3 | +25,2% | +11,9% | **turun ~53%** |
+| rata % ET | +24,1% | +13,4% | **turun ~44%** |
+| total $ E3 | +172,92 | +112,81 | −60,11 |
+| total $ ET | +165,15 | +126,85 | −38,30 |
+| winrate E3 | 42,3% | 37,6% | −4,7pp |
+
+**Filter survivorship v1 melebih-lebihkan edge NADIR (N0) sekitar 2×.** Sesudah dikoreksi, N0 TETAP net positif
+dan bootstrap ET signifikan di kedua chain + gabungan (CI90 tak memuat nol) — jadi arah kesimpulan utama
+("kapitulasi dalam pada token yang masih hidup = peluang") **bertahan**, tapi magnitudonya jauh lebih kecil
+dari klaim v1, dan exit E3 gabungan hanya signifikan tipis (batas bawah CI ~0,1%). Kesimpulan #2 v1 (menambah
+syarat KOL R1/R2 memperburuk hasil) TIDAK diuji ulang di v2 (di luar cakupan permintaan ini) — nilai R1/R2 v1
+kemungkinan juga terpengaruh bias yang sama dan perlu diulang terpisah bila dipakai untuk keputusan.
+
+## Batasan tambahan v2
+- Ambang "mati" (diam >24 jam & harga <5%) adalah pilihan desain, bukan fakta on-chain (tidak mengecek
+  likuiditas pool nyata) — token yang datanya berhenti karena bot screener berhenti memantau (bukan karena
+  rug) bisa salah ditandai berbeda; n=6 kasus di E3 relatif kecil sehingga dampak ke rata-rata terbatas.
+  Sebaliknya token yang datanya diam tapi harga terakhir masih ≥5% dinilai mark-to-last (bisa terlalu optimis
+  bila sebenarnya sudah rug tapi harga terakhir tercatat belum sempat jatuh).
+- `nowMs` dikunci ke waktu run (25 Sep 2026) — token dengan nadir sangat baru masih "belum matang" (horizon
+  belum lewat) dinilai mark-to-last (wajar, sama seperti "trunc" v1), BUKAN ditandai mati.
+- Tetap tanpa saringan GMGN, tetap satu periode in-sample, tetap belum OOS (sama seperti Batasan v1 #3–#4).
+
+## Berkas v2
+- Skrip (dijalankan di server via SSH, DB readonly; TIDAK dikomit — hanya laporan & output JSON yang dikomit
+  sesuai permintaan): `docs/riset/skrip/nadir-bt/bt-nadir-v2.cjs`
+- Output mentah lengkap v2: `docs/riset/skrip/nadir-bt/bt-nadir-v2-out.json`
+
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
