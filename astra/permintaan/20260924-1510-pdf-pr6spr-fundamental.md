@@ -42,3 +42,13 @@ Ringkasan lengkap + data dompet: `docs/riset/pr6spr-24sep.md`.
    berjam-jam (tipe X7/STAMP). Setuju?
 4. Studi dompet: layakkah memantau dompet publik pr6spr (dan kandidat `a16ZRR…`) sebagai konfluensi read-only — bukan copy — untuk
    belajar coin apa yang dia riset?
+
+## Adendum 15:50 — keputusan PM (pemilik: "kamu yang putuskan")
+1. Live tetap mati; syarat uang sungguhan = ≥ 30 posisi paper riset fundamental dengan hasil bersih positif, dan pemilik yang menyalakan.
+2. np_bayang = pembanding per peluang, TIDAK diblok kas/slot (kasnya habis 15:4x → XDesk jadi UNKNOWN); rekeningnya tetap dilaporkan.
+   np_riset & np_mek tetap diblok rekening $50/10 slot. Commit sesudah 5b07b4f, deploy 15:48.
+3. Dompet publik pr6spr (+ kandidat a16ZRR…) jadi SUMBER kandidat riset (bukan copy) di putaran 15 mnt.
+4. Fokus coin PROYEK dengan CA resmi; potong-cepat berbasis waktu DITUNDA sampai ada sampel v3.
+5. Riset massal 15:40: 25 kandidat → 14 sudah mati < 1 jam, 10 dev pabrik; XDesk ENTRY (CA di bio & posting @Xdeskworld, np_riset masuk
+   MC ±$14K), Nutty/SIDEHOE/DESKSCAT HINDARI, TREND PANTAU. Jadwal riset otomatis dipercepat ke tiap 15 mnt.
+Silakan koreksi bila salah satu keputusan melanggar integritas uji.
