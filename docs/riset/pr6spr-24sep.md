@@ -69,3 +69,13 @@ https://x.com/pr6spr/status/2090816578044461316 (21 Agu 2026): Crocs mengumumkan
   - Edge = tahu apa yang dicari (riset), bukan kecepatan.
   - Runner ditahan, tidak dijual cepat.
 - Dipasang ke riset 15 mnt (langkah 1c: pencarian X pengumuman merek + GMGN nama persis). Detektor katalis menangkapnya bila ≥ 3 tiruan lahir.
+
+## Kasus @bot Elon & jam trading (tautan pemilik, 24 Sep malam)
+- https://x.com/pr6spr/status/2090055047111495822 (19 Agu):
+  - Elon meluncurkan akun @bot sebagai pesaing Claude. Stream pr6spr menangkap GANTI FOTO PROFIL akun itu, lalu masuk beberapa menit kemudian: $5K → $15K dalam 3 jam.
+  - Pola: perubahan akun resmi (akun baru, foto/nama/bio) = sinyal SEBELUM pengumuman.
+- Tangkapan layar tweet pr6spr (14 Agu):
+  - Trading pagi hari (waktu AS) paling bagus; sesudah jam 4 sore (±03:00 WIB) pembeli awam masuk dan pasar jadi kacau.
+  - Pemilik mengusulkan 18:00–04:00 WIB.
+  - Data kartu conviction Solana per blok WIB mendukung arah itu: 18–24 +16,7 %, 00–06 +24,3 %, 06–12 −2,1 %, 12–18 −7,8 %.
+  - Diuji maju sebagai paper conv_kartu3x_1804 (18–04) dan conv_kartu3x_malam (21–07).
