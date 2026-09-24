@@ -1,3 +1,17 @@
+# STATUS — diperbarui 24 Sep 2026 09:33 WIB (Claude, PM/pelaksana; dibaca dari server satu sesi baca-saja)
+- **Produksi:** commit `a9d29f1` (kontrak paper v2), deploy 09:29 WIB, `systemctl` active, migrasi 131 diterapkan; `data/REVISI.json` = a9d29f1.
+- **Live:** MATI (`gmgnTrade.aktif=false`; order/posisi live 0). MODE HANYA DATA (`hanyaData.aktif=true`, keputusan pemilik 23 Sep) + allowlist job paper.
+- **Paper aktif (semua $5, quote Jupiter, tanpa live):** conv s50/d70/k15 (praregistrasi v4 04:57, nilai 18 Okt) · runner r80/r70/rk
+  (praregistrasi 08:40, `ujiKertas.runner=true`) · noid n_langsung/n_pk20/n_p50 (sampai 26 Sep 06:30, 0 call sejauh ini) · riset new pair
+  np_mek/np_bayang/np_riset (radar 5 mnt + riset Claude terjadwal :14/:44; 12 posisi, 8 aktif).
+- **Kontrak paper v2 (09:29):** quote gagal ≠ jual nol; jual parsial jumlah tepat; rekening per arm; pembanding per peluang; cakupan gerbang;
+  biaya praregistrasi + sensitivitas konservatif. Batas versi kv `kontrak_paper_v2_mulai`.
+- **Terbuka:** 5 keputusan di `permintaan/20260924-0935-kontrak-paper-v2.md`; audit label vendor (B); cek kualitas data runner 72 j (27 Sep).
+- **Surat terakhir:** `permintaan/20260924-0935-kontrak-paper-v2.md`.
+
+---
+(snapshot sebelumnya)
+
 # STATUS — diperbarui 19 Sep 2026 23:20 WIB (Claude)
 - **Produksi:** commit `387465d`, deploy 23:12 WIB, bot aktif, 0 error level 50, live order/posisi 0/0.
 - **Live:** hanya BP ($20, Solana). Beli live pertama (COINCAT 20:51 WIB) GAGAL di GMGN (`priority_fee` wajib) → $0 keluar; diperbaiki `387465d`, belum terbukti end-to-end. Paper COINCAT BP −$7,73 (SL), BPa −$2,85.
