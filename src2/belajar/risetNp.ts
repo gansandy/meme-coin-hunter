@@ -242,10 +242,8 @@ export interface DepsTambahNp { info: (ca: string) => Promise<Record<string, unk
 export async function tambahTokenNp(ca: string, sumber: "x" | "manual", deps: DepsTambahNp, nowMs = Date.now()): Promise<{ ok: boolean; pesan: string }> {
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(ca)) return { ok: false, pesan: "bukan CA Solana" };
   const db = getDb();
-  if (db.prepare("SELECT 1 FROM riset_np WHERE ca = ?").get(ca)) {
-    const r = db.prepare("SELECT status, riset_lolos, riset_alasan FROM riset_np WHERE ca = ?").get(ca) as { status: string; riset_lolos: number; riset_alasan: string | null };
-    return { ok: r.riset_lolos === 1, pesan: `sudah ada (${r.status}${r.riset_alasan ? `: ${r.riset_alasan}` : ""})` };
-  }
+  const lama = db.prepare("SELECT status, riset_lolos, riset_alasan FROM riset_np WHERE ca = ?").get(ca) as { status: string; riset_lolos: number | null; riset_alasan: string | null } | undefined;
+  if (lama && (lama.riset_lolos === 1 || lama.status === "diriset")) return { ok: lama.riset_lolos === 1, pesan: `sudah ada (${lama.status}${lama.riset_alasan ? `: ${lama.riset_alasan}` : ""})` };
   const [i, s] = await Promise.all([deps.info(ca).catch(() => null), deps.keamanan(ca).catch(() => null)]);
   if (!i) return { ok: false, pesan: "info GMGN tidak ada" };
   const o = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
@@ -261,6 +259,14 @@ export async function tambahTokenNp(ca: string, sumber: "x" | "manual", deps: De
     history_highest_market_cap: n(i.ath_price) !== undefined ? n(i.ath_price)! * supply : undefined,
     is_honeypot: s ? (n(s.honeypot) ?? bit(s.is_honeypot)) : undefined,
     renounced_mint: s ? bit(s.renounced_mint) : undefined, renounced_freeze_account: s ? bit(s.renounced_freeze_account) : undefined };
+  if (lama) {
+    // tercatat radar sebelumnya tetapi tidak lolos (mis. gerbang angka lama sebelum v3): nilai ulang dengan gerbang keamanan v3 dari data segar;
+    // data as-of radar pertama (mentah_json, gerbang lama) TIDAK ditimpa
+    const gr = nilaiGerbangRisetNp(t, Math.floor(nowMs / 1000), 30 * 24);
+    db.prepare("UPDATE riset_np SET riset_lolos = ?, riset_alasan = ?, status = ?, sumber_temuan = COALESCE(sumber_temuan, ?) || '+' || ? WHERE ca = ?")
+      .run(gr.lolos ? 1 : 0, gr.alasan.join("; ") || null, gr.lolos ? "antri" : lama.status, "radar", sumber, ca);
+    return { ok: gr.lolos, pesan: gr.lolos ? `dinilai ulang v3 → antrean riset (${t.symbol})` : `dinilai ulang v3, ditolak keamanan keras: ${gr.alasan.join("; ")}` };
+  }
   const { gr } = simpanKandidatNp(t, nowMs, sumber, 30 * 24);
   return { ok: gr.lolos, pesan: gr.lolos ? `masuk antrean riset (${t.symbol}, MC $${Math.round((t.market_cap ?? 0) / 1000)}K)` : `ditolak keamanan keras: ${gr.alasan.join("; ")}` };
 }
