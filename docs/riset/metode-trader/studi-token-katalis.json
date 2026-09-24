@@ -1,0 +1,77 @@
+{
+  "meta": {
+    "tanggal_riset": "2026-09-24",
+    "sumber": "gmgn.ai same-origin fetch (search_v3, token_candles, dev_created_tokens)",
+    "catatan_waktu": "created_at dalam data GMGN adalah unix detik dan berada di rentang tahun 2026 (mengikuti tanggal sistem 24 Sep 2026); tweet asli tidak diverifikasi langsung di X, hanya dari field token_link.twitter_username / created_at token pertama",
+    "batasan": [
+      "search_v3 mengembalikan hasil teratas (relevansi/ath), BUKAN daftar kronologis lengkap semua token dengan nama itu -> jumlah 'token tiruan dalam 60 menit' adalah batas bawah, bukan angka pasti",
+      "candle 1m untuk token dengan sangat sedikit trade sering hanya berisi 2-12 baris (source:old_candles) -> token mati/berhenti trading dalam hitungan menit setelah lahir",
+      "pada token liquidity sangat tipis (meteora_virtual_curve baru), field 'high' kadang melonjak 3-5 orde besarnya dibanding candle sekitarnya (contoh CVPQhoGm, 6kAvFny, BNCVeF5B, 8VyjKUKKe di kasus SI) -- kemungkinan wick/anomali 1 wallet, bukan ATH yang bisa dieksekusi wajar; ditandai anomali di bawah, tidak dipakai sebagai 'pemenang sah'",
+      "MC per-menit TIDAK dihitung absolut (candle GMGN hanya price, bukan market cap per-candle); yang dipakai adalah price close/high relatif terhadap price di created_at, dan mcp saat ini (snapshot search) sebagai acuan skala akhir",
+      "dev_created_tokens dibatasi n=20 pada 2 alamat (kemungkinan page-size cap API, bukan total sebenarnya) -> jumlah 'token dev' adalah batas bawah (>=n)"
+    ]
+  },
+  "kasus": [
+    {
+      "nama": "Elon Musk - K2 economy / Kardashev / Kitty II",
+      "window_referensi": "created_at klaster inti 1790230721 - 1790232435 (unix, ~28 menit)",
+      "token_pertama_lahir": {"nama":"Kitty II (stonkfun)","addr":"2CLNfbCfwScEbJvFuuk5zmPpr5DwYwTG4EhF7hn3TjjX","ca":1790230721},
+      "token_dalam_klaster": [
+        {"nama":"Kitty II","sym":"K2","addr":"2CLNfbCfwScEbJvFuuk5zmPpr5DwYwTG4EhF7hn3TjjX","ca":1790230721,"menit_relatif":0,"launchpad":"stonkfun","ath":12399.908,"holder":3,"kol":2,"tw":"https://x.com/intelligentdog9/status/2103006185607536891","candle":{"n":12,"p5":0.0000034550127,"p15":0.000003165113,"p30":0.0000031508087,"athPrice":0.000012399908,"athMin":0}},
+        {"nama":"Kitty II (pemenang)","sym":"K2","addr":"EoiM1PYhtun2UAAQPSKaoE1jW4j4KxgupndgcbBFHkyT","ca":1790231063,"menit_relatif":5.7,"launchpad":"meteora_virtual_curve","mcp_saat_ini":69567.78,"ath":149145.8,"holder":29,"kol":0,"tw":"https://x.com/intelligentdog9/status/2103006185607536891","creator":"AFKLR1gv9NH2BzJ9GFGymtUt1CGDan3C2oDtBXg7bKPi","dev_token_count_min":33,"candle":{"n":5,"p5":0.00013368167,"p15":0.00013368167,"p30":0.00013368167,"athPrice":0.0001373126,"athMin":3}},
+        {"nama":"K2 economy","sym":"K2E","addr":"8tpXrdaXNftaBqC3swie7MJsv7akW5wcmNZDxmuopump","ca":1790231453,"menit_relatif":12.2,"launchpad":"Pump.fun","ath":3329.6241,"holder":1,"kol":0,"tw":"https://x.com/elonmusk/status/2103005475075670176?s=46","candle":{"n":2,"p5":0.0000032505056,"p15":0.0000032505056,"p30":0.0000032505056,"athPrice":0.0000033296241,"athMin":0}},
+        {"nama":"CUMROCKET (pemenang)","sym":"CUMMIES","addr":"D1oN2uNFZowZVgVGFZ8hp76oQWv4qyNrxbjBhTQ4hjTR","ca":1790232316,"menit_relatif":26.6,"launchpad":"meteora_virtual_curve","mcp_saat_ini":92748.93,"ath":151284.04,"holder":28,"kol":0,"tw":"https://x.com/elonmusk/status/2103011641075876342","creator":"Dg4JKNoih9cJwNcoyUcAUGse5NZibqzao16EEKVL9sJx","dev_token_count_min":20,"candle":{"n":5,"p5":0.00013331088,"p15":0.00013331088,"p30":0.00013331088,"athPrice":0.00014083011,"athMin":3}},
+        {"nama":"CUMROCKET (POOL PALSU - dibuang sesuai instruksi)","sym":"CUMMIES","addr":"2GcFDJgqbxNKiTbt5HpuDNrEwV7GLgd4Pu2KGjGo3ZXr","ca":1790232435,"catatan":"pool_fluxbeam, holder=2, ath=1.44jt -> angka palsu, tidak dipakai"}
+      ]
+    },
+    {
+      "nama": "Trump - Super Intelligence (SI)",
+      "window_referensi": "created_at klaster inti 1790222838 - 1790223375 (unix, ~9 menit; token pertama 1790222838)",
+      "token_pertama_lahir": {"nama":"Super Intelligence","addr":"BNCVeF5BgDB3Ch3b6Ejg6vTCaprVLiR5sLzZW2QQLhaq","ca":1790222838},
+      "token_dalam_klaster": [
+        {"nama":"Super Intelligence","addr":"BNCVeF5BgDB3Ch3b6Ejg6vTCaprVLiR5sLzZW2QQLhaq","ca":1790222838,"menit_relatif":0,"launchpad":"meteora_virtual_curve","ath":773843.91,"holder":152,"kol":0,"tw":"https://x.com/i/communities/1870791813688365251","candle":{"n":5,"p5":6.4e-10,"p15":6.4e-10,"p30":6.38e-10,"athPrice":0.00077384391,"athMin":1,"anomali":"high melonjak 6 orde besar dari close di sekitarnya -> kemungkinan wick 1 trade, bukan harga bisa dieksekusi"}},
+        {"nama":"Super Intelligence (holder besar, real trading)","addr":"82ezhRLKdKwkSC9jkM3js1yf93VbmvLXNMPkBmompump","ca":1790222862,"menit_relatif":0.4,"launchpad":"Pump.fun","mcp_saat_ini":660493.33,"ath":875057.91,"holder":2719,"kol":6,"tw":"https://x.com/i/communities/1870791813688365251","creator":"EeLjBXRELqrcWAXbnj8T4jQPS9Qh7UGWiKxovsJ36pZY","dev_token_count_min":20,"candle":{"n":344,"p5":0.00012415485,"p15":0.00010695619,"p30":0.00007641482,"athPrice":0.00087505791,"athMin":257,"catatan":"harga TURUN dulu menit 5-30 (0.000124->0.0000764) baru naik ke ATH ~4.3 jam kemudian; momentum menit-5/15/30 awal TIDAK memprediksi ATH untuk token ini"}},
+        {"nama":"Super Intelligence","addr":"CVPQhoGmsi7XEJVoWWHNUvxbh2sj6WiAKbpZQUr8baTg","ca":1790223040,"menit_relatif":3.4,"launchpad":"meteora_virtual_curve","ath":2485471.7,"holder":210,"kol":0,"tw":"https://x.com/search?q=$SI","candle":{"n":6,"p5":6.46e-10,"p15":6.46e-10,"p30":6.88e-10,"athPrice":0.0024854717,"athMin":1,"anomali":"sama seperti di atas, high jauh di luar range harga normal -> anomali/wick"}},
+        {"nama":"Super Intelligence","addr":"8VyjKUKKe6FRNRAiCpUvPKdwX5b7goCB67rnHUEpMucr","ca":1790223135,"menit_relatif":4.9,"launchpad":"meteora_virtual_curve","ath":1450756.5,"holder":35,"kol":0,"tw":"https://x.com/i/communities/1870791813688365251","candle":{"n":51,"p5":0.00022822714,"p15":0.00022881696,"p30":0.00068754266,"athPrice":55.44741979,"athMin":50,"anomali":"athPrice 55 vs harga sekitar 0.0002-0.0007 -> lompatan ~80.000x, hampir pasti anomali data/wick, bukan harga nyata"}},
+        {"nama":"Super Intelligence","addr":"6kAvFnyiytZDzgYVj86knb29stb4caKHepSJ6K6Xhs3b","ca":1790223375,"menit_relatif":8.9,"launchpad":"meteora_virtual_curve","ath":1202357.2,"holder":151,"kol":0,"tw":"https://x.com/i/communities/1870791813688365251","candle":{"n":5,"p5":6.29e-10,"p15":6.29e-10,"p30":6.34e-10,"athPrice":0.0012023572,"athMin":1,"anomali":"sama, wick"}}
+      ],
+      "catatan_umum": "hanya 82ezhRLK (Pump.fun, 2719 holder, 6 KOL) yang punya data candle wajar/berkelanjutan (344 menit trading nyata); 4 token lain berasal dari launchpad meteora_virtual_curve dengan candle nyaris kosong (5-6 baris) dan lonjakan 'high' tidak masuk akal -> field ath_market_cap di search_v3 untuk token semacam ini kemungkinan tidak bisa dieksekusi nyata."
+    },
+    {
+      "nama": "Grok (mention AI umum, bukan tweet tunggal spesifik)",
+      "window_referensi": "klaster GROKPOD ca 1790222063 - 1790222987 (~15 menit)",
+      "token_dalam_klaster": [
+        {"nama":"Grokpod","addr":"9WoBTaeQS9dncW4XSbzAxQBNK3t1GP5z84cefvrAZFwJ","ca":1790222063,"menit_relatif":0,"launchpad":"pool_meteora","ath":97902.59,"holder":2117,"kol":0},
+        {"nama":"Grokpod","addr":"BEkHheGKbajbZHNRrCCiC1KQbN5k8fK5EhiB3sNqRF5z","ca":1790222184,"menit_relatif":2,"launchpad":"Pump.fun","ath":98300.19,"holder":283,"kol":4,"tw":"https://x.com/6vj___/status/2102957600711082193"},
+        {"nama":"Grokpod","addr":"DnoS469yBeRAy3xApVSa4uPtsD1AHnuSm4kW1SzqyLnX","ca":1790222468,"menit_relatif":6.8,"launchpad":"pool_meteora","ath":54504.89,"holder":7,"kol":0},
+        {"nama":"Grokpod","addr":"A1c7Uq5JwQGLaRDXVe32XKebkAPzyTG6AnSfn5QtUS73","ca":1790222663,"menit_relatif":10,"launchpad":"pool_pump_amm","ath":131989.3,"holder":2068,"kol":0},
+        {"nama":"Grokpod","addr":"8XphziKNCQNAQHA266pGVKs6JUqaXDRj3SV3FK4tPCzt","ca":1790222987,"menit_relatif":15.4,"launchpad":"pool_pump_amm","ath":70454.38,"holder":13,"kol":0}
+      ],
+      "catatan": "klaster ramai (5+ token nama sama 'Grokpod' dalam 15 menit) tapi ATH semua sekitar 55rb-130rb saja -> tidak ada pemenang besar; contoh katalis yang 'ramai tapi lemah'"
+    },
+    {
+      "nama": "Jensen Huang / NVIDIA (klaster nama, bukan tweet tunggal)",
+      "window_referensi": "ca 1790195057 - 1790234377 (>10 jam, tersebar, bukan ledakan tunggal)",
+      "token_dalam_klaster": [
+        {"nama":"Jensen Hog","addr":"EdBtxMDUmvkaob433urzGuM66oQEsudS7Xe2GKVcpump","ca":1790234377,"ath":0,"holder":1},
+        {"nama":"Jensen Huang","addr":"4nrAew8G7qMn3PUDYW96z8dCmvaMKbXhSQJ3m5rnUfTW","ca":1790219994,"ath":3327.37,"holder":1},
+        {"nama":"Jensen's Basement","addr":"5iXypJC9tahk8TqW7tz9G1oGzmVjJ6AawV7nsQyspump","ca":1790216589,"ath":3605.79,"holder":1},
+        {"nama":"The Sorcerer of Silicon","addr":"BuP3bTzY1HJMeGc4zPFSBuocVChZTVEzqk6itkDwBgF8","ca":1790195057,"ath":7565.27,"holder":1}
+      ],
+      "catatan": "semua token bernama Jensen/NVIDIA di sampel ini holder=1, ath di bawah $8rb -> katalis 'gagal total', tidak ada satupun yang hidup lebih dari beberapa pembeli"
+    },
+    {
+      "nama": "CZ Binance (klaster sangat rapat, 1 dev serial)",
+      "window_referensi": "ca 1789205960 - 1789206151 (191 detik, semua dari creator sama)",
+      "token_dalam_klaster": [
+        {"nama":"CZ Binance #1","addr":"HA7KdYMCLraRUoxuiCvt7kyPhr5atrXEb8447cuY9coB","ca":1789205960,"menit_relatif":0,"ath":11242.79,"holder":4,"creator":"BXkc43mhMUYpjdyuQEW23TSZ4qTTNoXpE7jHPXwJisFi"},
+        {"nama":"CZ Binance #2","addr":"FYt9XRxLaqrfZG34u3mJFH81PBb9zkAjVax6iNQ7EepN","ca":1789206015,"menit_relatif":0.9,"ath":13643.35,"holder":3,"creator":"BXkc43mhMUYpjdyuQEW23TSZ4qTTNoXpE7jHPXwJisFi"},
+        {"nama":"CZ Binance #3","addr":"AWoFwQzg4GxhW4S9N2KEzNbtTjA8huNNbyiUGjj6McE","ca":1789206071,"menit_relatif":1.9,"ath":13654.30,"holder":4,"creator":"BXkc43mhMUYpjdyuQEW23TSZ4qTTNoXpE7jHPXwJisFi"},
+        {"nama":"CZ Binance #4","addr":"DUUeHZ74MBGKixy43VnQm4YHpRrdXPo5dmKmjSrBb6Zd","ca":1789206109,"menit_relatif":2.5,"ath":10303.59,"holder":3,"creator":"BXkc43mhMUYpjdyuQEW23TSZ4qTTNoXpE7jHPXwJisFi"},
+        {"nama":"CZ Binance #5","addr":"AQUC64RmMJVvKVUAHDeosUcsDEZ7fjtXSzu8QY5Cf2oT","ca":1789206151,"menit_relatif":3.2,"ath":141026.29,"holder":3,"creator":"BXkc43mhMUYpjdyuQEW23TSZ4qTTNoXpE7jHPXwJisFi","dev_token_count_min":11}
+        ],
+      "catatan": "1 wallet (BXkc43m...) mencetak 5 token identik 'CZ 🔶 币安' dalam 191 detik lewat pool_meteora, semuanya holder<=4 (kemungkinan wash trading pool sendiri) -> pemenang relatif (#5, $141rb) tetap kecil dan tidak bisa dibedakan lebih awal dari 4 saudaranya (nama/logo identik, launchpad sama, hanya urutan lahir beda)"
+    }
+  ],
+  "raw_search_results_ringkas": "lihat percakapan/tool log untuk field lengkap tiap coin (address, name, symbol, created_at, mcp, ath_market_cap, holder_count, kol_count, launchpad_platform, twitter_username, creator) -- tidak semua disalin ke file ini karena volume; subset relevan di atas sudah representatif untuk kesimpulan"
+}

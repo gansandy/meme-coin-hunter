@@ -1,0 +1,115 @@
+{
+  "sumber": "gmgn.ai, fetch same-origin via browser (read-only), 24 Sep 2026",
+  "catatan_metodologi": "Top trader per token: /vas/api/v1/token_traders/sol/<ca>?limit=100&orderby=profit&direction=desc (top 20 disimpan per token). Info token/creation: POST /api/v1/mutil_window_token_info. Leaderboard 7d: /defi/quotation/v1/rank/sol/wallets/7d?tag=kol|smart_degen. Ranking swap 24h untuk cari runner: /defi/quotation/v1/rank/sol/swaps/24h.",
+  "token_contoh_diminta": {
+    "K2_KittyII": {"addr": "EoiM1PYhtun2UAAQPSKaoE1jW4j4KxgupndgcbBFHkyT", "created_unix": 1790231063, "holders_saat_cek": 29, "catatan": "hanya 9 trader tercatat di endpoint token_traders, profit terbesar hanya $15 - token nyaris tanpa volume/mati saat dicek, TIDAK representatif sebagai runner"},
+    "CUMROCKET_CUMMIES": {"addr": "D1oN2uNFZowZVgVGFZ8hp76oQWv4qyNrxbjBhTQ4hjTR", "created_unix": 1790232316, "holders_saat_cek": 28, "catatan": "hanya 7 trader, profit terbesar $14 - sama, token kecil/nyaris mati saat dicek, TIDAK representatif"}
+  },
+  "runner_tambahan_dipilih": [
+    {"sym": "familiars", "addr": "2PENPmfgJfq6CG3k4byj4oWwHf8SerqakmYHMkUupump", "created_unix": 1790205745, "holders": 4856, "chg24h_pct": 65885.6},
+    {"sym": "goon", "addr": "HSUMi4rMgjrx7zRUabw3ogGu1pa5hmF2eVcXj9Apump", "created_unix": 1790199256, "holders": 3693, "chg24h_pct": 14669.9},
+    {"sym": "NPC", "addr": "7GUnr7krtQhJwd6ASY2VUprd9t4c64zcgCsjdmZepump", "created_unix": 1790216769, "holders": 4721, "chg24h_pct": 5958.9},
+    {"sym": "HYPERCAT", "addr": "7Qy2cXpdj4Fu2DUPVWdN3oogM3JSwLUV2LZaKVgVcPZh", "created_unix": 1790185172, "holders": 1317, "chg24h_pct": 35946.8},
+    {"sym": "MASK", "addr": "HuAXPyDWDaMYFKuwQHpqL1oPnj93zdzWmtvFGzCeCUa7", "created_unix": 1790153439, "holders": 1258, "chg24h_pct": 16786.6}
+  ],
+  "agregat_100_top_trader_5_runner": {
+    "n": 100,
+    "medianEntryMenit": 34,
+    "pctEntryDalam5menit": 27,
+    "pctEntryDalam30menit": 48,
+    "medianBeliUsd": 1796,
+    "medianBuyTxCount": 6,
+    "medianSellTxCount": 15.5,
+    "pctDCA_buyTx_gt3": 63,
+    "pctJualBertahap_sellTx_gt3": 89,
+    "pctMasihPegangSisa_sellPct_lt90": 37,
+    "medianMultiplierJualVsBeli": 7.64,
+    "tagCounts": {"fomo":21,"axiom":40,"bundler":51,"photon":8,"gmgn":17,"padre":19,"bullx":3,"paper_hands":16,"transfer_in":9,"fresh_wallet":21,"top_holder":6,"kol":1,"wash_trader":1,"sniper":4}
+  },
+  "perbandingan_bot_vs_manusia": {
+    "definisi_bot": "maker_token_tags mengandung 'bundler' atau 'sniper'",
+    "bot_bundler_sniper": {"n": 51, "medianProfitUsd": 12408, "medianEntryMenit": 16, "medianBeliUsd": 1021, "medianMultiplier": 12.32},
+    "manusia_non_bundler": {"n": 49, "medianProfitUsd": 13566, "medianEntryMenit": 39, "medianBeliUsd": 2463, "medianMultiplier": 5.91}
+  },
+  "top20_per_token": {
+    "familiars": [
+      {"addr":"FpiERqWmy7cfieFY9H46Sb7ottPGphvfngb1YRLqZYn1","tag":"TOP1","tags":[],"mtt":[],"profit":37264,"buyUsd":3586,"sellUsd":40789,"buyTx":2,"sellTx":4,"entryMin":14,"mult":11.69,"sellPct":100,"susp":false},
+      {"addr":"AH75Bn6QHSt5K2Ad4p1otns3JTwpSJWZTwiwKWNhmnKx","tag":"TOP2","tags":["fomo"],"mtt":[],"profit":21298,"buyUsd":2463,"sellUsd":23851,"buyTx":5,"sellTx":24,"entryMin":10,"mult":9.73,"sellPct":100,"susp":false},
+      {"addr":"DAfhY1YHLpWtDu8HzW5uH359tFMNfUUrXVLCdVRKBTLC","tag":"TOP5","tags":["axiom"],"mtt":["bundler"],"profit":18627,"buyUsd":16692,"sellUsd":20563,"buyTx":80,"sellTx":32,"entryMin":1,"mult":1.74,"sellPct":71,"susp":false},
+      {"addr":"HbCxe8yWQJWnK3f3FX4oohgm87FZuPYD4Ydszqxgkwft","tag":"TOP16","tags":["photon","gmgn","padre"],"mtt":["bundler"],"profit":15548,"buyUsd":379,"sellUsd":9250,"buyTx":2,"sellTx":5,"entryMin":8,"mult":32.66,"sellPct":75,"susp":false},
+      {"addr":"CUHBzSPSaNS3tArEtM3maSV6pNdJhHJFYZpurPPK9P7H","tag":"TOP3","tags":["axiom","bullx","padre"],"mtt":["bundler","paper_hands"],"profit":15404,"buyUsd":903,"sellUsd":16322,"buyTx":13,"sellTx":24,"entryMin":1,"mult":18.08,"sellPct":100,"susp":false},
+      {"addr":"BNsnCTk11aGEMjT8d2mb4EkXtxg6bQNzqn1bQJ5PH9zJ","tag":"TOP21","tags":["fomo"],"mtt":["bundler"],"profit":14970,"buyUsd":739,"sellUsd":8368,"buyTx":3,"sellTx":15,"entryMin":9,"mult":18.69,"sellPct":61,"susp":false},
+      {"addr":"AMAoBmUM6LzYkRBa7GmKy6apZg5LGDakMDMPrAFsbGRo","tag":"TOP4","tags":["axiom","padre"],"mtt":["bundler","transfer_in"],"profit":14831,"buyUsd":20475,"sellUsd":38905,"buyTx":22,"sellTx":94,"entryMin":34,"mult":1.4,"sellPct":100,"susp":false},
+      {"addr":"6MkqQcHN2oWGPDzA5dz8bnsGKvjHtWPd1tunZqgLLWMa","tag":"TOP9","tags":["axiom","gmgn","fomo"],"mtt":[],"profit":13745,"buyUsd":1877,"sellUsd":13022,"buyTx":10,"sellTx":26,"entryMin":9,"mult":7.7,"sellPct":91,"susp":false},
+      {"addr":"5xX2C7zr6gASr7d5PuT7PsU58mCKdp1thENCtrccwasB","tag":"TOP6","tags":["fresh_wallet"],"mtt":["paper_hands"],"profit":13566,"buyUsd":7817,"sellUsd":21277,"buyTx":11,"sellTx":14,"entryMin":50,"mult":2.78,"sellPct":100,"susp":false},
+      {"addr":"BXLEfLN8bHsQCn81rFZebcavP1JSory1XbSDoeYQxJPc","tag":"TOP7","tags":["fomo"],"mtt":["bundler"],"profit":13417,"buyUsd":8828,"sellUsd":22159,"buyTx":14,"sellTx":12,"entryMin":36,"mult":2.57,"sellPct":100,"susp":false},
+      {"addr":"GZRet3fMSaF4zDDtqDaxCnfTqBUA2Dey3fSoftqCpxj4","tag":"TOP8","tags":["fresh_wallet","axiom"],"mtt":["bundler"],"profit":12408,"buyUsd":424,"sellUsd":12839,"buyTx":6,"sellTx":53,"entryMin":5,"mult":30.24,"sellPct":100,"susp":false},
+      {"addr":"56cSktH6vzUpiF9Ty2TFUgd4rcF26qE46qcc8BYwHFHW","tag":"TOP47","tags":[],"mtt":[],"profit":12112,"buyUsd":4516,"sellUsd":7182,"buyTx":3,"sellTx":2,"entryMin":16,"mult":3.26,"sellPct":49,"susp":false},
+      {"addr":"DwtF6KdjB9xgzKhCvcxKQLGU1NezdFFdVo8tLzSb7C8W","tag":"TOP72","tags":["axiom","photon"],"mtt":[],"profit":11714,"buyUsd":2815,"sellUsd":5200,"buyTx":1,"sellTx":2,"entryMin":15,"mult":2.96,"sellPct":62,"susp":false},
+      {"addr":"Fp3kBUYfnz7Z4cuTCBy6MTcy9kQt4K3wuzuKmpe2AgB","tag":"TOP10","tags":["photon","gmgn","padre"],"mtt":["bundler","paper_hands"],"profit":11457,"buyUsd":379,"sellUsd":11964,"buyTx":2,"sellTx":9,"entryMin":8,"mult":31.9,"sellPct":100,"susp":false},
+      {"addr":"D9Jibi4oneM46vCjF2qq8Azc2kPxCTfJKi6i5uMnz8Aq","tag":"TOP11","tags":["axiom","gmgn","fomo"],"mtt":["paper_hands"],"profit":11114,"buyUsd":3943,"sellUsd":35793,"buyTx":3,"sellTx":114,"entryMin":224,"mult":9.08,"sellPct":100,"susp":false},
+      {"addr":"6qxQAcQeiDeYn3fPNJHUpKPyrSXt9Q9WtAxr3Bg7UNYw","tag":"TOP19","tags":["fomo"],"mtt":["bundler"],"profit":10220,"buyUsd":17535,"sellUsd":17831,"buyTx":99,"sellTx":16,"entryMin":39,"mult":1.67,"sellPct":61,"susp":false},
+      {"addr":"zU8L1aTnseB2bjiJN6bHH8bvFTH8RSoPHu44RtqDMrz","tag":"TOP20","tags":["gmgn","padre"],"mtt":[],"profit":9994,"buyUsd":367,"sellUsd":8358,"buyTx":14,"sellTx":41,"entryMin":8,"mult":24.06,"sellPct":95,"susp":false},
+      {"addr":"CqeHpSLNhxKMVjZP7HS8FuWvoDYhqUj1435d6bnjDyHm","tag":"TOP12","tags":["axiom"],"mtt":["bundler","paper_hands"],"profit":9702,"buyUsd":920,"sellUsd":10637,"buyTx":13,"sellTx":26,"entryMin":1,"mult":11.57,"sellPct":100,"susp":false},
+      {"addr":"75DEjr8KBRUSdk2xHD3XUm1b91WcuKNCK7sWWkrRrZhv","tag":"TOP13","tags":["axiom","gmgn"],"mtt":["bundler"],"profit":9670,"buyUsd":3494,"sellUsd":13202,"buyTx":8,"sellTx":42,"entryMin":16,"mult":3.78,"sellPct":100,"susp":false},
+      {"addr":"2JbA6YzFdayecjW6UXsZrnYRERWMrHw6hyM71jMCHhRL","tag":"TOP14","tags":["fresh_wallet","fomo"],"mtt":["bundler","paper_hands"],"profit":9168,"buyUsd":6832,"sellUsd":16033,"buyTx":12,"sellTx":15,"entryMin":150,"mult":2.38,"sellPct":100,"susp":false}
+    ],
+    "goon": [
+      {"addr":"ATqUAWgDSZB7yABNiRM9dwnzXuH3X7Kgt7DNZzoecTMx","tag":"TOP1","profit":17826,"buyUsd":392,"sellUsd":18214,"buyTx":3,"sellTx":17,"entryMin":5,"mult":46.89,"sellPct":100,"mtt":[]},
+      {"addr":"5FnE3q4tcDkEjRGuHgcxoBLXoZjWXDE5xEpJyneHDc9g","tag":"TOP2","profit":16626,"buyUsd":893,"sellUsd":17519,"buyTx":16,"sellTx":53,"entryMin":42,"mult":19.63,"sellPct":100,"mtt":["bundler"]},
+      {"addr":"6p6CJmg2sEYsFZC42w9bkdwo4tFY1YTjWynf2Hyb3ajR","tag":"TOP3","profit":11229,"buyUsd":919,"sellUsd":12164,"buyTx":12,"sellTx":46,"entryMin":44,"mult":13.24,"sellPct":100,"mtt":["bundler","paper_hands"]},
+      {"addr":"J8NZqfG3cQu6BebmBjV84ZPokc49zMDcmbfhjKxKuW6C","tag":"TOP20","profit":9785,"buyUsd":2216,"sellUsd":3646,"buyTx":8,"sellTx":2,"entryMin":49,"mult":4.91,"sellPct":34,"mtt":["top_holder","bundler"]},
+      {"addr":"CcJX975YTw8owyuRwyC1m9pyC3ZhRp89VM12pfUfDBcf","tag":"TOP4","profit":9750,"buyUsd":410,"sellUsd":9778,"buyTx":8,"sellTx":10,"entryMin":4,"mult":24.62,"sellPct":98,"mtt":[]},
+      {"addr":"AJsg3RoS1m9B7Md2kAKLZQqZ151DvNFFxLTe9vQVEX39","tag":"TOP5","profit":8351,"buyUsd":436,"sellUsd":8795,"buyTx":2,"sellTx":7,"entryMin":27,"mult":20.21,"sellPct":100,"mtt":[]},
+      {"addr":"215nhcAHjQQGgwpQSJQ7zR26etbjjtVdW74NLzwEgQjP","tag":"TOP99","profit":7735,"buyUsd":5103,"sellUsd":1273,"buyTx":3,"sellTx":1,"entryMin":63,"mult":3,"sellPct":8,"tags":["kol"],"mtt":["top_holder"]},
+      {"addr":"EATmaY5h2szFxGi5BsNZpzrVaQ4iYaDNDV7YBeEo57aP","tag":"TOP78","profit":7381,"buyUsd":1072,"sellUsd":1747,"buyTx":9,"sellTx":5,"entryMin":38,"mult":2.23,"sellPct":73,"mtt":["bundler"]},
+      {"addr":"9SqhDEpNZpHfsm4uKUrMnCyHtZRUtWbFKWa2wDsqkN4m","tag":"TOP6","profit":6347,"buyUsd":3647,"sellUsd":6330,"buyTx":17,"sellTx":9,"entryMin":104,"mult":2.85,"sellPct":61,"mtt":["bundler"]},
+      {"addr":"EDXHdSFdadFbYFFjxPXBqMe1kCEDFqpPu552uvp48HR8","tag":"TOP7","profit":5841,"buyUsd":1145,"sellUsd":7033,"buyTx":10,"sellTx":18,"entryMin":63,"mult":6.14,"sellPct":100,"mtt":["paper_hands"]}
+    ],
+    "NPC": [
+      {"addr":"FhFNBAq7K4QcmscrMbUpKzwBovoKHaoSphbGHkt8vg5W","tag":"TOP1","profit":14905,"buyUsd":1778,"sellUsd":16890,"buyTx":9,"sellTx":10,"entryMin":34,"mult":9.5,"sellPct":100,"mtt":["paper_hands"]},
+      {"addr":"FXx73aRpuC4FEfjq9kgZscRvNzk6LYhRUS17fSKRa9Go","tag":"TOP2","profit":11537,"buyUsd":9178,"sellUsd":17802,"buyTx":37,"sellTx":26,"entryMin":7,"mult":2.32,"sellPct":83,"mtt":["bundler"]},
+      {"addr":"HWaKJXeHTBRn9r1tQFcGSf1Z7o4iExYyrvyMTwYgseXF","tag":"TOP5","profit":11385,"buyUsd":1310,"sellUsd":7945,"buyTx":35,"sellTx":11,"entryMin":4,"mult":13.2,"sellPct":46,"mtt":["top_holder"]},
+      {"addr":"D9FLrqnoFpZmsP5hrHmnqoG6GJu3Lw6a4gfcLYxcQQLk","tag":"TOP3","profit":10420,"buyUsd":2466,"sellUsd":12977,"buyTx":6,"sellTx":62,"entryMin":13,"mult":5.26,"sellPct":100,"mtt":["bundler"]},
+      {"addr":"9abRmxhwPsUpbQifddanXVSYoXFUMcQGK9HcAARqngym","tag":"TOP4","profit":7856,"buyUsd":506,"sellUsd":8371,"buyTx":6,"sellTx":23,"entryMin":4,"mult":16.54,"sellPct":100,"mtt":["bundler"]},
+      {"addr":"3TtJ1avqbGTr4QpHSstpr5HeXN8PZmS65XAw6tqeJtFT","tag":"TOP6","profit":7021,"buyUsd":1590,"sellUsd":8628,"buyTx":5,"sellTx":9,"entryMin":13,"mult":5.43,"sellPct":100,"mtt":["bundler"]}
+    ],
+    "HYPERCAT": [
+      {"addr":"3HWEqtPnx1z4oDMTxfA66pfhK7Gm8KF2LKhSPbKgPgdJ","tag":"TOP1","profit":44773,"buyUsd":597,"sellUsd":36592,"buyTx":1,"sellTx":33,"entryMin":0,"mult":69,"sellPct":90,"mtt":["bundler","sniper"]},
+      {"addr":"ECskPe5oVm4oaTK3CTnZGcGQrMn4GZarc4M5D5JGbZXf","tag":"TOP4","profit":34148,"buyUsd":5463,"sellUsd":21995,"buyTx":7,"sellTx":14,"entryMin":2,"mult":7.33,"sellPct":54,"mtt":["transfer_in"]},
+      {"addr":"53xyZ2NGJLnwpN8Cv1CsaYWVxh3k9RevPbzQS61wUKmu","tag":"TOP16","profit":32681,"buyUsd":1847,"sellUsd":7528,"buyTx":1,"sellTx":3,"entryMin":1,"mult":24.85,"sellPct":15,"mtt":["top_holder","transfer_in"]},
+      {"addr":"7fDWnmsa8qWQpe8V8KfoEGe67R3WndzUi7v5UYmEEh8x","tag":"TOP3","profit":24565,"buyUsd":14808,"sellUsd":31328,"buyTx":8,"sellTx":14,"entryMin":5,"mult":2.55,"sellPct":85,"mtt":[]},
+      {"addr":"4UwK5AE6Djdf3MfwtPGE8pFYD47MhU9fiStDVmSHJVMB","tag":"TOP2","profit":23838,"buyUsd":944,"sellUsd":23919,"buyTx":11,"sellTx":31,"entryMin":0,"mult":26.95,"sellPct":97,"mtt":["bundler"]},
+      {"addr":"GboQm6opfyvMVw3oQcjvpMpjF2wPZXhptqzLgScXbzYN","tag":"TOP42","profit":15828,"buyUsd":116,"sellUsd":2181,"buyTx":2,"sellTx":4,"entryMin":0,"mult":182.81,"sellPct":11,"mtt":["bundler","sniper"]},
+      {"addr":"BeEN5iWBiEfJsNthuQnQKkKVWg9YkygcQHebNGoVUzik","tag":"TOP12","profit":11355,"buyUsd":423,"sellUsd":11770,"buyTx":2,"sellTx":39,"entryMin":0,"mult":28.69,"sellPct":100,"mtt":["bundler"],"catatan":"alamat sama muncul di leaderboard smart_degen 7d"}
+    ],
+    "MASK": [
+      {"addr":"CFohuh3XFK7xksG7M3N2i8F7SkoZNUbTpYJETXXAfgHT","tag":"TOP3","profit":98859,"buyUsd":2107,"sellUsd":75379,"buyTx":2,"sellTx":78,"entryMin":134,"mult":38.87,"sellPct":95,"mtt":["bundler"],"tags":["fresh_wallet"]},
+      {"addr":"EnJEzHfcC49rsNcfh4V5PSbiHytqGpcJ7VT2diKHfZUB","tag":"TOP1","profit":92254,"buyUsd":1384,"sellUsd":13253,"buyTx":1,"sellTx":36,"entryMin":2,"mult":30.04,"sellPct":100,"mtt":[],"tags":["fresh_wallet"]},
+      {"addr":"43GticiM6mDL2zfsqRCQ4UD1QNgwsP9yHgH9AhwdHpbZ","tag":"TOP2","profit":79133,"buyUsd":9621,"sellUsd":72640,"buyTx":5,"sellTx":100,"entryMin":134,"mult":8.48,"sellPct":100,"mtt":[],"tags":["fresh_wallet"]},
+      {"addr":"AVso7own8wELeicsXtnDAoDx6AhRJDk83fRxDujEJtJk","tag":"TOP5","profit":75422,"buyUsd":1417,"sellUsd":51010,"buyTx":1,"sellTx":64,"entryMin":134,"mult":43.02,"sellPct":86,"mtt":[],"tags":["fresh_wallet"]},
+      {"addr":"72DKX3xwPkcCNdjUK98sXdncToKBezi6p285LnECBtLy","tag":"TOP25","profit":66771,"buyUsd":57097,"sellUsd":12351,"buyTx":69,"sellTx":7,"entryMin":473,"mult":1.55,"sellPct":14,"mtt":["top_holder"],"tags":["fresh_wallet"]},
+      {"addr":"kVRhHkdxGpiweP4BVD15ene5KzG9d4F8ZYnujP6r8Dc","tag":"TOP4","profit":53107,"buyUsd":3966,"sellUsd":56956,"buyTx":3,"sellTx":217,"entryMin":1,"mult":14.81,"sellPct":100,"mtt":["bundler"],"tags":["fresh_wallet"]}
+    ]
+  },
+  "leaderboard_wallet_7d": [
+    {"addr":"8deJ9xeUvXSJwicYptA9mHsU2rN2pDx37KWzkDkEXhU6","name":"CookerFlips","src":"kol","pnl7d":14.4,"realized7d":136044,"winrate7d":70.1,"tokens7d":1035,"gt5x":4,"x2_5x":7,"lt2x":847,"smallLoss":150,"bigLoss":27,"avgHoldMin":1664,"buy7d":1503,"sell7d":1304,"txs7d":2807},
+    {"addr":"4vw54BmAogeRV3vPKWyFet5yf8DTLcREzdSzx4rw9Ud9","name":"notdecu","src":"kol","pnl7d":16.5,"realized7d":107089,"winrate7d":61.5,"tokens7d":2392,"gt5x":2,"x2_5x":17,"lt2x":2042,"smallLoss":318,"bigLoss":13,"avgHoldMin":3398,"buy7d":5601,"sell7d":1888,"txs7d":7489},
+    {"addr":"ardinRsN1mNYVeoJWTBsWeYeXvuR9UUDGMsCDKpb6AT","name":"trunoest","src":"kol","pnl7d":15.6,"realized7d":93295,"winrate7d":55.9,"tokens7d":1848,"gt5x":6,"x2_5x":22,"lt2x":1379,"smallLoss":430,"bigLoss":11,"avgHoldMin":2562,"buy7d":5092,"sell7d":1853,"txs7d":6945},
+    {"addr":"Bi4rd5FH5bYEN8scZ7wevxNZyNmKHdaBcvewdPFxYdLt","name":"theonomix","src":"kol","pnl7d":14.9,"realized7d":81225,"winrate7d":51.4,"tokens7d":1730,"gt5x":2,"x2_5x":6,"lt2x":1405,"smallLoss":309,"bigLoss":8,"avgHoldMin":3671,"buy7d":3225,"sell7d":1403,"txs7d":4628},
+    {"addr":"A73unoJqKuLqfJCHqjvS7SccneuzY8FoXq47x2UwoCKe","name":"louz514","src":"kol","pnl7d":334.9,"realized7d":45664,"winrate7d":25,"tokens7d":24,"gt5x":1,"x2_5x":0,"lt2x":11,"smallLoss":7,"bigLoss":5,"avgHoldMin":3253,"buy7d":42,"sell7d":52,"txs7d":94,"catatan":"pnl 7d 335% all-time realized malah negatif -134798 (wallet_stat) - kemungkinan wallet baru/reset atau 1-2 trade beruntung minggu ini"},
+    {"addr":"7iPPqPyrqcmfenRs4xZ72ab4pyuUofXB5YaQB83WJmT9","name":"notanicecat69","src":"kol","pnl7d":54.8,"realized7d":41314,"winrate7d":33.3,"tokens7d":107,"gt5x":0,"x2_5x":1,"lt2x":99,"smallLoss":7,"bigLoss":0,"avgHoldMin":4461,"buy7d":23,"sell7d":66,"txs7d":89},
+    {"addr":"FAicXNV5FVqtfbpn4Zccs71XcfGeyxBSGbqLDyDJZjke","name":"radiancebrr","src":"kol","pnl7d":17.6,"realized7d":35843,"winrate7d":34.6,"tokens7d":1299,"gt5x":6,"x2_5x":16,"lt2x":913,"smallLoss":338,"bigLoss":26,"avgHoldMin":3929,"buy7d":1896,"sell7d":1114,"txs7d":3010},
+    {"addr":"sAdNbe1cKNMDqDsa4npB3TfL62T14uAo2MsUQfLvzLT","name":"pr6spr","src":"kol","pnl7d":28.5,"realized7d":32335,"winrate7d":34.2,"tokens7d":695,"gt5x":1,"x2_5x":2,"lt2x":619,"smallLoss":53,"bigLoss":20,"avgHoldMin":5284,"buy7d":261,"sell7d":239,"txs7d":500},
+    {"addr":"4BdKaxN8G6ka4GYtQQWk4G4dZRUTX2vQH9GcXdBREFUk","name":"jijo_exe","src":"kol","pnl7d":31.2,"realized7d":28544,"winrate7d":53.8,"tokens7d":853,"gt5x":1,"x2_5x":6,"lt2x":768,"smallLoss":68,"bigLoss":10,"avgHoldMin":5316,"buy7d":658,"sell7d":284,"txs7d":942},
+    {"addr":"GfXQesPe3Zuwg8JhAt6Cg8euJDTVx751enp9EQQmhzPH","name":"spunosounds","src":"kol","pnl7d":17.6,"realized7d":28310,"winrate7d":38.1,"tokens7d":1200,"gt5x":3,"x2_5x":5,"lt2x":1023,"smallLoss":133,"bigLoss":36,"avgHoldMin":3778,"buy7d":675,"sell7d":448,"txs7d":1123},
+    {"addr":"5wHBg65RsM9t2tu4Bqn8xUTwP9X1q1jgf67WDMXsTmT5","name":"","src":"smart_degen","pnl7d":68.9,"realized7d":145538,"winrate7d":36.3,"tokens7d":593,"gt5x":2,"x2_5x":8,"lt2x":295,"smallLoss":248,"bigLoss":40,"avgHoldMin":1954,"buy7d":1586,"sell7d":1215,"txs7d":2801},
+    {"addr":"BeEN5iWBiEfJsNthuQnQKkKVWg9YkygcQHebNGoVUzik","name":"","src":"smart_degen","pnl7d":31.4,"realized7d":64113,"winrate7d":27.2,"tokens7d":287,"gt5x":7,"x2_5x":6,"lt2x":105,"smallLoss":132,"bigLoss":37,"avgHoldMin":3426,"buy7d":677,"sell7d":634,"txs7d":1311,"catatan":"wallet sama TOP12 di token HYPERCAT (profit $11.355, mult 28.7x)"},
+    {"addr":"J56M2D9BeigqKVTNGSegVho8s8d9XtFueFDurN5z9Fxf","name":"","src":"smart_degen","pnl7d":84.7,"realized7d":63952,"winrate7d":24.5,"tokens7d":125,"gt5x":2,"x2_5x":1,"lt2x":43,"smallLoss":36,"bigLoss":43,"avgHoldMin":4019,"buy7d":113,"sell7d":184,"txs7d":297},
+    {"addr":"BprdjjAzFLoS2gVJqUVR1pdJpwCacNK4kctLTiMmcdSh","name":"","src":"smart_degen","pnl7d":22.4,"realized7d":54099,"winrate7d":44.7,"tokens7d":686,"gt5x":15,"x2_5x":8,"lt2x":349,"smallLoss":292,"bigLoss":22,"avgHoldMin":2983,"buy7d":1755,"sell7d":1559,"txs7d":3314},
+    {"addr":"hGPG7jEQLKz6muJJV37hhSRMrNLErRu3K1vk4zhDSbB","name":"newpairman","src":"smart_degen","pnl7d":587.8,"realized7d":38742,"winrate7d":100,"tokens7d":9,"gt5x":0,"x2_5x":0,"lt2x":9,"smallLoss":0,"bigLoss":0,"avgHoldMin":128365,"buy7d":0,"sell7d":0,"txs7d":0,"catatan":"hanya 9 token 7 hari, avgHold sangat panjang (89 hari) - kemungkinan hold jangka panjang bukan trader aktif"},
+    {"addr":"4A2GsbyNfQdqvf1Upz8GTXf6f3j5tcx8qko5yMbiFD8D","name":"","src":"smart_degen","pnl7d":14.4,"realized7d":38633,"winrate7d":39.3,"tokens7d":444,"gt5x":2,"x2_5x":8,"lt2x":224,"smallLoss":178,"bigLoss":32,"avgHoldMin":4803,"buy7d":1298,"sell7d":1209,"txs7d":2507},
+    {"addr":"6qudAN2kV8mtCcYJxb5QQ6Vr15itdHHdeVbYm99NKMhy","name":"","src":"smart_degen","pnl7d":21.4,"realized7d":29456,"winrate7d":61.8,"tokens7d":527,"gt5x":6,"x2_5x":8,"lt2x":368,"smallLoss":132,"bigLoss":13,"avgHoldMin":2851,"buy7d":1114,"sell7d":487,"txs7d":1601},
+    {"addr":"A2XqEiR18CMSk5CQwt6gsKwCnw1Xduyn4BDLnRmWZ18s","name":"","src":"smart_degen","pnl7d":18.8,"realized7d":29391,"winrate7d":31.5,"tokens7d":290,"gt5x":5,"x2_5x":5,"lt2x":121,"smallLoss":123,"bigLoss":36,"avgHoldMin":3589,"buy7d":674,"sell7d":531,"txs7d":1205}
+  ]
+}

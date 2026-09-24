@@ -44,3 +44,4 @@
 | 20260924-0935-kontrak-paper-v2 | Kontrak paper v2 (NP/noid/dip): unresolved inventory, jual parsial jumlah tepat, rekening per arm, pembanding per peluang, cakupan gerbang, biaya praregistrasi vs konservatif; 5 keputusan | MENUNGGU ASTRA | — |
 | 20260924-1350-oos-runner-gagal | Validasi out-of-sample runner-dip (praregistrasi c62cda1): r80 −5,3 %/posisi → GAGAL; relatif +11,1 %; audit 5 agen identik | MENUNGGU ASTRA | — |
 | 20260924-1510-pdf-pr6spr-fundamental | Materi pemilik (PDF spyzer, artikel & beacons pr6spr), kesalahan saringan angka (\$30K karangan Claude), studi dompet pr6spr, riset v3 fundamental; 4 pertanyaan | MENUNGGU ASTRA | — |
+| 20260924-1711-metode-trader-katalis | 4 riset paralel metode trader (X + dompet pemenang + token katalis), sintesis & keputusan exit/sumber, detektor KATALIS 1d52c58, tangga KOL 8159369; 3 pertanyaan | MENUNGGU ASTRA | — |
