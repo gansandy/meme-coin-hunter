@@ -497,10 +497,16 @@ export function ringkasRisetNp(nowMs = Date.now()): string {
   const perArm: Record<string, Map<string, NilaiToken>> = {};
   for (const arm of ["np_mek", "np_bayang", "np_riset", "np_katalis"] as ArmNp[]) {
     const rows = db.prepare("SELECT * FROM riset_np_kertas WHERE arm = ?").all(arm) as Array<BarisKertas & { alasan: string | null }>;
+    // np_katalis v2 (24 Sep ±19:30, docs/riset/PRAREG-NP-KATALIS.md): posisi lama (pra-v2, banjir kartu JIRACHI)
+    // TIDAK diubah, tapi dipisah di laporan — hanya CA pemimpin klaster berkeputusan "masuk" beralasan "v2:...".
+    const v2Cas = arm === "np_katalis"
+      ? new Set((db.prepare("SELECT pemimpin_ca AS ca FROM katalis_klaster WHERE np_katalis_status = 'masuk' AND np_katalis_alasan LIKE 'v2:%'").all() as Array<{ ca: string }>).map((r) => r.ca))
+      : null;
     const st: Record<string, number> = {};
     const peta = new Map<string, NilaiToken>();
     perArm[arm] = peta;
     let realisasi = 0, belum = 0, stres = 0, basi = 0, praReg = 0, praRegUnknown = 0;
+    let v2N = 0, v2Realisasi = 0, v2Belum = 0;
     for (const r of rows) {
       st[r.status] = (st[r.status] ?? 0) + 1;
       const e = peta.get(r.ca) ?? { biasa: 0, basi: false, nPosisi: 0, tidakTerisiMekanis: false };
@@ -513,9 +519,11 @@ export function ringkasRisetNp(nowMs = Date.now()): string {
       if (v.terbuka) { belum += v.biasa; if (v.basi) basi++; } else realisasi += v.biasa;
       stres += v.stres;
       if (v.basi) praRegUnknown++; else praReg += v.praReg;
+      if (v2Cas?.has(r.ca)) { v2N++; if (v.terbuka) v2Belum += v.biasa; else v2Realisasi += v.biasa; }
     }
     const rek = rekeningNp(arm, nowMs);
     baris.push(`${arm}: ${Object.entries(st).map(([k, v]) => `${k} ${v}`).join(", ") || "-"} · terealisasi $${realisasi.toFixed(2)} · belum terealisasi $${belum.toFixed(2)}${basi ? ` (${basi} mark basi/gagal)` : ""} · stres $${stres.toFixed(2)} · biaya Jupiter (praregistrasi, tanpa mark basi${praRegUnknown ? ` ${praRegUnknown} UNKNOWN` : ""}) $${praReg.toFixed(2)} · kas $${rek.kas.toFixed(2)} · ekuitas stres $${rek.stres.ekuitas.toFixed(2)}`);
+    if (arm === "np_katalis") baris.push(`  ↳ v2 sejak 24 Sep ±19:30: ${v2N} posisi · terealisasi $${v2Realisasi.toFixed(2)} · belum terealisasi $${v2Belum.toFixed(2)}`);
   }
   // PEMBANDING per PELUANG (Astra): SEMUA token yang diberi putusan pertama. np_riset tidak berposisi karena memilih diam / LIMIT tak
   // terpicu = idle 0; tak terisi karena mesin, atau mark basi di salah satu arm = UNKNOWN (dipisah); semua posisi per token dijumlah.

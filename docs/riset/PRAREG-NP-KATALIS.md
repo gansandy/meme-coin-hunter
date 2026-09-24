@@ -73,6 +73,55 @@ keterbatasan, bukan alasan menunda evaluasi tanpa batas).
 
 Hari `NP_KATALIS_AKTIF` (dan `risetNp.aktif`) berjalan nyata di server, BUKAN tanggal dokumen ini ditulis.
 
+## v2, 24 Sep ±19:30 — perbaikan banjir kartu & pemimpin salah pilih
+
+Ditulis SESUDAH data server 24 Sep 17:10–19:11 terkumpul: 21 baris `katalis_klaster`, 9 di antaranya `sym:JIRACHI`
+(17:42, 18:02, 18:14, 18:34×2, 18:41, 18:43×2, 18:46), tiap baris mengirim kartu (`kartu_terkirim` 4–9) — banjir
+kartu di topik Telegram. Posisi/keputusan SEBELUM v2 dianggap **pra-registrasi v1** dan dipisah di laporan dari v2
+(lihat "Pencatatan keputusan" di bawah); tidak diubah/dihapus, hanya tidak dipakai untuk evaluasi kriteria lulus.
+
+**Akar masalah (v1)**:
+1. `klasterKatalis` berjangkar (anchor-window) pada token PERTAMA dalam cache 60 mnt yang dilihat tiap tick. Tiruan
+   sym:JIRACHI terus lahir → jendela geser maju tiap tick → kombinasi (kunci, pertama_pada) berbeda tiap kali →
+   dianggap klaster "baru" walau kuncinya sama → baris baru + kartu baru tiap kali.
+2. `pilihPemimpin` memakai laju pertumbuhan holder/menit sebagai pemecah seri UTAMA (setelah gerbang anomali).
+   Token ASLI JIRACHI (`HMD6LV9…`, MC $21,6K–$851K, holder ribuan) sudah besar SAAT PERTAMA terlihat → laju
+   holder/menitnya KECIL (pertumbuhannya terjadi sebelum terpantau) → kalah dari tiruan MC $7–23K yang holdernya
+   baru bertambah cepat (laju tinggi).
+3. `np_katalis` sempat masuk ke klaster `sym:USD` — kata umum, bukan sinyal katalis.
+
+**Aturan v2 (dikunci)** — menggantikan bagian terkait di atas, sisanya (exit, modal, rekening, saklar) TIDAK berubah:
+
+1. **Satu klaster aktif per kunci**: bila sudah ada baris `katalis_klaster` dengan `kunci` sama dan
+   `diperbarui_pada` ≤ 6 jam lalu (`KLASTER_AKTIF_MS`) → GABUNGKAN ke baris itu (`gabungTokenKlaster`): `n_token` =
+   jumlah token UNIK gabungan (bukan cuma jendela 30 mnt tick ini), `token_json` gabungan, `pertama_pada` TETAP
+   nilai lama (tidak pernah berubah lagi setelah baris pertama tercatat). Tidak pernah membuat baris baru untuk
+   kunci yang masih aktif.
+2. **Kartu**: kirim saat klaster baru (baris baru), lalu HANYA bila `n_token` naik ≥ 3 sejak kartu terakhir
+   (`NAIK_MIN_KARTU`) DAN jeda ≥ 30 menit sejak kartu terakhir kunci itu (`JEDA_KARTU_MS`, kolom baru
+   `kartu_terkirim_pada`). Maks 8 kartu katalis per jam TOTAL lintas semua klaster (`MAKS_KARTU_KATALIS_PER_JAM`,
+   dihitung dari tabel baru `katalis_kartu_log`).
+3. **`pilihPemimpin`**: kandidat = bukan pool anomali (holder ≥ `HOLDER_ANOMALI_PEMIMPIN`) & holder ≥ 20; urut (1)
+   bukan anomali, (2) HOLDER terbanyak, (3) volume tertinggi, (4) laju holder/menit HANYA pemecah seri terakhir
+   (dibalik dari v1). Tambahan `pilihPemimpinStabil`: pemimpin klaster yang sedang berjalan TIDAK diturunkan ke
+   kandidat dengan holder < 50 % holder pemimpin lama (cegah "berkedip" akibat data sesaat).
+4. **`SIMBOL_UMUM`** ditambah: `USD, USDC, USDT, SOL, WSOL, BTC, ETH, BNB, IP, PACK, TEST, TOKEN, COIN, MEME` (yang
+   sudah ada sebelumnya tidak diduplikasi — lihat konstanta di `katalis.ts`).
+5. **np_katalis**: "klaster > 30 mnt" tetap dihitung dari `pertama_pada` baris (kini stabil, tidak lagi bergeser).
+   Posisi/keputusan LAMA (sebelum v2 berjalan nyata di server) TIDAK diubah. Setiap keputusan baru (masuk/lewat)
+   yang dibuat sesudah v2 mencatat `np_katalis_alasan` diawali `"v2:"` supaya laporan (`ringkasKatalis`,
+   `ringkasRisetNp`) bisa memisahkan hitungan v1/v2 (query `np_katalis_alasan LIKE 'v2:%'`).
+
+**Migrasi**: `137_katalis_v2.sql` — kolom `katalis_klaster.kartu_terkirim_pada` + tabel `katalis_kartu_log`.
+
+**Kode**: `gabungTokenKlaster`, `pilihPemimpinStabil` (baru, `src2/belajar/katalis.ts`); `pilihPemimpin` diurutkan
+ulang; `katalisTick` memakai `cariAktif` (kunci + `diperbarui_pada` ≤ 6 jam) menggantikan `cariBaris` (kunci +
+`pertama_pada` persis).
+
+**Uji**: `src2/alat/uji-katalis.ts` — tiruan terus lahir 90 mnt → tetap 1 baris & kartu terbatas; token asli holder
+tinggi vs tiruan laju tinggi holder rendah → pemimpin = asli; simbol USD tidak membentuk klaster; kartu katalis
+≤ 8/jam lintas banyak klaster; np_katalis tidak dievaluasi/masuk dua kali untuk kunci yang sama.
+
 ## Kode
 
 - Fungsi murni: `nilaiPemicuNpKatalis`, `poolAnomali`, `pilihPemimpin` (`src2/belajar/katalis.ts`);
@@ -82,6 +131,7 @@ Hari `NP_KATALIS_AKTIF` (dan `risetNp.aktif`) berjalan nyata di server, BUKAN ta
 - Buka posisi: `bukaPosisiKatalis` (`src2/belajar/risetNp.ts`, wrapper `bukaPosisi("np_katalis", …)`).
 - Exit & rekening: `kertasNpTick`, `rekeningNp`, `ringkasRisetNp` (`src2/belajar/risetNp.ts`) — arm `np_katalis`
   ditambahkan ke daftar arm yang diringkas, TIDAK diblokir rekening (sama seperti `np_bayang`).
-- Migrasi: `src2/db/migrations/136_np_katalis.sql` (kolom `katalis_klaster.np_katalis_status/np_katalis_alasan/np_katalis_pada`).
+- Migrasi: `src2/db/migrations/136_np_katalis.sql` (kolom `katalis_klaster.np_katalis_status/np_katalis_alasan/np_katalis_pada`);
+  `src2/db/migrations/137_katalis_v2.sql` (kolom `kartu_terkirim_pada` + tabel `katalis_kartu_log`, lihat "v2" di atas).
 - Uji: `src2/alat/uji-katalis.ts` (klaster baru → 1 posisi; kedua kali tidak; pool anomali/holder < 20/gerbang
   gagal/UNKNOWN → lewat dengan alasan; klaster > 30 mnt → tidak; batas 4/jam; exit TP 2× lewat `kertasNpTick`).

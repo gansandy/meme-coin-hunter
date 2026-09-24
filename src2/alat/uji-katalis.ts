@@ -4,8 +4,8 @@ import Database from "better-sqlite3";
 import { jalankanMigrasiKe, _pakaiDbUntukUji, getDb } from "../db/database.js";
 import { getConfig } from "../config.js";
 import {
-  kunciKatalis, ekstrakUrlStatusX, klasterKatalis, poolAnomali, pilihPemimpin, nilaiPemicuNpKatalis, katalisTick, ringkasKatalis,
-  type DepsKatalis,
+  kunciKatalis, ekstrakUrlStatusX, klasterKatalis, poolAnomali, pilihPemimpin, pilihPemimpinStabil, nilaiPemicuNpKatalis, katalisTick, ringkasKatalis,
+  type DepsKatalis, type KandidatPemimpin,
 } from "../belajar/katalis.js";
 import { kertasNpTick, type BarisRank } from "../belajar/risetNp.js";
 import type { DepsNoid } from "../belajar/noidKertas.js";
@@ -184,11 +184,25 @@ console.log("== katalisTick: klaster baru → kartu + tambah riset (pemimpin dip
   const hasil3 = await katalisTick(now + 120_000, deps, rank4);
   uji("naik +1 saja → belum kirim ulang", hasil3.kartu === 0, hasil3);
 
-  console.log("== katalisTick: n naik +2 dari kartu terakhir → kirim kartu lagi (klasterNaik) ==");
+  console.log("== katalisTick: v2 — naik +2 saja (belum >= 3 sejak kartu terakhir) → belum kirim ulang ==");
   const rank5 = [...rank4, tok({ address: "P5", symbol: "K2", creation_timestamp: T0S + 10 * MNT, holder_count: 45, launchpad_platform: "pump.fun" })];
   const hasil4 = await katalisTick(now + 180_000, deps, rank5);
-  uji("naik +2 (3→5) → kirim kartu lagi, klasterNaik", hasil4.kartu === 1 && hasil4.klasterNaik === 1 && hasil4.klasterBaru === 0, hasil4);
+  uji("naik +2 (3→5, < NAIK_MIN_KARTU=3) → belum kirim ulang", hasil4.kartu === 0, hasil4);
+
+  console.log("== katalisTick: v2 — naik >= 3 TAPI jeda < 30 mnt sejak kartu terakhir → belum kirim ulang ==");
+  const rank6 = [...rank5, tok({ address: "P6", symbol: "K2", creation_timestamp: T0S + 10 * MNT, holder_count: 45, launchpad_platform: "pump.fun" })];
+  const hasil5 = await katalisTick(now + 5 * 60_000, deps, rank6); // 5 mnt sejak kartu pertama, < 30 mnt
+  uji("naik >= 3 (3→6) tapi jeda < 30 mnt → belum kirim ulang", hasil5.kartu === 0, hasil5);
+
+  console.log("== katalisTick: v2 — naik >= 3 DAN jeda >= 30 mnt → kirim kartu lagi (klasterNaik) ==");
+  const hasil6 = await katalisTick(now + 31 * 60_000, deps, rank6);
+  uji("naik >= 3 (3→6) & jeda >= 30 mnt → kirim kartu lagi, klasterNaik", hasil6.kartu === 1 && hasil6.klasterNaik === 1 && hasil6.klasterBaru === 0, hasil6);
   uji("riset TIDAK ditambah lagi (guard riset_ditambah_pada)", riset.length === 1);
+
+  const rowAkhir = getDb().prepare("SELECT n_token, kartu_terkirim FROM katalis_klaster WHERE kunci = 'sym:K2'").get() as { n_token: number; kartu_terkirim: number };
+  uji("DB: n_token = 6, kartu_terkirim = 6 (gabungan, bukan cuma jendela cache terakhir)", rowAkhir.n_token === 6 && rowAkhir.kartu_terkirim === 6, rowAkhir);
+  const nBarisKunci = (getDb().prepare("SELECT count(*) n FROM katalis_klaster WHERE kunci = 'sym:K2'").get() as { n: number }).n;
+  uji("DB: TETAP satu baris untuk kunci sym:K2 (tidak duplikat lintas tick)", nBarisKunci === 1, nBarisKunci);
 }
 
 console.log("== katalisTick: batas tambah riset 3/jam lintas beberapa klaster baru ==");
@@ -333,6 +347,7 @@ console.log("== np_katalis: klaster baru, pemimpin lolos gerbang → SATU posisi
   uji("1 posisi np_katalis dibuka pada pemimpin N3", hasil.npKatalisMasuk === 1 && dibuka.length === 1 && dibuka[0] === "N3", { hasil, dibuka });
   const row = getDb().prepare("SELECT np_katalis_status, np_katalis_alasan FROM katalis_klaster WHERE kunci = 'sym:NPK'").get() as { np_katalis_status: string; np_katalis_alasan: string };
   uji("DB: np_katalis_status = masuk", row.np_katalis_status === "masuk", row);
+  uji("v2: np_katalis_alasan diawali 'v2:' (pisahkan dari keputusan pra-v2)", row.np_katalis_alasan.startsWith("v2:"), row);
 
   const hasil2 = await katalisTick(now + 60_000, deps, rankUji);
   uji("tick berikutnya, klaster sama → TIDAK ada posisi/evaluasi baru (keputusan sekali per klaster)", hasil2.npKatalisMasuk === 0 && hasil2.npKatalisLewat === 0 && dibuka.length === 1, { hasil2, dibuka });
@@ -462,6 +477,144 @@ console.log("== np_katalis: posisi dikelola exit langkahKeluarNp yang sama (kert
   await kertasNpTick(now0 + 60_000, depsExit);
   const row = d.prepare("SELECT tahap, sisa, raw_sisa, status FROM riset_np_kertas WHERE arm = 'np_katalis' AND ca = 'EXIT1'").get() as { tahap: number; sisa: number; raw_sisa: string; status: string };
   uji("x = 2,2 → TP 2× jual 50%, tahap 1, sisa 0,5, tetap aktif", row.tahap === 1 && row.sisa === 0.5 && row.raw_sisa === "500" && row.status === "aktif", row);
+}
+
+console.log("== pilihPemimpin v2: HOLDER terbanyak menang, laju hanya pemecah seri (fakta JIRACHI 24 Sep) ==");
+{
+  // token ASLI: sudah besar saat pertama terlihat → laju holder/menit RENDAH (sudah bertumbuh sebelum terpantau).
+  // tiruan: kecil, holder baru bertambah cepat → laju TINGGI. v1 (laju sbg pemecah seri utama) salah pilih tiruan.
+  const asli: KandidatPemimpin = { ca: "ASLI_JIRACHI", launchpad: "pump.fun", holder: 2000, lajuHolderPerMenit: 0.5, volume: 400_000 };
+  const tiruan: KandidatPemimpin = { ca: "TIRUAN", launchpad: "pump.fun", holder: 60, lajuHolderPerMenit: 40, volume: 10_000 };
+  uji("holder 2000 (asli) menang atas holder 60 berlaju tinggi (tiruan)", pilihPemimpin([tiruan, asli]).ca === "ASLI_JIRACHI", pilihPemimpin([tiruan, asli]));
+  uji("urutan input tidak berpengaruh", pilihPemimpin([asli, tiruan]).ca === "ASLI_JIRACHI");
+}
+
+console.log("== pilihPemimpinStabil v2: wiring dasar — tanpa pemimpin lama = sama dengan pilihPemimpin; lama tetap menang bila masih unggul ==");
+{
+  const kandidat: KandidatPemimpin[] = [
+    { ca: "LAMA", launchpad: "pump.fun", holder: 1000, lajuHolderPerMenit: 0, volume: 500 },
+    { ca: "BARU", launchpad: "pump.fun", holder: 400, lajuHolderPerMenit: 50, volume: 999_999 },
+  ];
+  uji("tanpa pemimpin lama (klaster baru) → sama dengan pilihPemimpin biasa", pilihPemimpinStabil(kandidat, null).ca === pilihPemimpin(kandidat).ca);
+  uji("pemimpin lama (holder tetap tertinggi) → tidak berganti", pilihPemimpinStabil(kandidat, "LAMA").ca === "LAMA");
+  uji("pemimpin lama tidak ada di kandidat (keluar dari cache) → ikuti pilihan baru", pilihPemimpinStabil(kandidat, "TAK_ADA").ca === pilihPemimpin(kandidat).ca);
+}
+
+console.log("== v2: simbol umum tambahan (USD dkk) diabaikan — tidak membentuk klaster ==");
+{
+  uji("simbol USD diabaikan dari kunciKatalis", !kunciKatalis(tok({ address: "U1", symbol: "usd" })).some((k) => k.startsWith("sym:")));
+  uji("simbol WSOL diabaikan", !kunciKatalis(tok({ address: "U2", symbol: "wsol" })).some((k) => k.startsWith("sym:")));
+  uji("simbol BNB diabaikan", !kunciKatalis(tok({ address: "U3", symbol: "bnb" })).some((k) => k.startsWith("sym:")));
+  const tigaUsd = [
+    tok({ address: "U1", symbol: "USD", creation_timestamp: T0S }),
+    tok({ address: "U2", symbol: "USD", creation_timestamp: T0S + 5 * MNT }),
+    tok({ address: "U3", symbol: "USD", creation_timestamp: T0S + 10 * MNT }),
+  ];
+  uji("3 token simbol USD → TIDAK membentuk klaster", klasterKatalis(tigaUsd, T0S + 10 * MNT).length === 0, klasterKatalis(tigaUsd, T0S + 10 * MNT));
+}
+
+console.log("== katalisTick v2: np_katalis masuk klaster sym:USD DIHINDARI (simbol umum, bukan katalis) ==");
+{
+  const d = baru();
+  const now = (T0S + 10 * MNT) * 1000;
+  let dipanggil = false;
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: null }), kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null,
+    bukaNpKatalis: async () => { dipanggil = true; return "masuk"; },
+  };
+  const rankUji: BarisRank[] = [
+    tok({ address: "D1", symbol: "usd", creation_timestamp: T0S, holder_count: 40 }),
+    tok({ address: "D2", symbol: "usd", creation_timestamp: T0S + 3 * MNT, holder_count: 40 }),
+    tok({ address: "D3", symbol: "usd", creation_timestamp: T0S + 6 * MNT, holder_count: 40 }),
+  ];
+  const hasil = await katalisTick(now, deps, rankUji);
+  uji("simbol usd → tidak ada klaster terdeteksi sama sekali, np_katalis tidak dipanggil", hasil.klasterBaru === 0 && hasil.npKatalisMasuk === 0 && !dipanggil, hasil);
+  const nBaris = (getDb().prepare("SELECT count(*) n FROM katalis_klaster").get() as { n: number }).n;
+  uji("tidak ada baris katalis_klaster tercatat", nBaris === 0, nBaris);
+}
+
+console.log("== katalisTick v2: tiruan terus lahir 90 mnt → TETAP 1 baris klaster & kartu katalis dibatasi ==");
+{
+  const d = baru();
+  const kartu: string[] = [];
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: null }),
+    kirimKartu: (t) => kartu.push(t),
+    tambahRiset: async () => ({ ok: true, pesan: "" }),
+    infoToken: async () => null,
+    bukaNpKatalis: async () => "quote_gagal",
+  };
+  const awal = T0S * 1000;
+  await katalisTick(awal, deps, [
+    tok({ address: "FL1", symbol: "FLOOD", creation_timestamp: T0S, holder_count: 30, launchpad_platform: "pump.fun" }),
+    tok({ address: "FL2", symbol: "FLOOD", creation_timestamp: T0S, holder_count: 30, launchpad_platform: "pump.fun" }),
+    tok({ address: "FL3", symbol: "FLOOD", creation_timestamp: T0S, holder_count: 30, launchpad_platform: "pump.fun" }),
+  ]);
+  // tiap 10 mnt selama 90 mnt, SATU tiruan baru "lahir" (simbol sama) — reuse cache 60 mnt (langkah 2 katalisTick)
+  // menjaga tiruan lama tetap terlihat tanpa perlu dikirim ulang di rankUji tiap tick.
+  for (let mnt = 10; mnt <= 90; mnt += 10) {
+    await katalisTick(awal + mnt * 60_000, deps, [
+      tok({ address: `FL${mnt}`, symbol: "FLOOD", creation_timestamp: T0S + mnt * MNT, holder_count: 30, launchpad_platform: "pump.fun" }),
+    ]);
+  }
+  const baris = getDb().prepare("SELECT id, n_token, kartu_terkirim FROM katalis_klaster WHERE kunci = 'sym:FLOOD'").all() as Array<{ id: number; n_token: number; kartu_terkirim: number }>;
+  uji("TETAP 1 baris untuk kunci sym:FLOOD walau tiruan lahir terus 90 mnt (10 tick)", baris.length === 1, baris);
+  uji("n_token menggabungkan tiruan lintas tick (bukan cuma jendela 30 mnt terakhir)", (baris[0]?.n_token ?? 0) >= 8, baris);
+  uji("kartu katalis dibatasi (bukan 1x tiap tick — 10 tick tapi kartu jauh lebih sedikit)", kartu.length >= 1 && kartu.length <= 6, kartu.length);
+}
+
+console.log("== katalisTick v2: batas 8 kartu katalis/jam lintas banyak klaster baru sekaligus ==");
+{
+  const d = baru();
+  const now = (T0S + 10 * MNT) * 1000;
+  const kartu: string[] = [];
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: null }),
+    kirimKartu: (t) => kartu.push(t),
+    tambahRiset: async () => ({ ok: true, pesan: "" }),
+    infoToken: async () => null,
+    bukaNpKatalis: async () => "quote_gagal",
+  };
+  const klaster3 = (prefix: string, sym: string): BarisRank[] => [
+    tok({ address: `${prefix}1`, symbol: sym, creation_timestamp: T0S, holder_count: 30, launchpad_platform: "pump.fun" }),
+    tok({ address: `${prefix}2`, symbol: sym, creation_timestamp: T0S + 1 * MNT, holder_count: 30, launchpad_platform: "pump.fun" }),
+    tok({ address: `${prefix}3`, symbol: sym, creation_timestamp: T0S + 2 * MNT, holder_count: 30, launchpad_platform: "pump.fun" }),
+  ];
+  const semua = Array.from({ length: 10 }, (_, i) => klaster3(String.fromCharCode(65 + i), `KART${i}`)).flat();
+  const hasil = await katalisTick(now, deps, semua);
+  uji("10 klaster baru terdeteksi tapi kartu dibatasi 8/jam", hasil.klasterBaru === 8 && hasil.kartu === 8 && kartu.length === 8, hasil);
+  const nBaris = (getDb().prepare("SELECT count(*) n FROM katalis_klaster").get() as { n: number }).n;
+  uji("tetap 10 baris klaster tercatat di DB (kartu yang dibatasi, bukan deteksi klaster)", nBaris === 10, nBaris);
+}
+
+console.log("== np_katalis v2: kunci sama tumbuh lintas tick → TETAP 1 keputusan & 1 posisi (tidak dievaluasi ulang) ==");
+{
+  const d = baru();
+  const now0 = (T0S + 5 * MNT) * 1000;
+  const dibuka: string[] = [];
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: null }), kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null,
+    bukaNpKatalis: async (ca) => { dibuka.push(ca); return "masuk"; },
+  };
+  const sehat = (o: Partial<BarisRank> & { address: string }): BarisRank => tok({
+    price: 0.0001, is_honeypot: 0, renounced_mint: 1, renounced_freeze_account: 1, is_wash_trading: false, twitter_username: "tes", ...o,
+  });
+  const rank3: BarisRank[] = [
+    sehat({ address: "Z1", symbol: "ZKU", creation_timestamp: T0S, holder_count: 30, volume: 10, launchpad_platform: "pump.fun" }),
+    sehat({ address: "Z2", symbol: "ZKU", creation_timestamp: T0S + 1 * MNT, holder_count: 30, volume: 10, launchpad_platform: "pump.fun" }),
+    sehat({ address: "Z3", symbol: "ZKU", creation_timestamp: T0S + 2 * MNT, holder_count: 60, volume: 999_999, launchpad_platform: "pump.fun" }),
+  ];
+  const hasil1 = await katalisTick(now0, deps, rank3);
+  uji("tick 1: 1 posisi np_katalis dibuka (pemimpin Z3)", hasil1.npKatalisMasuk === 1 && dibuka.length === 1, { hasil1, dibuka });
+
+  const rank4 = [...rank3, sehat({ address: "Z4", symbol: "ZKU", creation_timestamp: T0S + 3 * MNT, holder_count: 60, launchpad_platform: "pump.fun" })];
+  const hasil2 = await katalisTick(now0 + 60_000, deps, rank4);
+  uji("tick 2: kunci sama tumbuh (n_token naik), TIDAK ada posisi/evaluasi kedua", hasil2.npKatalisMasuk === 0 && hasil2.npKatalisLewat === 0 && dibuka.length === 1, { hasil2, dibuka });
+
+  // catatan: bukaNpKatalis di sini adalah deps palsu (hanya mencatat ke `dibuka`, tidak menulis riset_np_kertas
+  // sungguhan seperti bukaPosisiKatalis asli) — "1 posisi" sudah dibuktikan lewat dibuka.length === 1 di atas.
+  const barisNpk = getDb().prepare("SELECT np_katalis_status, np_katalis_alasan FROM katalis_klaster WHERE kunci = 'sym:ZKU'").all() as Array<{ np_katalis_status: string; np_katalis_alasan: string }>;
+  uji("hanya 1 baris klaster untuk kunci sym:ZKU, status masuk, alasan v2:", barisNpk.length === 1 && barisNpk[0]!.np_katalis_status === "masuk" && barisNpk[0]!.np_katalis_alasan.startsWith("v2:"), barisNpk);
 }
 
 _pakaiDbUntukUji(null);
