@@ -71,3 +71,8 @@ tanggal dokumen ini ditulis. Grup ini belum aktif sampai pemilik menjalankan skr
   alasan: "di luar jam" }` bila di luar jendela; saklar `gmgnTrade.cv.aktif` tetap terpisah dan tetap MATI).
 - Uji: `src2/alat/uji-conviction-tk.ts` (`dalamJamWib`, `bolehCatatGrup`), `src2/alat/uji-live-cv.ts` (saklar jam
   live).
+
+## Varian kedua (24 Sep ±23:00): conv_kartu3x_1804 — usulan pemilik
+Jendela 18:00–04:00 WIB (pemilik; pr6spr di AS: pagi hari bagus, sesudah 16:00 waktu AS ≈ 03:00 WIB pembeli awam masuk). Aturan lain identik
+dengan conv_kartu3x_malam (Solana, jual semua di 3×, horizon 7 hari). Catatan jujur: jendela ini diusulkan SESUDAH tabel blok jam dilihat
+(18–24 +16,7 %, 00–06 +24,3 %), jadi bukti ke depan yang menentukan; pembanding sama (kartu Solana di luar jendela).
