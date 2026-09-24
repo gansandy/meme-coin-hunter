@@ -178,7 +178,7 @@ async function gasUntuk(chain: Chain): Promise<string | undefined> {
   return n < 1e6 ? String(Math.round(n * 1e9)) : String(Math.round(n));
 }
 
-async function hargaNativeAtauCadangan(chain: Chain): Promise<number | null> {
+export async function hargaNativeAtauCadangan(chain: Chain): Promise<number | null> {
   const h = await hargaNativeUsd(chain);
   if (h) return h;
   const c = Number(kvGet(`live_native_usd_${chain}`) ?? 0);
@@ -411,6 +411,27 @@ async function rpcEvm(chain: Chain, method: string, params: unknown[]): Promise<
   throw terakhir ?? new Error("rpc gagal");
 }
 
+/**
+ * EKSEKUTOR POSISI (24 Sep 2026): posisi live yang dibeli lewat Jupiter (src2/dagang/eksekutorJupiter.ts) memakai WALLET SENDIRI
+ * (keypair milik pemilik), bukan wallet GMGN. Penanda = trade BUY dengan order_id "jupiter:<signature>" (ditulis sebelum kirim);
+ * wallet = kv live_jup_wallet_<id> (pubkey yang dipakai saat beli). Semua pembacaan saldo/rekonsiliasi posisi memakai walletPosisi().
+ */
+export const AWALAN_ORDER_JUPITER = "jupiter:";
+export function posisiJupiter(lpId: number): boolean {
+  return !!getDb().prepare("SELECT 1 FROM live_trades WHERE live_position_id = ? AND side = 'BUY' AND order_id LIKE 'jupiter:%' LIMIT 1").get(lpId);
+}
+export function walletPosisi(lp: LivePositionRow): string | null {
+  if (posisiJupiter(lp.id)) {
+    const w = kvGet(`live_jup_wallet_${lp.id}`);
+    return w && w.trim() ? w.trim() : null;
+  }
+  return walletUntuk(lp.chain as Chain);
+}
+/** Order Jupiter posisi ini yang masih di jalan / belum pasti (JUP_KIRIM / PERLU_CEK) → saldo on-chain belum boleh dibukukan. */
+export function adaOrderJupiterTertunda(lpId: number): boolean {
+  return !!getDb().prepare("SELECT 1 FROM live_trades WHERE live_position_id = ? AND order_id LIKE 'jupiter:%' AND status IN ('JUP_KIRIM', 'PERLU_CEK') LIMIT 1").get(lpId);
+}
+
 /** Token yang dibeli untuk posisi live ini (unit terkecil), dari trade BUY yang sukses. */
 function tokenDibeli(lp: LivePositionRow): bigint | null {
   const r = getDb().prepare("SELECT token_amount FROM live_trades WHERE live_position_id = ? AND side = 'BUY' AND status = 'SUKSES' AND token_amount IS NOT NULL ORDER BY id DESC LIMIT 1").get(lp.id) as { token_amount: string } | undefined;
@@ -428,7 +449,9 @@ export async function rekonsiliasiPosisiLive(lp0: LivePositionRow): Promise<void
   const lp = getLivePosition(lp0.id) ?? lp0;
   if (lp.status !== "OPEN") return;
   const chain = lp.chain as Chain;
-  const wallet = walletUntuk(chain);
+  // Jupiter: order bot yang masih di jalan (saldo sudah turun, buku belum) tidak boleh terbaca sebagai "jual di luar bot"
+  if (adaOrderJupiterTertunda(lp.id)) return;
+  const wallet = walletPosisi(lp);
   const beli = tokenDibeli(lp);
   if (!wallet || !beli || beli <= 0n) return;
   const saldo = await saldoToken(chain, wallet, lp.token_address);
@@ -490,7 +513,7 @@ export async function rekonsiliasiPosisiLive(lp0: LivePositionRow): Promise<void
  * pembukuan penjualan GMGN tetap satu penulis (rekonsiliasiPosisiLive di liveTick). null = saldo/jumlah beli tak terbaca.
  */
 export async function porsiSaldoLive(lp: LivePositionRow): Promise<number | null> {
-  const wallet = walletUntuk(lp.chain as Chain);
+  const wallet = walletPosisi(lp); // posisi Jupiter = saldo di wallet Jupiter
   const beli = tokenDibeli(lp);
   if (!wallet || !beli || beli <= 0n) return null;
   const saldo = await saldoToken(lp.chain as Chain, wallet, lp.token_address);
@@ -641,35 +664,156 @@ export async function beliLive(p: PermintaanBeli): Promise<LivePositionRow | nul
   }
 }
 
-async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> {
-  const t = getConfig().gmgnTrade;
-  // MODE HANYA DATA (pemilik 23 Sep 2026): beli live DITOLAK untuk varian apa pun kecuali yang tercantum di hanyaData.varianIzin.
-  // Pintu pusat — menyalakan satu varian (mis. "CV" live conviction) tidak mungkin ikut menghidupkan varian lain.
+/**
+ * PINTU PUSAT MODE HANYA DATA (pemilik 23 Sep 2026): beli live DITOLAK untuk varian apa pun kecuali yang tercantum di
+ * hanyaData.varianIzin. Satu fungsi untuk SEMUA jalur eksekusi (GMGN di beliLiveInti, Jupiter di eksekutorJupiter.ts) —
+ * menyalakan satu varian (mis. "CV") tidak mungkin ikut menghidupkan varian lain, apa pun eksekutornya. null = boleh.
+ */
+export function gerbangHanyaData(varian: string | null, symbol: string | null = null): string | null {
   const hd = getConfig().hanyaData;
-  if (hd.aktif && !(p.varian && hd.varianIzin.includes(p.varian))) {
-    logger.warn(`MODE HANYA DATA: beli live ${p.varian ?? "?"} ${p.symbol ?? "?"} ditolak (varian tidak di hanyaData.varianIzin)`);
+  if (hd.aktif && !(varian && hd.varianIzin.includes(varian))) {
+    logger.warn(`MODE HANYA DATA: beli live ${varian ?? "?"} ${symbol ?? "?"} ditolak (varian tidak di hanyaData.varianIzin)`);
+    return "MODE HANYA DATA aktif (varian tidak di hanyaData.varianIzin)";
+  }
+  return null;
+}
+
+/**
+ * UKURAN BELI dari saldo native wallet (jalur GMGN & Jupiter): % saldo per varian (modalPctSaldo), sisakan cadangan gas,
+ * kecilkan bila saldo kurang, lewati (null + notify) bila di bawah $8 sesudah cadangan. saldoUsd null = saldo tak terbaca → ukuran awal.
+ */
+export function ukurBeliDariSaldo(p: PermintaanBeli, usdAwal: number, saldoUsd: number | null, cadanganGas: number): number | null {
+  let usdBeli = usdAwal;
+  if (saldoUsd === null) return usdBeli;
+  const maksUsd = saldoUsd - cadanganGas;
+  // UKURAN = % SALDO (17 Sep 2026, user: modal $40 — "sekali entry gagal mati kau"): varian di gmgnTrade.modalPctSaldo
+  // memakai pct × saldo wallet saat ini (ikut tumbuh bila untung, mengecil bila rugi), dibatasi p.usd di atas dan
+  // modalMinUsd di bawah. Simulasi rugdalio 14 hari dari $40: 25 % → $167 dengan titik terendah $35,7.
+  const pctSaldo = p.varian ? getConfig().gmgnTrade.modalPctSaldo[p.varian] : undefined;
+  if (pctSaldo !== undefined) {
+    const ukuran = Math.max(getConfig().gmgnTrade.modalMinUsd, Math.min(usdBeli, Math.floor(maksUsd * pctSaldo / 100)));
+    if (ukuran !== usdBeli) {
+      logger.info(`LIVE $${p.symbol ?? "?"}: ukuran ${p.varian} = ${pctSaldo}% saldo $${saldoUsd.toFixed(2)} → $${ukuran} (dari $${usdBeli})`);
+      usdBeli = ukuran;
+    }
+  }
+  if (maksUsd < 8) {
+    notify(`⚪ LIVE lewat $${p.symbol ?? "?"}: saldo wallet $${saldoUsd.toFixed(2)} tidak cukup untuk posisi + gas (minimal $${(8 + cadanganGas).toFixed(0)}) — isi ${SIMBOL_NATIVE[p.chain]} dulu.`);
+    logger.warn(`LIVE lewat $${p.symbol ?? "?"}: saldo $${saldoUsd.toFixed(2)} tidak cukup`);
     return null;
   }
+  if (maksUsd < usdBeli) {
+    usdBeli = Math.floor(maksUsd);
+    notify(`ℹ️ LIVE $${p.symbol ?? "?"}: ukuran diturunkan ke $${usdBeli} mengikuti saldo $${saldoUsd.toFixed(2)} (cadangan gas $${cadanganGas}).`);
+  }
+  return usdBeli;
+}
+
+/**
+ * GERBANG TOKEN sebelum quote (jalur GMGN & Jupiter; urutan & isi = beliLiveInti sebelum dipisah 24 Sep 2026):
+ * honeypot/pajak segar GMGN, batas mcap, harga pool vs harga trader saat sinyal, likuiditas lantai, BSC non-launchpad,
+ * top-10 holder, volume DEX 5 mnt vs alert. Penolakan sudah di-notify; mengembalikan alasan atau null (lolos).
+ */
+export async function gerbangTokenLive(p: PermintaanBeli, mcapMaks: number): Promise<string | null> {
+  const t = getConfig().gmgnTrade;
+  const lewat = (teks: string, alasan: string): string => { notify(teks); logger.info(teks); return alasan; };
+  // PAJAK/HONEYPOT segar dari GMGN sebelum beli live (user 7 Sep 2026, $HEYI 92%): data di DB bisa kosong/basi
+  try {
+    const secSegar = await fetchSecurityOpen(p.chain, p.address);
+    const pajak = Math.max(secSegar?.buyTaxPct ?? 0, secSegar?.sellTaxPct ?? 0);
+    if (secSegar && (secSegar.isHoneypot === true || pajak > getConfig().uji.pajakMaksPct)) {
+      return lewat(`⚪ LIVE lewat ${p.symbol ?? "?"}: ${secSegar.isHoneypot === true ? "honeypot" : `pajak beli ${secSegar.buyTaxPct ?? "?"}% / jual ${secSegar.sellTaxPct ?? "?"}%`} — tidak dibeli live.`, "honeypot/pajak");
+    }
+  } catch { /* GMGN tidak menjawab → lanjut ke cek lain */ }
+  // BATAS MCAP (user 11 Sep 2026): token dengan mcap > gmgnTrade.mcapMaksMasukUsd tidak dibeli live (paper F4 tetap jalan).
+  if (mcapMaks > 0) {
+    let mcap: number | null = null;
+    try { mcap = (await fetchTokenInfo(p.chain, p.address, 60_000))?.mcap ?? null; } catch { mcap = null; }
+    if (!mcap) mcap = (getDb().prepare("SELECT mcap_usd FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(p.chain, p.address) as { mcap_usd: number | null } | undefined)?.mcap_usd ?? null;
+    if (mcap && mcap > mcapMaks) {
+      return lewat(`⚪ LIVE lewat ${p.symbol ?? "?"}: mcap $${Math.round(mcap / 1000)}k > batas $${Math.round(mcapMaks / 1000)}k — tidak dibeli live.`, "mcap");
+    }
+  }
+  // SARINGAN TAMBAHAN (7 Sep 2026): $1000000 & $豹拉 masuk saat harga pool sudah 3× harga beli trader (dorongan beli
+  // trader sendiri / umpan); $豹拉 bukan token launchpad, LP ditarik 1 jam kemudian, top-10 19% → 43%.
+  const sinyal0 = p.posId ? kvGetJson<{ dex?: number; trader?: number | null } | null>(`harga_sinyal_${p.posId}`, null) : null;
+  if (sinyal0?.trader && sinyal0.dex && sinyal0.dex >= sinyal0.trader * t.maksKelipatanDariTrader) {
+    return lewat(`⚪ LIVE lewat ${p.symbol ?? "?"}: harga pool saat sinyal sudah ${(sinyal0.dex / sinyal0.trader).toFixed(1)}× harga beli trader (batas ${t.maksKelipatanDariTrader}×) — terlambat, tidak dibeli live.`, "kelipatan harga trader");
+  }
+  // Cek struktur holder & likuiditas (BSC sejak 7 Sep; Solana sejak 11 Sep — token pump.fun berpool tipis & ber-bundler).
+  if (t.top10CekChains.includes(p.chain)) {
+    let info: Awaited<ReturnType<typeof fetchTokenInfo>> = null;
+    try { info = await fetchTokenInfo(p.chain, p.address, 0); } catch { info = null; }
+    if (info) {
+      const liqInfo = Math.max(info.liquidity ?? 0, (getDb().prepare("SELECT liquidity_usd FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(p.chain, p.address) as { liquidity_usd: number | null } | undefined)?.liquidity_usd ?? 0);
+      const liqMin = t.liqMinMasukChainUsd[p.chain] ?? 0;
+      if (liqMin > 0 && liqInfo < liqMin) return lewat(`⚪ LIVE lewat $${p.symbol ?? "?"}: likuiditas $${Math.round(liqInfo)} < lantai $${Math.round(liqMin)} untuk ${p.chain} — tidak dibeli live.`, "likuiditas");
+      if (p.chain === "bsc" && t.bscHanyaLaunchpad && !info.launchpad && liqInfo < t.bscLiqMinNonLaunchpadUsd) return lewat(`⚪ LIVE lewat $${p.symbol ?? "?"}: bukan token launchpad (four.meme/flap) dan likuiditas $${Math.round(liqInfo)} < $${t.bscLiqMinNonLaunchpadUsd} — risiko LP ditarik, tidak dibeli live.`, "bsc non-launchpad");
+      const top10 = (info.top10Pct ?? 0) * 100;
+      if (top10 > t.top10MaksPct) return lewat(`⚪ LIVE lewat ${p.symbol ?? "?"}: top-10 holder ${top10.toFixed(0)}% > ${t.top10MaksPct}% — tidak dibeli live.`, "top-10");
+      if (p.posId) kvSet(`live_top10_sinyal_${p.posId}`, String(top10));
+    }
+    const alertBesar = getDb().prepare("SELECT MAX(size_usd) AS usd FROM kol_alert WHERE lower(ca) = lower(?) AND arah = 'beli' AND pada > ?").get(p.address, Date.now() - 180_000) as { usd: number | null } | undefined;
+    if (alertBesar?.usd) {
+      try {
+        const r = await fetch(`https://api.dexscreener.com/tokens/v1/bsc/${p.address}`, { signal: AbortSignal.timeout(4000) });
+        const arr = (await r.json()) as Array<{ volume?: { m5?: number } }>;
+        const v5 = arr[0]?.volume?.m5;
+        if (typeof v5 === "number" && v5 < alertBesar.usd * (t.minVolumeBeli5mVsAlertPct / 100)) {
+          return lewat(`⚪ LIVE lewat ${p.symbol ?? "?"}: volume DEX 5 mnt ${Math.round(v5)} < ${t.minVolumeBeli5mVsAlertPct}% dari alert ${Math.round(alertBesar.usd)} — pembelian trader tidak terlihat di DEX (kiriman token?), tidak dibeli live.`, "volume DEX");
+        }
+      } catch { /* DexScreener tidak menjawab → lanjut */ }
+    }
+  }
+  return null;
+}
+
+/**
+ * MCAP SAAT QUOTE (12 Sep 2026, $UP): cek mcap awal memakai angka alert/GMGN yang tertinggal — alert bilang $465k, tapi harga pool
+ * sudah 69 % di atas DexScreener dan isi live jadi $567k (> batas $500k). mcap dihitung ulang dari harga quote × pasokan
+ * (mcap_usd/price_usd dari snapshot yang sama di tabel tokens). Jalur GMGN & Jupiter. Ditolak → notify + alasan; null = lolos.
+ */
+export function alasanMcapQuote(p: PermintaanBeli, hargaQuote: number, mcapMaks: number): string | null {
+  if (!(mcapMaks > 0) || !Number.isFinite(hargaQuote) || !(hargaQuote > 0)) return null;
+  const tk = getDb().prepare("SELECT mcap_usd, price_usd FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(p.chain, p.address) as { mcap_usd: number | null; price_usd: number | null } | undefined;
+  if (!tk?.mcap_usd || !tk.price_usd || !(tk.price_usd > 0)) return null;
+  const mcapQuote = hargaQuote * (tk.mcap_usd / tk.price_usd);
+  if (mcapQuote <= mcapMaks) return null;
+  const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: mcap pada harga quote ≈ $${Math.round(mcapQuote / 1000)}k > batas $${Math.round(mcapMaks / 1000)}k (DB $${Math.round(tk.mcap_usd / 1000)}k tertinggal) — tidak dibeli live.`;
+  notify(_p); logger.info(_p);
+  return "mcap pada harga quote";
+}
+
+/**
+ * GERBANG LIVE v2 (Profit v1 A3) untuk permintaan dengan posisi paper pemicu (posId): daftar merah/hijau, ukuran beli trader, MC,
+ * beli lanjutan, likuiditas, skor rug. Ditolak → gerbang_bayangan + notify; posisi paper tetap berjalan sebagai "bayangan".
+ * Jalur GMGN & Jupiter. null = lolos (atau tidak berlaku: gerbang mati / chain lain / tanpa posId).
+ */
+export async function gerbangV2Live(p: PermintaanBeli): Promise<string | null> {
+  const t = getConfig().gmgnTrade;
+  if (!(t.gerbangV2.aktif && t.gerbangV2.chains.includes(p.chain) && p.posId)) return null;
+  const tolakGv = await alasanGerbangV2(p);
+  if (!tolakGv) return null;
+  try {
+    const posG = getPosition(p.posId);
+    getDb().prepare("INSERT INTO gerbang_bayangan (pada, position_id, chain, token_id, symbol, varian, trader, alasan, skor_rug) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(Date.now(), p.posId, p.chain, posG?.token_id ?? null, p.symbol, p.varian ?? null, tolakGv.trader, tolakGv.alasan, tolakGv.skor);
+  } catch (err) { logger.warn({ err: String(err) }, "catat gerbang bayangan gagal"); }
+  const _p = `⚪ LIVE lewat ${p.symbol ?? "?"} (${p.chain}, gerbang v2): ${tolakGv.alasan}`; notify(_p); logger.info(_p);
+  return tolakGv.alasan;
+}
+
+async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> {
+  const t = getConfig().gmgnTrade;
+  if (gerbangHanyaData(p.varian, p.symbol)) return null;
   const from = walletUntuk(p.chain);
   if (!from) {
     notify(`❌ LIVE $${p.symbol ?? "?"}: alamat wallet ${p.chain} belum diisi.`);
     return null;
   }
-  // GERBANG LIVE v2 (Profit v1 A3, PM 15 Sep 2026) — daftar merah/hijau, ukuran beli trader, MC, beli lanjutan, likuiditas, skor rug.
-  // Dijalankan PALING AWAL (sebelum gas/saldo/quote): penolakan tercatat walau wallet kosong, dan tidak memakai jatah GMGN dagang.
-  // Ditolak → gerbang_bayangan; posisi paper tetap berjalan sebagai "bayangan".
-  if (t.gerbangV2.aktif && t.gerbangV2.chains.includes(p.chain) && p.posId) {
-    const tolakGv = await alasanGerbangV2(p);
-    if (tolakGv) {
-      try {
-        const posG = getPosition(p.posId);
-        getDb().prepare("INSERT INTO gerbang_bayangan (pada, position_id, chain, token_id, symbol, varian, trader, alasan, skor_rug) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-          .run(Date.now(), p.posId, p.chain, posG?.token_id ?? null, p.symbol, p.varian ?? null, tolakGv.trader, tolakGv.alasan, tolakGv.skor);
-      } catch (err) { logger.warn({ err: String(err) }, "catat gerbang bayangan gagal"); }
-      const _p = `⚪ LIVE lewat ${p.symbol ?? "?"} (${p.chain}, gerbang v2): ${tolakGv.alasan}`; notify(_p); logger.info(_p);
-      return null;
-    }
-  }
+  // GERBANG LIVE v2 (Profit v1 A3, PM 15 Sep 2026) — dijalankan PALING AWAL (sebelum gas/saldo/quote): penolakan tercatat walau
+  // wallet kosong, dan tidak memakai jatah GMGN dagang.
+  if (await gerbangV2Live(p)) return null;
   // BOBOT GMGN per detik (tabel paket, 4 Sep 2026): gas-price 1, quote 2, swap 5; paket gratis
   // maksimal 5/detik → gas+quote+swap (8) dalam 1–2 detik = "rate limit exceeded". Beri jeda ≥1 dtk
   // antar langkah agar tiap detik ≤ 5 (Plus: 20/detik, jeda ini tetap aman).
@@ -683,35 +827,13 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
   // SALDO (4 Sep 2026 22:18 & 22:30: RETIRE & CHROME gagal "GEvmInsufficientFunds" — saldo tinggal
   // $18 setelah rugi Magatard, order tetap $20). Cek saldo native lewat RPC (tanpa jatah GMGN);
   // sisakan cadangan gas, kecilkan ukuran bila perlu, lewati bila di bawah $8.
-  let usdBeli = p.usd;
   // 10 Sep 2026: Solana ikut dicek (getBalance Helius); cadangan lebih kecil — biaya jaringan ≈ $0,01, sewa akun token
   // ≈ 0,002 SOL, tip anti-MEV & biaya GMGN ~1% → $1 cukup.
   const saldoWei = p.chain === "solana" ? await saldoNativeSolana(from) : await saldoNativeEvm(p.chain, from);
-  if (saldoWei !== null) {
-    const saldoUsd = (Number(saldoWei) / 10 ** DESIMAL_NATIVE[p.chain]) * harga;
-    const cadanganGas = p.chain === "solana" ? 1 : 2.5;
-    const maksUsd = saldoUsd - cadanganGas;
-    // UKURAN = % SALDO (17 Sep 2026, user: modal $40 — "sekali entry gagal mati kau"): varian di gmgnTrade.modalPctSaldo
-    // memakai pct × saldo wallet saat ini (ikut tumbuh bila untung, mengecil bila rugi), dibatasi p.usd di atas dan
-    // modalMinUsd di bawah. Simulasi rugdalio 14 hari dari $40: 25 % → $167 dengan titik terendah $35,7.
-    const pctSaldo = p.varian ? getConfig().gmgnTrade.modalPctSaldo[p.varian] : undefined;
-    if (pctSaldo !== undefined) {
-      const ukuran = Math.max(getConfig().gmgnTrade.modalMinUsd, Math.min(usdBeli, Math.floor(maksUsd * pctSaldo / 100)));
-      if (ukuran !== usdBeli) {
-        logger.info(`LIVE $${p.symbol ?? "?"}: ukuran ${p.varian} = ${pctSaldo}% saldo $${saldoUsd.toFixed(2)} → $${ukuran} (dari $${usdBeli})`);
-        usdBeli = ukuran;
-      }
-    }
-    if (maksUsd < 8) {
-      notify(`⚪ LIVE lewat $${p.symbol ?? "?"}: saldo wallet $${saldoUsd.toFixed(2)} tidak cukup untuk posisi + gas (minimal $${(8 + cadanganGas).toFixed(0)}) — isi ${SIMBOL_NATIVE[p.chain]} dulu.`);
-      logger.warn(`LIVE lewat $${p.symbol ?? "?"}: saldo $${saldoUsd.toFixed(2)} tidak cukup`);
-      return null;
-    }
-    if (maksUsd < usdBeli) {
-      usdBeli = Math.floor(maksUsd);
-      notify(`ℹ️ LIVE $${p.symbol ?? "?"}: ukuran diturunkan ke $${usdBeli} mengikuti saldo $${saldoUsd.toFixed(2)} (cadangan gas $${cadanganGas}).`);
-    }
-  }
+  const saldoUsd = saldoWei !== null ? (Number(saldoWei) / 10 ** DESIMAL_NATIVE[p.chain]) * harga : null;
+  const usdBeliUkur = ukurBeliDariSaldo(p, p.usd, saldoUsd, p.chain === "solana" ? 1 : 2.5);
+  if (usdBeliUkur === null) return null;
+  const usdBeli = usdBeliUkur;
   const native = usdBeli / harga;
   const amount = keUnit(native, DESIMAL_NATIVE[p.chain]);
   // PRA-CEK lewat quote (1 permintaan): rute berbelit (≥3 hop lewat token perantara) memakan gas
@@ -719,56 +841,8 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
   // quote yang jauh di bawah nilai masuk = pool tipis/harga berayun (GEvmValueLossTooHigh).
   // Bentuk quote GMGN (diverifikasi 4 Sep 15:50): data.tx.{path[], steps[{tool,type}], gas_limit,
   // amount_in_usd, amount_out_usd, token_out_usd_price, amount_out_decimals, ...}
-  // PAJAK/HONEYPOT segar dari GMGN sebelum beli live (user 7 Sep 2026, $HEYI 92%): data di DB bisa kosong/basi
-  try {
-    const secSegar = await fetchSecurityOpen(p.chain, p.address);
-    const pajak = Math.max(secSegar?.buyTaxPct ?? 0, secSegar?.sellTaxPct ?? 0);
-    if (secSegar && (secSegar.isHoneypot === true || pajak > getConfig().uji.pajakMaksPct)) {
-      const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: ${secSegar.isHoneypot === true ? "honeypot" : `pajak beli ${secSegar.buyTaxPct ?? "?"}% / jual ${secSegar.sellTaxPct ?? "?"}%`} — tidak dibeli live.`; notify(_p); logger.info(_p); return null;
-    }
-  } catch { /* GMGN tidak menjawab → lanjut ke cek lain */ }
   const mcapMaks = p.mcapMaksUsd ?? t.mcapMaksMasukUsd; // CV boleh punya batas sendiri (gmgnTrade.cv.mcapMaksMasukUsd); varian lain = global
-  // BATAS MCAP (user 11 Sep 2026): token dengan mcap > gmgnTrade.mcapMaksMasukUsd tidak dibeli live (paper F4 tetap jalan).
-  if (mcapMaks > 0) {
-    let mcap: number | null = null;
-    try { mcap = (await fetchTokenInfo(p.chain, p.address, 60_000))?.mcap ?? null; } catch { mcap = null; }
-    if (!mcap) mcap = (getDb().prepare("SELECT mcap_usd FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(p.chain, p.address) as { mcap_usd: number | null } | undefined)?.mcap_usd ?? null;
-    if (mcap && mcap > mcapMaks) {
-      const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: mcap $${Math.round(mcap / 1000)}k > batas $${Math.round(mcapMaks / 1000)}k — tidak dibeli live.`; notify(_p); logger.info(_p); return null;
-    }
-  }
-  // SARINGAN TAMBAHAN (7 Sep 2026): $1000000 & $豹拉 masuk saat harga pool sudah 3× harga beli trader (dorongan beli
-  // trader sendiri / umpan); $豹拉 bukan token launchpad, LP ditarik 1 jam kemudian, top-10 19% → 43%.
-  const sinyal0 = p.posId ? kvGetJson<{ dex?: number; trader?: number | null } | null>(`harga_sinyal_${p.posId}`, null) : null;
-  if (sinyal0?.trader && sinyal0.dex && sinyal0.dex >= sinyal0.trader * t.maksKelipatanDariTrader) {
-    { const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: harga pool saat sinyal sudah ${(sinyal0.dex / sinyal0.trader).toFixed(1)}× harga beli trader (batas ${t.maksKelipatanDariTrader}×) — terlambat, tidak dibeli live.`; notify(_p); logger.info(_p); }
-    return null;
-  }
-  // Cek struktur holder & likuiditas (BSC sejak 7 Sep; Solana sejak 11 Sep — token pump.fun berpool tipis & ber-bundler).
-  if (t.top10CekChains.includes(p.chain)) {
-    let info: Awaited<ReturnType<typeof fetchTokenInfo>> = null;
-    try { info = await fetchTokenInfo(p.chain, p.address, 0); } catch { info = null; }
-    if (info) {
-      const liqInfo = Math.max(info.liquidity ?? 0, (getDb().prepare("SELECT liquidity_usd FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(p.chain, p.address) as { liquidity_usd: number | null } | undefined)?.liquidity_usd ?? 0);
-      const liqMin = t.liqMinMasukChainUsd[p.chain] ?? 0;
-      if (liqMin > 0 && liqInfo < liqMin) { const _p = `⚪ LIVE lewat $${p.symbol ?? "?"}: likuiditas $${Math.round(liqInfo)} < lantai $${Math.round(liqMin)} untuk ${p.chain} — tidak dibeli live.`; notify(_p); logger.info(_p); return null; }
-      if (p.chain === "bsc" && t.bscHanyaLaunchpad && !info.launchpad && liqInfo < t.bscLiqMinNonLaunchpadUsd) { const _p = `⚪ LIVE lewat $${p.symbol ?? "?"}: bukan token launchpad (four.meme/flap) dan likuiditas $${Math.round(liqInfo)} < $${t.bscLiqMinNonLaunchpadUsd} — risiko LP ditarik, tidak dibeli live.`; notify(_p); logger.info(_p); return null; }
-      const top10 = (info.top10Pct ?? 0) * 100;
-      if (top10 > t.top10MaksPct) { const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: top-10 holder ${top10.toFixed(0)}% > ${t.top10MaksPct}% — tidak dibeli live.`; notify(_p); logger.info(_p); return null; }
-      if (p.posId) kvSet(`live_top10_sinyal_${p.posId}`, String(top10));
-    }
-    const alertBesar = getDb().prepare("SELECT MAX(size_usd) AS usd FROM kol_alert WHERE lower(ca) = lower(?) AND arah = 'beli' AND pada > ?").get(p.address, Date.now() - 180_000) as { usd: number | null } | undefined;
-    if (alertBesar?.usd) {
-      try {
-        const r = await fetch(`https://api.dexscreener.com/tokens/v1/bsc/${p.address}`, { signal: AbortSignal.timeout(4000) });
-        const arr = (await r.json()) as Array<{ volume?: { m5?: number } }>;
-        const v5 = arr[0]?.volume?.m5;
-        if (typeof v5 === "number" && v5 < alertBesar.usd * (t.minVolumeBeli5mVsAlertPct / 100)) {
-          const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: volume DEX 5 mnt ${Math.round(v5)} < ${t.minVolumeBeli5mVsAlertPct}% dari alert ${Math.round(alertBesar.usd)} — pembelian trader tidak terlihat di DEX (kiriman token?), tidak dibeli live.`; notify(_p); logger.info(_p); return null;
-        }
-      } catch { /* DexScreener tidak menjawab → lanjut */ }
-    }
-  }
+  if (await gerbangTokenLive(p, mcapMaks)) return null;
   const q = await quoteTrade(p.chain, from, nativeAddr(p.chain), alamatToken(p.chain, p.address), amount, t.slippageBeliPct);
   if (q.ok && q.data) {
     const tx = (q.data as { tx?: Record<string, unknown> }).tx ?? {};
@@ -806,15 +880,7 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
     // MCAP SAAT QUOTE (12 Sep 2026, $UP): cek mcap di atas memakai angka alert/GMGN yang tertinggal — alert bilang $465k, tapi
     // harga pool sudah 69 % di atas DexScreener dan isi live jadi $567k (> batas $500k). Di sini mcap dihitung ulang dari harga
     // quote × pasokan (mcap_usd/price_usd dari snapshot yang sama di tabel tokens), jadi batasnya berlaku pada harga yang benar-benar dibayar.
-    if (mcapMaks > 0 && Number.isFinite(hargaQuote) && hargaQuote > 0) {
-      const tk = getDb().prepare("SELECT mcap_usd, price_usd FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(p.chain, p.address) as { mcap_usd: number | null; price_usd: number | null } | undefined;
-      if (tk?.mcap_usd && tk.price_usd && tk.price_usd > 0) {
-        const mcapQuote = hargaQuote * (tk.mcap_usd / tk.price_usd);
-        if (mcapQuote > mcapMaks) {
-          const _p = `⚪ LIVE lewat ${p.symbol ?? "?"}: mcap pada harga quote ≈ $${Math.round(mcapQuote / 1000)}k > batas $${Math.round(mcapMaks / 1000)}k (DB $${Math.round(tk.mcap_usd / 1000)}k tertinggal) — tidak dibeli live.`; notify(_p); logger.info(_p); return null;
-        }
-      }
-    }
+    if (alasanMcapQuote(p, hargaQuote, mcapMaks)) return null;
     const sinyal = p.posId ? kvGetJson<{ sinyal?: number; dex?: number; trader?: number | null } | null>(`harga_sinyal_${p.posId}`, null) : null;
     if (sinyal?.sinyal && Number.isFinite(hargaQuote) && hargaQuote > 0 && hargaQuote > sinyal.sinyal * (1 + t.antiKejarPct / 100)) {
       const acuan = sinyal.trader && sinyal.trader >= (sinyal.dex ?? 0) ? "harga beli trader" : "DexScreener saat sinyal";
@@ -950,6 +1016,12 @@ async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> 
 
 // ---------- JUAL ----------
 export async function jualLive(lp0: LivePositionRow, fraction: number, alasan: string): Promise<boolean> {
+  // Posisi yang DIBELI lewat Jupiter dijual lewat Jupiter dari wallet yang sama (GMGN tidak memegang tokennya). Berlaku untuk
+  // semua pemanggil: live conviction, /live_jual, /live_jual_semua, penjaga top-10.
+  if (posisiJupiter(lp0.id)) {
+    const { jualJupiter } = await import("./eksekutorJupiter.js");
+    return jualJupiter(lp0, fraction, alasan);
+  }
   mulaiOrderLive();
   try {
     return await jualLiveInti(lp0, fraction, alasan);
@@ -1032,7 +1104,6 @@ async function jualLiveInti(lp0: LivePositionRow, fraction: number, alasan: stri
 
   const sisaBaru = bps >= 9_990 ? 0 : Math.round(lp.sisa_bps * (1 - bps / 10_000));
   updateLivePositionAfterSell(lp.id, sisaBaru, usdOut ?? 0, nativeOut ?? 0);
-  const setelah = getLivePosition(lp.id)!;
   let teks =
     `🔵 LIVE JUAL $${lp.symbol ?? "?"} ${bps / 100}% (${alasan})` +
     (usdOut !== null ? ` → $${usdOut.toFixed(2)} (${nativeOut!.toFixed(5)} ${SIMBOL_NATIVE[chain]})` : " → nilai jual belum diketahui") +
@@ -1040,24 +1111,35 @@ async function jualLiveInti(lp0: LivePositionRow, fraction: number, alasan: stri
     (hasil.gasUsd ? `, gas $${hasil.gasUsd.toFixed(2)}` : "") +
     (hasil.status === "TIDAK_PASTI" ? `\n⚠️ Status order belum pasti (${hasil.pesan}).` : "");
   if (sisaBaru === 0) {
-    const gasTotal = gasLivePosisi(lp.id);
-    const pnl = setelah.usd_out - setelah.usd_in - gasTotal;
-    closeLivePosition(lp.id, pnl, usdOut === null ? "nilai jual terakhir tidak diketahui" : null);
+    teks += tutupPosisiLiveTerjual(lp, usdOut === null ? "nilai jual terakhir tidak diketahui" : null);
     void batalkanPengamanServer(lp); // order pengaman GMGN tidak diperlukan lagi
-    teks += `\n${pnl >= 0 ? "✅" : "🔻"} Posisi live selesai: masuk $${setelah.usd_in.toFixed(2)}, keluar $${setelah.usd_out.toFixed(2)}, gas $${gasTotal.toFixed(2)} → PnL ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`;
-    const h = pnlHariIni();
-    teks += `\nHari ini: ${h.pnl >= 0 ? "+" : ""}$${h.pnl.toFixed(2)} (${h.menang}/${h.jumlah} menang)`;
-    if (h.pnl <= -t.maksRugiHarianUsd) {
-      const besok = awalHariJakarta() + 24 * 3600_000;
-      kvSet("live_jeda_sampai", String(besok));
-      kvSet("live_jeda_alasan", `rugi harian $${(-h.pnl).toFixed(2)} ≥ batas $${t.maksRugiHarianUsd}`);
-      teks += `\n⏸️ Batas rugi harian $${t.maksRugiHarianUsd} tercapai — beli LIVE dijeda sampai besok (${formatJakarta(besok)}). Jual tetap jalan.`;
-    }
   } else {
     teks += `\nSisa live ${(sisaBaru / 100).toFixed(0)}% dari awal.`;
   }
   notify(teks);
   return true;
+}
+
+/**
+ * Posisi live habis terjual → tutup dengan PnL nyata (keluar − masuk − gas) dan terapkan rem rugi harian UMUM (jeda beli sampai
+ * besok). Dipakai jalur GMGN & Jupiter. Mengembalikan teks tambahan untuk pesan jual.
+ */
+export function tutupPosisiLiveTerjual(lp: LivePositionRow, catatan: string | null): string {
+  const t = getConfig().gmgnTrade;
+  const setelah = getLivePosition(lp.id)!;
+  const gasTotal = gasLivePosisi(lp.id);
+  const pnl = setelah.usd_out - setelah.usd_in - gasTotal;
+  closeLivePosition(lp.id, pnl, catatan);
+  let teks = `\n${pnl >= 0 ? "✅" : "🔻"} Posisi live selesai: masuk $${setelah.usd_in.toFixed(2)}, keluar $${setelah.usd_out.toFixed(2)}, gas $${gasTotal.toFixed(2)} → PnL ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`;
+  const h = pnlHariIni();
+  teks += `\nHari ini: ${h.pnl >= 0 ? "+" : ""}$${h.pnl.toFixed(2)} (${h.menang}/${h.jumlah} menang)`;
+  if (h.pnl <= -t.maksRugiHarianUsd) {
+    const besok = awalHariJakarta() + 24 * 3600_000;
+    kvSet("live_jeda_sampai", String(besok));
+    kvSet("live_jeda_alasan", `rugi harian $${(-h.pnl).toFixed(2)} ≥ batas $${t.maksRugiHarianUsd}`);
+    teks += `\n⏸️ Batas rugi harian $${t.maksRugiHarianUsd} tercapai — beli LIVE dijeda sampai besok (${formatJakarta(besok)}). Jual tetap jalan.`;
+  }
+  return teks;
 }
 
 // ---------- CERMIN dari eksekutor paper ----------
@@ -1590,7 +1672,8 @@ export async function liveCepat(): Promise<void> {
   if (!kunciApiTrade() || liveTickJalan) return;
   for (const lp of listOpenLivePositions()) {
     if (lp.sisa_bps <= 6500) continue; // 10 Sep 2026: Solana ikut (saldo lewat getTokenAccountsByOwner Helius)
-    const from = walletUntuk(lp.chain as Chain);
+    if (adaOrderJupiterTertunda(lp.id)) continue; // jual Jupiter sedang di jalan
+    const from = walletPosisi(lp); // posisi Jupiter = wallet Jupiter
     if (!from) continue;
     const beli = getDb().prepare("SELECT token_amount FROM live_trades WHERE live_position_id = ? AND side = 'BUY' AND status = 'SUKSES' AND token_amount IS NOT NULL ORDER BY id LIMIT 1").get(lp.id) as { token_amount: string | number } | undefined;
     if (!beli?.token_amount) continue;

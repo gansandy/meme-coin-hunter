@@ -33,7 +33,7 @@ function aturConfig(): void {
   cfg.hanyaData.aktif = false;
   const g = cfg.gmgnTrade;
   g.aktif = true; g.konfirmasi = false; g.chains = ["solana", "robinhood"];
-  g.cv = { aktif: true, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null };
+  g.cv = { aktif: true, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null, eksekutor: "gmgn", jupiter: { fileKunci: "config/solana-kunci.json", pubkeySimulasi: null, slippageBps: 300, maksPrioritasLamports: 200_000, batasWaktuKonfirmasiDetik: 60 } };
   g.maksPosisiLive = 20; g.maksBeliPerJam = 100; g.maksPosisiChain = { solana: 20 }; g.maksBeliPerJamChain = { solana: 100 }; g.maksBeliPerTokenPerHari = 1;
   // rem chain ASLI tetap diuji lewat kv live_jeda_chain_*; rem 7 hari dikosongkan supaya remChain tidak pernah memanggil saveConfig di uji
   g.maksRugiHarianChainUsd = {}; g.maksRugi7HariChainUsd = {};

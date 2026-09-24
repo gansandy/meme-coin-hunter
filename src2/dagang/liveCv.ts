@@ -26,6 +26,13 @@
 //   berturut dan saldo belum berkurang → GMGN gagal → bot menjual sendiri (TP modal: order GMGN lalu dibatalkan, sisa dipegang
 //   bot). Hari ke-7 sejak beli → jual 100 % sisa (= nilai akhir hari ke-7 kembar paper).
 //
+// ── EKSEKUTOR (24 Sep 2026) ───────────────────────────────────────────────────────────────────────────────────────
+//   gmgnTrade.cv.eksekutor: "gmgn" (baku, jalur di atas tidak berubah) | "jupiter" (src2/dagang/eksekutorJupiter.ts: swap dari
+//   wallet sendiri, dibukukan ke live_positions/live_trades yang sama; TANPA order di server → TP 3× dijual bot sesudah 2 tick,
+//   moonbag/hari ke-7 sama; batalkanPengaman GMGN tidak dipanggil; saldo = wallet Jupiter) | "jupiter-simulasi" (gerbang yang
+//   sama + simulateTransaction, TIDAK mengirim; klaim ditandai SIMULASI). Beli PERLU_CEK Jupiter dituntaskan pulihkanJupiter()
+//   di awal cvTick.
+//
 // Dependensi jaringan/eksekusi lewat `deps` supaya uji (src2/alat/uji-live-cv.ts) berjalan tanpa jaringan & tanpa order.
 // ============================================================================
 import { getConfig, saveConfig, type Config } from "../config.js";
@@ -36,7 +43,9 @@ import type { Chain } from "../collectors/types.js";
 import { fetchTokenInfo } from "../collectors/gmgnOpen.js";
 import { notify } from "../events.js";
 import { logger } from "../util/logger.js";
-import { alasanBatasLive, batalkanPengamanServer, beliLive, jualLive, liveAktif, porsiSaldoLive, VARIAN_LIVE_CV, type PermintaanBeli } from "./eksekutorLive.js";
+import { alasanBatasLive, batalkanPengamanServer, beliLive, jualLive, liveAktif, porsiSaldoLive, posisiJupiter, VARIAN_LIVE_CV, type PermintaanBeli } from "./eksekutorLive.js";
+import { beliJupiter, pulihkanJupiter, simulasiBeliJupiter } from "./eksekutorJupiter.js";
+import { modeEksekutorCv } from "./jupiterSolana.js";
 import { kunciApiTrade } from "./gmgnTrade.js";
 import { hargaIndependen } from "./penjagaHarga.js";
 import { desimalMintSolanaRpc } from "./solanaRpc.js";
@@ -57,6 +66,14 @@ export interface DepsCv {
   liveAktif: () => boolean;
   adaKunciApi: () => boolean;
   beliLive: (p: PermintaanBeli) => Promise<LivePositionRow | null>;
+  /** eksekutor "jupiter": beli lewat Jupiter (melempar bila status tidak pasti → PERLU_CEK) */
+  beliJupiter: (p: PermintaanBeli) => Promise<LivePositionRow | null>;
+  /** eksekutor "jupiter-simulasi": gerbang + simulateTransaction, tanpa kirim */
+  simulasiBeli: (p: PermintaanBeli) => Promise<{ ok: boolean; ringkas: string }>;
+  /** tuntaskan order Jupiter JUP_KIRIM/PERLU_CEK dari signature */
+  pulihkanJupiter: () => Promise<number>;
+  /** posisi ini dibeli lewat Jupiter (wallet sendiri, tanpa order GMGN)? */
+  posisiJupiter: (lpId: number) => boolean;
   jualLive: (lp: LivePositionRow, fraction: number, alasan: string) => Promise<boolean>;
   /** porsi token yang masih di wallet (0–1), HANYA baca; null = tak terbaca */
   porsiSaldo: (lp: LivePositionRow) => Promise<number | null>;
@@ -83,7 +100,7 @@ async function desimalAsli(chain: string, ca: string): Promise<number | null> {
   return d;
 }
 const DEPS_ASLI: DepsCv = {
-  sekarang: () => Date.now(), liveAktif, adaKunciApi: () => !!kunciApiTrade(), beliLive, jualLive, porsiSaldo: porsiSaldoLive,
+  sekarang: () => Date.now(), liveAktif, adaKunciApi: () => !!kunciApiTrade(), beliLive, beliJupiter, simulasiBeli: simulasiBeliJupiter, pulihkanJupiter, posisiJupiter, jualLive, porsiSaldo: porsiSaldoLive,
   batalkanPengaman: batalkanPengamanServer, hargaKini: hargaKiniAsli, desimal: desimalAsli, batasLive: alasanBatasLive, simpanConfig: (c) => { saveConfig(c); }, notify,
 };
 let deps: DepsCv = DEPS_ASLI;
@@ -226,11 +243,19 @@ export async function cvSetelahKartu(k: KartuCv): Promise<{ hasil: "diam" | "sud
     const s2 = saklarCv(k.chain);
     if (s2) return lewat(`saklar berubah: ${s2}`);
     const a = aturanCv();
-    const lp = await deps.beliLive({
+    const mode = modeEksekutorCv();
+    const permintaan: PermintaanBeli = {
       posId: null, chain: k.chain as Chain, address: k.ca, symbol: k.symbol, usd: cv.modalUsd, varian: VARIAN_LIVE_CV,
-      alasan: `kartu ${k.alasan} · TP ${a.tpX}× jual ${Math.round(a.tpPorsi * 100)}% · moonbag ${a.moonX}× · 7 hari · tanpa SL`,
+      alasan: `kartu ${k.alasan} · TP ${a.tpX}× jual ${Math.round(a.tpPorsi * 100)}% · moonbag ${a.moonX}× · 7 hari · tanpa SL${mode === "gmgn" ? "" : " · Jupiter"}`,
       slPct: null, tps: tpsCv(a), ...(cv.mcapMaksMasukUsd !== null ? { mcapMaksUsd: cv.mcapMaksMasukUsd } : {}),
-    });
+    };
+    if (mode === "jupiter-simulasi") {
+      // uji tanpa uang bergerak: gerbang & saringan sama, simulateTransaction, TIDAK dikirim; klaim tetap (token ini tidak dicoba lagi)
+      const sim = await deps.simulasiBeli(permintaan);
+      tandai(id, "SIMULASI", sim.ringkas);
+      return { hasil: "lewat", alasan: `simulasi Jupiter: ${sim.ringkas}` };
+    }
+    const lp = mode === "jupiter" ? await deps.beliJupiter(permintaan) : await deps.beliLive(permintaan);
     if (!lp) { tandai(id, "GAGAL", "beli live ditolak/gagal (lihat pesan LIVE)"); return { hasil: "gagal", alasan: "beliLive null" }; }
     tandai(id, "BELI", null, lp.id);
     tautkanKembar();
@@ -282,16 +307,21 @@ function konfirmasi(kunci: string, syarat: boolean): boolean {
 }
 
 async function cvTickInti(): Promise<void> {
+  // order Jupiter yang statusnya belum pasti (proses mati / batas waktu konfirmasi) → tuntaskan dari signature dulu
+  try { await deps.pulihkanJupiter(); } catch (err) { logger.warn({ err: String(err) }, "CV: pemulihan Jupiter gagal"); }
   tautkanKembar();
   if (getConfig().gmgnTrade.cv.aktif) remCv();
   const buka = cvTerbuka();
-  if (!buka.length || !deps.adaKunciApi()) return;
+  if (!buka.length) return;
+  const adaKunciGmgn = deps.adaKunciApi();
   const a = aturanCv();
   const now = deps.sekarang();
   for (const lp0 of buka) {
     try {
       const lp = getLivePosition(lp0.id);
       if (!lp || lp.status !== "OPEN" || lp.sisa_bps <= 0) continue;
+      const jup = deps.posisiJupiter(lp.id); // Jupiter: wallet sendiri, tanpa order server, tidak butuh kunci API GMGN
+      if (!jup && !adaKunciGmgn) continue;
       // 1) HORIZON 7 hari = nilai akhir hari ke-7 kembar paper
       if (now - lp.opened_at >= HORIZON_CV_MS) {
         const kN = `live_cv_horizon_n_${lp.id}`;
@@ -301,14 +331,14 @@ async function cvTickInti(): Promise<void> {
       }
       const isi = await hargaIsi(lp);
       if (!isi) {
-        if (!kvGet(`live_cv_tanpa_isi_${lp.id}`)) { kvSet(`live_cv_tanpa_isi_${lp.id}`, "1"); deps.notify(`⚠️ Live conviction #${lp.id} $${lp.symbol ?? "?"}: harga isi tidak diketahui — exit hanya lewat order GMGN & hari ke-7.`); }
+        if (!kvGet(`live_cv_tanpa_isi_${lp.id}`)) { kvSet(`live_cv_tanpa_isi_${lp.id}`, "1"); deps.notify(`⚠️ Live conviction #${lp.id} $${lp.symbol ?? "?"}: harga isi tidak diketahui — exit hanya lewat ${jup ? "hari ke-7 (Jupiter: tidak ada order server)" : "order GMGN & hari ke-7"}.`); }
         continue;
       }
       const harga = await deps.hargaKini(lp.chain, lp.token_address);
       if (!harga || !(harga > 0)) continue;
       const x = harga / isi;
       kvSetJson(`live_cv_x_${lp.id}`, { x, pada: now });
-      // saldo on-chain (baca saja): 0 = order GMGN sudah menjual semua → biar liveTick yang membukukan & menutup
+      // saldo on-chain (baca saja; Jupiter = wallet Jupiter): 0 = terjual di luar bot → biar liveTick (rekonsiliasi) membukukan & menutup
       const porsi = await deps.porsiSaldo(lp);
       if (porsi !== null && porsi <= 0.02) continue;
       const kTp = `live_cv_tp1_${lp.id}`;
@@ -320,12 +350,12 @@ async function cvTickInti(): Promise<void> {
         const segar = getLivePosition(lp.id);
         if (!segar || segar.status !== "OPEN" || segar.sisa_bps <= SISA_TP1_BPS || (porsi2 !== null && porsi2 * 10_000 <= SISA_TP1_BPS)) { kvSet(`live_cv_tp1_n_${lp.id}`, ""); continue; }
         kvSet(kTp, "jual"); // tanda SEBELUM swap: restart di tengah jual tidak menjual TP modal dua kali
-        const ok = await jualCv(segar, a.tpPorsi, `CV_TP1 ${a.tpX}× (harga ${x.toFixed(2)}× isi; order GMGN tidak terisi — bot menjual)`);
+        const ok = await jualCv(segar, a.tpPorsi, jup ? `CV_TP1 ${a.tpX}× (harga ${x.toFixed(2)}× isi; Jupiter — dijual bot)` : `CV_TP1 ${a.tpX}× (harga ${x.toFixed(2)}× isi; order GMGN tidak terisi — bot menjual)`);
         if (ok) {
-          // order GMGN (TP & moonbag) dibatalkan supaya tidak menjual ganda; moonbag kini dijaga bot (cadangan 14× & hari ke-7)
-          await deps.batalkanPengaman(segar);
-          deps.notify(`💎 Live conviction #${lp.id} $${lp.symbol ?? "?"}: TP modal ${a.tpX}× dijual bot (${Math.round(a.tpPorsi * 100)}%). Order GMGN dibatalkan; moonbag dijaga bot sampai ${a.moonX}× / hari ke-7.`);
-        } else kvSet(kTp, ""); // jual tidak terjadi → boleh dicoba lagi
+          // GMGN: order (TP & moonbag) dibatalkan supaya tidak menjual ganda; Jupiter: tidak ada order server → tidak ada yang dibatalkan
+          if (!jup) await deps.batalkanPengaman(segar);
+          deps.notify(`💎 Live conviction #${lp.id} $${lp.symbol ?? "?"}: TP modal ${a.tpX}× dijual bot (${Math.round(a.tpPorsi * 100)}%${jup ? ", Jupiter" : ""}).${jup ? "" : " Order GMGN dibatalkan;"} ${a.tpPorsi >= 1 ? "Posisi selesai." : `Moonbag dijaga bot sampai ${a.moonX}× / hari ke-7.`}`);
+        } else kvSet(kTp, ""); // jual tidak terjadi → boleh dicoba lagi (Jupiter: ditahan jualJupiter selama order sebelumnya belum tuntas)
         kvSet(`live_cv_tp1_n_${lp.id}`, "");
         continue;
       }
@@ -365,7 +395,7 @@ export function barisPmCv(): string[] {
   const p = pnlCvTotal();
   const u = (v: number) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(2)}`;
   const out = [`💎 Live conviction ($${cv.modalUsd}, TP ${cv.tpModalX}×): saklar ${cv.aktif ? "🟢" : "🔴 mati"} · beli ${hit("BELI")} · terbuka ${p.nBuka} · tutup ${p.nTutup} PnL ${u(p.terealisasi)} · belum terealisasi ≈ ${u(p.belum)} · rem −$${cv.batasRugiTotalUsd}` +
-    ` · lewat ${hit("LEWAT")} · gagal ${hit("GAGAL")}${hit("PERLU_CEK") ? ` · ⚠ PERLU_CEK ${hit("PERLU_CEK")}` : ""}`];
+    ` · lewat ${hit("LEWAT")} · gagal ${hit("GAGAL")}${hit("PERLU_CEK") ? ` · ⚠ PERLU_CEK ${hit("PERLU_CEK")}` : ""}${hit("SIMULASI") ? ` · simulasi ${hit("SIMULASI")}` : ""} · eksekutor ${modeEksekutorCv()}`];
   const lewat = db.prepare("SELECT alasan, COUNT(*) n FROM live_cv WHERE status = 'LEWAT' GROUP BY substr(alasan, 1, 24) ORDER BY n DESC LIMIT 3").all() as Array<{ alasan: string | null; n: number }>;
   if (lewat.length) out.push(`  lewat: ${lewat.map((r) => `${(r.alasan ?? "-").slice(0, 40)} ${r.n}×`).join(" · ")}`);
   // live vs kembar paper — hanya kartu yang SAMA (uji_kertas_id tertaut). Live = (keluar + sisa×masuk×x − masuk − gas)/masuk.

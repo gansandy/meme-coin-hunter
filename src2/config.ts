@@ -826,7 +826,20 @@ export const ConfigSchema = z.object({
       moonbagTrailingPct: z.number().min(5).max(95).nullable().default(null),
       // null = ikut gmgnTrade.mcapMaksMasukUsd ($500k); 0 = tanpa batas. Backtest: 236/281 kartu matang MC > $1 jt.
       mcapMaksMasukUsd: z.number().min(0).nullable().default(null),
-    }).default({ aktif: false, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null }),
+      // EKSEKUTOR (24 Sep 2026, izin pemilik): "gmgn" = jalur lama (swap + order TP di server GMGN, fee GMGN 1 %/kaki);
+      // "jupiter" = swap Jupiter dari wallet SENDIRI (src2/dagang/eksekutorJupiter.ts; hanya fee AMM + jaringan/prioritas; TANPA
+      // order di server → exit 3× & hari ke-7 oleh job live-cv); "jupiter-simulasi" = bangun + simulateTransaction, TIDAK mengirim.
+      eksekutor: z.enum(["gmgn", "jupiter", "jupiter-simulasi"]).default("gmgn"),
+      jupiter: z.object({
+        // file kunci format solana-keygen (array JSON 64 byte), DITARUH PEMILIK; izin file wajib 600 di Linux. Kode tidak membuat kunci.
+        fileKunci: z.string().default("config/solana-kunci.json"),
+        // khusus "jupiter-simulasi": pubkey (base58) untuk simulasi tanpa file kunci; null = pubkey dari file kunci
+        pubkeySimulasi: z.string().nullable().default(null),
+        slippageBps: z.number().int().min(10).max(5_000).default(300),
+        maksPrioritasLamports: z.number().int().min(0).max(5_000_000).default(200_000),
+        batasWaktuKonfirmasiDetik: z.number().min(10).max(300).default(60),
+      }).default({ fileKunci: "config/solana-kunci.json", pubkeySimulasi: null, slippageBps: 300, maksPrioritasLamports: 200_000, batasWaktuKonfirmasiDetik: 60 }),
+    }).default({ aktif: false, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null, eksekutor: "gmgn", jupiter: { fileKunci: "config/solana-kunci.json", pubkeySimulasi: null, slippageBps: 300, maksPrioritasLamports: 200_000, batasWaktuKonfirmasiDetik: 60 } }),
     // true = setiap beli live minta tombol konfirmasi di Telegram (3 menit); false = otomatis
     konfirmasi: z.boolean().default(false),
     pollDetik: z.number().min(1).default(3),
@@ -852,7 +865,7 @@ export const ConfigSchema = z.object({
       umurMaksJamChain: { solana: 24, robinhood: 24 }, varianBebas: ["PT", "AP", "MK"], hijauJendelaHari: 14, hijauMinAlert: 8, hijauMinHit18: 0.5, hijauMinPaper: 5,
     },
     likuiditasMinUsd: 5_000, slippageBeliPct: 20, slippageJualPct: 30, antiMev: true, priorityFeeSol: 0.0005, tipFeeSol: 0.0002, gasTingkat: "rendah", maksHopRute: 3, maksRugiQuotePct: 12, maksGasPct: 8, konfirmasi: false, pollDetik: 3, pollMaksDetik: 90,
-    cv: { aktif: false, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null },
+    cv: { aktif: false, chains: ["solana"], modalUsd: 10, maksPosisi: 5, batasRugiTotalUsd: 30, tpModalX: 3, moonbagTrailingPct: null, mcapMaksMasukUsd: null, eksekutor: "gmgn", jupiter: { fileKunci: "config/solana-kunci.json", pubkeySimulasi: null, slippageBps: 300, maksPrioritasLamports: 200_000, batasWaktuKonfirmasiDetik: 60 } },
     antiKejarPct: 40, antiKejarTraderKali: 1.3, maksKelipatanDariTrader: 2.5, bscHanyaLaunchpad: true, bscLiqMinNonLaunchpadUsd: 100_000, top10MaksPct: 35, top10CekChains: ["bsc", "solana"], liqMinMasukChainUsd: { solana: 15_000 }, top10NaikMaksPoin: 15, minVolumeBeli5mVsAlertPct: 30, mcapMaksMasukUsd: 500_000,
     pengamanServer: { aktif: true, slTambahanPct: 5, trailingSetelahPct: 80, trailingDrawdownPct: 51, tanpaSl: false, hanyaCadanganVarian: ["F4R"], slDasarSetelahTp2Chains: ["bsc"], slDasarLantaiPct: 12, slDasarJangkarUsd: 2, slDasarSetelahTp1Chains: ["robinhood", "bsc"], slDasarTp1LantaiPct: 0 },
     tokenNative: {
