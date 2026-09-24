@@ -279,9 +279,10 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     // PAPER conv_kartu (24 Sep ±16:30, keputusan PM sesudah 20 kartu pertama semua naik sesudah dikirim — SI 2,97×): setiap kartu = satu
     // posisi paper di harga saat kartu (grup ujiKertas "conv_kartu", TP modal & rekening dari config). Tidak memengaruhi kartu/live.
     if (getConfig().ujiKertas.aktif) {
-      const g = getConfig().ujiKertas.grup.find((x) => x.aktif && x.nama === "conv_kartu");
-      if (g) void import("./ujiKertas.js").then((m) => m.catatCaUji(g, a.ca!, a.chain as Chain, `conviction-${h.pemicu.map((p) => p.jenis).join("+")}`, nowMs, nowMs))
-        .catch((err) => logger.warn({ err: String(err) }, "conviction: catat paper conv_kartu gagal"));
+      // semua grup "conv_kartu*" (varian exit: 1,5× / 2× / 3× — keputusan direktur 24 Sep 17:00) mencatat kartu yang sama
+      for (const g of getConfig().ujiKertas.grup.filter((x) => x.aktif && x.nama.startsWith("conv_kartu")))
+        void import("./ujiKertas.js").then((m) => m.catatCaUji(g, a.ca!, a.chain as Chain, `conviction-${h.pemicu.map((p) => p.jenis).join("+")}`, nowMs, nowMs))
+          .catch((err) => logger.warn({ err: String(err) }, `conviction: catat paper ${g.nama} gagal`));
     }
   }
   kvSetJson("conviction_kirim_jam", kirimJam);
