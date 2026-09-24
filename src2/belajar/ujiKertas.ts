@@ -16,6 +16,7 @@ import { logger } from "../util/logger.js";
 import { bacaPemimpin } from "./pemimpin.js";
 import { biayaTetapPerTxUsd, feeTotalPct } from "../dagang/biaya.js";
 import { quoteRoundtrip } from "./dipliq.js";
+import { bacaPesanAws, cekNarasiAws } from "./narasiAws.js";
 
 const num = (v: unknown): number | null => { if (v === null || v === undefined || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
 const H = 3_600_000, TUJUH_HARI = 7 * 24 * H;
@@ -395,8 +396,23 @@ export async function catatBarisUji(r: { pada: number; dari: string | null; topi
       if (g.polaTeks && !new RegExp(g.polaTeks, "u").test(r.teks ?? "")) continue; // mis. AWSnum: hanya sinyal awal "🎯"
       if (g.pengirim.length && !g.pengirim.some((p) => pengirimMentah.toLowerCase().includes(p.toLowerCase()))) continue;
       let cas: string[] = []; try { cas = JSON.parse(r.ca_json ?? "[]"); } catch { cas = []; }
+      // NARASI JALAN (25 Sep): grup ber-`narasi` hanya mencatat call yang tokennya bagian narasi yang sudah jalan
+      // SEBELUM pesan (belajar/narasiAws.ts). Nama & MC dari teks pesan → tanpa panggilan GMGN untuk yang ditolak.
+      let alasanNarasi: string | null = null;
+      if (g.narasi) {
+        const p = bacaPesanAws(r.teks);
+        if (!p?.ca || (g.narasi.mcMinUsd !== null && (p.mcUsd === null || p.mcUsd < g.narasi.mcMinUsd))) continue;
+        if (db.prepare("SELECT 1 FROM uji_kertas WHERE grup = ? AND ca = ?").get(g.nama, p.ca)) continue;
+        const h = cekNarasiAws({ ...p, ca: p.ca }, r.pada, g.narasi);
+        if (!h.narasi) continue;
+        cas = [p.ca];
+        alasanNarasi = `narasi: ${h.alasan}`.slice(0, 300);
+      }
       for (const ca of cas.slice(0, 3)) {
-        if (await catatCaUji(g, ca, null, pengirimMentah, r.pada, nowMs)) baru++;
+        if (await catatCaUji(g, ca, null, pengirimMentah, r.pada, nowMs)) {
+          baru++;
+          if (alasanNarasi) db.prepare("UPDATE uji_kertas SET alasan_filter = ? WHERE grup = ? AND ca = ?").run(alasanNarasi, g.nama, ca);
+        }
       }
     }
   }

@@ -219,3 +219,35 @@ kena penalti spray hanya karena frekuensi, tetap dengan gerbang `sprayTerbuktiJe
   lemah) membuat kecil kemungkinan salah satunya jadi kandidat kredibel.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+## §7 Cek profit dua dompet kandidat (25 Sep 04:10 WIB, GMGN hanya baca)
+Pertanyaan pemilik: "profit ga?" — 100–300 token/minggu dan jual < 1 mnt itu wajar untuk pemain new pair.
+
+| Dompet | 7D realized | Total PnL | Menang | Ukuran beli | Lama pegang | Bisa ditiru (latensi kita 1–3 mnt)? |
+|---|---|---|---|---|---|---|
+| 8b5kXvEuM3LG2aG4DCdRjZHDFu3wPifdx5K8RMTY32ab | +$634 (+9 %) | +$916 (+12,8 %) | 36 % | $6–350, beragam | 27 dtk–6 mnt | tidak — keluar sebelum kita masuk; hanya sinyal minat |
+| 9WwXHALYURoBX1boPygDaeVZ9hp3jW2VQfSvHSM74c1X | +$462 (1,24×) | +$176 (+16,8 %), unrealized −$286 | 36 % | rata ±$11 per token | 30 mnt–berjam-jam, banyak tas mati dibiarkan | ya secara latensi, tapi isinya = beli semua panggilan awsnum |
+
+9WwX: 4 dari 7 token terakhir ada di panggilan awsnum kita (RETIRE juga wa_noin); beli dalam hitungan menit sesudah awsnum
+(RETIRE: awsnum 8,3 jam lalu, 9WwX "8 jam lalu" — resolusi GMGN kasar, belum menit; noid WA 8 mnt sesudah awsnum), mcap masuk sedikit di atas mcap panggilan. Laba 7 hari hampir
+seluruhnya dari ekor: JIRACHI beli $11 di mcap $34K (awsnum $18K) → jual 2× di $750K (+$133). Juga menerima JIRACHI 263,8K
+dari 2jge…SqfM (kemungkinan dompetnya sendiri) dan membeli token besar (NVDAx, GP, CATE) → bukan murni bot awsnum.
+Ukuran $11 rata dekat perkiraan pemilik untuk noid ($4–10), tetapi belum bukti: perlu cocokkan ≥ 10 panggilan wa_noin.
+Paper kita: awsnum 726 panggilan, baru 11 tutup; puncak ≥3× 82 (11 %), ≥10× 18 — belum bisa dibandingkan dengan dompet ini.
+
+### §7b Keputusan copy trade (25 Sep)
+9WwX 7 hari: 76 beli × ±$11 = $829, realized +$462, unrealized −$286, bersih +$176 (+17 %), fee $14,79; hanya 4 token >2×;
+angka 30 hari = 7 hari (dompet baru ±1 minggu). Copy GMGN $11: biaya penyalin ±$0,70/token → perkiraan +$120/minggu bila harga sama.
+Keputusan: TIDAK copy, TIDAK memasang pencatat di server (pemilik: jangan bebani server). Cek ulang manual via GMGN (browser, nol beban
+server) ±29 Sep: bila 14 hari tetap positif tanpa 1 token terbaik → usulkan ke pemilik. Pembanding utama tetap paper grup awsnum.
+
+### §7c Ambil semua call, jual semua di TP tetap (25 Sep, skrip scratchpad tp-call2.cjs, uji_kertas puncak_x + harga_terakhir, biaya 3 %)
+awsnum 495 call terukur (24–25 Sep, median terpantau 13,6 jam): puncak ≥1,3× 61 %, tetapi yang tidak kena jatuh ke median 0,29×.
+TP20 −11,6 %/posisi · TP30 −10,8 % · TP50 −11,0 % · TP100 −16,6 % · TP200 −25,7 % — kedua paruh negatif, ≥12 jam terpantau sama.
+Impas TP30 butuh kena ≥ ±73 % (yang gagal rata-rata −70 %). wa_noin n=13 terlalu sedikit (paruh2 negatif).
+Catatan: token_snapshots hanya meliput 21/691 token awsnum (bias token ramai: 90 % menang — JANGAN dipakai).
+
+### §8 Narasi jalan × call awsnum (25 Sep) → docs/riset/skrip/narasi-aws/PRAREG-NARASI-AWS.md
+Konfirmasi SESUDAH call (KOL beli belakangan, pemimpin katalis, noid ikut) tidak memperbaiki hasil (n kecil, paruh negatif).
+Narasi SEBELUM call: +MC ≥ $20K ≈ impas (TP30 +1,3 %, 2× +2,0 %, n=45). noid ±17 mnt sesudah awsnum, harga median 1,6×.
+Paper maju: aws_narasi_2x, aws_narasi20k_2x, aws_narasi20k_tp30.
