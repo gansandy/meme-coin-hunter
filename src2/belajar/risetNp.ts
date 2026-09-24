@@ -11,9 +11,11 @@
 // jual jumlah tepat; quote gagal apa pun (rute mati/429/timeout/400) TIDAK menutup posisi — inventori belum terselesaikan, dinilai 0 hanya
 // pada valuasi STRES; > 7 hari sejak keputusan tanpa quote → 'belum_selesai' (akhir observasi, bukan penjualan). Jual parsial di-quote untuk
 // raw yang benar-benar dijual. Rekening per arm ($50, 10 slot, batas rugi $25) menahan modal & slot termasuk posisi belum terselesaikan.
-//   np_mek    = sampel 1/4 (hash CA) dari yang lolos gerbang dengan cakupan lengkap, masuk saat radar, tanpa riset
-//   np_bayang = SEMUA kandidat yang diberi putusan, masuk saat putusan PERTAMA apa pun isinya (pembanding kemampuan memilih)
-//   np_riset  = hanya ENTRY / LIMIT Claude
+//   np_mek     = sampel 1/4 (hash CA) dari yang lolos gerbang dengan cakupan lengkap, masuk saat radar, tanpa riset
+//   np_bayang  = SEMUA kandidat yang diberi putusan, masuk saat putusan PERTAMA apa pun isinya (pembanding kemampuan memilih)
+//   np_riset   = hanya ENTRY / LIMIT Claude
+//   np_katalis = (24 Sep, keputusan direktur) OTOMATIS pada pemimpin klaster detektor katalis (belajar/katalis.ts), tanpa menunggu
+//                riset Claude; exit sama (langkahKeluarNp); lihat docs/riset/PRAREG-NP-KATALIS.md
 import { getDb, kvGet, kvSet, kvSetJson, kvGetJson } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { logger } from "../util/logger.js";
@@ -24,7 +26,7 @@ import { DEPS_ASLI, type DepsNoid } from "./noidKertas.js";
 import { hitungRekening, type KeadaanRekening } from "./ujiKertas.js";
 import { klasifikasiGagal, bersihPaper, bersihPraReg, REKENING_BAKU, type JenisGagal } from "./kontrakPaper.js";
 
-export type ArmNp = "np_mek" | "np_bayang" | "np_riset";
+export type ArmNp = "np_mek" | "np_bayang" | "np_riset" | "np_katalis";
 export type PutusanNp = "ENTRY" | "LIMIT" | "PANTAU" | "HINDARI" | "KELUAR";
 const PUTUSAN_SAH: PutusanNp[] = ["ENTRY", "LIMIT", "PANTAU", "HINDARI", "KELUAR"];
 export const JENDELA_DAFTAR_MS = 3 * 3_600_000;
@@ -197,8 +199,10 @@ async function bukaPosisi(arm: ArmNp, ca: string, padaMs: number, deps: DepsNoid
   const db = getDb();
   // np_bayang = PEMBANDING per peluang (bukan akun): tidak diblok kas/slot supaya setiap putusan terukur (keputusan PM 24 Sep 15:50,
   // sesudah kas bayang habis dan XDesk jadi UNKNOWN). Rekeningnya tetap dihitung & dilaporkan. np_mek & np_riset tetap diblok rekening.
+  // np_katalis (24 Sep, keputusan direktur) ikut perilaku np_bayang: setiap pemimpin klaster yang lolos gerbang harus TERUKUR,
+  // tidak boleh dilewati hanya karena kas/slot bayang habis; ringkasan tetap menampilkan rekening $50/10 slot seperti arm lain.
   const rek = rekeningNp(arm, deps.now());
-  if (!rek.bolehBuka && arm !== "np_bayang") {
+  if (!rek.bolehBuka && arm !== "np_bayang" && arm !== "np_katalis") {
     db.prepare("INSERT OR IGNORE INTO riset_np_kertas (arm, ca, pada, putusan_awal, status, alasan) VALUES (?, ?, ?, ?, 'tidak_terisi', ?)").run(arm, ca, padaMs, opsi.putusanAwal ?? null, `rekening: ${rek.alasan}`);
     return "rekening";
   }
@@ -213,6 +217,13 @@ async function bukaPosisi(arm: ArmNp, ca: string, padaMs: number, deps: DepsNoid
     terakhir_pada, sukses_pada, modal_usd) VALUES (?, ?, ?, ?, 'aktif', ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`)
     .run(arm, ca, padaMs, opsi.putusanAwal ?? null, q.harga, q.raw, q.raw, q.raw, now, q.harga, now, now, getConfig().ujiKertas.modalUsd);
   return r.changes > 0 ? "masuk" : "ada";
+}
+
+/** Buka posisi np_katalis (dipanggil dari belajar/katalis.ts): pemimpin klaster otomatis, tanpa menunggu putusan riset Claude.
+ *  Harga = quote Jupiter nyata (seperti arm lain); quote gagal TIDAK dicatat sebagai baris (dicoba lagi tick berikut oleh katalis.ts
+ *  hanya bila klaster belum diputuskan — dalam praktiknya katalis.ts mencatat keputusan sekali per klaster, lihat np_katalis_status). */
+export async function bukaPosisiKatalis(ca: string, padaMs: number, deps: DepsNoid = DEPS_ASLI): Promise<"masuk" | "quote_gagal" | "rekening" | "ada"> {
+  return bukaPosisi("np_katalis", ca, padaMs, deps, { simpanGagal: true });
 }
 
 /** Simpan satu token as-of ke riset_np: gerbang lama (np_mek) + gerbang riset v3 (status antri bila lolos keamanan keras). */
@@ -484,7 +495,7 @@ export function ringkasRisetNp(nowMs = Date.now()): string {
   const baris = [`\n<b>Riset new pair</b> (${cfg.risetNp.aktif ? "aktif" : "mati"}; kontrak paper v2 sejak ${v2 ? new Date(v2 + 7 * 3_600_000).toISOString().slice(5, 16).replace("T", " ") + " WIB" : "?"}; radar ${radar?.pada ? `${Math.round((nowMs - radar.pada) / 60000)} mnt lalu, rank ${radar.nRank}${radar.galat ? `, GALAT ${radar.galat}` : ""}` : "belum jalan"})`,
     `${c.n} token terlihat · ${c.lolos ?? 0} lolos gerbang (${c.lolosUnknown ?? 0} dengan data keamanan UNKNOWN, ${c.lolosLama ?? 0} sebelum cakupan direkam) · ${c.didaftar ?? 0} ditampilkan · ${pu.diriset} diriset · ${pu.masuk ?? 0} putusan ENTRY/LIMIT`];
   const perArm: Record<string, Map<string, NilaiToken>> = {};
-  for (const arm of ["np_mek", "np_bayang", "np_riset"] as ArmNp[]) {
+  for (const arm of ["np_mek", "np_bayang", "np_riset", "np_katalis"] as ArmNp[]) {
     const rows = db.prepare("SELECT * FROM riset_np_kertas WHERE arm = ?").all(arm) as Array<BarisKertas & { alasan: string | null }>;
     const st: Record<string, number> = {};
     const peta = new Map<string, NilaiToken>();

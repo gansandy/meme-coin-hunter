@@ -21,7 +21,7 @@ import { logger } from "../util/logger.js";
 import { notifyPipa } from "../events.js";
 import { fetchTokenInfo, buildUrl, kunciOpenApi } from "../collectors/gmgnOpen.js";
 import { getJson } from "../util/http.js";
-import { ambilRank, tambahTokenNp, type BarisRank, type DepsTambahNp } from "./risetNp.js";
+import { ambilRank, tambahTokenNp, nilaiGerbangRisetNp, bukaPosisiKatalis, type BarisRank, type DepsTambahNp } from "./risetNp.js";
 
 // ---------- kunciKatalis: fungsi murni ------------------------------------------------------------------------
 
@@ -157,6 +157,22 @@ export function pilihPemimpin<T extends KandidatPemimpin>(kandidat: T[]): T {
   });
 }
 
+// ---------- np_katalis: gerbang pemicu otomatis (24 Sep, keputusan direktur) -----------------------------------
+
+/** Umur maks longgar untuk gerbang keamanan keras np_katalis: pemimpin lahir dalam jendela klaster (≤ 30 mnt dari anchor),
+ *  tapi tick bisa berjalan beberapa menit sesudahnya — 1 jam memberi ruang tanpa melonggarkan jendela 30 mnt di katalisTick. */
+const UMUR_MAKS_GERBANG_NP_KATALIS_JAM = 1;
+
+export interface KeputusanNpKatalis { masuk: boolean; alasan: string }
+/** FUNGSI MURNI: gerbang otomatis pemimpin klaster → np_katalis. BUKAN pool anomali (holder >= HOLDER_ANOMALI_PEMIMPIN) DAN
+ *  lolos gerbang keamanan keras riset (nilaiGerbangRisetNp; data keamanan UNKNOWN dianggap TIDAK lolos, alasan tercatat). */
+export function nilaiPemicuNpKatalis(pemimpin: KandidatPemimpin, t: BarisRank, nowS: number): KeputusanNpKatalis {
+  if (poolAnomali({ holder: pemimpin.holder })) return { masuk: false, alasan: `pool anomali (holder ${pemimpin.holder ?? 0} < ${HOLDER_ANOMALI_PEMIMPIN})` };
+  const gr = nilaiGerbangRisetNp(t, nowS, UMUR_MAKS_GERBANG_NP_KATALIS_JAM);
+  if (!gr.lolos) return { masuk: false, alasan: `gerbang riset: ${gr.alasan.join("; ")}` };
+  return { masuk: true, alasan: "otomatis: pemimpin klaster lolos gerbang" };
+}
+
 // ---------- katalisTick: job 60 dtk -----------------------------------------------------------------------------
 
 interface BarisKatalisToken {
@@ -168,6 +184,7 @@ interface BarisKatalisKlaster {
   id: number; kunci: string; pertama_pada: number; terdeteksi_pada: number; diperbarui_pada: number; n_token: number;
   tokoh: string | null; pemimpin_ca: string | null; pemimpin_mc: number | null; token_json: string; kartu_terkirim: number;
   riset_ditambah_pada: number | null; hasil_json: string | null;
+  np_katalis_status: string | null; np_katalis_alasan: string | null; np_katalis_pada: number | null;
 }
 interface TokenRingkas { ca: string; symbol: string; mc: number | null; volume: number | null; holder: number | null; lahir: number; launchpad: string | null }
 
@@ -184,6 +201,8 @@ export interface DepsKatalis {
   kirimKartu: (teks: string) => void;
   tambahRiset: (ca: string) => Promise<{ ok: boolean; pesan: string }>;
   infoToken: (ca: string) => Promise<{ price: number | null; mcap: number | null; athPrice: number | null } | null>;
+  /** np_katalis (24 Sep): buka posisi paper pada pemimpin klaster — harga = quote Jupiter nyata (bukaPosisiKatalis). */
+  bukaNpKatalis: (ca: string, padaMs: number) => Promise<"masuk" | "quote_gagal" | "rekening" | "ada">;
 }
 
 const DEPS_TAMBAH_NP_ASLI: DepsTambahNp = {
@@ -207,6 +226,7 @@ export const DEPS_KATALIS_ASLI: DepsKatalis = {
     const info = await fetchTokenInfo("solana", ca, 300_000);
     return info ? { price: info.price, mcap: info.mcap, athPrice: info.athPrice } : null;
   },
+  bukaNpKatalis: (ca, padaMs) => bukaPosisiKatalis(ca, padaMs),
 };
 
 const JENDELA_KLASTER_DTK = 1800;
@@ -215,6 +235,11 @@ const MAKS_RISET_PER_JAM = 3;
 const MAKS_LABEL_PER_TICK = 20;
 const UMUR_LABEL_MS = 6 * 3_600_000;
 const CAKUPAN_TOKEN_MS = 60 * 60_000; // gabung token katalis_token 60 mnt terakhir supaya klaster terbentuk lintas tick
+
+// ARM PAPER np_katalis (24 Sep 2026, keputusan direktur): saklar tunduk pada risetNp.aktif (gate katalisTick di bawah).
+export const NP_KATALIS_AKTIF = true;
+const MAKS_NP_KATALIS_PER_JAM = 4;
+const JENDELA_NP_KATALIS_MS = 30 * 60_000;
 
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const fmtMc = (v: number | null | undefined): string => (v === null || v === undefined ? "?" : v >= 1_000_000 ? `$${(v / 1_000_000).toFixed(2)}M` : `$${Math.round(v / 1000)}K`);
@@ -242,9 +267,12 @@ function susunKartuKatalis(cl: KlasterKatalis, pemimpinCa: string, statByCa: Map
 
 /** Job katalis (60 dtk): ambil rank (cache 60 dtk risetNp), cache token relevan (katalis_token), deteksi/perbarui
  *  klaster (katalis_klaster), kirim kartu untuk klaster BARU atau yang n-nya naik >= 2, antre pemimpin ke riset
- *  Claude (maks 3/jam), dan label hasil klaster berumur >= 6 jam (maks 20 permintaan GMGN/tick). */
-export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_KATALIS_ASLI, rankUji?: BarisRank[]): Promise<{ klasterBaru: number; klasterNaik: number; kartu: number; riset: number; dilabel: number }> {
-  const out = { klasterBaru: 0, klasterNaik: 0, kartu: 0, riset: 0, dilabel: 0 };
+ *  Claude (maks 3/jam), buka np_katalis OTOMATIS pada pemimpin klaster ≤ 30 mnt yang lolos gerbang (maks 4/jam,
+ *  keputusan sekali per klaster — lihat nilaiPemicuNpKatalis), dan label hasil klaster berumur >= 6 jam (maks 20
+ *  permintaan GMGN/tick). */
+export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_KATALIS_ASLI, rankUji?: BarisRank[]):
+  Promise<{ klasterBaru: number; klasterNaik: number; kartu: number; riset: number; dilabel: number; npKatalisMasuk: number; npKatalisLewat: number }> {
+  const out = { klasterBaru: 0, klasterNaik: 0, kartu: 0, riset: 0, dilabel: 0, npKatalisMasuk: 0, npKatalisLewat: 0 };
   if (!getConfig().risetNp.aktif) return out;
   const db = getDb();
   const nowS = Math.floor(nowMs / 1000);
@@ -294,8 +322,11 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
   const tandaiKartu = db.prepare("UPDATE katalis_klaster SET kartu_terkirim = ? WHERE id = ?");
   const tandaiRiset = db.prepare("UPDATE katalis_klaster SET riset_ditambah_pada = ? WHERE id = ?");
   const tautkanToken = db.prepare("UPDATE katalis_token SET klaster_id = ? WHERE ca = ?");
+  const tandaiNpKatalis = db.prepare("UPDATE katalis_klaster SET np_katalis_status = ?, np_katalis_alasan = ?, np_katalis_pada = ? WHERE id = ?");
+  const adaPosisiNpKatalis = db.prepare("SELECT 1 FROM riset_np_kertas WHERE arm = 'np_katalis' AND ca = ?");
 
   let risetJamIni = (db.prepare("SELECT count(*) n FROM katalis_klaster WHERE riset_ditambah_pada > ?").get(nowMs - 3_600_000) as { n: number }).n;
+  let npKatalisJamIni = (db.prepare("SELECT count(*) n FROM riset_np_kertas WHERE arm = 'np_katalis' AND masuk_pada > ?").get(nowMs - 3_600_000) as { n: number }).n;
 
   for (const cl of klaster) {
     const pertamaMs = cl.pertama * 1000;
@@ -328,6 +359,39 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
       perbarui.run(nowMs, cl.n, cl.tokoh ?? null, pemimpinToken.address, pemimpinToken.market_cap ?? null, JSON.stringify(tokenJson), id);
     }
     for (const t of cl.token) if (t.address) tautkanToken.run(id, t.address);
+
+    // np_katalis (24 Sep, keputusan direktur): keputusan SEKALI per klaster, dicatat di katalis_klaster.np_katalis_status —
+    // tidak dievaluasi ulang di tick berikutnya begitu status terisi (masuk ATAU lewat), supaya penyebut terukur.
+    if (NP_KATALIS_AKTIF && (lama?.np_katalis_status ?? null) === null) {
+      const lewat = (alasan: string): void => { tandaiNpKatalis.run("lewat", alasan, nowMs, id); out.npKatalisLewat++; };
+      const umurKlasterMs = nowMs - pertamaMs;
+      if (umurKlasterMs > JENDELA_NP_KATALIS_MS) {
+        lewat(`klaster > 30 mnt (${Math.round(umurKlasterMs / 60_000)} mnt)`);
+      } else {
+        const putus = nilaiPemicuNpKatalis(pilihan, pemimpinToken, nowS);
+        if (!putus.masuk) {
+          lewat(putus.alasan);
+        } else if (npKatalisJamIni >= MAKS_NP_KATALIS_PER_JAM) {
+          lewat(`batas ${MAKS_NP_KATALIS_PER_JAM}/jam`);
+        } else if (adaPosisiNpKatalis.get(pemimpinToken.address)) {
+          lewat("CA sudah punya posisi np_katalis (klaster lain)");
+        } else {
+          try {
+            const hasilBuka = await deps.bukaNpKatalis(pemimpinToken.address, pertamaMs);
+            if (hasilBuka === "masuk") {
+              npKatalisJamIni++;
+              out.npKatalisMasuk++;
+              tandaiNpKatalis.run("masuk", putus.alasan, nowMs, id);
+            } else {
+              lewat(`buka gagal: ${hasilBuka}`);
+            }
+          } catch (err) {
+            logger.warn(`katalis: buka np_katalis gagal untuk ${pemimpinToken.address} — ${String(err).slice(0, 120)}`);
+            lewat(`error: ${String(err).slice(0, 120)}`);
+          }
+        }
+      }
+    }
 
     const kartuTerkirim = lama?.kartu_terkirim ?? 0;
     if (kartuTerkirim === 0 || cl.n - kartuTerkirim >= 2) {
@@ -410,5 +474,8 @@ export function ringkasKatalis(nowMs = Date.now()): string {
     } catch { /* baris korup diabaikan */ }
   }
   const med = median(xPemimpin);
-  return `\n<b>Katalis</b> (ledakan token simbol/URL X sama, hanya data): ${n24} klaster 24 jam · pemimpin-saat-deteksi menang ${menang}/${rows.length} berlabel · median ATH× pemimpin ${med === null ? "?" : `${med.toFixed(2)}×`}`;
+  const npk = db.prepare("SELECT sum(np_katalis_status = 'masuk') masuk, sum(np_katalis_status = 'lewat') lewat FROM katalis_klaster")
+    .get() as { masuk: number | null; lewat: number | null };
+  return `\n<b>Katalis</b> (ledakan token simbol/URL X sama, hanya data): ${n24} klaster 24 jam · pemimpin-saat-deteksi menang ${menang}/${rows.length} berlabel · median ATH× pemimpin ${med === null ? "?" : `${med.toFixed(2)}×`}`
+    + `\nnp_katalis (arm paper otomatis): masuk ${npk.masuk ?? 0} · lewat ${npk.lewat ?? 0}`;
 }

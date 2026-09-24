@@ -4,10 +4,11 @@ import Database from "better-sqlite3";
 import { jalankanMigrasiKe, _pakaiDbUntukUji, getDb } from "../db/database.js";
 import { getConfig } from "../config.js";
 import {
-  kunciKatalis, ekstrakUrlStatusX, klasterKatalis, poolAnomali, pilihPemimpin, katalisTick, ringkasKatalis,
+  kunciKatalis, ekstrakUrlStatusX, klasterKatalis, poolAnomali, pilihPemimpin, nilaiPemicuNpKatalis, katalisTick, ringkasKatalis,
   type DepsKatalis,
 } from "../belajar/katalis.js";
-import type { BarisRank } from "../belajar/risetNp.js";
+import { kertasNpTick, type BarisRank } from "../belajar/risetNp.js";
+import type { DepsNoid } from "../belajar/noidKertas.js";
 
 let lulus = 0, gagal = 0;
 const uji = (n: string, ok: boolean, d?: unknown) => { if (ok) { lulus++; console.log(`  ✓ ${n}`); } else { gagal++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
@@ -123,7 +124,7 @@ console.log("== katalisTick: laju pertumbuhan holder/menit menentukan pemimpin l
 {
   const d = baru();
   const now0 = T0S * 1000;
-  const deps: DepsKatalis = { ambilRank: async () => ({ rank: [], galat: null }), kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null };
+  const deps: DepsKatalis = { ambilRank: async () => ({ rank: [], galat: null }), kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null, bukaNpKatalis: async () => "quote_gagal" };
   const rankA: BarisRank[] = [
     tok({ address: "L1", symbol: "LAJU", creation_timestamp: T0S, holder_count: 30, volume: 100, launchpad_platform: "pump.fun" }),
     tok({ address: "L2", symbol: "LAJU", creation_timestamp: T0S + 1 * MNT, holder_count: 30, volume: 100, launchpad_platform: "pump.fun" }),
@@ -153,6 +154,7 @@ console.log("== katalisTick: klaster baru → kartu + tambah riset (pemimpin dip
     kirimKartu: (t) => kartu.push(t),
     tambahRiset: async (ca) => { riset.push(ca); return { ok: true, pesan: "ok" }; },
     infoToken: async () => null,
+    bukaNpKatalis: async () => "quote_gagal",
   };
   // Tick pertama: belum ada riwayat holder → laju selalu null (0) untuk semua, tiebreak jatuh ke volume.
   // P1 volume TERTINGGI tapi holder sangat rendah (pool anomali) → HARUS kalah dari P2/P3 walau volumenya kecil.
@@ -199,6 +201,7 @@ console.log("== katalisTick: batas tambah riset 3/jam lintas beberapa klaster ba
     kirimKartu: () => {},
     tambahRiset: async (ca) => { risetCa.push(ca); return { ok: true, pesan: "ok" }; },
     infoToken: async () => null,
+    bukaNpKatalis: async () => "quote_gagal",
   };
   const klaster3 = (prefix: string, sym: string): BarisRank[] => [
     tok({ address: `${prefix}1`, symbol: sym, creation_timestamp: T0S, holder_count: 30, launchpad_platform: "pump.fun" }),
@@ -239,6 +242,7 @@ console.log("== katalisTick: label hasil klaster berumur >= 6 jam (ATH× dari ra
     kirimKartu: () => {},
     tambahRiset: async () => ({ ok: true, pesan: "" }),
     infoToken: async (ca) => infoByCa[ca] ?? null,
+    bukaNpKatalis: async () => "quote_gagal",
   };
   const hasil = await katalisTick(now, deps, []);
   uji("1 klaster dilabel", hasil.dilabel === 1, hasil);
@@ -268,6 +272,7 @@ console.log("== katalisTick: label hasil dibatasi budget (<=20 permintaan infoTo
     kirimKartu: () => {},
     tambahRiset: async () => ({ ok: true, pesan: "" }),
     infoToken: async () => { panggilan++; return { price: 1, mcap: 1_000, athPrice: 2 }; },
+    bukaNpKatalis: async () => "quote_gagal",
   };
   const hasil = await katalisTick(now, deps, []);
   uji("budget infoToken dibatasi <= 20/tick", panggilan <= 20, panggilan);
@@ -286,10 +291,177 @@ console.log("== katalisTick: gate risetNp.aktif — mati → tidak melakukan apa
     kirimKartu: () => {},
     tambahRiset: async () => ({ ok: true, pesan: "" }),
     infoToken: async () => null,
+    bukaNpKatalis: async () => "quote_gagal",
   };
   const hasil = await katalisTick(T0S * 1000, deps, [tok({ address: "Z1", symbol: "ZZ" })]);
   uji("risetNp.aktif=false → tidak ada aktivitas", !dipanggil && hasil.klasterBaru === 0 && hasil.kartu === 0, hasil);
   getConfig().risetNp.aktif = true;
+}
+
+console.log("== nilaiPemicuNpKatalis: fungsi murni (gerbang otomatis np_katalis) ==");
+{
+  const sehat: BarisRank = { address: "S1", symbol: "S", creation_timestamp: T0S, price: 0.0001, is_honeypot: 0, renounced_mint: 1,
+    renounced_freeze_account: 1, is_wash_trading: false, twitter_username: "tes" };
+  uji("pemimpin sehat, holder 30 → masuk", nilaiPemicuNpKatalis({ ca: "S1", launchpad: "pump.fun", holder: 30, lajuHolderPerMenit: 1, volume: 10 }, sehat, T0S).masuk);
+  const putusAnom = nilaiPemicuNpKatalis({ ca: "S1", launchpad: null, holder: 5, lajuHolderPerMenit: 1, volume: 10 }, sehat, T0S);
+  uji("holder 5 (< 20) → lewat, alasan pool anomali", !putusAnom.masuk && putusAnom.alasan.includes("anomali"), putusAnom);
+  const putusHp = nilaiPemicuNpKatalis({ ca: "S1", launchpad: "pump.fun", holder: 30, lajuHolderPerMenit: 1, volume: 10 }, { ...sehat, is_honeypot: 1 }, T0S);
+  uji("honeypot → lewat, alasan gerbang riset", !putusHp.masuk && putusHp.alasan.includes("honeypot"), putusHp);
+  const tanpaHarga: BarisRank = { address: "S2", symbol: "S" }; // data keamanan/harga UNKNOWN
+  const putusUnk = nilaiPemicuNpKatalis({ ca: "S2", launchpad: null, holder: 30, lajuHolderPerMenit: 1, volume: 10 }, tanpaHarga, T0S);
+  uji("data UNKNOWN (tanpa harga) → lewat, TIDAK dianggap lolos", !putusUnk.masuk, putusUnk);
+}
+
+console.log("== np_katalis: klaster baru, pemimpin lolos gerbang → SATU posisi otomatis; kedua kali TIDAK dievaluasi ulang ==");
+{
+  const d = baru();
+  const now = (T0S + 5 * MNT) * 1000; // klaster masih segar (< 30 mnt)
+  const dibuka: string[] = [];
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: null }), kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null,
+    bukaNpKatalis: async (ca) => { dibuka.push(ca); return "masuk"; },
+  };
+  const sehat = (o: Partial<BarisRank> & { address: string }): BarisRank => tok({
+    price: 0.0001, is_honeypot: 0, renounced_mint: 1, renounced_freeze_account: 1, is_wash_trading: false, twitter_username: "tes", ...o,
+  });
+  const rankUji: BarisRank[] = [
+    sehat({ address: "N1", symbol: "NPK", creation_timestamp: T0S, holder_count: 30, volume: 10, launchpad_platform: "pump.fun" }),
+    sehat({ address: "N2", symbol: "NPK", creation_timestamp: T0S + 1 * MNT, holder_count: 30, volume: 10, launchpad_platform: "pump.fun" }),
+    sehat({ address: "N3", symbol: "NPK", creation_timestamp: T0S + 2 * MNT, holder_count: 60, volume: 999_999, launchpad_platform: "pump.fun" }), // pemimpin: volume tertinggi
+  ];
+  const hasil = await katalisTick(now, deps, rankUji);
+  uji("1 posisi np_katalis dibuka pada pemimpin N3", hasil.npKatalisMasuk === 1 && dibuka.length === 1 && dibuka[0] === "N3", { hasil, dibuka });
+  const row = getDb().prepare("SELECT np_katalis_status, np_katalis_alasan FROM katalis_klaster WHERE kunci = 'sym:NPK'").get() as { np_katalis_status: string; np_katalis_alasan: string };
+  uji("DB: np_katalis_status = masuk", row.np_katalis_status === "masuk", row);
+
+  const hasil2 = await katalisTick(now + 60_000, deps, rankUji);
+  uji("tick berikutnya, klaster sama → TIDAK ada posisi/evaluasi baru (keputusan sekali per klaster)", hasil2.npKatalisMasuk === 0 && hasil2.npKatalisLewat === 0 && dibuka.length === 1, { hasil2, dibuka });
+}
+
+console.log("== np_katalis: pemimpin pool anomali (holder < 20) → lewat, TIDAK buka posisi ==");
+{
+  const d = baru();
+  const now = (T0S + 5 * MNT) * 1000;
+  let dipanggil = false;
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: null }), kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null,
+    bukaNpKatalis: async () => { dipanggil = true; return "masuk"; },
+  };
+  const rankUji: BarisRank[] = [
+    tok({ address: "H1", symbol: "HLD", creation_timestamp: T0S, holder_count: 5, launchpad_platform: "meteora_virtual_curve" }),
+    tok({ address: "H2", symbol: "HLD", creation_timestamp: T0S + 1 * MNT, holder_count: 3, launchpad_platform: "meteora_virtual_curve" }),
+    tok({ address: "H3", symbol: "HLD", creation_timestamp: T0S + 2 * MNT, holder_count: 8, launchpad_platform: "meteora_virtual_curve" }),
+  ];
+  const hasil = await katalisTick(now, deps, rankUji);
+  uji("semua anomali → np_katalis LEWAT, quote TIDAK dipanggil", hasil.npKatalisMasuk === 0 && hasil.npKatalisLewat === 1 && !dipanggil, hasil);
+  const row = getDb().prepare("SELECT np_katalis_status, np_katalis_alasan FROM katalis_klaster WHERE kunci = 'sym:HLD'").get() as { np_katalis_status: string; np_katalis_alasan: string };
+  uji("alasan menyebut pool anomali", row.np_katalis_status === "lewat" && row.np_katalis_alasan.includes("anomali"), row);
+}
+
+console.log("== np_katalis: holder cukup tapi gerbang keamanan keras gagal (honeypot) → lewat ==");
+{
+  const d = baru();
+  const now = (T0S + 5 * MNT) * 1000;
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: null }), kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null,
+    bukaNpKatalis: async () => "masuk",
+  };
+  const rankUji: BarisRank[] = [
+    tok({ address: "G1", symbol: "GRB", creation_timestamp: T0S, holder_count: 30, price: 0.0001, is_honeypot: 1, launchpad_platform: "pump.fun" }),
+    tok({ address: "G2", symbol: "GRB", creation_timestamp: T0S + 1 * MNT, holder_count: 30, price: 0.0001, is_honeypot: 1, launchpad_platform: "pump.fun" }),
+    tok({ address: "G3", symbol: "GRB", creation_timestamp: T0S + 2 * MNT, holder_count: 60, volume: 100, price: 0.0001, is_honeypot: 1, launchpad_platform: "pump.fun" }),
+  ];
+  const hasil = await katalisTick(now, deps, rankUji);
+  uji("honeypot → lewat", hasil.npKatalisMasuk === 0 && hasil.npKatalisLewat === 1, hasil);
+  const row = getDb().prepare("SELECT np_katalis_alasan FROM katalis_klaster WHERE kunci = 'sym:GRB'").get() as { np_katalis_alasan: string };
+  uji("alasan menyebut honeypot", row.np_katalis_alasan.includes("honeypot"), row);
+}
+
+console.log("== np_katalis: data keamanan/harga UNKNOWN → TIDAK dianggap lolos, alasan tercatat ==");
+{
+  const d = baru();
+  const now = (T0S + 5 * MNT) * 1000;
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: null }), kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null,
+    bukaNpKatalis: async () => "masuk",
+  };
+  const rankUji: BarisRank[] = [
+    tok({ address: "U1", symbol: "UNK", creation_timestamp: T0S, holder_count: 30, launchpad_platform: "pump.fun" }), // tok() tanpa price → UNKNOWN
+    tok({ address: "U2", symbol: "UNK", creation_timestamp: T0S + 1 * MNT, holder_count: 30, launchpad_platform: "pump.fun" }),
+    tok({ address: "U3", symbol: "UNK", creation_timestamp: T0S + 2 * MNT, holder_count: 60, volume: 100, launchpad_platform: "pump.fun" }),
+  ];
+  const hasil = await katalisTick(now, deps, rankUji);
+  uji("tanpa harga (UNKNOWN) → tidak masuk", hasil.npKatalisMasuk === 0 && hasil.npKatalisLewat === 1, hasil);
+  const row = getDb().prepare("SELECT np_katalis_alasan FROM katalis_klaster WHERE kunci = 'sym:UNK'").get() as { np_katalis_alasan: string };
+  uji("alasan menyebut tanpa harga", row.np_katalis_alasan.includes("tanpa harga"), row);
+}
+
+console.log("== np_katalis: klaster pertama_pada > 30 mnt lalu → lewat, tidak buka posisi ==");
+{
+  const d = baru();
+  const dulu = T0S - 40 * 60; // detik: 40 mnt sebelum "now"
+  const now = T0S * 1000;
+  let dipanggil = false;
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: null }), kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null,
+    bukaNpKatalis: async () => { dipanggil = true; return "masuk"; },
+  };
+  const sehat = (o: Partial<BarisRank> & { address: string }): BarisRank => tok({
+    price: 0.0001, is_honeypot: 0, renounced_mint: 1, renounced_freeze_account: 1, is_wash_trading: false, twitter_username: "tes", ...o,
+  });
+  const rankUji: BarisRank[] = [
+    sehat({ address: "T1", symbol: "TUA", creation_timestamp: dulu, holder_count: 30, launchpad_platform: "pump.fun" }),
+    sehat({ address: "T2", symbol: "TUA", creation_timestamp: dulu + 1 * MNT, holder_count: 30, launchpad_platform: "pump.fun" }),
+    sehat({ address: "T3", symbol: "TUA", creation_timestamp: dulu + 2 * MNT, holder_count: 60, volume: 100, launchpad_platform: "pump.fun" }),
+  ];
+  const hasil = await katalisTick(now, deps, rankUji);
+  uji("klaster > 30 mnt → lewat, quote TIDAK dipanggil", hasil.npKatalisMasuk === 0 && hasil.npKatalisLewat === 1 && !dipanggil, hasil);
+  const row = getDb().prepare("SELECT np_katalis_alasan FROM katalis_klaster WHERE kunci = 'sym:TUA'").get() as { np_katalis_alasan: string };
+  uji("alasan menyebut '30 mnt'", row.np_katalis_alasan.includes("30 mnt"), row);
+}
+
+console.log("== np_katalis: batas 4 posisi baru per jam lintas beberapa klaster ==");
+{
+  const d = baru();
+  const now = (T0S + 5 * MNT) * 1000;
+  const dibuka: string[] = [];
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: null }), kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null,
+    bukaNpKatalis: async (ca) => { dibuka.push(ca); return "masuk"; },
+  };
+  const sehat = (o: Partial<BarisRank> & { address: string }): BarisRank => tok({
+    price: 0.0001, is_honeypot: 0, renounced_mint: 1, renounced_freeze_account: 1, is_wash_trading: false, twitter_username: "tes", ...o,
+  });
+  const klaster3 = (prefix: string, sym: string): BarisRank[] => [
+    sehat({ address: `${prefix}1`, symbol: sym, creation_timestamp: T0S, holder_count: 30, launchpad_platform: "pump.fun" }),
+    sehat({ address: `${prefix}2`, symbol: sym, creation_timestamp: T0S + 1 * MNT, holder_count: 30, launchpad_platform: "pump.fun" }),
+    sehat({ address: `${prefix}3`, symbol: sym, creation_timestamp: T0S + 2 * MNT, holder_count: 60, volume: 100, launchpad_platform: "pump.fun" }),
+  ];
+  const rankSemua = [...klaster3("E", "KEE"), ...klaster3("F", "KFF"), ...klaster3("G", "KGG"), ...klaster3("H", "KHH"), ...klaster3("I", "KII")];
+  const hasil = await katalisTick(now, deps, rankSemua);
+  uji("5 klaster lolos gerbang, hanya 4 posisi dibuka (batas 4/jam)", hasil.npKatalisMasuk === 4 && dibuka.length === 4, { hasil, dibuka });
+  uji("klaster ke-5 tercatat lewat, alasan batas", hasil.npKatalisLewat === 1, hasil);
+  const rows = getDb().prepare("SELECT np_katalis_alasan FROM katalis_klaster WHERE np_katalis_status = 'lewat'").all() as Array<{ np_katalis_alasan: string }>;
+  uji("alasan menyebut 'batas'", rows.length === 1 && rows[0]!.np_katalis_alasan.includes("batas"), rows);
+}
+
+console.log("== np_katalis: posisi dikelola exit langkahKeluarNp yang sama (kertasNpTick, tanpa filter arm) — TP 2× ==");
+{
+  const d = baru();
+  const now0 = T0S * 1000;
+  // Simulasikan posisi np_katalis yang sudah sukses dibuka (setara hasil bukaPosisiKatalis) — kertasNpTick memproses
+  // SEMUA arm berstatus 'aktif' tanpa filter arm, jadi exit-nya otomatis sama dengan np_mek/np_bayang/np_riset.
+  d.prepare(`INSERT INTO riset_np_kertas (arm, ca, pada, status, harga_masuk, q_token_raw, raw_awal, raw_sisa, masuk_pada, puncak_x, harga_terakhir, terakhir_pada, sukses_pada, modal_usd)
+    VALUES ('np_katalis', 'EXIT1', ?, 'aktif', 1, '1000', '1000', '1000', ?, 1, 1, ?, ?, 5)`).run(now0, now0, now0, now0);
+  const depsExit: DepsNoid = {
+    beli: async () => ({ harga: null, raw: null, gagal: "tidak dipakai" }),
+    jual: async () => ({ harga: 2.2, gagal: null }),
+    tidur: async () => {},
+    now: () => now0 + 60_000,
+  };
+  await kertasNpTick(now0 + 60_000, depsExit);
+  const row = d.prepare("SELECT tahap, sisa, raw_sisa, status FROM riset_np_kertas WHERE arm = 'np_katalis' AND ca = 'EXIT1'").get() as { tahap: number; sisa: number; raw_sisa: string; status: string };
+  uji("x = 2,2 → TP 2× jual 50%, tahap 1, sisa 0,5, tetap aktif", row.tahap === 1 && row.sisa === 0.5 && row.raw_sisa === "500" && row.status === "aktif", row);
 }
 
 _pakaiDbUntukUji(null);
