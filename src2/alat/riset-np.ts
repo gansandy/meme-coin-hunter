@@ -4,6 +4,7 @@
 //   LOG_LEVEL=error nice -n 19 node_modules/.bin/tsx src2/alat/riset-np.ts putusan <file> → terapkan putusan JSON [{ca, putusan, skor, thesis, invalidasi, sumber, limitMc, berlakuJam}]
 //   LOG_LEVEL=error nice -n 19 node_modules/.bin/tsx src2/alat/riset-np.ts ringkas      → ringkasan radar & tiga arm paper
 //   LOG_LEVEL=error nice -n 19 node_modules/.bin/tsx src2/alat/riset-np.ts tambah <ca> [x|manual] → token temuan X masuk antrean riset (v3)
+//   LOG_LEVEL=error nice -n 19 node_modules/.bin/tsx src2/alat/riset-np.ts konviksi [jam]   → kartu CONVICTION (KOL beli/averaging/konfluensi) terbaru untuk diriset
 import fs from "node:fs";
 import { daftarKandidatNp, terapkanPutusanNp, ringkasRisetNp, tambahTokenNp } from "../belajar/risetNp.js";
 import { fetchTokenInfo, buildUrl, kunciOpenApi } from "../collectors/gmgnOpen.js";
@@ -27,9 +28,16 @@ if (perintah === "daftar") {
   const sumber = process.argv[4] === "manual" ? "manual" : "x";
   console.log(JSON.stringify(await tambahTokenNp(arg, sumber, deps)));
   process.exit(0);
+} else if (perintah === "konviksi") {
+  const { getDb } = await import("../db/database.js");
+  const jam = Number(arg ?? 3);
+  const baris = getDb().prepare(`SELECT b.chain, b.ca, b.pada, round(b.mc_teks) mc, b.caller, substr(b.teks, 1, 400) teks, h.kelipatan_pengikut_24j ikut24, h.puncak_1j pk1j
+    FROM buku_call b LEFT JOIN buku_call_hasil h ON h.call_id = b.id WHERE b.sumber = 'conviction' AND b.pada > ? ORDER BY b.pada DESC`).all(Date.now() - jam * 3_600_000);
+  console.log(JSON.stringify(baris));
+  process.exit(0);
 } else if (perintah === "ringkas") {
   console.log(ringkasRisetNp().replace(/<\/?b>/g, ""));
 } else {
-  console.log("pakai: daftar [n] | putusan <file.json> | ringkas | tambah <ca> [x|manual]");
+  console.log("pakai: daftar [n] | putusan <file.json> | ringkas | tambah <ca> [x|manual] | konviksi [jam]");
   process.exit(1);
 }

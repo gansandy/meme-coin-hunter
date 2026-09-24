@@ -276,6 +276,13 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
         VALUES ('conviction', NULL, ?, 'conviction', ?, 'bot', 'call', ?, ?, ?, ?, 'mcap', 1, 0, ?, ?)`)
         .run(Math.floor(nowMs / 1000), `conviction-${h.pemicu.map((p) => p.jenis).join("+")}`, a.chain, a.ca, nowMs, s.mcap ?? a.mcap_usd, `skor ${skor}`, teks.slice(0, 2000));
     } catch (err) { logger.warn({ err: String(err) }, "conviction: catat buku_call gagal"); }
+    // PAPER conv_kartu (24 Sep ±16:30, keputusan PM sesudah 20 kartu pertama semua naik sesudah dikirim — SI 2,97×): setiap kartu = satu
+    // posisi paper di harga saat kartu (grup ujiKertas "conv_kartu", TP modal & rekening dari config). Tidak memengaruhi kartu/live.
+    if (getConfig().ujiKertas.aktif) {
+      const g = getConfig().ujiKertas.grup.find((x) => x.aktif && x.nama === "conv_kartu");
+      if (g) void import("./ujiKertas.js").then((m) => m.catatCaUji(g, a.ca!, a.chain as Chain, `conviction-${h.pemicu.map((p) => p.jenis).join("+")}`, nowMs, nowMs))
+        .catch((err) => logger.warn({ err: String(err) }, "conviction: catat paper conv_kartu gagal"));
+    }
   }
   kvSetJson("conviction_kirim_jam", kirimJam);
   if (out.kandidat || out.kartu) logger.info(out, "conviction");
