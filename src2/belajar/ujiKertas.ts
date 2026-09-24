@@ -74,15 +74,15 @@ export function nilaiBersih(x: number, modalUsd: number, feePctLeg: number, teta
 }
 
 export interface KeadaanRekening { kas: number; ekuitas: number; aktif: number; tutup: number; tidakTerisi: number; unknown: number; realisasi: number; bolehBuka: boolean; alasan: string | null }
-type BarisRek = { status: string | null; hasil_x: number | null; chain: string | null };
+type BarisRek = { status: string | null; hasil_x: number | null; chain: string | null; n_tx?: number };
 /** FUNGSI MURNI: saldo satu rekening grup (kas = modal awal − modal terpakai + nilai bersih posisi yang sudah tutup). */
-export function hitungRekening(rows: BarisRek[], rek: { modalAwalUsd: number; maksSlot: number; batasRugiUsd: number }, modalUsd: number, bersih: (x: number, chain: string | null) => number): KeadaanRekening {
+export function hitungRekening(rows: BarisRek[], rek: { modalAwalUsd: number; maksSlot: number; batasRugiUsd: number }, modalUsd: number, bersih: (x: number, chain: string | null, nTx?: number) => number): KeadaanRekening {
   let kas = rek.modalAwalUsd, ekuitas = 0, aktif = 0, tutup = 0, tidakTerisi = 0, unknown = 0, realisasi = 0;
   for (const r of rows) {
     if (r.status === "tidak_terisi") { tidakTerisi++; continue; }
     if (r.status === "unknown") { unknown++; continue; }
     kas -= modalUsd;
-    const nilai = r.hasil_x === null ? modalUsd : modalUsd * bersih(r.hasil_x, r.chain); // belum dinilai = tanda di modal
+    const nilai = r.hasil_x === null ? modalUsd : modalUsd * bersih(r.hasil_x, r.chain, r.n_tx); // belum dinilai = tanda di modal; n_tx = jumlah transaksi nyata (jual bertahap)
     if (r.status === "tutup") { tutup++; kas += nilai; realisasi += nilai - modalUsd; } else { aktif++; ekuitas += nilai; }
   }
   ekuitas += kas;

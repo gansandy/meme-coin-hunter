@@ -10,6 +10,7 @@ import { getDb } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { logger } from "../util/logger.js";
 import { quoteJup, metaJupiter, hargaSolUsd, SOL_MINT } from "./dipKonfluensi.js";
+import { bersihPaper, bersihPraReg, putarRekening, REKENING_BAKU } from "./kontrakPaper.js";
 
 export const ARM_NOID = {
   n_langsung: { tpX: 3, jendelaDtk: 0, tiapDtk: 0, acuan: null, turun: 0 },
@@ -32,7 +33,8 @@ async function solUsd(): Promise<number | null> {
   if (solCache && Date.now() - solCache.t < 60_000) return solCache.v;
   const v = await hargaSolUsd();
   if (v) solCache = { v, t: Date.now() };
-  return v ?? solCache?.v ?? null;
+  // cadangan hanya bila ≤ 10 mnt (Astra 24 Sep: harga SOL basi tanpa batas = kelipatan salah diam-diam)
+  return v ?? (solCache && Date.now() - solCache.t < 600_000 ? solCache.v : null);
 }
 async function desimalMint(ca: string): Promise<number | null> {
   if (desimal.has(ca)) return desimal.get(ca)!;
@@ -134,30 +136,52 @@ export async function noidKertasTick(deps: DepsNoid = DEPS_ASLI, maks = 20): Pro
       continue;
     }
     const x = q.harga / r.harga_masuk;
-    db.prepare("UPDATE noid_kertas SET n_quote = n_quote + 1, terakhir_pada = ?, harga_terakhir = ?, puncak_x = MAX(COALESCE(puncak_x, 0), ?) WHERE id = ?").run(now, q.harga, x, r.id);
+    db.prepare("UPDATE noid_kertas SET n_quote = n_quote + 1, terakhir_pada = ?, sukses_pada = ?, q_gagal = NULL, harga_terakhir = ?, puncak_x = MAX(COALESCE(puncak_x, 0), ?) WHERE id = ?").run(now, now, q.harga, x, r.id);
     if (x >= a.tpX) db.prepare("UPDATE noid_kertas SET status = 'tutup', harga_keluar = ?, keluar_pada = ?, alasan = ? WHERE id = ?").run(q.harga, now, `TP ${a.tpX}×`, r.id);
   }
   return n;
 }
 
-/** Ringkasan per arm untuk /ujikertas. PnL memakai quote (fee AMM & slippage sudah di dalam) + biaya jaringan ±$0,002/tx. */
-export function ringkasNoidKertas(): string {
+/** Ringkasan per arm untuk /ujikertas (kontrak paper v2, sama dengan riset new pair):
+ *  - TERREALISASI (tutup) terpisah dari BELUM TERREALISASI (aktif, mark = quote jual SUKSES ≤ 30 mnt, tanpa kegagalan sesudahnya);
+ *    mark basi / quote gagal / belum pernah di-quote = UNKNOWN (dihitung terpisah, tidak masuk angka belum terealisasi maupun praregistrasi),
+ *    dinilai 0 pada baris STRES.
+ *  - Biaya: bersihPaper (konservatif GMGN, fungsi yang sama dengan rekening) + baris praregistrasi bersihPraReg (biaya Jupiter
+ *    (x·0,9875²·5 − 0,004)/5 − 1, satu-satunya rumus di wa-noid-24sep.md).
+ *  - Rekening $50/10 slot DIPUTAR ULANG KRONOLOGIS (putarRekening) dan hanya DILAPORKAN: aturan noid dibekukan sebelum data tanpa batas kas,
+ *    jadi entri tetap dibuka; baris ini menyebut berapa entri yang TIDAK akan terdanai oleh rekening $50. */
+export function ringkasNoidKertas(nowMs = Date.now()): string {
   const cfg = getConfig().ujiKertas;
-  const rows = getDb().prepare("SELECT arm, status, harga_masuk, harga_keluar, harga_terakhir FROM noid_kertas").all() as Array<{ arm: ArmNoid; status: string; harga_masuk: number | null; harga_keluar: number | null; harga_terakhir: number | null }>;
+  const rows = getDb().prepare("SELECT arm, status, harga_masuk, harga_keluar, harga_terakhir, sukses_pada, q_gagal, masuk_pada, keluar_pada FROM noid_kertas").all() as Array<{ arm: ArmNoid; status: string;
+    harga_masuk: number | null; harga_keluar: number | null; harga_terakhir: number | null; sukses_pada: number | null; q_gagal: string | null; masuk_pada: number | null; keluar_pada: number | null }>;
   if (!rows.length) return `\n<b>Paper noid</b> (WA, ${cfg.noid.aktif ? "aktif" : "mati"}): belum ada call.`;
-  const baris = [`\n<b>Paper noid</b> (WA Moonchad, $${cfg.modalUsd}/call, quote Jupiter; sampai ${new Date(cfg.noid.sampaiMs + 7 * 3_600_000).toISOString().slice(5, 16).replace("T", " ")} WIB)`];
+  const m = cfg.modalUsd;
+  const baris = [`\n<b>Paper noid</b> (WA Moonchad, $${m}/call, quote Jupiter, kontrak paper v2; sampai ${new Date(cfg.noid.sampaiMs + 7 * 3_600_000).toISOString().slice(5, 16).replace("T", " ")} WIB)`];
   for (const arm of Object.keys(ARM_NOID) as ArmNoid[]) {
     const a = rows.filter((r) => r.arm === arm);
     const st: Record<string, number> = {};
     for (const r of a) st[r.status] = (st[r.status] ?? 0) + 1;
-    let pnl = 0, terbuka = 0;
+    let real = 0, realPra = 0, belum = 0, belumPra = 0, stres = 0, unknown = 0;
+    const kronologi: Array<{ masuk: number; keluar: number | null; nilaiKeluar: number | null }> = [];
     for (const r of a) {
-      if (!r.harga_masuk) continue;
-      const x = r.status === "tutup" ? r.harga_keluar! / r.harga_masuk : r.harga_terakhir ? r.harga_terakhir / r.harga_masuk : null;
-      if (x === null) { terbuka++; continue; }
-      pnl += x * cfg.modalUsd - cfg.modalUsd - 0.004;
+      if (!r.harga_masuk || (r.status !== "aktif" && r.status !== "tutup")) continue;
+      if (r.status === "tutup") {
+        const x = r.harga_keluar! / r.harga_masuk;
+        const v = m * bersihPaper(x) - m;
+        real += v; stres += v; realPra += m * bersihPraReg(x) - m;
+        kronologi.push({ masuk: r.masuk_pada ?? 0, keluar: r.keluar_pada ?? r.masuk_pada ?? 0, nilaiKeluar: m * bersihPaper(x) });
+        continue;
+      }
+      kronologi.push({ masuk: r.masuk_pada ?? 0, keluar: null, nilaiKeluar: null });
+      const segar = !!r.harga_terakhir && r.sukses_pada !== null && !r.q_gagal && nowMs - r.sukses_pada <= 30 * 60_000;
+      stres += m * bersihPaper(segar ? r.harga_terakhir! / r.harga_masuk : 0) - m;
+      if (!segar) { unknown++; continue; }
+      const x = r.harga_terakhir! / r.harga_masuk;
+      belum += m * bersihPaper(x) - m;
+      belumPra += m * bersihPraReg(x) - m;
     }
-    baris.push(`${arm} (TP ${ARM_NOID[arm].tpX}×): ${a.length} call · ${Object.entries(st).map(([k, v]) => `${k} ${v}`).join(", ")} · PnL $${pnl.toFixed(2)}${terbuka ? ` (+${terbuka} tanpa quote jual)` : ""}`);
+    const k = putarRekening(kronologi, REKENING_BAKU, m);
+    baris.push(`${arm} (TP ${ARM_NOID[arm].tpX}×): ${a.length} call · ${Object.entries(st).map(([kk, v]) => `${kk} ${v}`).join(", ")} · terealisasi $${real.toFixed(2)} · belum terealisasi (mark segar) $${belum.toFixed(2)}${unknown ? ` · ${unknown} UNKNOWN (mark basi/gagal)` : ""} · stres $${stres.toFixed(2)} · biaya Jupiter praregistrasi: terealisasi $${realPra.toFixed(2)}, belum $${belumPra.toFixed(2)} · rekening $50 kronologis: ${k.terdanai} terdanai${k.tidakTerdanai ? `, ${k.tidakTerdanai} TIDAK TERDANAI` : ""}, slot maks ${k.slotMaks}`);
   }
   return baris.join("\n");
 }

@@ -3,7 +3,8 @@
 import Database from "better-sqlite3";
 import { jalankanMigrasiKe, _pakaiDbUntukUji } from "../db/database.js";
 import { getConfig } from "../config.js";
-import { catatCallNoid, noidKertasTick, type DepsNoid } from "../belajar/noidKertas.js";
+import { catatCallNoid, noidKertasTick, ringkasNoidKertas, type DepsNoid } from "../belajar/noidKertas.js";
+import { bersihPaper, bersihPraReg, putarRekening, REKENING_BAKU } from "../belajar/kontrakPaper.js";
 
 let lulus = 0, gagal = 0;
 const uji = (n: string, ok: boolean, d?: unknown) => { if (ok) { lulus++; console.log(`  ✓ ${n}`); } else { gagal++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
@@ -104,6 +105,38 @@ console.log("== call kedua CA sama diabaikan; sesudah sampaiMs tidak dicatat; CA
   uji("sesudah sampaiMs → false", (await catatCallNoid("CA9", dl.jam.t, dl)) === false);
   uji("0x… → false", (await catatCallNoid("0x" + "a".repeat(40), T0, deps([1], () => 1))) === false);
   uji("hanya 3 baris", (d.prepare("SELECT count(*) n FROM noid_kertas").get() as { n: number }).n === 3);
+}
+
+console.log("== ringkasan kontrak v2: sukses_pada, mark basi = stres 0 (probe Astra) ==");
+{
+  const d = baru();
+  const m = cfg.modalUsd;
+  let jual: number | null = 2;
+  const dp = deps([1], () => jual);
+  await catatCallNoid("CA1", T0, dp);
+  await tungguPk20();
+  await noidKertasTick(dp);
+  uji("quote jual sukses → sukses_pada terisi, q_gagal kosong", baris(d, "n_langsung").sukses_pada === dp.jam.t && baris(d, "n_langsung").q_gagal === null, baris(d, "n_langsung"));
+  let t = ringkasNoidKertas(dp.jam.t);
+  const v2 = (m * bersihPaper(2) - m).toFixed(2);
+  uji("mark segar: belum terealisasi = stres; praregistrasi (biaya Jupiter) ikut", t.includes(`belum terealisasi (mark segar) $${v2}`) && t.includes(`stres $${v2}`)
+    && t.includes(`belum $${(m * bersihPraReg(2) - m).toFixed(2)}`), t.split("\n")[1]);
+  jual = null; dp.jam.t += 60_000;
+  await noidKertasTick(dp);
+  t = ringkasNoidKertas(dp.jam.t);
+  uji("quote jual gagal → UNKNOWN (tidak masuk belum terealisasi / praregistrasi), stres = nilai 0, tidak ada penutupan", t.includes("1 UNKNOWN (mark basi/gagal)")
+    && t.includes("belum terealisasi (mark segar) $0.00") && t.includes("belum $0.00") && t.includes(`stres $${(m * bersihPaper(0) - m).toFixed(2)}`) && baris(d, "n_langsung").status === "aktif", t.split("\n")[1]);
+}
+
+console.log("== rekening $50 kronologis (probe Astra: 11 entri serentak; tinjauan: saldo akhir saja tidak cukup) ==");
+{
+  const n11 = Array.from({ length: 11 }, (_, i) => ({ masuk: 1000 + i, keluar: i < 6 ? 5000 + i : null, nilaiKeluar: i < 6 ? 15 : null }));
+  const r = putarRekening(n11, REKENING_BAKU, 5);
+  uji("11 entri serentak → 10 terdanai, 1 TIDAK terdanai walau 6 kemudian untung (saldo akhir positif)", r.terdanai === 10 && r.tidakTerdanai === 1 && r.slotMaks === 10 && r.kasAkhir > 0, r);
+  const berurutan = Array.from({ length: 11 }, (_, i) => ({ masuk: i * 10, keluar: i * 10 + 5, nilaiKeluar: 5 }));
+  uji("11 entri berurutan (keluar sebelum masuk berikut) → semua terdanai", putarRekening(berurutan, REKENING_BAKU, 5).tidakTerdanai === 0);
+  const rugi = Array.from({ length: 8 }, (_, i) => ({ masuk: i * 10, keluar: i * 10 + 5, nilaiKeluar: 0 }));
+  uji("batas rugi $25: sesudah 5 rugi penuh, entri berikut ditolak", putarRekening(rugi, REKENING_BAKU, 5).tidakTerdanai === 3, putarRekening(rugi, REKENING_BAKU, 5));
 }
 
 _pakaiDbUntukUji(null);

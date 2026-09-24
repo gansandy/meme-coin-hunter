@@ -7,8 +7,8 @@
 import { getDb, kvGet, kvSet } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { fetchKlineOpenRentang, fetchTokenInfo } from "../collectors/gmgnOpen.js";
-import { hitungRekening, nilaiBersih, type KeadaanRekening } from "./ujiKertas.js";
-import { biayaTetapPerTxUsd, feeTotalPct } from "../dagang/biaya.js";
+import { hitungRekening, type KeadaanRekening } from "./ujiKertas.js";
+import { bersihPaper } from "./kontrakPaper.js";
 import { logger } from "../util/logger.js";
 import { notify } from "../events.js";
 
@@ -21,7 +21,7 @@ export const ARM_DIP = ["d70", "s50", "k15"] as const;
 // RUNNER-DIP (24 Sep 2026 ±09:00, riset docs/riset/runner-dip-24sep.md, dibekukan sebelum data prospektif): sinyal = call PERTAMA
 // sebuah token Solana (umur ≤ 30 hari) di MC $1–20 jt dari buku_call. r70/r80 = tunggu tutup ≤ 30 % / 20 % PUNCAK sejak sinyal, jual
 // tutup ≥ 1,5×, 7 hari, tanpa SL; rk = KONTROL masuk langsung. Backtest 3–17 Sep (lilin 15 mnt, biaya Jupiter): r70 +21 % (n104),
-// r80 +26 % (n93, menang 74 %), rk −2 %; pembanding token yang TIDAK pernah ≥ $1 jt: dip jauh lebih buruk (−21…+13 %).
+// r80 +26 % (n93, menang 74 %), rk −2 %. KOREKSI 09:00: pembanding as-of (call pertama $200K–$1 jt) sama baiknya → syarat ≥ $1 jt bukan kunci.
 export const ARM_RUNNER = ["r70", "r80", "rk"] as const;
 export const ATURAN_RUNNER = { mcMin: 1_000_000, mcMaks: 20_000_000, umurTokenMaksHari: 30, tpX: 1.5, slipMasuk: 1.02, slipKeluar: 0.98, mulaiDetik: 120, umurJam: 168 } as const;
 export type ArmDip = (typeof ARM_DIP)[number] | (typeof ARM_RUNNER)[number];
@@ -142,7 +142,7 @@ function rekeningD(arm: ArmDip, nowS = Math.floor(Date.now() / 1000)): KeadaanRe
   // arm runner lebih sering bersinyal (±8 token/hari) → slot lebih banyak supaya uji tidak tertahan kapasitas; batas rugi tetap setengah modal
   const rek = (ARM_RUNNER as readonly string[]).includes(arm) ? { modalAwalUsd: 100, maksSlot: 20, batasRugiUsd: 50 } : { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 };
   const rows = getDb().prepare("SELECT status, harga_masuk, harga_keluar, harga_terakhir, chain, dinilai_sampai, keluar_ts FROM dip_kertas WHERE arm = ? AND status IN ('aktif','tutup','belum_selesai')").all(arm) as Array<{ status: string; harga_masuk: number; harga_keluar: number | null; harga_terakhir: number | null; chain: string; dinilai_sampai: number | null; keluar_ts: number | null }>;
-  const bersih = (x: number, ch: string | null) => nilaiBersih(x, cfg.modalUsd, feeTotalPct({ chain: ch }), biayaTetapPerTxUsd(ch));
+  const bersih = (x: number, ch: string | null) => bersihPaper(x, ch ?? "solana"); // kontrak v2: fungsi yang sama dengan evaluator
   const nilai = (stres: boolean) => rows.map((r) => {
     if (r.status === "tutup") return { status: "tutup", chain: r.chain, hasil_x: (r.harga_keluar ?? 0) / r.harga_masuk };
     // aktif / belum_selesai (termasuk keluar diputuskan tanpa quote jual) = BELUM TERSELESAIKAN: tetap memakai modal & slot
@@ -169,7 +169,13 @@ export async function metaJupiter(mint: string): Promise<MetaToken | null> {
 }
 export async function quoteJup(input: string, output: string, amount: string): Promise<string | null> {
   const r = await fetch(`${JUP}/swap/v1/quote?inputMint=${input}&outputMint=${output}&amount=${amount}&slippageBps=300`, { signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  // kode galat Jupiter ikut di pesan (Astra 24 Sep): "tidak ada rute" harus bisa dibedakan dari 400 permintaan salah / 429 / 5xx
+  if (!r.ok) {
+    const badan = await r.text().catch(() => "");
+    let kode = "";
+    try { const j = JSON.parse(badan) as { errorCode?: string; error?: string }; kode = j.errorCode ?? j.error ?? ""; } catch { kode = badan.slice(0, 60); }
+    throw new Error(`HTTP ${r.status}${kode ? ` ${String(kode).slice(0, 60)}` : ""}`);
+  }
   const q = (await r.json()) as { outAmount?: string };
   return q.outAmount && Number(q.outAmount) > 0 ? q.outAmount : null;
 }
@@ -200,7 +206,8 @@ export async function quoteKeluar(ca: string, raw: string): Promise<{ harga: num
 /** Catat sinyal baru (dipanggil conviction.ts) untuk semua arm. Aset non-meme (tag Jupiter) dicatat 'dikecualikan'. */
 export async function catatSinyalD(ca: string, handle: string, pada: number, mc: number | null): Promise<boolean> {
   const db = getDb();
-  if (db.prepare("SELECT 1 FROM dip_kertas WHERE chain = 'solana' AND ca = ? LIMIT 1").get(ca)) return false;
+  // hanya arm konfluensi (baris runner r70/r80/rk untuk token yang sama TIDAK boleh menelan sinyal conv — tinjauan 24 Sep)
+  if (db.prepare("SELECT 1 FROM dip_kertas WHERE chain = 'solana' AND ca = ? AND arm IN ('d70','s50','k15') LIMIT 1").get(ca)) return false;
   const meta = await metaJupiter(ca);
   const tagPada = Date.now();
   const tagBukan = (meta?.tags ?? []).find((t) => TAG_BUKAN_MEME.includes(t.toLowerCase()));
@@ -240,7 +247,7 @@ export async function dipKertasTick(nowMs = Date.now(), maks = 12, deps: DepsDip
       if (qk.harga !== null) db.prepare("UPDATE dip_kertas SET status = 'tutup', harga_keluar = ?, q_harga_keluar = ?, q_keluar_pada = ? WHERE id = ?").run(qk.harga, qk.harga, nowMs, r.id);
       // Tanpa quote jual: posisi BELUM TERSELESAIKAN (v5, Astra) — bukan tutup, harga_keluar tetap NULL; nilai 0 hanya di valuasi STRES.
       // Dicoba ulang tiap tick; sesudah 7 hari sejak keputusan keluar → status 'belum_selesai' (final, dilaporkan terpisah, tetap di penyebut).
-      else if (nowS - r.keluar_ts > 7 * 86_400) db.prepare("UPDATE dip_kertas SET status = 'belum_selesai', q_gagal = ? WHERE id = ?").run([r.q_gagal, `${qk.gagal} 7 hari tanpa rute jual`].filter(Boolean).join("; "), r.id);
+      else if (nowS - r.keluar_ts > 7 * 86_400) db.prepare("UPDATE dip_kertas SET status = 'belum_selesai', q_gagal = ? WHERE id = ?").run([r.q_gagal, `${qk.gagal} (belum terselesaikan 7 hari)`].filter(Boolean).join("; "), r.id);
       continue;
     }
     const dariS = r.dinilai_sampai !== null ? r.dinilai_sampai + 1 : t0 - 60;
