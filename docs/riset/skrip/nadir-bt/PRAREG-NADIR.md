@@ -1,0 +1,83 @@
+# Praregistrasi: varian paper "NADIR" (nadir_e3 / nadir_e2)
+
+Ditulis SEBELUM data uji maju terkumpul, mengunci aturan yang akan dinilai. Dasar: `HASIL-NADIR.md` bagian
+**"v2 — tanpa survivorship"** (koreksi Astra atas bias look-ahead pada level seleksi sampel di v1). Token
+Solana/Robinhood yang sesudah alert KOL pertama naik ≥3× lalu turun ke 10–30% dari puncak (kapitulasi 70–90%,
+"masih hidup" TIDAK disyaratkan — itulah koreksi v2): **N0 exit ET +13,4%/posisi (n189, CI90 [+4,9%; +22,0%])**,
+**E3 +11,9%** (CI90 [+0,1%; +24,0%], signifikan tipis) — positif di KEDUA chain dan KEDUA paruh waktu backtest.
+Diuji MAJU (forward test) di paper, TIDAK dipakai untuk kartu/eksekusi/live.
+
+## Aturan pemicu (dikunci — `src2/belajar/nadir.ts`, job `nadir` tiap 60 dtk)
+
+Untuk setiap token Solana/Robinhood dengan alert BELI KOL **pertama** (`kol_alert`, kursor incremental) ≤14 hari
+lalu:
+- **A** = harga: snapshot `token_snapshots` PERTAMA dengan `ts >= waktu alert pertama`.
+- **P** (puncak) = harga TERTINGGI causal sejak alert (inkremental, state di `nadir_status`), termasuk A sendiri.
+- **H** (harga kini) = snapshot TERBARU dengan `ts <= 10 mnt sebelum sekarang`; lebih basi dari itu = tidak dinilai
+  (tidak memicu tick ini, dicoba lagi tick berikutnya).
+- **PEMICU** (SATU kali per token, lalu baris beku): `P >= 3×A` **DAN** `0,10×P <= H <= 0,30×P`.
+- Saat terpicu → `catatCaUji` ke SEMUA grup `ujiKertas` aktif berawalan `nadir_`, pengirim `"nadir"`, harga masuk
+  = harga GMGN LIVE saat itu (bukan H dari snapshot — H hanya dicatat di `nadir_status.harga_masuk` sebagai
+  informasi/penyebut, konsisten dengan pola grup lain di `ujiKertas.ts`).
+- TANPA look-ahead: hanya snapshot `ts <= nowMs` dipakai di semua langkah.
+
+## Dua grup (exit — lihat batasan di bawah)
+
+- **nadir_e3** (proksi exit **E3** backtest = jual SEMUA di 3×): `tpModalX: 3, moonbagX: 3` → mekanik ujiKertas
+  menjual semua modal begitu TP 3× tersentuh (tpModalX === moonbagX). Rekening paper $50 / 10 slot / batas rugi
+  $25 (pola sama dengan `conv_f`/`conv_a`/`conv_kartu3x_semua`).
+- **nadir_e2** (**APROKSIMASI** exit **ET** backtest, BUKAN persis): `tpModalX: 2, moonbagX: 14` → jual 50% di
+  2×, sisa (moonbag) ditahan tanpa batas atas eksplisit (14× dipakai sebagai plafon jauh, praktiknya jarang
+  tersentuh). Rekening paper sama.
+  - **PENTING**: ET backtest sebenarnya adalah **50% @2× → 25% @4× → sisa TRAILING −40% dari puncak sejak masuk
+    → stop −60%** (hanya sebelum 2×) — mekanik ujiKertas (`jalankanExit`/`nilaiHasil` di `ujiKertas.ts`) TIDAK
+    punya trailing/stop bertingkat seperti itu. `nadir_e2` HANYA pembanding kasar berjalan; **ET PERSIS wajib
+    dinilai ulang OFFLINE** dari harga mentah yang tersimpan (`token_snapshots` sepanjang umur posisi
+    `nadir_e2`/`nadir_e3`, sama seperti `bt-nadir-v2.cjs`) sebelum dipakai untuk keputusan go/no-go akhir.
+- Kedua grup dipasang lewat skrip `saveConfig` pola `hd21.ts` (BUKAN default `config.ts` — grup paper baru
+  selalu dipasang lewat skrip server, sama seperti `conv_kartu3x_semua`).
+
+## Metrik
+
+PnL bersih rekening (`nilaiBersih`/`hitungRekening`, sudah bersih biaya) **per chain** (Solana, Robinhood
+dipisah), plus versi "tanpa 2 posisi terbaik" (buang outlier tunggal) — sama seperti ditampilkan
+`ringkasUjiKertas()`. Untuk `nadir_e2`, angka ujiKertas HANYA indikatif sampai ET dinilai ulang offline (lihat
+di atas).
+
+## Evaluasi paling awal
+
+Yang **lebih dulu tercapai** dari:
+1. ≥30 posisi **tutup** per chain (gabungan `nadir_e3`+`nadir_e2` dihitung terpisah per grup), ATAU
+2. **18 Oktober 2026**.
+
+Sebelum itu, angka boleh dilihat (transparansi, `/ujikertas`), tapi tidak dipakai untuk keputusan go/no-go.
+
+## Kriteria lulus
+
+Positif SESUDAH biaya **dan** PnL "tanpa 2 posisi terbaik" ≥0 di Solana **ATAU** Robinhood (tidak perlu
+keduanya — backtest v2 signifikan di kedua chain terpisah untuk ET, tapi E3 gabungan hanya signifikan tipis),
+**dan** arah konsisten dengan backtest v2 (positif, bukan berbalik negatif seperti terjadi pada R1/R2 di v1).
+
+## Tanggal mulai
+
+Hari grup `nadir_e3`/`nadir_e2` diaktifkan di server (`saveConfig`, skrip pola `hd21.ts`), BUKAN tanggal dokumen
+ini ditulis (25 Sep 2026). Grup belum aktif sampai pemilik menjalankan skrip config di server.
+
+## Batasan yang diwariskan dari backtest v2
+
+- Tanpa saringan GMGN (rug/honeypot/bundler/top10/scam-transfer-in) di titik pemicu — versi live ini JUGA tanpa
+  saringan itu (konsisten dengan definisi backtest N0), jadi hasil paper bisa lebih optimis dari versi yang
+  disaring.
+- Ambang "mati" (backtest v2: diam >24 jam & harga <5% → nilai 0) TIDAK direplikasi di job live ini — ujiKertas
+  menilai posisi lewat kline GMGN langsung (`ujiKertasNilaiTick`), bukan lewat aturan mark-to-last/mati eksplisit.
+- Satu periode in-sample dipakai untuk mengunci aturan (3–21 Sep 2026); ini uji maju PERTAMA di luar sampel itu.
+
+## Kode
+
+- State/pemicu: `src2/belajar/nadir.ts` (`langkahNadir` fungsi murni, `nadirTick` job DB, `grupNadirAktif`,
+  `ringkasNadir`).
+- Tabel state: migrasi `140_nadir_status.sql` (`nadir_status`, CREATE-only).
+- Config grup: `ujiKertas.grup[]` (`src2/config.ts`), dipasang lewat skrip pola `hd21.ts` — TIDAK masuk default.
+- Titik pakai `hanyaData.jobIzin`: `src2/config.ts` (dua daftar default).
+- Ringkasan: `/ujikertas` → `ringkasNadir()` (`src2/telegram/bot.ts`).
+- Uji: `src2/alat/uji-nadir.ts`.

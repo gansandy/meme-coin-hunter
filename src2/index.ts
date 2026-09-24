@@ -134,6 +134,14 @@ async function main(): Promise<void> {
       const { noidKertasTick } = await import("./belajar/noidKertas.js");
       await noidKertasTick();
     });
+    // NADIR (25 Sep 2026, docs/riset/skrip/nadir-bt/HASIL-NADIR.md v2 + PRAREG-NADIR.md, uji maju): pump >=3x
+    // sesudah alert KOL pertama lalu kapitulasi 10–30% dari puncak -> catat ke uji kertas grup nadir_* (paper,
+    // TANPA kartu/eksekusi). Tiap 60 dtk, <=400 token/tick.
+    registerJob("nadir", () => 60_000, async () => {
+      if (!getConfig().ujiKertas.aktif) return;
+      const { nadirTick } = await import("./belajar/nadir.js");
+      await nadirTick();
+    });
     // RISET NEW PAIR (24 Sep 2026): radar kandidat tiap 5 mnt + paper (isi putusan Claude, exit bertahap) tiap 60 dtk.
     registerJob("riset-np", () => 300_000, async () => {
       if (!getConfig().risetNp.aktif) return;
