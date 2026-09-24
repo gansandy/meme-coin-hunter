@@ -41,7 +41,7 @@ async function desimalMint(ca: string): Promise<number | null> {
   desimal.set(ca, m.decimals);
   return m.decimals;
 }
-const DEPS_ASLI: DepsNoid = {
+export const DEPS_ASLI: DepsNoid = {
   beli: async (ca, modal) => {
     const [sol, dec] = await Promise.all([solUsd(), desimalMint(ca)]);
     if (!sol || dec === null) return { harga: null, raw: null, gagal: "beli: harga SOL/desimal tidak ada" };

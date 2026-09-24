@@ -131,6 +131,17 @@ async function main(): Promise<void> {
       const { noidKertasTick } = await import("./belajar/noidKertas.js");
       await noidKertasTick();
     });
+    // RISET NEW PAIR (24 Sep 2026): radar kandidat tiap 5 mnt + paper (isi putusan Claude, exit bertahap) tiap 60 dtk.
+    registerJob("riset-np", () => 300_000, async () => {
+      if (!getConfig().risetNp.aktif) return;
+      const { radarNpTick } = await import("./belajar/risetNp.js");
+      await radarNpTick();
+    });
+    registerJob("riset-np-kertas", () => 60_000, async () => {
+      if (!getConfig().risetNp.aktif) return;
+      const { kertasNpTick } = await import("./belajar/risetNp.js");
+      await kertasNpTick();
+    });
     // TOPIK ⚡ EARLY (23 Sep 2026): alpha pertama pada token ≤ 60 mnt → cek Ponyin paralel → kartu (tiap 10 dtk).
     registerJob("early", () => 10_000, async () => {
       if (!getConfig().early.aktif) return;

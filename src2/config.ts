@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -2453,6 +2453,26 @@ export const ConfigSchema = z.object({
     labelChat: z.string().default("wa:moonchad"),                // label chat di dm_pantau (dicocokkan ujiKertas.grup[].chat)
   }).default({ aktif: false, grup: ["moonchad", "bot scan"], labelChat: "wa:moonchad" }),
   // UJI KERTAS GRUP EARLY (23 Sep 2026, pemilik) — TERPISAH dari sinyal utama; lihat src2/belajar/ujiKertas.ts.
+  // RISET NEW PAIR (24 Sep 2026, PM): radar GMGN rank + riset Claude 30 mnt + paper np_mek vs np_riset. Lihat belajar/risetNp.ts.
+  // Gerbang v1 dari "A complete (meme)coin guide" (holder terpusat, bundler, vol vs MC, jangan tangkap pisau jatuh); nilai mentah disimpan.
+  risetNp: z.object({
+    aktif: z.boolean().default(false),
+    armMek: z.boolean().default(true),                 // pembanding tanpa riset (sampel 1/2 yang lolos gerbang)
+    maksMekPerJam: z.number().int().min(0).default(6),
+    maksQuotePerTick: z.number().int().min(1).default(15),   // anggaran quote Jupiter per tick 60 dtk (exit dulu, lalu ENTRY, bayang, LIMIT)
+    maksLimitAktif: z.number().int().min(0).default(10),
+    gerbang: z.object({
+      umurMaksJam: z.number().default(6),
+      mcMin: z.number().default(30_000),
+      mcMaks: z.number().default(2_000_000),
+      top10Maks: z.number().default(0.3),
+      bundlerMaks: z.number().default(0.3),
+      rugMaks: z.number().default(0.3),
+      volMcMin: z.number().default(0.5),              // volume 1 jam ÷ MC
+      mcPerPuncakMin: z.number().default(0.5),        // MC sekarang ≥ 50 % puncak (bukan sisa dump)
+      butuhSosial: z.boolean().default(true),
+    }).default({ umurMaksJam: 6, mcMin: 30_000, mcMaks: 2_000_000, top10Maks: 0.3, bundlerMaks: 0.3, rugMaks: 0.3, volMcMin: 0.5, mcPerPuncakMin: 0.5, butuhSosial: true }),
+  }).default({ aktif: false, armMek: true, maksMekPerJam: 6, maksQuotePerTick: 15, maksLimitAktif: 10, gerbang: { umurMaksJam: 6, mcMin: 30_000, mcMaks: 2_000_000, top10Maks: 0.3, bundlerMaks: 0.3, rugMaks: 0.3, volMcMin: 0.5, mcPerPuncakMin: 0.5, butuhSosial: true } }),
   ujiKertas: z.object({
     aktif: z.boolean().default(true),
     maksNilaiPerTick: z.number().int().min(1).default(10),
