@@ -121,7 +121,9 @@ export function hitungRekening(rows: BarisRek[], rek: { modalAwalUsd: number; ma
   let kas = rek.modalAwalUsd, ekuitas = 0, aktif = 0, tutup = 0, tidakTerisi = 0, unknown = 0, realisasi = 0;
   for (const r of rows) {
     if (r.status === "tidak_terisi") { tidakTerisi++; continue; }
-    if (r.status === "unknown") { unknown++; continue; }
+    // menunggu_harga (baris A, belum ada harga GMGN/snapshot sama sekali) belum punya harga masuk nyata —
+    // digabung ke hitungan "unknown" (bukan posisi terbuka, tidak memakan kas/slot) sampai terisi atau lewat 30 mnt.
+    if (r.status === "unknown" || r.status === "menunggu_harga") { unknown++; continue; }
     kas -= modalUsd;
     const nilai = r.hasil_x === null ? modalUsd : modalUsd * bersih(r.hasil_x, r.chain, r.n_tx); // belum dinilai = tanda di modal; n_tx = jumlah transaksi nyata (jual bertahap)
     if (r.status === "tutup") { tutup++; kas += nilai; realisasi += nilai - modalUsd; } else { aktif++; ekuitas += nilai; }
@@ -132,7 +134,7 @@ export function hitungRekening(rows: BarisRek[], rek: { modalAwalUsd: number; ma
     : kas < modalUsd ? `kas kurang ($${kas.toFixed(2)})` : null;
   return { kas, ekuitas, aktif, tutup, tidakTerisi, unknown, realisasi, bolehBuka: alasan === null, alasan };
 }
-function keadaanRekeningGrup(g: GrupUji): KeadaanRekening | null {
+export function keadaanRekeningGrup(g: GrupUji): KeadaanRekening | null {
   if (!g.rekening) return null;
   const modal = getConfig().ujiKertas.modalUsd;
   const rows = getDb().prepare("SELECT status, hasil_x, chain FROM uji_kertas WHERE grup = ?").all(g.nama) as BarisRek[];
@@ -149,6 +151,51 @@ async function tebakChain(ca: string): Promise<Chain | null> {
   } catch { return null; }
 }
 
+export interface HargaSnapshotUji { harga: number; ts: number; arah: "sebelum" | "sesudah" }
+/** FALLBACK HARGA (25 Sep 2026, baris A — GMGN OpenAPI bisa mem-ban/401, contoh 24 Sep 20:00-22:15 WIB): harga
+ *  token_snapshots TERDEKAT ke waktu kartu `targetMs` — SELALU dijangkarkan ke `targetMs`, BUKAN saat fungsi
+ *  ini dipanggil, jadi aman dipanggil ulang (retry) tanpa look-ahead/lookback yang menguntungkan. Urutan:
+ *  snapshot ≤ 10 mnt SEBELUM targetMs (paling dekat); tak ada → snapshot PERTAMA ≤ 5 mnt SESUDAH targetMs.
+ *  Tak ada keduanya (token tak pernah dipotret dekat waktu itu) → null. */
+export function cariHargaSnapshotUji(chain: Chain, ca: string, targetMs: number): HargaSnapshotUji | null {
+  const db = getDb();
+  const tok = db.prepare("SELECT id FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(chain, ca) as { id: number } | undefined;
+  if (!tok) return null;
+  const sebelum = db.prepare(`SELECT ts, price_usd h FROM token_snapshots WHERE token_id = ? AND ts <= ? AND ts >= ? AND price_usd > 0
+    ORDER BY ts DESC LIMIT 1`).get(tok.id, targetMs, targetMs - 10 * 60_000) as { ts: number; h: number } | undefined;
+  if (sebelum) return { harga: sebelum.h, ts: sebelum.ts, arah: "sebelum" };
+  const sesudah = db.prepare(`SELECT ts, price_usd h FROM token_snapshots WHERE token_id = ? AND ts > ? AND ts <= ? AND price_usd > 0
+    ORDER BY ts ASC LIMIT 1`).get(tok.id, targetMs, targetMs + 5 * 60_000) as { ts: number; h: number } | undefined;
+  return sesudah ? { harga: sesudah.h, ts: sesudah.ts, arah: "sesudah" } : null;
+}
+
+/** Baris "menunggu_harga" (baris A): dipanggil tiap tick nilai (ujiKertasNilaiTick) SEBELUM evaluasi lilin —
+ *  coba isi harga_masuk dari snapshot DI WAKTU KARTU (cariHargaSnapshotUji, tanpa look-ahead). Lewat 30 mnt
+ *  sejak kartu tanpa harga sama sekali (GMGN maupun snapshot) → "unknown" (permanen, alasan sama seperti lama
+ *  supaya skrip perbaiki-uji-unknown.ts tetap bisa menemukannya bila suatu saat snapshot baru muncul). */
+export function ujiKertasIsiHargaMenunggu(nowMs = Date.now()): number {
+  const db = getDb();
+  const rows = db.prepare(`SELECT id, grup, chain, ca, pada FROM uji_kertas WHERE status = 'menunggu_harga' ORDER BY pada LIMIT 50`)
+    .all() as Array<{ id: number; grup: string; chain: string; ca: string; pada: number }>;
+  let n = 0;
+  for (const r of rows) {
+    const snap = cariHargaSnapshotUji(r.chain as Chain, r.ca, r.pada);
+    if (snap) {
+      const g = getConfig().ujiKertas.grup.find((x) => x.nama === r.grup);
+      const rek = g ? keadaanRekeningGrup(g) : null;
+      const status = rek && !rek.bolehBuka ? "tidak_terisi" : "aktif";
+      const alasan = status === "tidak_terisi" ? `${rek!.alasan} · harga_snapshot` : "harga_snapshot";
+      db.prepare("UPDATE uji_kertas SET harga_masuk = ?, status = ?, alasan_status = ?, dinilai_sampai = ? WHERE id = ?")
+        .run(snap.harga, status, alasan, nowMs, r.id);
+      n++;
+    } else if (nowMs - r.pada > 30 * 60_000) {
+      db.prepare("UPDATE uji_kertas SET status = 'unknown', alasan_status = 'harga GMGN tidak tersedia' WHERE id = ?").run(r.id);
+      n++;
+    }
+  }
+  return n;
+}
+
 type GrupUji = ReturnType<typeof getConfig>["ujiKertas"]["grup"][number];
 /** Catat SATU CA untuk grup uji (kemunculan pertama saja): harga masuk GMGN sekarang + filter early. true = baris baru. */
 export async function catatCaUji(g: GrupUji, ca: string, chainDiketahui: Chain | null, pengirim: string, pada: number, nowMs = Date.now()): Promise<boolean> {
@@ -163,7 +210,15 @@ export async function catatCaUji(g: GrupUji, ca: string, chainDiketahui: Chain |
       fetchTopTradersMentah(chain, ca, 100).catch(() => null), fetchTopHoldersMentah(chain, ca, 50).catch(() => null),
     ]);
     const raw = (info?.raw ?? {}) as Record<string, unknown>;
-    const harga = info?.price ?? null;
+    const hargaGmgn = info?.price ?? null;
+    // FALLBACK HARGA (baris A, 25 Sep 2026): GMGN gagal/dibanned → coba token_snapshots terdekat DI WAKTU KARTU
+    // (cariHargaSnapshotUji) sebelum menyerah — supaya kartu tidak langsung "unknown" (hilang permanen dari uji).
+    let harga = hargaGmgn && hargaGmgn > 0 ? hargaGmgn : null;
+    let sumberHarga: "gmgn" | "snapshot" | null = harga ? "gmgn" : null;
+    if (!harga) {
+      const snap = cariHargaSnapshotUji(chain, ca, pada);
+      if (snap) { harga = snap.harga; sumberHarga = "snapshot"; }
+    }
     const mc = info?.mcap ?? (harga && num(raw.circulating_supply) ? harga * num(raw.circulating_supply)! : null);
     const s = nilaiSaringan({ sec, info: info ? { raw: info.raw, mcap: info.mcap, price: info.price } : null, traders, chain, nowMs }, { ...getConfig().conviction.saringan, newPairJam: getConfig().bukuCall.wallet.newPairJam });
     const holder = holders ? nilaiHolderNewPair(holders as HolderMentah[], chain, getConfig().bukuCall.wallet) : null;
@@ -172,10 +227,13 @@ export async function catatCaUji(g: GrupUji, ca: string, chainDiketahui: Chain |
     const bd = benderaPonyin({ freshRate: num((raw.stat as Record<string, unknown> | undefined)?.fresh_wallet_rate), medianSaldoTop: saldo.length ? saldo[Math.floor(saldo.length / 2)]! : null, holder, mcSekarang: null, mcSinyal: null, chain }, getConfig().early.bendera);
     const nBd = [bd.fresh, bd.saldoKecil, bd.holderCuriga].filter(Boolean).length;
     const lolos = s.lolos && nBd < 2;
-    // status rekening: tanpa harga = unknown (bukan profit 0); slot penuh / batas rugi = tidak_terisi (tetap tercatat)
-    const rek = keadaanRekeningGrup(g);
-    const status = !(harga && harga > 0) ? "unknown" : rek && !rek.bolehBuka ? "tidak_terisi" : "aktif";
-    const alasanStatus = status === "unknown" ? "harga GMGN tidak tersedia" : status === "tidak_terisi" ? rek!.alasan : null;
+    // status rekening: tanpa harga sama sekali (GMGN & snapshot) = menunggu_harga (dicoba ulang, lihat
+    // ujiKertasIsiHargaMenunggu) sampai 30 mnt sejak kartu, baru unknown; slot penuh / batas rugi = tidak_terisi.
+    const rek = harga ? keadaanRekeningGrup(g) : null;
+    const status = !harga ? (nowMs - pada > 30 * 60_000 ? "unknown" : "menunggu_harga") : rek && !rek.bolehBuka ? "tidak_terisi" : "aktif";
+    const alasanStatus = status === "unknown" ? "harga GMGN tidak tersedia" : status === "menunggu_harga" ? "menunggu harga (GMGN & snapshot belum ada)"
+      : status === "tidak_terisi" ? (sumberHarga === "snapshot" ? `${rek!.alasan} · harga_snapshot` : rek!.alasan)
+      : sumberHarga === "snapshot" ? "harga_snapshot" : null;
     const r = db.prepare(`INSERT OR IGNORE INTO uji_kertas (grup, chain, ca, pengirim, pada, harga_masuk, mc_masuk, lolos_filter, alasan_filter, tp_modal_x, moonbag_x, dinilai_sampai, status, alasan_status)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(g.nama, chain, ca, pengirim.slice(0, 60), pada, harga, mc, lolos ? 1 : 0, [...s.alasan, ...bd.teks].join("; ").slice(0, 300) || null, g.tpModalX, g.moonbagX, nowMs, status, alasanStatus);
@@ -255,10 +313,40 @@ export async function catatBarisUji(r: { pada: number; dari: string | null; topi
   return baru;
 }
 
+type TitikLilin = { ts: number; high: number; low: number; close: number };
+interface HasilLilinPenilaian { lilin: TitikLilin[]; sumber: "snapshot" | "gmgn" }
+
+/** SUMBER LILIN untuk penilaian (baris C, 25 Sep 2026): token_snapshots (DB lokal, per menit bila token
+ *  dipantau job lain — refresh-panas dsb.) sebagai sumber UTAMA — tanpa panggilan jaringan, jadi tidak ikut
+ *  antre/dibatasi kuota GMGN dan tidak melambat. GMGN candle (lama) HANYA cadangan saat token_snapshots kosong
+ *  di rentang [dariMs, sampaiMs] itu (mis. token tidak pernah dipantau job lain). Setiap snapshot dipakai sebagai
+ *  "lilin" satu titik (high=low=close=harga) — cukup untuk puncak_x/hasil_x mark-to-snapshot, walau resolusinya
+ *  tidak sehalus lilin 30 dtk GMGN untuk lonjakan sedetik. Aturan exit (jalankanExit/jalankanTangga/jalankanVarianD)
+ *  TIDAK berubah — hanya sumber datanya. */
+async function ambilLilinPenilaian(chain: Chain, ca: string, dariMs: number, sampaiMs: number, padaMs: number): Promise<HasilLilinPenilaian> {
+  const db = getDb();
+  const tok = db.prepare("SELECT id FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(chain, ca) as { id: number } | undefined;
+  if (tok) {
+    const snaps = db.prepare(`SELECT ts, price_usd h FROM token_snapshots WHERE token_id = ? AND ts > ? AND ts <= ? AND price_usd > 0 ORDER BY ts`)
+      .all(tok.id, dariMs, sampaiMs) as Array<{ ts: number; h: number }>;
+    if (snaps.length) return { lilin: snaps.map((s) => ({ ts: Math.round(s.ts / 1000), high: s.h, low: s.h, close: s.h })), sumber: "snapshot" };
+  }
+  // CADANGAN GMGN (perilaku lama): 6 JAM PERTAMA lilin 30 DETIK (terhalus GMGN; high lilin memuat lonjakan sedetik
+  // pun) — pemilik 23 Sep: "gunakan detik, menit masih terlalu lama". Sesudah 6 jam: 15 mnt (hemat panggilan).
+  let lil: Awaited<ReturnType<typeof fetchKlineOpenRentang>> = [];
+  const batas1m = padaMs + 6 * H;
+  if (dariMs < batas1m) lil = await fetchKlineOpenRentang(chain, ca, "30s", dariMs, Math.min(sampaiMs, batas1m), 0);
+  if (sampaiMs > batas1m) lil = [...lil, ...(await fetchKlineOpenRentang(chain, ca, "15m", Math.max(dariMs, batas1m), sampaiMs, 0)).filter((c) => !lil.length || c.ts > lil[lil.length - 1]!.ts)];
+  return { lilin: lil, sumber: "gmgn" };
+}
+
 /** Evaluasi bertahap posisi uji (tiap 5 mnt, dibatasi jumlah): baca lilin 15 mnt sejak titik terakhir. */
 export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
   const cfg = getConfig().ujiKertas;
   if (!cfg.aktif) return 0;
+  // baris A: isi ulang harga baris "menunggu_harga" dari snapshot DI WAKTU KARTU, atau "unknown" lewat 30 mnt —
+  // DB saja (tanpa jaringan), jadi murah dipanggil tiap tick sebelum evaluasi lilin di bawah.
+  ujiKertasIsiHargaMenunggu(nowMs);
   const db = getDb();
   const rows = db.prepare(`SELECT * FROM uji_kertas WHERE selesai = 0 AND harga_masuk > 0 AND COALESCE(status, 'aktif') NOT IN ('tidak_terisi', 'unknown') AND (dinilai_sampai IS NULL OR dinilai_sampai < ?) ORDER BY dinilai_sampai LIMIT ?`)
     .all(nowMs - 15 * 60_000, cfg.maksNilaiPerTick) as Array<Record<string, number & string>>;
@@ -269,16 +357,13 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
     const horizonMs = gTangga ? gTangga.horizonHari * 24 * H : TUJUH_HARI;
     const dari = Math.max(Number(r.pada), Number(r.dinilai_sampai ?? r.pada)), sampai = Math.min(nowMs, Number(r.pada) + horizonMs);
     if (sampai <= dari) continue;
-    let lil: Awaited<ReturnType<typeof fetchKlineOpenRentang>> = [];
-    // 6 JAM PERTAMA pakai lilin 30 DETIK (terhalus GMGN; high lilin memuat lonjakan sedetik pun) — pemilik 23 Sep:
-    // "gunakan detik, menit masih terlalu lama". Lonjakan SEBELUM kita aped tidak ikut (hanya lilin sesudah waktu CA muncul).
-    // Sesudah 6 jam: 15 mnt (hemat panggilan).
-    try {
-      const batas1m = Number(r.pada) + 6 * H;
-      if (dari < batas1m) lil = await fetchKlineOpenRentang(String(r.chain) as Chain, String(r.ca), "30s", dari, Math.min(sampai, batas1m), 0);
-      if (sampai > batas1m) lil = [...lil, ...(await fetchKlineOpenRentang(String(r.chain) as Chain, String(r.ca), "15m", Math.max(dari, batas1m), sampai, 0)).filter((c) => !lil.length || c.ts > lil[lil.length - 1]!.ts)];
-    } catch (err) { logger.warn({ err: String(err) }, "uji kertas: lilin gagal"); continue; }
-    const lilinSesudah = lil.filter((c) => c.ts * 1000 >= Number(r.pada));
+    let hasilLilin: HasilLilinPenilaian;
+    try { hasilLilin = await ambilLilinPenilaian(String(r.chain) as Chain, String(r.ca), dari, sampai, Number(r.pada)); }
+    catch (err) { logger.warn({ err: String(err) }, "uji kertas: lilin gagal"); continue; }
+    const lilinSesudah = hasilLilin.lilin.filter((c) => c.ts * 1000 >= Number(r.pada));
+    // jeda hanya bila BENAR memanggil GMGN (jaringan) — baris bersumber token_snapshots (DB saja, mayoritas
+    // sesudah baris C) hanya menyerahkan giliran event loop (setImmediate), TIDAK menunggu 800 ms (baris D).
+    const jeda = () => new Promise<void>((res) => (hasilLilin.sumber === "gmgn" ? setTimeout(res, 500) : setImmediate(res)));
     if (gTangga) {
       const puncakAwal = r.puncak_x != null ? Number(r.puncak_x) : 1;
       let prevT: StateTangga = { tahapIdx: 0, porsiTerjual: 0, grossX: 0, puncakX: puncakAwal, keluarSemua: false };
@@ -290,7 +375,7 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
         .run(sampai, stT.puncakX, stT.tahapIdx >= 1 ? 1 : 0, stT.keluarSemua ? 1 : 0, terakhirX * Number(r.harga_masuk), nilaiTangga(stT, terakhirX), selesaiT,
           JSON.stringify({ tahapIdx: stT.tahapIdx, porsiTerjual: stT.porsiTerjual, grossX: stT.grossX, keluarSemua: stT.keluarSemua }), selesaiT, r.id);
       n++;
-      await new Promise((res) => setTimeout(res, 800));
+      await jeda();
       continue;
     }
     const st = jalankanExit({ puncakX: r.puncak_x ?? null, kenaTp: !!r.kena_tp_modal, kenaMoon: !!r.kena_moonbag }, lilinSesudah, Number(r.harga_masuk), Number(r.tp_modal_x), Number(r.moonbag_x));
@@ -304,7 +389,7 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
       .run(sampai, st.puncakX, st.kenaTp ? 1 : 0, st.kenaMoon ? 1 : 0, terakhirX * Number(r.harga_masuk), nilaiHasil(st.kenaTp, st.kenaMoon, terakhirX, Number(r.tp_modal_x), Number(r.moonbag_x)), selesai,
         dd.kena10 ? 1 : 0, dd.stop ? 1 : 0, nilaiVarianD(dd.kenaTp, dd.kena10, dd.stop, dd.terakhirX ?? terakhirX), selesai, r.id);
     n++;
-    await new Promise((res) => setTimeout(res, 800));
+    await jeda();
   }
   return n;
 }
