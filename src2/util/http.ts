@@ -76,13 +76,16 @@ export interface FetchOpts {
   headers?: Record<string, string>;
   timeoutMs?: number;
   retries?: number;
+  /** Kunci cache eksplisit (dipakai bila URL selalu unik, mis. buildUrl GMGN menambah timestamp/client_id —
+   *  tanpa ini cache TIDAK PERNAH kena, tiap panggilan dianggap URL baru). Default: url itu sendiri. */
+  cacheKey?: string;
 }
 
 export async function getJson<T = unknown>(url: string, opts: FetchOpts = {}): Promise<T> {
-  const { cacheTtlMs = 0, headers = {}, timeoutMs = 15000, retries = 2 } = opts;
+  const { cacheTtlMs = 0, headers = {}, timeoutMs = 15000, retries = 2, cacheKey = url } = opts;
 
   if (cacheTtlMs > 0) {
-    const hit = cache.get(url);
+    const hit = cache.get(cacheKey);
     if (hit && Date.now() - hit.at < hit.ttlMs) return hit.data as T;
   }
 
@@ -138,7 +141,7 @@ export async function getJson<T = unknown>(url: string, opts: FetchOpts = {}): P
       }
       if (!res.ok) throw new Error(`HTTP ${res.status} untuk ${url}`);
       const data = (await res.json()) as T;
-      if (cacheTtlMs > 0) cache.set(url, { at: Date.now(), ttlMs: cacheTtlMs, data });
+      if (cacheTtlMs > 0) cache.set(cacheKey, { at: Date.now(), ttlMs: cacheTtlMs, data });
       return data;
     } catch (err) {
       lastErr = err;

@@ -21,10 +21,11 @@ import { getConfig } from "../config.js";
 import { logger } from "../util/logger.js";
 import { notifyPipa } from "../events.js";
 import { getJson } from "../util/http.js";
-import { buildUrl, kunciOpenApi } from "../collectors/gmgnOpen.js";
+import { buildUrl, kunciOpenApi, cacheKeyRank, rankDitahan, tahanRank, catatRankSukses, is401Atau403 } from "../collectors/gmgnOpen.js";
 import { DEPS_ASLI, type DepsNoid } from "./noidKertas.js";
 import { hitungRekening, type KeadaanRekening } from "./ujiKertas.js";
 import { klasifikasiGagal, bersihPaper, bersihPraReg, REKENING_BAKU, type JenisGagal } from "./kontrakPaper.js";
+import type { Chain } from "../collectors/types.js";
 
 export type ArmNp = "np_mek" | "np_bayang" | "np_riset" | "np_katalis";
 export type PutusanNp = "ENTRY" | "LIMIT" | "PANTAU" | "HINDARI" | "KELUAR";
@@ -42,6 +43,8 @@ const MIN_QUOTE_POSISI = 5;
 
 /** Baris rank GMGN (OpenAPI /v1/market/rank) yang dipakai; field lain disimpan mentah. */
 export interface BarisRank {
+  /** Chain sumber baris (24 Sep, katalis multi-chain) — kosong = solana (radar riset-np hanya Solana). */
+  chain?: Chain;
   address: string; symbol?: string; name?: string; creation_timestamp?: number; price?: number | string; market_cap?: number;
   volume?: number; holder_count?: number; top_10_holder_rate?: number; bundler_rate?: number; rug_ratio?: number; sniper_count?: number;
   smart_degen_count?: number; renowned_count?: number; dev_team_hold_rate?: number; twitter_create_token_count?: number;
@@ -139,9 +142,18 @@ export const sampelMek = (ca: string): boolean => (fnv(ca) & 3) === 0;
 export async function ambilRank(): Promise<{ rank: BarisRank[]; galat: string | null }> {
   const key = kunciOpenApi();
   if (!key) return { rank: [], galat: "tanpa kunci GMGN" };
+  if (rankDitahan()) return { rank: [], galat: "rank ditahan (401/403)" };
   const baca = async (order_by: string): Promise<{ rank: BarisRank[]; galat: string | null }> => {
-    const url = buildUrl("/v1/market/rank", { chain: "sol", interval: "1h", order_by, direction: "desc", limit: 100 });
-    const res = await getJson<{ code?: number; data?: { code?: number; data?: { rank?: BarisRank[] }; rank?: BarisRank[] } }>(url, { cacheTtlMs: 60_000, retries: 0, timeoutMs: 15_000, headers: { "X-APIKEY": key } });
+    const params = { chain: "sol", interval: "1h", order_by, direction: "desc", limit: 100 };
+    const url = buildUrl("/v1/market/rank", params);
+    let res: { code?: number; data?: { code?: number; data?: { rank?: BarisRank[] }; rank?: BarisRank[] } };
+    try {
+      res = await getJson<{ code?: number; data?: { code?: number; data?: { rank?: BarisRank[] }; rank?: BarisRank[] } }>(url, { cacheTtlMs: 60_000, cacheKey: cacheKeyRank(params), retries: 0, timeoutMs: 15_000, headers: { "X-APIKEY": key } });
+    } catch (err) {
+      if (is401Atau403(err)) tahanRank();
+      throw err;
+    }
+    catatRankSukses();
     if (res.code !== 0) return { rank: [], galat: `${order_by}: code ${res.code}` };
     if (res.data?.code !== undefined && res.data.code !== 0) return { rank: [], galat: `${order_by}: code dalam ${res.data.code}` };
     const rank = res.data?.data?.rank ?? res.data?.rank;

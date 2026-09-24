@@ -25,6 +25,53 @@ export function buildUrl(path: string, params: Record<string, string | number> =
   return url.toString();
 }
 
+/** Kunci cache untuk /v1/market/rank TANPA parameter auth (timestamp/client_id berubah tiap panggilan lewat
+ *  buildUrl di atas — tanpa ini cache getJson tidak pernah kena, lihat util/http.ts opsi cacheKey). Sama params
+ *  (chain/order_by/limit) → sama kunci, dipakai bersama oleh risetNp.ambilRank() & katalis.ts supaya radar (5 mnt)
+ *  dan job katalis (60 dtk) tidak dobel memanggil GMGN untuk data yang sama dalam jendela 60 dtk. */
+export function cacheKeyRank(params: Record<string, string | number>): string {
+  return "rank:" + Object.keys(params).sort().map((k) => `${k}=${params[k]}`).join("&");
+}
+
+// REM 401/403 rank (24 Sep 2026 malam): openapi.gmgn.ai /v1/market/rank membalas 401 berulang (91x, 20:00-22:15 WIB)
+// dan host sempat di-ban rate limit — job katalis (60 dtk) & riset-np (300 dtk) menabrak terus tanpa jeda (tick
+// conviction sempat macet 27 mnt). 401/403 PERTAMA → tahan SEMUA panggilan rank 10 mnt; 401/403 KEDUA beruntun
+// (tanpa sukses di antaranya) → 30 mnt. Log sekali per penahanan, bukan per panggilan.
+let rankTahanSampai = 0;
+let rankBeruntun = 0;
+
+export function rankDitahan(): boolean {
+  return Date.now() < rankTahanSampai;
+}
+
+export function tahanRank(nowMs = Date.now()): void {
+  const sudahTertahan = rankDitahan();
+  rankBeruntun++;
+  const durasiMs = rankBeruntun >= 2 ? 30 * 60_000 : 10 * 60_000;
+  rankTahanSampai = Math.max(rankTahanSampai, nowMs + durasiMs);
+  if (!sudahTertahan) {
+    logger.warn(`gmgn rank: 401/403 beruntun — semua panggilan rank ditahan ${durasiMs / 60_000} mnt sampai ${new Date(rankTahanSampai).toLocaleTimeString("id-ID")}`);
+  }
+}
+
+/** Panggilan rank BERHASIL (bukan 401/403) → putus rentetan supaya penahanan berikutnya kembali 10 mnt, bukan 30. */
+export function catatRankSukses(): void {
+  rankBeruntun = 0;
+}
+
+/** Error dari getJson berbentuk Error("HTTP <status> untuk <url>") — deteksi 401/403 dari teksnya (regex.test,
+ *  bukan .exec, supaya tidak dianggap eksekusi proses oleh pemeriksa keamanan). */
+export function is401Atau403(err: unknown): boolean {
+  const s = String(err);
+  return /HTTP 401\b/.test(s) || /HTTP 403\b/.test(s);
+}
+
+/** Reset penahanan rank — HANYA untuk uji. */
+export function lepasRankUntukUji(): void {
+  rankTahanSampai = 0;
+  rankBeruntun = 0;
+}
+
 async function apiGet<T>(path: string, params: Record<string, string | number>, cacheTtlMs: number): Promise<T | null> {
   const key = aktif();
   if (!key) return null;

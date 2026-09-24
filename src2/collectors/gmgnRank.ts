@@ -1,6 +1,6 @@
 import { getJson, isHostBanned } from "../util/http.js";
 import { logger } from "../util/logger.js";
-import { buildUrl, kunciOpenApi } from "./gmgnOpen.js";
+import { buildUrl, kunciOpenApi, rankDitahan, tahanRank, catatRankSukses, is401Atau403 } from "./gmgnOpen.js";
 import type { Chain, DiscoveredToken } from "./types.js";
 
 // Feed pair TERBARU dari GMGN — sumber 29 dari 30 proposal v2 (2 Sep 2026) dan
@@ -65,7 +65,7 @@ function num(v: unknown): number | null {
 // Jalur 1: OpenAPI resmi. Respons dibungkus dua kali: {code, data:{code, data:{rank}}}.
 async function rankDariOpenApi(chain: Chain): Promise<Array<Record<string, unknown>> | null> {
   const key = kunciOpenApi();
-  if (!key || isHostBanned("openapi.gmgn.ai")) return null;
+  if (!key || isHostBanned("openapi.gmgn.ai") || rankDitahan()) return null;
   try {
     const url = buildUrl("/v1/market/rank", {
       chain: CHAIN_PATH[chain], interval: "1h", order_by: "creation_timestamp", direction: "desc", limit: 30,
@@ -76,10 +76,12 @@ async function rankDariOpenApi(chain: Chain): Promise<Array<Record<string, unkno
       timeoutMs: 12_000,
       headers: { "X-APIKEY": key },
     });
+    catatRankSukses();
     if (res.code !== 0) return null;
     const rank = (res.data?.data?.rank ?? res.data?.rank ?? []) as Array<Record<string, unknown>>;
     return rank;
   } catch (err) {
+    if (is401Atau403(err)) tahanRank();
     logger.debug({ err: String(err), chain }, "rank OpenAPI gagal — coba feed web");
     return null;
   }

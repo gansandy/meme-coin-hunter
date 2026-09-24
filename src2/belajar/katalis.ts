@@ -28,9 +28,15 @@ import { getDb } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { logger } from "../util/logger.js";
 import { notifyPipa } from "../events.js";
-import { fetchTokenInfo, buildUrl, kunciOpenApi } from "../collectors/gmgnOpen.js";
+import {
+  fetchTokenInfo, buildUrl, kunciOpenApi, cacheKeyRank, rankDitahan, tahanRank, catatRankSukses, is401Atau403,
+} from "../collectors/gmgnOpen.js";
 import { getJson } from "../util/http.js";
-import { ambilRank, tambahTokenNp, nilaiGerbangRisetNp, bukaPosisiKatalis, type BarisRank, type DepsTambahNp } from "./risetNp.js";
+import { tambahTokenNp, nilaiGerbangRisetNp, bukaPosisiKatalis, type BarisRank, type DepsTambahNp } from "./risetNp.js";
+import type { Chain } from "../collectors/types.js";
+
+// gmgn.ai/<slug>/token/<ca> — sama daftar dipakai di banyak file lain (belajar/cekToken.ts dkk), tautan kartu katalis.
+const gmgnPath = (chain: string): string => ({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" } as Record<string, string>)[chain] ?? chain;
 
 // ---------- kunciKatalis: fungsi murni ------------------------------------------------------------------------
 
@@ -48,8 +54,11 @@ export const TOKOH = new Set([
   "vitalikbuterin", "saylor", "toly", "jack", "sama",
 ]);
 
+// \p{L}\p{N} Unicode (bukan [A-Z0-9] ASCII saja) — simbol non-Latin (mis. token China '友谊熊猫') dulu dibuang
+// habis oleh regex ASCII → kunci kosong, klaster tidak pernah terbentuk untuk katalis non-Barat (fakta katalis
+// panda "Ping Ping and Fu Shuang" 24 Sep malam di BSC).
 const normSimbol = (sym: string | undefined): string | null => {
-  const s = (sym ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const s = (sym ?? "").toUpperCase().replace(/[^\p{L}\p{N}]/gu, "");
   if (s.length < 2 || SIMBOL_UMUM.has(s)) return null;
   return s;
 };
@@ -86,6 +95,7 @@ export function kunciKatalis(t: Pick<BarisRank, "symbol" | "twitter_username" | 
 
 export interface KlasterKatalis {
   kunci: string;
+  chain: Chain;
   n: number;
   pertama: number; // detik (creation_timestamp token pertama)
   terakhir: number; // detik (creation_timestamp token terakhir)
@@ -97,18 +107,27 @@ export interface KlasterKatalis {
 /** FUNGSI MURNI: kelompokkan token per kunciKatalis dengan creation_timestamp dalam jendela (detik) dari token
  *  PERTAMA klaster (anchor-window, bukan gap-window) — deterministik, tidak tergantung urutan input. Hanya klaster
  *  dengan >= minToken token BERBEDA (address unik) dikembalikan. nowS menyaring token dengan jam depan (clock skew). */
+// Pemisah kunci-per-chain (U+0000, tidak mungkin muncul di kunciKatalis) — klaster sol & bsc dengan kunci sama
+// (mis. sym:PEPE) TIDAK boleh bercampur (24 Sep malam: katalis panda meledak di BSC, terpisah dari klaster Solana).
+const PEMISAH_CHAIN = "\u0000";
+
 export function klasterKatalis(tokens: BarisRank[], nowS: number, jendelaDtk = 1800, minToken = 3): KlasterKatalis[] {
-  const perKunci = new Map<string, Map<string, BarisRank>>(); // kunci -> address -> token (dedupe alamat)
+  const perKunci = new Map<string, Map<string, BarisRank>>(); // "<chain>\0<kunci>" -> address -> token (dedupe alamat)
   for (const t of tokens) {
     if (!t.address || !t.creation_timestamp || t.creation_timestamp > nowS + 60) continue;
+    const chain: Chain = t.chain ?? "solana";
     for (const k of kunciKatalis(t)) {
-      let m = perKunci.get(k);
-      if (!m) { m = new Map(); perKunci.set(k, m); }
+      const kc = `${chain}${PEMISAH_CHAIN}${k}`;
+      let m = perKunci.get(kc);
+      if (!m) { m = new Map(); perKunci.set(kc, m); }
       if (!m.has(t.address)) m.set(t.address, t);
     }
   }
   const out: KlasterKatalis[] = [];
-  for (const [kunci, m] of perKunci) {
+  for (const [kc, m] of perKunci) {
+    const idx = kc.indexOf(PEMISAH_CHAIN);
+    const chain = kc.slice(0, idx) as Chain;
+    const kunci = kc.slice(idx + 1);
     const arr = [...m.values()].sort((a, b) => (a.creation_timestamp ?? 0) - (b.creation_timestamp ?? 0));
     let i = 0;
     while (i < arr.length) {
@@ -123,7 +142,7 @@ export function klasterKatalis(tokens: BarisRank[], nowS: number, jendelaDtk = 1
           return Number(b.holder_count ?? 0) > Number(a.holder_count ?? 0) ? b : a;
         });
         const cl: KlasterKatalis = {
-          kunci, n: grup.length, pertama: grup[0]!.creation_timestamp!, terakhir: grup[grup.length - 1]!.creation_timestamp!,
+          kunci, chain, n: grup.length, pertama: grup[0]!.creation_timestamp!, terakhir: grup[grup.length - 1]!.creation_timestamp!,
           token: grup, pemimpin,
         };
         if (kunci.startsWith("x:")) {
@@ -209,6 +228,7 @@ interface BarisKatalisToken {
   ca: string; kunci: string; simbol: string | null; lahir: number | null; pertama_terlihat: number;
   mc_saat_deteksi: number | null; volume: number | null; holder_awal: number | null; holder_terakhir: number | null;
   dicek_pada: number | null; twitter: string | null; launchpad: string | null; creator: string | null; klaster_id: number | null;
+  chain: string;
 }
 interface BarisKatalisKlaster {
   id: number; kunci: string; pertama_pada: number; terdeteksi_pada: number; diperbarui_pada: number; n_token: number;
@@ -216,6 +236,7 @@ interface BarisKatalisKlaster {
   kartu_terkirim_pada: number | null;
   riset_ditambah_pada: number | null; hasil_json: string | null;
   np_katalis_status: string | null; np_katalis_alasan: string | null; np_katalis_pada: number | null;
+  chain: string;
 }
 export interface TokenRingkas { ca: string; symbol: string; mc: number | null; volume: number | null; holder: number | null; lahir: number; launchpad: string | null }
 
@@ -239,12 +260,40 @@ function lajuHolder(r: Pick<BarisKatalisToken, "holder_awal" | "holder_terakhir"
 }
 
 export interface DepsKatalis {
+  /** rank chain sol, HANYA order_by=creation_timestamp (24 Sep malam: kurangi beban, satu panggilan/chain/tick — lihat ambilRankKatalisChain). */
   ambilRank: () => Promise<{ rank: BarisRank[]; galat: string | null }>;
+  /** rank chain bsc (24 Sep malam, katalis multi-chain) — opsional, dibaca tiap 2 tick (±120 dtk) oleh katalisTick. */
+  ambilRankBsc?: () => Promise<{ rank: BarisRank[]; galat: string | null }>;
   kirimKartu: (teks: string) => void;
   tambahRiset: (ca: string) => Promise<{ ok: boolean; pesan: string }>;
-  infoToken: (ca: string) => Promise<{ price: number | null; mcap: number | null; athPrice: number | null } | null>;
+  infoToken: (ca: string, chain?: Chain) => Promise<{ price: number | null; mcap: number | null; athPrice: number | null } | null>;
   /** np_katalis (24 Sep): buka posisi paper pada pemimpin klaster — harga = quote Jupiter nyata (bukaPosisiKatalis). */
   bukaNpKatalis: (ca: string, padaMs: number) => Promise<"masuk" | "quote_gagal" | "rekening" | "ada">;
+}
+
+/** Rank GMGN untuk katalis: HANYA order_by=creation_timestamp, satu panggilan per chain per tick (24 Sep malam —
+ *  sebelumnya katalis memakai risetNp.ambilRank() yang memanggil DUA order (volume + creation_timestamp) untuk sol
+ *  saja; itu untuk radar riset-np, bukan katalis). cacheKey (tanpa timestamp/client_id) → berbagi cache 60 dtk
+ *  dengan panggilan creation_timestamp/chain=sol milik risetNp.ambilRank() bila params sama persis. */
+async function ambilRankKatalisChain(chainPath: "sol" | "bsc"): Promise<{ rank: BarisRank[]; galat: string | null }> {
+  const key = kunciOpenApi();
+  if (!key) return { rank: [], galat: "tanpa kunci GMGN" };
+  if (rankDitahan()) return { rank: [], galat: "rank ditahan (401/403)" };
+  const params = { chain: chainPath, interval: "1h", order_by: "creation_timestamp", direction: "desc", limit: 100 };
+  const url = buildUrl("/v1/market/rank", params);
+  try {
+    const res = await getJson<{ code?: number; data?: { code?: number; data?: { rank?: BarisRank[] }; rank?: BarisRank[] } }>(url, {
+      cacheTtlMs: 60_000, cacheKey: cacheKeyRank(params), retries: 0, timeoutMs: 15_000, headers: { "X-APIKEY": key },
+    });
+    catatRankSukses();
+    if (res.code !== 0) return { rank: [], galat: `${chainPath}: code ${res.code}` };
+    const rank = res.data?.data?.rank ?? res.data?.rank;
+    if (!Array.isArray(rank)) return { rank: [], galat: `${chainPath}: bentuk respons` };
+    return { rank: rank.filter((t) => typeof t.address === "string" && t.address), galat: null };
+  } catch (err) {
+    if (is401Atau403(err)) tahanRank();
+    return { rank: [], galat: `${chainPath}: ${String(err).slice(0, 80)}` };
+  }
 }
 
 const DEPS_TAMBAH_NP_ASLI: DepsTambahNp = {
@@ -261,11 +310,12 @@ const DEPS_TAMBAH_NP_ASLI: DepsTambahNp = {
 };
 
 export const DEPS_KATALIS_ASLI: DepsKatalis = {
-  ambilRank,
+  ambilRank: () => ambilRankKatalisChain("sol"),
+  ambilRankBsc: () => ambilRankKatalisChain("bsc"),
   kirimKartu: (teks) => notifyPipa("forensik", teks),
   tambahRiset: (ca) => tambahTokenNp(ca, "katalis", DEPS_TAMBAH_NP_ASLI),
-  infoToken: async (ca) => {
-    const info = await fetchTokenInfo("solana", ca, 300_000);
+  infoToken: async (ca, chain) => {
+    const info = await fetchTokenInfo(chain ?? "solana", ca, 300_000);
     return info ? { price: info.price, mcap: info.mcap, athPrice: info.athPrice } : null;
   },
   bukaNpKatalis: (ca, padaMs) => bukaPosisiKatalis(ca, padaMs),
@@ -295,13 +345,16 @@ const fmtMc = (v: number | null | undefined): string => (v === null || v === und
 const fmtLaju = (v: number | null): string => (v === null ? "?" : `${v >= 0 ? "+" : ""}${v.toFixed(1)}/mnt`);
 
 /** v2: dibangun dari token GABUNGAN (gabungTokenKlaster, seumur klaster hingga KLASTER_AKTIF_MS) — bukan cuma
- *  cl.token (jendela cache 60 mnt) — supaya angka "n token" di kartu konsisten dengan n_token yang disimpan. */
-function susunKartuKatalis(kunci: string, tokoh: string | null, pertamaMs: number, tokenGabungan: TokenRingkas[],
+ *  cl.token (jendela cache 60 mnt) — supaya angka "n token" di kartu konsisten dengan n_token yang disimpan.
+ *  Multi-chain (24 Sep malam): label chain di judul + tautan gmgn.ai/<chain>/token/<ca> per baris token — CA BSC
+ *  ditampilkan penuh sama seperti Solana (tidak dipotong). */
+function susunKartuKatalis(kunci: string, chain: Chain, tokoh: string | null, pertamaMs: number, tokenGabungan: TokenRingkas[],
   pemimpinCa: string, statByCa: Map<string, BarisKatalisToken>, nowMs: number): string {
   const menit = Math.max(0, Math.round((nowMs - pertamaMs) / 60_000));
   const top5 = [...tokenGabungan].sort((a, b) => Number(b.volume ?? 0) - Number(a.volume ?? 0)).slice(0, 5);
+  const labelChain = chain === "solana" ? "" : ` [${chain.toUpperCase()}]`;
   const baris = [
-    `⚡ <b>KATALIS</b>: ${esc(kunci)} — ${tokenGabungan.length} token dalam ${menit} mnt${tokoh ? ` · dari @${esc(tokoh)}` : ""}`,
+    `⚡ <b>KATALIS</b>${labelChain}: ${esc(kunci)} — ${tokenGabungan.length} token dalam ${menit} mnt${tokoh ? ` · dari @${esc(tokoh)}` : ""}`,
     ...top5.map((t) => {
       const st = statByCa.get(t.ca);
       const holder = st?.holder_terakhir ?? t.holder ?? null;
@@ -309,7 +362,7 @@ function susunKartuKatalis(kunci: string, tokoh: string | null, pertamaMs: numbe
       const umurMnt = Math.max(0, Math.round((nowMs - t.lahir) / 60_000));
       const anom = (holder ?? 0) < HOLDER_ANOMALI_KARTU && Number(t.mc ?? 0) > MC_ANOMALI_KARTU ? " ⚠️ pool anomali" : "";
       const mahkota = t.ca === pemimpinCa ? "👑 " : "";
-      return `${mahkota}$${esc(t.symbol)} · MC ${fmtMc(t.mc)} · vol ${fmtMc(t.volume)} · holder ${holder ?? "?"} (${fmtLaju(laju)}) · umur ${umurMnt} mnt · ${esc(t.launchpad ?? "?")}${anom} · <code>${t.ca}</code>`;
+      return `${mahkota}$${esc(t.symbol)} · MC ${fmtMc(t.mc)} · vol ${fmtMc(t.volume)} · holder ${holder ?? "?"} (${fmtLaju(laju)}) · umur ${umurMnt} mnt · ${esc(t.launchpad ?? "?")}${anom} · <code>${t.ca}</code>\nhttps://gmgn.ai/${gmgnPath(chain)}/token/${t.ca}`;
     }),
     `<i>DATA, bukan saran beli.</i>`,
   ];
@@ -322,6 +375,9 @@ function susunKartuKatalis(kunci: string, tokoh: string | null, pertamaMs: numbe
  *  (maks 8 kartu katalis/jam total), antre pemimpin ke riset Claude (maks 3/jam), buka np_katalis OTOMATIS pada
  *  pemimpin klaster ≤ 30 mnt yang lolos gerbang (maks 4/jam, keputusan sekali per klaster — lihat
  *  nilaiPemicuNpKatalis), dan label hasil klaster berumur >= 6 jam (maks 20 permintaan GMGN/tick). */
+// Hitung tick produksi (rankUji tidak menaikkan ini — dipakai HANYA untuk atur cadence baca rank bsc tiap 2 tick).
+let tickHitungKatalis = 0;
+
 export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_KATALIS_ASLI, rankUji?: BarisRank[]):
   Promise<{ klasterBaru: number; klasterNaik: number; kartu: number; riset: number; dilabel: number; npKatalisMasuk: number; npKatalisLewat: number }> {
   const out = { klasterBaru: 0, klasterNaik: 0, kartu: 0, riset: 0, dilabel: 0, npKatalisMasuk: 0, npKatalisLewat: 0 };
@@ -331,15 +387,30 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
 
   let rank: BarisRank[] = [];
   let galat: string | null = null;
-  try {
-    if (rankUji) rank = rankUji; else ({ rank, galat } = await deps.ambilRank());
-  } catch (err) { galat = String(err).slice(0, 160); }
+  if (rankUji) {
+    rank = rankUji;
+  } else {
+    tickHitungKatalis++;
+    try {
+      const { rank: rSol, galat: gSol } = await deps.ambilRank();
+      rank.push(...rSol);
+      galat = gSol;
+    } catch (err) { galat = String(err).slice(0, 160); }
+    // BSC (24 Sep malam, katalis multi-chain): dibaca tiap 2 tick (±120 dtk) — beban lebih ringan, sol tetap tiap tick.
+    if (deps.ambilRankBsc && tickHitungKatalis % 2 === 0) {
+      try {
+        const { rank: rBsc, galat: gBsc } = await deps.ambilRankBsc();
+        rank.push(...rBsc.map((t) => ({ ...t, chain: "bsc" as Chain })));
+        if (gBsc) galat = galat ? `${galat}; ${gBsc}` : gBsc;
+      } catch (err) { logger.debug(`katalis: ambil rank bsc gagal — ${String(err).slice(0, 120)}`); }
+    }
+  }
   if (galat) logger.warn(`katalis: ambil rank gagal — ${galat}`);
 
   // 1) cache/upsert token relevan (punya >= 1 kunci katalis) — holder_terakhir/volume/dicek_pada diperbarui tiap tick
   const adaToken = db.prepare("SELECT ca FROM katalis_token WHERE ca = ?");
-  const tambahToken = db.prepare(`INSERT INTO katalis_token (ca, kunci, simbol, lahir, pertama_terlihat, mc_saat_deteksi, volume, holder_awal, holder_terakhir, dicek_pada, twitter, launchpad, creator)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  const tambahToken = db.prepare(`INSERT INTO katalis_token (ca, kunci, simbol, lahir, pertama_terlihat, mc_saat_deteksi, volume, holder_awal, holder_terakhir, dicek_pada, twitter, launchpad, creator, chain)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const perbaruiToken = db.prepare(`UPDATE katalis_token SET holder_terakhir = ?, volume = ?, dicek_pada = ? WHERE ca = ?`);
   for (const t of rank) {
     if (!t.address || !t.creation_timestamp) continue;
@@ -347,7 +418,8 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
     if (!kunci.length) continue;
     if (adaToken.get(t.address)) { perbaruiToken.run(t.holder_count ?? null, t.volume ?? null, nowMs, t.address); continue; }
     tambahToken.run(t.address, kunci.join(","), String(t.symbol ?? "") || null, t.creation_timestamp * 1000, nowMs, t.market_cap ?? null, t.volume ?? null,
-      t.holder_count ?? null, t.holder_count ?? null, nowMs, urlStatusDariToken(t), String(t.launchpad_platform ?? t.launchpad ?? "") || null, String(t.creator ?? "") || null);
+      t.holder_count ?? null, t.holder_count ?? null, nowMs, urlStatusDariToken(t), String(t.launchpad_platform ?? t.launchpad ?? "") || null, String(t.creator ?? "") || null,
+      t.chain ?? "solana");
   }
 
   // 2) gabungkan token tick ini + cache 60 mnt terakhir (lintas tick) → rekonstruksi BarisRank minimal untuk cache-only
@@ -361,6 +433,7 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
       address: r.ca, symbol: r.simbol ?? undefined, creation_timestamp: r.lahir ? Math.floor(r.lahir / 1000) : undefined,
       volume: r.volume ?? undefined, holder_count: r.holder_terakhir ?? undefined, twitter_username: r.twitter ?? undefined,
       market_cap: r.mc_saat_deteksi ?? undefined, launchpad_platform: r.launchpad ?? undefined, creator: r.creator ?? undefined,
+      chain: (r.chain as Chain) ?? "solana",
     });
   }
 
@@ -370,9 +443,10 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
   // v2: SATU baris klaster AKTIF per kunci — cari kunci sama yang diperbarui_pada <= KLASTER_AKTIF_MS lalu, GABUNGKAN
   // ke situ, jangan buat baris baru (akar bug 24 Sep: anchor-window bergeser tiap kali tiruan lahir → kunci sama
   // tapi pertama_pada beda → dianggap klaster "baru" → 9 baris sym:JIRACHI dalam ~1 jam, tiap baris kirim kartu).
-  const cariAktif = db.prepare("SELECT * FROM katalis_klaster WHERE kunci = ? AND diperbarui_pada > ? ORDER BY diperbarui_pada DESC LIMIT 1");
-  const sisip = db.prepare(`INSERT INTO katalis_klaster (kunci, pertama_pada, terdeteksi_pada, diperbarui_pada, n_token, tokoh, pemimpin_ca, pemimpin_mc, token_json, kartu_terkirim)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`);
+  // chain masuk filter (24 Sep malam): klaster sol & bsc dengan kunci sama (mis. sym:PEPE) TIDAK boleh gabung.
+  const cariAktif = db.prepare("SELECT * FROM katalis_klaster WHERE kunci = ? AND chain = ? AND diperbarui_pada > ? ORDER BY diperbarui_pada DESC LIMIT 1");
+  const sisip = db.prepare(`INSERT INTO katalis_klaster (kunci, chain, pertama_pada, terdeteksi_pada, diperbarui_pada, n_token, tokoh, pemimpin_ca, pemimpin_mc, token_json, kartu_terkirim)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`);
   const perbarui = db.prepare(`UPDATE katalis_klaster SET diperbarui_pada = ?, n_token = ?, tokoh = ?, pemimpin_ca = ?, pemimpin_mc = ?, token_json = ? WHERE id = ?`);
   const tandaiKartu = db.prepare("UPDATE katalis_klaster SET kartu_terkirim = ?, kartu_terkirim_pada = ? WHERE id = ?");
   const catatKartuLog = db.prepare("INSERT INTO katalis_kartu_log (klaster_id, pada) VALUES (?, ?)");
@@ -392,7 +466,7 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
       lahir: (t.creation_timestamp ?? 0) * 1000, launchpad: String(t.launchpad_platform ?? t.launchpad ?? "") || null,
     }));
 
-    const lama = cariAktif.get(cl.kunci, nowMs - KLASTER_AKTIF_MS) as BarisKatalisKlaster | undefined;
+    const lama = cariAktif.get(cl.kunci, cl.chain, nowMs - KLASTER_AKTIF_MS) as BarisKatalisKlaster | undefined;
     const tokenLama: TokenRingkas[] = lama ? (JSON.parse(lama.token_json) as TokenRingkas[]) : [];
     const tokenGabungan = gabungTokenKlaster(tokenLama, tokenBaru);
     const pertamaMs = lama ? lama.pertama_pada : cl.pertama * 1000; // stabil: TIDAK berubah lagi begitu klaster tercatat
@@ -423,7 +497,7 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
     let id: number;
     let baru: boolean;
     if (!lama) {
-      const r = sisip.run(cl.kunci, pertamaMs, nowMs, nowMs, tokenGabungan.length, tokoh, pemimpinRingkas.ca, pemimpinRingkas.mc, JSON.stringify(tokenGabungan));
+      const r = sisip.run(cl.kunci, cl.chain, pertamaMs, nowMs, nowMs, tokenGabungan.length, tokoh, pemimpinRingkas.ca, pemimpinRingkas.mc, JSON.stringify(tokenGabungan));
       id = Number(r.lastInsertRowid);
       baru = true;
     } else {
@@ -438,7 +512,11 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
     if (NP_KATALIS_AKTIF && (lama?.np_katalis_status ?? null) === null) {
       const lewat = (alasan: string): void => { tandaiNpKatalis.run("lewat", `v2: ${alasan}`, nowMs, id); out.npKatalisLewat++; };
       const umurKlasterMs = nowMs - pertamaMs;
-      if (umurKlasterMs > JENDELA_NP_KATALIS_MS) {
+      if (cl.chain !== "solana") {
+        // np_katalis TETAP hanya Solana (quote Jupiter, bukaPosisiKatalis) — BSC dicatat lewat supaya penyebut
+        // (masuk+lewat) tetap terukur, TANPA mencoba buka posisi/gerbang keamanan (belum ada jalur paper bsc).
+        lewat(`chain ${cl.chain} belum ada paper`);
+      } else if (umurKlasterMs > JENDELA_NP_KATALIS_MS) {
         lewat(`klaster > 30 mnt (${Math.round(umurKlasterMs / 60_000)} mnt)`);
       } else {
         const putus = nilaiPemicuNpKatalis(pilihan, pemimpinBarisRank, nowS);
@@ -484,7 +562,7 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
     const naikCukup = tokenGabungan.length - kartuTerkirimN >= NAIK_MIN_KARTU;
     const jedaCukup = kartuTerkirimPada === null || nowMs - kartuTerkirimPada >= JEDA_KARTU_MS;
     if ((baru || naikCukup) && jedaCukup && kartuJamIni < MAKS_KARTU_KATALIS_PER_JAM) {
-      deps.kirimKartu(susunKartuKatalis(cl.kunci, tokoh, pertamaMs, tokenGabungan, pemimpinRingkas.ca, statGabunganByCa, nowMs));
+      deps.kirimKartu(susunKartuKatalis(cl.kunci, cl.chain, tokoh, pertamaMs, tokenGabungan, pemimpinRingkas.ca, statGabunganByCa, nowMs));
       tandaiKartu.run(tokenGabungan.length, nowMs, id);
       catatKartuLog.run(id, nowMs);
       kartuJamIni++;
@@ -510,7 +588,7 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
         if (budget <= 0) { cukupBudget = false; break; }
         budget--;
         try {
-          const info = await deps.infoToken(tk.ca);
+          const info = await deps.infoToken(tk.ca, (row.chain as Chain) ?? "solana");
           if (info?.athPrice && info.price && info.mcap) athMc = (info.athPrice / info.price) * info.mcap;
         } catch (err) { logger.debug(`katalis: label ATH gagal untuk ${tk.ca} — ${String(err).slice(0, 120)}`); }
       }

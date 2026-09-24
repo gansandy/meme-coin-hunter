@@ -9,6 +9,8 @@ import {
 } from "../belajar/katalis.js";
 import { kertasNpTick, type BarisRank } from "../belajar/risetNp.js";
 import type { DepsNoid } from "../belajar/noidKertas.js";
+import { rankDitahan, tahanRank, catatRankSukses, lepasRankUntukUji } from "../collectors/gmgnOpen.js";
+import { getJson } from "../util/http.js";
 
 let lulus = 0, gagal = 0;
 const uji = (n: string, ok: boolean, d?: unknown) => { if (ok) { lulus++; console.log(`  ✓ ${n}`); } else { gagal++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
@@ -615,6 +617,139 @@ console.log("== np_katalis v2: kunci sama tumbuh lintas tick → TETAP 1 keputus
   // sungguhan seperti bukaPosisiKatalis asli) — "1 posisi" sudah dibuktikan lewat dibuka.length === 1 di atas.
   const barisNpk = getDb().prepare("SELECT np_katalis_status, np_katalis_alasan FROM katalis_klaster WHERE kunci = 'sym:ZKU'").all() as Array<{ np_katalis_status: string; np_katalis_alasan: string }>;
   uji("hanya 1 baris klaster untuk kunci sym:ZKU, status masuk, alasan v2:", barisNpk.length === 1 && barisNpk[0]!.np_katalis_status === "masuk" && barisNpk[0]!.np_katalis_alasan.startsWith("v2:"), barisNpk);
+}
+
+console.log("== REM rank 401/403 (24 Sep malam): tahan 10 mnt, kedua beruntun 30 mnt, sukses memutus rentetan ==");
+{
+  lepasRankUntukUji();
+  uji("belum ada 401 → rank tidak ditahan", !rankDitahan());
+
+  tahanRank(Date.now() - 9 * 60_000); // simulasikan 401 PERTAMA terjadi 9 mnt lalu (virtual "now" via param nowMs)
+  uji("401 pertama, 9 mnt lalu (< 10 mnt) → masih tertahan", rankDitahan());
+  lepasRankUntukUji();
+  tahanRank(Date.now() - 11 * 60_000); // 401 pertama 11 mnt lalu (> 10 mnt)
+  uji("401 pertama, 11 mnt lalu (> 10 mnt) → sudah lepas", !rankDitahan());
+
+  lepasRankUntukUji();
+  tahanRank(Date.now() - 25 * 60_000); // 401 pertama (10 mnt) — andai hanya 10 mnt sudah lepas di titik ini
+  tahanRank(Date.now() - 25 * 60_000); // 401 KEDUA beruntun (tanpa sukses di antara) → jadi 30 mnt dari titik yang sama
+  uji("401 kedua beruntun, 25 mnt lalu → TETAP tertahan (30 mnt, bukan 10)", rankDitahan());
+  lepasRankUntukUji();
+  tahanRank(Date.now() - 31 * 60_000);
+  tahanRank(Date.now() - 31 * 60_000);
+  uji("401 kedua beruntun, 31 mnt lalu (> 30 mnt) → sudah lepas", !rankDitahan());
+
+  lepasRankUntukUji();
+  const dulu = Date.now() - 25 * 60_000; // titik waktu virtual sama dipakai di kedua panggilan tahanRank di bawah
+  tahanRank(dulu); // 401 PERTAMA (beruntun=1) — jendela 10 mnt dari `dulu` sudah lewat (25 > 10), rankTahanSampai di masa lalu
+  catatRankSukses(); // panggilan BERHASIL (di titik waktu sesudah jendela 10 mnt itu lewat) memutus rentetan
+  tahanRank(dulu); // 401 BERIKUTNYA — beruntun sudah direset ke 1 oleh sukses → tetap 10 mnt (BUKAN 30 mnt beruntun-2)
+  uji("401, sukses, lalu 401 lagi (titik waktu sama) → dianggap PERTAMA lagi (10 mnt, bukan 30) → sudah lepas", !rankDitahan());
+
+  lepasRankUntukUji();
+  tahanRank(dulu); // TANPA sukses di antara
+  tahanRank(dulu); // 401 KEDUA beruntun di titik waktu sama → 30 mnt dari `dulu` (25 mnt lalu) → BELUM lewat
+  uji("kontras: tanpa sukses di antara, dua 401 di titik sama → 30 mnt, MASIH tertahan", rankDitahan());
+  lepasRankUntukUji();
+}
+
+console.log("== getJson: cacheKey eksplisit → URL berparameter auth berbeda tetap cache hit ==");
+{
+  let panggilan = 0;
+  const asliFetch = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    panggilan++;
+    return { ok: true, status: 200, json: async () => ({ n: panggilan }) } as unknown as Response;
+  }) as typeof fetch;
+  try {
+    const r1 = await getJson<{ n: number }>("https://contoh-uji.test/rank?timestamp=1&client_id=aaa", { cacheTtlMs: 60_000, cacheKey: "rank:sama" });
+    const r2 = await getJson<{ n: number }>("https://contoh-uji.test/rank?timestamp=2&client_id=bbb", { cacheTtlMs: 60_000, cacheKey: "rank:sama" });
+    uji("URL beda (timestamp/client_id) tapi cacheKey sama → 1 panggilan fetch (cache hit)", panggilan === 1 && r1.n === r2.n, { panggilan, r1, r2 });
+    const r3 = await getJson<{ n: number }>("https://contoh-uji.test/rank?timestamp=3&client_id=ccc", { cacheTtlMs: 60_000, cacheKey: "rank:beda" });
+    uji("cacheKey beda → panggilan fetch baru", panggilan === 2 && r3.n === 2, { panggilan, r3 });
+  } finally {
+    globalThis.fetch = asliFetch;
+  }
+}
+
+console.log("== kunciKatalis: simbol Unicode non-Latin (China) tetap membentuk kunci — \\p{L}\\p{N}, bukan buang non-ASCII ==");
+{
+  const kunci = kunciKatalis(tok({ address: "ZH1", symbol: "友谊熊猫" }));
+  uji("simbol China 友谊熊猫 → sym:友谊熊猫 (bukan kosong)", kunci.includes("sym:友谊熊猫"), kunci);
+  const tiga = [
+    tok({ address: "ZH1", symbol: "友谊熊猫", creation_timestamp: T0S, chain: "bsc" }),
+    tok({ address: "ZH2", symbol: "友谊熊猫", creation_timestamp: T0S + 5 * MNT, chain: "bsc" }),
+    tok({ address: "ZH3", symbol: "友谊熊猫", creation_timestamp: T0S + 10 * MNT, chain: "bsc" }),
+  ];
+  const kl = klasterKatalis(tiga, T0S + 10 * MNT);
+  const klaster = kl.find((k) => k.kunci === "sym:友谊熊猫");
+  uji("3 token simbol China sama → 1 klaster n=3 (chain bsc)", !!klaster && klaster.n === 3 && klaster.chain === "bsc", kl);
+}
+
+console.log("== klasterKatalis: chain sol & bsc dengan KUNCI SAMA tidak pernah bercampur ==");
+{
+  const sol = [
+    tok({ address: "S1", symbol: "ZVOK", creation_timestamp: T0S }),
+    tok({ address: "S2", symbol: "ZVOK", creation_timestamp: T0S + 5 * MNT }),
+    tok({ address: "S3", symbol: "ZVOK", creation_timestamp: T0S + 10 * MNT }),
+  ]; // tanpa chain → default solana
+  const bsc = [
+    tok({ address: "B1", symbol: "ZVOK", creation_timestamp: T0S, chain: "bsc" }),
+    tok({ address: "B2", symbol: "ZVOK", creation_timestamp: T0S + 5 * MNT, chain: "bsc" }),
+    tok({ address: "B3", symbol: "ZVOK", creation_timestamp: T0S + 10 * MNT, chain: "bsc" }),
+    tok({ address: "B4", symbol: "ZVOK", creation_timestamp: T0S + 15 * MNT, chain: "bsc" }),
+  ];
+  const kl = klasterKatalis([...sol, ...bsc], T0S + 15 * MNT);
+  const klSol = kl.filter((k) => k.kunci === "sym:ZVOK" && k.chain === "solana");
+  const klBsc = kl.filter((k) => k.kunci === "sym:ZVOK" && k.chain === "bsc");
+  uji("2 klaster terpisah untuk kunci sym:PEPE sama (1 sol, 1 bsc)", klSol.length === 1 && klBsc.length === 1, kl);
+  uji("klaster sol n=3 (tidak ketambahan token bsc)", klSol[0]?.n === 3, klSol);
+  uji("klaster bsc n=4 (tidak ketambahan token sol)", klBsc[0]?.n === 4, klBsc);
+}
+
+console.log("== katalisTick: klaster BSC terdeteksi terpisah dari SOL di DB (chain tersimpan, tidak digabung) ==");
+{
+  const d = baru();
+  const now = (T0S + 10 * MNT) * 1000;
+  const deps: DepsKatalis = { ambilRank: async () => ({ rank: [], galat: null }), kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null, bukaNpKatalis: async () => "quote_gagal" };
+  const rankUji: BarisRank[] = [
+    tok({ address: "MS1", symbol: "GLXY", creation_timestamp: T0S, holder_count: 30 }),
+    tok({ address: "MS2", symbol: "GLXY", creation_timestamp: T0S + 3 * MNT, holder_count: 30 }),
+    tok({ address: "MS3", symbol: "GLXY", creation_timestamp: T0S + 6 * MNT, holder_count: 30 }),
+    tok({ address: "MB1", symbol: "GLXY", creation_timestamp: T0S, holder_count: 30, chain: "bsc" }),
+    tok({ address: "MB2", symbol: "GLXY", creation_timestamp: T0S + 3 * MNT, holder_count: 30, chain: "bsc" }),
+    tok({ address: "MB3", symbol: "GLXY", creation_timestamp: T0S + 6 * MNT, holder_count: 30, chain: "bsc" }),
+  ];
+  const hasil = await katalisTick(now, deps, rankUji);
+  uji("2 klaster baru terdeteksi (sol & bsc, kunci sama tidak digabung)", hasil.klasterBaru === 2, hasil);
+  const rows = getDb().prepare("SELECT chain, n_token FROM katalis_klaster WHERE kunci = 'sym:GLXY' ORDER BY chain").all() as Array<{ chain: string; n_token: number }>;
+  uji("DB: 2 baris terpisah, chain bsc & solana, masing n_token=3", rows.length === 2 && rows[0]!.chain === "bsc" && rows[0]!.n_token === 3 && rows[1]!.chain === "solana" && rows[1]!.n_token === 3, rows);
+  const tokenChain = getDb().prepare("SELECT chain FROM katalis_token WHERE ca = 'MB1'").get() as { chain: string };
+  uji("katalis_token: token bsc tersimpan dengan chain='bsc'", tokenChain.chain === "bsc", tokenChain);
+}
+
+console.log("== np_katalis: chain bsc TIDAK masuk (belum ada paper) — dicatat lewat, penyebut tetap terukur ==");
+{
+  const d = baru();
+  const now = (T0S + 5 * MNT) * 1000;
+  let dipanggil = false;
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: null }), kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null,
+    bukaNpKatalis: async () => { dipanggil = true; return "masuk"; },
+  };
+  // token BSC sehat (lolos semua gerbang keamanan & holder) — HANYA chain yang menghalangi.
+  const sehat = (o: Partial<BarisRank> & { address: string }): BarisRank => tok({
+    price: 0.0001, is_honeypot: 0, renounced_mint: 1, renounced_freeze_account: 1, is_wash_trading: false, twitter_username: "tes", chain: "bsc", ...o,
+  });
+  const rankUji: BarisRank[] = [
+    sehat({ address: "BK1", symbol: "BNPK", creation_timestamp: T0S, holder_count: 30, volume: 10, launchpad_platform: "pancakeswap" }),
+    sehat({ address: "BK2", symbol: "BNPK", creation_timestamp: T0S + 1 * MNT, holder_count: 30, volume: 10, launchpad_platform: "pancakeswap" }),
+    sehat({ address: "BK3", symbol: "BNPK", creation_timestamp: T0S + 2 * MNT, holder_count: 60, volume: 999_999, launchpad_platform: "pancakeswap" }),
+  ];
+  const hasil = await katalisTick(now, deps, rankUji);
+  uji("np_katalis TIDAK masuk untuk klaster bsc, quote TIDAK dipanggil", hasil.npKatalisMasuk === 0 && hasil.npKatalisLewat === 1 && !dipanggil, hasil);
+  const row = getDb().prepare("SELECT chain, np_katalis_status, np_katalis_alasan FROM katalis_klaster WHERE kunci = 'sym:BNPK'").get() as { chain: string; np_katalis_status: string; np_katalis_alasan: string };
+  uji("DB: chain=bsc, status=lewat, alasan 'belum ada paper'", row.chain === "bsc" && row.np_katalis_status === "lewat" && row.np_katalis_alasan.includes("belum ada paper"), row);
 }
 
 _pakaiDbUntukUji(null);
