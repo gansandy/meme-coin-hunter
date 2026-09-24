@@ -61,3 +61,11 @@ fundamental likuiditas Pons/RWA · JOLLY 1,44× (−50 % dulu) — "Meta Connect
 · ALLINU 1,29× — kultus (15 KOL, kartu di MC $8 jt) · YOYO 1,11× / Tilcayo 1,06× — teknologi / berita tanpa katalis pasar · LILY 1,60× /
 MuseNews 1,15× — tanpa thesis. Pola: katalis konkret baru / pair meta + banyak KOL berposisi besar = terbaik (sama dengan cara Jewawut).
 Diterapkan ke prompt riset 15 mnt (klasifikasi thesis KOL: katalis / pair meta / fundamental / hype).
+
+## Kasus Crocs (tautan dari pemilik, 24 Sep malam)
+https://x.com/pr6spr/status/2090816578044461316 (21 Agu 2026): Crocs mengumumkan nama resmi maskot buaya di sepatu mereka.
+- pr6spr pertama menemukan token dengan nama itu di MC $5K dan menahannya sampai $600K+ (±120×), +$12.380 dalam beberapa jam (live stream).
+- Pola: PENGUMUMAN RESMI MEREK/PERUSAHAAN (nama maskot, karakter, produk) → meme dengan nama persis itu.
+  - Edge = tahu apa yang dicari (riset), bukan kecepatan.
+  - Runner ditahan, tidak dijual cepat.
+- Dipasang ke riset 15 mnt (langkah 1c: pencarian X pengumuman merek + GMGN nama persis). Detektor katalis menangkapnya bila ≥ 3 tiruan lahir.
