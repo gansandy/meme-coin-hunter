@@ -2477,6 +2477,7 @@ export const ConfigSchema = z.object({
     aktif: z.boolean().default(true),
     maksNilaiPerTick: z.number().int().min(1).default(10),
     modalUsd: z.number().min(0.01).default(5),            // modal simulasi per posisi (pemilik 23 Sep: $5)
+    runner: z.boolean().default(false),                   // RUNNER-DIP (24 Sep): sinyal call pertama MC $1–20 jt → arm r70/r80/rk di dip_kertas
     notifS50: z.boolean().default(false),                 // kirim pesan ke chat bot utama saat level S50 tercapai (info untuk trading manual; menunggu izin pemilik)
     // PAPER NOID (24 Sep 2026, pemilik: uji 2 hari call admin noid WA Moonchad) — belajar/noidKertas.ts; call sesudah sampaiMs tidak dicatat
     noid: z.object({ aktif: z.boolean().default(false), sampaiMs: z.number().default(0) }).default({ aktif: false, sampaiMs: 0 }),
@@ -2498,7 +2499,7 @@ export const ConfigSchema = z.object({
       { nama: "conv_f", aktif: true, chat: "internal:conviction_f", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 2, rekening: { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 } }, // averaging Solana: jual semua 2×
       { nama: "conv_a", aktif: true, chat: "internal:conviction_a", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 2, rekening: { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 } }, // pembanding: beli pertama KOL Solana (sampel 1/3)
     ]),
-  }).default({ aktif: true, maksNilaiPerTick: 10, modalUsd: 5, notifS50: false, noid: { aktif: false, sampaiMs: 0 }, grup: [
+  }).default({ aktif: true, maksNilaiPerTick: 10, modalUsd: 5, notifS50: false, runner: false, noid: { aktif: false, sampaiMs: 0 }, grup: [
     { nama: "awsnum", aktif: true, chat: "awsnumsignal", topikId: 6845, pengirim: [], polaTeks: "^🎯", tpModalX: 2, moonbagX: 14, rekening: null },
     { nama: "wa_noin", aktif: false, chat: "wa:moonchad", topikId: null, pengirim: ["noin", "hiieell"], polaTeks: null, tpModalX: 2, moonbagX: 6, rekening: null },
     { nama: "pemimpin", aktif: true, chat: "degentape:pemimpin", topikId: null, pengirim: [], polaTeks: null, tpModalX: 2, moonbagX: 14, rekening: null },

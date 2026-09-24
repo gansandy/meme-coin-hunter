@@ -4,9 +4,9 @@
 // 1,5× unggul dibanding beli saat sinyal. Backtest konservatif (masuk/keluar di CLOSE lilin, bukan sumbu): copyfomo n148
 // +31 %/posisi, on-chain KOL ≥$200k n140 +25 % (biaya Jupiter) — HIPOTESIS, banyak kombinasi diuji → hanya prospektif dinilai.
 // Tidak mengirim kartu, tidak menyentuh posisi/live. Aturan beku: jangan ubah angka di bawah selama periode uji.
-import { getDb } from "../db/database.js";
+import { getDb, kvGet, kvSet } from "../db/database.js";
 import { getConfig } from "../config.js";
-import { fetchKlineOpenRentang } from "../collectors/gmgnOpen.js";
+import { fetchKlineOpenRentang, fetchTokenInfo } from "../collectors/gmgnOpen.js";
 import { hitungRekening, nilaiBersih, type KeadaanRekening } from "./ujiKertas.js";
 import { biayaTetapPerTxUsd, feeTotalPct } from "../dagang/biaya.js";
 import { logger } from "../util/logger.js";
@@ -18,7 +18,15 @@ export const ATURAN_D70 = { ddPct: 70, tpX: 1.5, slipMasuk: 1.02, slipKeluar: 0.
 export const ATURAN_S50 = { levelX: 0.5, tpX: 1.5, slipMasuk: 1.02, slipKeluar: 0.98, mulaiDetik: 120, umurJam: 168 } as const;
 // Arm kontrol k15 (Astra): masuk LANGSUNG pada sinyal konfluensi yang sama (close lilin pertama ≥ sinyal+120 dtk), TP/horizon/biaya sama.
 export const ARM_DIP = ["d70", "s50", "k15"] as const;
-export type ArmDip = (typeof ARM_DIP)[number];
+// RUNNER-DIP (24 Sep 2026 ±09:00, riset docs/riset/runner-dip-24sep.md, dibekukan sebelum data prospektif): sinyal = call PERTAMA
+// sebuah token Solana (umur ≤ 30 hari) di MC $1–20 jt dari buku_call. r70/r80 = tunggu tutup ≤ 30 % / 20 % PUNCAK sejak sinyal, jual
+// tutup ≥ 1,5×, 7 hari, tanpa SL; rk = KONTROL masuk langsung. Backtest 3–17 Sep (lilin 15 mnt, biaya Jupiter): r70 +21 % (n104),
+// r80 +26 % (n93, menang 74 %), rk −2 %; pembanding token yang TIDAK pernah ≥ $1 jt: dip jauh lebih buruk (−21…+13 %).
+export const ARM_RUNNER = ["r70", "r80", "rk"] as const;
+export const ATURAN_RUNNER = { mcMin: 1_000_000, mcMaks: 20_000_000, umurTokenMaksHari: 30, tpX: 1.5, slipMasuk: 1.02, slipKeluar: 0.98, mulaiDetik: 120, umurJam: 168 } as const;
+export type ArmDip = (typeof ARM_DIP)[number] | (typeof ARM_RUNNER)[number];
+const PUNCAK_BERJALAN: ReadonlySet<string> = new Set(["d70", "r70", "r80"]);
+const MASUK_LANGSUNG: ReadonlySet<string> = new Set(["k15", "rk"]);
 const LILIN_DTK = 900;
 const JAM_1M_DTK = 3600; // jam pertama sesudah sinyal memakai lilin 1 mnt (sama dengan backtest)
 
@@ -51,13 +59,13 @@ function langkahDip(arm: ArmDip, st: KeadaanD, lilin: LilinD[], t0: number, turu
     sampai = c.ts;
     if (c.ts < t0 + a.mulaiDetik) continue;
     if (s.hargaMasuk === null) {
-      const picu = arm === "k15" ? s.puncak === null : s.puncak !== null && s.puncak > 0 && c.close <= s.puncak * (1 - turun);
+      const picu = MASUK_LANGSUNG.has(arm) ? s.puncak === null : s.puncak !== null && s.puncak > 0 && c.close <= s.puncak * (1 - turun);
       if (picu) {
-        if (arm === "k15") s.puncak = c.close;
+        if (MASUK_LANGSUNG.has(arm)) s.puncak = c.close;
         s.pemicuMasuk = c.close * a.slipMasuk; s.hargaMasuk = s.pemicuMasuk; s.masukTs = c.ts; s.terakhir = c.close;
         return hasil("masuk");
       }
-      if (arm === "d70") s.puncak = Math.max(s.puncak ?? 0, c.high);
+      if (PUNCAK_BERJALAN.has(arm)) s.puncak = Math.max(s.puncak ?? 0, c.high);
       else if (s.puncak === null) s.puncak = c.close; // s50: patokan = close lilin pertama
       continue;
     }
@@ -70,6 +78,46 @@ function langkahDip(arm: ArmDip, st: KeadaanD, lilin: LilinD[], t0: number, turu
 export function langkahD70(st: KeadaanD, lilin: LilinD[], t0: number, a = ATURAN_D70): HasilLangkah { return langkahDip("d70", st, lilin, t0, a.ddPct / 100, a.tpX, a); }
 export function langkahS50(st: KeadaanD, lilin: LilinD[], t0: number, a = ATURAN_S50): HasilLangkah { return langkahDip("s50", st, lilin, t0, 1 - a.levelX, a.tpX, a); }
 export function langkahK15(st: KeadaanD, lilin: LilinD[], t0: number, a = ATURAN_S50): HasilLangkah { return langkahDip("k15", st, lilin, t0, 0, a.tpX, a); }
+export function langkahRunner(arm: (typeof ARM_RUNNER)[number], st: KeadaanD, lilin: LilinD[], t0: number, a = ATURAN_RUNNER): HasilLangkah {
+  return langkahDip(arm, st, lilin, t0, arm === "r70" ? 0.7 : arm === "r80" ? 0.8 : 0, a.tpX, a);
+}
+
+/** Sumber sinyal RUNNER-DIP (dipanggil job dip-kertas): call Solana BARU di buku_call dengan MC teks $1–20 jt yang merupakan call ≥ $1 jt
+ *  PERTAMA untuk token itu → baris pantau untuk r70/r80/rk. Token > 30 hari (umur dari GMGN) atau aset non-meme (tag Jupiter) dicatat
+ *  'dikecualikan' (tetap di penyebut). Kursor kv runner_kursor; pertama kali mulai dari call terbaru (tanpa isi mundur). */
+export interface DepsRunner { umurTokenDtk: (ca: string) => Promise<number | null>; tagJupiter: (ca: string) => Promise<string[] | null> }
+const DEPS_RUNNER_ASLI: DepsRunner = {
+  umurTokenDtk: async (ca) => { const i = await fetchTokenInfo("solana", ca).catch(() => null); const c = Number(i?.raw?.creation_timestamp ?? 0); return c > 0 ? c : null; },
+  tagJupiter: async (ca) => (await metaJupiter(ca))?.tags ?? null,
+};
+export async function catatSinyalRunnerTick(nowMs = Date.now(), deps: DepsRunner = DEPS_RUNNER_ASLI, maks = 20): Promise<number> {
+  const db = getDb();
+  const a = ATURAN_RUNNER;
+  const kursor = Number(kvGet("runner_kursor") ?? NaN);
+  if (!Number.isFinite(kursor)) { kvSet("runner_kursor", String((db.prepare("SELECT MAX(id) m FROM buku_call").get() as { m: number | null }).m ?? 0)); return 0; }
+  const baru = db.prepare(`SELECT id, ca, pada, mc_teks, caller FROM buku_call WHERE id > ? AND chain = 'solana' AND mc_jenis = 'mcap' AND mc_teks BETWEEN ? AND ?
+    ORDER BY id LIMIT ?`).all(kursor, a.mcMin, a.mcMaks, maks) as Array<{ id: number; ca: string; pada: number; mc_teks: number; caller: string | null }>;
+  const akhir = (db.prepare("SELECT MAX(id) m FROM buku_call").get() as { m: number | null }).m ?? kursor;
+  const sebelumnya = db.prepare("SELECT 1 FROM buku_call WHERE ca = ? AND chain = 'solana' AND mc_jenis = 'mcap' AND mc_teks >= ? AND id < ? LIMIT 1");
+  const ada = db.prepare("SELECT 1 FROM dip_kertas WHERE arm = 'r70' AND chain = 'solana' AND ca = ? LIMIT 1");
+  let n = 0;
+  for (const c of baru) {
+    if (!c.ca || c.ca.startsWith("0x") || ada.get(c.ca) || sebelumnya.get(c.ca, a.mcMin, c.id)) continue;
+    const [dibuat, tags] = await Promise.all([deps.umurTokenDtk(c.ca), deps.tagJupiter(c.ca)]);
+    const tagBukan = (tags ?? []).find((t) => TAG_BUKAN_MEME.includes(t.toLowerCase()));
+    const kecuali = tagBukan ? `dikecualikan: tag ${tagBukan}` : dibuat === null ? "dikecualikan: umur token tidak diketahui"
+      : c.pada / 1000 - dibuat > a.umurTokenMaksHari * 86_400 ? `dikecualikan: umur token ${((c.pada / 1000 - dibuat) / 86_400).toFixed(0)} hari` : null;
+    for (const arm of ARM_RUNNER) {
+      db.prepare(`INSERT OR IGNORE INTO dip_kertas (arm, ca, chain, pada, handle, mc_sinyal, status, alasan_status, tag_jupiter, tag_pada, dicatat_pada)
+        VALUES (?, ?, 'solana', ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(arm, c.ca, c.pada, String(c.caller ?? "").slice(0, 60), c.mc_teks, kecuali ? "dikecualikan" : "pantau", kecuali, tags ? JSON.stringify(tags) : null, nowMs, nowMs);
+    }
+    n++;
+  }
+  kvSet("runner_kursor", String(baru.length === maks ? baru[baru.length - 1]!.id : akhir));
+  if (n) logger.info(`runner-dip: ${n} sinyal call ≥ $1 jt baru`);
+  return n;
+}
 
 /** Pemicu konfluensi (sama dengan backtest D): `baru` adalah beli pertama handle ini dan handle BERBEDA ke-2 untuk token itu,
  *  ≤ 24 jam sesudah beli pertama handle pertama. `alerts` = beli token ini dalam jendela (urut apa saja). */
@@ -91,7 +139,8 @@ type BarisD = { id: number; arm: ArmDip; ca: string; chain: string; pada: number
  *  Buka posisi baru memakai `stres` (Astra: stale mark tidak boleh mengizinkan entry tambahan). */
 function rekeningD(arm: ArmDip, nowS = Math.floor(Date.now() / 1000)): KeadaanRekening & { stres: KeadaanRekening } {
   const cfg = getConfig().ujiKertas;
-  const rek = { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 };
+  // arm runner lebih sering bersinyal (±8 token/hari) → slot lebih banyak supaya uji tidak tertahan kapasitas; batas rugi tetap setengah modal
+  const rek = (ARM_RUNNER as readonly string[]).includes(arm) ? { modalAwalUsd: 100, maksSlot: 20, batasRugiUsd: 50 } : { modalAwalUsd: 50, maksSlot: 10, batasRugiUsd: 25 };
   const rows = getDb().prepare("SELECT status, harga_masuk, harga_keluar, harga_terakhir, chain, dinilai_sampai, keluar_ts FROM dip_kertas WHERE arm = ? AND status IN ('aktif','tutup','belum_selesai')").all(arm) as Array<{ status: string; harga_masuk: number; harga_keluar: number | null; harga_terakhir: number | null; chain: string; dinilai_sampai: number | null; keluar_ts: number | null }>;
   const bersih = (x: number, ch: string | null) => nilaiBersih(x, cfg.modalUsd, feeTotalPct({ chain: ch }), biayaTetapPerTxUsd(ch));
   const nilai = (stres: boolean) => rows.map((r) => {
@@ -210,7 +259,8 @@ export async function dipKertasTick(nowMs = Date.now(), maks = 12, deps: DepsDip
     const terakhirTutup = tutup.length ? tutup[tutup.length - 1]!.ts : r.dinilai_sampai;
     const st0: KeadaanD = { puncak: r.puncak, masukTs: r.masuk_ts, hargaMasuk: r.harga_masuk, keluarTs: null, hargaKeluar: null, alasan: null, terakhir: r.harga_terakhir,
       pemicuMasuk: r.harga_pemicu_masuk };
-    const st = r.arm === "s50" ? langkahS50(st0, tutup, t0) : r.arm === "k15" ? langkahK15(st0, tutup, t0) : langkahD70(st0, tutup, t0);
+    const st = r.arm === "s50" ? langkahS50(st0, tutup, t0) : r.arm === "k15" ? langkahK15(st0, tutup, t0) : r.arm === "d70" ? langkahD70(st0, tutup, t0)
+      : langkahRunner(r.arm, st0, tutup, t0);
     const batasLewat = t0 + ATURAN_D70.umurJam * 3600 + 2 * LILIN_DTK < nowS;
     const upd = (kolom: Record<string, unknown>): void => {
       const k = Object.keys(kolom);
@@ -254,8 +304,10 @@ https://gmgn.ai/sol/token/${r.ca}`);
 /** Ringkasan untuk /ujikertas. */
 export function ringkasDipKertas(): string {
   const db = getDb();
-  const judul: Record<ArmDip, string> = { d70: "tunggu tutup ≤30 % PUNCAK", s50: "tunggu tutup ≤50 % HARGA SINYAL", k15: "KONTROL: masuk langsung" };
-  return ARM_DIP.map((arm) => {
+  const judul: Record<ArmDip, string> = { d70: "tunggu tutup ≤30 % PUNCAK", s50: "tunggu tutup ≤50 % HARGA SINYAL", k15: "KONTROL: masuk langsung",
+    r70: "tunggu tutup ≤30 % PUNCAK", r80: "tunggu tutup ≤20 % PUNCAK", rk: "KONTROL: masuk langsung" };
+  return [...ARM_DIP, ...ARM_RUNNER].map((arm) => {
+    const runner = (ARM_RUNNER as readonly string[]).includes(arm);
     const c = db.prepare("SELECT status, COUNT(*) n FROM dip_kertas WHERE arm = ? GROUP BY status").all(arm) as Array<{ status: string; n: number }>;
     const rek = rekeningD(arm);
     const tutup = db.prepare("SELECT harga_masuk m, harga_keluar k FROM dip_kertas WHERE arm = ? AND status = 'tutup'").all(arm) as Array<{ m: number; k: number }>;
@@ -265,8 +317,9 @@ export function ringkasDipKertas(): string {
     const belum = (db.prepare("SELECT COUNT(*) n FROM dip_kertas WHERE arm = ? AND (status = 'belum_selesai' OR (status = 'aktif' AND keluar_ts IS NOT NULL))").get(arm) as { n: number }).n;
     const qRata = qOk.length ? qOk.reduce((x, r) => x + (r.k! / r.m! - 1), 0) / qOk.length : null;
     return [
-      `<b>conv_${arm}</b> (KOL ke-2 ≤24 j → ${judul[arm]} → jual tutup ≥1,5× · 7 hari · tanpa SL) — ${c.map((x) => `${x.status} ${x.n}`).join(" · ") || "belum ada sinyal"}`,
-      `💼 rekening $50 (slot 10, batas rugi $25, biaya GMGN bersih): ekuitas $${rek.ekuitas.toFixed(2)} (stres $${rek.stres.ekuitas.toFixed(2)}) · kas $${rek.kas.toFixed(2)} · tutup ${tutup.length} (menang ${menang})`,
+      runner ? `<b>runner_${arm}</b> (call pertama MC $1–20 jt, token ≤ 30 hari → ${judul[arm]} → jual tutup ≥1,5× · 7 hari · tanpa SL) — ${c.map((x) => `${x.status} ${x.n}`).join(" · ") || "belum ada sinyal"}`
+        : `<b>conv_${arm}</b> (KOL ke-2 ≤24 j → ${judul[arm]} → jual tutup ≥1,5× · 7 hari · tanpa SL) — ${c.map((x) => `${x.status} ${x.n}`).join(" · ") || "belum ada sinyal"}`,
+      `💼 rekening $${runner ? 100 : 50} (slot ${runner ? 20 : 10}, batas rugi $${runner ? 50 : 25}, biaya GMGN bersih): ekuitas $${rek.ekuitas.toFixed(2)} (stres $${rek.stres.ekuitas.toFixed(2)}) · kas $${rek.kas.toFixed(2)} · tutup ${tutup.length} (menang ${menang})`,
       `🧾 quote Jupiter (tutup): ${qOk.length}/${q.length} dengan quote masuk & keluar tersedia (quote ≠ bukti transaksi)${qRata === null ? "" : ` · rata-rata ${(qRata * 100).toFixed(1)}%`} · belum terselesaikan (tanpa quote jual) ${belum}`,
     ].join("\n");
   }).join("\n\n");

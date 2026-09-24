@@ -122,7 +122,8 @@ async function main(): Promise<void> {
     // PAPER conv_d70 (24 Sep 2026): lilin 15 mnt tertutup untuk sinyal konfluensi → masuk saat koreksi 70 %, jual 1,5×.
     registerJob("dip-kertas", () => 60_000, async () => {
       if (!getConfig().ujiKertas.aktif) return;
-      const { dipKertasTick } = await import("./belajar/dipKonfluensi.js");
+      const { dipKertasTick, catatSinyalRunnerTick } = await import("./belajar/dipKonfluensi.js");
+      if (getConfig().ujiKertas.runner) await catatSinyalRunnerTick(); // RUNNER-DIP (24 Sep): sinyal call pertama MC $1–20 jt
       await dipKertasTick();
     });
     // PAPER NOID (24 Sep 2026): n_p50 menunggu −50 % ≤ 1 jam + cek quote jual posisi aktif (TP 2×/3×) tiap 30 dtk.
