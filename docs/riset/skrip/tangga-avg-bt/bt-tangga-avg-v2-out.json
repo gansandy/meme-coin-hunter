@@ -1,0 +1,3885 @@
+{
+  "meta": {
+    "versi": "tangga-avg-v2-kronologis",
+    "dijalankan": "2026-09-24T20:08:26.272Z",
+    "horizonExitHari": 21,
+    "prinsipalUSD": 5,
+    "perbaikanVsV1": "exit dihitung KRONOLOGIS per snapshot dari rata-rata BERJALAN (bukan rata-rata final diterapkan retroaktif); level belum terisi DIBATALKAN begitu ada penjualan -- tidak ada look-ahead",
+    "aturanTS": {
+      "support": "swing low bar 15-menit (low=median bar, proksi badan), diapit low lebih tinggi kiri&kanan, dikelompokkan zona +-5%",
+      "S1": "zona tertinggi >=10% di bawah harga sinyal",
+      "S2": "zona tertinggi berikutnya >=10% di bawah S1",
+      "isi": "10% sinyal, +20% sentuh S1, +70% sentuh S2, masa isi 7 hari; S2 tak ada->70% tunai; S1 tak ada->20%+70% tunai",
+      "fallback": "riwayat pra-sinyal <6 jam -> S1=0,70x, S2=0,50x (identik T1)",
+      "cakupan": "nadir semua posisi; kartu subset high-conviction (pemicu konfluensi atau averaging)"
+    },
+    "ringkasanData": {
+      "kartu": {
+        "totalEvent": 996,
+        "tanpaTokenRow": 0,
+        "tanpaSnapshot": 24,
+        "posisi": 972,
+        "highConviction": 811
+      },
+      "nadir": {
+        "universe": 1630,
+        "tanpaTokenRow": 91,
+        "tanpaSnapshotA": 138,
+        "pumpTercapai": 240,
+        "zonaTersentuh": 191,
+        "tanpaEntryPathNadir": 2,
+        "posisi": 189
+      }
+    }
+  },
+  "kartu": {
+    "solana": {
+      "n": 403,
+      "perVarian": {
+        "FULL": {
+          "perExit": {
+            "E3": {
+              "n": 403,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.15074599155898963,
+              "meanPctUsed": 0.15074599155898963,
+              "winrate": 0.34491315136476425,
+              "totalUSD": 303.75317299136435,
+              "totalUSDTanpa2Terbaik": 284.5064854913629,
+              "maxDrawdownUSD": 38.697893386946475,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 190,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.22023045323734125,
+                  "meanPctUsed": 0.22023045323734125,
+                  "winrate": 0.34210526315789475,
+                  "totalUSD": 209.21893057547405,
+                  "totalUSDTanpa2Terbaik": 189.97224307547475
+                },
+                "akhir": {
+                  "n": 213,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.0887645468693801,
+                  "meanPctUsed": 0.0887645468693801,
+                  "winrate": 0.3474178403755869,
+                  "totalUSD": 94.53424241588979,
+                  "totalUSDTanpa2Terbaik": 75.28755491589033
+                }
+              }
+            },
+            "M3": {
+              "n": 403,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.30992661406621347,
+              "meanPctUsed": 0.30992661406621347,
+              "winrate": 0.3424317617866005,
+              "totalUSD": 624.5021273434231,
+              "totalUSDTanpa2Terbaik": 509.3764679456103,
+              "maxDrawdownUSD": 106.52937717787984,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 190,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.49235362899891494,
+                  "meanPctUsed": 0.49235362899891494,
+                  "winrate": 0.34210526315789475,
+                  "totalUSD": 467.73594754896925,
+                  "totalUSDTanpa2Terbaik": 388.4225903509925
+                },
+                "akhir": {
+                  "n": 213,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.14719829088681002,
+                  "meanPctUsed": 0.14719829088681002,
+                  "winrate": 0.3427230046948357,
+                  "totalUSD": 156.76617979445228,
+                  "totalUSDTanpa2Terbaik": 41.64052039664366
+                }
+              }
+            }
+          }
+        },
+        "T1": {
+          "perExit": {
+            "E3": {
+              "n": 403,
+              "pctModalTerpakaiRata": 0.6464019851116626,
+              "meanPct5": 0.22624008213419658,
+              "meanPctUsed": 0.5074030256629988,
+              "winrate": 0.48635235732009924,
+              "totalUSD": 455.87376550040517,
+              "totalUSDTanpa2Terbaik": 436.6350780004028,
+              "maxDrawdownUSD": 31.524183634470205,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 190,
+                  "pctModalTerpakaiRata": 0.5731578947368421,
+                  "meanPct5": 0.2576297304448677,
+                  "meanPctUsed": 0.5149165287385112,
+                  "winrate": 0.45263157894736844,
+                  "totalUSD": 244.74824392262454,
+                  "totalUSDTanpa2Terbaik": 225.50955642262466
+                },
+                "akhir": {
+                  "n": 213,
+                  "pctModalTerpakaiRata": 0.711737089201878,
+                  "meanPct5": 0.19823992636411358,
+                  "meanPctUsed": 0.500700839820993,
+                  "winrate": 0.5164319248826291,
+                  "totalUSD": 211.12552157778129,
+                  "totalUSDTanpa2Terbaik": 191.88683407778078
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 403,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.07549409057520684,
+                "ci90": [
+                  -0.03194964478351305,
+                  0.19032756266758263
+                ]
+              }
+            },
+            "M3": {
+              "n": 403,
+              "pctModalTerpakaiRata": 0.6464019851116626,
+              "meanPct5": 0.49818657164648095,
+              "meanPctUsed": 0.8233771535761077,
+              "winrate": 0.47890818858560796,
+              "totalUSD": 1003.8459418676601,
+              "totalUSDTanpa2Terbaik": 890.8659635349264,
+              "maxDrawdownUSD": 41.75173095694072,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 190,
+                  "pctModalTerpakaiRata": 0.5731578947368421,
+                  "meanPct5": 0.8261638529756405,
+                  "meanPctUsed": 1.0763870138670142,
+                  "winrate": 0.4421052631578947,
+                  "totalUSD": 784.8556603268587,
+                  "totalUSDTanpa2Terbaik": 671.8756819941277
+                },
+                "akhir": {
+                  "n": 213,
+                  "pctModalTerpakaiRata": 0.711737089201878,
+                  "meanPct5": 0.20562467750309896,
+                  "meanPctUsed": 0.5976876068377412,
+                  "winrate": 0.5117370892018779,
+                  "totalUSD": 218.99028154080074,
+                  "totalUSDTanpa2Terbaik": 152.96164780168053
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 403,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.18825995758026687,
+                "ci90": [
+                  -0.04148274744505573,
+                  0.4136298752327382
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.71712158808933,
+              "level3": 0.575682382133995,
+              "terisiPenuh": {
+                "n": 232,
+                "pctDariN": 0.575682382133995,
+                "ringkas": {
+                  "n": 232,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.30515162504710935,
+                  "meanPctUsed": 0.30515162504710935,
+                  "winrate": 0.4224137931034483,
+                  "totalUSD": 353.9758850546468,
+                  "totalUSDTanpa2Terbaik": 334.7371975546465
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.71712158808933,
+              "level3": 0.575682382133995,
+              "terisiPenuh": {
+                "n": 232,
+                "pctDariN": 0.575682382133995,
+                "ringkas": {
+                  "n": 232,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.759573630504639,
+                  "meanPctUsed": 0.759573630504639,
+                  "winrate": 0.41810344827586204,
+                  "totalUSD": 881.1054113853821,
+                  "totalUSDTanpa2Terbaik": 768.1254330526513
+                }
+              }
+            }
+          }
+        },
+        "T2": {
+          "perExit": {
+            "E3": {
+              "n": 403,
+              "pctModalTerpakaiRata": 0.5995037220843672,
+              "meanPct5": 0.21632489747539868,
+              "meanPctUsed": 0.5220487104985714,
+              "winrate": 0.5062034739454094,
+              "totalUSD": 435.8946684129292,
+              "totalUSDTanpa2Terbaik": 416.65598091292577,
+              "maxDrawdownUSD": 19.572887762406058,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 190,
+                  "pctModalTerpakaiRata": 0.521578947368421,
+                  "meanPct5": 0.22096605294401148,
+                  "meanPctUsed": 0.5080579436995755,
+                  "winrate": 0.4842105263157895,
+                  "totalUSD": 209.9177502968108,
+                  "totalUSDTanpa2Terbaik": 190.67906279681117
+                },
+                "akhir": {
+                  "n": 213,
+                  "pctModalTerpakaiRata": 0.6690140845070423,
+                  "meanPct5": 0.2121848996395473,
+                  "meanPctUsed": 0.5345287372206787,
+                  "winrate": 0.5258215962441315,
+                  "totalUSD": 225.97691811611833,
+                  "totalUSDTanpa2Terbaik": 206.73823061611822
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 403,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.0655789059164093,
+                "ci90": [
+                  -0.04934745956239532,
+                  0.16957674965219882
+                ]
+              }
+            },
+            "M3": {
+              "n": 403,
+              "pctModalTerpakaiRata": 0.5995037220843672,
+              "meanPct5": 0.537239493439713,
+              "meanPctUsed": 0.8932546573621531,
+              "winrate": 0.4987593052109181,
+              "totalUSD": 1082.537579281023,
+              "totalUSDTanpa2Terbaik": 950.2885142923896,
+              "maxDrawdownUSD": 30.245791564203977,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 190,
+                  "pctModalTerpakaiRata": 0.521578947368421,
+                  "meanPct5": 0.8708814742861416,
+                  "meanPctUsed": 1.1612309618275534,
+                  "winrate": 0.47368421052631576,
+                  "totalUSD": 827.3374005718351,
+                  "totalUSDTanpa2Terbaik": 695.0883355832054
+                },
+                "akhir": {
+                  "n": 213,
+                  "pctModalTerpakaiRata": 0.6690140845070423,
+                  "meanPct5": 0.23962458094759342,
+                  "meanPctUsed": 0.6542147613601509,
+                  "winrate": 0.5211267605633803,
+                  "totalUSD": 255.20017870918736,
+                  "totalUSDTanpa2Terbaik": 195.73790604985024
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 403,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.22731287937349898,
+                "ci90": [
+                  -0.031072640351231452,
+                  0.48219018481635656
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.6575682382133995,
+              "level3": 0.5037220843672456,
+              "terisiPenuh": {
+                "n": 203,
+                "pctDariN": 0.5037220843672456,
+                "ringkas": {
+                  "n": 203,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.26764505768267427,
+                  "meanPctUsed": 0.26764505768267427,
+                  "winrate": 0.43349753694581283,
+                  "totalUSD": 271.6597335479144,
+                  "totalUSDTanpa2Terbaik": 252.4210460479139
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.6575682382133995,
+              "level3": 0.5037220843672456,
+              "terisiPenuh": {
+                "n": 203,
+                "pctDariN": 0.5037220843672456,
+                "ringkas": {
+                  "n": 203,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.8585097052736924,
+                  "meanPctUsed": 0.8585097052736924,
+                  "winrate": 0.43349753694581283,
+                  "totalUSD": 871.3873508527985,
+                  "totalUSDTanpa2Terbaik": 739.1382858641701
+                }
+              }
+            }
+          }
+        },
+        "T3": {
+          "perExit": {
+            "E3": {
+              "n": 403,
+              "pctModalTerpakaiRata": 0.6057071960297767,
+              "meanPct5": 0.033643589955552035,
+              "meanPctUsed": -0.0150259175978777,
+              "winrate": 0.29528535980148884,
+              "totalUSD": 67.79183376043727,
+              "totalUSDTanpa2Terbaik": 48.54914626043599,
+              "maxDrawdownUSD": 90.95424783365607,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 190,
+                  "pctModalTerpakaiRata": 0.5063157894736843,
+                  "meanPct5": 0.09590593085011992,
+                  "meanPctUsed": 0.15149117021627304,
+                  "winrate": 0.3263157894736842,
+                  "totalUSD": 91.11063430761386,
+                  "totalUSDTanpa2Terbaik": 71.86794680761376
+                },
+                "akhir": {
+                  "n": 213,
+                  "pctModalTerpakaiRata": 0.6943661971830986,
+                  "meanPct5": -0.021895587368240866,
+                  "meanPctUsed": -0.1635622870095616,
+                  "winrate": 0.2676056338028169,
+                  "totalUSD": -23.31880054717649,
+                  "totalUSDTanpa2Terbaik": -42.56148804717645
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 403,
+                "nHari": 22,
+                "pointDiffMeanPct": -0.11710240160343728,
+                "ci90": [
+                  -0.17928934853600995,
+                  -0.06179972052665916
+                ]
+              }
+            },
+            "M3": {
+              "n": 403,
+              "pctModalTerpakaiRata": 0.6057071960297767,
+              "meanPct5": 0.15334099921629799,
+              "meanPctUsed": 0.17666379162584012,
+              "winrate": 0.29528535980148884,
+              "totalUSD": 308.98211342084016,
+              "totalUSDTanpa2Terbaik": 178.38316329288276,
+              "maxDrawdownUSD": 128.54249451757772,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 190,
+                  "pctModalTerpakaiRata": 0.5063157894736843,
+                  "meanPct5": 0.2061411947058677,
+                  "meanPctUsed": 0.41854745632370755,
+                  "winrate": 0.3263157894736842,
+                  "totalUSD": 195.8341349705743,
+                  "totalUSDTanpa2Terbaik": 134.0766619840791
+                },
+                "akhir": {
+                  "n": 213,
+                  "pctModalTerpakaiRata": 0.6943661971830986,
+                  "meanPct5": 0.10624223328663464,
+                  "meanPctUsed": -0.039100979700895745,
+                  "winrate": 0.2676056338028169,
+                  "totalUSD": 113.14797845026604,
+                  "totalUSDTanpa2Terbaik": -17.450971677690546
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 403,
+                "nHari": 22,
+                "pointDiffMeanPct": -0.15658561484991626,
+                "ci90": [
+                  -0.2758958714588669,
+                  -0.039891824646400474
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.43672456575682383,
+              "terisiPenuh": {
+                "n": 176,
+                "pctDariN": 0.43672456575682383,
+                "ringkas": {
+                  "n": 176,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.12479707946161446,
+                  "meanPctUsed": 0.12479707946161446,
+                  "winrate": 0.38636363636363635,
+                  "totalUSD": 109.82142992622065,
+                  "totalUSDTanpa2Terbaik": 90.5787424262206
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.43672456575682383,
+              "terisiPenuh": {
+                "n": 176,
+                "pctDariN": 0.43672456575682383,
+                "ringkas": {
+                  "n": 176,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.32822865484256464,
+                  "meanPctUsed": 0.32822865484256464,
+                  "winrate": 0.38636363636363635,
+                  "totalUSD": 288.8412162614564,
+                  "totalUSDTanpa2Terbaik": 158.24226613350046
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "robinhood": {
+      "n": 569,
+      "perVarian": {
+        "FULL": {
+          "perExit": {
+            "E3": {
+              "n": 569,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": -0.09145500758857444,
+              "meanPctUsed": -0.09145500758857444,
+              "winrate": 0.2741652021089631,
+              "totalUSD": -260.18949658949515,
+              "totalUSDTanpa2Terbaik": -279.4361840894952,
+              "maxDrawdownUSD": 379.68284768201295,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 358,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.11873303569836713,
+                  "meanPctUsed": -0.11873303569836713,
+                  "winrate": 0.25977653631284914,
+                  "totalUSD": -212.5321339000777,
+                  "totalUSDTanpa2Terbaik": -231.7788214000774
+                },
+                "akhir": {
+                  "n": 211,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.0451728556297792,
+                  "meanPctUsed": -0.0451728556297792,
+                  "winrate": 0.2985781990521327,
+                  "totalUSD": -47.6573626894172,
+                  "totalUSDTanpa2Terbaik": -66.90405018941692
+                }
+              }
+            },
+            "M3": {
+              "n": 569,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": -0.12255252209213757,
+              "meanPctUsed": -0.12255252209213757,
+              "winrate": 0.2671353251318102,
+              "totalUSD": -348.66192535213224,
+              "totalUSDTanpa2Terbaik": -412.8404655892583,
+              "maxDrawdownUSD": 500.7439384083506,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 358,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.1489520102335362,
+                  "meanPctUsed": -0.1489520102335362,
+                  "winrate": 0.24860335195530725,
+                  "totalUSD": -266.62409831803046,
+                  "totalUSDTanpa2Terbaik": -330.80263855515483
+                },
+                "akhir": {
+                  "n": 211,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.07776097349203971,
+                  "meanPctUsed": -0.07776097349203971,
+                  "winrate": 0.2985781990521327,
+                  "totalUSD": -82.03782703410188,
+                  "totalUSDTanpa2Terbaik": -133.96934545466482
+                }
+              }
+            }
+          }
+        },
+        "T1": {
+          "perExit": {
+            "E3": {
+              "n": 569,
+              "pctModalTerpakaiRata": 0.6242530755711775,
+              "meanPct5": 0.010512150368054814,
+              "meanPctUsed": 0.21239389882832763,
+              "winrate": 0.40597539543058,
+              "totalUSD": 29.90706779711592,
+              "totalUSDTanpa2Terbaik": 10.668380297115036,
+              "maxDrawdownUSD": 167.24781009665293,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 358,
+                  "pctModalTerpakaiRata": 0.6156424581005586,
+                  "meanPct5": -0.055277068696965526,
+                  "meanPctUsed": 0.1511912618176239,
+                  "winrate": 0.3715083798882682,
+                  "totalUSD": -98.94595296756818,
+                  "totalUSDTanpa2Terbaik": -118.18464046756813
+                },
+                "akhir": {
+                  "n": 211,
+                  "pctModalTerpakaiRata": 0.6388625592417061,
+                  "meanPct5": 0.12213556470586177,
+                  "meanPctUsed": 0.3162353398227917,
+                  "winrate": 0.46445497630331756,
+                  "totalUSD": 128.85302076468415,
+                  "totalUSDTanpa2Terbaik": 109.61433326468389
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 569,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.10196715795662951,
+                "ci90": [
+                  0.03569081547888039,
+                  0.16647263561614214
+                ]
+              }
+            },
+            "M3": {
+              "n": 569,
+              "pctModalTerpakaiRata": 0.6242530755711775,
+              "meanPct5": 0.0400878298354664,
+              "meanPctUsed": 0.20421216370985817,
+              "winrate": 0.39718804920913886,
+              "totalUSD": 114.04987588190185,
+              "totalUSDTanpa2Terbaik": 33.454591173558626,
+              "maxDrawdownUSD": 185.21273510888807,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 358,
+                  "pctModalTerpakaiRata": 0.6156424581005586,
+                  "meanPct5": -0.019403601884142932,
+                  "meanPctUsed": 0.15167224159545561,
+                  "winrate": 0.36033519553072624,
+                  "totalUSD": -34.73244737261589,
+                  "totalUSDTanpa2Terbaik": -115.32773208096027
+                },
+                "akhir": {
+                  "n": 211,
+                  "pctModalTerpakaiRata": 0.6388625592417061,
+                  "meanPct5": 0.1410258988194482,
+                  "meanPctUsed": 0.2933557282451943,
+                  "winrate": 0.4597156398104265,
+                  "totalUSD": 148.78232325451782,
+                  "totalUSDTanpa2Terbaik": 77.65088963895332
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 569,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.16264035192760426,
+                "ci90": [
+                  0.10917813590033705,
+                  0.21808287068434323
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.6959578207381371,
+              "level3": 0.5500878734622144,
+              "terisiPenuh": {
+                "n": 313,
+                "pctDariN": 0.5500878734622144,
+                "ringkas": {
+                  "n": 313,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.05316890966113717,
+                  "meanPctUsed": -0.05316890966113717,
+                  "winrate": 0.2971246006389776,
+                  "totalUSD": -83.20934361967969,
+                  "totalUSDTanpa2Terbaik": -102.44803111968021
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.6959578207381371,
+              "level3": 0.5500878734622144,
+              "terisiPenuh": {
+                "n": 313,
+                "pctDariN": 0.5500878734622144,
+                "ringkas": {
+                  "n": 313,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.021728955721464268,
+                  "meanPctUsed": 0.021728955721464268,
+                  "winrate": 0.2971246006389776,
+                  "totalUSD": 34.0058157040917,
+                  "totalUSDTanpa2Terbaik": -46.58946900425276
+                }
+              }
+            }
+          }
+        },
+        "T2": {
+          "perExit": {
+            "E3": {
+              "n": 569,
+              "pctModalTerpakaiRata": 0.5797891036906855,
+              "meanPct5": 0.02774476722084718,
+              "meanPctUsed": 0.23272648788612793,
+              "winrate": 0.39015817223198596,
+              "totalUSD": 78.9338627433102,
+              "totalUSDTanpa2Terbaik": 59.695175243307304,
+              "maxDrawdownUSD": 114.53725920406464,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 358,
+                  "pctModalTerpakaiRata": 0.5776536312849162,
+                  "meanPct5": -0.02898980722452125,
+                  "meanPctUsed": 0.17878155916509228,
+                  "winrate": 0.36312849162011174,
+                  "totalUSD": -51.89175493189302,
+                  "totalUSDTanpa2Terbaik": -71.13044243189208
+                },
+                "akhir": {
+                  "n": 211,
+                  "pctModalTerpakaiRata": 0.5834123222748815,
+                  "meanPct5": 0.1240053248106192,
+                  "meanPctUsed": 0.3242539024933829,
+                  "winrate": 0.43601895734597157,
+                  "totalUSD": 130.82561767520318,
+                  "totalUSDTanpa2Terbaik": 111.58693017520343
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 569,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.11919977480942183,
+                "ci90": [
+                  0.05246095366112998,
+                  0.18214964284457036
+                ]
+              }
+            },
+            "M3": {
+              "n": 569,
+              "pctModalTerpakaiRata": 0.5797891036906855,
+              "meanPct5": 0.06638936750658436,
+              "meanPctUsed": 0.2514321143573026,
+              "winrate": 0.38488576449912126,
+              "totalUSD": 188.8777505562324,
+              "totalUSDTanpa2Terbaik": 103.99131403499422,
+              "maxDrawdownUSD": 97.7774641845763,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 358,
+                  "pctModalTerpakaiRata": 0.5776536312849162,
+                  "meanPct5": 0.00783816870238769,
+                  "meanPctUsed": 0.20329719090368842,
+                  "winrate": 0.3547486033519553,
+                  "totalUSD": 14.030321977273942,
+                  "totalUSDTanpa2Terbaik": -43.37896265698946
+                },
+                "akhir": {
+                  "n": 211,
+                  "pctModalTerpakaiRata": 0.5834123222748815,
+                  "meanPct5": 0.16573215979048198,
+                  "meanPctUsed": 0.33310179490893216,
+                  "winrate": 0.43601895734597157,
+                  "totalUSD": 174.8474285789585,
+                  "totalUSDTanpa2Terbaik": 89.96099205772035
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 569,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.18894188959872216,
+                "ci90": [
+                  0.12915238201697632,
+                  0.2610342065773071
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.632688927943761,
+              "level3": 0.4833040421792619,
+              "terisiPenuh": {
+                "n": 275,
+                "pctDariN": 0.4833040421792619,
+                "ringkas": {
+                  "n": 275,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.04431571965556457,
+                  "meanPctUsed": -0.04431571965556457,
+                  "winrate": 0.27636363636363637,
+                  "totalUSD": -60.93411452640143,
+                  "totalUSDTanpa2Terbaik": -80.17280202640126
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.632688927943761,
+              "level3": 0.4833040421792619,
+              "terisiPenuh": {
+                "n": 275,
+                "pctDariN": 0.4833040421792619,
+                "ringkas": {
+                  "n": 275,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.03498856583534191,
+                  "meanPctUsed": 0.03498856583534191,
+                  "winrate": 0.27636363636363637,
+                  "totalUSD": 48.10927802359507,
+                  "totalUSDTanpa2Terbaik": -36.77715849764288
+                }
+              }
+            }
+          }
+        },
+        "T3": {
+          "perExit": {
+            "E3": {
+              "n": 569,
+              "pctModalTerpakaiRata": 0.5780316344463972,
+              "meanPct5": -0.05588975993054203,
+              "meanPctUsed": -0.1896592898108152,
+              "winrate": 0.22144112478031636,
+              "totalUSD": -159.00636700239266,
+              "totalUSDTanpa2Terbaik": -178.24905450239297,
+              "maxDrawdownUSD": 260.64993618325315,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 358,
+                  "pctModalTerpakaiRata": 0.5737430167597766,
+                  "meanPct5": -0.09650287020971277,
+                  "meanPctUsed": -0.21489780184846607,
+                  "winrate": 0.2011173184357542,
+                  "totalUSD": -172.7401376753861,
+                  "totalUSDTanpa2Terbaik": -191.98282517538604
+                },
+                "akhir": {
+                  "n": 211,
+                  "pctModalTerpakaiRata": 0.5853080568720379,
+                  "meanPct5": 0.013017792107103025,
+                  "meanPctUsed": -0.14683754900759666,
+                  "winrate": 0.2559241706161137,
+                  "totalUSD": 13.733770672993675,
+                  "totalUSDTanpa2Terbaik": -5.508916827006443
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 569,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.03556524765803252,
+                "ci90": [
+                  -0.016619729885877736,
+                  0.08313604882010239
+                ]
+              }
+            },
+            "M3": {
+              "n": 569,
+              "pctModalTerpakaiRata": 0.5780316344463972,
+              "meanPct5": -0.08168469992872324,
+              "meanPctUsed": -0.2288135753612968,
+              "winrate": 0.2126537785588752,
+              "totalUSD": -232.39297129721754,
+              "totalUSDTanpa2Terbaik": -304.21556205969375,
+              "maxDrawdownUSD": 344.472336650747,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 358,
+                  "pctModalTerpakaiRata": 0.5737430167597766,
+                  "meanPct5": -0.11890172060242406,
+                  "meanPctUsed": -0.25245608630321864,
+                  "winrate": 0.1871508379888268,
+                  "totalUSD": -212.834079878339,
+                  "totalUSDTanpa2Terbaik": -284.6566706408153
+                },
+                "akhir": {
+                  "n": 211,
+                  "pctModalTerpakaiRata": 0.5853080568720379,
+                  "meanPct5": -0.01853923357239659,
+                  "meanPctUsed": -0.18869974163045306,
+                  "winrate": 0.2559241706161137,
+                  "totalUSD": -19.558891418878513,
+                  "totalUSDTanpa2Terbaik": -60.06317973469027
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 569,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.04086782216341449,
+                "ci90": [
+                  -0.006794049347071675,
+                  0.0860047153059883
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.39718804920913886,
+              "terisiPenuh": {
+                "n": 226,
+                "pctDariN": 0.39718804920913886,
+                "ringkas": {
+                  "n": 226,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.0036255838826019875,
+                  "meanPctUsed": 0.0036255838826019875,
+                  "winrate": 0.3230088495575221,
+                  "totalUSD": 4.096909787340189,
+                  "totalUSDTanpa2Terbaik": -15.145777712659905
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.39718804920913886,
+              "terisiPenuh": {
+                "n": 226,
+                "pctDariN": 0.39718804920913886,
+                "ringkas": {
+                  "n": 226,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.04690339409146745,
+                  "meanPctUsed": -0.04690339409146745,
+                  "winrate": 0.3008849557522124,
+                  "totalUSD": -53.00083532335837,
+                  "totalUSDTanpa2Terbaik": -124.82342608583441
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "gabungan": {
+      "n": 972,
+      "perVarian": {
+        "FULL": {
+          "perExit": {
+            "E3": {
+              "n": 972,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.008963719424252923,
+              "meanPctUsed": 0.008963719424252923,
+              "winrate": 0.30349794238683125,
+              "totalUSD": 43.56367640186911,
+              "totalUSDTanpa2Terbaik": 24.316988901867738,
+              "maxDrawdownUSD": 149.99094570098308,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 548,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.0012091982936508758,
+                  "meanPctUsed": -0.0012091982936508758,
+                  "winrate": 0.28832116788321166,
+                  "totalUSD": -3.313203324603464,
+                  "totalUSDTanpa2Terbaik": -22.55989082460433
+                },
+                "akhir": {
+                  "n": 424,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.022111735720034234,
+                  "meanPctUsed": 0.022111735720034234,
+                  "winrate": 0.3231132075471698,
+                  "totalUSD": 46.87687972647255,
+                  "totalUSDTanpa2Terbaik": 27.630192226471753
+                }
+              }
+            },
+            "M3": {
+              "n": 972,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.05675724320808428,
+              "meanPctUsed": 0.05675724320808428,
+              "winrate": 0.29835390946502055,
+              "totalUSD": 275.8402019912897,
+              "totalUSDTanpa2Terbaik": 160.71454259347598,
+              "maxDrawdownUSD": 197.0606795418206,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 548,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.07339848512078076,
+                  "meanPctUsed": 0.07339848512078076,
+                  "winrate": 0.28102189781021897,
+                  "totalUSD": 201.11184923093887,
+                  "totalUSDTanpa2Terbaik": 121.79849203295973
+                },
+                "akhir": {
+                  "n": 424,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.03524922300016538,
+                  "meanPctUsed": 0.03524922300016538,
+                  "winrate": 0.32075471698113206,
+                  "totalUSD": 74.72835276035057,
+                  "totalUSDTanpa2Terbaik": -40.39730663745896
+                }
+              }
+            }
+          }
+        },
+        "T1": {
+          "perExit": {
+            "E3": {
+              "n": 972,
+              "pctModalTerpakaiRata": 0.6334362139917695,
+              "meanPct5": 0.09995490397068348,
+              "meanPctUsed": 0.33470735367850535,
+              "winrate": 0.43930041152263377,
+              "totalUSD": 485.7808332975214,
+              "totalUSDTanpa2Terbaik": 466.54214579751135,
+              "maxDrawdownUSD": 95.20125469680139,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 548,
+                  "pctModalTerpakaiRata": 0.6009124087591241,
+                  "meanPct5": 0.05321251494710073,
+                  "meanPctUsed": 0.27730038720990235,
+                  "winrate": 0.39963503649635035,
+                  "totalUSD": 145.80229095505612,
+                  "totalUSDTanpa2Terbaik": 126.56360345505345
+                },
+                "akhir": {
+                  "n": 424,
+                  "pctModalTerpakaiRata": 0.6754716981132075,
+                  "meanPct5": 0.16036723695399313,
+                  "meanPctUsed": 0.4089031499633978,
+                  "winrate": 0.49056603773584906,
+                  "totalUSD": 339.9785423424651,
+                  "totalUSDTanpa2Terbaik": 320.73985484246407
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 972,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.09099118454643054,
+                "ci90": [
+                  0.03918423275251699,
+                  0.14773118476206232
+                ]
+              }
+            },
+            "M3": {
+              "n": 972,
+              "pctModalTerpakaiRata": 0.6334362139917695,
+              "meanPct5": 0.23001971558632944,
+              "meanPctUsed": 0.460923574117367,
+              "winrate": 0.43106995884773663,
+              "totalUSD": 1117.895817749562,
+              "totalUSDTanpa2Terbaik": 1004.9158394168301,
+              "maxDrawdownUSD": 112.02286167069707,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 548,
+                  "pctModalTerpakaiRata": 0.6009124087591241,
+                  "meanPct5": 0.2737675959687018,
+                  "meanPctUsed": 0.4722850276020177,
+                  "winrate": 0.3886861313868613,
+                  "totalUSD": 750.123212954243,
+                  "totalUSDTanpa2Terbaik": 637.1432346215063
+                },
+                "akhir": {
+                  "n": 424,
+                  "pctModalTerpakaiRata": 0.6754716981132075,
+                  "meanPct5": 0.1734776437713765,
+                  "meanPctUsed": 0.4462394314060723,
+                  "winrate": 0.4858490566037736,
+                  "totalUSD": 367.77260479531844,
+                  "totalUSDTanpa2Terbaik": 294.6196762763361
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 972,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.17326247237824471,
+                "ci90": [
+                  0.08782919823423276,
+                  0.25570026948266816
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.7047325102880658,
+              "level3": 0.5606995884773662,
+              "terisiPenuh": {
+                "n": 545,
+                "pctDariN": 0.5606995884773662,
+                "ringkas": {
+                  "n": 545,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.09936386841650166,
+                  "meanPctUsed": 0.09936386841650166,
+                  "winrate": 0.3504587155963303,
+                  "totalUSD": 270.76654143496734,
+                  "totalUSDTanpa2Terbaik": 251.527853934969
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.7047325102880658,
+              "level3": 0.5606995884773662,
+              "terisiPenuh": {
+                "n": 545,
+                "pctDariN": 0.5606995884773662,
+                "ringkas": {
+                  "n": 545,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.3358206337943017,
+                  "meanPctUsed": 0.3358206337943017,
+                  "winrate": 0.3486238532110092,
+                  "totalUSD": 915.1112270894737,
+                  "totalUSDTanpa2Terbaik": 802.1312487567444
+                }
+              }
+            }
+          }
+        },
+        "T2": {
+          "perExit": {
+            "E3": {
+              "n": 972,
+              "pctModalTerpakaiRata": 0.587962962962963,
+              "meanPct5": 0.10593179653420552,
+              "meanPctUsed": 0.35268210075939455,
+              "winrate": 0.4382716049382716,
+              "totalUSD": 514.8285311562395,
+              "totalUSDTanpa2Terbaik": 495.5898436562296,
+              "maxDrawdownUSD": 94.7131984799277,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 548,
+                  "pctModalTerpakaiRata": 0.5582116788321168,
+                  "meanPct5": 0.05767372093610144,
+                  "meanPctUsed": 0.2929467289854422,
+                  "winrate": 0.4051094890510949,
+                  "totalUSD": 158.0259953649179,
+                  "totalUSDTanpa2Terbaik": 138.78730786491437
+                },
+                "akhir": {
+                  "n": 424,
+                  "pctModalTerpakaiRata": 0.6264150943396227,
+                  "meanPct5": 0.1683030829204345,
+                  "meanPctUsed": 0.42988725107101095,
+                  "winrate": 0.4811320754716981,
+                  "totalUSD": 356.8025357913214,
+                  "totalUSDTanpa2Terbaik": 337.56384829131855
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 972,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.09696807710995274,
+                "ci90": [
+                  0.043157860766035644,
+                  0.1515173743623227
+                ]
+              }
+            },
+            "M3": {
+              "n": 972,
+              "pctModalTerpakaiRata": 0.587962962962963,
+              "meanPct5": 0.26160809255910594,
+              "meanPctUsed": 0.5175375514261858,
+              "winrate": 0.43209876543209874,
+              "totalUSD": 1271.4153298372564,
+              "totalUSDTanpa2Terbaik": 1139.1662648486247,
+              "maxDrawdownUSD": 111.04336359427941,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 548,
+                  "pctModalTerpakaiRata": 0.5582116788321168,
+                  "meanPct5": 0.30706851187923667,
+                  "meanPctUsed": 0.5354275129393358,
+                  "winrate": 0.395985401459854,
+                  "totalUSD": 841.367722549109,
+                  "totalUSDTanpa2Terbaik": 709.1186575604745
+                },
+                "akhir": {
+                  "n": 424,
+                  "pctModalTerpakaiRata": 0.6264150943396227,
+                  "meanPct5": 0.20285264494723856,
+                  "meanPctUsed": 0.4944156200365491,
+                  "winrate": 0.47877358490566035,
+                  "totalUSD": 430.0476072881458,
+                  "totalUSDTanpa2Terbaik": 343.58515823793573
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 972,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.20485084935102127,
+                "ci90": [
+                  0.10667083271260937,
+                  0.3066968990293426
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.6430041152263375,
+              "level3": 0.49176954732510286,
+              "terisiPenuh": {
+                "n": 478,
+                "pctDariN": 0.49176954732510286,
+                "ringkas": {
+                  "n": 478,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.08816971507176277,
+                  "meanPctUsed": 0.08816971507176277,
+                  "winrate": 0.34309623430962344,
+                  "totalUSD": 210.72561902151364,
+                  "totalUSDTanpa2Terbaik": 191.48693152151233
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.6430041152263375,
+              "level3": 0.49176954732510286,
+              "terisiPenuh": {
+                "n": 478,
+                "pctDariN": 0.49176954732510286,
+                "ringkas": {
+                  "n": 478,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.3847266229608338,
+                  "meanPctUsed": 0.3847266229608338,
+                  "winrate": 0.34309623430962344,
+                  "totalUSD": 919.4966288763937,
+                  "totalUSDTanpa2Terbaik": 787.2475638877671
+                }
+              }
+            }
+          }
+        },
+        "T3": {
+          "perExit": {
+            "E3": {
+              "n": 972,
+              "pctModalTerpakaiRata": 0.5895061728395061,
+              "meanPct5": -0.018768422477768505,
+              "meanPctUsed": -0.11725471264845529,
+              "winrate": 0.25205761316872427,
+              "totalUSD": -91.21453324195508,
+              "totalUSDTanpa2Terbaik": -110.45722074195237,
+              "maxDrawdownUSD": 123.16351367563331,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 548,
+                  "pctModalTerpakaiRata": 0.5503649635036496,
+                  "meanPct5": -0.029791789550281778,
+                  "meanPctUsed": -0.08786512905229708,
+                  "winrate": 0.24452554744525548,
+                  "totalUSD": -81.62950336777217,
+                  "totalUSDTanpa2Terbaik": -100.87219086777475
+                },
+                "akhir": {
+                  "n": 424,
+                  "pctModalTerpakaiRata": 0.6400943396226415,
+                  "meanPct5": -0.004521240506690002,
+                  "meanPctUsed": -0.1552393631453761,
+                  "winrate": 0.2617924528301887,
+                  "totalUSD": -9.585029874182819,
+                  "totalUSDTanpa2Terbaik": -28.82771737418321
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 972,
+                "nHari": 22,
+                "pointDiffMeanPct": -0.02773214190202137,
+                "ci90": [
+                  -0.08204400912100385,
+                  0.01370162052561783
+                ]
+              }
+            },
+            "M3": {
+              "n": 972,
+              "pctModalTerpakaiRata": 0.5895061728395061,
+              "meanPct5": 0.01575908274148619,
+              "meanPctUsed": -0.060698988019921886,
+              "winrate": 0.24691358024691357,
+              "totalUSD": 76.58914212362282,
+              "totalUSDTanpa2Terbaik": -54.00980800433149,
+              "maxDrawdownUSD": 188.04448291840663,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 548,
+                  "pctModalTerpakaiRata": 0.5503649635036496,
+                  "meanPct5": -0.00620435945538854,
+                  "meanPctUsed": -0.019808872618700332,
+                  "winrate": 0.2354014598540146,
+                  "totalUSD": -16.999944907764583,
+                  "totalUSDTanpa2Terbaik": -92.14044002903142
+                },
+                "akhir": {
+                  "n": 424,
+                  "pctModalTerpakaiRata": 0.6400943396226415,
+                  "meanPct5": 0.044145795769522427,
+                  "meanPctUsed": -0.11354753339697249,
+                  "winrate": 0.2617924528301887,
+                  "totalUSD": 93.58908703138738,
+                  "totalUSDTanpa2Terbaik": -37.00986309656878
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 972,
+                "nHari": 22,
+                "pointDiffMeanPct": -0.04099816046659808,
+                "ci90": [
+                  -0.10175667368965705,
+                  0.012908330194090014
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.41358024691358025,
+              "terisiPenuh": {
+                "n": 402,
+                "pctDariN": 0.41358024691358025,
+                "ringkas": {
+                  "n": 402,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.05667579090226914,
+                  "meanPctUsed": 0.05667579090226914,
+                  "winrate": 0.35074626865671643,
+                  "totalUSD": 113.91833971356101,
+                  "totalUSDTanpa2Terbaik": 94.6756522135618
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.41358024691358025,
+              "terisiPenuh": {
+                "n": 402,
+                "pctDariN": 0.41358024691358025,
+                "ringkas": {
+                  "n": 402,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.11733352285477548,
+                  "meanPctUsed": 0.11733352285477548,
+                  "winrate": 0.3383084577114428,
+                  "totalUSD": 235.84038093809858,
+                  "totalUSDTanpa2Terbaik": 105.2414308101411
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "nadir": {
+    "solana": {
+      "n": 101,
+      "perVarian": {
+        "FULL": {
+          "perExit": {
+            "E3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.09878789492283677,
+              "meanPctUsed": 0.09878789492283677,
+              "winrate": 0.3465346534653465,
+              "totalUSD": 49.887886936032565,
+              "totalUSDTanpa2Terbaik": 30.641199436032625,
+              "maxDrawdownUSD": 21.20028477150553,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 24,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.2881403818069846,
+                  "meanPctUsed": 0.2881403818069846,
+                  "winrate": 0.3333333333333333,
+                  "totalUSD": 34.57684581683815,
+                  "totalUSDTanpa2Terbaik": 15.33015831683812
+                },
+                "akhir": {
+                  "n": 77,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.039768937971933586,
+                  "meanPctUsed": 0.039768937971933586,
+                  "winrate": 0.35064935064935066,
+                  "totalUSD": 15.31104111919444,
+                  "totalUSDTanpa2Terbaik": -3.9356463808055286
+                }
+              }
+            },
+            "M3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.14159837507896506,
+              "meanPctUsed": 0.14159837507896506,
+              "winrate": 0.3465346534653465,
+              "totalUSD": 71.50717941487743,
+              "totalUSDTanpa2Terbaik": 9.034600770617583,
+              "maxDrawdownUSD": 27.30953693788163,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 24,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.7350037862089156,
+                  "meanPctUsed": 0.7350037862089156,
+                  "winrate": 0.3333333333333333,
+                  "totalUSD": 88.20045434506989,
+                  "totalUSDTanpa2Terbaik": 25.776332296633306
+                },
+                "akhir": {
+                  "n": 77,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.04335915566283759,
+                  "meanPctUsed": -0.04335915566283759,
+                  "winrate": 0.35064935064935066,
+                  "totalUSD": -16.693274930192462,
+                  "totalUSDTanpa2Terbaik": -69.93482076579765
+                }
+              }
+            }
+          }
+        },
+        "T1": {
+          "perExit": {
+            "E3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 0.6168316831683168,
+              "meanPct5": 0.30558243689752573,
+              "meanPctUsed": 0.6125351622444608,
+              "winrate": 0.5841584158415841,
+              "totalUSD": 154.31913063325052,
+              "totalUSDTanpa2Terbaik": 135.0804431332504,
+              "maxDrawdownUSD": 7.465113686404521,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 24,
+                  "pctModalTerpakaiRata": 0.5541666666666667,
+                  "meanPct5": 0.5401375135336078,
+                  "meanPctUsed": 0.855716367312183,
+                  "winrate": 0.5416666666666666,
+                  "totalUSD": 64.81650162403294,
+                  "totalUSDTanpa2Terbaik": 45.57781412403295
+                },
+                "akhir": {
+                  "n": 77,
+                  "pctModalTerpakaiRata": 0.6363636363636364,
+                  "meanPct5": 0.23247436106290265,
+                  "meanPctUsed": 0.5367384230025735,
+                  "winrate": 0.5974025974025974,
+                  "totalUSD": 89.5026290092175,
+                  "totalUSDTanpa2Terbaik": 70.26394150921755
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 101,
+                "nHari": 18,
+                "pointDiffMeanPct": 0.2067945419746888,
+                "ci90": [
+                  0.037918579580582645,
+                  0.38607648821132623
+                ]
+              }
+            },
+            "M3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 0.6168316831683168,
+              "meanPct5": 0.2568790528904289,
+              "meanPctUsed": 0.5249127380960766,
+              "winrate": 0.5841584158415841,
+              "totalUSD": 129.72392170966663,
+              "totalUSDTanpa2Terbaik": 51.30020088681275,
+              "maxDrawdownUSD": 11.66878187698326,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 24,
+                  "pctModalTerpakaiRata": 0.5541666666666667,
+                  "meanPct5": 0.97020961571595,
+                  "meanPctUsed": 1.2490553851551371,
+                  "winrate": 0.5416666666666666,
+                  "totalUSD": 116.42515388591399,
+                  "totalUSDTanpa2Terbaik": 38.0014330630602
+                },
+                "akhir": {
+                  "n": 77,
+                  "pctModalTerpakaiRata": 0.6363636363636364,
+                  "meanPct5": 0.03454225408766904,
+                  "meanPctUsed": 0.29920593901273285,
+                  "winrate": 0.5974025974025974,
+                  "totalUSD": 13.298767823752602,
+                  "totalUSDTanpa2Terbaik": -3.79843127778979
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 101,
+                "nHari": 18,
+                "pointDiffMeanPct": 0.11528067781146367,
+                "ci90": [
+                  -0.014534907158845643,
+                  0.2405079471656109
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.7128712871287128,
+              "level3": 0.5346534653465347,
+              "terisiPenuh": {
+                "n": 54,
+                "pctDariN": 0.5346534653465347,
+                "ringkas": {
+                  "n": 54,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.4249305622590817,
+                  "meanPctUsed": 0.4249305622590817,
+                  "winrate": 0.5185185185185185,
+                  "totalUSD": 114.731251809952,
+                  "totalUSDTanpa2Terbaik": 95.49256430995203
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.7128712871287128,
+              "level3": 0.5346534653465347,
+              "terisiPenuh": {
+                "n": 54,
+                "pctDariN": 0.5346534653465347,
+                "ringkas": {
+                  "n": 54,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.34961148021286226,
+                  "meanPctUsed": 0.34961148021286226,
+                  "winrate": 0.5185185185185185,
+                  "totalUSD": 94.39509965747283,
+                  "totalUSDTanpa2Terbaik": 15.971378834618953
+                }
+              }
+            }
+          }
+        },
+        "T2": {
+          "perExit": {
+            "E3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 0.5485148514851486,
+              "meanPct5": 0.20358994631502605,
+              "meanPctUsed": 0.5452408104948323,
+              "winrate": 0.5445544554455446,
+              "totalUSD": 102.81292288908816,
+              "totalUSDTanpa2Terbaik": 83.57423538908827,
+              "maxDrawdownUSD": 7.3513209663504995,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 24,
+                  "pctModalTerpakaiRata": 0.5125,
+                  "meanPct5": 0.37369366331112713,
+                  "meanPctUsed": 0.665715441709989,
+                  "winrate": 0.5,
+                  "totalUSD": 44.84323959733525,
+                  "totalUSDTanpa2Terbaik": 25.60455209733525
+                },
+                "akhir": {
+                  "n": 77,
+                  "pctModalTerpakaiRata": 0.5597402597402598,
+                  "meanPct5": 0.1505706059526049,
+                  "meanPctUsed": 0.5076902760901083,
+                  "winrate": 0.5584415584415584,
+                  "totalUSD": 57.96968329175291,
+                  "totalUSDTanpa2Terbaik": 38.73099579175295
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 101,
+                "nHari": 18,
+                "pointDiffMeanPct": 0.10480205139218926,
+                "ci90": [
+                  -0.04946222073202362,
+                  0.2926609088808464
+                ]
+              }
+            },
+            "M3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 0.5485148514851486,
+              "meanPct5": 0.23851732012507812,
+              "meanPctUsed": 0.5207316223858013,
+              "winrate": 0.5445544554455446,
+              "totalUSD": 120.4512466631645,
+              "totalUSDTanpa2Terbaik": 31.64307124880376,
+              "maxDrawdownUSD": 13.434148979610768,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 24,
+                  "pctModalTerpakaiRata": 0.5125,
+                  "meanPct5": 0.9882329035888618,
+                  "meanPctUsed": 1.2722727725232426,
+                  "winrate": 0.5,
+                  "totalUSD": 118.58794843066337,
+                  "totalUSDTanpa2Terbaik": 29.7797730163028
+                },
+                "akhir": {
+                  "n": 77,
+                  "pctModalTerpakaiRata": 0.5597402597402598,
+                  "meanPct5": 0.004839735668833857,
+                  "meanPctUsed": 0.2864850301351706,
+                  "winrate": 0.5584415584415584,
+                  "totalUSD": 1.8632982325010317,
+                  "totalUSDTanpa2Terbaik": -18.45298351984737
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 101,
+                "nHari": 18,
+                "pointDiffMeanPct": 0.09691894504611298,
+                "ci90": [
+                  -0.03061155103882371,
+                  0.22478866202848521
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.6039603960396039,
+              "level3": 0.44554455445544555,
+              "terisiPenuh": {
+                "n": 45,
+                "pctDariN": 0.44554455445544555,
+                "ringkas": {
+                  "n": 45,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.25312884800477836,
+                  "meanPctUsed": 0.25312884800477836,
+                  "winrate": 0.4,
+                  "totalUSD": 56.95399080107512,
+                  "totalUSDTanpa2Terbaik": 37.71530330107508
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.6039603960396039,
+              "level3": 0.44554455445544555,
+              "terisiPenuh": {
+                "n": 45,
+                "pctDariN": 0.44554455445544555,
+                "ringkas": {
+                  "n": 45,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.37481407361269425,
+                  "meanPctUsed": 0.37481407361269425,
+                  "winrate": 0.4,
+                  "totalUSD": 84.3331665628562,
+                  "totalUSDTanpa2Terbaik": -4.475008851504348
+                }
+              }
+            }
+          }
+        },
+        "T3": {
+          "perExit": {
+            "E3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 0.7574257425742574,
+              "meanPct5": -0.028915471906938706,
+              "meanPctUsed": -0.05904508047504679,
+              "winrate": 0.27722772277227725,
+              "totalUSD": -14.602313313004043,
+              "totalUSDTanpa2Terbaik": -33.84500081300399,
+              "maxDrawdownUSD": 36.91512915256869,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 24,
+                  "pctModalTerpakaiRata": 0.6791666666666667,
+                  "meanPct5": 0.1412424502165757,
+                  "meanPctUsed": 0.2545059873991338,
+                  "winrate": 0.2916666666666667,
+                  "totalUSD": 16.94909402598908,
+                  "totalUSDTanpa2Terbaik": -2.2935934740109296
+                },
+                "akhir": {
+                  "n": 77,
+                  "pctModalTerpakaiRata": 0.7818181818181819,
+                  "meanPct5": -0.08195170737400813,
+                  "meanPctUsed": -0.1567752834488174,
+                  "winrate": 0.2727272727272727,
+                  "totalUSD": -31.551407338993133,
+                  "totalUSDTanpa2Terbaik": -50.794094838993175
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 101,
+                "nHari": 18,
+                "pointDiffMeanPct": -0.1277033668297755,
+                "ci90": [
+                  -0.20060128203942543,
+                  -0.0494086769059429
+                ]
+              }
+            },
+            "M3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 0.7574257425742574,
+              "meanPct5": -0.048508925045519874,
+              "meanPctUsed": -0.04282046994935254,
+              "winrate": 0.26732673267326734,
+              "totalUSD": -24.497007147987542,
+              "totalUSDTanpa2Terbaik": -74.02995188673974,
+              "maxDrawdownUSD": 56.99527541034089,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 24,
+                  "pctModalTerpakaiRata": 0.6791666666666667,
+                  "meanPct5": 0.17084806074936498,
+                  "meanPctUsed": 0.43484594918574887,
+                  "winrate": 0.25,
+                  "totalUSD": 20.501767289923794,
+                  "totalUSDTanpa2Terbaik": -8.148082924317652
+                },
+                "akhir": {
+                  "n": 77,
+                  "pctModalTerpakaiRata": 0.7818181818181819,
+                  "meanPct5": -0.11687993360496446,
+                  "meanPctUsed": -0.19170350967977373,
+                  "winrate": 0.2727272727272727,
+                  "totalUSD": -44.99877443791134,
+                  "totalUSDTanpa2Terbaik": -94.53171917666356
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 101,
+                "nHari": 18,
+                "pointDiffMeanPct": -0.19010730012448512,
+                "ci90": [
+                  -0.3397756119282963,
+                  -0.05653553414979719
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.6534653465346535,
+              "terisiPenuh": {
+                "n": 66,
+                "pctDariN": 0.6534653465346535,
+                "ringkas": {
+                  "n": 66,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.024489106584564713,
+                  "meanPctUsed": -0.024489106584564713,
+                  "winrate": 0.30303030303030304,
+                  "totalUSD": -8.081405172906361,
+                  "totalUSDTanpa2Terbaik": -27.32409267290636
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.6534653465346535,
+              "terisiPenuh": {
+                "n": 66,
+                "pctDariN": 0.6534653465346535,
+                "ringkas": {
+                  "n": 66,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.07796409502450484,
+                  "meanPctUsed": -0.07796409502450484,
+                  "winrate": 0.2878787878787879,
+                  "totalUSD": -25.728151358086617,
+                  "totalUSDTanpa2Terbaik": -75.2610960968388
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "robinhood": {
+      "n": 88,
+      "perVarian": {
+        "FULL": {
+          "perExit": {
+            "E3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.1120671032164179,
+              "meanPctUsed": 0.1120671032164179,
+              "winrate": 0.36363636363636365,
+              "totalUSD": 49.309525415223874,
+              "totalUSDTanpa2Terbaik": 30.06283791522385,
+              "maxDrawdownUSD": 20.093174807465502,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 50,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.03230842630988513,
+                  "meanPctUsed": 0.03230842630988513,
+                  "winrate": 0.34,
+                  "totalUSD": 8.07710657747128,
+                  "totalUSDTanpa2Terbaik": -11.169580922528677
+                },
+                "akhir": {
+                  "n": 38,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.21701273072501365,
+                  "meanPctUsed": 0.21701273072501365,
+                  "winrate": 0.39473684210526316,
+                  "totalUSD": 41.23241883775259,
+                  "totalUSDTanpa2Terbaik": 21.985731337752586
+                }
+              }
+            },
+            "M3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": -0.001954158766952899,
+              "meanPctUsed": -0.001954158766952899,
+              "winrate": 0.36363636363636365,
+              "totalUSD": -0.8598298574592942,
+              "totalUSDTanpa2Terbaik": -67.03481141413543,
+              "maxDrawdownUSD": 77.62868450404504,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 50,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.17482703235158972,
+                  "meanPctUsed": -0.17482703235158972,
+                  "winrate": 0.34,
+                  "totalUSD": -43.706758087897434,
+                  "totalUSDTanpa2Terbaik": -63.93482350792759
+                },
+                "akhir": {
+                  "n": 38,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.22551014858125348,
+                  "meanPctUsed": 0.22551014858125348,
+                  "winrate": 0.39473684210526316,
+                  "totalUSD": 42.84692823043816,
+                  "totalUSDTanpa2Terbaik": -23.328053326238013
+                }
+              }
+            }
+          }
+        },
+        "T1": {
+          "perExit": {
+            "E3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 0.5863636363636363,
+              "meanPct5": 0.02526852010628415,
+              "meanPctUsed": 0.38715096758630435,
+              "winrate": 0.4659090909090909,
+              "totalUSD": 11.118148846765022,
+              "totalUSDTanpa2Terbaik": -8.120538653234899,
+              "maxDrawdownUSD": 20.48363337605644,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 50,
+                  "pctModalTerpakaiRata": 0.604,
+                  "meanPct5": 0.07572976039745166,
+                  "meanPctUsed": 0.37242982937650426,
+                  "winrate": 0.44,
+                  "totalUSD": 18.932440099362918,
+                  "totalUSDTanpa2Terbaik": -0.3062474006371083
+                },
+                "akhir": {
+                  "n": 38,
+                  "pctModalTerpakaiRata": 0.5631578947368421,
+                  "meanPct5": -0.041127848697883676,
+                  "meanPctUsed": 0.40652088628340993,
+                  "winrate": 0.5,
+                  "totalUSD": -7.814291252597899,
+                  "totalUSDTanpa2Terbaik": -27.05297875259791
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 88,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.08679858311013379,
+                "ci90": [
+                  -0.2295964830504189,
+                  0.03315073152366723
+                ]
+              }
+            },
+            "M3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 0.5863636363636363,
+              "meanPct5": 0.013082233461650328,
+              "meanPctUsed": 0.2960120770609976,
+              "winrate": 0.4659090909090909,
+              "totalUSD": 5.756182723126156,
+              "totalUSDTanpa2Terbaik": -31.252117814493378,
+              "maxDrawdownUSD": 24.08238978969764,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 50,
+                  "pctModalTerpakaiRata": 0.604,
+                  "meanPct5": 0.011721916375646296,
+                  "meanPctUsed": 0.1497221015266203,
+                  "winrate": 0.44,
+                  "totalUSD": 2.9304790939115795,
+                  "totalUSDTanpa2Terbaik": -21.252386515346657
+                },
+                "akhir": {
+                  "n": 38,
+                  "pctModalTerpakaiRata": 0.5631578947368421,
+                  "meanPct5": 0.014872124364287267,
+                  "meanPctUsed": 0.4884988869746517,
+                  "winrate": 0.5,
+                  "totalUSD": 2.825703629214577,
+                  "totalUSDTanpa2Terbaik": -34.18259690840496
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 88,
+                "nHari": 21,
+                "pointDiffMeanPct": 0.01503639222860325,
+                "ci90": [
+                  -0.21666305792549614,
+                  0.19607490652005274
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.6818181818181818,
+              "level3": 0.5,
+              "terisiPenuh": {
+                "n": 44,
+                "pctDariN": 0.5,
+                "ringkas": {
+                  "n": 44,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.06848027913044152,
+                  "meanPctUsed": -0.06848027913044152,
+                  "winrate": 0.20454545454545456,
+                  "totalUSD": -15.065661408697121,
+                  "totalUSDTanpa2Terbaik": -34.30434890869713
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.6818181818181818,
+              "level3": 0.5,
+              "terisiPenuh": {
+                "n": 44,
+                "pctDariN": 0.5,
+                "ringkas": {
+                  "n": 44,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.05873407830199602,
+                  "meanPctUsed": -0.05873407830199602,
+                  "winrate": 0.20454545454545456,
+                  "totalUSD": -12.92149722643913,
+                  "totalUSDTanpa2Terbaik": -49.92979776405866
+                }
+              }
+            }
+          }
+        },
+        "T2": {
+          "perExit": {
+            "E3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 0.5261363636363636,
+              "meanPct5": -0.013496168670597967,
+              "meanPctUsed": 0.375278803527346,
+              "winrate": 0.42045454545454547,
+              "totalUSD": -5.9383142150630945,
+              "totalUSDTanpa2Terbaik": -25.177001715063156,
+              "maxDrawdownUSD": 30.556241406577108,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 50,
+                  "pctModalTerpakaiRata": 0.5559999999999999,
+                  "meanPct5": 0.07349860412908121,
+                  "meanPctUsed": 0.3938189838982082,
+                  "winrate": 0.42,
+                  "totalUSD": 18.3746510322703,
+                  "totalUSDTanpa2Terbaik": -0.8640364677297203
+                },
+                "akhir": {
+                  "n": 38,
+                  "pctModalTerpakaiRata": 0.48684210526315785,
+                  "meanPct5": -0.12796297498596532,
+                  "meanPctUsed": 0.35088382935515905,
+                  "winrate": 0.42105263157894735,
+                  "totalUSD": -24.31296524733341,
+                  "totalUSDTanpa2Terbaik": -32.0028402473334
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 88,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.12556327188701588,
+                "ci90": [
+                  -0.2710136723616083,
+                  -0.017336514340320495
+                ]
+              }
+            },
+            "M3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 0.5261363636363636,
+              "meanPct5": -0.0622839587434072,
+              "meanPctUsed": 0.2631690203747877,
+              "winrate": 0.42045454545454547,
+              "totalUSD": -27.40494184709917,
+              "totalUSDTanpa2Terbaik": -40.64252515681349,
+              "maxDrawdownUSD": 41.00096595211936,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 50,
+                  "pctModalTerpakaiRata": 0.5559999999999999,
+                  "meanPct5": -0.014920916340475557,
+                  "meanPctUsed": 0.1578161002664866,
+                  "winrate": 0.42,
+                  "totalUSD": -3.730229085118888,
+                  "totalUSDTanpa2Terbaik": -15.715811394733507
+                },
+                "akhir": {
+                  "n": 38,
+                  "pctModalTerpakaiRata": 0.48684210526315785,
+                  "meanPct5": -0.12460375137884358,
+                  "meanPctUsed": 0.40179128367518385,
+                  "winrate": 0.42105263157894735,
+                  "totalUSD": -23.67471276198028,
+                  "totalUSDTanpa2Terbaik": -33.378114589316965
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 88,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.06032979997645435,
+                "ci90": [
+                  -0.2828137688789558,
+                  0.09450031645100215
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.6022727272727273,
+              "level3": 0.4090909090909091,
+              "terisiPenuh": {
+                "n": 36,
+                "pctDariN": 0.4090909090909091,
+                "ringkas": {
+                  "n": 36,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.26756969694729743,
+                  "meanPctUsed": -0.26756969694729743,
+                  "winrate": 0.1388888888888889,
+                  "totalUSD": -48.16254545051354,
+                  "totalUSDTanpa2Terbaik": -67.40123295051353
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.6022727272727273,
+              "level3": 0.4090909090909091,
+              "terisiPenuh": {
+                "n": 36,
+                "pctDariN": 0.4090909090909091,
+                "ringkas": {
+                  "n": 36,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.3554075168025507,
+                  "meanPctUsed": -0.3554075168025507,
+                  "winrate": 0.1388888888888889,
+                  "totalUSD": -63.97335302445912,
+                  "totalUSDTanpa2Terbaik": -74.94336557214874
+                }
+              }
+            }
+          }
+        },
+        "T3": {
+          "perExit": {
+            "E3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 0.7215909090909091,
+              "meanPct5": 0.10196483747467906,
+              "meanPctUsed": 0.0004114701533529537,
+              "winrate": 0.29545454545454547,
+              "totalUSD": 44.86452848885879,
+              "totalUSDTanpa2Terbaik": 25.621840988858715,
+              "maxDrawdownUSD": 17.796703612926173,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 50,
+                  "pctModalTerpakaiRata": 0.6639999999999999,
+                  "meanPct5": -0.004210149932619681,
+                  "meanPctUsed": -0.12427683178700398,
+                  "winrate": 0.22,
+                  "totalUSD": -1.052537483154918,
+                  "totalUSDTanpa2Terbaik": -20.29522498315493
+                },
+                "akhir": {
+                  "n": 38,
+                  "pctModalTerpakaiRata": 0.7973684210526316,
+                  "meanPct5": 0.24166876827375638,
+                  "meanPctUsed": 0.16447502533803315,
+                  "winrate": 0.39473684210526316,
+                  "totalUSD": 45.91706597201371,
+                  "totalUSDTanpa2Terbaik": 26.6743784720137
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 88,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.010102265741738815,
+                "ci90": [
+                  -0.09219162185353513,
+                  0.08624139104939044
+                ]
+              }
+            },
+            "M3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 0.7215909090909091,
+              "meanPct5": -0.019673799922757598,
+              "meanPctUsed": -0.12697128585335185,
+              "winrate": 0.29545454545454547,
+              "totalUSD": -8.656471966013367,
+              "totalUSDTanpa2Terbaik": -65.86124490958048,
+              "maxDrawdownUSD": 65.11741497305925,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 50,
+                  "pctModalTerpakaiRata": 0.6639999999999999,
+                  "meanPct5": -0.15930414457640138,
+                  "meanPctUsed": -0.2894804751830976,
+                  "winrate": 0.22,
+                  "totalUSD": -39.82603614410036,
+                  "totalUSDTanpa2Terbaik": -52.96332421645959
+                },
+                "akhir": {
+                  "n": 38,
+                  "pctModalTerpakaiRata": 0.7973684210526316,
+                  "meanPct5": 0.16405033777940528,
+                  "meanPctUsed": 0.086856594843682,
+                  "winrate": 0.39473684210526316,
+                  "totalUSD": 31.169564178087,
+                  "totalUSDTanpa2Terbaik": -26.035208765480107
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 88,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.017719641155804707,
+                "ci90": [
+                  -0.085097706095839,
+                  0.04844408818070602
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.6022727272727273,
+              "terisiPenuh": {
+                "n": 53,
+                "pctDariN": 0.6022727272727273,
+                "ringkas": {
+                  "n": 53,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.24156449826747275,
+                  "meanPctUsed": 0.24156449826747275,
+                  "winrate": 0.39622641509433965,
+                  "totalUSD": 64.0145920408803,
+                  "totalUSDTanpa2Terbaik": 44.77190454088022
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.6022727272727273,
+              "terisiPenuh": {
+                "n": 53,
+                "pctDariN": 0.6022727272727273,
+                "ringkas": {
+                  "n": 53,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.04368591787940218,
+                  "meanPctUsed": 0.04368591787940218,
+                  "winrate": 0.39622641509433965,
+                  "totalUSD": 11.576768238041561,
+                  "totalUSDTanpa2Terbaik": -45.62800470552554
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "gabungan": {
+      "n": 189,
+      "perVarian": {
+        "FULL": {
+          "perExit": {
+            "E3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.10497080672090633,
+              "meanPctUsed": 0.10497080672090633,
+              "winrate": 0.3544973544973545,
+              "totalUSD": 99.19741235125652,
+              "totalUSDTanpa2Terbaik": 79.95072485125682,
+              "maxDrawdownUSD": 29.37971869526992,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 74,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.11528095241705252,
+                  "meanPctUsed": 0.11528095241705252,
+                  "winrate": 0.33783783783783783,
+                  "totalUSD": 42.65395239430942,
+                  "totalUSDTanpa2Terbaik": 23.40726489430942
+                },
+                "akhir": {
+                  "n": 115,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.09833645209903831,
+                  "meanPctUsed": 0.09833645209903831,
+                  "winrate": 0.3652173913043478,
+                  "totalUSD": 56.54345995694702,
+                  "totalUSDTanpa2Terbaik": 37.29677245694701
+                }
+              }
+            },
+            "M3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.07475910006075993,
+              "meanPctUsed": 0.07475910006075993,
+              "winrate": 0.3544973544973545,
+              "totalUSD": 70.64734955741808,
+              "totalUSDTanpa2Terbaik": -3.1471419442251074,
+              "maxDrawdownUSD": 43.498217940630425,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 74,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.12025323312749306,
+                  "meanPctUsed": 0.12025323312749306,
+                  "winrate": 0.33783783783783783,
+                  "totalUSD": 44.493696257172445,
+                  "totalUSDTanpa2Terbaik": -17.9304257912641
+                },
+                "akhir": {
+                  "n": 115,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.04548461443520989,
+                  "meanPctUsed": 0.04548461443520989,
+                  "winrate": 0.3652173913043478,
+                  "totalUSD": 26.153653300245697,
+                  "totalUSDTanpa2Terbaik": -40.16267622380455
+                }
+              }
+            }
+          }
+        },
+        "T1": {
+          "perExit": {
+            "E3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 0.6026455026455027,
+              "meanPct5": 0.1750659042116566,
+              "meanPctUsed": 0.5075943731972766,
+              "winrate": 0.5291005291005291,
+              "totalUSD": 165.43727948001563,
+              "totalUSDTanpa2Terbaik": 146.19859198001544,
+              "maxDrawdownUSD": 8.499419625831848,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 74,
+                  "pctModalTerpakaiRata": 0.5878378378378378,
+                  "meanPct5": 0.22634849114431313,
+                  "meanPctUsed": 0.529171409247535,
+                  "winrate": 0.47297297297297297,
+                  "totalUSD": 83.74894172339586,
+                  "totalUSDTanpa2Terbaik": 64.5102542233959
+                },
+                "akhir": {
+                  "n": 115,
+                  "pctModalTerpakaiRata": 0.6121739130434782,
+                  "meanPct5": 0.14206667435933848,
+                  "meanPctUsed": 0.4937100195649366,
+                  "winrate": 0.5652173913043478,
+                  "totalUSD": 81.68833775661963,
+                  "totalUSDTanpa2Terbaik": 62.44965025661959
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 189,
+                "nHari": 21,
+                "pointDiffMeanPct": 0.07009509749075035,
+                "ci90": [
+                  -0.034101896703598686,
+                  0.18508635613523902
+                ]
+              }
+            },
+            "M3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 0.6026455026455027,
+              "meanPct5": 0.14336518987597108,
+              "meanPctUsed": 0.4183346525347698,
+              "winrate": 0.5291005291005291,
+              "totalUSD": 135.4801044327927,
+              "totalUSDTanpa2Terbaik": 57.056383609938905,
+              "maxDrawdownUSD": 11.879059127243238,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 74,
+                  "pctModalTerpakaiRata": 0.5878378378378378,
+                  "meanPct5": 0.32258279183736643,
+                  "meanPctUsed": 0.5062626259466798,
+                  "winrate": 0.47297297297297297,
+                  "totalUSD": 119.3556329798255,
+                  "totalUSDTanpa2Terbaik": 40.93191215697175
+                },
+                "akhir": {
+                  "n": 115,
+                  "pctModalTerpakaiRata": 0.6121739130434782,
+                  "meanPct5": 0.028042559048638522,
+                  "meanPctUsed": 0.36175491312188873,
+                  "winrate": 0.5652173913043478,
+                  "totalUSD": 16.124471452967175,
+                  "totalUSDTanpa2Terbaik": -20.883829084652405
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 189,
+                "nHari": 21,
+                "pointDiffMeanPct": 0.0686060898152113,
+                "ci90": [
+                  -0.0850313995025471,
+                  0.1905716624983109
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.6984126984126984,
+              "level3": 0.5185185185185185,
+              "terisiPenuh": {
+                "n": 98,
+                "pctDariN": 0.5185185185185185,
+                "ringkas": {
+                  "n": 98,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.20339916408419373,
+                  "meanPctUsed": 0.20339916408419373,
+                  "winrate": 0.37755102040816324,
+                  "totalUSD": 99.66559040125483,
+                  "totalUSDTanpa2Terbaik": 80.42690290125495
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.6984126984126984,
+              "level3": 0.5185185185185185,
+              "terisiPenuh": {
+                "n": 98,
+                "pctDariN": 0.5185185185185185,
+                "ringkas": {
+                  "n": 98,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.1662726580225177,
+                  "meanPctUsed": 0.1662726580225177,
+                  "winrate": 0.37755102040816324,
+                  "totalUSD": 81.4736024310337,
+                  "totalUSDTanpa2Terbaik": 3.049881608179817
+                }
+              }
+            }
+          }
+        },
+        "T2": {
+          "perExit": {
+            "E3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 0.5380952380952382,
+              "meanPct5": 0.10251281341166678,
+              "meanPctUsed": 0.4661050612189655,
+              "winrate": 0.48677248677248675,
+              "totalUSD": 96.87460867402514,
+              "totalUSDTanpa2Terbaik": 77.63592117402546,
+              "maxDrawdownUSD": 11.162579944758399,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 74,
+                  "pctModalTerpakaiRata": 0.5418918918918919,
+                  "meanPct5": 0.17085916386379876,
+                  "meanPctUsed": 0.4820016188641908,
+                  "winrate": 0.44594594594594594,
+                  "totalUSD": 63.21789062960551,
+                  "totalUSDTanpa2Terbaik": 43.97920312960553
+                },
+                "akhir": {
+                  "n": 115,
+                  "pctModalTerpakaiRata": 0.5356521739130435,
+                  "meanPct5": 0.05853342268594697,
+                  "meanPctUsed": 0.4558759719516032,
+                  "winrate": 0.5130434782608696,
+                  "totalUSD": 33.656718044419506,
+                  "totalUSDTanpa2Terbaik": 14.4180305444196
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 189,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.0024579933092396164,
+                "ci90": [
+                  -0.10627908696425466,
+                  0.10657193091252273
+                ]
+              }
+            },
+            "M3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 0.5380952380952382,
+              "meanPct5": 0.0984616982180585,
+              "meanPctUsed": 0.40080829446532934,
+              "winrate": 0.48677248677248675,
+              "totalUSD": 93.04630481606523,
+              "totalUSDTanpa2Terbaik": 4.238129401704624,
+              "maxDrawdownUSD": 25.670275752552087,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 74,
+                  "pctModalTerpakaiRata": 0.5418918918918919,
+                  "meanPct5": 0.31042626850147176,
+                  "meanPctUsed": 0.5192615074848939,
+                  "winrate": 0.44594594594594594,
+                  "totalUSD": 114.85771934554448,
+                  "totalUSDTanpa2Terbaik": 26.04954393118387
+                },
+                "akhir": {
+                  "n": 115,
+                  "pctModalTerpakaiRata": 0.5356521739130435,
+                  "meanPct5": -0.03793289483387693,
+                  "meanPctUsed": 0.324586226957088,
+                  "winrate": 0.5130434782608696,
+                  "totalUSD": -21.81141452947924,
+                  "totalUSDTanpa2Terbaik": -42.12769628182764
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 189,
+                "nHari": 21,
+                "pointDiffMeanPct": 0.023702598157298586,
+                "ci90": [
+                  -0.09839822319774015,
+                  0.14035010872994858
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.6031746031746031,
+              "level3": 0.42857142857142855,
+              "terisiPenuh": {
+                "n": 81,
+                "pctDariN": 0.42857142857142855,
+                "ringkas": {
+                  "n": 81,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.021707272470522506,
+                  "meanPctUsed": 0.021707272470522506,
+                  "winrate": 0.2839506172839506,
+                  "totalUSD": 8.791445350561588,
+                  "totalUSDTanpa2Terbaik": -10.447242149438475
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.6031746031746031,
+              "level3": 0.42857142857142855,
+              "terisiPenuh": {
+                "n": 81,
+                "pctDariN": 0.42857142857142855,
+                "ringkas": {
+                  "n": 81,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.050271144539252036,
+                  "meanPctUsed": 0.050271144539252036,
+                  "winrate": 0.2839506172839506,
+                  "totalUSD": 20.3598135383971,
+                  "totalUSDTanpa2Terbaik": -68.44836187596349
+                }
+              }
+            }
+          }
+        },
+        "T3": {
+          "perExit": {
+            "E3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 0.7407407407407407,
+              "meanPct5": 0.03202350812259761,
+              "meanPctUsed": -0.03136160716658556,
+              "winrate": 0.2857142857142857,
+              "totalUSD": 30.262215175854735,
+              "totalUSDTanpa2Terbaik": 11.01952767585456,
+              "maxDrawdownUSD": 21.58369873472288,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 74,
+                  "pctModalTerpakaiRata": 0.668918918918919,
+                  "meanPct5": 0.042963666331984236,
+                  "meanPctUsed": -0.0014283498887971559,
+                  "winrate": 0.24324324324324326,
+                  "totalUSD": 15.89655654283416,
+                  "totalUSDTanpa2Terbaik": -3.3461309571657862
+                },
+                "akhir": {
+                  "n": 115,
+                  "pctModalTerpakaiRata": 0.7869565217391304,
+                  "meanPct5": 0.02498375414438362,
+                  "meanPctUsed": -0.05062300750185807,
+                  "winrate": 0.3130434782608696,
+                  "totalUSD": 14.365658633020574,
+                  "totalUSDTanpa2Terbaik": -4.877028866979552
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 189,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.07294729859830873,
+                "ci90": [
+                  -0.13030762524304168,
+                  -0.004659616687237411
+                ]
+              }
+            },
+            "M3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 0.7407407407407407,
+              "meanPct5": -0.035083046681482384,
+              "meanPctUsed": -0.08200180222211412,
+              "winrate": 0.2804232804232804,
+              "totalUSD": -33.15347911400089,
+              "totalUSDTanpa2Terbaik": -95.96525337406278,
+              "maxDrawdownUSD": 57.79761289796068,
+              "paruhWaktu": {
+                "awal": {
+                  "n": 74,
+                  "pctModalTerpakaiRata": 0.668918918918919,
+                  "meanPct5": -0.05222775365993663,
+                  "meanPctUsed": -0.05456379700941767,
+                  "winrate": 0.22972972972972974,
+                  "totalUSD": -19.324268854176548,
+                  "totalUSDTanpa2Terbaik": -47.97411906841799
+                },
+                "akhir": {
+                  "n": 115,
+                  "pctModalTerpakaiRata": 0.7869565217391304,
+                  "meanPct5": -0.02405080045186845,
+                  "meanPctUsed": -0.09965756209811011,
+                  "winrate": 0.3130434782608696,
+                  "totalUSD": -13.829210259824325,
+                  "totalUSDTanpa2Terbaik": -76.64098451988617
+                }
+              },
+              "bootstrapVsFull": {
+                "n": 189,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.10984214674224232,
+                "ci90": [
+                  -0.20120740762495987,
+                  -0.02689805951398523
+                ]
+              }
+            }
+          },
+          "tingkatIsi": {
+            "E3": {
+              "level2": 0.6296296296296297,
+              "terisiPenuh": {
+                "n": 119,
+                "pctDariN": 0.6296296296296297,
+                "ringkas": {
+                  "n": 119,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": 0.09400535608062843,
+                  "meanPctUsed": 0.09400535608062843,
+                  "winrate": 0.3445378151260504,
+                  "totalUSD": 55.93318686797396,
+                  "totalUSDTanpa2Terbaik": 36.690499367973715
+                }
+              }
+            },
+            "M3": {
+              "level2": 0.6296296296296297,
+              "terisiPenuh": {
+                "n": 119,
+                "pctDariN": 0.6296296296296297,
+                "ringkas": {
+                  "n": 119,
+                  "pctModalTerpakaiRata": 1,
+                  "meanPct5": -0.023783837176546276,
+                  "meanPctUsed": -0.023783837176546276,
+                  "winrate": 0.33613445378151263,
+                  "totalUSD": -14.151383120045036,
+                  "totalUSDTanpa2Terbaik": -76.96315738010696
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "lanjutE3": {
+    "kartu": {
+      "solana": {
+        "n": 403,
+        "perVarian": {
+          "T1": {
+            "n": 403,
+            "pctModalTerpakaiRata": 0.6712158808933003,
+            "meanPct5": 0.23951251055140058,
+            "meanPctUsed": 0.4730677927898805,
+            "winrate": 0.47890818858560796,
+            "totalUSD": 482.61770876107136,
+            "totalUSDTanpa2Terbaik": 463.37902126106974,
+            "bootstrapVsFullE3": {
+              "n": 403,
+              "nHari": 22,
+              "pointDiffMeanPct": 0.08876651899241095,
+              "ci90": [
+                -0.03405396625961742,
+                0.20469077740795977
+              ]
+            }
+          },
+          "T2": {
+            "n": 403,
+            "pctModalTerpakaiRata": 0.6233250620347395,
+            "meanPct5": 0.22687593106577972,
+            "meanPctUsed": 0.4844260336429742,
+            "winrate": 0.4987593052109181,
+            "totalUSD": 457.15500109754703,
+            "totalUSDTanpa2Terbaik": 437.9163135975442,
+            "bootstrapVsFullE3": {
+              "n": 403,
+              "nHari": 22,
+              "pointDiffMeanPct": 0.07612993950679045,
+              "ci90": [
+                -0.04455956388747953,
+                0.1807378468826897
+              ]
+            }
+          },
+          "T3": {
+            "n": 403,
+            "pctModalTerpakaiRata": 0.6057071960297767,
+            "meanPct5": 0.033643589955552035,
+            "meanPctUsed": -0.0150259175978777,
+            "winrate": 0.29528535980148884,
+            "totalUSD": 67.79183376043727,
+            "totalUSDTanpa2Terbaik": 48.54914626043599,
+            "bootstrapVsFullE3": {
+              "n": 403,
+              "nHari": 22,
+              "pointDiffMeanPct": -0.11710240160343728,
+              "ci90": [
+                -0.18662456342805764,
+                -0.06452486389971072
+              ]
+            }
+          }
+        }
+      },
+      "robinhood": {
+        "n": 569,
+        "perVarian": {
+          "T1": {
+            "n": 569,
+            "pctModalTerpakaiRata": 0.6539543057996485,
+            "meanPct5": 0.010422248918034348,
+            "meanPctUsed": 0.15359806331117087,
+            "winrate": 0.39191564147627417,
+            "totalUSD": 29.651298171807746,
+            "totalUSDTanpa2Terbaik": 10.412610671807428,
+            "bootstrapVsFullE3": {
+              "n": 569,
+              "nHari": 22,
+              "pointDiffMeanPct": 0.10187725650660907,
+              "ci90": [
+                0.0392972272109383,
+                0.16578059619574192
+              ]
+            }
+          },
+          "T2": {
+            "n": 569,
+            "pctModalTerpakaiRata": 0.6024604569420035,
+            "meanPct5": 0.03039282002423734,
+            "meanPctUsed": 0.1875692026476735,
+            "winrate": 0.38312829525483305,
+            "totalUSD": 86.46757296895517,
+            "totalUSDTanpa2Terbaik": 67.22888546895275,
+            "bootstrapVsFullE3": {
+              "n": 569,
+              "nHari": 22,
+              "pointDiffMeanPct": 0.12184782761281193,
+              "ci90": [
+                0.05357677749034053,
+                0.1855285796663836
+              ]
+            }
+          },
+          "T3": {
+            "n": 569,
+            "pctModalTerpakaiRata": 0.5780316344463972,
+            "meanPct5": -0.05588975993054203,
+            "meanPctUsed": -0.1896592898108152,
+            "winrate": 0.22144112478031636,
+            "totalUSD": -159.00636700239266,
+            "totalUSDTanpa2Terbaik": -178.24905450239297,
+            "bootstrapVsFullE3": {
+              "n": 569,
+              "nHari": 22,
+              "pointDiffMeanPct": 0.03556524765803252,
+              "ci90": [
+                -0.015862225103196063,
+                0.0830603410819845
+              ]
+            }
+          }
+        }
+      },
+      "gabungan": {
+        "n": 972,
+        "perVarian": {
+          "T1": {
+            "n": 972,
+            "pctModalTerpakaiRata": 0.6611111111111111,
+            "meanPct5": 0.10540514545944023,
+            "meanPctUsed": 0.2860531054715823,
+            "winrate": 0.4279835390946502,
+            "totalUSD": 512.2690069328792,
+            "totalUSDTanpa2Terbaik": 493.03031943287067,
+            "bootstrapVsFullE3": {
+              "n": 972,
+              "nHari": 22,
+              "pointDiffMeanPct": 0.09644142603518747,
+              "ci90": [
+                0.038137093795610484,
+                0.15689158882016416
+              ]
+            }
+          },
+          "T2": {
+            "n": 972,
+            "pctModalTerpakaiRata": 0.611111111111111,
+            "meanPct5": 0.11185649672150236,
+            "meanPctUsed": 0.31064873237103363,
+            "winrate": 0.43106995884773663,
+            "totalUSD": 543.6225740665022,
+            "totalUSDTanpa2Terbaik": 524.383886566493,
+            "bootstrapVsFullE3": {
+              "n": 972,
+              "nHari": 22,
+              "pointDiffMeanPct": 0.10289277729724969,
+              "ci90": [
+                0.04268820368882778,
+                0.163958099261374
+              ]
+            }
+          },
+          "T3": {
+            "n": 972,
+            "pctModalTerpakaiRata": 0.5895061728395061,
+            "meanPct5": -0.018768422477768505,
+            "meanPctUsed": -0.11725471264845529,
+            "winrate": 0.25205761316872427,
+            "totalUSD": -91.21453324195508,
+            "totalUSDTanpa2Terbaik": -110.45722074195237,
+            "bootstrapVsFullE3": {
+              "n": 972,
+              "nHari": 22,
+              "pointDiffMeanPct": -0.02773214190202137,
+              "ci90": [
+                -0.07773693165857827,
+                0.015794277066619206
+              ]
+            }
+          }
+        }
+      }
+    },
+    "nadir": {
+      "solana": {
+        "n": 101,
+        "perVarian": {
+          "T1": {
+            "n": 101,
+            "pctModalTerpakaiRata": 0.6534653465346534,
+            "meanPct5": 0.3079465451272346,
+            "meanPctUsed": 0.5445352337579981,
+            "winrate": 0.5841584158415841,
+            "totalUSD": 155.51300528925353,
+            "totalUSDTanpa2Terbaik": 136.27431778925347,
+            "bootstrapVsFullE3": {
+              "n": 101,
+              "nHari": 18,
+              "pointDiffMeanPct": 0.2091586502043978,
+              "ci90": [
+                0.052516442389537774,
+                0.38794086671006445
+              ]
+            }
+          },
+          "T2": {
+            "n": 101,
+            "pctModalTerpakaiRata": 0.5811881188118811,
+            "meanPct5": 0.20911864981799608,
+            "meanPctUsed": 0.47847142851746477,
+            "winrate": 0.5346534653465347,
+            "totalUSD": 105.60491815808798,
+            "totalUSDTanpa2Terbaik": 86.36623065808803,
+            "bootstrapVsFullE3": {
+              "n": 101,
+              "nHari": 18,
+              "pointDiffMeanPct": 0.11033075489515924,
+              "ci90": [
+                -0.04724238036867591,
+                0.28344912711199644
+              ]
+            }
+          },
+          "T3": {
+            "n": 101,
+            "pctModalTerpakaiRata": 0.7574257425742574,
+            "meanPct5": -0.028915471906938706,
+            "meanPctUsed": -0.05904508047504679,
+            "winrate": 0.27722772277227725,
+            "totalUSD": -14.602313313004043,
+            "totalUSDTanpa2Terbaik": -33.84500081300399,
+            "bootstrapVsFullE3": {
+              "n": 101,
+              "nHari": 18,
+              "pointDiffMeanPct": -0.1277033668297755,
+              "ci90": [
+                -0.19909682269062737,
+                -0.05648469571639097
+              ]
+            }
+          }
+        }
+      },
+      "robinhood": {
+        "n": 88,
+        "perVarian": {
+          "T1": {
+            "n": 88,
+            "pctModalTerpakaiRata": 0.6602272727272728,
+            "meanPct5": 0.048706669070117094,
+            "meanPctUsed": 0.2621156486833975,
+            "winrate": 0.4318181818181818,
+            "totalUSD": 21.43093439085154,
+            "totalUSDTanpa2Terbaik": 2.192246890851589,
+            "bootstrapVsFullE3": {
+              "n": 88,
+              "nHari": 21,
+              "pointDiffMeanPct": -0.06336043414630078,
+              "ci90": [
+                -0.22172155621223863,
+                0.051697582673997454
+              ]
+            }
+          },
+          "T2": {
+            "n": 88,
+            "pctModalTerpakaiRata": 0.5909090909090909,
+            "meanPct5": 0.012077846952810122,
+            "meanPctUsed": 0.2654558372664968,
+            "winrate": 0.3977272727272727,
+            "totalUSD": 5.31425265923646,
+            "totalUSDTanpa2Terbaik": -13.924434840763526,
+            "bootstrapVsFullE3": {
+              "n": 88,
+              "nHari": 21,
+              "pointDiffMeanPct": -0.09998925626360777,
+              "ci90": [
+                -0.23779919923662915,
+                0.011507248735664676
+              ]
+            }
+          },
+          "T3": {
+            "n": 88,
+            "pctModalTerpakaiRata": 0.7215909090909091,
+            "meanPct5": 0.10196483747467906,
+            "meanPctUsed": 0.0004114701533529537,
+            "winrate": 0.29545454545454547,
+            "totalUSD": 44.86452848885879,
+            "totalUSDTanpa2Terbaik": 25.621840988858715,
+            "bootstrapVsFullE3": {
+              "n": 88,
+              "nHari": 21,
+              "pointDiffMeanPct": -0.010102265741738815,
+              "ci90": [
+                -0.08347650330416988,
+                0.08701267921569367
+              ]
+            }
+          }
+        }
+      },
+      "gabungan": {
+        "n": 189,
+        "perVarian": {
+          "T1": {
+            "n": 189,
+            "pctModalTerpakaiRata": 0.6566137566137566,
+            "meanPct5": 0.18724226421175122,
+            "meanPctUsed": 0.41303828409363347,
+            "winrate": 0.5132275132275133,
+            "totalUSD": 176.94393968010516,
+            "totalUSDTanpa2Terbaik": 157.70525218010502,
+            "bootstrapVsFullE3": {
+              "n": 189,
+              "nHari": 21,
+              "pointDiffMeanPct": 0.08227145749084512,
+              "ci90": [
+                -0.037649758719484325,
+                0.1931953447899833
+              ]
+            }
+          },
+          "T2": {
+            "n": 189,
+            "pctModalTerpakaiRata": 0.5857142857142856,
+            "meanPct5": 0.11737478393367674,
+            "meanPctUsed": 0.37928956592442137,
+            "winrate": 0.4708994708994709,
+            "totalUSD": 110.9191708173245,
+            "totalUSDTanpa2Terbaik": 91.68048331732449,
+            "bootstrapVsFullE3": {
+              "n": 189,
+              "nHari": 21,
+              "pointDiffMeanPct": 0.012403977212770338,
+              "ci90": [
+                -0.10219514777796532,
+                0.13417526600792498
+              ]
+            }
+          },
+          "T3": {
+            "n": 189,
+            "pctModalTerpakaiRata": 0.7407407407407407,
+            "meanPct5": 0.03202350812259761,
+            "meanPctUsed": -0.03136160716658556,
+            "winrate": 0.2857142857142857,
+            "totalUSD": 30.262215175854735,
+            "totalUSDTanpa2Terbaik": 11.01952767585456,
+            "bootstrapVsFullE3": {
+              "n": 189,
+              "nHari": 21,
+              "pointDiffMeanPct": -0.07294729859830873,
+              "ci90": [
+                -0.1346619845836513,
+                -0.008503595924303501
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "ts": {
+    "kartuHighConv": {
+      "solana": {
+        "n": 333,
+        "perVarian": {
+          "FULL": {
+            "E3": {
+              "n": 333,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.15036879071574502,
+              "meanPctUsed": 0.15036879071574502,
+              "winrate": 0.3483483483483483,
+              "totalUSD": 250.36403654171514,
+              "totalUSDTanpa2Terbaik": 231.1173490417156,
+              "maxDrawdownUSD": 48.98213480849407
+            },
+            "M3": {
+              "n": 333,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.3489600430888385,
+              "meanPctUsed": 0.3489600430888385,
+              "winrate": 0.34534534534534533,
+              "totalUSD": 581.0184717429181,
+              "totalUSDTanpa2Terbaik": 465.89281234510634,
+              "maxDrawdownUSD": 111.25821861661484
+            }
+          },
+          "T1": {
+            "E3": {
+              "n": 333,
+              "pctModalTerpakaiRata": 0.6606606606606606,
+              "meanPct5": 0.24505944052274348,
+              "meanPctUsed": 0.5105635064222321,
+              "winrate": 0.4804804804804805,
+              "totalUSD": 408.0239684703676,
+              "totalUSDTanpa2Terbaik": 388.7852809703659,
+              "maxDrawdownUSD": 27.887960167196695,
+              "bootstrapVsFull": {
+                "n": 333,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.09469064980699883,
+                "ci90": [
+                  -0.014109095975502065,
+                  0.21290913047258325
+                ]
+              }
+            },
+            "M3": {
+              "n": 333,
+              "pctModalTerpakaiRata": 0.6606606606606606,
+              "meanPct5": 0.5912758025309295,
+              "meanPctUsed": 0.9133676879478325,
+              "winrate": 0.4744744744744745,
+              "totalUSD": 984.474211213999,
+              "totalUSDTanpa2Terbaik": 871.494232881265,
+              "maxDrawdownUSD": 34.43813036277734,
+              "bootstrapVsFull": {
+                "n": 333,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.2423157594420909,
+                "ci90": [
+                  -0.02561705990566076,
+                  0.471011490131935
+                ]
+              }
+            }
+          },
+          "T2": {
+            "E3": {
+              "n": 333,
+              "pctModalTerpakaiRata": 0.617117117117117,
+              "meanPct5": 0.23385737469214107,
+              "meanPctUsed": 0.5230260980667422,
+              "winrate": 0.5045045045045045,
+              "totalUSD": 389.3725288624151,
+              "totalUSDTanpa2Terbaik": 370.1338413624128,
+              "maxDrawdownUSD": 22.182278721069707,
+              "bootstrapVsFull": {
+                "n": 333,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.08348858397639647,
+                "ci90": [
+                  -0.021403614883289814,
+                  0.17289945416023383
+                ]
+              }
+            },
+            "M3": {
+              "n": 333,
+              "pctModalTerpakaiRata": 0.617117117117117,
+              "meanPct5": 0.638280269152055,
+              "meanPctUsed": 0.9945887121557138,
+              "winrate": 0.4984984984984985,
+              "totalUSD": 1062.736648138173,
+              "totalUSDTanpa2Terbaik": 930.4875831495395,
+              "maxDrawdownUSD": 27.886907219604446,
+              "bootstrapVsFull": {
+                "n": 333,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.2893202260632163,
+                "ci90": [
+                  0.002703451458031435,
+                  0.5692057653849809
+                ]
+              }
+            }
+          },
+          "TS": {
+            "E3": {
+              "n": 333,
+              "pctModalTerpakaiRata": 0.5795795795795795,
+              "meanPct5": 0.19733895814552496,
+              "meanPctUsed": 0.4769814912706391,
+              "winrate": 0.48348348348348347,
+              "totalUSD": 328.56936531229877,
+              "totalUSDTanpa2Terbaik": 309.3306778122966,
+              "maxDrawdownUSD": 33.554559286282995,
+              "bootstrapVsFull": {
+                "n": 333,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.04697016742978005,
+                "ci90": [
+                  -0.05213525552848717,
+                  0.14910637977631205
+                ]
+              }
+            },
+            "M3": {
+              "n": 333,
+              "pctModalTerpakaiRata": 0.5795795795795795,
+              "meanPct5": 0.386851407725158,
+              "meanPctUsed": 0.8136441859330977,
+              "winrate": 0.4774774774774775,
+              "totalUSD": 644.1075938623891,
+              "totalUSDTanpa2Terbaik": 545.8966892518953,
+              "maxDrawdownUSD": 41.33339038206179,
+              "bootstrapVsFull": {
+                "n": 333,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.03789136463631887,
+                "ci90": [
+                  -0.20276185294711127,
+                  0.2670922300251805
+                ]
+              }
+            }
+          }
+        },
+        "tsStat": {
+          "fallbackKurangRiwayat": 163,
+          "pctFallback": 0.4894894894894895,
+          "s1Teridentifikasi": 123,
+          "pctS1Teridentifikasi": 0.36936936936936937,
+          "s2Teridentifikasi": 99,
+          "pctS2Teridentifikasi": 0.2972972972972973,
+          "s1TerisiE3": 214,
+          "pctS1TerisiE3": 0.6426426426426426,
+          "s2TerisiE3": 167,
+          "pctS2TerisiE3": 0.5015015015015015
+        }
+      },
+      "robinhood": {
+        "n": 478,
+        "perVarian": {
+          "FULL": {
+            "E3": {
+              "n": 478,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": -0.10027785867244184,
+              "meanPctUsed": -0.10027785867244184,
+              "winrate": 0.27824267782426776,
+              "totalUSD": -239.66408222713662,
+              "totalUSDTanpa2Terbaik": -258.9107697271369,
+              "maxDrawdownUSD": 327.83241308750416
+            },
+            "M3": {
+              "n": 478,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": -0.12008223180988002,
+              "meanPctUsed": -0.12008223180988002,
+              "winrate": 0.2698744769874477,
+              "totalUSD": -286.9965340256133,
+              "totalUSDTanpa2Terbaik": -351.17507426273954,
+              "maxDrawdownUSD": 432.3644728648136
+            }
+          },
+          "T1": {
+            "E3": {
+              "n": 478,
+              "pctModalTerpakaiRata": 0.6175732217573222,
+              "meanPct5": 0.006631531578183904,
+              "meanPctUsed": 0.20065734142054606,
+              "winrate": 0.4100418410041841,
+              "totalUSD": 15.849360471859498,
+              "totalUSDTanpa2Terbaik": -3.3893270281417074,
+              "maxDrawdownUSD": 148.8349174489082,
+              "bootstrapVsFull": {
+                "n": 478,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.10690939025062597,
+                "ci90": [
+                  0.05547960303996077,
+                  0.1563803598518183
+                ]
+              }
+            },
+            "M3": {
+              "n": 478,
+              "pctModalTerpakaiRata": 0.6175732217573222,
+              "meanPct5": 0.042566449203929595,
+              "meanPctUsed": 0.20063055084280335,
+              "winrate": 0.401673640167364,
+              "totalUSD": 101.73381359739167,
+              "totalUSDTanpa2Terbaik": 21.138528889047564,
+              "maxDrawdownUSD": 156.6340228820375,
+              "bootstrapVsFull": {
+                "n": 478,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.16264868101380986,
+                "ci90": [
+                  0.09619237539600425,
+                  0.2310966770672622
+                ]
+              }
+            }
+          },
+          "T2": {
+            "E3": {
+              "n": 478,
+              "pctModalTerpakaiRata": 0.5707112970711297,
+              "meanPct5": 0.02460329471461511,
+              "meanPctUsed": 0.21934741114005635,
+              "winrate": 0.3912133891213389,
+              "totalUSD": 58.80187436793005,
+              "totalUSDTanpa2Terbaik": 39.563186867929446,
+              "maxDrawdownUSD": 105.07800467399616,
+              "bootstrapVsFull": {
+                "n": 478,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.124881153387057,
+                "ci90": [
+                  0.08066778636098204,
+                  0.1714080599503757
+                ]
+              }
+            },
+            "M3": {
+              "n": 478,
+              "pctModalTerpakaiRata": 0.5707112970711297,
+              "meanPct5": 0.06568963428065143,
+              "meanPctUsed": 0.2489951669743904,
+              "winrate": 0.38493723849372385,
+              "totalUSD": 156.9982259307567,
+              "totalUSDTanpa2Terbaik": 75.56817913911529,
+              "maxDrawdownUSD": 95.75364622985379,
+              "bootstrapVsFull": {
+                "n": 478,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.18577186609053156,
+                "ci90": [
+                  0.10328658536515209,
+                  0.26640645618386005
+                ]
+              }
+            }
+          },
+          "TS": {
+            "E3": {
+              "n": 478,
+              "pctModalTerpakaiRata": 0.4665271966527197,
+              "meanPct5": 0.044246394352725996,
+              "meanPctUsed": 0.14530981443773627,
+              "winrate": 0.3702928870292887,
+              "totalUSD": 105.74888250301505,
+              "totalUSDTanpa2Terbaik": 86.51019500301554,
+              "maxDrawdownUSD": 60.59641353428569,
+              "bootstrapVsFull": {
+                "n": 478,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.14452425302516805,
+                "ci90": [
+                  0.07385319358701872,
+                  0.20148316976552433
+                ]
+              }
+            },
+            "M3": {
+              "n": 478,
+              "pctModalTerpakaiRata": 0.4665271966527197,
+              "meanPct5": 0.04463563435267958,
+              "meanPctUsed": 0.11994676993204177,
+              "winrate": 0.3619246861924686,
+              "totalUSD": 106.67916610290412,
+              "totalUSDTanpa2Terbaik": 41.87490206507279,
+              "maxDrawdownUSD": 63.364831542561305,
+              "bootstrapVsFull": {
+                "n": 478,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.16471786616255954,
+                "ci90": [
+                  0.07593700322828878,
+                  0.2382461903344883
+                ]
+              }
+            }
+          }
+        },
+        "tsStat": {
+          "fallbackKurangRiwayat": 211,
+          "pctFallback": 0.44142259414225943,
+          "s1Teridentifikasi": 201,
+          "pctS1Teridentifikasi": 0.4205020920502092,
+          "s2Teridentifikasi": 143,
+          "pctS2Teridentifikasi": 0.29916317991631797,
+          "s1TerisiE3": 260,
+          "pctS1TerisiE3": 0.5439330543933054,
+          "s2TerisiE3": 176,
+          "pctS2TerisiE3": 0.3682008368200837
+        }
+      },
+      "gabungan": {
+        "n": 811,
+        "perVarian": {
+          "FULL": {
+            "E3": {
+              "n": 811,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.002638706366110624,
+              "meanPctUsed": 0.002638706366110624,
+              "winrate": 0.3070283600493218,
+              "totalUSD": 10.699954314578514,
+              "totalUSDTanpa2Terbaik": -8.546733185423896,
+              "maxDrawdownUSD": 183.71289760261163
+            },
+            "M3": {
+              "n": 811,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.07250849265531532,
+              "meanPctUsed": 0.07250849265531532,
+              "winrate": 0.3008631319358816,
+              "totalUSD": 294.02193771730344,
+              "totalUSDTanpa2Terbaik": 178.89627831949048,
+              "maxDrawdownUSD": 218.5386380128301
+            }
+          },
+          "T1": {
+            "E3": {
+              "n": 811,
+              "pctModalTerpakaiRata": 0.6352651048088779,
+              "meanPct5": 0.10453103056528423,
+              "meanPctUsed": 0.32790611200693515,
+              "winrate": 0.43896424167694204,
+              "totalUSD": 423.8733289422274,
+              "totalUSDTanpa2Terbaik": 404.63464144221734,
+              "maxDrawdownUSD": 109.00396072346284,
+              "bootstrapVsFull": {
+                "n": 811,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.10189232419917371,
+                "ci90": [
+                  0.04823751169797953,
+                  0.15396269703111035
+                ]
+              }
+            },
+            "M3": {
+              "n": 811,
+              "pctModalTerpakaiRata": 0.6352651048088779,
+              "meanPct5": 0.267868810064461,
+              "meanPctUsed": 0.4932834073853126,
+              "winrate": 0.4315659679408138,
+              "totalUSD": 1086.208024811391,
+              "totalUSDTanpa2Terbaik": 973.2280464786533,
+              "maxDrawdownUSD": 93.03610653801849,
+              "bootstrapVsFull": {
+                "n": 811,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.19536031740914525,
+                "ci90": [
+                  0.09071247607308393,
+                  0.28585114446782395
+                ]
+              }
+            }
+          },
+          "T2": {
+            "E3": {
+              "n": 811,
+              "pctModalTerpakaiRata": 0.5897657213316893,
+              "meanPct5": 0.11052389722080025,
+              "meanPctUsed": 0.3440391531210506,
+              "winrate": 0.43773119605425403,
+              "totalUSD": 448.1744032303458,
+              "totalUSDTanpa2Terbaik": 428.9357157303381,
+              "maxDrawdownUSD": 85.81416447262947,
+              "bootstrapVsFull": {
+                "n": 811,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.10788519085468974,
+                "ci90": [
+                  0.05303450175329975,
+                  0.1568556580733813
+                ]
+              }
+            },
+            "M3": {
+              "n": 811,
+              "pctModalTerpakaiRata": 0.5897657213316893,
+              "meanPct5": 0.30079774946212784,
+              "meanPctUsed": 0.555139002418756,
+              "winrate": 0.4315659679408138,
+              "totalUSD": 1219.73487406893,
+              "totalUSDTanpa2Terbaik": 1087.4858090802916,
+              "maxDrawdownUSD": 90.58766134297417,
+              "bootstrapVsFull": {
+                "n": 811,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.22828925680681242,
+                "ci90": [
+                  0.11422288408041906,
+                  0.32952129257838336
+                ]
+              }
+            }
+          },
+          "TS": {
+            "E3": {
+              "n": 811,
+              "pctModalTerpakaiRata": 0.5129469790382244,
+              "meanPct5": 0.10710684286444244,
+              "meanPctUsed": 0.2814955954307778,
+              "winrate": 0.41676942046855736,
+              "totalUSD": 434.3182478153137,
+              "totalUSDTanpa2Terbaik": 415.0795603153066,
+              "maxDrawdownUSD": 73.21723312910056,
+              "bootstrapVsFull": {
+                "n": 811,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.10446813649833189,
+                "ci90": [
+                  0.03965498956665162,
+                  0.16422181204689218
+                ]
+              }
+            },
+            "M3": {
+              "n": 811,
+              "pctModalTerpakaiRata": 0.5129469790382244,
+              "meanPct5": 0.185150865589468,
+              "meanPctUsed": 0.40478183716798666,
+              "winrate": 0.4093711467324291,
+              "totalUSD": 750.7867599652932,
+              "totalUSDTanpa2Terbaik": 652.575855354795,
+              "maxDrawdownUSD": 81.67210039759573,
+              "bootstrapVsFull": {
+                "n": 811,
+                "nHari": 22,
+                "pointDiffMeanPct": 0.11264237293415261,
+                "ci90": [
+                  0.021152784233365144,
+                  0.1939020315211596
+                ]
+              }
+            }
+          }
+        },
+        "tsStat": {
+          "fallbackKurangRiwayat": 374,
+          "pctFallback": 0.46115906288532676,
+          "s1Teridentifikasi": 324,
+          "pctS1Teridentifikasi": 0.3995067817509248,
+          "s2Teridentifikasi": 242,
+          "pctS2Teridentifikasi": 0.29839704069050554,
+          "s1TerisiE3": 474,
+          "pctS1TerisiE3": 0.5844636251541308,
+          "s2TerisiE3": 343,
+          "pctS2TerisiE3": 0.42293464858199753
+        }
+      }
+    },
+    "nadir": {
+      "solana": {
+        "n": 101,
+        "perVarian": {
+          "FULL": {
+            "E3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.09878789492283677,
+              "meanPctUsed": 0.09878789492283677,
+              "winrate": 0.3465346534653465,
+              "totalUSD": 49.887886936032565,
+              "totalUSDTanpa2Terbaik": 30.641199436032625,
+              "maxDrawdownUSD": 21.20028477150553
+            },
+            "M3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.14159837507896506,
+              "meanPctUsed": 0.14159837507896506,
+              "winrate": 0.3465346534653465,
+              "totalUSD": 71.50717941487743,
+              "totalUSDTanpa2Terbaik": 9.034600770617583,
+              "maxDrawdownUSD": 27.30953693788163
+            }
+          },
+          "T1": {
+            "E3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 0.6168316831683168,
+              "meanPct5": 0.30558243689752573,
+              "meanPctUsed": 0.6125351622444608,
+              "winrate": 0.5841584158415841,
+              "totalUSD": 154.31913063325052,
+              "totalUSDTanpa2Terbaik": 135.0804431332504,
+              "maxDrawdownUSD": 7.465113686404521,
+              "bootstrapVsFull": {
+                "n": 101,
+                "nHari": 18,
+                "pointDiffMeanPct": 0.2067945419746888,
+                "ci90": [
+                  0.06034103106669737,
+                  0.38819795575843724
+                ]
+              }
+            },
+            "M3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 0.6168316831683168,
+              "meanPct5": 0.2568790528904289,
+              "meanPctUsed": 0.5249127380960766,
+              "winrate": 0.5841584158415841,
+              "totalUSD": 129.72392170966663,
+              "totalUSDTanpa2Terbaik": 51.30020088681275,
+              "maxDrawdownUSD": 11.66878187698326,
+              "bootstrapVsFull": {
+                "n": 101,
+                "nHari": 18,
+                "pointDiffMeanPct": 0.11528067781146367,
+                "ci90": [
+                  -0.014181190617914754,
+                  0.24329090191306124
+                ]
+              }
+            }
+          },
+          "T2": {
+            "E3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 0.5485148514851486,
+              "meanPct5": 0.20358994631502605,
+              "meanPctUsed": 0.5452408104948323,
+              "winrate": 0.5445544554455446,
+              "totalUSD": 102.81292288908816,
+              "totalUSDTanpa2Terbaik": 83.57423538908827,
+              "maxDrawdownUSD": 7.3513209663504995,
+              "bootstrapVsFull": {
+                "n": 101,
+                "nHari": 18,
+                "pointDiffMeanPct": 0.10480205139218926,
+                "ci90": [
+                  -0.04195565783822938,
+                  0.2744667223111323
+                ]
+              }
+            },
+            "M3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 0.5485148514851486,
+              "meanPct5": 0.23851732012507812,
+              "meanPctUsed": 0.5207316223858013,
+              "winrate": 0.5445544554455446,
+              "totalUSD": 120.4512466631645,
+              "totalUSDTanpa2Terbaik": 31.64307124880376,
+              "maxDrawdownUSD": 13.434148979610768,
+              "bootstrapVsFull": {
+                "n": 101,
+                "nHari": 18,
+                "pointDiffMeanPct": 0.09691894504611298,
+                "ci90": [
+                  -0.04615637225560662,
+                  0.22246067280831758
+                ]
+              }
+            }
+          },
+          "TS": {
+            "E3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 0.5089108910891089,
+              "meanPct5": 0.151090474957189,
+              "meanPctUsed": 0.3831784283479149,
+              "winrate": 0.48514851485148514,
+              "totalUSD": 76.30068985338042,
+              "totalUSDTanpa2Terbaik": 57.06200235338061,
+              "maxDrawdownUSD": 14.507305922125767,
+              "bootstrapVsFull": {
+                "n": 101,
+                "nHari": 18,
+                "pointDiffMeanPct": 0.05230258003435214,
+                "ci90": [
+                  -0.07576345365495955,
+                  0.21117795267032402
+                ]
+              }
+            },
+            "M3": {
+              "n": 101,
+              "pctModalTerpakaiRata": 0.5089108910891089,
+              "meanPct5": 0.09538588087245814,
+              "meanPctUsed": 0.3521161308330816,
+              "winrate": 0.48514851485148514,
+              "totalUSD": 48.16986984059133,
+              "totalUSDTanpa2Terbaik": -0.10432818780080755,
+              "maxDrawdownUSD": 19.429672724598817,
+              "bootstrapVsFull": {
+                "n": 101,
+                "nHari": 18,
+                "pointDiffMeanPct": -0.04621249420650703,
+                "ci90": [
+                  -0.20491691196454295,
+                  0.11347969723214105
+                ]
+              }
+            }
+          }
+        },
+        "tsStat": {
+          "fallbackKurangRiwayat": 31,
+          "pctFallback": 0.3069306930693069,
+          "s1Teridentifikasi": 47,
+          "pctS1Teridentifikasi": 0.46534653465346537,
+          "s2Teridentifikasi": 37,
+          "pctS2Teridentifikasi": 0.36633663366336633,
+          "s1TerisiE3": 56,
+          "pctS1TerisiE3": 0.5544554455445545,
+          "s2TerisiE3": 43,
+          "pctS2TerisiE3": 0.42574257425742573
+        }
+      },
+      "robinhood": {
+        "n": 88,
+        "perVarian": {
+          "FULL": {
+            "E3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.1120671032164179,
+              "meanPctUsed": 0.1120671032164179,
+              "winrate": 0.36363636363636365,
+              "totalUSD": 49.309525415223874,
+              "totalUSDTanpa2Terbaik": 30.06283791522385,
+              "maxDrawdownUSD": 20.093174807465502
+            },
+            "M3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": -0.001954158766952899,
+              "meanPctUsed": -0.001954158766952899,
+              "winrate": 0.36363636363636365,
+              "totalUSD": -0.8598298574592942,
+              "totalUSDTanpa2Terbaik": -67.03481141413543,
+              "maxDrawdownUSD": 77.62868450404504
+            }
+          },
+          "T1": {
+            "E3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 0.5863636363636363,
+              "meanPct5": 0.02526852010628415,
+              "meanPctUsed": 0.38715096758630435,
+              "winrate": 0.4659090909090909,
+              "totalUSD": 11.118148846765022,
+              "totalUSDTanpa2Terbaik": -8.120538653234899,
+              "maxDrawdownUSD": 20.48363337605644,
+              "bootstrapVsFull": {
+                "n": 88,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.08679858311013379,
+                "ci90": [
+                  -0.2238394918358768,
+                  0.02636178638375592
+                ]
+              }
+            },
+            "M3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 0.5863636363636363,
+              "meanPct5": 0.013082233461650328,
+              "meanPctUsed": 0.2960120770609976,
+              "winrate": 0.4659090909090909,
+              "totalUSD": 5.756182723126156,
+              "totalUSDTanpa2Terbaik": -31.252117814493378,
+              "maxDrawdownUSD": 24.08238978969764,
+              "bootstrapVsFull": {
+                "n": 88,
+                "nHari": 21,
+                "pointDiffMeanPct": 0.01503639222860325,
+                "ci90": [
+                  -0.23174205899216943,
+                  0.1870701914587596
+                ]
+              }
+            }
+          },
+          "T2": {
+            "E3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 0.5261363636363636,
+              "meanPct5": -0.013496168670597967,
+              "meanPctUsed": 0.375278803527346,
+              "winrate": 0.42045454545454547,
+              "totalUSD": -5.9383142150630945,
+              "totalUSDTanpa2Terbaik": -25.177001715063156,
+              "maxDrawdownUSD": 30.556241406577108,
+              "bootstrapVsFull": {
+                "n": 88,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.12556327188701588,
+                "ci90": [
+                  -0.2612529966005958,
+                  -0.01295885370745239
+                ]
+              }
+            },
+            "M3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 0.5261363636363636,
+              "meanPct5": -0.0622839587434072,
+              "meanPctUsed": 0.2631690203747877,
+              "winrate": 0.42045454545454547,
+              "totalUSD": -27.40494184709917,
+              "totalUSDTanpa2Terbaik": -40.64252515681349,
+              "maxDrawdownUSD": 41.00096595211936,
+              "bootstrapVsFull": {
+                "n": 88,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.06032979997645435,
+                "ci90": [
+                  -0.26985961190665825,
+                  0.09394056459423701
+                ]
+              }
+            }
+          },
+          "TS": {
+            "E3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 0.475,
+              "meanPct5": 0.03548468765116634,
+              "meanPctUsed": 0.3769656151351436,
+              "winrate": 0.4772727272727273,
+              "totalUSD": 15.61326256651318,
+              "totalUSDTanpa2Terbaik": -3.625424933486868,
+              "maxDrawdownUSD": 26.9661297501395,
+              "bootstrapVsFull": {
+                "n": 88,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.0765824155652516,
+                "ci90": [
+                  -0.2162679845742467,
+                  0.06959571012187832
+                ]
+              }
+            },
+            "M3": {
+              "n": 88,
+              "pctModalTerpakaiRata": 0.475,
+              "meanPct5": -0.0037094393326538118,
+              "meanPctUsed": 0.2470961933529998,
+              "winrate": 0.4772727272727273,
+              "totalUSD": -1.6321533063676616,
+              "totalUSDTanpa2Terbaik": -38.15700604733753,
+              "maxDrawdownUSD": 36.030874021564316,
+              "bootstrapVsFull": {
+                "n": 88,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.001755280565700946,
+                "ci90": [
+                  -0.22637544217891492,
+                  0.17708129078036955
+                ]
+              }
+            }
+          }
+        },
+        "tsStat": {
+          "fallbackKurangRiwayat": 39,
+          "pctFallback": 0.4431818181818182,
+          "s1Teridentifikasi": 34,
+          "pctS1Teridentifikasi": 0.38636363636363635,
+          "s2Teridentifikasi": 22,
+          "pctS2Teridentifikasi": 0.25,
+          "s1TerisiE3": 46,
+          "pctS1TerisiE3": 0.5227272727272727,
+          "s2TerisiE3": 34,
+          "pctS2TerisiE3": 0.38636363636363635
+        }
+      },
+      "gabungan": {
+        "n": 189,
+        "perVarian": {
+          "FULL": {
+            "E3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.10497080672090633,
+              "meanPctUsed": 0.10497080672090633,
+              "winrate": 0.3544973544973545,
+              "totalUSD": 99.19741235125652,
+              "totalUSDTanpa2Terbaik": 79.95072485125682,
+              "maxDrawdownUSD": 29.37971869526992
+            },
+            "M3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 1,
+              "meanPct5": 0.07475910006075993,
+              "meanPctUsed": 0.07475910006075993,
+              "winrate": 0.3544973544973545,
+              "totalUSD": 70.64734955741808,
+              "totalUSDTanpa2Terbaik": -3.1471419442251074,
+              "maxDrawdownUSD": 43.498217940630425
+            }
+          },
+          "T1": {
+            "E3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 0.6026455026455027,
+              "meanPct5": 0.1750659042116566,
+              "meanPctUsed": 0.5075943731972766,
+              "winrate": 0.5291005291005291,
+              "totalUSD": 165.43727948001563,
+              "totalUSDTanpa2Terbaik": 146.19859198001544,
+              "maxDrawdownUSD": 8.499419625831848,
+              "bootstrapVsFull": {
+                "n": 189,
+                "nHari": 21,
+                "pointDiffMeanPct": 0.07009509749075035,
+                "ci90": [
+                  -0.03597811229165823,
+                  0.1803154181075219
+                ]
+              }
+            },
+            "M3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 0.6026455026455027,
+              "meanPct5": 0.14336518987597108,
+              "meanPctUsed": 0.4183346525347698,
+              "winrate": 0.5291005291005291,
+              "totalUSD": 135.4801044327927,
+              "totalUSDTanpa2Terbaik": 57.056383609938905,
+              "maxDrawdownUSD": 11.879059127243238,
+              "bootstrapVsFull": {
+                "n": 189,
+                "nHari": 21,
+                "pointDiffMeanPct": 0.0686060898152113,
+                "ci90": [
+                  -0.07651754974962445,
+                  0.1895545452026846
+                ]
+              }
+            }
+          },
+          "T2": {
+            "E3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 0.5380952380952382,
+              "meanPct5": 0.10251281341166678,
+              "meanPctUsed": 0.4661050612189655,
+              "winrate": 0.48677248677248675,
+              "totalUSD": 96.87460867402514,
+              "totalUSDTanpa2Terbaik": 77.63592117402546,
+              "maxDrawdownUSD": 11.162579944758399,
+              "bootstrapVsFull": {
+                "n": 189,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.0024579933092396164,
+                "ci90": [
+                  -0.10261879214231141,
+                  0.11066485449415275
+                ]
+              }
+            },
+            "M3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 0.5380952380952382,
+              "meanPct5": 0.0984616982180585,
+              "meanPctUsed": 0.40080829446532934,
+              "winrate": 0.48677248677248675,
+              "totalUSD": 93.04630481606523,
+              "totalUSDTanpa2Terbaik": 4.238129401704624,
+              "maxDrawdownUSD": 25.670275752552087,
+              "bootstrapVsFull": {
+                "n": 189,
+                "nHari": 21,
+                "pointDiffMeanPct": 0.023702598157298586,
+                "ci90": [
+                  -0.11025160959175914,
+                  0.13176364819468994
+                ]
+              }
+            }
+          },
+          "TS": {
+            "E3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 0.4931216931216931,
+              "meanPct5": 0.09726344171417309,
+              "meanPctUsed": 0.38028568992080447,
+              "winrate": 0.48148148148148145,
+              "totalUSD": 91.91395241989366,
+              "totalUSDTanpa2Terbaik": 72.6752649198938,
+              "maxDrawdownUSD": 28.055275006722056,
+              "bootstrapVsFull": {
+                "n": 189,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.007707365006733204,
+                "ci90": [
+                  -0.11272740333120414,
+                  0.1305979182665333
+                ]
+              }
+            },
+            "M3": {
+              "n": 189,
+              "pctModalTerpakaiRata": 0.4931216931216931,
+              "meanPct5": 0.04924626088277644,
+              "meanPctUsed": 0.3032179588846837,
+              "winrate": 0.48148148148148145,
+              "totalUSD": 46.53771653422365,
+              "totalUSDTanpa2Terbaik": -6.444423948092056,
+              "maxDrawdownUSD": 37.19733215595366,
+              "bootstrapVsFull": {
+                "n": 189,
+                "nHari": 21,
+                "pointDiffMeanPct": -0.025512839177983523,
+                "ci90": [
+                  -0.15071266164072333,
+                  0.10367390558376899
+                ]
+              }
+            }
+          }
+        },
+        "tsStat": {
+          "fallbackKurangRiwayat": 70,
+          "pctFallback": 0.37037037037037035,
+          "s1Teridentifikasi": 81,
+          "pctS1Teridentifikasi": 0.42857142857142855,
+          "s2Teridentifikasi": 59,
+          "pctS2Teridentifikasi": 0.31216931216931215,
+          "s1TerisiE3": 102,
+          "pctS1TerisiE3": 0.5396825396825397,
+          "s2TerisiE3": 77,
+          "pctS2TerisiE3": 0.4074074074074074
+        }
+      }
+    }
+  }
+}
