@@ -445,7 +445,7 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
   // tapi pertama_pada beda → dianggap klaster "baru" → 9 baris sym:JIRACHI dalam ~1 jam, tiap baris kirim kartu).
   // chain masuk filter (24 Sep malam): klaster sol & bsc dengan kunci sama (mis. sym:PEPE) TIDAK boleh gabung.
   const cariAktif = db.prepare("SELECT * FROM katalis_klaster WHERE kunci = ? AND chain = ? AND diperbarui_pada > ? ORDER BY diperbarui_pada DESC LIMIT 1");
-  const sisip = db.prepare(`INSERT INTO katalis_klaster (kunci, chain, pertama_pada, terdeteksi_pada, diperbarui_pada, n_token, tokoh, pemimpin_ca, pemimpin_mc, token_json, kartu_terkirim)
+  const sisip = db.prepare(`INSERT OR IGNORE INTO katalis_klaster (kunci, chain, pertama_pada, terdeteksi_pada, diperbarui_pada, n_token, tokoh, pemimpin_ca, pemimpin_mc, token_json, kartu_terkirim)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`);
   const perbarui = db.prepare(`UPDATE katalis_klaster SET diperbarui_pada = ?, n_token = ?, tokoh = ?, pemimpin_ca = ?, pemimpin_mc = ?, token_json = ? WHERE id = ?`);
   const tandaiKartu = db.prepare("UPDATE katalis_klaster SET kartu_terkirim = ?, kartu_terkirim_pada = ? WHERE id = ?");
@@ -498,6 +498,8 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
     let baru: boolean;
     if (!lama) {
       const r = sisip.run(cl.kunci, cl.chain, pertamaMs, nowMs, nowMs, tokenGabungan.length, tokoh, pemimpinRingkas.ca, pemimpinRingkas.mc, JSON.stringify(tokenGabungan));
+      // bentrok UNIQUE (kunci, pertama_pada) lintas chain (nyaris mustahil) → lewati klaster ini saja, tick tetap jalan
+      if (r.changes === 0) { logger.warn(`katalis: klaster ${cl.chain} ${cl.kunci} bentrok UNIQUE — dilewati`); continue; }
       id = Number(r.lastInsertRowid);
       baru = true;
     } else {

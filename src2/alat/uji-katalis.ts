@@ -716,9 +716,9 @@ console.log("== katalisTick: klaster BSC terdeteksi terpisah dari SOL di DB (cha
     tok({ address: "MS1", symbol: "GLXY", creation_timestamp: T0S, holder_count: 30 }),
     tok({ address: "MS2", symbol: "GLXY", creation_timestamp: T0S + 3 * MNT, holder_count: 30 }),
     tok({ address: "MS3", symbol: "GLXY", creation_timestamp: T0S + 6 * MNT, holder_count: 30 }),
-    tok({ address: "MB1", symbol: "GLXY", creation_timestamp: T0S, holder_count: 30, chain: "bsc" }),
-    tok({ address: "MB2", symbol: "GLXY", creation_timestamp: T0S + 3 * MNT, holder_count: 30, chain: "bsc" }),
-    tok({ address: "MB3", symbol: "GLXY", creation_timestamp: T0S + 6 * MNT, holder_count: 30, chain: "bsc" }),
+    tok({ address: "MB1", symbol: "GLXY", creation_timestamp: T0S + 7, holder_count: 30, chain: "bsc" }),
+    tok({ address: "MB2", symbol: "GLXY", creation_timestamp: T0S + 3 * MNT + 7, holder_count: 30, chain: "bsc" }),
+    tok({ address: "MB3", symbol: "GLXY", creation_timestamp: T0S + 6 * MNT + 7, holder_count: 30, chain: "bsc" }),
   ];
   const hasil = await katalisTick(now, deps, rankUji);
   uji("2 klaster baru terdeteksi (sol & bsc, kunci sama tidak digabung)", hasil.klasterBaru === 2, hasil);
