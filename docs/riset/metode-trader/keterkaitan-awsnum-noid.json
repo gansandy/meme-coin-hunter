@@ -1,0 +1,7017 @@
+{
+ "dibuat": "2026-09-25 WIB",
+ "sumber": [
+  "DB uji_kertas/token_snapshots/dt_tape/cepat_deteksi",
+  "GMGN web token_traders+token_holders+mutil_window_token_info+dev_created_tokens+token_candles (200 req)",
+  "Bitquery trader_profile(11)+solana_transfers_in(3)"
+ ],
+ "statistik": {
+  "awsnum": {
+   "n_call": 634,
+   "n_dinilai": 449,
+   "runner3x": 73,
+   "pct3x": 16.3,
+   "pct2x": 32.1,
+   "pct10x": 3.8,
+   "med_puncak": 1.53,
+   "med_mc": 17740,
+   "runner_lolos_filter": [
+    14,
+    84
+   ],
+   "runner_tidak_lolos": [
+    59,
+    365
+   ]
+  },
+  "wa_noin": {
+   "n_call": 13,
+   "n_dinilai": 10,
+   "runner3x": 3,
+   "pct3x": 30,
+   "pct2x": 30,
+   "med_puncak": 1.49,
+   "med_mc": 27566
+  },
+  "noid_setelah_awsnum": {
+   "n_overlap": 10,
+   "lag_menit": [
+    2,
+    2,
+    8,
+    11,
+    16,
+    18,
+    33,
+    50,
+    51,
+    235
+   ]
+  },
+  "waktu_call_ke_puncak_runner_median_menit": 42
+ },
+ "sampel_gmgn": {
+  "runner": [
+   {
+    "ca": "82ezhRLKdKwkSC9jkM3js1yf93VbmvLXNMPkBmompump",
+    "src": "awsnum+wa_noin",
+    "puncak": 55.01
+   },
+   {
+    "ca": "GCdiWuRagkHuD3edSkc6GPzg3q42ojU2wZBQSbtoZHPq",
+    "src": "awsnum+wa_noin",
+    "puncak": 8.37
+   },
+   {
+    "ca": "2Ya9cDjwTMSNhP79xj6emLQDoeRj5XNRLtjM7Fo8UN8s",
+    "src": "wa_noin",
+    "puncak": 3.74
+   },
+   {
+    "ca": "HMD6LV9hj6SdSKF4oTd7dYTVUhVL8MzYvPZYgb7BQSrW",
+    "src": "awsnum",
+    "puncak": 55.17
+   },
+   {
+    "ca": "7GUnr7krtQhJwd6ASY2VUprd9t4c64zcgCsjdmZepump",
+    "src": "awsnum",
+    "puncak": 54.3
+   },
+   {
+    "ca": "3tzkdxJ1qVCaPAuWmd8FjRFKUbwMYpLUAq5gg4Vopump",
+    "src": "awsnum",
+    "puncak": 48.21
+   },
+   {
+    "ca": "rSqnoL3X5v8ysCubqHLWAxCEyybw9R387FSzKWMpump",
+    "src": "awsnum",
+    "puncak": 30.85
+   },
+   {
+    "ca": "B4cqDdBWDf6hgy1rma8u4JpoTnoycDQyg33aR48mfFvE",
+    "src": "awsnum",
+    "puncak": 29.86
+   },
+   {
+    "ca": "74sHNXtVDHZVw4ADktjGFHPzNycV8iHvfHLPp6QZPdT4",
+    "src": "awsnum",
+    "puncak": 21.45
+   },
+   {
+    "ca": "GNAgBwuwkMh3yZ3EEoZmFZMJTj2jx4uZyosoWqDBpump",
+    "src": "awsnum",
+    "puncak": 15.23
+   },
+   {
+    "ca": "CvUX4G2tzq7J3ECmNvWZLayZYV6KpgQp6SJ5K8Uvsu5g",
+    "src": "awsnum",
+    "puncak": 14.68
+   },
+   {
+    "ca": "3prU6LwoaTGEDksZgYafjBoPK2B2E3M7Z4KAo9Ajpump",
+    "src": "awsnum",
+    "puncak": 14.41
+   },
+   {
+    "ca": "6TcFqnzyxFE6bZPqNL7MimUsvggheDQrjwKUhGUKJFXY",
+    "src": "awsnum",
+    "puncak": 13.93
+   },
+   {
+    "ca": "BDKC1AV3saXrN8jKnWB2TTQmDD6z8CFdY55ku7eAfunk",
+    "src": "awsnum",
+    "puncak": 13.9
+   },
+   {
+    "ca": "A4nT9WTd3jJkDhCKJU7E4TF75dFohE81mMYDEP38YfoF",
+    "src": "awsnum",
+    "puncak": 13.02
+   },
+   {
+    "ca": "6MPGA9ccfsQfdUDNhWmiWp3CkCYsJnbN6UutMY4icPjo",
+    "src": "awsnum",
+    "puncak": 12.06
+   },
+   {
+    "ca": "9H5iEzs79y6rokw5ukCKzapV7VhWzfaCRz9EFZAFpump",
+    "src": "awsnum",
+    "puncak": 11.67
+   },
+   {
+    "ca": "8Qp8ivGukxP2BHGRKNQMeVg5PgoLb7awBZhGbnTTfrw2",
+    "src": "awsnum",
+    "puncak": 10.67
+   },
+   {
+    "ca": "B2J1abkD18a5VrP2yc8XbJQ5BGDXwsRu9vWAjM1piEv8",
+    "src": "awsnum",
+    "puncak": 10.63
+   },
+   {
+    "ca": "4avvsHkpZAfAMmTDRiEHRsuhU4c2oWVgpazYKCykgeHz",
+    "src": "awsnum",
+    "puncak": 9.68
+   },
+   {
+    "ca": "DCborDQ2RjUJrCSNPNq5wjv7F1xMX8idwMntK1K4KBnM",
+    "src": "awsnum",
+    "puncak": 9.6
+   },
+   {
+    "ca": "AirBM2cu9ECXxZFPMaT1KTad8GnZPYYnuuNon5udpump",
+    "src": "awsnum",
+    "puncak": 9.53
+   },
+   {
+    "ca": "B4pLeAps53ZmSJbCrRAaafxv4iRnDGNjQwZKLXYJX1zK",
+    "src": "awsnum",
+    "puncak": 8.79
+   },
+   {
+    "ca": "8quxcffZcXr7T8oWp7XH6Lc5Q3HmL2gvJMDULyL2pump",
+    "src": "awsnum",
+    "puncak": 8.52
+   }
+  ],
+  "kontrol": [
+   {
+    "ca": "8xtP7TNqK7ND5w7aJjJ1StVzYHqCV98SXdXx6UMspump",
+    "src": "wa_noin",
+    "puncak": 1.2
+   },
+   {
+    "ca": "DNJFYWLrzHLKpDi3AM6xW7SjDLRY6CikYAKCqfJaEiQP",
+    "src": "awsnum+wa_noin",
+    "puncak": 4.76
+   },
+   {
+    "ca": "6asL9CQSD4STkBmriyGKYyeqZbQSJuekXoDYJj94pump",
+    "src": "awsnum+wa_noin",
+    "puncak": 4.27
+   },
+   {
+    "ca": "SVDueWjgSPmdbDTxHWS6weAQqoNf4cyNieLBA2sG3gb",
+    "src": "wa_noin",
+    "puncak": 0.22
+   },
+   {
+    "ca": "7qr8ZMoQhwnXqu4z2g7GVaupF6bsTVKf8TcmJWykSEND",
+    "src": "awsnum+wa_noin",
+    "puncak": 0.95
+   },
+   {
+    "ca": "2r1QzuF3qG3Xq5NTNYG5XkPTsbUF3zWrdTs2JvGHpump",
+    "src": "awsnum+wa_noin",
+    "puncak": 7.12
+   },
+   {
+    "ca": "A3EBDJE4J8GwR1Xq3fXqgcprQAa2FytnsBx84WLBqKGU",
+    "src": "awsnum",
+    "puncak": 1.28
+   },
+   {
+    "ca": "4PuMKCoDazCfWCjndJo4K7cZqgDD4Nk5eracNXqopump",
+    "src": "awsnum",
+    "puncak": 1.22
+   },
+   {
+    "ca": "6ZS2dxMaTwcPCKYcLmgFZn6M7NLeeRntMZTUk9cUaifu",
+    "src": "awsnum",
+    "puncak": 1.21
+   },
+   {
+    "ca": "GXLTeBynceAsNDCkKCVW18cJMT92PUVk7jprdGQmpump",
+    "src": "awsnum",
+    "puncak": 1.1
+   },
+   {
+    "ca": "374y96DdnYjuwjcKoPo9S3UFQ3hQTbFFCUDJVrxSpump",
+    "src": "awsnum",
+    "puncak": 0.24
+   },
+   {
+    "ca": "F2EhtxsudhdPUd1PKWyFabKPjXeYWi62ykrJhWmAe2kx",
+    "src": "awsnum",
+    "puncak": 1.21
+   },
+   {
+    "ca": "2eYez7X5m6dvQz7YnQLe2hhJkFssq4pa74HVLowebXq8",
+    "src": "awsnum",
+    "puncak": 1.22
+   },
+   {
+    "ca": "HoqJ9njgGjDY6Dz891FdrSnsV5FocRaQ5sdoeBFkTeZ2",
+    "src": "awsnum",
+    "puncak": 1.21
+   },
+   {
+    "ca": "GUgrXoCm41YFptSyiPsdsZFLMo8ni1KZDXuPwH1Fpump",
+    "src": "awsnum",
+    "puncak": 1.19
+   },
+   {
+    "ca": "9cdsRSP9y5q7ZAAsz7ChevYFybyDfH2TXxgu5SWApump",
+    "src": "awsnum",
+    "puncak": 1.12
+   },
+   {
+    "ca": "3mx68GAACFZ1QXRQADJPuAQaeAyfau1VXd8ASw6AbmYV",
+    "src": "awsnum",
+    "puncak": 1.25
+   },
+   {
+    "ca": "H6dAfiuVUNQDVNFobmruig5ERa45m7RbdN6hkU7Upump",
+    "src": "awsnum",
+    "puncak": 1.38
+   },
+   {
+    "ca": "FEQK62NPrdqycnTVEbpxCpdf65DbpPbk12Nv822gF2s9",
+    "src": "awsnum",
+    "puncak": 1.32
+   },
+   {
+    "ca": "5kbcApKswC25H5HYRSmRfV1U4Vq6ji2WrBUZ3c95Ctbj",
+    "src": "awsnum",
+    "puncak": 0.92
+   }
+  ],
+  "creator_token_count_runner": {
+   "SI": 16,
+   "helmet": 1,
+   "BCAT": 0,
+   "JIRACHI": 1,
+   "NPC": 6,
+   "UNTXD": 1,
+   "DCAT": 1,
+   "RUNE": 1,
+   "GAYMF": 10,
+   "BYX": 1,
+   "parafactual": 1625,
+   "NS": 16,
+   "Rufo": 1625,
+   "FUNKOS": 1,
+   "Museify": 14,
+   "ROBUX": 1,
+   "ART": 1,
+   "Alpenglow": 109,
+   "Computer": 128,
+   "MrLeast": 95,
+   "zen": 33,
+   "MrPedo": 48,
+   "CUMINU": 32,
+   "PHILCATE": 1
+  },
+  "creator_cc_ge10": {
+   "runner": [
+    12,
+    24
+   ],
+   "kontrol": [
+    5,
+    20
+   ],
+   "fisher_p_satu_sisi": 0.082
+  },
+  "kontrol_puncak_sebelum_call_5m": [
+   13,
+   20
+  ]
+ },
+ "dompet_pra_call": {
+  "n_dompet_ge2_token": 206,
+  "porsi_slot_runner": 0.27,
+  "slot": {
+   "runner": 625,
+   "kontrol": 1669
+  },
+  "harapan_acak_2runner": 15,
+  "teramati_hanya_runner": 11,
+  "kandidat": [
+   {
+    "w": "GDuHcZ2GDy1P2bGhPLVFu98y1hb15nbnCx7SzeJQ3aye",
+    "runner": [
+     "JIRACHI -5m $87",
+     "GAYMF -1m $575 hold",
+     "Museify -1m $187"
+    ],
+    "kontrol": 0,
+    "catatan": "dompet fomo (tak ada baris Bitquery signer); funder 7QmA5YeQc41urgzUnUXP6novqGY6nWZJjMaTB1FqLY6P"
+   },
+   {
+    "w": "HqnzXPaeikj7PmfC6kfh4sheHAWWbUW3HifKSqyxbigB",
+    "runner": [
+     "SI -2m $679 hold",
+     "NPC -1m $1361"
+    ],
+    "kontrol": 0,
+    "bitquery_24j": {
+     "token": 23,
+     "win": 0.476,
+     "pnl": 2424
+    },
+    "funder": "5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9 (hub, 44/44 token)",
+    "tag": "dev_team,bundler,sniper"
+   },
+   {
+    "w": "EA4MXkyF8C2NzY8fw2acJPuarmoU271KRCCAYpLzMBJr",
+    "bitquery_24j": {
+     "token": 115,
+     "win": 0.243,
+     "pnl": -846
+    }
+   },
+   {
+    "w": "6X9EX7SDv1tw4J4A78kw8gAHZK7CrXdp9zMKNqMFXHhy",
+    "bitquery_24j": {
+     "token": 210,
+     "win": 0.41,
+     "pnl": 6084
+    }
+   },
+   {
+    "w": "5i8rFRKn3TEWHTPC9JH7B6QQSNRmBx5TgUGiub1kAbJA",
+    "bitquery_24j": {
+     "token": 484,
+     "win": 0.325,
+     "pnl": 1552
+    }
+   },
+   {
+    "w": "AwfBEu6apugComhG3LFY12DQrTyXMY9syuvCgxHLLWzL",
+    "bitquery_24j": {
+     "token": 240,
+     "win": 0.244,
+     "pnl": 467
+    }
+   },
+   {
+    "w": "38t6NhSCAFSCvHgnZSvLDN9vy6crR7CVsdthSpL3qom2",
+    "bitquery_24j": {
+     "token": 34,
+     "win": 0.406,
+     "pnl": 523
+    }
+   },
+   {
+    "w": "7vKGb6T8xsuQbtJvKmp3JdR6FZ5AdJYGmcoNz2tdkUcu",
+    "bitquery_24j": {
+     "token": 18,
+     "win": 0.1,
+     "pnl": -760
+    }
+   },
+   {
+    "w": "7aaiiCG92LbJQCnZTxGtwZ8iMuAVeEJ8ZkZQuyGyuxWb",
+    "bitquery_24j": {
+     "token": 58,
+     "win": 0.241,
+     "pnl": -589
+    }
+   },
+   {
+    "w": "EuC9bwq7AhtvgqhzFG5TtB2q8PYmgWbQ7Eei7FaC4oG3",
+    "bitquery_24j": {
+     "token": 68,
+     "win": 0.118,
+     "pnl": -5047
+    }
+   },
+   {
+    "w": "2YKx17w7C9EcKohveKrvnHFAkssr1waTsoUXRPhSn9i4",
+    "bitquery_24j": {
+     "token": 109,
+     "win": 0.438,
+     "pnl": 414
+    }
+   }
+  ],
+  "pembanding_bot_runner_dan_kontrol": {
+   "FZU56d9iPqohXM5XBrYYBZLi2UoUnZT4V5Qf2631tEzb": [
+    2,
+    4
+   ],
+   "CAvvAFNRfXDWTTDqwgxb9qSyYT8fTuTXWSFwL7Jsz8vT": [
+    1,
+    6
+   ],
+   "CCCCQCrL6zVjnDeucDzcxJgxAs5ahNmrhw1CDexPhqrd": [
+    1,
+    5
+   ],
+   "88887QrRZPZmsstEXsoXXB8E7nbmUDde4Gp5s7jG3ENu": [
+    1,
+    5
+   ]
+  }
+ },
+ "creator": {
+  "sama": [
+   {
+    "creator": "bwamJzztZsepfkteWRChggmXuiiCQvpLqPietdNfSXa",
+    "token": [
+     "parafactual",
+     "Rufo"
+    ],
+    "jumlah_token_creator": 1625
+   },
+   {
+    "creator": "gVDXhoGbePACvSqN7CZBtQXFW9eyJwsgudPEwSydAkx",
+    "token": [
+     "Computer (runner)",
+     "echo (kontrol)"
+    ],
+    "jumlah_token_creator": 128
+   }
+  ],
+  "funder_creator_bitquery": {
+   "SI_EeLjBX": [
+    "B48kNVXs4YK4amkBCH2XokQiv1SeiVQGHDR17xDeKAAn",
+    "ARu4n5mFdZogZAravu7CcizaojWnS6oqka37gdLT5SZn"
+   ],
+   "NPC_Hufy2k": [
+    "Grr9WnZdcetQywtFXog81UhqmnJyvFhb4AT3ipw44mZP",
+    "AwEPGTzU7hu39Y2BTxY7Ki7iEP5iXkrsab7rECAzLzoV"
+   ],
+   "bertemu": false
+  }
+ },
+ "funder_pembeli_pra_call": {
+  "hub_ge10_token": 60,
+  "contoh_hub": [
+   "5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9",
+   "iGdFcQoyR2MwbXMHQskhmNsqddZ6rinsipHc4TNSdwu",
+   "F7p3dFrjRTbtRp8FRF6qHLomXbKRBzpvBLjtQcfcgmNe",
+   "ASTyfSima4LLAdDgoFGkgqoKowG1LZFDr9fAQrg7iaJZ",
+   "AxiomRXZAq1Jgjj9pHmNqVP7Lhu67wLXZJZbaK87TTSk"
+  ],
+  "funder_non_hub_ge2_token": 143,
+  "multi_dompet_hanya_runner": [
+   {
+    "f": "69SNcRC8NqjHBSXEcugCN5oFKRQoKmddmWzZYc3tqtxk",
+    "token": [
+     "helmet -1m",
+     "GAYMF -15m"
+    ]
+   },
+   {
+    "f": "95HeCzgwAu2xgbPGnBhL9GJ5FLz6bfWW2LDQ3PjzjdJN",
+    "token": [
+     "BCAT -168m",
+     "JIRACHI -12m"
+    ]
+   }
+  ]
+ },
+ "dt_tape_pra_call": {
+  "call_dengan_beli_terpantau": [
+   239,
+   42
+  ],
+  "tanpa": [
+   220,
+   34
+  ],
+  "handle_ge5": 27,
+  "terbaik": [
+   [
+    "cubicmanta24780",
+    6,
+    3,
+    0.061
+   ],
+   [
+    "kevsznx",
+    28,
+    8,
+    0.079
+   ],
+   [
+    "nothingandwin",
+    11,
+    4,
+    0.094
+   ]
+  ],
+  "base": 0.166
+ },
+ "cepat_deteksi_pra_call": [
+  29,
+  2
+ ],
+ "noid_jendela_10mnt": {
+  "dompet_berulang_2_token": 5,
+  "semua_dengan_non_runner": true
+ },
+ "calls": [
+  {
+   "grup": "awsnum",
+   "ca": "2Byj3RziNcVNoBnE3SzT9SUnzt9BFsouw22UaJyKFLEX",
+   "pada": 1790278675269,
+   "mc_masuk": 38198,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "67RgZiHU2ykWB8JkF7WatFyDaM9m8BPnfahC6KLhFLEX",
+   "pada": 1790278672848,
+   "mc_masuk": 12140,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "B7QctvKtjSXf1kjMvKPJJQyzN1ohzHet9paaHb3DVkv1",
+   "pada": 1790278541106,
+   "mc_masuk": 60792,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4Cf16dgFaaMtYAdjLq5HvaH4RLHtAyFj6ZVSNuwyi35K",
+   "pada": 1790278519916,
+   "mc_masuk": 18211,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "33TD42JUA2Bg8r2mAww1eTvJyQ2YsWoPJqwN2n5dpump",
+   "pada": 1790278462820,
+   "mc_masuk": 52522,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2sknoZvMNXWg1kqne6QtGTCyCdrscMNmVo14ATJeQEuf",
+   "pada": 1790278225214,
+   "mc_masuk": 18881,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "ED5yDK2rwSikEjRG7taNFxrdDRP8BHHatD6H4ztFpump",
+   "pada": 1790277851365,
+   "mc_masuk": 16250,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Ft7iBn5QpZWQQMYtgi5aH1fS2spnQ8oUazzJvUyLFpqD",
+   "pada": 1790277831066,
+   "mc_masuk": 18655,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BCKMZZthSdKzuBgLi79wZioMHrowdpA2XZmQJM9mpump",
+   "pada": 1790277831062,
+   "mc_masuk": 22371,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CQ5gZjmkMzhtqAQM1UJ7MhVtnjA6KByw5681NbCvpump",
+   "pada": 1790277295040,
+   "mc_masuk": 20425,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3LhaFsRkomiowiqhyRuoJrsJWJfEfvMmjFh4Bu5omHs1",
+   "pada": 1790277175314,
+   "mc_masuk": 25855,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DLffJ67s714yry1Kp9yNjqz5GDmNFyNLUHoQrohBU6Re",
+   "pada": 1790277163033,
+   "mc_masuk": 21329,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3bun8JUCQiMafPMndhiBTmEeys9fc2KuWjzrbqyzwpYB",
+   "pada": 1790276911602,
+   "mc_masuk": 13684,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AJSj26f9nzEFvbpoVNRhS5uchUuTdJyhKZRFG6fn8YFg",
+   "pada": 1790276621406,
+   "mc_masuk": 21082,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BxdfWdGUUt1LvjKD4Ed5GvjpsR7CpuWiwhN4eM8aJNnY",
+   "pada": 1790276485702,
+   "mc_masuk": 23340,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": 3.98
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CfJNWLpSFEojr6dvtUpLqP1bd7L9FZdW66PmSz25ioRb",
+   "pada": 1790276467451,
+   "mc_masuk": 20201,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CHK1jgJBRXND37G52Ke4RgR19fKe3S6U6YwPYxZ3pump",
+   "pada": 1790276381200,
+   "mc_masuk": 20949,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "91VaTMqyt1shMu8uYs9h3aSraqV9nNmU7KWhD1H7gXjF",
+   "pada": 1790276324164,
+   "mc_masuk": 18215,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5CpQAjKFhgw4iC8RePaaPCfY3fizu5nKHRiN5Lvepump",
+   "pada": 1790276309407,
+   "mc_masuk": 20524,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BxgPQ6Ke6B8TBJrACrith5bw1aBg4QnebjS4QgeWGRcw",
+   "pada": 1790276239790,
+   "mc_masuk": 37882,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3gSyWvjsqJXgRFzU2qt1DgqXQSwRTZkprtoPv326SMUP",
+   "pada": 1790276206008,
+   "mc_masuk": 13850,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "JDpYDtekB3zfJStXBJSLLgnsLNBHeEkCNYEf9aqhpump",
+   "pada": 1790276017850,
+   "mc_masuk": 20877,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HJihrRwAVyY4ZhWPRWD7PwmG2QvC2oby8M8SUrhNTTzc",
+   "pada": 1790275999170,
+   "mc_masuk": 17096,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3pM4SN7iPpLGYcP1PcrqB8YTcHjm4B7uYyHyYu3ipump",
+   "pada": 1790275994713,
+   "mc_masuk": 18950,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DECuW62RyJqKRa34dHMwatPjFoZo9RqPYUDGnchrpump",
+   "pada": 1790275962757,
+   "mc_masuk": 19413,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CGWowgbPvRRDSeU2j7rcxYdoqAy877kdHh96sUn5pump",
+   "pada": 1790275820349,
+   "mc_masuk": 31588,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "E7sgA6a7fnLE1B58VpVAwGASmfJMfAkwQcbM7zvyRGTC",
+   "pada": 1790275717726,
+   "mc_masuk": 20886,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CW1mrqPVKs42MYWfiEePFcKasEzqXsS64rrLwF7kpump",
+   "pada": 1790275716030,
+   "mc_masuk": 27355,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AALPXXEjJvq3nE31ybgkJPXS9Swhevy1WjEufiJDpump",
+   "pada": 1790275435134,
+   "mc_masuk": 21712,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4xfTpnPPzZ9jqohixKrk7F5k21LqZvdC9Zf2xdWcXbmF",
+   "pada": 1790275433783,
+   "mc_masuk": 23044,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HH8h4wo6CgHQJNdakSgcJmvkPVWyjqDjj4ANGQGKpump",
+   "pada": 1790275432006,
+   "mc_masuk": 24380,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "E6UfwS48H3jtVj3DLz69dfZkk24HDzigZqyVpDYkyMv",
+   "pada": 1790274921639,
+   "mc_masuk": 19706,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BR6yvkbvCUn4cY3QSNs5HyZYmhyfatkTBK2KecTrFkNN",
+   "pada": 1790274782954,
+   "mc_masuk": 19262,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6NbvyxBDkufPXk1x2Qfep4AJzKE9hkerAKhNHhutpump",
+   "pada": 1790274681892,
+   "mc_masuk": 21419,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "412X721eCybasvrcHpfqvMPJvyXB4oTKy7UGcqxapump",
+   "pada": 1790274585870,
+   "mc_masuk": 17478,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7YQGD6vjEHgSUT5tkHuaCu5TgHc6NMwjxXrhKkYHpump",
+   "pada": 1790274574664,
+   "mc_masuk": 20546,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BA5GyK6sFvamGbZiPPXPqHCGezhRafhFQccDuwPipump",
+   "pada": 1790273870441,
+   "mc_masuk": 26672,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BrJg7tHUJGaRKUQHZPT4kvviGUJ5djYyiLZUwCrqpump",
+   "pada": 1790273437285,
+   "mc_masuk": 31625,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BWG6j6h96CKmaCWjtpLxAgiEpCuMDvwTyvsqf9eGiYBx",
+   "pada": 1790273214989,
+   "mc_masuk": 19094,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "B2udtJeSjjbipTASRx52HLpfiDEvTBPNzPdn84JVpump",
+   "pada": 1790273150143,
+   "mc_masuk": 19363,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": 3.66
+  },
+  {
+   "grup": "awsnum",
+   "ca": "33QYsx1PJa5ZipyWmrHSfBgGRZDNuQLYyU6a9eUcpump",
+   "pada": 1790272977305,
+   "mc_masuk": 19878,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6PKYp8RSQuchqGRzpQaLJ87RVANw74L4Y1UuvpN4pump",
+   "pada": 1790272891482,
+   "mc_masuk": 28407,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GLD9rsAUsxG5RekDGjdM94fhdHUjwx96YtMS6BmwSTNK",
+   "pada": 1790272773374,
+   "mc_masuk": 13232,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "As84n72v5Z2z5esk1oYAhuY4AvHMt1RKr7owdyPhPkBK",
+   "pada": 1790272608951,
+   "mc_masuk": 19945,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FJGUkEo61Fgv1HPv1vc9ND8fhZ76vLsSENjLMPXMpump",
+   "pada": 1790272573747,
+   "mc_masuk": 25554,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8z7ErWmT6uRqsRd6Xa9jh57f9AN5rDGGBttrCAbxpump",
+   "pada": 1790272283851,
+   "mc_masuk": 22614,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "b7oxpexMbMgxzyB6WeBZCDWEivJb89TqjJ59UAdpump",
+   "pada": 1790272281992,
+   "mc_masuk": 27770,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8czeE7w5o1SPKGhud3LYczy52BHy615EX3zd519vpump",
+   "pada": 1790272254696,
+   "mc_masuk": 20648,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GaV58XheErrvHbfNvcQvvxtPEhjdwTBwwbrAZugGpump",
+   "pada": 1790271883954,
+   "mc_masuk": 21174,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HNnMeQ4ji2nKk12mG9qnSDuJVZVfbfmodzxdaZPmpump",
+   "pada": 1790271883931,
+   "mc_masuk": 67824,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CWGDEuv55vxXu7teKK9YpF2zaiWVjC52GBPwqFZQwZPA",
+   "pada": 1790271824665,
+   "mc_masuk": 17555,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3bjqkGRfxFNB71LJwiTcuBQKzM5GAEZa8hvcZfB19UnA",
+   "pada": 1790271610300,
+   "mc_masuk": 36887,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GoxijYS4Vr5Bfq9WgHKpm548TBg45vtcJFje9Wt4vgBT",
+   "pada": 1790271362606,
+   "mc_masuk": 16281,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "26FqZixrE4ked3NgGVP7na7N6tHXv9GFkLS8Gs57pump",
+   "pada": 1790271214230,
+   "mc_masuk": 20110,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6zmGY37GzG88Yyc6gAQL9TvDFovFSVjsxd5FbrUzyn1Q",
+   "pada": 1790271052773,
+   "mc_masuk": 11523,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BvvWzgSMHJcxxgR8jUyB5xo1J3LcPen8aKKR9fWRpump",
+   "pada": 1790270946782,
+   "mc_masuk": 18307,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3ehJVF6XtwYMaZnWQ43WvTME6ioQJP1YyQcNmKe9MdG5",
+   "pada": 1790270727085,
+   "mc_masuk": 19640,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HiiRvVQmdETji3hRJArjJr6QxLKryYHKkREXrDEwNa4E",
+   "pada": 1790270707956,
+   "mc_masuk": 36274,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6jqjCQg8F4WEiTk4MiEiTm9zNmsYhh4ryaXVdSQZhe6K",
+   "pada": 1790270628280,
+   "mc_masuk": 45173,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6UFNRUddosf5NZzx6Hy5PgTXp3G9g3iveJV9TPgV5ABK",
+   "pada": 1790270365841,
+   "mc_masuk": 20494,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5idV651osvab2PbS6hpbJBheeAaHUMwpkMeAF81jXqD4",
+   "pada": 1790270354384,
+   "mc_masuk": 25557,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "spwn3Mwjuig2wWfuG2LwzHPZTeZU3J3KtrPdkf11bpk",
+   "pada": 1790270339673,
+   "mc_masuk": 40605,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CfiurTt5cM78J1a1TKgG2tCAjugwwqZsYj33RJ63WmGv",
+   "pada": 1790270285989,
+   "mc_masuk": 20378,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "nEP96tGdP21uCa3Fx5QoqEE5eGycJnmPyoR9PHUpump",
+   "pada": 1790270212561,
+   "mc_masuk": 24098,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DAfkzSx4QRiM5P1kuSxYX3dV58FPy2gzGj55YuJgwinb",
+   "pada": 1790270203721,
+   "mc_masuk": 43626,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "369MLgups9p3D3Qxj7uJNRpZCewG9gNA93NYN3d3pump",
+   "pada": 1790270168308,
+   "mc_masuk": 19587,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Aw6mrrqNv5tcziyLKAUTdV2Y1uQEeLW6pbtX4QaSpump",
+   "pada": 1790270166781,
+   "mc_masuk": 23750,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2ew2t8THBZNjrsZDnWJajJFkVcFeBWgAEg7k5RpLpump",
+   "pada": 1790269846310,
+   "mc_masuk": 21856,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8RQy9EaTna5hpPDYHWqbiMVosohaT4eWfbUweLdTpump",
+   "pada": 1790269735715,
+   "mc_masuk": 19749,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BvGqkvTfCtyUbw2p4cj1JDkTBW9aVJc2GyssVjmYBtxC",
+   "pada": 1790269692133,
+   "mc_masuk": 22427,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DzRyoieNzu1sgJMoTu7hWmHjr21Lz5chGRMNfAE6pump",
+   "pada": 1790269680712,
+   "mc_masuk": 36557,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CBTG72WY2gzWZnyQqW4Cf2Z4Z2uYycxa7Tzav1bmpump",
+   "pada": 1790269657444,
+   "mc_masuk": 21803,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GsqikEkGkEo9dMTKQBcSn4HdAQtn4hvtLxqdDW7xpump",
+   "pada": 1790269583412,
+   "mc_masuk": 19388,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "C4k7jDepD3UtLXekcntYrMrJxds6jbhhDhC6ErcXqwJ2",
+   "pada": 1790269532075,
+   "mc_masuk": 19011,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3Wca2xEDCPotjNKM7he7gnz9sNJqUw9QYwmL3ruzGr2C",
+   "pada": 1790269131726,
+   "mc_masuk": 16569,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "J5CsLwwhU9YKTjQN4JYiiZgQuoKpsGLZsDsEQrJLpump",
+   "pada": 1790269119144,
+   "mc_masuk": 31171,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3bKVogDktnnpERQfnotibkEYWFtTWV8HK3kXDR7Dpump",
+   "pada": 1790268949412,
+   "mc_masuk": 20637,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "26FoYAi3jH8mRbue6KmHHqq2it9QB52UTcpBYFxJpump",
+   "pada": 1790268916254,
+   "mc_masuk": 18475,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "12teGkGR1riKAqMiQSeLx93HQv3L2qzctj2iivGDFLEX",
+   "pada": 1790268808265,
+   "mc_masuk": 24989,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "kQrhrMsDSfMHLskiwv5JThLhQ8ZXvScZpi6ggKupump",
+   "pada": 1790268737310,
+   "mc_masuk": 18494,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5pSEZw1iytqYznD7crsGyKNek7q5JkjBqj2KmfqxUVZd",
+   "pada": 1790268685437,
+   "mc_masuk": 25735,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3CR86N6q28magCvbArQDxa1yg6DhMz3rL5RxYx2apump",
+   "pada": 1790268545095,
+   "mc_masuk": 22242,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HuySRyvkL6H1ZAQBXDU1qmpMmPg9B6WEzdnniP93Cg5h",
+   "pada": 1790268501914,
+   "mc_masuk": 31556,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FmT5aWDL8wDdashyKnLYfpMfhDJriMKNvykLqmuzpump",
+   "pada": 1790268491272,
+   "mc_masuk": 23314,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6ttZb2sVVArUvSMvBfZ8j6ywFtnHydXQEAcvdiKPQ692",
+   "pada": 1790268449828,
+   "mc_masuk": 18963,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Gk6kHfAds7y78odVh3nRohXDJhFoNFb2vHEPgwA9pump",
+   "pada": 1790268444578,
+   "mc_masuk": 17720,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CMBsa1vo4yGoY6Y4CEFph3tFYwpX3AZArtS92corpump",
+   "pada": 1790268348468,
+   "mc_masuk": 20698,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DJhAWE4tuVFNw57JLBEw6sJbtF6xntFPFkbmXTMJpump",
+   "pada": 1790267912961,
+   "mc_masuk": 35293,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "33iZKX2ChN4XCdMejPpxf8Jm8JxCcWBvPwqFdSCapump",
+   "pada": 1790267717259,
+   "mc_masuk": 40349,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5QBxMxRfx6i1pwN1VvjGU2UtxtRdfLGa9QR6NGvApump",
+   "pada": 1790267665390,
+   "mc_masuk": 16279,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "E7zdKGtyzXQsncnFTthoBct7h8yDJ45uJYKpHDKGpump",
+   "pada": 1790267471981,
+   "mc_masuk": 21318,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HxHTjtnopYZ1wF9be75TuNsoX9vdBKaC9YEzTqgGQFsw",
+   "pada": 1790267375176,
+   "mc_masuk": 29337,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HHSPYEfic2woTFLrtALCATwNumhp5wmVrMfygZBzSEND",
+   "pada": 1790267323256,
+   "mc_masuk": 15438,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "ARHwMjCKsrPpsMmdJw6ctDjKUKEeptgJ8xu1H2jr11AW",
+   "pada": 1790267216414,
+   "mc_masuk": 19016,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CWTzzLRZqnuEZpewnUU2MZC37BiwBBVwehZGp82Vpump",
+   "pada": 1790267149567,
+   "mc_masuk": 20447,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DoCU8UG7uUtUCKuKY8LvUwsDXMCVhfv7auus4hyFpump",
+   "pada": 1790267034749,
+   "mc_masuk": 27733,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4pBpAeNKP3pwYjNbFDCC3QypG1WB6pM9s6ByHzYFAgwY",
+   "pada": 1790266896097,
+   "mc_masuk": 25291,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7omagjbXw3CZMjCbnb7WNmRCKEYBConQp9omzE3Zpump",
+   "pada": 1790266733581,
+   "mc_masuk": 34999,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "25gQaao1ELhRmWJtRWJqQi2ftQMvLyJNZVuMHSd7pump",
+   "pada": 1790266645863,
+   "mc_masuk": 44294,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HyzxgBmqxLaY359nRghHshhcqu5TSAmiHySPxbYnpump",
+   "pada": 1790266541999,
+   "mc_masuk": 20478,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "F4rJVZAgLwuKGieSsPojDGn8yVUEfDE3hp7e23fNe5zc",
+   "pada": 1790266509545,
+   "mc_masuk": 38568,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2ocv4rTWfX9tQ2fsnG7V62Pn14HYwz2uK8Ctcoycpump",
+   "pada": 1790266464616,
+   "mc_masuk": 19256,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DC2P39yV2h3oBxCrM7Wg4fhNba564kjngKpPRZZVpump",
+   "pada": 1790266362529,
+   "mc_masuk": 20734,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CphYroLCsbQMrHJJxNakQr2zTcKofvfwGzAP9z7Rpump",
+   "pada": 1790266289007,
+   "mc_masuk": 15684,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5RcVc2BcJDmMeL8N7WVYJYVJxWqqXqgqpom2tKbvFECY",
+   "pada": 1790266064272,
+   "mc_masuk": 19649,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9Ayb9a7A3HtZYSbifyUqTB92yx1FSYoi73JESPsBpump",
+   "pada": 1790265877094,
+   "mc_masuk": 37365,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DYUwDtScaN1ku7iUQM8kLyrE9fSAo8zEAm9xtqTSpump",
+   "pada": 1790265859346,
+   "mc_masuk": 26758,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Dxq1xBwXHtSVrTRhGHTHHMxcxszQb7x3gkE49dfaurvr",
+   "pada": 1790265847989,
+   "mc_masuk": 23403,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6YKvDq9yQM7g4zY4rY3ze2ALVKJJ32guJQGkfVnbSTNK",
+   "pada": 1790265660275,
+   "mc_masuk": 22183,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FFsp9UVbJRmVwXAyw3U319b23MBL7yRLwViQYNhpump",
+   "pada": 1790265651989,
+   "mc_masuk": 19055,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6f1zVLoGUwWn4Yj6a9MqNkeQC6DaGiGii3rNnnUApump",
+   "pada": 1790265640748,
+   "mc_masuk": 19146,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6mNKchdiD3DMTnCuNdviQyU2uLghswSjKTGCzxV2pump",
+   "pada": 1790265557208,
+   "mc_masuk": 25792,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "F8DYBmN9Mk46bAubXoQvA8syWVmJMM4RN1SKQzt1APmk",
+   "pada": 1790265547934,
+   "mc_masuk": 29380,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "D6DXAViErQsAZT32jWi87chHwcXZ9soPsRcGEw72pump",
+   "pada": 1790265524611,
+   "mc_masuk": 36048,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "rKxQvkQEc8J8d37WCQZPvwEDkhiU7KPZPo1Z9Xdpump",
+   "pada": 1790265407615,
+   "mc_masuk": 19223,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "G3brNgnANM2qiXTG5tDoSU8TyfbdHHy6Q9mh49bVpump",
+   "pada": 1790265370633,
+   "mc_masuk": 20535,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EES1CXpAy1ir6x3n7FSm5MreUbXr2cUhmhrxcuMJpump",
+   "pada": 1790265304633,
+   "mc_masuk": 7756,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "78S6QCNNw4dJBX8ZCEoehEEX9QCm8t4zHfCDkc58zxgj",
+   "pada": 1790265281253,
+   "mc_masuk": 20233,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "B9uxGD4PDtQg2TbkFCtmeHKQEMFfX7QW3w945LNypump",
+   "pada": 1790265182852,
+   "mc_masuk": 20110,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Cmdj2aC7LKGCrXNoT85DDDekxtNQ7er3fTdNJwLZTSoL",
+   "pada": 1790265159143,
+   "mc_masuk": 18372,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BewoWqr56gfPQXzWiMUSCVY4fJbthPZrdj17L3qCXEmg",
+   "pada": 1790265148745,
+   "mc_masuk": 22014,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CZdGg2XHcrCcVwtz3GybtKfW4LWHa5yMi6TaekKqpump",
+   "pada": 1790265102425,
+   "mc_masuk": 20896,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3dkzYYNZvF9WNqqyJurNEYCZ8fPZXBd1cq2D3UM3pump",
+   "pada": 1790264996161,
+   "mc_masuk": 35691,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "LtCnYziypeRFPWvvwHqVQnPQFHMnoXzoNKXf85Mpump",
+   "pada": 1790264311519,
+   "mc_masuk": 34576,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "49bQM45JU5ifZ2rsNAFpiio922sDJ2ZH8XYxP4gikoqN",
+   "pada": 1790263720927,
+   "mc_masuk": 18267,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GMjs2NXjyQew8y4damg4ERRcccDuEdTMY17CHsJ7RoUk",
+   "pada": 1790263505233,
+   "mc_masuk": 18612,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4XSEdYQpXmqRVNAToosG1tHLYCBVXXYEbZqRGCdvpump",
+   "pada": 1790263395804,
+   "mc_masuk": 17003,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9e7B9eT98vvZeRegqdRUqrdfTvbsF5hBB6ujdkZopump",
+   "pada": 1790263367115,
+   "mc_masuk": 20362,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GDE8p4QaGrMLZ2RD8EJJGF3WXSW4MuZ2MhbNu6gupump",
+   "pada": 1790263231151,
+   "mc_masuk": 78333,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Aq3F4a1aKpQu86SZ1Mb35hwxTARZRZSgqtLdZBCcHPaw",
+   "pada": 1790263108251,
+   "mc_masuk": 19726,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FwQqCmj3vkWqwWH9ZvcMrAniQ1BjMushGJZaw9WkoL9h",
+   "pada": 1790262741300,
+   "mc_masuk": 9229,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "rB4Pj6iHFDfTdWCw1CmiF2rL2oYzzSe8VbmAzkMpump",
+   "pada": 1790262615604,
+   "mc_masuk": 22507,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9x3v5jHBscqhzFuh2TkYiWQj7JtZif77tUr7yQDMpump",
+   "pada": 1790262489205,
+   "mc_masuk": 24772,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5s3ttVVQQ6Y4Ffe3HkYpKadXxKemQxHMvM3NgrAGpFYS",
+   "pada": 1790262050227,
+   "mc_masuk": 22681,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HxyMREM2gjPCjza1Vx11t6isQ3sCdSPqTWrd83QzpFmx",
+   "pada": 1790261839479,
+   "mc_masuk": 17077,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8RJzfcbRVpoJSnaCXKA673X3vNE7sArhy9AoiVu9RqAS",
+   "pada": 1790261521363,
+   "mc_masuk": 14557,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "82UhuxNXFpCEgiMARwcRD6EeXDzMqZ7tSywnxGDwEVRe",
+   "pada": 1790261521319,
+   "mc_masuk": 43935,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": 8.03
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7FcvSgWjGCZfNGHGWFCaRnbTFjcRezHMzPnb5cpvpump",
+   "pada": 1790261256572,
+   "mc_masuk": 31899,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7EGg2QYqQZ6vT2igFBzzGg2Qr7GryMG55WKtgswWpump",
+   "pada": 1790261077935,
+   "mc_masuk": 17625,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DWP6spkZWMfdyhPtWzjdsd7XboLmpJPo7v2Psvfpump",
+   "pada": 1790260803067,
+   "mc_masuk": 8212,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "pabjCp77ZvURUhjpC9dvSRqFgyqVsTewovotQWipump",
+   "pada": 1790260593920,
+   "mc_masuk": 16850,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AVioBL2bm2VKbocaWXSW2zkiGf8DHBA1vmwESHYQpump",
+   "pada": 1790260206735,
+   "mc_masuk": 4496,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "876zpWNT5MJFiK85NBKC85MH33sCVXgP7mPXgb3Upump",
+   "pada": 1790260038081,
+   "mc_masuk": 3280,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8Q9FsDbyDePpAhN5zexWdjS6u2UWoXZg7pEXQBc6BCx2",
+   "pada": 1790259884008,
+   "mc_masuk": 24922,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "531jSeZeZdLXSBUn3xaAQGbYhwkWF2vAukeFeKegzQMG",
+   "pada": 1790259828964,
+   "mc_masuk": 18789,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9BnvsP4MMzSazEuRjYJHLvfXkNXbcQ5A6TdFaAojvHgr",
+   "pada": 1790258873554,
+   "mc_masuk": 22396,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5n2NMNVrxAxJeUjc1yFN9qF7reZkMVHDs4aNcGyJpump",
+   "pada": 1790258559277,
+   "mc_masuk": 3369,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6WaWg457ccrnQQ9mj2SQF8Qt9b3qj4RCr98AquvVUEKN",
+   "pada": 1790258521676,
+   "mc_masuk": 20731,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2HJsdHjr8ZjjZHCUcfvC375p9A3T7nwF5YJnTsLNpump",
+   "pada": 1790258367302,
+   "mc_masuk": 18584,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7S68jj9B2TRikqNAv8StFBvDXA5VpH2LTC7KKimupump",
+   "pada": 1790258199852,
+   "mc_masuk": 31080,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9qUz9B1SABYDKosYmQ8ZS1amxkeYUKtzZaCti3Pipump",
+   "pada": 1790258063798,
+   "mc_masuk": 38624,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Gs6xAmhDDeppmggoA5EYxrNWSXawAhcDjJaUXP6Apump",
+   "pada": 1790257201772,
+   "mc_masuk": 14109,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "dxqSq2hQipTN249zjv78zujvaeEgYyHyYq88pNXpump",
+   "pada": 1790257066486,
+   "mc_masuk": 29641,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Fsf96FMXp3EMmNr766h2GZsuX8cU1qms6WDBDfwydXJi",
+   "pada": 1790256973418,
+   "mc_masuk": 22424,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5QqGPXyRBhbRFqEKpfVRMUkkL4kQht2jwV2y8kFpump",
+   "pada": 1790256884543,
+   "mc_masuk": 15964,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8gmHovK51XL5fiQ1r411V1MGxy6NBaTcMP46QvApump",
+   "pada": 1790256428734,
+   "mc_masuk": 20660,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6Q1B8TGYj1wvCwyfa8hvRTLusxQeUSns2L93M5V4pump",
+   "pada": 1790256175067,
+   "mc_masuk": 20052,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6rAtkSKg9ThZLtjP9RNC9PLeGQf8MEzGwarnfFqzpump",
+   "pada": 1790256028332,
+   "mc_masuk": 3220,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DAJBSmnopkFMQe4NDgwxPkZxu9z1Wf2GTU3GZS7kYPVE",
+   "pada": 1790255900072,
+   "mc_masuk": 35781,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "G9fHPtv2BacSmGrJEoFBwP4WuaT2QHrqFvqePBqJpump",
+   "pada": 1790255625692,
+   "mc_masuk": 27118,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9Qr9BfAdiHW4wFnEwFPzfnZFtdLsHYcTLUQZ3TDpump",
+   "pada": 1790255560973,
+   "mc_masuk": 22172,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CLAQBbUuVqEsYfWPfhTGcqkSDLteGWE8pfc7T9gjpump",
+   "pada": 1790255450316,
+   "mc_masuk": 18992,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9KLzZwFgMJxrXctywqjJCMz8ecFaPkY2J1116Jinpump",
+   "pada": 1790255438343,
+   "mc_masuk": 40152,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FnBS4V6kyWXKWfgH3tT6Xu162WubcgtqjVTHcU5Zpump",
+   "pada": 1790255412911,
+   "mc_masuk": 26921,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GFoGZy1d9MAQ3o4QcM1EAnhi9g3FjZUm58CNkC6Apump",
+   "pada": 1790255376857,
+   "mc_masuk": 19620,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EwRwofxaapDy3a99jr9GbrRgkDUq6cU2QJFXsY1epump",
+   "pada": 1790255155105,
+   "mc_masuk": 21840,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "65PpV8y6fhnbNhPrL9mt1LneYcuELjqeeajKCmJLrPs4",
+   "pada": 1790255142835,
+   "mc_masuk": 22073,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8kkkiGEfs8AUgHWCWuzNLDBnHJzf7Uaxo9SChuFmpump",
+   "pada": 1790255096483,
+   "mc_masuk": 19133,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Db4jhEdLeQmYfY9a9sZb8N1gPZ9DQ83pZbktuofBSTNK",
+   "pada": 1790254791397,
+   "mc_masuk": 26162,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "hycYxx4mSKC1df6EJq18migjZ5sfBY3a2xHYjmhpump",
+   "pada": 1790254621459,
+   "mc_masuk": 22871,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Dw5Nk9rBN7kNAL8rAvTX2vDwvH3x8b71Pvnjq9zzrqyC",
+   "pada": 1790254330553,
+   "mc_masuk": 18159,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "J4yqaoHpq6VWKSHgnaU6qEM2ncoCCtNAVWxdF77Bpump",
+   "pada": 1790254316573,
+   "mc_masuk": 22988,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "F3kvoTJizdp4FXa2nD58uEyMvWktniKp2gHpfs3jXyuE",
+   "pada": 1790254297040,
+   "mc_masuk": 28703,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CNE5X5aSBtwqsR5rmYx8XoKZ5MTVjED7ngT3bAyZpump",
+   "pada": 1790254074412,
+   "mc_masuk": 23342,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6cppjeGo2dn9Cb88urywPmQrdgtRQsCwCv85p8nYVDLp",
+   "pada": 1790254005567,
+   "mc_masuk": 23944,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BYV5EZEjoCmYYr8DoHmtwhwsrBfFEUJmnYPaAE3Gpump",
+   "pada": 1790253177362,
+   "mc_masuk": 30667,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BsrqipvGBVKQLX17FRxsjgRSQXdNtveZoVDW89Uzpump",
+   "pada": 1790253148062,
+   "mc_masuk": 19499,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BozphR8Ehb4zxLKYSh9aPApaZnLN5QiDs8KXjtnB4sEG",
+   "pada": 1790253013128,
+   "mc_masuk": 18910,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AjZLDJna3UmN3mRtheNcecDzYrSRaqfmQYvAxUCnpump",
+   "pada": 1790252927151,
+   "mc_masuk": 19775,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9En7ZRSZYnKPMXzHrADR6VFD8CSaGppn2bgJyiQGva5j",
+   "pada": 1790252781891,
+   "mc_masuk": 18268,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "mMTLpmQkVjt1VvtdVnnemG2cbEtjMBPsm7YkiXkpump",
+   "pada": 1790252539287,
+   "mc_masuk": 17018,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": 1.73
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FFDCa6WS6VMFa81HSD7cVmLo1hziwZKffPRDBjuapump",
+   "pada": 1790252518919,
+   "mc_masuk": 37516,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "A3EBDJE4J8GwR1Xq3fXqgcprQAa2FytnsBx84WLBqKGU",
+   "pada": 1790252205780,
+   "mc_masuk": 17705,
+   "puncak_x": 1.28,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EFW3VwqYPzoc58reVMy2GxEjv78xQ765pQy1JMdBVoB9",
+   "pada": 1790252143183,
+   "mc_masuk": 18061,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "98J97TDUwVsynCG7XC2p7GTf81qtK3yqBmMaY3Gppump",
+   "pada": 1790251651524,
+   "mc_masuk": 23203,
+   "puncak_x": 1.48,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "vEctwJ4oXsrEGKTmEMz4fTJNftFutpmgR4hAmNiQSKU",
+   "pada": 1790251434608,
+   "mc_masuk": 23789,
+   "puncak_x": 1.14,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8Qp8ivGukxP2BHGRKNQMeVg5PgoLb7awBZhGbnTTfrw2",
+   "pada": 1790251224606,
+   "mc_masuk": 20625,
+   "puncak_x": 10.67,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": 9.91
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Gpg3AvjN2586yXGeSyXkno9WmK95JmcF8tG3tK2C5gpE",
+   "pada": 1790251219297,
+   "mc_masuk": 17172,
+   "puncak_x": 2.53,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3kS61ECLdYxw6XeCkhFwhdag6pmQAUmyJ1oYUsM6FajH",
+   "pada": 1790251015007,
+   "mc_masuk": 9874,
+   "puncak_x": 2.14,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FWv8VzwrgvSxe8daLr39PgpBLNFjhiR7Dsu5zUNJHUDC",
+   "pada": 1790250958953,
+   "mc_masuk": 17299,
+   "puncak_x": 1.09,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7k2fQru8fh5nXTR2RWn5Nf8s4hmGkZRB8E7WcvDapump",
+   "pada": 1790250955006,
+   "mc_masuk": 7279,
+   "puncak_x": 0.94,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HWRgVq4LEiEjee3PUQ6ZxSkkQuNTnCmyr2NL4dvopump",
+   "pada": 1790250932301,
+   "mc_masuk": 8030,
+   "puncak_x": 1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Dot38917AwYxjjhTtkXYeiAvuTbGg9iYXARDT9AJpump",
+   "pada": 1790250457353,
+   "mc_masuk": 27799,
+   "puncak_x": 2.57,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HkE8MCxwry26xcULGDSin85XM2f32d8oeipGnGXWpump",
+   "pada": 1790250277670,
+   "mc_masuk": 3616,
+   "puncak_x": 0.93,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "H4vDBRK6W1nFrLTmrYRFmoqpGRejHcHaE3MUWTBSDDkD",
+   "pada": 1790250161883,
+   "mc_masuk": 11244,
+   "puncak_x": 3.74,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "79AqQ2exkEpNx5mwH9TXpWHMpsVckayRXxWAbBuRpump",
+   "pada": 1790250130204,
+   "mc_masuk": 8790,
+   "puncak_x": 1.1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FFEpVNDCEyNBgHfc4W1doNJaB619HrRM5zxZFVzApump",
+   "pada": 1790249789109,
+   "mc_masuk": 13947,
+   "puncak_x": 1.37,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BZUeFHoFGuiSWkmyb5aJHUnvDvwSk4XmPxS21hSapump",
+   "pada": 1790249763383,
+   "mc_masuk": 8710,
+   "puncak_x": 1.01,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Dch1GAckptJGMNNfkt5rnRXzNP2iBiHupRDv3TK7pump",
+   "pada": 1790249607612,
+   "mc_masuk": 8197,
+   "puncak_x": 1.12,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9YNABuuhSY5h1tnCPiktH3eCaoDPvHv9jiSMFWmFpump",
+   "pada": 1790249465606,
+   "mc_masuk": 9737,
+   "puncak_x": 1.78,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4LMqEAj8sbV9Ehzw431X1qDXm7TnxTGh4x4b5xrppump",
+   "pada": 1790249463836,
+   "mc_masuk": 26793,
+   "puncak_x": 2.75,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "58cZy8fz8sY8zYjybmLL4zJVJBLqYFVU8b4tCgrspump",
+   "pada": 1790249203412,
+   "mc_masuk": 13384,
+   "puncak_x": 1.01,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "51hv8J6e7oQZzvvxFBEGdFJyrd4r2FYcPU8WFnuSpump",
+   "pada": 1790249113980,
+   "mc_masuk": 23143,
+   "puncak_x": 1.46,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5ahM1oezwNTBoES7rPwfh3TGoKTKDFvuGwKfddXQpump",
+   "pada": 1790249037862,
+   "mc_masuk": 27117,
+   "puncak_x": 1.39,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "XbhKhUGorimTA5PLANoMCkacquguY7Q5qhK5iUmpump",
+   "pada": 1790248987559,
+   "mc_masuk": 21591,
+   "puncak_x": 3.15,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3pcHMGpduynrjBoKeouyEk4KEZvea1RA5wgzSVbopump",
+   "pada": 1790248972243,
+   "mc_masuk": 7812,
+   "puncak_x": 1.63,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AcNoddVDz3uDgcLSVV9NkFF9p2qXP4BQaYrEHzhaRzec",
+   "pada": 1790248920446,
+   "mc_masuk": 9306,
+   "puncak_x": 1.65,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5mTKkBTYJC8DWF9rtyG9WwojwyPSBPPTZJuxMCJipump",
+   "pada": 1790248906727,
+   "mc_masuk": 3304,
+   "puncak_x": 0.99,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3yVGDtdDgsFhss5tYh6jdwKJ1Wj4DkNvD6jRc9rG8AuX",
+   "pada": 1790248806285,
+   "mc_masuk": 8667,
+   "puncak_x": 2.66,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4PuMKCoDazCfWCjndJo4K7cZqgDD4Nk5eracNXqopump",
+   "pada": 1790248755167,
+   "mc_masuk": 9686,
+   "puncak_x": 1.22,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7nPGeaazyDVvPChVpJUpcpUjKyAex7KCThJBxp9i85bs",
+   "pada": 1790248753645,
+   "mc_masuk": 19326,
+   "puncak_x": 1.08,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "e7zH7pDuZn8Zvyyw5UzyHs5m86FU98UvB4DbrdaSTNK",
+   "pada": 1790248573748,
+   "mc_masuk": 19218,
+   "puncak_x": 1.4,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "32rXHzMrAStmgqSf49CUGdMkmajRPT1fdjvJVJiyTHoU",
+   "pada": 1790248569851,
+   "mc_masuk": 10281,
+   "puncak_x": 1.01,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BJxwi9CjVXn5sK4jeLYrEgbxddMkax82HB8JmvYV4dSJ",
+   "pada": 1790248472646,
+   "mc_masuk": 22326,
+   "puncak_x": 2.45,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4nwz1LjWS3PKW4fXMKMvJMDmRTH5rxFKkgYsR1VZUQHo",
+   "pada": 1790248378250,
+   "mc_masuk": 7353,
+   "puncak_x": 1.55,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9dZDiEh3DQy2adYqwnoG6Hap3YNWgLWW7hqJxUPuZ6HS",
+   "pada": 1790248353289,
+   "mc_masuk": 29164,
+   "puncak_x": 4.42,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6zSQBnVNEUK99QuSNqjGGQWqqYoFZHNZPhZdFJcmpump",
+   "pada": 1790248147447,
+   "mc_masuk": 6972,
+   "puncak_x": 2.55,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BQSianrR631oud9utN1oYtKR6vtDFhxRHMbWXTcKpump",
+   "pada": 1790248066554,
+   "mc_masuk": 8132,
+   "puncak_x": 1.09,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "26FgkqPFtMtbDJ93TSaFNz4wU6BFW9FNjwWr7x4Rpump",
+   "pada": 1790248033747,
+   "mc_masuk": 7510,
+   "puncak_x": 1.92,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CVnJdx6CUXeWQuEw6s58RrX2hfgptT89Pgz7DQrfpump",
+   "pada": 1790247977851,
+   "mc_masuk": 22982,
+   "puncak_x": 2.41,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GgHueWh3L2niSL4TcoW8RN7JaQYxXHh1xuamAedU97ct",
+   "pada": 1790247898852,
+   "mc_masuk": 21479,
+   "puncak_x": 2.99,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "J1tkQM9JoFMoAHsvoZf9q2cRooAv9yRKqKhUbKgwpump",
+   "pada": 1790247460923,
+   "mc_masuk": 19504,
+   "puncak_x": 0.99,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "D6Eha4Pjwfq9rxBY9FCFwEMCYSzuFJaujY4G6mNwpump",
+   "pada": 1790247396600,
+   "mc_masuk": 7969,
+   "puncak_x": 1.46,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "D59bQx43opg3mkNUNTaiTwA8hcbRX1czNzHfxVMFb6aP",
+   "pada": 1790247276841,
+   "mc_masuk": 6514,
+   "puncak_x": 1.59,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3G6pBtMEnAna9RpuxMhTSTDDpp8QtTP1oBvoCmk3meRq",
+   "pada": 1790247042762,
+   "mc_masuk": 8653,
+   "puncak_x": 2.11,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "pDqyXMxcY3ukVVG2Z3X45SCgXm5sFzuqpPfNMpbpump",
+   "pada": 1790246803079,
+   "mc_masuk": 9292,
+   "puncak_x": 1.45,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "TKLkx3iYwxTqzySvqZjdjsnKUm5xE4HgJc9zywNpump",
+   "pada": 1790246767954,
+   "mc_masuk": 12801,
+   "puncak_x": 1.17,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HMD6LV9hj6SdSKF4oTd7dYTVUhVL8MzYvPZYgb7BQSrW",
+   "pada": 1790246745062,
+   "mc_masuk": 17995,
+   "puncak_x": 55.17,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": 48.14
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9qSS8PLMSaRABSEWQgdKAJBb5r4yYoVLf9ea2Doa7N6r",
+   "pada": 1790246743677,
+   "mc_masuk": 25638,
+   "puncak_x": 1.52,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5qxxELnNB6pjMHNowUhYfacBX33M15RWBMfEZuTBpump",
+   "pada": 1790246739198,
+   "mc_masuk": 7666,
+   "puncak_x": 1.81,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "D1UEDuLUj2WuR5Yv27U7Hx5EFVZ2gMQVhpaqu9YWpump",
+   "pada": 1790246702503,
+   "mc_masuk": 41753,
+   "puncak_x": 2.16,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8dziukWeqWszTi6XsRLDg5do8drAYs5zXNwmTkWA1HNf",
+   "pada": 1790246494923,
+   "mc_masuk": 7844,
+   "puncak_x": 1.16,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4AWQ6X8DLzpz495PyRLYderUT9WjqhKQLdpp7HHyhjSM",
+   "pada": 1790246452564,
+   "mc_masuk": 8561,
+   "puncak_x": 1.93,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8dZtFj1dd9zYZVvFi7rBuLebMKFqiuu2EmeeLhwopump",
+   "pada": 1790246266436,
+   "mc_masuk": 14362,
+   "puncak_x": 2.42,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Gpz9gpetv3pnXcaX86LhjTSUgsqTXZnJkst3wXDRpump",
+   "pada": 1790246107947,
+   "mc_masuk": 8846,
+   "puncak_x": 1.68,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5gUHTXjhc6UzYpxUtEWfXKTzXdnPVBZtEjiR4fjdBnjr",
+   "pada": 1790245946893,
+   "mc_masuk": 11710,
+   "puncak_x": 1.21,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BPPgBd2iYTifTR2eek9exH7fuPb2ymRjoyh77yfAaJLz",
+   "pada": 1790245786815,
+   "mc_masuk": 8771,
+   "puncak_x": 2.67,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3iiaRB7chXJbrMfSVAShMcMjD5qTkmPBJio3PS8cZ6z5",
+   "pada": 1790245687372,
+   "mc_masuk": 17244,
+   "puncak_x": 0.94,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4H96h9umkivXhY4GjPTaqh2QDdQmajGRoz8Dp2G5Yo1e",
+   "pada": 1790245634947,
+   "mc_masuk": 6917,
+   "puncak_x": 1.2,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EkmQZ1GAiu7AWKXHSSXmUzrbCUo6wLPdJA64VqeHpump",
+   "pada": 1790245540626,
+   "mc_masuk": 3172,
+   "puncak_x": 1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "1gWWhs7qrd9sBHwppQdMU2h2fTnnyoCYCSuVjFBpump",
+   "pada": 1790245119196,
+   "mc_masuk": 19694,
+   "puncak_x": 2.04,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "26FfrVfXxiJ8sGxVcMh1hq8rDNircvGbHYzMf916pump",
+   "pada": 1790244729644,
+   "mc_masuk": 10783,
+   "puncak_x": 1.16,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4bskobPriUGpzjNf9xQgbVhwsMNUhQxbUvwucSQJEcKB",
+   "pada": 1790244206436,
+   "mc_masuk": 7799,
+   "puncak_x": 2.5,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Hg3msFkPzuZbzB47aTotb9ZgwPy6XBv1i9SHwXtSTNK",
+   "pada": 1790243967601,
+   "mc_masuk": 20426,
+   "puncak_x": 1.57,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FRQcTAHbjhhUNvEf6tNUjGqRnw7saXUuhsg5VySypump",
+   "pada": 1790243252895,
+   "mc_masuk": 33550,
+   "puncak_x": 2.31,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8AidpzKE8mQjEvKZtH2sqjqN3AKib7Z9XvBwKmY8pump",
+   "pada": 1790243035461,
+   "mc_masuk": 9238,
+   "puncak_x": 2.87,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "E9tR5s9cGLK7eSWkRGBe6FQ4aTh5iTXcyZW5mRDwpump",
+   "pada": 1790243001874,
+   "mc_masuk": 37117,
+   "puncak_x": 2.5,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6ZS2dxMaTwcPCKYcLmgFZn6M7NLeeRntMZTUk9cUaifu",
+   "pada": 1790242945294,
+   "mc_masuk": 13963,
+   "puncak_x": 1.21,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "G1KQjXYemF4Qqv7D9UK45My32ywXWL7nB1v9a2g5pump",
+   "pada": 1790242931737,
+   "mc_masuk": 3216,
+   "puncak_x": 1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3K6MkuBv9ZJCqeNAyAHFuEPBCyaQ2VRyGCcCozLtfw7b",
+   "pada": 1790242920841,
+   "mc_masuk": 17759,
+   "puncak_x": 0.98,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7HbuVMizjY4iBtuYVtEJ12EBhj4aAdeAeybdp3C9pump",
+   "pada": 1790242822778,
+   "mc_masuk": 8005,
+   "puncak_x": 1.86,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GTpPkhvir9nArzkCkRAACD2PQjKoSzcrbocBXhYspump",
+   "pada": 1790242725998,
+   "mc_masuk": 12838,
+   "puncak_x": 0.34,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5BV6uccXSf346LKbTahH3rQh2574po1rQHgjoefjDAF3",
+   "pada": 1790242637494,
+   "mc_masuk": 10547,
+   "puncak_x": 1.33,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3HvM6ZKfhVrYAZWYehu8Q5bGCFfY9MH1Jg73jPLxpump",
+   "pada": 1790242572443,
+   "mc_masuk": 9059,
+   "puncak_x": 2.16,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BofguRzFTsdgxE3mZgLQ86HzDjKQptGFaLYGhViN7bLc",
+   "pada": 1790242239898,
+   "mc_masuk": 9228,
+   "puncak_x": 1.31,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EVdHMxjxCYpmpju9oExGbMyM1kVfKvH4pbnvpNQmoWn3",
+   "pada": 1790242219396,
+   "mc_masuk": 19856,
+   "puncak_x": 1.29,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Aih7Kyjm8E7nYrkfqew2Q5erGpTEPzfD6iBr41N5pump",
+   "pada": 1790241872765,
+   "mc_masuk": 8088,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DNJFYWLrzHLKpDi3AM6xW7SjDLRY6CikYAKCqfJaEiQP",
+   "pada": 1790240811509,
+   "mc_masuk": 14023,
+   "puncak_x": 4.76,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7qr8ZMoQhwnXqu4z2g7GVaupF6bsTVKf8TcmJWykSEND",
+   "pada": 1790240615526,
+   "mc_masuk": 19269,
+   "puncak_x": 0.95,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2NnEnesFTF7XKpU55be7JdTXarcaRT9K3qqKe2TXpump",
+   "pada": 1790240577891,
+   "mc_masuk": 30571,
+   "puncak_x": 4.61,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "dQUD8NwzokiJK6fQdjjMW1ykEcGUYEHHZLZfJPipump",
+   "pada": 1790240427261,
+   "mc_masuk": 8337,
+   "puncak_x": 1.14,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CYd3BoZWUxcjFnzUCfS6hVsLqPecqkoD8qd7oZWvvZBF",
+   "pada": 1790240305229,
+   "mc_masuk": 8324,
+   "puncak_x": 0.98,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5SpfgiuEQuH7svoaUMfXVM1gcrumkz7nG1kJGyVJqEGQ",
+   "pada": 1790240241517,
+   "mc_masuk": 37439,
+   "puncak_x": 1.88,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "D3SpXBgWthepbfF21tPhKXcb7uuyLPUrfxPQU5fMpump",
+   "pada": 1790240226729,
+   "mc_masuk": 8082,
+   "puncak_x": 0.96,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "A7oP5SRMxqi1DY6Htr2GBscgmiBhZurK44gDDiBZx8Ar",
+   "pada": 1790240082271,
+   "mc_masuk": 5864,
+   "puncak_x": 0.93,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AmnUL8SwNGA9TBtfixWCc8xksi9eZirK5HRVA57wpump",
+   "pada": 1790239922475,
+   "mc_masuk": 10247,
+   "puncak_x": 0.32,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EYmPkY5aMzXJrCAXoorj6ywFQrviY3Hcs25t5bR7hVsw",
+   "pada": 1790239735074,
+   "mc_masuk": 6865,
+   "puncak_x": 1.16,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GbbXzZ2YE7SfFJRMnckRCrkrFKBdHAK1dj6JSWT2pump",
+   "pada": 1790239678856,
+   "mc_masuk": 8971,
+   "puncak_x": 3.47,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": 2.06
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8jp5ud4PFsh2w6EwxFAtVcvnCj4TyzHpQTqCj7jgpump",
+   "pada": 1790239655610,
+   "mc_masuk": 8883,
+   "puncak_x": 0.94,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FwVnWLQT4HxkkmiJHU3RYPT7hp8GHkQ9tBfkqQdoUxti",
+   "pada": 1790239466400,
+   "mc_masuk": 23516,
+   "puncak_x": 1.97,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GXLTeBynceAsNDCkKCVW18cJMT92PUVk7jprdGQmpump",
+   "pada": 1790239326062,
+   "mc_masuk": 6869,
+   "puncak_x": 1.1,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EyuMTpHZ4ybGi8184rhx5CPyqXcaGui9DFRNmLQvk7vF",
+   "pada": 1790239200792,
+   "mc_masuk": 5560,
+   "puncak_x": 0.87,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7Q2w15bC1BJ1FFzctNHicPK8FRKCxhHvFXGRus7KkHcS",
+   "pada": 1790239140030,
+   "mc_masuk": 11318,
+   "puncak_x": 1.17,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3vNyd5aJG2415ttnZaZxDgxoqYbJLpjQij1jBAfKFktt",
+   "pada": 1790239055784,
+   "mc_masuk": 10724,
+   "puncak_x": 0.7,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EBSQcGpid1hvRCr6YshqdDdgNdJpGq1Et8CwFSsdpump",
+   "pada": 1790238866075,
+   "mc_masuk": 13324,
+   "puncak_x": 3.69,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "yFcTuQJCMsd1Asya15GZ7h4KGdxsujRLcUiTWWXpump",
+   "pada": 1790238864517,
+   "mc_masuk": 32033,
+   "puncak_x": 6.86,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": 6.54
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HpY6LiBsVxLERjLTjbv2t4mY9nc1WcNMPstYWQY9pump",
+   "pada": 1790238802099,
+   "mc_masuk": 40902,
+   "puncak_x": 1.93,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "38Ab6P61Y6rM6FceApPHPxzaMxy5WyT2fDc1bHEupump",
+   "pada": 1790238580744,
+   "mc_masuk": 8351,
+   "puncak_x": 2.13,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EhRddDEomoPmNMu284W36vTap4P36svwFkRFchD1pump",
+   "pada": 1790238331952,
+   "mc_masuk": 15616,
+   "puncak_x": 1.44,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6xFDnM8gKRBzJK5v8CnsxhaPD5Fu2kivqfw4B8yr9byj",
+   "pada": 1790238293744,
+   "mc_masuk": 11303,
+   "puncak_x": 1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3jHyaNhL2XqFULeDJqvR6Fbg8ACawwQCQqfmU61npump",
+   "pada": 1790238268567,
+   "mc_masuk": 12048,
+   "puncak_x": 1.08,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "G52s8Begr9rHmDmPPJEeCXiwckigymnYqHwGB2fDpump",
+   "pada": 1790238195844,
+   "mc_masuk": 30925,
+   "puncak_x": 2.17,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3QJ22svbLfHfgjTg4pbhXrqnLb2qn3jhKPot1tm4pump",
+   "pada": 1790238122691,
+   "mc_masuk": 14033,
+   "puncak_x": 1.77,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DLN668mPLMCfhR8MkM1FzPRrd1Bwy8yCfNcVPDr25eB6",
+   "pada": 1790238014896,
+   "mc_masuk": 12162,
+   "puncak_x": 1.43,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2DifWZvZJvWvMc6hRwN5voAC2kUdBDSkmWei41dBpump",
+   "pada": 1790237942784,
+   "mc_masuk": 9708,
+   "puncak_x": 1.65,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6tabWKDy8cUuuNLn5VnMkj8ijSmrKhGAprb8uBqV71Mf",
+   "pada": 1790237689030,
+   "mc_masuk": 36441,
+   "puncak_x": 1.97,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3uPo6FrqAiF77iK8xb5p4qLVXaMaENCyfqg7yMSupump",
+   "pada": 1790237506860,
+   "mc_masuk": 11098,
+   "puncak_x": 1.07,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CLnnDK9LQkvTwbQmp7tWRoUZEZhuAk3RLdJ8xGACrqLk",
+   "pada": 1790237482308,
+   "mc_masuk": 11227,
+   "puncak_x": 3.99,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AcZx2dcryYz5b8xhn9xhWc2ue4RTHro26ve8vbiDpump",
+   "pada": 1790237303727,
+   "mc_masuk": 40717,
+   "puncak_x": 3.46,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "761wFZytaKmQubAtzebUjoPvVjoUy8T5sE5RYZgTpump",
+   "pada": 1790236772164,
+   "mc_masuk": 39559,
+   "puncak_x": 2.58,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5QYkWherNCrWy3fSicautzByPLW5B9iLA31UT25fpump",
+   "pada": 1790236647410,
+   "mc_masuk": 30725,
+   "puncak_x": 1.02,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HqBByX3ePezAREja6Aj7QLZThQhQjpwERYwgGpq6pump",
+   "pada": 1790236502056,
+   "mc_masuk": 9341,
+   "puncak_x": 2.73,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HtfnBaZ9gSJW4N8qQWj5SD88vNmdn8uTwBzE3acbpump",
+   "pada": 1790236456310,
+   "mc_masuk": 8694,
+   "puncak_x": 1.53,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FSL29XAHSUxdSDYeNrWoqkKBP9rEXZBJR3NocP4fkmtD",
+   "pada": 1790236019285,
+   "mc_masuk": 20634,
+   "puncak_x": 1.61,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7C3ZeoCqnoFjyB3kFRPyr7bwDtEGCE5pCWL6VwUWpump",
+   "pada": 1790236015404,
+   "mc_masuk": 12308,
+   "puncak_x": 1.15,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2zs8f77LBn2YfugZKd4b2czLCQUfcy6MavJTveLNpump",
+   "pada": 1790235876037,
+   "mc_masuk": 8492,
+   "puncak_x": 1.5,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3uJhcxrYEAzf7epifwYwaGDH32F27nzKyRH4kHixpump",
+   "pada": 1790235824902,
+   "mc_masuk": 39228,
+   "puncak_x": 3.51,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HABAvaBScUser4JgRfdtpB712cAFf7y5EBTReHY2pump",
+   "pada": 1790235761715,
+   "mc_masuk": 9082,
+   "puncak_x": 1.91,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AmpuDjujvYmSHE2hSRyGd9ko3j8Hn1CYzWVt26AgNM3q",
+   "pada": 1790235667708,
+   "mc_masuk": 12371,
+   "puncak_x": 0.94,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7jMAxNVduVyvhh3rvunfGAhH6u46Z2qopqH9vB4hpump",
+   "pada": 1790235554261,
+   "mc_masuk": 14563,
+   "puncak_x": 7.78,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AVyxPP1kGAKuxYN8FqHSKBL57wnX7cinkdbbGNqHpump",
+   "pada": 1790235413657,
+   "mc_masuk": 10108,
+   "puncak_x": 1.28,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HRL1vHCkuh5Gmcm6LkXkrMpeqf9jNwWVGQP3JtVYpump",
+   "pada": 1790235326553,
+   "mc_masuk": 13253,
+   "puncak_x": 2.31,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GKSD5U2RS8oFUdKVQp9S8rBSm6J5XSxaY3ANFHj4pump",
+   "pada": 1790235254794,
+   "mc_masuk": 7926,
+   "puncak_x": 1.31,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "374y96DdnYjuwjcKoPo9S3UFQ3hQTbFFCUDJVrxSpump",
+   "pada": 1790235121822,
+   "mc_masuk": 16415,
+   "puncak_x": 0.24,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4VhUmJrttyKba6Cg88T6qW7oyuWRkRqxgPfPNZZk6q7x",
+   "pada": 1790234907027,
+   "mc_masuk": 22297,
+   "puncak_x": 1.65,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DkXd9F2f6TePXvg5h4ibUwiA6AyHuFHHb4hz7ShBpump",
+   "pada": 1790234855130,
+   "mc_masuk": 12476,
+   "puncak_x": 1.06,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "B4pLeAps53ZmSJbCrRAaafxv4iRnDGNjQwZKLXYJX1zK",
+   "pada": 1790234571905,
+   "mc_masuk": 32911,
+   "puncak_x": 8.79,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": 7.26
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3prU6LwoaTGEDksZgYafjBoPK2B2E3M7Z4KAo9Ajpump",
+   "pada": 1790234474093,
+   "mc_masuk": 9358,
+   "puncak_x": 14.41,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AnzKaQDQiv6H4PwTjLVXJZaZNN2eoZzF1gHn28CMmfLX",
+   "pada": 1790234286505,
+   "mc_masuk": 9781,
+   "puncak_x": 1.93,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "v3GmJzXJANY1NFu4FSAuj591YwesnLbY745JT23pump",
+   "pada": 1790234101695,
+   "mc_masuk": 15243,
+   "puncak_x": 2.58,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "E6asf2mRk7xbQSH816d1m1MAph7ZYFxn5jYCMtcKpump",
+   "pada": 1790233937212,
+   "mc_masuk": 14707,
+   "puncak_x": 6.77,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7yFR2XQu4J3PQz7MRrfjrfVLgUuPoTAE7QZvFHW8uKG6",
+   "pada": 1790233697622,
+   "mc_masuk": 9804,
+   "puncak_x": 2.82,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FaGdUfGZs22FVj45scVwpTRTmgmWUz7d324SQMHpump",
+   "pada": 1790233684883,
+   "mc_masuk": 3334,
+   "puncak_x": 0.98,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5rz6MKqz3Xm3R46JwGEnVm7DzVyJtdWAHjUvTnRfpump",
+   "pada": 1790233647024,
+   "mc_masuk": 9292,
+   "puncak_x": 1.15,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GSiVKr8Nfa4mw371yiDJhv4VWn2PLARh6DvYNhtk1nob",
+   "pada": 1790233501349,
+   "mc_masuk": 9742,
+   "puncak_x": 0.95,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4GVJiepCery4Lu2xBYH3u7jvMSqZMpgevbDsg3xykEvN",
+   "pada": 1790233227207,
+   "mc_masuk": 36546,
+   "puncak_x": 1.86,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "As2YQNcGb4faenRY6jaTq14Jy1eQhkHoineeaZxdfCa2",
+   "pada": 1790232776845,
+   "mc_masuk": 28045,
+   "puncak_x": 1.1,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HjPPetHFWjMCnukKF2unygpx2KYr1Bt4Y8LtRTPDpump",
+   "pada": 1790232440218,
+   "mc_masuk": 8855,
+   "puncak_x": 7.57,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "H5zjmvxftAdCz7EYWw1jeHwJU45NN78yptEZvrsNJMCz",
+   "pada": 1790232383902,
+   "mc_masuk": 12880,
+   "puncak_x": 1.29,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9ExMUjp8om6zL8ZTTX8vb1mf9L3tymrogAeynYdLAGNT",
+   "pada": 1790232287154,
+   "mc_masuk": 11026,
+   "puncak_x": 2.03,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8XBAE6SeiLWBLBGjQJqi7mEEeiKJYfQvCzXMozLYpump",
+   "pada": 1790232273173,
+   "mc_masuk": 9135,
+   "puncak_x": 1.02,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "WDeAkoLdFTXAHRqUakA6WGLHSxMiFF3dGb6fV3Qpump",
+   "pada": 1790232259850,
+   "mc_masuk": 9520,
+   "puncak_x": 1.89,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3hvd2NF8PRntvJQ65dT5V9gCGYafNtWw2MCpKyoD7NFN",
+   "pada": 1790232215345,
+   "mc_masuk": 20004,
+   "puncak_x": 1.84,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6zPXeS1DLuhj94DxbMT7itvMmsMW2f5L5vU5e26szLJV",
+   "pada": 1790232055403,
+   "mc_masuk": 45044,
+   "puncak_x": 1.65,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "uchAab8xDBZDDrhmnJHFEGJNrpCBYEfR2YNHdjWpump",
+   "pada": 1790232038824,
+   "mc_masuk": 8734,
+   "puncak_x": 0.82,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8Saye78fGWNm16gTRee7TKDRfb6mpwmsdoEsQos6pump",
+   "pada": 1790231949750,
+   "mc_masuk": 8943,
+   "puncak_x": 1.16,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "C4VUpaDBWen5XmukoKwJQoh4xYW5vr8frwe8BTAWpump",
+   "pada": 1790231938626,
+   "mc_masuk": 9208,
+   "puncak_x": 1.7,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2r1QzuF3qG3Xq5NTNYG5XkPTsbUF3zWrdTs2JvGHpump",
+   "pada": 1790231784164,
+   "mc_masuk": 27930,
+   "puncak_x": 7.12,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": 6.05
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2xETzHTtqVeepcxX2jZMvpnEgrWSLnvKYPeemnWupump",
+   "pada": 1790231722848,
+   "mc_masuk": 23216,
+   "puncak_x": 1.82,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FiwF3cGqupoMKW7pzqgMoqRLZBy9nEkw2fmcHJH9pump",
+   "pada": 1790231476920,
+   "mc_masuk": 11747,
+   "puncak_x": 1.01,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9c6ss9SkEuJBJ4AH37xxZ385UCzD7Qje13Yw177C1ick",
+   "pada": 1790231462154,
+   "mc_masuk": 8028,
+   "puncak_x": 1.61,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DHfpZoqAYxqFfoMBFHSq1wjhqHzjeMMcL1rGDGubtiRk",
+   "pada": 1790231402774,
+   "mc_masuk": 10516,
+   "puncak_x": 1.37,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BPWYbbQsYgxX5zD3yFPdVQ9n78hgpmEmvzsY57xVhdcW",
+   "pada": 1790231288403,
+   "mc_masuk": 11026,
+   "puncak_x": 1.18,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GCdiWuRagkHuD3edSkc6GPzg3q42ojU2wZBQSbtoZHPq",
+   "pada": 1790231115051,
+   "mc_masuk": 9951,
+   "puncak_x": 8.37,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "ADLFoLzf8N8UucDA5i1Cbye6DjejbYxuJmkThPPcpump",
+   "pada": 1790231091468,
+   "mc_masuk": 8577,
+   "puncak_x": 1.03,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4gbEvkV98gh7eLDrdB83jEDxmtoERgWGjUSbUxSD1e5a",
+   "pada": 1790230730455,
+   "mc_masuk": 8836,
+   "puncak_x": 1.6,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8g2ZshRuQkaucSyH9uccqB14VPDvGYkdYv2eqadVpump",
+   "pada": 1790230333012,
+   "mc_masuk": 12593,
+   "puncak_x": 0.97,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2HdS1G338E2vUuRgsRtfmbSokEYuGJTCw2PY6YU5pump",
+   "pada": 1790230161505,
+   "mc_masuk": 9834,
+   "puncak_x": 1.69,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9fjMPebKSvn2zuxW6ihpJFYbCfvrV7Phz2Kb2eRqpump",
+   "pada": 1790230114024,
+   "mc_masuk": 11958,
+   "puncak_x": 2.59,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "F2EhtxsudhdPUd1PKWyFabKPjXeYWi62ykrJhWmAe2kx",
+   "pada": 1790230001509,
+   "mc_masuk": 8154,
+   "puncak_x": 1.21,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6ysp4WebEYzPW5zVjkdwtoapa1Ub7buGdVduEmzccxsw",
+   "pada": 1790229459865,
+   "mc_masuk": 10568,
+   "puncak_x": 6.65,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6D7svEFkq7b3pZqPQmGWNk41KxAN5DxvG8t3Yh5jpump",
+   "pada": 1790229321025,
+   "mc_masuk": 10711,
+   "puncak_x": 1.3,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5GUQkdxryt6dVEiCnEHLiDqTpQJBZVjmKcKHw7jHpump",
+   "pada": 1790229283946,
+   "mc_masuk": 13412,
+   "puncak_x": 1.55,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "APC6PtWh8nptsWzXpRjNgLT2cvPtErDmp48jXPgZvic6",
+   "pada": 1790228967003,
+   "mc_masuk": 9377,
+   "puncak_x": 1.39,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GQa5VyMYkyA32GaaJwQQDKvFZ53imGA1Xa7JSNjUUaMK",
+   "pada": 1790228811220,
+   "mc_masuk": 11511,
+   "puncak_x": 1.27,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "JC4guKKEpkH5XjdJtZ9jxeyppkCoVVzJ2hPVtpmJpump",
+   "pada": 1790228735726,
+   "mc_masuk": 9373,
+   "puncak_x": 2.16,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "v82dUYzPdhBmSKJx1cyd3FWtJ3eU4aHbyxYAmmRSTNK",
+   "pada": 1790228677961,
+   "mc_masuk": 15881,
+   "puncak_x": 3.41,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7hURNP6pAU8oHjoWTig6huGeigafc85f3LvuZfhQRBhn",
+   "pada": 1790228490508,
+   "mc_masuk": 12886,
+   "puncak_x": 0.95,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6asL9CQSD4STkBmriyGKYyeqZbQSJuekXoDYJj94pump",
+   "pada": 1790228422041,
+   "mc_masuk": 11033,
+   "puncak_x": 4.27,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7o7Dr8RTgGQYsjZ3scMVHkYgLj5PPEp7gwe54ET2pump",
+   "pada": 1790228387679,
+   "mc_masuk": 8504,
+   "puncak_x": 2.8,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EudFvFWNtPqZCpHLvZPAJY3oLdYry5Vzkr4UcfSR6uax",
+   "pada": 1790228273582,
+   "mc_masuk": 12477,
+   "puncak_x": 0.95,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "rTr3SwNPJZMSBKB5nc7x4famJzcw35xK9vsMwQEpump",
+   "pada": 1790228134028,
+   "mc_masuk": 10040,
+   "puncak_x": 1.32,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7KuK7BbQ1yZatcM9Wnk9CmZ49h5pfma4vRx8gUP7rDv9",
+   "pada": 1790227995934,
+   "mc_masuk": 18564,
+   "puncak_x": 0.98,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HAjyRgg9AmVzyBz18hc5FeqwtCBJY5iCVQ5DX5fNLAqL",
+   "pada": 1790227846941,
+   "mc_masuk": 9158,
+   "puncak_x": 1.15,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "PS7uVPcVnWpexVcPwGacmm3THQenpzpSDuc4g9Mpump",
+   "pada": 1790227616943,
+   "mc_masuk": 10622,
+   "puncak_x": 1.1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "78oxEZhZNtzwukSUDv5RpMozAxUAFRFE5LDj1bGgpump",
+   "pada": 1790227558846,
+   "mc_masuk": 8533,
+   "puncak_x": 1.36,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AzajABsRe4Q42mWTZWTSXm1ydyXRRkoyubFL2nxDJQVE",
+   "pada": 1790227548672,
+   "mc_masuk": 21540,
+   "puncak_x": 1.65,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4QBcS84NsbDMxRfNPDDfriWfVujXaXDMggtPuNbCpump",
+   "pada": 1790227533067,
+   "mc_masuk": 9596,
+   "puncak_x": 1.15,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8orCxwyWKqWUb3tAucZHXn5ykzYXKf3353S34i7Gpump",
+   "pada": 1790227334935,
+   "mc_masuk": 10559,
+   "puncak_x": 1.11,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AHz4VtmM81PMjuZLhRsSRM4AHiaofzRmuN3TKfkwpump",
+   "pada": 1790227283516,
+   "mc_masuk": 10186,
+   "puncak_x": 0.95,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5jjxUWYwMYG4JLhohgi5cJ5cLi29HBSnm6sKUm3Ypump",
+   "pada": 1790227269699,
+   "mc_masuk": 8984,
+   "puncak_x": 1.13,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4BFapBtduzCSnMzBP1KukjqXYUvDa59AHuoGbJYtKBE5",
+   "pada": 1790226990711,
+   "mc_masuk": 10072,
+   "puncak_x": 2.38,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2eYez7X5m6dvQz7YnQLe2hhJkFssq4pa74HVLowebXq8",
+   "pada": 1790226734818,
+   "mc_masuk": 8279,
+   "puncak_x": 1.22,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8om4spnwKYQ3asPPsgeocWh1z8FAHRGhHcQmKNE7ymfh",
+   "pada": 1790226627469,
+   "mc_masuk": 12933,
+   "puncak_x": 2.94,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GNAgBwuwkMh3yZ3EEoZmFZMJTj2jx4uZyosoWqDBpump",
+   "pada": 1790226578410,
+   "mc_masuk": 8878,
+   "puncak_x": 15.23,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": 9.45
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4miDwVVNibDcSnJ1g9HPWmfBxvnK7A9v8riEmEpppump",
+   "pada": 1790226357314,
+   "mc_masuk": 10598,
+   "puncak_x": 1.06,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EWgYkVYh9T9Q85qrbfFYDXonnVaTTttmD5pGB8uVpump",
+   "pada": 1790226246418,
+   "mc_masuk": 10553,
+   "puncak_x": 0.82,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7xDddGgDWBYED33sWwjDWSHCc77TZBRtFCesDCWWpump",
+   "pada": 1790226210390,
+   "mc_masuk": 16942,
+   "puncak_x": 4.26,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2WGKdW5vweQLd2L5XTmdJ3Hzs36hjkMwoGZQJwdHpump",
+   "pada": 1790226115771,
+   "mc_masuk": 10271,
+   "puncak_x": 3.04,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "64tT4ehVSKBTnfreRBMsRfSbi3RErvqo5K4JLbFEpump",
+   "pada": 1790225963294,
+   "mc_masuk": 8459,
+   "puncak_x": 2.04,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "b5fkCJGWxLDpF4TCi1xjVS1Uh5vZKpy7EuBFzMesB9p",
+   "pada": 1790225670187,
+   "mc_masuk": 14096,
+   "puncak_x": 3.82,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HG55WvnTACX2TPsNuukTgD9J9Z2yP8jzDGJfb4G9pump",
+   "pada": 1790225582922,
+   "mc_masuk": 9721,
+   "puncak_x": 1.81,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "C4VF9XB1yDEJA65Ln9TGkp4jggNj5Fu7r6KPvnfNpump",
+   "pada": 1790225580784,
+   "mc_masuk": 10550,
+   "puncak_x": 0.7,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BDKC1AV3saXrN8jKnWB2TTQmDD6z8CFdY55ku7eAfunk",
+   "pada": 1790225556619,
+   "mc_masuk": 48781,
+   "puncak_x": 13.9,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "H8Y447CUvmyjxQemeYbLxPkf79GxdavrtfoKPJdUpump",
+   "pada": 1790225519591,
+   "mc_masuk": 6476,
+   "puncak_x": 1.07,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6oNeDC7SZseX2jcumKseDCdbm9zWjWqa4x7jWnVrpump",
+   "pada": 1790225354000,
+   "mc_masuk": 14597,
+   "puncak_x": 2.87,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6btGroXdT2TTGVj9aPSZrmqq6dKGxZ7k77HEgaJCpump",
+   "pada": 1790225302561,
+   "mc_masuk": 11117,
+   "puncak_x": 0.99,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GdZboFTPqc6Qtbg4BLAY2kuyVkBUxzqHz8BcUcAjwjgo",
+   "pada": 1790225168153,
+   "mc_masuk": 23706,
+   "puncak_x": 2.34,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2rCdemhwsMh6JMrNgEHJJg4pRPXWfC8yudYLyh9dpump",
+   "pada": 1790224859289,
+   "mc_masuk": 12085,
+   "puncak_x": 1.01,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "24EaKv8Vw4oLCS9iriidjSVXVC9ZcNuRK4WqHxo5n81s",
+   "pada": 1790224788417,
+   "mc_masuk": 16139,
+   "puncak_x": 1.97,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Bw6siZoFzhiCyy6Pb1rMwKpNz2UaUrzhqHHTnDKcDELq",
+   "pada": 1790224783888,
+   "mc_masuk": 14408,
+   "puncak_x": 1.01,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2yDzC3Qp4n96Yz3zmBQDptnCUPUXMnghcLDTp1kQ2zMZ",
+   "pada": 1790224717664,
+   "mc_masuk": 6711,
+   "puncak_x": 0.83,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "NczoHHEqscwGgNXJRDcXCVaexW66z39zyMo2ccXi4cj",
+   "pada": 1790224635996,
+   "mc_masuk": 9366,
+   "puncak_x": 2.03,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6XZubZZVfZQ8uDwyjYfeVBFiHBGtMSu4v4f46cR4zWNY",
+   "pada": 1790224600661,
+   "mc_masuk": 6602,
+   "puncak_x": 1.9,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AgWEKW1UZw2sECFRpXXbPvuh2FsfY1hrMRbZ739vpump",
+   "pada": 1790224439173,
+   "mc_masuk": 18927,
+   "puncak_x": 1.15,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4avvsHkpZAfAMmTDRiEHRsuhU4c2oWVgpazYKCykgeHz",
+   "pada": 1790224097785,
+   "mc_masuk": 10305,
+   "puncak_x": 9.68,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CCzNzgGhk5FZPibhLS5acKAqdA7jwb7GqymdziRifTWp",
+   "pada": 1790223951015,
+   "mc_masuk": 10596,
+   "puncak_x": 4.44,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6MPGA9ccfsQfdUDNhWmiWp3CkCYsJnbN6UutMY4icPjo",
+   "pada": 1790223942174,
+   "mc_masuk": 21070,
+   "puncak_x": 12.06,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CHpXqk3oviFPG4haMsV9ftwEzJn6fKcyPw4zjm3QeKYu",
+   "pada": 1790223871744,
+   "mc_masuk": 19383,
+   "puncak_x": 1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8fkcwbyWCfeuKJVBCpZfk27cm9VrengZkcvnYdBBNWLP",
+   "pada": 1790223870126,
+   "mc_masuk": 19428,
+   "puncak_x": 1.05,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GT9LhABezdVWPViVQNfCQEPxjnHC87tn2urwumgZpGjx",
+   "pada": 1790223868792,
+   "mc_masuk": 22703,
+   "puncak_x": 1.08,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6cPQg8gK6y4UKzncqYfhQxy1Mu1ghhakN5uXkXBNpump",
+   "pada": 1790223769970,
+   "mc_masuk": 7353,
+   "puncak_x": 1.43,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AirBM2cu9ECXxZFPMaT1KTad8GnZPYYnuuNon5udpump",
+   "pada": 1790223710593,
+   "mc_masuk": 24184,
+   "puncak_x": 9.53,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7KAzvFWeW5RLBshoobqUN15dUTVWMhA4FuioZtgmpump",
+   "pada": 1790223440936,
+   "mc_masuk": 3872,
+   "puncak_x": 0.92,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "94VE3nMYDQFnEzAbKLs6n4XuWoM2wt71queNSHQ1pump",
+   "pada": 1790223154921,
+   "mc_masuk": 9417,
+   "puncak_x": 2.27,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HoqJ9njgGjDY6Dz891FdrSnsV5FocRaQ5sdoeBFkTeZ2",
+   "pada": 1790223067200,
+   "mc_masuk": 17850,
+   "puncak_x": 1.21,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DpYkieBVTDjibpNqSa7qcfREip5RCrpdoguK6shkJqx5",
+   "pada": 1790222927794,
+   "mc_masuk": 11261,
+   "puncak_x": 6.85,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8tvRpxsuB59fksRJVRju6Rrgg6A5hR3nLpp7LsBZpump",
+   "pada": 1790222924482,
+   "mc_masuk": 16247,
+   "puncak_x": 0.21,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "zYxesGsU41tEkhpsqkDEDDuyKKkNAhouiUCptMcPn81",
+   "pada": 1790222826339,
+   "mc_masuk": 11444,
+   "puncak_x": 0.75,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Evwd1u7ywKB4QRfg3FFzpVgNcddUWtvFixCjRxipFANS",
+   "pada": 1790222731236,
+   "mc_masuk": 15983,
+   "puncak_x": 1.03,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2KbgrSTLMYCerEHnJTo2VXw7VkRtErQPRmhprJZhpump",
+   "pada": 1790222677906,
+   "mc_masuk": 8231,
+   "puncak_x": 1.65,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3HABukzPkaWn2ATP4ZrVDY15CPMGYuc6CyCTttGakt6C",
+   "pada": 1790222654941,
+   "mc_masuk": 31337,
+   "puncak_x": 2.4,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DUj2tvgKqP9Ck2QGCFbqGn99MHjJdE7huX2rHvQ5pump",
+   "pada": 1790222512909,
+   "mc_masuk": 9294,
+   "puncak_x": 1.69,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8QvRXtAMxm3R3Rzc5CEiVXq9enSDKnFJvzkpgabCpump",
+   "pada": 1790222230290,
+   "mc_masuk": 7693,
+   "puncak_x": 1.14,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "31WLjc7UNoT5i8h71odxN369ioFsTYbsbxgQTebXpump",
+   "pada": 1790222204778,
+   "mc_masuk": 8183,
+   "puncak_x": 1.55,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3PD5c85o3FfLMJBuKGw5oFE5LhVcSJ1gFxGDsdBpMsJU",
+   "pada": 1790222099199,
+   "mc_masuk": 9716,
+   "puncak_x": 1.02,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "82ezhRLKdKwkSC9jkM3js1yf93VbmvLXNMPkBmompump",
+   "pada": 1790221964957,
+   "mc_masuk": 12158,
+   "puncak_x": 55.01,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "68tpGKQhEjs26rB9zRaQ5u7K2eNh8qeJAXbv6vg3pump",
+   "pada": 1790221951472,
+   "mc_masuk": 11337,
+   "puncak_x": 0.89,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4jic28sHgNCZLxN7jZmqUyjpvoz9eMncyhMVe4WFpump",
+   "pada": 1790221280761,
+   "mc_masuk": 8876,
+   "puncak_x": 1.98,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3Wn4pYN9gPdD5Xko54H7UCGdUjz14gR9u5GfSBVepump",
+   "pada": 1790221004319,
+   "mc_masuk": 8796,
+   "puncak_x": 1.22,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HX8fzn5VhXSkyoUM5fK7AyCQtm1zoXCT2iDHheH7aydj",
+   "pada": 1790220986967,
+   "mc_masuk": 9415,
+   "puncak_x": 0.95,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "A2rzoxEZpjRWeXsQUSsCqoQ3VhD52947HVFUdMWvUSfW",
+   "pada": 1790220910831,
+   "mc_masuk": 16421,
+   "puncak_x": 3.65,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HvyF2tH36yv4Xp5hWq64vhHmupwjV16yTrpq9gvUpump",
+   "pada": 1790220708573,
+   "mc_masuk": 14325,
+   "puncak_x": 1.89,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "B4cqDdBWDf6hgy1rma8u4JpoTnoycDQyg33aR48mfFvE",
+   "pada": 1790220462159,
+   "mc_masuk": 45557,
+   "puncak_x": 29.86,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8HAoSdR3H9Vdavs3BcYNkEtvns7Bmxd8PUzkQuXJpump",
+   "pada": 1790220457346,
+   "mc_masuk": 8535,
+   "puncak_x": 2.45,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "32TzZmSkxixAC7WiEbj9CcQmsZTYvAyU3WSFGebypump",
+   "pada": 1790220455684,
+   "mc_masuk": 17179,
+   "puncak_x": 1.13,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "H4WmjgmbHdpfzFxhEWfevdZ3agMhZPKHjKVuGWpFrTT4",
+   "pada": 1790220454230,
+   "mc_masuk": 23176,
+   "puncak_x": 1.56,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BEkHheGKbajbZHNRrCCiC1KQbN5k8fK5EhiB3sNqRF5z",
+   "pada": 1790220160908,
+   "mc_masuk": 22267,
+   "puncak_x": 4.41,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6fPmEnJB9PmfJqmPh2ha9shLM1Q8ZnHMJDg6KP83pump",
+   "pada": 1790220146587,
+   "mc_masuk": 8060,
+   "puncak_x": 1.26,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7iFFiqYptDi9Se5DCdFsEY6SmnHSgvkUGMKC6oxLpump",
+   "pada": 1790220050895,
+   "mc_masuk": 16456,
+   "puncak_x": 1.37,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DiymAiCVWnw3jXq82vdtBgBJ7QiTwvR62hA72tykV7wS",
+   "pada": 1790220003736,
+   "mc_masuk": 7836,
+   "puncak_x": 0.79,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HDP9iu5fZTPfiPQTfCfq1bFMByfLaXM4eHaQ68zb8fEQ",
+   "pada": 1790219812536,
+   "mc_masuk": 11688,
+   "puncak_x": 0.99,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AkbD6XT1JrT4TzDFTo2MRrrdczzKaUr2Zmf3ETy8pump",
+   "pada": 1790219440222,
+   "mc_masuk": 16868,
+   "puncak_x": 1.53,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HotU4s6eg6u8qjBCYhc2casRaFsgiC7mFuTVzzwjEHGV",
+   "pada": 1790219087255,
+   "mc_masuk": 26083,
+   "puncak_x": 1.42,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6X26ibkQqC6wKfbvZaSkP4YrXtqgfNGu7nxVJdZmB1d2",
+   "pada": 1790218948739,
+   "mc_masuk": 14814,
+   "puncak_x": 7.22,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GUgrXoCm41YFptSyiPsdsZFLMo8ni1KZDXuPwH1Fpump",
+   "pada": 1790218908309,
+   "mc_masuk": 12958,
+   "puncak_x": 1.19,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6TcFqnzyxFE6bZPqNL7MimUsvggheDQrjwKUhGUKJFXY",
+   "pada": 1790218557395,
+   "mc_masuk": 27268,
+   "puncak_x": 13.93,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": 11.05
+  },
+  {
+   "grup": "awsnum",
+   "ca": "J1wBnttnaa1TUqpergyaeDm76TW75P7AWbMoCEzupump",
+   "pada": 1790218533691,
+   "mc_masuk": 9858,
+   "puncak_x": 1.18,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Efs9Z8wa655rdMRL7JvXp2rgKpLxUtFZ9JVJy8LBYg5e",
+   "pada": 1790218418455,
+   "mc_masuk": 4774,
+   "puncak_x": 0.92,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "H8zgDTU2xGyTQvkiczdSSk2DJuDCoBjaJvPCq5NPngio",
+   "pada": 1790218230375,
+   "mc_masuk": 9688,
+   "puncak_x": 3.24,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "A4nT9WTd3jJkDhCKJU7E4TF75dFohE81mMYDEP38YfoF",
+   "pada": 1790218209961,
+   "mc_masuk": 19742,
+   "puncak_x": 13.02,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": 6.32
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AkFKueP2VL65LQEVqoEEHyB9nZVJWWKpAj7hL69Kpump",
+   "pada": 1790218161202,
+   "mc_masuk": 11676,
+   "puncak_x": 5.44,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FAoonXo5TdNz9uGsLgZdUkpPd7ShMMc5cQcKCPyAKhc1",
+   "pada": 1790217906027,
+   "mc_masuk": 10736,
+   "puncak_x": 1.27,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8KMMjvYnzkEWzqokXevWnyoEPDk1TnGbB2NAjZPFHvNV",
+   "pada": 1790217850992,
+   "mc_masuk": 22043,
+   "puncak_x": 1.14,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Du6BzXT9TpUw2nfHaDHruFjRVfeexfbCEsAqA5RXYWAB",
+   "pada": 1790217667970,
+   "mc_masuk": 12281,
+   "puncak_x": 1.99,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7rsUVk7B9oDzdZGr6o7nRhRci7M54Qa9mx7254Ggpump",
+   "pada": 1790217409403,
+   "mc_masuk": 22580,
+   "puncak_x": 1.42,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9rb2he5QW4ukwGnE6HMCGDxuyfUdkRoWok5VuK4weeun",
+   "pada": 1790217397397,
+   "mc_masuk": 35677,
+   "puncak_x": 2.33,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "14NwRSNx3AZkGQzUj1ERbcTUrxMm4HwRG3Vzr1zDBtte",
+   "pada": 1790217237847,
+   "mc_masuk": 10085,
+   "puncak_x": 1.11,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DCRo1523uCd7EmRq2kNeNVhEfwAZaE9E7xZJcW2hpump",
+   "pada": 1790217224521,
+   "mc_masuk": 34641,
+   "puncak_x": 1.19,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "39csvuqwXwBLaeM4xeosjCrEwaRw6E47qwJVLc3a5yKW",
+   "pada": 1790217187277,
+   "mc_masuk": 9557,
+   "puncak_x": 1.73,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "rSqnoL3X5v8ysCubqHLWAxCEyybw9R387FSzKWMpump",
+   "pada": 1790217036239,
+   "mc_masuk": 8932,
+   "puncak_x": 30.85,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7tWe2P7SjeqLrQS6hmpYTQoERDJ4v4wmTDPDTa2fJ1tV",
+   "pada": 1790216863863,
+   "mc_masuk": 8300,
+   "puncak_x": 0.98,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7GUnr7krtQhJwd6ASY2VUprd9t4c64zcgCsjdmZepump",
+   "pada": 1790216840151,
+   "mc_masuk": 18548,
+   "puncak_x": 54.3,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": 38.26
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6x5c5LeDFLU2mFkHJMkQx9CngvK4thQdMh2uNhKupump",
+   "pada": 1790216709866,
+   "mc_masuk": 8051,
+   "puncak_x": 1.8,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6eoAcfMBwE2jPhqfWmVK4jj9tgv9pjAb8e2GFVkjYTZd",
+   "pada": 1790216509289,
+   "mc_masuk": 12323,
+   "puncak_x": 0.31,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "41dvPzKdeTZS3jPvSkEGHTS3yeraV87dEbXbsMtf8MAq",
+   "pada": 1790216475126,
+   "mc_masuk": 19836,
+   "puncak_x": 1.23,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "G7gnpUpaPLTgVFqQkBnfxQr94qE2RA8ZPDZtk4BZpump",
+   "pada": 1790216447458,
+   "mc_masuk": 10956,
+   "puncak_x": 1.21,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5MiGtTM5hTEoXCpPQQjxSi5uv9jzdWRBmi3NK6MLpump",
+   "pada": 1790216411271,
+   "mc_masuk": 13136,
+   "puncak_x": 1.29,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CnyPGmu2QtgeyY8rbywDodmTRAE2QojVoDGXBLgXpump",
+   "pada": 1790216087873,
+   "mc_masuk": 10808,
+   "puncak_x": 1.29,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Wsf8iizZ6ejxTPugdX7ceebRSBpwJ9R7zGcDiwEn9vE",
+   "pada": 1790215991045,
+   "mc_masuk": 8418,
+   "puncak_x": 2.56,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6CJ92jwMXTJsjmXdh5TZgPbbMwyWdSG44hRUQ7kwpump",
+   "pada": 1790215903599,
+   "mc_masuk": 15746,
+   "puncak_x": 3.83,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EHfuPuVFNLHvJW6i7SJZRewoMrMjNXusKbXMJQy4jPNK",
+   "pada": 1790215842053,
+   "mc_masuk": 16316,
+   "puncak_x": 0.91,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7CEBEYQVe3RvapwgS4QttVehqN9C2Hh859ZGbRWduRDm",
+   "pada": 1790215840253,
+   "mc_masuk": 31697,
+   "puncak_x": 3.52,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6cvgJpjVjp6wzhyHeC9zuLKMEh8bJnGqejxShpdQpump",
+   "pada": 1790215822371,
+   "mc_masuk": 11037,
+   "puncak_x": 1.79,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DJ9M4NQMjXaCF9ccX4aUjt7DJjunqnv4ZczjaniWpump",
+   "pada": 1790215739158,
+   "mc_masuk": 9235,
+   "puncak_x": 2.2,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9cdsRSP9y5q7ZAAsz7ChevYFybyDfH2TXxgu5SWApump",
+   "pada": 1790215737591,
+   "mc_masuk": 17740,
+   "puncak_x": 1.12,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "26WfyXyFFiiuugHQGKk3GTLk9EQjuU7GVZdKdAZ3aZRd",
+   "pada": 1790215695860,
+   "mc_masuk": 10587,
+   "puncak_x": 1.57,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "58QTfzDncewWAqtdBAg7R6VFybup6ewTRxvB3RkZpump",
+   "pada": 1790215420432,
+   "mc_masuk": 18173,
+   "puncak_x": 1.07,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "JDK9PvS4CuK5sM64vb58h9hdJvthZ6VrbfY2ngwipump",
+   "pada": 1790215348734,
+   "mc_masuk": 10669,
+   "puncak_x": 2.28,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6ZE3xUyPZtFRmj1UcMThm4dj8kgHb6SHwnYPjLHPRksE",
+   "pada": 1790215207235,
+   "mc_masuk": 31909,
+   "puncak_x": 0.96,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2JK5XNcT2W3mZpJzSnLaG769uncYuMVnLaLkkTmzpump",
+   "pada": 1790215192270,
+   "mc_masuk": 10802,
+   "puncak_x": 1.46,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2oH2zQvwP6YN4P9EcEzrmhGVFD1MgNHcXE1kb7RGESY2",
+   "pada": 1790215078408,
+   "mc_masuk": 11825,
+   "puncak_x": 1.34,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DCborDQ2RjUJrCSNPNq5wjv7F1xMX8idwMntK1K4KBnM",
+   "pada": 1790215063555,
+   "mc_masuk": 12267,
+   "puncak_x": 9.6,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6nZedkcPhS3PCgykQrc3vMno8LcMRqNotcSBbjzCpump",
+   "pada": 1790215050715,
+   "mc_masuk": 8593,
+   "puncak_x": 1.73,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DUQSMMsfpx1DzxDNUyZXH7TMCo1dDv2fyR1X7h1Gpump",
+   "pada": 1790215049020,
+   "mc_masuk": 22827,
+   "puncak_x": 1.17,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CCnptDcJvHibPpHN4GswFgopjEH4zT4bKnDtCbq4Rst5",
+   "pada": 1790215007623,
+   "mc_masuk": 5362,
+   "puncak_x": 1.69,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HbYY7g7GytYFgMM8MKhzivhyx1QgnNnx6vumtc2Spump",
+   "pada": 1790214889725,
+   "mc_masuk": 10026,
+   "puncak_x": 2.03,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4UeWpcqFXAfLjCNV36UUyKVzBxjTQ3EHMmssJgAopump",
+   "pada": 1790214876941,
+   "mc_masuk": 8342,
+   "puncak_x": 1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8Qem1jBZDsSY63pVSmEFAebuy4p1cvWDSfdN6SUXpump",
+   "pada": 1790214830775,
+   "mc_masuk": 16807,
+   "puncak_x": 1.02,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5en5BoNQWars4R6zZ4c3nBmpQNP8XQSTxu4DBRNZVXC5",
+   "pada": 1790214524160,
+   "mc_masuk": 15085,
+   "puncak_x": 1.02,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EUv9Fxz4W9GnyhaVRpWHTQHbZmv3qwjPP2XKQFanfSRY",
+   "pada": 1790214417790,
+   "mc_masuk": 11580,
+   "puncak_x": 1.47,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "43n8MuD1rMcbouafL9oJzCJqq2ASJrRpSWJw2ZzVpump",
+   "pada": 1790214391797,
+   "mc_masuk": 8767,
+   "puncak_x": 1.1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Fe9rRjYZrRKgiFh7ayyzLgeL1AnfqbqySzXw75V4STF1",
+   "pada": 1790214113944,
+   "mc_masuk": 11057,
+   "puncak_x": 1.25,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7sc6Ghy4nEafDW2tUmGhLPRGwB7SwApPmgJPxVP2pump",
+   "pada": 1790213943840,
+   "mc_masuk": 10906,
+   "puncak_x": 1.85,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "D9mMFZipyx8hCcZRBT2eZqiCzxUB4hD1CPS1HAPpump",
+   "pada": 1790213942277,
+   "mc_masuk": 10066,
+   "puncak_x": 2.55,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DN2ySoGZNZJ9C6jVKq1S9BA413UWohDecirEzpLpNmwC",
+   "pada": 1790213730305,
+   "mc_masuk": 9360,
+   "puncak_x": 1.48,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2ReqNtP6b2AWQx2MRMssdswoiPpLVA7N7zX7yC2spump",
+   "pada": 1790213507566,
+   "mc_masuk": 7489,
+   "puncak_x": 1.16,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AgdKBzjAnJsKeXZir8XZgqcRDALRw7jyTCDLFypK7X1Y",
+   "pada": 1790213496962,
+   "mc_masuk": 16713,
+   "puncak_x": 5.8,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CVbFZGwapENZE2PQNwkw99ZkNjn3VLH39sBdh6Kvpump",
+   "pada": 1790213388847,
+   "mc_masuk": 3625,
+   "puncak_x": 0.98,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3mx68GAACFZ1QXRQADJPuAQaeAyfau1VXd8ASw6AbmYV",
+   "pada": 1790213352881,
+   "mc_masuk": 7686,
+   "puncak_x": 1.25,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "mqyAmaqWCNYVVETiwnTLGVpHLQcQ4f4wX595aLAfdH5",
+   "pada": 1790213213690,
+   "mc_masuk": 15246,
+   "puncak_x": 1.59,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AxuMi9rz6GXXYydX5zAQ8vwGaxG3tCiHqxPKF8T55KAu",
+   "pada": 1790213149788,
+   "mc_masuk": 18799,
+   "puncak_x": 0.97,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DUYpX169hcwseLJpLGicwHvQ1kM2N5eYnjPSqrt7F8nA",
+   "pada": 1790212890379,
+   "mc_masuk": 8269,
+   "puncak_x": 1.51,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "C2D6v79agRmnb4fNtBwfFYsnuFXzspnMtSh8ugDrpump",
+   "pada": 1790212596527,
+   "mc_masuk": 9030,
+   "puncak_x": 4.67,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6ARvqdZtgxNsoYLVtfiKesVE3PK4xCdEGpSpgingKW8Z",
+   "pada": 1790212530426,
+   "mc_masuk": 18459,
+   "puncak_x": 1.4,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EDZ9ckyri53ncHoyZGxUC7a9G8PmWBU81wzyXUwxpump",
+   "pada": 1790212252808,
+   "mc_masuk": 3831,
+   "puncak_x": 0.99,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "14tM6UDfYrMuYLiCFDSr85p2CRhzyu31uPnPYaWgtnR5",
+   "pada": 1790212160527,
+   "mc_masuk": 25388,
+   "puncak_x": 1.54,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4BHMnFiq853NSDvyzJPXzejqJLzj9UKgPXxiGPNBbj8y",
+   "pada": 1790212139170,
+   "mc_masuk": 12398,
+   "puncak_x": 1.18,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9eExxDX3G1UpbvQijnvovnAQ7p1QqwLaKFmML9VLpump",
+   "pada": 1790212037128,
+   "mc_masuk": 9033,
+   "puncak_x": 1.04,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3DgQEt518hZgCj7HPvncnDxVAo476ymyda3r2hhkpump",
+   "pada": 1790211967303,
+   "mc_masuk": 24818,
+   "puncak_x": 0.9,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GBjnUU1QVkTwHaQwfTfuv2X2woXMQGaLwHfMGtKN6Acf",
+   "pada": 1790211955477,
+   "mc_masuk": 9259,
+   "puncak_x": 1.02,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "H84WaLY2dkqpc5ujpLHdmwLQzPPz4bsdGsgsK6pxeQBL",
+   "pada": 1790211844122,
+   "mc_masuk": 12627,
+   "puncak_x": 7.72,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5ueQMcXpzHjmhAbEDmyDWf6F4PZ7HA32dFmzXMZkcBEx",
+   "pada": 1790211659978,
+   "mc_masuk": 21931,
+   "puncak_x": 1.12,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DveMU8KUCpdhd53wgArU8UdKbMCkNpqehCyGEii8pump",
+   "pada": 1790211603833,
+   "mc_masuk": 10375,
+   "puncak_x": 1.17,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DWz7Sf1GnoEvURopQFPGcq3EaVpGVxVSihqeehYopump",
+   "pada": 1790211500054,
+   "mc_masuk": 34385,
+   "puncak_x": 1.63,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GZTvymhbfNPsdhfmgBS3SLZHthSRoAvcJXzS9Akupump",
+   "pada": 1790211260669,
+   "mc_masuk": 8655,
+   "puncak_x": 1.7,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "pkDFgCBnQi71DYjTe62k5T4UhoRguhjsCKqBPR3pump",
+   "pada": 1790211222916,
+   "mc_masuk": 8408,
+   "puncak_x": 1.82,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "65xNuNea1pyxQ3gUYdYYWChLP4aQzQtsN9BFvHAfpump",
+   "pada": 1790211198787,
+   "mc_masuk": 7563,
+   "puncak_x": 1.1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5rzMk1M2ayGPQ3zQLkWV6FMxvaLAXeXrAzotYLF5chcg",
+   "pada": 1790211095632,
+   "mc_masuk": 20264,
+   "puncak_x": 1.88,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4wA2Es3nB2DDTaiQrMASRt2GmBVJTE7HdoKhutRnzuRX",
+   "pada": 1790210873096,
+   "mc_masuk": 11946,
+   "puncak_x": 1.15,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4u15irw9cMYzzJdm4MuZEqKCyBxZikw3aNVVdoFid9yU",
+   "pada": 1790210862858,
+   "mc_masuk": 23672,
+   "puncak_x": 1.01,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7vZi6yoyZ9oLM27ohCxE8CQVo8Mq7s6wAWcgeTjwpump",
+   "pada": 1790210707203,
+   "mc_masuk": 11568,
+   "puncak_x": 1.18,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "pRhUD3yzwnewXo6471ddVNU3D2cwVvLwCgFBG4Epump",
+   "pada": 1790210593485,
+   "mc_masuk": 7528,
+   "puncak_x": 1.83,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "qfBzneEgn7QWK1yTqbTfpJVcCMpTXjEjAQ1XaMEhVUv",
+   "pada": 1790210551648,
+   "mc_masuk": 16847,
+   "puncak_x": 1.44,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "H6dAfiuVUNQDVNFobmruig5ERa45m7RbdN6hkU7Upump",
+   "pada": 1790210487936,
+   "mc_masuk": 8114,
+   "puncak_x": 1.38,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5ZQVDgyrKnZUUitXNX2HTWVGbdJj85WG5WhCVYDwGoZG",
+   "pada": 1790210450581,
+   "mc_masuk": 9937,
+   "puncak_x": 3.1,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "793WHFTBwuZ3zRg6nTkJXgftATDvpVMgtgzzSFXupump",
+   "pada": 1790210436197,
+   "mc_masuk": 10709,
+   "puncak_x": 2.5,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Qq2WEfx2MRwdaAz11ugUDkHReg43DqWEt5x2oHhZEaJ",
+   "pada": 1790210344446,
+   "mc_masuk": 8829,
+   "puncak_x": 0.82,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6bPEJoV9QTmg19QxN4WZYE5aAGrC4CuNH2ZmHwkdpump",
+   "pada": 1790210286686,
+   "mc_masuk": 3263,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7eR31fdEvpLeQgJXAomRcAQ7kXViuRxDcrH5ctB1vDqA",
+   "pada": 1790210245749,
+   "mc_masuk": 17501,
+   "puncak_x": 0.92,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DhAY1F7XeGi34ncinkvGW24kTQ3TP1mWzg7gwdN81T5k",
+   "pada": 1790210091196,
+   "mc_masuk": 19602,
+   "puncak_x": 1.08,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7SN9mZwTS6D8s9oEh52YUvvxFwHj7Etm68g1eSDf5Gzy",
+   "pada": 1790210089848,
+   "mc_masuk": 15752,
+   "puncak_x": 2.06,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "UPGzJj1knB5k16Vs2K47uaxwwK2R9STahesC7M6GmuM",
+   "pada": 1790210088149,
+   "mc_masuk": 15378,
+   "puncak_x": 1.15,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "E4E2LpeHSk9GVYcVxHqB1kXDpcA9qQyixKhfhvFCpump",
+   "pada": 1790209902409,
+   "mc_masuk": 8472,
+   "puncak_x": 5.23,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "jZFRjTt24SDLsRuRCSeaP1MHRcTMa5v9yRvMPWZpump",
+   "pada": 1790209703206,
+   "mc_masuk": 18057,
+   "puncak_x": 1.1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "ARzeUJJtre2i7RHH9nAWztfSgcKunjy6VJbsPewfpjAG",
+   "pada": 1790209384729,
+   "mc_masuk": 10826,
+   "puncak_x": 1.86,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "B2J1abkD18a5VrP2yc8XbJQ5BGDXwsRu9vWAjM1piEv8",
+   "pada": 1790209100004,
+   "mc_masuk": 18038,
+   "puncak_x": 10.63,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9dPCZMsqwUsnTKdhMerAawBE6Km21MjePhkRqsK98fm4",
+   "pada": 1790208953814,
+   "mc_masuk": 7854,
+   "puncak_x": 1.69,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DckWGzBUByiWr7Fn6CAdjReDzup4VmoWnv1J1xpreTe5",
+   "pada": 1790208899459,
+   "mc_masuk": 18733,
+   "puncak_x": 1.07,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5DzcDuUpAn56u86qq3xpEkdnaq7H5k3rkBGBiF48rGEi",
+   "pada": 1790208898543,
+   "mc_masuk": 29794,
+   "puncak_x": 1.19,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HGbxpmnYvjdm9HW2GA6YuC4kShC1d52WCcGJDLvzRg9C",
+   "pada": 1790208892452,
+   "mc_masuk": 13162,
+   "puncak_x": 3.86,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3F7rXXqSBi83hgwA93hbcxa8TnFNiYc7gbQAdrcDpump",
+   "pada": 1790208704883,
+   "mc_masuk": 11187,
+   "puncak_x": 0.97,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6vhVQDRvBAKZR2wMYjhGbaFCkU3ntbyELMbFuMLEpump",
+   "pada": 1790208558707,
+   "mc_masuk": 10089,
+   "puncak_x": 1.53,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6eVWEUUUUCsWJ1rqWtHZpb4JDqBPJZw2sTjmPnAYspam",
+   "pada": 1790208466385,
+   "mc_masuk": 7265,
+   "puncak_x": 2.75,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EK1S9rWYtY1oJCaSU58yV4Pi2HuCPr7Tme7tKpYX2XxB",
+   "pada": 1790208397449,
+   "mc_masuk": 12673,
+   "puncak_x": 2.3,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6XsvyGDTSEocfayNcJZEDpjiJFSVNk1ZK9FiZyVBpump",
+   "pada": 1790208324430,
+   "mc_masuk": 15927,
+   "puncak_x": 4.19,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "ECcLARhqszGoNDyj1U4dDEAfiR3WRwHKNQp71GGGpump",
+   "pada": 1790208300432,
+   "mc_masuk": 10010,
+   "puncak_x": 1.3,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8uDqQbHBjHLcS5haCRCqF6ucNqsniaiCDr9ExFU5pump",
+   "pada": 1790208248232,
+   "mc_masuk": 33559,
+   "puncak_x": 0.1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5uZfKPfnu2Zj4i2BWVh5S42LnDhjeFjrnFuAx2Rf86uq",
+   "pada": 1790208218566,
+   "mc_masuk": 19011,
+   "puncak_x": 2.87,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GdzaKTKdFfb6c85ymH68eGVeH2rg1BrKHTQVrK5ZTeEs",
+   "pada": 1790208213650,
+   "mc_masuk": 13857,
+   "puncak_x": 2.55,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "BkLDexE8T1aaWDvyBXiUJZtfrMdrHSNcD4UNvxz2pump",
+   "pada": 1790208154821,
+   "mc_masuk": 3970,
+   "puncak_x": 1.27,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FwxDRLWfNLD5dgahk3NLmkgi6NPs2GNwmdjvPSjw4sXq",
+   "pada": 1790208145629,
+   "mc_masuk": 20228,
+   "puncak_x": 1.48,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7pbqX3ZiusPE17mgZr8wgF24Vkwi7JjgFNNdXgofgGGW",
+   "pada": 1790207994671,
+   "mc_masuk": 10129,
+   "puncak_x": 1.41,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2Bj4jYqLQi67C2dPSPWyz9cGCEwUfFgzNkQXPoHNpump",
+   "pada": 1790207857212,
+   "mc_masuk": 8930,
+   "puncak_x": 1.02,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "93hwib8M4wPRkN1UYsao7KFL3kn4mP9uQbTCN5dWpump",
+   "pada": 1790207814759,
+   "mc_masuk": 9052,
+   "puncak_x": 1.65,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CvUX4G2tzq7J3ECmNvWZLayZYV6KpgQp6SJ5K8Uvsu5g",
+   "pada": 1790207801180,
+   "mc_masuk": 40161,
+   "puncak_x": 14.68,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": 17.6
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AqWU78e893Vx4Mn8dekeaH7niRjN3Kbe41mH5t3dz1NR",
+   "pada": 1790207401594,
+   "mc_masuk": 16722,
+   "puncak_x": 2.84,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "JDM4riCVdji766aPsj839kwtSnNSA5DF3ZiuP79Ypump",
+   "pada": 1790207337825,
+   "mc_masuk": 10015,
+   "puncak_x": 1.85,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "qRBmAn2zY1J4tXCXXybXGKkp5shzDdh3N6qWJWupump",
+   "pada": 1790207298508,
+   "mc_masuk": 9869,
+   "puncak_x": 2.56,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FEQK62NPrdqycnTVEbpxCpdf65DbpPbk12Nv822gF2s9",
+   "pada": 1790207284344,
+   "mc_masuk": 9103,
+   "puncak_x": 1.32,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3tzkdxJ1qVCaPAuWmd8FjRFKUbwMYpLUAq5gg4Vopump",
+   "pada": 1790207124644,
+   "mc_masuk": 8859,
+   "puncak_x": 48.21,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": 39.43
+  },
+  {
+   "grup": "awsnum",
+   "ca": "H7wzA7NZMCsuieS6ybAKLM9vofZiz75aGmTPMAj6MNBk",
+   "pada": 1790207014494,
+   "mc_masuk": 8662,
+   "puncak_x": 1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HiX2Qrwmym8L4yt1SYxp3ehSr5QMtUJ4geqeJUdcpump",
+   "pada": 1790206874904,
+   "mc_masuk": 20687,
+   "puncak_x": 2.72,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9FbS8kLpKp32P5fMhuhB7ViNpWFvXpVG6PYenzrEMG1a",
+   "pada": 1790206849865,
+   "mc_masuk": 9948,
+   "puncak_x": 1.32,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9H5iEzs79y6rokw5ukCKzapV7VhWzfaCRz9EFZAFpump",
+   "pada": 1790206572774,
+   "mc_masuk": 15601,
+   "puncak_x": 11.67,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GqEE8hDujDJgC7ghZ9yYvH1cDM3CPQ2ejgTXaiFcpump",
+   "pada": 1790206546898,
+   "mc_masuk": 28605,
+   "puncak_x": 1.31,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "oT28fV2NKiVvc9tkRNqyLguCreSCemhwUhfrqpkpump",
+   "pada": 1790206507827,
+   "mc_masuk": 17434,
+   "puncak_x": 7.57,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CqC2g3dGGnfXyCycyHBTubJxmuMCJqaUR5ButjcLpump",
+   "pada": 1790206426744,
+   "mc_masuk": 9230,
+   "puncak_x": 1.31,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7gjnezG3vW1DgtaqSwVqYn79Gmsd1rs8HPzmCnfqhMvz",
+   "pada": 1790206358211,
+   "mc_masuk": 25148,
+   "puncak_x": 3.19,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5n6KkKizkbubhwtzWubG5QCK9hBUSqR81XQkwP9WtSB9",
+   "pada": 1790206347374,
+   "mc_masuk": 14959,
+   "puncak_x": 1.31,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "72hLXRDMx7G5dWe5PJFohpTHEvuJ9t5GNRb19HoSpump",
+   "pada": 1790206292626,
+   "mc_masuk": 8702,
+   "puncak_x": 1.25,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "95Jjd52pcADnoAvzK81kESWWD5cTrc15d83YUMoUPo2m",
+   "pada": 1790206042726,
+   "mc_masuk": 22704,
+   "puncak_x": 1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "67eRQqNM8YiXDBdUu264r56yQA7vXxTAevSHUnKspump",
+   "pada": 1790205888912,
+   "mc_masuk": 9904,
+   "puncak_x": 4.91,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8quxcffZcXr7T8oWp7XH6Lc5Q3HmL2gvJMDULyL2pump",
+   "pada": 1790205752682,
+   "mc_masuk": 13039,
+   "puncak_x": 8.52,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3sx5hwXCzaJh2RZncvaet7EDXJtPJwHiQAgvmTfhpump",
+   "pada": 1790205585705,
+   "mc_masuk": 12478,
+   "puncak_x": 1.9,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "H98F1xucxj1aa4vAX8Ng7yQY8xwrw4WqRgiPhTv9pump",
+   "pada": 1790205336157,
+   "mc_masuk": 8528,
+   "puncak_x": 1.75,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "74sHNXtVDHZVw4ADktjGFHPzNycV8iHvfHLPp6QZPdT4",
+   "pada": 1790205328485,
+   "mc_masuk": 34497,
+   "puncak_x": 21.45,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": 17.18
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CZ9b8G5yF3DgqzLPRdBp4uzyp87p2GTRF3nvVGMJpump",
+   "pada": 1790205314728,
+   "mc_masuk": 4129,
+   "puncak_x": 0.99,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4PmAcUb8eCWRpZukypfMePcTqtm7pPXWcW45Udw39u4A",
+   "pada": 1790205043808,
+   "mc_masuk": 48630,
+   "puncak_x": 1.64,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9LNpdLW3MUYMruvPsWUUkUXkZJqg7n4Qi3u5a9iC3866",
+   "pada": 1790204854525,
+   "mc_masuk": 18869,
+   "puncak_x": 1.61,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4XD5SHBDqQMZhSa1BuxgNC3zg3MB8hRwVP47c5TksJEk",
+   "pada": 1790204811196,
+   "mc_masuk": 15847,
+   "puncak_x": 1,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CHEVkHb8kv6wCwvz5mZQ36LPRbnxFHf8img5kk3Uq67A",
+   "pada": 1790204708496,
+   "mc_masuk": 15243,
+   "puncak_x": 0.85,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "s3VqZyP1fKuPypyJNPj7kBDaDDht2CViV1TB1HeqG5i",
+   "pada": 1790204556149,
+   "mc_masuk": 15906,
+   "puncak_x": 2.85,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CthfVaPjhNP3Ev4WVM4uArjcQEYwLYX3xENFipVWpump",
+   "pada": 1790204554102,
+   "mc_masuk": 18094,
+   "puncak_x": 0.24,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HpWGRTs5x2pmWrGKpD5cXpZhja1uuXbPBqf7kYo2mz86",
+   "pada": 1790204183013,
+   "mc_masuk": 36150,
+   "puncak_x": 2.86,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": 1.71
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6LYWeAHk3iXreuKBN1PqyeFay9eAmnBwZiuVeCVbpump",
+   "pada": 1790203950707,
+   "mc_masuk": 20467,
+   "puncak_x": 3.33,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7a2b6CfvrjyDuZLDJAdqgHsxRzCiT675h6bNT4zjpump",
+   "pada": 1790203796755,
+   "mc_masuk": 22971,
+   "puncak_x": 2.41,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9yH3xFh9tRRa6NXGS6a2FzqBq8dJHEPjaPkU1coxpump",
+   "pada": 1790203548662,
+   "mc_masuk": 23950,
+   "puncak_x": 0.67,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5J4xY71XAbs6u5kBfw8X8c1QmLrtaFNKdF2f8G2ZA1FP",
+   "pada": 1790203539822,
+   "mc_masuk": 22843,
+   "puncak_x": 1.06,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "51Drbkyq864egZehu8iRdb2gCqGdSh92GVXhMsRYpump",
+   "pada": 1790203526129,
+   "mc_masuk": 38853,
+   "puncak_x": 1.35,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GVAs9bf9P4MQez3tCYCzggPnAeKBeBnD2HqW6pq861rG",
+   "pada": 1790203516601,
+   "mc_masuk": 16244,
+   "puncak_x": 2.22,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5kbcApKswC25H5HYRSmRfV1U4Vq6ji2WrBUZ3c95Ctbj",
+   "pada": 1790203363067,
+   "mc_masuk": 20013,
+   "puncak_x": 0.92,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "G5tD3H3Ff6nrqkUMLxtEqHxvgYLNgt7kJHgCmghDpump",
+   "pada": 1790203170435,
+   "mc_masuk": 20972,
+   "puncak_x": 2.18,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CHhnwDMTC81DWEMfSxjf3Y6ViBiuwp2FoickRiUPAMP",
+   "pada": 1790203158123,
+   "mc_masuk": 21921,
+   "puncak_x": 1.99,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CtSdP3hNeFK574fudSARRrCCbuqMMhFdzFkuRQ2YP67D",
+   "pada": 1790203135999,
+   "mc_masuk": 19489,
+   "puncak_x": 1.3,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "ApLefyZpuX8SftA78gpXN5hgyVph4xZksnZka9Ghpump",
+   "pada": 1790203082470,
+   "mc_masuk": 23506,
+   "puncak_x": 1.66,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5FXywPto1exfiA2h6qwZnWG7896Kq2hwGYUFpqb7pump",
+   "pada": 1790203071083,
+   "mc_masuk": 19504,
+   "puncak_x": 1.63,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DPn7gftqX31hbeV2jeugKstkcLf2x3UYRPaDcGZDpump",
+   "pada": 1790202934560,
+   "mc_masuk": 19989,
+   "puncak_x": 2.5,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4zXSm1YEaNH8ogrrHmYQcHp9xWtTxT8ixCT5BW3opump",
+   "pada": 1790202814597,
+   "mc_masuk": 21934,
+   "puncak_x": 2.91,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "KA6RN59Y5WgA2r7emiBs7yCZbvAAcCWDaGxiqTgpump",
+   "pada": 1790202813148,
+   "mc_masuk": 24581,
+   "puncak_x": 1.41,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "2uCj1BLJHPiMLJpDJei8ygvHMopc78c1x1JaA6YApump",
+   "pada": 1790202674357,
+   "mc_masuk": 19605,
+   "puncak_x": 1.21,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "LWcDRsUJNQUW5mHg41V8jUCQmrqyroWzZNFdePppump",
+   "pada": 1790202524061,
+   "mc_masuk": 24999,
+   "puncak_x": 3.83,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DeXfW4WJQRzwArLMFcrGsmtd8zLv9bCVkQMBeg6dpump",
+   "pada": 1790202363543,
+   "mc_masuk": 39655,
+   "puncak_x": 1.7,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HFb6Ec8RYtwnvyNdHtbagEjX1DBKrrqVwPyhYSTrpump",
+   "pada": 1790202293689,
+   "mc_masuk": 23166,
+   "puncak_x": 1.28,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "F5Gwi5qzRWCB33VzTKcZeAMuibrP251U9ymLGjBVhJz1",
+   "pada": 1790202233593,
+   "mc_masuk": 40904,
+   "puncak_x": 2.39,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5jktuqX7UJfSs12ni3ggKZozhe41GFVDL3UHsSh3pump",
+   "pada": 1790201876289,
+   "mc_masuk": 39762,
+   "puncak_x": 1.33,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HdvunZKsLDXyR8WXof7X7CgWuDXjxeoFF26D3woVpump",
+   "pada": 1790201854090,
+   "mc_masuk": 18884,
+   "puncak_x": 2.54,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "j3JEgJSwdKnkvbsJR6PogoLvArDyQDNL7waUx1Jpump",
+   "pada": 1790201747435,
+   "mc_masuk": 39073,
+   "puncak_x": 0.09,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "4XJGd2eA9AkXAm93jVKmsxBJ8xFBzdgDXPnnZwSkePeE",
+   "pada": 1790201629085,
+   "mc_masuk": 32652,
+   "puncak_x": 1.65,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DXig28chPebK7ZXu4sQqWYPECBRxdw97Jd2ZBeWnpump",
+   "pada": 1790201518994,
+   "mc_masuk": 29834,
+   "puncak_x": 1.55,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "PqgWBZcKzUU6w3xjM4kXfGbLU8UPcQNJj9q2nRbpump",
+   "pada": 1790201379843,
+   "mc_masuk": 36361,
+   "puncak_x": 1.7,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "F1QmsjxczRYNQvKezZc5MrFDSfBb5WMxT3GvbhjWpump",
+   "pada": 1790201131814,
+   "mc_masuk": 21300,
+   "puncak_x": 2.89,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Bf6NdK15im7f3o4zd6uWu6YRLrZyEnJ8Fq2uo2dbpump",
+   "pada": 1790201088985,
+   "mc_masuk": 11463,
+   "puncak_x": 5.92,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6jyGRNK4jTceYi8Gx2Hi6gpH3r277qWqNRcAc5tZpump",
+   "pada": 1790201087312,
+   "mc_masuk": 28204,
+   "puncak_x": 1.54,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Gybfu8khmjakn48qWgp5TcQ9ybvbTKNEfysSSMW4pump",
+   "pada": 1790201085673,
+   "mc_masuk": 7039,
+   "puncak_x": 0.47,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "63QKS1L6J51xf6fzHzbWh3SkCLxm6KbourDJvQjWKxFT",
+   "pada": 1790200623138,
+   "mc_masuk": 38655,
+   "puncak_x": 1.11,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "G1YXwLMbdME5aubeR8tpnHh6tc8jzf9xbW6YL1eoejgP",
+   "pada": 1790200427509,
+   "mc_masuk": 18694,
+   "puncak_x": 1.35,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HEe1aQxjCovyyXRDXKmo1DuWSBgr94NhVa2AJrCfpump",
+   "pada": 1790200413026,
+   "mc_masuk": 28826,
+   "puncak_x": 1.48,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "8riMos6tCB6DncQMBNhaFAnC4xJjcE2kBFc7kmaySTNK",
+   "pada": 1790200352145,
+   "mc_masuk": 17917,
+   "puncak_x": 1.43,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DPYNY1mK9pDmDRWVVHrVqNsZgXBHBVU78JDurTZipump",
+   "pada": 1790199984207,
+   "mc_masuk": 35969,
+   "puncak_x": 1.3,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "ECHU79doy66n4FQ9oWxTYz1kapHS7mAnTVcLzGJvpump",
+   "pada": 1790199843618,
+   "mc_masuk": 17313,
+   "puncak_x": 0.94,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6s4w7JLAM5e2kqPpf7pVtJvbnPU9MwyvNtKZrc2jpump",
+   "pada": 1790199832862,
+   "mc_masuk": 25542,
+   "puncak_x": 8.25,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9BRb3SLwev2VrLD7nXY5A6yRuXFt6kw6BnGGTeDG6Bpm",
+   "pada": 1790199718015,
+   "mc_masuk": 20416,
+   "puncak_x": 3.16,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FJBhwazXfL5antXd7gVNmLYrWpmDt4xnLWxXkPo7pump",
+   "pada": 1790199115414,
+   "mc_masuk": 25821,
+   "puncak_x": 2.16,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Cszy4fR7vcf5tSpKQB1BY1HYLV58wntEYwDi8Amrpump",
+   "pada": 1790198976850,
+   "mc_masuk": 22214,
+   "puncak_x": 1.94,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "euwCqqdorT6VCYgQjVg9jeT3dpXvjuv86EGQtBVpump",
+   "pada": 1790198836477,
+   "mc_masuk": 21389,
+   "puncak_x": 5.61,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6YmsM3xw6s9s3afGQVmc3YNEQPp6P5vpJinhLihypump",
+   "pada": 1790198143709,
+   "mc_masuk": 23317,
+   "puncak_x": 1.55,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "CSMyhJQL3q7fa5Vtw6CQFaVyAwmQaEuLDoNfLVSDpump",
+   "pada": 1790198017428,
+   "mc_masuk": 19517,
+   "puncak_x": 0.92,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5ffRsHC81TpJyyhKTj4pD4sbtctfuYFkrYSQDPqFpump",
+   "pada": 1790197451249,
+   "mc_masuk": 25988,
+   "puncak_x": 1.12,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "FLyzixQCC1osJxi3uhQAntuKvgDZ1pUAiDEobi8z9MNL",
+   "pada": 1790197173346,
+   "mc_masuk": 21176,
+   "puncak_x": 6.94,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "AdZd56X3ZMshpb4ejsE1AKkxgBrqKLV3HmhGpMjxpump",
+   "pada": 1790197109105,
+   "mc_masuk": 19283,
+   "puncak_x": 7.01,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "3jMA7qU88Bahr1kgMm1L4hfTYtWi65xDy819LR2Spump",
+   "pada": 1790196756339,
+   "mc_masuk": 25407,
+   "puncak_x": 1.63,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GknBbbiqpcZKwwqM3GDwBnFKVFMGw6GrJNeuDJHhpump",
+   "pada": 1790196616968,
+   "mc_masuk": 20900,
+   "puncak_x": 0.97,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "5UV9izfsjePDKZ7fKHtXD4cqvMjZx7XtbujWVeVx5V35",
+   "pada": 1790196477924,
+   "mc_masuk": 38852,
+   "puncak_x": 1.11,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7WRVVdto8yd2yrXRffxczGV1A5j2WddU6F3vMouzpump",
+   "pada": 1790196476861,
+   "mc_masuk": 46028,
+   "puncak_x": 1.22,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "34wG8bL9XTnHoTAaWm7utaED5T1ao6t3uyouXJwbpump",
+   "pada": 1790195924938,
+   "mc_masuk": 20637,
+   "puncak_x": 1.81,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9sxTNXJtwNC7RkZspJnfRA5vUfdQQkttd911HoMMpump",
+   "pada": 1790195922887,
+   "mc_masuk": 23844,
+   "puncak_x": 1.76,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "9yyxC9AtYxuijVrVfZjoYY2m3fRDuyYYF1VmKzRp9joC",
+   "pada": 1790195646533,
+   "mc_masuk": 38932,
+   "puncak_x": 3.46,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "TA9Kqp2fQWh7L7qhMn4UCtcYj8AxmNtBx2gZPGXpump",
+   "pada": 1790195505488,
+   "mc_masuk": 29431,
+   "puncak_x": 1.04,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Ecd1yuU5S6nVeLFYAQmx1A9oz3DHB97JFiaxD12ynLdn",
+   "pada": 1790195318314,
+   "mc_masuk": 37473,
+   "puncak_x": 2.72,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Cncspp5ggoXWqjAx2bsG61kbDURkhMZqXpPeLjFQpump",
+   "pada": 1790195318312,
+   "mc_masuk": 17904,
+   "puncak_x": 2.1,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EobYjxnJp2z9gxbPEbWyZQHyyvdoL2GWi5gPWFB7pump",
+   "pada": 1790195318311,
+   "mc_masuk": 41585,
+   "puncak_x": 1.45,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "Mao6gaXNM8dRty9EocrH1ovKK11STJPRwBzRCDgpump",
+   "pada": 1790195087359,
+   "mc_masuk": 19785,
+   "puncak_x": 2.12,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "68aG2jZWHYdfmvUswEpnR3HTU3vbhPFkQVBwcZzMTyBp",
+   "pada": 1790194401478,
+   "mc_masuk": 23713,
+   "puncak_x": 1.62,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "GXTCD25QkWM7DJ6JcmNxeCKggSgh22iXKMNxPE12DkCc",
+   "pada": 1790194185851,
+   "mc_masuk": 23365,
+   "puncak_x": 1.56,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "DXNjMPi4NKMEbpUCUw7S9Fv6YyTRHJQi7UdEsy7spump",
+   "pada": 1790194185849,
+   "mc_masuk": 37458,
+   "puncak_x": 1.43,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "61WeQCJZoae4fC1Bt4UBkkTRJ5RoJhVLysDbhA17pump",
+   "pada": 1790193881354,
+   "mc_masuk": 24666,
+   "puncak_x": 2.16,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "6qd2Kbhgp4syc7YwBisFMNmeqAsjLAfDGZKevuQpump",
+   "pada": 1790193606195,
+   "mc_masuk": 22643,
+   "puncak_x": 1.6,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "pxGVeKM5dj4mhQWs1VtCdaM35LGWAvrHXos93vwpump",
+   "pada": 1790193329602,
+   "mc_masuk": 20290,
+   "puncak_x": 4.1,
+   "runner": true,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "EYNra3zfudFTafx14HS31T5kcwUitAUPGkc59mxcpump",
+   "pada": 1790193278432,
+   "mc_masuk": 24117,
+   "puncak_x": 1.48,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "D1vu6bW8CuUm56mT9VGitGiEXTbmpfQMLTcDnKLqo3Up",
+   "pada": 1790193278430,
+   "mc_masuk": 17558,
+   "puncak_x": 1.33,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "48n3WfUWrzQ6mNzwqNDFNVVvFLQBWn3bCHuTEsXPpump",
+   "pada": 1790193050412,
+   "mc_masuk": 24268,
+   "puncak_x": 2.77,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "7zDFEjKBmwafXpcKXLZpCmo1rfxRWBKEJHxivDSyviLC",
+   "pada": 1790192762855,
+   "mc_masuk": 31407,
+   "puncak_x": 1.27,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "awsnum",
+   "ca": "HeH8ig3uyQE46UDRjRMSjF5ChAi9hoJeaJkop56im78Z",
+   "pada": 1790192719669,
+   "mc_masuk": 35339,
+   "puncak_x": 2,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "wa_noin",
+   "ca": "F3kvoTJizdp4FXa2nD58uEyMvWktniKp2gHpfs3jXyuE",
+   "pada": 1790254763098,
+   "mc_masuk": 10497,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "wa_noin",
+   "ca": "mMTLpmQkVjt1VvtdVnnemG2cbEtjMBPsm7YkiXkpump",
+   "pada": 1790252661196,
+   "mc_masuk": 29835,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 0,
+   "snap_rob_x": 0.93
+  },
+  {
+   "grup": "wa_noin",
+   "ca": "vEctwJ4oXsrEGKTmEMz4fTJNftFutpmgR4hAmNiQSKU",
+   "pada": 1790252535973,
+   "mc_masuk": 16991,
+   "puncak_x": null,
+   "runner": null,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "wa_noin",
+   "ca": "8xtP7TNqK7ND5w7aJjJ1StVzYHqCV98SXdXx6UMspump",
+   "pada": 1790246661827,
+   "mc_masuk": 27566,
+   "puncak_x": 1.2,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "wa_noin",
+   "ca": "DNJFYWLrzHLKpDi3AM6xW7SjDLRY6CikYAKCqfJaEiQP",
+   "pada": 1790243897983,
+   "mc_masuk": 49055,
+   "puncak_x": 1.33,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "wa_noin",
+   "ca": "6asL9CQSD4STkBmriyGKYyeqZbQSJuekXoDYJj94pump",
+   "pada": 1790242511371,
+   "mc_masuk": 38599,
+   "puncak_x": 1.22,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "wa_noin",
+   "ca": "SVDueWjgSPmdbDTxHWS6weAQqoNf4cyNieLBA2sG3gb",
+   "pada": 1790241752512,
+   "mc_masuk": 15664,
+   "puncak_x": 0.22,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "wa_noin",
+   "ca": "7qr8ZMoQhwnXqu4z2g7GVaupF6bsTVKf8TcmJWykSEND",
+   "pada": 1790241287572,
+   "mc_masuk": 9753,
+   "puncak_x": 0.37,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "wa_noin",
+   "ca": "6tabWKDy8cUuuNLn5VnMkj8ijSmrKhGAprb8uBqV71Mf",
+   "pada": 1790240684968,
+   "mc_masuk": 44726,
+   "puncak_x": 1.6,
+   "runner": false,
+   "lolos_filter": 0,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "wa_noin",
+   "ca": "2r1QzuF3qG3Xq5NTNYG5XkPTsbUF3zWrdTs2JvGHpump",
+   "pada": 1790233785883,
+   "mc_masuk": 129156,
+   "puncak_x": 1.49,
+   "runner": false,
+   "lolos_filter": 1,
+   "snap_rob_x": 1.26
+  },
+  {
+   "grup": "wa_noin",
+   "ca": "GCdiWuRagkHuD3edSkc6GPzg3q42ojU2wZBQSbtoZHPq",
+   "pada": 1790231262898,
+   "mc_masuk": 15923,
+   "puncak_x": 5.23,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "wa_noin",
+   "ca": "2Ya9cDjwTMSNhP79xj6emLQDoeRj5XNRLtjM7Fo8UN8s",
+   "pada": 1790230331775,
+   "mc_masuk": 9610,
+   "puncak_x": 3.74,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  },
+  {
+   "grup": "wa_noin",
+   "ca": "82ezhRLKdKwkSC9jkM3js1yf93VbmvLXNMPkBmompump",
+   "pada": 1790222913833,
+   "mc_masuk": 65705,
+   "puncak_x": 10.17,
+   "runner": true,
+   "lolos_filter": 1,
+   "snap_rob_x": null
+  }
+ ]
+}
