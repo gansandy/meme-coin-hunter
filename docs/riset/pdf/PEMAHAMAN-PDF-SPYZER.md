@@ -181,3 +181,18 @@ Keputusan untuk konflik yang sudah diketahui:
 | Bundler > X % = hindari | PDF | 4/20 runner tetap 22–335× dengan bundler > 30 % | Bukan saringan tunggal; kombinasi fee + VOL/MC + top holder 3,5 % |
 | Jangan ikuti KOL | PDF | ikut satu KOL rugi; ≥ 2 KOL tak terkait (conviction) untung | KOL = arus informasi; hanya KONFLUENSI yang jadi sinyal |
 | Masuk di jam apa pun | — | Solana malam WIB +26,5 % vs siang −8,7 % | Paper jam 21–07 & 18–04; live kelak dibatasi jam bila terbukti maju |
+
+## 15. TAMBAHAN DARI 27 BACAAN LANJUTAN (bacaan-lanjutan-1.md & -2.md; 23/27 terbaca, 4 terkunci/dihapus)
+Baru dan akan dipakai/diuji:
+- **Fee saat migrasi ≥ 7 SOL** (linkkzyy) sebagai saringan rug/bot Solana — ambang konkret, DIUJI dulu terhadap data runner kita sebelum dipakai.
+- **Ukuran bertingkat menurut keyakinan awal**: info minim + volume besar → masuk 1/3 ukuran sambil verifikasi, tambah bila terverifikasi (jacknuked).
+  Beda dengan "probe potong menit 5" yang gagal: ini menambah karena INFO terverifikasi, bukan karena harga.
+- **Koin turunan/ikutan jarang menyamai MC koin asli** (absolquant) — dukung aturan "pemimpin = yang asli"; diuji di 20 runner.
+- **Trade yang seharusnya diambil tapi dilewati = dihitung rugi** (jacknuked, PDF bab 10) → metrik riset: pemimpin klaster/kartu yang
+  kita HINDARI lalu 5×+ dicatat sebagai "kelewatan" di jurnal.
+- **Word-frequency & narrative fatigue** (tradinghoex): kata yang diulang di narasi besar, dan pelesetan dari narasi yang membosankan → langkah riset.
+- **Margin of error** (spicyofc): pilih skenario dengan toleransi salah terbesar; berani tidak trade.
+- **Jual profit ke stabil secara berkala** (absolquant) — aturan rekening kerja.
+- **Jeda berita → gerak harga 10–15 mnt** (route2fi) — diukur dengan label hasil detektor katalis.
+Bertentangan dengan data kita (sikap di §14): "bundle 99 % di-nuke" (linkkzyy) vs 4/20 runner ber-bundler tinggi; Fibonacci/ICT sebagai pemicu masuk
+vs aturan pola harga murni gagal → Fib hanya untuk memilih harga LIMIT di dalam tesis.
