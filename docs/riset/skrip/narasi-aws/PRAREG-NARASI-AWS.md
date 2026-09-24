@@ -1,7 +1,7 @@
 # PRAREGISTRASI — NARASI JALAN × CALL AWSNUM (25 Sep 2026, dibekukan sebelum data maju)
 
 Pemilik: "kalau ada narasi yang sedang berlangsung coba di-aped… kita bisa lebih early dari noid".
-noid rata-rata memanggil ±17 mnt SESUDAH awsnum dengan harga median ±1,6× harga awsnum (sampai 5×).
+noid rata-rata memanggil ±16 mnt SESUDAH awsnum dengan harga median ±1,6× harga awsnum (sampai 5×).
 
 ## Aturan (kode: src2/belajar/narasiAws.ts, hook di ujiKertas.catatBarisUji)
 Call awsnum (pesan "🎯") di-ape di harga call bila, dengan data SEBELUM pesan saja:

@@ -249,5 +249,5 @@ Catatan: token_snapshots hanya meliput 21/691 token awsnum (bias token ramai: 90
 
 ### §8 Narasi jalan × call awsnum (25 Sep) → docs/riset/skrip/narasi-aws/PRAREG-NARASI-AWS.md
 Konfirmasi SESUDAH call (KOL beli belakangan, pemimpin katalis, noid ikut) tidak memperbaiki hasil (n kecil, paruh negatif).
-Narasi SEBELUM call: +MC ≥ $20K ≈ impas (TP30 +1,3 %, 2× +2,0 %, n=45). noid ±17 mnt sesudah awsnum, harga median 1,6×.
+Narasi SEBELUM call: +MC ≥ $20K ≈ impas (TP30 +1,3 %, 2× +2,0 %, n=45). noid ±16 mnt sesudah awsnum, harga median 1,6×.
 Paper maju: aws_narasi_2x, aws_narasi20k_2x, aws_narasi20k_tp30.
