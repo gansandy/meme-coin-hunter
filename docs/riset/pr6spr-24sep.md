@@ -40,3 +40,16 @@ jumlah keduanya mendekati klaimnya ($84K/$54K) → MUNGKIN dompet kedua (belum t
 - Batas MC $30K dan "MC ≥ 50 % puncak" di gerbang lama membuang zona masuknya → dicabut untuk jalur riset (v3, commit 079fe3b/219161d).
 - Tangga exit paper kita (stop −40 %, TP 2× 50 %) tidak punya **potong cepat berbasis waktu** seperti dia (0–5 mnt bila salah). Kandidat
   versi baru (belum dipasang, perlu praregistrasi): "tidak naik dalam N menit → keluar".
+
+## Lord Jewawut (@lordjewawut) — cara conviction (dibaca 24 Sep ±16:00)
+- Post 24 Sep "wayahe kamis serok": watchlist dengan tangga LIMIT 3 level MC & DCA 10 % / 20 % / 70 % ($MUSEBOOK 15–11–6 jt,
+  $PAIR 5–4,5–3,5 jt, $ORBIO 40–24–16 jt; ekosistem Pons/Robinhood). Alasan: "pair meta" (memecoin berpasangan saham token, ORBIO↔NVDA,
+  OPTIMUS↔Tesla), holder kuat & bertambah, proyek jalan, dev update, kolaborasi nama besar. "Fokus 1 token + DCA, tidak pernah all in",
+  TP/SL sesuai conviction, "slow cook".
+- OPTIMUS (Robinhood 0x0ff9072a…): rencana 10 Sep beli $3,5–2 jt → terisi 11–13 Sep (low $3,0/$2,4 jt) → 17 Sep puncak $10,9 jt (±3–4×
+  dari level beli); sekarang $4,0 jt. Tangga 24 Sep (MUSEBOOK/PAIR/ORBIO) belum tersentuh saat dicek (MC 18,7/6,2/58 jt).
+- Pemilik: "sekarang ngecek optimus ya sudah telat! meme selalu berubah narasinya setiap hari … cari yang mau naik. kita ngikut".
+## Sinyal CONVICTION bot sendiri (grup GanCrypto) — 20 kartu 23 Sep 20:04 – 24 Sep 13:44
+Kelipatan puncak 24 j dari harga pengikut (kartu + 2 mnt): ≥ 1,3× 12/20, ≥ 1,5× 8/20, ≥ 2× 1/20 (SI 2,97×); −50 % dulu 4/20.
+Keputusan PM 16:00: tiap kartu = paper grup `conv_kartu` (TP modal 1,5×, moonbag 14×, rekening $50/10/$25) + masuk antrean riset
+fundamental (CLI `konviksi`). Nilai 48 jam; bila positif sesudah biaya → usulan live kecil ke pemilik.
