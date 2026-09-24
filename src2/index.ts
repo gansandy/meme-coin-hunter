@@ -149,6 +149,14 @@ async function main(): Promise<void> {
       const { arusTick } = await import("./belajar/arusDompet.js");
       await arusTick();
     });
+    // ARUS DOMPET tahap 2 — STREAM PER TRANSAKSI (25 Sep 2026, cepat/streamPosisi.ts): websocket Helius logsSubscribe
+    // untuk ≤ 3 posisi PANAS Solana, event pump.fun/PumpSwap didekode dari log (tanpa getTransaction), state per detik.
+    // Tick 15 dtk hanya memilih target; flag arusDompet.stream (default false) — mati → soket ditutup, snapshot mengambil alih.
+    registerJob("arus-stream", () => 15_000, async () => {
+      const m = await import("./cepat/streamPosisi.js");
+      if (!getConfig().arusDompet.stream) { m.hentikanStreamPosisi(); return; }
+      await m.streamPosisiTick();
+    });
     // RISET NEW PAIR (24 Sep 2026): radar kandidat tiap 5 mnt + paper (isi putusan Claude, exit bertahap) tiap 60 dtk.
     registerJob("riset-np", () => 300_000, async () => {
       if (!getConfig().risetNp.aktif) return;

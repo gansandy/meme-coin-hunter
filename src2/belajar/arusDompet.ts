@@ -13,8 +13,9 @@
 // ≤ 10 panggilan GMGN/menit (jendela geser); kelebihan permintaan → turunkan tingkat posisi paling dingin dulu.
 // Hormati ban/401: host di-ban (util/http), rank GMGN ditahan (401 beruntun), order live berjalan, atau hasil kosong
 // beruntun ≥ 3 → tahan 10 mnt.
-// STREAM (agen berikutnya): `terimaKejadianStream(trade)` = titik sambung — trade on-chain per transaksi mengalir ke
-// logika state/kartu yang SAMA; token yang sedang di-stream tidak lagi menghasilkan kejadian dari beda snapshot (anti dobel).
+// STREAM (tahap 2, src2/cepat/streamPosisi.ts): trade on-chain per transaksi (websocket Helius) untuk posisi PANAS Solana
+// mengalir ke logika state/kartu yang SAMA (nilaiArus, putuskanKartu); token yang sedang di-stream tidak lagi menghasilkan
+// kejadian dari beda snapshot (anti dobel, tandaiStreamArus). `terimaKejadianStream(trade)` = jalur satu-trade lama (uji/CLI).
 //
 // BELUM MENGUBAH EXIT ARM MANA PUN: state disimpan untuk dievaluasi. Exit berbasis arus (mis. jual saat DISTRIBUSI)
 // MENUNGGU hasil backtest arus (docs/riset/skrip/arus-bt/HASIL-ARUS.md). Ambang di AMBANG_ARUS = v0 sementara.
@@ -511,10 +512,16 @@ function simpanKejadian(db: Database.Database, chain: string, ca: string, ts: nu
   }
 }
 
+/** Kejadian + ts (jendela di memori stream per transaksi — kejadian kedaluwarsa dibuang per detik). */
+export interface KejadianBerwaktu { ts: number; k: KejadianArus }
+
+function kejadianJendelaTs(db: Database.Database, chain: string, ca: string, nowMs: number): KejadianBerwaktu[] {
+  return (db.prepare("SELECT ts, wallet, jenis, pct_tas, usd, kelas FROM arus_kejadian WHERE chain = ? AND ca = ? AND ts > ? AND ts <= ?")
+    .all(chain, ca, nowMs - AMBANG_ARUS.jendelaMs, nowMs) as Array<{ ts: number; wallet: string; jenis: JenisKejadian; pct_tas: number | null; usd: number | null; kelas: string | null }>)
+    .map((r) => ({ ts: r.ts, k: { wallet: r.wallet, jenis: r.jenis, pctTas: r.pct_tas, usd: r.usd, kelas: (r.kelas ? r.kelas.split(",") : ["UNKNOWN"]) as KelasWallet[], jumlahLama: null, jumlahBaru: null } }));
+}
 function kejadianJendela(db: Database.Database, chain: string, ca: string, nowMs: number): KejadianArus[] {
-  return (db.prepare("SELECT wallet, jenis, pct_tas, usd, kelas FROM arus_kejadian WHERE chain = ? AND ca = ? AND ts > ? AND ts <= ?")
-    .all(chain, ca, nowMs - AMBANG_ARUS.jendelaMs, nowMs) as Array<{ wallet: string; jenis: JenisKejadian; pct_tas: number | null; usd: number | null; kelas: string | null }>)
-    .map((r) => ({ wallet: r.wallet, jenis: r.jenis, pctTas: r.pct_tas, usd: r.usd, kelas: (r.kelas ? r.kelas.split(",") : ["UNKNOWN"]) as KelasWallet[], jumlahLama: null, jumlahBaru: null }));
+  return kejadianJendelaTs(db, chain, ca, nowMs).map((x) => x.k);
 }
 
 function stateTerakhir(db: Database.Database, chain: string, ca: string): StateArus | null {
@@ -573,10 +580,14 @@ export interface HasilProses {
 const streamAktifSampai = new Map<string, number>();
 const STREAM_BERLAKU_MS = 5 * MENIT;
 
-function evaluasi(db: Database.Database, pos: { chain: string; ca: string; sumber: string[] }, nowMs: number, kejadianBaru: KejadianArus[], snapshotKini: SnapshotArus | null,
-  tingkat: TingkatPantau | null, pasarTk: { tingkat: PasarTingkat; holderKini: number | null; holderLalu: number | null } | null, adaPembanding: boolean): HasilProses {
-  const { chain, ca } = pos;
-  const jendela = kejadianJendela(db, chain, ca, nowMs);
+type PasarTk = { tingkat: PasarTingkat; holderKini: number | null; holderLalu: number | null };
+
+/** Konteks pasar satu token dari DB (snapshot kini, top-10 60 mnt, holder_count, beli terakhir, awal pengamatan, profil holder).
+ *  Dipakai evaluasi snapshot DAN stream per transaksi (stream memuatnya ≤ 1×/30 dtk, bukan per trade). */
+export interface KonteksArus {
+  kini: SnapshotArus | null; top10: number | null; pt: PasarTk; beliTerakhir: number | null; sejak: number | null; profil: Map<string, ProfilWallet>;
+}
+function muatKonteks(db: Database.Database, chain: string, ca: string, nowMs: number, snapshotKini: SnapshotArus | null, pasarTk: PasarTk | null): KonteksArus {
   const kini = snapshotKini ?? (() => { const t = tsSnapshotTerakhir(db, chain, ca, nowMs + 1); return t === null ? null : muatSnapshot(db, chain, ca, t); })();
   let top10: number | null = null;
   if (kini) {
@@ -588,20 +599,37 @@ function evaluasi(db: Database.Database, pos: { chain: string; ca: string; sumbe
   const pt = pasarTk ?? pasarDariSnapshot(db, chain, ca, nowMs);
   const beliTerakhir = (db.prepare("SELECT MAX(ts) t FROM arus_kejadian WHERE chain = ? AND ca = ? AND jenis IN ('MASUK','TAMBAH')").get(chain, ca) as { t: number | null }).t;
   const sejak = (db.prepare("SELECT MIN(ts) t FROM arus_snapshot WHERE chain = ? AND ca = ?").get(chain, ca) as { t: number | null }).t;
-  const pasar: PasarArus = { nowMs, adaPembanding, snapshotKini: kini, top10TurunPct: top10, holderCountKini: pt.holderKini, holderCountLalu: pt.holderLalu, beliTerakhirMs: beliTerakhir, pengamatanSejakMs: sejak };
-  const nilai = nilaiArus(jendela, profil, pasar);
-  const stateLama = stateTerakhir(db, chain, ca);
+  return { kini, top10, pt, beliTerakhir, sejak, profil };
+}
+
+/** PasarArus untuk nilaiArus dari konteks (+ beli terakhir yang mungkin lebih baru dari DB — stream). */
+export function pasarDariKonteks(k: KonteksArus, nowMs: number, adaPembanding: boolean, beliTerakhirMs: number | null = k.beliTerakhir): PasarArus {
+  return { nowMs, adaPembanding, snapshotKini: k.kini, top10TurunPct: k.top10, holderCountKini: k.pt.holderKini, holderCountLalu: k.pt.holderLalu, beliTerakhirMs, pengamatanSejakMs: k.sejak };
+}
+
+/** Kartu bersama snapshot & stream: perluKartu (state berubah / kejadian besar) + batas global 10/jam (kv arus_kartu_log). */
+export function putuskanKartu(db: Database.Database, o: { chain: string; ca: string; sumber: string[]; stateLama: StateArus | null; nilai: HasilNilaiArus; kejadianBaru: KejadianArus[]; jendela: KejadianArus[]; tingkat: TingkatPantau | null; sym?: string }, nowMs: number): string | null {
+  if (!perluKartu(o.stateLama, o.nilai.state, o.kejadianBaru.some(kejadianBesar))) return null;
+  const log = kvGetJson<number[]>("arus_kartu_log", []).filter((t) => nowMs - t < JAM);
+  if (!bolehKartuJam(log, nowMs)) return null;
+  kvSetJson("arus_kartu_log", [...log, nowMs]);
+  return susunKartuArus({ sym: o.sym ?? simbol(db, o.chain, o.ca), chain: o.chain, ca: o.ca, stateLama: o.stateLama, nilai: o.nilai, kejadian: o.jendela.length ? o.jendela : o.kejadianBaru, tingkat: o.tingkat, sumber: o.sumber });
+}
+
+const sisipState = (db: Database.Database, chain: string, ca: string, ts: number, nilai: HasilNilaiArus, tingkat: TingkatPantau | null, pasarTingkat: PasarTingkat | null, ekstra: Record<string, unknown> = {}) =>
   db.prepare("INSERT OR REPLACE INTO arus_state (chain, ca, ts, state, tingkat, skor_json, alasan) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .run(chain, ca, nowMs, nilai.state, tingkat, JSON.stringify({ ...nilai.ringkas, pasar: pt.tingkat, ambang: AMBANG_ARUS.versi }), nilai.alasan.join(" | "));
-  let kartu: string | null = null;
-  const adaBesar = kejadianBaru.some(kejadianBesar);
-  if (perluKartu(stateLama, nilai.state, adaBesar)) {
-    const log = kvGetJson<number[]>("arus_kartu_log", []).filter((t) => nowMs - t < JAM);
-    if (bolehKartuJam(log, nowMs)) {
-      kartu = susunKartuArus({ sym: simbol(db, chain, ca), chain, ca, stateLama, nilai, kejadian: jendela.length ? jendela : kejadianBaru, tingkat, sumber: pos.sumber });
-      kvSetJson("arus_kartu_log", [...log, nowMs]);
-    }
-  }
+    .run(chain, ca, ts, nilai.state, tingkat, JSON.stringify({ ...nilai.ringkas, pasar: pasarTingkat, ambang: AMBANG_ARUS.versi, ...ekstra }), nilai.alasan.join(" | "));
+
+function evaluasi(db: Database.Database, pos: { chain: string; ca: string; sumber: string[] }, nowMs: number, kejadianBaru: KejadianArus[], snapshotKini: SnapshotArus | null,
+  tingkat: TingkatPantau | null, pasarTk: PasarTk | null, adaPembanding: boolean, tanpaKartu = false): HasilProses {
+  const { chain, ca } = pos;
+  const jendela = kejadianJendela(db, chain, ca, nowMs);
+  const kt = muatKonteks(db, chain, ca, nowMs, snapshotKini, pasarTk);
+  const nilai = nilaiArus(jendela, kt.profil, pasarDariKonteks(kt, nowMs, adaPembanding));
+  const stateLama = stateTerakhir(db, chain, ca);
+  sisipState(db, chain, ca, nowMs, nilai, tingkat, kt.pt.tingkat);
+  // token sedang di-stream: kartu hanya dari mesin stream (penilaian per detik) — snapshot tidak ikut mengirim (anti dobel)
+  const kartu = tanpaKartu ? null : putuskanKartu(db, { chain, ca, sumber: pos.sumber, stateLama, nilai, kejadianBaru, jendela, tingkat }, nowMs);
   return { state: nilai.state, stateLama, kejadianBaru, nilai, kartu };
 }
 
@@ -623,9 +651,9 @@ export function prosesSnapshot(pos: { chain: string; ca: string; sumber: string[
   const lama = tLama === null ? null : muatSnapshot(db, chain, ca, tLama);
   const ins = db.prepare("INSERT OR REPLACE INTO arus_snapshot (chain, ca, ts, wallet, jumlah_token, usd, tags) VALUES (?, ?, ?, ?, ?, ?, ?)");
   let kej: KejadianArus[] = [];
+  const streamAktif = (streamAktifSampai.get(kunciPos(chain, ca)) ?? 0) > nowMs;
   db.transaction(() => {
     for (const h of baru.holders) ins.run(chain, ca, nowMs, h.wallet, h.jumlah, h.usd, h.tags.join(","));
-    const streamAktif = (streamAktifSampai.get(kunciPos(chain, ca)) ?? 0) > nowMs;
     if (lama && !streamAktif) {
       const profil = muatProfil(db, chain, [...lama.holders, ...baru.holders].filter((h) => !h.lp).map((h) => h.wallet));
       kej = bandingkanSnapshot(lama, baru, profil);
@@ -633,7 +661,7 @@ export function prosesSnapshot(pos: { chain: string; ca: string; sumber: string[
     }
   })();
   const adaPembanding = lama !== null || kejadianJendela(db, chain, ca, nowMs).length > 0;
-  return evaluasi(db, { chain, ca, sumber: pos.sumber }, nowMs, kej, baru, tingkat, null, adaPembanding);
+  return evaluasi(db, { chain, ca, sumber: pos.sumber }, nowMs, kej, baru, tingkat, null, adaPembanding, streamAktif);
 }
 
 // ---------- titik sambung STREAM on-chain (agen berikutnya) ----------
@@ -669,6 +697,46 @@ export function terimaKejadianStream(t: TradeStream, db: Database.Database = get
   const k: KejadianArus = { wallet: w, jenis, pctTas: pct, usd, kelas: kelasWallet([...(t.tags ?? []), ...(h?.tags ?? [])], tasUsd, profil, ambangWhale(kini)), jumlahLama: tas, jumlahBaru: null, profil };
   simpanKejadian(db, chain, ca, t.ts, [k]);
   return evaluasi(db, { chain, ca, sumber: t.sumber ?? ["stream"] }, t.ts, [k], kini, null, null, true);
+}
+
+// ---------- API stream per transaksi (tahap 2, src2/cepat/streamPosisi.ts) ----------
+/** Tandai token "sedang di-stream" sampai `sampaiMs` (0 = lepas → beda snapshot kembali menghasilkan kejadian: fallback). */
+export function tandaiStreamArus(chain: string, ca: string, sampaiMs: number): void {
+  const k = kunciPos(chain, normAlamat(chain, ca));
+  if (sampaiMs > 0) streamAktifSampai.set(k, sampaiMs); else streamAktifSampai.delete(k);
+}
+export function streamArusAktif(chain: string, ca: string, nowMs: number): boolean {
+  return (streamAktifSampai.get(kunciPos(chain, normAlamat(chain, ca))) ?? 0) > nowMs;
+}
+
+/** Konteks awal/segar untuk stream: konteks pasar + jendela kejadian 60 mnt (ber-ts) + state terakhir + simbol. Beberapa query
+ *  ringan — dipanggil saat berlangganan & ≤ 1×/30 dtk per token, BUKAN per trade. */
+export function konteksStream(db: Database.Database, chain: string, ca: string, nowMs: number): KonteksArus & { jendela: KejadianBerwaktu[]; stateLama: StateArus | null; sym: string } {
+  const c = normAlamat(chain, ca);
+  return { ...muatKonteks(db, chain, c, nowMs, null, null), jendela: kejadianJendelaTs(db, chain, c, nowMs), stateLama: stateTerakhir(db, chain, c), sym: simbol(db, chain, c) };
+}
+
+export interface BarisStream {
+  chain: string; ca: string;
+  kejadian: Array<{ ts: number; k: KejadianArus; ekstra?: Record<string, unknown> }>;
+  state: { ts: number; nilai: HasilNilaiArus; tingkat: TingkatPantau | null; pasar: PasarTingkat | null } | null;
+}
+/** Tulis batch stream (kejadian + state terakhir per token) dalam SATU transaksi — dipanggil tiap 5 dtk, bukan per trade. */
+export function simpanBatchStream(db: Database.Database, baris: BarisStream[]): { kejadian: number; state: number } {
+  const ins = db.prepare("INSERT INTO arus_kejadian (chain, ca, ts, wallet, jenis, pct_tas, usd, kelas, profil_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+  let nk = 0, ns = 0;
+  db.transaction(() => {
+    for (const b of baris) {
+      const ca = normAlamat(b.chain, b.ca);
+      for (const { ts, k, ekstra } of b.kejadian) {
+        const pj = JSON.stringify({ ...(k.profil ?? {}), sumber: "stream", jumlahLama: k.jumlahLama, jumlahBaru: k.jumlahBaru, ...(ekstra ?? {}) });
+        ins.run(b.chain, ca, ts, k.wallet, k.jenis, k.pctTas, k.usd, k.kelas.join(","), pj);
+        nk++;
+      }
+      if (b.state) { sisipState(db, b.chain, ca, b.state.ts, b.state.nilai, b.state.tingkat, b.state.pasar, { sumber: "stream" }); ns++; }
+    }
+  })();
+  return { kejadian: nk, state: ns };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

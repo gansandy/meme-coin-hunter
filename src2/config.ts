@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -2364,6 +2364,18 @@ export const ConfigSchema = z.object({
     handleTambahan: z.array(z.string()).default(["rugdalio"]), // di luar trader_inti / edge_trader_solana
     wss: z.record(z.string(), z.string()).default({}),        // URL WebSocket per chain; kosong = turunkan dari fomoWallet.rpc
   }).default({ aktif: true, chains: ["solana"], maksWallet: 50, sambungUlangDetik: 15, maksTxPerDetik: 2, minUsdCatat: 0, handleTambahan: ["rugdalio"], wss: {} }),
+  // ARUS DOMPET tahap 2 — STREAM PER TRANSAKSI (25 Sep 2026, src2/cepat/streamPosisi.ts; pemilik: "kalau lonjakan kencang di
+  // market kecil ya per detik"). Satu WebSocket Helius `logsSubscribe {mentions:[mint]}` untuk ≤ maksLangganan posisi PANAS
+  // Solana; event pump.fun TradeEvent & PumpSwap Buy/SellEvent didekode dari log (TANPA getTransaction) → tas per wallet
+  // berjalan → kejadian arus + state per detik → kartu lewat logika arus. Pantauan saja, tidak mengubah exit. Default MATI.
+  arusDompet: z.object({
+    stream: z.boolean().default(false),
+    maksLangganan: z.number().int().min(1).max(3).default(3),
+    maksTradePerDetik: z.number().int().min(5).max(500).default(50),
+    maksAntrean: z.number().int().min(50).max(20_000).default(2_000),
+    tulisDetik: z.number().int().min(1).max(60).default(5),
+    lepasSesudahDetik: z.number().int().min(0).max(900).default(60), // turun dari PANAS selama ini → berhenti berlangganan
+  }).default({ stream: false, maksLangganan: 3, maksTradePerDetik: 50, maksAntrean: 2_000, tulisDetik: 5, lepasSesudahDetik: 60 }),
   // SEMESTA 30 (17 Sep 2026, kritik user: "proyek bagus itu cuma ada beberapa, paling 30 sehari, bukan beberapa ribu —
   // semestamu ngawur"): daftar ≤ maksToken token yang benar-benar diperhatikan pasar, dari sumber yang sudah ada
   // (dex_trending bersih, alert KOL banyak handle, posting grup alpha, beli wallet terbukti, meta tema, volume 1 jam).
