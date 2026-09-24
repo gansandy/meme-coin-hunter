@@ -17,7 +17,7 @@
 import { getDb, kvGet, kvSet, kvSetJson, kvGetJson } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { logger } from "../util/logger.js";
-import { notify } from "../events.js";
+import { notifyPipa } from "../events.js";
 import { getJson } from "../util/http.js";
 import { buildUrl, kunciOpenApi } from "../collectors/gmgnOpen.js";
 import { DEPS_ASLI, type DepsNoid } from "./noidKertas.js";
@@ -310,21 +310,34 @@ export async function radarNpTick(nowMs = Date.now(), deps: DepsNoid = DEPS_ASLI
   return out;
 }
 
-/** Kabar putusan ENTRY/LIMIT/KELUAR baru ke chat utama bot; dipecah ≤ 3500 karakter, kursor maju sesudah semua potongan terkirim. */
+/** LAPORAN RISET FUNDAMENTAL (pemilik 24 Sep: "report fundamental kirim kan juga") → topik 🔬 DEEP ANALYSIS grup GanCrypto
+ *  (`/pasang deepAnalysis` di dalam topik; belum dipasang → chat utama bot). SEMUA putusan baru (ENTRY/LIMIT/PANTAU/HINDARI/KELUAR) dengan
+ *  thesis, invalidasi, sumber & MC as-of; satu pesan per kartu, kursor maju sesudah semua terkirim. Label jelas: PAPER, bukan saran beli. */
+const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const IKON: Record<string, string> = { ENTRY: "🟢", LIMIT: "🟡", PANTAU: "👀", HINDARI: "🔴", KELUAR: "⏏️" };
+export function susunLaporanNp(k: { ca: string; symbol: string | null; putusan: string; skor: number | null; thesis: string | null; invalidasi: string | null;
+  sumber_json: string | null; limit_mc: number | null; mc: number | null; twitter: string | null; website: string | null; sumber_temuan: string | null }): string {
+  let sumber: string[] = [];
+  try { sumber = (JSON.parse(k.sumber_json ?? "[]") as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 4); } catch { /* kosong */ }
+  const baris = [
+    `${IKON[k.putusan] ?? "•"} <b>RISET FUNDAMENTAL · ${esc(k.putusan)} · $${esc(k.symbol ?? "?")}</b> · SOLANA${k.skor !== null ? ` · skor ${k.skor}` : ""}`,
+    `MC saat terdeteksi ${k.mc ? `$${Math.round(k.mc / 1000)}K` : "?"}${k.limit_mc ? ` · LIMIT di MC ≤ $${Math.round(k.limit_mc / 1000)}K` : ""}${k.sumber_temuan ? ` · sumber ${esc(k.sumber_temuan)}` : ""}`,
+    `📝 ${esc((k.thesis ?? "").slice(0, 700))}`,
+    k.invalidasi ? `❌ batal bila: ${esc(k.invalidasi.slice(0, 250))}` : "",
+    [k.twitter ? `X: ${esc(k.twitter)}` : "", k.website ? `web: ${esc(k.website)}` : ""].filter(Boolean).join(" · "),
+    sumber.length ? `🔗 ${sumber.map(esc).join(" | ")}` : "",
+    `<code>${k.ca}</code>`,
+    `<i>PAPER (uji $5), bukan saran beli.</i>`,
+  ];
+  return baris.filter(Boolean).join("\n");
+}
 function kirimKabar(): void {
   const db = getDb();
   const kursor = Number(kvGet("riset_np_kabar") ?? 0);
-  const baris = db.prepare(`SELECT p.ca, n.symbol, p.putusan, p.thesis, p.limit_mc, p.pada FROM riset_np_putusan p LEFT JOIN riset_np n ON n.ca = p.ca
-    WHERE p.putusan IN ('ENTRY','LIMIT','KELUAR') AND p.pada > ? ORDER BY p.pada, p.id`).all(kursor) as Array<{ ca: string; symbol: string | null; putusan: string; thesis: string | null; limit_mc: number | null; pada: number }>;
+  const baris = db.prepare(`SELECT p.ca, n.symbol, p.putusan, p.skor, p.thesis, p.invalidasi, p.sumber_json, p.limit_mc, p.pada, n.mc, n.twitter, n.website, n.sumber_temuan
+    FROM riset_np_putusan p LEFT JOIN riset_np n ON n.ca = p.ca WHERE p.pada > ? ORDER BY p.pada, p.id LIMIT 30`).all(kursor) as Array<Parameters<typeof susunLaporanNp>[0] & { pada: number }>;
   if (!baris.length) return;
-  const kepala = "🔎 Riset new pair (PAPER, bukan live):";
-  let buf = "";
-  for (const k of baris) {
-    const entri = `${k.putusan} ${k.symbol ?? "?"} ${k.ca}${k.limit_mc ? ` @MC ≤ $${Math.round(k.limit_mc / 1000)}K` : ""}\n${(k.thesis ?? "").slice(0, 300)}`;
-    if (buf && buf.length + entri.length > 3500) { notify(`${kepala}\n${buf}`); buf = ""; }
-    buf += (buf ? "\n\n" : "") + entri;
-  }
-  if (buf) notify(`${kepala}\n${buf}`);
+  for (const k of baris) notifyPipa("forensik", susunLaporanNp(k));
   kvSet("riset_np_kabar", String(baris[baris.length - 1]!.pada));
 }
 
