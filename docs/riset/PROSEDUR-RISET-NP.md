@@ -72,3 +72,15 @@ Claude (bukan PDF/X) dan dicabut untuk jalur riset. Sumber: thread pr6spr 20 Agu
 - **Ukuran & jual (catatan, paper tetap $5):** pr6spr 3–10 % port per coin, ±5 % saat yakin; di 2× jual 25–50 %, sisanya ditahan bila bagus.
 - **Keterbatasan jujur:** pr6spr masuk dalam hitungan menit (pra-bond); putaran kita 30 mnt → cocok untuk PROYEK yang butuh jam
   (X7: CA baru diumumkan beberapa jam kemudian), kurang cocok untuk meme cepat.
+
+## Cara memilih token Lord Jewawut (dari tweet & balasannya 24 Sep) — dipakai di checklist riset
+1. **Proyek masih jalan?** dev update, kolaborasi nama besar (contoh $PAIR: "holder strong + increasing, project still running, dev keeps
+   updating + lots of collaborations with some big names").
+2. **Narasi masih relevan?** pair meta (memecoin di-pair saham token: ORBIO↔NVDA, OPTIMUS↔Tesla, Agrippa↔META) & musim ekosistem
+   ("RBNHD SZN / PNS SZN").
+3. **Siapa yang shill?** CT/KOL besar yang ikut.
+4. **Holder** kuat & bertambah.
+5. **Chain hidup?** "kalau volume chain tidak oke, proyek bagus pun chart beku" — bandingkan volume chain (DexScreener).
+6. **Token aktif?** volume 1h/4h/24h + jumlah tx beli vs jual.
+7. **Masuk bertingkat:** tangga 3 level MC di dip (mis. 15–11–6 jt), DCA 10/20/70 %, tidak pernah all in, sisakan ±10 % saat exit;
+   "TP/SL sesuai conviction", "slow cook". Diukur lewat paper `tangga_kol` (src2/belajar/tanggaKol.ts).
