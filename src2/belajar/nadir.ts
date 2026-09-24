@@ -188,6 +188,8 @@ export async function nadirTick(nowMs = Date.now()): Promise<{ baru: number; pic
     );
     if (hasil.jenis === "picu") {
       for (const g of grupTarget) {
+        // saringan chain per grup (25 Sep: nadir_tangga_t1 hanya Solana — di Robinhood tangga terbukti lebih buruk)
+        if (g.chains && g.chains.length && !g.chains.includes(r.chain as Chain)) continue;
         void import("./ujiKertas.js").then((m) => m.catatCaUji(g, r.ca, r.chain as Chain, "nadir", nowMs, nowMs))
           .catch((err) => logger.warn({ err: String(err), grup: g.nama, ca: r.ca }, "nadir: catatCaUji gagal"));
       }
