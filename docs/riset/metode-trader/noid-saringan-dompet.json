@@ -1,0 +1,85 @@
+{
+  "dibuat": "2026-09-25T03:08+07:00",
+  "sumber": {
+    "db_server": "root@100.79.160.47:/opt/memehunter/data/hunter.db (readonly, PRAGMA table_info dulu)",
+    "tabel_terpakai": {
+      "uji_kertas": "grup 'awsnum' (677 baris) & 'wa_noin' (13 baris): ca, pada, mc_masuk, lolos_filter, puncak_x",
+      "dm_pantau": "teks pesan MENTAH tersimpan (kolom teks, ≤4000 char) untuk pengirim yang lolos filter privasi WA (noid & hiieell) DAN semua pesan channel Telegram awsnumsignal (beberapa sub-bot: awsgmgnsignalbot 🎯 sinyal awal, awsmemebot 🚨 SIGNAL, awsjupbot 🪐/🔄 update). dari = 'wa:moonchad/noid' (137 baris) atau 'awsnumsignal/<subbot>'",
+      "noid_kertas": "39 baris, paper 3-aturan noid (bukan sumber teks)",
+      "badi_pesan": "TIDAK relevan — itu channel Telegram MEMEBADI (grup lain), bukan WA noid"
+    },
+    "catatan_penting": "WA klienWa.ts (src2/wa/klienWa.ts) SENGAJA tidak menyimpan teks anggota lain (privasi) — hanya pengirim yang cocok config.ujiKertas.grup[].pengirim (noid, hiieell) yang teksnya masuk dm_pantau. Untungnya itu cukup: field 'teks' noid TERSIMPAN APA ADANYA, bukan cuma CA."
+  },
+  "temuan_noid_tanpa_teks_alasan": {
+    "ringkasan": "Ditinjau SEMUA 13 pesan WA noid + 1 pesan Telegram bertanda pengirim 'noid' di channel awsnumsignal sendiri — SEMUANYA hanya berisi CA (+ MC dibulatkan dalam format 'XXK' untuk pesan WA). Tidak ada kata, skor, atau label apa pun yang menjelaskan alasan pilihan.",
+    "format_wa": "[Moonchad Degen | SOLIDITAS 🚀] <CA> |  | <MC>K",
+    "contoh": [
+      "[Moonchad Degen | SOLIDITAS 🚀] F3kvoTJizdp4FXa2nD58uEyMvWktniKp2gHpfs3jXyuE |  | 11K",
+      "[Moonchad Degen | SOLIDITAS 🚀] 2Ya9cDjwTMSNhP79xj6emLQDoeRj5XNRLtjM7Fo8UN8s |  | 13K, boat kid Cir @234037750792244"
+    ],
+    "temuan_tambahan": "Ada 1 baris dm_pantau dari='awsnumsignal/noid' (bukan WA, tapi partisipan bernama 'noid' di dalam channel Telegram awsnumsignal itu sendiri) pada 2026-09-24T08:02:29Z memposting CA 82ezhRLK... (token SI) — 24 detik sesudah update awsnum '2X' pukul 08:02:05, jauh SESUDAH pesan WA-nya sendiri untuk token itu (04:08:33). Kemungkinan ini re-post/konfirmasi, bukan penemuan awal. Isinya juga cuma CA polos, tanpa teks."
+  },
+  "langkah_a_saringan": {
+    "cocok_10_dari_13": [
+      {"ca": "F3kvoTJizdp4FXa2nD58uEyMvWktniKp2gHpfs3jXyuE", "symbol": "RETIRE", "aws_mc": 28703, "noid_mc": 10497, "rasio_mc": 0.37, "jeda_menit": 7.8, "lolos_filter_kita": 0, "launchpad": "StonkFun(paired)"},
+      {"ca": "mMTLpmQkVjt1VvtdVnnemG2cbEtjMBPsm7YkiXkpump", "symbol": "Lumen", "aws_mc": 17018, "noid_mc": 29835, "rasio_mc": 1.75, "jeda_menit": 2.0, "lolos_filter_kita": 0, "launchpad": "pump.fun"},
+      {"ca": "vEctwJ4oXsrEGKTmEMz4fTJNftFutpmgR4hAmNiQSKU", "symbol": "PACK", "aws_mc": 23789, "noid_mc": 16991, "rasio_mc": 0.71, "jeda_menit": 18.4, "lolos_filter_kita": 0, "launchpad": "StonkFun(paired)"},
+      {"ca": "DNJFYWLrzHLKpDi3AM6xW7SjDLRY6CikYAKCqfJaEiQP", "symbol": "Meme", "aws_mc": 14023, "noid_mc": 49055, "rasio_mc": 3.50, "jeda_menit": 51.4, "lolos_filter_kita": 1, "launchpad": "pump.fun"},
+      {"ca": "6asL9CQSD4STkBmriyGKYyeqZbQSJuekXoDYJj94pump", "symbol": "BABYPUMP", "aws_mc": 11033, "noid_mc": 38599, "rasio_mc": 3.50, "jeda_menit": 234.8, "lolos_filter_kita": 0, "launchpad": "pump.fun"},
+      {"ca": "7qr8ZMoQhwnXqu4z2g7GVaupF6bsTVKf8TcmJWykSEND", "symbol": "ascat", "aws_mc": 19269, "noid_mc": 9753, "rasio_mc": 0.51, "jeda_menit": 11.2, "lolos_filter_kita": 1, "launchpad": "pump.fun"},
+      {"ca": "6tabWKDy8cUuuNLn5VnMkj8ijSmrKhGAprb8uBqV71Mf", "symbol": "RWT", "aws_mc": 36441, "noid_mc": 44726, "rasio_mc": 1.23, "jeda_menit": 49.9, "lolos_filter_kita": 0, "launchpad": "StonkFun(paired)"},
+      {"ca": "2r1QzuF3qG3Xq5NTNYG5XkPTsbUF3zWrdTs2JvGHpump", "symbol": "OTC", "aws_mc": 27930, "noid_mc": 129156, "rasio_mc": 4.62, "jeda_menit": 33.4, "lolos_filter_kita": 1, "launchpad": "pump.fun"},
+      {"ca": "GCdiWuRagkHuD3edSkc6GPzg3q42ojU2wZBQSbtoZHPq", "symbol": "helmet", "aws_mc": 9951, "noid_mc": 15923, "rasio_mc": 1.60, "jeda_menit": 2.5, "lolos_filter_kita": 0, "launchpad": "pump.fun"},
+      {"ca": "82ezhRLKdKwkSC9jkM3js1yf93VbmvLXNMPkBmompump", "symbol": "SI", "aws_mc": 12158, "noid_mc": 65705, "rasio_mc": 5.40, "jeda_menit": 15.8, "lolos_filter_kita": 1, "launchpad": "pump.fun"}
+    ],
+    "tanpa_awsnum_sebelumnya": ["8xtP7TNqK7ND5w7aJjJ1StVzYHqCV98SXdXx6UMspump", "SVDueWjgSPmdbDTxHWS6weAQqoNf4cyNieLBA2sG3gb", "2Ya9cDjwTMSNhP79xj6emLQDoeRj5XNRLtjM7Fo8UN8s"],
+    "populasi_pembanding": {
+      "jendela": "1790222913833-3600000 s/d 1790254763098 (aktif noid 24 Sep, ±1 jam sebelum pesan pertama s/d pesan terakhir)",
+      "total_sinyal_awal_awsnum_di_jendela": 259,
+      "diteruskan_noid": 10,
+      "tidak_diteruskan": 249
+    },
+    "statistik_fitur_saat_call_awal": {
+      "mc_usd": {"diteruskan_median": 20517, "diteruskan_rata2": 19306, "tidak_median": 10742, "tidak_rata2": 13890, "mann_whitney_p": 0.0109},
+      "vol1h_usd": {"diteruskan_median": 29572, "diteruskan_rata2": 26834, "tidak_median": 19349, "tidak_rata2": 24796, "mann_whitney_p": 0.204},
+      "net_buy_usd": {"diteruskan_median": 5253, "diteruskan_rata2": 5277, "tidak_median": 3004, "tidak_rata2": 3838, "mann_whitney_p": 0.0224},
+      "txns": {"diteruskan_median": 417, "tidak_median": 323},
+      "umur_menit_saat_call": {"diteruskan_contoh": [2,4,1,2,3,1,8], "tidak_median": 2}
+    },
+    "ambang_coba": [
+      {"mc_ge": 12000, "diteruskan_lolos": "8/10 (80%)", "tidak_lolos": "99/249 (40%)"},
+      {"mc_ge": 15000, "diteruskan_lolos": "6/10 (60%)", "tidak_lolos": "71/249 (29%)"},
+      {"mc_ge": 20000, "diteruskan_lolos": "5/10 (50%)", "tidak_lolos": "42/249 (17%)"},
+      {"netbuy_ge": 3000, "diteruskan_lolos": "9/10 (90%)", "tidak_lolos": "125/249 (50%)"},
+      {"netbuy_ge": 5000, "diteruskan_lolos": "5/10 (50%)", "tidak_lolos": "74/249 (30%)"}
+    ],
+    "kesimpulan_a": "Ada kecondongan statistik nyata (MC & net-buy saat call awal lebih tinggi pada yang diteruskan, p<0.05, tapi n=10 dan 3 metrik diuji — di bawah koreksi Bonferroni longgar 0,017 hanya MC yang lolos) — TAPI tidak ada ambang tunggal yang memisahkan bersih (pengayaan cuma ~2x, populasi kontrol tetap 17-50% lolos ambang manapun yang dicoba). rasio MC (noid/aws) sendiri tidak konsisten naik: 3 dari 10 malah turun (0,37x-0,71x) saat noid meneruskan. Jeda waktu 2-235 menit, tidak berpola. lolos_filter_kita hanya 4/10 (40%). Tidak ada teks/skor dari noid sama sekali (lihat temuan_noid_tanpa_teks_alasan) untuk dicocokkan. Kesimpulan paling jujur: TIDAK ADA aturan saringan sederhana yang bisa diandalkan dari n=13 ini; polanya lebih cocok dengan 'scan manual tidak sistematis dengan sedikit bias ke token yang sudah agak besar/aktif', sesuai perkataan pemilik sendiri."
+  },
+  "langkah_b_dompet": {
+    "metode": "token_traders (top100 profit) + token_holders (top100 %) GMGN /vas/api/v1/ per 13 CA, filter start_holding_at dalam jendela [waktu_call_awsnum_atau_noid-120mnt, waktu_pesan_noid+5mnt], buang addr_type!=0 (pool/exchange). 996 baris dompet dikumpulkan.",
+    "kandidat_muncul_ge_3_ca": [
+      {"dompet": "8psNvWTrdNTiVRNzAgsou9kETXNJm2SXZyaKuJraVRtf", "muncul_di_ca_noid": 5, "tag": "transfer_in (semua)", "muncul_di_kontrol_9": "6/9 — SANGAT UMUM, bukan penanda noid"},
+      {"dompet": "CyBiGyD1EunXXrNRsu6pKkCQPTbdZ9UTsxAum9twRcSt", "muncul_di_ca_noid": 3, "tag": "bundler", "muncul_di_kontrol_9": "0/9 (sampel kecil)"},
+      {"dompet": "9WwXHALYURoBX1boPygDaeVZ9hp3jW2VQfSvHSM74c1X", "muncul_di_ca_noid": 3, "tag": "campuran/bundler", "muncul_di_kontrol_9": "2/9"},
+      {"dompet": "8b5kXvEuM3LG2aG4DCdRjZHDFu3wPifdx5K8RMTY32ab", "muncul_di_ca_noid": 3, "tag": "paper_hands/bundler/top_holder", "muncul_di_kontrol_9": "0/9 (sampel kecil)"}
+    ],
+    "verifikasi_bitquery_trader_profile_7hari": [
+      {"dompet": "8psNvWTr...VRtf", "distinct_tokens_7h": 1748, "trade_count_7h": 19739, "win_rate": 0.40, "realized_pnl_usd_7h": -22809, "avg_hold_detik": 1981, "simpulan": "bot sapu masif, ~250 token/hari"},
+      {"dompet": "CyBiGyD1...RcSt", "distinct_tokens_7h": 1295, "trade_count_7h": 6711, "win_rate": 0.526, "realized_pnl_usd_7h": 13613, "avg_hold_detik": 32, "simpulan": "bot scalping super cepat (median hold 21 detik), ~185 token/hari"},
+      {"dompet": "9WwXHALY...4c1X", "distinct_tokens_7h": 70, "trade_count_7h": 90, "win_rate": 0.462, "realized_pnl_usd_7h": -166, "simpulan": "lebih kecil tapi tetap 10 token/hari, tidak selektif"},
+      {"dompet": "8b5kXvEu...T32ab", "distinct_tokens_7h": 169, "trade_count_7h": 609, "win_rate": 0.381, "realized_pnl_usd_7h": 522, "simpulan": "~24 token/hari, bot sapu sedang"}
+    ],
+    "kesimpulan_b": "TIDAK ADA kandidat 'dompet noid' yang kredibel. Keempat dompet yang muncul di ≥3 CA noid adalah bot penyapu multi-token umum (70-1.748 token berbeda per MINGGU di Bitquery) — kemunculan di 3-5 dari 13 CA noid sepenuhnya dijelaskan oleh basis-rate mereka menyentuh puluhan-ribuan token/minggu, bukan karena mengikuti noid. Dompet #1 bahkan terbukti langsung muncul di 6 dari 9 token KONTROL (awsnum yang TIDAK diteruskan noid) dengan tag identik — jelas bukan penanda eksklusif."
+  },
+  "langkah_c_rekomendasi": {
+    "aturan_paper_baru": "TIDAK direkomendasikan. Bukti langkah A terlalu lemah (ambang manapun masih 17-50% false-positive di populasi kontrol) untuk jadi aturan baru, dan memori 'jangan tambah aturan dulu' berlaku.",
+    "dompet_pantauan_baru": "TIDAK ADA — 4 kandidat semuanya bot generik terbukti via Bitquery, bukan penanda noid.",
+    "saran": "Biarkan paper wa_noin (grup uji_kertas) terus mengumpulkan data organik. noid tidak pernah menulis alasan tekstual di WA maupun saat ikut posting di channel awsnum sendiri — jadi metodenya TIDAK BISA disimpulkan dari teks, hanya bisa didekati statistik seperti di atas, dan n=13 masih terlalu kecil untuk itu."
+  },
+  "batasan": [
+    "Sampel 1 hari (24 Sep), 13 CA noid, 259 call awsnum pembanding — jauh dari cukup untuk kesimpulan kuat.",
+    "3 dari 13 CA noid tidak ditemukan awsnum sebelumnya di jendela data kami — mungkin awsnum memanggilnya sebelum jendela capture kita, atau noid memang dapat dari sumber lain kadang-kadang.",
+    "Kontrol dompet hanya 9 token (bukan seluruh 249) karena batas anggaran GMGN/waktu — cukup untuk membuktikan dompet #1 & #2 generik, tapi tidak membuktikan absennya dompet #3/#4 di kontrol (sampel kecil, 0/9 bisa saja kebetulan).",
+    "GMGN token_traders/holders dibatasi top-100 — dompet kecil di luar itu tidak pernah bisa ketemu meski benar-benar membeli."
+  ]
+}

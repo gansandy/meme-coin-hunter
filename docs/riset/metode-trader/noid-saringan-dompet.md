@@ -1,0 +1,131 @@
+# Admin WA "noid": kenapa dia meneruskan call awsnum tertentu, dan bisakah dompetnya dilacak
+
+Riset 25 Sep 2026 ±03:00 WIB (baca-saja). Data mentah: `noid-saringan-dompet.json`. Lanjutan dari
+`keterkaitan-awsnum-noid.md` (24-25 Sep) yang sudah menemukan 10/13 CA noid didahului awsnum.
+Sumber: DB server `uji_kertas` (grup `awsnum`/`wa_noin`), `dm_pantau` (teks mentah pesan noid & awsnum),
+GMGN web (`token_traders`/`token_holders`, tab browser terpisah, 35 request), Bitquery MCP (1 panggilan `trader_profile`,
+4 dompet sekaligus).
+
+## Ringkasan jujur (baca ini dulu)
+
+1. **noid tidak pernah menulis alasan.** Dibaca SEMUA 13 pesan WA-nya + 1 pesan dia sendiri di dalam channel Telegram
+   awsnumsignal (ternyata dia juga anggota di sana) — isinya **selalu cuma CA, di WA ditambah MC dibulatkan** ("...11K").
+   Tidak ada skor, label, atau kalimat alasan apa pun untuk dicocokkan dengan teks call awsnum.
+2. **Ada kecondongan statistik lemah, bukan aturan.** Dibandingkan 259 call awal awsnum di jendela aktif noid (10
+   diteruskan vs 249 tidak): MC saat call awal median **$20.517 vs $10.742** dan net-buy 1 jam **$5.253 vs $3.004**
+   pada yang diteruskan (uji Mann-Whitney p=0,011 dan p=0,022 — MC masih lolos koreksi Bonferroni longgar untuk 3
+   uji, net-buy borderline). Tapi **tidak ada ambang yang memisahkan bersih**: MC ≥ $12K menangkap 80% yang
+   diteruskan tapi juga 40% populasi kontrol (cuma pengayaan ~2×). Rasio MC noid/awsnum sendiri **tidak konsisten
+   naik** — 3 dari 10 malah turun 29-63% saat diteruskan. Jeda waktu 2-235 menit, tidak berpola.
+3. **Tidak ada dompet "noid" yang kredibel.** 4 dompet muncul di ≥3 dari 13 jendela pra-pesan CA noid, tapi Bitquery
+   membuktikan semuanya bot penyapu multi-token umum (70-1.748 token BERBEDA per minggu, ribuan transaksi/minggu).
+   Dompet paling sering muncul (5/13) bahkan terbukti langsung muncul di 6 dari 9 token KONTROL (awsnum yang TIDAK
+   diteruskan noid) dengan tag identik ("transfer_in") — jelas bukan penanda eksklusif noid.
+
+## 1. Sumber data & di mana letaknya
+
+| kebutuhan | tabel/lokasi | catatan |
+|---|---|---|
+| CA + waktu + MC call noid & awsnum | `uji_kertas` (grup `wa_noin`=13, `awsnum`=677) | dipakai juga di riset sebelumnya |
+| **teks mentah pesan noid** | `dm_pantau` WHERE `dari LIKE 'wa:moonchad/noid%'` | tersimpan (bukan cuma CA) karena `klienWa.ts` menyimpan `teks` untuk pengirim yang lolos filter privasi (noid & hiieell) |
+| **teks mentah call awsnum** (MC, volume, holder, age, launchpad, dev) | `dm_pantau` WHERE `dari LIKE 'awsnumsignal/%'` | beberapa sub-bot: `awsgmgnsignalbot` (🎯 sinyal awal + update 🚀 NX), `awsmemebot` (🚨 SIGNAL "passed N filters"), `awsjupbot` (🪐/🔄 update pasca migrasi) |
+| noid postingan di channel awsnum sendiri | `dm_pantau` dari `awsnumsignal/noid` | 1 baris ditemukan, isinya cuma CA |
+| `badi_pesan` (channel Telegram **MEMEBADI**) | BUKAN sumber noid — grup lain (BADI plan), diperiksa lalu dibuang |
+
+`PRAGMA table_info` dijalankan lebih dulu pada 15 tabel kandidat sebelum menemukan `dm_pantau.teks` sebagai sumber yang benar.
+
+## 2. Langkah A — saringan noid (kuantitatif, karena teksnya kosong)
+
+10 dari 13 CA noid dicocokkan ke call awsnum awal (🎯) di `dm_pantau`, sama seperti riset sebelumnya:
+
+| CA (simbol) | MC awsnum | MC noid | rasio | jeda (mnt) | lolos filter kita | launchpad |
+|---|---:|---:|---:|---:|---:|---|
+| RETIRE | $28.703 | $10.497 | **0,37×** | 7,8 | tidak | StonkFun (paired) |
+| Lumen | $17.018 | $29.835 | 1,75× | 2,0 | tidak | pump.fun |
+| PACK | $23.789 | $16.991 | 0,71× | 18,4 | tidak | StonkFun (paired) |
+| Meme | $14.023 | $49.055 | 3,50× | 51,4 | **ya** | pump.fun |
+| BABYPUMP | $11.033 | $38.599 | 3,50× | 234,8 | tidak | pump.fun |
+| ascat | $19.269 | $9.753 | **0,51×** | 11,2 | **ya** | pump.fun |
+| RWT | $36.441 | $44.726 | 1,23× | 49,9 | tidak | StonkFun (paired) |
+| OTC | $27.930 | $129.156 | 4,62× | 33,4 | **ya** | pump.fun |
+| helmet | $9.951 | $15.923 | 1,60× | 2,5 | tidak | pump.fun |
+| SI | $12.158 | $65.705 | 5,40× | 15,8 | **ya** | pump.fun |
+
+3 CA lain (TURF, SVDueWjg, 2Ya9cDjw) tidak ditemukan call awsnum sebelumnya di jendela data kita.
+
+**Populasi pembanding**: 259 sinyal awal awsnum (🎯) selama jendela aktif noid 24 Sep (±1 jam sebelum pesan
+pertama s/d pesan terakhir noid), 10 di antaranya diteruskan noid, 249 tidak. Fitur diambil langsung dari teks
+GMGN di call awal (MC, Volume 1h, Net buy, Txns, Holders):
+
+| fitur (saat call awal) | diteruskan (n=10) | tidak diteruskan (n=249) | p (Mann-Whitney) |
+|---|---:|---:|---:|
+| MC | median $20.517 | median $10.742 | **0,011** |
+| Volume 1h | median $29.572 | median $19.349 | 0,204 |
+| Net buy 1h | median $5.253 | median $3.004 | **0,022** |
+| Txns | median 417 | median 323 | — |
+
+Ambang dicoba (semua bocor, tidak ada yang memisahkan bersih):
+
+| ambang | diteruskan lolos | kontrol lolos |
+|---|---|---|
+| MC ≥ $12K | 8/10 (80%) | 99/249 (40%) |
+| MC ≥ $20K | 5/10 (50%) | 42/249 (17%) |
+| Net buy ≥ $3K | 9/10 (90%) | 125/249 (50%) |
+
+**Kesimpulan A**: ada kecondongan nyata secara statistik (MC & net-buy lebih tinggi saat call awal pada yang
+diteruskan, n=10 kecil tapi p<0,05), tapi bukan aturan yang bisa dipakai — pengayaan cuma ~2×, dan arah harga
+antara call awsnum → pesan noid **tidak konsisten** (3 dari 10 malah turun harga). Konsisten dengan penjelasan
+pemilik sendiri: "dia scan di sana, entah apa yang dia scan" — kemungkinan besar scan manual/tidak sistematis
+dengan sedikit bias ke token yang kelihatan sudah agak ramai, bukan filter algoritmik tetap.
+
+## 3. Langkah B — dompet noid
+
+**Metode**: untuk 13 CA (10 memakai jendela `[waktu call awsnum, waktu pesan noid + 5 mnt]`; 3 sisanya
+`[pesan noid − 120 mnt, pesan noid + 5 mnt]` karena tidak ada acuan awsnum), diambil `token_traders` (top-100
+profit) + `token_holders` (top-100 %) dari GMGN, difilter `start_holding_at` dalam jendela itu (SEBELUM noid
+memberi tahu komunitas), buang pool/exchange. 996 baris dompet terkumpul dari 13 token.
+
+4 dompet muncul di ≥3 dari 13 jendela:
+
+| dompet | muncul di CA noid | tag GMGN | muncul di 9 kontrol (awsnum TIDAK diteruskan) |
+|---|---:|---|---|
+| `8psNvWTrdNTiVRNzAgsou9kETXNJm2SXZyaKuJraVRtf` | 5 | transfer_in (semua) | **6/9** — sangat umum |
+| `CyBiGyD1EunXXrNRsu6pKkCQPTbdZ9UTsxAum9twRcSt` | 3 | bundler | 0/9 (sampel kecil) |
+| `9WwXHALYURoBX1boPygDaeVZ9hp3jW2VQfSvHSM74c1X` | 3 | campuran/bundler | 2/9 |
+| `8b5kXvEuM3LG2aG4DCdRjZHDFu3wPifdx5K8RMTY32ab` | 3 | paper_hands/bundler/top_holder | 0/9 (sampel kecil) |
+
+Verifikasi Bitquery `trader_profile` (jendela 7 hari, 1 panggilan untuk 4 dompet sekaligus):
+
+| dompet | token berbeda/7hari | trade/7hari | win rate | PnL realisasi/7hari | catatan |
+|---|---:|---:|---:|---:|---|
+| `8psNvWTr…VRtf` | **1.748** | 19.739 | 40% | −$22.809 | bot sapu masif, ±250 token/hari |
+| `CyBiGyD1…RcSt` | **1.295** | 6.711 | 53% | +$13.613 | scalping super cepat, median hold **21 detik** |
+| `9WwXHALY…4c1X` | 70 | 90 | 46% | −$166 | kecil tapi tetap 10 token/hari |
+| `8b5kXvEu…T32ab` | 169 | 609 | 38% | +$522 | ±24 token/hari |
+
+**Kesimpulan B**: tidak ada kandidat "dompet noid" yang kredibel. Keempatnya adalah bot penyapu multi-token
+generik yang menyentuh puluhan sampai ribuan token per minggu — kemunculan di 3-5 dari 13 CA noid sepenuhnya
+konsisten dengan basis-rate mereka, bukan karena mengikuti noid secara spesifik. Dompet teratas (5/13) bahkan
+terbukti langsung muncul di 6 dari 9 token kontrol dengan tag identik.
+
+## 4. Langkah C — rekomendasi
+
+- **Aturan paper baru**: TIDAK direkomendasikan. Bukti langkah A terlalu lemah (ambang manapun masih 17-50%
+  lolos di populasi kontrol) untuk jadi aturan baru, dan sejalan dengan catatan "jangan tambah aturan dulu".
+- **Dompet pantauan baru**: TIDAK ADA — 4 kandidat semuanya bot generik terverifikasi Bitquery.
+- **Saran**: biarkan paper `wa_noin` terus jalan mengumpulkan data organik. Karena noid tidak pernah menulis
+  alasan tekstual di WA maupun saat dia sendiri posting di channel awsnum, metodenya tidak bisa disimpulkan dari
+  teks — hanya bisa didekati statistik seperti di atas, dan n=13 masih jauh dari cukup.
+
+## Batasan
+
+- Sampel 1 hari (24 Sep), 13 CA noid, 259 call awsnum pembanding — kecil untuk kesimpulan kuat.
+- 3 dari 13 CA noid tidak ketemu call awsnum sebelumnya di jendela data kita (mungkin sebelum jendela capture,
+  atau noid memang kadang dapat dari sumber lain).
+- Kontrol dompet hanya 9 token (bukan seluruh 249) karena batas waktu/anggaran — cukup membuktikan 2 dompet
+  generik, tapi 0/9 untuk 2 dompet lain bisa saja kebetulan sampel kecil (basis-rate 7-hari Bitquery mereka
+  tetap membuktikan keduanya juga bot bervolume tinggi, bukan pelacak spesifik).
+- GMGN `token_traders`/`token_holders` dibatasi top-100 — dompet kecil di luar itu tak akan pernah ketemu.
+- Anggaran dipakai: ±35 request GMGN (dari 250), 1 panggilan Bitquery (dari 15), ±45 menit.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
