@@ -1,0 +1,539 @@
+{
+  "ringkasanData": {
+    "totalKartu": 985,
+    "tanpaTokenRow": 0,
+    "tanpaSnapshot": 32,
+    "event": 953,
+    "horizonTerpotong": 671,
+    "matang": 282
+  },
+  "kerapatanSnapshot": {
+    "global": {
+      "nGap": 19078,
+      "median": 60.275
+    },
+    "perChain": {
+      "solana": {
+        "nGap": 7256,
+        "median": 60.451
+      },
+      "robinhood": {
+        "nGap": 11822,
+        "median": 60.186
+      }
+    }
+  },
+  "tanpaData": {
+    "global": {
+      "P5": 210,
+      "P10": 206,
+      "P5K": 210
+    },
+    "perChain": {
+      "solana": {
+        "P5": 93,
+        "P10": 83,
+        "P5K": 93
+      },
+      "robinhood": {
+        "P5": 117,
+        "P10": 123,
+        "P5K": 117
+      }
+    }
+  },
+  "laporan": {
+    "solana": {
+      "semua": {
+        "BASE": {
+          "n": 393,
+          "totalUSD": 183.76924840064422,
+          "meanPct": 0.09352124600541718,
+          "win": 0.3384223918575064,
+          "pnlTanpa2TerbaikUSD": 164.52256090064435,
+          "rugiRataPosisiRugiPct": -0.5657012161218331,
+          "nTanpaData": 0
+        },
+        "P5": {
+          "n": 393,
+          "totalUSD": 39.48971952789908,
+          "meanPct": 0.021687896300286322,
+          "win": 0.21119592875318066,
+          "pnlTanpa2TerbaikUSD": 18.60418976490799,
+          "rugiRataPosisiRugiPct": -0.33516284557646264,
+          "nTanpaData": 93
+        },
+        "P10": {
+          "n": 393,
+          "totalUSD": 42.47640494432625,
+          "meanPct": 0.01705002226572468,
+          "win": 0.21628498727735368,
+          "pnlTanpa2TerbaikUSD": 20.527980495681778,
+          "rugiRataPosisiRugiPct": -0.3396361365176279,
+          "nTanpaData": 83
+        },
+        "P5K": {
+          "n": 393,
+          "totalUSD": 70.36233465283242,
+          "meanPct": 0.053110405333297105,
+          "win": 0.2951653944020356,
+          "pnlTanpa2TerbaikUSD": 49.476804889841254,
+          "rugiRataPosisiRugiPct": -0.46630051968777153,
+          "nTanpaData": 93
+        }
+      },
+      "matang": {
+        "BASE": {
+          "n": 104,
+          "totalUSD": 381.6780754404787,
+          "meanPct": 0.7339962989239969,
+          "win": 0.6538461538461539,
+          "pnlTanpa2TerbaikUSD": 362.43138794047866,
+          "rugiRataPosisiRugiPct": -0.47688499383761357,
+          "nTanpaData": 0
+        },
+        "P5": {
+          "n": 104,
+          "totalUSD": 166.9807852640336,
+          "meanPct": 0.5289742003979424,
+          "win": 0.4519230769230769,
+          "pnlTanpa2TerbaikUSD": 146.2903137616346,
+          "rugiRataPosisiRugiPct": -0.22232233003784183,
+          "nTanpaData": 40
+        },
+        "P10": {
+          "n": 104,
+          "totalUSD": 169.17498382805675,
+          "meanPct": 0.5156660879117279,
+          "win": 0.4519230769230769,
+          "pnlTanpa2TerbaikUSD": 147.43378796309705,
+          "rugiRataPosisiRugiPct": -0.23069145553460754,
+          "nTanpaData": 29
+        },
+        "P5K": {
+          "n": 104,
+          "totalUSD": 189.74987091571668,
+          "meanPct": 0.6165476067505693,
+          "win": 0.5961538461538461,
+          "pnlTanpa2TerbaikUSD": 169.05939941331772,
+          "rugiRataPosisiRugiPct": -0.43398505226966094,
+          "nTanpaData": 40
+        }
+      },
+      "perPeriode": {
+        "3-13Sep": {
+          "semua": {
+            "BASE": {
+              "n": 194,
+              "totalUSD": 151.66614502617102,
+              "meanPct": 0.1563568505424445,
+              "win": 0.3556701030927835,
+              "pnlTanpa2TerbaikUSD": 132.41945752617156,
+              "rugiRataPosisiRugiPct": -0.5090328063313106,
+              "nTanpaData": 0
+            },
+            "P5": {
+              "n": 194,
+              "totalUSD": 120.59441177264594,
+              "meanPct": 0.1682119157526049,
+              "win": 0.29896907216494845,
+              "pnlTanpa2TerbaikUSD": 99.70888200965568,
+              "rugiRataPosisiRugiPct": -0.32086414870847774,
+              "nTanpaData": 88
+            },
+            "P10": {
+              "n": 194,
+              "totalUSD": 75.27364107795162,
+              "meanPct": 0.11883655273119537,
+              "win": 0.28350515463917525,
+              "pnlTanpa2TerbaikUSD": 53.930221563385594,
+              "rugiRataPosisiRugiPct": -0.35240547037073516,
+              "nTanpaData": 81
+            },
+            "P5K": {
+              "n": 194,
+              "totalUSD": 105.58011869167699,
+              "meanPct": 0.13725461043101933,
+              "win": 0.3247422680412371,
+              "pnlTanpa2TerbaikUSD": 84.69458892868663,
+              "rugiRataPosisiRugiPct": -0.41792977330301173,
+              "nTanpaData": 88
+            }
+          },
+          "matang": {
+            "BASE": {
+              "n": 66,
+              "totalUSD": 295.37226706040724,
+              "meanPct": 0.8950674759406284,
+              "win": 0.6818181818181818,
+              "pnlTanpa2TerbaikUSD": 276.1255795604072,
+              "rugiRataPosisiRugiPct": -0.38384706523087897,
+              "nTanpaData": 0
+            },
+            "P5": {
+              "n": 66,
+              "totalUSD": 155.9788487506978,
+              "meanPct": 0.8065011810682875,
+              "win": 0.6060606060606061,
+              "pnlTanpa2TerbaikUSD": 135.28837724829881,
+              "rugiRataPosisiRugiPct": -0.2358872074602256,
+              "nTanpaData": 40
+            },
+            "P10": {
+              "n": 66,
+              "totalUSD": 139.94843718503347,
+              "meanPct": 0.7362590032246291,
+              "win": 0.5454545454545454,
+              "pnlTanpa2TerbaikUSD": 118.89955576156902,
+              "rugiRataPosisiRugiPct": -0.20247924513702747,
+              "nTanpaData": 29
+            },
+            "P5K": {
+              "n": 66,
+              "totalUSD": 162.998750252611,
+              "meanPct": 0.8490460386556399,
+              "win": 0.6515151515151515,
+              "pnlTanpa2TerbaikUSD": 142.30827875021197,
+              "rugiRataPosisiRugiPct": -0.33048553129048125,
+              "nTanpaData": 40
+            }
+          }
+        },
+        "14-24Sep": {
+          "semua": {
+            "BASE": {
+              "n": 199,
+              "totalUSD": 32.10310337447323,
+              "meanPct": 0.032264425501983156,
+              "win": 0.32160804020100503,
+              "pnlTanpa2TerbaikUSD": 12.85641587447358,
+              "rugiRataPosisiRugiPct": -0.618171965927873,
+              "nTanpaData": 0
+            },
+            "P5": {
+              "n": 199,
+              "totalUSD": -81.10469224474676,
+              "meanPct": -0.1211546151255923,
+              "win": 0.12562814070351758,
+              "pnlTanpa2TerbaikUSD": -101.07381300611736,
+              "rugiRataPosisiRugiPct": -0.34633883853075015,
+              "nTanpaData": 5
+            },
+            "P10": {
+              "n": 199,
+              "totalUSD": -32.79723613362534,
+              "meanPct": -0.0821790576855384,
+              "win": 0.1507537688442211,
+              "pnlTanpa2TerbaikUSD": -54.74566058226908,
+              "rugiRataPosisiRugiPct": -0.3291335483189183,
+              "nTanpaData": 2
+            },
+            "P5K": {
+              "n": 199,
+              "totalUSD": -35.217784038844634,
+              "meanPct": -0.028919623756944724,
+              "win": 0.2663316582914573,
+              "pnlTanpa2TerbaikUSD": -55.18690480021502,
+              "rugiRataPosisiRugiPct": -0.5097016688412208,
+              "nTanpaData": 5
+            }
+          },
+          "matang": {
+            "BASE": {
+              "n": 38,
+              "totalUSD": 86.30580838007134,
+              "meanPct": 0.45424109673721746,
+              "win": 0.6052631578947368,
+              "pnlTanpa2TerbaikUSD": 67.05912088007129,
+              "rugiRataPosisiRugiPct": -0.6071380938870419,
+              "nTanpaData": 0
+            },
+            "P5": {
+              "n": 38,
+              "totalUSD": 11.001936513335869,
+              "meanPct": 0.04695365502313231,
+              "win": 0.18421052631578946,
+              "pnlTanpa2TerbaikUSD": -8.515548197223136,
+              "rugiRataPosisiRugiPct": -0.2109453360706812,
+              "nTanpaData": 0
+            },
+            "P10": {
+              "n": 38,
+              "totalUSD": 29.226546643023273,
+              "meanPct": 0.1325310244735303,
+              "win": 0.2894736842105263,
+              "pnlTanpa2TerbaikUSD": 8.322734610695427,
+              "rugiRataPosisiRugiPct": -0.2620383559763631,
+              "nTanpaData": 0
+            },
+            "P5K": {
+              "n": 38,
+              "totalUSD": 26.751120663105795,
+              "meanPct": 0.21273454081018417,
+              "win": 0.5,
+              "pnlTanpa2TerbaikUSD": 7.23363595254678,
+              "rugiRataPosisiRugiPct": -0.5592739460865627,
+              "nTanpaData": 0
+            }
+          }
+        }
+      }
+    },
+    "robinhood": {
+      "semua": {
+        "BASE": {
+          "n": 560,
+          "totalUSD": -245.92212121090606,
+          "meanPct": -0.08782932900389494,
+          "win": 0.2982142857142857,
+          "pnlTanpa2TerbaikUSD": -265.1688087109062,
+          "rugiRataPosisiRugiPct": -0.5796359113333474,
+          "nTanpaData": 0
+        },
+        "P5": {
+          "n": 560,
+          "totalUSD": -128.51902578707157,
+          "meanPct": -0.09801293159987944,
+          "win": 0.1875,
+          "pnlTanpa2TerbaikUSD": -160.76418034282756,
+          "rugiRataPosisiRugiPct": -0.36407041835812703,
+          "nTanpaData": 117
+        },
+        "P10": {
+          "n": 560,
+          "totalUSD": -129.5245996507461,
+          "meanPct": -0.09047233594755383,
+          "win": 0.18571428571428572,
+          "pnlTanpa2TerbaikUSD": -159.66167202520748,
+          "rugiRataPosisiRugiPct": -0.36538779586670456,
+          "nTanpaData": 123
+        },
+        "P5K": {
+          "n": 560,
+          "totalUSD": -98.7286882385243,
+          "meanPct": -0.07673411906520293,
+          "win": 0.26964285714285713,
+          "pnlTanpa2TerbaikUSD": -130.97384279428024,
+          "rugiRataPosisiRugiPct": -0.4757130982382768,
+          "nTanpaData": 117
+        }
+      },
+      "matang": {
+        "BASE": {
+          "n": 178,
+          "totalUSD": 102.47167092623376,
+          "meanPct": 0.1151367089058806,
+          "win": 0.42696629213483145,
+          "pnlTanpa2TerbaikUSD": 83.22498342623356,
+          "rugiRataPosisiRugiPct": -0.48491025724387476,
+          "nTanpaData": 0
+        },
+        "P5": {
+          "n": 178,
+          "totalUSD": 11.038103044771383,
+          "meanPct": 0.0002394590337112603,
+          "win": 0.25280898876404495,
+          "pnlTanpa2TerbaikUSD": -21.207051510984144,
+          "rugiRataPosisiRugiPct": -0.310334395132743,
+          "nTanpaData": 51
+        },
+        "P10": {
+          "n": 178,
+          "totalUSD": 17.011063918141645,
+          "meanPct": 0.0075059944590455405,
+          "win": 0.2247191011235955,
+          "pnlTanpa2TerbaikUSD": -6.314564642205276,
+          "rugiRataPosisiRugiPct": -0.2948134185147498,
+          "nTanpaData": 55
+        },
+        "P5K": {
+          "n": 178,
+          "totalUSD": 50.00533572639708,
+          "meanPct": 0.08780627404860052,
+          "win": 0.39325842696629215,
+          "pnlTanpa2TerbaikUSD": 17.76018117064166,
+          "rugiRataPosisiRugiPct": -0.43539694764308967,
+          "nTanpaData": 51
+        }
+      },
+      "perPeriode": {
+        "3-13Sep": {
+          "semua": {
+            "BASE": {
+              "n": 373,
+              "totalUSD": -182.17710593855162,
+              "meanPct": -0.09768209433702485,
+              "win": 0.2949061662198391,
+              "pnlTanpa2TerbaikUSD": -201.42379343855117,
+              "rugiRataPosisiRugiPct": -0.602692966823707,
+              "nTanpaData": 0
+            },
+            "P5": {
+              "n": 373,
+              "totalUSD": -126.08439434968562,
+              "meanPct": -0.12430846239144568,
+              "win": 0.18498659517426275,
+              "pnlTanpa2TerbaikUSD": -158.32954890544104,
+              "rugiRataPosisiRugiPct": -0.4005671694045788,
+              "nTanpaData": 107
+            },
+            "P10": {
+              "n": 373,
+              "totalUSD": -107.43392528442767,
+              "meanPct": -0.10592696061014419,
+              "win": 0.1876675603217158,
+              "pnlTanpa2TerbaikUSD": -136.62856177696565,
+              "rugiRataPosisiRugiPct": -0.4110196818333859,
+              "nTanpaData": 116
+            },
+            "P5K": {
+              "n": 373,
+              "totalUSD": -111.94466736496133,
+              "meanPct": -0.10914521629522661,
+              "win": 0.257372654155496,
+              "pnlTanpa2TerbaikUSD": -144.1898219207168,
+              "rugiRataPosisiRugiPct": -0.49750287445154495,
+              "nTanpaData": 107
+            }
+          },
+          "matang": {
+            "BASE": {
+              "n": 134,
+              "totalUSD": 49.02076121692781,
+              "meanPct": 0.07316531524914595,
+              "win": 0.417910447761194,
+              "pnlTanpa2TerbaikUSD": 29.774073716927887,
+              "rugiRataPosisiRugiPct": -0.5191480023057683,
+              "nTanpaData": 0
+            },
+            "P5": {
+              "n": 134,
+              "totalUSD": 1.3135502135859787,
+              "meanPct": -0.020733494858545625,
+              "win": 0.2537313432835821,
+              "pnlTanpa2TerbaikUSD": -30.93160434216956,
+              "rugiRataPosisiRugiPct": -0.34518056832273847,
+              "nTanpaData": 51
+            },
+            "P10": {
+              "n": 134,
+              "totalUSD": 13.637263386884644,
+              "meanPct": 0.009832870370768057,
+              "win": 0.23134328358208955,
+              "pnlTanpa2TerbaikUSD": -9.688365173462216,
+              "rugiRataPosisiRugiPct": -0.3195223485553954,
+              "nTanpaData": 55
+            },
+            "P5K": {
+              "n": 134,
+              "totalUSD": 19.81221560961493,
+              "meanPct": 0.03448640184601844,
+              "win": 0.3805970149253731,
+              "pnlTanpa2TerbaikUSD": -12.432938946140597,
+              "rugiRataPosisiRugiPct": -0.46548734107307427,
+              "nTanpaData": 51
+            }
+          }
+        },
+        "14-24Sep": {
+          "semua": {
+            "BASE": {
+              "n": 187,
+              "totalUSD": -63.74501527235436,
+              "meanPct": -0.06817648692230417,
+              "win": 0.3048128342245989,
+              "pnlTanpa2TerbaikUSD": -82.99170277235447,
+              "rugiRataPosisiRugiPct": -0.5329897144566967,
+              "nTanpaData": 0
+            },
+            "P5": {
+              "n": 187,
+              "totalUSD": -2.4346314373858475,
+              "meanPct": -0.0455624878284667,
+              "win": 0.1925133689839572,
+              "pnlTanpa2TerbaikUSD": -23.382729929065416,
+              "rugiRataPosisiRugiPct": -0.2905935155891125,
+              "nTanpaData": 10
+            },
+            "P10": {
+              "n": 187,
+              "totalUSD": -22.09067436631849,
+              "meanPct": -0.059645731674044696,
+              "win": 0.18181818181818182,
+              "pnlTanpa2TerbaikUSD": -45.50609964138111,
+              "rugiRataPosisiRugiPct": -0.27501876679543447,
+              "nTanpaData": 7
+            },
+            "P5K": {
+              "n": 187,
+              "totalUSD": 13.215979126437002,
+              "meanPct": -0.01208524598071728,
+              "win": 0.29411764705882354,
+              "pnlTanpa2TerbaikUSD": -7.7321193652425215,
+              "rugiRataPosisiRugiPct": -0.42998758300285794,
+              "nTanpaData": 10
+            }
+          },
+          "matang": {
+            "BASE": {
+              "n": 44,
+              "totalUSD": 53.4509097093059,
+              "meanPct": 0.24295868049684505,
+              "win": 0.45454545454545453,
+              "pnlTanpa2TerbaikUSD": 34.20422220930589,
+              "rugiRataPosisiRugiPct": -0.3736375857927208,
+              "nTanpaData": 0
+            },
+            "P5": {
+              "n": 44,
+              "totalUSD": 9.724552831185406,
+              "meanPct": 0.06411163679649352,
+              "win": 0.25,
+              "pnlTanpa2TerbaikUSD": -5.039911109255085,
+              "rugiRataPosisiRugiPct": -0.20473993092063608,
+              "nTanpaData": 0
+            },
+            "P10": {
+              "n": 44,
+              "totalUSD": 3.3738005312569905,
+              "meanPct": 0.00041959963698162683,
+              "win": 0.20454545454545456,
+              "pnlTanpa2TerbaikUSD": -11.139236879648069,
+              "rugiRataPosisiRugiPct": -0.22209856725227808,
+              "nTanpaData": 0
+            },
+            "P5K": {
+              "n": 44,
+              "totalUSD": 30.193120116782143,
+              "meanPct": 0.25018952121100946,
+              "win": 0.4318181818181818,
+              "pnlTanpa2TerbaikUSD": 15.428656176341658,
+              "rugiRataPosisiRugiPct": -0.3354968414555413,
+              "nTanpaData": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "bootstrap": {
+    "solana": {
+      "nHari": 22,
+      "nIter": 1000,
+      "pointDiff": -0.07183334970513086,
+      "ci90": [
+        -0.1495240588012367,
+        -0.005616189216478856
+      ]
+    },
+    "robinhood": {
+      "nHari": 22,
+      "nIter": 1000,
+      "pointDiff": -0.010183602595984498,
+      "ci90": [
+        -0.0746548219920309,
+        0.04865995844744053
+      ]
+    }
+  }
+}
