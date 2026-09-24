@@ -643,6 +643,13 @@ export async function beliLive(p: PermintaanBeli): Promise<LivePositionRow | nul
 
 async function beliLiveInti(p: PermintaanBeli): Promise<LivePositionRow | null> {
   const t = getConfig().gmgnTrade;
+  // MODE HANYA DATA (pemilik 23 Sep 2026): beli live DITOLAK untuk varian apa pun kecuali yang tercantum di hanyaData.varianIzin.
+  // Pintu pusat — menyalakan satu varian (mis. "CV" live conviction) tidak mungkin ikut menghidupkan varian lain.
+  const hd = getConfig().hanyaData;
+  if (hd.aktif && !(p.varian && hd.varianIzin.includes(p.varian))) {
+    logger.warn(`MODE HANYA DATA: beli live ${p.varian ?? "?"} ${p.symbol ?? "?"} ditolak (varian tidak di hanyaData.varianIzin)`);
+    return null;
+  }
   const from = walletUntuk(p.chain);
   if (!from) {
     notify(`❌ LIVE $${p.symbol ?? "?"}: alamat wallet ${p.chain} belum diisi.`);

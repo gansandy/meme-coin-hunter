@@ -11,7 +11,7 @@ import Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe, kvSet } from "../db/database.js";
 import { closeLivePosition, getLivePosition, insertLivePosition, insertLiveTrade, updateLivePositionAfterSell, updateLiveTrade, type LivePositionRow } from "../db/live.js";
-import { kondisiPengaman, type PermintaanBeli } from "../dagang/eksekutorLive.js";
+import { beliLive, kondisiPengaman, type PermintaanBeli } from "../dagang/eksekutorLive.js";
 import { _pakaiDepsCvUntukUji, aturanCv, tpsCv, barisPmCv, cvSetelahKartu, cvTick, nilaiKembar, pnlCvTotal, tautkanKembar, type KartuCv } from "../dagang/liveCv.js";
 
 let gagal = 0, lulus = 0;
@@ -261,7 +261,7 @@ console.log("\n6. EXIT — TP 3× jual 1/3 tepat sekali, moonbag 14×, horizon 7
   const id = (d.prepare("SELECT id FROM live_positions").get() as { id: number }).id;
   harga = 0.012; jam += 6 * 86_400_000; await cvTick();
   ok("hari ke-6 → tahan", jualPanggil.length === 0);
-  jam += 86_400_000 + 1; await cvTick();
+  jam += 86_400_000 + 60_000; await cvTick(); // +1 mnt: opened_at memakai jam nyata (bisa beberapa ms sesudah jam uji)
   ok("hari ke-7 → jual 100 % (horizon kembar paper)", jualPanggil.length === 1 && jualPanggil[0]!.fraction === 1 && /HORIZON/.test(jualPanggil[0]!.alasan), JSON.stringify(jualPanggil));
   ok("posisi CLOSED", getLivePosition(id)!.status === "CLOSED");
   harga = 0.0001; jam = Date.now();
@@ -298,6 +298,21 @@ console.log("\n8. KEMBAR = BACKTEST: grup conv_kartu3x_semua (moonbag 3×) → j
   const t = tpsCv(a);
   ok("tpsCv: satu order +200 % jual 100 %", t.length === 1 && Math.abs(t[0]!.naikPct - 200) < 1e-9 && t[0]!.jualPorsi === 1, JSON.stringify(t));
   cfg.ujiKertas.grup = grupAwal;
+}
+
+console.log("\n9. MODE HANYA DATA — hanya varian di varianIzin yang boleh beli live");
+{
+  dbBaru();
+  cfg.hanyaData.aktif = true; cfg.hanyaData.varianIzin = ["CV"];
+  const r = await cvSetelahKartu(kartu("CAizinCV1"));
+  ok("hanyaData aktif + varianIzin CV → live conviction boleh beli", r.hasil === "beli" && beliPanggil.length === 1, JSON.stringify(r));
+  const nF = nFetch;
+  const lp = await beliLive({ posId: null, chain: "solana", address: "CAvarianLain", symbol: "LAIN", usd: 10, varian: "F4R", alasan: "uji" } as unknown as PermintaanBeli);
+  ok("pintu pusat: varian F4R di MODE HANYA DATA → ditolak tanpa jaringan", lp === null && nFetch === nF, String(nFetch - nF));
+  cfg.hanyaData.varianIzin = [];
+  const r2 = await cvSetelahKartu(kartu("CAizinCV2"));
+  ok("varianIzin kosong → live conviction diam", r2.hasil === "diam", JSON.stringify(r2));
+  cfg.hanyaData.aktif = false;
 }
 
 ok("tidak ada permintaan jaringan sama sekali", nFetch === 0, String(nFetch));

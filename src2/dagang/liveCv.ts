@@ -179,7 +179,8 @@ export function saklarCv(chain: string): string | null {
   const cfg = getConfig();
   const cv = cfg.gmgnTrade.cv;
   if (!cv.aktif) return "saklar cv mati";
-  if (cfg.hanyaData.aktif) return "MODE HANYA DATA aktif";
+  // MODE HANYA DATA: live conviction hanya boleh bila pemilik mencantumkan "CV" di hanyaData.varianIzin (varian lain tetap mati)
+  if (cfg.hanyaData.aktif && !cfg.hanyaData.varianIzin.includes("CV")) return "MODE HANYA DATA aktif";
   if (!deps.liveAktif()) return "live mati/dijeda";
   if (!cv.chains.includes(chain as never)) return `chain ${chain} bukan chain CV`;
   if (!cfg.gmgnTrade.chains.includes(chain as never)) return `chain ${chain} tidak di gmgnTrade.chains`;
