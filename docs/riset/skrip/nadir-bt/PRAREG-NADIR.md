@@ -81,3 +81,70 @@ ini ditulis (25 Sep 2026). Grup belum aktif sampai pemilik menjalankan skrip con
 - Titik pakai `hanyaData.jobIzin`: `src2/config.ts` (dua daftar default).
 - Ringkasan: `/ujikertas` → `ringkasNadir()` (`src2/telegram/bot.ts`).
 - Uji: `src2/alat/uji-nadir.ts`.
+
+## M3 (25 Sep) — grup nadir_m3
+
+Ditulis SEBELUM data uji maju terkumpul. Dasar: `docs/riset/skrip/moonbag-bt/HASIL-MOONBAG.md` — pada semesta
+**nadir** (N0, n=189, horizon 21 hari, bersih biaya), exit **M3** (jual 1/3 di 3×, 1/3 di 10× TANPA trailing
+sebelum 10×, sisa 1/3 trailing 50 % dari puncak MULAI SESUDAH 10×, tanpa stop) unggul atas **B3** (jual semua
+3×, proksi `nadir_e3`) terutama lewat posisi yang tembus ≥10× — lihat "sumbangan ekor" di bawah. Diuji MAJU di
+paper, TIDAK dipakai untuk kartu/eksekusi/live.
+
+### Aturan pemicu
+
+SAMA PERSIS dengan `nadir_e3`/`nadir_e2` di atas (pemicu `langkahNadir`/`nadirTick`, N0 = alert KOL pertama →
+naik ≥3× → turun ke 10–30% dari puncak, TANPA look-ahead). Hanya **exit** yang berbeda: saat terpicu, `nadir_m3`
+JUGA dicatat lewat `catatCaUji` (grup `ujiKertas` berawalan `nadir_` mencakup `nadir_m3`), harga masuk = harga
+GMGN live saat itu, seperti `nadir_e3`/`nadir_e2`.
+
+### Aturan exit (dikunci)
+
+- Grup ujiKertas **nadir_m3**: `chains: null` (Solana & Robinhood, sama seperti `nadir_e3`/`nadir_e2`),
+  `jamWib: null`. `tpModalX`/`moonbagX` diisi 3/3 sebagai **cadangan/penyebut** saja (tidak dipakai selama
+  `tangga` terisi — lihat `ujiKertasNilaiTick` di `src2/belajar/ujiKertas.ts`).
+- `tangga: { tahap: [{ x: 3, porsi: 1/3 }, { x: 10, porsi: 1/3 }], trailingPctSesudahTerakhir: 50, horizonHari: 21 }`
+  — mesin exit bertahap murni `jalankanTangga`/`nilaiTangga` (`src2/belajar/ujiKertas.ts`), horizon **21 hari**
+  (grup `nadir_e3`/`nadir_e2` tetap 7 hari, tidak berubah).
+- Rekening paper $50 / 10 slot / batas rugi $25, chat `internal:nadir`, pengirim `"nadir"` — pola sama dengan
+  `nadir_e3`/`nadir_e2`.
+- Dipasang lewat skrip `saveConfig` pola `hd21.ts`/`hd24.ts` (BUKAN default `config.ts`).
+
+## Pembanding
+
+**nadir_e3** (proksi B3, jual semua di 3×) — pemicu N0 yang sama, exit paling sederhana sebagai baseline.
+`nadir_m3` vs `nadir_e3` adalah A/B murni pada populasi pemicu nadir yang sama (satu-satunya beda adalah exit).
+
+## Metrik
+
+PnL bersih rekening (`nilaiBersih`/`hitungRekening`, per posisi, per chain) dan **sumbangan ekor**: porsi PnL
+total yang berasal dari posisi yang menembus ≥10× (bandingkan total $ `nadir_m3` vs total $ "tanpa 2 posisi
+terbaik", sama seperti kolom di `HASIL-MOONBAG.md`) — kalau selisihnya besar, keunggulan M3 bergantung pada
+sedikit runner ekstrem, bukan rata-rata populasi N0. Ditampilkan lewat baris `🪜 tangga` di `ringkasUjiKertas()`
+(porsi terjual, puncak, x realisasi).
+
+## Evaluasi paling awal
+
+Yang **lebih dulu tercapai** dari:
+1. ≥30 posisi **tutup** per chain di grup `nadir_m3`, ATAU
+2. **18 Oktober 2026**.
+
+## Kriteria lulus
+
+PnL bersih per posisi `nadir_m3` > `nadir_e3` di Solana **ATAU** Robinhood, **dan** tetap positif pada versi
+"tanpa 2 posisi terbaik" (bukti bukan cuma dari satu-dua runner ekstrem).
+
+## Tanggal mulai
+
+Hari grup `nadir_m3` diaktifkan di server (`saveConfig`), BUKAN tanggal dokumen ini ditulis. Grup belum aktif
+sampai pemilik menjalankan skrip config di server.
+
+## Kode (M3)
+
+- Field config: `ujiKertas.grup[].tangga` (`{ tahap, trailingPctSesudahTerakhir, horizonHari } | null`) —
+  `src2/config.ts`, nullable, default null = grup lama (termasuk `nadir_e3`/`nadir_e2`) tidak berubah.
+- Fungsi murni: `jalankanTangga`, `nilaiTangga` — `src2/belajar/ujiKertas.ts`.
+- Titik pakai: `ujiKertasNilaiTick()` — cabang `gTangga` menggantikan `jalankanExit`/`jalankanVarianD` untuk grup
+  ber-`tangga`; kolom lama (`kena_tp_modal`/`kena_moonbag`/`hasil_x`) tetap diisi konsisten.
+- State per posisi: kolom `tangga_json` (migrasi `142_uji_kertas_tangga.sql`, ALTER ADD COLUMN); `puncak_x`
+  dipakai ulang dari kolom yang sudah ada.
+- Uji: `src2/alat/uji-tangga-exit.ts`.

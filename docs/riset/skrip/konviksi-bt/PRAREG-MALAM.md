@@ -76,3 +76,66 @@ tanggal dokumen ini ditulis. Grup ini belum aktif sampai pemilik menjalankan skr
 Jendela 18:00–04:00 WIB (pemilik; pr6spr di AS: pagi hari bagus, sesudah 16:00 waktu AS ≈ 03:00 WIB pembeli awam masuk). Aturan lain identik
 dengan conv_kartu3x_malam (Solana, jual semua di 3×, horizon 7 hari). Catatan jujur: jendela ini diusulkan SESUDAH tabel blok jam dilihat
 (18–24 +16,7 %, 00–06 +24,3 %), jadi bukti ke depan yang menentukan; pembanding sama (kartu Solana di luar jendela).
+
+## M3 (25 Sep) — grup conv_kartu_m3
+
+Ditulis SEBELUM data uji maju terkumpul. Dasar: `docs/riset/skrip/moonbag-bt/HASIL-MOONBAG.md` — pada semesta
+**kartu** (n=964, horizon 21 hari, bersih biaya), exit **M3** (jual 1/3 di 3×, 1/3 di 10× TANPA trailing sebelum
+10×, sisa 1/3 trailing 50 % dari puncak MULAI SESUDAH 10×, tanpa stop) mencatat Solana rata² **+33,5 %** vs B3
+(jual semua 3×) **+16,5 %** — signifikan lebih baik di Solana, didorong posisi yang menembus ≥10× (x realisasi
+7,3× pada posisi puncak ≥10×; lihat "sumbangan ekor" di bawah). Diuji MAJU di paper, TIDAK dipakai untuk
+kartu/eksekusi/live.
+
+### Aturan (dikunci)
+
+- Grup ujiKertas **conv_kartu_m3**: kartu conviction Solana yang sama dengan `conv_kartu3x_semua` (harga masuk =
+  harga saat kartu), TANPA saringan chain/jam tambahan (`chains: ["solana"]`, `jamWib: null`).
+  `tpModalX`/`moonbagX` diisi 3/3 sebagai **cadangan/penyebut** (tidak dipakai selama `tangga` terisi — lihat
+  `src2/belajar/ujiKertas.ts`, `ujiKertasNilaiTick`).
+- `tangga: { tahap: [{ x: 3, porsi: 1/3 }, { x: 10, porsi: 1/3 }], trailingPctSesudahTerakhir: 50, horizonHari: 21 }`
+  — mesin exit bertahap murni `jalankanTangga`/`nilaiTangga` (`src2/belajar/ujiKertas.ts`), horizon **21 hari**
+  (BUKAN 7 hari seperti grup lama — field per-grup, grup tanpa `tangga` tidak berubah).
+- Rekening paper $50 / 10 slot / batas rugi $25 (pola sama dengan `conv_f`/`conv_a`/`conv_kartu3x_semua`).
+- Dipasang lewat skrip `saveConfig` pola `hd21.ts`/`hd24.ts` (BUKAN default `config.ts`).
+
+## Pembanding
+
+**conv_kartu3x_semua** — kembar paper resmi (kembar live CV), kartu conviction Solana yang sama, exit jual
+SEMUA di 3× (B3, baseline backtest). `conv_kartu_m3` vs `conv_kartu3x_semua` adalah A/B murni pada populasi
+kartu Solana yang sama (satu-satunya beda adalah exit).
+
+## Metrik
+
+PnL bersih rekening (`nilaiBersih`/`hitungRekening`, per posisi) dan **sumbangan ekor**: porsi PnL total yang
+berasal dari posisi yang menembus ≥10× (bandingkan `conv_kartu_m3` total $ vs total $ "tanpa 2 posisi terbaik",
+sama seperti kolom di `HASIL-MOONBAG.md`) — kalau selisihnya besar, keunggulan M3 bergantung pada sedikit
+runner ekstrem, bukan rata-rata populasi. Ditampilkan lewat baris `🪜 tangga` di `ringkasUjiKertas()` (porsi
+terjual, puncak, x realisasi).
+
+## Evaluasi paling awal
+
+Yang **lebih dulu tercapai** dari:
+1. ≥30 posisi **tutup** di grup `conv_kartu_m3`, ATAU
+2. **18 Oktober 2026**.
+
+## Kriteria lulus
+
+PnL bersih per posisi `conv_kartu_m3` > `conv_kartu3x_semua`, **dan** tetap positif pada versi "tanpa 2 posisi
+terbaik" (bukti bukan cuma dari satu-dua runner ekstrem yang kebetulan masuk sampel kecil).
+
+## Tanggal mulai
+
+Hari grup `conv_kartu_m3` diaktifkan di server (`saveConfig`), BUKAN tanggal dokumen ini ditulis. Grup belum
+aktif sampai pemilik menjalankan skrip config di server.
+
+## Kode
+
+- Field config: `ujiKertas.grup[].tangga` (`{ tahap, trailingPctSesudahTerakhir, horizonHari } | null`) —
+  `src2/config.ts`, nullable, default null = grup lama tidak berubah.
+- Fungsi murni: `jalankanTangga`, `nilaiTangga` — `src2/belajar/ujiKertas.ts`.
+- Titik pakai: `ujiKertasNilaiTick()` (`src2/belajar/ujiKertas.ts`) — cabang `gTangga` menggantikan
+  `jalankanExit`/`jalankanVarianD` untuk grup ber-`tangga`; kolom lama (`kena_tp_modal`/`kena_moonbag`/`hasil_x`)
+  tetap diisi konsisten supaya `ringkasUjiKertas()` bekerja tanpa cabang khusus di pemanggil.
+- State per posisi: kolom `tangga_json` (migrasi `142_uji_kertas_tangga.sql`, ALTER ADD COLUMN); `puncak_x`
+  dipakai ulang dari kolom yang sudah ada.
+- Uji: `src2/alat/uji-tangga-exit.ts`.

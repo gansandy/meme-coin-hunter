@@ -66,6 +66,47 @@ export function nilaiVarianD(kenaTp: boolean, kena10: boolean, stop: boolean, te
   return 0.5 * 2 + 0.25 * 10 + 0.25 * (stop ? 10 : Math.max(terakhirX, 10));
 }
 
+export interface TahapTangga { x: number; porsi: number }
+export interface CfgTangga { tahap: TahapTangga[]; trailingPctSesudahTerakhir: number }
+export interface StateTangga { tahapIdx: number; porsiTerjual: number; grossX: number; puncakX: number; keluarSemua: boolean }
+
+/** MODE EXIT TANGGA "M3" (25 Sep, docs/riset/skrip/moonbag-bt/HASIL-MOONBAG.md): jual porsi[i] tiap kali harga
+ *  menyentuh tahap[i].x (boleh melompati beberapa tahap sekaligus dalam satu lilin bila harga gap naik tajam),
+ *  TANPA trailing sama sekali sebelum tahap TERAKHIR tercapai. Sesudah tahap terakhir tercapai, sisa (bila ada)
+ *  keluar begitu harga turun ke puncakX × (1 − trailingPctSesudahTerakhir/100) — nilai jual dipatok di AMBANG
+ *  trailing itu sendiri (bukan low candle, sama seperti konvensi SL varian D di atas — menghindari harga gap
+ *  ekstrem sedetik dianggap harga isi nyata). FUNGSI MURNI, bertahap (keadaan lama + lilin baru, tanpa look-ahead:
+ *  tiap lilin hanya memakai data sampai dan termasuk lilin itu sendiri). */
+export function jalankanTangga(
+  st: StateTangga, lilin: Array<{ high: number; low: number; close: number }>, hargaMasuk: number, cfg: CfgTangga,
+): StateTangga & { terakhirX: number | null } {
+  let { tahapIdx, porsiTerjual, grossX, puncakX, keluarSemua } = st;
+  let terakhirX: number | null = null;
+  for (const c of lilin) {
+    const hx = c.high / hargaMasuk, lx = c.low / hargaMasuk;
+    puncakX = Math.max(puncakX, hx);
+    while (!keluarSemua && tahapIdx < cfg.tahap.length && hx >= cfg.tahap[tahapIdx]!.x) {
+      const t = cfg.tahap[tahapIdx]!;
+      grossX += t.porsi * t.x; porsiTerjual += t.porsi; tahapIdx++;
+    }
+    if (!keluarSemua && tahapIdx >= cfg.tahap.length && porsiTerjual < 1 - 1e-9) {
+      const ambang = puncakX * (1 - cfg.trailingPctSesudahTerakhir / 100);
+      if (lx <= ambang) {
+        const sisa = 1 - porsiTerjual;
+        grossX += sisa * ambang; porsiTerjual = 1; keluarSemua = true;
+      }
+    }
+    terakhirX = c.close / hargaMasuk;
+  }
+  return { tahapIdx, porsiTerjual, grossX, puncakX, keluarSemua, terakhirX };
+}
+/** Nilai per 1 modal: porsi yang sudah terjual (grossX, sudah terkunci) + porsi sisa × x harga terakhir (dipakai
+ *  saat horizon habis atau sekadar tanda berjalan sebelum keluar penuh — sama seperti mark-to-last grup lain). */
+export function nilaiTangga(st: { porsiTerjual: number; grossX: number }, xTerakhir: number): number {
+  const sisa = Math.max(0, 1 - st.porsiTerjual);
+  return st.grossX + sisa * xTerakhir;
+}
+
 /** NILAI BERSIH per 1 modal (24 Sep, Astra: biaya eksplisit pada UKURAN posisi, bukan % rata):
  *  fee persen per leg (bot + pool) dua kali + biaya tetap per tx (prioritas/tip/base) dua kali. */
 export function nilaiBersih(x: number, modalUsd: number, feePctLeg: number, tetapPerTxUsd: number): number {
@@ -223,7 +264,10 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
     .all(nowMs - 15 * 60_000, cfg.maksNilaiPerTick) as Array<Record<string, number & string>>;
   let n = 0;
   for (const r of rows) {
-    const dari = Math.max(Number(r.pada), Number(r.dinilai_sampai ?? r.pada)), sampai = Math.min(nowMs, Number(r.pada) + TUJUH_HARI);
+    // grup ber-tangga (M3, 25 Sep): horizon PER GRUP (mis. 21 hari) ganti TUJUH_HARI baku; grup tanpa tangga tidak berubah.
+    const gTangga = cfg.grup.find((g) => g.nama === String(r.grup))?.tangga ?? null;
+    const horizonMs = gTangga ? gTangga.horizonHari * 24 * H : TUJUH_HARI;
+    const dari = Math.max(Number(r.pada), Number(r.dinilai_sampai ?? r.pada)), sampai = Math.min(nowMs, Number(r.pada) + horizonMs);
     if (sampai <= dari) continue;
     let lil: Awaited<ReturnType<typeof fetchKlineOpenRentang>> = [];
     // 6 JAM PERTAMA pakai lilin 30 DETIK (terhalus GMGN; high lilin memuat lonjakan sedetik pun) — pemilik 23 Sep:
@@ -234,14 +278,28 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
       if (dari < batas1m) lil = await fetchKlineOpenRentang(String(r.chain) as Chain, String(r.ca), "30s", dari, Math.min(sampai, batas1m), 0);
       if (sampai > batas1m) lil = [...lil, ...(await fetchKlineOpenRentang(String(r.chain) as Chain, String(r.ca), "15m", Math.max(dari, batas1m), sampai, 0)).filter((c) => !lil.length || c.ts > lil[lil.length - 1]!.ts)];
     } catch (err) { logger.warn({ err: String(err) }, "uji kertas: lilin gagal"); continue; }
-    const st = jalankanExit({ puncakX: r.puncak_x ?? null, kenaTp: !!r.kena_tp_modal, kenaMoon: !!r.kena_moonbag }, lil.filter((c) => c.ts * 1000 >= Number(r.pada)), Number(r.harga_masuk), Number(r.tp_modal_x), Number(r.moonbag_x));
-    const terakhirX = st.terakhirX ?? (r.harga_terakhir ? Number(r.harga_terakhir) / Number(r.harga_masuk) : 1);
     const lilinSesudah = lil.filter((c) => c.ts * 1000 >= Number(r.pada));
+    if (gTangga) {
+      const puncakAwal = r.puncak_x != null ? Number(r.puncak_x) : 1;
+      let prevT: StateTangga = { tahapIdx: 0, porsiTerjual: 0, grossX: 0, puncakX: puncakAwal, keluarSemua: false };
+      try { if (r.tangga_json) prevT = { ...prevT, ...(JSON.parse(String(r.tangga_json)) as Partial<StateTangga>), puncakX: puncakAwal }; } catch { /* state korup: mulai ulang dari puncak_x tersimpan */ }
+      const stT = jalankanTangga(prevT, lilinSesudah, Number(r.harga_masuk), gTangga);
+      const terakhirX = stT.terakhirX ?? (r.harga_terakhir ? Number(r.harga_terakhir) / Number(r.harga_masuk) : 1);
+      const selesaiT = stT.keluarSemua || sampai >= Number(r.pada) + horizonMs ? 1 : 0;
+      db.prepare(`UPDATE uji_kertas SET dinilai_sampai = ?, puncak_x = ?, kena_tp_modal = ?, kena_moonbag = ?, harga_terakhir = ?, hasil_x = ?, selesai = ?, tangga_json = ?, status = CASE WHEN ? = 1 THEN 'tutup' ELSE COALESCE(status, 'aktif') END WHERE id = ?`)
+        .run(sampai, stT.puncakX, stT.tahapIdx >= 1 ? 1 : 0, stT.keluarSemua ? 1 : 0, terakhirX * Number(r.harga_masuk), nilaiTangga(stT, terakhirX), selesaiT,
+          JSON.stringify({ tahapIdx: stT.tahapIdx, porsiTerjual: stT.porsiTerjual, grossX: stT.grossX, keluarSemua: stT.keluarSemua }), selesaiT, r.id);
+      n++;
+      await new Promise((res) => setTimeout(res, 800));
+      continue;
+    }
+    const st = jalankanExit({ puncakX: r.puncak_x ?? null, kenaTp: !!r.kena_tp_modal, kenaMoon: !!r.kena_moonbag }, lilinSesudah, Number(r.harga_masuk), Number(r.tp_modal_x), Number(r.moonbag_x));
+    const terakhirX = st.terakhirX ?? (r.harga_terakhir ? Number(r.harga_terakhir) / Number(r.harga_masuk) : 1);
     const dd = jalankanVarianD({ kenaTp: !!r.kena_tp_modal, kena10: !!r.d_kena10, stop: !!r.d_stop }, lilinSesudah, Number(r.harga_masuk));
     // selesai bila KEDUA varian sudah keluar penuh (A: moonbag kena; D: sisa keluar di SL 10×) atau 7 hari lewat
     // jual-semua (tp = moonbag, grup conv_*) → keluar penuh begitu TP kena; varian D tidak relevan untuk grup itu
     const jualSemua = Number(r.tp_modal_x) === Number(r.moonbag_x);
-    const selesai = (st.kenaMoon && (dd.stop || jualSemua)) || sampai >= Number(r.pada) + TUJUH_HARI ? 1 : 0;
+    const selesai = (st.kenaMoon && (dd.stop || jualSemua)) || sampai >= Number(r.pada) + horizonMs ? 1 : 0;
     db.prepare(`UPDATE uji_kertas SET dinilai_sampai = ?, puncak_x = ?, kena_tp_modal = ?, kena_moonbag = ?, harga_terakhir = ?, hasil_x = ?, selesai = ?, d_kena10 = ?, d_stop = ?, d_hasil_x = ?, status = CASE WHEN ? = 1 THEN 'tutup' ELSE COALESCE(status, 'aktif') END WHERE id = ?`)
       .run(sampai, st.puncakX, st.kenaTp ? 1 : 0, st.kenaMoon ? 1 : 0, terakhirX * Number(r.harga_masuk), nilaiHasil(st.kenaTp, st.kenaMoon, terakhirX, Number(r.tp_modal_x), Number(r.moonbag_x)), selesai,
         dd.kena10 ? 1 : 0, dd.stop ? 1 : 0, nilaiVarianD(dd.kenaTp, dd.kena10, dd.stop, dd.terakhirX ?? terakhirX), selesai, r.id);
@@ -251,6 +309,19 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
   return n;
 }
 
+/** Baris ringkasan grup TANGGA (M3, 25 Sep): porsi terjual (tahap harga sudah tercapai), puncak, x realisasi. */
+function barisTangga(cfgT: CfgTangga, semua: Array<{ hasil_x: number; selesai: number; puncak_x: number | null; tangga_json: string | null }>): string {
+  if (!semua.length) return `🪜 tangga (${cfgT.tahap.map((t) => `${t.x}×@${Math.round(t.porsi * 100)}%`).join(" · ")} · trailing ${cfgT.trailingPctSesudahTerakhir}% pasca tahap terakhir): belum ada data`;
+  const med = (x: number[]) => { if (!x.length) return NaN; const s = [...x].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
+  const rata = (a: number[]) => a.reduce((p, c) => p + c, 0) / a.length;
+  const porsi = semua.map((r) => { try { return r.tangga_json ? Number((JSON.parse(r.tangga_json) as { porsiTerjual?: number }).porsiTerjual ?? 0) : 0; } catch { return 0; } });
+  const puncak = semua.map((r) => r.puncak_x ?? 1);
+  const xReal = semua.map((r) => r.hasil_x);
+  return `🪜 tangga (${cfgT.tahap.map((t) => `${t.x}×@${Math.round(t.porsi * 100)}%`).join(" · ")} · trailing ${cfgT.trailingPctSesudahTerakhir}% pasca tahap terakhir): n=${semua.length} (selesai ${semua.filter((r) => r.selesai).length})` +
+    ` · porsi terjual rata-rata ${(rata(porsi) * 100).toFixed(0)}% · puncak median ${med(puncak).toFixed(1)}× (rata-rata ${rata(puncak).toFixed(1)}×)` +
+    ` · x realisasi rata-rata ${rata(xReal).toFixed(2)}× (median ${med(xReal).toFixed(2)}×)`;
+}
+
 /** /ujikertas → ringkasan per grup: semua CA vs yang lolos filter early. */
 export function ringkasUjiKertas(): string {
   const db = getDb();
@@ -258,15 +329,16 @@ export function ringkasUjiKertas(): string {
   const modal = getConfig().ujiKertas.modalUsd;
   const baris: string[] = [`📒 UJI KERTAS grup early — ${modal}/posisi, tanpa SL; jual 50 % di TP modal, sisa di moonbag; nilai akhir = hari ke-7 / sekarang (belum termasuk fee)`];
   for (const g of getConfig().ujiKertas.grup) {
-    const semuaMentah = db.prepare("SELECT * FROM uji_kertas WHERE grup = ? AND hasil_x IS NOT NULL").all(g.nama) as Array<{ hasil_x: number; d_hasil_x: number | null; d_kena10: number; lolos_filter: number; kena_tp_modal: number; kena_moonbag: number; selesai: number }>;
+    const semuaMentah = db.prepare("SELECT * FROM uji_kertas WHERE grup = ? AND hasil_x IS NOT NULL").all(g.nama) as Array<{ hasil_x: number; d_hasil_x: number | null; d_kena10: number; lolos_filter: number; kena_tp_modal: number; kena_moonbag: number; selesai: number; puncak_x: number | null; tangga_json: string | null }>;
     const semua = semuaMentah;
     const total = (db.prepare("SELECT COUNT(*) n FROM uji_kertas WHERE grup = ?").get(g.nama) as { n: number }).n;
     baris.push(`\n<b>${g.nama}</b> (TP modal ${g.tpModalX}× · moonbag ${g.moonbagX}×) — ${total} CA tercatat, ${semua.length} sudah dinilai`);
     const rek = keadaanRekeningGrup(g);
     if (rek && g.rekening) {
       baris.push(`💼 rekening $${g.rekening.modalAwalUsd} (slot ${g.rekening.maksSlot}, batas rugi $${g.rekening.batasRugiUsd}, nilai BERSIH biaya): ekuitas $${rek.ekuitas.toFixed(2)} · kas $${rek.kas.toFixed(2)} · aktif ${rek.aktif} · tutup ${rek.tutup} (realisasi ${rek.realisasi >= 0 ? "+" : ""}$${rek.realisasi.toFixed(2)}) · tidak terisi ${rek.tidakTerisi} · unknown ${rek.unknown}${rek.bolehBuka ? "" : ` · ⛔ ${rek.alasan}`}`);
-      continue; // grup ber-rekening: varian A/D di bawah tidak relevan (jual semua di TP)
     }
+    if (g.tangga) { baris.push(barisTangga(g.tangga, semua)); continue; } // grup TANGGA (M3): varian A/D di bawah tidak relevan (exit bertahap sendiri)
+    if (rek && g.rekening) continue; // grup ber-rekening lama: varian A/D di bawah tidak relevan (jual semua di TP)
     for (const [label, x] of [
       [`A · semua (langsung aped)`, semua], [`A · lolos filter early`, semua.filter((r) => r.lolos_filter === 1)],
       [`D · semua (50%@2× · 25%@10× · sisa SL 10×)`, semua.filter((r) => r.d_hasil_x !== null).map((r) => ({ ...r, hasil_x: r.d_hasil_x!, kena_moonbag: r.d_kena10 }))],
