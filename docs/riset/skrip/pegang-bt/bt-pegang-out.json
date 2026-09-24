@@ -1,0 +1,3831 @@
+{
+  "ringkasanData": {
+    "conviction": {
+      "totalKartu": 994,
+      "dlmRentang": 994,
+      "tanpaToken": 0,
+      "tanpaSnapshotEntry": 24,
+      "posisiTerbentuk": 970
+    },
+    "nadir": {
+      "universe": 1630,
+      "pumpTercapai": 240,
+      "zonaNadirTersentuh": 191,
+      "posisiN0": 189
+    },
+    "totalPosisiTerbentuk": 1159,
+    "gagalBangun": 0,
+    "ambangCakupanData": 0.3,
+    "toleransiWaktuMs": 90000,
+    "nowMsSaatRun": 1790277213156,
+    "waktuTotalDetik": 70
+  },
+  "laporan": {
+    "conviction": {
+      "solana": {
+        "cakupan": {
+          "total": 402,
+          "cukupData": 367,
+          "tanpaData": 35,
+          "pctCukup": 0.913
+        },
+        "cukupData": {
+          "PG": {
+            "n": 367,
+            "rataRataPct": 0.1002,
+            "medianPct": -0.1886,
+            "winrate": 0.357,
+            "totalUSD": 183.93,
+            "tanpa2TerbaikUSD": 49.43,
+            "ekor10x": {
+              "n": 28,
+              "sumbanganUSD": 322.15,
+              "shareDariTotal": 1.752,
+              "xRealisasiRata2": 3.39
+            },
+            "ekor50x": {
+              "n": 4,
+              "sumbanganUSD": 76.03,
+              "shareDariTotal": 0.413,
+              "xRealisasiRata2": 4.93
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 55.77,
+              "shareDariTotal": 0.303,
+              "xRealisasiRata2": 6.75
+            }
+          },
+          "PG_lebar": {
+            "n": 367,
+            "rataRataPct": 0.0821,
+            "medianPct": -0.2083,
+            "winrate": 0.362,
+            "totalUSD": 150.59,
+            "tanpa2TerbaikUSD": 39.74,
+            "ekor10x": {
+              "n": 28,
+              "sumbanganUSD": 295.74,
+              "shareDariTotal": 1.964,
+              "xRealisasiRata2": 3.19
+            },
+            "ekor50x": {
+              "n": 4,
+              "sumbanganUSD": 75.15,
+              "shareDariTotal": 0.499,
+              "xRealisasiRata2": 4.88
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 55.06,
+              "shareDariTotal": 0.366,
+              "xRealisasiRata2": 6.67
+            }
+          },
+          "B3": {
+            "n": 367,
+            "rataRataPct": 0.1825,
+            "medianPct": -0.2629,
+            "winrate": 0.373,
+            "totalUSD": 334.94,
+            "tanpa2TerbaikUSD": 315.7,
+            "ekor10x": {
+              "n": 28,
+              "sumbanganUSD": 269.45,
+              "shareDariTotal": 0.804,
+              "xRealisasiRata2": 3
+            },
+            "ekor50x": {
+              "n": 4,
+              "sumbanganUSD": 38.49,
+              "shareDariTotal": 0.115,
+              "xRealisasiRata2": 3
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 19.25,
+              "shareDariTotal": 0.057,
+              "xRealisasiRata2": 3
+            }
+          },
+          "BT": {
+            "n": 367,
+            "rataRataPct": -0.0243,
+            "medianPct": -0.6108,
+            "winrate": 0.346,
+            "totalUSD": -44.56,
+            "tanpa2TerbaikUSD": -97.81,
+            "ekor10x": {
+              "n": 28,
+              "sumbanganUSD": 180.17,
+              "shareDariTotal": -4.043,
+              "xRealisasiRata2": 2.35
+            },
+            "ekor50x": {
+              "n": 4,
+              "sumbanganUSD": 24.83,
+              "shareDariTotal": -0.557,
+              "xRealisasiRata2": 2.3
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 4.13,
+              "shareDariTotal": -0.093,
+              "xRealisasiRata2": 1.45
+            }
+          },
+          "M1": {
+            "n": 367,
+            "rataRataPct": 0.2655,
+            "medianPct": -0.2629,
+            "winrate": 0.373,
+            "totalUSD": 487.21,
+            "tanpa2TerbaikUSD": 374.41,
+            "ekor10x": {
+              "n": 28,
+              "sumbanganUSD": 593.92,
+              "shareDariTotal": 1.219,
+              "xRealisasiRata2": 5.38
+            },
+            "ekor50x": {
+              "n": 4,
+              "sumbanganUSD": 35.82,
+              "shareDariTotal": 0.074,
+              "xRealisasiRata2": 2.86
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 7.99,
+              "shareDariTotal": 0.016,
+              "xRealisasiRata2": 1.85
+            }
+          }
+        },
+        "tanpaData": {
+          "B3": {
+            "n": 35,
+            "rataRataPct": -0.1388,
+            "medianPct": -0.4521,
+            "winrate": 0.2,
+            "totalUSD": -24.3,
+            "tanpa2TerbaikUSD": -43.54,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "BT": {
+            "n": 35,
+            "rataRataPct": -0.1442,
+            "medianPct": -0.3344,
+            "winrate": 0.257,
+            "totalUSD": -25.23,
+            "tanpa2TerbaikUSD": -39.6,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "M1": {
+            "n": 35,
+            "rataRataPct": -0.2332,
+            "medianPct": -0.4521,
+            "winrate": 0.2,
+            "totalUSD": -40.82,
+            "tanpa2TerbaikUSD": -55.02,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          }
+        },
+        "semua": {
+          "B3": {
+            "n": 402,
+            "rataRataPct": 0.1546,
+            "medianPct": -0.3002,
+            "winrate": 0.358,
+            "totalUSD": 310.65,
+            "tanpa2TerbaikUSD": 291.4,
+            "ekor10x": {
+              "n": 28,
+              "sumbanganUSD": 269.45,
+              "shareDariTotal": 0.867,
+              "xRealisasiRata2": 3
+            },
+            "ekor50x": {
+              "n": 4,
+              "sumbanganUSD": 38.49,
+              "shareDariTotal": 0.124,
+              "xRealisasiRata2": 3
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 19.25,
+              "shareDariTotal": 0.062,
+              "xRealisasiRata2": 3
+            }
+          },
+          "BT": {
+            "n": 402,
+            "rataRataPct": -0.0347,
+            "medianPct": -0.5429,
+            "winrate": 0.338,
+            "totalUSD": -69.79,
+            "tanpa2TerbaikUSD": -123.04,
+            "ekor10x": {
+              "n": 28,
+              "sumbanganUSD": 180.17,
+              "shareDariTotal": -2.582,
+              "xRealisasiRata2": 2.35
+            },
+            "ekor50x": {
+              "n": 4,
+              "sumbanganUSD": 24.83,
+              "shareDariTotal": -0.356,
+              "xRealisasiRata2": 2.3
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 4.13,
+              "shareDariTotal": -0.059,
+              "xRealisasiRata2": 1.45
+            }
+          },
+          "M1": {
+            "n": 402,
+            "rataRataPct": 0.2221,
+            "medianPct": -0.3002,
+            "winrate": 0.358,
+            "totalUSD": 446.4,
+            "tanpa2TerbaikUSD": 333.59,
+            "ekor10x": {
+              "n": 28,
+              "sumbanganUSD": 593.92,
+              "shareDariTotal": 1.33,
+              "xRealisasiRata2": 5.38
+            },
+            "ekor50x": {
+              "n": 4,
+              "sumbanganUSD": 35.82,
+              "shareDariTotal": 0.08,
+              "xRealisasiRata2": 2.86
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 7.99,
+              "shareDariTotal": 0.018,
+              "xRealisasiRata2": 1.85
+            }
+          }
+        },
+        "paruhWaktu": {
+          "paruh1": {
+            "PG": {
+              "n": 183,
+              "rataRataPct": 0.0456,
+              "medianPct": -0.2481,
+              "winrate": 0.333,
+              "totalUSD": 41.74,
+              "tanpa2TerbaikUSD": -92.76,
+              "ekor10x": {
+                "n": 21,
+                "sumbanganUSD": 160.14,
+                "shareDariTotal": 3.837,
+                "xRealisasiRata2": 2.59
+              },
+              "ekor50x": {
+                "n": 3,
+                "sumbanganUSD": 21.94,
+                "shareDariTotal": 0.526,
+                "xRealisasiRata2": 2.53
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 1.67,
+                "shareDariTotal": 0.04,
+                "xRealisasiRata2": 1.37
+              }
+            },
+            "PG_lebar": {
+              "n": 183,
+              "rataRataPct": 0.0345,
+              "medianPct": -0.2555,
+              "winrate": 0.35,
+              "totalUSD": 31.58,
+              "tanpa2TerbaikUSD": -79.28,
+              "ekor10x": {
+                "n": 21,
+                "sumbanganUSD": 137.29,
+                "shareDariTotal": 4.348,
+                "xRealisasiRata2": 2.37
+              },
+              "ekor50x": {
+                "n": 3,
+                "sumbanganUSD": 21.6,
+                "shareDariTotal": 0.684,
+                "xRealisasiRata2": 2.5
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 1.5,
+                "shareDariTotal": 0.048,
+                "xRealisasiRata2": 1.34
+              }
+            },
+            "B3": {
+              "n": 183,
+              "rataRataPct": 0.2034,
+              "medianPct": -0.3023,
+              "winrate": 0.377,
+              "totalUSD": 186.12,
+              "tanpa2TerbaikUSD": 166.87,
+              "ekor10x": {
+                "n": 21,
+                "sumbanganUSD": 202.09,
+                "shareDariTotal": 1.086,
+                "xRealisasiRata2": 3
+              },
+              "ekor50x": {
+                "n": 3,
+                "sumbanganUSD": 28.87,
+                "shareDariTotal": 0.155,
+                "xRealisasiRata2": 3
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 9.62,
+                "shareDariTotal": 0.052,
+                "xRealisasiRata2": 3
+              }
+            },
+            "BT": {
+              "n": 183,
+              "rataRataPct": -0.0121,
+              "medianPct": -0.6114,
+              "winrate": 0.328,
+              "totalUSD": -11.07,
+              "tanpa2TerbaikUSD": -64.32,
+              "ekor10x": {
+                "n": 21,
+                "sumbanganUSD": 108.57,
+                "shareDariTotal": -9.809,
+                "xRealisasiRata2": 2.09
+              },
+              "ekor50x": {
+                "n": 3,
+                "sumbanganUSD": 17.32,
+                "shareDariTotal": -1.564,
+                "xRealisasiRata2": 2.21
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": -3.38,
+                "shareDariTotal": 0.305,
+                "xRealisasiRata2": 0.33
+              }
+            },
+            "M1": {
+              "n": 183,
+              "rataRataPct": 0.4932,
+              "medianPct": -0.3023,
+              "winrate": 0.377,
+              "totalUSD": 451.31,
+              "tanpa2TerbaikUSD": 338.5,
+              "ekor10x": {
+                "n": 21,
+                "sumbanganUSD": 533.51,
+                "shareDariTotal": 1.182,
+                "xRealisasiRata2": 6.24
+              },
+              "ekor50x": {
+                "n": 3,
+                "sumbanganUSD": 30.34,
+                "shareDariTotal": 0.067,
+                "xRealisasiRata2": 3.1
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 2.51,
+                "shareDariTotal": 0.006,
+                "xRealisasiRata2": 1.54
+              }
+            }
+          },
+          "paruh2": {
+            "PG": {
+              "n": 184,
+              "rataRataPct": 0.1546,
+              "medianPct": -0.1,
+              "winrate": 0.38,
+              "totalUSD": 142.19,
+              "tanpa2TerbaikUSD": 54.47,
+              "ekor10x": {
+                "n": 7,
+                "sumbanganUSD": 162.01,
+                "shareDariTotal": 1.139,
+                "xRealisasiRata2": 5.77
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": 54.09,
+                "shareDariTotal": 0.38,
+                "xRealisasiRata2": 12.12
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 54.09,
+                "shareDariTotal": 0.38,
+                "xRealisasiRata2": 12.12
+              }
+            },
+            "PG_lebar": {
+              "n": 184,
+              "rataRataPct": 0.1294,
+              "medianPct": -0.121,
+              "winrate": 0.375,
+              "totalUSD": 119.02,
+              "tanpa2TerbaikUSD": 32.05,
+              "ekor10x": {
+                "n": 7,
+                "sumbanganUSD": 158.45,
+                "shareDariTotal": 1.331,
+                "xRealisasiRata2": 5.67
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": 53.56,
+                "shareDariTotal": 0.45,
+                "xRealisasiRata2": 12.01
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 53.56,
+                "shareDariTotal": 0.45,
+                "xRealisasiRata2": 12.01
+              }
+            },
+            "B3": {
+              "n": 184,
+              "rataRataPct": 0.1618,
+              "medianPct": -0.2389,
+              "winrate": 0.37,
+              "totalUSD": 148.83,
+              "tanpa2TerbaikUSD": 129.58,
+              "ekor10x": {
+                "n": 7,
+                "sumbanganUSD": 67.36,
+                "shareDariTotal": 0.453,
+                "xRealisasiRata2": 3
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": 9.62,
+                "shareDariTotal": 0.065,
+                "xRealisasiRata2": 3
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 9.62,
+                "shareDariTotal": 0.065,
+                "xRealisasiRata2": 3
+              }
+            },
+            "BT": {
+              "n": 184,
+              "rataRataPct": -0.0364,
+              "medianPct": -0.4475,
+              "winrate": 0.364,
+              "totalUSD": -33.49,
+              "tanpa2TerbaikUSD": -64.37,
+              "ekor10x": {
+                "n": 7,
+                "sumbanganUSD": 71.59,
+                "shareDariTotal": -2.137,
+                "xRealisasiRata2": 3.12
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": 7.51,
+                "shareDariTotal": -0.224,
+                "xRealisasiRata2": 2.57
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 7.51,
+                "shareDariTotal": -0.224,
+                "xRealisasiRata2": 2.57
+              }
+            },
+            "M1": {
+              "n": 184,
+              "rataRataPct": 0.039,
+              "medianPct": -0.2389,
+              "winrate": 0.37,
+              "totalUSD": 35.91,
+              "tanpa2TerbaikUSD": -3.65,
+              "ekor10x": {
+                "n": 7,
+                "sumbanganUSD": 60.41,
+                "shareDariTotal": 1.682,
+                "xRealisasiRata2": 2.8
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": 5.48,
+                "shareDariTotal": 0.153,
+                "xRealisasiRata2": 2.15
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 5.48,
+                "shareDariTotal": 0.153,
+                "xRealisasiRata2": 2.15
+              }
+            }
+          }
+        },
+        "bootstrapPG_B3": {
+          "n": 367,
+          "nHari": 22,
+          "pointMean": -0.0823,
+          "ci90": [
+            -0.2186,
+            0.0823
+          ]
+        },
+        "bootstrapPG_BT": {
+          "n": 367,
+          "nHari": 22,
+          "pointMean": 0.1245,
+          "ci90": [
+            0.0235,
+            0.2261
+          ]
+        },
+        "bootstrapPGlebar_B3": {
+          "n": 367,
+          "nHari": 22,
+          "pointMean": -0.1005,
+          "ci90": [
+            -0.2225,
+            0.0339
+          ]
+        },
+        "bootstrapPGlebar_BT": {
+          "n": 367,
+          "nHari": 22,
+          "pointMean": 0.1064,
+          "ci90": [
+            0.0203,
+            0.1967
+          ]
+        }
+      },
+      "robinhood": {
+        "cakupan": {
+          "total": 568,
+          "cukupData": 542,
+          "tanpaData": 26,
+          "pctCukup": 0.954
+        },
+        "cukupData": {
+          "PG": {
+            "n": 542,
+            "rataRataPct": -0.1081,
+            "medianPct": -0.2929,
+            "winrate": 0.345,
+            "totalUSD": -292.98,
+            "tanpa2TerbaikUSD": -356.64,
+            "ekor10x": {
+              "n": 14,
+              "sumbanganUSD": 185.76,
+              "shareDariTotal": -0.634,
+              "xRealisasiRata2": 3.75
+            },
+            "ekor50x": {
+              "n": 2,
+              "sumbanganUSD": 53.47,
+              "shareDariTotal": -0.182,
+              "xRealisasiRata2": 6.51
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "PG_lebar": {
+            "n": 542,
+            "rataRataPct": -0.0896,
+            "medianPct": -0.3135,
+            "winrate": 0.345,
+            "totalUSD": -242.88,
+            "tanpa2TerbaikUSD": -345.06,
+            "ekor10x": {
+              "n": 14,
+              "sumbanganUSD": 236.09,
+              "shareDariTotal": -0.972,
+              "xRealisasiRata2": 4.49
+            },
+            "ekor50x": {
+              "n": 2,
+              "sumbanganUSD": 91.47,
+              "shareDariTotal": -0.377,
+              "xRealisasiRata2": 10.41
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "B3": {
+            "n": 542,
+            "rataRataPct": -0.0953,
+            "medianPct": -0.3906,
+            "winrate": 0.262,
+            "totalUSD": -258.19,
+            "tanpa2TerbaikUSD": -277.44,
+            "ekor10x": {
+              "n": 14,
+              "sumbanganUSD": 134.73,
+              "shareDariTotal": -0.522,
+              "xRealisasiRata2": 3
+            },
+            "ekor50x": {
+              "n": 2,
+              "sumbanganUSD": 19.25,
+              "shareDariTotal": -0.075,
+              "xRealisasiRata2": 3
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "BT": {
+            "n": 542,
+            "rataRataPct": -0.1562,
+            "medianPct": -0.5536,
+            "winrate": 0.253,
+            "totalUSD": -423.33,
+            "tanpa2TerbaikUSD": -465.22,
+            "ekor10x": {
+              "n": 14,
+              "sumbanganUSD": 144.28,
+              "shareDariTotal": -0.341,
+              "xRealisasiRata2": 3.14
+            },
+            "ekor50x": {
+              "n": 2,
+              "sumbanganUSD": 20.82,
+              "shareDariTotal": -0.049,
+              "xRealisasiRata2": 3.16
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "M1": {
+            "n": 542,
+            "rataRataPct": -0.1234,
+            "medianPct": -0.3906,
+            "winrate": 0.262,
+            "totalUSD": -334.31,
+            "tanpa2TerbaikUSD": -410.71,
+            "ekor10x": {
+              "n": 14,
+              "sumbanganUSD": 244.5,
+              "shareDariTotal": -0.731,
+              "xRealisasiRata2": 4.61
+            },
+            "ekor50x": {
+              "n": 2,
+              "sumbanganUSD": 27.42,
+              "shareDariTotal": -0.082,
+              "xRealisasiRata2": 3.84
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          }
+        },
+        "tanpaData": {
+          "B3": {
+            "n": 26,
+            "rataRataPct": 0.1142,
+            "medianPct": -0.0256,
+            "winrate": 0.308,
+            "totalUSD": 14.84,
+            "tanpa2TerbaikUSD": -4.41,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "BT": {
+            "n": 26,
+            "rataRataPct": 0.0252,
+            "medianPct": -0.0256,
+            "winrate": 0.269,
+            "totalUSD": 3.28,
+            "tanpa2TerbaikUSD": -12.72,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "M1": {
+            "n": 26,
+            "rataRataPct": 0.1,
+            "medianPct": -0.0256,
+            "winrate": 0.308,
+            "totalUSD": 12.99,
+            "tanpa2TerbaikUSD": -7.33,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          }
+        },
+        "semua": {
+          "B3": {
+            "n": 568,
+            "rataRataPct": -0.0857,
+            "medianPct": -0.3769,
+            "winrate": 0.264,
+            "totalUSD": -243.35,
+            "tanpa2TerbaikUSD": -262.6,
+            "ekor10x": {
+              "n": 14,
+              "sumbanganUSD": 134.73,
+              "shareDariTotal": -0.554,
+              "xRealisasiRata2": 3
+            },
+            "ekor50x": {
+              "n": 2,
+              "sumbanganUSD": 19.25,
+              "shareDariTotal": -0.079,
+              "xRealisasiRata2": 3
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "BT": {
+            "n": 568,
+            "rataRataPct": -0.1479,
+            "medianPct": -0.4862,
+            "winrate": 0.254,
+            "totalUSD": -420.04,
+            "tanpa2TerbaikUSD": -461.93,
+            "ekor10x": {
+              "n": 14,
+              "sumbanganUSD": 144.28,
+              "shareDariTotal": -0.343,
+              "xRealisasiRata2": 3.14
+            },
+            "ekor50x": {
+              "n": 2,
+              "sumbanganUSD": 20.82,
+              "shareDariTotal": -0.05,
+              "xRealisasiRata2": 3.16
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "M1": {
+            "n": 568,
+            "rataRataPct": -0.1131,
+            "medianPct": -0.3769,
+            "winrate": 0.264,
+            "totalUSD": -321.31,
+            "tanpa2TerbaikUSD": -397.71,
+            "ekor10x": {
+              "n": 14,
+              "sumbanganUSD": 244.5,
+              "shareDariTotal": -0.761,
+              "xRealisasiRata2": 4.61
+            },
+            "ekor50x": {
+              "n": 2,
+              "sumbanganUSD": 27.42,
+              "shareDariTotal": -0.085,
+              "xRealisasiRata2": 3.84
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          }
+        },
+        "paruhWaktu": {
+          "paruh1": {
+            "PG": {
+              "n": 271,
+              "rataRataPct": -0.1018,
+              "medianPct": -0.352,
+              "winrate": 0.376,
+              "totalUSD": -137.99,
+              "tanpa2TerbaikUSD": -190.21,
+              "ekor10x": {
+                "n": 9,
+                "sumbanganUSD": 117.1,
+                "shareDariTotal": -0.849,
+                "xRealisasiRata2": 3.7
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "PG_lebar": {
+              "n": 271,
+              "rataRataPct": -0.1002,
+              "medianPct": -0.3562,
+              "winrate": 0.38,
+              "totalUSD": -135.72,
+              "tanpa2TerbaikUSD": -188.21,
+              "ekor10x": {
+                "n": 9,
+                "sumbanganUSD": 117.66,
+                "shareDariTotal": -0.867,
+                "xRealisasiRata2": 3.71
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "B3": {
+              "n": 271,
+              "rataRataPct": -0.1614,
+              "medianPct": -0.4931,
+              "winrate": 0.244,
+              "totalUSD": -218.72,
+              "tanpa2TerbaikUSD": -237.97,
+              "ekor10x": {
+                "n": 9,
+                "sumbanganUSD": 86.61,
+                "shareDariTotal": -0.396,
+                "xRealisasiRata2": 3
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "BT": {
+              "n": 271,
+              "rataRataPct": -0.1803,
+              "medianPct": -0.6123,
+              "winrate": 0.266,
+              "totalUSD": -244.3,
+              "tanpa2TerbaikUSD": -286.19,
+              "ekor10x": {
+                "n": 9,
+                "sumbanganUSD": 91.38,
+                "shareDariTotal": -0.374,
+                "xRealisasiRata2": 3.11
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "M1": {
+              "n": 271,
+              "rataRataPct": -0.1501,
+              "medianPct": -0.4931,
+              "winrate": 0.244,
+              "totalUSD": -203.39,
+              "tanpa2TerbaikUSD": -279.78,
+              "ekor10x": {
+                "n": 9,
+                "sumbanganUSD": 189.91,
+                "shareDariTotal": -0.934,
+                "xRealisasiRata2": 5.35
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            }
+          },
+          "paruh2": {
+            "PG": {
+              "n": 271,
+              "rataRataPct": -0.1144,
+              "medianPct": -0.2705,
+              "winrate": 0.314,
+              "totalUSD": -155,
+              "tanpa2TerbaikUSD": -208.46,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 68.65,
+                "shareDariTotal": -0.443,
+                "xRealisasiRata2": 3.84
+              },
+              "ekor50x": {
+                "n": 2,
+                "sumbanganUSD": 53.47,
+                "shareDariTotal": -0.345,
+                "xRealisasiRata2": 6.51
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "PG_lebar": {
+              "n": 271,
+              "rataRataPct": -0.0791,
+              "medianPct": -0.3024,
+              "winrate": 0.31,
+              "totalUSD": -107.17,
+              "tanpa2TerbaikUSD": -198.64,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 118.43,
+                "shareDariTotal": -1.105,
+                "xRealisasiRata2": 5.88
+              },
+              "ekor50x": {
+                "n": 2,
+                "sumbanganUSD": 91.47,
+                "shareDariTotal": -0.853,
+                "xRealisasiRata2": 10.41
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "B3": {
+              "n": 271,
+              "rataRataPct": -0.0291,
+              "medianPct": -0.3472,
+              "winrate": 0.28,
+              "totalUSD": -39.47,
+              "tanpa2TerbaikUSD": -58.72,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 48.12,
+                "shareDariTotal": -1.219,
+                "xRealisasiRata2": 3
+              },
+              "ekor50x": {
+                "n": 2,
+                "sumbanganUSD": 19.25,
+                "shareDariTotal": -0.488,
+                "xRealisasiRata2": 3
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "BT": {
+              "n": 271,
+              "rataRataPct": -0.1321,
+              "medianPct": -0.4456,
+              "winrate": 0.24,
+              "totalUSD": -179.03,
+              "tanpa2TerbaikUSD": -208.13,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 52.9,
+                "shareDariTotal": -0.295,
+                "xRealisasiRata2": 3.2
+              },
+              "ekor50x": {
+                "n": 2,
+                "sumbanganUSD": 20.82,
+                "shareDariTotal": -0.116,
+                "xRealisasiRata2": 3.16
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "M1": {
+              "n": 271,
+              "rataRataPct": -0.0966,
+              "medianPct": -0.3472,
+              "winrate": 0.28,
+              "totalUSD": -130.92,
+              "tanpa2TerbaikUSD": -171.9,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 54.59,
+                "shareDariTotal": -0.417,
+                "xRealisasiRata2": 3.27
+              },
+              "ekor50x": {
+                "n": 2,
+                "sumbanganUSD": 27.42,
+                "shareDariTotal": -0.209,
+                "xRealisasiRata2": 3.84
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            }
+          }
+        },
+        "bootstrapPG_B3": {
+          "n": 542,
+          "nHari": 22,
+          "pointMean": -0.0128,
+          "ci90": [
+            -0.0933,
+            0.0665
+          ]
+        },
+        "bootstrapPG_BT": {
+          "n": 542,
+          "nHari": 22,
+          "pointMean": 0.0481,
+          "ci90": [
+            0.0055,
+            0.0917
+          ]
+        },
+        "bootstrapPGlebar_B3": {
+          "n": 542,
+          "nHari": 22,
+          "pointMean": 0.0056,
+          "ci90": [
+            -0.0838,
+            0.0931
+          ]
+        },
+        "bootstrapPGlebar_BT": {
+          "n": 542,
+          "nHari": 22,
+          "pointMean": 0.0666,
+          "ci90": [
+            0.023,
+            0.1018
+          ]
+        }
+      },
+      "gabungan": {
+        "cakupan": {
+          "total": 970,
+          "cukupData": 909,
+          "tanpaData": 61,
+          "pctCukup": 0.937
+        },
+        "cukupData": {
+          "PG": {
+            "n": 909,
+            "rataRataPct": -0.024,
+            "medianPct": -0.2403,
+            "winrate": 0.35,
+            "totalUSD": -109.05,
+            "tanpa2TerbaikUSD": -243.55,
+            "ekor10x": {
+              "n": 42,
+              "sumbanganUSD": 507.91,
+              "shareDariTotal": -4.657,
+              "xRealisasiRata2": 3.51
+            },
+            "ekor50x": {
+              "n": 6,
+              "sumbanganUSD": 129.5,
+              "shareDariTotal": -1.187,
+              "xRealisasiRata2": 5.45
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 55.77,
+              "shareDariTotal": -0.511,
+              "xRealisasiRata2": 6.75
+            }
+          },
+          "PG_lebar": {
+            "n": 909,
+            "rataRataPct": -0.0203,
+            "medianPct": -0.2537,
+            "winrate": 0.352,
+            "totalUSD": -92.29,
+            "tanpa2TerbaikUSD": -216.93,
+            "ekor10x": {
+              "n": 42,
+              "sumbanganUSD": 531.83,
+              "shareDariTotal": -5.763,
+              "xRealisasiRata2": 3.62
+            },
+            "ekor50x": {
+              "n": 6,
+              "sumbanganUSD": 166.62,
+              "shareDariTotal": -1.805,
+              "xRealisasiRata2": 6.72
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 55.06,
+              "shareDariTotal": -0.597,
+              "xRealisasiRata2": 6.67
+            }
+          },
+          "B3": {
+            "n": 909,
+            "rataRataPct": 0.0169,
+            "medianPct": -0.354,
+            "winrate": 0.307,
+            "totalUSD": 76.75,
+            "tanpa2TerbaikUSD": 57.5,
+            "ekor10x": {
+              "n": 42,
+              "sumbanganUSD": 404.18,
+              "shareDariTotal": 5.266,
+              "xRealisasiRata2": 3
+            },
+            "ekor50x": {
+              "n": 6,
+              "sumbanganUSD": 57.74,
+              "shareDariTotal": 0.752,
+              "xRealisasiRata2": 3
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 19.25,
+              "shareDariTotal": 0.251,
+              "xRealisasiRata2": 3
+            }
+          },
+          "BT": {
+            "n": 909,
+            "rataRataPct": -0.1029,
+            "medianPct": -0.567,
+            "winrate": 0.29,
+            "totalUSD": -467.89,
+            "tanpa2TerbaikUSD": -521.14,
+            "ekor10x": {
+              "n": 42,
+              "sumbanganUSD": 324.45,
+              "shareDariTotal": -0.693,
+              "xRealisasiRata2": 2.61
+            },
+            "ekor50x": {
+              "n": 6,
+              "sumbanganUSD": 45.64,
+              "shareDariTotal": -0.098,
+              "xRealisasiRata2": 2.59
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 4.13,
+              "shareDariTotal": -0.009,
+              "xRealisasiRata2": 1.45
+            }
+          },
+          "M1": {
+            "n": 909,
+            "rataRataPct": 0.0336,
+            "medianPct": -0.354,
+            "winrate": 0.307,
+            "totalUSD": 152.9,
+            "tanpa2TerbaikUSD": 40.1,
+            "ekor10x": {
+              "n": 42,
+              "sumbanganUSD": 838.43,
+              "shareDariTotal": 5.483,
+              "xRealisasiRata2": 5.12
+            },
+            "ekor50x": {
+              "n": 6,
+              "sumbanganUSD": 63.23,
+              "shareDariTotal": 0.414,
+              "xRealisasiRata2": 3.19
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 7.99,
+              "shareDariTotal": 0.052,
+              "xRealisasiRata2": 1.85
+            }
+          }
+        },
+        "tanpaData": {
+          "B3": {
+            "n": 61,
+            "rataRataPct": -0.031,
+            "medianPct": -0.1799,
+            "winrate": 0.246,
+            "totalUSD": -9.46,
+            "tanpa2TerbaikUSD": -28.7,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "BT": {
+            "n": 61,
+            "rataRataPct": -0.072,
+            "medianPct": -0.1771,
+            "winrate": 0.262,
+            "totalUSD": -21.95,
+            "tanpa2TerbaikUSD": -39.46,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "M1": {
+            "n": 61,
+            "rataRataPct": -0.0912,
+            "medianPct": -0.1799,
+            "winrate": 0.246,
+            "totalUSD": -27.82,
+            "tanpa2TerbaikUSD": -48.15,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          }
+        },
+        "semua": {
+          "B3": {
+            "n": 970,
+            "rataRataPct": 0.0139,
+            "medianPct": -0.3459,
+            "winrate": 0.303,
+            "totalUSD": 67.29,
+            "tanpa2TerbaikUSD": 48.05,
+            "ekor10x": {
+              "n": 42,
+              "sumbanganUSD": 404.18,
+              "shareDariTotal": 6.006,
+              "xRealisasiRata2": 3
+            },
+            "ekor50x": {
+              "n": 6,
+              "sumbanganUSD": 57.74,
+              "shareDariTotal": 0.858,
+              "xRealisasiRata2": 3
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 19.25,
+              "shareDariTotal": 0.286,
+              "xRealisasiRata2": 3
+            }
+          },
+          "BT": {
+            "n": 970,
+            "rataRataPct": -0.101,
+            "medianPct": -0.5161,
+            "winrate": 0.289,
+            "totalUSD": -489.83,
+            "tanpa2TerbaikUSD": -543.08,
+            "ekor10x": {
+              "n": 42,
+              "sumbanganUSD": 324.45,
+              "shareDariTotal": -0.662,
+              "xRealisasiRata2": 2.61
+            },
+            "ekor50x": {
+              "n": 6,
+              "sumbanganUSD": 45.64,
+              "shareDariTotal": -0.093,
+              "xRealisasiRata2": 2.59
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 4.13,
+              "shareDariTotal": -0.008,
+              "xRealisasiRata2": 1.45
+            }
+          },
+          "M1": {
+            "n": 970,
+            "rataRataPct": 0.0258,
+            "medianPct": -0.3459,
+            "winrate": 0.303,
+            "totalUSD": 125.08,
+            "tanpa2TerbaikUSD": 12.27,
+            "ekor10x": {
+              "n": 42,
+              "sumbanganUSD": 838.43,
+              "shareDariTotal": 6.703,
+              "xRealisasiRata2": 5.12
+            },
+            "ekor50x": {
+              "n": 6,
+              "sumbanganUSD": 63.23,
+              "shareDariTotal": 0.506,
+              "xRealisasiRata2": 3.19
+            },
+            "ekor100x": {
+              "n": 2,
+              "sumbanganUSD": 7.99,
+              "shareDariTotal": 0.064,
+              "xRealisasiRata2": 1.85
+            }
+          }
+        },
+        "paruhWaktu": {
+          "paruh1": {
+            "PG": {
+              "n": 454,
+              "rataRataPct": -0.0297,
+              "medianPct": -0.2913,
+              "winrate": 0.368,
+              "totalUSD": -67.42,
+              "tanpa2TerbaikUSD": -201.92,
+              "ekor10x": {
+                "n": 28,
+                "sumbanganUSD": 300.9,
+                "shareDariTotal": -4.463,
+                "xRealisasiRata2": 3.23
+              },
+              "ekor50x": {
+                "n": 2,
+                "sumbanganUSD": 31.53,
+                "shareDariTotal": -0.468,
+                "xRealisasiRata2": 4.26
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 1.67,
+                "shareDariTotal": -0.025,
+                "xRealisasiRata2": 1.37
+              }
+            },
+            "PG_lebar": {
+              "n": 454,
+              "rataRataPct": -0.0065,
+              "medianPct": -0.2968,
+              "winrate": 0.379,
+              "totalUSD": -14.82,
+              "tanpa2TerbaikUSD": -139.46,
+              "ekor10x": {
+                "n": 28,
+                "sumbanganUSD": 329.93,
+                "shareDariTotal": -22.264,
+                "xRealisasiRata2": 3.44
+              },
+              "ekor50x": {
+                "n": 2,
+                "sumbanganUSD": 70.72,
+                "shareDariTotal": -4.772,
+                "xRealisasiRata2": 8.28
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 1.5,
+                "shareDariTotal": -0.101,
+                "xRealisasiRata2": 1.34
+              }
+            },
+            "B3": {
+              "n": 454,
+              "rataRataPct": 0.0102,
+              "medianPct": -0.3927,
+              "winrate": 0.304,
+              "totalUSD": 23.15,
+              "tanpa2TerbaikUSD": 3.9,
+              "ekor10x": {
+                "n": 28,
+                "sumbanganUSD": 269.45,
+                "shareDariTotal": 11.641,
+                "xRealisasiRata2": 3
+              },
+              "ekor50x": {
+                "n": 2,
+                "sumbanganUSD": 19.25,
+                "shareDariTotal": 0.832,
+                "xRealisasiRata2": 3
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 9.62,
+                "shareDariTotal": 0.416,
+                "xRealisasiRata2": 3
+              }
+            },
+            "BT": {
+              "n": 454,
+              "rataRataPct": -0.0961,
+              "medianPct": -0.6117,
+              "winrate": 0.297,
+              "totalUSD": -218.05,
+              "tanpa2TerbaikUSD": -271.3,
+              "ekor10x": {
+                "n": 28,
+                "sumbanganUSD": 193.58,
+                "shareDariTotal": -0.888,
+                "xRealisasiRata2": 2.44
+              },
+              "ekor50x": {
+                "n": 2,
+                "sumbanganUSD": 3.62,
+                "shareDariTotal": -0.017,
+                "xRealisasiRata2": 1.4
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": -3.38,
+                "shareDariTotal": 0.015,
+                "xRealisasiRata2": 0.33
+              }
+            },
+            "M1": {
+              "n": 454,
+              "rataRataPct": 0.1084,
+              "medianPct": -0.3927,
+              "winrate": 0.304,
+              "totalUSD": 246.01,
+              "tanpa2TerbaikUSD": 133.2,
+              "ekor10x": {
+                "n": 28,
+                "sumbanganUSD": 657.96,
+                "shareDariTotal": 2.675,
+                "xRealisasiRata2": 5.85
+              },
+              "ekor50x": {
+                "n": 2,
+                "sumbanganUSD": 8.38,
+                "shareDariTotal": 0.034,
+                "xRealisasiRata2": 1.89
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 2.51,
+                "shareDariTotal": 0.01,
+                "xRealisasiRata2": 1.54
+              }
+            }
+          },
+          "paruh2": {
+            "PG": {
+              "n": 455,
+              "rataRataPct": -0.0183,
+              "medianPct": -0.2083,
+              "winrate": 0.332,
+              "totalUSD": -41.63,
+              "tanpa2TerbaikUSD": -129.35,
+              "ekor10x": {
+                "n": 14,
+                "sumbanganUSD": 207.01,
+                "shareDariTotal": -4.972,
+                "xRealisasiRata2": 4.06
+              },
+              "ekor50x": {
+                "n": 4,
+                "sumbanganUSD": 97.97,
+                "shareDariTotal": -2.353,
+                "xRealisasiRata2": 6.05
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 54.09,
+                "shareDariTotal": -1.299,
+                "xRealisasiRata2": 12.12
+              }
+            },
+            "PG_lebar": {
+              "n": 455,
+              "rataRataPct": -0.0341,
+              "medianPct": -0.2278,
+              "winrate": 0.325,
+              "totalUSD": -77.47,
+              "tanpa2TerbaikUSD": -164.44,
+              "ekor10x": {
+                "n": 14,
+                "sumbanganUSD": 201.9,
+                "shareDariTotal": -2.606,
+                "xRealisasiRata2": 3.98
+              },
+              "ekor50x": {
+                "n": 4,
+                "sumbanganUSD": 95.91,
+                "shareDariTotal": -1.238,
+                "xRealisasiRata2": 5.94
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 53.56,
+                "shareDariTotal": -0.691,
+                "xRealisasiRata2": 12.01
+              }
+            },
+            "B3": {
+              "n": 455,
+              "rataRataPct": 0.0236,
+              "medianPct": -0.331,
+              "winrate": 0.31,
+              "totalUSD": 53.6,
+              "tanpa2TerbaikUSD": 34.36,
+              "ekor10x": {
+                "n": 14,
+                "sumbanganUSD": 134.73,
+                "shareDariTotal": 2.513,
+                "xRealisasiRata2": 3
+              },
+              "ekor50x": {
+                "n": 4,
+                "sumbanganUSD": 38.49,
+                "shareDariTotal": 0.718,
+                "xRealisasiRata2": 3
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 9.62,
+                "shareDariTotal": 0.18,
+                "xRealisasiRata2": 3
+              }
+            },
+            "BT": {
+              "n": 455,
+              "rataRataPct": -0.1098,
+              "medianPct": -0.4682,
+              "winrate": 0.284,
+              "totalUSD": -249.83,
+              "tanpa2TerbaikUSD": -280.71,
+              "ekor10x": {
+                "n": 14,
+                "sumbanganUSD": 130.87,
+                "shareDariTotal": -0.524,
+                "xRealisasiRata2": 2.94
+              },
+              "ekor50x": {
+                "n": 4,
+                "sumbanganUSD": 42.02,
+                "shareDariTotal": -0.168,
+                "xRealisasiRata2": 3.18
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 7.51,
+                "shareDariTotal": -0.03,
+                "xRealisasiRata2": 2.57
+              }
+            },
+            "M1": {
+              "n": 455,
+              "rataRataPct": -0.0409,
+              "medianPct": -0.331,
+              "winrate": 0.31,
+              "totalUSD": -93.1,
+              "tanpa2TerbaikUSD": -143,
+              "ekor10x": {
+                "n": 14,
+                "sumbanganUSD": 180.46,
+                "shareDariTotal": -1.938,
+                "xRealisasiRata2": 3.67
+              },
+              "ekor50x": {
+                "n": 4,
+                "sumbanganUSD": 54.85,
+                "shareDariTotal": -0.589,
+                "xRealisasiRata2": 3.84
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 5.48,
+                "shareDariTotal": -0.059,
+                "xRealisasiRata2": 2.15
+              }
+            }
+          }
+        },
+        "bootstrapPG_B3": {
+          "n": 909,
+          "nHari": 22,
+          "pointMean": -0.0409,
+          "ci90": [
+            -0.1224,
+            0.0387
+          ]
+        },
+        "bootstrapPG_BT": {
+          "n": 909,
+          "nHari": 22,
+          "pointMean": 0.079,
+          "ci90": [
+            0.0334,
+            0.1279
+          ]
+        },
+        "bootstrapPGlebar_B3": {
+          "n": 909,
+          "nHari": 22,
+          "pointMean": -0.0372,
+          "ci90": [
+            -0.1153,
+            0.0352
+          ]
+        },
+        "bootstrapPGlebar_BT": {
+          "n": 909,
+          "nHari": 22,
+          "pointMean": 0.0826,
+          "ci90": [
+            0.0429,
+            0.1229
+          ]
+        }
+      }
+    },
+    "nadir": {
+      "solana": {
+        "cakupan": {
+          "total": 101,
+          "cukupData": 97,
+          "tanpaData": 4,
+          "pctCukup": 0.96
+        },
+        "cukupData": {
+          "PG": {
+            "n": 97,
+            "rataRataPct": 0.1512,
+            "medianPct": -0.0256,
+            "winrate": 0.485,
+            "totalUSD": 73.31,
+            "tanpa2TerbaikUSD": 45.98,
+            "ekor10x": {
+              "n": 6,
+              "sumbanganUSD": 30.39,
+              "shareDariTotal": 0.414,
+              "xRealisasiRata2": 2.07
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": 3.27,
+              "shareDariTotal": 0.045,
+              "xRealisasiRata2": 1.7
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": 3.27,
+              "shareDariTotal": 0.045,
+              "xRealisasiRata2": 1.7
+            }
+          },
+          "PG_lebar": {
+            "n": 97,
+            "rataRataPct": 0.1349,
+            "medianPct": -0.0256,
+            "winrate": 0.485,
+            "totalUSD": 65.44,
+            "tanpa2TerbaikUSD": 42.08,
+            "ekor10x": {
+              "n": 6,
+              "sumbanganUSD": 26.1,
+              "shareDariTotal": 0.399,
+              "xRealisasiRata2": 1.92
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": 2.95,
+              "shareDariTotal": 0.045,
+              "xRealisasiRata2": 1.63
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": 2.95,
+              "shareDariTotal": 0.045,
+              "xRealisasiRata2": 1.63
+            }
+          },
+          "B3": {
+            "n": 97,
+            "rataRataPct": 0.1152,
+            "medianPct": -0.3299,
+            "winrate": 0.371,
+            "totalUSD": 55.88,
+            "tanpa2TerbaikUSD": 36.63,
+            "ekor10x": {
+              "n": 6,
+              "sumbanganUSD": 57.74,
+              "shareDariTotal": 1.033,
+              "xRealisasiRata2": 3
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": 9.62,
+              "shareDariTotal": 0.172,
+              "xRealisasiRata2": 3
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": 9.62,
+              "shareDariTotal": 0.172,
+              "xRealisasiRata2": 3
+            }
+          },
+          "BT": {
+            "n": 97,
+            "rataRataPct": 0.0975,
+            "medianPct": 0.0196,
+            "winrate": 0.515,
+            "totalUSD": 47.31,
+            "tanpa2TerbaikUSD": 23.28,
+            "ekor10x": {
+              "n": 6,
+              "sumbanganUSD": 33.2,
+              "shareDariTotal": 0.702,
+              "xRealisasiRata2": 2.16
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": -3.5,
+              "shareDariTotal": -0.074,
+              "xRealisasiRata2": 0.31
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": -3.5,
+              "shareDariTotal": -0.074,
+              "xRealisasiRata2": 0.31
+            }
+          },
+          "M1": {
+            "n": 97,
+            "rataRataPct": 0.0968,
+            "medianPct": -0.3299,
+            "winrate": 0.371,
+            "totalUSD": 46.95,
+            "tanpa2TerbaikUSD": -8.37,
+            "ekor10x": {
+              "n": 6,
+              "sumbanganUSD": 96.99,
+              "shareDariTotal": 2.066,
+              "xRealisasiRata2": 4.34
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": 4.85,
+              "shareDariTotal": 0.103,
+              "xRealisasiRata2": 2.02
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": 4.85,
+              "shareDariTotal": 0.103,
+              "xRealisasiRata2": 2.02
+            }
+          }
+        },
+        "tanpaData": {
+          "B3": {
+            "n": 4,
+            "rataRataPct": -0.1848,
+            "medianPct": -0.0775,
+            "winrate": 0,
+            "totalUSD": -3.7,
+            "tanpa2TerbaikUSD": -3.44,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "BT": {
+            "n": 4,
+            "rataRataPct": -0.1848,
+            "medianPct": -0.0775,
+            "winrate": 0,
+            "totalUSD": -3.7,
+            "tanpa2TerbaikUSD": -3.44,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "M1": {
+            "n": 4,
+            "rataRataPct": -0.1848,
+            "medianPct": -0.0775,
+            "winrate": 0,
+            "totalUSD": -3.7,
+            "tanpa2TerbaikUSD": -3.44,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          }
+        },
+        "semua": {
+          "B3": {
+            "n": 101,
+            "rataRataPct": 0.1033,
+            "medianPct": -0.2986,
+            "winrate": 0.356,
+            "totalUSD": 52.18,
+            "tanpa2TerbaikUSD": 32.93,
+            "ekor10x": {
+              "n": 6,
+              "sumbanganUSD": 57.74,
+              "shareDariTotal": 1.107,
+              "xRealisasiRata2": 3
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": 9.62,
+              "shareDariTotal": 0.184,
+              "xRealisasiRata2": 3
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": 9.62,
+              "shareDariTotal": 0.184,
+              "xRealisasiRata2": 3
+            }
+          },
+          "BT": {
+            "n": 101,
+            "rataRataPct": 0.0864,
+            "medianPct": -0.0081,
+            "winrate": 0.495,
+            "totalUSD": 43.61,
+            "tanpa2TerbaikUSD": 19.58,
+            "ekor10x": {
+              "n": 6,
+              "sumbanganUSD": 33.2,
+              "shareDariTotal": 0.761,
+              "xRealisasiRata2": 2.16
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": -3.5,
+              "shareDariTotal": -0.08,
+              "xRealisasiRata2": 0.31
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": -3.5,
+              "shareDariTotal": -0.08,
+              "xRealisasiRata2": 0.31
+            }
+          },
+          "M1": {
+            "n": 101,
+            "rataRataPct": 0.0857,
+            "medianPct": -0.2986,
+            "winrate": 0.356,
+            "totalUSD": 43.25,
+            "tanpa2TerbaikUSD": -12.07,
+            "ekor10x": {
+              "n": 6,
+              "sumbanganUSD": 96.99,
+              "shareDariTotal": 2.242,
+              "xRealisasiRata2": 4.34
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": 4.85,
+              "shareDariTotal": 0.112,
+              "xRealisasiRata2": 2.02
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": 4.85,
+              "shareDariTotal": 0.112,
+              "xRealisasiRata2": 2.02
+            }
+          }
+        },
+        "paruhWaktu": {
+          "paruh1": {
+            "PG": {
+              "n": 48,
+              "rataRataPct": 0.1845,
+              "medianPct": -0.008,
+              "winrate": 0.5,
+              "totalUSD": 44.27,
+              "tanpa2TerbaikUSD": 20.36,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 22.15,
+                "shareDariTotal": 0.5,
+                "xRealisasiRata2": 1.94
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": 3.27,
+                "shareDariTotal": 0.074,
+                "xRealisasiRata2": 1.7
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 3.27,
+                "shareDariTotal": 0.074,
+                "xRealisasiRata2": 1.7
+              }
+            },
+            "PG_lebar": {
+              "n": 48,
+              "rataRataPct": 0.1784,
+              "medianPct": 0.0461,
+              "winrate": 0.521,
+              "totalUSD": 42.81,
+              "tanpa2TerbaikUSD": 22.09,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 17.98,
+                "shareDariTotal": 0.42,
+                "xRealisasiRata2": 1.77
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": 2.95,
+                "shareDariTotal": 0.069,
+                "xRealisasiRata2": 1.63
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 2.95,
+                "shareDariTotal": 0.069,
+                "xRealisasiRata2": 1.63
+              }
+            },
+            "B3": {
+              "n": 48,
+              "rataRataPct": 0.2755,
+              "medianPct": -0.1367,
+              "winrate": 0.417,
+              "totalUSD": 66.11,
+              "tanpa2TerbaikUSD": 46.86,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 48.12,
+                "shareDariTotal": 0.728,
+                "xRealisasiRata2": 3
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": 9.62,
+                "shareDariTotal": 0.146,
+                "xRealisasiRata2": 3
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 9.62,
+                "shareDariTotal": 0.146,
+                "xRealisasiRata2": 3
+              }
+            },
+            "BT": {
+              "n": 48,
+              "rataRataPct": 0.1768,
+              "medianPct": 0.039,
+              "winrate": 0.542,
+              "totalUSD": 42.42,
+              "tanpa2TerbaikUSD": 20.2,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 21.8,
+                "shareDariTotal": 0.514,
+                "xRealisasiRata2": 1.92
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": -3.5,
+                "shareDariTotal": -0.082,
+                "xRealisasiRata2": 0.31
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": -3.5,
+                "shareDariTotal": -0.082,
+                "xRealisasiRata2": 0.31
+              }
+            },
+            "M1": {
+              "n": 48,
+              "rataRataPct": 0.3174,
+              "medianPct": -0.1367,
+              "winrate": 0.417,
+              "totalUSD": 76.18,
+              "tanpa2TerbaikUSD": 20.85,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 82.35,
+                "shareDariTotal": 1.081,
+                "xRealisasiRata2": 4.4
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": 4.85,
+                "shareDariTotal": 0.064,
+                "xRealisasiRata2": 2.02
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 4.85,
+                "shareDariTotal": 0.064,
+                "xRealisasiRata2": 2.02
+              }
+            }
+          },
+          "paruh2": {
+            "PG": {
+              "n": 49,
+              "rataRataPct": 0.1185,
+              "medianPct": -0.0256,
+              "winrate": 0.469,
+              "totalUSD": 29.04,
+              "tanpa2TerbaikUSD": 13.47,
+              "ekor10x": {
+                "n": 1,
+                "sumbanganUSD": 8.24,
+                "shareDariTotal": 0.284,
+                "xRealisasiRata2": 2.72
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "PG_lebar": {
+              "n": 49,
+              "rataRataPct": 0.0924,
+              "medianPct": -0.0256,
+              "winrate": 0.449,
+              "totalUSD": 22.63,
+              "tanpa2TerbaikUSD": 7.93,
+              "ekor10x": {
+                "n": 1,
+                "sumbanganUSD": 8.12,
+                "shareDariTotal": 0.359,
+                "xRealisasiRata2": 2.69
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "B3": {
+              "n": 49,
+              "rataRataPct": -0.0418,
+              "medianPct": -0.4374,
+              "winrate": 0.327,
+              "totalUSD": -10.23,
+              "tanpa2TerbaikUSD": -29.48,
+              "ekor10x": {
+                "n": 1,
+                "sumbanganUSD": 9.62,
+                "shareDariTotal": -0.94,
+                "xRealisasiRata2": 3
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "BT": {
+              "n": 49,
+              "rataRataPct": 0.0199,
+              "medianPct": -0.0081,
+              "winrate": 0.49,
+              "totalUSD": 4.89,
+              "tanpa2TerbaikUSD": -15.67,
+              "ekor10x": {
+                "n": 1,
+                "sumbanganUSD": 11.4,
+                "shareDariTotal": 2.333,
+                "xRealisasiRata2": 3.36
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "M1": {
+              "n": 49,
+              "rataRataPct": -0.1193,
+              "medianPct": -0.4374,
+              "winrate": 0.327,
+              "totalUSD": -29.23,
+              "tanpa2TerbaikUSD": -53.63,
+              "ekor10x": {
+                "n": 1,
+                "sumbanganUSD": 14.65,
+                "shareDariTotal": -0.501,
+                "xRealisasiRata2": 4.03
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            }
+          }
+        },
+        "bootstrapPG_B3": {
+          "n": 97,
+          "nHari": 17,
+          "pointMean": 0.0359,
+          "ci90": [
+            -0.1209,
+            0.1872
+          ]
+        },
+        "bootstrapPG_BT": {
+          "n": 97,
+          "nHari": 17,
+          "pointMean": 0.0536,
+          "ci90": [
+            -0.0304,
+            0.1303
+          ]
+        },
+        "bootstrapPGlebar_B3": {
+          "n": 97,
+          "nHari": 17,
+          "pointMean": 0.0197,
+          "ci90": [
+            -0.1306,
+            0.1646
+          ]
+        },
+        "bootstrapPGlebar_BT": {
+          "n": 97,
+          "nHari": 17,
+          "pointMean": 0.0374,
+          "ci90": [
+            -0.0386,
+            0.1035
+          ]
+        }
+      },
+      "robinhood": {
+        "cakupan": {
+          "total": 88,
+          "cukupData": 87,
+          "tanpaData": 1,
+          "pctCukup": 0.989
+        },
+        "cukupData": {
+          "PG": {
+            "n": 87,
+            "rataRataPct": -0.0115,
+            "medianPct": -0.0256,
+            "winrate": 0.333,
+            "totalUSD": -4.98,
+            "tanpa2TerbaikUSD": -22.52,
+            "ekor10x": {
+              "n": 3,
+              "sumbanganUSD": 0.81,
+              "shareDariTotal": -0.163,
+              "xRealisasiRata2": 1.08
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "PG_lebar": {
+            "n": 87,
+            "rataRataPct": -0.0239,
+            "medianPct": -0.0256,
+            "winrate": 0.322,
+            "totalUSD": -10.41,
+            "tanpa2TerbaikUSD": -26.58,
+            "ekor10x": {
+              "n": 3,
+              "sumbanganUSD": 0.81,
+              "shareDariTotal": -0.078,
+              "xRealisasiRata2": 1.08
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "B3": {
+            "n": 87,
+            "rataRataPct": 0.1071,
+            "medianPct": -0.3704,
+            "winrate": 0.379,
+            "totalUSD": 46.58,
+            "tanpa2TerbaikUSD": 27.33,
+            "ekor10x": {
+              "n": 3,
+              "sumbanganUSD": 28.87,
+              "shareDariTotal": 0.62,
+              "xRealisasiRata2": 3
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "BT": {
+            "n": 87,
+            "rataRataPct": 0.1571,
+            "medianPct": -0.3704,
+            "winrate": 0.425,
+            "totalUSD": 68.33,
+            "tanpa2TerbaikUSD": 30.5,
+            "ekor10x": {
+              "n": 3,
+              "sumbanganUSD": 46.98,
+              "shareDariTotal": 0.688,
+              "xRealisasiRata2": 4.24
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "M1": {
+            "n": 87,
+            "rataRataPct": 0.1292,
+            "medianPct": -0.3704,
+            "winrate": 0.379,
+            "totalUSD": 56.2,
+            "tanpa2TerbaikUSD": -4.49,
+            "ekor10x": {
+              "n": 3,
+              "sumbanganUSD": 72.33,
+              "shareDariTotal": 1.287,
+              "xRealisasiRata2": 5.97
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          }
+        },
+        "tanpaData": {
+          "B3": {
+            "n": 1,
+            "rataRataPct": -0.0256,
+            "medianPct": -0.0256,
+            "winrate": 0,
+            "totalUSD": -0.13,
+            "tanpa2TerbaikUSD": -0.13,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "BT": {
+            "n": 1,
+            "rataRataPct": -0.0256,
+            "medianPct": -0.0256,
+            "winrate": 0,
+            "totalUSD": -0.13,
+            "tanpa2TerbaikUSD": -0.13,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "M1": {
+            "n": 1,
+            "rataRataPct": -0.0256,
+            "medianPct": -0.0256,
+            "winrate": 0,
+            "totalUSD": -0.13,
+            "tanpa2TerbaikUSD": -0.13,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          }
+        },
+        "semua": {
+          "B3": {
+            "n": 88,
+            "rataRataPct": 0.1056,
+            "medianPct": -0.3506,
+            "winrate": 0.375,
+            "totalUSD": 46.45,
+            "tanpa2TerbaikUSD": 27.2,
+            "ekor10x": {
+              "n": 3,
+              "sumbanganUSD": 28.87,
+              "shareDariTotal": 0.622,
+              "xRealisasiRata2": 3
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "BT": {
+            "n": 88,
+            "rataRataPct": 0.155,
+            "medianPct": -0.3506,
+            "winrate": 0.42,
+            "totalUSD": 68.2,
+            "tanpa2TerbaikUSD": 30.37,
+            "ekor10x": {
+              "n": 3,
+              "sumbanganUSD": 46.98,
+              "shareDariTotal": 0.689,
+              "xRealisasiRata2": 4.24
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "M1": {
+            "n": 88,
+            "rataRataPct": 0.1274,
+            "medianPct": -0.3506,
+            "winrate": 0.375,
+            "totalUSD": 56.07,
+            "tanpa2TerbaikUSD": -4.62,
+            "ekor10x": {
+              "n": 3,
+              "sumbanganUSD": 72.33,
+              "shareDariTotal": 1.29,
+              "xRealisasiRata2": 5.97
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          }
+        },
+        "paruhWaktu": {
+          "paruh1": {
+            "PG": {
+              "n": 43,
+              "rataRataPct": -0.1768,
+              "medianPct": -0.141,
+              "winrate": 0.209,
+              "totalUSD": -38.02,
+              "tanpa2TerbaikUSD": -50.35,
+              "ekor10x": {
+                "n": 1,
+                "sumbanganUSD": -0.13,
+                "shareDariTotal": 0.003,
+                "xRealisasiRata2": 1
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "PG_lebar": {
+              "n": 43,
+              "rataRataPct": -0.1768,
+              "medianPct": -0.141,
+              "winrate": 0.209,
+              "totalUSD": -38.02,
+              "tanpa2TerbaikUSD": -50.35,
+              "ekor10x": {
+                "n": 1,
+                "sumbanganUSD": -0.13,
+                "shareDariTotal": 0.003,
+                "xRealisasiRata2": 1
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "B3": {
+              "n": 43,
+              "rataRataPct": 0.0018,
+              "medianPct": -0.5398,
+              "winrate": 0.349,
+              "totalUSD": 0.38,
+              "tanpa2TerbaikUSD": -18.86,
+              "ekor10x": {
+                "n": 1,
+                "sumbanganUSD": 9.62,
+                "shareDariTotal": 25.152,
+                "xRealisasiRata2": 3
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "BT": {
+              "n": 43,
+              "rataRataPct": -0.0589,
+              "medianPct": -0.6159,
+              "winrate": 0.326,
+              "totalUSD": -12.66,
+              "tanpa2TerbaikUSD": -34.48,
+              "ekor10x": {
+                "n": 1,
+                "sumbanganUSD": 10.58,
+                "shareDariTotal": -0.835,
+                "xRealisasiRata2": 3.2
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "M1": {
+              "n": 43,
+              "rataRataPct": -0.045,
+              "medianPct": -0.5398,
+              "winrate": 0.349,
+              "totalUSD": -9.67,
+              "tanpa2TerbaikUSD": -38.81,
+              "ekor10x": {
+                "n": 1,
+                "sumbanganUSD": 15.43,
+                "shareDariTotal": -1.595,
+                "xRealisasiRata2": 4.19
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            }
+          },
+          "paruh2": {
+            "PG": {
+              "n": 44,
+              "rataRataPct": 0.1502,
+              "medianPct": -0.0256,
+              "winrate": 0.455,
+              "totalUSD": 33.04,
+              "tanpa2TerbaikUSD": 15.49,
+              "ekor10x": {
+                "n": 2,
+                "sumbanganUSD": 0.94,
+                "shareDariTotal": 0.028,
+                "xRealisasiRata2": 1.12
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "PG_lebar": {
+              "n": 44,
+              "rataRataPct": 0.1255,
+              "medianPct": -0.0256,
+              "winrate": 0.432,
+              "totalUSD": 27.61,
+              "tanpa2TerbaikUSD": 11.43,
+              "ekor10x": {
+                "n": 2,
+                "sumbanganUSD": 0.94,
+                "shareDariTotal": 0.034,
+                "xRealisasiRata2": 1.12
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "B3": {
+              "n": 44,
+              "rataRataPct": 0.21,
+              "medianPct": -0.1973,
+              "winrate": 0.409,
+              "totalUSD": 46.19,
+              "tanpa2TerbaikUSD": 26.95,
+              "ekor10x": {
+                "n": 2,
+                "sumbanganUSD": 19.25,
+                "shareDariTotal": 0.417,
+                "xRealisasiRata2": 3
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "BT": {
+              "n": 44,
+              "rataRataPct": 0.3681,
+              "medianPct": 0.0078,
+              "winrate": 0.523,
+              "totalUSD": 80.99,
+              "tanpa2TerbaikUSD": 44.58,
+              "ekor10x": {
+                "n": 2,
+                "sumbanganUSD": 36.41,
+                "shareDariTotal": 0.45,
+                "xRealisasiRata2": 4.76
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "M1": {
+              "n": 44,
+              "rataRataPct": 0.2994,
+              "medianPct": -0.1973,
+              "winrate": 0.409,
+              "totalUSD": 65.87,
+              "tanpa2TerbaikUSD": 8.96,
+              "ekor10x": {
+                "n": 2,
+                "sumbanganUSD": 56.91,
+                "shareDariTotal": 0.864,
+                "xRealisasiRata2": 6.86
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            }
+          }
+        },
+        "bootstrapPG_B3": {
+          "n": 87,
+          "nHari": 21,
+          "pointMean": -0.1185,
+          "ci90": [
+            -0.2613,
+            0.0361
+          ]
+        },
+        "bootstrapPG_BT": {
+          "n": 87,
+          "nHari": 21,
+          "pointMean": -0.1685,
+          "ci90": [
+            -0.311,
+            -0.0307
+          ]
+        },
+        "bootstrapPGlebar_B3": {
+          "n": 87,
+          "nHari": 21,
+          "pointMean": -0.131,
+          "ci90": [
+            -0.2866,
+            0.0323
+          ]
+        },
+        "bootstrapPGlebar_BT": {
+          "n": 87,
+          "nHari": 21,
+          "pointMean": -0.181,
+          "ci90": [
+            -0.3386,
+            -0.0469
+          ]
+        }
+      },
+      "gabungan": {
+        "cakupan": {
+          "total": 189,
+          "cukupData": 184,
+          "tanpaData": 5,
+          "pctCukup": 0.974
+        },
+        "cukupData": {
+          "PG": {
+            "n": 184,
+            "rataRataPct": 0.0743,
+            "medianPct": -0.0256,
+            "winrate": 0.413,
+            "totalUSD": 68.33,
+            "tanpa2TerbaikUSD": 39.11,
+            "ekor10x": {
+              "n": 9,
+              "sumbanganUSD": 31.2,
+              "shareDariTotal": 0.457,
+              "xRealisasiRata2": 1.74
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": 3.27,
+              "shareDariTotal": 0.048,
+              "xRealisasiRata2": 1.7
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": 3.27,
+              "shareDariTotal": 0.048,
+              "xRealisasiRata2": 1.7
+            }
+          },
+          "PG_lebar": {
+            "n": 184,
+            "rataRataPct": 0.0598,
+            "medianPct": -0.0256,
+            "winrate": 0.408,
+            "totalUSD": 55.03,
+            "tanpa2TerbaikUSD": 31.33,
+            "ekor10x": {
+              "n": 9,
+              "sumbanganUSD": 26.91,
+              "shareDariTotal": 0.489,
+              "xRealisasiRata2": 1.64
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": 2.95,
+              "shareDariTotal": 0.054,
+              "xRealisasiRata2": 1.63
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": 2.95,
+              "shareDariTotal": 0.054,
+              "xRealisasiRata2": 1.63
+            }
+          },
+          "B3": {
+            "n": 184,
+            "rataRataPct": 0.1114,
+            "medianPct": -0.3402,
+            "winrate": 0.375,
+            "totalUSD": 102.45,
+            "tanpa2TerbaikUSD": 83.21,
+            "ekor10x": {
+              "n": 9,
+              "sumbanganUSD": 86.61,
+              "shareDariTotal": 0.845,
+              "xRealisasiRata2": 3
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": 9.62,
+              "shareDariTotal": 0.094,
+              "xRealisasiRata2": 3
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": 9.62,
+              "shareDariTotal": 0.094,
+              "xRealisasiRata2": 3
+            }
+          },
+          "BT": {
+            "n": 184,
+            "rataRataPct": 0.1257,
+            "medianPct": -0.0744,
+            "winrate": 0.473,
+            "totalUSD": 115.63,
+            "tanpa2TerbaikUSD": 76.42,
+            "ekor10x": {
+              "n": 9,
+              "sumbanganUSD": 80.18,
+              "shareDariTotal": 0.693,
+              "xRealisasiRata2": 2.85
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": -3.5,
+              "shareDariTotal": -0.03,
+              "xRealisasiRata2": 0.31
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": -3.5,
+              "shareDariTotal": -0.03,
+              "xRealisasiRata2": 0.31
+            }
+          },
+          "M1": {
+            "n": 184,
+            "rataRataPct": 0.1121,
+            "medianPct": -0.3402,
+            "winrate": 0.375,
+            "totalUSD": 103.15,
+            "tanpa2TerbaikUSD": 20.3,
+            "ekor10x": {
+              "n": 9,
+              "sumbanganUSD": 169.33,
+              "shareDariTotal": 1.642,
+              "xRealisasiRata2": 4.89
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": 4.85,
+              "shareDariTotal": 0.047,
+              "xRealisasiRata2": 2.02
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": 4.85,
+              "shareDariTotal": 0.047,
+              "xRealisasiRata2": 2.02
+            }
+          }
+        },
+        "tanpaData": {
+          "B3": {
+            "n": 5,
+            "rataRataPct": -0.153,
+            "medianPct": -0.0256,
+            "winrate": 0,
+            "totalUSD": -3.82,
+            "tanpa2TerbaikUSD": -3.57,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "BT": {
+            "n": 5,
+            "rataRataPct": -0.153,
+            "medianPct": -0.0256,
+            "winrate": 0,
+            "totalUSD": -3.82,
+            "tanpa2TerbaikUSD": -3.57,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          },
+          "M1": {
+            "n": 5,
+            "rataRataPct": -0.153,
+            "medianPct": -0.0256,
+            "winrate": 0,
+            "totalUSD": -3.82,
+            "tanpa2TerbaikUSD": -3.57,
+            "ekor10x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor50x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            },
+            "ekor100x": {
+              "n": 0,
+              "sumbanganUSD": 0,
+              "shareDariTotal": 0,
+              "xRealisasiRata2": null
+            }
+          }
+        },
+        "semua": {
+          "B3": {
+            "n": 189,
+            "rataRataPct": 0.1044,
+            "medianPct": -0.3299,
+            "winrate": 0.365,
+            "totalUSD": 98.63,
+            "tanpa2TerbaikUSD": 79.38,
+            "ekor10x": {
+              "n": 9,
+              "sumbanganUSD": 86.61,
+              "shareDariTotal": 0.878,
+              "xRealisasiRata2": 3
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": 9.62,
+              "shareDariTotal": 0.098,
+              "xRealisasiRata2": 3
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": 9.62,
+              "shareDariTotal": 0.098,
+              "xRealisasiRata2": 3
+            }
+          },
+          "BT": {
+            "n": 189,
+            "rataRataPct": 0.1183,
+            "medianPct": -0.0686,
+            "winrate": 0.46,
+            "totalUSD": 111.81,
+            "tanpa2TerbaikUSD": 72.59,
+            "ekor10x": {
+              "n": 9,
+              "sumbanganUSD": 80.18,
+              "shareDariTotal": 0.717,
+              "xRealisasiRata2": 2.85
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": -3.5,
+              "shareDariTotal": -0.031,
+              "xRealisasiRata2": 0.31
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": -3.5,
+              "shareDariTotal": -0.031,
+              "xRealisasiRata2": 0.31
+            }
+          },
+          "M1": {
+            "n": 189,
+            "rataRataPct": 0.1051,
+            "medianPct": -0.3299,
+            "winrate": 0.365,
+            "totalUSD": 99.33,
+            "tanpa2TerbaikUSD": 16.48,
+            "ekor10x": {
+              "n": 9,
+              "sumbanganUSD": 169.33,
+              "shareDariTotal": 1.705,
+              "xRealisasiRata2": 4.89
+            },
+            "ekor50x": {
+              "n": 1,
+              "sumbanganUSD": 4.85,
+              "shareDariTotal": 0.049,
+              "xRealisasiRata2": 2.02
+            },
+            "ekor100x": {
+              "n": 1,
+              "sumbanganUSD": 4.85,
+              "shareDariTotal": 0.049,
+              "xRealisasiRata2": 2.02
+            }
+          }
+        },
+        "paruhWaktu": {
+          "paruh1": {
+            "PG": {
+              "n": 92,
+              "rataRataPct": 0.0349,
+              "medianPct": -0.0256,
+              "winrate": 0.337,
+              "totalUSD": 16.05,
+              "tanpa2TerbaikUSD": -13.17,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 22.15,
+                "shareDariTotal": 1.38,
+                "xRealisasiRata2": 1.94
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": 3.27,
+                "shareDariTotal": 0.204,
+                "xRealisasiRata2": 1.7
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 3.27,
+                "shareDariTotal": 0.204,
+                "xRealisasiRata2": 1.7
+              }
+            },
+            "PG_lebar": {
+              "n": 92,
+              "rataRataPct": 0.0239,
+              "medianPct": -0.0256,
+              "winrate": 0.337,
+              "totalUSD": 11,
+              "tanpa2TerbaikUSD": -12.7,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 17.98,
+                "shareDariTotal": 1.634,
+                "xRealisasiRata2": 1.77
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": 2.95,
+                "shareDariTotal": 0.268,
+                "xRealisasiRata2": 1.63
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 2.95,
+                "shareDariTotal": 0.268,
+                "xRealisasiRata2": 1.63
+              }
+            },
+            "B3": {
+              "n": 92,
+              "rataRataPct": 0.0711,
+              "medianPct": -0.3786,
+              "winrate": 0.359,
+              "totalUSD": 32.69,
+              "tanpa2TerbaikUSD": 13.44,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 48.12,
+                "shareDariTotal": 1.472,
+                "xRealisasiRata2": 3
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": 9.62,
+                "shareDariTotal": 0.294,
+                "xRealisasiRata2": 3
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 9.62,
+                "shareDariTotal": 0.294,
+                "xRealisasiRata2": 3
+              }
+            },
+            "BT": {
+              "n": 92,
+              "rataRataPct": 0.0412,
+              "medianPct": -0.3506,
+              "winrate": 0.402,
+              "totalUSD": 18.95,
+              "tanpa2TerbaikUSD": -4.93,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 24.94,
+                "shareDariTotal": 1.317,
+                "xRealisasiRata2": 2.05
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": -3.5,
+                "shareDariTotal": -0.185,
+                "xRealisasiRata2": 0.31
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": -3.5,
+                "shareDariTotal": -0.185,
+                "xRealisasiRata2": 0.31
+              }
+            },
+            "M1": {
+              "n": 92,
+              "rataRataPct": 0.094,
+              "medianPct": -0.3786,
+              "winrate": 0.359,
+              "totalUSD": 43.24,
+              "tanpa2TerbaikUSD": -12.08,
+              "ekor10x": {
+                "n": 5,
+                "sumbanganUSD": 88.42,
+                "shareDariTotal": 2.045,
+                "xRealisasiRata2": 4.65
+              },
+              "ekor50x": {
+                "n": 1,
+                "sumbanganUSD": 4.85,
+                "shareDariTotal": 0.112,
+                "xRealisasiRata2": 2.02
+              },
+              "ekor100x": {
+                "n": 1,
+                "sumbanganUSD": 4.85,
+                "shareDariTotal": 0.112,
+                "xRealisasiRata2": 2.02
+              }
+            }
+          },
+          "paruh2": {
+            "PG": {
+              "n": 92,
+              "rataRataPct": 0.1137,
+              "medianPct": -0.0169,
+              "winrate": 0.489,
+              "totalUSD": 52.28,
+              "tanpa2TerbaikUSD": 36.71,
+              "ekor10x": {
+                "n": 4,
+                "sumbanganUSD": 9.05,
+                "shareDariTotal": 0.173,
+                "xRealisasiRata2": 1.49
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "PG_lebar": {
+              "n": 92,
+              "rataRataPct": 0.0957,
+              "medianPct": -0.0256,
+              "winrate": 0.478,
+              "totalUSD": 44.03,
+              "tanpa2TerbaikUSD": 29.32,
+              "ekor10x": {
+                "n": 4,
+                "sumbanganUSD": 8.94,
+                "shareDariTotal": 0.203,
+                "xRealisasiRata2": 1.48
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "B3": {
+              "n": 92,
+              "rataRataPct": 0.1517,
+              "medianPct": -0.2791,
+              "winrate": 0.391,
+              "totalUSD": 69.76,
+              "tanpa2TerbaikUSD": 50.52,
+              "ekor10x": {
+                "n": 4,
+                "sumbanganUSD": 38.49,
+                "shareDariTotal": 0.552,
+                "xRealisasiRata2": 3
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "BT": {
+              "n": 92,
+              "rataRataPct": 0.2102,
+              "medianPct": 0.0316,
+              "winrate": 0.543,
+              "totalUSD": 96.69,
+              "tanpa2TerbaikUSD": 58.7,
+              "ekor10x": {
+                "n": 4,
+                "sumbanganUSD": 55.23,
+                "shareDariTotal": 0.571,
+                "xRealisasiRata2": 3.86
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            },
+            "M1": {
+              "n": 92,
+              "rataRataPct": 0.1302,
+              "medianPct": -0.2791,
+              "winrate": 0.391,
+              "totalUSD": 59.91,
+              "tanpa2TerbaikUSD": 0,
+              "ekor10x": {
+                "n": 4,
+                "sumbanganUSD": 80.91,
+                "shareDariTotal": 1.351,
+                "xRealisasiRata2": 5.18
+              },
+              "ekor50x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              },
+              "ekor100x": {
+                "n": 0,
+                "sumbanganUSD": 0,
+                "shareDariTotal": 0,
+                "xRealisasiRata2": null
+              }
+            }
+          }
+        },
+        "bootstrapPG_B3": {
+          "n": 184,
+          "nHari": 21,
+          "pointMean": -0.0371,
+          "ci90": [
+            -0.1477,
+            0.0946
+          ]
+        },
+        "bootstrapPG_BT": {
+          "n": 184,
+          "nHari": 21,
+          "pointMean": -0.0514,
+          "ci90": [
+            -0.1192,
+            0.0149
+          ]
+        },
+        "bootstrapPGlebar_B3": {
+          "n": 184,
+          "nHari": 21,
+          "pointMean": -0.0515,
+          "ci90": [
+            -0.1682,
+            0.0817
+          ]
+        },
+        "bootstrapPGlebar_BT": {
+          "n": 184,
+          "nHari": 21,
+          "pointMean": -0.0659,
+          "ci90": [
+            -0.1344,
+            0.0007
+          ]
+        }
+      }
+    }
+  },
+  "contohRunner": [
+    {
+      "semesta": "nadir",
+      "chain": "solana",
+      "ca": "JE3HT7SbCgXDQWV6xp3oiiAisDzq4HyZ8wyEVBDCs45Z",
+      "symbol": "PENIS",
+      "pada": "2026-09-12T18:20:55.989Z",
+      "peakRatio": 8152.81,
+      "hasilPG": {
+        "netPct": 0.654,
+        "grossXW": 1.698
+      },
+      "hasilB3": {
+        "netPct": 1.925
+      },
+      "hasilBT": {
+        "netPct": -0.699
+      },
+      "timeline": [
+        {
+          "ts": 1789742231398,
+          "aksi": "ambil_modal_50%@2x",
+          "ratio": 8150.101,
+          "waktu": "2026-09-18T14:37:11.398Z"
+        },
+        {
+          "ts": 1789745625753,
+          "aksi": "DISTRIBUSI_jual_50%_sisa",
+          "ratio": 1.442,
+          "waktu": "2026-09-18T15:33:45.753Z"
+        },
+        {
+          "ts": 1789747779515,
+          "aksi": "STRUKTUR_break_HL_jual_semua",
+          "ratio": 1.352,
+          "HL": 0.002132,
+          "avg3": 0.00204967,
+          "waktu": "2026-09-18T16:09:39.515Z"
+        }
+      ]
+    },
+    {
+      "semesta": "conviction",
+      "chain": "solana",
+      "ca": "JE3HT7SbCgXDQWV6xp3oiiAisDzq4HyZ8wyEVBDCs45Z",
+      "symbol": "?",
+      "pada": "2026-09-10T03:38:53.733Z",
+      "peakRatio": 4321.86,
+      "hasilPG": {
+        "netPct": 0.335,
+        "grossXW": 1.37
+      },
+      "hasilB3": {
+        "netPct": 1.925
+      },
+      "hasilBT": {
+        "netPct": -0.675
+      },
+      "timeline": [
+        {
+          "ts": 1789742231398,
+          "aksi": "ambil_modal_50%@2x",
+          "ratio": 4320.43,
+          "waktu": "2026-09-18T14:37:11.398Z"
+        },
+        {
+          "ts": 1789745625753,
+          "aksi": "DISTRIBUSI_jual_50%_sisa",
+          "ratio": 0.764,
+          "waktu": "2026-09-18T15:33:45.753Z"
+        },
+        {
+          "ts": 1789747779515,
+          "aksi": "STRUKTUR_break_HL_jual_semua",
+          "ratio": 0.716,
+          "HL": 0.002132,
+          "avg3": 0.00204967,
+          "waktu": "2026-09-18T16:09:39.515Z"
+        }
+      ]
+    },
+    {
+      "semesta": "conviction",
+      "chain": "solana",
+      "ca": "98kfF7rmsg1QDUEoCqNE7g7M1FdrTt92TEp2CLzypump",
+      "symbol": "?",
+      "pada": "2026-09-15T19:31:48.480Z",
+      "peakRatio": 126.66,
+      "hasilPG": {
+        "netPct": 10.819,
+        "grossXW": 12.122
+      },
+      "hasilB3": {
+        "netPct": 1.925
+      },
+      "hasilBT": {
+        "netPct": 1.502
+      },
+      "timeline": [
+        {
+          "ts": 1789502352588,
+          "aksi": "ambil_modal_50%@2x",
+          "ratio": 2.72,
+          "waktu": "2026-09-15T19:59:12.588Z"
+        },
+        {
+          "ts": 1789511667564,
+          "aksi": "DISTRIBUSI_jual_50%_sisa",
+          "ratio": 24.289,
+          "waktu": "2026-09-15T22:34:27.564Z"
+        },
+        {
+          "ts": 1789515307359,
+          "aksi": "STRUKTUR_break_HL_jual_semua",
+          "ratio": 20.198,
+          "HL": 0.006533,
+          "avg3": 0.006255,
+          "waktu": "2026-09-15T23:35:07.359Z"
+        }
+      ]
+    },
+    {
+      "semesta": "conviction",
+      "chain": "solana",
+      "ca": "4MMQY9bwkxxTtsK3W227Q5ABT6yFY8Pmn9Ze7wmAXKY8",
+      "symbol": "?",
+      "pada": "2026-09-13T16:55:48.510Z",
+      "peakRatio": 93.25,
+      "hasilPG": {
+        "netPct": 2.322,
+        "grossXW": 3.408
+      },
+      "hasilB3": {
+        "netPct": 1.925
+      },
+      "hasilBT": {
+        "netPct": 2.23
+      },
+      "timeline": [
+        {
+          "ts": 1789327143712,
+          "aksi": "ambil_modal_50%@2x",
+          "ratio": 2.062,
+          "waktu": "2026-09-13T19:19:03.712Z"
+        },
+        {
+          "ts": 1789340021223,
+          "aksi": "STRUKTUR_break_HL_jual_semua",
+          "ratio": 4.815,
+          "HL": 0.001725,
+          "avg3": 0.00163267,
+          "waktu": "2026-09-13T22:53:41.223Z"
+        }
+      ]
+    },
+    {
+      "semesta": "conviction",
+      "chain": "solana",
+      "ca": "4MMQY9bwkxxTtsK3W227Q5ABT6yFY8Pmn9Ze7wmAXKY8",
+      "symbol": "?",
+      "pada": "2026-09-13T18:36:57.971Z",
+      "peakRatio": 69.79,
+      "hasilPG": {
+        "netPct": 1.731,
+        "grossXW": 2.802
+      },
+      "hasilB3": {
+        "netPct": 1.925
+      },
+      "hasilBT": {
+        "netPct": 1.908
+      },
+      "timeline": [
+        {
+          "ts": 1789329573571,
+          "aksi": "ambil_modal_50%@2x",
+          "ratio": 2.307,
+          "waktu": "2026-09-13T19:59:33.571Z"
+        },
+        {
+          "ts": 1789340021223,
+          "aksi": "STRUKTUR_break_HL_jual_semua",
+          "ratio": 3.604,
+          "HL": 0.001725,
+          "avg3": 0.00163267,
+          "waktu": "2026-09-13T22:53:41.223Z"
+        }
+      ]
+    }
+  ]
+}
