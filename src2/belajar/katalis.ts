@@ -393,7 +393,9 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
     tickHitungKatalis++;
     try {
       const { rank: rSol, galat: gSol } = await deps.ambilRank();
-      rank.push(...rSol);
+      // GMGN rank membawa field chain "sol" → normalisasi ke "solana" (25 Sep: klaster sesudah 23:01 tercatat "sol", terpisah dari klaster
+      // lama "solana" dan tidak memicu np_katalis yang hanya untuk "solana").
+      rank.push(...rSol.map((t) => ({ ...t, chain: "solana" as Chain })));
       galat = gSol;
     } catch (err) { galat = String(err).slice(0, 160); }
     // BSC (24 Sep malam, katalis multi-chain): dibaca tiap 2 tick (±120 dtk) — beban lebih ringan, sol tetap tiap tick.
