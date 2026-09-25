@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { TelegramClient } from "telegram";
+import { Api, TelegramClient, utils } from "telegram";
 import { StringSession } from "telegram/sessions/index.js";
 import { NewMessage, type NewMessageEvent } from "telegram/events/index.js";
 import { prosesAlertFomo } from "../belajar/alertFomo.js";
@@ -28,6 +28,7 @@ import { logger } from "../util/logger.js";
 // ============================================================================
 
 let klien: TelegramClient | null = null;
+let timerReaksi: NodeJS.Timeout | null = null;
 // Entitas dialog (id bertanda Bot API, mis. -100…) → dipakai jalur KIRIM KARTU ke grup pipa (lihat kirimKartuLewatAkun).
 const entitasDialog = new Map<string, unknown>();
 const riwayatKirim: number[] = [];
@@ -262,6 +263,10 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
             // berupa GAMBAR chart ber-zona, dan ringkasan harian mereka disunting berkali-kali dalam sehari.
             ...jejakMediaBadi(msg),
           }).catch((err) => logger.warn({ err: String(err) }, "sumber BADI gagal"));
+          // REAKSI (26 Sep 2026, migrasi 152): baris badi_pesan sudah tertulis sinkron di awal prosesPesanBadi → reaksi yang sudah ada
+          // saat pesan dibaca ikut dicatat (hanya pesan badidogbot di 3 topik; disaring rekamReaksiBadi). Biasanya kosong — reaksi
+          // datang belakangan dan ditangkap update UpdateMessageReactions + pindai ulang 5 mnt.
+          if ((msg as unknown as { reactions?: unknown }).reactions) void rekamReaksiLive(chatId, msg.id, (msg as unknown as { reactions?: unknown }).reactions, "pesan");
           return;
         }
         if (catatSaja) return; // sumber riset (user 7 Sep 2026: channel Cielo/topfomo/alpha) — dicatat saja, tidak memicu apa pun
@@ -374,6 +379,29 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
           });
         } catch (err) { logger.warn({ err: String(err) }, "media BADI gagal dicatat"); }
       }, new NewMessage({ incoming: true }));
+
+      // ── MEMEBADI: REAKSI (26 Sep 2026, migrasi 152) ─────────────────────────────────────────────────────────
+      // 👍 Badidoyo pada pesan badidogbot (TOKEN HOT DI X / BADI ALPHA / CA grade A) = pilihannya. Dua jalur, klien yang SAMA:
+      //   (a) update Raw UpdateMessageReactions (seketika, bila Telegram mengirimnya ke akun ini);
+      //   (b) pindai ulang tiap 5 mnt pesan badidogbot ≤ 24 jam lewat getMessages(ids) (reaksi datang belakangan / update terlewat).
+      // HANYA MEMBACA — tidak pernah memberi reaksi. Pemicu BDY/early dibaca dari badi_reaksi oleh job masing-masing.
+      const { Raw } = await import("telegram/events/index.js");
+      klien.addEventHandler(async (u: unknown) => {
+        try {
+          const up = u as { className?: string; peer?: unknown; msgId?: number; reactions?: unknown };
+          if (up?.className !== "UpdateMessageReactions" || !up.peer || typeof up.msgId !== "number") return;
+          await rekamReaksiLive(String(utils.getPeerId(up.peer as never)), up.msgId, up.reactions, "update");
+        } catch (err) { logger.warn({ err: String(err) }, "reaksi BADI (update) gagal dicatat"); }
+      }, new Raw({ types: [Api.UpdateMessageReactions] }));
+      const { INTERVAL_PINDAI_MS } = await import("../belajar/badiReaksi.js");
+      const pindai = (): void => {
+        if (!klien) return;
+        void import("../belajar/badiReaksi.js").then((m) => m.pindaiReaksiBadi(klienReaksi())).catch((err) => logger.warn({ err: String(err) }, "pindai reaksi BADI gagal"));
+      };
+      if (timerReaksi) clearInterval(timerReaksi);
+      setTimeout(pindai, 90_000).unref();
+      timerReaksi = setInterval(pindai, INTERVAL_PINDAI_MS);
+      timerReaksi.unref();
     }
 
     logger.info(
@@ -389,12 +417,44 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
 }
 
 export async function hentikanSesiPengguna(): Promise<void> {
+  if (timerReaksi) { clearInterval(timerReaksi); timerReaksi = null; }
   if (klien) {
     await klien.disconnect().catch(() => {});
     klien = null;
   }
 }
 
+
+/** Peer MEMEBADI dari cache dialog (id bertanda -100…), cadangan getInputEntity. */
+async function peerChat(chatId: string): Promise<unknown> {
+  return entitasDialog.get(chatId) ?? (await klien!.getInputEntity(Number(chatId) as never));
+}
+/** Adaptor klien produksi untuk badiReaksi (getMessages ids + messages.GetMessageReactionsList). HANYA MEMBACA. */
+function klienReaksi(): import("../belajar/badiReaksi.js").KlienReaksi {
+  return {
+    ambilPesan: async (chatId, ids) => {
+      if (!klien) throw new Error("sesi pengguna mati");
+      return (await klien.getMessages((await peerChat(chatId)) as never, { ids })) as unknown as Array<{ id?: number; reactions?: unknown } | undefined>;
+    },
+    daftarReaksi: async (chatId, msgId, emoji) => {
+      if (!klien) throw new Error("sesi pengguna mati");
+      return klien.invoke(new Api.messages.GetMessageReactionsList({ peer: (await peerChat(chatId)) as never, id: msgId, reaction: new Api.ReactionEmoji({ emoticon: emoji }), limit: 100 }));
+    },
+  };
+}
+/** Catat reaksi satu pesan (jalur pesan baru / update Raw). Pesan yang bukan badidogbot di 3 topik diabaikan oleh rekamReaksiBadi. */
+async function rekamReaksiLive(chatId: string, msgId: number, reactions: unknown, sumber: "pesan" | "update"): Promise<void> {
+  try {
+    const m = await import("../belajar/badiReaksi.js");
+    const urai = m.uraiReaksiTelegram(reactions);
+    if (!urai) return;
+    const h = await m.rekamReaksiBadi(getDb(), {
+      chatId, msgId, reaksi: urai, sumber, now: Date.now(),
+      ambilDaftar: async (emoji) => { try { return m.uraiDaftarReaksi(await klienReaksi().daftarReaksi(chatId, msgId, emoji)); } catch { return null; } },
+    });
+    if (h.jempolPemilikBaru) logger.info(`MEMEBADI: 👍 Badidoyo terlihat pada pesan ${msgId} (${sumber})`);
+  } catch (err) { logger.warn({ err: String(err) }, "reaksi BADI gagal dicatat"); }
+}
 
 /**
  * Jejak media/edit/forward satu pesan MEMEBADI (migrasi 094) — dipakai pembaca utama, handler media-saja,

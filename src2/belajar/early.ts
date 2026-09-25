@@ -18,7 +18,7 @@ import { denganTautan } from "../pipa/kartu.js";
 import { logger } from "../util/logger.js";
 import { daftarTopTier } from "./topTier.js";
 import { cekAkunX, nilaiAkunX } from "./akunX.js";
-import { uraiPesanBdy, type PesanBdy } from "../dagang/bdy.js";
+import { bacaPilihanJempol, uraiPesanBdy, type PesanBdy } from "../dagang/bdy.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}k`);
@@ -56,7 +56,7 @@ export function churnBot(d: { swaps1h: number | null; holder: number | null; vol
   return { swapPerHolderJam: sph, volMc: vm, bendera: t.length > 0, wash: vm !== null && vm > b.volMcTolak, teks: t.length ? `⑤ churn bot: ${t.join(", ")}` : null };
 }
 
-interface Baris { id: number; sumber: string; msg_id: number | null; caller: string; jenis_caller: string; chain: string; ca: string; pada: number; mc_teks: number | null; aksi: string; teks: string | null }
+export interface Baris { id: number; sumber: string; msg_id: number | null; caller: string; jenis_caller: string; chain: string; ca: string; pada: number; mc_teks: number | null; aksi: string; teks: string | null }
 
 /**
  * CA BAGUS DARI BADI → pemicu EARLY (26 Sep 2026, pemilik: "CA bagus dari Badi dimasukkan ke early gancrypto, tetap ikut filter early").
@@ -64,7 +64,17 @@ interface Baris { id: number; sumber: string; msg_id: number | null; caller: str
  * bdy.pengirim atau kartu TokenScan "First Call by mrbadidoyo @". Semua saringan early tetap berlaku (umur, forensik, 6 bendera).
  * Kursor sendiri (kv early_badi_kursor, id badi_pesan); baris backfill diabaikan. id negatif = asal badi_pesan (tidak memajukan kursor buku_call).
  */
-function pilihanBadiBaru(db: ReturnType<typeof getDb>): Baris[] {
+export function pilihanBadiBaru(db: ReturnType<typeof getDb>): Baris[] {
+  // 👍 Badidoyo pada pesan badidogbot (26 Sep 2026, migrasi 152): aturan & kursor sendiri (early_reaksi_kursor) — lihat bdy.uraiReaksiBdy.
+  // pada = saat 👍 TERLIHAT (bukan waktu pesan), jadi saringan "alpha basi > 10 mnt" early tetap bermakna.
+  const jempol: Baris[] = bacaPilihanJempol("early_reaksi_kursor", db).flatMap((j) => j.aksi.ca.map((ca) => ({
+    id: -j.pesanId, sumber: "memebadi", msg_id: j.msgId, caller: "badidoyo (👍 badidog)", jenis_caller: "manusia", chain: "solana", ca, pada: j.pada,
+    mc_teks: j.aksi.acuanMc, aksi: "call", teks: j.aksi.sym ? `$${j.aksi.sym}` : null,
+  })));
+  return [...pilihanPesanBadi(db), ...jempol];
+}
+
+function pilihanPesanBadi(db: ReturnType<typeof getDb>): Baris[] {
   try {
     const k = Number(kvGet("early_badi_kursor") ?? NaN);
     if (!Number.isFinite(k)) { kvSet("early_badi_kursor", String((db.prepare("SELECT MAX(id) m FROM badi_pesan").get() as { m: number | null }).m ?? 0)); return []; }

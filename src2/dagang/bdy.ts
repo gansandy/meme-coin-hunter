@@ -4,7 +4,9 @@
 //
 // ── SUMBER (dibaca dari badi_pesan, kursor id; baris backfill diabaikan) ─────────────────────────────────────────────────
 //   (a) CA Solana (…pump / base58) yang DITEMPEL pengirim di bdy.pengirim (bawaan ["anggota#ba34f5"] = Badidoyo) di topik
-//       "CA grade A", ATAU (b) kartu TokenScan "✨ First Call by mrbadidoyo @ <MC>" di topik "CA grade A".
+//       "CA grade A", ATAU (b) kartu TokenScan "✨ First Call by mrbadidoyo @ <MC>" di topik "CA grade A", ATAU (c) REAKSI 👍 Badidoyo
+//       pada pesan badidogbot ber-CA di topik TOKEN HOT DI X / BADI ALPHA / CA grade A (badi_reaksi, migrasi 152; uraiReaksiBdy):
+//       waktu pilihan = saat 👍 TERLIHAT, acuan = MC di pesan badidog.
 //   Satu posisi per token (pilihan PERTAMA saja — UNIQUE ca). ACUAN = MC "First Call by mrbadidoyo @" bila ada (kartu datang ±1 dtk
 //   sesudah CA ditempel; kartu yang terbaca sesudah baris dibuat tetap mengisi acuan selama Entry 1 belum terjadi di tick lain),
 //   kalau tidak MC saat pesan (MC yang ditulis di pesan itu, mis. "MC 40k"; tidak ada → MC yang dibaca saat Entry 1).
@@ -52,6 +54,7 @@ import { notifyPenting } from "../events.js";
 import { logger } from "../util/logger.js";
 import { alasanBatasLive, beliLive, jualLive, liveAktif, VARIAN_LIVE_BDY, type PermintaanBeli } from "./eksekutorLive.js";
 import { hargaIndependen } from "./penjagaHarga.js";
+import { EMOJI_PILIH, kanalReaksi, normalEmoji, pengirimBadidog } from "../belajar/badiReaksi.js";
 
 export const JOB_BDY = "bdy";
 export { VARIAN_LIVE_BDY };
@@ -84,7 +87,7 @@ export interface PesanBdy {
   ca_json: string | null; ticker?: string | null; mcap_saat?: number | null;
 }
 export type AksiBdy =
-  | { jenis: "pilih"; pemicu: "badidoyo" | "first_call"; ca: string[]; acuanMc: number | null; acuanSumber: "first_call" | "pesan" | null; sym: string | null }
+  | { jenis: "pilih"; pemicu: "badidoyo" | "first_call" | "jempol"; ca: string[]; acuanMc: number | null; acuanSumber: "first_call" | "pesan" | null; sym: string | null }
   | { jenis: "eor"; ca: string[] }
   | { jenis: "zona"; ca: string[] };
 
@@ -123,6 +126,58 @@ export function uraiPesanBdy(p: PesanBdy, pengirim: readonly string[]): AksiBdy 
     return { jenis: "pilih", pemicu: "badidoyo", ca, acuanMc: mc, acuanSumber: mc ? "pesan" : null, sym };
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// 1a. PILIHAN LEWAT REAKSI 👍 (26 Sep 2026, migrasi 152, belajar/badiReaksi.ts)
+// ---------------------------------------------------------------------------
+/** Pesan badidog yang sudah 👍 lebih tua dari ini saat 👍 TERLIHAT bukan pemicu (= jendela pindai ulang badiReaksi). */
+export const JEMPOL_UMUR_PESAN_MAKS_MS = 24 * 3_600_000;
+export interface ReaksiBdy { emoji: string; pemilik: number; awal: number; pada_dilihat: number }
+/**
+ * FUNGSI MURNI: reaksi → pilihan "jempol". Syarat SEMUA: 👍, pemberi = pemilik grup (badi_reaksi.pemilik = 1, lihat identitasReaksi),
+ * bukan tumpukan pindaian pertama (awal = 0), pesan dari badidogbot di topik TOKEN HOT DI X / BADI ALPHA / CA grade A, memuat CA Solana
+ * (teks, atau CA konteks/tautan yang direkam intake), dan pesan itu ≤ 24 jam saat 👍 terlihat. Acuan MC = MC yang ditulis di pesan
+ * badidog (mcap_saat). WAKTU PILIHAN = r.pada_dilihat (saat kita melihat 👍), BUKAN waktu pesan — tanpa look-ahead.
+ */
+export function uraiReaksiBdy(r: ReaksiBdy, p: PesanBdy & { ca_konteks_json?: string | null }): Extract<AksiBdy, { jenis: "pilih" }> | null {
+  if (r.pemilik !== 1 || r.awal === 1 || normalEmoji(r.emoji) !== EMOJI_PILIH) return null;
+  if (!pengirimBadidog(p.pengirim) || !kanalReaksi(p.kanal)) return null;
+  if (!(r.pada_dilihat >= p.pada_pesan) || r.pada_dilihat - p.pada_pesan > JEMPOL_UMUR_PESAN_MAKS_MS) return null;
+  let ca = caPesan(p);
+  if (!ca.length && p.ca_konteks_json) {
+    try { ca = [...new Set((JSON.parse(p.ca_konteks_json) as Array<{ ca?: unknown }>).map((k) => k?.ca).filter((c): c is string => typeof c === "string" && caSolana(c)))]; } catch { ca = []; }
+  }
+  if (!ca.length) return null;
+  const mc = p.mcap_saat && p.mcap_saat > 0 ? p.mcap_saat : null;
+  return { jenis: "pilih", pemicu: "jempol", ca, acuanMc: mc, acuanSumber: mc ? "pesan" : null, sym: p.ticker ? p.ticker.toUpperCase() : null };
+}
+
+export interface PilihanJempol { aksi: Extract<AksiBdy, { jenis: "pilih" }>; pesanId: number; msgId: number; pada: number }
+/**
+ * Pilihan 👍 BARU sejak kursor `kunciKursor` (kv, rowid badi_reaksi; tiap pemakai punya kursor sendiri: BDY & early). Kursor pertama =
+ * rowid terakhir (riwayat tidak diputar ulang). Kursor maju melewati semua baris pemilik yang dibaca, lolos atau tidak.
+ */
+export function bacaPilihanJempol(kunciKursor: string, db = getDb()): PilihanJempol[] {
+  try {
+    const k = kvGet(kunciKursor);
+    if (k === null || k === "") {
+      kvSet(kunciKursor, String((db.prepare("SELECT COALESCE(MAX(rowid), 0) m FROM badi_reaksi").get() as { m: number }).m));
+      return [];
+    }
+    const rows = db.prepare(`SELECT r.rowid rid, r.emoji, r.pemilik, r.awal, r.pada_dilihat,
+        p.id, p.pada_pesan, p.kanal, p.msg_id, p.pengirim, p.teks, p.ca_json, p.ticker, p.mcap_saat, p.ca_konteks_json
+      FROM badi_reaksi r JOIN badi_pesan p ON p.chat_id = r.chat_id AND p.msg_id = r.msg_id
+      WHERE r.rowid > ? AND r.pemilik = 1 ORDER BY r.rowid LIMIT 500`).all(Number(k)) as Array<ReaksiBdy & PesanBdy & { rid: number; ca_konteks_json: string | null }>;
+    if (!rows.length) return [];
+    kvSet(kunciKursor, String(rows[rows.length - 1]!.rid));
+    const out: PilihanJempol[] = [];
+    for (const x of rows) {
+      const a = uraiReaksiBdy(x, x);
+      if (a) out.push({ aksi: a, pesanId: x.id, msgId: x.msg_id, pada: x.pada_dilihat });
+    }
+    return out;
+  } catch (err) { logger.debug({ err: String(err) }, "BDY: baca pilihan 👍 gagal (tabel badi_reaksi belum ada?)"); return []; }
 }
 
 /**
@@ -503,6 +558,23 @@ export function pindaiPesanBdy(): { pilih: number; eor: number; zona: number } {
   return hasil;
 }
 
+/** Pilihan 👍 Badidoyo (badi_reaksi) → baris MENUNGGU. `pada` = saat 👍 terlihat. Token yang sudah punya baris: diabaikan (satu posisi per token). */
+export function pindaiReaksiBdy(): number {
+  const cfg = getConfig().bdy;
+  const db = getDb();
+  const now = deps.sekarang();
+  let n = 0;
+  for (const j of bacaPilihanJempol("bdy_reaksi_kursor", db)) {
+    if (!cfg.aktif) continue;
+    for (const ca of j.aksi.ca) {
+      const ins = db.prepare(`INSERT OR IGNORE INTO bdy_posisi (ca, sym, pesan_id, msg_id, pemicu, pada, dibuat, mode_masuk, modal_usd, harga_acuan_mc, acuan_sumber, status)
+        VALUES (?, ?, ?, ?, 'jempol', ?, ?, ?, ?, ?, ?, 'MENUNGGU')`).run(ca, j.aksi.sym, j.pesanId, j.msgId, j.pada, now, cfg.modeMasuk, cfg.modalUsd, j.aksi.acuanMc, j.aksi.acuanSumber);
+      if (ins.changes === 1) { n++; logger.info(`BDY: pilihan baru ${j.aksi.sym ?? ca.slice(0, 6)} (👍 Badidoyo pada pesan badidog ${j.msgId}, ${cfg.modeMasuk})`); }
+    }
+  }
+  return n;
+}
+
 // ---------------------------------------------------------------------------
 // 6. KARTU (fungsi murni)
 // ---------------------------------------------------------------------------
@@ -515,7 +587,7 @@ export function teksBeliBdy(r: BarisBdy, barisLive: string): string {
     `🟣 <b>BDY BELI $${symOf(r)}</b> · SOLANA · MC masuk ${fmtMc(r.mc_masuk)} · acuan ${acuan}${selisih} · paper ${dua ? `Entry 1 (1/3) $${(r.e1_usd ?? 0).toFixed(2)} dari $${(r.modal_usd ?? 0).toFixed(2)}` : `$${(r.e1_usd ?? 0).toFixed(2)}`}`,
     dua
       ? `Entry 2 (2/3 = $${((r.modal_usd ?? 0) - (r.e1_usd ?? 0)).toFixed(2)}) bila lilin 1 m tutup: low di MC ${fmtMc(acMc ? acMc * ZONA_BAWAH_X : null)}–${fmtMc(acMc ? acMc * ZONA_ATAS_X : null)}, hammer, volume ≥ 1,5× rata-rata — atau ZONA ENTRI KONFIRMASI badidog. Tembus MC < ${fmtMc(acMc ? acMc * CUT_X : null)} tanpa konfirmasi → cut.`
-      : `Ikuti pilihan Badidoyo (${r.pemicu === "first_call" ? "kartu First Call" : "CA di CA grade A"}), modal penuh.`,
+      : `Ikuti pilihan Badidoyo (${r.pemicu === "first_call" ? "kartu First Call" : r.pemicu === "jempol" ? "👍 pada pesan badidog" : "CA di CA grade A"}), modal penuh.`,
     `Keluar: 50 % di 2× harga masuk rata-rata${dua ? "" : ` (MC ≈ ${fmtMc(r.mc_masuk ? r.mc_masuk * TP_X : null)})`}, sisa moonbag SL impas; END OF RUN = jual habis. Tanpa SL lain, tanpa time stop.`,
     barisLive,
     `<code>${r.ca}</code>`,
@@ -758,6 +830,7 @@ export async function bdyTick(): Promise<void> {
   jalan = true;
   try {
     pindaiPesanBdy();
+    pindaiReaksiBdy();
     bereskanKlaimBasi();
     const db = getDb();
     const rows = db.prepare(`SELECT * FROM bdy_posisi WHERE status IN ('MENUNGGU', 'TERBUKA', 'TP')
@@ -830,7 +903,7 @@ export function teksBdy(maksBaris = 40): string {
   const rows = db.prepare("SELECT * FROM bdy_posisi ORDER BY pada DESC, id DESC").all() as BarisBdy[];
   const s = saklarBdy();
   const kepala = [
-    `🟣 BDY — ikuti pilihan Badidoyo (CA grade A / First Call), Solana · mode ${c.modeMasuk}`,
+    `🟣 BDY — ikuti pilihan Badidoyo (CA grade A / First Call / 👍 pada pesan badidog), Solana · mode ${c.modeMasuk}`,
     c.modeMasuk === "duaLangkah"
       ? `Masuk: 1/3 saat pilihan terbaca; 2/3 bila lilin 1 m tutup di zona 5–20 % di bawah acuan + hammer + volume ≥ 1,5× rata-rata ${c.volRataLilin} lilin (atau ZONA ENTRI KONFIRMASI badidog); tembus −20 % tanpa konfirmasi → cut.`
       : `Masuk: modal penuh market saat pilihan terbaca.`,
