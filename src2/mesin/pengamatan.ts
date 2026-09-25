@@ -78,6 +78,13 @@ export async function refreshPanasTick(): Promise<void> {
     try { const j = JSON.parse(r.value) as { pada: number; skor: number }; const id = Number(r.key.slice(7)); if (Number.isFinite(id) && j.pada >= sejak && j.skor >= 40) runner.push({ id, skor: j.skor }); } catch { /* abaikan */ }
   }
   for (const r of runner.sort((a, b) => b.skor - a.skor)) ids.add(r.id);
+  // KANDIDAT NADIR (25 Sep 2026): token yang sudah puncak ≥ 3× harga alert pertama tetapi BELUM dipicu. Pemicu nadir
+  // (sentuh 10–30 % puncak) terjadi berhari-hari sesudah alert — tanpa ini snapshot berhenti 24 jam sesudah alert KOL
+  // dan 71/80 kandidat buta harga (basi 21–340 jam), sehingga paper nadir_* tidak pernah terpicu. ≤ 100 token, 14 hari (= UMUR_MAKS nadir).
+  try {
+    for (const r of db.prepare(`SELECT t.id FROM nadir_status n JOIN tokens t ON t.chain = n.chain AND lower(t.address) = lower(n.ca)
+      WHERE n.dipicu_pada IS NULL AND n.puncak >= 3 * n.harga_a AND n.pertama_alert_pada > ? ORDER BY n.puncak_pada DESC LIMIT 100`).all(Date.now() - 14 * 86_400_000) as Array<{ id: number }>) ids.add(r.id);
+  } catch { /* tabel nadir belum ada */ }
   // Atensi bertahan (7 hari) — ditambahkan SEBELUM daftar 24 jam agar tidak terpotong maksSnapshotPanas.
   {
     const kini = Date.now();

@@ -147,10 +147,25 @@ export async function nadirTick(nowMs = Date.now()): Promise<{ baru: number; pic
   const mulaiMs = Number(kvGet("nadir_mulai") ?? nowMs);
 
   // ---- 2) langkah inkremental ----
-  const kandidat = db.prepare(
-    `SELECT chain, ca, pertama_alert_pada, harga_a, puncak, puncak_pada, dipicu_pada FROM nadir_status
-     WHERE dipicu_pada IS NULL AND pertama_alert_pada >= ? ORDER BY COALESCE(puncak_pada, pertama_alert_pada) ASC LIMIT ?`,
-  ).all(nowMs - UMUR_MAKS_MS, MAKS_TOKEN_PER_TICK) as BarisNadir[];
+  // GILIRAN (25 Sep 2026): dulu "ORDER BY COALESCE(puncak_pada, pertama_alert_pada) ASC LIMIT 60" — token lama yang
+  // tidak punya snapshot baru SELALU di depan (kuncinya tak pernah maju), 60 slot habis untuk mereka tiap tick dan token
+  // baru tak pernah diproses: 201/202 token 3 hari terakhir tanpa harga_a → nadir tak pernah terpicu. Sekarang:
+  // (1) kandidat PANAS (puncak ≥ 3× A, belum dipicu — satu-satunya yang bisa terpicu, butuh segar < BASI_MS) tiap tick;
+  // (2) sisa slot berputar per rowid (kursor kv), jadi semua token terkunjungi ±tiap (jumlah/60) menit.
+  const kolom = "rowid rid, chain, ca, pertama_alert_pada, harga_a, puncak, puncak_pada, dipicu_pada";
+  const batasUmur = nowMs - UMUR_MAKS_MS;
+  const panas = db.prepare(`SELECT ${kolom} FROM nadir_status WHERE dipicu_pada IS NULL AND pertama_alert_pada >= ? AND harga_a > 0 AND puncak >= 3 * harga_a ORDER BY rowid LIMIT ?`)
+    .all(batasUmur, MAKS_TOKEN_PER_TICK) as Array<BarisNadir & { rid: number }>;
+  const sisa = MAKS_TOKEN_PER_TICK - panas.length;
+  const giliran: Array<BarisNadir & { rid: number }> = [];
+  if (sisa > 0) {
+    const qG = db.prepare(`SELECT ${kolom} FROM nadir_status WHERE dipicu_pada IS NULL AND pertama_alert_pada >= ? AND rowid > ? AND NOT (COALESCE(harga_a, 0) > 0 AND puncak >= 3 * harga_a) ORDER BY rowid LIMIT ?`);
+    const kursorG = Number(kvGet("nadir_kursor_giliran") ?? 0);
+    giliran.push(...(qG.all(batasUmur, kursorG, sisa) as Array<BarisNadir & { rid: number }>));
+    if (giliran.length < sisa && kursorG > 0) giliran.push(...(qG.all(batasUmur, 0, sisa - giliran.length) as Array<BarisNadir & { rid: number }>).filter((r) => r.rid <= kursorG));
+    kvSet("nadir_kursor_giliran", String(giliran.length ? giliran[giliran.length - 1]!.rid : 0));
+  }
+  const kandidat: BarisNadir[] = [...panas, ...giliran];
   const tokStmt = db.prepare("SELECT id FROM tokens WHERE chain = ? AND lower(address) = lower(?)");
   const entryStmt = db.prepare("SELECT ts, price_usd p FROM token_snapshots WHERE token_id = ? AND ts >= ? AND price_usd IS NOT NULL AND price_usd > 0 ORDER BY ts ASC LIMIT 1");
   const scanStmt = db.prepare(
