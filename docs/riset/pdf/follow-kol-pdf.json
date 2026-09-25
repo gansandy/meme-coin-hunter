@@ -152,7 +152,7 @@
  },
  {
   "h": "metaversejoji",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "cozypront",
@@ -160,47 +160,47 @@
  },
  {
   "h": "daumenxyz",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "aixbt_agent",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "cryptolyxe",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "trader1sz",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "rasmr_eth",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "KookCapitalLLC",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "wrld_sol",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "slingoorio",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "DegenerateNews",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "gudmansachs",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "moonshot",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "Pumpfun",
@@ -212,19 +212,20 @@
  },
  {
   "h": "NewsyJohnson",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "SolidTradesz",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "shahh",
-  "status": "belum"
+  "status": "sudah"
  },
  {
   "h": "dxrnell",
-  "status": "belum"
+  "status": "sudah",
+  "pada": "2026-09-25"
  },
  {
   "h": "MustStopMurad",
@@ -232,19 +233,23 @@
  },
  {
   "h": "WazzCrypto",
-  "status": "belum"
+  "status": "cek_ulang",
+  "pada": "2026-09-25"
  },
  {
   "h": "roboPBOC",
-  "status": "belum"
+  "status": "sudah",
+  "pada": "2026-09-25"
  },
  {
   "h": "fomomofosol",
-  "status": "belum"
+  "status": "sudah",
+  "pada": "2026-09-25"
  },
  {
   "h": "ShockedJS",
-  "status": "belum"
+  "status": "diminta",
+  "pada": "2026-09-25"
  },
  {
   "h": "degengambleh",
@@ -260,7 +265,8 @@
  },
  {
   "h": "patty_fi",
-  "status": "belum"
+  "status": "tidak_ada",
+  "pada": "2026-09-25"
  },
  {
   "h": "blknoiz06",
@@ -268,43 +274,53 @@
  },
  {
   "h": "DataC58218",
-  "status": "belum"
+  "status": "sudah",
+  "pada": "2026-09-25"
  },
  {
   "h": "traderpow",
-  "status": "belum"
+  "status": "sudah",
+  "pada": "2026-09-25"
  },
  {
   "h": "thokani",
-  "status": "belum"
+  "status": "sudah",
+  "pada": "2026-09-25"
  },
  {
   "h": "suganarium",
-  "status": "belum"
+  "status": "sudah",
+  "pada": "2026-09-25"
  },
  {
   "h": "cryptokillua99",
-  "status": "belum"
+  "status": "sudah",
+  "pada": "2026-09-25"
  },
  {
   "h": "0xx_Hammy",
-  "status": "belum"
+  "status": "sudah",
+  "pada": "2026-09-25"
  },
  {
   "h": "redemptionarcc",
-  "status": "belum"
+  "status": "sudah",
+  "pada": "2026-09-25"
  },
  {
   "h": "feikuu",
-  "status": "belum"
+  "status": "sudah",
+  "pada": "2026-09-25"
  },
  {
   "h": "leyten",
-  "status": "belum"
+  "status": "sudah",
+  "pada": "2026-09-25"
  },
  {
   "h": "onchainrapist",
-  "status": "belum"
+  "status": "sudah",
+  "pada": "2026-09-25"
  },
  {
   "h": "WhiteWhaleLabs",
