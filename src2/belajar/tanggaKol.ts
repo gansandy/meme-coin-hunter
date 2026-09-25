@@ -125,6 +125,20 @@ async function mcGmgn(chain: Chain, ca: string): Promise<number | null> {
 
 export const DEPS_TANGGA_ASLI: DepsTangga = { mc: mcGmgn, now: () => Date.now() };
 
+/** Tambah satu baris tangga (paper; jalur live TJ membeli level yang terisi bila saklarnya hidup). false = sudah ada / galat. */
+export function tambahTanggaKol(o: { sumber: string; chain: string; ca: string; simbol: string | null; levelMc: number[]; porsi: number[]; mcAwal: number | null; berlakuHari: number; catatan: string | null; nowMs?: number }): boolean {
+  if (!validasiLevelMc(o.levelMc).ok || !validasiPorsi(o.porsi).ok) return false;
+  const now = o.nowMs ?? Date.now();
+  try {
+    const db = getDb();
+    if (db.prepare("SELECT 1 FROM tangga_kol WHERE sumber = ? AND chain = ? AND lower(ca) = lower(?) AND status IN ('menunggu','sebagian') LIMIT 1").get(o.sumber, o.chain, o.ca)) return false;
+    return db.prepare(
+      `INSERT OR IGNORE INTO tangga_kol (sumber, chain, ca, simbol, dibuat_pada, berlaku_sampai, level_mc, porsi, terisi, mc_awal, mc_terakhir, status, catatan)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'menunggu', ?)`,
+    ).run(o.sumber, o.chain, o.ca, o.simbol, now, now + o.berlakuHari * 86_400_000, JSON.stringify(o.levelMc), JSON.stringify(o.porsi), JSON.stringify(o.levelMc.map(() => null)), o.mcAwal, o.mcAwal, o.catatan).changes > 0;
+  } catch (err) { logger.warn({ err: String(err) }, "tangga kol: tambah gagal"); return false; }
+}
+
 /** FUNGSI MURNI (dipakai CLI alat/tangga-kol.ts & uji): 3 level MC harus angka positif dan MENURUN (level1 > level2 > level3). */
 export function validasiLevelMc(arr: number[]): { ok: boolean; alasan?: string } {
   if (arr.length !== 3 || arr.some((x) => !Number.isFinite(x) || x <= 0)) return { ok: false, alasan: "harus 3 angka positif dipisah koma" };

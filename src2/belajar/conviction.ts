@@ -17,6 +17,7 @@ import { nilaiHolderNewPair, type HolderMentah } from "./bukuCallWallet.js";
 import { notifyPipa } from "../events.js";
 import { denganTautan } from "../pipa/kartu.js";
 import { teksSisaBanyak } from "./sisaBagOnchain.js";
+import { tambahTanggaKol } from "./tanggaKol.js";
 import { logger } from "../util/logger.js";
 import { bacaRaporKol, type RaporKol } from "./kolRapor.js";
 import { ambilPosisi, teksPosisi } from "./posisiKol.js";
@@ -366,6 +367,13 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
       // Grup ber-chains/jamWib/maksNaik1jPct: lewati bila chain tak cocok, di luar jam WIB, atau naik 60 mnt > ambang (TANPA
       // KEJAR) / data kurang — grup lama (semua field null/absen) tidak terpengaruh, bolehCatatGrup selalu true untuknya.
       const alasanCall = `conviction-${h.pemicu.map((p) => p.jenis).join("+")}`;
+      // UJI $20 PEMILIK (25 Sep): kartu → baris tangga_kol "conviction" (1× / 0,7× / 0,5× MC kartu, 10/20/70) di chain terpilih;
+      // jalur live TJ membeli level yang terisi (hanya bila saklar tanggaLive hidup). Aturan = paper conv_tangga_t1.
+      const mcT = s.mcap ?? a.mcap_usd;
+      if (mcT && getConfig().tanggaLive.dariConvictionChains.includes(a.chain as never)) {
+        const ok = tambahTanggaKol({ sumber: "conviction", chain: a.chain!, ca: a.ca!, simbol: sym, levelMc: [mcT, mcT * 0.7, mcT * 0.5], porsi: [0.1, 0.2, 0.7], mcAwal: mcT, berlakuHari: 7, catatan: alasanCall });
+        if (ok) logger.info({ ca: a.ca, mc: mcT }, "conviction: tangga live TJ dibuat (1×/0,7×/0,5×)");
+      }
       // "conv_tangga*" (25 Sep, masuk bertahap T1) ikut prefiks yang sama — bukan grup lain (mis. "conv_a"/"conv_f").
       for (const g of getConfig().ujiKertas.grup.filter((x) => x.aktif && (x.nama.startsWith("conv_kartu") || x.nama.startsWith("conv_tangga")))) {
         const naik1j = g.maksNaik1jPct !== null ? hitungNaik1j(a.chain!, a.ca!, nowMs) : null;

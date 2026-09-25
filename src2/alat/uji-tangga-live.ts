@@ -123,7 +123,7 @@ const tlAwal = JSON.parse(JSON.stringify(cfg.tanggaLive)) as typeof cfg.tanggaLi
 function aturConfig(): void {
   Object.assign(cfg.gmgnTrade, JSON.parse(JSON.stringify(gAwal)));
   cfg.hanyaData.aktif = false; cfg.hanyaData.varianIzin = []; cfg.hanyaData.jobIzin = [...hdAwal.jobIzin];
-  cfg.tanggaLive = { aktif: true, modalTjUsd: 20, chains: ["robinhood", "solana"], maksTokenAktif: 5, tpX: 3, antiKejarKali: 1.05, maksUmurIsiMenit: 30, horizonHari: 14, eksekutorSolana: "gmgn", exitMode: "semua", modalDuluX: 2, porsiModalDulu: 0.5, moonbagX: 10 };
+  cfg.tanggaLive = { aktif: true, modalTjUsd: 20, chains: ["robinhood", "solana"], maksTokenAktif: 5, tpX: 3, antiKejarKali: 1.05, maksUmurIsiMenit: 30, horizonHari: 14, eksekutorSolana: "gmgn", exitMode: "semua", modalDuluX: 2, porsiModalDulu: 0.5, moonbagX: 10, dariConvictionChains: [] };
   const g = cfg.gmgnTrade;
   g.aktif = true; g.konfirmasi = false; g.chains = ["robinhood", "solana"]; g.walletSolana = "WalletGmgnUji1111111111111111111111111111111";
   g.maksPosisiLive = 20; g.maksBeliPerJam = 100; g.maksPosisiChain = { solana: 20, robinhood: 20 }; g.maksBeliPerJamChain = { solana: 100, robinhood: 100 }; g.maksBeliPerTokenPerHari = 1;

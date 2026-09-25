@@ -2691,7 +2691,11 @@ export const ConfigSchema = z.object({
     modalDuluX: z.number().min(1.1).default(2),
     porsiModalDulu: z.number().min(0.05).max(0.95).default(0.5),
     moonbagX: z.number().min(1.5).default(10),
-  }).default({ aktif: false, modalTjUsd: 20, chains: ["robinhood", "solana"], maksTokenAktif: 5, tpX: 3, antiKejarKali: 1.05, maksUmurIsiMenit: 30, horizonHari: 14, eksekutorSolana: "gmgn", exitMode: "modalDulu", modalDuluX: 2, porsiModalDulu: 0.5, moonbagX: 10 }),
+    // UJI $20 PEMILIK (25 Sep 2026, "pakai conviction dan support"): kartu CONVICTION di chain ini otomatis menjadi baris tangga_kol
+    // (sumber "conviction", level 1× / 0,7× / 0,5× MC kartu, porsi 10/20/70, berlaku 7 hari) = aturan paper conv_tangga_t1, sehingga
+    // PnL live nyata bisa dibandingkan dengan penilaian sistem untuk token yang sama. Kosong = mati.
+    dariConvictionChains: z.array(z.enum(["solana", "bsc", "base", "robinhood", "arc"])).default([]),
+  }).default({ aktif: false, modalTjUsd: 20, chains: ["robinhood", "solana"], maksTokenAktif: 5, tpX: 3, antiKejarKali: 1.05, maksUmurIsiMenit: 30, horizonHari: 14, eksekutorSolana: "gmgn", exitMode: "modalDulu", modalDuluX: 2, porsiModalDulu: 0.5, moonbagX: 10, dariConvictionChains: [] }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —
