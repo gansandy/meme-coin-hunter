@@ -17,6 +17,7 @@ import { barisPmTs } from "./ts.js";
 import { barisPmRekening } from "../dagang/rekeningPaper.js";
 import { barisPmCv } from "../dagang/liveCv.js";
 import { barisPmTj } from "../dagang/liveTj.js";
+import { barisPmBdy } from "../dagang/bdy.js";
 
 const usd = (v: number) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(2)}`;
 
@@ -49,6 +50,8 @@ export function ringkasLaporanPm(jam = 24): string {
   try { for (const b of barisPmCv()) baris.push(b); } catch (err) { logger.debug({ err: String(err) }, "laporan PM: ringkasan CV gagal"); }
   // VARIAN TJ (tangga KOL Jewawut live, 25 Sep 2026): saklar, level terbeli, posisi terbuka & x terhadap rata-rata tertimbang
   try { for (const b of barisPmTj()) baris.push(b); } catch (err) { logger.debug({ err: String(err) }, "laporan PM: ringkasan TJ gagal"); }
+  // VARIAN BDY (ikuti pilihan Badidoyo, 26 Sep 2026): PnL paper terealisasi + belum, kaki live
+  try { for (const b of barisPmBdy()) baris.push(b); } catch (err) { logger.debug({ err: String(err) }, "laporan PM: ringkasan BDY gagal"); }
   const beli = db.prepare("SELECT chain, COUNT(*) AS n FROM live_trades WHERE side = 'BUY' AND status = 'SUKSES' AND ts >= ? GROUP BY chain").all(sejak) as Array<{ chain: string; n: number }>;
   baris.push(`Beli live: ${beli.length ? beli.map((b) => `${b.chain} ${b.n}`).join(", ") : "0"}`);
   // Tahap B0 wawasan 2 (16 Sep 2026, "kamu bisa jadi exit-nya"): latensi alert copyfomo → posisi live dibuka. Median > 30 dtk berarti

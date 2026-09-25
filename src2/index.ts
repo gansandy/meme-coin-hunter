@@ -54,6 +54,9 @@ async function main(): Promise<void> {
     // LIVE TJ (25 Sep 2026): tangga KOL Jewawut live — beli level paper yang baru terisi + exit 3× rata-rata tertimbang (tanpa SL).
     // Saklar tanggaLive.aktif BAKU MATI; di MODE HANYA DATA job ini hanya terdaftar bila "live-tj" ada di hanyaData.jobIzin.
     registerJob("live-tj", () => 60_000, async () => { const { tjTick } = await import("./dagang/liveTj.js"); await tjTick(); });
+    // BDY (26 Sep 2026): ikuti pilihan Badidoyo (MEMEBADI) — paper selalu (bdy.aktif), live di balik saklar pemilik (bdy.liveAktif, /bdy on).
+    // Di MODE HANYA DATA job ini hanya terdaftar bila "bdy" ada di hanyaData.jobIzin (config SERVER).
+    registerJob("bdy", () => 20_000, async () => { const { bdyTick } = await import("./dagang/bdy.js"); await bdyTick(); });
     registerJob("berita", () => 10 * 60_000, newsTick);
     registerJob("refresh-watch", () => 15 * 60_000, refreshWatchedTick);
     // Token panas (runner ≥40, posisi terbuka, antrean call): snapshot tiap menit

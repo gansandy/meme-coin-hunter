@@ -98,6 +98,12 @@ export async function refreshPanasTick(): Promise<void> {
     for (const r of db.prepare(`SELECT t.id FROM tangga_kol k JOIN tokens t ON t.chain = k.chain AND lower(t.address) = lower(k.ca)
       WHERE k.status IN ('menunggu', 'sebagian') AND k.berlaku_sampai > ? LIMIT 50`).all(Date.now()) as Array<{ id: number }>) ids.add(r.id);
   } catch { /* tabel tangga_kol belum ada */ }
+  // BDY (26 Sep 2026): pilihan Badidoyo yang masih dipegang paper/live ikut dipotret per menit (token_snapshots untuk evaluasi & penjaga
+  // harga). Baris tokens dibuat oleh bacaan batch job bdy.
+  try {
+    for (const r of db.prepare(`SELECT t.id FROM bdy_posisi b JOIN tokens t ON t.chain = 'solana' AND t.address = b.ca
+      WHERE b.status IN ('MENUNGGU', 'TERBUKA', 'TP') ORDER BY b.id DESC LIMIT 100`).all() as Array<{ id: number }>) ids.add(r.id);
+  } catch { /* tabel bdy_posisi belum ada */ }
   // Atensi bertahan (7 hari) — ditambahkan SEBELUM daftar 24 jam agar tidak terpotong maksSnapshotPanas.
   {
     const kini = Date.now();

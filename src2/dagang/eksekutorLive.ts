@@ -316,6 +316,9 @@ export interface PermintaanBeli {
 export const VARIAN_LIVE_CV = "CV";
 /** Varian live TANGGA KOL Jewawut (src2/dagang/liveTj.ts). Exit oleh bot: jual semua di 3× rata-rata tertimbang, TANPA order GMGN/SL. */
 export const VARIAN_LIVE_TJ = "TJ";
+/** Varian live IKUTI PILIHAN BADIDOYO (src2/dagang/bdy.ts, 26 Sep 2026). Exit HANYA oleh bot: 50 % di 2×, sisa SL impas / END OF RUN.
+ *  Tanpa order GMGN, tanpa lantai/stop/top-10 umum (aturan pemilik: tidak ada SL lain). */
+export const VARIAN_LIVE_BDY = "BDY";
 
 /** Posisi tambahan TJ yang diminta masih layak ditambah? null = boleh; selain itu alasan tolak (jalur GMGN & Jupiter). */
 export function alasanTolakTambah(p: PermintaanBeli): string | null {
@@ -339,6 +342,7 @@ export function kondisiPengaman(p: PermintaanBeli): KondisiOrder[] | null {
   // VARIAN TJ (25 Sep 2026): TANPA order di server GMGN — exit = jual SEMUA di 3× harga rata-rata tertimbang SEMUA level (bukan
   // harga beli satu swap), dipegang bot (job live-tj). Tanpa loss_stop (bukti tangga: stop memperburuk).
   if (p.varian === VARIAN_LIVE_TJ) return null;
+  if (p.varian === VARIAN_LIVE_BDY) return null; // BDY: exit dipegang bot (bdy.ts) — tanpa TP/trailing/loss_stop di server GMGN
   const c = getConfig().gmgnTrade.pengamanServer;
   if (!c.aktif) return null;
   // VARIAN CV (24 Sep 2026): TP modal + moonbag dari p.tps, trailing hanya bila cv.moonbagTrailingPct diisi, TANPA loss_stop
@@ -458,7 +462,8 @@ export function adaOrderJupiterTertunda(lpId: number): boolean {
 /** Token yang dibeli untuk posisi live ini (unit terkecil), dari trade BUY yang sukses. */
 function tokenDibeli(lp: LivePositionRow): bigint | null {
   // TJ: satu posisi berisi beberapa beli level → JUMLAH semua beli sukses (varian lain: satu beli, perilaku lama tidak berubah)
-  if (lp.varian === VARIAN_LIVE_TJ) {
+  // BDY (26 Sep 2026): mode "duaLangkah" = Entry 1 + Entry 2 ke posisi yang sama → juga dijumlah
+  if (lp.varian === VARIAN_LIVE_TJ || lp.varian === VARIAN_LIVE_BDY) {
     const rows = getDb().prepare("SELECT token_amount FROM live_trades WHERE live_position_id = ? AND side = 'BUY' AND status = 'SUKSES' AND token_amount IS NOT NULL").all(lp.id) as Array<{ token_amount: string }>;
     let total = 0n;
     try { for (const x of rows) total += BigInt(String(x.token_amount).split(".")[0] || "0"); } catch { return null; }
@@ -1496,6 +1501,7 @@ export function statusLiveTeks(): string {
     for (const tr of terakhir) baris.push(`• ${formatJakarta(tr.ts)} ${tr.side} $${tr.symbol ?? "?"} ${tr.bps ? `${tr.bps / 100}%` : `$${(tr.usd ?? 0).toFixed(2)}`} ${tr.status}${tr.reason ? ` (${tr.reason.slice(0, 40)})` : ""}`);
   }
   baris.push("Uji pemilik (token pilihanmu → beli di support): /uji20 <CA> · /uji20 on · /uji20_off");
+  baris.push("Ikuti pilihan Badidoyo (BDY, Solana): /bdy · /bdy on · /bdy off");
   baris.push("Perintah: /live_on /live_off /live_cek [CA] /live_tes <chain> <CA> <usd> /live_jual <id> <persen> /live_jual_semua /live_konfirmasi");
   return baris.join("\n");
 }
@@ -1629,6 +1635,7 @@ async function pasangSlDasar(lp: LivePositionRow, tahap: TahapLantai): Promise<v
   if (lp.varian && c.hanyaCadanganVarian.includes(lp.varian)) return; // exit dipegang bot (F4R): lantai sesudah TP1 diputuskan mesin runner
   if (lp.varian === VARIAN_LIVE_CV) return; // CV: moonbag TANPA lantai/stop (exit oleh src2/dagang/liveCv.ts)
   if (lp.varian === VARIAN_LIVE_TJ) return; // TJ: tanpa lantai/stop (exit 3× rata-rata oleh src2/dagang/liveTj.ts)
+  if (lp.varian === VARIAN_LIVE_BDY) return; // BDY: moonbag hanya SL impas & END OF RUN (src2/dagang/bdy.ts), bukan lantai umum
   if (!tahap.chains.includes(lp.chain) || lp.status !== "OPEN" || lp.sisa_bps > tahap.sisaMaksBps || lp.sisa_bps <= 0) return;
   // BACA ULANG posisi (8 Sep 2026, 长衫 lp25: jangkar $2 dibeli SESUDAH thesis stop menjual habis di tick yang sama →
   // debu $2 di posisi kosong). Baris lp yang diterima bisa basi; juga tolak bila baru saja ada jual 100%.
@@ -1714,6 +1721,7 @@ export async function liveCepat(): Promise<void> {
   for (const lp of listOpenLivePositions()) {
     if (lp.sisa_bps <= 6500) continue; // 10 Sep 2026: Solana ikut (saldo lewat getTokenAccountsByOwner Helius)
     if (lp.varian === VARIAN_LIVE_TJ) continue; // TJ: tidak ada TP1 GMGN; beberapa beli level per posisi (exit oleh liveTj)
+    if (lp.varian === VARIAN_LIVE_BDY) continue; // BDY: tidak ada TP GMGN (exit oleh bdy.ts)
     if (adaOrderJupiterTertunda(lp.id)) continue; // jual Jupiter sedang di jalan
     const from = walletPosisi(lp); // posisi Jupiter = wallet Jupiter
     if (!from) continue;
@@ -1750,9 +1758,11 @@ async function liveTickInti(): Promise<void> {
     const saldo = wallet ? await saldoToken(chain, wallet, tr.token_address) : null; // 10 Sep 2026: Solana ikut
     // TJ (25 Sep 2026): beli level tambahan yang terputus pada token yang SUDAH punya posisi TJ — saldo wallet sudah memuat level
     // sebelumnya, jadi jumlah token beli ini tidak bisa dipisahkan → TIDAK dianggap gagal; pemilik diminta mengecek manual.
-    if (tr.side === "BUY" && saldo !== null && saldo > 0n && /^TJ:/.test(tr.reason ?? "") && listOpenLivePositions().some((l) => l.varian === VARIAN_LIVE_TJ && l.chain === chain && l.token_address.toLowerCase() === tr.token_address.toLowerCase())) {
+    // BDY (26 Sep 2026): Entry 2 menambah ke posisi Entry 1 — perlakuan sama.
+    const varianTambah = /^(TJ|BDY):/.exec(tr.reason ?? "")?.[1] ?? null;
+    if (tr.side === "BUY" && saldo !== null && saldo > 0n && varianTambah && listOpenLivePositions().some((l) => l.varian === varianTambah && l.chain === chain && l.token_address.toLowerCase() === tr.token_address.toLowerCase())) {
       updateLiveTrade(tr.id, { status: "TIDAK_PASTI_TERPUTUS" });
-      notify(`🔴 LIVE TJ $${tr.symbol ?? "?"}: beli level tambahan $${(tr.usd ?? 0).toFixed(2)} terputus sebelum hasilnya tercatat — saldo on-chain tidak bisa memisahkannya dari level sebelumnya. Cek wallet manual (posisi TJ tetap dijaga; modal beli ini BELUM dibukukan).`);
+      notify(`🔴 LIVE ${varianTambah} $${tr.symbol ?? "?"}: beli level tambahan $${(tr.usd ?? 0).toFixed(2)} terputus sebelum hasilnya tercatat — saldo on-chain tidak bisa memisahkannya dari level sebelumnya. Cek wallet manual (posisi ${varianTambah} tetap dijaga; modal beli ini BELUM dibukukan).`);
       continue;
     }
     if (tr.side === "BUY" && saldo !== null && saldo > 0n && !listOpenLivePositions().some((l) => l.token_address.toLowerCase() === tr.token_address.toLowerCase())) {
@@ -1791,12 +1801,12 @@ async function liveTickInti(): Promise<void> {
       if (tr.side === "BUY" && tr.live_position_id) {
         const lp = getLivePosition(tr.live_position_id);
         // TJ: posisi memuat beli level lain yang sukses → hanya modal beli yang gagal ini dikeluarkan, posisi TIDAK ditutup
-        const belilain = lp && lp.varian === VARIAN_LIVE_TJ
+        const belilain = lp && (lp.varian === VARIAN_LIVE_TJ || lp.varian === VARIAN_LIVE_BDY)
           ? getDb().prepare("SELECT 1 FROM live_trades WHERE live_position_id = ? AND side = 'BUY' AND id <> ? AND status IN ('SUKSES', 'TIDAK_PASTI', 'MENUNGGU') LIMIT 1").get(lp.id, tr.id)
           : undefined;
         if (lp && lp.status === "OPEN" && belilain) {
           kurangiModalLivePosition(lp.id, tr.usd ?? 0, tr.native_amount ?? 0);
-          notify(`⚠️ LIVE #${lp.id} $${lp.symbol ?? "?"} (TJ): beli level tambahan $${(tr.usd ?? 0).toFixed(2)} ternyata GAGAL di jaringan — modalnya dikeluarkan dari posisi; level lain tetap dipegang.`);
+          notify(`⚠️ LIVE #${lp.id} $${lp.symbol ?? "?"} (${lp.varian}): beli level tambahan $${(tr.usd ?? 0).toFixed(2)} ternyata GAGAL di jaringan — modalnya dikeluarkan dari posisi; level lain tetap dipegang.`);
         } else if (lp && lp.status === "OPEN") {
           closeLivePosition(lp.id, 0, "beli ternyata gagal di jaringan");
           notify(`⚠️ LIVE #${lp.id} $${lp.symbol ?? "?"}: beli ternyata GAGAL di jaringan — posisi live dihapus.`);
@@ -1830,6 +1840,7 @@ async function liveTickInti(): Promise<void> {
   // 2b) Top-10 holder melonjak > N poin sejak masuk (7 Sep 2026, $豹拉 19% → 43% dalam 1 jam = umpan) → jual semua
   for (const lp of listOpenLivePositions()) {
     if (lp.varian === VARIAN_LIVE_TJ) continue; // TJ: exit HANYA aturan liveTj.ts (resistance + bag inti), bukan aturan umum ini
+    if (lp.varian === VARIAN_LIVE_BDY) continue; // BDY: exit HANYA aturan pemilik di bdy.ts (tanpa SL lain)
     const masuk = Number(kvGet(`live_top10_masuk_${lp.id}`) ?? NaN);
     if (!Number.isFinite(masuk)) continue;
     let info: Awaited<ReturnType<typeof fetchTokenInfo>> = null;

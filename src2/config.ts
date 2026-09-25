@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -2742,6 +2742,36 @@ export const ConfigSchema = z.object({
     // PnL live nyata bisa dibandingkan dengan penilaian sistem untuk token yang sama. Kosong = mati.
     dariConvictionChains: z.array(z.enum(["solana", "bsc", "base", "robinhood", "arc"])).default([]),
   }).default({ aktif: false, modalTjUsd: 20, chains: ["robinhood", "solana"], maksTokenAktif: 5, tpX: 3, antiKejarKali: 1.05, maksUmurIsiMenit: 30, horizonHari: 14, eksekutorSolana: "gmgn", exitMode: "resistance", modalDuluX: 2, porsiModalDulu: 0.5, moonbagX: 10, porsiJualResistance: 0.25, bagIntiMin: 0.44, resolusiSr: "1h", lookbackLilinSr: 150, minUntungResistanceX: 1, dariConvictionChains: [] }),
+  // VARIAN BDY — IKUTI PILIHAN BADIDOYO (pemilik grup MEMEBADI), 26 Sep 2026, aturan PEMILIK (jangan diubah/ditambah angka lain).
+  // Modul src2/dagang/bdy.ts, job "bdy" (20 dtk), migrasi 150, uji src2/alat/uji-bdy.ts, replay src2/alat/bdy-susul.ts.
+  //   SUMBER: CA Solana yang ditempel `pengirim` di topik "CA grade A", ATAU kartu TokenScan "First Call by mrbadidoyo @ <MC>" di
+  //     topik itu. Satu posisi per token (pilihan pertama). Acuan = MC First Call bila ada, kalau tidak MC saat pesan.
+  //   MASUK (modeMasuk di bawah): segera (market) saat pesan terbaca; anti-kejar live = mekanisme beliLive yang sudah ada (mcapMaksUsd = MC acuan ×
+  //     (1 + gmgnTrade.antiKejarPct/100), tidak melebihi gmgnTrade.mcapMaksMasukUsd).
+  //   KELUAR: ≥ 2× harga masuk (rata-rata) → jual 50 %; sesudahnya sisa (moonbag) jual habis bila harga ≤ harga masuk (SL impas); pesan
+  //     badidogbot "END OF RUN" dengan CA yang sama → jual habis kapan pun. TANPA SL lain, TANPA time stop. Keputusan harga = dua
+  //     bacaan berturut.
+  //   PAPER (aktif, bawaan NYALA): modalUsd tiap pilihan, tanpa batas terbuka. LIVE (liveAktif, bawaan MATI): hanya bila liveAktif &&
+  //     "BDY" di hanyaData.varianIzin && "bdy" di hanyaData.jobIzin (MODE HANYA DATA) && gmgnTrade.aktif && solana di gmgnTrade.chains;
+  //     maks maksTerbuka posisi live terbuka. Dinyalakan HANYA oleh pemilik lewat tombol /bdy on.
+  bdy: z.object({
+    aktif: z.boolean().default(true),
+    liveAktif: z.boolean().default(false),
+    modalUsd: z.number().min(1).default(15),
+    maksTerbuka: z.number().int().min(1).default(2),
+    pengirim: z.array(z.string()).default(["anggota#ba34f5"]),
+    // MODE MASUK (tambahan pemilik 26 Sep: "dia ada penentu support dan penentu entry teknikal hammer dan volume"; berlaku paper & live,
+    // dibekukan per pilihan saat pilihan terbaca):
+    //   "langsung"   = modal penuh market saat pilihan terbaca.
+    //   "duaLangkah" = PANDUAN RESMI badidog (grup, 25 Sep 16:00): Entry 1 = 1/3 modal saat pilihan terbaca (tiket); Entry 2 = 2/3 modal
+    //     HANYA bila lilin 1 m yang SUDAH TUTUP: low di zona 5–20 % di bawah acuan, HAMMER (sumbu bawah ≥ 2× badan), volume ≥ 1,5×
+    //     rata-rata — ATAU badidogbot memposting "ZONA ENTRI KONFIRMASI" untuk CA itu. Harga tembus −20 % dari acuan TANPA konfirmasi
+    //     → jual Entry 1 (cut), selesai (tidak average down). Exit sesudahnya sama (terhadap harga masuk RATA-RATA).
+    modeMasuk: z.enum(["langsung", "duaLangkah"]).default("duaLangkah"),
+    // Jumlah lilin 1 m SEBELUM lilin yang dinilai (sejak pilihan) untuk "rata-rata volume" syarat Entry 2. PILIHAN DESAIN, BUKAN DARI
+    // PANDUAN (panduan tidak menyebut panjang rata-rata); sensitivitas 10/20/30 di src2/alat/bdy-susul.ts.
+    volRataLilin: z.number().int().min(1).default(20),
+  }).default({ aktif: true, liveAktif: false, modalUsd: 15, maksTerbuka: 2, pengirim: ["anggota#ba34f5"], modeMasuk: "duaLangkah", volRataLilin: 20 }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —

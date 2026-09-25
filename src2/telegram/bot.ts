@@ -102,6 +102,7 @@ export async function startBot(): Promise<boolean> {
       { command: "live", description: "Status dagang LIVE (uang sungguhan)" },
       { command: "uji20", description: "Uji pemilik: /uji20 <CA> token pilihan → beli di support; /uji20 on" },
       { command: "uji20_off", description: "Matikan uji $20 (posisi tetap dijual di resistance)" },
+      { command: "bdy", description: "Ikuti pilihan Badidoyo: posisi & PnL; /bdy on | /bdy off (live)" },
       { command: "kartu", description: "Chat ringkas: kartu yang disaring (/kartu semua | ringkas)" },
       { command: "live_on", description: "Nyalakan dagang LIVE (minta konfirmasi)" },
       { command: "live_off", description: "Matikan dagang LIVE" },
@@ -878,6 +879,29 @@ export async function startBot(): Promise<boolean> {
     hentikanLive("perintah /uji20_off");
     await ctx.reply("🔴 Uji $20 dimatikan: tidak ada beli baru. Posisi TJ yang masih terbuka tetap dijual di zona resistance (bag inti ditahan). Status: /uji20");
   });
+  // ---- BDY (26 Sep 2026): ikuti pilihan Badidoyo (MEMEBADI) — paper selalu jalan; saklar live HANYA ditekan pemilik ----
+  bot.command("bdy", async (ctx) => {
+    // /bdy      → ringkasan semua posisi paper & live + total PnL
+    // /bdy on   → tombol nyalakan live (uang nyata) — hanya pemilik
+    // /bdy off  → matikan live (posisi yang terbuka tetap dijaga exit-nya)
+    const arg = String(ctx.match ?? "").trim().toLowerCase();
+    const { teksBdy } = await import("../dagang/bdy.js");
+    if (arg === "on") {
+      if (ctx.chat?.id !== chatId || (ctx.from && ctx.from.id !== chatId)) return; // uang nyata: hanya chat & akun pemilik
+      const c = getConfig();
+      const kb = new InlineKeyboard().text(`✅ Nyalakan live BDY ($${c.bdy.modalUsd}/pilihan, maks ${c.bdy.maksTerbuka})`, "bdy:on").text("↩️ Batal", "live:batal");
+      await ctx.reply(`Nyalakan LIVE BDY (uang nyata, Solana GMGN)? Mode masuk: ${c.bdy.modeMasuk}${c.bdy.modeMasuk === "duaLangkah" ? ` (Entry 1 $${(c.bdy.modalUsd / 3).toFixed(2)} + Entry 2 bila konfirmasi)` : ""}. Keluar: 50 % di 2×, sisa SL impas, END OF RUN = habis, tanpa SL lain.
+
+${teksBdy(10)}`, { reply_markup: c.bdy.liveAktif ? undefined : kb });
+      return;
+    }
+    if (arg === "off") {
+      if (ctx.chat?.id !== chatId || (ctx.from && ctx.from.id !== chatId)) return;
+      await ctx.reply(matikanBdy());
+      return;
+    }
+    await ctx.reply(teksBdy());
+  });
   // ---- CHAT RINGKAS: /kartu (jumlah yang disaring), /kartu semua, /kartu ringkas ----
   bot.command("kartu", async (ctx) => {
     const arg = String(ctx.match ?? "").trim().toLowerCase();
@@ -1134,6 +1158,34 @@ async function nyalakanUji20(): Promise<string> {
   return await teksUji20();
 }
 
+/** Nyalakan live BDY (dipanggil HANYA dari tombol /bdy on yang ditekan pemilik): bdy.liveAktif, varianIzin += BDY, gmgnTrade.aktif,
+ *  solana di gmgnTrade.chains (chain lain yang sudah ada TIDAK dibuang), mode tanpa konfirmasi tombol. Varian lain tetap terkunci. */
+async function nyalakanBdy(): Promise<string> {
+  const { daftarJobDitolak } = await import("../scheduler.js");
+  if (daftarJobDitolak().includes("bdy")) return "Belum bisa: job bdy belum terdaftar di server (hanyaData.jobIzin perlu \"bdy\" + restart). Tidak ada yang diubah.";
+  const s = siapTrade();
+  if (!s.siap) return "Belum siap:\n• " + s.alasan.join("\n• ");
+  const c = getConfig();
+  c.bdy.liveAktif = true;
+  if (!c.hanyaData.varianIzin.includes("BDY")) c.hanyaData.varianIzin.push("BDY");
+  c.gmgnTrade.aktif = true;
+  if (!c.gmgnTrade.chains.includes("solana" as never)) c.gmgnTrade.chains.push("solana" as never);
+  c.gmgnTrade.konfirmasi = false;
+  saveConfig(c);
+  logger.warn("LIVE BDY dinyalakan lewat tombol /bdy on (ikuti pilihan Badidoyo, Solana)");
+  const { teksBdy } = await import("../dagang/bdy.js");
+  return teksBdy(10);
+}
+/** Matikan live BDY: tidak ada beli live baru (Entry 1 maupun Entry 2); posisi live terbuka tetap dijaga exit-nya oleh job bdy. */
+function matikanBdy(): string {
+  const c = getConfig();
+  c.bdy.liveAktif = false;
+  c.hanyaData.varianIzin = c.hanyaData.varianIzin.filter((v) => v !== "BDY");
+  saveConfig(c);
+  logger.warn("LIVE BDY dimatikan lewat /bdy off");
+  return "🔴 Live BDY dimatikan: tidak ada beli live baru. Posisi live BDY yang masih terbuka tetap dijual mengikuti aturan (2× / SL impas / END OF RUN). Paper BDY tetap jalan. Status: /bdy";
+}
+
 async function handleCallback(data: string, messageId: number | null): Promise<void> {
   const [ns, action, idStr] = data.split(":");
   const id = Number(idStr ?? 0);
@@ -1199,6 +1251,12 @@ async function handleCallback(data: string, messageId: number | null): Promise<v
 
   if (ns === "uji" && action === "tutup") {
     await sendMessage("🧹 " + tutupSemuaUji(new Set(semuaVarianLive())));
+    return;
+  }
+
+  if (ns === "bdy" && action === "on") {
+    // Ditekan PEMILIK di chat utama (tombol /bdy on). Hanya varian BDY yang dibuka.
+    await sendMessage(await nyalakanBdy());
     return;
   }
 
