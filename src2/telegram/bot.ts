@@ -104,6 +104,7 @@ export async function startBot(): Promise<boolean> {
       { command: "uji20_off", description: "Matikan uji $20 (posisi tetap dijual di resistance)" },
       { command: "bdy", description: "Ikuti pilihan Badidoyo: posisi & PnL; /bdy on | /bdy off (live)" },
       { command: "kartu", description: "Chat ringkas: kartu yang disaring (/kartu semua | ringkas)" },
+      { command: "pemenang", description: "Dompet pemenang pegang lama: /pemenang [solana|robinhood] (data saja)" },
       { command: "live_on", description: "Nyalakan dagang LIVE (minta konfirmasi)" },
       { command: "live_off", description: "Matikan dagang LIVE" },
       { command: "live_cek", description: "Periksa kesiapan live: /live_cek <CA>" },
@@ -600,6 +601,15 @@ export async function startBot(): Promise<boolean> {
       const { teksPapanEdge } = await import("../belajar/edgeTrader.js");
       const chains = chain ? [chain] : getConfig().pt.chains;
       for (const c of chains) await ctx.reply(teksPapanEdge(c));
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
+  // DOMPET PEMENANG PEGANG LAMA (26 Sep 2026): /pemenang [solana|robinhood] → 15 dompet "pegang lama berulang" (HANYA DATA).
+  bot.command("pemenang", async (ctx) => {
+    const arg = String(ctx.match ?? "").trim().toLowerCase();
+    try {
+      const { teksPemenang, CHAIN_PEMENANG } = await import("../belajar/pemenangLama.js");
+      const chains = (CHAIN_PEMENANG as readonly string[]).includes(arg) ? [arg] : [...CHAIN_PEMENANG];
+      for (const c of chains) await ctx.reply(teksPemenang(c).slice(0, 3900), { link_preview_options: { is_disabled: true } });
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
   // SEMESTA 30 (17 Sep 2026): /semesta → 30 token yang sedang diperhatikan pasar; /semesta hasil [hari] → rapor ukur

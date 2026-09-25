@@ -360,6 +360,9 @@ async function main(): Promise<void> {
     registerJob("mikro-bersih", () => 24 * 3_600_000, jobAman("./runner/watchlist.js", "mikroBersihTick", () => getConfig().mikro.aktif), { berat: true });
     registerJob("wallet-memori", () => getConfig().walletMemori.intervalMenit * 60_000, jobAman("./belajar/walletMemori.js", "walletMemoriTick", () => getConfig().walletMemori.aktif), { berat: true });
     registerJob("trader-validasi", () => getConfig().walletMemori.validasiTraderJam * 3_600_000, jobAman("./belajar/validasiTrader.js", "validasiTraderTick", () => getConfig().walletMemori.aktif), { berat: true });
+    // DOMPET PEMENANG PEGANG LAMA (26 Sep 2026, belajar/pemenangLama.ts): HANYA DATA — top trader GMGN token yang puncaknya
+    // ≥ 5× harga call/alert pertama kita → dompet_pemenang_token; /pemenang. Tanpa posisi, tanpa kartu.
+    registerJob("pemenang-lama", () => 30 * 60_000, jobAman("./belajar/pemenangLama.js", "pemenangLamaTick", () => getConfig().pemenangLama.aktif), { berat: false });
     registerJob("thesis-kol", () => 60_000, jobAman("./belajar/thesisKol.js", "thesisKolTick", () => getConfig().thesisKol.aktif));
     registerJob("absorpsi", () => getConfig().absorpsi.intervalMenit * 60_000, jobAman("./belajar/absorpsi.js", "absorpsiTick", () => getConfig().absorpsi.aktif));
     registerJob("wallet-hebat", () => 30 * 60_000, jobAman("./belajar/walletHebat.js", "walletHebatTick", () => getConfig().walletHebat.aktif), { berat: true });
