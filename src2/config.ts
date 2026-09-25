@@ -2623,8 +2623,12 @@ export const ConfigSchema = z.object({
       churnSwapPerHolderJam: z.number().default(5),         // ⑤ swap 1 jam ÷ holder > 5
       churnVolMcMaks: z.number().default(10),               // ⑤ volume 1 jam ÷ MC > 10× (wash-suspect)
       volMcTolak: z.number().default(20),                   // TOLAK langsung: volume 1 jam ÷ MC > 20× ("wash")
-    }).default({ freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20 }),
-  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksCekPerTick: 8, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20 } }),
+      // ⑥ AKUN X (26 Sep 2026, pemilik: "follower 5 ya sampah, 5k luar biasa, kalau ga ada x penilaian lebih jelek"): tanpa akun X /
+      // ganti nama / follower < xFollowerMin = bendera. 50 = batas "sangat kecil" (pemilik memberi contoh 5 = sampah); tingkat lain keterangan.
+      xAktif: z.boolean().default(true),
+      xFollowerMin: z.number().default(50),
+    }).default({ freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20, xAktif: true, xFollowerMin: 50 }),
+  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksCekPerTick: 8, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20, xAktif: true, xFollowerMin: 50 } }),
   // TOPIK 🏆 TOP TIER TRADER (23 Sep 2026, pemilik): semua beli pertama trader inti + KOL bagus → src2/belajar/topTier.ts.
   topTier: z.object({
     aktif: z.boolean().default(true),

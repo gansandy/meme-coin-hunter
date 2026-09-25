@@ -17,6 +17,7 @@ import { notifyPipa } from "../events.js";
 import { denganTautan } from "../pipa/kartu.js";
 import { logger } from "../util/logger.js";
 import { daftarTopTier } from "./topTier.js";
+import { cekAkunX, nilaiAkunX } from "./akunX.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}k`);
@@ -110,7 +111,10 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
     const hrg = (raw.price ?? {}) as Record<string, unknown>;
     const churn = churnBot({ swaps1h: num(hrg.swaps_1h), holder: num(raw.holder_count), volume1h: num(hrg.volume_1h), mcap: s.mcap }, cfg.bendera);
     if (churn.teks) bendera.teks.push(churn.teks);
-    const nBendera = [bendera.fresh, bendera.saldoKecil, bendera.holderCuriga, bendera.sudahPump, churn.bendera].filter(Boolean).length;
+    const lnk = (raw.link ?? {}) as Record<string, unknown>;
+    const akun = cfg.bendera.xAktif ? nilaiAkunX(await cekAkunX(typeof lnk.twitter_username === "string" ? lnk.twitter_username : null, r.ca), nowMs, cfg.bendera.xFollowerMin) : null;
+    if (akun?.bendera) bendera.teks.push(`⑥ ${akun.teks.replace(/<\/?b>/g, "")}`);
+    const nBendera = [bendera.fresh, bendera.saldoKecil, bendera.holderCuriga, bendera.sudahPump, churn.bendera, !!akun?.bendera].filter(Boolean).length;
     if (s.lolos && churn.wash) { s.lolos = false; s.alasan.push(`wash vol/MC ${churn.volMc!.toFixed(0)}× (>${cfg.bendera.volMcTolak})`); }
     if (!s.lolos || nBendera >= 2) {
       out.ditolak++;
@@ -129,7 +133,8 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
       `🟢 pemicu: <b>${esc(r.caller)}</b>${labelPendek(rapor[r.caller.toLowerCase()])} ${r.aksi === "buy" ? "beli" : "call"}${usdBeli !== null ? ` <b>${Math.round(usdBeli).toLocaleString("en-US")}</b>` : ""}${r.mc_teks ? ` di MC ${k$(r.mc_teks)}` : ""} · via ${r.sumber}`,
       `✅ lolos saringan${s.label.length ? ` · ${s.label.join(" · ")}` : ""}`,
       holder ? `🧬 holder: <b>${holder.label ?? "?"}</b> · supply maks ${holder.maksSupplyPct?.toFixed(1) ?? "?"}% · ${holder.nCoinbase} dana Coinbase · ${holder.nCexLain} CEX lain${medianSaldo !== null && r.chain === "solana" ? ` · saldo top holder median ${medianSaldo.toFixed(2)} SOL` : ""}` : "🧬 holder: ❔",
-      nBendera ? `⚠ bendera (1 dari 5): ${bendera.teks.join(" · ")}` : `🟩 0 dari 5 bendera${churn.volMc !== null ? ` · vol/MC ${churn.volMc.toFixed(1)}×` : ""}${churn.swapPerHolderJam !== null ? ` · swap/holder ${churn.swapPerHolderJam.toFixed(1)}/jam` : ""}`,
+      ...(akun ? [akun.teks] : []),
+      nBendera ? `⚠ bendera (1 dari 6): ${bendera.teks.join(" · ")}` : `🟩 0 dari 6 bendera${churn.volMc !== null ? ` · vol/MC ${churn.volMc.toFixed(1)}×` : ""}${churn.swapPerHolderJam !== null ? ` · swap/holder ${churn.swapPerHolderJam.toFixed(1)}/jam` : ""}`,
     ];
     if (kol.length) { baris.push("<b>KOL di dalam:</b>"); for (const p of kol) baris.push(`• ${esc(p.handle)}${labelPendek(rapor[p.handle.toLowerCase()])}: ${teksPosisi(p, s.mcap ?? r.mc_teks, nowMs)}`); }
     baris.push(`<code>${r.ca}</code>`);
