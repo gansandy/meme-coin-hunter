@@ -1,0 +1,3370 @@
+{
+ "dibuat": "2026-09-25",
+ "sumber": "dt_tape+rh_tape (harga & jumlah token eksak); Solana eksak hanya 21-25 Sep, Robinhood 10-25 Sep",
+ "kriteriaKokoh": "n posisi tutup >=10, total>0, total tanpa token terbaik >0, paruh waktu 1 dan 2 masing-masing >0",
+ "simulasi": "ikut beli dengan jeda (harga transaksi tape pertama sesudah jeda, TTL 5 mnt), keluar mengikuti jual trader dengan jeda sama; modal $40; fee Solana 2,25%+slip 1,5%+$0,207/tx, Robinhood 2%+1,5%+$0,27/tx; untung per posisi dipotong maks 9x modal",
+ "nolAcak": {
+  "lolosKokohMedian": 25,
+  "rentang": [
+   17,
+   44
+  ],
+  "catatan": "jumlah trader yang lolos kriteria bila PnL posisi dikocok acak antar trader"
+ },
+ "trader": [
+  {
+   "chain": "robinhood",
+   "handle": "smol_intern",
+   "dompet": "0x194db29f5bebacf3201abc9dbdda452116a3ff23",
+   "kelas": "manusia",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 61,
+   "menangPct": 61,
+   "pnlUsd": 251770,
+   "tanpa1Usd": 150482,
+   "tanpa3Usd": 34893,
+   "paruh1Usd": 134999,
+   "paruh2Usd": 116771,
+   "roiPct": 56.9,
+   "medianBeliPertamaUsd": 1996,
+   "medianMcMasukUsd": 181591,
+   "medianUmurTokenMnt": 103.5,
+   "medianPegangMnt": 55.9,
+   "tambahSaatTurun": 54,
+   "tambahSaatNaik": 92,
+   "pctJualBertahap": 30,
+   "medianKelipatanKalah": 0.68,
+   "medianKelipatanMenang": 1.38,
+   "jamWibTersering": "6,5,21",
+   "maksTxPerJam": 23,
+   "posisiBelumDijual": 43,
+   "ikut": {
+    "jeda0": {
+     "isi": 61,
+     "sinyal": 61,
+     "netUsd": 791.76,
+     "perPosisiUsd": 12.98,
+     "menangPct": 56
+    },
+    "jeda60": {
+     "isi": 34,
+     "sinyal": 61,
+     "netUsd": 214,
+     "perPosisiUsd": 6.29,
+     "menangPct": 35
+    },
+    "jeda120": {
+     "isi": 29,
+     "sinyal": 61,
+     "netUsd": -36.96,
+     "perPosisiUsd": -1.27,
+     "menangPct": 31
+    },
+    "jeda180": {
+     "isi": 21,
+     "sinyal": 61,
+     "netUsd": 8.34,
+     "perPosisiUsd": 0.4,
+     "menangPct": 38
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 49,
+     "pnlUsd": 154834
+    },
+    "pasca": {
+     "n": 10,
+     "pnlUsd": -4225,
+     "tanpa1Usd": -10532
+    }
+   }
+  },
+  {
+   "chain": "robinhood",
+   "handle": "frankdegods",
+   "dompet": "0x696d1265c8fc4f14797abebfae3c43ebfa9d8e28",
+   "kelas": "manusia",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 58,
+   "menangPct": 43,
+   "pnlUsd": 222266,
+   "tanpa1Usd": 147483,
+   "tanpa3Usd": 55915,
+   "paruh1Usd": 158405,
+   "paruh2Usd": 63860,
+   "roiPct": 21.5,
+   "medianBeliPertamaUsd": 4971,
+   "medianMcMasukUsd": 1826711,
+   "medianUmurTokenMnt": 89.9,
+   "medianPegangMnt": 108.9,
+   "tambahSaatTurun": 11,
+   "tambahSaatNaik": 34,
+   "pctJualBertahap": 7,
+   "medianKelipatanKalah": 0.71,
+   "medianKelipatanMenang": 1.5,
+   "jamWibTersering": "22,4,9",
+   "maksTxPerJam": 13,
+   "posisiBelumDijual": 170,
+   "ikut": {
+    "jeda0": {
+     "isi": 58,
+     "sinyal": 58,
+     "netUsd": 817.89,
+     "perPosisiUsd": 14.1,
+     "menangPct": 40
+    },
+    "jeda60": {
+     "isi": 27,
+     "sinyal": 58,
+     "netUsd": -241.75,
+     "perPosisiUsd": -8.95,
+     "menangPct": 30
+    },
+    "jeda120": {
+     "isi": 26,
+     "sinyal": 58,
+     "netUsd": -238.22,
+     "perPosisiUsd": -9.16,
+     "menangPct": 31
+    },
+    "jeda180": {
+     "isi": 23,
+     "sinyal": 58,
+     "netUsd": -235.47,
+     "perPosisiUsd": -10.24,
+     "menangPct": 26
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "NATE9169",
+   "dompet": "8ZN71XTdVo8yRovnGLmNgW3Tgniw6A4J3JGLvPD686FP",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 160,
+   "menangPct": 90,
+   "pnlUsd": 62808,
+   "tanpa1Usd": 60450,
+   "tanpa3Usd": 56496,
+   "paruh1Usd": 41767,
+   "paruh2Usd": 21041,
+   "roiPct": 68.2,
+   "medianBeliPertamaUsd": 467,
+   "medianMcMasukUsd": 3780,
+   "medianUmurTokenMnt": 0,
+   "medianPegangMnt": 0.1,
+   "tambahSaatTurun": 0,
+   "tambahSaatNaik": 2,
+   "pctJualBertahap": 0,
+   "medianKelipatanKalah": 0.42,
+   "medianKelipatanMenang": 1.81,
+   "jamWibTersering": "0,1,3",
+   "maksTxPerJam": 203,
+   "posisiBelumDijual": 7,
+   "ikut": {
+    "jeda0": {
+     "isi": 160,
+     "sinyal": 160,
+     "netUsd": 5283.35,
+     "perPosisiUsd": 33.02,
+     "menangPct": 89
+    },
+    "jeda60": {
+     "isi": 9,
+     "sinyal": 160,
+     "netUsd": 56.81,
+     "perPosisiUsd": 6.31,
+     "menangPct": 56
+    },
+    "jeda120": {
+     "isi": 8,
+     "sinyal": 160,
+     "netUsd": -2.02,
+     "perPosisiUsd": -0.25,
+     "menangPct": 25
+    },
+    "jeda180": {
+     "isi": 5,
+     "sinyal": 160,
+     "netUsd": -16.48,
+     "perPosisiUsd": -3.3,
+     "menangPct": 20
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 59,
+     "pnlUsd": 33171
+    },
+    "pasca": {
+     "n": 101,
+     "pnlUsd": 29637,
+     "tanpa1Usd": 27279
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "notdecu",
+   "dompet": "4vw54BmAogeRV3vPKWyFet5yf8DTLcREzdSzx4rw9Ud9",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 288,
+   "menangPct": 65,
+   "pnlUsd": 43145,
+   "tanpa1Usd": 39067,
+   "tanpa3Usd": 33658,
+   "paruh1Usd": 24665,
+   "paruh2Usd": 18480,
+   "roiPct": 34.4,
+   "medianBeliPertamaUsd": 347,
+   "medianMcMasukUsd": 9921,
+   "medianUmurTokenMnt": 0.1,
+   "medianPegangMnt": 1.2,
+   "tambahSaatTurun": 38,
+   "tambahSaatNaik": 996,
+   "pctJualBertahap": 1,
+   "medianKelipatanKalah": 0.85,
+   "medianKelipatanMenang": 1.33,
+   "jamWibTersering": "0,4,22",
+   "maksTxPerJam": 109,
+   "posisiBelumDijual": 19,
+   "ikut": {
+    "jeda0": {
+     "isi": 288,
+     "sinyal": 288,
+     "netUsd": 4171.86,
+     "perPosisiUsd": 14.49,
+     "menangPct": 58
+    },
+    "jeda60": {
+     "isi": 221,
+     "sinyal": 288,
+     "netUsd": -1402.22,
+     "perPosisiUsd": -6.34,
+     "menangPct": 24
+    },
+    "jeda120": {
+     "isi": 181,
+     "sinyal": 288,
+     "netUsd": -868.93,
+     "perPosisiUsd": -4.8,
+     "menangPct": 27
+    },
+    "jeda180": {
+     "isi": 158,
+     "sinyal": 288,
+     "netUsd": -933.1,
+     "perPosisiUsd": -5.91,
+     "menangPct": 25
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 185,
+     "pnlUsd": 31963
+    },
+    "pasca": {
+     "n": 103,
+     "pnlUsd": 11182,
+     "tanpa1Usd": 9401
+    }
+   }
+  },
+  {
+   "chain": "robinhood",
+   "handle": "game_for_one",
+   "dompet": "0xd4ba7169e9f89ffa94cbbb41b0df668eee25737d",
+   "kelas": "manusia",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 26,
+   "menangPct": 81,
+   "pnlUsd": 43499,
+   "tanpa1Usd": 32824,
+   "tanpa3Usd": 20522,
+   "paruh1Usd": 20297,
+   "paruh2Usd": 23202,
+   "roiPct": 29.8,
+   "medianBeliPertamaUsd": 2996,
+   "medianMcMasukUsd": 387986,
+   "medianUmurTokenMnt": 12456,
+   "medianPegangMnt": 229.6,
+   "tambahSaatTurun": 1,
+   "tambahSaatNaik": 49,
+   "pctJualBertahap": 54,
+   "medianKelipatanKalah": 0.9,
+   "medianKelipatanMenang": 1.26,
+   "jamWibTersering": "11,12,13",
+   "maksTxPerJam": 48,
+   "posisiBelumDijual": 1,
+   "ikut": {
+    "jeda0": {
+     "isi": 26,
+     "sinyal": 26,
+     "netUsd": 351.33,
+     "perPosisiUsd": 13.51,
+     "menangPct": 69
+    },
+    "jeda60": {
+     "isi": 6,
+     "sinyal": 26,
+     "netUsd": 19.52,
+     "perPosisiUsd": 3.25,
+     "menangPct": 33
+    },
+    "jeda120": {
+     "isi": 6,
+     "sinyal": 26,
+     "netUsd": 1.19,
+     "perPosisiUsd": 0.2,
+     "menangPct": 33
+    },
+    "jeda180": {
+     "isi": 7,
+     "sinyal": 26,
+     "netUsd": -2.09,
+     "perPosisiUsd": -0.3,
+     "menangPct": 29
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 18,
+     "pnlUsd": 29786
+    },
+    "pasca": {
+     "n": 7,
+     "pnlUsd": 12661,
+     "tanpa1Usd": 6698
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "Gladey",
+   "dompet": "GeUnv1jmtviRbR7Gu1JnXSGkUMUgFVBHuEVQVpTaUX1W",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 244,
+   "menangPct": 96,
+   "pnlUsd": 30980,
+   "tanpa1Usd": 30616,
+   "tanpa3Usd": 29905,
+   "paruh1Usd": 14864,
+   "paruh2Usd": 16117,
+   "roiPct": 33,
+   "medianBeliPertamaUsd": 351,
+   "medianMcMasukUsd": 3603,
+   "medianUmurTokenMnt": 0,
+   "medianPegangMnt": 0.1,
+   "tambahSaatTurun": 4,
+   "tambahSaatNaik": 0,
+   "pctJualBertahap": 1,
+   "medianKelipatanKalah": 0.95,
+   "medianKelipatanMenang": 1.35,
+   "jamWibTersering": "16,19,21",
+   "maksTxPerJam": 77,
+   "posisiBelumDijual": 4,
+   "ikut": {
+    "jeda0": {
+     "isi": 244,
+     "sinyal": 244,
+     "netUsd": 2545.26,
+     "perPosisiUsd": 10.43,
+     "menangPct": 95
+    },
+    "jeda60": {
+     "isi": 22,
+     "sinyal": 244,
+     "netUsd": 694.84,
+     "perPosisiUsd": 31.58,
+     "menangPct": 27
+    },
+    "jeda120": {
+     "isi": 17,
+     "sinyal": 244,
+     "netUsd": 402.62,
+     "perPosisiUsd": 23.68,
+     "menangPct": 29
+    },
+    "jeda180": {
+     "isi": 11,
+     "sinyal": 244,
+     "netUsd": -52.66,
+     "perPosisiUsd": -4.79,
+     "menangPct": 18
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 112,
+     "pnlUsd": 13891
+    },
+    "pasca": {
+     "n": 131,
+     "pnlUsd": 17449,
+     "tanpa1Usd": 17088
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "buddhaaaaa",
+   "dompet": "3VUNtVtjjx5ckUojT7UocJ5fbuAJRsNUXNfTBnPte9vC",
+   "kelas": "kilat",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 126,
+   "menangPct": 71,
+   "pnlUsd": 29721,
+   "tanpa1Usd": 27377,
+   "tanpa3Usd": 22966,
+   "paruh1Usd": 16523,
+   "paruh2Usd": 13198,
+   "roiPct": 52.6,
+   "medianBeliPertamaUsd": 345,
+   "medianMcMasukUsd": 8450,
+   "medianUmurTokenMnt": 1.5,
+   "medianPegangMnt": 3,
+   "tambahSaatTurun": 5,
+   "tambahSaatNaik": 34,
+   "pctJualBertahap": 7,
+   "medianKelipatanKalah": 0.87,
+   "medianKelipatanMenang": 1.38,
+   "jamWibTersering": "10,9,3",
+   "maksTxPerJam": 29,
+   "posisiBelumDijual": 8,
+   "ikut": {
+    "jeda0": {
+     "isi": 126,
+     "sinyal": 126,
+     "netUsd": 2323.07,
+     "perPosisiUsd": 18.44,
+     "menangPct": 62
+    },
+    "jeda60": {
+     "isi": 106,
+     "sinyal": 126,
+     "netUsd": -242.97,
+     "perPosisiUsd": -2.29,
+     "menangPct": 19
+    },
+    "jeda120": {
+     "isi": 89,
+     "sinyal": 126,
+     "netUsd": -536.98,
+     "perPosisiUsd": -6.03,
+     "menangPct": 15
+    },
+    "jeda180": {
+     "isi": 76,
+     "sinyal": 126,
+     "netUsd": -512.18,
+     "perPosisiUsd": -6.74,
+     "menangPct": 18
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 47,
+     "pnlUsd": 15968
+    },
+    "pasca": {
+     "n": 79,
+     "pnlUsd": 13753,
+     "tanpa1Usd": 11409
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "rikz_",
+   "dompet": "9LXWa7V3AE15VfBupcx5gDts2ix3Y9NzbcKZKjkkq6hV",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 128,
+   "menangPct": 87,
+   "pnlUsd": 28776,
+   "tanpa1Usd": 25495,
+   "tanpa3Usd": 23045,
+   "paruh1Usd": 17970,
+   "paruh2Usd": 10806,
+   "roiPct": 49.7,
+   "medianBeliPertamaUsd": 349,
+   "medianMcMasukUsd": 4418,
+   "medianUmurTokenMnt": 3.5,
+   "medianPegangMnt": 8.6,
+   "tambahSaatTurun": 2,
+   "tambahSaatNaik": 16,
+   "pctJualBertahap": 41,
+   "medianKelipatanKalah": 0.87,
+   "medianKelipatanMenang": 1.47,
+   "jamWibTersering": "14,13,22",
+   "maksTxPerJam": 65,
+   "posisiBelumDijual": 0,
+   "ikut": {
+    "jeda0": {
+     "isi": 128,
+     "sinyal": 128,
+     "netUsd": 2470.45,
+     "perPosisiUsd": 19.3,
+     "menangPct": 83
+    },
+    "jeda60": {
+     "isi": 93,
+     "sinyal": 128,
+     "netUsd": -441.95,
+     "perPosisiUsd": -4.75,
+     "menangPct": 13
+    },
+    "jeda120": {
+     "isi": 87,
+     "sinyal": 128,
+     "netUsd": -327.85,
+     "perPosisiUsd": -3.77,
+     "menangPct": 15
+    },
+    "jeda180": {
+     "isi": 85,
+     "sinyal": 128,
+     "netUsd": -328.81,
+     "perPosisiUsd": -3.87,
+     "menangPct": 18
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 64,
+     "pnlUsd": 17970
+    },
+    "pasca": {
+     "n": 63,
+     "pnlUsd": 10605,
+     "tanpa1Usd": 9388
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "alphaprophet",
+   "dompet": "FFdBLYqL9rs5fUT38ArE8GV2L3BziEgG5LJUu6sshfkF",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 75,
+   "menangPct": 97,
+   "pnlUsd": 17762,
+   "tanpa1Usd": 16036,
+   "tanpa3Usd": 14146,
+   "paruh1Usd": 10338,
+   "paruh2Usd": 7423,
+   "roiPct": 45.6,
+   "medianBeliPertamaUsd": 353,
+   "medianMcMasukUsd": 3893,
+   "medianUmurTokenMnt": 0,
+   "medianPegangMnt": 0.1,
+   "tambahSaatTurun": 0,
+   "tambahSaatNaik": 4,
+   "pctJualBertahap": 0,
+   "medianKelipatanKalah": 0.9,
+   "medianKelipatanMenang": 1.37,
+   "jamWibTersering": "3,20,19",
+   "maksTxPerJam": 95,
+   "posisiBelumDijual": 2,
+   "ikut": {
+    "jeda0": {
+     "isi": 75,
+     "sinyal": 75,
+     "netUsd": 1033.69,
+     "perPosisiUsd": 13.78,
+     "menangPct": 93
+    },
+    "jeda60": {
+     "isi": 6,
+     "sinyal": 75,
+     "netUsd": -20.43,
+     "perPosisiUsd": -3.4,
+     "menangPct": 0
+    },
+    "jeda120": {
+     "isi": 4,
+     "sinyal": 75,
+     "netUsd": 29.57,
+     "perPosisiUsd": 7.39,
+     "menangPct": 50
+    },
+    "jeda180": {
+     "isi": 4,
+     "sinyal": 75,
+     "netUsd": 9.55,
+     "perPosisiUsd": 2.39,
+     "menangPct": 25
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 14,
+     "pnlUsd": 4556
+    },
+    "pasca": {
+     "n": 61,
+     "pnlUsd": 13205,
+     "tanpa1Usd": 12352
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "EustazZ",
+   "dompet": "FqamE7xrahg7FEWoByrx1o8SeyHt44rpmE6ZQfT7zrve",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 296,
+   "menangPct": 70,
+   "pnlUsd": 17069,
+   "tanpa1Usd": 15750,
+   "tanpa3Usd": 14138,
+   "paruh1Usd": 8488,
+   "paruh2Usd": 8582,
+   "roiPct": 24.7,
+   "medianBeliPertamaUsd": 176,
+   "medianMcMasukUsd": 5546,
+   "medianUmurTokenMnt": 0.9,
+   "medianPegangMnt": 1.6,
+   "tambahSaatTurun": 33,
+   "tambahSaatNaik": 63,
+   "pctJualBertahap": 3,
+   "medianKelipatanKalah": 0.93,
+   "medianKelipatanMenang": 1.18,
+   "jamWibTersering": "1,21,2",
+   "maksTxPerJam": 71,
+   "posisiBelumDijual": 9,
+   "ikut": {
+    "jeda0": {
+     "isi": 296,
+     "sinyal": 296,
+     "netUsd": 1954.32,
+     "perPosisiUsd": 6.6,
+     "menangPct": 49
+    },
+    "jeda60": {
+     "isi": 184,
+     "sinyal": 296,
+     "netUsd": 13.06,
+     "perPosisiUsd": 0.07,
+     "menangPct": 23
+    },
+    "jeda120": {
+     "isi": 151,
+     "sinyal": 296,
+     "netUsd": -48.91,
+     "perPosisiUsd": -0.32,
+     "menangPct": 23
+    },
+    "jeda180": {
+     "isi": 116,
+     "sinyal": 296,
+     "netUsd": -254.83,
+     "perPosisiUsd": -2.2,
+     "menangPct": 22
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 178,
+     "pnlUsd": 9005
+    },
+    "pasca": {
+     "n": 117,
+     "pnlUsd": 8150,
+     "tanpa1Usd": 6831
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "lastunknown",
+   "dompet": "B1ZMARC6qhJYJrvBJywUYdtf6hq2WBkTgvbbnGuQsQnX",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 543,
+   "menangPct": 40,
+   "pnlUsd": 18134,
+   "tanpa1Usd": 12035,
+   "tanpa3Usd": 8475,
+   "paruh1Usd": 10561,
+   "paruh2Usd": 7573,
+   "roiPct": 8.4,
+   "medianBeliPertamaUsd": 227,
+   "medianMcMasukUsd": 7270,
+   "medianUmurTokenMnt": 4.1,
+   "medianPegangMnt": 3,
+   "tambahSaatTurun": 140,
+   "tambahSaatNaik": 157,
+   "pctJualBertahap": 4,
+   "medianKelipatanKalah": 0.89,
+   "medianKelipatanMenang": 1.22,
+   "jamWibTersering": "2,21,9",
+   "maksTxPerJam": 82,
+   "posisiBelumDijual": 15,
+   "ikut": {
+    "jeda0": {
+     "isi": 543,
+     "sinyal": 543,
+     "netUsd": 902.5,
+     "perPosisiUsd": 1.66,
+     "menangPct": 30
+    },
+    "jeda60": {
+     "isi": 446,
+     "sinyal": 543,
+     "netUsd": -1409.1,
+     "perPosisiUsd": -3.16,
+     "menangPct": 17
+    },
+    "jeda120": {
+     "isi": 373,
+     "sinyal": 543,
+     "netUsd": -1350.4,
+     "perPosisiUsd": -3.62,
+     "menangPct": 17
+    },
+    "jeda180": {
+     "isi": 316,
+     "sinyal": 543,
+     "netUsd": -1588.27,
+     "perPosisiUsd": -5.03,
+     "menangPct": 16
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 248,
+     "pnlUsd": 11089
+    },
+    "pasca": {
+     "n": 295,
+     "pnlUsd": 7045,
+     "tanpa1Usd": 5937
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "trunoest",
+   "dompet": "ardinRsN1mNYVeoJWTBsWeYeXvuR9UUDGMsCDKpb6AT",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 268,
+   "menangPct": 51,
+   "pnlUsd": 12773,
+   "tanpa1Usd": 11598,
+   "tanpa3Usd": 9638,
+   "paruh1Usd": 4899,
+   "paruh2Usd": 7874,
+   "roiPct": 12.5,
+   "medianBeliPertamaUsd": 345,
+   "medianMcMasukUsd": 9425,
+   "medianUmurTokenMnt": 0.2,
+   "medianPegangMnt": 1.3,
+   "tambahSaatTurun": 28,
+   "tambahSaatNaik": 623,
+   "pctJualBertahap": 1,
+   "medianKelipatanKalah": 0.87,
+   "medianKelipatanMenang": 1.19,
+   "jamWibTersering": "0,13,15",
+   "maksTxPerJam": 103,
+   "posisiBelumDijual": 8,
+   "ikut": {
+    "jeda0": {
+     "isi": 268,
+     "sinyal": 268,
+     "netUsd": 1012.25,
+     "perPosisiUsd": 3.78,
+     "menangPct": 40
+    },
+    "jeda60": {
+     "isi": 195,
+     "sinyal": 268,
+     "netUsd": -1608.81,
+     "perPosisiUsd": -8.25,
+     "menangPct": 15
+    },
+    "jeda120": {
+     "isi": 154,
+     "sinyal": 268,
+     "netUsd": -1155.91,
+     "perPosisiUsd": -7.51,
+     "menangPct": 22
+    },
+    "jeda180": {
+     "isi": 128,
+     "sinyal": 268,
+     "netUsd": -1233.39,
+     "perPosisiUsd": -9.64,
+     "menangPct": 20
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 97,
+     "pnlUsd": 2483
+    },
+    "pasca": {
+     "n": 171,
+     "pnlUsd": 10291,
+     "tanpa1Usd": 9116
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "Dolo",
+   "dompet": "CKB1XYgbEmfEE3FJev7gFwEVtoqEvmsX6GhnbuFvuN5d",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 124,
+   "menangPct": 61,
+   "pnlUsd": 15053,
+   "tanpa1Usd": 11008,
+   "tanpa3Usd": 6783,
+   "paruh1Usd": 3013,
+   "paruh2Usd": 12040,
+   "roiPct": 25.6,
+   "medianBeliPertamaUsd": 301,
+   "medianMcMasukUsd": 9028,
+   "medianUmurTokenMnt": 1.9,
+   "medianPegangMnt": 1.8,
+   "tambahSaatTurun": 36,
+   "tambahSaatNaik": 193,
+   "pctJualBertahap": 0,
+   "medianKelipatanKalah": 0.77,
+   "medianKelipatanMenang": 1.24,
+   "jamWibTersering": "9,0,3",
+   "maksTxPerJam": 62,
+   "posisiBelumDijual": 6,
+   "ikut": {
+    "jeda0": {
+     "isi": 124,
+     "sinyal": 124,
+     "netUsd": 808.11,
+     "perPosisiUsd": 6.52,
+     "menangPct": 50
+    },
+    "jeda60": {
+     "isi": 98,
+     "sinyal": 124,
+     "netUsd": 24.97,
+     "perPosisiUsd": 0.25,
+     "menangPct": 24
+    },
+    "jeda120": {
+     "isi": 78,
+     "sinyal": 124,
+     "netUsd": 109.78,
+     "perPosisiUsd": 1.41,
+     "menangPct": 35
+    },
+    "jeda180": {
+     "isi": 65,
+     "sinyal": 124,
+     "netUsd": -105.45,
+     "perPosisiUsd": -1.62,
+     "menangPct": 28
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 61,
+     "pnlUsd": 2944
+    },
+    "pasca": {
+     "n": 63,
+     "pnlUsd": 12110,
+     "tanpa1Usd": 8064
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "loganlim_x",
+   "dompet": "JDFDma1TMb1tWNFY1pruwCsHBybMdzwxveythZB2dcaG",
+   "kelas": "kilat",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 55,
+   "menangPct": 64,
+   "pnlUsd": 13458,
+   "tanpa1Usd": 8793,
+   "tanpa3Usd": 2656,
+   "paruh1Usd": 7110,
+   "paruh2Usd": 6348,
+   "roiPct": 24,
+   "medianBeliPertamaUsd": 600,
+   "medianMcMasukUsd": 27945,
+   "medianUmurTokenMnt": 1.3,
+   "medianPegangMnt": 4.1,
+   "tambahSaatTurun": 5,
+   "tambahSaatNaik": 7,
+   "pctJualBertahap": 5,
+   "medianKelipatanKalah": 0.81,
+   "medianKelipatanMenang": 1.34,
+   "jamWibTersering": "15,16,9",
+   "maksTxPerJam": 18,
+   "posisiBelumDijual": 5,
+   "ikut": {
+    "jeda0": {
+     "isi": 55,
+     "sinyal": 55,
+     "netUsd": 1008.93,
+     "perPosisiUsd": 18.34,
+     "menangPct": 58
+    },
+    "jeda60": {
+     "isi": 52,
+     "sinyal": 55,
+     "netUsd": -85.25,
+     "perPosisiUsd": -1.64,
+     "menangPct": 17
+    },
+    "jeda120": {
+     "isi": 49,
+     "sinyal": 55,
+     "netUsd": 205.28,
+     "perPosisiUsd": 4.19,
+     "menangPct": 18
+    },
+    "jeda180": {
+     "isi": 48,
+     "sinyal": 55,
+     "netUsd": -366.95,
+     "perPosisiUsd": -7.64,
+     "menangPct": 15
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "G4RX",
+   "dompet": "FjkwfPK91zbRKNZVRBEhz99EdjF46ytW8E95djHdG4RX",
+   "kelas": "sniper",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 44,
+   "menangPct": 52,
+   "pnlUsd": 10324,
+   "tanpa1Usd": 7981,
+   "tanpa3Usd": 4810,
+   "paruh1Usd": 2414,
+   "paruh2Usd": 7910,
+   "roiPct": 30.2,
+   "medianBeliPertamaUsd": 572,
+   "medianMcMasukUsd": 21226,
+   "medianUmurTokenMnt": 0.5,
+   "medianPegangMnt": 0.5,
+   "tambahSaatTurun": 1,
+   "tambahSaatNaik": 1,
+   "pctJualBertahap": 0,
+   "medianKelipatanKalah": 0.65,
+   "medianKelipatanMenang": 1.85,
+   "jamWibTersering": "4,6,7",
+   "maksTxPerJam": 54,
+   "posisiBelumDijual": 0,
+   "ikut": {
+    "jeda0": {
+     "isi": 44,
+     "sinyal": 44,
+     "netUsd": 411.6,
+     "perPosisiUsd": 9.35,
+     "menangPct": 50
+    },
+    "jeda60": {
+     "isi": 29,
+     "sinyal": 44,
+     "netUsd": -90.96,
+     "perPosisiUsd": -3.14,
+     "menangPct": 24
+    },
+    "jeda120": {
+     "isi": 26,
+     "sinyal": 44,
+     "netUsd": -13.83,
+     "perPosisiUsd": -0.53,
+     "menangPct": 19
+    },
+    "jeda180": {
+     "isi": 22,
+     "sinyal": 44,
+     "netUsd": 158.82,
+     "perPosisiUsd": 7.22,
+     "menangPct": 32
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "ferre",
+   "dompet": "BSzpGGB3AMwtW126RT3Z27STSBrVjKV5A96H4BsUKdtD",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 389,
+   "menangPct": 56,
+   "pnlUsd": 9387,
+   "tanpa1Usd": 7916,
+   "tanpa3Usd": 5356,
+   "paruh1Usd": 2534,
+   "paruh2Usd": 6853,
+   "roiPct": 5.3,
+   "medianBeliPertamaUsd": 346,
+   "medianMcMasukUsd": 8321,
+   "medianUmurTokenMnt": 3.8,
+   "medianPegangMnt": 0.7,
+   "tambahSaatTurun": 61,
+   "tambahSaatNaik": 219,
+   "pctJualBertahap": 4,
+   "medianKelipatanKalah": 0.9,
+   "medianKelipatanMenang": 1.1,
+   "jamWibTersering": "7,2,10",
+   "maksTxPerJam": 136,
+   "posisiBelumDijual": 11,
+   "ikut": {
+    "jeda0": {
+     "isi": 389,
+     "sinyal": 389,
+     "netUsd": 76.43,
+     "perPosisiUsd": 0.2,
+     "menangPct": 33
+    },
+    "jeda60": {
+     "isi": 234,
+     "sinyal": 389,
+     "netUsd": -662.59,
+     "perPosisiUsd": -2.83,
+     "menangPct": 29
+    },
+    "jeda120": {
+     "isi": 202,
+     "sinyal": 389,
+     "netUsd": -577.17,
+     "perPosisiUsd": -2.86,
+     "menangPct": 25
+    },
+    "jeda180": {
+     "isi": 167,
+     "sinyal": 389,
+     "netUsd": -822.53,
+     "perPosisiUsd": -4.93,
+     "menangPct": 25
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 138,
+     "pnlUsd": 2347
+    },
+    "pasca": {
+     "n": 251,
+     "pnlUsd": 7040,
+     "tanpa1Usd": 5569
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "sh4vwty",
+   "dompet": "387FRwow6MKDhSwuMULhKjqeXuxoBY4BbbaSntdk9LaH",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 170,
+   "menangPct": 65,
+   "pnlUsd": 8303,
+   "tanpa1Usd": 7254,
+   "tanpa3Usd": 6200,
+   "paruh1Usd": 4226,
+   "paruh2Usd": 4077,
+   "roiPct": 25.7,
+   "medianBeliPertamaUsd": 173,
+   "medianMcMasukUsd": 6425,
+   "medianUmurTokenMnt": 0.7,
+   "medianPegangMnt": 1.2,
+   "tambahSaatTurun": 22,
+   "tambahSaatNaik": 355,
+   "pctJualBertahap": 2,
+   "medianKelipatanKalah": 0.9,
+   "medianKelipatanMenang": 1.25,
+   "jamWibTersering": "0,13,6",
+   "maksTxPerJam": 76,
+   "posisiBelumDijual": 11,
+   "ikut": {
+    "jeda0": {
+     "isi": 170,
+     "sinyal": 170,
+     "netUsd": 1135.43,
+     "perPosisiUsd": 6.68,
+     "menangPct": 48
+    },
+    "jeda60": {
+     "isi": 120,
+     "sinyal": 170,
+     "netUsd": -740.11,
+     "perPosisiUsd": -6.17,
+     "menangPct": 23
+    },
+    "jeda120": {
+     "isi": 85,
+     "sinyal": 170,
+     "netUsd": -662.87,
+     "perPosisiUsd": -7.8,
+     "menangPct": 25
+    },
+    "jeda180": {
+     "isi": 66,
+     "sinyal": 170,
+     "netUsd": -534.39,
+     "perPosisiUsd": -8.1,
+     "menangPct": 24
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 80,
+     "pnlUsd": 4018
+    },
+    "pasca": {
+     "n": 90,
+     "pnlUsd": 4285,
+     "tanpa1Usd": 3236
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "sheep",
+   "dompet": "78N177fzNJpp8pG49xDv1efYcTMSzo9tPTKEA9mAVkh2",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 78,
+   "menangPct": 53,
+   "pnlUsd": 7453,
+   "tanpa1Usd": 6794,
+   "tanpa3Usd": 5704,
+   "paruh1Usd": 4276,
+   "paruh2Usd": 3177,
+   "roiPct": 27.8,
+   "medianBeliPertamaUsd": 328,
+   "medianMcMasukUsd": 5255,
+   "medianUmurTokenMnt": 1.9,
+   "medianPegangMnt": 1,
+   "tambahSaatTurun": 52,
+   "tambahSaatNaik": 269,
+   "pctJualBertahap": 3,
+   "medianKelipatanKalah": 0.73,
+   "medianKelipatanMenang": 1.87,
+   "jamWibTersering": "16,12,13",
+   "maksTxPerJam": 197,
+   "posisiBelumDijual": 11,
+   "ikut": {
+    "jeda0": {
+     "isi": 78,
+     "sinyal": 78,
+     "netUsd": 587.09,
+     "perPosisiUsd": 7.53,
+     "menangPct": 51
+    },
+    "jeda60": {
+     "isi": 51,
+     "sinyal": 78,
+     "netUsd": -538,
+     "perPosisiUsd": -10.55,
+     "menangPct": 16
+    },
+    "jeda120": {
+     "isi": 41,
+     "sinyal": 78,
+     "netUsd": -431.61,
+     "perPosisiUsd": -10.53,
+     "menangPct": 17
+    },
+    "jeda180": {
+     "isi": 38,
+     "sinyal": 78,
+     "netUsd": -383.82,
+     "perPosisiUsd": -10.1,
+     "menangPct": 21
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 33,
+     "pnlUsd": 3512
+    },
+    "pasca": {
+     "n": 45,
+     "pnlUsd": 3941,
+     "tanpa1Usd": 3520
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "remusofmars",
+   "dompet": "BCrTEXmWutwPz8qv6w1S5gDbaLnSLpXKM5kSGVWyyfxu",
+   "kelas": "manusia",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 37,
+   "menangPct": 73,
+   "pnlUsd": 9197,
+   "tanpa1Usd": 6626,
+   "tanpa3Usd": 3324,
+   "paruh1Usd": 5151,
+   "paruh2Usd": 4046,
+   "roiPct": 40,
+   "medianBeliPertamaUsd": 498,
+   "medianMcMasukUsd": 31426,
+   "medianUmurTokenMnt": 13.2,
+   "medianPegangMnt": 13,
+   "tambahSaatTurun": 0,
+   "tambahSaatNaik": 8,
+   "pctJualBertahap": 3,
+   "medianKelipatanKalah": 0.32,
+   "medianKelipatanMenang": 1.54,
+   "jamWibTersering": "20,19,22",
+   "maksTxPerJam": 17,
+   "posisiBelumDijual": 21,
+   "ikut": {
+    "jeda0": {
+     "isi": 37,
+     "sinyal": 37,
+     "netUsd": 1330.31,
+     "perPosisiUsd": 35.95,
+     "menangPct": 68
+    },
+    "jeda60": {
+     "isi": 32,
+     "sinyal": 37,
+     "netUsd": -83.52,
+     "perPosisiUsd": -2.61,
+     "menangPct": 28
+    },
+    "jeda120": {
+     "isi": 31,
+     "sinyal": 37,
+     "netUsd": 211.28,
+     "perPosisiUsd": 6.82,
+     "menangPct": 35
+    },
+    "jeda180": {
+     "isi": 31,
+     "sinyal": 37,
+     "netUsd": 44.84,
+     "perPosisiUsd": 1.45,
+     "menangPct": 26
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "croakie",
+   "dompet": "7fEXteaTtmX1uR8fpChEXsevM4icH5vq8LNL9dzDupX2",
+   "kelas": "kilat",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 76,
+   "menangPct": 68,
+   "pnlUsd": 14809,
+   "tanpa1Usd": 6508,
+   "tanpa3Usd": 604,
+   "paruh1Usd": 13896,
+   "paruh2Usd": 912,
+   "roiPct": 48.5,
+   "medianBeliPertamaUsd": 156,
+   "medianMcMasukUsd": 7182,
+   "medianUmurTokenMnt": 1076.7,
+   "medianPegangMnt": 6.4,
+   "tambahSaatTurun": 7,
+   "tambahSaatNaik": 94,
+   "pctJualBertahap": 17,
+   "medianKelipatanKalah": 0.94,
+   "medianKelipatanMenang": 1.1,
+   "jamWibTersering": "2,4,9",
+   "maksTxPerJam": 58,
+   "posisiBelumDijual": 7,
+   "ikut": {
+    "jeda0": {
+     "isi": 76,
+     "sinyal": 76,
+     "netUsd": 622.65,
+     "perPosisiUsd": 8.19,
+     "menangPct": 41
+    },
+    "jeda60": {
+     "isi": 45,
+     "sinyal": 76,
+     "netUsd": 337.14,
+     "perPosisiUsd": 7.49,
+     "menangPct": 11
+    },
+    "jeda120": {
+     "isi": 38,
+     "sinyal": 76,
+     "netUsd": -43.28,
+     "perPosisiUsd": -1.14,
+     "menangPct": 13
+    },
+    "jeda180": {
+     "isi": 29,
+     "sinyal": 76,
+     "netUsd": -45.32,
+     "perPosisiUsd": -1.56,
+     "menangPct": 10
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 21,
+     "pnlUsd": 14093
+    },
+    "pasca": {
+     "n": 54,
+     "pnlUsd": 867,
+     "tanpa1Usd": 444
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "lunarfang",
+   "dompet": "GijFWw4oNyh9ko3FaZforNsi3jk6wDovARpkKahPD4o5",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 70,
+   "menangPct": 39,
+   "pnlUsd": 23938,
+   "tanpa1Usd": 6359,
+   "tanpa3Usd": -2142,
+   "paruh1Usd": 4300,
+   "paruh2Usd": 19638,
+   "roiPct": 76.3,
+   "medianBeliPertamaUsd": 159,
+   "medianMcMasukUsd": 9480,
+   "medianUmurTokenMnt": 0.2,
+   "medianPegangMnt": 1.3,
+   "tambahSaatTurun": 15,
+   "tambahSaatNaik": 102,
+   "pctJualBertahap": 6,
+   "medianKelipatanKalah": 0.71,
+   "medianKelipatanMenang": 1.27,
+   "jamWibTersering": "3,0,1",
+   "maksTxPerJam": 97,
+   "posisiBelumDijual": 48,
+   "ikut": {
+    "jeda0": {
+     "isi": 70,
+     "sinyal": 70,
+     "netUsd": 930.49,
+     "perPosisiUsd": 13.29,
+     "menangPct": 33
+    },
+    "jeda60": {
+     "isi": 41,
+     "sinyal": 70,
+     "netUsd": -216.16,
+     "perPosisiUsd": -5.27,
+     "menangPct": 15
+    },
+    "jeda120": {
+     "isi": 30,
+     "sinyal": 70,
+     "netUsd": 49.81,
+     "perPosisiUsd": 1.66,
+     "menangPct": 20
+    },
+    "jeda180": {
+     "isi": 28,
+     "sinyal": 70,
+     "netUsd": 344.17,
+     "perPosisiUsd": 12.29,
+     "menangPct": 25
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "VALANTIS",
+   "dompet": "FqpxzuAAUZjd14pFNU2CWyKGQZtbeuT5DwSVgg9cfDb",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 174,
+   "menangPct": 60,
+   "pnlUsd": 7046,
+   "tanpa1Usd": 6115,
+   "tanpa3Usd": 4999,
+   "paruh1Usd": 1915,
+   "paruh2Usd": 5131,
+   "roiPct": 19.4,
+   "medianBeliPertamaUsd": 120,
+   "medianMcMasukUsd": 8471,
+   "medianUmurTokenMnt": 3.1,
+   "medianPegangMnt": 1.9,
+   "tambahSaatTurun": 3,
+   "tambahSaatNaik": 40,
+   "pctJualBertahap": 1,
+   "medianKelipatanKalah": 0.77,
+   "medianKelipatanMenang": 1.22,
+   "jamWibTersering": "5,4,6",
+   "maksTxPerJam": 65,
+   "posisiBelumDijual": 5,
+   "ikut": {
+    "jeda0": {
+     "isi": 174,
+     "sinyal": 174,
+     "netUsd": 898.35,
+     "perPosisiUsd": 5.16,
+     "menangPct": 45
+    },
+    "jeda60": {
+     "isi": 149,
+     "sinyal": 174,
+     "netUsd": -15.17,
+     "perPosisiUsd": -0.1,
+     "menangPct": 26
+    },
+    "jeda120": {
+     "isi": 116,
+     "sinyal": 174,
+     "netUsd": -200.87,
+     "perPosisiUsd": -1.73,
+     "menangPct": 25
+    },
+    "jeda180": {
+     "isi": 88,
+     "sinyal": 174,
+     "netUsd": -367.1,
+     "perPosisiUsd": -4.17,
+     "menangPct": 22
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 58,
+     "pnlUsd": 1409
+    },
+    "pasca": {
+     "n": 116,
+     "pnlUsd": 5638,
+     "tanpa1Usd": 4706
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "s0rry",
+   "dompet": "HWaKJXeHTBRn9r1tQFcGSf1Z7o4iExYyrvyMTwYgseXF",
+   "kelas": "kilat",
+   "kandidatPantauPaper": true,
+   "nPosisiTutup": 59,
+   "menangPct": 36,
+   "pnlUsd": 14787,
+   "tanpa1Usd": 5852,
+   "tanpa3Usd": -4294,
+   "paruh1Usd": 4581,
+   "paruh2Usd": 10206,
+   "roiPct": 39.3,
+   "medianBeliPertamaUsd": 353,
+   "medianMcMasukUsd": 25639,
+   "medianUmurTokenMnt": 1.1,
+   "medianPegangMnt": 5.1,
+   "tambahSaatTurun": 41,
+   "tambahSaatNaik": 125,
+   "pctJualBertahap": 10,
+   "medianKelipatanKalah": 0.66,
+   "medianKelipatanMenang": 1.69,
+   "jamWibTersering": "5,6,7",
+   "maksTxPerJam": 38,
+   "posisiBelumDijual": 5,
+   "ikut": {
+    "jeda0": {
+     "isi": 59,
+     "sinyal": 59,
+     "netUsd": 502.14,
+     "perPosisiUsd": 8.51,
+     "menangPct": 31
+    },
+    "jeda60": {
+     "isi": 46,
+     "sinyal": 59,
+     "netUsd": 158.17,
+     "perPosisiUsd": 3.44,
+     "menangPct": 26
+    },
+    "jeda120": {
+     "isi": 42,
+     "sinyal": 59,
+     "netUsd": 109.18,
+     "perPosisiUsd": 2.6,
+     "menangPct": 26
+    },
+    "jeda180": {
+     "isi": 41,
+     "sinyal": 59,
+     "netUsd": 24.47,
+     "perPosisiUsd": 0.6,
+     "menangPct": 29
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "limfork",
+   "dompet": "BQVz7fQ1WsQmSTMY3umdPEPPTm1sdcBcX9sP7o6kPRmB",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 44,
+   "menangPct": 52,
+   "pnlUsd": 7010,
+   "tanpa1Usd": 4950,
+   "tanpa3Usd": 1654,
+   "paruh1Usd": 1451,
+   "paruh2Usd": 5559,
+   "roiPct": 33.8,
+   "medianBeliPertamaUsd": 195,
+   "medianMcMasukUsd": 9446,
+   "medianUmurTokenMnt": 1.3,
+   "medianPegangMnt": 3.4,
+   "tambahSaatTurun": 20,
+   "tambahSaatNaik": 85,
+   "pctJualBertahap": 14,
+   "medianKelipatanKalah": 0.85,
+   "medianKelipatanMenang": 1.24,
+   "jamWibTersering": "20,21,23",
+   "maksTxPerJam": 64,
+   "posisiBelumDijual": 6,
+   "ikut": {
+    "jeda0": {
+     "isi": 44,
+     "sinyal": 44,
+     "netUsd": 242.49,
+     "perPosisiUsd": 5.51,
+     "menangPct": 39
+    },
+    "jeda60": {
+     "isi": 31,
+     "sinyal": 44,
+     "netUsd": -180.77,
+     "perPosisiUsd": -5.83,
+     "menangPct": 16
+    },
+    "jeda120": {
+     "isi": 27,
+     "sinyal": 44,
+     "netUsd": -312.97,
+     "perPosisiUsd": -11.59,
+     "menangPct": 11
+    },
+    "jeda180": {
+     "isi": 28,
+     "sinyal": 44,
+     "netUsd": -205.24,
+     "perPosisiUsd": -7.33,
+     "menangPct": 25
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "rarewhaleenforc",
+   "dompet": "7kGAXsa7n1qN2FuNoJAGmzebmN9KqqLAHcwj7gvoekKk",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 81,
+   "menangPct": 53,
+   "pnlUsd": 7606,
+   "tanpa1Usd": 4844,
+   "tanpa3Usd": 3391,
+   "paruh1Usd": 1445,
+   "paruh2Usd": 6162,
+   "roiPct": 19.5,
+   "medianBeliPertamaUsd": 356,
+   "medianMcMasukUsd": 7161,
+   "medianUmurTokenMnt": 0.1,
+   "medianPegangMnt": 0.1,
+   "tambahSaatTurun": 10,
+   "tambahSaatNaik": 26,
+   "pctJualBertahap": 2,
+   "medianKelipatanKalah": 0.77,
+   "medianKelipatanMenang": 1.26,
+   "jamWibTersering": "1,0,2",
+   "maksTxPerJam": 64,
+   "posisiBelumDijual": 13,
+   "ikut": {
+    "jeda0": {
+     "isi": 81,
+     "sinyal": 81,
+     "netUsd": 538.46,
+     "perPosisiUsd": 6.65,
+     "menangPct": 40
+    },
+    "jeda60": {
+     "isi": 26,
+     "sinyal": 81,
+     "netUsd": 187.34,
+     "perPosisiUsd": 7.21,
+     "menangPct": 50
+    },
+    "jeda120": {
+     "isi": 24,
+     "sinyal": 81,
+     "netUsd": -206.82,
+     "perPosisiUsd": -8.62,
+     "menangPct": 21
+    },
+    "jeda180": {
+     "isi": 20,
+     "sinyal": 81,
+     "netUsd": 34.94,
+     "perPosisiUsd": 1.75,
+     "menangPct": 20
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 81,
+     "pnlUsd": 7606
+    },
+    "pasca": {
+     "n": 0,
+     "pnlUsd": 0,
+     "tanpa1Usd": 0
+    }
+   }
+  },
+  {
+   "chain": "robinhood",
+   "handle": "xbrazilzz",
+   "dompet": "0xe4419cc511a5c462f06639a58b452b6c153af8b3",
+   "kelas": "manusia",
+   "kandidatPantauPaper": true,
+   "nPosisiTutup": 18,
+   "menangPct": 50,
+   "pnlUsd": 7738,
+   "tanpa1Usd": 4663,
+   "tanpa3Usd": -349,
+   "paruh1Usd": 5633,
+   "paruh2Usd": 2104,
+   "roiPct": 23.5,
+   "medianBeliPertamaUsd": 997,
+   "medianMcMasukUsd": 78016,
+   "medianUmurTokenMnt": 4.8,
+   "medianPegangMnt": 15.8,
+   "tambahSaatTurun": 12,
+   "tambahSaatNaik": 9,
+   "pctJualBertahap": 22,
+   "medianKelipatanKalah": 0.62,
+   "medianKelipatanMenang": 1.5,
+   "jamWibTersering": "1,9,2",
+   "maksTxPerJam": 18,
+   "posisiBelumDijual": 2,
+   "ikut": {
+    "jeda0": {
+     "isi": 18,
+     "sinyal": 18,
+     "netUsd": 26.33,
+     "perPosisiUsd": 1.46,
+     "menangPct": 28
+    },
+    "jeda60": {
+     "isi": 17,
+     "sinyal": 18,
+     "netUsd": 88.25,
+     "perPosisiUsd": 5.19,
+     "menangPct": 35
+    },
+    "jeda120": {
+     "isi": 15,
+     "sinyal": 18,
+     "netUsd": 83.87,
+     "perPosisiUsd": 5.59,
+     "menangPct": 33
+    },
+    "jeda180": {
+     "isi": 14,
+     "sinyal": 18,
+     "netUsd": 75.25,
+     "perPosisiUsd": 5.38,
+     "menangPct": 36
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "jamal",
+   "dompet": "5pUgxQGgX36GyV5BdsBNRAw9JxJ6Br4UVddJmJ3sumhc",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 142,
+   "menangPct": 59,
+   "pnlUsd": 5922,
+   "tanpa1Usd": 4550,
+   "tanpa3Usd": 2525,
+   "paruh1Usd": 1109,
+   "paruh2Usd": 4813,
+   "roiPct": 14.7,
+   "medianBeliPertamaUsd": 118,
+   "medianMcMasukUsd": 6895,
+   "medianUmurTokenMnt": 0.5,
+   "medianPegangMnt": 1.7,
+   "tambahSaatTurun": 56,
+   "tambahSaatNaik": 124,
+   "pctJualBertahap": 6,
+   "medianKelipatanKalah": 0.83,
+   "medianKelipatanMenang": 1.14,
+   "jamWibTersering": "11,6,7",
+   "maksTxPerJam": 67,
+   "posisiBelumDijual": 5,
+   "ikut": {
+    "jeda0": {
+     "isi": 142,
+     "sinyal": 142,
+     "netUsd": 535.55,
+     "perPosisiUsd": 3.77,
+     "menangPct": 41
+    },
+    "jeda60": {
+     "isi": 99,
+     "sinyal": 142,
+     "netUsd": -136.46,
+     "perPosisiUsd": -1.38,
+     "menangPct": 24
+    },
+    "jeda120": {
+     "isi": 75,
+     "sinyal": 142,
+     "netUsd": -294.86,
+     "perPosisiUsd": -3.93,
+     "menangPct": 17
+    },
+    "jeda180": {
+     "isi": 68,
+     "sinyal": 142,
+     "netUsd": -320.69,
+     "perPosisiUsd": -4.72,
+     "menangPct": 22
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "robinhood",
+   "handle": "FartmanSacks",
+   "dompet": "0x7f6e4e1e59be05dc717c8e5429154a7408609ee2",
+   "kelas": "manusia",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 10,
+   "menangPct": 60,
+   "pnlUsd": 17672,
+   "tanpa1Usd": 4396,
+   "tanpa3Usd": -11765,
+   "paruh1Usd": 2434,
+   "paruh2Usd": 15239,
+   "roiPct": 8.6,
+   "medianBeliPertamaUsd": 1878,
+   "medianMcMasukUsd": 2466984,
+   "medianUmurTokenMnt": 438.4,
+   "medianPegangMnt": 241.7,
+   "tambahSaatTurun": 8,
+   "tambahSaatNaik": 23,
+   "pctJualBertahap": 50,
+   "medianKelipatanKalah": 0.63,
+   "medianKelipatanMenang": 1.29,
+   "jamWibTersering": "8,15,1",
+   "maksTxPerJam": 46,
+   "posisiBelumDijual": 46,
+   "ikut": {
+    "jeda0": {
+     "isi": 10,
+     "sinyal": 10,
+     "netUsd": 728.89,
+     "perPosisiUsd": 72.89,
+     "menangPct": 50
+    },
+    "jeda60": {
+     "isi": 7,
+     "sinyal": 10,
+     "netUsd": -46.96,
+     "perPosisiUsd": -6.71,
+     "menangPct": 14
+    },
+    "jeda120": {
+     "isi": 6,
+     "sinyal": 10,
+     "netUsd": -32.03,
+     "perPosisiUsd": -5.34,
+     "menangPct": 17
+    },
+    "jeda180": {
+     "isi": 4,
+     "sinyal": 10,
+     "netUsd": -43.98,
+     "perPosisiUsd": -10.99,
+     "menangPct": 0
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 10,
+     "pnlUsd": 17672
+    },
+    "pasca": {
+     "n": 0,
+     "pnlUsd": 0,
+     "tanpa1Usd": 0
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "TheMisterTurtle",
+   "dompet": "4DdrfiDHpmx55i4SPssxVzS9ZaKLb8qr45NKY9Er9nNh",
+   "kelas": "kilat",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 60,
+   "menangPct": 95,
+   "pnlUsd": 5088,
+   "tanpa1Usd": 4028,
+   "tanpa3Usd": 2974,
+   "paruh1Usd": 1739,
+   "paruh2Usd": 3349,
+   "roiPct": 21.6,
+   "medianBeliPertamaUsd": 354,
+   "medianMcMasukUsd": 4696,
+   "medianUmurTokenMnt": 15.1,
+   "medianPegangMnt": 0.7,
+   "tambahSaatTurun": 0,
+   "tambahSaatNaik": 3,
+   "pctJualBertahap": 23,
+   "medianKelipatanKalah": 0.8,
+   "medianKelipatanMenang": 1.14,
+   "jamWibTersering": "0,8,2",
+   "maksTxPerJam": 18,
+   "posisiBelumDijual": 11,
+   "ikut": {
+    "jeda0": {
+     "isi": 60,
+     "sinyal": 60,
+     "netUsd": 303.71,
+     "perPosisiUsd": 5.06,
+     "menangPct": 70
+    },
+    "jeda60": {
+     "isi": 27,
+     "sinyal": 60,
+     "netUsd": -132.02,
+     "perPosisiUsd": -4.89,
+     "menangPct": 22
+    },
+    "jeda120": {
+     "isi": 21,
+     "sinyal": 60,
+     "netUsd": -178.62,
+     "perPosisiUsd": -8.51,
+     "menangPct": 14
+    },
+    "jeda180": {
+     "isi": 17,
+     "sinyal": 60,
+     "netUsd": -111.99,
+     "perPosisiUsd": -6.59,
+     "menangPct": 12
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 39,
+     "pnlUsd": 2136
+    },
+    "pasca": {
+     "n": 21,
+     "pnlUsd": 2952,
+     "tanpa1Usd": 1891
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "MarlonTrades",
+   "dompet": "3PwXa9BRA2sUdjtcGxs4bVLBau2dHTuZwtb6CbpTpdvA",
+   "kelas": "sniper",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 116,
+   "menangPct": 58,
+   "pnlUsd": 4318,
+   "tanpa1Usd": 3703,
+   "tanpa3Usd": 2766,
+   "paruh1Usd": 2436,
+   "paruh2Usd": 1881,
+   "roiPct": 17.1,
+   "medianBeliPertamaUsd": 143,
+   "medianMcMasukUsd": 5766,
+   "medianUmurTokenMnt": 1.6,
+   "medianPegangMnt": 1.8,
+   "tambahSaatTurun": 14,
+   "tambahSaatNaik": 62,
+   "pctJualBertahap": 0,
+   "medianKelipatanKalah": 0.85,
+   "medianKelipatanMenang": 1.2,
+   "jamWibTersering": "3,16,13",
+   "maksTxPerJam": 28,
+   "posisiBelumDijual": 8,
+   "ikut": {
+    "jeda0": {
+     "isi": 116,
+     "sinyal": 116,
+     "netUsd": 576.67,
+     "perPosisiUsd": 4.97,
+     "menangPct": 47
+    },
+    "jeda60": {
+     "isi": 87,
+     "sinyal": 116,
+     "netUsd": -527.21,
+     "perPosisiUsd": -6.06,
+     "menangPct": 10
+    },
+    "jeda120": {
+     "isi": 62,
+     "sinyal": 116,
+     "netUsd": -442.88,
+     "perPosisiUsd": -7.14,
+     "menangPct": 15
+    },
+    "jeda180": {
+     "isi": 51,
+     "sinyal": 116,
+     "netUsd": -318.32,
+     "perPosisiUsd": -6.24,
+     "menangPct": 18
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 69,
+     "pnlUsd": 3163
+    },
+    "pasca": {
+     "n": 47,
+     "pnlUsd": 1155,
+     "tanpa1Usd": 540
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "cooker",
+   "dompet": "8deJ9xeUvXSJwicYptA9mHsU2rN2pDx37KWzkDkEXhU6",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 113,
+   "menangPct": 72,
+   "pnlUsd": 5124,
+   "tanpa1Usd": 3233,
+   "tanpa3Usd": 151,
+   "paruh1Usd": 3546,
+   "paruh2Usd": 1578,
+   "roiPct": 5.8,
+   "medianBeliPertamaUsd": 577,
+   "medianMcMasukUsd": 7213,
+   "medianUmurTokenMnt": 29.1,
+   "medianPegangMnt": 0.2,
+   "tambahSaatTurun": 22,
+   "tambahSaatNaik": 179,
+   "pctJualBertahap": 1,
+   "medianKelipatanKalah": 0.87,
+   "medianKelipatanMenang": 1.11,
+   "jamWibTersering": "1,7,2",
+   "maksTxPerJam": 224,
+   "posisiBelumDijual": 7,
+   "ikut": {
+    "jeda0": {
+     "isi": 113,
+     "sinyal": 113,
+     "netUsd": -50.45,
+     "perPosisiUsd": -0.45,
+     "menangPct": 44
+    },
+    "jeda60": {
+     "isi": 40,
+     "sinyal": 113,
+     "netUsd": -525.19,
+     "perPosisiUsd": -13.13,
+     "menangPct": 18
+    },
+    "jeda120": {
+     "isi": 35,
+     "sinyal": 113,
+     "netUsd": -357.41,
+     "perPosisiUsd": -10.21,
+     "menangPct": 17
+    },
+    "jeda180": {
+     "isi": 29,
+     "sinyal": 113,
+     "netUsd": -260.98,
+     "perPosisiUsd": -9,
+     "menangPct": 24
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 15,
+     "pnlUsd": 906
+    },
+    "pasca": {
+     "n": 98,
+     "pnlUsd": 4218,
+     "tanpa1Usd": 2327
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "jpegslife",
+   "dompet": "9eZU9vEvMEvYjV6NC7xAuwSFSsQ7vuvZGczbJ2Niqhze",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 248,
+   "menangPct": 51,
+   "pnlUsd": 3388,
+   "tanpa1Usd": 3096,
+   "tanpa3Usd": 2594,
+   "paruh1Usd": 2014,
+   "paruh2Usd": 1373,
+   "roiPct": 8.6,
+   "medianBeliPertamaUsd": 99,
+   "medianMcMasukUsd": 7121,
+   "medianUmurTokenMnt": 4.4,
+   "medianPegangMnt": 3,
+   "tambahSaatTurun": 94,
+   "tambahSaatNaik": 265,
+   "pctJualBertahap": 8,
+   "medianKelipatanKalah": 0.88,
+   "medianKelipatanMenang": 1.15,
+   "jamWibTersering": "4,6,21",
+   "maksTxPerJam": 68,
+   "posisiBelumDijual": 3,
+   "ikut": {
+    "jeda0": {
+     "isi": 248,
+     "sinyal": 248,
+     "netUsd": 377.89,
+     "perPosisiUsd": 1.52,
+     "menangPct": 34
+    },
+    "jeda60": {
+     "isi": 212,
+     "sinyal": 248,
+     "netUsd": -433.44,
+     "perPosisiUsd": -2.04,
+     "menangPct": 23
+    },
+    "jeda120": {
+     "isi": 200,
+     "sinyal": 248,
+     "netUsd": -532.45,
+     "perPosisiUsd": -2.66,
+     "menangPct": 22
+    },
+    "jeda180": {
+     "isi": 180,
+     "sinyal": 248,
+     "netUsd": -456.22,
+     "perPosisiUsd": -2.53,
+     "menangPct": 19
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 77,
+     "pnlUsd": 1630
+    },
+    "pasca": {
+     "n": 171,
+     "pnlUsd": 1758,
+     "tanpa1Usd": 1488
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "spuno",
+   "dompet": "GfXQesPe3Zuwg8JhAt6Cg8euJDTVx751enp9EQQmhzPH",
+   "kelas": "sniper",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 87,
+   "menangPct": 46,
+   "pnlUsd": 6971,
+   "tanpa1Usd": 3047,
+   "tanpa3Usd": -1056,
+   "paruh1Usd": 816,
+   "paruh2Usd": 6155,
+   "roiPct": 14,
+   "medianBeliPertamaUsd": 294,
+   "medianMcMasukUsd": 21405,
+   "medianUmurTokenMnt": 0.4,
+   "medianPegangMnt": 1,
+   "tambahSaatTurun": 16,
+   "tambahSaatNaik": 108,
+   "pctJualBertahap": 0,
+   "medianKelipatanKalah": 0.77,
+   "medianKelipatanMenang": 1.25,
+   "jamWibTersering": "0,7,1",
+   "maksTxPerJam": 43,
+   "posisiBelumDijual": 8,
+   "ikut": {
+    "jeda0": {
+     "isi": 87,
+     "sinyal": 87,
+     "netUsd": 615.9,
+     "perPosisiUsd": 7.08,
+     "menangPct": 39
+    },
+    "jeda60": {
+     "isi": 66,
+     "sinyal": 87,
+     "netUsd": -186.74,
+     "perPosisiUsd": -2.83,
+     "menangPct": 30
+    },
+    "jeda120": {
+     "isi": 50,
+     "sinyal": 87,
+     "netUsd": -247.14,
+     "perPosisiUsd": -4.94,
+     "menangPct": 30
+    },
+    "jeda180": {
+     "isi": 48,
+     "sinyal": 87,
+     "netUsd": 42.63,
+     "perPosisiUsd": 0.89,
+     "menangPct": 38
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "hiddensendo",
+   "dompet": "4A2GsbyNfQdqvf1Upz8GTXf6f3j5tcx8qko5yMbiFD8D",
+   "kelas": "manusia",
+   "kandidatPantauPaper": true,
+   "nPosisiTutup": 29,
+   "menangPct": 48,
+   "pnlUsd": 7436,
+   "tanpa1Usd": 2888,
+   "tanpa3Usd": 121,
+   "paruh1Usd": 489,
+   "paruh2Usd": 6947,
+   "roiPct": 28.7,
+   "medianBeliPertamaUsd": 116,
+   "medianMcMasukUsd": 45849,
+   "medianUmurTokenMnt": 5852.9,
+   "medianPegangMnt": 15.1,
+   "tambahSaatTurun": 3,
+   "tambahSaatNaik": 16,
+   "pctJualBertahap": 10,
+   "medianKelipatanKalah": 0.87,
+   "medianKelipatanMenang": 1.32,
+   "jamWibTersering": "0,22,1",
+   "maksTxPerJam": 27,
+   "posisiBelumDijual": 40,
+   "ikut": {
+    "jeda0": {
+     "isi": 29,
+     "sinyal": 29,
+     "netUsd": 515.78,
+     "perPosisiUsd": 17.79,
+     "menangPct": 34
+    },
+    "jeda60": {
+     "isi": 18,
+     "sinyal": 29,
+     "netUsd": 222.48,
+     "perPosisiUsd": 12.36,
+     "menangPct": 44
+    },
+    "jeda120": {
+     "isi": 15,
+     "sinyal": 29,
+     "netUsd": 118.55,
+     "perPosisiUsd": 7.9,
+     "menangPct": 40
+    },
+    "jeda180": {
+     "isi": 16,
+     "sinyal": 29,
+     "netUsd": 175.25,
+     "perPosisiUsd": 10.95,
+     "menangPct": 50
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "solanaswaggy",
+   "dompet": "8DgVVtnNZQRKu4Cx6xeAMTukUHMTE3f2Cqb1wMzJ9beU",
+   "kelas": "sniper",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 66,
+   "menangPct": 56,
+   "pnlUsd": 3542,
+   "tanpa1Usd": 2824,
+   "tanpa3Usd": 1900,
+   "paruh1Usd": 815,
+   "paruh2Usd": 2728,
+   "roiPct": 14.1,
+   "medianBeliPertamaUsd": 344,
+   "medianMcMasukUsd": 8242,
+   "medianUmurTokenMnt": 0.5,
+   "medianPegangMnt": 1.2,
+   "tambahSaatTurun": 13,
+   "tambahSaatNaik": 2,
+   "pctJualBertahap": 3,
+   "medianKelipatanKalah": 0.79,
+   "medianKelipatanMenang": 1.41,
+   "jamWibTersering": "15,18,16",
+   "maksTxPerJam": 22,
+   "posisiBelumDijual": 6,
+   "ikut": {
+    "jeda0": {
+     "isi": 66,
+     "sinyal": 66,
+     "netUsd": 164.23,
+     "perPosisiUsd": 2.49,
+     "menangPct": 48
+    },
+    "jeda60": {
+     "isi": 47,
+     "sinyal": 66,
+     "netUsd": -143.8,
+     "perPosisiUsd": -3.06,
+     "menangPct": 23
+    },
+    "jeda120": {
+     "isi": 40,
+     "sinyal": 66,
+     "netUsd": -175.87,
+     "perPosisiUsd": -4.4,
+     "menangPct": 25
+    },
+    "jeda180": {
+     "isi": 37,
+     "sinyal": 66,
+     "netUsd": -153.98,
+     "perPosisiUsd": -4.16,
+     "menangPct": 32
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 47,
+     "pnlUsd": 1396
+    },
+    "pasca": {
+     "n": 19,
+     "pnlUsd": 2146,
+     "tanpa1Usd": 1428
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "faposhi__",
+   "dompet": "EVqxB3F6iUBeWsTpBFQqWwxpqUS8s4NrzgxBvQ2VRbTq",
+   "kelas": "kilat",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 19,
+   "menangPct": 89,
+   "pnlUsd": 2875,
+   "tanpa1Usd": 1880,
+   "tanpa3Usd": 861,
+   "paruh1Usd": 1428,
+   "paruh2Usd": 1447,
+   "roiPct": 92.4,
+   "medianBeliPertamaUsd": 99,
+   "medianMcMasukUsd": 4047,
+   "medianUmurTokenMnt": 1.5,
+   "medianPegangMnt": 2.7,
+   "tambahSaatTurun": 1,
+   "tambahSaatNaik": 9,
+   "pctJualBertahap": 11,
+   "medianKelipatanKalah": 0.64,
+   "medianKelipatanMenang": 1.82,
+   "jamWibTersering": "0,2,5",
+   "maksTxPerJam": 38,
+   "posisiBelumDijual": 6,
+   "ikut": {
+    "jeda0": {
+     "isi": 19,
+     "sinyal": 19,
+     "netUsd": 613.5,
+     "perPosisiUsd": 32.29,
+     "menangPct": 84
+    },
+    "jeda60": {
+     "isi": 11,
+     "sinyal": 19,
+     "netUsd": 41.12,
+     "perPosisiUsd": 3.74,
+     "menangPct": 18
+    },
+    "jeda120": {
+     "isi": 9,
+     "sinyal": 19,
+     "netUsd": -74.49,
+     "perPosisiUsd": -8.28,
+     "menangPct": 11
+    },
+    "jeda180": {
+     "isi": 6,
+     "sinyal": 19,
+     "netUsd": -133.35,
+     "perPosisiUsd": -22.22,
+     "menangPct": 0
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 15,
+     "pnlUsd": 1930
+    },
+    "pasca": {
+     "n": 4,
+     "pnlUsd": 945,
+     "tanpa1Usd": 171
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "abil",
+   "dompet": "2KQKDA9RtgB8wfGMcnGsKMfFY2BkktG2ETMtRPSAzB8C",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 37,
+   "menangPct": 43,
+   "pnlUsd": 4545,
+   "tanpa1Usd": 1710,
+   "tanpa3Usd": 195,
+   "paruh1Usd": 2063,
+   "paruh2Usd": 2482,
+   "roiPct": 48.2,
+   "medianBeliPertamaUsd": 12,
+   "medianMcMasukUsd": 2718,
+   "medianUmurTokenMnt": null,
+   "medianPegangMnt": 0.6,
+   "tambahSaatTurun": 202,
+   "tambahSaatNaik": 88,
+   "pctJualBertahap": 0,
+   "medianKelipatanKalah": 0.32,
+   "medianKelipatanMenang": 2.32,
+   "jamWibTersering": "23,4,16",
+   "maksTxPerJam": 459,
+   "posisiBelumDijual": 13,
+   "ikut": {
+    "jeda0": {
+     "isi": 37,
+     "sinyal": 37,
+     "netUsd": -71.47,
+     "perPosisiUsd": -1.93,
+     "menangPct": 35
+    },
+    "jeda60": {
+     "isi": 4,
+     "sinyal": 37,
+     "netUsd": 349.37,
+     "perPosisiUsd": 87.34,
+     "menangPct": 50
+    },
+    "jeda120": {
+     "isi": 0,
+     "sinyal": 37,
+     "netUsd": 0,
+     "perPosisiUsd": null,
+     "menangPct": 0
+    },
+    "jeda180": {
+     "isi": 0,
+     "sinyal": 37,
+     "netUsd": 0,
+     "perPosisiUsd": null,
+     "menangPct": 0
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "untaxxable",
+   "dompet": "2T5NgDDidkvhJQg8AHDi74uCFwgp25pYFMRZXBaCUNBH",
+   "kelas": "sniper",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 56,
+   "menangPct": 66,
+   "pnlUsd": 1813,
+   "tanpa1Usd": 1429,
+   "tanpa3Usd": 914,
+   "paruh1Usd": 805,
+   "paruh2Usd": 1008,
+   "roiPct": 10,
+   "medianBeliPertamaUsd": 199,
+   "medianMcMasukUsd": 8245,
+   "medianUmurTokenMnt": 8.8,
+   "medianPegangMnt": 0.8,
+   "tambahSaatTurun": 6,
+   "tambahSaatNaik": 114,
+   "pctJualBertahap": 14,
+   "medianKelipatanKalah": 0.93,
+   "medianKelipatanMenang": 1.17,
+   "jamWibTersering": "0,9,20",
+   "maksTxPerJam": 49,
+   "posisiBelumDijual": 5,
+   "ikut": {
+    "jeda0": {
+     "isi": 56,
+     "sinyal": 56,
+     "netUsd": 41.11,
+     "perPosisiUsd": 0.73,
+     "menangPct": 41
+    },
+    "jeda60": {
+     "isi": 30,
+     "sinyal": 56,
+     "netUsd": -242.04,
+     "perPosisiUsd": -8.07,
+     "menangPct": 20
+    },
+    "jeda120": {
+     "isi": 25,
+     "sinyal": 56,
+     "netUsd": -236.86,
+     "perPosisiUsd": -9.47,
+     "menangPct": 20
+    },
+    "jeda180": {
+     "isi": 26,
+     "sinyal": 56,
+     "netUsd": -294.63,
+     "perPosisiUsd": -11.33,
+     "menangPct": 19
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "robinhood",
+   "handle": "downhorrndously",
+   "dompet": "0x92a4b51c5728bd57d09dacb8343f9bce093c3343",
+   "kelas": "manusia",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 88,
+   "menangPct": 47,
+   "pnlUsd": 6190,
+   "tanpa1Usd": 1389,
+   "tanpa3Usd": -6909,
+   "paruh1Usd": 5244,
+   "paruh2Usd": 947,
+   "roiPct": 6.1,
+   "medianBeliPertamaUsd": 802,
+   "medianMcMasukUsd": 94728,
+   "medianUmurTokenMnt": 26.5,
+   "medianPegangMnt": 11.9,
+   "tambahSaatTurun": 18,
+   "tambahSaatNaik": 15,
+   "pctJualBertahap": 14,
+   "medianKelipatanKalah": 0.73,
+   "medianKelipatanMenang": 1.28,
+   "jamWibTersering": "13,8,10",
+   "maksTxPerJam": 18,
+   "posisiBelumDijual": 1,
+   "ikut": {
+    "jeda0": {
+     "isi": 88,
+     "sinyal": 88,
+     "netUsd": 163.49,
+     "perPosisiUsd": 1.86,
+     "menangPct": 38
+    },
+    "jeda60": {
+     "isi": 52,
+     "sinyal": 88,
+     "netUsd": -282.81,
+     "perPosisiUsd": -5.44,
+     "menangPct": 19
+    },
+    "jeda120": {
+     "isi": 45,
+     "sinyal": 88,
+     "netUsd": -306.35,
+     "perPosisiUsd": -6.81,
+     "menangPct": 22
+    },
+    "jeda180": {
+     "isi": 37,
+     "sinyal": 88,
+     "netUsd": -202.01,
+     "perPosisiUsd": -5.46,
+     "menangPct": 27
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "markvsol",
+   "dompet": "HQLeWLJRfhnzq4Ucdn3V1vgSw5ZLxRXT6QQa5bASXSdu",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 43,
+   "menangPct": 47,
+   "pnlUsd": 6372,
+   "tanpa1Usd": 1317,
+   "tanpa3Usd": -1464,
+   "paruh1Usd": 4671,
+   "paruh2Usd": 1701,
+   "roiPct": 14.8,
+   "medianBeliPertamaUsd": 353,
+   "medianMcMasukUsd": 50336,
+   "medianUmurTokenMnt": 8.4,
+   "medianPegangMnt": 3,
+   "tambahSaatTurun": 29,
+   "tambahSaatNaik": 26,
+   "pctJualBertahap": 26,
+   "medianKelipatanKalah": 0.76,
+   "medianKelipatanMenang": 1.37,
+   "jamWibTersering": "3,4,6",
+   "maksTxPerJam": 67,
+   "posisiBelumDijual": 4,
+   "ikut": {
+    "jeda0": {
+     "isi": 43,
+     "sinyal": 43,
+     "netUsd": 56.67,
+     "perPosisiUsd": 1.32,
+     "menangPct": 44
+    },
+    "jeda60": {
+     "isi": 31,
+     "sinyal": 43,
+     "netUsd": -263.38,
+     "perPosisiUsd": -8.5,
+     "menangPct": 19
+    },
+    "jeda120": {
+     "isi": 22,
+     "sinyal": 43,
+     "netUsd": -177.05,
+     "perPosisiUsd": -8.05,
+     "menangPct": 27
+    },
+    "jeda180": {
+     "isi": 18,
+     "sinyal": 43,
+     "netUsd": -132.19,
+     "perPosisiUsd": -7.34,
+     "menangPct": 22
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "drkwyd",
+   "dompet": "E4WuDtSt39GpUacPoFnaqU1jSni8LMG3nGt2mWL331NA",
+   "kelas": "sniper",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 18,
+   "menangPct": 61,
+   "pnlUsd": 2394,
+   "tanpa1Usd": 1148,
+   "tanpa3Usd": -237,
+   "paruh1Usd": 1269,
+   "paruh2Usd": 1125,
+   "roiPct": 31.8,
+   "medianBeliPertamaUsd": 235,
+   "medianMcMasukUsd": 11128,
+   "medianUmurTokenMnt": 0.6,
+   "medianPegangMnt": 0.8,
+   "tambahSaatTurun": 5,
+   "tambahSaatNaik": 3,
+   "pctJualBertahap": 0,
+   "medianKelipatanKalah": 0.8,
+   "medianKelipatanMenang": 1.25,
+   "jamWibTersering": "15,0,3",
+   "maksTxPerJam": 52,
+   "posisiBelumDijual": 3,
+   "ikut": {
+    "jeda0": {
+     "isi": 18,
+     "sinyal": 18,
+     "netUsd": 111.88,
+     "perPosisiUsd": 6.22,
+     "menangPct": 44
+    },
+    "jeda60": {
+     "isi": 12,
+     "sinyal": 18,
+     "netUsd": 103.81,
+     "perPosisiUsd": 8.65,
+     "menangPct": 33
+    },
+    "jeda120": {
+     "isi": 12,
+     "sinyal": 18,
+     "netUsd": -10.22,
+     "perPosisiUsd": -0.85,
+     "menangPct": 25
+    },
+    "jeda180": {
+     "isi": 11,
+     "sinyal": 18,
+     "netUsd": -17.72,
+     "perPosisiUsd": -1.61,
+     "menangPct": 36
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "Anglio",
+   "dompet": "2ksQ77e9e5SS6VA6poanRGWfkU3R4R5wZnptbJHb2nx9",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 146,
+   "menangPct": 47,
+   "pnlUsd": 2628,
+   "tanpa1Usd": 1135,
+   "tanpa3Usd": 285,
+   "paruh1Usd": 1343,
+   "paruh2Usd": 1285,
+   "roiPct": 9.5,
+   "medianBeliPertamaUsd": 101,
+   "medianMcMasukUsd": 4084,
+   "medianUmurTokenMnt": 1.1,
+   "medianPegangMnt": 2.9,
+   "tambahSaatTurun": 4,
+   "tambahSaatNaik": 494,
+   "pctJualBertahap": 1,
+   "medianKelipatanKalah": 0.85,
+   "medianKelipatanMenang": 1.13,
+   "jamWibTersering": "13,21,17",
+   "maksTxPerJam": 119,
+   "posisiBelumDijual": 10,
+   "ikut": {
+    "jeda0": {
+     "isi": 146,
+     "sinyal": 146,
+     "netUsd": 290.45,
+     "perPosisiUsd": 1.99,
+     "menangPct": 40
+    },
+    "jeda60": {
+     "isi": 102,
+     "sinyal": 146,
+     "netUsd": -733.42,
+     "perPosisiUsd": -7.19,
+     "menangPct": 16
+    },
+    "jeda120": {
+     "isi": 88,
+     "sinyal": 146,
+     "netUsd": -869.34,
+     "perPosisiUsd": -9.88,
+     "menangPct": 8
+    },
+    "jeda180": {
+     "isi": 74,
+     "sinyal": 146,
+     "netUsd": -632.07,
+     "perPosisiUsd": -8.54,
+     "menangPct": 7
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 19,
+     "pnlUsd": 618
+    },
+    "pasca": {
+     "n": 127,
+     "pnlUsd": 2011,
+     "tanpa1Usd": 517
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "schoen",
+   "dompet": "5hAgYC8TJCcEZV7LTXAzkTrm7YL29YXyQQJPCNrG84zM",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 174,
+   "menangPct": 50,
+   "pnlUsd": 6203,
+   "tanpa1Usd": 1134,
+   "tanpa3Usd": -2200,
+   "paruh1Usd": 3947,
+   "paruh2Usd": 2256,
+   "roiPct": 7.2,
+   "medianBeliPertamaUsd": 239,
+   "medianMcMasukUsd": 7476,
+   "medianUmurTokenMnt": 0.6,
+   "medianPegangMnt": 0.8,
+   "tambahSaatTurun": 30,
+   "tambahSaatNaik": 51,
+   "pctJualBertahap": 4,
+   "medianKelipatanKalah": 0.74,
+   "medianKelipatanMenang": 1.23,
+   "jamWibTersering": "6,20,21",
+   "maksTxPerJam": 66,
+   "posisiBelumDijual": 10,
+   "ikut": {
+    "jeda0": {
+     "isi": 174,
+     "sinyal": 174,
+     "netUsd": 577.64,
+     "perPosisiUsd": 3.32,
+     "menangPct": 41
+    },
+    "jeda60": {
+     "isi": 106,
+     "sinyal": 174,
+     "netUsd": -267.52,
+     "perPosisiUsd": -2.52,
+     "menangPct": 26
+    },
+    "jeda120": {
+     "isi": 86,
+     "sinyal": 174,
+     "netUsd": -494.21,
+     "perPosisiUsd": -5.75,
+     "menangPct": 22
+    },
+    "jeda180": {
+     "isi": 73,
+     "sinyal": 174,
+     "netUsd": -524.45,
+     "perPosisiUsd": -7.18,
+     "menangPct": 18
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "jtradesfomo",
+   "dompet": "4kQeEH3bcN4vqqJypQrgMcgETXYug1iTSUx5MaJSvr9b",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 13,
+   "menangPct": 69,
+   "pnlUsd": 1424,
+   "tanpa1Usd": 920,
+   "tanpa3Usd": 361,
+   "paruh1Usd": 911,
+   "paruh2Usd": 514,
+   "roiPct": 40.4,
+   "medianBeliPertamaUsd": 304,
+   "medianMcMasukUsd": 3613,
+   "medianUmurTokenMnt": 0,
+   "medianPegangMnt": 2.4,
+   "tambahSaatTurun": 0,
+   "tambahSaatNaik": 87,
+   "pctJualBertahap": 0,
+   "medianKelipatanKalah": 0.97,
+   "medianKelipatanMenang": 1.37,
+   "jamWibTersering": "23,0,7",
+   "maksTxPerJam": 129,
+   "posisiBelumDijual": 1,
+   "ikut": {
+    "jeda0": {
+     "isi": 13,
+     "sinyal": 13,
+     "netUsd": 121.8,
+     "perPosisiUsd": 9.37,
+     "menangPct": 54
+    },
+    "jeda60": {
+     "isi": 12,
+     "sinyal": 13,
+     "netUsd": -8.97,
+     "perPosisiUsd": -0.75,
+     "menangPct": 25
+    },
+    "jeda120": {
+     "isi": 11,
+     "sinyal": 13,
+     "netUsd": -39.64,
+     "perPosisiUsd": -3.6,
+     "menangPct": 18
+    },
+    "jeda180": {
+     "isi": 7,
+     "sinyal": 13,
+     "netUsd": -54.61,
+     "perPosisiUsd": -7.8,
+     "menangPct": 14
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 13,
+     "pnlUsd": 1424
+    },
+    "pasca": {
+     "n": 0,
+     "pnlUsd": 0,
+     "tanpa1Usd": 0
+    }
+   }
+  },
+  {
+   "chain": "solana",
+   "handle": "richtardio",
+   "dompet": "22ZeReo2tiCFnSX4oMb7aReRQtuGhfPbJ95sKBuf2L9c",
+   "kelas": "manusia",
+   "kandidatPantauPaper": true,
+   "nPosisiTutup": 10,
+   "menangPct": 60,
+   "pnlUsd": 7312,
+   "tanpa1Usd": 846,
+   "tanpa3Usd": -154,
+   "paruh1Usd": 704,
+   "paruh2Usd": 6608,
+   "roiPct": 153.2,
+   "medianBeliPertamaUsd": 481,
+   "medianMcMasukUsd": 15942,
+   "medianUmurTokenMnt": -3.6,
+   "medianPegangMnt": 19.1,
+   "tambahSaatTurun": 1,
+   "tambahSaatNaik": 0,
+   "pctJualBertahap": 50,
+   "medianKelipatanKalah": 0.9,
+   "medianKelipatanMenang": 1.53,
+   "jamWibTersering": "3,4,1",
+   "maksTxPerJam": 9,
+   "posisiBelumDijual": 5,
+   "ikut": {
+    "jeda0": {
+     "isi": 10,
+     "sinyal": 10,
+     "netUsd": 414.17,
+     "perPosisiUsd": 41.42,
+     "menangPct": 60
+    },
+    "jeda60": {
+     "isi": 7,
+     "sinyal": 10,
+     "netUsd": 229.29,
+     "perPosisiUsd": 32.76,
+     "menangPct": 14
+    },
+    "jeda120": {
+     "isi": 7,
+     "sinyal": 10,
+     "netUsd": 256.36,
+     "perPosisiUsd": 36.62,
+     "menangPct": 14
+    },
+    "jeda180": {
+     "isi": 7,
+     "sinyal": 10,
+     "netUsd": 248.71,
+     "perPosisiUsd": 35.53,
+     "menangPct": 14
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "banval",
+   "dompet": "EqiFgyNw6kgrmYstWyrP8VjKhka7XEmKTZzHSmwpr1Zb",
+   "kelas": "bot",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 97,
+   "menangPct": 44,
+   "pnlUsd": 2189,
+   "tanpa1Usd": 836,
+   "tanpa3Usd": -455,
+   "paruh1Usd": 1027,
+   "paruh2Usd": 1162,
+   "roiPct": 8.9,
+   "medianBeliPertamaUsd": 154,
+   "medianMcMasukUsd": 13972,
+   "medianUmurTokenMnt": 0.7,
+   "medianPegangMnt": 0.9,
+   "tambahSaatTurun": 29,
+   "tambahSaatNaik": 268,
+   "pctJualBertahap": 5,
+   "medianKelipatanKalah": 0.88,
+   "medianKelipatanMenang": 1.18,
+   "jamWibTersering": "18,6,19",
+   "maksTxPerJam": 109,
+   "posisiBelumDijual": 2,
+   "ikut": {
+    "jeda0": {
+     "isi": 97,
+     "sinyal": 97,
+     "netUsd": 239.83,
+     "perPosisiUsd": 2.47,
+     "menangPct": 35
+    },
+    "jeda60": {
+     "isi": 60,
+     "sinyal": 97,
+     "netUsd": 117.48,
+     "perPosisiUsd": 1.96,
+     "menangPct": 28
+    },
+    "jeda120": {
+     "isi": 57,
+     "sinyal": 97,
+     "netUsd": 117.7,
+     "perPosisiUsd": 2.06,
+     "menangPct": 33
+    },
+    "jeda180": {
+     "isi": 51,
+     "sinyal": 97,
+     "netUsd": -93.64,
+     "perPosisiUsd": -1.84,
+     "menangPct": 29
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "robinhood",
+   "handle": "PrimeElias",
+   "dompet": "0xbff92b7f848c6bd619f014da29af5b6ac66e152c",
+   "kelas": "kilat",
+   "kandidatPantauPaper": true,
+   "nPosisiTutup": 10,
+   "menangPct": 80,
+   "pnlUsd": 1483,
+   "tanpa1Usd": 647,
+   "tanpa3Usd": 80,
+   "paruh1Usd": 875,
+   "paruh2Usd": 608,
+   "roiPct": 22.7,
+   "medianBeliPertamaUsd": 265,
+   "medianMcMasukUsd": 86347,
+   "medianUmurTokenMnt": 2967.3,
+   "medianPegangMnt": 9.3,
+   "tambahSaatTurun": 3,
+   "tambahSaatNaik": 9,
+   "pctJualBertahap": 20,
+   "medianKelipatanKalah": 0.82,
+   "medianKelipatanMenang": 1.07,
+   "jamWibTersering": "22,0,4",
+   "maksTxPerJam": 10,
+   "posisiBelumDijual": 1,
+   "ikut": {
+    "jeda0": {
+     "isi": 10,
+     "sinyal": 10,
+     "netUsd": 100.65,
+     "perPosisiUsd": 10.07,
+     "menangPct": 50
+    },
+    "jeda60": {
+     "isi": 7,
+     "sinyal": 10,
+     "netUsd": 147.75,
+     "perPosisiUsd": 21.11,
+     "menangPct": 71
+    },
+    "jeda120": {
+     "isi": 8,
+     "sinyal": 10,
+     "netUsd": 145.74,
+     "perPosisiUsd": 18.22,
+     "menangPct": 50
+    },
+    "jeda180": {
+     "isi": 8,
+     "sinyal": 10,
+     "netUsd": 195.98,
+     "perPosisiUsd": 24.5,
+     "menangPct": 50
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "beigeotter78352",
+   "dompet": "4suNYdgLYL1CfP6sdsVe8zJEQ9ZBiPcZtFrKzNiWRWS1",
+   "kelas": "manusia",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 27,
+   "menangPct": 63,
+   "pnlUsd": 668,
+   "tanpa1Usd": 497,
+   "tanpa3Usd": 300,
+   "paruh1Usd": 199,
+   "paruh2Usd": 469,
+   "roiPct": 17,
+   "medianBeliPertamaUsd": 116,
+   "medianMcMasukUsd": 4606,
+   "medianUmurTokenMnt": 8008.3,
+   "medianPegangMnt": 23.6,
+   "tambahSaatTurun": 1,
+   "tambahSaatNaik": 1,
+   "pctJualBertahap": 19,
+   "medianKelipatanKalah": 0.86,
+   "medianKelipatanMenang": 1.25,
+   "jamWibTersering": "6,4,7",
+   "maksTxPerJam": 20,
+   "posisiBelumDijual": 9,
+   "ikut": {
+    "jeda0": {
+     "isi": 27,
+     "sinyal": 27,
+     "netUsd": 162.48,
+     "perPosisiUsd": 6.02,
+     "menangPct": 52
+    },
+    "jeda60": {
+     "isi": 15,
+     "sinyal": 27,
+     "netUsd": -136.68,
+     "perPosisiUsd": -9.11,
+     "menangPct": 20
+    },
+    "jeda120": {
+     "isi": 13,
+     "sinyal": 27,
+     "netUsd": -128.94,
+     "perPosisiUsd": -9.92,
+     "menangPct": 15
+    },
+    "jeda180": {
+     "isi": 11,
+     "sinyal": 27,
+     "netUsd": -87.05,
+     "perPosisiUsd": -7.91,
+     "menangPct": 18
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "aaaaaa777",
+   "dompet": "At9Lxx6MgJxGzj33RHn57LaSkC7incZ6XpaN3BiMC2k",
+   "kelas": "manusia",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 36,
+   "menangPct": 44,
+   "pnlUsd": 825,
+   "tanpa1Usd": 300,
+   "tanpa3Usd": 71,
+   "paruh1Usd": 670,
+   "paruh2Usd": 155,
+   "roiPct": 15.6,
+   "medianBeliPertamaUsd": 118,
+   "medianMcMasukUsd": 4800,
+   "medianUmurTokenMnt": 8008.3,
+   "medianPegangMnt": 14.3,
+   "tambahSaatTurun": 1,
+   "tambahSaatNaik": 7,
+   "pctJualBertahap": 14,
+   "medianKelipatanKalah": 0.87,
+   "medianKelipatanMenang": 1.3,
+   "jamWibTersering": "9,4,6",
+   "maksTxPerJam": 17,
+   "posisiBelumDijual": 14,
+   "ikut": {
+    "jeda0": {
+     "isi": 36,
+     "sinyal": 36,
+     "netUsd": 80.67,
+     "perPosisiUsd": 2.24,
+     "menangPct": 39
+    },
+    "jeda60": {
+     "isi": 19,
+     "sinyal": 36,
+     "netUsd": -188.94,
+     "perPosisiUsd": -9.94,
+     "menangPct": 16
+    },
+    "jeda120": {
+     "isi": 17,
+     "sinyal": 36,
+     "netUsd": -182.05,
+     "perPosisiUsd": -10.71,
+     "menangPct": 12
+    },
+    "jeda180": {
+     "isi": 15,
+     "sinyal": 36,
+     "netUsd": -151.51,
+     "perPosisiUsd": -10.1,
+     "menangPct": 13
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "fence",
+   "dompet": "533rEGRfRCBEdYLMufRUs1aDXRkFppeDmdrEc77Dhfqs",
+   "kelas": "manusia",
+   "kandidatPantauPaper": true,
+   "nPosisiTutup": 13,
+   "menangPct": 23,
+   "pnlUsd": 4805,
+   "tanpa1Usd": 201,
+   "tanpa3Usd": -5781,
+   "paruh1Usd": 999,
+   "paruh2Usd": 3807,
+   "roiPct": 21,
+   "medianBeliPertamaUsd": 1153,
+   "medianMcMasukUsd": 120932,
+   "medianUmurTokenMnt": 14.2,
+   "medianPegangMnt": 106.9,
+   "tambahSaatTurun": 2,
+   "tambahSaatNaik": 2,
+   "pctJualBertahap": 15,
+   "medianKelipatanKalah": 0.39,
+   "medianKelipatanMenang": 1.87,
+   "jamWibTersering": "6,2,3",
+   "maksTxPerJam": 15,
+   "posisiBelumDijual": 15,
+   "ikut": {
+    "jeda0": {
+     "isi": 13,
+     "sinyal": 13,
+     "netUsd": -31.1,
+     "perPosisiUsd": -2.39,
+     "menangPct": 23
+    },
+    "jeda60": {
+     "isi": 10,
+     "sinyal": 13,
+     "netUsd": 70.07,
+     "perPosisiUsd": 7.01,
+     "menangPct": 40
+    },
+    "jeda120": {
+     "isi": 9,
+     "sinyal": 13,
+     "netUsd": 57.8,
+     "perPosisiUsd": 6.42,
+     "menangPct": 44
+    },
+    "jeda180": {
+     "isi": 7,
+     "sinyal": 13,
+     "netUsd": 29.79,
+     "perPosisiUsd": 4.26,
+     "menangPct": 43
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "razzldazzl",
+   "dompet": "A9u11qRJqTb3AYTNPFSJThVqJbbiiTMBMuX7msvFNhjN",
+   "kelas": "manusia",
+   "kandidatPantauPaper": false,
+   "nPosisiTutup": 10,
+   "menangPct": 60,
+   "pnlUsd": 730,
+   "tanpa1Usd": 112,
+   "tanpa3Usd": -285,
+   "paruh1Usd": 677,
+   "paruh2Usd": 53,
+   "roiPct": 6.3,
+   "medianBeliPertamaUsd": 498,
+   "medianMcMasukUsd": 125246,
+   "medianUmurTokenMnt": 320.4,
+   "medianPegangMnt": 21,
+   "tambahSaatTurun": 6,
+   "tambahSaatNaik": 7,
+   "pctJualBertahap": 50,
+   "medianKelipatanKalah": 0.83,
+   "medianKelipatanMenang": 1.13,
+   "jamWibTersering": "5,8,10",
+   "maksTxPerJam": 15,
+   "posisiBelumDijual": 0,
+   "ikut": {
+    "jeda0": {
+     "isi": 10,
+     "sinyal": 10,
+     "netUsd": 10.15,
+     "perPosisiUsd": 1.01,
+     "menangPct": 40
+    },
+    "jeda60": {
+     "isi": 7,
+     "sinyal": 10,
+     "netUsd": -56.37,
+     "perPosisiUsd": -8.05,
+     "menangPct": 29
+    },
+    "jeda120": {
+     "isi": 7,
+     "sinyal": 10,
+     "netUsd": -54.21,
+     "perPosisiUsd": -7.74,
+     "menangPct": 14
+    },
+    "jeda180": {
+     "isi": 7,
+     "sinyal": 10,
+     "netUsd": -59.86,
+     "perPosisiUsd": -8.55,
+     "menangPct": 14
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "robinhood",
+   "handle": "DisgustingKOLs",
+   "dompet": "0x9f80a13b9564cc5692d765cf587936d80fd8957e",
+   "kelas": "kilat",
+   "kandidatPantauPaper": true,
+   "nPosisiTutup": 12,
+   "menangPct": 75,
+   "pnlUsd": 128,
+   "tanpa1Usd": 41,
+   "tanpa3Usd": -4,
+   "paruh1Usd": 122,
+   "paruh2Usd": 6,
+   "roiPct": 11.8,
+   "medianBeliPertamaUsd": 57,
+   "medianMcMasukUsd": 104716,
+   "medianUmurTokenMnt": 972.8,
+   "medianPegangMnt": 1.4,
+   "tambahSaatTurun": 0,
+   "tambahSaatNaik": 7,
+   "pctJualBertahap": 17,
+   "medianKelipatanKalah": 0.96,
+   "medianKelipatanMenang": 1.06,
+   "jamWibTersering": "15,4,12",
+   "maksTxPerJam": 8,
+   "posisiBelumDijual": 0,
+   "ikut": {
+    "jeda0": {
+     "isi": 12,
+     "sinyal": 12,
+     "netUsd": 118.24,
+     "perPosisiUsd": 9.85,
+     "menangPct": 42
+    },
+    "jeda60": {
+     "isi": 10,
+     "sinyal": 12,
+     "netUsd": 71.16,
+     "perPosisiUsd": 7.12,
+     "menangPct": 50
+    },
+    "jeda120": {
+     "isi": 10,
+     "sinyal": 12,
+     "netUsd": 107.58,
+     "perPosisiUsd": 10.76,
+     "menangPct": 70
+    },
+    "jeda180": {
+     "isi": 10,
+     "sinyal": 12,
+     "netUsd": 56.36,
+     "perPosisiUsd": 5.64,
+     "menangPct": 60
+    }
+   },
+   "ujiMaju": null
+  },
+  {
+   "chain": "solana",
+   "handle": "rudy_xyz_",
+   "dompet": "BJv6rCw7siVkbCnWaSSow5nD8QFkpt9is5USkF13XGu4",
+   "kelas": "manusia",
+   "kandidatPantauPaper": true,
+   "nPosisiTutup": 21,
+   "menangPct": 33,
+   "pnlUsd": 205,
+   "tanpa1Usd": 10,
+   "tanpa3Usd": -128,
+   "paruh1Usd": 157,
+   "paruh2Usd": 48,
+   "roiPct": 25,
+   "medianBeliPertamaUsd": 18,
+   "medianMcMasukUsd": 17891,
+   "medianUmurTokenMnt": 5.2,
+   "medianPegangMnt": 14,
+   "tambahSaatTurun": 1,
+   "tambahSaatNaik": 7,
+   "pctJualBertahap": 29,
+   "medianKelipatanKalah": 0.58,
+   "medianKelipatanMenang": 1.52,
+   "jamWibTersering": "4,1,2",
+   "maksTxPerJam": 21,
+   "posisiBelumDijual": 6,
+   "ikut": {
+    "jeda0": {
+     "isi": 21,
+     "sinyal": 21,
+     "netUsd": 51.45,
+     "perPosisiUsd": 2.45,
+     "menangPct": 29
+    },
+    "jeda60": {
+     "isi": 11,
+     "sinyal": 21,
+     "netUsd": 118.93,
+     "perPosisiUsd": 10.81,
+     "menangPct": 18
+    },
+    "jeda120": {
+     "isi": 11,
+     "sinyal": 21,
+     "netUsd": 185.72,
+     "perPosisiUsd": 16.88,
+     "menangPct": 36
+    },
+    "jeda180": {
+     "isi": 11,
+     "sinyal": 21,
+     "netUsd": 196.83,
+     "perPosisiUsd": 17.89,
+     "menangPct": 36
+    }
+   },
+   "ujiMaju": {
+    "pra": {
+     "n": 20,
+     "pnlUsd": 239
+    },
+    "pasca": {
+     "n": 1,
+     "pnlUsd": -34,
+     "tanpa1Usd": 0
+    }
+   }
+  }
+ ]
+}
