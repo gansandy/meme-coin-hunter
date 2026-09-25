@@ -496,7 +496,8 @@ function handleWallet(db: Database.Database, chain: string, wallet: string): str
     const r = db.prepare("SELECT handle FROM rh_tape WHERE lower(wallet) = ? AND handle IS NOT NULL LIMIT 1").get(wallet.toLowerCase()) as { handle: string } | undefined;
     if (r?.handle) return r.handle;
   }
-  const w = db.prepare("SELECT handle FROM wb_tape WHERE chain = ? AND wallet = ? AND handle IS NOT NULL LIMIT 1").get(chain, wallet) as { handle: string } | undefined;
+  // "+handle": cegah SQLite memilih idx_wb_tape_handle (pindai semua baris Solana, 1,4 dtk/panggilan, 25 Sep) → pakai idx_wb_tape_wallet
+  const w = db.prepare("SELECT handle FROM wb_tape WHERE chain = ? AND wallet = ? AND +handle IS NOT NULL LIMIT 1").get(chain, wallet) as { handle: string } | undefined;
   return w?.handle ?? null;
 }
 
