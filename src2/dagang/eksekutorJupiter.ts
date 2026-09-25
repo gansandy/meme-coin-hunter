@@ -22,12 +22,12 @@
 import type { Keypair } from "@solana/web3.js";
 import { getConfig } from "../config.js";
 import { getDb, kvDel, kvGet, kvSet } from "../db/database.js";
-import { getLivePosition, insertLivePosition, insertLiveTrade, updateLivePositionAfterSell, updateLiveTrade, type LivePositionRow, type LiveTradeRow } from "../db/live.js";
+import { getLivePosition, insertLivePosition, insertLiveTrade, tambahModalLivePosition, updateLivePositionAfterSell, updateLiveTrade, type LivePositionRow, type LiveTradeRow } from "../db/live.js";
 import { notify } from "../events.js";
 import { logger } from "../util/logger.js";
 import { mulaiOrderLive, selesaiOrderLive } from "../util/jalurLive.js";
 import {
-  AWALAN_ORDER_JUPITER, adaOrderJupiterTertunda, alasanMcapQuote, gerbangHanyaData, gerbangTokenLive, gerbangV2Live, hargaNativeAtauCadangan,
+  AWALAN_ORDER_JUPITER, adaOrderJupiterTertunda, alasanMcapQuote, alasanTolakTambah, gerbangHanyaData, gerbangTokenLive, gerbangV2Live, hargaNativeAtauCadangan,
   rekonsiliasiPosisiLive, tutupPosisiLiveTerjual, ukurBeliDariSaldo, type PermintaanBeli,
 } from "./eksekutorLive.js";
 import {
@@ -75,7 +75,7 @@ const batasMs = (): number => deps.batasKonfirmasiMs ?? configJupiter().batasWak
 const ringkas = (a: string): string => (a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 const kunciJual = (lpId: number): string => `live_jup_jual_${lpId}`;
 
-interface RawJup { eksekutor: "jupiter"; wallet: string; blockhash: string; lastValidBlockHeight: number; lamports?: string; jumlahToken?: string; saldoSebelum?: string; quoteOut: string; prioritas: number | null; varian?: string | null; alasan?: string }
+interface RawJup { eksekutor: "jupiter"; wallet: string; blockhash: string; lastValidBlockHeight: number; lamports?: string; jumlahToken?: string; saldoSebelum?: string; quoteOut: string; prioritas: number | null; varian?: string | null; alasan?: string; tambahKeLpId?: number }
 function bacaRaw(tr: LiveTradeRow): RawJup | null {
   try { const r = JSON.parse(tr.raw_json ?? "") as RawJup; return r?.eksekutor === "jupiter" ? r : null; } catch { return null; }
 }
@@ -93,6 +93,9 @@ async function siapkanBeli(p: PermintaanBeli, mode: "kirim" | "simulasi"): Promi
   // PINTU PUSAT MODE HANYA DATA — fungsi yang SAMA dengan jalur GMGN, sebelum kunci/jaringan apa pun
   if (gerbangHanyaData(p.varian, p.symbol)) return null;
   if (p.chain !== "solana") { deps.notify(`❌ LIVE Jupiter $${p.symbol ?? "?"}: hanya Solana (diminta ${p.chain}).`); return null; }
+  // TJ (25 Sep 2026): beli level tambahan hanya ke posisi Jupiter yang masih terbuka, token & varian sama
+  const tolakTambah = alasanTolakTambah(p);
+  if (tolakTambah) { deps.notify(`⚪ LIVE lewat $${p.symbol ?? "?"} (Jupiter): beli tambahan dibatalkan — ${tolakTambah}.`); return null; }
   const t = getConfig().gmgnTrade;
   const cj = configJupiter();
   let kp: Keypair | null = null;
@@ -102,6 +105,10 @@ async function siapkanBeli(p: PermintaanBeli, mode: "kirim" | "simulasi"): Promi
     else pubkey = await deps.pubkeySimulasi();
   } catch (err) {
     deps.notify(`❌ LIVE Jupiter $${p.symbol ?? "?"}: ${(err as Error).message}`);
+    return null;
+  }
+  if (p.tambahKeLpId !== undefined && mode === "kirim" && kvGet(`live_jup_wallet_${p.tambahKeLpId}`) !== pubkey) {
+    deps.notify(`⚪ LIVE lewat $${p.symbol ?? "?"} (Jupiter): posisi #${p.tambahKeLpId} ada di wallet lain dari file kunci sekarang — beli tambahan dibatalkan.`);
     return null;
   }
   if (await deps.gerbangV2(p)) return null;
@@ -142,7 +149,7 @@ async function beliJupiterInti(p: PermintaanBeli): Promise<LivePositionRow | nul
   const s = await siapkanBeli(p, "kirim");
   if (!s || !s.kp) return null;
   const sig = tandatangani(s.b.tx, s.kp);
-  const raw: RawJup = { eksekutor: "jupiter", wallet: s.pubkey, blockhash: s.b.blockhash, lastValidBlockHeight: s.b.lastValidBlockHeight, lamports: s.lamports.toString(), quoteOut: s.q.outAmount, prioritas: s.b.prioritasLamports, varian: p.varian, alasan: p.alasan };
+  const raw: RawJup = { eksekutor: "jupiter", wallet: s.pubkey, blockhash: s.b.blockhash, lastValidBlockHeight: s.b.lastValidBlockHeight, lamports: s.lamports.toString(), quoteOut: s.q.outAmount, prioritas: s.b.prioritasLamports, varian: p.varian, alasan: p.alasan, ...(p.tambahKeLpId !== undefined ? { tambahKeLpId: p.tambahKeLpId } : {}) };
   // DITULIS SEBELUM KIRIM: signature = kunci pemulihan bila proses mati di tengah
   const trId = insertLiveTrade({ livePositionId: null, positionId: p.posId, chain: p.chain, tokenAddress: p.address, symbol: p.symbol, side: "BUY", bps: null, usd: s.usdBeli, nativeAmount: Number(s.lamports) / LAMPORT_PER_SOL, reason: `${p.varian ?? "-"}[jupiter]: ${p.alasan}`, status: "JUP_KIRIM" });
   updateLiveTrade(trId, { orderId: `${AWALAN_ORDER_JUPITER}${sig}`, txHash: sig, rawJson: JSON.stringify(raw) });
@@ -184,7 +191,14 @@ async function catatBeli(tr: LiveTradeRow, raw: RawJup, tx: TxRespon, hargaSol: 
   const gasUsd = (Number(isi.fee) / LAMPORT_PER_SOL) * hargaSol;
   const lamSwap = raw.lamports ? Number(raw.lamports) : Number(solKeluarBeli(isi));
   const hargaIsi = des !== null ? ((lamSwap / LAMPORT_PER_SOL) * hargaSol) / (Number(isi.tokenDelta) / 10 ** des) : null; // harga swap murni
-  const lp = getDb().transaction(() => {
+  // TJ: beli level tambahan → modal ditambahkan ke posisi yang sama bila masih terbuka (wallet sama); selain itu posisi baru
+  const target = raw.tambahKeLpId !== undefined ? getLivePosition(raw.tambahKeLpId) : undefined;
+  const tambah = !!target && target.status === "OPEN" && target.token_address.toLowerCase() === tr.token_address.toLowerCase() && kvGet(`live_jup_wallet_${target.id}`) === raw.wallet;
+  const lp = tambah ? getDb().transaction(() => {
+    const t = tambahModalLivePosition(target!.id, usdIn, nativeIn);
+    updateLiveTrade(tr.id, { status: "SUKSES", livePositionId: t.id, tokenAmount: isi.tokenDelta.toString(), nativeAmount: nativeIn, usd: usdIn, gasUsd, priceUsd: hargaIsi });
+    return t;
+  })() : getDb().transaction(() => {
     const baru = insertLivePosition({ positionId: tr.position_id, chain: tr.chain, tokenAddress: tr.token_address, symbol: tr.symbol, varian: raw.varian ?? (tr.reason?.split("[")[0] ?? null), usdIn, nativeIn, catatan: pulih ? "eksekutor jupiter · dipulihkan dari signature" : "eksekutor jupiter" });
     kvSet(`live_jup_wallet_${baru.id}`, raw.wallet);
     if (hargaIsi && hargaIsi > 0) kvSet(`live_cv_isi_${baru.id}`, String(hargaIsi));
@@ -194,7 +208,8 @@ async function catatBeli(tr: LiveTradeRow, raw: RawJup, tx: TxRespon, hargaSol: 
   deps.notify(
     `🟢 LIVE BELI $${tr.symbol ?? "?"} (solana, Jupiter${pulih ? ", dipulihkan" : ""}) $${usdIn.toFixed(2)} = ${nativeIn.toFixed(5)} SOL` +
       (hargaIsi ? ` @ ${hargaIsi.toPrecision(4)}` : "") + `, biaya jaringan $${gasUsd.toFixed(3)} — ${raw.varian ?? "?"} (${raw.alasan ?? ""})` +
-      `\nTanpa order di server: exit oleh bot (job live-cv). tx ${(tr.tx_hash ?? "").slice(0, 18)}…`,
+      (tambah ? `\n➕ ditambahkan ke posisi live #${lp.id} (total masuk $${lp.usd_in.toFixed(2)})` : "") +
+      `\nTanpa order di server: exit oleh bot (job ${raw.varian === "TJ" ? "live-tj" : "live-cv"}). tx ${(tr.tx_hash ?? "").slice(0, 18)}…`,
   );
   return lp;
 }
@@ -301,12 +316,19 @@ async function catatJual(tr: LiveTradeRow, raw: RawJup, tx: TxRespon, hargaSol: 
 // ---------------------------------------------------------------------------
 // PEMULIHAN (job live-cv)
 // ---------------------------------------------------------------------------
+let pulihJalan = false;
 /**
  * Tuntaskan order Jupiter JUP_KIRIM/PERLU_CEK yang tidak sedang dikirim proses ini: signature ada on-chain → bukukan dari isi
  * NYATA; gagal / kedaluwarsa tanpa mendarat → GAGAL (jual: tanda kv dilepas → boleh dicoba lagi; sebelum itu saldo on-chain
  * dicek — bila saldo sudah turun tanpa jejak, tetap PERLU_CEK + notify sekali untuk dicek manual).
  */
 export async function pulihkanJupiter(): Promise<number> {
+  // dua job (live-cv & live-tj, 25 Sep 2026) memanggil ini → satu pemulihan pada satu waktu (tidak membukukan trade yang sama dua kali)
+  if (pulihJalan) return 0;
+  pulihJalan = true;
+  try { return await pulihkanJupiterInti(); } finally { pulihJalan = false; }
+}
+async function pulihkanJupiterInti(): Promise<number> {
   const daftar = getDb().prepare("SELECT * FROM live_trades WHERE order_id LIKE 'jupiter:%' AND status IN ('JUP_KIRIM', 'PERLU_CEK') ORDER BY id").all() as LiveTradeRow[];
   let n = 0;
   for (const tr of daftar) {
@@ -359,7 +381,7 @@ export async function simulasiBeliJupiter(p: PermintaanBeli): Promise<LaporanSim
   if (!s) return { ok: false, ringkas: "lewat/gagal sebelum simulasi (lihat pesan)" };
   const h = await simulasi(s.b.tx);
   const ringkasan = `simulasi beli $${s.usdBeli} (${s.lamports} lamport) → ${s.q.outAmount} token mentah, rute ${s.q.routePlan.map((r) => r.swapInfo?.label ?? "?").join(">")}, dampak ${(Number(s.q.priceImpactPct) * 100).toFixed(2)}%, prioritas ${s.b.prioritasLamports ?? "?"} lamport, unit ${h.unit ?? "?"}: ${h.ok ? "OK" : `GAGAL ${h.err}`}`;
-  deps.notify(`🧪 LIVE CONVICTION (jupiter-simulasi) $${p.symbol ?? "?"}: ${ringkasan}. TIDAK ada transaksi dikirim.`);
+  deps.notify(`🧪 LIVE ${p.varian === "TJ" ? "TANGGA TJ" : "CONVICTION"} (jupiter-simulasi) $${p.symbol ?? "?"}: ${ringkasan}. TIDAK ada transaksi dikirim.`);
   return { ok: h.ok, ringkas: ringkasan };
 }
 

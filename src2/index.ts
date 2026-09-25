@@ -51,6 +51,9 @@ async function main(): Promise<void> {
     registerJob("live-cepat", () => 15_000, liveCepat); // deteksi TP1 lewat saldo token → stop GMGN segera
     // LIVE CV (24 Sep 2026): exit cadangan bot + horizon 7 hari + rem posisi CV kartu conviction. Tanpa posisi CV terbuka = hanya kueri DB.
     registerJob("live-cv", () => 30_000, async () => { const { cvTick } = await import("./dagang/liveCv.js"); await cvTick(); });
+    // LIVE TJ (25 Sep 2026): tangga KOL Jewawut live — beli level paper yang baru terisi + exit 3× rata-rata tertimbang (tanpa SL).
+    // Saklar tanggaLive.aktif BAKU MATI; di MODE HANYA DATA job ini hanya terdaftar bila "live-tj" ada di hanyaData.jobIzin.
+    registerJob("live-tj", () => 60_000, async () => { const { tjTick } = await import("./dagang/liveTj.js"); await tjTick(); });
     registerJob("berita", () => 10 * 60_000, newsTick);
     registerJob("refresh-watch", () => 15 * 60_000, refreshWatchedTick);
     // Token panas (runner ≥40, posisi terbuka, antrean call): snapshot tiap menit

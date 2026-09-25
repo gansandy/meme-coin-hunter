@@ -81,6 +81,21 @@ export function listLivePositions(limit = 50): LivePositionRow[] {
   return getDb().prepare("SELECT * FROM live_positions ORDER BY opened_at DESC LIMIT ?").all(limit) as LivePositionRow[];
 }
 
+/**
+ * VARIAN TJ (tangga Jewawut, 25 Sep 2026): beli level berikutnya MENAMBAH ke posisi live yang sama (satu posisi per token —
+ * jual live memakai persen saldo wallet, jadi dua posisi pada token yang sama akan saling makan). Hanya menambah modal masuk;
+ * sisa_bps tidak berubah (TJ tidak pernah jual sebagian sebelum menambah).
+ */
+export function tambahModalLivePosition(id: number, usdIn: number, nativeIn: number): LivePositionRow {
+  getDb().prepare("UPDATE live_positions SET usd_in = usd_in + ?, native_in = native_in + ? WHERE id = ?").run(usdIn, nativeIn, id);
+  return getLivePosition(id)!;
+}
+
+/** Kebalikan tambahModalLivePosition: beli tambahan TJ ternyata gagal di jaringan → modal masuknya dikeluarkan lagi. */
+export function kurangiModalLivePosition(id: number, usdIn: number, nativeIn: number): void {
+  getDb().prepare("UPDATE live_positions SET usd_in = MAX(0, usd_in - ?), native_in = MAX(0, native_in - ?) WHERE id = ?").run(usdIn, nativeIn, id);
+}
+
 export function updateLivePositionAfterSell(id: number, sisaBps: number, usdOutTambah: number, nativeOutTambah: number): void {
   getDb()
     .prepare("UPDATE live_positions SET sisa_bps = ?, usd_out = usd_out + ?, native_out = native_out + ? WHERE id = ?")

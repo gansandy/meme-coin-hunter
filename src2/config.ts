@@ -2665,6 +2665,26 @@ export const ConfigSchema = z.object({
     chains: z.array(z.string()).default(["solana", "robinhood"]),
     pollDetik: z.number().int().min(5).default(20),
   }).default({ aktif: true, chains: ["solana", "robinhood"], pollDetik: 20 }),
+  // VARIAN LIVE TJ — TANGGA KOL Lord Jewawut dengan uang nyata (25 Sep 2026). Modul src2/dagang/liveTj.ts, job "live-tj" (60 dtk),
+  // migrasi 148, uji src2/alat/uji-tangga-live.ts, CLI keluar manual: src2/alat/tangga-kol.ts keluar <ca>. BAKU MATI DI SEMUA LAPISAN:
+  // beli hanya bila tanggaLive.aktif && gmgnTrade.aktif (tidak dijeda) && chain ∈ tanggaLive.chains ∩ gmgnTrade.chains && !konfirmasi,
+  // dan saat MODE HANYA DATA aktif: "TJ" di hanyaData.varianIzin DAN "live-tj" di hanyaData.jobIzin (keduanya kosong di bawaan).
+  // Masuk: level paper tangga_kol baru TERISI → beli porsi level × modalTjUsd (bawaan $20 → $2/$4/$14), satu kali per level,
+  // anti-kejar: batal bila MC saat eksekusi > level × antiKejarKali. Keluar: jual SEMUA di tpX × harga rata-rata tertimbang (= E3
+  // paper), TANPA stop loss; horizon hari → hanya notifikasi nilai ulang (tidak dijual otomatis).
+  tanggaLive: z.object({
+    aktif: z.boolean().default(false),
+    modalTjUsd: z.number().min(1).default(20),                                   // modal TOTAL per token (dibagi porsi level)
+    chains: z.array(z.enum(["solana", "bsc", "base", "robinhood", "arc"])).default(["robinhood", "solana"]),
+    maksTokenAktif: z.number().int().min(1).default(5),                           // token dengan posisi TJ terbuka (level 2–3 menambah, tidak dihitung baru)
+    tpX: z.number().min(1.1).default(3),                                          // jual semua di tpX × rata-rata tertimbang
+    antiKejarKali: z.number().min(1).default(1.05),                               // MC saat eksekusi > level × ini → level batal
+    maksUmurIsiMenit: z.number().min(1).default(30),                              // level terisi lebih lama dari ini (mis. saat live mati) → tidak dibeli
+    horizonHari: z.number().min(1).default(14),                                   // lewat → notifikasi nilai ulang sekali (TIDAK dijual)
+    // Solana: "gmgn" (wallet GMGN) | "jupiter" (wallet sendiri, kunci & setelan gmgnTrade.cv.jupiter) | "jupiter-simulasi" (tanpa kirim).
+    // Level tambahan selalu memakai eksekutor posisi yang sudah ada. Chain EVM selalu GMGN.
+    eksekutorSolana: z.enum(["gmgn", "jupiter", "jupiter-simulasi"]).default("gmgn"),
+  }).default({ aktif: false, modalTjUsd: 20, chains: ["robinhood", "solana"], maksTokenAktif: 5, tpX: 3, antiKejarKali: 1.05, maksUmurIsiMenit: 30, horizonHari: 14, eksekutorSolana: "gmgn" }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —

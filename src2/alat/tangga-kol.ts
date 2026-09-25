@@ -2,9 +2,18 @@
 //   LOG_LEVEL=error npx tsx src2/alat/tangga-kol.ts tambah <chain> <ca> <simbol> <mc1,mc2,mc3> [sumber] [porsi] [catatan...]
 //   LOG_LEVEL=error npx tsx src2/alat/tangga-kol.ts daftar
 //   LOG_LEVEL=error npx tsx src2/alat/tangga-kol.ts ringkas
-import { getDb } from "../db/database.js";
+//   LOG_LEVEL=error npx tsx src2/alat/tangga-kol.ts live                      status jalur LIVE TJ (src2/dagang/liveTj.ts)
+//   LOG_LEVEL=error npx tsx src2/alat/tangga-kol.ts keluar <ca> [--ya] [--langsung] [alasan...]
+//       KELUAR MANUAL posisi live TJ (mis. Jewawut menulis exit). Tanpa --ya: hanya menampilkan rencana. --ya: semua level
+//       tangga token ditutup + permintaan jual 100 % dicatat → dijual job live-tj (bot) pada tick berikutnya (≤ 60 dtk).
+//       --langsung: jual SEKARANG dari proses CLI ini (saat bot tidak berjalan / job live-tj tidak diizinkan); memakai jalur
+//       jual live yang sama (GMGN / Jupiter), kunci token mencegah bentrok dengan bot.
+import { getDb, kvGetJson } from "../db/database.js";
 import { bacaStateTangga, nilaiTangga, ringkasTanggaKol, validasiLevelMc, validasiPorsi, DEPS_TANGGA_ASLI, type BarisTanggaKol } from "../belajar/tanggaKol.js";
 import type { Chain } from "../collectors/types.js";
+import { getConfig } from "../config.js";
+import { onNotify } from "../events.js";
+import { JOB_LIVE_TJ, barisPmTj, jualTj, mintaKeluarTj, posisiTjUntukCa } from "../dagang/liveTj.js";
 
 const CHAINS: Chain[] = ["solana", "bsc", "base", "robinhood", "arc"];
 const [, , cmd, ...rest] = process.argv;
@@ -45,7 +54,44 @@ function daftar(): void {
   console.log(JSON.stringify(out, null, 2));
 }
 
+function statusLive(): void {
+  for (const b of barisPmTj()) console.log(b);
+  const rows = getDb().prepare("SELECT tangga_id, level, chain, simbol, status, usd, level_mc, mc_eksekusi, alasan, live_position_id, pada FROM tangga_live ORDER BY id DESC LIMIT 30").all();
+  console.log(JSON.stringify(rows, null, 2));
+}
+
+async function keluar(): Promise<void> {
+  const [ca, ...sisa] = rest;
+  if (!ca) gagal("format: keluar <ca> [--ya] [--langsung] [alasan...]");
+  const ya = sisa.includes("--ya");
+  const langsung = sisa.includes("--langsung");
+  const alasan = sisa.filter((x) => !x.startsWith("--")).join(" ").trim() || "exit Jewawut (manual CLI)";
+  const posisi = posisiTjUntukCa(ca);
+  console.log(`Posisi live TJ terbuka untuk ${ca}: ${posisi.length ? "" : "tidak ada"}`);
+  for (const lp of posisi) {
+    const x = kvGetJson<{ x: number } | null>(`live_tj_x_${lp.id}`, null)?.x;
+    console.log(`  #${lp.id} $${lp.symbol ?? "?"} ${lp.chain}: masuk $${lp.usd_in.toFixed(2)}${x ? ` · terakhir ${x.toFixed(2)}× rata-rata` : ""}`);
+  }
+  if (!ya) { console.log("\nRENCANA SAJA — tidak ada yang diubah. Tambahkan --ya untuk menutup semua level tangga token ini dan menjual 100 % posisi di atas."); return; }
+  const r = mintaKeluarTj(ca, alasan);
+  console.log(`Level tangga ditutup: ${r.levelDitutup}. Permintaan jual dicatat untuk ${r.posisi.length} posisi.`);
+  if (!r.posisi.length) return;
+  if (!langsung) {
+    const hd = getConfig().hanyaData;
+    if (hd.aktif && !hd.jobIzin.includes(JOB_LIVE_TJ)) console.log(`PERINGATAN: MODE HANYA DATA aktif dan "${JOB_LIVE_TJ}" tidak di hanyaData.jobIzin — bot TIDAK akan menjual. Jalankan ulang dengan --langsung.`);
+    else console.log(`Bot (job ${JOB_LIVE_TJ}) menjual pada tick berikutnya (≤ 60 dtk) dan mengirim notifikasi Telegram.`);
+    return;
+  }
+  onNotify((t) => { console.log(`[notify] ${t}`); });
+  for (const lp of r.posisi) {
+    const ok = await jualTj(lp, `TJ_KELUAR manual: ${alasan}`);
+    console.log(`  #${lp.id}: ${ok ? "TERJUAL" : "belum terjual (lihat pesan di atas; permintaan tetap tercatat untuk bot)"}`);
+  }
+}
+
 if (cmd === "tambah") await tambah();
 else if (cmd === "daftar") daftar();
 else if (cmd === "ringkas") console.log(ringkasTanggaKol());
-else gagal("subperintah tidak dikenal — pakai: tambah | daftar | ringkas");
+else if (cmd === "live") statusLive();
+else if (cmd === "keluar") await keluar();
+else gagal("subperintah tidak dikenal — pakai: tambah | daftar | ringkas | live | keluar");
