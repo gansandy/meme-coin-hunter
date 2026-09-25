@@ -184,6 +184,11 @@ async function main(): Promise<void> {
       await kertasNpTick();
     });
     // TANGGA KOL (24 Sep 2026): PAPER — hanya ukur watchlist buy-ladder MC (mis. Lord Jewawut) tiap 300 dtk.
+    // DOMPET SWING PEMENANG (25 Sep 2026): beli/jual dompet pemenang tipe swing S/R di rh_swap → swing_sinyal + kartu info.
+    registerJob("swing-pemenang", () => 60_000, async () => {
+      const { swingPemenangTick } = await import("./belajar/swingPemenang.js");
+      await swingPemenangTick();
+    });
     registerJob("tangga-kol", () => 300_000, async () => {
       const { tanggaKolTick } = await import("./belajar/tanggaKol.js");
       await tanggaKolTick();
