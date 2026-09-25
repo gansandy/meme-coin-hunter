@@ -85,6 +85,13 @@ export async function refreshPanasTick(): Promise<void> {
     for (const r of db.prepare(`SELECT t.id FROM nadir_status n JOIN tokens t ON t.chain = n.chain AND lower(t.address) = lower(n.ca)
       WHERE n.dipicu_pada IS NULL AND n.puncak >= 3 * n.harga_a AND n.pertama_alert_pada > ? ORDER BY n.puncak_pada DESC LIMIT 100`).all(Date.now() - 14 * 86_400_000) as Array<{ id: number }>) ids.add(r.id);
   } catch { /* tabel nadir belum ada */ }
+  // TANGGA KOL AKTIF (25 Sep 2026): watchlist Jewawut (tangga_kol) menunggu harga menyentuh level support — PAIR menyentuh
+  // level 5M (24 Sep 19:30, low 4,92M) lalu memantul +24 % dalam 90 mnt, tetapi TIDAK tercatat terisi karena token tanpa
+  // snapshot (pengecek hanya melihat harga saat cek). Token tangga yang belum selesai ikut dipotret per menit.
+  try {
+    for (const r of db.prepare(`SELECT t.id FROM tangga_kol k JOIN tokens t ON t.chain = k.chain AND lower(t.address) = lower(k.ca)
+      WHERE k.status IN ('menunggu', 'sebagian') AND k.berlaku_sampai > ? LIMIT 50`).all(Date.now()) as Array<{ id: number }>) ids.add(r.id);
+  } catch { /* tabel tangga_kol belum ada */ }
   // Atensi bertahan (7 hari) — ditambahkan SEBELUM daftar 24 jam agar tidak terpotong maksSnapshotPanas.
   {
     const kini = Date.now();

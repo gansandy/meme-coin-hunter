@@ -158,12 +158,23 @@ export async function tanggaKolTick(deps: DepsTangga = DEPS_TANGGA_ASLI, maks = 
       galat = String(err).slice(0, 160);
     }
     const nowTick = deps.now();
-    if (mc === null) {
+    // SNAPSHOT DI ANTARA CEK (25 Sep 2026): PAIR menyentuh level 5M (low 4,92M) lalu memantul dalam < 90 mnt dan tidak
+    // tercatat karena cek 5 mnt hanya melihat MC saat itu. Sekarang token tangga aktif dipotret per menit (refresh-panas);
+    // setiap snapshot sejak cek terakhir dilangkahkan berurutan sebelum MC sekarang, jadi sentuhan singkat ikut terisi.
+    let snaps: Array<{ ts: number; m: number }> = [];
+    try {
+      const tok = db.prepare("SELECT id FROM tokens WHERE chain = ? AND lower(address) = lower(?)").get(r.chain, r.ca) as { id: number } | undefined;
+      if (tok) snaps = db.prepare("SELECT ts, mcap_usd m FROM token_snapshots WHERE token_id = ? AND ts > ? AND ts <= ? AND mcap_usd > 0 ORDER BY ts LIMIT 2000")
+        .all(tok.id, r.dicek_pada ?? r.dibuat_pada, nowTick) as Array<{ ts: number; m: number }>;
+    } catch { /* tanpa snapshot: perilaku lama */ }
+    if (mc === null && !snaps.length) {
       db.prepare("UPDATE tangga_kol SET dicek_pada = ?, galat = ? WHERE id = ?").run(nowTick, galat, r.id);
       if (galat) logger.debug(`tangga kol: ${r.simbol ?? r.ca.slice(0, 8)} — ${galat}`);
       continue;
     }
-    const baru = langkahTangga(bacaStateTangga(r), mc, nowTick);
+    let baru = bacaStateTangga(r);
+    for (const sp of snaps) baru = langkahTangga(baru, sp.m, sp.ts);
+    if (mc !== null) baru = langkahTangga(baru, mc, nowTick);
     db.prepare(
       `UPDATE tangga_kol SET terisi = ?, mc_awal = ?, mc_terakhir = ?, puncak_mc_sesudah_isi = ?, dasar_mc_sesudah_isi = ?,
        status = ?, dicek_pada = ?, galat = NULL WHERE id = ?`,
