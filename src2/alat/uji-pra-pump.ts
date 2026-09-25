@@ -6,6 +6,7 @@ import {
   deteksiRunner, peranPembeli, nilaiPembeli, skorBeta, priorDariPop, tentukanKelas, labelPercobaan, hitungTakTerkait, evaluasiSinyal,
   nilaiKejujuran, AnggaranApi, pembeliTick, praPumpTick, dompetSinyalTick, kelasDompet, walletCepatDompet, kejujuranKol,
   barisHarianPraPump, ringkasPraPump, AMBANG_PRA_PUMP, type TitikHarga, type DepsPraPump, type DepsSinyal,
+  buktiBeliSah, pasanganOperator, funderHub, pPopulasi, hitungSkorWallet, skorTick,
 } from "../belajar/bukuPraPump.js";
 import { kelasWallet, muatProfil, type ProfilWallet } from "../belajar/arusDompet.js";
 
@@ -56,8 +57,15 @@ console.log("== peran & nilaiPembeli ==");
   const w = { tLahir: T - 100 * M, tPumpMulai: T, tPuncak: T + 60 * M };
   uji("masuk 10 mnt sebelum pump → PRA_PUMP", peranPembeli(T - 10 * M, w) === "PRA_PUMP");
   uji("masuk 1 mnt sebelum pump → SAAT_PUMP", peranPembeli(T - 1 * M, w) === "SAAT_PUMP");
-  uji("masuk 95 mnt sebelum pump & ≤ 10 mnt sejak lahir → AWAL", peranPembeli(T - 95 * M, w) === "AWAL");
+  uji("v2: masuk 95 mnt sebelum pump walau ≤ 10 mnt sejak lahir → DINI (AWAL maks 60 mnt sebelum pump)", peranPembeli(T - 95 * M, w) === "DINI", peranPembeli(T - 95 * M, w));
   uji("masuk 80 mnt sebelum pump (bukan awal) → DINI", peranPembeli(T - 80 * M, w) === "DINI");
+  const w2 = { tLahir: T - 30 * M, tPumpMulai: T, tPuncak: T + 60 * M };
+  uji("v2: masuk 5 mnt sesudah lahir, 25 mnt sebelum pump → AWAL", peranPembeli(T - 25 * M, w2) === "AWAL");
+  uji("v2: masuk 3 mnt SEBELUM lahir (≤ 5 mnt), 33 mnt sebelum pump → AWAL", peranPembeli(T - 33 * M, w2) === "AWAL");
+  uji("v2: masuk 10 mnt sebelum lahir (pool migrasi), 40 mnt sebelum pump → PRA_PUMP, bukan AWAL", peranPembeli(T - 40 * M, w2) === "PRA_PUMP", peranPembeli(T - 40 * M, w2));
+  const w3 = { tLahir: T - 2 * HR, tPumpMulai: T, tPuncak: T + 60 * M };
+  uji("v2: masuk 1 jam sebelum lahir, pump 2 hari kemudian → DINI", peranPembeli(T - 2 * HR - J, w3) === "DINI");
+  uji("v2: masuk 2 mnt sesudah lahir, pump 2 hari kemudian → DINI", peranPembeli(T - 2 * HR + 2 * M, w3) === "DINI");
   uji("masuk sesudah puncak → TELAT", peranPembeli(T + 90 * M, w) === "TELAT");
   const s = (o: Record<string, unknown>) => ({ address: "W1", addr_type: 0, exchange: "", start_holding_at: (T - 10 * M) / 1000, history_bought_cost: 100, ...o });
   uji("pool (addr_type 2) dibuang", !nilaiPembeli(s({ addr_type: 2 }), "solana", w, 1e6, null).ok);
@@ -69,6 +77,15 @@ console.log("== peran & nilaiPembeli ==");
   uji("didanai creator → bahaya dev-linked", dl.ok && dl.p.bahaya && (dl.p.alasanBahaya ?? "").includes("dev-linked"), dl);
   const ok = nilaiPembeli(s({ address: "0xABCdef", avg_cost: 0.002 }), "bsc", w, 1e6, null);
   uji("EVM huruf kecil, menit relatif −10, mc_masuk = avg_cost × supply", ok.ok && ok.p.wallet === "0xabcdef" && ok.p.menitRelatif === -10 && ok.p.mcMasuk === 2000, ok);
+  const vault = nilaiPembeli(s({ address: "GpMZbSM2GgvTKHJirzeGfMFoaZ8UR2X7F4v8vHTvxFbL", name: "Raydium Vault Authority", history_bought_cost: 0, tags: ["top_holder"] }), "solana", w, 1e6, null);
+  uji("v2: nama GMGN 'Raydium Vault Authority' → dibuang non_trader", !vault.ok && vault.alasan === "non_trader", vault);
+  uji("v2: tag launchpad / exchange → dibuang non_trader", ["launchpad", "cex_exchange", "pump_amm"].every((tg) => { const h = nilaiPembeli(s({ tags: [tg] }), "solana", w, 1e6, null); return !h.ok && h.alasan === "non_trader"; }));
+  const bukanVault = nilaiPembeli(s({ name: "vaultboy99", tags: ["top_holder", "smart_degen"] }), "solana", w, 1e6, null);
+  uji("v2: kata utuh saja — nama 'vaultboy99' / tag top_holder tidak dibuang", bukanVault.ok, bukanVault);
+  const transfer = nilaiPembeli(s({ address: "0x267444d099b10fb5ed7c3cc7b7c767adca574952", history_bought_cost: 0, tags: ["top_holder"] }), "robinhood", w, 1e6, null);
+  uji("v2: pemegang lewat transfer (buy $0) tetap TERCATAT", transfer.ok && transfer.p.buyUsd === 0, transfer);
+  uji("v2: buktiBeliSah — buy 0/null/tag pool bukan bukti; buy > 0 bukti",
+    !buktiBeliSah(0, "top_holder") && !buktiBeliSah(null, null) && !buktiBeliSah(100, "pool,top_holder") && buktiBeliSah(100, "top_holder,smart_degen"));
 }
 
 console.log("== skorBeta + peluruhan, kelas ==");
@@ -102,6 +119,21 @@ console.log("== labelPercobaan, klaster, kejujuran ==");
   uji("sinyal: 2 wallet satu klaster → tidak lolos", !evaluasiSinyal([{ wallet: "A", ts: T, kelas: "INSIDER" }, { wallet: "B", ts: T, kelas: "ALPHA" }], funder, T + M).lolos);
   uji("sinyal: 2 wallet tak terkait dalam 60 mnt → lolos", evaluasiSinyal([{ wallet: "A", ts: T, kelas: "INSIDER" }, { wallet: "C", ts: T + 30 * M, kelas: "ALPHA" }], funder, T + 40 * M).lolos);
   uji("sinyal: beli di luar 60 mnt tidak dihitung", !evaluasiSinyal([{ wallet: "A", ts: T - 2 * J, kelas: "INSIDER" }, { wallet: "C", ts: T, kelas: "ALPHA" }], funder, T + M).lolos);
+  // v2: funder hub & klaster perilaku
+  const fHub = new Map<string, string | null>([["H1", "HUB"], ["H2", "HUB"], ["H3", "FKECIL"], ["H4", "FKECIL"]]);
+  const hub = new Set(["HUB"]);
+  uji("v2: funder hub → dua dompet ber-hub sama TAK terkait (2); tanpa daftar hub masih 1", hitungTakTerkait(["H1", "H2"], fHub, { hub }) === 2 && hitungTakTerkait(["H1", "H2"], fHub) === 1);
+  uji("v2: funder kecil (bukan hub) tetap satu klaster", hitungTakTerkait(["H3", "H4"], fHub, { hub }) === 1);
+  uji("v2: sinyal 2 dompet satu funder hub → lolos (hub = funder tak diketahui)", evaluasiSinyal([{ wallet: "H1", ts: T, kelas: "ALPHA" }, { wallet: "H2", ts: T + 10 * M, kelas: "ALPHA" }], fHub, T + 11 * M, AMBANG_PRA_PUMP, hub).lolos);
+  const kosongF = new Map<string, string | null>();
+  const op = (dt: number, u1: number | null, u2: number | null) => evaluasiSinyal([{ wallet: "G1", ts: T, kelas: "ALPHA", usd: u1 }, { wallet: "G2", ts: T + dt, kelas: "ALPHA", usd: u2 }], kosongF, T + 2 * M);
+  uji("v2: klaster perilaku — $431/$429 selang 30 dtk → satu operator, tidak lolos", op(30_000, 431, 429).nKlaster === 1 && !op(30_000, 431, 429).lolos, op(30_000, 431, 429));
+  uji("v2: selisih ukuran tepat 20 % ($100/$80) → satu operator", op(10_000, 100, 80).nKlaster === 1);
+  uji("v2: ukuran beda > 20 % ($527/$259) → dua dompet, lolos", op(10_000, 527, 259).lolos);
+  uji("v2: ukuran sama tapi selang 90 dtk → dua dompet, lolos", op(90_000, 431, 429).lolos);
+  uji("v2: ukuran tak diketahui → tidak digabung", op(10_000, null, 429).lolos);
+  uji("v2: pasanganOperator trio ApD5/5rFk/7Ytp menit sama → 1 klaster", hitungTakTerkait(["X1", "X2", "X3"], kosongF, { pasangan: pasanganOperator([
+    { wallet: "X1", ts: T, kelas: null, usd: 200 }, { wallet: "X2", ts: T + 20_000, kelas: null, usd: 210 }, { wallet: "X3", ts: T + 40_000, kelas: null, usd: 190 }]) }) === 1);
   uji("kejujuran: jual 20 mnt sesudah posting saat pengikut beli → merah", nilaiKejujuran({ tPosting: T, jual: [T + 20 * M], pengikutN: 2 }).merah);
   uji("kejujuran: jual 3 jam sesudah posting → bukan merah", !nilaiKejujuran({ tPosting: T, jual: [T + 3 * J], pengikutN: 2 }).merah);
   uji("kejujuran: jual cepat tapi tak ada pengikut → bukan merah", !nilaiKejujuran({ tPosting: T, jual: [T + 5 * M], pengikutN: 0 }).merah);
@@ -153,6 +185,9 @@ console.log("== end-to-end: runner → pembeli → penyebut → kelas → riwaya
       { address: "SNIP", addr_type: 0, tags: ["sniper"], start_holding_at: detik(p - 30 * M), amount_cur: 5 },
       { address: "LATE", addr_type: 0, start_holding_at: detik(p + 10 * M), history_bought_cost: 50, amount_cur: 1 },
       { address: "FUNDED", addr_type: 0, start_holding_at: detik(p - 20 * M), native_transfer: { from_address: "DEVW" }, amount_cur: 3 },
+      // v2: akun vault tanpa nama (top holder, buy $0, masuk PRA_PUMP di 3 runner) & vault bernama
+      { address: "VAULTX", addr_type: 0, tags: ["top_holder"], start_holding_at: detik(p - 10 * M), history_bought_cost: 0, amount_cur: 1e9 },
+      { address: "RAYV", addr_type: 0, name: "Raydium Vault Authority", start_holding_at: detik(p - 10 * M), history_bought_cost: 500, amount_cur: 1e9 },
     ];
     if (ca !== "RC") rows.push({ address: "DUMP", addr_type: 0, tags: ["bundler"], start_holding_at: detik(p - 20 * M), end_holding_at: detik(p + 5 * M), sell_amount_percentage: 1, amount_cur: 0 });
     return rows;
@@ -183,6 +218,15 @@ console.log("== end-to-end: runner → pembeli → penyebut → kelas → riwaya
   uji("DUMP → BAHAYA (jual cepat ke pump 2 runner)", k("DUMP")?.kelas === "BAHAYA", k("DUMP"));
   uji("FUNDED (didanai creator) → BAHAYA", k("FUNDED")?.kelas === "BAHAYA", k("FUNDED"));
   uji("riwayat awal tercatat (arah baru)", (db.prepare("SELECT COUNT(*) n FROM dompet_skor_riwayat WHERE wallet = 'INS' AND arah = 'baru'").get() as { n: number }).n === 1);
+  uji("v2: vault bernama dibuang; vault buy $0 tetap tercatat (PRA_PUMP)", !pw("RAYV") && pw("VAULTX")?.peran === "PRA_PUMP", peran);
+  uji("v2: VAULTX (buy $0, 3 runner PRA_PUMP) → bukan INSIDER/ALPHA, bukan kandidat penyebut",
+    !!k("VAULTX") && !["INSIDER", "ALPHA"].includes(k("VAULTX")!.kelas) && (db.prepare("SELECT COUNT(*) n FROM dompet_percobaan WHERE wallet = 'VAULTX'").get() as { n: number }).n === 0, k("VAULTX"));
+  uji("v2: jalur cepat tidak mendengar VAULTX", !walletCepatDompet(15, db).some((x) => x.wallet === "VAULTX"));
+  // baris AWAL lama (v1, tanpa batas bawah): masuk 1 jam sebelum pool lahir, pump 28 jam kemudian → dihitung ulang DINI
+  const insPP = db.prepare("INSERT INTO pump_pembeli (chain, ca, wallet, t_masuk, menit_relatif_pump, peran, buy_usd, dicatat_pada) VALUES ('solana', ?, 'OLDAWAL', ?, ?, 'AWAL', 100, ?)");
+  for (const ca of ["RA", "RB"]) { const tm = T - 41 * J; insPP.run(ca, tm, (tm - tPump[ca]!) / M, T); }
+  const sOld = hitungSkorWallet(db, "solana", "OLDAWAL", 0.1, T);
+  uji("v2: baris AWAL lama sebelum lahir / > 60 mnt pra-pump tidak jadi bukti ALPHA (peran dihitung ulang)", sOld.nAwalPra === 0 && sOld.nPra15 === 0 && sOld.kelas !== "ALPHA", sOld);
 
   // arusDompet memakai kelas belajar
   const pInsider: ProfilWallet = { tier: null, skorEdge: null, hitRate: null, hitRunner: null, nDinilai: null, holdMedianMenit: null, sprayIndex: null, roiMedian: null, kelasBelajar: "INSIDER" };
@@ -208,6 +252,18 @@ console.log("== end-to-end: runner → pembeli → penyebut → kelas → riwaya
   const s3 = await dompetSinyalTick(T + 23 * M, dS);
   uji("sinyal sekali per token; wallet non-alpha diabaikan", s3.sinyal === 0 && s3.beliAlpha === 0 && kartu.length === 1, s3);
 
+  // v2: VAULTX berkelas ALPHA dari buku v1 → beli tercatat; skorTick menghitung ulang → beli lamanya tidak lagi dihitung
+  db.prepare("UPDATE dompet_skor SET kelas = 'ALPHA' WHERE chain = 'solana' AND wallet = 'VAULTX'").run();
+  uji("v2 (prasyarat): VAULTX v1 ALPHA terdengar jalur cepat", walletCepatDompet(15, db).some((x) => x.wallet === "VAULTX"));
+  insDt.run(idDt++, "VAULTX", "TOKV", T + 24 * M, T + 24 * M);
+  const sv1 = await dompetSinyalTick(T + 25 * M, dS);
+  uji("v2 (prasyarat): beli VAULTX v1-ALPHA tercatat di dompet_beli_alpha", sv1.beliAlpha === 1, sv1);
+  await skorTick(T + 26 * M, db);
+  uji("v2: skorTick menurunkan VAULTX dari ALPHA; jalur cepat berhenti mendengarnya", k("VAULTX")?.kelas !== "ALPHA" && !walletCepatDompet(15, db).some((x) => x.wallet === "VAULTX"), k("VAULTX"));
+  insDt.run(idDt++, "INS2", "TOKV", T + 27 * M, T + 27 * M);
+  const sv2 = await dompetSinyalTick(T + 28 * M, dS);
+  uji("v2: beli lama VAULTX tidak dihitung → INS2 sendirian, tidak ada sinyal", sv2.beliAlpha === 1 && sv2.sinyal === 0 && kartu.length === 1, sv2);
+
   // BELAJAR: INS ternyata juga membeli 30 token mati → skor turun, kelas DITURUNKAN dengan alasan
   for (let i = 0; i < 30; i++) {
     const tb = T - 2 * HR - i * 2 * J;
@@ -220,6 +276,28 @@ console.log("== end-to-end: runner → pembeli → penyebut → kelas → riwaya
   uji("penemuan baru (penyebut) → INS diturunkan dari INSIDER, riwayat mencatat alasan", k("INS")?.kelas !== "INSIDER" && riw?.kelas_lama === "INSIDER" && riw.arah === "turun" && riw.alasan.includes("diturunkan"), { k: k("INS"), riw });
   uji("laporan harian satu baris", barisHarianPraPump(T2, db).includes("runner baru 3") && barisHarianPraPump(T2, db).includes("turun"), barisHarianPraPump(T2, db));
   uji("ringkasan /ujikertas", ringkasPraPump(T2, db).includes("BUKU PRA-PUMP"));
+}
+
+console.log("== v2: funder hub (DB) & pPop tanpa wallet_play ==");
+{
+  const db = baruDb();
+  const pp = db.prepare("INSERT INTO pump_pembeli (chain, ca, wallet, peran, funder, dicatat_pada) VALUES (?, ?, ?, 'DINI', ?, 0)");
+  for (let i = 0; i < 5; i++) pp.run("solana", `R${i % 3}`, `W${i}`, "HUBF");      // 5 dompet berbeda, 3 runner
+  pp.run("solana", "R0", "K1", "KECIL"); pp.run("solana", "R1", "K2", "KECIL");
+  for (let i = 0; i < 6; i++) pp.run("solana", `R${i}`, "SAMA", "BERULANG");      // 1 dompet di 6 runner ≠ hub
+  for (let i = 0; i < 5; i++) pp.run("robinhood", `0xr${i}`, `0xw${i}`, "0xhubrh");
+  const hs = funderHub(db, "solana");
+  uji("v2: funder mendanai ≥ 5 dompet berbeda = hub; 2 dompet / 1 dompet berulang bukan hub", hs.has("HUBF") && !hs.has("KECIL") && !hs.has("BERULANG") && hs.size === 1, [...hs]);
+  uji("v2: hub dihitung per chain", funderHub(db, "robinhood").has("0xhubrh") && !funderHub(db, "robinhood").has("HUBF"));
+
+  const pc = db.prepare("INSERT INTO dompet_percobaan (chain, wallet, ca, t_beli, sumber, hasil, puncak_x, dinilai_pada) VALUES ('solana', ?, ?, 0, ?, ?, NULL, 0)");
+  for (let i = 0; i < 400; i++) pc.run("WP", `wp${i}`, "wallet_play", i % 2 ? "HIT" : "MISS");   // wallet_play 50 % HIT (bias pemenang)
+  for (let i = 0; i < 50; i++) pc.run("RN", `rn${i}`, "runner", "HIT");
+  uji("v2: pPop tidak dari wallet_play/runner — data tape kurang → konstanta 0,10", pPopulasi(db) === AMBANG_PRA_PUMP.pPopBawaan, pPopulasi(db));
+  for (let i = 0; i < 199; i++) pc.run("TP", `tp${i}`, "dt_tape", i < 12 ? "HIT" : "MISS");
+  uji("v2: tape 199 percobaan (< 200) → tetap konstanta", pPopulasi(db) === AMBANG_PRA_PUMP.pPopBawaan, pPopulasi(db));
+  pc.run("TP", "tp199", "rh_tape", "MISS");
+  uji("v2: tape ≥ 200 percobaan → laju tape (12/200 = 0,06), wallet_play diabaikan", Math.abs(pPopulasi(db) - 0.06) < 1e-9, pPopulasi(db));
 }
 
 console.log("== kejujuran KOL ==");

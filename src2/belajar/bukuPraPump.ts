@@ -7,8 +7,9 @@
 //      MENIT PUMP MULAI = awal jendela ≤ 15 mnt tempat harga pertama kali naik ≥ 50 % sesudah dasar (buku PELAJARAN: label
 //      boleh melihat sesudahnya; JANGAN dipakai sebagai fitur real-time) → pump_runner.
 //   2) PEMBELI — top trader GMGN tiap runner baru (≤ 8 runner/tick, 1 panggilan/runner) → pump_pembeli dengan peran
-//      AWAL/PRA_PUMP/DINI/SAAT_PUMP/TELAT; dev & pool dibuang; sniper/bundler murni dibuang KECUALI menjual cepat ke pump
-//      (dicatat bahaya=1).
+//      AWAL/PRA_PUMP/DINI/SAAT_PUMP/TELAT; dev, pool & akun non-trader (nama/tag vault/authority/launchpad/exchange) dibuang;
+//      sniper/bundler murni dibuang KECUALI menjual cepat ke pump (dicatat bahaya=1). Pemegang buy $0 (transfer) tercatat
+//      tetapi BUKAN bukti AWAL/PRA_PUMP untuk ALPHA/INSIDER (v2).
 //   3) PERCOBAAN (penyebut, anti-survivorship) — wallet kandidat (AWAL/PRA_PUMP di ≥ 2 runner): token LAIN yang dibeli dari
 //      sumber tanpa biaya (rh_tape, dt_tape, wb_tape, cepat_deteksi, kol_alert via handle, buku_call_wallet, wallet_play)
 //      → dompet_percobaan HIT/MISS (HIT = naik ≥ 5× dalam 24 jam sesudah beli, dari token_snapshots).
@@ -35,8 +36,11 @@ export const PRA_PUMP_AKTIF = true;          // job pra-pump (buku besar + skor)
 export const SINYAL_DOMPET_AKTIF = true;     // job dompet-sinyal (kartu + paper dompet_alpha)
 export const CEPAT_TAMBAH_DOMPET = true;     // wallet INSIDER/ALPHA Solana ikut didengar jalur cepat (pantauWalletCepat)
 
+// v2 (25 Sep malam, perbaikan cacat dari docs/riset/metode-trader/lacak-dompet-25sep.md): akun non-trader (vault/authority,
+// pegang tanpa beli) tidak jadi bukti AWAL/PRA_PUMP; AWAL berbatas bawah; funder hub bukan klaster + klaster perilaku;
+// pPop tidak dari wallet_play.
 export const AMBANG_PRA_PUMP = {
-  versi: "v1",
+  versi: "v2",
   chains: ["solana", "bsc", "robinhood"] as string[],
   // runner
   runnerX: 5, jendelaRunnerMs: 24 * JAM,
@@ -48,6 +52,9 @@ export const AMBANG_PRA_PUMP = {
   maksTokenPerTick: 8_000, yieldTiap: 100,
   // peran pembeli (menit)
   awalMenit: 10, praMinMenit: 2, praMaksMenit: 60, pra15Menit: 15,
+  // AWAL berbatas bawah (riset 25 Sep: 192/355 AWAL masuk sebelum pool lahir, 293 > 60 mnt sebelum pump): masuk ≥ lahir − 5 mnt
+  // DAN ≥ pump − 60 mnt; selain itu DINI (atau PRA_PUMP bila di jendela 2–60 mnt).
+  awalSebelumLahirMenit: 5, awalMaksSebelumPumpMenit: 60,
   // anggaran API
   maksRunnerPerTick: 8, maksPanggilanPerTick: 10, maksAktivitasPerHari: 20, tungguSesudahPumpMs: 30 * MENIT,
   batasTrader: 100, kosongBeruntunMaks: 3, maksCobaPembeli: 3,
@@ -55,7 +62,9 @@ export const AMBANG_PRA_PUMP = {
   lookbackPercobaanMs: 30 * HARI, segarkanPercobaanMs: 6 * JAM, maksKandidatPerTick: 40, maksPercobaanPerWallet: 150,
   hitX: 5, hargaSebelumMaksMs: 30 * MENIT, hargaSesudahMaksMs: 10 * MENIT,
   // skor
-  halfLifeHari: 14, priorKekuatan: 6, pPopBawaan: 0.1, pPopMin: 0.02, pPopMaks: 0.3, pPopMinSampel: 50,
+  // pPop: hanya percobaan dari sumber tape/on-chain (lihat pPopulasi); sampel < 200 → konstanta pPopBawaan 0,10.
+  halfLifeHari: 14, priorKekuatan: 6, pPopBawaan: 0.1, pPopMin: 0.02, pPopMaks: 0.3, pPopMinSampel: 200,
+  pPopSumber: ["rh_tape", "dt_tape", "wb_tape", "cepat"] as string[],
   jendelaFiturMs: 30 * HARI,
   insiderMinRunner: 3, insiderSkorMin: 0.35, insiderKaliPop: 3, insiderMinNeff: 2.5,
   alphaMinRunner: 2, alphaKaliPop: 1.5,
@@ -64,6 +73,9 @@ export const AMBANG_PRA_PUMP = {
   riwayatDeltaSkor: 0.05,
   // sinyal
   sinyalJendelaMs: 60 * MENIT, sinyalMinWallet: 2, maksKartuPerJam: 6, maksPaperPerJam: 12,
+  // klaster: funder yang mendanai ≥ 5 dompet berbeda di pump_pembeli (per chain) = hub bursa/platform → bukan klaster.
+  // Klaster perilaku: 2 dompet beli token sama ≤ 60 dtk dengan ukuran selisih ≤ 20 % = satu operator.
+  funderHubMinDompet: 5, operatorJedaMs: 60_000, operatorSelisihUsd: 0.2,
   // kejujuran KOL
   jujurJendelaMs: 60 * MENIT, jujurPengikutMin: 1, maksPostingPerTick: 400,
   // jalur cepat
@@ -144,14 +156,16 @@ export function deteksiRunner(deret: TitikHarga[], a = A): HasilRunner | null {
 
 export interface WaktuRunner { tLahir: number | null; tPumpMulai: number; tPuncak: number }
 
-/** FUNGSI MURNI: peran pembeli dari waktu masuk. Urutan: TELAT (sesudah puncak) → SAAT_PUMP (> −2 mnt) → AWAL (≤ 10 mnt
- *  sejak lahir) → PRA_PUMP (2–60 mnt sebelum pump) → DINI (> 60 mnt sebelum). */
+/** FUNGSI MURNI: peran pembeli dari waktu masuk. Urutan: TELAT (sesudah puncak) → SAAT_PUMP (> −2 mnt) → AWAL (lahir − 5 mnt
+ *  … lahir + 10 mnt DAN ≤ 60 mnt sebelum pump) → PRA_PUMP (2–60 mnt sebelum pump) → DINI (> 60 mnt sebelum).
+ *  v2: AWAL berbatas bawah — pemegang sejak sebelum pool lahir / berhari-hari sebelum pump bukan "awal" (DINI). */
 export function peranPembeli(tMasuk: number | null, r: WaktuRunner, a = A): Peran | null {
   if (tMasuk === null || !Number.isFinite(tMasuk)) return null;
   if (tMasuk > r.tPuncak) return "TELAT";
   const rel = (tMasuk - r.tPumpMulai) / MENIT;
   if (rel > -a.praMinMenit) return "SAAT_PUMP";
-  if (r.tLahir !== null && tMasuk - r.tLahir <= a.awalMenit * MENIT) return "AWAL";
+  if (r.tLahir !== null && tMasuk - r.tLahir <= a.awalMenit * MENIT && tMasuk >= r.tLahir - a.awalSebelumLahirMenit * MENIT &&
+    rel >= -a.awalMaksSebelumPumpMenit) return "AWAL";
   if (rel >= -a.praMaksMenit) return "PRA_PUMP";
   return "DINI";
 }
@@ -161,7 +175,7 @@ export interface PembeliPraPump {
   mcMasuk: number | null; buyUsd: number | null; sellUsd: number | null; soldPct: number | null; profitUsd: number | null;
   tags: string[]; funder: string | null; bahaya: boolean; alasanBahaya: string | null;
 }
-export type HasilPembeli = { ok: true; p: PembeliPraPump } | { ok: false; alasan: "tanpa_alamat" | "pool" | "dev" | "sniper_bundler_murni" | "tanpa_waktu" };
+export type HasilPembeli = { ok: true; p: PembeliPraPump } | { ok: false; alasan: "tanpa_alamat" | "pool" | "non_trader" | "dev" | "sniper_bundler_murni" | "tanpa_waktu" };
 
 const PRA: Peran[] = ["AWAL", "PRA_PUMP", "DINI"];
 const detikKeMs = (v: unknown): number | null => { const n = num(v); return n && n > 0 ? n * 1000 : null; };
@@ -175,6 +189,22 @@ function tagsDari(t: Record<string, unknown>): string[] {
   return [...s];
 }
 
+/** Kata pada nama/tag GMGN yang menandai akun program/platform, bukan trader (riset 25 Sep: "Raydium Vault Authority"
+ *  GpMZ…xFbL top holder 7 runner dengan buy $0, lolos saringan addr_type ≠ 0). Dicocokkan per kata utuh. */
+const KATA_NON_TRADER = new Set(["vault", "authority", "pool", "pools", "launchpad", "exchange", "cex", "amm", "bonding", "liquidity", "treasury", "escrow", "custody", "program"]);
+/** FUNGSI MURNI: nama/tag berbau akun vault/authority/pool/launchpad/exchange? */
+export function namaNonTrader(teks: Array<string | null | undefined>): boolean {
+  for (const t of teks) {
+    if (!t) continue;
+    for (const k of t.toLowerCase().split(/[^a-z0-9]+/)) if (k && KATA_NON_TRADER.has(k)) return true;
+  }
+  return false;
+}
+/** FUNGSI MURNI: baris pump_pembeli boleh jadi bukti AWAL/PRA_PUMP untuk ALPHA/INSIDER? Harus ada BELI nyata (buy_usd > 0;
+ *  0/null = pegang lewat transfer/vault/alokasi — boleh tetap tercatat, tidak dihitung) dan tag bukan akun non-trader. */
+export const buktiBeliSah = (buyUsd: number | null | undefined, tags?: string | null): boolean =>
+  buyUsd !== null && buyUsd !== undefined && Number.isFinite(buyUsd) && buyUsd > 0 && !namaNonTrader([tags ?? null]);
+
 /** FUNGSI MURNI: satu baris top trader GMGN mentah → pembeli pra-pump (atau alasan dibuang). */
 export function nilaiPembeli(t: Record<string, unknown>, chain: string, r: WaktuRunner, supply: number | null, creator: string | null, a = A): HasilPembeli {
   const alamatMentah = typeof t.address === "string" && t.address ? t.address : typeof t.account_address === "string" ? t.account_address : "";
@@ -182,6 +212,8 @@ export function nilaiPembeli(t: Record<string, unknown>, chain: string, r: Waktu
   if ((num(t.addr_type) ?? 0) !== 0 || (typeof t.exchange === "string" && t.exchange.trim())) return { ok: false, alasan: "pool" };
   const wallet = normAlamat(chain, alamatMentah);
   const tags = tagsDari(t);
+  const nama = ["name", "wallet_name", "maker_name"].map((k) => (typeof t[k] === "string" ? (t[k] as string) : null));
+  if (namaNonTrader([...nama, ...tags])) return { ok: false, alasan: "non_trader" };
   const cr = creator ? normAlamat(chain, creator) : null;
   if ((cr && wallet === cr) || tags.some((x) => x === "dev" || x === "creator" || x === "dev_team")) return { ok: false, alasan: "dev" };
   const tMasuk = detikKeMs(t.start_holding_at);
@@ -302,8 +334,16 @@ export function labelPercobaan(tBeli: number, deret: TitikHarga[], nowMs: number
   return { hasil: "MISS", puncakX: px };
 }
 
-/** FUNGSI MURNI: jumlah wallet TAK TERKAIT — wallet dengan funder sama, atau wallet yang mendanai wallet lain, satu klaster. */
-export function hitungTakTerkait(wallets: string[], funder: Map<string, string | null>): number {
+export interface OpsiKlaster {
+  /** Funder hub (bursa/platform, mendanai ≥ 5 dompet): tidak menggabungkan — dompetnya dianggap funder tak diketahui. */
+  hub?: Set<string>;
+  /** Pasangan dompet yang sudah diketahui satu operator (mis. klaster perilaku). */
+  pasangan?: Array<[string, string]>;
+}
+
+/** FUNGSI MURNI: jumlah wallet TAK TERKAIT — wallet dengan funder sama, atau wallet yang mendanai wallet lain, satu klaster.
+ *  v2: funder hub tidak dipakai (dua trader yang sama-sama tarik dana dari Binance bukan satu klaster); `pasangan` digabung. */
+export function hitungTakTerkait(wallets: string[], funder: Map<string, string | null>, opsi: OpsiKlaster = {}): number {
   const induk = new Map<string, string>();
   const cari = (x: string): string => { let r = x; while (induk.get(r) !== r) r = induk.get(r)!; induk.set(x, r); return r; };
   const gabung = (x: string, y: string) => { const a = cari(x), b = cari(y); if (a !== b) induk.set(a, b); };
@@ -311,20 +351,46 @@ export function hitungTakTerkait(wallets: string[], funder: Map<string, string |
   for (const w of unik) induk.set(w, w);
   for (const w of unik) {
     const f = funder.get(w) ?? null;
-    if (!f) continue;
+    if (!f || opsi.hub?.has(f)) continue;
     if (!induk.has(f)) induk.set(f, f);
     gabung(w, f);
   }
+  for (const [x, y] of opsi.pasangan ?? []) if (induk.has(x) && induk.has(y)) gabung(x, y);
   return new Set(unik.map(cari)).size;
 }
 
 export interface BeliAlpha { wallet: string; ts: number; kelas: string | null; usd?: number | null }
-/** FUNGSI MURNI: beli INSIDER/ALPHA dalam 60 mnt terakhir → lolos bila ≥ 2 wallet tak terkait. */
-export function evaluasiSinyal(beli: BeliAlpha[], funder: Map<string, string | null>, nowMs: number, a = A): { nWallet: number; nKlaster: number; lolos: boolean; dalam: BeliAlpha[] } {
+
+/** FUNGSI MURNI: klaster PERILAKU — dua dompet yang membeli token yang sama ≤ 60 dtk bersamaan dengan ukuran berselisih
+ *  ≤ 20 % (|a − b| / maks(a, b)) = satu operator (riset 25 Sep: 3grS/NNf9 $431/$429 menit sama, beda funder hub). Ukuran
+ *  tak diketahui (usd null/0) → tidak digabung. */
+export function pasanganOperator(beli: BeliAlpha[], a = A): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  for (let i = 0; i < beli.length; i++) {
+    for (let j = i + 1; j < beli.length; j++) {
+      const x = beli[i]!, y = beli[j]!;
+      if (x.wallet === y.wallet || Math.abs(x.ts - y.ts) > a.operatorJedaMs) continue;
+      const ux = x.usd ?? 0, uy = y.usd ?? 0;
+      if (!(ux > 0 && uy > 0)) continue;
+      if (Math.abs(ux - uy) / Math.max(ux, uy) <= a.operatorSelisihUsd) out.push([x.wallet, y.wallet]);
+    }
+  }
+  return out;
+}
+
+/** FUNGSI MURNI: beli INSIDER/ALPHA dalam 60 mnt terakhir → lolos bila ≥ 2 wallet tak terkait (klaster dana tanpa hub +
+ *  klaster perilaku). */
+export function evaluasiSinyal(beli: BeliAlpha[], funder: Map<string, string | null>, nowMs: number, a = A, hub?: Set<string>): { nWallet: number; nKlaster: number; lolos: boolean; dalam: BeliAlpha[] } {
   const dalam = beli.filter((b) => b.ts <= nowMs && nowMs - b.ts <= a.sinyalJendelaMs);
   const ws = [...new Set(dalam.map((b) => b.wallet))];
-  const nKlaster = hitungTakTerkait(ws, funder);
+  const nKlaster = hitungTakTerkait(ws, funder, { hub, pasangan: pasanganOperator(dalam, a) });
   return { nWallet: ws.length, nKlaster, lolos: nKlaster >= a.sinyalMinWallet, dalam };
+}
+
+/** Funder hub per chain: mendanai ≥ 5 dompet berbeda di pump_pembeli (idx_pump_pembeli_funder). */
+export function funderHub(db: Database.Database, chain: string, a = A): Set<string> {
+  return new Set((db.prepare("SELECT funder FROM pump_pembeli WHERE chain = ? AND funder IS NOT NULL GROUP BY funder HAVING COUNT(DISTINCT wallet) >= ?")
+    .all(chain, a.funderHubMinDompet) as Array<{ funder: string }>).map((r) => r.funder));
 }
 
 /** FUNGSI MURNI: satu posting KOL. Merah = wallet terpetakan JUAL ≤ 60 mnt sesudah posting SEMENTARA pengikut beli (≥ 1). */
@@ -519,10 +585,19 @@ function nilaiPercobaanWallet(db: Database.Database, chain: string, wallet: stri
   return n;
 }
 
-/** Kandidat penyebut: wallet dengan AWAL/PRA_PUMP di ≥ 2 runner. */
+/** Kandidat penyebut: wallet dengan AWAL/PRA_PUMP SAH di ≥ 2 runner — jendela pump − 60 … pump − 2 mnt (baris AWAL lama
+ *  tanpa batas bawah tersaring oleh menit_relatif_pump), beli nyata (buy_usd > 0), bukan akun non-trader. */
 function kandidatPenyebut(db: Database.Database): Array<{ chain: string; wallet: string; n: number }> {
-  return db.prepare(`SELECT chain, wallet, COUNT(*) n FROM pump_pembeli WHERE peran IN ('AWAL','PRA_PUMP') GROUP BY chain, wallet HAVING COUNT(*) >= ? ORDER BY n DESC`)
-    .all(A.alphaMinRunner) as Array<{ chain: string; wallet: string; n: number }>;
+  const rows = db.prepare(`SELECT chain, wallet, buy_usd, tags FROM pump_pembeli WHERE peran IN ('AWAL','PRA_PUMP') AND menit_relatif_pump >= ? AND buy_usd > 0`)
+    .all(-A.praMaksMenit) as Array<{ chain: string; wallet: string; buy_usd: number | null; tags: string | null }>;
+  const hit = new Map<string, { chain: string; wallet: string; n: number }>();
+  for (const r of rows) {
+    if (!buktiBeliSah(r.buy_usd, r.tags)) continue;
+    const k = `${r.chain}|${r.wallet}`;
+    const x = hit.get(k) ?? { chain: r.chain, wallet: r.wallet, n: 0 };
+    x.n++; hit.set(k, x);
+  }
+  return [...hit.values()].filter((x) => x.n >= A.alphaMinRunner).sort((a, b) => b.n - a.n);
 }
 
 export async function percobaanTick(nowMs: number, deps: DepsPraPump | null, db: Database.Database = getDb()): Promise<{ kandidat: number; disegarkan: number; percobaanBaru: number; dinilai: number; aktivitas: number }> {
@@ -542,8 +617,10 @@ export async function percobaanTick(nowMs: number, deps: DepsPraPump | null, db:
   for (let i = 0; i < jatuh.length; i++) {
     const k = jatuh[i]!;
     const handle = handleWallet(db, k.chain, k.wallet);
-    const runnerRows = db.prepare(`SELECT pp.ca, pp.t_masuk, r.puncak_x FROM pump_pembeli pp JOIN pump_runner r ON r.chain = pp.chain AND r.ca = pp.ca
-      WHERE pp.chain = ? AND pp.wallet = ? AND pp.peran IN ('AWAL','PRA_PUMP','DINI')`).all(k.chain, k.wallet) as Array<{ ca: string; t_masuk: number | null; puncak_x: number }>;
+    // HIT runner hanya dari beli nyata (buy_usd > 0): pegang lewat transfer/vault bukan bukti
+    const runnerRows = (db.prepare(`SELECT pp.ca, pp.t_masuk, pp.buy_usd, pp.tags, r.puncak_x FROM pump_pembeli pp JOIN pump_runner r ON r.chain = pp.chain AND r.ca = pp.ca
+      WHERE pp.chain = ? AND pp.wallet = ? AND pp.peran IN ('AWAL','PRA_PUMP','DINI')`).all(k.chain, k.wallet) as Array<{ ca: string; t_masuk: number | null; buy_usd: number | null; tags: string | null; puncak_x: number }>)
+      .filter((r) => buktiBeliSah(r.buy_usd, r.tags));
     const beli = beliDariSumber(db, k.chain, k.wallet, handle, nowMs - A.lookbackPercobaanMs);
     let tambahan: BeliTerlihat[] = [];
     if (deps?.ambilAktivitasWallet && akt.n < A.maksAktivitasPerHari && deps.bolehPanggil()) {
@@ -568,11 +645,19 @@ export async function percobaanTick(nowMs: number, deps: DepsPraPump | null, db:
 // ---------------------------------------------------------------------------------------------------------------------
 // 4) SKOR & KELAS
 // ---------------------------------------------------------------------------------------------------------------------
-/** Laju HIT populasi (percobaan non-runner ternilai); sampel < 50 → 0,10. Dijepit 0,02–0,30. */
-export function pPopulasi(db: Database.Database = getDb()): number {
-  const r = db.prepare("SELECT SUM(hasil = 'HIT') h, COUNT(*) n FROM dompet_percobaan WHERE hasil IN ('HIT','MISS') AND sumber != 'runner'").get() as { h: number | null; n: number };
-  const p = r.n >= A.pPopMinSampel ? (r.h ?? 0) / r.n : A.pPopBawaan;
-  return Math.min(A.pPopMaks, Math.max(A.pPopMin, p));
+/**
+ * Laju HIT acuan populasi. v2 (riset 25 Sep): TIDAK dari wallet_play/gmgn_aktivitas — baris itu berasal dari daftar top
+ * trader/holder GMGN yang condong ke token yang sudah naik (pPop tercatat 0,20; Sol 31 %, RH 15 %), jadi acuan kelas ALPHA
+ * ikut menggelembung. Hanya percobaan dari sumber tape/on-chain yang merekam beli saat terjadi (rh_tape, dt_tape, wb_tape,
+ * cepat) yang dipakai. Bila sampel tape < 200 (hari ini: Solana tak punya sumber tak bias, mikro_wallet RH/BSC berhenti
+ * 22 Sep), pakai konstanta pPopBawaan 0,10 — dekat laju ≥ 5× tak bias dari data mikro (RH 8,1 %, tape KOL Sol 8,5 %; BSC
+ * 18,6 %). Dijepit 0,02–0,30.
+ */
+export function pPopulasi(db: Database.Database = getDb(), a = A): number {
+  const ph = a.pPopSumber.map(() => "?").join(",");
+  const r = db.prepare(`SELECT SUM(hasil = 'HIT') h, COUNT(*) n FROM dompet_percobaan WHERE hasil IN ('HIT','MISS') AND sumber IN (${ph})`).get(...a.pPopSumber) as { h: number | null; n: number };
+  const p = r.n >= a.pPopMinSampel ? (r.h ?? 0) / r.n : a.pPopBawaan;
+  return Math.min(a.pPopMaks, Math.max(a.pPopMin, p));
 }
 
 export interface BarisSkor {
@@ -583,10 +668,16 @@ export interface BarisSkor {
 
 /** Fitur & skor satu wallet dari DB (pump_pembeli, dompet_percobaan, wallet_profil_snapshot, peta handle). */
 export function hitungSkorWallet(db: Database.Database, chain: string, wallet: string, pPop: number, nowMs: number): BarisSkor {
-  const pr = db.prepare(`SELECT pp.peran, pp.menit_relatif_pump rel, pp.buy_usd, pp.t_masuk, pp.t_keluar, pp.bahaya, pp.alasan_bahaya, pp.funder, r.t_pump_mulai
+  const pr = db.prepare(`SELECT pp.peran, pp.menit_relatif_pump rel, pp.buy_usd, pp.t_masuk, pp.t_keluar, pp.bahaya, pp.alasan_bahaya, pp.funder, pp.tags,
+    r.t_pump_mulai, r.t_lahir, r.t_puncak
     FROM pump_pembeli pp JOIN pump_runner r ON r.chain = pp.chain AND r.ca = pp.ca WHERE pp.chain = ? AND pp.wallet = ?`).all(chain, wallet) as Array<{
-    peran: Peran; rel: number | null; buy_usd: number | null; t_masuk: number | null; t_keluar: number | null; bahaya: number; alasan_bahaya: string | null; funder: string | null; t_pump_mulai: number }>;
-  const baru = pr.filter((x) => nowMs - x.t_pump_mulai <= A.jendelaFiturMs);
+    peran: Peran; rel: number | null; buy_usd: number | null; t_masuk: number | null; t_keluar: number | null; bahaya: number; alasan_bahaya: string | null;
+    funder: string | null; tags: string | null; t_pump_mulai: number; t_lahir: number | null; t_puncak: number }>;
+  // Bukti AWAL/PRA_PUMP (ALPHA/INSIDER): peran dihitung ULANG dengan aturan kini (baris lama tercatat dengan AWAL tanpa batas
+  // bawah), hanya beli nyata (buy_usd > 0) dan bukan akun non-trader. Baris lain tetap dipakai untuk hold/PAUS/BAHAYA.
+  const peranKini = (x: (typeof pr)[number]): Peran | null => (x.t_masuk !== null ? peranPembeli(x.t_masuk, { tLahir: x.t_lahir, tPumpMulai: x.t_pump_mulai, tPuncak: x.t_puncak }) : x.peran);
+  const baru = pr.filter((x) => nowMs - x.t_pump_mulai <= A.jendelaFiturMs && buktiBeliSah(x.buy_usd, x.tags))
+    .map((x) => ({ ...x, peran: peranKini(x) }));
   const nPra15 = baru.filter((x) => (x.peran === "PRA_PUMP" || x.peran === "AWAL") && x.rel !== null && x.rel >= -A.pra15Menit && x.rel <= -A.praMinMenit).length;
   const nAwalPra = baru.filter((x) => x.peran === "PRA_PUMP" || x.peran === "AWAL").length;
   const nBahaya = pr.filter((x) => x.bahaya).length;
@@ -885,10 +976,12 @@ export async function dompetSinyalTick(nowMs = Date.now(), deps?: DepsSinyal): P
   for (const kunci of disentuh) {
     const [chain, ca] = kunci.split("|") as [string, string];
     if (sudah.get(chain, ca)) continue;
-    const beli = (db.prepare("SELECT wallet, ts, kelas, usd FROM dompet_beli_alpha WHERE chain = ? AND ca = ? AND ts >= ?").all(chain, ca, nowMs - A.sinyalJendelaMs) as Array<{ wallet: string; ts: number; kelas: string | null; usd: number | null }>);
-    const info = new Map<string, InfoKelasDompet | null>(beli.map((b) => [b.wallet, kelasDompet(chain, b.wallet, db)]));
+    const semua = (db.prepare("SELECT wallet, ts, kelas, usd FROM dompet_beli_alpha WHERE chain = ? AND ca = ? AND ts >= ?").all(chain, ca, nowMs - A.sinyalJendelaMs) as Array<{ wallet: string; ts: number; kelas: string | null; usd: number | null }>);
+    const info = new Map<string, InfoKelasDompet | null>(semua.map((b) => [b.wallet, kelasDompet(chain, b.wallet, db)]));
+    // hanya dompet yang KINI masih INSIDER/ALPHA (kelas bisa turun sesudah beli tercatat, mis. akun vault dikeluarkan v2)
+    const beli = semua.filter((b) => { const k = info.get(b.wallet)?.kelas; return k === "INSIDER" || k === "ALPHA"; });
     const funder = new Map<string, string | null>([...info.entries()].map(([w, i]) => [w, i?.funder ?? null]));
-    const ev = evaluasiSinyal(beli, funder, nowMs);
+    const ev = evaluasiSinyal(beli, funder, nowMs, A, funderHub(db, chain));
     if (!ev.lolos) continue;
     hasil.sinyal++;
     const logK = kvGetJson<number[]>("dompet_sinyal_kartu_log", []).filter((t) => nowMs - t < JAM);
