@@ -2610,6 +2610,9 @@ export const ConfigSchema = z.object({
     aktif: z.boolean().default(true),
     chains: z.array(z.string()).default(["solana", "robinhood"]),
     umurMaksMenit: z.number().min(1).default(60),        // token lebih tua dari ini bukan "early"
+    // Pilihan Badidoyo (CA grade A / First Call) — pemilik 26 Sep: "khusus badi longgarkan yang waktunya". 0 = tanpa batas umur;
+    // semua saringan forensik & bendera lain tetap berlaku.
+    umurMaksMenitBadi: z.number().min(0).default(0),
     tolakLabel: z.array(z.string()).default(["cepatJual", "sampah"]), // pemicu berlabel rapor ini diabaikan
     degentapeHanyaTopTier: z.boolean().default(true),     // wallet degentape jadi pemicu hanya bila Top Tier
     maksCekPerTick: z.number().int().min(1).default(8),   // token dicek GMGN per tick 10 dtk (tick lama → watchdog)
@@ -2628,7 +2631,7 @@ export const ConfigSchema = z.object({
       xAktif: z.boolean().default(true),
       xFollowerMin: z.number().default(50),
     }).default({ freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20, xAktif: true, xFollowerMin: 50 }),
-  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksCekPerTick: 8, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20, xAktif: true, xFollowerMin: 50 } }),
+  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, umurMaksMenitBadi: 0, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksCekPerTick: 8, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20, xAktif: true, xFollowerMin: 50 } }),
   // TOPIK 🏆 TOP TIER TRADER (23 Sep 2026, pemilik): semua beli pertama trader inti + KOL bagus → src2/belajar/topTier.ts.
   topTier: z.object({
     aktif: z.boolean().default(true),

@@ -126,7 +126,8 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
     const raw = (info?.raw ?? {}) as Record<string, unknown>;
     const lahirS = num(raw.creation_timestamp) || num((raw.pool as Record<string, unknown> | undefined)?.creation_timestamp) || num(raw.open_timestamp);
     const umur = lahirS ? (nowMs - lahirS * 1000) / 60_000 : null;
-    if (umur === null || umur > cfg.umurMaksMenit) { out.tua++; continue; }
+    const batasUmur = r.sumber === "memebadi" ? (cfg.umurMaksMenitBadi > 0 ? cfg.umurMaksMenitBadi : Infinity) : cfg.umurMaksMenit;
+    if (umur === null || umur > batasUmur) { out.tua++; continue; }
     out.baru++;
     const s = nilaiSaringan({ sec, info: info ? { raw: info.raw, mcap: info.mcap, price: info.price } : null, traders, chain: r.chain, nowMs },
       { ...getConfig().conviction.saringan, newPairJam: getConfig().bukuCall.wallet.newPairJam });
