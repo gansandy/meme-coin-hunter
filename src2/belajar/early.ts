@@ -41,6 +41,19 @@ export function benderaPonyin(
   return { fresh, saldoKecil, holderCuriga, sudahPump, teks: t };
 }
 
+export interface ChurnBot { swapPerHolderJam: number | null; volMc: number | null; bendera: boolean; wash: boolean; teks: string | null }
+
+/** FUNGSI MURNI: ⑤ churn bot ala badidogbot — swap 1 jam ÷ holder dan volume 1 jam ÷ MC (field GMGN price.swaps_1h / price.volume_1h). */
+export function churnBot(d: { swaps1h: number | null; holder: number | null; volume1h: number | null; mcap: number | null },
+  b: { churnSwapPerHolderJam: number; churnVolMcMaks: number; volMcTolak: number }): ChurnBot {
+  const sph = d.swaps1h !== null && d.holder && d.holder > 0 ? d.swaps1h / d.holder : null;
+  const vm = d.volume1h !== null && d.mcap && d.mcap > 0 ? d.volume1h / d.mcap : null;
+  const t: string[] = [];
+  if (sph !== null && sph > b.churnSwapPerHolderJam) t.push(`swap/holder ${sph.toFixed(1)}/jam (>${b.churnSwapPerHolderJam})`);
+  if (vm !== null && vm > b.churnVolMcMaks) t.push(`vol/MC ${vm.toFixed(1)}× (>${b.churnVolMcMaks})`);
+  return { swapPerHolderJam: sph, volMc: vm, bendera: t.length > 0, wash: vm !== null && vm > b.volMcTolak, teks: t.length ? `⑤ churn bot: ${t.join(", ")}` : null };
+}
+
 interface Baris { id: number; sumber: string; msg_id: number | null; caller: string; jenis_caller: string; chain: string; ca: string; pada: number; mc_teks: number | null; aksi: string; teks: string | null }
 
 export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kartu: number; ditolak: number; tua: number }> {
@@ -94,12 +107,16 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
       .map((h) => num(h.native_balance)).filter((x): x is number => x !== null).map((x) => x / (r.chain === "solana" ? 1e9 : 1e18)).sort((a, b) => a - b);
     const medianSaldo = saldo.length ? saldo[Math.floor(saldo.length / 2)]! : null;
     const bendera = benderaPonyin({ freshRate: num((raw.stat as Record<string, unknown> | undefined)?.fresh_wallet_rate), medianSaldoTop: medianSaldo, holder, mcSekarang: s.mcap, mcSinyal: r.mc_teks, chain: r.chain }, cfg.bendera);
-    const nBendera = [bendera.fresh, bendera.saldoKecil, bendera.holderCuriga, bendera.sudahPump].filter(Boolean).length;
+    const hrg = (raw.price ?? {}) as Record<string, unknown>;
+    const churn = churnBot({ swaps1h: num(hrg.swaps_1h), holder: num(raw.holder_count), volume1h: num(hrg.volume_1h), mcap: s.mcap }, cfg.bendera);
+    if (churn.teks) bendera.teks.push(churn.teks);
+    const nBendera = [bendera.fresh, bendera.saldoKecil, bendera.holderCuriga, bendera.sudahPump, churn.bendera].filter(Boolean).length;
+    if (s.lolos && churn.wash) { s.lolos = false; s.alasan.push(`wash vol/MC ${churn.volMc!.toFixed(0)}× (>${cfg.bendera.volMcTolak})`); }
     if (!s.lolos || nBendera >= 2) {
       out.ditolak++;
       const k = `early_tolak_${new Date(nowMs + 7 * 3_600_000).toISOString().slice(0, 10)}`;
       const j = kvGetJson<Record<string, number>>(k, {});
-      for (const a of s.lolos ? ["≥2 bendera Ponyin"] : s.alasan.map((x) => x.replace(/\s*[\d.]+%.*$/, "").replace(/\s*[\d.]+ SOL.*$/, "").replace(/\(.*$/, "").trim())) j[a] = (j[a] ?? 0) + 1;
+      for (const a of s.lolos ? ["≥2 bendera"] : s.alasan.map((x) => x.replace(/\s*[\d.]+%.*$/, "").replace(/\s*[\d.]+ SOL.*$/, "").replace(/\(.*$/, "").trim())) j[a] = (j[a] ?? 0) + 1;
       kvSetJson(k, j);
       continue;
     }
@@ -112,7 +129,7 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
       `🟢 pemicu: <b>${esc(r.caller)}</b>${labelPendek(rapor[r.caller.toLowerCase()])} ${r.aksi === "buy" ? "beli" : "call"}${usdBeli !== null ? ` <b>${Math.round(usdBeli).toLocaleString("en-US")}</b>` : ""}${r.mc_teks ? ` di MC ${k$(r.mc_teks)}` : ""} · via ${r.sumber}`,
       `✅ lolos saringan${s.label.length ? ` · ${s.label.join(" · ")}` : ""}`,
       holder ? `🧬 holder: <b>${holder.label ?? "?"}</b> · supply maks ${holder.maksSupplyPct?.toFixed(1) ?? "?"}% · ${holder.nCoinbase} dana Coinbase · ${holder.nCexLain} CEX lain${medianSaldo !== null && r.chain === "solana" ? ` · saldo top holder median ${medianSaldo.toFixed(2)} SOL` : ""}` : "🧬 holder: ❔",
-      nBendera ? `⚠ bendera Ponyin (1 dari 4): ${bendera.teks.join(" · ")}` : "🟩 0 dari 4 bendera Ponyin",
+      nBendera ? `⚠ bendera (1 dari 5): ${bendera.teks.join(" · ")}` : `🟩 0 dari 5 bendera${churn.volMc !== null ? ` · vol/MC ${churn.volMc.toFixed(1)}×` : ""}${churn.swapPerHolderJam !== null ? ` · swap/holder ${churn.swapPerHolderJam.toFixed(1)}/jam` : ""}`,
     ];
     if (kol.length) { baris.push("<b>KOL di dalam:</b>"); for (const p of kol) baris.push(`• ${esc(p.handle)}${labelPendek(rapor[p.handle.toLowerCase()])}: ${teksPosisi(p, s.mcap ?? r.mc_teks, nowMs)}`); }
     baris.push(`<code>${r.ca}</code>`);

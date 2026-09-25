@@ -2618,8 +2618,13 @@ export const ConfigSchema = z.object({
       freshMaks: z.number().default(0.3),                  // ① wallet fresh ≥ 30 %
       saldoMinSol: z.number().default(0.2),                 // ② median saldo SOL top-10 holder < 0,2 (Ponyin)
       pumpMaks: z.number().default(3),                      // ④ MC sekarang ≥ 3× MC saat sinyal
-    }).default({ freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3 }),
-  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksCekPerTick: 8, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3 } }),
+      // ⑤ CHURN BOT (26 Sep 2026, pemilik: "churn bot ini bisa diterapkan ke early") — ambang dari alert badidogbot MEMEBADI:
+      //   "churn_bot FAIL (swaps/holder=11.3/jam(>5); vol/MC=10.2x(>10 wash-suspect))", "vol/MC=25x(>20 wash)".
+      churnSwapPerHolderJam: z.number().default(5),         // ⑤ swap 1 jam ÷ holder > 5
+      churnVolMcMaks: z.number().default(10),               // ⑤ volume 1 jam ÷ MC > 10× (wash-suspect)
+      volMcTolak: z.number().default(20),                   // TOLAK langsung: volume 1 jam ÷ MC > 20× ("wash")
+    }).default({ freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20 }),
+  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksCekPerTick: 8, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20 } }),
   // TOPIK 🏆 TOP TIER TRADER (23 Sep 2026, pemilik): semua beli pertama trader inti + KOL bagus → src2/belajar/topTier.ts.
   topTier: z.object({
     aktif: z.boolean().default(true),
