@@ -207,3 +207,12 @@ Handle KOL X lain hanya punya 1 level masing-masing.
 - **Lilin 15m** tidak menangkap sumbu di dalam lilin untuk urutan sentuh-lalu-target. Target (dan syarat +15 %) dihitung mulai lilin sesudah lilin sentuh. Tembus < 0,85 sudah dihitung sejak lilin sentuh (konservatif).
 - **Tanpa stop dan biaya flat 3 %** mengikuti permintaan. Slippage mikro-kap Solana yang nyata bisa lebih besar.
 - **Survivorship:** token yang dibicarakan manusia di grup cenderung yang sedang ramai. Hasil mekanis pada token yang sama ikut menikmati seleksi ini, jadi perbandingan manusia vs mekanis tetap adil. Perbandingan terhadap populasi token lain tidak adil.
+
+---
+## KOREKSI DIREKTUR 25 Sep 20:30 — kesimpulan Jewawut di atas SALAH (metode uji tidak sesuai cara dia)
+Uji di atas memakai "jual semua 1,5× dalam 7 hari" dan "bertahan = dasar ≥ 0,85× level". Jewawut justru mengakumulasi di level,
+menahan drawdown 40–60 %, menambah di dip, dan TP dengan limit tinggi berminggu-minggu (tweet: "remuk gaes", "orang sabar dapat
+perkalian", "set limit TP di 1B"). Jalur harga nyata (candle GMGN 4h): PONS 39M → dasar 17,1M (0,44×) → puncak 677M (17,4×);
+INDEX 8,75M → 4,3M (0,49×) → 76M (8,7×); OPTIMUS 3M → 1,5M (0,49×) → 10,9M (3,6×); VEX 3,25M → 1,3M (0,39×) → 7,4M (2,3×, dia
+panen 1 Sep); ARGUS exit 20M untung ±30 %. Hasil nyata 5/5 untung. Simulasi aturan TJ (10/20/70, jual semua 3× rata-rata, tanpa
+SL): ±+130 %/token sebelum biaya. Pelajaran: meniru trader = ukur dengan horizon & exit trader itu, bukan aturan exit kita.
