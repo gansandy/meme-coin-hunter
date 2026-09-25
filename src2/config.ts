@@ -2684,7 +2684,14 @@ export const ConfigSchema = z.object({
     // Solana: "gmgn" (wallet GMGN) | "jupiter" (wallet sendiri, kunci & setelan gmgnTrade.cv.jupiter) | "jupiter-simulasi" (tanpa kirim).
     // Level tambahan selalu memakai eksekutor posisi yang sudah ada. Chain EVM selalu GMGN.
     eksekutorSolana: z.enum(["gmgn", "jupiter", "jupiter-simulasi"]).default("gmgn"),
-  }).default({ aktif: false, modalTjUsd: 20, chains: ["robinhood", "solana"], maksTokenAktif: 5, tpX: 3, antiKejarKali: 1.05, maksUmurIsiMenit: 30, horizonHari: 14, eksekutorSolana: "gmgn" }),
+    // EXIT GAYA JEWAWUT (25 Sep 2026, pemilik: "dia profit, kamu bilang rugi"): "modalDulu" = jual porsiModalDulu di modalDuluX ×
+    // rata-rata (modal kembali, QUBIT: jual modal di 2,6×), sisa (moonbag) dijual di moonbagX × (PONS: TP bertahap sampai limit 1B,
+    // INDEX 8,9M → 76M) — tanpa SL, drawdown 40–60 % sebelum lari adalah pola normal. "semua" = perilaku lama (jual semua di tpX).
+    exitMode: z.enum(["modalDulu", "semua"]).default("modalDulu"),
+    modalDuluX: z.number().min(1.1).default(2),
+    porsiModalDulu: z.number().min(0.05).max(0.95).default(0.5),
+    moonbagX: z.number().min(1.5).default(10),
+  }).default({ aktif: false, modalTjUsd: 20, chains: ["robinhood", "solana"], maksTokenAktif: 5, tpX: 3, antiKejarKali: 1.05, maksUmurIsiMenit: 30, horizonHari: 14, eksekutorSolana: "gmgn", exitMode: "modalDulu", modalDuluX: 2, porsiModalDulu: 0.5, moonbagX: 10 }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —

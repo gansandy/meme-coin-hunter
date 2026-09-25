@@ -341,22 +341,27 @@ function konfirmasi(kunci: string, syarat: boolean): boolean {
  * Jual 100 % posisi TJ (semua level) di bawah kunci token; semua level tangga token ditutup SEBELUM jual (keputusan keluar
  * final — tidak ada beli level lagi walau jual gagal dan dicoba ulang). true = jual terkirim & dibukukan.
  */
-export async function jualTj(lp0: LivePositionRow, alasan: string): Promise<boolean> {
+export async function jualTj(lp0: LivePositionRow, alasan: string, porsi = 1): Promise<boolean> {
   const pemilik = pemilikBaru();
   if (!ambilKunciToken(lp0.chain, lp0.token_address, pemilik)) { logger.info(`TJ #${lp0.id}: jual ditunda — token sedang dikunci`); return false; }
   try {
     const lp = getLivePosition(lp0.id);
     if (!lp || lp.status !== "OPEN" || lp.sisa_bps <= 0) { kvSet(`live_tj_keluar_${lp0.id}`, ""); return false; }
-    tutupTanggaToken(lp.chain, lp.token_address, `keluar: ${alasan}`);
+    tutupTanggaToken(lp.chain, lp.token_address, `keluar: ${alasan}`); // jual pertama (juga "modal dulu") menutup level sisa
     const kG = `live_tj_gagal_jual_${lp.id}`;
     const g = kvGetJson<{ n: number; pada: number } | null>(kG, null);
     if (g && g.n >= MAKS_GAGAL_JUAL && deps.sekarang() - g.pada < 30 * 60_000) return false;
     logger.info(`TJ #${lp.id} $${lp.symbol ?? "?"}: ${alasan}`);
-    const ok = await deps.jualLive(lp, 1, alasan);
+    const ok = await deps.jualLive(lp, porsi, alasan);
     if (ok) {
-      kvSet(`live_tj_keluar_${lp.id}`, ""); kvSet(kG, "");
+      kvSet(kG, "");
       const s = getLivePosition(lp.id);
-      deps.notify(`🪜 TJ #${lp.id} $${lp.symbol ?? "?"}: KELUAR 100 % (${alasan}). Semua level tangga token ini ditutup${s && s.status === "CLOSED" && s.pnl_usd !== null ? ` · PnL ${s.pnl_usd >= 0 ? "+" : "−"}$${Math.abs(s.pnl_usd).toFixed(2)}` : ""}.`);
+      if (porsi < 1) {
+        deps.notify(`🪜 TJ #${lp.id} $${lp.symbol ?? "?"}: AMBIL MODAL ${Math.round(porsi * 100)} % (${alasan}). Sisa bag jalan sampai ${getConfig().tanggaLive.moonbagX}× rata-rata, tanpa SL; level tangga sisa ditutup.`);
+      } else {
+        kvSet(`live_tj_keluar_${lp.id}`, "");
+        deps.notify(`🪜 TJ #${lp.id} $${lp.symbol ?? "?"}: KELUAR 100 % (${alasan}). Semua level tangga token ini ditutup${s && s.status === "CLOSED" && s.pnl_usd !== null ? ` · PnL ${s.pnl_usd >= 0 ? "+" : "−"}$${Math.abs(s.pnl_usd).toFixed(2)}` : ""}.`);
+      }
     } else {
       const n = (g?.n ?? 0) + 1;
       kvSetJson(kG, { n, pada: deps.sekarang() });
@@ -419,7 +424,17 @@ async function keluarTick(): Promise<void> {
       if (!harga || !(harga > 0)) continue;
       const x = harga / rata;
       kvSetJson(`live_tj_x_${lp.id}`, { x, rata, pada: now });
-      if (konfirmasi(`live_tj_tp_n_${lp.id}`, x >= tl.tpX)) {
+      if (tl.exitMode === "modalDulu") {
+        // gaya Jewawut: ambil modal sekali di modalDuluX, sisa (moonbag) di moonbagX — keduanya dua tick berturut
+        const sudahModal = !!kvGet(`live_tj_modal_${lp.id}`);
+        if (!sudahModal && konfirmasi(`live_tj_md_n_${lp.id}`, x >= tl.modalDuluX)) {
+          kvSet(`live_tj_md_n_${lp.id}`, "");
+          if (await jualTj(lp, `TJ_MODAL ${tl.modalDuluX}× harga ${x.toFixed(2)}× rata-rata tertimbang ${rata.toPrecision(4)}`, tl.porsiModalDulu)) kvSet(`live_tj_modal_${lp.id}`, String(now));
+        } else if (sudahModal && konfirmasi(`live_tj_tp_n_${lp.id}`, x >= tl.moonbagX)) {
+          kvSet(`live_tj_tp_n_${lp.id}`, "");
+          await jualTj(lp, `TJ_MOONBAG ${tl.moonbagX}× harga ${x.toFixed(2)}× rata-rata tertimbang ${rata.toPrecision(4)}`);
+        }
+      } else if (konfirmasi(`live_tj_tp_n_${lp.id}`, x >= tl.tpX)) {
         kvSet(`live_tj_tp_n_${lp.id}`, "");
         await jualTj(lp, `TJ_${tl.tpX}X harga ${x.toFixed(2)}× rata-rata tertimbang ${rata.toPrecision(4)}`);
       }

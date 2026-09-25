@@ -123,7 +123,7 @@ const tlAwal = JSON.parse(JSON.stringify(cfg.tanggaLive)) as typeof cfg.tanggaLi
 function aturConfig(): void {
   Object.assign(cfg.gmgnTrade, JSON.parse(JSON.stringify(gAwal)));
   cfg.hanyaData.aktif = false; cfg.hanyaData.varianIzin = []; cfg.hanyaData.jobIzin = [...hdAwal.jobIzin];
-  cfg.tanggaLive = { aktif: true, modalTjUsd: 20, chains: ["robinhood", "solana"], maksTokenAktif: 5, tpX: 3, antiKejarKali: 1.05, maksUmurIsiMenit: 30, horizonHari: 14, eksekutorSolana: "gmgn" };
+  cfg.tanggaLive = { aktif: true, modalTjUsd: 20, chains: ["robinhood", "solana"], maksTokenAktif: 5, tpX: 3, antiKejarKali: 1.05, maksUmurIsiMenit: 30, horizonHari: 14, eksekutorSolana: "gmgn", exitMode: "semua", modalDuluX: 2, porsiModalDulu: 0.5, moonbagX: 10 };
   const g = cfg.gmgnTrade;
   g.aktif = true; g.konfirmasi = false; g.chains = ["robinhood", "solana"]; g.walletSolana = "WalletGmgnUji1111111111111111111111111111111";
   g.maksPosisiLive = 20; g.maksBeliPerJam = 100; g.maksPosisiChain = { solana: 20, robinhood: 20 }; g.maksBeliPerJamChain = { solana: 100, robinhood: 100 }; g.maksBeliPerTokenPerHari = 1;
@@ -157,6 +157,10 @@ function jualMock(lp0: LivePositionRow, fraction: number, alasan: string): Promi
   if (lp.status !== "OPEN" || lp.sisa_bps <= 0) return Promise.resolve(false);
   jualPanggil.push({ id: lp.id, fraction, alasan });
   if (jualPerilaku === "gagal") return Promise.resolve(false);
+  if (fraction < 1) { // jual sebagian ("modal dulu"): sisa_bps berkurang, posisi tetap OPEN
+    updateLivePositionAfterSell(lp.id, Math.round(lp.sisa_bps * (1 - fraction)), lp.usd_in * 2 * fraction, 0);
+    return Promise.resolve(true);
+  }
   updateLivePositionAfterSell(lp.id, 0, lp.usd_in * 3, 0);
   const s = getLivePosition(lp.id)!;
   closeLivePosition(lp.id, s.usd_out - s.usd_in, null);
@@ -393,6 +397,33 @@ console.log("\n6. EXIT — jual SEMUA di 3× rata-rata tertimbang (dua tick), ta
   jam += 86_400_000 + 60_000; await tjTick(); await tjTick();
   ok("hari ke-14 → notifikasi NILAI ULANG sekali, TIDAK dijual", notifs.filter((t) => /NILAI ULANG/.test(t)).length === 1 && jualPanggil.length === 0 && getLivePosition(lpH.id)!.status === "OPEN");
   ok("barisPmTj memuat posisi terbuka", barisPmTj().some((b) => new RegExp(`#${lpH.id}`).test(b)), barisPmTj().join(" | "));
+}
+
+console.log("\n6b. EXIT GAYA JEWAWUT (modalDulu): jual 50 % di 2× rata-rata, sisa di 10×, tanpa SL");
+{
+  const d = dbBaru();
+  cfg.tanggaLive.exitMode = "modalDulu";
+  const ca = "0xmodal00000000000000000000000000000000001";
+  const id = tangga(d, ca);
+  hargaIsiBeli = 0.01; isi(d, id, 0, 14_900_000); mcKini = 14_900_000; await tjTick();
+  const lp = tjBuka(d)[0]!;
+  harga = 0.0199; await tjTick(); await tjTick();
+  ok("1,99× → tidak menjual", jualPanggil.length === 0);
+  harga = 0.001; for (let i = 0; i < 3; i++) await tjTick();
+  ok("turun −90 % → tetap TIDAK dijual (tanpa SL)", jualPanggil.length === 0 && getLivePosition(lp.id)!.status === "OPEN");
+  harga = 0.02; await tjTick();
+  ok("2× tick pertama → belum menjual", jualPanggil.length === 0);
+  await tjTick();
+  ok("2× tick kedua → jual 50 % sekali (TJ_MODAL), posisi tetap OPEN", jualPanggil.length === 1 && jualPanggil[0]!.fraction === 0.5 && /TJ_MODAL/.test(jualPanggil[0]!.alasan) && getLivePosition(lp.id)!.status === "OPEN", JSON.stringify(jualPanggil));
+  ok("notify AMBIL MODAL", notifs.some((t) => /AMBIL MODAL 50 %/.test(t)));
+  harga = 0.05; for (let i = 0; i < 3; i++) await tjTick();
+  ok("5× sesudah ambil modal → tidak menjual lagi", jualPanggil.length === 1);
+  harga = 0.1; await tjTick(); await tjTick();
+  ok("10× dua tick → jual SISA 100 % (TJ_MOONBAG), CLOSED", jualPanggil.length === 2 && jualPanggil[1]!.fraction === 1 && /TJ_MOONBAG/.test(jualPanggil[1]!.alasan) && getLivePosition(lp.id)!.status === "CLOSED", JSON.stringify(jualPanggil));
+  ok("level sisa ditutup sesudah ambil modal", statusLv(d, id, 1) === "TUTUP" && statusLv(d, id, 2) === "TUTUP");
+  const bawaan = ConfigSchema.shape.tanggaLive.parse(undefined);
+  ok("bawaan config = modalDulu 2×/50 %/10×", bawaan.exitMode === "modalDulu" && bawaan.modalDuluX === 2 && bawaan.porsiModalDulu === 0.5 && bawaan.moonbagX === 10);
+  cfg.tanggaLive.exitMode = "semua";
 }
 
 console.log("\n7. KELUAR MANUAL (CLI tangga-kol.ts keluar <ca> --ya) & jual gagal");
