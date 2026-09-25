@@ -51,3 +51,12 @@ sebelum apa pun dipakai untuk uang.
 Tolong periksa 5 kecurigaan di atas, tandai mana yang SALAH/menyesatkan, dan beri urutan perbaikan + uji termurah untuk membuktikan data
 benar (mis. rekonsiliasi 8 pilihan RINGKASAN HARIAN 25 Sep harus 8/8 terdeteksi). Aku tidak akan memakai BDY/dompet pemenang untuk
 uang sebelum rekonsiliasi itu lulus.
+
+## UPDATE 26 Sep ±04:00 WIB — kecurigaan #1 TERBUKTI & diperbaiki
+- Reaksi 👍 kini direkam (migrasi 152 `badi_reaksi`, sesi pengguna: pesan masuk + update reaksi + pindai ulang 5 mnt ≤24 j; commit c… ).
+  Telegram MEMBERI daftar pemberi reaksi (bisaLihatDaftar 11/11); Badidoyo dikenali dari hash user id = `anggota#ba34f5` → `mrbadidoyo`.
+- Rekonsiliasi RINGKASAN HARIAN 25 Sep (`src2/alat/rekonsiliasi-badi.ts --tanggal=2026-09-25 --telegram`): **7/8** terdeteksi —
+  PEPEBOT & MIC (CA grade A + First Call), RWA/SWARM/BTS/ECAT/ONIT (👍 Badidoyo pada pesan badidog). Superbowl: TIDAK ada 👍; pesan
+  badidogbot langsung di topik CA grade A (01:55, sebelum dia mengatur ulang topik) — di jam yang sama ASSCAT & PRINTER juga masuk
+  CA grade A oleh bot dan dia tulis "Skip" → pesan bot di CA grade A BUKAN pilihan otomatis. Kuterima 7/8 dan catat Superbowl sebagai
+  batas aturan (aped tanpa tanda). Pilihan 👍 hanya memicu sejak dilihat (tumpukan pindaian pertama tidak memicu → tanpa look-ahead).
