@@ -137,7 +137,7 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
     const lahirS = num(raw.creation_timestamp) || num((raw.pool as Record<string, unknown> | undefined)?.creation_timestamp) || num(raw.open_timestamp);
     const umur = lahirS ? (nowMs - lahirS * 1000) / 60_000 : null;
     const batasUmur = r.sumber === "memebadi" ? (cfg.umurMaksMenitBadi > 0 ? cfg.umurMaksMenitBadi : Infinity) : cfg.umurMaksMenit;
-    if (umur === null || umur > batasUmur) { out.tua++; continue; }
+    if (umur === null || umur > batasUmur) { out.tua++; kvSetJson(`early_alasan_${kunci}`, { pada: nowMs, hasil: "tua", pemicu: `${r.caller} via ${r.sumber}`, alasan: [umur === null ? "umur tak terbaca" : `umur ${Math.round(umur)} mnt > ${batasUmur} mnt`] }); continue; }
     out.baru++;
     const s = nilaiSaringan({ sec, info: info ? { raw: info.raw, mcap: info.mcap, price: info.price } : null, traders, chain: r.chain, nowMs },
       { ...getConfig().conviction.saringan, newPairJam: getConfig().bukuCall.wallet.newPairJam });
@@ -156,6 +156,7 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
     if (s.lolos && churn.wash) { s.lolos = false; s.alasan.push(`wash vol/MC ${churn.volMc!.toFixed(0)}× (>${cfg.bendera.volMcTolak})`); }
     if (!s.lolos || nBendera >= 2) {
       out.ditolak++;
+      kvSetJson(`early_alasan_${kunci}`, { pada: nowMs, hasil: "tolak", pemicu: `${r.caller} via ${r.sumber}`, alasan: s.lolos ? [] : s.alasan, bendera: bendera.teks, nBendera });
       const k = `early_tolak_${new Date(nowMs + 7 * 3_600_000).toISOString().slice(0, 10)}`;
       const j = kvGetJson<Record<string, number>>(k, {});
       for (const a of s.lolos ? ["≥2 bendera"] : s.alasan.map((x) => x.replace(/\s*[\d.]+%.*$/, "").replace(/\s*[\d.]+ SOL.*$/, "").replace(/\(.*$/, "").trim())) j[a] = (j[a] ?? 0) + 1;
@@ -179,6 +180,7 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
     const teks = denganTautan(r.chain, r.ca, baris.join("\n"));
     notifyPipa("early", teks);
     jam.push(nowMs); out.kartu++;
+    kvSetJson(`early_alasan_${kunci}`, { pada: nowMs, hasil: "kartu", pemicu: `${r.caller} via ${r.sumber}`, alasan: [], bendera: bendera.teks, nBendera });
     try {
       db.prepare(`INSERT OR IGNORE INTO buku_call (sumber, chat_id, msg_id, pengirim_mentah, caller, jenis_caller, aksi, chain, ca, pada, mc_teks, mc_jenis, pertama_di_chat, pertama_global, label_risiko, teks)
         VALUES ('early', NULL, ?, 'early', ?, 'bot', 'call', ?, ?, ?, ?, 'mcap', 1, 0, ?, ?)`)

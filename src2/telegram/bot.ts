@@ -864,6 +864,24 @@ export async function startBot(): Promise<boolean> {
   bot.command("live", (ctx) => ctx.reply(statusLiveTeks()));
 
   // ---- UJI $20 PEMILIK (25 Sep 2026: "pakai conviction dan support", Solana) — saklar live varian TJ, HANYA ditekan pemilik ----
+  // /kenapa <CA> (26 Sep, pemilik: "CA ini di Badi ada kok ga dikirim?") — keputusan EARLY terakhir untuk CA itu: dicek atau tidak, pemicu, alasan tolak/bendera.
+  bot.command("kenapa", async (ctx) => {
+    const ca = String(ctx.match ?? "").trim().split(/\s+/)[0] ?? "";
+    if (!ca) { await ctx.reply("Pakai: /kenapa <CA>"); return; }
+    const w = (t: number) => new Date(t + 7 * 3_600_000).toISOString().slice(5, 16).replace("T", " ");
+    const baris: string[] = [];
+    for (const ch of ["solana", "robinhood", "bsc", "base"]) {
+      const j = kvGetJson<{ pada: number; hasil: string; pemicu: string; alasan: string[]; bendera?: string[]; nBendera?: number } | null>(`early_alasan_${ch}|${ca}`, null);
+      if (!j) continue;
+      const hasil = j.hasil === "kartu" ? "✅ kartu EARLY dikirim" : j.hasil === "tua" ? "⏳ tidak dicek: token terlalu tua" : "❌ ditolak saringan early";
+      baris.push(`${ch.toUpperCase()} · ${w(j.pada)} WIB · ${hasil}`, `pemicu: ${j.pemicu}`);
+      if (j.alasan?.length) baris.push(`alasan: ${j.alasan.join("; ")}`);
+      if (j.bendera?.length) baris.push(`bendera (${j.nBendera ?? j.bendera.length}): ${j.bendera.join(" · ")}`);
+    }
+    if (!baris.length) baris.push("Early belum pernah memeriksa CA ini: tidak ada pemicu (beli KOL/call grup ≤ 10 mnt, atau pilihan Badidoyo: CA grade A / First Call / 👍).");
+    await ctx.reply(baris.join("\n"));
+  });
+
   bot.command("uji20", async (ctx) => {
     // /uji20            → status + tombol nyalakan
     // /uji20 on         → tombol nyalakan
