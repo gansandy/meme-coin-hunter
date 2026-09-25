@@ -16,6 +16,7 @@ import { alasanScamTransferIn, ringkasTransferIn, TAG_KOL } from "../keputusan/s
 import { nilaiHolderNewPair, type HolderMentah } from "./bukuCallWallet.js";
 import { notifyPipa } from "../events.js";
 import { denganTautan } from "../pipa/kartu.js";
+import { teksSisaBanyak } from "./sisaBagOnchain.js";
 import { logger } from "../util/logger.js";
 import { bacaRaporKol, type RaporKol } from "./kolRapor.js";
 import { ambilPosisi, teksPosisi } from "./posisiKol.js";
@@ -333,8 +334,11 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     if (holder) baris.push(`🧬 holder new pair: <b>${holder.label ?? "?"}</b> · ${holder.nCoinbase} dana Coinbase · ${holder.nCexLain} CEX lain${holder.alasan.length ? ` · ⚠ ${holder.alasan.join("; ")}` : ""}`);
     baris.push("<b>KOL di dalam:</b>");
     const posisi = ambilPosisi(db, a.chain!, a.ca!, nowMs - cfg.jendelaHari * 86_400_000);
-    for (const k of h.kol.slice(0, 8)) { const p = posisi.get(k.handle.toLowerCase()); if (p) { baris.push(`${k.bagus ? "⭐" : traderInti.has(k.handle.toLowerCase()) ? "🔹" : "•"} ${esc(k.handle)}${labelPendek(rapor[k.handle.toLowerCase()])}: ${teksPosisi(p, s.mcap ?? a.mcap_usd, nowMs)}`); continue; }
-      baris.push(`${k.bagus ? "⭐" : traderInti.has(k.handle.toLowerCase()) ? "🔹" : "•"} ${esc(k.handle)}${labelPendek(rapor[k.handle.toLowerCase()])} — ${k.nBeli}× beli $${Math.round(k.usd).toLocaleString("en-US")}${k.nJual ? `, ${k.nJual}× jual` : ", belum ada jual teramati"} · MC beli ${k$(k.mcMin)}–${k$(k.mcMaks)}`); }
+    // SISA BAG ON-CHAIN (25 Sep): saldo token di dompet KOL yang kita kenal (belajar/sisaBagOnchain.ts), maks 6 RPC.
+    const onchain = await teksSisaBanyak(db, a.chain!, a.ca!, h.kol.slice(0, 8).map((k) => k.handle), nowMs).catch(() => new Map<string, string>());
+    const oc = (hd: string) => { const t = onchain.get(hd.toLowerCase()); return t ? ` · ${t}` : ""; };
+    for (const k of h.kol.slice(0, 8)) { const p = posisi.get(k.handle.toLowerCase()); if (p) { baris.push(`${k.bagus ? "⭐" : traderInti.has(k.handle.toLowerCase()) ? "🔹" : "•"} ${esc(k.handle)}${labelPendek(rapor[k.handle.toLowerCase()])}: ${teksPosisi(p, s.mcap ?? a.mcap_usd, nowMs)}${oc(k.handle)}`); continue; }
+      baris.push(`${k.bagus ? "⭐" : traderInti.has(k.handle.toLowerCase()) ? "🔹" : "•"} ${esc(k.handle)}${labelPendek(rapor[k.handle.toLowerCase()])} — ${k.nBeli}× beli $${Math.round(k.usd).toLocaleString("en-US")}${k.nJual ? `, ${k.nJual}× jual` : ", belum ada jual teramati"} · MC beli ${k$(k.mcMin)}–${k$(k.mcMaks)}${oc(k.handle)}`); }
     if (kolLain.length) baris.push(`🧾 juga beli 24 j (leaderboard/degentape): ${kolLain.slice(0, 8).map((r) => `${esc(r.caller)}${labelPendek(rapor[r.caller.toLowerCase()])}${r.n > 1 ? ` (${r.n} beli)` : ""}`).join(", ")}`);
     if (kolWallet.length) baris.push(`👛 wallet KOL lain terdeteksi di top trader: ${kolWallet.slice(0, 6).map((r) => `${esc(String(r.n))}${labelPendek(rapor[String(r.n).toLowerCase()])}`).join(", ")}`);
     if (ssw.length) baris.push(`🧠 Super Smart Wallet di dalam: ${ssw.length}`);
@@ -414,7 +418,7 @@ export function sisaBagKol(jual: Array<{ handle: string; pada: number; porsi: nu
 }
 
 /** FUNGSI MURNI: peristiwa sejak update terakhir → baris kartu update (kosong = tidak ada yang perlu dikabarkan). */
-export function susunUpdate(ev: PeristiwaUpdate[], riwayatBeli: Map<string, number>, rapor: Record<string, RaporKol> = {}, sisaBag: Map<string, number | null> = new Map()): string[] {
+export function susunUpdate(ev: PeristiwaUpdate[], riwayatBeli: Map<string, number>, rapor: Record<string, RaporKol> = {}, sisaBag: Map<string, number | null> = new Map(), onchain: Map<string, string> = new Map()): string[] {
   const baris: string[] = [];
   const perKol = new Map<string, PeristiwaUpdate[]>();
   // dedup lintas feed: peristiwa beli/jual yang sama (handle + jenis + ember 2 mnt) cukup sekali; simpan yang punya $
@@ -427,7 +431,8 @@ export function susunUpdate(ev: PeristiwaUpdate[], riwayatBeli: Map<string, numb
     if (beli.length) {
       const sebelum = riwayatBeli.get(arr[0]!.handle.toLowerCase()) ?? 0;
       const usd = beli.reduce((x, e) => x + (e.usd ?? 0), 0), mc = beli[beli.length - 1]!.mc;
-      baris.push(`➕ <b>${nama}</b> ${sebelum ? `tambah posisi (beli ke-${sebelum + beli.length})` : "BARU masuk"}${usd ? ` $${Math.round(usd).toLocaleString("en-US")}` : ""}${mc ? ` · MC ${k$(mc)}` : ""}${beli.length > 1 ? ` · ${beli.length}× beli` : ""}`);
+      const ocB = jual.length ? "" : onchain.get(arr[0]!.handle.toLowerCase()); // bila juga jual, sisa on-chain ditulis di baris jual
+      baris.push(`➕ <b>${nama}</b> ${sebelum ? `tambah posisi (beli ke-${sebelum + beli.length})` : "BARU masuk"}${usd ? ` $${Math.round(usd).toLocaleString("en-US")}` : ""}${mc ? ` · MC ${k$(mc)}` : ""}${beli.length > 1 ? ` · ${beli.length}× beli` : ""}${ocB ? ` · ${ocB}` : ""}`);
     }
     if (jual.length) {
       // berapa banyak: $ jual, porsi bag per transaksi, sisa bag kumulatif (semua jual teramati), kelipatan jual
@@ -438,7 +443,8 @@ export function susunUpdate(ev: PeristiwaUpdate[], riwayatBeli: Map<string, numb
       const habis = sisa !== undefined && sisa !== null && sisa <= 0.02;
       const teksPorsi = habis ? "<b>HABIS (jual semua)</b>"
         : porsi.length ? `jual ${porsi.map((v) => `${Math.round(v * 100)}%`).join(" + ")} bag${sisa !== undefined && sisa !== null ? ` · sisa ±${Math.round(sisa * 100)}%` : ""}` : "porsi bag tidak diketahui";
-      baris.push(`🔴 <b>${nama}</b> JUAL${jual.length > 1 ? ` ${jual.length}×` : ""}${usdJ ? ` $${Math.round(usdJ).toLocaleString("en-US")}` : ""} · ${teksPorsi}${diX ? ` · di ${diX}×` : ""}${jual[jual.length - 1]!.mc ? ` · MC ${k$(jual[jual.length - 1]!.mc)}` : ""}`);
+      const ocJ = onchain.get(arr[0]!.handle.toLowerCase());
+      baris.push(`🔴 <b>${nama}</b> JUAL${jual.length > 1 ? ` ${jual.length}×` : ""}${usdJ ? ` $${Math.round(usdJ).toLocaleString("en-US")}` : ""} · ${teksPorsi}${diX ? ` · di ${diX}×` : ""}${jual[jual.length - 1]!.mc ? ` · MC ${k$(jual[jual.length - 1]!.mc)}` : ""}${ocJ ? ` · ${ocJ}` : ""}`);
     }
     const th = arr.filter((e) => e.jenis === "thesis" && e.teks);
     if (th.length) baris.push(`📝 thesis baru <b>${nama}</b>: "${esc(th[th.length - 1]!.teks!.replace(/\s+/g, " ").slice(0, 140))}"`);
@@ -476,7 +482,8 @@ export async function convictionUpdateTick(nowMs = Date.now()): Promise<number> 
     for (const e of ember) { const h = e.split("|")[0]!; riwayat.set(h, (riwayat.get(h) ?? 0) + 1); }
     const sisaBag = sisaBagKol((db.prepare("SELECT handle, pada, teks FROM kol_alert WHERE ca = ? AND chain = ? AND arah IN ('jual','sell')").all(t.ca, t.chain) as Array<{ handle: string; pada: number; teks: string | null }>)
       .map((r) => ({ handle: r.handle, pada: r.pada, porsi: infoJualAlert(r.teks).porsi })));
-    const baris = susunUpdate(ev, riwayat, bacaRaporKol(), sisaBag);
+    const onchain = await teksSisaBanyak(db, t.chain, t.ca, ev.filter((e) => e.jenis !== "thesis").map((e) => e.handle), nowMs).catch(() => new Map<string, string>());
+    const baris = susunUpdate(ev, riwayat, bacaRaporKol(), sisaBag, onchain);
     t.updatePada = nowMs; berubah = true;
     if (!baris.length) continue;
     const mcAkhir = [...ev].reverse().find((e) => e.mc)?.mc ?? null;
