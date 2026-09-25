@@ -18,6 +18,7 @@ import { denganTautan } from "../pipa/kartu.js";
 import { logger } from "../util/logger.js";
 import { daftarTopTier } from "./topTier.js";
 import { cekAkunX, nilaiAkunX } from "./akunX.js";
+import { uraiPesanBdy, type PesanBdy } from "../dagang/bdy.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}k`);
@@ -57,6 +58,31 @@ export function churnBot(d: { swaps1h: number | null; holder: number | null; vol
 
 interface Baris { id: number; sumber: string; msg_id: number | null; caller: string; jenis_caller: string; chain: string; ca: string; pada: number; mc_teks: number | null; aksi: string; teks: string | null }
 
+/**
+ * CA BAGUS DARI BADI → pemicu EARLY (26 Sep 2026, pemilik: "CA bagus dari Badi dimasukkan ke early gancrypto, tetap ikut filter early").
+ * "CA bagus" = PILIHAN Badidoyo yang sama dengan varian BDY (dagang/bdy.ts uraiPesanBdy): CA di topik "CA grade A" dari pengirim
+ * bdy.pengirim atau kartu TokenScan "First Call by mrbadidoyo @". Semua saringan early tetap berlaku (umur, forensik, 6 bendera).
+ * Kursor sendiri (kv early_badi_kursor, id badi_pesan); baris backfill diabaikan. id negatif = asal badi_pesan (tidak memajukan kursor buku_call).
+ */
+function pilihanBadiBaru(db: ReturnType<typeof getDb>): Baris[] {
+  try {
+    const k = Number(kvGet("early_badi_kursor") ?? NaN);
+    if (!Number.isFinite(k)) { kvSet("early_badi_kursor", String((db.prepare("SELECT MAX(id) m FROM badi_pesan").get() as { m: number | null }).m ?? 0)); return []; }
+    const rows = db.prepare(`SELECT id, pada_pesan, kanal, msg_id, pengirim, teks, ca_json, ticker, mcap_saat FROM badi_pesan
+      WHERE id > ? AND backfill = 0 ORDER BY id LIMIT 200`).all(k) as Array<PesanBdy>;
+    if (!rows.length) return [];
+    kvSet("early_badi_kursor", String(rows[rows.length - 1]!.id));
+    const pengirim = getConfig().bdy.pengirim;
+    const out: Baris[] = [];
+    for (const r of rows) {
+      const a = uraiPesanBdy(r, pengirim);
+      if (a?.jenis !== "pilih") continue;
+      for (const ca of a.ca) out.push({ id: -r.id, sumber: "memebadi", msg_id: r.msg_id, caller: a.pemicu === "first_call" ? "badidoyo (First Call)" : "badidoyo (CA grade A)", jenis_caller: "manusia", chain: "solana", ca, pada: r.pada_pesan, mc_teks: a.acuanMc, aksi: "call", teks: a.sym ? `$${a.sym}` : null });
+    }
+    return out;
+  } catch { return []; } // tabel badi_pesan belum ada
+}
+
 export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kartu: number; ditolak: number; tua: number }> {
   const cfg = getConfig().early;
   const out = { baru: 0, kartu: 0, ditolak: 0, tua: 0 };
@@ -68,6 +94,7 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
     `SELECT id, sumber, msg_id, caller, jenis_caller, chain, ca, pada, mc_teks, aksi, teks FROM buku_call
      WHERE id > ? AND chain IS NOT NULL AND aksi IN ('buy','call') AND jenis_caller != 'bot' AND sumber NOT IN ('conviction','early') ORDER BY id LIMIT 2000`,
   ).all(kursor) as Baris[];
+  rows.unshift(...pilihanBadiBaru(db)); // pilihan Badidoyo didahulukan (sedikit, dan jangan terpotong maksCekPerTick)
   if (!rows.length) return out;
   let idSelesai = kursor; // kursor maju hanya sampai baris yang benar-benar diproses (batas per tick)
   const jam = kvGetJson<number[]>("early_kirim_jam", []).filter((t) => nowMs - t < 3_600_000);
@@ -76,7 +103,7 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
   const top = daftarTopTier();
   for (const r of rows) {
     if (out.baru + out.ditolak + out.tua >= cfg.maksCekPerTick) break; // sisa baris diproses tick berikutnya
-    idSelesai = r.id;
+    if (r.id > 0) idSelesai = r.id; // baris badi (id negatif) punya kursor sendiri
     if (!cfg.chains.includes(r.chain) || nowMs - r.pada > 10 * 60_000) continue; // alpha basi (> 10 mnt) bukan "early"
     // PEMICU HARUS ALPHA BAGUS (pemilik 23 Sep, jam pertama: 24 kartu, hampir semua wallet degentape ⚡cepat jual di MC 4–15k):
     //  - pemicu berlabel rapor cepat jual / sampah diabaikan;
