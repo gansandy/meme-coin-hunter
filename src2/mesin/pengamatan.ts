@@ -14,6 +14,7 @@ import { fetchPairsForTokens } from "../collectors/dexscreener.js";
 import type { Chain } from "../collectors/types.js";
 import { creditEarlyHoldersForToken } from "../belajar/walletrep.js";
 import { getDb, kvGet, kvSet } from "../db/database.js";
+import { tokenBerAlertKol } from "../db/tokenAlert.js";
 import { isHostBanned } from "../util/http.js";
 import { logger } from "../util/logger.js";
 import { isPaused } from "./penilaian.js";
@@ -43,19 +44,24 @@ const atensiTerakhir = new Map<number, number>();
 /** Token ber-atensi bertahan (≥ 3 handle alert beli, tersebar ≥ 2 hari, alert terakhir ≤ 7 hari). */
 export function daftarTokenAtensi(kini = Date.now(), maks = ATENSI_MAKS, dbUji?: { prepare: (sql: string) => { all: (...p: unknown[]) => unknown[] } }): number[] {
   try {
-    // Dihitung dari sisi ALERT dulu (indeks idx_kol_alert_lower_ca) lalu baru dipetakan ke tokens —
-    // menghindari satu pencarian indeks per baris tokens tiap tick.
-    const rows = (dbUji ?? getDb()).prepare(
-      `SELECT t.id id FROM (
-           SELECT lower(ca) ca, COUNT(DISTINCT handle) h, MAX(pada) terakhir
-             FROM kol_alert WHERE pada > ? AND (arah IS NULL OR arah = 'beli')
-            GROUP BY lower(ca)
-           HAVING COUNT(DISTINCT handle) >= ? AND MAX(pada) - MIN(pada) >= ?) a
-         JOIN tokens t ON lower(t.address) = a.ca
-        WHERE t.status <> 'RUGGED'
-        ORDER BY a.terakhir DESC LIMIT ?`,
-    ).all(kini - ATENSI_UMUR_MS, ATENSI_HANDLE_MIN, ATENSI_RENTANG_MS, Math.floor(maks)) as Array<{ id: number }>;
-    return rows.map((r) => r.id);
+    // Dihitung dari sisi ALERT dulu lalu dipetakan ke tokens per CA lewat indeks (chain, lower(address)). 25 Sep 2026: join
+    // `lower(t.address) = a.ca` tanpa chain memindai SELURUH tokens (11 dtk per tick di server) — kini `chain IN (…)` berindeks.
+    const d = dbUji ?? getDb();
+    const alert = d.prepare(
+      `SELECT lower(ca) ca, MAX(pada) terakhir
+         FROM kol_alert WHERE pada > ? AND (arah IS NULL OR arah = 'beli')
+        GROUP BY lower(ca)
+       HAVING COUNT(DISTINCT handle) >= ? AND MAX(pada) - MIN(pada) >= ?
+        ORDER BY terakhir DESC`,
+    ).all(kini - ATENSI_UMUR_MS, ATENSI_HANDLE_MIN, ATENSI_RENTANG_MS) as Array<{ ca: string }>;
+    const CH = ["solana", "bsc", "base", "robinhood", "arc"];
+    const cari = d.prepare(`SELECT id FROM tokens WHERE chain IN (${CH.map(() => "?").join(",")}) AND lower(address) = ? AND status <> 'RUGGED'`);
+    const hasil: number[] = [];
+    for (const a of alert) {
+      for (const r of cari.all(...CH, a.ca) as Array<{ id: number }>) if (!hasil.includes(r.id)) hasil.push(r.id);
+      if (hasil.length >= maks) break;
+    }
+    return hasil.slice(0, Math.floor(maks));
   } catch {
     return []; // tabel kol_alert belum ada
   }
@@ -115,7 +121,7 @@ export async function refreshPanasTick(): Promise<void> {
   // 12 Sep 2026 (user, $ALLINU): token ber-alert KOL 24 jam tetap dipotret per menit SESUDAH posisi tutup — fase distribusi/absorpsi
   // sesudah lari terjadi justru di situ (sebelumnya ALLINU kosong 16 jam). Urut alert terbaru.
   try {
-    for (const r of db.prepare("SELECT t.id FROM tokens t JOIN kol_alert a ON lower(a.ca) = lower(t.address) AND (a.chain IS NULL OR a.chain = t.chain) WHERE a.pada > ? AND t.status <> 'RUGGED' GROUP BY t.id ORDER BY MAX(a.pada) DESC LIMIT 200").all(Date.now() - 24 * 3600e3) as Array<{ id: number }>) ids.add(r.id);
+    for (const id of tokenBerAlertKol(db, Date.now() - 24 * 3600e3).slice(0, 200)) ids.add(id);
   } catch { /* tabel belum ada */ }
   for (const r of db.prepare("SELECT key FROM kv WHERE key LIKE 'call_smart_%'").all() as Array<{ key: string }>) ids.add(Number(r.key.slice(11)));
   // FOLLOW-UP PROSPEKTIF (18 Sep 2026, perintah Astra). Kandidat shadow ledger yang horizonnya BELUM lewat

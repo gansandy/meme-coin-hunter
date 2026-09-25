@@ -24,6 +24,7 @@
 // tier 1, dan kandidat agen saran.
 import { getConfig } from "../config.js";
 import { getDb, kvGet, kvSet, kvSetJson } from "../db/database.js";
+import { tokenBerAlertKol } from "../db/tokenAlert.js";
 import { binTertutup, saringTumpangTindih, type BarisArus } from "./arusBin.js";
 import { bandingkanDepthAsOf, periodeDenganDepth, type BandingDepth, type TitikDepth } from "../keputusan/depthAsOf.js";
 import { catatObservasi, HORIZON_BEKU } from "./observasiLedger.js";
@@ -304,8 +305,7 @@ export async function absorpsiTick(): Promise<void> {
   if (!cfg.aktif) return;
   const db = getDb();
   const now = Date.now();
-  const kandidat = db.prepare(`SELECT DISTINCT t.id FROM tokens t JOIN kol_alert a ON lower(a.ca) = lower(t.address) AND (a.chain IS NULL OR a.chain = t.chain)
-    WHERE a.pada > ? AND a.arah = 'beli' AND t.status <> 'RUGGED' AND t.mcap_usd IS NOT NULL AND t.mcap_usd BETWEEN ? AND ?`).all(now - 24 * 3600e3, cfg.mcapMinUsd, cfg.mcapMaksUsd) as Array<{ id: number }>;
+  const kandidat = tokenBerAlertKol(db, now - 24 * 3600e3, { hanyaBeli: true, mcap: [cfg.mcapMinUsd, cfg.mcapMaksUsd] }).map((id) => ({ id }));
   let nOk = 0, nDinilai = 0, nUnknown = 0, nKandidat = 0;
   for (const { id } of kandidat.slice(0, 400)) {
     const h = nilaiAbsorpsi(id, now);
