@@ -454,8 +454,31 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
   // DB saja (tanpa jaringan), jadi murah dipanggil tiap tick sebelum evaluasi lilin di bawah.
   ujiKertasIsiHargaMenunggu(nowMs);
   const db = getDb();
-  const rows = db.prepare(`SELECT * FROM uji_kertas WHERE selesai = 0 AND harga_masuk > 0 AND COALESCE(status, 'aktif') NOT IN ('tidak_terisi', 'unknown') AND (dinilai_sampai IS NULL OR dinilai_sampai < ?) ORDER BY dinilai_sampai LIMIT ?`)
+  // PRIORITAS & BERBAGI LILIN (25 Sep, penilaian basi 4–8 jam: 10 baris/tick vs ±1.300 aktif): grup selain "awsnum"
+  // (semua call, ribuan baris) didahulukan; baris lain yang CA-nya sama (mis. awsnum + 3 grup narasi) ikut dinilai di
+  // tick yang sama dengan lilin yang diambil SEKALI per CA (rentang gabungan, lalu dipotong per baris).
+  const syarat = `selesai = 0 AND harga_masuk > 0 AND COALESCE(status, 'aktif') NOT IN ('tidak_terisi', 'unknown') AND (dinilai_sampai IS NULL OR dinilai_sampai < ?)`;
+  const dasar = db.prepare(`SELECT * FROM uji_kertas WHERE ${syarat} ORDER BY (grup = 'awsnum'), dinilai_sampai LIMIT ?`)
     .all(nowMs - 15 * 60_000, cfg.maksNilaiPerTick) as Array<Record<string, number & string>>;
+  const rows = [...dasar];
+  const cas = [...new Set(dasar.map((r) => String(r.ca)))];
+  if (cas.length) {
+    const ada = new Set(dasar.map((r) => Number(r.id)));
+    for (const r of db.prepare(`SELECT * FROM uji_kertas WHERE ${syarat} AND ca IN (${cas.map(() => "?").join(",")})`).all(nowMs - 15 * 60_000, ...cas) as Array<Record<string, number & string>>)
+      if (!ada.has(Number(r.id))) { rows.push(r); ada.add(Number(r.id)); }
+  }
+  rows.sort((a, b) => String(a.ca).localeCompare(String(b.ca)));
+  const lilinCa = new Map<string, { dari: number; sampai: number; hasil: HasilLilinPenilaian }>();
+  const rentang = (r: Record<string, number & string>) => {
+    const gT = cfg.grup.find((g) => g.nama === String(r.grup))?.tangga ?? null;
+    const hz = gT ? gT.horizonHari * 24 * H : TUJUH_HARI;
+    return { dari: Math.max(Number(r.pada), Number(r.dinilai_sampai ?? r.pada)), sampai: Math.min(nowMs, Number(r.pada) + hz) };
+  };
+  const gabungan = new Map<string, { dari: number; sampai: number; pada: number }>();
+  for (const r of rows) {
+    const k = `${r.chain}|${r.ca}`, x = rentang(r), g = gabungan.get(k);
+    gabungan.set(k, g ? { dari: Math.min(g.dari, x.dari), sampai: Math.max(g.sampai, x.sampai), pada: Math.min(g.pada, Number(r.pada)) } : { ...x, pada: Number(r.pada) });
+  }
   let n = 0;
   for (const r of rows) {
     // grup ber-tangga (M3, 25 Sep): horizon PER GRUP (mis. 21 hari) ganti TUJUH_HARI baku; grup tanpa tangga tidak berubah.
@@ -467,8 +490,13 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
     const dari = Math.max(Number(r.pada), Number(r.dinilai_sampai ?? r.pada)), sampai = Math.min(nowMs, Number(r.pada) + horizonMs);
     if (sampai <= dari) continue;
     let hasilLilin: HasilLilinPenilaian;
-    try { hasilLilin = await ambilLilinPenilaian(String(r.chain) as Chain, String(r.ca), dari, sampai, Number(r.pada)); }
-    catch (err) { logger.warn({ err: String(err) }, "uji kertas: lilin gagal"); continue; }
+    const kCa = `${r.chain}|${r.ca}`;
+    try {
+      let c = lilinCa.get(kCa);
+      if (!c) { const g = gabungan.get(kCa)!; c = { dari: g.dari, sampai: g.sampai, hasil: await ambilLilinPenilaian(String(r.chain) as Chain, String(r.ca), g.dari, g.sampai, g.pada) }; lilinCa.set(kCa, c); }
+      // potong ke rentang baris ini (lilin sebelum dinilai_sampai baris tidak diproses ulang)
+      hasilLilin = c.dari === dari && c.sampai === sampai ? c.hasil : { sumber: c.hasil.sumber, lilin: c.hasil.lilin.filter((k) => k.ts * 1000 >= dari && k.ts * 1000 <= sampai) };
+    } catch (err) { logger.warn({ err: String(err) }, "uji kertas: lilin gagal"); continue; }
     const lilinSesudah = hasilLilin.lilin.filter((c) => c.ts * 1000 >= Number(r.pada));
     // jeda hanya bila BENAR memanggil GMGN (jaringan) — baris bersumber token_snapshots (DB saja, mayoritas
     // sesudah baris C) hanya menyerahkan giliran event loop (setImmediate), TIDAK menunggu 800 ms (baris D).
