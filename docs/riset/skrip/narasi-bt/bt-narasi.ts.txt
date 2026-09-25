@@ -1,0 +1,155 @@
+// BACKTEST NARASI MELEDAK (26 Sep 2026) — HANYA BACA. Membandingkan, untuk tiap klaster katalis 7 hari terakhir yang memenuhi pemicu
+// narasi (≥ 5 token baru simbol sama dalam 60 mnt, atau klaster URL status tokoh):
+//   A = beli PEMIMPIN LAMA LINTAS CHAIN (aturan baru, belajar/narasiMeledak.ts pilihPemimpinNarasi) saat pemicu terpenuhi
+//   B = beli PEMIMPIN TIRUAN (katalis_klaster.pemimpin_ca — pilihan pilihPemimpin katalis lama, token baru ≤ 6 j, satu chain)
+// masing-masing $10 di OPEN lilin pertama sesudah waktu pemicu, jual 50 % di 2×, sisa SL impas sesudah TP, tanpa SL sebelum TP,
+// ditandai close pada 24 j (nilaiPaperNarasi, fungsi yang sama dengan penilai kartu). Satu trade per narasi per 6 jam. TOTAL $.
+//
+// JALANKAN DI SERVER (data ada di sana; laptop tidak punya klaster katalis):
+//   cp docs/riset/skrip/narasi-bt/bt-narasi.ts.txt /opt/memehunter/src2/zz-narasi-bt.ts
+//   cd /opt/memehunter && MCH_RISET=1 nohup nice -n 15 npx tsx src2/zz-narasi-bt.ts --hari=7 > /tmp/narasi-bt.log 2>&1 &
+//   (opsi: --maks=<n narasi, bawaan 80> --jeda=<ms antar panggilan GMGN, bawaan 1500> --penuh1m = lilin 1 m penuh 24 j (15 hlm/token))
+// Hasil: ringkasan di /tmp/narasi-bt.log + detail /tmp/narasi-bt-out.json. Sesudah diunduh: HAPUS src2/zz-narasi-bt.ts & berkas /tmp.
+// Beban: ≤ 5 panggilan GMGN kline per token (1 m 6 j pertama = 4 hlm + 15 m s/d 24 j = 1 hlm), 2 token per narasi, jeda 1,5 dtk,
+// proses nice 15 — server 1 core: jalankan saat live 0 & tanpa backfill lain (lihat memori server-satu-core).
+//
+// BATAS JUJUR (baca sebelum menyimpulkan):
+//  - DB dibuka READONLY langsung (bukan getDb(): getDb menjalankan migrasi = menulis).
+//  - Kandidat A dari tabel tokens (daftar token SEKARANG, simbol = narasi / nama narasi) — token yang tidak pernah masuk tokens tidak
+//    terlihat. MC/likuiditas/holder A diambil dari token_snapshots TERAKHIR ≤ waktu pemicu (tanpa look-ahead); token tanpa snapshot
+//    ≤ 48 j sebelum pemicu dan tanpa KOL beli sebelum pemicu diabaikan (sama aturan data basi di modul).
+//  - Holder token tiruan diambil dari token_json klaster (nilai TERAKHIR yang terlihat radar = sedikit look-ahead, hanya memengaruhi
+//    penilaian "tiruan" — tiruan mati biasanya tetap < 150 holder).
+//  - B memakai katalis_klaster.pemimpin_ca = pemimpin TERAKHIR yang tersimpan (bisa berganti sesudah deteksi) — look-ahead kecil ke
+//    arah menguntungkan B, jadi bila A tetap menang, kesimpulannya konservatif.
+//  - Tanpa biaya/slippage (bandingkan relatif A vs B, bukan PnL absolut).
+import Database from "better-sqlite3";
+import path from "node:path";
+import { writeFileSync } from "node:fs";
+import { DATA_DIR } from "./config.js";
+import { fetchKlineOpenRentang } from "./collectors/gmgnOpen.js";
+import { normSimbol } from "./belajar/katalis.js";
+import { maksDalamJendela, nilaiPaperNarasi, normNama, pilihPemimpinNarasi, kunciCa, type KandidatNarasi, type KolBeli } from "./belajar/narasiMeledak.js";
+import type { Candle, Chain } from "./collectors/types.js";
+
+if (process.env.MCH_RISET !== "1") {
+  console.log("Alat riset (hanya baca): MCH_RISET=1 npx tsx src2/zz-narasi-bt.ts [--hari=7] [--maks=80] [--jeda=1500] [--penuh1m]");
+  process.exit(1);
+}
+const arg = (n: string, d: number): number => { const v = process.argv.find((x) => x.startsWith(`--${n}=`))?.slice(n.length + 3); const k = Number(v); return v && Number.isFinite(k) && k > 0 ? k : d; };
+const HARI = arg("hari", 7), MAKS = arg("maks", 80), JEDA = arg("jeda", 1500);
+const PENUH1M = process.argv.includes("--penuh1m");
+const MIN_TOKEN = 5, JENDELA_MS = 60 * 60_000, JEDA_NARASI_MS = 6 * 3_600_000, M = 60_000, H = 3_600_000;
+const tidur = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const TOKOH = new Set(["elonmusk", "realdonaldtrump", "cz_binance", "heyibinance", "jensenhuang", "nvidia", "whitehouse", "potus", "vitalikbuterin", "saylor", "toly", "jack", "sama"]);
+
+const db = new Database(path.join(DATA_DIR, "hunter.db"), { readonly: true, fileMustExist: true });
+const sekarang = Date.now();
+
+interface TokJ { ca: string; symbol: string; mc: number | null; volume: number | null; holder: number | null; lahir: number; launchpad: string | null }
+interface Klaster { id: number; kunci: string; chain: string; tokoh: string | null; terdeteksi_pada: number; pertama_pada: number; pemimpin_ca: string | null; token_json: string }
+
+// 1) klaster 7 hari → waktu pemicu narasi
+const klaster = db.prepare("SELECT id, kunci, chain, tokoh, terdeteksi_pada, pertama_pada, pemimpin_ca, token_json FROM katalis_klaster WHERE terdeteksi_pada >= ? ORDER BY terdeteksi_pada")
+  .all(sekarang - HARI * 86_400_000) as Klaster[];
+interface Pemicu { narasi: string; t: number; kl: Klaster; token: TokJ[] }
+const pemicu: Pemicu[] = [];
+for (const k of klaster) {
+  let token: TokJ[] = [];
+  try { token = JSON.parse(k.token_json) as TokJ[]; } catch { continue; }
+  let narasi: string | null = null;
+  if (k.kunci.startsWith("sym:")) narasi = normSimbol(k.kunci.slice(4));
+  else { const hit = new Map<string, number>(); for (const t of token) { const s = normSimbol(t.symbol); if (s) hit.set(s, (hit.get(s) ?? 0) + 1); } narasi = [...hit.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null; }
+  if (!narasi) continue;
+  // waktu pertama syarat ≥ 5 token dalam 60 mnt terpenuhi (lahir token ke-5 di jendela), atau terdeteksi_pada untuk klaster URL tokoh
+  const lahir = token.map((t) => t.lahir).filter((x) => x > 0).sort((a, b) => a - b);
+  let t: number | null = null;
+  for (let j = 0; j < lahir.length; j++) if (maksDalamJendela(lahir.slice(0, j + 1), JENDELA_MS) >= MIN_TOKEN) { t = lahir[j]!; break; }
+  const handle = k.kunci.startsWith("x:") ? k.kunci.slice(2, k.kunci.indexOf("/")) : null;
+  if (t === null && k.kunci.startsWith("x:") && (k.tokoh || (handle && TOKOH.has(handle)))) t = k.terdeteksi_pada;
+  if (t === null) continue;
+  pemicu.push({ narasi, t: Math.max(t, k.terdeteksi_pada), kl: k, token });
+}
+pemicu.sort((a, b) => a.t - b.t);
+const dipakai: Pemicu[] = [];
+const terakhir = new Map<string, number>();
+for (const p of pemicu) { const l = terakhir.get(p.narasi); if (l !== undefined && p.t - l < JEDA_NARASI_MS) continue; terakhir.set(p.narasi, p.t); dipakai.push(p); }
+console.log(`klaster ${klaster.length} · pemicu narasi ${pemicu.length} · dipakai (1/narasi/6 j) ${dipakai.length} · dibatasi ${MAKS}`);
+
+// 2) kandidat A saat t (tanpa look-ahead)
+const snap = db.prepare("SELECT mcap_usd, liquidity_usd, holder_count, ts FROM token_snapshots WHERE token_id = ? AND ts <= ? ORDER BY ts DESC LIMIT 1");
+const kolCa = db.prepare("SELECT handle, arah, mcap_usd, pada FROM kol_alert WHERE (ca = ? OR ca = ?) AND pada >= ? AND pada <= ? ORDER BY pada");
+const namaTok = db.prepare("SELECT name FROM tokens WHERE chain = ? AND lower(address) = lower(?) LIMIT 1");
+function kandidatA(p: Pemicu): KandidatNarasi[] {
+  const per = new Map<string, KandidatNarasi>();
+  const namaSet = new Map<string, number>();
+  for (const t of p.token.filter((x) => x.lahir <= p.t)) {
+    per.set(`${p.kl.chain}|${kunciCa(t.ca)}`, { chain: p.kl.chain, ca: t.ca, simbol: t.symbol, nama: null, mc: t.mc, holder: t.holder, likuiditas: null, lahir: t.lahir, kol: [], dariKlaster: true });
+    const nm = (namaTok.get(p.kl.chain, t.ca) as { name: string | null } | undefined)?.name; const n = normNama(nm); if (n) namaSet.set(n, (namaSet.get(n) ?? 0) + 1);
+  }
+  const nama = [...namaSet.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n);
+  const varian = [...new Set([p.narasi, ...nama].flatMap((v) => [v.toLowerCase(), `$${v.toLowerCase()}`]))];
+  const rows = db.prepare(`SELECT id, chain, address, symbol, name, pair_created_at, first_seen_at FROM tokens WHERE lower(symbol) IN (${varian.map(() => "?").join(",")}) LIMIT 300`).all(...varian) as Array<{ id: number; chain: string; address: string; symbol: string | null; name: string | null; pair_created_at: number | null; first_seen_at: number }>;
+  for (const r of rows) {
+    const lahir = r.pair_created_at ?? r.first_seen_at;
+    if (lahir > p.t) continue; // belum ada saat pemicu
+    const s = snap.get(r.id, p.t) as { mcap_usd: number | null; liquidity_usd: number | null; holder_count: number | null; ts: number } | undefined;
+    const k = `${r.chain}|${kunciCa(r.address)}`;
+    const kol: KolBeli[] = [];
+    const lihat = new Set<string>();
+    for (const a of kolCa.all(r.address, kunciCa(r.address), p.t - 24 * H, p.t) as Array<{ handle: string; arah: string; mcap_usd: number | null; pada: number }>) {
+      if (!/^(beli|buy)$/i.test(a.arah) || lihat.has(a.handle.toLowerCase())) continue;
+      lihat.add(a.handle.toLowerCase()); kol.push({ handle: a.handle, mc: a.mcap_usd, pada: a.pada });
+    }
+    const segar = s && s.ts >= p.t - 48 * H;
+    if (!segar && !kol.length && !per.has(k)) continue;
+    const ada = per.get(k);
+    per.set(k, { chain: r.chain, ca: r.address, simbol: r.symbol, nama: r.name, mc: s?.mcap_usd ?? ada?.mc ?? null, holder: s?.holder_count ?? ada?.holder ?? null,
+      likuiditas: s?.liquidity_usd ?? null, lahir, kol, dariKlaster: !!ada });
+  }
+  return [...per.values()];
+}
+
+async function lilin(chain: string, ca: string, t: number): Promise<Candle[]> {
+  const out: Candle[] = [];
+  const bagian: Array<["1m" | "15m", number, number]> = PENUH1M ? [["1m", t - M, t + 24 * H]] : [["1m", t - M, t + 6 * H], ["15m", t + 6 * H, t + 24 * H]];
+  for (const [res, a, b] of bagian) {
+    const akhir = Math.min(b, sekarang);
+    if (akhir <= a) continue;
+    try {
+      const c = await fetchKlineOpenRentang(chain as Chain, ca, res, a, akhir, 0, JEDA);
+      const batas = out.length ? out[out.length - 1]!.ts : -Infinity;
+      out.push(...c.filter((x) => x.ts > batas));
+    } catch (e) { console.log(`  lilin ${res} ${chain} ${ca} gagal: ${String(e).slice(0, 80)}`); }
+    await tidur(JEDA);
+  }
+  return out;
+}
+
+// 3) simulasi
+interface Baris { narasi: string; waktu: string; chainKlaster: string; A: Record<string, unknown> | null; B: Record<string, unknown> | null }
+const baris: Baris[] = [];
+const total = { A: { n: 0, usd: 0, menang: 0, tp: 0 }, B: { n: 0, usd: 0, menang: 0, tp: 0 } };
+let i = 0;
+for (const p of dipakai.slice(0, MAKS)) {
+  const pil = pilihPemimpinNarasi(kandidatA(p), p.t);
+  const a = pil.pemimpin;
+  const bCa = p.kl.pemimpin_ca;
+  const catat: Baris = { narasi: p.narasi, waktu: new Date(p.t + 7 * H).toISOString().slice(0, 16) + " WIB", chainKlaster: p.kl.chain, A: null, B: null };
+  for (const [nama, chain, ca, info] of [["A", a?.chain, a?.ca, a ? { mc: a.mc, holder: a.holder, lik: a.likuiditas, nKol: a.kol.length, tiruan: pil.nTiruan } : null], ["B", p.kl.chain, bCa, null]] as const) {
+    if (!chain || !ca) continue;
+    const h = nilaiPaperNarasi(await lilin(chain, ca, p.t), p.t, Math.min(sekarang, p.t + 24 * H));
+    if (h.paperUsd === null) { (catat as unknown as Record<string, unknown>)[nama] = { chain, ca, galat: "tanpa lilin" }; continue; }
+    const tt = total[nama];
+    tt.n++; tt.usd += h.paperUsd; if (h.paperUsd > 10) tt.menang++; if (h.status !== "pegang") tt.tp++;
+    (catat as unknown as Record<string, unknown>)[nama] = { chain, ca, ...info, usd: +h.paperUsd.toFixed(2), puncakX: h.puncakX && +h.puncakX.toFixed(2), x1j: h.x1j, x6j: h.x6j, x24j: h.x24j, status: h.status };
+  }
+  baris.push(catat);
+  const f = (x: Record<string, unknown> | null) => (x ? `${String(x.chain)} ${String(x.ca).slice(0, 8)}… $${String(x.usd ?? x.galat)}` : "-");
+  console.log(`${++i}. ${catat.waktu} $${p.narasi} [${p.kl.chain}] A: ${f(catat.A)} | B: ${f(catat.B)}`);
+  if (i % 10 === 0) writeFileSync("/tmp/narasi-bt-out.json", JSON.stringify({ total, baris }, null, 1));
+}
+const ring = (x: { n: number; usd: number; menang: number; tp: number }) => `n ${x.n} · modal $${x.n * 10} → $${x.usd.toFixed(2)} · PnL ${(x.usd - x.n * 10 >= 0 ? "+" : "")}$${(x.usd - x.n * 10).toFixed(2)} · menang ${x.menang}/${x.n} · kena TP 2× ${x.tp}`;
+console.log(`\nTOTAL A (pemimpin lama lintas chain): ${ring(total.A)}\nTOTAL B (pemimpin tiruan katalis):     ${ring(total.B)}`);
+writeFileSync("/tmp/narasi-bt-out.json", JSON.stringify({ dibuat: new Date().toISOString(), hari: HARI, total, baris }, null, 1));
+process.exit(0);

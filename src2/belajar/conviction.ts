@@ -22,6 +22,7 @@ import { levelSupport, type DepsLevelSr } from "./levelSupport.js";
 import { logger } from "../util/logger.js";
 import { bacaRaporKol, type RaporKol } from "./kolRapor.js";
 import { ambilPosisi, teksPosisi } from "./posisiKol.js";
+import { antreXRiset } from "./xRiset.js";
 
 /** Label rapor pendek untuk nama KOL di kartu: ⭐ bagus / 🗑 sampah / ⚡ cepat jual / netral / (kosong bila data kurang). */
 export function labelPendek(r: RaporKol | undefined): string {
@@ -388,6 +389,9 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     const teks = denganTautan(a.chain!, a.ca!, baris.join("\n"));
     notifyPipa("conviction", teks);
     kirimJam.push(nowMs); out.kartu++;
+    // 𝕏 RISET X (26 Sep 2026, pemilik): token conviction BARU yang unik → antrean riset X agen AI (SATU kali per token seumur hidup,
+    // INSERT OR IGNORE); kartu 𝕏 RISET X menyusul terpisah (belajar/xRiset.ts). Tidak mengubah kartu ini.
+    antreXRiset({ chain: a.chain!, ca: a.ca!, ticker: sym, nama: null, sumber: "conviction", mcKartu: s.mcap ?? a.mcap_usd, pada: nowMs });
     kvSetJson(`conviction_kartu_${kunci}`, { pada: nowMs, nKol: h.nKolJendela, mcAvg: averaging ? a.mcap_usd : terakhir?.mcAvg ?? null });
     // daftarkan token untuk UPDATE lanjutan (KOL tambah/jual, thesis baru) selama 3 hari
     const aktif = kvGetJson<Record<string, AktifConviction>>("conviction_aktif", {});

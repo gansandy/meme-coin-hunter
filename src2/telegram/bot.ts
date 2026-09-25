@@ -1072,7 +1072,8 @@ ${teksBdy(10)}`, { reply_markup: c.bdy.liveAktif ? undefined : kb });
     // Kartu Conviction/Top Tier/Early dikirim LEWAT AKUN PEMILIK (Phanes tidak membaca pesan bot); gagal → bot.
     const t = m.tujuanTopik(getConfig().telegram, topik);
     // Kartu UPDATE Conviction tetap lewat BOT (pemilik 24 Sep: supaya Phanes tidak memindai token yang sama berulang kali).
-    const kartuUpdate = pesan.includes("UPDATE CONVICTION");
+    // Kartu susulan 𝕏 RISET X (26 Sep 2026, belajar/xRiset.ts) juga lewat BOT — token yang sama sudah dipindai Phanes di kartu asalnya.
+    const kartuUpdate = pesan.includes("UPDATE CONVICTION") || pesan.includes("RISET X ·");
     if (t && !kartuUpdate && getConfig().telegram.kirimLewatAkun.topik.includes(topik)) {
       const { kirimKartuLewatAkun } = await import("./sesiPengguna.js");
       if (await kirimKartuLewatAkun(topik, t.threadId, pesan).catch(() => false)) return;

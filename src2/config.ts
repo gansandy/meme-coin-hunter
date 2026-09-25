@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -2703,6 +2703,30 @@ export const ConfigSchema = z.object({
     kelipatanMin: z.number().min(1).default(5),
     hariMundur: z.number().min(1).default(14),
   }).default({ aktif: true, maksTokenPerPutaran: 20, ambilUlangJam: 24, kelipatanMin: 5, hariMundur: 14 }),
+  // PENCARIAN X lewat API (26 Sep 2026, belajar/xBuzz.ts) — OPSI; jalur utama cek X = RISET AGEN AI di browser (belajar/xRiset.ts,
+  // antrean x_riset_antre, CLI alat/x-riset.ts, kartu 𝕏 RISET X menyusul). Penyedia bawaan "tidak" = tanpa akses API. twitterapi = api.twitterapi.io
+  // advanced_search (header X-API-Key); socialdata = api.socialdata.tools/twitter/search (Bearer). Adapter BELUM DIUJI dengan
+  // kunci nyata. RAHASIA: kunci TIDAK pernah dicetak/di-log. maksPanggilanHari = batas permintaan HTTP per hari (WIB), cache 5 mnt/query.
+  xCari: z.object({
+    penyedia: z.enum(["tidak", "twitterapi", "socialdata"]).default("tidak"),
+    kunci: z.string().default(""),
+    maksPanggilanHari: z.number().int().min(0).default(300),
+    maksHalaman: z.number().int().min(1).max(5).default(1),
+  }).default({ penyedia: "tidak", kunci: "", maksPanggilanHari: 300, maksHalaman: 1 }),
+  // NARASI MELEDAK (26 Sep 2026, belajar/narasiMeledak.ts): klaster katalis besar (≥ minToken token baru simbol sama dalam
+  // jendelaMenit, atau klaster ber-URL status tokoh) → cari PEMIMPIN LINTAS CHAIN (token lama/besar, bukan tiruan) → kartu ke TOPIK
+  // CONVICTION (notifyPipa) + catat narasi_kartu (paper $10 dinilai lilin, tanpa posisi/uang) + antre riset X. HANYA DATA & KARTU.
+  // Job narasi-meledak juga mengirim kartu 𝕏 RISET X yang hasilnya sudah masuk (tidak tergantung saklar aktif di bawah).
+  narasiMeledak: z.object({
+    aktif: z.boolean().default(true),
+    minToken: z.number().int().min(2).default(5),
+    jendelaMenit: z.number().int().min(10).default(60),
+    jedaKartuJam: z.number().min(1).default(6),        // satu kartu 'baru' per narasi per jendela ini
+    jedaUpdateMenit: z.number().int().min(1).default(15),
+    maksKartuPerJam: z.number().int().min(1).default(6),
+    maksInfoPerTick: z.number().int().min(0).default(8),   // panggilan GMGN token info (penyegar MC/holder/likuiditas)
+    maksNilaiPerTick: z.number().int().min(0).default(3),  // kartu yang dinilai lilin per tick (2 panggilan GMGN/kartu)
+  }).default({ aktif: true, minToken: 5, jendelaMenit: 60, jedaKartuJam: 6, jedaUpdateMenit: 15, maksKartuPerJam: 6, maksInfoPerTick: 8, maksNilaiPerTick: 3 }),
   tanggaLive: z.object({
     aktif: z.boolean().default(false),
     modalTjUsd: z.number().min(1).default(20),                                   // modal TOTAL per token (dibagi porsi level)

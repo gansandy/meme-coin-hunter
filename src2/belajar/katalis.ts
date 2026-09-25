@@ -62,7 +62,7 @@ export const TOKOH = new Set([
 // \p{L}\p{N} Unicode (bukan [A-Z0-9] ASCII saja) — simbol non-Latin (mis. token China '友谊熊猫') dulu dibuang
 // habis oleh regex ASCII → kunci kosong, klaster tidak pernah terbentuk untuk katalis non-Barat (fakta katalis
 // panda "Ping Ping and Fu Shuang" 24 Sep malam di BSC).
-const normSimbol = (sym: string | undefined): string | null => {
+export const normSimbol = (sym: string | undefined | null): string | null => {
   const s = (sym ?? "").toUpperCase().replace(/[^\p{L}\p{N}]/gu, "");
   if (s.length < 2 || SIMBOL_UMUM.has(s)) return null;
   return s;
