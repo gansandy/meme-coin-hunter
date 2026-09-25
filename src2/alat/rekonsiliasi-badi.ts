@@ -99,6 +99,15 @@ export function kunciDariPesan(teks: string, ticker: string | null): string[] {
   for (const m of teks.matchAll(/\$([A-Za-z][A-Za-z0-9_]{1,19})\b/g)) k.add(kunciNama(m[1]!));
   for (const m of teks.matchAll(/([^\n()$]{2,40}?)\s*\(\s*\$[A-Za-z0-9_]{1,20}\s*\)/g)) k.add(kunciNama(m[1]!.replace(/^[^A-Za-z0-9]+/, "")));
   for (const m of teks.matchAll(/^\s*[^\n:]{0,4}\s*(?:nama|name|token|symbol|simbol)\s*[:=]\s*\$?([^\n|]{2,40})/gim)) k.add(kunciNama(m[1]!));
+  // Format kartu badidog (26 Sep, rekonsiliasi pertama 2/11 gagal di sini): "✅ CLEAN — DISTRIBUSI SEHAT — Ecat (Explosion Cat)",
+  // "🪙 RWA — Real World Assets", "BADIDOYO ALPHA — SWARM 🟢", "🚀 MOON — ONIT", "TURUN — END OF RUN — 0xquit".
+  for (const b of teks.split("\n")) {
+    for (const m of b.matchAll(/—\s*\$?([A-Za-z0-9][A-Za-z0-9&._]{1,19})\s*\(([^)\n]{2,40})\)/g)) { k.add(kunciNama(m[1]!)); k.add(kunciNama(m[2]!)); }
+    const koin = b.match(/🪙\s*\$?([^\s—]{2,20})\s*—\s*([^\n|]{2,40})/u);
+    if (koin) { k.add(kunciNama(koin[1]!)); k.add(kunciNama(koin[2]!)); }
+    const akhir = b.match(/—\s*\$?([A-Za-z0-9][A-Za-z0-9&._]{1,19})\s*(?:🟢|🟡|🔴|⚡|$)/u);
+    if (akhir && !/^(MOON|DUMP|KOREKSI|TURUN|CLEAN|SUSPECT|NETWORK|SEHAT|RUN|CAMPUR|DISTRIBUSI|INDIKASI|MANIPULASI|ALPHA)$/i.test(akhir[1]!)) k.add(kunciNama(akhir[1]!));
+  }
   return [...k].filter((x) => x.length >= 2);
 }
 
@@ -151,7 +160,9 @@ function pilihRingkasan(db: Database.Database, mulaiD: number, tgl: { hari: numb
     ? db.prepare(`SELECT msg_id, pada_pesan, pengirim, teks FROM badi_pesan WHERE msg_id IN (${msgIds.map(() => "?").join(",")}) AND lower(kanal) = 'ringkasan harian' ORDER BY pada_pesan`).all(...msgIds)
     : db.prepare("SELECT msg_id, pada_pesan, pengirim, teks FROM badi_pesan WHERE lower(kanal) = 'ringkasan harian' AND pada_pesan >= ? AND pada_pesan < ? ORDER BY pada_pesan").all(mulaiD, mulaiD + 48 * JAM)) as Array<{ msg_id: number; pada_pesan: number; pengirim: string | null; teks: string }>;
   if (msgIds?.length) return rows;
-  return rows.filter((r) => {
+  // Hanya laporan Badidoyo sendiri (bukan balasan memebadi_bot / anggota lain — "Siap, siap", "Noted tambahan …").
+  const pemilik = new Set([...(getConfig().bdy.pengirim ?? []), "mrbadidoyo", "badidoyo"].map((x) => x.toLowerCase()));
+  return rows.filter((r) => pemilik.has((r.pengirim ?? "").toLowerCase())).filter((r) => {
     const judul = r.teks.split("\n").map((b) => b.trim()).filter((b) => b && !RE_TANDA.test(b)).map(tanggalDiBaris).filter((t): t is { hari: number; bulan: number } => t !== null);
     if (judul.length) return judul.some((t) => t.hari === tgl.hari && t.bulan === tgl.bulan);
     return r.pada_pesan < mulaiD + 30 * JAM;
