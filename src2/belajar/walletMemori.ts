@@ -3,6 +3,8 @@ import { getConfig } from "../config.js";
 import { getDb } from "../db/database.js";
 import { nilaiWallet, type FomoWalletRow, type KonteksBukti, type SaringWallet } from "../db/fomoWallet.js";
 import { normalizeAddress } from "../db/repos.js";
+
+const cacheRhIdentitas = new WeakMap<object, { idAkhir: number; hitung: Map<string, { chain: string; handle: string; wallet: string; n: number }> }>(); // per koneksi DB, bertambah (inkremental)
 import { logger } from "../util/logger.js";
 
 // ============================================================================================================
@@ -141,7 +143,19 @@ export function bangunPetaIdentitas(db: Database.Database, param: ParamWm): { wa
   }
   // 2) rh_tape: handle ↔ wallet Robinhood dari rhtrenches (29/29 identik fomoscan, 10 Sep 2026)
   try {
-    for (const r of db.prepare("SELECT chain, handle, wallet, COUNT(*) n FROM rh_tape WHERE handle IS NOT NULL AND wallet IS NOT NULL GROUP BY chain, handle, wallet ORDER BY n DESC").all() as Array<{ chain: string; handle: string; wallet: string }>) isi(r.chain, r.handle, r.wallet);
+    // 25 Sep: agregat seluruh rh_tape 1,5 dtk tiap tick → cache 30 mnt (peta handle↔wallet jarang berubah)
+    // 25 Sep: agregat SELURUH rh_tape tiap tick = 1,5 dtk → hitungan disimpan per koneksi dan hanya baris id baru ditambahkan
+    let cRh = cacheRhIdentitas.get(db);
+    if (!cRh) { cRh = { idAkhir: 0, hitung: new Map() }; cacheRhIdentitas.set(db, cRh); }
+    const baru = db.prepare("SELECT MAX(id) m FROM rh_tape").get() as { m: number | null };
+    if ((baru.m ?? 0) > cRh.idAkhir) {
+      for (const r of db.prepare("SELECT chain, handle, wallet, COUNT(*) n FROM rh_tape WHERE id > ? AND id <= ? AND handle IS NOT NULL AND wallet IS NOT NULL GROUP BY chain, handle, wallet").all(cRh.idAkhir, baru.m) as Array<{ chain: string; handle: string; wallet: string; n: number }>) {
+        const k = `${r.chain}|${r.handle}|${r.wallet}`, a = cRh.hitung.get(k);
+        cRh.hitung.set(k, a ? { ...a, n: a.n + r.n } : r);
+      }
+      cRh.idAkhir = baru.m ?? 0;
+    }
+    for (const r of [...cRh.hitung.values()].sort((a, b) => b.n - a.n)) isi(r.chain, r.handle, r.wallet);
   } catch { /* tabel belum ada */ }
   // 3) kol_fomo: trader Fomo Solana punya wallet resmi
   try {
@@ -435,7 +449,12 @@ export function ingestWalletToken(k: KonteksWm, sumber: SumberWm, kursorAwal?: n
 /** Baris "@handle" digabung ke alamat wallet begitu peta handle→wallet diketahui. */
 export function gabungIdentitas(k: KonteksWm): number {
   const db = k.db;
-  const rows = db.prepare("SELECT chain, wallet, ca, sumber_json, handle FROM wallet_token WHERE wallet LIKE '@%'").all() as Array<{ chain: string; wallet: string; ca: string; sumber_json: string | null; handle: string | null }>;
+  // 25 Sep: "wallet LIKE '@%'" menyapu 1,75 jt baris (11 dtk tiap tick, event loop macet) → rentang per chain
+  // [ '@', 'A' ) memakai idx_wt_wallet (chain, wallet); daftar chain diambil lewat lompatan indeks (murah).
+  const chains: string[] = [];
+  for (let c = "", i = 0; i < 30; i++) { const r = db.prepare("SELECT chain FROM wallet_token WHERE chain > ? ORDER BY chain LIMIT 1").get(c) as { chain: string } | undefined; if (!r) break; chains.push(r.chain); c = r.chain; }
+  const qAt = db.prepare("SELECT chain, wallet, ca, sumber_json, handle FROM wallet_token WHERE chain = ? AND wallet >= '@' AND wallet < 'A'");
+  const rows = chains.flatMap((ch) => qAt.all(ch) as Array<{ chain: string; wallet: string; ca: string; sumber_json: string | null; handle: string | null }>);
   let n = 0;
   const tx = db.transaction(() => {
     for (const r of rows) {
