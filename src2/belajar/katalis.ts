@@ -24,6 +24,11 @@
 // Reuse cache rank 60 dtk milik risetNp.ambilRank() — TIDAK ada request GMGN tambahan di luar itu, kecuali label
 // hasil (fetchTokenInfo, dibatasi <=20/tick) dan tambah riset (tambahTokenNp, dibatasi 3/jam). Lihat migrasi
 // 134_katalis.sql, 137_katalis_v2.sql & alat/katalis.ts.
+//
+// Cadangan (25 Sep): bila rank GMGN chain itu gagal/ditahan/kosong, token baru diambil dari GeckoTerminal new_pools
+// (gratis, tanpa kunci, antrean Gecko bersama) — lihat barisRankDariGeckoPoolBaru/ambilCadanganGecko. Baris cadangan
+// tidak membawa holder/twitter (null) dan ditandai launchpad "gecko:<dex>"; pilihPemimpin memperlakukan holder null
+// sebagai "tidak diketahui", bukan 0.
 import { getDb } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { logger } from "../util/logger.js";
@@ -168,9 +173,18 @@ export const MC_ANOMALI_KARTU = 50_000;
 
 export interface KandidatPemimpin { ca: string; launchpad: string | null; holder: number | null; lajuHolderPerMenit: number | null; volume: number | null }
 
-/** FUNGSI MURNI: holder di bawah ambang → kemungkinan pool anomali (pool baru/2-holder), bukan launchpad likuid. */
+/** FUNGSI MURNI: holder di bawah ambang → kemungkinan pool anomali (pool baru/2-holder), bukan launchpad likuid.
+ *  holder null dianggap 0 (konservatif) — dipakai gerbang yang harus menolak bila data tidak ada. Untuk MEMBANDINGKAN
+ *  kandidat pakai anomaliTerbukti (null ≠ anomali). */
 export function poolAnomali(k: { holder: number | null }, ambangHolder = HOLDER_ANOMALI_PEMIMPIN): boolean {
   return (k.holder ?? 0) < ambangHolder;
+}
+
+/** FUNGSI MURNI (25 Sep): anomali TERBUKTI = holder DIKETAHUI dan < ambang. holder null (mis. baris cadangan
+ *  GeckoTerminal yang tidak membawa holder) BUKAN bukti anomali — tanpa ini token besar dari cadangan (Jev Agents,
+ *  vol $300–400K, holder tak diketahui) kalah dari tiruan GMGN berholder 21 hanya karena null dianggap 0. */
+export function anomaliTerbukti(k: { holder: number | null }, ambangHolder = HOLDER_ANOMALI_PEMIMPIN): boolean {
+  return k.holder !== null && k.holder < ambangHolder;
 }
 
 /** FUNGSI MURNI (v2, 24 Sep ±19:30): pilih pemimpin klaster — urutan (1) BUKAN pool anomali (holder >= ambang)
@@ -178,15 +192,27 @@ export function poolAnomali(k: { holder: number | null }, ambangHolder = HOLDER_
  *  hanya pemecah seri terakhir (null/belum cukup data dianggap 0). Sebelum v2 laju dipakai sebagai pemecah seri
  *  UTAMA (setelah anomali) — akibatnya token ASLI yang sudah besar saat pertama terlihat (laju kecil, karena
  *  sudah bertumbuh sebelum terpantau) kalah dari tiruan kecil berlaju tinggi (fakta JIRACHI 24 Sep: token asli
- *  MC $851K/holder ribuan kalah dari tiruan MC $7-23K). Holder mentah jauh lebih tahan manipulasi jangka pendek. */
+ *  MC $851K/holder ribuan kalah dari tiruan MC $7-23K). Holder mentah jauh lebih tahan manipulasi jangka pendek.
+ *
+ *  Holder null (25 Sep, cadangan GeckoTerminal): (1) hanya anomali TERBUKTI (anomaliTerbukti) yang disingkirkan;
+ *  (2) bila di kolam tersisa ada holder null, holder TIDAK bisa dibandingkan adil → volume jadi kunci utama (holder
+ *  diketahui & laju hanya pemecah seri). Keputusan mode diambil per KOLAM (bukan per pasangan) supaya hasil tetap
+ *  deterministik, tidak tergantung urutan input. Holder lengkap → urutan v2 persis seperti sebelumnya. */
 export function pilihPemimpin<T extends KandidatPemimpin>(kandidat: T[]): T {
-  return kandidat.reduce((a, b) => {
-    const anomA = poolAnomali(a), anomB = poolAnomali(b);
-    if (anomA !== anomB) return anomA ? b : a;
-    const holderA = a.holder ?? 0, holderB = b.holder ?? 0;
-    if (holderA !== holderB) return holderB > holderA ? b : a;
+  const bukanAnom = kandidat.filter((k) => !anomaliTerbukti(k));
+  const kolam = bukanAnom.length ? bukanAnom : kandidat;
+  const holderLengkap = kolam.every((k) => k.holder !== null);
+  return kolam.reduce((a, b) => {
     const volA = Number(a.volume ?? 0), volB = Number(b.volume ?? 0);
-    if (volA !== volB) return volB > volA ? b : a;
+    if (holderLengkap) {
+      const holderA = a.holder ?? 0, holderB = b.holder ?? 0;
+      if (holderA !== holderB) return holderB > holderA ? b : a;
+      if (volA !== volB) return volB > volA ? b : a;
+    } else {
+      if (volA !== volB) return volB > volA ? b : a;
+      const holderA = a.holder ?? -1, holderB = b.holder ?? -1; // seri volume: holder diketahui > tidak diketahui
+      if (holderA !== holderB) return holderB > holderA ? b : a;
+    }
     const lajuA = a.lajuHolderPerMenit ?? 0, lajuB = b.lajuHolderPerMenit ?? 0;
     return lajuB > lajuA ? b : a;
   });
@@ -201,8 +227,10 @@ export function pilihPemimpinStabil<T extends KandidatPemimpin>(kandidat: T[], p
   if (!pemimpinLamaCa || pilihan.ca === pemimpinLamaCa) return pilihan;
   const lama = kandidat.find((k) => k.ca === pemimpinLamaCa);
   if (!lama) return pilihan;
+  // 25 Sep: penjaga 50% hanya bila holder KEDUANYA diketahui — pilihan ber-holder null (cadangan Gecko) dipilih
+  // lewat volume (lihat pilihPemimpin), bukan terbukti < 50% holder lama.
   const holderLama = lama.holder ?? 0;
-  if (holderLama > 0 && (pilihan.holder ?? 0) < holderLama * 0.5) return lama;
+  if (holderLama > 0 && pilihan.holder !== null && pilihan.holder < holderLama * 0.5) return lama;
   return pilihan;
 }
 
@@ -216,6 +244,8 @@ export interface KeputusanNpKatalis { masuk: boolean; alasan: string }
 /** FUNGSI MURNI: gerbang otomatis pemimpin klaster → np_katalis. BUKAN pool anomali (holder >= HOLDER_ANOMALI_PEMIMPIN) DAN
  *  lolos gerbang keamanan keras riset (nilaiGerbangRisetNp; data keamanan UNKNOWN dianggap TIDAK lolos, alasan tercatat). */
 export function nilaiPemicuNpKatalis(pemimpin: KandidatPemimpin, t: BarisRank, nowS: number): KeputusanNpKatalis {
+  // 25 Sep: holder tidak diketahui (baris cadangan GeckoTerminal) → tidak masuk, alasan jujur (bukan "holder 0")
+  if (pemimpin.holder === null) return { masuk: false, alasan: "holder tidak diketahui (sumber tanpa holder, mis. cadangan gecko)" };
   if (poolAnomali({ holder: pemimpin.holder })) return { masuk: false, alasan: `pool anomali (holder ${pemimpin.holder ?? 0} < ${HOLDER_ANOMALI_PEMIMPIN})` };
   const gr = nilaiGerbangRisetNp(t, nowS, UMUR_MAKS_GERBANG_NP_KATALIS_JAM);
   if (!gr.lolos) return { masuk: false, alasan: `gerbang riset: ${gr.alasan.join("; ")}` };
@@ -264,6 +294,9 @@ export interface DepsKatalis {
   ambilRank: () => Promise<{ rank: BarisRank[]; galat: string | null }>;
   /** rank chain bsc (24 Sep malam, katalis multi-chain) — opsional, dibaca tiap 2 tick (±120 dtk) oleh katalisTick. */
   ambilRankBsc?: () => Promise<{ rank: BarisRank[]; galat: string | null }>;
+  /** CADANGAN (25 Sep): GeckoTerminal new_pools — dipanggil HANYA bila rank GMGN chain itu gagal/ditahan/kosong,
+   *  maks 1×/chain/tick (bsc tetap ikut cadence 2 tick). Baris tanpa holder/twitter (null, tidak dikarang). */
+  ambilRankCadangan?: (chain: "solana" | "bsc") => Promise<{ rank: BarisRank[]; galat: string | null }>;
   kirimKartu: (teks: string) => void;
   tambahRiset: (ca: string) => Promise<{ ok: boolean; pesan: string }>;
   infoToken: (ca: string, chain?: Chain) => Promise<{ price: number | null; mcap: number | null; athPrice: number | null } | null>;
@@ -296,6 +329,83 @@ async function ambilRankKatalisChain(chainPath: "sol" | "bsc"): Promise<{ rank: 
   }
 }
 
+// ---------- cadangan GeckoTerminal new_pools (25 Sep 2026) -----------------------------------------------------
+// Fakta 25 Sep: rank GMGN ditahan 401/403 sebanyak 222× → radar buta; dua token "Jev Agents" terbesar (Solana,
+// Meteora, vol $300–400K) tidak tertangkap. Cadangan GRATIS tanpa kunci: /networks/<net>/new_pools?include=base_token
+// (20 pool terbaru lintas DEX, termasuk pump.fun & Meteora). Lewat getJson → token-bucket host api.geckoterminal.com
+// yang DIPAKAI BERSAMA semua konsumen Gecko (util/http.ts), jadi tidak menambah risiko 429 di luar antrean itu.
+
+interface GtPoolBaru {
+  id?: string;
+  type?: string;
+  attributes?: {
+    name?: string; pool_created_at?: string; base_token_price_usd?: string | null; fdv_usd?: string | null; market_cap_usd?: string | null;
+    volume_usd?: { h1?: string | null; h24?: string | null };
+  };
+  relationships?: { base_token?: { data?: { id?: string } }; dex?: { data?: { id?: string } } };
+}
+interface GtTokenSertaan { id?: string; type?: string; attributes?: { address?: string; name?: string; symbol?: string } }
+export interface JawabanGeckoPoolBaru { data?: GtPoolBaru[]; included?: GtTokenSertaan[] }
+
+const NET_GECKO: Record<"solana" | "bsc", string> = { solana: "solana", bsc: "bsc" };
+/** Aset quote (SOL/WBNB/stablecoin) — pool tempat aset ini tercatat sebagai base bukan token baru. */
+const ALAMAT_QUOTE = new Set([
+  "So11111111111111111111111111111111111111112", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+  "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c", "0x55d398326f99059ff775485246999027b3197955", "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d",
+  "0xe9e7cea3dedca5984780bafc599bd69add087d56",
+]);
+
+const angkaAtauKosong = (v: string | null | undefined): number | undefined => {
+  if (v === null || v === undefined || v === "") return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/** FUNGSI MURNI: petakan jawaban GeckoTerminal new_pools → BarisRank untuk katalis. address/symbol/name dari token
+ *  base (included, cadangan: id relasi & nama pool "SYM / SOL"); creation_timestamp = pool_created_at (≈ lahir untuk
+ *  pool launchpad; pool migrasi/graduasi lebih lambat dari lahir asli); market_cap = market_cap_usd ?? fdv_usd;
+ *  volume = volume h1 ?? h24 (setara interval 1h rank GMGN); launchpad_platform = "gecko:<dex>" (penanda SUMBER yang
+ *  ikut tersimpan di katalis_token.launchpad & tampil di kartu); sumber = "gecko". holder_count/twitter/website
+ *  TIDAK diisi (Gecko tidak membawanya) — dibiarkan kosong, bukan 0. Satu token dengan banyak pool → pool TERTUA. */
+export function barisRankDariGeckoPoolBaru(j: JawabanGeckoPoolBaru, chain: "solana" | "bsc"): BarisRank[] {
+  const net = NET_GECKO[chain];
+  const tokenById = new Map<string, GtTokenSertaan>();
+  for (const t of j.included ?? []) if (t.id && (t.type === undefined || t.type === "token")) tokenById.set(t.id, t);
+  const perAlamat = new Map<string, BarisRank>();
+  for (const p of j.data ?? []) {
+    const a = p.attributes;
+    const idBase = p.relationships?.base_token?.data?.id ?? "";
+    if (!a || !idBase) continue;
+    const tk = tokenById.get(idBase)?.attributes;
+    const address = tk?.address || (idBase.startsWith(`${net}_`) ? idBase.slice(net.length + 1) : "");
+    if (!address || ALAMAT_QUOTE.has(address) || ALAMAT_QUOTE.has(address.toLowerCase())) continue;
+    const lahirMs = a.pool_created_at ? Date.parse(a.pool_created_at) : NaN;
+    if (!Number.isFinite(lahirMs)) continue;
+    const symbol = tk?.symbol || a.name?.split("/")[0]?.trim() || undefined;
+    const baris: BarisRank = {
+      chain, address, symbol, name: tk?.name || undefined, creation_timestamp: Math.floor(lahirMs / 1000),
+      price: angkaAtauKosong(a.base_token_price_usd), market_cap: angkaAtauKosong(a.market_cap_usd) ?? angkaAtauKosong(a.fdv_usd),
+      volume: angkaAtauKosong(a.volume_usd?.h1) ?? angkaAtauKosong(a.volume_usd?.h24),
+      launchpad_platform: `gecko:${p.relationships?.dex?.data?.id ?? "?"}`, sumber: "gecko",
+    };
+    const ada = perAlamat.get(address);
+    if (!ada || (baris.creation_timestamp ?? 0) < (ada.creation_timestamp ?? 0)) perAlamat.set(address, baris);
+  }
+  return [...perAlamat.values()];
+}
+
+/** Satu permintaan new_pools per chain (cache 55 dtk → maks 1 permintaan jaringan/chain/tick 60 dtk; retries 0 →
+ *  429 tidak menunggu ulang di dalam tick). Galat dikembalikan, tidak dilempar. */
+async function ambilCadanganGecko(chain: "solana" | "bsc"): Promise<{ rank: BarisRank[]; galat: string | null }> {
+  const url = `https://api.geckoterminal.com/api/v2/networks/${NET_GECKO[chain]}/new_pools?page=1&include=base_token`;
+  try {
+    const j = await getJson<JawabanGeckoPoolBaru>(url, { cacheTtlMs: 55_000, retries: 0, timeoutMs: 15_000 });
+    return { rank: barisRankDariGeckoPoolBaru(j, chain), galat: null };
+  } catch (err) {
+    return { rank: [], galat: `gecko ${chain}: ${String(err).slice(0, 80)}` };
+  }
+}
+
 const DEPS_TAMBAH_NP_ASLI: DepsTambahNp = {
   info: async (ca) => (await fetchTokenInfo("solana", ca, 0))?.raw ?? null,
   // pola sama dengan alat/riset-np.ts CLI `tambah`: /v1/token/security langsung (tambahTokenNp butuh field mentah, bukan SecurityReport terurai)
@@ -312,6 +422,7 @@ const DEPS_TAMBAH_NP_ASLI: DepsTambahNp = {
 export const DEPS_KATALIS_ASLI: DepsKatalis = {
   ambilRank: () => ambilRankKatalisChain("sol"),
   ambilRankBsc: () => ambilRankKatalisChain("bsc"),
+  ambilRankCadangan: (chain) => ambilCadanganGecko(chain),
   kirimKartu: (teks) => notifyPipa("forensik", teks),
   tambahRiset: (ca) => tambahTokenNp(ca, "katalis", DEPS_TAMBAH_NP_ASLI),
   infoToken: async (ca, chain) => {
@@ -360,7 +471,7 @@ function susunKartuKatalis(kunci: string, chain: Chain, tokoh: string | null, pe
       const holder = st?.holder_terakhir ?? t.holder ?? null;
       const laju = st ? lajuHolder(st) : null;
       const umurMnt = Math.max(0, Math.round((nowMs - t.lahir) / 60_000));
-      const anom = (holder ?? 0) < HOLDER_ANOMALI_KARTU && Number(t.mc ?? 0) > MC_ANOMALI_KARTU ? " ⚠️ pool anomali" : "";
+      const anom = holder !== null && holder < HOLDER_ANOMALI_KARTU && Number(t.mc ?? 0) > MC_ANOMALI_KARTU ? " ⚠️ pool anomali" : "";
       const mahkota = t.ca === pemimpinCa ? "👑 " : "";
       return `${mahkota}$${esc(t.symbol)} · MC ${fmtMc(t.mc)} · vol ${fmtMc(t.volume)} · holder ${holder ?? "?"} (${fmtLaju(laju)}) · umur ${umurMnt} mnt · ${esc(t.launchpad ?? "?")}${anom} · <code>${t.ca}</code>\nhttps://gmgn.ai/${gmgnPath(chain)}/token/${t.ca}`;
     }),
@@ -391,20 +502,41 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
     rank = rankUji;
   } else {
     tickHitungKatalis++;
+    const tambahGalat = (g: string): void => { galat = galat ? `${galat}; ${g}` : g; };
+    // CADANGAN GeckoTerminal (25 Sep): HANYA bila rank GMGN chain itu gagal/ditahan/kosong; tidak ada panggilan GMGN tambahan.
+    const pakaiCadangan = async (chain: "solana" | "bsc", sebab: string): Promise<void> => {
+      if (!deps.ambilRankCadangan) return;
+      try {
+        const { rank: rG, galat: gG } = await deps.ambilRankCadangan(chain);
+        rank.push(...rG.map((t) => ({ ...t, chain: chain as Chain, sumber: "gecko" })));
+        if (gG) tambahGalat(`cadangan ${gG}`);
+        else logger.info(`katalis: rank GMGN ${chain} tidak tersedia (${sebab.slice(0, 60)}) — cadangan GeckoTerminal new_pools: ${rG.length} token`);
+      } catch (err) { tambahGalat(`cadangan gecko ${chain}: ${String(err).slice(0, 80)}`); }
+    };
+    let gSol: string | null = null;
+    let nSol = 0;
     try {
-      const { rank: rSol, galat: gSol } = await deps.ambilRank();
+      const hasilSol = await deps.ambilRank();
+      gSol = hasilSol.galat;
+      nSol = hasilSol.rank.length;
       // GMGN rank membawa field chain "sol" → normalisasi ke "solana" (25 Sep: klaster sesudah 23:01 tercatat "sol", terpisah dari klaster
       // lama "solana" dan tidak memicu np_katalis yang hanya untuk "solana").
-      rank.push(...rSol.map((t) => ({ ...t, chain: "solana" as Chain })));
-      galat = gSol;
-    } catch (err) { galat = String(err).slice(0, 160); }
+      rank.push(...hasilSol.rank.map((t) => ({ ...t, chain: "solana" as Chain })));
+    } catch (err) { gSol = String(err).slice(0, 160); }
+    if (gSol) tambahGalat(gSol);
+    if (gSol || nSol === 0) await pakaiCadangan("solana", gSol ?? "rank kosong");
     // BSC (24 Sep malam, katalis multi-chain): dibaca tiap 2 tick (±120 dtk) — beban lebih ringan, sol tetap tiap tick.
     if (deps.ambilRankBsc && tickHitungKatalis % 2 === 0) {
+      let gBsc: string | null = null;
+      let nBsc = 0;
       try {
-        const { rank: rBsc, galat: gBsc } = await deps.ambilRankBsc();
-        rank.push(...rBsc.map((t) => ({ ...t, chain: "bsc" as Chain })));
-        if (gBsc) galat = galat ? `${galat}; ${gBsc}` : gBsc;
-      } catch (err) { logger.debug(`katalis: ambil rank bsc gagal — ${String(err).slice(0, 120)}`); }
+        const hasilBsc = await deps.ambilRankBsc();
+        gBsc = hasilBsc.galat;
+        nBsc = hasilBsc.rank.length;
+        rank.push(...hasilBsc.rank.map((t) => ({ ...t, chain: "bsc" as Chain })));
+        if (gBsc) tambahGalat(gBsc);
+      } catch (err) { gBsc = String(err).slice(0, 120); logger.debug(`katalis: ambil rank bsc gagal — ${gBsc}`); }
+      if (gBsc || nBsc === 0) await pakaiCadangan("bsc", gBsc ?? "rank kosong");
     }
   }
   if (galat) logger.warn(`katalis: ambil rank gagal — ${galat}`);
@@ -413,7 +545,8 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
   const adaToken = db.prepare("SELECT ca FROM katalis_token WHERE ca = ?");
   const tambahToken = db.prepare(`INSERT INTO katalis_token (ca, kunci, simbol, lahir, pertama_terlihat, mc_saat_deteksi, volume, holder_awal, holder_terakhir, dicek_pada, twitter, launchpad, creator, chain)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-  const perbaruiToken = db.prepare(`UPDATE katalis_token SET holder_terakhir = ?, volume = ?, dicek_pada = ? WHERE ca = ?`);
+  // COALESCE (25 Sep): baris cadangan Gecko tanpa holder/volume TIDAK boleh menimpa holder GMGN yang sudah diketahui dengan null.
+  const perbaruiToken = db.prepare(`UPDATE katalis_token SET holder_terakhir = COALESCE(?, holder_terakhir), volume = COALESCE(?, volume), dicek_pada = ? WHERE ca = ?`);
   for (const t of rank) {
     if (!t.address || !t.creation_timestamp) continue;
     const kunci = kunciKatalis(t);
@@ -603,7 +736,7 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
     const kandidatPemenang = Object.entries(athX).filter((e): e is [string, number] => e[1] !== null).sort((a, b) => b[1] - a[1]);
     const nonAnomali = kandidatPemenang.filter(([ca]) => {
       const h = (holderTerakhirCa.get(ca) as { holder_terakhir: number | null } | undefined)?.holder_terakhir ?? null;
-      return !poolAnomali({ holder: h });
+      return !anomaliTerbukti({ holder: h }); // 25 Sep: holder tak diketahui (cadangan Gecko) bukan bukti anomali
     });
     const pemenangCa = (nonAnomali.length ? nonAnomali : kandidatPemenang)[0]?.[0] ?? null;
     const hasil = { pemenangCa, athX, pemimpinMenang: pemenangCa !== null && pemenangCa === row.pemimpin_ca, labelPada: nowMs };

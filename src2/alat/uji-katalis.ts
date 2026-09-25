@@ -5,6 +5,7 @@ import { jalankanMigrasiKe, _pakaiDbUntukUji, getDb } from "../db/database.js";
 import { getConfig } from "../config.js";
 import {
   kunciKatalis, ekstrakUrlStatusX, klasterKatalis, poolAnomali, pilihPemimpin, pilihPemimpinStabil, nilaiPemicuNpKatalis, katalisTick, ringkasKatalis,
+  anomaliTerbukti, barisRankDariGeckoPoolBaru, type JawabanGeckoPoolBaru,
   type DepsKatalis, type KandidatPemimpin,
 } from "../belajar/katalis.js";
 import { kertasNpTick, type BarisRank } from "../belajar/risetNp.js";
@@ -750,6 +751,135 @@ console.log("== np_katalis: chain bsc TIDAK masuk (belum ada paper) — dicatat 
   uji("np_katalis TIDAK masuk untuk klaster bsc, quote TIDAK dipanggil", hasil.npKatalisMasuk === 0 && hasil.npKatalisLewat === 1 && !dipanggil, hasil);
   const row = getDb().prepare("SELECT chain, np_katalis_status, np_katalis_alasan FROM katalis_klaster WHERE kunci = 'sym:BNPK'").get() as { chain: string; np_katalis_status: string; np_katalis_alasan: string };
   uji("DB: chain=bsc, status=lewat, alasan 'belum ada paper'", row.chain === "bsc" && row.np_katalis_status === "lewat" && row.np_katalis_alasan.includes("belum ada paper"), row);
+}
+
+// ---------- cadangan GeckoTerminal new_pools (25 Sep: rank GMGN ditahan 222× → radar buta, Jev Agents lolos) ----------
+
+/** Jawaban sintetis GeckoTerminal /networks/solana/new_pools?include=base_token (bentuk dicek dari jawaban nyata 25 Sep). */
+const iso = (s: number): string => new Date(s * 1000).toISOString().replace(".000Z", "Z");
+const poolGecko = (id: string, baseId: string, namaPool: string, lahirS: number, o: { fdv?: string | null; mc?: string | null; h1?: string | null; h24?: string | null; dex?: string } = {}) => ({
+  id: `solana_${id}`, type: "pool",
+  attributes: {
+    name: namaPool, pool_created_at: iso(lahirS), base_token_price_usd: "0.0004", fdv_usd: o.fdv === undefined ? "40000" : o.fdv,
+    market_cap_usd: o.mc === undefined ? null : o.mc, volume_usd: { h1: o.h1 === undefined ? "1000" : o.h1, h24: o.h24 === undefined ? "1000" : o.h24 },
+  },
+  relationships: { base_token: { data: { id: `solana_${baseId}`, type: "token" } }, quote_token: { data: { id: "solana_So11111111111111111111111111111111111111112", type: "token" } }, dex: { data: { id: o.dex ?? "pump-fun", type: "dex" } } },
+});
+const tokenGecko = (addr: string, name: string, symbol: string) => ({ id: `solana_${addr}`, type: "token", attributes: { address: addr, name, symbol, decimals: 6 } });
+const jawabanJev = (t0: number): JawabanGeckoPoolBaru => ({
+  data: [
+    poolGecko("POOL_J1", "JEV1pump", "JEV / SOL", t0, { h1: "400000", dex: "meteora-dbc" }),
+    poolGecko("POOL_J2", "JEV2pump", "JEV / SOL", t0 + 1 * MNT, { h1: "5000", mc: "12000" }),
+    poolGecko("POOL_J3", "JEV3pump", "JEV / SOL", t0 + 2 * MNT, { h1: null, h24: "700" }),
+    poolGecko("POOL_J1b", "JEV1pump", "JEV / SOL", t0 + 5 * MNT, { h1: "1" }), // pool ke-2 token sama (lebih muda) → diabaikan
+    poolGecko("POOL_SOL", "So11111111111111111111111111111111111111112", "SOL / USDC", t0), // aset quote sebagai base → dibuang
+    poolGecko("POOL_X", "XTANPAINCL", "ZORB / SOL", t0, { fdv: null, h1: null, h24: null }), // tanpa entri included → simbol dari nama pool
+    { id: "solana_RUSAK", type: "pool", attributes: { name: "RUSAK / SOL" }, relationships: {} }, // tanpa base_token → dibuang
+  ],
+  included: [tokenGecko("JEV1pump", "Jev Agents", "JEV"), tokenGecko("JEV2pump", "Jev Agents", "JEV"), tokenGecko("JEV3pump", "Jev Agent", "JEV")],
+});
+
+console.log("== cadangan Gecko: pemetaan new_pools → BarisRank (fungsi murni) ==");
+{
+  const baris = barisRankDariGeckoPoolBaru(jawabanJev(T0S), "solana");
+  const by = new Map(baris.map((b) => [b.address, b]));
+  uji("4 token unik (dup alamat digabung, pool quote & rusak dibuang)", baris.length === 4 && !by.has("So11111111111111111111111111111111111111112"), baris.map((b) => b.address));
+  const j1 = by.get("JEV1pump")!;
+  uji("address/symbol/name dari token base (included)", j1.symbol === "JEV" && j1.name === "Jev Agents", j1);
+  uji("creation_timestamp = pool_created_at (pool TERTUA untuk token dengan 2 pool)", j1.creation_timestamp === T0S, j1);
+  uji("volume = h1 dari pool tertua (bukan pool muda)", j1.volume === 400_000, j1);
+  uji("market_cap: market_cap_usd null → fdv_usd", j1.market_cap === 40_000, j1);
+  uji("market_cap: market_cap_usd ada → dipakai", by.get("JEV2pump")!.market_cap === 12_000, by.get("JEV2pump"));
+  uji("volume h1 null → h24", by.get("JEV3pump")!.volume === 700, by.get("JEV3pump"));
+  uji("launchpad_platform = gecko:<dex> & sumber gecko & chain solana", j1.launchpad_platform === "gecko:meteora-dbc" && j1.sumber === "gecko" && j1.chain === "solana", j1);
+  uji("holder/twitter/website TIDAK dikarang (undefined)", j1.holder_count === undefined && j1.twitter_username === undefined && j1.website === undefined, j1);
+  const x = by.get("XTANPAINCL")!;
+  uji("tanpa included: alamat dari id relasi, simbol dari nama pool, mc/volume kosong (bukan 0)", x?.symbol === "ZORB" && x.name === undefined && x.market_cap === undefined && x.volume === undefined, x);
+  uji("jawaban kosong → []", barisRankDariGeckoPoolBaru({}, "bsc").length === 0);
+}
+
+console.log("== anomaliTerbukti & pilihPemimpin: holder null = TIDAK DIKETAHUI, bukan 0 ==");
+{
+  uji("anomaliTerbukti(null) = false; poolAnomali(null) tetap true (gerbang konservatif)", anomaliTerbukti({ holder: null }) === false && poolAnomali({ holder: null }) === true);
+  uji("anomaliTerbukti(5) = true, (20) = false", anomaliTerbukti({ holder: 5 }) === true && anomaliTerbukti({ holder: 20 }) === false);
+  const gecko = { ca: "GECKO_JEV", launchpad: "gecko:meteora-dbc", holder: null, lajuHolderPerMenit: null, volume: 400_000 };
+  const tiruan = { ca: "GMGN_TIRUAN", launchpad: "pump", holder: 25, lajuHolderPerMenit: 3, volume: 5_000 };
+  uji("gecko (holder null, vol 400K) menang atas tiruan GMGN holder 25 vol 5K", pilihPemimpin([tiruan, gecko]).ca === "GECKO_JEV", pilihPemimpin([tiruan, gecko]));
+  uji("urutan input tidak berpengaruh", pilihPemimpin([gecko, tiruan]).ca === "GECKO_JEV");
+  const besarAsli = { ca: "ASLI", launchpad: "pump", holder: 2000, lajuHolderPerMenit: 1, volume: 900_000 };
+  uji("holder null TIDAK otomatis menang: vol lebih kecil kalah dari asli ber-holder", pilihPemimpin([gecko, besarAsli]).ca === "ASLI");
+  const anomTerbukti = { ca: "ANOM", launchpad: "meteora_virtual_curve", holder: 3, lajuHolderPerMenit: 50, volume: 9_999_999 };
+  const kecilNull = { ca: "NULL_KECIL", launchpad: "gecko:pump-fun", holder: null, lajuHolderPerMenit: null, volume: 10_000 };
+  uji("anomali TERBUKTI (holder 3) kalah dari holder null walau volume jauh lebih besar", pilihPemimpin([anomTerbukti, kecilNull]).ca === "NULL_KECIL");
+  const semuaNull = [
+    { ca: "N1", launchpad: null, holder: null, lajuHolderPerMenit: null, volume: 100 },
+    { ca: "N2", launchpad: null, holder: null, lajuHolderPerMenit: null, volume: 300 },
+    { ca: "N3", launchpad: null, holder: null, lajuHolderPerMenit: null, volume: 200 },
+  ];
+  uji("semua holder null → volume tertinggi", pilihPemimpin(semuaNull).ca === "N2" && pilihPemimpin([...semuaNull].reverse()).ca === "N2");
+  const seriVol = [{ ...kecilNull, ca: "SV_NULL" }, { ca: "SV_40", launchpad: null, holder: 40, lajuHolderPerMenit: null, volume: 10_000 }];
+  uji("seri volume: holder diketahui didahulukan dari null", pilihPemimpin(seriVol).ca === "SV_40" && pilihPemimpin([...seriVol].reverse()).ca === "SV_40");
+  const lama = { ca: "LAMA", launchpad: "pump", holder: 100, lajuHolderPerMenit: 1, volume: 50_000 };
+  uji("stabil: pilihan holder null (vol lebih besar) BOLEH menggantikan pemimpin lama (penjaga 50% butuh holder diketahui)", pilihPemimpinStabil([lama, gecko], "LAMA").ca === "GECKO_JEV");
+  uji("stabil: pemimpin lama vol lebih besar tetap bertahan", pilihPemimpinStabil([{ ...lama, volume: 999_999 }, gecko], "LAMA").ca === "LAMA");
+  const putus = nilaiPemicuNpKatalis(gecko, tok({ address: "GECKO_JEV", holder_count: undefined }), T0S);
+  uji("np_katalis: holder null → TIDAK masuk, alasan 'holder tidak diketahui' (bukan 'holder 0')", !putus.masuk && putus.alasan.includes("tidak diketahui"), putus);
+}
+
+console.log("== katalisTick: rank GMGN DITAHAN → cadangan Gecko dipakai, klaster terbentuk dari >= 3 token simbol sama ==");
+{
+  const d = baru();
+  const now = (T0S + 5 * MNT) * 1000;
+  const panggilCadangan: string[] = [];
+  let kartu = "";
+  let npDipanggil = false;
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: "rank ditahan (401/403)" }),
+    ambilRankCadangan: async (chain) => { panggilCadangan.push(chain); return { rank: barisRankDariGeckoPoolBaru(jawabanJev(T0S), chain), galat: null }; },
+    kirimKartu: (t) => { kartu = t; }, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null,
+    bukaNpKatalis: async () => { npDipanggil = true; return "masuk"; },
+  };
+  const hasil = await katalisTick(now, deps);
+  uji("cadangan dipanggil TEPAT 1× untuk solana", panggilCadangan.join(",") === "solana", panggilCadangan);
+  uji("1 klaster baru + kartu terkirim", hasil.klasterBaru === 1 && hasil.kartu === 1, hasil);
+  const row = getDb().prepare("SELECT n_token, pemimpin_ca, chain, np_katalis_status, np_katalis_alasan FROM katalis_klaster WHERE kunci = 'sym:JEV'").get() as
+    { n_token: number; pemimpin_ca: string; chain: string; np_katalis_status: string; np_katalis_alasan: string } | undefined;
+  uji("klaster sym:JEV n=3 chain solana", row?.n_token === 3 && row.chain === "solana", row);
+  uji("pemimpin = JEV1pump (volume $400K; holder semua null → volume)", row?.pemimpin_ca === "JEV1pump", row);
+  uji("np_katalis lewat karena holder tidak diketahui, posisi TIDAK dibuka", row?.np_katalis_status === "lewat" && row.np_katalis_alasan.includes("holder tidak diketahui") && !npDipanggil, row);
+  const tk = getDb().prepare("SELECT holder_awal, holder_terakhir, launchpad, twitter, chain FROM katalis_token WHERE ca = 'JEV1pump'").get() as Record<string, unknown>;
+  uji("katalis_token: holder NULL (bukan 0), launchpad 'gecko:meteora-dbc' (penanda sumber), twitter NULL", tk.holder_awal === null && tk.holder_terakhir === null && tk.launchpad === "gecko:meteora-dbc" && tk.twitter === null && tk.chain === "solana", tk);
+  uji("kartu: holder '?' & sumber gecko tampil, TIDAK ditandai pool anomali", kartu.includes("holder ?") && kartu.includes("gecko:meteora-dbc") && !kartu.includes("pool anomali"), kartu);
+
+  console.log("== katalisTick: GMGN pulih — holder GMGN tidak ditimpa null oleh baris Gecko berikutnya ==");
+  const depsGmgn: DepsKatalis = { ...deps, ambilRank: async () => ({ rank: [tok({ address: "JEV2pump", symbol: "JEV", creation_timestamp: T0S + 1 * MNT, holder_count: 80 })], galat: null }) };
+  panggilCadangan.length = 0;
+  await katalisTick(now + 60_000, depsGmgn);
+  uji("GMGN ada isi → cadangan TIDAK dipanggil", panggilCadangan.length === 0, panggilCadangan);
+  await katalisTick(now + 120_000, deps); // GMGN ditahan lagi → Gecko memperbarui JEV2pump tanpa holder
+  const h2 = getDb().prepare("SELECT holder_terakhir, volume FROM katalis_token WHERE ca = 'JEV2pump'").get() as { holder_terakhir: number | null; volume: number | null };
+  uji("holder_terakhir JEV2pump tetap 80 (COALESCE), volume diperbarui", h2.holder_terakhir === 80 && h2.volume === 5_000, h2);
+}
+
+console.log("== katalisTick: rank GMGN kosong tanpa galat → cadangan juga dipakai; tanpa deps cadangan → aman ==");
+{
+  const d = baru();
+  const now = (T0S + 5 * MNT) * 1000;
+  let n = 0;
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: null }),
+    ambilRankCadangan: async (chain) => { n++; return { rank: barisRankDariGeckoPoolBaru(jawabanJev(T0S), chain), galat: null }; },
+    kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }), infoToken: async () => null, bukaNpKatalis: async () => "quote_gagal",
+  };
+  const hasil = await katalisTick(now, deps);
+  uji("rank kosong → cadangan 1× & klaster terbentuk", n === 1 && hasil.klasterBaru === 1, { n, hasil });
+  const gagalCad: DepsKatalis = { ...deps, ambilRank: async () => { throw new Error("jaringan putus"); }, ambilRankCadangan: async () => { throw new Error("gecko 429"); } };
+  let ok = true;
+  try { await katalisTick(now + 60_000, gagalCad); } catch { ok = false; }
+  uji("GMGN melempar + cadangan melempar → tick tidak crash", ok);
+  const tanpaCad: DepsKatalis = { ...deps, ambilRankCadangan: undefined, ambilRank: async () => ({ rank: [], galat: "rank ditahan (401/403)" }) };
+  try { await katalisTick(now + 120_000, tanpaCad); } catch { ok = false; }
+  uji("tanpa deps cadangan → tick tetap jalan (perilaku lama)", ok);
 }
 
 _pakaiDbUntukUji(null);
