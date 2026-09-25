@@ -2670,8 +2670,9 @@ export const ConfigSchema = z.object({
   // beli hanya bila tanggaLive.aktif && gmgnTrade.aktif (tidak dijeda) && chain ∈ tanggaLive.chains ∩ gmgnTrade.chains && !konfirmasi,
   // dan saat MODE HANYA DATA aktif: "TJ" di hanyaData.varianIzin DAN "live-tj" di hanyaData.jobIzin (keduanya kosong di bawaan).
   // Masuk: level paper tangga_kol baru TERISI → beli porsi level × modalTjUsd (bawaan $20 → $2/$4/$14), satu kali per level,
-  // anti-kejar: batal bila MC saat eksekusi > level × antiKejarKali. Keluar: jual SEMUA di tpX × harga rata-rata tertimbang (= E3
-  // paper), TANPA stop loss; horizon hari → hanya notifikasi nilai ulang (tidak dijual otomatis).
+  // anti-kejar: batal bila MC saat eksekusi > level × antiKejarKali; total USD masuk per token ≤ modalTjUsd. Keluar (exitMode):
+  // "resistance" (bawaan) jual sepotong di zona resistance 4H, bag inti disimpan; "modalDulu"/"semua" = mode lama. TANPA stop loss;
+  // horizon hari → hanya notifikasi nilai ulang (tidak dijual otomatis).
   // DOMPET SWING PEMENANG (25 Sep 2026, belajar/swingPemenang.ts): pantau beli/jual dompet pemenang tipe swing S/R di rh_swap →
   // swing_sinyal + kartu info saat mereka BELI. Tanpa eksekusi. Daftar dompet di kv "swing_pemenang_daftar".
   swingPemenang: z.object({
@@ -2692,18 +2693,55 @@ export const ConfigSchema = z.object({
     // Solana: "gmgn" (wallet GMGN) | "jupiter" (wallet sendiri, kunci & setelan gmgnTrade.cv.jupiter) | "jupiter-simulasi" (tanpa kirim).
     // Level tambahan selalu memakai eksekutor posisi yang sudah ada. Chain EVM selalu GMGN.
     eksekutorSolana: z.enum(["gmgn", "jupiter", "jupiter-simulasi"]).default("gmgn"),
-    // EXIT GAYA JEWAWUT (25 Sep 2026, pemilik: "dia profit, kamu bilang rugi"): "modalDulu" = jual porsiModalDulu di modalDuluX ×
-    // rata-rata (modal kembali, QUBIT: jual modal di 2,6×), sisa (moonbag) dijual di moonbagX × (PONS: TP bertahap sampai limit 1B,
-    // INDEX 8,9M → 76M) — tanpa SL, drawdown 40–60 % sebelum lari adalah pola normal. "semua" = perilaku lama (jual semua di tpX).
-    exitMode: z.enum(["modalDulu", "semua"]).default("modalDulu"),
+    // EXIT (exitMode):
+    //  "resistance" (BAWAAN sejak 25 Sep malam, cara Jewawut di grafik PONS: jual di resistance, berulang, bag inti ditahan):
+    //     zona RESISTANCE = di ATAS close lilin (resolusiSr, bawaan 1H sejak 25 Sep malam — "support pakai 1 jam saja") terakhir
+    //     yang sudah tutup (resistanceDiAtas, sama dengan simulator & backtest; belajar/levelSupport.ts + zonaSr.ts, dihitung ulang
+    //     paling sering tiap SR_SEGAR_MS per posisi — liveTj.ts: 15 mnt untuk 1H, 1 jam untuk 4H), di atas rata-rata tertimbang ×
+    //     minUntungResistanceX, tidak bertumpang dengan level tangga posisi itu; harga menyentuh zona (≥ batas bawah) dua tick
+    //     berturut dan untung BERSIH potongan > 0 (gas nyata dari live_trades) → jual porsiJualResistance dari SISA, sekali per zona
+    //     per posisi (buku besar live_trades); berhenti menjual bila sisa ≤ bagIntiMin × PUNCAK jumlah token yang pernah dipegang.
+    //     Level tangga yang belum terisi TIDAK ditutup (Jewawut menambah lagi di support); total USD masuk per token ≤ modalTjUsd.
+    //     ⚠ DATA YANG MELAWAN (pemilik memutuskan): backtest aturan ini pada kartu conviction Solana — populasi uji $20 —
+    //     (docs/riset/skrip/support-zona-bt/HASIL.md): RES (25 % sisa per resistance, bag inti 44 %) KALAH dari E3 ("semua" 3×).
+    //     Masuk zona, in-sample per modal terpakai: RES −22,8 % vs E3 +11,7 %; CI90 zona+RES per modal penuh [−5,0 %; −1,7 %]
+    //     (negatif); di holdout RES lebih buruk dari E3 untuk semua cara masuk; rata-rata RES yang positif (masuk penuh +142 %)
+    //     hanya dari 2 token (tanpa 2 terbaik −21,4 %). Aturan yang DIPASANG ini diuji PERSIS (varian RESLIVE, HASIL.md bagian
+    //     tambahan 25 Sep 21:58): zona+RESLIVE in-sample −3,7 % CI90 [−7,0; −0,8] (per modal terpakai −26,0 % vs E3 +11,7 %),
+    //     holdout −3,4 % CI90 [−6,3; −1,0] vs E3 +1,0 % — tidak lebih baik dari RES. HASIL-SR-SWING.md §6.2 menyarankan jalur TJ
+    //     memakai "modalDulu", bukan S/R. Bawaan "resistance" = keputusan direktur atas perintah pemilik (cara Jewawut), BUKAN data.
+    //     81 % kartu conviction tidak punya zona support 4H (tidak dibeli sama sekali).
+    //  "modalDulu" (25 Sep, pemilik: "dia profit, kamu bilang rugi"): jual porsiModalDulu di modalDuluX × rata-rata (QUBIT: jual
+    //     modal di 2,6×), sisa (moonbag) di moonbagX × (PONS: TP bertahap sampai limit 1B, INDEX 8,9M → 76M).
+    //  "semua": perilaku lama (jual semua di tpX). Semua mode TANPA SL (drawdown 40–60 % sebelum lari adalah pola normal).
+    exitMode: z.enum(["resistance", "modalDulu", "semua"]).default("resistance"),
     modalDuluX: z.number().min(1.1).default(2),
     porsiModalDulu: z.number().min(0.05).max(0.95).default(0.5),
     moonbagX: z.number().min(1.5).default(10),
+    // Data exit 48 dompet pemenang (GMGN wallet_activity, 423 episode jual = jual dalam 12 jam; riset direktur 25 Sep malam, dompet
+    // di docs/riset/metode-trader/pemenang-entry-exit-25sep.md): per episode median menjual 6 % bag (p25 2 %, p75 26 %), hanya 13 %
+    // episode jual habis, sisa bag akhir median 44 % dari puncak. Potongan 0,25 = p75 data (26 %) dibulatkan ke nilai yang SUDAH
+    // di-backtest (support-zona-bt jualFraksi 0,25), BUKAN median 6 %: posisi uji $10–20 terlalu kecil — potongan 6 % (≈ $0,6–1,2)
+    // habis dimakan biaya swap/gas/slippage (liveTj kini juga menahan potongan yang untung bersihnya ≤ 0 menurut gas nyata).
+    porsiJualResistance: z.number().min(0.01).max(0.95).default(0.25),               // batas 0,95 = sama dengan porsiModalDulu (jual sebagian, bukan keluar)
+    bagIntiMin: z.number().min(0).max(0.99).default(0.44),                          // median sisa bag pemenang (44 % dari puncak jumlah token)
+    // TIMEFRAME S/R (25 Sep malam, perintah pemilik "support pakai 1 jam saja"): resolusi lilin untuk zonaSr (support & resistance),
+    // dipakai levelSupport.ts (level tangga) & liveTj.ts (exit resistance). "1h" = bawaan; "4h" = perilaku lama (masih dipakai uji).
+    resolusiSr: z.enum(["1h", "4h"]).default("1h"),
+    // Jumlah lilin lookback (bukan hari): 150 lilin = rekomendasi HASIL-SR-SWING.md §6 (semula 25 hari × lilin 4H = 150 lilin;
+    // hari lookback sesungguhnya = lookbackLilinSr × resolusiSr, jadi 150 lilin 1H ≈ 6,25 hari — lebih pendek dari 25 hari lilin 4H).
+    lookbackLilinSr: z.number().int().min(20).default(150),
+    // Resistance yang dipakai untuk jual harus di atas rata-rata tertimbang × ini. ASAL-USUL 1 = spesifikasi direktur ("di atas
+    // rata-rata"), BELUM DI-BACKTEST persis: backtest RES tidak punya saringan rata-rata, RES+ memakai 1,25 (minUntung sim-sr-swing)
+    // dan hasilnya ≈ RES atau lebih buruk. Biaya ditangani terpisah (untung bersih potongan > gas nyata), bukan lewat angka ini.
+    minUntungResistanceX: z.number().min(1).default(1),
     // UJI $20 PEMILIK (25 Sep 2026, "pakai conviction dan support"): kartu CONVICTION di chain ini otomatis menjadi baris tangga_kol
-    // (sumber "conviction", level 1× / 0,7× / 0,5× MC kartu, porsi 10/20/70, berlaku 7 hari) = aturan paper conv_tangga_t1, sehingga
+    // (sumber "conviction", berlaku 7 hari). Level = ZONA SUPPORT grafik 4H (belajar/levelSupport.ts; revisi 25 Sep malam — level
+    // 1× / 0,7× / 0,5× MC kartu adalah karangan dan DIHAPUS), porsi 10/20/70 dari pemilik untuk 3 zona; 2 zona → 30/70 dan 1 zona →
+    // 100 = ASUMSI peneliti (bukan dari pemilik, belum diputuskan — tanggaKol.ts porsiDca). Tanpa zona support = tanpa tangga.
     // PnL live nyata bisa dibandingkan dengan penilaian sistem untuk token yang sama. Kosong = mati.
     dariConvictionChains: z.array(z.enum(["solana", "bsc", "base", "robinhood", "arc"])).default([]),
-  }).default({ aktif: false, modalTjUsd: 20, chains: ["robinhood", "solana"], maksTokenAktif: 5, tpX: 3, antiKejarKali: 1.05, maksUmurIsiMenit: 30, horizonHari: 14, eksekutorSolana: "gmgn", exitMode: "modalDulu", modalDuluX: 2, porsiModalDulu: 0.5, moonbagX: 10, dariConvictionChains: [] }),
+  }).default({ aktif: false, modalTjUsd: 20, chains: ["robinhood", "solana"], maksTokenAktif: 5, tpX: 3, antiKejarKali: 1.05, maksUmurIsiMenit: 30, horizonHari: 14, eksekutorSolana: "gmgn", exitMode: "resistance", modalDuluX: 2, porsiModalDulu: 0.5, moonbagX: 10, porsiJualResistance: 0.25, bagIntiMin: 0.44, resolusiSr: "1h", lookbackLilinSr: 150, minUntungResistanceX: 1, dariConvictionChains: [] }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —

@@ -47,7 +47,7 @@ import {
 import type { Chain, SecurityReport } from "../collectors/types.js";
 import { getDb } from "../db/database.js";
 import { mulaiOrderLive, selesaiOrderLive } from "../util/jalurLive.js";
-import { notify } from "../events.js";
+import { notifyPenting as notify } from "../events.js"; // uang nyata / laporan profit → tetap masuk chat utama mode ringkas
 import { hargaIndependen } from "./penjagaHarga.js";
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
 import { fetchTokenInfo, fetchSecurityOpen } from "../collectors/gmgnOpen.js";
@@ -1495,6 +1495,7 @@ export function statusLiveTeks(): string {
     baris.push("Order terakhir:");
     for (const tr of terakhir) baris.push(`• ${formatJakarta(tr.ts)} ${tr.side} $${tr.symbol ?? "?"} ${tr.bps ? `${tr.bps / 100}%` : `$${(tr.usd ?? 0).toFixed(2)}`} ${tr.status}${tr.reason ? ` (${tr.reason.slice(0, 40)})` : ""}`);
   }
+  baris.push("Uji pemilik (token pilihanmu → beli di support): /uji20 <CA> · /uji20 on · /uji20_off");
   baris.push("Perintah: /live_on /live_off /live_cek [CA] /live_tes <chain> <CA> <usd> /live_jual <id> <persen> /live_jual_semua /live_konfirmasi");
   return baris.join("\n");
 }
@@ -1828,6 +1829,7 @@ async function liveTickInti(): Promise<void> {
   }
   // 2b) Top-10 holder melonjak > N poin sejak masuk (7 Sep 2026, $豹拉 19% → 43% dalam 1 jam = umpan) → jual semua
   for (const lp of listOpenLivePositions()) {
+    if (lp.varian === VARIAN_LIVE_TJ) continue; // TJ: exit HANYA aturan liveTj.ts (resistance + bag inti), bukan aturan umum ini
     const masuk = Number(kvGet(`live_top10_masuk_${lp.id}`) ?? NaN);
     if (!Number.isFinite(masuk)) continue;
     let info: Awaited<ReturnType<typeof fetchTokenInfo>> = null;

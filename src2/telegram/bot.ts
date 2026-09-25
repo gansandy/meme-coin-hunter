@@ -1,6 +1,7 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { Bot, InlineKeyboard, GrammyError } from "grammy";
 import { getConfig, saveConfig } from "../config.js";
-import { kvGet, kvSet } from "../db/database.js";
+import { getDb, kvGet, kvSet } from "../db/database.js";
 import {
   getProposal,
   getPosition,
@@ -42,6 +43,27 @@ let bot: Bot | null = null;
 let chatId = 0;
 let backtestBerjalan = false;
 
+// CHAT RINGKAS (25 Sep 2026, pemilik: "itu yang ga perlu ga perlu di buang saja di chat itu"). BAWAAN MENYALA: chat utama hanya
+// menerima (a) balasan perintah & tombol pemilik (semua yang terjadi selama update Telegram diproses), (b) pesan PENTING —
+// uang nyata (notifyPenting: eksekutor live/Jupiter, TJ, CV, penjaga harga) & laporan profit (laporan harian, laporan PM),
+// (c) pesan bertombol (konfirmasi beli live). Kartu riset/paper/radar TIDAK dikirim ke chat utama — datanya tetap tercatat di DB,
+// grup/topik lain tidak berubah. /kartu = jumlah yang disaring per jenis; /kartu semua = kirim semua lagi; /kartu ringkas = saring.
+const konteksKirim = new AsyncLocalStorage<true>();
+/** Jalankan pengiriman sebagai pesan PENTING (lolos saringan chat ringkas). */
+export function kirimPenting<T>(fn: () => T): T { return konteksKirim.run(true, fn); }
+const disaring = new Map<string, number>();
+let disaringSejak = Date.now();
+const chatRingkas = (): boolean => kvGet("chat_ringkas") !== "0";
+/** UJI SAJA: saringan chat ringkas (true = dikirim ke chat utama). */
+export const _lolosChatUtamaUntukUji = (text: string): boolean => lolosChatUtama(text);
+function lolosChatUtama(text: string): boolean {
+  if (!chatRingkas() || konteksKirim.getStore()) return true;
+  const jenis = (text.split("\n")[0] ?? "").replace(/<[^>]*>|[*_`]/g, "").replace(/\$[A-Za-z0-9_.]+/g, "$X").replace(/[0-9][0-9.,:%]*/g, "#").trim().slice(0, 48) || "(kosong)";
+  if (disaring.size >= 300 && !disaring.has(jenis)) { disaring.clear(); disaringSejak = Date.now(); }
+  disaring.set(jenis, (disaring.get(jenis) ?? 0) + 1);
+  return false;
+}
+
 export async function startBot(): Promise<boolean> {
   const cfg = getConfig();
   if (!cfg.telegram.botToken) {
@@ -78,6 +100,9 @@ export async function startBot(): Promise<boolean> {
       { command: "status", description: "Ringkasan bot & portofolio paper" },
       { command: "posisi", description: "Posisi paper terbuka" },
       { command: "live", description: "Status dagang LIVE (uang sungguhan)" },
+      { command: "uji20", description: "Uji pemilik: /uji20 <CA> token pilihan → beli di support; /uji20 on" },
+      { command: "uji20_off", description: "Matikan uji $20 (posisi tetap dijual di resistance)" },
+      { command: "kartu", description: "Chat ringkas: kartu yang disaring (/kartu semua | ringkas)" },
       { command: "live_on", description: "Nyalakan dagang LIVE (minta konfirmasi)" },
       { command: "live_off", description: "Matikan dagang LIVE" },
       { command: "live_cek", description: "Periksa kesiapan live: /live_cek <CA>" },
@@ -108,6 +133,9 @@ export async function startBot(): Promise<boolean> {
       "Telegram: chatId belum diketahui. Buka bot Anda di Telegram lalu kirim /start — chat PERTAMA yang mengirim /start akan dijadikan pemilik.",
     );
   }
+
+  // CHAT RINGKAS: semua balasan selama satu update Telegram (perintah/tombol pemilik) lolos saringan.
+  bot.use((_ctx, next) => konteksKirim.run(true, next));
 
   // KEAMANAN: hanya layani chat pemilik. Orang lain diabaikan total.
   // Pengecualian sekali pakai: selama pemilik belum ditetapkan (chatId 0), /start
@@ -823,6 +851,47 @@ export async function startBot(): Promise<boolean> {
 
   // ---- DAGANG LIVE via GMGN (uang sungguhan, kecil) — hanya pemilik, hanya lewat perintah ini ----
   bot.command("live", (ctx) => ctx.reply(statusLiveTeks()));
+
+  // ---- UJI $20 PEMILIK (25 Sep 2026: "pakai conviction dan support", Solana) — saklar live varian TJ, HANYA ditekan pemilik ----
+  bot.command("uji20", async (ctx) => {
+    // /uji20            → status + tombol nyalakan
+    // /uji20 on         → tombol nyalakan
+    // /uji20 <CA> [chain] → token PILIHAN PEMILIK: zona support 1H → tangga beli + kartu RENCANA (bot mengambil posisi di support)
+    const arg = String(ctx.match ?? "").trim();
+    const [ca, chainPilihan] = arg.split(/\s+/);
+    if (ca && ca.toLowerCase() !== "on") {
+      const { buatTanggaPemilik } = await import("../belajar/tanggaPemilik.js");
+      await ctx.reply("Menghitung zona support…");
+      const h = await buatTanggaPemilik({ ca, chainPilihan, catatan: `pilihan pemilik via /uji20 ${new Date().toISOString().slice(0, 16)}` });
+      await ctx.reply(h.ok ? `✅ Tangga dibuat: ${h.pesan}. Kartu RENCANA menyusul; bot membeli saat harga menyentuh support${getConfig().tanggaLive.aktif ? "" : " (SETELAH uji dinyalakan: /uji20 on)"}.` : `❌ ${h.pesan}`);
+      return;
+    }
+    const kb = new InlineKeyboard().text("✅ Nyalakan uji ($15/token, maks 2)", "uji20:on").text("↩️ Batal", "live:batal");
+    await ctx.reply(await teksUji20(), { reply_markup: getConfig().tanggaLive.aktif ? undefined : kb });
+  });
+  bot.command("uji20_off", async (ctx) => {
+    const c = getConfig();
+    c.tanggaLive.aktif = false;
+    c.tanggaLive.dariConvictionChains = [];
+    c.hanyaData.varianIzin = c.hanyaData.varianIzin.filter((v) => v !== "TJ");
+    saveConfig(c);
+    hentikanLive("perintah /uji20_off");
+    await ctx.reply("🔴 Uji $20 dimatikan: tidak ada beli baru. Posisi TJ yang masih terbuka tetap dijual di zona resistance (bag inti ditahan). Status: /uji20");
+  });
+  // ---- CHAT RINGKAS: /kartu (jumlah yang disaring), /kartu semua, /kartu ringkas ----
+  bot.command("kartu", async (ctx) => {
+    const arg = String(ctx.match ?? "").trim().toLowerCase();
+    if (arg === "semua") { kvSet("chat_ringkas", "0"); await ctx.reply("Chat utama kembali menerima SEMUA kartu. Ringkas lagi: /kartu ringkas"); return; }
+    if (arg === "ringkas") { kvSet("chat_ringkas", "1"); await ctx.reply("Chat utama RINGKAS: hanya transaksi live, laporan profit, dan balasan perintah. Semua kartu: /kartu semua"); return; }
+    const top = [...disaring.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15);
+    const total = [...disaring.values()].reduce((a, b) => a + b, 0);
+    await ctx.reply([
+      `🧹 Chat utama: ${chatRingkas() ? "RINGKAS (hanya transaksi live, laporan profit, balasan perintah)" : "SEMUA kartu"}`,
+      `Disaring sejak ${new Date(disaringSejak).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}: ${total} pesan`,
+      ...top.map(([j, n]) => `• ${n}× ${j}`),
+      `Ubah: /kartu semua · /kartu ringkas`,
+    ].join("\n"));
+  });
   bot.command("live_on", async (ctx) => {
     const s = siapTrade();
     if (!s.siap) {
@@ -944,9 +1013,10 @@ export async function startBot(): Promise<boolean> {
     }
   });
 
-  // Notifikasi umum dari engine → kirim ke chat
-  onNotify(async (pesan) => {
-    await sendMessage(pesan);
+  // Notifikasi umum dari engine → kirim ke chat (mode ringkas: hanya notifyPenting yang lolos, lihat CHAT RINGKAS)
+  onNotify(async (pesan, opsi) => {
+    if (opsi?.penting) await kirimPenting(() => sendMessage(pesan));
+    else await sendMessage(pesan);
   });
   // Kartu sinyal varian terpilih → chat kedua (bila terpasang); tetap dikirim ke chat utama juga
   onNotifySinyal(async (pesan) => {
@@ -1021,6 +1091,49 @@ async function onProposal(ev: NewProposalEvent): Promise<void> {
   if (msg) setProposalTelegramMsg(ev.proposal.id, msg);
 }
 
+/** Status uji $30 pemilik (varian live TJ) dari config yang BERLAKU. Token DIPILIH PEMILIK (/uji20 <CA>); bot mengambil posisi di
+ *  zona SUPPORT (resolusiSr, bawaan 1H) lalu menjual sepotong di RESISTANCE, bag inti ditahan (25 Sep malam). */
+async function teksUji20(): Promise<string> {
+  const c = getConfig();
+  const tl = c.tanggaLive;
+  const { saklarTj } = await import("../dagang/liveTj.js");
+  const { daftarJobDitolak } = await import("../scheduler.js");
+  const pct = (x: number) => `${Math.round(x * 100)} %`;
+  const tf = tl.resolusiSr.toUpperCase();
+  const siap = siapTrade();
+  const hambatan = tl.aktif ? tl.chains.map((ch) => saklarTj(ch)).find(Boolean) ?? null : null;
+  const tangga = getDb().prepare("SELECT simbol, chain, ca, status FROM tangga_kol WHERE sumber = 'pemilik' AND status IN ('menunggu','sebagian') AND berlaku_sampai > ? ORDER BY dibuat_pada DESC LIMIT 5").all(Date.now()) as Array<{ simbol: string | null; chain: string; ca: string; status: string }>;
+  return [
+    `🧪 UJI PEMILIK — token pilihanmu, bot beli di SUPPORT ${tf}, jual sepotong di RESISTANCE ${tf}, bag inti ditahan, tanpa stop loss`,
+    `• Pilih token: /uji20 <CA> (Solana atau 0x… Robinhood; EVM lain: /uji20 <CA> bsc). Tanpa zona support = tidak ada tangga.`,
+    `• Modal: $${tl.aktif ? tl.modalTjUsd : 15} per token, maks ${tl.aktif ? tl.maksTokenAktif : 2} token; porsi 10/20/70 dari support terdekat ke terdalam.`,
+    `• Keluar: jual ${pct(tl.porsiJualResistance)} sisa di tiap zona RESISTANCE ${tf} di atas close & rata-rata beli (hanya bila untung bersih > biaya swap); bag inti ≥ ${pct(tl.bagIntiMin)} dari puncak ditahan; level support yang belum terisi tetap aktif.`,
+    tangga.length ? `• Tangga aktif: ${tangga.map((t) => `$${t.simbol ?? "?"} ${t.chain} (${t.status})`).join(", ")}` : `• Tangga aktif: belum ada — kirim /uji20 <CA>.`,
+    `• Status: ${tl.aktif ? (hambatan ? `⚠️ saklar menyala tapi tertahan: ${hambatan}` : `🟢 MENYALA · ${tl.chains.join("/")}`) : "🔴 mati"}`,
+    daftarJobDitolak().includes("live-tj") ? "⚠️ Job live-tj belum terdaftar di server — perlu restart oleh Claude sebelum bisa menyala." : "",
+    siap.siap ? "" : `⚠️ Dagang GMGN belum siap: ${siap.alasan.join("; ")}`,
+    tl.aktif ? "Matikan: /uji20_off · Posisi & PnL: /pm" : "Tekan ✅ untuk menyalakan (uang nyata).",
+  ].filter(Boolean).join("\n");
+}
+
+/** Nyalakan uji pemilik (dipanggil HANYA dari tombol yang ditekan pemilik): TJ di Solana & Robinhood, $15/token (pemilik 25 Sep:
+ *  "kutambah 10 dolar jadi per token ambil posisi 15 dolar saja"), maks 2 token; kartu conviction otomatis BUKAN sumber beli. */
+async function nyalakanUji20(): Promise<string> {
+  const { daftarJobDitolak } = await import("../scheduler.js");
+  if (daftarJobDitolak().includes("live-tj")) return "Belum bisa: job live-tj belum terdaftar di server (perlu restart). Tidak ada yang diubah.";
+  const s = siapTrade();
+  if (!s.siap) return "Belum siap:\n• " + s.alasan.join("\n• ");
+  const c = getConfig();
+  Object.assign(c.tanggaLive, { aktif: true, modalTjUsd: 15, chains: ["solana", "robinhood"], maksTokenAktif: 2, exitMode: "resistance", eksekutorSolana: "gmgn", dariConvictionChains: [] });
+  if (!c.hanyaData.varianIzin.includes("TJ")) c.hanyaData.varianIzin.push("TJ");
+  c.gmgnTrade.aktif = true;
+  c.gmgnTrade.chains = ["solana", "robinhood"];
+  c.gmgnTrade.konfirmasi = false;
+  saveConfig(c);
+  logger.warn("UJI PEMILIK dinyalakan lewat tombol /uji20 (TJ solana+robinhood $15/token, maks 2, token pilihan pemilik)");
+  return await teksUji20();
+}
+
 async function handleCallback(data: string, messageId: number | null): Promise<void> {
   const [ns, action, idStr] = data.split(":");
   const id = Number(idStr ?? 0);
@@ -1086,6 +1199,13 @@ async function handleCallback(data: string, messageId: number | null): Promise<v
 
   if (ns === "uji" && action === "tutup") {
     await sendMessage("🧹 " + tutupSemuaUji(new Set(semuaVarianLive())));
+    return;
+  }
+
+  if (ns === "uji20" && action === "on") {
+    // Ditekan PEMILIK di chat utama (tombol /uji20). Hanya varian TJ yang dibuka; varian live lain tetap terkunci
+    // MODE HANYA DATA (varianIzin hanya bertambah "TJ").
+    await sendMessage(await nyalakanUji20());
     return;
   }
 
@@ -1169,6 +1289,7 @@ export function markdownRinganKeHtml(text: string): string {
 /** `messageThreadId` (opsional, 19 Sep 2026) = topik forum tujuan. Tanpa argumen itu perilaku lama tidak berubah. */
 export async function sendMessageKe(chat: number, text: string, markdown = false, messageThreadId?: number | null): Promise<number | null> {
   if (!bot || !chat) return null;
+  if (chat === chatId && !messageThreadId && !lolosChatUtama(text)) return null; // CHAT RINGKAS (jalur cadangan topik → chat utama)
   const topik = messageThreadId ? { message_thread_id: messageThreadId } : {};
   try {
     const msg = markdown
@@ -1189,10 +1310,12 @@ export async function sendMessageKe(chat: number, text: string, markdown = false
 
 export async function sendMessage(text: string, keyboard?: InlineKeyboard, replyTo?: number | null): Promise<number | null> {
   if (!bot || !chatId) return null;
+  if (!keyboard && !lolosChatUtama(text)) return null; // CHAT RINGKAS: kartu non-penting tidak dikirim ke chat utama
   const balas = replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {};
   try {
     const msg = await bot.api.sendMessage(chatId, text, {
-      parse_mode: "Markdown",
+      // Kartu yang SUDAH HTML (<b>/<code>, mis. kartu uji $20 dagang/kartuTj.ts) dikirim sebagai HTML — sama dengan sendMessageKe.
+      parse_mode: /<\/(b|code|i|a|pre)>/.test(text) ? "HTML" : "Markdown",
       link_preview_options: { is_disabled: true },
       reply_markup: keyboard,
       ...balas,

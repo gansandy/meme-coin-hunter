@@ -17,7 +17,8 @@ import { nilaiHolderNewPair, type HolderMentah } from "./bukuCallWallet.js";
 import { notifyPipa } from "../events.js";
 import { denganTautan } from "../pipa/kartu.js";
 import { teksSisaBanyak } from "./sisaBagOnchain.js";
-import { tambahTanggaKol } from "./tanggaKol.js";
+import { adaTanggaAktif, tambahTanggaKol } from "./tanggaKol.js";
+import { levelSupport, type DepsLevelSr } from "./levelSupport.js";
 import { logger } from "../util/logger.js";
 import { bacaRaporKol, type RaporKol } from "./kolRapor.js";
 import { ambilPosisi, teksPosisi } from "./posisiKol.js";
@@ -236,6 +237,44 @@ export async function saring(chain: string, ca: string, nowMs: number): Promise<
   return { ...h, traders: traders ?? [], symbol: (raw.symbol as string) ?? null };
 }
 
+/**
+ * UJI $20 PEMILIK (25 Sep 2026; revisi malam atas perintah pemilik): kartu CONVICTION → baris tangga_kol sumber "conviction"
+ * (berlaku 7 hari) dengan level = ZONA SUPPORT grafik 4H di bawah harga sekarang (belajar/levelSupport.ts: ≤ 3 zona, terdekat →
+ * terdalam, batas atas zona × supply) dan porsi DCA Jewawut 10/20/70 (pemilik; 2 zona → 30/70, 1 zona → 100 = ASUMSI peneliti,
+ * belum diputuskan pemilik — lihat tanggaKol.ts porsiDca). TIDAK ADA level persen dari
+ * MC kartu: tanpa zona support / lilin kurang / data tak terbaca → tidak ada tangga (alasan dicatat di log). Hanya bila chain di
+ * tanggaLive.dariConvictionChains. `deps` = lilin & harga tiruan untuk uji. Tidak pernah melempar.
+ */
+export async function buatTanggaConviction(
+  o: { chain: string; ca: string; simbol: string | null; catatan: string; nowMs: number },
+  deps: Partial<DepsLevelSr> = {},
+): Promise<{ ok: boolean; alasan: string; levelMc?: number[]; porsi?: number[] }> {
+  try {
+    if (!getConfig().tanggaLive.dariConvictionChains.includes(o.chain as never)) return { ok: false, alasan: `chain ${o.chain} tidak di tanggaLive.dariConvictionChains` };
+    if (adaTanggaAktif("conviction", o.chain, o.ca)) return { ok: false, alasan: "tangga conviction token ini masih aktif" };
+    const h = await levelSupport({ chain: o.chain as Chain, ca: o.ca, waktuMs: o.nowMs }, deps);
+    if (!h.ok) {
+      logger.info({ ca: o.ca, chain: o.chain, lilin: h.nLilin }, `conviction: tangga TJ TIDAK dibuat — ${h.alasan}`);
+      return { ok: false, alasan: h.alasan };
+    }
+    const ok = tambahTanggaKol({ sumber: "conviction", chain: o.chain, ca: o.ca, simbol: o.simbol, levelMc: h.levelMc, porsi: h.porsi, mcAwal: h.mc, berlakuHari: 7, catatan: `${o.catatan} · ${h.teks}`, nowMs: o.nowMs });
+    if (ok) {
+      logger.info({ ca: o.ca, mc: h.mc, level: h.levelMc.map((x) => Math.round(x)), porsi: h.porsi }, `conviction: tangga TJ dibuat dari zona support 4H — ${h.teks}`);
+      // KARTU 🪜 RENCANA (25 Sep malam, perintah pemilik "support ... harus kamu laporkan, dan rencana jual di resisten ...
+      // harus ada update-nya"): import dinamis (dagang/* → belajar/* sudah satu arah; hindari impor statis silang) — try/catch
+      // di sini + di dalam kirimRencanaTj sendiri: galat kartu TIDAK BOLEH menggagalkan tangga yang sudah tersimpan.
+      try {
+        const { kirimRencanaTj } = await import("../dagang/liveTj.js");
+        await kirimRencanaTj({ chain: o.chain, ca: o.ca, sym: o.simbol, harga: h.harga, mcKini: h.mc, alasan: o.catatan, levelMc: h.levelMc, porsi: h.porsi, berlakuHari: 7, nLilin: h.nLilin, semuaZona: h.semuaZona, tf: h.tf });
+      } catch (err) { logger.warn({ err: String(err), ca: o.ca }, "conviction: kartu rencana TJ gagal"); }
+    }
+    return ok ? { ok: true, alasan: h.teks, levelMc: h.levelMc, porsi: h.porsi } : { ok: false, alasan: "tambahTanggaKol menolak (sudah ada / galat)" };
+  } catch (err) {
+    logger.warn({ err: String(err), ca: o.ca }, "conviction: buat tangga TJ gagal");
+    return { ok: false, alasan: `galat: ${String(err).slice(0, 160)}` };
+  }
+}
+
 export async function convictionTick(nowMs = Date.now()): Promise<{ alert: number; kandidat: number; ditolak: number; kartu: number }> {
   const cfg = getConfig().conviction;
   const out = { alert: 0, kandidat: 0, ditolak: 0, kartu: 0 };
@@ -367,12 +406,11 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
       // Grup ber-chains/jamWib/maksNaik1jPct: lewati bila chain tak cocok, di luar jam WIB, atau naik 60 mnt > ambang (TANPA
       // KEJAR) / data kurang — grup lama (semua field null/absen) tidak terpengaruh, bolehCatatGrup selalu true untuknya.
       const alasanCall = `conviction-${h.pemicu.map((p) => p.jenis).join("+")}`;
-      // UJI $20 PEMILIK (25 Sep): kartu → baris tangga_kol "conviction" (1× / 0,7× / 0,5× MC kartu, 10/20/70) di chain terpilih;
-      // jalur live TJ membeli level yang terisi (hanya bila saklar tanggaLive hidup). Aturan = paper conv_tangga_t1.
-      const mcT = s.mcap ?? a.mcap_usd;
-      if (mcT && getConfig().tanggaLive.dariConvictionChains.includes(a.chain as never)) {
-        const ok = tambahTanggaKol({ sumber: "conviction", chain: a.chain!, ca: a.ca!, simbol: sym, levelMc: [mcT, mcT * 0.7, mcT * 0.5], porsi: [0.1, 0.2, 0.7], mcAwal: mcT, berlakuHari: 7, catatan: alasanCall });
-        if (ok) logger.info({ ca: a.ca, mc: mcT }, "conviction: tangga live TJ dibuat (1×/0,7×/0,5×)");
+      // UJI $20 PEMILIK (25 Sep; revisi malam — perintah pemilik "jangan mengarang angka"): kartu → baris tangga_kol "conviction"
+      // di chain terpilih dengan level = ZONA SUPPORT grafik 4H (buatTanggaConviction). Jalur live TJ membeli level yang terisi
+      // (hanya bila saklar tanggaLive hidup). Level persen 1× / 0,7× / 0,5× MC kartu DIHAPUS.
+      if (getConfig().tanggaLive.dariConvictionChains.includes(a.chain as never)) {
+        await buatTanggaConviction({ chain: a.chain!, ca: a.ca!, simbol: sym, catatan: alasanCall, nowMs });
       }
       // "conv_tangga*" (25 Sep, masuk bertahap T1) ikut prefiks yang sama — bukan grup lain (mis. "conv_a"/"conv_f").
       for (const g of getConfig().ujiKertas.grup.filter((x) => x.aktif && (x.nama.startsWith("conv_kartu") || x.nama.startsWith("conv_tangga")))) {

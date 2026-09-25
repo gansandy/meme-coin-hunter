@@ -1,5 +1,7 @@
 // Emitter sederhana agar engine bisa mengirim notifikasi tanpa import silang ke Telegram.
-type Handler = (pesan: string) => void | Promise<void>;
+// `opsi.penting` (25 Sep 2026, pemilik: "yang ga perlu dibuang saja di chat itu"): chat utama dalam mode RINGKAS hanya menerima
+// pesan penting — uang nyata (beli/jual/gagal/saldo/jeda live) & laporan profit. Modul uang memakai notifyPenting.
+type Handler = (pesan: string, opsi?: { penting?: boolean }) => void | Promise<void>;
 
 const handlers: Handler[] = [];
 
@@ -10,6 +12,13 @@ export function onNotify(fn: Handler): void {
 export function notify(pesan: string): void {
   for (const fn of handlers) {
     Promise.resolve(fn(pesan)).catch(() => {});
+  }
+}
+
+/** Pesan PENTING (uang nyata, laporan profit) — tetap masuk chat utama saat mode ringkas. */
+export function notifyPenting(pesan: string): void {
+  for (const fn of handlers) {
+    Promise.resolve(fn(pesan, { penting: true })).catch(() => {});
   }
 }
 

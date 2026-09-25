@@ -8,7 +8,7 @@ import { refreshWatchedTick, refreshPanasTick, sweepRugTick } from "./mesin/peng
 import { monitorTick, pantauCepatTick } from "./dagang/posisi.js";
 import { liveCepat, liveTick } from "./dagang/eksekutorLive.js";
 import { initPortfolio } from "./dagang/portofolio.js";
-import { startBot, announceStartup, sendMessage, buatLaporan } from "./telegram/bot.js";
+import { startBot, announceStartup, sendMessage, buatLaporan, kirimPenting } from "./telegram/bot.js";
 import { startDashboard } from "./dashboard/server.js";
 import { expireOldPendingProposals } from "./db/repos.js";
 import { jakartaHour, jakartaDateKey } from "./util/time.js";
@@ -541,7 +541,7 @@ async function main(): Promise<void> {
       const today = jakartaDateKey();
       if (jakartaHour() === jam && kvGet("laporan_terakhir") !== today) {
         kvSet("laporan_terakhir", today);
-        await sendMessage(buatLaporan());
+        await kirimPenting(() => sendMessage(buatLaporan())); // laporan profit harian = PENTING (lolos chat ringkas)
       }
     });
     if (botOk) announceStartup();

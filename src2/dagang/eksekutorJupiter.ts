@@ -23,7 +23,7 @@ import type { Keypair } from "@solana/web3.js";
 import { getConfig } from "../config.js";
 import { getDb, kvDel, kvGet, kvSet } from "../db/database.js";
 import { getLivePosition, insertLivePosition, insertLiveTrade, tambahModalLivePosition, updateLivePositionAfterSell, updateLiveTrade, type LivePositionRow, type LiveTradeRow } from "../db/live.js";
-import { notify } from "../events.js";
+import { notifyPenting as notify } from "../events.js"; // uang nyata / laporan profit → tetap masuk chat utama mode ringkas
 import { logger } from "../util/logger.js";
 import { mulaiOrderLive, selesaiOrderLive } from "../util/jalurLive.js";
 import {

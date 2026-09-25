@@ -1,8 +1,9 @@
-// TANGGA KOL (24 Sep 2026, MODE HANYA DATA): PAPER pengukur metode Lord Jewawut — watchlist token dengan 3 level market
-// cap dan bobot DCA 10%/20%/70% (mis. $MUSEBOOK 15M-11M-6M di Robinhood): isi tiap level HANYA bila MC turun sampai
-// level itu, tahan dengan conviction ("slow cook"). HANYA MENGUKUR: tidak ada order beli/jual nyata maupun paper di
-// sini — hanya mencatat kapan tiap level "kena" dan bagaimana MC bergerak sesudahnya (puncak/dasar) relatif rata-rata
-// isi tertimbang. Lihat migrasi 133_tangga_kol.sql & alat/tangga-kol.ts.
+// TANGGA KOL (24 Sep 2026, MODE HANYA DATA): PAPER pengukur metode Lord Jewawut — watchlist token dengan 1–3 level market
+// cap (level yang ditulis manusianya, mis. $MUSEBOOK 15M-11M-6M di Robinhood, ATAU zona support grafik 4H dari
+// belajar/levelSupport.ts) dan bobot DCA 10%/20%/70%: isi tiap level HANYA bila MC turun sampai level itu, tahan dengan
+// conviction ("slow cook"). HANYA MENGUKUR: tidak ada order beli/jual nyata maupun paper di sini — hanya mencatat kapan
+// tiap level "kena" dan bagaimana MC bergerak sesudahnya (puncak/dasar) relatif rata-rata isi tertimbang. Lihat migrasi
+// 133_tangga_kol.sql & alat/tangga-kol.ts.
 import { getDb } from "../db/database.js";
 import { logger } from "../util/logger.js";
 import { fetchTokenInfo } from "../collectors/gmgnOpen.js";
@@ -13,7 +14,7 @@ export interface LevelIsi { pada: number; mc: number }
 
 /** Keadaan murni satu baris tangga_kol (terlepas dari bentuk baris DB). */
 export interface StateTangga {
-  levelMc: number[]; // 3 angka MENURUN
+  levelMc: number[]; // 1–3 angka MENURUN
   porsi: number[]; // sejajar dengan levelMc, jumlah biasanya 1
   terisi: Array<LevelIsi | null>;
   berlakuSampai: number; // ms
@@ -125,13 +126,40 @@ async function mcGmgn(chain: Chain, ca: string): Promise<number | null> {
 
 export const DEPS_TANGGA_ASLI: DepsTangga = { mc: mcGmgn, now: () => Date.now() };
 
+/** Bobot DCA Lord Jewawut (dari pemilik): 10 % level terdekat, 20 % tengah, 70 % terdalam — untuk TIGA level. */
+export const BOBOT_DCA_JEWAWUT: readonly number[] = [0.1, 0.2, 0.7];
+
+/**
+ * FUNGSI MURNI: porsi DCA untuk n level (1–3), urut terdekat → terdalam, jumlah selalu 1 (= modal penuh).
+ *   3 level → 10 / 20 / 70 = cara DCA Jewawut DARI PEMILIK.
+ *   ⚠ n < 3 = ASUMSI PENELITI, BUKAN DARI PEMILIK (perlu keputusan pemilik sebelum saklar live dipakai; /uji20 menyebutnya):
+ *   2 level → 30 / 70 · 1 level → 100 — bobot level yang tidak ada digabung ke level TERDEKAT. Spesifikasi pemilik tidak mengatur
+ *   grafik dengan < 3 zona support; aturan gabung-ke-terdekat dipilih peneliti backtest (docs/riset/skrip/support-zona-bt/HASIL.md
+ *   bagian Masuk & Keterbatasan 4: "Ini pilihan saya"). Akibatnya: 2 zona → level terdekat 3× bobot 10 % pemilik; 1 zona → seluruh
+ *   modal di satu level (bisa hanya ±3 % di bawah harga). n di luar 1–3 → [].
+ */
+export function porsiDca(n: number): number[] {
+  const m = BOBOT_DCA_JEWAWUT.length;
+  if (!Number.isInteger(n) || n < 1 || n > m) return [];
+  const ekor = BOBOT_DCA_JEWAWUT.slice(m - n + 1);               // n − 1 bobot terdalam apa adanya
+  const gabung = BOBOT_DCA_JEWAWUT.slice(0, m - n + 1).reduce((x, y) => x + y, 0); // sisanya ke level terdekat
+  return [Math.round(gabung * 1e9) / 1e9, ...ekor];
+}
+
+/** Sudah ada baris tangga AKTIF (menunggu/sebagian) untuk sumber+chain+ca? Dipakai sebelum panggilan jaringan (hemat kuota). */
+export function adaTanggaAktif(sumber: string, chain: string, ca: string): boolean {
+  try {
+    return !!getDb().prepare("SELECT 1 FROM tangga_kol WHERE sumber = ? AND chain = ? AND lower(ca) = lower(?) AND status IN ('menunggu','sebagian') LIMIT 1").get(sumber, chain, ca);
+  } catch { return false; }
+}
+
 /** Tambah satu baris tangga (paper; jalur live TJ membeli level yang terisi bila saklarnya hidup). false = sudah ada / galat. */
 export function tambahTanggaKol(o: { sumber: string; chain: string; ca: string; simbol: string | null; levelMc: number[]; porsi: number[]; mcAwal: number | null; berlakuHari: number; catatan: string | null; nowMs?: number }): boolean {
-  if (!validasiLevelMc(o.levelMc).ok || !validasiPorsi(o.porsi).ok) return false;
+  if (!validasiLevelMc(o.levelMc).ok || !validasiPorsi(o.porsi, o.levelMc.length).ok) return false;
   const now = o.nowMs ?? Date.now();
   try {
     const db = getDb();
-    if (db.prepare("SELECT 1 FROM tangga_kol WHERE sumber = ? AND chain = ? AND lower(ca) = lower(?) AND status IN ('menunggu','sebagian') LIMIT 1").get(o.sumber, o.chain, o.ca)) return false;
+    if (adaTanggaAktif(o.sumber, o.chain, o.ca)) return false;
     return db.prepare(
       `INSERT OR IGNORE INTO tangga_kol (sumber, chain, ca, simbol, dibuat_pada, berlaku_sampai, level_mc, porsi, terisi, mc_awal, mc_terakhir, status, catatan)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'menunggu', ?)`,
@@ -139,16 +167,21 @@ export function tambahTanggaKol(o: { sumber: string; chain: string; ca: string; 
   } catch (err) { logger.warn({ err: String(err) }, "tangga kol: tambah gagal"); return false; }
 }
 
-/** FUNGSI MURNI (dipakai CLI alat/tangga-kol.ts & uji): 3 level MC harus angka positif dan MENURUN (level1 > level2 > level3). */
+/** FUNGSI MURNI (dipakai CLI alat/tangga-kol.ts, hook conviction & uji): 1–3 level MC, angka positif dan MENURUN ketat
+ *  (level1 > level2 > level3). 1–2 level sah sejak 25 Sep malam (grafik bisa hanya punya 1–2 zona support). */
 export function validasiLevelMc(arr: number[]): { ok: boolean; alasan?: string } {
-  if (arr.length !== 3 || arr.some((x) => !Number.isFinite(x) || x <= 0)) return { ok: false, alasan: "harus 3 angka positif dipisah koma" };
-  if (!(arr[0]! > arr[1]! && arr[1]! > arr[2]!)) return { ok: false, alasan: `harus MENURUN (level1 > level2 > level3), dapat: ${arr.join(",")}` };
+  if (arr.length < 1 || arr.length > 3 || arr.some((x) => !Number.isFinite(x) || x <= 0)) return { ok: false, alasan: "harus 1–3 angka positif dipisah koma" };
+  for (let i = 1; i < arr.length; i++) {
+    if (!(arr[i - 1]! > arr[i]!)) return { ok: false, alasan: `harus MENURUN (level1 > level2 > level3), dapat: ${arr.join(",")}` };
+  }
   return { ok: true };
 }
 
-/** FUNGSI MURNI: 3 bobot porsi harus angka positif (biasanya berjumlah 1, tidak dipaksakan). */
-export function validasiPorsi(arr: number[]): { ok: boolean; alasan?: string } {
-  if (arr.length !== 3 || arr.some((x) => !Number.isFinite(x) || x <= 0)) return { ok: false, alasan: "harus 3 angka positif dipisah koma" };
+/** FUNGSI MURNI: 1–3 bobot porsi, angka positif (biasanya berjumlah 1, tidak dipaksakan); bila `nLevel` diberi, jumlahnya
+ *  harus sama dengan jumlah level. */
+export function validasiPorsi(arr: number[], nLevel?: number): { ok: boolean; alasan?: string } {
+  if (arr.length < 1 || arr.length > 3 || arr.some((x) => !Number.isFinite(x) || x <= 0)) return { ok: false, alasan: "harus 1–3 angka positif dipisah koma" };
+  if (nLevel !== undefined && arr.length !== nLevel) return { ok: false, alasan: `jumlah porsi (${arr.length}) harus sama dengan jumlah level (${nLevel})` };
   return { ok: true };
 }
 

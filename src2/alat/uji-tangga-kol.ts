@@ -160,7 +160,11 @@ console.log("== validasi CLI: level_mc & porsi ==");
   uji("naik (bukan menurun) → ditolak", validasiLevelMc([6_000_000, 11_000_000, 15_000_000]).ok === false);
   uji("angka sama (tidak strict turun) → ditolak", validasiLevelMc([10, 10, 5]).ok === false);
   uji("negatif → ditolak", validasiLevelMc([15, -11, 6]).ok === false);
-  uji("bukan 3 angka → ditolak", validasiLevelMc([15, 11]).ok === false);
+  // 25 Sep malam: 1–3 level sah (zona support grafik bisa hanya 1–2); 0 atau > 3 level tetap ditolak
+  uji("2 angka menurun → ok (1–3 level sah)", validasiLevelMc([15, 11]).ok === true);
+  uji("1 angka → ok", validasiLevelMc([15]).ok === true);
+  uji("0 atau 4 angka → ditolak", validasiLevelMc([]).ok === false && validasiLevelMc([15, 11, 6, 3]).ok === false);
+  uji("porsi 2 angka untuk 2 level → ok; untuk 3 level → ditolak", validasiPorsi([0.3, 0.7], 2).ok === true && validasiPorsi([0.3, 0.7], 3).ok === false);
   uji("NaN → ditolak", validasiLevelMc([15, NaN, 6]).ok === false);
   uji("porsi positif → ok", validasiPorsi([0.1, 0.2, 0.7]).ok === true);
   uji("porsi nol/negatif → ditolak", validasiPorsi([0.1, 0, 0.7]).ok === false);

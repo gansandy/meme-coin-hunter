@@ -192,7 +192,7 @@ export function supportDiBawah(zona: readonly ZonaSr[], acuan: number, minKekuat
     .sort((a, b) => b.kekuatan - a.kekuatan || b.sentuh - a.sentuh || b.hi - a.hi);
 }
 
-/** Resistance di atas harga `acuan` (lo > acuan), terdekat dulu. */
-export function resistanceDiAtas(zona: readonly ZonaSr[], acuan: number, minKekuatan = 1): ZonaSr[] {
+/** Resistance di atas harga `acuan` (lo > acuan), terdekat dulu. Generik: menerima ZonaSr penuh maupun zona ringkas (cache). */
+export function resistanceDiAtas<T extends Pick<ZonaSr, "lo" | "kekuatan">>(zona: readonly T[], acuan: number, minKekuatan = 1): T[] {
   return zona.filter((z) => z.lo > acuan && z.kekuatan >= minKekuatan).sort((a, b) => a.lo - b.lo);
 }

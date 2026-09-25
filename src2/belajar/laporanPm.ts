@@ -4,7 +4,7 @@
 import { getConfig } from "../config.js";
 import { getDb, kvGet, kvSet } from "../db/database.js";
 import { listOpenLivePositions } from "../db/live.js";
-import { notify } from "../events.js";
+import { notifyPenting as notify } from "../events.js"; // uang nyata / laporan profit → tetap masuk chat utama mode ringkas
 import { logger } from "../util/logger.js";
 import { formatJakarta, jakartaDateKey, jakartaHour } from "../util/time.js";
 import { daftarHijauEfektif } from "./daftarHijau.js";

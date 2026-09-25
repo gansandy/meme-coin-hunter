@@ -4,7 +4,7 @@ import { getTokenById, setTokenPrice, type HargaRagu, type TokenRow } from "../d
 import { fetchKlineOpen, fetchTokenInfo } from "../collectors/gmgnOpen.js";
 import type { Chain } from "../collectors/types.js";
 import { hargaNativeUsd } from "./gmgnTrade.js";
-import { notify } from "../events.js";
+import { notifyPenting as notify } from "../events.js"; // uang nyata / laporan profit → tetap masuk chat utama mode ringkas
 import { logger } from "../util/logger.js";
 import { KECCAK_OK, hexDari, hexKe, keccak256 } from "../util/keccak.js";
 

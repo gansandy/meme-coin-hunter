@@ -1,0 +1,50 @@
+// Riset support-zona-bt (hanya baca): lilin GMGN 4H (≤ ±55 hari sebelum kartu s/d kartu + 14 hari) dan 1H (kartu − 1 j
+// s/d kartu + 14 hari) untuk kartu conviction Solana pertama per token (≤ 400 token).
+// Salin ke /opt/memehunter/src2/zz-szbt-lilin.ts, jalankan:
+//   cd /opt/memehunter && MCH_RISET=1 nohup nice -n 15 npx tsx src2/zz-szbt-lilin.ts > /tmp/szbt/lilin.log 2>&1 &
+// lalu HAPUS src2/zz-szbt-lilin.ts dan /tmp/szbt sesudah diunduh.
+import { fetchKlineOpenRentang } from "./collectors/gmgnOpen.js";
+import { readFileSync, writeFileSync } from "node:fs";
+
+const data = JSON.parse(readFileSync("/tmp/szbt/kartu.json", "utf8")) as { token: Array<{ ca: string; pada: number }> };
+const tidur = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const JEDA = 1100;
+const J = 3_600_000, HARI = 86_400_000;
+const HAL4 = 100 * 4 * J; // satu halaman 4H = 100 lilin
+const ringkas = (cs: Array<{ ts: number; open: number; high: number; low: number; close: number; volume: number }>) =>
+  cs.map((c) => [c.ts, c.open, c.high, c.low, c.close, c.volume]);
+const out: Record<string, { h4?: number[][]; h1?: number[][]; hal4?: number; gagal?: string[] }> = {};
+const sekarang = Date.now();
+let i = 0;
+for (const d of data.token.slice(0, 400)) {
+  const r: { h4?: number[][]; h1?: number[][]; hal4?: number; gagal?: string[] } = {};
+  const akhir = Math.min(sekarang, d.pada + 14 * HARI);
+  // 4H mundur per halaman dari `akhir`: berhenti bila halaman kosong / sudah mencapai lahir (lilin pertama jauh dari awal
+  // halaman) / 5 halaman (≈ 83 hari rentang).
+  const semua4 = new Map<number, number[]>();
+  let b = akhir, hal = 0;
+  try {
+    while (hal < 5) {
+      const a = b - HAL4;
+      const cs = ringkas(await fetchKlineOpenRentang("solana", d.ca, "4h", a, b, 0, 0));
+      hal++;
+      for (const c of cs) semua4.set(c[0]!, c);
+      await tidur(JEDA);
+      if (cs.length === 0) break;
+      const pertamaMs = cs[0]![0]! * 1000;
+      if (pertamaMs > a + 8 * J && cs.length < 90) break; // lahir di dalam halaman ini
+      if (a < d.pada - 55 * HARI) break;
+      b = a;
+    }
+  } catch (e) { (r.gagal ??= []).push("4h " + String(e)); }
+  r.h4 = [...semua4.values()].sort((x, y) => x[0]! - y[0]!);
+  r.hal4 = hal;
+  try { r.h1 = ringkas(await fetchKlineOpenRentang("solana", d.ca, "1h", d.pada - J, akhir, 0, JEDA)); }
+  catch (e) { (r.gagal ??= []).push("1h " + String(e)); }
+  await tidur(JEDA);
+  out[d.ca] = r;
+  if (++i % 20 === 0) { console.log(i, new Date().toISOString()); writeFileSync("/tmp/szbt/lilin.json", JSON.stringify(out)); }
+}
+writeFileSync("/tmp/szbt/lilin.json", JSON.stringify(out));
+console.log("selesai", i);
+process.exit(0);

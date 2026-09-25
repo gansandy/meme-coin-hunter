@@ -41,7 +41,7 @@ import { getLivePosition, gasLivePosisi, type LivePositionRow } from "../db/live
 import { getTokenByAddress } from "../db/repos.js";
 import type { Chain } from "../collectors/types.js";
 import { fetchTokenInfo } from "../collectors/gmgnOpen.js";
-import { notify } from "../events.js";
+import { notifyPenting as notify } from "../events.js"; // uang nyata / laporan profit → tetap masuk chat utama mode ringkas
 import { logger } from "../util/logger.js";
 import { alasanBatasLive, batalkanPengamanServer, beliLive, jualLive, liveAktif, porsiSaldoLive, posisiJupiter, VARIAN_LIVE_CV, type PermintaanBeli } from "./eksekutorLive.js";
 import { beliJupiter, pulihkanJupiter, simulasiBeliJupiter } from "./eksekutorJupiter.js";
