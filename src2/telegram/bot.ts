@@ -52,6 +52,7 @@ const konteksKirim = new AsyncLocalStorage<true>();
 /** Jalankan pengiriman sebagai pesan PENTING (lolos saringan chat ringkas). */
 export function kirimPenting<T>(fn: () => T): T { return konteksKirim.run(true, fn); }
 const disaring = new Map<string, number>();
+const tanyaTerakhir = new Map<string, number>(); // /tanya & pertanyaan status di grup pipa: maks 1 jawaban per token per 30 dtk
 let disaringSejak = Date.now();
 const chatRingkas = (): boolean => kvGet("chat_ringkas") !== "0";
 /** UJI SAJA: saringan chat ringkas (true = dikirim ke chat utama). */
@@ -236,6 +237,25 @@ export async function startBot(): Promise<boolean> {
         const balasan = (ctx.message?.reply_to_message as { text?: string } | undefined)?.text ?? "";
         const h = m.perintahMute(teksMasuk, balasan, ctx.from?.username ?? "?");
         await ctx.reply(h, { reply_parameters: ctx.message ? { message_id: ctx.message.message_id } : undefined }).catch(() => undefined);
+        return;
+      }
+      // TANYA STATUS (26 Sep 2026, pemilik: "Di group conviction aku juga bisa tanya. Misal quanta ini statusnya gimana?
+      // Convictionnya siapa saja yang hold"): di grup pipa, /tanya <ticker|CA> atau pesan biasa yang menyebut token (balas kartu,
+      // CA, $TICKER, nama token berkartu 7 hari) + kata tanya → jawaban status di topik yang sama. Maks 1 jawaban/token/30 dtk.
+      if (ctx.chat && ctx.chat.id === getConfig().telegram.grupPipa.chatId && !ctx.from?.is_bot && teksMasuk
+        && (/^\/tanya(@\w+)?(\s|$)/i.test(teksMasuk) || !teksMasuk.startsWith("/"))) {
+        const perintah = teksMasuk.startsWith("/");
+        const m = await import("../belajar/tanyaConviction.js");
+        const balasan = (ctx.message?.reply_to_message as { text?: string } | undefined)?.text ?? "";
+        const isi = perintah ? teksMasuk.replace(/^\/\S+\s*/, "") : teksMasuk;
+        const t = (() => { try { return m.cariTokenDitanya(perintah && isi && !isi.startsWith("$") && !m.adaKataTanya(isi) && !/^(0x|[1-9A-HJ-NP-Za-km-z]{32})/.test(isi) ? `$${isi}` : isi, balasan, Date.now(), !perintah); } catch (err) { logger.warn({ err: String(err) }, "tanya: cari token gagal"); return null; } })();
+        const opsi = { parse_mode: "HTML" as const, link_preview_options: { is_disabled: true }, reply_parameters: ctx.message ? { message_id: ctx.message.message_id } : undefined };
+        if (!t) { if (perintah) await ctx.reply("Token tidak ketemu. Kirim /tanya <CA> atau /tanya $TICKER, atau balas kartunya dengan pertanyaan.", opsi).catch(() => undefined); return; }
+        const kunciTanya = `tanya_${t.ca}`;
+        if (Date.now() - (tanyaTerakhir.get(kunciTanya) ?? 0) < 30_000) return;
+        tanyaTerakhir.set(kunciTanya, Date.now());
+        try { await ctx.reply(await m.jawabStatus(t), opsi); }
+        catch (err) { logger.warn({ err: String(err) }, "tanya: jawab gagal"); await ctx.reply("Gagal menyusun status token ini, coba lagi sebentar.", opsi).catch(() => undefined); }
         return;
       }
       // Perintah pipa boleh dijalankan pemilik dari DALAM grup pipa (dijawab di topik yang sama).
