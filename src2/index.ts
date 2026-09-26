@@ -209,6 +209,12 @@ async function main(): Promise<void> {
       const { earlyTick } = await import("./belajar/early.js");
       await earlyTick();
     });
+    // ⚡ EARLY cek 4 (26 Sep 2026): daftar pantau ≤ 10 token, lilin 1 m tiap 60 dtk → kartu ENTRY bila 4 cek lolos (belajar/earlyEntry.ts).
+    registerJob("early-entry", () => 60_000, async () => {
+      if (!getConfig().early.aktif) return;
+      const { earlyEntryTick } = await import("./belajar/earlyEntry.js");
+      await earlyEntryTick();
+    });
     // TOPIK 🏆 TOP TIER TRADER (23 Sep 2026): beli pertama trader inti/KOL bagus → kartu (tiap 10 dtk, saringan paralel).
     registerJob("top-tier", () => 10_000, async () => {
       if (!getConfig().topTier.aktif) return;

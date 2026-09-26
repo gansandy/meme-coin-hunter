@@ -2631,7 +2631,17 @@ export const ConfigSchema = z.object({
       xAktif: z.boolean().default(true),
       xFollowerMin: z.number().default(50),
     }).default({ freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20, xAktif: true, xFollowerMin: 50 }),
-  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, umurMaksMenitBadi: 0, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksCekPerTick: 8, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20, xAktif: true, xFollowerMin: 50 } }),
+    // EMPAT CEK ENTRY (26 Sep 2026, pemilik; belajar/earlyEntry.ts): fee ≥ MC/10 (SOL; = MC USD ÷ feeBagiMc), likuiditas & umur minimum,
+    // bukan copycat + distribusi bersih, hammer + volume di zona 5–20 % bawah MC pemicu. Pantau maks maksPantau token selama jamPantau.
+    entry: z.object({
+      aktif: z.boolean().default(true),
+      feeBagiMc: z.number().default(10_000),
+      likuiditasMinUsd: z.number().default(40_000),
+      umurMinMenit: z.number().default(30),
+      maksPantau: z.number().int().min(1).default(10),
+      jamPantau: z.number().min(0.5).default(3),
+    }).default({ aktif: true, feeBagiMc: 10_000, likuiditasMinUsd: 40_000, umurMinMenit: 30, maksPantau: 10, jamPantau: 3 }),
+  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, umurMaksMenitBadi: 0, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksCekPerTick: 8, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20, xAktif: true, xFollowerMin: 50 }, entry: { aktif: true, feeBagiMc: 10_000, likuiditasMinUsd: 40_000, umurMinMenit: 30, maksPantau: 10, jamPantau: 3 } }),
   // TOPIK 🏆 TOP TIER TRADER (23 Sep 2026, pemilik): semua beli pertama trader inti + KOL bagus → src2/belajar/topTier.ts.
   topTier: z.object({
     aktif: z.boolean().default(true),

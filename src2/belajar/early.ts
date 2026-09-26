@@ -18,7 +18,8 @@ import { denganTautan } from "../pipa/kartu.js";
 import { logger } from "../util/logger.js";
 import { daftarTopTier } from "./topTier.js";
 import { cekAkunX, nilaiAkunX } from "./akunX.js";
-import { bacaPilihanJempol, uraiPesanBdy, type PesanBdy } from "../dagang/bdy.js";
+import { bacaPilihanJempol, uraiPesanBdy, type PesanBdy, ZONA_ATAS_X, ZONA_BAWAH_X } from "../dagang/bdy.js";
+import { cekTigaPertama, cekCopycat, feeSolSetara, tambahPantau, anchorPantau } from "./earlyEntry.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}k`);
@@ -175,6 +176,24 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
       ...(akun ? [akun.teks] : []),
       nBendera ? `⚠ bendera (1 dari 6): ${bendera.teks.join(" · ")}` : `🟩 0 dari 6 bendera${churn.volMc !== null ? ` · vol/MC ${churn.volMc.toFixed(1)}×` : ""}${churn.swapPerHolderJam !== null ? ` · swap/holder ${churn.swapPerHolderJam.toFixed(1)}/jam` : ""}`,
     ];
+    // EMPAT CEK ENTRY (26 Sep 2026, pemilik) — cek 1–3 dari data yang sudah ada + 1 DexScreener (copycat); cek 4 lewat daftar pantau.
+    const e = cfg.entry;
+    if (e.aktif) {
+      const feeSol = await feeSolSetara(r.chain, raw).catch(() => null);
+      const lahirMs = lahirS ? lahirS * 1000 : null;
+      const copycat = await cekCopycat({ ca: r.ca, sym, nama: typeof raw.name === "string" ? raw.name : null, mc: s.mcap, lahirMs });
+      const t3 = cekTigaPertama({ feeSol, mc: s.mcap, likuiditas: info?.liquidity ?? null, umurMenit: umur, copycat, holder }, { feeBagiMc: e.feeBagiMc, likuiditasMin: e.likuiditasMinUsd, umurMinMenit: e.umurMinMenit });
+      const acuanMc = r.mc_teks ?? s.mcap;
+      const anchor = anchorPantau(acuanMc, info?.price ?? null, s.mcap);
+      baris.push("<b>4 CEK ENTRY</b> (satu gagal = jangan entry):", t3.fee.teks, t3.likuiditasUmur.teks, t3.copycatDistribusi.teks,
+        `④ hammer + volume ⏳ menunggu harga di zona ${Math.round((1 - ZONA_ATAS_X) * 100)}–${Math.round((1 - ZONA_BAWAH_X) * 100)} % di bawah MC ${k$(acuanMc)}`);
+      if (t3.gagalTetap || !anchor) baris.push(`🚫 <b>JANGAN ENTRY</b>${anchor ? "" : " (harga tak terbaca)"}`);
+      else {
+        baris.push(`👀 dipantau ${e.jamPantau} jam — kartu ⚡ ENTRY menyusul HANYA bila keempat cek lolos bersamaan`);
+        tambahPantau({ chain: r.chain, ca: r.ca, sym, mulai: nowMs, anchorHarga: anchor, acuanMc, pemicu: `${r.caller} via ${r.sumber}`, feeSol, mc: s.mcap, likuiditas: info?.liquidity ?? null,
+          lahirMs, holder, copycat: copycat ?? null, copycatDicek: copycat !== undefined, infoPada: nowMs, lilinTs: 0 });
+      }
+    }
     if (kol.length) { baris.push("<b>KOL di dalam:</b>"); for (const p of kol) baris.push(`• ${esc(p.handle)}${labelPendek(rapor[p.handle.toLowerCase()])}: ${teksPosisi(p, s.mcap ?? r.mc_teks, nowMs)}`); }
     baris.push(`<code>${r.ca}</code>`);
     const teks = denganTautan(r.chain, r.ca, baris.join("\n"));
