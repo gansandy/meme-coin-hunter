@@ -1,6 +1,6 @@
 // UJI SINYAL CONVICTION (23 Sep 2026) — fungsi murni evaluasiPemicu & nilaiSaringan. Tanpa jaringan/DB.
 //   npx tsx src2/alat/uji-conviction.ts
-import { layakXRiset, evaluasiPemicu, infoJualAlert, nilaiSaringan, sisaBagKol, susunUpdate, type AlertKol } from "../belajar/conviction.js";
+import { pemicuAvg2, layakXRiset, evaluasiPemicu, infoJualAlert, nilaiSaringan, sisaBagKol, susunUpdate, type AlertKol } from "../belajar/conviction.js";
 
 let lulus = 0, gagal = 0;
 function uji(nama: string, ok: boolean, detail?: unknown) {
@@ -55,6 +55,15 @@ console.log("== evaluasiPemicu: trader inti (26 Sep, e/acc) ==");
   const b3 = al(60, "ResellCalendar", "beli", 900e3);
   uji("riset X: 1 KOL 3 beli → ya", layakXRiset(evaluasiPemicu([b1, b2, b3], b3, new Set(), o, ikut).kol, 2, 3));
   const r2 = al(5, "rodotfun", "beli", 440e3);
+  const r1 = al(100, "Kol", "beli", 500e3), r2b = al(160, "Kol", "beli", 520e3), r2n = al(160, "Kol", "beli", 700e3);
+  uji("rh_avg2: beli ke-2 di MC ≤1,1× → ya", pemicuAvg2([r1, r2b], r2b));
+  uji("rh_avg2: beli ke-2 sesudah naik 40 % → tidak", !pemicuAvg2([r1, r2n], r2n));
+  const jl = al(130, "Kol", "jual", 510e3);
+  uji("rh_avg2: ada jual di antaranya → tidak", !pemicuAvg2([r1, jl, r2b], r2b));
+  const r3 = al(200, "Kol", "beli", 400e3);
+  uji("rh_avg2: beli ke-3 → tidak", !pemicuAvg2([r1, r2b, r3], r3));
+  const lama = al(100 + 7 * 60, "Kol", "beli", 400e3);
+  uji("rh_avg2: jeda > 6 j → tidak", !pemicuAvg2([r1, lama], lama));
   uji("riset X: 2 KOL → ya", layakXRiset(evaluasiPemicu([b1, r2], r2, new Set(), o, ikut).kol, 2, 3));
 }
 

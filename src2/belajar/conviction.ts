@@ -86,6 +86,21 @@ export function evaluasiPemicu(alerts: AlertKol[], baru: AlertKol, kolBagus: Set
   return out;
 }
 
+/**
+ * FUNGSI MURNI — pemicu paper "rh_avg2" (26 Sep 2026, backtest 14 hari RH n107: masuk di beli ke-2 KOL yang sama, MC ≤ 1,1× beli
+ * ke-1, jual semua di 2× / akhir 72 j → +$80 per $1.070, tanpa 2 terbaik +$60): `baru` = beli KE-2 handle ini atas token, beli
+ * ke-1 ≥ 1 mnt dan ≤ 6 j sebelumnya, tanpa jual handle ini di antaranya, MC beli ke-2 ≤ 1,1× MC beli ke-1. Tanpa look-ahead.
+ */
+export function pemicuAvg2(semua: AlertKol[], baru: AlertKol): boolean {
+  if (!isBeli(baru) || !baru.mcap_usd) return false;
+  const saya = semua.filter((x) => x.handle === baru.handle && x.id !== baru.id && x.pada <= baru.pada).sort((a, b) => a.pada - b.pada);
+  if (saya.some(isJual)) return false;
+  const beli = saya.filter(isBeli).filter((x, i, arr) => i === 0 || x.pada - arr[i - 1]!.pada >= 60_000); // alert ganda < 1 mnt = satu beli
+  if (beli.length !== 1) return false;
+  const b1 = beli[0]!, jeda = baru.pada - b1.pada;
+  return jeda >= 60_000 && jeda <= 6 * 3_600_000 && !!b1.mcap_usd && baru.mcap_usd <= b1.mcap_usd * 1.1;
+}
+
 /** FUNGSI MURNI: token layak diriset X? ≥ minKol KOL berbeda beli, atau total beli semua KOL ≥ minBeli. */
 export function layakXRiset(kol: KolRingkas[], minKol: number, minBeli: number): boolean {
   const beli = kol.filter((k) => k.nBeli > 0);
@@ -339,6 +354,11 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
       const beliToken = semua.filter(isBeli).map((x) => ({ id: x.id, pada: x.pada, handle: x.handle }));
       void import("./dipKonfluensi.js").then((m) => (m.pemicuD(beliToken, { id: a.id, pada: a.pada, handle: a.handle }) ? m.catatSinyalD(a.ca!, a.handle, a.pada, a.mcap_usd ?? null) : false))
         .catch((err) => logger.warn({ err: String(err) }, "conviction: catat paper D70 gagal"));
+    }
+    // PAPER rh_avg2 (26 Sep): KOL menambah (beli ke-2) di MC ≤ 1,1× beli pertamanya di Robinhood → paper $10, jual semua 2×, 72 j.
+    if (a.chain === "robinhood" && pemicuAvg2(semua, a)) {
+      const g = getConfig().ujiKertas.grup.find((x) => x.aktif && x.nama === "rh_avg2");
+      if (g) void import("./ujiKertas.js").then((m) => m.catatCaUji(g, a.ca!, "robinhood", a.handle, a.pada, nowMs)).catch((err) => logger.warn({ err: String(err) }, "conviction: catat paper rh_avg2 gagal"));
     }
     // PEMBANDING conv_a: beli PERTAMA KOL di token Solana (sampel deterministik 1/3 per CA supaya kuota GMGN hemat), exit sama.
     if (a.chain === "solana" && !semua.some((x) => x.id !== a.id && isBeli(x) && x.pada <= a.pada) && sampelSepertiga(a.ca!)) {
