@@ -380,6 +380,37 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
         } catch (err) { logger.warn({ err: String(err) }, "media BADI gagal dicatat"); }
       }, new NewMessage({ incoming: true }));
 
+      // ── MEMEBADI: BACA GAMBAR BADIDOYO (27 Sep 2026, boss: "harus bisa baca gambar") ─────────────────────────────
+      // Foto dari Badidoyo (ber-caption atau tidak) di grup Badi → unduh ukuran sedang ke data/badi-media/<topik>/<msg>.jpg →
+      // belajar/gambarBadi.ts (label kuning dari piksel + angka dibaca model vision NIM) → badi_pesan.teks_gambar/gambar_json.
+      // BDY mode level membaca teks + teks_gambar. Tidak mengirim apa pun ke grup.
+      klien.addEventHandler(async (ev: NewMessageEvent) => {
+        try {
+          const msg = ev.message;
+          const foto = (msg as unknown as { photo?: { sizes?: Array<{ className?: string; w?: number; h?: number; type?: string }> } }).photo;
+          if (!foto) return;
+          const namaChat = await labelBadi(msg as never);
+          if (!namaChat) return;
+          const { samarkanPengirim } = await import("../belajar/sumberBadi.js");
+          const orang = (await msg.getSender().catch(() => null)) as { username?: string } | null;
+          const pengirim = samarkanPengirim((orang?.username ?? "").toLowerCase() || null, String((msg as unknown as { senderId?: unknown }).senderId ?? "") || null) ?? "";
+          const badi = new Set([...getConfig().bdy.pengirim, "mrbadidoyo"].map((x) => x.toLowerCase()));
+          if (!badi.has(pengirim.toLowerCase())) return;
+          await new Promise((r) => setTimeout(r, 4000)); // baris badi_pesan ditulis pembaca utama / pembaca media lebih dulu
+          const chatId = String(msg.chatId ?? "");
+          const baris = getDb().prepare("SELECT kanal FROM badi_pesan WHERE chat_id = ? AND msg_id = ?").get(chatId, msg.id) as { kanal: string | null } | undefined;
+          const g = await import("../belajar/gambarBadi.js");
+          const berkas = g.berkasGambar(baris?.kanal ?? null, msg.id);
+          fs.mkdirSync(path.dirname(berkas), { recursive: true });
+          const uk = g.pilihUkuranFoto(foto.sizes ?? []);
+          await klien!.downloadMedia(msg as never, uk?.type ? { outputFile: berkas, thumb: uk.type as never } : { outputFile: berkas });
+          if (!fs.existsSync(berkas) || fs.statSync(berkas).size === 0) { logger.warn(`gambar Badidoyo #${msg.id}: unduhan kosong`); return; }
+          const b = await g.bacaGambarBadi(berkas);
+          g.simpanBacaanGambar(chatId, msg.id, berkas, b);
+          logger.info(`gambar Badidoyo #${msg.id} (${baris?.kanal ?? "?"}): ${b.teks ?? "tanpa level kuning"} · ${b.deskripsi ?? "-"}`);
+        } catch (err) { logger.warn({ err: String(err) }, "gambar BADI gagal dibaca"); }
+      }, new NewMessage({ incoming: true }));
+
       // ── MEMEBADI: REAKSI (26 Sep 2026, migrasi 152) ─────────────────────────────────────────────────────────
       // 👍 Badidoyo pada pesan badidogbot (TOKEN HOT DI X / BADI ALPHA / CA grade A) = pilihannya. Dua jalur, klien yang SAMA:
       //   (a) update Raw UpdateMessageReactions (seketika, bila Telegram mengirimnya ke akun ini);

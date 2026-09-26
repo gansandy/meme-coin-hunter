@@ -151,13 +151,13 @@ export function uraiLevelBadi(teks: string): { bawah: number; atas: number } | n
 export interface LevelBdy { bawah: number; atas: number; pada: number; pesanId: number }
 /** Pesan level pengirim Badidoyo untuk pilihan ini: topik CA grade A sesudah pilihan (≤ jam); berhenti bila ia pindah ke CA lain. */
 export function cariLevelBdy(db: ReturnType<typeof getDb>, r: Pick<BarisBdy, "ca" | "sym" | "pada" | "msg_id">, pengirim: readonly string[], jam: number): LevelBdy | null {
-  const rows = db.prepare(`SELECT id, pada_pesan, pengirim, teks, ca_json, balas_ke_msg_id FROM badi_pesan WHERE lower(kanal) = ? AND pada_pesan > ? AND pada_pesan <= ?
-    ORDER BY pada_pesan LIMIT 200`).all(KANAL_GRADE_A, r.pada, r.pada + jam * 3_600_000) as Array<{ id: number; pada_pesan: number; pengirim: string | null; teks: string | null; ca_json: string | null; balas_ke_msg_id: number | null }>;
+  const rows = db.prepare(`SELECT id, pada_pesan, pengirim, teks, teks_gambar, ca_json, balas_ke_msg_id FROM badi_pesan WHERE lower(kanal) = ? AND pada_pesan > ? AND pada_pesan <= ?
+    ORDER BY pada_pesan LIMIT 200`).all(KANAL_GRADE_A, r.pada, r.pada + jam * 3_600_000) as Array<{ id: number; pada_pesan: number; pengirim: string | null; teks: string | null; teks_gambar: string | null; ca_json: string | null; balas_ke_msg_id: number | null }>;
   const dari = new Set(pengirim.map((x) => x.toLowerCase()));
   const symBersih = (r.sym ?? "").replace(/[^A-Za-z0-9]/g, "");
   for (const p of rows) {
     if (!dari.has((p.pengirim ?? "").toLowerCase())) continue;
-    const teks = p.teks ?? "";
+    const teks = [p.teks ?? "", p.teks_gambar ?? ""].join(" ").trim(); // teks_gambar = label kuning chart (belajar/gambarBadi.ts)
     const caLain = caPesan({ id: p.id, pada_pesan: p.pada_pesan, kanal: null, msg_id: 0, pengirim: p.pengirim, teks, ca_json: p.ca_json }).filter((c) => c !== r.ca);
     const sebut = teks.includes(r.ca) || (symBersih.length >= 2 && new RegExp(`\\b${symBersih}\\b`, "i").test(teks)) || (r.msg_id !== null && p.balas_ke_msg_id === r.msg_id);
     if (caLain.length && !sebut) return null;                   // Badidoyo pindah ke CA lain → level sesudahnya bukan untuk token ini

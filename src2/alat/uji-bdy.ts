@@ -468,6 +468,12 @@ console.log("\n7. MODE LEVEL");
   harga.set(CA.P, 1); harga.set(CA.Q, 1); pilihBadi(CA.P); await tick(); pilihBadi(CA.Q); await tick();
   pesan({ teks: "Area entri 50k-60k" }); await tick(3, 61);
   ok("level sesudah CA berikutnya → milik CA terbaru, bukan CA sebelumnya", row(CA.P)?.harga_acuan_mc !== 60_000 && row(CA.Q)?.harga_acuan_mc === 60_000, `${row(CA.P)?.harga_acuan_mc} ${row(CA.Q)?.harga_acuan_mc}`);
+  // level HANYA di gambar (teks_gambar dari belajar/gambarBadi.ts)
+  harga.set(CA.R, 1); pilihBadi(CA.R); await tick();
+  pesan({ teks: "" });
+  getDb().prepare("UPDATE badi_pesan SET teks_gambar = '[gambar] area entri 15k' WHERE id = (SELECT MAX(id) FROM badi_pesan)").run();
+  await tick(2, 61);
+  ok("level dari GAMBAR (label kuning 15k) → acuan 15k, mode level", row(CA.R)?.harga_acuan_mc === 15_000 && row(CA.R)?.mode_masuk === "level", JSON.stringify(row(CA.R)));
   cfg.bdy.tungguLevel = false;
 }
 
