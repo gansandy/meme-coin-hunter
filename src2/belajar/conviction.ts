@@ -414,7 +414,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     const cocok = (sql: string, ...p: unknown[]) => { try { return (db.prepare(sql).all(...p) as Array<{ w: string; n: string }>).filter((r) => alamat.has(r.w)); } catch { return []; } };
     const ssw = cocok("SELECT wallet w, n_runner n FROM buku_call_ssw WHERE chain = ?", a.chain);
     // 27 Sep 2026 (boss): dompet yang membeli di DASAR sebelum pump di runner LAIN (pump_pembeli AWAL/PRA_PUMP) dan kini ada di top trader
-    const dasar = cocok(`SELECT wallet w, COUNT(DISTINCT ca) n FROM pump_pembeli WHERE chain = ? AND peran IN ('AWAL','PRA_PUMP') AND COALESCE(bahaya, 0) = 0 AND ca <> ?
+    const dasar = cocok(`SELECT wallet w, COUNT(DISTINCT ca) n FROM pump_pembeli WHERE chain = ? AND peran IN ('AWAL','PRA_PUMP') AND COALESCE(bahaya, 0) = 0 AND buy_usd > 0 AND menit_relatif_pump >= -60 AND ca <> ?
       AND wallet NOT IN (SELECT wallet FROM dompet_skor WHERE chain = ? AND (kelas = 'BAHAYA' OR trial_n >= 100)) GROUP BY wallet`, a.chain, a.ca, a.chain);
     const samping = cocok("SELECT DISTINCT wallet w, caller n FROM buku_call_wallet WHERE peran = 'pra_call' AND chain = ?", a.chain);
     // Peta handle→wallet: fomo_wallet (fomoscan + verifikasi on-chain) + degentape (±700 KOL per chain, alamat Solana asli).

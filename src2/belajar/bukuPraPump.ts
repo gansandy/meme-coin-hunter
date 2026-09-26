@@ -890,12 +890,24 @@ export function kejujuranKol(handle: string, db: Database.Database = getDb()): {
  */
 export function dompetDasarBerulang(chain: string, o: { minRunner?: number; maksPercobaan?: number } = {}, db: Database.Database = getDb()): Array<{ wallet: string; nRunner: number; profit: number; kelas: string | null; handle: string | null }> {
   try {
-    return (db.prepare(`SELECT p.wallet wallet, COUNT(DISTINCT p.ca) nRunner, SUM(COALESCE(p.profit_usd, 0)) profit, s.kelas kelas, s.handle handle, s.trial_n trial
-      FROM pump_pembeli p LEFT JOIN dompet_skor s ON s.wallet = p.wallet AND s.chain = p.chain
-      WHERE p.chain = ? AND p.peran IN ('AWAL','PRA_PUMP') AND COALESCE(p.bahaya, 0) = 0
-      GROUP BY p.wallet HAVING nRunner >= ? AND COALESCE(MAX(s.trial_n), 0) < ? AND COALESCE(MAX(s.kelas), '') <> 'BAHAYA'
-      ORDER BY nRunner DESC, profit DESC`).all(chain, o.minRunner ?? 2, o.maksPercobaan ?? 100) as Array<{ wallet: string; nRunner: number; profit: number; kelas: string | null; handle: string | null }>)
-      .map(({ wallet, nRunner, profit, kelas, handle }) => ({ wallet, nRunner, profit, kelas, handle }));
+    // bukti SAH seperti kandidatPenyebut (v2): beli nyata (buy_usd > 0), bukan akun non-trader (vault/authority), jendela pra-pump berbatas
+    const rows = db.prepare(`SELECT wallet, ca, buy_usd, tags, profit_usd FROM pump_pembeli WHERE chain = ? AND peran IN ('AWAL','PRA_PUMP') AND COALESCE(bahaya, 0) = 0
+      AND menit_relatif_pump >= ? AND buy_usd > 0`).all(chain, -A.praMaksMenit) as Array<{ wallet: string; ca: string; buy_usd: number | null; tags: string | null; profit_usd: number | null }>;
+    const per = new Map<string, { runner: Set<string>; profit: number }>();
+    for (const r of rows) {
+      if (!buktiBeliSah(r.buy_usd, r.tags)) continue;
+      const x = per.get(r.wallet) ?? { runner: new Set<string>(), profit: 0 };
+      x.runner.add(r.ca); x.profit += r.profit_usd ?? 0; per.set(r.wallet, x);
+    }
+    const skor = db.prepare("SELECT kelas, handle, trial_n FROM dompet_skor WHERE chain = ? AND wallet = ?");
+    const out: Array<{ wallet: string; nRunner: number; profit: number; kelas: string | null; handle: string | null }> = [];
+    for (const [wallet, x] of per) {
+      if (x.runner.size < (o.minRunner ?? 2)) continue;
+      const s = skor.get(chain, wallet) as { kelas: string | null; handle: string | null; trial_n: number | null } | undefined;
+      if (s?.kelas === "BAHAYA" || (s?.trial_n ?? 0) >= (o.maksPercobaan ?? 100)) continue; // bahaya / penyemprot
+      out.push({ wallet, nRunner: x.runner.size, profit: x.profit, kelas: s?.kelas ?? null, handle: s?.handle ?? null });
+    }
+    return out.sort((a, b) => b.nRunner - a.nRunner || b.profit - a.profit);
   } catch { return []; }
 }
 
