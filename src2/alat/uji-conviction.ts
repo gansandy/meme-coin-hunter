@@ -76,6 +76,12 @@ console.log("== nilaiSaringan ==");
   const ramai = Array.from({ length: 60 }, (_, i) => ({ address: `w${i}`, buy_tx_count_cur: i < 50 ? 5 : 1, sell_tx_count_cur: 1, amount_cur: 1 }));
   const rk = nilaiSaringan({ sec, info: { ...baru, raw: { ...baru.raw, total_fee: "50" } }, traders: ramai, chain: "solana", nowMs: now }, b);
   uji("50 wallet = 300/400 transaksi (75 %) → perputaran bot ditolak", !rk.lolos && rk.alasan.some((a) => a.startsWith("perputaran bot")), rk);
+  const bb = { raw: { ...allinu.raw, stat: { ...allinu.raw.stat, bot_degen_rate: "0.82" } }, mcap: 10e6, price: null };
+  uji("bot/degen 82 % → ditolak bila botDegenTolak (baku uji)", !nilaiSaringan({ sec, info: bb, traders: [], chain: "solana", nowMs: now }, b).lolos);
+  const rl = nilaiSaringan({ sec, info: bb, traders: [], chain: "solana", nowMs: now }, { ...b, botDegenTolak: false });
+  uji("bot/degen 82 % → hanya peringatan bila botDegenTolak false", rl.lolos && rl.label.some((l) => l.includes("bot/degen 82%")), rl);
+  const rf = nilaiSaringan({ sec, info: baru, traders: [], chain: "solana", nowMs: now }, { ...b, feeTolak: false });
+  uji("global fee rendah new pair → peringatan bila feeTolak false", rf.lolos && rf.label.some((l) => l.startsWith("global fee rendah")), rf);
   uji("data GMGN kosong → tidak ditolak (UNKNOWN ≠ gagal)", nilaiSaringan({ sec: null, info: null, traders: null, chain: "solana", nowMs: now }, b).lolos);
 }
 

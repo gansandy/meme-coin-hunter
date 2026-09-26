@@ -2670,10 +2670,13 @@ export const ConfigSchema = z.object({
       top10Maks: z.number().default(0.5),
       konsentrasiTop50Maks: z.number().default(0.45),        // kalibrasi perputaran bot 9 Sep
       feeSolPer10kMin: z.number().default(0.8),              // Ponyin; menolak hanya untuk new pair Solana
-    }).default({ botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8 }),
+      // audit lilin 26 Sep (30 ditolak vs 33 lolos, 72 j): ditolak 47 % ≥2× / 20 % ≥5× vs lolos 27 % / 6 % → dua aturan ini jadi peringatan
+      botDegenTolak: z.boolean().default(false),
+      feeTolak: z.boolean().default(false),
+    }).default({ botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8, botDegenTolak: false, feeTolak: false }),
   }).default({ aktif: true, chains: ["solana", "robinhood"], kolBagus: ["RugDalio", "cryptochi3f_", "SolSwizzle", "Tsukikage", "soby0x", "loganlim_x", "NotARandomUser", "m0f0", "sadcrissy", "SpicyPeruvian_"],
     jendelaHari: 14, minBeliAveraging: 3, averagingMaksPct: 50, konfluensiMenit: 30, minKolKonfluensi: 2, jedaKartuTokenMenit: 60, maksKartuPerJam: 12, jedaUpdateMenit: 5, muteUser: ["globalsquad"], intiAktif: true, kolIkut: ["ResellCalendar", "rodotfun"], maksKartuIntiPerJam: 30, xRisetMinKol: 2, xRisetMinBeli: 3,
-    saringan: { botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8 } }),
+    saringan: { botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8, botDegenTolak: false, feeTolak: false } }),
   // PEREKAM DEGENTAPE (23 Sep 2026, MODE HANYA DATA): tape publik trade wallet yang dilacak degentape.com
   // (±1.046 wallet, semua chain) — REST GET https://degentape.com/api/tape?chains=...&limit=300&window=30d,
   // polling (bukan WebSocket, lebih sederhana & andal). Kolektor src2/collectors/degentape.ts, tabel dt_tape

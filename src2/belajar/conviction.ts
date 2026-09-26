@@ -101,7 +101,7 @@ export interface HasilSaringan { lolos: boolean; alasan: string[]; label: string
 export function nilaiSaringan(
   d: { sec: { isHoneypot: boolean | null; buyTaxPct: number | null; sellTaxPct: number | null; isMintable: boolean | null; freezeAuthority: boolean | null; mintAuthority: boolean | null } | null;
        info: { raw: Record<string, unknown>; mcap: number | null; price: number | null } | null; traders: Array<Record<string, unknown>> | null; chain: string; nowMs: number },
-  b: { botDegenMaks: number; bundlerMaks: number; top10Maks: number; konsentrasiTop50Maks: number; feeSolPer10kMin: number; newPairJam: number },
+  b: { botDegenMaks: number; bundlerMaks: number; top10Maks: number; konsentrasiTop50Maks: number; feeSolPer10kMin: number; newPairJam: number; botDegenTolak?: boolean; feeTolak?: boolean },
 ): Omit<HasilSaringan, "traders" | "symbol"> {
   const alasan: string[] = [], label: string[] = [];
   const n = (v: unknown) => { const x = Number(v); return v === null || v === undefined || v === "" || !Number.isFinite(x) ? null : x; };
@@ -112,7 +112,8 @@ export function nilaiSaringan(
   if (s?.freezeAuthority === true) alasan.push("freeze aktif");
   const raw = d.info?.raw ?? {}, stat = (raw.stat ?? {}) as Record<string, unknown>, harga = (raw.price ?? {}) as Record<string, unknown>;
   const bot = n(stat.bot_degen_rate), bundler = n(stat.top_bundler_trader_percentage), top10 = n(stat.top_10_holder_rate);
-  if (bot !== null) { if (bot >= b.botDegenMaks) alasan.push(`bot/degen ${(bot * 100).toFixed(0)}%`); else if (bot >= 0.5) label.push(`bot/degen ${(bot * 100).toFixed(0)}%`); }
+  // 26 Sep audit lilin (token ditolak 47 % ≥2× vs lolos 27 %): bot/degen & global fee boleh jadi PERINGATAN saja (botDegenTolak/feeTolak false)
+  if (bot !== null) { if (bot >= b.botDegenMaks) (b.botDegenTolak === false ? label : alasan).push(`bot/degen ${(bot * 100).toFixed(0)}%${b.botDegenTolak === false ? " ⚠" : ""}`); else if (bot >= 0.5) label.push(`bot/degen ${(bot * 100).toFixed(0)}%`); }
   if (bundler !== null) { if (bundler >= b.bundlerMaks) alasan.push(`bundler ${(bundler * 100).toFixed(0)}%`); else if (bundler >= 0.3) label.push(`bundler ${(bundler * 100).toFixed(0)}%`); }
   if (top10 !== null) { if (top10 >= b.top10Maks) alasan.push(`top-10 ${(top10 * 100).toFixed(0)}%`); else if (top10 >= 0.3) label.push(`top-10 ${(top10 * 100).toFixed(0)}%`); }
   const lahirS = n(raw.creation_timestamp) || n((raw.pool as Record<string, unknown> | undefined)?.creation_timestamp) || n(raw.open_timestamp);
@@ -139,7 +140,7 @@ export function nilaiSaringan(
   const fee = n(raw.total_fee);
   if (d.chain === "solana" && fee !== null && mcap) {
     const f10k = fee / (mcap / 10_000);
-    if (f10k < b.feeSolPer10kMin) { if (newPair) alasan.push(`global fee ${f10k.toFixed(2)} SOL/$10k MC`); else label.push(`global fee rendah ${f10k.toFixed(2)} SOL/$10k`); }
+    if (f10k < b.feeSolPer10kMin) { if (newPair && b.feeTolak !== false) alasan.push(`global fee ${f10k.toFixed(2)} SOL/$10k MC`); else if (newPair) label.push(`global fee rendah ${f10k.toFixed(2)} SOL/$10k ⚠ new pair`); else label.push(`global fee rendah ${f10k.toFixed(2)} SOL/$10k`); }
     else label.push(`global fee ${f10k.toFixed(1)} SOL/$10k ✅`);
   }
   return { lolos: alasan.length === 0, alasan, label, mcap, umurMenit, newPair };
@@ -367,6 +368,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
       // Penolakan saat token masih muda (mis. e/acc 26 Sep 04:30, umur 16 mnt) dikunci 1 j saja untuk new pair (dulu 6 j → konfluensi
       // frankdegods+Spicy 10:05 ikut terbungkam). Token tua tetap 6 j.
       kvSet(`conviction_tolak_ca_${kunci}`, String(nowMs + (s.newPair ? 1 : 6) * 3_600_000));
+      kvSetJson(`conviction_tolak_alasan_${kunci}`, { pada: nowMs, alasan: s.alasan, mc: s.mcap ?? a.mcap_usd, newPair: s.newPair }); // untuk audit salah-tolak
       if (!inti) continue; // pemicu trader inti: kartu tetap dikirim dengan peringatan saringan
     }
     // ---- siapa di dalam (top trader GMGN dicocokkan dengan daftar kita) ----

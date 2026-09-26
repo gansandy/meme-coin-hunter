@@ -140,7 +140,7 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
     if (umur === null || umur > batasUmur) { out.tua++; kvSetJson(`early_alasan_${kunci}`, { pada: nowMs, hasil: "tua", pemicu: `${r.caller} via ${r.sumber}`, alasan: [umur === null ? "umur tak terbaca" : `umur ${Math.round(umur)} mnt > ${batasUmur} mnt`] }); continue; }
     out.baru++;
     const s = nilaiSaringan({ sec, info: info ? { raw: info.raw, mcap: info.mcap, price: info.price } : null, traders, chain: r.chain, nowMs },
-      { ...getConfig().conviction.saringan, newPairJam: getConfig().bukuCall.wallet.newPairJam });
+      { ...getConfig().conviction.saringan, botDegenTolak: true, feeTolak: true, newPairJam: getConfig().bukuCall.wallet.newPairJam } /* early tetap ketat: audit 26 Sep hanya conviction */);
     const holder = holders ? nilaiHolderNewPair(holders as HolderMentah[], r.chain, getConfig().bukuCall.wallet) : null;
     const saldo = (holders ?? []).filter((h) => (num(h.addr_type) ?? 0) === 0 && !String(h.exchange ?? "").trim()).slice(0, 10)
       .map((h) => num(h.native_balance)).filter((x): x is number => x !== null).map((x) => x / (r.chain === "solana" ? 1e9 : 1e18)).sort((a, b) => a - b);
