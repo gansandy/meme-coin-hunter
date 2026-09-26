@@ -86,6 +86,12 @@ export function evaluasiPemicu(alerts: AlertKol[], baru: AlertKol, kolBagus: Set
   return out;
 }
 
+/** FUNGSI MURNI: token layak diriset X? ≥ minKol KOL berbeda beli, atau total beli semua KOL ≥ minBeli. */
+export function layakXRiset(kol: KolRingkas[], minKol: number, minBeli: number): boolean {
+  const beli = kol.filter((k) => k.nBeli > 0);
+  return beli.length >= minKol || beli.reduce((x, k) => x + k.nBeli, 0) >= minBeli;
+}
+
 // ============================================================================
 // Saringan pertama
 // ============================================================================
@@ -419,7 +425,9 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     out.kartu++;
     // 𝕏 RISET X (26 Sep 2026, pemilik): token conviction BARU yang unik → antrean riset X agen AI (SATU kali per token seumur hidup,
     // INSERT OR IGNORE); kartu 𝕏 RISET X menyusul terpisah (belajar/xRiset.ts). Tidak mengubah kartu ini.
-    antreXRiset({ chain: a.chain!, ca: a.ca!, ticker: sym, nama: null, sumber: "conviction", mcKartu: s.mcap ?? a.mcap_usd, pada: nowMs });
+    // 26 Sep sore (pemilik: "untuk yang conviction yang lebih dari 2 kali beli atau 2 kol ya baru dijalankan"): sejak kartu trader
+    // inti (1× beli) ada, riset X hanya bila ≥ xRisetMinKol KOL berbeda sudah beli ATAU total beli KOL ≥ xRisetMinBeli.
+    if (layakXRiset(h.kol, cfg.xRisetMinKol, cfg.xRisetMinBeli)) antreXRiset({ chain: a.chain!, ca: a.ca!, ticker: sym, nama: null, sumber: "conviction", mcKartu: s.mcap ?? a.mcap_usd, pada: nowMs });
     kvSetJson(`conviction_kartu_${kunci}`, { pada: nowMs, nKol: h.nKolJendela, mcAvg: averaging ? a.mcap_usd : terakhir?.mcAvg ?? null });
     // daftarkan token untuk UPDATE lanjutan (KOL tambah/jual, thesis baru) selama 3 hari
     const aktif = kvGetJson<Record<string, AktifConviction>>("conviction_aktif", {});

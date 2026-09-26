@@ -1,6 +1,6 @@
 // UJI SINYAL CONVICTION (23 Sep 2026) — fungsi murni evaluasiPemicu & nilaiSaringan. Tanpa jaringan/DB.
 //   npx tsx src2/alat/uji-conviction.ts
-import { evaluasiPemicu, infoJualAlert, nilaiSaringan, sisaBagKol, susunUpdate, type AlertKol } from "../belajar/conviction.js";
+import { layakXRiset, evaluasiPemicu, infoJualAlert, nilaiSaringan, sisaBagKol, susunUpdate, type AlertKol } from "../belajar/conviction.js";
 
 let lulus = 0, gagal = 0;
 function uji(nama: string, ok: boolean, detail?: unknown) {
@@ -50,6 +50,12 @@ console.log("== evaluasiPemicu: trader inti (26 Sep, e/acc) ==");
   const j = al(50, "ResellCalendar", "jual", 900e3);
   uji("jual trader inti → tanpa pemicu", evaluasiPemicu([b1, b2, j], j, new Set(), o, ikut).pemicu.length === 0);
   uji("tanpa set ikut (default) → perilaku lama", evaluasiPemicu([b1], b1, new Set(), o).pemicu.length === 0);
+  uji("riset X: 1 KOL 1 beli → tidak", !layakXRiset(h1.kol, 2, 3));
+  uji("riset X: 1 KOL 2 beli → tidak", !layakXRiset(h2.kol, 2, 3));
+  const b3 = al(60, "ResellCalendar", "beli", 900e3);
+  uji("riset X: 1 KOL 3 beli → ya", layakXRiset(evaluasiPemicu([b1, b2, b3], b3, new Set(), o, ikut).kol, 2, 3));
+  const r2 = al(5, "rodotfun", "beli", 440e3);
+  uji("riset X: 2 KOL → ya", layakXRiset(evaluasiPemicu([b1, r2], r2, new Set(), o, ikut).kol, 2, 3));
 }
 
 console.log("== nilaiSaringan ==");
