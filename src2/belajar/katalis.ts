@@ -301,7 +301,7 @@ export interface DepsKatalis {
   tambahRiset: (ca: string) => Promise<{ ok: boolean; pesan: string }>;
   infoToken: (ca: string, chain?: Chain) => Promise<{ price: number | null; mcap: number | null; athPrice: number | null } | null>;
   /** np_katalis (24 Sep): buka posisi paper pada pemimpin klaster — harga = quote Jupiter nyata (bukaPosisiKatalis). */
-  bukaNpKatalis: (ca: string, padaMs: number) => Promise<"masuk" | "quote_gagal" | "rekening" | "ada">;
+  bukaNpKatalis: (ca: string, padaMs: number, akhir: boolean) => Promise<"masuk" | "quote_gagal" | "rekening" | "ada">;
 }
 
 /** Rank GMGN untuk katalis: HANYA order_by=creation_timestamp, satu panggilan per chain per tick (24 Sep malam —
@@ -429,7 +429,7 @@ export const DEPS_KATALIS_ASLI: DepsKatalis = {
     const info = await fetchTokenInfo(chain ?? "solana", ca, 300_000);
     return info ? { price: info.price, mcap: info.mcap, athPrice: info.athPrice } : null;
   },
-  bukaNpKatalis: (ca, padaMs) => bukaPosisiKatalis(ca, padaMs),
+  bukaNpKatalis: (ca, padaMs, akhir) => bukaPosisiKatalis(ca, padaMs, undefined, akhir),
 };
 
 const JENDELA_KLASTER_DTK = 1800;
@@ -665,8 +665,12 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
           lewat("CA sudah punya posisi np_katalis (klaster lain)");
         } else {
           try {
-            const hasilBuka = await deps.bukaNpKatalis(pemimpinRingkas.ca, pertamaMs);
-            if (hasilBuka === "masuk") {
+            // quote gagal (mis. HTTP 429 Jupiter) dicoba lagi tick berikut selama ≤ 10 mnt sejak klaster pertama terlihat (27 Sep 2026)
+            const akhir = nowMs - pertamaMs >= 10 * 60_000;
+            const hasilBuka = await deps.bukaNpKatalis(pemimpinRingkas.ca, pertamaMs, akhir);
+            if (hasilBuka === "quote_gagal" && !akhir) {
+              // klaster TIDAK ditandai → percobaan ulang pada tick berikut
+            } else if (hasilBuka === "masuk") {
               npKatalisJamIni++;
               out.npKatalisMasuk++;
               tandaiNpKatalis.run("masuk", `v2: ${putus.alasan}`, nowMs, id);

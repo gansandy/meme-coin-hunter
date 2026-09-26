@@ -234,8 +234,10 @@ async function bukaPosisi(arm: ArmNp, ca: string, padaMs: number, deps: DepsNoid
 /** Buka posisi np_katalis (dipanggil dari belajar/katalis.ts): pemimpin klaster otomatis, tanpa menunggu putusan riset Claude.
  *  Harga = quote Jupiter nyata (seperti arm lain); quote gagal TIDAK dicatat sebagai baris (dicoba lagi tick berikut oleh katalis.ts
  *  hanya bila klaster belum diputuskan — dalam praktiknya katalis.ts mencatat keputusan sekali per klaster, lihat np_katalis_status). */
-export async function bukaPosisiKatalis(ca: string, padaMs: number, deps: DepsNoid = DEPS_ASLI): Promise<"masuk" | "quote_gagal" | "rekening" | "ada"> {
-  return bukaPosisi("np_katalis", ca, padaMs, deps, { simpanGagal: true });
+export async function bukaPosisiKatalis(ca: string, padaMs: number, deps: DepsNoid = DEPS_ASLI, simpanGagal = true): Promise<"masuk" | "quote_gagal" | "rekening" | "ada"> {
+  // 27 Sep 2026: katalis.ts mengirim simpanGagal=false selama ≤ 10 mnt pertama → gagal quote SEMENTARA (HTTP 429 Jupiter, 29/87 pada
+  // 26 Sep) dicoba lagi tick berikut, baru dicatat tidak_terisi pada percobaan terakhir (dulu langsung dicatat & klaster hilang).
+  return bukaPosisi("np_katalis", ca, padaMs, deps, { simpanGagal });
 }
 
 /** Simpan satu token as-of ke riset_np: gerbang lama (np_mek) + gerbang riset v3 (status antri bila lolos keamanan keras). */
