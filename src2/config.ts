@@ -93,8 +93,9 @@ export const ConfigSchema = z.object({
         conviction: z.number().int().default(0),      // 💎 CONVICTION (23 Sep 2026)
         topTier: z.number().int().default(0),         // 🏆 TOP TIER TRADER (23 Sep 2026)
         early: z.number().int().default(0),           // ⚡ EARLY (23 Sep 2026)
-      }).default({ alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0 }),
-    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0 } }),
+        riset: z.number().int().default(0),           // 🔎 RISET Med & Big MC — call KOL X (27 Sep 2026)
+      }).default({ alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0 }),
+    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0 } }),
     varianSinyal: z.array(z.string()).default(["W", "F", "F4"]),
   }),
   chains: z.object({
@@ -2349,7 +2350,11 @@ export const ConfigSchema = z.object({
     umurMaksJam: z.number().min(1).default(6),         // posting lebih tua dari ini tidak memicu kartu
     maksKartuPerJam: z.number().int().min(0).max(30).default(6),
     simpanHari: z.number().int().min(0).default(0),    // 0 = simpan selamanya (ini rekam jejak, bukan cache)
-  }).default({ aktif: true, intervalMenit: 5, handle: ["lordjewawut"], jedaDetik: 2, umurMaksJam: 6, maksKartuPerJam: 6, simpanHari: 0 }),
+    // 27 Sep 2026: semua instance Nitter mati (403/451, 0 item sejak 18 Sep). Posting kini dibaca AGEN X (tugas terjadwal
+    // riset-call-kol, browser ber-login) → alat/kol-call-masuk.ts → kv kol_call_masuk_* → tick ini. nitter=false = jangan panggil RSS.
+    nitter: z.boolean().default(false),
+    topik: z.string().default("riset"),                // topik grup pipa untuk kartu call (boss 27 Sep: "topik riset (Med n Big MC)")
+  }).default({ aktif: true, intervalMenit: 5, handle: ["lordjewawut"], jedaDetik: 2, umurMaksJam: 6, maksKartuPerJam: 6, simpanHari: 0, nitter: false, topik: "riset" }),
   // JALUR CEPAT — PENGUKUR BAYANGAN (Riset M, 17 Sep 2026, src2/cepat/pantauWalletCepat.ts). WebSocket Helius
   // `logsSubscribe` per wallet KOL Solana → tabel `cepat_deteksi`. TIDAK membuka posisi paper/live dan TIDAK
   // mengirim kartu Telegram; hanya satu baris ringkasan di laporan PM. Tujuannya menjawab dalam 3–5 hari:

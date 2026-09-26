@@ -194,7 +194,7 @@ console.log("\n6. /pasang menyimpan thread id; fallback ke chat utama");
 {
   const tg = getConfig().telegram;
   const cadangan = JSON.parse(JSON.stringify(tg.grupPipa)) as Config["telegram"]["grupPipa"];
-  tg.grupPipa = { chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0 } };
+  tg.grupPipa = { chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0 } };
   let disimpan: Config | null = null;
   const simpan = (c: Config): void => { disimpan = c; };                       // TIDAK menulis config.json
   const log: string[] = [];

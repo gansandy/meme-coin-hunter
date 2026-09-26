@@ -27,11 +27,12 @@
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
+import { ambilPostingAgen } from "./kolCallMasuk.js";
 import { getTokenByAddress, upsertToken, type TokenRow } from "../db/repos.js";
 import { searchPairs, searchPairsSemuaChain } from "../collectors/dexscreener.js";
 import { cariPoolGecko } from "../collectors/geckoterminal.js";
 import type { Chain } from "../collectors/types.js";
-import { notifyArc, notifySinyal } from "../events.js";
+import { notifyArc, notifyPipa } from "../events.js";
 import { getText } from "../util/http.js";
 import { logger } from "../util/logger.js";
 import { simpanSebut, uraiRssNitter, type SebutX } from "./xSebut.js";
@@ -976,13 +977,15 @@ export function gerbangRingkas(tok: TokenCall): string {
   }
 }
 
+const escH = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 export function formatKartuCall(b: BarisCall): string {
   const t = b.tok;
   const baris: string[] = [];
-  baris.push(`📣 JEWAWUT — @${b.handle} · ${b.e.jenis.toUpperCase()} $${b.ticker || t.symbol || "?"}${t.chain ? ` (${t.chain})` : ""}`);
-  baris.push(`"${b.teks.slice(0, 200)}"`);
-  baris.push(`waktu posting: ${wib(b.waktu)}${b.url ? ` · ${b.url}` : ""}`);
-  if (t.ca) baris.push(`CA: ${t.ca}`);
+  baris.push(`📣 <b>CALL @${escH(b.handle)}</b> · ${b.e.jenis.toUpperCase()} $${escH(b.ticker || t.symbol || "?")}${t.chain ? ` (${t.chain})` : ""}${t.mcap != null ? ` · MC ${fmtUsd(t.mcap)}` : ""}`);
+  baris.push(`"${escH(b.teks.slice(0, 280))}"`);
+  baris.push(`waktu posting: ${wib(b.waktu)}${b.url ? ` · ${escH(b.url)}` : ""}`);
+  if (t.ca) baris.push(`CA: <code>${t.ca}</code>`);
   if (b.e.zonaLo != null) {
     const tangga = b.e.zona.map((z) => fmtUsd(z)).join(" → ");
     baris.push(`zona yang ia sebut: ${tangga} (${b.e.satuan})`);
@@ -994,8 +997,8 @@ export function formatKartuCall(b: BarisCall): string {
     baris.push(`mcap sekarang: ${fmtUsd(t.mcap)}`);
   }
   if (b.e.target != null) baris.push(`target yang ia sebut: ${fmtUsd(b.e.target)}`);
-  baris.push(`umur ${t.umurJam != null ? `${(t.umurJam / 24).toFixed(1)} hr` : "?"} · likuiditas ${fmtUsd(t.liq)}${b.e.alasan ? ` · alasan di teks: ${b.e.alasan}` : ""}`);
-  baris.push(gerbangRingkas(t));
+  baris.push(`umur ${t.umurJam != null ? `${(t.umurJam / 24).toFixed(1)} hr` : "?"} · likuiditas ${fmtUsd(t.liq)}${b.e.alasan ? ` · alasan di teks: ${escH(b.e.alasan)}` : ""}`);
+  baris.push(escH(gerbangRingkas(t)));
   baris.push("⚠ SUMBER TUNGGAL (satu handle X), bukan rekomendasi dan bukan sinyal bot. Tidak ada posisi dibuka dari kartu ini.");
   return baris.join("\n");
 }
@@ -1131,10 +1134,12 @@ export async function kolCallTick(): Promise<void> {
     let nBaris = 0, nKartu = 0, nPos = 0, nBaruPetak = 0, nAmbigu = 0, nTakPetak = 0;
     // Pantauan sebutan: segarkan dulu (kv runner_<id> harus < 30 menit agar refreshPanasTick memotret)
     const pantau = segarkanPantauSebutan(db, now);
+    const agen = ambilPostingAgen(db);   // posting dari agen X (browser) — dikonsumsi (dihapus dari kv) di sini
 
     for (let i = 0; i < handles.length; i++) {
       const handle = handles[i]!;
-      const posting = (await ambilPostingHandle(handle)).filter((p) => p.waktu >= batasUmur && p.tweetId !== "0" && p.handle === handle);
+      const mentah = [...(c.nitter ? await ambilPostingHandle(handle) : []), ...(agen.get(handle) ?? [])];
+      const posting = [...new Map(mentah.map((p) => [p.tweetId, p])).values()].filter((p) => p.waktu >= batasUmur && p.tweetId !== "0" && p.handle === handle);
       nPos += posting.length;
       if (posting.length) simpanSebut(posting);
       for (const p of posting.sort((a, b) => a.waktu - b.waktu)) {
@@ -1165,7 +1170,7 @@ export async function kolCallTick(): Promise<void> {
           catatZonaUntukTs(b);
           if (layakKartu) {
             const teks = formatKartuCall(b);
-            notifySinyal(teks);
+            notifyPipa(c.topik, teks);
             if (tok.chain === "arc") notifyArc(teks);
             const daftar = kartuJamIni(now); daftar.push(now); kvSetJson(KV_KARTU_JAM, daftar);
             nKartu++;
@@ -1173,7 +1178,7 @@ export async function kolCallTick(): Promise<void> {
           await tidur(1_000);  // DexScreener & instance: ≤ 1 permintaan/detik
         }
       }
-      if (i < handles.length - 1) await tidur(c.jedaDetik * 1000);
+      if (c.nitter && i < handles.length - 1) await tidur(c.jedaDetik * 1000);
     }
 
     const nLabel = labelKolCall(db, now);
