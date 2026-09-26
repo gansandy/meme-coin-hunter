@@ -1,6 +1,6 @@
 // UJI SINYAL CONVICTION (23 Sep 2026) — fungsi murni evaluasiPemicu & nilaiSaringan. Tanpa jaringan/DB.
 //   npx tsx src2/alat/uji-conviction.ts
-import { pemicuAvg2, layakXRiset, evaluasiPemicu, infoJualAlert, nilaiSaringan, sisaBagKol, susunUpdate, type AlertKol } from "../belajar/conviction.js";
+import { nKolBeli, pemicuAvg2, layakXRiset, evaluasiPemicu, infoJualAlert, nilaiSaringan, sisaBagKol, susunUpdate, type AlertKol } from "../belajar/conviction.js";
 
 let lulus = 0, gagal = 0;
 function uji(nama: string, ok: boolean, detail?: unknown) {
@@ -64,6 +64,10 @@ console.log("== evaluasiPemicu: trader inti (26 Sep, e/acc) ==");
   uji("rh_avg2: beli ke-3 → tidak", !pemicuAvg2([r1, r2b, r3], r3));
   const lama = al(100 + 7 * 60, "Kol", "beli", 400e3);
   uji("rh_avg2: jeda > 6 j → tidak", !pemicuAvg2([r1, lama], lama));
+  uji("topik: 1 KOL → nKolBeli 1", nKolBeli([b1, b2], b2.pada, 24 * 3600e3) === 1);
+  uji("topik: 2 KOL dalam 24 j → 2", nKolBeli([b1, r2], r2.pada, 24 * 3600e3) === 2);
+  const r2lama = al(-25 * 60, "rodotfun", "beli", 300e3);
+  uji("topik: KOL lain > 24 j lalu tidak dihitung", nKolBeli([r2lama, b1], b1.pada, 24 * 3600e3) === 1);
   uji("riset X: 2 KOL → ya", layakXRiset(evaluasiPemicu([b1, r2], r2, new Set(), o, ikut).kol, 2, 3));
 }
 

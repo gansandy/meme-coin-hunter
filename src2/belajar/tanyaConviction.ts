@@ -36,7 +36,7 @@ function simbolBerkartu(db: Database.Database, nowMs: number): Map<string, Array
   const out = new Map<string, Array<{ chain: string; ca: string; pada: number }>>();
   const rows = db.prepare("SELECT chain, ca, pada, teks FROM buku_call WHERE sumber = 'conviction' AND pada >= ? ORDER BY pada DESC").all(nowMs - 7 * 86_400_000) as Array<{ chain: string; ca: string; pada: number; teks: string | null }>;
   for (const r of rows) {
-    const sym = (r.teks ?? "").match(/CONVICTION · \$([^<\s]+)/)?.[1]?.toLowerCase();
+    const sym = (r.teks ?? "").match(/(?:CONVICTION|TRADER) · \$([^<\s]+)/)?.[1]?.toLowerCase();
     if (!sym) continue;
     const l = out.get(sym) ?? [];
     if (!l.some((x) => x.ca === r.ca)) l.push({ chain: r.chain, ca: r.ca, pada: r.pada });

@@ -101,6 +101,11 @@ export function pemicuAvg2(semua: AlertKol[], baru: AlertKol): boolean {
   return jeda >= 60_000 && jeda <= 6 * 3_600_000 && !!b1.mcap_usd && baru.mcap_usd <= b1.mcap_usd * 1.1;
 }
 
+/** FUNGSI MURNI: jumlah KOL BERBEDA yang membeli token ini dalam jendela [sampai − jendelaMs, sampai] (tanpa look-ahead). */
+export function nKolBeli(semua: AlertKol[], sampai: number, jendelaMs: number): number {
+  return new Set(semua.filter((x) => isBeli(x) && x.pada <= sampai && x.pada >= sampai - jendelaMs).map((x) => x.handle.toLowerCase())).size;
+}
+
 /** FUNGSI MURNI: token layak diriset X? ≥ minKol KOL berbeda beli, atau total beli semua KOL ≥ minBeli. */
 export function layakXRiset(kol: KolRingkas[], minKol: number, minBeli: number): boolean {
   const beli = kol.filter((k) => k.nBeli > 0);
@@ -328,7 +333,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
   const ikut = new Set(cfg.intiAktif ? [...[...traderInti].filter((h) => !blokir.has(h)), ...kolIkut] : []);
   const opsi: OpsiPemicu = cfg;
   // Satu evaluasi per token per tick: alert beli terakhir yang memicu.
-  const kandidat = new Map<string, { a: AlertKol; h: HasilPemicu }>();
+  const kandidat = new Map<string, { a: AlertKol; h: HasilPemicu; nKol24: number }>();
   const ambil = db.prepare("SELECT id, pada, handle, arah, chain, ca, symbol, size_usd, mcap_usd FROM kol_alert WHERE ca = ? AND chain = ? AND pada >= ? ORDER BY pada, id");
   for (const a of baru) {
     if (!a.ca || !a.chain || !isBeli(a) || nowMs - a.pada > 30 * 60_000) continue; // alert basi (> 30 mnt) tidak dipakai
@@ -339,7 +344,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
       // beli trader inti di tick yang sama jangan tertimpa alert berikutnya tanpa pemicu inti
       const lama = kandidat.get(`${a.chain}|${a.ca}`);
       if (lama && !h.pemicu.some((p) => p.jenis === "inti")) h.pemicu.push(...lama.h.pemicu.filter((p) => p.jenis === "inti"));
-      kandidat.set(`${a.chain}|${a.ca}`, { a, h });
+      kandidat.set(`${a.chain}|${a.ca}`, { a, h, nKol24: nKolBeli(semua, a.pada, 24 * 3_600_000) });
     }
     // PAPER F (riset 24 Sep, docs/riset/ikut-wallet-latensi-24sep.md): averaging Solana per token +25 % dengan jual semua 2×,
     // tanpa SL, 7 hari. Dicatat ke uji kertas grup "conv_f" TANPA saringan (sama dengan backtest); tidak memengaruhi kartu.
@@ -369,7 +374,11 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
   out.kandidat = kandidat.size;
   const kirimJam = kvGetJson<number[]>("conviction_kirim_jam", []).filter((t) => nowMs - t < 3_600_000);
   const kirimJamInti = kvGetJson<number[]>("conviction_kirim_jam_inti", []).filter((t) => nowMs - t < 3_600_000);
-  for (const [kunci, { a, h }] of kandidat) {
+  // PEMISAHAN TOPIK (26 Sep 2026, pemilik: "call 1 orang harus dipisah. Dan jika 2 orang call baru masuk sana"): 💎 CONVICTION hanya
+  // bila ≥ 2 KOL berbeda beli dalam 24 j; kartu 1 orang (beli pertama/menambah/averaging/beli ke-3 ⭐) → topik 🏆 TOP TIER TRADER.
+  const topTier = await import("./topTier.js").then((m) => m.daftarTopTier()).catch(() => new Map<string, string>());
+  for (const [kunci, { a, h, nKol24 }] of kandidat) {
+    const topikKartu: "conviction" | "topTier" = nKol24 >= 2 ? "conviction" : "topTier";
     // inti = kartu karena trader inti beli (tiap beli, batas per jam sendiri); tanpa pemicu lain → tidak masuk paper/tangga/live
     const inti = h.pemicu.some((p) => p.jenis === "inti");
     const hanyaInti = h.pemicu.every((p) => p.jenis === "inti");
@@ -391,6 +400,8 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
       kvSetJson(`conviction_tolak_alasan_${kunci}`, { pada: nowMs, alasan: s.alasan, mc: s.mcap ?? a.mcap_usd, newPair: s.newPair }); // untuk audit salah-tolak
       if (!inti) continue; // pemicu trader inti: kartu tetap dikirim dengan peringatan saringan
     }
+    // beli PERTAMA trader top tier yang lolos saringan sudah dikirim topTier.ts ke topik yang sama → jangan dobel
+    if (topikKartu === "topTier" && hanyaInti && s.lolos && topTier.has(a.handle.toLowerCase()) && (h.kol.find((k) => k.handle === a.handle)?.nBeli ?? 0) === 1) continue;
     // ---- siapa di dalam (top trader GMGN dicocokkan dengan daftar kita) ----
     const alamat = new Set(s.traders.map((t) => String(t.address ?? "")));
     const cocok = (sql: string, ...p: unknown[]) => { try { return (db.prepare(sql).all(...p) as Array<{ w: string; n: string }>).filter((r) => alamat.has(r.w)); } catch { return []; } };
@@ -418,7 +429,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     const skor = h.kol.reduce((x, k) => x + (k.bagus ? 2 : 1), 0) + (averaging ? 2 : 0) + Math.min(2, thesisUnik.length) + 2 * ssw.length - 2 * samping.length;
     const sym = a.symbol ?? s.symbol ?? "?";
     const baris: string[] = [
-      `💎 <b>CONVICTION · $${esc(sym)}</b> · ${a.chain!.toUpperCase()} · MC ${k$(s.mcap ?? a.mcap_usd)}${s.umurMenit !== null ? ` · umur ${s.umurMenit < 120 ? `${Math.round(s.umurMenit)} mnt` : `${(s.umurMenit / 60).toFixed(1)} j`}` : ""}${s.newPair ? " · NEW PAIR" : ""} · skor ${skor}`,
+      `${topikKartu === "conviction" ? `💎 <b>CONVICTION · $${esc(sym)}</b> · ${nKol24} KOL/24 j` : `🏆 <b>TRADER · $${esc(sym)}</b> · 1 KOL`} · ${a.chain!.toUpperCase()} · MC ${k$(s.mcap ?? a.mcap_usd)}${s.umurMenit !== null ? ` · umur ${s.umurMenit < 120 ? `${Math.round(s.umurMenit)} mnt` : `${(s.umurMenit / 60).toFixed(1)} j`}` : ""}${s.newPair ? " · NEW PAIR" : ""} · skor ${skor}`,
       ...h.pemicu.map((p) => p.teks),
       s.lolos ? `✅ lolos saringan${s.label.length ? ` · ${s.label.join(" · ")}` : ""}` : `⛔ <b>TIDAK lolos saringan</b>: ${s.alasan.join(" · ")} (kartu tetap dikirim karena trader inti)`,
     ];
@@ -442,7 +453,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     if (thesisUnik.length) baris.push(`📝 thesis: ${thesisUnik.slice(0, 3).map((t) => `${esc(t.handle)}: "${esc((t.teks ?? "").replace(/\s+/g, " ").slice(0, 90))}"`).join(" | ")}`);
     baris.push(`<code>${a.ca}</code>`);
     const teks = denganTautan(a.chain!, a.ca!, baris.join("\n"));
-    notifyPipa("conviction", teks);
+    notifyPipa(topikKartu, teks);
     if (hanyaInti) kirimJamInti.push(nowMs); else kirimJam.push(nowMs);
     out.kartu++;
     // 𝕏 RISET X (26 Sep 2026, pemilik): token conviction BARU yang unik → antrean riset X agen AI (SATU kali per token seumur hidup,
@@ -453,7 +464,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     kvSetJson(`conviction_kartu_${kunci}`, { pada: nowMs, nKol: h.nKolJendela, mcAvg: averaging ? a.mcap_usd : terakhir?.mcAvg ?? null });
     // daftarkan token untuk UPDATE lanjutan (KOL tambah/jual, thesis baru) selama 3 hari
     const aktif = kvGetJson<Record<string, AktifConviction>>("conviction_aktif", {});
-    aktif[kunci] = { chain: a.chain!, ca: a.ca!, sym, kartuPada: nowMs, updatePada: nowMs };
+    aktif[kunci] = { chain: a.chain!, ca: a.ca!, sym, kartuPada: nowMs, updatePada: nowMs, topik: topikKartu };
     kvSetJson("conviction_aktif", aktif);
     // catat ke buku_call → dinilai otomatis (puncak 5 mnt … 7 hari) oleh buku-call-hasil
     try {
@@ -503,7 +514,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
 // atau ada thesis baru. Sumber: kol_alert (copyfomo) + buku_call fomoleaderboardfeed (beli/jual/thesis) + thesis_kol.
 // Digabung per token, paling cepat tiap `jedaUpdateMenit`; token aktif 3 hari sejak kartu terakhir.
 // ============================================================================
-export interface AktifConviction { chain: string; ca: string; sym: string; kartuPada: number; updatePada: number }
+export interface AktifConviction { chain: string; ca: string; sym: string; kartuPada: number; updatePada: number; topik?: "conviction" | "topTier" }
 export interface PeristiwaUpdate { pada: number; handle: string; jenis: "beli" | "jual" | "thesis"; mc: number | null; usd: number | null; teks: string | null; porsiJual?: number | null; jualDiX?: number | null }
 
 /** FUNGSI MURNI (25 Sep, pemilik: "butuh info KOL jual berapa banyak"): baca alert jual copyfomo
@@ -596,8 +607,8 @@ export async function convictionUpdateTick(nowMs = Date.now()): Promise<number> 
     t.updatePada = nowMs; berubah = true;
     if (!baris.length) continue;
     const mcAkhir = [...ev].reverse().find((e) => e.mc)?.mc ?? null;
-    const teks = denganTautan(t.chain, t.ca, [`🔔 <b>UPDATE CONVICTION · $${esc(t.sym)}</b> · ${t.chain.toUpperCase()}${mcAkhir ? ` · MC ${k$(mcAkhir)}` : ""}`, ...baris.slice(0, 12), `<code>${t.ca}</code>`].join("\n"));
-    notifyPipa("conviction", teks);
+    const teks = denganTautan(t.chain, t.ca, [`🔔 <b>UPDATE ${t.topik === "topTier" ? "TRADER" : "CONVICTION"} · $${esc(t.sym)}</b> · ${t.chain.toUpperCase()}${mcAkhir ? ` · MC ${k$(mcAkhir)}` : ""}`, ...baris.slice(0, 12), `<code>${t.ca}</code>`].join("\n"));
+    notifyPipa(t.topik ?? "conviction", teks);
     kirim++;
   }
   if (berubah) kvSetJson("conviction_aktif", aktif);
