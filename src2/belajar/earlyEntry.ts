@@ -37,13 +37,13 @@ export function cekTigaPertama(d: { feeSol: number | null; mc: number | null; li
   const perluFee = d.mc !== null && d.mc > 0 ? d.mc / o.feeBagiMc : null;
   const fee: Cek = d.feeSol === null || perluFee === null ? { ok: false, teks: "① fee ❌ tak terverifikasi (data fee/MC kosong)" }
     : d.feeSol >= perluFee ? { ok: true, teks: `① fee ✅ ${d.feeSol.toFixed(1)} SOL ≥ MC/10 (${perluFee.toFixed(1)} SOL)` }
-    : { ok: false, teks: `① fee ❌ ${d.feeSol.toFixed(1)} SOL < MC/10 (${perluFee.toFixed(1)} SOL)` };
+    : { ok: false, teks: `① fee ❌ ${d.feeSol.toFixed(1)} SOL kurang dari MC/10 (${perluFee.toFixed(1)} SOL)` };
   const liqOk = d.likuiditas !== null && d.likuiditas >= o.likuiditasMin, umurOk = d.umurMenit !== null && d.umurMenit >= o.umurMinMenit;
   const likuiditasUmur: Cek = { ok: liqOk && umurOk, teks: `② likuiditas ${liqOk ? "✅" : "❌"} $${k$(d.likuiditas)} (≥ $${k$(o.likuiditasMin)}) · umur ${umurOk ? "✅" : "❌"} ${d.umurMenit === null ? "?" : Math.round(d.umurMenit)} mnt (≥ ${o.umurMinMenit})` };
   const distribusiOk = d.holder?.label === "bersih";
   const copycatDistribusi: Cek = d.copycat === undefined ? { ok: null, teks: "③ copycat ❔ belum dicek" }
-    : d.copycat ? { ok: false, teks: `③ ❌ COPYCAT: ${d.copycat}` }
-    : { ok: distribusiOk, teks: `③ bukan copycat ✅ · distribusi ${distribusiOk ? "✅ bersih" : `❌ ${d.holder?.label === "curiga" ? `curiga (${d.holder.alasan.slice(0, 2).join("; ")})` : "tak terbaca"}`}` };
+    : d.copycat ? { ok: false, teks: `③ ❌ COPYCAT: ${esc(d.copycat)}` }
+    : { ok: distribusiOk, teks: `③ bukan copycat ✅ · distribusi ${distribusiOk ? "✅ bersih" : `❌ ${d.holder?.label === "curiga" ? `curiga (${esc(d.holder.alasan.slice(0, 2).join("; "))})` : "tak terbaca"}`}` };
   const gagalTetap = !!d.copycat || (d.copycat !== undefined && !distribusiOk) || fee.teks.includes("tak terverifikasi");
   return { fee, likuiditasUmur, copycatDistribusi, gagalTetap, lolos123: fee.ok === true && likuiditasUmur.ok === true && copycatDistribusi.ok === true };
 }
@@ -152,7 +152,7 @@ export async function earlyEntryTick(nowMs = Date.now()): Promise<{ pantau: numb
       `4 cek lolos pada lilin ${new Date(c.ts * 1000 + 7 * 3_600_000).toISOString().slice(11, 16)} WIB:`,
       t3.fee.teks, t3.likuiditasUmur.teks, t3.copycatDistribusi.teks,
       `④ hammer + volume ✅ di zona ${Math.round((1 - ZONA_ATAS_X) * 100)}–${Math.round((1 - ZONA_BAWAH_X) * 100)} % di bawah acuan${p.acuanMc ? ` (MC ${k$(p.acuanMc)})` : ""} · low ${c.low.toPrecision(3)}`,
-      `🎯 batal bila tutup < ${CUT_X}× acuan · pemicu awal: ${esc(p.pemicu)}`,
+      `🎯 batal bila tutup di bawah ${CUT_X}× acuan · pemicu awal: ${esc(p.pemicu)}`,
       `<code>${p.ca}</code>`,
     ].join("\n"));
     notifyPipa("early", teks);
