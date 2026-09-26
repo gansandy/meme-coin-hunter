@@ -369,6 +369,8 @@ export async function narasiMeledakTick(nowMs: number | AbortSignal = Date.now()
   const db = getDb();
   // kartu susulan 𝕏 RISET X (hasil agen yang sudah masuk lewat CLI x-riset) — selalu, tidak tergantung saklar narasi
   try { out.xRisetKartu = kirimKartuXRisetTertunda(nowMs, (t) => deps.kirim(t)); } catch (err) { logger.warn({ err: String(err) }, "narasi: kirim kartu riset X gagal"); }
+  // pemimpin narasi LAMA yang bangkit (tweet tokoh) — belajar/pemimpinBangkit.ts, paling sering tiap 10 mnt
+  try { const { pemimpinBangkitTick } = await import("./pemimpinBangkit.js"); await pemimpinBangkitTick(nowMs, (t) => deps.kirim(t)); } catch (err) { logger.warn({ err: String(err) }, "narasi: pemimpin bangkit gagal"); }
   const cfg = getConfig().narasiMeledak;
   if (!cfg.aktif) return out;
 
