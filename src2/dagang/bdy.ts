@@ -129,6 +129,45 @@ export function uraiPesanBdy(p: PesanBdy, pengirim: readonly string[]): AksiBdy 
 }
 
 // ---------------------------------------------------------------------------
+// 1a0. LEVEL ENTRY BADIDOYO (27 Sep 2026, boss: ALX — "Waktu dikasih tau badi disuru tunggu 300k"; boss masuk ±250k jual ±400k).
+//   CA polos di CA grade A BUKAN perintah beli (Badidoyo 26 Sep 19:32: "Khusus call dari ca grade A, nanti tetep sy kasih gambar
+//   sebelum aped"). Ia menulis level sesudahnya ("Tidak ada entri sebelum ada reaksi di MC 300k", "Area entri 185k-210k", "Optimal
+//   entri di 230k", "Entry: MC $700–800K"). Mode "level": tunggu pesan level (≤ tungguLevelJam), lalu masuk PENUH hanya saat lilin 1 m
+//   tutup dengan low di zona [0,84 × atas, atas] + hammer + volume ≥ 1,5× (lilinE2Ok). Gambar tanpa teks level tidak terbaca → tidak dibeli.
+// ---------------------------------------------------------------------------
+const RE_LEVEL = /(entry\s*area|area\s*entr[iy]|optimal\s*entr[iy]|entr[iy]\s*:?\s*(?:di|area)?|reaksi\s*di|tunggu(?:\s*di)?|jemput(?:\s*di)?|masuk\s*di|buy\s*(?:at|di)?)\s*(?:mc\s*)?\$?\s*(\d+(?:[.,]\d+)?)\s*(k|rb|jt|m)?\b(?:\s*[-–]\s*\$?\s*(\d+(?:[.,]\d+)?)\s*(k|rb|jt|m)?\b)?/i;
+const RE_LEVEL_LAMPAU = /\b(udah|sudah|dapet|dapat)\b|\b\d+(?:[.,]\d+)?\s*x\b/i;
+/** FUNGSI MURNI: teks pesan → level MC {bawah, atas} (satu angka → bawah = atas). Kalimat kilas balik ("udah 2X") → null. */
+export function uraiLevelBadi(teks: string): { bawah: number; atas: number } | null {
+  if (!teks || RE_LEVEL_LAMPAU.test(teks)) return null;
+  const m = teks.match(RE_LEVEL);
+  if (!m) return null;
+  const sat1 = m[3] ?? m[5] ?? "", sat2 = m[5] ?? m[3] ?? "";
+  if (!sat1) return null;                                        // angka tanpa satuan (mis. "masuk di 6") → bukan level MC
+  const a = bacaAngkaSkala(m[2]!, sat1), b = m[4] ? bacaAngkaSkala(m[4], sat2) : a;
+  if (!a || !b || a <= 0 || b <= 0) return null;
+  return { bawah: Math.min(a, b), atas: Math.max(a, b) };
+}
+export interface LevelBdy { bawah: number; atas: number; pada: number; pesanId: number }
+/** Pesan level pengirim Badidoyo untuk pilihan ini: topik CA grade A sesudah pilihan (≤ jam); berhenti bila ia pindah ke CA lain. */
+export function cariLevelBdy(db: ReturnType<typeof getDb>, r: Pick<BarisBdy, "ca" | "sym" | "pada" | "msg_id">, pengirim: readonly string[], jam: number): LevelBdy | null {
+  const rows = db.prepare(`SELECT id, pada_pesan, pengirim, teks, ca_json, balas_ke_msg_id FROM badi_pesan WHERE lower(kanal) = ? AND pada_pesan > ? AND pada_pesan <= ?
+    ORDER BY pada_pesan LIMIT 200`).all(KANAL_GRADE_A, r.pada, r.pada + jam * 3_600_000) as Array<{ id: number; pada_pesan: number; pengirim: string | null; teks: string | null; ca_json: string | null; balas_ke_msg_id: number | null }>;
+  const dari = new Set(pengirim.map((x) => x.toLowerCase()));
+  const symBersih = (r.sym ?? "").replace(/[^A-Za-z0-9]/g, "");
+  for (const p of rows) {
+    if (!dari.has((p.pengirim ?? "").toLowerCase())) continue;
+    const teks = p.teks ?? "";
+    const caLain = caPesan({ id: p.id, pada_pesan: p.pada_pesan, kanal: null, msg_id: 0, pengirim: p.pengirim, teks, ca_json: p.ca_json }).filter((c) => c !== r.ca);
+    const sebut = teks.includes(r.ca) || (symBersih.length >= 2 && new RegExp(`\\b${symBersih}\\b`, "i").test(teks)) || (r.msg_id !== null && p.balas_ke_msg_id === r.msg_id);
+    if (caLain.length && !sebut) return null;                   // Badidoyo pindah ke CA lain → level sesudahnya bukan untuk token ini
+    const lv = uraiLevelBadi(teks);
+    if (lv) return { ...lv, pada: p.pada_pesan, pesanId: p.id };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // 1a. PILIHAN LEWAT REAKSI 👍 (26 Sep 2026, migrasi 152, belajar/badiReaksi.ts)
 // ---------------------------------------------------------------------------
 /** Pesan badidog yang sudah 👍 lebih tua dari ini saat 👍 TERLIHAT bukan pemicu (= jendela pindai ulang badiReaksi). */
@@ -343,7 +382,7 @@ export function _pakaiDepsBdyUntukUji(d: Partial<DepsBdy> | null): void { deps =
 // ---------------------------------------------------------------------------
 export interface BarisBdy {
   id: number; ca: string; sym: string | null; pesan_id: number | null; msg_id: number | null; pemicu: string | null; pada: number; dibuat: number;
-  mode_masuk: "langsung" | "duaLangkah"; harga_acuan_mc: number | null; acuan_sumber: string | null; anchor_harga: number | null;
+  mode_masuk: "langsung" | "duaLangkah" | "level"; harga_acuan_mc: number | null; acuan_sumber: string | null; anchor_harga: number | null;
   modal_usd: number | null; harga_masuk: number | null; mc_masuk: number | null; masuk_pada: number | null; usd_masuk: number; tok_beli: number;
   e1_harga: number | null; e1_usd: number | null; e2_harga: number | null; e2_usd: number | null; e2_pada: number | null; e2_pemicu: string | null;
   e2_sinyal_pada: number | null; e2_sinyal_pemicu: string | null; e2_sinyal_pesan_id: number | null;
@@ -580,13 +619,14 @@ export function pindaiReaksiBdy(): number {
 // ---------------------------------------------------------------------------
 export function teksBeliBdy(r: BarisBdy, barisLive: string): string {
   const selisih = r.harga_acuan_mc && r.mc_masuk ? ` (${pctTanda(r.mc_masuk / r.harga_acuan_mc - 1)} dari acuan)` : "";
-  const acuan = r.acuan_sumber === "first_call" ? `First Call ${fmtMc(r.harga_acuan_mc)}` : r.acuan_sumber === "pesan" ? `MC di pesan ${fmtMc(r.harga_acuan_mc)}` : `MC saat masuk ${fmtMc(r.harga_acuan_mc)}`;
+  const acuan = r.acuan_sumber === "level" ? `level entri Badidoyo ${fmtMc(r.harga_acuan_mc)}` : r.acuan_sumber === "first_call" ? `First Call ${fmtMc(r.harga_acuan_mc)}` : r.acuan_sumber === "pesan" ? `MC di pesan ${fmtMc(r.harga_acuan_mc)}` : `MC saat masuk ${fmtMc(r.harga_acuan_mc)}`;
   const dua = r.mode_masuk === "duaLangkah";
   const acMc = r.harga_acuan_mc;
   return [
     `🟣 <b>BDY BELI $${symOf(r)}</b> · SOLANA · MC masuk ${fmtMc(r.mc_masuk)} · acuan ${acuan}${selisih} · paper ${dua ? `Entry 1 (1/3) $${(r.e1_usd ?? 0).toFixed(2)} dari $${(r.modal_usd ?? 0).toFixed(2)}` : `$${(r.e1_usd ?? 0).toFixed(2)}`}`,
     dua
       ? `Entry 2 (2/3 = $${((r.modal_usd ?? 0) - (r.e1_usd ?? 0)).toFixed(2)}) bila lilin 1 m tutup: low di MC ${fmtMc(acMc ? acMc * ZONA_BAWAH_X : null)}–${fmtMc(acMc ? acMc * ZONA_ATAS_X : null)}, hammer, volume ≥ 1,5× rata-rata — atau ZONA ENTRI KONFIRMASI badidog. Tembus MC < ${fmtMc(acMc ? acMc * CUT_X : null)} tanpa konfirmasi → cut.`
+      : r.mode_masuk === "level" ? `Masuk penuh sesudah REAKSI di level Badidoyo: lilin 1 m tutup dengan low di MC ${fmtMc(acMc ? acMc * 0.84 : null)}–${fmtMc(acMc)}, hammer, volume ≥ 1,5× rata-rata.`
       : `Ikuti pilihan Badidoyo (${r.pemicu === "first_call" ? "kartu First Call" : r.pemicu === "jempol" ? "👍 pada pesan badidog" : "CA di CA grade A"}), modal penuh.`,
     `Keluar: 50 % di 2× harga masuk rata-rata${dua ? "" : ` (MC ≈ ${fmtMc(r.mc_masuk ? r.mc_masuk * TP_X : null)})`}, sisa moonbag SL impas; END OF RUN = jual habis. Tanpa SL lain, tanpa time stop.`,
     barisLive,
@@ -655,6 +695,7 @@ async function masuk(r: BarisBdy, h: Harga): Promise<void> {
     db.prepare("UPDATE bdy_posisi SET status = 'TUTUP', keluar_pada = ?, alasan_keluar = 'END OF RUN sebelum masuk (tidak dibeli)', sisa = 0 WHERE id = ? AND status = 'MENUNGGU'").run(now, r.id);
     return;
   }
+  if (getConfig().bdy.tungguLevel && (r.pemicu === "badidoyo" || r.pemicu === "first_call")) { await masukLevel(r, h); return; }
   const t = (await teliti(h, r.ca)) ?? h.batch.get(r.ca) ?? null;
   if (!t) return; // harga belum terbaca → dicoba lagi tick berikutnya
   const modal = r.modal_usd ?? getConfig().bdy.modalUsd;
@@ -672,6 +713,55 @@ async function masuk(r: BarisBdy, h: Harga): Promise<void> {
   logger.info(`BDY paper Entry 1 $${sym ?? "?"} $${e1Usd} harga ${t.harga} MC ${fmtMc(t.mc)} (acuan ${fmtMc(segar.harga_acuan_mc)}, ${segar.mode_masuk})`);
   let barisLive: string;
   try { barisLive = await bukaLive(segar); } catch (err) { barisLive = `Live: galat ${esc(String(err).slice(0, 120))}`; logger.warn({ err: String(err) }, "BDY: bukaLive galat"); }
+  deps.notify(teksBeliBdy(baris(r.id)!, barisLive));
+}
+
+/** Mode "level": tunggu pesan level Badidoyo, lalu masuk penuh pada reaksi hammer + volume di zona level (lihat 1a0). */
+async function masukLevel(r: BarisBdy, h: Harga): Promise<void> {
+  const db = getDb(), now = deps.sekarang(), cfg = getConfig().bdy;
+  const tutup = (alasan: string) => db.prepare("UPDATE bdy_posisi SET status = 'TUTUP', keluar_pada = ?, alasan_keluar = ?, sisa = 0 WHERE id = ? AND status = 'MENUNGGU'").run(now, alasan, r.id);
+  const lv = cariLevelBdy(db, r, cfg.pengirim, cfg.tungguLevelJam);
+  if (!lv) { if (now - r.pada > cfg.tungguLevelJam * 3_600_000) tutup(`tanpa level entri Badidoyo ${cfg.tungguLevelJam} j (tidak dibeli)`); return; }
+  if (now - lv.pada > cfg.tungguReaksiJam * 3_600_000) { tutup(`level MC ${fmtMc(lv.atas)} tanpa reaksi hammer + volume ${cfg.tungguReaksiJam} j (tidak dibeli)`); return; }
+  const kCek = `bdy_lv_cek_${r.id}`;
+  if (now - Number(kvGet(kCek) || 0) < JEDA_LILIN_PAPER_MS) return;
+  kvSet(kCek, String(now));
+  if (r.harga_acuan_mc !== lv.atas || r.acuan_sumber !== "level") {
+    db.prepare("UPDATE bdy_posisi SET harga_acuan_mc = ?, acuan_sumber = 'level', mode_masuk = 'level' WHERE id = ? AND status = 'MENUNGGU'").run(lv.atas, r.id);
+    logger.info(`BDY ${r.sym ?? r.ca.slice(0, 6)}: level Badidoyo MC ${fmtMc(lv.bawah)}–${fmtMc(lv.atas)} (pesan ${lv.pesanId}) → tunggu reaksi hammer + volume`);
+  }
+  const t = (await teliti(h, r.ca)) ?? h.batch.get(r.ca) ?? null;
+  if (!t || !t.mc) return;
+  const anchor = anchorHargaDari(lv.atas / ZONA_ATAS_X, t.harga, t.mc); // zona lilinE2Ok = [0,8; 0,95] × anchor = [0,84 × atas, atas]
+  if (!anchor) return;
+  const volRata = cfg.volRataLilin;
+  const kTs = `bdy_lv_ts_${r.id}`, lastTs = Number(kvGet(kTs) || 0);
+  const mulaiMs = lv.pada - volRata * MENIT;
+  let lilin: Candle[];
+  try { lilin = [...(await deps.lilin1m(r.ca, lastTs > 0 ? Math.max(mulaiMs, lastTs * 1000 - volRata * MENIT) : mulaiMs, now))].sort((a, b) => a.ts - b.ts); }
+  catch (err) { logger.debug({ err: String(err), ca: r.ca }, "BDY level: lilin 1 m gagal"); return; }
+  let reaksi: Candle | null = null, terakhir = lastTs;
+  for (let i = 0; i < lilin.length; i++) {
+    const c = lilin[i]!;
+    if (c.ts * 1000 + MENIT > now) break;
+    if (c.ts <= lastTs) continue;
+    terakhir = c.ts;
+    if (c.ts * 1000 < lv.pada) continue;
+    if (lilinE2Ok(lilin, i, { anchorHarga: anchor, volRata, mulaiMs }).ok) { reaksi = c; break; }
+  }
+  if (terakhir > lastTs) kvSet(kTs, String(terakhir));
+  if (!reaksi) return;
+  if (t.mc > lv.atas * 1.1) { logger.info(`BDY ${r.sym ?? "?"}: reaksi di level tetapi harga sudah MC ${fmtMc(t.mc)} (> 1,1× level) — tidak dikejar`); return; }
+  const modal = r.modal_usd ?? cfg.modalUsd;
+  const tok = getTokenByAddress("solana", r.ca);
+  const u = db.prepare(`UPDATE bdy_posisi SET status = 'TERBUKA', mode_masuk = 'level', harga_masuk = ?, mc_masuk = ?, masuk_pada = ?, modal_usd = ?, usd_masuk = ?, tok_beli = ?,
+      e1_harga = ?, e1_usd = ?, anchor_harga = ?, sisa = 1, realisasi_usd = 0, harga_terakhir = ?, harga_terakhir_pada = ?, sym = COALESCE(sym, ?),
+      harga_acuan_mc = ?, acuan_sumber = 'level', e2_sinyal_pada = ?, e2_sinyal_pemicu = 'level'
+    WHERE id = ? AND status = 'MENUNGGU'`).run(t.harga, t.mc, now, modal, modal, modal / t.harga, t.harga, modal, anchor, t.harga, now, tok?.symbol ?? null, lv.atas, reaksi.ts * 1000 + MENIT, r.id);
+  if (u.changes !== 1) return;
+  logger.info(`BDY paper MASUK LEVEL $${r.sym ?? "?"} $${modal} MC ${fmtMc(t.mc)} (level ${fmtMc(lv.bawah)}–${fmtMc(lv.atas)}, reaksi lilin ${new Date(reaksi.ts * 1000).toISOString().slice(11, 16)})`);
+  let barisLive: string;
+  try { barisLive = await bukaLive(baris(r.id)!); } catch (err) { barisLive = `Live: galat ${esc(String(err).slice(0, 120))}`; logger.warn({ err: String(err) }, "BDY: bukaLive galat"); }
   deps.notify(teksBeliBdy(baris(r.id)!, barisLive));
 }
 

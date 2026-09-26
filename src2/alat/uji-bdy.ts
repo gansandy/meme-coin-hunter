@@ -16,7 +16,7 @@ import { _pakaiDbUntukUji, jalankanMigrasiKe, getDb, kvSet } from "../db/databas
 import { closeLivePosition, getLivePosition, insertLivePosition, insertLiveTrade, tambahModalLivePosition, updateLivePositionAfterSell, updateLiveTrade, type LivePositionRow } from "../db/live.js";
 import { alasanTolakTambah, kondisiPengaman, type PermintaanBeli } from "../dagang/eksekutorLive.js";
 import {
-  _pakaiDepsBdyUntukUji, barisPmBdy, bdyTick, keputusanHargaBdy, lilinE2Ok, lilinHammer, mcFirstCall, simulasiBdy, teksBdy, uraiPesanBdy,
+  _pakaiDepsBdyUntukUji, barisPmBdy, bdyTick, uraiLevelBadi, keputusanHargaBdy, lilinE2Ok, lilinHammer, mcFirstCall, simulasiBdy, teksBdy, uraiPesanBdy,
   JOB_BDY, VARIAN_LIVE_BDY, type BarisBdy, type BacaanHarga,
 } from "../dagang/bdy.js";
 import type { Candle } from "../collectors/types.js";
@@ -132,7 +132,7 @@ const depsMock = {
 _pakaiDepsBdyUntukUji(depsMock);
 
 function aturConfig(mode: "langsung" | "duaLangkah" = "langsung"): void {
-  cfg.bdy = { aktif: true, liveAktif: false, modalUsd: 15, maksTerbuka: 2, pengirim: ["anggota#ba34f5"], modeMasuk: mode, volRataLilin: 20 };
+  cfg.bdy = { aktif: true, liveAktif: false, modalUsd: 15, maksTerbuka: 2, pengirim: ["anggota#ba34f5"], modeMasuk: mode, volRataLilin: 20, tungguLevel: false, tungguLevelJam: 6, tungguReaksiJam: 12 };
   cfg.hanyaData.aktif = true; cfg.hanyaData.varianIzin = []; cfg.hanyaData.jobIzin = [...hdAwal.jobIzin.filter((j) => j !== JOB_BDY), JOB_BDY];
   Object.assign(cfg.gmgnTrade, JSON.parse(JSON.stringify(gAwal)));
   cfg.gmgnTrade.aktif = true; cfg.gmgnTrade.konfirmasi = false; cfg.gmgnTrade.chains = ["solana"]; cfg.gmgnTrade.antiKejarPct = 40; cfg.gmgnTrade.mcapMaksMasukUsd = 500_000;
@@ -428,6 +428,47 @@ console.log("\n6. CHAT RINGKAS");
   ok("kartu 🟣 BELI, 💰 TP 2×, 🏁 KELUAR lewat notifyPenting → lolos chat utama walau RINGKAS", bdyKartu.length === 3 && bdyKartu.every((x) => x.lolos), JSON.stringify(bdyKartu.map((x) => [x.p.split("\n")[0], x.lolos])));
   ok("pembanding: kartu biasa (bukan penting) disaring saat RINGKAS", !lolos("🐺 SWING PEMENANG BELI $TOK"));
   _pakaiDepsBdyUntukUji(depsMock);
+}
+
+// ── 7. MODE LEVEL (27 Sep 2026, ALX: CA 15:17 di MC 727k, "Tidak ada entri sebelum ada reaksi di MC 300k" 16:07) ──
+console.log("\n7. MODE LEVEL");
+{
+  const lv = (t: string) => uraiLevelBadi(t);
+  ok("'Tidak ada entri sebelum ada reaksi di MC 300k' → 300k", lv("Tidak ada entri sebelum ada reaksi di MC 300k")?.atas === 300_000);
+  ok("'Area entri 185k-210k' → 185k–210k", lv("Area entri 185k-210k")?.bawah === 185_000 && lv("Area entri 185k-210k")?.atas === 210_000);
+  ok("'Entry: MC $700–800K' → 700k–800k (satuan dari angka kedua)", lv("Buy the pullback | Entry: MC $700–800K (S2 kuat)")?.bawah === 700_000 && lv("Entry: MC $700–800K")?.atas === 800_000);
+  ok("'Optimal entri di 230k' → 230k", lv("Optimal entri di 230k")?.atas === 230_000);
+  ok("kilas balik 'Kalau masuk di 15k udah 2X' → null", lv("Kalau masuk di 15k udah 2X") === null);
+  ok("obrolan tanpa level → null", lv("Gas lah. Mc masih 9k") === null && lv("halo bang") === null);
+
+  dbBaru("langsung"); cfg.bdy.tungguLevel = true;
+  pesan({ kanal: "General", teks: "awal" }); await tick();
+  const SUP = SUPPLY;                                   // MC = harga × 100.000
+  harga.set(CA.M, 7.27); pilihBadi(CA.M); kartuFc(CA.M, 727, "ALX"); await tick(3);
+  ok("CA polos (MC 727k) → TIDAK dibeli, menunggu level", row(CA.M)?.status === "MENUNGGU" && beliPanggil.length === 0, JSON.stringify(row(CA.M)));
+  jam += 50 * 60_000;
+  pesan({ teks: "Tidak ada entri sebelum ada reaksi di MC 300k" });
+  const tLevel = jam;
+  harga.set(CA.M, 4.3); await tick(4, 30);
+  ok("level terbaca tetapi harga 430k belum bereaksi di zona → masih menunggu, acuan = 300k", row(CA.M)?.status === "MENUNGGU" && row(CA.M)?.harga_acuan_mc === 300_000 && row(CA.M)?.mode_masuk === "level", JSON.stringify(row(CA.M)));
+  // lilin: 20 lilin datar di 3,3 (MC 330k) lalu hammer: low 2,6 (260k, di zona 252k–300k), close 2,95, volume 3×
+  const L: Candle[] = Array.from({ length: 20 }, (_, i) => lilinPada(tLevel, i + 1, { open: 3.3, high: 3.35, low: 3.25, close: 3.3, volume: 100 }));
+  L.push(lilinPada(tLevel, 21, { open: 2.9, high: 2.97, low: 2.6, close: 2.95, volume: 300 }));
+  lilinMap.set(CA.M, L);
+  harga.set(CA.M, 2.95); jam = tLevel + 23 * 60_000; await tick(2, 61);
+  const m = row(CA.M)!;
+  ok("reaksi hammer + volume di zona level → MASUK PENUH $15 di MC ±295k (mode level)", m.status === "TERBUKA" && m.mode_masuk === "level" && dekat(m.usd_masuk, 15) && Math.abs((m.mc_masuk ?? 0) - 295_000) < 1, JSON.stringify(m));
+  ok("kartu BELI menyebut level entri Badidoyo", notifs.some((t) => t.includes("BDY BELI") && t.includes("level entri Badidoyo")), notifs.slice(-1).join(""));
+  void SUP;
+  // tanpa pesan level 6 j → tidak dibeli
+  harga.set(CA.N, 1); pilihBadi(CA.N); await tick();
+  jam += 6 * 3_600_000 + 60_000; await tick();
+  ok("tanpa level entri 6 jam → TUTUP tidak dibeli", row(CA.N)?.status === "TUTUP" && /tanpa level/.test(row(CA.N)?.alasan_keluar ?? "") && !row(CA.N)?.harga_masuk, JSON.stringify(row(CA.N)));
+  // CA lain diposting sesudahnya → level sesudahnya bukan untuk CA pertama
+  harga.set(CA.P, 1); harga.set(CA.Q, 1); pilihBadi(CA.P); await tick(); pilihBadi(CA.Q); await tick();
+  pesan({ teks: "Area entri 50k-60k" }); await tick(3, 61);
+  ok("level sesudah CA berikutnya → milik CA terbaru, bukan CA sebelumnya", row(CA.P)?.harga_acuan_mc !== 60_000 && row(CA.Q)?.harga_acuan_mc === 60_000, `${row(CA.P)?.harga_acuan_mc} ${row(CA.Q)?.harga_acuan_mc}`);
+  cfg.bdy.tungguLevel = false;
 }
 
 _pakaiDepsBdyUntukUji(null);

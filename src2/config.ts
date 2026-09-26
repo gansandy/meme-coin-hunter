@@ -2836,7 +2836,12 @@ export const ConfigSchema = z.object({
     // Jumlah lilin 1 m SEBELUM lilin yang dinilai (sejak pilihan) untuk "rata-rata volume" syarat Entry 2. PILIHAN DESAIN, BUKAN DARI
     // PANDUAN (panduan tidak menyebut panjang rata-rata); sensitivitas 10/20/30 di src2/alat/bdy-susul.ts.
     volRataLilin: z.number().int().min(1).default(20),
-  }).default({ aktif: true, liveAktif: false, modalUsd: 15, maksTerbuka: 2, pengirim: ["anggota#ba34f5"], modeMasuk: "duaLangkah", volRataLilin: 20 }),
+    // MODE LEVEL (27 Sep 2026, boss — ALX): CA polos Badidoyo → tunggu pesan level entri (≤ tungguLevelJam), masuk penuh hanya pada
+    // reaksi hammer + volume di zona level (≤ tungguReaksiJam sesudah pesan level). Pilihan 👍 / First Call tidak berubah.
+    tungguLevel: z.boolean().default(true),
+    tungguLevelJam: z.number().min(0.5).default(6),
+    tungguReaksiJam: z.number().min(0.5).default(12),
+  }).default({ aktif: true, liveAktif: false, modalUsd: 15, maksTerbuka: 2, pengirim: ["anggota#ba34f5"], modeMasuk: "duaLangkah", volRataLilin: 20, tungguLevel: true, tungguLevelJam: 6, tungguReaksiJam: 12 }),
   dashboard: z.object({
     port: z.number().int().default(8787),
     // "127.0.0.1" = hanya laptop/terowongan SSH. "0.0.0.0" = terbuka di IP server —
