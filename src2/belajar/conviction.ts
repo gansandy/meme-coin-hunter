@@ -360,6 +360,13 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
       void import("./dipKonfluensi.js").then((m) => (m.pemicuD(beliToken, { id: a.id, pada: a.pada, handle: a.handle }) ? m.catatSinyalD(a.ca!, a.handle, a.pada, a.mcap_usd ?? null) : false))
         .catch((err) => logger.warn({ err: String(err) }, "conviction: catat paper D70 gagal"));
     }
+    // PAPER gaya_besar_7h (27 Sep 2026, goal "profit seperti para meme trader besar"): Solana, saat ≥ 2 KOL berbeda beli dalam 24 j dan
+    // MC alert 100k–1,5M → kertas $10 tahan 7 hari (backtest 21 hari n149: tahan 7 h +$826 / +55 %, tanpa 5 terbaik −$815 — pola ekor).
+    // Satu posisi per token per grup (catatCaUji). Tidak memengaruhi kartu.
+    if (a.chain === "solana" && a.mcap_usd && a.mcap_usd >= 100_000 && a.mcap_usd <= 1_500_000 && nKolBeli(semua, a.pada, 24 * 3_600_000) >= 2) {
+      const g = getConfig().ujiKertas.grup.find((x) => x.aktif && x.nama === "gaya_besar_7h");
+      if (g) void import("./ujiKertas.js").then((m) => m.catatCaUji(g, a.ca!, "solana", a.handle, a.pada, nowMs)).catch((err) => logger.warn({ err: String(err) }, "conviction: catat paper gaya_besar_7h gagal"));
+    }
     // PAPER rh_avg2 (26 Sep): KOL menambah (beli ke-2) di MC ≤ 1,1× beli pertamanya di Robinhood → paper $10, jual semua 2×, 72 j.
     if (a.chain === "robinhood" && pemicuAvg2(semua, a)) {
       const g = getConfig().ujiKertas.grup.find((x) => x.aktif && x.nama === "rh_avg2");
