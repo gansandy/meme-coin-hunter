@@ -12,7 +12,7 @@ import { getConfig } from "../config.js";
 import { getDb } from "../db/database.js";
 import { logger } from "../util/logger.js";
 import { bacaAngkaSkala } from "./kolCall.js";
-import { potongLabelKuning } from "./labelKuning.js";
+import { potongLabelKuning, potongZonaDanSumbu, skalaSumbu } from "./labelKuning.js";
 
 const NIM_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const MODEL_VISI = "meta/llama-3.2-11b-vision-instruct";
@@ -50,7 +50,7 @@ export function teksLevelGambar(level: number[]): string | null {
   return lo === hi ? `[gambar] area entri ${k(lo)}` : `[gambar] area entri ${k(lo)}-${k(hi)}`;
 }
 
-export interface BacaanGambar { level: number[]; labelMentah: string[]; deskripsi: string | null; teks: string | null }
+export interface BacaanGambar { level: number[]; labelMentah: string[]; zona: { bawah: number; atas: number } | null; deskripsi: string | null; teks: string | null }
 
 export async function bacaGambarBadi(berkas: string): Promise<BacaanGambar> {
   const label = await potongLabelKuning(berkas).catch(() => []);
@@ -61,14 +61,24 @@ export async function bacaGambarBadi(berkas: string): Promise<BacaanGambar> {
     const v = angkaLabel(t);
     if (v !== null) level.push(v);
   }
+  // KOTAK ZONA (27 Sep): tepi kotak olive → harga lewat label skala sumbu (≥ 3 label terbaca & konsisten linear), selain itu tidak ada zona
+  let zona: { bawah: number; atas: number } | null = null;
+  const zs = await potongZonaDanSumbu(berkas).catch(() => ({ zona: [], label: [] }));
+  if (zs.zona.length && zs.label.length >= 3) {
+    const titik: Array<{ y: number; v: number }> = [];
+    for (const l of zs.label) { const v = angkaLabel(await tanyaVisi(l.png, "image/png", "Read the text in this image exactly. Reply with the text only.", 20)); if (v !== null) titik.push({ y: l.yTengah, v }); }
+    const sk = skalaSumbu(titik);
+    if (sk) { const z = zs.zona[0]!; const hi = sk.a + sk.b * z.yAtas, lo = sk.a + sk.b * z.yBawah; if (lo > 0 && hi > lo) zona = { bawah: Math.round(lo), atas: Math.round(hi) }; }
+  }
   const deskripsi = await tanyaVisi(fs.readFileSync(berkas), "image/jpeg", "What kind of image is this (price chart, PnL card, table, text screenshot, or other)? Name the token if written. One short sentence.", 60);
-  return { level, labelMentah, deskripsi, teks: teksLevelGambar(level) };
+  const teks = zona ? teksLevelGambar([zona.bawah, zona.atas]) : teksLevelGambar(level); // zona (area entri) diutamakan
+  return { level, labelMentah, zona, deskripsi, teks };
 }
 
 /** Simpan hasil bacaan ke baris badi_pesan (chat_id + msg_id). */
 export function simpanBacaanGambar(chatId: string, msgId: number, berkas: string, b: BacaanGambar): void {
   getDb().prepare("UPDATE badi_pesan SET teks_gambar = ?, gambar_json = ?, gambar_berkas = ? WHERE chat_id = ? AND msg_id = ?")
-    .run(b.teks, JSON.stringify({ level: b.level, label: b.labelMentah, deskripsi: b.deskripsi }), berkas, chatId, msgId);
+    .run(b.teks, JSON.stringify({ level: b.level, label: b.labelMentah, zona: b.zona, deskripsi: b.deskripsi }), berkas, chatId, msgId);
 }
 
 /** Ukuran foto Telegram: terbesar dengan sisi ≤ maksSisi (sama dengan backfill-badi-media; thumb harus STRING tipe untuk GramJS). */
