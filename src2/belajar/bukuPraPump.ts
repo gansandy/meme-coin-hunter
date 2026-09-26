@@ -569,8 +569,10 @@ function handleWallet(db: Database.Database, chain: string, wallet: string): str
 
 /** Nilai ulang percobaan TUNGGU satu wallet (token_snapshots + pump_runner; tanpa API). */
 function nilaiPercobaanWallet(db: Database.Database, chain: string, wallet: string, nowMs: number): number {
-  const rows = db.prepare("SELECT ca, t_beli FROM dompet_percobaan WHERE chain = ? AND wallet = ? AND hasil = 'TUNGGU' ORDER BY t_beli DESC LIMIT ?")
-    .all(chain, wallet, A.maksPercobaanPerWallet) as Array<{ ca: string; t_beli: number }>;
+  // 27 Sep 2026: yang SUDAH MATANG (≥ 24 j) dulu, terlama duluan — dulu terbaru duluan sehingga dompet yang terus membeli selalu
+  // memenuhi jatah dengan percobaan belum matang dan 3.604 percobaan lama tidak pernah dinilai (skor dompet belajar lambat).
+  const rows = db.prepare("SELECT ca, t_beli FROM dompet_percobaan WHERE chain = ? AND wallet = ? AND hasil = 'TUNGGU' ORDER BY CASE WHEN t_beli <= ? THEN 0 ELSE 1 END, t_beli ASC LIMIT ?")
+    .all(chain, wallet, nowMs - A.jendelaRunnerMs, A.maksPercobaanPerWallet) as Array<{ ca: string; t_beli: number }>;
   const runner = db.prepare("SELECT t_pump_mulai, puncak_x FROM pump_runner WHERE chain = ? AND ca = ?");
   const upd = db.prepare("UPDATE dompet_percobaan SET hasil = ?, puncak_x = ?, dinilai_pada = ? WHERE chain = ? AND wallet = ? AND ca = ?");
   let n = 0;
