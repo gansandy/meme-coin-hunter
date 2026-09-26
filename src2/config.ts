@@ -2657,6 +2657,10 @@ export const ConfigSchema = z.object({
     jedaKartuTokenMenit: z.number().min(1).default(60),     // kartu ulang token sama: sesudah jeda, KOL bertambah, atau averaging lebih dalam
     maksKartuPerJam: z.number().int().min(1).default(12),
     jedaUpdateMenit: z.number().min(1).default(5),
+    // pemicu TRADER INTI (26 Sep 2026, pemilik): tiap beli trader_inti (minus uji.handleBlokir) + kolIkut → kartu conviction
+    intiAktif: z.boolean().default(true),
+    kolIkut: z.array(z.string()).default(["ResellCalendar", "rodotfun"]),
+    maksKartuIntiPerJam: z.number().int().min(1).default(30),
     muteUser: z.array(z.string()).default(["globalsquad"]),  // username Telegram yang boleh /mute token di grup (tanpa @)          // kartu UPDATE (KOL tambah/jual, thesis baru) per token paling cepat tiap 5 mnt
     saringan: z.object({
       botDegenMaks: z.number().default(0.7),                 // ALLINU (runner 100×): bot/degen 55 %, bundler 49 % → tetap lolos
@@ -2666,7 +2670,7 @@ export const ConfigSchema = z.object({
       feeSolPer10kMin: z.number().default(0.8),              // Ponyin; menolak hanya untuk new pair Solana
     }).default({ botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8 }),
   }).default({ aktif: true, chains: ["solana", "robinhood"], kolBagus: ["RugDalio", "cryptochi3f_", "SolSwizzle", "Tsukikage", "soby0x", "loganlim_x", "NotARandomUser", "m0f0", "sadcrissy", "SpicyPeruvian_"],
-    jendelaHari: 14, minBeliAveraging: 3, averagingMaksPct: 50, konfluensiMenit: 30, minKolKonfluensi: 2, jedaKartuTokenMenit: 60, maksKartuPerJam: 12, jedaUpdateMenit: 5, muteUser: ["globalsquad"],
+    jendelaHari: 14, minBeliAveraging: 3, averagingMaksPct: 50, konfluensiMenit: 30, minKolKonfluensi: 2, jedaKartuTokenMenit: 60, maksKartuPerJam: 12, jedaUpdateMenit: 5, muteUser: ["globalsquad"], intiAktif: true, kolIkut: ["ResellCalendar", "rodotfun"], maksKartuIntiPerJam: 30,
     saringan: { botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8 } }),
   // PEREKAM DEGENTAPE (23 Sep 2026, MODE HANYA DATA): tape publik trade wallet yang dilacak degentape.com
   // (±1.046 wallet, semua chain) — REST GET https://degentape.com/api/tape?chains=...&limit=300&window=30d,

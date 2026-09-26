@@ -36,6 +36,22 @@ console.log("== evaluasiPemicu: pola RugDalio (ALLINU) ==");
   uji("tanpa look-ahead: alert sesudah `baru` diabaikan", evaluasiPemicu([...seq, masaDepan], seq[2]!, kol, o).kol.every((k) => k.handle !== "X"));
 }
 
+console.log("== evaluasiPemicu: trader inti (26 Sep, e/acc) ==");
+{
+  const ikut = new Set(["resellcalendar", "rodotfun"]);
+  const b1 = al(0, "ResellCalendar", "beli", 457e3, 5000);
+  const h1 = evaluasiPemicu([b1], b1, new Set(), o, ikut);
+  uji("beli PERTAMA trader inti → pemicu inti MASUK", h1.pemicu.length === 1 && h1.pemicu[0]!.jenis === "inti" && /MASUK/.test(h1.pemicu[0]!.teks), h1.pemicu);
+  const b2 = al(42, "ResellCalendar", "beli", 861e3, 3000);
+  const h2 = evaluasiPemicu([b1, b2], b2, new Set(), o, ikut);
+  uji("beli ke-2 trader inti → MENAMBAH lagi", h2.pemicu.some((p) => p.jenis === "inti" && /MENAMBAH: beli ke-2/.test(p.teks)), h2.pemicu);
+  const lain = al(1, "orangLain", "beli", 460e3);
+  uji("handle bukan inti, beli pertama → tanpa pemicu", evaluasiPemicu([b1, lain], lain, new Set(), o).pemicu.every((p) => p.jenis !== "inti"));
+  const j = al(50, "ResellCalendar", "jual", 900e3);
+  uji("jual trader inti → tanpa pemicu", evaluasiPemicu([b1, b2, j], j, new Set(), o, ikut).pemicu.length === 0);
+  uji("tanpa set ikut (default) → perilaku lama", evaluasiPemicu([b1], b1, new Set(), o).pemicu.length === 0);
+}
+
 console.log("== nilaiSaringan ==");
 {
   const b = { botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8, newPairJam: 6 };
