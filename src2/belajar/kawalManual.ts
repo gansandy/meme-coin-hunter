@@ -881,7 +881,8 @@ export async function segarkanArus(p: PosisiKawal, o: OpsiKawal, kini: number, h
   return { set, base, decay, fase, unik };
 }
 
-export async function kawalManualTick(kini = Date.now()): Promise<void> {
+export async function kawalManualTick(kini: number | AbortSignal = Date.now()): Promise<void> {
+  if (typeof kini !== "number") kini = Date.now(); // jobAman meneruskan AbortSignal sebagai argumen pertama (27 Sep 2026)
   for (const p of daftarPosisi()) {
     try {
       const o = opsiBaku(p.zonaLo);
@@ -1019,7 +1020,8 @@ export function kartuStatusAktif(p: PosisiKawal, harga: number | null, kini = Da
 }
 
 /** Job arus: kirim kartu arus untuk tiap posisi yang masih dikawal. */
-export async function kawalArusTick(kini = Date.now()): Promise<void> {
+export async function kawalArusTick(kini: number | AbortSignal = Date.now()): Promise<void> {
+  if (typeof kini !== "number") kini = Date.now(); // jobAman meneruskan AbortSignal sebagai argumen pertama (27 Sep 2026)
   for (const p of daftarPosisi()) {
     try {
       const st = kvGetJson<StatusKawal | null>(KV_ST(p.ca), null);

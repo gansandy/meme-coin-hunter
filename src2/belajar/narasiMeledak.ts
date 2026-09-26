@@ -360,8 +360,11 @@ export function kumpulkanKandidat(db: Database.Database, pemicu: PemicuNarasi, n
 }
 
 // ---------- job ---------------------------------------------------------------------------------------------------
-export async function narasiMeledakTick(nowMs = Date.now(), deps: DepsNarasi = DEPS_NARASI_ASLI):
+export async function narasiMeledakTick(nowMs: number | AbortSignal = Date.now(), deps: DepsNarasi = DEPS_NARASI_ASLI):
   Promise<{ narasi: number; tanpaPemimpin: number; kartu: number; terkirim: number; dinilai: number; xRisetKartu: number }> {
+  // 27 Sep 2026: jobAman meneruskan AbortSignal sebagai argumen PERTAMA → dulu jadi "nowMs" (objek) → semua kueri gagal bind sejak
+  // 26 Sep (131× "kirim kartu riset X gagal" / 3 j; kartu narasi & 𝕏 RISET X tak pernah terkirim). Bukan angka → jam sekarang.
+  if (typeof nowMs !== "number") nowMs = Date.now();
   const out = { narasi: 0, tanpaPemimpin: 0, kartu: 0, terkirim: 0, dinilai: 0, xRisetKartu: 0 };
   const db = getDb();
   // kartu susulan 𝕏 RISET X (hasil agen yang sudah masuk lewat CLI x-riset) — selalu, tidak tergantung saklar narasi
