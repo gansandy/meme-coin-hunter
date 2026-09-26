@@ -413,6 +413,9 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     const alamat = new Set(s.traders.map((t) => String(t.address ?? "")));
     const cocok = (sql: string, ...p: unknown[]) => { try { return (db.prepare(sql).all(...p) as Array<{ w: string; n: string }>).filter((r) => alamat.has(r.w)); } catch { return []; } };
     const ssw = cocok("SELECT wallet w, n_runner n FROM buku_call_ssw WHERE chain = ?", a.chain);
+    // 27 Sep 2026 (boss): dompet yang membeli di DASAR sebelum pump di runner LAIN (pump_pembeli AWAL/PRA_PUMP) dan kini ada di top trader
+    const dasar = cocok(`SELECT wallet w, COUNT(DISTINCT ca) n FROM pump_pembeli WHERE chain = ? AND peran IN ('AWAL','PRA_PUMP') AND COALESCE(bahaya, 0) = 0 AND ca <> ?
+      AND wallet NOT IN (SELECT wallet FROM dompet_skor WHERE chain = ? AND (kelas = 'BAHAYA' OR trial_n >= 100)) GROUP BY wallet`, a.chain, a.ca, a.chain);
     const samping = cocok("SELECT DISTINCT wallet w, caller n FROM buku_call_wallet WHERE peran = 'pra_call' AND chain = ?", a.chain);
     // Peta handle→wallet: fomo_wallet (fomoscan + verifikasi on-chain) + degentape (±700 KOL per chain, alamat Solana asli).
     const kolWallet = [...new Map([
@@ -456,6 +459,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     if (kolLain.length) baris.push(`🧾 juga beli 24 j (leaderboard/degentape): ${kolLain.slice(0, 8).map((r) => `${esc(r.caller)}${labelPendek(rapor[r.caller.toLowerCase()])}${r.n > 1 ? ` (${r.n} beli)` : ""}`).join(", ")}`);
     if (kolWallet.length) baris.push(`👛 wallet KOL lain terdeteksi di top trader: ${kolWallet.slice(0, 6).map((r) => `${esc(String(r.n))}${labelPendek(rapor[String(r.n).toLowerCase()])}`).join(", ")}`);
     if (ssw.length) baris.push(`🧠 Super Smart Wallet di dalam: ${ssw.length}`);
+    if (dasar.length) { const ur = [...dasar].sort((x, y) => Number(y.n) - Number(x.n)); baris.push(`🐋 <b>${dasar.length} pembeli-dasar runner</b> di dalam (beli sebelum pump di runner lain; ${ur.filter((x) => Number(x.n) >= 2).length} di ≥2 runner): ${ur.slice(0, 4).map((x) => `${String(x.w).slice(0, 4)}…${String(x.w).slice(-3)} (${x.n} runner)`).join(", ")}`); }
     if (samping.length) baris.push(`⚠ wallet pola samping caller di dalam: ${samping.slice(0, 3).map((r) => esc(String(r.n))).join(", ")}`);
     if (thesisUnik.length) baris.push(`📝 thesis: ${thesisUnik.slice(0, 3).map((t) => `${esc(t.handle)}: "${esc((t.teks ?? "").replace(/\s+/g, " ").slice(0, 90))}"`).join(" | ")}`);
     baris.push(`<code>${a.ca}</code>`);

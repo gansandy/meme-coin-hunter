@@ -79,7 +79,7 @@ export const AMBANG_PRA_PUMP = {
   // kejujuran KOL
   jujurJendelaMs: 60 * MENIT, jujurPengikutMin: 1, maksPostingPerTick: 400,
   // jalur cepat
-  cepatSlotDompet: 15,
+  cepatSlotDompet: 30, // 27 Sep: 15 → 30 (INSIDER/ALPHA + pembeli-dasar berulang)
 };
 const A = AMBANG_PRA_PUMP;
 
@@ -881,12 +881,32 @@ export function kejujuranKol(handle: string, db: Database.Database = getDb()): {
   return r ? { skor: r.skor, n: r.n, nMerah: r.n_merah, asOf: r.as_of } : null;
 }
 
+/**
+ * DOMPET PEMBELI-DASAR BERULANG (27 Sep 2026, boss: "wallet2 yang biasa beli di bawah itu sebelum pump dan untung besar … di track
+ * dan ditaruh di conviction"). Dompet berperan AWAL/PRA_PUMP (beli sebelum pump) di ≥ minRunner runner BERBEDA, bukan bahaya,
+ * dan BUKAN penyemprot (trial_n ≥ maksPercobaan di dompet_skor = membeli hampir semua token, mis. 0x267444… 429 percobaan).
+ */
+export function dompetDasarBerulang(chain: string, o: { minRunner?: number; maksPercobaan?: number } = {}, db: Database.Database = getDb()): Array<{ wallet: string; nRunner: number; profit: number; kelas: string | null; handle: string | null }> {
+  try {
+    return (db.prepare(`SELECT p.wallet wallet, COUNT(DISTINCT p.ca) nRunner, SUM(COALESCE(p.profit_usd, 0)) profit, s.kelas kelas, s.handle handle, s.trial_n trial
+      FROM pump_pembeli p LEFT JOIN dompet_skor s ON s.wallet = p.wallet AND s.chain = p.chain
+      WHERE p.chain = ? AND p.peran IN ('AWAL','PRA_PUMP') AND COALESCE(p.bahaya, 0) = 0
+      GROUP BY p.wallet HAVING nRunner >= ? AND COALESCE(MAX(s.trial_n), 0) < ? AND COALESCE(MAX(s.kelas), '') <> 'BAHAYA'
+      ORDER BY nRunner DESC, profit DESC`).all(chain, o.minRunner ?? 2, o.maksPercobaan ?? 100) as Array<{ wallet: string; nRunner: number; profit: number; kelas: string | null; handle: string | null }>)
+      .map(({ wallet, nRunner, profit, kelas, handle }) => ({ wallet, nRunner, profit, kelas, handle }));
+  } catch { return []; }
+}
+
 /** Wallet INSIDER/ALPHA Solana teratas untuk jalur cepat (pantauWalletCepat), maks `maks`. */
 export function walletCepatDompet(maks = A.cepatSlotDompet, db: Database.Database = getDb()): Array<{ wallet: string; handle: string }> {
   if (!CEPAT_TAMBAH_DOMPET || maks <= 0) return [];
   try {
-    return (db.prepare("SELECT wallet, kelas FROM dompet_skor WHERE kelas IN ('INSIDER','ALPHA') AND chain = 'solana' ORDER BY (kelas = 'INSIDER') DESC, skor DESC LIMIT ?").all(maks) as Array<{ wallet: string; kelas: string }>)
+    const out = (db.prepare("SELECT wallet, kelas FROM dompet_skor WHERE kelas IN ('INSIDER','ALPHA') AND chain = 'solana' ORDER BY (kelas = 'INSIDER') DESC, skor DESC LIMIT ?").all(maks) as Array<{ wallet: string; kelas: string }>)
       .map((r) => ({ wallet: r.wallet, handle: `dompet:${r.kelas}` }));
+    // 27 Sep: slot sisa → pembeli-dasar berulang (≥ 2 runner) yang belum ada
+    const ada = new Set(out.map((x) => x.wallet));
+    for (const d of dompetDasarBerulang("solana", {}, db)) { if (out.length >= maks) break; if (!ada.has(d.wallet)) out.push({ wallet: d.wallet, handle: `dompet:DASAR${d.nRunner}` }); }
+    return out;
   } catch { return []; }
 }
 

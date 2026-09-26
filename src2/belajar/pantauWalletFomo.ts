@@ -1,6 +1,7 @@
 import { getConfig } from "../config.js";
 import { lantaiMoonbagPct, slStandarPct, tpsStandar, trailingStandarPct } from "../dagang/rencanaTp.js";
 import { catatRpc, hematUrut } from "../util/kreditRpc.js";
+import { dompetDasarBerulang } from "./bukuPraPump.js";
 import { getDb, kvGet, kvGetJson, kvSet } from "../db/database.js";
 import { listOpenPositions, upsertToken, type TokenRow } from "../db/repos.js";
 import { bukaPosisiFF } from "./firstSignal.js";
@@ -337,6 +338,8 @@ export async function pantauWalletFomoTick(): Promise<void> {
     // tidak membuka posisi). Dipasang dulu supaya wallet yang dipercaya/insider/afeng menimpanya; wallet yang jadi
     // kandidat dua handle sekaligus memakai handle pertama (urutan prioritas walletFomoKandidat).
     if (cfg.kandidat.aktif) for (const w of walletFomoKandidat(chain)) if (!wallets.has(w.wallet.toLowerCase())) wallets.set(w.wallet.toLowerCase(), PREFIKS_KANDIDAT + w.handle);
+    // 27 Sep 2026 (boss): pembeli-dasar berulang (≥ 2 runner, belajar/bukuPraPump.ts) — pantau-saja lewat prefiks KANDIDAT
+    if (chain !== "solana") for (const d of dompetDasarBerulang(chain)) if (!wallets.has(d.wallet.toLowerCase())) wallets.set(d.wallet.toLowerCase(), `${PREFIKS_KANDIDAT}DASAR${d.nRunner}-${d.wallet.slice(0, 6)}`);
     for (const w of walletFomoTerpercaya(chain, cfg.minHits)) wallets.set(w.wallet.toLowerCase(), w.handle);
     for (const w of getConfig().uji.walletInsider[chain] ?? []) wallets.set(w.toLowerCase(), "INSIDER"); // varian I
     // Varian A: wallet "afeng" — ikut satu eth_getLogs yang sama, jadi TIDAK menambah panggilan RPC per siklus.
