@@ -1,5 +1,6 @@
 import { getConfig } from "../config.js";
 import { kvDel, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
+import { catatRpc, hematUrut } from "../util/kreditRpc.js";
 import { getTokenById, setTokenPrice, type HargaRagu, type TokenRow } from "../db/repos.js";
 import { fetchKlineOpen, fetchTokenInfo } from "../collectors/gmgnOpen.js";
 import type { Chain } from "../collectors/types.js";
@@ -55,10 +56,12 @@ const QUOTE: Record<string, Record<string, "native" | "stable">> = {
 async function ethCall(chain: string, to: string, data: string): Promise<string | null> {
   // Alchemy (config) dulu, lalu RPC publik sebagai cadangan bila Alchemy terganggu (6 Sep 2026: sebelumnya
   // tanpa cadangan — pool "tidak menjawab" padahal RPC publik hidup)
-  const urls = [...new Set([...(getConfig().fomoWallet.rpc[chain] ?? []), ...(RPC_BAWAAN[chain] ?? [])])];
+  // 27 Sep 2026: QuickNode (berbayar) paling akhir — gratis dulu (util/kreditRpc.ts)
+  const urls = hematUrut([...new Set([...(getConfig().fomoWallet.rpc[chain] ?? []), ...(RPC_BAWAAN[chain] ?? [])])]);
   let terakhir: unknown = null;
   for (const url of urls) {
     try {
+      catatRpc(url, "http");
       const res = await fetch(url, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] }),

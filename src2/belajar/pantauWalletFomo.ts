@@ -1,5 +1,6 @@
 import { getConfig } from "../config.js";
 import { lantaiMoonbagPct, slStandarPct, tpsStandar, trailingStandarPct } from "../dagang/rencanaTp.js";
+import { catatRpc, hematUrut } from "../util/kreditRpc.js";
 import { getDb, kvGet, kvGetJson, kvSet } from "../db/database.js";
 import { listOpenPositions, upsertToken, type TokenRow } from "../db/repos.js";
 import { bukaPosisiFF } from "./firstSignal.js";
@@ -74,7 +75,7 @@ function rpcUrls(chain: string, hanyaPublik = false): string[] {
   // 36–56 ms, 20 panggilan paralel lolos; 429 hanya saat burst besar.
   // 10 Sep 2026: hanyaPublik=true (pengumpul mikro) → RPC_BAWAAN saja, tidak pernah jatuh ke RPC berkunci.
   if (hanyaPublik) return [...(RPC_BAWAAN[chain] ?? [])];
-  return [...new Set([...(RPC_BAWAAN[chain] ?? []), ...(getConfig().fomoWallet.rpc[chain] ?? [])])];
+  return hematUrut([...new Set([...(RPC_BAWAAN[chain] ?? []), ...(getConfig().fomoWallet.rpc[chain] ?? [])])]); // QuickNode paling akhir (27 Sep)
 }
 
 const logPublikGagal = new Map<string, number>(); // chain → ts log terakhir (jangan banjir log)
@@ -89,6 +90,7 @@ export async function rpc(chain: string, method: string, params: unknown[], opsi
   if (urls.length === 0) throw new Error(`rpc ${chain}: tidak ada URL${opsi.hanyaPublik ? " publik" : ""}`);
   for (const url of urls) {
     try {
+      catatRpc(url, "http");
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -283,6 +285,7 @@ function pastikanWs(chain: string, wallets: Map<string, string>): void {
   };
   sock.onmessage = (m) => {
     entri.aktif = Date.now();
+    catatRpc(url, "ws");
     let j: PesanWs | null = null;
     try { j = JSON.parse(String(m.data)) as PesanWs; } catch { return; }
     const r = j?.params?.result;

@@ -1,5 +1,6 @@
 import { getConfig } from "../config.js";
 import type { Chain } from "../collectors/types.js";
+import { catatRpc, hematUrut } from "../util/kreditRpc.js";
 
 // RPC SOLANA UNTUK JALUR LIVE (10 Sep 2026): pembacaan saldo & transaksi wallet dagang GMGN di Solana —
 // pasangan saldoTokenEvm()/rpcEvm() di eksekutorLive.ts. Hanya panggilan BACA, sedikit, lewat Helius
@@ -14,7 +15,7 @@ const DESIMAL_SOL = 9;
 /** Daftar URL RPC Solana: config fomoWallet.rpc.solana (Helius) lalu cadangan publik, tanpa duplikat. */
 export function urlRpcSolana(): string[] {
   const c = getConfig().fomoWallet.rpc["solana" satisfies Chain] ?? [];
-  return [...new Set([...c, RPC_SOLANA_PUBLIK].filter(Boolean))];
+  return hematUrut([...new Set([...c, RPC_SOLANA_PUBLIK].filter(Boolean))]); // QuickNode (berbayar) paling akhir (27 Sep)
 }
 
 /** Samarkan api-key untuk log/laporan. */
@@ -27,6 +28,7 @@ export async function rpcSolana<T = unknown>(method: string, params: unknown[], 
   let terakhir: unknown = null;
   for (const url of urlRpcSolana()) {
     try {
+      catatRpc(url, "http");
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
