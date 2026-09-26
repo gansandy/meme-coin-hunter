@@ -18,7 +18,7 @@ isi(358, 40, 40, 16, [242, 54, 69]);     // label merah (harga sekarang)
 isi(360, 150, 30, 45, [255, 210, 0]);    // blok kuning tinggi (gambar, bukan label)
 const k = cariKotakKuning(buf, W, H, K);
 uji("kuning(): kuning TradingView ya, merah/putih tidak", kuning(255, 235, 59) && !kuning(242, 54, 69) && !kuning(255, 255, 255));
-uji("tepat satu label kuning terdeteksi (garis tipis, label merah, blok tinggi ditolak)", k.length === 1 && k[0]!.y === 90 && k[0]!.h === 16 && k[0]!.x + k[0]!.w === 398, k); // lebar boleh menyambung ke ujung garis kuning (seperti chart asli)
+uji("tepat satu label kuning terdeteksi (garis tipis, label merah, blok tinggi ditolak)", k.length === 1 && k[0]!.y === 90 && k[0]!.h === 16 && k[0]!.x + k[0]!.w === W, k); // lebar boleh menyambung ke ujung garis kuning (seperti chart asli)
 uji("angkaLabel: '15K' → 15000; '$1.2M' → 1,2 jt; '300,5k' → 300500; 'hello' → null",
   angkaLabel("15K") === 15_000 && angkaLabel("$1.2M") === 1_200_000 && angkaLabel("300,5k") === 300_500 && angkaLabel("hello") === null);
 uji("angkaLabel: bacaan model '15k.' tetap 15000", angkaLabel("15k.") === 15_000);
