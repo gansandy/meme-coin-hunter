@@ -25,7 +25,7 @@ Sesi cloud TIDAK punya memori laptop (`~/.claude/projects/.../memory`) dan TIDAK
 ## Akses SSH dari cloud (disiapkan 28 Sep)
 1. Boss membuat kunci Tailscale **ephemeral + reusable** di admin Tailscale (sebaiknya ber-tag, ACL hanya ke `memehunter`).
 2. Boss mengisi rahasia environment cloud: `TS_AUTHKEY` = kunci itu, `MCH_SSH_KEY` = isi `C:\Users\Sandy\.ssh\claude_cloud_key` (kunci khusus cloud; server hanya menerimanya dari IP Tailscale 100.64.0.0/10; cabut dengan menghapus barisnya di `/root/.ssh/authorized_keys`).
-3. Setup script environment: `bash scripts/cloud-setup.sh`. Sesudahnya `ssh -i ~/.ssh/claude_key root@100.79.160.47` jalan seperti di laptop.
+3. Network access environment: **Custom** + "include Trusted" + domain `*.tailscale.com`, `tailscale.com`, `*.tailscale.io` (atau **Full**). Setup script environment (sekali, di-cache): `curl -fsSL https://tailscale.com/install.sh | sh; apt-get install -y netcat-openbsd || true`. Tiap sesi, hook SessionStart di `.claude/settings.json` menjalankan `scripts/cloud-setup.sh` (hanya bila CLAUDE_CODE_REMOTE=true). Sesudahnya `ssh -i ~/.ssh/claude_key root@100.79.160.47` jalan seperti di laptop. Catatan: variabel environment TERLIHAT oleh sesi — kunci SSH ini khusus cloud dan hanya diterima dari Tailscale.
 
 ## Aturan supaya dua sesi tidak saling tabrak (28 Sep)
 - **Kode:** sesi cloud bekerja di cabang `cloud/<topik>`, tidak langsung di `main`. Sesi laptop yang menggabungkan ke `main` sesudah uji lulus.
