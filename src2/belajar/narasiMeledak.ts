@@ -394,9 +394,9 @@ export async function narasiMeledakTick(nowMs: number | AbortSignal = Date.now()
     let pilihan = pilihPemimpinNarasi(kandidat, nowMs);
     // penyegar: GMGN token info untuk kandidat teratas (non-tiruan dulu) — MC/holder/likuiditas di DB bisa basi
     const segarkan = [...pilihan.urut, ...kandidat.filter((k) => tiruanBaru(k, nowMs) && k.kol.length === 0).sort((a, b) => (b.mc ?? 0) - (a.mc ?? 0))].slice(0, 4);
-    for (const k of segarkan) {
-      if (anggaranInfo <= 0) break;
-      anggaranInfo--;
+    const sudahSegar = new Set<KandidatNarasi>();
+    const segarkanSatu = async (k: KandidatNarasi): Promise<void> => {
+      sudahSegar.add(k);
       try {
         const i = await deps.info(k.chain, k.ca);
         if (i) {
@@ -406,8 +406,19 @@ export async function narasiMeledakTick(nowMs: number | AbortSignal = Date.now()
           if (k.lahir === null && i.lahir !== null) k.lahir = i.lahir;
         }
       } catch (err) { logger.debug(`narasi: info ${k.chain} ${k.ca} gagal — ${String(err).slice(0, 80)}`); }
+    };
+    for (const k of segarkan) {
+      if (anggaranInfo <= 0) break;
+      anggaranInfo--;
+      await segarkanSatu(k);
     }
     pilihan = pilihPemimpinNarasi(kandidat, nowMs);
+    // 27 Sep 2026: jatah info habis → pemimpin memakai MC token_json klaster yang basi (kartu JACK 08:24 tertulis $394K saat GMGN
+    // $256K). Pemimpin yang akan dikartukan SELALU disegarkan dulu (maks 1 panggilan ekstra per narasi), lalu dipilih ulang.
+    if (pilihan.pemimpin && !sudahSegar.has(pilihan.pemimpin)) {
+      await segarkanSatu(pilihan.pemimpin);
+      pilihan = pilihPemimpinNarasi(kandidat, nowMs);
+    }
     const pem = pilihan.pemimpin;
     if (!pem) { out.tanpaPemimpin++; continue; }
     const kolSemua = [...new Set([pem, ...pilihan.pesaing].flatMap((k) => k.kol.map((x) => x.handle.toLowerCase())))].sort();
