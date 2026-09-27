@@ -1,26 +1,32 @@
 #!/usr/bin/env bash
-# SETUP SESI CLOUD CLAUDE CODE (28 Sep 2026). Dipasang sebagai "setup script" environment cloud.
-# Butuh 2 rahasia (secret) environment, diisi PEMILIK sendiri:
-#   TS_AUTHKEY   — kunci Tailscale sekali pakai (ephemeral, reusable), dibuat di admin Tailscale
-#   MCH_SSH_KEY  — isi kunci privat ~/.ssh/claude_cloud_key dari laptop (hanya diterima server dari IP Tailscale 100.64.0.0/10)
-# Hasil: `ssh -i ~/.ssh/claude_key root@100.79.160.47` (perintah yang sama dengan di laptop) jalan lewat Tailscale mode userspace.
-set -euo pipefail
+# SETUP SESI CLOUD CLAUDE CODE (28 Sep 2026). Dijalankan hook SessionStart (.claude/settings.json) hanya bila CLAUDE_CODE_REMOTE=true.
+# Butuh 2 variabel environment, diisi PEMILIK sendiri:
+#   TS_AUTHKEY   — kunci Tailscale sekali pakai (ephemeral, reusable)
+#   MCH_SSH_KEY  — isi kunci privat ~/.ssh/claude_cloud_key dari laptop (server hanya menerimanya dari IP Tailscale 100.64.0.0/10)
+# Jaringan cloud memblokir repo apt Ubuntu (403) → Tailscale dipasang dari tarball pkgs.tailscale.com, tanpa apt/netcat;
+# SSH lewat `tailscale nc` (mode userspace). Hasil: `ssh -i ~/.ssh/claude_key root@100.79.160.47` sama seperti di laptop.
+set -uo pipefail
 if [ -z "${TS_AUTHKEY:-}" ] || [ -z "${MCH_SSH_KEY:-}" ]; then echo "cloud-setup: TS_AUTHKEY / MCH_SSH_KEY belum diisi — akses server dilewati"; exit 0; fi
-command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh
-command -v nc >/dev/null || (apt-get update -qq && apt-get install -y -qq netcat-openbsd) || true
+if ! command -v tailscale >/dev/null; then
+  berkas=$(curl -fsSL "https://pkgs.tailscale.com/stable/?mode=json" | grep -o 'tailscale_[0-9.]*_amd64\.tgz' | head -1)
+  [ -n "$berkas" ] && curl -fsSL "https://pkgs.tailscale.com/stable/$berkas" | tar xz -C /tmp \
+    && cp /tmp/tailscale_*_amd64/tailscale /tmp/tailscale_*_amd64/tailscaled /usr/local/bin/ 2>/dev/null
+fi
+command -v tailscale >/dev/null || { echo "cloud-setup: pasang Tailscale GAGAL (akses pkgs.tailscale.com?)"; exit 0; }
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
 printf '%s\n' "$MCH_SSH_KEY" > ~/.ssh/claude_key && chmod 600 ~/.ssh/claude_key
-# kontainer cloud biasanya tanpa /dev/net/tun → mode userspace + proksi SOCKS5 lokal
-pgrep tailscaled >/dev/null || (nohup tailscaled --tun=userspace-networking --socks5-server=localhost:1055 --state=mem: >/tmp/tailscaled.log 2>&1 &)
-for _ in 1 2 3 4 5 6 7 8 9 10; do tailscale status >/dev/null 2>&1 && break; tailscale up --authkey="$TS_AUTHKEY" --hostname=claude-cloud --ephemeral >/dev/null 2>&1 && break; sleep 2; done
+pgrep tailscaled >/dev/null || (nohup tailscaled --tun=userspace-networking --state=mem: --socket=/tmp/tailscaled.sock >/tmp/tailscaled.log 2>&1 &)
+TS="tailscale --socket=/tmp/tailscaled.sock"
+for _ in 1 2 3 4 5 6 7 8 9 10; do $TS up --authkey="$TS_AUTHKEY" --hostname=claude-cloud >/dev/null 2>&1 && break; sleep 2; done
 grep -q "100.79.160.47" ~/.ssh/config 2>/dev/null || cat >> ~/.ssh/config <<'EOF'
 Host 100.79.160.47 memehunter
   HostName 100.79.160.47
   User root
   IdentityFile ~/.ssh/claude_key
-  ProxyCommand nc -X 5 -x localhost:1055 %h %p
+  ProxyCommand tailscale --socket=/tmp/tailscaled.sock nc %h %p
   StrictHostKeyChecking accept-new
   ServerAliveInterval 20
 EOF
 chmod 600 ~/.ssh/config
 ssh -o BatchMode=yes -o ConnectTimeout=20 root@100.79.160.47 'echo "cloud-setup: server OK, bot $(systemctl is-active memecoinhunter)"' || echo "cloud-setup: SSH ke server GAGAL — cek /tmp/tailscaled.log"
+exit 0
