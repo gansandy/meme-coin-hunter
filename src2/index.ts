@@ -373,6 +373,9 @@ async function main(): Promise<void> {
     // topik conviction + narasi_kartu (paper $10 dinilai lilin) + antrean riset X; juga mengirim kartu susulan 𝕏 RISET X (xRiset.ts)
     // yang hasilnya masuk lewat CLI alat/x-riset.ts. HANYA KARTU & DATA. Saklar narasiMeledak.aktif dicek di dalam tick.
     registerJob("narasi-meledak", () => 60_000, jobAman("./belajar/narasiMeledak.js", "narasiMeledakTick", () => true));
+    // USEPAID / X MONEY (28 Sep 2026, belajar/usepaidPantau.ts): usepaid.app/explore tiap 5 mnt → usepaid_token + kartu momentum
+    // (topik conviction) + antre riset X. HANYA DATA & KARTU.
+    registerJob("usepaid", () => 5 * 60_000, jobAman("./belajar/usepaidPantau.js", "usepaidTick", () => true));
     registerJob("thesis-kol", () => 60_000, jobAman("./belajar/thesisKol.js", "thesisKolTick", () => getConfig().thesisKol.aktif));
     registerJob("absorpsi", () => getConfig().absorpsi.intervalMenit * 60_000, jobAman("./belajar/absorpsi.js", "absorpsiTick", () => getConfig().absorpsi.aktif));
     registerJob("wallet-hebat", () => 30 * 60_000, jobAman("./belajar/walletHebat.js", "walletHebatTick", () => getConfig().walletHebat.aktif), { berat: true });
