@@ -171,6 +171,13 @@ function num(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** MC = harga × circulating_supply (cadangan total_supply) — pola yang sama dengan conviction/levelSupport/tanggaKol. */
+export function mcDariHarga(d: Record<string, unknown>): number | null {
+  const harga = num(d.price) ?? num((d.price as Record<string, unknown> | undefined)?.price);
+  const suplai = num(d.circulating_supply) ?? num(d.total_supply);
+  return harga && harga > 0 && suplai && suplai > 0 ? harga * suplai : null;
+}
+
 export async function fetchTokenInfo(chain: Chain, address: string, cacheTtlMs = 120_000): Promise<GmgnTokenInfo | null> {
   const d = await apiGet<Record<string, unknown>>(
     "/v1/token/info",
@@ -187,7 +194,9 @@ export async function fetchTokenInfo(chain: Chain, address: string, cacheTtlMs =
     holderCount: num(d.holder_count),
     liquidity: num(d.liquidity) ?? num(pool.liquidity),
     price: num(d.price) ?? num((d.price as Record<string, unknown> | undefined)?.price),
-    mcap: num(d.market_cap) ?? num(stat.market_cap) ?? null,
+    // 27 Sep 2026: respons /v1/token/info TIDAK memuat market_cap → mcap selalu null; pemanggil yang tidak menghitung sendiri
+    // (narasi meledak, early-entry, label katalis) memakai MC basi — kartu PAIDBOT 06:15 tertulis 113k padahal token sudah 2,7k.
+    mcap: num(d.market_cap) ?? num(stat.market_cap) ?? mcDariHarga(d),
     launchpad: (d.launchpad_platform as string) ?? (d.launchpad as string) ?? null,
     launchpadProgress: num(d.launchpad_progress),
     lockedRatio: num(d.locked_ratio),
