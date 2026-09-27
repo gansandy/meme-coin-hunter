@@ -1,0 +1,28 @@
+# Sesi cloud Claude Code — pegangan (28 Sep 2026)
+
+Pemilik ("boss") memakai kredit cloud $250 untuk kerja berat; sesi laptop tetap untuk cek server harian, browser X, dan tugas terjadwal.
+Sesi cloud TIDAK punya memori laptop (`~/.claude/projects/.../memory`) dan TIDAK punya browser ber-login X. Baca berkas ini dulu.
+
+## Bagian kerja
+- **Cloud:** coding, uji (`npm run typecheck`, `npx tsx src2/alat/uji-*.ts`), backtest/analisis, review kode.
+- **Laptop:** cek direktur, riset X (browser), tugas terjadwal, serah terima memori.
+- Deploy ke server boleh dari cloud bila akses SSH hidup (lihat bawah), dengan pola yang sama.
+
+## Aturan tetap (dari boss)
+- Panggil pemilik "boss", bahasa Indonesia tanpa singkatan.
+- LIVE / uang nyata MATI — hanya boss yang menyalakan. Jangan sentuh /uji20, /bdy live, gmgnTrade, varianIzin, tanggaLive.
+- Jangan memasukkan kredensial; jangan post/like/follow di X.
+- Alur katalis → narasi meledak → riset X jangan diubah tanpa perintah boss (perbaikan bug boleh).
+- Jangan mengarang angka; hasil paper dinilai realisasi + nilai terbuka, dengan dan tanpa pemenang terbesar.
+
+## Server
+- `root@100.79.160.47` (Tailscale), `/opt/memehunter`, systemd `memecoinhunter`, log `data/logs/service.log`, DB `data/hunter.db` (±14 GB, JANGAN disalin hidup).
+- VPS 1 core: skrip riset di server pakai `nice -n 15`, satu sesi ssh, tanpa loop rapat; `sleep` panjang di ssh menggantung.
+- Job baru wajib ditambah ke `hanyaData.jobIzin` di config SERVER; migrasi hanya CREATE/ADD COLUMN.
+- Deploy: `git archive -o mch-deploy.tar HEAD src2 config/config.default.json` → scp ke `/tmp` → skrip pasang (cek live=0: live_trades MENUNGGU/DIKIRIM + live_positions OPEN, `tar xf`, tulis `data/REVISI.json`, `systemctl restart memecoinhunter`, cek `is-active`).
+- File sumber campuran CRLF/LF: edit dengan skrip yang menormalkan CRLF. Hook keamanan memblokir berkas yang memuat pemanggilan child_process bernama "exec" — pakai `.match()` untuk regex.
+
+## Akses SSH dari cloud (disiapkan 28 Sep)
+1. Boss membuat kunci Tailscale **ephemeral + reusable** di admin Tailscale (sebaiknya ber-tag, ACL hanya ke `memehunter`).
+2. Boss mengisi rahasia environment cloud: `TS_AUTHKEY` = kunci itu, `MCH_SSH_KEY` = isi `C:\Users\Sandy\.ssh\claude_cloud_key` (kunci khusus cloud; server hanya menerimanya dari IP Tailscale 100.64.0.0/10; cabut dengan menghapus barisnya di `/root/.ssh/authorized_keys`).
+3. Setup script environment: `bash scripts/cloud-setup.sh`. Sesudahnya `ssh -i ~/.ssh/claude_key root@100.79.160.47` jalan seperti di laptop.
