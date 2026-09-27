@@ -458,8 +458,11 @@ export async function ujiKertasNilaiTick(nowMs = Date.now()): Promise<number> {
   // (semua call, ribuan baris) didahulukan; baris lain yang CA-nya sama (mis. awsnum + 3 grup narasi) ikut dinilai di
   // tick yang sama dengan lilin yang diambil SEKALI per CA (rentang gabungan, lalu dipotong per baris).
   const syarat = `selesai = 0 AND harga_masuk > 0 AND COALESCE(status, 'aktif') NOT IN ('tidak_terisi', 'unknown') AND (dinilai_sampai IS NULL OR dinilai_sampai < ?)`;
-  const dasar = db.prepare(`SELECT * FROM uji_kertas WHERE ${syarat} ORDER BY (grup = 'awsnum'), dinilai_sampai LIMIT ?`)
-    .all(nowMs - 15 * 60_000, cfg.maksNilaiPerTick) as Array<Record<string, number & string>>;
+  // 28 Sep 2026: grup NONAKTIF paling belakang — antrean 2.516 baris (awsnum 1.713, pemimpin 249, aws_narasi*…) menghabiskan jatah tick.
+  const aktif = cfg.grup.filter((g) => g.aktif).map((g) => g.nama);
+  const urutAktif = aktif.length ? `(grup NOT IN (${aktif.map(() => "?").join(",")})), ` : "";
+  const dasar = db.prepare(`SELECT * FROM uji_kertas WHERE ${syarat} ORDER BY ${urutAktif}(grup = 'awsnum'), dinilai_sampai LIMIT ?`)
+    .all(nowMs - 15 * 60_000, ...aktif, cfg.maksNilaiPerTick) as Array<Record<string, number & string>>;
   const rows = [...dasar];
   const cas = [...new Set(dasar.map((r) => String(r.ca)))];
   if (cas.length) {

@@ -934,7 +934,8 @@ export interface DepsSinyal {
 async function depsSinyalAsli(): Promise<DepsSinyal> {
   const [{ notifyPipa }, { getConfig }] = await Promise.all([import("../events.js"), import("../config.js")]);
   return {
-    kirimKartu: (teks) => notifyPipa("pascaEntry", teks),
+    // 28 Sep 2026: dulu "pascaEntry" (topik Runner State belum dipasang → kartu jatuh ke chat utama bot) — boss membaca topik conviction.
+    kirimKartu: (teks) => notifyPipa("conviction", teks),
     catatPaper: async (chain, ca, pada, nowMs) => {
       const g = getConfig().ujiKertas.grup.find((x) => x.aktif && x.nama === "dompet_alpha");
       if (!g || !getConfig().ujiKertas.aktif) return false;
