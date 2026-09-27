@@ -32,3 +32,9 @@ Sesi cloud TIDAK punya memori laptop (`~/.claude/projects/.../memory`) dan TIDAK
 - **Deploy:** sebelum deploy, `git pull` dan pastikan commit yang dipasang memuat `data/REVISI.json` server saat ini (cek `cat /opt/memehunter/data/REVISI.json` — commit itu harus leluhur HEAD, `git merge-base --is-ancestor <revisi> HEAD`). Kalau tidak, JANGAN deploy — gabungkan dulu.
 - **Config server** (`config/config.json`) diubah hanya dengan skrip node + cadangan `.bak-<nama>`, dan dicatat di `docs/CATATAN-CLOUD.md`.
 - **Catatan:** sesi cloud menulis ringkasan kerja & keputusan di `docs/CATATAN-CLOUD.md` (tanggal, commit, apa yang diubah, yang menunggu boss). Sesi laptop membacanya dan memindahkan yang penting ke memori.
+
+## Komunikasi dua arah laptop ⇄ cloud (28 Sep)
+- Laptop → cloud: sesi laptop mengirim pesan langsung (ListAgents/SendMessage).
+- Cloud → laptop: sesi cloud tidak bisa mengirim pesan balik. SETIAP selesai menjawab/mengerjakan perintah dari laptop atau boss,
+  tambahkan balasan ke server: `gossh 'cat >> /root/kotak-cloud/balasan.md' <<'X'` berisi `## <tanggal WIB> · <judul>` lalu isi
+  ringkas (temuan, commit/cabang, yang menunggu keputusan). Jangan menimpa berkas, selalu tambah di akhir. Sesi laptop membacanya.
