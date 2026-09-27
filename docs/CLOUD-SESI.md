@@ -26,3 +26,9 @@ Sesi cloud TIDAK punya memori laptop (`~/.claude/projects/.../memory`) dan TIDAK
 1. Boss membuat kunci Tailscale **ephemeral + reusable** di admin Tailscale (sebaiknya ber-tag, ACL hanya ke `memehunter`).
 2. Boss mengisi rahasia environment cloud: `TS_AUTHKEY` = kunci itu, `MCH_SSH_KEY` = isi `C:\Users\Sandy\.ssh\claude_cloud_key` (kunci khusus cloud; server hanya menerimanya dari IP Tailscale 100.64.0.0/10; cabut dengan menghapus barisnya di `/root/.ssh/authorized_keys`).
 3. Setup script environment: `bash scripts/cloud-setup.sh`. Sesudahnya `ssh -i ~/.ssh/claude_key root@100.79.160.47` jalan seperti di laptop.
+
+## Aturan supaya dua sesi tidak saling tabrak (28 Sep)
+- **Kode:** sesi cloud bekerja di cabang `cloud/<topik>`, tidak langsung di `main`. Sesi laptop yang menggabungkan ke `main` sesudah uji lulus.
+- **Deploy:** sebelum deploy, `git pull` dan pastikan commit yang dipasang memuat `data/REVISI.json` server saat ini (cek `cat /opt/memehunter/data/REVISI.json` — commit itu harus leluhur HEAD, `git merge-base --is-ancestor <revisi> HEAD`). Kalau tidak, JANGAN deploy — gabungkan dulu.
+- **Config server** (`config/config.json`) diubah hanya dengan skrip node + cadangan `.bak-<nama>`, dan dicatat di `docs/CATATAN-CLOUD.md`.
+- **Catatan:** sesi cloud menulis ringkasan kerja & keputusan di `docs/CATATAN-CLOUD.md` (tanggal, commit, apa yang diubah, yang menunggu boss). Sesi laptop membacanya dan memindahkan yang penting ke memori.
