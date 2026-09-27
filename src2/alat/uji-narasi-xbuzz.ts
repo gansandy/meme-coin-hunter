@@ -66,7 +66,14 @@ console.log("\n1. PEMILIHAN PEMIMPIN (murni)");
   ];
   const p = pilihPemimpinNarasi(ks, NOW);
   ok("pemimpin = SI Solana lama (MC $5,9M, holder 12K) — bukan tiruan baru, bukan pool anomali $50M", p.pemimpin?.ca === SOL_LAMA, p.pemimpin);
-  ok("pesaing ke-1 = Super Inu Robinhood; pool anomali di urutan terakhir", p.pesaing[0]?.ca === RH_SI && p.urut[p.urut.length - 1]?.ca === ANOM, p.urut.map((x) => x.ca.slice(0, 8)));
+  ok("pesaing ke-1 = Super Inu Robinhood; pool anomali holder 5 tidak jadi kandidat (holder < 10)", p.pesaing[0]?.ca === RH_SI && !p.urut.some((x) => x.ca === ANOM) && p.nHolderKecil === 1, p.urut.map((x) => x.ca.slice(0, 8)));
+  // kasus PAIDBOT 27 Sep 04:53: pesaing holder 3 & 2 berlikuiditas tercatat mengalahkan token asli holder 267 (likuiditas tak diketahui)
+  const paid = pilihPemimpinNarasi([
+    k({ ca: tiruan[1]!, mc: 9_290, holder: 3, likuiditas: 7_273, lahir: NOW - 16 * M, dariKlaster: true, kol: [{ handle: "a", mc: null, pada: NOW }] }),
+    k({ ca: tiruan[2]!, mc: 3_920, holder: 2, likuiditas: 7_286, lahir: NOW - 15 * M, dariKlaster: true, kol: [{ handle: "b", mc: null, pada: NOW }] }),
+    k({ ca: tiruan[3]!, mc: 15_600, holder: 564, likuiditas: 7_271, lahir: NOW - 17 * M, dariKlaster: true, kol: [{ handle: "c", mc: null, pada: NOW }] }),
+  ], NOW);
+  ok("holder 3 & 2 bukan pemimpin/pesaing (kasus PAIDBOT)", paid.pemimpin?.ca === tiruan[3] && paid.pesaing.length === 0 && paid.nHolderKecil === 2, paid.urut.map((x) => x.holder));
   ok("6 tiruan baru dikecualikan & dihitung", p.nTiruan === 6);
   const tiruanBerKol = pilihPemimpinNarasi([k({ ca: tiruan[0]!, mc: 9_000, holder: 30, likuiditas: 6_000, lahir: NOW - 10 * M, dariKlaster: true, kol: [{ handle: "x", mc: 9000, pada: NOW }] })], NOW);
   ok("token baru yang DIBELI KOL bukan tiruan (tetap kandidat)", tiruanBerKol.pemimpin?.ca === tiruan[0]);

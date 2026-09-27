@@ -41,6 +41,9 @@ export const AMBANG_NARASI = {
   likuiditasAnomali: 3_000,     // likuiditas < ini …
   mcAnomaliLik: 100_000,        // … sementara MC > ini = pool anomali
   tokenSegarJam: 48,            // baris tokens tanpa pembaruan ≥ ini (dan tanpa KOL/klaster) = data basi, diabaikan
+  // 27 Sep 2026 (boss "Ubah aja"): kartu PAIDBOT 04:53 menampilkan pesaing ber-holder 3 dan 2 (likuiditas tercatat → tingkat
+  // bukti 0) di atas token asli ber-holder ratusan. Holder DIKETAHUI < ini = bukan kandidat (null = tak diketahui, tetap boleh).
+  holderKandidatMin: 10,
 } as const;
 
 const JAM = 3_600_000;
@@ -151,12 +154,13 @@ export function urutKandidat(ks: KandidatNarasi[]): KandidatNarasi[] {
     || a.ca.localeCompare(b.ca));
 }
 
-export interface PilihanNarasi { pemimpin: KandidatNarasi | null; pesaing: KandidatNarasi[]; nTiruan: number; urut: KandidatNarasi[] }
+export interface PilihanNarasi { pemimpin: KandidatNarasi | null; pesaing: KandidatNarasi[]; nTiruan: number; urut: KandidatNarasi[]; nHolderKecil?: number }
 /** FUNGSI MURNI: pemimpin lintas chain. Tiruan baru dikecualikan (dihitung saja); tanpa kandidat non-tiruan → pemimpin null. */
 export function pilihPemimpinNarasi(ks: KandidatNarasi[], nowMs: number): PilihanNarasi {
   const bukan = ks.filter((k) => !tiruanBaru(k, nowMs));
-  const urut = urutKandidat(bukan);
-  return { pemimpin: urut[0] ?? null, pesaing: urut.slice(1, 3), nTiruan: ks.length - bukan.length, urut };
+  const layak = bukan.filter((k) => k.holder === null || k.holder >= AMBANG_NARASI.holderKandidatMin);
+  const urut = urutKandidat(layak);
+  return { pemimpin: urut[0] ?? null, pesaing: urut.slice(1, 3), nTiruan: ks.length - bukan.length, urut, nHolderKecil: bukan.length - layak.length };
 }
 
 // ---------- keputusan kartu ---------------------------------------------------------------------------------------
