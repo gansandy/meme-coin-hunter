@@ -30,6 +30,9 @@ function cek(nama: string, kondisi: boolean, detail = ""): void {
 console.log("\nA. Angka berskala");
 cek("3.5m = 3,5 jt", bacaAngkaSkala("3.5", "m") === 3_500_000);
 cek("800k = 800 rb", bacaAngkaSkala("800", "k") === 800_000);
+cek("42,042 tanpa satuan = 42.042 (ribuan, kartu badidogbot)", bacaAngkaSkala("42,042", "") === 42_042);
+cek("1,234,567 = 1.234.567", bacaAngkaSkala("1,234,567", "") === 1_234_567);
+cek("1,5 jt tetap desimal", bacaAngkaSkala("1,5", "jt") === 1_500_000);
 cek("1B = 1 miliar", bacaAngkaSkala("1", "B") === 1_000_000_000);
 cek("2,5 jt = 2,5 jt", bacaAngkaSkala("2,5", "jt") === 2_500_000);
 

@@ -180,6 +180,8 @@ const PETA_CHAIN: Array<[RegExp, string]> = [
 
 /** "3.5m" → 3_500_000 · "800k" → 800_000 · "1B" → 1e9 · "2,5 jt" → 2_500_000. */
 export function bacaAngkaSkala(angka: string, satuan: string): number | null {
+  // 27 Sep 2026: "MC: $42,042" (kartu badidogbot) dulu terbaca 42.042 → acuan BDY $42. Tanpa satuan + grup 3 digit = ribuan.
+  if (!satuan && /^\d{1,3}([.,]\d{3})+$/.test(angka)) return Number(angka.replace(/[.,]/g, ""));
   const n = Number(angka.replace(/\./g, (m, i, s: string) => (/\.\d{1,2}$/.test(s.slice(i)) ? "." : "")).replace(",", "."));
   if (!Number.isFinite(n)) return null;
   const s = satuan.toLowerCase();

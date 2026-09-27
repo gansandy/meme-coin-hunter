@@ -53,7 +53,7 @@ export interface KartuBadi {
 const RE_KLAIM = /\$?([A-Za-z][A-Za-z0-9_]{1,14})\s*[·|:\-—]*\s*(\d+(?:[.,]\d+)?)\s*x\b[^\n]{0,40}?called\s*at\s*\$?\s*(\d+(?:[.,]\d+)?)\s*(k|m|b)?/i;
 /** "1d 10h 8m", "10h 8m", "45m" */
 const RE_DURASI = /(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)(?![a-z])/i;
-const RE_MCAP = /\b(?:mc|mcap|market\s?cap|called\s*at|cap)\b\s*[:=]?\s*\$?\s*(\d+(?:[.,]\d+)?)\s*(k|m|b|rb|jt)?/i;
+const RE_MCAP = /\b(?:mc|mcap|market\s?cap|called\s*at|cap)\b\s*[:=]?\s*\$?\s*(\d{1,3}(?:[.,]\d{3})+(?![.,]?\d)|\d+(?:[.,]\d+)?)\s*(k|m|b|rb|jt)?/i;
 const RE_TICKER = /\$([A-Za-z][A-Za-z0-9_]{1,14})\b/;
 const RE_XSHILL = /x[-\s]?shill(?:\s*radar)?|token\s+hot\s+di\s+x/i;
 const RE_RINGKASAN = /ringkasan\s+harian|rekap\s+harian|daily\s+(?:recap|summary|report)/i;
