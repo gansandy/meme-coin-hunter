@@ -44,6 +44,9 @@ export const AMBANG_NARASI = {
   // 27 Sep 2026 (boss "Ubah aja"): kartu PAIDBOT 04:53 menampilkan pesaing ber-holder 3 dan 2 (likuiditas tercatat → tingkat
   // bukti 0) di atas token asli ber-holder ratusan. Holder DIKETAHUI < ini = bukan kandidat (null = tak diketahui, tetap boleh).
   holderKandidatMin: 10,
+  // 27 Sep 2026 19:5x (boss "kamu yang putuskan"): kartu $ALGONLIN 19:28 dikirim dengan MC pemimpin $37 (token sudah −99,5 %).
+  // MC pemimpin DIKETAHUI (sesudah disegarkan) < ini = narasi mati → tanpa kartu. null = tak diketahui, tetap boleh.
+  mcKartuMin: 1_000,
 } as const;
 
 const JAM = 3_600_000;
@@ -421,6 +424,7 @@ export async function narasiMeledakTick(nowMs: number | AbortSignal = Date.now()
     }
     const pem = pilihan.pemimpin;
     if (!pem) { out.tanpaPemimpin++; continue; }
+    if (pem.mc !== null && pem.mc < AMBANG_NARASI.mcKartuMin) { out.tanpaPemimpin++; continue; }
     const kolSemua = [...new Set([pem, ...pilihan.pesaing].flatMap((k) => k.kol.map((x) => x.handle.toLowerCase())))].sort();
     const riwayat = (riwayatQ.all(pm.narasi, nowMs - cfg.jedaKartuJam * JAM * 2) as Array<{ pada: number; jenis: string; ca: string | null; posisi: number; kol_semua_json: string | null }>)
       .map((r) => ({ pada: r.pada, jenis: r.jenis, ca: r.ca, posisi: r.posisi, kolSemua: r.kol_semua_json ? (JSON.parse(r.kol_semua_json) as string[]) : [] }));
