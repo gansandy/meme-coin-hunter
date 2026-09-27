@@ -308,11 +308,25 @@ export interface DepsKatalis {
  *  sebelumnya katalis memakai risetNp.ambilRank() yang memanggil DUA order (volume + creation_timestamp) untuk sol
  *  saja; itu untuk radar riset-np, bukan katalis). cacheKey (tanpa timestamp/client_id) → berbagi cache 60 dtk
  *  dengan panggilan creation_timestamp/chain=sol milik risetNp.ambilRank() bila params sama persis. */
+// 28 Sep 2026: pemimpin KOYUKI (EhxGFdrH…, Meteora, 05:44 → $932K dalam 40 mnt) tak pernah masuk radar: 100 token TERBARU per menit
+// tidak menutup laju lahir token Solana. Tambahan: rank urut VOLUME 1 j tiap 5 mnt (sama dengan params riset-np → berbagi cache),
+// +0,2 panggilan GMGN/mnt. Token yang sedang meledak bertahan lama di urutan volume.
+let volumeSolTerakhir = 0;
+const JEDA_VOLUME_MS = 5 * 60_000;
 async function ambilRankKatalisChain(chainPath: "sol" | "bsc"): Promise<{ rank: BarisRank[]; galat: string | null }> {
+  const dasar = await ambilRankKatalisUrut(chainPath, "creation_timestamp");
+  if (chainPath !== "sol" || Date.now() - volumeSolTerakhir < JEDA_VOLUME_MS || rankDitahan()) return dasar;
+  volumeSolTerakhir = Date.now();
+  const vol = await ambilRankKatalisUrut("sol", "volume");
+  const unik = new Map<string, BarisRank>();
+  for (const t of [...dasar.rank, ...vol.rank]) if (!unik.has(t.address)) unik.set(t.address, t);
+  return { rank: [...unik.values()], galat: dasar.galat ?? (unik.size ? null : vol.galat) };
+}
+async function ambilRankKatalisUrut(chainPath: "sol" | "bsc", orderBy: "creation_timestamp" | "volume"): Promise<{ rank: BarisRank[]; galat: string | null }> {
   const key = kunciOpenApi();
   if (!key) return { rank: [], galat: "tanpa kunci GMGN" };
   if (rankDitahan()) return { rank: [], galat: "rank ditahan (401/403)" };
-  const params = { chain: chainPath, interval: "1h", order_by: "creation_timestamp", direction: "desc", limit: 100 };
+  const params = { chain: chainPath, interval: "1h", order_by: orderBy, direction: "desc", limit: 100 };
   const url = buildUrl("/v1/market/rank", params);
   try {
     const res = await getJson<{ code?: number; data?: { code?: number; data?: { rank?: BarisRank[] }; rank?: BarisRank[] } }>(url, {
