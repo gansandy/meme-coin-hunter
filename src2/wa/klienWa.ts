@@ -37,7 +37,7 @@ export async function sambungWa(opsi: { onQr?: (qr: string) => void; onTerbuka?:
   const { state, saveCreds } = await useMultiFileAuthState(DIR_AUTH);
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
   const sock: Soket & { ev: any } = makeWASocket({
-    auth: state, version, logger: pino({ level: "silent" }), browser: Browsers.ubuntu("MemeHunter"),
+    auth: state, version, logger: pino({ level: "warn" }), browser: Browsers.ubuntu("MemeHunter"),
     markOnlineOnConnect: false, syncFullHistory: false, generateHighQualityLinkPreview: false,
   });
   sock.ev.on("creds.update", saveCreds);
