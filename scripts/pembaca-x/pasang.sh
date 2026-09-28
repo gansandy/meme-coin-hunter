@@ -133,7 +133,7 @@ User=peramban
 Nice=10
 MemoryMax=300M
 TimeoutStartSec=600
-ExecStart=/usr/bin/node /opt/pembaca-x/pembaca.mjs
+ExecStart=/usr/local/bin/node /opt/pembaca-x/pembaca.mjs
 EOF
 unit pembaca-x.timer <<'EOF'
 [Unit]
