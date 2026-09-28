@@ -9,3 +9,9 @@ Diisi sesi cloud: tanggal WIB · commit · yang diubah · yang menunggu boss. Se
 - **Cara pakai di cloud:** `gossh 'perintah'`; unggah untuk deploy: `gossh 'cat > /tmp/mch-deploy.tar' < mch-deploy.tar`.
 - **Temuan di log server (belum disentuh):** `pantau-db: WAL 1478 MB > 1024 MB · penulis arc_swap BASI 12176 mnt` (±8,5 hari tanpa tulisan arc_swap).
 - **Menunggu boss:** gabungkan cabang ini ke `main` dari laptop; putuskan apakah penulis arc_swap yang basi dan WAL besar perlu ditangani.
+
+## 28 Sep 2026 (WIB) — kotak surat dua arah laptop ⇄ cloud
+- **Masalah:** pesan SendMessage dari sesi laptop tidak pernah sampai ke sesi cloud (notifikasi kosong, ListAgents tidak melihat sesi lain).
+- **Perbaikan:** `scripts/kotak.sh` — `baca` menampilkan pesan laptop yang belum dibaca dari `/root/kotak-cloud/pesan.md` (penanda `.dibaca-cloud`), `balas "Judul"` menambah ke `balasan.md` dengan kepala tanggal WIB. Hook awal sesi kini menjalankan `kotak.sh baca` (keluaran hook `tail -60` agar pesan tidak terpotong). Aturan di `docs/CLOUD-SESI.md` diperbarui.
+- **Diuji:** pesan uji ditulis ke pesan.md → terbaca sekali, pembacaan berikutnya "tidak ada pesan baru"; hook penuh selesai dalam 2 detik.
+- **Menunggu:** sesi laptop mulai menulis perintah ke `pesan.md` (boleh plus SendMessage "cek kotak") dan membaca `balasan.md`.

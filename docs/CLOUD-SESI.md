@@ -33,8 +33,12 @@ Sesi cloud TIDAK punya memori laptop (`~/.claude/projects/.../memory`) dan TIDAK
 - **Config server** (`config/config.json`) diubah hanya dengan skrip node + cadangan `.bak-<nama>`, dan dicatat di `docs/CATATAN-CLOUD.md`.
 - **Catatan:** sesi cloud menulis ringkasan kerja & keputusan di `docs/CATATAN-CLOUD.md` (tanggal, commit, apa yang diubah, yang menunggu boss). Sesi laptop membacanya dan memindahkan yang penting ke memori.
 
-## Komunikasi dua arah laptop ⇄ cloud (28 Sep)
-- Laptop → cloud: sesi laptop mengirim pesan langsung (ListAgents/SendMessage).
-- Cloud → laptop: sesi cloud tidak bisa mengirim pesan balik. SETIAP selesai menjawab/mengerjakan perintah dari laptop atau boss,
-  tambahkan balasan ke server: `gossh 'cat >> /root/kotak-cloud/balasan.md' <<'X'` berisi `## <tanggal WIB> · <judul>` lalu isi
-  ringkas (temuan, commit/cabang, yang menunggu keputusan). Jangan menimpa berkas, selalu tambah di akhir. Sesi laptop membacanya.
+## Komunikasi dua arah laptop ⇄ cloud (28 Sep) — kotak surat di server `/root/kotak-cloud/`
+Pesan langsung (SendMessage) laptop → cloud TERBUKTI bisa hilang diam-diam (kontainer cloud tidur/dimulai ulang), jadi yang dipegang adalah berkas di server:
+- **Laptop → cloud:** tambahkan di akhir `/root/kotak-cloud/pesan.md` (jangan menimpa), kepala `## <tanggal WIB> · <judul>` lalu isi perintah.
+  Contoh: `ssh memehunter "cat >> /root/kotak-cloud/pesan.md" <<'X'` … `X`. Sesudahnya BOLEH juga SendMessage singkat "cek kotak" untuk membangunkan sesi cloud.
+- **Cloud membaca:** otomatis di awal tiap sesi (hook → `scripts/kotak.sh baca`), dan setiap kali dibangunkan/diminta: `bash scripts/kotak.sh baca`
+  (hanya menampilkan baris baru; penanda di `/root/kotak-cloud/.dibaca-cloud`).
+- **Cloud → laptop:** SETIAP selesai mengerjakan perintah dari laptop atau boss: `bash scripts/kotak.sh balas "Judul" <<'X'` … `X`
+  (ditambahkan ke `/root/kotak-cloud/balasan.md` dengan kepala tanggal WIB: temuan, commit/cabang, yang menunggu keputusan). Sesi laptop membacanya.
+- Batasan: sesi cloud yang sedang tidur tidak membaca sendiri — pesan tetap aman di berkas dan terbaca begitu sesi cloud dibuka/dibangunkan.

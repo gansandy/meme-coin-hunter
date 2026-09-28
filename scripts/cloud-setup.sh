@@ -48,4 +48,6 @@ CEK='echo "cloud-setup: server OK, bot $(systemctl is-active memecoinhunter)"'
 if command -v ssh >/dev/null; then ssh -o BatchMode=yes -o ConnectTimeout=20 root@100.79.160.47 "$CEK"
 else timeout 60 gossh "$CEK" && echo "cloud-setup: tanpa openssh — pakai: gossh 'perintah'  (unggah: gossh 'cat > /tmp/x' < x)"
 fi || echo "cloud-setup: SSH ke server GAGAL — cek /tmp/tailscaled.log"
+# Kotak surat laptop → cloud: tampilkan pesan yang belum dibaca di awal sesi (lihat scripts/kotak.sh).
+bash scripts/kotak.sh baca 2>&1 || true
 exit 0
