@@ -1,5 +1,6 @@
 import { logger } from "./logger.js";
 import { dataGmgnDitahan } from "./jalurLive.js";
+import { catatKejadianGmgn } from "./kejadianGmgn.js";
 
 // Satu gerbang HTTP untuk semua API gratis: token-bucket per host + retry + cache.
 // Batas konservatif agar tidak pernah kena banned di API gratis.
@@ -124,6 +125,7 @@ export async function getJson<T = unknown>(url: string, opts: FetchOpts = {}): P
             hostBanUntil.set(host, Math.max(hostBanUntil.get(host) ?? 0, sampai));
             if (!sudahBan) {
               logger.warn({ host }, `${body.error ?? "429"} — host diputus sampai ${new Date(sampai).toLocaleTimeString("id-ID")}`);
+              catatKejadianGmgn({ pada: Date.now(), jenis: "ban", host, jalur: new URL(url).pathname, sampai });
             }
             // BAN = berhenti total. JANGAN coba lagi: percobaan ulang menabrak ban
             // dan memperpanjangnya. Ditandai supaya loop di bawah langsung keluar.
@@ -139,6 +141,7 @@ export async function getJson<T = unknown>(url: string, opts: FetchOpts = {}): P
         await new Promise((r) => setTimeout(r, wait));
         continue;
       }
+      if (res.status === 401 || res.status === 403) catatKejadianGmgn({ pada: Date.now(), jenis: res.status === 401 ? "401" : "403", host, jalur: new URL(url).pathname, sampai: null });
       if (!res.ok) throw new Error(`HTTP ${res.status} untuk ${url}`);
       const data = (await res.json()) as T;
       if (cacheTtlMs > 0) cache.set(cacheKey, { at: Date.now(), ttlMs: cacheTtlMs, data });
