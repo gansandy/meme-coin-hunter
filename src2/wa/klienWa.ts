@@ -150,6 +150,8 @@ export async function sambungWa(opsi: { onQr?: (qr: string) => void; onTerbuka?:
     }, 20_000);
 
     sock.ev.on("messages.upsert", async (ev: { messages: any[]; type: string }) => {
+      // DIAGNOSA 28 Sep 19:3x: sejak 17:14 tidak ada pesan WA tersimpan padahal grup ramai — catat tiap kiriman event (sementara).
+      logger.info(`WhatsApp event: ${ev.type} · ${ev.messages?.length ?? 0} pesan · ${[...new Set((ev.messages ?? []).map((x: any) => String(x.key?.remoteJid ?? "").split("@")[1] ?? "?"))].join(",")}`);
       for (const m of ev.messages) {
         try {
           const jid: string = m.key?.remoteJid ?? "";
