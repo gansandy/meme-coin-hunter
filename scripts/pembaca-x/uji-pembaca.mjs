@@ -44,6 +44,8 @@ console.log("== fungsi murni ==");
   uji("tantangan: URL alur login", tantangan("https://x.com/i/flow/login?redirect", false)?.startsWith("URL"));
   uji("tantangan: tombol login tampil", !!tantangan("https://x.com/elonmusk", true));
   uji("tanpa tantangan", tantangan("https://x.com/elonmusk", false) === null);
+  uji("tantangan: alur login baru /i/jf/onboarding (28 Sep, lolos sebelumnya)", !!tantangan("https://x.com/i/jf/onboarding/web?redirect_after_login=%2Fsearch&mode=login", false));
+  uji("tantangan: ?mode=login", !!tantangan("https://x.com/apa?mode=login", false));
   const g = giliran(["a", "b", "c", "d", "e"], 3, 3);
   uji("giliran bergulir melingkar", g.pilih.join() === "d,e,a" && g.idxBaru === 1, g);
   const it = itemRiset("So11111111111111111111111111111111111111112", ["x"], ["https://x.com/search?q=x"], tw);

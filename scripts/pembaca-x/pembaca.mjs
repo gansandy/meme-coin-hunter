@@ -82,7 +82,8 @@ export function saringBaru(tweets, handle, idTerakhir, n = KONFIG_BAKU.maksTweet
 
 /** Halaman menantang login? (URL alur login/akses akun, atau tombol login tampil). */
 export function tantangan(href, adaTombolLogin) {
-  if (/\/(i\/flow\/login|login|account\/access|i\/flow\/signup)\b/.test(href ?? "")) return `URL ${href}`;
+  // 28 Sep: X memakai alur baru /i/jf/onboarding/web?…mode=login — dulu lolos, pembaca terus jalan tanpa login (0 tweet)
+  if (/\/(i\/flow\/login|login|account\/access|i\/flow\/signup|i\/jf\/onboarding)\b/.test(href ?? "") || /[?&]mode=login\b/.test(href ?? "")) return `URL ${href}`;
   if (adaTombolLogin) return "tombol login tampil (belum login / sesi habis)";
   return null;
 }
@@ -188,7 +189,7 @@ export async function bukaChrome(k) {
         if (pertama && Date.now() - pertama > 2_000) break;
         if (Date.now() - mulai > 6_000 && !hasil.length) {
           const c = await s.kirim("Runtime.evaluate", { returnByValue: true,
-            expression: `({ href: location.href, login: !!document.querySelector('[data-testid="loginButton"],[data-testid="LoginForm_Login_Button"],a[href="/login"]') })` });
+            expression: `({ href: location.href, login: !!document.querySelector('[data-testid="loginButton"],[data-testid="LoginForm_Login_Button"],[data-testid="signupButton"],a[href="/login"],a[href*="/i/flow/login"],iframe[src*="accounts.google.com/gsi"]') })` });
           const t = tantangan(c.result?.value?.href, c.result?.value?.login);
           if (t) throw new Tantangan(t);
         }
@@ -210,7 +211,7 @@ export async function putaran() {
   if (st.tantangan && Date.now() - st.cekLoginPada < k.cekLoginUlangMs) { log(`berhenti: X menantang login sejak ${st.tantangan.pada} (${st.tantangan.alasan}) — cek ulang ≥ 60 mnt`); return; }
   st.cekLoginPada = Date.now();
   const c = await bukaChrome(k);
-  let halaman = 0;
+  let halaman = 0, terbacaTimeline = 0;
   const jeda = async () => { if (halaman++) await tidur(acak(k.jedaMs)); };
   try {
     // a) KOL
@@ -223,6 +224,7 @@ export async function putaran() {
     for (const { handle, tweetIdTerakhir } of g1.pilih) {
       await jeda();
       const tw = await c.kunjungi(`https://x.com/${encodeURIComponent(handle)}`);
+      terbacaTimeline += tw.length;
       const baru = saringBaru(tw, handle, tweetIdTerakhir ?? st.idTerakhir[handle] ?? null);
       for (const t of baru) posting.push({ handle: handle.toLowerCase(), tweetId: t.id, waktu: t.waktu, teks: t.teks, url: `https://x.com/${handle}/status/${t.id}` });
       if (baru[0]) st.idTerakhir[handle] = baru[0].id;
@@ -236,6 +238,7 @@ export async function putaran() {
     for (const handle of g2.pilih) {
       await jeda();
       const tw = await c.kunjungi(`https://x.com/${encodeURIComponent(handle)}`);
+      terbacaTimeline += tw.length;
       const kunci = `tokoh:${handle}`;
       const baru = saringBaru(tw, handle, st.idTerakhir[kunci] ?? null);
       for (const t of baru) cuitan.push({ handle: handle.toLowerCase(), tweetId: t.id, waktu: t.waktu, teks: t.teks, url: `https://x.com/${handle}/status/${t.id}` });
@@ -243,6 +246,9 @@ export async function putaran() {
       log(`tokoh @${handle}: ${tw.length} tweet terbaca, ${baru.length} baru`);
     }
     antreKeluar(k, "tokoh", cuitan);
+    // Pengaman (28 Sep): timeline akun aktif selalu berisi tweet bila login. 0 tweet di SEMUA timeline = hampir pasti belum
+    // login / dibatasi → berhenti sebelum riset, supaya bot tidak menerima hasil "0 tweet = sepi" yang palsu.
+    if (terbacaTimeline === 0 && g1.pilih.length + g2.pilih.length > 0) throw new Tantangan("0 tweet di semua timeline (belum login / dibatasi X)");
     // b) RISET X (antrean diambil dari bot; tanpa gerbang bot → dilewati)
     const ar = bot(k, `xriset-antre ${k.perPutaran.riset}`);
     let antre = [];
