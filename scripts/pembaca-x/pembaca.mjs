@@ -27,7 +27,9 @@ const KONFIG_BAKU = {
   cekLoginUlangMs: 60 * MENIT,
   maksTweetPerHandle: 20,
 };
-const POLA_GRAPHQL = /\/i\/api\/graphql\/[^/]+\/(UserTweets|UserTweetsAndReplies|SearchTimeline)\b/;
+// 29 Sep: timeline profil kini lewat operasi `UserOriginalsTimeline` (dulu `UserTweets`) → pola dibuat umum: operasi apa pun
+// yang namanya berakhiran Tweets/Timeline (UserTweets, UserOriginalsTimeline, SearchTimeline, …). Isi tetap disaring tweetDariGraphql.
+export const POLA_GRAPHQL = /\/i\/api\/graphql\/[^/]+\/\w*(Tweets|Timeline)\w*(\?|$)/;
 const BLOKIR = ["*.jpg*", "*.jpeg*", "*.png*", "*.webp*", "*.gif*", "*.mp4*", "*.m3u8*", "*video.twimg.com*", "*pbs.twimg.com/media*", "*.woff*"];
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -59,7 +61,9 @@ export function tweetDariGraphql(json) {
         out.set(id, {
           id, teks, waktu, retweet: !!leg.retweeted_status_result || /^RT @/.test(leg.full_text),
           penulis: {
-            username, followers: angka(ul.followers_count), following: angka(ul.friends_count), tweets: angka(ul.statuses_count),
+            // 29 Sep: X memindahkan angka profil ke relationship_counts / tweet_counts (legacy kosong) — baca keduanya
+            username, followers: angka(ul.followers_count ?? user.relationship_counts?.followers),
+            following: angka(ul.friends_count ?? user.relationship_counts?.following), tweets: angka(ul.statuses_count ?? user.tweet_counts?.tweets),
             dibuat: waktuIso(user.core?.created_at ?? ul.created_at),
           },
         });
@@ -246,9 +250,9 @@ export async function putaran() {
       log(`tokoh @${handle}: ${tw.length} tweet terbaca, ${baru.length} baru`);
     }
     antreKeluar(k, "tokoh", cuitan);
-    // Pengaman (28 Sep): timeline akun aktif selalu berisi tweet bila login. 0 tweet di SEMUA timeline = hampir pasti belum
-    // login / dibatasi → berhenti sebelum riset, supaya bot tidak menerima hasil "0 tweet = sepi" yang palsu.
-    if (terbacaTimeline === 0 && g1.pilih.length + g2.pilih.length > 0) throw new Tantangan("0 tweet di semua timeline (belum login / dibatasi X)");
+    // 29 Sep: "0 tweet di semua timeline" BUKAN bukti belum login (penyebabnya ternyata nama operasi GraphQL X berubah) — hanya
+    // dicatat. Tantangan login hanya dari URL onboarding/mode=login atau tombol login (lihat kunjungi).
+    if (terbacaTimeline === 0 && g1.pilih.length + g2.pilih.length > 0) log("PERINGATAN: 0 tweet di semua timeline profil — cek nama operasi GraphQL X");
     // b) RISET X (antrean diambil dari bot; tanpa gerbang bot → dilewati)
     const ar = bot(k, `xriset-antre ${k.perPutaran.riset}`);
     let antre = [];

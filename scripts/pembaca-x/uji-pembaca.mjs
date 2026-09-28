@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { waktuIso, tweetDariGraphql, saringBaru, tantangan, giliran, itemRiset, bukaChrome, Tantangan } from "./pembaca.mjs";
+import { waktuIso, tweetDariGraphql, saringBaru, tantangan, giliran, itemRiset, bukaChrome, Tantangan, POLA_GRAPHQL } from "./pembaca.mjs";
 import { frame, buatPengurai } from "./cdp.mjs";
 
 let lulus = 0, gagal = 0;
@@ -36,6 +36,11 @@ console.log("== fungsi murni ==");
   uji("semua tweet ditemukan rekursif (termasuk terbungkus & yang di-retweet)", ids.length === 6 && ids.includes("1971000000000000002") && ids.includes("1971000000000000001"), ids);
   const e5 = tw.find((t) => t.id === "1971000000000000005");
   uji("profil penulis bentuk baru (user.core) + angka", e5?.penulis.username === "elonmusk" && e5.penulis.followers === 1000 && e5.penulis.dibuat === "2006-03-21T20:50:14.000Z", e5);
+  const baru29 = tweetDariGraphql({ x: { __typename: "Tweet", rest_id: "1971000000000000009", legacy: { full_text: "halo", created_at: "Sun Sep 28 02:50:37 +0000 2026" },
+    core: { user_results: { result: { __typename: "User", core: { screen_name: "SMOKENSHIT", created_at: "Fri Nov 12 09:02:11 +0000 2021" },
+      relationship_counts: { followers: 2666, following: 989 }, tweet_counts: { tweets: 25196, media_tweets: 4583 } } } } } });
+  uji("bentuk user 29 Sep (relationship_counts / tweet_counts, tanpa legacy) → angka profil terbaca",
+    baru29[0]?.penulis.followers === 2666 && baru29[0].penulis.following === 989 && baru29[0].penulis.tweets === 25196 && baru29[0].penulis.dibuat === "2021-11-12T09:02:11.000Z", baru29[0]);
   uji("bentuk lama (legacy.screen_name) juga terbaca", tw.find((t) => t.id === "1971000000000000006")?.penulis.username === "lain");
   uji("note_tweet memakai teks panjang utuh", tw.find((t) => t.id === "1971000000000000003")?.teks === "teks panjang utuh");
   const baru = saringBaru(tw, "ElonMusk", "1971000000000000002");
@@ -44,6 +49,10 @@ console.log("== fungsi murni ==");
   uji("tantangan: URL alur login", tantangan("https://x.com/i/flow/login?redirect", false)?.startsWith("URL"));
   uji("tantangan: tombol login tampil", !!tantangan("https://x.com/elonmusk", true));
   uji("tanpa tantangan", tantangan("https://x.com/elonmusk", false) === null);
+  uji("pola GraphQL: UserOriginalsTimeline (profil, 29 Sep), UserTweets, SearchTimeline tertangkap",
+    ["UserOriginalsTimeline", "UserTweets", "SearchTimeline"].every((op) => POLA_GRAPHQL.test(`https://x.com/i/api/graphql/abc/${op}?variables=1`)));
+  uji("pola GraphQL: UserByScreenName / ViewerBadgeCounts / TimelineX palsu di path lain tidak", !POLA_GRAPHQL.test("https://x.com/i/api/graphql/abc/UserByScreenName?v=1")
+    && !POLA_GRAPHQL.test("https://x.com/i/api/graphql/abc/ViewerBadgeCounts?v=1") && !POLA_GRAPHQL.test("https://x.com/i/api/1.1/flow/timeline.json"));
   uji("tantangan: alur login baru /i/jf/onboarding (28 Sep, lolos sebelumnya)", !!tantangan("https://x.com/i/jf/onboarding/web?redirect_after_login=%2Fsearch&mode=login", false));
   uji("tantangan: ?mode=login", !!tantangan("https://x.com/apa?mode=login", false));
   const g = giliran(["a", "b", "c", "d", "e"], 3, 3);
@@ -74,9 +83,9 @@ if (!chrome || !fs.existsSync(chrome)) {
 } else {
   console.log("== ujung-ke-ujung: Chromium sungguhan + server tiruan ==");
   const srv = http.createServer((req, res) => {
-    if (req.url.startsWith("/i/api/graphql/AbC/UserTweets")) { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(gql)); return; }
+    if (req.url.startsWith("/i/api/graphql/AbC/UserOriginalsTimeline")) { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(gql)); return; }
     if (req.url.startsWith("/gambar.png")) { res.writeHead(200, { "content-type": "image/png" }); res.end("x"); srv.gambar = (srv.gambar ?? 0) + 1; return; }
-    if (req.url.startsWith("/profil")) { res.writeHead(200, { "content-type": "text/html" }); res.end(`<img src="/gambar.png"><script>fetch('/i/api/graphql/AbC/UserTweets?variables=1')</script>`); return; }
+    if (req.url.startsWith("/profil")) { res.writeHead(200, { "content-type": "text/html" }); res.end(`<img src="/gambar.png"><script>fetch('/i/api/graphql/AbC/UserOriginalsTimeline?variables=1')</script>`); return; }
     if (req.url.startsWith("/dinding")) { res.writeHead(200, { "content-type": "text/html" }); res.end(`<a data-testid="loginButton" href="/login">Masuk</a>`); return; }
     res.writeHead(404); res.end();
   });
@@ -97,9 +106,12 @@ if (!chrome || !fs.existsSync(chrome)) {
     uji("dinding login → Tantangan (berhenti)", t instanceof Tantangan && /tombol login/.test(t.message), String(t));
     await c.tutup();
   } finally {
+    const keluar = new Promise((r) => proses.once("exit", r));
     proses.kill("SIGKILL");
+    await Promise.race([keluar, new Promise((r) => setTimeout(r, 3000))]);
     srv.close();
-    fs.rmSync(profil, { recursive: true, force: true });
+    // 29 Sep: di server, anak proses Chrome masih menulis ke profil sesaat → ENOTEMPTY; coba ulang, sisa di /tmp tidak menggagalkan uji
+    try { fs.rmSync(profil, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch (e) { console.log(`  (profil uji tertinggal: ${profil} — ${e.code})`); }
   }
 }
 
