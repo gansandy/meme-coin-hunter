@@ -3,14 +3,14 @@
 // diupdate seiring waktu dengan penemuan baru"). Praregistrasi: docs/riset/skrip/dompet-alpha/PRAREG-DOMPET-ALPHA.md.
 //
 // Job `pra-pump` (tiap 30 mnt, berat):
-//   1) RUNNER — token Solana/BSC/Robinhood/Base yang dalam 24 jam naik ≥ 5× dari harga dasar (token_snapshots, tanpa API).
+//   1) RUNNER — token Solana/BSC/Robinhood yang dalam 24 jam naik ≥ 5× dari harga dasar (token_snapshots, tanpa API).
 //      MENIT PUMP MULAI = awal jendela ≤ 15 mnt tempat harga pertama kali naik ≥ 50 % sesudah dasar (buku PELAJARAN: label
 //      boleh melihat sesudahnya; JANGAN dipakai sebagai fitur real-time) → pump_runner.
 //   2) PEMBELI — top trader GMGN tiap runner baru (≤ 8 runner/tick, 1 panggilan/runner) → pump_pembeli dengan peran
 //      AWAL/PRA_PUMP/DINI/SAAT_PUMP/TELAT; dev, pool & akun non-trader (nama/tag vault/authority/launchpad/exchange) dibuang;
 //      sniper/bundler murni dibuang KECUALI menjual cepat ke pump (dicatat bahaya=1). Pemegang buy $0 (transfer) tercatat
 //      tetapi BUKAN bukti AWAL/PRA_PUMP untuk ALPHA/INSIDER (v2).
-//   2b) PEMBELI TAPE (28 Sep, P2) — beli runner yang sudah terekam gratis (dt_tape, wb_tape, rh_tape, rh_swap, cepat_deteksi)
+//   2b) PEMBELI TAPE (28 Sep, P2) — beli runner yang sudah terekam gratis (dt_tape, wb_tape, rh_tape, rh_swap, bsc_tape, cepat_deteksi)
 //      → pump_pembeli (INSERT OR IGNORE, tag tape:<sumber>), sekali per runner, tanpa API.
 //   3) PERCOBAAN (penyebut, anti-survivorship) — wallet kandidat (AWAL/PRA_PUMP di ≥ 2 runner): token LAIN yang dibeli dari
 //      sumber tanpa biaya (rh_tape, dt_tape, wb_tape, cepat_deteksi, kol_alert via handle, buku_call_wallet, wallet_play)
@@ -44,8 +44,8 @@ export const CEPAT_TAMBAH_DOMPET = true;     // wallet INSIDER/ALPHA Solana ikut
 // pPop tidak dari wallet_play.
 export const AMBANG_PRA_PUMP = {
   versi: "v2",
-  // 28 Sep (P2a): + base — semua chain yang punya token_snapshots (arc dilewati: boss tidak memakai Arc, 4 token)
-  chains: ["solana", "bsc", "robinhood", "base"] as string[],
+  // 28 Sep (koreksi boss): fokus BNB (BSC) + Solana — didahulukan di langkah pembeli (lihat PRIORITAS_CHAIN); Arc tidak diperluas.
+  chains: ["solana", "bsc", "robinhood"] as string[],
   // runner
   runnerX: 5, jendelaRunnerMs: 24 * JAM,
   pumpNaikX: 1.5, pumpJendelaMs: 15 * MENIT,
@@ -88,6 +88,8 @@ export const AMBANG_PRA_PUMP = {
   cepatSlotDompet: 30, // 27 Sep: 15 → 30 (INSIDER/ALPHA + pembeli-dasar berulang)
 };
 const A = AMBANG_PRA_PUMP;
+/** Urutan kerja runner (28 Sep, koreksi boss "fokus BNB"): BSC & Solana didahulukan sebelum puncak_x. Klausa ORDER BY. */
+const PRIORITAS_CHAIN = "(chain IN ('bsc','solana')) DESC, (chain = 'bsc') DESC";
 
 export type Peran = "AWAL" | "PRA_PUMP" | "DINI" | "SAAT_PUMP" | "TELAT";
 export type KelasDompet = "BAHAYA" | "INSIDER" | "ALPHA" | "KOL" | "PAUS" | "PENAHAN" | "SCALPER" | "BIASA";
@@ -510,7 +512,7 @@ export interface DepsPraPump {
 export async function pembeliTick(nowMs: number, deps: DepsPraPump, anggaran: AnggaranApi, db: Database.Database = getDb()): Promise<{ runner: number; pembeli: number; dibuang: number; panggilan: number }> {
   const hasil = { runner: 0, pembeli: 0, dibuang: 0, panggilan: 0 };
   const rows = db.prepare(`SELECT chain, ca, t_lahir, t_pump_mulai, t_puncak, supply, creator, n_pembeli FROM pump_runner
-    WHERE pembeli_dicek_pada IS NULL AND t_pump_mulai <= ? ORDER BY puncak_x DESC LIMIT ?`)
+    WHERE pembeli_dicek_pada IS NULL AND t_pump_mulai <= ? ORDER BY ${PRIORITAS_CHAIN}, puncak_x DESC LIMIT ?`)
     .all(nowMs - A.tungguSesudahPumpMs, A.maksRunnerPerTick) as Array<{ chain: string; ca: string; t_lahir: number | null; t_pump_mulai: number; t_puncak: number; supply: number | null; creator: string | null; n_pembeli: number | null }>;
   const ins = db.prepare(`INSERT OR REPLACE INTO pump_pembeli (chain, ca, wallet, t_masuk, t_keluar, menit_relatif_pump, peran, mc_masuk, buy_usd, sell_usd, sold_pct, profit_usd, tags, funder, bahaya, alasan_bahaya, dicatat_pada)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
@@ -579,6 +581,10 @@ export function beliTapeRunner(db: Database.Database, chain: string, ca: string,
     dorong(db.prepare(`SELECT lower(wallet) w, MIN(pada) t, SUM(usd) u FROM rh_swap WHERE token = ? AND pada BETWEEN ? AND ? AND arah = 1 AND wallet IS NOT NULL
       GROUP BY lower(wallet)`).all(caN, dari, sampai) as Array<{ w: string; t: number; u: number | null }>, "rh_swap");
   }
+  // bsc_tape (bsctrenches, kolektor trenches-bsc): token bisa ber-checksum → lower(token); tabel kecil (1.739 baris, beku sejak
+  // 19 Sep karena kolektor mati) — bila kolektor dinyalakan lagi dan tabel membesar, tambah indeks lower(token).
+  if (chain === "bsc") dorong(db.prepare(`SELECT lower(wallet) w, MIN(ts_ms) t, SUM(usd) u, MIN(mcap) mc FROM bsc_tape WHERE lower(token) = ? AND ts_ms BETWEEN ? AND ? AND side = 'buy'
+    GROUP BY lower(wallet)`).all(caN, dari, sampai) as Array<{ w: string; t: number; u: number | null; mc: number | null }>, "bsc_tape");
   // cepat_deteksi kecil (ribuan baris) — tanpa indeks token pun murah
   if (chain === "solana") dorong(db.prepare(`SELECT wallet w, MIN(COALESCE(waktu_blok, waktu_deteksi)) t, SUM(usd) u FROM cepat_deteksi WHERE token = ?
     AND COALESCE(waktu_blok, waktu_deteksi) BETWEEN ? AND ? GROUP BY wallet`).all(ca, dari, sampai) as Array<{ w: string; t: number; u: number | null }>, "cepat");
@@ -597,7 +603,7 @@ export function beliTapeRunner(db: Database.Database, chain: string, ca: string,
 export async function pembeliTapeTick(nowMs: number, db: Database.Database = getDb()): Promise<{ runner: number; pembeli: number; praPump: number }> {
   const hasil = { runner: 0, pembeli: 0, praPump: 0 };
   const rows = db.prepare(`SELECT chain, ca, t_lahir, t_pump_mulai, t_puncak, supply, creator FROM pump_runner
-    WHERE tape_dicek_pada IS NULL AND t_pump_mulai <= ? ORDER BY t_pump_mulai DESC LIMIT ?`)
+    WHERE tape_dicek_pada IS NULL AND t_pump_mulai <= ? ORDER BY ${PRIORITAS_CHAIN}, t_pump_mulai DESC LIMIT ?`)
     .all(nowMs - A.tungguSesudahPumpMs, A.tapeRunnerPerTick) as Array<{ chain: string; ca: string; t_lahir: number | null; t_pump_mulai: number; t_puncak: number; supply: number | null; creator: string | null }>;
   const ins = db.prepare(`INSERT OR IGNORE INTO pump_pembeli (chain, ca, wallet, t_masuk, t_keluar, menit_relatif_pump, peran, mc_masuk, buy_usd, sell_usd, sold_pct, profit_usd, tags, funder, bahaya, alasan_bahaya, dicatat_pada)
     VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, NULL, NULL, ?, NULL, 0, NULL, ?)`);
@@ -1056,6 +1062,8 @@ const SUMBER_TAPE: Array<{ nama: string; kv: string; sql: string; beli: (r: Bari
   { nama: "rh_tape", kv: "dompet_sinyal_kursor_rh", sql: "SELECT id, wallet, token ca, ts_ms ts, usd, chain, side, mcap mc FROM rh_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "buy", jual: (r) => r.side === "sell" },
   { nama: "dt_tape", kv: "dompet_sinyal_kursor_dt", sql: "SELECT id, wallet_chain wallet, token ca, ts, usd, chain, side, kind, mcap mc FROM dt_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "buy" && r.kind === "swap", jual: (r) => r.side === "sell" && r.kind === "swap" },
   { nama: "wb_tape", kv: "dompet_sinyal_kursor_wb", sql: "SELECT id, wallet, token_address ca, ts_ms ts, usd, chain, side FROM wb_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "BUY", jual: (r) => r.side === "SELL" },
+  // 28 Sep (fokus BNB): tape BSC — aktif begitu kolektor trenches-bsc hidup lagi
+  { nama: "bsc_tape", kv: "dompet_sinyal_kursor_bsc", sql: "SELECT id, wallet, token ca, ts_ms ts, usd, chain, side, mcap mc FROM bsc_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "buy", jual: (r) => r.side === "sell" },
 ];
 /** Token berkartu 🧬 yang masih disusul (P2c): susulan hanya ≤ 72 jam sesudah kartu. */
 export const SUSUL_JENDELA_MS = 72 * JAM;
@@ -1224,6 +1232,8 @@ function hitungRingkas(db: Database.Database, nowMs: number) {
  */
 export interface LaporanKandidat {
   insider: number; alpha: number; hampirAlpha: number; hampirInsider: number;
+  /** 28 Sep (koreksi boss): ALPHA/INSIDER & runner per chain — BSC & Solana didahulukan. */
+  perChain: Array<{ chain: string; alpha: number; insider: number; runner: number; pembeli: number }>;
   hitAlpha: { hit: number; n: number }; hitHampirAlpha: { hit: number; n: number }; hitHampirInsider: { hit: number; n: number };
 }
 export function laporanKandidat(db: Database.Database = getDb(), a = A): LaporanKandidat {
@@ -1235,7 +1245,13 @@ export function laporanKandidat(db: Database.Database = getDb(), a = A): Laporan
   const n = (where: string, ...arg: unknown[]) => (db.prepare(`SELECT COUNT(*) n FROM dompet_skor s WHERE ${where}`).get(...arg) as { n: number }).n;
   const wA = "s.kelas NOT IN ('INSIDER','ALPHA','BAHAYA') AND s.n_awal_pra >= ?";
   const wI = "s.kelas NOT IN ('INSIDER','BAHAYA') AND s.n_pra15 >= ?";
+  const perChain = a.chains.map((chain) => ({
+    chain, alpha: n("s.kelas = 'ALPHA' AND s.chain = ?", chain), insider: n("s.kelas = 'INSIDER' AND s.chain = ?", chain),
+    runner: (db.prepare("SELECT COUNT(*) n FROM pump_runner WHERE chain = ?").get(chain) as { n: number }).n,
+    pembeli: (db.prepare("SELECT COUNT(*) n FROM pump_pembeli WHERE chain = ?").get(chain) as { n: number }).n,
+  })).sort((x, y) => (y.chain === "bsc" ? 1 : 0) - (x.chain === "bsc" ? 1 : 0));
   return {
+    perChain,
     insider: n("s.kelas = 'INSIDER'"), alpha: n("s.kelas = 'ALPHA'"),
     hampirAlpha: n(wA, a.alphaMinRunner), hampirInsider: n(wI, a.insiderMinRunner - 1),
     hitAlpha: hitDari("s.kelas = 'ALPHA'"), hitHampirAlpha: hitDari(wA, a.alphaMinRunner), hitHampirInsider: hitDari(wI, a.insiderMinRunner - 1),
@@ -1244,7 +1260,8 @@ export function laporanKandidat(db: Database.Database = getDb(), a = A): Laporan
 const persen = (x: { hit: number; n: number }) => (x.n ? `${((100 * x.hit) / x.n).toFixed(0)} % (${x.hit}/${x.n})` : "— (0)");
 /** Satu baris kandidat (teks polos). */
 export function barisKandidat(k: LaporanKandidat): string {
-  return `Kandidat: hampir ALPHA ${k.hampirAlpha} (hit ${persen(k.hitHampirAlpha)}) · hampir INSIDER ${k.hampirInsider} (hit ${persen(k.hitHampirInsider)}) · ALPHA ${k.alpha} (hit ${persen(k.hitAlpha)}) · INSIDER ${k.insider}`;
+  return `Kandidat: hampir ALPHA ${k.hampirAlpha} (hit ${persen(k.hitHampirAlpha)}) · hampir INSIDER ${k.hampirInsider} (hit ${persen(k.hitHampirInsider)}) · ALPHA ${k.alpha} (hit ${persen(k.hitAlpha)}) · INSIDER ${k.insider}` +
+    `\nPer chain: ${k.perChain.map((c) => `${c.chain.toUpperCase()} ALPHA ${c.alpha} / INSIDER ${c.insider} (runner ${c.runner}, pembeli ${c.pembeli})`).join(" · ")}`;
 }
 
 /** Satu baris untuk laporan harian (teks polos, aman untuk Markdown lama Telegram). */

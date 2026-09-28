@@ -20,3 +20,10 @@ Diisi sesi cloud: tanggal WIB · commit · yang diubah · yang menunggu boss. Se
 - Semua di job `dompet-sinyal`/`pra-pump` yang sudah ada (tidak perlu ubah jobIzin). Migrasi 157 hanya CREATE/ADD COLUMN.
 - **Uji:** `uji-laporan-insider.ts` 53 lulus, `uji-pra-pump.ts` 101 lulus (setup ditambah penanda harian), typecheck lulus. Pratinjau baca-saja di server: `src2/alat/pratinjau-insider.ts` (DB readonly + tabel TEMP, tanpa GMGN).
 - **Menunggu boss:** deploy (restart); tambah wallet pilihan lain via kv `dompet_pilihan`.
+
+## 28 Sep 2026 (WIB) — koreksi boss 08:5x untuk P1 & P2 (fokus BNB, Arc tidak diperluas) · cabang `claude/laporan-insider`
+- **Arc:** P1 tidak memperluas Arc — hanya berhenti memantau arc_swap karena job-nya memang mati (arcSwap.aktif=false, tak di jobIzin). Tak ada beban. `base` yang sempat ditambah ke chain runner DIBUANG lagi.
+- **Kode:** runner BSC lalu Solana didahulukan di langkah GMGN & tape (uji: anggaran 1 panggilan → BSC 6× diproses sebelum Solana 50×); `bsc_tape` jadi sumber pembeli pra-pump + sinyal/susulan; laporan kandidat per chain (ALPHA/INSIDER, runner, pembeli).
+- **Data BSC di server (28 Sep, baca saja) — penghambat utama:** `bsc_tape` beku sejak 19 Sep (trenches.aktif=false, `trenches-bsc` tak di jobIzin); wb_tape & dt_tape BSC 0 baris 7 hari; token BSC diperbarui ±10–30/hari (gmgn:flap, call:smart-money, gecko); pump_runner BSC 1; ALPHA per chain: SOL 20, RH 0, BSC 0.
+- **Usulan (butuh boss, config server):** (1) nyalakan kolektor gratis bsctrenches: `trenches.aktif=true`, `trenches.arc.aktif=false` (Arc tidak diperluas), `trenches.bsc.aktif=true`, jobIzin + `"trenches-bsc"`; (2) tambah BSC ke radar token GMGN (rank/trending) agar runner BSC terdeteksi — hemat, sesuai anggaran; (3) QuickNode BSC (berbayar) hanya untuk pembeli awal per runner BSC (log Transfer [lahir, pump]) — ±1–3 panggilan/runner, runner BSC kini ±0–3/hari; belum diimplementasi.
+- **Uji:** uji-laporan-insider 56 lulus, uji-pra-pump 101 lulus, typecheck lulus.

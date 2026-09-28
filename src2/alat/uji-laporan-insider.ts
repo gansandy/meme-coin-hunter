@@ -4,7 +4,7 @@
 import Database from "better-sqlite3";
 import { jalankanMigrasiKe, _pakaiDbUntukUji, kvSetJson } from "../db/database.js";
 import {
-  pembeliTapeTick, laporanKandidat, barisKandidat, susunKartuSinyal, rataTertimbangUsd, usdRingkas, dompetSinyalTick, _resetSinyalUntukUji,
+  pembeliTapeTick, pembeliTick, AnggaranApi, laporanKandidat, barisKandidat, susunKartuSinyal, rataTertimbangUsd, usdRingkas, dompetSinyalTick, _resetSinyalUntukUji,
   type DepsSinyal, type TitikHarga,
 } from "../belajar/bukuPraPump.js";
 import {
@@ -73,6 +73,25 @@ console.log("== a) pembeli pra-pump dari tape gratis ==");
   uji("tick berikutnya: runner yang sudah dicek tape tidak diulang", h2.runner === 0, h2);
   const h3 = await pembeliTapeTick(T + 25 * M, db);
   uji("runner SEGAR diproses sesudah 30 mnt", h3.runner === 1, h3);
+}
+
+console.log("== fokus BNB: BSC didahulukan, bsc_tape ==");
+{
+  const db = baruDb();
+  const tP = T - 2 * J;
+  db.prepare(`INSERT INTO pump_runner (chain, ca, t_lahir, t_dasar, harga_dasar, t_pump_mulai, puncak_x, t_puncak, ditemukan_pada, diperbarui_pada) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`)
+    .run("solana", "SOLBESAR", tP - 3 * J, tP - J, tP, 50, tP + 30 * M, tP, tP);
+  db.prepare(`INSERT INTO pump_runner (chain, ca, t_lahir, t_dasar, harga_dasar, t_pump_mulai, puncak_x, t_puncak, ditemukan_pada, diperbarui_pada) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`)
+    .run("bsc", "0xbsc0000000000000000000000000000000000001", tP - 3 * J, tP - J, tP, 6, tP + 30 * M, tP, tP);
+  const dipanggil: string[] = [];
+  await pembeliTick(T, { ambilTopTraders: async (_c, ca) => { dipanggil.push(ca); return []; }, bolehPanggil: () => true }, new AnggaranApi(1), db);
+  uji("anggaran 1 panggilan: runner BSC (6×) didahulukan atas Solana (50×)", dipanggil.join() === "0xbsc0000000000000000000000000000000000001", dipanggil);
+  db.prepare("INSERT INTO bsc_tape (id_sumber, ts_ms, side, usd, wallet, token, mcap, diterima_pada) VALUES ('b1', ?, 'buy', 300, '0xBEEF', '0xBSC0000000000000000000000000000000000001', 40000, 0)").run(tP - 7 * M);
+  await pembeliTapeTick(T, db);
+  const pb = db.prepare("SELECT peran, buy_usd, tags FROM pump_pembeli WHERE chain = 'bsc' AND wallet = '0xbeef'").get() as { peran: string; buy_usd: number; tags: string } | undefined;
+  uji("bsc_tape (token ber-checksum) → pembeli PRA_PUMP BSC", pb?.peran === "PRA_PUMP" && pb.buy_usd === 300 && pb.tags === "tape:bsc_tape", pb);
+  const k = laporanKandidat(db);
+  uji("laporan per chain: BSC di depan, runner & pembeli terhitung", k.perChain[0]?.chain === "bsc" && k.perChain[0].runner === 1 && k.perChain[0].pembeli === 1 && barisKandidat(k).includes("Per chain: BSC ALPHA 0 / INSIDER 0 (runner 1, pembeli 1)"), barisKandidat(k));
 }
 
 console.log("== a) kandidat hampir lolos ==");
