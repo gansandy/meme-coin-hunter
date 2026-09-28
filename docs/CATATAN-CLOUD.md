@@ -40,3 +40,9 @@ Diisi sesi cloud: tanggal WIB · commit · yang diubah · yang menunggu boss. Se
 - Pratinjau baca-saja di server (`src2/alat/pratinjau-evaluator.ts`, DB readonly): USUL MATIKAN narasi_kartu (n 52, −32 %), conv_kartu3x_semua (n 24, −25 %), conv_tangga_t1 (n 23, −9 %); 16 grup lain sampel < 20. Laporan direktur 30 mnt terakhir berisi 4 klaster, 2 narasi, 3+3 paper NP, 1 conviction, 1 X MONEY.
 - **Uji:** `uji-laporan-direktur.ts` 34 lulus (termasuk fetch tiruan: 401/429 GMGN tercatat, host lain tidak), `uji-katalis.ts` 149 lulus, typecheck lulus.
 - **Menunggu boss/laptop:** tambahkan `"laporan-direktur"` dan `"evaluator-harian"` ke `hanyaData.jobIzin` di config SERVER (skrip node + cadangan .bak) lalu deploy; tanpa itu job ditolak MODE HANYA DATA.
+
+## 28 Sep 2026 (WIB) — P4 pembaca X server browser · cabang `claude/pembaca-x`
+- `gossh -host browser` / `-pindai`; kunci host browser disematkan (SHA256:LxkWYaE7mtlyL3x3SwPA2Q0vuWGFoMltr7jgptt5pnQ).
+- `scripts/pembaca-x/`: cdp.mjs (CDP tanpa dependensi), pembaca.mjs, pasang.sh, uji-pembaca.mjs (20 lulus, termasuk Chromium sungguhan).
+- Bot: src2/alat/pembaca-masuk.sh, x-tokoh-masuk.ts, belajar/xTokoh.ts, migrasi 159 x_tokoh (uji 7 lulus). Petunjuk: docs/PEMBACA-X.md.
+- Temuan keamanan server browser: root + kata sandi SSH di IP publik, ufw nonaktif.
