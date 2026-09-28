@@ -9,3 +9,10 @@ Diisi sesi cloud: tanggal WIB · commit · yang diubah · yang menunggu boss. Se
 - **Cara pakai di cloud:** `gossh 'perintah'`; unggah untuk deploy: `gossh 'cat > /tmp/mch-deploy.tar' < mch-deploy.tar`.
 - **Temuan di log server (belum disentuh):** `pantau-db: WAL 1478 MB > 1024 MB · penulis arc_swap BASI 12176 mnt` (±8,5 hari tanpa tulisan arc_swap).
 - **Menunggu boss:** gabungkan cabang ini ke `main` dari laptop; putuskan apakah penulis arc_swap yang basi dan WAL besar perlu ditangani.
+
+## 28 Sep 2026 (WIB) — P1 WAL & arc_swap · cabang `claude/wal-arcswap`
+- **WAL 1,48 GB bukan insiden:** checkpoint PASSIVE `busy 0`, `log 791 = dipangkas 791` → tidak ada reader yang menahan, isi aktif ±3 MB. Berkas tidak menyusut karena `journal_size_limit = -1` (bawaan). Hanya proses bot yang membuka DB.
+- **Perbaikan:** `db/database.ts` memasang `journal_size_limit = 64 MB` pada koneksi bot → SQLite memotong berkas -wal sendiri saat reset log berikutnya (tanpa TRUNCATE paksa, tanpa VACUUM, tanpa salin DB). Berlaku sesudah deploy + restart. `pantau-db` kini menilai **isi WAL aktif** (frame log × ukuran frame), ukuran berkas hanya cadangan; teks kartu menampilkan keduanya.
+- **arc_swap basi = alarm palsu:** `arcSwap.aktif=false` di config server dan `arc-swap` tidak di `jobIzin` (seluruh job Arc mati; boss tidak memakai Arc). Tulisan terakhir 19 Sep 18:16 WIB, rowid s.d. ±1,18 jt. `pantau-db` kini hanya memantau penulis yang saklarnya aktif DAN job-nya diizinkan.
+- **Uji:** `npx tsx src2/alat/uji-pantau-db.ts` 11 lulus (termasuk bukti SQLite asli: tanpa batas 23,6 MB tetap 23,6 MB; batas 1 MB → 1,00 MB). Typecheck lulus.
+- **Menunggu boss:** (1) deploy cabang ini; (2) data arc_swap/arc_pool_liq lama boleh dihapus bertahap? (hanya membebaskan halaman untuk dipakai ulang, berkas DB tidak mengecil tanpa VACUUM — jangan VACUUM hidup); (3) proses sisa PID 1545835 `bash -c while pgrep -f 'node /tmp/bt-pegang.cjs' …` jalan 3 hari dan tak akan berhenti (pgrep mencocokkan dirinya sendiri) — aman di-`kill`, belum disentuh.

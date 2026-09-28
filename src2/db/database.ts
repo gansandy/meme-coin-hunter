@@ -7,6 +7,9 @@ import { logger } from "../util/logger.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+/** `journal_size_limit` koneksi bot: ukuran berkas -wal yang ditinggalkan sesudah reset log. */
+export const WAL_BATAS_BERKAS_BYTES = 64 * 1024 * 1024;
+
 let db: Database.Database | null = null;
 let dbUjiPaksa: Database.Database | null = null;
 
@@ -17,6 +20,11 @@ export function getDb(): Database.Database {
   const dbPath = path.join(DATA_DIR, "hunter.db");
   db = new Database(dbPath);
   db.pragma("journal_mode = WAL");
+  // Batas berkas WAL sesudah reset (28 Sep 2026): tanpa ini (bawaan -1) berkas -wal tidak pernah menyusut dari
+  // ukuran tertingginya — di server tertahan 1,48 GB padahal checkpoint PASSIVE lengkap (busy 0, log = dipangkas,
+  // isi aktif ±3 MB). SQLite memotong berkas ke batas ini sendiri saat penulis berikutnya memulai ulang log;
+  // tidak memblokir, tidak memaksa checkpoint. Bukan batas WAL AKTIF bila reader menahan — itu tetap diukur pantau-db.
+  db.pragma(`journal_size_limit = ${WAL_BATAS_BERKAS_BYTES}`);
   db.pragma("foreign_keys = ON");
   jalankanMigrasiKe(db);
   pasangPengukurKueri(db);
