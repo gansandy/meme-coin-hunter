@@ -179,6 +179,9 @@ export async function sambungWa(opsi: { onQr?: (qr: string) => void; onTerbuka?:
             void catatBarisUji({ pada, dari, topik_id: null, ca_json: JSON.stringify(ca) }).catch((err) => logger.warn({ err: String(err) }, "WhatsApp → uji kertas gagal"));
             // PAPER NOID (24 Sep): call admin noid (bukan hiieell) → tiga aturan beku di belajar/noidKertas.ts
             if (!/hiieell/i.test(pengirim)) {
+              // TERUSKAN KE TOPIK EARLY (28 Sep 2026, boss: "setiap noid bagi CA langsung diteruskan ke early topik, hitungan detik,
+              // dikasi keterangan dari noid"): tanpa panggilan jaringan sebelum kirim — teks noid + CA + tautan, detik yang sama.
+              void import("../events.js").then(({ notifyPipa }) => notifyPipa("early", kartuNoid(teks, ca, pengirim))).catch(() => undefined);
               const { catatCallNoid } = await import("../belajar/noidKertas.js");
               void catatCallNoid(ca[0]!, pada).catch((err) => logger.warn({ err: String(err) }, "WhatsApp → paper noid gagal"));
             }
@@ -188,6 +191,19 @@ export async function sambungWa(opsi: { onQr?: (qr: string) => void; onTerbuka?:
     });
   }
   return sock;
+}
+
+const escH = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** FUNGSI MURNI: kartu topik early untuk CA yang dibagikan noid (WA) — keterangan asli noid + CA + tautan grafik. */
+export function kartuNoid(teks: string, ca: string[], pengirim: string): string {
+  const baris = [`📲 <b>CALL NOID (WA)</b> · ${escH(pengirim)}`, `"${escH(teks.slice(0, 600))}"`];
+  for (const c of ca.slice(0, 3)) {
+    baris.push(`<code>${c}</code>`);
+    baris.push(c.startsWith("0x") ? `Dex: https://dexscreener.com/search?q=${c}` : `GMGN: https://gmgn.ai/sol/token/${c}`);
+  }
+  baris.push("⚠ Diteruskan otomatis dari grup WA — data, bukan saran beli.");
+  return baris.join("\n");
 }
 
 /** Dipanggil sekali saat bot mulai: hanya bila wa.aktif DAN sesi login sudah ada (QR sudah dipindai). */
