@@ -9,3 +9,14 @@ Diisi sesi cloud: tanggal WIB · commit · yang diubah · yang menunggu boss. Se
 - **Cara pakai di cloud:** `gossh 'perintah'`; unggah untuk deploy: `gossh 'cat > /tmp/mch-deploy.tar' < mch-deploy.tar`.
 - **Temuan di log server (belum disentuh):** `pantau-db: WAL 1478 MB > 1024 MB · penulis arc_swap BASI 12176 mnt` (±8,5 hari tanpa tulisan arc_swap).
 - **Menunggu boss:** gabungkan cabang ini ke `main` dari laptop; putuskan apakah penulis arc_swap yang basi dan WAL besar perlu ditangani.
+
+## 28 Sep 2026 (WIB) — P2 laporan & perluasan INSIDER · cabang `claude/laporan-insider`
+- **Diagnosis (data server, baca saja):** backlog runner 0 (26–36 runner/hari, semua dicek; GMGN baru ±30 panggilan/hari) → penghambat INSIDER bukan anggaran, tapi bukti: syarat "≤ 15 mnt pra-pump di ≥ 3 runner" maksimal baru 2. Top holder GMGN tak punya nilai beli (bukan bukti v2) → tidak dipakai.
+- **a) Perbanyak pemeriksaan tanpa API:** langkah 2b `pembeliTapeTick` — pembeli runner dari dt_tape, wb_tape, rh_tape, rh_swap (semua swap Robinhood), cepat_deteksi → pump_pembeli (INSERT OR IGNORE, tag `tape:<sumber>`), 40 runner/tick. Ukur di 107 runner: +329 pembeli AWAL/PRA_PUMP; wallet ≥ 2 runner 29 → 83; wallet ≤ 15 mnt pra-pump di ≥ 3 runner 0 → 4. Chain runner + base. Ambang TIDAK diubah. Laporan kandidat: hampir ALPHA 8 (hit 8 %), hampir INSIDER 5 (hit 9 %), ALPHA 20 (hit 36 %) — data mendukung ambang tetap.
+- **b) Kartu 🧬:** per wallet USD + MC saat beli, Σ USD, MC & harga masuk rata-rata (tertimbang USD).
+- **c) Susulan** (tabel `dompet_susul`): ALPHA/INSIDER/pilihan MENAMBAH/MENJUAL token berkartu ≤ 72 j → satu kartu per token, maks 6/jam, jeda token 15 mnt. **Ringkasan harian** sesudah 07:00 WIB per wallet: token, USD, MC masuk, jual terlihat, untung/rugi HANYA bila jual wallet terekam (cepat_deteksi tak merekam jual → "tak diketahui", tidak ditebak), hit rate.
+- **d) Paper bayangan** (tabel `dompet_bayangan`): semua sinyal $10, aturan grup (TP 3×/moonbag 3×) + tahan 7 hari, realisasi + terbuka, dengan & tanpa pemenang terbesar. Harga masuk uji_kertas (59/59). Lilin: snapshot dulu, cadangan GMGN 1 jam ≤ 2 baris/5 mnt, ulang tiap 12 j (≤ 0,4 panggilan/mnt terburuk; gerbang kunci/ban/rank/order live). Catch-up 58 sinyal ±2,5 jam sesudah deploy.
+- **e) Wallet pilihan boss:** `config.dompetPilihan` (baku @tullytubs) + kv `dompet_pilihan` → kartu ⭐ bila beli ≥ $1.000 atau bersamaan INSIDER/ALPHA ≤ 60 mnt; maks 4/jam.
+- Semua di job `dompet-sinyal`/`pra-pump` yang sudah ada (tidak perlu ubah jobIzin). Migrasi 157 hanya CREATE/ADD COLUMN.
+- **Uji:** `uji-laporan-insider.ts` 53 lulus, `uji-pra-pump.ts` 101 lulus (setup ditambah penanda harian), typecheck lulus. Pratinjau baca-saja di server: `src2/alat/pratinjau-insider.ts` (DB readonly + tabel TEMP, tanpa GMGN).
+- **Menunggu boss:** deploy (restart); tambah wallet pilihan lain via kv `dompet_pilihan`.

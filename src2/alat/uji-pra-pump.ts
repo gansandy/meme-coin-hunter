@@ -1,7 +1,7 @@
 // UJI BUKU BESAR PRA-PUMP + PENILAIAN DOMPET BELAJAR (25 Sep 2026): fungsi murni + praPumpTick/dompetSinyalTick end-to-end
 // (SQLite in-memory + migrasi, GMGN di-mock, TANPA jaringan).   npx tsx src2/alat/uji-pra-pump.ts
 import Database from "better-sqlite3";
-import { jalankanMigrasiKe, _pakaiDbUntukUji } from "../db/database.js";
+import { jalankanMigrasiKe, _pakaiDbUntukUji, kvSetJson } from "../db/database.js";
 import {
   deteksiRunner, peranPembeli, nilaiPembeli, skorBeta, priorDariPop, tentukanKelas, labelPercobaan, hitungTakTerkait, evaluasiSinyal,
   nilaiKejujuran, AnggaranApi, pembeliTick, praPumpTick, dompetSinyalTick, kelasDompet, walletCepatDompet, kejujuranKol,
@@ -240,6 +240,8 @@ console.log("== end-to-end: runner → pembeli → penyebut → kelas → riwaya
   const kartu: string[] = [];
   const paper: string[] = [];
   const dS: DepsSinyal = { kirimKartu: (t) => kartu.push(t), catatPaper: async (_c, ca) => { paper.push(ca); return true; } };
+  // ringkasan harian (P2c, 28 Sep) diuji terpisah di uji-laporan-insider.ts — di sini ditandai sudah terkirim agar hitungan kartu tetap
+  kvSetJson("insider_harian_hari", new Date(T + 7 * J).toISOString().slice(0, 10));
   await dompetSinyalTick(T, dS); // kursor awal
   insDt.run(idDt++, "INS", "TOKZ", T + 1 * M, T + 1 * M);
   insDt.run(idDt++, "INS3", "TOKZ", T + 2 * M, T + 2 * M);
