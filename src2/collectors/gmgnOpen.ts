@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { getJson, isHostBanned } from "../util/http.js";
+import { catatKejadianGmgn } from "../util/kejadianGmgn.js";
 import { dataGmgnDitahan } from "../util/jalurLive.js";
 import { getConfig } from "../config.js";
 import { logger } from "../util/logger.js";
@@ -102,6 +103,7 @@ async function apiPost<T>(path: string, params: Record<string, string | number>,
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(12_000),
     });
+    if (res.status === 401 || res.status === 403) catatKejadianGmgn({ pada: Date.now(), jenis: res.status === 401 ? "401" : "403", host: "openapi.gmgn.ai", jalur: path, sampai: null });
     if (!res.ok) return null;
     const j = (await res.json()) as { code?: number; data?: T };
     if (j.code !== 0 || j.data === undefined) return null;

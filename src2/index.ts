@@ -466,6 +466,12 @@ async function main(): Promise<void> {
     // `journal_size_limit` BUKAN hard cap WAL aktif ketika reader menahan checkpoint, jadi ini harus diukur.
     registerJob("pantau-db", () => getConfig().pantauDb.intervalDetik * 1000,
       jobAman("./belajar/pantauDb.js", "pantauDbTick", () => getConfig().pantauDb.aktif), { batasMs: 15_000 });
+    // KERJA RUTIN TANPA CLAUDE (28 Sep 2026, perintah laptop P3, belajar/laporanDirektur.ts) — DB saja + keadaan memori proses:
+    // laporan-direktur tiap 30 mnt, kartu HANYA bila ada isi berarti (klaster/narasi, paper np_katalis/np_bayang, conviction baru,
+    // X MONEY, galat GMGN di-ban/401/403, lag event loop); evaluator-harian sekali sesudah 07:30 WIB (semua grup uji_kertas aktif +
+    // narasi_kartu + bdy_posisi @ $10 → tabel evaluasi_harian, hanya USULAN). Di MODE HANYA DATA keduanya harus ada di jobIzin SERVER.
+    registerJob("laporan-direktur", () => 30 * 60_000, jobAman("./belajar/laporanDirektur.js", "laporanDirekturTick", () => true), { batasMs: 60_000 });
+    registerJob("evaluator-harian", () => 5 * 60_000, jobAman("./belajar/laporanDirektur.js", "evaluatorHarianTick", () => true), { berat: true, batasMs: 120_000 });
     registerJob("edge-trader", () => getConfig().pt.intervalJam * 3_600_000, jobAman("./belajar/edgeTrader.js", "edgeTraderTick", () => getConfig().pt.aktif), { runImmediately: true, berat: true });
     registerJob("pt-siap", () => 30 * 60_000, jobAman("./belajar/edgeTrader.js", "ptSiapTick", () => getConfig().pt.aktif && getConfig().pt.siapLive.aktif));
     registerJob("arc-radar", () => getConfig().arcRadar.intervalDetik * 1000, jobAman("./belajar/arcRadar.js", "arcRadarTick", () => getConfig().arcRadar.aktif), { runImmediately: true });
