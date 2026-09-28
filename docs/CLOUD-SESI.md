@@ -38,3 +38,6 @@ Sesi cloud TIDAK punya memori laptop (`~/.claude/projects/.../memory`) dan TIDAK
 - Cloud → laptop: sesi cloud tidak bisa mengirim pesan balik. SETIAP selesai menjawab/mengerjakan perintah dari laptop atau boss,
   tambahkan balasan ke server: `gossh 'cat >> /root/kotak-cloud/balasan.md' <<'X'` berisi `## <tanggal WIB> · <judul>` lalu isi
   ringkas (temuan, commit/cabang, yang menunggu keputusan). Jangan menimpa berkas, selalu tambah di akhir. Sesi laptop membacanya.
+- PERINTAH laptop → cloud juga ditaruh di server: `/root/kotak-cloud/perintah.md` (pesan langsung antarsesi bisa tidak sampai bila kontainer tidur).
+  Setiap sesi cloud WAJIB membacanya saat mulai dan sesudah tiap tugas: `gossh 'cat /root/kotak-cloud/perintah.md'`, kerjakan butir BARU
+  berurutan, tulis status DIAMBIL/SELESAI di akhir berkas itu (`>>`), hasil ke balasan.md.
