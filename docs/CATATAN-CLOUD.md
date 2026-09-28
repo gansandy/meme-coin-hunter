@@ -16,3 +16,9 @@ Diisi sesi cloud: tanggal WIB · commit · yang diubah · yang menunggu boss. Se
 - **arc_swap basi = alarm palsu:** `arcSwap.aktif=false` di config server dan `arc-swap` tidak di `jobIzin` (seluruh job Arc mati; boss tidak memakai Arc). Tulisan terakhir 19 Sep 18:16 WIB, rowid s.d. ±1,18 jt. `pantau-db` kini hanya memantau penulis yang saklarnya aktif DAN job-nya diizinkan.
 - **Uji:** `npx tsx src2/alat/uji-pantau-db.ts` 11 lulus (termasuk bukti SQLite asli: tanpa batas 23,6 MB tetap 23,6 MB; batas 1 MB → 1,00 MB). Typecheck lulus.
 - **Menunggu boss:** (1) deploy cabang ini; (2) data arc_swap/arc_pool_liq lama boleh dihapus bertahap? (hanya membebaskan halaman untuk dipakai ulang, berkas DB tidak mengecil tanpa VACUUM — jangan VACUUM hidup); (3) proses sisa PID 1545835 `bash -c while pgrep -f 'node /tmp/bt-pegang.cjs' …` jalan 3 hari dan tak akan berhenti (pgrep mencocokkan dirinya sendiri) — aman di-`kill`, belum disentuh.
+
+## 28 Sep 2026 (WIB) — P4 pembaca X server browser · cabang `claude/pembaca-x`
+- `gossh -host browser` / `-pindai`; kunci host browser disematkan (SHA256:LxkWYaE7mtlyL3x3SwPA2Q0vuWGFoMltr7jgptt5pnQ).
+- `scripts/pembaca-x/`: cdp.mjs (CDP tanpa dependensi), pembaca.mjs, pasang.sh, uji-pembaca.mjs (20 lulus, termasuk Chromium sungguhan).
+- Bot: src2/alat/pembaca-masuk.sh, x-tokoh-masuk.ts, belajar/xTokoh.ts, migrasi 159 x_tokoh (uji 7 lulus). Petunjuk: docs/PEMBACA-X.md.
+- Temuan keamanan server browser: root + kata sandi SSH di IP publik, ufw nonaktif.
