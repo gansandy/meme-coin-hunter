@@ -10,6 +10,8 @@
 //      AWAL/PRA_PUMP/DINI/SAAT_PUMP/TELAT; dev, pool & akun non-trader (nama/tag vault/authority/launchpad/exchange) dibuang;
 //      sniper/bundler murni dibuang KECUALI menjual cepat ke pump (dicatat bahaya=1). Pemegang buy $0 (transfer) tercatat
 //      tetapi BUKAN bukti AWAL/PRA_PUMP untuk ALPHA/INSIDER (v2).
+//   2b) PEMBELI TAPE (28 Sep, P2) — beli runner yang sudah terekam gratis (dt_tape, wb_tape, rh_tape, rh_swap, bsc_tape, cepat_deteksi)
+//      → pump_pembeli (INSERT OR IGNORE, tag tape:<sumber>), sekali per runner, tanpa API.
 //   3) PERCOBAAN (penyebut, anti-survivorship) — wallet kandidat (AWAL/PRA_PUMP di ≥ 2 runner): token LAIN yang dibeli dari
 //      sumber tanpa biaya (rh_tape, dt_tape, wb_tape, cepat_deteksi, kol_alert via handle, buku_call_wallet, wallet_play)
 //      → dompet_percobaan HIT/MISS (HIT = naik ≥ 5× dalam 24 jam sesudah beli, dari token_snapshots).
@@ -18,7 +20,8 @@
 //   5) KEJUJURAN KOL — beli sebelum posting = normal; JUAL ≤ 60 mnt sesudah posting sementara pengikut beli = merah.
 // Job `dompet-sinyal` (tiap 60 dtk): beli real-time wallet INSIDER/ALPHA (cepat_deteksi, rh_tape, dt_tape, wb_tape) →
 //   "≥ 2 wallet tak terkait (satu klaster dana = satu) membeli token yang sama dalam 60 mnt" → kartu (maks 6/jam) + paper
-//   uji kertas grup `dompet_alpha`. PAPER / pantauan — tidak menyentuh live/eksekusi.
+//   uji kertas grup `dompet_alpha`. PAPER / pantauan — tidak menyentuh live/eksekusi. Kartu 🧬 memuat MC saat beli & USD per
+//   wallet + total/rata-rata; susulan, wallet pilihan boss ⭐, paper bayangan & ringkasan harian: belajar/laporanInsider.ts.
 // ANGGARAN GMGN (ban 24 Sep malam): ≤ 10 panggilan per tick 30 mnt (≈ 0,3/mnt ≪ 3/mnt), hormati ban host / rank ditahan /
 // order live berjalan; kosong 3× beruntun → berhenti tick itu. Aktivitas wallet GMGN hanya ≤ 20 wallet/hari lewat dep
 // opsional (OpenAPI tidak punya endpoint wallet_activity — tanpa dep, langkah itu dilewati).
@@ -41,6 +44,7 @@ export const CEPAT_TAMBAH_DOMPET = true;     // wallet INSIDER/ALPHA Solana ikut
 // pPop tidak dari wallet_play.
 export const AMBANG_PRA_PUMP = {
   versi: "v2",
+  // 28 Sep (koreksi boss): fokus BNB (BSC) + Solana — didahulukan di langkah pembeli (lihat PRIORITAS_CHAIN); Arc tidak diperluas.
   chains: ["solana", "bsc", "robinhood"] as string[],
   // runner
   runnerX: 5, jendelaRunnerMs: 24 * JAM,
@@ -58,6 +62,8 @@ export const AMBANG_PRA_PUMP = {
   // anggaran API
   maksRunnerPerTick: 8, maksPanggilanPerTick: 10, maksAktivitasPerHari: 20, tungguSesudahPumpMs: 30 * MENIT,
   batasTrader: 100, kosongBeruntunMaks: 3, maksCobaPembeli: 3,
+  // pembeli dari TAPE GRATIS (28 Sep, P2): tanpa API; runner per tick dicicil (rh_swap ±55 ms/runner di server 1 core)
+  tapeRunnerPerTick: 40, tapeSebelumPumpMs: 24 * JAM,
   // penyebut
   lookbackPercobaanMs: 30 * HARI, segarkanPercobaanMs: 6 * JAM, maksKandidatPerTick: 40, maksPercobaanPerWallet: 150,
   hitX: 5, hargaSebelumMaksMs: 30 * MENIT, hargaSesudahMaksMs: 10 * MENIT,
@@ -82,6 +88,8 @@ export const AMBANG_PRA_PUMP = {
   cepatSlotDompet: 30, // 27 Sep: 15 → 30 (INSIDER/ALPHA + pembeli-dasar berulang)
 };
 const A = AMBANG_PRA_PUMP;
+/** Urutan kerja runner (28 Sep, koreksi boss "fokus BNB"): BSC & Solana didahulukan sebelum puncak_x. Klausa ORDER BY. */
+const PRIORITAS_CHAIN = "(chain IN ('bsc','solana')) DESC, (chain = 'bsc') DESC";
 
 export type Peran = "AWAL" | "PRA_PUMP" | "DINI" | "SAAT_PUMP" | "TELAT";
 export type KelasDompet = "BAHAYA" | "INSIDER" | "ALPHA" | "KOL" | "PAUS" | "PENAHAN" | "SCALPER" | "BIASA";
@@ -422,6 +430,26 @@ function deretHarga(db: Database.Database, id: number, dari: number, sampai: num
 }
 const msDari = (v: number | null | undefined): number | null => (v && v > 0 ? (v < 1e12 ? v * 1000 : v) : null);
 
+/** Harga & MC sekitar waktu `ts` (snapshot sah terakhir ≤ ts dalam 30 mnt, atau pertama ≤ 10 mnt sesudahnya); null = tak ada. */
+export function hargaPada(db: Database.Database, chain: string, ca: string, ts: number): { harga: number; mc: number | null } | null {
+  const id = tokenId(db, chain, ca);
+  if (id === null) return null;
+  const d = deretHarga(db, id, ts - A.hargaSebelumMaksMs, ts + A.hargaSesudahMaksMs).filter((p) => titikSah(p));
+  const p = d.filter((x) => x.ts <= ts).pop() ?? d.find((x) => x.ts > ts);
+  return p ? { harga: p.harga, mc: p.mc ?? null } : null;
+}
+
+/** Harga kini (snapshot TERAKHIR apa adanya — pool mati tidak disaring agar rug tidak tampak hidup) + puncak sah sejak `sejak`. */
+export function hargaKini(db: Database.Database, chain: string, ca: string, sejak: number): { kini: number; liq: number | null; tKini: number; puncak: number | null } | null {
+  const id = tokenId(db, chain, ca);
+  if (id === null) return null;
+  const k = db.prepare("SELECT ts, price_usd h, liquidity_usd liq FROM token_snapshots WHERE token_id = ? AND price_usd > 0 ORDER BY ts DESC LIMIT 1").get(id) as { ts: number; h: number; liq: number | null } | undefined;
+  if (!k || k.ts < sejak) return null;
+  const pk = db.prepare(`SELECT MAX(price_usd) m FROM token_snapshots WHERE token_id = ? AND ts >= ? AND price_usd > 0
+    AND (liquidity_usd IS NULL OR liquidity_usd >= ?) AND (mcap_usd IS NULL OR mcap_usd >= ?)`).get(id, sejak, A.minLiqUsd, A.minMcUsd) as { m: number | null };
+  return { kini: k.h, liq: k.liq, tKini: k.ts, puncak: pk.m };
+}
+
 function creatorDari(gmgnJson: string | null): string | null {
   if (!gmgnJson) return null;
   try {
@@ -484,7 +512,7 @@ export interface DepsPraPump {
 export async function pembeliTick(nowMs: number, deps: DepsPraPump, anggaran: AnggaranApi, db: Database.Database = getDb()): Promise<{ runner: number; pembeli: number; dibuang: number; panggilan: number }> {
   const hasil = { runner: 0, pembeli: 0, dibuang: 0, panggilan: 0 };
   const rows = db.prepare(`SELECT chain, ca, t_lahir, t_pump_mulai, t_puncak, supply, creator, n_pembeli FROM pump_runner
-    WHERE pembeli_dicek_pada IS NULL AND t_pump_mulai <= ? ORDER BY puncak_x DESC LIMIT ?`)
+    WHERE pembeli_dicek_pada IS NULL AND t_pump_mulai <= ? ORDER BY ${PRIORITAS_CHAIN}, puncak_x DESC LIMIT ?`)
     .all(nowMs - A.tungguSesudahPumpMs, A.maksRunnerPerTick) as Array<{ chain: string; ca: string; t_lahir: number | null; t_pump_mulai: number; t_puncak: number; supply: number | null; creator: string | null; n_pembeli: number | null }>;
   const ins = db.prepare(`INSERT OR REPLACE INTO pump_pembeli (chain, ca, wallet, t_masuk, t_keluar, menit_relatif_pump, peran, mc_masuk, buy_usd, sell_usd, sold_pct, profit_usd, tags, funder, bahaya, alasan_bahaya, dicatat_pada)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
@@ -516,6 +544,87 @@ export async function pembeliTick(nowMs: number, deps: DepsPraPump, anggaran: An
       tandai.run(nowMs, n, r.chain, r.ca);
     })();
     hasil.runner++; hasil.pembeli += n;
+    await jeda();
+  }
+  return hasil;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 2b) PEMBELI dari TAPE GRATIS (28 Sep 2026, perintah P2 "perbanyak pemeriksaan … pakai sumber gratis/tape")
+// ---------------------------------------------------------------------------------------------------------------------
+// Top trader GMGN hanya 100 wallet per runner dan condong ke yang untung besar; wallet yang kita lacak (KOL degentape,
+// whobought, rhtrenches, jalur cepat) dan SEMUA swap Robinhood (rh_swap) sudah terekam saat terjadi. Ukur 28 Sep di server
+// (107 runner): +329 pembeli AWAL/PRA_PUMP baru; wallet ≥ 2 runner 29 → 83, wallet ≤ 15 mnt pra-pump di ≥ 3 runner 0 → 4.
+// Baris tape masuk pump_pembeli dengan INSERT OR IGNORE (baris GMGN yang lebih kaya — funder, sold %, profit — tidak ditimpa),
+// tag `tape:<sumber>`. Ambang kelas TIDAK berubah; buy_usd kosong (rh_swap ber-quote WETH) tercatat tapi bukan bukti.
+export interface BeliTape { wallet: string; t: number; usd: number | null; mc: number | null; sumber: string }
+
+/** Beli token `ca` di jendela [dari, sampai] dari semua tape (satu baris per wallet: beli pertama, USD dijumlah). */
+export function beliTapeRunner(db: Database.Database, chain: string, ca: string, dari: number, sampai: number): BeliTape[] {
+  const out: BeliTape[] = [];
+  const dorong = (rows: Array<{ w: string | null; t: number | null; u: number | null; mc?: number | null }>, sumber: string) => {
+    for (const r of rows) if (r.w && r.t) out.push({ wallet: normAlamat(chain, r.w), t: r.t, usd: r.u && r.u > 0 ? r.u : null, mc: r.mc && r.mc > 0 ? r.mc : null, sumber });
+  };
+  const caN = normAlamat(chain, ca);
+  // idx_dt_tape_token_ts (token = kunciCa: EVM huruf kecil)
+  dorong(db.prepare(`SELECT wallet_chain w, MIN(ts) t, SUM(usd) u, MIN(mcap) mc FROM dt_tape WHERE token = ? AND ts BETWEEN ? AND ? AND chain = ?
+    AND side = 'buy' AND kind = 'swap' GROUP BY wallet_chain`).all(caN, dari, sampai, chain) as Array<{ w: string; t: number; u: number | null; mc: number | null }>, "dt_tape");
+  // idx_wb_tape_token (chain, token_address, ts_ms); EVM bisa ber-checksum → idx_wb_tape_lower_token_address
+  dorong((chain === "solana"
+    ? db.prepare(`SELECT wallet w, MIN(ts_ms) t, SUM(usd) u FROM wb_tape WHERE chain = ? AND token_address = ? AND ts_ms BETWEEN ? AND ? AND side = 'BUY' GROUP BY wallet`).all(chain, ca, dari, sampai)
+    : db.prepare(`SELECT wallet w, MIN(ts_ms) t, SUM(usd) u FROM wb_tape WHERE lower(token_address) = ? AND ts_ms BETWEEN ? AND ? AND chain = ? AND side = 'BUY' GROUP BY lower(wallet)`).all(caN, dari, sampai, chain)
+  ) as Array<{ w: string; t: number; u: number | null }>, "wb_tape");
+  if (chain === "robinhood") {
+    // idx_rht_lower_token_ts / idx_rh_swap_token_pada (token rh_swap tersimpan huruf kecil)
+    dorong(db.prepare(`SELECT lower(wallet) w, MIN(ts_ms) t, SUM(usd) u, MIN(mcap) mc FROM rh_tape WHERE lower(token) = ? AND ts_ms BETWEEN ? AND ? AND side = 'buy'
+      GROUP BY lower(wallet)`).all(caN, dari, sampai) as Array<{ w: string; t: number; u: number | null; mc: number | null }>, "rh_tape");
+    dorong(db.prepare(`SELECT lower(wallet) w, MIN(pada) t, SUM(usd) u FROM rh_swap WHERE token = ? AND pada BETWEEN ? AND ? AND arah = 1 AND wallet IS NOT NULL
+      GROUP BY lower(wallet)`).all(caN, dari, sampai) as Array<{ w: string; t: number; u: number | null }>, "rh_swap");
+  }
+  // bsc_tape (bsctrenches, kolektor trenches-bsc): token bisa ber-checksum → lower(token); tabel kecil (1.739 baris, beku sejak
+  // 19 Sep karena kolektor mati) — bila kolektor dinyalakan lagi dan tabel membesar, tambah indeks lower(token).
+  if (chain === "bsc") dorong(db.prepare(`SELECT lower(wallet) w, MIN(ts_ms) t, SUM(usd) u, MIN(mcap) mc FROM bsc_tape WHERE lower(token) = ? AND ts_ms BETWEEN ? AND ? AND side = 'buy'
+    GROUP BY lower(wallet)`).all(caN, dari, sampai) as Array<{ w: string; t: number; u: number | null; mc: number | null }>, "bsc_tape");
+  // cepat_deteksi kecil (ribuan baris) — tanpa indeks token pun murah
+  if (chain === "solana") dorong(db.prepare(`SELECT wallet w, MIN(COALESCE(waktu_blok, waktu_deteksi)) t, SUM(usd) u FROM cepat_deteksi WHERE token = ?
+    AND COALESCE(waktu_blok, waktu_deteksi) BETWEEN ? AND ? GROUP BY wallet`).all(ca, dari, sampai) as Array<{ w: string; t: number; u: number | null }>, "cepat");
+  // satu baris per wallet: beli paling awal; USD = jumlah sumber yang berbeda tidak dijumlah (sumber tumpang tindih) → ambil maks
+  const per = new Map<string, BeliTape>();
+  for (const b of out) {
+    const x = per.get(b.wallet);
+    if (!x) { per.set(b.wallet, { ...b }); continue; }
+    if (b.t < x.t) { x.t = b.t; x.sumber = b.sumber; x.mc = b.mc ?? x.mc; }
+    if ((b.usd ?? 0) > (x.usd ?? 0)) x.usd = b.usd;
+  }
+  return [...per.values()];
+}
+
+/** Langkah 2b: pembeli pra-pump dari tape untuk runner yang belum dicek tape (tanpa API). */
+export async function pembeliTapeTick(nowMs: number, db: Database.Database = getDb()): Promise<{ runner: number; pembeli: number; praPump: number }> {
+  const hasil = { runner: 0, pembeli: 0, praPump: 0 };
+  const rows = db.prepare(`SELECT chain, ca, t_lahir, t_pump_mulai, t_puncak, supply, creator FROM pump_runner
+    WHERE tape_dicek_pada IS NULL AND t_pump_mulai <= ? ORDER BY ${PRIORITAS_CHAIN}, t_pump_mulai DESC LIMIT ?`)
+    .all(nowMs - A.tungguSesudahPumpMs, A.tapeRunnerPerTick) as Array<{ chain: string; ca: string; t_lahir: number | null; t_pump_mulai: number; t_puncak: number; supply: number | null; creator: string | null }>;
+  const ins = db.prepare(`INSERT OR IGNORE INTO pump_pembeli (chain, ca, wallet, t_masuk, t_keluar, menit_relatif_pump, peran, mc_masuk, buy_usd, sell_usd, sold_pct, profit_usd, tags, funder, bahaya, alasan_bahaya, dicatat_pada)
+    VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, NULL, NULL, ?, NULL, 0, NULL, ?)`);
+  const tandai = db.prepare("UPDATE pump_runner SET tape_dicek_pada = ? WHERE chain = ? AND ca = ?");
+  for (const r of rows) {
+    const w: WaktuRunner = { tLahir: r.t_lahir, tPumpMulai: r.t_pump_mulai, tPuncak: r.t_puncak };
+    const beli = beliTapeRunner(db, r.chain, r.ca, r.t_pump_mulai - A.tapeSebelumPumpMs, r.t_puncak);
+    const cr = r.creator ? normAlamat(r.chain, r.creator) : null;
+    db.transaction(() => {
+      for (const b of beli) {
+        if (cr && b.wallet === cr) continue; // dev
+        const peran = peranPembeli(b.t, w);
+        if (!peran) continue;
+        if (ins.run(r.chain, r.ca, b.wallet, b.t, (b.t - r.t_pump_mulai) / MENIT, peran, b.mc, b.usd, `tape:${b.sumber}`, nowMs).changes > 0) {
+          hasil.pembeli++;
+          if (peran === "AWAL" || peran === "PRA_PUMP") hasil.praPump++;
+        }
+      }
+      tandai.run(nowMs, r.chain, r.ca);
+    })();
+    hasil.runner++;
     await jeda();
   }
   return hasil;
@@ -839,7 +948,7 @@ async function depsAsli(): Promise<DepsPraPump> {
 }
 
 export interface HasilPraPump {
-  runner: Awaited<ReturnType<typeof deteksiRunnerTick>>; pembeli: Awaited<ReturnType<typeof pembeliTick>>;
+  runner: Awaited<ReturnType<typeof deteksiRunnerTick>>; pembeli: Awaited<ReturnType<typeof pembeliTick>>; tape: Awaited<ReturnType<typeof pembeliTapeTick>>;
   percobaan: Awaited<ReturnType<typeof percobaanTick>>; skor: Awaited<ReturnType<typeof skorTick>>; kejujuran: Awaited<ReturnType<typeof kejujuranTick>>;
 }
 
@@ -854,11 +963,12 @@ export async function praPumpTick(nowMs = Date.now(), deps?: DepsPraPump): Promi
   };
   const runner = await aman("runner", () => deteksiRunnerTick(nowMs, db), { dipindai: 0, runnerBaru: 0, diperbarui: 0 });
   const pembeli = await aman("pembeli", () => pembeliTick(nowMs, d, anggaran, db), { runner: 0, pembeli: 0, dibuang: 0, panggilan: 0 });
+  const tape = await aman("tape", () => pembeliTapeTick(nowMs, db), { runner: 0, pembeli: 0, praPump: 0 });
   const percobaan = await aman("percobaan", () => percobaanTick(nowMs, d, db), { kandidat: 0, disegarkan: 0, percobaanBaru: 0, dinilai: 0, aktivitas: 0 });
   const skor = await aman("skor", () => skorTick(nowMs, db), { dinilai: 0, naik: 0, turun: 0, baru: 0, pPop: A.pPopBawaan });
   const kejujuran = await aman("kejujuran", () => kejujuranTick(nowMs, db), { posting: 0, merah: 0, handle: 0 });
-  logger.info({ runnerBaru: runner.runnerBaru, pembeli: pembeli.pembeli, panggilan: pembeli.panggilan, penyebut: percobaan.percobaanBaru, skor: skor.dinilai, naik: skor.naik, turun: skor.turun, merah: kejujuran.merah }, "pra-pump");
-  return { runner, pembeli, percobaan, skor, kejujuran };
+  logger.info({ runnerBaru: runner.runnerBaru, pembeli: pembeli.pembeli, panggilan: pembeli.panggilan, tapePembeli: tape.pembeli, tapePra: tape.praPump, penyebut: percobaan.percobaanBaru, skor: skor.dinilai, naik: skor.naik, turun: skor.turun, merah: kejujuran.merah }, "pra-pump");
+  return { runner, pembeli, tape, percobaan, skor, kejujuran };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -945,28 +1055,63 @@ async function depsSinyalAsli(): Promise<DepsSinyal> {
   };
 }
 
-interface BarisTape { id: number; wallet: string | null; ca: string | null; ts: number | null; usd: number | null; chain: string | null; side?: string | null; kind?: string | null }
-const SUMBER_TAPE: Array<{ nama: string; kv: string; sql: string; beli: (r: BarisTape) => boolean }> = [
-  { nama: "cepat", kv: "dompet_sinyal_kursor_cepat", sql: "SELECT id, wallet, token ca, COALESCE(waktu_blok, waktu_deteksi) ts, usd, chain FROM cepat_deteksi WHERE id > ? ORDER BY id LIMIT 2000", beli: () => true },
-  { nama: "rh_tape", kv: "dompet_sinyal_kursor_rh", sql: "SELECT id, wallet, token ca, ts_ms ts, usd, chain, side FROM rh_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "buy" },
-  { nama: "dt_tape", kv: "dompet_sinyal_kursor_dt", sql: "SELECT id, wallet_chain wallet, token ca, ts, usd, chain, side, kind FROM dt_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "buy" && r.kind === "swap" },
-  { nama: "wb_tape", kv: "dompet_sinyal_kursor_wb", sql: "SELECT id, wallet, token_address ca, ts_ms ts, usd, chain, side FROM wb_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "BUY" },
+interface BarisTape { id: number; wallet: string | null; ca: string | null; ts: number | null; usd: number | null; chain: string | null; side?: string | null; kind?: string | null; mc?: number | null }
+// `jual` (28 Sep, P2c): susulan MENJUAL. cepat_deteksi hanya merekam beli → jual Solana hanya terlihat lewat dt_tape/wb_tape.
+const SUMBER_TAPE: Array<{ nama: string; kv: string; sql: string; beli: (r: BarisTape) => boolean; jual: (r: BarisTape) => boolean }> = [
+  { nama: "cepat", kv: "dompet_sinyal_kursor_cepat", sql: "SELECT id, wallet, token ca, COALESCE(waktu_blok, waktu_deteksi) ts, usd, chain FROM cepat_deteksi WHERE id > ? ORDER BY id LIMIT 2000", beli: () => true, jual: () => false },
+  { nama: "rh_tape", kv: "dompet_sinyal_kursor_rh", sql: "SELECT id, wallet, token ca, ts_ms ts, usd, chain, side, mcap mc FROM rh_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "buy", jual: (r) => r.side === "sell" },
+  { nama: "dt_tape", kv: "dompet_sinyal_kursor_dt", sql: "SELECT id, wallet_chain wallet, token ca, ts, usd, chain, side, kind, mcap mc FROM dt_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "buy" && r.kind === "swap", jual: (r) => r.side === "sell" && r.kind === "swap" },
+  { nama: "wb_tape", kv: "dompet_sinyal_kursor_wb", sql: "SELECT id, wallet, token_address ca, ts_ms ts, usd, chain, side FROM wb_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "BUY", jual: (r) => r.side === "SELL" },
+  // 28 Sep (fokus BNB): tape BSC — aktif begitu kolektor trenches-bsc hidup lagi
+  { nama: "bsc_tape", kv: "dompet_sinyal_kursor_bsc", sql: "SELECT id, wallet, token ca, ts_ms ts, usd, chain, side, mcap mc FROM bsc_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "buy", jual: (r) => r.side === "sell" },
 ];
+/** Token berkartu 🧬 yang masih disusul (P2c): susulan hanya ≤ 72 jam sesudah kartu. */
+export const SUSUL_JENDELA_MS = 72 * JAM;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** Teks kartu 🧬 DOMPET ALPHA. */
-export function susunKartuSinyal(o: { sym: string; chain: string; ca: string; nWallet: number; nKlaster: number; beli: BeliAlpha[]; info: Map<string, InfoKelasDompet | null>; nowMs: number }): string {
+/** $ ringkas: $950 · $12,3K · $1,25 jt. */
+export function usdRingkas(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "?";
+  const a = Math.abs(v), t = (x: number, d: number) => x.toFixed(d).replace(".", ",");
+  return `${v < 0 ? "−" : ""}$${a >= 1e6 ? `${t(a / 1e6, 2)} jt` : a >= 1e3 ? `${t(a / 1e3, 1)}K` : Math.round(a)}`;
+}
+/** Harga token kecil: 4 angka bermakna (0,00001234). */
+export const hargaRingkas = (h: number | null | undefined): string => (h && h > 0 ? `$${Number(h.toPrecision(4)).toString().replace(".", ",")}` : "?");
+
+/** Rata-rata tertimbang USD (Σusd / Σ(usd/x)) — harga/MC masuk rata-rata sekelompok beli. null bila tak ada pasangan usd & x. */
+export function rataTertimbangUsd(xs: Array<{ usd: number | null; x: number | null }>): number | null {
+  let u = 0, q = 0;
+  for (const r of xs) if (r.usd && r.usd > 0 && r.x && r.x > 0) { u += r.usd; q += r.usd / r.x; }
+  return q > 0 ? u / q : null;
+}
+
+/** Teks kartu 🧬 DOMPET ALPHA. P2b (28 Sep): per wallet MC saat beli + USD; total USD semua wallet, MC & harga masuk rata-rata. */
+export function susunKartuSinyal(o: { sym: string; chain: string; ca: string; nWallet: number; nKlaster: number; beli: BeliAlpha[]; info: Map<string, InfoKelasDompet | null>; nowMs: number;
+  harga?: Map<string, { harga: number; mc: number | null } | null> }): string {
   const baris = [
     `🧬 <b>DOMPET ALPHA $${esc(o.sym)}</b> · ${o.chain}`,
     `<i>PAPER / pantauan, bukan saran</i> (ambang ${A.versi})`,
     `${o.nKlaster} wallet INSIDER/ALPHA tak terkait (${o.nWallet} wallet) membeli dalam ${A.sinyalJendelaMs / MENIT} mnt:`,
   ];
-  for (const b of [...o.beli].sort((x, y) => x.ts - y.ts).slice(0, 8)) {
+  // satu baris per wallet: beli pertama, USD dijumlah
+  const per = new Map<string, { wallet: string; ts: number; kelas: string | null; usd: number }>();
+  for (const b of o.beli) {
+    const x = per.get(b.wallet) ?? { wallet: b.wallet, ts: b.ts, kelas: b.kelas, usd: 0 };
+    x.ts = Math.min(x.ts, b.ts); x.usd += b.usd ?? 0; per.set(b.wallet, x);
+  }
+  const semua: Array<{ usd: number | null; harga: number | null; mc: number | null }> = [];
+  for (const b of [...per.values()].sort((x, y) => x.ts - y.ts).slice(0, 8)) {
     const i = o.info.get(b.wallet) ?? null;
-    baris.push(`• <b>${i?.kelas ?? b.kelas ?? "?"}</b> <code>${pendek(b.wallet)}</code>${b.usd ? ` $${Math.round(b.usd)}` : ""} · ${Math.round((o.nowMs - b.ts) / MENIT)} mnt lalu` +
+    const h = o.harga?.get(b.wallet) ?? null;
+    semua.push({ usd: b.usd || null, harga: h?.harga ?? null, mc: h?.mc ?? null });
+    baris.push(`• <b>${i?.kelas ?? b.kelas ?? "?"}</b> <code>${pendek(b.wallet)}</code>${b.usd ? ` ${usdRingkas(b.usd)}` : ""}${h?.mc ? ` @MC ${usdRingkas(h.mc)}` : ""} · ${Math.round((o.nowMs - b.ts) / MENIT)} mnt lalu` +
       (i?.skor !== null && i?.skor !== undefined ? ` · skor ${i.skor.toFixed(2)} (hit ${i.hitN ?? 0}/${i.trialN ?? 0})` : "") + (i?.handle ? ` · @${esc(i.handle)}` : ""));
   }
+  const total = [...per.values()].reduce((a, b) => a + b.usd, 0);
+  const mcRata = rataTertimbangUsd(semua.map((x) => ({ usd: x.usd, x: x.mc })));
+  const hRata = rataTertimbangUsd(semua.map((x) => ({ usd: x.usd, x: x.harga })));
+  if (total > 0) baris.push(`Σ ${usdRingkas(total)} dari ${per.size} wallet${mcRata ? ` · MC masuk rata-rata ${usdRingkas(mcRata)}` : ""}${hRata ? ` · harga rata-rata ${hargaRingkas(hRata)}` : ""}`);
   baris.push(`<code>${o.ca}</code>`);
   return baris.join("\n");
 }
@@ -975,14 +1120,20 @@ let depsSinyalCache: DepsSinyal | null = null;
 export function _resetSinyalUntukUji(): void { depsSinyalCache = null; }
 
 /** Job `dompet-sinyal` (tiap 60 dtk): tape baru → beli INSIDER/ALPHA → sinyal ≥ 2 wallet tak terkait / 60 mnt. */
-export async function dompetSinyalTick(nowMs = Date.now(), deps?: DepsSinyal): Promise<{ beliAlpha: number; sinyal: number; kartu: number; paper: number }> {
-  const hasil = { beliAlpha: 0, sinyal: 0, kartu: 0, paper: 0 };
+export async function dompetSinyalTick(nowMs = Date.now(), deps?: DepsSinyal): Promise<{ beliAlpha: number; sinyal: number; kartu: number; paper: number; susulan?: number; pilihan?: number; bayangan?: number; harian?: number }> {
+  const hasil: { beliAlpha: number; sinyal: number; kartu: number; paper: number; susulan?: number; pilihan?: number; bayangan?: number; harian?: number } = { beliAlpha: 0, sinyal: 0, kartu: 0, paper: 0 };
   if (!SINYAL_DOMPET_AKTIF) return hasil;
   const db = getDb();
   const alpha = new Map<string, string>();
   for (const r of db.prepare("SELECT chain, wallet, kelas FROM dompet_skor WHERE kelas IN ('INSIDER','ALPHA')").all() as Array<{ chain: string; wallet: string; kelas: string }>) alpha.set(`${r.chain}|${r.wallet}`, r.kelas);
+  // P2c/P2e (28 Sep): wallet pilihan boss + token berkartu yang masih disusul
+  const li = await import("./laporanInsider.js");
+  const pilihan = li.dompetPilihan(db);
+  const berkartu = new Map<string, number>();
+  for (const r of db.prepare("SELECT chain, ca, ts FROM dompet_sinyal WHERE kartu = 1 AND ts >= ?").all(nowMs - SUSUL_JENDELA_MS) as Array<{ chain: string; ca: string; ts: number }>) berkartu.set(`${r.chain}|${r.ca}`, r.ts);
   const disentuh = new Set<string>();
   const ins = db.prepare("INSERT OR IGNORE INTO dompet_beli_alpha (chain, ca, wallet, ts, sumber, kelas, usd) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  const insSusul = db.prepare("INSERT OR IGNORE INTO dompet_susul (chain, ca, wallet, ts, arah, usd, sumber, kelas, mc, dikirim, dicatat_pada) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)");
   for (const s of SUMBER_TAPE) {
     const kursor = kvGetJson<number | null>(s.kv, null);
     if (kursor === null) {
@@ -993,22 +1144,28 @@ export async function dompetSinyalTick(nowMs = Date.now(), deps?: DepsSinyal): P
     const rows = db.prepare(s.sql).all(kursor) as BarisTape[];
     if (!rows.length) continue;
     kvSetJson(s.kv, rows[rows.length - 1]!.id);
-    if (!alpha.size) continue;
+    if (!alpha.size && !pilihan.size) continue;
     db.transaction(() => {
       for (const r of rows) {
-        if (!r.wallet || !r.ca || !r.ts || !s.beli(r)) continue;
+        if (!r.wallet || !r.ca || !r.ts) continue;
+        const beli = s.beli(r), jual = s.jual(r);
+        if (!beli && !jual) continue;
         const chain = r.chain ?? "solana";
         const w = normAlamat(chain, r.wallet), ca = normAlamat(chain, r.ca);
-        const kelas = alpha.get(`${chain}|${w}`);
+        const kelasAlpha = alpha.get(`${chain}|${w}`);
+        const kelas = kelasAlpha ?? (pilihan.has(`${chain}|${w}`) ? "PILIHAN" : undefined);
         if (!kelas || nowMs - r.ts > A.sinyalJendelaMs) continue;
-        if (ins.run(chain, ca, w, r.ts, s.nama, kelas, r.usd).changes > 0) { hasil.beliAlpha++; disentuh.add(`${chain}|${ca}`); }
+        // beli wallet pilihan yang bukan INSIDER/ALPHA ikut tercatat (kelas PILIHAN) — evaluasi sinyal tetap menyaring kelas kini
+        if (beli && ins.run(chain, ca, w, r.ts, s.nama, kelas, r.usd).changes > 0 && kelasAlpha) { hasil.beliAlpha++; disentuh.add(`${chain}|${ca}`); }
+        const tKartu = berkartu.get(`${chain}|${ca}`);
+        if (tKartu !== undefined && r.ts > tKartu) insSusul.run(chain, ca, w, r.ts, beli ? "BELI" : "JUAL", r.usd, s.nama, kelas, r.mc && r.mc > 0 ? r.mc : null, nowMs);
       }
     })();
   }
-  if (!disentuh.size) return hasil;
-  const d = deps ?? (depsSinyalCache ??= await depsSinyalAsli());
+  const dapatDeps = async () => deps ?? (depsSinyalCache ??= await depsSinyalAsli());
   const sudah = db.prepare("SELECT 1 FROM dompet_sinyal WHERE chain = ? AND ca = ?");
   for (const kunci of disentuh) {
+    const d = await dapatDeps();
     const [chain, ca] = kunci.split("|") as [string, string];
     if (sudah.get(chain, ca)) continue;
     const semua = (db.prepare("SELECT wallet, ts, kelas, usd FROM dompet_beli_alpha WHERE chain = ? AND ca = ? AND ts >= ?").all(chain, ca, nowMs - A.sinyalJendelaMs) as Array<{ wallet: string; ts: number; kelas: string | null; usd: number | null }>);
@@ -1024,7 +1181,9 @@ export async function dompetSinyalTick(nowMs = Date.now(), deps?: DepsSinyal): P
     let kartu = 0, paper = 0;
     if (bolehPerJam(logK, nowMs, A.maksKartuPerJam)) {
       const sym = (db.prepare("SELECT symbol FROM tokens WHERE chain = ? AND address = ?").get(chain, ca) as { symbol: string | null } | undefined)?.symbol || ca.slice(0, 6);
-      d.kirimKartu(susunKartuSinyal({ sym, chain, ca, nWallet: ev.nWallet, nKlaster: ev.nKlaster, beli: ev.dalam, info, nowMs }));
+      const harga = new Map<string, { harga: number; mc: number | null } | null>();
+      for (const b of [...ev.dalam].sort((x, y) => x.ts - y.ts)) if (!harga.has(b.wallet)) harga.set(b.wallet, hargaPada(db, chain, ca, b.ts));
+      d.kirimKartu(susunKartuSinyal({ sym, chain, ca, nWallet: ev.nWallet, nKlaster: ev.nKlaster, beli: ev.dalam, info, nowMs, harga }));
       kvSetJson("dompet_sinyal_kartu_log", [...logK, nowMs]);
       kartu = 1; hasil.kartu++;
     }
@@ -1037,6 +1196,12 @@ export async function dompetSinyalTick(nowMs = Date.now(), deps?: DepsSinyal): P
       if (paper) db.prepare("UPDATE dompet_sinyal SET paper = 1 WHERE chain = ? AND ca = ?").run(chain, ca);
     }
   }
+  // P2c/P2e: susulan, wallet pilihan, ringkasan harian — gagal di sini tidak boleh menghentikan sinyal
+  try {
+    const kirim = (teks: string) => { void dapatDeps().then((d) => d.kirimKartu(teks)); };
+    const lap = await li.laporanInsiderTick(nowMs, db, deps ? deps.kirimKartu : kirim);
+    Object.assign(hasil, lap);
+  } catch (err) { logger.warn({ err: String(err) }, "dompet-sinyal: laporan insider gagal"); }
   const pangkas = kvGetJson<number>("dompet_beli_alpha_pangkas", 0);
   if (nowMs - pangkas >= JAM) { kvSetJson("dompet_beli_alpha_pangkas", nowMs); db.prepare("DELETE FROM dompet_beli_alpha WHERE ts < ?").run(nowMs - 7 * HARI); }
   if (hasil.sinyal) logger.info(hasil, "dompet-sinyal");
@@ -1058,11 +1223,52 @@ function hitungRingkas(db: Database.Database, nowMs: number) {
   return { runner, naik: per("naik"), turun: per("turun"), baru: per("baru"), insider: nk("INSIDER"), alpha: nk("ALPHA"), bahaya: nk("BAHAYA"), sinyal: sinyal.n, paper: sinyal.p ?? 0, posting: merah.n, merah: merah.m ?? 0 };
 }
 
+/**
+ * KANDIDAT HAMPIR LOLOS (28 Sep 2026, P2a): berapa wallet yang syarat RUNNER-nya sudah terpenuhi tetapi presisinya (skor)
+ * belum, dan laju HIT mentah (hit / (hit + miss) dompet_percobaan) kandidat dibanding ALPHA — supaya pelonggaran ambang, bila
+ * kelak diusulkan, berdasar data. Ambang TIDAK diubah di sini.
+ *   hampir ALPHA  : bukan INSIDER/ALPHA/BAHAYA, AWAL/PRA_PUMP di ≥ alphaMinRunner runner.
+ *   hampir INSIDER: bukan INSIDER/BAHAYA, masuk ≤ 15 mnt pra-pump di ≥ insiderMinRunner − 1 runner.
+ */
+export interface LaporanKandidat {
+  insider: number; alpha: number; hampirAlpha: number; hampirInsider: number;
+  /** 28 Sep (koreksi boss): ALPHA/INSIDER & runner per chain — BSC & Solana didahulukan. */
+  perChain: Array<{ chain: string; alpha: number; insider: number; runner: number; pembeli: number }>;
+  hitAlpha: { hit: number; n: number }; hitHampirAlpha: { hit: number; n: number }; hitHampirInsider: { hit: number; n: number };
+}
+export function laporanKandidat(db: Database.Database = getDb(), a = A): LaporanKandidat {
+  const hitDari = (where: string, ...arg: unknown[]) => {
+    const r = db.prepare(`SELECT SUM(p.hasil = 'HIT') h, COUNT(*) n FROM dompet_percobaan p JOIN dompet_skor s ON s.chain = p.chain AND s.wallet = p.wallet
+      WHERE p.hasil IN ('HIT','MISS') AND ${where}`).get(...arg) as { h: number | null; n: number };
+    return { hit: r.h ?? 0, n: r.n };
+  };
+  const n = (where: string, ...arg: unknown[]) => (db.prepare(`SELECT COUNT(*) n FROM dompet_skor s WHERE ${where}`).get(...arg) as { n: number }).n;
+  const wA = "s.kelas NOT IN ('INSIDER','ALPHA','BAHAYA') AND s.n_awal_pra >= ?";
+  const wI = "s.kelas NOT IN ('INSIDER','BAHAYA') AND s.n_pra15 >= ?";
+  const perChain = a.chains.map((chain) => ({
+    chain, alpha: n("s.kelas = 'ALPHA' AND s.chain = ?", chain), insider: n("s.kelas = 'INSIDER' AND s.chain = ?", chain),
+    runner: (db.prepare("SELECT COUNT(*) n FROM pump_runner WHERE chain = ?").get(chain) as { n: number }).n,
+    pembeli: (db.prepare("SELECT COUNT(*) n FROM pump_pembeli WHERE chain = ?").get(chain) as { n: number }).n,
+  })).sort((x, y) => (y.chain === "bsc" ? 1 : 0) - (x.chain === "bsc" ? 1 : 0));
+  return {
+    perChain,
+    insider: n("s.kelas = 'INSIDER'"), alpha: n("s.kelas = 'ALPHA'"),
+    hampirAlpha: n(wA, a.alphaMinRunner), hampirInsider: n(wI, a.insiderMinRunner - 1),
+    hitAlpha: hitDari("s.kelas = 'ALPHA'"), hitHampirAlpha: hitDari(wA, a.alphaMinRunner), hitHampirInsider: hitDari(wI, a.insiderMinRunner - 1),
+  };
+}
+const persen = (x: { hit: number; n: number }) => (x.n ? `${((100 * x.hit) / x.n).toFixed(0)} % (${x.hit}/${x.n})` : "— (0)");
+/** Satu baris kandidat (teks polos). */
+export function barisKandidat(k: LaporanKandidat): string {
+  return `Kandidat: hampir ALPHA ${k.hampirAlpha} (hit ${persen(k.hitHampirAlpha)}) · hampir INSIDER ${k.hampirInsider} (hit ${persen(k.hitHampirInsider)}) · ALPHA ${k.alpha} (hit ${persen(k.hitAlpha)}) · INSIDER ${k.insider}` +
+    `\nPer chain: ${k.perChain.map((c) => `${c.chain.toUpperCase()} ALPHA ${c.alpha} / INSIDER ${c.insider} (runner ${c.runner}, pembeli ${c.pembeli})`).join(" · ")}`;
+}
+
 /** Satu baris untuk laporan harian (teks polos, aman untuk Markdown lama Telegram). */
 export function barisHarianPraPump(nowMs = Date.now(), db: Database.Database = getDb()): string {
   try {
     const r = hitungRingkas(db, nowMs);
-    return `Buku pra-pump 24j: runner baru ${r.runner} · dompet naik kelas ${r.naik}, turun ${r.turun}, baru ${r.baru} · INSIDER ${r.insider} / ALPHA ${r.alpha} / BAHAYA ${r.bahaya} · sinyal dompet ${r.sinyal} · KOL merah ${r.merah}/${r.posting}`;
+    return `Buku pra-pump 24j: runner baru ${r.runner} · dompet naik kelas ${r.naik}, turun ${r.turun}, baru ${r.baru} · INSIDER ${r.insider} / ALPHA ${r.alpha} / BAHAYA ${r.bahaya} · sinyal dompet ${r.sinyal} · KOL merah ${r.merah}/${r.posting}\n${barisKandidat(laporanKandidat(db))}`;
   } catch (err) { return `Buku pra-pump: gagal (${String(err).slice(0, 80)})`; }
 }
 
@@ -1070,6 +1276,6 @@ export function barisHarianPraPump(nowMs = Date.now(), db: Database.Database = g
 export function ringkasPraPump(nowMs = Date.now(), db: Database.Database = getDb()): string {
   try {
     const r = hitungRingkas(db, nowMs);
-    return `\n<b>BUKU PRA-PUMP & DOMPET ALPHA</b> (${A.versi}, grup dompet_alpha): runner baru 24j ${r.runner} · dompet naik ${r.naik} / turun ${r.turun} / baru ${r.baru} · kelas kini INSIDER ${r.insider}, ALPHA ${r.alpha}, BAHAYA ${r.bahaya} · sinyal 24j ${r.sinyal} (paper ${r.paper}) · KOL merah 24j ${r.merah}/${r.posting} posting`;
+    return `\n<b>BUKU PRA-PUMP & DOMPET ALPHA</b> (${A.versi}, grup dompet_alpha): runner baru 24j ${r.runner} · dompet naik ${r.naik} / turun ${r.turun} / baru ${r.baru} · kelas kini INSIDER ${r.insider}, ALPHA ${r.alpha}, BAHAYA ${r.bahaya} · sinyal 24j ${r.sinyal} (paper ${r.paper}) · KOL merah 24j ${r.merah}/${r.posting} posting\n${esc(barisKandidat(laporanKandidat(db)))}`;
   } catch (err) { return `\n<b>BUKU PRA-PUMP</b>: gagal (${esc(String(err).slice(0, 80))})`; }
 }

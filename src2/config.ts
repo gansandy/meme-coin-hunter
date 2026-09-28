@@ -2288,6 +2288,20 @@ export const ConfigSchema = z.object({
     /** Jeda minimum antar peringatan Telegram supaya satu insiden tidak menjadi 60 pesan per jam. */
     peringatanJedaMenit: z.number().min(1).default(30),
   }).default({ aktif: true, intervalDetik: 60, walPeringatanMb: 1024, penulisBasiMenit: 5, diskMinPersen: 15, peringatanJedaMenit: 30 }),
+  // WALLET PILIHAN BOSS (28 Sep 2026, perintah P2e): kartu ⭐ ke topik conviction bila wallet ini beli ≥ minUsd ATAU
+  // bersamaan (≤ jendelaMenit) dengan wallet INSIDER/ALPHA lain. Tambahan tanpa ubah config: kv `dompet_pilihan`
+  // (JSON [{chain, wallet, label, minUsd?}]). Pantauan saja — tidak membuka posisi.
+  dompetPilihan: z.object({
+    aktif: z.boolean().default(true),
+    minUsd: z.number().min(0).default(1000),
+    jendelaMenit: z.number().min(1).default(60),
+    maksKartuPerJam: z.number().int().min(1).default(4),
+    wallets: z.array(z.object({ chain: z.string(), wallet: z.string(), label: z.string(), minUsd: z.number().min(0).optional() })).default([
+      // @tullytubs — 30 hari +$22,8K, 4.188 beli, winrate 28 %, hit ≥ 5× 18/63 (dompet_skor ALPHA, 28 Sep)
+      { chain: "solana", wallet: "BwBsoGeqN2St2vcurGBSUKXbC2WTZ73eKRcfAYhfgQtK", label: "@tullytubs" },
+    ]),
+  }).default({ aktif: true, minUsd: 1000, jendelaMenit: 60, maksKartuPerJam: 4,
+    wallets: [{ chain: "solana", wallet: "BwBsoGeqN2St2vcurGBSUKXbC2WTZ73eKRcfAYhfgQtK", label: "@tullytubs" }] }),
   // FITUR TRADE WALLET + SKOR DUMB/SMART (Riset Q, 17 Sep 2026, ide user "exit liquidity score").
   // Pengumpul MURNI dari tape yang sudah masuk (rh_tape/wb_tape) + token_snapshots + zona support struktural
   // (src2/keputusan/support.ts) → tabel `wallet_trade_fitur` & `wallet_skor`. Tanpa API baru, tidak membuka posisi,

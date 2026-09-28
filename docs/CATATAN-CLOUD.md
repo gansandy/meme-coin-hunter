@@ -10,9 +10,29 @@ Diisi sesi cloud: tanggal WIB · commit · yang diubah · yang menunggu boss. Se
 - **Temuan di log server (belum disentuh):** `pantau-db: WAL 1478 MB > 1024 MB · penulis arc_swap BASI 12176 mnt` (±8,5 hari tanpa tulisan arc_swap).
 - **Menunggu boss:** gabungkan cabang ini ke `main` dari laptop; putuskan apakah penulis arc_swap yang basi dan WAL besar perlu ditangani.
 
+<<<<<<< HEAD
 ## 28 Sep 2026 (WIB) — P1 WAL & arc_swap · cabang `claude/wal-arcswap`
 - **WAL 1,48 GB bukan insiden:** checkpoint PASSIVE `busy 0`, `log 791 = dipangkas 791` → tidak ada reader yang menahan, isi aktif ±3 MB. Berkas tidak menyusut karena `journal_size_limit = -1` (bawaan). Hanya proses bot yang membuka DB.
 - **Perbaikan:** `db/database.ts` memasang `journal_size_limit = 64 MB` pada koneksi bot → SQLite memotong berkas -wal sendiri saat reset log berikutnya (tanpa TRUNCATE paksa, tanpa VACUUM, tanpa salin DB). Berlaku sesudah deploy + restart. `pantau-db` kini menilai **isi WAL aktif** (frame log × ukuran frame), ukuran berkas hanya cadangan; teks kartu menampilkan keduanya.
 - **arc_swap basi = alarm palsu:** `arcSwap.aktif=false` di config server dan `arc-swap` tidak di `jobIzin` (seluruh job Arc mati; boss tidak memakai Arc). Tulisan terakhir 19 Sep 18:16 WIB, rowid s.d. ±1,18 jt. `pantau-db` kini hanya memantau penulis yang saklarnya aktif DAN job-nya diizinkan.
 - **Uji:** `npx tsx src2/alat/uji-pantau-db.ts` 11 lulus (termasuk bukti SQLite asli: tanpa batas 23,6 MB tetap 23,6 MB; batas 1 MB → 1,00 MB). Typecheck lulus.
 - **Menunggu boss:** (1) deploy cabang ini; (2) data arc_swap/arc_pool_liq lama boleh dihapus bertahap? (hanya membebaskan halaman untuk dipakai ulang, berkas DB tidak mengecil tanpa VACUUM — jangan VACUUM hidup); (3) proses sisa PID 1545835 `bash -c while pgrep -f 'node /tmp/bt-pegang.cjs' …` jalan 3 hari dan tak akan berhenti (pgrep mencocokkan dirinya sendiri) — aman di-`kill`, belum disentuh.
+=======
+## 28 Sep 2026 (WIB) — P2 laporan & perluasan INSIDER · cabang `claude/laporan-insider`
+- **Diagnosis (data server, baca saja):** backlog runner 0 (26–36 runner/hari, semua dicek; GMGN baru ±30 panggilan/hari) → penghambat INSIDER bukan anggaran, tapi bukti: syarat "≤ 15 mnt pra-pump di ≥ 3 runner" maksimal baru 2. Top holder GMGN tak punya nilai beli (bukan bukti v2) → tidak dipakai.
+- **a) Perbanyak pemeriksaan tanpa API:** langkah 2b `pembeliTapeTick` — pembeli runner dari dt_tape, wb_tape, rh_tape, rh_swap (semua swap Robinhood), cepat_deteksi → pump_pembeli (INSERT OR IGNORE, tag `tape:<sumber>`), 40 runner/tick. Ukur di 107 runner: +329 pembeli AWAL/PRA_PUMP; wallet ≥ 2 runner 29 → 83; wallet ≤ 15 mnt pra-pump di ≥ 3 runner 0 → 4. Chain runner + base. Ambang TIDAK diubah. Laporan kandidat: hampir ALPHA 8 (hit 8 %), hampir INSIDER 5 (hit 9 %), ALPHA 20 (hit 36 %) — data mendukung ambang tetap.
+- **b) Kartu 🧬:** per wallet USD + MC saat beli, Σ USD, MC & harga masuk rata-rata (tertimbang USD).
+- **c) Susulan** (tabel `dompet_susul`): ALPHA/INSIDER/pilihan MENAMBAH/MENJUAL token berkartu ≤ 72 j → satu kartu per token, maks 6/jam, jeda token 15 mnt. **Ringkasan harian** sesudah 07:00 WIB per wallet: token, USD, MC masuk, jual terlihat, untung/rugi HANYA bila jual wallet terekam (cepat_deteksi tak merekam jual → "tak diketahui", tidak ditebak), hit rate.
+- **d) Paper bayangan** (tabel `dompet_bayangan`): semua sinyal $10, aturan grup (TP 3×/moonbag 3×) + tahan 7 hari, realisasi + terbuka, dengan & tanpa pemenang terbesar. Harga masuk uji_kertas (59/59). Lilin: snapshot dulu, cadangan GMGN 1 jam ≤ 2 baris/5 mnt, ulang tiap 12 j (≤ 0,4 panggilan/mnt terburuk; gerbang kunci/ban/rank/order live). Catch-up 58 sinyal ±2,5 jam sesudah deploy.
+- **e) Wallet pilihan boss:** `config.dompetPilihan` (baku @tullytubs) + kv `dompet_pilihan` → kartu ⭐ bila beli ≥ $1.000 atau bersamaan INSIDER/ALPHA ≤ 60 mnt; maks 4/jam.
+- Semua di job `dompet-sinyal`/`pra-pump` yang sudah ada (tidak perlu ubah jobIzin). Migrasi 157 hanya CREATE/ADD COLUMN.
+- **Uji:** `uji-laporan-insider.ts` 53 lulus, `uji-pra-pump.ts` 101 lulus (setup ditambah penanda harian), typecheck lulus. Pratinjau baca-saja di server: `src2/alat/pratinjau-insider.ts` (DB readonly + tabel TEMP, tanpa GMGN).
+- **Menunggu boss:** deploy (restart); tambah wallet pilihan lain via kv `dompet_pilihan`.
+
+## 28 Sep 2026 (WIB) — koreksi boss 08:5x untuk P1 & P2 (fokus BNB, Arc tidak diperluas) · cabang `claude/laporan-insider`
+- **Arc:** P1 tidak memperluas Arc — hanya berhenti memantau arc_swap karena job-nya memang mati (arcSwap.aktif=false, tak di jobIzin). Tak ada beban. `base` yang sempat ditambah ke chain runner DIBUANG lagi.
+- **Kode:** runner BSC lalu Solana didahulukan di langkah GMGN & tape (uji: anggaran 1 panggilan → BSC 6× diproses sebelum Solana 50×); `bsc_tape` jadi sumber pembeli pra-pump + sinyal/susulan; laporan kandidat per chain (ALPHA/INSIDER, runner, pembeli).
+- **Data BSC di server (28 Sep, baca saja) — penghambat utama:** `bsc_tape` beku sejak 19 Sep (trenches.aktif=false, `trenches-bsc` tak di jobIzin); wb_tape & dt_tape BSC 0 baris 7 hari; token BSC diperbarui ±10–30/hari (gmgn:flap, call:smart-money, gecko); pump_runner BSC 1; ALPHA per chain: SOL 20, RH 0, BSC 0.
+- **Usulan (butuh boss, config server):** (1) nyalakan kolektor gratis bsctrenches: `trenches.aktif=true`, `trenches.arc.aktif=false` (Arc tidak diperluas), `trenches.bsc.aktif=true`, jobIzin + `"trenches-bsc"`; (2) tambah BSC ke radar token GMGN (rank/trending) agar runner BSC terdeteksi — hemat, sesuai anggaran; (3) QuickNode BSC (berbayar) hanya untuk pembeli awal per runner BSC (log Transfer [lahir, pump]) — ±1–3 panggilan/runner, runner BSC kini ±0–3/hari; belum diimplementasi.
+- **Uji:** uji-laporan-insider 56 lulus, uji-pra-pump 101 lulus, typecheck lulus.
+>>>>>>> origin/claude/laporan-insider
