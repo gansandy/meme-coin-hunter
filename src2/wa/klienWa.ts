@@ -202,7 +202,16 @@ export function kartuNoid(teks: string, ca: string[], pengirim: string): string 
   const baris = [`📲 <b>CALL NOID (WA)</b> · ${escH(pengirim)}`, `"${escH(teks.slice(0, 600))}"`];
   for (const c of ca.slice(0, 3)) {
     baris.push(`<code>${c}</code>`);
-    baris.push(c.startsWith("0x") ? `Dex: https://dexscreener.com/search?q=${c}` : `GMGN: https://gmgn.ai/sol/token/${c}`);
+    if (!c.startsWith("0x")) { baris.push(`GMGN: https://gmgn.ai/sol/token/${c}`); continue; }
+    // EVM: chain dari tabel tokens bila sudah dikenal (indeks chain+address, tanpa jaringan); selain itu tautan BSC & Robinhood
+    let chain: string | null = null;
+    try {
+      const q = getDb().prepare("SELECT chain FROM tokens WHERE address IN (?, ?) LIMIT 1").get(c, c.toLowerCase()) as { chain: string } | undefined;
+      chain = q?.chain ?? null;
+    } catch { chain = null; }
+    const slug: Record<string, string> = { bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" };
+    if (chain && slug[chain]) baris.push(`GMGN: https://gmgn.ai/${slug[chain]}/token/${c}`);
+    else baris.push(`GMGN BSC: https://gmgn.ai/bsc/token/${c}`, `GMGN Robinhood: https://gmgn.ai/robinhood/token/${c}`);
   }
   baris.push("⚠ Diteruskan otomatis dari grup WA — data, bukan saran beli.");
   return baris.join("\n");
