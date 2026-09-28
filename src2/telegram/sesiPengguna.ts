@@ -65,8 +65,11 @@ async function kirimSatu(topik: string, threadId: number, teksHtml: string): Pro
   }
   if (!peer) { logger.warn(`kirim lewat akun: grup ${tg.grupPipa.chatId} tidak ada di dialog akun (akun belum join?) → bot`); return false; }
   try {
-    await klien.sendMessage(peer as never, { message: teksHtml, replyTo: threadId, parseMode: "html", linkPreview: false });
+    const hasil = await klien.sendMessage(peer as never, { message: teksHtml, replyTo: threadId, parseMode: "html", linkPreview: false }) as { id?: number } | undefined;
     riwayatKirim.push(Date.now());
+    // 28 Sep 2026: boss tidak melihat kartu early 2 jam padahal job mencatat 44 kartu → catat tautan pesan supaya bisa dilacak.
+    const idGrup = String(tg.grupPipa.chatId).replace(/^-100/, "");
+    logger.info(`kirim lewat akun: ${topik} → https://t.me/c/${idGrup}/${threadId}/${hasil?.id ?? "?"}`);
     return true;
   } catch (err) { logger.warn({ err: String(err) }, "kirim lewat akun gagal → bot"); return false; }
 }
