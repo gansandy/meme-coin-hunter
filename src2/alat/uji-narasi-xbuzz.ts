@@ -73,6 +73,13 @@ console.log("\n1. PEMILIHAN PEMIMPIN (murni)");
     k({ ca: tiruan[2]!, mc: 3_920, holder: 2, likuiditas: 7_286, lahir: NOW - 15 * M, dariKlaster: true, kol: [{ handle: "b", mc: null, pada: NOW }] }),
     k({ ca: tiruan[3]!, mc: 15_600, holder: 564, likuiditas: 7_271, lahir: NOW - 17 * M, dariKlaster: true, kol: [{ handle: "c", mc: null, pada: NOW }] }),
   ], NOW);
+  // 28 Sep (boss): global fee terbesar di atas; Solana fee < 0,4 SOL (indikasi bot) paling bawah
+  const fee = pilihPemimpinNarasi([
+    k({ ca: tiruan[1]!, mc: 900_000, holder: 1_500, likuiditas: 60_000, lahir: NOW - 40 * M, dariKlaster: true, kol: [{ handle: "a", mc: null, pada: NOW }], feeNative: 0.13 }),
+    k({ ca: tiruan[2]!, mc: 300_000, holder: 900, likuiditas: 40_000, lahir: NOW - 40 * M, dariKlaster: true, kol: [{ handle: "b", mc: null, pada: NOW }], feeNative: 12 }),
+    k({ ca: tiruan[3]!, mc: 500_000, holder: 1_000, likuiditas: 50_000, lahir: NOW - 40 * M, dariKlaster: true, kol: [{ handle: "c", mc: null, pada: NOW }], feeNative: 30 }),
+  ], NOW);
+  ok("pemimpin = fee terbesar (30 SOL); fee 0,13 SOL (bot) paling bawah", fee.pemimpin?.ca === tiruan[3] && fee.urut[fee.urut.length - 1]?.ca === tiruan[1], fee.urut.map((x) => x.feeNative));
   ok("holder 3 & 2 bukan pemimpin/pesaing (kasus PAIDBOT)", paid.pemimpin?.ca === tiruan[3] && paid.pesaing.length === 0 && paid.nHolderKecil === 2, paid.urut.map((x) => x.holder));
   ok("6 tiruan baru dikecualikan & dihitung", p.nTiruan === 6);
   const tiruanBerKol = pilihPemimpinNarasi([k({ ca: tiruan[0]!, mc: 9_000, holder: 30, likuiditas: 6_000, lahir: NOW - 10 * M, dariKlaster: true, kol: [{ handle: "x", mc: 9000, pada: NOW }] })], NOW);

@@ -47,6 +47,9 @@ export const AMBANG_NARASI = {
   // 27 Sep 2026 19:5x (boss "kamu yang putuskan"): kartu $ALGONLIN 19:28 dikirim dengan MC pemimpin $37 (token sudah −99,5 %).
   // MC pemimpin DIKETAHUI (sesudah disegarkan) < ini = narasi mati → tanpa kartu. null = tak diketahui, tetap boleh.
   mcKartuMin: 1_000,
+  // 28 Sep 2026 (boss): "posisikan global fee terbanyak di atas; fee di bawah 0.4 SOL indikasi bot (khusus solana)". KOYUKI:
+  // volume $6 jt tapi total fee 0,13 SOL = wash trading bot. Fee = total_fee GMGN (satuan koin native chain).
+  feeBotSol: 0.4,
 } as const;
 
 const JAM = 3_600_000;
@@ -124,7 +127,10 @@ export interface KandidatNarasi {
   mc: number | null; holder: number | null; likuiditas: number | null; lahir: number | null;
   kol: KolBeli[];               // KOL BERBEDA yang beli 24 j (beli pertama per handle)
   dariKlaster: boolean;         // token anggota klaster katalis (token baru)
+  feeNative?: number | null;    // global fee (total_fee GMGN, koin native chain) — hanya kandidat yang disegarkan
 }
+/** FUNGSI MURNI: Solana dengan global fee DIKETAHUI < feeBotSol = indikasi volume bot. */
+export const feeBot = (k: KandidatNarasi): boolean => k.chain === "solana" && k.feeNative !== undefined && k.feeNative !== null && k.feeNative < AMBANG_NARASI.feeBotSol;
 
 /** FUNGSI MURNI: tiruan baru = umur ≤ umurTiruanJam (atau anggota klaster tanpa umur) DAN holder < holderTiruanMin (null = tak
  *  terbukti besar) DAN tanpa KOL beli 24 j. */
@@ -148,8 +154,11 @@ const emberMc = (mc: number | null): number => (mc && mc > 0 ? Math.floor(Math.l
 
 /** FUNGSI MURNI: urut kandidat (terbaik dulu) — tingkat bukti ↑, ember MC (setengah dekade) ↓, holder ↓, n KOL ↓, MC ↓, ca. */
 export function urutKandidat(ks: KandidatNarasi[]): KandidatNarasi[] {
+  // 28 Sep 2026 (boss): indikasi bot (fee Solana < 0,4 SOL) paling bawah; lalu GLOBAL FEE terbesar di atas (fee diketahui > tak diketahui).
   return [...ks].sort((a, b) =>
-    tingkatBukti(a) - tingkatBukti(b)
+    Number(feeBot(a)) - Number(feeBot(b))
+    || ((b.feeNative ?? -1) - (a.feeNative ?? -1))
+    || tingkatBukti(a) - tingkatBukti(b)
     || emberMc(b.mc) - emberMc(a.mc)
     || (b.holder ?? -1) - (a.holder ?? -1)
     || b.kol.length - a.kol.length
@@ -199,6 +208,8 @@ const fmtUmur = (lahir: number | null, nowMs: number): string => {
 const gmgnSlug = (chain: string): string => ({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" } as Record<string, string>)[chain] ?? chain;
 export const tautanGmgn = (chain: string, ca: string): string => `https://gmgn.ai/${gmgnSlug(chain)}/token/${ca}`;
 
+const SIMBOL_NATIVE: Record<string, string> = { solana: "SOL", bsc: "BNB", base: "ETH", robinhood: "ETH", arc: "USDC" };
+const barisFee = (k: KandidatNarasi): string => (k.feeNative === undefined || k.feeNative === null ? "" : ` · fee ${k.feeNative >= 10 ? k.feeNative.toFixed(0) : k.feeNative.toFixed(2)} ${SIMBOL_NATIVE[k.chain] ?? ""}${feeBot(k) ? " ⚠️ indikasi bot (fee < " + AMBANG_NARASI.feeBotSol + " SOL)" : ""}`);
 export function susunKartuNarasi(o: { pemicu: PemicuNarasi; jenis: JenisKartu; pilihan: PilihanNarasi & { pemimpin: KandidatNarasi }; buzz: string; kolBaru: string[]; nowMs: number; thesis?: ThesisRingkas[] }): string {
   const { pemicu, pilihan, nowMs } = o;
   const p = pilihan.pemimpin;
@@ -208,7 +219,7 @@ export function susunKartuNarasi(o: { pemicu: PemicuNarasi; jenis: JenisKartu; p
     `${judul}: $${esc(pemicu.narasi)}`,
     `⚡ pemicu: ${pemicu.tokoh ? `@${esc(pemicu.tokoh)} · ` : ""}${xKunci ? `x.com/${esc(xKunci.slice(2).replace("/", "/status/"))} · ` : ""}klaster ${pemicu.nTokenJam} token baru/jam · chain ${pemicu.chains.map((c) => c.toUpperCase()).join("+")}`,
     `👑 <b>PEMIMPIN</b> [${p.chain.toUpperCase()}] $${esc(p.simbol ?? "?")}${p.nama ? ` (${esc(p.nama)})` : ""}`,
-    `MC ${fmtUsd(p.mc)} · holder ${fmtAngka(p.holder)} · likuiditas ${fmtUsd(p.likuiditas)} · umur ${fmtUmur(p.lahir, nowMs)}${anomaliNarasi(p) ? " · ⚠️ pool anomali" : ""}`,
+    `MC ${fmtUsd(p.mc)} · holder ${fmtAngka(p.holder)} · likuiditas ${fmtUsd(p.likuiditas)} · umur ${fmtUmur(p.lahir, nowMs)}${barisFee(p)}${anomaliNarasi(p) ? " · ⚠️ pool anomali" : ""}`,
     p.kol.length
       ? `👥 KOL beli 24 j (${p.kol.length}): ${p.kol.slice(0, 8).map((k) => `${esc(k.handle)}${o.kolBaru.includes(k.handle.toLowerCase()) ? " 🆕" : ""} @ ${fmtUsd(k.mc)}`).join(", ")}`
       : "👥 KOL beli 24 j: belum ada di data kita",
@@ -219,7 +230,7 @@ export function susunKartuNarasi(o: { pemicu: PemicuNarasi; jenis: JenisKartu; p
   if (pilihan.pesaing.length) {
     baris.push("🥈 pesaing:");
     for (const s of pilihan.pesaing) {
-      baris.push(`• [${s.chain.toUpperCase()}] $${esc(s.simbol ?? "?")} · MC ${fmtUsd(s.mc)} · holder ${fmtAngka(s.holder)} · lik ${fmtUsd(s.likuiditas)} · umur ${fmtUmur(s.lahir, nowMs)}${s.kol.length ? ` · ${s.kol.length} KOL` : ""}${o.kolBaru.some((h) => s.kol.some((k) => k.handle.toLowerCase() === h)) ? " 🆕" : ""}\n  <code>${s.ca}</code> ${tautanGmgn(s.chain, s.ca)}`);
+      baris.push(`• [${s.chain.toUpperCase()}] $${esc(s.simbol ?? "?")} · MC ${fmtUsd(s.mc)} · holder ${fmtAngka(s.holder)} · lik ${fmtUsd(s.likuiditas)} · umur ${fmtUmur(s.lahir, nowMs)}${barisFee(s)}${s.kol.length ? ` · ${s.kol.length} KOL` : ""}${o.kolBaru.some((h) => s.kol.some((k) => k.handle.toLowerCase() === h)) ? " 🆕" : ""}\n  <code>${s.ca}</code> ${tautanGmgn(s.chain, s.ca)}`);
     }
   }
   baris.push(`🐑 tiruan baru dikecualikan: ${pilihan.nTiruan}`);
@@ -265,7 +276,7 @@ export function nilaiPaperNarasi(lilin: Candle[], kartuMs: number, sampaiMs: num
 
 // ---------- pengumpulan kandidat dari DB --------------------------------------------------------------------------
 export const BARIS_X_MENYUSUL = "𝕏 ⏳ riset X oleh agen AI menyusul (kartu 𝕏 RISET X terpisah)";
-export interface InfoSegar { mc: number | null; holder: number | null; likuiditas: number | null; lahir: number | null }
+export interface InfoSegar { mc: number | null; holder: number | null; likuiditas: number | null; lahir: number | null; feeNative?: number | null }
 export interface DepsNarasi {
   info: (chain: string, ca: string) => Promise<InfoSegar | null>;
   lilin: (chain: string, ca: string, res: ResolusiKline, dariMs: number, sampaiMs: number) => Promise<Candle[]>;
@@ -275,7 +286,8 @@ export interface DepsNarasi {
 export const DEPS_NARASI_ASLI: DepsNarasi = {
   info: async (chain, ca) => {
     const i = await fetchTokenInfo(chain as Chain, ca, 300_000);
-    return i ? { mc: i.mcap, holder: i.holderCount, likuiditas: i.liquidity, lahir: i.openTimestampMs } : null;
+    const fee = Number((i?.raw as Record<string, unknown> | undefined)?.total_fee);
+    return i ? { mc: i.mcap, holder: i.holderCount, likuiditas: i.liquidity, lahir: i.openTimestampMs, feeNative: Number.isFinite(fee) ? fee : null } : null;
   },
   lilin: (chain, ca, res, dari, sampai) => fetchKlineOpenRentang(chain as Chain, ca, res, dari, sampai, 600_000),
   // 𝕏: API pencarian hanya bila xCari dipasang (opsi); jalur utama = riset agen AI yang menyusul sebagai kartu terpisah.
@@ -407,6 +419,7 @@ export async function narasiMeledakTick(nowMs: number | AbortSignal = Date.now()
           if (i.holder !== null) k.holder = i.holder;
           if (i.likuiditas !== null) k.likuiditas = i.likuiditas;
           if (k.lahir === null && i.lahir !== null) k.lahir = i.lahir;
+          if (i.feeNative !== undefined && i.feeNative !== null) k.feeNative = i.feeNative;
         }
       } catch (err) { logger.debug(`narasi: info ${k.chain} ${k.ca} gagal — ${String(err).slice(0, 80)}`); }
     };
