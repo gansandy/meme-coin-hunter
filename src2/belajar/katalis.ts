@@ -37,7 +37,8 @@ import {
   fetchTokenInfo, buildUrl, kunciOpenApi, cacheKeyRank, rankDitahan, tahanRank, catatRankSukses, is401Atau403,
 } from "../collectors/gmgnOpen.js";
 import { getJson } from "../util/http.js";
-import { tambahTokenNp, nilaiGerbangRisetNp, bukaPosisiKatalis, type BarisRank, type DepsTambahNp } from "./risetNp.js";
+import { tambahTokenNp, nilaiGerbangRisetNp, bukaPosisiKatalis, bukaPosisiKatalisF1, type BarisRank, type DepsTambahNp } from "./risetNp.js";
+import { ambilPenulisTweet, nilaiF1, barisPenulis, type PenulisTweet, type NilaiF1 } from "./penulisTweet.js";
 import type { Chain } from "../collectors/types.js";
 
 // gmgn.ai/<slug>/token/<ca> — sama daftar dipakai di banyak file lain (belajar/cekToken.ts dkk), tautan kartu katalis.
@@ -302,6 +303,10 @@ export interface DepsKatalis {
   infoToken: (ca: string, chain?: Chain) => Promise<{ price: number | null; mcap: number | null; athPrice: number | null } | null>;
   /** np_katalis (24 Sep): buka posisi paper pada pemimpin klaster — harga = quote Jupiter nyata (bukaPosisiKatalis). */
   bukaNpKatalis: (ca: string, padaMs: number, akhir: boolean) => Promise<"masuk" | "quote_gagal" | "rekening" | "ada">;
+  /** (29 Sep) penulis tweet sumber pemimpin (fxtwitter, cache tweet_penulis) — opsional; tanpa ini kartu & F1 dilewati. */
+  penulisTweet?: (url: string) => Promise<PenulisTweet | null>;
+  /** (29 Sep) arm paper np_katalis_f1 — dibuka pada tick yang sama bila np_katalis masuk DAN F1 lolos. */
+  bukaNpKatalisF1?: (ca: string, padaMs: number) => Promise<"masuk" | "quote_gagal" | "rekening" | "ada">;
 }
 
 /** Rank GMGN untuk katalis: HANYA order_by=creation_timestamp, satu panggilan per chain per tick (24 Sep malam —
@@ -444,6 +449,8 @@ export const DEPS_KATALIS_ASLI: DepsKatalis = {
     return info ? { price: info.price, mcap: info.mcap, athPrice: info.athPrice } : null;
   },
   bukaNpKatalis: (ca, padaMs, akhir) => bukaPosisiKatalis(ca, padaMs, undefined, akhir),
+  penulisTweet: (url) => ambilPenulisTweet(url),
+  bukaNpKatalisF1: (ca, padaMs) => bukaPosisiKatalisF1(ca, padaMs),
 };
 
 const JENDELA_KLASTER_DTK = 1800;
@@ -474,7 +481,7 @@ const fmtLaju = (v: number | null): string => (v === null ? "?" : `${v >= 0 ? "+
  *  Multi-chain (24 Sep malam): label chain di judul + tautan gmgn.ai/<chain>/token/<ca> per baris token — CA BSC
  *  ditampilkan penuh sama seperti Solana (tidak dipotong). */
 function susunKartuKatalis(kunci: string, chain: Chain, tokoh: string | null, pertamaMs: number, tokenGabungan: TokenRingkas[],
-  pemimpinCa: string, statByCa: Map<string, BarisKatalisToken>, nowMs: number): string {
+  pemimpinCa: string, statByCa: Map<string, BarisKatalisToken>, nowMs: number, barisPenulisTweet: string | null = null): string {
   const menit = Math.max(0, Math.round((nowMs - pertamaMs) / 60_000));
   const top5 = [...tokenGabungan].sort((a, b) => Number(b.volume ?? 0) - Number(a.volume ?? 0)).slice(0, 5);
   const labelChain = chain === "solana" ? "" : ` [${chain.toUpperCase()}]`;
@@ -489,6 +496,7 @@ function susunKartuKatalis(kunci: string, chain: Chain, tokoh: string | null, pe
       const mahkota = t.ca === pemimpinCa ? "👑 " : "";
       return `${mahkota}$${esc(t.symbol)} · MC ${fmtMc(t.mc)} · vol ${fmtMc(t.volume)} · holder ${holder ?? "?"} (${fmtLaju(laju)}) · umur ${umurMnt} mnt · ${esc(t.launchpad ?? "?")}${anom} · <code>${t.ca}</code>\nhttps://gmgn.ai/${gmgnPath(chain)}/token/${t.ca}`;
     }),
+    ...(barisPenulisTweet ? [barisPenulisTweet] : []),
     `<i>DATA, bukan saran beli.</i>`,
   ];
   return baris.join("\n");
@@ -603,6 +611,7 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
   const tautkanToken = db.prepare("UPDATE katalis_token SET klaster_id = ? WHERE ca = ?");
   const tandaiNpKatalis = db.prepare("UPDATE katalis_klaster SET np_katalis_status = ?, np_katalis_alasan = ?, np_katalis_pada = ? WHERE id = ?");
   const adaPosisiNpKatalis = db.prepare("SELECT 1 FROM riset_np_kertas WHERE arm = 'np_katalis' AND ca = ?");
+  const tandaiF1 = db.prepare("UPDATE katalis_klaster SET f1_status = ?, f1_alasan = ? WHERE id = ?");
 
   let risetJamIni = (db.prepare("SELECT count(*) n FROM katalis_klaster WHERE riset_ditambah_pada > ?").get(nowMs - 3_600_000) as { n: number }).n;
   let npKatalisJamIni = (db.prepare("SELECT count(*) n FROM riset_np_kertas WHERE arm = 'np_katalis' AND masuk_pada > ?").get(nowMs - 3_600_000) as { n: number }).n;
@@ -658,6 +667,15 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
     }
     for (const t of tokenGabungan) tautkanToken.run(id, t.ca);
 
+    // (29 Sep, "kejar cara fundamental dulu") penulis tweet sumber pemimpin — diambil malas (hanya bila keputusan np/kartu butuh), cache per tweet.
+    const urlTweetPemimpin = statGabunganByCa.get(pemimpinRingkas.ca)?.twitter ?? null;
+    let penulis: PenulisTweet | null | undefined;
+    let f1: NilaiF1 | null = null;
+    const muatPenulis = async (): Promise<PenulisTweet | null> => {
+      if (penulis === undefined) penulis = deps.penulisTweet && urlTweetPemimpin ? await deps.penulisTweet(urlTweetPemimpin).catch(() => null) : null;
+      return penulis;
+    };
+
     // np_katalis (24 Sep, keputusan direktur; v2 24 Sep ±19:30 — alasan diawali "v2:" supaya laporan bisa memisahkan
     // keputusan sebelum/sesudah perbaikan): keputusan SEKALI per klaster, tidak dievaluasi ulang begitu status terisi.
     if (NP_KATALIS_AKTIF && (lama?.np_katalis_status ?? null) === null) {
@@ -688,6 +706,15 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
               npKatalisJamIni++;
               out.npKatalisMasuk++;
               tandaiNpKatalis.run("masuk", `v2: ${putus.alasan}`, nowMs, id);
+              if (deps.bukaNpKatalisF1) {
+                f1 = nilaiF1(await muatPenulis(), pemimpinRingkas.mc, pertamaMs);
+                let st = "lewat";
+                if (f1.lolos) {
+                  try { st = await deps.bukaNpKatalisF1(pemimpinRingkas.ca, pertamaMs); }
+                  catch (err) { st = `error: ${String(err).slice(0, 80)}`; }
+                }
+                tandaiF1.run(st, f1.alasan, id);
+              }
             } else {
               lewat(`buka gagal: ${hasilBuka}`);
             }
@@ -717,7 +744,9 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
     const naikCukup = tokenGabungan.length - kartuTerkirimN >= NAIK_MIN_KARTU;
     const jedaCukup = kartuTerkirimPada === null || nowMs - kartuTerkirimPada >= JEDA_KARTU_MS;
     if ((baru || naikCukup) && jedaCukup && kartuJamIni < MAKS_KARTU_KATALIS_PER_JAM) {
-      deps.kirimKartu(susunKartuKatalis(cl.kunci, cl.chain, tokoh, pertamaMs, tokenGabungan, pemimpinRingkas.ca, statGabunganByCa, nowMs));
+      const p = await muatPenulis();
+      deps.kirimKartu(susunKartuKatalis(cl.kunci, cl.chain, tokoh, pertamaMs, tokenGabungan, pemimpinRingkas.ca, statGabunganByCa, nowMs,
+        barisPenulis(p, f1 ?? (p ? nilaiF1(p, pemimpinRingkas.mc, pertamaMs) : null), nowMs)));
       tandaiKartu.run(tokenGabungan.length, nowMs, id);
       catatKartuLog.run(id, nowMs);
       kartuJamIni++;

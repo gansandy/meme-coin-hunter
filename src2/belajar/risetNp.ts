@@ -16,6 +16,7 @@
 //   np_riset   = hanya ENTRY / LIMIT Claude
 //   np_katalis = (24 Sep, keputusan direktur) OTOMATIS pada pemimpin klaster detektor katalis (belajar/katalis.ts), tanpa menunggu
 //                riset Claude; exit sama (langkahKeluarNp); lihat docs/riset/PRAREG-NP-KATALIS.md
+//   np_katalis_f1 = (29 Sep) subset np_katalis dengan penulis tweet sumber persona 100K–1 jt, tweet segar, MC < $30K (penulisTweet.ts)
 import { getDb, kvGet, kvSet, kvSetJson, kvGetJson } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { logger } from "../util/logger.js";
@@ -27,7 +28,7 @@ import { hitungRekening, type KeadaanRekening } from "./ujiKertas.js";
 import { klasifikasiGagal, bersihPaper, bersihPraReg, REKENING_BAKU, type JenisGagal } from "./kontrakPaper.js";
 import type { Chain } from "../collectors/types.js";
 
-export type ArmNp = "np_mek" | "np_bayang" | "np_riset" | "np_katalis";
+export type ArmNp = "np_mek" | "np_bayang" | "np_riset" | "np_katalis" | "np_katalis_f1";
 export type PutusanNp = "ENTRY" | "LIMIT" | "PANTAU" | "HINDARI" | "KELUAR";
 const PUTUSAN_SAH: PutusanNp[] = ["ENTRY", "LIMIT", "PANTAU", "HINDARI", "KELUAR"];
 export const JENDELA_DAFTAR_MS = 3 * 3_600_000;
@@ -214,7 +215,7 @@ async function bukaPosisi(arm: ArmNp, ca: string, padaMs: number, deps: DepsNoid
   // np_katalis (24 Sep, keputusan direktur) ikut perilaku np_bayang: setiap pemimpin klaster yang lolos gerbang harus TERUKUR,
   // tidak boleh dilewati hanya karena kas/slot bayang habis; ringkasan tetap menampilkan rekening $50/10 slot seperti arm lain.
   const rek = rekeningNp(arm, deps.now());
-  if (!rek.bolehBuka && arm !== "np_bayang" && arm !== "np_katalis") {
+  if (!rek.bolehBuka && arm !== "np_bayang" && arm !== "np_katalis" && arm !== "np_katalis_f1") {
     db.prepare("INSERT OR IGNORE INTO riset_np_kertas (arm, ca, pada, putusan_awal, status, alasan) VALUES (?, ?, ?, ?, 'tidak_terisi', ?)").run(arm, ca, padaMs, opsi.putusanAwal ?? null, `rekening: ${rek.alasan}`);
     return "rekening";
   }
@@ -238,6 +239,12 @@ export async function bukaPosisiKatalis(ca: string, padaMs: number, deps: DepsNo
   // 27 Sep 2026: katalis.ts mengirim simpanGagal=false selama ≤ 10 mnt pertama → gagal quote SEMENTARA (HTTP 429 Jupiter, 29/87 pada
   // 26 Sep) dicoba lagi tick berikut, baru dicatat tidak_terisi pada percobaan terakhir (dulu langsung dicatat & klaster hilang).
   return bukaPosisi("np_katalis", ca, padaMs, deps, { simpanGagal });
+}
+
+/** np_katalis_f1 (29 Sep 2026, "kejar cara fundamental dulu"): subset np_katalis yang lolos F1 (penulis tweet persona 100K–1 jt, tweet segar,
+ *  MC < $30K — belajar/penulisTweet.ts). Masuk pada tick yang sama dengan np_katalis (quote sendiri), exit sama; tidak diblok rekening. */
+export async function bukaPosisiKatalisF1(ca: string, padaMs: number, deps: DepsNoid = DEPS_ASLI): Promise<"masuk" | "quote_gagal" | "rekening" | "ada"> {
+  return bukaPosisi("np_katalis_f1", ca, padaMs, deps, { simpanGagal: true });
 }
 
 /** Simpan satu token as-of ke riset_np: gerbang lama (np_mek) + gerbang riset v3 (status antri bila lolos keamanan keras). */
@@ -509,7 +516,7 @@ export function ringkasRisetNp(nowMs = Date.now()): string {
   const baris = [`\n<b>Riset new pair</b> (${cfg.risetNp.aktif ? "aktif" : "mati"}; kontrak paper v2 sejak ${v2 ? new Date(v2 + 7 * 3_600_000).toISOString().slice(5, 16).replace("T", " ") + " WIB" : "?"}; radar ${radar?.pada ? `${Math.round((nowMs - radar.pada) / 60000)} mnt lalu, rank ${radar.nRank}${radar.galat ? `, GALAT ${radar.galat}` : ""}` : "belum jalan"})`,
     `${c.n} token terlihat · ${c.lolos ?? 0} lolos gerbang (${c.lolosUnknown ?? 0} dengan data keamanan UNKNOWN, ${c.lolosLama ?? 0} sebelum cakupan direkam) · ${c.didaftar ?? 0} ditampilkan · ${pu.diriset} diriset · ${pu.masuk ?? 0} putusan ENTRY/LIMIT`];
   const perArm: Record<string, Map<string, NilaiToken>> = {};
-  for (const arm of ["np_mek", "np_bayang", "np_riset", "np_katalis"] as ArmNp[]) {
+  for (const arm of ["np_mek", "np_bayang", "np_riset", "np_katalis", "np_katalis_f1"] as ArmNp[]) {
     const rows = db.prepare("SELECT * FROM riset_np_kertas WHERE arm = ?").all(arm) as Array<BarisKertas & { alasan: string | null }>;
     // np_katalis v2 (24 Sep ±19:30, docs/riset/PRAREG-NP-KATALIS.md): posisi lama (pra-v2, banjir kartu JIRACHI)
     // TIDAK diubah, tapi dipisah di laporan — hanya CA pemimpin klaster berkeputusan "masuk" beralasan "v2:...".
