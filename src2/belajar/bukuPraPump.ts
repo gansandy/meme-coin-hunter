@@ -29,6 +29,7 @@ import type Database from "better-sqlite3";
 import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import type { Chain } from "../collectors/types.js";
 import { logger } from "../util/logger.js";
+import { lolosPnl } from "./dompetPnl.js";
 
 const MENIT = 60_000, JAM = 60 * MENIT, HARI = 24 * JAM;
 
@@ -981,6 +982,8 @@ export function kelasDompet(chain: string, wallet: string, db: Database.Database
   const r = db.prepare("SELECT kelas, flags, skor, hit_n, trial_n, funder, handle FROM dompet_skor WHERE chain = ? AND wallet = ?").get(chain, normAlamat(chain, wallet)) as
     { kelas: KelasDompet; flags: string | null; skor: number | null; hit_n: number | null; trial_n: number | null; funder: string | null; handle: string | null } | undefined;
   if (!r) return null;
+  // 2 Okt 2026 (boss): ALPHA/INSIDER hanya bila untung terealisasi 30 hari GMGN lolos gerbang (dompetPnl.ts)
+  if ((r.kelas === "ALPHA" || r.kelas === "INSIDER") && !lolosPnl(chain, normAlamat(chain, wallet), db)) r.kelas = "BIASA";
   return { kelas: r.kelas, flags: (r.flags ? r.flags.split(",") : []) as KelasDompet[], skor: r.skor, hitN: r.hit_n, trialN: r.trial_n, funder: r.funder, handle: r.handle };
 }
 /** Skor (rata posterior berpeluruhan) atau null. */
@@ -1015,6 +1018,7 @@ export function dompetDasarBerulang(chain: string, o: { minRunner?: number; maks
       if (x.runner.size < (o.minRunner ?? 2)) continue;
       const s = skor.get(chain, wallet) as { kelas: string | null; handle: string | null; trial_n: number | null } | undefined;
       if (s?.kelas === "BAHAYA" || (s?.trial_n ?? 0) >= (o.maksPercobaan ?? 100)) continue; // bahaya / penyemprot
+      if (!lolosPnl(chain, wallet, db)) continue; // 2 Okt: untung nyata 30 hari GMGN wajib
       out.push({ wallet, nRunner: x.runner.size, profit: x.profit, kelas: s?.kelas ?? null, handle: s?.handle ?? null });
     }
     return out.sort((a, b) => b.nRunner - a.nRunner || b.profit - a.profit);
@@ -1025,7 +1029,8 @@ export function dompetDasarBerulang(chain: string, o: { minRunner?: number; maks
 export function walletCepatDompet(maks = A.cepatSlotDompet, db: Database.Database = getDb()): Array<{ wallet: string; handle: string }> {
   if (!CEPAT_TAMBAH_DOMPET || maks <= 0) return [];
   try {
-    const out = (db.prepare("SELECT wallet, kelas FROM dompet_skor WHERE kelas IN ('INSIDER','ALPHA') AND chain = 'solana' ORDER BY (kelas = 'INSIDER') DESC, skor DESC LIMIT ?").all(maks) as Array<{ wallet: string; kelas: string }>)
+    const out = (db.prepare("SELECT wallet, kelas FROM dompet_skor WHERE kelas IN ('INSIDER','ALPHA') AND chain = 'solana' ORDER BY (kelas = 'INSIDER') DESC, skor DESC LIMIT ?").all(maks * 4) as Array<{ wallet: string; kelas: string }>)
+      .filter((r) => lolosPnl("solana", r.wallet, db)).slice(0, maks)
       .map((r) => ({ wallet: r.wallet, handle: `dompet:${r.kelas}` }));
     // 27 Sep: slot sisa → pembeli-dasar berulang (≥ 2 runner) yang belum ada
     const ada = new Set(out.map((x) => x.wallet));
@@ -1125,7 +1130,7 @@ export async function dompetSinyalTick(nowMs = Date.now(), deps?: DepsSinyal): P
   if (!SINYAL_DOMPET_AKTIF) return hasil;
   const db = getDb();
   const alpha = new Map<string, string>();
-  for (const r of db.prepare("SELECT chain, wallet, kelas FROM dompet_skor WHERE kelas IN ('INSIDER','ALPHA')").all() as Array<{ chain: string; wallet: string; kelas: string }>) alpha.set(`${r.chain}|${r.wallet}`, r.kelas);
+  for (const r of db.prepare("SELECT chain, wallet, kelas FROM dompet_skor WHERE kelas IN ('INSIDER','ALPHA')").all() as Array<{ chain: string; wallet: string; kelas: string }>) if (lolosPnl(r.chain, r.wallet, db)) alpha.set(`${r.chain}|${r.wallet}`, r.kelas);
   // P2c/P2e (28 Sep): wallet pilihan boss + token berkartu yang masih disusul
   const li = await import("./laporanInsider.js");
   const pilihan = li.dompetPilihan(db);

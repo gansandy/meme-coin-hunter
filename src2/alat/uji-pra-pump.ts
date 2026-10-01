@@ -1,6 +1,7 @@
 // UJI BUKU BESAR PRA-PUMP + PENILAIAN DOMPET BELAJAR (25 Sep 2026): fungsi murni + praPumpTick/dompetSinyalTick end-to-end
 // (SQLite in-memory + migrasi, GMGN di-mock, TANPA jaringan).   npx tsx src2/alat/uji-pra-pump.ts
 import Database from "better-sqlite3";
+import { nilaiLolos } from "../belajar/dompetPnl.js";
 import { jalankanMigrasiKe, _pakaiDbUntukUji, kvSetJson } from "../db/database.js";
 import {
   deteksiRunner, peranPembeli, nilaiPembeli, skorBeta, priorDariPop, tentukanKelas, labelPercobaan, hitungTakTerkait, evaluasiSinyal,
@@ -213,6 +214,11 @@ console.log("== end-to-end: runner → pembeli → penyebut → kelas → riwaya
   const pc = db.prepare("SELECT hasil, COUNT(*) n FROM dompet_percobaan WHERE wallet = 'SPRAY' GROUP BY hasil").all() as Array<{ hasil: string; n: number }>;
   uji("penyebut SPRAY: 3 HIT (runner) + 20 MISS (token mati dari dt_tape)", pc.find((x) => x.hasil === "HIT")?.n === 3 && pc.find((x) => x.hasil === "MISS")?.n === 20, pc);
   const k = (w: string) => kelasDompet("solana", w, db);
+  // 2 Okt: gerbang untung nyata — tanpa baris dompet_pnl, ALPHA/INSIDER diturunkan ke BIASA
+  uji("gerbang PnL: INS belum dicek GMGN → BIASA (flag INSIDER tetap)", k("INS")?.kelas === "BIASA" && k("INS")!.flags.includes("INSIDER"), k("INS"));
+  uji("gerbang PnL murni: rugi / rasio < 15 % / kosong = tidak lolos; +20 % lolos",
+    !nilaiLolos({ pnl30_usd: -5, modal_usd: 100, rasio: -0.05 }) && !nilaiLolos({ pnl30_usd: 10, modal_usd: 100, rasio: 0.1 }) && !nilaiLolos(null) && nilaiLolos({ pnl30_usd: 20, modal_usd: 100, rasio: 0.2 }));
+  db.prepare("INSERT OR REPLACE INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada) SELECT chain, wallet, 1000, 2000, 0.5, 60, NULL, 0 FROM dompet_skor").run();
   uji("INS → INSIDER", k("INS")?.kelas === "INSIDER", k("INS"));
   uji("SPRAY (sering beli token mati) → BUKAN INSIDER/ALPHA", !!k("SPRAY") && !["INSIDER", "ALPHA"].includes(k("SPRAY")!.kelas), k("SPRAY"));
   uji("DUMP → BAHAYA (jual cepat ke pump 2 runner)", k("DUMP")?.kelas === "BAHAYA", k("DUMP"));

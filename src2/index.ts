@@ -167,6 +167,11 @@ async function main(): Promise<void> {
       const { dompetSinyalTick } = await import("./belajar/bukuPraPump.js");
       await dompetSinyalTick();
     });
+    // GERBANG UNTUNG NYATA (2 Okt 2026): wallet_stats 30 hari GMGN untuk ALPHA/INSIDER/pembeli-dasar; tanpa lolos = tak dipakai sinyal.
+    registerJob("dompet-pnl", () => 5 * 60_000, async (signal?: AbortSignal) => {
+      const { dompetPnlTick } = await import("./belajar/dompetPnl.js");
+      await dompetPnlTick(signal);
+    });
     // ARUS DOMPET tahap 2 — STREAM PER TRANSAKSI (25 Sep 2026, cepat/streamPosisi.ts): websocket Helius logsSubscribe
     // untuk ≤ 3 posisi PANAS Solana, event pump.fun/PumpSwap didekode dari log (tanpa getTransaction), state per detik.
     // Tick 15 dtk hanya memilih target; flag arusDompet.stream (default false) — mati → soket ditutup, snapshot mengambil alih.
