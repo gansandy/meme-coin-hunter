@@ -217,8 +217,9 @@ console.log("== end-to-end: runner → pembeli → penyebut → kelas → riwaya
   // 2 Okt: gerbang untung nyata — tanpa baris dompet_pnl, ALPHA/INSIDER diturunkan ke BIASA
   uji("gerbang PnL: INS belum dicek GMGN → BIASA (flag INSIDER tetap)", k("INS")?.kelas === "BIASA" && k("INS")!.flags.includes("INSIDER"), k("INS"));
   uji("gerbang PnL murni: rugi / rasio < 15 % / kosong = tidak lolos; +20 % lolos",
-    !nilaiLolos({ pnl30_usd: -5, modal_usd: 100, rasio: -0.05 }) && !nilaiLolos({ pnl30_usd: 10, modal_usd: 100, rasio: 0.1 }) && !nilaiLolos(null) && nilaiLolos({ pnl30_usd: 20, modal_usd: 100, rasio: 0.2 }));
-  db.prepare("INSERT OR REPLACE INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada) SELECT chain, wallet, 1000, 2000, 0.5, 60, NULL, 0 FROM dompet_skor").run();
+    !nilaiLolos({ pnl30_usd: -5, modal_usd: 100, rasio: -0.05, jual_usd: 95 }) && !nilaiLolos({ pnl30_usd: 10, modal_usd: 100, rasio: 0.1, jual_usd: 110 }) && !nilaiLolos(null) && nilaiLolos({ pnl30_usd: 20, modal_usd: 100, rasio: 0.2, jual_usd: 120 })
+    && !nilaiLolos({ pnl30_usd: 1_290_037, modal_usd: 215_641, rasio: 4.17, jual_usd: 1_599_609 }) /* 0x6d8ac7…: jual 7× modal = API menggelembung */);
+  db.prepare("INSERT OR REPLACE INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada, jual_usd) SELECT chain, wallet, 1000, 2000, 0.5, 60, NULL, 0, 3000 FROM dompet_skor").run();
   uji("INS → INSIDER", k("INS")?.kelas === "INSIDER", k("INS"));
   uji("SPRAY (sering beli token mati) → BUKAN INSIDER/ALPHA", !!k("SPRAY") && !["INSIDER", "ALPHA"].includes(k("SPRAY")!.kelas), k("SPRAY"));
   uji("DUMP → BAHAYA (jual cepat ke pump 2 runner)", k("DUMP")?.kelas === "BAHAYA", k("DUMP"));

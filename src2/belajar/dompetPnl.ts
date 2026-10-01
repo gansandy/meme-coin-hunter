@@ -14,13 +14,16 @@ export const GERBANG_PNL = {
   gagalUlangMs: 86_400_000, // GMGN kosong → coba lagi besok
   perTick: 8,              // dompet per tick (job tiap 5 mnt → ±96/jam)
   jedaMs: 1_500,
+  // 2 Okt: jual 30 hari > 2,5× modal 30 hari = untung API menggelembung (jual token lama / transfer masuk tanpa modal) → tidak dipercaya
+  jualMaksKaliModal: 2.5,
 };
 
-export interface BarisPnl { pnl30_usd: number | null; modal_usd: number | null; rasio: number | null }
+export interface BarisPnl { pnl30_usd: number | null; modal_usd: number | null; rasio: number | null; jual_usd?: number | null }
 
 /** FUNGSI MURNI: baris dompet_pnl → lolos gerbang? Tanpa baris / tanpa angka = TIDAK lolos. */
 export function nilaiLolos(r: BarisPnl | undefined | null, rasioMin = GERBANG_PNL.rasioMin): boolean {
   if (!r || r.pnl30_usd === null || r.pnl30_usd <= 0) return false;
+  if (r.jual_usd == null || !r.modal_usd || r.jual_usd > r.modal_usd * GERBANG_PNL.jualMaksKaliModal) return false;
   const rasio = r.rasio ?? (r.modal_usd && r.modal_usd > 0 ? r.pnl30_usd / r.modal_usd : null);
   return rasio !== null && rasio >= rasioMin;
 }
@@ -28,7 +31,7 @@ export function nilaiLolos(r: BarisPnl | undefined | null, rasioMin = GERBANG_PN
 /** Dompet lolos gerbang untung nyata? (lookup PK) */
 export function lolosPnl(chain: string, wallet: string, db: Database.Database = getDb()): boolean {
   try {
-    const r = db.prepare("SELECT pnl30_usd, modal_usd, rasio FROM dompet_pnl WHERE chain = ? AND wallet = ?").get(chain, wallet) as BarisPnl | undefined;
+    const r = db.prepare("SELECT pnl30_usd, modal_usd, rasio, jual_usd FROM dompet_pnl WHERE chain = ? AND wallet = ?").get(chain, wallet) as BarisPnl | undefined;
     return nilaiLolos(r);
   } catch { return false; }
 }
@@ -41,11 +44,11 @@ export function antreCekPnl(nowMs: number, db: Database.Database = getDb()): Arr
   for (const r of db.prepare(`SELECT chain, wallet FROM pump_pembeli WHERE peran IN ('AWAL','PRA_PUMP') AND COALESCE(bahaya,0) = 0 AND buy_usd > 0
       GROUP BY chain, wallet HAVING count(DISTINCT ca) >= 2`).all() as Array<{ chain: string; wallet: string }>)
     want.set(`${r.chain}|${r.wallet}`, r);
-  const cek = db.prepare("SELECT dicek_pada, gagal FROM dompet_pnl WHERE chain = ? AND wallet = ?");
+  const cek = db.prepare("SELECT dicek_pada, gagal, jual_usd FROM dompet_pnl WHERE chain = ? AND wallet = ?");
   const out: Array<{ chain: string; wallet: string; t: number }> = [];
   for (const w of want.values()) {
-    const c = cek.get(w.chain, w.wallet) as { dicek_pada: number; gagal: string | null } | undefined;
-    const umur = c ? nowMs - c.dicek_pada : Infinity;
+    const c = cek.get(w.chain, w.wallet) as { dicek_pada: number; gagal: string | null; jual_usd: number | null } | undefined;
+    const umur = c && (c.gagal || c.jual_usd !== null) ? nowMs - c.dicek_pada : Infinity; // baris lama tanpa jual_usd = cek ulang
     if (umur >= (c?.gagal ? GERBANG_PNL.gagalUlangMs : GERBANG_PNL.segarMs)) out.push({ ...w, t: c?.dicek_pada ?? 0 });
   }
   return out.sort((a, b) => a.t - b.t); // belum pernah dicek dulu
@@ -57,18 +60,18 @@ export async function dompetPnlTick(signal?: AbortSignal): Promise<{ dicek: numb
   const nowMs = Date.now();
   const antre = antreCekPnl(nowMs, db);
   const { fetchWalletStats } = await import("../collectors/gmgnOpen.js");
-  const up = db.prepare(`INSERT INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  const up = db.prepare(`INSERT INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada, jual_usd) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(chain, wallet) DO UPDATE SET pnl30_usd = excluded.pnl30_usd, modal_usd = excluded.modal_usd, rasio = excluded.rasio,
-      winrate = excluded.winrate, gagal = excluded.gagal, dicek_pada = excluded.dicek_pada`);
+      winrate = excluded.winrate, gagal = excluded.gagal, dicek_pada = excluded.dicek_pada, jual_usd = excluded.jual_usd`);
   let dicek = 0, lolos = 0;
   for (const w of antre.slice(0, GERBANG_PNL.perTick)) {
     if (signal?.aborted) break;
     try {
       const s = await fetchWalletStats(w.chain as Chain, w.wallet);
-      if (!s || s.realizedProfitUsd === null) up.run(w.chain, w.wallet, null, null, null, null, "kosong", Date.now());
+      if (!s || s.realizedProfitUsd === null) up.run(w.chain, w.wallet, null, null, null, null, "kosong", Date.now(), null);
       else {
-        up.run(w.chain, w.wallet, s.realizedProfitUsd, s.boughtCostUsd, s.realizedPnlRatio, s.winratePct, null, Date.now());
-        if (nilaiLolos({ pnl30_usd: s.realizedProfitUsd, modal_usd: s.boughtCostUsd, rasio: s.realizedPnlRatio })) lolos++;
+        up.run(w.chain, w.wallet, s.realizedProfitUsd, s.boughtCostUsd, s.realizedPnlRatio, s.winratePct, null, Date.now(), s.soldIncomeUsd);
+        if (nilaiLolos({ pnl30_usd: s.realizedProfitUsd, modal_usd: s.boughtCostUsd, rasio: s.realizedPnlRatio, jual_usd: s.soldIncomeUsd })) lolos++;
       }
       dicek++;
     } catch (err) { logger.debug(`dompet-pnl: ${w.chain} ${w.wallet} gagal — ${String(err).slice(0, 80)}`); }
