@@ -98,7 +98,10 @@ export function simbolCocok(a: string | null | undefined, b: string | null | und
 /** Satu bukti on-chain: kuat atau tidak, dengan alasannya (bukti fomoscan dinilai terpisah). */
 export function nilaiBukti(b: BuktiWallet, chain: string, ctx: KonteksBukti): { kuat: boolean; alasan: string } {
   if (b.verifikasi === "fomoscan" || b.verifikasi === "rhtrenches") return { kuat: false, alasan: `resmi (${b.verifikasi})` }; // rhtrenches: 29/29 alamat identik fomoscan (10 Sep 2026)
-  if (b.verifikasi !== "onchain") return { kuat: false, alasan: "tanpa verifikasi on-chain" };
+  // 3 Okt 2026 (boss: "tools sudah banyak tapi semua masih tulisan kandidat"): wallet Fomo menerima token lewat TRANSFER relayer, bukan
+  // event Swap → verifikasiBeli selalu gagal. Bukti tanpa verifikasi (cocok-ukuran) tetap dinilai dengan syarat ukuran/waktu/simbol yang
+  // sama; pemanggil (nilaiWallet) menuntut ≥ 3 bukti seperti ini sebelum dipercaya (lebih ketat dari 2 bukti on-chain).
+  if (b.verifikasi !== "onchain" && b.verifikasi !== undefined) return { kuat: false, alasan: "tanpa verifikasi on-chain" };
   if (!(b.ukuranAlert > 0) || !(b.ukuranTx > 0)) return { kuat: false, alasan: "ukuran tak terbaca" };
   const rasio = b.ukuranTx / b.ukuranAlert;
   if (rasio < 0.7 || rasio > 1.3) return { kuat: false, alasan: `rasio ${rasio.toFixed(2)} di luar 0,7–1,3` };
@@ -114,7 +117,9 @@ export function nilaiBukti(b: BuktiWallet, chain: string, ctx: KonteksBukti): { 
 export function nilaiWallet(r: FomoWalletRow, ctx: KonteksBukti, s: SaringWallet): PenilaianWallet {
   const bukti = parseBukti(r.bukti);
   const fomoscan = bukti.some((x) => x.verifikasi === "fomoscan" || x.verifikasi === "rhtrenches");
-  const kuat = bukti.filter((x) => nilaiBukti(x, r.chain, ctx).kuat).length;
+  const kuatOnchain = bukti.filter((x) => x.verifikasi === "onchain" && nilaiBukti(x, r.chain, ctx).kuat).length;
+  const kuatUkuran = bukti.filter((x) => x.verifikasi === undefined && nilaiBukti(x, r.chain, ctx).kuat).length;
+  const kuat = kuatOnchain + kuatUkuran;
   const w = r.wallet.toLowerCase();
   if (s.walletBlokir.has(w)) return { tingkat: "diblokir", kuat, fomoscan, alasan: "wallet busuk (fomoWallet.walletBlokir)" };
   if (s.handleBlokir.has(r.handle.toLowerCase())) return { tingkat: "diblokir", kuat, fomoscan, alasan: "handle dibuang user (uji.handleBlokir)" };
@@ -123,7 +128,8 @@ export function nilaiWallet(r: FomoWalletRow, ctx: KonteksBukti, s: SaringWallet
   if (fomoscan) return { tingkat: "dipercaya", kuat, fomoscan, alasan: "alamat resmi profil Fomo (fomoscan)" };
   const strike = s.strikeKandidat(r.chain, w);
   if (strike >= s.maksStrike) return { tingkat: "diblokir", kuat, fomoscan, alasan: `dicoret (${strike} strike kandidat: beli tanpa alert)` };
-  if (kuat >= 2) return { tingkat: "dipercaya", kuat, fomoscan, alasan: `${kuat} bukti kuat on-chain` };
+  if (kuatOnchain >= 2) return { tingkat: "dipercaya", kuat, fomoscan, alasan: `${kuatOnchain} bukti kuat on-chain` };
+  if (kuat >= 3) return { tingkat: "dipercaya", kuat, fomoscan, alasan: `${kuat} bukti kuat (${kuatUkuran} cocok-ukuran ≤3 mnt sebelum alert)` };
   if (kuat === 1) return { tingkat: "kandidat", kuat, fomoscan, alasan: `1 bukti kuat${strike ? `, ${strike} strike` : ""}` };
   return { tingkat: "lemah", kuat, fomoscan, alasan: "tanpa bukti kuat" };
 }
