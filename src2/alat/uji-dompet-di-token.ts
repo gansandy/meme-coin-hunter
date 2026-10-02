@@ -16,7 +16,7 @@ uji("hanya wallet roster yang dicocokkan (huruf besar/kecil EVM)", pos.length ==
 uji("MC masuk = avg_cost × suplai", pos.find((p) => p.nama === "paus")?.mcMasuk === 100_000, pos);
 uji("sniper sudah keluar (saldo 0)", pos.find((p) => p.nama === "sniper")?.masihPegang === false);
 const c = nilaiConvictionRoster(pos);
-uji("conviction: paus 🔁💎 masih pegang → skor 4 TINGGI, 1 sudah jual", c.skor === 4 && c.tingkat === "TINGGI" && c.nJual === 1, c);
+uji("conviction: paus 🔁💎 masih pegang → skor 4 TINGGI, 1 sudah jual", c.skor === 4 && c.tingkat === "TINGGI" && c.nJual === 1 && c.nSebagian === 0, c);
 const t = susunBlokRoster(pos, 2);
 uji("blok memuat status & tanda exit", /masih pegang/.test(t) && /sudah keluar/.test(t) && /EXIT/.test(t), t);
 uji("roster kosong → pesan jelas", /roster kosong/.test(susunBlokRoster([], 0)));

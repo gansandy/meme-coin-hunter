@@ -60,17 +60,17 @@ export function cocokkanRoster(chain: string, roster: Map<string, AnggotaRoster>
 }
 
 /** FUNGSI MURNI: tingkat conviction dari wallet roster yang MASIH pegang (💎 2, 🔁 2, 🌱 1, ⚡ 0,5). */
-export function nilaiConvictionRoster(pos: PosisiRoster[]): { skor: number; tingkat: "TINGGI" | "SEDANG" | "RENDAH" | "KOSONG"; nPegang: number; nJual: number } {
-  let skor = 0, nPegang = 0, nJual = 0;
+export function nilaiConvictionRoster(pos: PosisiRoster[]): { skor: number; tingkat: "TINGGI" | "SEDANG" | "RENDAH" | "KOSONG"; nPegang: number; nJual: number; nSebagian: number } {
+  let skor = 0, nPegang = 0, nJual = 0, nSebagian = 0;
   for (const p of pos) {
     if (p.masihPegang === false) { nJual++; continue; }
-    if (p.pernahJual) nJual++;
+    if (p.pernahJual) nSebagian++;
     nPegang++;
     const k = p.kategori;
     skor += (k.includes("💎") ? 2 : 0) + (k.includes("🔁") ? 2 : 0) + (k.includes("🌱") ? 1 : 0) + (k.includes("⚡") ? 0.5 : 0) || 1;
   }
   const tingkat = !pos.length ? "KOSONG" : skor >= 4 ? "TINGGI" : skor >= 2 ? "SEDANG" : "RENDAH";
-  return { skor, tingkat, nPegang, nJual };
+  return { skor, tingkat, nPegang, nJual, nSebagian };
 }
 
 const usd = (v: number | null) => (v === null ? "?" : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)} jt` : Math.abs(v) >= 1e3 ? `$${(v / 1e3).toFixed(1)} rb` : `$${Math.round(v)}`);
@@ -81,12 +81,13 @@ export function susunBlokRoster(pos: PosisiRoster[], nRoster: number): string {
   const c = nilaiConvictionRoster(pos);
   if (!pos.length) return `⭐ Wallet bagus: tidak ada dari ${nRoster} wallet roster di top trader/holder token ini`;
   const ikon = c.tingkat === "TINGGI" ? "🟢" : c.tingkat === "SEDANG" ? "🟡" : "⚪";
-  const baris = [`⭐ Wallet bagus di dalam: ${pos.length} · conviction ${ikon} ${c.tingkat} (skor ${c.skor}) · masih pegang ${c.nPegang}, sudah jual ${c.nJual}`];
+  const baris = [`⭐ Wallet bagus di dalam: ${pos.length} · conviction ${ikon} ${c.tingkat} (skor ${c.skor}) · masih pegang ${c.nPegang} (sebagian dijual ${c.nSebagian}) · keluar penuh ${c.nJual}`];
   for (const p of pos.sort((a, b) => Number(b.masihPegang) - Number(a.masihPegang) || (b.beliUsd ?? 0) - (a.beliUsd ?? 0)).slice(0, 12)) {
     const status = p.masihPegang === false ? "🔴 sudah keluar" : p.pernahJual ? "🟠 sebagian dijual" : "🟢 masih pegang";
     baris.push(`  ${p.kategori} ${p.nama}: masuk MC ${usd(p.mcMasuk)} · beli ${usd(p.beliUsd)} · kini ${usd(p.nilaiKiniUsd)} · untung ${usd(p.untungUsd)} · ${status}`);
   }
-  if (c.nJual > 0 && c.nJual >= Math.ceil(pos.length / 2)) baris.push(`  ⚠️ EXIT: ${c.nJual} dari ${pos.length} wallet bagus sudah jual — pertimbangkan ambil profit`);
+  if (c.nJual > 0 && c.nJual >= Math.ceil(pos.length / 2)) baris.push(`  ⚠️ EXIT: ${c.nJual} dari ${pos.length} wallet bagus sudah KELUAR PENUH — pertimbangkan keluar`);
+  else if (c.nSebagian > 0 && c.nSebagian >= Math.ceil(pos.length / 2)) baris.push(`  🟠 ${c.nSebagian} dari ${pos.length} wallet bagus mulai ambil profit sebagian — amankan sebagian, sisanya ikuti`);
   return baris.join("\n");
 }
 
