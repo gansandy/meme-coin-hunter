@@ -1026,6 +1026,17 @@ export function dompetDasarBerulang(chain: string, o: { minRunner?: number; maks
   } catch { return []; }
 }
 
+/** 2 Okt 2026 (profil CPU): dompetDasarBerulang memindai pump_pembeli + cek PnL per wallet; dipanggil pemantau FW tiap 2 dtk.
+ *  Versi ber-cache 5 mnt per chain untuk pemanggil berfrekuensi tinggi (DB produksi saja). */
+const cacheDasar = new Map<string, { t: number; v: ReturnType<typeof dompetDasarBerulang> }>();
+export function dompetDasarBerulangCache(chain: string): ReturnType<typeof dompetDasarBerulang> {
+  const c = cacheDasar.get(chain);
+  if (c && Date.now() - c.t < 5 * 60_000) return c.v;
+  const v = dompetDasarBerulang(chain);
+  cacheDasar.set(chain, { t: Date.now(), v });
+  return v;
+}
+
 /** Wallet INSIDER/ALPHA Solana teratas untuk jalur cepat (pantauWalletCepat), maks `maks`. */
 export function walletCepatDompet(maks = A.cepatSlotDompet, db: Database.Database = getDb()): Array<{ wallet: string; handle: string }> {
   if (!CEPAT_TAMBAH_DOMPET || maks <= 0) return [];
@@ -1043,7 +1054,7 @@ export function walletCepatDompet(maks = A.cepatSlotDompet, db: Database.Databas
     }
     // 27 Sep: slot sisa → pembeli-dasar berulang (≥ 2 runner) yang belum ada
     const ada = new Set(out.map((x) => x.wallet));
-    for (const d of dompetDasarBerulang("solana", {}, db)) { if (out.length >= maks) break; if (!ada.has(d.wallet)) out.push({ wallet: d.wallet, handle: `dompet:DASAR${d.nRunner}` }); }
+    for (const d of (db === getDb() ? dompetDasarBerulangCache("solana") : dompetDasarBerulang("solana", {}, db))) { if (out.length >= maks) break; if (!ada.has(d.wallet)) out.push({ wallet: d.wallet, handle: `dompet:DASAR${d.nRunner}` }); }
     return out;
   } catch { return []; }
 }

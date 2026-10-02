@@ -1,7 +1,7 @@
 import { getConfig } from "../config.js";
 import { lantaiMoonbagPct, slStandarPct, tpsStandar, trailingStandarPct } from "../dagang/rencanaTp.js";
 import { catatRpc, hematUrut } from "../util/kreditRpc.js";
-import { dompetDasarBerulang } from "./bukuPraPump.js";
+import { dompetDasarBerulangCache } from "./bukuPraPump.js";
 import { getDb, kvGet, kvGetJson, kvSet } from "../db/database.js";
 import { listOpenPositions, upsertToken, type TokenRow } from "../db/repos.js";
 import { bukaPosisiFF } from "./firstSignal.js";
@@ -339,7 +339,7 @@ export async function pantauWalletFomoTick(): Promise<void> {
     // kandidat dua handle sekaligus memakai handle pertama (urutan prioritas walletFomoKandidat).
     if (cfg.kandidat.aktif) for (const w of walletFomoKandidat(chain)) if (!wallets.has(w.wallet.toLowerCase())) wallets.set(w.wallet.toLowerCase(), PREFIKS_KANDIDAT + w.handle);
     // 27 Sep 2026 (boss): pembeli-dasar berulang (≥ 2 runner, belajar/bukuPraPump.ts) — pantau-saja lewat prefiks KANDIDAT
-    if (chain !== "solana") for (const d of dompetDasarBerulang(chain)) if (!wallets.has(d.wallet.toLowerCase())) wallets.set(d.wallet.toLowerCase(), `${PREFIKS_KANDIDAT}DASAR${d.nRunner}-${d.wallet.slice(0, 6)}`);
+    if (chain !== "solana") for (const d of dompetDasarBerulangCache(chain)) if (!wallets.has(d.wallet.toLowerCase())) wallets.set(d.wallet.toLowerCase(), `${PREFIKS_KANDIDAT}DASAR${d.nRunner}-${d.wallet.slice(0, 6)}`);
     // 2 Okt (boss, bangun BSC): wallet pilihan terverifikasi (config dompetPilihan + kv dompet_pilihan) — pantau-saja,
     // beli tercatat di fomo_wallet_tx → kartu ⭐ PILIHAN lewat dompet-sinyal (bukuPraPump.ts)
     { const dp = getConfig().dompetPilihan; const tb = kvGetJson<Array<{ chain?: string; wallet?: string; label?: string }>>("dompet_pilihan", []);
