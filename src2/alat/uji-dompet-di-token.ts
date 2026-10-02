@@ -34,7 +34,7 @@ const baris3 = [
   { address: "0xa02", avg_cost: 0.002, amount_cur: 0, history_bought_cost: 3000, profit: -300, sell_tx_count_cur: 2, sell_amount_percentage: 1, buy_amount_cur: 1_500_000 },
   // tanpa profit → realized + unrealized; penjualan sebagian 40 %
   { address: "0xa03", avg_cost: 0.0005, amount_cur: 1_200_000, history_bought_cost: 1000, realized_profit: 600, unrealized_profit: 400, sell_amount_percentage: 0.4, buy_amount_cur: 2_000_000 },
-  // token terutama dari TRANSFER masuk (100 rb dikirim vs 10 dibeli) → % tak dihitung, tak masuk agregat
+  // token terutama dari TRANSFER masuk TANPA modal diketahui (100 rb dikirim vs 10 dibeli, transfer_in_cost kosong) → % tak dihitung, tak masuk agregat
   { address: "0xa04", avg_cost: 0.001, amount_cur: 100_000, history_bought_cost: 50, profit: 5000, history_transfer_in_amount: 100_000, buy_amount_cur: 10 },
 ];
 const pos3 = cocokkanRoster("bsc", roster3, baris3, 1e9, 0.0015);
@@ -42,7 +42,12 @@ const p = (nm: string) => pos3.find((x) => x.nama === nm)!;
 uji("untungPct = profit ÷ history_bought_cost (bukan buy_volume_cur siklus kini)", Math.abs((p("a").untungPct ?? 0) - 50) < 1e-9 && p("a").modalUsd === 1000 && p("a").beliUsd === 1000, p("a"));
 uji("tanpa profit → realized + unrealized (+100 %); persenTerjual pecahan → 40 %; sebagian", Math.abs((p("c").untungPct ?? 0) - 100) < 1e-9 && p("c").persenTerjual === 40 && p("c").pernahJual && p("c").masihPegang === true, p("c"));
 uji("kiniPct = harga ÷ avg_cost − 1 (0,0015 ÷ 0,001 → +50 %)", Math.abs((p("a").kiniPct ?? 0) - 50) < 1e-9, p("a").kiniPct);
-uji("transfer-in: dariTransfer, untungPct null", p("transfer").dariTransfer === true && p("transfer").untungPct === null, p("transfer"));
+uji("transfer-in tanpa modal: transferTanpaModal, untungPct & untungUsd null", p("transfer").transferTanpaModal === true && p("transfer").untungPct === null && p("transfer").untungUsd === null, p("transfer"));
+{
+  const rosterF = new Map([["0xa05", { chain: "bsc", wallet: "0xA05", nama: "fomo", kategori: "🔁" }]]);
+  const pf = cocokkanRoster("bsc", rosterF, [{ address: "0xa05", amount_cur: 100_000, history_bought_cost: 0, history_transfer_in_amount: 100_000, history_transfer_in_cost: 2000, profit: 3000, buy_amount_cur: 0 }], 1e9, 0.0015)[0]!;
+  uji("transfer BER-MODAL (beli Fomo via relayer, transfer_in_cost $2.000) = perolehan: modal $2.000, untung +150 %", pf.transferTanpaModal === false && pf.modalUsd === 2000 && Math.abs((pf.untungPct ?? 0) - 150) < 1e-9, pf);
+}
 const r3 = ringkasRoster(pos3);
 uji("ringkasRoster: tertimbang Σuntung/Σmodal = (500 − 300 + 1000) ÷ 5000 = +24 %, median 50 %, transfer tidak ikut", r3.nDinilai === 3 && r3.modalUsd === 5000 && r3.untungUsd === 1200 && Math.abs((r3.untungPct ?? 0) - 24) < 1e-9 && Math.abs((r3.medianPct ?? 0) - 50) < 1e-9 && r3.nUntung === 2, r3);
 uji("ringkasRoster: 4 di dalam = 2 pegang · 1 sebagian · 1 keluar; tanda null (keluar 1 < 2)", r3.nDi === 4 && r3.nPegang === 2 && r3.nSebagian === 1 && r3.nKeluar === 1 && r3.tanda === null, r3);

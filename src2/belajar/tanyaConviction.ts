@@ -109,7 +109,7 @@ export async function jawabStatus(t: TokenDitanya, nowMs = Date.now()): Promise<
     const pct = k0.mc_teks && mc ? ` → ${mc >= k0.mc_teks ? "+" : ""}${((mc / k0.mc_teks - 1) * 100).toFixed(0)}%` : "";
     baris.push(`💎 kartu conviction ${kartu.length}× · pertama ${jamWib(k0.pada)} WIB di MC ${k$(k0.mc_teks)}${pct}${kartu.length > 1 ? ` · terakhir ${jamWib(kN.pada)} di MC ${k$(kN.mc_teks)}` : ""}`);
   } else baris.push("💎 belum pernah dapat kartu conviction");
-  // tanda tiap KOL = vonis kualitas per chain (wallet UNTUNG BELI-SENDIRI-2 / pengecualian pemilik); BAGUS dulu, lalu terbesar $
+  // tanda tiap KOL = vonis kualitas per chain (wallet UNTUNG NILAI-POSISI-1 / pengecualian pemilik); BAGUS dulu, lalu terbesar $
   const konteks = muatKonteks(db, nowMs), hRoster = handleKeRoster(db, t.chain);
   const vonis = (h: string) => vonisHandle(h, t.chain, konteks, hRoster);
   const sejak = nowMs - cfg.jendelaHari * 86_400_000;

@@ -4,7 +4,7 @@
 // (saveConfig tidak pernah dipanggil) lalu dipulihkan.
 //
 // Yang dijaga: roster = pilihan (config + kv dompet_pilihan) ∪ kv dompet_roster ∪ fomo_wallet DIPERCAYA; blokir (uji.handleBlokir &
-// fomoWallet.walletBlokir) dibuang; KUALITAS = penilaian BELI-SENDIRI-2 per chain (3 Okt 2026): UNTUNG segar → bagus; belum dinilai /
+// fomoWallet.walletBlokir) dibuang; KUALITAS = penilaian NILAI-POSISI-1 per chain (3 Okt 2026): UNTUNG segar → bagus; belum dinilai /
 // RUGI / UNTUNG_1_TOKEN → bagus=false dengan label jujur; kelas A & PnL 30 hari GMGN BUKAN bukti; pilihan boss / kolIkut lolos; alamat
 // EVM beda huruf = satu wallet (sumber digabung); kol_fomo.wallet (alamat SETORAN) tidak pernah muncul; beliTerakhirWallet dedup 2 mnt
 // lintas sumber, untungPct dari tokens.mcap_usd, thesis per handle; kumpulkanWalletGabung filter/chain/urutan/cache.
@@ -26,7 +26,7 @@ const d = new Database(":memory:");
 jalankanMigrasiKe(d);
 _pakaiDbUntukUji(d);
 const cfg = getConfig();
-// kontrak BELI-SENDIRI-2 tiruan lewat ringkasWallet asli (fetchedAt = sekarang → belum kedaluwarsa)
+// kontrak NILAI-POSISI-1 tiruan lewat ringkasWallet asli (fetchedAt = sekarang → belum kedaluwarsa)
 let nTok = 0;
 const tokTerjual = (u: number): TokenHoldings => ({ history_total_buys: 1, history_bought_amount: "100", history_bought_cost: "100", history_sold_amount: "100", history_sold_income: String(100 + u), history_total_sells: 1, balance: "0", token: { token_address: `T${++nTok}`, symbol: `S${nTok}`, price: "1" } });
 const VONIS = { untung: Array.from({ length: 10 }, () => 100), rugi: Array.from({ length: 10 }, () => -100), satu: [5000, ...Array.from({ length: 9 }, () => -100)] };
@@ -92,7 +92,7 @@ console.log("\n1. ROSTER GABUNGAN");
   ok("roster Fomo: nama tanpa ' (Fomo)', EVM beda huruf = SATU wallet, sumber roster+fomo, tingkat roster", !!ros && ros.nama === "rosterguy" && ros.tingkat === "roster" && ros.sumber.includes("roster") && ros.sumber.includes("fomo") && [...r.values()].filter((a) => a.wallet.toLowerCase() === ROSTER_EVM.toLowerCase()).length === 1, ros);
   ok("kunci = chain|kunciCa (EVM huruf kecil)", r.has(`bsc|${ROSTER_EVM.toLowerCase()}`) && r.has(`solana|${TULLY}`));
   ok("KOL dengan vonis UNTUNG di bsc → bagus, alasan[0] = ringkas vonis, kelas A hanya keterangan statistik, konteks follower/rank/PnL Fomo",
-    !!kola && kola.bagus && kola.alasanBagus[0]!.startsWith("untung beli sendiri di bsc") && kola.alasanBagus.some((x) => /🅰 statistik harga sesudah alert: kelas A \(runner 35%, n12\)/.test(x))
+    !!kola && kola.bagus && kola.alasanBagus[0]!.startsWith("untung di bsc — nilai posisi") && kola.alasanBagus.some((x) => /🅰 statistik harga sesudah alert: kelas A \(runner 35%, n12\)/.test(x))
     && kola.penilaian?.vonis === "UNTUNG" && kola.kol?.followers === 12000 && kola.kol?.rank30 === 7 && kola.kol?.pnlFomo30Usd === 5000 && kola.kol.kelas === "A", kola);
   ok("KOL belum dinilai → bagus=false '❔ belum dinilai di solana' (tetap ada, kol≠null)", !!tanpa && !tanpa.bagus && tanpa.alasanBagus.join() === "❔ belum dinilai di solana" && tanpa.kol?.handle === "KolTanpaBukti", tanpa);
   ok("PnL 30 hari GMGN lolos (dompet_pnl) BUKAN bukti → bagus=false, belum dinilai", !!pnl && !pnl.bagus && pnl.alasanBagus[0] === "❔ belum dinilai di solana", pnl);
@@ -143,12 +143,12 @@ console.log("\n3. HALAMAN WALLET GABUNGAN");
   ok("chain bsc + filter semua: hanya bsc", s.wallet.length === 2 && s.wallet.every((w) => w.chain === "bsc"), s.wallet.map((w) => w.nama));
   const t = teksWalletGabung(r, 25);
   ok("teksWalletGabung: teks biasa (tanpa HTML), nama, vonis per chain per wallet, blok 'Beli 24 jam', catatan vonis", !/<\/?[bi]>/.test(t) && t.includes("tullytubs") && t.includes("📍 Beli 24 jam (3)") && t.includes("$SATU")
-    && t.includes("✅ untung beli sendiri di bsc") && t.includes("❔ belum dinilai di solana") && t.includes("Kualitas = vonis BELI-SENDIRI-3"), t);
+    && t.includes("✅ untung di bsc — nilai posisi") && t.includes("❔ belum dinilai di solana") && t.includes("Kualitas = vonis NILAI-POSISI-1"), t);
   ok("format: usdId $150 rb / $2,1 rb / $1,20 jt; pctId +50 %", usdId(150_000) === "$150 rb" && usdId(2100) === "$2,1 rb" && usdId(1_200_000) === "$1,20 jt" && pctId(50) === "+50 %" && pctId(-5.25) === "−5,3 %", [usdId(150_000), usdId(2100), usdId(1_200_000), pctId(-5.25)]);
   console.log("\n" + t.split("\n").map((l) => "    " + l).join("\n"));
 }
 
-// ── 3 Okt 2026: SATU sumber kualitas (penilaian BELI-SENDIRI-2 per chain) = kartu Telegram; PnL GMGN & kelas bukan bukti ──
+// ── 3 Okt 2026: SATU sumber kualitas (penilaian NILAI-POSISI-1 per chain) = kartu Telegram; PnL GMGN & kelas bukan bukti ──
 console.log("\n4. SATU SUMBER KUALITAS — vonis per chain, pengecualian pemilik, kesetaraan dengan kartu Telegram");
 {
   const d2 = new Database(":memory:");
@@ -181,8 +181,8 @@ console.log("\n4. SATU SUMBER KUALITAS — vonis per chain, pengecualian pemilik
   d2.prepare("INSERT INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada, jual_usd) VALUES ('bsc', ?, -25800, 60000, -0.43, 40, NULL, ?, 30000)").run(ROS_OK, NOW - D);
   const r = daftarWalletBagus(undefined, d2);
   const cari = (w: string, ch = "bsc") => r.get(`${ch}|${w.toLowerCase()}`);
-  ok("pilihan boss dengan vonis RUGI → tetap bagus 'pilihan boss', vonis 📉 rugi ditampilkan", cari(PIL_RUGI)?.bagus === true && cari(PIL_RUGI)?.alasanBagus[0] === "pilihan boss" && /^📉 rugi beli sendiri di bsc/.test(cari(PIL_RUGI)?.alasanBagus[1] ?? ""), cari(PIL_RUGI)?.alasanBagus);
-  ok("roster Fomo RUGI → bagus=false '📉 rugi beli sendiri di bsc', tetap di daftar", cari(ROS_RUGI)?.bagus === false && /^📉 rugi beli sendiri di bsc/.test(cari(ROS_RUGI)?.alasanBagus[0] ?? ""), cari(ROS_RUGI)?.alasanBagus);
+  ok("pilihan boss dengan vonis RUGI → tetap bagus 'pilihan boss', vonis 📉 rugi ditampilkan", cari(PIL_RUGI)?.bagus === true && cari(PIL_RUGI)?.alasanBagus[0] === "pilihan boss" && /^📉 rugi di bsc — nilai posisi/.test(cari(PIL_RUGI)?.alasanBagus[1] ?? ""), cari(PIL_RUGI)?.alasanBagus);
+  ok("roster Fomo RUGI → bagus=false '📉 rugi di bsc', tetap di daftar", cari(ROS_RUGI)?.bagus === false && /^📉 rugi di bsc — nilai posisi/.test(cari(ROS_RUGI)?.alasanBagus[0] ?? ""), cari(ROS_RUGI)?.alasanBagus);
   ok("roster Fomo UNTUNG → bagus walau PnL 30 hari GMGN rugi (bukan veto lagi)", cari(ROS_OK)?.bagus === true && cari(ROS_OK)?.penilaian?.vonis === "UNTUNG");
   ok("KOL kelas B belum dinilai → bagus=false '❔ belum dinilai di bsc' + keterangan 🅱", cari(KB)?.bagus === false && cari(KB)?.alasanBagus[0] === "❔ belum dinilai di bsc" && /🅱 statistik/.test(cari(KB)?.alasanBagus[1] ?? ""), cari(KB)?.alasanBagus);
   ok("KOL rapor 'bagus' saja → bagus=false + catatan rapor (statistik)", cari(RAPOR)?.bagus === false && /rapor alert bagus/.test(cari(RAPOR)?.alasanBagus[1] ?? ""), cari(RAPOR)?.alasanBagus);
@@ -212,7 +212,7 @@ console.log("\n4. SATU SUMBER KUALITAS — vonis per chain, pengecualian pemilik
   ok("kartu Telegram: picadura di robinhood → BURUK 🚫 (blokir per chain)", vonisHandle("picadura", "robinhood", k, handleKeRoster(d2, "robinhood")).vonis === "BURUK");
   ok("kartu Telegram: Multi BAGUS di bsc, ❔ di robinhood", vonisHandle("Multi", "bsc", k, handleKeRoster(d2, "bsc")).vonis === "BAGUS" && vonisHandle("Multi", "robinhood", k, handleKeRoster(d2, "robinhood")).vonis === "TAKDIKENAL");
   const tk = teksWalletGabung(kumpulkanWalletGabung({ filter: "semua", chain: "bsc", nowMs: NOW }, d2), 25);
-  ok("teks /wallet semua: kategori dalam kata + '✗ 📉 rugi beli sendiri' + legenda kategori", /conviction holder/.test(tk) && /✗ 📉 rugi beli sendiri di bsc/.test(tk) && /Kategori: 🌱 early\/insider/.test(tk), tk);
+  ok("teks /wallet semua: kategori dalam kata + '✗ 📉 rugi di bsc' + legenda kategori", /conviction holder/.test(tk) && /✗ 📉 rugi di bsc — nilai posisi/.test(tk) && /Kategori: 🌱 early\/insider/.test(tk), tk);
   cfg.uji.handleBlokirChain = blokirChainAwal;
   cfg.conviction.kolIkut = ikutAwal;
 }

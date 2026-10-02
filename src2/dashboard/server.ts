@@ -703,7 +703,7 @@ export async function buatApp() {
   });
   // WALLET GABUNGAN (3 Okt 2026, boss: "kol ini sama aja fungsinya dengan wallet ... intinya wallet") — satu roster wallet bagus
   // (belajar/walletBagus.ts: pilihan ∪ roster Fomo ∪ wallet KOL dipercaya) + KOL/thesis + PnL 30h + beli terakhir. Cache memori 5 mnt.
-  // Tiap wallet membawa `penilaian` (nilaiDompetChain.penilaianDompet, BELI-SENDIRI-2 PER CHAIN wallet itu: vonis, bagus, kedaluwarsa, dicekPada,
+  // Tiap wallet membawa `penilaian` (nilaiDompetChain.penilaianDompet, NILAI-POSISI-1 PER CHAIN wallet itu: vonis, bagus, kedaluwarsa, dicekPada,
   // label, angka, alasan, gagalTerakhir); ringkas.perVonis/punyaVonis/kedaluwarsa untuk chip filter kualitas di tab Wallet.
   app.get("/api/v2/wallet/gabung", async (req, reply) => {
     const q = req.query as { filter?: string; chain?: string };

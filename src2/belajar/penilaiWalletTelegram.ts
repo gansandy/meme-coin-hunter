@@ -4,13 +4,15 @@
 //   "di conviction pun tidak ngawur semua masuk. banyak tulisan dibeli oleh xxxxx yang ga tau siapa itu. bagus atau ga? kol darimana
 //    itu. posisi juga perlu tau beli di berapa si wallet bagus dan floating berapa"
 //   "top tier trader itu wallet bagus kalo beli yang dikirim ke sana"
-//   "ya sesuai chainnya lah" — wallet dinilai PER CHAIN; "token transfer masuk ga usah dihitung, dianggap tidak ada".
+//   "ya sesuai chainnya lah" — wallet dinilai PER CHAIN; "token transfer masuk ga usah dihitung, dianggap tidak ada" — diperjelas boss
+//   3 Okt 05:16 (screenshot aplikasi Fomo RugDalio): maksudnya token SAMPAH (airdrop/scam), BUKAN beli lewat Fomo (di Robinhood tercatat
+//   transfer dari relayer). Transfer ber-modal (history_transfer_in_cost) = perolehan; hanya transfer TANPA modal diketahui yang % tak dihitung.
 //
 // SATU tempat untuk menjawab "siapa ini, bagus atau tidak, dari mana, beli di MC berapa, floating berapa" bagi kartu ⚡ EARLY,
 // 💎 CONVICTION, 🏆 TOP TIER, ⭐ PILIHAN dan susulan 𝕏. TANPA jaringan: semua dari kv/DB yang sudah ada + baris GMGN yang SUDAH
 // diambil pemanggil.
 //
-// SATU SUMBER KUALITAS (3 Okt 2026, reviewer Astra): kualitas wallet = nilaiDompetChain.penilaianDompet (metode BELI-SENDIRI-2, tabel
+// SATU SUMBER KUALITAS (3 Okt 2026, reviewer Astra): kualitas wallet = nilaiDompetChain.penilaianDompet (metode NILAI-POSISI-1, tabel
 // dompet_nilai_chain, per chain). PnL 30 hari GMGN wallet_stats (dompet_pnl, menggelembung) TIDAK lagi dipakai sebagai bukti/veto.
 //   KANDIDAT  = kv dompet_pilihan + config dompetPilihan.wallets (pilihan boss) ∪ kv dompet_roster (leaderboard Fomo) ∪ fomo_wallet
 //               tingkat "dipercaya" (wallet KOL; "cocok" = cocok ukuran saja TIDAK ikut). Alamat: Solana apa adanya, EVM huruf kecil.
@@ -60,7 +62,7 @@ export type SumberRoster = "pilihan" | "fomo" | "kol";
 export interface AnggotaBagus { chain: string; wallet: string; nama: string; kategori: string; sumber: SumberRoster; skor5: number | null; cielo: number | null;
   /** handle KOL (huruf kecil) dari nama kv / fomo_wallet — lihat handleDariNama; null/absen = bukan handle */
   handle?: string | null;
-  /** penilaian BELI-SENDIRI-2 wallet ini DI CHAIN INI (absen = belum dimuat; pemanggil menganggapnya belum dinilai) */
+  /** penilaian NILAI-POSISI-1 wallet ini DI CHAIN INI (absen = belum dimuat; pemanggil menganggapnya belum dinilai) */
   penilaian?: PenilaianDompet;
   /** wallet bagus: vonis UNTUNG segar, atau pengecualian pemilik (pilihan boss / kolIkut / topTier.tambahan). Absen = tidak diketahui. */
   bagus?: boolean;
@@ -123,7 +125,7 @@ function fomoDipercaya(db: Database.Database, chain: string): FomoWalletRow[] {
 }
 
 /**
- * SEMUA kandidat wallet satu chain (bagus atau tidak) beserta penilaian BELI-SENDIRI-2 chain itu. Kunci = alamat ternormalisasi.
+ * SEMUA kandidat wallet satu chain (bagus atau tidak) beserta penilaian NILAI-POSISI-1 chain itu. Kunci = alamat ternormalisasi.
  * Cache 60 dtk per chain (lookup PK dompet_nilai_chain per wallet). Dipakai kartu untuk menampilkan vonis wallet yang BUKAN bagus juga.
  */
 export function rosterKandidat(chain: string): Map<string, AnggotaBagus> {
@@ -183,7 +185,7 @@ export function rosterBagus(chain: string): Map<string, AnggotaBagus> {
   const peta = new Map([...rosterKandidat(chain)].filter(([, a]) => a.bagus));
   if (!peta.size && Date.now() - (warnKosong.get(chain) ?? 0) > JAM) {
     warnKosong.set(chain, Date.now());
-    logger.warn({ chain }, "penilai wallet: belum ada wallet bagus di chain ini (vonis UNTUNG BELI-SENDIRI-2 / pilihan boss) — gerbang early menolak semua token chain ini kecuali pilihan Badi");
+    logger.warn({ chain }, "penilai wallet: belum ada wallet bagus di chain ini (vonis UNTUNG NILAI-POSISI-1 / pilihan boss) — gerbang early menolak semua token chain ini kecuali pilihan Badi");
   }
   return peta;
 }
@@ -228,7 +230,7 @@ export interface KonteksPenilai {
   tambahan: Set<string>; kolBagusLama: Set<string>; rapor: Record<string, RaporKol>;
   /** 3 Okt 2026: SEMUA wallet kandidat handle di chain itu (bagus atau tidak) untuk label vonis — handleKeDompet. Absen (uji murni) = hanya roster. */
   dompetHandle?: (chain: string, handle: string) => AnggotaBagus[];
-  /** @deprecated 3 Okt 2026: DIABAIKAN — veto PnL 30 hari GMGN (dompet_pnl) dihapus; kualitas hanya dari penilaian BELI-SENDIRI-2. */
+  /** @deprecated 3 Okt 2026: DIABAIKAN — veto PnL 30 hari GMGN (dompet_pnl) dihapus; kualitas hanya dari penilaian NILAI-POSISI-1. */
   pnlHandle?: (chain: string, handle: string) => unknown;
 }
 const lowerSet = (a: string[]): Set<string> => new Set(a.map(lowerH));
@@ -303,7 +305,7 @@ export function keteranganStatistik(h: string, k: KonteksPenilai): string[] {
 }
 
 /**
- * FUNGSI MURNI — vonis satu handle DI SATU CHAIN (3 Okt 2026, satu sumber kualitas: penilaian BELI-SENDIRI-2 wallet handle di chain itu).
+ * FUNGSI MURNI — vonis satu handle DI SATU CHAIN (3 Okt 2026, satu sumber kualitas: penilaian NILAI-POSISI-1 wallet handle di chain itu).
  *  1. blokir (uji.handleBlokir / handleBlokirChain) → BURUK 🚫, KECUALI handle disebut eksplisit di kolIkut.
  *  2. punya wallet di chain ini dengan vonis UNTUNG segar → BAGUS ⭐ (kualitas = kalimat vonis + angka).
  *  3. pengecualian pemilik: wallet pilihan boss / kolIkut / topTier.tambahan → BAGUS "pilihan boss" + vonis wallet tetap ditulis.
@@ -430,11 +432,11 @@ export interface PosisiDiToken {
   modalUsd: number | null; jualUsd: number | null; nilaiKiniUsd: number | null;
   /** profit seumur posisi (cadangan realized + unrealized) */
   untungUsd: number | null; untungPct: number | null; realisasiUsd: number | null;
-  /** floating hanya bila masih pegang/sebagian (null bila keluar / tak tahu / posisi dari transfer masuk) */
+  /** floating hanya bila masih pegang/sebagian (null bila keluar / tak tahu / transfer masuk tanpa modal diketahui) */
   floatingUsd: number | null; floatingPct: number | null;
   /** harga kini ÷ avg_cost − 1 (tanpa memandang status; /cek) */
   kiniPct: number | null;
-  status: StatusPosisi; pernahJual: boolean; persenTerjual: number | null; dariTransfer: boolean;
+  status: StatusPosisi; pernahJual: boolean; persenTerjual: number | null; transferTanpaModal: boolean;
   /** start_holding_at dalam DETIK (null bila kosong) */
   sejakDetik: number | null;
 }
@@ -471,7 +473,7 @@ export function posisiDompetDiToken(chain: string, roster: { has(k: string): boo
     const modal = b?.modal_usd !== null && b?.modal_usd !== undefined && b.modal_usd > 0 ? b.modal_usd : null;
     const rp = num(t.realized_profit), up = num(t.unrealized_profit);
     const untung = num(t.profit) ?? (rp !== null || up !== null ? (rp ?? 0) + (up ?? 0) : null);
-    const dariTransfer = b?.dari_transfer === 1;
+    const transferTanpaModal = b?.dari_transfer === 1;
     const masih = status === "pegang" || status === "sebagian";
     const unrealPct = num(t.unrealized_pnl);
     const sejak = num(t.start_holding_at);
@@ -479,14 +481,15 @@ export function posisiDompetDiToken(chain: string, roster: { has(k: string): boo
       kunci: k, avgCost: avg,
       mcMasuk: b?.mc_masuk ?? (avg && suplai && suplai > 0 ? avg * suplai : null),
       modalUsd: modal, jualUsd: num(t.history_sold_income) ?? num(t.sell_volume_cur), nilaiKiniUsd: num(t.usd_value),
-      untungUsd: untung, untungPct: modal !== null && modal >= MODAL_MIN_PCT_USD && !dariTransfer && untung !== null ? (untung / modal) * 100 : null,
-      // 3 Okt 2026 (boss: "token transfer masuk ga usah dihitung"): posisi dari transfer masuk → realisasi & floating GMGN tidak dipakai
-      // (angka GMGN ikut menghitung unit transfer tanpa modal → menggelembung); ditulis "dari transfer (tidak dihitung)"
-      realisasiUsd: dariTransfer ? null : rp,
-      floatingUsd: masih && !dariTransfer ? up : null,
-      floatingPct: !masih || dariTransfer ? null : unrealPct !== null ? unrealPct * 100 : harga && avg ? (harga / avg - 1) * 100 : null,
+      untungUsd: transferTanpaModal ? null : untung, untungPct: modal !== null && modal >= MODAL_MIN_PCT_USD && !transferTanpaModal && untung !== null ? (untung / modal) * 100 : null,
+      // 3 Okt 2026 (SATU aturan dengan nilaiDompetChain NILAI-POSISI-1): transfer masuk = perolehan dengan modal history_transfer_in_cost
+      // (modal = beli + fee + transfer, barisDariTrader). HANYA transfer TANPA modal diketahui (> 2 % unit; airdrop/kiriman) → untung,
+      // realisasi & floating GMGN tidak dipakai (unit tanpa modal menggelembungkan angka GMGN): "modal transfer masuk tak diketahui"
+      realisasiUsd: transferTanpaModal ? null : rp,
+      floatingUsd: masih && !transferTanpaModal ? up : null,
+      floatingPct: !masih || transferTanpaModal ? null : unrealPct !== null ? unrealPct * 100 : harga && avg ? (harga / avg - 1) * 100 : null,
       kiniPct: harga && avg ? (harga / avg - 1) * 100 : null,
-      status, pernahJual, persenTerjual, dariTransfer,
+      status, pernahJual, persenTerjual, transferTanpaModal,
       sejakDetik: sejak === null || sejak <= 0 ? null : sejak > 1e12 ? Math.round(sejak / 1000) : sejak,
     });
   }
@@ -499,10 +502,10 @@ export interface PosisiWallet {
   /** beliUsd = modal (history_bought_cost), sama dengan modalUsd */
   mcMasuk: number | null; beliUsd: number | null; nilaiKini: number | null; untung: number | null; realisasi: number | null;
   floatingPct: number | null; status: StatusDompet; sejak: number | null;
-  /** 3 Okt 2026 (aditif): modal, floating $, penilaian BELI-SENDIRI-2 wallet di chain ini (null = belum dimuat) */
+  /** 3 Okt 2026 (aditif): modal, floating $, penilaian NILAI-POSISI-1 wallet di chain ini (null = belum dimuat) */
   modalUsd?: number | null; floatingUsd?: number | null; penilaian?: PenilaianDompet | null;
-  /** 3 Okt 2026: posisi berasal dari transfer masuk → floating/realisasi tidak dihitung */
-  dariTransfer?: boolean;
+  /** 3 Okt 2026: transfer masuk TANPA modal diketahui (> 2 % unit) → untung/floating/realisasi tidak dihitung (transfer ber-modal = perolehan) */
+  transferTanpaModal?: boolean;
 }
 
 /** Telegram: posisi wallet roster (anggota bagus) dari baris GMGN (top trader dulu, lalu holder — nilai pertama menang). */
@@ -511,7 +514,7 @@ export function posisiWalletBagus(chain: string, roster: Map<string, AnggotaBagu
     const r = roster.get(p.kunci)!;
     return {
       nama: r.nama, kategori: r.kategori, wallet: r.wallet, sumberRoster: r.sumber, sumber: "gmgn" as const,
-      mcMasuk: p.mcMasuk, beliUsd: p.modalUsd, modalUsd: p.modalUsd, nilaiKini: p.nilaiKiniUsd, untung: p.dariTransfer ? null : p.untungUsd, realisasi: p.realisasiUsd, dariTransfer: p.dariTransfer,
+      mcMasuk: p.mcMasuk, beliUsd: p.modalUsd, modalUsd: p.modalUsd, nilaiKini: p.nilaiKiniUsd, untung: p.transferTanpaModal ? null : p.untungUsd, realisasi: p.realisasiUsd, transferTanpaModal: p.transferTanpaModal,
       floatingPct: p.floatingPct, floatingUsd: p.floatingUsd, status: p.status === "tak-tahu" ? "?" as const : p.status,
       sejak: p.sejakDetik === null ? null : p.sejakDetik * 1000, penilaian: r.penilaian ?? null,
     };
@@ -564,7 +567,7 @@ export function teksPosisiWallet(p: PosisiWallet): string {
   const b: string[] = [];
   if (p.mcMasuk !== null) b.push(`masuk MC ${mcTeks(p.mcMasuk)}`);
   if (p.beliUsd !== null) b.push(`modal ${usdId(p.beliUsd)}`);
-  if (p.dariTransfer) b.push("📦 dari transfer (floating/realisasi tidak dihitung)");
+  if (p.transferTanpaModal) b.push("❔ modal transfer masuk tak diketahui (floating/realisasi tidak dihitung)");
   else if (p.status === "keluar") { const r = p.realisasi ?? p.untung; if (r !== null) b.push(`realisasi ${r >= 0 ? "+" : ""}${usdId(r)}`); }
   else if (p.floatingPct !== null) b.push(`floating ${pctTeks(p.floatingPct)}${p.floatingUsd !== null && p.floatingUsd !== undefined ? ` (${p.floatingUsd >= 0 ? "+" : ""}${usdId(p.floatingUsd)})` : ""}`);
   b.push(IKON_STATUS[p.status]);
@@ -617,7 +620,7 @@ export function putusanGerbangEarly(d: { sumber: string; chain: string; pos: Pos
       ? { lolos: true, alasan: null, keterangan: null, lewat: "wallet" }
       : { lolos: true, alasan: null, keterangan: gagal ? `${gagal} — lolos karena pilihan Badi` : `⚪ <b>tidak ada wallet bagus di sini</b> (${rinci}) — lolos karena pilihan Badi`, lewat: "badi" };
   }
-  if (d.nRoster === 0) return { lolos: false, alasan: `belum ada wallet bagus ${d.chain} (vonis untung BELI-SENDIRI-2 / pilihan boss)`, keterangan: null, lewat: null };
+  if (d.nRoster === 0) return { lolos: false, alasan: `belum ada wallet bagus ${d.chain} (vonis untung NILAI-POSISI-1 / pilihan boss)`, keterangan: null, lewat: null };
   if (cukup) return { lolos: true, alasan: null, keterangan: null, lewat: "wallet" };
   if (cfg.hitungTraderUtama && d.traderUtama >= 1) return { lolos: true, alasan: null, keterangan: `⚪ tanpa wallet bagus (${rinci}) — lolos karena ${d.traderUtama} trader pilihan boss`, lewat: "traderUtama" };
   if (gagal) return { lolos: false, alasan: `belum diketahui: ${d.gmgnGagal} — dicek ulang (bukan "tanpa wallet bagus")`, keterangan: null, lewat: null, tunda: true };

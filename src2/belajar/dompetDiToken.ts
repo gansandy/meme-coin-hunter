@@ -1,20 +1,20 @@
 // WALLET BAGUS DI DALAM TOKEN (2 Okt 2026, boss: "saya bisa tanya apakah ca koin ini bagus? di dalamnya ada siapa saja.
 // Saya bisa tau dan menambah conviction. Baru berani nambah size entry. Dan exit di profit").
 // Roster = SATU roster wallet bagus (belajar/walletBagus.ts, 3 Okt 2026: pilihan boss ∪ roster Fomo ∪ wallet KOL fomo_wallet dipercaya; "bagus" =
-// vonis BELI-SENDIRI-2 UNTUNG per chain atau pengecualian pemilik). Sumber
+// vonis NILAI-POSISI-1 UNTUNG per chain atau pengecualian pemilik). Sumber
 // posisi: top trader + top holder GMGN (100 + 100) ditambah beli roster yang terekam bot (dompet_beli_alpha). Label, bukan gerbang:
 // tidak mengubah vonis /cek.
 //
 // 3 Okt 2026 — % UNTUNG memakai rumus barisDariTrader (pemenangLama.ts, dicek pada respons nyata GMGN 26 Sep) supaya konsisten:
-//   modal   = history_bought_cost (cadangan buy_volume_cur, lalu total_cost) — beliUsd tetap ada sebagai alias modal. Dulu beliUsd =
+//   modal   = history_bought_cost + fee + history_transfer_in_cost (cadangan total_cost) — beliUsd tetap ada sebagai alias modal. Dulu beliUsd =
 //             buy_volume_cur (siklus KINI) sementara untung = profit SEUMUR posisi → "siklus kini ÷ seumur posisi" (bug % membesar).
 //   untung  = profit (cadangan realized_profit + unrealized_profit); untungPct = untung ÷ modal × 100, HANYA bila modal ≥ $10 dan token
-//             bukan terutama dari transfer (transfer masuk tanpa modal membuat % tak terhingga).
-//   kiniPct = harga kini ÷ avg_cost − 1; persenTerjual = sell_amount_percentage (pecahan → %); dariTransfer = transfer masuk > dibeli.
+//             token tidak membawa transfer masuk TANPA modal diketahui (unit tanpa modal membuat % tak terhingga; transfer ber-modal = perolehan).
+//   kiniPct = harga kini ÷ avg_cost − 1; persenTerjual = sell_amount_percentage (pecahan → %); transferTanpaModal = transfer masuk tanpa transfer_in_cost > 2 % unit.
 // 3 Okt 2026 (temuan peninjau: dua penerapan posisi berbeda) — cocokkanRoster kini pembungkus penilaiWalletTelegram.posisiDompetDiToken,
 // SATU penerapan dengan kartu Telegram: modal = history_bought_cost, floating hanya bila masih pegang, status pegang/sebagian/keluar/
-// tak-tahu, ambang debu (sisa ≤ 1 % unit dibeli atau nilai < $1 = keluar). Tiap baris membawa `penilaian` BELI-SENDIRI-2 per chain
-// (null bila roster tidak membawanya) supaya /cek & dashboard menampilkan vonis kualitas yang sama dengan kartu Telegram.
+// tak-tahu, ambang debu (sisa ≤ 1 % unit dibeli atau nilai < $1 = keluar). Tiap baris membawa `penilaian` NILAI-POSISI-1 per chain
+// (null bila roster tidak membawanya) supaya /cek & dashboard menampilkan vonis kualitas yang sama dengan kartu Telegram (NILAI-POSISI-1).
 import type Database from "better-sqlite3";
 import { getDb } from "../db/database.js";
 import type { Chain } from "../collectors/types.js";
@@ -26,7 +26,7 @@ export interface AnggotaRoster {
   chain: string; wallet: string; nama: string; kategori: string;
   // 3 Okt (aditif): konteks dari roster gabungan
   kol?: KonteksKol | null; sumber?: SumberWallet[]; handles?: string[];
-  /** penilaian BELI-SENDIRI-2 wallet ini di chain ini (walletBagus.daftarWalletBagus); absen → baris posisi penilaian null */
+  /** penilaian NILAI-POSISI-1 wallet ini di chain ini (walletBagus.daftarWalletBagus); absen → baris posisi penilaian null */
   penilaian?: PenilaianDompet | null;
 }
 export interface PosisiRoster {
@@ -35,7 +35,7 @@ export interface PosisiRoster {
   untungUsd: number | null; masihPegang: boolean | null; pernahJual: boolean; sejak: number | null; sumber: "gmgn" | "bot" | "alert";
   // 3 Okt 2026 (aditif)
   modalUsd: number | null; jualUsd: number | null; untungPct: number | null; kiniPct: number | null; persenTerjual: number | null;
-  dariTransfer: boolean; kol: KonteksKol | null; sumberRoster: SumberWallet[];
+  transferTanpaModal: boolean; kol: KonteksKol | null; sumberRoster: SumberWallet[];
   /** 3 Okt 2026 (aditif, posisiDompetDiToken): status 4 nilai, floating hanya bila masih pegang, penilaian kualitas per chain */
   status?: StatusPosisi; floatingPct?: number | null; floatingUsd?: number | null; penilaian?: PenilaianDompet | null;
 }
@@ -68,7 +68,7 @@ export function cocokkanRoster(chain: string, roster: Map<string, AnggotaRoster>
       mcMasuk: p.mcMasuk, beliUsd: p.modalUsd, nilaiKiniUsd: p.nilaiKiniUsd, untungUsd: p.untungUsd,
       masihPegang: p.status === "keluar" ? false : p.status === "tak-tahu" ? null : true,
       pernahJual: p.pernahJual, sejak: p.sejakDetik, sumber: "gmgn" as const,
-      modalUsd: p.modalUsd, jualUsd: p.jualUsd, untungPct: p.untungPct, kiniPct: p.kiniPct, persenTerjual: p.persenTerjual, dariTransfer: p.dariTransfer,
+      modalUsd: p.modalUsd, jualUsd: p.jualUsd, untungPct: p.untungPct, kiniPct: p.kiniPct, persenTerjual: p.persenTerjual, transferTanpaModal: p.transferTanpaModal,
       kol: r.kol ?? null, sumberRoster: r.sumber ?? [],
       status: p.status, floatingPct: p.floatingPct, floatingUsd: p.floatingUsd, penilaian: r.penilaian ?? null,
     };
@@ -139,7 +139,7 @@ export function susunBlokRoster(pos: PosisiRoster[], nRoster: number): string {
   const urut = (p: PosisiRoster) => (p.masihPegang === true ? 0 : p.masihPegang === null ? 1 : 2);
   for (const p of [...pos].sort((a, b) => urut(a) - urut(b) || (b.beliUsd ?? 0) - (a.beliUsd ?? 0)).slice(0, 12)) {
     const status = p.masihPegang === false ? "🔴 sudah keluar" : p.masihPegang === null ? "❔ status tak terbaca" : p.pernahJual ? "🟠 sebagian dijual" : "🟢 masih pegang";
-    const persen = p.untungPct !== null ? ` (${pctId(p.untungPct)})` : p.dariTransfer ? " (dari transfer, % tak dihitung)" : "";
+    const persen = p.untungPct !== null ? ` (${pctId(p.untungPct)})` : p.transferTanpaModal ? " (modal transfer masuk tak diketahui, % tak dihitung)" : "";
     baris.push(`  ${p.kategori} ${p.nama}: masuk MC ${usdId(p.mcMasuk)} · modal ${usdId(p.modalUsd)} · kini ${usdId(p.nilaiKiniUsd)} · untung ${usdId(p.untungUsd)}${persen} · ${status}`);
   }
   if (r.teksTanda) baris.push(`  ${r.teksTanda}`);
@@ -175,7 +175,7 @@ export async function blokDompetDiToken(chain: Chain, ca: string, db: Database.D
 export function posisiBot(a: AnggotaRoster, tsMs: number, usd: number | null): PosisiRoster {
   return {
     nama: a.nama, kategori: a.kategori, wallet: a.wallet, mcMasuk: null, beliUsd: usd, nilaiKiniUsd: null, untungUsd: null, masihPegang: null, pernahJual: false,
-    sejak: Math.round(tsMs / 1000), sumber: "bot", modalUsd: usd, jualUsd: null, untungPct: null, kiniPct: null, persenTerjual: null, dariTransfer: false,
+    sejak: Math.round(tsMs / 1000), sumber: "bot", modalUsd: usd, jualUsd: null, untungPct: null, kiniPct: null, persenTerjual: null, transferTanpaModal: false,
     kol: a.kol ?? null, sumberRoster: a.sumber ?? [],
     status: "tak-tahu", floatingPct: null, floatingUsd: null, penilaian: a.penilaian ?? null,
   };

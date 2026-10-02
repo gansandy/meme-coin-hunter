@@ -52,7 +52,7 @@ const konteksUji: KonteksPenilai = {
   rapor: { raporbagus: { label: "bagus", nDinilai: 11, teks: "", dihitung: 0, n: 11, pct2x: 40, medPengikut: null, medPegangMnt: null, pctCepat: null, nJualTerukur: 0, nBelumJual: 0 } },
   pnlHandle: (_chain, h) => (h === "arugi" ? { usd: -88_500, lolos: false } : null),
 };
-// 3 Okt 2026 (agen sambung): kontrak BELI-SENDIRI-2 tiruan lewat ringkasWallet asli (sama dengan uji-wallet-bagus) → penilaianDompet
+// 3 Okt 2026 (agen sambung): kontrak NILAI-POSISI-1 tiruan lewat ringkasWallet asli (sama dengan uji-wallet-bagus) → penilaianDompet
 let nTok = 0;
 const tokTerjual = (u: number): TokenHoldings => ({ history_total_buys: 1, history_bought_amount: "100", history_bought_cost: "100", history_sold_amount: "100", history_sold_income: String(100 + u), history_total_sells: 1, balance: "0", token: { token_address: `T${++nTok}`, symbol: `S${nTok}`, price: "1" } });
 const VONIS_UJI = { untung: Array.from({ length: 10 }, () => 100), rugi: Array.from({ length: 10 }, () => -100) };
@@ -133,7 +133,7 @@ console.log("\n2. WALLET BAGUS DI DALAM");
   const al = cari("Bintang");
   ok("caller vonis BAGUS (wallet UNTUNG di bsc) tanpa wallet di top 100 → baris 'alert': MC alert, kiniPct, alasan = vonis + inti sebagai statistik, penilaian wallet acuan",
     al?.sumberPosisi === "alert" && al.mcMasuk === 150_000 && Math.abs((al.kiniPct ?? 0) - 33.333) < 0.01 && al.sumber.includes("alert") && al.status === "tak_tahu" && al.kol?.inti === true
-    && /^✅ untung beli sendiri di bsc/.test(al.alasanBagus?.[0] ?? "") && !!al.alasanBagus?.includes("🔹 trader inti F4 (statistik)") && al.penilaian?.vonis === "UNTUNG" && al.penilaian.wallet === W_BINTANG, al);
+    && /^✅ untung di bsc — nilai posisi/.test(al.alasanBagus?.[0] ?? "") && !!al.alasanBagus?.includes("🔹 trader inti F4 (statistik)") && al.penilaian?.vonis === "UNTUNG" && al.penilaian.wallet === W_BINTANG, al);
   ok("caller KOL belum terbukti ('biasa') tidak jadi baris alert", !cari("biasa"));
   ok("KOL lain di dalam dengan alasan: biasa (alert, belum dinilai di bsc) & kolLemah (top trader, wallet belum terbukti)", w.kolLain.join("|") === "biasa (❔ belum dinilai di bsc: wallet bsc belum dikenal)|kolLemah (KOL belum terbukti)", w.kolLain);
   // 3 Okt 2026 (agen sambung): penilaian per baris, floating, ringkasan "masih memegang · perlu pembaruan"
@@ -146,7 +146,7 @@ console.log("\n2. WALLET BAGUS DI DALAM");
     const pBasi = susunPenilaian("bsc", W_TRADER, { kontrak: kontrakUji(W_TRADER, "untung"), umurMs: 50 * H, kedaluwarsa: true, gagalTerakhir: null, gagalPada: null });
     const pSegar = susunPenilaian("bsc", W_TRADER, { kontrak: kontrakUji(W_TRADER, "untung", NOW - 3 * H), umurMs: 3 * H, kedaluwarsa: false, gagalTerakhir: null, gagalPada: null });
     ok("teksKualitasCek: segar → label + 'data 3 j lalu'; kedaluwarsa → ⌛ + 'KEDALUWARSA, dicek'; tanpa penilaian → 'belum dinilai di robinhood'",
-      /^✅ untung beli sendiri di bsc .* · data 3 j lalu$/.test(teksKualitasCek(pSegar, "bsc", NOW)) && /^⌛ .*KEDALUWARSA, dicek 2 hari lalu$/.test(teksKualitasCek(pBasi, "bsc", NOW)) && teksKualitasCek(null, "robinhood", NOW) === "❔ belum dinilai di robinhood",
+      /^✅ untung di bsc — nilai posisi .* · data 3 j lalu$/.test(teksKualitasCek(pSegar, "bsc", NOW)) && /^⌛ .*KEDALUWARSA, dicek 2 hari lalu$/.test(teksKualitasCek(pBasi, "bsc", NOW)) && teksKualitasCek(null, "robinhood", NOW) === "❔ belum dinilai di robinhood",
       [teksKualitasCek(pSegar, "bsc", NOW), teksKualitasCek(pBasi, "bsc", NOW)]);
     ok("perluPembaruanPenilaian: null / BELUM_DINILAI / kedaluwarsa / gagal terakhir → ya; UNTUNG segar → tidak",
       perluPembaruanPenilaian(null) && perluPembaruanPenilaian(penilaianDompet("bsc", "0xbelum0000000000000000000000000000000000", d)) && perluPembaruanPenilaian(pBasi)
@@ -176,7 +176,7 @@ console.log("\n2. WALLET BAGUS DI DALAM");
     const kl = w2.kolLain.join(" | ");
     ok("kelas B / diblokir per chain / rapor 'bagus' saja / kelas A rugi → bukan baris ⭐, masuk KOL lain dengan alasannya",
       !w2.daftar.some((d) => ["Bebe", "diblok", "RaporBagus", "ARugi"].includes(d.nama)) && /Bebe \(❔ belum dinilai di bsc.*🅱 statistik harga sesudah alert: kelas B/.test(kl) && /diblok \(🚫 diblokir boss di bsc\)/.test(kl)
-      && /RaporBagus \(❔ belum dinilai di bsc.*rapor alert bagus \(n11, statistik\)/.test(kl) && /ARugi \(📉 rugi beli sendiri di bsc/.test(kl), w2.kolLain);
+      && /RaporBagus \(❔ belum dinilai di bsc.*rapor alert bagus \(n11, statistik\)/.test(kl) && /ARugi \(📉 rugi di bsc — nilai posisi/.test(kl), w2.kolLain);
     const bt = w2.daftar.find((d) => d.nama === "Bintang");
     ok("alert KOL yang sudah kirim alert JUAL → status 'jual_alert' (bukan 'sebagian'), dihitung tak tahu", bt?.status === "jual_alert" && w2.ringkas.nSebagian === 0 && w2.ringkas.nTakTahu === 1 && w2.ringkas.nPegang === 0, [bt?.status, w2.ringkas]);
     ok("semua baris status tak terbaca → tidak ada EXIT/SEBAGIAN, conviction RENDAH skor 0", w2.ringkas.tanda === null && w2.ringkas.skorConviction === 0 && w2.ringkas.conviction === "RENDAH", w2.ringkas);
@@ -193,8 +193,8 @@ console.log("\n2. WALLET BAGUS DI DALAM");
   ok("formatTeksCekV2: urutan kepala → FILTER → WALLET BAGUS → 𝕏 & PROYEK → Caller → Volume → Scan → tautan", i("🔎 $UJIV2 (bsc)") === 0 && i("🧪 FILTER") > 0 && i("⭐ WALLET BAGUS DI DALAM: 3") > i("🧪 FILTER") && i("𝕏 & PROYEK") > i("⭐ WALLET BAGUS") && i("💭 Caller") > i("𝕏 & PROYEK") && i("Volume: uji") > i("💭 Caller") && i("🔎 Scan (uji)") > i("Volume: uji") && teks.trimEnd().endsWith(`#cek=bsc:${CA}`), teks);
   ok("formatTeksCekV2: tanpa '👥 Top', '📨 Alert', '🧪 Saringan F4', '👛 Wallet', '🏃 Runner', tanpa HTML", !/👥 Top|📨 Alert|Saringan F4|👛 Wallet|🏃 Runner/.test(teks) && !/<\/?(b|i|code)>/.test(teks));
   ok("formatTeksCekV2: baris kualitas per chain di bawah tiap wallet (UNTUNG + umur data / belum dinilai) & ringkasan masih memegang · perlu pembaruan",
-    /traderA .*\n {5}kualitas bsc: ✅ untung beli sendiri di bsc \+\$1,0 rb \(10 token terjual, tanpa terbaik \+\$900\) · data \d+ (mnt|j) lalu/.test(teks)
-    && /pausHolder .*\n {5}kualitas bsc: ❔ belum dinilai di bsc/.test(teks) && /\n {2}1 masih memegang · 1 perlu pembaruan \(penilaian kualitas/.test(teks) && /Kualitas = vonis BELI-SENDIRI-3 per chain/.test(teks), teks);
+    /traderA .*\n {5}kualitas bsc: ✅ untung di bsc — nilai posisi \$0, untung belum dijual \+\$0, terealisasi 30 h \+\$1,0 rb \(tanpa token terbaik \+\$900\) · data \d+ (mnt|j) lalu/.test(teks)
+    && /pausHolder .*\n {5}kualitas bsc: ❔ belum dinilai di bsc/.test(teks) && /\n {2}1 masih memegang · 1 perlu pembaruan \(penilaian kualitas/.test(teks) && /Kualitas = vonis NILAI-POSISI-1 per chain/.test(teks), teks);
   ok("formatTeksCekV2: baris wallet memuat %, floating, status, [pilihan · kategori dalam kata], PnL 30h*, 💭 thesis, KOL lain + alasan, legenda", /pausHolder \[pilihan · conviction holder\] masuk MC \$100 rb · modal \$1,0 rb · kini \$2,0 rb · \+100 % · floating \+100 % · 🟢 pegang/.test(teks) && /PnL 30h \+\$22,8 rb\*/.test(teks) && /💭 "narasi AI kuat"/.test(teks) && /KOL lain di dalam \(belum terbukti bagus\): .*kolLemah \(KOL belum terbukti\)/.test(teks) && /Kategori: 🌱 early\/insider/.test(teks) && /1 status tak terbaca/.test(teks), teks);
   ok("formatTeksCekV2 tanpa sosial → '𝕏 & PROYEK: ❔ belum terbaca (batas waktu)'", formatTeksCekV2(o).includes("𝕏 & PROYEK: ❔ belum terbaca (batas waktu)"));
   console.log("\n" + teks.split("\n").map((l) => "    " + l).join("\n"));

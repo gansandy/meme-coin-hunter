@@ -4,7 +4,7 @@
 // Top tier = kv trader_inti ∪ config conviction.kolBagus ∪ config topTier.tambahan ∪ rapor KOL berlabel "bagus".
 // Token yang ditolak saringan tidak dikirim (hanya dihitung, sama seperti Conviction).
 // 3 Okt 2026 (boss: "top tier trader itu wallet bagus kalo beli yang dikirim ke sana"): hanya beli trader yang WALLET-nya BAGUS di chain
-// token itu (penilaiWalletTelegram.rosterBagus: vonis UNTUNG BELI-SENDIRI-2 per chain, atau pilihan boss; handle lewat fomo_wallet
+// token itu (penilaiWalletTelegram.rosterBagus: vonis UNTUNG NILAI-POSISI-1 per chain, atau pilihan boss; handle lewat fomo_wallet
 // "dipercaya", degentape lewat wallet_chain baris itu) atau topTier.tambahan (pilihan pemilik). Kelas A / inti = keterangan statistik. Trader daftar lama tanpa wallet roster TIDAK memanggil GMGN — dihitung kv toptier_bukan_roster_<tgl>.
 // Kartu: kategori & sumber wallet, $ beli, MC beli → kini (floating), identitas (kelas/inti/X/Fomo), posisi GMGN, wallet bagus lain, KOL
 // lain hanya yang dikenal. Sesudah kirim: anti-dobel dengan kartu ⭐ (tandaiTopTier) + 🔔 UPDATE TRADER (conviction_aktif topik topTier).
@@ -55,7 +55,7 @@ export function susunKartuTopTier(d: DataKartuTopTier): string {
   const w = d.wallet;
   const fl = floatingPct(d.mcBeli, d.mcKini);
   const asalW = w ? `${w.kategori ? `${w.kategori} ` : ""}(${labelSumberRoster(w.sumber)} · wallet ${pendekW(w.wallet)})` : "📌 (pilihan pemilik, wallet belum dikenal)";
-  // kualitas per chain = penilaian wallet itu (BELI-SENDIRI-2); lolos lewat pengecualian pemilik ditulis terang
+  // kualitas per chain = penilaian wallet itu (NILAI-POSISI-1); lolos lewat pengecualian pemilik ditulis terang
   const kualitas = w?.penilaian ? w.penilaian.label : w ? `❔ belum dinilai di ${d.chain}` : labelVonis(d.vonis);
   const lewat = w?.alasanBagus?.startsWith("pilihan boss") ? ` · lolos sebagai ${w.alasanBagus}` : "";
   // wallet yang lolos lewat pengecualian pemilik dan vonisnya BUKAN untung (mis. RUGI) tidak boleh berjudul "WALLET BAGUS"

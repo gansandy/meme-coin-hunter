@@ -1,6 +1,6 @@
 // UJI PENILAI WALLET & HANDLE TELEGRAM (3 Okt 2026) — src2/belajar/penilaiWalletTelegram.ts. SQLite in-memory, TANPA jaringan.
 //   npx tsx src2/alat/uji-penilai-wallet-telegram.ts
-// Yang diuji: SATU sumber kualitas (penilaian BELI-SENDIRI-2 per chain: bagus = UNTUNG segar; pilihan boss / kolIkut / topTier.tambahan =
+// Yang diuji: SATU sumber kualitas (penilaian NILAI-POSISI-1 per chain: bagus = UNTUNG segar; pilihan boss / kolIkut / topTier.tambahan =
 // pengecualian dengan vonis tetap tampil; hasil satu chain tidak diwariskan), kandidat & roster (pilihan boss menang atas leaderboard,
 // wallet KOL fomo_wallet "dipercaya"; "cocok" tidak), blokir, handle → wallet, vonis handle semua cabang (kelas A/B, inti, rapor =
 // keterangan statistik), identitas, posisi SATU penerapan (modal history_bought_cost, floating hanya bila pegang, status 4 nilai, debu),
@@ -25,7 +25,7 @@ const SOL_A = "7vKGqXwYzAbCdEfGhJkLmNpQrStUvWxYzAbCdEfGhb6";
 const SOL_B = "9xPilihanBossWalletAAAAAAAAAAAAAAAAAAAAAAAt1";
 const EVM_A = "0xAbCdEf0123456789aBcDeF0123456789AbCdEf01";
 
-// ---- kontrak BELI-SENDIRI-2 tiruan (lewat ringkasWallet asli) ----
+// ---- kontrak NILAI-POSISI-1 tiruan (lewat ringkasWallet asli) ----
 let nTok = 0;
 const tokTerjual = (untung: number): TokenHoldings => ({
   history_total_buys: 1, history_bought_amount: "100", history_bought_cost: "100", history_sold_amount: "100", history_sold_income: String(100 + untung),
@@ -55,7 +55,7 @@ console.log("== kandidat & roster (bagus = vonis UNTUNG per chain / pilihan boss
   const k = rosterKandidat("solana");
   const r = rosterBagus("solana");
   uji("kandidat Solana = leaderboard + pilihan + config @tullytubs (3), semuanya membawa penilaian", k.size === 3 && [...k.values()].every((a) => !!a.penilaian), [...k.keys()]);
-  uji("roster bagus Solana: SOL_A (UNTUNG) + pilihan boss (tully2, @tullytubs) — pilihan tetap lolos walau belum dinilai", r.size === 3 && r.get(SOL_A)?.alasanBagus?.startsWith("untung beli sendiri di solana") === true && r.get(SOL_B)?.alasanBagus === "pilihan boss", [...r.values()].map((a) => [a.nama, a.alasanBagus]));
+  uji("roster bagus Solana: SOL_A (UNTUNG) + pilihan boss (tully2, @tullytubs) — pilihan tetap lolos walau belum dinilai", r.size === 3 && r.get(SOL_A)?.alasanBagus?.startsWith("untung di solana — nilai posisi") === true && r.get(SOL_B)?.alasanBagus === "pilihan boss", [...r.values()].map((a) => [a.nama, a.alasanBagus]));
   const b = r.get(SOL_B)!;
   uji("alamat ganda: pilihan boss menang (nama, kategori, sumber, skor5, cielo); vonis tetap ditampilkan (belum dinilai)", b.sumber === "pilihan" && b.nama === "tully2" && b.kategori === "🌱" && b.skor5 === 4 && b.cielo === 82 && b.penilaian?.vonis === "BELUM_DINILAI", b);
   uji("roster BSC dicari dengan alamat huruf kecil, bagus karena UNTUNG di bsc", rosterBagus("bsc").get(EVM_A.toLowerCase())?.nama === "paus");
@@ -148,8 +148,8 @@ console.log("== vonis handle per chain (murni) ==");
   const rod = v("rodotfun");
   uji("blokir tapi kolIkut (rodotfun) → BAGUS 'pilihan boss (kolIkut)' + vonis ditampilkan (belum dinilai)", rod.vonis === "BAGUS" && rod.asal[0] === "pilihan boss (kolIkut)" && /belum dinilai di solana/.test(rod.asal[1] ?? ""), rod);
   const fr = v("Frank");
-  uji("wallet UNTUNG di chain ini → BAGUS ⭐🔁, kualitas = '✅ untung beli sendiri di solana +$1,0 rb (…) · wallet 7vKG…b6'",
-    fr.vonis === "BAGUS" && fr.ikon === "⭐🔁" && fr.asal[0] === "✅ untung beli sendiri di solana +$1,0 rb (10 token terjual, tanpa terbaik +$900) · wallet 7vKG…b6" && fr.penilaian?.vonis === "UNTUNG", fr);
+  uji("wallet UNTUNG di chain ini → BAGUS ⭐🔁, kualitas = '✅ untung di solana — nilai posisi …, terealisasi 30 h +$1,0 rb (…) · wallet 7vKG…b6'",
+    fr.vonis === "BAGUS" && fr.ikon === "⭐🔁" && fr.asal[0] === "✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 30 h +$1,0 rb (tanpa token terbaik +$900) · wallet 7vKG…b6" && fr.penilaian?.vonis === "UNTUNG", fr);
   const q = v("quanterty");
   uji("UNTUNG + kelas A → BAGUS karena wallet; kelas A hanya KETERANGAN statistik", q.vonis === "BAGUS" && q.keterangan?.[0] === "🅰 statistik harga sesudah alert: kelas A (runner 44%, n25)" && q.asal.includes(q.keterangan[0]!), q);
   const qTanpa = vonisHandle("quanterty", "solana", k, new Map());
@@ -159,7 +159,7 @@ console.log("== vonis handle per chain (murni) ==");
   uji("kelas B / KOL backtest lama / rapor sampah / cepat jual tanpa wallet → TAK DIKENAL, statistik jadi keterangan",
     v("bebe").vonis === "TAKDIKENAL" && /🅱 statistik/.test(v("bebe").asal[1] ?? "") && v("RugDalio").vonis === "TAKDIKENAL" && /backtest lama/.test(v("RugDalio").asal[1] ?? "")
     && v("sampahan").vonis === "TAKDIKENAL" && /rapor alert sampah \(n12\)/.test(v("sampahan").asal[1] ?? "") && /cepat jual/.test(v("kilat").asal[1] ?? ""));
-  uji("wallet RUGI → BURUK 📉 (rugi beli sendiri)", (() => { const x = v("rugiguy", "solana", [ag("WRugi", RUGI)]); return x.vonis === "BURUK" && x.ikon === "📉" && /rugi beli sendiri di solana/.test(x.asal[0]!); })());
+  uji("wallet RUGI → BURUK 📉 (rugi beli sendiri)", (() => { const x = v("rugiguy", "solana", [ag("WRugi", RUGI)]); return x.vonis === "BURUK" && x.ikon === "📉" && /rugi di solana — nilai posisi/.test(x.asal[0]!); })());
   uji("wallet UNTUNG_1_TOKEN → B 🎯", (() => { const x = v("satuguy", "solana", [ag("WSatu", SATU)]); return x.vonis === "B" && x.ikon === "🎯"; })());
   uji("wallet UNTUNG kedaluwarsa → TAK DIKENAL ⌛ (bukan bagus)", (() => { const x = v("lamaguy", "solana", [ag("WLama", UNTUNG, {}, "solana", true)]); return x.vonis === "TAKDIKENAL" && x.ikon === "⌛"; })());
   uji("wallet acuan = penilaian terkuat (RUGI + UNTUNG_1_TOKEN → B)", v("duaguy", "solana", [ag("W1", RUGI), ag("W2", SATU)]).vonis === "B");
@@ -173,7 +173,7 @@ console.log("== vonis handle per chain (murni) ==");
   uji("tidak dikenal mana pun → TAK DIKENAL, labelVonis = '❔ belum dinilai di solana (…)'", labelVonis(v("siapaini")) === "❔ belum dinilai di solana: wallet solana belum dikenal", labelVonis(v("siapaini")));
   const t = teksIdentitas("quanterty", q, { handleX: "quanterty", handleFomo: "quanterty", xTerkonfirmasi: true, sumberRoster: "fomoscan", statusRoster: "valid", hit72: 0.4, rank30: 12, pnl30: 34_000, followers: 5000 }, ["copyfomo", "degentape", "copyfomo"]);
   uji("teksIdentitas: identitas (KOL dari mana) · kualitas per chain dengan angka · statistik · feed · X ✔ · Fomo",
-    t === "⭐🔁 quanterty — ✅ untung beli sendiri di solana +$1,0 rb (10 token terjual, tanpa terbaik +$900) · wallet 7vKG…b6 · 🅰 statistik harga sesudah alert: kelas A (runner 44%, n25) · via copyfomo+degentape · X @quanterty ✔ · Fomo #12 (30 h +$34,0rb)", t);
+    t === "⭐🔁 quanterty — ✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 30 h +$1,0 rb (tanpa token terbaik +$900) · wallet 7vKG…b6 · 🅰 statistik harga sesudah alert: kelas A (runner 44%, n25) · via copyfomo+degentape · X @quanterty ✔ · Fomo #12 (30 h +$34,0rb)", t);
   uji("teksIdentitas meng-escape HTML", teksIdentitas("<b>x", v("siapaini"), null).includes("&lt;b&gt;x"));
 }
 
@@ -211,7 +211,7 @@ console.log("== posisi SATU penerapan (Telegram & /cek) ==");
   uji("saldo tak terbaca → status '?', floating null (bukan dianggap pegang)", cari("taktahu").status === "?" && cari("taktahu").floatingPct === null, cari("taktahu"));
   const tA = teksPosisiWallet(a);
   uji("teks posisi: kategori nama (sumber): MC masuk · modal · floating · status · vonis per chain",
-    tA === "🔁 frankdegods (leaderboard Fomo): masuk MC 200k · modal $1,2rb · floating +100% · 🟢 pegang · ✅ untung beli sendiri di solana +$1,0 rb (10 token terjual, tanpa terbaik +$900)", tA);
+    tA === "🔁 frankdegods (leaderboard Fomo): masuk MC 200k · modal $1,2rb · floating +100% · 🟢 pegang · ✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 30 h +$1,0 rb (tanpa token terbaik +$900)", tA);
   uji("teks posisi sebagian: 'sebagian dijual (bukan keluar)' + floating $", teksPosisiWallet(b).includes("🟠 sebagian dijual (bukan keluar)") && teksPosisiWallet(b).includes("floating +300% (+$150)"), teksPosisiWallet(b));
   uji("teks posisi keluar: realisasi + 🔴; wallet KOL berlabel 'wallet KOL'", teksPosisiWallet(c).includes("realisasi −$250") && teksPosisiWallet(c).includes("🔴 sudah keluar") && teksPosisiWallet(cari("debubro")).includes("(wallet KOL)"), teksPosisiWallet(c));
   const r = ringkasDompet(pos);
@@ -275,17 +275,23 @@ console.log("== gerbang early ==");
   uji("GMGN gagal tapi wallet bagus terlihat dari bot → tetap lolos lewat wallet", putusanGerbangEarly({ sumber: "copyfomo", chain: "solana", pos: [p("?")], nRoster: 5, traderUtama: 0, gmgnGagal: gagalGmgn }, cfg).lolos);
 }
 
-console.log("== transfer masuk tidak dihitung (floating/realisasi) ==");
+console.log("== transfer masuk: ber-modal = perolehan; TANPA modal diketahui → tidak dihitung ==");
 {
   const roster = new Map<string, AnggotaBagus>([["SolTransfer1", { chain: "solana", wallet: "SolTransfer1", nama: "airdropbro", kategori: "", sumber: "fomo", skor5: null, cielo: null }]]);
-  // GMGN: 80 % unit dari transfer masuk (dari_transfer = beli sendiri < transfer), unrealized +900 %, realized $5 rb
+  // GMGN: 80 % unit dari transfer masuk TANPA history_transfer_in_cost (airdrop/kiriman), unrealized +900 %, realized $5 rb
   const baris = [{ address: "SolTransfer1", amount_cur: 1000, history_bought_amount: 200, history_bought_cost: 100, history_transfer_in_amount: 800, transfer_in_count: 1,
     buy_tx_count_cur: 1, unrealized_pnl: 9, unrealized_profit: 900, realized_profit: 5000, avg_cost: 0.5, usd_value: 1000 }];
   const pos = posisiWalletBagus("solana", roster, baris, 1e9, 1);
   const q = pos[0]!;
   const t = teksPosisiWallet(q);
-  uji("posisi dari transfer → floating & realisasi null, untung null, teks 'dari transfer (… tidak dihitung)'",
-    !!q && q.dariTransfer === true && q.floatingPct === null && q.floatingUsd === null && q.realisasi === null && q.untung === null && t.includes("dari transfer") && !t.includes("+900"), { q, t });
+  uji("transfer TANPA modal diketahui → floating & realisasi null, untung null, teks 'modal transfer masuk tak diketahui (… tidak dihitung)'",
+    !!q && q.transferTanpaModal === true && q.floatingPct === null && q.floatingUsd === null && q.realisasi === null && q.untung === null && t.includes("❔ modal transfer masuk tak diketahui") && !t.includes("+900") && !t.includes("dari transfer"), { q, t });
+  // RugDalio Robinhood: beli lewat Fomo = transfer dari relayer DENGAN history_transfer_in_cost → perolehan biasa (cocok aplikasi Fomo)
+  const barisFomo = [{ ...baris[0], address: "SolTransfer1", history_transfer_in_cost: 400 }];
+  const qF = posisiWalletBagus("solana", roster, barisFomo, 1e9, 1)[0]!;
+  const tF = teksPosisiWallet(qF);
+  uji("transfer BER-MODAL (beli Fomo lewat relayer) = perolehan: modal $100 + $400, untung & floating & realisasi dihitung, tanpa tanda transfer",
+    qF.transferTanpaModal === false && qF.modalUsd === 500 && qF.untung === 5900 && qF.realisasi === 5000 && qF.floatingPct !== null && !tF.includes("transfer"), { qF, tF });
 }
 
 console.log("== anti-dobel 🏆/⭐ & profil ==");
@@ -314,12 +320,12 @@ console.log("== PnL 30 hari GMGN (dompet_pnl) BUKAN lagi bukti/veto — satu sum
   const pnl = db.prepare("INSERT INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada, jual_usd) VALUES ('bsc', ?, ?, ?, ?, 40, NULL, ?, ?)");
   pnl.run(W1, -5_000, 20_000, -0.25, T, 10_000);   // PnL GMGN rugi …
   pnl.run(W2, 4_000, 10_000, 0.4, T, 12_000);      // PnL GMGN lolos gerbang lama …
-  simpan(db, "bsc", W1, UNTUNG);                   // … tetapi BELI-SENDIRI-2 untung → bagus
+  simpan(db, "bsc", W1, UNTUNG);                   // … tetapi NILAI-POSISI-1 untung → bagus
   simpan(db, "bsc", W3, RUGI);
   _resetCachePenilai();
   const r = rosterBagus("bsc"), k = rosterKandidat("bsc");
   uji("PnL GMGN rugi TIDAK memveto wallet yang untung beli sendiri", r.has(W1), [...r.keys()]);
-  uji("PnL GMGN lolos TIDAK membuat bagus wallet yang belum dinilai BELI-SENDIRI-2", !r.has(W2) && k.get(W2)?.penilaian?.vonis === "BELUM_DINILAI");
+  uji("PnL GMGN lolos TIDAK membuat bagus wallet yang belum dinilai NILAI-POSISI-1", !r.has(W2) && k.get(W2)?.penilaian?.vonis === "BELUM_DINILAI");
   uji("pilihan boss dengan vonis RUGI tetap lolos 'pilihan boss', vonis RUGI terlihat", r.has(W3) && k.get(W3)?.alasanBagus === "pilihan boss" && k.get(W3)?.penilaian?.vonis === "RUGI");
   const m = handleKeRoster(db, "bsc");
   uji("handle dari nama roster: wallet UNTUNG → handle ber-wallet-bagus; PnL lolos saja → tidak", m.has("untungtapipnlrugi") && !m.has("pnllolos"), [...m.keys()]);

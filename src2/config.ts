@@ -2795,22 +2795,15 @@ export const ConfigSchema = z.object({
     kelipatanMin: z.number().min(1).default(5),
     hariMundur: z.number().min(1).default(14),
   }).default({ aktif: true, maksTokenPerPutaran: 20, ambilUlangJam: 24, kelipatanMin: 5, hariMundur: 14 }),
-  // NILAI DOMPET PER CHAIN (3 Okt 2026, belajar/nilaiDompetChain.ts, metode BELI-SENDIRI-2): job "nilai-dompet-chain" tiap 120 dtk,
-  // ≤ 1 wallet per tick (pilihan boss, roster Fomo, wallet KOL fomo_wallet dipercaya), 3 panggilan GMGN per token campuran material.
-  // jedaMs = jeda minimal antar panggilan GMGN modul ini. Vonis UNTUNG yang belum kedaluwarsa = SATU-SATUNYA "wallet bagus" untuk
-  // kartu Telegram, /cek dan tab Wallet. Di MODE HANYA DATA wajib ada di hanyaData.jobIzin config SERVER.
-  // BELI-SENDIRI-3 (3 Okt 2026, koreksi boss): relayerFomo = alamat pengirim token hasil beli lewat aplikasi Fomo (transfer, bukan swap)
-  // per chain, huruf kecil. Transfer masuk dari alamat ini = BELI; dari alamat lain = asing (airdrop/scam, tidak dihitung). Bukti
-  // 0xb92fe925…4f4f: BSC 30/37 transfer cocok alert beli trader yang sama; Robinhood 48 token ke 20 trader. Solana: beli Fomo = swap biasa.
+  // NILAI DOMPET PER CHAIN (3 Okt 2026, belajar/nilaiDompetChain.ts, metode NILAI-POSISI-1): job "nilai-dompet-chain" tiap 120 dtk,
+  // ≤ 1 wallet per tick (pilihan boss, roster Fomo, wallet KOL fomo_wallet dipercaya, INSIDER/ALPHA). Per wallet: holdings posisi terbuka
+  // (sampai halaman < $1) + holdings aktif 30 hari, tanpa kejadian per token. jedaMs = jeda minimal antar panggilan GMGN modul ini. Vonis
+  // UNTUNG yang belum kedaluwarsa = SATU-SATUNYA "wallet bagus" untuk kartu Telegram, /cek dan tab Wallet. Di MODE HANYA DATA wajib ada
+  // di hanyaData.jobIzin config SERVER. (relayerFomo BELI-SENDIRI-3 dihapus: transfer masuk ber-modal = perolehan; sampah = tak likuid tanpa bukti pasar.)
   nilaiDompet: z.object({
     aktif: z.boolean().default(true),
     jedaMs: z.number().int().min(2_000).default(10_000), // ≥ 2 dtk: jeda 0 menghabiskan token bucket GMGN bersama (2/dtk)
-    relayerFomo: z.object({
-      robinhood: z.array(z.string()).default(["0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f"]),
-      bsc: z.array(z.string()).default(["0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f"]),
-      solana: z.array(z.string()).default([]),
-    }).default({ robinhood: ["0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f"], bsc: ["0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f"], solana: [] }),
-  }).default({ aktif: true, jedaMs: 10_000, relayerFomo: { robinhood: ["0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f"], bsc: ["0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f"], solana: [] } }),
+  }).default({ aktif: true, jedaMs: 10_000 }),
   // PENCARIAN X lewat API (26 Sep 2026, belajar/xBuzz.ts) — OPSI; jalur utama cek X = RISET AGEN AI di browser (belajar/xRiset.ts,
   // antrean x_riset_antre, CLI alat/x-riset.ts, kartu 𝕏 RISET X menyusul). Penyedia bawaan "tidak" = tanpa akses API. twitterapi = api.twitterapi.io
   // advanced_search (header X-API-Key); socialdata = api.socialdata.tools/twitter/search (Bearer). Adapter BELUM DIUJI dengan

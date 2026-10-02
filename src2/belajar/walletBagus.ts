@@ -7,7 +7,7 @@
 //   (b) ROSTER   kv dompet_roster (penilaian perilaku 2 Okt, 150 teratas leaderboard Fomo; nama "<handle> (Fomo)") → tingkat "roster".
 //   (c) FOMO     fomo_wallet tingkat DIPERCAYA (walletFomoTerpercaya; "cocok" = cocok ukuran saja TIDAK ikut) → tingkat "dipercaya".
 //   KUALITAS (3 Okt 2026, SATU sumber dengan kartu Telegram & /cek — reviewer Astra): `penilaian` = nilaiDompetChain.penilaianDompet
-//                (BELI-SENDIRI-2, PER CHAIN, transfer masuk tidak dihitung). bagus = vonis UNTUNG yang belum kedaluwarsa, ATAU pengecualian
+//                (NILAI-POSISI-1, PER CHAIN; transfer masuk ber-modal = perolehan, token sampah dibuang). bagus = vonis UNTUNG yang belum kedaluwarsa, ATAU pengecualian
 //                pemilik (pilihan boss; handle conviction.kolIkut / topTier.tambahan → "pilihan boss (…)") dengan vonis tetap ditampilkan.
 //                UNTUNG_1_TOKEN / BELUM_JUAL_UNTUNG / RUGI → bagus=false dengan label jujur; DATA_KURANG = "belum ternilai"; tanpa baris =
 //                "belum dinilai di <chain>". PnL 30 hari GMGN wallet_stats (pnl30, menggelembung) hanya DITAMPILKAN, bukan bukti/veto.
@@ -41,7 +41,7 @@ export interface AnggotaWalletBagus {
   kunci: string; /* `${chain}|${kunciCa(chain, wallet)}` */ chain: string; wallet: string; nama: string;
   kategori: string; /* emoji 🌱🔁💎⚡ */ skor5: number | null; sumber: SumberWallet[]; handles: string[]; tingkat: "pilihan" | "roster" | "dipercaya";
   bagus: boolean; alasanBagus: string[]; kol: KonteksKol | null;
-  /** 3 Okt 2026: penilaian BELI-SENDIRI-2 wallet ini DI CHAIN INI (satu sumber kualitas; vonis, angka, dicekPada, kedaluwarsa, metode) */
+  /** 3 Okt 2026: penilaian NILAI-POSISI-1 wallet ini DI CHAIN INI (satu sumber kualitas; vonis, angka, dicekPada, kedaluwarsa, metode) */
   penilaian?: PenilaianDompet;
 }
 /** jualUsd (3 Okt 2026, aditif): null = baris lama tanpa jual_usd → nilaiLolos selalu menolak; TIDAK dipakai sebagai bukti veto. */
@@ -55,7 +55,7 @@ export interface WalletGabung extends AnggotaWalletBagus { pnl30: Pnl30 | null; 
 export interface ResponsWalletGabung {
   pada: number; dariCache: boolean; filter: string; chain: string;
   ringkas: { total: number; bagus: number; kol: number; perChain: Record<string, number>; perSumber: { pilihan: number; roster: number; fomo: number }; aktif24j: number; punyaPnl30: number;
-    /** 3 Okt 2026: wallet yang sudah punya vonis BELI-SENDIRI-2 (bukan "belum dinilai") */
+    /** 3 Okt 2026: wallet yang sudah punya vonis NILAI-POSISI-1 (bukan "belum dinilai") */
     punyaVonis?: number;
     /** 3 Okt 2026 (agen sambung): jumlah wallet per vonis tampilan (UNTUNG … BELUM_DINILAI) + kedaluwarsa — chip filter dashboard */
     perVonis?: Record<string, number>; kedaluwarsa?: number };
@@ -226,7 +226,7 @@ export function daftarWalletBagus(chain?: string, db: Database.Database = getDb(
   const walletBlokir = new Set(cfg.fomoWallet.walletBlokir.map((w) => w.trim().toLowerCase()));
   for (const [k, a] of out) if (walletBlokir.has(a.wallet.toLowerCase()) || a.handles.some((h) => handleDiblokir(h, a.chain, konteksP))) out.delete(k);
 
-  // Konteks KOL + KUALITAS (3 Okt 2026: SATU sumber — penilaian BELI-SENDIRI-2 wallet ini di chain ini; pengecualian pemilik ditandai)
+  // Konteks KOL + KUALITAS (3 Okt 2026: SATU sumber — penilaian NILAI-POSISI-1 wallet ini di chain ini; pengecualian pemilik ditandai)
   const kecuali = (h: string): string | null => {
     const x = h.toLowerCase();
     return konteksP.kolIkut.has(x) ? `kolIkut @${h}` : konteksP.tambahan.has(x) ? `topTier.tambahan @${h}` : null;
@@ -478,7 +478,7 @@ export function labelSumberWallet(a: { sumber: string[]; kol: KonteksKol | null;
   return t.join(" · ");
 }
 export const CATATAN_PNL30 = "* PnL 30h = perkiraan GMGN wallet_stats 30 hari (bisa menggelembung); boss menilai lewat PnL Calendar bulanan.";
-export const CATATAN_VONIS = "Kualitas = vonis BELI-SENDIRI-3 per chain (untung dari beli sendiri, termasuk beli lewat relayer Fomo; transfer masuk lain/airdrop tidak dihitung). ✅ untung (bagus) · 🎯 untung 1 token · ⏳ belum jual · 📉 rugi · ❔ belum dinilai/ternilai · ⌛ kedaluwarsa.";
+export const CATATAN_VONIS = "Kualitas = vonis NILAI-POSISI-1 per chain (nilai posisi, untung belum dijual & terealisasi 30 h seperti aplikasi Fomo; beli & transfer masuk = perolehan; token sampah tanpa likuiditas/honeypot/airdrop tidak dihitung). ✅ untung (bagus) · 🎯 untung 1 token · ⏳ belum jual · 📉 rugi · ❔ belum dinilai/ternilai · ⌛ kedaluwarsa.";
 
 /** " MC $100 rb→$150 rb +50 %" (kosong bila MC masuk & kini tak diketahui). */
 const teksMc = (b: BeliWallet): string => (b.mcMasuk === null && b.mcKini === null ? "" : ` MC ${usdId(b.mcMasuk)}→${usdId(b.mcKini)}${b.untungPct !== null ? ` ${pctId(b.untungPct)}` : ""}`);

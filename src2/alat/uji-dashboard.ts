@@ -180,7 +180,7 @@ function pasangDataUji(): { tokenId: number; intiLama: string | null } {
   rosterLama = kvGet("dompet_roster");
   const roster = kvGetJson<Array<Record<string, unknown>>>("dompet_roster", []);
   kvSet("dompet_roster", JSON.stringify([...(Array.isArray(roster) ? roster : []), { chain: "bsc", wallet: "0xccc3", nama: "uji_roster (Fomo)", kategori: "🔁" }, { chain: "bsc", wallet: WALLET_DETAIL_UJI, nama: "uji_detail (Fomo)", kategori: "🌱" }]));
-  // 3 Okt 2026 (agen sambung): roster bagus = vonis UNTUNG BELI-SENDIRI-2 per chain → kontrak tiruan untuk 0xccc3 di bsc (dihapus lagi di akhir)
+  // 3 Okt 2026 (agen sambung): roster bagus = vonis UNTUNG NILAI-POSISI-1 per chain → kontrak tiruan untuk 0xccc3 di bsc (dihapus lagi di akhir)
   let n = 0;
   const tok = (): TokenHoldings => ({ history_total_buys: 1, history_bought_amount: "100", history_bought_cost: "100", history_sold_amount: "100", history_sold_income: "200", history_total_sells: 1, balance: "0", token: { token_address: `UJI${++n}`, symbol: `U${n}`, price: "1" } });
   simpanKontrak(db, ringkasWallet({ chain: "bsc", wallet: "0xccc3", fetchedAt: Date.now(), lengkapHalaman: true, token: Array.from({ length: 10 }, tok), kejadian: new Map() }));
@@ -378,12 +378,12 @@ function sumberUji(): SumberCek {
     cek(o.filter.item.length > 0 && o.filter.item.every((i) => ["LOLOS", "GAGAL", "PERINGATAN", "SEBAGIAN", "TIDAK_TAHU"].includes(i.hasil)), `filter: ${o.filter.item.length} item, lolos ${o.filter.lolos}, ${o.filter.item.map((i) => `${i.kunci}=${i.hasil}`).join(" ")}`);
     const wr = o.walletBagus.daftar.find((x) => x.wallet === "0xccc3");
     cek(!!wr && wr.mcMasuk === 70_000 && wr.untungPct !== null && Math.abs(wr.untungPct - 200) < 1e-9 && wr.status === "pegang" && wr.sumber.includes("roster"), `walletBagus: roster uji 0xccc3 di dalam — MC masuk ${wr?.mcMasuk}, untung ${wr?.untungPct?.toFixed(0)} %, status ${wr?.status} (nRoster ${o.walletBagus.nRoster})`);
-    cek(wr?.penilaian?.vonis === "UNTUNG" && wr.penilaian.dicekPada !== null && wr.floatingPct !== null && o.walletBagus.ringkas.nMemegang === 1 && typeof o.walletBagus.ringkas.nPerluPembaruan === "number" && /kualitas bsc: ✅ untung beli sendiri di bsc/.test(formatTeksCekV2(o)),
+    cek(wr?.penilaian?.vonis === "UNTUNG" && wr.penilaian.dicekPada !== null && wr.floatingPct !== null && o.walletBagus.ringkas.nMemegang === 1 && typeof o.walletBagus.ringkas.nPerluPembaruan === "number" && /kualitas bsc: ✅ untung di bsc — nilai posisi/.test(formatTeksCekV2(o)),
       `walletBagus: penilaian ${wr?.penilaian?.vonis} (dicek ${wr?.penilaian?.dicekPada}), floating ${wr?.floatingPct?.toFixed(0)} %, ${o.walletBagus.ringkas.nMemegang} masih memegang · ${o.walletBagus.ringkas.nPerluPembaruan} perlu pembaruan, teks /cek memuat 'kualitas bsc: ✅'`);
     const gb = await panggil("GET", "/api/v2/wallet/gabung?filter=semua&chain=bsc");
     const jgb = gb.j as { ringkas?: { perVonis?: Record<string, number>; punyaVonis?: number }; wallet?: Array<{ wallet: string; penilaian?: { vonis?: string; label?: string; dicekPada?: number | null; metode?: string; angka?: unknown } }> };
     const wgb = jgb.wallet?.find((x) => x.wallet === "0xccc3");
-    cek(gb.status === 200 && wgb?.penilaian?.vonis === "UNTUNG" && wgb.penilaian.metode === "BELI-SENDIRI-3" && typeof wgb.penilaian.label === "string" && wgb.penilaian.angka !== null && (jgb.ringkas?.perVonis?.UNTUNG ?? 0) >= 1
+    cek(gb.status === 200 && wgb?.penilaian?.vonis === "UNTUNG" && wgb.penilaian.metode === "NILAI-POSISI-1" && typeof wgb.penilaian.label === "string" && wgb.penilaian.angka !== null && (jgb.ringkas?.perVonis?.UNTUNG ?? 0) >= 1
       && (jgb.wallet ?? []).every((x) => x.penilaian && typeof x.penilaian.vonis === "string"),
       `/api/v2/wallet/gabung?filter=semua&chain=bsc: tiap wallet membawa penilaian; 0xccc3 ${wgb?.penilaian?.vonis} "${wgb?.penilaian?.label?.slice(0, 60)}", perVonis ${JSON.stringify(jgb.ringkas?.perVonis)}`);
     cek(o.sosialTautan !== undefined && o.sosialTautan.x === null, `sosialTautan: x ${o.sosialTautan?.x}, sumber ${o.sosialTautan?.sumber.join(",")}`);

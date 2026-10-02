@@ -979,7 +979,7 @@ export async function praPumpTick(nowMs = Date.now(), deps?: DepsPraPump): Promi
 /**
  * GERBANG KUALITAS DOMPET PRA-PUMP (3 Okt 2026, temuan peninjau P1 — satu sumber kualitas): kelas INSIDER/ALPHA dan pembeli-dasar
  * berulang = STATISTIK "beli sebelum pump", bukan bukti untung. Dulu digerbang dompet_pnl (PnL 30 hari GMGN wallet_stats: bisa
- * menggelembung, ikut menghitung jual token hasil transfer, tidak per chain). Kini: vonis BELI-SENDIRI-2 UNTUNG yang belum kedaluwarsa
+ * menggelembung, ikut menghitung jual token hasil transfer, tidak per chain). Kini: vonis NILAI-POSISI-1 UNTUNG yang belum kedaluwarsa
  * DI CHAIN ITU (nilaiDompetChain.penilaianDompet). Belum dinilai = TIDAK lolos (wallet ini diantrekan job nilai-dompet-chain).
  */
 export function penilaianPraPump(chain: string, wallet: string, db?: Database.Database): PenilaianDompet {
@@ -989,7 +989,7 @@ export function penilaianPraPump(chain: string, wallet: string, db?: Database.Da
 export const lolosKualitas = (chain: string, wallet: string, db?: Database.Database): boolean => bagusDompetChain(chain, normAlamat(chain, wallet), db);
 
 export interface InfoKelasDompet { kelas: KelasDompet; flags: KelasDompet[]; skor: number | null; hitN: number | null; trialN: number | null; funder: string | null; handle: string | null;
-  /** 3 Okt 2026: vonis BELI-SENDIRI-2 dompet ini di chain ini (label kartu 🧬/⭐) */
+  /** 3 Okt 2026: vonis NILAI-POSISI-1 dompet ini di chain ini (label kartu 🧬/⭐) */
   penilaian?: PenilaianDompet }
 
 /** Kelas dompet terkini (PK lookup) — null bila belum pernah dinilai. Dipakai arusDompet.ts. */
@@ -997,7 +997,7 @@ export function kelasDompet(chain: string, wallet: string, db: Database.Database
   const r = db.prepare("SELECT kelas, flags, skor, hit_n, trial_n, funder, handle FROM dompet_skor WHERE chain = ? AND wallet = ?").get(chain, normAlamat(chain, wallet)) as
     { kelas: KelasDompet; flags: string | null; skor: number | null; hit_n: number | null; trial_n: number | null; funder: string | null; handle: string | null } | undefined;
   if (!r) return null;
-  // 3 Okt 2026 (satu sumber kualitas): ALPHA/INSIDER hanya bila vonis BELI-SENDIRI-2 UNTUNG segar di chain ini (dulu dompet_pnl 30 hari)
+  // 3 Okt 2026 (satu sumber kualitas): ALPHA/INSIDER hanya bila vonis NILAI-POSISI-1 UNTUNG segar di chain ini (dulu dompet_pnl 30 hari)
   const penilaian = penilaianPraPump(chain, wallet, db);
   if ((r.kelas === "ALPHA" || r.kelas === "INSIDER") && !penilaian.bagus) r.kelas = "BIASA";
   return { kelas: r.kelas, flags: (r.flags ? r.flags.split(",") : []) as KelasDompet[], skor: r.skor, hitN: r.hit_n, trialN: r.trial_n, funder: r.funder, handle: r.handle, penilaian };
@@ -1034,7 +1034,7 @@ export function dompetDasarBerulang(chain: string, o: { minRunner?: number; maks
       if (x.runner.size < (o.minRunner ?? 2)) continue;
       const s = skor.get(chain, wallet) as { kelas: string | null; handle: string | null; trial_n: number | null } | undefined;
       if (s?.kelas === "BAHAYA" || (s?.trial_n ?? 0) >= (o.maksPercobaan ?? 100)) continue; // bahaya / penyemprot
-      if (!lolosKualitas(chain, wallet, db)) continue; // 3 Okt: vonis BELI-SENDIRI-2 UNTUNG di chain ini wajib (dulu dompet_pnl)
+      if (!lolosKualitas(chain, wallet, db)) continue; // 3 Okt: vonis NILAI-POSISI-1 UNTUNG di chain ini wajib (dulu dompet_pnl)
       out.push({ wallet, nRunner: x.runner.size, profit: x.profit, kelas: s?.kelas ?? null, handle: s?.handle ?? null });
     }
     return out.sort((a, b) => b.nRunner - a.nRunner || b.profit - a.profit);
@@ -1176,7 +1176,7 @@ export async function dompetSinyalTick(nowMs = Date.now(), deps?: DepsSinyal): P
   if (!SINYAL_DOMPET_AKTIF) return hasil;
   const db = getDb();
   const alpha = new Map<string, string>();
-  // 3 Okt 2026: INSIDER/ALPHA hanya bila vonis BELI-SENDIRI-2 UNTUNG segar di chain itu (lookup PK dompet_nilai_chain per wallet)
+  // 3 Okt 2026: INSIDER/ALPHA hanya bila vonis NILAI-POSISI-1 UNTUNG segar di chain itu (lookup PK dompet_nilai_chain per wallet)
   for (const r of db.prepare("SELECT chain, wallet, kelas FROM dompet_skor WHERE kelas IN ('INSIDER','ALPHA')").all() as Array<{ chain: string; wallet: string; kelas: string }>) if (lolosKualitas(r.chain, r.wallet, db)) alpha.set(`${r.chain}|${r.wallet}`, r.kelas);
   // P2c/P2e (28 Sep): wallet pilihan boss + token berkartu yang masih disusul
   const li = await import("./laporanInsider.js");

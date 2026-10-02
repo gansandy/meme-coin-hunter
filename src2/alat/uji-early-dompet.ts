@@ -20,7 +20,7 @@ const CA1 = "Ear1yTokenAAAAAAAAAAAAAAAAAAAAAAAAAAAAApump";
 const CA2 = "ConvTokenBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBpump";
 const CA3 = "BasiTokenCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCpump";
 const CA4 = "BasiTokenDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDpump";
-// 3 Okt 2026: "KOL bagus" = handle dengan wallet UNTUNG BELI-SENDIRI-2 di chain itu (kelas A hanya keterangan statistik)
+// 3 Okt 2026: "KOL bagus" = handle dengan wallet UNTUNG NILAI-POSISI-1 di chain itu (kelas A hanya keterangan statistik)
 let nTok = 0;
 const tokTerjual = (u: number): TokenHoldings => ({ history_total_buys: 1, history_bought_amount: "100", history_bought_cost: "100", history_sold_amount: "100", history_sold_income: String(100 + u), history_total_sells: 1, balance: "0", token: { token_address: `T${++nTok}`, symbol: `S${nTok}`, price: "1" } });
 const kontrakUntung = (chain: string, wallet: string) => ringkasWallet({ chain, wallet: normWallet(chain, wallet), fetchedAt: Date.now(), lengkapHalaman: true, token: Array.from({ length: 10 }, () => tokTerjual(100)), kejadian: new Map() });
@@ -61,7 +61,7 @@ console.log("== antre early → hasil → susulan ke topik early (bukan convicti
   uji("susulan early terkirim satu kali ke pengirim early", n === 1 && kirimEarly.length === 1, kirimEarly);
   uji("judul: 𝕏 KOL DI X · $EARLY · susulan ⚡ early (+30 mnt = saat hasil masuk, MC kartu $52K)", k.includes("𝕏 <b>KOL DI X · $EARLY</b> · SOLANA · susulan ⚡ early (+30 mnt, MC kartu $52K)"), k);
   uji("KOL bagus yang ikut tweet: 3 (wallet untung, roster X valid, akun besar agen)", k.includes("KOL bagus yang ikut tweet: 3"), k);
-  uji("@quanterty dikenali dari wallet UNTUNG di solana; kelas A hanya keterangan statistik", /@quanterty — ✅ untung beli sendiri di solana .*🅰 statistik harga sesudah alert: kelas A \(runner 44%, n25\).*2 tweet\/60 mnt/.test(k), k);
+  uji("@quanterty dikenali dari wallet UNTUNG di solana; kelas A hanya keterangan statistik", /@quanterty — ✅ untung di solana — .*🅰 statistik harga sesudah alert: kelas A \(runner 44%, n25\).*2 tweet\/60 mnt/.test(k), k);
   uji("@abc dikenali roster X valid (hit 72 j 40%, sumber fomoscan)", k.includes("@abc — roster X valid (hit 72 j 40%, sumber fomoscan) · 12.3K follower"), k);
   uji("@def = akun besar di luar daftar kita", k.includes("@def — akun besar 54.0K follower, 2,1 th (di luar daftar kita)"), k);
   uji("promo tidak dihitung bagus; alasan agen di-escape", !k.includes("@promo1") && k.includes("&lt;tweet&gt;"), k);
@@ -169,7 +169,7 @@ console.log("== susunKartuXEarly & kenalAkunX (murni / DB) ==");
   simpanKontrak(db, kontrakUntung("solana", "WalletRosterXXXXXXXXXXXXXXXXXXXXXXXXXXXXX1"));
   _resetCachePenilai();
   const kenal = kenalAkunX(db, "solana", ["frank_x", "orangLain"]);
-  uji("username X → handle Fomo → wallet roster (nama '@frank') UNTUNG → dikenal dengan vonis per chain", /^✅ untung beli sendiri di solana .* · wallet Wall…X1/.test(kenal.get("frank_x") ?? ""), [...kenal]);
+  uji("username X → handle Fomo → wallet roster (nama '@frank') UNTUNG → dikenal dengan vonis per chain", /^✅ untung di solana — .* · wallet Wall…X1/.test(kenal.get("frank_x") ?? ""), [...kenal]);
   uji("username tak dikenal → tidak ada keterangan", !kenal.has("oranglain"));
   const h = hasil(CA1, []) as unknown as HasilRiset;
   const t = susunKartuXEarly({ chain: "solana", ca: CA1, sym: "$X", pada: T, mcKartu: 10_000 }, { ...h, akun: [], ringkas: { ...h.ringkas, nBagus: 0 } }, T + 15 * M);

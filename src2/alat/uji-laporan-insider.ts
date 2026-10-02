@@ -5,7 +5,7 @@ import Database from "better-sqlite3";
 import { jalankanMigrasiKe, _pakaiDbUntukUji, kvGetJson, kvSetJson } from "../db/database.js";
 import { _resetCachePenilai, sudahTopTier, tandaiTopTier } from "../belajar/penilaiWalletTelegram.js";
 import { normWallet, ringkasWallet, simpanKontrak, susunPenilaian, type TokenHoldings } from "../belajar/nilaiDompetChain.js";
-// 3 Okt 2026: leaderboard Fomo ikut ⭐ hanya bila wallet-nya BAGUS di chain itu (vonis UNTUNG BELI-SENDIRI-2) — kontrak tiruan
+// 3 Okt 2026: leaderboard Fomo ikut ⭐ hanya bila wallet-nya BAGUS di chain itu (vonis UNTUNG NILAI-POSISI-1) — kontrak tiruan
 let nTokK = 0;
 const tokTerjualK = (u: number): TokenHoldings => ({ history_total_buys: 1, history_bought_amount: "100", history_bought_cost: "100", history_sold_amount: "100", history_sold_income: String(100 + u), history_total_sells: 1, balance: "0", token: { token_address: `K${++nTokK}`, symbol: `K${nTokK}`, price: "1" } });
 const nilaiUntung = (db: Database.Database, chain: string, wallet: string) =>
@@ -39,7 +39,7 @@ function tambahRunner(db: Database.Database, chain: string, ca: string, tPump: n
 const skor = (db: Database.Database, chain: string, wallet: string, kelas: string, o: { awal?: number; pra15?: number; funder?: string; handle?: string } = {}) =>
   db.prepare(`INSERT OR REPLACE INTO dompet_skor (chain, wallet, kelas, skor, hit_n, trial_n, n_pra15, n_awal_pra, n_bahaya, handle, funder, as_of) VALUES (?, ?, ?, 0.4, 3, 5, ?, ?, 0, ?, ?, ?)`)
     .run(chain, wallet, kelas, o.pra15 ?? 0, o.awal ?? 0, o.handle ?? null, o.funder ?? null, T)
-  // 3 Okt: gerbang kualitas = vonis BELI-SENDIRI-2 UNTUNG di chain itu (dulu dompet_pnl) — wallet uji dianggap untung
+  // 3 Okt: gerbang kualitas = vonis NILAI-POSISI-1 UNTUNG di chain itu (dulu dompet_pnl) — wallet uji dianggap untung
   && (nilaiUntung(db, chain, wallet), true);
 
 console.log("== a) pembeli pra-pump dari tape gratis ==");
@@ -135,7 +135,7 @@ console.log("== b) kartu 🧬 per wallet ==");
   });
   uji("per wallet: USD dijumlah per wallet + MC saat beli", teks.includes("WALL…AAA1</code> $150 @MC $1,00 jt") && teks.includes("WALL…BBB2</code> $300 @MC $3,00 jt"), teks);
   uji("total USD semua wallet + MC & harga masuk rata-rata", teks.includes("Σ $450 dari 2 wallet · MC masuk rata-rata $1,80 jt · harga rata-rata $0,0018"), teks);
-  // 3 Okt 2026 (temuan peninjau P1): tiap wallet 🧬 memuat vonis BELI-SENDIRI-2 per chain; kelas/skor pra-pump = statistik
+  // 3 Okt 2026 (temuan peninjau P1): tiap wallet 🧬 memuat vonis NILAI-POSISI-1 per chain; kelas/skor pra-pump = statistik
   const pen = susunPenilaian("solana", "WALLETAAAAAAAA1", null);
   const teks2 = susunKartuSinyal({
     sym: "TOK", chain: "solana", ca: "CA1", nWallet: 1, nKlaster: 1, nowMs: T,
@@ -302,7 +302,7 @@ console.log("== 3 Okt: ⭐ ke topik TOP TIER, roster leaderboard ikut, saringan 
   uji("⭐ dikirim lewat kirimTopTier (topik 🏆), bukan kirimKartu (conviction)", s2.pilihan === 1 && tt.length === 1 && !biasa.some((b) => b.includes("WALLET BAGUS frankdegods")), { s2, tt, biasa: biasa.length });
   uji("judul roster: 🏆 TOP TIER · ⭐ WALLET BAGUS frankdegods 🔁 (leaderboard Fomo)", k.includes("🏆 TOP TIER · ⭐ <b>WALLET BAGUS frankdegods</b> 🔁 (leaderboard Fomo) BELI <b>$TOKT</b>"), k);
   uji("MC kini + floating + saringan + umur", k.includes("MC kini $1,50 jt · floating +50% · ✅ lolos saringan · umur 3,1 j"), k);
-  uji("kartu ⭐ menulis vonis kualitas per chain", k.includes("kualitas solana: ✅ untung beli sendiri di solana +$1,0 rb (10 token terjual, tanpa terbaik +$900)"), k);
+  uji("kartu ⭐ menulis vonis kualitas per chain", k.includes("kualitas solana: ✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 30 h +$1,0 rb (tanpa token terbaik +$900)"), k);
   uji("ditandai anti-dobel untuk jalur handle 🏆", sudahTopTier("solana", RW, "TOKT", T + 5 * M));
   tandaiTopTier("solana", RW, "TOKW", T + 5 * M); // jalur handle (topTier.ts) sudah mengirim beli ini
   dt.run(503, RW, "TOKW", T + 6 * M, 1500);

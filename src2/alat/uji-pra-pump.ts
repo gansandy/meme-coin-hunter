@@ -11,7 +11,7 @@ import {
 } from "../belajar/bukuPraPump.js";
 import { kelasWallet, muatProfil, type ProfilWallet } from "../belajar/arusDompet.js";
 import { normWallet, ringkasWallet, simpanKontrak, type TokenHoldings } from "../belajar/nilaiDompetChain.js";
-// 3 Okt 2026 (satu sumber kualitas): gerbang INSIDER/ALPHA = vonis BELI-SENDIRI-2 UNTUNG segar di chain itu — kontrak tiruan
+// 3 Okt 2026 (satu sumber kualitas): gerbang INSIDER/ALPHA = vonis NILAI-POSISI-1 UNTUNG segar di chain itu — kontrak tiruan
 let nTokK = 0;
 const tokTerjualK = (u: number): TokenHoldings => ({ history_total_buys: 1, history_bought_amount: "100", history_bought_cost: "100", history_sold_amount: "100", history_sold_income: String(100 + u), history_total_sells: 1, balance: "0", token: { token_address: `K${++nTokK}`, symbol: `K${nTokK}`, price: "1" } });
 const nilaiKontrak = (db: Database.Database, chain: string, wallet: string, untung = 100) =>
@@ -220,8 +220,8 @@ console.log("== end-to-end: runner → pembeli → penyebut → kelas → riwaya
   const pc = db.prepare("SELECT hasil, COUNT(*) n FROM dompet_percobaan WHERE wallet = 'SPRAY' GROUP BY hasil").all() as Array<{ hasil: string; n: number }>;
   uji("penyebut SPRAY: 3 HIT (runner) + 20 MISS (token mati dari dt_tape)", pc.find((x) => x.hasil === "HIT")?.n === 3 && pc.find((x) => x.hasil === "MISS")?.n === 20, pc);
   const k = (w: string) => kelasDompet("solana", w, db);
-  // 3 Okt: gerbang kualitas = vonis BELI-SENDIRI-2 — belum dinilai, ALPHA/INSIDER diturunkan ke BIASA
-  uji("gerbang kualitas: INS belum dinilai BELI-SENDIRI-2 → BIASA (flag INSIDER tetap), penilaian 'belum dinilai di solana'", k("INS")?.kelas === "BIASA" && k("INS")!.flags.includes("INSIDER") && k("INS")!.penilaian?.vonis === "BELUM_DINILAI", k("INS"));
+  // 3 Okt: gerbang kualitas = vonis NILAI-POSISI-1 — belum dinilai, ALPHA/INSIDER diturunkan ke BIASA
+  uji("gerbang kualitas: INS belum dinilai NILAI-POSISI-1 → BIASA (flag INSIDER tetap), penilaian 'belum dinilai di solana'", k("INS")?.kelas === "BIASA" && k("INS")!.flags.includes("INSIDER") && k("INS")!.penilaian?.vonis === "BELUM_DINILAI", k("INS"));
   // 3 Okt: dompet_pnl lolos TIDAK lagi meloloskan (sumber kualitas kedua dibuang)
   db.prepare("INSERT OR REPLACE INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada, jual_usd) VALUES ('solana', 'INS', 1000, 2000, 0.5, 60, NULL, 0, 3000)").run();
   uji("gerbang kualitas: dompet_pnl 30 hari lolos TIDAK membuat INSIDER (bukan sumber kualitas lagi)", k("INS")?.kelas === "BIASA", k("INS"));

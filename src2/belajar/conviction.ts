@@ -9,7 +9,7 @@
 // Token yang DITOLAK tidak dikirim, tidak dilacak, tidak disimpan — hanya dihitung per hari per alasan (kv).
 // Kartu yang lolos juga dicatat ke buku_call (sumber 'conviction') supaya hasilnya dinilai otomatis.
 // 3 Okt 2026 (boss: "di conviction pun tidak ngawur semua masuk"): kandidat wajib punya PEMBELI BAGUS (penilaiWalletTelegram.vonisHandle:
-// handle punya wallet DI CHAIN ITU dengan vonis UNTUNG BELI-SENDIRI-2, atau pengecualian pemilik kolIkut / topTier.tambahan / pilihan boss;
+// handle punya wallet DI CHAIN ITU dengan vonis UNTUNG NILAI-POSISI-1, atau pengecualian pemilik kolIkut / topTier.tambahan / pilihan boss;
 // kelas A / inti F4 = keterangan statistik saja) sebelum GMGN; kartu menampilkan identitas tiap pembeli (KOL dari mana, vonis kualitas per
 // chain dengan angka), posisi data kita vs GMGN (MC beli, floating, status), wallet bagus di dalam, dan meringkas pembeli lain satu baris.
 import { getDb, kvGet, kvSet, kvGetJson, kvSetJson } from "../db/database.js";
@@ -447,7 +447,7 @@ export function susunKartuConviction(d: DataKartuConviction): string {
         const g = p.gmgn;
         const beda = bandingkanMc(q?.mcRataBeli ?? null, g.mcMasuk, d.batasSelisihPct);
         const gb = [g.mcMasuk !== null ? `masuk MC ${mcTeks(g.mcMasuk)}` : null, g.floatingPct !== null ? `floating ${pctTeks(g.floatingPct)}` : null,
-          g.realisasi !== null ? `realisasi ${g.realisasi >= 0 ? "" : "−"}${usdId(Math.abs(g.realisasi))}` : null, g.dariTransfer ? "📦 dari transfer (floating/realisasi tidak dihitung)" : null, ikonStatus(g.status)].filter(Boolean);
+          g.realisasi !== null ? `realisasi ${g.realisasi >= 0 ? "" : "−"}${usdId(Math.abs(g.realisasi))}` : null, g.transferTanpaModal ? "❔ modal transfer masuk tak diketahui (floating/realisasi tidak dihitung)" : null, ikonStatus(g.status)].filter(Boolean);
         baris.push(`   GMGN: ${gb.join(" · ")}${beda ? `   [${beda}]` : ""}`);
       } else if (p.gmgnKet) baris.push(`   GMGN: ${p.gmgnKet}`);
     }

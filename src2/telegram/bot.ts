@@ -843,7 +843,7 @@ export async function startBot(): Promise<boolean> {
   });
 
   // WALLET GABUNGAN (3 Okt 2026, boss: "kol ini sama aja fungsinya dengan wallet ... intinya wallet"):
-  //   /wallet [bagus|kol|semua] [chain]  — kandidat (pilihan ∪ roster Fomo ∪ KOL dipercaya) dengan vonis BELI-SENDIRI-2 PER CHAIN (bagus =
+  //   /wallet [bagus|kol|semua] [chain]  — kandidat (pilihan ∪ roster Fomo ∪ KOL dipercaya) dengan vonis NILAI-POSISI-1 PER CHAIN (bagus =
   //                                        untung beli sendiri, atau pilihan boss) + beli terakhir + beli 24 jam.
   //   /wallet <chain>                     — sama dengan /wallet bagus <chain> (kebiasaan lama: argumen pertama = chain).
   //   /wallet smart <chain>               — perilaku LAMA (wallet_watch walletSmart).

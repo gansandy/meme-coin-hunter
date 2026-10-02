@@ -342,7 +342,7 @@ export interface BarisWalletBagusCek {
   pnl30: null | { usd: number | null; lolos: boolean; winrate?: number | null };
   mcMasuk: number | null; modalUsd: number | null; nilaiKiniUsd: number | null; untungUsd: number | null; untungPct: number | null; kiniPct: number | null;
   /** "jual_alert" (3 Okt 2026) = baris alert KOL yang sudah mengirim alert JUAL — sisa posisi tak terbaca (dulu "sebagian") */
-  persenTerjual: number | null; status: "pegang" | "sebagian" | "keluar" | "tak_tahu" | "jual_alert"; sejak: number | null; dariTransfer: boolean;
+  persenTerjual: number | null; status: "pegang" | "sebagian" | "keluar" | "tak_tahu" | "jual_alert"; sejak: number | null; transferTanpaModal: boolean;
   sumberPosisi: "gmgn" | "bot" | "alert"; thesis: null | { teks: string; pada: number; jenis: string };
   // ---- 3 Okt 2026 (aditif; boss: "semua wallet2 bagus ada keterangannya") ----
   /** kategori dalam kata ("conviction holder, repeat winner"); "" bila tanpa kategori */
@@ -351,7 +351,7 @@ export interface BarisWalletBagusCek {
   alasanBagus?: string[];
   skor5?: number | null;
   // ---- 3 Okt 2026 (aditif, agen sambung; opsional demi cache kv lama) ----
-  /** penilaian BELI-SENDIRI-2 wallet ini DI CHAIN TOKEN INI (nilaiDompetChain.penilaianDompet lewat roster). Baris "alert" tanpa wallet
+  /** penilaian NILAI-POSISI-1 wallet ini DI CHAIN TOKEN INI (nilaiDompetChain.penilaianDompet lewat roster). Baris "alert" tanpa wallet
    *  roster = wallet acuan handle (vonisHandle). null = belum dinilai / alamat tak dikenal — tampil "belum dinilai", BUKAN nol. */
   penilaian?: PenilaianDompet | null;
   /** floating (posisiDompetDiToken) — hanya bila masih pegang/sebagian; null bila keluar / tak tahu */
@@ -359,7 +359,7 @@ export interface BarisWalletBagusCek {
 }
 export interface WalletBagusCek {
   nRoster: number;
-  /** 3 Okt 2026 (opsional demi cache lama): roster tak terbaca (galat) vs kosong; kandidat chain ini & yang belum dinilai BELI-SENDIRI-2 —
+  /** 3 Okt 2026 (opsional demi cache lama): roster tak terbaca (galat) vs kosong; kandidat chain ini & yang belum dinilai NILAI-POSISI-1 —
    *  supaya "roster kosong" tidak menyamarkan "job penilaian belum jalan" atau "galat baca". */
   galatRoster?: string | null; nKandidat?: number; nBelumDinilai?: number;
   /** chain token (3 Okt 2026, opsional demi cache lama) — untuk teks "belum dinilai di <chain>" */
@@ -522,7 +522,7 @@ const KOSONG_WALLET_BAGUS = (nRoster: number): WalletBagusCek => ({ nRoster, rin
 export const perluPembaruanPenilaian = (p: PenilaianDompet | null | undefined): boolean =>
   !p ? true : chainInternal(p.chain) === null ? false : p.vonis === "BELUM_DINILAI" || p.kedaluwarsa || !!p.gagalTerakhir;
 
-/** Teks kualitas satu wallet di /cek: label vonis BELI-SENDIRI-2 (ikon + angka) + umur data; tanpa penilaian → "belum dinilai di <chain>". */
+/** Teks kualitas satu wallet di /cek: label vonis NILAI-POSISI-1 (ikon + angka) + umur data; tanpa penilaian → "belum dinilai di <chain>". */
 export function teksKualitasCek(p: PenilaianDompet | null | undefined, chain: string, nowMs: number): string {
   if (!p) return `❔ belum dinilai di ${chain}`;
   // label kedaluwarsa sudah memuat "dicek … lalu"; selain itu umur data ditulis eksplisit
@@ -581,7 +581,7 @@ export function susunWalletBagusCek(s: SumberCek, harga: number | null, suplai: 
       pos: {
         nama: k.handle, kategori: milik?.kategori ?? "", wallet: milik?.wallet ?? "", mcMasuk: beli.find((r) => (r.mcap_usd ?? 0) > 0)?.mcap_usd ?? null, beliUsd: modal || null,
         nilaiKiniUsd: null, untungUsd: null, masihPegang: null, pernahJual: jual, sejak: Math.round(beli[0]!.pada / 1000), sumber: "alert", modalUsd: modal || null, jualUsd: null,
-        untungPct: null, kiniPct: hargaAlert && harga ? (harga / hargaAlert - 1) * 100 : null, persenTerjual: null, dariTransfer: false, kol: k, sumberRoster: milik?.sumber ?? [],
+        untungPct: null, kiniPct: hargaAlert && harga ? (harga / hargaAlert - 1) * 100 : null, persenTerjual: null, transferTanpaModal: false, kol: k, sumberRoster: milik?.sumber ?? [],
         // kualitas: wallet roster milik handle bila ada, selain itu wallet acuan vonisHandle (wallet BAGUS handle di chain ini)
         status: "tak-tahu", floatingPct: null, floatingUsd: null, penilaian: milik?.penilaian ?? v.penilaian ?? null,
       },
@@ -599,7 +599,7 @@ export function susunWalletBagusCek(s: SumberCek, harga: number | null, suplai: 
     if (!h || handleDiPos.has(h.toLowerCase()) || alertExtra.some((x) => x.pos.nama.toLowerCase() === h.toLowerCase())) continue;
     const a = s.bagus.roster.get(`${chain}|${kunciCa(chain, String(tr.address))}`);
     if (a?.bagus) continue;
-    // wallet dikenal tapi tidak bagus (vonis BELI-SENDIRI-2 bukan UNTUNG / belum dinilai) → alasan wallet itu; selain itu vonis handle
+    // wallet dikenal tapi tidak bagus (vonis NILAI-POSISI-1 bukan UNTUNG / belum dinilai) → alasan wallet itu; selain itu vonis handle
     tambahKolLain(h, a ? a.alasanBagus[0] ?? null : alasanVonis(s.bagus.vonis ? s.bagus.vonis(h) : null));
   }
   const thesisPer = new Map<string, { teks: string; pada: number; jenis: string }>();
@@ -618,7 +618,7 @@ export function susunWalletBagusCek(s: SumberCek, harga: number | null, suplai: 
       kol: p.kol ? { handle: p.kol.handle, kelas: p.kol.kelas, inti: p.kol.inti, rapor: p.kol.rapor, followers: p.kol.followers, pnlFomo30Usd: p.kol.pnlFomo30Usd } : null,
       pnl30: a ? s.bagus!.pnl30?.get(a.kunci) ?? null : null,
       mcMasuk: p.mcMasuk, modalUsd: p.modalUsd, nilaiKiniUsd: p.nilaiKiniUsd, untungUsd: p.untungUsd, untungPct: p.untungPct, kiniPct: p.kiniPct,
-      persenTerjual: p.persenTerjual, status, sejak: p.sejak !== null ? p.sejak * 1000 : null, dariTransfer: p.dariTransfer, sumberPosisi: p.sumber, thesis: th,
+      persenTerjual: p.persenTerjual, status, sejak: p.sejak !== null ? p.sejak * 1000 : null, transferTanpaModal: p.transferTanpaModal, sumberPosisi: p.sumber, thesis: th,
       ketKategori: teksKategori(p.kategori), alasanBagus, skor5: a?.skor5 ?? null,
       penilaian: p.penilaian ?? a?.penilaian ?? null, floatingPct: p.floatingPct ?? null, floatingUsd: p.floatingUsd ?? null,
     };
@@ -880,14 +880,14 @@ export function barisWalletBagusCek(w: WalletBagusCek, nowMs: number): string[] 
     } else {
       isi.push(`masuk MC ${usdId(d.mcMasuk)}`, `modal ${usdId(d.modalUsd)}`, `kini ${usdId(d.nilaiKiniUsd)}`);
       if (d.untungPct !== null) isi.push(pctMentah(d.untungPct));
-      else if (d.dariTransfer) isi.push("dari transfer (% tak dihitung)");
+      else if (d.transferTanpaModal) isi.push("modal transfer masuk tak diketahui (% tak dihitung)");
       else if (d.kiniPct !== null) isi.push(`harga ${pctMentah(d.kiniPct)} dari avg`);
       if ((d.status === "pegang" || d.status === "sebagian") && d.floatingPct !== null && d.floatingPct !== undefined) isi.push(`floating ${pctMentah(d.floatingPct)}`);
     }
     isi.push(STATUS[d.status] + (d.status === "sebagian" && d.persenTerjual !== null ? ` ${Math.round(d.persenTerjual)} %` : ""));
     const th = d.thesis ? ` · 💭 "${d.thesis.teks.slice(0, 100)}${d.thesis.teks.length > 100 ? "…" : ""}" (${lamaLalu(d.thesis.pada, nowMs)})` : "";
     baris.push(`  ${d.kategori ? d.kategori + " " : ""}${d.nama}${label || pnl ? ` [${label}${pnl}]` : ""} ${isi.join(" · ")}${th}`);
-    // kualitas per chain (BELI-SENDIRI-2) di baris sendiri: identitas & posisi di atas, rekam jejak di bawah (peninjau Astra: dipisah)
+    // kualitas per chain (NILAI-POSISI-1) di baris sendiri: identitas & posisi di atas, rekam jejak di bawah (peninjau Astra: dipisah)
     baris.push(`     kualitas ${chain}: ${teksKualitasCek(d.penilaian, chain, nowMs)}`);
   }
   if (w.daftar.length > 12) baris.push(`  … ${w.daftar.length - 12} lainnya di dashboard`);

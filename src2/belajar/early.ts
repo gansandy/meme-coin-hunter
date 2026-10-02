@@ -7,7 +7,7 @@
 // Kartu → topik early; dicatat ke buku_call (sumber 'early') supaya hasilnya dinilai otomatis.
 // GERBANG WALLET BAGUS (3 Okt 2026, boss: "setelah dapat token alpha maka dicek ... kalau ada wallet2 tertentu bagus yang ada di dalamnya
 // baru masuk ke early degen ... kecuali dari badi. tetap masuk tapi harus dikasi keterangan"): sesudah cek umur, token wajib memuat
-// ≥ early.dompet.minWallet wallet BAGUS (penilaiWalletTelegram.rosterBagus: vonis UNTUNG BELI-SENDIRI-2 di chain token itu, atau pilihan
+// ≥ early.dompet.minWallet wallet BAGUS (penilaiWalletTelegram.rosterBagus: vonis UNTUNG NILAI-POSISI-1 di chain token itu, atau pilihan
 // boss) di top trader/holder GMGN (100) atau beli terekam bot; pilihan Badi tetap lolos dengan keterangan ⚪ "tidak ada wallet bagus di sini".
 // Kartu memuat blok ⭐ WALLET BAGUS DI DALAM (MC masuk, modal, floating, status, vonis per chain) + identitas KOL;
 // semua kartu early (termasuk Badi tanpa wallet bagus) diantre riset X → kartu 𝕏 KOL DI X menyusul (xRiset.kirimSusulanXEarly); baris early

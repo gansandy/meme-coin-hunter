@@ -10,8 +10,8 @@
 // ANTREAN: token lolos yang belum diambil dalam ambilUlangJam (pengambilan KOSONG dicoba lagi sesudah min(6 j, ambilUlangJam))
 //   diurutkan (chain|ca) lalu diputar mulai sesudah kv "pemenang_lama_kursor" → ≤ maksTokenPerPutaran token/putaran, jeda
 //   ≥ 1,2 dtk antar panggilan GMGN (2 panggilan/token: token info untuk supply & ATH, lalu top trader 100).
-// SARINGAN AGREGAT (baris tetap disimpan, ditandai dibuang=1): addr_type ≠ 0 / exchange terisi (pool/program), token terutama
-//   dari transfer, is_suspicious, label sniper/bundler/bot/dev.
+// SARINGAN AGREGAT (baris tetap disimpan, ditandai dibuang=1): addr_type ≠ 0 / exchange terisi (pool/program), transfer masuk TANPA
+//   modal diketahui (> 2 % unit; 3 Okt 2026 — transfer ber-modal = perolehan, mis. beli Fomo Robinhood), is_suspicious, label sniper/bundler/bot/dev.
 // KATEGORI "pegang lama berulang" (DESKRIPTIF, bukan aturan dagang) — rumus:
 //   lamaWallet   = median lama_pegang_jam seluruh baris bersih wallet itu
 //   acuan(chain) = median lamaWallet atas semua wallet dengan total profit > 0 di chain itu (dihitung dari data)
@@ -21,6 +21,7 @@ import { getConfig } from "../config.js";
 import { kunciCa } from "../pipa/identitas.js";
 import type { Chain } from "../collectors/types.js";
 import { logger } from "../util/logger.js";
+import { TOLERANSI_UNIT } from "./nilaiDompetChain.js";
 
 export const CHAIN_PEMENANG = ["solana", "robinhood"] as const;
 const JEDA_GMGN_MS = 1_200;
@@ -65,10 +66,14 @@ export function barisDariTrader(t: Record<string, unknown>, chain: string, ca: s
   let avg = num(t.avg_cost);
   if ((avg === null || avg <= 0) && modalBeli && modalBeli > 0 && jmlBeli && jmlBeli > 0) avg = modalBeli / jmlBeli;
   if (avg !== null && avg <= 0) avg = null;
-  // Transfer masuk ≠ beli: token terutama dari transfer bila jumlah transfer masuk > jumlah dibeli (atau tanpa beli sama sekali).
+  // 3 Okt 2026 (boss: data wallet harus cocok aplikasi Fomo; SATU aturan dengan nilaiDompetChain NILAI-POSISI-1): transfer masuk = PEROLEHAN
+  // (di Robinhood semua beli lewat Fomo tercatat transfer dari relayer) dengan modal history_transfer_in_cost. Yang tak bisa dinilai hanya
+  // transfer masuk TANPA biaya diketahui (transfer_in_cost 0/kosong) yang lebih dari TOLERANSI_UNIT unit masuk — airdrop/kiriman dev:
+  // untung GMGN menggelembung (unit tanpa modal). Kolom dari_transfer = 1 HANYA untuk kasus itu.
   const tfIn = Math.max(num(t.history_transfer_in_amount) ?? 0, num(t.current_transfer_in_amount) ?? 0);
-  const tanpaBeli = !(modalBeli && modalBeli > 0) && !(jmlBeli && jmlBeli > 0);
-  const dariTransfer = tfIn > 0 && (tanpaBeli || tfIn > (jmlBeli ?? 0)) ? 1 : 0;
+  const biayaTin = num(t.history_transfer_in_cost);
+  const dariTransfer = tfIn > 0 && !(biayaTin !== null && biayaTin > 0) && tfIn > TOLERANSI_UNIT * (tfIn + Math.max(0, jmlBeli ?? 0)) ? 1 : 0;
+  const modalGabung = (modalBeli && modalBeli > 0 ? modalBeli + Math.max(0, num(t.history_bought_fee) ?? 0) : 0) + (biayaTin !== null && biayaTin > 0 ? biayaTin : 0);
 
   const mulai = detikKeMs(t.start_holding_at);
   const saldo = num(t.balance) ?? num(t.amount_cur);
@@ -92,14 +97,14 @@ export function barisDariTrader(t: Record<string, unknown>, chain: string, ca: s
 
   const alasan: string[] = [];
   if (pool) alasan.push("pool/program");
-  if (dariTransfer) alasan.push("dari transfer");
+  if (dariTransfer) alasan.push("transfer masuk tanpa modal");
   if (mencurigakan) alasan.push("mencurigakan");
   if (labelBot) alasan.push("label sniper/bundler/bot/dev");
 
   return {
     chain, wallet: kunciCa(chain, addr), ca: kunciCa(chain, ca), diambil_pada: nowMs,
     profit_usd: num(t.profit), realized_usd: num(t.realized_profit), unrealized_usd: num(t.unrealized_profit),
-    modal_usd: modalBeli && modalBeli > 0 ? modalBeli : num(t.total_cost) ?? num(t.cost),
+    modal_usd: modalGabung > 0 ? modalGabung : num(t.total_cost) ?? num(t.cost),
     avg_cost: avg, mc_masuk: avg !== null && k.supply ? avg * k.supply : null,
     rasio_puncak: avg !== null && k.hargaPuncak && k.hargaPuncak > 0 ? avg / k.hargaPuncak : null,
     mulai_pegang: mulai, selesai_pegang: selesai, lama_pegang_jam: lama,

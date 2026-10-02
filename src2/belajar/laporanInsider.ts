@@ -20,9 +20,9 @@
 //      ikut (dompetPilihan.sertakanRoster); kartu ⭐ dikirim lewat `kirimPilihan` (topik dompetPilihan.topik, bawaan 🏆 TOP TIER), lewat
 //      saringan pertama conviction bila diberikan (opsi.saring), memuat MC kini + floating + wallet bagus lain, dan anti-dobel dengan
 //      kartu 🏆 jalur handle (penilaiWalletTelegram.sudahTopTier/tandaiTopTier).
-//      3 Okt 2026 (satu sumber kualitas): leaderboard Fomo hanya ikut bila wallet-nya BAGUS di chain itu (vonis UNTUNG BELI-SENDIRI-2);
+//      3 Okt 2026 (satu sumber kualitas): leaderboard Fomo hanya ikut bila wallet-nya BAGUS di chain itu (vonis UNTUNG NILAI-POSISI-1);
 //      kartu menulis vonis kualitas per chain wallet itu (pilihan boss tetap dikirim, vonisnya tetap ditampilkan).
-//      3 Okt 2026 (temuan peninjau P1): "INSIDER/ALPHA" di kartu 🧬/⭐ kini hanya wallet ber-vonis BELI-SENDIRI-2 UNTUNG di chain itu
+//      3 Okt 2026 (temuan peninjau P1): "INSIDER/ALPHA" di kartu 🧬/⭐ kini hanya wallet ber-vonis NILAI-POSISI-1 UNTUNG di chain itu
 //      (bukuPraPump.kelasDompet; dulu dompet_pnl). Kelas & skor pra-pump ditulis sebagai STATISTIK; tiap wallet memuat label vonisnya.
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
@@ -109,7 +109,7 @@ export function susunKartuPilihan(o: {
   nama?: string; kategori?: string; sumber?: "pilihan" | "fomo"; mcKini?: number | null;
   saringan?: { lolos: boolean; label: string[]; umurMenit: number | null; takTerbaca?: string[]; tradersGagal?: string | null } | null;
   lain?: PosisiWallet[];
-  /** 3 Okt 2026: vonis kualitas BELI-SENDIRI-2 wallet ini di chain ini */
+  /** 3 Okt 2026: vonis kualitas NILAI-POSISI-1 wallet ini di chain ini */
   penilaian?: PenilaianDompet | null;
   /** 3 Okt 2026: alasan wallet leaderboard lolos roster (rosterKandidat.alasanBagus) — "pilihan boss (kolIkut @h)" bila lewat pengecualian */
   alasanBagus?: string | null;
@@ -166,7 +166,7 @@ async function prosesPilihan(db: Database.Database, nowMs: number, kirim: (t: st
     // anti-dobel: beli pertama wallet ini sudah dikirim kartu 🏆 jalur handle (topTier.ts)
     if (sudahTopTier(p.chain, p.wallet, r.ca, nowMs)) { sudah[kunci] = nowMs; simpan(); continue; }
     // kelas kini dipakai: wallet yang turun kelas sesudah beli tercatat tidak dihitung "bersama"
-    // 3 Okt: kelasDompet = INSIDER/ALPHA hanya bila vonis BELI-SENDIRI-2 UNTUNG di chain ini; penilaiannya dibawa ke kartu
+    // 3 Okt: kelasDompet = INSIDER/ALPHA hanya bila vonis NILAI-POSISI-1 UNTUNG di chain ini; penilaiannya dibawa ke kartu
     const bersama: BersamaPilihan[] = (bersamaQ.all(p.chain, r.ca, p.wallet, r.ts - jendela, r.ts + jendela) as Array<{ wallet: string; kelas: string; usd: number | null }>)
       .map((b) => { const i = kelasDompet(p.chain, b.wallet, db); return { ...b, kelasKini: i?.kelas, penilaian: i?.penilaian ?? null }; })
       .filter((b) => b.kelasKini === "INSIDER" || b.kelasKini === "ALPHA").map(({ kelasKini: _k, ...b }) => b);
@@ -213,7 +213,7 @@ async function prosesPilihan(db: Database.Database, nowMs: number, kirim: (t: st
 // c) SUSULAN
 // ---------------------------------------------------------------------------------------------------------------------
 export interface BarisSusul { wallet: string; arah: "BELI" | "JUAL"; usd: number | null; mc: number | null; kelas: string | null; handle: string | null; bersihUsd: number | null;
-  /** 3 Okt 2026: vonis BELI-SENDIRI-2 wallet ini di chain token (label kartu) */
+  /** 3 Okt 2026: vonis NILAI-POSISI-1 wallet ini di chain token (label kartu) */
   penilaian?: PenilaianDompet | null }
 
 /** FUNGSI MURNI: kartu susulan satu token. Baris per wallet+arah sudah digabung pemanggil. */
@@ -417,7 +417,7 @@ export interface BarisHarianWallet {
   /** token tanpa jual terlihat: modal & nilai kini (harga kini/harga masuk); null bila tak ada harga. */
   pegangUsd: number; pegangNilai: number | null; nPegang: number;
   jualUsd: number; nJual: number; hitN: number | null; trialN: number | null;
-  /** 3 Okt 2026: label vonis BELI-SENDIRI-2 di chain wallet (kelas = statistik pra-pump, bukan bukti untung) */
+  /** 3 Okt 2026: label vonis NILAI-POSISI-1 di chain wallet (kelas = statistik pra-pump, bukan bukti untung) */
   kualitas?: string;
 }
 
