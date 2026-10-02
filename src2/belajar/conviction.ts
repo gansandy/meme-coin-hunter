@@ -38,7 +38,7 @@ export function sampelSepertiga(ca: string): boolean { let h = 2166136261; for (
 export const isJual = (a: { arah: string }) => /^(jual|sell)$/i.test(a.arah);
 
 export interface KolRingkas { handle: string; nBeli: number; nJual: number; usd: number; mcMaks: number | null; mcMin: number | null; bagus: boolean; pertama: number }
-export interface OpsiPemicu { minBeliAveraging: number; averagingMaksPct: number; konfluensiMenit: number; minKolKonfluensi: number }
+export interface OpsiPemicu { minBeliAveraging: number; averagingMaksPct: number; konfluensiMenit: number; minKolKonfluensi: number; konfluensiAMenit?: number }
 export interface HasilPemicu { pemicu: Array<{ jenis: "averaging" | "konfluensi" | "kolBagus" | "inti"; teks: string }>; kol: KolRingkas[]; nKolJendela: number }
 
 const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}k`);
@@ -47,7 +47,7 @@ const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?
  * FUNGSI MURNI: semua alert token ini sampai & termasuk `baru` (urut waktu) → pemicu yang menyala OLEH alert `baru`.
  * Tanpa look-ahead: hanya alert dengan pada ≤ baru.pada yang dipakai.
  */
-export function evaluasiPemicu(alerts: AlertKol[], baru: AlertKol, kolBagus: Set<string>, o: OpsiPemicu, ikut: Set<string> = new Set()): HasilPemicu {
+export function evaluasiPemicu(alerts: AlertKol[], baru: AlertKol, kolBagus: Set<string>, o: OpsiPemicu, ikut: Set<string> = new Set(), kelasA?: Set<string>): HasilPemicu {
   const sebelum = alerts.filter((a) => a.pada <= baru.pada && a.id !== baru.id).sort((a, b) => a.pada - b.pada || a.id - b.id);
   const semua = [...sebelum, baru];
   const per = new Map<string, KolRingkas>();
@@ -62,19 +62,28 @@ export function evaluasiPemicu(alerts: AlertKol[], baru: AlertKol, kolBagus: Set
   const saya = sebelum.filter((a) => a.handle === baru.handle);
   const nBeliSaya = saya.filter(isBeli).length + 1, jualSaya = saya.some(isJual);
   const mcMaksSebelum = Math.max(0, ...saya.filter(isBeli).map((a) => a.mcap_usd ?? 0));
-  if (nBeliSaya >= o.minBeliAveraging && !jualSaya && baru.mcap_usd && mcMaksSebelum && baru.mcap_usd <= mcMaksSebelum * (o.averagingMaksPct / 100)) {
+  // 2 Okt (boss): bila kelasA diberikan, hanya trader kelas A yang bisa memicu conviction (trader bodoh beli bareng ≠ conviction)
+  const A = (h: string) => !kelasA || kelasA.has(h.toLowerCase());
+  const batasA = baru.pada - (o.konfluensiAMenit ?? 360) * 60_000;
+  const aJendela = kelasA ? new Set(semua.filter((x) => isBeli(x) && x.pada >= batasA && kelasA.has(x.handle.toLowerCase())).map((x) => x.handle)) : null;
+  if (A(baru.handle) && nBeliSaya >= o.minBeliAveraging && !jualSaya && baru.mcap_usd && mcMaksSebelum && baru.mcap_usd <= mcMaksSebelum * (o.averagingMaksPct / 100)) {
     out.pemicu.push({ jenis: "averaging", teks: `📉 <b>${baru.handle}</b> averaging: beli ke-${nBeliSaya} di MC ${k$(baru.mcap_usd)} (≤${o.averagingMaksPct}% dari beli tertingginya ${k$(mcMaksSebelum)}), belum ada jual teramati` });
   }
   const batas = baru.pada - o.konfluensiMenit * 60_000;
   const kolJendela = new Set(semua.filter((a) => isBeli(a) && a.pada >= batas).map((a) => a.handle));
   out.nKolJendela = kolJendela.size;
   const barusMasuk = !saya.some((a) => isBeli(a) && a.pada >= batas); // KOL ini baru masuk di jendela → jumlah KOL bertambah
-  if (kolJendela.size >= o.minKolKonfluensi && barusMasuk) {
+  if (aJendela) {
+    const barusMasukA = !saya.some((a) => isBeli(a) && a.pada >= batasA);
+    if (A(baru.handle) && aJendela.size >= o.minKolKonfluensi && barusMasukA)
+      out.pemicu.push({ jenis: "konfluensi", teks: `👥 ${aJendela.size} trader KELAS A masuk dalam ${Math.round((o.konfluensiAMenit ?? 360) / 60)} jam: ${[...aJendela].join(", ")}` });
+  } else if (kolJendela.size >= o.minKolKonfluensi && barusMasuk) {
     out.pemicu.push({ jenis: "konfluensi", teks: `👥 ${kolJendela.size} KOL masuk dalam ${o.konfluensiMenit} mnt: ${[...kolJendela].join(", ")}` });
   }
   // TRADER INTI / KOL IKUT (26 Sep 2026, pemilik: "Trader inti 1x beli tetap masukkan. Resell, rodotfun juga ... Kalau dia nambah juga
   // keluar lagi"): SETIAP beli handle ini = pemicu (beli pertama = masuk, berikutnya = menambah). Untuk prediksi pemilik, bukan hasil uji.
-  if (ikut.has(baru.handle.toLowerCase())) {
+  // kelas A: beli pertama hanya dihitung conviction bila trader kelas A lain sudah masuk dalam jendela; menambah = conviction
+  if (ikut.has(baru.handle.toLowerCase()) && (!aJendela || (A(baru.handle) && (nBeliSaya >= 2 || aJendela.size >= 2)))) {
     const usd = baru.size_usd ? ` ${Math.round(baru.size_usd).toLocaleString("en-US")}` : "";
     out.pemicu.push({ jenis: "inti", teks: nBeliSaya === 1
       ? `🔹 <b>${baru.handle}</b> (trader inti) MASUK: beli pertama${usd} di MC ${k$(baru.mcap_usd)}`
@@ -330,8 +339,12 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
   // pemicu "inti": trader_inti + cfg.kolIkut, dikurangi handle yang diblokir (uji.handleBlokir) kecuali yang disebut eksplisit di kolIkut
   const kolIkut = new Set(cfg.kolIkut.map((h) => h.toLowerCase()));
   const blokir = new Set(getConfig().uji.handleBlokir.map((h) => h.toLowerCase()));
-  const ikut = new Set(cfg.intiAktif ? [...[...traderInti].filter((h) => !blokir.has(h)), ...kolIkut] : []);
-  const opsi: OpsiPemicu = cfg;
+  // 2 Okt (boss): kelas A dari kv trader_kelas (job trader-kelas); trader kelas A otomatis ikut pemicu inti
+  const kelasMap = kvGetJson<Record<string, { kelas: string }>>("trader_kelas", {});
+  const kelasA = new Set(Object.entries(kelasMap).filter(([, v]) => v.kelas === "A").map(([h]) => h));
+  const pakaiA = cfg.hanyaKelasA && kelasA.size > 0;
+  const ikut = new Set(cfg.intiAktif ? [...[...traderInti].filter((h) => !blokir.has(h)), ...kolIkut, ...(pakaiA ? kelasA : [])] : []);
+  const opsi: OpsiPemicu = { ...cfg, konfluensiAMenit: cfg.konfluensiAJam * 60 };
   // Satu evaluasi per token per tick: alert beli terakhir yang memicu.
   const kandidat = new Map<string, { a: AlertKol; h: HasilPemicu; nKol24: number }>();
   const ambil = db.prepare("SELECT id, pada, handle, arah, chain, ca, symbol, size_usd, mcap_usd FROM kol_alert WHERE ca = ? AND chain = ? AND pada >= ? ORDER BY pada, id");
@@ -339,7 +352,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     if (!a.ca || !a.chain || !isBeli(a) || nowMs - a.pada > 30 * 60_000) continue; // alert basi (> 30 mnt) tidak dipakai
     if (!cfg.chains.includes(a.chain)) continue;
     const semua = ambil.all(a.ca, a.chain, a.pada - cfg.jendelaHari * 86_400_000) as AlertKol[];
-    const h = evaluasiPemicu(semua, a, kolBagus, opsi, ikut);
+    const h = evaluasiPemicu(semua, a, kolBagus, opsi, ikut, pakaiA ? kelasA : undefined);
     if (h.pemicu.length) {
       // beli trader inti di tick yang sama jangan tertimpa alert berikutnya tanpa pemicu inti
       const lama = kandidat.get(`${a.chain}|${a.ca}`);

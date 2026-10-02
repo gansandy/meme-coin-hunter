@@ -2688,6 +2688,9 @@ export const ConfigSchema = z.object({
     jedaUpdateMenit: z.number().min(1).default(5),
     // pemicu TRADER INTI (26 Sep 2026, pemilik): tiap beli trader_inti (minus uji.handleBlokir) + kolIkut → kartu conviction
     intiAktif: z.boolean().default(true),
+    // 2 Okt 2026 (boss): conviction hanya dari trader KELAS A (kv trader_kelas, job trader-kelas); konfluensi = ≥ 2 kelas A dalam konfluensiAJam
+    hanyaKelasA: z.boolean().default(true),
+    konfluensiAJam: z.number().min(1).default(6),
     kolIkut: z.array(z.string()).default(["ResellCalendar", "rodotfun"]),
     maksKartuIntiPerJam: z.number().int().min(1).default(30),
     xRisetMinKol: z.number().int().min(1).default(2),     // riset X agen AI: ≥ 2 KOL berbeda beli …
@@ -2704,7 +2707,7 @@ export const ConfigSchema = z.object({
       feeTolak: z.boolean().default(false),
     }).default({ botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8, botDegenTolak: false, feeTolak: false }),
   }).default({ aktif: true, chains: ["solana", "robinhood"], kolBagus: ["RugDalio", "cryptochi3f_", "SolSwizzle", "Tsukikage", "soby0x", "loganlim_x", "NotARandomUser", "m0f0", "sadcrissy", "SpicyPeruvian_"],
-    jendelaHari: 14, minBeliAveraging: 3, averagingMaksPct: 50, konfluensiMenit: 30, minKolKonfluensi: 2, jedaKartuTokenMenit: 60, maksKartuPerJam: 12, jedaUpdateMenit: 5, muteUser: ["globalsquad"], intiAktif: true, kolIkut: ["ResellCalendar", "rodotfun"], maksKartuIntiPerJam: 30, xRisetMinKol: 2, xRisetMinBeli: 3,
+    jendelaHari: 14, minBeliAveraging: 3, averagingMaksPct: 50, konfluensiMenit: 30, minKolKonfluensi: 2, jedaKartuTokenMenit: 60, maksKartuPerJam: 12, jedaUpdateMenit: 5, muteUser: ["globalsquad"], intiAktif: true, hanyaKelasA: true, konfluensiAJam: 6, kolIkut: ["ResellCalendar", "rodotfun"], maksKartuIntiPerJam: 30, xRisetMinKol: 2, xRisetMinBeli: 3,
     saringan: { botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8, botDegenTolak: false, feeTolak: false } }),
   // PEREKAM DEGENTAPE (23 Sep 2026, MODE HANYA DATA): tape publik trade wallet yang dilacak degentape.com
   // (±1.046 wallet, semua chain) — REST GET https://degentape.com/api/tape?chains=...&limit=300&window=30d,

@@ -167,6 +167,11 @@ async function main(): Promise<void> {
       const { dompetSinyalTick } = await import("./belajar/bukuPraPump.js");
       await dompetSinyalTick();
     });
+    // KELAS TRADER A/B (2 Okt 2026, boss): hit runner 30 hari per handle → kv trader_kelas; conviction hanya kelas A.
+    registerJob("trader-kelas", () => 6 * 3_600_000, async () => {
+      const { hitungKelasTrader } = await import("./belajar/validasiTrader.js");
+      hitungKelasTrader();
+    }, { berat: true });
     // GERBANG UNTUNG NYATA (2 Okt 2026): wallet_stats 30 hari GMGN untuk ALPHA/INSIDER/pembeli-dasar; tanpa lolos = tak dipakai sinyal.
     registerJob("dompet-pnl", () => 5 * 60_000, async (signal?: AbortSignal) => {
       const { dompetPnlTick } = await import("./belajar/dompetPnl.js");

@@ -1,5 +1,5 @@
 import type Database from "better-sqlite3";
-import { getDb, kvGetJson } from "../db/database.js";
+import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import { notify } from "../events.js";
 import { logger } from "../util/logger.js";
 import { puncakSetelah } from "./walletMemori.js";
@@ -30,6 +30,32 @@ function median(v: number[]): number | null {
   if (!v.length) return null;
   const s = [...v].sort((a, b) => a - b); const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+}
+
+/**
+ * KELAS TRADER (2 Okt 2026, boss: "2 trader hebat atau 2 trader bodoh sama2 beli ya bukan conviction"). FUNGSI MURNI.
+ * 30 hari, beli pertama per token dinilai di harga alert: A = ≥ 30 % jadi runner (≥ 3× dalam 24 j) dengan ≥ 10 token dinilai;
+ * B = ≥ 20 % dengan ≥ 8. Sisanya tanpa kelas. Hitung ulang harian (job trader-kelas) → trader memburuk turun sendiri.
+ */
+export const AMBANG_KELAS = { aRunner: 0.30, aMinN: 10, bRunner: 0.20, bMinN: 8 };
+export interface KelasTrader { kelas: "A" | "B"; hitRunner: number; hitTp1: number | null; n: number }
+export function kelaskanTrader(hasil30: HasilValidasi[], a = AMBANG_KELAS): Record<string, KelasTrader> {
+  const out: Record<string, KelasTrader> = {};
+  for (const h of hasil30) {
+    const r = h.hitRunner ?? 0;
+    const kelas = r >= a.aRunner && h.nDinilai >= a.aMinN ? "A" : r >= a.bRunner && h.nDinilai >= a.bMinN ? "B" : null;
+    if (kelas) out[h.handle.toLowerCase()] = { kelas, hitRunner: +r.toFixed(3), hitTp1: h.hitTp1 === null ? null : +h.hitTp1.toFixed(3), n: h.nDinilai };
+  }
+  return out;
+}
+/** Job `trader-kelas` (tiap 6 jam): kv trader_kelas. */
+export function hitungKelasTrader(db: Database.Database = getDb(), now = Date.now()): Record<string, KelasTrader> {
+  const p: ParamValidasi = { ...PARAM_VALIDASI_DEFAULT, jendelaHari: 30, baselineHari: 30 };
+  const kelas = kelaskanTrader(nilaiValidasi(kumpulkanBeliPertama(db, now, p), now, new Set(), p));
+  kvSetJson("trader_kelas", kelas);
+  const nA = Object.values(kelas).filter((k) => k.kelas === "A").length;
+  logger.info({ a: nA, b: Object.keys(kelas).length - nA }, "trader-kelas: kelas A/B 30 hari diperbarui");
+  return kelas;
 }
 
 /** Murni: beli pertama (sudah berisi lari) → hasil per handle. inti = handle huruf kecil yang berhak diperingatkan. */

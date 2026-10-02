@@ -36,6 +36,25 @@ console.log("== evaluasiPemicu: pola RugDalio (ALLINU) ==");
   uji("tanpa look-ahead: alert sesudah `baru` diabaikan", evaluasiPemicu([...seq, masaDepan], seq[2]!, kol, o).kol.every((k) => k.handle !== "X"));
 }
 
+console.log("== kelas A (2 Okt, boss: 2 trader bodoh beli bareng bukan conviction) ==");
+{
+  const A = new Set(["jotagezin", "picadura"]), ikut = new Set(["jotagezin", "picadura", "lemah"]);
+  const oA = { ...o, konfluensiAMenit: 360 };
+  const x1 = al(0, "lemah", "beli", 300e3), x2 = al(5, "bodoh", "beli", 310e3);
+  const hB = evaluasiPemicu([x1, x2], x2, new Set(), oA, ikut, A);
+  uji("2 trader bukan kelas A beli bareng → tanpa pemicu", hB.pemicu.length === 0, hB.pemicu);
+  const a1 = al(10, "jotagezin", "beli", 320e3);
+  const hA1 = evaluasiPemicu([x1, x2, a1], a1, new Set(), oA, ikut, A);
+  uji("1 kelas A beli pertama sendirian → belum conviction", hA1.pemicu.length === 0, hA1.pemicu);
+  const a2 = al(200, "picadura", "beli", 400e3);
+  const hA2 = evaluasiPemicu([x1, x2, a1, a2], a2, new Set(), oA, ikut, A);
+  uji("kelas A ke-2 dalam 6 jam → konfluensi kelas A + inti", hA2.pemicu.some((p) => p.jenis === "konfluensi" && /KELAS A/.test(p.teks)) && hA2.pemicu.some((p) => p.jenis === "inti"), hA2.pemicu);
+  const a3 = al(30, "jotagezin", "beli", 350e3);
+  uji("kelas A menambah → inti MENAMBAH", evaluasiPemicu([x1, x2, a1, a3], a3, new Set(), oA, ikut, A).pemicu.some((p) => p.jenis === "inti" && /MENAMBAH/.test(p.teks)));
+  const l2 = al(40, "lemah", "beli", 360e3);
+  uji("trader inti lama (bukan A) menambah → tanpa pemicu", evaluasiPemicu([x1, l2], l2, new Set(), oA, ikut, A).pemicu.length === 0);
+}
+
 console.log("== evaluasiPemicu: trader inti (26 Sep, e/acc) ==");
 {
   const ikut = new Set(["resellcalendar", "rodotfun"]);
