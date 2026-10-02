@@ -192,7 +192,8 @@ function simpanCandidat(c: CandidCall): number | null {
   if (!kunci) return null;
   const sebelumnyaDiChat = c.chatId
     ? (db.prepare(`SELECT 1 FROM buku_call WHERE chat_id IS ? AND ca = ? LIMIT 1`).get(c.chatId, kunci) as unknown) !== undefined
-    : (db.prepare(`SELECT 1 FROM buku_call WHERE sumber = ? AND ca = ? LIMIT 1`).get(c.sumber, kunci) as unknown) !== undefined;
+    // 2 Okt 2026 (profil CPU): tanpa INDEXED BY SQLite memakai autoindex (sumber, …) → memindai ±900 rb baris degentape per call baru
+    : (db.prepare(`SELECT 1 FROM buku_call INDEXED BY idx_buku_call_ca WHERE ca = ? AND sumber = ? LIMIT 1`).get(kunci, c.sumber) as unknown) !== undefined;
   const sebelumnyaGlobal = (db.prepare(`SELECT 1 FROM buku_call WHERE ca = ? LIMIT 1`).get(kunci) as unknown) !== undefined;
   try {
     const r = db
