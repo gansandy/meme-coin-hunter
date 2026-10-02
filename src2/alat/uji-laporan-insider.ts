@@ -31,7 +31,9 @@ function tambahRunner(db: Database.Database, chain: string, ca: string, tPump: n
 }
 const skor = (db: Database.Database, chain: string, wallet: string, kelas: string, o: { awal?: number; pra15?: number; funder?: string; handle?: string } = {}) =>
   db.prepare(`INSERT OR REPLACE INTO dompet_skor (chain, wallet, kelas, skor, hit_n, trial_n, n_pra15, n_awal_pra, n_bahaya, handle, funder, as_of) VALUES (?, ?, ?, 0.4, 3, 5, ?, ?, 0, ?, ?, ?)`)
-    .run(chain, wallet, kelas, o.pra15 ?? 0, o.awal ?? 0, o.handle ?? null, o.funder ?? null, T);
+    .run(chain, wallet, kelas, o.pra15 ?? 0, o.awal ?? 0, o.handle ?? null, o.funder ?? null, T)
+  // 2 Okt: gerbang untung nyata (dompetPnl.ts) — wallet uji dianggap lolos
+  && db.prepare("INSERT OR REPLACE INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada, jual_usd) VALUES (?, ?, 1000, 2000, 0.5, 60, NULL, ?, 3000)").run(chain, wallet, T);
 
 console.log("== a) pembeli pra-pump dari tape gratis ==");
 {

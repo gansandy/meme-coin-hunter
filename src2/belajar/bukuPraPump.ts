@@ -30,6 +30,7 @@ import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import type { Chain } from "../collectors/types.js";
 import { logger } from "../util/logger.js";
 import { lolosPnl } from "./dompetPnl.js";
+import { getConfig } from "../config.js";
 
 const MENIT = 60_000, JAM = 60 * MENIT, HARI = 24 * JAM;
 
@@ -1029,9 +1030,17 @@ export function dompetDasarBerulang(chain: string, o: { minRunner?: number; maks
 export function walletCepatDompet(maks = A.cepatSlotDompet, db: Database.Database = getDb()): Array<{ wallet: string; handle: string }> {
   if (!CEPAT_TAMBAH_DOMPET || maks <= 0) return [];
   try {
-    const out = (db.prepare("SELECT wallet, kelas FROM dompet_skor WHERE kelas IN ('INSIDER','ALPHA') AND chain = 'solana' ORDER BY (kelas = 'INSIDER') DESC, skor DESC LIMIT ?").all(maks * 4) as Array<{ wallet: string; kelas: string }>)
-      .filter((r) => lolosPnl("solana", r.wallet, db)).slice(0, maks)
-      .map((r) => ({ wallet: r.wallet, handle: `dompet:${r.kelas}` }));
+    // 2 Okt (boss): wallet pilihan Solana (config dompetPilihan + kv dompet_pilihan) didengar lebih dulu
+    const cfgP = getConfig().dompetPilihan;
+    const tambahan = kvGetJson<Array<{ chain?: string; wallet?: string; label?: string }>>("dompet_pilihan", []);
+    const out: Array<{ wallet: string; handle: string }> = [];
+    if (cfgP.aktif) for (const w of [...cfgP.wallets, ...(Array.isArray(tambahan) ? tambahan : [])]) {
+      if (w?.chain === "solana" && w.wallet && out.length < maks && !out.some((x) => x.wallet === w.wallet)) out.push({ wallet: w.wallet, handle: `pilihan:${w.label ?? w.wallet.slice(0, 6)}` });
+    }
+    for (const r of db.prepare("SELECT wallet, kelas FROM dompet_skor WHERE kelas IN ('INSIDER','ALPHA') AND chain = 'solana' ORDER BY (kelas = 'INSIDER') DESC, skor DESC LIMIT ?").all(maks * 4) as Array<{ wallet: string; kelas: string }>) {
+      if (out.length >= maks) break;
+      if (!out.some((x) => x.wallet === r.wallet) && lolosPnl("solana", r.wallet, db)) out.push({ wallet: r.wallet, handle: `dompet:${r.kelas}` });
+    }
     // 27 Sep: slot sisa → pembeli-dasar berulang (≥ 2 runner) yang belum ada
     const ada = new Set(out.map((x) => x.wallet));
     for (const d of dompetDasarBerulang("solana", {}, db)) { if (out.length >= maks) break; if (!ada.has(d.wallet)) out.push({ wallet: d.wallet, handle: `dompet:DASAR${d.nRunner}` }); }
@@ -1068,6 +1077,8 @@ const SUMBER_TAPE: Array<{ nama: string; kv: string; sql: string; beli: (r: Bari
   { nama: "dt_tape", kv: "dompet_sinyal_kursor_dt", sql: "SELECT id, wallet_chain wallet, token ca, ts, usd, chain, side, kind, mcap mc FROM dt_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "buy" && r.kind === "swap", jual: (r) => r.side === "sell" && r.kind === "swap" },
   { nama: "wb_tape", kv: "dompet_sinyal_kursor_wb", sql: "SELECT id, wallet, token_address ca, ts_ms ts, usd, chain, side FROM wb_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "BUY", jual: (r) => r.side === "SELL" },
   // 28 Sep (fokus BNB): tape BSC — aktif begitu kolektor trenches-bsc hidup lagi
+  // 2 Okt (boss, bangun BSC): beli terverifikasi pemantau FW (QuickNode BSC/RH) — termasuk wallet pilihan boss (pantau-saja)
+  { nama: "fomo_wallet_tx", kv: "dompet_sinyal_kursor_fw", sql: "SELECT id, wallet, token_address ca, ts, usd, chain, CASE WHEN verifikasi = 'beli' THEN 'buy' END side FROM fomo_wallet_tx WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "buy", jual: () => false },
   { nama: "bsc_tape", kv: "dompet_sinyal_kursor_bsc", sql: "SELECT id, wallet, token ca, ts_ms ts, usd, chain, side, mcap mc FROM bsc_tape WHERE id > ? ORDER BY id LIMIT 2000", beli: (r) => r.side === "buy", jual: (r) => r.side === "sell" },
 ];
 /** Token berkartu 🧬 yang masih disusul (P2c): susulan hanya ≤ 72 jam sesudah kartu. */
