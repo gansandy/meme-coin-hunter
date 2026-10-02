@@ -89,13 +89,12 @@
   .stagger > *:nth-child(4) { animation-delay: .15s } .stagger > *:nth-child(5) { animation-delay: .2s }
   .stagger > *:nth-child(6) { animation-delay: .25s }
 
-  /* ---------- corong (bar bertumpuk) ---------- */
-  .corong { display: flex; height: 22px; border-radius: 7px; overflow: hidden; border: 1px solid var(--garis-2); margin: 10px 0 8px; }
-  .corong > div { display: flex; align-items: center; justify-content: center; font: 700 11px var(--f-mono); color: #0a0c10; min-width: 0; transition: width .6s cubic-bezier(.2,.8,.2,1); }
-  .corong .LOLOS { background: var(--lolos) } .corong .TAHAN { background: var(--tahan) }
-  .corong .TOLAK { background: var(--tolak) } .corong .TIDAK_TAHU { background: var(--tahu); background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0,0,0,.25) 4px 8px); }
-  .legenda { display: flex; gap: 14px; flex-wrap: wrap; font: 500 11.5px var(--f-mono); color: var(--redup); }
-  .legenda i { display:inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  /* ---------- bagian lipat (3 Okt 2026: Wallet → rincian Fomo & arsip; Cek CA → rincian lain) — isi dimuat saat dibuka ---------- */
+  details.lipat { margin-top: 22px; border: 1px solid var(--garis); border-radius: var(--r); background: var(--tanah-2); padding: 0 14px; }
+  details.lipat > summary { cursor: pointer; padding: 12px 0; font: 700 13px var(--f-display); color: var(--redup); }
+  details.lipat[open] { padding-bottom: 14px; }
+  details.lipat[open] > summary { color: var(--teks); border-bottom: 1px solid var(--garis); margin-bottom: 4px; }
+  .sel-beli { display: block; font-size: 11px; line-height: 1.6; }
 
   /* ---------- rel gerbang (jantung tampilan) ---------- */
   .rel { display: grid; grid-template-columns: 26px 1fr; gap: 0 12px; position: relative; margin: 10px 0; }
@@ -194,12 +193,12 @@
     <button data-hal="early">⚡ Early Call</button>
     <button data-hal="dagang">Posisi &amp; Varian</button>
     <button data-hal="cek">🔎 Cek CA</button>
-    <button data-hal="runner">🏃 Watchlist Runner</button>
     <button data-hal="wallet">👛 Wallet</button>
-    <button data-hal="mikro">🔬 Mikro</button>
-    <button data-hal="kol">🐋 KOL Fomo</button>
     <button data-hal="agen">🧠 Alpha</button>
-    <button data-hal="kesehatan">🩺 Kesehatan</button>
+    <!-- 3 Okt 2026 (boss): Mikro hanya dijalankan bila diminta — tombol tersembunyi, buka lewat #mikro. Tab Kesehatan dibuang; KOL Fomo digabung ke 👛 Wallet.
+         Watchlist Runner juga disembunyikan (runner-watch MATI di MODE HANYA DATA, isinya data beku 23 Sep; PETA-FITUR: SEMBUNYIKAN) — buka lewat #runner. -->
+    <button data-hal="runner" style="display:none">🏃 Watchlist Runner</button>
+    <button data-hal="mikro" style="display:none">🔬 Mikro</button>
   </nav>
   <div class="kanan">
     <span><span id="lampu" class="lampu"></span><span id="siklusKet">—</span></span>
@@ -217,7 +216,7 @@
     <div class="kartu-grid stagger" id="kartuUtama"></div>
     <h2>🧭 Narasi yang sedang jalan &amp; saran entry <span class="ket">— agen alpha (NVIDIA nemotron) tiap 30 menit: menyimpulkan tema grup alpha lalu memilih dari kandidat nyata (watchlist, conviction, konfluensi, narasi); bahan keputusan, bukan eksekusi</span> <button class="aksi tipis" id="saranJalankan" style="font-size:11px;padding:3px 8px;margin-left:8px">▶ Jalankan sekarang</button></h2>
     <div id="utamaSaran"></div>
-    <h2>🎯 Call berpotensi — Runner State Machine <span class="ket">— urut ENTRY &gt; KANDIDAT &gt; SETUP lalu skor; kolom = inti PDF: net buy (absorpsi), rezim likuiditas, struktur (reclaim/HL/breakdown), komponen skor, wallet confirmation (tier A/B), thesis/conviction. Klik baris = detail penuh. Belum membuka posisi (varian R mati).</span></h2>
+    <h2 id="utamaRunnerJudul">🎯 Call berpotensi — Runner State Machine <span class="ket">— urut ENTRY &gt; KANDIDAT &gt; SETUP lalu skor; kolom = inti PDF: net buy (absorpsi), rezim likuiditas, struktur (reclaim/HL/breakdown), komponen skor, wallet confirmation (tier A/B), thesis/conviction. Klik baris = detail penuh. Belum membuka posisi (varian R mati).</span></h2>
     <div class="tabel-wrap" id="utamaRunner"></div>
     <h2>🔥 Sinyal runner-watch, conviction &amp; konfluensi 24 jam <span class="ket">— hasil 1/6/24 jam diisi otomatis oleh buku sinyal</span></h2>
     <div class="tabel-wrap" id="utamaSinyal"></div>
@@ -227,14 +226,6 @@
     <div class="tabel-wrap" id="utamaAlert"></div>
     <h2>💭 Thesis KOL 6 jam terakhir</h2>
     <div class="tabel-wrap" id="utamaThesis"></div>
-  </section>
-
-  <section id="hal-kesehatan" class="hal">
-    <div class="kartu-grid stagger" id="kartuKesehatan"></div>
-    <h2>Corong 6 jam terakhir <span class="ket">— di mana kandidat berhenti</span></h2>
-    <div class="kartu" id="corongKartu"></div>
-    <h2>Siklus penilaian <span class="ket">— tiap baris satu siklus; kalau berhenti bertambah, bot mati</span></h2>
-    <div class="tabel-wrap" id="siklusTabel"></div>
   </section>
 
   <section id="hal-keputusan" class="hal">
@@ -272,7 +263,7 @@
   </section>
 
   <section id="hal-cek" class="hal">
-    <p class="muted">Periksa satu alamat kontrak seperti <span class="mono">/cek</span> di Telegram, dengan lapisan tambahan: <b>wallet</b> (confirmation layer), <b>thesis &amp; caller</b>, dan <b>runner</b> (Entry Score pra-entry dari data mikro). Sumber: DexScreener + GMGN (3 panggilan per klik, hasil disimpan 60 detik) + DB bot. Ini alat bantu — bukan sinyal beli; tidak membuka posisi.</p>
+    <p class="muted">Periksa satu alamat kontrak seperti <span class="mono">/cek</span> di Telegram. Urutannya: <b>🧪 Filter</b> (kontrak, likuiditas, distribusi, holder asli, aktivitas, global fee, jangan kejar, jejak dev) → <b>⭐ wallet bagus di dalam</b> (siapa, masuk di MC berapa, sudah untung berapa %, masih pegang atau sudah keluar) → <b>𝕏 &amp; proyek</b> (akun X dan website masih jalan?) → thesis &amp; caller. Rincian lama (distribusi, top trader, alert, saringan F4, wallet confirmation, runner/mikro) ada di bagian lipat paling bawah. Sumber: DexScreener + GMGN (4 panggilan per klik, hasil disimpan 60 detik) + DB bot; 𝕏 lewat fxtwitter (disimpan 30 menit). Ini alat bantu — bukan sinyal beli; tidak membuka posisi.</p>
     <div class="form-cek">
       <input id="cekCa" placeholder="alamat kontrak (0x… atau base58 Solana)" spellcheck="false" autocomplete="off">
       <select id="cekChain"><option value="auto">auto</option><option value="robinhood">robinhood</option><option value="bsc">bsc</option><option value="base">base</option><option value="solana">solana</option></select>
@@ -292,36 +283,29 @@
   </section>
 
   <section id="hal-wallet" class="hal">
-    <p class="muted">Wallet asli trader copyfomo (varian FW): dipetakan dari pencocokan alert ↔ transaksi on-chain, lalu dipantau langsung di chain. <b style="color:var(--lolos)">TERPERCAYA</b> = alamat resmi fomoscan atau ≥2 struk beli terverifikasi (dipantau &amp; boleh membuka posisi); <b style="color:var(--tahan)">KANDIDAT</b> = bukti belum cukup (tidak dipantau); <b style="color:var(--tahu)">PENGIKUT</b> = terbukti beli setelah alert ≥2× (bukan trader aslinya); <b style="color:var(--tolak)">BLOKIR</b> = handle di uji.handleBlokir atau wallet di fomoWallet.walletBlokir.</p>
-    <div class="kartu-grid stagger" id="kartuWallet" style="margin-top:12px"></div>
-    <div class="filter" id="filterWallet" style="margin-top:12px"></div>
-    <div class="tabel-wrap" id="walletDaftar"></div>
-    <h2>Beli terverifikasi wallet terpantau <span class="ket">— hanya transaksi yang benar-benar SWAP (Solana &amp; Robinhood); "unggul" = berapa detik sebelum alert copyfomo</span></h2>
-    <div class="tabel-wrap" id="walletTxDaftar"></div>
-    <h2>⚠️ Token dikirim ke KOL tanpa dibeli <span class="ket">— 72 jam; token masuk ke wallet trader tanpa swap (dusting/airdrop). Banyak KOL dikirimi + tidak ada yang beli = penanda scam</span></h2>
-    <div class="tabel-wrap" id="walletKirimDaftar"></div>
-    <h2>🧠 Wallet Memory <span class="ket">— profil edge per wallet (wallet_profil): tier A/B/C dari hit rate runner, ROI median, gaya exit; X = spray/bot</span></h2>
-    <div class="kartu-grid stagger" id="kartuProfil"></div>
-    <div class="filter" id="filterProfil" style="margin-top:12px"></div>
-    <div class="tabel-wrap" id="profilDaftar"></div>
-    <h2>Validasi trader inti 7 hari <span class="ket">— hanya memberi tahu; trader_inti tidak diubah otomatis. Merah = hit TP1 jauh di bawah baseline 30 hari</span></h2>
-    <div class="kartu-grid stagger" id="kartuValidasi"></div>
-    <div class="tabel-wrap" id="validasiDaftar"></div>
+    <p class="muted">Satu daftar wallet bagus: <b>⭐ pilihan boss</b>, <b>roster Fomo</b>, dan <b>wallet KOL terverifikasi</b>. KOL = wallet + keterangan KOL (follower, kelas, thesis). "Beli di mana" = pembelian terbaru + MC masuk → MC kini. PnL 30h = perkiraan GMGN wallet_stats 30 hari (bisa menggelembung; boss menilai lewat PnL Calendar bulanan). Bagus atau tidak = vonis yang sama dengan kartu Telegram: kelas B saja / rapor saja bukan bukti; PnL 30h sudah dicek tapi tidak lolos gerbang untung nyata = <b>bukan</b> wallet bagus (kecuali pilihan boss). Kategori: 🌱 early/insider · 🔁 repeat winner · 💎 conviction holder · ⚡ flip.</p>
+    <div class="kartu-grid stagger" id="kartuWalletGabung" style="margin-top:12px"></div>
+    <div class="filter" id="filterWalletGabung" style="margin-top:12px"></div>
+    <h2>👛 Wallet <span class="ket">— klik baris untuk 30 beli terakhir + bukti</span></h2>
+    <div class="tabel-wrap" id="walletGabungDaftar"></div>
+    <h2>📍 Beli di mana — 24 jam <span class="ket">— token yang dibeli wallet bagus; klik 🔎 Cek untuk Cek CA</span></h2>
+    <div class="tabel-wrap" id="walletBeliDaftar"></div>
+    <details id="walletFomoRinci" class="lipat"><summary>Rincian wallet Fomo — struk beli terverifikasi &amp; token didebu</summary>
+      <p class="muted">Wallet asli trader copyfomo: dipetakan dari pencocokan alert ↔ transaksi on-chain. <b style="color:var(--lolos)">TERPERCAYA</b> = alamat resmi fomoscan atau ≥2 struk beli terverifikasi; <b style="color:var(--tahan)">KANDIDAT</b> = bukti belum cukup; <b style="color:var(--tahu)">PENGIKUT</b> = terbukti beli setelah alert ≥2× (bukan trader aslinya); <b style="color:var(--tolak)">BLOKIR</b> = handle di uji.handleBlokir atau wallet di fomoWallet.walletBlokir.</p>
+      <div class="kartu-grid stagger" id="kartuWallet"></div><div class="filter" id="filterWallet" style="margin-top:12px"></div><div class="tabel-wrap" id="walletDaftar"></div>
+      <h2>Beli terverifikasi wallet terpantau <span class="ket">— hanya transaksi yang benar-benar SWAP; "unggul" = berapa detik sebelum alert copyfomo</span></h2><div class="tabel-wrap" id="walletTxDaftar"></div>
+      <h2>⚠️ Token dikirim ke KOL tanpa dibeli <span class="ket">— 72 jam; banyak KOL dikirimi + tidak ada yang beli = penanda scam</span></h2><div class="tabel-wrap" id="walletKirimDaftar"></div></details>
+    <details id="walletArsip" class="lipat"><summary>Arsip: Wallet Memory &amp; validasi trader inti (data beku sejak 23 Sep)</summary>
+      <h2>🧠 Wallet Memory <span class="ket">— profil edge per wallet (wallet_profil): tier A/B/C dari hit rate runner; X = spray/bot</span></h2>
+      <div class="kartu-grid stagger" id="kartuProfil"></div><div class="filter" id="filterProfil" style="margin-top:12px"></div><div class="tabel-wrap" id="profilDaftar"></div>
+      <h2>Validasi trader inti 7 hari <span class="ket">— hanya memberi tahu; merah = hit TP1 jauh di bawah baseline 30 hari</span></h2>
+      <div class="kartu-grid stagger" id="kartuValidasi"></div><div class="tabel-wrap" id="validasiDaftar"></div></details>
   </section>
 
   <section id="hal-mikro" class="hal">
     <p class="muted">Pengumpul mikrostruktur (pasif, RPC publik): per token per menit — beli/jual USD, pembeli baru vs ulang, penjual unik, transfer — untuk token yang sedang/baru saja dipegang. Bahan Runner Engine / F4R; <b>belum dipakai keputusan beli/jual</b>. Klik baris untuk melihat 240 menit terakhir &amp; wallet pembeli terbesar.</p>
     <div class="kartu-grid stagger" id="kartuMikro" style="margin-top:12px"></div>
     <div class="tabel-wrap" id="mikroDaftar"></div>
-  </section>
-
-  <section id="hal-kol" class="hal">
-    <p class="muted">Wallet yang <b>banyak diikuti</b> di app Fomo (sumber: tape fomoscope.xyz, Solana). Leaderboard disegarkan tiap jam; pembelian mereka dibaca tiap 3 menit. KOL ≥ 50k pengikut yang membeli ≥ $500 → alert Telegram + token masuk antrean prioritas. Top wallet juga masuk <b>wallet pantauan</b>, jadi gerbang distribusi menandai token yang sedang mereka pegang.</p>
-    <div class="kartu-grid stagger" id="kartuKol"></div>
-    <h2>Pembelian KOL terbaru <span class="ket">— acuan: siapa beli apa, di MC berapa, berapa lama lalu</span></h2>
-    <div class="tabel-wrap" id="kolBeliDaftar"></div>
-    <h2>Daftar KOL <span class="ket">— urut jumlah pengikut</span></h2>
-    <div class="tabel-wrap" id="kolDaftar"></div>
   </section>
 
   <section id="hal-agen" class="hal">
@@ -392,6 +376,8 @@ const gmgnUrl = (chain, a) => "https://gmgn.ai/" + ({ solana: "sol", bsc: "bsc",
 function pilihHal(nama, tanpaMuat) {
   const b = document.querySelector('nav button[data-hal="' + nama + '"]');
   if (!b) return;
+  // 3 Okt 2026: tab Mikro & Watchlist Runner tersembunyi (hanya bila diminta, lewat #mikro / #runner) — saat dibuka tombolnya ditampilkan
+  if (nama === "mikro" || nama === "runner") b.style.display = "";
   document.querySelectorAll("nav button").forEach((x) => x.classList.remove("aktif"));
   b.classList.add("aktif");
   document.querySelectorAll("section.hal").forEach((s) => s.classList.remove("tampil"));
@@ -409,78 +395,19 @@ async function muatKepala() {
   if (r.versiUi) { if (versiUiAwal === null) versiUiAwal = r.versiUi; else if (r.versiUi !== versiUiAwal) { location.reload(); return r; } }
   const b = $("#modeBadge");
   b.textContent = r.mode; b.className = "lencana " + (r.mode === "AKTIF" ? "aktif" : "bayangan");
-  const terakhir = r.corong.siklusTerakhirPada;
+  // 3 Okt 2026: lampu = DETAK JOB (siklus penilaian mati di MODE HANYA DATA → lampu lama selalu merah & menyesatkan)
+  const terakhir = r.detak?.terakhirPada ?? r.corong?.siklusTerakhirPada ?? null;
   const basi = !terakhir || Date.now() - terakhir > 5 * 60000;
   $("#lampu").className = "lampu" + (basi ? " basi" : "");
-  $("#siklusKet").textContent = terakhir ? "siklus " + laluKapan(terakhir) : "belum ada siklus";
+  $("#siklusKet").textContent = terakhir ? "job terakhir " + laluKapan(terakhir) : "belum ada detak job";
+  $("#siklusKet").title = r.detak ? r.detak.nJob + " job terdaftar · " + r.detak.nGagalBeruntun + " sedang gagal beruntun" : "";
   $("#personaKet").textContent = r.persona + " · " + r.modeTrading + "/" + r.modeEksekusi;
   return r;
 }
 
-// ---------- kesehatan ----------
+// ---------- kartu (dipakai semua tab) ----------
 function kartu(k, v, sub, warna) {
   return el("div", { class: "kartu" }, el("div", { class: "k" }, k), el("div", { class: "angka", style: warna ? "color:" + warna : null }, v, sub ? el("small", null, sub) : null));
-}
-async function muatKesehatan(r) {
-  const c = r.corong;
-  const g = bersih($("#kartuKesehatan"));
-  // Pintasan ke posisi & riwayat dari halaman awal — user tidak menemukan riwayat
-  // karena hanya ada di tab paling kanan.
-  try {
-    const pos = await api("posisi");
-    const dt = (pos.ditutup ?? []).filter((x) => (x.invested_usd ?? 0) > 0 || x.status === "RUG");
-    const pnl = dt.reduce((a, x) => a + (x.realized_pnl_usd ?? 0), 0);
-    const kp = kartu("Posisi & riwayat → klik di sini", (pos.terbuka ?? []).length + " terbuka · " + dt.length + " ditutup", "PnL posisi ditutup " + usd(pnl, 2), pnl >= 0 ? "var(--lolos)" : "var(--tolak)");
-    kp.style.cursor = "pointer";
-    kp.style.outline = "1px solid var(--aksen)";
-    kp.title = "Buka tab Posisi & Riwayat";
-    kp.onclick = () => document.querySelector('nav button[data-hal="dagang"]').click();
-    g.append(kp);
-  } catch (e) { console.error(e); }
-  const total = Object.values(c.perHasil).reduce((a, b) => a + b, 0);
-  g.append(
-    kartu("Siklus 6 jam", c.siklus, "kali"),
-    kartu("Token dinilai", total, "keputusan"),
-    kartu("Lolos", c.perHasil.LOLOS ?? 0, total ? Math.round((c.perHasil.LOLOS ?? 0) / total * 100) + "%" : "", "var(--lolos)"),
-    kartu("Tidak tahu", c.perHasil.TIDAK_TAHU ?? 0, "data hilang, dicoba lagi", "var(--tahu)"),
-    kartu("Proposal", c.proposal, r.mode === "BAYANGAN" ? "(bayangan: 0 disengaja)" : "6 jam"),
-    kartu("Uptime", Math.round(r.uptimeDetik / 60), "menit"),
-  );
-
-  const ck = bersih($("#corongKartu"));
-  if (total === 0) { ck.append(el("div", { class: "kosong-teks" }, "Belum ada siklus penilaian dalam 6 jam.")); }
-  else {
-    const bar = el("div", { class: "corong" });
-    for (const h of ["LOLOS", "TAHAN", "TIDAK_TAHU", "TOLAK"]) {
-      const n = c.perHasil[h] ?? 0; if (!n) continue;
-      bar.append(el("div", { class: h, style: "width:" + (n / total * 100) + "%", title: HASIL_ID[h] + " " + n }, n / total > .08 ? n : ""));
-    }
-    ck.append(bar);
-    ck.append(el("div", { class: "legenda" }, ["LOLOS", "TAHAN", "TIDAK_TAHU", "TOLAK"].map((h) => el("span", null, el("i", { style: "background:var(--" + (h === "TIDAK_TAHU" ? "tahu" : h.toLowerCase()) + ")" }), HASIL_ID[h] + " " + (c.perHasil[h] ?? 0)))));
-    const pg = Object.entries(c.perGerbang).sort((a, b) => b[1] - a[1]);
-    if (pg.length) {
-      ck.append(el("div", { class: "k", style: "margin-top:14px" }, "Ditahan di gerbang"));
-      const grid = el("div", { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:6px" });
-      for (const [nama, n] of pg) grid.append(el("div", { class: "mono", style: "display:flex;justify-content:space-between;border:1px solid var(--garis);border-radius:7px;padding:6px 10px;font-size:12px" }, el("span", { style: "color:var(--redup)" }, NAMA_GERBANG[nama] ?? nama), el("b", null, n)));
-      ck.append(grid);
-    }
-    const tt = Object.entries(c.tidakTahuKarena).sort((a, b) => b[1] - a[1]).slice(0, 8);
-    if (tt.length) {
-      ck.append(el("div", { class: "k", style: "margin-top:14px" }, "Tidak tahu karena"));
-      ck.append(el("div", { style: "margin-top:6px" }, tt.map(([f, n]) => el("span", { class: "bendera", style: "color:var(--tahu);border-color:rgba(127,176,224,.35)" }, f + " ×" + n))));
-    }
-  }
-
-  const k = await api("kesehatan");
-  const st = bersih($("#siklusTabel"));
-  st.append(el("div", { class: "kepala-tabel", style: "grid-template-columns:70px 60px 70px 70px 1fr 90px" }, el("span", null, "Kapan"), el("span", null, "Token"), el("span", null, "Penuh"), el("span", null, "Detik"), el("span", null, "Hasil"), el("span", null, "Proposal")));
-  for (const s of k.siklus) {
-    const d = s.data;
-    st.append(el("div", { class: "baris mono", style: "grid-template-columns:70px 60px 70px 70px 1fr 90px;cursor:default;font-size:12px" },
-      el("span", null, jam(s.pada)), el("span", null, d.kandidat), el("span", null, d.penuh), el("span", null, (d.durasiMs / 1000).toFixed(0)),
-      el("span", null, ["LOLOS", "TAHAN", "TIDAK_TAHU", "TOLAK"].map((h) => el("span", { class: "hasil " + h, style: "margin-right:6px" }, HASIL_ID[h][0] + (d.perHasil?.[h] ?? 0)))),
-      el("span", null, d.proposal)));
-  }
 }
 
 // ---------- keputusan ----------
@@ -495,7 +422,7 @@ function relGerbang(gerbang, penahan) {
     for (const h of g.faktaHilang ?? []) bukti.append(el("span", { class: "hilang" }, "belum ada: " + h));
     const bend = el("div", null, (g.bendera ?? []).map((b) => el("span", { class: "bendera " + (BENDERA_BAIK.test(b) ? "baik" : "buruk") }, b)));
     rel.append(el("div", { class: "isi" + (ini ? " penahan" : "") },
-      el("div", { class: "nama" }, NAMA_GERBANG[g.nama] ?? g.nama, el("span", { class: "hasil " + g.hasil }, HASIL_ID[g.hasil]), g.durasiMs != null ? el("span", { class: "muted mono", style: "font-size:10px" }, g.durasiMs + "ms") : null),
+      el("div", { class: "nama" }, NAMA_GERBANG[g.nama] ?? g.nama, el("span", { class: "hasil " + g.hasil }, g.label ?? HASIL_ID[g.hasil]), g.durasiMs != null ? el("span", { class: "muted mono", style: "font-size:10px" }, g.durasiMs + "ms") : null),
       el("div", { class: "alasan" }, g.alasan), bukti, bend));
   }
   return rel;
@@ -569,43 +496,8 @@ function renderDaftar(rows, d, teksKosong) {
 }
 // (muatKeputusan & muatEarly memakai renderDaftar di atas)
 
-// ---------- KOL Fomo ----------
+// ---------- angka ringkas (follower) — tab KOL Fomo digabung ke 👛 Wallet 3 Okt 2026 ----------
 const k1000 = (n) => (n >= 1000 ? Math.round(n / 1000) + "k" : String(n ?? 0));
-async function muatKol() {
-  const r = await api("kol?limit=150");
-  const g = bersih($("#kartuKol"));
-  const kol = r.kol ?? [];
-  const beli = await api("kol/beli?limit=150");
-  const beli24 = beli.filter((b) => Date.now() - b.occurred_at < 86400000);
-  g.append(
-    kartu("KOL terpantau", kol.length, kol.filter((k) => k.followers >= 100000).length + " di atas 100k pengikut"),
-    kartu("Pembelian KOL 24 jam", beli24.length, new Set(beli24.map((b) => b.chain + b.token_address)).size + " token berbeda"),
-    kartu("Leaderboard disegarkan", r.sinkronTerakhir ? laluKapan(r.sinkronTerakhir) : "belum"),
-    kartu("Event tape terbaru", r.tapeEventTerakhir ? laluKapan(Date.parse(r.tapeEventTerakhir)) : "belum", "sumber bisa tertinggal beberapa jam", r.tapeEventTerakhir && Date.now() - Date.parse(r.tapeEventTerakhir) > 3 * 3600000 ? "var(--tahu)" : null),
-  );
-  const bd = bersih($("#kolBeliDaftar"));
-  if (!beli.length) bd.append(el("div", { class: "kosong-teks" }, "Belum ada pembelian KOL yang terekam."));
-  for (const b of beli.slice(0, 80)) {
-    bd.append(el("div", { class: "baris mono", style: "grid-template-columns:110px 170px 130px 120px 1fr 110px;cursor:default;font-size:12px" },
-      el("span", { style: "color:var(--redup)" }, laluKapan(b.occurred_at)),
-      el("span", { class: "sym" }, "🐋 " + (b.handle ?? "?"), el("small", null, k1000(b.followers ?? 0) + " pengikut")),
-      el("span", null, "$" + (b.ticker ?? b.symbol ?? "?"), el("small", null, (b.chain ?? "").toUpperCase() + (b.is_first_buy ? " · beli pertama" : ""))),
-      el("span", null, usd(b.usd_value, 0), el("small", { style: "display:block;color:var(--redup)" }, b.mcap_usd ? "MC " + usd(b.mcap_usd, 0) : "")),
-      el("span", null, b.mcap_kini && b.mcap_usd ? el("span", { style: "color:" + (b.mcap_kini >= b.mcap_usd ? "var(--lolos)" : "var(--tolak)") }, "MC kini " + usd(b.mcap_kini, 0) + " (" + ((b.mcap_kini / b.mcap_usd - 1) * 100).toFixed(0) + "%)") : el("span", { style: "color:var(--redup)" }, "belum dipantau bot"), b.status ? el("small", { style: "display:block;color:var(--redup)" }, "status bot: " + b.status) : null),
-      el("a", { href: gmgnUrl(b.chain, b.token_address), target: "_blank", rel: "noopener", class: "mono", style: "font-size:11px" }, "GMGN ↗")));
-  }
-  const kd = bersih($("#kolDaftar"));
-  if (!kol.length) kd.append(el("div", { class: "kosong-teks" }, "Belum ada data KOL — sinkronisasi pertama berjalan tiap jam."));
-  for (const k of kol) {
-    kd.append(el("div", { class: "baris mono", style: "grid-template-columns:40px 190px 110px 130px 130px 1fr;cursor:default;font-size:12px" },
-      el("span", { style: "color:var(--redup)" }, "#" + (k.rank_7d ?? k.rank_30d ?? "-")),
-      el("span", { class: "sym" }, k.handle ?? k.display_name ?? "?", el("small", null, (k.wallet ?? "").slice(0, 8) + "…")),
-      el("span", null, k1000(k.followers), el("small", { style: "display:block;color:var(--redup)" }, "pengikut")),
-      el("span", { style: "color:" + ((k.pnl_7d_usd ?? 0) >= 0 ? "var(--lolos)" : "var(--tolak)") }, k.pnl_7d_usd == null ? "—" : usd(k.pnl_7d_usd, 0), el("small", { style: "display:block;color:var(--redup)" }, "PnL 7 hari")),
-      el("span", { style: "color:" + ((k.pnl_30d_usd ?? 0) >= 0 ? "var(--lolos)" : "var(--tolak)") }, k.pnl_30d_usd == null ? "—" : usd(k.pnl_30d_usd, 0), el("small", { style: "display:block;color:var(--redup)" }, "PnL 30 hari")),
-      el("span", { style: "color:var(--redup)" }, k.beli_terakhir ? "beli terakhir " + laluKapan(k.beli_terakhir) + (k.beli_24j ? " · " + k.beli_24j + "× dalam 24 jam" : "") : "belum ada pembelian terekam")));
-  }
-}
 
 // ---------- dagang ----------
 // Varian uji yang hidup (F/W/K beku sejak 4 Sep 2026; F4 pemandu live; A = ikut afeng, 9 Sep). Lainnya diarsipkan.
@@ -756,10 +648,176 @@ async function muatVarian() {
   d.append(t);
 }
 
-// ---------- wallet FW ----------
-let filterWallet = "SEMUA";
+// ---------- 👛 WALLET GABUNGAN (3 Okt 2026) ----------
+// boss: "kol ini sebenarnya sama aja fungsinya dengan wallet. wallet bagus atau tidak. kalau wallet bagus dia beli di mana ... jika dia
+// kol ya tinggal ditambah keterangannya kol dan ada thesisnya". Satu daftar dari /api/v2/wallet/gabung (⭐ pilihan boss ∪ roster Fomo ∪
+// wallet KOL dipercaya; cache server 5 mnt). Rincian Fomo lama & arsip Wallet Memory hanya dimuat saat bagian lipatnya dibuka.
 const gmgnWallet = (chain, w) => "https://gmgn.ai/" + ({ bsc: "bsc", base: "base", robinhood: "robinhood", solana: "sol" }[chain] ?? chain) + "/address/" + w;
-async function muatWallet() {
+const FILTER_WG = [["bagus", "⭐ Bagus"], ["kol", "🐋 KOL"], ["semua", "Semua"]];
+const CHAIN_WG = [["semua", "Semua chain"], ["solana", "Solana"], ["bsc", "BSC"], ["robinhood", "Robinhood"], ["base", "Base"]];
+let filterWg = "bagus", chainWg = "semua";
+try { // pilihan chip diingat per browser (kenyamanan saja; bila penyimpanan diblokir, pakai bawaan)
+  const s = JSON.parse(localStorage.getItem("walletGabung") || "null");
+  if (s && FILTER_WG.some(([k]) => k === s.filter)) filterWg = s.filter;
+  if (s && CHAIN_WG.some(([k]) => k === s.chain)) chainWg = s.chain;
+} catch (e) { /* abaikan */ }
+function simpanWg() { try { localStorage.setItem("walletGabung", JSON.stringify({ filter: filterWg, chain: chainWg })); } catch (e) { /* abaikan */ } }
+const warnaPct = (x) => x == null || !isFinite(x) ? "var(--samar)" : x >= 0 ? "var(--lolos)" : "var(--tolak)";
+const potongTeks = (s, n) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+// MC ringkas untuk sel sempit: $950 · $210rb · $1,2jt
+const mcRingkas = (x) => x == null || !isFinite(x) ? "?" : x >= 1e6 ? "$" + (x / 1e6).toFixed(x >= 1e7 ? 0 : 1).replace(".", ",") + "jt" : x >= 1e3 ? "$" + Math.round(x / 1e3) + "rb" : "$" + Math.round(x);
+const NAMA_SUMBER_BELI = { kol_alert: "alert copyfomo", dt_tape: "degentape", kol_fomo: "tape Fomo", fomo_wallet_tx: "struk on-chain", dompet_beli_alpha: "dompet-sinyal" };
+// Keterangan KOL: "@handle · kelas A · 12k follower · rapor bagus · INTI"
+function teksKolWg(k) {
+  if (!k) return null;
+  return ["@" + k.handle, k.kelas ? "kelas " + k.kelas : null, k.followers != null ? k1000(k.followers) + " follower" : null, k.rapor ? "rapor " + k.rapor : null, k.inti ? "INTI" : null].filter(Boolean).join(" · ");
+}
+// Kategori wallet (kv dompet_pilihan/dompet_roster, penilaian 2 Okt) dalam kata — boss 3 Okt: "semua wallet2 bagus ada keterangannya"
+const NAMA_KATEGORI = [["🌱", "early/insider"], ["🔁", "repeat winner"], ["💎", "conviction holder"], ["⚡", "flip"]];
+const LEGENDA_KATEGORI = "🌱 early/insider · 🔁 repeat winner · 💎 conviction holder · ⚡ flip";
+const teksKategoriWg = (k) => NAMA_KATEGORI.filter(([e]) => String(k ?? "").includes(e)).map(([, t]) => t).join(", ");
+// Lencana asal wallet (dipakai tab Wallet & Cek CA; sumber "alert" = posisi dari alert copyfomo, wallet KOL tak dikenal)
+function lencanaSumberWg(w) {
+  const s = w.sumber ?? [];
+  const alasanTidak = (w.alasanBagus ?? [])[0];
+  return [
+    s.includes("pilihan") ? el("span", { class: "bendera baik", title: "dipilih boss (kv dompet_pilihan / config dompetPilihan)" }, "⭐ PILIHAN") : null,
+    s.includes("roster") ? el("span", { class: "bendera baik", title: "kv dompet_roster — leaderboard Fomo yang lolos penilaian 2 Okt" }, "ROSTER") : null,
+    s.includes("fomo") || w.kol ? el("span", { class: "bendera", title: "wallet KOL (fomo_wallet dipercaya / handle Fomo)" }, "🐋 KOL") : null,
+    s.includes("alert") ? el("span", { class: "bendera", title: "posisi dibaca dari alert copyfomo (alamat wallet tidak dikenal)" }, "📨 ALERT") : null,
+    w.bagus === false ? el("span", { class: "hasil TIDAK_TAHU", style: "margin-left:3px;white-space:normal", title: "bukan wallet bagus — vonis sama dengan kartu Telegram: kelas B / rapor saja / PnL 30h tidak lolos / diblokir bukan bukti" }, "✗ " + (alasanTidak ?? "belum terbukti")) : null,
+  ];
+}
+// Keterangan wallet bagus: kategori dalam kata · alasan bagus · skor 5 (dipakai tab Wallet & Cek CA)
+function ketWalletWg(w) {
+  const kat = teksKategoriWg(w.kategori);
+  const alasan = w.bagus === false ? [] : (w.alasanBagus ?? []);
+  const isi = [kat ? kat : null, ...alasan, w.skor5 != null ? "skor " + w.skor5 + "/5" : null].filter(Boolean);
+  return isi.length ? el("div", { style: "font-size:11px;margin-top:3px;color:var(--redup);white-space:normal" }, isi.join(" · ")) : null;
+}
+// Satu baris "beli terakhir": $SIM · MC masuk → kini (±%) · kapan · 💭
+function selBeliWg(b) {
+  const basiJam = b.mcKiniPada ? (Date.now() - b.mcKiniPada) / 3600000 : null;
+  const adaMc = b.mcMasuk != null || b.mcKini != null;
+  return el("span", { class: "sel-beli mono" },
+    el("b", null, "$" + (b.simbol ?? singkat(b.ca, 4))), " · ",
+    adaMc ? [mcRingkas(b.mcMasuk), " → ", mcRingkas(b.mcKini), b.untungPct != null ? el("span", { style: "color:" + warnaPct(b.untungPct) }, " (" + tandaPct(b.untungPct) + ")") : null,
+      basiJam != null && basiJam > 1 ? el("span", { style: "color:var(--tahu)", title: "MC kini = tokens.mcap_usd, terakhir diperbarui " + laluKapan(b.mcKiniPada) + " lalu" }, " (MC basi " + Math.round(basiJam) + " j)") : null, " · "] : null,
+    laluKapan(b.ts) + " lalu",
+    b.thesis ? el("span", { title: "💭 " + (b.thesis.handle ? "@" + b.thesis.handle + ": " : "") + b.thesis.teks, style: "cursor:help;margin-left:5px" }, "💭") : null);
+}
+// Tabel beli wallet (BeliWallet): "Beli di mana 24 jam" (denganWallet) dan rincian 30 beli per wallet (denganSumber)
+function renderBeliWallet(rows, o) {
+  const t = el("table", { class: "ringkas" });
+  t.append(el("tr", null, ["Kapan", o.denganWallet ? "Wallet" : null, "Token", "USD", "MC masuk", "MC kini", "Untung %", o.denganSumber ? "Sumber" : null, "Thesis"].filter(Boolean).map((h) => el("th", null, h))));
+  for (const b of rows) {
+    const basiJam = b.mcKiniPada ? (Date.now() - b.mcKiniPada) / 3600000 : null;
+    t.append(el("tr", null,
+      el("td", { title: new Date(b.ts).toLocaleString("id-ID") }, laluKapan(b.ts)),
+      o.denganWallet ? el("td", null, el("b", null, (b.kategori ? b.kategori + " " : "") + b.nama),
+        b.kolHandle && b.kolHandle.toLowerCase() !== String(b.nama ?? "").toLowerCase() ? el("small", { style: "display:block;color:var(--redup)" }, "@" + b.kolHandle) : null,
+        b.bagus === false ? el("small", { style: "display:block;color:var(--tahu)" }, "belum terbukti") : null) : null,
+      el("td", null, el("b", null, "$" + (b.simbol ?? singkat(b.ca, 4))), " ", tombolCek(b.chain, b.ca), el("small", { style: "display:block;color:var(--samar)" }, (b.chain ?? "").toUpperCase() + " · " + singkat(b.ca, 4))),
+      el("td", null, usd(b.usd)),
+      el("td", null, usd(b.mcMasuk)),
+      el("td", null, usd(b.mcKini), basiJam != null && basiJam > 1 ? el("small", { style: "display:block;color:var(--tahu)" }, "MC basi " + Math.round(basiJam) + " j") : null),
+      el("td", { style: "font-weight:700;color:" + warnaPct(b.untungPct) }, tandaPct(b.untungPct)),
+      o.denganSumber ? el("td", { style: "color:var(--redup)" }, NAMA_SUMBER_BELI[b.sumber] ?? b.sumber) : null,
+      el("td", { style: "white-space:normal;text-align:left;min-width:200px;max-width:360px;color:var(--redup)", title: b.thesis ? b.thesis.teks : "" },
+        b.thesis ? "💭 " + (b.thesis.handle ? "@" + b.thesis.handle + ": " : "") + potongTeks(b.thesis.teks, 120) + " (" + laluKapan(b.thesis.pada) + " lalu)" : "—")));
+  }
+  return t;
+}
+function rinciWalletGabung(det) {
+  const box = el("div", { style: "padding:4px 0" });
+  const w = det.wallet, k = w.kol;
+  box.append(el("div", { class: "bukti", style: "margin-bottom:8px" },
+    el("span", null, "alamat ", el("b", null, w.wallet)),
+    el("span", null, "tingkat ", el("b", null, w.tingkat)),
+    (w.handles ?? []).length ? el("span", null, "handle ", el("b", null, w.handles.map((h) => "@" + h).join(", "))) : null,
+    k ? el("span", null, "KOL ", el("b", null, teksKolWg(k))) : null,
+    k && k.hitRunner != null ? el("span", null, "hit runner ", el("b", null, Math.round(k.hitRunner * 100) + "% dari " + (k.nDinilai ?? "?"))) : null,
+    k && k.winRate != null ? el("span", null, "win rate Fomo ", el("b", null, Math.round(k.winRate <= 1 ? k.winRate * 100 : k.winRate) + "%")) : null,
+    k && k.pnlFomo30Usd != null ? el("span", null, "PnL Fomo 30h ", el("b", null, usd(k.pnlFomo30Usd))) : null,
+    k && k.rank30 != null ? el("span", null, "rank 30h ", el("b", null, "#" + k.rank30)) : null,
+    k && k.handleX ? el("span", null, "X ", el("a", { href: "https://x.com/" + encodeURIComponent(k.handleX), target: "_blank", rel: "noopener" }, "@" + k.handleX), k.xTerkonfirmasi ? " ✓" : "") : null,
+    w.pnl30 && w.pnl30.usd != null ? el("span", null, "PnL 30h* ", el("b", null, usd(w.pnl30.usd) + " dari modal " + usd(w.pnl30.modalUsd) + (w.pnl30.winrate != null ? " · winrate " + Math.round(w.pnl30.winrate) + "%" : "") + (w.pnl30.lolos ? " ✓" : " ✗"))) : null));
+  box.append(el("div", { class: "k", style: "margin:6px 0 4px" }, "Beli terakhir (≤ 30, 30 hari)"));
+  if (!(det.beli ?? []).length) box.append(el("div", { class: "kosong-teks", style: "padding:10px" }, "Belum ada beli terekam dalam 30 hari."));
+  else box.append(el("div", { class: "tabel-wrap" }, renderBeliWallet(det.beli, { denganSumber: true })));
+  const bukti = det.bukti ?? [];
+  box.append(el("div", { class: "k", style: "margin:10px 0 4px" }, "Bukti fomo_wallet (" + bukti.length + ")"));
+  if (!bukti.length) box.append(el("div", { class: "muted mono", style: "font-size:11px" }, (w.sumber ?? []).includes("fomo") ? "tidak ada bukti tersimpan" : "bukan wallet fomo_wallet — masuk lewat " + (w.sumber ?? []).join(" / ")));
+  else box.append(el("div", { class: "bukti" }, bukti.slice(0, 40).map((b) => el("span", { title: "token " + (b.token ?? "?") },
+    el("b", null, "$" + (b.simbol ?? singkat(b.token, 4))), " " + (b.verifikasi ?? "?") + (b.txPada && b.alertPada ? " · " + Math.round((b.alertPada - b.txPada) / 1000) + " dtk sebelum alert" : "") + " · " + laluKapan(b.alertPada) + " lalu"))));
+  box.append(el("div", { class: "muted", style: "font-size:11px;margin-top:8px" }, "* PnL 30h = perkiraan GMGN wallet_stats 30 hari (bisa menggelembung); boss menilai lewat PnL Calendar bulanan."));
+  return box;
+}
+async function muatWallet(paksa) {
+  const r = await api("wallet/gabung?filter=" + filterWg + "&chain=" + chainWg);
+  const rk = r.ringkas;
+  const g = bersih($("#kartuWalletGabung"));
+  g.append(
+    kartu("⭐ Wallet bagus", rk.bagus, "dari " + rk.total + " wallet · " + (Object.entries(rk.perChain ?? {}).map(([c, n]) => c + " " + n).join(" · ") || "—"), "var(--lolos)"),
+    kartu("Per sumber", rk.perSumber.pilihan + " / " + rk.perSumber.roster + " / " + rk.perSumber.fomo, "pilihan / roster / KOL · " + rk.kol + " ber-handle KOL"),
+    kartu("Aktif 24 jam", rk.aktif24j, "wallet yang membeli 24 jam terakhir", rk.aktif24j ? "var(--lolos)" : null),
+    kartu("Beli 24 jam", r.beli24j.length, new Set(r.beli24j.map((b) => b.chain + "|" + b.ca)).size + " token berbeda"),
+    kartu("PnL 30h terisi", rk.punyaPnl30 + " / " + r.wallet.length, "perkiraan GMGN wallet_stats (job dompet-pnl)"),
+    kartu("Data dihitung", laluKapan(r.pada), r.dariCache ? "dari cache server (≤ 5 mnt)" : "baru dihitung"),
+  );
+  const fw = bersih($("#filterWalletGabung"));
+  for (const [kunci, teks] of FILTER_WG) { const b = el("button", { class: "cip" + (filterWg === kunci ? " aktif" : "") }, teks); b.onclick = () => { filterWg = kunci; simpanWg(); muatWallet(true).catch(console.error); }; fw.append(b); }
+  fw.append(el("span", { style: "width:1px;background:var(--garis-2);margin:0 6px" }));
+  for (const [kunci, teks] of CHAIN_WG) { const b = el("button", { class: "cip" + (chainWg === kunci ? " aktif" : "") }, teks); b.onclick = () => { chainWg = kunci; simpanWg(); muatWallet(true).catch(console.error); }; fw.append(b); }
+  // tabel wallet (dilewati bila ada baris rincian terbuka — kecuali chip diganti)
+  if (paksa || !adaRinciBuka("walletGabungDaftar")) {
+    const d = bersih($("#walletGabungDaftar"));
+    if (!r.wallet.length) d.append(el("div", { class: "kosong-teks" }, "Tidak ada wallet untuk filter/chain ini — roster wallet bagus (kv dompet_pilihan / dompet_roster) atau wallet KOL dipercaya belum terisi."));
+    else {
+      const t = el("table", { class: "ringkas" });
+      t.append(el("tr", null, ["Wallet", "Keterangan", "Bukti", "PnL 30h*", "Beli terakhir (7 hari)", "Aktif"].map((h) => el("th", null, h))));
+      for (const w of r.wallet) {
+        const p = w.pnl30;
+        const tr = el("tr", { style: "cursor:pointer" + (w.bagus ? "" : ";opacity:.75") },
+          el("td", null, el("a", { href: gmgnWallet(w.chain, w.wallet), target: "_blank", rel: "noopener", title: w.wallet, onclick: (e) => e.stopPropagation() }, (w.kategori ? w.kategori + " " : "") + w.nama),
+            el("small", { style: "display:block;color:var(--samar)" }, w.chain.toUpperCase() + " · " + singkat(w.wallet, 4) + (w.skor5 != null ? " · skor " + w.skor5 + "/5" : ""))),
+          el("td", { style: "text-align:left;white-space:normal;min-width:200px;max-width:300px" }, lencanaSumberWg(w), w.kol ? el("div", { class: "mono", style: "font-size:11px;margin-top:3px" }, teksKolWg(w.kol)) : null,
+            teksKategoriWg(w.kategori) ? el("div", { style: "font-size:11px;margin-top:3px;color:var(--redup)" }, w.kategori + " " + teksKategoriWg(w.kategori)) : null),
+          el("td", { style: "text-align:left;white-space:normal;max-width:260px;color:var(--redup);font-size:11px" }, (w.alasanBagus ?? []).join(" · ") || "—"),
+          el("td", { style: "color:" + (p && p.usd != null ? warnaPct(p.usd) : "var(--samar)"), title: "perkiraan GMGN wallet_stats 30h" + (p ? " · modal " + usd(p.modalUsd) + (p.winrate != null ? " · winrate " + Math.round(p.winrate) + "%" : "") + " · dicek " + laluKapan(p.dicekPada) + " lalu" : " — belum dicek job dompet-pnl") },
+            p && p.usd != null ? usd(p.usd) + (p.lolos ? " ✓" : " ✗") : "—"),
+          el("td", { style: "text-align:left;white-space:normal;min-width:260px" }, (w.beliTerakhir ?? []).length ? w.beliTerakhir.map(selBeliWg) : el("span", { style: "color:var(--samar)" }, "belum ada beli 7 hari")),
+          el("td", { style: "color:var(--redup)" }, laluKapan(w.terakhirAktif)));
+        let rinci = null;
+        tr.onclick = async () => {
+          if (rinci) { rinci.remove(); rinci = null; return; }
+          const tunggu = el("div", { class: "kosong-teks" }, "⏳ memuat beli terakhir & bukti…");
+          rinci = barisRinci(6, tunggu);
+          tr.after(rinci);
+          try { tunggu.replaceWith(rinciWalletGabung(await api("wallet/gabung/" + encodeURIComponent(w.chain) + "/" + encodeURIComponent(w.wallet)))); }
+          catch (e) { tunggu.textContent = "gagal memuat rincian: " + (e && e.message ? e.message : e); }
+        };
+        t.append(tr);
+      }
+      d.append(t);
+    }
+  }
+  // beli di mana — 24 jam
+  const bd = bersih($("#walletBeliDaftar"));
+  if (!r.beli24j.length) bd.append(el("div", { class: "kosong-teks" }, "Belum ada beli wallet " + (filterWg === "kol" ? "KOL" : filterWg === "bagus" ? "bagus" : "") + " dalam 24 jam terakhir (sumber: alert copyfomo, degentape, tape Fomo, struk on-chain, dompet-sinyal)."));
+  else bd.append(renderBeliWallet(r.beli24j, { denganWallet: true }));
+  // bagian lipat: hanya dimuat bila terbuka
+  if ($("#walletFomoRinci").open) { try { await muatWalletFomoRinci(); } catch (e) { console.error(e); } }
+  if ($("#walletArsip").open) { try { await muatProfilWallet(); } catch (e) { console.error(e); } }
+}
+$("#walletFomoRinci").addEventListener("toggle", () => { if ($("#walletFomoRinci").open) muatWalletFomoRinci().catch(console.error); });
+$("#walletArsip").addEventListener("toggle", () => {
+  if ($("#walletArsip").open) muatProfilWallet().catch((e) => { console.error(e); $("#profilDaftar").append(el("div", { class: "kosong-teks" }, "Wallet Memory gagal dimuat: " + (e && e.message ? e.message : e))); });
+});
+
+// ---------- rincian wallet Fomo (FW) — isi lama tab Wallet, kini di bagian lipat ----------
+let filterWallet = "SEMUA";
+async function muatWalletFomoRinci() {
   const w = await api("wallet");
   const g = bersih($("#kartuWallet"));
   g.append(
@@ -773,7 +831,7 @@ async function muatWallet() {
   const fw = bersih($("#filterWallet"));
   for (const h of ["SEMUA", "terpercaya", "kandidat", "pengikut", "blokir"]) {
     const b = el("button", { class: "cip" + (filterWallet === h ? " aktif" : "") }, h === "SEMUA" ? "Semua" : h);
-    b.onclick = () => { filterWallet = h; muatWallet(); };
+    b.onclick = () => { filterWallet = h; muatWalletFomoRinci().catch(console.error); };
     fw.append(b);
   }
   const d = bersih($("#walletDaftar"));
@@ -832,7 +890,6 @@ async function muatWallet() {
     }
     tk.append(t);
   }
-  try { await muatProfilWallet(); } catch (e) { console.error(e); $("#profilDaftar").append(el("div", { class: "kosong-teks" }, "Wallet Memory gagal dimuat: " + (e && e.message ? e.message : e))); }
 }
 
 // ---------- mikro ----------
@@ -1027,7 +1084,7 @@ async function jalankanCek(segar) {
   if (location.hash !== "#cek=" + chain + ":" + ca) history.replaceState(null, "", "#cek=" + chain + ":" + ca);
   const hasil = bersih($("#cekHasil"));
   const tombol = $("#cekTombol"); tombol.disabled = true; tombol.textContent = "⏳ memeriksa…";
-  $("#cekStatus").textContent = "DexScreener + GMGN 3 panggilan…";
+  $("#cekStatus").textContent = "DexScreener + GMGN 4 panggilan…";
   hasil.append(el("div", { class: "kosong-teks" }, "Memeriksa " + ca.slice(0, 10) + "… di " + chain + " — biasanya 3–10 detik."));
   try {
     const r = await fetch("/api/v2/cek/" + encodeURIComponent(chain) + "/" + encodeURIComponent(ca) + (segar ? "?segar=1" : ""));
@@ -1035,7 +1092,7 @@ async function jalankanCek(segar) {
     bersih(hasil);
     if (!j.ok || !j.cek) { hasil.append(el("div", { class: "kosong-teks" }, "✕ " + (j.alasan ?? "gagal") + " — coba pilih chain secara manual.")); $("#cekStatus").textContent = ""; return; }
     $("#cekStatus").textContent = (j.dariCache ? "dari cache " + j.umurDetik + " dtk · " : "baru · ") + jam(j.pada);
-    renderCek(j.cek, hasil);
+    renderCek(j.cek, hasil, chain);
   } catch (e) {
     bersih(hasil).append(el("div", { class: "kosong-teks" }, "✕ gagal memeriksa: " + (e && e.message ? e.message : e)));
   } finally { tombol.disabled = false; tombol.textContent = "Cek"; }
@@ -1043,6 +1100,11 @@ async function jalankanCek(segar) {
 $("#cekTombol").onclick = () => jalankanCek(false);
 $("#cekCa").addEventListener("keydown", (e) => { if (e.key === "Enter") jalankanCek(false); });
 function tombolPantau(o, ukuranKecil) {
+  // 3 Okt 2026 (boss: "mikro ini dijalankan kalau diminta saja"): bila kolektor mikro MATI (MODE HANYA DATA: mikro-posisi tidak di jobIzin
+  // server) tombol dimatikan dengan alasan — dulu tombol menjanjikan "data mikro mulai terkumpul" padahal tidak ada yang mengumpulkan.
+  if (o.pantau && o.pantau.kolektorJalan === false) {
+    return el("button", { class: "aksi" + (ukuranKecil ? " tipis" : ""), style: (ukuranKecil ? "font-size:11px;padding:4px 8px;" : "") + "opacity:.6", disabled: "disabled", title: o.pantau.kolektorAlasan ?? "kolektor mikro mati" }, "📡 Pantau — kolektor mikro MATI (nyalakan mikro-posisi di jobIzin server bila diminta)");
+  }
   const btn = el("button", { class: "aksi" + (ukuranKecil ? " tipis" : ""), style: ukuranKecil ? "font-size:11px;padding:4px 8px" : null }, o.pantau?.dipantau ? "✓ dipantau sejak " + jam(o.pantau.sejak) + " (" + laluKapan(o.pantau.sejak) + ")" : "📡 Pantau 15 menit");
   if (o.pantau?.dipantau) { btn.disabled = true; return btn; }
   btn.onclick = async () => {
@@ -1050,7 +1112,7 @@ function tombolPantau(o, ukuranKecil) {
     try {
       const r = await fetch("/api/v2/pantau/" + encodeURIComponent(o.chain) + "/" + encodeURIComponent(o.ca), { method: "POST" });
       const j = await r.json();
-      if (j.ok) { btn.textContent = "✓ dipantau sejak " + jam(j.sejak) + (j.sudahDipantau ? " (sudah ada)" : "") + " — data mikro mulai terkumpul, cek lagi dalam 5–15 menit"; o.pantau = { dipantau: true, sejak: j.sejak }; }
+      if (j.ok) { btn.textContent = "✓ dipantau sejak " + jam(j.sejak) + (j.sudahDipantau ? " (sudah ada)" : "") + (j.peringatan ? " — ⚠ " + j.peringatan : " — data mikro mulai terkumpul, cek lagi dalam 5–15 menit"); o.pantau = { ...(o.pantau ?? {}), dipantau: true, sejak: j.sejak }; }
       else { btn.textContent = "✕ " + (j.alasan ?? "gagal"); btn.disabled = false; }
     } catch (e) { btn.textContent = "✕ gagal: " + (e && e.message ? e.message : e); btn.disabled = false; }
   };
@@ -1071,28 +1133,33 @@ function tombolKirimSinyal(o) {
   };
   return b;
 }
-function renderCek(o, hasil) {
-  const p = o.pasar, d = o.distribusi, k = o.keamanan, t = o.trader;
-  // ---- kepala: simbol, CA, tautan, verdict ----
-  const kepala = el("div", { class: "kartu", style: "display:flex;flex-wrap:wrap;gap:14px;align-items:center" },
+// ---- Cek CA V2 (3 Okt 2026, boss: "yang dibutuhkan filter2, check wallet apa yang ada di dalamnya, sisanya cek twitter dan projectnya
+// apakah jalan. sudah profit berapa persen wallet2 bagus ini"). Urutan: kepala → 3 kartu verdict → pasar → 🧪 Filter → ⭐ Wallet bagus di
+// dalam → 𝕏 & Proyek (dimuat terpisah) → 💭 Thesis → bagian lipat "Rincian lain" (blok lama). Blok di bawah dipakai juga oleh renderCekLama.
+const FILTER_KE_HASIL = { LOLOS: "LOLOS", PERINGATAN: "TAHAN", GAGAL: "TOLAK", TIDAK_TAHU: "TIDAK_TAHU" };
+const LABEL_FILTER = { LOLOS: "LOLOS", PERINGATAN: "PERINGATAN", GAGAL: "GAGAL", TIDAK_TAHU: "TIDAK TAHU" };
+const WARNA_HASIL = { LOLOS: "var(--lolos)", TAHAN: "var(--tahan)", TOLAK: "var(--tolak)", TIDAK_TAHU: "var(--tahu)" };
+const VONIS_SOSIAL = { JALAN: ["LOLOS", "🟢 JALAN"], TIDAK_AKTIF_24J: ["TAHAN", "🟡 TIDAK AKTIF 24 J"], MATI: ["TOLAK", "🔴 MATI"], TIDAK_ADA_X: ["TOLAK", "❌ TIDAK ADA X"], TIDAK_TAHU: ["TIDAK_TAHU", "❔ TIDAK TAHU"] };
+// Tautan dari data token (DexScreener/GMGN/scan) — hanya http(s) yang boleh jadi href
+const urlAman = (u) => typeof u === "string" && /^https?:\/\//i.test(u) ? u : null;
+const tanpaSkema = (u) => String(u ?? "").replace(/^https?:\/\/(www\.)?/i, "");
+const teksJamLalu = (j) => j < 1 ? Math.round(j * 60) + " mnt lalu" : j < 48 ? Math.round(j) + " jam lalu" : Math.round(j / 24) + " hari lalu";
+const catatanKakiCek = () => el("p", { class: "muted", style: "margin-top:16px" }, "Catatan: PnL trader dari GMGN bisa menggelembung oleh kiriman token; \"masih pegang\" = jual < 90% dari beli. Ini alat bantu, bukan sinyal beli.");
+function kepalaCek(o, denganPantau) {
+  return el("div", { class: "kartu", style: "display:flex;flex-wrap:wrap;gap:14px;align-items:center" },
     el("div", null, el("div", { style: "font:800 24px var(--f-display)" }, "$" + o.simbol, el("small", { class: "muted", style: "margin-left:8px;font:500 12px var(--f-mono)" }, o.chain.toUpperCase() + (o.nama ? " · " + o.nama : ""))),
       el("div", { class: "mono muted", style: "font-size:11px;margin-top:4px;word-break:break-all" }, o.ca, o.tokenId ? " · id " + o.tokenId : " · belum ada di DB bot")),
     el("div", { style: "margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center" },
       el("a", { href: o.tautan.gmgn, target: "_blank", rel: "noopener", class: "mono", style: "font-size:12px" }, "GMGN ↗"),
       el("a", { href: "#cek=" + o.chain + ":" + o.ca, class: "mono", style: "font-size:12px", title: "tautan tetap halaman ini" }, "tautan #cek"),
       (() => { const b = el("button", { class: "aksi tipis" }, "🔄 Segarkan (abaikan cache)"); b.onclick = () => jalankanCek(true); return b; })(),
-      tombolPantau(o, true),
+      denganPantau ? tombolPantau(o, true) : null,
       tombolKirimSinyal(o)));
-  hasil.append(kepala);
-  hasil.append(el("div", { class: "kartu-grid stagger", style: "margin-top:12px" },
-    kartu("Verdict saringan F4", o.verdict.f4, o.saringanF4.cek.filter((c) => c.hasil === "TIDAK_TAHU").length + " tidak bisa dinilai", o.saringanF4.lolos ? "var(--lolos)" : "var(--tolak)"),
-    kartu("Verdict runner (Entry Score)", o.runner.ada ? Math.round(o.runner.skorHalus) + " " + (o.runner.state ?? "") : "—", o.runner.ada ? o.runner.lintasan + " · " + o.runner.menitData + " mnt data" : o.runner.alasan, o.runner.ada ? (o.runner.skorHalus >= 65 ? "var(--lolos)" : o.runner.skorHalus >= 55 ? "var(--tahan)" : "var(--redup)") : "var(--samar)"),
-    kartu("Wallet (confirmation)", o.wallet && o.wallet.skor != null ? Math.round(o.wallet.skor) : "—", o.wallet ? (o.wallet.dataCukup ? o.wallet.walletDikenal.length + " wallet dikenal" : (o.wallet.catatan[0] ?? "data belum cukup")) : "token belum ada di DB", o.wallet && o.wallet.skor != null ? (o.wallet.skor >= 60 ? "var(--lolos)" : "var(--tahan)") : "var(--samar)"),
-    kartu("Thesis & caller", o.thesis.jumlahCaller, o.thesis.conviction.length ? "CONVICTION " + o.thesis.conviction.map((c) => c.handle).slice(0, 3).join(", ") : "konfluensi " + o.thesis.konfluensi.total + " sumber/" + o.thesis.konfluensi.jendelaJam + "j", o.thesis.conviction.length ? "var(--lolos)" : null),
-  ));
-  // ---- pasar ----
-  hasil.append(judulBagian("Pasar", "— DexScreener (pair terlikuid), cadangan GMGN"));
-  hasil.append(el("div", { class: "kartu-grid stagger" },
+}
+function blokPasarCek(o, wadah) {
+  const p = o.pasar;
+  wadah.append(judulBagian("Pasar", "— DexScreener (pair terlikuid), cadangan GMGN"));
+  wadah.append(el("div", { class: "kartu-grid stagger" },
     kartu("Harga", harga4(p.harga), p.sumberHarga ?? ""), kartu("MCAP", usd(p.mc)), kartu("Likuiditas", usd(p.liq)),
     kartu("Umur pair", p.umurMenit != null ? (p.umurMenit / 60).toFixed(1) + " jam" : "—", p.pairCreatedAt ? new Date(p.pairCreatedAt).toLocaleString("id-ID") : ""),
     kartu("Volume 24 jam", usd(p.vol24), "perputaran " + (p.turnover != null ? p.turnover.toFixed(0) + "×" : "—") + " · per holder " + usd(p.volPerHolder)),
@@ -1100,13 +1167,16 @@ function renderCek(o, hasil) {
     kartu("Harga 1j / 24j", tandaPct(p.hargaH1Pct) + " / " + tandaPct(p.hargaH24Pct), null, (p.hargaH1Pct ?? 0) >= 0 ? "var(--lolos)" : "var(--tolak)"),
     kartu("Narasi · skor bot", (o.narasi.tags || "—"), "skor bot " + (o.narasi.skorBot ?? "—")),
   ));
-  // ---- saringan F4 (gaya rel gerbang) ----
-  hasil.append(judulBagian("🧪 Saringan F4", "— yang bisa dinilai tanpa alert baru; ? = data tidak ada"));
+}
+function blokSaringanF4Cek(o, wadah) {
+  wadah.append(judulBagian("🧪 Saringan F4" + (o.filter ? " (lama)" : ""), "— yang bisa dinilai tanpa alert baru; ? = data tidak ada"));
   const kF4 = el("div", { class: "kartu" });
   kF4.append(relGerbang(o.saringanF4.cek.map((c) => ({ nama: c.nama, hasil: c.hasil, alasan: c.nilai, bukti: {}, bendera: [] })), null));
-  hasil.append(kF4);
-  // ---- keamanan & distribusi ----
-  hasil.append(judulBagian("🔐 Keamanan & distribusi", "— GMGN; chip merah = tanda buruk"));
+  wadah.append(kF4);
+}
+function blokKeamananCek(o, wadah) {
+  const d = o.distribusi, k = o.keamanan;
+  wadah.append(judulBagian("🔐 Keamanan & distribusi", "— GMGN; chip merah = tanda buruk"));
   const kKd = el("div", { class: "kartu" });
   const chip = (nama, nilai, buruk, ket) => el("span", { class: "bendera " + (buruk === null ? "" : buruk ? "buruk" : "baik"), title: ket ?? "" }, nama + " " + nilai);
   kKd.append(el("div", { style: "margin-bottom:8px" },
@@ -1129,7 +1199,7 @@ function renderCek(o, hasil) {
   if (d.holdersTop.length) {
     const tb = el("table", { class: "ringkas" });
     tb.append(el("tr", null, ["#", "Pemegang (top trader yang masih pegang)", "Dikenal", "Nilai", "Beli", "Floating", "Realisasi", "Tag"].map((h) => el("th", null, h))));
-    d.holdersTop.forEach((h, i) => tb.append(el("tr", { class: h.buruk.length ? "" : "" },
+    d.holdersTop.forEach((h, i) => tb.append(el("tr", null,
       el("td", null, i + 1),
       el("td", null, el("a", { href: gmgnWallet(o.chain, h.addr), target: "_blank", rel: "noopener" }, singkat(h.addr, 8)), h.twitter ? el("small", { class: "muted", style: "margin-left:6px" }, "@" + h.twitter) : h.nama ? el("small", { class: "muted", style: "margin-left:6px" }, h.nama) : null),
       el("td", null, h.handle ? el("b", null, h.handle) : "—"),
@@ -1139,9 +1209,11 @@ function renderCek(o, hasil) {
       el("td", { style: "text-align:left;white-space:normal" }, h.tags.map((tg) => el("span", { class: "bendera " + (TAG_BURUK.test(tg) ? "buruk" : /smart|kol|renowned|top_followed|whale/i.test(tg) ? "baik" : "") }, tg))))));
     kKd.append(el("div", { class: "tabel-wrap", style: "margin-top:8px" }, tb));
   } else kKd.append(el("div", { class: "kosong-teks" }, "Tidak ada data top trader GMGN."));
-  hasil.append(kKd);
-  // ---- trader GMGN & alert ----
-  hasil.append(judulBagian("👥 Top trader GMGN", "— " + t.nOrang + " orang: " + t.nPegang + " masih pegang, " + t.nSudahJual + " sudah jual, realisasi total " + usd(t.realisasi)));
+  wadah.append(kKd);
+}
+function blokTraderCek(o, wadah) {
+  const t = o.trader;
+  wadah.append(judulBagian("👥 Top trader GMGN", "— " + t.nOrang + " orang: " + t.nPegang + " masih pegang, " + t.nSudahJual + " sudah jual, realisasi total " + usd(t.realisasi)));
   const kTr = el("div", { class: "grid-2" });
   const kT = el("div", { class: "kartu" });
   kT.append(el("div", { class: "bukti", style: "margin-bottom:8px" },
@@ -1151,7 +1223,7 @@ function renderCek(o, hasil) {
     const tb = el("table", { class: "ringkas" });
     tb.append(el("tr", null, ["Siapa", "Beli", "Avg → kini", "Status", "Floating", "Realisasi"].map((h) => el("th", null, h))));
     for (const x of t.daftar) tb.append(el("tr", null,
-      el("td", null, el("span", { class: "hasil " + (x.jenis === "inti" ? "LOLOS" : x.jenis === "fomo" ? "TAHAN" : x.jenis === "kandidat" ? "TIDAK_TAHU" : "TIDAK_TAHU"), style: "margin-right:6px" }, x.jenis.toUpperCase()), el("a", { href: gmgnWallet(o.chain, x.addr), target: "_blank", rel: "noopener" }, x.handle ?? (x.twitter ? "@" + x.twitter : x.nama ?? singkat(x.addr)))),
+      el("td", null, el("span", { class: "hasil " + (x.jenis === "inti" ? "LOLOS" : x.jenis === "fomo" ? "TAHAN" : "TIDAK_TAHU"), style: "margin-right:6px" }, x.jenis.toUpperCase()), el("a", { href: gmgnWallet(o.chain, x.addr), target: "_blank", rel: "noopener" }, x.handle ?? (x.twitter ? "@" + x.twitter : x.nama ?? singkat(x.addr)))),
       el("td", null, usd(x.beliUsd)), el("td", null, (x.avg ? Number(x.avg).toPrecision(3) : "?") + (x.kiniPct != null ? " (" + tandaPct(x.kiniPct) + ")" : "")),
       el("td", null, x.pegang ? "pegang " + usd(x.usdPegang) : "sudah keluar"),
       el("td", { style: "color:" + (x.floatingPct >= 0 ? "var(--lolos)" : "var(--tolak)") }, tandaPct(x.floatingPct)), el("td", null, usd(x.realisasi))));
@@ -1169,17 +1241,168 @@ function renderCek(o, hasil) {
     kA.append(el("div", { class: "tabel-wrap" }, tb));
   } else kA.append(el("div", { class: "kosong-teks" }, "Tidak ada alert copyfomo untuk token ini."));
   kTr.append(kA);
-  hasil.append(kTr);
-  // ---- wallet (confirmation layer) ----
+  wadah.append(kTr);
+}
+// ⭐ Wallet bagus di dalam token: siapa, MC masuk, modal → untung $ / %, masih pegang?, thesis (o.walletBagus dari cekToken.susunWalletBagusCek)
+function blokWalletBagusCek(o) {
+  const wb = o.walletBagus, rk = wb.ringkas;
+  const warnaConv = rk.conviction === "TINGGI" ? "var(--lolos)" : rk.conviction === "SEDANG" ? "var(--tahan)" : "var(--redup)";
+  const box = el("div", { class: "kartu" + (rk.tanda === "EXIT" ? " peringatan" : "") });
+  box.append(el("div", { class: "bukti", style: "margin-bottom:8px" },
+    el("span", null, "di dalam ", el("b", null, rk.nDi)),
+    el("span", null, "🟢 pegang ", el("b", null, rk.nPegang)), el("span", null, "🟠 sebagian ", el("b", null, rk.nSebagian)), el("span", null, "🔴 keluar ", el("b", null, rk.nKeluar)),
+    rk.nTakTahu ? el("span", { title: "baris beli terekam bot / alert KOL di luar 100 teratas GMGN — status pegang tak terbaca, tidak dihitung pegang/conviction" }, "❔ tak tahu ", el("b", null, rk.nTakTahu)) : null,
+    el("span", null, "modal ", el("b", null, usd(rk.modalUsd)), " → untung ", el("b", { style: "color:" + warnaPct(rk.untungUsd) }, usd(rk.untungUsd) + " (" + tandaPct(rk.untungPct) + ")")),
+    el("span", null, "median ", el("b", { style: "color:" + warnaPct(rk.medianPct) }, tandaPct(rk.medianPct))),
+    el("span", null, "untung ", el("b", null, rk.nUntung + "/" + rk.nDinilai)),
+    el("span", null, "conviction ", el("b", { style: "color:" + warnaConv }, rk.conviction + (rk.skorConviction != null ? " (" + rk.skorConviction + ")" : ""))),
+    rk.teksTanda ? el("span", { style: "color:" + (rk.tanda === "EXIT" ? "var(--tolak)" : "var(--tahan)") }, el("b", { style: "color:inherit" }, rk.teksTanda)) : null));
+  if (!wb.nRoster) box.append(el("div", { class: "kosong-teks" }, "Roster wallet bagus kosong untuk chain ini (" + o.chain + ") — isi kv dompet_pilihan / dompet_roster, atau tunggu wallet KOL terbukti."));
+  else if (!wb.daftar.length) box.append(el("div", { class: "kosong-teks" }, "Tidak ada dari " + wb.nRoster + " wallet bagus di 100 top trader/holder GMGN token ini."));
+  else {
+    const t = el("table", { class: "ringkas" });
+    t.append(el("tr", null, ["Wallet", "Keterangan", "MC masuk", "Modal", "Kini", "Untung $", "Untung %", "Status", "Thesis"].map((h) => el("th", null, h))));
+    const ST = { pegang: "🟢 pegang", sebagian: "🟠 sebagian", keluar: "🔴 keluar", tak_tahu: "❔ tak tahu", jual_alert: "🟠 alert JUAL (sisa ?)" };
+    const ASAL = { gmgn: "top trader/holder GMGN", bot: "beli terekam bot", alert: "alert copyfomo" };
+    for (const x of wb.daftar) {
+      const nama = (x.kategori ? x.kategori + " " : "") + x.nama;
+      t.append(el("tr", null,
+        el("td", null, x.wallet ? el("a", { href: gmgnWallet(o.chain, x.wallet), target: "_blank", rel: "noopener", title: x.wallet }, nama) : el("b", null, nama),
+          el("small", { style: "display:block;color:var(--samar)" }, x.wallet ? singkat(x.wallet, 4) : "alamat tak dikenal")),
+        el("td", { style: "text-align:left;white-space:normal;min-width:180px;max-width:300px" }, lencanaSumberWg({ sumber: x.sumber, kol: x.kol }),
+          x.kol ? el("div", { class: "mono", style: "font-size:11px;margin-top:3px" }, teksKolWg(x.kol) + (x.kol.pnlFomo30Usd != null ? " · PnL Fomo 30h " + usd(x.kol.pnlFomo30Usd) : "")) : null,
+          ketWalletWg({ kategori: x.kategori, alasanBagus: x.alasanBagus, skor5: x.skor5 }),
+          x.pnl30 && x.pnl30.usd != null ? el("div", { class: "mono", style: "font-size:11px;color:" + warnaPct(x.pnl30.usd), title: "perkiraan GMGN wallet_stats 30h" }, "PnL 30h* " + usd(x.pnl30.usd) + (x.pnl30.winrate != null ? " · winrate " + Math.round(x.pnl30.winrate) + "%" : "") + (x.pnl30.lolos ? " ✓" : " ✗")) : null),
+        el("td", null, usd(x.mcMasuk)),
+        el("td", null, usd(x.modalUsd)),
+        el("td", null, usd(x.nilaiKiniUsd), x.kiniPct != null ? el("small", { style: "display:block;color:" + warnaPct(x.kiniPct), title: "harga kini vs harga masuk" }, "harga " + tandaPct(x.kiniPct)) : null),
+        el("td", { style: "color:" + warnaPct(x.untungUsd) }, usd(x.untungUsd)),
+        el("td", { style: "font-weight:700;color:" + (x.dariTransfer ? "var(--samar)" : warnaPct(x.untungPct)) }, tandaPct(x.untungPct),
+          x.dariTransfer ? el("small", { class: "bendera buruk", style: "display:block;white-space:normal;max-width:110px;margin-left:auto" }, "dari transfer — % tidak sahih") : null),
+        el("td", { title: "posisi dibaca dari " + (ASAL[x.sumberPosisi] ?? x.sumberPosisi) }, ST[x.status] ?? x.status,
+          x.status === "sebagian" && x.persenTerjual != null ? el("small", { style: "display:block;color:var(--tahan)" }, Math.round(x.persenTerjual) + "% terjual") : null,
+          x.sejak ? el("small", { style: "display:block;color:var(--samar)" }, "sejak " + laluKapan(x.sejak) + " lalu") : null),
+        el("td", { style: "white-space:normal;text-align:left;min-width:220px;max-width:320px;color:var(--redup)", title: x.thesis ? x.thesis.teks : "" },
+          x.thesis ? ["💭 " + potongTeks(x.thesis.teks, 140), el("small", { style: "display:block;color:var(--samar)" }, (x.thesis.jenis ?? "thesis") + " · " + laluKapan(x.thesis.pada) + " lalu")] : "—")));
+    }
+    box.append(el("div", { class: "tabel-wrap" }, t));
+  }
+  if ((wb.kolLain ?? []).length) box.append(el("div", { class: "muted mono", style: "font-size:11px;margin-top:8px;white-space:normal" }, "KOL lain di dalam (belum terbukti bagus): " + wb.kolLain.join(", ")));
+  box.append(el("div", { class: "muted", style: "font-size:11px;margin-top:6px" }, "% untung = profit ÷ modal beli (GMGN), hanya bila modal ≥ $10 dan bukan transfer-in · * PnL 30h = perkiraan GMGN wallet_stats 30 hari (bisa menggelembung) · ❔ tak tahu = beli terekam bot / alert KOL di luar 100 teratas GMGN, tidak dihitung pegang/conviction · Kategori: " + LEGENDA_KATEGORI + "."));
+  return box;
+}
+// 𝕏 & Proyek: isi dari GET /api/v2/cek/:chain/:ca/sosial
+function isiSosialCek(s, dariCache) {
+  const box = el("div", null);
+  const [h, teks] = VONIS_SOSIAL[s.vonis] ?? ["TIDAK_TAHU", String(s.vonis ?? "?")];
+  const ak = s.akunX, tw = s.tweet, web = s.website, ta = s.tautan ?? {};
+  const xUrl = urlAman(ta.x);
+  let akun;
+  if (ak && ak.ada) akun = [
+    el("a", { href: "https://x.com/" + encodeURIComponent(ak.username ?? ta.xHandle ?? ""), target: "_blank", rel: "noopener noreferrer", style: "font:700 14px var(--f-display)" }, "@" + (ak.username ?? ta.xHandle)),
+    el("span", { class: "mono", style: "font-size:12px" }, (ak.followers ?? 0).toLocaleString("id-ID") + " follower" + (ak.tingkat ? " (" + ak.tingkat + ")" : "")),
+    ak.umurHari != null ? el("span", { class: "mono muted", style: "font-size:12px" }, "akun " + (ak.umurHari < 1 ? Math.round(ak.umurHari * 24) + " jam" : Math.round(ak.umurHari) + " hari")) : null];
+  else if (ta.xHandle) akun = el("span", { class: "mono", style: "font-size:12px" }, xUrl ? el("a", { href: xUrl, target: "_blank", rel: "noopener noreferrer" }, "@" + ta.xHandle) : "@" + ta.xHandle,
+    ta.xJenis === "status" ? " (tweet, bukan akun proyek)" : "", ak && !ak.ada && !ak.galat ? " — tidak ditemukan (404)" : ak && ak.galat ? " — profil tak terbaca (" + ak.galat + ")" : "");
+  else if (xUrl) akun = el("a", { href: xUrl, target: "_blank", rel: "noopener noreferrer", class: "mono", style: "font-size:12px" }, ta.xJenis === "komunitas" ? "komunitas X ↗" : "tautan X ↗");
+  else akun = el("span", { class: "muted mono", style: "font-size:12px" }, "tanpa tautan X");
+  box.append(el("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, el("span", { class: "hasil " + h, style: "font-size:12px;padding:4px 8px" }, teks), akun));
+  const j = ta.jejak;
+  box.append(el("div", { style: "margin-top:8px" },
+    ak && ak.gantiNama ? el("span", { class: "bendera buruk" }, "ganti nama: " + ak.gantiNama) : null,
+    ak && ak.ada ? el("span", { class: "bendera " + (ak.bioAdaCa ? "baik" : "") }, ak.bioAdaCa ? "✅ CA di bio" : "CA tidak di bio") : null,
+    j && j.tokenDibuatAkunX != null ? el("span", { class: "bendera", title: "GMGN dev.twitter_create_token_count" }, "akun X dev membuat " + j.tokenDibuatAkunX + " token") : null,
+    j && j.postDihapus != null ? el("span", { class: "bendera " + (j.postDihapus > 0 ? "buruk" : "baik"), title: "GMGN dev.twitter_del_post_token_count" }, "post token dihapus " + j.postDihapus + "×") : null,
+    j ? el("span", { class: "bendera " + (j.dexPaid ? "baik" : ""), title: "DexScreener hanya memuat info profil token yang dibayar" }, j.dexPaid ? "DEX paid ✓" : "DEX belum paid") : null));
+  const webUrl = urlAman(web ? web.url : ta.web), tgUrl = urlAman(ta.tg);
+  box.append(el("div", { class: "bukti", style: "margin-top:8px" },
+    tw ? (tw.galat ? el("span", { class: "hilang" }, "tweet tak terbaca: " + tw.galat)
+      : el("span", null, "tweet sendiri terakhir ", el("b", null, tw.jamLalu == null ? (tw.hanyaRetweet ? "hanya retweet" : "belum ada") : teksJamLalu(tw.jamLalu)), " · 24 j ", el("b", null, tw.n24j), " · 7 hari ", el("b", null, tw.n7h)))
+      : null,
+    web ? el("span", null, "website ", webUrl ? el("a", { href: webUrl, target: "_blank", rel: "noopener noreferrer" }, tanpaSkema(web.url).slice(0, 50)) : tanpaSkema(web.url).slice(0, 50), " ",
+        el("b", { style: "color:" + (web.hidup ? "var(--lolos)" : "var(--tolak)") }, web.hidup ? "hidup" : "mati (" + (web.galat ?? web.kode ?? "?") + ")"), web.judul ? " · \"" + web.judul + "\"" : "")
+      : webUrl ? el("span", null, "website ", el("a", { href: webUrl, target: "_blank", rel: "noopener noreferrer" }, tanpaSkema(webUrl).slice(0, 50)), " (belum dicek)")
+      : el("span", { class: "hilang" }, "tanpa website"),
+    tgUrl ? el("span", null, "Telegram ", el("a", { href: tgUrl, target: "_blank", rel: "noopener noreferrer" }, tanpaSkema(tgUrl).slice(0, 40))) : el("span", { class: "hilang" }, "tanpa Telegram")));
+  if (tw && tw.teks) box.append(el("div", { style: "margin-top:6px;font-size:13px;white-space:pre-wrap" }, el("span", { class: "muted mono", style: "font-size:10px" }, "tweet sendiri terakhir — "), tw.teks));
+  if ((s.alasan ?? []).length) box.append(el("div", { style: "margin-top:8px" }, el("div", { class: "k" }, s.vonis === "JALAN" ? "⚠ catatan" : "alasan"),
+    el("ul", { style: "margin:4px 0 0 18px;padding:0;font-size:12.5px" }, s.alasan.map((x) => el("li", null, x)))));
+  box.append(el("div", { class: "muted mono", style: "font-size:10.5px;margin-top:8px" }, "tautan dari " + ((ta.sumber ?? []).join(" + ") || "—") + " · dibaca " + laluKapan(s.pada) + " lalu" + (dariCache ? " (tersimpan ≤ 30 mnt)" : "")));
+  return box;
+}
+// Tampilan lama — dipakai bila objek cek dari cache kv (≤ 60 dtk) sebelum deploy 3 Okt belum memuat filter/walletBagus
+function renderCekLama(o, hasil) {
+  hasil.append(kepalaCek(o, true));
+  hasil.append(el("div", { class: "kartu-grid stagger", style: "margin-top:12px" },
+    kartu("Verdict saringan F4", o.verdict.f4, o.saringanF4.cek.filter((c) => c.hasil === "TIDAK_TAHU").length + " tidak bisa dinilai", o.saringanF4.lolos ? "var(--lolos)" : "var(--tolak)"),
+    kartu("Verdict runner (Entry Score)", o.runner.ada ? Math.round(o.runner.skorHalus) + " " + (o.runner.state ?? "") : "—", o.runner.ada ? o.runner.lintasan + " · " + o.runner.menitData + " mnt data" : o.runner.alasan, o.runner.ada ? (o.runner.skorHalus >= 65 ? "var(--lolos)" : o.runner.skorHalus >= 55 ? "var(--tahan)" : "var(--redup)") : "var(--samar)"),
+    kartu("Wallet (confirmation)", o.wallet && o.wallet.skor != null ? Math.round(o.wallet.skor) : "—", o.wallet ? (o.wallet.dataCukup ? o.wallet.walletDikenal.length + " wallet dikenal" : (o.wallet.catatan[0] ?? "data belum cukup")) : "token belum ada di DB", o.wallet && o.wallet.skor != null ? (o.wallet.skor >= 60 ? "var(--lolos)" : "var(--tahan)") : "var(--samar)"),
+    kartu("Thesis & caller", o.thesis.jumlahCaller, o.thesis.conviction.length ? "CONVICTION " + o.thesis.conviction.map((c) => c.handle).slice(0, 3).join(", ") : "konfluensi " + o.thesis.konfluensi.total + " sumber/" + o.thesis.konfluensi.jendelaJam + "j", o.thesis.conviction.length ? "var(--lolos)" : null),
+  ));
+  blokPasarCek(o, hasil);
+  blokSaringanF4Cek(o, hasil);
+  blokKeamananCek(o, hasil);
+  blokTraderCek(o, hasil);
   hasil.append(judulBagian("👛 Wallet — confirmation layer", "— wallet dikenal (profil edge tier A/B/C, X = spray), repeat buyer, early wallet, rotasi holder"));
   hasil.append(renderWallet(o.wallet, o.chain));
-  // ---- thesis & caller ----
   hasil.append(judulBagian("💭 Thesis & caller", "— copyfomo + grup alpha + sumber China + rh_tape; CONVICTION = beli ke-3 tanpa jual atau beli ke-2 + thesis diperbarui"));
   hasil.append(renderThesis(o.thesis));
-  // ---- runner ----
   hasil.append(judulBagian("🏃 Runner — Entry Score pra-entry", "— dari data mikro per menit (kolektor pasif); state WATCH → SETUP → KANDIDAT → ENTRY"));
   hasil.append(renderRunnerCek(o));
-  hasil.append(el("p", { class: "muted", style: "margin-top:16px" }, "Catatan: PnL trader dari GMGN bisa menggelembung oleh kiriman token; \"masih pegang\" = jual < 90% dari beli. Ini alat bantu, bukan sinyal beli."));
+  hasil.append(catatanKakiCek());
+}
+// chainMinta = chain yang dipilih di form ("auto" dsb.) — dipakai rute /sosial supaya membaca cache kv cek_<chainMinta>_ yang sama (tanpa GMGN ulang)
+function renderCek(o, hasil, chainMinta) {
+  if (!o.filter || !o.walletBagus) { renderCekLama(o, hasil); return; }
+  const f = o.filter, rk = o.walletBagus.ringkas;
+  hasil.append(kepalaCek(o, false));
+  // ---- tiga kartu verdict: filter, wallet bagus, 𝕏 proyek ----
+  const kartuFilter = kartu("🧪 Filter", f.lolos ? "LOLOS" : f.nGagal + " GAGAL", f.nPeringatan + " peringatan · " + f.nTidakTahu + " tak terbaca", f.lolos ? "var(--lolos)" : "var(--tolak)");
+  const kartuWb = kartu("⭐ Wallet bagus", rk.nDi + " · " + rk.conviction, "untung tertimbang " + tandaPct(rk.untungPct) + " · median " + tandaPct(rk.medianPct) + (rk.teksTanda ? " · " + rk.teksTanda : ""),
+    rk.conviction === "TINGGI" ? "var(--lolos)" : rk.conviction === "SEDANG" ? "var(--tahan)" : "var(--redup)");
+  if (rk.tanda === "EXIT") kartuWb.classList.add("peringatan");
+  let kartuX = kartu("𝕏 Proyek", "memuat…", "akun X · tweet sendiri · website", "var(--samar)");
+  hasil.append(el("div", { class: "kartu-grid stagger", style: "margin-top:12px" }, kartuFilter, kartuWb, kartuX));
+  blokPasarCek(o, hasil);
+  // ---- 🧪 Filter ----
+  hasil.append(judulBagian("🧪 Filter", "— " + f.item.length + " pemeriksaan; GAGAL = alasan tolak, PERINGATAN = waspada, TIDAK TAHU = data tidak ada"));
+  const kF = el("div", { class: "kartu" });
+  kF.append(relGerbang(f.item.map((i) => ({ nama: i.nama, hasil: FILTER_KE_HASIL[i.hasil] ?? "TIDAK_TAHU", label: LABEL_FILTER[i.hasil], alasan: i.nilai + ((i.alasan ?? []).length ? " · " + i.alasan.join("; ") : ""), bukti: {}, bendera: [] })), null));
+  hasil.append(kF);
+  // ---- ⭐ Wallet bagus di dalam ----
+  hasil.append(judulBagian("⭐ Wallet bagus di dalam", "— " + o.walletBagus.nRoster + " wallet bagus chain ini (pilihan boss, roster Fomo, KOL terbukti) dicocokkan dengan top trader/holder GMGN + beli terekam bot"));
+  hasil.append(blokWalletBagusCek(o));
+  // ---- 𝕏 & Proyek (dimuat terpisah, tidak menahan render lain) ----
+  hasil.append(judulBagian("𝕏 & Proyek", "— akun X & website proyek masih jalan? fxtwitter (tanpa login) + GET website; disimpan 30 menit"));
+  const kX = el("div", { class: "kartu" }, el("div", { class: "kosong-teks" }, "⏳ membaca akun X & website…"));
+  hasil.append(kX);
+  const gantiKartuX = (v, sub, warna) => { const baru = kartu("𝕏 Proyek", v, sub, warna); kartuX.replaceWith(baru); kartuX = baru; };
+  fetch("/api/v2/cek/" + encodeURIComponent(chainMinta || o.chain) + "/" + encodeURIComponent(o.ca) + "/sosial")
+    .then((r) => r.json())
+    .then((j) => {
+      if (!j || !j.ok || !j.sosial) throw new Error(j && j.alasan ? j.alasan : "jawaban kosong");
+      const s = j.sosial;
+      const [h, teks] = VONIS_SOSIAL[s.vonis] ?? ["TIDAK_TAHU", String(s.vonis ?? "?")];
+      bersih(kX).append(isiSosialCek(s, j.dariCache));
+      gantiKartuX(teks, (s.alasan ?? [])[0] ?? (s.akunX && s.akunX.ada ? "@" + s.akunX.username : "—"), WARNA_HASIL[h]);
+    })
+    .catch((e) => {
+      bersih(kX).append(el("div", { class: "kosong-teks" }, "𝕏 & proyek tak terbaca — coba 🔄 Segarkan (" + (e && e.message ? e.message : e) + ")"));
+      gantiKartuX("tak terbaca", "coba Segarkan", "var(--tahu)");
+    });
+  // ---- 💭 Thesis & caller ----
+  hasil.append(judulBagian("💭 Thesis & caller", "— copyfomo + grup alpha + sumber China + rh_tape; CONVICTION = beli ke-3 tanpa jual atau beli ke-2 + thesis diperbarui"));
+  hasil.append(renderThesis(o.thesis));
+  // ---- rincian lain (blok lama, dipindah utuh) ----
+  const rinci = el("details", { class: "lipat" }, el("summary", null, "Rincian lain (distribusi, top trader, alert, saringan F4 lama, wallet confirmation, runner/mikro)"));
+  blokKeamananCek(o, rinci);
+  blokTraderCek(o, rinci);
+  blokSaringanF4Cek(o, rinci);
+  rinci.append(judulBagian("👛 Wallet — confirmation layer", "— wallet dikenal (profil edge tier A/B/C, X = spray), repeat buyer, early wallet, rotasi holder"), renderWallet(o.wallet, o.chain));
+  rinci.append(judulBagian("🏃 Runner — Entry Score pra-entry", "— dari data mikro per menit; " + (o.pantau && o.pantau.kolektorAlasan ? o.pantau.kolektorAlasan : "runner-watch & kolektor mikro tidak jalan di MODE HANYA DATA, jadi biasanya kosong")), renderRunnerCek(o));
+  rinci.append(el("div", { class: "muted mono", style: "font-size:11px;margin-top:6px" }, "Bila diminta: ", el("a", { href: "#mikro" }, "🔬 tab Mikro"), " · ", el("a", { href: "#runner" }, "🏃 Watchlist Runner (arsip)")));
+  hasil.append(rinci);
+  hasil.append(catatanKakiCek());
 }
 function renderWallet(w, chain) {
   const box = el("div", { class: "kartu" });
@@ -1270,7 +1493,7 @@ async function muatCek() {
     await jalankanCek(false);
   }
 }
-window.addEventListener("hashchange", () => { if (bacaHashCek()) { pilihHal("cek", true); muatCek(); } });
+window.addEventListener("hashchange", () => { if (bacaHashCek()) { pilihHal("cek", true); muatCek(); } else if (location.hash === "#mikro") pilihHal("mikro"); else if (location.hash === "#runner") pilihHal("runner"); });
 
 // ---------- Watchlist Runner ----------
 let filterRunner = "SEMUA";
@@ -1486,17 +1709,26 @@ async function muatUtama() {
   renderSaran($("#utamaSaran"), u.saran ?? null);
   const g = bersih($("#kartuUtama"));
   const ps = (u.runner.ringkas && u.runner.ringkas.perState) || {};
-  g.append(kartu("Siap entry (ENTRY)", ps.ENTRY ?? 0, "watchlist runner", (ps.ENTRY ?? 0) > 0 ? "var(--lolos)" : null));
-  g.append(kartu("KANDIDAT", ps.KANDIDAT ?? 0, "skor ≥ 65", (ps.KANDIDAT ?? 0) > 0 ? "var(--tahan)" : null));
-  g.append(kartu("SETUP", ps.SETUP ?? 0, "dari " + ((u.runner.ringkas && u.runner.ringkas.total) ?? 0) + " dipantau"));
+  // 3 Okt 2026: runner-watch MATI (MODE HANYA DATA) → angka state = data beku; tampilkan satu kartu status, bukan ENTRY/KANDIDAT/SETUP palsu
+  if (u.runner.kolektor && u.runner.kolektor.runnerJalan === false) {
+    g.append(kartu("🏃 Runner state", "mati", "runner-watch tidak jalan (MODE HANYA DATA)" + (u.runner.nBeku ? " · " + u.runner.nBeku + " token beku disembunyikan" : "") + " — buka #runner bila perlu", "var(--samar)"));
+  } else {
+    g.append(kartu("Siap entry (ENTRY)", ps.ENTRY ?? 0, "watchlist runner", (ps.ENTRY ?? 0) > 0 ? "var(--lolos)" : null));
+    g.append(kartu("KANDIDAT", ps.KANDIDAT ?? 0, "skor ≥ 65", (ps.KANDIDAT ?? 0) > 0 ? "var(--tahan)" : null));
+    g.append(kartu("SETUP", ps.SETUP ?? 0, "dari " + ((u.runner.ringkas && u.runner.ringkas.total) ?? 0) + " dipantau"));
+  }
   g.append(kartu("Early LOLOS 24 jam", u.early.lolos.length, (u.early.lainnya.length) + " ditahan", u.early.lolos.length ? "var(--lolos)" : null));
   g.append(kartu("Alert KOL 2 jam", u.alert.n, u.alert.nInti + " beli trader inti"));
   g.append(kartu("Conviction / konfluensi 24 jam", u.sinyal.filter((s) => s.sumber !== "runner-watch:SETUP").length, (u.thesis.length) + " thesis 6 jam"));
 
-  // call berpotensi (dilewati bila ada baris detail terbuka, supaya tidak menutup sendiri)
+  // call berpotensi (dilewati bila ada baris detail terbuka, supaya tidak menutup sendiri).
+  // 3 Okt 2026: runner-watch mati di MODE HANYA DATA → blok disembunyikan bila tidak ada token SETUP/KANDIDAT/ENTRY
+  const adaRunner = u.runner.teratas.length > 0;
+  $("#utamaRunnerJudul").style.display = adaRunner ? "" : "none";
+  $("#utamaRunner").style.display = adaRunner ? "" : "none";
   if (!adaRinciBuka("utamaRunner")) {
   const dr = bersih($("#utamaRunner"));
-  if (!u.runner.teratas.length) dr.append(el("div", { class: "kosong-teks" }, "Belum ada token di SETUP/KANDIDAT/ENTRY. Watchlist dinilai tiap menit — lihat tab 🏃 Watchlist Runner."));
+  if (!u.runner.teratas.length) dr.append(el("div", { class: "kosong-teks" }, "Belum ada token di SETUP/KANDIDAT/ENTRY yang dinilai ≤ 3 jam terakhir (data beku disembunyikan). Tab Watchlist Runner: #runner."));
   else {
     const t = el("table", { class: "ringkas" });
     t.append(el("tr", null, ["State", "Token", "Skor", "Lintasan", "Net buy 5m / 15m", "Δ15 harga", "Liq 15m", "Struktur", "Komponen skor", "Wallet", "Thesis / caller", "MCAP · Liq", "Tier / sumber", ""].map((h) => el("th", null, h))));
@@ -1594,15 +1826,13 @@ async function muat() {
     const r = await muatKepala();
     const h = halAktif();
     if (h === "utama") await muatUtama();
-    else if (h === "kesehatan") await muatKesehatan(r);
     else if (h === "keputusan") await muatKeputusan();
     else if (h === "early") await muatEarly();
     else if (h === "dagang") await muatDagang(r);
     else if (h === "cek") await muatCek();
     else if (h === "runner") await muatRunner();
     else if (h === "wallet") await muatWallet();
-    else if (h === "mikro") await muatMikro();
-    else if (h === "kol") await muatKol();
+    else if (h === "mikro") await muatMikro(); // hanya bila tab tersembunyi ini dibuka lewat #mikro
     else if (h === "agen") await muatAgen();
     spandukGagal(null);
   } catch (e) {
@@ -1611,6 +1841,8 @@ async function muat() {
   }
 }
 if (bacaHashCek()) pilihHal("cek", true); // tautan dari Telegram: #cek=<chain>:<ca>
+else if (location.hash === "#mikro") pilihHal("mikro", true); // tab Mikro tersembunyi — hanya bila diminta
+else if (location.hash === "#runner") pilihHal("runner", true); // tab Watchlist Runner tersembunyi (runner-watch mati) — hanya bila diminta
 muat();
 setInterval(muat, 30000);
 </script>

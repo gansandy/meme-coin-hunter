@@ -23,7 +23,7 @@ import type { Chain } from "../collectors/types.js";
 import { getSummary, resetPortfolio } from "../dagang/portofolio.js";
 import { onNotify, onNotifyArc, onNotifyPipa, onNotifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
-import { laporanCekToken } from "../belajar/cekToken.js";
+import { laporanCekToken, pecahTeksTelegram } from "../belajar/cekToken.js";
 import { barisHarianPraPump } from "../belajar/bukuPraPump.js";
 import {
   gmgnUrl,
@@ -96,38 +96,27 @@ export async function startBot(): Promise<boolean> {
 
   // Menu perintah "/" di Telegram (user 4 Sep 2026: "/live_on ini di mana?") — daftar
   // perintah utama agar muncul saat mengetik "/"; gagal mendaftar tidak menghentikan bot.
+  // 3 Okt 2026 (boss setuju menyederhanakan yang tidak terpakai): menu diringkas ke perintah inti. Handler lain TETAP jalan bila
+  // diketik (/status, /posisi, /scan, /thesis, /pantau, /walletq, /pemenang, /hasil, /trader, /live_on, /live_cek, /live_tes,
+  // /live_jual, /stop_gmgn, /live_konfirmasi, /kode_sinyal, /sinyal, /narasi, /papan, /kol, /rapor, /fomowallet, dst.).
+  // KOL = wallet (boss: "fitur ini dijadikan 1 saja dengan data wallet"): /kol, /rapor, /fomowallet keluar dari menu — /wallet kol memuat
+  // handle, kelas, rapor, X & follower per wallet. SAKLAR MATI uang nyata (/uji20_off, /live_off, /live_jual_semua, /stop_darurat) WAJIB
+  // tetap di menu (temuan peninjau 3 Okt: menu sempat menulis "/uji20 … | off" padahal handler /uji20 tidak mengenal "off").
   void bot.api
     .setMyCommands([
-      { command: "status", description: "Ringkasan bot & portofolio paper" },
-      { command: "posisi", description: "Posisi paper terbuka" },
+      { command: "cek", description: "Cek CA: filter, wallet bagus di dalam, X & proyek: /cek <CA> [chain]" },
+      { command: "kartu", description: "Chat ringkas: kartu yang disaring (/kartu semua | ringkas)" },
+      { command: "conviction", description: "Ringkasan kartu conviction" },
+      { command: "wallet", description: "Wallet bagus (+KOL) & beli di mana: /wallet [bagus|kol|semua] [chain]" },
+      { command: "laporan", description: "Laporan harian" },
+      { command: "jobs", description: "Status job bot & kueri lambat" },
       { command: "live", description: "Status dagang LIVE (uang sungguhan)" },
+      { command: "live_off", description: "Matikan dagang LIVE" },
+      { command: "live_jual_semua", description: "Jual SEMUA posisi live" },
+      { command: "stop_darurat", description: "Batalkan order / jual semua (paper)" },
       { command: "uji20", description: "Uji pemilik: /uji20 <CA> token pilihan → beli di support; /uji20 on" },
       { command: "uji20_off", description: "Matikan uji $20 (posisi tetap dijual di resistance)" },
       { command: "bdy", description: "Ikuti pilihan Badidoyo: posisi & PnL; /bdy on | /bdy off (live)" },
-      { command: "kartu", description: "Chat ringkas: kartu yang disaring (/kartu semua | ringkas)" },
-      { command: "pemenang", description: "Dompet pemenang pegang lama: /pemenang [solana|robinhood] (data saja)" },
-      { command: "live_on", description: "Nyalakan dagang LIVE (minta konfirmasi)" },
-      { command: "live_off", description: "Matikan dagang LIVE" },
-      { command: "live_cek", description: "Periksa kesiapan live: /live_cek <CA>" },
-      { command: "live_tes", description: "Uji beli kecil: /live_tes <chain> <CA> <usd>" },
-      { command: "live_jual", description: "Jual posisi live: /live_jual <id> <persen>" },
-      { command: "live_jual_semua", description: "Jual SEMUA posisi live" },
-      { command: "stop_gmgn", description: "Order stop GMGN (LimitOrder): daftar / batal <order_id>" },
-      { command: "live_konfirmasi", description: "Ganti mode: konfirmasi tombol / otomatis" },
-      { command: "laporan", description: "Laporan harian" },
-      { command: "hasil", description: "Hasil paper per varian: /hasil bsc 12" },
-      { command: "wallet", description: "Wallet bagus yang dipantau: /wallet bsc" },
-      { command: "trader", description: "Papan skor trader copyfomo: /trader 24" },
-      { command: "fomowallet", description: "Wallet trader Fomo (varian FW) & keunggulan waktu" },
-      { command: "fw_banding", description: "Uji pembanding FW vs alert copyfomo: /fw_banding 24" },
-      { command: "cek", description: "Cek kelayakan token: /cek <CA> [chain]" },
-      { command: "scan", description: "Minta kartu Rick/TokenScan di grup scan: /scan <CA> [chain]" },
-      { command: "thesis", description: "Thesis & caller KOL lintas sumber: /thesis <CA> [chain]" },
-      { command: "walletq", description: "Kualitas wallet pemegang (confirmation layer): /walletq <CA> [chain]" },
-      { command: "pantau", description: "Masukkan token ke watchlist runner (data mikro): /pantau <CA> [chain]" },
-      { command: "kode_sinyal", description: "Kode untuk memasang chat kedua penerima sinyal W/F/F4" },
-      { command: "sinyal", description: "Proposal terbaru" },
-      { command: "stop_darurat", description: "Batalkan order / jual semua (paper)" },
     ])
     .catch((err) => logger.warn({ err: String(err) }, "setMyCommands gagal"));
 
@@ -290,7 +279,9 @@ export async function startBot(): Promise<boolean> {
     const arg = (ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean);
     if (!arg[0]) { await ctx.reply("Pakai: /cek <alamat kontrak> [robinhood|bsc|base|solana]"); return; }
     await ctx.reply("Memeriksa…");
-    try { await ctx.reply((await laporanCekToken(arg[0], arg[1])).slice(0, 4000), { link_preview_options: { is_disabled: true } }); } catch (err) { await ctx.reply(`Gagal memeriksa: ${String(err).slice(0, 200)}`); }
+    // 3 Okt 2026: teks V2 (FILTER → ⭐ WALLET BAGUS → 𝕏 & PROYEK) dipecah per blok ≤ 3900 huruf — dulu .slice(0, 4000) diam-diam
+    // memotong blok wallet bagus di akhir pesan.
+    try { for (const bagian of pecahTeksTelegram(await laporanCekToken(arg[0], arg[1]))) await ctx.reply(bagian, { link_preview_options: { is_disabled: true } }); } catch (err) { await ctx.reply(`Gagal memeriksa: ${String(err).slice(0, 200)}`); }
   });
   // /scan <CA> [chain] — minta kartu Rick/TokenScan lewat grup scan (belajar/scanGrup.ts) lalu tampilkan HASIL
   // TERURAI + TEKS MENTAH. Teks mentah sengaja ikut supaya alias parser bisa diperbaiki dari kartu yang nyata.
@@ -341,7 +332,9 @@ export async function startBot(): Promise<boolean> {
       const { pantauTokenManual, tautanDashboardCek } = await import("../belajar/cekToken.js");
       const h = await pantauTokenManual(arg[0], arg[1], "telegram");
       if (!h.ok) { await ctx.reply(`✕ Tidak bisa memantau: ${h.alasan}`); return; }
-      await ctx.reply(`📡 ${h.sudahDipantau ? "Sudah dipantau" : "Dipantau"} (${h.chain}, token #${h.tokenId}${h.baru ? ", baru dibuat dari DexScreener" : ""}): ${h.alasan}. Data mikro terkumpul per menit — /cek lagi setelah 5–15 menit untuk Entry Score.\n${tautanDashboardCek(h.chain ?? "auto", arg[0])}`, { link_preview_options: { is_disabled: true } });
+      // 3 Okt 2026: kolektor mikro bisa MATI (MODE HANYA DATA) — jangan menjanjikan data yang tidak akan terkumpul
+      const ekor = h.peringatan ? `⚠️ ${h.peringatan}.` : "Data mikro terkumpul per menit — /cek lagi setelah 5–15 menit untuk Entry Score.";
+      await ctx.reply(`📡 ${h.sudahDipantau ? "Sudah dipantau" : "Dipantau"} (${h.chain}, token #${h.tokenId}${h.baru ? ", baru dibuat dari DexScreener" : ""}): ${h.alasan}. ${ekor}\n${tautanDashboardCek(h.chain ?? "auto", arg[0])}`, { link_preview_options: { is_disabled: true } });
     } catch (err) { await ctx.reply(`Gagal memantau: ${String(err).slice(0, 200)}`); }
   });
   // Thesis KOL (10 Sep 2026, rencana cari-runner §7): /thesis <CA> [chain] → gabungan caller lintas sumber, DB saja
@@ -849,15 +842,31 @@ export async function startBot(): Promise<boolean> {
     await ctx.reply(laporanNarasi(jam));
   });
 
-  // Daftar wallet bagus per chain: /wallet bsc
+  // WALLET GABUNGAN (3 Okt 2026, boss: "kol ini sama aja fungsinya dengan wallet ... intinya wallet"):
+  //   /wallet [bagus|kol|semua] [chain]  — roster wallet bagus (pilihan ∪ roster Fomo ∪ KOL dipercaya) + beli terakhir + beli 24 jam.
+  //   /wallet <chain>                     — sama dengan /wallet bagus <chain> (kebiasaan lama: argumen pertama = chain).
+  //   /wallet smart <chain>               — perilaku LAMA (wallet_watch walletSmart).
   bot.command("wallet", async (ctx) => {
-    const chain = (String(ctx.match ?? "").trim().split(/\s+/)[0] || "bsc").toLowerCase();
-    if (!["solana", "bsc", "base", "robinhood"].includes(chain)) {
-      await ctx.reply("Pakai: /wallet <bsc|robinhood|solana|base>");
+    const arg = String(ctx.match ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const CHAIN = ["solana", "bsc", "base", "robinhood", "arc"];
+    if (arg[0] === "smart") {
+      const chain = arg[1] || "bsc";
+      if (!["solana", "bsc", "base", "robinhood"].includes(chain)) { await ctx.reply("Pakai: /wallet smart <bsc|robinhood|solana|base>"); return; }
+      const { daftarWalletSmart } = await import("../belajar/walletSmart.js");
+      await ctx.reply(daftarWalletSmart(chain));
       return;
     }
-    const { daftarWalletSmart } = await import("../belajar/walletSmart.js");
-    await ctx.reply(daftarWalletSmart(chain));
+    let filter: "bagus" | "kol" | "semua" = "bagus";
+    let chain = "semua", adaFilter = false;
+    for (const a of arg) {
+      if (!adaFilter && (a === "bagus" || a === "kol" || a === "semua")) { filter = a; adaFilter = true; }
+      else if (a === "semua" || CHAIN.includes(a)) chain = a; // "/wallet kol semua" = filter kol, semua chain
+      else { await ctx.reply("Pakai: /wallet [bagus|kol|semua] [solana|bsc|robinhood|base]\nPerilaku lama: /wallet smart <chain>"); return; }
+    }
+    try {
+      const { kumpulkanWalletGabung, teksWalletGabung } = await import("../belajar/walletBagus.js");
+      for (const bagian of pecahTeksTelegram(teksWalletGabung(kumpulkanWalletGabung({ filter, chain })))) await ctx.reply(bagian, { link_preview_options: { is_disabled: true } });
+    } catch (err) { await ctx.reply(`Gagal membaca wallet: ${String(err).slice(0, 200)}`); }
   });
 
   // Ringkasan hasil per varian per chain: /hasil bsc 12  (user 4 Sep 2026: "bsc pastikan dicek")

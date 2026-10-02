@@ -23,6 +23,11 @@
 //
 // BATAS: maks `maksKartuPerJam` (baku 6) kartu/jam, satu kartu per (tweet, ticker), hanya posting yang lebih
 // muda dari `umurMaksJam`.
+//
+// ARAH POSTING (3 Okt 2026, boss: "call TP dari jemawut itu kalau dia bilang TP bukan signal masuk itu signal keluar. aneh juga ini
+// malah jadi signal"): `arahCall` (murni, per jendela ticker) memisahkan MASUK / KELUAR / INFO. Posting TP/jual/exit → kartu 🔴 TP/KELUAR
+// (kuota sendiri) yang menautkan call masuk sebelumnya, jenis kol_call dikoreksi ke 'tp'/'exit' tanpa zona, dan TIDAK menulis
+// tesis_ledger maupun zona TS. Parser lama (ekstrakCall/KATA_*/kelasDariPosting) TETAP BEKU — statistik roster membacanya ulang.
 // ============================================================================
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
@@ -41,6 +46,7 @@ import { nilaiSkorRugToken } from "./skorRugToken.js";
 
 const KV_ISTIRAHAT = "kol_call_instance_istirahat";  // {host: tsBolehLagi}
 const KV_KARTU_JAM = "kol_call_kartu_jam";           // number[] ms kartu terakhir
+const KV_KARTU_KELUAR_JAM = "kol_call_kartu_keluar_jam"; // number[] ms kartu 🔴 TP/KELUAR (kuota kolCall.maksKartuKeluarPerJam)
 const KV_CA_CACHE = "kol_call_ca_";                  // + TICKER → {chain, ca, pada}
 
 const JAM = 3_600_000;
@@ -343,6 +349,203 @@ export function ekstrakCallTicker(teks: string, tick: string): CallEkstrak {
     satuan: pakaiZona.length ? "mcap" : null,
     target: angkaTarget.length ? Math.max(...angkaTarget) : null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// 1b. ARAH POSTING — MASUK / KELUAR / INFO (3 Okt 2026). MURNI. Parser BARU (boleh diperbaiki), terpisah dari parser beku di atas.
+// ---------------------------------------------------------------------------
+export type ArahCall = "MASUK" | "KELUAR" | "INFO";
+export interface HasilArah {
+  arah: ArahCall;
+  /** KELUAR yang sekaligus menyebut rencana masuk ULANG ("TP 50%, sisa nunggu 20m") */
+  campuran: boolean;
+  alasan: string;
+  /** zona masuk ulang yang ia sebut sesudah kata keluar (bukan sinyal sekarang) */
+  zonaMasukUlang: number[];
+  /** zona masuk untuk arah MASUK (dipakai memulihkan zona posting tangga + "TP <angka>") */
+  zonaMasuk: number[];
+  /** MASUK yang menyebut level jual/stop ("cut 4m", "jual di 3m"): zonaMasuk = angka SEBELUM level itu dan WAJIB dipakai koreksiArah
+   *  (parser beku ikut memasukkan level jual/stop ke zona beli). */
+  zonaDariArah?: boolean;
+}
+
+/** Kata KELUAR kuat: TP/TP1/TPed, take/took profit, sold/sell, jual, exit, keluar, cut loss, "I'm out", secured, trim, ambil modal, free ride. */
+const RE_A_KELUAR = new RegExp(
+  "\\btp\\d*(?:'?d|ed|nya)?\\b|\\b(?:take|took|taking)\\s?profits?\\b|\\bprofits?\\s+taken\\b|\\bpartial\\s+tp\\b|\\blimit\\s+(?:sell|tp)\\b"
+  + "|\\bsold\\b|\\bsell(?:ing)?\\b|\\b(?:di)?jual\\w*|\\bexit(?!\\s?liq)\\w*|(?<!baru\\s)\\bkeluar\\b|\\bcut(?:\\s?loss)?\\b|\\bcutloss\\b"
+  + "|\\b(?:i'?m|im|fully|half|all)\\s+out\\b|\\bout\\s+dari\\b|\\bsecured\\b|\\btrim(?:med)?\\b|\\b(?:ambil|balik|tarik)\\s+modal\\b|\\bmodal\\s+aman\\b"
+  + "|\\bfree\\s?ride\\b|\\binit\\s+out\\b|\\bnyicil\\s+jual\\b",
+  "gi",
+);
+/** Kata untung lemah — KELUAR hanya bila tidak ada kata MASUK. */
+const RE_A_LEMAH = /\b(?:cuan|profit|panen|cukur)\w*/i;
+const RE_A_MASUK = /\b(?:call|ape[ds]?|aping|entry|entri|buy|bought|beli|masuk|(?:di)?serok\w*|akum\w*|dca|load(?:ed|ing)?|nambah|add(?:ed)?|terjemput|kejemput)\b/i;
+const RE_A_TUNGGU = /\b(?:nunggu|menunggu|tunggu|siap\s+tampung|tampung)\b/i;
+/** Rencana masuk ULANG sesudah kata keluar. "nunggu"/"tunggu" hanya dihitung bila diikuti zona. */
+const RE_A_ULANG = /\b(?:re-?entry|re-?buy|rebuy|buy\s?back|beli\s+lagi|masuk\s+lagi|(?:di)?serok\w*\s+lagi|load\s+lagi|tampung\s+lagi|nunggu|menunggu|tunggu|siap\s+tampung)\b/i;
+/** "TP 15m" / "take profit di 1B" / "target 20m" = LEVEL target pada posting rencana, bukan kata keluar. */
+const RE_TP_TARGET_G = /\b(?:tp\d?|take\s?profit|target)\s*(?:di|at|@|:|ke|to)?\s*\$?\d+(?:[.,]\d+)?\s*(?:k|rb|m|jt|juta|b|bn)\b/gi;
+const RE_TP_TARGET = new RegExp(RE_TP_TARGET_G.source, "i");
+/** "TP 15m" / "take profit di 1B" TANPA rencana masuk = level JUAL (boss 3 Okt: TP = sinyal keluar). "target 20m" saja tidak. */
+const RE_TP_LEVEL = /\b(?:tp\d?|take\s?profit)\s*(?:di|at|@|:|ke|to)?\s*\$?\d+(?:[.,]\d+)?\s*(?:k|rb|m|jt|juta|b|bn)\b/i;
+const RE_NEGASI = /(?:jangan|belum|blm|ga|gak|nggak|ngga|tidak|tdk|gk|don'?t|not|never|no)\s+$/i;
+/** TP yang SUDAH terjadi: "udah TP di 5m", "kena TP1", "TP di 6m done", "tp done", "TP1 $X hit" — diperiksa SEBELUM target dibuang. */
+const RE_TP_SELESAI = new RegExp(
+  "\\b(?:udah|sudah|uda|dah|sdh|telah|kena|hit)\\s+(?:tp\\d*|take\\s?profits?)\\b"
+  + "|\\b(?:tp\\d*|take\\s?profits?)\\b(?:(?!\\b(?:kalau|kalo|klo|jika|if|when|bila)\\b)[^.!?\\n]){0,24}?\\b(?:done|hit|kena|tercapai|kesentuh|tersentuh|achieved)\\b",
+  "i",
+);
+/** Kata keluar yang bisa menjadi LEVEL/RENCANA pada posting masuk ("TP 2x", "jual di 3m", "cut 4m", "exit plan di 10m"). Bentuk lain
+ *  (sold, took profit, TPed, secured, trimmed, I'm out, free ride, ambil modal, nyicil jual …) selalu aksi keluar. */
+const RE_A_KELUAR_NIAT = /^(?:tp\d*|take\s?profits?|limit\s+(?:sell|tp)|sell|(?:di)?jual\w*|exit\w*|keluar|cut(?:\s?loss)?|cutloss)$/i;
+/** Penanda aksi lampau/sekarang tepat sebelum kata keluar: "udah jual", "sekarang jual", "barusan cut". */
+const RE_A_LAMPAU_SEBELUM = /\b(?:udah|sudah|uda|dah|sdh|telah|barusan|just|already|sekarang|skrg|now)\s+(?:[\w$]+\s+)?$/i;
+/** Penanda aksi selesai/sekarang sesudah kata keluar: "TP 50% dulu", "jual now", "tp done" — kecuali di dalam syarat ("jual kalau udah 3x"). */
+const RE_A_LAMPAU_SESUDAH = /^(?:(?!\b(?:kalau|kalo|klo|jika|if|when|bila|pas|saat)\b)[^.!?\n]){0,20}?\b(?:dulu|done|now|sekarang|skrg|barusan|udah|sudah|tercapai)\b/i;
+/** Level/syarat SESUDAH kata keluar: "di 3m", "sebagian di 3m", "at 2x", "kalau close di bawah", "4m", "2x", "bertahap". */
+const RE_A_LEVEL_SESUDAH = /^\s*(?:(?:[\w%$]+\s+){0,3}?(?:di|at|@|ke|to|on|kalau|kalo|klo|jika|if|when|bila|pas|saat|once|setelah|after)\b|(?:[\w%$]+\s+){0,2}?\$?\d+(?:[.,]\d+)?\s*(?:k|rb|m|jt|juta|b|bn|x|×|%)?|(?:bertahap|sebagian|separuh|half|partial)\b)/i;
+/** Niat/syarat SEBELUM kata keluar: "will sell", "target jual", "kalau sentuh 10m ane jual". */
+const RE_A_LEVEL_SEBELUM = /\b(?:will|akan|mau|target|plan|rencana|nanti|kalau|kalo|klo|jika|if|when|bila)\b[^.!?\n]{0,25}$/i;
+/** Subjek ORANG LAIN tepat sebelum kata keluar ("banyak yang jual", "dev sold", "whales selling") — bukan aksi KOL. */
+const RE_A_SUBJEK_LAIN = /\b(?:yang|orang|org|pada|banyak|para|dev|devs|whales?|people|everyone|holders?|paperhands?|jeets?|they)\s+(?:[\w$]+\s+)?$/i;
+/** Penanda konteks MASUK sebelum kata keluar (kata masuk/tunggu/rencana). Kata masuk yang didahului "dari/sejak/avg" = rujukan lampau. */
+const RE_A_KONTEKS_MASUK_G = /\b(?:call|ape[ds]?|aping|entry|entri|buy|bought|beli|masuk|(?:di)?serok\w*|akum\w*|dca|load(?:ed|ing)?|nambah|add(?:ed)?|terjemput|kejemput|nunggu|menunggu|tunggu|siap\s+tampung|tampung|zona|support|rencana|plan|watch\s?list)\b/gi;
+
+interface KataKeluar { index: number; kata: string; level: boolean; potong: number }
+
+/** Semua kata keluar (bukan negasi, bukan subjek orang lain, bukan "sell pressure"/"cut the noise"), dengan tanda LEVEL: bentuk niat +
+ *  syarat/level sesudahnya ATAU niat/syarat sebelumnya. `potong` = awal bagian level (angka sebelum ini = zona beli). */
+function daftarKeluar(t: string): KataKeluar[] {
+  const out: KataKeluar[] = [];
+  for (const m of t.matchAll(RE_A_KELUAR)) {
+    const i = m.index!, kata = m[0], j = i + kata.length;
+    const sebelum = t.slice(Math.max(0, i - 30), i), sesudah = t.slice(j, j + 30);
+    if (RE_NEGASI.test(t.slice(Math.max(0, i - 10), i))) continue;
+    if (RE_A_SUBJEK_LAIN.test(sebelum)) continue;
+    if (/^sell(?:ing)?$/i.test(kata) && /^\s*(?:pressure|walls?|off|side|orders?|tax|signal)\b/i.test(sesudah)) continue;
+    if (/^cut$/i.test(kata) && /^\s*(?:the|this|that|off|out|it|through)\b/i.test(sesudah)) continue;
+    const niat = RE_A_KELUAR_NIAT.test(kata.trim()) && !RE_A_LAMPAU_SEBELUM.test(sebelum) && !RE_A_LAMPAU_SESUDAH.test(sesudah);
+    const mSebelum = niat ? sebelum.match(RE_A_LEVEL_SEBELUM) : null;
+    const level = niat && (!!mSebelum || RE_A_LEVEL_SESUDAH.test(sesudah));
+    out.push({ index: i, kata, level, potong: mSebelum ? i - sebelum.length + mSebelum.index! : i });
+  }
+  return out;
+}
+
+/** Ada konteks MASUK sebelum indeks `i`: kata masuk/tunggu/rencana (bukan negasi, bukan "dari entry") atau tangga turun. */
+function konteksMasukSebelum(t: string, i: number): boolean {
+  const awal = t.slice(0, i);
+  for (const m of awal.matchAll(RE_A_KONTEKS_MASUK_G)) {
+    const pre = awal.slice(Math.max(0, m.index! - 12), m.index!);
+    if (RE_NEGASI.test(pre) || /(?:dari|from|sejak|since|avg|rata-?rata)\s*$/i.test(pre)) continue;
+    return true;
+  }
+  const z = pindaiAngka(awal).zona;
+  return z.length >= 2 && z.every((v, k) => k === 0 || v <= z[k - 1]!) && z[0]! > z[z.length - 1]!;
+}
+
+/**
+ * Potongan teks milik satu ticker pada posting multi-ticker: dari pemisah sesudah ticker sebelumnya sampai pemisah sebelum ticker
+ * berikutnya ("sold $ARGUS, aped $PONS" → "sold $ARGUS," dan " aped $PONS"). Tanpa pemisah (",", ";", "|", baris baru, titik akhir
+ * kalimat, "dan/and/&/terus/lalu/then") segmen di antara dua ticker dipakai bersama. Satu ticker → seluruh teks.
+ */
+export function jendelaTicker(teks: string, tick?: string | null): string {
+  if (!tick) return teks;
+  const pos: Array<{ t: string; i: number; j: number }> = [];
+  for (const m of teks.matchAll(RE_TICKER)) { const sym = m[1]!.toUpperCase(); if (!BUKAN_TICKER.has(sym)) pos.push({ t: sym, i: m.index!, j: m.index! + m[0].length }); }
+  if (pos.length <= 1) return teks;
+  const idx = pos.findIndex((x) => x.t === tick.toUpperCase());
+  if (idx < 0) return teks;
+  const pisah = (a: number, b: number): number => {
+    const m = teks.slice(a, b).match(/[,;|\n]|\.(?=\s|$)|\s(?:dan|and|&|terus|lalu|then)\s/i);
+    return m ? a + m.index! + m[0].length : -1;
+  };
+  let awal = 0, akhir = teks.length;
+  if (idx > 0) { const sb = pos[idx - 1]!, c = pisah(sb.j, pos[idx]!.i); awal = c >= 0 ? c : sb.j; }
+  if (idx < pos.length - 1) { const sd = pos[idx + 1]!, c = pisah(pos[idx]!.j, sd.i); akhir = c >= 0 ? c : sd.i; }
+  return teks.slice(awal, akhir);
+}
+
+function nilaiArah(w: string): HasilArah & { kosong: boolean } {
+  const info = (alasan: string, kosong = false) => ({ arah: "INFO" as const, campuran: false, alasan, zonaMasukUlang: [], zonaMasuk: [], kosong });
+  // 1. peringatan rug/scam → INFO (bukan ajakan masuk, bukan kabar jual)
+  if (KATA_PERINGATAN.test(w)) return info("peringatan rug/scam");
+  // 2. TP yang SUDAH terjadi ("udah TP di 5m", "kena TP1 di 6m", "TP di 6m done") → KELUAR, diperiksa sebelum "TP <angka>" dibuang
+  const mSel = w.match(RE_TP_SELESAI);
+  // target "TP/target <angka>" diganti spasi SEPANJANG aslinya (indeks tetap sejajar w); "limit TP di 1B" dibiarkan = kata keluar
+  const tanpaTarget = w.replace(RE_TP_TARGET_G, (x: string, off: number) => (/limit\s+$/i.test(w.slice(Math.max(0, off - 8), off)) ? x : " ".repeat(x.length)));
+  const retro = RE_RETRO.test(w);
+  const semua = daftarKeluar(tanpaTarget);
+  // kata keluar berbentuk LEVEL pada rencana masuk ("serok 5m - 4.5m, cut 4m", "beli di 1m, jual di 3m", "TP 2x") bukan aksi keluar —
+  // kecuali posting retrospektif ("dah 3x … TP sebagian")
+  const rencana = (x: KataKeluar) => x.level && !retro && konteksMasukSebelum(w, x.index);
+  const k = mSel ? { index: mSel.index!, kata: mSel[0] } : semua.find((x) => !rencana(x)) ?? null;
+  // 3. cerita hasil sesudah naik tanpa kata keluar → INFO
+  if (retro && !k) return info("cerita hasil (retrospektif)");
+  // 4. kata keluar → KELUAR; campuran bila sesudahnya ada rencana masuk ulang (re-entry/serok lagi, atau nunggu + zona)
+  if (k) {
+    const sisa = tanpaTarget.slice(k.index + k.kata.length);
+    const u = sisa.match(RE_A_ULANG);
+    const zonaU = u ? pindaiAngka(sisa.slice(u.index!)).zona : [];
+    const campuran = !!u && (zonaU.length > 0 || !/^(?:nunggu|menunggu|tunggu|siap\s+tampung)$/i.test(u[0]));
+    return { arah: "KELUAR", campuran, alasan: `${mSel ? "TP sudah terjadi" : "kata keluar"} "${k.kata.trim()}"${campuran ? ` + rencana masuk ulang "${u![0]}"` : ""}`, zonaMasukUlang: campuran ? zonaU : [], zonaMasuk: [], kosong: false };
+  }
+  // 5. semua kata keluar = LEVEL jual/stop pada rencana masuk → MASUK; zona beli = angka SEBELUM level pertama
+  if (semua.length) {
+    const potong = Math.min(...semua.map((x) => x.potong));
+    return { arah: "MASUK", campuran: false, alasan: `rencana masuk + level jual/stop "${semua[0]!.kata.trim()}"`, zonaMasukUlang: [], zonaMasuk: pindaiAngka(w.slice(0, potong)).zona, zonaDariArah: true, kosong: false };
+  }
+  const { zona } = pindaiAngka(w);
+  const adaTangga = zona.length >= 2 && zona.every((v, i) => i === 0 || v <= zona[i - 1]!) && zona[0]! > zona[zona.length - 1]!;
+  const m = w.match(RE_A_MASUK);
+  // 6. tangga/zona + "TP <angka>" (tanpa kata keluar) → MASUK dengan target
+  if (RE_TP_TARGET.test(w) && (adaTangga || (zona.length >= 1 && (KATA_RENCANA.test(w) || !!m)))) return { arah: "MASUK", campuran: false, alasan: "tangga/zona + target TP", zonaMasukUlang: [], zonaMasuk: zona, kosong: false };
+  // 7. "TP di X" TANPA rencana masuk = level jual → KELUAR (boss: "kalau dia bilang TP bukan signal masuk itu signal keluar")
+  if (RE_TP_LEVEL.test(w)) return { arah: "KELUAR", campuran: false, alasan: `level TP "${w.match(RE_TP_LEVEL)![0].trim()}" tanpa rencana masuk`, zonaMasukUlang: [], zonaMasuk: [], kosong: false };
+  // 8. kata untung lemah (cuan/profit/panen/cukur) tanpa kata masuk → KELUAR
+  if (RE_A_LEMAH.test(w) && !m && !(RE_A_TUNGGU.test(w) && zona.length)) return { arah: "KELUAR", campuran: false, alasan: `kata untung "${w.match(RE_A_LEMAH)![0]}" tanpa kata masuk`, zonaMasukUlang: [], zonaMasuk: [], kosong: false };
+  // 9. kata masuk / nunggu + zona / tangga turun / kata rencana + zona ("zona 3m", "support 3m", "watch list 3m") → MASUK
+  if (m) return { arah: "MASUK", campuran: false, alasan: `kata masuk "${m[0]}"`, zonaMasukUlang: [], zonaMasuk: zona, kosong: false };
+  if (RE_A_TUNGGU.test(w) && zona.length) return { arah: "MASUK", campuran: false, alasan: "nunggu + zona", zonaMasukUlang: [], zonaMasuk: zona, kosong: false };
+  if (adaTangga) return { arah: "MASUK", campuran: false, alasan: "tangga turun", zonaMasukUlang: [], zonaMasuk: zona, kosong: false };
+  if (zona.length && KATA_RENCANA.test(w)) return { arah: "MASUK", campuran: false, alasan: `kata rencana "${w.match(KATA_RENCANA)![0]}" + zona`, zonaMasukUlang: [], zonaMasuk: zona, kosong: false };
+  return info("tanpa kata masuk/keluar", true);
+}
+
+/**
+ * FUNGSI MURNI — arah satu posting untuk satu ticker. Prioritas: peringatan → INFO · TP sudah terjadi → KELUAR · retrospektif tanpa kata
+ * keluar → INFO · kata keluar yang BUKAN level rencana → KELUAR (+campuran) · kata keluar yang semuanya level jual/stop sesudah kata masuk
+ * / tangga ("serok 5m - 4.5m, cut 4m", "beli 1m, jual di 3m", "TP 2x") → MASUK · tangga/zona + "TP <angka>" → MASUK · "TP <angka>" tanpa
+ * rencana → KELUAR · kata untung lemah tanpa kata masuk → KELUAR · kata masuk / nunggu+zona / tangga / kata rencana + zona → MASUK · selain
+ * itu INFO, kecuali parser lama menyebutnya rencana/sudah-beli (`eT`) → MASUK. Multi-ticker dinilai per jendela (jendelaTicker); jendela
+ * tanpa kata arah memakai arah seluruh posting. zonaMasuk untuk MASUK: zona ticker dari ekstrakCallTicker (`eT`) bila ada — KECUALI
+ * posting menyebut level jual/stop (zonaDariArah: angka sebelum level itu saja).
+ */
+export function arahCall(teks: string, eT?: CallEkstrak | null, tick?: string | null): HasilArah {
+  const penuh = String(teks ?? "");
+  const w = jendelaTicker(penuh, tick);
+  let h = nilaiArah(w);
+  if (h.kosong && w !== penuh) { const hp = nilaiArah(penuh); if (!hp.kosong) h = { ...hp, alasan: `${hp.alasan} (seluruh posting)` }; }
+  // tanpa kata arah sama sekali: ikuti parser lama bila ia menyebut rencana/sudah-beli ("ane hold", "masih hold") — dulu tetap dikartu CALL
+  if (h.kosong && (eT?.jenis === "rencana" || eT?.jenis === "sudah-beli")) h = { ...h, arah: "MASUK", alasan: `parser lama: ${eT.jenis}`, zonaMasuk: [...eT.zona] };
+  const { kosong: _k, ...hasil } = h;
+  void _k;
+  if (hasil.arah === "MASUK" && eT?.zona.length && !hasil.zonaDariArah) hasil.zonaMasuk = [...eT.zona];
+  return hasil;
+}
+
+/**
+ * FUNGSI MURNI — ekstraksi yang DISIMPAN ke kol_call sesudah arah diketahui: KELUAR → jenis 'tp' (atau 'exit' bila parser lama sudah
+ * exit) tanpa zona (angka di posting TP adalah level jual, bukan zona beli); MASUK yang parser lama anggap 'tp'/'exit'/'sebut' atau yang
+ * menyebut level jual/stop (zonaDariArah) → 'rencana' (sudah-beli tetap) dengan zona beli dari arah; selain itu apa adanya.
+ */
+export function koreksiArah(eT: CallEkstrak, a: HasilArah): CallEkstrak {
+  if (a.arah === "KELUAR") return { ...eT, jenis: eT.jenis === "exit" ? "exit" : "tp", zona: [], zonaLo: null, zonaHi: null, satuan: null };
+  if (a.arah === "MASUK" && (eT.jenis === "tp" || eT.jenis === "exit" || a.zonaDariArah)) {
+    const z = a.zonaDariArah ? a.zonaMasuk : eT.zona.length ? eT.zona : a.zonaMasuk;
+    return { ...eT, jenis: eT.jenis === "sudah-beli" ? "sudah-beli" : "rencana", zona: z, zonaLo: z.length ? Math.min(...z) : null, zonaHi: z.length ? Math.max(...z) : null, satuan: z.length ? "mcap" : null };
+  }
+  return eT;
 }
 
 // ---------------------------------------------------------------------------
@@ -981,10 +1184,16 @@ export function gerbangRingkas(tok: TokenCall): string {
 
 const escH = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+const LABEL_JENIS: Record<string, string> = { rencana: "RENCANA", "sudah-beli": "SUDAH BELI" };
+
+/** Kartu CALL MASUK (rencana / sudah beli) atau PERINGATAN (3 Okt 2026: judul tidak lagi "CALL" untuk peringatan). */
 export function formatKartuCall(b: BarisCall): string {
   const t = b.tok;
   const baris: string[] = [];
-  baris.push(`📣 <b>CALL @${escH(b.handle)}</b> · ${b.e.jenis.toUpperCase()} $${escH(b.ticker || t.symbol || "?")}${t.chain ? ` (${t.chain})` : ""}${t.mcap != null ? ` · MC ${fmtUsd(t.mcap)}` : ""}`);
+  const tokenTeks = `$${escH(b.ticker || t.symbol || "?")}${t.chain ? ` (${t.chain})` : ""}${t.mcap != null ? ` · MC ${fmtUsd(t.mcap)}` : ""}`;
+  baris.push(b.e.jenis === "peringatan"
+    ? `⚠️ <b>PERINGATAN @${escH(b.handle)}</b> · ${tokenTeks}`
+    : `🟢 <b>CALL MASUK @${escH(b.handle)}</b> · ${LABEL_JENIS[b.e.jenis] ?? b.e.jenis.toUpperCase()} ${tokenTeks}`);
   baris.push(`"${escH(b.teks.slice(0, 280))}"`);
   baris.push(`waktu posting: ${wib(b.waktu)}${b.url ? ` · ${escH(b.url)}` : ""}`);
   if (t.ca) baris.push(`CA: <code>${t.ca}</code>`);
@@ -1007,6 +1216,54 @@ export function formatKartuCall(b: BarisCall): string {
 
 function kartuJamIni(now: number): number[] {
   return kvGetJson<number[]>(KV_KARTU_JAM, []).filter((t) => now - t < JAM);
+}
+function kartuKeluarJamIni(now: number): number[] {
+  return kvGetJson<number[]>(KV_KARTU_KELUAR_JAM, []).filter((t) => now - t < JAM);
+}
+
+export interface CallSebelumnya { id: number; handle: string; waktu: number; jenis: string; zona_lo: number | null; zona_hi: number | null; zona_json: string | null; mcap_saat: number | null; url: string | null }
+
+/**
+ * Call MASUK (rencana / sudah-beli) sebelum posting keluar ini. Utama: token yang sama (idx_kol_call_token), handle yang sama didahulukan.
+ * Cadangan bila CA kosong / tak ketemu: handle + ticker 30 hari (idx_kol_call_handle). Maks 3 baris.
+ */
+export function callMasukSebelumnya(db: Database.Database, chain: string | null, ca: string | null, handle: string, ticker: string | null, waktu: number): CallSebelumnya[] {
+  const kolom = "id, handle, waktu, jenis, zona_lo, zona_hi, zona_json, mcap_saat, url";
+  try {
+    let rows: CallSebelumnya[] = [];
+    if (chain && ca) rows = db.prepare(`SELECT ${kolom} FROM kol_call WHERE chain = ? AND ca = ? AND waktu < ? AND jenis IN ('rencana','sudah-beli') ORDER BY waktu DESC LIMIT 10`).all(chain, ca, waktu) as CallSebelumnya[];
+    if (!rows.length && ticker) rows = db.prepare(`SELECT ${kolom} FROM kol_call WHERE handle = ? AND ticker = ? AND waktu >= ? AND waktu < ? AND jenis IN ('rencana','sudah-beli') ORDER BY waktu DESC LIMIT 10`)
+      .all(handle, ticker, waktu - 30 * 24 * JAM, waktu) as CallSebelumnya[];
+    const h = handle.toLowerCase();
+    return rows.sort((a, b) => Number(b.handle.toLowerCase() === h) - Number(a.handle.toLowerCase() === h) || b.waktu - a.waktu).slice(0, 3);
+  } catch { return []; }
+}
+
+/** FUNGSI MURNI — kartu 🔴 TP/KELUAR: kutipan, call masuk sebelumnya (MC saat call → kini), level & rencana masuk ulang yang ia sebut. */
+export function susunKartuKeluar(b: BarisCall, sebelumnya: CallSebelumnya[], arah?: HasilArah | null): string {
+  const t = b.tok;
+  const baris = [
+    `🔴 <b>TP/KELUAR @${escH(b.handle)}</b> · $${escH(b.ticker || t.symbol || "?")}${t.chain ? ` (${t.chain})` : ""}${t.mcap != null ? ` · MC kini ${fmtUsd(t.mcap)}` : ""}`,
+    `"${escH(b.teks.slice(0, 280))}"`,
+    `waktu posting: ${wib(b.waktu)}${b.url ? ` · ${escH(b.url)}` : ""}`,
+  ];
+  const h = b.handle.toLowerCase();
+  const milik = sebelumnya.filter((x) => x.handle.toLowerCase() === h), lain = sebelumnya.filter((x) => x.handle.toLowerCase() !== h);
+  const u = milik[0];
+  if (u) {
+    let zona: number[] = [];
+    try { const z = JSON.parse(u.zona_json ?? "[]") as unknown; if (Array.isArray(z)) zona = z.filter((v): v is number => typeof v === "number"); } catch { /* biarkan */ }
+    const zonaTeks = zona.length ? zona.map((z) => fmtUsd(z)).join("→") : u.zona_hi != null ? `${fmtUsd(u.zona_hi)}${u.zona_lo != null && u.zona_lo !== u.zona_hi ? `→${fmtUsd(u.zona_lo)}` : ""}` : "";
+    const rasio = u.mcap_saat && t.mcap ? t.mcap / u.mcap_saat : null;
+    baris.push(`↩ call masuk sebelumnya: ${wib(u.waktu)} ${LABEL_JENIS[u.jenis] ?? u.jenis.toUpperCase()}${zonaTeks ? ` zona ${zonaTeks}` : ""}${u.mcap_saat ? ` · MC saat call ${fmtUsd(u.mcap_saat)}` : ""}${rasio !== null ? ` → kini ${rasio.toFixed(2).replace(".", ",")}×` : ""}${u.url ? ` · ${escH(u.url)}` : ""}`);
+  } else baris.push(`↩ call masuk sebelumnya dari @${escH(b.handle)} tidak tercatat (sebelum pemantauan / tanpa CA)`);
+  if (lain.length) baris.push(`   (juga di-call ${lain.slice(0, 2).map((x) => `@${escH(x.handle)} ${wib(x.waktu)}`).join(", ")})`);
+  const lv = [b.e.target != null ? `🎯 level yang ia sebut: ${fmtUsd(b.e.target)}` : null,
+    arah?.zonaMasukUlang.length ? `↪ rencana masuk ulang yang ia sebut: zona ${arah.zonaMasukUlang.map((z) => fmtUsd(z)).join(" → ")} (bukan sinyal sekarang)` : null].filter(Boolean);
+  if (lv.length) baris.push(lv.join(" · "));
+  if (t.ca) baris.push(`CA: <code>${t.ca}</code>`);
+  baris.push(`Ini sinyal KELUAR dari @${escH(b.handle)}, BUKAN sinyal masuk. Tidak ada posisi dibuka.`);
+  return baris.join("\n");
 }
 
 // ---------------------------------------------------------------------------
@@ -1152,29 +1409,39 @@ export async function kolCallTick(): Promise<void> {
           const sudah = db.prepare("SELECT 1 FROM kol_call WHERE handle = ? AND tweet_id = ? AND ticker = ?").get(handle, p.tweetId, tick ?? "");
           if (sudah) continue;
           const eT = tick ? ekstrakCallTicker(p.teks, tick) : e;   // zona milik ticker ini saja
+          // ARAH (3 Okt 2026): TP/jual/exit = KELUAR, bukan sinyal masuk. Yang disimpan = ekstraksi terkoreksi arah.
+          const arah = arahCall(p.teks, eT, tick);
+          const eSimpan = koreksiArah(eT, arah);
           // Resolusi LUAS: token yang belum pernah masuk semesta kita ikut dicari (DexScreener → Gecko),
           // ditulis ke `tokens`, dan dipantau 7 hari — inilah penutup 59 posting yang hilang 17 Sep.
           const { tok, sebutan } = await resolusiTokenLuas(tick, eT.ca[0] ?? null, eT.chain ?? p.chain,
             { handle, tweetId: p.tweetId, waktu: p.waktu }, now,
-            { chainPasti: eT.chainPasti, zonaHi: eT.zonaHi, db });
+            { chainPasti: eT.chainPasti, zonaHi: eSimpan.zonaHi ?? eT.zonaHi, db });
           if (sebutan?.ambigu) nAmbigu++;
           else if (sebutan && !sebutan.utama) nTakPetak++;
           else if (sebutan?.utama && tok.tokenId) nBaruPetak++;
-          const layakKartu = (eT.jenis !== "sebut") && !!(tok.ca || tok.tokenId) && kartuJamIni(now).length < c.maksKartuPerJam;
+          // kartu: MASUK (kuota lama, bukan 'sebut') · KELUAR (kuota sendiri) · peringatan (kartu INFO, kuota lama). 'sebut' tanpa kartu.
+          const adaToken = !!(tok.ca || tok.tokenId);
+          const jenisKartu: "masuk" | "keluar" | "peringatan" | null = !adaToken ? null
+            : arah.arah === "KELUAR" ? (kartuKeluarJamIni(now).length < c.maksKartuKeluarPerJam ? "keluar" : null)
+            : arah.arah === "MASUK" ? (eSimpan.jenis !== "sebut" && kartuJamIni(now).length < c.maksKartuPerJam ? "masuk" : null)
+            : eSimpan.jenis === "peringatan" && kartuJamIni(now).length < c.maksKartuPerJam ? "peringatan" : null;
           const b: BarisCall = {
             handle, tweetId: p.tweetId, waktu: p.waktu, teks: p.teks, url: p.url,
-            ticker: tick ?? "", tickerSemua: eT.ticker, e: eT, tok, backfill: false, kartu: layakKartu, tesisId: null,
+            ticker: tick ?? "", tickerSemua: eT.ticker, e: eSimpan, tok, backfill: false, kartu: !!jenisKartu, tesisId: null,
           };
-          b.tesisId = catatTesisDariCall(db, b, now);
+          // tesis & zona TS hanya untuk call MASUK — posting TP/KELUAR/INFO bukan rencana beli
+          if (arah.arah === "MASUK") b.tesisId = catatTesisDariCall(db, b, now);
           const id = simpanCall(db, b, now);
           if (!id) continue;
           nBaris++;
-          catatZonaUntukTs(b);
-          if (layakKartu) {
-            const teks = formatKartuCall(b);
+          if (arah.arah === "MASUK") catatZonaUntukTs(b);
+          if (jenisKartu) {
+            const teks = jenisKartu === "keluar" ? susunKartuKeluar(b, callMasukSebelumnya(db, tok.chain ?? eT.chain, tok.ca, handle, tick, p.waktu), arah) : formatKartuCall(b);
             notifyPipa(c.topik, teks);
             if (tok.chain === "arc") notifyArc(teks);
-            const daftar = kartuJamIni(now); daftar.push(now); kvSetJson(KV_KARTU_JAM, daftar);
+            if (jenisKartu === "keluar") { const d = kartuKeluarJamIni(now); d.push(now); kvSetJson(KV_KARTU_KELUAR_JAM, d); }
+            else { const daftar = kartuJamIni(now); daftar.push(now); kvSetJson(KV_KARTU_JAM, daftar); }
             nKartu++;
           }
           await tidur(1_000);  // DexScreener & instance: ≤ 1 permintaan/detik
@@ -1205,15 +1472,18 @@ export function ringkasRekamJejak(handle = "lordjewawut", db: Database.Database 
     "SELECT jenis, zona_hi, zona_sentuh_pada, dasar_ukur, puncak_24j, puncak_7h, dasar_7h FROM kol_call WHERE handle = ? ORDER BY waktu",
   ).all(handle) as Array<{ jenis: string; zona_hi: number | null; zona_sentuh_pada: number | null; dasar_ukur: number | null; puncak_24j: number | null; puncak_7h: number | null; dasar_7h: number | null }>;
   if (!rows.length) return `Belum ada call tercatat untuk @${handle}.`;
-  const terukur = rows.filter((r) => r.dasar_ukur != null && r.puncak_7h != null);
+  // 3 Okt 2026: posting TP/KELUAR bukan call — hasil dihitung atas call MASUK saja; jumlah keduanya ditulis terpisah
+  const masuk = rows.filter((r) => r.jenis === "rencana" || r.jenis === "sudah-beli");
+  const keluar = rows.filter((r) => r.jenis === "tp" || r.jenis === "exit");
+  const terukur = masuk.filter((r) => r.dasar_ukur != null && r.puncak_7h != null);
   const x2 = terukur.filter((r) => r.puncak_7h! / r.dasar_ukur! >= 2).length;
   const turun90 = terukur.filter((r) => r.dasar_7h != null && r.dasar_7h / r.dasar_ukur! <= 0.1).length;
-  const zonaDisebut = rows.filter((r) => r.zona_hi != null);
+  const zonaDisebut = masuk.filter((r) => r.zona_hi != null);
   const tidakSentuh = zonaDisebut.filter((r) => r.zona_sentuh_pada == null).length;
   const rasio = terukur.map((r) => r.puncak_7h! / r.dasar_ukur!).sort((a, b) => a - b);
   const median = rasio.length ? rasio[Math.floor(rasio.length / 2)]! : null;
   return [
-    `📜 Rekam jejak @${handle}: ${rows.length} call tercatat (${terukur.length} terukur penuh).`,
+    `📜 Rekam jejak @${handle}: ${rows.length} posting bertoken — call MASUK ${masuk.length} (${terukur.length} terukur penuh) · posting TP/KELUAR ${keluar.length} · lain ${rows.length - masuk.length - keluar.length}.`,
     `≥2× dari dasar dalam 7 hr: ${x2}/${terukur.length} · −90 % dalam 7 hr: ${turun90}/${terukur.length}`,
     `median puncak 7 hr: ${median ? `${median.toFixed(2)}×` : "?"} · zona disebut: ${zonaDisebut.length}, tak tersentuh: ${tidakSentuh}`,
     "Angka ini hanya dari data kita sendiri; call di luar cakupan snapshot tidak dihitung (lihat docs/riset/rekam-jejak-jewawut.md).",

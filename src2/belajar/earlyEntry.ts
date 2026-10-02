@@ -95,6 +95,8 @@ export interface Pantau {
   chain: string; ca: string; sym: string; mulai: number; anchorHarga: number; acuanMc: number | null; pemicu: string;
   feeSol: number | null; mc: number | null; likuiditas: number | null; lahirMs: number | null; holder: NilaiHolder | null; copycat: string | null; copycatDicek: boolean;
   infoPada: number; lilinTs: number;
+  /** 3 Okt 2026: ringkasan wallet bagus satu baris saat kartu early (penilaiWalletTelegram.ringkasSatuBaris) — ditampilkan di kartu ENTRY. */
+  dompet?: string;
 }
 const KUNCI = "early_pantau";
 
@@ -153,6 +155,7 @@ export async function earlyEntryTick(nowMs = Date.now()): Promise<{ pantau: numb
       t3.fee.teks, t3.likuiditasUmur.teks, t3.copycatDistribusi.teks,
       `④ hammer + volume ✅ di zona ${Math.round((1 - ZONA_ATAS_X) * 100)}–${Math.round((1 - ZONA_BAWAH_X) * 100)} % di bawah acuan${p.acuanMc ? ` (MC ${k$(p.acuanMc)})` : ""} · low ${c.low.toPrecision(3)}`,
       `🎯 batal bila tutup di bawah ${CUT_X}× acuan · pemicu awal: ${esc(p.pemicu)}`,
+      ...(p.dompet ? [`${p.dompet} (saat kartu early)`] : []),
       `<code>${p.ca}</code>`,
     ].join("\n"));
     notifyPipa("early", teks);

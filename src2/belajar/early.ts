@@ -5,14 +5,20 @@
 //   ① wallet fresh banyak  ② saldo SOL top holder kecil (farming)  ③ holder curiga (>2 %/wallet, saldo seragam, funder sama)
 //   ④ sudah pump jauh sejak sinyal.
 // Kartu → topik early; dicatat ke buku_call (sumber 'early') supaya hasilnya dinilai otomatis.
-import { getDb, kvGet, kvSet, kvGetJson, kvSetJson } from "../db/database.js";
+// GERBANG WALLET BAGUS (3 Okt 2026, boss: "setelah dapat token alpha maka dicek ... kalau ada wallet2 tertentu bagus yang ada di dalamnya
+// baru masuk ke early degen ... kecuali dari badi. tetap masuk tapi harus dikasi keterangan"): sesudah cek umur, token wajib memuat
+// ≥ early.dompet.minWallet wallet roster (penilaiWalletTelegram.ts) di top trader/holder GMGN (100) atau beli terekam bot; pilihan Badi
+// tetap lolos dengan keterangan ⚪. Kartu memuat blok ⭐ WALLET BAGUS DI DALAM (MC masuk, $ beli, floating, status) + identitas KOL;
+// semua kartu early (termasuk Badi tanpa wallet bagus) diantre riset X → kartu 𝕏 KOL DI X menyusul (xRiset.kirimSusulanXEarly); baris early
+// diambil pembaca X sesudah narasi/conviction; bila tidak bisa dicek, kartu menulis alasannya.
+import { getDb, kvDel, kvGet, kvSet, kvGetJson, kvSetJson } from "../db/database.js";
 import { getConfig } from "../config.js";
 import type { Chain } from "../collectors/types.js";
 import { fetchSecurityOpen, fetchTokenInfo, fetchTopHoldersMentah, fetchTopTradersMentah } from "../collectors/gmgnOpen.js";
 import { nilaiSaringan, labelPendek } from "./conviction.js";
 import { nilaiHolderNewPair, type HolderMentah, type NilaiHolder } from "./bukuCallWallet.js";
 import { bacaRaporKol } from "./kolRapor.js";
-import { ambilPosisi, teksPosisi, ukuranBeliUsd } from "./posisiKol.js";
+import { ambilPosisi, teksPosisi, ukuranBeliUsd, type PosisiKol } from "./posisiKol.js";
 import { notifyPipa } from "../events.js";
 import { denganTautan } from "../pipa/kartu.js";
 import { logger } from "../util/logger.js";
@@ -20,6 +26,12 @@ import { daftarTopTier } from "./topTier.js";
 import { cekAkunX, nilaiAkunX } from "./akunX.js";
 import { bacaPilihanJempol, uraiPesanBdy, type PesanBdy, ZONA_ATAS_X, ZONA_BAWAH_X } from "../dagang/bdy.js";
 import { cekTigaPertama, cekCopycat, feeSolSetara, tambahPantau, anchorPantau } from "./earlyEntry.js";
+import {
+  handleKeRoster, labelVonis, muatKonteks, normDompet, posisiWalletBagus, profilHandle, putusanGerbangEarly, ringkasDompet, ringkasSatuBaris, rosterBagus, suplaiDari,
+  tambahDariBot, teksIdentitas, teksPosisiWallet, urutPosisi, vonisHandle, floatingPct, mcTeks, pctTeks, usdId,
+  type AnggotaBagus, type PosisiWallet, type ProfilHandle, type PutusanGerbang,
+} from "./penilaiWalletTelegram.js";
+import { antreXRiset, catatTungguXEarly, kirimSusulanXEarly, statusAntreXRiset } from "./xRiset.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}k`);
@@ -106,12 +118,14 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
      WHERE id > ? AND chain IS NOT NULL AND aksi IN ('buy','call') AND jenis_caller != 'bot' AND sumber NOT IN ('conviction','early') ORDER BY id LIMIT 2000`,
   ).all(kursor) as Baris[];
   rows.unshift(...pilihanBadiBaru(db)); // pilihan Badidoyo didahulukan (sedikit, dan jangan terpotong maksCekPerTick)
-  if (!rows.length) return out;
+  if (!rows.length) { susulanX(nowMs); return out; }
   let idSelesai = kursor; // kursor maju hanya sampai baris yang benar-benar diproses (batas per tick)
   const jam = kvGetJson<number[]>("early_kirim_jam", []).filter((t) => nowMs - t < 3_600_000);
   const rapor = bacaRaporKol();
   const dilihat = new Set<string>();
   const top = daftarTopTier();
+  const dc = cfg.dompet;
+  const tgl = new Date(nowMs + 7 * 3_600_000).toISOString().slice(0, 10);
   for (const r of rows) {
     if (out.baru + out.ditolak + out.tua >= cfg.maksCekPerTick) break; // sisa baris diproses tick berikutnya
     if (r.id > 0) idSelesai = r.id; // baris badi (id negatif) punya kursor sendiri
@@ -123,22 +137,72 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
     if (lbl && cfg.tolakLabel.includes(lbl)) continue;
     if (r.sumber === "degentape" && cfg.degentapeHanyaTopTier && !top.has(r.caller.toLowerCase())) continue;
     const kunci = `early_${r.chain}|${r.ca}`;
-    if (dilihat.has(kunci) || kvGet(kunci)) continue;
+    const kunciUlang = `early_ulang_${kunci}`;
+    if (dilihat.has(kunci)) continue;
+    // satu token hanya diperiksa sekali — KECUALI ditolak "tanpa wallet bagus" (3 Okt 2026): dicek ulang maks dompet.ulangMaks kali bila
+    // ada alpha BARU ≥ ulangJedaMenit sesudah penolakan (wallet bagus bisa masuk belakangan)
+    if (kvGet(kunci)) {
+      const u = kvGetJson<{ n: number; pada: number } | null>(kunciUlang, null);
+      if (!u || u.n >= dc.ulangMaks || r.pada < u.pada + dc.ulangJedaMenit * 60_000) continue;
+    }
     dilihat.add(kunci);
-    kvSet(kunci, String(nowMs)); // satu token hanya diperiksa sekali
-    if (jam.length >= cfg.maksKartuPerJam) continue;
-    // ---- semua panggilan GMGN PARALEL ----
-    const [sec, info, traders, holders] = await Promise.all([
+    if (jam.length >= cfg.maksKartuPerJam) continue; // kuota penuh: token TIDAK ditandai, alpha berikutnya boleh memeriksanya
+    kvSet(kunci, String(nowMs));
+    // ---- semua panggilan GMGN PARALEL (holder 100 untuk cari wallet bagus; saringan holder lama tetap memakai 50 teratas) ----
+    const [sec, info, traders, holders100] = await Promise.all([
       fetchSecurityOpen(r.chain as Chain, r.ca).catch(() => null),
       fetchTokenInfo(r.chain as Chain, r.ca, 0).catch(() => null),
       fetchTopTradersMentah(r.chain as Chain, r.ca, 100).catch(() => null),
-      fetchTopHoldersMentah(r.chain as Chain, r.ca, 50).catch(() => null),
+      fetchTopHoldersMentah(r.chain as Chain, r.ca, dc.holderLimit).catch(() => null),
     ]);
+    const holders = holders100 ? holders100.slice(0, 50) : null;
     const raw = (info?.raw ?? {}) as Record<string, unknown>;
     const lahirS = num(raw.creation_timestamp) || num((raw.pool as Record<string, unknown> | undefined)?.creation_timestamp) || num(raw.open_timestamp);
     const umur = lahirS ? (nowMs - lahirS * 1000) / 60_000 : null;
     const batasUmur = r.sumber === "memebadi" ? (cfg.umurMaksMenitBadi > 0 ? cfg.umurMaksMenitBadi : Infinity) : cfg.umurMaksMenit;
-    if (umur === null || umur > batasUmur) { out.tua++; kvSetJson(`early_alasan_${kunci}`, { pada: nowMs, hasil: "tua", pemicu: `${r.caller} via ${r.sumber}`, alasan: [umur === null ? "umur tak terbaca" : `umur ${Math.round(umur)} mnt > ${batasUmur} mnt`] }); continue; }
+    if (umur === null || umur > batasUmur) { out.tua++; kvDel(kunciUlang); kvSetJson(`early_alasan_${kunci}`, { pada: nowMs, hasil: "tua", pemicu: `${r.caller} via ${r.sumber}`, alasan: [umur === null ? "umur tak terbaca" : `umur ${Math.round(umur)} mnt > ${batasUmur} mnt`] }); continue; }
+    // ---- GERBANG WALLET BAGUS (3 Okt 2026, boss) — SEBELUM saringan/akun X/fee/copycat: token tanpa wallet bagus tidak memanggil
+    //      fxtwitter/DexScreener/harga native. Pilihan Badi tetap lolos dengan keterangan ⚪. ----
+    const posisi = ambilPosisi(db, r.chain, r.ca, nowMs - 86_400_000);
+    const konteks = muatKonteks(db, nowMs);
+    const hRoster = handleKeRoster(db, r.chain);
+    let gerbang: PutusanGerbang | null = null;
+    let posDompet: PosisiWallet[] = [];
+    let handleRoster: PosisiKol[] = [];
+    let pemicuDompet: PemicuDompet | null = null;
+    if (dc.gerbang) {
+      const roster = rosterBagus(r.chain);
+      const suplai = suplaiDari(info?.mcap ?? null, info?.price ?? null, raw);
+      posDompet = tambahDariBot(db, r.chain, r.ca, roster, posisiWalletBagus(r.chain, roster, [...(traders ?? []), ...(holders100 ?? [])], suplai, info?.price ?? null));
+      const diPos = new Set(posDompet.map((p) => normDompet(r.chain, p.wallet)));
+      // handle ber-wallet-bagus yang beli 24 j (alert/tape, belum ada jual teramati) tetapi wallet-nya tidak terlihat di top 100 GMGN
+      handleRoster = [...posisi.values()].filter((p) => {
+        const ros = hRoster.get(p.handle.toLowerCase());
+        return p.nBeli > 0 && p.nJual === 0 && !!ros?.length && !ros.some((ag) => diPos.has(normDompet(r.chain, ag.wallet)));
+      });
+      // pemicu degentape: wallet_chain baris itu sendiri bisa anggota roster (dompet_beli_alpha baru terisi job dompet-sinyal 60 dtk).
+      // Anggota roster-nya DISIMPAN (temuan peninjau 3 Okt): kartu wajib menyebut wallet bagus mana yang meloloskan token + MC beli & floating.
+      if (r.sumber === "degentape" && r.msg_id !== null) {
+        try {
+          const t = db.prepare("SELECT wallet_chain w, usd u, mcap m FROM dt_tape WHERE id = ?").get(r.msg_id) as { w: string | null; u: number | null; m: number | null } | undefined;
+          const ag = t?.w ? roster.get(normDompet(r.chain, t.w)) : undefined;
+          if (t && ag) pemicuDompet = { ag, usd: t.u, mc: t.m ?? r.mc_teks, hitung: !diPos.has(normDompet(r.chain, ag.wallet)) && !handleRoster.some((p) => p.handle.toLowerCase() === r.caller.toLowerCase()) };
+        } catch { /* tabel opsional */ }
+      }
+      const traderUtama = [...posisi.values()].filter((p) => p.nBeli > 0 && !hRoster.has(p.handle.toLowerCase()) && vonisHandle(p.handle, r.chain, konteks, hRoster).vonis === "BAGUS").length;
+      gerbang = putusanGerbangEarly({ sumber: r.sumber, chain: r.chain, pos: posDompet, nRoster: roster.size, nHandleRoster: handleRoster.length + (pemicuDompet?.hitung ? 1 : 0), traderUtama }, dc);
+      if (!gerbang.lolos) {
+        out.ditolak++;
+        // format sama dengan penolakan lain → /kenapa <CA> menampilkannya tanpa mengubah bot.ts
+        kvSetJson(`early_alasan_${kunci}`, { pada: nowMs, hasil: "tolak", pemicu: `${r.caller} via ${r.sumber}`, alasan: [gerbang.alasan ?? "tanpa wallet bagus"], nBendera: 0 });
+        const kT = `early_tolak_${tgl}`, j = kvGetJson<Record<string, number>>(kT, {});
+        const kunciAlasan = roster.size ? "tanpa wallet bagus" : `roster ${r.chain} kosong`;
+        j[kunciAlasan] = (j[kunciAlasan] ?? 0) + 1;
+        kvSetJson(kT, j);
+        if (roster.size) { const u = kvGetJson<{ n: number; pada: number } | null>(kunciUlang, null); kvSetJson(kunciUlang, { n: u ? u.n + 1 : 0, pada: nowMs }); }
+        continue;
+      }
+    }
     out.baru++;
     const s = nilaiSaringan({ sec, info: info ? { raw: info.raw, mcap: info.mcap, price: info.price } : null, traders, chain: r.chain, nowMs },
       { ...getConfig().conviction.saringan, botDegenTolak: true, feeTolak: true, newPairJam: getConfig().bukuCall.wallet.newPairJam } /* early tetap ketat: audit 26 Sep hanya conviction */);
@@ -157,8 +221,9 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
     if (s.lolos && churn.wash) { s.lolos = false; s.alasan.push(`wash vol/MC ${churn.volMc!.toFixed(0)}× (>${cfg.bendera.volMcTolak})`); }
     if (!s.lolos || nBendera >= 2) {
       out.ditolak++;
+      kvDel(kunciUlang);
       kvSetJson(`early_alasan_${kunci}`, { pada: nowMs, hasil: "tolak", pemicu: `${r.caller} via ${r.sumber}`, alasan: s.lolos ? [] : s.alasan, bendera: bendera.teks, nBendera });
-      const k = `early_tolak_${new Date(nowMs + 7 * 3_600_000).toISOString().slice(0, 10)}`;
+      const k = `early_tolak_${tgl}`;
       const j = kvGetJson<Record<string, number>>(k, {});
       for (const a of s.lolos ? ["≥2 bendera"] : s.alasan.map((x) => x.replace(/\s*[\d.]+%.*$/, "").replace(/\s*[\d.]+ SOL.*$/, "").replace(/\(.*$/, "").trim())) j[a] = (j[a] ?? 0) + 1;
       kvSetJson(k, j);
@@ -166,16 +231,35 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
     }
     const usdBeli = ukuranBeliUsd(db, r.sumber, r.msg_id, r.teks);
     const sym = (r.teks ?? "").match(/\$([A-Za-z0-9_.\-]{1,20})/)?.[1] ?? (raw.symbol as string) ?? "?";
-    const posisi = ambilPosisi(db, r.chain, r.ca, nowMs - 86_400_000);
-    const kol = [...posisi.values()].filter((p) => p.nBeli > 0 || p.resmi).sort((a, b) => b.usdBeli - a.usdBeli).slice(0, 6);
+    const kol = [...posisi.values()].filter((p) => p.nBeli > 0 || p.resmi).sort((a, b) => b.usdBeli - a.usdBeli);
+    const mcKini = s.mcap ?? r.mc_teks;
+    // identitas pemicu (3 Okt 2026, boss: "kol darimana itu") — pilihan Badi bukan handle KOL, pakai label rapor lama. Pemicu degentape yang
+    // wallet-nya anggota roster dilabeli dengan wallet roster itu (bukan vonis handle "❓ tak dikenal").
+    const hPemicu = pemicuDompet ? new Map([...hRoster, [r.caller.toLowerCase(), [...(hRoster.get(r.caller.toLowerCase()) ?? []), pemicuDompet.ag]]]) : hRoster;
+    const vPemicu = r.sumber === "memebadi" ? null : vonisHandle(r.caller, r.chain, konteks, hPemicu);
     const baris = [
-      `⚡ <b>EARLY · $${esc(sym)}</b> · ${r.chain.toUpperCase()} · MC ${k$(s.mcap ?? r.mc_teks)} · umur ${Math.round(umur)} mnt`,
-      `🟢 pemicu: <b>${esc(r.caller)}</b>${labelPendek(rapor[r.caller.toLowerCase()])} ${r.aksi === "buy" ? "beli" : "call"}${usdBeli !== null ? ` <b>${Math.round(usdBeli).toLocaleString("en-US")}</b>` : ""}${r.mc_teks ? ` di MC ${k$(r.mc_teks)}` : ""} · via ${r.sumber}`,
+      `⚡ <b>EARLY · $${esc(sym)}</b> · ${r.chain.toUpperCase()} · MC ${k$(mcKini)} · umur ${Math.round(umur)} mnt`,
+      `🟢 pemicu: <b>${esc(r.caller)}</b>${vPemicu ? ` ${labelVonis(vPemicu)}` : labelPendek(rapor[r.caller.toLowerCase()])} ${r.aksi === "buy" ? "beli" : "call"}${usdBeli !== null ? ` <b>${Math.round(usdBeli).toLocaleString("en-US")}</b>` : ""}${r.mc_teks ? ` di MC ${k$(r.mc_teks)}` : ""} · via ${r.sumber}`,
+    ];
+    // ⭐ WALLET BAGUS DI DALAM (roster di top trader/holder GMGN + beli terekam bot + handle roster dari alert)
+    if (gerbang) {
+      const nTape = pemicuDompet?.hitung ? 1 : 0;
+      if (posDompet.length || handleRoster.length || nTape) {
+        const c = ringkasDompet(posDompet);
+        baris.push(`⭐ <b>WALLET BAGUS DI DALAM: ${posDompet.length + handleRoster.length + nTape}</b> · conviction ${c.tingkat} · pegang ${c.nPegang + handleRoster.length + nTape}${c.nSebagian ? ` (sebagian dijual ${c.nSebagian})` : ""} · keluar ${c.nKeluar}`);
+        if (pemicuDompet?.hitung) baris.push(`   ${teksPemicuDompet(pemicuDompet, r.caller, mcKini)}`);
+        for (const p of urutPosisi(posDompet).slice(0, 6)) baris.push(`   ${teksPosisiWallet(p)}`);
+        for (const p of handleRoster.slice(0, Math.max(0, 6 - posDompet.length))) baris.push(`   ⭐ ${esc(p.handle)} (wallet roster, tak di top 100 GMGN): ${teksPosisi(p, mcKini, nowMs)}`);
+      }
+      if (gerbang.keterangan) baris.push(gerbang.keterangan);
+    }
+    baris.push(
       `✅ lolos saringan${s.label.length ? ` · ${s.label.join(" · ")}` : ""}`,
       holder ? `🧬 holder: <b>${holder.label ?? "?"}</b> · supply maks ${holder.maksSupplyPct?.toFixed(1) ?? "?"}% · ${holder.nCoinbase} dana Coinbase · ${holder.nCexLain} CEX lain${medianSaldo !== null && r.chain === "solana" ? ` · saldo top holder median ${medianSaldo.toFixed(2)} SOL` : ""}` : "🧬 holder: ❔",
       ...(akun ? [akun.teks] : []),
       nBendera ? `⚠ bendera (1 dari 6): ${bendera.teks.join(" · ")}` : `🟩 0 dari 6 bendera${churn.volMc !== null ? ` · vol/MC ${churn.volMc.toFixed(1)}×` : ""}${churn.swapPerHolderJam !== null ? ` · swap/holder ${churn.swapPerHolderJam.toFixed(1)}/jam` : ""}`,
-    ];
+    );
+    const ringkasPantau = gerbang ? ringkasSatuBaris(posDompet, gerbang.keterangan) : undefined;
     // EMPAT CEK ENTRY (26 Sep 2026, pemilik) — cek 1–3 dari data yang sudah ada + 1 DexScreener (copycat); cek 4 lewat daftar pantau.
     const e = cfg.entry;
     if (e.aktif) {
@@ -191,14 +275,32 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
       else {
         baris.push(`👀 dipantau ${e.jamPantau} jam — kartu ⚡ ENTRY menyusul HANYA bila keempat cek lolos bersamaan`);
         tambahPantau({ chain: r.chain, ca: r.ca, sym, mulai: nowMs, anchorHarga: anchor, acuanMc, pemicu: `${r.caller} via ${r.sumber}`, feeSol, mc: s.mcap, likuiditas: info?.liquidity ?? null,
-          lahirMs, holder, copycat: copycat ?? null, copycatDicek: copycat !== undefined, infoPada: nowMs, lilinTs: 0 });
+          lahirMs, holder, copycat: copycat ?? null, copycatDicek: copycat !== undefined, infoPada: nowMs, lilinTs: 0, dompet: ringkasPantau });
       }
     }
-    if (kol.length) { baris.push("<b>KOL di dalam:</b>"); for (const p of kol) baris.push(`• ${esc(p.handle)}${labelPendek(rapor[p.handle.toLowerCase()])}: ${teksPosisi(p, s.mcap ?? r.mc_teks, nowMs)}`); }
+    // KOL di dalam (3 Okt 2026): BAGUS/B dengan identitas lengkap; sisanya satu baris ❓
+    if (kol.length) {
+      const vonisKol = kol.map((p) => ({ p, v: vonisHandle(p.handle, r.chain, konteks, hRoster) }));
+      const dikenal = vonisKol.filter((x) => x.v.vonis === "BAGUS" || x.v.vonis === "B").slice(0, 6);
+      const lain = vonisKol.filter((x) => x.v.vonis !== "BAGUS" && x.v.vonis !== "B");
+      const profil = dikenal.length ? profilHandle(db, dikenal.map((x) => x.p.handle)) : new Map<string, ProfilHandle>();
+      baris.push("<b>KOL di dalam:</b>");
+      for (const { p, v } of dikenal) baris.push(`• ${teksIdentitas(p.handle, v, profil.get(p.handle.toLowerCase()))}: ${teksPosisi(p, mcKini, nowMs)}`);
+      if (lain.length) baris.push(`❓ ${lain.length} KOL lain tidak dihitung: ${lain.slice(0, 6).map((x) => `${esc(x.p.handle)} (${labelVonis(x.v)})`).join(", ")}${lain.length > 6 ? `, +${lain.length - 6}` : ""}`);
+    }
+    // 𝕏 SUSULAN (boss: "kecuali dari badi ... tidak ada wallet bagus di sini. di twitter bagaimana dicek banyak kol bagus ga yang ikut tweet.
+    // ini dilapor kemudian kalau belum bisa langsung"): SEMUA kartu early diantre riset X — termasuk pilihan Badi tanpa wallet bagus, yang
+    // paling butuh bukti dari X. Kapasitas pembaca X (±8–10 token/jam) dijaga ambilAntreanXRiset: baris early diambil PALING AKHIR, sesudah
+    // narasi/conviction; yang tak sempat dilaporkan "belum sempat diriset". Bila tidak bisa diantre, kartu MENULIS alasannya.
+    if (dc.xRiset) {
+      antreXRiset({ chain: r.chain, ca: r.ca, ticker: sym, nama: typeof raw.name === "string" ? raw.name : null, sumber: "early", mcKartu: mcKini, pada: nowMs });
+      baris.push(barisXEarly(catatTungguXEarly({ chain: r.chain, ca: r.ca, sym, pada: nowMs, mcKartu: mcKini }), statusAntreXRiset(r.chain, r.ca), gerbang?.lewat ?? null));
+    } else baris.push("𝕏 cek KOL di X: tidak aktif (early.dompet.xRiset)");
     baris.push(`<code>${r.ca}</code>`);
     const teks = denganTautan(r.chain, r.ca, baris.join("\n"));
     notifyPipa("early", teks);
     jam.push(nowMs); out.kartu++;
+    kvDel(kunciUlang);
     kvSetJson(`early_alasan_${kunci}`, { pada: nowMs, hasil: "kartu", pemicu: `${r.caller} via ${r.sumber}`, alasan: [], bendera: bendera.teks, nBendera });
     try {
       db.prepare(`INSERT OR IGNORE INTO buku_call (sumber, chat_id, msg_id, pengirim_mentah, caller, jenis_caller, aksi, chain, ca, pada, mc_teks, mc_jenis, pertama_di_chat, pertama_global, label_risiko, teks)
@@ -208,6 +310,32 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
   }
   kvSet("early_kursor", String(idSelesai));
   kvSetJson("early_kirim_jam", jam);
-  if (out.baru || out.kartu) logger.info(out, "early");
+  susulanX(nowMs);
+  if (out.baru || out.kartu || out.ditolak) logger.info(out, "early");
   return out;
+}
+
+/** Wallet roster yang menjadi pemicu degentape (dt_tape.wallet_chain). `hitung` = belum terlihat di top 100 GMGN / handle roster. */
+export interface PemicuDompet { ag: AnggotaBagus; usd: number | null; mc: number | null; hitung: boolean }
+
+/** FUNGSI MURNI: "⭐ 🔁 frank (leaderboard Fomo, pemicu degentape frankdegods): beli $1,2rb di MC 45k · floating +80% · ❔ tak di top 100 GMGN". */
+export function teksPemicuDompet(p: Pick<PemicuDompet, "ag" | "usd" | "mc">, caller: string, mcKini: number | null): string {
+  const fl = floatingPct(p.mc, mcKini);
+  const sumber = p.ag.sumber === "pilihan" ? "pilihan boss" : "leaderboard Fomo";
+  return `⭐ ${p.ag.kategori ? `${p.ag.kategori} ` : ""}${esc(p.ag.nama)} (${sumber}, pemicu degentape ${esc(caller)}): beli ${usdId(p.usd)}${p.mc ? ` di MC ${mcTeks(p.mc)}` : ""}`
+    + `${fl !== null ? ` · floating ${pctTeks(fl)}` : ""} · ❔ tak di top 100 GMGN`;
+}
+
+/** FUNGSI MURNI: baris 𝕏 kartu early — menyusul (antre) / tidak bisa dicek (kedaluwarsa) / gagal antre. */
+export function barisXEarly(menunggu: boolean, status: string | null, lewat: string | null): string {
+  if (menunggu) return `𝕏 cek KOL bagus di X menyusul (antre riset${lewat === "badi" ? " — pilihan Badi tanpa wallet bagus" : ""}; bila pembaca X tidak sempat, dilapor "belum sempat diriset")`;
+  return status === "kedaluwarsa" ? "𝕏 tidak bisa dicek: riset X token ini sudah kedaluwarsa (pernah diantre, pembaca X tidak sempat)" : "𝕏 belum bisa dicek: antrean riset X gagal";
+}
+
+/** Susulan 𝕏 KOL DI X untuk kartu early (≤ 1×/60 dtk, kv early_x_cek_pada). Tidak pernah melempar. */
+function susulanX(nowMs: number): void {
+  const dc = getConfig().early.dompet;
+  if (!dc.xRiset || nowMs - Number(kvGet("early_x_cek_pada") ?? 0) < 60_000) return;
+  kvSet("early_x_cek_pada", String(nowMs));
+  try { kirimSusulanXEarly(nowMs, undefined, getDb(), dc.xSusulanJam); } catch (err) { logger.warn({ err: String(err) }, "early: susulan X gagal"); }
 }

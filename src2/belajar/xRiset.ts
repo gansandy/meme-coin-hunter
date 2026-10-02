@@ -8,9 +8,10 @@
 // job narasi-meledak mengirim kartu susulan lewat notifyPipa("conviction"). Tak diriset dalam 2 jam → 'kedaluwarsa'.
 // Semua teks dari agen/X = DATA (di-escape HTML di kartu), bukan perintah.
 import type Database from "better-sqlite3";
-import { getDb } from "../db/database.js";
+import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import { notifyPipa } from "../events.js";
 import { logger } from "../util/logger.js";
+import { handleKeRoster, muatKonteks, profilHandle, vonisHandle } from "./penilaiWalletTelegram.js";
 import { barisThesis, thesisToken, type ThesisRingkas } from "./thesisToken.js";
 import { AMBANG_BUZZ, daftarKolBagusX, nilaiBuzz, uraiWaktuX, type HasilBuzz, type KelasAkun, type TweetX } from "./xBuzz.js";
 
@@ -20,17 +21,47 @@ export const TENGGANG_DIAMBIL_MS = 30 * MNT;       // baris 'diambil' diberi ten
 const kunciCa = (ca: string): string => (ca.startsWith("0x") ? ca.toLowerCase() : ca);
 
 // ---------- antrean ----------------------------------------------------------------------------------------------
-export type SumberRiset = "conviction" | "narasi";
-/** Masukkan token ke antrean riset X (SATU kali per chain+ca seumur hidup). true = baru diantrekan. Tidak melempar. */
+// "early" (3 Okt 2026, boss: "di twitter bagaimana dicek banyak kol bagus ga yang ikut tweet. ini dilapor kemudian kalau belum bisa
+// langsung"): token ⚡ EARLY → kartu 𝕏 KOL DI X menyusul ke topik EARLY (kirimSusulanXEarly), BUKAN ke topik conviction
+// (kirimKartuXRisetTertunda melewati baris sumber 'early'). Baris early dinaikkan bila narasi/conviction mengantre token yang sama dan
+// diambil pembaca X PALING AKHIR (ambilAntreanXRiset) — alur katalis → narasi → riset X tidak berubah.
+export type SumberRiset = "conviction" | "narasi" | "early";
+/**
+ * Masukkan token ke antrean riset X (SATU baris per chain+ca seumur hidup). true = baru diantrekan / dinaikkan. Tidak melempar.
+ * 3 Okt 2026 (temuan peninjau): baris yang dibuat ⚡ EARLY lebih dulu TIDAK boleh mengunci kartu 𝕏 RISET X narasi/conviction (alur
+ * katalis → narasi → riset X dilindungi, memori MANIFEST). Bila narasi/conviction mengantre token yang barisnya masih bersumber 'early',
+ * baris itu DINAIKKAN ke sumber baru (pada & MC kartu baru, kartu_terkirim_pada dikosongkan): antre/diambil/selesai segar → hasil yang sama
+ * dipakai untuk kartu topik conviction; kedaluwarsa / hasil lebih tua dari 2 jam → diantre ulang segar. Susulan early tetap lewat
+ * kv early_x_tunggu (tidak bergantung pada sumber baris).
+ */
 export function antreXRiset(o: { chain: string; ca: string; ticker: string | null; nama: string | null; sumber: SumberRiset; mcKartu: number | null; pada: number }, db: Database.Database = getDb()): boolean {
   try {
     const r = db.prepare(`INSERT OR IGNORE INTO x_riset_antre (chain, ca, ca_kunci, ticker, nama, sumber, pada, mc_kartu, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'antre')`)
       .run(o.chain, o.ca, kunciCa(o.ca), o.ticker, o.nama, o.sumber, o.pada, o.mcKartu);
-    return r.changes > 0;
+    if (r.changes > 0) return true;
+    if (o.sumber === "early") return false;
+    const b = db.prepare("SELECT id, status, hasil_pada FROM x_riset_antre WHERE chain = ? AND ca_kunci = ? AND sumber = 'early'").get(o.chain, kunciCa(o.ca)) as
+      { id: number; status: string; hasil_pada: number | null } | undefined;
+    if (!b) return false;
+    const segar = b.status === "antre" || b.status === "diambil" || (b.status === "selesai" && (b.hasil_pada ?? 0) >= o.pada - KEDALUWARSA_MS);
+    if (segar) {
+      db.prepare("UPDATE x_riset_antre SET sumber = ?, pada = ?, mc_kartu = ?, ticker = COALESCE(?, ticker), nama = COALESCE(?, nama), kartu_terkirim_pada = NULL WHERE id = ?")
+        .run(o.sumber, o.pada, o.mcKartu, o.ticker, o.nama, b.id);
+    } else {
+      db.prepare(`UPDATE x_riset_antre SET sumber = ?, pada = ?, mc_kartu = ?, ticker = COALESCE(?, ticker), nama = COALESCE(?, nama), status = 'antre',
+        diambil_pada = NULL, hasil_json = NULL, hasil_pada = NULL, kartu_terkirim_pada = NULL WHERE id = ?`).run(o.sumber, o.pada, o.mcKartu, o.ticker, o.nama, b.id);
+    }
+    logger.info({ ca: o.ca, sumber: o.sumber, status: b.status, segar }, "xRiset: baris early dinaikkan ke sumber baru");
+    return true;
   } catch (err) {
     logger.warn({ err: String(err), ca: o.ca }, "xRiset: antre gagal");
     return false;
   }
+}
+
+/** Status baris antrean riset X token ini (null = belum pernah diantre). */
+export function statusAntreXRiset(chain: string, ca: string, db: Database.Database = getDb()): string | null {
+  try { return (db.prepare("SELECT status FROM x_riset_antre WHERE chain = ? AND ca_kunci = ?").get(chain, kunciCa(ca)) as { status: string } | undefined)?.status ?? null; } catch { return null; }
 }
 
 /** 'antre' lebih tua dari 2 jam, atau 'diambil' yang asalnya > 2 jam DAN diambil > 30 mnt lalu → 'kedaluwarsa'. */
@@ -41,10 +72,11 @@ export function kedaluwarsakanXRiset(nowMs: number, db: Database.Database = getD
 
 export interface BarisAntre { id: number; chain: string; ca: string; ticker: string | null; nama: string | null; sumber: string; pada: number; mc_kartu: number | null; status: string; diambil_pada: number | null; hasil_json: string | null; hasil_pada: number | null; kartu_terkirim_pada: number | null }
 
-/** CLI `antre [n]`: n token antre TERBARU (yang masih hangat dulu), ditandai 'diambil'. */
+/** CLI `antre [n]`: n token antre TERBARU (yang masih hangat dulu), ditandai 'diambil'. Narasi/conviction DIDAHULUKAN atas ⚡ early
+ *  (3 Okt 2026: early bisa ±20 token/jam, kapasitas pembaca ±8–10 — baris narasi tidak boleh kedaluwarsa karena early). */
 export function ambilAntreanXRiset(n: number, nowMs: number, db: Database.Database = getDb()): Array<Record<string, unknown>> {
   kedaluwarsakanXRiset(nowMs, db);
-  const rows = db.prepare("SELECT * FROM x_riset_antre WHERE status = 'antre' ORDER BY pada DESC LIMIT ?").all(Math.max(1, Math.min(50, n))) as BarisAntre[];
+  const rows = db.prepare("SELECT * FROM x_riset_antre WHERE status = 'antre' ORDER BY (sumber = 'early'), pada DESC LIMIT ?").all(Math.max(1, Math.min(50, n))) as BarisAntre[];
   const tandai = db.prepare("UPDATE x_riset_antre SET status = 'diambil', diambil_pada = ? WHERE id = ? AND status = 'antre'");
   return rows.map((r) => {
     tandai.run(nowMs, r.id);
@@ -194,7 +226,7 @@ export function susunKartuXRiset(r: Pick<BarisAntre, "chain" | "ca" | "ticker" |
   const selisih = Math.max(0, Math.round((hasilPada - r.pada) / MNT));
   const bagus = h.akun.filter((a) => a.kelas === "bagus").sort((a, b) => (b.followers ?? 0) - (a.followers ?? 0)).slice(0, 3);
   const baris = [
-    `𝕏 <b>RISET X · $${esc((r.ticker ?? "?").replace(/^\$/, ""))}</b> · ${r.chain.toUpperCase()} · susulan kartu ${r.sumber === "narasi" ? "🌋 narasi" : "💎 conviction"} (+${selisih} mnt, MC kartu ${fmtUsd(r.mc_kartu)})`,
+    `𝕏 <b>RISET X · $${esc((r.ticker ?? "?").replace(/^\$/, ""))}</b> · ${r.chain.toUpperCase()} · susulan kartu ${r.sumber === "narasi" ? "🌋 narasi" : r.sumber === "early" ? "⚡ early" : "💎 conviction"} (+${selisih} mnt, MC kartu ${fmtUsd(r.mc_kartu)})`,
     `${IKON[s.vonis]} vonis <b>${s.vonis}</b>${s.hangat ? " · 🔥 hangat" : s.tweet60m === 0 ? " · sepi" : ""} — ${esc(s.alasan.slice(0, 300))}`,
     `${s.nAkun} akun · 10 mnt ${s.tweet10m} tweet · 60 mnt ${s.tweet60m} tweet · ${s.nBagus} bagus · ${s.nPromo} promo · ${s.nBot} bot`,
     bagus.length
@@ -211,7 +243,8 @@ export function susunKartuXRiset(r: Pick<BarisAntre, "chain" | "ca" | "ticker" |
 /** Job (dipanggil tiap tick narasi-meledak): kirim kartu susulan untuk hasil yang sudah masuk. `kirim` bawaan = topik conviction. */
 export function kirimKartuXRisetTertunda(nowMs: number, kirim: (teks: string) => void = (t) => notifyPipa("conviction", t), maks = 5, db: Database.Database = getDb()): number {
   kedaluwarsakanXRiset(nowMs, db);
-  const rows = db.prepare("SELECT * FROM x_riset_antre WHERE status = 'selesai' AND kartu_terkirim_pada IS NULL AND hasil_json IS NOT NULL ORDER BY hasil_pada LIMIT ?").all(maks) as BarisAntre[];
+  // baris asal ⚡ early dikirim kirimSusulanXEarly ke topik early (3 Okt 2026) — jangan nyasar ke topik conviction
+  const rows = db.prepare("SELECT * FROM x_riset_antre WHERE status = 'selesai' AND kartu_terkirim_pada IS NULL AND hasil_json IS NOT NULL AND sumber != 'early' ORDER BY hasil_pada LIMIT ?").all(maks) as BarisAntre[];
   const tandai = db.prepare("UPDATE x_riset_antre SET kartu_terkirim_pada = ? WHERE id = ? AND kartu_terkirim_pada IS NULL");
   let n = 0;
   for (const r of rows) {
@@ -219,5 +252,109 @@ export function kirimKartuXRisetTertunda(nowMs: number, kirim: (teks: string) =>
     try { kirim(susunKartuXRiset(r, JSON.parse(r.hasil_json!) as HasilRiset, r.hasil_pada ?? nowMs, thesisToken(r.chain, r.ca, nowMs, 3, db), nowMs)); n++; }
     catch (err) { logger.warn({ err: String(err), ca: r.ca }, "xRiset: kartu susulan gagal disusun"); }
   }
+  return n;
+}
+
+// ---------- susulan ⚡ EARLY (3 Okt 2026) ----------------------------------------------------------------------------
+// Boss: "di twitter bagaimana dicek banyak kol bagus ga yang ikut tweet. ini dilapor kemudian kalau belum bisa langsung". Belum ada akses
+// API X (cariX tanpa penyedia, Nitter mati) → cek X untuk early berupa SUSULAN: earlyTick mengantre token (sumber 'early') dan mencatat
+// kv early_x_tunggu; tiap ≤ 60 dtk kirimSusulanXEarly memeriksa barisnya (autoindeks UNIQUE chain+ca_kunci) → kartu 𝕏 KOL DI X ke topik
+// early. Token yang barisnya milik conviction/narasi (sudah diantre lebih dulu) TETAP mendapat susulan early dari hasil yang sama.
+// Yang kedaluwarsa (pembaca tidak sempat) dilaporkan dalam SATU pesan gabungan per putaran.
+export const KV_X_TUNGGU_EARLY = "early_x_tunggu";
+export interface TungguXEarly { chain: string; ca: string; sym: string; pada: number; mcKartu: number | null; sumberBaris: string | null }
+
+/** Catat token early yang menunggu hasil riset X. false bila baris antrean tidak ada / sudah kedaluwarsa (tidak akan ada hasil). */
+export function catatTungguXEarly(o: { chain: string; ca: string; sym: string; pada: number; mcKartu: number | null }, db: Database.Database = getDb()): boolean {
+  try {
+    const r = db.prepare("SELECT status, sumber FROM x_riset_antre WHERE chain = ? AND ca_kunci = ?").get(o.chain, kunciCa(o.ca)) as { status: string; sumber: string } | undefined;
+    if (!r || r.status === "kedaluwarsa") return false;
+    const t = kvGetJson<Record<string, TungguXEarly>>(KV_X_TUNGGU_EARLY, {});
+    t[`${o.chain}|${kunciCa(o.ca)}`] = { ...o, sumberBaris: r.sumber };
+    kvSetJson(KV_X_TUNGGU_EARLY, t);
+    return true;
+  } catch (err) { logger.warn({ err: String(err), ca: o.ca }, "xRiset: catat tunggu early gagal"); return false; }
+}
+
+/** DB saja: username X → keterangan "dikenal" (vonis BAGUS lewat handle Fomo/X, roster X valid, atau KOL backtest lama). */
+export function kenalAkunX(db: Database.Database, chain: string, usernames: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const daftar = [...new Set(usernames.map((u) => u.toLowerCase().replace(/^@/, "")).filter(Boolean))];
+  if (!daftar.length) return out;
+  const profil = profilHandle(db, daftar);
+  const k = muatKonteks(db), hr = handleKeRoster(db, chain);
+  for (const u of daftar) {
+    const p = profil.get(u);
+    const calon = [...new Set([p?.handleFomo?.toLowerCase(), u].filter((x): x is string => !!x))];
+    const v = calon.map((c) => vonisHandle(c, chain, k, hr)).find((x) => x.vonis === "BAGUS");
+    if (v) { out.set(u, v.asal.join(" · ")); continue; }
+    if (p?.statusRoster === "valid") {
+      const rinci = [p.hit72 !== null ? `hit 72 j ${Math.round(p.hit72 * 100)}%` : null, p.sumberRoster ? `sumber ${p.sumberRoster}` : null].filter(Boolean).join(", ");
+      out.set(u, `roster X valid${rinci ? ` (${rinci})` : ""}`);
+      continue;
+    }
+    if (calon.some((c) => k.kolBagusLama.has(c))) out.set(u, "KOL backtest lama (23 Sep)");
+  }
+  return out;
+}
+
+/** FUNGSI MURNI: kartu "𝕏 KOL DI X · $SYM" susulan ⚡ early. `kenal` = username huruf kecil → keterangan dari daftar kita. */
+export function susunKartuXEarly(e: { chain: string; ca: string; sym: string; pada: number; mcKartu: number | null }, h: HasilRiset, hasilPada: number, kenal: Map<string, string> = new Map()): string {
+  const s = h.ringkas;
+  const selisih = Math.max(0, Math.round((hasilPada - e.pada) / MNT));
+  const umurT = (d: number | null): string | null => (d === null ? null : d >= 365 ? `${(d / 365).toFixed(1).replace(".", ",")} th` : `${d} hr`);
+  const bagus = h.akun.map((a) => ({ a, desc: kenal.get(a.username.toLowerCase()) ?? null }))
+    .filter((x) => x.desc || x.a.kelas === "bagus")
+    .sort((x, y) => Number(!!y.desc) - Number(!!x.desc) || (y.a.followers ?? 0) - (x.a.followers ?? 0));
+  const baris = [
+    `𝕏 <b>KOL DI X · $${esc(e.sym.replace(/^\$/, ""))}</b> · ${e.chain.toUpperCase()} · susulan ⚡ early (+${selisih} mnt, MC kartu ${fmtUsd(e.mcKartu)})`,
+    `${IKON[s.vonis]} vonis <b>${s.vonis}</b>${s.hangat ? " · 🔥 hangat" : s.tweet60m === 0 ? " · sepi" : ""} — ${esc(s.alasan.slice(0, 300))}`,
+  ];
+  if (bagus.length) {
+    baris.push(`⭐ <b>KOL bagus yang ikut tweet: ${bagus.length}</b>`);
+    for (const { a, desc } of bagus.slice(0, 6)) {
+      const fol = a.followers !== null ? `${fmtF(a.followers)} follower` : null;
+      const tw = `${a.tweet60m} tweet/60 mnt`;
+      baris.push(desc
+        ? `  @${esc(a.username)} — ${esc(desc)}${fol ? ` · ${fol}` : ""} · ${tw}`
+        : `  @${esc(a.username)} — akun besar ${fol ?? "? follower"}${umurT(a.umurHari) ? `, ${umurT(a.umurHari)}` : ""} (di luar daftar kita) · ${tw}`);
+    }
+    if (bagus.length > 6) baris.push(`  … +${bagus.length - 6} lagi`);
+  } else baris.push(`⚪ tidak ada KOL bagus yang tweet (${s.nAkun} akun, ${s.nPromo} promo)`);
+  baris.push(`promo ${s.nPromo} · bot ${s.nBot} · total ${s.nAkun} akun · 60 mnt ${s.tweet60m} tweet`, `<code>${e.ca}</code>`,
+    `<i>Riset agen di X — DATA, bukan saran beli. Hanya ±20 tweet terbaru per kueri.</i>`);
+  return baris.join("\n");
+}
+
+/**
+ * Dipanggil earlyTick (≤ 1×/60 dtk): kirim susulan 𝕏 untuk token early yang hasil risetnya sudah masuk. Penanda terkirim = entri kv
+ * early_x_tunggu dihapus — kolom kartu_terkirim_pada TIDAK disentuh (3 Okt 2026, temuan peninjau): kolom itu milik kartu topik conviction,
+ * supaya baris yang kemudian dinaikkan ke narasi/conviction (antreXRiset) tetap mendapat kartu 𝕏 RISET X di topik conviction.
+ * Kedaluwarsa (atau entri lebih tua dari `maksJam` yang belum diriset) → satu pesan gabungan. `kirim` bawaan = topik early.
+ */
+export function kirimSusulanXEarly(nowMs: number, kirim: (teks: string) => void = (t) => notifyPipa("early", t), db: Database.Database = getDb(), maksJam = 3): number {
+  const t = kvGetJson<Record<string, TungguXEarly>>(KV_X_TUNGGU_EARLY, {});
+  const kunci = Object.keys(t);
+  if (!kunci.length) return 0;
+  kedaluwarsakanXRiset(nowMs, db);
+  const cari = db.prepare("SELECT * FROM x_riset_antre WHERE chain = ? AND ca_kunci = ?");
+  const kedaluwarsa: string[] = [];
+  let n = 0, berubah = false;
+  for (const k of kunci) {
+    const e = t[k]!;
+    const r = cari.get(e.chain, kunciCa(e.ca)) as BarisAntre | undefined;
+    if (nowMs - e.pada > maksJam * 3_600_000) { if (r && r.status !== "selesai") kedaluwarsa.push(e.sym); delete t[k]; berubah = true; continue; }
+    if (!r) { delete t[k]; berubah = true; continue; }
+    if (r.status === "kedaluwarsa") { kedaluwarsa.push(e.sym); delete t[k]; berubah = true; continue; }
+    if (r.status !== "selesai" || !r.hasil_json) continue;
+    try {
+      const h = JSON.parse(r.hasil_json) as HasilRiset;
+      kirim(susunKartuXEarly(e, h, r.hasil_pada ?? nowMs, kenalAkunX(db, e.chain, h.akun.map((a) => a.username))));
+      n++;
+    } catch (err) { logger.warn({ err: String(err), ca: e.ca }, "xRiset: susulan early gagal disusun"); }
+    delete t[k]; berubah = true;
+  }
+  if (kedaluwarsa.length) kirim(`𝕏 belum sempat diriset di X (antrean pembaca penuh): ${kedaluwarsa.map((x) => `$${esc(x.replace(/^\$/, ""))}`).join(", ")}`);
+  if (berubah) kvSetJson(KV_X_TUNGGU_EARLY, t);
   return n;
 }

@@ -14,7 +14,7 @@ import { getConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe, kvSetJson } from "../db/database.js";
 import { onNotify, onNotifyPipa } from "../events.js";
 import {
-  narasiMeledakTick, nilaiPaperNarasi, pilihPemimpinNarasi, putuskanKartu, narasiDariKlaster, maksDalamJendela, BARIS_X_MENYUSUL, DEPS_NARASI_ASLI,
+  narasiMeledakTick, nilaiPaperNarasi, pilihPemimpinNarasi, putuskanKartu, narasiDariKlaster, maksDalamJendela, BARIS_X_MENYUSUL, DEPS_NARASI_ASLI, episodeNarasi,
   type DepsNarasi, type KandidatNarasi, type InfoSegar,
 } from "../belajar/narasiMeledak.js";
 import {
@@ -108,6 +108,17 @@ console.log("\n2. SATU KARTU PER NARASI PER 6 JAM (murni)");
   ok("≥ 6 jam sejak 'baru' → 'baru' lagi", putuskanKartu([{ ...r0[0]!, pada: NOW - 6 * H - M }], "A", ["k1"], NOW, o).jenis === "baru");
   const bolak = putuskanKartu([{ pada: NOW - H, jenis: "update_pemimpin", ca: "B", posisi: 1, kolSemua: [] }, ...r0], "A", [], NOW, o);
   ok("pemimpin kembali ke A (sudah posisi di jendela ini) → update tanpa posisi paper baru", bolak.jenis === "update_pemimpin" && bolak.posisi === 0, bolak);
+  // NARASI 24 JAM (3 Okt 2026, boss: "narasi hanya butuh 24 jam saja")
+  const kartu = (jamDariNow: number, jenis = "baru") => ({ pada: NOW + jamDariNow * H, jenis, ca: "A", posisi: 0, kolSemua: [] });
+  const rantai = [kartu(20, "update_kol"), kartu(6), kartu(0)]; // terbaru dulu
+  const e1 = episodeNarasi(rantai, NOW + 24 * H + M);
+  ok("episode: rantai kartu 0 j / 6 j / 20 j, now = 24 j + 1 mnt → mulai = kartu 0 j, KEDALUWARSA", e1.mulai === NOW && e1.kedaluwarsa, e1);
+  ok("episode: now = 23 j 59 mnt → belum kedaluwarsa", !episodeNarasi(rantai, NOW + 24 * H - M).kedaluwarsa);
+  const e2 = episodeNarasi([kartu(0)], NOW + 25 * H);
+  ok("episode: kartu terakhir 25 j lalu (diam ≥ 24 j) → episode baru boleh (mulai null)", e2.mulai === null && !e2.kedaluwarsa, e2);
+  const e3 = episodeNarasi([kartu(30), kartu(0)], NOW + 32 * H);
+  ok("episode: jeda ≥ 24 j memutus rantai → episode baru mulai di kartu 30 j (2 j lalu), belum kedaluwarsa", e3.mulai === NOW + 30 * H && !e3.kedaluwarsa, e3);
+  ok("episode: tanpa riwayat → mulai null", episodeNarasi([], NOW).mulai === null);
 }
 
 // ── 3. TICK NARASI (DB + mock GMGN) ──
@@ -175,6 +186,14 @@ const deps: DepsNarasi = {
   cfg.narasiMeledak.aktif = false;
   ok("saklar narasiMeledak.aktif=false → tanpa kartu narasi", (await narasiMeledakTick(NOW + 13 * H, deps)).kartu === 0);
   cfg.narasiMeledak.aktif = true;
+  // NARASI 24 JAM: klaster masih aktif 24 j 10 mnt sesudah kartu pertama (kartu NOW, NOW+30M, NOW+6H) → diam, tanpa panggilan GMGN
+  d.prepare("UPDATE katalis_klaster SET diperbarui_pada = ?").run(NOW + 24 * H + 5 * M);
+  const nKartuSebelum = (d.prepare("SELECT count(*) n FROM narasi_kartu").get() as { n: number }).n;
+  const nilaiAwal = cfg.narasiMeledak.maksNilaiPerTick;
+  cfg.narasiMeledak.maksNilaiPerTick = 0; // penilaian paper 24 j diuji di bagian 7 (lilin mock dipasang di sana)
+  const r24 = await narasiMeledakTick(NOW + 24 * H + 10 * M, deps);
+  cfg.narasiMeledak.maksNilaiPerTick = nilaiAwal;
+  ok("≥ 24 j sejak kartu pertama episode → kartu 0, kedaluwarsa 1 (narasi diam)", r24.kartu === 0 && r24.kedaluwarsa === 1 && r24.narasi === 1 && (d.prepare("SELECT count(*) n FROM narasi_kartu").get() as { n: number }).n === nKartuSebelum, r24);
 }
 
 // ── 4. nilaiBuzz ──
@@ -376,6 +395,10 @@ console.log("\n7. PAPER $10: 50 % di 2×, moonbag SL impas");
   await narasiMeledakTick(NOW + 25 * H, deps);
   const r = d.prepare("SELECT paper_usd, paper_status, final, x_24j, dinilai_jam FROM narasi_kartu WHERE posisi = 1 ORDER BY id LIMIT 1").get() as Record<string, number | string>;
   ok("tick: kartu ber-posisi ≥ 24 j dinilai final dari lilin 1 m + 15 m (2 panggilan)", r.final === 1 && r.paper_status === "tutup" && r.paper_usd === 15 && r.dinilai_jam === 24 && nLilin.n - sebelum >= 2, r);
+  // narasi diam ≥ 24 j sejak kartu terakhir (NOW+6H) → episode BARU boleh: kartu 'baru' lagi
+  d.prepare("UPDATE katalis_klaster SET diperbarui_pada = ?").run(NOW + 30 * H + 30 * M);
+  const rBaru = await narasiMeledakTick(NOW + 30 * H + 35 * M, deps);
+  ok("sesudah diam ≥ 24 j → episode baru: kartu 'baru' (kedaluwarsa 0)", rBaru.kartu === 1 && rBaru.kedaluwarsa === 0 && (d.prepare("SELECT jenis FROM narasi_kartu ORDER BY id DESC LIMIT 1").get() as { jenis: string }).jenis === "baru", rBaru);
 }
 
 cfg.xCari = xCariAwal;

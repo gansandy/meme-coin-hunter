@@ -50,7 +50,7 @@ export interface BahanNarasi {
 
 const DS = "https://api.dexscreener.com";
 const X_API = "https://api.twitterapi.io";
-const HOST_BUKAN_WEBSITE = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.me|pump\.fun|dexscreener\.com|gmgn\.ai|discord\.gg|discord\.com|youtube\.com|tiktok\.com|instagram\.com)$/i;
+export const HOST_BUKAN_WEBSITE = /(^|\.)(x\.com|twitter\.com|t\.me|telegram\.me|pump\.fun|dexscreener\.com|gmgn\.ai|discord\.gg|discord\.com|youtube\.com|tiktok\.com|instagram\.com)$/i;
 
 const cache = new Map<string, { pada: number; bahan: BahanNarasi }>();
 const CACHE_MS = 15 * 60_000;

@@ -43,12 +43,21 @@ export async function cekAkunX(username: string | null, ca: string, ambil: (u: s
   };
 }
 
+/** Ambang tingkat follower (pemilik 26 Sep: "follower 5 ya sampah, 5k luar biasa"); batas bawah "kecil" = followerMin config. */
+export const TINGKAT_FOLLOWER = { luarBiasa: 5000, bagus: 1000 } as const;
+export type TingkatFollower = "luar biasa" | "bagus" | "kecil" | "sangat kecil";
+/** FUNGSI MURNI: tingkat follower tanpa HTML/emoji (dipakai Cek CA 𝕏 & PROYEK, 3 Okt 2026). */
+export function tingkatFollower(f: number, followerMin: number): TingkatFollower {
+  return f >= TINGKAT_FOLLOWER.luarBiasa ? "luar biasa" : f >= TINGKAT_FOLLOWER.bagus ? "bagus" : f >= followerMin ? "kecil" : "sangat kecil";
+}
+export const IKON_TINGKAT_FOLLOWER: Record<TingkatFollower, string> = { "luar biasa": "🟢🟢 luar biasa", bagus: "🟢 bagus", kecil: "🟡 kecil", "sangat kecil": "🔴 sangat kecil (sampah)" };
+
 /** FUNGSI MURNI: baris kartu + bendera ⑥ (tanpa X / ganti nama / follower < followerMin). Tingkat follower = keterangan saja. */
 export function nilaiAkunX(x: AkunX, nowMs: number, followerMin: number): { bendera: boolean; teks: string } {
   if (x.galat) return { bendera: false, teks: `𝕏 ❔ profil @${x.username} tak terbaca (${x.galat})` };
   if (!x.username || !x.ada) return { bendera: true, teks: x.username ? `𝕏 ❌ @${x.username} tidak ditemukan` : "𝕏 ❌ tidak ada akun X (penilaian lebih jelek)" };
   const f = x.followers ?? 0;
-  const tingkat = f >= 5000 ? "🟢🟢 luar biasa" : f >= 1000 ? "🟢 bagus" : f >= followerMin ? "🟡 kecil" : "🔴 sangat kecil (sampah)";
+  const tingkat = IKON_TINGKAT_FOLLOWER[tingkatFollower(f, followerMin)];
   const umur = x.dibuatMs ? Math.max(0, (nowMs - x.dibuatMs) / 86_400_000) : null;
   const teks = `𝕏 @${x.username}: <b>${f.toLocaleString("en-US")} follower</b> ${tingkat} · ${x.tweets ?? "?"} tweet${umur !== null ? ` · akun ${umur < 1 ? `${Math.round(umur * 24)} jam` : `${Math.round(umur)} hari`}` : ""}`
     + `${x.bioAdaCa ? " · ✅ CA di bio" : ""}${x.gantiNama ? ` · ⚠ GANTI NAMA (${x.gantiNama})` : ""}`;

@@ -23,13 +23,18 @@ import {
   ringkasanCorong,
   type KeputusanRow,
 } from "../db/keputusanRepo.js";
-import { listWalletFomo, statistikKeunggulan, statistikVerifikasi, strikePengikut, walletFomoTerpercaya, type BuktiWallet } from "../db/fomoWallet.js";
+import { listWalletFomo, parseBukti, statistikKeunggulan, statistikVerifikasi, strikePengikut, walletFomoTerpercaya, type BuktiWallet } from "../db/fomoWallet.js";
 import { modeSekarang } from "../mesin/penilaian.js";
 import { getSummary } from "../dagang/portofolio.js";
 import { activateProposal } from "../dagang/posisi.js";
 import { jalankanPipa } from "../keputusan/pipa.js";
 import { papanSinyal } from "../belajar/sinyal.js";
-import { chainSah, formatTeksCek, kumpulkanCekToken, pantauTokenManual, type ObjekCek } from "../belajar/cekToken.js";
+import { chainSah, formatTeksCekV2, kumpulkanCekToken, pantauTokenManual, pecahTeksTelegram, statusKolektorMikro, type ObjekCek } from "../belajar/cekToken.js";
+import { bacaSosialCache, cekSosialToken } from "../belajar/sosialToken.js";
+import { beliTerakhirWallet, daftarWalletBagus, kumpulkanWalletGabung, petaTraderId, pnl30Wallet, type WalletGabung } from "../belajar/walletBagus.js";
+import { barisVolumeToken } from "../fakta/volumeTape.js";
+import { kunciCa } from "../pipa/identitas.js";
+import { ringkasJob } from "../scheduler.js";
 import { notifySinyal } from "../events.js";
 import { kualitasWalletToken } from "../belajar/walletKonfirmasi.js";
 import { thesisToken } from "../belajar/thesisKol.js";
@@ -206,6 +211,8 @@ const sumberDariJson = (s: string | null): string[] => {
   return [];
 };
 const CACHE_CEK_MS = 60_000;
+/** Rute /cek/…/sosial: objek cek tersimpan ≤ 10 mnt cukup untuk membaca tautan sosial (spek 3 Okt). */
+const CACHE_CEK_SOSIAL_MS = 10 * 60_000;
 
 /** Daftar watchlist runner: mikro_watch aktif + runner_kandidat terbaru per token + lintasan 10 titik runner_state_token. */
 function daftarKandidatRunner() {
@@ -318,6 +325,11 @@ export async function buatApp() {
     const cfg = getConfig();
     const corong = ringkasanCorong(6);
     const siklus = kesehatanTerbaru("siklus", 1)[0] ?? null;
+    // 3 Okt 2026: DETAK JOB untuk lampu header — siklus penilaian MATI di MODE HANYA DATA (lampu lama selalu merah & menyesatkan).
+    // terakhirPada = tick job terbaru (now − umur terkecil); nGagalBeruntun = jumlah job yang sedang gagal beruntun (≥ 1).
+    const jobs = ringkasJob();
+    const umur = jobs.map((j) => j.umurDetik).filter((x) => x >= 0);
+    const detak = { terakhirPada: umur.length ? Date.now() - Math.min(...umur) * 1000 : null, nJob: jobs.length, nGagalBeruntun: jobs.filter((j) => j.gagalBeruntun > 0).length };
     return {
       mode: modeSekarang(),
       uptimeDetik: Math.round((Date.now() - mulaiPada) / 1000),
@@ -330,6 +342,7 @@ export async function buatApp() {
       portofolio: getSummary(),
       posisiTerbuka: listOpenPositions().length,
       versiUi,
+      detak,
     };
   });
 
@@ -541,7 +554,11 @@ export async function buatApp() {
            WHERE th.pada >= ? ORDER BY th.pada DESC LIMIT 20`,
         ).all(j6) as Array<Record<string, unknown> & { handle: string }>).map((x) => ({ ...x, inti: inti.has(x.handle.toLowerCase()) }))
       : [];
-    const runner = daftarKandidatRunner() as { ringkas: unknown; token: Array<{ state: string; skor: number | null }>; kandidatTerbaru: Array<{ pada: number }> };
+    const runner = daftarKandidatRunner() as { ringkas: unknown; token: Array<{ state: string; skor: number | null; diperbaruiPada?: number | null; mikroTerakhir?: number | null }>; kandidatTerbaru: Array<{ pada: number }> };
+    // 3 Okt 2026 (temuan peninjau): runner-watch & kolektor mikro MATI di MODE HANYA DATA → baris mikro_watch beku sejak 23 Sep dulu tetap
+    // tampil sebagai "Call berpotensi". Hanya token yang dinilai/direkam ≤ 3 jam terakhir yang boleh tampil.
+    const segarRunner = now - 3 * 3_600_000;
+    const runnerSegar = runner.token.filter((x) => Math.max(Number(x.diperbaruiPada ?? 0), Number(x.mikroTerakhir ?? 0)) >= segarRunner);
     const urutState: Record<string, number> = { ENTRY: 0, KANDIDAT: 1, SETUP: 2, WATCH: 3 };
     // Info inti PDF (permintaan user 10 Sep malam): absorpsi/net buy, rezim likuiditas, struktur (swing low/HL/reclaim),
     // komponen Entry Score, wallet confirmation (tier A/B, repeat, early), thesis/conviction — diambil dari
@@ -550,7 +567,7 @@ export async function buatApp() {
       ? db.prepare(`SELECT ts, skor_runner, akselerasi_d15, komponen_json, net5_usd, net15_usd, d15_pct, liq_tren_pct, swing_low, higher_low, reclaim, breakdown, harga
                     FROM runner_state_token WHERE token_id = ? ORDER BY ts DESC LIMIT 1`)
       : null;
-    const teratas = runner.token
+    const teratas = runnerSegar
       .filter((x) => x.state !== "WATCH" || (x.skor ?? 0) >= 50)
       .sort((a, b) => (urutState[a.state] ?? 9) - (urutState[b.state] ?? 9) || (b.skor ?? 0) - (a.skor ?? 0))
       .slice(0, 12)
@@ -586,7 +603,7 @@ export async function buatApp() {
       alert: { jam: 2, n: alert.length, nInti: alert.filter((a) => a.inti && a.arah === "beli").length, daftar: alert },
       sinyal,
       thesis,
-      runner: { ringkas: runner.ringkas, teratas, transisi: runner.kandidatTerbaru.filter((k) => k.pada >= j24).slice(0, 15) },
+      runner: { ringkas: runner.ringkas, teratas, transisi: runner.kandidatTerbaru.filter((k) => k.pada >= j24).slice(0, 15), nBeku: runner.token.length - runnerSegar.length, kolektor: statusKolektorMikro() },
       early: { lolos: early.filter((k) => k.hasil === "LOLOS"), lainnya: early.filter((k) => k.hasil !== "LOLOS").slice(0, 25) },
     };
   });
@@ -605,9 +622,29 @@ export async function buatApp() {
     kvSetJson(kunci, { pada: cek.pada, cek });
     return { pada: cek.pada, ok: true, dariCache: false, umurDetik: 0, cek };
   });
+  // GET /api/v2/cek/:chain/:ca/sosial (3 Okt 2026) — "𝕏 & PROYEK: apakah jalan?" dimuat terpisah supaya Cek CA tidak menunggu
+  // fxtwitter/website (≤ 8 dtk). Objek cek dari cache kv cek_ (≤ 10 mnt) atau dikumpulkan ulang; hasil sosial di-cache kv 30 mnt.
+  app.get("/api/v2/cek/:chain/:ca/sosial", async (req, reply) => {
+    const { chain, ca } = req.params as { chain: string; ca: string };
+    const caBersih = ca.trim();
+    if (!/^[A-Za-z0-9]{20,64}$/.test(caBersih)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: "alamat tidak valid", sosial: null }; }
+    if (chain !== "auto" && !chainSah(chain)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `chain tidak dikenal: ${chain}`, sosial: null }; }
+    const kunci = `cek_${chain}_${chain === "solana" ? caBersih : caBersih.toLowerCase()}`;
+    const cache = kvGetJson<{ pada: number; cek: ObjekCek } | null>(kunci, null);
+    let cek: ObjekCek | null = cache && Date.now() - cache.pada < CACHE_CEK_SOSIAL_MS ? cache.cek : null;
+    if (!cek) {
+      cek = await kumpulkanCekToken(caBersih, chain === "auto" ? undefined : chain);
+      if (!cek) { reply.code(404); return { pada: Date.now(), ok: false, alasan: `pair tidak ditemukan untuk ${caBersih}${chain === "auto" ? " di Robinhood/BSC/Base/Solana" : ` di ${chain}`}`, sosial: null }; }
+      kvSetJson(kunci, { pada: cek.pada, cek });
+    }
+    const tersimpan = bacaSosialCache(cek.chain, cek.ca);
+    const sosial = tersimpan ?? await cekSosialToken(cek);
+    return { pada: Date.now(), ok: true, dariCache: !!tersimpan, sosial };
+  });
   // POST /api/v2/pantau/:chain/:ca — masukkan token ke mikro_watch tier 1 (tombol "📡 Pantau 15 menit"); tidak membuka posisi
   // Kirim hasil Cek CA ke penerima sinyal (Telegram) — permintaan user 10 Sep malam: "agar aku bisa buka melalui hp".
-  // Memakai cache cek 60 dtk bila ada; teks = /cek Telegram + wallet/thesis/runner + tautan dashboard. Rem 1 kirim / 30 dtk per CA.
+  // Memakai cache cek 60 dtk bila ada; teks = /cek V2 (3 Okt 2026: FILTER → ⭐ WALLET BAGUS → 𝕏 & PROYEK bila sudah tersimpan →
+  // Caller → Volume → Scan tersimpan) + tautan, dikirim per potongan ≤ 3900 huruf. Rem 1 kirim / 30 dtk per CA. Tanpa panggilan jaringan baru.
   app.post("/api/v2/cek/:chain/:ca/kirim", async (req, reply) => {
     const { chain, ca } = req.params as { chain: string; ca: string };
     const caBersih = ca.trim();
@@ -620,8 +657,12 @@ export async function buatApp() {
     const cek = cache && Date.now() - cache.pada < CACHE_CEK_MS ? cache.cek : await kumpulkanCekToken(caBersih, chain === "auto" ? undefined : chain);
     if (!cek) { reply.code(404); return { pada: Date.now(), ok: false, alasan: "pair tidak ditemukan" }; }
     const catatan = String((req.body as { catatan?: unknown } | null)?.catatan ?? "").trim().slice(0, 200);
-    const teks = `📨 Cek CA dari dashboard${catatan ? ` — ${catatan}` : ""}\n\n${formatTeksCek(cek)}\n🔗 GMGN: ${cek.tautan.gmgn}\n📋 CA: ${cek.ca}`;
-    notifySinyal(teks);
+    let barisVol: string | null = null;
+    try { barisVol = barisVolumeToken(getDb(), cek.chain, cek.ca); } catch { barisVol = null; }
+    let barisScan: string | null = null;
+    try { const m = await import("../belajar/scanGrup.js"); barisScan = m.barisScanRingkas(m.scanSegar(cek.ca)); } catch { barisScan = null; }
+    const teks = `📨 Cek CA dari dashboard${catatan ? ` — ${catatan}` : ""}\n\n${formatTeksCekV2(cek, { barisVol, sosial: bacaSosialCache(cek.chain, cek.ca), barisScan })}\n🔗 GMGN: ${cek.tautan.gmgn}\n📋 CA: ${cek.ca}`;
+    for (const bagian of pecahTeksTelegram(teks)) notifySinyal(bagian);
     kvSet(kunciRem, String(Date.now()));
     logger.info(`Cek CA dikirim ke penerima sinyal: $${cek.simbol} ${cek.chain} ${cek.ca}`);
     return { pada: Date.now(), ok: true, simbol: cek.simbol, chain: cek.chain, ca: cek.ca, panjang: teks.length };
@@ -641,6 +682,32 @@ export async function buatApp() {
     const d = Number.isInteger(id) ? detailKandidatRunner(id) : null;
     if (!d) { reply.code(404); return { pada: Date.now(), ok: false, alasan: "token tidak ada" }; }
     return { ok: true, ...d };
+  });
+  // WALLET GABUNGAN (3 Okt 2026, boss: "kol ini sama aja fungsinya dengan wallet ... intinya wallet") — satu roster wallet bagus
+  // (belajar/walletBagus.ts: pilihan ∪ roster Fomo ∪ wallet KOL dipercaya) + KOL/thesis + PnL 30h + beli terakhir. Cache memori 5 mnt.
+  app.get("/api/v2/wallet/gabung", async (req, reply) => {
+    const q = req.query as { filter?: string; chain?: string };
+    const filter = q.filter ?? "bagus", chain = q.chain ?? "semua";
+    if (filter !== "bagus" && filter !== "kol" && filter !== "semua") { reply.code(400); return { pada: Date.now(), ok: false, alasan: `filter tidak dikenal: ${filter} (bagus|kol|semua)` }; }
+    if (chain !== "semua" && !chainSah(chain)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `chain tidak dikenal: ${chain} (semua|solana|bsc|robinhood|base)` }; }
+    return kumpulkanWalletGabung({ filter, chain });
+  });
+  app.get("/api/v2/wallet/gabung/:chain/:wallet", async (req, reply) => {
+    const { chain, wallet } = req.params as { chain: string; wallet: string };
+    const w = wallet.trim();
+    if (!chainSah(chain) || !/^[A-Za-z0-9]{20,64}$/.test(w)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: "chain/alamat tidak valid" }; }
+    const db = getDb();
+    const a = daftarWalletBagus(chain, db).get(`${chain}|${kunciCa(chain, w)}`);
+    if (!a) { reply.code(404); return { pada: Date.now(), ok: false, alasan: "wallet tidak ada di roster wallet bagus/KOL" }; }
+    const now = Date.now();
+    const beli = beliTerakhirWallet(a, { sejakMs: now - 30 * 86_400_000, maks: 30, traderId: petaTraderId(db) }, db);
+    const beli7 = beli.filter((b) => b.ts >= now - 7 * 86_400_000);
+    const isi: WalletGabung = { ...a, pnl30: pnl30Wallet(db, chain, a.wallet), beliTerakhir: beli7.slice(0, 3), terakhirAktif: beli7[0]?.ts ?? null };
+    const varian = [...new Set([a.wallet, kunciCa(chain, a.wallet)])];
+    const bukti = (db.prepare(`SELECT bukti FROM fomo_wallet WHERE chain = ? AND wallet IN (${varian.map(() => "?").join(", ")})`).all(chain, ...varian) as Array<{ bukti: string | null }>)
+      .flatMap((r) => parseBukti(r.bukti)).map((b) => ({ simbol: b.simbol ?? null, token: b.token, alertPada: b.alertPada, txPada: b.txPada, verifikasi: b.verifikasi ?? null }))
+      .sort((x, y) => (y.alertPada ?? 0) - (x.alertPada ?? 0));
+    return { pada: now, ok: true, wallet: isi, beli, bukti };
   });
   // Wallet Memory (tabel wallet_profil / wallet_token, migrasi 046) — aman bila tabel masih kosong
   app.get("/api/v2/wallet/profil", async (req) => daftarProfilWallet(req.query as { chain?: string; tier?: string; limit?: string }));

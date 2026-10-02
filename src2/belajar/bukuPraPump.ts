@@ -1065,12 +1065,19 @@ export function walletCepatDompet(maks = A.cepatSlotDompet, db: Database.Databas
 export interface DepsSinyal {
   kirimKartu: (teks: string) => void;
   catatPaper: (chain: Chain, ca: string, pada: number, nowMs: number) => Promise<boolean>;
+  /** 3 Okt 2026: kartu ⭐ wallet pilihan/roster → topik dompetPilihan.topik (bawaan 🏆 TOP TIER). Tanpa ini jatuh ke kirimKartu. */
+  kirimTopTier?: (teks: string) => void;
+  /** 3 Okt 2026: saringan pertama conviction (GMGN) untuk kartu ⭐. Tanpa ini kartu ⭐ tanpa saringan (uji offline). */
+  saringPilihan?: (chain: string, ca: string, nowMs: number) => Promise<import("./conviction.js").HasilSaringan>;
 }
 async function depsSinyalAsli(): Promise<DepsSinyal> {
   const [{ notifyPipa }, { getConfig }] = await Promise.all([import("../events.js"), import("../config.js")]);
   return {
     // 28 Sep 2026: dulu "pascaEntry" (topik Runner State belum dipasang → kartu jatuh ke chat utama bot) — boss membaca topik conviction.
     kirimKartu: (teks) => notifyPipa("conviction", teks),
+    // config dibaca DI DALAM lambda: deps di-cache seumur proses, topik bisa diubah lewat config server tanpa restart modul
+    kirimTopTier: (teks) => notifyPipa(getConfig().dompetPilihan.topik, teks),
+    saringPilihan: async (chain, ca, nowMs) => (await import("./conviction.js")).saring(chain, ca, nowMs),
     catatPaper: async (chain, ca, pada, nowMs) => {
       const g = getConfig().ujiKertas.grup.find((x) => x.aktif && x.nama === "dompet_alpha");
       if (!g || !getConfig().ujiKertas.aktif) return false;
@@ -1226,7 +1233,9 @@ export async function dompetSinyalTick(nowMs = Date.now(), deps?: DepsSinyal): P
   // P2c/P2e: susulan, wallet pilihan, ringkasan harian — gagal di sini tidak boleh menghentikan sinyal
   try {
     const kirim = (teks: string) => { void dapatDeps().then((d) => d.kirimKartu(teks)); };
-    const lap = await li.laporanInsiderTick(nowMs, db, deps ? deps.kirimKartu : kirim);
+    const kirimTT = (teks: string) => { void dapatDeps().then((d) => (d.kirimTopTier ?? d.kirimKartu)(teks)); };
+    const saringP = deps ? deps.saringPilihan : (chain: string, ca: string, t: number) => dapatDeps().then((d) => d.saringPilihan!(chain, ca, t));
+    const lap = await li.laporanInsiderTick(nowMs, db, deps ? deps.kirimKartu : kirim, deps ? (deps.kirimTopTier ?? deps.kirimKartu) : kirimTT, { saring: saringP });
     Object.assign(hasil, lap);
   } catch (err) { logger.warn({ err: String(err) }, "dompet-sinyal: laporan insider gagal"); }
   const pangkas = kvGetJson<number>("dompet_beli_alpha_pangkas", 0);

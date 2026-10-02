@@ -18,8 +18,10 @@ import Database from "better-sqlite3";
 import {
   bacaAngkaSkala, ekstrakCall, ekstrakCallTicker, hitungHasilCall, horizonDariRencana, kelasDariPosting,
   pilihKandidat, pilihSebutan, resolusiSebutan,
+  arahCall, callMasukSebelumnya, formatKartuCall, jendelaTicker, koreksiArah, ringkasRekamJejak, simpanCall, susunKartuKeluar,
   type KandidatSebutan, type SumberSebutan,
 } from "../belajar/kolCall.js";
+import { jalankanMigrasiKe } from "../db/database.js";
 import type { TokenRow } from "../db/repos.js";
 
 let lulus = 0, gagal = 0;
@@ -287,6 +289,102 @@ console.log("\nI. PARSER BEKU: kelas call & horizon rencana (koreksi Asisten PM 
   cek("ekstrakCall membawa horizon rencana", e.horizonRencana === "bulanan", String(e.horizonRencana));
   const eT = ekstrakCallTicker("list serok ane, slow cook : $INDEX - MC 8.5m - 9m $VEX - MC 3m - 3.5m", "VEX");
   cek("ekstrakCallTicker mewarisi kelas & horizon", eT.kelas === "plan" && eT.horizonRencana === "bulanan", JSON.stringify({ k: eT.kelas, h: eT.horizonRencana }));
+}
+
+// ===========================================================================
+// J. ARAH POSTING (3 Okt 2026, boss: "call TP dari jemawut itu kalau dia bilang TP bukan signal masuk itu signal keluar. aneh juga
+//    ini malah jadi signal"). Parser BARU arahCall; ekstrakCall/KATA_* di atas tetap beku (asersi lama dibiarkan).
+// ===========================================================================
+console.log("\nJ. Arah posting: TP/jual = KELUAR, bukan sinyal masuk");
+{
+  const arah = (t: string, tick: string | null) => { const e = tick ? ekstrakCallTicker(t, tick) : ekstrakCall(t); const a = arahCall(t, e, tick); return { a, e, k: koreksiArah(e, a) }; };
+  const keluar = (t: string, tick: string) => arah(t, tick).a.arah === "KELUAR";
+  // J.1 posting keluar nyata / bentuk Jewawut
+  const r1 = arah("udah jual 80% $PONS… sisa bag", "PONS");
+  cek("'udah jual 80%… sisa bag' → KELUAR (parser lama: sudah-beli karena 'sisa bag')", r1.a.arah === "KELUAR" && !r1.a.campuran && r1.e.jenis === "sudah-beli" && r1.k.jenis === "tp", JSON.stringify(r1.a));
+  cek("'gue jual $OPTIMUS di 5m' → KELUAR", keluar("gue jual $OPTIMUS di 5m", "OPTIMUS"));
+  const r3 = arah("$ARGUS tp done di 3m dari entry 1m", "ARGUS");
+  cek("'tp done di 3m dari entry 1m' → KELUAR, entry lampau bukan masuk ulang", r3.a.arah === "KELUAR" && !r3.a.campuran, JSON.stringify(r3.a));
+  const r4 = arah("$PONS TP 50% dulu, sisa nunggu 20m", "PONS");
+  cek("'TP 50% … sisa nunggu 20m' → KELUAR + campuran, zona masuk ulang 20 jt", r4.a.arah === "KELUAR" && r4.a.campuran && r4.a.zonaMasukUlang.join() === "20000000", JSON.stringify(r4.a));
+  cek("KELUAR disimpan sebagai 'tp' TANPA zona (angka = level jual, bukan zona beli)", r4.k.jenis === "tp" && r4.k.zona.length === 0 && r4.k.zonaLo === null && r4.k.zonaHi === null, JSON.stringify(r4.k));
+  cek("'cut $VEX' → KELUAR", keluar("cut $VEX", "VEX"));
+  cek("'sold $ARGUS, aped $PONS' → ARGUS KELUAR", keluar("sold $ARGUS, aped $PONS", "ARGUS"));
+  cek("'sold $ARGUS, aped $PONS' → PONS MASUK (arah per ticker)", arah("sold $ARGUS, aped $PONS", "PONS").a.arah === "MASUK");
+  cek("TP1 / TPed / took profits / secured / free ride → KELUAR",
+    keluar("TP1 $X hit", "X") && keluar("TPed $X", "X") && keluar("took profits on $X", "X") && keluar("secured $X", "X") && keluar("free ride $X now", "X"));
+  cek("'exit' dipertahankan sebagai jenis exit", arah("$X exit semua, jual all", "X").k.jenis === "exit");
+  cek("kata untung lemah tanpa kata masuk ('$X cuan') → KELUAR", keluar("$X cuan", "X"));
+  // J.2 posting masuk tetap MASUK
+  const r9 = arah("1. $PAIR | 5m - 4.5m | TP 15m", "PAIR");
+  cek("'1. $PAIR | 5m - 4.5m | TP 15m' → MASUK (TP = target di posting tangga)", r9.a.arah === "MASUK" && r9.e.jenis === "tp", JSON.stringify({ a: r9.a, e: r9.e.jenis }));
+  cek("MASUK-dengan-target: jenis 'rencana' & zona 5 jt→4,5 jt dipulihkan", r9.k.jenis === "rencana" && r9.k.zona.join() === "5000000,4500000" && r9.k.zonaHi === 5e6, JSON.stringify(r9.k));
+  cek("tangga ARGUS 25M - 20M - 15M → MASUK", arah("gamble gembel with size $ARGUS @Arguspad 25M - 20M - 15M", "ARGUS").a.arah === "MASUK");
+  cek("'nunggu di 3.5m - 2m … terjemput $OPTIMUS' → MASUK, zona tetap", (() => { const r = arah("ane nunggu di 3.5m - 2m siapa tau terjemput $OPTIMUS", "OPTIMUS"); return r.a.arah === "MASUK" && r.k.zonaHi === 3.5e6; })());
+  cek("list serok multi-ticker: ticker tengah tanpa kata → arah seluruh posting (MASUK)", arah("list serok ane : $INDEX - MC 8.5m - 9m $VEX - MC 3m - 3.5m $PONS MC 38m - 40m", "VEX").a.arah === "MASUK");
+  // J.3 INFO
+  cek("peringatan rug → INFO", arah("$X hati-hati bau rug", "X").a.arah === "INFO");
+  cek("cerita hasil ('udah 10x dari call ane') → INFO", arah("$X udah 10x dari call ane kemarin", "X").a.arah === "INFO");
+  cek("negasi 'jangan jual' bukan KELUAR", arah("jangan jual $X dulu, masih hold", "X").a.arah !== "KELUAR");
+  cek("'baru keluar' (baru rilis) bukan KELUAR", arah("$X baru keluar, cek", "X").a.arah !== "KELUAR");
+  cek("jendela ticker dipisah koma", jendelaTicker("sold $ARGUS, aped $PONS", "PONS") === " aped $PONS" && jendelaTicker("sold $ARGUS", "ARGUS") === "sold $ARGUS");
+  // J.5 temuan peninjau 3 Okt: rencana MASUK yang menyebut level jual/stop BUKAN kartu KELUAR; TP yang sudah terjadi = KELUAR
+  const masuk = (t: string, tick: string) => arah(t, tick).a.arah === "MASUK";
+  const zonaK = (t: string, tick: string) => arah(t, tick).k.zona.join();
+  cek("'$PAIR | 5m - 4.5m | TP 15m | cut 4m' → MASUK, zona 5m→4,5m (cut 4m = stop, bukan zona)", masuk("1. $PAIR | 5m - 4.5m | TP 15m | cut 4m", "PAIR") && zonaK("1. $PAIR | 5m - 4.5m | TP 15m | cut 4m", "PAIR") === "5000000,4500000", JSON.stringify(arah("1. $PAIR | 5m - 4.5m | TP 15m | cut 4m", "PAIR").a));
+  cek("'serok 5m - 4.5m, cut loss kalau close di bawah 4m' → MASUK, zona 5m→4,5m", masuk("$PAIR serok 5m - 4.5m, cut loss kalau close di bawah 4m", "PAIR") && zonaK("$PAIR serok 5m - 4.5m, cut loss kalau close di bawah 4m", "PAIR") === "5000000,4500000");
+  cek("'nunggu 3m - 2.5m, invalid / cut di 2m' → MASUK, simpan rencana", (() => { const r = arah("$PAIR nunggu 3m - 2.5m, invalid / cut di 2m", "PAIR"); return r.a.arah === "MASUK" && r.k.jenis === "rencana" && r.k.zona.join() === "3000000,2500000"; })());
+  cek("'nunggu 3m, cut kalau kena 2m' → MASUK (syarat, bukan TP kena)", masuk("$PAIR nunggu 3m, cut kalau kena 2m", "PAIR"));
+  cek("'entry 1m, sell sebagian di 3m' → MASUK, zona 1m saja", masuk("$PAIR entry 1m, sell sebagian di 3m", "PAIR") && zonaK("$PAIR entry 1m, sell sebagian di 3m", "PAIR") === "1000000");
+  cek("'sell pressure kecil, serok' / 'banyak yang jual, saya serok' / 'cut the noise, serok 3m' → MASUK",
+    masuk("$X sell pressure kecil, serok", "X") && masuk("$X banyak yang jual, saya serok", "X") && masuk("cut the noise, serok $X 3m", "X") && masuk("$X sell pressure gede tapi ane serok 3m", "X"));
+  cek("'beli di 1m, jual di 3m' / 'entry 1m, target jual 3m' → MASUK, zona 1m (level jual dibuang)",
+    masuk("beli $X di 1m, jual di 3m", "X") && zonaK("beli $X di 1m, jual di 3m", "X") === "1000000" && masuk("entry $X 1m, target jual 3m", "X") && zonaK("entry $X 1m, target jual 3m", "X") === "1000000");
+  cek("'aped $X, will sell half at 2x' → MASUK", masuk("aped $X, will sell half at 2x", "X"));
+  cek("'serok di 3m, kalau sentuh 10m ane jual' → MASUK, zona 3m (10m = level jual)", masuk("ane serok $X di 3m, kalau sentuh 10m ane jual", "X") && zonaK("ane serok $X di 3m, kalau sentuh 10m ane jual", "X") === "3000000");
+  cek("korpus lama 'serok $TENDIES di 12m - 10m lalu TP bertahap' → MASUK (bukan 🔴)", masuk("serok $TENDIES di 12m - 10m lalu TP bertahap", "TENDIES"));
+  cek("'$PONS entry 50k, TP 2x' / 'serok 3m - 2.5m, TP1 2x TP2 5x' → MASUK", masuk("$PONS entry 50k, TP 2x", "PONS") && masuk("$PONS serok 3m - 2.5m, TP1 2x TP2 5x", "PONS"));
+  cek("'zona 3m' / 'support 3m' / 'rencana di 3m' / 'watch list 3m' → MASUK (parser lama: rencana, dulu dikartu)",
+    ["$PONS zona 3m", "$PONS support 3m", "$PONS rencana di 3m", "$PONS watch list 3m"].every((t) => masuk(t, "PONS")));
+  cek("'ane hold $X' tanpa kata arah → ikut parser lama (sudah-beli) → MASUK", masuk("ane hold $X", "X"));
+  cek("TP sudah terjadi: 'udah TP di 5m' / 'sudah tp di 4.2m, sisa moonbag' / 'kena TP1 di 6m' / 'dah 3x, TP di 6m done' → KELUAR",
+    keluar("udah TP di 5m $PONS", "PONS") && keluar("$PONS sudah tp di 4.2m, sisa moonbag", "PONS") && keluar("$X kena TP1 di 6m", "X") && keluar("$X dah 3x, TP di 6m done", "X"));
+  cek("'set limit TP di 1B' → KELUAR; 'TP di 10m' tanpa rencana masuk → KELUAR", keluar("$PONS set limit TP di 1B", "PONS") && keluar("$PONS TP di 10m", "PONS"));
+  cek("aksi lampau/sekarang sesudah masuk tetap KELUAR: 'aped at 500k, sold half at 2m' / 'sekarang jual di 3m' / '3x dari entry, TP sebagian'",
+    keluar("aped $X at 500k, sold half at 2m", "X") && keluar("beli $X di 1m kemarin, sekarang jual di 3m", "X") && keluar("$X 3x dari entry, TP sebagian", "X"));
+
+  // J.4 kartu KELUAR dengan & tanpa call masuk sebelumnya (DB memori, migrasi asli)
+  const dbk = new Database(":memory:");
+  jalankanMigrasiKe(dbk);
+  const W = Date.UTC(2026, 9, 3, 7, 5, 0);
+  const tokPons = { chain: "robinhood", ca: "0xpons000000000000000000000000000000000001", tokenId: null, symbol: "PONS", mcap: 4.2e6, harga: null, liq: null, umurJam: null, row: null };
+  const simpanMasuk = (handle: string, waktu: number, mcap: number, tweet: string) => simpanCall(dbk, {
+    handle, tweetId: tweet, waktu, teks: "serok $PONS 5m - 4.5m", url: `https://x.com/${handle}/status/${tweet}`, ticker: "PONS", tickerSemua: ["PONS"],
+    e: { ...ekstrakCall("serok $PONS 5m - 4.5m"), zona: [5e6, 4.5e6], zonaLo: 4.5e6, zonaHi: 5e6 }, tok: { ...tokPons, mcap }, backfill: false, kartu: true, tesisId: null,
+  }, waktu);
+  simpanMasuk("lordjewawut", W - 5 * 24 * J, 5.1e6, "111");
+  simpanMasuk("orangx", W - 4 * 24 * J, 4.9e6, "222");
+  const teksK = "TP 50% $PONS di 4.2m, sisa nunggu 3m buat serok lagi";
+  const eK = ekstrakCallTicker(teksK, "PONS"), aK = arahCall(teksK, eK, "PONS");
+  const bK = { handle: "lordjewawut", tweetId: "999", waktu: W, teks: teksK, url: "https://x.com/lordjewawut/status/999", ticker: "PONS", tickerSemua: ["PONS"], e: koreksiArah(eK, aK), tok: tokPons, backfill: false, kartu: true, tesisId: null };
+  const sebelum = callMasukSebelumnya(dbk, "robinhood", tokPons.ca, "lordjewawut", "PONS", W);
+  cek("call masuk sebelumnya: handle sendiri didahulukan, 2 baris", sebelum.length === 2 && sebelum[0]!.handle === "lordjewawut", JSON.stringify(sebelum));
+  const kartuK = susunKartuKeluar(bK, sebelum, aK);
+  cek("kartu KELUAR: judul 🔴 TP/KELUAR @handle · $PONS (robinhood) · MC kini", kartuK.startsWith("🔴 <b>TP/KELUAR @lordjewawut</b> · $PONS (robinhood) · MC kini $4.20jt"), kartuK.split("\n")[0]);
+  cek("kartu KELUAR: call masuk sebelumnya + MC saat call → kini 0,82×", /↩ call masuk sebelumnya: 09-28 14:05 WIB RENCANA zona \$5\.00jt→\$4\.50jt · MC saat call \$5\.10jt → kini 0,82×/.test(kartuK), kartuK);
+  cek("kartu KELUAR: call orang lain disebut terpisah", kartuK.includes("(juga di-call @orangx 09-29 14:05 WIB)"), kartuK);
+  cek("kartu KELUAR: rencana masuk ulang ditulis BUKAN sinyal sekarang", kartuK.includes("↪ rencana masuk ulang yang ia sebut: zona $3.00jt (bukan sinyal sekarang)"), kartuK);
+  cek("kartu KELUAR: penutup 'BUKAN sinyal masuk. Tidak ada posisi dibuka.'", kartuK.endsWith("Ini sinyal KELUAR dari @lordjewawut, BUKAN sinyal masuk. Tidak ada posisi dibuka."), kartuK);
+  const tanpa = susunKartuKeluar({ ...bK, ticker: "BARU", tok: { ...tokPons, ca: "0xbaru00000000000000000000000000000000000002" } }, callMasukSebelumnya(dbk, "robinhood", "0xbaru00000000000000000000000000000000000002", "lordjewawut", "BARU", W), aK);
+  cek("kartu KELUAR tanpa call sebelumnya → 'tidak tercatat (sebelum pemantauan / tanpa CA)'", tanpa.includes("↩ call masuk sebelumnya dari @lordjewawut tidak tercatat (sebelum pemantauan / tanpa CA)"), tanpa);
+  cek("cadangan tanpa CA: handle + ticker ≤ 30 hari", callMasukSebelumnya(dbk, null, null, "lordjewawut", "PONS", W).length === 1);
+  const kMasuk = formatKartuCall({ ...bK, teks: "serok $PONS 5m - 4.5m", e: { ...ekstrakCall("serok $PONS 5m - 4.5m"), zona: [5e6, 4.5e6], zonaLo: 4.5e6, zonaHi: 5e6, jenis: "rencana" } });
+  cek("kartu MASUK: '🟢 CALL MASUK @h · RENCANA $PONS'", kMasuk.startsWith("🟢 <b>CALL MASUK @lordjewawut</b> · RENCANA $PONS (robinhood)"), kMasuk.split("\n")[0]);
+  const kInfo = formatKartuCall({ ...bK, teks: "$PONS hati-hati rug", e: ekstrakCall("$PONS hati-hati rug") });
+  cek("kartu INFO peringatan: '⚠️ PERINGATAN @h' (judul bukan CALL)", kInfo.startsWith("⚠️ <b>PERINGATAN @lordjewawut</b> · $PONS") && !kInfo.includes("CALL"), kInfo.split("\n")[0]);
+  simpanCall(dbk, { ...bK, url: null }, W);
+  const rj = ringkasRekamJejak("lordjewawut", dbk);
+  cek("rekam jejak memisahkan call MASUK dan posting TP/KELUAR", rj.includes("call MASUK 1") && rj.includes("posting TP/KELUAR 1"), rj);
 }
 
 console.log(`\n${gagal === 0 ? "✅" : "❌"} lulus ${lulus}, gagal ${gagal}`);

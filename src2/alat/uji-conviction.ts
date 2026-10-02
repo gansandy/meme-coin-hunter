@@ -90,6 +90,22 @@ console.log("== evaluasiPemicu: trader inti (26 Sep, e/acc) ==");
   uji("riset X: 2 KOL → ya", layakXRiset(evaluasiPemicu([b1, r2], r2, new Set(), o, ikut).kol, 2, 3));
 }
 
+console.log("== asal pemicu & KOL backtest lama perlu kelas A (3 Okt, boss: \"kol darimana itu\") ==");
+{
+  const A = new Set(["jotagezin", "rugdalio2"]), ikut = new Set(["jotagezin"]);
+  const oA = { ...o, konfluensiAMenit: 360 };
+  const asal = new Map([["jotagezin", "kelas A · trader inti F4"]]);
+  const x1 = al(0, "jotagezin", "beli", 300e3, 2000), x2 = al(30, "jotagezin", "beli", 320e3, 1000);
+  const hT = evaluasiPemicu([x1, x2], x2, new Set(), oA, ikut, A, asal);
+  uji("teks pemicu memakai asal yang benar: (kelas A · trader inti F4) MENAMBAH", hT.pemicu.some((p) => p.jenis === "inti" && p.teks.includes("<b>jotagezin</b> (kelas A · trader inti F4) MENAMBAH")), hT.pemicu);
+  uji("tanpa peta asal → tetap '(trader inti)' (uji lama aman)", evaluasiPemicu([x1, x2], x2, new Set(), oA, ikut, A).pemicu.some((p) => p.teks.includes("(trader inti) MENAMBAH")));
+  const kb = new Set(["solswizzle"]);
+  const s1 = al(0, "SolSwizzle", "beli", 100e3), s2 = al(5, "SolSwizzle", "beli", 120e3), s3 = al(10, "SolSwizzle", "beli", 130e3);
+  uji("KOL backtest lama (bukan kelas A) beli ke-3 + kelasA diberikan → TIDAK memicu ⭐", !evaluasiPemicu([s1, s2, s3], s3, kb, oA, new Set(), A).pemicu.some((p) => p.jenis === "kolBagus"));
+  uji("…kecuali saklar kolBagusPerluA=false (perilaku lama)", evaluasiPemicu([s1, s2, s3], s3, kb, { ...oA, kolBagusPerluA: false }, new Set(), A).pemicu.some((p) => p.jenis === "kolBagus"));
+  uji("KOL backtest lama yang juga kelas A → tetap memicu ⭐", evaluasiPemicu([s1, s2, s3], s3, kb, oA, new Set(), new Set([...A, "solswizzle"])).pemicu.some((p) => p.jenis === "kolBagus"));
+}
+
 console.log("== nilaiSaringan ==");
 {
   const b = { botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8, newPairJam: 6 };

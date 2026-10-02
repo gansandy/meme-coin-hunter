@@ -2300,8 +2300,18 @@ export const ConfigSchema = z.object({
       // @tullytubs — 30 hari +$22,8K, 4.188 beli, winrate 28 %, hit ≥ 5× 18/63 (dompet_skor ALPHA, 28 Sep)
       { chain: "solana", wallet: "BwBsoGeqN2St2vcurGBSUKXbC2WTZ73eKRcfAYhfgQtK", label: "@tullytubs" },
     ]),
+    // 3 Okt 2026 (boss: "top tier trader itu wallet bagus kalo beli yang dikirim ke sana"): kv dompet_roster (leaderboard Fomo yang lolos
+    // GMGN) ikut direkam & dikartu ⭐ seperti pilihan boss; kartu ⭐ pindah ke topik 🏆 TOP TIER dan lewat saringan pertama conviction.
+    sertakanRoster: z.boolean().default(true),
+    topik: z.enum(["topTier", "conviction"]).default("topTier"),
+    saringan: z.boolean().default(true),
+    // 3 Okt 2026 (temuan peninjau): kuota kartu ⭐ leaderboard Fomo TERPISAH dari pilihan boss (maksKartuPerJam) dan beli pilihan boss
+    // diproses lebih dulu; maksSaringPerTick = batas saringan GMGN per tick job dompet-sinyal (sisanya tick berikutnya, masih dalam jendela).
+    maksKartuRosterPerJam: z.number().int().min(0).default(4),
+    maksSaringPerTick: z.number().int().min(1).default(3),
   }).default({ aktif: true, minUsd: 1000, jendelaMenit: 60, maksKartuPerJam: 4,
-    wallets: [{ chain: "solana", wallet: "BwBsoGeqN2St2vcurGBSUKXbC2WTZ73eKRcfAYhfgQtK", label: "@tullytubs" }] }),
+    wallets: [{ chain: "solana", wallet: "BwBsoGeqN2St2vcurGBSUKXbC2WTZ73eKRcfAYhfgQtK", label: "@tullytubs" }], sertakanRoster: true, topik: "topTier", saringan: true,
+    maksKartuRosterPerJam: 4, maksSaringPerTick: 3 }),
   // FITUR TRADE WALLET + SKOR DUMB/SMART (Riset Q, 17 Sep 2026, ide user "exit liquidity score").
   // Pengumpul MURNI dari tape yang sudah masuk (rh_tape/wb_tape) + token_snapshots + zona support struktural
   // (src2/keputusan/support.ts) → tabel `wallet_trade_fitur` & `wallet_skor`. Tanpa API baru, tidak membuka posisi,
@@ -2368,7 +2378,10 @@ export const ConfigSchema = z.object({
     // riset-call-kol, browser ber-login) → alat/kol-call-masuk.ts → kv kol_call_masuk_* → tick ini. nitter=false = jangan panggil RSS.
     nitter: z.boolean().default(false),
     topik: z.string().default("riset"),                // topik grup pipa untuk kartu call (boss 27 Sep: "topik riset (Med n Big MC)")
-  }).default({ aktif: true, intervalMenit: 5, handle: ["lordjewawut"], jedaDetik: 2, umurMaksJam: 6, maksKartuPerJam: 6, simpanHari: 0, nitter: false, topik: "riset" }),
+    // 3 Okt 2026 (boss: "call TP dari jemawut itu kalau dia bilang TP bukan signal masuk itu signal keluar"): posting TP/jual/exit →
+    // kartu 🔴 TP/KELUAR (kuota sendiri), bukan kartu CALL.
+    maksKartuKeluarPerJam: z.number().int().min(0).max(30).default(6),
+  }).default({ aktif: true, intervalMenit: 5, handle: ["lordjewawut"], jedaDetik: 2, umurMaksJam: 6, maksKartuPerJam: 6, simpanHari: 0, nitter: false, topik: "riset", maksKartuKeluarPerJam: 6 }),
   // JALUR CEPAT — PENGUKUR BAYANGAN (Riset M, 17 Sep 2026, src2/cepat/pantauWalletCepat.ts). WebSocket Helius
   // `logsSubscribe` per wallet KOL Solana → tabel `cepat_deteksi`. TIDAK membuka posisi paper/live dan TIDAK
   // mengirim kartu Telegram; hanya satu baris ringkasan di laporan PM. Tujuannya menjawab dalam 3–5 hari:
@@ -2660,7 +2673,25 @@ export const ConfigSchema = z.object({
       maksPantau: z.number().int().min(1).default(10),
       jamPantau: z.number().min(0.5).default(3),
     }).default({ aktif: true, feeBagiMc: 10_000, likuiditasMinUsd: 40_000, umurMinMenit: 30, maksPantau: 10, jamPantau: 3 }),
-  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, umurMaksMenitBadi: 0, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksCekPerTick: 8, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20, xAktif: true, xFollowerMin: 50 }, entry: { aktif: true, feeBagiMc: 10_000, likuiditasMinUsd: 40_000, umurMinMenit: 30, maksPantau: 10, jamPantau: 3 } }),
+    // GERBANG WALLET BAGUS (3 Okt 2026, boss: "kalau ada wallet2 tertentu bagus yang ada di dalamnya baru masuk ke early degen ... kecuali
+    // dari badi. tetap masuk tapi harus dikasi keterangan"): token early hanya dikirim bila ≥ minWallet wallet roster (kv dompet_pilihan ∪
+    // dompet_roster) ada di top trader/holder GMGN (holderLimit) atau beli terekam bot. Pilihan Badi tetap lolos dengan keterangan ⚪.
+    // hitungTraderUtama = trader kelas A/inti TANPA wallet roster ikut meloloskan (bawaan tidak: "berdasarkan penilaian2 tadi").
+    // Ditolak "tanpa wallet bagus" dicek ulang maks ulangMaks kali bila ada alpha baru ≥ ulangJedaMenit sesudahnya.
+    // xRiset: semua kartu early (termasuk Badi tanpa wallet bagus) diantre riset X agen → kartu 𝕏 KOL DI X menyusul ke topik early
+    // (maks xSusulanJam jam); baris early diambil pembaca X sesudah narasi/conviction.
+    dompet: z.object({
+      gerbang: z.boolean().default(true),
+      minWallet: z.number().int().min(1).default(1),
+      holderLimit: z.number().int().min(50).max(100).default(100),
+      hitungTraderUtama: z.boolean().default(false),
+      ulangMaks: z.number().int().min(0).default(2),
+      ulangJedaMenit: z.number().min(1).default(10),
+      xRiset: z.boolean().default(true),
+      xSusulanJam: z.number().min(0.5).default(3),
+    }).default({ gerbang: true, minWallet: 1, holderLimit: 100, hitungTraderUtama: false, ulangMaks: 2, ulangJedaMenit: 10, xRiset: true, xSusulanJam: 3 }),
+  }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, umurMaksMenitBadi: 0, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksCekPerTick: 8, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20, xAktif: true, xFollowerMin: 50 }, entry: { aktif: true, feeBagiMc: 10_000, likuiditasMinUsd: 40_000, umurMinMenit: 30, maksPantau: 10, jamPantau: 3 },
+    dompet: { gerbang: true, minWallet: 1, holderLimit: 100, hitungTraderUtama: false, ulangMaks: 2, ulangJedaMenit: 10, xRiset: true, xSusulanJam: 3 } }),
   // TOPIK 🏆 TOP TIER TRADER (23 Sep 2026, pemilik): semua beli pertama trader inti + KOL bagus → src2/belajar/topTier.ts.
   topTier: z.object({
     aktif: z.boolean().default(true),
@@ -2670,7 +2701,10 @@ export const ConfigSchema = z.object({
     pakaiRaporBagus: z.boolean().default(true),       // KOL berlabel ⭐bagus di rapor otomatis ikut masuk
     saringan: z.boolean().default(true),              // token yang gagal saringan pertama tidak dikirim
     maksKartuPerJam: z.number().int().min(1).default(20),
-  }).default({ aktif: true, chains: ["solana", "robinhood", "bsc", "base"], tambahan: [], keluarkan: [], pakaiRaporBagus: true, saringan: true, maksKartuPerJam: 20 }),
+    // 3 Okt 2026 (boss: "top tier trader itu wallet bagus kalo beli"): hanya beli trader yang wallet-nya ada di roster wallet bagus
+    // (kv dompet_pilihan ∪ dompet_roster, lewat fomo_wallet dipercaya / degentape wallet_chain) atau topTier.tambahan. false = perilaku lama.
+    hanyaRoster: z.boolean().default(true),
+  }).default({ aktif: true, chains: ["solana", "robinhood", "bsc", "base"], tambahan: [], keluarkan: [], pakaiRaporBagus: true, saringan: true, maksKartuPerJam: 20, hanyaRoster: true }),
   // SINYAL CONVICTION (23 Sep 2026, pemilik) → topik 💎 CONVICTION grup GanCrypto. Lihat src2/belajar/conviction.ts.
   // Backtest 3–23 Sep (puncak 7 hari dari harga pengikut): averaging turun dalam Solana per token median 2,1×, ≥2× 59 %
   // (pembanding 1,6× / 37 %); Robinhood 1,7× / 43 % (1,5× / 33 %); BSC jelek → tidak dipakai.
@@ -2696,6 +2730,21 @@ export const ConfigSchema = z.object({
     xRisetMinKol: z.number().int().min(1).default(2),     // riset X agen AI: ≥ 2 KOL berbeda beli …
     xRisetMinBeli: z.number().int().min(1).default(3),    // … atau total beli ≥ 3 ("lebih dari 2 kali beli")
     muteUser: z.array(z.string()).default(["globalsquad"]),  // username Telegram yang boleh /mute token di grup (tanpa @)          // kartu UPDATE (KOL tambah/jual, thesis baru) per token paling cepat tiap 5 mnt
+    // PEMBELI BAGUS (3 Okt 2026, boss: "di conviction pun tidak ngawur semua masuk. banyak tulisan dibeli oleh xxxxx yang ga tau siapa itu"):
+    // kandidat tanpa satu pun pembeli bervonis BAGUS (wallet roster / kelas A / inti F4 / kolIkut / pilihan pemilik) dalam 24 j berhenti SEBELUM
+    // GMGN; 💎 hanya bila ≥ minPembeliBagus pembeli bagus (handle + wallet roster yang masih pegang); 1 pembeli → 🏆 TRADER hanya bila handle
+    // pemicu punya wallet roster (traderTunggalHanyaRoster). kirimTidakLolos = kartu ⛔ tetap dikirim (bawaan tidak, termasuk trader inti).
+    // kolBagusPerluA = pemicu "KOL terbukti beli ke-3" hanya untuk kelas A. batasSelisihGmgnPct = tanda ⚠ bila MC beli data kita ≠ GMGN.
+    wajibPembeliBagus: z.boolean().default(true),
+    minPembeliBagus: z.number().int().min(1).default(2),
+    kirimTidakLolos: z.boolean().default(false),
+    traderTunggalHanyaRoster: z.boolean().default(true),
+    // 3 Okt 2026 (temuan peninjau): pengecualian traderTunggalHanyaRoster untuk trader inti F4 / kolIkut — perintah boss 26 Sep "Trader inti
+    // 1x beli tetap masukkan … kalau dia nambah juga keluar lagi" belum dicabut. Kartu 🏆 diberi label ⚪ tanpa wallet roster; false = hilang.
+    intiTanpaRosterTetapKirim: z.boolean().default(true),
+    kolBagusPerluA: z.boolean().default(true),
+    batasSelisihGmgnPct: z.number().min(0).default(25),
+    maksPembeliLainTampil: z.number().int().min(0).default(6),
     saringan: z.object({
       botDegenMaks: z.number().default(0.7),                 // ALLINU (runner 100×): bot/degen 55 %, bundler 49 % → tetap lolos
       bundlerMaks: z.number().default(0.6),
@@ -2708,6 +2757,7 @@ export const ConfigSchema = z.object({
     }).default({ botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8, botDegenTolak: false, feeTolak: false }),
   }).default({ aktif: true, chains: ["solana", "robinhood"], kolBagus: ["RugDalio", "cryptochi3f_", "SolSwizzle", "Tsukikage", "soby0x", "loganlim_x", "NotARandomUser", "m0f0", "sadcrissy", "SpicyPeruvian_"],
     jendelaHari: 14, minBeliAveraging: 3, averagingMaksPct: 50, konfluensiMenit: 30, minKolKonfluensi: 2, jedaKartuTokenMenit: 60, maksKartuPerJam: 12, jedaUpdateMenit: 5, muteUser: ["globalsquad"], intiAktif: true, hanyaKelasA: true, konfluensiAJam: 6, kolIkut: ["ResellCalendar", "rodotfun"], maksKartuIntiPerJam: 30, xRisetMinKol: 2, xRisetMinBeli: 3,
+    wajibPembeliBagus: true, minPembeliBagus: 2, kirimTidakLolos: false, traderTunggalHanyaRoster: true, intiTanpaRosterTetapKirim: true, kolBagusPerluA: true, batasSelisihGmgnPct: 25, maksPembeliLainTampil: 6,
     saringan: { botDegenMaks: 0.7, bundlerMaks: 0.6, top10Maks: 0.5, konsentrasiTop50Maks: 0.45, feeSolPer10kMin: 0.8, botDegenTolak: false, feeTolak: false } }),
   // PEREKAM DEGENTAPE (23 Sep 2026, MODE HANYA DATA): tape publik trade wallet yang dilacak degentape.com
   // (±1.046 wallet, semua chain) — REST GET https://degentape.com/api/tape?chains=...&limit=300&window=30d,

@@ -157,6 +157,44 @@ export async function getJson<T = unknown>(url: string, opts: FetchOpts = {}): P
   throw lastErr;
 }
 
+// 3 Okt 2026 (belajar/nilaiDompetChain.ts): pemanggil yang memakai fetch SENDIRI (mis. permintaan bertanda tangan GMGN
+// dagang/gmgnTrade.permintaanTandaTangan) tetap harus ikut pembatas & pemutus ban yang sama dengan getJson, supaya 429
+// RATE_LIMIT_BANNED dari satu modul membuat SELURUH bot mundur. Tambahan murni: perilaku getJson tidak berubah.
+
+/** Antre di token bucket host yang sama dengan getJson (untuk pemanggil ber-fetch sendiri). */
+export async function antreHost(host: string): Promise<void> {
+  await acquire(host);
+}
+
+/** Batas atas ban dari luar getJson: reset_at rusak (mis. milidetik dikira detik) tidak boleh mem-ban seluruh bot sampai restart. */
+export const BAN_HOST_MAKS_MS = 60 * 60_000;
+
+/** Daftarkan ban host dari luar getJson (badan 429 ber-reset_at). `sampaiMs` = epoch ms; hanya memperpanjang, tak pernah memendekkan.
+ *  Dijepit ke ≤ sekarang + BAN_HOST_MAKS_MS; waktu yang sudah lewat/tidak sah diabaikan (tidak ada ban). Kembalikan waktu ban terpakai (0 = diabaikan). */
+export function daftarBanHost(host: string, sampaiMsMentah: number, jalur: string | null = null, sebab = "429"): number {
+  const kini = Date.now();
+  if (!Number.isFinite(sampaiMsMentah) || sampaiMsMentah <= kini) return 0;
+  const sampaiMs = Math.min(sampaiMsMentah, kini + BAN_HOST_MAKS_MS);
+  const sudahBan = isHostBanned(host);
+  hostBanUntil.set(host, Math.max(hostBanUntil.get(host) ?? 0, sampaiMs));
+  if (!sudahBan) {
+    logger.warn({ host, jalur }, `${sebab} — host diputus sampai ${new Date(sampaiMs).toLocaleTimeString("id-ID")}`);
+    catatKejadianGmgn({ pada: Date.now(), jenis: "ban", host, jalur, sampai: sampaiMs });
+  }
+  return sampaiMs;
+}
+
+/** Waktu akhir ban host yang sedang berlaku (epoch ms; 0 = tidak di-ban). */
+export function banHostSampai(host: string): number {
+  const s = hostBanUntil.get(host) ?? 0;
+  return s > Date.now() ? s : 0;
+}
+
+/** UJI SAJA: lepaskan ban host. */
+export function _lepasBanHostUntukUji(host: string): void {
+  hostBanUntil.delete(host);
+}
+
 export async function getText(url: string, opts: FetchOpts = {}): Promise<string> {
   const { timeoutMs = 15000, headers = {}, cacheTtlMs = 0 } = opts;
   if (cacheTtlMs > 0) {

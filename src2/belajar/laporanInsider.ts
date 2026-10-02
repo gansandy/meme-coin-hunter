@@ -16,12 +16,18 @@
 //      Penilaian basi (> 26 jam, belum selesai) → nilai terbuka 0 (konservatif).
 //   e) WALLET PILIHAN BOSS (config dompetPilihan + kv `dompet_pilihan`) → kartu ⭐ bila beli ≥ minUsd ATAU bersamaan
 //      (≤ jendelaMenit) dengan wallet INSIDER/ALPHA lain.
+//      3 Okt 2026 (boss: "top tier trader itu wallet bagus kalo beli yang dikirim ke sana"): roster leaderboard Fomo (kv dompet_roster)
+//      ikut (dompetPilihan.sertakanRoster); kartu ⭐ dikirim lewat `kirimPilihan` (topik dompetPilihan.topik, bawaan 🏆 TOP TIER), lewat
+//      saringan pertama conviction bila diberikan (opsi.saring), memuat MC kini + floating + wallet bagus lain, dan anti-dobel dengan
+//      kartu 🏆 jalur handle (penilaiWalletTelegram.sudahTopTier/tandaiTopTier).
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import type { Chain } from "../collectors/types.js";
 import { kvGetJson, kvSetJson } from "../db/database.js";
 import { logger } from "../util/logger.js";
 import { jalankanExit, nilaiHasil } from "./ujiKertas.js";
+import type { HasilSaringan } from "./conviction.js";
+import { normDompet, posisiWalletBagus, rosterBagus, sudahTopTier, suplaiDari, tambahDariBot, tandaiTopTier, teksPosisiWallet, urutPosisi, type PosisiWallet } from "./penilaiWalletTelegram.js";
 import {
   AMBANG_PRA_PUMP, barisKandidat, hargaKini, hargaPada, hargaRingkas, kelasDompet, laporanKandidat, normAlamat, rataTertimbangUsd, usdRingkas,
 } from "./bukuPraPump.js";
@@ -51,19 +57,33 @@ const logPerJam = (kunci: string, nowMs: number) => kvGetJson<number[]>(kunci, [
 // ---------------------------------------------------------------------------------------------------------------------
 // e) WALLET PILIHAN BOSS
 // ---------------------------------------------------------------------------------------------------------------------
-export interface WalletPilihan { chain: string; wallet: string; label: string; minUsd: number }
+export interface WalletPilihan { chain: string; wallet: string; label: string; minUsd: number;
+  /** 3 Okt 2026: nama & kategori (🌱🔁💎⚡) dari kv; sumber 'pilihan' (boss) / 'fomo' (kv dompet_roster, leaderboard Fomo). */
+  nama?: string; kategori: string; sumber: "pilihan" | "fomo"; skor5?: number | null }
 
-/** Daftar pilihan: config `dompetPilihan.wallets` ∪ kv `dompet_pilihan` (kunci `chain|wallet`). Kosong bila dimatikan. */
+type BarisKvDompet = { chain?: string; wallet?: string; label?: string; nama?: string; kategori?: string; minUsd?: number; skor5?: number };
+const daftarKvDompet = (kunci: string): BarisKvDompet[] => {
+  const v = kvGetJson<unknown>(kunci, []);
+  return (Array.isArray(v) ? v : v && typeof v === "object" ? Object.values(v as Record<string, unknown>) : []).filter((x): x is BarisKvDompet => !!x && typeof x === "object");
+};
+
+/** Daftar pilihan: [kv `dompet_roster` bila sertakanRoster] ∪ config `dompetPilihan.wallets` ∪ kv `dompet_pilihan` (kunci `chain|wallet`;
+ *  pilihan boss menimpa leaderboard). Kosong bila dimatikan. */
 export function dompetPilihan(_db?: Database.Database): Map<string, WalletPilihan> {
   const cfg = getConfig().dompetPilihan;
   const out = new Map<string, WalletPilihan>();
   if (!cfg.aktif) return out;
-  const tambahan = kvGetJson<Array<{ chain?: string; wallet?: string; label?: string; minUsd?: number }>>("dompet_pilihan", []);
-  for (const w of [...cfg.wallets, ...(Array.isArray(tambahan) ? tambahan : [])]) {
-    if (!w?.wallet || !w.chain) continue;
+  const tanpaFomo = (x: string | undefined) => (x ? x.replace(/\s*\(Fomo\)\s*$/i, "").trim() || x : x); // "<handle> (Fomo)" → "<handle>"
+  const pasang = (w: BarisKvDompet, sumber: "pilihan" | "fomo") => {
+    if (!w?.wallet || !w.chain) return;
     const wallet = normAlamat(w.chain, w.wallet);
-    out.set(`${w.chain}|${wallet}`, { chain: w.chain, wallet, label: w.label || pendek(wallet), minUsd: w.minUsd ?? cfg.minUsd });
-  }
+    const k = `${w.chain}|${wallet}`, lama = out.get(k);
+    out.set(k, { chain: w.chain, wallet, label: tanpaFomo(w.label || w.nama) || lama?.label || pendek(wallet), minUsd: w.minUsd ?? lama?.minUsd ?? cfg.minUsd,
+      nama: tanpaFomo(w.nama) ?? lama?.nama, kategori: w.kategori ?? lama?.kategori ?? "", sumber, skor5: w.skor5 ?? lama?.skor5 ?? null });
+  };
+  // leaderboard: hanya wallet yang lolos roster penilai (blokir uji.handleBlokir / fomoWallet.walletBlokir sudah dibuang di sana)
+  if (cfg.sertakanRoster) for (const w of daftarKvDompet("dompet_roster")) if (w?.wallet && w.chain && rosterBagus(w.chain).has(normDompet(w.chain, w.wallet))) pasang(w, "fomo");
+  for (const w of [...cfg.wallets, ...daftarKvDompet("dompet_pilihan")]) pasang(w, "pilihan");
   return out;
 }
 
@@ -77,48 +97,92 @@ export function alasanPilihan(o: { usd: number | null; minUsd: number; bersama: 
 export function susunKartuPilihan(o: {
   label: string; sym: string; chain: string; ca: string; wallet: string; usd: number | null; mc: number | null; ts: number; nowMs: number; alasan: string;
   kelas: string | null; skor: number | null; hitN: number | null; trialN: number | null; bersama: Array<{ wallet: string; kelas: string; usd: number | null }>;
+  /** 3 Okt 2026 (opsional): identitas roster, MC kini & floating, hasil saringan, wallet bagus lain */
+  nama?: string; kategori?: string; sumber?: "pilihan" | "fomo"; mcKini?: number | null; saringan?: { lolos: boolean; label: string[]; umurMenit: number | null } | null;
+  lain?: PosisiWallet[];
 }): string {
+  const kat = o.kategori ? ` ${o.kategori}` : "";
+  const fl = o.mc && o.mcKini ? (o.mcKini / o.mc - 1) * 100 : null;
   const baris = [
-    `⭐ <b>PILIHAN BOSS ${esc(o.label)}</b> BELI <b>$${esc(o.sym)}</b> · ${o.chain}`,
+    o.sumber === "fomo"
+      ? `🏆 TOP TIER · ⭐ <b>WALLET BAGUS ${esc(o.nama ?? o.label)}</b>${kat} (leaderboard Fomo) BELI <b>$${esc(o.sym)}</b> · ${o.chain}`
+      : `🏆 TOP TIER · ⭐ <b>PILIHAN BOSS ${esc(o.label)}</b>${kat} BELI <b>$${esc(o.sym)}</b> · ${o.chain}`,
     `<i>PAPER / pantauan, bukan saran</i> · ${esc(o.alasan)}`,
     `<code>${pendek(o.wallet)}</code> ${o.usd ? usdRingkas(o.usd) : "$?"}${o.mc ? ` @MC ${usdRingkas(o.mc)}` : ""} · ${Math.round((o.nowMs - o.ts) / MENIT)} mnt lalu` +
       (o.kelas ? ` · ${o.kelas}${o.skor !== null ? ` skor ${o.skor.toFixed(2)} (hit ${o.hitN ?? 0}/${o.trialN ?? 0})` : ""}` : ""),
   ];
+  const umur = o.saringan?.umurMenit;
+  const kini = [o.mcKini ? `MC kini ${usdRingkas(o.mcKini)}` : null, fl !== null ? `floating ${fl >= 0 ? "+" : "−"}${Math.abs(Math.round(fl))}%` : null,
+    o.saringan ? (o.saringan.lolos ? `✅ lolos saringan${o.saringan.label.length ? ` (${o.saringan.label.slice(0, 3).join(" · ")})` : ""}` : "⛔ tidak lolos saringan") : null,
+    umur !== null && umur !== undefined ? `umur ${umur < 120 ? `${Math.round(umur)} mnt` : `${(umur / 60).toFixed(1).replace(".", ",")} j`}` : null].filter(Boolean);
+  if (kini.length) baris.push(kini.join(" · "));
   for (const b of o.bersama.slice(0, 5)) baris.push(`• bersama <b>${b.kelas}</b> <code>${pendek(b.wallet)}</code>${b.usd ? ` ${usdRingkas(b.usd)}` : ""}`);
+  if (o.lain?.length) { baris.push(`⭐ wallet bagus lain di token ini: ${o.lain.length}`); for (const p of urutPosisi(o.lain).slice(0, 4)) baris.push(`   ${teksPosisiWallet(p)}`); }
   baris.push(`<code>${o.ca}</code>`);
   return baris.join("\n");
 }
 
-function prosesPilihan(db: Database.Database, nowMs: number, kirim: (t: string) => void): number {
+export type SaringPilihan = (chain: string, ca: string, nowMs: number) => Promise<HasilSaringan>;
+
+async function prosesPilihan(db: Database.Database, nowMs: number, kirim: (t: string) => void, saring?: SaringPilihan): Promise<number> {
   const cfg = getConfig().dompetPilihan;
   const pilihan = dompetPilihan(db);
   if (!pilihan.size) return 0;
   const jendela = cfg.jendelaMenit * MENIT;
   const sudah = kvGetJson<Record<string, number>>("dompet_pilihan_kirim", {});
   for (const k of Object.keys(sudah)) if (nowMs - sudah[k]! > 7 * HARI) delete sudah[k];
+  // 3 Okt 2026 (temuan peninjau): kuota TERPISAH — pilihan boss memakai maksKartuPerJam (kv dompet_pilihan_log), leaderboard Fomo
+  // maksKartuRosterPerJam (kv dompet_pilihan_log_roster); beli pilihan boss diproses lebih dulu, jadi tidak pernah tersisih roster ±80 wallet.
   let log = logPerJam("dompet_pilihan_log", nowMs);
-  let n = 0;
+  let logR = logPerJam("dompet_pilihan_log_roster", nowMs);
+  let n = 0, nSaring = 0;
   const bersamaQ = db.prepare(`SELECT wallet, kelas, usd FROM dompet_beli_alpha WHERE chain = ? AND ca = ? AND wallet != ? AND kelas IN ('INSIDER','ALPHA')
     AND ts BETWEEN ? AND ? ORDER BY ts`);
-  for (const p of pilihan.values()) {
-    const rows = db.prepare("SELECT ca, ts, usd FROM dompet_beli_alpha WHERE chain = ? AND wallet = ? AND ts >= ?").all(p.chain, p.wallet, nowMs - jendela) as Array<{ ca: string; ts: number; usd: number | null }>;
-    for (const r of rows) {
-      const kunci = `${p.chain}|${p.wallet}|${r.ca}`;
-      if (sudah[kunci]) continue;
-      // kelas kini dipakai: wallet yang turun kelas sesudah beli tercatat tidak dihitung "bersama"
-      const bersama = (bersamaQ.all(p.chain, r.ca, p.wallet, r.ts - jendela, r.ts + jendela) as Array<{ wallet: string; kelas: string; usd: number | null }>)
-        .filter((b) => { const k = kelasDompet(p.chain, b.wallet, db)?.kelas; return k === "INSIDER" || k === "ALPHA"; });
-      const alasan = alasanPilihan({ usd: r.usd, minUsd: p.minUsd, bersama });
-      if (!alasan) continue;
-      if (log.length >= cfg.maksKartuPerJam) return n; // sisa menunggu jam berikutnya (masih dalam jendela)
-      const info = kelasDompet(p.chain, p.wallet, db);
-      kirim(susunKartuPilihan({
-        label: p.label, sym: simbol(db, p.chain, r.ca), chain: p.chain, ca: r.ca, wallet: p.wallet, usd: r.usd, mc: hargaPada(db, p.chain, r.ca, r.ts)?.mc ?? null,
-        ts: r.ts, nowMs, alasan, kelas: info?.kelas ?? null, skor: info?.skor ?? null, hitN: info?.hitN ?? null, trialN: info?.trialN ?? null, bersama,
-      }));
-      sudah[kunci] = nowMs; log = [...log, nowMs]; n++;
-      kvSetJson("dompet_pilihan_kirim", sudah); kvSetJson("dompet_pilihan_log", log);
+  // SATU kueri berindeks ts (idx_dompet_beli_alpha_ts) lalu disaring Map — dulu satu kueri per wallet tanpa indeks wallet (roster ±111 wallet)
+  const semua = db.prepare("SELECT chain, ca, wallet, ts, usd FROM dompet_beli_alpha WHERE ts >= ? ORDER BY ts").all(nowMs - jendela) as Array<{ chain: string; ca: string; wallet: string; ts: number; usd: number | null }>;
+  const simpan = () => { kvSetJson("dompet_pilihan_kirim", sudah); kvSetJson("dompet_pilihan_log", log); kvSetJson("dompet_pilihan_log_roster", logR); };
+  const antrean = semua.map((r) => ({ r, p: pilihan.get(`${r.chain}|${r.wallet}`) })).filter((x): x is { r: typeof semua[number]; p: WalletPilihan } => !!x.p)
+    .sort((a, b) => Number(a.p.sumber !== "pilihan") - Number(b.p.sumber !== "pilihan") || a.r.ts - b.r.ts); // pilihan boss dulu, lalu urut waktu
+  for (const { r, p } of antrean) {
+    const kunci = `${p.chain}|${p.wallet}|${r.ca}`;
+    if (sudah[kunci]) continue;
+    // anti-dobel: beli pertama wallet ini sudah dikirim kartu 🏆 jalur handle (topTier.ts)
+    if (sudahTopTier(p.chain, p.wallet, r.ca, nowMs)) { sudah[kunci] = nowMs; simpan(); continue; }
+    // kelas kini dipakai: wallet yang turun kelas sesudah beli tercatat tidak dihitung "bersama"
+    const bersama = (bersamaQ.all(p.chain, r.ca, p.wallet, r.ts - jendela, r.ts + jendela) as Array<{ wallet: string; kelas: string; usd: number | null }>)
+      .filter((b) => { const k = kelasDompet(p.chain, b.wallet, db)?.kelas; return k === "INSIDER" || k === "ALPHA"; });
+    const alasan = alasanPilihan({ usd: r.usd, minUsd: p.minUsd, bersama });
+    if (!alasan) continue;
+    const roster = p.sumber === "fomo";
+    if ((roster ? logR.length : log.length) >= (roster ? cfg.maksKartuRosterPerJam : cfg.maksKartuPerJam)) continue; // kuota sumber ini penuh: menunggu (masih dalam jendela)
+    // saringan pertama conviction (3 Okt 2026): token yang ditolak (rug/bundler/scam …) tidak dikartu ⭐ — hanya dihitung.
+    // Maks maksSaringPerTick panggilan per tick (3 panggilan GMGN tiap saringan; job dompet-sinyal 60 dtk) — sisanya tick berikutnya.
+    let s: HasilSaringan | null = null;
+    if (saring) {
+      if (nSaring >= cfg.maksSaringPerTick) break;
+      nSaring++;
+      try { s = await saring(p.chain, r.ca, nowMs); } catch (err) { logger.debug({ err: String(err), ca: r.ca }, "pilihan: saringan gagal"); }
+      if (s && !s.lolos && cfg.saringan) {
+        sudah[kunci] = nowMs; simpan();
+        const k = `dompet_pilihan_tolak_${hariWib(nowMs)}`; kvSetJson(k, kvGetJson<number>(k, 0) + 1);
+        continue;
+      }
     }
+    const info = kelasDompet(p.chain, p.wallet, db);
+    // wallet bagus lain di token ini: roster di top trader GMGN (bila saringan jalan) + beli roster terekam bot
+    const rosterB = rosterBagus(p.chain);
+    const suplai = s ? s.suplai ?? suplaiDari(s.mcap, s.harga ?? null, null) : null;
+    const lain = tambahDariBot(db, p.chain, r.ca, rosterB, s ? posisiWalletBagus(p.chain, rosterB, s.traders, suplai, s.harga ?? null) : [])
+      .filter((x) => normDompet(p.chain, x.wallet) !== normDompet(p.chain, p.wallet));
+    kirim(susunKartuPilihan({
+      label: p.label, sym: simbol(db, p.chain, r.ca), chain: p.chain, ca: r.ca, wallet: p.wallet, usd: r.usd, mc: hargaPada(db, p.chain, r.ca, r.ts)?.mc ?? null,
+      ts: r.ts, nowMs, alasan, kelas: info?.kelas ?? null, skor: info?.skor ?? null, hitN: info?.hitN ?? null, trialN: info?.trialN ?? null, bersama,
+      nama: p.nama, kategori: p.kategori, sumber: p.sumber, mcKini: s?.mcap ?? null, saringan: s ? { lolos: s.lolos, label: s.label, umurMenit: s.umurMenit } : null, lain,
+    }));
+    tandaiTopTier(p.chain, p.wallet, r.ca, nowMs);
+    sudah[kunci] = nowMs; n++;
+    if (roster) logR = [...logR, nowMs]; else log = [...log, nowMs];
+    simpan();
   }
   return n;
 }
@@ -411,9 +475,12 @@ function ringkasHarian(db: Database.Database, nowMs: number, kirim: (t: string) 
 // ---------------------------------------------------------------------------------------------------------------------
 // TICK (dari dompet-sinyal)
 // ---------------------------------------------------------------------------------------------------------------------
-export async function laporanInsiderTick(nowMs: number, db: Database.Database, kirim: (t: string) => void): Promise<{ susulan: number; pilihan: number; bayangan: number; harian: number }> {
+/** `kirimPilihan` (3 Okt 2026) = kartu ⭐ (bawaan sama dengan `kirim`); susulan 🧬 & ringkasan harian tetap lewat `kirim` (conviction).
+ *  `opsi.saring` = saringan pertama conviction untuk kartu ⭐ (tanpa → tanpa saringan, uji offline). */
+export async function laporanInsiderTick(nowMs: number, db: Database.Database, kirim: (t: string) => void, kirimPilihan: (t: string) => void = kirim,
+  opsi: { saring?: SaringPilihan } = {}): Promise<{ susulan: number; pilihan: number; bayangan: number; harian: number }> {
   const susulan = kirimSusulan(db, nowMs, kirim);
-  const pilihan = prosesPilihan(db, nowMs, kirim);
+  const pilihan = await prosesPilihan(db, nowMs, kirimPilihan, opsi.saring);
   const bayangan = await bayanganTick(db, nowMs);
   const harian = ringkasHarian(db, nowMs, kirim);
   return { susulan, pilihan, bayangan, harian };

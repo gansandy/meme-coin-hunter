@@ -2,7 +2,8 @@
 // kartu 🧬 per wallet (MC/USD/total/rata-rata), susulan tambah/jual, wallet pilihan boss ⭐, paper bayangan, ringkasan harian.
 // SQLite in-memory + migrasi, TANPA jaringan.   npx tsx src2/alat/uji-laporan-insider.ts
 import Database from "better-sqlite3";
-import { jalankanMigrasiKe, _pakaiDbUntukUji, kvSetJson } from "../db/database.js";
+import { jalankanMigrasiKe, _pakaiDbUntukUji, kvGetJson, kvSetJson } from "../db/database.js";
+import { _resetCachePenilai, sudahTopTier, tandaiTopTier } from "../belajar/penilaiWalletTelegram.js";
 import {
   pembeliTapeTick, pembeliTick, AnggaranApi, laporanKandidat, barisKandidat, susunKartuSinyal, rataTertimbangUsd, usdRingkas, dompetSinyalTick, _resetSinyalUntukUji,
   type DepsSinyal, type TitikHarga,
@@ -244,6 +245,87 @@ console.log("== b/c/d/e end-to-end lewat dompetSinyalTick ==");
   const besok = T + 12 * J + 30 * M; // 07:30 WIB esok
   const s9 = await dompetSinyalTick(besok, dS);
   uji("ringkasan harian hari berikutnya sesudah 07:00 WIB", s9.harian === 1, s9);
+}
+
+console.log("== 3 Okt: ⭐ ke topik TOP TIER, roster leaderboard ikut, saringan & anti-dobel ==");
+{
+  const db = baruDb();
+  _resetSinyalUntukUji(); _resetCachePenilai();
+  const RW = "RosterWalletXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX1";
+  kvSetJson("dompet_roster", [{ chain: "solana", wallet: RW, nama: "frankdegods", kategori: "🔁" }]);
+  kvSetJson("dompet_pilihan", []);
+  const p = dompetPilihan(db).get(`solana|${RW}`);
+  uji("dompetPilihan memuat roster leaderboard (sumber fomo, minUsd bawaan)", p?.sumber === "fomo" && p.kategori === "🔁" && p.minUsd === 1000, p);
+  for (const ca of ["TOKT", "TOKU", "TOKV", "TOKW"]) tambahToken(db, "solana", ca, [{ ts: T - 10 * M, harga: 0.001 }, { ts: T + 5 * M, harga: 0.001 }]);
+  const biasa: string[] = [], tt: string[] = [];
+  let hasilSaring: "lolos" | "tolak" = "tolak";
+  const dS: DepsSinyal = {
+    kirimKartu: (t) => biasa.push(t), catatPaper: async () => false, kirimTopTier: (t) => tt.push(t),
+    saringPilihan: async () => ({ lolos: hasilSaring === "lolos", alasan: hasilSaring === "lolos" ? [] : ["bundler 70%"], label: [], mcap: 1_500_000, umurMenit: 186, newPair: false, traders: [], symbol: "X", harga: 0.0015, suplai: 1e9 }),
+  };
+  await dompetSinyalTick(T, dS); // kursor awal semua tape
+  const dt = db.prepare("INSERT INTO dt_tape (id, chain, wallet_chain, side, kind, token, ts, diterima_pada, usd, mcap) VALUES (?, 'solana', ?, 'buy', 'swap', ?, ?, 0, ?, NULL)");
+  dt.run(501, RW, "TOKU", T + 1 * M, 1500);
+  const s1 = await dompetSinyalTick(T + 2 * M, dS);
+  uji("beli roster leaderboard terekam di dompet_beli_alpha (kelas PILIHAN)", (db.prepare("SELECT kelas FROM dompet_beli_alpha WHERE wallet = ? AND ca = 'TOKU'").get(RW) as { kelas: string } | undefined)?.kelas === "PILIHAN");
+  const tgl = new Date(T + 2 * M + 7 * J).toISOString().slice(0, 10);
+  uji("saringan menolak → tanpa kartu ⭐, dihitung dompet_pilihan_tolak_<tgl>", s1.pilihan === 0 && tt.length === 0 && kvGetJson<number>(`dompet_pilihan_tolak_${tgl}`, 0) === 1, { s1, tt });
+  hasilSaring = "lolos";
+  dt.run(502, RW, "TOKT", T + 3 * M, 1500);
+  const s2 = await dompetSinyalTick(T + 4 * M, dS);
+  const k = tt[tt.length - 1] ?? "";
+  uji("⭐ dikirim lewat kirimTopTier (topik 🏆), bukan kirimKartu (conviction)", s2.pilihan === 1 && tt.length === 1 && !biasa.some((b) => b.includes("WALLET BAGUS frankdegods")), { s2, tt, biasa: biasa.length });
+  uji("judul roster: 🏆 TOP TIER · ⭐ WALLET BAGUS frankdegods 🔁 (leaderboard Fomo)", k.includes("🏆 TOP TIER · ⭐ <b>WALLET BAGUS frankdegods</b> 🔁 (leaderboard Fomo) BELI <b>$TOKT</b>"), k);
+  uji("MC kini + floating + saringan + umur", k.includes("MC kini $1,50 jt · floating +50% · ✅ lolos saringan · umur 3,1 j"), k);
+  uji("ditandai anti-dobel untuk jalur handle 🏆", sudahTopTier("solana", RW, "TOKT", T + 5 * M));
+  tandaiTopTier("solana", RW, "TOKW", T + 5 * M); // jalur handle (topTier.ts) sudah mengirim beli ini
+  dt.run(503, RW, "TOKW", T + 6 * M, 1500);
+  const s3 = await dompetSinyalTick(T + 7 * M, dS);
+  uji("beli yang sudah dikirim jalur handle 🏆 → tidak dikirim lagi sebagai ⭐", s3.pilihan === 0 && tt.length === 1, s3);
+  const dKartu: DepsSinyal = { kirimKartu: (t) => biasa.push(t), catatPaper: async () => false };
+  dt.run(504, RW, "TOKV", T + 8 * M, 1500);
+  const nB = biasa.length;
+  const s4 = await dompetSinyalTick(T + 9 * M, dKartu);
+  uji("deps tanpa kirimTopTier/saringPilihan → jatuh ke kirimKartu, tanpa saringan (uji offline lama)", s4.pilihan === 1 && biasa.length === nB + 1 && biasa[biasa.length - 1]!.includes("WALLET BAGUS frankdegods"), s4);
+}
+
+console.log("== 3 Okt (temuan peninjau): pilihan boss didahulukan, kuota roster terpisah, saringan GMGN dibatasi per tick, blokir ==");
+{
+  const db = baruDb();
+  _resetSinyalUntukUji(); _resetCachePenilai();
+  const R = ["RosterSatuAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1", "RosterDuaBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB2", "RosterTigaCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC3"];
+  const BLOK = "RosterRowdyDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD4";
+  kvSetJson("dompet_roster", [...R.map((w, i) => ({ chain: "solana", wallet: w, nama: `lb${i} (Fomo)`, kategori: "⚡" })), { chain: "solana", wallet: BLOK, nama: "Rowdy (Fomo)", kategori: "⚡" }]);
+  kvSetJson("dompet_pilihan", []);
+  const { getConfig } = await import("../config.js");
+  const cfgP = getConfig().dompetPilihan, cfgU = getConfig().uji;
+  const lama = { r: cfgP.maksKartuRosterPerJam, s: cfgP.maksSaringPerTick, h: cfgU.handleBlokir };
+  cfgP.maksKartuRosterPerJam = 2; cfgP.maksSaringPerTick = 2; cfgU.handleBlokir = [...lama.h, "Rowdy"];
+  try {
+    _resetCachePenilai();
+    const pil = dompetPilihan(db);
+    uji("nama leaderboard tanpa ' (Fomo)'; wallet handle terblokir (Rowdy) tidak ikut", pil.get(`solana|${R[0]}`)?.label === "lb0" && !pil.has(`solana|${BLOK}`), [...pil.values()].map((p) => p.label));
+    for (const ca of ["TA1", "TA2", "TA3", "TP1"]) tambahToken(db, "solana", ca, [{ ts: T - 10 * M, harga: 0.001 }, { ts: T + 5 * M, harga: 0.001 }]);
+    const tt: string[] = [];
+    let nPanggil = 0;
+    const dS: DepsSinyal = {
+      kirimKartu: () => {}, catatPaper: async () => false, kirimTopTier: (t) => tt.push(t),
+      saringPilihan: async () => { nPanggil++; return { lolos: true, alasan: [], label: [], mcap: 1_000_000, umurMenit: 60, newPair: false, traders: [], symbol: "X", harga: 0.001, suplai: 1e9 }; },
+    };
+    await dompetSinyalTick(T, dS); // kursor awal semua tape
+    const dt = db.prepare("INSERT INTO dt_tape (id, chain, wallet_chain, side, kind, token, ts, diterima_pada, usd, mcap) VALUES (?, 'solana', ?, 'buy', 'swap', ?, ?, 0, ?, NULL)");
+    dt.run(601, R[0], "TA1", T + 1 * M, 1500);
+    dt.run(602, R[1], "TA2", T + 2 * M, 1500);
+    dt.run(603, R[2], "TA3", T + 3 * M, 1500);
+    dt.run(604, TULLY, "TP1", T + 4 * M, 1500); // pilihan boss (config @tullytubs) — beli PALING AKHIR
+    const s1 = await dompetSinyalTick(T + 5 * M, dS);
+    uji("pilihan boss dikirim lebih dulu walau belinya paling akhir", tt[0]?.includes("PILIHAN BOSS @tullytubs") === true, tt.map((x) => x.split("\n")[0]));
+    uji("saringan GMGN maks 2 per tick: pilihan + 1 leaderboard, sisanya menunggu", s1.pilihan === 2 && nPanggil === 2 && tt.filter((x) => x.includes("WALLET BAGUS lb0")).length === 1, { s1, nPanggil, n: tt.length });
+    const s2 = await dompetSinyalTick(T + 6 * M, dS);
+    uji("tick berikutnya: leaderboard ke-2 dikirim, ke-3 tertahan kuota roster 2/jam (terpisah dari kuota pilihan)", s2.pilihan === 1 && nPanggil === 3 && tt.some((x) => x.includes("WALLET BAGUS lb1")), { s2, nPanggil });
+    const s3 = await dompetSinyalTick(T + 7 * M, dS);
+    uji("kuota roster penuh → tanpa kartu & tanpa panggilan saringan sia-sia", s3.pilihan === 0 && nPanggil === 3, { s3, nPanggil });
+  } finally { cfgP.maksKartuRosterPerJam = lama.r; cfgP.maksSaringPerTick = lama.s; cfgU.handleBlokir = lama.h; _resetCachePenilai(); }
 }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);

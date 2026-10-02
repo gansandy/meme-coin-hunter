@@ -16,6 +16,9 @@
 //   3. KARTU HTML ke TOPIK CONVICTION grup pipa (notifyPipa("conviction"), perubahan spek pemilik 26 Sep — bukan grup terpisah,
 //      bukan chat utama). Satu kartu per narasi per jedaKartuJam; update bila pemimpin berganti atau KOL baru masuk (jeda ≥
 //      jedaUpdateMenit, maks maksKartuPerJam total). Pemimpin diantrekan ke riset X agen AI (xRiset.ts) → kartu 𝕏 RISET X menyusul.
+//      NARASI 24 JAM (3 Okt 2026, boss: "narasi hanya butuh 24 jam saja"): semua kartu lanjutan hanya ≤ 24 j sejak kartu pertama
+//      episode (episodeNarasi); episode baru sesudah narasi diam ≥ 24 j. Paper narasi_kartu tetap dinilai sampai 24 j; kartu 𝕏 RISET X
+//      susulan & pemimpin bangkit (lookback klaster 7 hari) tidak berubah.
 //   4. PAPER (narasi_kartu, tanpa posisi): kartu yang menetapkan pemimpin = $10 di harga lilin pertama sesudah kartu, jual 50 % di
 //      2×, sisa (moonbag) SL impas sesudah TP, tanpa SL sebelum TP; dinilai dari lilin GMGN 1 m (60 mnt) + 15 m (sampai 24 j) pada
 //      1/6/24 j — puncak, x_1j/6j/24j, paper_usd.
@@ -50,6 +53,11 @@ export const AMBANG_NARASI = {
   // 28 Sep 2026 (boss): "posisikan global fee terbanyak di atas; fee di bawah 0.4 SOL indikasi bot (khusus solana)". KOYUKI:
   // volume $6 jt tapi total fee 0,13 SOL = wash trading bot. Fee = total_fee GMGN (satuan koin native chain).
   feeBotSol: 0.4,
+  // 3 Okt 2026 (boss: "narasi hanya butuh 24 jam saja gausah terlalu lama"): kartu lanjutan (🔄 pemimpin berganti, ➕ KOL baru, 'baru'
+  // ulang tiap jedaKartuJam) hanya ≤ 24 jam sejak kartu PERTAMA episode narasi; sesudah itu narasi diam.
+  umurNarasiMaksJam: 24,
+  // episode baru hanya sesudah narasi diam (tanpa kartu) ≥ ini — angka yang sama dengan umur maks (perintah boss yang sama)
+  istirahatNarasiJam: 24,
 } as const;
 
 const JAM = 3_600_000;
@@ -194,6 +202,20 @@ export function putuskanKartu(riwayat: KartuLalu[], ca: string, kolSemua: string
   const kolBaru = kolSemua.filter((h) => !dikenal.has(h));
   if (kolBaru.length) return { kirim: true, jenis: "update_kol", posisi: 0, kolBaru };
   return { kirim: false, jenis: null, posisi: 0, kolBaru: [] };
+}
+
+/** FUNGSI MURNI: episode narasi saat ini. `riwayat` = kartu narasi ini, TERBARU DULU. Rantai = kartu-kartu berurutan yang jaraknya
+ *  < istirahatNarasiJam; mulai = kartu tertua di rantai itu. Kartu terbaru ≥ istirahat jam lalu → {mulai: null} (episode baru boleh).
+ *  kedaluwarsa = episode sudah berumur ≥ umurNarasiMaksJam → tidak ada kartu lagi sampai narasi diam ≥ istirahatNarasiJam. */
+export function episodeNarasi(riwayat: KartuLalu[], nowMs: number, o: { umurNarasiMaksJam: number; istirahatNarasiJam: number } = AMBANG_NARASI): { mulai: number | null; kedaluwarsa: boolean } {
+  const urut = [...riwayat].sort((a, b) => b.pada - a.pada);
+  if (!urut.length || nowMs - urut[0]!.pada >= o.istirahatNarasiJam * JAM) return { mulai: null, kedaluwarsa: false };
+  let mulai = urut[0]!.pada;
+  for (let i = 1; i < urut.length; i++) {
+    if (mulai - urut[i]!.pada >= o.istirahatNarasiJam * JAM) break;
+    mulai = urut[i]!.pada;
+  }
+  return { mulai, kedaluwarsa: nowMs - mulai >= o.umurNarasiMaksJam * JAM };
 }
 
 // ---------- kartu HTML --------------------------------------------------------------------------------------------
@@ -380,11 +402,11 @@ export function kumpulkanKandidat(db: Database.Database, pemicu: PemicuNarasi, n
 
 // ---------- job ---------------------------------------------------------------------------------------------------
 export async function narasiMeledakTick(nowMs: number | AbortSignal = Date.now(), deps: DepsNarasi = DEPS_NARASI_ASLI):
-  Promise<{ narasi: number; tanpaPemimpin: number; kartu: number; terkirim: number; dinilai: number; xRisetKartu: number }> {
+  Promise<{ narasi: number; tanpaPemimpin: number; kartu: number; terkirim: number; dinilai: number; xRisetKartu: number; kedaluwarsa: number }> {
   // 27 Sep 2026: jobAman meneruskan AbortSignal sebagai argumen PERTAMA → dulu jadi "nowMs" (objek) → semua kueri gagal bind sejak
   // 26 Sep (131× "kirim kartu riset X gagal" / 3 j; kartu narasi & 𝕏 RISET X tak pernah terkirim). Bukan angka → jam sekarang.
   if (typeof nowMs !== "number") nowMs = Date.now();
-  const out = { narasi: 0, tanpaPemimpin: 0, kartu: 0, terkirim: 0, dinilai: 0, xRisetKartu: 0 };
+  const out = { narasi: 0, tanpaPemimpin: 0, kartu: 0, terkirim: 0, dinilai: 0, xRisetKartu: 0, kedaluwarsa: 0 };
   const db = getDb();
   // kartu susulan 𝕏 RISET X (hasil agen yang sudah masuk lewat CLI x-riset) — selalu, tidak tergantung saklar narasi
   try { out.xRisetKartu = kirimKartuXRisetTertunda(nowMs, (t) => deps.kirim(t)); } catch (err) { logger.warn({ err: String(err) }, "narasi: kirim kartu riset X gagal"); }
@@ -403,8 +425,16 @@ export async function narasiMeledakTick(nowMs: number | AbortSignal = Date.now()
   const sisip = db.prepare(`INSERT INTO narasi_kartu (narasi, pada, jenis, posisi, pemicu_json, chain, ca, simbol, nama, mc_kartu, holder, likuiditas, lahir, kol_json,
     kol_semua_json, pesaing_json, n_tiruan, n_kandidat, buzz_teks, terkirim, teks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
 
+  // riwayat kartu cukup panjang untuk menelusuri episode (umur maks + istirahat) dan jendela 'baru' (2 × jedaKartuJam)
+  const lookbackJam = Math.max(cfg.jedaKartuJam * 2, AMBANG_NARASI.umurNarasiMaksJam + AMBANG_NARASI.istirahatNarasiJam);
+
   for (const pm of daftar) {
     if (kartuJam >= cfg.maksKartuPerJam) break;
+    // NARASI 24 JAM (3 Okt 2026): episode yang sudah ≥ 24 j sejak kartu pertamanya diam — dicek SEBELUM kumpulkanKandidat & penyegaran
+    // GMGN (hemat kuota). Episode baru boleh lagi sesudah narasi diam ≥ istirahatNarasiJam.
+    const riwayat = (riwayatQ.all(pm.narasi, nowMs - lookbackJam * JAM) as Array<{ pada: number; jenis: string; ca: string | null; posisi: number; kol_semua_json: string | null }>)
+      .map((r) => ({ pada: r.pada, jenis: r.jenis, ca: r.ca, posisi: r.posisi, kolSemua: r.kol_semua_json ? (JSON.parse(r.kol_semua_json) as string[]) : [] }));
+    if (episodeNarasi(riwayat, nowMs).kedaluwarsa) { out.kedaluwarsa++; continue; }
     const kandidat = kumpulkanKandidat(db, pm, nowMs);
     let pilihan = pilihPemimpinNarasi(kandidat, nowMs);
     // penyegar: GMGN token info untuk kandidat teratas (non-tiruan dulu) — MC/holder/likuiditas di DB bisa basi
@@ -439,8 +469,6 @@ export async function narasiMeledakTick(nowMs: number | AbortSignal = Date.now()
     if (!pem) { out.tanpaPemimpin++; continue; }
     if (pem.mc !== null && pem.mc < AMBANG_NARASI.mcKartuMin) { out.tanpaPemimpin++; continue; }
     const kolSemua = [...new Set([pem, ...pilihan.pesaing].flatMap((k) => k.kol.map((x) => x.handle.toLowerCase())))].sort();
-    const riwayat = (riwayatQ.all(pm.narasi, nowMs - cfg.jedaKartuJam * JAM * 2) as Array<{ pada: number; jenis: string; ca: string | null; posisi: number; kol_semua_json: string | null }>)
-      .map((r) => ({ pada: r.pada, jenis: r.jenis, ca: r.ca, posisi: r.posisi, kolSemua: r.kol_semua_json ? (JSON.parse(r.kol_semua_json) as string[]) : [] }));
     const put = putuskanKartu(riwayat, pem.ca, kolSemua, nowMs, cfg);
     if (!put.kirim || !put.jenis) continue;
     let buzz: string;
