@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -2676,7 +2676,8 @@ export const ConfigSchema = z.object({
     // GERBANG WALLET BAGUS (3 Okt 2026, boss: "kalau ada wallet2 tertentu bagus yang ada di dalamnya baru masuk ke early degen ... kecuali
     // dari badi. tetap masuk tapi harus dikasi keterangan"): token early hanya dikirim bila ≥ minWallet wallet roster (kv dompet_pilihan ∪
     // dompet_roster) ada di top trader/holder GMGN (holderLimit) atau beli terekam bot. Pilihan Badi tetap lolos dengan keterangan ⚪.
-    // hitungTraderUtama = trader kelas A/inti TANPA wallet roster ikut meloloskan (bawaan tidak: "berdasarkan penilaian2 tadi").
+    // hitungTraderUtama = handle ber-vonis BAGUS lewat pengecualian pemilik (kolIkut / topTier.tambahan / pilihan boss) TANPA wallet bagus
+    // terlihat di token ikut meloloskan (bawaan tidak: "berdasarkan penilaian2 tadi"). Kelas A / inti saja TIDAK pernah BAGUS (statistik).
     // Ditolak "tanpa wallet bagus" dicek ulang maks ulangMaks kali bila ada alpha baru ≥ ulangJedaMenit sesudahnya.
     // xRiset: semua kartu early (termasuk Badi tanpa wallet bagus) diantre riset X agen → kartu 𝕏 KOL DI X menyusul ke topik early
     // (maks xSusulanJam jam); baris early diambil pembaca X sesudah narasi/conviction.
@@ -2794,6 +2795,14 @@ export const ConfigSchema = z.object({
     kelipatanMin: z.number().min(1).default(5),
     hariMundur: z.number().min(1).default(14),
   }).default({ aktif: true, maksTokenPerPutaran: 20, ambilUlangJam: 24, kelipatanMin: 5, hariMundur: 14 }),
+  // NILAI DOMPET PER CHAIN (3 Okt 2026, belajar/nilaiDompetChain.ts, metode BELI-SENDIRI-2): job "nilai-dompet-chain" tiap 120 dtk,
+  // ≤ 1 wallet per tick (pilihan boss, roster Fomo, wallet KOL fomo_wallet dipercaya), 3 panggilan GMGN per token campuran material.
+  // jedaMs = jeda minimal antar panggilan GMGN modul ini. Vonis UNTUNG yang belum kedaluwarsa = SATU-SATUNYA "wallet bagus" untuk
+  // kartu Telegram, /cek dan tab Wallet. Di MODE HANYA DATA wajib ada di hanyaData.jobIzin config SERVER.
+  nilaiDompet: z.object({
+    aktif: z.boolean().default(true),
+    jedaMs: z.number().int().min(2_000).default(10_000), // ≥ 2 dtk: jeda 0 menghabiskan token bucket GMGN bersama (2/dtk)
+  }).default({ aktif: true, jedaMs: 10_000 }),
   // PENCARIAN X lewat API (26 Sep 2026, belajar/xBuzz.ts) — OPSI; jalur utama cek X = RISET AGEN AI di browser (belajar/xRiset.ts,
   // antrean x_riset_antre, CLI alat/x-riset.ts, kartu 𝕏 RISET X menyusul). Penyedia bawaan "tidak" = tanpa akses API. twitterapi = api.twitterapi.io
   // advanced_search (header X-API-Key); socialdata = api.socialdata.tools/twitter/search (Bearer). Adapter BELUM DIUJI dengan

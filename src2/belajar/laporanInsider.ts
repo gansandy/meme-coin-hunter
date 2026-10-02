@@ -20,14 +20,19 @@
 //      ikut (dompetPilihan.sertakanRoster); kartu ⭐ dikirim lewat `kirimPilihan` (topik dompetPilihan.topik, bawaan 🏆 TOP TIER), lewat
 //      saringan pertama conviction bila diberikan (opsi.saring), memuat MC kini + floating + wallet bagus lain, dan anti-dobel dengan
 //      kartu 🏆 jalur handle (penilaiWalletTelegram.sudahTopTier/tandaiTopTier).
+//      3 Okt 2026 (satu sumber kualitas): leaderboard Fomo hanya ikut bila wallet-nya BAGUS di chain itu (vonis UNTUNG BELI-SENDIRI-2);
+//      kartu menulis vonis kualitas per chain wallet itu (pilihan boss tetap dikirim, vonisnya tetap ditampilkan).
+//      3 Okt 2026 (temuan peninjau P1): "INSIDER/ALPHA" di kartu 🧬/⭐ kini hanya wallet ber-vonis BELI-SENDIRI-2 UNTUNG di chain itu
+//      (bukuPraPump.kelasDompet; dulu dompet_pnl). Kelas & skor pra-pump ditulis sebagai STATISTIK; tiap wallet memuat label vonisnya.
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import type { Chain } from "../collectors/types.js";
 import { kvGetJson, kvSetJson } from "../db/database.js";
 import { logger } from "../util/logger.js";
 import { jalankanExit, nilaiHasil } from "./ujiKertas.js";
-import type { HasilSaringan } from "./conviction.js";
-import { normDompet, posisiWalletBagus, rosterBagus, sudahTopTier, suplaiDari, tambahDariBot, tandaiTopTier, teksPosisiWallet, urutPosisi, type PosisiWallet } from "./penilaiWalletTelegram.js";
+import { teksStatusSaringan, type HasilSaringan } from "./conviction.js";
+import { penilaianDompet, type PenilaianDompet } from "./nilaiDompetChain.js";
+import { normDompet, posisiWalletBagus, rosterBagus, rosterKandidat, sudahTopTier, suplaiDari, tambahDariBot, tandaiTopTier, teksPosisiWallet, urutPosisi, type PosisiWallet } from "./penilaiWalletTelegram.js";
 import {
   AMBANG_PRA_PUMP, barisKandidat, hargaKini, hargaPada, hargaRingkas, kelasDompet, laporanKandidat, normAlamat, rataTertimbangUsd, usdRingkas,
 } from "./bukuPraPump.js";
@@ -87,37 +92,49 @@ export function dompetPilihan(_db?: Database.Database): Map<string, WalletPiliha
   return out;
 }
 
+/** Wallet INSIDER/ALPHA yang membeli bersamaan — hanya yang KINI bagus (vonis UNTUNG di chain itu); `penilaian` = label kartu. */
+export interface BersamaPilihan { wallet: string; kelas: string; usd: number | null; penilaian?: PenilaianDompet | null }
+
 /** FUNGSI MURNI: alasan kartu ⭐ atau null. */
-export function alasanPilihan(o: { usd: number | null; minUsd: number; bersama: Array<{ wallet: string; kelas: string; usd: number | null }> }): string | null {
+export function alasanPilihan(o: { usd: number | null; minUsd: number; bersama: BersamaPilihan[] }): string | null {
   if ((o.usd ?? 0) >= o.minUsd) return `beli ≥ ${usdRingkas(o.minUsd)}`;
-  if (o.bersama.length) return `bersamaan ${o.bersama.length} wallet INSIDER/ALPHA`;
+  if (o.bersama.length) return `bersamaan ${o.bersama.length} wallet bagus (INSIDER/ALPHA, untung beli sendiri di chain ini)`;
   return null;
 }
 
 export function susunKartuPilihan(o: {
   label: string; sym: string; chain: string; ca: string; wallet: string; usd: number | null; mc: number | null; ts: number; nowMs: number; alasan: string;
-  kelas: string | null; skor: number | null; hitN: number | null; trialN: number | null; bersama: Array<{ wallet: string; kelas: string; usd: number | null }>;
+  kelas: string | null; skor: number | null; hitN: number | null; trialN: number | null; bersama: BersamaPilihan[];
   /** 3 Okt 2026 (opsional): identitas roster, MC kini & floating, hasil saringan, wallet bagus lain */
-  nama?: string; kategori?: string; sumber?: "pilihan" | "fomo"; mcKini?: number | null; saringan?: { lolos: boolean; label: string[]; umurMenit: number | null } | null;
+  nama?: string; kategori?: string; sumber?: "pilihan" | "fomo"; mcKini?: number | null;
+  saringan?: { lolos: boolean; label: string[]; umurMenit: number | null; takTerbaca?: string[]; tradersGagal?: string | null } | null;
   lain?: PosisiWallet[];
+  /** 3 Okt 2026: vonis kualitas BELI-SENDIRI-2 wallet ini di chain ini */
+  penilaian?: PenilaianDompet | null;
+  /** 3 Okt 2026: alasan wallet leaderboard lolos roster (rosterKandidat.alasanBagus) — "pilihan boss (kolIkut @h)" bila lewat pengecualian */
+  alasanBagus?: string | null;
 }): string {
   const kat = o.kategori ? ` ${o.kategori}` : "";
   const fl = o.mc && o.mcKini ? (o.mcKini / o.mc - 1) * 100 : null;
+  // leaderboard yang lolos lewat pengecualian pemilik (kolIkut / topTier.tambahan) BUKAN "wallet bagus" — judul jujur
+  const lewatPemilik = o.sumber === "fomo" && !o.penilaian?.bagus && !!o.alasanBagus?.startsWith("pilihan boss");
   const baris = [
     o.sumber === "fomo"
-      ? `🏆 TOP TIER · ⭐ <b>WALLET BAGUS ${esc(o.nama ?? o.label)}</b>${kat} (leaderboard Fomo) BELI <b>$${esc(o.sym)}</b> · ${o.chain}`
+      ? `🏆 TOP TIER · ⭐ <b>${lewatPemilik ? "PILIHAN BOSS" : "WALLET BAGUS"} ${esc(o.nama ?? o.label)}</b>${kat} (leaderboard Fomo) BELI <b>$${esc(o.sym)}</b> · ${o.chain}`
       : `🏆 TOP TIER · ⭐ <b>PILIHAN BOSS ${esc(o.label)}</b>${kat} BELI <b>$${esc(o.sym)}</b> · ${o.chain}`,
     `<i>PAPER / pantauan, bukan saran</i> · ${esc(o.alasan)}`,
+    ...(o.penilaian ? [`kualitas ${o.chain}: ${esc(o.penilaian.label)}${!o.penilaian.bagus && (o.sumber !== "fomo" || lewatPemilik) ? ` · lolos sebagai ${esc(lewatPemilik ? o.alasanBagus! : "pilihan boss")}` : ""}`] : []),
     `<code>${pendek(o.wallet)}</code> ${o.usd ? usdRingkas(o.usd) : "$?"}${o.mc ? ` @MC ${usdRingkas(o.mc)}` : ""} · ${Math.round((o.nowMs - o.ts) / MENIT)} mnt lalu` +
-      (o.kelas ? ` · ${o.kelas}${o.skor !== null ? ` skor ${o.skor.toFixed(2)} (hit ${o.hitN ?? 0}/${o.trialN ?? 0})` : ""}` : ""),
+      (o.kelas ? ` · statistik pra-pump: ${o.kelas}${o.skor !== null ? ` skor ${o.skor.toFixed(2)} (hit ${o.hitN ?? 0}/${o.trialN ?? 0}, bukan bukti untung)` : ""}` : ""),
   ];
   const umur = o.saringan?.umurMenit;
   const kini = [o.mcKini ? `MC kini ${usdRingkas(o.mcKini)}` : null, fl !== null ? `floating ${fl >= 0 ? "+" : "−"}${Math.abs(Math.round(fl))}%` : null,
-    o.saringan ? (o.saringan.lolos ? `✅ lolos saringan${o.saringan.label.length ? ` (${o.saringan.label.slice(0, 3).join(" · ")})` : ""}` : "⛔ tidak lolos saringan") : null,
+    o.saringan ? (o.saringan.lolos ? teksStatusSaringan({ lolos: true, label: o.saringan.label, takTerbaca: o.saringan.takTerbaca }, 3) : "⛔ tidak lolos saringan") : null,
     umur !== null && umur !== undefined ? `umur ${umur < 120 ? `${Math.round(umur)} mnt` : `${(umur / 60).toFixed(1).replace(".", ",")} j`}` : null].filter(Boolean);
   if (kini.length) baris.push(kini.join(" · "));
-  for (const b of o.bersama.slice(0, 5)) baris.push(`• bersama <b>${b.kelas}</b> <code>${pendek(b.wallet)}</code>${b.usd ? ` ${usdRingkas(b.usd)}` : ""}`);
+  for (const b of o.bersama.slice(0, 5)) baris.push(`• bersama <b>${b.kelas}</b> <code>${pendek(b.wallet)}</code>${b.usd ? ` ${usdRingkas(b.usd)}` : ""} · ${esc(b.penilaian?.label ?? `❔ belum dinilai di ${o.chain}`)}`);
   if (o.lain?.length) { baris.push(`⭐ wallet bagus lain di token ini: ${o.lain.length}`); for (const p of urutPosisi(o.lain).slice(0, 4)) baris.push(`   ${teksPosisiWallet(p)}`); }
+  if (o.saringan?.tradersGagal) baris.push(`❔ wallet bagus lain di top trader belum diketahui (top trader GMGN gagal: ${esc(o.saringan.tradersGagal)})`);
   baris.push(`<code>${o.ca}</code>`);
   return baris.join("\n");
 }
@@ -149,8 +166,10 @@ async function prosesPilihan(db: Database.Database, nowMs: number, kirim: (t: st
     // anti-dobel: beli pertama wallet ini sudah dikirim kartu 🏆 jalur handle (topTier.ts)
     if (sudahTopTier(p.chain, p.wallet, r.ca, nowMs)) { sudah[kunci] = nowMs; simpan(); continue; }
     // kelas kini dipakai: wallet yang turun kelas sesudah beli tercatat tidak dihitung "bersama"
-    const bersama = (bersamaQ.all(p.chain, r.ca, p.wallet, r.ts - jendela, r.ts + jendela) as Array<{ wallet: string; kelas: string; usd: number | null }>)
-      .filter((b) => { const k = kelasDompet(p.chain, b.wallet, db)?.kelas; return k === "INSIDER" || k === "ALPHA"; });
+    // 3 Okt: kelasDompet = INSIDER/ALPHA hanya bila vonis BELI-SENDIRI-2 UNTUNG di chain ini; penilaiannya dibawa ke kartu
+    const bersama: BersamaPilihan[] = (bersamaQ.all(p.chain, r.ca, p.wallet, r.ts - jendela, r.ts + jendela) as Array<{ wallet: string; kelas: string; usd: number | null }>)
+      .map((b) => { const i = kelasDompet(p.chain, b.wallet, db); return { ...b, kelasKini: i?.kelas, penilaian: i?.penilaian ?? null }; })
+      .filter((b) => b.kelasKini === "INSIDER" || b.kelasKini === "ALPHA").map(({ kelasKini: _k, ...b }) => b);
     const alasan = alasanPilihan({ usd: r.usd, minUsd: p.minUsd, bersama });
     if (!alasan) continue;
     const roster = p.sumber === "fomo";
@@ -177,7 +196,10 @@ async function prosesPilihan(db: Database.Database, nowMs: number, kirim: (t: st
     kirim(susunKartuPilihan({
       label: p.label, sym: simbol(db, p.chain, r.ca), chain: p.chain, ca: r.ca, wallet: p.wallet, usd: r.usd, mc: hargaPada(db, p.chain, r.ca, r.ts)?.mc ?? null,
       ts: r.ts, nowMs, alasan, kelas: info?.kelas ?? null, skor: info?.skor ?? null, hitN: info?.hitN ?? null, trialN: info?.trialN ?? null, bersama,
-      nama: p.nama, kategori: p.kategori, sumber: p.sumber, mcKini: s?.mcap ?? null, saringan: s ? { lolos: s.lolos, label: s.label, umurMenit: s.umurMenit } : null, lain,
+      nama: p.nama, kategori: p.kategori, sumber: p.sumber, mcKini: s?.mcap ?? null,
+      saringan: s ? { lolos: s.lolos, label: s.label, umurMenit: s.umurMenit, takTerbaca: s.takTerbaca ?? [], tradersGagal: s.tradersGagal ?? null } : null, lain,
+      penilaian: rosterKandidat(p.chain).get(normDompet(p.chain, p.wallet))?.penilaian ?? penilaianDompet(p.chain, p.wallet, db),
+      alasanBagus: rosterKandidat(p.chain).get(normDompet(p.chain, p.wallet))?.alasanBagus ?? null,
     }));
     tandaiTopTier(p.chain, p.wallet, r.ca, nowMs);
     sudah[kunci] = nowMs; n++;
@@ -190,7 +212,9 @@ async function prosesPilihan(db: Database.Database, nowMs: number, kirim: (t: st
 // ---------------------------------------------------------------------------------------------------------------------
 // c) SUSULAN
 // ---------------------------------------------------------------------------------------------------------------------
-export interface BarisSusul { wallet: string; arah: "BELI" | "JUAL"; usd: number | null; mc: number | null; kelas: string | null; handle: string | null; bersihUsd: number | null }
+export interface BarisSusul { wallet: string; arah: "BELI" | "JUAL"; usd: number | null; mc: number | null; kelas: string | null; handle: string | null; bersihUsd: number | null;
+  /** 3 Okt 2026: vonis BELI-SENDIRI-2 wallet ini di chain token (label kartu) */
+  penilaian?: PenilaianDompet | null }
 
 /** FUNGSI MURNI: kartu susulan satu token. Baris per wallet+arah sudah digabung pemanggil. */
 export function susunKartuSusulan(o: { sym: string; chain: string; ca: string; menitSejakKartu: number; baris: BarisSusul[] }): string {
@@ -200,7 +224,8 @@ export function susunKartuSusulan(o: { sym: string; chain: string; ca: string; m
   ];
   for (const b of o.baris.slice(0, 8)) {
     out.push(`• <b>${b.kelas ?? "?"}</b> <code>${pendek(b.wallet)}</code>${b.handle ? ` @${esc(b.handle)}` : ""} ${b.arah === "BELI" ? "MENAMBAH" : "MENJUAL"} ` +
-      `${b.usd ? usdRingkas(b.usd) : "$?"}${b.mc ? ` @MC ${usdRingkas(b.mc)}` : ""}` + (b.bersihUsd !== null ? ` · bersih terlihat ${usdRingkas(b.bersihUsd)}` : ""));
+      `${b.usd ? usdRingkas(b.usd) : "$?"}${b.mc ? ` @MC ${usdRingkas(b.mc)}` : ""}` + (b.bersihUsd !== null ? ` · bersih terlihat ${usdRingkas(b.bersihUsd)}` : "") +
+      (b.arah === "JUAL" ? " (porsi tak diketahui — jual sebagian ≠ keluar)" : "") + ` · ${esc(b.penilaian?.label ?? `❔ belum dinilai di ${o.chain}`)}`);
   }
   if (o.baris.length > 8) out.push(`… +${o.baris.length - 8} lagi`);
   out.push(`<code>${o.ca}</code>`);
@@ -238,6 +263,7 @@ function kirimSusulan(db: Database.Database, nowMs: number, kirim: (t: string) =
       if (!b.usd) b.usd = null;
       const info = kelasDompet(chain, b.wallet, db);
       b.handle = info?.handle ?? null;
+      b.penilaian = info?.penilaian ?? penilaianDompet(chain, b.wallet, db);
       const awal = (beliAwalQ.get(chain, ca, b.wallet) as { usd: number | null } | undefined)?.usd ?? 0;
       const s = susulQ.all(chain, ca, b.wallet) as Array<{ arah: string; u: number | null }>;
       const beli = awal + (s.find((x) => x.arah === "BELI")?.u ?? 0), jual = s.find((x) => x.arah === "JUAL")?.u ?? 0;
@@ -391,6 +417,8 @@ export interface BarisHarianWallet {
   /** token tanpa jual terlihat: modal & nilai kini (harga kini/harga masuk); null bila tak ada harga. */
   pegangUsd: number; pegangNilai: number | null; nPegang: number;
   jualUsd: number; nJual: number; hitN: number | null; trialN: number | null;
+  /** 3 Okt 2026: label vonis BELI-SENDIRI-2 di chain wallet (kelas = statistik pra-pump, bukan bukti untung) */
+  kualitas?: string;
 }
 
 export function susunRingkasHarian(o: { tanggal: string; kandidat: string; bayangan: string; wallet: BarisHarianWallet[]; nTanpaBeli: number }): string {
@@ -402,7 +430,8 @@ export function susunRingkasHarian(o: { tanggal: string; kandidat: string; bayan
       : (w.nJual ? ` · jual terlihat ${usdRingkas(w.jualUsd)} di ${w.nJual} token` : "") +
         (w.nPegang && pnl !== null ? ` · ${w.nPegang} token tanpa jual: modal ${usdRingkas(w.pegangUsd)} → kini ≈ ${usdRingkas(w.pegangNilai)} (${pnl >= 0 ? "+" : ""}${usdRingkas(pnl)})` : "");
     baris.push(`• <b>${w.kelas}</b> <code>${pendek(w.wallet)}</code>${w.handle ? ` @${esc(w.handle)}` : ""} · ${w.nToken} token · ${usdRingkas(w.usd)}` +
-      (w.mcRata ? ` · MC masuk rata-rata ${usdRingkas(w.mcRata)}` : "") + hasil + (w.trialN ? ` · hit ${w.hitN ?? 0}/${w.trialN}` : ""));
+      (w.mcRata ? ` · MC masuk rata-rata ${usdRingkas(w.mcRata)}` : "") + hasil + (w.trialN ? ` · hit pra-pump ${w.hitN ?? 0}/${w.trialN} (statistik)` : "") +
+      (w.kualitas ? ` · ${esc(w.kualitas)}` : ""));
   }
   if (o.wallet.length > MAKS_WALLET_HARIAN) baris.push(`… +${o.wallet.length - MAKS_WALLET_HARIAN} wallet lain`);
   if (o.nTanpaBeli) baris.push(`${o.nTanpaBeli} wallet INSIDER/ALPHA tanpa beli terlihat 24 jam.`);
@@ -458,6 +487,7 @@ export function hitungHarianWallet(db: Database.Database, nowMs: number): { wall
       wallet: d.wallet, kelas: pilihan.has(`${d.chain}|${d.wallet}`) ? `${d.kelas}⭐` : d.kelas, handle: info?.handle ?? pilihan.get(`${d.chain}|${d.wallet}`)?.label ?? null,
       nToken: new Set(beli.map((b) => b.ca)).size, usd, mcRata: rataTertimbangUsd(mcs), jualTerlihat,
       pegangUsd, pegangNilai: adaNilai ? pegangNilai : null, nPegang, jualUsd, nJual, hitN: info?.hitN ?? null, trialN: info?.trialN ?? null,
+      kualitas: (info?.penilaian ?? penilaianDompet(d.chain, d.wallet, db)).label,
     });
   }
   return { wallet: out.sort((a, b) => b.usd - a.usd), nTanpaBeli };

@@ -9,6 +9,7 @@ import {
 } from "../belajar/xRiset.js";
 import { _resetCachePenilai, ringkasSatuBaris, type PosisiWallet } from "../belajar/penilaiWalletTelegram.js";
 import { barisXEarly, teksPemicuDompet } from "../belajar/early.js";
+import { normWallet, ringkasWallet, simpanKontrak, susunPenilaian, type TokenHoldings } from "../belajar/nilaiDompetChain.js";
 
 let lulus = 0, gagal = 0;
 const uji = (n: string, ok: boolean, d?: unknown) => { if (ok) { lulus++; console.log(`  ✓ ${n}`); } else { gagal++; console.log(`  ✗ ${n}`, d === undefined ? "" : JSON.stringify(d)); } };
@@ -19,6 +20,10 @@ const CA1 = "Ear1yTokenAAAAAAAAAAAAAAAAAAAAAAAAAAAAApump";
 const CA2 = "ConvTokenBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBpump";
 const CA3 = "BasiTokenCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCpump";
 const CA4 = "BasiTokenDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDpump";
+// 3 Okt 2026: "KOL bagus" = handle dengan wallet UNTUNG BELI-SENDIRI-2 di chain itu (kelas A hanya keterangan statistik)
+let nTok = 0;
+const tokTerjual = (u: number): TokenHoldings => ({ history_total_buys: 1, history_bought_amount: "100", history_bought_cost: "100", history_sold_amount: "100", history_sold_income: String(100 + u), history_total_sells: 1, balance: "0", token: { token_address: `T${++nTok}`, symbol: `S${nTok}`, price: "1" } });
+const kontrakUntung = (chain: string, wallet: string) => ringkasWallet({ chain, wallet: normWallet(chain, wallet), fetchedAt: Date.now(), lengkapHalaman: true, token: Array.from({ length: 10 }, () => tokTerjual(100)), kejadian: new Map() });
 
 const hasil = (ca: string, akun: Array<{ username: string; followers: number; kelas: string; tweet60m: number; umurHari?: number }>) => ({
   ca, dicari: [ca], sumber: ["https://x.com/search?q=x"],
@@ -31,6 +36,12 @@ console.log("== antre early → hasil → susulan ke topik early (bukan convicti
   const db = baruDb();
   // identitas: quanterty kelas A (kv trader_kelas); abc roster X valid (kol_roster); def tidak dikenal tapi agen menilai bagus
   kvSetJson("trader_kelas", { quanterty: { kelas: "A", hitRunner: 0.44, hitTp1: 0.6, n: 25 } });
+  // quanterty: wallet fomo_wallet dipercaya (fomoscan) dengan vonis UNTUNG di solana → KOL bagus; kelas A ikut sebagai keterangan
+  const W_Q = "QuantertyWalletQQQQQQQQQQQQQQQQQQQQQQQQQQQ1";
+  db.prepare("INSERT INTO fomo_wallet (handle, chain, wallet, hits, bukti, first_seen, last_seen) VALUES ('quanterty', 'solana', ?, 1, ?, ?, ?)")
+    .run(W_Q, JSON.stringify([{ token: "x", simbol: null, alertPada: T, txPada: T, ukuranAlert: 0, ukuranTx: 0, verifikasi: "fomoscan" }]), T, T);
+  simpanKontrak(db, kontrakUntung("solana", W_Q));
+  _resetCachePenilai();
   db.prepare("INSERT INTO kol_roster (handle_x, handle_fomo, sumber, x_terkonfirmasi, status, hit72, pertama, diperbarui) VALUES ('abc', NULL, 'fomoscan', 1, 'valid', 0.4, ?, ?)").run(T, T);
   uji("antre early baru", antreXRiset({ chain: "solana", ca: CA1, ticker: "EARLY", nama: null, sumber: "early", mcKartu: 52_000, pada: T }));
   uji("catat tunggu early", catatTungguXEarly({ chain: "solana", ca: CA1, sym: "EARLY", pada: T, mcKartu: 52_000 }));
@@ -49,8 +60,8 @@ console.log("== antre early → hasil → susulan ke topik early (bukan convicti
   const k = kirimEarly[0] ?? "";
   uji("susulan early terkirim satu kali ke pengirim early", n === 1 && kirimEarly.length === 1, kirimEarly);
   uji("judul: 𝕏 KOL DI X · $EARLY · susulan ⚡ early (+30 mnt = saat hasil masuk, MC kartu $52K)", k.includes("𝕏 <b>KOL DI X · $EARLY</b> · SOLANA · susulan ⚡ early (+30 mnt, MC kartu $52K)"), k);
-  uji("KOL bagus yang ikut tweet: 3 (kelas A, roster X valid, akun besar agen)", k.includes("KOL bagus yang ikut tweet: 3"), k);
-  uji("@quanterty dikenali kelas A dari daftar kita", /@quanterty — kelas A \(runner 44%, n25\).*2 tweet\/60 mnt/.test(k), k);
+  uji("KOL bagus yang ikut tweet: 3 (wallet untung, roster X valid, akun besar agen)", k.includes("KOL bagus yang ikut tweet: 3"), k);
+  uji("@quanterty dikenali dari wallet UNTUNG di solana; kelas A hanya keterangan statistik", /@quanterty — ✅ untung beli sendiri di solana .*🅰 statistik harga sesudah alert: kelas A \(runner 44%, n25\).*2 tweet\/60 mnt/.test(k), k);
   uji("@abc dikenali roster X valid (hit 72 j 40%, sumber fomoscan)", k.includes("@abc — roster X valid (hit 72 j 40%, sumber fomoscan) · 12.3K follower"), k);
   uji("@def = akun besar di luar daftar kita", k.includes("@def — akun besar 54.0K follower, 2,1 th (di luar daftar kita)"), k);
   uji("promo tidak dihitung bagus; alasan agen di-escape", !k.includes("@promo1") && k.includes("&lt;tweet&gt;"), k);
@@ -153,8 +164,12 @@ console.log("== susunKartuXEarly & kenalAkunX (murni / DB) ==");
   const db = baruDb();
   kvSetJson("dompet_roster", [{ chain: "solana", wallet: "WalletRosterXXXXXXXXXXXXXXXXXXXXXXXXXXXXX1", nama: "@frank", kategori: "🔁" }]);
   db.prepare("INSERT INTO kol_roster (handle_x, handle_fomo, sumber, x_terkonfirmasi, status, pertama, diperbarui) VALUES ('frank_x', 'frank', 'fomoscan', 1, 'belum', ?, ?)").run(T, T);
+  const kenal0 = kenalAkunX(db, "solana", ["frank_x"]);
+  uji("wallet roster BELUM dinilai → handle tidak dikenal sebagai KOL bagus (statistik/roster bukan bukti)", !kenal0.has("frank_x"), [...kenal0]);
+  simpanKontrak(db, kontrakUntung("solana", "WalletRosterXXXXXXXXXXXXXXXXXXXXXXXXXXXXX1"));
+  _resetCachePenilai();
   const kenal = kenalAkunX(db, "solana", ["frank_x", "orangLain"]);
-  uji("username X → handle Fomo → wallet roster (nama '@frank') → dikenal", /^wallet bagus 🔁 \(leaderboard Fomo/.test(kenal.get("frank_x") ?? ""), [...kenal]);
+  uji("username X → handle Fomo → wallet roster (nama '@frank') UNTUNG → dikenal dengan vonis per chain", /^✅ untung beli sendiri di solana .* · wallet Wall…X1/.test(kenal.get("frank_x") ?? ""), [...kenal]);
   uji("username tak dikenal → tidak ada keterangan", !kenal.has("oranglain"));
   const h = hasil(CA1, []) as unknown as HasilRiset;
   const t = susunKartuXEarly({ chain: "solana", ca: CA1, sym: "$X", pada: T, mcKartu: 10_000 }, { ...h, akun: [], ringkas: { ...h.ringkas, nBagus: 0 } }, T + 15 * M);
@@ -166,6 +181,10 @@ console.log("== ringkasan wallet untuk kartu ⚡ ENTRY ==");
   const p: PosisiWallet = { nama: "tully<2>", kategori: "🌱", wallet: "W", sumberRoster: "pilihan", sumber: "gmgn", mcMasuk: 1, beliUsd: 100, nilaiKini: null, untung: null, realisasi: null, floatingPct: null, status: "pegang", sejak: null };
   const s = ringkasSatuBaris([p], null);
   uji("ringkas satu baris: jumlah, pegang, tingkat, nama (di-escape)", s.startsWith("⭐ wallet bagus 1 (pegang 1, keluar 0) · conviction RENDAH") && s.includes("tully&lt;2&gt;"), s);
+  const pb: PosisiWallet = { ...p, nama: "bot", status: "?", sumber: "bot" };
+  uji("ringkas satu baris: status tak terbaca dihitung terpisah", ringkasSatuBaris([p, pb], null).startsWith("⭐ wallet bagus 2 (pegang 1, keluar 0, tak terbaca 1)"), ringkasSatuBaris([p, pb], null));
+  const tp = teksPemicuDompet({ ag: { chain: "solana", wallet: "W", nama: "frank", kategori: "🔁", sumber: "kol", skor5: null, cielo: null, penilaian: susunPenilaian("solana", "W", null) }, usd: 1200, mc: 45_000 }, "frankdegods", 81_000);
+  uji("pemicu degentape wallet KOL: sumber 'wallet KOL' + vonis per chain ditulis", tp.includes("(wallet KOL, pemicu degentape frankdegods)") && tp.endsWith("· ❔ belum dinilai di solana"), tp);
   uji("Badi tanpa wallet: keterangan ⚪ tanpa tag HTML", ringkasSatuBaris([], "⚪ <b>tidak ada wallet bagus di sini</b> (x) — lolos karena pilihan Badi") === "⚪ tidak ada wallet bagus di sini (x) — lolos karena pilihan Badi");
 }
 

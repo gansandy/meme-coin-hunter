@@ -1,6 +1,6 @@
 // UJI SINYAL CONVICTION (23 Sep 2026) — fungsi murni evaluasiPemicu & nilaiSaringan. Tanpa jaringan/DB.
 //   npx tsx src2/alat/uji-conviction.ts
-import { nKolBeli, pemicuAvg2, layakXRiset, evaluasiPemicu, infoJualAlert, nilaiSaringan, sisaBagKol, susunUpdate, type AlertKol } from "../belajar/conviction.js";
+import { nKolBeli, pemicuAvg2, layakXRiset, evaluasiPemicu, infoJualAlert, nilaiSaringan, sisaBagKol, susunUpdate, statusJualHandle, teksStatusSaringan, type AlertKol } from "../belajar/conviction.js";
 
 let lulus = 0, gagal = 0;
 function uji(nama: string, ok: boolean, detail?: unknown) {
@@ -131,6 +131,28 @@ console.log("== nilaiSaringan ==");
   const rf = nilaiSaringan({ sec, info: baru, traders: [], chain: "solana", nowMs: now }, { ...b, feeTolak: false });
   uji("global fee rendah new pair → peringatan bila feeTolak false", rf.lolos && rf.label.some((l) => l.startsWith("global fee rendah")), rf);
   uji("data GMGN kosong → tidak ditolak (UNKNOWN ≠ gagal)", nilaiSaringan({ sec: null, info: null, traders: null, chain: "solana", nowMs: now }, b).lolos);
+  // 3 Okt 2026: kegagalan sumber terlihat — bagian tak terbaca dicatat, kartu "❔ saringan tidak lengkap" (bukan "✅ lolos saringan")
+  const kosong = nilaiSaringan({ sec: null, info: null, traders: null, chain: "solana", nowMs: now, galat: { sec: "HTTP 503 /v1/token/security", traders: "HTTP 429 /v1/market/token_top_traders" } }, b);
+  uji("GMGN gagal → takTerbaca memuat keamanan, info, top trader + galatnya", kosong.takTerbaca?.length === 3 && /keamanan GMGN: HTTP 503/.test(kosong.takTerbaca[0]!) && /top trader GMGN: HTTP 429/.test(kosong.takTerbaca[2]!), kosong.takTerbaca);
+  uji("semua terbaca (traders [] = GMGN menjawab kosong) → takTerbaca kosong", (nilaiSaringan({ sec, info: allinu, traders: [], chain: "solana", nowMs: now }, b).takTerbaca ?? []).length === 0);
+  const tS = teksStatusSaringan({ lolos: true, label: ["bundler 31%"], takTerbaca: kosong.takTerbaca });
+  uji("teks status: tak terbaca → '❔ saringan tidak lengkap', BUKAN '✅ lolos saringan'", tS.startsWith("❔ <b>saringan tidak lengkap</b>") && !tS.includes("✅") && tS.includes("yang terbaca: bundler 31%"), tS);
+  uji("teks status: lengkap → '✅ lolos saringan · …'; ditolak → '⛔ TIDAK lolos'", teksStatusSaringan({ lolos: true, label: ["a"] }) === "✅ lolos saringan · a" && teksStatusSaringan({ lolos: false, label: [], alasan: ["honeypot"] }).startsWith("⛔ <b>TIDAK lolos saringan</b>: honeypot"));
+}
+
+console.log("== statusJualHandle (3 Okt: keluar penuh vs jual sebagian) ==");
+{
+  const t = (j: number) => T0 + j * 3_600_000;
+  const st = statusJualHandle(
+    [{ handle: "A", pada: t(0) }, { handle: "B", pada: t(4) }, { handle: "C", pada: t(1) }, { handle: "D", pada: t(1) }, { handle: "E", pada: t(1) }, { handle: "F", pada: t(1) }, { handle: "F", pada: t(12) }],
+    [{ handle: "A", pada: t(10), porsi: 1 }, { handle: "C", pada: t(2), porsi: 0.3 }, { handle: "D", pada: t(2), porsi: null }, { handle: "F", pada: t(5), porsi: 1 }],
+    new Map([["e", { posisiUsd: 0, pada: t(3) }]]), t(13));
+  uji("A beli lalu 'bag sold all of it' → keluar penuh (tidak dihitung pembeli bagus)", st.keluar.get("a") === "alert jual habis (bag sold all)", [...st.keluar]);
+  uji("B beli tanpa jual → bukan keluar, bukan sebagian", !st.keluar.has("b") && !st.sebagian.has("b"));
+  uji("C jual 30 % → sebagian sisa 0,7 (tetap dihitung)", !st.keluar.has("c") && Math.abs((st.sebagian.get("c") ?? 0) - 0.7) < 1e-9, [...st.sebagian]);
+  uji("D jual tanpa porsi → sebagian (porsi tak diketahui), BUKAN keluar", !st.keluar.has("d") && st.sebagian.has("d") && st.sebagian.get("d") === null);
+  uji("E posisi resmi Fomo $0 sesudah beli → keluar", st.keluar.get("e") === "posisi resmi Fomo $0");
+  uji("F jual habis lalu BELI LAGI → posisi baru, bukan keluar", !st.keluar.has("f") && !st.sebagian.has("f"));
 }
 
 console.log("== susunUpdate (kartu lanjutan) ==");

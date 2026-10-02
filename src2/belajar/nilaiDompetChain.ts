@@ -28,14 +28,18 @@
 // GET /v1/user/wallet_activity (X-APIKEY) untuk token campuran yang material. Pembatas: satu antrean modul (≥ JEDA_MS antar
 // panggilan) + token bucket host bersama + ban host bersama (util/http.ts) — 2 Okt skrip 1,2 dtk/panggilan + bot memicu
 // RATE_LIMIT_BANNED. Galat sementara di tengah wallet (5xx, timeout, 401/403, bentuk respons salah) → wallet gagal UTUH, hasil
-// lama tetap. Job ini BELUM didaftarkan (integrasi index.ts/config dilakukan terpisah; daftarkan sebagai job berat / interval
-// > 60 dtk — satu wallet besar bisa butuh beberapa menit karena jeda 5 dtk per panggilan).
+// lama tetap. Job `nilai-dompet-chain` (index.ts, jobAman, 120 dtk; config nilaiDompet {aktif, jedaMs} — jeda bawaan 10 dtk per
+// panggilan, satu wallet besar bisa butuh beberapa menit). Kejadian satu token = 3 panggilan: beli+jual sekaligus (tanpa parameter
+// `type`, API mengembalikan buy & sell), transferIn, transferOut.
+// PEMBACA: penilaianDompet(chain, wallet) = SATU sumber kualitas wallet per chain untuk Telegram, /cek, tab Wallet (walletBagus.ts,
+// penilaiWalletTelegram.ts). "Bagus" = vonis UNTUNG yang belum kedaluwarsa; hasil satu chain TIDAK berlaku di chain lain.
 import type Database from "better-sqlite3";
 import { getDb } from "../db/database.js";
 import { logger } from "../util/logger.js";
 import { antreHost, daftarBanHost, isHostBanned } from "../util/http.js";
 import { dataGmgnDitahan } from "../util/jalurLive.js";
 import { catatKejadianGmgn } from "../util/kejadianGmgn.js";
+import { getConfig } from "../config.js";
 
 export const METODE_VERSI = "BELI-SENDIRI-2" as const;
 export const KEBIJAKAN_ATRIBUSI = "proporsional menurut persediaan saat kejadian";
@@ -44,8 +48,8 @@ export const HOST_GMGN = "openapi.gmgn.ai";
 export const JALUR_HOLDINGS = "/v1/user/wallet_holdings";
 export const JALUR_AKTIVITAS = "/v1/user/wallet_activity";
 
-/** Jeda minimal antar panggilan GMGN modul ini (satu antrean global). */
-export const JEDA_MS = 5_000;
+/** Jeda minimal antar panggilan GMGN modul ini (satu antrean global). Bawaan; config nilaiDompet.jedaMs menimpanya. */
+export const JEDA_MS = 10_000;
 /** Batas halaman holdings (50 token/halaman); terpotong → lengkapHalaman=false → DATA_KURANG. */
 export const MAKS_HALAMAN_HOLDINGS = 40;
 /** Batas halaman wallet_activity per tipe per token (100/halaman); terpotong → token "campuranTidakDiambil". */
@@ -53,7 +57,7 @@ export const MAKS_HALAMAN_KEJADIAN = 20;
 /** Token campuran diambil kejadiannya hanya bila |realized_profit| + |unrealized_profit| GMGN ≥ ini. */
 export const AMBANG_MATERIAL_USD = 500;
 /** Paling banyak token campuran material yang diambil kejadiannya per wallet (terbesar dulu) — batas durasi tick
- *  (4 tipe × ≥ 1 halaman × 5 dtk ≈ 20 dtk per token). Sisanya "campuranTidakDiambil" (ikut bobot tak dinilai). */
+ *  (3 permintaan × ≥ 1 halaman × 10 dtk ≈ 30 dtk per token). Sisanya "campuranTidakDiambil" (ikut bobot tak dinilai). */
 export const MAKS_TOKEN_CAMPURAN = 12;
 /** 429 tanpa reset_at: paling banyak percobaan per panggilan (jeda 2^n menit + jitter di antaranya). */
 export const MAKS_COBA_429 = 3;
@@ -72,6 +76,13 @@ export const PORSI_TAK_DINILAI_MAKS_USULAN = 0.25;
 export const SEGAR_MS = 24 * 3_600_000;        // segarkan tiap 24 jam
 export const GAGAL_ULANG_MS = 3_600_000;       // wallet gagal dicoba lagi paling cepat 1 jam kemudian
 export const KEDALUWARSA_MS = 2 * SEGAR_MS;    // kontrak > 48 jam = kedaluwarsa (terlihat di vonisDompetChain)
+/** Batas watchdog tick `nilai-dompet-chain` (index.ts registerJob batasMs). Anggaran panggilan per wallet diturunkan dari sini supaya
+ *  satu wallet besar SELALU selesai dengan kontrak sebelum watchdog membatalkan tick (dulu wallet itu macet di depan antrean selamanya). */
+export const BATAS_TICK_MS = 20 * 60_000;
+/** Bagian batas tick yang boleh dipakai satu wallet (sisanya cadangan simpan & jaringan lambat). */
+export const PORSI_ANGGARAN_TICK = 0.8;
+/** Perkiraan lama satu panggilan GMGN di luar jeda (latensi jaringan) untuk menghitung anggaran panggilan. */
+const LATENSI_PANGGIL_MS = 3_000;
 const HARI_MS = 86_400_000;
 
 export const CHAIN_DIDUKUNG = ["solana", "bsc", "robinhood"] as const;
@@ -165,6 +176,9 @@ export interface HasilToken {
   alasan: string | null;
   /** TAK_LENGKAP karena unit beli tak terlacak / persediaan tak berlabel: biaya beli yang terdampak (untuk bobot & cakupan) */
   biayaTakTerlacakUsd?: number;
+  /** DINILAI tetapi masih dipegang TANPA harga (belumUsd null): biaya unit sendiri yang masih dipegang. Ikut bobot "tak dinilai"
+   *  supaya rugi belum terealisasi yang tak terbaca tidak diam-diam membuat vonis UNTUNG. */
+  biayaSisaTanpaHargaUsd?: number;
 }
 
 const takLengkap = (alasan: string, biayaTakTerlacakUsd?: number): HasilToken => ({
@@ -208,7 +222,8 @@ export function nilaiTokenBersih(t: TokenHoldings): HasilToken {
     const nilaiKini = n(t.usd_value) ?? (harga !== null ? saldo * harga : null);
     belum = nilaiKini === null ? null : nilaiKini * porsiSendiri - biaya * Math.min(1, saldo / masuk);
   }
-  return { status: "DINILAI", modalUsd: biaya - biayaTout, terealisasiUsd: terealisasi, belumUsd: belum, terjual: dijual > 0, biayaTransferKeluarUsd: biayaTout, alasan: null };
+  const sisaTanpaHarga = belum === null ? { biayaSisaTanpaHargaUsd: biaya * Math.min(1, saldo / masuk) } : {};
+  return { status: "DINILAI", modalUsd: biaya - biayaTout, terealisasiUsd: terealisasi, belumUsd: belum, terjual: dijual > 0, biayaTransferKeluarUsd: biayaTout, alasan: null, ...sisaTanpaHarga };
 }
 
 /** USD satu kejadian beli/jual: cost_usd > 0, atau token_amount × price_usd; tidak ada → null (BUKAN 0). */
@@ -321,6 +336,7 @@ export function nilaiTokenCampuran(kejadian: Kejadian[], hargaKini: number | nul
   const belum = sendiri.qty <= 0 ? 0 : hargaKini === null ? null : sendiri.qty * hargaKini - sendiri.biaya;
   return {
     status: "DINILAI", modalUsd: modal - biayaTout, terealisasiUsd: terealisasi, belumUsd: belum, terjual, biayaTransferKeluarUsd: biayaTout, alasan: null,
+    ...(belum === null ? { biayaSisaTanpaHargaUsd: sendiri.biaya } : {}),
     sisaSendiri: { ...sendiri }, sisaAsing: asing, kebijakan: KEBIJAKAN_ATRIBUSI,
   };
 }
@@ -461,7 +477,9 @@ export function ringkasWallet(inp: InputRingkas): KontrakBukti {
     .map((b) => (n0(b.t.end_holding_at) - n0(b.t.start_holding_at)) / 3600);
 
   // bobot token tak dinilai vs Σ|hasil| token dinilai — token yang tak bisa dinilai tidak boleh membalik vonis diam-diam
-  const bobotTak = tak.reduce((s, x) => s + x.bobotUsd, 0);
+  // token dinilai yang masih dipegang TANPA harga: biaya sisanya ikut bobot tak dinilai (rugi belum terealisasi tak terbaca ≠ 0)
+  const bobotTanpaHarga = dinilai.reduce((s, b) => s + (b.h.belumUsd === null ? b.h.biayaSisaTanpaHargaUsd ?? 0 : 0), 0);
+  const bobotTak = tak.reduce((s, x) => s + x.bobotUsd, 0) + bobotTanpaHarga;
   const bobotDinilai = dinilai.reduce((s, b) => s + Math.abs(b.h.terealisasiUsd) + Math.abs(b.h.belumUsd ?? 0), 0);
   const porsiTak = bobotDinilai > 0 ? bobotTak / bobotDinilai : bobotTak > 0 ? null : 0;
   const takTerlaluBesar = bobotTak > 0 && (bobotDinilai <= 0 || bobotTak > PORSI_TAK_DINILAI_MAKS_USULAN * bobotDinilai);
@@ -470,7 +488,7 @@ export function ringkasWallet(inp: InputRingkas): KontrakBukti {
   const alasanCukup: string[] = [];
   if (!inp.lengkapHalaman) alasanCukup.push(`halaman holdings terpotong (> ${MAKS_HALAMAN_HOLDINGS} halaman)`);
   if (terjual.length < MIN_TOKEN_TERJUAL_USULAN) alasanCukup.push(`token terjual dinilai ${terjual.length} < ${MIN_TOKEN_TERJUAL_USULAN} (ambang usulan)`);
-  if (takTerlaluBesar) alasanCukup.push(`token tak dinilai berbobot $${Math.round(bobotTak).toLocaleString("id-ID")} > ${PORSI_TAK_DINILAI_MAKS_USULAN * 100} % dari Σ|hasil| token dinilai $${Math.round(bobotDinilai).toLocaleString("id-ID")} (terbesar: ${topTak.slice(0, 3).map((x) => `${x.simbol ?? x.token.slice(0, 6)} — ${x.sebab}`).join("; ")})`);
+  if (takTerlaluBesar) alasanCukup.push(`token tak dinilai berbobot $${Math.round(bobotTak).toLocaleString("id-ID")} > ${PORSI_TAK_DINILAI_MAKS_USULAN * 100} % dari Σ|hasil| token dinilai $${Math.round(bobotDinilai).toLocaleString("id-ID")} (terbesar: ${[...topTak.slice(0, 3).map((x) => `${x.simbol ?? x.token.slice(0, 6)} — ${x.sebab}`), ...(bobotTanpaHarga > 0 ? [`biaya $${Math.round(bobotTanpaHarga).toLocaleString("id-ID")} token dipegang tanpa harga`] : [])].join("; ")})`);
   const dataCukup = { ok: alasanCukup.length === 0, alasan: alasanCukup, ambang: { minTokenTerjual: MIN_TOKEN_TERJUAL_USULAN, porsiTakDinilaiMaks: PORSI_TAK_DINILAI_MAKS_USULAN, status: "USULAN, belum tervalidasi" } };
 
   const total = terealisasi + (belum ?? 0);
@@ -482,7 +500,7 @@ export function ringkasWallet(inp: InputRingkas): KontrakBukti {
   else if (terealisasi <= 0 && total > 0) { vonis = "BELUM_JUAL_UNTUNG"; alasan.push(`terealisasi ${usdS(terealisasi)}, belum terealisasi ${usdS(belum ?? 0)}`); }
   else { vonis = "RUGI"; alasan.push(`terealisasi ${usdS(terealisasi)}, total ${usdS(total)}`); }
   if (belumTanpaHarga) alasan.push(`${belumTanpaHarga} token dipegang tanpa harga (belum terealisasi tidak lengkap)`);
-  if (tak.length && !takTerlaluBesar) alasan.push(`${tak.length} token tidak dinilai, bobot $${Math.round(bobotTak).toLocaleString("id-ID")} (≤ ${PORSI_TAK_DINILAI_MAKS_USULAN * 100} % hasil dinilai)`);
+  if ((tak.length || bobotTanpaHarga > 0) && !takTerlaluBesar) alasan.push(`${tak.length} token tidak dinilai${bobotTanpaHarga > 0 ? ` + ${belumTanpaHarga} token dipegang tanpa harga` : ""}, bobot $${Math.round(bobotTak).toLocaleString("id-ID")} (≤ ${PORSI_TAK_DINILAI_MAKS_USULAN * 100} % hasil dinilai)`);
 
   const adaNilai = dinilai.length > 0;
   return {
@@ -552,6 +570,19 @@ export interface OpsiAmbil {
   kini: () => number;
   /** antre token bucket host bersama util/http.ts (false di uji agar tidak menunggu) */
   bucket: boolean;
+  /** Anggaran SATU wallet (diisi nilaiDompetChainTick; absen = tanpa batas): sisa panggilan & batas waktu (epoch ms o.kini). Habis →
+   *  AnggaranHabis: holdings → lengkap=false (DATA_KURANG), kejadian → sisa token campuran "di luar anggaran" (bobot tak dinilai). */
+  anggaran?: { sisa: number; sampaiMs: number };
+}
+
+/** Anggaran panggilan/waktu satu wallet habis (BUKAN galat jaringan): wallet tetap selesai dengan kontrak. */
+export class AnggaranHabis extends Error {
+  constructor(msg: string) { super(msg); this.name = "AnggaranHabis"; }
+}
+
+/** Anggaran panggilan satu wallet dari jeda: PORSI_ANGGARAN_TICK × batas tick ÷ (jeda + latensi), minimal 10. */
+export function anggaranPanggilan(jedaMs: number, batasMs = BATAS_TICK_MS): number {
+  return Math.max(10, Math.floor((PORSI_ANGGARAN_TICK * batasMs) / (Math.max(0, jedaMs) + LATENSI_PANGGIL_MS)));
 }
 
 const tidurBawaan = (ms: number, signal?: AbortSignal) => new Promise<void>((res) => {
@@ -578,6 +609,11 @@ function cekBoleh(signal?: AbortSignal): void {
 /** Satu panggilan GMGN lewat antrean modul + pembatas. Kembalikan `data` (code 0) atau lempar. */
 export async function panggilGmgn(req: PermintaanGmgn, o: OpsiAmbil): Promise<Record<string, unknown>> {
   const jalan = rantai.then(async () => {
+    if (o.anggaran) {
+      if (o.anggaran.sisa <= 0) throw new AnggaranHabis("anggaran panggilan wallet habis");
+      if (o.kini() >= o.anggaran.sampaiMs) throw new AnggaranHabis("anggaran waktu wallet habis");
+      o.anggaran.sisa--;
+    }
     for (let coba = 0; ; coba++) {
       const tunggu = terakhirPanggilMs + o.jedaMs - o.kini();
       if (tunggu > 0) await o.tidur(tunggu, o.signal);
@@ -633,7 +669,9 @@ export async function ambilHoldings(chain: ChainNilai, wallet: string, o: OpsiAm
       hide_airdrop: "true", tx30d: "true", sellout: "true", showsmall: "true",
     };
     if (cursor) query.cursor = cursor;
-    const d = await panggilGmgn({ jalur: JALUR_HOLDINGS, bertandaTangan: true, query }, o);
+    let d: Record<string, unknown>;
+    try { d = await panggilGmgn({ jalur: JALUR_HOLDINGS, bertandaTangan: true, query }, o); }
+    catch (err) { if (err instanceof AnggaranHabis) return { token: out, lengkap: false, halaman }; throw err; }
     halaman++;
     if (!Array.isArray(d.list)) throw new Error(`bentuk respons ${JALUR_HOLDINGS}: list bukan array (halaman ${halaman})`);
     const list = d.list as TokenHoldings[];
@@ -648,36 +686,42 @@ export async function ambilHoldings(chain: ChainNilai, wallet: string, o: OpsiAm
   }
 }
 
-const TIPE_KEJADIAN: Array<{ type: string; jenis: JenisKejadian }> = [
-  // urutan masukan = pemutus seri timestamp (KEBIJAKAN_SERI): perolehan dulu, baru pelepasan (hindari TAK_LENGKAP palsu pada blok yang sama)
-  { type: "buy", jenis: "buy" }, { type: "transferIn", jenis: "transfer_in" }, { type: "sell", jenis: "sell" }, { type: "transferOut", jenis: "transfer_out" },
+/** Permintaan kejadian per token: beli+jual dalam SATU permintaan tanpa `type` (API mengembalikan buy & sell), lalu transferIn &
+ *  transferOut → 3 permintaan per token (dulu 4). `jenis` = event_type yang sah untuk permintaan itu. */
+const PERMINTAAN_KEJADIAN: Array<{ type: string | null; label: string; jenis: JenisKejadian[] }> = [
+  { type: null, label: "buy+sell", jenis: ["buy", "sell"] }, { type: "transferIn", label: "transferIn", jenis: ["transfer_in"] }, { type: "transferOut", label: "transferOut", jenis: ["transfer_out"] },
 ];
+/** Urutan pemutus seri timestamp (KEBIJAKAN_SERI): perolehan dulu, baru pelepasan (hindari TAK_LENGKAP palsu pada blok yang sama). */
+const PERINGKAT_SERI: Record<JenisKejadian, number> = { buy: 0, transfer_in: 1, sell: 2, transfer_out: 3 };
 /** Ejaan event_type yang dikenali → jenis baku. */
 const EJAAN_JENIS: Record<string, JenisKejadian> = {
   buy: "buy", sell: "sell", transfer_in: "transfer_in", transferin: "transfer_in", transfer_out: "transfer_out", transferout: "transfer_out",
 };
 
-/** Kejadian satu token (4 tipe, dipaginasi lewat cursor = data.next). Terpotong / event_type tak sesuai tipe yang diminta →
- *  GagalKejadianTetap (token tak dinilai). `activities` bukan array → Error biasa (wallet gagal utuh). */
+/** Kejadian satu token (3 permintaan, dipaginasi lewat cursor = data.next). Terpotong / event_type tak dikenal / tak sesuai permintaan →
+ *  GagalKejadianTetap (token tak dinilai). `activities` bukan array → Error biasa (wallet gagal utuh). Hasil diurutkan stabil menurut
+ *  jenis (beli, transfer masuk, jual, transfer keluar) — nilaiTokenCampuran mengurutkan timestamp dengan urutan masukan sebagai pemutus seri. */
 export async function ambilKejadian(chain: ChainNilai, wallet: string, token: string, o: OpsiAmbil): Promise<Kejadian[]> {
   const out: Kejadian[] = [];
   const sudah = new Set<string>();
-  for (const tp of TIPE_KEJADIAN) {
+  for (const tp of PERMINTAAN_KEJADIAN) {
     let cursor = "", halaman = 0;
     for (;;) {
-      if (halaman >= MAKS_HALAMAN_KEJADIAN) throw new GagalKejadianTetap(`kejadian ${tp.type} terpotong (> ${MAKS_HALAMAN_KEJADIAN} halaman)`);
-      const query: Record<string, string | number> = { chain: chainApi(chain), wallet_address: wallet, token_address: token, limit: 100, type: tp.type };
+      if (halaman >= MAKS_HALAMAN_KEJADIAN) throw new GagalKejadianTetap(`kejadian ${tp.label} terpotong (> ${MAKS_HALAMAN_KEJADIAN} halaman)`);
+      const query: Record<string, string | number> = { chain: chainApi(chain), wallet_address: wallet, token_address: token, limit: 100 };
+      if (tp.type) query.type = tp.type;
       if (cursor) query.cursor = cursor;
       const d = await panggilGmgn({ jalur: JALUR_AKTIVITAS, bertandaTangan: false, query }, o);
       halaman++;
-      if (!Array.isArray(d.activities)) throw new Error(`bentuk respons ${JALUR_AKTIVITAS}: activities bukan array (${tp.type} halaman ${halaman})`);
+      if (!Array.isArray(d.activities)) throw new Error(`bentuk respons ${JALUR_AKTIVITAS}: activities bukan array (${tp.label} halaman ${halaman})`);
       const list = d.activities as Array<Record<string, unknown>>;
       for (const a of list) {
         const mentah = a.event_type === undefined || a.event_type === null ? null : String(a.event_type);
-        const jenis = mentah === null ? tp.jenis : EJAAN_JENIS[mentah.trim().toLowerCase()];
-        // API mengabaikan `type` / ejaan baru → jangan dibuang diam-diam (transfer hilang = atribusi sendiri membengkak)
-        if (jenis !== tp.jenis) throw new GagalKejadianTetap(`event_type "${mentah}" pada permintaan type=${tp.type}`);
-        const k: Kejadian = { timestamp: n0(a.timestamp), event_type: tp.jenis, token_amount: n0(a.token_amount), cost_usd: n(a.cost_usd), price_usd: n(a.price_usd), tx_hash: a.tx_hash ? String(a.tx_hash) : null };
+        // tanpa event_type: hanya bisa disimpulkan bila permintaan itu satu jenis (transferIn/transferOut)
+        const jenis = mentah === null ? (tp.jenis.length === 1 ? tp.jenis[0] : undefined) : EJAAN_JENIS[mentah.trim().toLowerCase()];
+        // API mengabaikan `type` / ejaan baru / transfer di permintaan beli+jual → jangan dibuang diam-diam (atribusi membengkak)
+        if (!jenis || !tp.jenis.includes(jenis)) throw new GagalKejadianTetap(`event_type "${mentah}" pada permintaan ${tp.label}`);
+        const k: Kejadian = { timestamp: n0(a.timestamp), event_type: jenis, token_amount: n0(a.token_amount), cost_usd: n(a.cost_usd), price_usd: n(a.price_usd), tx_hash: a.tx_hash ? String(a.tx_hash) : null };
         const kunci = `${k.tx_hash ?? ""}|${k.event_type}|${k.token_amount}|${k.timestamp}`;
         if (sudah.has(kunci)) continue;
         sudah.add(kunci);
@@ -687,7 +731,7 @@ export async function ambilKejadian(chain: ChainNilai, wallet: string, token: st
       if (!cursor || !list.length) break;
     }
   }
-  return out;
+  return out.map((k, i) => ({ k, i })).sort((x, y) => PERINGKAT_SERI[x.k.event_type] - PERINGKAT_SERI[y.k.event_type] || x.i - y.i).map((x) => x.k);
 }
 
 /** Ambil & ringkas satu wallet-chain. Melempar bila holdings/kejadian gagal sementara atau tick harus berhenti (wallet gagal UTUH,
@@ -700,10 +744,18 @@ export async function nilaiSatuWallet(chain: ChainNilai, wallet: string, o: Opsi
   const kejadian = new Map<string, Kejadian[]>();
   const sebabTakDiambil = new Map<string, string>();
   for (const t of semuaMaterial.slice(MAKS_TOKEN_CAMPURAN)) sebabTakDiambil.set(String(t.token!.token_address), `di luar batas ${MAKS_TOKEN_CAMPURAN} token campuran per wallet`);
+  let habis: string | null = null;
   for (const t of semuaMaterial.slice(0, MAKS_TOKEN_CAMPURAN)) {
     const addr = String(t.token!.token_address);
+    if (habis) { sebabTakDiambil.set(addr, `di luar anggaran panggilan wallet (${habis})`); continue; }
     try { kejadian.set(addr, await ambilKejadian(chain, wallet, addr, o)); }
     catch (err) {
+      if (err instanceof AnggaranHabis) {
+        habis = err.message;
+        sebabTakDiambil.set(addr, `di luar anggaran panggilan wallet (${habis})`);
+        logger.warn(`nilai-dompet-chain: ${chain} ${wallet} — ${habis}; sisa token campuran tidak diambil (ikut bobot tak dinilai)`);
+        continue;
+      }
       if (!(err instanceof GagalKejadianTetap)) throw err; // galat sementara → wallet gagal utuh
       sebabTakDiambil.set(addr, err.message);
       logger.warn(`nilai-dompet-chain: kejadian ${chain} ${wallet} ${addr} tidak dinilai — ${err.message.slice(0, 100)}`);
@@ -726,29 +778,58 @@ function kvJson<T>(db: Database.Database, kunci: string, cadangan: T): T {
 const daftarKv = (v: unknown): Array<{ chain?: string; wallet?: string }> =>
   (Array.isArray(v) ? v : v && typeof v === "object" ? Object.values(v as Record<string, unknown>) : []).filter((x): x is { chain?: string; wallet?: string } => !!x && typeof x === "object");
 
-/** Kandidat wallet-chain: kv dompet_pilihan ∪ kv dompet_roster ∪ fomo_wallet "dipercaya" milik handle kv trader_inti ∪ kv trader_kelas. */
-export function kandidatDompetChain(db: Database.Database = getDb()): Array<{ chain: ChainNilai; wallet: string }> {
-  const out = new Map<string, { chain: ChainNilai; wallet: string }>();
-  const pasang = (c: unknown, w: unknown) => {
+/** Kandidat wallet-chain, urutan = prioritas antre untuk wallet yang belum pernah dinilai (sort stabil di antreDompetChain):
+ *  kv dompet_pilihan ∪ config dompetPilihan.wallets (keduanya `prioritas`) ∪ kv dompet_roster ∪ fomo_wallet "dipercaya" milik handle kv trader_inti/trader_kelas ∪ fomo_wallet "dipercaya"
+ *  lainnya (3 Okt 2026: vonis handle BAGUS di kartu Telegram kini hanya dari wallet UNTUNG per chain, jadi semua wallet KOL dipercaya
+ *  perlu dinilai) ∪ dompet_skor INSIDER/ALPHA & pembeli-dasar ≥ 2 runner (gerbang 🧬 / jalur cepat, 3 Okt). Tingkat "cocok" (cocok ukuran —
+ *  belum pasti) TIDAK dinilai: tak ada konsumen yang memakainya, hemat kuota GMGN. */
+export function kandidatDompetChain(db: Database.Database = getDb()): Array<{ chain: ChainNilai; wallet: string; prioritas?: boolean }> {
+  const out = new Map<string, { chain: ChainNilai; wallet: string; prioritas?: boolean }>();
+  const pasang = (c: unknown, w: unknown, prioritas = false) => {
     const chain = chainInternal(String(c ?? ""));
     if (!chain || !w || typeof w !== "string" || !w.trim()) return;
     const wallet = normWallet(chain, w);
-    out.set(`${chain}|${wallet}`, { chain, wallet });
+    const k = `${chain}|${wallet}`;
+    if (!out.has(k)) out.set(k, prioritas ? { chain, wallet, prioritas } : { chain, wallet });
   };
-  for (const kunci of ["dompet_pilihan", "dompet_roster"]) for (const r of daftarKv(kvJson<unknown>(db, kunci, []))) pasang(r.chain, r.wallet);
+  // pilihan boss (kv) = prioritas antre (penyegaran didahulukan, lihat antreDompetChain)
+  for (const r of daftarKv(kvJson<unknown>(db, "dompet_pilihan", []))) pasang(r.chain, r.wallet, true);
+  // config dompetPilihan.wallets juga pilihan boss (rosterKandidat memakainya) — dulu tidak pernah dinilai
+  try { for (const w of getConfig().dompetPilihan.wallets) pasang(w.chain, w.wallet, true); } catch { /* config uji */ }
+  for (const r of daftarKv(kvJson<unknown>(db, "dompet_roster", []))) pasang(r.chain, r.wallet);
   try {
     const handle = new Set<string>([
       ...kvJson<string[]>(db, "trader_inti", []).map((h) => String(h)),
       ...Object.keys(kvJson<Record<string, unknown>>(db, "trader_kelas", {})),
     ].map((h) => h.replace(/^@/, "").trim().toLowerCase()).filter(Boolean));
-    if (handle.size) {
-      // penilaian tingkat memakai fomoWallet.nilaiWallet (konteks bukti/saringan dari getDb() global, sama dengan walletFomoTerpercaya);
-      // modul dimuat lewat siapkanFomoWallet() di tick — belum dimuat → bagian ini kosong
-      for (const r of walletFomoDipercayaSinkron(db)) if (handle.has(r.handle.replace(/^@/, "").trim().toLowerCase())) pasang(r.chain, r.wallet);
-    }
+    // penilaian tingkat memakai fomoWallet.nilaiWallet (konteks bukti/saringan dari getDb() global, sama dengan walletFomoTerpercaya);
+    // modul dimuat lewat siapkanFomoWallet() di tick — belum dimuat → bagian ini kosong
+    const dipercaya = walletFomoDipercayaSinkron(db);
+    for (const r of dipercaya) if (handle.has(r.handle.replace(/^@/, "").trim().toLowerCase())) pasang(r.chain, r.wallet);
+    for (const r of dipercaya) pasang(r.chain, r.wallet);
   } catch (err) { logger.debug(`nilai-dompet-chain: fomo_wallet tak terbaca — ${String(err).slice(0, 80)}`); }
+  // 3 Okt 2026 (temuan peninjau P1): wallet INSIDER/ALPHA buku pra-pump (kartu 🧬, alasan ⭐ "bersamaan") dan pembeli-dasar berulang
+  // (jalur cepat / pantau FW) kini memakai vonis BELI-SENDIRI-2 sebagai gerbang kualitas (bukan dompet_pnl) → wajib dinilai. Paling akhir.
+  for (const r of dompetPraPumpCache(db)) pasang(r.chain, r.wallet);
   return [...out.values()];
 }
+
+/** dompet_skor INSIDER/ALPHA (indeks kelas) ∪ pembeli-dasar ≥ 2 runner (pump_pembeli, GROUP BY) — kueri pump_pembeli berat, dicache
+ *  30 mnt per DB (tick tiap 120 dtk). Tabel belum ada (uji) → kosong. */
+let cachePraPump: { pada: number; db: Database.Database; v: Array<{ chain: string; wallet: string }> } | null = null;
+function dompetPraPumpCache(db: Database.Database): Array<{ chain: string; wallet: string }> {
+  if (cachePraPump && cachePraPump.db === db && Date.now() - cachePraPump.pada < 30 * 60_000) return cachePraPump.v;
+  const v: Array<{ chain: string; wallet: string }> = [];
+  try { v.push(...(db.prepare("SELECT chain, wallet FROM dompet_skor WHERE kelas IN ('INSIDER','ALPHA') ORDER BY (kelas = 'INSIDER') DESC, skor DESC").all() as Array<{ chain: string; wallet: string }>)); } catch { /* tabel opsional */ }
+  try {
+    v.push(...(db.prepare(`SELECT chain, wallet FROM pump_pembeli WHERE peran IN ('AWAL','PRA_PUMP') AND COALESCE(bahaya, 0) = 0 AND buy_usd > 0
+      GROUP BY chain, wallet HAVING count(DISTINCT ca) >= 2`).all() as Array<{ chain: string; wallet: string }>));
+  } catch { /* tabel opsional */ }
+  cachePraPump = { pada: Date.now(), db, v };
+  return v;
+}
+/** UJI SAJA: lupakan cache kandidat pra-pump. */
+export function _resetCachePraPumpUntukUji(): void { cachePraPump = null; }
 
 // Impor fomoWallet disuntik saat pertama dipakai (modul itu memuat config); di uji tanpa tabel fomo_wallet → kosong.
 let modFomo: typeof import("../db/fomoWallet.js") | null = null;
@@ -763,18 +844,23 @@ function walletFomoDipercayaSinkron(db: Database.Database): Array<{ handle: stri
   return rows.filter((r) => modFomo!.nilaiWallet(r, ctx, s).tingkat === "dipercaya");
 }
 
-/** Urutan antre: belum pernah/paling basi dulu; segar < 24 jam dilewati; gagal < 1 jam dilewati. */
-export function antreDompetChain(kandidat: Array<{ chain: ChainNilai; wallet: string }>, nowMs: number, db: Database.Database = getDb()): Array<{ chain: ChainNilai; wallet: string; t: number }> {
-  const cek = db.prepare("SELECT fetched_at, gagal_pada FROM dompet_nilai_chain WHERE chain = ? AND wallet = ?");
-  const out: Array<{ chain: ChainNilai; wallet: string; t: number }> = [];
+/** Urutan antre (segar < 24 jam dilewati; gagal < 1 jam dilewati), tiga lapis lalu paling basi dulu:
+ *   0. pilihan boss & wallet ber-vonis UNTUNG — penyegaran SEBELUM kedaluwarsa 48 jam (temuan kapasitas 3 Okt: tanpa ini wallet UNTUNG
+ *      tersalip ratusan kandidat baru, jatuh ⌛, dan gerbang wallet bagus tertutup diam-diam);
+ *   1. belum pernah dinilai (urutan kandidat = prioritas);
+ *   2. sisanya. */
+export function antreDompetChain(kandidat: Array<{ chain: ChainNilai; wallet: string; prioritas?: boolean }>, nowMs: number, db: Database.Database = getDb()): Array<{ chain: ChainNilai; wallet: string; t: number }> {
+  const cek = db.prepare("SELECT fetched_at, gagal_pada, vonis FROM dompet_nilai_chain WHERE chain = ? AND wallet = ?");
+  const out: Array<{ chain: ChainNilai; wallet: string; t: number; lapis: number }> = [];
   for (const k of kandidat) {
-    const r = cek.get(k.chain, k.wallet) as { fetched_at: number | null; gagal_pada: number | null } | undefined;
+    const r = cek.get(k.chain, k.wallet) as { fetched_at: number | null; gagal_pada: number | null; vonis: string | null } | undefined;
     const f = r?.fetched_at ?? 0, g = r?.gagal_pada ?? 0;
     if (f && nowMs - f < SEGAR_MS) continue;
     if (g && nowMs - g < GAGAL_ULANG_MS) continue;
-    out.push({ ...k, t: Math.max(f, g) });
+    const lapis = k.prioritas || (f && r?.vonis === "UNTUNG") ? 0 : !f ? 1 : 2;
+    out.push({ chain: k.chain, wallet: k.wallet, t: Math.max(f, g), lapis });
   }
-  return out.sort((a, b) => a.t - b.t);
+  return out.sort((a, b) => a.lapis - b.lapis || a.t - b.t).map((x) => ({ chain: x.chain, wallet: x.wallet, t: x.t }));
 }
 
 /** Simpan kontrak (satu statement atomik). Tak satu token dinilai → terealisasi/belum/modal NULL (bukan 0). */
@@ -802,9 +888,16 @@ export interface OpsiTick {
   bucket?: boolean;
   /** ganti sumber kandidat (uji) */
   kandidat?: Array<{ chain: string; wallet: string }>;
+  /** ganti anggaran panggilan per wallet (uji); bawaan anggaranPanggilan(jedaMs) */
+  maksPanggilan?: number;
 }
 
 export interface HasilTick { status: "SELESAI" | "GAGAL" | "BERHENTI" | "KOSONG"; chain?: string; wallet?: string; vonis?: Vonis; pesan?: string; antre: number }
+
+/** Jeda antar panggilan dari config nilaiDompet.jedaMs (bawaan JEDA_MS 10 dtk; config tak terbaca → bawaan). */
+function jedaConfig(): number {
+  try { const v = getConfig().nilaiDompet?.jedaMs; return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : JEDA_MS; } catch { return JEDA_MS; }
+}
 
 /** Job `nilai-dompet-chain` — ARGUMEN PERTAMA = AbortSignal (pola jobAman). ≤ 1 wallet per tick, paling basi dulu. */
 export async function nilaiDompetChainTick(signal?: AbortSignal, opsi: OpsiTick = {}): Promise<HasilTick> {
@@ -815,7 +908,7 @@ export async function nilaiDompetChainTick(signal?: AbortSignal, opsi: OpsiTick 
   if (isHostBanned(HOST_GMGN)) return { status: "BERHENTI", pesan: `${HOST_GMGN} di-ban`, antre: 0 };
   if (dataGmgnDitahan()) return { status: "BERHENTI", pesan: "order live berjalan", antre: 0 };
   if (kini() < tahanModulSampai) return { status: "BERHENTI", pesan: `modul diam sampai ${new Date(tahanModulSampai).toISOString()} (429 berulang)`, antre: 0 };
-  let kandidat: Array<{ chain: ChainNilai; wallet: string }>;
+  let kandidat: Array<{ chain: ChainNilai; wallet: string; prioritas?: boolean }>;
   if (opsi.kandidat) {
     kandidat = opsi.kandidat.flatMap((k) => { const c = chainInternal(k.chain); return c ? [{ chain: c, wallet: normWallet(c, k.wallet) }] : []; });
   } else {
@@ -825,9 +918,12 @@ export async function nilaiDompetChainTick(signal?: AbortSignal, opsi: OpsiTick 
   const antre = antreDompetChain(kandidat, kini(), db);
   const w = antre[0];
   if (!w) return { status: "KOSONG", antre: 0 };
+  const jedaMs = opsi.jedaMs ?? jedaConfig();
   const o: OpsiAmbil = {
-    fetcher: opsi.fetcher ?? fetcherBawaan, signal, jedaMs: opsi.jedaMs ?? JEDA_MS,
+    fetcher: opsi.fetcher ?? fetcherBawaan, signal, jedaMs,
     tidur: opsi.tidur ?? tidurBawaan, kini, bucket: opsi.bucket ?? true,
+    // anggaran SATU wallet: panggilan & waktu (≤ PORSI_ANGGARAN_TICK × batas watchdog) — wallet selalu selesai dengan kontrak
+    anggaran: { sisa: opsi.maksPanggilan ?? anggaranPanggilan(jedaMs), sampaiMs: kini() + PORSI_ANGGARAN_TICK * BATAS_TICK_MS },
   };
   try {
     const k = await nilaiSatuWallet(w.chain, w.wallet, o);
@@ -838,8 +934,11 @@ export async function nilaiDompetChainTick(signal?: AbortSignal, opsi: OpsiTick 
   } catch (err) {
     const pesan = err instanceof Error ? err.message : String(err);
     if (err instanceof HentiTick) {
-      // ditahan (order live) / dibatalkan (watchdog) bukan kegagalan wallet: jangan tulis apa pun, wallet tetap di depan antrean
-      if (err.jenis !== "ditahan" && err.jenis !== "batal") catatGagal(db, w.chain, w.wallet, pesan, kini());
+      // ditahan (order live) / dibatalkan karena proses berhenti: bukan kegagalan wallet, jangan tulis apa pun. Dibatalkan WATCHDOG
+      // (tick > batas) = wallet ini terlalu lama → dicatat gagal supaya ditunda 1 jam (dulu wallet itu macet di depan antrean selamanya).
+      const alasanBatal = String((signal?.reason as { message?: unknown } | undefined)?.message ?? signal?.reason ?? "");
+      const watchdog = err.jenis === "batal" && /watchdog/i.test(alasanBatal);
+      if ((err.jenis !== "ditahan" && err.jenis !== "batal") || watchdog) catatGagal(db, w.chain, w.wallet, watchdog ? `dibatalkan watchdog: ${alasanBatal.slice(0, 120)}` : pesan, kini());
       logger.warn({ chain: w.chain, wallet: w.wallet, jenis: err.jenis }, `nilai-dompet-chain: tick berhenti — ${pesan}`);
       return { status: "BERHENTI", chain: w.chain, wallet: w.wallet, pesan, antre: antre.length };
     }
@@ -863,4 +962,104 @@ export function vonisDompetChain(chain: string, wallet: string, db: Database.Dat
   try { kontrak = JSON.parse(r.kontrak_json) as KontrakBukti; } catch { return null; }
   const umurMs = nowMs - r.fetched_at;
   return { kontrak, umurMs, kedaluwarsa: umurMs > KEDALUWARSA_MS, gagalTerakhir: r.gagal_terakhir, gagalPada: r.gagal_pada };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// E. PENILAIAN UNTUK TAMPILAN & GERBANG (3 Okt 2026) — SATU sumber kualitas wallet per chain
+// ---------------------------------------------------------------------------------------------------------------------
+/** Vonis tampilan: vonis kontrak, atau BELUM_DINILAI (tak ada baris / belum pernah berhasil / chain tak didukung). */
+export type VonisTampil = Vonis | "BELUM_DINILAI";
+
+export interface PenilaianDompet {
+  chain: string;
+  wallet: string;
+  vonis: VonisTampil;
+  /** kualitas "bagus" = vonis UNTUNG yang belum kedaluwarsa (satu-satunya definisi) */
+  bagus: boolean;
+  kedaluwarsa: boolean;
+  /** epoch ms kontrak (fetched_at); null bila belum pernah dinilai */
+  dicekPada: number | null;
+  metode: typeof METODE_VERSI;
+  /** kalimat tanpa ikon, mis. "untung beli sendiri di solana +$86 rb (41 token terjual, tanpa terbaik +$60 rb)" */
+  ringkas: string;
+  /** ikon + ringkas, mis. "✅ untung beli sendiri di solana …" / "❔ belum dinilai di robinhood" */
+  label: string;
+  ikon: string;
+  /** angka kontrak (null bila belum dinilai) — nilai yang tidak diketahui tetap null, bukan 0 */
+  angka: {
+    terealisasiUsd: number | null; belumUsd: number | null; modalUsd: number | null; tanpaTerbaikUsd: number;
+    nTokenTerjual: number; nTokenDinilai: number; menangPct: number | null; terbesar: { simbol: string | null; usd: number } | null;
+  } | null;
+  /** alasan vonis dari kontrak (DATA_KURANG: alasan data kurang) */
+  alasan: string[];
+  /** kegagalan pengambilan terakhir (hasil lama tetap dipakai) — terlihat, tidak disembunyikan */
+  gagalTerakhir: string | null;
+  gagalPada: number | null;
+}
+
+/** $ ringkas gaya Indonesia: $950 · $2,1 rb · $86 rb · $1,2 jt. */
+function usdId(v: number): string {
+  const a = Math.abs(v), koma = (x: number, d: number) => x.toFixed(d).replace(".", ",");
+  return a >= 1e6 ? `$${koma(a / 1e6, a >= 1e7 ? 1 : 2)} jt` : a >= 1e4 ? `$${Math.round(a / 1e3)} rb` : a >= 1e3 ? `$${koma(a / 1e3, 1)} rb` : `$${Math.round(a)}`;
+}
+/** +$86 rb · −$1,2 rb · ? (null) */
+export const usdTandaId = (v: number | null | undefined): string => (v === null || v === undefined || !Number.isFinite(v) ? "?" : `${v < 0 ? "−" : "+"}${usdId(v)}`);
+const jamLalu = (ms: number): string => (ms < 3_600_000 ? `${Math.max(1, Math.round(ms / 60_000))} mnt` : ms < 48 * 3_600_000 ? `${Math.round(ms / 3_600_000)} jam` : `${Math.round(ms / 86_400_000)} hari`);
+
+const IKON_VONIS: Record<VonisTampil, string> = { UNTUNG: "✅", UNTUNG_1_TOKEN: "🎯", BELUM_JUAL_UNTUNG: "⏳", RUGI: "📉", DATA_KURANG: "❔", BELUM_DINILAI: "❔" };
+
+/** FUNGSI MURNI: kontrak (atau null) → penilaian tampilan. */
+export function susunPenilaian(chain: string, wallet: string, v: { kontrak: KontrakBukti; umurMs: number; kedaluwarsa: boolean; gagalTerakhir: string | null; gagalPada: number | null } | null,
+  gagal: { gagalTerakhir: string | null; gagalPada: number | null } = { gagalTerakhir: null, gagalPada: null }): PenilaianDompet {
+  const c = chainInternal(chain);
+  const nmChain = c ?? String(chain || "?");
+  const dasar = { chain: nmChain, wallet, metode: METODE_VERSI } as const;
+  if (!v) {
+    const g = gagal.gagalTerakhir ? ` — pengambilan terakhir gagal: ${gagal.gagalTerakhir.slice(0, 80)}` : "";
+    const ringkas = c ? `belum dinilai di ${nmChain}${g}` : `belum dinilai: chain ${nmChain} belum didukung penilai`;
+    return { ...dasar, vonis: "BELUM_DINILAI", bagus: false, kedaluwarsa: false, dicekPada: null, ringkas, label: `❔ ${ringkas}`, ikon: "❔", angka: null, alasan: [], gagalTerakhir: gagal.gagalTerakhir, gagalPada: gagal.gagalPada };
+  }
+  const k = v.kontrak;
+  const angka = {
+    terealisasiUsd: k.terealisasiUsd, belumUsd: k.belumTerealisasiUsd, modalUsd: k.modalUsd, tanpaTerbaikUsd: k.tanpaTerbaikUsd,
+    nTokenTerjual: k.nTokenTerjual, nTokenDinilai: k.nTokenDinilai, menangPct: k.menangPct, terbesar: k.terbesar ? { simbol: k.terbesar.simbol, usd: k.terbesar.usd } : null,
+  };
+  let ringkas: string;
+  switch (k.vonis) {
+    case "UNTUNG": ringkas = `untung beli sendiri di ${nmChain} ${usdTandaId(k.terealisasiUsd)} (${k.nTokenTerjual} token terjual, tanpa terbaik ${usdTandaId(k.tanpaTerbaikUsd)})`; break;
+    case "UNTUNG_1_TOKEN": ringkas = `untung di ${nmChain} ${usdTandaId(k.terealisasiUsd)} bergantung 1 token (${k.terbesar?.simbol ?? "?"} ${usdTandaId(k.terbesar?.usd ?? null)}; tanpa itu ${usdTandaId(k.tanpaTerbaikUsd)})`; break;
+    case "BELUM_JUAL_UNTUNG": ringkas = `belum terbukti di ${nmChain}: terealisasi ${usdTandaId(k.terealisasiUsd)}, untung belum dijual ${usdTandaId(k.belumTerealisasiUsd)}`; break;
+    case "RUGI": ringkas = `rugi beli sendiri di ${nmChain}: terealisasi ${usdTandaId(k.terealisasiUsd)}, total ${k.belumTerealisasiUsd === null || k.terealisasiUsd === null ? "? (belum terealisasi tak diketahui)" : usdTandaId(k.terealisasiUsd + k.belumTerealisasiUsd)} (${k.nTokenTerjual} token terjual)`; break;
+    default: ringkas = `belum ternilai di ${nmChain} (data kurang: ${k.dataCukup.alasan[0] ?? k.alasan[0] ?? "?"})`;
+  }
+  if (v.kedaluwarsa) ringkas += ` — KEDALUWARSA, dicek ${jamLalu(v.umurMs)} lalu`;
+  if (v.gagalTerakhir) ringkas += ` — pengambilan terakhir gagal`;
+  const ikon = k.vonis === "UNTUNG" && v.kedaluwarsa ? "⌛" : IKON_VONIS[k.vonis];
+  return {
+    ...dasar, vonis: k.vonis, bagus: k.vonis === "UNTUNG" && !v.kedaluwarsa, kedaluwarsa: v.kedaluwarsa, dicekPada: k.fetchedAt,
+    ringkas, label: `${ikon} ${ringkas}`, ikon, angka, alasan: k.vonis === "DATA_KURANG" ? k.dataCukup.alasan : k.alasan, gagalTerakhir: v.gagalTerakhir, gagalPada: v.gagalPada,
+  };
+}
+
+/** Cepat (tanpa JSON.parse kontrak): wallet BAGUS di chain ini = vonis UNTUNG yang belum kedaluwarsa — definisi sama dengan
+ *  penilaianDompet(...).bagus. Untuk gerbang berfrekuensi tinggi (dompet-sinyal tiap 60 dtk atas semua INSIDER/ALPHA). Galat → false. */
+export function bagusDompetChain(chain: string, wallet: string, db?: Database.Database, nowMs = Date.now()): boolean {
+  const c = chainInternal(chain);
+  if (!c) return false;
+  try {
+    const r = (db ?? getDb()).prepare("SELECT vonis, fetched_at FROM dompet_nilai_chain WHERE chain = ? AND wallet = ?").get(c, normWallet(c, wallet)) as { vonis: string | null; fetched_at: number | null } | undefined;
+    return !!r && r.vonis === "UNTUNG" && !!r.fetched_at && nowMs - r.fetched_at <= KEDALUWARSA_MS;
+  } catch { return false; }
+}
+
+/** Penilaian wallet di SATU chain (lookup PK dompet_nilai_chain). Tidak pernah melempar: DB/tabel tak terbaca → BELUM_DINILAI. */
+export function penilaianDompet(chain: string, wallet: string, db?: Database.Database, nowMs = Date.now()): PenilaianDompet {
+  try {
+    const d = db ?? getDb();
+    const v = vonisDompetChain(chain, wallet, d, nowMs);
+    if (v) return susunPenilaian(chain, wallet, v);
+    const c = chainInternal(chain);
+    const g = c ? d.prepare("SELECT gagal_terakhir, gagal_pada FROM dompet_nilai_chain WHERE chain = ? AND wallet = ?").get(c, normWallet(c, wallet)) as { gagal_terakhir: string | null; gagal_pada: number | null } | undefined : undefined;
+    return susunPenilaian(chain, wallet, null, { gagalTerakhir: g?.gagal_terakhir ?? null, gagalPada: g?.gagal_pada ?? null });
+  } catch { return susunPenilaian(chain, wallet, null); }
 }

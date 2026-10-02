@@ -4,12 +4,18 @@
 import Database from "better-sqlite3";
 import { jalankanMigrasiKe, _pakaiDbUntukUji, kvGetJson, kvSetJson } from "../db/database.js";
 import { _resetCachePenilai, sudahTopTier, tandaiTopTier } from "../belajar/penilaiWalletTelegram.js";
+import { normWallet, ringkasWallet, simpanKontrak, susunPenilaian, type TokenHoldings } from "../belajar/nilaiDompetChain.js";
+// 3 Okt 2026: leaderboard Fomo ikut ⭐ hanya bila wallet-nya BAGUS di chain itu (vonis UNTUNG BELI-SENDIRI-2) — kontrak tiruan
+let nTokK = 0;
+const tokTerjualK = (u: number): TokenHoldings => ({ history_total_buys: 1, history_bought_amount: "100", history_bought_cost: "100", history_sold_amount: "100", history_sold_income: String(100 + u), history_total_sells: 1, balance: "0", token: { token_address: `K${++nTokK}`, symbol: `K${nTokK}`, price: "1" } });
+const nilaiUntung = (db: Database.Database, chain: string, wallet: string) =>
+  simpanKontrak(db, ringkasWallet({ chain, wallet: normWallet(chain, wallet), fetchedAt: Date.now(), lengkapHalaman: true, token: Array.from({ length: 10 }, () => tokTerjualK(100)), kejadian: new Map() }));
 import {
   pembeliTapeTick, pembeliTick, AnggaranApi, laporanKandidat, barisKandidat, susunKartuSinyal, rataTertimbangUsd, usdRingkas, dompetSinyalTick, _resetSinyalUntukUji,
   type DepsSinyal, type TitikHarga,
 } from "../belajar/bukuPraPump.js";
 import {
-  nilaiSatuBayangan, ringkasBayangan, paperBayangan, teksBayangan, alasanPilihan, dompetPilihan, teksRingkasHarianSekarang, bayanganTick,
+  nilaiSatuBayangan, ringkasBayangan, paperBayangan, teksBayangan, alasanPilihan, dompetPilihan, teksRingkasHarianSekarang, bayanganTick, susunKartuPilihan,
   _pakaiLilinBayanganUntukUji, BAYANGAN_MAKS_PER_GILIRAN,
 } from "../belajar/laporanInsider.js";
 
@@ -33,8 +39,8 @@ function tambahRunner(db: Database.Database, chain: string, ca: string, tPump: n
 const skor = (db: Database.Database, chain: string, wallet: string, kelas: string, o: { awal?: number; pra15?: number; funder?: string; handle?: string } = {}) =>
   db.prepare(`INSERT OR REPLACE INTO dompet_skor (chain, wallet, kelas, skor, hit_n, trial_n, n_pra15, n_awal_pra, n_bahaya, handle, funder, as_of) VALUES (?, ?, ?, 0.4, 3, 5, ?, ?, 0, ?, ?, ?)`)
     .run(chain, wallet, kelas, o.pra15 ?? 0, o.awal ?? 0, o.handle ?? null, o.funder ?? null, T)
-  // 2 Okt: gerbang untung nyata (dompetPnl.ts) — wallet uji dianggap lolos
-  && db.prepare("INSERT OR REPLACE INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada, jual_usd) VALUES (?, ?, 1000, 2000, 0.5, 60, NULL, ?, 3000)").run(chain, wallet, T);
+  // 3 Okt: gerbang kualitas = vonis BELI-SENDIRI-2 UNTUNG di chain itu (dulu dompet_pnl) — wallet uji dianggap untung
+  && (nilaiUntung(db, chain, wallet), true);
 
 console.log("== a) pembeli pra-pump dari tape gratis ==");
 {
@@ -129,6 +135,22 @@ console.log("== b) kartu 🧬 per wallet ==");
   });
   uji("per wallet: USD dijumlah per wallet + MC saat beli", teks.includes("WALL…AAA1</code> $150 @MC $1,00 jt") && teks.includes("WALL…BBB2</code> $300 @MC $3,00 jt"), teks);
   uji("total USD semua wallet + MC & harga masuk rata-rata", teks.includes("Σ $450 dari 2 wallet · MC masuk rata-rata $1,80 jt · harga rata-rata $0,0018"), teks);
+  // 3 Okt 2026 (temuan peninjau P1): tiap wallet 🧬 memuat vonis BELI-SENDIRI-2 per chain; kelas/skor pra-pump = statistik
+  const pen = susunPenilaian("solana", "WALLETAAAAAAAA1", null);
+  const teks2 = susunKartuSinyal({
+    sym: "TOK", chain: "solana", ca: "CA1", nWallet: 1, nKlaster: 1, nowMs: T,
+    beli: [{ wallet: "WALLETAAAAAAAA1", ts: T - 5 * M, kelas: "ALPHA", usd: 100 }, { wallet: "WALLETBBBBBBBB2", ts: T - 3 * M, kelas: "INSIDER", usd: 300 }],
+    info: new Map([["WALLETAAAAAAAA1", { kelas: "ALPHA", flags: [], skor: 0.4, hitN: 3, trialN: 5, funder: null, handle: null, penilaian: { ...pen, vonis: "UNTUNG", bagus: true, label: "✅ untung beli sendiri di solana +$1,0 rb (10 token terjual, tanpa terbaik +$900)" } }]]),
+  });
+  uji("🧬: label vonis per wallet + skor pra-pump ditulis STATISTIK (bukan bukti untung)",
+    teks2.includes("kualitas solana: ✅ untung beli sendiri di solana +$1,0 rb") && teks2.includes("statistik pra-pump: skor 0.40 (hit 3/5, bukan bukti untung)"), teks2);
+  uji("🧬: wallet tanpa penilaian → '❔ belum dinilai di solana'", teks2.includes("kualitas solana: ❔ belum dinilai di solana"), teks2);
+  uji("🧬: judul jumlah menyebut 'wallet bagus … untung beli sendiri', bukan sekadar INSIDER/ALPHA", teks2.includes("1 wallet bagus tak terkait (1 wallet; untung beli sendiri di solana, kelas INSIDER/ALPHA = statistik pra-pump)"), teks2);
+  uji("⭐ alasan 'bersamaan' menyebut wallet BAGUS (untung beli sendiri), bukan kelas saja", alasanPilihan({ usd: 1, minUsd: 1000, bersama: [{ wallet: "x", kelas: "ALPHA", usd: 1 }] }) === "bersamaan 1 wallet bagus (INSIDER/ALPHA, untung beli sendiri di chain ini)");
+  const kp = susunKartuPilihan({ label: "lb", nama: "lbkol", sym: "TOK", chain: "solana", ca: "CA1", wallet: "W", usd: 2000, mc: null, ts: T, nowMs: T, alasan: "beli ≥ $1,0K", kelas: null, skor: null, hitN: null, trialN: null, bersama: [],
+    sumber: "fomo", penilaian: { ...pen, label: "📉 rugi beli sendiri di solana", vonis: "RUGI", bagus: false }, alasanBagus: "pilihan boss (kolIkut @lbkol)" });
+  uji("⭐ leaderboard lolos lewat pengecualian pemilik (vonis RUGI) → judul 'PILIHAN BOSS' + 'lolos sebagai pilihan boss (kolIkut @lbkol)'",
+    kp.includes("⭐ <b>PILIHAN BOSS lbkol</b>") && !kp.includes("WALLET BAGUS") && kp.includes("lolos sebagai pilihan boss (kolIkut @lbkol)"), kp);
 }
 
 console.log("== d) paper bayangan (murni) ==");
@@ -254,6 +276,9 @@ console.log("== 3 Okt: ⭐ ke topik TOP TIER, roster leaderboard ikut, saringan 
   const RW = "RosterWalletXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX1";
   kvSetJson("dompet_roster", [{ chain: "solana", wallet: RW, nama: "frankdegods", kategori: "🔁" }]);
   kvSetJson("dompet_pilihan", []);
+  uji("leaderboard BELUM dinilai → tidak ikut ⭐ (bukan wallet bagus)", !dompetPilihan(db).has(`solana|${RW}`));
+  nilaiUntung(db, "solana", RW);
+  _resetCachePenilai();
   const p = dompetPilihan(db).get(`solana|${RW}`);
   uji("dompetPilihan memuat roster leaderboard (sumber fomo, minUsd bawaan)", p?.sumber === "fomo" && p.kategori === "🔁" && p.minUsd === 1000, p);
   for (const ca of ["TOKT", "TOKU", "TOKV", "TOKW"]) tambahToken(db, "solana", ca, [{ ts: T - 10 * M, harga: 0.001 }, { ts: T + 5 * M, harga: 0.001 }]);
@@ -277,6 +302,7 @@ console.log("== 3 Okt: ⭐ ke topik TOP TIER, roster leaderboard ikut, saringan 
   uji("⭐ dikirim lewat kirimTopTier (topik 🏆), bukan kirimKartu (conviction)", s2.pilihan === 1 && tt.length === 1 && !biasa.some((b) => b.includes("WALLET BAGUS frankdegods")), { s2, tt, biasa: biasa.length });
   uji("judul roster: 🏆 TOP TIER · ⭐ WALLET BAGUS frankdegods 🔁 (leaderboard Fomo)", k.includes("🏆 TOP TIER · ⭐ <b>WALLET BAGUS frankdegods</b> 🔁 (leaderboard Fomo) BELI <b>$TOKT</b>"), k);
   uji("MC kini + floating + saringan + umur", k.includes("MC kini $1,50 jt · floating +50% · ✅ lolos saringan · umur 3,1 j"), k);
+  uji("kartu ⭐ menulis vonis kualitas per chain", k.includes("kualitas solana: ✅ untung beli sendiri di solana +$1,0 rb (10 token terjual, tanpa terbaik +$900)"), k);
   uji("ditandai anti-dobel untuk jalur handle 🏆", sudahTopTier("solana", RW, "TOKT", T + 5 * M));
   tandaiTopTier("solana", RW, "TOKW", T + 5 * M); // jalur handle (topTier.ts) sudah mengirim beli ini
   dt.run(503, RW, "TOKW", T + 6 * M, 1500);
@@ -297,6 +323,7 @@ console.log("== 3 Okt (temuan peninjau): pilihan boss didahulukan, kuota roster 
   const BLOK = "RosterRowdyDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD4";
   kvSetJson("dompet_roster", [...R.map((w, i) => ({ chain: "solana", wallet: w, nama: `lb${i} (Fomo)`, kategori: "⚡" })), { chain: "solana", wallet: BLOK, nama: "Rowdy (Fomo)", kategori: "⚡" }]);
   kvSetJson("dompet_pilihan", []);
+  for (const w of [...R, BLOK]) nilaiUntung(db, "solana", w);
   const { getConfig } = await import("../config.js");
   const cfgP = getConfig().dompetPilihan, cfgU = getConfig().uji;
   const lama = { r: cfgP.maksKartuRosterPerJam, s: cfgP.maksSaringPerTick, h: cfgU.handleBlokir };

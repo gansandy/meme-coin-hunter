@@ -30,10 +30,10 @@ const roster3 = new Map<string, AnggotaRoster>([
 ]);
 const baris3 = [
   // modal SEUMUR posisi 1000 (siklus kini 200) & profit 500 → +50 % (dulu 500 ÷ 200 = +250 %)
-  { address: "0xa01", avg_cost: 0.001, amount_cur: 100, history_bought_cost: 1000, buy_volume_cur: 200, profit: 500, usd_value: 1400, buy_amount_cur: 1_000_000 },
+  { address: "0xa01", avg_cost: 0.001, amount_cur: 933_333, history_bought_cost: 1000, buy_volume_cur: 200, profit: 500, usd_value: 1400, buy_amount_cur: 1_000_000 },
   { address: "0xa02", avg_cost: 0.002, amount_cur: 0, history_bought_cost: 3000, profit: -300, sell_tx_count_cur: 2, sell_amount_percentage: 1, buy_amount_cur: 1_500_000 },
   // tanpa profit → realized + unrealized; penjualan sebagian 40 %
-  { address: "0xa03", avg_cost: 0.0005, amount_cur: 50, history_bought_cost: 1000, realized_profit: 600, unrealized_profit: 400, sell_amount_percentage: 0.4, buy_amount_cur: 2_000_000 },
+  { address: "0xa03", avg_cost: 0.0005, amount_cur: 1_200_000, history_bought_cost: 1000, realized_profit: 600, unrealized_profit: 400, sell_amount_percentage: 0.4, buy_amount_cur: 2_000_000 },
   // token terutama dari TRANSFER masuk (100 rb dikirim vs 10 dibeli) → % tak dihitung, tak masuk agregat
   { address: "0xa04", avg_cost: 0.001, amount_cur: 100_000, history_bought_cost: 50, profit: 5000, history_transfer_in_amount: 100_000, buy_amount_cur: 10 },
 ];
@@ -63,5 +63,25 @@ const r5 = ringkasRoster([p("a"), bot1]);
 uji("1 pegang GMGN + 1 bot: nPegang 1, nTakTahu 1, conviction hanya dari yang pegang (💎 2 → SEDANG)", r5.nPegang === 1 && r5.nTakTahu === 1 && r5.skorConviction === 2 && r5.conviction === "SEDANG" && r5.tanda === null, r5);
 const t5 = susunBlokRoster([p("a"), bot1], 2);
 uji("blok /cek lama: baris bot '❔ status tak terbaca', bukan 🟢 masih pegang; agregat 'status tak terbaca 1'", /bot1: .*❔ status tak terbaca/.test(t5) && /status tak terbaca 1/.test(t5) && /masih pegang 1/.test(t5), t5);
+
+// ── 3 Okt 2026: SATU penerapan dengan kartu Telegram (penilaiWalletTelegram.posisiDompetDiToken) — debu, status 4 nilai, floating, penilaian ──
+const roster6 = new Map<string, AnggotaRoster>([
+  ["0xd01", { chain: "bsc", wallet: "0xD01", nama: "debu", kategori: "💎" }],
+  ["0xd02", { chain: "bsc", wallet: "0xD02", nama: "murah", kategori: "💎" }],
+  ["0xd03", { chain: "bsc", wallet: "0xD03", nama: "taktahu", kategori: "💎" }],
+  ["0xd04", { chain: "bsc", wallet: "0xD04", nama: "dinilai", kategori: "🔁", penilaian: { chain: "bsc", wallet: "0xd04", vonis: "UNTUNG", bagus: true, kedaluwarsa: false, dicekPada: 1, metode: "BELI-SENDIRI-2", ringkas: "untung", label: "✅ untung", ikon: "✅", angka: null, alasan: [], gagalTerakhir: null, gagalPada: null } }],
+]);
+const pos6 = cocokkanRoster("bsc", roster6, [
+  { address: "0xd01", avg_cost: 0.001, amount_cur: 5, history_bought_amount: 1000, history_bought_cost: 1, usd_value: 50 },   // sisa 0,5 % unit → keluar
+  { address: "0xd02", avg_cost: 0.001, amount_cur: 500, history_bought_amount: 1000, history_bought_cost: 1, usd_value: 0.4 }, // nilai < $1 → keluar
+  { address: "0xd03", avg_cost: 0.001, history_bought_cost: 300, unrealized_profit: 80 },                                     // saldo tak terbaca
+  { address: "0xd04", avg_cost: 0.001, amount_cur: 1000, history_bought_cost: 900, buy_volume_cur: 9999, unrealized_profit: 120, unrealized_pnl: 0.25, usd_value: 1020 },
+], 1e9, 0.002);
+const q = (nm: string) => pos6.find((x) => x.nama === nm)!;
+uji("debu: sisa ≤ 1 % unit dibeli → keluar (masihPegang false, status keluar, floating null)", q("debu").masihPegang === false && q("debu").status === "keluar" && q("debu").floatingPct === null, q("debu"));
+uji("debu: nilai sisa < $1 → keluar", q("murah").status === "keluar" && q("murah").masihPegang === false, q("murah"));
+uji("saldo tak terbaca → status tak-tahu, masihPegang null, floating null (tidak dihitung pegang)", q("taktahu").status === "tak-tahu" && q("taktahu").masihPegang === null && q("taktahu").floatingUsd === null, q("taktahu"));
+uji("pegang: modal = history_bought_cost (900, bukan buy_volume_cur 9999), floating +25 % & +$120, penilaian roster ikut", q("dinilai").modalUsd === 900 && q("dinilai").floatingPct === 25 && q("dinilai").floatingUsd === 120 && q("dinilai").status === "pegang" && q("dinilai").penilaian?.vonis === "UNTUNG", q("dinilai"));
+uji("posisiBot: status tak-tahu, penilaian null bila roster tak membawanya", bot1.status === "tak-tahu" && bot1.penilaian === null, bot1);
 console.log(`${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

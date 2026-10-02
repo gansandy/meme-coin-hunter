@@ -18,7 +18,7 @@ import Database from "better-sqlite3";
 import {
   bacaAngkaSkala, ekstrakCall, ekstrakCallTicker, hitungHasilCall, horizonDariRencana, kelasDariPosting,
   pilihKandidat, pilihSebutan, resolusiSebutan,
-  arahCall, callMasukSebelumnya, formatKartuCall, jendelaTicker, koreksiArah, ringkasRekamJejak, simpanCall, susunKartuKeluar,
+  arahCall, callMasukSebelumnya, formatKartuCall, jendelaTicker, koreksiArah, ringkasRekamJejak, simpanCall, susunKartuKeluar, porsiTpDariTeks,
   type KandidatSebutan, type SumberSebutan,
 } from "../belajar/kolCall.js";
 import { jalankanMigrasiKe } from "../db/database.js";
@@ -376,6 +376,8 @@ console.log("\nJ. Arah posting: TP/jual = KELUAR, bukan sinyal masuk");
   cek("kartu KELUAR: rencana masuk ulang ditulis BUKAN sinyal sekarang", kartuK.includes("↪ rencana masuk ulang yang ia sebut: zona $3.00jt (bukan sinyal sekarang)"), kartuK);
   cek("kartu KELUAR: penutup 'BUKAN sinyal masuk. Tidak ada posisi dibuka.'", kartuK.endsWith("Ini sinyal KELUAR dari @lordjewawut, BUKAN sinyal masuk. Tidak ada posisi dibuka."), kartuK);
   const tanpa = susunKartuKeluar({ ...bK, ticker: "BARU", tok: { ...tokPons, ca: "0xbaru00000000000000000000000000000000000002" } }, callMasukSebelumnya(dbk, "robinhood", "0xbaru00000000000000000000000000000000000002", "lordjewawut", "BARU", W), aK);
+  cek("kartu KELUAR: porsi TP 50% ditulis 'sebagian' (TP sebagian ≠ habis)", kartuK.includes("📦 porsi yang ia sebut: 50% (sebagian — sisa masih dipegang)"), kartuK);
+  cek("porsiTpDariTeks: 'sold all' → semua; tanpa angka → null; 'jual 30%' → 30%", porsiTpDariTeks("sold all $X")?.penuh === true && porsiTpDariTeks("$X naik terus") === null && porsiTpDariTeks("jual 30% di 2x")?.teks === "30%");
   cek("kartu KELUAR tanpa call sebelumnya → 'tidak tercatat (sebelum pemantauan / tanpa CA)'", tanpa.includes("↩ call masuk sebelumnya dari @lordjewawut tidak tercatat (sebelum pemantauan / tanpa CA)"), tanpa);
   cek("cadangan tanpa CA: handle + ticker ≤ 30 hari", callMasukSebelumnya(dbk, null, null, "lordjewawut", "PONS", W).length === 1);
   const kMasuk = formatKartuCall({ ...bK, teks: "serok $PONS 5m - 4.5m", e: { ...ekstrakCall("serok $PONS 5m - 4.5m"), zona: [5e6, 4.5e6], zonaLo: 4.5e6, zonaHi: 5e6, jenis: "rencana" } });

@@ -1,6 +1,7 @@
 // WALLET BAGUS DI DALAM TOKEN (2 Okt 2026, boss: "saya bisa tanya apakah ca koin ini bagus? di dalamnya ada siapa saja.
 // Saya bisa tau dan menambah conviction. Baru berani nambah size entry. Dan exit di profit").
-// Roster = SATU roster wallet bagus (belajar/walletBagus.ts, 3 Okt 2026: pilihan boss ∪ roster Fomo ∪ wallet KOL terbukti). Sumber
+// Roster = SATU roster wallet bagus (belajar/walletBagus.ts, 3 Okt 2026: pilihan boss ∪ roster Fomo ∪ wallet KOL fomo_wallet dipercaya; "bagus" =
+// vonis BELI-SENDIRI-2 UNTUNG per chain atau pengecualian pemilik). Sumber
 // posisi: top trader + top holder GMGN (100 + 100) ditambah beli roster yang terekam bot (dompet_beli_alpha). Label, bukan gerbang:
 // tidak mengubah vonis /cek.
 //
@@ -10,16 +11,23 @@
 //   untung  = profit (cadangan realized_profit + unrealized_profit); untungPct = untung ÷ modal × 100, HANYA bila modal ≥ $10 dan token
 //             bukan terutama dari transfer (transfer masuk tanpa modal membuat % tak terhingga).
 //   kiniPct = harga kini ÷ avg_cost − 1; persenTerjual = sell_amount_percentage (pecahan → %); dariTransfer = transfer masuk > dibeli.
+// 3 Okt 2026 (temuan peninjau: dua penerapan posisi berbeda) — cocokkanRoster kini pembungkus penilaiWalletTelegram.posisiDompetDiToken,
+// SATU penerapan dengan kartu Telegram: modal = history_bought_cost, floating hanya bila masih pegang, status pegang/sebagian/keluar/
+// tak-tahu, ambang debu (sisa ≤ 1 % unit dibeli atau nilai < $1 = keluar). Tiap baris membawa `penilaian` BELI-SENDIRI-2 per chain
+// (null bila roster tidak membawanya) supaya /cek & dashboard menampilkan vonis kualitas yang sama dengan kartu Telegram.
 import type Database from "better-sqlite3";
 import { getDb } from "../db/database.js";
 import type { Chain } from "../collectors/types.js";
-import { barisDariTrader } from "./pemenangLama.js";
 import { daftarWalletBagus, pctId, usdId, usdTanda, type KonteksKol, type SumberWallet } from "./walletBagus.js";
+import { MODAL_MIN_PCT_USD as MODAL_MIN, posisiDompetDiToken, type StatusPosisi } from "./penilaiWalletTelegram.js";
+import type { PenilaianDompet } from "./nilaiDompetChain.js";
 
 export interface AnggotaRoster {
   chain: string; wallet: string; nama: string; kategori: string;
   // 3 Okt (aditif): konteks dari roster gabungan
   kol?: KonteksKol | null; sumber?: SumberWallet[]; handles?: string[];
+  /** penilaian BELI-SENDIRI-2 wallet ini di chain ini (walletBagus.daftarWalletBagus); absen → baris posisi penilaian null */
+  penilaian?: PenilaianDompet | null;
 }
 export interface PosisiRoster {
   nama: string; kategori: string; wallet: string;
@@ -28,66 +36,43 @@ export interface PosisiRoster {
   // 3 Okt 2026 (aditif)
   modalUsd: number | null; jualUsd: number | null; untungPct: number | null; kiniPct: number | null; persenTerjual: number | null;
   dariTransfer: boolean; kol: KonteksKol | null; sumberRoster: SumberWallet[];
+  /** 3 Okt 2026 (aditif, posisiDompetDiToken): status 4 nilai, floating hanya bila masih pegang, penilaian kualitas per chain */
+  status?: StatusPosisi; floatingPct?: number | null; floatingUsd?: number | null; penilaian?: PenilaianDompet | null;
 }
 
-/** % untung hanya bila modal ≥ ini (spek 3 Okt: modal debu membuat persen tak bermakna). */
-export const MODAL_MIN_PCT_USD = 10;
+/** % untung hanya bila modal ≥ ini (spek 3 Okt: modal debu membuat persen tak bermakna). Satu nilai dengan penilaiWalletTelegram. */
+export const MODAL_MIN_PCT_USD = MODAL_MIN;
 
 const norm = (chain: string, w: string) => (chain === "solana" ? w : w.toLowerCase());
 
-/** Roster wallet bagus per chain (kunci alamat ternormalisasi) — pembungkus daftarWalletBagus, HANYA bagus=true.
- *  Nama KOL (wallet fomo dipercaya) ditulis "<handle> (KOL)"; pilihan boss tetap memakai labelnya. */
+/** Roster wallet bagus per chain (kunci alamat ternormalisasi) — pembungkus daftarWalletBagus, HANYA bagus=true (vonis UNTUNG per chain /
+ *  pilihan boss). Nama KOL (wallet fomo dipercaya) ditulis "<handle> (KOL)"; pilihan boss tetap memakai labelnya. */
 export function rosterDompet(chain: string, db: Database.Database = getDb()): Map<string, AnggotaRoster> {
   const out = new Map<string, AnggotaRoster>();
   for (const a of daftarWalletBagus(chain, db).values()) {
     if (!a.bagus) continue;
     const nama = a.tingkat === "dipercaya" && a.kol ? `${a.kol.handle} (KOL)` : a.nama;
-    out.set(norm(chain, a.wallet), { chain, wallet: a.wallet, nama, kategori: a.kategori, kol: a.kol, sumber: a.sumber, handles: a.handles });
+    out.set(norm(chain, a.wallet), { chain, wallet: a.wallet, nama, kategori: a.kategori, kol: a.kol, sumber: a.sumber, handles: a.handles, penilaian: a.penilaian });
   }
   return out;
 }
 
-const n = (v: unknown): number | null => { if (v === null || v === undefined || v === "" || typeof v === "boolean") return null; const x = Number(v); return Number.isFinite(x) ? x : null; };
-
-/** FUNGSI MURNI: gabungkan baris top trader/holder GMGN mentah dengan roster → posisi per wallet roster.
- *  `harga` (opsional, harga kini) untuk kiniPct. Baris belakangan (top trader) mengisi/menimpa baris holder untuk wallet yang sama. */
+/** FUNGSI MURNI: gabungkan baris top trader/holder GMGN mentah dengan roster → posisi per wallet roster (posisiDompetDiToken).
+ *  `harga` (opsional, harga kini) untuk kiniPct/floating. Baris BELAKANGAN (top trader) menang atas baris holder untuk wallet yang sama. */
 export function cocokkanRoster(chain: string, roster: Map<string, AnggotaRoster>, baris: Array<Record<string, unknown>>, suplai: number | null, harga: number | null = null): PosisiRoster[] {
-  const per = new Map<string, PosisiRoster>();
-  for (const t of baris) {
-    const addr = String(t.address ?? t.account_address ?? "");
-    if (!addr) continue;
-    const r = roster.get(norm(chain, addr));
-    if (!r) continue;
-    const b = barisDariTrader({ ...t, address: addr }, chain, "", 0, { hargaPuncak: null, supply: suplai });
-    const avg = b?.avg_cost ?? n(t.avg_bought_price);
-    const bal = n(t.amount_cur) ?? n(t.balance);
-    const lama = per.get(r.wallet);
-    const modalBeli = n(t.history_bought_cost);
-    const modal = (modalBeli !== null && modalBeli > 0 ? modalBeli : null) ?? n(t.buy_volume_cur) ?? n(t.total_cost) ?? lama?.modalUsd ?? null;
-    const rp = n(t.realized_profit), up = n(t.unrealized_profit);
-    const untung = n(t.profit) ?? (rp !== null || up !== null ? (rp ?? 0) + (up ?? 0) : null) ?? lama?.untungUsd ?? null;
-    const dariTransfer = b?.dari_transfer === 1 || !!lama?.dariTransfer;
-    const persenTerjual = b?.persen_terjual ?? lama?.persenTerjual ?? null;
-    const p: PosisiRoster = {
+  const kunci = { has: (k: string) => roster.has(norm(chain, k)) || roster.has(k) };
+  return posisiDompetDiToken(chain, kunci, [...baris].reverse(), suplai, harga).map((p) => {
+    const r = roster.get(p.kunci) ?? roster.get(norm(chain, p.kunci))!;
+    return {
       nama: r.nama, kategori: r.kategori, wallet: r.wallet,
-      mcMasuk: b?.mc_masuk ?? (avg && suplai ? avg * suplai : null) ?? lama?.mcMasuk ?? null,
-      beliUsd: modal,
-      nilaiKiniUsd: n(t.usd_value) ?? lama?.nilaiKiniUsd ?? null,
-      untungUsd: untung,
-      masihPegang: bal === null ? lama?.masihPegang ?? null : bal > 0,
-      pernahJual: (n(t.sell_tx_count_cur) ?? 0) > 0 || (n(t.sell_volume_cur) ?? 0) > 0 || (persenTerjual ?? 0) > 0 || !!lama?.pernahJual,
-      sejak: n(t.start_holding_at) ?? lama?.sejak ?? null,
-      sumber: "gmgn",
-      modalUsd: modal,
-      jualUsd: n(t.sell_volume_cur) ?? n(t.history_sold_income) ?? lama?.jualUsd ?? null,
-      untungPct: modal !== null && modal >= MODAL_MIN_PCT_USD && !dariTransfer && untung !== null ? (untung / modal) * 100 : null,
-      kiniPct: harga && avg ? (harga / avg - 1) * 100 : lama?.kiniPct ?? null,
-      persenTerjual, dariTransfer,
+      mcMasuk: p.mcMasuk, beliUsd: p.modalUsd, nilaiKiniUsd: p.nilaiKiniUsd, untungUsd: p.untungUsd,
+      masihPegang: p.status === "keluar" ? false : p.status === "tak-tahu" ? null : true,
+      pernahJual: p.pernahJual, sejak: p.sejakDetik, sumber: "gmgn" as const,
+      modalUsd: p.modalUsd, jualUsd: p.jualUsd, untungPct: p.untungPct, kiniPct: p.kiniPct, persenTerjual: p.persenTerjual, dariTransfer: p.dariTransfer,
       kol: r.kol ?? null, sumberRoster: r.sumber ?? [],
+      status: p.status, floatingPct: p.floatingPct, floatingUsd: p.floatingUsd, penilaian: r.penilaian ?? null,
     };
-    per.set(r.wallet, p);
-  }
-  return [...per.values()];
+  });
 }
 
 /** FUNGSI MURNI: tingkat conviction dari wallet roster yang TERBUKTI masih pegang (💎 2, 🔁 2, 🌱 1, ⚡ 0,5).
@@ -192,5 +177,6 @@ export function posisiBot(a: AnggotaRoster, tsMs: number, usd: number | null): P
     nama: a.nama, kategori: a.kategori, wallet: a.wallet, mcMasuk: null, beliUsd: usd, nilaiKiniUsd: null, untungUsd: null, masihPegang: null, pernahJual: false,
     sejak: Math.round(tsMs / 1000), sumber: "bot", modalUsd: usd, jualUsd: null, untungPct: null, kiniPct: null, persenTerjual: null, dariTransfer: false,
     kol: a.kol ?? null, sumberRoster: a.sumber ?? [],
+    status: "tak-tahu", floatingPct: null, floatingUsd: null, penilaian: a.penilaian ?? null,
   };
 }

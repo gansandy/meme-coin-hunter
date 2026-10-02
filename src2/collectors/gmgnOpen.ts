@@ -73,22 +73,37 @@ export function lepasRankUntukUji(): void {
   rankBeruntun = 0;
 }
 
-async function apiGet<T>(path: string, params: Record<string, string | number>, cacheTtlMs: number): Promise<T | null> {
+/** Hasil panggilan GMGN dengan keterangan galat (3 Okt 2026, Cek CA: "GMGN gagal" tidak boleh terbaca "tidak ada data" atau
+ *  "tidak ada wallet bagus"). `data` null selalu disertai `galat`. */
+export interface HasilGmgn<T> { data: T | null; galat: string | null }
+
+/** Galat getJson berbentuk "HTTP 401 untuk https://openapi…?timestamp=…&client_id=…" — URL (tanpa kunci; kunci ada di header)
+ *  dipangkas menjadi jalurnya saja supaya pesan pendek dan tidak memuat parameter acak. */
+function ringkasGalat(err: unknown, path: string): string {
+  return String(err).replace(/^Error:\s*/, "").replace(/https?:\/\/\S+/g, path).slice(0, 160);
+}
+
+async function apiGetRinci<T>(path: string, params: Record<string, string | number>, cacheTtlMs: number): Promise<HasilGmgn<T>> {
   const key = aktif();
-  if (!key) return null;
+  if (!key) return { data: null, galat: "kunci GMGN OpenAPI tidak terpasang" };
   try {
-    const res = await getJson<{ code?: number; data?: T }>(buildUrl(path, params), {
+    const res = await getJson<{ code?: number; data?: T; msg?: string; message?: string }>(buildUrl(path, params), {
       cacheTtlMs,
       retries: 1,
       timeoutMs: 12_000,
       headers: { "X-APIKEY": key },
     });
-    if (res.code !== 0 || res.data === undefined) return null;
-    return res.data;
+    if (res.code !== 0) return { data: null, galat: `GMGN kode ${res.code ?? "?"}${res.msg || res.message ? ` (${String(res.msg ?? res.message).slice(0, 80)})` : ""}` };
+    if (res.data === undefined || res.data === null) return { data: null, galat: "GMGN menjawab tanpa data" };
+    return { data: res.data, galat: null };
   } catch (err) {
     logger.debug({ err: String(err), path }, "GMGN OpenAPI gagal");
-    return null;
+    return { data: null, galat: ringkasGalat(err, path) };
   }
+}
+
+async function apiGet<T>(path: string, params: Record<string, string | number>, cacheTtlMs: number): Promise<T | null> {
+  return (await apiGetRinci<T>(path, params, cacheTtlMs)).data;
 }
 
 async function apiPost<T>(path: string, params: Record<string, string | number>, body: unknown): Promise<T | null> {
@@ -181,12 +196,17 @@ export function mcDariHarga(d: Record<string, unknown>): number | null {
 }
 
 export async function fetchTokenInfo(chain: Chain, address: string, cacheTtlMs = 120_000): Promise<GmgnTokenInfo | null> {
-  const d = await apiGet<Record<string, unknown>>(
-    "/v1/token/info",
-    { chain: CHAIN_PATH[chain], address },
-    cacheTtlMs,
-  );
-  if (!d) return null;
+  return (await fetchTokenInfoRinci(chain, address, cacheTtlMs)).data;
+}
+
+/** fetchTokenInfo + keterangan galat (Cek CA, 3 Okt 2026). */
+export async function fetchTokenInfoRinci(chain: Chain, address: string, cacheTtlMs = 120_000): Promise<HasilGmgn<GmgnTokenInfo>> {
+  const h = await apiGetRinci<Record<string, unknown>>("/v1/token/info", { chain: CHAIN_PATH[chain], address }, cacheTtlMs);
+  if (!h.data) return { data: null, galat: h.galat ?? "GMGN menjawab tanpa data" };
+  return { data: petakanTokenInfo(h.data), galat: null };
+}
+
+function petakanTokenInfo(d: Record<string, unknown>): GmgnTokenInfo {
   const stat = (d.stat ?? {}) as Record<string, unknown>;
   const dev = (d.dev ?? {}) as Record<string, unknown>;
   const tags = (d.wallet_tags_stat ?? {}) as Record<string, unknown>;
@@ -282,9 +302,22 @@ export async function fetchTopHoldersOpen(chain: Chain, address: string): Promis
 
 /** Top holder MENTAH (pipa/deepAnalysis.ts: native_balance, native_transfer, sell_amount_percentage, token_transfer_in, addr_type). */
 export async function fetchTopHoldersMentah(chain: Chain, address: string, limit = 50, cacheTtlMs = 300_000): Promise<Array<Record<string, unknown>>> {
-  const d = await apiGet<unknown>("/v1/market/token_top_holders", { chain: CHAIN_PATH[chain], address, limit }, cacheTtlMs);
-  const list = (Array.isArray(d) ? d : (d as { list?: unknown[] } | null)?.list) as Array<Record<string, unknown>> | undefined;
-  return list ?? [];
+  return (await fetchTopHoldersMentahRinci(chain, address, limit, cacheTtlMs)).data ?? [];
+}
+
+/** Daftar dari jawaban GMGN (array langsung atau { list }); bentuk lain = null (galat bentuk respons). */
+function daftarDari(d: unknown): Array<Record<string, unknown>> | null {
+  if (Array.isArray(d)) return d as Array<Record<string, unknown>>;
+  const l = (d as { list?: unknown } | null)?.list;
+  return Array.isArray(l) ? (l as Array<Record<string, unknown>>) : null;
+}
+
+/** fetchTopHoldersMentah + keterangan galat: data [] = GMGN menjawab kosong (bukan gagal); data null = gagal (lihat galat). */
+export async function fetchTopHoldersMentahRinci(chain: Chain, address: string, limit = 50, cacheTtlMs = 300_000): Promise<HasilGmgn<Array<Record<string, unknown>>>> {
+  const h = await apiGetRinci<unknown>("/v1/market/token_top_holders", { chain: CHAIN_PATH[chain], address, limit }, cacheTtlMs);
+  if (h.galat) return { data: null, galat: h.galat };
+  const list = daftarDari(h.data);
+  return list ? { data: list, galat: null } : { data: null, galat: "bentuk respons top holder tidak dikenal" };
 }
 
 // ---------- Top traders: rekam jejak & PnL per trader ("cek holder 1-1") ----------
@@ -320,9 +353,15 @@ export interface TopTradersReport {
 
 /** Top trader MENTAH (untuk pencocokan alert copyfomo ↔ wallet: start_holding_at, buy_volume_cur). */
 export async function fetchTopTradersMentah(chain: Chain, address: string, limit = 50): Promise<Array<Record<string, unknown>>> {
-  const d = await apiGet<unknown>("/v1/market/token_top_traders", { chain: CHAIN_PATH[chain], address, limit }, 60_000);
-  const list = (Array.isArray(d) ? d : (d as { list?: unknown[] } | null)?.list) as Array<Record<string, unknown>> | undefined;
-  return list ?? [];
+  return (await fetchTopTradersMentahRinci(chain, address, limit)).data ?? [];
+}
+
+/** fetchTopTradersMentah + keterangan galat: data [] = GMGN menjawab kosong; data null = gagal. */
+export async function fetchTopTradersMentahRinci(chain: Chain, address: string, limit = 50): Promise<HasilGmgn<Array<Record<string, unknown>>>> {
+  const h = await apiGetRinci<unknown>("/v1/market/token_top_traders", { chain: CHAIN_PATH[chain], address, limit }, 60_000);
+  if (h.galat) return { data: null, galat: h.galat };
+  const list = daftarDari(h.data);
+  return list ? { data: list, galat: null } : { data: null, galat: "bentuk respons top trader tidak dikenal" };
 }
 
 export async function fetchTopTraders(chain: Chain, address: string): Promise<TopTradersReport> {
@@ -586,14 +625,26 @@ export async function fetchKlineOpenRentang(
 
 // ---------- Keamanan resmi ----------
 export async function fetchSecurityOpen(chain: Chain, address: string): Promise<SecurityReport | null> {
-  const d = await apiGet<Record<string, unknown>>("/v1/token/security", { chain: CHAIN_PATH[chain], address }, 300_000);
-  if (!d) return null;
+  return (await fetchSecurityOpenRinci(chain, address)).data;
+}
+
+/** fetchSecurityOpen + keterangan galat (Cek CA, 3 Okt 2026). */
+export async function fetchSecurityOpenRinci(chain: Chain, address: string): Promise<HasilGmgn<SecurityReport>> {
+  const h = await apiGetRinci<Record<string, unknown>>("/v1/token/security", { chain: CHAIN_PATH[chain], address }, 300_000);
+  if (!h.data) return { data: null, galat: h.galat ?? "GMGN menjawab tanpa data" };
+  return { data: petakanSecurity(chain, address, h.data), galat: null };
+}
+
+/** Murni: respons /v1/token/security → SecurityReport (diekspor untuk uji). */
+export function petakanSecurity(chain: Chain, address: string, d: Record<string, unknown>): SecurityReport {
   const pct = (v: unknown): number | null => {
     const n = num(v);
     if (n === null) return null;
     return n <= 1 ? n * 100 : n;
   };
   const honeypot = d.is_honeypot;
+  const lpLock = pct(d.lock_percent), lpBakar = pct(d.burn_ratio);
+  const lpPct = lpLock === null && lpBakar === null ? null : (lpLock ?? 0) + (lpBakar ?? 0);
   // renounced_mint / renounced_freeze adalah konsep SOLANA (mint & freeze authority).
   // Di EVM (BNB/Base) nilainya tidak bermakna — 0 berarti "tidak berlaku", BUKAN
   // "bisa dicetak". Untuk EVM, analisa kontrak diserahkan ke GoPlus (is_mintable).
@@ -614,8 +665,10 @@ export async function fetchSecurityOpen(chain: Chain, address: string): Promise<
     isMintable: mintable,
     isOpenSource: d.is_open_source === 1 ? true : d.is_open_source === 0 ? false : null,
     canTakeBackOwnership: null,
-    lpLockedOrBurned: (pct(d.lock_percent) ?? 0) + (pct(d.burn_ratio) ?? 0) > 50,
-    lpLockedPct: (pct(d.lock_percent) ?? 0) + (pct(d.burn_ratio) ?? 0),
+    // 3 Okt 2026: lock_percent & burn_ratio KEDUANYA kosong = LP belum diketahui (null), BUKAN 0 % terkunci. Dulu (?? 0) + (?? 0)
+    // membuat token tanpa data LP tampil "LP lock 0%" (chip merah) dan lpLockedOrBurned = false. Satu terisi → yang kosong dianggap 0.
+    lpLockedOrBurned: lpPct === null ? null : lpPct > 50,
+    lpLockedPct: lpPct,
     top10HolderPct: pct(d.top_10_holder_rate),
     holderCount: num(d.holder_count),
     creatorPct: pct(d.creator_percent) ?? pct(d.dev_team_hold_rate),

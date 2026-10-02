@@ -1239,6 +1239,16 @@ export function callMasukSebelumnya(db: Database.Database, chain: string | null,
   } catch { return []; }
 }
 
+/** FUNGSI MURNI (3 Okt 2026, peninjau: "jual sebagian ≠ keluar"): porsi yang disebut posting TP/keluar — "50%" / "semua" / null (tidak
+ *  disebut). Aturan boss "TP Jewawut = sinyal keluar" tetap; kartu hanya menulis porsinya supaya TP sebagian tidak terbaca keluar penuh. */
+export function porsiTpDariTeks(teks: string): { teks: string; penuh: boolean | null } | null {
+  const t = teks.replace(/\s+/g, " ");
+  if (/\b(full(y)? (exit|out)|all out|sold all|sell all|exit all|closed? (all|full)|jual semua|keluar semua|cut semua|habis)\b/i.test(t)) return { teks: "semua", penuh: true };
+  const m = t.match(/\b(?:tp|take ?profit|sold|sell|jual|took|cut|out)\b[^\d%\n]{0,20}(\d{1,3})\s*%/i) ?? t.match(/(\d{1,3})\s*%\s*(?:tp|take ?profit|sold|dijual|terjual|out)\b/i);
+  if (m) { const n = Number(m[1]); if (n > 0 && n <= 100) return { teks: `${n}%`, penuh: n >= 100 }; }
+  return null;
+}
+
 /** FUNGSI MURNI — kartu 🔴 TP/KELUAR: kutipan, call masuk sebelumnya (MC saat call → kini), level & rencana masuk ulang yang ia sebut. */
 export function susunKartuKeluar(b: BarisCall, sebelumnya: CallSebelumnya[], arah?: HasilArah | null): string {
   const t = b.tok;
@@ -1247,6 +1257,9 @@ export function susunKartuKeluar(b: BarisCall, sebelumnya: CallSebelumnya[], ara
     `"${escH(b.teks.slice(0, 280))}"`,
     `waktu posting: ${wib(b.waktu)}${b.url ? ` · ${escH(b.url)}` : ""}`,
   ];
+  // porsi yang disebut (jual sebagian ≠ habis) — kata "keluar"/"jual semua" sengaja tidak dipakai di baris ini (kartuLog membaca aksinya)
+  const porsi = porsiTpDariTeks(b.teks);
+  baris.push(porsi ? `📦 porsi yang ia sebut: ${porsi.teks}${porsi.penuh ? "" : " (sebagian — sisa masih dipegang)"}` : "📦 porsi tidak disebut (bisa sebagian)");
   const h = b.handle.toLowerCase();
   const milik = sebelumnya.filter((x) => x.handle.toLowerCase() === h), lain = sebelumnya.filter((x) => x.handle.toLowerCase() !== h);
   const u = milik[0];

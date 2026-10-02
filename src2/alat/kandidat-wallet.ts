@@ -54,11 +54,13 @@ for (const [chain, list] of [...perChain.entries()].sort()) {
   const dipercayaOnchain = nilai.filter((x) => x.n.tingkat === "dipercaya" && !x.n.fomoscan);
   const fomoscan = nilai.filter((x) => x.n.fomoscan).length;
   const diblokir = nilai.filter((x) => x.n.tingkat === "diblokir");
+  // 3 Okt 2026: tingkat "cocok" (≥ 3 bukti cocok-ukuran, belum pasti) — tidak dipantau, tidak dinilai; dicetak supaya terlihat
+  const cocok = nilai.filter((x) => x.n.tingkat === "cocok");
   // ▶ = benar-benar masuk peta pantau (pilihan yang sama dengan walletFomoKandidat: umur, prioritas, batas per chain);
   // chain di luar fomoWallet.chains tidak dipantau sama sekali
   const dipantau = new Set((cfg.fomoWallet.chains as string[]).includes(chain) && cfg.fomoWallet.kandidat.aktif ? pilihKandidat(list, ctx, saring, cfg.fomoWallet.kandidat).map((r) => r.id) : []);
   const aktif = kandidat.filter((x) => dipantau.has(x.r.id)).length;
-  ringkas.push(`${chain}: ${kandidat.length} kandidat (${aktif} dipantau), ${dipercayaOnchain.length} dipercaya on-chain, ${fomoscan} resmi fomoscan, ${diblokir.length} diblokir, ${list.length} baris`);
+  ringkas.push(`${chain}: ${kandidat.length} kandidat (${aktif} dipantau), ${cocok.length} cocok ukuran (belum pasti), ${dipercayaOnchain.length} dipercaya on-chain, ${fomoscan} resmi fomoscan, ${diblokir.length} diblokir, ${list.length} baris`);
   console.log(`\n=== ${chain.toUpperCase()} — ${ringkas[ringkas.length - 1]} ===`);
   const cetak = (x: { r: FomoWalletRow; n: ReturnType<typeof nilaiWallet> }) => {
     const tanda = dipantau.has(x.r.id) ? "▶" : "·";
@@ -69,7 +71,7 @@ for (const [chain, list] of [...perChain.entries()].sort()) {
       console.log(`     ${v.kuat ? "KUAT " : "lemah"} ${String(b.simbol ?? "?").padEnd(12)} ${b.token.slice(0, 12)}… alert $${Math.round(b.ukuranAlert)} tx $${Math.round(b.ukuranTx)} rasio ${rasio} dt ${((b.alertPada - b.txPada) / 1000).toFixed(0)} dtk ${b.verifikasi ?? "-"}${v.kuat ? "" : ` — ${v.alasan}`}`);
     }
   };
-  for (const x of [...dipercayaOnchain, ...kandidat]) cetak(x);
+  for (const x of [...dipercayaOnchain, ...cocok, ...kandidat]) cetak(x);
   if (semua) for (const x of nilai.filter((y) => y.n.tingkat === "lemah" || y.n.tingkat === "diblokir")) cetak(x);
 }
 if (dicoret.length) {

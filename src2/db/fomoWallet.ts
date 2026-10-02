@@ -44,7 +44,10 @@ export function catatWalletFomo(handle: string, chain: string, wallet: string, b
 
 // ---------------------------------------------------------------------------
 // TINGKAT WALLET (10 Sep 2026, rencana "kandidat wallet mode pantau-saja", docs/RENCANA-RUNNER-ENGINE.md):
-//   DIPERCAYA  bukti fomoscan ATAU ≥ 2 bukti kuat                 → memicu FW/FF
+//   DIPERCAYA  bukti fomoscan ATAU ≥ 2 bukti kuat ON-CHAIN        → memicu FW/FF, pemetaan handle→wallet kartu, kandidat penilai
+//   COCOK      ≥ 3 bukti kuat tetapi < 2 di antaranya on-chain (cocok ukuran saja) → label "cocok ukuran — belum pasti" (3 Okt 2026,
+//              reviewer Astra: cocok ukuran/waktu dengan alert bukan bukti kepemilikan). TIDAK dipantau, TIDAK dipetakan ke handle di
+//              kartu, TIDAK masuk walletFomoTerpercaya / penilai wallet.
 //   KANDIDAT   tepat 1 bukti kuat, tidak diblokir                 → dipantau on-chain TANPA posisi & tanpa notify
 //              (handle "KANDIDAT:<handle>" di peta pantau). Beli yang disusul alert copyfomo handle itu ≤ jendelaMenit
 //              dengan ukuran 0,7–1,3× = bukti kuat ke-2 → otomatis dipercaya. Beli ≥ minCatatUsd tanpa alert dalam
@@ -77,7 +80,11 @@ export interface SaringWallet {
   maksStrike: number;
 }
 
-export type TingkatWallet = "dipercaya" | "kandidat" | "diblokir" | "lemah";
+export type TingkatWallet = "dipercaya" | "cocok" | "kandidat" | "diblokir" | "lemah";
+/** Label tampilan tingkat (dashboard/teks). */
+export const LABEL_TINGKAT: Record<TingkatWallet, string> = {
+  dipercaya: "dipercaya", cocok: "cocok ukuran — belum pasti", kandidat: "kandidat", diblokir: "diblokir", lemah: "lemah",
+};
 export interface PenilaianWallet { tingkat: TingkatWallet; kuat: number; fomoscan: boolean; alasan: string }
 
 export function parseBukti(json: string | null): BuktiWallet[] {
@@ -100,7 +107,7 @@ export function nilaiBukti(b: BuktiWallet, chain: string, ctx: KonteksBukti): { 
   if (b.verifikasi === "fomoscan" || b.verifikasi === "rhtrenches") return { kuat: false, alasan: `resmi (${b.verifikasi})` }; // rhtrenches: 29/29 alamat identik fomoscan (10 Sep 2026)
   // 3 Okt 2026 (boss: "tools sudah banyak tapi semua masih tulisan kandidat"): wallet Fomo menerima token lewat TRANSFER relayer, bukan
   // event Swap → verifikasiBeli selalu gagal. Bukti tanpa verifikasi (cocok-ukuran) tetap dinilai dengan syarat ukuran/waktu/simbol yang
-  // sama; pemanggil (nilaiWallet) menuntut ≥ 3 bukti seperti ini sebelum dipercaya (lebih ketat dari 2 bukti on-chain).
+  // sama; pemanggil (nilaiWallet) memberi ≥ 3 bukti seperti ini tingkat "cocok" (cocok ukuran — belum pasti), BUKAN "dipercaya".
   if (b.verifikasi !== "onchain" && b.verifikasi !== undefined) return { kuat: false, alasan: "tanpa verifikasi on-chain" };
   if (!(b.ukuranAlert > 0) || !(b.ukuranTx > 0)) return { kuat: false, alasan: "ukuran tak terbaca" };
   const rasio = b.ukuranTx / b.ukuranAlert;
@@ -129,7 +136,8 @@ export function nilaiWallet(r: FomoWalletRow, ctx: KonteksBukti, s: SaringWallet
   const strike = s.strikeKandidat(r.chain, w);
   if (strike >= s.maksStrike) return { tingkat: "diblokir", kuat, fomoscan, alasan: `dicoret (${strike} strike kandidat: beli tanpa alert)` };
   if (kuatOnchain >= 2) return { tingkat: "dipercaya", kuat, fomoscan, alasan: `${kuatOnchain} bukti kuat on-chain` };
-  if (kuat >= 3) return { tingkat: "dipercaya", kuat, fomoscan, alasan: `${kuat} bukti kuat (${kuatUkuran} cocok-ukuran ≤3 mnt sebelum alert)` };
+  // 3 Okt 2026: bukti cocok-ukuran saja (tanpa ≥ 2 bukti on-chain) bukan bukti kepemilikan → "cocok", tidak dipercaya
+  if (kuat >= 3) return { tingkat: "cocok", kuat, fomoscan, alasan: `cocok ukuran — belum pasti: ${kuat} bukti (${kuatUkuran} cocok-ukuran ≤3 mnt sebelum alert, ${kuatOnchain} on-chain)` };
   if (kuat === 1) return { tingkat: "kandidat", kuat, fomoscan, alasan: `1 bukti kuat${strike ? `, ${strike} strike` : ""}` };
   return { tingkat: "lemah", kuat, fomoscan, alasan: "tanpa bukti kuat" };
 }
@@ -158,7 +166,8 @@ export function saringWalletDb(): SaringWallet {
   };
 }
 
-/** Wallet yang cukup terpercaya untuk dipantau & membuka posisi: fomoscan atau ≥ 2 bukti kuat (lihat nilaiWallet). minHits tidak dipakai lagi. */
+/** Wallet yang cukup terpercaya untuk dipantau & membuka posisi: fomoscan atau ≥ 2 bukti kuat ON-CHAIN (lihat nilaiWallet; tingkat "cocok"
+ *  tidak ikut). minHits tidak dipakai lagi. */
 export function walletFomoTerpercaya(chain: string, minHits: number): FomoWalletRow[] {
   void minHits;
   const rows = getDb().prepare("SELECT * FROM fomo_wallet WHERE chain = ?").all(chain) as FomoWalletRow[];
@@ -203,7 +212,8 @@ export function strikeKandidat(chain: string, wallet: string): number {
   return Number(kvGet(`fw_kandidat_strike_${chain}_${wallet.toLowerCase()}`) ?? 0);
 }
 
-/** Coret kandidat: hapus semua baris fomo_wallet (chain, wallet) yang tidak dipercaya; jejaknya disimpan di kv untuk /alat. */
+/** Coret kandidat: hapus baris fomo_wallet (chain, wallet) tingkat kandidat/lemah; jejaknya disimpan di kv untuk /alat. Tingkat "dipercaya"
+ *  dan "cocok" (≥ 3 bukti cocok-ukuran — dulu "dipercaya", terlindung) TIDAK dihapus (3 Okt 2026, temuan peninjau). */
 export function coretKandidat(chain: string, wallet: string, strike: number): string[] {
   const db = getDb();
   const rows = db.prepare("SELECT * FROM fomo_wallet WHERE chain = ? AND lower(wallet) = lower(?)").all(chain, wallet) as FomoWalletRow[];
@@ -211,7 +221,8 @@ export function coretKandidat(chain: string, wallet: string, strike: number): st
   const s = saringWalletDb();
   const dihapus: string[] = [];
   for (const r of rows) {
-    if (nilaiWallet(r, ctx, s).tingkat === "dipercaya") continue;
+    const tingkat = nilaiWallet(r, ctx, s).tingkat;
+    if (tingkat === "dipercaya" || tingkat === "cocok") continue;
     db.prepare("DELETE FROM fomo_wallet WHERE id = ?").run(r.id);
     dihapus.push(r.handle);
   }

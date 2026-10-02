@@ -6,9 +6,11 @@ import Database from "better-sqlite3";
 import { _pakaiDbUntukUji, jalankanMigrasiKe } from "../db/database.js";
 import { isHostBanned, _lepasBanHostUntukUji, banHostSampai, daftarBanHost, BAN_HOST_MAKS_MS } from "../util/http.js";
 import { mulaiOrderLive, selesaiOrderLive } from "../util/jalurLive.js";
+import { getConfig } from "../config.js";
 import {
   kategoriToken, nilaiTokenBersih, nilaiTokenCampuran, ringkasWallet, ambilHoldings, ambilKejadian, nilaiDompetChainTick, vonisDompetChain,
   simpanKontrak, kandidatDompetChain, antreDompetChain, _setelUlangAntreanUntukUji, HOST_GMGN, JALUR_HOLDINGS, JALUR_AKTIVITAS,
+  penilaianDompet, susunPenilaian, siapkanFomoWallet, catatGagal, JEDA_MS, anggaranPanggilan, _resetCachePraPumpUntukUji, BATAS_TICK_MS, bagusDompetChain,
   MAKS_HALAMAN_HOLDINGS, MIN_TOKEN_TERJUAL_USULAN, KEBIJAKAN_ATRIBUSI, rekonsiliasiKejadian, campuranDebu, GagalKejadianTetap,
   type TokenHoldings, type Kejadian, type FetcherGmgn, type PermintaanGmgn, type OpsiAmbil, type KontrakBukti, type OpsiTick,
 } from "../belajar/nilaiDompetChain.js";
@@ -179,16 +181,20 @@ _setelUlangAntreanUntukUji();
 const permintaan: PermintaanGmgn[] = [];
 const fAkt: FetcherGmgn = async (req) => {
   permintaan.push(req);
-  const tp = String(req.query.type), c = String(req.query.cursor ?? "");
-  if (tp === "buy") return c ? { http: 200, body: { code: 0, data: { activities: [{ timestamp: 2, event_type: "buy", token_amount: "50", cost_usd: "50", tx_hash: "b2" }], next: "" } } }
-    : { http: 200, body: { code: 0, data: { activities: [{ timestamp: 1, event_type: "buy", token_amount: "50", cost_usd: "50", tx_hash: "b1" }], next: "kursorBeli" } } };
+  const tp = req.query.type === undefined ? "" : String(req.query.type), c = String(req.query.cursor ?? "");
+  // tanpa `type` = beli + jual (urutan API terbaru dulu; halaman 2 lewat cursor)
+  if (tp === "") return c ? { http: 200, body: { code: 0, data: { activities: [{ timestamp: 1, event_type: "buy", token_amount: "50", cost_usd: "50", tx_hash: "b1" }], next: "" } } }
+    : { http: 200, body: { code: 0, data: { activities: [{ timestamp: 3, event_type: "sell", token_amount: "100", cost_usd: "400", tx_hash: "s1" }, { timestamp: 2, event_type: "buy", token_amount: "50", cost_usd: "50", tx_hash: "b2" }], next: "kursorBeli" } } };
   if (tp === "transferIn") return { http: 200, body: { code: 0, data: { activities: [{ timestamp: 0, event_type: "transfer_in", token_amount: "100", tx_hash: "t1" }], next: "" } } };
-  if (tp === "sell") return { http: 200, body: { code: 0, data: { activities: [{ timestamp: 3, event_type: "sell", token_amount: "100", cost_usd: "400", tx_hash: "s1" }], next: "" } } };
   return { http: 200, body: { code: 0, data: { activities: [], next: "" } } };
 };
 const kj9 = await ambilKejadian("solana", "W9", "CA9", oUji(fAkt));
-const beliKe2 = permintaan.find((r) => r.query.type === "buy" && r.query.cursor === "kursorBeli");
-uji("cursor = data.next diteruskan; 4 tipe diminta; 4 kejadian terkumpul", !!beliKe2 && kj9.length === 4 && new Set(permintaan.map((r) => r.query.type)).size === 4 && permintaan.every((r) => r.jalur === JALUR_AKTIVITAS && !r.bertandaTangan), { kj9, permintaan });
+const beliKe2 = permintaan.find((r) => r.query.type === undefined && r.query.cursor === "kursorBeli");
+const tipeDiminta = new Set(permintaan.map((r) => String(r.query.type ?? "")));
+uji("beli+jual SATU permintaan tanpa `type` (cursor = data.next diteruskan) + transferIn + transferOut = 3 jenis permintaan, 4 kejadian",
+  !!beliKe2 && kj9.length === 4 && tipeDiminta.size === 3 && tipeDiminta.has("") && tipeDiminta.has("transferIn") && tipeDiminta.has("transferOut") && !tipeDiminta.has("buy") && !tipeDiminta.has("sell")
+  && permintaan.length === 4 && permintaan.every((r) => r.jalur === JALUR_AKTIVITAS && !r.bertandaTangan), { kj9, permintaan });
+uji("hasil diurutkan menurut jenis (beli, transfer masuk, jual) walau API mengirim jual dulu", kj9.map((k) => k.event_type).join(",") === "buy,buy,transfer_in,sell", kj9.map((k) => k.event_type));
 const h9 = nilaiTokenCampuran(kj9, 1);
 uji("hasil: asing 100 lalu beli 100 $100, jual 100 $400 → porsi 0,5 → +$150", dekat(h9.terealisasiUsd, 150), h9);
 _setelUlangAntreanUntukUji();
@@ -215,9 +221,25 @@ const antre9 = antreDompetChain([{ chain: "bsc", wallet: W9.toLowerCase() }, { c
 uji("antre: wallet segar (< 24 jam) dilewati; wallet basi tetap antre", antre9.length === 1 && antre9[0]!.wallet === W8, antre9);
 db.prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run("dompet_pilihan", JSON.stringify([{ chain: "bsc", wallet: "0xAAA", label: "x" }, { chain: "sol", wallet: "SoLwAlLeT" }]));
 db.prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run("dompet_roster", JSON.stringify({ a: { chain: "robinhood", wallet: "0xBBB" }, b: { chain: "arc", wallet: "0xCCC" } }));
-const kand = kandidatDompetChain(db);
+const kand0 = kandidatDompetChain(db);
 uji("kandidat kv: chain sol→solana, EVM huruf kecil, Solana apa adanya, chain tak didukung dibuang",
-  kand.length === 3 && kand.some((k) => k.chain === "bsc" && k.wallet === "0xaaa") && kand.some((k) => k.chain === "solana" && k.wallet === "SoLwAlLeT") && kand.some((k) => k.chain === "robinhood" && k.wallet === "0xbbb"), kand);
+  kand0.length === 4 && kand0.some((k) => k.chain === "bsc" && k.wallet === "0xaaa" && k.prioritas === true) && kand0.some((k) => k.wallet === getConfig().dompetPilihan.wallets[0]!.wallet && k.prioritas === true) && kand0.some((k) => k.chain === "solana" && k.wallet === "SoLwAlLeT") && kand0.some((k) => k.chain === "robinhood" && k.wallet === "0xbbb"), kand0);
+// fomo_wallet: dipercaya (fomoscan) milik handle inti & handle lain ikut (inti dulu); "cocok" (3 bukti cocok-ukuran saja) TIDAK
+{
+  await siapkanFomoWallet();
+  const T0 = KINI, resmi = (t: string) => JSON.stringify([{ token: t, simbol: null, alertPada: T0, txPada: T0, ukuranAlert: 0, ukuranTx: 0, verifikasi: "fomoscan" }]);
+  db.prepare("INSERT INTO kv (key, value) VALUES ('trader_inti', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(["IntiGuy"]));
+  const ins = db.prepare("INSERT INTO fomo_wallet (handle, chain, wallet, hits, bukti, first_seen, last_seen) VALUES (?, ?, ?, 1, ?, ?, ?)");
+  ins.run("lainGuy", "solana", "SolLainGuyWallet", resmi("a"), T0, T0);
+  ins.run("IntiGuy", "bsc", "0xINTI", resmi("b"), T0, T0);
+  db.prepare("INSERT INTO tokens (chain, address, symbol, first_seen_at, last_updated_at) VALUES ('robinhood', ?, ?, ?, ?)").run("0xtok1", "TOKA", T0, T0);
+  const cocok = JSON.stringify([1, 2, 3].map((i) => ({ token: "0xtok1", simbol: "TOKA", alertPada: T0 + i * 1000 + 60_000, txPada: T0 + i * 1000, ukuranAlert: 100, ukuranTx: 100 })));
+  ins.run("cocokGuy", "robinhood", "0xCOCOK", cocok, T0, T0);
+  const kand = kandidatDompetChain(db);
+  const iInti = kand.findIndex((k) => k.wallet === "0xinti"), iLain = kand.findIndex((k) => k.wallet === "SolLainGuyWallet");
+  uji("kandidat: semua fomo_wallet dipercaya ikut (handle inti lebih dulu dari handle lain), sesudah kv; tingkat 'cocok' tidak",
+    kand.length === 6 && iInti === 4 && iLain === 5 && !kand.some((k) => k.wallet === "0xcocok"), kand);
+}
 _pakaiDbUntukUji(null);
 
 // ── (10) sanity berkas mentah nyata ether_monk ──
@@ -330,7 +352,7 @@ const baris15 = db15.prepare("SELECT * FROM dompet_nilai_chain WHERE wallet = ?"
 uji("kejadian 502 → tick GAGAL, kontrak lama (UNTUNG_1_TOKEN) TIDAK ditimpa RUGI, gagal_terakhir terisi",
   r15.status === "GAGAL" && baris15.kontrak_json === JSON.stringify(lama15) && baris15.vonis === "UNTUNG_1_TOKEN" && baris15.fetched_at === KINI - 3 * HARI && /502/.test(baris15.gagal_terakhir ?? ""), { r15, baris15: { ...baris15, kontrak_json: undefined } });
 _setelUlangAntreanUntukUji();
-const akt15: FetcherGmgn = async (req) => ({ http: 200, body: { code: 0, data: { activities: [{ timestamp: 1, event_type: ({ buy: "buy", sell: "sell", transferIn: "transfer_in", transferOut: "transfer_out" } as Record<string, string>)[String(req.query.type)], token_amount: "1", cost_usd: "1", tx_hash: `x${Math.random()}` }], next: "lagi" } } });
+const akt15: FetcherGmgn = async (req) => ({ http: 200, body: { code: 0, data: { activities: [{ timestamp: 1, event_type: ({ transferIn: "transfer_in", transferOut: "transfer_out" } as Record<string, string>)[String(req.query.type)] ?? "buy", token_amount: "1", cost_usd: "1", tx_hash: `x${Math.random()}` }], next: "lagi" } } });
 const r15b = await nilaiDompetChainTick(undefined, opsi15(async (req) => (req.jalur === JALUR_HOLDINGS ? holdings15 : akt15(req)), KINI + 2 * 3_600_000));
 const v15b = vonisDompetChain("solana", W15, db15, KINI + 2 * 3_600_000);
 uji("kejadian terpotong (> 20 halaman) → galat TETAP: wallet SELESAI, token campuranTidakDiambil, bobot $49 rb → DATA_KURANG (bukan RUGI)",
@@ -374,7 +396,7 @@ _setelUlangAntreanUntukUji();
 const kj17 = await ambilKejadian("solana", "W17", "CA17", oUji(async (req) => ({ http: 200, body: { code: 0, data: { activities: req.query.type === "transferIn" ? [{ timestamp: 2, event_type: "transferIn", token_amount: "100", tx_hash: "t" }] : [], next: "" } } })));
 uji("ejaan \"transferIn\" dikenali sebagai transfer_in", kj17.length === 1 && kj17[0]!.event_type === "transfer_in", kj17);
 _setelUlangAntreanUntukUji();
-const kj17b = await ambilKejadian("solana", "W17", "CA17", oUji(async (req) => ({ http: 200, body: { code: 0, data: { activities: req.query.type === "sell" ? [{ timestamp: 2, event_type: "sell", token_amount: "5", cost_usd: null, price_usd: "3", tx_hash: "s" }] : [], next: "" } } })));
+const kj17b = await ambilKejadian("solana", "W17", "CA17", oUji(async (req) => ({ http: 200, body: { code: 0, data: { activities: req.query.type === undefined ? [{ timestamp: 2, event_type: "sell", token_amount: "5", cost_usd: null, price_usd: "3", tx_hash: "s" }] : [], next: "" } } })));
 uji("price_usd disimpan untuk cadangan cost_usd kosong", kj17b.length === 1 && kj17b[0]!.cost_usd === null && kj17b[0]!.price_usd === 3, kj17b);
 
 // ── (18) ban di badan HTTP 200, jepit reset_at, penahan modul, ditahan/batal tanpa tulis ──
@@ -426,6 +448,131 @@ const k19 = rk([...Array.from({ length: 9 }, () => terjual(10)), tok({ beli: 1, 
 uji("start_holding_at 0 → dibuka30h.tanpaTanggal 1 (tidak diam-diam dianggap lama)", k19.dibuka30h.tanpaTanggal === 1 && k19.dibuka30h.n === 9, k19.dibuka30h);
 const k19b = rk([...Array.from({ length: 10 }, () => terjual(10)), tok({ beli: 1, dibeli: 100, biaya: 100, dijual: 100, hasil: 110, mulai: 2000, akhir: 1000 })]);
 uji("end < start tidak masuk holdMedianJam", dekat(k19b.holdMedianJam, 24), k19b.holdMedianJam);
+
+// ── (20) beli+jual satu permintaan: transfer / event_type kosong → galat tetap; seri sama ──
+console.log("(20) permintaan beli+jual tanpa type");
+_setelUlangAntreanUntukUji();
+let g20: unknown = null;
+try { await ambilKejadian("solana", "W20", "CA20", oUji(async (req) => ({ http: 200, body: { code: 0, data: { activities: req.query.type === undefined ? [{ timestamp: 1, event_type: "transfer_in", token_amount: "5", tx_hash: "t" }] : [], next: "" } } }))); } catch (e) { g20 = e; }
+uji("transfer di permintaan beli+jual → GagalKejadianTetap (transfer tidak dihitung ganda / diam-diam)", g20 instanceof GagalKejadianTetap && /buy\+sell/.test(String((g20 as Error).message)), String(g20));
+_setelUlangAntreanUntukUji();
+let g20b: unknown = null;
+try { await ambilKejadian("solana", "W20", "CA20", oUji(async (req) => ({ http: 200, body: { code: 0, data: { activities: req.query.type === undefined ? [{ timestamp: 1, token_amount: "5", cost_usd: "5", tx_hash: "x" }] : [], next: "" } } }))); } catch (e) { g20b = e; }
+uji("event_type kosong di permintaan beli+jual (jenis tak bisa disimpulkan) → GagalKejadianTetap", g20b instanceof GagalKejadianTetap, String(g20b));
+_setelUlangAntreanUntukUji();
+const kj20 = await ambilKejadian("solana", "W20", "CA20", oUji(async (req) => ({ http: 200, body: { code: 0, data: { activities: req.query.type === undefined
+  ? [{ timestamp: 5, event_type: "sell", token_amount: "10", cost_usd: "30", tx_hash: "s" }, { timestamp: 5, event_type: "buy", token_amount: "10", cost_usd: "10", tx_hash: "b" }] : [], next: "" } } })));
+const h20 = nilaiTokenCampuran(kj20, 1);
+uji("jual & beli di detik yang sama (API: jual dulu) → beli diurutkan dulu → DINILAI +$20 (bukan TAK_LENGKAP palsu)", h20.status === "DINILAI" && dekat(h20.terealisasiUsd, 20), { kj20, h20 });
+
+// ── (21) jeda dari config nilaiDompet.jedaMs ──
+console.log("(21) jeda config");
+uji("JEDA_MS bawaan 10 dtk (bukan 5 dtk); config bawaan nilaiDompet {aktif: true, jedaMs: 10000}", JEDA_MS === 10_000 && getConfig().nilaiDompet.aktif === true && getConfig().nilaiDompet.jedaMs === 10_000, getConfig().nilaiDompet);
+uji("hanyaData.jobIzin bawaan memuat nilai-dompet-chain", getConfig().hanyaData.jobIzin.includes("nilai-dompet-chain"));
+{
+  const db21 = new Database(":memory:");
+  jalankanMigrasiKe(db21);
+  const cfgND = getConfig().nilaiDompet, lamaJeda = cfgND.jedaMs;
+  cfgND.jedaMs = 7_777;
+  try {
+    _setelUlangAntreanUntukUji();
+    const tidur21: number[] = [];
+    const r21 = await nilaiDompetChainTick(undefined, { db: db21, fetcher: async (req) => ({ http: 200, body: { code: 0, data: { list: [terjual(10)], next: req.query.cursor ? "" : "hal2" } } }), tidur: async (ms) => { tidur21.push(ms); }, kini: () => KINI, bucket: false, kandidat: [{ chain: "solana", wallet: "W21" }] });
+    uji("tanpa opsi.jedaMs: jeda antar panggilan = config nilaiDompet.jedaMs (7.777 ms)", r21.status === "SELESAI" && tidur21.length === 1 && tidur21[0] === 7_777, { r21, tidur21 });
+  } finally { cfgND.jedaMs = lamaJeda; }
+}
+
+// ── (22) penilaianDompet: SATU sumber kualitas per chain ──
+console.log("(22) penilaianDompet");
+{
+  const db22 = new Database(":memory:");
+  jalankanMigrasiKe(db22);
+  const WU = "0xUntung", WR = "SolRugiWallet", WD = "0xDataKurang";
+  simpanKontrak(db22, { ...kU, chain: "bsc", wallet: WU.toLowerCase(), fetchedAt: KINI - 3_600_000 });
+  simpanKontrak(db22, { ...kR, chain: "solana", wallet: WR, fetchedAt: KINI - 3_600_000 });
+  simpanKontrak(db22, { ...kD, chain: "bsc", wallet: WD.toLowerCase(), fetchedAt: KINI - 3_600_000 });
+  const pU = penilaianDompet("bsc", WU, db22, KINI);
+  uji("UNTUNG segar → bagus, label ✅ dengan angka (+$1,0 rb gaya Indonesia, 10 token, tanpa terbaik), metode & dicekPada",
+    pU.vonis === "UNTUNG" && pU.bagus && !pU.kedaluwarsa && pU.ikon === "✅" && pU.ringkas === "untung beli sendiri di bsc +$1,0 rb (10 token terjual, tanpa terbaik +$900)"
+    && pU.metode === "BELI-SENDIRI-2" && pU.dicekPada === KINI - 3_600_000 && pU.angka?.nTokenTerjual === 10, pU);
+  uji("hasil BSC TIDAK berlaku di chain lain (alamat sama di robinhood → belum dinilai)", penilaianDompet("robinhood", WU, db22, KINI).vonis === "BELUM_DINILAI" && !penilaianDompet("robinhood", WU, db22, KINI).bagus);
+  const pK = penilaianDompet("bsc", WU, db22, KINI + 3 * HARI);
+  uji("UNTUNG kedaluwarsa (> 48 jam) → BUKAN bagus, ikon ⌛, teks KEDALUWARSA", pK.vonis === "UNTUNG" && !pK.bagus && pK.kedaluwarsa && pK.ikon === "⌛" && /KEDALUWARSA/.test(pK.ringkas), pK);
+  const pR = penilaianDompet("solana", WR, db22, KINI);
+  uji("RUGI → bukan bagus, 📉 'rugi beli sendiri di solana'", pR.vonis === "RUGI" && !pR.bagus && pR.label.startsWith("📉 rugi beli sendiri di solana"), pR.label);
+  const pD = penilaianDompet("bsc", WD, db22, KINI);
+  uji("DATA_KURANG → 'belum ternilai' dengan alasan, bukan bagus", pD.vonis === "DATA_KURANG" && !pD.bagus && /^❔ belum ternilai di bsc \(data kurang: token terjual dinilai 3/.test(pD.label), pD.label);
+  const pB = penilaianDompet("robinhood", "0xTidakAda", db22, KINI);
+  uji("tanpa baris → BELUM_DINILAI '❔ belum dinilai di robinhood', angka null (bukan 0)", pB.vonis === "BELUM_DINILAI" && pB.label === "❔ belum dinilai di robinhood" && pB.angka === null && pB.dicekPada === null, pB);
+  catatGagal(db22, "solana", "SolGagalSaja", "HTTP 502 /v1/user/wallet_holdings", KINI);
+  const pG = penilaianDompet("solana", "SolGagalSaja", db22, KINI);
+  uji("baris gagal tanpa kontrak → belum dinilai + kegagalan sumber TERLIHAT", pG.vonis === "BELUM_DINILAI" && /gagal: HTTP 502/.test(pG.ringkas) && pG.gagalTerakhir !== null, pG.ringkas);
+  uji("chain tak didukung (arc) → belum dinilai, chain belum didukung", /chain arc belum didukung/.test(penilaianDompet("arc", "0x1", db22, KINI).ringkas));
+  uji("UNTUNG_1_TOKEN → 🎯 bukan bagus, menyebut token terbesar", (() => { const p = susunPenilaian("solana", "W", { kontrak: kU1, umurMs: 0, kedaluwarsa: false, gagalTerakhir: null, gagalPada: null }); return p.ikon === "🎯" && !p.bagus && /BESAR \+\$5,0 rb/.test(p.ringkas); })());
+  uji("BELUM_JUAL_UNTUNG → ⏳ bukan bagus", (() => { const p = susunPenilaian("solana", "W", { kontrak: kB, umurMs: 0, kedaluwarsa: false, gagalTerakhir: null, gagalPada: null }); return p.ikon === "⏳" && !p.bagus && /untung belum dijual \+\$1,0 rb/.test(p.ringkas); })());
+  uji("DB tak terbaca → BELUM_DINILAI (tidak melempar)", (() => { const rusak = new Database(":memory:"); return penilaianDompet("solana", "X", rusak, KINI).vonis === "BELUM_DINILAI"; })());
+}
+
+// ── (23) temuan verifikasi 3 Okt: anggaran per wallet, watchdog, prioritas antre, tanpa harga, kandidat pra-pump ──
+console.log("(23) anggaran, watchdog, prioritas, tanpa harga, kandidat pra-pump");
+{
+  const db23 = new Database(":memory:");
+  jalankanMigrasiKe(db23);
+  uji("anggaranPanggilan: jeda 10 dtk → 0,8 × 20 mnt ÷ 13 dtk = 73 panggilan; jeda 0 → ≥ 10", anggaranPanggilan(10_000) === 73 && anggaranPanggilan(0) >= 10 && BATAS_TICK_MS === 20 * 60_000, anggaranPanggilan(10_000));
+  // holdings butuh 6 halaman, anggaran 3 → wallet SELESAI dengan DATA_KURANG (halaman terpotong), bukan macet
+  _setelUlangAntreanUntukUji();
+  let p23 = 0;
+  const r23 = await nilaiDompetChainTick(undefined, { db: db23, fetcher: async () => { p23++; return { http: 200, body: { code: 0, data: { list: [terjual(10)], next: p23 < 6 ? `h${p23}` : "" } } }; },
+    jedaMs: 0, tidur: async () => {}, kini: () => KINI, bucket: false, kandidat: [{ chain: "solana", wallet: "W23a" }], maksPanggilan: 3 });
+  const v23 = vonisDompetChain("solana", "W23a", db23, KINI);
+  uji("anggaran habis di holdings → SELESAI, 3 panggilan, DATA_KURANG (halaman terpotong), kontrak tersimpan", r23.status === "SELESAI" && p23 === 3 && v23?.kontrak.vonis === "DATA_KURANG" && v23.kontrak.lengkapHalaman === false, { r23, p23 });
+  // anggaran habis di tahap kejadian → token campuran sisanya "di luar anggaran" (bobot tak dinilai), wallet tetap selesai
+  _setelUlangAntreanUntukUji();
+  const campur = (ca: string) => tok({ sym: ca, ca, beli: 1, tin: 1, tinAmt: 100, dibeli: 100, biaya: 100, dijual: 100, hasil: 200, rp: 5000, saldo: 100, usd: 100, harga: 1 });
+  let p23b = 0;
+  const r23b = await nilaiDompetChainTick(undefined, { db: db23, fetcher: async (req) => {
+    p23b++;
+    if (req.jalur === JALUR_HOLDINGS) return { http: 200, body: { code: 0, data: { list: [...Array.from({ length: 10 }, () => terjual(10)), campur("CA23X"), campur("CA23Y")], next: "" } } };
+    return { http: 200, body: { code: 0, data: { activities: [], next: "" } } };
+  }, jedaMs: 0, tidur: async () => {}, kini: () => KINI, bucket: false, kandidat: [{ chain: "solana", wallet: "W23b" }], maksPanggilan: 4 });
+  const v23b = vonisDompetChain("solana", "W23b", db23, KINI);
+  uji("anggaran habis di kejadian → SELESAI; token campuran ke-2 'di luar anggaran', ikut bobot tak dinilai",
+    r23b.status === "SELESAI" && p23b === 4 && !!v23b && v23b.kontrak.takDinilai.top.some((x) => /di luar anggaran/.test(x.sebab)), { r23b, p23b, top: v23b?.kontrak.takDinilai.top });
+  // dibatalkan WATCHDOG → wallet dicatat gagal (ditunda 1 jam); tick berikutnya menilai wallet LAIN (dulu macet di wallet yang sama)
+  _setelUlangAntreanUntukUji();
+  const ac = new AbortController();
+  const kand23 = [{ chain: "solana", wallet: "WalletBesarA" }, { chain: "solana", wallet: "WalletB" }];
+  const dipanggil: string[] = [];
+  const r23c = await nilaiDompetChainTick(ac.signal, { db: db23, fetcher: async (req) => { dipanggil.push(String(req.query.wallet_address)); ac.abort(new Error("watchdog nilai-dompet-chain: tick > 1200000 ms")); return { http: 200, body: { code: 0, data: { list: [terjual(10)], next: "lagi" } } }; },
+    jedaMs: 0, tidur: async () => {}, kini: () => KINI, bucket: false, kandidat: kand23 });
+  const g23 = db23.prepare("SELECT gagal_terakhir, gagal_pada FROM dompet_nilai_chain WHERE wallet = 'WalletBesarA'").get() as { gagal_terakhir: string | null; gagal_pada: number | null } | undefined;
+  _setelUlangAntreanUntukUji();
+  const r23d = await nilaiDompetChainTick(undefined, { db: db23, fetcher: async (req) => { dipanggil.push(String(req.query.wallet_address)); return { http: 200, body: { code: 0, data: { list: [], next: "" } } }; },
+    jedaMs: 0, tidur: async () => {}, kini: () => KINI + 60_000, bucket: false, kandidat: kand23 });
+  uji("watchdog membatalkan → gagal_terakhir 'dibatalkan watchdog' tercatat; tick berikutnya menilai WalletB",
+    r23c.status === "BERHENTI" && /dibatalkan watchdog/.test(g23?.gagal_terakhir ?? "") && g23?.gagal_pada === KINI && r23d.status === "SELESAI" && r23d.wallet === "WalletB" && dipanggil.at(-1) === "WalletB", { r23c, g23, r23d, dipanggil });
+  // prioritas antre: UNTUNG basi & pilihan didahulukan dari wallet yang belum pernah dinilai
+  simpanKontrak(db23, { ...kU, chain: "solana", wallet: "WUntungBasi", fetchedAt: KINI - 30 * 3_600_000 });
+  simpanKontrak(db23, { ...kR, chain: "solana", wallet: "WRugiBasi", fetchedAt: KINI - 40 * 3_600_000 });
+  const a23 = antreDompetChain([{ chain: "solana", wallet: "WBaru1" }, { chain: "solana", wallet: "WRugiBasi" }, { chain: "solana", wallet: "WUntungBasi" }, { chain: "solana", wallet: "WPilihanBaru", prioritas: true }], KINI, db23);
+  uji("bagusDompetChain (jalur cepat tanpa JSON) = penilaianDompet().bagus: UNTUNG 30 jam ya, 50 jam tidak, RUGI tidak, chain lain tidak",
+    bagusDompetChain("solana", "WUntungBasi", db23, KINI) === penilaianDompet("solana", "WUntungBasi", db23, KINI).bagus && bagusDompetChain("solana", "WUntungBasi", db23, KINI)
+    && !bagusDompetChain("solana", "WUntungBasi", db23, KINI + 20 * 3_600_000) && !bagusDompetChain("solana", "WRugiBasi", db23, KINI) && !bagusDompetChain("bsc", "WUntungBasi", db23, KINI));
+  uji("antre: pilihan & UNTUNG basi dulu, lalu belum dinilai, lalu RUGI basi", a23.map((x) => x.wallet).join(",") === "WPilihanBaru,WUntungBasi,WBaru1,WRugiBasi", a23);
+  // token dipegang tanpa harga: biaya sisanya ikut bobot tak dinilai → tidak diam-diam UNTUNG
+  const k23 = ringkasWallet({ chain: "solana", wallet: "W23e", fetchedAt: KINI, lengkapHalaman: true, token: [...Array.from({ length: 10 }, () => terjual(10)), tok({ beli: 1, dibeli: 100, biaya: 1000, saldo: 100, usd: null, harga: null })], kejadian: new Map() });
+  uji("10 × +$10 + token dipegang tanpa harga (biaya $1.000) → DATA_KURANG (bukan UNTUNG)", k23.vonis === "DATA_KURANG" && k23.belumTanpaHarga === 1 && k23.dataCukup.alasan.some((a) => /tanpa harga/.test(a)), k23.dataCukup);
+  const k23b = ringkasWallet({ chain: "solana", wallet: "W23f", fetchedAt: KINI, lengkapHalaman: true, token: [...Array.from({ length: 10 }, () => terjual(100)), tok({ beli: 1, dibeli: 100, biaya: 10, saldo: 100, usd: null, harga: null })], kejadian: new Map() });
+  uji("biaya tanpa harga kecil ($10 dari Σ $1.000) → tetap UNTUNG, alasan menyebut token tanpa harga", k23b.vonis === "UNTUNG" && k23b.alasan.some((a) => /dipegang tanpa harga/.test(a)), k23b.alasan);
+  const pR23 = susunPenilaian("solana", "W", { kontrak: { ...kR, belumTerealisasiUsd: null }, umurMs: 0, kedaluwarsa: false, gagalTerakhir: null, gagalPada: null });
+  uji("RUGI dengan belum terealisasi tak diketahui → 'total ?' (bukan angka terealisasi saja)", /total \? \(belum terealisasi tak diketahui\)/.test(pR23.ringkas), pR23.ringkas);
+  // kandidat: dompet_skor INSIDER/ALPHA ikut (gerbang 🧬 kini vonis BELI-SENDIRI-2), BIASA tidak
+  const insS = db23.prepare("INSERT INTO dompet_skor (chain, wallet, kelas, skor, as_of) VALUES (?, ?, ?, ?, ?)");
+  insS.run("solana", "SolInsider23", "INSIDER", 0.9, KINI); insS.run("bsc", "0xalpha23", "ALPHA", 0.5, KINI); insS.run("solana", "SolBiasa23", "BIASA", 0.1, KINI);
+  _resetCachePraPumpUntukUji();
+  const kd23 = kandidatDompetChain(db23);
+  uji("kandidat: dompet_skor INSIDER/ALPHA ikut dinilai (paling akhir), BIASA tidak", kd23.some((k) => k.wallet === "SolInsider23") && kd23.some((k) => k.chain === "bsc" && k.wallet === "0xalpha23") && !kd23.some((k) => k.wallet === "SolBiasa23"), kd23);
+}
 
 console.log(`${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

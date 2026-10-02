@@ -81,6 +81,11 @@ export function gerbangKeamanan(f: TokenFakta, k: Konteks): HasilGerbang {
       bendera.push("DATA_KEAMANAN_TERBATAS");
       hilang.push("status LP (data tidak lengkap)");
     }
+  } else if (r.wajibLpTerkunciAtauBurn && sec && sec.lpLockedOrBurned === null && !launchpad.ya) {
+    // 3 Okt 2026 (temuan peninjau): GMGN tanpa lock_percent & burn_ratio kini = LP TIDAK DIKETAHUI (null), bukan "0 % terkunci" → dulu
+    // ditolak LP_TIDAK_TERKUNCI, sesudah perbaikan gmgnOpen lolos TANPA tanda. Data kosong ≠ aman: ditandai, tidak ditolak (bukan terbukti).
+    if (!bendera.includes("DATA_KEAMANAN_TERBATAS")) bendera.push("DATA_KEAMANAN_TERBATAS");
+    hilang.push("status LP (tidak terbaca)");
   }
 
   if (!sec?.dataLengkap) {

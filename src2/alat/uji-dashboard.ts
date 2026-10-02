@@ -12,9 +12,10 @@ import { getConfig, loadConfig } from "../config.js";
 import { getDb, kvDel, kvGet, kvGetJson, kvSet } from "../db/database.js";
 import { walletFomoTerpercaya } from "../db/fomoWallet.js";
 import { upsertToken } from "../db/repos.js";
+import { ringkasWallet, simpanKontrak, type TokenHoldings } from "../belajar/nilaiDompetChain.js";
 import { initPortfolio } from "../dagang/portofolio.js";
 import { buatApp, startDashboard } from "../dashboard/server.js";
-import { formatTeksCek, formatTeksCekLama, sumberDbCek, susunObjekCek, _resetCacheCekUntukUji, type DsPair, type SumberCek } from "../belajar/cekToken.js";
+import { formatTeksCek, formatTeksCekLama, formatTeksCekV2, sumberDbCek, susunObjekCek, _pasangPengambilCekUntukUji, _resetCacheCekUntukUji, type DsPair, type SumberCek } from "../belajar/cekToken.js";
 import type { GmgnTokenInfo } from "../collectors/gmgnOpen.js";
 import type { SecurityReport } from "../collectors/types.js";
 
@@ -35,6 +36,8 @@ const ENDPOINT = [
   "saran",
   // wallet gabungan (3 Okt 2026)
   "wallet/gabung", "wallet/gabung?filter=kol&chain=solana",
+  // log kartu Telegram (3 Okt 2026, migrasi 167)
+  "kartu", "kartu?jenis=conviction&jam=6&limit=5",
 ];
 // Kunci wajib di objek pembungkus tiap rute baru (bentuk untuk index.html)
 const BENTUK_WAJIB: Record<string, string[]> = {
@@ -45,7 +48,10 @@ const BENTUK_WAJIB: Record<string, string[]> = {
   "trader/validasi": ["pada", "traderInti", "ringkas", "validasi"],
   "wallet/gabung": ["pada", "ringkas", "wallet", "beli24j"],
   "wallet/gabung?filter=kol&chain=solana": ["pada", "ringkas", "wallet", "beli24j"],
-  ringkasan: ["detak"], // 3 Okt 2026: lampu header membaca detak job (penilaian mati di MODE HANYA DATA)
+  ringkasan: ["detak", "hanyaData", "jobTerdaftar"], // 3 Okt 2026: lampu header membaca detak job; lencana "Hanya data"; job terdaftar untuk teks kosong
+  config: ["hanyaData", "chainAktif", "gmgnTrade", "laporan"],
+  kartu: ["pada", "kartu", "perJenis", "perAksi"],
+  "kartu?jenis=conviction&jam=6&limit=5": ["pada", "kartu", "perJenis"],
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -174,6 +180,10 @@ function pasangDataUji(): { tokenId: number; intiLama: string | null } {
   rosterLama = kvGet("dompet_roster");
   const roster = kvGetJson<Array<Record<string, unknown>>>("dompet_roster", []);
   kvSet("dompet_roster", JSON.stringify([...(Array.isArray(roster) ? roster : []), { chain: "bsc", wallet: "0xccc3", nama: "uji_roster (Fomo)", kategori: "🔁" }, { chain: "bsc", wallet: WALLET_DETAIL_UJI, nama: "uji_detail (Fomo)", kategori: "🌱" }]));
+  // 3 Okt 2026 (agen sambung): roster bagus = vonis UNTUNG BELI-SENDIRI-2 per chain → kontrak tiruan untuk 0xccc3 di bsc (dihapus lagi di akhir)
+  let n = 0;
+  const tok = (): TokenHoldings => ({ history_total_buys: 1, history_bought_amount: "100", history_bought_cost: "100", history_sold_amount: "100", history_sold_income: "200", history_total_sells: 1, balance: "0", token: { token_address: `UJI${++n}`, symbol: `U${n}`, price: "1" } });
+  simpanKontrak(db, ringkasWallet({ chain: "bsc", wallet: "0xccc3", fetchedAt: Date.now(), lengkapHalaman: true, token: Array.from({ length: 10 }, tok), kejadian: new Map() }));
   kvDel(`cek_sosial_bsc_${CA_UJI}`);
   return { tokenId: t.id, intiLama };
 }
@@ -184,9 +194,10 @@ function bersihkanDataUji(tokenId: number, intiLama: string | null): void {
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(tabel)) db.prepare(`DELETE FROM ${tabel} WHERE token_id = ?`).run(tokenId);
   }
   db.prepare("DELETE FROM tokens WHERE id = ?").run(tokenId);
-  for (const k of [`runner_${tokenId}`, `rw_state_${tokenId}`, `rw_riwayat_${tokenId}`, `cek_bsc_${CA_UJI}`, `cek_auto_${CA_UJI}`, `cek_sosial_bsc_${CA_UJI}`]) kvDel(k);
+  for (const k of [`runner_${tokenId}`, `rw_state_${tokenId}`, `rw_riwayat_${tokenId}`, `cek_bsc_${CA_UJI}`, `cek_auto_${CA_UJI}`, `cek_base_${CA_UJI}`, `cek_sosial_bsc_${CA_UJI}`]) kvDel(k);
   if (intiLama === null) kvDel("trader_inti"); else kvSet("trader_inti", intiLama);
   if (rosterLama === null) kvDel("dompet_roster"); else kvSet("dompet_roster", rosterLama);
+  db.prepare("DELETE FROM dompet_nilai_chain WHERE chain = 'bsc' AND wallet = '0xccc3'").run();
 }
 function sumberUji(): SumberCek {
   const pada = Date.now();
@@ -196,7 +207,7 @@ function sumberUji(): SumberCek {
   const top: Array<Record<string, unknown>> = [
     { address: "0xaaa1", addr_type: 0, twitter_username: "@" + HANDLE_INTI, name: "", tags: ["kol"], amount_cur: 1000, usd_value: 2100, unrealized_pnl: 0.9, unrealized_profit: 900, realized_profit: 120, avg_cost: 0.0011, buy_volume_cur: 1200, sell_volume_cur: 100 },
     { address: "0xbbb2", addr_type: 0, twitter_username: "", name: HANDLE_FOMO, tags: [], amount_cur: 0, usd_value: 0, unrealized_pnl: 0, unrealized_profit: 0, realized_profit: -40, avg_cost: 0.0016, buy_volume_cur: 300, sell_volume_cur: 260 },
-    { address: "0xccc3", addr_type: 0, twitter_username: "", name: "", wallet_tag_v2: ["smart_degen"], maker_token_tags: ["sniper"], amount_cur: 5000, usd_value: 10_500, unrealized_pnl: 2.1, unrealized_profit: 7000, realized_profit: 0, avg_cost: 0.0007, buy_volume_cur: 3500, sell_volume_cur: 0 },
+    { address: "0xccc3", addr_type: 0, twitter_username: "", name: "", wallet_tag_v2: ["smart_degen"], maker_token_tags: ["sniper"], amount_cur: 5000, usd_value: 10_500, unrealized_pnl: 2.1, unrealized_profit: 7000, realized_profit: 0, avg_cost: 0.0007, buy_volume_cur: 3500, history_bought_cost: 3500, sell_volume_cur: 0 },
     { address: "0xddd4", addr_type: 0, twitter_username: "", name: "", tags: ["fresh_wallet"], amount_cur: 200, usd_value: 420, unrealized_pnl: -0.3, unrealized_profit: -180, realized_profit: 0, avg_cost: 0.003, buy_volume_cur: 600, sell_volume_cur: 0 },
     { address: "0xeee5", addr_type: 2, name: "Pancake pool", amount_cur: 999999, usd_value: 2e6, unrealized_pnl: 0, realized_profit: 0 },
     { address: "0xfff6", addr_type: 0, exchange: "binance", amount_cur: 100, usd_value: 210, unrealized_pnl: 0, realized_profit: 0 },
@@ -246,10 +257,22 @@ function sumberUji(): SumberCek {
       const kurang = wajib ? wajib.filter((k) => !(r.j && typeof r.j === "object" && k in (r.j as object))) : [];
       cek(ok && kurang.length === 0, `/api/v2/${e} → ${r.status} ${r.ms} ms ${bentuk(r.j)}${ok ? "" : " " + r.teks.slice(0, 200)}${kurang.length ? " KURANG: " + kurang.join(",") : ""}`);
       if (e === "config") {
-        const c = r.j as Record<string, Record<string, unknown>>;
-        const bocor = [["dewanAi", "nvidiaApiKey"], ["telegram", "botToken"], ["gmgnTrade", "apiKey"], ["sumberData", "gmgnApiKey"]]
-          .filter(([b, k]) => c[b!] && c[b!]![k!] && c[b!]![k!] !== "(disembunyikan)");
-        cek(bocor.length === 0, bocor.length ? "RAHASIA BOCOR: " + bocor.map((x) => x.join(".")).join(", ") : "rahasia disembunyikan; fomoWallet.rpc = " + String(c.fomoWallet?.rpc));
+        // 3 Okt 2026: DAFTAR IZIN — tidak boleh ada kunci bernama rahasia di mana pun, dan tidak ada blok config utuh (telegram, dashboard, …)
+        const c = r.j as Record<string, unknown>;
+        const kunciBocor: string[] = [];
+        const jalan = (v: unknown, jalur: string): void => {
+          if (!v || typeof v !== "object") return;
+          for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+            const j = jalur ? jalur + "." + k : k;
+            if (/key|kunci|sandi|password|token|secret|hash|rpc|wss|sesi|apiId|pengguna|wallet/i.test(k) && !/^(varianChain)$/.test(k)) kunciBocor.push(j);
+            jalan(x, j);
+          }
+        };
+        jalan(c, "");
+        const teksMentah = JSON.stringify(c);
+        const nilaiRahasia = [cfg.dashboard.kataSandi, cfg.telegram.botToken, cfg.gmgnTrade.apiKey, cfg.sumberData.gmgnApiKey, cfg.dewanAi.nvidiaApiKey].filter((x): x is string => typeof x === "string" && x.length >= 6);
+        const nilaiBocor = nilaiRahasia.filter((x) => teksMentah.includes(x)).length;
+        cek(kunciBocor.length === 0 && nilaiBocor === 0 && !("telegram" in c) && !("dashboard" in c) && !("sumberData" in c), kunciBocor.length || nilaiBocor ? "RAHASIA BOCOR: " + kunciBocor.join(", ") + (nilaiBocor ? ` · ${nilaiBocor} nilai rahasia ditemukan` : "") : `config daftar izin: ${Object.keys(c).join(", ")} (${teksMentah.length} byte, tanpa kunci/sandi/token)`);
       }
     } catch (err) { gagal++; console.log(`GAGAL /api/v2/${e} → ${String(err)}`); }
   }
@@ -264,12 +287,37 @@ function sumberUji(): SumberCek {
     cek(salah.status === 400, `/api/v2/cek/bsc/bukan-alamat → ${salah.status} (harus 400)`);
     const chainSalah = await panggil("GET", `/api/v2/cek/eth/${CA_UJI}`);
     cek(chainSalah.status === 400, `/api/v2/cek/eth/… → ${chainSalah.status} (harus 400)`);
-    if (!tanpaJaringan) {
-      // CA fiktif tidak punya pair di DexScreener → 404 dengan objek pembungkus (memanggil jaringan: 3 chain EVM)
+    // 3 Okt 2026: TANPA jaringan — pengambil Cek CA tiruan (DexScreener & GMGN tidak dipanggil sungguhan). tanpaJaringan tetap diterima.
+    void tanpaJaringan;
+    {
+      const kosongGmgn = async () => ({ data: null, galat: "GMGN kode 404 (token tidak ada)" });
+      _pasangPengambilCekUntukUji({ dex: async () => ({ pair: null, galat: null }), info: kosongGmgn, sec: kosongGmgn, top: kosongGmgn, holders: kosongGmgn });
       const tdk = await panggil("GET", `/api/v2/cek/auto/${CA_UJI}`);
       const jt = tdk.j as { ok?: boolean; cek?: unknown; alasan?: string };
-      cek(tdk.status === 404 && jt.ok === false && jt.cek === null, `/api/v2/cek/auto/${CA_UJI.slice(0, 10)}… → ${tdk.status} ${tdk.ms} ms ${bentuk(tdk.j)} (${jt.alasan ?? ""})`);
-    } else console.log("LEWAT /api/v2/cek/auto (--tanpa-jaringan)");
+      cek(tdk.status === 404 && jt.ok === false && jt.cek === null, `/api/v2/cek/auto/${CA_UJI.slice(0, 10)}… (tiruan: tanpa pair) → ${tdk.status} ${bentuk(tdk.j)} (${jt.alasan ?? ""})`);
+      const man = await panggil("GET", `/api/v2/cek/base/${CA_UJI}?segar=1`);
+      const jm = man.j as { ok?: boolean; cek?: unknown; alasan?: string };
+      cek(man.status === 404 && jm.cek === null && /tidak ditemukan di chain ini \(base\)/.test(jm.alasan ?? ""), `/api/v2/cek/base/… chain manual tanpa pair → ${man.status} "${jm.alasan ?? ""}" (bukan 200 objek kosong)`);
+      _pasangPengambilCekUntukUji({ dex: async () => ({ pair: null, galat: "DexScreener HTTP 503" }), info: kosongGmgn, sec: kosongGmgn, top: kosongGmgn, holders: kosongGmgn });
+      const rusak = await panggil("GET", `/api/v2/cek/auto/${CA_UJI}?segar=1`);
+      cek(rusak.status === 502 && /DexScreener gagal/.test((rusak.j as { alasan?: string }).alasan ?? ""), `/api/v2/cek/auto/… DexScreener gagal semua → ${rusak.status} (sumber gagal ≠ tidak ditemukan)`);
+      // ditemukan (pair tiruan) tetapi GMGN top trader GAGAL → 200, sumber terlihat, dataWallet SEBAGIAN; panggilan kedua dari cache → dariCache
+      _pasangPengambilCekUntukUji({
+        dex: async (chain) => ({ pair: chain === "bsc" ? { chainId: "bsc", priceUsd: "0.0021", marketCap: 210_000, liquidity: { usd: 42_000 }, baseToken: { symbol: "UJICEK" } } : null, galat: null }),
+        info: kosongGmgn, sec: async () => ({ data: null, galat: "HTTP 500 untuk /v1/token/security" }),
+        top: async () => ({ data: null, galat: "HTTP 429 untuk /v1/market/token_top_traders" }), holders: async () => ({ data: [], galat: null }),
+      });
+      kvDel(`cek_auto_${CA_UJI}`);
+      const ada = await panggil("GET", `/api/v2/cek/auto/${CA_UJI}`);
+      const ja = ada.j as { ok?: boolean; cek?: { chain: string; deteksi?: { otomatis: boolean }; sumber?: Array<{ nama: string; ok: boolean; dariCache: boolean }>; dataWallet?: { status: string } } };
+      const sumberGagal = (ja.cek?.sumber ?? []).filter((x) => !x.ok).map((x) => x.nama);
+      cek(ada.status === 200 && ja.cek?.chain === "bsc" && ja.cek.deteksi?.otomatis === true && ja.cek.dataWallet?.status === "SEBAGIAN" && sumberGagal.join(",") === "GMGN token info,GMGN keamanan,GMGN top trader", `/api/v2/cek/auto/… (tiruan: pair bsc) → ${ada.status} terdeteksi ${ja.cek?.chain}, dataWallet ${ja.cek?.dataWallet?.status}, sumber gagal: ${sumberGagal.join(", ")}`);
+      const ada2 = await panggil("GET", `/api/v2/cek/auto/${CA_UJI}`);
+      const ja2 = ada2.j as { dariCache?: boolean; cek?: { sumber?: Array<{ dariCache: boolean }> } };
+      cek(ada2.status === 200 && ja2.dariCache === true && (ja2.cek?.sumber ?? []).length > 0 && (ja2.cek?.sumber ?? []).every((x) => x.dariCache), `/api/v2/cek/auto/… ulang ≤ 60 dtk → dariCache, tiap sumber ditandai dariCache`);
+      kvDel(`cek_auto_${CA_UJI}`); kvDel(`cek_base_${CA_UJI}`);
+      _pasangPengambilCekUntukUji(null);
+    }
     // Pantau: token sudah ada di DB → tanpa jaringan
     const p1 = await panggil("POST", `/api/v2/pantau/bsc/${CA_UJI}`);
     const jp1 = p1.j as { ok?: boolean; tokenId?: number; sudahDipantau?: boolean; baru?: boolean; sejak?: number };
@@ -327,9 +375,17 @@ function sumberUji(): SumberCek {
 
     // ---------- 3 Okt 2026: Cek CA V2 (filter, wallet bagus, sosial) & wallet gabungan ----------
     console.log("\n— Cek CA V2 & wallet gabungan —");
-    cek(o.filter.item.length > 0 && o.filter.item.every((i) => ["LOLOS", "GAGAL", "PERINGATAN", "TIDAK_TAHU"].includes(i.hasil)), `filter: ${o.filter.item.length} item, lolos ${o.filter.lolos}, ${o.filter.item.map((i) => `${i.kunci}=${i.hasil}`).join(" ")}`);
+    cek(o.filter.item.length > 0 && o.filter.item.every((i) => ["LOLOS", "GAGAL", "PERINGATAN", "SEBAGIAN", "TIDAK_TAHU"].includes(i.hasil)), `filter: ${o.filter.item.length} item, lolos ${o.filter.lolos}, ${o.filter.item.map((i) => `${i.kunci}=${i.hasil}`).join(" ")}`);
     const wr = o.walletBagus.daftar.find((x) => x.wallet === "0xccc3");
     cek(!!wr && wr.mcMasuk === 70_000 && wr.untungPct !== null && Math.abs(wr.untungPct - 200) < 1e-9 && wr.status === "pegang" && wr.sumber.includes("roster"), `walletBagus: roster uji 0xccc3 di dalam — MC masuk ${wr?.mcMasuk}, untung ${wr?.untungPct?.toFixed(0)} %, status ${wr?.status} (nRoster ${o.walletBagus.nRoster})`);
+    cek(wr?.penilaian?.vonis === "UNTUNG" && wr.penilaian.dicekPada !== null && wr.floatingPct !== null && o.walletBagus.ringkas.nMemegang === 1 && typeof o.walletBagus.ringkas.nPerluPembaruan === "number" && /kualitas bsc: ✅ untung beli sendiri di bsc/.test(formatTeksCekV2(o)),
+      `walletBagus: penilaian ${wr?.penilaian?.vonis} (dicek ${wr?.penilaian?.dicekPada}), floating ${wr?.floatingPct?.toFixed(0)} %, ${o.walletBagus.ringkas.nMemegang} masih memegang · ${o.walletBagus.ringkas.nPerluPembaruan} perlu pembaruan, teks /cek memuat 'kualitas bsc: ✅'`);
+    const gb = await panggil("GET", "/api/v2/wallet/gabung?filter=semua&chain=bsc");
+    const jgb = gb.j as { ringkas?: { perVonis?: Record<string, number>; punyaVonis?: number }; wallet?: Array<{ wallet: string; penilaian?: { vonis?: string; label?: string; dicekPada?: number | null; metode?: string; angka?: unknown } }> };
+    const wgb = jgb.wallet?.find((x) => x.wallet === "0xccc3");
+    cek(gb.status === 200 && wgb?.penilaian?.vonis === "UNTUNG" && wgb.penilaian.metode === "BELI-SENDIRI-2" && typeof wgb.penilaian.label === "string" && wgb.penilaian.angka !== null && (jgb.ringkas?.perVonis?.UNTUNG ?? 0) >= 1
+      && (jgb.wallet ?? []).every((x) => x.penilaian && typeof x.penilaian.vonis === "string"),
+      `/api/v2/wallet/gabung?filter=semua&chain=bsc: tiap wallet membawa penilaian; 0xccc3 ${wgb?.penilaian?.vonis} "${wgb?.penilaian?.label?.slice(0, 60)}", perVonis ${JSON.stringify(jgb.ringkas?.perVonis)}`);
     cek(o.sosialTautan !== undefined && o.sosialTautan.x === null, `sosialTautan: x ${o.sosialTautan?.x}, sumber ${o.sosialTautan?.sumber.join(",")}`);
     kvSet(`cek_bsc_${CA_UJI}`, JSON.stringify({ pada: Date.now(), cek: o }));
     const so = await panggil("GET", `/api/v2/cek/bsc/${CA_UJI}/sosial`);
@@ -349,6 +405,13 @@ function sumberUji(): SumberCek {
     const rk2 = await panggil("GET", "/api/v2/ringkasan");
     const detak = (rk2.j as { detak?: { terakhirPada: number | null; nJob: number; nGagalBeruntun: number } }).detak;
     cek(!!detak && typeof detak.nJob === "number" && typeof detak.nGagalBeruntun === "number" && (detak.terakhirPada === null || typeof detak.terakhirPada === "number"), `ringkasan.detak = ${JSON.stringify(detak)}`);
+    const hd = (rk2.j as { hanyaData?: { aktif: boolean; nJobIzin: number }; jobTerdaftar?: unknown }).hanyaData;
+    cek(!!hd && typeof hd.aktif === "boolean" && typeof hd.nJobIzin === "number" && Array.isArray((rk2.j as { jobTerdaftar?: unknown }).jobTerdaftar), `ringkasan.hanyaData = ${JSON.stringify(hd)} (lencana kepala "Hanya data")`);
+    const k400 = await panggil("GET", "/api/v2/kartu?chain=eth");
+    const ka400 = await panggil("GET", "/api/v2/kartu?aksi=terbang");
+    cek(k400.status === 400 && ka400.status === 400, `/api/v2/kartu?chain=eth → ${k400.status}, ?aksi=terbang → ${ka400.status} (harus 400)`);
+    cek(/id="modeBadge"/.test(html) && /if \(r\.hanyaData && r\.hanyaData\.aktif\) \{ b\.textContent = "Hanya data"/.test(html), "index.html: lencana kepala membaca hanyaData dari server (bukan 'AKTIF' polos)");
+    cek(/blokSumberCek/.test(html) && /terdeteksi: /.test(html) && /SEBAGIAN: "SEBAGIAN"/.test(html) && /tidak dicek \(EVM\)/.test(html), "index.html: status sumber, 'terdeteksi: <chain>', filter SEBAGIAN, mint EVM 'tidak dicek'");
   } finally {
     bersihkanDataUji(tokenId, intiLama);
     await app.close();

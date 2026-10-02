@@ -6,9 +6,16 @@
 import Database from "better-sqlite3";
 import { jalankanMigrasiKe, _pakaiDbUntukUji, kvGet, kvSet, kvGetJson, kvSetJson } from "../db/database.js";
 import { onNotifyPipa } from "../events.js";
-import { topTierTick } from "../belajar/topTier.js";
+import { topTierTick, susunKartuTopTier, type DataKartuTopTier } from "../belajar/topTier.js";
 import { susunKartuConviction, susunUpdate, topikConviction, type AktifConviction, type DataKartuConviction, type HasilSaringan, type PeristiwaUpdate } from "../belajar/conviction.js";
 import { _resetCachePenilai, sudahTopTier, tandaiTopTier, type PosisiWallet, type VonisHandle } from "../belajar/penilaiWalletTelegram.js";
+import { normWallet, ringkasWallet, simpanKontrak, susunPenilaian, type TokenHoldings } from "../belajar/nilaiDompetChain.js";
+
+// kontrak BELI-SENDIRI-2 UNTUNG tiruan (ringkasWallet asli, fetchedAt sekarang) — wallet bagus = vonis UNTUNG per chain
+let nTok = 0;
+const tokTerjual = (u: number): TokenHoldings => ({ history_total_buys: 1, history_bought_amount: "100", history_bought_cost: "100", history_sold_amount: "100", history_sold_income: String(100 + u), history_total_sells: 1, balance: "0", token: { token_address: `T${++nTok}`, symbol: `S${nTok}`, price: "1" } });
+const untung = (db: Database.Database, chain: string, wallet: string) =>
+  simpanKontrak(db, ringkasWallet({ chain, wallet: normWallet(chain, wallet), fetchedAt: Date.now(), lengkapHalaman: true, token: Array.from({ length: 10 }, () => tokTerjual(100)), kejadian: new Map() }));
 
 let lulus = 0, gagal = 0;
 const uji = (n: string, ok: boolean, d?: unknown) => { if (ok) { lulus++; console.log(`  ✓ ${n}`); } else { gagal++; console.log(`  ✗ ${n}`, d === undefined ? "" : JSON.stringify(d)); } };
@@ -49,15 +56,18 @@ console.log("== topTierTick: hanya beli wallet bagus yang dikirim ==");
   bc.run("degentape", 77, "anonwallet", TOK3, T - M, 60_000);
   bc.run("copyfomo", 5, "frankdegods", TOK4, T - 2 * M, 70_000);
   tandaiTopTier("solana", W_FRANK, TOK4, T - 5 * M); // ⭐ jalur wallet sudah mengirim beli ini
+  for (const w of [W_FRANK, W_LAIN, W_DT]) untung(db, "solana", w);
+  al.run(6, T - 8 * M, "pausLain", TOK1, 300, 82_000); // handle roster dengan wallet UNTUNG → KOL lain dirinci
+  _resetCachePenilai();
   kvSet("toptier_kursor", "0");
   const dipanggil: string[] = [];
   const saringPalsu = async (_chain: string, ca: string): Promise<HasilSaringan> => {
     dipanggil.push(ca);
     return { lolos: true, alasan: [], label: ["global fee 1.2 SOL/$10k ✅"], mcap: 120_000, umurMenit: 40, newPair: true, symbol: "TOK", harga: 0.00012, suplai: 1e9,
       traders: [
-        { address: W_FRANK, avg_cost: 0.000093, amount_cur: 1000, buy_volume_cur: 1200, sell_tx_count_cur: 0, unrealized_pnl: 0.29 },
-        { address: W_LAIN, avg_cost: 0.00005, amount_cur: 10, buy_volume_cur: 300, sell_tx_count_cur: 1 },
-        { address: W_DT, avg_cost: 0.00006, amount_cur: 5, buy_volume_cur: 450, sell_tx_count_cur: 0 },
+        { address: W_FRANK, avg_cost: 0.000093, amount_cur: 10_000_000, history_bought_cost: 1200, buy_volume_cur: 1200, sell_tx_count_cur: 0, unrealized_pnl: 0.29 },
+        { address: W_LAIN, avg_cost: 0.00005, amount_cur: 5_000_000, history_bought_cost: 300, sell_tx_count_cur: 1 },
+        { address: W_DT, avg_cost: 0.00006, amount_cur: 7_000_000, history_bought_cost: 450, sell_tx_count_cur: 0 },
       ] };
   };
   const out = await topTierTick(T, { saring: saringPalsu });
@@ -70,10 +80,12 @@ console.log("== topTierTick: hanya beli wallet bagus yang dikirim ==");
   uji("topik topTier", kartu.every((k) => k.topik === "topTier"), kartu.map((k) => k.topik));
   uji("judul: 🏆 TOP TIER · WALLET BAGUS · $TOK · NEW PAIR", k1.includes("🏆 <b>TOP TIER · WALLET BAGUS · $TOK</b> · SOLANA · MC 120k · umur 40 mnt · NEW PAIR"), k1);
   uji("baris beli: kategori, sumber roster, $ beli, MC beli, floating", k1.includes("<b>frankdegods</b> 🔁 (leaderboard Fomo · wallet 7vKG…b6) BELI PERTAMA <b>$1,2rb</b> di MC 95k · 3 mnt lalu · via copyfomo · floating +26%"), k1);
-  uji("identitas: kelas A + X terkonfirmasi", k1.includes("identitas: kelas A (runner 35%, n20) · X @frankdegods ✔"), k1);
+  uji("kualitas per chain: vonis BELI-SENDIRI-2 wallet itu dengan angka", k1.includes("   kualitas solana: ✅ untung beli sendiri di solana +$1,0 rb (10 token terjual, tanpa terbaik +$900)"), k1);
+  uji("identitas: kelas A hanya KETERANGAN statistik + X terkonfirmasi", k1.includes("identitas: 🅰 statistik harga sesudah alert: kelas A (runner 35%, n20) · X @frankdegods ✔"), k1);
   uji("GMGN: MC masuk 93k, floating +29%, pegang (selisih 2% → tanpa ⚠)", k1.includes("GMGN: masuk MC 93k · floating +29% · 🟢 pegang") && !k1.includes("data beda"), k1);
-  uji("wallet bagus lain di token ini (roster lain, bukan frank sendiri)", k1.includes("⭐ wallet bagus lain di token ini: 2") && k1.includes("💎 pausLain (leaderboard Fomo)") && !k1.includes("🔁 frankdegods (leaderboard Fomo):"), k1);
-  uji("KOL lain: kelas A dirinci, tak dikenal hanya dihitung", k1.includes("🅰 quanterty — kelas A (runner 44%, n25)") && k1.includes("❓ 1 lainnya tidak dikenal") && !k1.includes("siapaini"), k1);
+  uji("wallet bagus lain di token ini (roster lain, bukan frank sendiri) + vonis per wallet", k1.includes("⭐ wallet bagus lain di token ini: 2") && k1.includes("💎 pausLain (leaderboard Fomo)") && !k1.includes("🔁 frankdegods (leaderboard Fomo):") && k1.includes("🟠 sebagian dijual (bukan keluar) · ✅ untung beli sendiri di solana"), k1);
+  uji("KOL lain: wallet UNTUNG dirinci (pausLain); kelas A tanpa wallet bagus (quanterty) & tak dikenal hanya dihitung",
+    k1.includes("• ⭐💎 pausLain — ✅ untung beli sendiri di solana") && !k1.includes("quanterty —") && k1.includes("❓ 2 lainnya belum terbukti di solana") && !k1.includes("siapaini"), k1);
   const k3 = kartu.find((k) => k.teks.includes(TOK3))?.teks ?? "";
   uji("degentape: wallet_chain baris itu anggota roster → kartu (⚡ snipeDt), $ beli dari dt_tape", k3.includes("<b>anonwallet</b> ⚡ (leaderboard Fomo · wallet DtWa…C3) BELI PERTAMA <b>$450</b>"), k3);
   uji("anti-dobel ⭐: wallet ditandai sesudah kartu", sudahTopTier("solana", W_FRANK, TOK1, T + M) && sudahTopTier("solana", W_DT, TOK3, T + M));
@@ -123,8 +135,8 @@ console.log("== susunKartuConviction: identitas, data kita vs GMGN, pembeli tak 
   uji("GMGN: masuk MC 176k · floating +134% · realisasi $0 · pegang (selisih kecil tanpa ⚠)", t.includes("   GMGN: masuk MC 176k · floating +134% · realisasi $0 · 🟢 pegang\n"), t);
   uji("selisih data kita 230k vs GMGN 176k → [⚠ data beda 31%]", t.includes("[⚠ data beda 31%]"), t);
   uji("handle bagus tanpa wallet dikenal → 'GMGN: wallet belum dikenal'", t.includes("   GMGN: wallet belum dikenal"), t);
-  uji("tanpa wallet roster → baris ⚪ 0 dari 111", t.includes("⚪ tidak ada wallet bagus roster di dalam (0 dari 111)"), t);
-  uji("kelas B di baris 🧾 dengan identitas", t.includes("🧾 juga beli 24 j (kelas B, tidak dihitung): 🅱 bebe — kelas B (runner 22%, n9) · via copyfomo"), t);
+  uji("tanpa wallet bagus → baris ⚪ 0 dari 111 wallet bagus solana", t.includes("⚪ tidak ada wallet bagus di dalam (0 dari 111 wallet bagus solana: vonis untung per chain / pilihan boss)"), t);
+  uji("vonis B (untung belum terbukti) di baris 🧾 dengan identitas", t.includes("🧾 juga beli 24 j (untung belum terbukti, tidak dihitung): 🅱 bebe — kelas B (runner 22%, n9) · via copyfomo"), t);
   uji("pembeli tak dikenal/buruk → SATU baris ❓ berlabel", t.includes("❓ 3 pembeli lain TIDAK dihitung: abc (🗑 rapor sampah (n12)), def (❓ data kurang), ghi (❓ tak dikenal)"), t);
   uji("tidak ada lagi 'dibeli oleh' orang tak dikenal sebagai baris penuh", !/\n• (abc|def|ghi)/.test(t) && !t.includes("KOL di dalam"), t);
   const tt = susunKartuConviction({ ...d, topik: "topTier", nPembeliBagus: 1, lain: [], maksLainTampil: 0 });
@@ -134,7 +146,33 @@ console.log("== susunKartuConviction: identitas, data kita vs GMGN, pembeli tak 
   uji("kartu trader inti tanpa roster: keterangan ⚪ tepat di bawah pemicu", bi[1] === d.pemicu[0] && bi[2]!.startsWith("⚪ <b>tanpa wallet bagus roster</b> — tetap dikirim karena intix"), bi.slice(0, 4));
   const dompet: PosisiWallet = { nama: "7vKG…b6", kategori: "💎", wallet: "7vKGqq", sumberRoster: "pilihan", sumber: "gmgn", mcMasuk: 95_000, beliUsd: 1100, nilaiKini: null, untung: null, realisasi: null, floatingPct: 330, status: "pegang", sejak: null };
   const td = susunKartuConviction({ ...d, dompet: [dompet], walletMilik: new Map([["7vKGqq", "frank"]]) });
-  uji("blok ⭐ WALLET BAGUS DI DALAM + pemilik handle", td.includes("⭐ <b>WALLET BAGUS DI DALAM: 1</b> · conviction SEDANG · pegang 1 · keluar 0") && td.includes("   💎 7vKG…b6 (pilihan boss): masuk MC 95k · beli $1,1rb · floating +330% · 🟢 pegang · = frank"), td);
+  uji("blok ⭐ WALLET BAGUS DI DALAM + pemilik handle (modal, floating, status)", td.includes("⭐ <b>WALLET BAGUS DI DALAM: 1</b> · conviction SEDANG · pegang 1 · keluar 0") && td.includes("   💎 7vKG…b6 (pilihan boss): masuk MC 95k · modal $1,1rb · floating +330% · 🟢 pegang · = frank"), td);
+  const bot: PosisiWallet = { ...dompet, wallet: "botW", sumber: "bot", status: "?" };
+  const tb = susunKartuConviction({ ...d, dompet: [dompet, bot], walletMilik: new Map() });
+  uji("status tak terbaca (bot) tidak dihitung pegang: 'pegang 1 · keluar 0 · status tak terbaca 1'", tb.includes("pegang 1 · keluar 0 · status tak terbaca 1"), tb);
+  // 3 Okt 2026 (temuan peninjau): GMGN gagal = "belum diketahui", keluar penuh tidak dihitung, jual sebagian berlabel, tanpa klaim palsu
+  const tg = susunKartuConviction({ ...d, takTerbaca: ["top trader GMGN: HTTP 503"], gmgnGagal: "HTTP 503 /v1/market/token_top_traders" });
+  uji("GMGN gagal → '❔ saringan tidak lengkap' (bukan ✅) & '❔ wallet bagus di dalam belum diketahui' (bukan ⚪ tidak ada)",
+    tg.includes("❔ <b>saringan tidak lengkap</b> — tak terbaca: top trader GMGN: HTTP 503") && !tg.includes("✅ lolos saringan") && tg.includes("❔ wallet bagus di dalam <b>belum diketahui</b>") && !tg.includes("⚪ tidak ada wallet bagus di dalam"), tg);
+  const tk = susunKartuConviction({ ...d, sudahKeluar: [{ handle: "kabur", vonis: vA, alasan: "alert jual habis (bag sold all)" }],
+    pembeliBagus: [{ ...d.pembeliBagus[0]!, jualSebagian: 0.7, posisiKita: { handle: "quanterty", nBeli: 3, usdBeli: 2400, nJual: 1, usdJual: 600, mcRataBeli: 180_000, resmi: null } }] });
+  uji("pembeli bagus yang keluar penuh → baris '🔴 sudah keluar penuh (tidak dihitung)'", tk.includes("🔴 sudah keluar penuh (tidak dihitung): kabur — alert jual habis (bag sold all)"), tk);
+  uji("jual sebagian → '🟠 jual sebagian (bukan keluar, sisa ±70%)' di baris data kita", tk.includes("🟠 jual sebagian (bukan keluar, sisa ±70%)"), tk);
+  const t0 = susunKartuConviction({ ...d, topik: "topTier", nPembeliBagus: 0 });
+  uji("topik topTier tanpa pembeli bagus → 'tanpa trader bagus terbukti' (bukan klaim '1 trader bagus')", t0.startsWith("🏆 <b>TRADER · $SYM</b> · tanpa trader bagus terbukti"), t0.split("\n")[0]);
+  const gT: PosisiWallet = { ...dompet, wallet: "trfW", floatingPct: null, realisasi: null, dariTransfer: true };
+  const tT = susunKartuConviction({ ...d, pembeliBagus: [{ ...d.pembeliBagus[0]!, gmgn: gT }] });
+  uji("GMGN posisi dari transfer → '📦 dari transfer (floating/realisasi tidak dihitung)'", tT.includes("📦 dari transfer (floating/realisasi tidak dihitung)"), tT);
+  const penU = susunPenilaian("solana", "7vKGqq", null);
+  const dTT: DataKartuTopTier = { sym: "TOK", chain: "solana", ca: "CA1", mcKini: 120_000, umurMenit: 40, newPair: false, handle: "frank",
+    wallet: { chain: "solana", wallet: "7vKGqq", nama: "frank", kategori: "🔁", sumber: "fomo", skor5: null, cielo: null, penilaian: { ...penU, vonis: "UNTUNG", bagus: true, label: "✅ untung" }, bagus: true, alasanBagus: "✅ untung" },
+    pilihanPemilik: false, usdBeli: 1000, mcBeli: 100_000, menitLalu: 3, sumber: "copyfomo", vonis: vA, profil: null, gmgn: null, saringan: { dijalankan: true, label: [] },
+    batasSelisihPct: 25, lainDompet: [], kolLainBaris: [], nKolLainTakDikenal: 0, thesis: [] };
+  const kT = susunKartuTopTier({ ...dTT, saringan: { dijalankan: true, label: [], takTerbaca: ["top trader GMGN: HTTP 429"], tradersGagal: "HTTP 429" }, gmgn: null });
+  uji("TOP TIER: top trader gagal → 'GMGN: ❔ belum diketahui' (bukan 'wallet tak di top 100') + saringan tidak lengkap",
+    kT.includes("GMGN: ❔ belum diketahui (top trader GMGN gagal: HTTP 429)") && !kT.includes("wallet tak di top 100") && kT.includes("❔ <b>saringan tidak lengkap</b>"), kT);
+  const kP = susunKartuTopTier({ ...dTT, wallet: { ...dTT.wallet!, alasanBagus: "pilihan boss", penilaian: { ...dTT.wallet!.penilaian!, bagus: false, vonis: "RUGI", label: "📉 rugi beli sendiri di solana" } } });
+  uji("TOP TIER: pilihan boss bervonis RUGI → judul 'PILIHAN BOSS', bukan 'WALLET BAGUS'", kP.includes("TOP TIER · PILIHAN BOSS ·") && !kP.includes("WALLET BAGUS ·"), kP.split("\n")[0]);
 }
 
 console.log("== susunUpdate bervonis ==");
@@ -147,7 +185,7 @@ console.log("== susunUpdate bervonis ==");
   const vonis = (h: string) => (h === "frank" ? { tampil: true, label: "⭐🔁 wallet bagus" } : { tampil: false, label: "❓ tak dikenal" });
   const b = susunUpdate(ev, new Map([["frank", 2]]), {}, new Map(), new Map(), vonis);
   uji("pembeli bagus dirinci dengan label asal", b[0] === "➕ <b>frank ⭐🔁 wallet bagus</b> tambah posisi (beli ke-3) $900 · MC 300k", b);
-  uji("sisanya satu baris '+2 pembeli lain tidak dikenal (beli 1, jual 1)'", b.length === 2 && b[1] === "+2 pembeli lain tidak dikenal (beli 1, jual 1)", b);
+  uji("sisanya satu baris '+2 pembeli lain tidak dihitung (…; beli 1, jual 1)'", b.length === 2 && b[1] === "+2 pembeli lain tidak dihitung (belum terbukti bagus di chain ini; beli 1, jual 1)", b);
   uji("hanya orang tak dikenal → tidak ada kartu update", susunUpdate(ev.slice(1), new Map(), {}, new Map(), new Map(), vonis).length === 0);
   uji("tanpa vonis → perilaku lama (3 baris)", susunUpdate(ev, new Map()).length === 3);
 }

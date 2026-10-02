@@ -3,9 +3,9 @@
 // (semuanya sudah masuk buku_call) → saringan pertama yang sama dengan Conviction → kartu ke topik topTier.
 // Top tier = kv trader_inti ∪ config conviction.kolBagus ∪ config topTier.tambahan ∪ rapor KOL berlabel "bagus".
 // Token yang ditolak saringan tidak dikirim (hanya dihitung, sama seperti Conviction).
-// 3 Okt 2026 (boss: "top tier trader itu wallet bagus kalo beli yang dikirim ke sana"): hanya beli trader yang WALLET-nya ada di roster
-// wallet bagus (kv dompet_pilihan ∪ dompet_roster; handle lewat fomo_wallet dipercaya, degentape lewat wallet_chain baris itu) atau
-// topTier.tambahan (pilihan pemilik). Trader daftar lama tanpa wallet roster TIDAK memanggil GMGN — dihitung kv toptier_bukan_roster_<tgl>.
+// 3 Okt 2026 (boss: "top tier trader itu wallet bagus kalo beli yang dikirim ke sana"): hanya beli trader yang WALLET-nya BAGUS di chain
+// token itu (penilaiWalletTelegram.rosterBagus: vonis UNTUNG BELI-SENDIRI-2 per chain, atau pilihan boss; handle lewat fomo_wallet
+// "dipercaya", degentape lewat wallet_chain baris itu) atau topTier.tambahan (pilihan pemilik). Kelas A / inti = keterangan statistik. Trader daftar lama tanpa wallet roster TIDAK memanggil GMGN — dihitung kv toptier_bukan_roster_<tgl>.
 // Kartu: kategori & sumber wallet, $ beli, MC beli → kini (floating), identitas (kelas/inti/X/Fomo), posisi GMGN, wallet bagus lain, KOL
 // lain hanya yang dikenal. Sesudah kirim: anti-dobel dengan kartu ⭐ (tandaiTopTier) + 🔔 UPDATE TRADER (conviction_aktif topik topTier).
 // daftarTopTier() TIDAK diubah (gerbang degentape ⚡ EARLY bergantung padanya).
@@ -13,12 +13,12 @@ import { getDb, kvGet, kvSet, kvGetJson, kvSetJson } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { notifyPipa } from "../events.js";
 import { denganTautan } from "../pipa/kartu.js";
-import { saring, type AktifConviction, type HasilSaringan } from "./conviction.js";
+import { saring, teksStatusSaringan, type AktifConviction, type HasilSaringan } from "./conviction.js";
 import { bacaRaporKol } from "./kolRapor.js";
 import { logger } from "../util/logger.js";
 import { ambilPosisi, teksPosisi, ukuranBeliUsd } from "./posisiKol.js";
 import {
-  bagianProfil, bandingkanMc, floatingPct, handleKeRoster, ikonStatus, mcTeks, muatKonteks, normDompet, pctTeks, pendekW, posisiWalletBagus, profilHandle, rosterBagus,
+  bagianProfil, bandingkanMc, floatingPct, handleKeRoster, ikonStatus, labelSumberRoster, labelVonis, mcTeks, muatKonteks, normDompet, pctTeks, pendekW, posisiWalletBagus, profilHandle, rosterBagus,
   sudahTopTier, suplaiDari, tambahDariBot, tandaiTopTier, teksIdentitas, teksPosisiWallet, urutPosisi, usdId, vonisHandle,
   type AnggotaBagus, type PosisiWallet, type ProfilHandle, type VonisHandle,
 } from "./penilaiWalletTelegram.js";
@@ -43,7 +43,9 @@ interface Baris { id: number; sumber: string; msg_id: number | null; caller: str
 export interface DataKartuTopTier {
   sym: string; chain: string; ca: string; mcKini: number | null; umurMenit: number | null; newPair: boolean;
   handle: string; wallet: AnggotaBagus | null; pilihanPemilik: boolean; usdBeli: number | null; mcBeli: number | null; menitLalu: number; sumber: string;
-  vonis: VonisHandle; profil: ProfilHandle | null; gmgn: PosisiWallet | null; saringan: { dijalankan: boolean; label: string[] }; batasSelisihPct: number;
+  vonis: VonisHandle; profil: ProfilHandle | null; gmgn: PosisiWallet | null;
+  /** takTerbaca/tradersGagal (3 Okt 2026): bagian saringan tak terbaca & galat top trader GMGN — "belum diketahui", bukan "tidak ada"; galat = saringan melempar */
+  saringan: { dijalankan: boolean; label: string[]; takTerbaca?: string[]; tradersGagal?: string | null; galat?: string | null }; batasSelisihPct: number;
   lainDompet: PosisiWallet[]; kolLainBaris: string[]; nKolLainTakDikenal: number; thesis: string[];
 }
 
@@ -52,25 +54,31 @@ export function susunKartuTopTier(d: DataKartuTopTier): string {
   const umur = d.umurMenit != null ? ` · umur ${d.umurMenit < 120 ? `${Math.round(d.umurMenit)} mnt` : `${(d.umurMenit / 60).toFixed(1).replace(".", ",")} j`}` : "";
   const w = d.wallet;
   const fl = floatingPct(d.mcBeli, d.mcKini);
-  const asalW = w ? `${w.kategori ? `${w.kategori} ` : ""}(${w.sumber === "pilihan" ? "pilihan boss" : "leaderboard Fomo"} · wallet ${pendekW(w.wallet)})` : "📌 (pilihan pemilik, wallet belum dikenal)";
-  const asalLain = (d.vonis.roster ? d.vonis.asal.slice(1) : d.vonis.asal).filter((x) => !/^(tak dikenal|data kurang)$/.test(x));
+  const asalW = w ? `${w.kategori ? `${w.kategori} ` : ""}(${labelSumberRoster(w.sumber)} · wallet ${pendekW(w.wallet)})` : "📌 (pilihan pemilik, wallet belum dikenal)";
+  // kualitas per chain = penilaian wallet itu (BELI-SENDIRI-2); lolos lewat pengecualian pemilik ditulis terang
+  const kualitas = w?.penilaian ? w.penilaian.label : w ? `❔ belum dinilai di ${d.chain}` : labelVonis(d.vonis);
+  const lewat = w?.alasanBagus?.startsWith("pilihan boss") ? ` · lolos sebagai ${w.alasanBagus}` : "";
+  // wallet yang lolos lewat pengecualian pemilik dan vonisnya BUKAN untung (mis. RUGI) tidak boleh berjudul "WALLET BAGUS"
+  const judulW = w ? (lewat && !w.penilaian?.bagus ? "PILIHAN BOSS" : "WALLET BAGUS") : "PILIHAN PEMILIK";
   const baris = [
-    `🏆 <b>TOP TIER · ${w ? "WALLET BAGUS" : "PILIHAN PEMILIK"} · $${esc(d.sym)}</b> · ${d.chain.toUpperCase()} · MC ${k$(d.mcKini)}${umur}${d.newPair ? " · NEW PAIR" : ""}`,
+    `🏆 <b>TOP TIER · ${judulW} · $${esc(d.sym)}</b> · ${d.chain.toUpperCase()} · MC ${k$(d.mcKini)}${umur}${d.newPair ? " · NEW PAIR" : ""}`,
     `🟢 <b>${esc(d.handle)}</b> ${asalW} BELI PERTAMA${d.usdBeli !== null ? ` <b>${usdId(d.usdBeli)}</b>` : ""}${d.mcBeli ? ` di MC ${k$(d.mcBeli)}` : ""} · ${d.menitLalu} mnt lalu · via ${esc(d.sumber)}${fl !== null ? ` · floating ${pctTeks(fl)}` : ""}`,
-    `   identitas: ${[...asalLain.map(esc), ...bagianProfil(d.profil)].join(" · ") || "hanya wallet bagus (tanpa kelas/inti)"}`,
+    `   kualitas ${d.chain}: ${esc(kualitas)}${lewat ? esc(lewat) : ""}`,
+    `   identitas: ${[...(d.vonis.keterangan ?? []).map(esc), ...bagianProfil(d.profil)].join(" · ") || "tanpa keterangan lain"}`,
   ];
   if (d.gmgn) {
     const g = d.gmgn, beda = bandingkanMc(d.mcBeli, g.mcMasuk, d.batasSelisihPct);
     baris.push(`   GMGN: ${[g.mcMasuk !== null ? `masuk MC ${mcTeks(g.mcMasuk)}` : null, g.floatingPct !== null ? `floating ${pctTeks(g.floatingPct)}` : null, ikonStatus(g.status)].filter(Boolean).join(" · ")}${beda ? `   [${beda}]` : ""}`);
-  } else if (w && d.saringan.dijalankan) baris.push("   GMGN: wallet tak di top 100");
-  baris.push(d.saringan.dijalankan ? `✅ lolos saringan${d.saringan.label.length ? ` · ${d.saringan.label.join(" · ")}` : ""}` : "❔ saringan tidak dijalankan");
+  } else if (w && d.saringan.dijalankan) baris.push(d.saringan.tradersGagal ? `   GMGN: ❔ belum diketahui (top trader GMGN gagal: ${esc(d.saringan.tradersGagal)})` : "   GMGN: wallet tak di top 100");
+  baris.push(d.saringan.dijalankan ? teksStatusSaringan({ lolos: true, label: d.saringan.label, takTerbaca: d.saringan.takTerbaca })
+    : `❔ saringan tidak dijalankan${d.saringan.galat ? ` (gagal: ${esc(d.saringan.galat)})` : ""}`);
   if (d.lainDompet.length) {
     baris.push(`⭐ wallet bagus lain di token ini: ${d.lainDompet.length}`);
     for (const p of d.lainDompet.slice(0, 5)) baris.push(`   ${teksPosisiWallet(p)}`);
   }
   if (d.kolLainBaris.length || d.nKolLainTakDikenal) {
     baris.push("<b>KOL lain di token ini (3 hari):</b>", ...d.kolLainBaris);
-    if (d.nKolLainTakDikenal) baris.push(`❓ ${d.nKolLainTakDikenal} lainnya tidak dikenal`);
+    if (d.nKolLainTakDikenal) baris.push(`❓ ${d.nKolLainTakDikenal} lainnya belum terbukti di ${d.chain} (belum dinilai / bukan wallet bagus)`);
   }
   if (d.thesis.length) baris.push(`📝 thesis: ${d.thesis.join(" | ")}`);
   baris.push(`<code>${d.ca}</code>`);
@@ -130,8 +138,9 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
     out.baru++;
     if (jam.length >= cfg.maksKartuPerJam) continue;
     let s: HasilSaringan | null = null;
+    let galatSaring: string | null = null;
     if (cfg.saringan) {
-      try { s = await sar(r.chain, r.ca, nowMs); } catch (err) { logger.warn({ err: String(err) }, "top tier: saringan gagal"); }
+      try { s = await sar(r.chain, r.ca, nowMs); } catch (err) { galatSaring = String(err).slice(0, 120); logger.warn({ err: String(err) }, "top tier: saringan gagal"); }
       if (s && !s.lolos) { out.ditolak++; const k = `toptier_tolak_${tgl}`; kvSet(k, String(Number(kvGet(k) ?? 0) + 1)); continue; }
     }
     const sym = (r.teks ?? "").match(/\$([A-Za-z0-9_.\-]{1,20})/)?.[1] ?? s?.symbol ?? "?";
@@ -155,7 +164,7 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
       handle: r.caller, wallet: wallets[0] ?? null, pilihanPemilik, usdBeli: ukuranBeliUsd(db, r.sumber, r.msg_id, r.teks), mcBeli: r.mc_teks,
       menitLalu: Math.max(0, Math.round((nowMs - r.pada) / 60_000)), sumber: r.sumber,
       vonis: vonisHandle(r.caller, r.chain, konteks, hRoster), profil: profil.get(h) ?? null, gmgn: gm,
-      saringan: { dijalankan: !!s, label: s?.label ?? [] }, batasSelisihPct: getConfig().conviction.batasSelisihGmgnPct,
+      saringan: { dijalankan: !!s, label: s?.label ?? [], takTerbaca: s?.takTerbaca ?? [], tradersGagal: s?.tradersGagal ?? null, galat: galatSaring }, batasSelisihPct: getConfig().conviction.batasSelisihGmgnPct,
       lainDompet, kolLainBaris: dikenal.slice(0, 6).map((x) => `• ${teksIdentitas(x.p.handle, x.v, profil.get(x.p.handle.toLowerCase()))}: ${teksPosisi(x.p, mcKini, nowMs)}`),
       nKolLainTakDikenal: vLain.length - dikenal.length, thesis: thesis.map((t) => `${esc(t.caller)}: "${esc(t.teks.slice(0, 90))}"`),
     });

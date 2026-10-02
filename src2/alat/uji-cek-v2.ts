@@ -8,13 +8,17 @@
 // wallet di top 100, KOL lain belum terbukti, thesis per handle); tautanSosial (DexScreener info + GMGN link + URL status + komunitas);
 // petakanStatusesFx (retweet diabaikan, urutan acak); vonisProyek (5 vonis); cekSosialToken (mock, cache kv); formatTeksCekV2 (urutan
 // blok FILTER → WALLET BAGUS → 𝕏 & PROYEK → Caller → tautan; tanpa "👥 Top"; tanpa HTML); pecahTeksTelegram.
+// Bagian 5 (3 Okt 2026): kontrak SEBAGIAN / mint EVM "tidak dicek", LP kosong = null, status sumber & dataWallet, 404 chain manual,
+// 502 sumber gagal — DexScreener & GMGN lewat _pasangPengambilCekUntukUji (tiruan, tanpa jaringan).
 import Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe } from "../db/database.js";
-import { filterCek, formatTeksCekV2, pecahTeksTelegram, susunObjekCek, susunWalletBagusCek, type DsPair, type SumberCek } from "../belajar/cekToken.js";
+import { ambilSumberCekRinci, barisFilterCek, barisWalletBagusCek, dataWalletDari, filterCek, formatTeksCekV2, pecahTeksTelegram, perluPembaruanPenilaian, subCekKontrakBelum, susunObjekCek, susunWalletBagusCek, teksKualitasCek, _pasangPengambilCekUntukUji, type DsPair, type SumberCek } from "../belajar/cekToken.js";
+import { petakanSecurity } from "../collectors/gmgnOpen.js";
 import { cekSosialToken, petakanStatusesFx, tautanSosial, teksSosial, vonisProyek, uraiTautanX, hostTerlarang, type DepsSosial, type SosialToken, type TautanSosial } from "../belajar/sosialToken.js";
 import type { AnggotaWalletBagus, KonteksKol } from "../belajar/walletBagus.js";
-import { vonisHandle, type KonteksPenilai } from "../belajar/penilaiWalletTelegram.js";
+import { vonisHandle, type AnggotaBagus, type KonteksPenilai } from "../belajar/penilaiWalletTelegram.js";
+import { normWallet, penilaianDompet, ringkasWallet, simpanKontrak, susunPenilaian, type TokenHoldings } from "../belajar/nilaiDompetChain.js";
 import type { GmgnTokenInfo } from "../collectors/gmgnOpen.js";
 import type { SecurityReport } from "../collectors/types.js";
 import type { ThesisToken } from "../belajar/thesisKol.js";
@@ -48,6 +52,20 @@ const konteksUji: KonteksPenilai = {
   rapor: { raporbagus: { label: "bagus", nDinilai: 11, teks: "", dihitung: 0, n: 11, pct2x: 40, medPengikut: null, medPegangMnt: null, pctCepat: null, nJualTerukur: 0, nBelumJual: 0 } },
   pnlHandle: (_chain, h) => (h === "arugi" ? { usd: -88_500, lolos: false } : null),
 };
+// 3 Okt 2026 (agen sambung): kontrak BELI-SENDIRI-2 tiruan lewat ringkasWallet asli (sama dengan uji-wallet-bagus) → penilaianDompet
+let nTok = 0;
+const tokTerjual = (u: number): TokenHoldings => ({ history_total_buys: 1, history_bought_amount: "100", history_bought_cost: "100", history_sold_amount: "100", history_sold_income: String(100 + u), history_total_sells: 1, balance: "0", token: { token_address: `T${++nTok}`, symbol: `S${nTok}`, price: "1" } });
+const VONIS_UJI = { untung: Array.from({ length: 10 }, () => 100), rugi: Array.from({ length: 10 }, () => -100) };
+const kontrakUji = (wallet: string, v: keyof typeof VONIS_UJI, fetchedAt = Date.now()) =>
+  ringkasWallet({ chain: "bsc", wallet: normWallet("bsc", wallet), fetchedAt, lengkapHalaman: true, token: VONIS_UJI[v].map(tokTerjual), kejadian: new Map() });
+const nilaiUji = (wallet: string, v: keyof typeof VONIS_UJI) => { simpanKontrak(d, kontrakUji(wallet, v)); return penilaianDompet("bsc", wallet, d); };
+const W_BINTANG = "0xb1b1000000000000000000000000000000000004"; // wallet Bintang UNTUNG di bsc, tidak di top 100 GMGN
+const W_ARUGI = "0xa2a2000000000000000000000000000000000005";   // wallet ARugi RUGI di bsc
+// handle → wallet kandidat di bsc (penilaian nyata dari tabel dompet_nilai_chain in-memory)
+const handleRosterUji = (): Map<string, AnggotaBagus[]> => new Map([
+  ["bintang", [{ chain: "bsc", wallet: W_BINTANG, nama: "Bintang", kategori: "", sumber: "kol", skor5: null, cielo: null, handle: "bintang", penilaian: nilaiUji(W_BINTANG, "untung") }]],
+  ["arugi", [{ chain: "bsc", wallet: W_ARUGI, nama: "ARugi", kategori: "", sumber: "kol", skor5: null, cielo: null, handle: "arugi", penilaian: nilaiUji(W_ARUGI, "rugi") }]],
+]);
 const anggota = (wallet: string, o: Partial<AnggotaWalletBagus>): AnggotaWalletBagus => ({ kunci: `bsc|${wallet.toLowerCase()}`, chain: "bsc", wallet, nama: "?", kategori: "", skor5: null, sumber: ["roster"], handles: [], tingkat: "roster", bagus: true, alasanBagus: [], kol: null, ...o });
 function sumber(o: Partial<SumberCek> = {}): SumberCek {
   return {
@@ -85,12 +103,14 @@ console.log("\n2. WALLET BAGUS DI DALAM");
 {
   const roster = new Map<string, AnggotaWalletBagus>([
     [`bsc|${W_HOLDER.toLowerCase()}`, anggota(W_HOLDER, { nama: "pausHolder", kategori: "💎", tingkat: "pilihan", sumber: ["pilihan"], alasanBagus: ["pilihan boss"], skor5: 4.5 })],
-    [`bsc|${W_TRADER}`, anggota(W_TRADER, { nama: "traderA", kategori: "🔁", handles: ["TraderA"], sumber: ["roster", "fomo"], kol: konteks("TraderA", { kelas: "A" }) })],
+    [`bsc|${W_TRADER}`, anggota(W_TRADER, { nama: "traderA", kategori: "🔁", handles: ["TraderA"], sumber: ["roster", "fomo"], kol: konteks("TraderA", { kelas: "A" }), penilaian: nilaiUji(W_TRADER, "untung") })],
     [`bsc|${W_KOL_LAIN}`, anggota(W_KOL_LAIN, { nama: "kolLemah", tingkat: "dipercaya", sumber: ["fomo"], handles: ["kolLemah"], bagus: false, alasanBagus: ["KOL belum terbukti"], kol: konteks("kolLemah") })],
   ]);
   const kolFn = (h: string): KonteksKol | null => (h.toLowerCase() === "bintang" ? konteks("Bintang", { inti: true, followers: 9000 }) : h.toLowerCase() === "tradera" ? konteks("TraderA", { kelas: "A" }) : h.toLowerCase() === "biasa" ? konteks("biasa") : null);
+  const hrUji = handleRosterUji();
+  // 3 Okt 2026: saldo 1 jt unit dari 1 jt dibeli (dulu 1.000 unit = 0,1 % → kena ambang debu posisiDompetDiToken = keluar)
   const s = sumber({
-    holders: [{ address: W_HOLDER, amount_cur: 1000, usd_value: 2000, avg_cost: 0.001, history_bought_cost: 1000, profit: 1000, buy_amount_cur: 1_000_000 }],
+    holders: [{ address: W_HOLDER, amount_cur: 1_000_000, usd_value: 2000, avg_cost: 0.001, history_bought_cost: 1000, profit: 1000, buy_amount_cur: 1_000_000 }],
     top: [
       { address: W_TRADER, avg_cost: 0.001, amount_cur: 0, usd_value: 0, history_bought_cost: 2000, profit: 2000, sell_tx_count_cur: 3, sell_amount_percentage: 1, buy_amount_cur: 2_000_000 },
       { address: W_KOL_LAIN, avg_cost: 0.002, amount_cur: 10, usd_value: 30 },
@@ -101,8 +121,8 @@ console.log("\n2. WALLET BAGUS DI DALAM");
       { pada: NOW - 3 * H, handle: "biasa", arah: "beli", size_usd: 100, harga: 0.0015, mcap_usd: 150_000 },
     ],
     thesis: { ...thesisKosong(), jumlahCaller: 1, perCaller: [{ handle: "TraderA", sumber: ["copyfomo"], nBeli: 1, nJual: 1, keN: 1, usdTotal: 2000, mcapPertama: 100_000, pertamaPada: NOW - 5 * H, terakhirPada: NOW - H, thesisTerakhir: { pada: NOW - 4 * H, teks: "narasi AI kuat", jenis: "baru" }, hitRateCaller: null }] },
-    // vonis = vonisHandle ASLI (satu vonis dengan kartu Telegram) atas konteks uji: Bintang inti, TraderA kelas A
-    bagus: { roster, kol: kolFn, pnl30: new Map([[`bsc|${W_TRADER}`, { usd: 22_800, lolos: true, winrate: 55 }]]), vonis: (h: string) => vonisHandle(h, "bsc", konteksUji, new Map()) },
+    // vonis = vonisHandle ASLI (satu vonis dengan kartu Telegram) atas konteks uji: Bintang punya wallet UNTUNG di bsc (inti = statistik saja)
+    bagus: { roster, kol: kolFn, pnl30: new Map([[`bsc|${W_TRADER}`, { usd: 22_800, lolos: true, winrate: 55 }]]), vonis: (h: string) => vonisHandle(h, "bsc", konteksUji, hrUji) },
   });
   const w = susunWalletBagusCek(s, 0.002, 1e8);
   const cari = (nm: string) => w.daftar.find((x) => x.nama === nm);
@@ -111,9 +131,27 @@ console.log("\n2. WALLET BAGUS DI DALAM");
   ok("keterangan wallet: kategori dalam kata, alasanBagus, skor5", cari("pausHolder")?.ketKategori === "conviction holder" && cari("pausHolder")?.alasanBagus?.join() === "pilihan boss" && cari("pausHolder")?.skor5 === 4.5, cari("pausHolder"));
   ok("wallet bagus di top TRADER: keluar, +100 %, PnL 30h (+winrate) & thesis per handle, sumber roster+fomo", cari("traderA")?.status === "keluar" && cari("traderA")?.pnl30?.usd === 22_800 && cari("traderA")?.pnl30?.winrate === 55 && cari("traderA")?.thesis?.teks === "narasi AI kuat" && cari("traderA")?.sumber.join() === "roster,fomo", cari("traderA"));
   const al = cari("Bintang");
-  ok("caller vonis BAGUS (inti) tanpa wallet di top 100 → baris 'alert': MC masuk alert, kiniPct harga/harga alert − 1, alasan vonis", al?.sumberPosisi === "alert" && al.mcMasuk === 150_000 && Math.abs((al.kiniPct ?? 0) - 33.333) < 0.01 && al.sumber.includes("alert") && al.status === "tak_tahu" && al.kol?.inti === true && al.alasanBagus?.join() === "trader inti F4", al);
+  ok("caller vonis BAGUS (wallet UNTUNG di bsc) tanpa wallet di top 100 → baris 'alert': MC alert, kiniPct, alasan = vonis + inti sebagai statistik, penilaian wallet acuan",
+    al?.sumberPosisi === "alert" && al.mcMasuk === 150_000 && Math.abs((al.kiniPct ?? 0) - 33.333) < 0.01 && al.sumber.includes("alert") && al.status === "tak_tahu" && al.kol?.inti === true
+    && /^✅ untung beli sendiri di bsc/.test(al.alasanBagus?.[0] ?? "") && !!al.alasanBagus?.includes("🔹 trader inti F4 (statistik)") && al.penilaian?.vonis === "UNTUNG" && al.penilaian.wallet === W_BINTANG, al);
   ok("caller KOL belum terbukti ('biasa') tidak jadi baris alert", !cari("biasa"));
-  ok("KOL lain di dalam dengan alasan: biasa (alert) & kolLemah (top trader, wallet belum terbukti)", w.kolLain.join("|") === "biasa (KOL belum terbukti)|kolLemah (KOL belum terbukti)", w.kolLain);
+  ok("KOL lain di dalam dengan alasan: biasa (alert, belum dinilai di bsc) & kolLemah (top trader, wallet belum terbukti)", w.kolLain.join("|") === "biasa (❔ belum dinilai di bsc: wallet bsc belum dikenal)|kolLemah (KOL belum terbukti)", w.kolLain);
+  // 3 Okt 2026 (agen sambung): penilaian per baris, floating, ringkasan "masih memegang · perlu pembaruan"
+  ok("penilaian per baris: traderA UNTUNG (roster), pausHolder pilihan tanpa kontrak → null (belum dinilai, bukan nol)",
+    cari("traderA")?.penilaian?.vonis === "UNTUNG" && cari("traderA")?.penilaian?.angka?.nTokenTerjual === 10 && cari("pausHolder")?.penilaian === null, [cari("traderA")?.penilaian?.vonis, cari("pausHolder")?.penilaian]);
+  ok("floating: pausHolder pegang → +100 % (harga 0,002 ÷ avg 0,001); traderA keluar → floating null",
+    Math.abs((cari("pausHolder")?.floatingPct ?? 0) - 100) < 1e-9 && cari("traderA")?.floatingPct === null, [cari("pausHolder")?.floatingPct, cari("traderA")?.floatingPct]);
+  ok("ringkas: nMemegang 1 (pegang + sebagian), nPerluPembaruan 1 (pausHolder belum dinilai), chain bsc", w.ringkas.nMemegang === 1 && w.ringkas.nPerluPembaruan === 1 && w.chain === "bsc", w.ringkas);
+  {
+    const pBasi = susunPenilaian("bsc", W_TRADER, { kontrak: kontrakUji(W_TRADER, "untung"), umurMs: 50 * H, kedaluwarsa: true, gagalTerakhir: null, gagalPada: null });
+    const pSegar = susunPenilaian("bsc", W_TRADER, { kontrak: kontrakUji(W_TRADER, "untung", NOW - 3 * H), umurMs: 3 * H, kedaluwarsa: false, gagalTerakhir: null, gagalPada: null });
+    ok("teksKualitasCek: segar → label + 'data 3 j lalu'; kedaluwarsa → ⌛ + 'KEDALUWARSA, dicek'; tanpa penilaian → 'belum dinilai di robinhood'",
+      /^✅ untung beli sendiri di bsc .* · data 3 j lalu$/.test(teksKualitasCek(pSegar, "bsc", NOW)) && /^⌛ .*KEDALUWARSA, dicek 2 hari lalu$/.test(teksKualitasCek(pBasi, "bsc", NOW)) && teksKualitasCek(null, "robinhood", NOW) === "❔ belum dinilai di robinhood",
+      [teksKualitasCek(pSegar, "bsc", NOW), teksKualitasCek(pBasi, "bsc", NOW)]);
+    ok("perluPembaruanPenilaian: null / BELUM_DINILAI / kedaluwarsa / gagal terakhir → ya; UNTUNG segar → tidak",
+      perluPembaruanPenilaian(null) && perluPembaruanPenilaian(penilaianDompet("bsc", "0xbelum0000000000000000000000000000000000", d)) && perluPembaruanPenilaian(pBasi)
+      && perluPembaruanPenilaian({ ...pSegar, gagalTerakhir: "HTTP 429" }) && !perluPembaruanPenilaian(pSegar));
+  }
   ok("ringkas: 3 di dalam (1 pegang · 1 keluar · 1 tak tahu), tertimbang (1000+2000)/(1000+2000) = +100 %", w.ringkas.nDi === 3 && w.ringkas.nKeluar === 1 && w.ringkas.nDinilai === 2 && Math.abs((w.ringkas.untungPct ?? 0) - 100) < 1e-9, w.ringkas);
   ok("ringkas: baris alert 'tak tahu' TIDAK dihitung pegang (nPegang 1, nTakTahu 1) & tidak menambah conviction (💎 = 2 → SEDANG)", w.ringkas.nPegang === 1 && w.ringkas.nTakTahu === 1 && w.ringkas.skorConviction === 2 && w.ringkas.conviction === "SEDANG", w.ringkas);
   ok("EXIT dihitung dari status terbaca: 1 keluar dari 2 terbaca → EXIT", w.ringkas.tanda === "EXIT" && /1 dari 2 wallet bagus \(status terbaca\)/.test(w.ringkas.teksTanda ?? ""), w.ringkas.teksTanda);
@@ -122,6 +160,7 @@ console.log("\n2. WALLET BAGUS DI DALAM");
 
   // 3 Okt 2026 (temuan peninjau): kelas B / rapor saja / diblokir per chain / KOL rugi bukan ⭐; alert JUAL bukan "sebagian"; tanpa bukti pegang ≠ pegang
   {
+    const hr2 = handleRosterUji();
     const s2 = sumber({
       alerts: [
         { pada: NOW - 2 * H, handle: "Bebe", arah: "beli", size_usd: 300, harga: 0.0015, mcap_usd: 150_000 },
@@ -131,12 +170,13 @@ console.log("\n2. WALLET BAGUS DI DALAM");
         { pada: NOW - 3 * H, handle: "Bintang", arah: "beli", size_usd: 800, harga: 0.0015, mcap_usd: 150_000 },
         { pada: NOW - H, handle: "Bintang", arah: "jual", size_usd: 500, harga: 0.003, mcap_usd: 300_000 },
       ],
-      bagus: { roster, kol: kolFn, vonis: (h: string) => vonisHandle(h, "bsc", konteksUji, new Map()) },
+      bagus: { roster, kol: kolFn, vonis: (h: string) => vonisHandle(h, "bsc", konteksUji, hr2) },
     });
     const w2 = susunWalletBagusCek(s2, 0.002, 1e8);
     const kl = w2.kolLain.join(" | ");
     ok("kelas B / diblokir per chain / rapor 'bagus' saja / kelas A rugi → bukan baris ⭐, masuk KOL lain dengan alasannya",
-      !w2.daftar.some((d) => ["Bebe", "diblok", "RaporBagus", "ARugi"].includes(d.nama)) && /Bebe \(🅱 kelas B/.test(kl) && /diblok \(🚫 diblokir di bsc\)/.test(kl) && /RaporBagus \(KOL belum terbukti · rapor alert bagus/.test(kl) && /ARugi \(📉 rugi 30 hari/.test(kl), w2.kolLain);
+      !w2.daftar.some((d) => ["Bebe", "diblok", "RaporBagus", "ARugi"].includes(d.nama)) && /Bebe \(❔ belum dinilai di bsc.*🅱 statistik harga sesudah alert: kelas B/.test(kl) && /diblok \(🚫 diblokir boss di bsc\)/.test(kl)
+      && /RaporBagus \(❔ belum dinilai di bsc.*rapor alert bagus \(n11, statistik\)/.test(kl) && /ARugi \(📉 rugi beli sendiri di bsc/.test(kl), w2.kolLain);
     const bt = w2.daftar.find((d) => d.nama === "Bintang");
     ok("alert KOL yang sudah kirim alert JUAL → status 'jual_alert' (bukan 'sebagian'), dihitung tak tahu", bt?.status === "jual_alert" && w2.ringkas.nSebagian === 0 && w2.ringkas.nTakTahu === 1 && w2.ringkas.nPegang === 0, [bt?.status, w2.ringkas]);
     ok("semua baris status tak terbaca → tidak ada EXIT/SEBAGIAN, conviction RENDAH skor 0", w2.ringkas.tanda === null && w2.ringkas.skorConviction === 0 && w2.ringkas.conviction === "RENDAH", w2.ringkas);
@@ -152,7 +192,10 @@ console.log("\n2. WALLET BAGUS DI DALAM");
   const i = (x: string) => teks.indexOf(x);
   ok("formatTeksCekV2: urutan kepala → FILTER → WALLET BAGUS → 𝕏 & PROYEK → Caller → Volume → Scan → tautan", i("🔎 $UJIV2 (bsc)") === 0 && i("🧪 FILTER") > 0 && i("⭐ WALLET BAGUS DI DALAM: 3") > i("🧪 FILTER") && i("𝕏 & PROYEK") > i("⭐ WALLET BAGUS") && i("💭 Caller") > i("𝕏 & PROYEK") && i("Volume: uji") > i("💭 Caller") && i("🔎 Scan (uji)") > i("Volume: uji") && teks.trimEnd().endsWith(`#cek=bsc:${CA}`), teks);
   ok("formatTeksCekV2: tanpa '👥 Top', '📨 Alert', '🧪 Saringan F4', '👛 Wallet', '🏃 Runner', tanpa HTML", !/👥 Top|📨 Alert|Saringan F4|👛 Wallet|🏃 Runner/.test(teks) && !/<\/?(b|i|code)>/.test(teks));
-  ok("formatTeksCekV2: baris wallet memuat %, status, [pilihan · kategori dalam kata], PnL 30h*, 💭 thesis, KOL lain + alasan, legenda", /pausHolder \[pilihan · conviction holder\] masuk MC \$100 rb · modal \$1,0 rb · kini \$2,0 rb · \+100 % · 🟢 pegang/.test(teks) && /PnL 30h \+\$22,8 rb\*/.test(teks) && /💭 "narasi AI kuat"/.test(teks) && /KOL lain di dalam \(belum terbukti bagus\): .*kolLemah \(KOL belum terbukti\)/.test(teks) && /Kategori: 🌱 early\/insider/.test(teks) && /1 status tak terbaca/.test(teks), teks);
+  ok("formatTeksCekV2: baris kualitas per chain di bawah tiap wallet (UNTUNG + umur data / belum dinilai) & ringkasan masih memegang · perlu pembaruan",
+    /traderA .*\n {5}kualitas bsc: ✅ untung beli sendiri di bsc \+\$1,0 rb \(10 token terjual, tanpa terbaik \+\$900\) · data \d+ (mnt|j) lalu/.test(teks)
+    && /pausHolder .*\n {5}kualitas bsc: ❔ belum dinilai di bsc/.test(teks) && /\n {2}1 masih memegang · 1 perlu pembaruan \(penilaian kualitas/.test(teks) && /Kualitas = vonis BELI-SENDIRI-2 per chain/.test(teks), teks);
+  ok("formatTeksCekV2: baris wallet memuat %, floating, status, [pilihan · kategori dalam kata], PnL 30h*, 💭 thesis, KOL lain + alasan, legenda", /pausHolder \[pilihan · conviction holder\] masuk MC \$100 rb · modal \$1,0 rb · kini \$2,0 rb · \+100 % · floating \+100 % · 🟢 pegang/.test(teks) && /PnL 30h \+\$22,8 rb\*/.test(teks) && /💭 "narasi AI kuat"/.test(teks) && /KOL lain di dalam \(belum terbukti bagus\): .*kolLemah \(KOL belum terbukti\)/.test(teks) && /Kategori: 🌱 early\/insider/.test(teks) && /1 status tak terbaca/.test(teks), teks);
   ok("formatTeksCekV2 tanpa sosial → '𝕏 & PROYEK: ❔ belum terbaca (batas waktu)'", formatTeksCekV2(o).includes("𝕏 & PROYEK: ❔ belum terbaca (batas waktu)"));
   console.log("\n" + teks.split("\n").map((l) => "    " + l).join("\n"));
 }
@@ -223,7 +266,81 @@ console.log("\n4. PECAH TEKS TELEGRAM");
   ok("teks pendek → 1 pesan", pecahTeksTelegram("halo").length === 1);
 }
 
+console.log("\n5. KONTRAK SEBAGIAN · LP KOSONG · SUMBER & DATA WALLET · 404 CHAIN MANUAL (3 Okt 2026, fetcher tiruan)");
+{
+  const kon = (s: Partial<SumberCek>) => item(filterCek(sumber(s), null, null, null, null), "kontrak");
+  const evm = kon({ sec: SEC_AMAN });
+  ok("EVM: sub-cek inti terbaca → LOLOS, nilai 'mint/freeze tidak dicek (EVM)' (bukan 'mint tidak')", evm.hasil === "LOLOS" && /mint\/freeze tidak dicek \(EVM\)/.test(evm.nilai) && !/mint tidak/.test(evm.nilai), evm);
+  const evmSeb = kon({ sec: { ...SEC_AMAN, sellTaxPct: null } });
+  ok("EVM: pajak jual kosong → SEBAGIAN 'belum terbaca: pajak jual' (bukan LOLOS)", evmSeb.hasil === "SEBAGIAN" && /belum terbaca: pajak jual/.test(evmSeb.nilai), evmSeb);
+  const fSeb = filterCek(sumber({ sec: { ...SEC_AMAN, isHoneypot: null } }), null, null, null, null);
+  ok("SEBAGIAN tidak menggagalkan filter (lolos tetap, nSebagian 1) & teks '◐ Kontrak SEBAGIAN'", fSeb.lolos && fSeb.nSebagian === 1 && barisFilterCek(fSeb).some((b) => /◐ Kontrak SEBAGIAN: .*belum terbaca: honeypot/.test(b)) && /1 sebagian terbaca/.test(barisFilterCek(fSeb)[0]!), barisFilterCek(fSeb));
+  const solAman = { ...SEC_AMAN, chain: "solana", mintAuthority: false, freezeAuthority: false, isMintable: false } as SecurityReport;
+  const sol = kon({ chain: "solana", sec: solAman });
+  ok("Solana: mint & freeze dicabut terbaca → LOLOS 'mint dicabut · freeze dicabut'", sol.hasil === "LOLOS" && /mint dicabut · freeze dicabut/.test(sol.nilai), sol);
+  const solSeb = kon({ chain: "solana", sec: { ...solAman, freezeAuthority: null } });
+  ok("Solana: freeze authority kosong → SEBAGIAN 'belum terbaca: freeze authority'", solSeb.hasil === "SEBAGIAN" && /freeze authority/.test(solSeb.nilai), solSeb);
+  ok("subCekKontrakBelum EVM tidak menuntut mint/freeze", subCekKontrakBelum({ ...SEC_AMAN, mintAuthority: null, freezeAuthority: null, isMintable: null }, "bsc").length === 0);
+  ok("petakanSecurity: lock_percent & burn_ratio kosong → LP null (bukan 0 %)", (() => { const r = petakanSecurity("bsc", CA, { is_honeypot: 0, buy_tax: 0, sell_tax: 0 }); return r.lpLockedPct === null && r.lpLockedOrBurned === null; })());
+  ok("petakanSecurity: burn_ratio 0,9 saja → LP 90 %, terkunci/bakar", (() => { const r = petakanSecurity("bsc", CA, { burn_ratio: 0.9 }); return r.lpLockedPct === 90 && r.lpLockedOrBurned === true; })());
+  ok("petakanSecurity EVM: mint/freeze null (tidak dicek)", (() => { const r = petakanSecurity("bsc", CA, { renounced_mint: 1 }); return r.isMintable === null && r.mintAuthority === null && r.freezeAuthority === null; })());
+
+  const st = (nama: string, okk: boolean) => ({ nama, ok: okk, galat: okk ? null : "HTTP 500", waktuData: NOW, dariCache: false });
+  ok("dataWalletDari: top+holder gagal → GAGAL (n null)", (() => { const x = dataWalletDari({ top: [], holders: [], sumberStatus: [st("GMGN top trader", false), st("GMGN top holder", false)] }); return x.status === "GAGAL" && x.nTopTrader === null && x.nTopHolder === null && x.galat.length === 2; })());
+  ok("dataWalletDari: satu gagal → SEBAGIAN; keduanya ok & kosong → KOSONG; ada isi → LENGKAP", dataWalletDari({ top: [{}], holders: [], sumberStatus: [st("GMGN top trader", true), st("GMGN top holder", false)] }).status === "SEBAGIAN"
+    && dataWalletDari({ top: [], holders: [], sumberStatus: [st("GMGN top trader", true), st("GMGN top holder", true)] }).status === "KOSONG"
+    && dataWalletDari({ top: [{}], holders: [{}], sumberStatus: [st("GMGN top trader", true), st("GMGN top holder", true)] }).status === "LENGKAP");
+  ok("dataWalletDari: SumberCek lama tanpa status, top kosong → KOSONG (nTopHolder null bila tidak diminta)", (() => { const x = dataWalletDari({ top: [] }); return x.status === "KOSONG" && x.nTopHolder === null; })());
+
+  // ambilSumberCekRinci dengan pengambil tiruan (tanpa DexScreener/GMGN sungguhan)
+  const pairUji: DsPair = { chainId: "bsc", priceUsd: "0.002", marketCap: 200_000, liquidity: { usd: 50_000 }, baseToken: { symbol: "UJIV3" } };
+  const gagalGmgn = async () => ({ data: null, galat: "HTTP 500 untuk /v1/market/token_top_traders" });
+  const kosong404 = async () => ({ data: null, galat: "GMGN kode 404" });
+  _pasangPengambilCekUntukUji({ dex: async () => ({ pair: null, galat: null }), info: kosong404, sec: kosong404, top: kosong404, holders: kosong404 });
+  const m404 = await ambilSumberCekRinci(CA, "bsc", { holders: true, tolakTakDitemukan: true });
+  ok("chain manual tanpa pair & GMGN tanpa data → 404 'tidak ditemukan di chain ini (bsc)'", m404.s === null && m404.kode === 404 && /tidak ditemukan di chain ini \(bsc\)/.test(m404.alasan ?? ""), m404);
+  const lama = await ambilSumberCekRinci(CA, "bsc", { holders: true });
+  ok("jalur pipa (tanpa tolakTakDitemukan) → perilaku lama: objek tetap dibuat", lama.s !== null && lama.s.chain === "bsc" && lama.s.pair === null);
+  const a404 = await ambilSumberCekRinci(CA, undefined, { holders: true, tolakTakDitemukan: true });
+  ok("auto tanpa pair di robinhood/bsc/base → 404 dengan daftar chain dicoba", a404.kode === 404 && /robinhood\/bsc\/base/.test(a404.alasan ?? ""), a404);
+  _pasangPengambilCekUntukUji({ dex: async () => ({ pair: null, galat: "DexScreener HTTP 503" }) });
+  const a502 = await ambilSumberCekRinci(CA, undefined, { tolakTakDitemukan: true });
+  ok("auto, DexScreener gagal di semua chain → 502 (sumber gagal ≠ tidak ditemukan)", a502.kode === 502 && /DexScreener gagal/.test(a502.alasan ?? ""), a502);
+  let nPanggilGmgn = 0;
+  const hitung = async () => { nPanggilGmgn++; return { data: [] as Array<Record<string, unknown>>, galat: null }; };
+  _pasangPengambilCekUntukUji({ dex: async () => ({ pair: null, galat: null }), info: kosong404, sec: async () => { nPanggilGmgn++; return { data: SEC_AMAN, galat: null }; }, top: hitung, holders: hitung });
+  await ambilSumberCekRinci(CA, "bsc", { holders: true, tolakTakDitemukan: true });
+  ok("404 chain manual: hanya GMGN token info yang dipanggil (keamanan/top trader/top holder tidak terbuang)", nPanggilGmgn === 0, nPanggilGmgn);
+  _pasangPengambilCekUntukUji({
+    dex: async (chain) => ({ pair: chain === "bsc" ? pairUji : null, galat: chain === "robinhood" ? "DexScreener HTTP 429" : null }),
+    info: kosong404, sec: async () => ({ data: SEC_AMAN, galat: null }), top: gagalGmgn, holders: async () => { throw new Error("tiruan melempar"); },
+  });
+  const ok1 = await ambilSumberCekRinci(CA, undefined, { holders: true, tolakTakDitemukan: true });
+  const o1 = ok1.s ? susunObjekCek(ok1.s) : null;
+  const gagalNama = (o1?.sumber ?? []).filter((x) => !x.ok).map((x) => x.nama).join(",");
+  ok("auto: terdeteksi bsc (robinhood 429 dicatat), sumber gagal terlihat: info, top trader, top holder (pengambil melempar = galat)", !!o1 && o1.chain === "bsc" && o1.deteksi?.otomatis === true && o1.deteksi.dicoba.join() === "robinhood,bsc" && gagalNama === "GMGN token info,GMGN top trader,GMGN top holder" && /robinhood: DexScreener HTTP 429/.test(o1.sumber[0]!.galat ?? "") && o1.sumber[0]!.ok, o1?.sumber);
+  ok("dataWallet GAGAL (top trader & top holder gagal) — bukan 'tidak ada wallet bagus'", o1?.dataWallet.status === "GAGAL", o1?.dataWallet);
+  const teks1 = o1 ? formatTeksCekV2(o1) : "";
+  ok("teks /cek: '(bsc, terdeteksi otomatis)', baris '⚠️ Sumber gagal', '⭐ Wallet bagus: ❔ belum diketahui' tanpa 'tidak ada dari'", /\(bsc, terdeteksi otomatis\)/.test(teks1) && /⚠️ Sumber gagal: GMGN token info/.test(teks1) && /⭐ Wallet bagus: ❔ belum diketahui — data wallet GMGN gagal/.test(teks1) && !/tidak ada dari \d+ wallet bagus/.test(teks1), teks1);
+  _pasangPengambilCekUntukUji({ dex: async () => ({ pair: pairUji, galat: null }), info: kosong404, sec: async () => ({ data: SEC_AMAN, galat: null }), top: async () => ({ data: [], galat: null }), holders: gagalGmgn });
+  const ok2 = await ambilSumberCekRinci(CA, "bsc", { holders: true, tolakTakDitemukan: true });
+  const o2 = ok2.s ? susunObjekCek(ok2.s) : null;
+  ok("chain manual ditemukan: deteksi.otomatis false; top holder gagal → dataWallet SEBAGIAN & teks peringatan", !!o2 && o2.deteksi?.otomatis === false && o2.dataWallet.status === "SEBAGIAN" && /⚠️ Data wallet SEBAGIAN/.test(formatTeksCekV2(o2)) && !/terdeteksi otomatis/.test(formatTeksCekV2(o2)), o2?.dataWallet);
+  ok("objek dari SumberCek lama (tanpa status): sumber [] & deteksi null, teks tanpa baris sumber gagal", (() => { const o = susunObjekCek(sumber()); return o.sumber.length === 0 && o.deteksi === null && !/Sumber gagal/.test(formatTeksCekV2(o)); })());
+  _pasangPengambilCekUntukUji(null);
+}
+
 cfg.conviction.saringan = saringanAwal;
 _pakaiDbUntukUji(null);
+
+console.log("\n3 Okt: roster kosong — galat baca vs belum dinilai vs tidak ada yang untung");
+{
+  const kosong = (x: Partial<import("../belajar/cekToken.js").WalletBagusCek>) => barisWalletBagusCek({ nRoster: 0, chain: "bsc", ringkas: { nDi: 0, nPegang: 0, nSebagian: 0, nKeluar: 0, modalUsd: null, untungUsd: null, untungPct: null, medianPct: null, nUntung: 0, nDinilai: 0, conviction: "KOSONG", skorConviction: 0, tanda: null, teksTanda: null }, daftar: [], kolLain: [], ...x }, Date.now())[0]!;
+  ok("galat baca roster → '❔ roster tak terbaca', bukan 'roster kosong'", /❔ roster tak terbaca \(no such table\)/.test(kosong({ galatRoster: "no such table" })) && !/roster kosong/.test(kosong({ galatRoster: "no such table" })), kosong({ galatRoster: "no such table" }));
+  ok("kandidat belum dinilai → '❔ belum ada wallet ber-vonis UNTUNG di bsc (12 dari 30 kandidat belum dinilai …)'", /❔ belum ada wallet ber-vonis UNTUNG di bsc \(12 dari 30 kandidat belum dinilai/.test(kosong({ nKandidat: 30, nBelumDinilai: 12 })), kosong({ nKandidat: 30, nBelumDinilai: 12 }));
+  ok("semua kandidat dinilai, tak ada yang untung → disebut terang", /30 kandidat sudah dinilai, tidak ada yang untung/.test(kosong({ nKandidat: 30, nBelumDinilai: 0 })), kosong({ nKandidat: 30, nBelumDinilai: 0 }));
+  ok("susunWalletBagusCek tanpa roster (galat) membawa galatRoster", susunWalletBagusCek({ chain: "bsc", bagusGalat: "SQLITE_BUSY" } as unknown as SumberCek, null, null).galatRoster === "SQLITE_BUSY");
+  ok("perluPembaruanPenilaian: chain tak didukung (arc) → TIDAK dihitung perlu pembaruan", !perluPembaruanPenilaian(susunPenilaian("arc", "0x1", null)));
+}
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

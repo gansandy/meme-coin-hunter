@@ -10,6 +10,12 @@ import {
   buktiBeliSah, pasanganOperator, funderHub, pPopulasi, hitungSkorWallet, skorTick,
 } from "../belajar/bukuPraPump.js";
 import { kelasWallet, muatProfil, type ProfilWallet } from "../belajar/arusDompet.js";
+import { normWallet, ringkasWallet, simpanKontrak, type TokenHoldings } from "../belajar/nilaiDompetChain.js";
+// 3 Okt 2026 (satu sumber kualitas): gerbang INSIDER/ALPHA = vonis BELI-SENDIRI-2 UNTUNG segar di chain itu — kontrak tiruan
+let nTokK = 0;
+const tokTerjualK = (u: number): TokenHoldings => ({ history_total_buys: 1, history_bought_amount: "100", history_bought_cost: "100", history_sold_amount: "100", history_sold_income: String(100 + u), history_total_sells: 1, balance: "0", token: { token_address: `K${++nTokK}`, symbol: `K${nTokK}`, price: "1" } });
+const nilaiKontrak = (db: Database.Database, chain: string, wallet: string, untung = 100) =>
+  simpanKontrak(db, ringkasWallet({ chain, wallet: normWallet(chain, wallet), fetchedAt: Date.now(), lengkapHalaman: true, token: Array.from({ length: 10 }, () => tokTerjualK(untung)), kejadian: new Map() }));
 
 let lulus = 0, gagal = 0;
 const uji = (n: string, ok: boolean, d?: unknown) => { if (ok) { lulus++; console.log(`  ✓ ${n}`); } else { gagal++; console.log(`  ✗ ${n}`, JSON.stringify(d)); } };
@@ -214,13 +220,20 @@ console.log("== end-to-end: runner → pembeli → penyebut → kelas → riwaya
   const pc = db.prepare("SELECT hasil, COUNT(*) n FROM dompet_percobaan WHERE wallet = 'SPRAY' GROUP BY hasil").all() as Array<{ hasil: string; n: number }>;
   uji("penyebut SPRAY: 3 HIT (runner) + 20 MISS (token mati dari dt_tape)", pc.find((x) => x.hasil === "HIT")?.n === 3 && pc.find((x) => x.hasil === "MISS")?.n === 20, pc);
   const k = (w: string) => kelasDompet("solana", w, db);
-  // 2 Okt: gerbang untung nyata — tanpa baris dompet_pnl, ALPHA/INSIDER diturunkan ke BIASA
-  uji("gerbang PnL: INS belum dicek GMGN → BIASA (flag INSIDER tetap)", k("INS")?.kelas === "BIASA" && k("INS")!.flags.includes("INSIDER"), k("INS"));
+  // 3 Okt: gerbang kualitas = vonis BELI-SENDIRI-2 — belum dinilai, ALPHA/INSIDER diturunkan ke BIASA
+  uji("gerbang kualitas: INS belum dinilai BELI-SENDIRI-2 → BIASA (flag INSIDER tetap), penilaian 'belum dinilai di solana'", k("INS")?.kelas === "BIASA" && k("INS")!.flags.includes("INSIDER") && k("INS")!.penilaian?.vonis === "BELUM_DINILAI", k("INS"));
+  // 3 Okt: dompet_pnl lolos TIDAK lagi meloloskan (sumber kualitas kedua dibuang)
+  db.prepare("INSERT OR REPLACE INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada, jual_usd) VALUES ('solana', 'INS', 1000, 2000, 0.5, 60, NULL, 0, 3000)").run();
+  uji("gerbang kualitas: dompet_pnl 30 hari lolos TIDAK membuat INSIDER (bukan sumber kualitas lagi)", k("INS")?.kelas === "BIASA", k("INS"));
+  nilaiKontrak(db, "solana", "INS", -100);
+  uji("gerbang kualitas: vonis RUGI di solana → tetap BIASA", k("INS")?.kelas === "BIASA" && k("INS")!.penilaian?.vonis === "RUGI", k("INS"));
   uji("gerbang PnL murni: rugi / rasio < 15 % / kosong = tidak lolos; +20 % lolos",
     !nilaiLolos({ pnl30_usd: -5, modal_usd: 100, rasio: -0.05, jual_usd: 95 }) && !nilaiLolos({ pnl30_usd: 10, modal_usd: 100, rasio: 0.1, jual_usd: 110 }) && !nilaiLolos(null) && nilaiLolos({ pnl30_usd: 20, modal_usd: 100, rasio: 0.2, jual_usd: 120 })
     && !nilaiLolos({ pnl30_usd: 1_290_037, modal_usd: 215_641, rasio: 4.17, jual_usd: 1_599_609 }) /* 0x6d8ac7…: jual 7× modal = API menggelembung */);
-  db.prepare("INSERT OR REPLACE INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada, jual_usd) SELECT chain, wallet, 1000, 2000, 0.5, 60, NULL, 0, 3000 FROM dompet_skor").run();
-  uji("INS → INSIDER", k("INS")?.kelas === "INSIDER", k("INS"));
+  for (const r of db.prepare("SELECT chain, wallet FROM dompet_skor").all() as Array<{ chain: string; wallet: string }>) nilaiKontrak(db, r.chain, r.wallet);
+  uji("INS → INSIDER (vonis UNTUNG di solana), penilaian ✅ terbawa", k("INS")?.kelas === "INSIDER" && k("INS")!.penilaian?.bagus === true, k("INS"));
+  db.prepare("INSERT OR REPLACE INTO dompet_skor (chain, wallet, kelas, skor, as_of) VALUES ('robinhood', 'INS', 'INSIDER', 0.5, 0)").run();
+  uji("hasil solana TIDAK berlaku di robinhood: INS INSIDER robinhood tanpa vonis robinhood → BIASA", kelasDompet("robinhood", "INS", db)?.kelas === "BIASA");
   uji("SPRAY (sering beli token mati) → BUKAN INSIDER/ALPHA", !!k("SPRAY") && !["INSIDER", "ALPHA"].includes(k("SPRAY")!.kelas), k("SPRAY"));
   uji("DUMP → BAHAYA (jual cepat ke pump 2 runner)", k("DUMP")?.kelas === "BAHAYA", k("DUMP"));
   uji("FUNDED (didanai creator) → BAHAYA", k("FUNDED")?.kelas === "BAHAYA", k("FUNDED"));

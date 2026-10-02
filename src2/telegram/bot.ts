@@ -107,7 +107,7 @@ export async function startBot(): Promise<boolean> {
       { command: "cek", description: "Cek CA: filter, wallet bagus di dalam, X & proyek: /cek <CA> [chain]" },
       { command: "kartu", description: "Chat ringkas: kartu yang disaring (/kartu semua | ringkas)" },
       { command: "conviction", description: "Ringkasan kartu conviction" },
-      { command: "wallet", description: "Wallet bagus (+KOL) & beli di mana: /wallet [bagus|kol|semua] [chain]" },
+      { command: "wallet", description: "Wallet bagus per chain (vonis untung beli sendiri) & beli di mana: /wallet [bagus|kol|semua] [chain]" },
       { command: "laporan", description: "Laporan harian" },
       { command: "jobs", description: "Status job bot & kueri lambat" },
       { command: "live", description: "Status dagang LIVE (uang sungguhan)" },
@@ -843,7 +843,8 @@ export async function startBot(): Promise<boolean> {
   });
 
   // WALLET GABUNGAN (3 Okt 2026, boss: "kol ini sama aja fungsinya dengan wallet ... intinya wallet"):
-  //   /wallet [bagus|kol|semua] [chain]  — roster wallet bagus (pilihan ∪ roster Fomo ∪ KOL dipercaya) + beli terakhir + beli 24 jam.
+  //   /wallet [bagus|kol|semua] [chain]  — kandidat (pilihan ∪ roster Fomo ∪ KOL dipercaya) dengan vonis BELI-SENDIRI-2 PER CHAIN (bagus =
+  //                                        untung beli sendiri, atau pilihan boss) + beli terakhir + beli 24 jam.
   //   /wallet <chain>                     — sama dengan /wallet bagus <chain> (kebiasaan lama: argumen pertama = chain).
   //   /wallet smart <chain>               — perilaku LAMA (wallet_watch walletSmart).
   bot.command("wallet", async (ctx) => {

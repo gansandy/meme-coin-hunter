@@ -29,7 +29,8 @@ import { getSummary } from "../dagang/portofolio.js";
 import { activateProposal } from "../dagang/posisi.js";
 import { jalankanPipa } from "../keputusan/pipa.js";
 import { papanSinyal } from "../belajar/sinyal.js";
-import { chainSah, formatTeksCekV2, kumpulkanCekToken, pantauTokenManual, pecahTeksTelegram, statusKolektorMikro, type ObjekCek } from "../belajar/cekToken.js";
+import { chainSah, formatTeksCekV2, kumpulkanCekTokenRinci, pantauTokenManual, pecahTeksTelegram, statusKolektorMikro, type ObjekCek } from "../belajar/cekToken.js";
+import { AKSI_KARTU, daftarKartu } from "../belajar/kartuLog.js";
 import { bacaSosialCache, cekSosialToken } from "../belajar/sosialToken.js";
 import { beliTerakhirWallet, daftarWalletBagus, kumpulkanWalletGabung, petaTraderId, pnl30Wallet, type WalletGabung } from "../belajar/walletBagus.js";
 import { barisVolumeToken } from "../fakta/volumeTape.js";
@@ -211,6 +212,8 @@ const sumberDariJson = (s: string | null): string[] => {
   return [];
 };
 const CACHE_CEK_MS = 60_000;
+/** Objek cek dari cache kv: tiap status sumber ditandai dariCache (data diambil saat objek dibuat, bukan sekarang). */
+const tandaiDariCache = (cek: ObjekCek): ObjekCek => ({ ...cek, sumber: (cek.sumber ?? []).map((x) => ({ ...x, dariCache: true })) });
 /** Rute /cek/…/sosial: objek cek tersimpan ≤ 10 mnt cukup untuk membaca tautan sosial (spek 3 Okt). */
 const CACHE_CEK_SOSIAL_MS = 10 * 60_000;
 
@@ -295,6 +298,19 @@ function detailProfilWallet(chain: string, wallet: string) {
   return { pada: Date.now(), profil: profil ? { ...profil, sumber: sumberDariJson(profil.sumber_json as string | null) } : null, token };
 }
 
+/** Config aman untuk browser (daftar izin, 3 Okt 2026). Bidang baru WAJIB ditambah di sini secara eksplisit — jangan menyalin blok utuh. */
+export function configAman(cfg = getConfig()) {
+  const jobTerdaftar = ringkasJob().map((j) => j.nama);
+  return {
+    pada: Date.now(),
+    hanyaData: { aktif: !!cfg.hanyaData.aktif, nJobIzin: cfg.hanyaData.jobIzin.length, nVarianIzin: cfg.hanyaData.varianIzin.length, nJobTerdaftar: jobTerdaftar.length },
+    chainAktif: Object.entries(cfg.chains).filter(([, v]) => v === true).map(([k]) => k),
+    gmgnTrade: { aktif: !!cfg.gmgnTrade.aktif, chains: [...cfg.gmgnTrade.chains], varianChain: JSON.parse(JSON.stringify(cfg.gmgnTrade.varianChain)) as Record<string, string[]> },
+    laporan: { jamLaporanHarian: cfg.telegram.jamLaporanHarian },
+    umum: { modeTrading: cfg.umum.modeTrading, modeEksekusi: cfg.umum.modeEksekusi },
+  };
+}
+
 /** Bangun aplikasi Fastify (tanpa listen) — dipakai startDashboard dan uji lewat app.inject(). */
 export async function buatApp() {
   const app = Fastify({ logger: false });
@@ -331,6 +347,10 @@ export async function buatApp() {
     const umur = jobs.map((j) => j.umurDetik).filter((x) => x >= 0);
     const detak = { terakhirPada: umur.length ? Date.now() - Math.min(...umur) * 1000 : null, nJob: jobs.length, nGagalBeruntun: jobs.filter((j) => j.gagalBeruntun > 0).length };
     return {
+      // 3 Okt 2026: lencana kepala "Hanya data" (dulu "AKTIF" dari modeSekarang — menyesatkan saat MODE HANYA DATA) + daftar job yang
+      // benar-benar terdaftar, supaya tabel kosong bisa dibedakan: tidak ada kejadian vs job tidak berjalan.
+      hanyaData: { aktif: !!cfg.hanyaData.aktif, nJobIzin: cfg.hanyaData.jobIzin.length },
+      jobTerdaftar: jobs.map((j) => j.nama),
       mode: modeSekarang(),
       uptimeDetik: Math.round((Date.now() - mulaiPada) / 1000),
       persona: cfg.strategi.persona,
@@ -499,28 +519,10 @@ export async function buatApp() {
     return { siap: catatan.length > 0, jumlah: catatan.length, catatan };
   });
 
-  // Config untuk tampilan — RAHASIA DIBUANG. Walau dashboard di balik login/127.0.0.1,
-  // kunci API tidak boleh ikut terkirim ke browser.
-  app.get("/api/v2/config", async () => {
-    const c = JSON.parse(JSON.stringify(getConfig())) as Record<string, Record<string, unknown>>;
-    const tutup = (bagian: string, kunci: string) => {
-      if (c[bagian] && c[bagian]![kunci]) c[bagian]![kunci] = "(disembunyikan)";
-    };
-    tutup("telegram", "botToken");
-    tutup("telegram", "apiHash");
-    tutup("telegram", "apiId");
-    tutup("telegram", "sesiPengguna");
-    tutup("kolFomo", "apiKey");
-    tutup("dewanAi", "nvidiaApiKey"); // blok dewanAi dipertahankan untuk modul lain — kuncinya tetap disembunyikan
-    tutup("narasiSosial", "xApiKey");
-    tutup("sumberData", "gmgnApiKey");
-    tutup("gmgnTrade", "apiKey");
-    tutup("sumberData", "birdeyeApiKey");
-    tutup("sumberData", "cryptoPanicApiKey");
-    if (c.fomoWallet) { c.fomoWallet.rpc = "(disembunyikan)"; c.fomoWallet.wss = "(disembunyikan)"; } // URL RPC bisa memuat kunci (Alchemy/Helius)
-    if (c.cepat) c.cepat.wss = "(disembunyikan)"; // idem: URL WebSocket jalur cepat memuat api-key Helius
-    return c;
-  });
+  // Config untuk tampilan — DAFTAR IZIN bidang aman (3 Okt 2026, peninjau Astra: daftar tutup lama membocorkan kata sandi dashboard,
+  // kunci xCari, wallet, dan kunci baru apa pun yang belum ada di daftar). Hanya bidang di bawah yang dikirim; tidak ada kunci/sandi/
+  // token/URL RPC/alamat wallet. index.html tidak memakai rute ini (diperiksa 3 Okt) — dipakai uji & pemeriksaan manual.
+  app.get("/api/v2/config", async () => configAman());
 
   // ===================== Cek CA & Watchlist Runner (rencana §8) =====================
   // GET /api/v2/cek/:chain/:ca — objek yang sama dengan /cek Telegram; GMGN 3×/klik, cache kv 60 dtk per CA
@@ -616,9 +618,11 @@ export async function buatApp() {
     const kunci = `cek_${chain}_${chain === "solana" ? caBersih : caBersih.toLowerCase()}`;
     const segar = (req.query as { segar?: string }).segar === "1";
     const cache = kvGetJson<{ pada: number; cek: ObjekCek } | null>(kunci, null);
-    if (cache && !segar && Date.now() - cache.pada < CACHE_CEK_MS) return { pada: cache.pada, ok: true, dariCache: true, umurDetik: Math.round((Date.now() - cache.pada) / 1000), cek: cache.cek };
-    const cek = await kumpulkanCekToken(caBersih, chain === "auto" ? undefined : chain);
-    if (!cek) { reply.code(404); return { pada: Date.now(), ok: false, alasan: `pair tidak ditemukan untuk ${caBersih}${chain === "auto" ? " di Robinhood/BSC/Base/Solana" : ` di ${chain}`}`, cek: null }; }
+    if (cache && !segar && Date.now() - cache.pada < CACHE_CEK_MS) return { pada: cache.pada, ok: true, dariCache: true, umurDetik: Math.round((Date.now() - cache.pada) / 1000), cek: tandaiDariCache(cache.cek) };
+    const h = await kumpulkanCekTokenRinci(caBersih, chain === "auto" ? undefined : chain);
+    // 3 Okt 2026: chain manual tanpa pair & tanpa data GMGN → 404 "tidak ditemukan di chain ini" (dulu 200 objek kosong); sumber gagal → 502
+    if (!h.cek) { reply.code(h.kode ?? 404); return { pada: Date.now(), ok: false, alasan: h.alasan ?? `pair tidak ditemukan untuk ${caBersih}${chain === "auto" ? " di Robinhood/BSC/Base/Solana" : ` di ${chain}`}`, cek: null }; }
+    const cek = h.cek;
     kvSetJson(kunci, { pada: cek.pada, cek });
     return { pada: cek.pada, ok: true, dariCache: false, umurDetik: 0, cek };
   });
@@ -633,8 +637,9 @@ export async function buatApp() {
     const cache = kvGetJson<{ pada: number; cek: ObjekCek } | null>(kunci, null);
     let cek: ObjekCek | null = cache && Date.now() - cache.pada < CACHE_CEK_SOSIAL_MS ? cache.cek : null;
     if (!cek) {
-      cek = await kumpulkanCekToken(caBersih, chain === "auto" ? undefined : chain);
-      if (!cek) { reply.code(404); return { pada: Date.now(), ok: false, alasan: `pair tidak ditemukan untuk ${caBersih}${chain === "auto" ? " di Robinhood/BSC/Base/Solana" : ` di ${chain}`}`, sosial: null }; }
+      const h = await kumpulkanCekTokenRinci(caBersih, chain === "auto" ? undefined : chain);
+      if (!h.cek) { reply.code(h.kode ?? 404); return { pada: Date.now(), ok: false, alasan: h.alasan ?? `pair tidak ditemukan untuk ${caBersih}${chain === "auto" ? " di Robinhood/BSC/Base/Solana" : ` di ${chain}`}`, sosial: null }; }
+      cek = h.cek;
       kvSetJson(kunci, { pada: cek.pada, cek });
     }
     const tersimpan = bacaSosialCache(cek.chain, cek.ca);
@@ -654,15 +659,17 @@ export async function buatApp() {
     if (Date.now() - terakhir < 30_000) { reply.code(429); return { pada: Date.now(), ok: false, alasan: "baru saja dikirim — tunggu 30 detik" }; }
     const kunci = `cek_${chain}_${chain === "solana" ? caBersih : caBersih.toLowerCase()}`;
     const cache = kvGetJson<{ pada: number; cek: ObjekCek } | null>(kunci, null);
-    const cek = cache && Date.now() - cache.pada < CACHE_CEK_MS ? cache.cek : await kumpulkanCekToken(caBersih, chain === "auto" ? undefined : chain);
-    if (!cek) { reply.code(404); return { pada: Date.now(), ok: false, alasan: "pair tidak ditemukan" }; }
+    const h = cache && Date.now() - cache.pada < CACHE_CEK_MS ? { cek: cache.cek, kode: null, alasan: null } : await kumpulkanCekTokenRinci(caBersih, chain === "auto" ? undefined : chain);
+    const cek = h.cek;
+    if (!cek) { reply.code(h.kode ?? 404); return { pada: Date.now(), ok: false, alasan: h.alasan ?? "pair tidak ditemukan" }; }
     const catatan = String((req.body as { catatan?: unknown } | null)?.catatan ?? "").trim().slice(0, 200);
     let barisVol: string | null = null;
     try { barisVol = barisVolumeToken(getDb(), cek.chain, cek.ca); } catch { barisVol = null; }
     let barisScan: string | null = null;
     try { const m = await import("../belajar/scanGrup.js"); barisScan = m.barisScanRingkas(m.scanSegar(cek.ca)); } catch { barisScan = null; }
     const teks = `📨 Cek CA dari dashboard${catatan ? ` — ${catatan}` : ""}\n\n${formatTeksCekV2(cek, { barisVol, sosial: bacaSosialCache(cek.chain, cek.ca), barisScan })}\n🔗 GMGN: ${cek.tautan.gmgn}\n📋 CA: ${cek.ca}`;
-    for (const bagian of pecahTeksTelegram(teks)) notifySinyal(bagian);
+    // satu kiriman = satu baris kartu_log: hanya bagian pertama dicatat (bagian lanjutan tanpaLog)
+    pecahTeksTelegram(teks).forEach((bagian, i) => notifySinyal(bagian, i === 0 ? { jenis: "cek", aksi: "info", chain: cek.chain, ca: cek.ca, simbol: cek.simbol, mc: cek.pasar.mc, sumberUrl: cek.tautan.gmgn } : { tanpaLog: true }));
     kvSet(kunciRem, String(Date.now()));
     logger.info(`Cek CA dikirim ke penerima sinyal: $${cek.simbol} ${cek.chain} ${cek.ca}`);
     return { pada: Date.now(), ok: true, simbol: cek.simbol, chain: cek.chain, ca: cek.ca, panjang: teks.length };
@@ -675,6 +682,17 @@ export async function buatApp() {
     if (!h.ok) reply.code(h.alasan.startsWith("chain tidak dikenal") ? 400 : 404);
     return { pada: Date.now(), ...h };
   });
+  // LOG KARTU TELEGRAM (3 Okt 2026, tabel kartu_log migrasi 167): GET /api/v2/kartu?jenis=&chain=&ca=&aksi=&jam=24&limit=100
+  app.get("/api/v2/kartu", async (req, reply) => {
+    const q = req.query as { jenis?: string; chain?: string; ca?: string; aksi?: string; jam?: string; limit?: string };
+    if (q.chain && !chainSah(q.chain)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `chain tidak dikenal: ${q.chain}` }; }
+    if (q.ca && !/^[A-Za-z0-9]{20,64}$/.test(q.ca.trim())) { reply.code(400); return { pada: Date.now(), ok: false, alasan: "alamat tidak valid" }; }
+    if (q.aksi && !(AKSI_KARTU as string[]).includes(q.aksi)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `aksi tidak dikenal: ${q.aksi} (${AKSI_KARTU.join("|")})` }; }
+    if (q.jenis && !/^[a-z0-9_]{1,40}$/.test(q.jenis)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: "jenis tidak valid" }; }
+    if (!adaTabel("kartu_log")) return { pada: Date.now(), ok: true, jam: 24, n: 0, kartu: [], perJenis: {}, perAksi: {}, catatan: "tabel kartu_log belum ada (migrasi 167)" };
+    return { ok: true, ...daftarKartu({ jenis: q.jenis || undefined, chain: q.chain || undefined, ca: q.ca || undefined, aksi: q.aksi || undefined, jam: q.jam ? Number(q.jam) : undefined, limit: q.limit ? Number(q.limit) : undefined }) };
+  });
+
   // Watchlist runner (mikro_watch aktif) + ringkasan per state/chain/tier
   app.get("/api/v2/runner/kandidat", async () => daftarKandidatRunner());
   app.get("/api/v2/runner/kandidat/:tokenId", async (req, reply) => {
@@ -685,6 +703,8 @@ export async function buatApp() {
   });
   // WALLET GABUNGAN (3 Okt 2026, boss: "kol ini sama aja fungsinya dengan wallet ... intinya wallet") — satu roster wallet bagus
   // (belajar/walletBagus.ts: pilihan ∪ roster Fomo ∪ wallet KOL dipercaya) + KOL/thesis + PnL 30h + beli terakhir. Cache memori 5 mnt.
+  // Tiap wallet membawa `penilaian` (nilaiDompetChain.penilaianDompet, BELI-SENDIRI-2 PER CHAIN wallet itu: vonis, bagus, kedaluwarsa, dicekPada,
+  // label, angka, alasan, gagalTerakhir); ringkas.perVonis/punyaVonis/kedaluwarsa untuk chip filter kualitas di tab Wallet.
   app.get("/api/v2/wallet/gabung", async (req, reply) => {
     const q = req.query as { filter?: string; chain?: string };
     const filter = q.filter ?? "bagus", chain = q.chain ?? "semua";

@@ -6,7 +6,7 @@ import { loadConfig } from "../config.js";
 import { getDb, kvDel, kvSet } from "../db/database.js";
 import {
   cocokkanAlertKandidat, konteksBuktiDb, nilaiKandidatTertunda, nilaiWallet, saringWalletDb, walletFomoKandidat, walletFomoTerpercaya,
-  PREFIKS_KANDIDAT, type FomoWalletRow,
+  LABEL_TINGKAT, PREFIKS_KANDIDAT, type FomoWalletRow,
 } from "../db/fomoWallet.js";
 
 const cfg = loadConfig();
@@ -96,6 +96,17 @@ try {
   cek("W2 dipetakan ulang → tetap diblokir", nilai(W2).tingkat === "diblokir", nilai(W2).alasan);
 } finally {
   bersihkan();
+}
+// 3 Okt 2026 (reviewer Astra): bukti cocok-ukuran saja (tanpa ≥ 2 on-chain) → tingkat "cocok", BUKAN dipercaya (murni, tanpa DB)
+{
+  const ctxP = { simbolToken: () => "COC", tokenKuota: () => false };
+  const sP = { handleBlokir: new Set<string>(), walletBlokir: new Set<string>(), strikePengikut: () => 0, strikeKandidat: () => 0, maksStrike: 3 };
+  const b = (i: number, verifikasi?: string) => ({ token: `0xt${i}`, simbol: "COC", alertPada: 1_000_000 + i * 1000 + 60_000, txPada: 1_000_000 + i * 1000, ukuranAlert: 100, ukuranTx: 100, ...(verifikasi ? { verifikasi } : {}) });
+  const row = (bukti: unknown[]): FomoWalletRow => ({ id: 1, handle: "h", chain: "bsc", wallet: "0xw", hits: bukti.length, bukti: JSON.stringify(bukti), first_seen: 0, last_seen: 0 });
+  const c3 = nilaiWallet(row([b(1), b(2), b(3)]), ctxP, sP);
+  cek("3 bukti cocok-ukuran saja → tingkat 'cocok' (label 'cocok ukuran — belum pasti'), bukan dipercaya", c3.tingkat === "cocok" && LABEL_TINGKAT[c3.tingkat] === "cocok ukuran — belum pasti", c3.alasan);
+  cek("1 cocok-ukuran + 2 on-chain → dipercaya", nilaiWallet(row([b(1), b(2, "onchain"), b(3, "onchain")]), ctxP, sP).tingkat === "dipercaya");
+  cek("bukti fomoscan → dipercaya", nilaiWallet(row([{ ...b(1), verifikasi: "fomoscan" }]), ctxP, sP).tingkat === "dipercaya");
 }
 console.log(gagal ? `\n${gagal} uji GAGAL` : "\nSemua uji lolos.");
 process.exit(gagal ? 1 : 0);

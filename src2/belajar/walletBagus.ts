@@ -3,15 +3,15 @@
 // tinggal ditambah dia keterangannya kol dan ada thesisnya untuk token yang dia pilih").
 //
 // Roster (DB/kv saja, TANPA jaringan) — dipakai Cek CA (/cek, dashboard), /wallet Telegram dan GET /api/v2/wallet/gabung:
-//   (a) PILIHAN  kv dompet_pilihan (kategori 🌱🔁💎⚡, skor5, label) ∪ config dompetPilihan.wallets → tingkat "pilihan", bagus.
-//   (b) ROSTER   kv dompet_roster (penilaian perilaku 2 Okt, 150 teratas leaderboard Fomo; nama "<handle> (Fomo)")
-//                → tingkat "roster", bagus.
-//   (c) FOMO     fomo_wallet tingkat DIPERCAYA (walletFomoTerpercaya) → tingkat "dipercaya". bagus HANYA bila vonis handle-nya BAGUS.
-//   VONIS (3 Okt 2026, temuan peninjau — SATU definisi dengan kartu Telegram): penilaiWalletTelegram.vonisHandle (blokir → roster/kelas A/
-//                inti/kolIkut/pilihan pemilik/untung lolos → BAGUS; kelas B saja & rapor "bagus" saja BUKAN bagus). VETO UNTUNG NYATA (aturan
-//                boss "Total PnL negatif = buang"): PnL 30 hari wallet INI (dompet_pnl) sudah dicek & tidak lolos nilaiLolos → bagus=false
-//                "rugi 30 hari" / "belum lolos gerbang", juga untuk roster Fomo; pilihan boss tidak pernah diveto. bagus=false tetap tampil
-//                di filter kol/semua dengan alasannya, TIDAK dihitung di Cek CA.
+//   (a) PILIHAN  kv dompet_pilihan (kategori 🌱🔁💎⚡, skor5, label) ∪ config dompetPilihan.wallets → tingkat "pilihan", bagus (pilihan boss).
+//   (b) ROSTER   kv dompet_roster (penilaian perilaku 2 Okt, 150 teratas leaderboard Fomo; nama "<handle> (Fomo)") → tingkat "roster".
+//   (c) FOMO     fomo_wallet tingkat DIPERCAYA (walletFomoTerpercaya; "cocok" = cocok ukuran saja TIDAK ikut) → tingkat "dipercaya".
+//   KUALITAS (3 Okt 2026, SATU sumber dengan kartu Telegram & /cek — reviewer Astra): `penilaian` = nilaiDompetChain.penilaianDompet
+//                (BELI-SENDIRI-2, PER CHAIN, transfer masuk tidak dihitung). bagus = vonis UNTUNG yang belum kedaluwarsa, ATAU pengecualian
+//                pemilik (pilihan boss; handle conviction.kolIkut / topTier.tambahan → "pilihan boss (…)") dengan vonis tetap ditampilkan.
+//                UNTUNG_1_TOKEN / BELUM_JUAL_UNTUNG / RUGI → bagus=false dengan label jujur; DATA_KURANG = "belum ternilai"; tanpa baris =
+//                "belum dinilai di <chain>". PnL 30 hari GMGN wallet_stats (pnl30, menggelembung) hanya DITAMPILKAN, bukan bukti/veto.
+//                Kelas A/B, trader inti, rapor = keterangan statistik. bagus=false tetap tampil di filter kol/semua, TIDAK dihitung di Cek CA.
 //   (d) dibuang: fomoWallet.walletBlokir & handle yang dibuang boss (uji.handleBlokir global + uji.handleBlokirChain per chain, kecuali
 //                kolIkut — penilaiWalletTelegram.handleDiblokir, sama dengan rosterBagus).
 // Kunci pencocokan = kunciCa (EVM huruf kecil, Solana apa adanya). Satu wallet di beberapa sumber → sumber[] digabung.
@@ -28,7 +28,8 @@ import { getTokenByAddress } from "../db/repos.js";
 import { kunciCa } from "../pipa/identitas.js";
 import { nilaiLolos, type BarisPnl } from "./dompetPnl.js";
 import type { RaporKol } from "./kolRapor.js";
-import { handleDiblokir, handleKeRoster, muatKonteks, teksUntungLolos, vetoPnl, vonisHandle, type AnggotaBagus as AnggotaRosterPenilai, type PnlVonis, type VonisHandle } from "./penilaiWalletTelegram.js";
+import { penilaianDompet, type PenilaianDompet } from "./nilaiDompetChain.js";
+import { handleDiblokir, keteranganStatistik, muatKonteks, type VonisHandle } from "./penilaiWalletTelegram.js";
 
 export type SumberWallet = "pilihan" | "roster" | "fomo";
 export interface KonteksKol {
@@ -40,6 +41,8 @@ export interface AnggotaWalletBagus {
   kunci: string; /* `${chain}|${kunciCa(chain, wallet)}` */ chain: string; wallet: string; nama: string;
   kategori: string; /* emoji 🌱🔁💎⚡ */ skor5: number | null; sumber: SumberWallet[]; handles: string[]; tingkat: "pilihan" | "roster" | "dipercaya";
   bagus: boolean; alasanBagus: string[]; kol: KonteksKol | null;
+  /** 3 Okt 2026: penilaian BELI-SENDIRI-2 wallet ini DI CHAIN INI (satu sumber kualitas; vonis, angka, dicekPada, kedaluwarsa, metode) */
+  penilaian?: PenilaianDompet;
 }
 /** jualUsd (3 Okt 2026, aditif): null = baris lama tanpa jual_usd → nilaiLolos selalu menolak; TIDAK dipakai sebagai bukti veto. */
 export interface Pnl30 { usd: number | null; modalUsd: number | null; rasio: number | null; winrate: number | null; lolos: boolean; dicekPada: number; jualUsd?: number | null }
@@ -51,7 +54,11 @@ export interface BeliWallet {
 export interface WalletGabung extends AnggotaWalletBagus { pnl30: Pnl30 | null; beliTerakhir: BeliWallet[]; terakhirAktif: number | null }
 export interface ResponsWalletGabung {
   pada: number; dariCache: boolean; filter: string; chain: string;
-  ringkas: { total: number; bagus: number; kol: number; perChain: Record<string, number>; perSumber: { pilihan: number; roster: number; fomo: number }; aktif24j: number; punyaPnl30: number };
+  ringkas: { total: number; bagus: number; kol: number; perChain: Record<string, number>; perSumber: { pilihan: number; roster: number; fomo: number }; aktif24j: number; punyaPnl30: number;
+    /** 3 Okt 2026: wallet yang sudah punya vonis BELI-SENDIRI-2 (bukan "belum dinilai") */
+    punyaVonis?: number;
+    /** 3 Okt 2026 (agen sambung): jumlah wallet per vonis tampilan (UNTUNG … BELUM_DINILAI) + kedaluwarsa — chip filter dashboard */
+    perVonis?: Record<string, number>; kedaluwarsa?: number };
   wallet: WalletGabung[];
   beli24j: Array<BeliWallet & { kunci: string; nama: string; kategori: string; kolHandle: string | null; bagus: boolean }>;
 }
@@ -126,9 +133,9 @@ export const konteksKolKosong = (handle: string): KonteksKol => ({
   winRate: null, handleX: null, xTerkonfirmasi: false,
 });
 
-/** Alasan "tidak bagus" dari vonis handle: TAK DIKENAL → "KOL belum terbukti" (+ catatan rapor bila ada); selain itu asal vonis. */
-export const alasanTidakBagus = (v: VonisHandle | null | undefined): string[] =>
-  !v || v.vonis === "TAKDIKENAL" ? ["KOL belum terbukti", ...(v && v.asal[0] && v.asal[0] !== "tak dikenal" ? v.asal : [])] : [...v.asal];
+/** Alasan "tidak bagus" dari vonis handle (3 Okt 2026): asal vonis apa adanya — asal[0] sudah kalimat kualitas per chain
+ *  ("❔ belum dinilai di robinhood …", "📉 rugi beli sendiri …"); tanpa vonis → "belum dinilai". */
+export const alasanTidakBagus = (v: VonisHandle | null | undefined): string[] => (v ? [...v.asal] : ["❔ belum dinilai"]);
 
 /** Kategori wallet (kv dompet_pilihan/dompet_roster, penilaian 2 Okt) → teks: boss "semua wallet2 bagus ada keterangannya". */
 const NAMA_KATEGORI: Array<[string, string]> = [["🌱", "early/insider"], ["🔁", "repeat winner"], ["💎", "conviction holder"], ["⚡", "flip"]];
@@ -186,8 +193,8 @@ export function daftarWalletBagus(chain?: string, db: Database.Database = getDb(
     if (w.kategori && !a.kategori) a.kategori = String(w.kategori);
     if (a.skor5 === null && n(w.skor5) !== null) a.skor5 = n(w.skor5);
     for (const t of [w.label, w.nama]) if (typeof t === "string" && t.trim().startsWith("@")) tambahHandle(a, t);
-    a.tingkat = "pilihan"; a.bagus = true;
-    tambahSumber(a, "pilihan"); tambahAlasan(a, "pilihan boss");
+    a.tingkat = "pilihan";
+    tambahSumber(a, "pilihan");
   }
 
   // (b) ROSTER Fomo (kv dompet_roster): nama "<handle> (Fomo)" → handle tanpa akhiran
@@ -200,11 +207,10 @@ export function daftarWalletBagus(chain?: string, db: Database.Database = getDb(
     if (w.kategori && !a.kategori) a.kategori = String(w.kategori);
     if (a.skor5 === null && n(w.skor5) !== null) a.skor5 = n(w.skor5);
     if (handle) tambahHandle(a, handle);
-    a.bagus = true;
-    tambahSumber(a, "roster"); tambahAlasan(a, "roster Fomo (penilaian 2 Okt)");
+    tambahSumber(a, "roster");
   }
 
-  // (c) FOMO dipercaya (fomoscan / ≥ 2 bukti on-chain / ≥ 3 bukti cocok-ukuran — db/fomoWallet.ts nilaiWallet)
+  // (c) FOMO dipercaya (fomoscan / ≥ 2 bukti on-chain — db/fomoWallet.ts nilaiWallet; tingkat "cocok" = cocok ukuran saja, TIDAK ikut)
   let chainsFomo: string[] = [];
   try { chainsFomo = (db.prepare("SELECT DISTINCT chain FROM fomo_wallet").all() as Array<{ chain: string }>).map((r) => r.chain).filter((c) => cocokChain(c)); } catch { chainsFomo = []; }
   for (const c of chainsFomo) {
@@ -220,26 +226,29 @@ export function daftarWalletBagus(chain?: string, db: Database.Database = getDb(
   const walletBlokir = new Set(cfg.fomoWallet.walletBlokir.map((w) => w.trim().toLowerCase()));
   for (const [k, a] of out) if (walletBlokir.has(a.wallet.toLowerCase()) || a.handles.some((h) => handleDiblokir(h, a.chain, konteksP))) out.delete(k);
 
-  // Konteks KOL + vonis "bagus" (3 Okt 2026: SATU vonis dengan kartu Telegram — penilaiWalletTelegram.vonisHandle)
-  const hrPer = new Map<string, Map<string, AnggotaRosterPenilai[]>>();
-  const hrChain = (c: string): Map<string, AnggotaRosterPenilai[]> => { let m = hrPer.get(c); if (!m) { m = handleKeRoster(db, c); hrPer.set(c, m); } return m; };
+  // Konteks KOL + KUALITAS (3 Okt 2026: SATU sumber — penilaian BELI-SENDIRI-2 wallet ini di chain ini; pengecualian pemilik ditandai)
+  const kecuali = (h: string): string | null => {
+    const x = h.toLowerCase();
+    return konteksP.kolIkut.has(x) ? `kolIkut @${h}` : konteksP.tambahan.has(x) ? `topTier.tambahan @${h}` : null;
+  };
   for (const a of out.values()) {
     const konteks = a.handles.map((h) => kol(h)).filter((k): k is KonteksKol => k !== null);
-    const p = pnl30Wallet(db, a.chain, a.wallet);
-    // PnL wallet INI bila sudah dicek (baris lama tanpa jual_usd = belum); belum dicek → vonisHandle memakai PnL gabungan wallet milik handle
-    const pnlV: PnlVonis | undefined = p && p.usd !== null && p.jualUsd !== null && p.jualUsd !== undefined ? { usd: p.usd, lolos: p.lolos } : undefined;
-    const vonis = a.handles.map((h) => ({ h, v: vonisHandle(h, a.chain, konteksP, hrChain(a.chain), { pnl: pnlV }) }));
-    const terbaik = vonis.find((x) => x.v.vonis === "BAGUS") ?? vonis.find((x) => x.v.vonis === "B") ?? vonis.find((x) => x.v.vonis === "BURUK") ?? vonis[0] ?? null;
     const dariFomo = a.sumber.includes("fomo") || a.sumber.includes("roster");
-    a.kol = (terbaik ? konteks.find((k) => k.handle.toLowerCase() === terbaik.h.toLowerCase()) : undefined) ?? konteks[0] ?? (dariFomo && a.handles[0] ? konteksKolKosong(a.handles[0]) : null);
+    a.kol = konteks[0] ?? (dariFomo && a.handles[0] ? konteksKolKosong(a.handles[0]) : null);
     if (a.tingkat === "dipercaya" && a.handles[0] && a.nama !== a.handles[0]) a.nama = a.handles[0];
-    if (a.tingkat === "pilihan") continue; // pilihan boss: selalu bagus, tidak diveto
-    if (pnlV && !pnlV.lolos) { a.bagus = false; a.alasanBagus = [vetoPnl(pnlV).teks, ...a.alasanBagus]; continue; } // veto untung nyata
-    if (pnlV?.lolos) tambahAlasan(a, teksUntungLolos(pnlV));
-    if (a.tingkat === "roster") { if (terbaik?.v.vonis === "BAGUS") for (const x of terbaik.v.asal) if (!x.startsWith("wallet bagus")) tambahAlasan(a, x); continue; }
-    // fomo saja (tingkat dipercaya): bagus HANYA bila vonis salah satu handle BAGUS
-    if (terbaik?.v.vonis === "BAGUS") { a.bagus = true; for (const x of terbaik.v.asal) tambahAlasan(a, x); }
-    else { a.bagus = false; a.alasanBagus = alasanTidakBagus(terbaik?.v); }
+    a.penilaian = penilaianDompet(a.chain, a.wallet, db);
+    const ket = [...new Set(a.handles.flatMap((h) => keteranganStatistik(h.toLowerCase(), konteksP)))];
+    const pemilik = a.handles.map(kecuali).find((x): x is string => !!x) ?? null;
+    if (a.tingkat === "pilihan" || pemilik) {
+      a.bagus = true;
+      a.alasanBagus = [a.tingkat === "pilihan" ? "pilihan boss" : `pilihan boss (${pemilik})`, a.penilaian.label, ...ket];
+    } else if (a.penilaian.bagus) {
+      a.bagus = true;
+      a.alasanBagus = [a.penilaian.ringkas, ...ket];
+    } else {
+      a.bagus = false;
+      a.alasanBagus = [a.penilaian.label, ...ket];
+    }
   }
   return out;
 }
@@ -373,8 +382,9 @@ export const BATAS_WALLET_GABUNG = {
 const cacheGabung = new Map<string, { pada: number; r: ResponsWalletGabung }>();
 export function _resetCacheWalletGabung(): void { cacheGabung.clear(); }
 
+/** Urutan: pilihan boss → bagus (vonis UNTUNG) → sudah dinilai (bukan bagus) → belum dinilai. Kelas A tidak lagi menaikkan urutan. */
 const peringkat = (a: AnggotaWalletBagus): number =>
-  a.tingkat === "pilihan" ? 0 : a.tingkat === "roster" ? 1 : a.bagus && a.kol && (a.kol.inti || a.kol.kelas === "A") ? 2 : a.bagus ? 3 : 4;
+  a.tingkat === "pilihan" ? 0 : a.bagus ? 1 : a.penilaian?.vonis !== "BELUM_DINILAI" ? 2 : 3;
 
 export function kumpulkanWalletGabung(o: { filter: "bagus" | "kol" | "semua"; chain: string; nowMs?: number }, db: Database.Database = getDb()): ResponsWalletGabung {
   const nowMs = o.nowMs ?? Date.now();
@@ -414,6 +424,9 @@ export function kumpulkanWalletGabung(o: { filter: "bagus" | "kol" | "semua"; ch
       perSumber: { pilihan: lolos.filter((a) => a.sumber.includes("pilihan")).length, roster: lolos.filter((a) => a.sumber.includes("roster")).length, fomo: lolos.filter((a) => a.sumber.includes("fomo")).length },
       aktif24j: wallet.filter((w) => (w.terakhirAktif ?? 0) >= batas24).length,
       punyaPnl30: wallet.filter((w) => w.pnl30 !== null && w.pnl30.usd !== null).length,
+      punyaVonis: wallet.filter((w) => w.penilaian && w.penilaian.vonis !== "BELUM_DINILAI").length,
+      perVonis: wallet.reduce<Record<string, number>>((m, w) => { const v = w.penilaian?.vonis ?? "BELUM_DINILAI"; m[v] = (m[v] ?? 0) + 1; return m; }, {}),
+      kedaluwarsa: wallet.filter((w) => w.penilaian?.kedaluwarsa).length,
     },
     wallet,
     beli24j: beli24j.slice(0, B.maksBeli24j),
@@ -457,12 +470,15 @@ export function labelSumberWallet(a: { sumber: string[]; kol: KonteksKol | null;
   if (a.kol) {
     const k = a.kol;
     const x = k.handleX && k.handleX.toLowerCase() !== k.handle.toLowerCase() ? ` · X @${k.handleX}${k.xTerkonfirmasi ? " ✔" : ""}` : k.handleX && k.xTerkonfirmasi ? " · X ✔" : "";
-    t.push(`KOL @${k.handle}${k.kelas ? ` kelas ${k.kelas}` : ""}${k.inti ? " inti" : ""}${k.rapor && k.rapor !== "kurang" ? ` · rapor ${k.rapor}` : ""}${x}${k.followers !== null ? ` · ${k.followers >= 1000 ? `${(k.followers / 1000).toFixed(1).replace(".", ",")} rb` : k.followers} follower` : ""}`);
+    // kelas A/B, inti, rapor = STATISTIK harga sesudah alert (bukan bukti untung) — ditulis begitu
+    const stat = [k.kelas ? `kelas ${k.kelas}` : "", k.inti ? "inti" : "", k.rapor && k.rapor !== "kurang" ? `rapor ${k.rapor}` : ""].filter(Boolean).join(" · ");
+    t.push(`KOL @${k.handle}${stat ? ` (statistik: ${stat})` : ""}${x}${k.followers !== null ? ` · ${k.followers >= 1000 ? `${(k.followers / 1000).toFixed(1).replace(".", ",")} rb` : k.followers} follower` : ""}`);
   }
   if (a.bagus === false) t.push(`✗ ${a.alasanBagus?.[0] ?? "belum terbukti"}`);
   return t.join(" · ");
 }
 export const CATATAN_PNL30 = "* PnL 30h = perkiraan GMGN wallet_stats 30 hari (bisa menggelembung); boss menilai lewat PnL Calendar bulanan.";
+export const CATATAN_VONIS = "Kualitas = vonis BELI-SENDIRI-2 per chain (untung dari beli sendiri; token transfer masuk tidak dihitung). ✅ untung (bagus) · 🎯 untung 1 token · ⏳ belum jual · 📉 rugi · ❔ belum dinilai/ternilai · ⌛ kedaluwarsa.";
 
 /** " MC $100 rb→$150 rb +50 %" (kosong bila MC masuk & kini tak diketahui). */
 const teksMc = (b: BeliWallet): string => (b.mcMasuk === null && b.mcKini === null ? "" : ` MC ${usdId(b.mcMasuk)}→${usdId(b.mcKini)}${b.untungPct !== null ? ` ${pctId(b.untungPct)}` : ""}`);
@@ -471,13 +487,13 @@ export function teksWalletGabung(r: ResponsWalletGabung, maks = 25): string {
   const now = r.pada;
   const judul = r.filter === "kol" ? "KOL (wallet ber-handle)" : r.filter === "semua" ? "SEMUA WALLET" : "WALLET BAGUS";
   const baris = [
-    `⭐ ${judul} · ${r.chain === "semua" ? "semua chain" : r.chain} — ${r.ringkas.total} wallet (${r.ringkas.bagus} bagus, ${r.ringkas.kol} KOL) · ${r.ringkas.aktif24j} beli 24 j · PnL 30h* ${r.ringkas.punyaPnl30}`,
+    `⭐ ${judul} · ${r.chain === "semua" ? "semua chain" : r.chain} — ${r.ringkas.total} wallet (${r.ringkas.bagus} bagus, ${r.ringkas.kol} KOL) · ${r.ringkas.aktif24j} beli 24 j · sudah dinilai ${r.ringkas.punyaVonis ?? 0}`,
     `   sumber: pilihan ${r.ringkas.perSumber.pilihan} · roster ${r.ringkas.perSumber.roster} · fomo ${r.ringkas.perSumber.fomo} · ${Object.entries(r.ringkas.perChain).map(([c, x]) => `${c} ${x}`).join(" · ") || "-"}`,
   ];
   if (!r.wallet.length) baris.push("  (kosong — roster belum terisi untuk filter/chain ini)");
   for (const w of r.wallet.slice(0, maks)) {
     const b = w.beliTerakhir[0];
-    const pnl = w.pnl30 && w.pnl30.usd !== null ? ` · PnL 30h ${usdTanda(w.pnl30.usd)}*${w.pnl30.lolos ? " ✅" : ""}` : "";
+    const pnl = w.penilaian ? ` · ${w.penilaian.label}` : "";
     const beli = b ? ` · beli $${b.simbol ?? b.ca.slice(0, 6)}${teksMc(b)} · ${lamaLalu(b.ts, now)}${b.thesis ? " 💭" : ""}` : " · belum ada beli 7 hari";
     baris.push(`  ${w.kategori ? w.kategori + " " : ""}${w.nama} [${labelSumberWallet(w) || w.tingkat} · ${w.chain}]${pnl}${beli}`);
   }
@@ -488,6 +504,6 @@ export function teksWalletGabung(r: ResponsWalletGabung, maks = 25): string {
   for (const b of b24) {
     baris.push(`  ${new Date(b.ts + 7 * JAM).toISOString().slice(11, 16)} ${b.kategori ? b.kategori + " " : ""}${b.nama} $${b.simbol ?? b.ca.slice(0, 6)} · ${b.chain}${teksMc(b).replace(/^ /, " · ")}${b.usd ? ` · ${usdId(b.usd)}` : ""}${b.thesis ? ` · 💭 "${potongTeks(b.thesis.teks, 80)}"` : ""}`);
   }
-  baris.push("", CATATAN_PNL30, `Kategori: ${LEGENDA_KATEGORI}`);
+  baris.push("", CATATAN_VONIS, `Kategori: ${LEGENDA_KATEGORI}`);
   return baris.join("\n");
 }

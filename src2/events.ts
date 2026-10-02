@@ -1,4 +1,12 @@
 // Emitter sederhana agar engine bisa mengirim notifikasi tanpa import silang ke Telegram.
+// 3 Okt 2026: kartu topik (notifyPipa) & kartu penerima sinyal (notifySinyal) dicatat ke tabel kartu_log (belajar/kartuLog.ts) di titik
+// kirim ini — SESUDAH diserahkan ke handler, dalam try/catch: perilaku kirim tidak berubah dan gagal tulis log tidak menggagalkan kirim.
+import { catatKartu, type MetaKartu } from "./belajar/kartuLog.js";
+
+function catatAman(topik: string, pesan: string, meta?: MetaKartu): void {
+  if (meta?.tanpaLog) return; // bagian lanjutan kartu yang dipecah: satu kartu = satu baris log
+  try { catatKartu(topik, pesan, meta ?? {}); } catch { /* log kartu tidak boleh menggagalkan kirim */ }
+}
 // `opsi.penting` (25 Sep 2026, pemilik: "yang ga perlu dibuang saja di chat itu"): chat utama dalam mode RINGKAS hanya menerima
 // pesan penting — uang nyata (beli/jual/gagal/saldo/jeda live) & laporan profit. Modul uang memakai notifyPenting.
 type Handler = (pesan: string, opsi?: { penting?: boolean }) => void | Promise<void>;
@@ -31,10 +39,11 @@ export function onNotifySinyal(fn: Handler): void {
   handlersSinyal.push(fn);
 }
 
-export function notifySinyal(pesan: string): void {
+export function notifySinyal(pesan: string, meta?: MetaKartu): void {
   for (const fn of handlersSinyal) {
     Promise.resolve(fn(pesan)).catch(() => {});
   }
+  catatAman("sinyal", pesan, meta);
 }
 
 // JALUR GRUP ARC (user 16 Sep 2026: "semua signal dan info ARC ke grup ARC"): semua pesan chain arc.
@@ -68,9 +77,11 @@ export function onNotifyPipa(fn: HandlerPipa): void {
   handlersPipa.push(fn);
 }
 
-export function notifyPipa(topik: string, pesan: string): void {
-  if (handlersPipa.length === 0) { notify(`[PIPA ${topik}]\n${pesan}`); return; }
-  for (const fn of handlersPipa) {
+/** `meta` (3 Okt 2026, opsional) = keterangan kartu untuk kartu_log (jenis/aksi/CA/…); tanpa meta diturunkan dari topik + teks. */
+export function notifyPipa(topik: string, pesan: string, meta?: MetaKartu): void {
+  if (handlersPipa.length === 0) notify(`[PIPA ${topik}]\n${pesan}`);
+  else for (const fn of handlersPipa) {
     Promise.resolve(fn(topik, pesan)).catch(() => {});
   }
+  catatAman(topik, pesan, meta);
 }
