@@ -185,6 +185,9 @@
   .state.DROP { color: var(--tolak); border-color: rgba(255,77,94,.4); background: var(--tolak-dim) }
   .tier { font: 700 10px var(--f-mono); color: var(--samar); }
   .kartu.peringatan { border-color: rgba(255,77,94,.55); background: linear-gradient(180deg, rgba(255,77,94,.10), var(--tanah-2)); }
+  /* 3 Okt 2026: wallet bahaya / rugger (kv dompet_bahaya) — lencana merah ⛔ */
+  .kartu.bahaya { border: 2px solid var(--tolak); background: linear-gradient(180deg, rgba(255,77,94,.18), var(--tanah-2)); box-shadow: 0 0 14px rgba(255,77,94,.35); }
+  .lencana.bahaya { color: #fff; border-color: var(--tolak); background: var(--tolak); }
   .kartu-caller { border-left: 3px solid var(--garis-2); }
   .kartu-caller.conviction { border-left-color: var(--lolos); }
   .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
@@ -293,6 +296,7 @@
     <p class="muted">Satu daftar wallet bagus: <b>⭐ pilihan boss</b>, <b>roster Fomo</b>, dan <b>wallet KOL terverifikasi</b>. KOL = wallet + keterangan KOL (follower, kelas, thesis). "Beli di mana" = pembelian terbaru + MC masuk → MC kini. <b>Kualitas</b> = vonis NILAI-POSISI-1 <b>per chain</b> (nilai posisi terbuka + untung belum dijual + terealisasi 30 hari, seperti aplikasi Fomo: beli & transfer masuk = perolehan; token sampah tanpa likuiditas/honeypot/airdrop tidak dihitung; hasil Solana tidak berlaku di Robinhood/BSC): <span class="vonis UNTUNG">✅ UNTUNG</span> = wallet bagus · <span class="vonis UNTUNG_1_TOKEN">🎯 BERGANTUNG 1 TOKEN</span> · <span class="vonis BELUM_JUAL_UNTUNG">⏳ BELUM JUAL</span> · <span class="vonis RUGI">📉 RUGI</span> · <span class="vonis BELUM_DINILAI">❔ DATA KURANG / BELUM DINILAI</span> (belum diketahui, bukan nol) · garis putus ⌛ = kedaluwarsa &gt; 48 jam. Pilihan boss tetap bagus dengan vonisnya ditampilkan. Kelas A/B, trader inti, rapor alert dan PnL 30h (perkiraan GMGN wallet_stats, bisa menggelembung) = statistik saja, bukan bukti. Kategori: 🌱 early/insider · 🔁 repeat winner · 💎 conviction holder · ⚡ flip.</p>
     <div class="kartu-grid stagger" id="kartuWalletGabung" style="margin-top:12px"></div>
     <div class="filter" id="filterWalletGabung" style="margin-top:12px"></div>
+    <div id="walletBahayaDaftar"></div>
     <h2>👛 Wallet <span class="ket">— klik baris untuk 30 beli terakhir + bukti</span></h2>
     <div class="tabel-wrap" id="walletGabungDaftar"></div>
     <h2>📍 Beli di mana — 24 jam <span class="ket">— token yang dibeli wallet bagus; klik 🔎 Cek untuk Cek CA</span></h2>
@@ -881,6 +885,20 @@ async function muatWallet(paksa) {
       d.append(t);
     }
   }
+  // ⛔ WALLET BAHAYA (3 Okt 2026, kv dompet_bahaya — rugger daftar boss): terpisah dari roster, tidak pernah dihitung wallet bagus
+  const wadahBahaya = bersih($("#walletBahayaDaftar"));
+  const daftarBahaya = r.bahaya ?? [];
+  if (daftarBahaya.length) {
+    wadahBahaya.append(el("h2", null, el("span", { class: "lencana bahaya" }, "⛔ BAHAYA"), " Wallet bahaya / rugger ", el("span", { class: "ket" }, "— daftar boss (kv dompet_bahaya); BUKAN wallet bagus, diperingatkan di Cek CA & kartu Telegram bila ada di token")));
+    const t = el("table", { class: "ringkas" });
+    t.append(el("tr", null, ["Wallet", "Chain", "Label", "Sejak"].map((h) => el("th", null, h))));
+    for (const b of daftarBahaya) t.append(el("tr", null,
+      el("td", { class: "mono", style: "text-align:left;word-break:break-all" }, el("span", { class: "lencana bahaya", style: "margin-right:6px" }, "⛔"), b.chain === "solana" || b.chain === "bsc" || b.chain === "robinhood" || b.chain === "base" ? el("a", { href: gmgnWallet(b.chain, b.wallet), target: "_blank", rel: "noopener" }, b.wallet) : b.wallet),
+      el("td", null, b.chain + (b.evm ? " (semua chain EVM)" : "")),
+      el("td", { style: "text-align:left;color:var(--tolak);font-weight:700" }, b.label),
+      el("td", { style: "color:var(--redup)" }, b.sejak ?? "—")));
+    wadahBahaya.append(el("div", { class: "tabel-wrap kartu bahaya", style: "padding:6px" }, t));
+  }
   // beli di mana — 24 jam
   const bd = bersih($("#walletBeliDaftar"));
   if (!r.beli24j.length) bd.append(el("div", { class: "kosong-teks" }, "Belum ada beli wallet " + (filterWg === "kol" ? "KOL" : filterWg === "bagus" ? "bagus" : "") + " dalam 24 jam terakhir (sumber: alert copyfomo, degentape, tape Fomo, struk on-chain, dompet-sinyal)."));
@@ -1465,11 +1483,27 @@ function renderCekLama(o, hasil) {
   hasil.append(renderRunnerCek(o));
   hasil.append(catatanKakiCek());
 }
+// ⛔ WALLET RUGGER (3 Okt 2026, kv dompet_bahaya): lencana merah tepat di bawah judul bila wallet bahaya ada di token (o.bahaya dari
+// cekToken.susunBahayaCek: top trader/holder GMGN + beli terekam bot + degentape). Peringatan, bukan penolakan. Cache lama tanpa field → tidak tampil.
+function blokBahayaCek(o) {
+  const b = o.bahaya;
+  if (!b || !(b.temuan ?? []).length) return null;
+  const ST = { pegang: "🟢 MASIH PEGANG", sebagian: "🟠 sebagian dijual, MASIH PEGANG", keluar: "🔴 sudah keluar (jual habis)", "tak-tahu": "❔ status pegang tak terbaca" };
+  return el("div", { class: "kartu bahaya", style: "margin-top:10px" },
+    el("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, el("span", { class: "lencana bahaya" }, "⛔ WALLET RUGGER"),
+      el("b", { style: "color:var(--tolak)" }, "WALLET RUGGER (daftar boss) ada di token ini — waspada, bukan wallet bagus")),
+    el("div", { style: "margin-top:6px" }, b.temuan.map((t) => el("div", { class: "mono", style: "font-size:12px;margin-top:3px;word-break:break-all" },
+      "⛔ ", el("a", { href: gmgnWallet(o.chain, t.wallet), target: "_blank", rel: "noopener" }, t.wallet), " · ",
+      el("b", null, t.keterangan ?? ST[t.status] ?? t.status),
+      (t.status === "pegang" || t.status === "sebagian") && t.nilaiKiniUsd != null ? " · nilai " + usd(t.nilaiKiniUsd) : "",
+      " · " + (t.sumber ?? []).join(" + ") + " · " + t.label))));
+}
 // chainMinta = chain yang dipilih di form ("auto" dsb.) — dipakai rute /sosial supaya membaca cache kv cek_<chainMinta>_ yang sama (tanpa GMGN ulang)
 function renderCek(o, hasil, chainMinta) {
   if (!o.filter || !o.walletBagus) { renderCekLama(o, hasil); return; }
   const f = o.filter, rk = o.walletBagus.ringkas;
   hasil.append(kepalaCek(o, false));
+  const bh = blokBahayaCek(o); if (bh) hasil.append(bh);
   const bs = blokSumberCek(o); if (bs) hasil.append(bs);
   const dw = o.dataWallet ?? null;
   // ---- tiga kartu verdict: filter, wallet bagus, 𝕏 proyek ----

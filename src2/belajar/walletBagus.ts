@@ -13,7 +13,8 @@
 //                "belum dinilai di <chain>". PnL 30 hari GMGN wallet_stats (pnl30, menggelembung) hanya DITAMPILKAN, bukan bukti/veto.
 //                Kelas A/B, trader inti, rapor = keterangan statistik. bagus=false tetap tampil di filter kol/semua, TIDAK dihitung di Cek CA.
 //   (d) dibuang: fomoWallet.walletBlokir & handle yang dibuang boss (uji.handleBlokir global + uji.handleBlokirChain per chain, kecuali
-//                kolIkut — penilaiWalletTelegram.handleDiblokir, sama dengan rosterBagus).
+//                kolIkut — penilaiWalletTelegram.handleDiblokir, sama dengan rosterBagus) & WALLET BAHAYA kv dompet_bahaya (3 Okt 2026, rugger
+//                daftar boss — tidak pernah bagus, bahkan bila ada di pilihan; tampil terpisah ⛔ di `bahaya` respons gabungan).
 // Kunci pencocokan = kunciCa (EVM huruf kecil, Solana apa adanya). Satu wallet di beberapa sumber → sumber[] digabung.
 // kol_fomo.wallet adalah alamat SETORAN Fomo (bukan wallet trading) → TIDAK PERNAH dibaca/dikembalikan modul ini.
 //
@@ -30,6 +31,7 @@ import { nilaiLolos, type BarisPnl } from "./dompetPnl.js";
 import type { RaporKol } from "./kolRapor.js";
 import { penilaianDompet, type PenilaianDompet } from "./nilaiDompetChain.js";
 import { handleDiblokir, keteranganStatistik, muatKonteks, type VonisHandle } from "./penilaiWalletTelegram.js";
+import { bahayaUntukChain, cariBahaya, daftarDompetBahaya, teksDaftarBahaya, type DompetBahaya } from "./dompetBahaya.js";
 
 export type SumberWallet = "pilihan" | "roster" | "fomo";
 export interface KonteksKol {
@@ -61,6 +63,9 @@ export interface ResponsWalletGabung {
     perVonis?: Record<string, number>; kedaluwarsa?: number };
   wallet: WalletGabung[];
   beli24j: Array<BeliWallet & { kunci: string; nama: string; kategori: string; kolHandle: string | null; bagus: boolean }>;
+  /** 3 Okt 2026 (opsional demi cache lama): WALLET BAHAYA kv dompet_bahaya yang berlaku di chain filter ini — tampil terpisah ⛔, tidak
+   *  pernah masuk `wallet` (roster bagus/kandidat). */
+  bahaya?: DompetBahaya[];
 }
 
 const JAM = 3_600_000;
@@ -224,7 +229,8 @@ export function daftarWalletBagus(chain?: string, db: Database.Database = getDb(
   // (d) blokir — wallet busuk & handle yang dibuang boss (global + per chain, kecuali kolIkut); sama dengan rosterBagus & vonisHandle
   const konteksP = muatKonteks(db);
   const walletBlokir = new Set(cfg.fomoWallet.walletBlokir.map((w) => w.trim().toLowerCase()));
-  for (const [k, a] of out) if (walletBlokir.has(a.wallet.toLowerCase()) || a.handles.some((h) => handleDiblokir(h, a.chain, konteksP))) out.delete(k);
+  const bahaya = daftarDompetBahaya(db);
+  for (const [k, a] of out) if (walletBlokir.has(a.wallet.toLowerCase()) || a.handles.some((h) => handleDiblokir(h, a.chain, konteksP)) || cariBahaya(a.chain, a.wallet, db, bahaya)) out.delete(k);
 
   // Konteks KOL + KUALITAS (3 Okt 2026: SATU sumber — penilaian NILAI-POSISI-1 wallet ini di chain ini; pengecualian pemilik ditandai)
   const kecuali = (h: string): string | null => {
@@ -430,6 +436,7 @@ export function kumpulkanWalletGabung(o: { filter: "bagus" | "kol" | "semua"; ch
     },
     wallet,
     beli24j: beli24j.slice(0, B.maksBeli24j),
+    bahaya: o.chain === "semua" ? daftarDompetBahaya(db) : bahayaUntukChain(o.chain, db),
   };
   cacheGabung.set(kunciCache, { pada: nowMs, r });
   return r;
@@ -504,6 +511,8 @@ export function teksWalletGabung(r: ResponsWalletGabung, maks = 25): string {
   for (const b of b24) {
     baris.push(`  ${new Date(b.ts + 7 * JAM).toISOString().slice(11, 16)} ${b.kategori ? b.kategori + " " : ""}${b.nama} $${b.simbol ?? b.ca.slice(0, 6)} · ${b.chain}${teksMc(b).replace(/^ /, " · ")}${b.usd ? ` · ${usdId(b.usd)}` : ""}${b.thesis ? ` · 💭 "${potongTeks(b.thesis.teks, 80)}"` : ""}`);
   }
+  const bahaya = teksDaftarBahaya(r.bahaya ?? []);
+  if (bahaya.length) baris.push("", ...bahaya);
   baris.push("", CATATAN_VONIS, `Kategori: ${LEGENDA_KATEGORI}`);
   return baris.join("\n");
 }

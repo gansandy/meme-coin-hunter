@@ -2802,8 +2802,8 @@ export const ConfigSchema = z.object({
   // di hanyaData.jobIzin config SERVER. (relayerFomo BELI-SENDIRI-3 dihapus: transfer masuk ber-modal = perolehan; sampah = tak likuid tanpa bukti pasar.)
   nilaiDompet: z.object({
     aktif: z.boolean().default(true),
-    jedaMs: z.number().int().min(2_000).default(10_000), // ≥ 2 dtk: jeda 0 menghabiskan token bucket GMGN bersama (2/dtk)
-  }).default({ aktif: true, jedaMs: 10_000 }),
+    jedaMs: z.number().int().min(2_000).default(30_000), // 30 dtk (3 Okt: 10 dtk tetap memicu RATE_LIMIT_BANNED pada jalur bertanda tangan bersama beban bot)
+  }).default({ aktif: true, jedaMs: 30_000 }),
   // PENCARIAN X lewat API (26 Sep 2026, belajar/xBuzz.ts) — OPSI; jalur utama cek X = RISET AGEN AI di browser (belajar/xRiset.ts,
   // antrean x_riset_antre, CLI alat/x-riset.ts, kartu 𝕏 RISET X menyusul). Penyedia bawaan "tidak" = tanpa akses API. twitterapi = api.twitterapi.io
   // advanced_search (header X-API-Key); socialdata = api.socialdata.tools/twitter/search (Bearer). Adapter BELUM DIUJI dengan

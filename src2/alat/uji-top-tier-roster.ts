@@ -173,6 +173,14 @@ console.log("== susunKartuConviction: identitas, data kita vs GMGN, pembeli tak 
     kT.includes("GMGN: ❔ belum diketahui (top trader GMGN gagal: HTTP 429)") && !kT.includes("wallet tak di top 100") && kT.includes("❔ <b>saringan tidak lengkap</b>"), kT);
   const kP = susunKartuTopTier({ ...dTT, wallet: { ...dTT.wallet!, alasanBagus: "pilihan boss", penilaian: { ...dTT.wallet!.penilaian!, bagus: false, vonis: "RUGI", label: "📉 rugi beli sendiri di solana" } } });
   uji("TOP TIER: pilihan boss bervonis RUGI → judul 'PILIHAN BOSS', bukan 'WALLET BAGUS'", kP.includes("TOP TIER · PILIHAN BOSS ·") && !kP.includes("WALLET BAGUS ·"), kP.split("\n")[0]);
+  // 3 Okt 2026: wallet rugger daftar boss (kv dompet_bahaya) — baris peringatan TEPAT sesudah judul; tanpa peringatan → kartu tak berubah
+  const PB = "<b>⛔ WALLET RUGGER (daftar boss) ada di token ini</b> — 97K6…zqK4 🟢 MASIH PEGANG · top holder — waspada, bukan wallet bagus";
+  const cB = susunKartuConviction({ ...d, peringatanBahaya: PB }).split("\n");
+  uji("CONVICTION: peringatan wallet rugger = baris ke-2 (tepat sesudah judul)", cB[0]!.startsWith("💎 <b>CONVICTION") && cB[1] === PB, cB.slice(0, 3));
+  uji("CONVICTION: peringatanBahaya null → teks sama dengan tanpa field", susunKartuConviction({ ...d, peringatanBahaya: null }) === susunKartuConviction(d));
+  const tB = susunKartuTopTier({ ...dTT, peringatanBahaya: PB }).split("\n");
+  uji("TOP TIER: peringatan wallet rugger = baris ke-2 (tepat sesudah judul)", tB[0]!.startsWith("🏆 <b>TOP TIER") && tB[1] === PB, tB.slice(0, 3));
+  uji("TOP TIER: tanpa peringatan → teks sama", susunKartuTopTier({ ...dTT, peringatanBahaya: null }) === susunKartuTopTier(dTT));
 }
 
 console.log("== susunUpdate bervonis ==");

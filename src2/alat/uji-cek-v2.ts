@@ -22,6 +22,7 @@ import { normWallet, penilaianDompet, ringkasWallet, simpanKontrak, susunPenilai
 import type { GmgnTokenInfo } from "../collectors/gmgnOpen.js";
 import type { SecurityReport } from "../collectors/types.js";
 import type { ThesisToken } from "../belajar/thesisKol.js";
+import { uraiDompetBahaya } from "../belajar/dompetBahaya.js";
 
 let gagal = 0, lulus = 0;
 const ok = (nama: string, syarat: boolean, detail: unknown = ""): void => {
@@ -330,6 +331,27 @@ console.log("\n5. KONTRAK SEBAGIAN · LP KOSONG · SUMBER & DATA WALLET · 404 C
   _pasangPengambilCekUntukUji(null);
 }
 
+console.log("\n3 Okt: ⛔ WALLET RUGGER (kv dompet_bahaya) di Cek CA");
+{
+  const RUG = "0xDDdd000000000000000000000000000000000009";
+  const daftar = uraiDompetBahaya([{ chain: "bsc", wallet: RUG, label: "⛔ rugger (boss)", sejak: "2026-10-03" }]);
+  const oB = susunObjekCek(sumber({ top: [{ address: RUG.toLowerCase(), amount_cur: 5000, usd_value: 1200, sell_tx_count_cur: 0, buy_volume_cur: 300 }], holders: [], bahaya: { daftar, jejak: [] } }));
+  ok("objek: bahaya.temuan 1 wallet (alamat EVM beda huruf tetap cocok), status pegang, teks '⛔ WALLET RUGGER (daftar boss) ada di token ini — … MASIH PEGANG'",
+    oB.bahaya?.nDaftar === 1 && oB.bahaya.temuan.length === 1 && oB.bahaya.temuan[0]!.status === "pegang"
+    && (oB.bahaya.teks ?? "").startsWith("⛔ WALLET RUGGER (daftar boss) ada di token ini — 0xDD…0009 🟢 MASIH PEGANG · nilai $1,2rb · top trader"), oB.bahaya);
+  const bTeks = formatTeksCekV2(oB).split("\n");
+  ok("teks /cek: peringatan = baris ke-2 (tepat sesudah judul 🔎)", bTeks[0]!.startsWith("🔎 $") && bTeks[1] === oB.bahaya!.teks, bTeks.slice(0, 3));
+  ok("teks /cek tanpa HTML (Telegram teks biasa)", !bTeks[1]!.includes("<b>"));
+  const oK = susunObjekCek(sumber({ top: [{ address: RUG, amount_cur: 0, sell_tx_count_cur: 3 }], bahaya: { daftar, jejak: [] } }));
+  ok("rugger saldo 0 + pernah jual → '🔴 sudah keluar (jual habis)'", (oK.bahaya?.teks ?? "").includes("🔴 sudah keluar (jual habis)"), oK.bahaya?.teks);
+  const oBot = susunObjekCek(sumber({ top: [], beliBot: [{ wallet: RUG.toLowerCase(), t: NOW, u: 250 }], bahaya: { daftar, jejak: [] } }));
+  ok("hanya beli terekam bot → '❔ status pegang tak terbaca · beli $250 · beli terekam bot'", (oBot.bahaya?.teks ?? "").includes("❔ status pegang tak terbaca · beli $250 · beli terekam bot"), oBot.bahaya?.teks);
+  const oN = susunObjekCek(sumber({ top: [{ address: "0x1234000000000000000000000000000000000001", amount_cur: 5 }], bahaya: { daftar, jejak: [] } }));
+  ok("rugger tidak ada di token → tanpa baris peringatan", oN.bahaya?.temuan.length === 0 && oN.bahaya.teks === null && !formatTeksCekV2(oN).includes("WALLET RUGGER"));
+  ok("SumberCek lama tanpa bahaya → nDaftar 0, tanpa peringatan", (() => { const o = susunObjekCek(sumber()); return o.bahaya?.nDaftar === 0 && o.bahaya.teks === null; })());
+  const daftarSol = uraiDompetBahaya([{ chain: "solana", wallet: "97K6nsFhBWDKwQf6heDDhDtsCRC4779LPHSFZkc2zqK4", label: "⛔ rugger (boss)" }]);
+  ok("entri Solana tidak berlaku di bsc (token bsc)", susunObjekCek(sumber({ top: [{ address: "97K6nsFhBWDKwQf6heDDhDtsCRC4779LPHSFZkc2zqK4", amount_cur: 5 }], bahaya: { daftar: daftarSol, jejak: [] } })).bahaya?.temuan.length === 0);
+}
 cfg.conviction.saringan = saringanAwal;
 _pakaiDbUntukUji(null);
 
@@ -342,5 +364,6 @@ console.log("\n3 Okt: roster kosong — galat baca vs belum dinilai vs tidak ada
   ok("susunWalletBagusCek tanpa roster (galat) membawa galatRoster", susunWalletBagusCek({ chain: "bsc", bagusGalat: "SQLITE_BUSY" } as unknown as SumberCek, null, null).galatRoster === "SQLITE_BUSY");
   ok("perluPembaruanPenilaian: chain tak didukung (arc) → TIDAK dihitung perlu pembaruan", !perluPembaruanPenilaian(susunPenilaian("arc", "0x1", null)));
 }
+
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

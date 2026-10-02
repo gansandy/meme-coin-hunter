@@ -28,6 +28,7 @@ import { bacaRaporKol, type RaporKol } from "./kolRapor.js";
 import { ambilPosisi, type PosisiKol } from "./posisiKol.js";
 import type Database from "better-sqlite3";
 import { antreXRiset } from "./xRiset.js";
+import { cariBahaya, peringatanBahayaKartu, sisipkanSetelahJudul } from "./dompetBahaya.js";
 import { konteksBuktiDb, nilaiWallet, saringWalletDb, type FomoWalletRow } from "../db/fomoWallet.js";
 import {
   bandingkanMc, floatingPct, handleBerWalletBagus, handleKeDompet, handleKeRoster, ikonStatus, labelVonis, mcTeks, muatKonteks, normDompet, pctTeks, posisiWalletBagus, profilHandle, ringkasDompet,
@@ -401,6 +402,8 @@ export interface DataKartuConviction {
   takTerbaca?: string[]; gmgnGagal?: string | null;
   /** 3 Okt 2026: pembeli BAGUS yang terbukti sudah keluar penuh — TIDAK dihitung, ditulis terpisah */
   sudahKeluar?: Array<{ handle: string; vonis: VonisHandle; alasan: string }>;
+  /** 3 Okt 2026: baris "⛔ WALLET RUGGER (daftar boss) ada di token ini — …" (dompetBahaya.peringatanBahayaKartu) — tepat sesudah judul */
+  peringatanBahaya?: string | null;
 }
 
 /**
@@ -419,13 +422,13 @@ export function topikConviction(d: { nPembeliBagus: number; pemicuRoster: boolea
 
 export function susunKartuConviction(d: DataKartuConviction): string {
   const umur = d.umurMenit !== null ? ` · umur ${d.umurMenit < 120 ? `${Math.round(d.umurMenit)} mnt` : `${(d.umurMenit / 60).toFixed(1).replace(".", ",")} j`}` : "";
-  const baris: string[] = [
+  const baris: string[] = sisipkanSetelahJudul([
     `${d.topik === "conviction" ? `💎 <b>CONVICTION · $${esc(d.sym)}</b> · ${d.nPembeliBagus} pembeli bagus/24 j` : `🏆 <b>TRADER · $${esc(d.sym)}</b> · ${d.nPembeliBagus >= 1 ? `${d.nPembeliBagus} trader bagus` : "tanpa trader bagus terbukti"}`} · ${d.chain.toUpperCase()} · MC ${k$(d.mcKini)}${umur}${d.newPair ? " · NEW PAIR" : ""} · skor ${d.skor}`,
     ...d.pemicu,
     ...(d.keteranganTopik ? [d.keteranganTopik] : []),
     d.lolos ? teksStatusSaringan({ lolos: true, label: d.labelSaringan, takTerbaca: d.takTerbaca }) : `${teksStatusSaringan({ lolos: false, label: [], alasan: d.alasanSaringan })} (dikirim karena conviction.kirimTidakLolos)`,
     ...d.barisTengah,
-  ];
+  ], d.peringatanBahaya);
   if (d.pembeliBagus.length) {
     baris.push("<b>PEMBELI BAGUS</b> (MC beli → kini · floating · status):");
     for (const p of d.pembeliBagus) {
@@ -685,7 +688,8 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     const alamat = new Set<string>();
     for (const w of alamatTop) { alamat.add(w); if (chain !== "solana") alamat.add(w.toLowerCase()); }
     const daftarIn = [...alamat], ph = daftarIn.map(() => "?").join(",");
-    const cocok = (sql: string, ...p: unknown[]) => { try { return (db.prepare(sql).all(...p) as Array<{ w: string; n: string }>).filter((r) => alamat.has(String(r.w))); } catch { return []; } };
+    // 3 Okt 2026: wallet bahaya (kv dompet_bahaya, rugger daftar boss) tidak pernah dihitung sinyal positif (🧠 SSW / 🐋 pembeli-dasar) — sudah diperingatkan ⛔ di kepala kartu
+    const cocok = (sql: string, ...p: unknown[]) => { try { return (db.prepare(sql).all(...p) as Array<{ w: string; n: string }>).filter((r) => alamat.has(String(r.w)) && !cariBahaya(chain, String(r.w), db)); } catch { return []; } };
     const ssw = cocok("SELECT wallet w, n_runner n FROM buku_call_ssw WHERE chain = ?", chain);
     // 27 Sep 2026 (boss): dompet yang membeli di DASAR sebelum pump di runner LAIN (pump_pembeli AWAL/PRA_PUMP) dan kini ada di top trader
     const dasar = daftarIn.length ? cocok(`SELECT wallet w, COUNT(DISTINCT ca) n FROM pump_pembeli WHERE chain = ? AND wallet IN (${ph}) AND peran IN ('AWAL','PRA_PUMP') AND COALESCE(bahaya, 0) = 0 AND buy_usd > 0 AND menit_relatif_pump >= -60 AND ca <> ?
@@ -759,6 +763,8 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
       keteranganTopik: intiTanpaRoster ? `⚪ <b>tanpa wallet bagus roster</b> — tetap dikirim karena ${esc(a.handle)} trader inti/kolIkut (perintah 26 Sep), menunggu keputusan boss` : null,
       takTerbaca: [...(s.takTerbaca ?? []), ...(holderGagal ? [`top holder GMGN: ${holderGagal.slice(0, 80)}`] : [])],
       gmgnGagal: s.tradersGagal ?? null, sudahKeluar,
+      // ⛔ wallet rugger daftar boss (3 Okt 2026): top trader + holder GMGN yang SUDAH diambil + jejak DB — peringatan, bukan penolakan
+      peringatanBahaya: peringatanBahayaKartu(db, chain, ca, { top: s.traders, holders: holderMentah ?? [] }),
     }));
     notifyPipa(topikKartu, teks);
     if (hanyaInti) kirimJamInti.push(nowMs); else kirimJam.push(nowMs);

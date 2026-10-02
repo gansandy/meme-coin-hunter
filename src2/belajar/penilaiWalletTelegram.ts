@@ -16,7 +16,8 @@
 // dompet_nilai_chain, per chain). PnL 30 hari GMGN wallet_stats (dompet_pnl, menggelembung) TIDAK lagi dipakai sebagai bukti/veto.
 //   KANDIDAT  = kv dompet_pilihan + config dompetPilihan.wallets (pilihan boss) ∪ kv dompet_roster (leaderboard Fomo) ∪ fomo_wallet
 //               tingkat "dipercaya" (wallet KOL; "cocok" = cocok ukuran saja TIDAK ikut). Alamat: Solana apa adanya, EVM huruf kecil.
-//               Dibuang: fomoWallet.walletBlokir, wallet milik handle uji.handleBlokir / handleBlokirChain (kecuali conviction.kolIkut).
+//               Dibuang: fomoWallet.walletBlokir, wallet milik handle uji.handleBlokir / handleBlokirChain (kecuali conviction.kolIkut),
+//               WALLET BAHAYA kv dompet_bahaya (3 Okt 2026, rugger daftar boss — tanpa pengecualian, juga bila pilihan boss).
 //   BAGUS     = vonis UNTUNG yang belum kedaluwarsa DI CHAIN ITU. UNTUNG_1_TOKEN / BELUM_JUAL_UNTUNG / RUGI = bukan bagus (label jujur);
 //               DATA_KURANG = "belum ternilai"; tanpa baris = "belum dinilai". PENGECUALIAN PEMILIK: wallet pilihan boss, wallet milik
 //               handle conviction.kolIkut / topTier.tambahan → lolos sebagai "pilihan boss", vonisnya tetap ditampilkan.
@@ -31,6 +32,7 @@ import { getDb, kvGet, kvGetJson, kvSet } from "../db/database.js";
 import { konteksBuktiDb, nilaiWallet, saringWalletDb, type FomoWalletRow } from "../db/fomoWallet.js";
 import { bacaRaporKol, type RaporKol } from "./kolRapor.js";
 import { penilaianDompet, type PenilaianDompet } from "./nilaiDompetChain.js";
+import { cariBahaya, daftarDompetBahaya } from "./dompetBahaya.js";
 import { barisDariTrader } from "./pemenangLama.js";
 import { logger } from "../util/logger.js";
 
@@ -170,6 +172,8 @@ export function rosterKandidat(chain: string): Map<string, AnggotaBagus> {
     const hb = new Set([...cfg.uji.handleBlokir, ...(cfg.uji.handleBlokirChain?.[chain] ?? [])].map(lowerH).filter((h) => !ikut.has(h)));
     for (const [k, a] of peta) if (wb.has(a.wallet.toLowerCase()) || (a.handle && hb.has(a.handle))) peta.delete(k);
   } catch { /* config uji */ }
+  // 3 Okt 2026: wallet bahaya (rugger daftar boss) tidak pernah kandidat/bagus — dibuang sebelum penilaian, tanpa pengecualian pemilik
+  { const bahaya = daftarDompetBahaya(db ?? undefined); if (bahaya.length) for (const [k, a] of peta) if (cariBahaya(chain, a.wallet, db ?? undefined, bahaya)) peta.delete(k); }
   for (const a of peta.values()) {
     a.penilaian = penilaianDompet(chain, a.wallet, db ?? undefined);
     const pemilik = a.handle && ikut.has(a.handle) ? `kolIkut @${a.handle}` : a.handle && tambahan.has(a.handle) ? `topTier.tambahan @${a.handle}` : null;

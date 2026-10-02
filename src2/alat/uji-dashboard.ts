@@ -412,6 +412,11 @@ function sumberUji(): SumberCek {
     cek(k400.status === 400 && ka400.status === 400, `/api/v2/kartu?chain=eth → ${k400.status}, ?aksi=terbang → ${ka400.status} (harus 400)`);
     cek(/id="modeBadge"/.test(html) && /if \(r\.hanyaData && r\.hanyaData\.aktif\) \{ b\.textContent = "Hanya data"/.test(html), "index.html: lencana kepala membaca hanyaData dari server (bukan 'AKTIF' polos)");
     cek(/blokSumberCek/.test(html) && /terdeteksi: /.test(html) && /SEBAGIAN: "SEBAGIAN"/.test(html) && /tidak dicek \(EVM\)/.test(html), "index.html: status sumber, 'terdeteksi: <chain>', filter SEBAGIAN, mint EVM 'tidak dicek'");
+    // 3 Okt 2026: wallet bahaya / rugger (kv dompet_bahaya) — lencana merah ⛔ di Cek CA & daftar terpisah di tab Wallet; respons gabungan membawa `bahaya`
+    cek(/function blokBahayaCek\(o\)/.test(html) && /blokBahayaCek\(o\); if \(bh\) hasil\.append\(bh\)/.test(html) && /class: "lencana bahaya" \}, "⛔ WALLET RUGGER"/.test(html), "index.html: Cek CA lencana merah ⛔ WALLET RUGGER tepat sesudah judul");
+    cek(/id="walletBahayaDaftar"/.test(html) && /r\.bahaya \?\? \[\]/.test(html), "index.html: tab Wallet daftar wallet bahaya terpisah berlabel ⛔");
+    const wgB = await panggil("GET", "/api/v2/wallet/gabung?filter=semua&chain=semua");
+    cek(wgB.status === 200 && Array.isArray((wgB.j as { bahaya?: unknown }).bahaya), `/api/v2/wallet/gabung membawa bahaya[] (${JSON.stringify((wgB.j as { bahaya?: unknown }).bahaya)?.slice(0, 120)})`);
   } finally {
     bersihkanDataUji(tokenId, intiLama);
     await app.close();

@@ -53,6 +53,7 @@ import { antreHost, daftarBanHost, isHostBanned } from "../util/http.js";
 import { dataGmgnDitahan } from "../util/jalurLive.js";
 import { catatKejadianGmgn } from "../util/kejadianGmgn.js";
 import { getConfig } from "../config.js";
+import { cariBahaya } from "./dompetBahaya.js";
 
 export const METODE_VERSI = "NILAI-POSISI-1" as const;
 /** Versi metode yang mungkin ada di kontrak tersimpan (kontrak lama tetap terbaca; antre menyegarkannya lebih dulu). */
@@ -61,7 +62,7 @@ export const HOST_GMGN = "openapi.gmgn.ai";
 export const JALUR_HOLDINGS = "/v1/user/wallet_holdings";
 
 /** Jeda minimal antar panggilan GMGN modul ini (satu antrean global). Bawaan; config nilaiDompet.jedaMs menimpanya. */
-export const JEDA_MS = 10_000;
+export const JEDA_MS = 30_000; // 3 Okt: 10 dtk memicu ban GMGN (jalur bertanda tangan + beban bot)
 /** Daftar posisi terbuka: berhenti saat satu halaman SELURUHNYA bernilai < ini (urut usd_value turun → sisanya lebih kecil). */
 export const AMBANG_HALAMAN_TERBUKA_USD = 1;
 /** Batas halaman daftar posisi terbuka (50 token/halaman); terpotong → nilai posisi tak lengkap → DATA_KURANG. */
@@ -822,7 +823,8 @@ const daftarKv = (v: unknown): Array<{ chain?: string; wallet?: string }> =>
 /** Kandidat wallet-chain, urutan = prioritas antre untuk wallet yang belum pernah dinilai (sort stabil di antreDompetChain):
  *  kv dompet_pilihan ∪ config dompetPilihan.wallets (keduanya `prioritas`) ∪ kv dompet_roster ∪ fomo_wallet "dipercaya" milik handle
  *  kv trader_inti/trader_kelas ∪ fomo_wallet "dipercaya" lainnya ∪ dompet_skor INSIDER/ALPHA & pembeli-dasar ≥ 2 runner. Tingkat "cocok"
- *  (cocok ukuran — belum pasti) TIDAK dinilai: tak ada konsumen yang memakainya, hemat kuota GMGN. */
+ *  (cocok ukuran — belum pasti) TIDAK dinilai: tak ada konsumen yang memakainya, hemat kuota GMGN. Wallet bahaya (kv dompet_bahaya,
+ *  3 Okt 2026) dibuang: tidak pernah bagus, tidak perlu menghabiskan kuota. */
 export function kandidatDompetChain(db: Database.Database = getDb()): Array<{ chain: ChainNilai; wallet: string; prioritas?: boolean }> {
   const out = new Map<string, { chain: ChainNilai; wallet: string; prioritas?: boolean }>();
   const pasang = (c: unknown, w: unknown, prioritas = false) => {
@@ -830,6 +832,7 @@ export function kandidatDompetChain(db: Database.Database = getDb()): Array<{ ch
     if (!chain || !w || typeof w !== "string" || !w.trim()) return;
     const wallet = normWallet(chain, w);
     const k = `${chain}|${wallet}`;
+    if (cariBahaya(chain, wallet, db)) return; // 3 Okt 2026: wallet rugger (kv dompet_bahaya) tidak diantre penilai — tidak pernah bagus
     if (!out.has(k)) out.set(k, prioritas ? { chain, wallet, prioritas } : { chain, wallet });
   };
   for (const r of daftarKv(kvJson<unknown>(db, "dompet_pilihan", []))) pasang(r.chain, r.wallet, true);
@@ -1110,18 +1113,33 @@ export function bagusDompetChain(chain: string, wallet: string, db?: Database.Da
   if (!c) return false;
   try {
     const r = (db ?? getDb()).prepare("SELECT vonis, fetched_at FROM dompet_nilai_chain WHERE chain = ? AND wallet = ?").get(c, normWallet(c, wallet)) as { vonis: string | null; fetched_at: number | null } | undefined;
-    return !!r && r.vonis === "UNTUNG" && !!r.fetched_at && nowMs - r.fetched_at <= KEDALUWARSA_MS;
+    if (!(!!r && r.vonis === "UNTUNG" && !!r.fetched_at && nowMs - r.fetched_at <= KEDALUWARSA_MS)) return false;
+    return cariBahaya(c, wallet, db) === null; // 3 Okt 2026: wallet rugger (kv dompet_bahaya) tidak pernah bagus
   } catch { return false; }
 }
 
 /** Penilaian wallet di SATU chain (lookup PK dompet_nilai_chain). Tidak pernah melempar: DB/tabel tak terbaca → BELUM_DINILAI. */
 export function penilaianDompet(chain: string, wallet: string, db?: Database.Database, nowMs = Date.now()): PenilaianDompet {
+  let p: PenilaianDompet;
   try {
     const d = db ?? getDb();
     const v = vonisDompetChain(chain, wallet, d, nowMs);
-    if (v) return susunPenilaian(chain, wallet, v);
-    const c = chainInternal(chain);
-    const g = c ? d.prepare("SELECT gagal_terakhir, gagal_pada FROM dompet_nilai_chain WHERE chain = ? AND wallet = ?").get(c, normWallet(c, wallet)) as { gagal_terakhir: string | null; gagal_pada: number | null } | undefined : undefined;
-    return susunPenilaian(chain, wallet, null, { gagalTerakhir: g?.gagal_terakhir ?? null, gagalPada: g?.gagal_pada ?? null });
-  } catch { return susunPenilaian(chain, wallet, null); }
+    if (v) p = susunPenilaian(chain, wallet, v);
+    else {
+      const c = chainInternal(chain);
+      const g = c ? d.prepare("SELECT gagal_terakhir, gagal_pada FROM dompet_nilai_chain WHERE chain = ? AND wallet = ?").get(c, normWallet(c, wallet)) as { gagal_terakhir: string | null; gagal_pada: number | null } | undefined : undefined;
+      p = susunPenilaian(chain, wallet, null, { gagalTerakhir: g?.gagal_terakhir ?? null, gagalPada: g?.gagal_pada ?? null });
+    }
+  } catch { p = susunPenilaian(chain, wallet, null); }
+  return tandaiBahaya(p, chain, wallet, db);
+}
+
+/** 3 Okt 2026 (boss: wallet rugger "harus diketahui (danger)"): wallet di kv dompet_bahaya TIDAK PERNAH bagus — vonis & angka tetap
+ *  ditampilkan, tetapi bagus=false dan label diawali "⛔ WALLET RUGGER (daftar boss)". Galat baca daftar → penilaian apa adanya. */
+export function tandaiBahaya(p: PenilaianDompet, chain: string, wallet: string, db?: Database.Database): PenilaianDompet {
+  let e: ReturnType<typeof cariBahaya> = null;
+  try { e = cariBahaya(chainInternal(chain) ?? String(chain ?? "").toLowerCase(), wallet, db); } catch { e = null; }
+  if (!e) return p;
+  const ringkas = `WALLET RUGGER (daftar boss) — bukan wallet bagus · ${p.ringkas}`;
+  return { ...p, bagus: false, ringkas, label: `⛔ ${ringkas}`, ikon: "⛔" };
 }

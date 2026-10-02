@@ -24,6 +24,10 @@
 // (LENGKAP/SEBAGIAN/KOSONG/GAGAL — GMGN gagal ≠ "tidak ada wallet bagus"), `deteksi` (terdeteksi otomatis). Filter kontrak: LOLOS hanya
 // bila sub-cek inti terbaca, selain itu SEBAGIAN; mint/freeze di EVM "tidak dicek (EVM)". Chain manual tanpa pair & tanpa data GMGN →
 // kumpulkanCekTokenRinci kode 404 "tidak ditemukan di chain ini" (dulu 200 objek kosong); DexScreener gagal di semua chain → 502.
+//
+// 3 Okt 2026 (boss: wallet rugger "harus diketahui (danger)"): `bahaya` = wallet kv dompet_bahaya yang ada di token ini (top trader/holder
+// GMGN yang SUDAH diambil + beli terekam bot + degentape dari DB) dengan status pegang/jual. Teks /cek: baris "⛔ WALLET RUGGER (daftar boss)
+// ada di token ini — <status>" tepat sesudah judul; dashboard: lencana merah ⛔. Bukan penolakan — peringatan.
 import { getConfig } from "../config.js";
 import { getDb, kvGetJson, kvSet } from "../db/database.js";
 import { walletFomoTerpercaya } from "../db/fomoWallet.js";
@@ -45,6 +49,7 @@ import { cocokkanRoster, posisiBot, ringkasRoster, type AnggotaRoster, type Posi
 import { handleKeRoster, labelVonis, muatKonteks, vonisHandle, type VonisHandle } from "./penilaiWalletTelegram.js";
 import { chainInternal, type PenilaianDompet } from "./nilaiDompetChain.js";
 import { cekSosialToken, denganBatas, tautanSosial, type InfoPairDs, type SosialToken, type TautanSosial } from "./sosialToken.js";
+import { bacaJejakBahayaDb, bahayaUntukChain, teksPeringatanBahaya, temuanBahayaDiToken, type DompetBahaya, type JejakBahayaDb, type TemuanBahaya } from "./dompetBahaya.js";
 
 export interface DsPair {
   chainId?: string; priceUsd?: string; fdv?: number; marketCap?: number; pairCreatedAt?: number; pairAddress?: string;
@@ -151,6 +156,8 @@ export interface SumberCek {
   sumberStatus?: StatusSumber[];
   /** chain dideteksi otomatis (form "auto") — `dicoba` = chain yang ditanyakan ke DexScreener */
   deteksi?: { otomatis: boolean; dicoba: Chain[] };
+  // ---- 3 Okt 2026 (OPSIONAL, aditif): wallet bahaya (kv dompet_bahaya) yang berlaku di chain ini + jejaknya di DB (dompet_beli_alpha, dt_tape) ----
+  bahaya?: { daftar: DompetBahaya[]; jejak: JejakBahayaDb[] };
 }
 
 /** Status satu sumber data Cek CA. ok=false → `galat` terisi; data yang kosong dari sumber gagal = "belum diketahui", bukan nol. */
@@ -220,10 +227,13 @@ export function sumberDbCek(chain: Chain, ca: string, pada = Date.now()): Omit<S
   } catch (err) { bagus = undefined; bagusGalat = String(err).replace(/^Error:\s*/, "").slice(0, 120); }
   let beliBot: NonNullable<SumberCek["beliBot"]> = [];
   try { beliBot = db.prepare("SELECT wallet, MIN(ts) t, SUM(usd) u FROM dompet_beli_alpha WHERE chain = ? AND ca = ? GROUP BY wallet").all(chain, kunciCa(chain, ca)) as typeof beliBot; } catch { beliBot = []; }
+  // 3 Okt 2026: wallet bahaya chain ini + jejak DB (tanpa jaringan; kosong → tanpa kueri)
+  let bahaya: SumberCek["bahaya"];
+  try { const daftar = bahayaUntukChain(chain, db); bahaya = { daftar, jejak: daftar.length ? bacaJejakBahayaDb(db, chain, ca, daftar) : [] }; } catch { bahaya = undefined; }
   return {
     inti, handleFomo, walletKe, walletKandidat, alerts, tok,
     batas: { alertFomoMcapMaksUsd: cfg.uji.alertFomoMcapMaksUsd, alertFomoUmurMaksJam: cfg.uji.alertFomoUmurMaksJam, top10MaksPct: cfg.gmgnTrade.top10MaksPct, maksKelipatanDariTrader: cfg.gmgnTrade.maksKelipatanDariTrader },
-    watch, wallet, thesis, runner, bagus, bagusGalat, beliBot,
+    watch, wallet, thesis, runner, bagus, bagusGalat, beliBot, bahaya,
   };
 }
 
@@ -326,6 +336,18 @@ export interface ObjekCek {
   dataWallet: DataWalletCek;
   /** chain dideteksi otomatis? (form "auto") — null bila tidak tercatat */
   deteksi: { otomatis: boolean; dicoba: Chain[] } | null;
+  // ---- 3 Okt 2026 (aditif, opsional demi cache kv lama): WALLET BAHAYA (rugger daftar boss) di token ini ----
+  /** nDaftar = entri kv dompet_bahaya yang berlaku di chain ini; temuan = yang ada di token (status pegang/jual); teks = baris peringatan */
+  bahaya?: BahayaCek;
+}
+export interface BahayaCek { nDaftar: number; temuan: TemuanBahaya[]; teks: string | null }
+
+/** Murni: wallet bahaya di token dari top trader/holder GMGN yang sudah diambil + beli terekam bot + jejak DB. Tanpa s.bahaya → kosong. */
+export function susunBahayaCek(s: Pick<SumberCek, "chain" | "top" | "holders" | "beliBot" | "bahaya">): BahayaCek {
+  const daftar = s.bahaya?.daftar ?? [];
+  if (!daftar.length) return { nDaftar: 0, temuan: [], teks: null };
+  const temuan = temuanBahayaDiToken(s.chain, { top: s.top, holders: s.holders ?? [], beliBot: s.beliBot ?? [], jejakDb: s.bahaya?.jejak ?? [] }, daftar);
+  return { nDaftar: daftar.length, temuan, teks: teksPeringatanBahaya(temuan) };
 }
 
 export type KunciFilterCek = "kontrak" | "likuiditas" | "distribusi" | "holder_asli" | "aktivitas" | "fee" | "kejar" | "jejak_dev";
@@ -747,6 +769,7 @@ export function susunObjekCek(s: SumberCek): ObjekCek {
     sumber: s.sumberStatus ?? [],
     dataWallet: dataWalletDari(s),
     deteksi: s.deteksi ?? null,
+    bahaya: susunBahayaCek(s),
   };
 }
 
@@ -907,6 +930,8 @@ export function formatTeksCekV2(o: ObjekCek, ext: { barisVol?: string | null; so
   const gagal = (o.sumber ?? []).filter((x) => !x.ok);
   const kepala = [
     `🔎 $${o.simbol} (${o.chain}${o.deteksi?.otomatis ? ", terdeteksi otomatis" : ""}) ${o.ca.slice(0, 8)}…`,
+    // 3 Okt 2026: wallet rugger daftar boss — baris paling atas sesudah judul (peringatan, bukan penolakan)
+    ...(o.bahaya?.teks ? [o.bahaya.teks] : []),
     `MC ${usdId(p.mc)} · liq ${usdId(p.liq)} · umur ${umurTeks(p.umurMenit)} · vol 24j ${usdId(p.vol24)}${p.turnover !== null ? ` (${p.turnover.toFixed(0)}×)` : ""} · holder ${d.holderCount !== null ? d.holderCount.toLocaleString("id-ID") : "?"} · harga 1j ${pctMentah(p.hargaH1Pct)} / 24j ${pctMentah(p.hargaH24Pct)}`,
   ];
   const sosial = ext.sosial ? ext.sosial.teks : "𝕏 & PROYEK: ❔ belum terbaca (batas waktu)";

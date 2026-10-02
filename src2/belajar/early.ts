@@ -33,6 +33,7 @@ import {
   type AnggotaBagus, type PosisiWallet, type ProfilHandle, type PutusanGerbang,
 } from "./penilaiWalletTelegram.js";
 import { antreXRiset, catatTungguXEarly, kirimSusulanXEarly, statusAntreXRiset } from "./xRiset.js";
+import { peringatanBahayaKartu } from "./dompetBahaya.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}k`);
@@ -257,6 +258,9 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
       `⚡ <b>EARLY · $${esc(sym)}</b> · ${r.chain.toUpperCase()} · MC ${k$(mcKini)} · umur ${Math.round(umur)} mnt`,
       `🟢 pemicu: <b>${esc(r.caller)}</b>${vPemicu ? ` ${labelVonis(vPemicu)}` : labelPendek(rapor[r.caller.toLowerCase()])} ${r.aksi === "buy" ? "beli" : "call"}${usdBeli !== null ? ` <b>${Math.round(usdBeli).toLocaleString("en-US")}</b>` : ""}${r.mc_teks ? ` di MC ${k$(r.mc_teks)}` : ""} · via ${r.sumber}`,
     ];
+    // ⛔ WALLET RUGGER (3 Okt 2026, kv dompet_bahaya): top trader/holder GMGN yang SUDAH diambil + jejak DB — baris tepat sesudah judul, bukan penolakan
+    const bahaya = peringatanBahayaKartu(db, r.chain, r.ca, { top: traders ?? [], holders: holders100 ?? [] });
+    if (bahaya) baris.splice(1, 0, bahaya);
     // ⭐ WALLET BAGUS DI DALAM (roster di top trader/holder GMGN + beli terekam bot + handle roster dari alert)
     if (gerbang) {
       const nTape = pemicuDompet?.hitung ? 1 : 0;

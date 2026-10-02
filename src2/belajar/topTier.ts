@@ -22,6 +22,7 @@ import {
   sudahTopTier, suplaiDari, tambahDariBot, tandaiTopTier, teksIdentitas, teksPosisiWallet, urutPosisi, usdId, vonisHandle,
   type AnggotaBagus, type PosisiWallet, type ProfilHandle, type VonisHandle,
 } from "./penilaiWalletTelegram.js";
+import { peringatanBahayaKartu } from "./dompetBahaya.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}k`);
@@ -47,6 +48,8 @@ export interface DataKartuTopTier {
   /** takTerbaca/tradersGagal (3 Okt 2026): bagian saringan tak terbaca & galat top trader GMGN — "belum diketahui", bukan "tidak ada"; galat = saringan melempar */
   saringan: { dijalankan: boolean; label: string[]; takTerbaca?: string[]; tradersGagal?: string | null; galat?: string | null }; batasSelisihPct: number;
   lainDompet: PosisiWallet[]; kolLainBaris: string[]; nKolLainTakDikenal: number; thesis: string[];
+  /** 3 Okt 2026: baris "⛔ WALLET RUGGER (daftar boss) ada di token ini — …" (dompetBahaya) — tepat sesudah judul; absen/null = tidak ada */
+  peringatanBahaya?: string | null;
 }
 
 /** FUNGSI MURNI — kartu 🏆 TOP TIER satu beli pertama wallet bagus (diuji alat/uji-top-tier-roster.ts). */
@@ -62,6 +65,7 @@ export function susunKartuTopTier(d: DataKartuTopTier): string {
   const judulW = w ? (lewat && !w.penilaian?.bagus ? "PILIHAN BOSS" : "WALLET BAGUS") : "PILIHAN PEMILIK";
   const baris = [
     `🏆 <b>TOP TIER · ${judulW} · $${esc(d.sym)}</b> · ${d.chain.toUpperCase()} · MC ${k$(d.mcKini)}${umur}${d.newPair ? " · NEW PAIR" : ""}`,
+    ...(d.peringatanBahaya ? [d.peringatanBahaya] : []),
     `🟢 <b>${esc(d.handle)}</b> ${asalW} BELI PERTAMA${d.usdBeli !== null ? ` <b>${usdId(d.usdBeli)}</b>` : ""}${d.mcBeli ? ` di MC ${k$(d.mcBeli)}` : ""} · ${d.menitLalu} mnt lalu · via ${esc(d.sumber)}${fl !== null ? ` · floating ${pctTeks(fl)}` : ""}`,
     `   kualitas ${d.chain}: ${esc(kualitas)}${lewat ? esc(lewat) : ""}`,
     `   identitas: ${[...(d.vonis.keterangan ?? []).map(esc), ...bagianProfil(d.profil)].join(" · ") || "tanpa keterangan lain"}`,
@@ -167,6 +171,8 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
       saringan: { dijalankan: !!s, label: s?.label ?? [], takTerbaca: s?.takTerbaca ?? [], tradersGagal: s?.tradersGagal ?? null, galat: galatSaring }, batasSelisihPct: getConfig().conviction.batasSelisihGmgnPct,
       lainDompet, kolLainBaris: dikenal.slice(0, 6).map((x) => `• ${teksIdentitas(x.p.handle, x.v, profil.get(x.p.handle.toLowerCase()))}: ${teksPosisi(x.p, mcKini, nowMs)}`),
       nKolLainTakDikenal: vLain.length - dikenal.length, thesis: thesis.map((t) => `${esc(t.caller)}: "${esc(t.teks.slice(0, 90))}"`),
+      // ⛔ wallet rugger daftar boss (3 Okt 2026): top trader GMGN dari saringan (bila jalan) + jejak DB — peringatan, bukan penolakan
+      peringatanBahaya: peringatanBahayaKartu(db, r.chain, r.ca, { top: s?.traders ?? [] }),
     });
     notifyPipa("topTier", denganTautan(r.chain, r.ca, teks));
     jam.push(nowMs); out.kartu++;

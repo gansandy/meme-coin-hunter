@@ -32,6 +32,9 @@ import { logger } from "../util/logger.js";
 import { jalankanExit, nilaiHasil } from "./ujiKertas.js";
 import { teksStatusSaringan, type HasilSaringan } from "./conviction.js";
 import { penilaianDompet, type PenilaianDompet } from "./nilaiDompetChain.js";
+import {
+  bacaJejakBahayaDb, bahayaUntukChain, cariBahaya, daftarDompetBahaya, normBahaya, peringatanBahayaKartu, teksPeringatanBahaya, temuanBahayaDiToken, usdBahaya, type TemuanBahaya,
+} from "./dompetBahaya.js";
 import { normDompet, posisiWalletBagus, rosterBagus, rosterKandidat, sudahTopTier, suplaiDari, tambahDariBot, tandaiTopTier, teksPosisiWallet, urutPosisi, type PosisiWallet } from "./penilaiWalletTelegram.js";
 import {
   AMBANG_PRA_PUMP, barisKandidat, hargaKini, hargaPada, hargaRingkas, kelasDompet, laporanKandidat, normAlamat, rataTertimbangUsd, usdRingkas,
@@ -89,6 +92,9 @@ export function dompetPilihan(_db?: Database.Database): Map<string, WalletPiliha
   // leaderboard: hanya wallet yang lolos roster penilai (blokir uji.handleBlokir / fomoWallet.walletBlokir sudah dibuang di sana)
   if (cfg.sertakanRoster) for (const w of daftarKvDompet("dompet_roster")) if (w?.wallet && w.chain && rosterBagus(w.chain).has(normDompet(w.chain, w.wallet))) pasang(w, "fomo");
   for (const w of [...cfg.wallets, ...daftarKvDompet("dompet_pilihan")]) pasang(w, "pilihan");
+  // 3 Okt 2026: wallet bahaya (kv dompet_bahaya, rugger daftar boss) tidak pernah dikartu ⭐ sebagai pilihan/wallet bagus
+  const bahaya = daftarDompetBahaya(_db);
+  if (bahaya.length) for (const [k, w] of out) if (cariBahaya(w.chain, w.wallet, _db, bahaya)) out.delete(k);
   return out;
 }
 
@@ -113,6 +119,8 @@ export function susunKartuPilihan(o: {
   penilaian?: PenilaianDompet | null;
   /** 3 Okt 2026: alasan wallet leaderboard lolos roster (rosterKandidat.alasanBagus) — "pilihan boss (kolIkut @h)" bila lewat pengecualian */
   alasanBagus?: string | null;
+  /** 3 Okt 2026: baris "⛔ WALLET RUGGER (daftar boss) ada di token ini — …" (dompetBahaya) — tepat sesudah judul */
+  peringatanBahaya?: string | null;
 }): string {
   const kat = o.kategori ? ` ${o.kategori}` : "";
   const fl = o.mc && o.mcKini ? (o.mcKini / o.mc - 1) * 100 : null;
@@ -122,6 +130,7 @@ export function susunKartuPilihan(o: {
     o.sumber === "fomo"
       ? `🏆 TOP TIER · ⭐ <b>${lewatPemilik ? "PILIHAN BOSS" : "WALLET BAGUS"} ${esc(o.nama ?? o.label)}</b>${kat} (leaderboard Fomo) BELI <b>$${esc(o.sym)}</b> · ${o.chain}`
       : `🏆 TOP TIER · ⭐ <b>PILIHAN BOSS ${esc(o.label)}</b>${kat} BELI <b>$${esc(o.sym)}</b> · ${o.chain}`,
+    ...(o.peringatanBahaya ? [o.peringatanBahaya] : []),
     `<i>PAPER / pantauan, bukan saran</i> · ${esc(o.alasan)}`,
     ...(o.penilaian ? [`kualitas ${o.chain}: ${esc(o.penilaian.label)}${!o.penilaian.bagus && (o.sumber !== "fomo" || lewatPemilik) ? ` · lolos sebagai ${esc(lewatPemilik ? o.alasanBagus! : "pilihan boss")}` : ""}`] : []),
     `<code>${pendek(o.wallet)}</code> ${o.usd ? usdRingkas(o.usd) : "$?"}${o.mc ? ` @MC ${usdRingkas(o.mc)}` : ""} · ${Math.round((o.nowMs - o.ts) / MENIT)} mnt lalu` +
@@ -200,6 +209,8 @@ async function prosesPilihan(db: Database.Database, nowMs: number, kirim: (t: st
       saringan: s ? { lolos: s.lolos, label: s.label, umurMenit: s.umurMenit, takTerbaca: s.takTerbaca ?? [], tradersGagal: s.tradersGagal ?? null } : null, lain,
       penilaian: rosterKandidat(p.chain).get(normDompet(p.chain, p.wallet))?.penilaian ?? penilaianDompet(p.chain, p.wallet, db),
       alasanBagus: rosterKandidat(p.chain).get(normDompet(p.chain, p.wallet))?.alasanBagus ?? null,
+      // ⛔ wallet rugger daftar boss (3 Okt 2026): top trader GMGN dari saringan (bila jalan) + beli terekam bot/degentape (DB)
+      peringatanBahaya: peringatanBahayaKartu(db, p.chain, r.ca, { top: s?.traders ?? [] }),
     }));
     tandaiTopTier(p.chain, p.wallet, r.ca, nowMs);
     sudah[kunci] = nowMs; n++;
@@ -217,9 +228,12 @@ export interface BarisSusul { wallet: string; arah: "BELI" | "JUAL"; usd: number
   penilaian?: PenilaianDompet | null }
 
 /** FUNGSI MURNI: kartu susulan satu token. Baris per wallet+arah sudah digabung pemanggil. */
-export function susunKartuSusulan(o: { sym: string; chain: string; ca: string; menitSejakKartu: number; baris: BarisSusul[] }): string {
+export function susunKartuSusulan(o: { sym: string; chain: string; ca: string; menitSejakKartu: number; baris: BarisSusul[];
+  /** 3 Okt 2026: baris "⛔ WALLET RUGGER (daftar boss) ada di token ini — …" — tepat sesudah judul (lihat peringatanSusulan) */
+  peringatanBahaya?: string | null }): string {
   const out = [
     `🧬 <b>SUSULAN $${esc(o.sym)}</b> · ${o.chain} · kartu ${o.menitSejakKartu >= 120 ? `${Math.round(o.menitSejakKartu / 60)} jam` : `${Math.round(o.menitSejakKartu)} mnt`} lalu`,
+    ...(o.peringatanBahaya ? [o.peringatanBahaya] : []),
     `<i>PAPER / pantauan, bukan saran</i>`,
   ];
   for (const b of o.baris.slice(0, 8)) {
@@ -230,6 +244,25 @@ export function susunKartuSusulan(o: { sym: string; chain: string; ca: string; m
   if (o.baris.length > 8) out.push(`… +${o.baris.length - 8} lagi`);
   out.push(`<code>${o.ca}</code>`);
   return out.join("\n");
+}
+
+/** 3 Okt 2026 (boss: wallet rugger "harus diketahui"): wallet bahaya (kv dompet_bahaya) di kartu susulan — wallet baris susulan itu sendiri
+ *  (MENAMBAH/MENJUAL) + jejak DB token (dompet_beli_alpha, degentape). Peringatan HTML atau null. Tanpa jaringan, tidak melempar. */
+export function peringatanSusulan(db: Database.Database, chain: string, ca: string, baris: BarisSusul[]): string | null {
+  try {
+    const daftar = bahayaUntukChain(chain, db);
+    if (!daftar.length) return null;
+    const temuan: TemuanBahaya[] = temuanBahayaDiToken(chain, { jejakDb: bacaJejakBahayaDb(db, chain, ca, daftar) }, daftar);
+    for (const b of baris) {
+      const e = cariBahaya(chain, b.wallet, db, daftar);
+      if (!e) continue;
+      const ket = b.arah === "BELI" ? `MENAMBAH ${usdBahaya(b.usd)}` : `MENJUAL ${usdBahaya(b.usd)} (porsi tak diketahui)`;
+      const ada = temuan.find((t) => normBahaya(t.wallet) === e.kunci);
+      if (ada) { ada.keterangan = ada.keterangan && ada.sumber.includes("kartu") ? `${ada.keterangan}, ${ket}` : ket; if (!ada.sumber.includes("kartu")) ada.sumber.push("kartu"); }
+      else temuan.push({ chain, wallet: e.wallet, label: e.label, sejak: e.sejak, chainDaftar: e.chain, status: "tak-tahu", sumber: ["kartu"], nilaiKiniUsd: null, beliUsd: null, jualUsd: null, keterangan: ket });
+    }
+    return teksPeringatanBahaya(temuan, { html: true });
+  } catch { return null; }
 }
 
 function kirimSusulan(db: Database.Database, nowMs: number, kirim: (t: string) => void): number {
@@ -270,7 +303,7 @@ function kirimSusulan(db: Database.Database, nowMs: number, kirim: (t: string) =
       b.bersihUsd = beli || jual ? beli - jual : null;
     }
     const tKartu = (tKartuQ.get(chain, ca) as { ts: number } | undefined)?.ts ?? rows[0]!.ts;
-    kirim(susunKartuSusulan({ sym: simbol(db, chain, ca), chain, ca, menitSejakKartu: (nowMs - tKartu) / MENIT, baris: [...g.values()] }));
+    kirim(susunKartuSusulan({ sym: simbol(db, chain, ca), chain, ca, menitSejakKartu: (nowMs - tKartu) / MENIT, baris: [...g.values()], peringatanBahaya: peringatanSusulan(db, chain, ca, [...g.values()]) }));
     tandai.run(chain, ca, rows[rows.length - 1]!.ts);
     jedaToken[k] = nowMs; log = [...log, nowMs]; n++;
   }

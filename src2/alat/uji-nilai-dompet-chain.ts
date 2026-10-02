@@ -518,7 +518,7 @@ console.log("(12) ban & penahan");
 
 // ── (13) jeda dari config nilaiDompet.jedaMs ──
 console.log("(13) jeda config");
-uji("JEDA_MS bawaan 10 dtk; config bawaan nilaiDompet {aktif: true, jedaMs: 10000}, tanpa relayerFomo", JEDA_MS === 10_000 && getConfig().nilaiDompet.aktif === true && getConfig().nilaiDompet.jedaMs === 10_000 && !("relayerFomo" in getConfig().nilaiDompet), getConfig().nilaiDompet);
+uji("JEDA_MS bawaan 30 dtk; config bawaan nilaiDompet {aktif: true, jedaMs: 30000}, tanpa relayerFomo", JEDA_MS === 30_000 && getConfig().nilaiDompet.aktif === true && getConfig().nilaiDompet.jedaMs === 30_000 && !("relayerFomo" in getConfig().nilaiDompet), getConfig().nilaiDompet);
 uji("hanyaData.jobIzin bawaan memuat nilai-dompet-chain", getConfig().hanyaData.jobIzin.includes("nilai-dompet-chain"));
 {
   const db13 = new Database(":memory:");

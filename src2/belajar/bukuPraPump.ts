@@ -30,6 +30,7 @@ import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import type { Chain } from "../collectors/types.js";
 import { logger } from "../util/logger.js";
 import { bagusDompetChain, penilaianDompet, type PenilaianDompet } from "./nilaiDompetChain.js";
+import { peringatanBahayaKartu } from "./dompetBahaya.js";
 import { getConfig } from "../config.js";
 
 const MENIT = 60_000, JAM = 60 * MENIT, HARI = 24 * JAM;
@@ -1137,9 +1138,12 @@ export function rataTertimbangUsd(xs: Array<{ usd: number | null; x: number | nu
 
 /** Teks kartu 🧬 DOMPET ALPHA. P2b (28 Sep): per wallet MC saat beli + USD; total USD semua wallet, MC & harga masuk rata-rata. */
 export function susunKartuSinyal(o: { sym: string; chain: string; ca: string; nWallet: number; nKlaster: number; beli: BeliAlpha[]; info: Map<string, InfoKelasDompet | null>; nowMs: number;
-  harga?: Map<string, { harga: number; mc: number | null } | null> }): string {
+  harga?: Map<string, { harga: number; mc: number | null } | null>;
+  /** 3 Okt 2026: baris "⛔ WALLET RUGGER (daftar boss) ada di token ini — …" (dompetBahaya, jejak DB) — tepat sesudah judul */
+  peringatanBahaya?: string | null }): string {
   const baris = [
     `🧬 <b>DOMPET ALPHA $${esc(o.sym)}</b> · ${o.chain}`,
+    ...(o.peringatanBahaya ? [o.peringatanBahaya] : []),
     `<i>PAPER / pantauan, bukan saran</i> (ambang ${A.versi})`,
     `${o.nKlaster} wallet bagus tak terkait (${o.nWallet} wallet; untung beli sendiri di ${o.chain}, kelas INSIDER/ALPHA = statistik pra-pump) membeli dalam ${A.sinyalJendelaMs / MENIT} mnt:`,
   ];
@@ -1235,7 +1239,8 @@ export async function dompetSinyalTick(nowMs = Date.now(), deps?: DepsSinyal): P
       const sym = (db.prepare("SELECT symbol FROM tokens WHERE chain = ? AND address = ?").get(chain, ca) as { symbol: string | null } | undefined)?.symbol || ca.slice(0, 6);
       const harga = new Map<string, { harga: number; mc: number | null } | null>();
       for (const b of [...ev.dalam].sort((x, y) => x.ts - y.ts)) if (!harga.has(b.wallet)) harga.set(b.wallet, hargaPada(db, chain, ca, b.ts));
-      d.kirimKartu(susunKartuSinyal({ sym, chain, ca, nWallet: ev.nWallet, nKlaster: ev.nKlaster, beli: ev.dalam, info, nowMs, harga }));
+      d.kirimKartu(susunKartuSinyal({ sym, chain, ca, nWallet: ev.nWallet, nKlaster: ev.nKlaster, beli: ev.dalam, info, nowMs, harga,
+        peringatanBahaya: peringatanBahayaKartu(db, chain, ca, {}) })); // jalur ini tanpa top trader GMGN: jejak DB (beli terekam bot, degentape)
       kvSetJson("dompet_sinyal_kartu_log", [...logK, nowMs]);
       kartu = 1; hasil.kartu++;
     }
