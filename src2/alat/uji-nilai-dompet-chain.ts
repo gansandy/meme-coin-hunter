@@ -1,4 +1,4 @@
-// UJI NILAI DOMPET PER CHAIN — metode BELI-SENDIRI-2 (3 Okt 2026): npx tsx src2/alat/uji-nilai-dompet-chain.ts
+// UJI NILAI DOMPET PER CHAIN — metode BELI-SENDIRI-3 (3 Okt 2026; uji BELI-SENDIRI-2 dipertahankan bila masih relevan): npx tsx src2/alat/uji-nilai-dompet-chain.ts
 // Tanpa jaringan: semua panggilan GMGN lewat fetcher tiruan yang disuntik. DB = SQLite in-memory dengan semua migrasi (termasuk 166).
 import fs from "node:fs";
 import path from "node:path";
@@ -12,6 +12,8 @@ import {
   simpanKontrak, kandidatDompetChain, antreDompetChain, _setelUlangAntreanUntukUji, HOST_GMGN, JALUR_HOLDINGS, JALUR_AKTIVITAS,
   penilaianDompet, susunPenilaian, siapkanFomoWallet, catatGagal, JEDA_MS, anggaranPanggilan, _resetCachePraPumpUntukUji, BATAS_TICK_MS, bagusDompetChain,
   MAKS_HALAMAN_HOLDINGS, MIN_TOKEN_TERJUAL_USULAN, KEBIJAKAN_ATRIBUSI, rekonsiliasiKejadian, campuranDebu, GagalKejadianTetap,
+  METODE_VERSI, RELAYER_FOMO_BAWAAN, klasifikasiToken, petakanRelayer, ambilTransferMasukWallet, relayerChain, tokenTanpaLikuiditas, agregatKosong, MAKS_HALAMAN_TRANSFER_WALLET,
+  jalurKejadian, statusLikuiditas, tokenQuote, MAKS_HALAMAN_HOLDINGS_AIRDROP, PORSI_ANGGARAN_TICK, bobotJalur,
   type TokenHoldings, type Kejadian, type FetcherGmgn, type PermintaanGmgn, type OpsiAmbil, type KontrakBukti, type OpsiTick,
 } from "../belajar/nilaiDompetChain.js";
 
@@ -30,17 +32,22 @@ let urut = 0;
 function tok(o: {
   sym?: string; beli?: number; tin?: number; tinAmt?: number; dibeli?: number; biaya?: number; fee?: number; dijual?: number; hasil?: number; sfee?: number; jualN?: number;
   saldo?: number; usd?: number | null; tout?: number; rp?: number; up?: number; mulai?: number; akhir?: number; harga?: number | null; ca?: string;
+  /** likuiditas pool USD (bawaan $50 rb; null = field tidak ada) — BELI-SENDIRI-3 */ lik?: number | null; honeypot?: boolean; tinCost?: number;
 }): TokenHoldings {
   urut++;
   return {
     balance: String(o.saldo ?? 0), usd_value: o.usd === null ? undefined : String(o.usd ?? 0),
     history_bought_amount: String(o.dibeli ?? 0), history_bought_cost: String(o.biaya ?? 0), history_bought_fee: String(o.fee ?? 0),
+    ...(o.tinCost !== undefined ? { history_transfer_in_cost: String(o.tinCost) } : {}),
     history_transfer_in_amount: String(o.tinAmt ?? (o.tin ? 1000 : 0)), history_sold_amount: String(o.dijual ?? 0), history_sold_income: String(o.hasil ?? 0),
     history_sold_fee: String(o.sfee ?? 0), history_transfer_out_amount: String(o.tout ?? 0),
     history_total_buys: o.beli ?? 0, history_total_sells: o.jualN ?? (o.dijual ? 1 : 0), history_total_transfer_ins: o.tin ?? 0, history_total_transfer_outs: o.tout ? 1 : 0,
     realized_profit: String(o.rp ?? 0), unrealized_profit: String(o.up ?? 0),
     start_holding_at: o.mulai ?? Math.floor((KINI - 10 * HARI) / 1000), end_holding_at: o.akhir ?? 0,
-    token: { token_address: o.ca ?? `TOK${urut}`, symbol: o.sym ?? `T${urut}`, price: o.harga === null ? undefined : String(o.harga ?? 0) },
+    token: {
+      token_address: o.ca ?? `TOK${urut}`, symbol: o.sym ?? `T${urut}`, price: o.harga === null ? undefined : String(o.harga ?? 0),
+      ...(o.lik === null ? {} : { liquidity: String(o.lik ?? 50_000) }), ...(o.honeypot !== undefined ? { is_honeypot: o.honeypot } : {}),
+    },
   };
 }
 /** Token bersih terjual penuh dengan untung tertentu (modal 100). */
@@ -136,7 +143,7 @@ const kR = rk(Array.from({ length: 10 }, () => terjual(-100)));
 uji("10 token −$100 → RUGI", kR.vonis === "RUGI" && kR.menangPct === 0, kR);
 const kD = rk([terjual(100), terjual(100), terjual(100)]);
 uji(`3 token terjual < ${MIN_TOKEN_TERJUAL_USULAN} → DATA_KURANG, ambang ditandai USULAN`, kD.vonis === "DATA_KURANG" && !kD.dataCukup.ok && /USULAN/.test(kD.dataCukup.ambang.status), kD.dataCukup);
-uji("kontrak: metodeVersi, periode, holdMedianJam 24 jam, dibuka30h 10 token", kU.metodeVersi === "BELI-SENDIRI-2" && /tx30d/.test(kU.periode) && dekat(kU.holdMedianJam, 24) && kU.dibuka30h.n === 10 && dekat(kU.dibuka30h.terealisasiUsd, 1000), kU);
+uji("kontrak: metodeVersi, periode, holdMedianJam 24 jam, dibuka30h 10 token", kU.metodeVersi === "BELI-SENDIRI-3" && METODE_VERSI === "BELI-SENDIRI-3" && /tx30d/.test(kU.periode) && dekat(kU.holdMedianJam, 24) && kU.dibuka30h.n === 10 && dekat(kU.dibuka30h.terealisasiUsd, 1000), kU);
 const kLama = rk([tok({ beli: 1, dibeli: 100, biaya: 100, dijual: 100, hasil: 200, mulai: Math.floor((KINI - 60 * HARI) / 1000) }), ...Array.from({ length: 9 }, () => terjual(10))]);
 uji("dibuka30h hanya posisi dimulai ≤ 30 hari (9 dari 10)", kLama.dibuka30h.n === 9 && dekat(kLama.dibuka30h.terealisasiUsd, 90), kLama.dibuka30h);
 
@@ -213,8 +220,8 @@ const f9: FetcherGmgn = async (req) => {
 const hold9 = () => permintaan.filter((r) => r.jalur === JALUR_HOLDINGS);
 const r9 = await nilaiDompetChainTick(undefined, { db, fetcher: f9, jedaMs: 0, tidur: async () => {}, kini: () => KINI, bucket: false, kandidat: [{ chain: "bsc", wallet: W9 }] });
 const v9 = vonisDompetChain("bsc", W9, db, KINI);
-uji("tick sukses: holdings 2 halaman bertanda tangan (chain=bsc, hide_airdrop, tx30d), alamat EVM huruf kecil",
-  r9.status === "SELESAI" && hold9().length === 2 && hold9()[1]!.query.cursor === "hal2" && hold9().every((r) => r.bertandaTangan && r.query.chain === "bsc" && r.query.hide_airdrop === "true" && r.query.tx30d === "true" && r.query.wallet_address === W9.toLowerCase()), { r9, hold: hold9() });
+uji("tick sukses: holdings 2 halaman bertanda tangan (chain=bsc, EVM hide_airdrop=false, tx30d), alamat EVM huruf kecil",
+  r9.status === "SELESAI" && hold9().length === 2 && hold9()[1]!.query.cursor === "hal2" && hold9().every((r) => r.bertandaTangan && r.query.chain === "bsc" && r.query.hide_airdrop === "false" && r.query.tx30d === "true" && r.query.wallet_address === W9.toLowerCase()), { r9, hold: hold9() });
 uji("kontrak tersimpan: 10 bersih + 1 campuran dinilai, terealisasi 10×50 + 150 = +$650, UNTUNG, belum kedaluwarsa",
   !!v9 && v9.kontrak.cakupan.bersih === 10 && v9.kontrak.cakupan.campuranDinilai === 1 && dekat(v9.kontrak.terealisasiUsd, 650) && v9.kontrak.vonis === "UNTUNG" && !v9.kedaluwarsa, v9?.kontrak);
 const antre9 = antreDompetChain([{ chain: "bsc", wallet: W9.toLowerCase() }, { chain: "solana", wallet: W8 }], KINI + 4 * 3_600_000, db);
@@ -293,7 +300,7 @@ uji("ringkas: kejadian lengkap → porsi 10/1000 → +$0,90", k11ok.cakupan.camp
 const t11b = tok({ beli: 1, dibeli: 20, biaya: 20, tin: 1, tinAmt: 0, dijual: 20, hasil: 200, jualN: 2, saldo: 0 });
 uji("jual terakhir tak terambil → tidak cocok (unit sell)", /sell/.test(rekonsiliasiKejadian(t11b, [kj(1, "buy", 20, 20), kj(2, "sell", 10, 100)]) ?? ""));
 uji("token_amount mentah tanpa desimal (×1e6) → tidak cocok", rekonsiliasiKejadian(t11, [kj(1, "transfer_in", 990e6), kj(2, "buy", 10e6, 10), kj(3, "sell", 10e6, 100)]) !== null);
-uji("jumlah kejadian beda dari history_total_* → tidak cocok", /jumlah kejadian buy/.test(rekonsiliasiKejadian(t11, [kj(1, "transfer_in", 990), kj(2, "buy", 5, 5), kj(2, "buy", 5, 5), kj(3, "sell", 10, 100)]) ?? ""));
+uji("BELI-SENDIRI-3: jumlah kejadian beda dari history_total_* (2 beli vs 1) TIDAK membuat tak cocok bila unit & USD cocok", rekonsiliasiKejadian(t11, [kj(1, "transfer_in", 990), kj(2, "buy", 5, 5), kj(2, "buy", 5, 5), kj(3, "sell", 10, 100)]) === null);
 uji("USD jual beda > 5 % dari history_sold_income → tidak cocok", /USD jual/.test(rekonsiliasiKejadian(t11, [kj(1, "transfer_in", 990), kj(2, "buy", 10, 10), kj(3, "sell", 10, 150)]) ?? ""));
 uji("USD beli = biaya + fee juga diterima (arti cost_usd belum pasti)", rekonsiliasiKejadian({ ...t11, history_bought_fee: "1" }, [kj(1, "transfer_in", 990), kj(2, "buy", 10, 11), kj(3, "sell", 10, 100)]) === null);
 uji("persediaan akhir ≠ balance → tidak cocok", /balance/.test(rekonsiliasiKejadian({ ...t11, balance: "500" }, kjLengkap11) ?? ""));
@@ -494,7 +501,7 @@ console.log("(22) penilaianDompet");
   const pU = penilaianDompet("bsc", WU, db22, KINI);
   uji("UNTUNG segar → bagus, label ✅ dengan angka (+$1,0 rb gaya Indonesia, 10 token, tanpa terbaik), metode & dicekPada",
     pU.vonis === "UNTUNG" && pU.bagus && !pU.kedaluwarsa && pU.ikon === "✅" && pU.ringkas === "untung beli sendiri di bsc +$1,0 rb (10 token terjual, tanpa terbaik +$900)"
-    && pU.metode === "BELI-SENDIRI-2" && pU.dicekPada === KINI - 3_600_000 && pU.angka?.nTokenTerjual === 10, pU);
+    && pU.metode === "BELI-SENDIRI-3" && pU.dicekPada === KINI - 3_600_000 && pU.angka?.nTokenTerjual === 10, pU);
   uji("hasil BSC TIDAK berlaku di chain lain (alamat sama di robinhood → belum dinilai)", penilaianDompet("robinhood", WU, db22, KINI).vonis === "BELUM_DINILAI" && !penilaianDompet("robinhood", WU, db22, KINI).bagus);
   const pK = penilaianDompet("bsc", WU, db22, KINI + 3 * HARI);
   uji("UNTUNG kedaluwarsa (> 48 jam) → BUKAN bagus, ikon ⌛, teks KEDALUWARSA", pK.vonis === "UNTUNG" && !pK.bagus && pK.kedaluwarsa && pK.ikon === "⌛" && /KEDALUWARSA/.test(pK.ringkas), pK);
@@ -518,7 +525,7 @@ console.log("(23) anggaran, watchdog, prioritas, tanpa harga, kandidat pra-pump"
 {
   const db23 = new Database(":memory:");
   jalankanMigrasiKe(db23);
-  uji("anggaranPanggilan: jeda 10 dtk → 0,8 × 20 mnt ÷ 13 dtk = 73 panggilan; jeda 0 → ≥ 10", anggaranPanggilan(10_000) === 73 && anggaranPanggilan(0) >= 10 && BATAS_TICK_MS === 20 * 60_000, anggaranPanggilan(10_000));
+  uji("anggaranPanggilan: jeda 10 dtk → 0,8 × 30 mnt ÷ 13 dtk = 110 panggilan; jeda 0 → ≥ 10", anggaranPanggilan(10_000) === 110 && anggaranPanggilan(0) >= 10 && BATAS_TICK_MS === 30 * 60_000, anggaranPanggilan(10_000));
   // holdings butuh 6 halaman, anggaran 3 → wallet SELESAI dengan DATA_KURANG (halaman terpotong), bukan macet
   _setelUlangAntreanUntukUji();
   let p23 = 0;
@@ -572,6 +579,392 @@ console.log("(23) anggaran, watchdog, prioritas, tanpa harga, kandidat pra-pump"
   _resetCachePraPumpUntukUji();
   const kd23 = kandidatDompetChain(db23);
   uji("kandidat: dompet_skor INSIDER/ALPHA ikut dinilai (paling akhir), BIASA tidak", kd23.some((k) => k.wallet === "SolInsider23") && kd23.some((k) => k.chain === "bsc" && k.wallet === "0xalpha23") && !kd23.some((k) => k.wallet === "SolBiasa23"), kd23);
+}
+
+// =====================================================================================================================
+// BELI-SENDIRI-3 (3 Okt 2026, koreksi boss & data nyata): relayer Fomo = beli, airdrop asing tidak dihitung, toleransi unit 10 %,
+// hitungan transaksi tidak dibandingkan, honeypot/likuiditas rendah → nilai kini 0, EVM hide_airdrop=false, transferIn wallet.
+// =====================================================================================================================
+console.log("(24) BELI-SENDIRI-3: relayer Fomo, airdrop, toleransi, likuiditas");
+{
+  const REL = RELAYER_FOMO_BAWAAN, SCAM = "0x7b7b0ab1408d929b375d9bcc6fc3fa8e150f5605";
+  const ag = (o: Partial<ReturnType<typeof agregatKosong>>) => ({ ...agregatKosong(), ...o });
+  const twDari = (m: Record<string, ReturnType<typeof agregatKosong>>) => ({ perToken: new Map(Object.entries(m)), info: { diambil: true, halaman: 1, lengkap: true, alasan: null } });
+  uji("config bawaan: relayer Fomo 0xb92f…4f4f untuk robinhood & bsc (huruf kecil), Solana kosong",
+    relayerChain("robinhood").join() === REL && relayerChain("bsc").join() === REL && relayerChain("solana").length === 0 && REL === REL.toLowerCase(), { rh: relayerChain("robinhood"), sol: relayerChain("solana") });
+
+  // relayer → token dinilai sebagai beli (GMGN tidak mencatat swap: beli 0, transfer masuk 1)
+  const tRel = tok({ sym: "RELONLY", ca: "0xAbCRel1", tin: 1, tinAmt: 1000, dijual: 1000, hasil: 500, saldo: 0, rp: 480 });
+  const klRel = klasifikasiToken(tRel, ag({ relayerQ: 1000, relayerUsd: 200, txRelayer: ["0xt1"] }));
+  uji("klasifikasi: transfer HANYA dari relayer → kategori bersih (bukan transfer saja), asal wallet", klRel.kat === "bersih" && klRel.asal === "wallet" && klRel.relayerQ === 1000 && klRel.relayerUsd === 200, klRel);
+  const bRel = nilaiTokenBersih(tRel, klRel);
+  uji("relayer: biaya = USD relayer $200, jual $500 → terealisasi +$300, modal $200", bRel.status === "DINILAI" && dekat(bRel.terealisasiUsd, 300) && dekat(bRel.modalUsd, 200) && bRel.terjual, bRel);
+  const kRel = ringkasWallet({ chain: "robinhood", wallet: "0xw24", fetchedAt: KINI, lengkapHalaman: true, token: [tRel], kejadian: new Map(), relayer: [REL.toUpperCase()], transferWallet: twDari({ "0xabcrel1": ag({ relayerQ: 1000, relayerUsd: 200 }) }) });
+  uji("ringkas: alamat token EVM dicocokkan huruf kecil; cakupan.relayerToken {1, $200}; relayerDipakai huruf kecil; terealisasi +$300",
+    kRel.nTokenDinilai === 1 && dekat(kRel.terealisasiUsd, 300) && kRel.cakupan.relayerToken?.nToken === 1 && dekat(kRel.cakupan.relayerToken?.usd, 200) && kRel.relayerDipakai?.join() === REL && kRel.transferWallet?.diambil === true, kRel);
+  const kRelSol = ringkasWallet({ chain: "solana", wallet: "W24s", fetchedAt: KINI, lengkapHalaman: true, token: [tRel], kejadian: new Map() });
+  uji("tanpa relayer (Solana) token yang sama tetap transfer saja (tidak dihitung)", kRelSol.nTokenDinilai === 0 && kRelSol.cakupan.transferSajaTerlihat === 1 && kRelSol.relayerDipakai?.length === 0 && kRelSol.transferWallet === null, kRelSol.cakupan);
+  uji("relayer tanpa USD (cost_usd & price_usd kosong) → TAK_LENGKAP (bukan biaya 0)", nilaiTokenBersih(tRel, klasifikasiToken(tRel, ag({ relayerQ: 1000, relayerUsdHilang: 1 }))).status === "TAK_LENGKAP");
+  const klTak = klasifikasiToken(tRel, ag({ relayerQ: 50 }));
+  uji("agregat transfer wallet ≠ holdings (50 vs 1000, terpotong) → asal takCocok, transfer dianggap asing (transfer saja)", klTak.asal === "takCocok" && klTak.kat === "transferSaja" && klTak.relayerQ === 0, klTak);
+
+  // airdrop MICRO dari alamat bukan relayer → tidak dihitung walau bernilai besar
+  const tMicro = tok({ sym: "MICRO", ca: "0xmicro", tin: 1, tinAmt: 1_000_000, saldo: 1_000_000, usd: 2_600_000, up: 2_600_000, harga: 2.6 });
+  const kMicro = ringkasWallet({ chain: "robinhood", wallet: "0xw24", fetchedAt: KINI, lengkapHalaman: true, token: [...Array.from({ length: 10 }, () => terjual(10)), tMicro], kejadian: new Map(),
+    relayer: [REL], transferWallet: twDari({ "0xmicro": ag({ asingQ: 1_000_000, asingUsd: 2_600_000 }) }) });
+  uji("airdrop MICRO $2,6 jt dari 0x7b7b… (bukan relayer) → transfer saja, tidak dinilai & tidak ikut bobot; vonis UNTUNG dari 10 × +$10",
+    kMicro.cakupan.transferSajaTerlihat === 1 && kMicro.nTokenDinilai === 10 && dekat(kMicro.terealisasiUsd, 100) && kMicro.belumTerealisasiUsd === 0 && kMicro.vonis === "UNTUNG" && dekat(kMicro.takDinilai.bobotUsd, 0), { c: kMicro.cakupan, v: kMicro.vonis, tak: kMicro.takDinilai });
+  void SCAM;
+
+  // campuran relayer + asing, berurutan waktu
+  const b0 = Math.floor((KINI - 5 * HARI) / 1000);
+  const kjCmp: Kejadian[] = [
+    { ...kj(b0 + 1, "buy", 100, 100), tx_hash: "0xb1" },
+    { ...kj(b0 + 2, "transfer_in", 100, 100), from_address: REL.toUpperCase(), tx_hash: "0xr1" },
+    { ...kj(b0 + 3, "sell", 200, 800), tx_hash: "0xs1" },
+    { ...kj(b0 + 4, "transfer_in", 200, 500), from_address: "0xdead", tx_hash: "0xa1" },
+  ];
+  const tCmp = tok({ sym: "CMP", ca: "0xcmp", beli: 1, tin: 2, tinAmt: 300, dibeli: 100, biaya: 100, dijual: 200, hasil: 800, saldo: 200, usd: 400, harga: 2, rp: 5000 });
+  const p24 = petakanRelayer("robinhood", kjCmp, [REL]);
+  uji("petakanRelayer: transfer dari relayer (huruf besar) → buy; dari 0xdead tetap transfer_in", p24.relayerQ === 100 && p24.relayerN === 1 && p24.kejadian[1]!.event_type === "buy" && p24.kejadian[3]!.event_type === "transfer_in", p24);
+  const p24tx = petakanRelayer("robinhood", kjCmp.map((k) => ({ ...k, from_address: null })), [REL], ["0xR1"]);
+  uji("petakanRelayer: from_address kosong → dipetakan lewat tx_hash agregat wallet", p24tx.relayerQ === 100 && p24tx.kejadian[1]!.event_type === "buy", p24tx);
+  const klCmp = klasifikasiToken(tCmp, ag({ relayerQ: 100, relayerUsd: 100, asingQ: 200, asingUsd: 500, txRelayer: ["0xr1"] }));
+  uji("klasifikasi: relayer + asing material (50 % unit, $500) → campuran, bukan debu", klCmp.kat === "campuran" && !klCmp.asingDebu, klCmp);
+  const kCmp = ringkasWallet({ chain: "robinhood", wallet: "0xw24", fetchedAt: KINI, lengkapHalaman: true, token: [tCmp], kejadian: new Map([["0xcmp", kjCmp]]),
+    relayer: [REL], transferWallet: twDari({ "0xcmp": ag({ relayerQ: 100, relayerUsd: 100, asingQ: 200, asingUsd: 500, txRelayer: ["0xr1"] }) }) });
+  uji("campuran berurutan: beli 100 + relayer 100 lalu jual 200 $800 SEBELUM airdrop 200 → +$600 (semua jual milik sendiri), belum 0, modal $200",
+    kCmp.cakupan.campuranDinilai === 1 && dekat(kCmp.terealisasiUsd, 600) && kCmp.belumTerealisasiUsd === 0 && dekat(kCmp.modalUsd, 200), { r: kCmp.rincianTop, c: kCmp.cakupan, tak: kCmp.takDinilai.top });
+  const kCmpBeda = ringkasWallet({ chain: "robinhood", wallet: "0xw24", fetchedAt: KINI, lengkapHalaman: true, token: [tCmp], kejadian: new Map([["0xcmp", kjCmp.map((k) => ({ ...k, from_address: null, tx_hash: null }))]]),
+    relayer: [REL], transferWallet: twDari({ "0xcmp": ag({ relayerQ: 100, relayerUsd: 100, asingQ: 200, asingUsd: 500 }) }) });
+  uji("kejadian token tak memuat relayer padahal agregat wallet 100 → TAK_LENGKAP (bukan relayer diam-diam jadi asing)", kCmpBeda.cakupan.campuranTakLengkap === 1 && /relayer/.test(kCmpBeda.takDinilai.top[0]?.sebab ?? ""), kCmpBeda.takDinilai.top);
+
+  // asing debu ≤ $20 dengan unit asing ≤ 10 % → dinilai seperti bersih, dicatat asingDiabaikan
+  const tDebuUsd = tok({ sym: "DBU", beli: 1, tin: 1, tinAmt: 8, tinCost: 5, dibeli: 92, biaya: 92, dijual: 100, hasil: 300, saldo: 0 });
+  const kDebu = ringkasWallet({ chain: "solana", wallet: "W24d", fetchedAt: KINI, lengkapHalaman: true, token: [tDebuUsd], kejadian: new Map() });
+  uji("asing $5 (8 % unit) = debu ≤ $20 → dinilai seperti bersih: 300 × 0,92 − 92 = +$184; asingDiabaikan {1, $5}",
+    campuranDebu(tDebuUsd) && kDebu.cakupan.campuranDebuSebagaiBersih === 1 && dekat(kDebu.terealisasiUsd, 184) && kDebu.cakupan.asingDiabaikan?.nToken === 1 && dekat(kDebu.cakupan.asingDiabaikan?.usd, 5), kDebu.cakupan);
+  // verifikasi S1: debu USD tanpa batas porsi unit = rumus proporsional agregat (transfer SESUDAH jual memotong untung jual lama)
+  const tDustBig = tok({ sym: "DUSTBIG", ca: "CADUST", beli: 1, tin: 1, tinAmt: 10_000_000, tinCost: 5, dibeli: 1_000_000, biaya: 1000, dijual: 1_000_000, hasil: 3000, saldo: 10_000_000, usd: 5, harga: 5e-7, rp: 2000 });
+  const klDust = klasifikasiToken(tDustBig);
+  const kjDust = [kj(1, "buy", 1_000_000, 1000), kj(2, "sell", 1_000_000, 3000), kj(3, "transfer_in", 10_000_000, 5)];
+  const kDust = ringkasWallet({ chain: "solana", wallet: "W24s1", fetchedAt: KINI, lengkapHalaman: true, token: [...Array.from({ length: 9 }, () => terjual(20)), tDustBig], kejadian: new Map([["CADUST", kjDust]]) });
+  uji("S1: 10 jt unit asing bernilai $5 (91 % unit) SESUDAH jual → BUKAN debu (jalur kejadian): +$2.000 + 9 × $20 = +$2.180, UNTUNG (dulu −$727 → RUGI)",
+    klDust.kat === "campuran" && !klDust.asingDebu && kDust.cakupan.campuranDinilai === 1 && dekat(kDust.terealisasiUsd, 2180) && kDust.vonis === "UNTUNG", { klDust, t: kDust.terealisasiUsd, v: kDust.vonis, c: kDust.cakupan });
+  uji("history_transfer_in_cost \"0\" = tidak diketahui (bukan debu $0): 30 % unit asing → bukan debu",
+    !klasifikasiToken(tok({ beli: 1, tin: 1, tinAmt: 30, tinCost: 0, dibeli: 70, biaya: 70 })).asingDebu && klasifikasiToken(tok({ beli: 1, tin: 1, tinAmt: 30, tinCost: 0, dibeli: 70 })).asingUsd === null);
+
+  // toleransi unit tak terlacak 10 % (kasus NEARKAT RugDalio)
+  const tNear = tok({ sym: "NEARKAT", beli: 3, dibeli: 9_675_936, biaya: 10_000, dijual: 9_370_436, hasil: 36_000, saldo: 0, rp: 26_000 });
+  const bNear = nilaiTokenBersih(tNear);
+  const porsiNear = 9_370_436 / 9_675_936;
+  uji("NEARKAT: beli 9.675.936, jual 9.370.436, saldo 0 (3,2 % tak terlacak) → DINILAI, terealisasi = pendapatan − biaya × porsi ≈ +$26.316",
+    bNear.status === "DINILAI" && dekat(bNear.terealisasiUsd, 36_000 - 10_000 * porsiNear, 0.01) && dekat(bNear.biayaTakTerlacakDikeluarkanUsd ?? null, 10_000 * (1 - porsiNear), 0.01) && dekat(bNear.modalUsd, 10_000 * porsiNear, 0.01), bNear);
+  const kNear = ringkasWallet({ chain: "solana", wallet: "W24n", fetchedAt: KINI, lengkapHalaman: true, token: [tNear], kejadian: new Map() });
+  uji("ringkas: unitTakTerlacakDikeluarkan {1, ≈$315,73}, unitTakTerlacak (TAK_LENGKAP) 0", kNear.cakupan.unitTakTerlacakDikeluarkan?.nToken === 1 && dekat(kNear.cakupan.unitTakTerlacakDikeluarkan?.biayaUsd, 315.73, 0.01) && kNear.cakupan.unitTakTerlacak.nToken === 0 && kNear.nTokenTerjual === 1, kNear.cakupan);
+  const bLebih = nilaiTokenBersih(tok({ beli: 1, dibeli: 9_675_936, biaya: 10_000, dijual: 8_500_000, hasil: 30_000, saldo: 0 }));
+  uji("unit tak terlacak 12,2 % (> 10 %) → TAK_LENGKAP dengan biaya terdampak", bLebih.status === "TAK_LENGKAP" && dekat(bLebih.biayaTakTerlacakUsd ?? null, 10_000 * (1 - 8_500_000 / 9_675_936), 0.01), bLebih);
+  const hHilang = nilaiTokenCampuran([kj(1, "buy", 100, 100), kj(2, "transfer_in", 100), kj(3, "sell", 100, 300)], 1, 92);
+  uji("campuran: persediaan terlacak 100 > balance 92 (4 % tak terlacak) → dikeluarkan proporsional (biaya $4), bukan rugi", hHilang.status === "DINILAI" && dekat(hHilang.biayaTakTerlacakDikeluarkanUsd ?? null, 4) && dekat(hHilang.sisaSendiri.qty, 46) && dekat(hHilang.modalUsd, 96), hHilang);
+
+  // hitungan transaksi beda tidak membuang token (kasus STONK: sell 19 vs 16, buy 10 vs 3)
+  const tStonk = tok({ sym: "STONK", ca: "CASTONK", beli: 10, jualN: 19, tin: 1, tinAmt: 100, dibeli: 100, biaya: 100, dijual: 200, hasil: 400, saldo: 0, rp: 5000 });
+  const kjStonk = [kj(1, "buy", 50, 50), kj(2, "buy", 50, 50), kj(3, "transfer_in", 100), kj(4, "sell", 100, 200), kj(5, "sell", 100, 200)];
+  const kStonk = ringkasWallet({ chain: "solana", wallet: "W24t", fetchedAt: KINI, lengkapHalaman: true, token: [tStonk], kejadian: new Map([["CASTONK", kjStonk]]) });
+  uji("STONK: 2 beli & 2 jual di kejadian vs history_total_buys 10 / sells 19, unit & USD cocok → DINILAI (+$100), bukan dibuang", kStonk.cakupan.campuranDinilai === 1 && dekat(kStonk.terealisasiUsd, 100), { c: kStonk.cakupan, tak: kStonk.takDinilai.top });
+  uji("unit kejadian beda > 5 % tetap tidak cocok", /unit sell/.test(rekonsiliasiKejadian(tStonk, [kj(1, "buy", 100, 100), kj(3, "transfer_in", 100), kj(4, "sell", 180, 360)]) ?? ""));
+
+  // honeypot / likuiditas rendah → nilai kini 0
+  const hp = (o: Parameters<typeof tok>[0]) => nilaiTokenBersih(tok({ beli: 1, dibeli: 100, biaya: 100, saldo: 100, usd: 5000, harga: 50, ...o }));
+  const bLik = hp({ lik: 500 }), bHp = hp({ honeypot: true }), bTanpaLik = hp({ lik: null }), bLikOk = hp({});
+  uji("likuiditas $500 / honeypot (belum pernah dijual, likuiditas $50 rb) → belum = −$100 (nilai kini 0, bukan +$4.900 harga GMGN); likuiditas $50 rb → +$4.900",
+    dekat(bLik.belumUsd, -100) && dekat(bHp.belumUsd, -100) && dekat(bLikOk.belumUsd, 4900) && dekat(bLik.tanpaLikuiditas?.nilaiGmgnUsd ?? null, 5000) && !bLikOk.tanpaLikuiditas,
+    { bLik, bHp, bLikOk });
+  uji("verifikasi: field liquidity TIDAK ADA = tidak diketahui → belum null (bukan 0, bukan harga GMGN), biaya sisa $100 ikut bobot tak dinilai",
+    bTanpaLik.status === "DINILAI" && bTanpaLik.belumUsd === null && dekat(bTanpaLik.biayaSisaTanpaHargaUsd ?? null, 100) && bTanpaLik.likuiditasTakDiketahui === true && !bTanpaLik.tanpaLikuiditas, bTanpaLik);
+  uji("tokenTanpaLikuiditas: is_honeypot \"true\"/1 dikenali (belum dijual, likuiditas < $100 rb)", tokenTanpaLikuiditas({ token: { is_honeypot: "true", liquidity: "99999" } }) && tokenTanpaLikuiditas({ token: { is_honeypot: 1, liquidity: "99999" } }) && !tokenTanpaLikuiditas({ token: { is_honeypot: false, liquidity: "1000" } }));
+  const bHpJual = nilaiTokenBersih(tok({ beli: 1, dibeli: 100, biaya: 100, dijual: 50, hasil: 300, saldo: 50, usd: 9999, honeypot: true }));
+  uji("verifikasi S7: honeypot pada token yang PERNAH dijual wallet ini → flag diabaikan: terealisasi +$250, belum 9.999 − 50 = +$9.949", dekat(bHpJual.terealisasiUsd, 250) && dekat(bHpJual.belumUsd, 9949) && !bHpJual.tanpaLikuiditas, bHpJual);
+  const bCbBtc = nilaiTokenBersih(tok({ sym: "cbBTC", beli: 1, dibeli: 0.5, biaya: 30_000, saldo: 0.5, usd: 32_000, honeypot: true, lik: 6_800_000 }));
+  uji("verifikasi S7: cbBTC honeypot=true tetapi likuiditas $6,8 jt (belum dijual) → flag diabaikan: belum +$2.000 (bukan −$30.000)", dekat(bCbBtc.belumUsd, 2000) && !bCbBtc.tanpaLikuiditas, bCbBtc);
+  uji("likuiditas $500 tetap nilai kini 0 walau pernah dijual", tokenTanpaLikuiditas(tok({ dijual: 5, lik: 500 })));
+  const tCmpHp = tok({ sym: "CMPHP", ca: "CAHP", beli: 1, tin: 1, tinAmt: 100, dibeli: 100, biaya: 100, saldo: 200, usd: 10_000, harga: 50, rp: 9000, lik: 10 });
+  const kHp = ringkasWallet({ chain: "solana", wallet: "W24h", fetchedAt: KINI, lengkapHalaman: true, token: [...Array.from({ length: 10 }, () => terjual(10)), tCmpHp, tok({ beli: 1, dibeli: 100, biaya: 100, saldo: 100, usd: 3000, lik: 100 })],
+    kejadian: new Map([["CAHP", [kj(1, "buy", 100, 100), kj(2, "transfer_in", 100)]]]) });
+  uji("ringkas: campuran & bersih tanpa likuiditas → belum −$100 − $100 = −$200 (bukan +$7.900), cakupan.tokenTanpaLikuiditas {2, $8.000}",
+    dekat(kHp.belumTerealisasiUsd, -200) && kHp.cakupan.tokenTanpaLikuiditas?.nToken === 2 && dekat(kHp.cakupan.tokenTanpaLikuiditas?.nilaiGmgnUsd, 8000) && dekat(kHp.terealisasiUsd, 100), kHp.cakupan);
+
+  // EVM hide_airdrop=false, Solana true
+  _setelUlangAntreanUntukUji();
+  const qHold: Array<Record<string, string | number>> = [];
+  const fHold: FetcherGmgn = async (req) => { qHold.push(req.query); return { http: 200, body: { code: 0, data: { list: [], next: "" } } }; };
+  await ambilHoldings("robinhood", "0xw", oUji(fHold)); await ambilHoldings("bsc", "0xw", oUji(fHold)); await ambilHoldings("solana", "W", oUji(fHold));
+  uji("holdings: robinhood & bsc hide_airdrop=false (token dari relayer terlihat), solana hide_airdrop=true; batas 60 halaman",
+    qHold[0]!.hide_airdrop === "false" && qHold[1]!.hide_airdrop === "false" && qHold[2]!.hide_airdrop === "true" && MAKS_HALAMAN_HOLDINGS === 60, qHold);
+
+  // pagination transferIn tingkat wallet
+  _setelUlangAntreanUntukUji();
+  const qTw: PermintaanGmgn[] = [];
+  const tsBaru = b0 + 100, batas = b0;
+  const fTw: FetcherGmgn = async (req) => {
+    qTw.push(req);
+    const c = String(req.query.cursor ?? "");
+    if (!c) return { http: 200, body: { code: 0, data: { activities: [
+      { timestamp: tsBaru, event_type: "transfer_in", token_amount: "1000", cost_usd: "200", tx_hash: "0xT1", from_address: REL.toUpperCase(), token: { address: "0xAbCRel1" } },
+      { timestamp: tsBaru - 1, event_type: "transferIn", token_amount: "1000000", cost_usd: "2600000", tx_hash: "0xT2", from_address: SCAM, token: { address: "0xmicro" } },
+    ], next: "w2" } } };
+    if (c === "w2") return { http: 200, body: { code: 0, data: { activities: [
+      { timestamp: tsBaru - 2, token_amount: "100", cost_usd: null, price_usd: "1.5", tx_hash: "0xT3", from_address: REL, token: { address: "0xcmp" } },
+      { timestamp: tsBaru - 3, token_amount: "200", tx_hash: "0xT4", from_address: "0xdead", token: { address: "0xcmp" } },
+      { timestamp: batas - 10, token_amount: "5", cost_usd: "1", tx_hash: "0xT5", from_address: "0xdead", token: { address: "0xlama" } },
+    ], next: "w3" } } };
+    return { http: 200, body: { code: 0, data: { activities: [{ timestamp: batas - 20, token_amount: "1", tx_hash: "x", from_address: REL, token: { address: "0xjangan" } }], next: "" } } };
+  };
+  const tw24 = await ambilTransferMasukWallet("robinhood", "0xw24", batas, [REL], oUji(fTw));
+  uji("transferIn wallet: tanpa token_address, type transferIn, limit 100, cursor = data.next; berhenti di halaman yang memuat kejadian lebih tua dari batas (2 panggilan, bukan 3)",
+    qTw.length === 2 && qTw.every((r) => r.jalur === JALUR_AKTIVITAS && !r.bertandaTangan && r.query.type === "transferIn" && r.query.limit === 100 && r.query.token_address === undefined && r.query.chain === "robinhood")
+    && qTw[1]!.query.cursor === "w2" && tw24.info.lengkap && tw24.info.halaman === 2 && !tw24.perToken.has("0xjangan"), { qTw, info: tw24.info });
+  const gRel = tw24.perToken.get("0xabcrel1"), gMic = tw24.perToken.get("0xmicro"), gCmp = tw24.perToken.get("0xcmp");
+  uji("agregat per token (alamat huruf kecil): relayer vs asing, USD cadangan price_usd, USD hilang dihitung, tx relayer huruf kecil",
+    gRel?.relayerQ === 1000 && gRel.relayerUsd === 200 && gRel.txRelayer.join() === "0xt1" && gMic?.asingQ === 1_000_000 && gMic.relayerQ === 0
+    && gCmp?.relayerQ === 100 && dekat(gCmp.relayerUsd, 150) && gCmp.asingQ === 200 && gCmp.asingUsdHilang === 1, { gRel, gMic, gCmp });
+  _setelUlangAntreanUntukUji();
+  let pTw = 0;
+  const twPotong = await ambilTransferMasukWallet("bsc", "0xw", 0, [REL], oUji(async () => { pTw++; return { http: 200, body: { code: 0, data: { activities: [{ timestamp: 5, token_amount: "1", from_address: REL, tx_hash: `t${pTw}`, token: { address: "0xa" } }], next: `c${pTw}` } } }; }));
+  uji(`transferIn wallet tanpa batas waktu berhenti di ${MAKS_HALAMAN_TRANSFER_WALLET} halaman → lengkap=false, agregat sebagian tetap`, pTw === MAKS_HALAMAN_TRANSFER_WALLET && !twPotong.info.lengkap && twPotong.perToken.get("0xa")?.relayerQ === MAKS_HALAMAN_TRANSFER_WALLET, { pTw, info: twPotong.info });
+  _setelUlangAntreanUntukUji();
+  let g24: unknown = null;
+  try { await ambilTransferMasukWallet("bsc", "0xw", 0, [REL], oUji(async () => ({ http: 200, body: { code: 0, data: { activities: [{ timestamp: 5, event_type: "buy", token_amount: "1", token: { address: "0xa" } }], next: "" } } }))); } catch (e) { g24 = e; }
+  uji("transferIn wallet berisi event_type beli (API abaikan type) → GagalKejadianTetap", g24 instanceof GagalKejadianTetap, String(g24));
+
+  // tick ujung ke ujung (robinhood): relayer-only + airdrop MICRO + campuran relayer/asing + 9 bersih
+  const db24 = new Database(":memory:");
+  jalankanMigrasiKe(db24);
+  _setelUlangAntreanUntukUji();
+  const minta24: PermintaanGmgn[] = [];
+  const tRelT = tok({ sym: "RELONLY", ca: "0xAbCRel1", tin: 1, tinAmt: 1000, dijual: 1000, hasil: 500, saldo: 0, rp: 480, mulai: b0 - 5 });
+  const tMicT = tok({ sym: "MICRO", ca: "0xmicro", tin: 1, tinAmt: 1_000_000, saldo: 1_000_000, usd: 2_600_000, up: 2_600_000, harga: 2.6, mulai: b0 - 5 });
+  const tCmpT = { ...tCmp, start_holding_at: b0 - 5 }; // batas transferIn wallet = b0 − 5 → halaman 2 (kejadian b0 − 10) berhenti
+  const f24: FetcherGmgn = async (req) => {
+    minta24.push(req);
+    if (req.jalur === JALUR_HOLDINGS) return { http: 200, body: { code: 0, data: { list: [...Array.from({ length: 9 }, () => terjual(100)), tRelT, tMicT, tCmpT], next: "" } } };
+    if (req.query.token_address === undefined) return fTw(req);
+    const tp = req.query.type === undefined ? "" : String(req.query.type);
+    const akt = tp === "" ? [{ timestamp: b0 + 1, event_type: "buy", token_amount: "100", cost_usd: "100", tx_hash: "0xb1" }, { timestamp: b0 + 3, event_type: "sell", token_amount: "200", cost_usd: "800", tx_hash: "0xs1" }]
+      : tp === "transferIn" ? [{ timestamp: b0 + 2, event_type: "transfer_in", token_amount: "100", cost_usd: "100", tx_hash: "0xT3", from_address: REL.toUpperCase() }, { timestamp: b0 + 4, event_type: "transfer_in", token_amount: "200", cost_usd: "500", tx_hash: "0xT4", from_address: "0xdead" }]
+      : [];
+    return { http: 200, body: { code: 0, data: { activities: akt, next: "" } } };
+  };
+  const r24 = await nilaiDompetChainTick(undefined, { db: db24, fetcher: f24, jedaMs: 0, tidur: async () => {}, kini: () => KINI, bucket: false, kandidat: [{ chain: "robinhood", wallet: "0xW24" }] });
+  const v24 = vonisDompetChain("robinhood", "0xw24", db24, KINI);
+  const k24 = v24?.kontrak;
+  uji("tick robinhood: holdings hide_airdrop=false → transferIn wallet (2 hal.) → kejadian token campuran (3) = 6 panggilan",
+    r24.status === "SELESAI" && minta24.length === 6 && minta24[0]!.query.hide_airdrop === "false" && minta24.filter((r) => r.query.token_address === "0xcmp").length === 3, { r24, minta24: minta24.map((r) => r.query) });
+  uji("tick robinhood: RELONLY +$300 (relayer = beli) + CMP +$600 + 9 × +$100 = +$1.800, MICRO tidak dihitung, UNTUNG, kontrak BELI-SENDIRI-3",
+    !!k24 && dekat(k24.terealisasiUsd, 1800) && k24.nTokenTerjual === 11 && k24.cakupan.transferSajaTerlihat === 1 && k24.cakupan.relayerToken?.nToken === 2 && k24.vonis === "UNTUNG"
+    && k24.metodeVersi === "BELI-SENDIRI-3" && k24.relayerDipakai?.join() === REL && k24.transferWallet?.lengkap === true && k24.transferWallet.halaman === 2 && k24.belumTerealisasiUsd === 0, k24 && { c: k24.cakupan, t: k24.terealisasiUsd, v: k24.vonis, tw: k24.transferWallet, tak: k24.takDinilai.top });
+  // relayer dimatikan lewat opsi (mis. config []) → tidak ada transferIn wallet, RELONLY = transfer saja
+  _setelUlangAntreanUntukUji();
+  minta24.length = 0;
+  const r24b = await nilaiDompetChainTick(undefined, { db: db24, fetcher: f24, jedaMs: 0, tidur: async () => {}, kini: () => KINI, bucket: false, kandidat: [{ chain: "robinhood", wallet: "0xW24b" }], relayer: { robinhood: [] } });
+  const k24b = vonisDompetChain("robinhood", "0xw24b", db24, KINI)?.kontrak;
+  uji("relayer kosong → transferIn wallet TIDAK diambil (hemat panggilan), RELONLY transfer saja, CMP lama (relayer = asing) → hasil berbeda",
+    r24b.status === "SELESAI" && !minta24.some((r) => r.query.token_address === undefined && r.jalur === JALUR_AKTIVITAS) && k24b?.transferWallet === null && k24b.cakupan.transferSajaTerlihat === 2, k24b && { c: k24b.cakupan, t: k24b.terealisasiUsd });
+
+  // kontrak lama BELI-SENDIRI-2 tetap terbaca, tetapi antre menyegarkannya walau < 24 jam
+  const lama24: KontrakBukti = { ...kU, metodeVersi: "BELI-SENDIRI-2", chain: "solana", wallet: "WLama24", fetchedAt: KINI - 3_600_000 };
+  delete (lama24 as Partial<KontrakBukti>).relayerDipakai; delete (lama24 as Partial<KontrakBukti>).transferWallet;
+  simpanKontrak(db24, lama24);
+  simpanKontrak(db24, { ...kU, chain: "solana", wallet: "WBaru24", fetchedAt: KINI - 3_600_000 });
+  const pLama = penilaianDompet("solana", "WLama24", db24, KINI);
+  const a24 = antreDompetChain([{ chain: "solana", wallet: "WLama24" }, { chain: "solana", wallet: "WBaru24" }], KINI, db24);
+  uji("kontrak lama BELI-SENDIRI-2 terbaca (vonis UNTUNG, metode lama terlihat); antre menyegarkannya walau 1 jam, kontrak BELI-SENDIRI-3 segar dilewati",
+    pLama.vonis === "UNTUNG" && pLama.bagus && pLama.metode === "BELI-SENDIRI-2" && a24.length === 1 && a24[0]!.wallet === "WLama24", { pLama: pLama.metode, a24 });
+}
+
+// =====================================================================================================================
+// VERIFIKASI BELI-SENDIRI-3 (3 Okt 2026, dua peninjau): token relayer ber-asal tak terpastikan tidak hilang diam-diam, jual Fomo =
+// transfer keluar ke relayer, quote, skala agregat, tx_hash, batas waktu & berhenti-dini transferIn, holdings dua tahap, antre, 429.
+// =====================================================================================================================
+console.log("(25) verifikasi BELI-SENDIRI-3: asal tak pasti, jual lewat relayer, holdings dua tahap, antre, 429");
+{
+  const REL = RELAYER_FOMO_BAWAAN;
+  const ag = (o: Partial<ReturnType<typeof agregatKosong>>) => ({ ...agregatKosong(), ...o });
+  const twDari = (m: Record<string, ReturnType<typeof agregatKosong>>, lengkap = true) =>
+    ({ perToken: new Map(Object.entries(m)), info: { diambil: true, halaman: lengkap ? 1 : MAKS_HALAMAN_TRANSFER_WALLET, lengkap, alasan: lengkap ? null : "terpotong" } });
+  const sepuluh20 = () => Array.from({ length: 10 }, () => terjual(20));
+  const rh = (token: TokenHoldings[], tw: ReturnType<typeof twDari> | null, kejadian = new Map<string, Kejadian[]>(), extra: Partial<Parameters<typeof ringkasWallet>[0]> = {}) =>
+    ringkasWallet({ chain: "robinhood", wallet: "0xw25", fetchedAt: KINI, lengkapHalaman: true, token, kejadian, relayer: [REL], transferWallet: tw, ...extra });
+
+  // S2: token relayer-saja, agregat transfer wallet terpotong (takCocok), rugi besar → dulu UNTUNG +$200 diam-diam
+  const tRugi = tok({ sym: "RELRUGI", ca: "0xrelrugi", tin: 1, tinAmt: 1000, dijual: 1000, hasil: 500, saldo: 0, rp: -49_500 });
+  const twRugi = twDari({ "0xrelrugi": ag({ relayerQ: 100, relayerUsd: 5000, txRelayer: ["0xtr1"] }) }, false);
+  const klRugi = klasifikasiToken(tRugi, twRugi.perToken.get("0xrelrugi"));
+  uji("S2 klasifikasi: agregat 100 ≠ holdings 1000 → takCocok, relayer sebagian 100/$5.000 → jalur asalTakPasti", klRugi.asal === "takCocok" && klRugi.relayerQSebagian === 100 && jalurKejadian(tRugi, klRugi, true) === "asalTakPasti" && jalurKejadian(tRugi, klRugi, false) === null, klRugi);
+  const kS2 = rh([...sepuluh20(), tRugi], twRugi);
+  uji("S2 tanpa kejadian: token asal tak pasti (realized GMGN −$49.500) TIDAK hilang → bobot tak dinilai, DATA_KURANG (bukan UNTUNG +$200)",
+    kS2.vonis === "DATA_KURANG" && kS2.cakupan.asalTransferTakPasti?.takDinilai === 1 && dekat(kS2.takDinilai.bobotUsd, 49_500) && /asal transfer tak terpastikan/.test(kS2.takDinilai.top[0]?.sebab ?? "")
+    && kS2.alasan.some((a) => /transferIn wallet tidak lengkap/.test(a)) && kS2.alasan.some((a) => /agregat transferIn wallet ≠ holdings/.test(a)), { v: kS2.vonis, c: kS2.cakupan.asalTransferTakPasti, tak: kS2.takDinilai });
+  const kjRugi = [{ ...kj(1, "transfer_in", 1000, 50_000), from_address: REL, tx_hash: "0xtr1" }, { ...kj(2, "sell", 1000, 500), tx_hash: "0xs" }];
+  const kS2b = rh([...sepuluh20(), tRugi], twRugi, new Map([["0xrelrugi", kjRugi]]));
+  uji("S2 dengan kejadian per token (from_address = relayer): beli $50.000 → jual $500 = −$49.500 → RUGI −$49.300 (sama dengan data lengkap)",
+    kS2b.vonis === "RUGI" && dekat(kS2b.terealisasiUsd, -49_300) && kS2b.cakupan.asalTransferTakPasti?.dinilai === 1 && kS2b.nTokenTerjual === 11, { v: kS2b.vonis, t: kS2b.terealisasiUsd, c: kS2b.cakupan.asalTransferTakPasti });
+  const kS2c = rh([...sepuluh20(), tRugi], twRugi, new Map([["0xrelrugi", [{ ...kjRugi[0]!, from_address: "0xdead", tx_hash: "0xlain" }, kjRugi[1]!]]]));
+  uji("S2 kejadian membuktikan semua transfer dari alamat lain (airdrop dijual) → transfer saja, tidak dihitung, bobot 0 → UNTUNG +$200",
+    kS2c.vonis === "UNTUNG" && dekat(kS2c.terealisasiUsd, 200) && kS2c.cakupan.asalTransferTakPasti?.asingTerbukti === 1 && kS2c.cakupan.transferSajaTerlihat === 1 && dekat(kS2c.takDinilai.bobotUsd, 0), { c: kS2c.cakupan, tak: kS2c.takDinilai });
+  const kS2d = rh([...sepuluh20(), tRugi], twRugi, new Map([["0xrelrugi", [{ ...kjRugi[0]!, from_address: null, tx_hash: "0xtakdikenal" }, kjRugi[1]!]]]));
+  uji("S2 kejadian tanpa from_address (tx tak dikenal) → asal tetap tak pasti → TAK_LENGKAP berbobot, DATA_KURANG", kS2d.vonis === "DATA_KURANG" && /from_address/.test(kS2d.takDinilai.top[0]?.sebab ?? ""), kS2d.takDinilai.top);
+  const kS2e = rh([...sepuluh20(), tRugi], twRugi, new Map([["0xrelrugi", [{ ...kjRugi[0]!, from_address: null }, kjRugi[1]!]]]));
+  uji("S2 from_address kosong tetapi tx_hash ada di agregat sebagian (relayer) → dipetakan beli → RUGI", kS2e.vonis === "RUGI" && dekat(kS2e.terealisasiUsd, -49_300), { v: kS2e.vonis, t: kS2e.terealisasiUsd });
+  // MICRO: airdrop yang hanya dipegang (tidak dijual, tanpa relayer di agregat sebagian) tetap transfer saja walau agregat tak cocok
+  const tMic = tok({ sym: "MICRO", ca: "0xmicro25", tin: 1, tinAmt: 1_000_000, saldo: 1_000_000, usd: 2_600_000, up: 2_600_000, harga: 2.6 });
+  const kMic = rh([...sepuluh20(), tMic], twDari({ "0xmicro25": ag({ asingQ: 400_000 }) }, false));
+  uji("airdrop MICRO dipegang, agregat terpotong (takCocok), tanpa relayer & tanpa jual → tetap transfer saja, bobot 0, UNTUNG",
+    kMic.vonis === "UNTUNG" && kMic.cakupan.transferSajaTerlihat === 1 && dekat(kMic.takDinilai.bobotUsd, 0) && kMic.cakupan.asalTransferTakPasti?.nToken === 0, { c: kMic.cakupan, tak: kMic.takDinilai });
+
+  // S3: jual lewat Fomo = transfer KELUAR ke relayer
+  const keluar = (i: number) => tok({ sym: `OUT${i}`, ca: `0xout${i}`, tin: 1, tinAmt: 1000, tout: 1000, saldo: 0 });
+  const tKeluar = [1, 2, 3, 4, 5].map(keluar);
+  const twKeluar = twDari(Object.fromEntries([1, 2, 3, 4, 5].map((i) => [`0xout${i}`, ag({ relayerQ: 1000, relayerUsd: 1000 })])));
+  const klOut = klasifikasiToken(tKeluar[0]!, twKeluar.perToken.get("0xout1"));
+  uji("S3 jalur: token relayer dengan transfer keluar > 2 % → keluarRelayer; bobot = biaya unit keluar $1.000", jalurKejadian(tKeluar[0]!, klOut, true) === "keluarRelayer" && dekat(bobotJalur(tKeluar[0]!, klOut, "keluarRelayer"), 1000), klOut);
+  const kS3 = rh([...sepuluh20(), ...tKeluar], twKeluar);
+  uji("S3 tanpa kejadian: biaya transfer keluar ($5.000) ikut bobot tak dinilai → DATA_KURANG (bukan UNTUNG +$200 dengan 'bukan rugi')",
+    kS3.vonis === "DATA_KURANG" && kS3.cakupan.transferKeluarTakPasti?.nToken === 5 && dekat(kS3.cakupan.transferKeluarTakPasti?.biayaUsd, 5000) && dekat(kS3.takDinilai.bobotUsd, 5000)
+    && kS3.dataCukup.alasan.some((a) => /transfer keluar token relayer/.test(a)), { v: kS3.vonis, c: kS3.cakupan.transferKeluarTakPasti, a: kS3.dataCukup.alasan });
+  const kjOut = (i: number): Kejadian[] => [{ ...kj(1, "transfer_in", 1000, 1000), from_address: REL, tx_hash: `0xin${i}` }, { ...kj(2, "transfer_out", 1000, 100), to_address: REL.toUpperCase(), tx_hash: `0xout${i}` }];
+  const kS3b = rh([...sepuluh20(), ...tKeluar], twKeluar, new Map([1, 2, 3, 4, 5].map((i) => [`0xout${i}`, kjOut(i)])));
+  uji("S3 dengan kejadian: transfer keluar KE relayer (huruf besar) = JUAL $100 → 5 × −$900 + $200 = −$4.300 → RUGI; jualLewatRelayer 5",
+    kS3b.vonis === "RUGI" && dekat(kS3b.terealisasiUsd, -4300) && kS3b.cakupan.jualLewatRelayer?.nToken === 5 && kS3b.nTokenTerjual === 15 && kS3b.cakupan.transferKeluarTakPasti?.nToken === 0, { v: kS3b.vonis, t: kS3b.terealisasiUsd, c: kS3b.cakupan });
+  const pOut = petakanRelayer("robinhood", [{ ...kj(2, "transfer_out", 10, 5), to_address: "0xteman" }, { ...kj(3, "transfer_out", 10), cost_usd: null, to_address: REL }], [REL]);
+  uji("petakanRelayer: transfer keluar ke alamat lain tetap transfer keluar; ke relayer → sell (USD kosong → nilaiTokenCampuran TAK_LENGKAP)",
+    pOut.kejadian[0]!.event_type === "transfer_out" && pOut.kejadian[1]!.event_type === "sell" && pOut.jualN === 1
+    && nilaiTokenCampuran([kj(1, "buy", 20, 20), ...pOut.kejadian], 1).status === "TAK_LENGKAP", pOut);
+  _setelUlangAntreanUntukUji();
+  const kjAmbil = await ambilKejadian("robinhood", "0xw", "0xtok", oUji(async (req) => ({ http: 200, body: { code: 0, data: { activities: req.query.type === "transferOut" ? [{ timestamp: 2, event_type: "transfer_out", token_amount: "5", cost_usd: "1", tx_hash: "o", to_address: REL }] : [], next: "" } } })));
+  uji("ambilKejadian menyimpan to_address", kjAmbil[0]?.to_address === REL, kjAmbil);
+
+  // quote: WETH/USDC dari relayer (hasil jual Fomo) bukan beli
+  const tWeth = tok({ sym: "WETH", ca: "0xweth25", tin: 1, tinAmt: 2, saldo: 2, usd: 8000, up: 100 });
+  const kWeth = rh([...sepuluh20(), tWeth], twDari({ "0xweth25": ag({ relayerQ: 2, relayerUsd: 8000 }) }));
+  uji("quote WETH dari relayer → BUKAN beli (transfer saja, relayerToken 0); tokenQuote simbol & alamat BSC (WBNB)",
+    kWeth.cakupan.transferSajaTerlihat === 1 && kWeth.cakupan.relayerToken?.nToken === 0 && dekat(kWeth.terealisasiUsd, 200) && tokenQuote("bsc", "0xBB4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c", null) && !tokenQuote("bsc", "0xabc", "PEPE"), kWeth.cakupan);
+
+  // S5: agregat 960 cocok 5 % dengan holdings 1000 → diskalakan; jual 1000 tidak TAK_LENGKAP palsu (cek persediaan 2 %)
+  const tS5 = tok({ sym: "S5", ca: "0xs5", tin: 1, tinAmt: 1000, dijual: 1000, hasil: 3000, saldo: 0 });
+  const klS5 = klasifikasiToken(tS5, ag({ relayerQ: 960, relayerUsd: 960 }));
+  const bS5 = nilaiTokenBersih(tS5, klS5);
+  uji("S5: agregat relayer 960 vs holdings 1000 → diskalakan ke 1000; jual 1000 → DINILAI +$2.040 (bukan TAK_LENGKAP palsu)", dekat(klS5.relayerQ, 1000) && bS5.status === "DINILAI" && dekat(bS5.terealisasiUsd, 2040), { klS5, bS5 });
+
+  // S4: tx_hash hanya cadangan bila from_address kosong
+  const pS4 = petakanRelayer("robinhood", [{ ...kj(1, "transfer_in", 100, 100), from_address: REL, tx_hash: "0xsatu" }, { ...kj(1, "transfer_in", 900, 0), from_address: "0xdead", tx_hash: "0xsatu" }], [REL], ["0xsatu"]);
+  uji("S4: satu tx memuat transfer dari relayer & dari 0xdead → hanya 100 unit relayer dipetakan beli (bukan 1.000)", pS4.relayerQ === 100 && pS4.kejadian[1]!.event_type === "transfer_in", pS4);
+
+  // transferIn wallet: berhenti-dini saat semua agregat target cocok; urutan naik → berhenti-dini dimatikan
+  _setelUlangAntreanUntukUji();
+  let pCocok = 0;
+  const fCocok: FetcherGmgn = async () => { pCocok++; return { http: 200, body: { code: 0, data: { activities: [
+    { timestamp: 2000 - pCocok, token_amount: "100", cost_usd: "10", from_address: REL, tx_hash: `c${pCocok}`, token: { address: "0xA25" } }], next: `n${pCocok}` } } }; };
+  const twCocok = await ambilTransferMasukWallet("robinhood", "0xw", 0, [REL], oUji(fCocok), { target: new Map([["0xa25", 200]]) });
+  uji("transferIn wallet: tanpa batas waktu tetapi agregat target 0xa25 cocok (200) di halaman 2 → berhenti (2 panggilan, bukan 10), lengkap",
+    pCocok === 2 && twCocok.info.lengkap && twCocok.info.berhenti === "semuaCocok" && twCocok.perToken.get("0xa25")?.relayerQ === 200, { pCocok, info: twCocok.info });
+  _setelUlangAntreanUntukUji();
+  let pNaik = 0;
+  const twNaik = await ambilTransferMasukWallet("robinhood", "0xw", 1500, [REL], oUji(async () => { pNaik++; return { http: 200, body: { code: 0, data: { activities: [
+    { timestamp: 1000 + pNaik * 10, token_amount: "1", from_address: "0xdead", tx_hash: `a${pNaik}`, token: { address: "0xb" } },
+    { timestamp: 1001 + pNaik * 10, token_amount: "1", from_address: "0xdead", tx_hash: `b${pNaik}`, token: { address: "0xb" } }], next: pNaik < 4 ? `n${pNaik}` : "" } } }; }));
+  uji("transferIn wallet urutan NAIK (kejadian halaman 1 lebih tua dari batas) → tidak berhenti palsu; sampai cursor habis (4 halaman), alasan menyebut urutan",
+    pNaik === 4 && twNaik.info.lengkap && twNaik.info.berhenti === "habis" && /urutan/.test(twNaik.info.alasan ?? ""), { pNaik, info: twNaik.info });
+
+  // tick: batas waktu transferIn hanya dari start_holding_at > 0; token bertanggal 0 yang agregatnya terpotong → kejadian per token
+  const db25 = new Database(":memory:");
+  jalankanMigrasiKe(db25);
+  _setelUlangAntreanUntukUji();
+  const b0 = Math.floor((KINI - 5 * HARI) / 1000);
+  const minta25: PermintaanGmgn[] = [];
+  const tA = tok({ sym: "A25", ca: "0xa25", tin: 1, tinAmt: 100, dijual: 100, hasil: 300, saldo: 0, rp: 200, mulai: b0 });
+  const tB = tok({ sym: "B25", ca: "0xb25", tin: 1, tinAmt: 50, dijual: 50, hasil: 2000, saldo: 0, rp: 1950, mulai: 0 });
+  const f25: FetcherGmgn = async (req) => {
+    minta25.push(req);
+    if (req.jalur === JALUR_HOLDINGS) return { http: 200, body: { code: 0, data: { list: [...Array.from({ length: 9 }, () => terjual(20)), tA, tB], next: "" } } };
+    if (req.query.token_address === undefined) return { http: 200, body: { code: 0, data: { activities: [
+      { timestamp: b0 + 10, token_amount: "100", cost_usd: "100", from_address: REL, tx_hash: "ta", token: { address: "0xA25" } },
+      { timestamp: b0 - 10, token_amount: "7", cost_usd: "1", from_address: "0xdead", tx_hash: "tz", token: { address: "0xlama" } }], next: "lagi" } } };
+    if (req.query.token_address !== "0xb25") return { http: 200, body: { code: 0, data: { activities: [], next: "" } } };
+    const tp = String(req.query.type ?? "");
+    const akt = tp === "" ? [{ timestamp: b0 - 100, event_type: "sell", token_amount: "50", cost_usd: "2000", tx_hash: "sb" }]
+      : tp === "transferIn" ? [{ timestamp: b0 - 200, event_type: "transfer_in", token_amount: "50", cost_usd: "50", tx_hash: "tb", from_address: REL }] : [];
+    return { http: 200, body: { code: 0, data: { activities: akt, next: "" } } };
+  };
+  const r25 = await nilaiDompetChainTick(undefined, { db: db25, fetcher: f25, jedaMs: 0, tidur: async () => {}, kini: () => KINI, bucket: false, kandidat: [{ chain: "robinhood", wallet: "0xW25" }] });
+  const k25 = vonisDompetChain("robinhood", "0xw25", db25, KINI)?.kontrak;
+  const tinWallet25 = minta25.filter((r) => r.jalur === JALUR_AKTIVITAS && r.query.token_address === undefined).length;
+  uji("S8: token start_holding_at 0 tidak menghapus batas waktu → transferIn wallet 1 halaman (dulu 10); B25 (agregat tak ada) → kejadian per token 3 panggilan",
+    r25.status === "SELESAI" && tinWallet25 === 1 && minta25.filter((r) => r.query.token_address === "0xb25").length === 3 && minta25.length === 5 && k25?.transferWallet?.berhenti === "batasWaktu", { r25, q: minta25.map((r) => r.query), tw: k25?.transferWallet });
+  uji("tick: B25 dibeli lewat relayer (from_address kejadian) $50 → jual $2.000 = +$1.950 dinilai; A25 +$200; 9 × $20 → +$2.330 UNTUNG",
+    !!k25 && dekat(k25.terealisasiUsd, 2330) && k25.cakupan.asalTransferTakPasti?.dinilai === 1 && k25.vonis === "UNTUNG" && k25.holdingsSemuaTerlihat === true, k25 && { t: k25.terealisasiUsd, c: k25.cakupan, tak: k25.takDinilai.top });
+
+  // holdings dua tahap: hide_airdrop=false terpotong (spam) → hide_airdrop=true; token relayer 30 hari tersembunyi → bobot / DATA_KURANG
+  const jalankanSpam = async (wallet: string, aktTransfer: (c: string) => { activities: unknown[]; next: string }) => {
+    _setelUlangAntreanUntukUji();
+    const q: PermintaanGmgn[] = [];
+    const r = await nilaiDompetChainTick(undefined, { db: db25, fetcher: async (req) => {
+      q.push(req);
+      if (req.jalur === JALUR_HOLDINGS) {
+        if (req.query.hide_airdrop === "false") return { http: 200, body: { code: 0, data: { list: [tok({ sym: "SPAM", ca: `0xspam${q.length}`, tin: 1 })], next: `s${q.length}` } } };
+        return { http: 200, body: { code: 0, data: { list: Array.from({ length: 10 }, (_, i) => tok({ sym: `OK${i}`, ca: `0xok${wallet}${i}`, beli: 1, dibeli: 100, biaya: 100, dijual: 100, hasil: 120, rp: 20 })), next: "" } } };
+      }
+      return { http: 200, body: { code: 0, data: aktTransfer(String(req.query.cursor ?? "")) } };
+    }, jedaMs: 0, tidur: async () => {}, kini: () => KINI, bucket: false, kandidat: [{ chain: "bsc", wallet }] });
+    return { r, q, k: vonisDompetChain("bsc", wallet, db25, KINI)?.kontrak };
+  };
+  const baru = Math.floor((KINI - 2 * HARI) / 1000);
+  const s1 = await jalankanSpam("0xsp1", () => ({ activities: [{ timestamp: baru, token_amount: "500", cost_usd: "5000", from_address: REL, tx_hash: "h1", token: { address: "0xHidden", symbol: "HID" } }], next: "" }));
+  const holdF = s1.q.filter((r) => r.jalur === JALUR_HOLDINGS && r.query.hide_airdrop === "false").length, holdT = s1.q.filter((r) => r.jalur === JALUR_HOLDINGS && r.query.hide_airdrop === "true").length;
+  uji(`holdings dua tahap: hide_airdrop=false berhenti di ${MAKS_HALAMAN_HOLDINGS_AIRDROP} halaman → hide_airdrop=true (lengkap) digabung; lengkapHalaman true, holdingsSemuaTerlihat false`,
+    s1.r.status === "SELESAI" && holdF === MAKS_HALAMAN_HOLDINGS_AIRDROP && holdT === 1 && s1.k?.lengkapHalaman === true && s1.k.holdingsSemuaTerlihat === false && s1.k.nTokenTerjual === 10, { r: s1.r, holdF, holdT, k: s1.k && { l: s1.k.lengkapHalaman, s: s1.k.holdingsSemuaTerlihat } });
+  uji("token relayer 2 hari lalu ($5.000) tidak ada di holdings → relayerTanpaHoldings {1, $5.000} ikut bobot → DATA_KURANG (bukan UNTUNG +$200 diam-diam)",
+    s1.k?.vonis === "DATA_KURANG" && s1.k.cakupan.relayerTanpaHoldings?.nToken === 1 && dekat(s1.k.cakupan.relayerTanpaHoldings?.usd, 5000) && s1.k.takDinilai.top.some((x) => x.simbol === "HID"), s1.k && { v: s1.k.vonis, c: s1.k.cakupan.relayerTanpaHoldings, a: s1.k.dataCukup.alasan });
+  const s2 = await jalankanSpam("0xsp2", (c) => ({ activities: [{ timestamp: baru, token_amount: "1", from_address: c === "" ? REL : "0xdebu", tx_hash: `d${c}`, token: { address: c === "" ? "0xokdisini" : `0xdebu${c}` } }], next: `x${c}1` }));
+  uji("transferIn tak mencapai 30 hari (10 halaman debu) padahal ada bukti relayer → DATA_KURANG 'token beli lewat relayer Fomo bisa tersembunyi'",
+    s2.k?.vonis === "DATA_KURANG" && s2.k.dataCukup.alasan.some((a) => /bisa tersembunyi/.test(a)) && s2.k.dataCukup.alasan.some((a) => /USD transfernya kosong/.test(a)), s2.k?.dataCukup.alasan);
+  const s3 = await jalankanSpam("0xsp3", (c) => ({ activities: [{ timestamp: baru, token_amount: "1", from_address: "0xdebu", tx_hash: `e${c}`, token: { address: `0xdebu${c}` } }], next: `y${c}1` }));
+  uji("tanpa bukti relayer sama sekali (10 halaman debu saja) → wallet bukan pengguna Fomo: tidak dipaksa DATA_KURANG → UNTUNG +$200",
+    s3.k?.vonis === "UNTUNG" && dekat(s3.k.terealisasiUsd, 200) && !s3.k.dataCukup.alasan.some((a) => /tersembunyi/.test(a)), s3.k && { v: s3.k.vonis, a: s3.k.dataCukup.alasan });
+  const s4 = await jalankanSpam("0xsp4", (c) => ({ activities: c === "" ? [{ timestamp: baru, token_amount: "1", cost_usd: "5", from_address: REL, tx_hash: "f0", token: { address: "0xokdisini" } }]
+    : [{ timestamp: Math.floor((KINI - 40 * HARI) / 1000), token_amount: "1", from_address: "0xdebu", tx_hash: `f${c}`, token: { address: "0xlama" } }], next: c === "" ? "p2" : "p3" }));
+  uji("ada bukti relayer tetapi transferIn mencapai horizon 30 hari (halaman 2) → token relayer 30 hari terlihat semua → tidak DATA_KURANG karena tersembunyi",
+    s4.k?.transferWallet?.lewatHorizon === true && !s4.k.dataCukup.alasan.some((a) => /tersembunyi/.test(a)) && s4.k.cakupan.relayerTanpaHoldings?.nToken === 1 && s4.k.vonis === "UNTUNG" && s4.q.filter((r) => r.jalur === JALUR_AKTIVITAS).length === 2, s4.k && { tw: s4.k.transferWallet, a: s4.k.dataCukup.alasan });
+
+  // antre: kontrak versi lama (RUGI) didahulukan dari wallet yang belum pernah dinilai
+  const lamaRugi: KontrakBukti = { ...kR, metodeVersi: "BELI-SENDIRI-2", chain: "solana", wallet: "WLamaRugi25", fetchedAt: KINI - 2 * 3_600_000 };
+  simpanKontrak(db25, lamaRugi);
+  const a25 = antreDompetChain([{ chain: "solana", wallet: "WBaru25" }, { chain: "solana", wallet: "WLamaRugi25" }], KINI, db25);
+  uji("antre: kontrak BELI-SENDIRI-2 RUGI (2 jam) di lapis 1 → SEBELUM wallet yang belum pernah dinilai", a25.map((x) => x.wallet).join(",") === "WLamaRugi25,WBaru25", a25);
+
+  // 429: mundur yang melewati batas waktu wallet → anggaran habis (kontrak tersimpan), bukan menunggu watchdog
+  _setelUlangAntreanUntukUji();
+  let jam = KINI, p429 = 0;
+  const tidur429b: number[] = [];
+  const r429 = await nilaiDompetChainTick(undefined, { db: db25, fetcher: async () => {
+    p429++;
+    if (p429 === 1) { jam = KINI + PORSI_ANGGARAN_TICK * BATAS_TICK_MS - 30_000; return { http: 200, body: { code: 0, data: { list: [terjual(10)], next: "h2" } } }; }
+    return { http: 429, body: { code: 429 } };
+  }, jedaMs: 0, tidur: async (ms) => { tidur429b.push(ms); }, kini: () => jam, bucket: false, kandidat: [{ chain: "solana", wallet: "W25t" }] });
+  const v429 = vonisDompetChain("solana", "W25t", db25, jam);
+  uji("429 tanpa reset_at 30 dtk sebelum batas waktu wallet (dihitung dari awal tick) → tidak mundur 60 dtk; SELESAI DATA_KURANG (halaman terpotong)",
+    r429.status === "SELESAI" && p429 === 2 && !tidur429b.some((ms) => ms >= 60_000) && v429?.kontrak.vonis === "DATA_KURANG" && v429.kontrak.lengkapHalaman === false, { r429, p429, tidur429b });
+
+  // batas watchdog index.ts = BATAS_TICK_MS (dua angka tak boleh berbeda)
+  const indeks = fs.readFileSync(path.resolve("src2", "index.ts"), "utf8");
+  const mBatas = indeks.match(/registerJob\("nilai-dompet-chain"[^\n]*batasMs:\s*([0-9_]+)\s*\*\s*60_000/);
+  uji("index.ts registerJob nilai-dompet-chain batasMs = BATAS_TICK_MS (30 mnt)", !!mBatas && Number(mBatas[1]!.replace(/_/g, "")) * 60_000 === BATAS_TICK_MS, mBatas?.[0]);
+
+  // config relayer: alamat tak sah dibuang (peringatan), huruf besar dinormalkan, ganda dibuang
+  const cfgRel = getConfig().nilaiDompet.relayerFomo, lamaBsc = cfgRel.bsc;
+  cfgRel.bsc = ["0xBAD", REL.toUpperCase(), REL, "bukan alamat"];
+  try { uji("relayerChain: alamat EVM tak sah dibuang, huruf besar → kecil, unik", relayerChain("bsc").join() === REL, relayerChain("bsc")); } finally { cfgRel.bsc = lamaBsc; }
+  uji("statusLikuiditas: likuiditas ≥ $1.000 tanpa honeypot → ok; field tidak ada → takDiketahui", statusLikuiditas(tok({ lik: 5000 })) === "ok" && statusLikuiditas(tok({ lik: null })) === "takDiketahui");
 }
 
 console.log(`${lulus} lulus, ${gagal} gagal`);

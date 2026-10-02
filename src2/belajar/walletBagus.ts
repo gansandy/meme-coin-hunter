@@ -478,7 +478,7 @@ export function labelSumberWallet(a: { sumber: string[]; kol: KonteksKol | null;
   return t.join(" · ");
 }
 export const CATATAN_PNL30 = "* PnL 30h = perkiraan GMGN wallet_stats 30 hari (bisa menggelembung); boss menilai lewat PnL Calendar bulanan.";
-export const CATATAN_VONIS = "Kualitas = vonis BELI-SENDIRI-2 per chain (untung dari beli sendiri; token transfer masuk tidak dihitung). ✅ untung (bagus) · 🎯 untung 1 token · ⏳ belum jual · 📉 rugi · ❔ belum dinilai/ternilai · ⌛ kedaluwarsa.";
+export const CATATAN_VONIS = "Kualitas = vonis BELI-SENDIRI-3 per chain (untung dari beli sendiri, termasuk beli lewat relayer Fomo; transfer masuk lain/airdrop tidak dihitung). ✅ untung (bagus) · 🎯 untung 1 token · ⏳ belum jual · 📉 rugi · ❔ belum dinilai/ternilai · ⌛ kedaluwarsa.";
 
 /** " MC $100 rb→$150 rb +50 %" (kosong bila MC masuk & kini tak diketahui). */
 const teksMc = (b: BeliWallet): string => (b.mcMasuk === null && b.mcKini === null ? "" : ` MC ${usdId(b.mcMasuk)}→${usdId(b.mcKini)}${b.untungPct !== null ? ` ${pctId(b.untungPct)}` : ""}`);

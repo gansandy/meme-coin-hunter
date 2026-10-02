@@ -383,7 +383,7 @@ function sumberUji(): SumberCek {
     const gb = await panggil("GET", "/api/v2/wallet/gabung?filter=semua&chain=bsc");
     const jgb = gb.j as { ringkas?: { perVonis?: Record<string, number>; punyaVonis?: number }; wallet?: Array<{ wallet: string; penilaian?: { vonis?: string; label?: string; dicekPada?: number | null; metode?: string; angka?: unknown } }> };
     const wgb = jgb.wallet?.find((x) => x.wallet === "0xccc3");
-    cek(gb.status === 200 && wgb?.penilaian?.vonis === "UNTUNG" && wgb.penilaian.metode === "BELI-SENDIRI-2" && typeof wgb.penilaian.label === "string" && wgb.penilaian.angka !== null && (jgb.ringkas?.perVonis?.UNTUNG ?? 0) >= 1
+    cek(gb.status === 200 && wgb?.penilaian?.vonis === "UNTUNG" && wgb.penilaian.metode === "BELI-SENDIRI-3" && typeof wgb.penilaian.label === "string" && wgb.penilaian.angka !== null && (jgb.ringkas?.perVonis?.UNTUNG ?? 0) >= 1
       && (jgb.wallet ?? []).every((x) => x.penilaian && typeof x.penilaian.vonis === "string"),
       `/api/v2/wallet/gabung?filter=semua&chain=bsc: tiap wallet membawa penilaian; 0xccc3 ${wgb?.penilaian?.vonis} "${wgb?.penilaian?.label?.slice(0, 60)}", perVonis ${JSON.stringify(jgb.ringkas?.perVonis)}`);
     cek(o.sosialTautan !== undefined && o.sosialTautan.x === null, `sosialTautan: x ${o.sosialTautan?.x}, sumber ${o.sosialTautan?.sumber.join(",")}`);

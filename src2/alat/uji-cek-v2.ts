@@ -194,7 +194,7 @@ console.log("\n2. WALLET BAGUS DI DALAM");
   ok("formatTeksCekV2: tanpa '👥 Top', '📨 Alert', '🧪 Saringan F4', '👛 Wallet', '🏃 Runner', tanpa HTML", !/👥 Top|📨 Alert|Saringan F4|👛 Wallet|🏃 Runner/.test(teks) && !/<\/?(b|i|code)>/.test(teks));
   ok("formatTeksCekV2: baris kualitas per chain di bawah tiap wallet (UNTUNG + umur data / belum dinilai) & ringkasan masih memegang · perlu pembaruan",
     /traderA .*\n {5}kualitas bsc: ✅ untung beli sendiri di bsc \+\$1,0 rb \(10 token terjual, tanpa terbaik \+\$900\) · data \d+ (mnt|j) lalu/.test(teks)
-    && /pausHolder .*\n {5}kualitas bsc: ❔ belum dinilai di bsc/.test(teks) && /\n {2}1 masih memegang · 1 perlu pembaruan \(penilaian kualitas/.test(teks) && /Kualitas = vonis BELI-SENDIRI-2 per chain/.test(teks), teks);
+    && /pausHolder .*\n {5}kualitas bsc: ❔ belum dinilai di bsc/.test(teks) && /\n {2}1 masih memegang · 1 perlu pembaruan \(penilaian kualitas/.test(teks) && /Kualitas = vonis BELI-SENDIRI-3 per chain/.test(teks), teks);
   ok("formatTeksCekV2: baris wallet memuat %, floating, status, [pilihan · kategori dalam kata], PnL 30h*, 💭 thesis, KOL lain + alasan, legenda", /pausHolder \[pilihan · conviction holder\] masuk MC \$100 rb · modal \$1,0 rb · kini \$2,0 rb · \+100 % · floating \+100 % · 🟢 pegang/.test(teks) && /PnL 30h \+\$22,8 rb\*/.test(teks) && /💭 "narasi AI kuat"/.test(teks) && /KOL lain di dalam \(belum terbukti bagus\): .*kolLemah \(KOL belum terbukti\)/.test(teks) && /Kategori: 🌱 early\/insider/.test(teks) && /1 status tak terbaca/.test(teks), teks);
   ok("formatTeksCekV2 tanpa sosial → '𝕏 & PROYEK: ❔ belum terbaca (batas waktu)'", formatTeksCekV2(o).includes("𝕏 & PROYEK: ❔ belum terbaca (batas waktu)"));
   console.log("\n" + teks.split("\n").map((l) => "    " + l).join("\n"));

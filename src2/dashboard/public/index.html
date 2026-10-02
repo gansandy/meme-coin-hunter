@@ -118,7 +118,7 @@
   .bendera { display:inline-block; font: 600 10px var(--f-mono); letter-spacing: .06em; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--garis-2); color: var(--redup); margin: 2px 3px 0 0; }
   .bendera.baik { color: var(--lolos); border-color: rgba(141,255,112,.35) }
   .bendera.buruk { color: var(--tolak); border-color: rgba(255,77,94,.35) }
-  /* 3 Okt 2026: lencana kualitas wallet BELI-SENDIRI-2 per chain — hijau untung, amber bergantung 1 token / belum jual, merah rugi, abu data kurang / belum dinilai */
+  /* 3 Okt 2026: lencana kualitas wallet BELI-SENDIRI-3 per chain — hijau untung, amber bergantung 1 token / belum jual, merah rugi, abu data kurang / belum dinilai */
   .vonis { display:inline-block; font: 600 10px var(--f-mono); letter-spacing: .04em; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--garis-2); white-space: nowrap; margin: 2px 3px 0 0; }
   .vonis.UNTUNG { color: var(--lolos); background: var(--lolos-dim); border-color: rgba(141,255,112,.35) }
   .vonis.UNTUNG_1_TOKEN, .vonis.BELUM_JUAL_UNTUNG { color: var(--tahan); background: var(--tahan-dim); border-color: rgba(255,180,84,.35) }
@@ -290,7 +290,7 @@
   </section>
 
   <section id="hal-wallet" class="hal">
-    <p class="muted">Satu daftar wallet bagus: <b>⭐ pilihan boss</b>, <b>roster Fomo</b>, dan <b>wallet KOL terverifikasi</b>. KOL = wallet + keterangan KOL (follower, kelas, thesis). "Beli di mana" = pembelian terbaru + MC masuk → MC kini. <b>Kualitas</b> = vonis BELI-SENDIRI-2 <b>per chain</b> (untung dari beli sendiri; token transfer masuk tidak dihitung; hasil Solana tidak berlaku di Robinhood/BSC): <span class="vonis UNTUNG">✅ UNTUNG</span> = wallet bagus · <span class="vonis UNTUNG_1_TOKEN">🎯 BERGANTUNG 1 TOKEN</span> · <span class="vonis BELUM_JUAL_UNTUNG">⏳ BELUM JUAL</span> · <span class="vonis RUGI">📉 RUGI</span> · <span class="vonis BELUM_DINILAI">❔ DATA KURANG / BELUM DINILAI</span> (belum diketahui, bukan nol) · garis putus ⌛ = kedaluwarsa &gt; 48 jam. Pilihan boss tetap bagus dengan vonisnya ditampilkan. Kelas A/B, trader inti, rapor alert dan PnL 30h (perkiraan GMGN wallet_stats, bisa menggelembung) = statistik saja, bukan bukti. Kategori: 🌱 early/insider · 🔁 repeat winner · 💎 conviction holder · ⚡ flip.</p>
+    <p class="muted">Satu daftar wallet bagus: <b>⭐ pilihan boss</b>, <b>roster Fomo</b>, dan <b>wallet KOL terverifikasi</b>. KOL = wallet + keterangan KOL (follower, kelas, thesis). "Beli di mana" = pembelian terbaru + MC masuk → MC kini. <b>Kualitas</b> = vonis BELI-SENDIRI-3 <b>per chain</b> (untung dari beli sendiri, termasuk beli lewat relayer Fomo; transfer masuk lain/airdrop tidak dihitung; hasil Solana tidak berlaku di Robinhood/BSC): <span class="vonis UNTUNG">✅ UNTUNG</span> = wallet bagus · <span class="vonis UNTUNG_1_TOKEN">🎯 BERGANTUNG 1 TOKEN</span> · <span class="vonis BELUM_JUAL_UNTUNG">⏳ BELUM JUAL</span> · <span class="vonis RUGI">📉 RUGI</span> · <span class="vonis BELUM_DINILAI">❔ DATA KURANG / BELUM DINILAI</span> (belum diketahui, bukan nol) · garis putus ⌛ = kedaluwarsa &gt; 48 jam. Pilihan boss tetap bagus dengan vonisnya ditampilkan. Kelas A/B, trader inti, rapor alert dan PnL 30h (perkiraan GMGN wallet_stats, bisa menggelembung) = statistik saja, bukan bukti. Kategori: 🌱 early/insider · 🔁 repeat winner · 💎 conviction holder · ⚡ flip.</p>
     <div class="kartu-grid stagger" id="kartuWalletGabung" style="margin-top:12px"></div>
     <div class="filter" id="filterWalletGabung" style="margin-top:12px"></div>
     <h2>👛 Wallet <span class="ket">— klik baris untuk 30 beli terakhir + bukti</span></h2>
@@ -710,7 +710,7 @@ function lencanaSumberWg(w) {
     w.bagus === false ? el("span", { class: "hasil TIDAK_TAHU", style: "margin-left:3px;white-space:normal", title: "bukan wallet bagus — " + (alasanTidak ?? "belum terbukti") + " (kelas A/B, rapor, PnL 30h = statistik, bukan bukti)" }, "✗ bukan wallet bagus") : null,
   ];
 }
-// ---- Kualitas wallet BELI-SENDIRI-2 PER CHAIN (3 Okt 2026) — satu lencana untuk tab Wallet & Cek CA (penilaian = nilaiDompetChain.penilaianDompet).
+// ---- Kualitas wallet BELI-SENDIRI-3 PER CHAIN (3 Okt 2026) — satu lencana untuk tab Wallet & Cek CA (penilaian = nilaiDompetChain.penilaianDompet).
 // Data kosong = "belum dinilai", bukan nol; kedaluwarsa (> 48 jam) bergaris putus + ⌛; kegagalan pengambilan terakhir ditulis.
 const VONIS_WG = [["UNTUNG", "✅ UNTUNG"], ["UNTUNG_1_TOKEN", "🎯 BERGANTUNG 1 TOKEN"], ["BELUM_JUAL_UNTUNG", "⏳ BELUM JUAL"], ["RUGI", "📉 RUGI"], ["DATA_KURANG", "❔ DATA KURANG"], ["BELUM_DINILAI", "❔ BELUM DINILAI"]];
 const NAMA_VONIS = Object.fromEntries(VONIS_WG);
@@ -806,7 +806,7 @@ function rinciWalletGabung(det) {
     k && k.rank30 != null ? el("span", null, "rank 30h ", el("b", null, "#" + k.rank30)) : null,
     k && k.handleX ? el("span", null, "X ", el("a", { href: "https://x.com/" + encodeURIComponent(k.handleX), target: "_blank", rel: "noopener" }, "@" + k.handleX), k.xTerkonfirmasi ? " ✓" : "") : null,
     w.pnl30 && w.pnl30.usd != null ? el("span", null, "PnL 30h* ", el("b", null, usd(w.pnl30.usd) + " dari modal " + usd(w.pnl30.modalUsd) + (w.pnl30.winrate != null ? " · winrate " + Math.round(w.pnl30.winrate) + "%" : ""))) : null));
-  // kualitas BELI-SENDIRI-2 di chain wallet ini (identitas di atas, rekam jejak di sini — dipisah)
+  // kualitas BELI-SENDIRI-3 di chain wallet ini (identitas di atas, rekam jejak di sini — dipisah)
   box.append(el("div", { style: "margin-bottom:8px" }, el("span", { class: "k" }, "Kualitas di " + w.chain + " "), lencanaVonis(w.penilaian, w.chain), angkaVonis(w.penilaian, w.chain),
     w.penilaian && (w.penilaian.alasan ?? []).length ? el("div", { class: "muted mono", style: "font-size:11px;margin-top:3px;white-space:normal" }, "alasan vonis: " + w.penilaian.alasan.join(" · ")) : null));
   box.append(el("div", { class: "k", style: "margin:6px 0 4px" }, "Beli terakhir (≤ 30, 30 hari)"));
@@ -830,8 +830,8 @@ async function muatWallet(paksa) {
     kartu("Aktif 24 jam", rk.aktif24j, "wallet yang membeli 24 jam terakhir", rk.aktif24j ? "var(--lolos)" : null),
     kartu("Beli 24 jam", r.beli24j.length, new Set(r.beli24j.map((b) => b.chain + "|" + b.ca)).size + " token berbeda"),
     kartu("PnL 30h terisi", rk.punyaPnl30 + " / " + r.wallet.length, "perkiraan GMGN wallet_stats (job dompet-pnl) — data saja, bukan bukti kualitas"),
-    // 3 Okt 2026: penilaian BELI-SENDIRI-2 per chain (job nilai-dompet-chain); cache server lama tanpa field → "—", bukan 0
-    kartu("Sudah dinilai", rk.punyaVonis != null ? rk.punyaVonis + " / " + r.wallet.length : "—", rk.perVonis ? "BELI-SENDIRI-2 per chain · ✅ " + (rk.perVonis.UNTUNG ?? 0) + " untung · 📉 " + (rk.perVonis.RUGI ?? 0) + " rugi · ⌛ " + (rk.kedaluwarsa ?? 0) + " kedaluwarsa" : "job nilai-dompet-chain", rk.punyaVonis ? "var(--lolos)" : "var(--samar)"),
+    // 3 Okt 2026: penilaian BELI-SENDIRI-3 per chain (job nilai-dompet-chain); cache server lama tanpa field → "—", bukan 0
+    kartu("Sudah dinilai", rk.punyaVonis != null ? rk.punyaVonis + " / " + r.wallet.length : "—", rk.perVonis ? "BELI-SENDIRI-3 per chain · ✅ " + (rk.perVonis.UNTUNG ?? 0) + " untung · 📉 " + (rk.perVonis.RUGI ?? 0) + " rugi · ⌛ " + (rk.kedaluwarsa ?? 0) + " kedaluwarsa" : "job nilai-dompet-chain", rk.punyaVonis ? "var(--lolos)" : "var(--samar)"),
     kartu("Data dihitung", laluKapan(r.pada), r.dariCache ? "dari cache server (≤ 5 mnt)" : "baru dihitung"),
   );
   const fw = bersih($("#filterWalletGabung"));
@@ -1343,7 +1343,7 @@ function blokWalletBagusCek(o) {
     rk.nTakTahu ? el("span", { title: "baris beli terekam bot / alert KOL di luar 100 teratas GMGN — status pegang tak terbaca, tidak dihitung pegang/conviction" }, "❔ tak tahu ", el("b", null, rk.nTakTahu)) : null,
     // 3 Okt 2026: ringkasan "N masih memegang · M perlu pembaruan" (cache lama tanpa field → dihitung di browser)
     el("span", { title: "pegang + sebagian dijual (status terbaca)" }, "masih memegang ", el("b", null, rk.nMemegang ?? (rk.nPegang + rk.nSebagian))),
-    el("span", { title: "penilaian kualitas BELI-SENDIRI-2 belum ada / kedaluwarsa > 48 jam / pengambilan terakhir gagal" }, "perlu pembaruan ",
+    el("span", { title: "penilaian kualitas BELI-SENDIRI-3 belum ada / kedaluwarsa > 48 jam / pengambilan terakhir gagal" }, "perlu pembaruan ",
       el("b", { style: "color:var(--tahan)" }, rk.nPerluPembaruan ?? wb.daftar.filter((x) => perluPembaruanWg(x.penilaian)).length)),
     el("span", null, "modal ", el("b", null, usd(rk.modalUsd)), " → untung ", el("b", { style: "color:" + warnaPct(rk.untungUsd) }, usd(rk.untungUsd) + " (" + tandaPct(rk.untungPct) + ")")),
     el("span", null, "median ", el("b", { style: "color:" + warnaPct(rk.medianPct) }, tandaPct(rk.medianPct))),
@@ -1351,7 +1351,7 @@ function blokWalletBagusCek(o) {
     el("span", null, "conviction ", el("b", { style: "color:" + warnaConv }, rk.conviction + (rk.skorConviction != null ? " (" + rk.skorConviction + ")" : ""))),
     rk.teksTanda ? el("span", { style: "color:" + (rk.tanda === "EXIT" ? "var(--tolak)" : "var(--tahan)") }, el("b", { style: "color:inherit" }, rk.teksTanda)) : null));
   if (!wb.nRoster && wb.galatRoster) box.append(el("div", { class: "kosong-teks" }, "❔ Roster wallet bagus tak terbaca (" + wb.galatRoster + ") — bukan berarti tidak ada wallet bagus."));
-  else if (!wb.nRoster) box.append(el("div", { class: "kosong-teks" }, "Roster wallet bagus kosong untuk chain ini (" + o.chain + ")" + (wb.nBelumDinilai ? " — " + wb.nBelumDinilai + " dari " + (wb.nKandidat ?? wb.nBelumDinilai) + " kandidat belum dinilai; tunggu penilaian BELI-SENDIRI-2 (job nilai-dompet-chain)." : wb.nKandidat ? " — " + wb.nKandidat + " kandidat sudah dinilai, tidak ada yang untung beli sendiri." : " — isi kv dompet_pilihan / dompet_roster, atau tunggu penilaian BELI-SENDIRI-2 (job nilai-dompet-chain) menemukan wallet UNTUNG.")));
+  else if (!wb.nRoster) box.append(el("div", { class: "kosong-teks" }, "Roster wallet bagus kosong untuk chain ini (" + o.chain + ")" + (wb.nBelumDinilai ? " — " + wb.nBelumDinilai + " dari " + (wb.nKandidat ?? wb.nBelumDinilai) + " kandidat belum dinilai; tunggu penilaian BELI-SENDIRI-3 (job nilai-dompet-chain)." : wb.nKandidat ? " — " + wb.nKandidat + " kandidat sudah dinilai, tidak ada yang untung beli sendiri." : " — isi kv dompet_pilihan / dompet_roster, atau tunggu penilaian BELI-SENDIRI-3 (job nilai-dompet-chain) menemukan wallet UNTUNG.")));
   else if (!wb.daftar.length) box.append(el("div", { class: "kosong-teks" }, "Tidak ada dari " + wb.nRoster + " wallet bagus di 100 top trader/holder GMGN token ini."));
   else {
     // filter kualitas (vonis per chain) — di browser saja
@@ -1401,7 +1401,7 @@ function blokWalletBagusCek(o) {
     box.append(chip, wadahTabel);
   }
   if ((wb.kolLain ?? []).length) box.append(el("div", { class: "muted mono", style: "font-size:11px;margin-top:8px;white-space:normal" }, "KOL lain di dalam (belum terbukti bagus): " + wb.kolLain.join(", ")));
-  box.append(el("div", { class: "muted", style: "font-size:11px;margin-top:6px" }, "% untung = profit ÷ modal beli (GMGN), hanya bila modal ≥ $10 dan bukan transfer-in · Kualitas = vonis BELI-SENDIRI-2 di chain token ini (transfer masuk tidak dihitung; kelas A/B & PnL 30h = statistik, bukan bukti) · * PnL 30h = perkiraan GMGN wallet_stats 30 hari (bisa menggelembung) · ❔ tak tahu = beli terekam bot / alert KOL di luar 100 teratas GMGN, tidak dihitung pegang/conviction · Kategori: " + LEGENDA_KATEGORI + "."));
+  box.append(el("div", { class: "muted", style: "font-size:11px;margin-top:6px" }, "% untung = profit ÷ modal beli (GMGN), hanya bila modal ≥ $10 dan bukan transfer-in · Kualitas = vonis BELI-SENDIRI-3 di chain token ini (beli lewat relayer Fomo dihitung, transfer masuk lain tidak; kelas A/B & PnL 30h = statistik, bukan bukti) · * PnL 30h = perkiraan GMGN wallet_stats 30 hari (bisa menggelembung) · ❔ tak tahu = beli terekam bot / alert KOL di luar 100 teratas GMGN, tidak dihitung pegang/conviction · Kategori: " + LEGENDA_KATEGORI + "."));
   return box;
 }
 // 𝕏 & Proyek: isi dari GET /api/v2/cek/:chain/:ca/sosial
@@ -1488,7 +1488,7 @@ function renderCek(o, hasil, chainMinta) {
   kF.append(relGerbang(f.item.map((i) => ({ nama: i.nama, hasil: FILTER_KE_HASIL[i.hasil] ?? "TIDAK_TAHU", label: LABEL_FILTER[i.hasil], alasan: i.nilai + ((i.alasan ?? []).length ? " · " + i.alasan.join("; ") : ""), bukti: {}, bendera: [] })), null));
   hasil.append(kF);
   // ---- ⭐ Wallet bagus di dalam ----
-  hasil.append(judulBagian("⭐ Wallet bagus di dalam", "— " + o.walletBagus.nRoster + " wallet bagus di " + o.chain + " (vonis ✅ UNTUNG BELI-SENDIRI-2 di chain ini, atau pilihan boss) dicocokkan dengan top trader/holder GMGN + beli terekam bot"));
+  hasil.append(judulBagian("⭐ Wallet bagus di dalam", "— " + o.walletBagus.nRoster + " wallet bagus di " + o.chain + " (vonis ✅ UNTUNG BELI-SENDIRI-3 di chain ini, atau pilihan boss) dicocokkan dengan top trader/holder GMGN + beli terekam bot"));
   if (dw && (dw.status === "GAGAL" || dw.status === "SEBAGIAN")) hasil.append(el("div", { class: "kartu peringatan", style: "margin-bottom:8px" },
     el("b", null, dw.status === "GAGAL" ? "❔ Data wallet GMGN GAGAL — \"tidak ada wallet bagus\" belum bisa disimpulkan." : "⚠ Data wallet SEBAGIAN — wallet bagus di sumber yang gagal belum terlihat."),
     el("div", { class: "muted mono", style: "font-size:11px;margin-top:4px" }, (dw.galat ?? []).join(" · ") + " · top trader " + atauStrip(dw.nTopTrader) + " · top holder " + atauStrip(dw.nTopHolder))));

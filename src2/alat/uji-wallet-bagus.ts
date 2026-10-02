@@ -143,7 +143,7 @@ console.log("\n3. HALAMAN WALLET GABUNGAN");
   ok("chain bsc + filter semua: hanya bsc", s.wallet.length === 2 && s.wallet.every((w) => w.chain === "bsc"), s.wallet.map((w) => w.nama));
   const t = teksWalletGabung(r, 25);
   ok("teksWalletGabung: teks biasa (tanpa HTML), nama, vonis per chain per wallet, blok 'Beli 24 jam', catatan vonis", !/<\/?[bi]>/.test(t) && t.includes("tullytubs") && t.includes("📍 Beli 24 jam (3)") && t.includes("$SATU")
-    && t.includes("✅ untung beli sendiri di bsc") && t.includes("❔ belum dinilai di solana") && t.includes("Kualitas = vonis BELI-SENDIRI-2"), t);
+    && t.includes("✅ untung beli sendiri di bsc") && t.includes("❔ belum dinilai di solana") && t.includes("Kualitas = vonis BELI-SENDIRI-3"), t);
   ok("format: usdId $150 rb / $2,1 rb / $1,20 jt; pctId +50 %", usdId(150_000) === "$150 rb" && usdId(2100) === "$2,1 rb" && usdId(1_200_000) === "$1,20 jt" && pctId(50) === "+50 %" && pctId(-5.25) === "−5,3 %", [usdId(150_000), usdId(2100), usdId(1_200_000), pctId(-5.25)]);
   console.log("\n" + t.split("\n").map((l) => "    " + l).join("\n"));
 }

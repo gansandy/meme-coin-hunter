@@ -383,11 +383,12 @@ async function main(): Promise<void> {
     // topik conviction + narasi_kartu (paper $10 dinilai lilin) + antrean riset X; juga mengirim kartu susulan 𝕏 RISET X (xRiset.ts)
     // yang hasilnya masuk lewat CLI alat/x-riset.ts. HANYA KARTU & DATA. Saklar narasiMeledak.aktif dicek di dalam tick.
     registerJob("narasi-meledak", () => 60_000, jobAman("./belajar/narasiMeledak.js", "narasiMeledakTick", () => true));
-    // NILAI DOMPET PER CHAIN (3 Okt 2026, belajar/nilaiDompetChain.ts, metode BELI-SENDIRI-2): ≤ 1 wallet per tick (paling basi dulu),
+    // NILAI DOMPET PER CHAIN (3 Okt 2026, belajar/nilaiDompetChain.ts, metode BELI-SENDIRI-3): ≤ 1 wallet per tick (paling basi dulu),
     // GMGN wallet_holdings + wallet_activity dengan jeda nilaiDompet.jedaMs per panggilan → tabel dompet_nilai_chain = SATU sumber
     // kualitas wallet per chain (kartu Telegram, /cek, tab Wallet). Tick kebanyakan MENUNGGU jeda (bukan CPU) → bukan `berat` (tidak
-    // menahan mutex analitik); batas 20 mnt supaya wallet besar (40 halaman + 12 token campuran) tidak dibatalkan watchdog lalu diulang.
-    registerJob("nilai-dompet-chain", () => 120_000, jobAman("./belajar/nilaiDompetChain.js", "nilaiDompetChainTick", () => getConfig().nilaiDompet.aktif), { batasMs: 20 * 60_000 }); // = nilaiDompetChain.BATAS_TICK_MS (anggaran panggilan per wallet diturunkan dari angka ini)
+    // menahan mutex analitik); batas 30 mnt supaya wallet besar (60 halaman holdings + 10 halaman transferIn wallet + 12 token campuran)
+    // tidak dibatalkan watchdog lalu diulang.
+    registerJob("nilai-dompet-chain", () => 120_000, jobAman("./belajar/nilaiDompetChain.js", "nilaiDompetChainTick", () => getConfig().nilaiDompet.aktif), { batasMs: 30 * 60_000 }); // = nilaiDompetChain.BATAS_TICK_MS (anggaran panggilan per wallet diturunkan dari angka ini)
     // USEPAID / X MONEY (28 Sep 2026, belajar/usepaidPantau.ts): usepaid.app/explore tiap 5 mnt → usepaid_token + kartu momentum
     // (topik conviction) + antre riset X. HANYA DATA & KARTU.
     registerJob("usepaid", () => 5 * 60_000, jobAman("./belajar/usepaidPantau.js", "usepaidTick", () => true));
