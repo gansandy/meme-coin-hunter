@@ -342,6 +342,9 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
   // 2 Okt (boss): kelas A dari kv trader_kelas (job trader-kelas); trader kelas A otomatis ikut pemicu inti
   const kelasMap = kvGetJson<Record<string, { kelas: string }>>("trader_kelas", {});
   const kelasA = new Set(Object.entries(kelasMap).filter(([, v]) => v.kelas === "A").map(([h]) => h));
+  // 2 Okt (boss): "trader utama yang sudah pasti itu F4 kemarin dan yang dari mage" → trader_inti (minus blokir) + kolIkut selalu dihitung kelas A
+  for (const h of traderInti) if (!blokir.has(h)) kelasA.add(h);
+  for (const h of kolIkut) kelasA.add(h);
   const pakaiA = cfg.hanyaKelasA && kelasA.size > 0;
   const ikut = new Set(cfg.intiAktif ? [...[...traderInti].filter((h) => !blokir.has(h)), ...kolIkut, ...(pakaiA ? kelasA : [])] : []);
   const opsi: OpsiPemicu = { ...cfg, konfluensiAMenit: cfg.konfluensiAJam * 60 };
