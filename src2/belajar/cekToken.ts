@@ -344,7 +344,10 @@ export async function laporanCekToken(caInput: string, chainOpt?: string): Promi
     const h = await mintaScan(o.ca, o.chain, "cek");
     if (h) blokScan = blokScanCek(h);
   } catch { blokScan = null; }
-  return formatTeksCek(o, barisVol, blokScan);
+  // 2 Okt 2026 (boss): wallet bagus (roster terverifikasi) yang ada di dalam token → conviction & tanda exit
+  let blokRoster: string | null = null;
+  try { const { blokDompetDiToken } = await import("./dompetDiToken.js"); blokRoster = await blokDompetDiToken(o.chain, o.ca); } catch { blokRoster = null; }
+  return [formatTeksCek(o, barisVol, blokScan), blokRoster].filter(Boolean).join("\n");
 }
 
 // ---------------------------------------------------------------------------------------------
