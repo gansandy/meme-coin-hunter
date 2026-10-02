@@ -555,11 +555,15 @@ export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanG
        WHERE (bc.pertama_di_chat = 1
               -- 23 Sep: cukup BELI PERTAMA tiap caller per token (rapor KOL memakai itu); beli ulang & jual tidak dinilai harga
               OR (bc.aksi = 'buy' AND NOT EXISTS (SELECT 1 FROM buku_call b0 WHERE b0.ca = bc.ca AND b0.caller = bc.caller AND b0.aksi = 'buy' AND b0.pada < bc.pada)))
-         AND bc.pada <= @batasNilai AND bc.chain IS NOT NULL
+         -- 2 Okt 2026 (profil CPU): tanpa batas bawah kueri ini memindai 918 rb baris + subkueri berkorelasi (±10 dtk CPU tiap 5 mnt,
+         -- event loop tersendat). Patokan terakhir 168 j → call > 10 hari tidak akan dinilai lagi.
+         AND bc.pada >= @batasBawah AND bc.pada <= @batasNilai AND bc.chain IS NOT NULL
+         -- call jenis wallet (degentape, ±75 rb/hari) tidak pernah terjangkau LIMIT 500 → dikeluarkan dari pemindaian (indeks 164)
+         AND bc.jenis_caller IN ('kol_teks', 'manusia', 'bot')
          AND (h.call_id IS NULL OR (h.cakupan != 'lengkap' AND (${lewat(6)} OR ${lewat(24)} OR ${lewat(72)} OR ${lewat(168)})))
        ORDER BY (bc.jenis_caller != 'wallet') DESC, (bc.pada >= @batasPerbarui) DESC, bc.pada DESC LIMIT 500`,
     )
-    .all({ now, batasNilai, batasPerbarui }) as Kandidat[];
+    .all({ now, batasNilai, batasPerbarui, batasBawah: now - 10 * 86_400_000 }) as Kandidat[];
   if (kandidat.length === 0) return { dinilai: 0, panggilanGmgn: 0 };
 
   const cache = new Map<string, Array<{ ts: number; open: number; high: number; low: number; close: number }>>();
