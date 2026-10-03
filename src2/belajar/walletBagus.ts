@@ -30,10 +30,10 @@ import { kunciCa } from "../pipa/identitas.js";
 import { nilaiLolos, type BarisPnl } from "./dompetPnl.js";
 import type { RaporKol } from "./kolRapor.js";
 import { penilaianDompet, type PenilaianDompet } from "./nilaiDompetChain.js";
-import { handleDiblokir, keteranganStatistik, muatKonteks, type VonisHandle } from "./penilaiWalletTelegram.js";
+import { barisPilihanBoss, handleDiblokir, keteranganStatistik, muatKonteks, type VonisHandle } from "./penilaiWalletTelegram.js";
 import { bahayaUntukChain, cariBahaya, daftarDompetBahaya, teksDaftarBahaya, type DompetBahaya } from "./dompetBahaya.js";
 
-export type SumberWallet = "pilihan" | "roster" | "fomo";
+export type SumberWallet = "pilihan" | "riset" | "roster" | "fomo";
 export interface KonteksKol {
   handle: string; inti: boolean; kelas: "A" | "B" | null; hitRunner: number | null; nDinilai: number | null;
   rapor: "bagus" | "sampah" | "cepatJual" | "netral" | "kurang" | null; followers: number | null; rank30: number | null; pnlFomo30Usd: number | null;
@@ -193,7 +193,19 @@ export function daftarWalletBagus(chain?: string, db: Database.Database = getDb(
   // (a) PILIHAN: config (label) + kv dompet_pilihan (nama/label/kategori/skor5). Nama tampilan = nama ?? label kv — sama dengan
   //     blok /cek 2 Okt (dompetDiToken) yang sudah dilihat boss; label "@handle" juga menjadi handle KOL.
   const kvPilihan = kvJson<BarisKvDompet[]>(db, "dompet_pilihan", []);
-  for (const w of [...(cfg.dompetPilihan.wallets as BarisKvDompet[]), ...(Array.isArray(kvPilihan) ? kvPilihan : [])]) {
+  // 3 Okt 2026 (boss: "Saya ga pernah pilih itu"): baris kv TANPA grupBoss = riset bot 2 Okt → tingkat roster, harus vonis UNTUNG
+  const kvArr = Array.isArray(kvPilihan) ? kvPilihan : [];
+  for (const w of kvArr.filter((x) => !barisPilihanBoss(x as { grupBoss?: unknown }))) {
+    if (!w?.wallet || !cocokChain(w.chain)) continue;
+    const namaMentah = String(w.nama ?? w.label ?? "").trim();
+    const a = ambil(w.chain, w.wallet, "roster", bersihHandle(namaMentah) || pendek(w.wallet.trim()));
+    if (namaMentah && a.nama === pendek(a.wallet)) a.nama = bersihHandle(namaMentah);
+    if (w.kategori && !a.kategori) a.kategori = String(w.kategori);
+    if (a.skor5 === null && n(w.skor5) !== null) a.skor5 = n(w.skor5);
+    for (const t of [w.label, w.nama]) if (typeof t === "string" && t.trim().startsWith("@")) tambahHandle(a, t);
+    tambahSumber(a, "riset");
+  }
+  for (const w of [...(cfg.dompetPilihan.wallets as BarisKvDompet[]), ...kvArr.filter((x) => barisPilihanBoss(x as { grupBoss?: unknown }))]) {
     if (!w?.wallet || !cocokChain(w.chain)) continue;
     const namaMentah = String(w.nama ?? w.label ?? "").trim();
     const a = ambil(w.chain, w.wallet, "pilihan", bersihHandle(namaMentah) || pendek(w.wallet.trim()));
@@ -486,6 +498,7 @@ export const lamaLalu = (ms: number | null, nowMs: number): string => {
 export function labelSumberWallet(a: { sumber: string[]; kol: KonteksKol | null; bagus?: boolean; alasanBagus?: string[]; kategori?: string }): string {
   const t: string[] = [];
   if (a.sumber.includes("pilihan")) t.push("pilihan");
+  if (a.sumber.includes("riset")) t.push("riset bot");
   if (a.sumber.includes("roster")) t.push("roster");
   const kat = teksKategori(a.kategori);
   if (kat) t.push(kat);

@@ -35,7 +35,7 @@ import { penilaianDompet, type PenilaianDompet } from "./nilaiDompetChain.js";
 import {
   bacaJejakBahayaDb, bahayaUntukChain, cariBahaya, daftarDompetBahaya, normBahaya, peringatanBahayaKartu, teksPeringatanBahaya, temuanBahayaDiToken, usdBahaya, type TemuanBahaya,
 } from "./dompetBahaya.js";
-import { normDompet, posisiWalletBagus, rosterBagus, rosterKandidat, sudahTopTier, suplaiDari, tambahDariBot, tandaiTopTier, teksPosisiWallet, urutPosisi, type PosisiWallet } from "./penilaiWalletTelegram.js";
+import { barisPilihanBoss, normDompet, posisiWalletBagus, rosterBagus, rosterKandidat, sudahTopTier, suplaiDari, tambahDariBot, tandaiTopTier, teksPosisiWallet, urutPosisi, type PosisiWallet } from "./penilaiWalletTelegram.js";
 import {
   AMBANG_PRA_PUMP, barisKandidat, hargaKini, hargaPada, hargaRingkas, kelasDompet, laporanKandidat, normAlamat, rataTertimbangUsd, usdRingkas,
 } from "./bukuPraPump.js";
@@ -67,7 +67,7 @@ const logPerJam = (kunci: string, nowMs: number) => kvGetJson<number[]>(kunci, [
 // ---------------------------------------------------------------------------------------------------------------------
 export interface WalletPilihan { chain: string; wallet: string; label: string; minUsd: number;
   /** 3 Okt 2026: nama & kategori (🌱🔁💎⚡) dari kv; sumber 'pilihan' (boss) / 'fomo' (kv dompet_roster, leaderboard Fomo). */
-  nama?: string; kategori: string; sumber: "pilihan" | "fomo"; skor5?: number | null }
+  nama?: string; kategori: string; sumber: "pilihan" | "riset" | "fomo"; skor5?: number | null }
 
 type BarisKvDompet = { chain?: string; wallet?: string; label?: string; nama?: string; kategori?: string; minUsd?: number; skor5?: number };
 const daftarKvDompet = (kunci: string): BarisKvDompet[] => {
@@ -82,7 +82,7 @@ export function dompetPilihan(_db?: Database.Database): Map<string, WalletPiliha
   const out = new Map<string, WalletPilihan>();
   if (!cfg.aktif) return out;
   const tanpaFomo = (x: string | undefined) => (x ? x.replace(/\s*\(Fomo\)\s*$/i, "").trim() || x : x); // "<handle> (Fomo)" → "<handle>"
-  const pasang = (w: BarisKvDompet, sumber: "pilihan" | "fomo") => {
+  const pasang = (w: BarisKvDompet, sumber: "pilihan" | "riset" | "fomo") => {
     if (!w?.wallet || !w.chain) return;
     const wallet = normAlamat(w.chain, w.wallet);
     const k = `${w.chain}|${wallet}`, lama = out.get(k);
@@ -91,7 +91,9 @@ export function dompetPilihan(_db?: Database.Database): Map<string, WalletPiliha
   };
   // leaderboard: hanya wallet yang lolos roster penilai (blokir uji.handleBlokir / fomoWallet.walletBlokir sudah dibuang di sana)
   if (cfg.sertakanRoster) for (const w of daftarKvDompet("dompet_roster")) if (w?.wallet && w.chain && rosterBagus(w.chain).has(normDompet(w.chain, w.wallet))) pasang(w, "fomo");
-  for (const w of [...cfg.wallets, ...daftarKvDompet("dompet_pilihan")]) pasang(w, "pilihan");
+  // 3 Okt 2026 (boss: "Saya ga pernah pilih itu"): kv dompet_pilihan TANPA grupBoss = riset bot → hanya bila lolos roster (vonis UNTUNG)
+  for (const w of daftarKvDompet("dompet_pilihan")) if (!barisPilihanBoss(w as { grupBoss?: unknown }) && w?.wallet && w.chain && rosterBagus(w.chain).has(normDompet(w.chain, w.wallet))) pasang(w, "riset");
+  for (const w of [...cfg.wallets, ...daftarKvDompet("dompet_pilihan").filter((x) => barisPilihanBoss(x as { grupBoss?: unknown }))]) pasang(w, "pilihan");
   // 3 Okt 2026: wallet bahaya (kv dompet_bahaya, rugger daftar boss) tidak pernah dikartu ⭐ sebagai pilihan/wallet bagus
   const bahaya = daftarDompetBahaya(_db);
   if (bahaya.length) for (const [k, w] of out) if (cariBahaya(w.chain, w.wallet, _db, bahaya)) out.delete(k);
@@ -112,7 +114,7 @@ export function susunKartuPilihan(o: {
   label: string; sym: string; chain: string; ca: string; wallet: string; usd: number | null; mc: number | null; ts: number; nowMs: number; alasan: string;
   kelas: string | null; skor: number | null; hitN: number | null; trialN: number | null; bersama: BersamaPilihan[];
   /** 3 Okt 2026 (opsional): identitas roster, MC kini & floating, hasil saringan, wallet bagus lain */
-  nama?: string; kategori?: string; sumber?: "pilihan" | "fomo"; mcKini?: number | null;
+  nama?: string; kategori?: string; sumber?: "pilihan" | "riset" | "fomo"; mcKini?: number | null;
   saringan?: { lolos: boolean; label: string[]; umurMenit: number | null; takTerbaca?: string[]; tradersGagal?: string | null } | null;
   lain?: PosisiWallet[];
   /** 3 Okt 2026: vonis kualitas NILAI-POSISI-1 wallet ini di chain ini */
@@ -127,12 +129,14 @@ export function susunKartuPilihan(o: {
   // leaderboard yang lolos lewat pengecualian pemilik (kolIkut / topTier.tambahan) BUKAN "wallet bagus" — judul jujur
   const lewatPemilik = o.sumber === "fomo" && !o.penilaian?.bagus && !!o.alasanBagus?.startsWith("pilihan boss");
   const baris = [
-    o.sumber === "fomo"
+    o.sumber === "riset"
+      ? `🏆 TOP TIER · ⭐ <b>WALLET BAGUS ${esc(o.nama ?? o.label)}</b>${kat} (riset bot) BELI <b>$${esc(o.sym)}</b> · ${o.chain}`
+      : o.sumber === "fomo"
       ? `🏆 TOP TIER · ⭐ <b>${lewatPemilik ? "PILIHAN BOSS" : "WALLET BAGUS"} ${esc(o.nama ?? o.label)}</b>${kat} (leaderboard Fomo) BELI <b>$${esc(o.sym)}</b> · ${o.chain}`
       : `🏆 TOP TIER · ⭐ <b>PILIHAN BOSS ${esc(o.label)}</b>${kat} BELI <b>$${esc(o.sym)}</b> · ${o.chain}`,
     ...(o.peringatanBahaya ? [o.peringatanBahaya] : []),
     `<i>PAPER / pantauan, bukan saran</i> · ${esc(o.alasan)}`,
-    ...(o.penilaian ? [`kualitas ${o.chain}: ${esc(o.penilaian.label)}${!o.penilaian.bagus && (o.sumber !== "fomo" || lewatPemilik) ? ` · lolos sebagai ${esc(lewatPemilik ? o.alasanBagus! : "pilihan boss")}` : ""}`] : []),
+    ...(o.penilaian ? [`kualitas ${o.chain}: ${esc(o.penilaian.label)}${!o.penilaian.bagus && (o.sumber === "pilihan" || lewatPemilik) ? ` · lolos sebagai ${esc(lewatPemilik ? o.alasanBagus! : "pilihan boss")}` : ""}`] : []),
     `<code>${pendek(o.wallet)}</code> ${o.usd ? usdRingkas(o.usd) : "$?"}${o.mc ? ` @MC ${usdRingkas(o.mc)}` : ""} · ${Math.round((o.nowMs - o.ts) / MENIT)} mnt lalu` +
       (o.kelas ? ` · statistik pra-pump: ${o.kelas}${o.skor !== null ? ` skor ${o.skor.toFixed(2)} (hit ${o.hitN ?? 0}/${o.trialN ?? 0}, bukan bukti untung)` : ""}` : ""),
   ];
@@ -181,7 +185,7 @@ async function prosesPilihan(db: Database.Database, nowMs: number, kirim: (t: st
       .filter((b) => b.kelasKini === "INSIDER" || b.kelasKini === "ALPHA").map(({ kelasKini: _k, ...b }) => b);
     const alasan = alasanPilihan({ usd: r.usd, minUsd: p.minUsd, bersama });
     if (!alasan) continue;
-    const roster = p.sumber === "fomo";
+    const roster = p.sumber !== "pilihan";
     if ((roster ? logR.length : log.length) >= (roster ? cfg.maksKartuRosterPerJam : cfg.maksKartuPerJam)) continue; // kuota sumber ini penuh: menunggu (masih dalam jendela)
     // saringan pertama conviction (3 Okt 2026): token yang ditolak (rug/bundler/scam …) tidak dikartu ⭐ — hanya dihitung.
     // Maks maksSaringPerTick panggilan per tick (3 panggilan GMGN tiap saringan; job dompet-sinyal 60 dtk) — sisanya tick berikutnya.

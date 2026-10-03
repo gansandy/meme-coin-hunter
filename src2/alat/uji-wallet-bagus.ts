@@ -53,7 +53,7 @@ cfg.uji.handleBlokir = [...awal.handleBlokir, "blokirsaya"];
 cfg.fomoWallet.walletBlokir = [...awal.walletBlokir, PILIHAN_BLOKIR];
 
 // ── data ──
-kvSetJson("dompet_pilihan", [{ chain: "solana", wallet: PILIHAN_KV, nama: "alpha satu", label: "insider", kategori: "💎🔁", skor5: 4.5 }, { chain: "solana", wallet: TULLY, kategori: "🔁" }]);
+kvSetJson("dompet_pilihan", [{ chain: "solana", wallet: PILIHAN_KV, nama: "alpha satu", label: "insider", kategori: "💎🔁", skor5: 4.5, grupBoss: "Uji" }, { chain: "solana", wallet: TULLY, kategori: "🔁", grupBoss: "Uji" }]);
 kvSetJson("dompet_roster", [{ chain: "bsc", wallet: ROSTER_EVM, nama: "rosterguy (Fomo)", kategori: "🔁" }]);
 kvSetJson("trader_kelas", { kola: { kelas: "A", hitRunner: 0.35, hitTp1: 0.6, n: 12 } });
 kvSetJson("trader_inti", []);
@@ -173,7 +173,10 @@ console.log("\n4. SATU SUMBER KUALITAS — vonis per chain, pengecualian pemilik
   cfg.dompetPilihan.wallets = [];
   const W = (n: number) => `0x${String(n).padStart(40, "0")}`;
   const PIL_RUGI = W(1), ROS_RUGI = W(2), ROS_OK = W(3), KB = W(4), RAPOR = W(5), A_RUGI = W(6), A_SATU = W(7), PICA = W(8), A_OK = W(9), A_LOLOS = W(10), IKUT = W(11), MULTI = W(12);
-  kvSetJson("dompet_pilihan", [{ chain: "bsc", wallet: PIL_RUGI, nama: "pilihanRugi", kategori: "💎" }]);
+  const RISET_RUGI = W(13), RISET_OK = W(14);
+  // 3 Okt 2026 (boss: "Saya ga pernah pilih itu"): baris kv TANPA grupBoss = riset bot → tanpa pengecualian pemilik
+  kvSetJson("dompet_pilihan", [{ chain: "bsc", wallet: PIL_RUGI, nama: "pilihanRugi", kategori: "💎", grupBoss: "Uji" },
+    { chain: "bsc", wallet: RISET_RUGI, nama: "risetRugi", kategori: "🌱⚡" }, { chain: "bsc", wallet: RISET_OK, nama: "risetOk", kategori: "🔁" }]);
   kvSetJson("dompet_roster", [{ chain: "bsc", wallet: ROS_RUGI, nama: "rosrugi (Fomo)", kategori: "⚡" }, { chain: "bsc", wallet: ROS_OK, nama: "rosok (Fomo)", kategori: "🔁" }]);
   kvSetJson("trader_kelas", {
     bebe: { kelas: "B", hitRunner: 0.22, hitTp1: null, n: 9 }, arugi: { kelas: "A", hitRunner: 0.4, hitTp1: null, n: 20 }, asatu: { kelas: "A", hitRunner: 0.4, hitTp1: null, n: 20 },
@@ -185,6 +188,7 @@ console.log("\n4. SATU SUMBER KUALITAS — vonis per chain, pengecualian pemilik
   for (const [h, ch, w] of [["Bebe", "bsc", KB], ["RaporBagus", "bsc", RAPOR], ["ARugi", "bsc", A_RUGI], ["ASatu", "bsc", A_SATU], ["picadura", "robinhood", PICA], ["picadura", "bsc", PICA],
     ["AOk", "bsc", A_OK], ["Lolos", "bsc", A_LOLOS], ["IkutBoss", "bsc", IKUT], ["Multi", "bsc", MULTI], ["Multi", "robinhood", MULTI]] as const)
     fw2.run(h, ch, w, resmi(CA1), NOW - 5 * D, NOW - H);
+  nilai(d2, "bsc", RISET_RUGI, "rugi"); nilai(d2, "bsc", RISET_OK, "untung");
   nilai(d2, "bsc", PIL_RUGI, "rugi"); nilai(d2, "bsc", ROS_RUGI, "rugi"); nilai(d2, "bsc", ROS_OK, "untung"); nilai(d2, "bsc", A_RUGI, "rugi"); nilai(d2, "bsc", A_SATU, "satu");
   nilai(d2, "bsc", PICA, "untung"); nilai(d2, "bsc", MULTI, "untung");
   d2.prepare("INSERT INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada, jual_usd) VALUES ('bsc', ?, 4000, 10000, 0.4, 40, NULL, ?, 12000)").run(A_LOLOS, NOW - D);
@@ -192,6 +196,8 @@ console.log("\n4. SATU SUMBER KUALITAS — vonis per chain, pengecualian pemilik
   const r = daftarWalletBagus(undefined, d2);
   const cari = (w: string, ch = "bsc") => r.get(`${ch}|${w.toLowerCase()}`);
   ok("pilihan boss dengan vonis RUGI → tetap bagus 'pilihan boss', vonis 📉 rugi ditampilkan", cari(PIL_RUGI)?.bagus === true && cari(PIL_RUGI)?.alasanBagus[0] === "pilihan boss" && /^📉 rugi di bsc — nilai posisi/.test(cari(PIL_RUGI)?.alasanBagus[1] ?? ""), cari(PIL_RUGI)?.alasanBagus);
+  ok("riset bot (kv tanpa grupBoss) RUGI → bagus=false, BUKAN 'pilihan boss', sumber riset", cari(RISET_RUGI)?.bagus === false && !cari(RISET_RUGI)?.alasanBagus.some((x) => x.startsWith("pilihan boss")) && cari(RISET_RUGI)?.sumber.includes("riset") === true && cari(RISET_RUGI)?.tingkat === "roster", cari(RISET_RUGI));
+  ok("riset bot UNTUNG → bagus lewat vonis, bukan pilihan boss", cari(RISET_OK)?.bagus === true && !cari(RISET_OK)?.alasanBagus.some((x) => x.startsWith("pilihan boss")), cari(RISET_OK)?.alasanBagus);
   ok("roster Fomo RUGI → bagus=false '📉 rugi di bsc', tetap di daftar", cari(ROS_RUGI)?.bagus === false && /^📉 rugi di bsc — nilai posisi/.test(cari(ROS_RUGI)?.alasanBagus[0] ?? ""), cari(ROS_RUGI)?.alasanBagus);
   ok("roster Fomo UNTUNG → bagus walau PnL 30 hari GMGN rugi (bukan veto lagi)", cari(ROS_OK)?.bagus === true && cari(ROS_OK)?.penilaian?.vonis === "UNTUNG");
   ok("KOL kelas B belum dinilai → bagus=false '❔ belum dinilai di bsc' + keterangan 🅱", cari(KB)?.bagus === false && cari(KB)?.alasanBagus[0] === "❔ belum dinilai di bsc" && /🅱 statistik/.test(cari(KB)?.alasanBagus[1] ?? ""), cari(KB)?.alasanBagus);

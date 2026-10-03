@@ -48,7 +48,7 @@ console.log("== kandidat & roster (bagus = vonis UNTUNG per chain / pilihan boss
     { chain: "bsc", wallet: EVM_A, nama: "paus", kategori: "💎" },
     { chain: "robinhood", wallet: EVM_A, nama: "paus", kategori: "💎" },
   ]);
-  kvSetJson("dompet_pilihan", [{ chain: "solana", wallet: SOL_B, nama: "tully2", label: "🌱 tully2", kategori: "🌱", skor5: 4, cielo: 82 }]);
+  kvSetJson("dompet_pilihan", [{ chain: "solana", wallet: SOL_B, nama: "tully2", label: "🌱 tully2", kategori: "🌱", skor5: 4, cielo: 82, grupBoss: "Uji" }]);
   simpan(db, "solana", SOL_A, UNTUNG);
   simpan(db, "bsc", EVM_A, UNTUNG);
   _resetCachePenilai();
@@ -316,7 +316,7 @@ console.log("== PnL 30 hari GMGN (dompet_pnl) BUKAN lagi bukti/veto — satu sum
   const db = baruDb();
   const W1 = "0x1000000000000000000000000000000000000001", W2 = "0x2000000000000000000000000000000000000002", W3 = "0x3000000000000000000000000000000000000003";
   kvSetJson("dompet_roster", [{ chain: "bsc", wallet: W1, nama: "untungtapipnlrugi (Fomo)", kategori: "⚡" }, { chain: "bsc", wallet: W2, nama: "pnllolos (Fomo)", kategori: "🔁" }]);
-  kvSetJson("dompet_pilihan", [{ chain: "bsc", wallet: W3, nama: "bossrugi", kategori: "💎" }]);
+  kvSetJson("dompet_pilihan", [{ chain: "bsc", wallet: W3, nama: "bossrugi", kategori: "💎", grupBoss: "Uji" }]);
   const pnl = db.prepare("INSERT INTO dompet_pnl (chain, wallet, pnl30_usd, modal_usd, rasio, winrate, gagal, dicek_pada, jual_usd) VALUES ('bsc', ?, ?, ?, ?, 40, NULL, ?, ?)");
   pnl.run(W1, -5_000, 20_000, -0.25, T, 10_000);   // PnL GMGN rugi …
   pnl.run(W2, 4_000, 10_000, 0.4, T, 12_000);      // PnL GMGN lolos gerbang lama …

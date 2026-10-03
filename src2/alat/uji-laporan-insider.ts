@@ -183,7 +183,7 @@ console.log("== b/c/d/e end-to-end lewat dompetSinyalTick ==");
   _resetSinyalUntukUji();
   skor(db, "solana", "ALPHAAAAAAAAAA1", "ALPHA", { awal: 2, funder: "FA" });
   skor(db, "solana", "ALPHABBBBBBBBB2", "ALPHA", { awal: 2, funder: "FB", handle: "kolb" });
-  kvSetJson("dompet_pilihan", [{ chain: "solana", wallet: "PILIHAN2XXXXXX", label: "@uji2" }]);
+  kvSetJson("dompet_pilihan", [{ chain: "solana", wallet: "PILIHAN2XXXXXX", label: "@uji2", grupBoss: "Uji" }]);
   uji("pilihan: default config (@tullytubs) + kv", dompetPilihan(db).has(`solana|${TULLY}`) && dompetPilihan(db).get("solana|PILIHAN2XXXXXX")?.minUsd === 1000);
   const deret = (h0: number, h1: number): TitikHarga[] => [
     { ts: T - 10 * M, harga: h0 }, { ts: T + 5 * M, harga: h0 }, { ts: T + 30 * M, harga: h1 * 1.5 }, { ts: T + 60 * M, harga: h1 },

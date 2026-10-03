@@ -59,8 +59,12 @@ export const pctTeks = (p: number): string => `${p >= 0 ? "+" : "−"}${Math.abs
 // ============================================================================================================================
 // KANDIDAT & ROSTER WALLET BAGUS (per chain)
 // ============================================================================================================================
-/** pilihan = pilihan boss (kv dompet_pilihan / config) · fomo = leaderboard Fomo (kv dompet_roster) · kol = wallet KOL fomo_wallet dipercaya */
-export type SumberRoster = "pilihan" | "fomo" | "kol";
+/** pilihan = pilihan boss (config dompetPilihan / kv dompet_pilihan BERTANDA grupBoss) · riset = kv dompet_pilihan TANPA grupBoss (riset bot
+ *  2 Okt — boss 3 Okt: "Saya ga pernah pilih itu"; tanpa pengecualian pemilik, harus vonis UNTUNG) · fomo = leaderboard Fomo
+ *  (kv dompet_roster) · kol = wallet KOL fomo_wallet dipercaya */
+export type SumberRoster = "pilihan" | "riset" | "fomo" | "kol";
+/** Baris kv dompet_pilihan = pilihan boss hanya bila bertanda grupBoss (wallet GMGN yang boss track, 3 Okt); sisanya riset bot. */
+export const barisPilihanBoss = (w: { grupBoss?: unknown } | null | undefined): boolean => typeof w?.grupBoss === "string" && w.grupBoss.trim().length > 0;
 export interface AnggotaBagus { chain: string; wallet: string; nama: string; kategori: string; sumber: SumberRoster; skor5: number | null; cielo: number | null;
   /** handle KOL (huruf kecil) dari nama kv / fomo_wallet — lihat handleDariNama; null/absen = bukan handle */
   handle?: string | null;
@@ -75,7 +79,7 @@ export interface AnggotaBagus { chain: string; wallet: string; nama: string; kat
  * FUNGSI MURNI — handle KOL dari nama kv (3 Okt 2026, temuan peninjau; sama dengan walletBagus.ts): dompet_roster (sumber 'fomo') menulis
  * "<handle> (Fomo)" → handle tanpa akhiran (juga "<handle>" / "@handle"); dompet_pilihan & config hanya "@handle" di nama ATAU label.
  */
-export function handleDariNama(nama: Array<string | null | undefined>, sumber: "pilihan" | "fomo"): string | null {
+export function handleDariNama(nama: Array<string | null | undefined>, sumber: "pilihan" | "riset" | "fomo"): string | null {
   for (const x of nama) {
     const t = String(x ?? "").trim();
     const at = t.match(/(?:^|\s)@([A-Za-z0-9_]{1,30})$/);
@@ -134,7 +138,7 @@ export function rosterKandidat(chain: string): Map<string, AnggotaBagus> {
   const c = cacheKandidat.get(chain);
   if (c && Date.now() - c.pada < MENIT) return c.peta;
   const peta = new Map<string, AnggotaBagus>();
-  const pasang = (w: Record<string, unknown>, sumber: "pilihan" | "fomo") => {
+  const pasang = (w: Record<string, unknown>, sumber: "pilihan" | "riset" | "fomo") => {
     const wallet = str(w.wallet) ?? str(w.alamat) ?? str(w.address);
     if (!wallet || str(w.chain) !== chain) return;
     const k = normDompet(chain, wallet);
@@ -152,7 +156,7 @@ export function rosterKandidat(chain: string): Map<string, AnggotaBagus> {
   // urutan = prioritas naik: leaderboard dulu, lalu pilihan boss (config, kemudian kv) menimpa
   for (const w of daftarKv("dompet_roster")) pasang(w, "fomo");
   try { for (const w of getConfig().dompetPilihan.wallets) pasang(w as unknown as Record<string, unknown>, "pilihan"); } catch { /* config uji */ }
-  for (const w of daftarKv("dompet_pilihan")) pasang(w, "pilihan");
+  for (const w of daftarKv("dompet_pilihan")) pasang(w, barisPilihanBoss(w) ? "pilihan" : "riset");
   let db: Database.Database | null = null;
   try { db = getDb(); } catch { db = null; }
   // wallet KOL fomo_wallet dipercaya (fomoscan / ≥ 2 bukti on-chain) — tidak menimpa pilihan/leaderboard, hanya melengkapi handle
@@ -277,7 +281,7 @@ export interface VonisHandle {
 
 const teksKelas = (k: KelasHandle): string => `runner ${Math.round(k.hitRunner * 100)}%, n${k.n}`;
 /** Label sumber wallet kandidat: pilihan boss / leaderboard Fomo / wallet KOL. */
-export const labelSumberRoster = (s: SumberRoster): string => (s === "pilihan" ? "pilihan boss" : s === "kol" ? "wallet KOL" : "leaderboard Fomo");
+export const labelSumberRoster = (s: SumberRoster): string => (s === "pilihan" ? "pilihan boss" : s === "riset" ? "riset bot" : s === "kol" ? "wallet KOL" : "leaderboard Fomo");
 const kategoriGabung = (ros: AnggotaBagus[]): string => [...new Set(ros.flatMap((r) => Array.from(r.kategori)))].join("");
 
 /** Peringkat penilaian untuk memilih wallet acuan sebuah handle (kecil = lebih kuat). */

@@ -363,7 +363,7 @@ export interface FilterCek {
   item: Array<{ kunci: KunciFilterCek; nama: string; hasil: HasilFilterCek; nilai: string; alasan: string[] }>;
 }
 export interface BarisWalletBagusCek {
-  wallet: string; nama: string; kategori: string; sumber: Array<"pilihan" | "roster" | "fomo" | "alert">;
+  wallet: string; nama: string; kategori: string; sumber: Array<"pilihan" | "riset" | "roster" | "fomo" | "alert">;
   kol: null | { handle: string; kelas: "A" | "B" | null; inti: boolean; rapor: string | null; followers: number | null; pnlFomo30Usd: number | null };
   pnl30: null | { usd: number | null; lolos: boolean; winrate?: number | null };
   mcMasuk: number | null; modalUsd: number | null; nilaiKiniUsd: number | null; untungUsd: number | null; untungPct: number | null; kiniPct: number | null;
