@@ -669,8 +669,13 @@
   .hero-khusus { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; filter: drop-shadow(0 0 20px rgba(47,123,255,.45)); }
   .hero-ilus:not(.ada-khusus) .hero-khusus { visibility: hidden; }
   /* ilustrasi Astra: sedikit ke kiri (ruang pil di kanan), melayang pelan; pil chain tetap melayang di sekitarnya (acuan fund-hero) */
-  .hero-ilus.ada-khusus .hero-khusus { inset: auto; left: 0; top: -6px; width: calc(100% - 64px); height: calc(100% + 12px); animation: melayang 9s ease-in-out -1s infinite; }
+  .hero-ilus.ada-khusus .hero-khusus { inset: auto; left: 0; top: -6px; width: calc(100% - 140px); height: calc(100% + 12px); animation: melayang 9s ease-in-out -1s infinite; }
   .hero-ilus.ada-khusus .partikel { z-index: 2; }
+  /* pil chain: kolom bertingkat di kanan ilustrasi (acuan fund-hero), tidak menimpa koin di gambar */
+  .hero-ilus.ada-khusus .pil-chain.p1 { top: 4px; right: 18px; bottom: auto; left: auto; }
+  .hero-ilus.ada-khusus .pil-chain.p2 { top: 70px; right: 0; bottom: auto; left: auto; }
+  .hero-ilus.ada-khusus .pil-chain.p3 { top: 136px; right: 26px; bottom: auto; left: auto; }
+  .hero-ilus.ada-khusus .pil-chain.p4 { top: 202px; right: 6px; bottom: auto; left: auto; }
   .hero-ilus.ada-khusus .globe, .hero-ilus.ada-khusus .robot, .hero-ilus.ada-khusus .orbit { display: none; }
   /* hero ringkas (Cek CA): input tetap di atas lipatan */
   .hero.ringkas { padding: 24px 32px 24px; grid-template-columns: minmax(0, 1fr) 320px; }
