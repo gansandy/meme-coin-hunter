@@ -184,12 +184,33 @@
   .st.warn { box-shadow: 0 0 10px rgba(255,193,77,.22), inset 0 0 8px rgba(255,193,77,.08); }
   .st.bad { box-shadow: 0 0 10px rgba(255,92,138,.24), inset 0 0 8px rgba(255,92,138,.08); }
   /* chip besar ringkasan pemeriksaan: latar warna tembus + tepi bercahaya + ikon bulat terisi di kiri (mockup) */
-  .st.besar { --w: 140,160,190; font-size: 14.5px; font-weight: 600; padding: 10px 16px 10px 10px; gap: 10px; border-radius: 12px; min-height: 48px; justify-content: flex-start; white-space: normal; text-align: left;
-    border: 1px solid rgba(var(--w), .7); background: linear-gradient(90deg, rgba(var(--w), .22), rgba(var(--w), .07) 70%, rgba(var(--w), .04));
-    box-shadow: 0 0 16px rgba(var(--w), .26), inset 0 0 16px rgba(var(--w), .10); }
-  .st.besar.ok { --w: 52,227,154; } .st.besar.warn { --w: 255,193,77; } .st.besar.bad { --w: 255,92,138; } .st.besar.unknown { --w: 163,176,198; border-style: dashed; } .st.besar.na { --w: 132,153,188; border-style: dotted; box-shadow: none; }
-  .st.besar .ik { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 14px; color: #04122A; background: rgb(var(--w)); box-shadow: 0 0 10px rgba(var(--w), .75); }
-  .st.besar.unknown .ik, .st.besar.na .ik { color: #0A1730; }
+  /* 3 Okt (lebih dinamis, mockup Astra): --w = warna status (tepi/isi kiri), --w2 = ujung gradien isi, --wt = teks status terang, --ik = ikon bulat terisi */
+  .st { --w: 140,160,190; --w2: 120,140,175; --wt: 201,216,242; --ik: 163,176,198; }
+  .st.ok { --w: 45,226,170; --w2: 34,211,238; --wt: 94,240,190; --ik: 52,232,214; }
+  .st.info { --w: 47,123,255; --w2: 34,211,238; --wt: 127,230,255; --ik: 56,189,255; }
+  .st.warn { --w: 255,193,77; --w2: 255,120,40; --wt: 255,206,96; --ik: 255,200,46; }
+  .st.bad { --w: 255,92,138; --w2: 255,60,110; --wt: 255,140,172; --ik: 255,92,138; }
+  .st.unknown { --w: 163,176,198; --w2: 120,140,175; --wt: 201,212,232; --ik: 163,176,198; }
+  .st.ok, .st.warn, .st.bad, .st.info { color: rgb(var(--wt)); border-color: rgba(var(--w), .72);
+    background: linear-gradient(100deg, rgba(var(--w), .26) 0%, rgba(var(--w2), .10) 75%, rgba(var(--w2), .06)), rgba(4,14,36,.6);
+    box-shadow: 0 0 12px rgba(var(--w), .28), inset 0 0 10px rgba(var(--w), .12), inset 0 1px 0 rgba(255,255,255,.08); }
+  .st.besar { font-size: 14.5px; font-weight: 600; padding: 10px 16px 10px 10px; gap: 12px; border-radius: 13px; min-height: 50px; justify-content: flex-start; white-space: normal; text-align: left;
+    position: relative; isolation: isolate; color: #EAF2FF; border: 1px solid rgba(var(--w), .9);
+    background: linear-gradient(100deg, rgba(var(--w), .40) 0%, rgba(var(--w2), .22) 55%, rgba(var(--w2), .11) 100%), linear-gradient(180deg, rgba(255,255,255,.07), transparent 55%), rgba(4,14,36,.88);
+    box-shadow: 0 0 0 1px rgba(var(--w), .14), 0 0 18px rgba(var(--w), .34), inset 0 0 16px rgba(var(--w), .18), inset 0 1px 0 rgba(255,255,255,.14);
+    transition: transform .22s cubic-bezier(.2,.7,.2,1), border-color .22s; }
+  .st.besar.unknown { border-style: dashed; background: linear-gradient(100deg, rgba(var(--w), .16), rgba(var(--w), .05)), rgba(4,14,36,.88); box-shadow: 0 0 12px rgba(var(--w), .16); }
+  .st.besar.na { --w: 132,153,188; border-style: dotted; box-shadow: none; background: rgba(4,14,36,.6); }
+  .st.besar::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1; opacity: 0; transition: opacity .25s;
+    box-shadow: 0 0 28px rgba(var(--w), .6), 0 0 6px rgba(var(--w), .5), inset 0 0 20px rgba(var(--w), .22); }
+  .st.besar .ik { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: #031024;
+    background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.75) 0%, rgb(var(--ik)) 42%, rgb(var(--ik)) 100%); box-shadow: 0 0 12px rgba(var(--ik), .8), 0 0 0 2px rgba(var(--ik), .22); }
+  .st.besar .nm { color: color-mix(in srgb, rgb(var(--wt)) 40%, #fff); }
+  .st.besar .pisah { color: rgba(var(--wt), .7); }
+  .st.besar .stt { display: inline-block; color: rgb(var(--wt)); font-weight: 700; text-transform: lowercase; }
+  .st.besar .stt::first-letter { text-transform: uppercase; }
+  button.st.besar:hover { filter: none; transform: translateY(-2px); border-color: rgb(var(--w)); }
+  button.st.besar:hover::after { opacity: 1; }
   .chips:has(> .st.besar) { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
   button.st { cursor: pointer; }
   button.st:hover { filter: brightness(1.15); }
@@ -492,8 +513,97 @@
     .judul-hal h1 { filter: none; }
     .bar-analisis .tombol-mikro { margin-left: 0; flex: 1 1 100%; }
   }
+  /* =========================================================================
+     LEBIH DINAMIS (3 Okt 2026, permintaan pemilik). Gerak hanya transform/opacity (pseudo-element) —
+     tanpa animasi box-shadow terus-menerus, tanpa gerak pada teks. Semua mati di prefers-reduced-motion.
+     ========================================================================= */
+  @keyframes muncul { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes pudar { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes sapu { 0%, 58% { transform: translateX(-160%) skewX(-20deg); } 100% { transform: translateX(330%) skewX(-20deg); } }
+  @keyframes denyut { 0% { transform: scale(1); opacity: .75; } 80%, 100% { transform: scale(2.8); opacity: 0; } }
+  @keyframes alir { to { background-position: 300% 0; } }
+
+  /* muncul bertahap: elemen statis halaman (diputar ulang tiap halaman dibuka) + panel hasil cek (dibangun ulang hanya saat cek) */
+  section.hal.tampil > .judul-hal, section.hal.tampil > .form-cek, section.hal.tampil .panel, #cekHasil > *, .chips > .st.besar {
+    animation: muncul .55s cubic-bezier(.2,.7,.2,1) both; }
+  section.hal.tampil > .form-cek { animation-delay: .05s; }
+  section.hal.tampil .panel:nth-child(2), #cekHasil > :nth-child(2) { animation-delay: .07s; }
+  section.hal.tampil .panel:nth-child(3), #cekHasil > :nth-child(3) { animation-delay: .14s; }
+  section.hal.tampil .panel:nth-child(4), #cekHasil > :nth-child(4) { animation-delay: .21s; }
+  section.hal.tampil .panel:nth-child(5), #cekHasil > :nth-child(5) { animation-delay: .28s; }
+  section.hal.tampil .panel:nth-child(n+6), #cekHasil > :nth-child(n+6) { animation-delay: .34s; }
+  .kolom-kanan .panel { animation-delay: .12s !important; } .kolom-kanan .panel + .panel { animation-delay: .22s !important; }
+  .chips > .st.besar { animation-duration: .45s; animation-delay: .18s; }
+  .chips > .st.besar:nth-child(2) { animation-delay: .23s; } .chips > .st.besar:nth-child(3) { animation-delay: .28s; }
+  .chips > .st.besar:nth-child(4) { animation-delay: .33s; } .chips > .st.besar:nth-child(5) { animation-delay: .38s; }
+  .chips > .st.besar:nth-child(6) { animation-delay: .43s; } .chips > .st.besar:nth-child(n+7) { animation-delay: .48s; }
+  /* angka penting: fade-in opacity saja (tetap tajam, tanpa blur/skala) */
+  .metrik .v, .skor-besar { animation: pudar .6s ease-out .25s both; }
+
+  /* panel: tepi gradien yang mengalir pelan + glow menguat saat hover (pseudo, opacity/background-position satu elemen) */
+  .panel { position: relative; }
+  .panel::before { content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s;
+    background: linear-gradient(90deg, #22D3EE, #2F7BFF 25%, #8B5CF6 50%, #22D3EE 75%, #2F7BFF) 0 0 / 300% 100%;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .panel::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s; box-shadow: 0 0 30px rgba(47,123,255,.32), 0 0 2px rgba(95,227,255,.5); }
+  @media (hover: hover) {
+    .panel:hover::before { opacity: 1; animation: alir 7s linear infinite; }
+    .panel:hover::after { opacity: 1; }
+  }
+
+  /* tombol utama (mockup "Cek token →"): biru elektrik #1f5bff → #2fa4ff, tepi cyan terang, glow menyebar, kilau melintas.
+     Bagian terang #2fa4ff hanya di ujung kanan (area padding) → teks putih tetap di atas biru ≥ 4,5:1. */
+  button.aksi:not(.tipis):not(.tombol-mikro), a.aksi:not(.tipis) { position: relative; overflow: hidden; isolation: isolate; letter-spacing: .005em;
+    background: linear-gradient(90deg, #1A4FF2 0%, #1F5BFF 28%, #2265FF 70%, #2A86FF 88%, #2FA4FF 100%); border: 1px solid #7FE6FF;
+    box-shadow: 0 0 0 1px rgba(95,227,255,.32), 0 0 16px rgba(47,123,255,.9), 0 0 40px rgba(47,140,255,.5), inset 0 1px 0 rgba(255,255,255,.38), inset 0 -10px 18px rgba(8,26,120,.32);
+    transition: transform .18s cubic-bezier(.2,.7,.2,1), box-shadow .25s, filter .2s; }
+  button.aksi:not(.tipis):not(.tombol-mikro)::before, a.aksi:not(.tipis)::before { content: ""; position: absolute; top: -2px; bottom: -2px; left: 0; width: 38%; z-index: -1; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.30), transparent); transform: translateX(-160%) skewX(-20deg); animation: sapu 5.5s ease-in-out 1.4s infinite; }
+  button.aksi:not(.tipis):not(.tombol-mikro):not(:disabled):hover, a.aksi:not(.tipis):hover { filter: brightness(1.07); transform: translateY(-2px);
+    box-shadow: 0 0 0 1px rgba(127,230,255,.6), 0 0 22px rgba(47,140,255,1), 0 0 56px rgba(47,160,255,.6), inset 0 1px 0 rgba(255,255,255,.45), inset 0 -10px 18px rgba(8,26,120,.28); }
+  button.aksi:not(:disabled):active { transform: translateY(0); }
+  button.aksi:disabled::before { animation: none; display: none; }
+  button.aksi.tipis, a.aksi.tipis, .bar-analisis .tombol-mikro { transition: transform .18s cubic-bezier(.2,.7,.2,1), border-color .2s, box-shadow .25s; }
+  button.aksi.tipis:not(:disabled):hover, a.aksi.tipis:hover, .bar-analisis .tombol-mikro:not(:disabled):hover { transform: translateY(-2px); filter: none; }
+  .bar-analisis .tombol-mikro:not(:disabled):hover { box-shadow: 0 0 0 1px rgba(139,92,246,.5), 0 0 24px rgba(110,139,255,.8), inset 0 0 14px rgba(139,92,246,.3); }
+
+  /* tab/cip aktif & menu aktif: bahasa visual tombol utama (biru elektrik, tepi cyan, sorot atas) */
+  .cip.aktif, .nav-tombol.aktif, .tab-waktu button.aktif { background: linear-gradient(90deg, #1A4FF2 0%, #1F5BFF 55%, #2265FF 100%); border-color: #7FE6FF;
+    box-shadow: 0 0 0 1px rgba(95,227,255,.35), 0 0 14px rgba(47,123,255,.85), 0 0 30px rgba(47,123,255,.35), inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 12px rgba(34,211,238,.22); }
+  .tab-waktu button.aktif { opacity: 1; }
+  .cip, .nav-tombol { transition: transform .18s cubic-bezier(.2,.7,.2,1), border-color .2s, color .2s, background-color .2s; }
+  .cip:not(.aktif):hover { transform: translateY(-1px); background: linear-gradient(180deg, rgba(20,52,120,.9), rgba(8,26,64,.92)); }
+  .sisi .nav-tombol:not(.aktif):hover { transform: translateX(3px); }
+
+  /* lencana vonis/bukti & kategori: isi gradien tembus warna sendiri + sorot atas */
+  .vonis, .tag.kat { background-image: linear-gradient(100deg, color-mix(in srgb, currentColor 26%, transparent), color-mix(in srgb, currentColor 6%, transparent));
+    border-color: color-mix(in srgb, currentColor 65%, transparent); box-shadow: 0 0 10px color-mix(in srgb, currentColor 26%, transparent), inset 0 1px 0 rgba(255,255,255,.08); }
+
+  /* kartu sinyal & kartu kecil: terangkat sedikit saat hover, glow lewat pseudo (opacity) */
+  .sinyal, .kartu { position: relative; transition: transform .22s cubic-bezier(.2,.7,.2,1), border-color .22s; }
+  button.sinyal::after, .kartu::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .25s;
+    box-shadow: 0 0 26px color-mix(in srgb, var(--nada, #2F7BFF) 45%, transparent), inset 0 0 18px color-mix(in srgb, var(--nada, #2F7BFF) 14%, transparent); }
+  @media (hover: hover) {
+    button.sinyal:hover, .kartu:hover { transform: translateY(-2px); }
+    button.sinyal:hover::after, .kartu:hover::after { opacity: 1; }
+    button.sinyal:hover .chev { transform: translateX(3px); }
+  }
+  .sinyal .chev { transition: transform .22s; }
+  .sinyal .ikon-bulat { position: relative; }
+
+  /* titik "live" berdenyut (cincin pseudo: transform+opacity) — hanya saat data segar */
+  .lampu { position: relative; }
+  .lampu:not(.basi)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--hijau); animation: denyut 2.2s ease-out infinite; }
+  .lencana.aktif, .lencana.bayangan, .lencana.tiruan { transition: transform .2s; }
+
+  /* tabel wallet: pil status lebih rapat seperti mockup ("Masih pegang" satu baris bila muat) */
+  table.tabel-kartu td[data-label="Status"] .st { border-radius: 9px; padding: 6px 11px; }
+  table.tabel-kartu > tbody > tr > td { transition: background-color .2s; }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    .lampu::after, button.aksi::before { display: none !important; }
+    button.st.besar:hover, button.sinyal:hover, .kartu:hover, button.aksi:hover, .cip:hover, .nav-tombol:hover { transform: none !important; }
   }
 </style>
 </head>
@@ -2334,7 +2444,7 @@ function panelPemeriksaanCek(o) {
   const chips = el("div", { class: "chips" });
   for (const i of f.item) {
     const [j, t, ik] = ST_FILTER[i.hasil] ?? ["unknown", i.hasil, "?"];
-    const b = el("button", { class: "st besar " + j, title: i.nilai + ((i.alasan ?? []).length ? " · " + i.alasan.join("; ") : ""), "aria-label": i.nama + ": " + t }, el("span", { class: "ik", "aria-hidden": "true" }, ik), i.nama + " · " + t);
+    const b = el("button", { class: "st besar " + j, title: i.nilai + ((i.alasan ?? []).length ? " · " + i.alasan.join("; ") : ""), "aria-label": i.nama + ": " + t }, el("span", { class: "ik", "aria-hidden": "true" }, ik), el("span", null, el("span", { class: "nm" }, i.nama), el("span", { class: "pisah" }, " · "), el("span", { class: "stt" }, t)));
     b.onclick = () => { rinci.open = true; const sasaran = rinci.querySelector('[data-kunci="' + i.kunci + '"]'); if (sasaran) sasaran.scrollIntoView({ block: "nearest" }); };
     chips.append(b);
   }
