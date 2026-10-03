@@ -500,7 +500,7 @@ export function labelSumberWallet(a: { sumber: string[]; kol: KonteksKol | null;
   return t.join(" · ");
 }
 export const CATATAN_PNL30 = "* PnL 30h = perkiraan GMGN wallet_stats 30 hari (bisa menggelembung); boss menilai lewat PnL Calendar bulanan.";
-export const CATATAN_VONIS = "Kualitas = vonis NILAI-POSISI-1 per chain (nilai posisi, untung belum dijual & terealisasi 30 h seperti aplikasi Fomo; beli & transfer masuk = perolehan; token sampah tanpa likuiditas/honeypot/airdrop tidak dihitung). ✅ untung (bagus) · 🎯 untung 1 token · ⏳ belum jual · 📉 rugi · ❔ belum dinilai/ternilai · ⌛ kedaluwarsa.";
+export const CATATAN_VONIS = "Kualitas = vonis NILAI-POSISI-1 per chain (token aktif 40 hari terakhir, histori penuh per token: nilai posisi, untung belum dijual & terealisasi 40 h seperti aplikasi Fomo; beli & transfer masuk = perolehan; token sampah tanpa likuiditas/honeypot/airdrop tidak dihitung). ✅ untung (bagus) · 🎯 untung 1 token · ⏳ belum jual · 📉 rugi · ❔ belum dinilai/ternilai · ⌛ kedaluwarsa.";
 
 /** " MC $100 rb→$150 rb +50 %" (kosong bila MC masuk & kini tak diketahui). */
 const teksMc = (b: BeliWallet): string => (b.mcMasuk === null && b.mcKini === null ? "" : ` MC ${usdId(b.mcMasuk)}→${usdId(b.mcKini)}${b.untungPct !== null ? ` ${pctId(b.untungPct)}` : ""}`);

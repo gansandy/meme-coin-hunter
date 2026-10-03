@@ -148,8 +148,8 @@ console.log("== vonis handle per chain (murni) ==");
   const rod = v("rodotfun");
   uji("blokir tapi kolIkut (rodotfun) → BAGUS 'pilihan boss (kolIkut)' + vonis ditampilkan (belum dinilai)", rod.vonis === "BAGUS" && rod.asal[0] === "pilihan boss (kolIkut)" && /belum dinilai di solana/.test(rod.asal[1] ?? ""), rod);
   const fr = v("Frank");
-  uji("wallet UNTUNG di chain ini → BAGUS ⭐🔁, kualitas = '✅ untung di solana — nilai posisi …, terealisasi 30 h +$1,0 rb (…) · wallet 7vKG…b6'",
-    fr.vonis === "BAGUS" && fr.ikon === "⭐🔁" && fr.asal[0] === "✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 30 h +$1,0 rb (tanpa token terbaik +$900) · wallet 7vKG…b6" && fr.penilaian?.vonis === "UNTUNG", fr);
+  uji("wallet UNTUNG di chain ini → BAGUS ⭐🔁, kualitas = '✅ untung di solana — nilai posisi …, terealisasi 40 h +$1,0 rb (…) · wallet 7vKG…b6'",
+    fr.vonis === "BAGUS" && fr.ikon === "⭐🔁" && fr.asal[0] === "✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 40 h +$1,0 rb (tanpa token terbaik +$900) · wallet 7vKG…b6" && fr.penilaian?.vonis === "UNTUNG", fr);
   const q = v("quanterty");
   uji("UNTUNG + kelas A → BAGUS karena wallet; kelas A hanya KETERANGAN statistik", q.vonis === "BAGUS" && q.keterangan?.[0] === "🅰 statistik harga sesudah alert: kelas A (runner 44%, n25)" && q.asal.includes(q.keterangan[0]!), q);
   const qTanpa = vonisHandle("quanterty", "solana", k, new Map());
@@ -173,7 +173,7 @@ console.log("== vonis handle per chain (murni) ==");
   uji("tidak dikenal mana pun → TAK DIKENAL, labelVonis = '❔ belum dinilai di solana (…)'", labelVonis(v("siapaini")) === "❔ belum dinilai di solana: wallet solana belum dikenal", labelVonis(v("siapaini")));
   const t = teksIdentitas("quanterty", q, { handleX: "quanterty", handleFomo: "quanterty", xTerkonfirmasi: true, sumberRoster: "fomoscan", statusRoster: "valid", hit72: 0.4, rank30: 12, pnl30: 34_000, followers: 5000 }, ["copyfomo", "degentape", "copyfomo"]);
   uji("teksIdentitas: identitas (KOL dari mana) · kualitas per chain dengan angka · statistik · feed · X ✔ · Fomo",
-    t === "⭐🔁 quanterty — ✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 30 h +$1,0 rb (tanpa token terbaik +$900) · wallet 7vKG…b6 · 🅰 statistik harga sesudah alert: kelas A (runner 44%, n25) · via copyfomo+degentape · X @quanterty ✔ · Fomo #12 (30 h +$34,0rb)", t);
+    t === "⭐🔁 quanterty — ✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 40 h +$1,0 rb (tanpa token terbaik +$900) · wallet 7vKG…b6 · 🅰 statistik harga sesudah alert: kelas A (runner 44%, n25) · via copyfomo+degentape · X @quanterty ✔ · Fomo #12 (30 h +$34,0rb)", t);
   uji("teksIdentitas meng-escape HTML", teksIdentitas("<b>x", v("siapaini"), null).includes("&lt;b&gt;x"));
 }
 
@@ -211,7 +211,7 @@ console.log("== posisi SATU penerapan (Telegram & /cek) ==");
   uji("saldo tak terbaca → status '?', floating null (bukan dianggap pegang)", cari("taktahu").status === "?" && cari("taktahu").floatingPct === null, cari("taktahu"));
   const tA = teksPosisiWallet(a);
   uji("teks posisi: kategori nama (sumber): MC masuk · modal · floating · status · vonis per chain",
-    tA === "🔁 frankdegods (leaderboard Fomo): masuk MC 200k · modal $1,2rb · floating +100% · 🟢 pegang · ✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 30 h +$1,0 rb (tanpa token terbaik +$900)", tA);
+    tA === "🔁 frankdegods (leaderboard Fomo): masuk MC 200k · modal $1,2rb · floating +100% · 🟢 pegang · ✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 40 h +$1,0 rb (tanpa token terbaik +$900)", tA);
   uji("teks posisi sebagian: 'sebagian dijual (bukan keluar)' + floating $", teksPosisiWallet(b).includes("🟠 sebagian dijual (bukan keluar)") && teksPosisiWallet(b).includes("floating +300% (+$150)"), teksPosisiWallet(b));
   uji("teks posisi keluar: realisasi + 🔴; wallet KOL berlabel 'wallet KOL'", teksPosisiWallet(c).includes("realisasi −$250") && teksPosisiWallet(c).includes("🔴 sudah keluar") && teksPosisiWallet(cari("debubro")).includes("(wallet KOL)"), teksPosisiWallet(c));
   const r = ringkasDompet(pos);

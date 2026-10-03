@@ -8,14 +8,17 @@
 // itu juga memegang "nilai" GMGN ±$4,3 jt token tanpa likuiditas/honeypot (airdrop sampah, mis. PONS palsu/MICRO) yang TIDAK dihitung Fomo.
 //
 // METODE NILAI-POSISI-1 (semua angka dari GMGN wallet_holdings; TIDAK ada lagi kejadian per token / transferIn wallet / relayer):
-//   1. Dua daftar per wallet-chain (hide_airdrop=false, showsmall=true):
-//      (a) POSISI TERBUKA sepanjang masa: sellout=false, tx30d=false, order_by=usd_value desc — berhenti saat SATU HALAMAN seluruhnya
-//          < AMBANG_HALAMAN_TERBUKA_USD ($1) atau next kosong; > MAKS_HALAMAN_TERBUKA / anggaran habis → tak lengkap (DATA_KURANG).
-//      (b) AKTIF 30 HARI: sellout=true, tx30d=true, order_by=last_active_timestamp desc — untung terealisasi & posisi ditutup 30 hari,
-//          dipaginasi dalam anggaran (≤ MAKS_HALAMAN_AKTIF30). Terpotong → periode terealisasi DIPERSEMPIT ke token yang aktif sejak
-//          last_active terlama yang terlihat (urutan menurun: semua token yang lebih baru PASTI ada) — periode < MIN_HARI_TEREALISASI → DATA_KURANG.
-//      Digabung per LEDGER GMGN (mint + start_holding_at; EVM huruf kecil): kunci sama = tumpang tindih kursor / salinan → satu (daftar (a)
-//      didahulukan untuk saldo & usd_value); catatan BERBEDA untuk mint yang sama (ALLINU/NEAR/DKNG/PEPE RugDalio Solana) dijumlahkan.
+//   1. SATU daftar per wallet-chain = JENDELA 40 HARI (perintah pemilik 3 Okt 2026: "ga usah dari awal.. dari 40 hari terakhir saja";
+//      dulu dua daftar — posisi terbuka sepanjang masa + aktif 30 hari — lambat di server, wallet aktif ratusan token):
+//      order_by=last_active_timestamp desc, sellout=true (posisi ditutup ikut), tx30d=false, hide_airdrop=false, showsmall=true.
+//      Paginasi BERHENTI begitu satu halaman memuat token dengan last_active_timestamp < sekarang − JENDELA_HARI (token halaman itu yang
+//      masih ≥ batas tetap dipakai) atau next kosong. > MAKS_HALAMAN_JENDELA / anggaran habis → TERPOTONG: jendela DIPERSEMPIT ke token
+//      yang aktif sejak last_active terlama yang terlihat (urutan menurun: semua token yang lebih baru PASTI ada) — < MIN_HARI → DATA_KURANG.
+//      Token yang terakhir aktif > JENDELA_HARI hari lalu TIDAK DIHITUNG SAMA SEKALI, termasuk posisi terbuka lama (keputusan pemilik);
+//      token di dalam jendela dihitung dengan HISTORI PENUH (realized_profit & modal seumur token, bukan hanya transaksi dalam jendela).
+//      Catatan tanpa last_active_timestamp (tak pernah terlihat di data GMGN nyata) ikut dihitung dan dicatat di cakupan.jendela.tanpaWaktu.
+//      Digabung per LEDGER GMGN (mint + start_holding_at; EVM huruf kecil): kunci sama = tumpang tindih kursor → satu; catatan BERBEDA
+//      untuk mint yang sama (ALLINU/NEAR/DKNG/PEPE RugDalio Solana) dijumlahkan (last_active = terbesar) lalu disaring jendela.
 //   2. Akuntansi per token (sama dengan GMGN & aplikasi Fomo): beli swap DAN transfer masuk = perolehan. modal = history_bought_cost +
 //      history_bought_fee + history_transfer_in_cost. Biaya rata-rata per unit = accu_cost ÷ accu_amount (basis berjalan GMGN — sama
 //      dengan basis realized_profit; benar walau ada beli sesudah jual), cadangan modal ÷ (bought_amount + transfer_in_amount).
@@ -35,13 +38,17 @@
 //      ber-biaya, atau hasil jual material ≥ BUKTI_JUAL_MIN_USD & ≥ BUKTI_JUAL_MIN_PORSI_MODAL × modal). Tak likuid + bukti pasar (rug yang
 //      dibeli swap) = tetap dinilai, nilai kini 0 (rugi nyata tidak hilang). Transfer masuk saja bukan bukti: airdrop spam membawa
 //      transfer_in_cost karangan (RugDalio RH: modal GMGN sampah $22,8 jt). Token quote/stable (USDC, SOL, WETH, …) = kas, bukan posisi.
-//   4. Kontrak bukti: nilaiPosisiUsd, nPosisiTerbuka, terealisasi30hUsd, belumTerealisasiUsd, modalTerbukaUsd, posisiTeratas (8),
-//      konsentrasi, menangPct (token ditutup untung ÷ token ditutup, periode terealisasi), cakupan (halaman, lengkap, sampah, tak lengkap,
-//      keluar tak tercatat, unit tak berlabel, ledger digabung), dataCukup, vonis (urutan spesifikasi): DATA_KURANG | UNTUNG (total > 0,
-//      tanpa token terbaik ≥ 0) | BELUM_JUAL_UNTUNG (total > 0, terealisasi ≤ 0) | UNTUNG_1_TOKEN | RUGI. total = terealisasi periode +
-//      belum terealisasi (bagian yang diketahui). "Terealisasi 30 h" = realized_profit seumur token yang AKTIF dalam periode.
+//   4. Kontrak bukti: nilaiPosisiUsd (posisi terbuka likuid di antara token jendela), nPosisiTerbuka, terealisasi30hUsd (NAMA LAMA demi
+//      kompatibilitas — isinya terealisasi jendela 40 hari), belumTerealisasiUsd, modalTerbukaUsd, posisiTeratas (8), konsentrasi,
+//      menangPct (token ditutup untung ÷ token ditutup, jendela), cakupan (jendela: halaman, lengkap/terpotong, token di luar jendela;
+//      sampah, tak lengkap, keluar tak tercatat, unit tak berlabel, ledger digabung), jendelaHari, dataCukup, vonis (urutan spesifikasi):
+//      DATA_KURANG | UNTUNG (total > 0, tanpa token terbaik ≥ 0) | BELUM_JUAL_UNTUNG (total > 0, terealisasi ≤ 0) | UNTUNG_1_TOKEN | RUGI.
+//      total = terealisasi jendela + belum terealisasi (bagian yang diketahui). "Terealisasi 40 h" = realized_profit seumur token yang AKTIF
+//      dalam jendela.
 // Kode BELI-SENDIRI-3 (relayer, transferIn wallet, kejadian per token, rekonsiliasi campuran) DIHAPUS — tidak ada dua aturan hidup bersamaan;
-// salinan terakhir ada di riwayat git (commit 5520cbc). Panggilan per wallet: hanya wallet_holdings — RugDalio ±4–6 halaman terbuka + ±15–25 halaman aktif 30 hari (perkiraan kepadatan fixture), tanpa wallet_activity.
+// salinan terakhir ada di riwayat git (commit 5520cbc). Kontrak NILAI-POSISI-1 dua daftar (sebelum jendela 40 hari) tetap terbaca
+// (tanpa jendelaHari = periode 30 hari) dan tersegarkan sendiri dalam 24 jam. Panggilan per wallet: hanya wallet_holdings, satu daftar —
+// RugDalio ±20 halaman RH / ±31 halaman Solana sampai batas 40 hari (perkiraan kepadatan fixture), tanpa wallet_activity.
 // Pembatas: satu antrean modul (≥ jeda antar panggilan) + token bucket host bersama + ban host bersama (util/http.ts). Galat sementara di
 // tengah wallet → wallet gagal UTUH, hasil lama tetap. Job `nilai-dompet-chain` (index.ts, jobAman, 120 dtk; config nilaiDompet {aktif, jedaMs}).
 // PEMBACA: penilaianDompet(chain, wallet) = SATU sumber kualitas wallet per chain untuk Telegram, /cek, tab Wallet (walletBagus.ts,
@@ -63,14 +70,13 @@ export const JALUR_HOLDINGS = "/v1/user/wallet_holdings";
 
 /** Jeda minimal antar panggilan GMGN modul ini (satu antrean global). Bawaan; config nilaiDompet.jedaMs menimpanya. */
 export const JEDA_MS = 30_000; // 3 Okt: 10 dtk memicu ban GMGN (jalur bertanda tangan + beban bot)
-/** Daftar posisi terbuka: berhenti saat satu halaman SELURUHNYA bernilai < ini (urut usd_value turun → sisanya lebih kecil). */
-export const AMBANG_HALAMAN_TERBUKA_USD = 1;
-/** Batas halaman daftar posisi terbuka (50 token/halaman); terpotong → nilai posisi tak lengkap → DATA_KURANG. */
-export const MAKS_HALAMAN_TERBUKA = 20;
-/** Batas halaman daftar aktif 30 hari (50 token/halaman); terpotong → periode terealisasi dipersempit (lihat MIN_HARI_TEREALISASI_USULAN). */
-export const MAKS_HALAMAN_AKTIF30 = 60;
-/** Horizon "aktif 30 hari" (GMGN tx30d). */
-export const HORIZON_AKTIF_MS = 30 * 86_400_000;
+const HARI_MS = 86_400_000;
+/** JENDELA penilaian (perintah pemilik 3 Okt 2026): hanya token yang last_active_timestamp-nya dalam JENDELA_HARI hari terakhir yang
+ *  dihitung — posisi terbuka maupun terealisasi; histori per token tetap penuh. Token lebih tua (termasuk posisi terbuka lama) dibuang. */
+export const JENDELA_HARI = 40;
+export const JENDELA_MS = JENDELA_HARI * HARI_MS;
+/** Batas halaman daftar jendela (50 token/halaman); terpotong → jendela dipersempit (lihat MIN_HARI_TEREALISASI_USULAN). */
+export const MAKS_HALAMAN_JENDELA = 60;
 /** Likuiditas pool < ini (USD) atau tidak ada → tidak likuid; sampah bila tanpa bukti pasar nyata (lihat tokenSampah). */
 export const LIKUIDITAS_MIN_USD = 1_000;
 /** USULAN, BELUM TERVALIDASI: penjualan dianggap bukti pasar nyata bila hasil jual ≥ $ ini DAN ≥ PORSI × modal tercatat (airdrop spam
@@ -94,7 +100,7 @@ export const ALAMAT_QUOTE: Record<string, readonly string[]> = {
 };
 /** USULAN, BELUM TERVALIDASI: minimal token dinilai (posisi terbuka + token aktif yang untungnya diketahui) sebelum vonis selain DATA_KURANG. */
 export const MIN_TOKEN_DINILAI_USULAN = 5;
-/** USULAN, BELUM TERVALIDASI: periode terealisasi (daftar aktif 30 hari terpotong) minimal sekian hari. */
+/** USULAN, BELUM TERVALIDASI: jendela yang dipersempit (daftar jendela 40 hari terpotong) minimal sekian hari. */
 export const MIN_HARI_TEREALISASI_USULAN = 7;
 /** USULAN, BELUM TERVALIDASI: bobot token tak dinilai > porsi ini × Σ|untung| token dinilai → DATA_KURANG. */
 export const PORSI_TAK_DINILAI_MAKS_USULAN = 0.25;
@@ -106,12 +112,11 @@ export const MAKS_COBA_429 = 3;
 /** Sesudah MAKS_COBA_429 kali 429 tanpa reset_at: seluruh modul diam selama ini (bukan hanya wallet itu). */
 export const TAHAN_MODUL_429_MS = 15 * 60_000;
 /** Batas watchdog tick `nilai-dompet-chain` (index.ts registerJob batasMs). Anggaran panggilan per wallet diturunkan dari sini. */
-export const BATAS_TICK_MS = 30 * 60_000;
+export const BATAS_TICK_MS = 50 * 60_000; // 3 Okt: jeda 60 dtk + jendela 40 hari wallet padat (±32 halaman) butuh ±45 panggilan
 /** Bagian batas tick yang boleh dipakai satu wallet (sisanya cadangan simpan & jaringan lambat). */
 export const PORSI_ANGGARAN_TICK = 0.8;
 /** Perkiraan lama satu panggilan GMGN di luar jeda (latensi jaringan) untuk menghitung anggaran panggilan. */
 const LATENSI_PANGGIL_MS = 3_000;
-const HARI_MS = 86_400_000;
 
 export const CHAIN_DIDUKUNG = ["solana", "bsc", "robinhood"] as const;
 export type ChainNilai = (typeof CHAIN_DIDUKUNG)[number];
@@ -291,12 +296,14 @@ export function nilaiToken(t: TokenHoldings): NilaiToken {
 
 export type Vonis = "UNTUNG" | "UNTUNG_1_TOKEN" | "BELUM_JUAL_UNTUNG" | "RUGI" | "DATA_KURANG";
 
-/** Satu daftar holdings hasil pengambilan. tsTertua = last_active_timestamp terkecil (detik) di daftar MENTAH (cakupan periode). */
+/** Daftar holdings jendela hasil pengambilan (MENTAH: token halaman batas yang lebih tua dari jendela ikut, disaring ringkasWallet).
+ *  tsTertua = last_active_timestamp terkecil (detik) di daftar mentah (cakupan jendela bila terpotong). lengkap = mencapai batas jendela
+ *  ("lewatJendela") atau next kosong ("habis"); terpotong = "halaman" (> MAKS_HALAMAN_JENDELA) / "anggaran". */
 export interface DaftarHoldings {
   token: TokenHoldings[];
   lengkap: boolean;
   halaman: number;
-  berhenti?: "habis" | "dibawahAmbang" | "halaman" | "anggaran" | "lewatHorizon";
+  berhenti?: "habis" | "lewatJendela" | "halaman" | "anggaran";
   tsTertua?: number | null;
 }
 
@@ -317,20 +324,23 @@ export interface KontrakBukti {
   chain: string;
   wallet: string;
   fetchedAt: number;
+  /** kalimat periode: "token aktif 40 hari terakhir, histori penuh per token …" (+ catatan bila daftar terpotong) */
   periode: string;
-  /** daftar posisi terbuka lengkap (nama lama dipertahankan) */
+  /** jendela penilaian (hari) — JENDELA_HARI; absen pada kontrak NILAI-POSISI-1 dua daftar lama (= 30 hari) */
+  jendelaHari?: number;
+  /** daftar jendela lengkap sampai batas 40 hari (nama lama dipertahankan) */
   lengkapHalaman: boolean;
-  /** Σ usd_value posisi terbuka likuid (bukan sampah, bukan kas); null bila daftar posisi terbuka tidak diambil. Posisi tanpa harga
-   *  tidak ikut (bobotnya di cakupan.takLengkap) */
+  /** Σ usd_value posisi terbuka likuid (bukan sampah, bukan kas) di antara token jendela; null bila daftar tidak diambil. Posisi tanpa
+   *  harga tidak ikut (bobotnya di cakupan.takLengkap). Posisi terbuka yang terakhir aktif > 40 hari lalu TIDAK ikut (keputusan pemilik) */
   nilaiPosisiUsd: number | null;
   /** posisi terbuka likuid bernilai ≥ MIN_NILAI_POSISI_USD */
   nPosisiTerbuka: number;
   /** token quote/stable likuid (USDC, SOL, WETH, …) — kas, bukan posisi; null bila ada kas yang nilainya tak diketahui */
   kasUsd: number | null;
-  /** Σ terealisasi TERCATAT token aktif dalam periode (realized seumur token yang disentuh dalam periode — lihat `periode`); null bila
-   *  daftar aktif tidak diambil. Hasil unit yang keluar tanpa catatan TIDAK di sini: bobotnya di cakupan.keluarTakTercatat */
+  /** NAMA LAMA (kompatibilitas): Σ terealisasi TERCATAT token aktif dalam JENDELA 40 hari (realized seumur token — lihat `periode`);
+   *  null bila daftar tidak diambil. Hasil unit yang keluar tanpa catatan TIDAK di sini: bobotnya di cakupan.keluarTakTercatat */
   terealisasi30hUsd: number | null;
-  /** hari yang tercakup periode terealisasi (30 bila daftar aktif lengkap) */
+  /** hari yang tercakup jendela (JENDELA_HARI bila daftar lengkap; lebih pendek bila terpotong) */
   periodeHari: number | null;
   belumTerealisasiUsd: number | null;
   modalTerbukaUsd: number | null;
@@ -344,12 +354,16 @@ export interface KontrakBukti {
     /** total untung tanpa token terbaik */
     untungTanpaTerbaikUsd: number | null;
   };
-  /** token ditutup untung ÷ token ditutup (periode terealisasi), % — hanya token yang SEMUA unit keluarnya tercatat */
+  /** token ditutup untung ÷ token ditutup (jendela), % — hanya token yang SEMUA unit keluarnya tercatat */
   menangPct: number | null;
   nTokenDitutup: number;
   cakupan: {
-    terbuka: { halaman: number; lengkap: boolean; berhenti: string | null };
-    aktif30: { halaman: number; lengkap: boolean; berhenti: string | null; dariTs: number | null } | null;
+    /** daftar jendela: halaman diambil, lengkap/terpotong (berhenti: lewatJendela | habis | halaman | anggaran), awal jendela efektif (detik);
+     *  luarJendela = token (ledger digabung) yang terakhir aktif sebelum awal jendela — terambil di halaman batas, TIDAK dihitung */
+    jendela: {
+      hari: number; dariTs: number | null; halaman: number; lengkap: boolean; terpotong: boolean; berhenti: string | null;
+      luarJendela: { nToken: number; nilaiGmgnUsd: number }; tanpaWaktu: number;
+    } | null;
     /** token sampah dibuang: nilai menurut GMGN & modal tercatat GMGN (rug beli Fomo Robinhood yang tak pernah dijual bisa ada di sini) */
     sampah: { nToken: number; nilaiGmgnUsd: number; modalGmgnUsd: number };
     /** token bukan sampah yang (sebagian) untungnya tak diketahui — bobot ketidakpastian (lihat header langkah 2) */
@@ -364,7 +378,7 @@ export interface KontrakBukti {
     ledgerDigabung: number;
     /** sumber angka terealisasi token aktif: realized_profit GMGN vs rumus cadangan */
     sumberTerealisasi: { gmgn: number; rumus: number };
-    /** panggilan GMGN wallet ini (holdings terbuka + aktif 30 hari) */
+    /** panggilan GMGN wallet ini (halaman holdings jendela 40 hari) */
     panggilan: number;
     catatan: string;
   };
@@ -372,13 +386,13 @@ export interface KontrakBukti {
   vonis: Vonis;
   alasan: string[];
   // ── nama lama (pembaca & kolom DB dompet_nilai_chain) ──
-  /** = terealisasi30hUsd */
+  /** = terealisasi30hUsd (jendela 40 hari) */
   terealisasiUsd: number | null;
   /** = modalTerbukaUsd */
   modalUsd: number | null;
   /** token dinilai BERMAKNA (|untung| ≥ $1, nilai ≥ $1 atau modal ≥ $1; debu tidak dihitung) */
   nTokenDinilai: number;
-  /** token aktif dinilai yang punya unit keluar (jual/transfer keluar) */
+  /** token jendela dinilai yang punya unit keluar (jual/transfer keluar) */
   nTokenTerjual: number;
   /** = konsentrasi.untungTanpaTerbaikUsd (0 bila tak diketahui) */
   tanpaTerbaikUsd: number;
@@ -388,11 +402,9 @@ export interface KontrakBukti {
 
 export interface InputRingkas {
   chain: string; wallet: string; fetchedAt: number;
-  /** daftar (a) posisi terbuka */
-  terbuka?: DaftarHoldings | null;
-  /** daftar (b) aktif 30 hari */
-  aktif30?: DaftarHoldings | null;
-  /** BENTUK LAMA (uji & pemanggil lama): satu daftar yang dipakai sebagai (a) DAN (b), lengkap = lengkapHalaman */
+  /** daftar jendela 40 hari (mentah; disaring last_active ≥ awal jendela di sini) */
+  jendela?: DaftarHoldings | null;
+  /** BENTUK LAMA (uji & pemanggil lama): satu daftar sebagai daftar jendela, lengkap = lengkapHalaman */
   token?: TokenHoldings[];
   lengkapHalaman?: boolean;
   /** diabaikan (BELI-SENDIRI-3: kejadian per token) — dibiarkan supaya pemanggil lama tetap terkompilasi */
@@ -436,45 +448,48 @@ export function gabungLedger(daftar: TokenHoldings[]): TokenHoldings {
   return out;
 }
 
-/** FUNGSI MURNI: gabung dua daftar per alamat token tanpa dobel. Per kunci ledger (mint|start_holding_at): satu catatan, daftar terbuka
- *  didahulukan (data posisi kini). Ledger berbeda untuk mint yang sama dijumlahkan (gabungLedger). nLedger = ledger yang dijumlahkan. */
-export function gabungDaftar(chain: string, terbuka: TokenHoldings[], aktif30: TokenHoldings[]): Array<{ t: TokenHoldings; diTerbuka: boolean; diAktif: boolean; nLedger: number }> {
-  const ledger = new Map<string, { t: TokenHoldings; diTerbuka: boolean; diAktif: boolean }>();
-  for (const t of terbuka) { const k = kunciLedger(chain, t); if (kunciToken(chain, t) && !ledger.has(k)) ledger.set(k, { t, diTerbuka: true, diAktif: false }); }
-  const sudahA = new Set<string>();
-  for (const t of aktif30) {
-    if (!kunciToken(chain, t)) continue;
-    const k = kunciLedger(chain, t);
-    if (sudahA.has(k)) continue; // tumpang tindih kursor di daftar aktif
-    sudahA.add(k);
-    const ada = ledger.get(k);
-    if (ada) ada.diAktif = true; else ledger.set(k, { t, diTerbuka: false, diAktif: true });
-  }
-  const perMint = new Map<string, Array<{ t: TokenHoldings; diTerbuka: boolean; diAktif: boolean }>>();
-  for (const x of ledger.values()) { const m = kunciToken(chain, x.t); const l = perMint.get(m); if (l) l.push(x); else perMint.set(m, [x]); }
-  return [...perMint.values()].map((l) => ({ t: gabungLedger(l.map((x) => x.t)), diTerbuka: l.some((x) => x.diTerbuka), diAktif: l.some((x) => x.diAktif), nLedger: l.length }));
+/** FUNGSI MURNI: daftar jendela → satu catatan per mint tanpa dobel. Kunci ledger (mint|start_holding_at) sama = tumpang tindih kursor →
+ *  satu (yang pertama). Ledger berbeda untuk mint yang sama dijumlahkan (gabungLedger). nLedger = ledger yang dijumlahkan. */
+export function gabungDaftar(chain: string, daftar: TokenHoldings[]): Array<{ t: TokenHoldings; nLedger: number }> {
+  const ledger = new Map<string, TokenHoldings>();
+  for (const t of daftar) { const k = kunciLedger(chain, t); if (kunciToken(chain, t) && !ledger.has(k)) ledger.set(k, t); }
+  const perMint = new Map<string, TokenHoldings[]>();
+  for (const t of ledger.values()) { const m = kunciToken(chain, t); const l = perMint.get(m); if (l) l.push(t); else perMint.set(m, [t]); }
+  return [...perMint.values()].map((l) => ({ t: gabungLedger(l), nLedger: l.length }));
 }
+
+/** Awal jendela (detik epoch) untuk waktu pengambilan fetchedAt (ms). */
+export const batasJendelaTs = (fetchedAt: number): number => Math.floor((fetchedAt - JENDELA_MS) / 1000);
 
 /** FUNGSI MURNI: ringkas satu wallet-chain → KONTRAK BUKTI. */
 export function ringkasWallet(inp: InputRingkas): KontrakBukti {
-  const lama = inp.token !== undefined && inp.terbuka === undefined && inp.aktif30 === undefined;
+  const lama = inp.token !== undefined && inp.jendela === undefined;
   const lengkapLama = inp.lengkapHalaman !== false;
-  const dT: DaftarHoldings | null = lama ? { token: inp.token!, lengkap: lengkapLama, halaman: 1, berhenti: lengkapLama ? "habis" : "halaman" } : inp.terbuka ?? null;
-  const dAMentah: DaftarHoldings | null = lama ? { token: inp.token!, lengkap: lengkapLama, halaman: 1, berhenti: lengkapLama ? "habis" : "halaman" } : inp.aktif30 ?? null;
-  // daftar aktif yang tak satu halaman pun terambil (anggaran habis) = tidak diambil → terealisasi null (BUKAN 0)
-  const dA: DaftarHoldings | null = dAMentah && (dAMentah.lengkap || dAMentah.halaman > 0) ? dAMentah : null;
-  const horizonTs = Math.floor((inp.fetchedAt - HORIZON_AKTIF_MS) / 1000);
-  // periode terealisasi: daftar aktif lengkap → 30 hari; terpotong → sejak last_active terlama yang terlihat (urutan menurun)
+  const dMentah: DaftarHoldings | null = lama ? { token: inp.token!, lengkap: lengkapLama, halaman: 1, berhenti: lengkapLama ? "habis" : "halaman" } : inp.jendela ?? null;
+  // daftar yang tak satu halaman pun terambil (anggaran habis) = tidak diambil → semua angka null (BUKAN 0)
+  const dJ: DaftarHoldings | null = dMentah && (dMentah.lengkap || dMentah.halaman > 0) ? dMentah : null;
+  const batasTs = batasJendelaTs(inp.fetchedAt);
+  // awal jendela efektif: lengkap → batas 40 hari; terpotong → sejak last_active terlama yang terlihat (urutan menurun)
   let dariTs: number | null = null;
-  if (dA) {
-    if (dA.lengkap) dariTs = horizonTs;
+  if (dJ) {
+    if (dJ.lengkap) dariTs = batasTs;
     else {
-      const ts = dA.tsTertua ?? (dA.token.map((t) => n0(t.last_active_timestamp)).filter((x) => x > 0).reduce((a, b) => Math.min(a, b), Infinity));
-      dariTs = ts !== null && Number.isFinite(ts) && ts > 0 ? Math.max(horizonTs, ts) : null;
+      const ts = dJ.tsTertua ?? (dJ.token.map((t) => n0(t.last_active_timestamp)).filter((x) => x > 0).reduce((a, b) => Math.min(a, b), Infinity));
+      dariTs = ts !== null && Number.isFinite(ts) && ts > 0 ? Math.max(batasTs, ts) : null;
     }
   }
-  const periodeHari = dariTs === null ? null : Math.min(30, Math.max(0, (inp.fetchedAt / 1000 - dariTs) / 86_400));
-  const gabung = gabungDaftar(inp.chain, dT?.token ?? [], dA?.token ?? []);
+  const periodeHari = dariTs === null ? null : Math.min(JENDELA_HARI, Math.max(0, (inp.fetchedAt / 1000 - dariTs) / 86_400));
+  // saring jendela SESUDAH ledger digabung (last_active = terbesar): token yang terakhir aktif sebelum awal jendela TIDAK dihitung sama
+  // sekali (posisi terbuka lama juga — keputusan pemilik); catatan tanpa waktu ikut (hadir di daftar jendela)
+  const luar = { nToken: 0, nilaiGmgnUsd: 0 };
+  let tanpaWaktu = 0;
+  const gabung = gabungDaftar(inp.chain, dJ?.token ?? []).filter(({ t }) => {
+    const ts = n0(t.last_active_timestamp);
+    if (!(ts > 0)) { tanpaWaktu++; return dariTs !== null; }
+    if (dariTs !== null && ts >= dariTs) return true;
+    luar.nToken++; luar.nilaiGmgnUsd += Math.max(0, n0(t.usd_value));
+    return false;
+  });
 
   const sampah = { nToken: 0, nilaiGmgnUsd: 0, modalGmgnUsd: 0 };
   // ketidakpastian per token (satu entri per token, sebab digabung)
@@ -489,16 +504,14 @@ export function ringkasWallet(inp: InputRingkas): KontrakBukti {
   type Baris = { t: TokenHoldings; v: NilaiToken; aktif: boolean; untung: number; bagTer: number | null; bagBelum: number | null; ragu: number };
   const dinilai: Baris[] = [];
   const posisi: Array<{ t: TokenHoldings; v: NilaiToken }> = [];
-  for (const { t, diAktif, nLedger } of gabung) {
+  for (const { t, nLedger } of gabung) {
     const quote = tokenQuote(inp.chain, t.token?.token_address, t.token?.symbol);
     if (tokenSampah(t)) { sampah.nToken++; sampah.nilaiGmgnUsd += Math.max(0, n0(t.usd_value)); sampah.modalGmgnUsd += modalSeumur(t); continue; }
     const v = nilaiToken(t);
     if (quote) { if (v.saldo > 0) { if (v.nilaiUsd === null) kasTak = true; else kas += v.nilaiUsd; } continue; }
     if (nLedger > 1) ledgerDigabung += nLedger;
-    // aktif dalam periode = last_active ≥ awal periode (catatan tanpa waktu: hadir di daftar aktif). Token lama di halaman batas
-    // daftar aktif (lewatHorizon) TIDAK ikut.
-    const ts = n0(t.last_active_timestamp);
-    const aktif = dariTs !== null && (ts > 0 ? ts >= dariTs : diAktif);
+    // semua token di sini aktif dalam jendela (disaring di atas): terealisasi seumur token ikut, posisi terbuka ikut nilai posisi
+    const aktif = true;
     const terbuka = v.saldo > 0;
     if (terbuka && !tokenLikuid(t)) tanpaLikDijual++;
     if (terbuka) {
@@ -541,11 +554,11 @@ export function ringkasWallet(inp: InputRingkas): KontrakBukti {
     // token dinilai = ada bagian untung yang diketahui (bagian yang tak diketahui berada di bobot ketidakpastian, tidak dihitung 0)
     if ((terbuka || aktif) && (bagTer !== null || bagBelum !== null)) dinilai.push({ t, v, aktif, untung: (bagTer ?? 0) + (bagBelum ?? 0), bagTer, bagBelum, ragu });
   }
-  const terealisasi30h = dA === null ? null : terealisasi;
-  const belumTotal = posisi.length === 0 ? (dT ? 0 : null) : nBelumDiketahui > 0 ? belum : null;
-  const nilaiPosisiUsd = dT ? nilaiPosisi : null;
-  // modal terbuka: tanpa posisi = 0 (daftar terbuka diambil); ada posisi tetapi tak satu pun modalnya diketahui = null (BUKAN 0)
-  const modalTerbukaTotal = posisi.length === 0 ? (dT ? 0 : null) : nModalDiketahui > 0 ? modalTerbuka : null;
+  const terealisasi30h = dJ === null ? null : terealisasi;
+  const belumTotal = posisi.length === 0 ? (dJ ? 0 : null) : nBelumDiketahui > 0 ? belum : null;
+  const nilaiPosisiUsd = dJ ? nilaiPosisi : null;
+  // modal terbuka: tanpa posisi = 0 (daftar diambil); ada posisi tetapi tak satu pun modalnya diketahui = null (BUKAN 0)
+  const modalTerbukaTotal = posisi.length === 0 ? (dJ ? 0 : null) : nModalDiketahui > 0 ? modalTerbuka : null;
 
   // posisi teratas (nilai turun; tanpa harga di akhir)
   const urutPosisi = [...posisi].sort((a, b) => (b.v.nilaiUsd ?? -1) - (a.v.nilaiUsd ?? -1));
@@ -574,11 +587,10 @@ export function ringkasWallet(inp: InputRingkas): KontrakBukti {
   const topTak = [...tak].sort((a, b) => b.bobotUsd - a.bobotUsd).slice(0, 5).map((x) => ({ ...x, bobotUsd: bulat(x.bobotUsd) }));
 
   const alasanCukup: string[] = [];
-  if (!dT) alasanCukup.push("daftar posisi terbuka tidak diambil");
-  else if (!dT.lengkap) alasanCukup.push(`daftar posisi terbuka terpotong (${dT.berhenti === "anggaran" ? "anggaran panggilan habis" : `> ${MAKS_HALAMAN_TERBUKA} halaman`}) — nilai posisi tak lengkap`);
-  if (!dA) alasanCukup.push("daftar token aktif 30 hari tidak diambil — untung terealisasi tak diketahui");
-  else if (periodeHari === null) alasanCukup.push("daftar token aktif 30 hari terpotong tanpa tanggal aktivitas — periode terealisasi tak diketahui");
-  else if (periodeHari < MIN_HARI_TEREALISASI_USULAN) alasanCukup.push(`daftar token aktif 30 hari terpotong: periode terealisasi ${periodeHari.toFixed(1)} hari < ${MIN_HARI_TEREALISASI_USULAN} hari (ambang usulan)`);
+  const sebabPotong = dJ?.berhenti === "anggaran" ? "anggaran panggilan habis" : `> ${MAKS_HALAMAN_JENDELA} halaman`;
+  if (!dJ) alasanCukup.push(`daftar token ${JENDELA_HARI} hari tidak diambil — nilai posisi & untung tak diketahui`);
+  else if (periodeHari === null) alasanCukup.push(`daftar token ${JENDELA_HARI} hari terpotong (${sebabPotong}) tanpa tanggal aktivitas — jendela tak diketahui`);
+  else if (periodeHari < MIN_HARI_TEREALISASI_USULAN) alasanCukup.push(`daftar token ${JENDELA_HARI} hari terpotong (${sebabPotong}): jendela ${periodeHari.toFixed(1)} hari < ${MIN_HARI_TEREALISASI_USULAN} hari (ambang usulan)`);
   if (nBermakna < MIN_TOKEN_DINILAI_USULAN) alasanCukup.push(`token dinilai ${nBermakna} < ${MIN_TOKEN_DINILAI_USULAN} (ambang usulan)`);
   if (takTerlaluBesar) alasanCukup.push(`ketidakpastian berbobot $${Math.round(bobotTak).toLocaleString("id-ID")} > ${PORSI_TAK_DINILAI_MAKS_USULAN * 100} % dari Σ|untung| pasti $${Math.round(bobotDinilai).toLocaleString("id-ID")} (terbesar: ${topTak.slice(0, 3).map((x) => `${x.simbol ?? x.token.slice(0, 6)} — ${x.sebab}`).join("; ")})`);
   const dataCukup = { ok: alasanCukup.length === 0, alasan: alasanCukup,
@@ -599,11 +611,16 @@ export function ringkasWallet(inp: InputRingkas): KontrakBukti {
   if (keluarTak.nToken) alasan.push(`${keluarTak.nToken} token keluar tanpa catatan jual/transfer (modal $${Math.round(keluarTak.modalUsd).toLocaleString("id-ID")}, hasil tak diketahui — tidak dihitung 0)`);
   if (berlabel.nToken) alasan.push(`${berlabel.nToken} token dengan unit tak berlabel (modal perkiraan biaya rata-rata), nilai $${Math.round(berlabel.nilaiUsd).toLocaleString("id-ID")}, bobot asumsi $${Math.round(berlabel.bobotUsd).toLocaleString("id-ID")}`);
   if (sampah.nToken) alasan.push(`${sampah.nToken} token sampah dibuang (tanpa likuiditas/honeypot, tanpa bukti pasar), nilai GMGN $${Math.round(sampah.nilaiGmgnUsd).toLocaleString("id-ID")}, modal GMGN $${Math.round(sampah.modalGmgnUsd).toLocaleString("id-ID")}`);
+  if (luar.nToken) alasan.push(`${luar.nToken} token terakhir aktif sebelum awal jendela ${JENDELA_HARI} hari (halaman batas) — tidak dihitung (nilai GMGN $${Math.round(luar.nilaiGmgnUsd).toLocaleString("id-ID")})`);
 
-  const periode = `nilai posisi: semua posisi terbuka likuid (sellout=false, tx30d=false); terealisasi: realized_profit TERCATAT seumur token yang aktif ${periodeHari === null ? "?" : periodeHari >= 30 ? "30" : periodeHari.toFixed(1)} hari terakhir (GMGN tx30d${dA && !dA.lengkap ? ", daftar terpotong" : ""}) — bukan hanya penjualan dalam periode itu`;
+  const terpotong = !!dJ && !dJ.lengkap;
+  const periode = `token aktif ${JENDELA_HARI} hari terakhir, histori penuh per token`
+    + (terpotong ? ` — DAFTAR TERPOTONG (${sebabPotong}, ${dJ!.halaman} halaman): jendela dipersempit ke token aktif ${periodeHari === null ? "?" : periodeHari.toFixed(1)} hari terakhir` : "")
+    + `; nilai posisi = posisi terbuka likuid di antara token itu; terealisasi = realized_profit TERCATAT seumur token itu (bukan hanya penjualan dalam jendela); `
+    + `token yang terakhir aktif > ${JENDELA_HARI} hari lalu (termasuk posisi terbuka lama) TIDAK dihitung — keputusan pemilik 3 Okt 2026`;
   const untungTerbaik = terbaik ? { simbol: terbaik.t.token?.symbol ?? null, token: String(terbaik.t.token?.token_address ?? ""), untungUsd: bulat(terbaik.untung) } : null;
   return {
-    metodeVersi: METODE_VERSI, chain: inp.chain, wallet: inp.wallet, fetchedAt: inp.fetchedAt, periode, lengkapHalaman: !!dT?.lengkap,
+    metodeVersi: METODE_VERSI, chain: inp.chain, wallet: inp.wallet, fetchedAt: inp.fetchedAt, periode, jendelaHari: JENDELA_HARI, lengkapHalaman: !!dJ?.lengkap,
     nilaiPosisiUsd: bulatN(nilaiPosisiUsd), nPosisiTerbuka: nPosisi, kasUsd: kasTak ? null : bulat(kas),
     terealisasi30hUsd: bulatN(terealisasi30h), periodeHari: periodeHari === null ? null : bulat(periodeHari),
     belumTerealisasiUsd: bulatN(belumTotal), modalTerbukaUsd: bulatN(modalTerbukaTotal),
@@ -615,13 +632,13 @@ export function ringkasWallet(inp: InputRingkas): KontrakBukti {
     },
     menangPct: ditutup.length ? (menang / ditutup.length) * 100 : null, nTokenDitutup: ditutup.length,
     cakupan: {
-      terbuka: { halaman: dT?.halaman ?? 0, lengkap: !!dT?.lengkap, berhenti: dT?.berhenti ?? null },
-      aktif30: dAMentah ? { halaman: dAMentah.halaman, lengkap: dAMentah.lengkap, berhenti: dAMentah.berhenti ?? null, dariTs } : null,
+      jendela: dMentah ? { hari: JENDELA_HARI, dariTs, halaman: dMentah.halaman, lengkap: dMentah.lengkap, terpotong: !dMentah.lengkap, berhenti: dMentah.berhenti ?? null,
+        luarJendela: { nToken: luar.nToken, nilaiGmgnUsd: bulat(luar.nilaiGmgnUsd) }, tanpaWaktu } : null,
       sampah: { nToken: sampah.nToken, nilaiGmgnUsd: bulat(sampah.nilaiGmgnUsd), modalGmgnUsd: bulat(sampah.modalGmgnUsd) },
       takLengkap: { nToken: tak.length, nilaiUsd: bulat(takNilai), bobotUsd: bulat(bobotTak), top: topTak },
       unitTakBerlabel: { nToken: berlabel.nToken, nilaiUsd: bulat(berlabel.nilaiUsd), bobotUsd: bulat(berlabel.bobotUsd) },
       keluarTakTercatat: { nToken: keluarTak.nToken, modalUsd: bulat(keluarTak.modalUsd) },
-      tanpaLikuiditasDijual: tanpaLikDijual, ledgerDigabung, sumberTerealisasi: sumberTer, panggilan: inp.panggilan ?? (dT?.halaman ?? 0) + (dAMentah?.halaman ?? 0),
+      tanpaLikuiditasDijual: tanpaLikDijual, ledgerDigabung, sumberTerealisasi: sumberTer, panggilan: inp.panggilan ?? dMentah?.halaman ?? 0,
       catatan: "beli swap & transfer masuk = perolehan (seperti GMGN & aplikasi Fomo); token sampah (likuiditas < $1.000/tidak ada atau honeypot tak pernah dijual, tanpa beli swap/jual material) dibuang dari semua angka; kas (USDC/SOL/WETH…) bukan posisi; unit keluar tanpa catatan & unit tanpa catatan masuk = ketidakpastian (bobot), bukan 0",
     },
     dataCukup, vonis, alasan,
@@ -750,60 +767,54 @@ export async function panggilGmgn(req: PermintaanGmgn, o: OpsiAmbil): Promise<Re
 
 const kursorBerikut = (d: Record<string, unknown>): string => (typeof d.next === "string" ? d.next : d.next ? String(d.next) : "");
 
-export type JenisDaftar = "terbuka" | "aktif30";
-
-/** Query holdings per jenis daftar (lihat header langkah 1). */
-export function queryHoldings(chain: ChainNilai, wallet: string, jenis: JenisDaftar): Record<string, string | number> {
-  return jenis === "terbuka"
-    ? { chain: chainApi(chain), wallet_address: wallet, limit: 50, order_by: "usd_value", direction: "desc", hide_airdrop: "false", tx30d: "false", sellout: "false", showsmall: "true" }
-    : { chain: chainApi(chain), wallet_address: wallet, limit: 50, order_by: "last_active_timestamp", direction: "desc", hide_airdrop: "false", tx30d: "true", sellout: "true", showsmall: "true" };
+/** Query holdings daftar jendela (lihat header langkah 1): terakhir aktif dulu, posisi ditutup ikut, tanpa saringan 30 hari GMGN. */
+export function queryHoldings(chain: ChainNilai, wallet: string): Record<string, string | number> {
+  return { chain: chainApi(chain), wallet_address: wallet, limit: 50, order_by: "last_active_timestamp", direction: "desc", hide_airdrop: "false", tx30d: "false", sellout: "true", showsmall: "true" };
 }
 
-/** Satu daftar holdings dipaginasi. "terbuka": berhenti saat satu halaman seluruhnya < AMBANG_HALAMAN_TERBUKA_USD atau next kosong
- *  (≤ MAKS_HALAMAN_TERBUKA). "aktif30": sampai next kosong atau halaman memuat aktivitas lebih tua dari horizon 30 hari (≤ MAKS_HALAMAN_AKTIF30).
- *  Anggaran habis → lengkap=false dengan isi sebagian. Gagal (jaringan, 5xx, list bukan array) → lempar (wallet gagal utuh). */
-export async function ambilHoldings(chain: ChainNilai, wallet: string, jenis: JenisDaftar, o: OpsiAmbil, opsi: { maksHalaman?: number; horizonTs?: number } = {}): Promise<DaftarHoldings> {
+/** Daftar jendela dipaginasi (urut last_active turun). BERHENTI (lengkap) begitu satu halaman memuat token dengan last_active_timestamp
+ *  < batasTs ("lewatJendela"; seluruh isi halaman itu disimpan, ringkasWallet membuang yang lebih tua) atau next kosong ("habis").
+ *  > maksHalaman (bawaan MAKS_HALAMAN_JENDELA) → lengkap=false "halaman"; anggaran habis → lengkap=false "anggaran" dengan isi sebagian.
+ *  Gagal (jaringan, 5xx, list bukan array) → lempar (wallet gagal utuh). */
+export async function ambilHoldings(chain: ChainNilai, wallet: string, o: OpsiAmbil, opsi: { batasTs: number; maksHalaman?: number }): Promise<DaftarHoldings> {
   const out: TokenHoldings[] = [];
   const sudah = new Set<string>();
-  const maks = opsi.maksHalaman ?? (jenis === "terbuka" ? MAKS_HALAMAN_TERBUKA : MAKS_HALAMAN_AKTIF30);
+  const maks = opsi.maksHalaman ?? MAKS_HALAMAN_JENDELA;
   let cursor = "", halaman = 0, tsTertua: number | null = null;
   const hasil = (lengkap: boolean, berhenti: NonNullable<DaftarHoldings["berhenti"]>): DaftarHoldings => ({ token: out, lengkap, halaman, berhenti, tsTertua });
   for (;;) {
     if (halaman >= maks) return hasil(false, "halaman");
-    const query = queryHoldings(chain, wallet, jenis);
+    const query = queryHoldings(chain, wallet);
     if (cursor) query.cursor = cursor;
     let d: Record<string, unknown>;
     try { d = await panggilGmgn({ jalur: JALUR_HOLDINGS, bertandaTangan: true, query }, o); }
     catch (err) { if (err instanceof AnggaranHabis) return hasil(false, "anggaran"); throw err; }
     halaman++;
-    if (!Array.isArray(d.list)) throw new Error(`bentuk respons ${JALUR_HOLDINGS}: list bukan array (${jenis} halaman ${halaman})`);
+    if (!Array.isArray(d.list)) throw new Error(`bentuk respons ${JALUR_HOLDINGS}: list bukan array (halaman ${halaman})`);
     const list = d.list as TokenHoldings[];
-    let semuaDiBawah = list.length > 0, lewatHorizon = false;
+    let lewatJendela = false;
     for (const t of list) {
       const ts = n0(t.last_active_timestamp);
-      if (ts > 0) { tsTertua = tsTertua === null ? ts : Math.min(tsTertua, ts); if (opsi.horizonTs && ts < opsi.horizonTs) lewatHorizon = true; }
-      if ((n(t.usd_value) ?? 0) >= AMBANG_HALAMAN_TERBUKA_USD) semuaDiBawah = false;
+      if (ts > 0) { tsTertua = tsTertua === null ? ts : Math.min(tsTertua, ts); if (ts < opsi.batasTs) lewatJendela = true; }
       // tumpang tindih kursor = kunci LEDGER sama (mint|start_holding_at); catatan berbeda untuk mint yang sama = ledger lain → disimpan
       const k = kunciToken(chain, t) ? kunciLedger(chain, t) : "";
       if (k && sudah.has(k)) continue;
       if (k) sudah.add(k);
       out.push(t);
     }
+    if (lewatJendela) return hasil(true, "lewatJendela");
     cursor = kursorBerikut(d);
     if (!cursor || !list.length) return hasil(true, "habis");
-    if (jenis === "terbuka" && semuaDiBawah) return hasil(true, "dibawahAmbang");
-    if (jenis === "aktif30" && lewatHorizon) return hasil(true, "lewatHorizon");
   }
 }
 
-/** Ambil & ringkas satu wallet-chain: daftar posisi terbuka lalu daftar aktif 30 hari (anggaran bersama). Melempar bila pengambilan gagal
- *  sementara atau tick harus berhenti (wallet gagal UTUH, hasil lama tetap). */
+/** Ambil & ringkas satu wallet-chain: SATU daftar jendela 40 hari (anggaran wallet). Melempar bila pengambilan gagal sementara atau tick
+ *  harus berhenti (wallet gagal UTUH, hasil lama tetap). */
 export async function nilaiSatuWallet(chain: ChainNilai, wallet: string, o: OpsiAmbil): Promise<KontrakBukti> {
   const fetchedAt = o.kini();
-  const terbuka = await ambilHoldings(chain, wallet, "terbuka", o);
-  const aktif30 = await ambilHoldings(chain, wallet, "aktif30", o, { horizonTs: Math.floor((fetchedAt - HORIZON_AKTIF_MS) / 1000) });
-  if (!terbuka.lengkap || !aktif30.lengkap) logger.info(`nilai-dompet-chain: ${chain} ${wallet} terbuka ${terbuka.halaman} hal (${terbuka.berhenti}), aktif30 ${aktif30.halaman} hal (${aktif30.berhenti})`);
-  return ringkasWallet({ chain, wallet, fetchedAt, terbuka, aktif30, panggilan: terbuka.halaman + aktif30.halaman });
+  const jendela = await ambilHoldings(chain, wallet, o, { batasTs: batasJendelaTs(fetchedAt) });
+  if (!jendela.lengkap) logger.info(`nilai-dompet-chain: ${chain} ${wallet} daftar ${JENDELA_HARI} hari terpotong — ${jendela.halaman} hal (${jendela.berhenti}), jendela dipersempit`);
+  return ringkasWallet({ chain, wallet, fetchedAt, jendela, panggilan: jendela.halaman });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -820,34 +831,41 @@ function kvJson<T>(db: Database.Database, kunci: string, cadangan: T): T {
 const daftarKv = (v: unknown): Array<{ chain?: string; wallet?: string }> =>
   (Array.isArray(v) ? v : v && typeof v === "object" ? Object.values(v as Record<string, unknown>) : []).filter((x): x is { chain?: string; wallet?: string } => !!x && typeof x === "object");
 
-/** Kandidat wallet-chain, urutan = prioritas antre untuk wallet yang belum pernah dinilai (sort stabil di antreDompetChain):
- *  kv dompet_pilihan ∪ config dompetPilihan.wallets (keduanya `prioritas`) ∪ kv dompet_roster ∪ fomo_wallet "dipercaya" milik handle
- *  kv trader_inti/trader_kelas ∪ fomo_wallet "dipercaya" lainnya ∪ dompet_skor INSIDER/ALPHA & pembeli-dasar ≥ 2 runner. Tingkat "cocok"
- *  (cocok ukuran — belum pasti) TIDAK dinilai: tak ada konsumen yang memakainya, hemat kuota GMGN. Wallet bahaya (kv dompet_bahaya,
- *  3 Okt 2026) dibuang: tidak pernah bagus, tidak perlu menghabiskan kuota. */
-export function kandidatDompetChain(db: Database.Database = getDb()): Array<{ chain: ChainNilai; wallet: string; prioritas?: boolean }> {
-  const out = new Map<string, { chain: ChainNilai; wallet: string; prioritas?: boolean }>();
-  const pasang = (c: unknown, w: unknown, prioritas = false) => {
+/** Kelompok prioritas antre (perintah pemilik 3 Okt 2026), kecil = lebih dulu. */
+export const KELOMPOK_ANTRE = { PILIHAN: 0, CONVICTION: 1, ROSTER_FOMO: 2, PRA_PUMP: 3 } as const;
+export type KelompokAntre = (typeof KELOMPOK_ANTRE)[keyof typeof KELOMPOK_ANTRE];
+export interface KandidatDompet { chain: ChainNilai; wallet: string; prioritas?: boolean; kelompok?: KelompokAntre }
+
+/** Kandidat wallet-chain per KELOMPOK prioritas (urutan dalam kelompok = urutan sumber; wallet di beberapa sumber → kelompok terkecil):
+ *   0 PILIHAN     — kv dompet_pilihan ∪ config dompetPilihan.wallets (pilihan boss; `prioritas`);
+ *   1 CONVICTION  — fomo_wallet "dipercaya" milik handle trader conviction utama (kv trader_inti ∪ kv trader_kelas);
+ *   2 ROSTER_FOMO — kv dompet_roster, lalu fomo_wallet "dipercaya" lainnya;
+ *   3 PRA_PUMP    — dompet_skor INSIDER/ALPHA & pembeli-dasar ≥ 2 runner.
+ *  Tingkat "cocok" (cocok ukuran — belum pasti) TIDAK dinilai: tak ada konsumen yang memakainya, hemat kuota GMGN. Wallet bahaya
+ *  (kv dompet_bahaya, 3 Okt 2026) dibuang: tidak pernah bagus, tidak perlu menghabiskan kuota. */
+export function kandidatDompetChain(db: Database.Database = getDb()): KandidatDompet[] {
+  const out = new Map<string, KandidatDompet>();
+  const pasang = (c: unknown, w: unknown, kelompok: KelompokAntre) => {
     const chain = chainInternal(String(c ?? ""));
     if (!chain || !w || typeof w !== "string" || !w.trim()) return;
     const wallet = normWallet(chain, w);
     const k = `${chain}|${wallet}`;
+    if (out.has(k)) return; // sudah di kelompok yang lebih dulu
     if (cariBahaya(chain, wallet, db)) return; // 3 Okt 2026: wallet rugger (kv dompet_bahaya) tidak diantre penilai — tidak pernah bagus
-    if (!out.has(k)) out.set(k, prioritas ? { chain, wallet, prioritas } : { chain, wallet });
+    out.set(k, kelompok === KELOMPOK_ANTRE.PILIHAN ? { chain, wallet, prioritas: true, kelompok } : { chain, wallet, kelompok });
   };
-  for (const r of daftarKv(kvJson<unknown>(db, "dompet_pilihan", []))) pasang(r.chain, r.wallet, true);
-  try { for (const w of getConfig().dompetPilihan.wallets) pasang(w.chain, w.wallet, true); } catch { /* config uji */ }
-  for (const r of daftarKv(kvJson<unknown>(db, "dompet_roster", []))) pasang(r.chain, r.wallet);
-  try {
-    const handle = new Set<string>([
-      ...kvJson<string[]>(db, "trader_inti", []).map((h) => String(h)),
-      ...Object.keys(kvJson<Record<string, unknown>>(db, "trader_kelas", {})),
-    ].map((h) => h.replace(/^@/, "").trim().toLowerCase()).filter(Boolean));
-    const dipercaya = walletFomoDipercayaSinkron(db);
-    for (const r of dipercaya) if (handle.has(r.handle.replace(/^@/, "").trim().toLowerCase())) pasang(r.chain, r.wallet);
-    for (const r of dipercaya) pasang(r.chain, r.wallet);
-  } catch (err) { logger.debug(`nilai-dompet-chain: fomo_wallet tak terbaca — ${String(err).slice(0, 80)}`); }
-  for (const r of dompetPraPumpCache(db)) pasang(r.chain, r.wallet);
+  for (const r of daftarKv(kvJson<unknown>(db, "dompet_pilihan", []))) pasang(r.chain, r.wallet, KELOMPOK_ANTRE.PILIHAN);
+  try { for (const w of getConfig().dompetPilihan.wallets) pasang(w.chain, w.wallet, KELOMPOK_ANTRE.PILIHAN); } catch { /* config uji */ }
+  let dipercaya: Array<{ handle: string; chain: string; wallet: string }> = [];
+  try { dipercaya = walletFomoDipercayaSinkron(db); } catch (err) { logger.debug(`nilai-dompet-chain: fomo_wallet tak terbaca — ${String(err).slice(0, 80)}`); }
+  const handleInti = new Set<string>([
+    ...kvJson<unknown[]>(db, "trader_inti", []).map((h) => String(h)),
+    ...Object.keys(kvJson<Record<string, unknown>>(db, "trader_kelas", {})),
+  ].map((h) => h.replace(/^@/, "").trim().toLowerCase()).filter(Boolean));
+  for (const r of dipercaya) if (handleInti.has(r.handle.replace(/^@/, "").trim().toLowerCase())) pasang(r.chain, r.wallet, KELOMPOK_ANTRE.CONVICTION);
+  for (const r of daftarKv(kvJson<unknown>(db, "dompet_roster", []))) pasang(r.chain, r.wallet, KELOMPOK_ANTRE.ROSTER_FOMO);
+  for (const r of dipercaya) pasang(r.chain, r.wallet, KELOMPOK_ANTRE.ROSTER_FOMO);
+  for (const r of dompetPraPumpCache(db)) pasang(r.chain, r.wallet, KELOMPOK_ANTRE.PRA_PUMP);
   return [...out.values()];
 }
 
@@ -881,24 +899,27 @@ function walletFomoDipercayaSinkron(db: Database.Database): Array<{ handle: stri
   return rows.filter((r) => modFomo!.nilaiWallet(r, ctx, s).tingkat === "dipercaya");
 }
 
-/** Urutan antre (segar < 24 jam dilewati kecuali kontrak metode lama; gagal < 1 jam dilewati), empat lapis lalu paling basi dulu:
- *   0. pilihan boss & wallet ber-vonis UNTUNG — penyegaran SEBELUM kedaluwarsa 48 jam;
- *   1. kontrak metode lama (BELI-SENDIRI-2/-3) — vonis lamanya bisa salah (transfer/posisi terbuka dibuang);
- *   2. belum pernah dinilai (urutan kandidat = prioritas);
- *   3. sisanya. */
-export function antreDompetChain(kandidat: Array<{ chain: ChainNilai; wallet: string; prioritas?: boolean }>, nowMs: number, db: Database.Database = getDb()): Array<{ chain: ChainNilai; wallet: string; t: number }> {
-  const cek = db.prepare("SELECT fetched_at, gagal_pada, vonis, metode_versi FROM dompet_nilai_chain WHERE chain = ? AND wallet = ?");
-  const out: Array<{ chain: ChainNilai; wallet: string; t: number; lapis: number }> = [];
-  for (const k of kandidat) {
-    const r = cek.get(k.chain, k.wallet) as { fetched_at: number | null; gagal_pada: number | null; vonis: string | null; metode_versi: string | null } | undefined;
+/** Urutan antre (perintah pemilik 3 Okt 2026). Segar < 24 jam dilewati kecuali kontrak metode lama (BELI-SENDIRI-2/-3, tetap dijadwalkan
+ *  ulang); gagal < 1 jam dilewati. Urut per KELOMPOK kandidat (pilihan boss → trader conviction utama → roster Fomo → INSIDER/ALPHA/
+ *  pembeli-dasar; tanpa kelompok: prioritas → 0, lainnya → 3), lalu di dalam kelompok:
+ *   a. belum pernah dinilai (urutan kandidat);
+ *   b. kontrak metode lama — belum pernah dinilai dengan metode kini (paling basi dulu);
+ *   c. sisanya, paling basi dulu (max(fetched_at, gagal_pada) terkecil). */
+export function antreDompetChain(kandidat: KandidatDompet[], nowMs: number, db: Database.Database = getDb()): Array<{ chain: ChainNilai; wallet: string; t: number; kelompok: number }> {
+  const cek = db.prepare("SELECT fetched_at, gagal_pada, metode_versi FROM dompet_nilai_chain WHERE chain = ? AND wallet = ?");
+  const out: Array<{ chain: ChainNilai; wallet: string; t: number; kelompok: number; lapis: number; i: number }> = [];
+  kandidat.forEach((k, i) => {
+    const r = cek.get(k.chain, k.wallet) as { fetched_at: number | null; gagal_pada: number | null; metode_versi: string | null } | undefined;
     const f = r?.fetched_at ?? 0, g = r?.gagal_pada ?? 0;
     const versiLama = !!f && r?.metode_versi !== METODE_VERSI;
-    if (f && !versiLama && nowMs - f < SEGAR_MS) continue;
-    if (g && nowMs - g < GAGAL_ULANG_MS) continue;
-    const lapis = k.prioritas || (f && r?.vonis === "UNTUNG") ? 0 : versiLama ? 1 : !f ? 2 : 3;
-    out.push({ chain: k.chain, wallet: k.wallet, t: Math.max(f, g), lapis });
-  }
-  return out.sort((a, b) => a.lapis - b.lapis || a.t - b.t).map((x) => ({ chain: x.chain, wallet: x.wallet, t: x.t }));
+    if (f && !versiLama && nowMs - f < SEGAR_MS) return;
+    if (g && nowMs - g < GAGAL_ULANG_MS) return;
+    const kelompok = k.kelompok ?? (k.prioritas ? KELOMPOK_ANTRE.PILIHAN : KELOMPOK_ANTRE.PRA_PUMP);
+    const lapis = !f ? 0 : versiLama ? 1 : 2;
+    out.push({ chain: k.chain, wallet: k.wallet, t: Math.max(f, g), kelompok, lapis, i });
+  });
+  return out.sort((a, b) => a.kelompok - b.kelompok || a.lapis - b.lapis || (a.lapis === 0 ? a.i - b.i : a.t - b.t || a.i - b.i))
+    .map((x) => ({ chain: x.chain, wallet: x.wallet, t: x.t, kelompok: x.kelompok }));
 }
 
 /** Simpan kontrak (satu statement atomik). Nilai tak diketahui → NULL (bukan 0). */
@@ -932,7 +953,7 @@ export interface OpsiTick {
 
 export interface HasilTick { status: "SELESAI" | "GAGAL" | "BERHENTI" | "KOSONG"; chain?: string; wallet?: string; vonis?: Vonis; pesan?: string; antre: number }
 
-/** Jeda antar panggilan dari config nilaiDompet.jedaMs (bawaan JEDA_MS 10 dtk; config tak terbaca → bawaan). */
+/** Jeda antar panggilan dari config nilaiDompet.jedaMs (bawaan JEDA_MS 30 dtk; config tak terbaca → bawaan). */
 function jedaConfig(): number {
   try { const v = getConfig().nilaiDompet?.jedaMs; return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : JEDA_MS; } catch { return JEDA_MS; }
 }
@@ -946,7 +967,7 @@ export async function nilaiDompetChainTick(signal?: AbortSignal, opsi: OpsiTick 
   if (isHostBanned(HOST_GMGN)) return { status: "BERHENTI", pesan: `${HOST_GMGN} di-ban`, antre: 0 };
   if (dataGmgnDitahan()) return { status: "BERHENTI", pesan: "order live berjalan", antre: 0 };
   if (kini() < tahanModulSampai) return { status: "BERHENTI", pesan: `modul diam sampai ${new Date(tahanModulSampai).toISOString()} (429 berulang)`, antre: 0 };
-  let kandidat: Array<{ chain: ChainNilai; wallet: string; prioritas?: boolean }>;
+  let kandidat: KandidatDompet[];
   if (opsi.kandidat) {
     kandidat = opsi.kandidat.flatMap((k) => { const c = chainInternal(k.chain); return c ? [{ chain: c, wallet: normWallet(c, k.wallet) }] : []; });
   } else {
@@ -1018,7 +1039,7 @@ export interface PenilaianDompet {
   dicekPada: number | null;
   /** metode kontrak yang dibaca (kontrak lama "BELI-SENDIRI-2/-3"); belum dinilai → METODE_VERSI kini */
   metode: MetodeVersi;
-  /** kalimat tanpa ikon, mis. "untung di solana — nilai posisi $2,2 jt, untung belum dijual +$1,6 jt, terealisasi 30 h +$28 rb (…)" */
+  /** kalimat tanpa ikon, mis. "untung di solana — nilai posisi $2,2 jt, untung belum dijual +$1,6 jt, terealisasi 40 h +$28 rb (…)" */
   ringkas: string;
   /** ikon + ringkas */
   label: string;
@@ -1027,8 +1048,10 @@ export interface PenilaianDompet {
   angka: {
     /** nilai posisi terbuka likuid; null pada kontrak versi lama */
     nilaiPosisiUsd: number | null; nPosisiTerbuka: number | null;
-    /** terealisasi periode (30 hari, atau periodeHari bila daftar aktif terpotong) */
+    /** terealisasi jendela (jendelaHari = 40 hari, atau periodeHari bila daftar terpotong; kontrak dua daftar lama: 30 hari) */
     terealisasiUsd: number | null; periodeHari: number | null;
+    /** jendela penilaian (hari): 40; kontrak NILAI-POSISI-1 dua daftar lama: 30; metode lama lain / belum dimuat: null/absen */
+    jendelaHari?: number | null;
     belumUsd: number | null; modalUsd: number | null; tanpaTerbaikUsd: number;
     nTokenTerjual: number; nTokenDinilai: number; menangPct: number | null; terbesar: { simbol: string | null; usd: number } | null;
   } | null;
@@ -1087,9 +1110,11 @@ const jamLalu = (ms: number): string => (ms < 3_600_000 ? `${Math.max(1, Math.ro
 
 const IKON_VONIS: Record<VonisTampil, string> = { UNTUNG: "✅", UNTUNG_1_TOKEN: "🎯", BELUM_JUAL_UNTUNG: "⏳", RUGI: "📉", DATA_KURANG: "❔", BELUM_DINILAI: "❔" };
 
-/** "nilai posisi $X, untung belum dijual +$Y, terealisasi 30 h +$Z" (periode < 30 hari → "terealisasi 15,2 h"). */
+/** "nilai posisi $X, untung belum dijual +$Y, terealisasi 40 h +$Z" (jendela terpotong → "terealisasi 15,2 h"; kontrak NILAI-POSISI-1
+ *  dua daftar lama tanpa jendelaHari → periode 30 hari). */
 function teksAngka(k: KontrakBukti): string {
-  const hari = k.periodeHari === null || k.periodeHari === undefined || k.periodeHari >= 30 ? "30" : k.periodeHari.toFixed(1).replace(".", ",");
+  const jh = k.jendelaHari ?? 30;
+  const hari = k.periodeHari === null || k.periodeHari === undefined || k.periodeHari >= jh ? String(jh) : k.periodeHari.toFixed(1).replace(".", ",");
   return `nilai posisi ${usdPolosId(k.nilaiPosisiUsd)}, untung belum dijual ${usdTandaId(k.belumTerealisasiUsd)}, terealisasi ${hari} h ${usdTandaId(k.terealisasi30hUsd)}`;
 }
 
@@ -1120,7 +1145,7 @@ export function susunPenilaian(chain: string, wallet: string, v: { kontrak: Kont
   const baru = k.metodeVersi === METODE_VERSI;
   const angka = {
     nilaiPosisiUsd: baru ? k.nilaiPosisiUsd ?? null : null, nPosisiTerbuka: baru ? k.nPosisiTerbuka ?? null : null,
-    terealisasiUsd: k.terealisasiUsd, periodeHari: baru ? k.periodeHari ?? null : null,
+    terealisasiUsd: k.terealisasiUsd, periodeHari: baru ? k.periodeHari ?? null : null, jendelaHari: baru ? k.jendelaHari ?? 30 : null,
     belumUsd: k.belumTerealisasiUsd, modalUsd: k.modalUsd, tanpaTerbaikUsd: k.tanpaTerbaikUsd,
     nTokenTerjual: k.nTokenTerjual, nTokenDinilai: k.nTokenDinilai, menangPct: k.menangPct, terbesar: k.terbesar ? { simbol: k.terbesar.simbol, usd: k.terbesar.usd } : null,
   };

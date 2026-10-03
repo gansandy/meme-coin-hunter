@@ -384,10 +384,10 @@ async function main(): Promise<void> {
     // yang hasilnya masuk lewat CLI alat/x-riset.ts. HANYA KARTU & DATA. Saklar narasiMeledak.aktif dicek di dalam tick.
     registerJob("narasi-meledak", () => 60_000, jobAman("./belajar/narasiMeledak.js", "narasiMeledakTick", () => true));
     // NILAI DOMPET PER CHAIN (3 Okt 2026, belajar/nilaiDompetChain.ts, metode NILAI-POSISI-1): ≤ 1 wallet per tick (paling basi dulu),
-    // GMGN wallet_holdings (posisi terbuka sampai halaman < $1 + token aktif 30 hari) dengan jeda nilaiDompet.jedaMs per panggilan →
+    // GMGN wallet_holdings SATU daftar jendela 40 hari (urut last_active, berhenti di batas 40 hari) dengan jeda nilaiDompet.jedaMs per panggilan →
     // tabel dompet_nilai_chain = SATU sumber kualitas wallet per chain (kartu Telegram, /cek, tab Wallet). Tick kebanyakan MENUNGGU jeda
-    // (bukan CPU) → bukan `berat`; batas 30 mnt supaya wallet besar (≤ 20 + 60 halaman holdings) tidak dibatalkan watchdog lalu diulang.
-    registerJob("nilai-dompet-chain", () => 120_000, jobAman("./belajar/nilaiDompetChain.js", "nilaiDompetChainTick", () => getConfig().nilaiDompet.aktif), { batasMs: 30 * 60_000 }); // = nilaiDompetChain.BATAS_TICK_MS (anggaran panggilan per wallet diturunkan dari angka ini)
+    // (bukan CPU) → bukan `berat`; batas 30 mnt supaya wallet besar (≤ 60 halaman holdings; anggaran panggilan diturunkan dari batas ini) tidak dibatalkan watchdog lalu diulang.
+    registerJob("nilai-dompet-chain", () => 120_000, jobAman("./belajar/nilaiDompetChain.js", "nilaiDompetChainTick", () => getConfig().nilaiDompet.aktif), { batasMs: 50 * 60_000 }); // = nilaiDompetChain.BATAS_TICK_MS (anggaran panggilan per wallet diturunkan dari angka ini)
     // USEPAID / X MONEY (28 Sep 2026, belajar/usepaidPantau.ts): usepaid.app/explore tiap 5 mnt → usepaid_token + kartu momentum
     // (topik conviction) + antre riset X. HANYA DATA & KARTU.
     registerJob("usepaid", () => 5 * 60_000, jobAman("./belajar/usepaidPantau.js", "usepaidTick", () => true));

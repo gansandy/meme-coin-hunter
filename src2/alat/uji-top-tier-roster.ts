@@ -80,7 +80,7 @@ console.log("== topTierTick: hanya beli wallet bagus yang dikirim ==");
   uji("topik topTier", kartu.every((k) => k.topik === "topTier"), kartu.map((k) => k.topik));
   uji("judul: 🏆 TOP TIER · WALLET BAGUS · $TOK · NEW PAIR", k1.includes("🏆 <b>TOP TIER · WALLET BAGUS · $TOK</b> · SOLANA · MC 120k · umur 40 mnt · NEW PAIR"), k1);
   uji("baris beli: kategori, sumber roster, $ beli, MC beli, floating", k1.includes("<b>frankdegods</b> 🔁 (leaderboard Fomo · wallet 7vKG…b6) BELI PERTAMA <b>$1,2rb</b> di MC 95k · 3 mnt lalu · via copyfomo · floating +26%"), k1);
-  uji("kualitas per chain: vonis NILAI-POSISI-1 wallet itu dengan angka", k1.includes("   kualitas solana: ✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 30 h +$1,0 rb (tanpa token terbaik +$900)"), k1);
+  uji("kualitas per chain: vonis NILAI-POSISI-1 wallet itu dengan angka", k1.includes("   kualitas solana: ✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 40 h +$1,0 rb (tanpa token terbaik +$900)"), k1);
   uji("identitas: kelas A hanya KETERANGAN statistik + X terkonfirmasi", k1.includes("identitas: 🅰 statistik harga sesudah alert: kelas A (runner 35%, n20) · X @frankdegods ✔"), k1);
   uji("GMGN: MC masuk 93k, floating +29%, pegang (selisih 2% → tanpa ⚠)", k1.includes("GMGN: masuk MC 93k · floating +29% · 🟢 pegang") && !k1.includes("data beda"), k1);
   uji("wallet bagus lain di token ini (roster lain, bukan frank sendiri) + vonis per wallet", k1.includes("⭐ wallet bagus lain di token ini: 2") && k1.includes("💎 pausLain (leaderboard Fomo)") && !k1.includes("🔁 frankdegods (leaderboard Fomo):") && k1.includes("🟠 sebagian dijual (bukan keluar) · ✅ untung di solana"), k1);

@@ -50,14 +50,14 @@ function penilaian(chain: string, wallet: string, vonis: Vonis, o: { umurMs?: nu
   const kedaluwarsa = umur > 48 * JAM;
   const aset = o.aset ?? 42_000, modal = o.modal ?? 18_000, belum = o.belum ?? aset - modal, real = o.real ?? 9_400;
   const teks = { UNTUNG: `untung di ${nm}`, UNTUNG_1_TOKEN: `untung di ${nm} bergantung 1 token`, BELUM_JUAL_UNTUNG: `belum jual di ${nm}`, RUGI: `rugi di ${nm}`, DATA_KURANG: `belum ternilai di ${nm} (data kurang: token dinilai < 5)` }[vonis];
-  const ringkas = `${o.bahaya ? "WALLET RUGGER (daftar boss) — bukan wallet bagus · " : ""}${teks} — nilai posisi $${Math.round(aset / 1000)} rb, untung belum dijual ${belum >= 0 ? "+" : "−"}$${Math.abs(Math.round(belum / 1000))} rb, terealisasi 30 h ${real >= 0 ? "+" : "−"}$${Math.abs(Math.round(real / 1000))} rb${kedaluwarsa ? ` — KEDALUWARSA, dicek ${Math.round(umur / HARI)} hari lalu` : ""}`;
+  const ringkas = `${o.bahaya ? "WALLET RUGGER (daftar boss) — bukan wallet bagus · " : ""}${teks} — nilai posisi $${Math.round(aset / 1000)} rb, untung belum dijual ${belum >= 0 ? "+" : "−"}$${Math.abs(Math.round(belum / 1000))} rb, terealisasi 40 h ${real >= 0 ? "+" : "−"}$${Math.abs(Math.round(real / 1000))} rb${kedaluwarsa ? ` — KEDALUWARSA, dicek ${Math.round(umur / HARI)} hari lalu` : ""}`;
   return {
     chain, wallet, vonis, bagus: vonis === "UNTUNG" && !kedaluwarsa && !o.bahaya, kedaluwarsa, dicekPada: now - umur, metode: "NILAI-POSISI-1", ringkas, label: `${o.bahaya ? "⛔" : "✅"} ${ringkas}`, ikon: "✅",
-    angka: { nilaiPosisiUsd: aset, nPosisiTerbuka: 6, terealisasiUsd: real, periodeHari: o.periode ?? 30, belumUsd: belum, modalUsd: modal, tanpaTerbaikUsd: vonis === "UNTUNG_1_TOKEN" ? -1_200 : real * 0.6, nTokenTerjual: 14, nTokenDinilai: 21, menangPct: 57, terbesar: { simbol: "PONS", usd: 6_100 } },
-    alasan: vonis === "DATA_KURANG" ? ["token dinilai 3 < 5", "periode terealisasi 4,2 hari < 7"] : vonis === "RUGI" ? ["terealisasi negatif dan posisi terbuka rugi"] : [],
+    angka: { nilaiPosisiUsd: aset, nPosisiTerbuka: 6, terealisasiUsd: real, periodeHari: o.periode ?? 40, jendelaHari: 40, belumUsd: belum, modalUsd: modal, tanpaTerbaikUsd: vonis === "UNTUNG_1_TOKEN" ? -1_200 : real * 0.6, nTokenTerjual: 14, nTokenDinilai: 21, menangPct: 57, terbesar: { simbol: "PONS", usd: 6_100 } },
+    alasan: vonis === "DATA_KURANG" ? ["token dinilai 3 < 5", "daftar token 40 hari terpotong (anggaran panggilan habis): jendela 4.2 hari < 7 hari (ambang usulan)"] : vonis === "RUGI" ? ["terealisasi negatif dan posisi terbuka rugi"] : [],
     gagalTerakhir: o.gagal ?? null, gagalPada: o.gagal ? now - 20 * M : null,
     rinci: {
-      periode: "token aktif 30 hari (last_active ≥ sekarang − 30 hari), realized seumur token", kasUsd: 3_250, porsiPosisiTerbesar: 0.46, posisiTerbesar: { simbol: "PONS", nilaiUsd: aset * 0.46 },
+      periode: "token aktif 40 hari terakhir, histori penuh per token; nilai posisi = posisi terbuka likuid di antara token itu; terealisasi = realized_profit TERCATAT seumur token itu (bukan hanya penjualan dalam jendela); token yang terakhir aktif > 40 hari lalu (termasuk posisi terbuka lama) TIDAK dihitung — keputusan pemilik 3 Okt 2026", kasUsd: 3_250, porsiPosisiTerbesar: 0.46, posisiTerbesar: { simbol: "PONS", nilaiUsd: aset * 0.46 },
       sampah: { nToken: 9, nilaiGmgnUsd: 120, modalGmgnUsd: 2_340 }, takLengkap: { nToken: 2, bobotUsd: 410 }, keluarTakTercatat: { nToken: 1, modalUsd: 180 }, unitTakBerlabel: { nToken: 3 },
       tanpaLikuiditasDijual: 1, sumberTerealisasi: { gmgn: 12, rumus: 2 }, dataCukup: { ok: vonis !== "DATA_KURANG", status: vonis === "DATA_KURANG" ? "kurang" : "cukup" },
     },
@@ -308,6 +308,16 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
       res.end(fs.readFileSync(BERKAS_HTML, "utf8"));
       return;
+    }
+    // Aset PNG tema neon (public/aset/) — produksi disajikan @fastify/static; di sini hanya nama berkas .png polos (tanpa ../)
+    const mAset = url.pathname.match(/^\/aset\/([a-z0-9-]+\.png)$/);
+    if (mAset) {
+      const berkas = path.join(path.dirname(BERKAS_HTML), "aset", mAset[1]!);
+      if (fs.existsSync(berkas)) {
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+        res.end(fs.readFileSync(berkas));
+        return;
+      }
     }
     // Bingkai HP: http://127.0.0.1:8790/__hp?lebar=390&tinggi=844#cek=auto:<CA> — iframe selebar HP (Chrome headless di Windows tidak bisa
     // membuat jendela < ±500 px). Hash setelah # diteruskan ke dashboard di dalam bingkai; kepala bingkai menulis apakah ada gulir horizontal.

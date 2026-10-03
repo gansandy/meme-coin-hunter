@@ -2796,8 +2796,8 @@ export const ConfigSchema = z.object({
     hariMundur: z.number().min(1).default(14),
   }).default({ aktif: true, maksTokenPerPutaran: 20, ambilUlangJam: 24, kelipatanMin: 5, hariMundur: 14 }),
   // NILAI DOMPET PER CHAIN (3 Okt 2026, belajar/nilaiDompetChain.ts, metode NILAI-POSISI-1): job "nilai-dompet-chain" tiap 120 dtk,
-  // ≤ 1 wallet per tick (pilihan boss, roster Fomo, wallet KOL fomo_wallet dipercaya, INSIDER/ALPHA). Per wallet: holdings posisi terbuka
-  // (sampai halaman < $1) + holdings aktif 30 hari, tanpa kejadian per token. jedaMs = jeda minimal antar panggilan GMGN modul ini. Vonis
+  // ≤ 1 wallet per tick (urutan: pilihan boss → trader conviction utama → roster Fomo → INSIDER/ALPHA/pembeli-dasar). Per wallet: SATU
+  // daftar holdings jendela 40 hari (urut last_active, berhenti di batas 40 hari; token lebih tua tidak dihitung), tanpa kejadian per token. jedaMs = jeda minimal antar panggilan GMGN modul ini. Vonis
   // UNTUNG yang belum kedaluwarsa = SATU-SATUNYA "wallet bagus" untuk kartu Telegram, /cek dan tab Wallet. Di MODE HANYA DATA wajib ada
   // di hanyaData.jobIzin config SERVER. (relayerFomo BELI-SENDIRI-3 dihapus: transfer masuk ber-modal = perolehan; sampah = tak likuid tanpa bukti pasar.)
   nilaiDompet: z.object({

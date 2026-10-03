@@ -63,12 +63,14 @@
   .merek { display: flex; align-items: center; gap: 10px; padding: 4px 6px 16px; }
   .merek b { display: block; font: 700 16px/1.2 var(--f-display); }
   .merek small { display: block; color: var(--redup); font-size: 12.5px; }
-  .logo { width: 38px; height: 38px; flex: none; }
+  .logo { width: 40px; height: 40px; flex: none; display: block; object-fit: contain; }
   .nav-tombol {
     display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 10px 14px; border-radius: 12px;
     border: 1px solid transparent; background: none; color: var(--redup); font: 600 15px var(--f-body); cursor: pointer; text-align: left;
   }
-  .nav-tombol svg { width: 20px; height: 20px; flex: none; }
+  .nav-tombol svg, .nav-tombol .ikon-nav { width: 24px; height: 24px; flex: none; }
+  .nav-tombol .ikon-nav { object-fit: contain; opacity: .82; }
+  .nav-tombol:hover .ikon-nav, .nav-tombol.aktif .ikon-nav { opacity: 1; }
   .nav-tombol:hover { color: var(--teks); background: rgba(47,123,255,.08); }
   .nav-tombol.aktif { color: #fff; background: linear-gradient(180deg, #1C4FE0, #143AAE); border-color: rgba(34,211,238,.6); box-shadow: var(--glow); }
   .nav-lainnya { margin-top: 10px; border-top: 1px solid var(--garis); padding-top: 8px; }
@@ -78,7 +80,13 @@
   .nav-lainnya[open] > summary::after { content: " ▴"; }
   .nav-lainnya .nav-tombol { min-height: 40px; font-size: 14px; padding: 8px 14px; }
   .sisi-bawah { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }
-  .ilustrasi { width: 100%; max-width: 190px; height: auto; align-self: center; opacity: .9; }
+  /* robot + globe PNG: dekoratif, ukuran tetap (tidak menggeser tata letak), tanpa klik */
+  .ilustrasi { position: relative; width: 190px; height: 200px; align-self: center; pointer-events: none; flex: none; }
+  .ilustrasi img { position: absolute; display: block; }
+  .ilustrasi .globe { left: 0; top: 0; width: 190px; height: 190px; opacity: .55; }
+  .ilustrasi .robot { left: 12px; bottom: 0; width: 168px; height: auto; }
+  /* layar desktop pendek: ilustrasi dibuang supaya Pengaturan & lencana mode tetap terlihat tanpa gulir */
+  @media (max-height: 820px) { .ilustrasi { display: none; } }
   .lencana-sisi { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; margin-left: 8px; }
 
   /* ---------- kepala ---------- */
@@ -143,6 +151,9 @@
   .tag.merek { color: #D9CCFF; border-color: rgba(139,92,246,.55); background: rgba(139,92,246,.12); }
   .chain { display: inline-flex; align-items: center; gap: 5px; font: 600 12.5px var(--f-body); color: #CFE3FF; padding: 2px 8px 2px 6px; border-radius: 99px; border: 1px solid var(--garis-2); background: var(--panel-2); white-space: nowrap; vertical-align: middle; }
   .chain svg { width: 13px; height: 13px; }
+  /* lencana chain PNG (Solana/BSC/Robinhood/Base) 20 px — selalu bersama nama chain dalam teks */
+  img.ikon-chain { width: 20px; height: 20px; flex: none; display: inline-block; vertical-align: middle; object-fit: contain; }
+  .chain:has(img.ikon-chain) { padding: 1px 8px 1px 2px; }
   .cip svg { width: 14px; height: 14px; vertical-align: -2px; }
   .positif { color: var(--hijau); } .negatif { color: var(--merah); } .netral { color: var(--redup); } .kosong-nilai { color: var(--samar); font-style: italic; font-weight: 400; }
 
@@ -170,6 +181,8 @@
   /* ---------- kepala token & metrik ---------- */
   .kepala-token { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .avatar { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font: 700 22px var(--f-display); color: #fff; background: linear-gradient(135deg, #8B5CF6, #2F7BFF 60%, #22D3EE); flex: none; }
+  .avatar.kosong { background: none; }
+  .avatar.kosong img { width: 56px; height: 56px; display: block; }
   .kepala-token h2 { margin: 0; font-size: 26px; overflow-wrap: anywhere; min-width: 0; }
   .ca-salin { display: inline-flex; align-items: center; gap: 6px; font: 500 13.5px var(--f-mono); padding: 4px 6px 4px 10px; border-radius: 8px; border: 1px solid var(--garis-2); background: var(--panel-2); }
   .ca-salin button { min-height: 32px; min-width: 32px; border-radius: 6px; border: 1px solid var(--garis-2); background: var(--panel-3); cursor: pointer; font-size: 13px; padding: 2px 8px; }
@@ -191,6 +204,13 @@
   /* teks bebas (tesis, tweet, nilai mentah) bisa memuat CA/URL panjang tanpa spasi → jangan dorong halaman ke samping */
   [style*="pre-wrap"] { overflow-wrap: anywhere; }
   table.tabel-kartu td.angka-sel { text-align: right; white-space: nowrap; font-weight: 600; }
+  /* label status di sel tabel boleh turun baris — dulu nowrap mendorong kolom Status keluar bingkai (terpotong di desktop 1440) */
+  table.tabel-kartu td .st { white-space: normal; }
+  table.tabel-kartu td[data-label="Status"] { min-width: 15ch; }
+  /* keterangan di bawah angka (mis. "token aktif 40 hari, histori penuh…") dan judul kolom angka boleh turun baris — dulu nowrap
+     membuat tabel Wallet desktop lebih lebar dari bingkainya sehingga kolom kanan (terealisasi + Rincian) terpotong */
+  table.tabel-kartu td.angka-sel .sub { white-space: normal; max-width: 24ch; margin-left: auto; }
+  table.tabel-kartu th.angka-sel { white-space: normal; min-width: 9ch; }
   table.tabel-kartu th.angka-sel { text-align: right; }
   .nama-w { font-weight: 600; }
   .sub { display: block; color: var(--samar); font-size: 12.5px; margin-top: 2px; }
@@ -372,7 +392,7 @@
       background: #030B1F; border-top: 1px solid var(--garis-2);
     }
     .nav-bawah .nav-tombol { flex-direction: column; justify-content: center; gap: 3px; min-height: 52px; padding: 4px; font-size: 12.5px; text-align: center; border-radius: 10px; }
-    .nav-bawah .nav-tombol svg { width: 22px; height: 22px; }
+    .nav-bawah .nav-tombol svg, .nav-bawah .nav-tombol .ikon-nav { width: 24px; height: 24px; }
     .sinyal { grid-template-columns: 36px minmax(0, 1fr) auto; padding: 10px; }
     .sinyal .ikon-bulat { width: 36px; height: 36px; }
   }
@@ -385,24 +405,18 @@
 <a class="lewati" href="#isi">Lewati ke isi</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <linearGradient id="gradLogo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset=".55" stop-color="#2F7BFF"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient>
-    <symbol id="i-logo" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#04102A" stroke="url(#gradLogo)" stroke-width="3"/><path d="M11 27V13l9 9 9-9v14" fill="none" stroke="#EAF2FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-rumah" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h4.5v-5.5h4V20h4.5V9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-cari" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
-    <symbol id="i-dompet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 12.5h5M6 6l9-3 1.5 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-bintang" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
-    <symbol id="i-gerigi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-titik" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></symbol>
   </defs>
 </svg>
 <div class="kerangka">
   <aside class="sisi" aria-label="Navigasi">
-    <div class="merek"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg><div><b>Meme Coin Hunter</b><small>Riset &amp; pantauan</small></div></div>
+    <div class="merek"><img class="logo" src="/aset/logo-mch.png" width="40" height="40" alt="" decoding="async"><div><b>Meme Coin Hunter</b><small>Riset &amp; pantauan</small></div></div>
     <nav aria-label="Halaman utama" style="display:flex;flex-direction:column;gap:6px">
-      <button class="nav-tombol" data-hal="ringkasan"><svg aria-hidden="true"><use href="#i-rumah"/></svg>Ringkasan</button>
-      <button class="nav-tombol" data-hal="cek"><svg aria-hidden="true"><use href="#i-cari"/></svg>Cek CA</button>
-      <button class="nav-tombol" data-hal="wallet"><svg aria-hidden="true"><use href="#i-dompet"/></svg>Wallet</button>
-      <button class="nav-tombol" data-hal="pantauan"><svg aria-hidden="true"><use href="#i-bintang"/></svg>Pantauan</button>
+      <button class="nav-tombol" data-hal="ringkasan"><img class="ikon-nav" src="/aset/ikon-ringkasan.png" width="24" height="24" alt="" decoding="async">Ringkasan</button>
+      <button class="nav-tombol" data-hal="cek"><img class="ikon-nav" src="/aset/ikon-cekca.png" width="24" height="24" alt="" decoding="async">Cek CA</button>
+      <button class="nav-tombol" data-hal="wallet"><img class="ikon-nav" src="/aset/ikon-wallet.png" width="24" height="24" alt="" decoding="async">Wallet</button>
+      <button class="nav-tombol" data-hal="pantauan"><img class="ikon-nav" src="/aset/ikon-pantauan.png" width="24" height="24" alt="" decoding="async">Pantauan</button>
     </nav>
     <!-- 3 Okt 2026: halaman lama yang masih berfungsi — tiap halaman menjelaskan keadaannya (Mode hanya data) di atasnya -->
     <details class="nav-lainnya" id="navLainnya">
@@ -415,25 +429,19 @@
       <button class="nav-tombol" data-hal="mikro">Mikro (atas permintaan)</button>
     </details>
     <div class="sisi-bawah">
-      <!-- ilustrasi kecil (SVG sebaris, hanya desktop; disembunyikan di HP) -->
-      <svg class="ilustrasi" viewBox="0 0 200 150" aria-hidden="true">
-        <defs><radialGradient id="gradBola" cx=".45" cy=".4" r=".6"><stop offset="0" stop-color="#2F7BFF" stop-opacity=".45"/><stop offset="1" stop-color="#020817" stop-opacity="0"/></radialGradient></defs>
-        <circle cx="100" cy="78" r="62" fill="url(#gradBola)"/>
-        <g fill="none" stroke="#22D3EE" stroke-opacity=".55" stroke-width="1">
-          <circle cx="100" cy="78" r="52"/><ellipse cx="100" cy="78" rx="22" ry="52"/><ellipse cx="100" cy="78" rx="42" ry="52"/>
-          <ellipse cx="100" cy="78" rx="52" ry="18"/><ellipse cx="100" cy="78" rx="52" ry="38"/>
-        </g>
-        <g fill="#8B5CF6"><circle cx="64" cy="52" r="3"/><circle cx="132" cy="60" r="3"/><circle cx="118" cy="112" r="3"/><circle cx="78" cy="104" r="2.5"/></g>
-        <path d="M64 52 132 60 118 112 78 104Z" fill="none" stroke="#8B5CF6" stroke-opacity=".5"/>
-      </svg>
-      <button class="nav-tombol" data-hal="pengaturan"><svg aria-hidden="true"><use href="#i-gerigi"/></svg>Pengaturan</button>
+      <!-- ilustrasi dekoratif (PNG Astra/Sol 3 Okt 2026): globe di belakang robot; hanya desktop & layar cukup tinggi, dimuat malas -->
+      <div class="ilustrasi" aria-hidden="true">
+        <img class="globe" src="/aset/globe.png" width="190" height="190" alt="" loading="lazy" decoding="async">
+        <img class="robot" src="/aset/robot.png" width="168" height="161" alt="" loading="lazy" decoding="async">
+      </div>
+      <button class="nav-tombol" data-hal="pengaturan"><img class="ikon-nav" src="/aset/ikon-pengaturan.png" width="24" height="24" alt="" decoding="async">Pengaturan</button>
       <span class="lencana-sisi"><span id="modeBadgeSisi" class="lencana">…</span></span>
     </div>
   </aside>
 
   <div class="utama-kolom">
     <header class="kepala">
-      <span class="merek-hp"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg></span>
+      <span class="merek-hp"><img class="logo" src="/aset/logo-mch.png" width="32" height="32" alt="" decoding="async"></span>
       <div class="remah"><span class="grup"><span id="remahGrup">Riset</span> / </span><b id="remahHal">Ringkasan</b></div>
       <div class="kepala-kanan">
         <span id="lencanaTiruan" class="lencana tiruan" hidden>Data tiruan</span>
@@ -451,7 +459,7 @@
       <button class="nav-tombol" data-hal="runner">Runner (arsip)</button>
       <button class="nav-tombol" data-hal="mikro">Mikro (atas permintaan)</button>
       <div class="judul-menu">Sistem</div>
-      <button class="nav-tombol" data-hal="pengaturan"><svg aria-hidden="true"><use href="#i-gerigi"/></svg>Pengaturan</button>
+      <button class="nav-tombol" data-hal="pengaturan"><img class="ikon-nav" src="/aset/ikon-pengaturan.png" width="24" height="24" alt="" decoding="async">Pengaturan</button>
     </div>
 
 <main id="isi" tabindex="-1">
@@ -668,10 +676,10 @@
   </div>
 </div>
 <nav class="nav-bawah" aria-label="Halaman utama (HP)">
-  <button class="nav-tombol" data-hal="ringkasan"><svg aria-hidden="true"><use href="#i-rumah"/></svg>Ringkasan</button>
-  <button class="nav-tombol" data-hal="cek"><svg aria-hidden="true"><use href="#i-cari"/></svg>Cek CA</button>
-  <button class="nav-tombol" data-hal="wallet"><svg aria-hidden="true"><use href="#i-dompet"/></svg>Wallet</button>
-  <button class="nav-tombol" data-hal="pantauan"><svg aria-hidden="true"><use href="#i-bintang"/></svg>Pantauan</button>
+  <button class="nav-tombol" data-hal="ringkasan"><img class="ikon-nav" src="/aset/ikon-ringkasan.png" width="24" height="24" alt="" decoding="async">Ringkasan</button>
+  <button class="nav-tombol" data-hal="cek"><img class="ikon-nav" src="/aset/ikon-cekca.png" width="24" height="24" alt="" decoding="async">Cek CA</button>
+  <button class="nav-tombol" data-hal="wallet"><img class="ikon-nav" src="/aset/ikon-wallet.png" width="24" height="24" alt="" decoding="async">Wallet</button>
+  <button class="nav-tombol" data-hal="pantauan"><img class="ikon-nav" src="/aset/ikon-pantauan.png" width="24" height="24" alt="" decoding="async">Pantauan</button>
 </nav>
 
 <script>
@@ -729,8 +737,15 @@ function svgEl(tag, attrs, ...anak) {
   return e;
 }
 const NAMA_CHAIN = { solana: "Solana", bsc: "BSC", robinhood: "Robinhood", base: "Base", arc: "Arc" };
-// ikon kecil per chain (bentuk berbeda, warna netral — warna bukan pembeda satu-satunya)
+// ikon kecil per chain: PNG lencana (aset Astra/Sol 3 Okt 2026) bila ada, selain itu SVG garis. Selalu dipakai bersama nama chain
+// dalam teks — gambar bukan pembeda satu-satunya; alt kosong karena dekoratif. Gagal muat → gambar disembunyikan, teks tetap.
+const CHAIN_PNG = { solana: "chain-solana.png", bsc: "chain-bsc.png", robinhood: "chain-robinhood.png", base: "chain-base.png" };
 function ikonChain(chain) {
+  if (CHAIN_PNG[chain]) {
+    const im = el("img", { class: "ikon-chain", src: "/aset/" + CHAIN_PNG[chain], width: "20", height: "20", alt: "", decoding: "async" });
+    im.onerror = () => { im.hidden = true; };
+    return im;
+  }
   const s = svgEl("svg", { viewBox: "0 0 16 16", width: "14", height: "14", "aria-hidden": "true" });
   const g = { fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" };
   if (chain === "solana") s.append(svgEl("path", { ...g, d: "M4 4h9l-2 2H2zM4 10h9l-2 2H2zM2 7h9l2 2H4z" }));
@@ -1141,7 +1156,7 @@ const NAMA_VONIS = Object.fromEntries(VONIS_WG);
 const vonisDari = (p) => (p && p.vonis) || "BELUM_DINILAI";
 const usdTandaWg = (x) => x == null || !isFinite(x) ? "?" : (x >= 0 ? "+" : "−") + "$" + Math.abs(Math.round(x)).toLocaleString("id-ID");
 const perluPembaruanWg = (p) => !p || p.vonis === "BELUM_DINILAI" || !!p.kedaluwarsa || !!p.gagalTerakhir;
-/** Kalimat penilaian dari server dengan nama periode yang benar ("terealisasi 30 h" → "terealisasi token aktif 30 hari, histori penuh") */
+/** Kalimat penilaian dari server dengan nama periode yang benar ("terealisasi 40 h" → "terealisasi token aktif 40 hari (histori penuh)") */
 const ringkasPenilaian = (p) => String(p && p.ringkas || "").replace(/terealisasi (\d+(?:,\d+)?) h\b/g, "terealisasi token aktif $1 hari (histori penuh)").replace(/untung belum dijual/g, "laba belum terealisasi");
 /** [jenis status, label, ikon] vonis ekonomi */
 function ekonomiWallet(p) {
@@ -1174,7 +1189,9 @@ function lencanaVonis(p, chain) {
 // token (bukan modal tersisa) dan terealisasi memakai periode lain. Jangan diberi nama kontrak baru.
 const metodeLamaWg = (p) => !!(p && p.metode && p.metode !== "NILAI-POSISI-1" && p.vonis !== "BELUM_DINILAI");
 const teksPeriodeTerealisasiP = (p, a) => metodeLamaWg(p) ? "metode lama " + p.metode + ", periode lain" : teksPeriodeTerealisasi(a);
-const teksPeriodeTerealisasi = (a) => a && a.periodeHari != null && a.periodeHari < 30 ? "token aktif " + a.periodeHari.toFixed(1).replace(".", ",") + " hari (daftar terpotong), histori penuh" : "token aktif 30 hari, histori penuh";
+// jendela penilaian: 40 hari (angka.jendelaHari); kontrak NILAI-POSISI-1 dua daftar lama tanpa jendelaHari = 30 hari
+const jendelaHariWg = (a) => (a && a.jendelaHari != null ? a.jendelaHari : 30);
+const teksPeriodeTerealisasi = (a) => a && a.periodeHari != null && a.periodeHari < jendelaHariWg(a) ? "token aktif " + a.periodeHari.toFixed(1).replace(".", ",") + " hari (daftar terpotong), histori penuh" : "token aktif " + jendelaHariWg(a) + " hari, histori penuh";
 // Angka kontrak dengan nama yang benar (tidak dijumlahkan): aset, modal tersisa, belum terealisasi, terealisasi (periode benar); null → "belum diketahui"
 function angkaVonis(p, chain) {
   const gaya = "font-size:12.5px;margin-top:4px;color:var(--redup);white-space:normal";
@@ -1454,7 +1471,7 @@ async function muatWallet(paksa) {
   if (paksa || !adaRinciBuka("walletGabungDaftar")) gambarDaftarWallet(r);
   gambarBahayaWallet(r);
   $("#walletCatatan").textContent = "Nilai aset (saat dicek) = posisi terbuka yang likuid. Modal tersisa = biaya perolehan posisi yang masih dipegang. Laba/rugi belum terealisasi = posisi yang belum dijual. "
-    + "Laba/rugi terealisasi = token yang aktif 30 hari terakhir, dihitung dengan histori penuh token itu (bukan \"profit 30 hari\"). Keempatnya tidak dijumlahkan. "
+    + "Laba/rugi terealisasi = token yang aktif 40 hari terakhir, dihitung dengan histori penuh token itu (bukan \"profit 40 hari\"). Token yang terakhir aktif lebih dari 40 hari lalu (termasuk posisi terbuka lama) tidak dihitung di keempat angka. Keempatnya tidak dijumlahkan. "
     + "Transfer masuk bukan pembelian; unit tanpa catatan biaya memakai biaya rata-rata (perkiraan, terlihat di rincian). Token sampah dibuang dari laba/rugi — jumlah & modalnya ditampilkan di rincian. "
     + "Grup boss, label KOL, dan daftar bahaya adalah keterangan, bukan vonis. Kategori: " + LEGENDA_KATEGORI + ".";
   // beli di mana — 24 jam
@@ -2160,7 +2177,11 @@ function kepalaTokenCek(o, chainMinta) {
   ];
   return el("div", null,
     el("div", { class: "kepala-token" },
-      el("div", { class: "avatar", "aria-hidden": "true" }, huruf),
+      // data /cek tidak membawa logo token → gambar pengganti netral (identitas & CA tetap teks di sebelahnya); gagal muat → huruf awal
+      (() => { const im = el("img", { src: "/aset/token-kosong.png", width: "56", height: "56", alt: "", decoding: "async" });
+        const av = el("div", { class: "avatar kosong", "aria-hidden": "true" }, im);
+        im.onerror = () => { av.className = "avatar"; bersih(av).append(huruf); };
+        return av; })(),
       el("div", { style: "min-width:0;flex:1" },
         el("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, el("h2", null, "$" + o.simbol), lencanaChain(o.chain),
           o.deteksi && o.deteksi.otomatis ? el("span", { class: "meta" }, "terdeteksi otomatis") : null),
@@ -2824,7 +2845,8 @@ function gambarSinyal(wadah, kunci, j) {
           el("span", { class: "atas", style: "color:" + warnaAtas }, jenisKartuLabel(k.jenis), el("span", { style: "color:var(--samar);font-weight:500;text-transform:none;letter-spacing:0" }, " · " + laluKapan(k.pada) + " lalu")),
           st(stA, AKSI_LABEL[k.aksi] ?? k.aksi)),
         el("span", { class: "judul-s", style: "display:block;margin-top:2px" }, potongTeks(judulBersih || (k.simbol ? "$" + k.simbol : "kartu"), 80)),
-        el("span", { class: "bawah", style: "display:block" }, k.chain ? (NAMA_CHAIN[k.chain] ?? k.chain) + (k.mc ? " · MC " + mcRingkas(k.mc) : "") + (k.ringkas ? " · " : "") : "", potongTeks(k.ringkas ?? "", 90))),
+        el("span", { class: "bawah", style: "display:block" }, k.chain && NAMA_CHAIN[k.chain] ? [lencanaChain(k.chain), " "] : null,
+          k.chain ? (NAMA_CHAIN[k.chain] ? "" : k.chain) + (k.mc ? (NAMA_CHAIN[k.chain] ? "MC " : " · MC ") + mcRingkas(k.mc) : "") + (k.ringkas ? " · " : "") : "", potongTeks(k.ringkas ?? "", 90))),
     ];
     if (bisaCek) { const b = el("button", { class: "sinyal", title: "buka Cek CA untuk token ini" }, ...isi); b.onclick = () => bukaCekCa(k.chain, k.ca); daftar.append(b); }
     else daftar.append(el("div", { class: "sinyal" }, ...isi));

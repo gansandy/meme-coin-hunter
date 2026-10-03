@@ -302,7 +302,7 @@ console.log("== 3 Okt: ⭐ ke topik TOP TIER, roster leaderboard ikut, saringan 
   uji("⭐ dikirim lewat kirimTopTier (topik 🏆), bukan kirimKartu (conviction)", s2.pilihan === 1 && tt.length === 1 && !biasa.some((b) => b.includes("WALLET BAGUS frankdegods")), { s2, tt, biasa: biasa.length });
   uji("judul roster: 🏆 TOP TIER · ⭐ WALLET BAGUS frankdegods 🔁 (leaderboard Fomo)", k.includes("🏆 TOP TIER · ⭐ <b>WALLET BAGUS frankdegods</b> 🔁 (leaderboard Fomo) BELI <b>$TOKT</b>"), k);
   uji("MC kini + floating + saringan + umur", k.includes("MC kini $1,50 jt · floating +50% · ✅ lolos saringan · umur 3,1 j"), k);
-  uji("kartu ⭐ menulis vonis kualitas per chain", k.includes("kualitas solana: ✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 30 h +$1,0 rb (tanpa token terbaik +$900)"), k);
+  uji("kartu ⭐ menulis vonis kualitas per chain", k.includes("kualitas solana: ✅ untung di solana — nilai posisi $0, untung belum dijual +$0, terealisasi 40 h +$1,0 rb (tanpa token terbaik +$900)"), k);
   uji("ditandai anti-dobel untuk jalur handle 🏆", sudahTopTier("solana", RW, "TOKT", T + 5 * M));
   tandaiTopTier("solana", RW, "TOKW", T + 5 * M); // jalur handle (topTier.ts) sudah mengirim beli ini
   dt.run(503, RW, "TOKW", T + 6 * M, 1500);
