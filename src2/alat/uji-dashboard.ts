@@ -246,7 +246,7 @@ function sumberUji(): SumberCek {
   const html = String(halaman.teks);
   cek(halaman.status === 200 && /id="hal-agen"/.test(html) && /id="hal-cek"/.test(html) && /id="hal-runner"/.test(html) && /id="kartuProfil"/.test(html), `GET / → ${halaman.status} ${html.length} byte (tab agen/cek/runner + kartu profil wallet)`);
   // 3 Okt 2026: tab Kesehatan dibuang, KOL Fomo digabung ke 👛 Wallet, Mikro tersembunyi (tetap ada, dibuka lewat #mikro)
-  cek(/id="walletGabungDaftar"/.test(html) && /id="walletBeliDaftar"/.test(html) && !/data-hal="kesehatan"/.test(html) && !/data-hal="kol"/.test(html) && /data-hal="mikro"/.test(html), "tab: Wallet gabungan ada, Kesehatan & KOL Fomo dibuang, Mikro tersembunyi tetap ada");
+  cek(/id="walletGabungDaftar"/.test(html) && /id="walletBeliDaftar"/.test(html) && !/data-hal="kesehatan"/.test(html) && !/data-hal="kol"/.test(html) && /data-hal="mikro"/.test(html), "tab: Wallet gabungan ada, Kesehatan & KOL Fomo dibuang, Mikro (Lainnya) tetap ada");
   cek(!/Bayangan vs Lama|hal-banding|dewanAi: "Dewan AI"|muatBanding/.test(html), "halaman tanpa warisan (banding/dewanAi)");
   cek((html.match(/innerHTML/g) ?? []).length <= 1, "render via el() — innerHTML hanya di komentar");
   for (const e of ENDPOINT) {
@@ -375,7 +375,7 @@ function sumberUji(): SumberCek {
 
     // ---------- 3 Okt 2026: Cek CA V2 (filter, wallet bagus, sosial) & wallet gabungan ----------
     console.log("\n— Cek CA V2 & wallet gabungan —");
-    cek(o.filter.item.length > 0 && o.filter.item.every((i) => ["LOLOS", "GAGAL", "PERINGATAN", "SEBAGIAN", "TIDAK_TAHU"].includes(i.hasil)), `filter: ${o.filter.item.length} item, lolos ${o.filter.lolos}, ${o.filter.item.map((i) => `${i.kunci}=${i.hasil}`).join(" ")}`);
+    cek(o.filter.item.length > 0 && o.filter.item.every((i) => ["LOLOS", "GAGAL", "PERINGATAN", "SEBAGIAN", "TIDAK_TAHU", "TIDAK_BERLAKU"].includes(i.hasil)), `filter: ${o.filter.item.length} item, lolos ${o.filter.lolos}, ${o.filter.item.map((i) => `${i.kunci}=${i.hasil}`).join(" ")}`);
     const wr = o.walletBagus.daftar.find((x) => x.wallet === "0xccc3");
     cek(!!wr && wr.mcMasuk === 70_000 && wr.untungPct !== null && Math.abs(wr.untungPct - 200) < 1e-9 && wr.status === "pegang" && wr.sumber.includes("roster"), `walletBagus: roster uji 0xccc3 di dalam — MC masuk ${wr?.mcMasuk}, untung ${wr?.untungPct?.toFixed(0)} %, status ${wr?.status} (nRoster ${o.walletBagus.nRoster})`);
     cek(wr?.penilaian?.vonis === "UNTUNG" && wr.penilaian.dicekPada !== null && wr.floatingPct !== null && o.walletBagus.ringkas.nMemegang === 1 && typeof o.walletBagus.ringkas.nPerluPembaruan === "number" && /kualitas bsc: ✅ untung di bsc — nilai posisi/.test(formatTeksCekV2(o)),
@@ -411,7 +411,19 @@ function sumberUji(): SumberCek {
     const ka400 = await panggil("GET", "/api/v2/kartu?aksi=terbang");
     cek(k400.status === 400 && ka400.status === 400, `/api/v2/kartu?chain=eth → ${k400.status}, ?aksi=terbang → ${ka400.status} (harus 400)`);
     cek(/id="modeBadge"/.test(html) && /if \(r\.hanyaData && r\.hanyaData\.aktif\) \{ b\.textContent = "Hanya data"/.test(html), "index.html: lencana kepala membaca hanyaData dari server (bukan 'AKTIF' polos)");
-    cek(/blokSumberCek/.test(html) && /terdeteksi: /.test(html) && /SEBAGIAN: "SEBAGIAN"/.test(html) && /tidak dicek \(EVM\)/.test(html), "index.html: status sumber, 'terdeteksi: <chain>', filter SEBAGIAN, mint EVM 'tidak dicek'");
+    cek(/blokSumberCek/.test(html) && /terdeteksi: /.test(html) && /SEBAGIAN: "SEBAGIAN"/.test(html) && /mint authority tidak berlaku \(EVM\)/.test(html) && !/tidak dicek \(EVM\)/.test(html), "index.html: status sumber, 'terdeteksi: <chain>', filter SEBAGIAN, mint authority EVM 'tidak berlaku' (Astra 0240), bukan 'tidak dicek'");
+    // 3 Okt 2026: TAMPILAN NEON tahap 1 — 4 halaman + navigasi bawah HP, tema & aksesibilitas, arti data (Astra 0240/0725)
+    cek(["ringkasan", "cek", "wallet", "pantauan"].every((h) => (html.match(new RegExp(`data-hal="${h}"`, "g")) ?? []).length >= 2) && /class="nav-bawah"/.test(html) && /data-hal="pengaturan"/.test(html) && /id="hal-pantauan"/.test(html) && /id="hal-pengaturan"/.test(html),
+      "index.html: 4 halaman (sidebar + navigasi bawah HP), Pengaturan & Pantauan ada");
+    const css = ((html.match(/<style>([\s\S]*?)<\/style>/) ?? [])[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, ""); // komentar CSS boleh menyebut "tanpa text-shadow"
+    cek(!/text-shadow/.test(css) && !/backdrop-filter/.test(css) && /prefers-reduced-motion: reduce/.test(css) && /:focus-visible/.test(css) && /--latar: #020817/.test(css) && /--panel: #06162C/.test(css),
+      "index.html: tema neon (latar #020817, panel #06162C), tanpa text-shadow/backdrop-filter, reduced-motion & fokus terlihat");
+    cek(/if \(!document\.hidden( && !muatBerjalan)?\) muat\(\)/.test(html) && /localStorage\.setItem\("halTerakhir"/.test(html) && /try \{ localStorage\.setItem\("halTerakhir", n\); \} catch/.test(html), "index.html: polling berhenti saat tab tersembunyi; halaman terakhir diingat (localStorage dalam try/catch)");
+    cek(/if \(nomor !== nomorCek\) return/.test(html) && /abortCek\.abort\(\)/.test(html) && /muatSosialCek\(o, chainMinta, nomor/.test(html), "index.html: respons Cek CA/sosial/kartu lama tidak menimpa token baru (nomor permintaan + AbortController)");
+    cek(/terekamSejak/.test(html) && /kartu\?ca=" \+ encodeURIComponent\(o\.ca\) \+ "&chain="/.test(html) && /Call TP — porsi tidak disebut/.test(html) && /Jual sebagian/.test(html) && /Keluar penuh/.test(html), "index.html: informasi keluar per CA+chain (call TP ≠ jual sebagian ≠ keluar penuh) + 'terekam sejak'");
+    cek(/tidak ada kandidat yang memenuhi kriteria penilaian saat ini/i.test(html) && !/tidak ada yang untung beli sendiri/.test(html) && !/PnL 30h = perkiraan GMGN wallet_stats/.test(html) && !/terealisasi 30 hari/.test(html) && /token aktif 30 hari, histori penuh/.test(html),
+      "index.html: teks Astra 0725 diperbaiki (kandidat, sumber PnL per angka, periode terealisasi)");
+    cek(/BELUM DINILAI/.test(html) && /KEDALUWARSA/.test(html) && /"UNTUNG 1 TOKEN"/.test(html) && /"BELUM JUAL"/.test(html) && /Grafik belum tersedia/.test(html) && /Pantau belum tersedia/.test(html), "index.html: lencana dua dimensi (ekonomi + bukti), grafik & Pantau jujur 'belum tersedia'");
     // 3 Okt 2026: wallet bahaya / rugger (kv dompet_bahaya) — lencana merah ⛔ di Cek CA & daftar terpisah di tab Wallet; respons gabungan membawa `bahaya`
     cek(/function blokBahayaCek\(o\)/.test(html) && /blokBahayaCek\(o\); if \(bh\) hasil\.append\(bh\)/.test(html) && /class: "lencana bahaya" \}, "⛔ WALLET RUGGER"/.test(html), "index.html: Cek CA lencana merah ⛔ WALLET RUGGER tepat sesudah judul");
     cek(/id="walletBahayaDaftar"/.test(html) && /r\.bahaya \?\? \[\]/.test(html), "index.html: tab Wallet daftar wallet bahaya terpisah berlabel ⛔");

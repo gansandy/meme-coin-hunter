@@ -22,7 +22,7 @@
 // 3 Okt 2026 (peninjau Astra: kegagalan sumber harus terlihat; data kosong = "belum diketahui"): semua panggilan luar lewat PengambilCek
 // (tiruan di uji: _pasangPengambilCekUntukUji); ObjekCek + `sumber[]` (nama, ok, galat, waktuData, dariCache), `dataWallet`
 // (LENGKAP/SEBAGIAN/KOSONG/GAGAL — GMGN gagal ≠ "tidak ada wallet bagus"), `deteksi` (terdeteksi otomatis). Filter kontrak: LOLOS hanya
-// bila sub-cek inti terbaca, selain itu SEBAGIAN; mint/freeze di EVM "tidak dicek (EVM)". Chain manual tanpa pair & tanpa data GMGN →
+// bila sub-cek inti terbaca, selain itu SEBAGIAN; mint/freeze di EVM "tidak berlaku (EVM)"; global fee di luar Solana TIDAK_BERLAKU. Chain manual tanpa pair & tanpa data GMGN →
 // kumpulkanCekTokenRinci kode 404 "tidak ditemukan di chain ini" (dulu 200 objek kosong); DexScreener gagal di semua chain → 502.
 //
 // 3 Okt 2026 (boss: wallet rugger "harus diketahui (danger)"): `bahaya` = wallet kv dompet_bahaya yang ada di token ini (top trader/holder
@@ -310,8 +310,11 @@ export interface TraderCek {
 export interface HolderTopCek { addr: string; handle: string | null; twitter: string | null; nama: string | null; tags: string[]; usd: number | null; beliUsd: number | null; floatingPct: number | null; realisasi: number | null; buruk: string[] }
 export interface ObjekCek {
   ca: string; chain: Chain; simbol: string; nama: string | null; pada: number; tokenId: number | null;
-  pasar: { harga: number | null; mc: number | null; liq: number | null; umurMenit: number | null; pairCreatedAt: number | null; vol24: number | null; vol1: number | null; turnover: number | null; volPerHolder: number | null; beli1: number | null; jual1: number | null; hargaH1Pct: number | null; hargaH24Pct: number | null; sumberHarga: "dexscreener" | "gmgn" | null };
-  /** mintFreezeDicek (3 Okt 2026): false di chain EVM — GMGN hanya membaca mint/freeze authority Solana; null di EVM = "tidak dicek (EVM)", bukan "tidak" */
+  pasar: { harga: number | null; mc: number | null; liq: number | null; umurMenit: number | null; pairCreatedAt: number | null; vol24: number | null; vol1: number | null; turnover: number | null; volPerHolder: number | null; beli1: number | null; jual1: number | null; hargaH1Pct: number | null; hargaH24Pct: number | null; sumberHarga: "dexscreener" | "gmgn" | null;
+    /** 3 Okt 2026 (aditif, opsional demi cache lama): asal angka `mc` — "mc" DexScreener marketCap, "fdv" DexScreener FDV (marketCap kosong),
+     *  "gmgn" GMGN mcap; null bila mc tak diketahui. umurTokenMenit = umur TOKEN dari GMGN creation_timestamp (umurMenit = umur PAIR). */
+    mcJenis?: "mc" | "fdv" | "gmgn" | null; umurTokenMenit?: number | null };
+  /** mintFreezeDicek (3 Okt 2026): false di chain EVM — GMGN hanya membaca mint/freeze authority Solana; null di EVM = "tidak berlaku (EVM)", bukan "tidak" */
   keamanan: { adaData: boolean; honeypot: boolean | null; pajakBeliPct: number | null; pajakJualPct: number | null; mintable: boolean | null; openSource: boolean | null; lpLockedPct: number | null; lpLockedOrBurned: boolean | null; freezeAuthority: boolean | null; mintAuthority: boolean | null; creatorPct: number | null; lockedRatio: number | null; mintFreezeDicek?: boolean };
   distribusi: { holderCount: number | null; top10Pct: number | null; bundlePct: number | null; sniperPct: number | null; devPct: number | null; freshPct: number | null; ratWalletPct: number | null; botDegenPct: number | null; smartMoney: number | null; kol: number | null; launchpad: string | null; launchpadProgress: number | null; holdersTop: HolderTopCek[]; txIn?: { total: number; nDidebu: number; pctDidebu: number; nKol: number; nKolDidebu: number; nKolBeli: number; kolDidebu: string[]; scam: string | null } };
   trader: { nOrang: number; nPegang: number; nSudahJual: number; realisasi: number; pctUntung: number; medianFloatingPct: number | null; nSiapKabur: number; nFomo: number; nInti: number; nSmart: number; daftar: TraderCek[]; baris: string[] };
@@ -351,8 +354,9 @@ export function susunBahayaCek(s: Pick<SumberCek, "chain" | "top" | "holders" | 
 }
 
 export type KunciFilterCek = "kontrak" | "likuiditas" | "distribusi" | "holder_asli" | "aktivitas" | "fee" | "kejar" | "jejak_dev";
-/** SEBAGIAN (3 Okt 2026) = sebagian sub-cek inti terbaca, sisanya belum diketahui (dulu tetap "LOLOS" — menyesatkan). */
-export type HasilFilterCek = "LOLOS" | "GAGAL" | "PERINGATAN" | "SEBAGIAN" | "TIDAK_TAHU";
+/** SEBAGIAN (3 Okt 2026) = sebagian sub-cek inti terbaca, sisanya belum diketahui (dulu tetap "LOLOS" — menyesatkan).
+ *  TIDAK_BERLAKU (3 Okt 2026, aditif) = cek ini tidak ada artinya di chain token (global fee di luar Solana) — BUKAN "belum diketahui". */
+export type HasilFilterCek = "LOLOS" | "GAGAL" | "PERINGATAN" | "SEBAGIAN" | "TIDAK_TAHU" | "TIDAK_BERLAKU";
 export interface FilterCek {
   /** nSebagian (3 Okt 2026, opsional demi cache kv lama) */
   lolos: boolean; nGagal: number; nPeringatan: number; nTidakTahu: number; nSebagian?: number;
@@ -384,6 +388,9 @@ export interface WalletBagusCek {
   /** 3 Okt 2026 (opsional demi cache lama): roster tak terbaca (galat) vs kosong; kandidat chain ini & yang belum dinilai NILAI-POSISI-1 —
    *  supaya "roster kosong" tidak menyamarkan "job penilaian belum jalan" atau "galat baca". */
   galatRoster?: string | null; nKandidat?: number; nBelumDinilai?: number;
+  /** 3 Okt 2026 (aditif, opsional): rincian kandidat chain ini — jumlah per vonis tampilan (UNTUNG … BELUM_DINILAI) + kedaluwarsa + gagal
+   *  pengambilan terakhir. Dipakai teks kosong "tidak ada kandidat yang memenuhi kriteria penilaian saat ini" beserta alasannya. */
+  alasanKandidat?: { perVonis: Record<string, number>; kedaluwarsa: number; gagal: number };
   /** chain token (3 Okt 2026, opsional demi cache lama) — untuk teks "belum dinilai di <chain>" */
   chain?: string;
   ringkas: {
@@ -437,7 +444,7 @@ export function filterCek(s: SumberCek, harga: number | null, mc: number | null,
   for (const l of sar.label) { const t = l.replace(/\s*[⚠✅]\s*$/u, "").trim(); if (/✅\s*$/u.test(l)) v(kelompok(l), t); else w(kelompok(l), t); }
   // 3 Okt 2026 (peninjau Astra): "Kontrak LOLOS" hanya bila SUB-CEK INTI terbaca — honeypot, pajak beli, pajak jual, dan di Solana mint &
   // freeze authority. Sebagian kosong → SEBAGIAN dengan rincian "belum terbaca: …". Di EVM GMGN tidak membaca mint/freeze → ditulis
-  // "mint/freeze tidak dicek (EVM)", BUKAN "mint tidak" (dulu `isMintable || mintAuthority` null → "tidak" = klaim palsu).
+  // "mint/freeze authority: tidak berlaku (EVM)", BUKAN "mint tidak" (dulu `isMintable || mintAuthority` null → "tidak" = klaim palsu).
   let kontrakBelum: string[] = [];
   if (s.sec) {
     const sec = s.sec, evm = s.chain !== "solana";
@@ -448,7 +455,7 @@ export function filterCek(s: SumberCek, harga: number | null, mc: number | null,
       v("kontrak", [
         `honeypot ${yaTidak(sec.isHoneypot, "YA", "tidak")}`,
         `pajak ${sec.buyTaxPct ?? "?"}/${sec.sellTaxPct ?? "?"} %`,
-        evm ? "mint/freeze tidak dicek (EVM)" : `mint ${yaTidak(sec.mintAuthority ?? sec.isMintable, "aktif", "dicabut")} · freeze ${yaTidak(sec.freezeAuthority, "aktif", "dicabut")}`,
+        evm ? "mint/freeze authority: tidak berlaku (EVM)" : `mint ${yaTidak(sec.mintAuthority ?? sec.isMintable, "aktif", "dicabut")} · freeze ${yaTidak(sec.freezeAuthority, "aktif", "dicabut")}`,
         ...(kontrakBelum.length ? [`belum terbaca: ${kontrakBelum.join(", ")}`] : []),
       ].join(" · "));
     }
@@ -461,7 +468,10 @@ export function filterCek(s: SumberCek, harga: number | null, mc: number | null,
   if (s.top.length >= 5) isi.get("holder_asli")!.ada = true;
 
   // 2) likuiditas & perputaran (saringan F4 lama)
-  if (liq !== null) { if (liq < AMBANG_F4_CEK.liqMinUsd) g("likuiditas", `likuiditas ${usdId(liq)} < ${usdId(AMBANG_F4_CEK.liqMinUsd)}`); else v("likuiditas", usdId(liq)); }
+  // 3 Okt 2026 (Astra 0240 #1): ambang & asal angka disebut — "pool terbesar DexScreener" atau GMGN; ambang = saringan F4 lama
+  const asalLiq = s.pair?.liquidity?.usd != null ? "pool terbesar DexScreener" : "GMGN";
+  const ambangLiq = `ambang saringan F4 lama ≥ ${usdId(AMBANG_F4_CEK.liqMinUsd)}`;
+  if (liq !== null) { if (liq < AMBANG_F4_CEK.liqMinUsd) g("likuiditas", `likuiditas ${usdId(liq)} (${asalLiq}) < ${usdId(AMBANG_F4_CEK.liqMinUsd)} — ambang saringan F4 lama`); else v("likuiditas", `${usdId(liq)} (${asalLiq}) · ${ambangLiq}`); }
   if (turnover !== null) { if (turnover >= AMBANG_F4_CEK.perputaranMaks) w("aktivitas", `perputaran vol 24j ÷ likuiditas ${turnover.toFixed(0)}× (≥ ${AMBANG_F4_CEK.perputaranMaks}×)`); else v("aktivitas", `perputaran ${turnover.toFixed(1).replace(".", ",")}×`); }
 
   // 3) holder curiga (>2 %/wallet, saldo seragam, funder sama) dari top holder mentah
@@ -511,9 +521,10 @@ export function filterCek(s: SumberCek, harga: number | null, mc: number | null,
   const item = URUT_FILTER.map((k) => {
     const x = isi.get(k)!;
     const sebagian = k === "kontrak" && kontrakBelum.length > 0;
-    const hasil: HasilFilterCek = x.gagal.length ? "GAGAL" : x.peringatan.length ? "PERINGATAN" : sebagian ? "SEBAGIAN" : x.ada ? "LOLOS" : "TIDAK_TAHU";
+    const tidakBerlaku = k === "fee" && s.chain !== "solana" && !x.ada; // global fee hanya dibaca/berarti di Solana
+    const hasil: HasilFilterCek = x.gagal.length ? "GAGAL" : x.peringatan.length ? "PERINGATAN" : sebagian ? "SEBAGIAN" : x.ada ? "LOLOS" : tidakBerlaku ? "TIDAK_BERLAKU" : "TIDAK_TAHU";
     const alasan = [...x.gagal, ...x.peringatan];
-    const nilai = hasil === "TIDAK_TAHU" ? (k === "fee" && s.chain !== "solana" ? "hanya Solana" : k === "kejar" ? "tidak ada alert beli" : "tidak ada data") : x.nilai.length ? x.nilai.join(" · ") : alasan.join(" · ");
+    const nilai = hasil === "TIDAK_BERLAKU" ? "hanya Solana — tidak berlaku di chain ini" : hasil === "TIDAK_TAHU" ? (k === "kejar" ? "tidak ada alert beli" : "tidak ada data") : x.nilai.length ? x.nilai.join(" · ") : alasan.join(" · ");
     return { kunci: k, nama: NAMA_FILTER[k], hasil, nilai, alasan };
   });
   const nGagal = item.filter((i) => i.hasil === "GAGAL").length;
@@ -521,7 +532,7 @@ export function filterCek(s: SumberCek, harga: number | null, mc: number | null,
 }
 
 /** Murni: sub-cek inti kontrak yang BELUM terbaca (null). Inti = honeypot, pajak beli, pajak jual; Solana + mint & freeze authority.
- *  EVM: mint/freeze tidak dibaca GMGN → bukan bagian inti (ditulis "tidak dicek (EVM)"). */
+ *  EVM: mint/freeze tidak dibaca GMGN → bukan bagian inti (ditulis "mint/freeze authority: tidak berlaku (EVM)"). */
 export function subCekKontrakBelum(sec: SecurityReport, chain: Chain): string[] {
   const belum: string[] = [];
   if (sec.isHoneypot === null || sec.isHoneypot === undefined) belum.push("honeypot");
@@ -550,6 +561,13 @@ export function teksKualitasCek(p: PenilaianDompet | null | undefined, chain: st
   // label kedaluwarsa sudah memuat "dicek … lalu"; selain itu umur data ditulis eksplisit
   const umur = p.dicekPada !== null && !p.kedaluwarsa ? ` · data ${lamaLalu(p.dicekPada, nowMs)}` : "";
   return `${p.label}${umur}`;
+}
+
+/** Murni (3 Okt 2026): rincian kandidat per vonis tampilan (tanpa penilaian = BELUM_DINILAI), kedaluwarsa, gagal pengambilan terakhir. */
+export function alasanKandidatDari(kandidat: Array<{ penilaian?: PenilaianDompet | null }>): NonNullable<WalletBagusCek["alasanKandidat"]> {
+  const perVonis: Record<string, number> = {};
+  for (const a of kandidat) { const v = a.penilaian?.vonis ?? "BELUM_DINILAI"; perVonis[v] = (perVonis[v] ?? 0) + 1; }
+  return { perVonis, kedaluwarsa: kandidat.filter((a) => !!a.penilaian?.kedaluwarsa).length, gagal: kandidat.filter((a) => !!a.penilaian?.gagalTerakhir).length };
 }
 
 export function susunWalletBagusCek(s: SumberCek, harga: number | null, suplai: number | null): WalletBagusCek {
@@ -650,8 +668,18 @@ export function susunWalletBagusCek(s: SumberCek, harga: number | null, suplai: 
   const rk = ringkasRoster(pos);
   return {
     nRoster: anggota.length, chain, daftar, kolLain: kolLain.slice(0, 10), nKandidat: kandidat.length, nBelumDinilai, galatRoster: null,
+    alasanKandidat: alasanKandidatDari(kandidat),
     ringkas: { ...rk, nMemegang: rk.nPegang + rk.nSebagian, nPerluPembaruan: daftar.filter((d) => perluPembaruanPenilaian(d.penilaian)).length },
   };
+}
+
+/** Murni (3 Okt 2026): umur TOKEN (menit) dari GMGN token info raw.creation_timestamp (detik; ms diterima). null bila tak ada / tak masuk akal. */
+export function umurTokenDariGmgn(raw: unknown, nowMs: number): number | null {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const t = angka(r.creation_timestamp);
+  if (t === null || t <= 0) return null;
+  const ms = t > 1e12 ? t : t * 1000;
+  return ms > nowMs + 5 * 60_000 ? null : Math.max(0, Math.round((nowMs - ms) / 60_000));
 }
 
 /** Murni: susun objek dari sumber. Teks Telegram lama dibangun dari objek ini (formatTeksCek). */
@@ -661,7 +689,9 @@ export function susunObjekCek(s: SumberCek): ObjekCek {
   const harga = num(pair?.priceUsd) ?? (info?.price ?? null);
   const liq = pair?.liquidity?.usd ?? info?.liquidity ?? null;
   const mc = pair?.marketCap ?? pair?.fdv ?? info?.mcap ?? null;
+  const mcJenis: ObjekCek["pasar"]["mcJenis"] = pair?.marketCap != null ? "mc" : pair?.fdv != null ? "fdv" : info?.mcap != null ? "gmgn" : null;
   const umurMenit = pair?.pairCreatedAt ? Math.round((s.pada - pair.pairCreatedAt) / 60000) : null;
+  const umurTokenMenit = umurTokenDariGmgn(info?.raw, s.pada);
   const vol24 = pair?.volume?.h24 ?? null, vol1 = pair?.volume?.h1 ?? null;
   const turnover = liq && vol24 ? vol24 / liq : null;
   const beli1 = pair?.txns?.h1?.buys ?? null, jual1 = pair?.txns?.h1?.sells ?? null;
@@ -750,7 +780,7 @@ export function susunObjekCek(s: SumberCek): ObjekCek {
 
   return {
     ca, chain, simbol, nama: pair?.baseToken?.name ?? tok?.symbol ?? null, pada: s.pada, tokenId: tok?.id ?? null,
-    pasar: { harga, mc, liq, umurMenit, pairCreatedAt: pair?.pairCreatedAt ?? null, vol24, vol1, turnover, volPerHolder: info?.holderCount && vol24 ? vol24 / info.holderCount : null, beli1, jual1, hargaH1Pct: pair?.priceChange?.h1 ?? null, hargaH24Pct: pair?.priceChange?.h24 ?? null, sumberHarga: num(pair?.priceUsd) !== null ? "dexscreener" : info?.price != null ? "gmgn" : null },
+    pasar: { harga, mc, liq, umurMenit, pairCreatedAt: pair?.pairCreatedAt ?? null, vol24, vol1, turnover, volPerHolder: info?.holderCount && vol24 ? vol24 / info.holderCount : null, beli1, jual1, hargaH1Pct: pair?.priceChange?.h1 ?? null, hargaH24Pct: pair?.priceChange?.h24 ?? null, sumberHarga: num(pair?.priceUsd) !== null ? "dexscreener" : info?.price != null ? "gmgn" : null, mcJenis, umurTokenMenit },
     keamanan: { adaData: !!sec, honeypot: sec?.isHoneypot ?? null, pajakBeliPct: sec?.buyTaxPct ?? null, pajakJualPct: sec?.sellTaxPct ?? null, mintable: sec?.isMintable ?? null, openSource: sec?.isOpenSource ?? null, lpLockedPct: sec?.lpLockedPct ?? null, lpLockedOrBurned: sec?.lpLockedOrBurned ?? null, freezeAuthority: sec?.freezeAuthority ?? null, mintAuthority: sec?.mintAuthority ?? null, creatorPct: sec?.creatorPct ?? null, lockedRatio: info?.lockedRatio ?? null, mintFreezeDicek: chain === "solana" },
     distribusi: { holderCount: info?.holderCount ?? null, top10Pct: top10, bundlePct: info?.bundleRatio ?? null, sniperPct: info?.sniperRatio ?? null, devPct: info?.devHoldRatio ?? null, freshPct: info?.freshWalletRate ?? null, ratWalletPct: info?.ratWalletRatio ?? null, botDegenPct: info?.botDegenRate ?? null, smartMoney: info?.smartMoneyCount ?? null, kol: info?.kolCount ?? null, launchpad: info?.launchpad ?? null, launchpadProgress: info?.launchpadProgress ?? null, holdersTop, txIn: { ...txIn, scam: scamTxIn } },
     trader: { nOrang: orang.length, nPegang: pegang.length, nSudahJual, realisasi, pctUntung: pegang.length ? Math.round((100 * nUntungFloating) / pegang.length) : 0, medianFloatingPct: medianUnreal, nSiapKabur, nFomo, nInti, nSmart, daftar, baris },
@@ -845,7 +875,7 @@ export function formatTeksCek(o: ObjekCek, barisVol?: string | null, blokScan?: 
 //     Scan → tautan dashboard. Dibuang dari teks (tetap di dashboard "Rincian lain"): 👥 Top trader, 📨 Alert, 🧪 Saringan F4,
 //     👛 Wallet (confirmation beku), 🏃 Runner (mikro mati).
 // ---------------------------------------------------------------------------------------------
-const IKON_HASIL: Record<HasilFilterCek, string> = { LOLOS: "✅", GAGAL: "❌", PERINGATAN: "⚠️", SEBAGIAN: "◐", TIDAK_TAHU: "▫️" };
+const IKON_HASIL: Record<HasilFilterCek, string> = { LOLOS: "✅", GAGAL: "❌", PERINGATAN: "⚠️", SEBAGIAN: "◐", TIDAK_TAHU: "▫️", TIDAK_BERLAKU: "➖" };
 const umurTeks = (menit: number | null): string => (menit === null ? "?" : menit < 120 ? `${Math.round(menit)} mnt` : menit < 48 * 60 ? `${(menit / 60).toFixed(1).replace(".", ",")} j` : `${Math.round(menit / 1440)} hari`);
 const pctMentah = (v: number | null): string => (v === null || !Number.isFinite(v) ? "?" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(Math.abs(v) >= 10 ? 0 : 1).replace(".", ",")} %`);
 
@@ -861,6 +891,8 @@ export function barisFilterCek(f: FilterCek): string[] {
   if (lolos.length) baris.push(`  ✅ ${lolos.map((i) => i.nama).join(" · ")}`);
   const tt = f.item.filter((x) => x.hasil === "TIDAK_TAHU");
   if (tt.length) baris.push(`  ▫️ tak terbaca: ${tt.map((i) => `${i.nama} (${i.nilai})`).join(" · ")}`);
+  const tb = f.item.filter((x) => x.hasil === "TIDAK_BERLAKU");
+  if (tb.length) baris.push(`  ➖ tidak berlaku: ${tb.map((i) => i.nama).join(" · ")}`);
   return baris;
 }
 

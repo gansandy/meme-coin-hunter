@@ -12,7 +12,7 @@ import Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe, kvSetJson } from "../db/database.js";
 import {
-  bacaKonteksKol, beliTerakhirWallet, daftarWalletBagus, kumpulkanWalletGabung, pnl30Wallet, teksWalletGabung, _resetCacheWalletGabung, usdId, pctId,
+  bacaKonteksKol, beliTerakhirWallet, daftarWalletBagus, kumpulkanWalletGabung, pnl30Wallet, teksWalletGabung, _resetCacheWalletGabung, usdId, pctId, umurBukti,
 } from "../belajar/walletBagus.js";
 import { _resetCachePenilai, handleKeRoster, muatKonteks, rosterBagus, vonisHandle } from "../belajar/penilaiWalletTelegram.js";
 import { normWallet, ringkasWallet, simpanKontrak, type TokenHoldings } from "../belajar/nilaiDompetChain.js";
@@ -122,12 +122,22 @@ console.log("\n2. BELI TERAKHIR (beli di mana)");
 }
 
 console.log("\n3. HALAMAN WALLET GABUNGAN");
+const semuaBelum = (ws: Array<{ penilaian?: { vonis: string; rinci?: unknown } }>): boolean =>
+  ws.filter((w) => w.penilaian?.vonis === "BELUM_DINILAI").length > 0 && ws.filter((w) => w.penilaian?.vonis === "BELUM_DINILAI").every((w) => w.penilaian!.rinci === null);
 {
   _resetCacheWalletGabung();
   const r = kumpulkanWalletGabung({ filter: "bagus", chain: "semua", nowMs: NOW }, d);
   ok("filter bagus: belum dinilai & PnL GMGN saja tidak ikut; total = 4 (2 pilihan solana, rosterguy UNTUNG, KolA UNTUNG)", r.ringkas.total === 4 && !r.wallet.some((w) => w.wallet === TANPA_BUKTI || w.wallet === PNL_BAGUS) && r.ringkas.bagus === 4, r.ringkas);
   ok("urutan: pilihan → bagus (terbaru aktif dulu); kelas A tidak menaikkan urutan", r.wallet[0]!.tingkat === "pilihan" && r.wallet[1]!.tingkat === "pilihan" && r.wallet[2]!.wallet === KOLA_EVM && r.wallet[3]!.nama === "rosterguy", r.wallet.map((w) => w.nama));
   ok("ringkas.perSumber & perChain, punyaVonis 2", r.ringkas.perSumber.pilihan === 2 && r.ringkas.perSumber.roster === 1 && r.ringkas.perSumber.fomo === 2 && r.ringkas.perChain.solana === 2 && r.ringkas.perChain.bsc === 2 && r.ringkas.punyaVonis === 2, r.ringkas);
+  // 3 Okt 2026 (aditif, kepala tab Wallet): umur bukti = dicekPada terbaru/tertua di antara wallet yang SUDAH dinilai; belum dinilai tidak dihitung
+  const dicek = r.wallet.map((w) => w.penilaian?.dicekPada).filter((x): x is number => typeof x === "number");
+  ok("ringkas.buktiTerbaru/buktiTertua/nDaftar/nGagal (umur bukti)", r.ringkas.nDaftar === r.wallet.length && dicek.length === 2 && r.ringkas.buktiTerbaru === Math.max(...dicek) && r.ringkas.buktiTertua === Math.min(...dicek) && r.ringkas.nGagal === 0, r.ringkas);
+  const tanpa = umurBukti([{ penilaian: undefined }, { penilaian: { dicekPada: null, gagalTerakhir: "HTTP 429" } as never }]);
+  ok("umurBukti: tanpa penilaian ternilai → null (bukan 0); gagal terakhir dihitung", tanpa.buktiTerbaru === null && tanpa.buktiTertua === null && tanpa.nDaftar === 2 && tanpa.nGagal === 1, tanpa);
+  const kontrakKola = r.wallet.find((w) => w.wallet === KOLA_EVM)?.penilaian;
+  ok("penilaian.rinci (aditif) membawa periode & cakupan sampah apa adanya; belum dinilai → rinci null", !!kontrakKola?.rinci && typeof kontrakKola.rinci.periode === "string" && !!kontrakKola.rinci.sampah && typeof kontrakKola.rinci.sampah.nToken === "number"
+    && semuaBelum(kumpulkanWalletGabung({ filter: "semua", chain: "semua", nowMs: NOW }, d).wallet), kontrakKola?.rinci);
   const kola = r.wallet.find((w) => w.wallet === KOLA_EVM)!;
   ok("beliTerakhir ≤ 3 dalam 7 hari, terakhirAktif = beli terbaru", kola.beliTerakhir.length === 3 && kola.terakhirAktif === NOW - 2 * H, kola.beliTerakhir.map((b) => b.simbol));
   const semua = kumpulkanWalletGabung({ filter: "semua", chain: "semua", nowMs: NOW }, d);

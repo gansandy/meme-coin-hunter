@@ -175,10 +175,23 @@ export function catatKartu(topik: string, teks: string, meta: MetaKartu = {}, db
   }
 }
 
-export interface FilterKartu { jenis?: string; chain?: string; ca?: string; aksi?: string; jam?: number; limit?: number }
+/** saring (3 Okt 2026, aditif) = saringan panel "Sinyal terbaru" dashboard di SERVER (dulu disaring di browser dari 150 baris terakhir →
+ *  nol palsu bila kartu lain memenuhi 150 baris): early = jenis early; top = jenis top_tier*; keluar = aksi keluar/jual_sebagian/ambigu
+ *  selain kartu Cek CA. */
+export const SARING_KARTU = ["early", "top", "keluar"] as const;
+export type SaringKartu = (typeof SARING_KARTU)[number];
+export interface FilterKartu { jenis?: string; chain?: string; ca?: string; aksi?: string; jam?: number; limit?: number; saring?: SaringKartu }
 
-/** Daftar kartu terbaru (GET /api/v2/kartu). Kueri memakai indeks (ca,pada) / (jenis,pada) / (pada). */
-export function daftarKartu(q: FilterKartu, db: Database.Database = getDb(), nowMs = Date.now()): { pada: number; jam: number; n: number; kartu: Array<BarisKartu & { id: number }>; perJenis: Record<string, number>; perAksi: Record<string, number> } {
+/** Baris tertua di kartu_log (seluruh tabel, tanpa saring) — "terekam sejak": nol kartu sebelum waktu ini BUKAN bukti tidak ada sinyal
+ *  (log mulai merekam 3 Okt 2026; retensi 14 hari). null = tabel kosong. Memakai indeks (pada). */
+export function kartuTerekamSejak(db: Database.Database = getDb()): number | null {
+  const r = db.prepare("SELECT MIN(pada) AS p FROM kartu_log").get() as { p: number | null } | undefined;
+  return r?.p ?? null;
+}
+
+/** Daftar kartu terbaru (GET /api/v2/kartu). Kueri memakai indeks (ca,pada) / (jenis,pada) / (pada).
+ *  terekamSejak (3 Okt 2026, aditif) = baris tertua seluruh log, untuk tampilan "terekam sejak …". */
+export function daftarKartu(q: FilterKartu, db: Database.Database = getDb(), nowMs = Date.now()): { pada: number; jam: number; n: number; kartu: Array<BarisKartu & { id: number }>; perJenis: Record<string, number>; perAksi: Record<string, number>; terekamSejak: number | null } {
   const jam = Number.isFinite(q.jam) && (q.jam ?? 0) > 0 ? Math.min(q.jam!, 14 * 24) : 24;
   const limit = Number.isFinite(q.limit) && (q.limit ?? 0) > 0 ? Math.min(Math.floor(q.limit!), 500) : 100;
   const syarat = ["pada >= ?"], nilai: unknown[] = [nowMs - jam * 3_600_000];
@@ -186,6 +199,9 @@ export function daftarKartu(q: FilterKartu, db: Database.Database = getDb(), now
   if (q.jenis) { syarat.push("jenis = ?"); nilai.push(q.jenis); }
   if (q.chain) { syarat.push("chain = ?"); nilai.push(q.chain); }
   if (q.aksi) { syarat.push("aksi = ?"); nilai.push(q.aksi); }
+  if (q.saring === "early") syarat.push("jenis = 'early'");
+  else if (q.saring === "top") syarat.push("jenis GLOB 'top_tier*'"); // GLOB: garis bawah literal (LIKE menganggap _ sebarang huruf)
+  else if (q.saring === "keluar") syarat.push("aksi IN ('keluar', 'jual_sebagian', 'ambigu') AND jenis <> 'cek'");
   const where = syarat.join(" AND ");
   const kartu = db.prepare(`SELECT id, pada, jenis, topik, chain, ca, simbol, judul, ringkas, aksi, pemicu, mc, sumber_url, teks FROM kartu_log WHERE ${where} ORDER BY pada DESC, id DESC LIMIT ?`).all(...nilai, limit) as Array<BarisKartu & { id: number }>;
   const perJenis: Record<string, number> = {}, perAksi: Record<string, number> = {};
@@ -193,7 +209,7 @@ export function daftarKartu(q: FilterKartu, db: Database.Database = getDb(), now
     perJenis[r.jenis] = (perJenis[r.jenis] ?? 0) + r.n;
     perAksi[r.aksi] = (perAksi[r.aksi] ?? 0) + r.n;
   }
-  return { pada: nowMs, jam, n: Object.values(perJenis).reduce((a, b) => a + b, 0), kartu, perJenis, perAksi };
+  return { pada: nowMs, jam, n: Object.values(perJenis).reduce((a, b) => a + b, 0), kartu, perJenis, perAksi, terekamSejak: kartuTerekamSejak(db) };
 }
 
 /** UJI: lupakan cache tabel/pangkas (DB uji berganti). */

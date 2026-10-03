@@ -13,7 +13,7 @@
 import Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe } from "../db/database.js";
-import { ambilSumberCekRinci, barisFilterCek, barisWalletBagusCek, dataWalletDari, filterCek, formatTeksCekV2, pecahTeksTelegram, perluPembaruanPenilaian, subCekKontrakBelum, susunObjekCek, susunWalletBagusCek, teksKualitasCek, _pasangPengambilCekUntukUji, type DsPair, type SumberCek } from "../belajar/cekToken.js";
+import { alasanKandidatDari, umurTokenDariGmgn, ambilSumberCekRinci, barisFilterCek, barisWalletBagusCek, dataWalletDari, filterCek, formatTeksCekV2, pecahTeksTelegram, perluPembaruanPenilaian, subCekKontrakBelum, susunObjekCek, susunWalletBagusCek, teksKualitasCek, _pasangPengambilCekUntukUji, type DsPair, type SumberCek } from "../belajar/cekToken.js";
 import { petakanSecurity } from "../collectors/gmgnOpen.js";
 import { cekSosialToken, petakanStatusesFx, tautanSosial, teksSosial, vonisProyek, uraiTautanX, hostTerlarang, type DepsSosial, type SosialToken, type TautanSosial } from "../belajar/sosialToken.js";
 import type { AnggotaWalletBagus, KonteksKol } from "../belajar/walletBagus.js";
@@ -82,7 +82,7 @@ const item = (f: ReturnType<typeof filterCek>, k: string) => f.item.find((i) => 
 console.log("\n1. FILTER");
 {
   const kosong = filterCek(sumber(), null, null, null, null);
-  ok("tanpa data apa pun → semua 8 item TIDAK_TAHU, lolos (tanpa GAGAL)", kosong.item.length === 8 && kosong.item.every((i) => i.hasil === "TIDAK_TAHU") && kosong.lolos && kosong.nTidakTahu === 8, kosong.item.map((i) => i.hasil));
+  ok("tanpa data apa pun (BSC) → 7 item TIDAK_TAHU + global fee TIDAK_BERLAKU, lolos (tanpa GAGAL)", kosong.item.length === 8 && kosong.item.every((i) => i.hasil === (i.kunci === "fee" ? "TIDAK_BERLAKU" : "TIDAK_TAHU")) && kosong.lolos && kosong.nTidakTahu === 7, kosong.item.map((i) => i.hasil));
   const hp = filterCek(sumber({ sec: { ...SEC_AMAN, isHoneypot: true } }), 0.002, 200_000, 50_000, 3);
   ok("honeypot → GAGAL kontrak; filter tidak lolos", item(hp, "kontrak").hasil === "GAGAL" && item(hp, "kontrak").alasan.includes("honeypot") && !hp.lolos && hp.nGagal === 1, item(hp, "kontrak"));
   ok("kontrak aman → LOLOS dengan nilai", item(filterCek(sumber({ sec: SEC_AMAN }), null, null, null, null), "kontrak").hasil === "LOLOS");
@@ -97,7 +97,11 @@ console.log("\n1. FILTER");
   ok("harga 3× harga beli trader pertama (≥ 2,5×) & MC 3,3× MC alert (≥ 3×) → PERINGATAN kejar", item(kejar, "kejar").hasil === "PERINGATAN" && item(kejar, "kejar").alasan.length === 2, item(kejar, "kejar"));
   const chip = filterCek(sumber({ info: info({}, { sniperRatio: 0.25, devHoldRatio: 0.15, ratWalletRatio: 0.05 } as Partial<GmgnTokenInfo>) }), null, null, null, null);
   ok("chip lama: sniper 25 % > 20 % → PERINGATAN distribusi; dev 15 % > 10 % → PERINGATAN jejak dev", item(chip, "distribusi").hasil === "PERINGATAN" && item(chip, "jejak_dev").hasil === "PERINGATAN", [item(chip, "distribusi"), item(chip, "jejak_dev")]);
-  ok("fee: chain bsc → TIDAK_TAHU 'hanya Solana'", item(kosong, "fee").nilai === "hanya Solana");
+  ok("fee: chain bsc → TIDAK_BERLAKU 'hanya Solana' (bukan BELUM DIKETAHUI)", item(kosong, "fee").hasil === "TIDAK_BERLAKU" && /hanya Solana/.test(item(kosong, "fee").nilai), item(kosong, "fee"));
+  ok("fee: chain solana tanpa data → TIDAK_TAHU", item(filterCek(sumber({ chain: "solana" }), null, null, null, null), "fee").hasil === "TIDAK_TAHU");
+  ok("teks /cek: global fee BSC di baris 'tidak berlaku', bukan 'tak terbaca'", barisFilterCek(kosong).some((b) => /➖ tidak berlaku: Global fee/.test(b)) && !barisFilterCek(kosong).some((b) => /tak terbaca:.*Global fee/.test(b)), barisFilterCek(kosong));
+  const liqOk = item(filterCek(sumber(), null, null, 50_000, null), "likuiditas");
+  ok("likuiditas: nilai menyebut asal angka & ambang saringan F4 lama", /ambang saringan F4 lama ≥/.test(liqOk.nilai) && /\(GMGN\)|pool terbesar/.test(liqOk.nilai), liqOk);
 }
 
 console.log("\n2. WALLET BAGUS DI DALAM");
@@ -271,7 +275,7 @@ console.log("\n5. KONTRAK SEBAGIAN · LP KOSONG · SUMBER & DATA WALLET · 404 C
 {
   const kon = (s: Partial<SumberCek>) => item(filterCek(sumber(s), null, null, null, null), "kontrak");
   const evm = kon({ sec: SEC_AMAN });
-  ok("EVM: sub-cek inti terbaca → LOLOS, nilai 'mint/freeze tidak dicek (EVM)' (bukan 'mint tidak')", evm.hasil === "LOLOS" && /mint\/freeze tidak dicek \(EVM\)/.test(evm.nilai) && !/mint tidak/.test(evm.nilai), evm);
+  ok("EVM: sub-cek inti terbaca → LOLOS, nilai 'mint/freeze authority: tidak berlaku (EVM)' (bukan 'mint tidak')", evm.hasil === "LOLOS" && /mint\/freeze authority: tidak berlaku \(EVM\)/.test(evm.nilai) && !/mint tidak/.test(evm.nilai), evm);
   const evmSeb = kon({ sec: { ...SEC_AMAN, sellTaxPct: null } });
   ok("EVM: pajak jual kosong → SEBAGIAN 'belum terbaca: pajak jual' (bukan LOLOS)", evmSeb.hasil === "SEBAGIAN" && /belum terbaca: pajak jual/.test(evmSeb.nilai), evmSeb);
   const fSeb = filterCek(sumber({ sec: { ...SEC_AMAN, isHoneypot: null } }), null, null, null, null);
@@ -363,6 +367,20 @@ console.log("\n3 Okt: roster kosong — galat baca vs belum dinilai vs tidak ada
   ok("semua kandidat dinilai, tak ada yang untung → disebut terang", /30 kandidat sudah dinilai, tidak ada yang untung/.test(kosong({ nKandidat: 30, nBelumDinilai: 0 })), kosong({ nKandidat: 30, nBelumDinilai: 0 }));
   ok("susunWalletBagusCek tanpa roster (galat) membawa galatRoster", susunWalletBagusCek({ chain: "bsc", bagusGalat: "SQLITE_BUSY" } as unknown as SumberCek, null, null).galatRoster === "SQLITE_BUSY");
   ok("perluPembaruanPenilaian: chain tak didukung (arc) → TIDAK dihitung perlu pembaruan", !perluPembaruanPenilaian(susunPenilaian("arc", "0x1", null)));
+}
+
+console.log("\n3 Okt: bidang tampilan baru (aditif) — asal market cap, umur token, alasan kandidat");
+{
+  const pairFdv: DsPair = { chainId: "bsc", priceUsd: "0.002", fdv: 400_000, liquidity: { usd: 50_000 }, baseToken: { symbol: "FDV" } };
+  const oFdv = susunObjekCek(sumber({ pair: pairFdv }));
+  ok("pair tanpa marketCap tapi ada FDV → mc = FDV, mcJenis 'fdv'", oFdv.pasar.mc === 400_000 && oFdv.pasar.mcJenis === "fdv", oFdv.pasar);
+  const oMc = susunObjekCek(sumber({ pair: { ...pairFdv, marketCap: 300_000 } }));
+  ok("marketCap ada → mcJenis 'mc'", oMc.pasar.mc === 300_000 && oMc.pasar.mcJenis === "mc");
+  const oG = susunObjekCek(sumber({ info: info({ creation_timestamp: Math.round((NOW - 90 * 60_000) / 1000) }) }));
+  ok("tanpa pair → mc GMGN (mcJenis 'gmgn'), umur token 90 mnt dari creation_timestamp (detik), umur pair null", oG.pasar.mcJenis === "gmgn" && oG.pasar.umurTokenMenit === 90 && oG.pasar.umurMenit === null, oG.pasar);
+  ok("tanpa data mc → mcJenis null; creation_timestamp kosong/masa depan → null", susunObjekCek(sumber()).pasar.mcJenis === null && umurTokenDariGmgn({}, NOW) === null && umurTokenDariGmgn({ creation_timestamp: (NOW + D) / 1000 }, NOW) === null && umurTokenDariGmgn({ creation_timestamp: NOW - 2 * H }, NOW) === 120);
+  const ak = alasanKandidatDari([{ penilaian: null }, { penilaian: susunPenilaian("bsc", "0x1", null, { gagalTerakhir: "HTTP 429", gagalPada: NOW }) }, { penilaian: { ...susunPenilaian("bsc", "0x2", null), vonis: "RUGI", kedaluwarsa: true } }]);
+  ok("alasanKandidatDari: per vonis (tanpa penilaian = BELUM_DINILAI), kedaluwarsa, gagal", ak.perVonis.BELUM_DINILAI === 2 && ak.perVonis.RUGI === 1 && ak.kedaluwarsa === 1 && ak.gagal === 1, ak);
 }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);

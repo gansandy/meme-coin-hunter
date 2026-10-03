@@ -128,8 +128,23 @@ console.log("\n3. PANGKAS & DAFTAR");
   const semua = daftarKartu({ ca: SOL }, d, NOW);
   ok("daftarKartu ca + jam 24 (default): 2 baris (early baru + conviction 2 j), urut terbaru", semua.kartu.length === 2 && semua.kartu[0]!.jenis === "early" && semua.perJenis.conviction === 1 && semua.perAksi.beli === 2, semua);
   ok("daftarKartu jam 48 → 3 baris; jenis=conviction → 2", daftarKartu({ ca: SOL, jam: 48 }, d, NOW).kartu.length === 3 && daftarKartu({ ca: SOL, jam: 48, jenis: "conviction" }, d, NOW).kartu.length === 2);
+  // 3 Okt 2026: "terekam sejak" = baris tertua SELURUH log (tidak ikut saring ca/jam), untuk teks "nol kartu ≠ tidak ada sinyal sebelum log"
+  const tertua = (d.prepare("SELECT MIN(pada) p FROM kartu_log").get() as { p: number }).p;
+  ok("terekamSejak = baris tertua seluruh log (bukan tertua hasil saring)", semua.terekamSejak === tertua && tertua <= NOW - 30 * 3_600_000 && daftarKartu({ jenis: "tidak_ada" }, d, NOW).terekamSejak === tertua, { terekamSejak: semua.terekamSejak, tertua });
+  const kosongDb = new Database(":memory:"); jalankanMigrasiKe(kosongDb);
+  ok("log kosong → terekamSejak null", daftarKartu({}, kosongDb, NOW).terekamSejak === null);
+  kosongDb.close();
   ok("daftarKartu CA EVM huruf besar dinormalkan → ketemu baris huruf kecil", daftarKartu({ ca: EVM.toUpperCase().replace("0X", "0x"), jam: 24 * 14 }, d, Date.now()).kartu.length >= 1);
   ok("daftarKartu chain=bsc & limit=1", daftarKartu({ chain: "bsc", jam: 24 * 14, limit: 1 }, d, Date.now()).kartu.length === 1);
+  // 3 Okt 2026: saring server (panel Sinyal terbaru) — tidak bergantung pada 150 baris terakhir
+  const insS = d.prepare("INSERT INTO kartu_log (pada, jenis, topik, chain, ca, aksi, teks) VALUES (?, ?, ?, ?, ?, ?, '')");
+  insS.run(NOW - 3_600_000, "top_tier_update", "topTier", "bsc", EVM.toLowerCase(), "jual_sebagian");
+  insS.run(NOW - 3_500_000, "cek", "sinyal", "bsc", EVM.toLowerCase(), "keluar");
+  insS.run(NOW - 3_400_000, "topXtier", "x", "bsc", EVM.toLowerCase(), "beli");
+  const sTop = daftarKartu({ saring: "top", jam: 24 }, d, NOW).kartu, sKel = daftarKartu({ saring: "keluar", jam: 24 }, d, NOW).kartu, sEarly = daftarKartu({ saring: "early", jam: 24 }, d, NOW).kartu;
+  ok("saring=top → hanya jenis top_tier* (garis bawah literal, 'topXtier' tidak ikut)", sTop.length >= 1 && sTop.every((k) => k.jenis.startsWith("top_tier")), sTop.map((k) => k.jenis));
+  ok("saring=keluar → aksi keluar/jual_sebagian/ambigu, tanpa kartu cek", sKel.length >= 1 && sKel.every((k) => ["keluar", "jual_sebagian", "ambigu"].includes(k.aksi) && k.jenis !== "cek"), sKel.map((k) => k.jenis + ":" + k.aksi));
+  ok("saring=early → hanya early", sEarly.length >= 1 && sEarly.every((k) => k.jenis === "early"), sEarly.map((k) => k.jenis));
   const rencana = (sql: string, ...a: unknown[]) => (d.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...a) as Array<{ detail: string }>).map((x) => x.detail).join(" | ");
   const pCa = rencana("SELECT * FROM kartu_log WHERE pada >= ? AND ca = ? ORDER BY pada DESC LIMIT 100", 0, SOL);
   const pJenis = rencana("SELECT * FROM kartu_log WHERE pada >= ? AND jenis = ? ORDER BY pada DESC LIMIT 100", 0, "early");
@@ -144,13 +159,18 @@ console.log("\n4. GET /api/v2/kartu");
   const dash = getConfig().dashboard;
   const auth: Record<string, string> = dash.kataSandi ? { authorization: "Basic " + Buffer.from(`${dash.pengguna ?? ""}:${dash.kataSandi}`).toString("base64") } : {};
   const r = await app.inject({ method: "GET", url: `/api/v2/kartu?ca=${SOL}&jam=48`, headers: auth });
-  const j = JSON.parse(r.body) as { ok?: boolean; kartu?: Array<{ jenis: string }>; perJenis?: Record<string, number>; jam?: number };
+  const j = JSON.parse(r.body) as { ok?: boolean; kartu?: Array<{ jenis: string }>; perJenis?: Record<string, number>; jam?: number; terekamSejak?: number | null };
   ok("200 dengan filter ca & jam=48 → 3 kartu, perJenis", r.statusCode === 200 && j.ok === true && j.kartu?.length === 3 && j.jam === 48 && j.perJenis?.conviction === 2, j);
+  ok("respons membawa terekamSejak (angka)", typeof j.terekamSejak === "number", j.terekamSejak);
   const r2 = await app.inject({ method: "GET", url: "/api/v2/kartu?jenis=top_tier&chain=bsc", headers: auth });
   const j2 = JSON.parse(r2.body) as { kartu?: Array<{ jenis: string; chain: string }> };
   ok("jenis=top_tier&chain=bsc → hanya top tier bsc", r2.statusCode === 200 && (j2.kartu ?? []).length >= 1 && (j2.kartu ?? []).every((k) => k.jenis === "top_tier" && k.chain === "bsc"), j2);
   const s400 = await Promise.all(["chain=eth", "ca=bukan!", "aksi=terbang", "jenis=DROP%20TABLE"].map((q) => app.inject({ method: "GET", url: `/api/v2/kartu?${q}`, headers: auth })));
   ok("chain/ca/aksi/jenis tidak sah → 400", s400.every((x) => x.statusCode === 400), s400.map((x) => x.statusCode));
+  const rS = await app.inject({ method: "GET", url: "/api/v2/kartu?saring=keluar&jam=48", headers: auth });
+  const jS = JSON.parse(rS.body) as { kartu?: Array<{ aksi: string; jenis: string }> };
+  ok("saring=keluar lewat API → 200, hanya aksi keluar", rS.statusCode === 200 && (jS.kartu ?? []).every((k) => ["keluar", "jual_sebagian", "ambigu"].includes(k.aksi) && k.jenis !== "cek"), jS);
+  ok("saring tidak sah → 400", (await app.inject({ method: "GET", url: "/api/v2/kartu?saring=semuanya", headers: auth })).statusCode === 400);
   await app.close();
 }
 

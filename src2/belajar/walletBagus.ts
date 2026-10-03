@@ -60,7 +60,10 @@ export interface ResponsWalletGabung {
     /** 3 Okt 2026: wallet yang sudah punya vonis NILAI-POSISI-1 (bukan "belum dinilai") */
     punyaVonis?: number;
     /** 3 Okt 2026 (agen sambung): jumlah wallet per vonis tampilan (UNTUNG … BELUM_DINILAI) + kedaluwarsa — chip filter dashboard */
-    perVonis?: Record<string, number>; kedaluwarsa?: number };
+    perVonis?: Record<string, number>; kedaluwarsa?: number;
+    /** 3 Okt 2026 (aditif, kepala tab Wallet): umur bukti — dicekPada terbaru & tertua di antara wallet yang sudah dinilai (null = belum ada),
+     *  jumlah wallet di daftar ini, dan jumlah yang pengambilan terakhirnya gagal */
+    buktiTerbaru?: number | null; buktiTertua?: number | null; nDaftar?: number; nGagal?: number };
   wallet: WalletGabung[];
   beli24j: Array<BeliWallet & { kunci: string; nama: string; kategori: string; kolHandle: string | null; bagus: boolean }>;
   /** 3 Okt 2026 (opsional demi cache lama): WALLET BAHAYA kv dompet_bahaya yang berlaku di chain filter ini — tampil terpisah ⛔, tidak
@@ -392,6 +395,17 @@ export function _resetCacheWalletGabung(): void { cacheGabung.clear(); }
 const peringkat = (a: AnggotaWalletBagus): number =>
   a.tingkat === "pilihan" ? 0 : a.bagus ? 1 : a.penilaian?.vonis !== "BELUM_DINILAI" ? 2 : 3;
 
+/** Murni (3 Okt 2026): umur bukti penilaian untuk kepala tab Wallet — dicekPada terbaru/tertua, jumlah daftar, jumlah gagal terakhir. */
+export function umurBukti(wallet: Array<Pick<AnggotaWalletBagus, "penilaian">>): { buktiTerbaru: number | null; buktiTertua: number | null; nDaftar: number; nGagal: number } {
+  const t = wallet.map((w) => w.penilaian?.dicekPada ?? null).filter((x): x is number => typeof x === "number" && Number.isFinite(x));
+  return {
+    buktiTerbaru: t.length ? Math.max(...t) : null,
+    buktiTertua: t.length ? Math.min(...t) : null,
+    nDaftar: wallet.length,
+    nGagal: wallet.filter((w) => !!w.penilaian?.gagalTerakhir).length,
+  };
+}
+
 export function kumpulkanWalletGabung(o: { filter: "bagus" | "kol" | "semua"; chain: string; nowMs?: number }, db: Database.Database = getDb()): ResponsWalletGabung {
   const nowMs = o.nowMs ?? Date.now();
   const kunciCache = `${o.filter}|${o.chain}`;
@@ -433,6 +447,7 @@ export function kumpulkanWalletGabung(o: { filter: "bagus" | "kol" | "semua"; ch
       punyaVonis: wallet.filter((w) => w.penilaian && w.penilaian.vonis !== "BELUM_DINILAI").length,
       perVonis: wallet.reduce<Record<string, number>>((m, w) => { const v = w.penilaian?.vonis ?? "BELUM_DINILAI"; m[v] = (m[v] ?? 0) + 1; return m; }, {}),
       kedaluwarsa: wallet.filter((w) => w.penilaian?.kedaluwarsa).length,
+      ...umurBukti(wallet),
     },
     wallet,
     beli24j: beli24j.slice(0, B.maksBeli24j),

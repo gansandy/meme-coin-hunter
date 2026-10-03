@@ -30,7 +30,7 @@ import { activateProposal } from "../dagang/posisi.js";
 import { jalankanPipa } from "../keputusan/pipa.js";
 import { papanSinyal } from "../belajar/sinyal.js";
 import { chainSah, formatTeksCekV2, kumpulkanCekTokenRinci, pantauTokenManual, pecahTeksTelegram, statusKolektorMikro, type ObjekCek } from "../belajar/cekToken.js";
-import { AKSI_KARTU, daftarKartu } from "../belajar/kartuLog.js";
+import { AKSI_KARTU, SARING_KARTU, daftarKartu, type SaringKartu } from "../belajar/kartuLog.js";
 import { bacaSosialCache, cekSosialToken } from "../belajar/sosialToken.js";
 import { beliTerakhirWallet, daftarWalletBagus, kumpulkanWalletGabung, petaTraderId, pnl30Wallet, type WalletGabung } from "../belajar/walletBagus.js";
 import { barisVolumeToken } from "../fakta/volumeTape.js";
@@ -682,15 +682,16 @@ export async function buatApp() {
     if (!h.ok) reply.code(h.alasan.startsWith("chain tidak dikenal") ? 400 : 404);
     return { pada: Date.now(), ...h };
   });
-  // LOG KARTU TELEGRAM (3 Okt 2026, tabel kartu_log migrasi 167): GET /api/v2/kartu?jenis=&chain=&ca=&aksi=&jam=24&limit=100
+  // LOG KARTU TELEGRAM (3 Okt 2026, tabel kartu_log migrasi 167): GET /api/v2/kartu?jenis=&chain=&ca=&aksi=&saring=early|top|keluar&jam=24&limit=100
   app.get("/api/v2/kartu", async (req, reply) => {
-    const q = req.query as { jenis?: string; chain?: string; ca?: string; aksi?: string; jam?: string; limit?: string };
+    const q = req.query as { jenis?: string; chain?: string; ca?: string; aksi?: string; jam?: string; limit?: string; saring?: string };
+    if (q.saring && !(SARING_KARTU as readonly string[]).includes(q.saring)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `saring tidak dikenal: ${q.saring} (${SARING_KARTU.join("|")})` }; }
     if (q.chain && !chainSah(q.chain)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `chain tidak dikenal: ${q.chain}` }; }
     if (q.ca && !/^[A-Za-z0-9]{20,64}$/.test(q.ca.trim())) { reply.code(400); return { pada: Date.now(), ok: false, alasan: "alamat tidak valid" }; }
     if (q.aksi && !(AKSI_KARTU as string[]).includes(q.aksi)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `aksi tidak dikenal: ${q.aksi} (${AKSI_KARTU.join("|")})` }; }
     if (q.jenis && !/^[a-z0-9_]{1,40}$/.test(q.jenis)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: "jenis tidak valid" }; }
-    if (!adaTabel("kartu_log")) return { pada: Date.now(), ok: true, jam: 24, n: 0, kartu: [], perJenis: {}, perAksi: {}, catatan: "tabel kartu_log belum ada (migrasi 167)" };
-    return { ok: true, ...daftarKartu({ jenis: q.jenis || undefined, chain: q.chain || undefined, ca: q.ca || undefined, aksi: q.aksi || undefined, jam: q.jam ? Number(q.jam) : undefined, limit: q.limit ? Number(q.limit) : undefined }) };
+    if (!adaTabel("kartu_log")) return { pada: Date.now(), ok: true, jam: 24, n: 0, kartu: [], perJenis: {}, perAksi: {}, terekamSejak: null, catatan: "tabel kartu_log belum ada (migrasi 167)" };
+    return { ok: true, ...daftarKartu({ jenis: q.jenis || undefined, chain: q.chain || undefined, ca: q.ca || undefined, aksi: q.aksi || undefined, jam: q.jam ? Number(q.jam) : undefined, limit: q.limit ? Number(q.limit) : undefined, saring: (q.saring || undefined) as SaringKartu | undefined }) };
   });
 
   // Watchlist runner (mikro_watch aktif) + ringkasan per state/chain/tier

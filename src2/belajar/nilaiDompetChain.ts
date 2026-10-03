@@ -1037,6 +1037,42 @@ export interface PenilaianDompet {
   /** kegagalan pengambilan terakhir (hasil lama tetap dipakai) — terlihat, tidak disembunyikan */
   gagalTerakhir: string | null;
   gagalPada: number | null;
+  /** 3 Okt 2026 (aditif, tampilan rincian wallet di dashboard): periode, kas, konsentrasi & cakupan kontrak apa adanya — TIDAK memengaruhi
+   *  vonis. null bila belum dinilai; bidang kontrak versi lama yang tak ada = null. */
+  rinci?: RinciPenilaian | null;
+}
+export interface RinciPenilaian {
+  periode: string | null;
+  kasUsd: number | null;
+  porsiPosisiTerbesar: number | null;
+  posisiTerbesar: { simbol: string | null; nilaiUsd: number } | null;
+  /** token sampah dibuang dari laba/rugi: modal tercatat GMGN tetap ditampilkan (bisa berisi token yang pernah dibeli lalu tak likuid) */
+  sampah: { nToken: number; nilaiGmgnUsd: number; modalGmgnUsd: number } | null;
+  takLengkap: { nToken: number; bobotUsd: number } | null;
+  keluarTakTercatat: { nToken: number; modalUsd: number } | null;
+  unitTakBerlabel: { nToken: number } | null;
+  tanpaLikuiditasDijual: number | null;
+  sumberTerealisasi: { gmgn: number; rumus: number } | null;
+  dataCukup: { ok: boolean; status: string | null } | null;
+}
+
+/** Murni: rincian tampilan dari kontrak (bidang yang tak ada pada kontrak lama → null). */
+export function rinciDariKontrak(k: KontrakBukti): RinciPenilaian {
+  const c = k.cakupan as Partial<KontrakBukti["cakupan"]> | undefined;
+  const ks = k.konsentrasi as Partial<KontrakBukti["konsentrasi"]> | undefined;
+  return {
+    periode: k.periode ?? null,
+    kasUsd: k.kasUsd ?? null,
+    porsiPosisiTerbesar: ks?.porsiPosisiTerbesar ?? null,
+    posisiTerbesar: ks?.posisiTerbesar ? { simbol: ks.posisiTerbesar.simbol, nilaiUsd: ks.posisiTerbesar.nilaiUsd } : null,
+    sampah: c?.sampah ? { ...c.sampah } : null,
+    takLengkap: c?.takLengkap ? { nToken: c.takLengkap.nToken, bobotUsd: c.takLengkap.bobotUsd } : null,
+    keluarTakTercatat: c?.keluarTakTercatat ? { ...c.keluarTakTercatat } : null,
+    unitTakBerlabel: c?.unitTakBerlabel ? { nToken: c.unitTakBerlabel.nToken } : null,
+    tanpaLikuiditasDijual: c?.tanpaLikuiditasDijual ?? null,
+    sumberTerealisasi: c?.sumberTerealisasi ? { ...c.sumberTerealisasi } : null,
+    dataCukup: k.dataCukup ? { ok: !!k.dataCukup.ok, status: k.dataCukup.ambang?.status ?? null } : null,
+  };
 }
 
 /** $ ringkas gaya Indonesia: $950 · $2,1 rb · $86 rb · $1,2 jt. */
@@ -1078,7 +1114,7 @@ export function susunPenilaian(chain: string, wallet: string, v: { kontrak: Kont
   if (!v) {
     const g = gagal.gagalTerakhir ? ` — pengambilan terakhir gagal: ${gagal.gagalTerakhir.slice(0, 80)}` : "";
     const ringkas = c ? `belum dinilai di ${nmChain}${g}` : `belum dinilai: chain ${nmChain} belum didukung penilai`;
-    return { ...dasar, vonis: "BELUM_DINILAI", bagus: false, kedaluwarsa: false, dicekPada: null, ringkas, label: `❔ ${ringkas}`, ikon: "❔", angka: null, alasan: [], gagalTerakhir: gagal.gagalTerakhir, gagalPada: gagal.gagalPada };
+    return { ...dasar, vonis: "BELUM_DINILAI", bagus: false, kedaluwarsa: false, dicekPada: null, ringkas, label: `❔ ${ringkas}`, ikon: "❔", angka: null, alasan: [], gagalTerakhir: gagal.gagalTerakhir, gagalPada: gagal.gagalPada, rinci: null };
   }
   const k = v.kontrak;
   const baru = k.metodeVersi === METODE_VERSI;
@@ -1103,6 +1139,7 @@ export function susunPenilaian(chain: string, wallet: string, v: { kontrak: Kont
   return {
     ...dasar, vonis: k.vonis, bagus: k.vonis === "UNTUNG" && !v.kedaluwarsa, kedaluwarsa: v.kedaluwarsa, dicekPada: k.fetchedAt,
     ringkas, label: `${ikon} ${ringkas}`, ikon, angka, alasan: k.vonis === "DATA_KURANG" ? k.dataCukup.alasan : k.alasan, gagalTerakhir: v.gagalTerakhir, gagalPada: v.gagalPada,
+    rinci: rinciDariKontrak(k),
   };
 }
 
