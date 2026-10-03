@@ -416,8 +416,8 @@ function sumberUji(): SumberCek {
     cek(["ringkasan", "cek", "wallet", "pantauan"].every((h) => (html.match(new RegExp(`data-hal="${h}"`, "g")) ?? []).length >= 2) && /class="nav-bawah"/.test(html) && /data-hal="pengaturan"/.test(html) && /id="hal-pantauan"/.test(html) && /id="hal-pengaturan"/.test(html),
       "index.html: 4 halaman (sidebar + navigasi bawah HP), Pengaturan & Pantauan ada");
     const css = ((html.match(/<style>([\s\S]*?)<\/style>/) ?? [])[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, ""); // komentar CSS boleh menyebut "tanpa text-shadow"
-    cek(!/text-shadow/.test(css) && !/backdrop-filter/.test(css) && /prefers-reduced-motion: reduce/.test(css) && /:focus-visible/.test(css) && /--latar: #020817/.test(css) && /--panel: #06162C/.test(css),
-      "index.html: tema neon (latar #020817, panel #06162C), tanpa text-shadow/backdrop-filter, reduced-motion & fokus terlihat");
+    cek(!/text-shadow/.test(css) && !/backdrop-filter/.test(css) && /prefers-reduced-motion: reduce/.test(css) && /:focus-visible/.test(css) && /--latar: #040817/.test(css) && /--panel: #0a1430/.test(css),
+      "index.html: tema neon palet Meme Trading (latar #040817, panel #0a1430), tanpa text-shadow/backdrop-filter, reduced-motion & fokus terlihat");
     cek(/if \(!document\.hidden( && !muatBerjalan)?\) muat\(\)/.test(html) && /localStorage\.setItem\("halTerakhir"/.test(html) && /try \{ localStorage\.setItem\("halTerakhir", n\); \} catch/.test(html), "index.html: polling berhenti saat tab tersembunyi; halaman terakhir diingat (localStorage dalam try/catch)");
     cek(/if \(nomor !== nomorCek\) return/.test(html) && /abortCek\.abort\(\)/.test(html) && /muatSosialCek\(o, chainMinta, nomor/.test(html), "index.html: respons Cek CA/sosial/kartu lama tidak menimpa token baru (nomor permintaan + AbortController)");
     cek(/terekamSejak/.test(html) && /kartu\?ca=" \+ encodeURIComponent\(o\.ca\) \+ "&chain="/.test(html) && /Call TP — porsi tidak disebut/.test(html) && /Jual sebagian/.test(html) && /Keluar penuh/.test(html), "index.html: informasi keluar per CA+chain (call TP ≠ jual sebagian ≠ keluar penuh) + 'terekam sejak'");

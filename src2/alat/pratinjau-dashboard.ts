@@ -309,12 +309,13 @@ const server = http.createServer(async (req, res) => {
       res.end(fs.readFileSync(BERKAS_HTML, "utf8"));
       return;
     }
-    // Aset PNG tema neon (public/aset/) — produksi disajikan @fastify/static; di sini hanya nama berkas .png polos (tanpa ../)
-    const mAset = url.pathname.match(/^\/aset\/([a-z0-9-]+\.png)$/);
+    // Aset gambar tema neon (public/aset/ & public/aset/mt/) — produksi disajikan @fastify/static; di sini hanya nama berkas
+    // .png/.webp polos (satu subfolder "mt/" opsional, tanpa ../)
+    const mAset = url.pathname.match(/^\/aset\/((?:mt\/)?[a-z0-9-]+\.(png|webp))$/);
     if (mAset) {
       const berkas = path.join(path.dirname(BERKAS_HTML), "aset", mAset[1]!);
       if (fs.existsSync(berkas)) {
-        res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+        res.writeHead(200, { "content-type": mAset[2] === "webp" ? "image/webp" : "image/png", "cache-control": "no-store" });
         res.end(fs.readFileSync(berkas));
         return;
       }

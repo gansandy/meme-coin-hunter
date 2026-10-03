@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#020817">
+<meta name="theme-color" content="#040817">
 <title>Meme Coin Hunter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -764,6 +764,156 @@
     .tab-pil button { min-height: 44px; }
   }
 
+  /* =========================================================================
+     PALET & KARTU PROYEK MEME TRADING (3 Okt 2026, pemilik: "lebih gelap / kontras, biru lebih gelap") — supaya dua proyek menyatu.
+     Acuan: Meme Trading frontend/src/dashboard.css (:root .dash, .card, .tab, .chip, .btn-blue/.btn-dark, .side).
+     Panel tenang: garis tipis + bayangan gelap; glow biru HANYA saat hover/aktif. Sirkuit latar lebih samar.
+     ========================================================================= */
+  :root {
+    --latar: #040817; --latar-2: #07102a; --panel: #0a1430; --panel-2: #0d1a3c; --panel-3: #12224c;
+    --garis: rgba(92,140,255,.16); --garis-2: rgba(92,140,255,.34); --garis-terang: rgba(92,140,255,.5);
+    --teks: #e8eeff; --redup: #aab6d8; --samar: #7f8db3;
+    --biru: #2f7bff; --cyan: #22d3ee; --hijau: #2ee6a6; --amber: #f5b942; --merah: #ff6b81;
+    --hijau-redup: rgba(46,230,166,.12); --amber-redup: rgba(245,185,66,.12); --merah-redup: rgba(255,107,129,.12); --abu-redup: rgba(163,176,198,.08);
+    --kartu-isi: linear-gradient(180deg, rgba(14,26,60,.78), rgba(8,16,40,.78));
+    --kartu-bayang: 0 0 0 1px rgba(255,255,255,.02) inset, 0 18px 40px -24px rgba(0,0,0,.8);
+    --kartu-bayang-hover: 0 0 0 1px rgba(255,255,255,.03) inset, 0 0 40px -14px rgba(47,123,255,.45);
+    --glow: 0 0 0 1px rgba(47,123,255,.5), 0 0 14px -4px rgba(47,123,255,.8);
+    --glow-kuat: 0 10px 26px -12px rgba(47,123,255,.9);
+    --sirkuit-samar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='none' stroke='%232F7BFF' stroke-opacity='.08' stroke-width='1'%3E%3Cpath d='M0 44h52l18 18h62l22-22h66'/%3E%3Cpath d='M52 220v-46l22-22v-38'/%3E%3Cpath d='M154 40v58l24 24h42'/%3E%3Cpath d='M0 150h28l24 24'/%3E%3Cpath d='M110 220v-30l18-18h40l14-14'/%3E%3Cpath d='M190 0v20l-14 14'/%3E%3C/g%3E%3Cg fill='%2322D3EE' fill-opacity='.16'%3E%3Ccircle cx='52' cy='44' r='2.2'/%3E%3Ccircle cx='132' cy='62' r='2.2'/%3E%3Ccircle cx='74' cy='114' r='2.2'/%3E%3Ccircle cx='178' cy='122' r='2.2'/%3E%3Ccircle cx='28' cy='150' r='1.8'/%3E%3Ccircle cx='168' cy='172' r='1.8'/%3E%3Ccircle cx='176' cy='34' r='1.8'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  body { background-color: var(--latar);
+    background-image: radial-gradient(1200px 600px at 75% -10%, rgba(47,123,255,.16), transparent 60%), radial-gradient(900px 500px at 0% 40%, rgba(34,211,238,.06), transparent 60%), var(--sirkuit-samar);
+    background-size: auto, auto, 220px 220px; }
+  ::-webkit-scrollbar-thumb { background: rgba(92,140,255,.28); }
+  /* sidebar & kepala (.side) */
+  .sisi { background: linear-gradient(180deg, rgba(6,12,32,.96), rgba(4,8,22,.96)); border-right: 1px solid var(--garis); box-shadow: none; }
+  .nav-tombol { color: #b7c3e6; }
+  .nav-tombol .ikon-nav { filter: none; }
+  .nav-tombol:hover { background: rgba(47,123,255,.10); border-color: transparent; color: #fff; }
+  .cip.aktif, .nav-tombol.aktif, .sisi .nav-tombol.aktif, .nav-bawah .nav-tombol.aktif { color: #fff; border-color: transparent;
+    background: linear-gradient(90deg, rgba(47,123,255,.95), rgba(47,123,255,.55)); box-shadow: 0 10px 26px -12px rgba(47,123,255,.9); }
+  .ilustrasi::before { background: radial-gradient(circle, rgba(47,123,255,.22) 0%, rgba(34,211,238,.06) 45%, transparent 70%); }
+  .ilustrasi .melayang { border-color: var(--garis-2); box-shadow: 0 6px 16px rgba(0,0,0,.4); }
+  .kepala { background: rgba(4,8,23,.92); border-image: none; border-bottom: 1px solid var(--garis); box-shadow: none; }
+  .lencana { border-color: var(--garis-2); }
+  .lencana.aktif { box-shadow: none; border-color: rgba(46,230,166,.28); }
+  .lencana.bayangan { box-shadow: none; border-color: rgba(245,185,66,.4); }
+  .lencana.tiruan { box-shadow: none; background: rgba(139,92,246,.18); border-color: rgba(139,92,246,.45); }
+  .lampu { box-shadow: none; }
+  /* kartu/panel (.card) */
+  .panel, .kartu { background: var(--kartu-isi); border: 1px solid var(--garis); box-shadow: var(--kartu-bayang); transition: border-color .3s, box-shadow .3s, transform .22s; }
+  .panel::before, .panel::after, .kartu::after { display: none; }
+  @media (hover: hover) { .panel:hover, .kartu:hover { border-color: var(--garis-2); box-shadow: var(--kartu-bayang-hover); } }
+  .kartu.peringatan, .panel.peringatan { border-color: rgba(255,107,129,.4); background: linear-gradient(180deg, rgba(255,107,129,.08), rgba(8,16,40,.78)); }
+  .kartu.bahaya, .panel.bahaya { border: 2px solid var(--merah); background: linear-gradient(180deg, rgba(255,107,129,.14), rgba(8,16,40,.85)); }
+  .panel h2 { color: #fff; }
+  /* tombol utama (.btn-blue) & tipis (.btn-dark) */
+  button.aksi:not(.tipis):not(.tombol-mikro), a.aksi:not(.tipis) { background: linear-gradient(180deg, #3b8aff, #1f63e6); border: 1px solid transparent;
+    box-shadow: 0 10px 28px -10px rgba(47,123,255,.9), 0 0 0 1px rgba(255,255,255,.12) inset; transition: transform .25s cubic-bezier(.2,.7,.2,1), box-shadow .25s; }
+  button.aksi:not(.tipis):not(.tombol-mikro):not(:disabled):hover, a.aksi:not(.tipis):hover { filter: none; transform: translateY(-2px);
+    box-shadow: 0 14px 34px -10px rgba(47,123,255,1), 0 0 0 1px rgba(255,255,255,.2) inset; }
+  button.aksi:not(.tipis):not(.tombol-mikro)::before, a.aksi:not(.tipis)::before { opacity: .55; }
+  button.aksi.tipis, a.aksi.tipis { background: rgba(255,255,255,.04); border: 1px solid var(--garis); box-shadow: none; color: var(--teks); }
+  button.aksi.tipis:not(:disabled):hover, a.aksi.tipis:hover { border-color: var(--garis-2); background: rgba(47,123,255,.10); box-shadow: none; }
+  .bar-analisis { border-color: var(--garis); background: rgba(47,123,255,.05); box-shadow: none; }
+  .bar-analisis .ikon-bar { filter: none; }
+  .bar-analisis .tombol-mikro { background: rgba(255,255,255,.04); border: 1px solid var(--garis-2); box-shadow: none; }
+  .bar-analisis .tombol-mikro:disabled { box-shadow: none; border-color: var(--garis); }
+  .bar-analisis .tombol-mikro:not(:disabled):hover { box-shadow: none; border-color: var(--biru); }
+  /* tab (.tabs/.tab) */
+  .tab-pil { background: rgba(47,123,255,.07); border: 1px solid transparent; box-shadow: none; border-radius: 10px; padding: 3px; }
+  .tab-pil button { color: var(--samar); border-radius: 8px; }
+  .tab-pil button:hover { color: var(--teks); background: none; }
+  .tab-pil button.aktif, .tab-waktu button.aktif { color: #fff; background: rgba(47,123,255,.28); border-color: transparent; box-shadow: 0 0 14px -4px var(--biru); }
+  .tab-waktu button { border-color: var(--garis); background: rgba(47,123,255,.05); color: var(--samar); }
+  .cip { background: rgba(255,255,255,.03); border-color: var(--garis); color: #b7c3e6; }
+  .cip:not(.aktif):hover { background: rgba(47,123,255,.10); border-color: var(--garis-2); }
+  /* chip status (.chip-*): isi tembus .12 + tepi .28, tanpa glow */
+  .st.ok { --w: 46,230,166; --w2: 46,230,166; --wt: 46,230,166; --ik: 46,230,166; }
+  .st.info { --w: 47,123,255; --w2: 47,123,255; --wt: 127,176,255; --ik: 79,150,255; }
+  .st.warn { --w: 245,185,66; --w2: 245,185,66; --wt: 245,185,66; --ik: 245,185,66; }
+  .st.bad { --w: 255,107,129; --w2: 255,107,129; --wt: 255,107,129; --ik: 255,107,129; }
+  .st { border-color: var(--garis); }
+  .st.ok, .st.warn, .st.bad, .st.info { background: rgba(var(--w), .12); border-color: rgba(var(--w), .28); box-shadow: none; }
+  /* chip besar ringkasan pemeriksaan: tetap ikon bulat terisi + sedikit glow */
+  .st.besar { background: linear-gradient(100deg, rgba(var(--w), .16), rgba(var(--w), .05) 80%), rgba(8,16,40,.85); border: 1px solid rgba(var(--w), .34);
+    box-shadow: 0 0 16px -6px rgba(var(--w), .5), inset 0 1px 0 rgba(255,255,255,.05); }
+  .st.besar .ik { box-shadow: 0 0 8px rgba(var(--ik), .45); }
+  .st.besar::after { box-shadow: 0 0 24px -6px rgba(var(--w), .6); }
+  .vonis, .tag.kat { background-image: none; background-color: color-mix(in srgb, currentColor 12%, transparent); border-color: color-mix(in srgb, currentColor 30%, transparent); box-shadow: none; }
+  .tag.merek { box-shadow: none; }
+  .chain { background: rgba(47,123,255,.08); border-color: var(--garis); }
+  /* tabel & form */
+  .tabel-wrap { border-color: var(--garis); background: rgba(4,8,23,.45); }
+  table.tabel-kartu th { background: rgba(47,123,255,.07); border-bottom-color: var(--garis-2); color: #b7c3e6; }
+  table.tabel-kartu td { border-bottom-color: var(--garis); }
+  table.tabel-kartu > tbody > tr:hover > td { background: rgba(47,123,255,.05); }
+  table.ringkas th { background: rgba(47,123,255,.07); }
+  .metrik { border-top-color: var(--garis); background: rgba(47,123,255,.03); }
+  .metrik > div { border-right-color: var(--garis); }
+  .form-cek .kotak-cari, .form-cek input, .form-cek select, input.cari, select.pilih { background: rgba(10,20,48,.8); border: 1px solid var(--garis-2); box-shadow: none; }
+  .form-cek .kotak-cari input { border: none; background: none; }
+  .form-cek .kotak-cari:focus-within { border-color: var(--biru); box-shadow: 0 0 0 3px rgba(47,123,255,.15); }
+  .form-cek select option { background: #0a1430; }
+  .grafik-kosong { border-color: var(--garis); }
+  .grafik-kosong > div { background: rgba(4,8,23,.9); border-color: var(--garis-2); }
+  details.lipat { background: rgba(8,16,40,.6); }
+  /* kartu sinyal: kartu tenang, warna status hanya di ikon & label; glow saat hover */
+  .sinyal { border: 1px solid var(--garis); background: linear-gradient(100deg, color-mix(in srgb, var(--nada) 5%, rgba(14,26,60,.78)), rgba(8,16,40,.78) 60%); box-shadow: none; }
+  button.sinyal:hover { border-color: color-mix(in srgb, var(--nada) 45%, rgba(92,140,255,.34)); box-shadow: 0 0 40px -14px color-mix(in srgb, var(--nada) 60%, transparent); }
+  button.sinyal::after { display: none; }
+  .sinyal .ikon-bulat { background: color-mix(in srgb, var(--nada2) 12%, rgba(8,16,40,.9)); border-color: color-mix(in srgb, var(--nada2) 30%, transparent); box-shadow: none; }
+  .ca-salin, .ca-salin button { background: rgba(10,20,48,.8); border-color: var(--garis-2); }
+  /* hero: kartu gelap + satu sorot biru tipis */
+  .hero { border: 1px solid var(--garis); box-shadow: var(--kartu-bayang);
+    background: radial-gradient(520px 340px at 80% 42%, rgba(47,123,255,.18), transparent 68%), radial-gradient(520px 320px at 0% 0%, rgba(34,211,238,.05), transparent 70%), linear-gradient(180deg, rgba(14,26,60,.85), rgba(6,12,32,.9)); }
+  .hero::before { background: var(--sirkuit-samar) 0 0 / 220px 220px; opacity: 1; }
+  .hero::after { background: radial-gradient(circle, rgba(34,211,238,.08), transparent 62%); }
+  .hero-label { color: #7fb0ff; }
+  .hero-label svg { filter: none; }
+  .hero-sub { color: var(--redup); }
+  .ilus-dalam .cahaya { background: radial-gradient(circle, rgba(47,123,255,.3) 0%, rgba(34,211,238,.08) 40%, transparent 70%); }
+  .lencana-hero { background: rgba(46,230,166,.12); border-color: rgba(46,230,166,.28); color: var(--hijau); box-shadow: none; }
+  .lencana-hero.basi { background: rgba(245,185,66,.12); border-color: rgba(245,185,66,.28); box-shadow: none; }
+  .lencana-hero.memuat { background: rgba(10,20,48,.7); border-color: var(--garis); }
+  .pil-chain { border-color: var(--garis-2); background: linear-gradient(180deg, rgba(14,26,60,.95), rgba(8,16,40,.95)); box-shadow: 0 8px 20px -8px rgba(0,0,0,.7); }
+  .stat { border: 1px solid var(--garis); background: var(--kartu-isi); box-shadow: var(--kartu-bayang); }
+  .stat .k { color: var(--samar); }
+  .stat .k .titik { box-shadow: none; }
+  button.stat:hover { border-color: var(--garis-2); box-shadow: var(--kartu-bayang-hover); }
+  button.stat.aktif { border-color: color-mix(in srgb, var(--nada) 45%, transparent); box-shadow: 0 0 40px -14px color-mix(in srgb, var(--nada) 55%, transparent); }
+  .fitur .ikon-garis { border-color: var(--garis-2); background: rgba(47,123,255,.08); box-shadow: none; }
+
+  /* ---------- ikon 3D kepala panel (aset/mt, acuan kartu "Early Degen" Meme Trading) ---------- */
+  .panel-kepala.ber-ikon { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 0; align-items: center; justify-content: stretch; }
+  .panel-kepala.ber-ikon > .ik3d { grid-column: 1; grid-row: 1 / span 2; width: 40px; height: 40px; object-fit: contain; display: block; align-self: center;
+    filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
+  .panel-kepala.ber-ikon > h2 { grid-column: 2; grid-row: 1; min-width: 0; }
+  .panel-kepala.ber-ikon > h2 + .meta, .panel-kepala.ber-ikon > h2 + .umur { grid-column: 2; grid-row: 2; justify-self: start; margin-top: 2px; color: var(--samar); white-space: normal; }
+  .panel-kepala.ber-ikon > :not(.ik3d):not(h2):not(h2 + .meta):not(h2 + .umur) { grid-column: 3; grid-row: 1 / span 2; justify-self: end; }
+  .sinyal .ikon-bulat img.ik3d-kecil { width: 30px; height: 30px; object-fit: contain; display: block; filter: drop-shadow(0 3px 5px rgba(0,0,0,.5)); }
+  /* tautan alat di Cek CA: logo 16 px + nama */
+  .tautan-luar { gap: 8px; }
+  .tautan-alat, .tautan-luar > a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 7px; border-radius: 8px; border: 1px solid var(--garis); background: rgba(255,255,255,.03); color: #b7c3e6; min-height: 32px; }
+  .tautan-alat:hover, .tautan-luar > a:hover { text-decoration: none; color: #fff; border-color: var(--garis-2); background: rgba(47,123,255,.10); }
+  .tautan-alat img.logo-alat { width: 16px; height: 16px; border-radius: 4px; display: block; flex: none; object-fit: contain; }
+  /* karakter meme melayang di hero Cek CA (desktop saja) */
+  .hero-karakter { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+  .hero-karakter img { position: absolute; display: block; object-fit: contain; filter: drop-shadow(0 8px 12px rgba(0,0,0,.55)); animation: melayang 6.5s ease-in-out infinite; }
+  .hero-karakter .kr1 { right: 352px; bottom: 18px; animation-delay: -1s; }
+  .hero-karakter .kr2 { right: 300px; top: 20px; animation-delay: -3s; animation-duration: 7.4s; opacity: .9; }
+  .hero-karakter .kr3 { right: 560px; bottom: 14px; animation-delay: -2s; animation-duration: 5.8s; opacity: .9; }
+  @media (max-width: 1180px) { .hero-karakter { display: none; } }
+  @media (max-width: 768px) {
+    .panel-kepala.ber-ikon { grid-template-columns: 30px minmax(0, 1fr); column-gap: 10px; }
+    .panel-kepala.ber-ikon > .ik3d { width: 30px; height: 30px; }
+    .panel-kepala.ber-ikon > :not(.ik3d):not(h2):not(h2 + .meta):not(h2 + .umur) { grid-column: 1 / -1; grid-row: auto; justify-self: start; margin-top: 8px; }
+    table.tabel-kartu > tbody > tr { border-color: var(--garis); background: var(--kartu-isi); box-shadow: var(--kartu-bayang); }
+    .nav-bawah { background: rgba(4,8,23,.97); border-top: 1px solid var(--garis); box-shadow: none; }
+    .tombol-menu { background: rgba(10,20,48,.8); border-color: var(--garis-2); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
     .lampu::after, button.aksi::before { display: none !important; }
@@ -919,6 +1069,12 @@
         <div class="hero-label"><svg aria-hidden="true"><use href="#i-kilau"/></svg>Cek contract address</div>
         <h1 id="judulCek">Pahami token <span class="gradasi">sebelum mengambil keputusan</span></h1>
         <p class="hero-sub">Pasar, keamanan, holder, wallet bagus, dan sinyal keluar untuk satu CA — Solana, BSC, Robinhood, Base.</p>
+      </div>
+      <!-- karakter meme melayang (aset proyek Meme Trading, acuan Academy): dekoratif, desktop saja, tidak menutup teks -->
+      <div class="hero-karakter" aria-hidden="true">
+        <img class="kr1" src="/aset/mt/char-pepe.webp" width="54" height="54" alt="" loading="lazy" decoding="async">
+        <img class="kr2" src="/aset/mt/char-shiba.webp" width="46" height="46" alt="" loading="lazy" decoding="async">
+        <img class="kr3" src="/aset/mt/char-cat.webp" width="42" height="42" alt="" loading="lazy" decoding="async">
       </div>
       <div class="hero-ilus" data-hero="cekca" aria-hidden="true"><div class="ilus-dalam"><img class="hero-khusus" id="hero-cekca" src="/aset/hero-cekca.png" alt="" decoding="async" loading="lazy" onload="this.closest('.hero-ilus').classList.add('ada-khusus')" onerror="this.remove()"></div></div>
     </div>
@@ -1122,6 +1278,29 @@ function el(tag, attrs, ...anak) {
   return e;
 }
 const bersih = (n) => { while (n.firstChild) n.removeChild(n.firstChild); return n; };
+// 3 Okt 2026 (pemilik): ikon 3D dari proyek Meme Trading miliknya (aset/mt/*.webp; kelak dua proyek disambung lewat API).
+// Dipasang OTOMATIS di kepala tiap panel (.panel-kepala > h2) menurut judulnya — statis maupun yang dibangun ulang renderer —
+// lewat satu MutationObserver pada <main>. Dekoratif: alt kosong, ukuran tetap, dimuat malas. Judul tanpa padanan = tanpa ikon.
+const IKON_PANEL = [
+  [/^otak bot/i, "brain"], [/^narasi/i, "3d-idea"], [/^beli wallet bagus/i, "3d-profit"], [/^alert kol/i, "3d-premium"],
+  [/^(thesis|tesis)/i, "3d-analysis"], [/^conviction/i, "3d-community"], [/^early/i, "3d-alpha"], [/^sinyal terbaru/i, "3d-news"],
+  [/^harga/i, "3d-candles"], [/^ringkasan pemeriksaan/i, "3d-checklist"], [/^x & proyek/i, "3d-search"], [/^informasi keluar/i, "3d-shield"],
+  [/^(wallet di dalam|daftar wallet)/i, "3d-security"], [/bahaya/i, "3d-shield"], [/^tindakan/i, "3d-growth"],
+  [/^bot$/i, "3d-tools"], [/^browser/i, "3d-dashboard"], [/^belum tersedia/i, "3d-globe"],
+];
+const ikon3d = (nama, px, kelas) => el("img", { class: kelas ?? "ik3d", src: "/aset/mt/" + nama + ".webp", width: String(px), height: String(px), alt: "", loading: "lazy", decoding: "async" });
+function pasangIkonPanel(akar) {
+  for (const k of akar.querySelectorAll(".panel-kepala:not([data-ik3d])")) {
+    k.setAttribute("data-ik3d", "");
+    const h = k.querySelector(":scope > h2");
+    if (!h) continue;
+    const teks = h.textContent.trim();
+    const cocok = IKON_PANEL.find(([re]) => re.test(teks));
+    if (!cocok) continue;
+    k.classList.add("ber-ikon");
+    k.prepend(ikon3d(cocok[1], 40));
+  }
+}
 // 12 Sep 2026: kegagalan API (bot restart, 401 sesi login, jaringan) dulu ditelan diam-diam → semua bagian kosong tanpa pesan.
 // Kini ada spanduk status di atas halaman; hilang sendiri saat API menjawab lagi (polling 30 dtk).
 // 3 Okt 2026: SATU spanduk saja (#spandukGagal, di bawah kepala, tidak lengket) — dulu spanduk lengket lama + spanduk baru bertumpuk
@@ -2600,6 +2779,8 @@ function renderCekLama(o, hasil) {
 // informasi keluar token ini → X & proyek · tesis → aksi → rincian lain. Grafik: kotak "belum tersedia" di kolom kanan (tanpa grafik palsu).
 // ============================================================================
 const DEX_CHAIN = { solana: "solana", bsc: "bsc", base: "base" }; // DexScreener — Robinhood belum dipastikan, tidak ditautkan
+const BIRDEYE_CHAIN = { solana: "solana", bsc: "bsc", base: "base" }; // Robinhood tidak ada di Birdeye
+const BUBBLE_CHAIN = { solana: "sol", bsc: "bsc", base: "base" };
 const EXPLORER = { solana: "https://solscan.io/token/", bsc: "https://bscscan.com/token/", base: "https://basescan.org/token/" };
 function kepalaTokenCek(o, chainMinta) {
   const huruf = String(o.simbol ?? "?").replace(/[^A-Za-z0-9]/g, "").slice(0, 1).toUpperCase() || "?";
@@ -2607,9 +2788,15 @@ function kepalaTokenCek(o, chainMinta) {
   salin.onclick = () => salinTeks(o.ca, salin);
   const segar = el("button", { class: "aksi tipis kecil" }, "Segarkan (abaikan cache)"); segar.onclick = () => jalankanCek(true);
   const st0 = o.sosialTautan ?? {};
+  // tautan alat: logo kecil (aset/mt/tool-*.webp, proyek Meme Trading) + nama alat dalam teks; chain yang tidak didukung alat itu = tanpa tautan
+  const ca = encodeURIComponent(o.ca);
+  const alat = (logo, href, nama) => el("a", { class: "tautan-alat", href, target: "_blank", rel: "noopener" }, ikon3d(logo, 16, "logo-alat"), nama + " ↗");
   const tautan = [
-    el("a", { href: o.tautan.gmgn, target: "_blank", rel: "noopener" }, "GMGN ↗"),
-    DEX_CHAIN[o.chain] ? el("a", { href: "https://dexscreener.com/" + DEX_CHAIN[o.chain] + "/" + encodeURIComponent(o.ca), target: "_blank", rel: "noopener" }, "DexScreener ↗") : null,
+    alat("tool-gmgn", o.tautan.gmgn, "GMGN"),
+    DEX_CHAIN[o.chain] ? alat("tool-dexscreener", "https://dexscreener.com/" + DEX_CHAIN[o.chain] + "/" + ca, "DexScreener") : null,
+    BIRDEYE_CHAIN[o.chain] ? alat("tool-birdeye", "https://birdeye.so/token/" + ca + "?chain=" + BIRDEYE_CHAIN[o.chain], "Birdeye") : null,
+    o.chain === "solana" ? alat("tool-rugcheck", "https://rugcheck.xyz/tokens/" + ca, "RugCheck") : null,
+    BUBBLE_CHAIN[o.chain] ? alat("tool-bubblemaps", "https://app.bubblemaps.io/" + BUBBLE_CHAIN[o.chain] + "/token/" + ca, "Bubblemaps") : null,
     EXPLORER[o.chain] ? el("a", { href: EXPLORER[o.chain] + encodeURIComponent(o.ca), target: "_blank", rel: "noopener" }, "Explorer ↗") : null,
     urlAman(st0.x) ? el("a", { href: st0.x, target: "_blank", rel: "noopener noreferrer", title: "tautan X dari data token (" + ((st0.sumber ?? []).join(" + ") || "?") + ") — belum tentu resmi" }, "X ↗") : null,
     urlAman(st0.web) ? el("a", { href: st0.web, target: "_blank", rel: "noopener noreferrer", title: "tautan dari data token — belum tentu resmi" }, "Website ↗") : null,
@@ -3243,7 +3430,10 @@ function ikonSvg(id) {
   return s;
 }
 const ikonSvgUkuran = (id, px) => { const s = ikonSvg(id); s.setAttribute("width", px); s.setAttribute("height", px); return s; };
-const ikonKartu = (k) => ikonSvg(k.aksi === "keluar" || k.aksi === "jual_sebagian" ? "i-keluar" : k.jenis === "early" ? "i-toa" : String(k.jenis).startsWith("top_tier") ? "i-daun" : String(k.jenis).startsWith("conviction") ? "i-berlian" : k.jenis === "narasi" ? "i-percik" : k.jenis === "call_kol" ? "i-kilat" : "i-bar");
+// 3 Okt: Early / Conviction / Top Tier memakai ikon 3D proyek Meme Trading (roket / orang / mahkota); KELUAR & jenis lain tetap ikon garis
+const ikonKartu = (k) => k.aksi === "keluar" || k.aksi === "jual_sebagian" ? ikonSvg("i-keluar")
+  : k.jenis === "early" ? ikon3d("3d-alpha", 30, "ik3d-kecil") : String(k.jenis).startsWith("conviction") ? ikon3d("3d-community", 30, "ik3d-kecil")
+  : String(k.jenis).startsWith("top_tier") ? ikon3d("3d-premium", 30, "ik3d-kecil") : ikonSvg(k.aksi === "keluar" || k.aksi === "jual_sebagian" ? "i-keluar" : k.jenis === "early" ? "i-toa" : String(k.jenis).startsWith("top_tier") ? "i-daun" : String(k.jenis).startsWith("conviction") ? "i-berlian" : k.jenis === "narasi" ? "i-percik" : k.jenis === "call_kol" ? "i-kilat" : "i-bar");
 /** satu identitas kejadian: kartu yang sama di dua feed (topik pipa & penerima sinyal) dalam 2 menit = satu baris */
 function unikKartu(daftar) {
   const lihat = new Set(), hasil = [];
@@ -3630,6 +3820,10 @@ async function muatSekali() {
     if (halSekarang === "ringkasan") bersih($("#umurUtama")).append(st("warn", "gagal memuat ulang — data sebelumnya"));
   }
 }
+// ikon 3D kepala panel: pasang sekarang (panel statis) + tiap kali renderer menambah panel. Penanda data-ik3d → tiap kepala diproses
+// sekali; mutasi akibat ikon sendiri tidak menemukan kepala baru → tidak berputar.
+pasangIkonPanel(document);
+new MutationObserver(() => pasangIkonPanel($("#isi"))).observe($("#isi"), { childList: true, subtree: true });
 // halaman awal: tautan #cek=<chain>:<ca> (Telegram) → #<halaman> → halaman terakhir di browser ini → Ringkasan
 pilihHal(bacaHashCek() ? "cek" : namaHal(location.hash.slice(1)) ?? bacaHalTersimpan() ?? "ringkasan", true);
 muat();
