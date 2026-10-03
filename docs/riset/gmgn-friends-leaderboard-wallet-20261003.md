@@ -1,0 +1,94 @@
+# Alamat wallet trader GMGN Friends leaderboard 24 jam (video boss 3 Okt 21:44)
+
+Sumber: database bot — sapu_trader (top trader GMGN per token yang disapu, GMGN memberi label X), dompet_pemenang_token, dompet_skor, wallet_profil. PnL = hanya token yang pernah kita sapu, BUKAN total PnL wallet. Alamat EVM sama dipakai di BSC/Robinhood/Base.
+
+| X | Chain | Wallet | Token tersapu | Realisasi di token itu |
+|---|---|---|---|---|
+| @degen_ak | solana | `815fk3tuo6gWBVq4Kr5oJFo1ZbW2LLTdu6vrCDdfjJnW` | 12 | $0 |
+| @degen_ak | robinhood | `0xbad1772ffff47b87915d88124d20ba44364acd0f` | 1 | $3,248 |
+| @degen_ak | solana | `6eo8hms6BuKTGqLhmwnuYCmADttsx66patXYbQxVbRwg` | 1 | $0 |
+| @XIGUA0903 | bsc | `0x5388668c4fa8da7f756ef8498ff24d7999999999` | 2 | $677 |
+| @leecroise | bsc | `0x4866015cc5f98911757e4d63fdfd859f594aef42` | 1 | $705 |
+| @leecroise | robinhood | `0xd26f28f21741754751ea9118cc11f42506b92335` | 1 | $-467 |
+| @OGAntD | solana | `215nhcAHjQQGgwpQSJQ7zR26etbjjtVdW74NLzwEgQjP` | 0 | $0 |
+| @HunterOnlyETH | robinhood | `0x7a2363a401b2340c7941dd2eeff0196a5078d2e6` | 6 | $-3,484 |
+| @HunterOnlyETH | bsc | `0x7a2363a401b2340c7941dd2eeff0196a5078d2e6` | 3 | $716 |
+| @XIANGCHIJITUI | robinhood | `0xfe631cd3c9f7e879f936515265302677805f87b9` | 1 | $-28 |
+| @FlippingProfits | solana | `G5nxEXuFMfV74DSnsrSatqCW32F34XUnBeq3PfDS7w5E` | 6 | $0 |
+| @FlippingProfits | solana | `DdM1tyCdoEyoxYYmGMjdf5rRPcpmj3UzZTpE7ScuTf7d` | 0 | $0 |
+| @Z2izy | robinhood | `0xce7ccfb5f86985497c99e44fb062779b5ec75d5b` | 5 | $-384 |
+| @rob02643673_rob | base | `0x2ce9d43d1cba6ae31d7f07bfe0098dfa2d833373` | 4 | $11,779 |
+| @rob02643673_rob | bsc | `0x2ce9d43d1cba6ae31d7f07bfe0098dfa2d833373` | 3 | $6,285 |
+| @rob02643673_rob | robinhood | `0x2ce9d43d1cba6ae31d7f07bfe0098dfa2d833373` | 2 | $0 |
+| @Jizhang00 | bsc | `0x3f6876323d60328626e6b658e26960af83eb461a` | 3 | $-190 |
+| @nyenchenn | bsc | `0xcbc04b6607e7ebe0373c3ee361ba396b8ecb721c` | 3 | $2,497 |
+| @nyenchenn | robinhood | `0xcbc04b6607e7ebe0373c3ee361ba396b8ecb721c` | 1 | $-5 |
+| @i0ybz0 | bsc | `0xbf530f1bfb23bf332d1f1e41be026a5895fcced4` | 4 | $-1,792 |
+| @i0ybz0 | robinhood | `0xbf530f1bfb23bf332d1f1e41be026a5895fcced4` | 4 | $-559 |
+| @i0ybz0 | robinhood | `0x0c15520ed4faa42468368337f3f8da9b130eec1b` | 1 | $0 |
+| @i0ybz0 | robinhood | `0x1212830741ba649b8871f842b276d7ae54fb09e4` | 1 | $2,379 |
+| @feibo03 | bsc | `0x38e47fece3ea323e864c65410f6458c820eaa897` | 28 | $72,625 |
+| @feibo03 | robinhood | `0x38e47fece3ea323e864c65410f6458c820eaa897` | 5 | $1,253 |
+| @feibo03 | solana | `6EDaVsS6enYgJ81tmhEkiKFcb4HuzPUVFZeom6PHUqN3` | 4 | $-441 |
+| @feibo03 | base | `0x38e47fece3ea323e864c65410f6458c820eaa897` | 3 | $3,751 |
+| @feibo03 | robinhood | `0xe1e3252b8b2f9bf2a8335389ba8ee62e6ea29407` | 2 | $1,079 |
+| @yodacalls | robinhood | `0x371903abb32f5f69b536b77495e92adedfea25da` | 3 | $-469 |
+| @yodacalls | robinhood | `0x3a9732edd0624b39d006c89a0e327020dc06eb99` | 3 | $-346 |
+| @Tom_Dtwo | bsc | `0x77bbd45f86ee35e3010a4fd9e4127a58711dae3e` | 1 | $-5,958 |
+| @NeoCallss | robinhood | `0xe28601398a5448d1147e6e8b0e0c6d686f0d216d` | 6 | $-159 |
+| @NeoCallss | bsc | `0xe28601398a5448d1147e6e8b0e0c6d686f0d216d` | 1 | $0 |
+| @justaprinter1 | bsc | `0x5576cdaedb94be20f2deba947f3fc8b71d435e81` | 2 | $230 |
+| @run1ooooo1 | robinhood | `0x4d9644d05fe2123b4eafa8d7fd31b0ea430726f3` | 6 | $-1,726 |
+| @run1ooooo1 | bsc | `0x4d9644d05fe2123b4eafa8d7fd31b0ea430726f3` | 3 | $62 |
+| @run1ooooo1 | base | `0x4d9644d05fe2123b4eafa8d7fd31b0ea430726f3` | 2 | $963 |
+| @xiaoguo_007 | bsc | `0xb3f1dfd86b5a42394065cda4eb3d06d5cd180176` | 1 | $-21 |
+| @Gs97z | bsc | `0x9897b49174dc565730ef1d116d80081574ccb3ec` | 3 | $0 |
+| @aa_AFeng | bsc | `0xbf004bff64725914ee36d03b87d6965b0ced4903` | 30 | $22,186 |
+| @aa_AFeng | base | `0xbf004bff64725914ee36d03b87d6965b0ced4903` | 16 | $33,235 |
+| @aa_AFeng | robinhood | `0xbf004bff64725914ee36d03b87d6965b0ced4903` | 6 | $1,060 |
+| @aa_AFeng | solana | `G1VWdyiXnTkRHBjUEwhkpX6vdEYKKj3DJbKHSc7a2p7u` | 1 | $0 |
+| @0xyukaz | bsc | `0xa05ec35f7d1eba823cff2ed26aeaed419683742f` | 7 | $-2,129 |
+| @0xyukaz | robinhood | `0xa05ec35f7d1eba823cff2ed26aeaed419683742f` | 4 | $5,457 |
+| @0xyukaz | base | `0xa05ec35f7d1eba823cff2ed26aeaed419683742f` | 1 | $488 |
+| @fnmilito | robinhood | `0xd41feaa24dede516a501862cf1f376defb811772` | 4 | $55 |
+| @DALI_10000X | bsc | `0xe90da7f4461b666cc89f30a78b6ea808810d3f4d` | 1 | $145 |
+| @student_ma36190 | bsc | `0x0622edd11cd750dfbf93d255833fe959a9f0f68b` | 5 | $1,315 |
+| @student_ma36190 | robinhood | `0x0622edd11cd750dfbf93d255833fe959a9f0f68b` | 2 | $118 |
+| @wukong_bl | solana | `AcKpsk3AKJR8YiTrHr2XCFZ2WV8gcM3zjgcr4P1MjHD1` | 5 | $0 |
+| @fanyongdadi | robinhood | `0xa20f78b3ccb0f8cba27c7699389d9c36c9c89ff7` | 5 | $-89 |
+| @fanyongdadi | bsc | `0xa20f78b3ccb0f8cba27c7699389d9c36c9c89ff7` | 4 | $-172 |
+| @hexiecs | robinhood | `0xeb89055e16ae1c1e42ad6770a7344ff5c7b4f31d` | 2 | $0 |
+| @hexiecs | bsc | `0xeb89055e16ae1c1e42ad6770a7344ff5c7b4f31d` | 1 | $0 |
+| @hexiecs | bsc | `0xbebbad0b95ed88e6c56c8d79daa82257e97c3f44` | 0 | $0 |
+| @hexiecs | solana | `21rgbFW6sujQovCw3qt6R2EdE97Yzzvk8sSc37Bb72Cm` | 0 | $0 |
+| @ponilly777 | solana | `HF2Lw2tYs4B3y1iqz6iw2f4wTjrn14KppvAezcm7TAT3` | 1 | $3,366 |
+| @antpositions | robinhood | `0xa83b73f5644cde337b61da79589f10ea15548811` | 13 | $2,119 |
+| @antpositions | bsc | `0xa83b73f5644cde337b61da79589f10ea15548811` | 5 | $274 |
+| @antpositions | base | `0xa83b73f5644cde337b61da79589f10ea15548811` | 1 | $1,962 |
+| @0xzhy | robinhood | `0x93c883963af898ab7c41ef9250f9eed71506eb52` | 2 | $-957 |
+| @ohzarke | solana | `DZAa55HwXgv5hStwaTEJGXZz1DhHejvpb7Yr762urXam` | 4 | $-143 |
+| @ohzarke | robinhood | `0x07cdaf0140c60a0c34681065abf49bb8d85b8cbe` | 3 | $-801 |
+| @kuzekinpi | robinhood | `0x0d021e64be53b744728cea5bc1df284841c07b94` | 1 | $-40 |
+| @kuzekinpi | robinhood | `0x2b6dde3025acf758e6350d4adb4cc74cf6146644` | 1 | $25 |
+| @pullupso | solana | `65paNEG8m7mCVoASVF2KbRdU21aKXdASSB9G3NjCSQuE` | 3 | $0 |
+| @pullupso | bsc | `0x97060ace26a732a255d7fca4658837be047ccf07` | 1 | $-204 |
+| @pullupso | robinhood | `0x97060ace26a732a255d7fca4658837be047ccf07` | 1 | $-49 |
+| @skygmgn | bsc | `0x84a63fbc50793a9a4e902d11ec286895f6d52263` | 3 | $215 |
+| @qwikcrypto | robinhood | `0x4e8c7f243fab07d2ff3761d1ca43414ac6f61d12` | 6 | $-429 |
+| @qwikcrypto | bsc | `0x4e8c7f243fab07d2ff3761d1ca43414ac6f61d12` | 2 | $-595 |
+| @ZephyrTrading | base | `0xb2d1af0746c410e146272e804b1741f07f83b851` | 5 | $1,357 |
+| @ZephyrTrading | bsc | `0xb2d1af0746c410e146272e804b1741f07f83b851` | 2 | $-399 |
+| @ZephyrTrading | robinhood | `0xb2d1af0746c410e146272e804b1741f07f83b851` | 2 | $-559 |
+| @cryptomoon520 | robinhood | `0xd0ab43582a3971aee68ab5863e64c5c9a3dc0cd7` | 2 | $-4,854 |
+| @yenhong123 | bsc | `0x7592ca1ad468ddac5a97a5625c1c55e36338f786` | 6 | $841 |
+| @CupseyV | robinhood | `0x0f84d2da979180394fbf9c4499febd0f602a6767` | 4 | $221 |
+| @CupseyV | bsc | `0x0f84d2da979180394fbf9c4499febd0f602a6767` | 1 | $-142 |
+| @YYzzy_diamond | robinhood | `0xd171ebe9d3c1e55d918563107b0b7782948dd52c` | 7 | $-51 |
+| @YYzzy_diamond | robinhood | `0x20ff275ee89cbf0ece757d1691325b653dd4e756` | 1 | $522 |
+| @YYzzy_diamond | solana | `GhWUQ5rXARkt42JwgY3YbPCRUhNM3facuyHPsqPTSpgH` | 1 | $167 |
+| @Gmf_winner | base | `0xfea3157ff571174f05fc86af3caee3b870a8495a` | 2 | $372 |
+| @Gmf_winner | bsc | `0xfea3157ff571174f05fc86af3caee3b870a8495a` | 1 | $-18 |
+| @Gmf_winner | robinhood | `0xfea3157ff571174f05fc86af3caee3b870a8495a` | 1 | $-186 |
+| @0xfacairiji | bsc | `0x00567d0e8187ee3ae5ea55b531fd436266b15d9e` | 1 | $0 |
+
+Tidak ditemukan di data kita: @DeluluOpenRapier, @0xLuckHK, @Tu6076758981796, @DentedBreakingClaim, @tCTJKgKhnpl3xGT, @yesp999, @BrashPinnedConjurer, @MistyPledgedToad. Nama seperti DeluluOpenRapier/BrashPinnedConjurer/MistyPledgedToad/DentedBreakingClaim adalah nama otomatis GMGN untuk wallet tanpa akun X — alamatnya hanya terlihat di aplikasi (ketuk profil → salin alamat).
