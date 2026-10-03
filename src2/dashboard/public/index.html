@@ -919,6 +919,7 @@
     .lampu::after, button.aksi::before { display: none !important; }
     button.st.besar:hover, button.sinyal:hover, .kartu:hover, button.aksi:hover, .cip:hover, .nav-tombol:hover { transform: none !important; }
   }
+  .sorot-sebentar { box-shadow: 0 0 0 1px var(--line-strong, rgba(92,140,255,.34)), 0 0 40px -10px rgba(47,123,255,.6) !important; transition: box-shadow .3s; }
 </style>
 </head>
 <body>
@@ -3628,6 +3629,13 @@ function pilihSaringDariStat(s) {
   const r = p.getBoundingClientRect();
   if (r.top > window.innerHeight - 160 || r.bottom < 90) p.scrollIntoView({ behavior: kurangGerak() ? "auto" : "smooth", block: "start" });
 }
+// klik kartu statistik yang bukan saringan sinyal → gulir ke panelnya dan sorot sebentar
+function lompatKePanel(sel) {
+  const isi = $(sel); if (!isi) return;
+  const p = isi.closest(".panel") || isi;
+  p.scrollIntoView({ behavior: kurangGerak() ? "auto" : "smooth", block: "start" });
+  p.classList.add("sorot-sebentar"); setTimeout(() => p.classList.remove("sorot-sebentar"), 1600);
+}
 function sinkronStatAktif() {
   document.querySelectorAll("#statRingkasan button.stat").forEach((b) => { const ya = b.dataset.k === saringSinyal.ringkasan; b.classList.toggle("aktif", ya); b.setAttribute("aria-pressed", String(ya)); });
 }
@@ -3658,10 +3666,10 @@ async function muatStatRingkasan(u) {
   gambarStat($("#statRingkasan"), [
     { k: "semua", label: "Sinyal 24 jam", nada: "var(--cyan)", nilai: nilai("semua"), sub: sub("semua", (logBaru ? "sejak log mulai " + jam(sejak) : "kartu Telegram") + (h && h.mentah ? " · hitungan mentah" : "")), klik: () => pilihSaringDariStat("semua"), aktif: saringSinyal.ringkasan === "semua", judul: "tampilkan semua sinyal" },
     { k: "early", label: "Early", nada: "var(--hijau)", nilai: nilai("early"), sub: sub("early", "token muda + wallet pintar"), klik: () => pilihSaringDariStat("early"), aktif: saringSinyal.ringkasan === "early", judul: "saring sinyal Early" },
-    { k: "topConv", label: "Top Tier / Conviction", nada: "var(--amber)", nilai: nilai("topConv"), sub: sub("topConv", "trader inti & conviction") },
+    { k: "top", label: "Top Tier / Conviction", nada: "var(--amber)", nilai: nilai("topConv"), sub: sub("topConv", "trader inti & conviction"), klik: () => pilihSaringDariStat("top"), aktif: saringSinyal.ringkasan === "top", judul: "saring sinyal Top Tier" },
     { k: "keluar", label: "Keluar", nada: "var(--merah)", nilai: nilai("keluar"), sub: sub("keluar", "jual sebagian · keluar · call TP"), klik: () => pilihSaringDariStat("keluar"), aktif: saringSinyal.ringkasan === "keluar", judul: "saring sinyal Keluar" },
-    { k: "narasi", label: "Narasi", nada: "var(--violet)", nilai: nilai("narasi"), sub: sub("narasi", "narasi meledak") },
-    { k: "kol", label: "Alert KOL 2 jam", nada: "#4A9BFF", nilai: u && u.alert ? u.alert.n : null, sub: u && u.alert ? u.alert.nInti + " beli trader inti" : "alert tidak termuat" },
+    { k: "narasi", label: "Narasi", nada: "var(--violet)", nilai: nilai("narasi"), sub: sub("narasi", "narasi meledak"), klik: () => lompatKePanel("#umurSaran"), judul: "buka panel Narasi 24 jam" },
+    { k: "kol", label: "Alert KOL 2 jam", nada: "#4A9BFF", nilai: u && u.alert ? u.alert.n : null, sub: u && u.alert ? u.alert.nInti + " beli trader inti" : "alert tidak termuat", klik: () => lompatKePanel("#utamaAlert"), judul: "buka tabel Alert KOL 2 jam" },
   ]);
   gambarOtak();
 }
