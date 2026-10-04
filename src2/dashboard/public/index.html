@@ -1121,6 +1121,45 @@
     .sel { grid-template-columns: 112px minmax(0, 1fr); }
     .laci-angka { grid-template-columns: minmax(0, 1fr); }
   }
+
+  /* ---------- TABEL PINDAI (Alert KOL, Thesis, Conviction & konfluensi — 5 Okt 2026) ---------- */
+  .pindai-daftar { display: flex; flex-direction: column; gap: 6px; }
+  .pindai-baris { --nada: var(--cyan); display: grid; grid-template-columns: var(--kolom); align-items: center; gap: 12px; width: 100%; text-align: left; color: inherit; font: inherit;
+    padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(80,130,220,.22); background: linear-gradient(180deg, rgba(12,30,68,.55), rgba(4,12,32,.75)); }
+  button.pindai-baris { cursor: pointer; transition: border-color .2s, box-shadow .2s; }
+  button.pindai-baris:hover { border-color: color-mix(in srgb, var(--nada) 70%, #fff); box-shadow: 0 0 16px color-mix(in srgb, var(--nada) 22%, transparent); }
+  .baris-laci > .pindai-baris { position: relative; z-index: 1; }
+  .baris-laci.terbuka > .pindai-baris { border-color: color-mix(in srgb, var(--nada) 70%, transparent); border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: 0 0 22px color-mix(in srgb, var(--nada) 22%, transparent); }
+  .pindai-baris .ikon-bulat { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--nada); border: 1px solid color-mix(in srgb, var(--nada) 55%, transparent);
+    background: radial-gradient(circle, color-mix(in srgb, var(--nada) 18%, transparent), transparent 70%); }
+  .pindai-baris .ikon-bulat svg { width: 16px; height: 16px; }
+  .pindai-baris .chev { color: color-mix(in srgb, var(--nada) 85%, #fff); font-size: 20px; }
+  .pindai-sel { min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; color: #DCE7FA; }
+  .pindai-sel b, .pindai-sel .sel-atas { display: block; font-weight: 600; font-size: 14px; color: #F2F7FF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pindai-sel .sel-atas { font-size: 13.5px; }
+  .pindai-sel .mc-angka { display: block; color: #EAF2FF; white-space: nowrap; }
+  .pindai-sel .beli-sub { display: block; }
+  .pindai-sel.kanan, .pindai-kepala .kanan { text-align: right; }
+  .pindai-sel .st { font-size: 11.5px; }
+  .pindai-sel .state, .pindai-sel .tag { font-size: 11.5px; white-space: nowrap; }
+  .pindai-kepala { background: none; border-color: transparent; padding-top: 0; padding-bottom: 2px; font: 600 11px var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: var(--samar); }
+  .klip2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--redup); line-height: 1.45; white-space: normal; }
+  .konf-kuat { color: var(--hijau); font-weight: 700; }
+  .redup-teks { color: var(--samar); }
+  #chainBeliWallet:empty, #chainAlertKol:empty { display: none; }
+  @media (max-width: 1100px) {
+    .pindai-kepala { display: none; }
+    .pindai-baris { grid-template-columns: 30px repeat(4, minmax(0, 1fr)); row-gap: 8px; column-gap: 12px; align-items: start; position: relative; padding-right: 34px; }
+    .pindai-baris .ikon-bulat { grid-column: 1; grid-row: 1 / span 8; width: 28px; height: 28px; }
+    .pindai-baris .chev { position: absolute; right: 12px; top: 12px; }
+    .pindai-sel.utama { order: -1; grid-column: 2 / -1; }
+    .pindai-sel.penuh { grid-column: 2 / -1; }
+    .pindai-sel.kanan { text-align: left; }
+    .pindai-sel:not(.utama)::before { content: attr(data-label); display: block; font: 600 10.5px var(--f-body); letter-spacing: .06em; text-transform: uppercase; color: var(--samar); margin-bottom: 2px; }
+  }
+  @media (max-width: 1100px) { .pindai-sel .beli-sub.opsional { display: none; } }
+  @media (max-width: 700px) { .pindai-baris { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 460px) { .pindai-baris { grid-template-columns: 28px repeat(2, minmax(0, 1fr)); } }
 </style>
 </head>
 <body>
@@ -1230,12 +1269,12 @@
     <div class="tata-penuh" style="margin-top:12px">
         <div class="panel" id="panelSinyalRingkasan"></div>
         <div class="panel">
-          <div class="panel-kepala"><h2>Beli wallet bagus — 24 jam</h2><span class="umur" id="umurBeliWallet"></span></div>
+          <div class="panel-kepala"><h2>Beli wallet bagus — 24 jam</h2><span class="umur" id="umurBeliWallet"></span><span id="chainBeliWallet"></span></div>
           <div id="ringkasBeliWallet"></div>
         </div>
         <div class="panel">
-          <div class="panel-kepala"><h2>Alert KOL — 2 jam</h2><span class="umur" id="umurUtama"></span></div>
-          <p class="meta" style="margin:-4px 0 10px">copyfomo; ★ = trader inti; "×N handle" = beberapa KOL membeli CA yang sama. Waktu = waktu alert, bukan waktu transaksi.</p>
+          <div class="panel-kepala"><h2>Alert KOL — 2 jam</h2><span class="umur" id="umurUtama"></span><span id="chainAlertKol"></span></div>
+          <p class="meta" style="margin:-4px 0 10px">Beli / jual trader &amp; KOL yang dipantau copyfomo. ★ = trader inti. Konfluensi = berapa KOL berbeda membeli token yang sama dalam 2 jam. Waktu = waktu alert, bukan waktu transaksi.</p>
           <div class="tabel-wrap" id="utamaAlert"></div>
         </div>
         <div class="panel">
@@ -1244,7 +1283,7 @@
         </div>
         <div class="panel">
           <div class="panel-kepala"><h2>Conviction &amp; konfluensi — 24 jam</h2></div>
-          <p class="meta" style="margin:-4px 0 10px">Hasil 1/6/24 jam diisi otomatis oleh buku sinyal.</p>
+          <p class="meta" style="margin:-4px 0 10px">Hasil 1 / 6 / 24 jam = MC kemudian ÷ MC saat sinyal (1,30× = naik 30 %, 0,70× = turun 30 %), diisi otomatis.</p>
           <div class="tabel-wrap" id="utamaSinyal"></div>
         </div>
     </div>
@@ -3862,53 +3901,15 @@ async function muatUtama() {
   }
   }
 
-  // sinyal runner-watch / conviction / konfluensi
-  const ds = bersih($("#utamaSinyal"));
-  if (!u.sinyal.length) ds.append(el("div", { class: "kosong-teks" }, teksKosongJob("conviction", "Tidak ada kartu KANDIDAT/ENTRY, conviction, atau konfluensi dalam 24 jam.", "conviction")));
-  else {
-    const t = el("table", { class: "ringkas" });
-    t.append(el("tr", null, ["Kapan", "Sumber", "Token", "Chain", "MCAP saat sinyal → kini", "1 jam", "6 jam", "24 jam", "Detail", ""].map((h) => el("th", null, h))));
-    for (const s of u.sinyal) t.append(el("tr", null,
-      el("td", null, laluKapan(s.pada)), el("td", null, el("span", { class: "state " + (s.sumber.startsWith("runner-watch:") ? s.sumber.slice(13) : "ENTRY") }, s.sumber)),
-      el("td", null, el("b", null, "$" + (s.symbol ?? "?"))), el("td", null, (s.chain ?? "").toUpperCase()),
-      el("td", null, usd(s.mcap_usd) + " → " + usd(s.mcap_kini)),
-      el("td", { style: "color:" + warnaKali(s.hasil_1j) }, kali(s.hasil_1j)), el("td", { style: "color:" + warnaKali(s.hasil_6j) }, kali(s.hasil_6j)), el("td", { style: "color:" + warnaKali(s.hasil_24j) }, kali(s.hasil_24j)),
-      el("td", { style: "white-space:normal;max-width:360px;color:var(--redup)" }, s.detail ?? "—"), el("td", null, tombolCek(s.chain, s.address))));
-    ds.append(t);
-  }
+  gambarSinyalKonv(u.sinyal ?? []);
 
   // early yang sudah dinilai (LOLOS dulu)
   const de = bersih($("#utamaEarly"));
   renderDaftar([...u.early.lolos, ...u.early.lainnya], de, teksKosongJob("penilaian", "Belum ada kandidat early call 24 jam terakhir — butuh token ≤60 menit dengan smart money/KOL/call masuk.", "token early (kartu ⚡ Early dari job early tetap dikirim ke Telegram)"));
 
-  // alert KOL 2 jam
-  const da = bersih($("#utamaAlert"));
-  if (!u.alert.daftar.length) da.append(el("div", { class: "kosong-teks" }, "Tidak ada alert copyfomo dalam 2 jam terakhir."));
-  else {
-    const t = el("table", { class: "ringkas" });
-    t.append(el("tr", null, ["Kapan", "Trader", "Arah", "Token", "Chain", "Ukuran", "MCAP alert → kini", "Umur", "Konfluensi 2 jam", ""].map((h) => el("th", null, h))));
-    for (const a of u.alert.daftar) t.append(el("tr", { style: a.arah === "beli" && a.n_handle_2j >= 2 ? "background:rgba(80,200,120,.06)" : null },
-      el("td", null, laluKapan(a.pada)), el("td", null, (a.inti ? "★ " : "") + a.handle),
-      el("td", null, el("span", { class: "hasil " + (a.arah === "beli" ? "LOLOS" : "TOLAK") }, a.arah.toUpperCase() + (a.kelipatan ? " " + Number(a.kelipatan).toFixed(1) + "×" : ""))),
-      el("td", null, el("b", null, "$" + (a.symbol ?? "?")), el("small", { style: "display:block;color:var(--samar)" }, singkat(a.ca, 6))), el("td", null, (a.chain ?? "").toUpperCase()),
-      el("td", null, usd(a.size_usd)), el("td", null, usd(a.mcap_usd) + " → " + usd(a.mcap_kini)), el("td", null, a.umur_menit == null ? "—" : Math.round(a.umur_menit) + " mnt"),
-      el("td", { style: a.n_handle_2j >= 2 ? "color:var(--lolos);font-weight:700" : "color:var(--redup)" }, "×" + a.n_handle_2j + " handle · " + a.n_beli_2j + " beli"), el("td", null, tombolCek(a.chain, a.ca))));
-    da.append(t);
-  }
+  gambarAlertKol(u.alert.daftar ?? []);
 
-  // thesis 6 jam
-  const dt = bersih($("#utamaThesis"));
-  if (!u.thesis.length) dt.append(el("div", { class: "kosong-teks" }, teksKosongJob("thesis-kol", "Tidak ada thesis copyfomo dalam 6 jam terakhir.", "thesis")));
-  else {
-    const t = el("table", { class: "ringkas" });
-    t.append(el("tr", null, ["Kapan", "KOL", "Token", "Chain", "Ke-N", "MCAP thesis → kini", "Thesis", ""].map((h) => el("th", null, h))));
-    for (const x of u.thesis) t.append(el("tr", null,
-      el("td", null, laluKapan(x.pada)), el("td", null, (x.inti ? "★ " : "") + x.handle + (x.jenis === "update" ? " (update)" : "")),
-      el("td", null, el("b", null, "$" + (x.symbol ?? "?"))), el("td", null, (x.chain ?? "").toUpperCase()), el("td", null, x.ke_n),
-      el("td", null, usd(x.mcap_usd) + " → " + usd(x.mcap_kini)),
-      el("td", { style: "white-space:normal;max-width:480px;color:var(--redup)" }, x.teks ?? "—"), el("td", null, x.ca ? tombolCek(x.chain, x.ca) : "")));
-    dt.append(t);
-  }
+  gambarThesisKol(u.thesis ?? []);
   await lain;
 }
 
@@ -4049,7 +4050,10 @@ function teksTerekamSejak(ts) {
 function gambarSinyal(wadah, kunci, j) {
   bersih(wadah);
   const cak = cakupanSinyal(j);
-  wadah.append(el("div", { class: "panel-kepala" }, el("h2", null, "Sinyal terbaru"), el("span", { class: "meta" }, "semua token · " + cak.teks + " · ", umurData(j.pada, "dimuat"))));
+  const chC = saringChainSinyal[kunci];
+  // 5 Okt 2026 (boss): pilihan chain di sebelah judul, bukan baris sendiri
+  wadah.append(el("div", { class: "panel-kepala" }, el("h2", null, "Sinyal terbaru"), el("span", { class: "meta" }, "semua token · " + cak.teks + " · ", umurData(j.pada, "dimuat")),
+    tabChainPil(chC, (c) => { saringChainSinyal[kunci] = c; tampilSemuaSinyal[kunci] = false; muatSinyalTerbaru(wadah, kunci, true); }, "saring chain sinyal")));
   const chips = el("div", { class: "filter tab-rata", role: "group", "aria-label": "saring sinyal" });
   for (const [s, t] of SARING_SINYAL) {
     const b = el("button", { class: "cip" + (saringSinyal[kunci] === s ? " aktif" : ""), "aria-pressed": String(saringSinyal[kunci] === s), title: KET_SINYAL[s] }, t);
@@ -4062,8 +4066,6 @@ function gambarSinyal(wadah, kunci, j) {
     ? el("div", { class: "beli-legenda satu" }, el("div", { class: "leg-kolom" }, el("h5", null, "Arti tab sinyal"),
         ...SARING_SINYAL.map(([s, t]) => el("div", { class: "leg-baris" }, el("b", null, t), el("span", null, KET_SINYAL[s])))))
     : el("div", { class: "beli-arti" }, "ⓘ " + (SARING_SINYAL.find(([s]) => s === saringSinyal[kunci])?.[1] ?? "") + " — " + KET_SINYAL[saringSinyal[kunci]]);
-  const chC = saringChainSinyal[kunci];
-  wadah.append(el("div", { class: "baris-tab" }, tabChainPil(chC, (c) => { saringChainSinyal[kunci] = c; tampilSemuaSinyal[kunci] = false; muatSinyalTerbaru(wadah, kunci, true); }, "saring chain sinyal")));
   wadah.append(chips, el("div", { class: "baris-ket-sinyal" }, ketSinyal, tKet), el("p", { class: "meta", style: "margin:0 0 10px" }, teksTerekamSejak(j.terekamSejak), " · waktu = waktu kartu dikirim, bukan waktu transaksi"));
   const semua = unikKartu((j.kartu ?? []).filter((k) => cocokSaringSinyal(k, saringSinyal[kunci]) && (chC === "semua" || k.chain === chC)));
   if (kunci === "ringkasan") sinkronStatAktif();
@@ -4479,6 +4481,8 @@ function gambarBeli() {
   const d = $("#ringkasBeliWallet"), r = dataBeliTerakhir;
   if (!r) return;
   bersih(d);
+  const slotC = $("#chainBeliWallet");
+  if (slotC) bersih(slotC).append(tabChainPil(saringBeli.chain, (c) => { saringBeli.chain = c; saringBeli.semua = false; gambarBeli(); }, "saring chain beli"));
   const semua = r.beli24j ?? [];
   if (!semua.length) { d.append(el("div", { class: "kosong-teks" }, "Belum ada beli wallet bagus dalam 24 jam (" + r.ringkas.bagus + " wallet bagus di daftar; sumber: alert copyfomo, degentape, tape Fomo, struk on-chain, dompet-sinyal).")); return; }
   const peta = new Map((r.wallet ?? []).map((w) => [w.kunci, w]));
@@ -4524,7 +4528,7 @@ function gambarBeli() {
   const artiPilihan = [saringBeli.kat !== "semua" && KET_KAT[saringBeli.kat] ? (KAT_BELI.find(([k]) => k === saringBeli.kat)?.[1] ?? "") + " — " + KET_KAT[saringBeli.kat] : null,
     saringBeli.vonis !== "semua" && KET_SARING_VONIS[saringBeli.vonis] ? "Vonis: " + KET_SARING_VONIS[saringBeli.vonis] : null].filter(Boolean);
   d.append(el("div", { class: "beli-kontrol" }, barKat,
-    el("div", { class: "beli-kontrol-2" }, tabChainPil(saringBeli.chain, (c) => { saringBeli.chain = c; saringBeli.semua = false; gambarBeli(); }, "saring chain beli"), barVon, urut),
+    el("div", { class: "beli-kontrol-2" }, barVon, urut),
     legenda, artiPilihan.length && !ketBeliBuka ? el("div", { class: "beli-arti" }, "ⓘ " + artiPilihan.join(" · ")) : null));
   const lolos = semua.filter((b) => cocokKat(b, fKat) && cocokVon(b, fVon) && cocokChain(b));
   if (saringBeli.urut === "naik") lolos.sort((x, y) => (y.untungPct ?? -Infinity) - (x.untungPct ?? -Infinity));
@@ -4591,6 +4595,186 @@ function isiLaciBeli(b, w) {
       b.thesis ? el("div", { class: "laci-thesis" }, el("b", null, "💭 @" + b.thesis.handle + ": "), b.thesis.teks) : null,
       barisCa(b.chain, b.ca),
       el("div", { class: "laci-aksi" }, aksiCek(b.chain, b.ca))));
+}
+
+// ---------- TABEL PINDAI (5 Okt 2026, boss: "buat ke samping … biar enak discreening … enak dibaca manusia") ----------
+// Satu bentuk untuk Alert KOL, Thesis KOL, Conviction & konfluensi: kolom sejajar di layar lebar (kepala kolom), angka ringkas
+// (MC $110 jt, umur 82 hari, bukan 118080 mnt), klik baris = laci rincian di tempat. Di HP tiap sel memakai label kecil (data-label).
+const umurTeks = (menit) => menit == null || !isFinite(menit) ? "—" : menit < 60 ? Math.max(0, Math.round(menit)) + " mnt"
+  : menit < 48 * 60 ? (menit < 600 ? (menit / 60).toFixed(1).replace(".", ",") : Math.round(menit / 60)) + " jam" : Math.round(menit / 1440) + " hari";
+const deltaMc = (awal, kini) => awal > 0 && kini > 0 ? (kini / awal - 1) * 100 : null;
+const kelasDelta = (d) => d == null ? "" : d >= 0 ? "positif" : "negatif";
+function selMc(awal, kini) {
+  const d = deltaMc(awal, kini);
+  return [el("span", { class: "mc-angka" }, mcRingkas(awal) + " → " + mcRingkas(kini)), el("span", { class: "beli-sub " + kelasDelta(d) }, d == null ? "MC kini belum ada" : tandaPct(d))];
+}
+function selToken(simbol, chain, ca) {
+  return [el("b", null, "$" + (simbol ?? (ca ? singkat(ca, 4) : "?"))),
+    el("span", { class: "beli-sub" }, chain && NAMA_CHAIN[chain] ? lencanaChain(chain) : el("span", { class: "chain" }, "chain ?"))];
+}
+const selDua = (atas, bawah, kelasBawah) => [el("span", { class: "sel-atas" }, atas), bawah ? el("span", { class: "beli-sub" + (kelasBawah ? " " + kelasBawah : "") }, bawah) : null];
+/** kolom: [{ judul, w (lebar grid), kanan?, utama? (tampil pertama di HP), penuh? (selebar baris di HP) }]; baris: [{ id, sel[], laci(), nada?, ikon? }] */
+function tabelPindai(wadah, kolom, baris) {
+  const daftar = el("div", { class: "pindai-daftar", style: "--kolom:38px " + kolom.map((k) => k.w).join(" ") + " 18px" });
+  daftar.append(el("div", { class: "pindai-baris pindai-kepala", "aria-hidden": "true" }, el("span"), ...kolom.map((k) => el("span", { class: k.kanan ? "kanan" : null }, k.judul)), el("span")));
+  for (const b of baris) {
+    const kepala = el("button", { type: "button", class: "pindai-baris", title: "buka rincian", style: "--nada:" + (b.nada ?? "var(--cyan)") },
+      el("span", { class: "ikon-bulat", "aria-hidden": "true" }, b.ikon ?? ikonSvg("i-plus")),
+      ...kolom.map((k, i) => el("span", { class: "pindai-sel" + (k.kanan ? " kanan" : "") + (k.utama ? " utama" : "") + (k.penuh ? " penuh" : ""), "data-label": k.judul }, ...[].concat(b.sel[i] ?? "—"))),
+      el("span", { class: "chev", "aria-hidden": "true" }, "›"));
+    daftar.append(barisLaci(b.id, kepala, b.laci, b.nada));
+  }
+  wadah.append(daftar);
+}
+
+// ---- Alert KOL 2 jam: saring arah / chain / konfluensi / trader inti ----
+const saringAlert = { arah: "semua", chain: "semua", konf: false, inti: false, semua: false };
+let dataAlertTerakhir = [];
+function teksKonfluensi(a) {
+  const n = a.n_handle_2j ?? 0;
+  if (n >= 2) return el("span", { class: "konf-kuat", title: n + " KOL berbeda membeli token ini dalam 2 jam" }, "🧲 " + n + " KOL · " + (a.n_beli_2j ?? n) + " beli");
+  return el("span", { class: "redup-teks" }, n === 1 ? (a.arah === "beli" ? "hanya dia" : "1 KOL beli") : "belum ada KOL beli");
+}
+function gambarAlertKol(daftarBaru) {
+  if (daftarBaru) dataAlertTerakhir = daftarBaru;
+  const da = bersih($("#utamaAlert")), semua = dataAlertTerakhir;
+  const slot = $("#chainAlertKol");
+  if (slot) bersih(slot).append(tabChainPil(saringAlert.chain, (c) => { saringAlert.chain = c; saringAlert.semua = false; gambarAlertKol(); }, "saring chain alert KOL"));
+  if (!semua.length) { da.append(el("div", { class: "kosong-teks" }, "Tidak ada alert copyfomo dalam 2 jam terakhir.")); return; }
+  const fArah = { semua: () => true, beli: (a) => a.arah === "beli", jual: (a) => a.arah !== "beli" };
+  const lolosKecuali = (lewat) => semua.filter((a) => (saringAlert.chain === "semua" || a.chain === saringAlert.chain)
+    && (lewat === "arah" || fArah[saringAlert.arah](a)) && (lewat === "konf" || !saringAlert.konf || (a.n_handle_2j ?? 0) >= 2) && (lewat === "inti" || !saringAlert.inti || a.inti));
+  const bar = el("div", { class: "filter saring-beli", role: "group", "aria-label": "saring alert KOL" });
+  for (const [k, t] of [["semua", "Semua"], ["beli", "🟢 Beli"], ["jual", "🔴 Jual"]]) {
+    const n = lolosKecuali("arah").filter(fArah[k]).length;
+    const b = el("button", { type: "button", class: "cip kecil" + (saringAlert.arah === k ? " aktif" : ""), "aria-pressed": String(saringAlert.arah === k) }, t, el("span", { class: "hitung" }, String(n)));
+    b.onclick = () => { saringAlert.arah = k; saringAlert.semua = false; gambarAlertKol(); };
+    bar.append(b);
+  }
+  for (const [k, t, judul, f] of [["konf", "🧲 ≥ 2 KOL", "token yang dibeli minimal 2 KOL berbeda dalam 2 jam", (a) => (a.n_handle_2j ?? 0) >= 2], ["inti", "★ Trader inti", "hanya trader inti (rekam alert terbukti)", (a) => !!a.inti]]) {
+    const n = lolosKecuali(k).filter(f).length;
+    const b = el("button", { type: "button", class: "cip kecil" + (saringAlert[k] ? " aktif" : ""), "aria-pressed": String(saringAlert[k]), title: judul }, t, el("span", { class: "hitung" }, String(n)));
+    b.onclick = () => { saringAlert[k] = !saringAlert[k]; saringAlert.semua = false; gambarAlertKol(); };
+    bar.append(b);
+  }
+  da.append(el("div", { class: "beli-kontrol" }, bar));
+  const lolos = lolosKecuali(null);
+  if (!lolos.length) { da.append(el("div", { class: "kosong-teks" }, "Tidak ada alert yang cocok dengan saringan ini (" + semua.length + " alert dalam 2 jam).")); return; }
+  tabelPindai(da, [
+    { judul: "Kapan", w: "72px" },
+    { judul: "Trader", w: "minmax(120px, 1fr)" },
+    { judul: "Arah", w: "112px" },
+    { judul: "Token", w: "minmax(110px, .9fr)", utama: true },
+    { judul: "Ukuran", w: "84px", kanan: true },
+    { judul: "MC alert → kini", w: "150px", kanan: true },
+    { judul: "Umur token", w: "86px", kanan: true },
+    { judul: "Konfluensi 2 jam", w: "minmax(130px, .9fr)" },
+  ], lolos.slice(0, saringAlert.semua ? 80 : 15).map((a) => {
+    const beli = a.arah === "beli", kuat = beli && (a.n_handle_2j ?? 0) >= 2;
+    return {
+      id: "a" + a.id, nada: !beli ? "var(--merah)" : kuat ? "var(--hijau)" : "var(--cyan)", ikon: ikonSvg(beli ? "i-plus" : "i-keluar"),
+      sel: [selDua(laluKapan(a.pada), jam(a.pada), "opsional"),
+        selDua((a.inti ? "★ " : "") + a.handle, a.inti ? "trader inti" : "copyfomo", "opsional"),
+        [st(beli ? "ok" : "bad", beli ? "BELI" : "JUAL"), a.kelipatan ? el("span", { class: "beli-sub" }, beli ? Number(a.kelipatan).toFixed(1).replace(".", ",") + "× beli pertama" : "jual di " + Number(a.kelipatan).toFixed(1).replace(".", ",") + "×") : null],
+        selToken(a.symbol, a.chain, a.ca),
+        selDua(a.size_usd != null ? usd(a.size_usd) : "—"),
+        selMc(a.mcap_usd, a.mcap_kini),
+        selDua(umurTeks(a.umur_menit), "saat alert", "opsional"),
+        teksKonfluensi(a)],
+      laci: () => isiLaciAlert(a),
+    };
+  }));
+  if (lolos.length > 15) {
+    const t = el("button", { type: "button", class: "aksi tipis kecil", style: "margin-top:10px" }, saringAlert.semua ? "Tampilkan lebih sedikit" : "Tampilkan semua (" + Math.min(lolos.length, 80) + ")");
+    t.onclick = () => { saringAlert.semua = !saringAlert.semua; gambarAlertKol(); };
+    da.append(t);
+  }
+}
+function isiLaciAlert(a) {
+  const beli = a.arah === "beli", d = deltaMc(a.mcap_usd, a.mcap_kini), n = a.n_handle_2j ?? 0;
+  return el("div", { class: "laci-grid" },
+    el("div", { class: "laci-kolom" }, el("h4", null, "📣 Alert"),
+      selLaci("Trader", (a.inti ? "★ " : "") + a.handle + (a.inti ? " — trader inti" : "")),
+      selLaci("Arah", beli ? "BELI" : "JUAL", beli ? "positif" : "negatif"),
+      a.kelipatan ? selLaci(beli ? "Harga vs beli pertama" : "Jual di", Number(a.kelipatan).toFixed(2).replace(".", ",") + "×" + (beli ? (a.kelipatan > 1 ? " (menambah saat naik)" : " (menambah saat turun)") : "")) : null,
+      selLaci("Ukuran", a.size_usd != null ? usd(a.size_usd) : "—"),
+      selLaci("Waktu alert", waktuPenuh(a.pada)),
+      selLaci("Konfluensi 2 jam", n >= 2 ? n + " KOL berbeda membeli · " + (a.n_beli_2j ?? n) + " transaksi beli" : n === 1 ? "1 KOL membeli dalam 2 jam" : "belum ada KOL membeli dalam 2 jam", n >= 2 ? "positif" : "")),
+    el("div", { class: "laci-kolom" }, el("h4", null, "🪙 Token"),
+      selLaci("Token", "$" + (a.symbol ?? "?") + " · " + (NAMA_CHAIN[a.chain] ?? a.chain ?? "chain belum diketahui")),
+      selLaci("MC saat alert", mcRingkas(a.mcap_usd)), selLaci("MC kini", mcRingkas(a.mcap_kini)),
+      selLaci("Perubahan", d == null ? "—" : tandaPct(d), kelasDelta(d)),
+      selLaci("Likuiditas kini", a.liq_kini ? usd(a.liq_kini) : "—"),
+      selLaci("Umur token saat alert", umurTeks(a.umur_menit)),
+      a.ca ? barisCa(a.chain, a.ca) : null,
+      a.ca ? el("div", { class: "laci-aksi" }, aksiCek(a.chain, a.ca)) : null));
+}
+
+// ---- Thesis KOL 6 jam ----
+function gambarThesisKol(daftar) {
+  const dt = bersih($("#utamaThesis"));
+  if (!daftar.length) { dt.append(el("div", { class: "kosong-teks" }, teksKosongJob("thesis-kol", "Tidak ada thesis copyfomo dalam 6 jam terakhir.", "thesis"))); return; }
+  tabelPindai(dt, [
+    { judul: "Kapan", w: "72px" },
+    { judul: "KOL", w: "minmax(120px, .8fr)" },
+    { judul: "Token", w: "minmax(110px, .8fr)", utama: true },
+    { judul: "MC thesis → kini", w: "150px", kanan: true },
+    { judul: "Thesis", w: "minmax(240px, 2.6fr)", penuh: true },
+  ], daftar.map((x) => ({
+    id: "t" + x.id, nada: x.inti ? "var(--amber)" : "#A78BFA", ikon: ikonSvg("i-percik"),
+    sel: [selDua(laluKapan(x.pada), jam(x.pada), "opsional"),
+      selDua((x.inti ? "★ " : "") + x.handle, (x.jenis === "update" ? "update · " : "") + "thesis ke-" + (x.ke_n ?? "?")),
+      selToken(x.symbol, x.chain, x.ca),
+      selMc(x.mcap_usd, x.mcap_kini),
+      el("span", { class: "klip2" }, "💭 " + (x.teks ?? "—"))],
+    laci: () => [
+      el("div", { class: "laci-meta" }, "💭 thesis " + (x.jenis === "update" ? "update " : "") + "@" + x.handle + " · ke-" + (x.ke_n ?? "?") + " · " + waktuPenuh(x.pada)),
+      el("div", { class: "laci-thesis" }, x.teks ?? "—"),
+      el("div", { class: "laci-angka" }, selLaci("MC saat thesis", mcRingkas(x.mcap_usd)), selLaci("MC kini", mcRingkas(x.mcap_kini)),
+        selLaci("Perubahan", deltaMc(x.mcap_usd, x.mcap_kini) == null ? "—" : tandaPct(deltaMc(x.mcap_usd, x.mcap_kini)), kelasDelta(deltaMc(x.mcap_usd, x.mcap_kini)))),
+      x.ca ? barisCa(x.chain, x.ca) : null,
+      x.ca ? el("div", { class: "laci-aksi" }, aksiCek(x.chain, x.ca)) : null],
+  })));
+}
+
+// ---- Conviction & konfluensi 24 jam (tabel sinyal: runner-watch, conviction, konfluensi) + hasil 1/6/24 jam ----
+const namaSumberSinyal = (s) => String(s).startsWith("runner-watch:") ? "Runner · " + String(s).slice(13) : s === "conviction" ? "💎 Conviction"
+  : s === "alpha-konfluensi" ? "🧲 Konfluensi alpha" : s === "fomo-konfluensi" ? "🧲 Konfluensi copyfomo" : String(s);
+const selKali = (x) => el("span", { class: "sel-atas", style: "color:" + warnaKali(x) + ";font-weight:700" }, x == null ? "—" : Number(x).toFixed(2).replace(".", ",") + "×");
+function gambarSinyalKonv(daftar) {
+  const ds = bersih($("#utamaSinyal"));
+  if (!daftar.length) { ds.append(el("div", { class: "kosong-teks" }, teksKosongJob("conviction", "Tidak ada kartu KANDIDAT/ENTRY, conviction, atau konfluensi dalam 24 jam.", "conviction"))); return; }
+  tabelPindai(ds, [
+    { judul: "Kapan", w: "72px" },
+    { judul: "Sumber", w: "minmax(140px, .9fr)" },
+    { judul: "Token", w: "minmax(110px, .8fr)", utama: true },
+    { judul: "MC sinyal → kini", w: "150px", kanan: true },
+    { judul: "1 jam", w: "58px", kanan: true },
+    { judul: "6 jam", w: "58px", kanan: true },
+    { judul: "24 jam", w: "58px", kanan: true },
+    { judul: "Detail", w: "minmax(200px, 2fr)", penuh: true },
+  ], daftar.map((s) => {
+    const h = s.hasil_24j ?? s.hasil_6j ?? s.hasil_1j;
+    const runner = String(s.sumber).startsWith("runner-watch:");
+    return {
+      id: "k" + s.id, nada: h == null ? "var(--cyan)" : h >= 1.3 ? "var(--hijau)" : h < 0.8 ? "var(--merah)" : "var(--cyan)",
+      ikon: ikonSvg(String(s.sumber).includes("konfluensi") ? "i-kilat" : runner ? "i-bar" : "i-berlian"),
+      sel: [selDua(laluKapan(s.pada), jam(s.pada), "opsional"),
+        runner ? el("span", { class: "state " + String(s.sumber).slice(13) }, namaSumberSinyal(s.sumber)) : el("span", { class: "tag" }, namaSumberSinyal(s.sumber)),
+        selToken(s.symbol, s.chain, s.address),
+        selMc(s.mcap_usd, s.mcap_kini),
+        selKali(s.hasil_1j), selKali(s.hasil_6j), selKali(s.hasil_24j),
+        el("span", { class: "klip2" }, s.detail ?? "—")],
+      laci: () => [
+        el("div", { class: "laci-meta" }, namaSumberSinyal(s.sumber) + " · " + waktuPenuh(s.pada) + (s.kekuatan != null ? " · kekuatan " + s.kekuatan : "")),
+        el("div", { class: "laci-thesis" }, s.detail ?? "—"),
+        el("div", { class: "laci-angka" }, selLaci("MC saat sinyal", mcRingkas(s.mcap_usd)), selLaci("MC kini", mcRingkas(s.mcap_kini)),
+          selLaci("Hasil 1 jam", s.hasil_1j == null ? "belum" : kali(s.hasil_1j)), selLaci("Hasil 6 jam", s.hasil_6j == null ? "belum" : kali(s.hasil_6j)),
+          selLaci("Hasil 24 jam", s.hasil_24j == null ? "belum" : kali(s.hasil_24j))),
+        s.address ? barisCa(s.chain, s.address) : null,
+        s.address ? el("div", { class: "laci-aksi" }, aksiCek(s.chain, s.address)) : null],
+    };
+  }));
 }
 
 // ---------- Pengaturan (hanya baca, /api/v2/config daftar izin) ----------
