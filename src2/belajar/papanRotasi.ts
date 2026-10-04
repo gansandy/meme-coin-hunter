@@ -377,9 +377,9 @@ export function nilaiHipotesisBsc(baris: BarisPapan[], kohort: BarisKohort[]): P
   }
   const pg = cari("bsc", "dex_pangsa", "7h");
   if (pg?.pct == null) out.celah.push("perubahan pangsa volume DEX 7h");
-  else if (pg.pct > 0.5) out.mendukung.push(`pangsa volume DEX BSC 7h naik ${fmtPct(pg.pct, "poin")} ke ${fmtAngka(pg.nilai!, 1)} % (aktivitas, bukan modal baru)`);
-  else if (pg.pct < -0.5) out.menyangkal.push(`pangsa volume DEX BSC 7h turun ${fmtPct(pg.pct, "poin")} ke ${fmtAngka(pg.nilai!, 1)} %`);
-  else out.netral.push(`pangsa volume DEX BSC 7h stabil (${fmtPct(pg.pct, "poin")})`);
+  else if (pg.pct > 0.5) out.mendukung.push(`pangsa volume DEX BSC (di antara 3 chain) 7h naik ${fmtPct(pg.pct, "poin")} ke ${fmtAngka(pg.nilai!, 1)} % (aktivitas, bukan modal baru)`);
+  else if (pg.pct < -0.5) out.menyangkal.push(`pangsa volume DEX BSC (di antara 3 chain) 7h turun ${fmtPct(pg.pct, "poin")} ke ${fmtAngka(pg.nilai!, 1)} %`);
+  else out.netral.push(`pangsa volume DEX BSC (di antara 3 chain) 7h stabil (${fmtPct(pg.pct, "poin")})`);
   const tvl = cari("bsc", "tvl", "7h")?.pct ?? null, bnb = cari("bsc", "harga_native", "7h")?.pct ?? null;
   if (tvl == null || bnb == null) out.celah.push("TVL BSC 7h vs harga BNB 7h (efek harga tak bisa dipisah)");
   else if (tvl > bnb + 2) out.mendukung.push(`TVL BSC 7h ${fmtPct(tvl)} melebihi harga BNB ${fmtPct(bnb)} (sebagian bukan efek harga — komposisi aset belum diurai)`);
@@ -428,13 +428,13 @@ export function susunLaporan(runPada: number, baris: BarisPapan[], kohort: Baris
   for (const c of CHAIN_PAPAN) {
     L.push(`▪️ ${c.label}`);
     const tv24 = cari(c.kode, "tvl", "24j"), tv7 = cari(c.kode, "tvl", "7h");
-    L.push(`  TVL ${fmtUsd(tv24?.nilai)} (titik ${fmtTgl(tv24?.ts)}) · 24j ${fmtPct(tv24?.pct)} · 7h ${fmtPct(tv7?.pct)}`);
+    L.push(`  TVL ${fmtUsd(tv24?.nilai)} (titik ${fmtTgl(tv24?.ts)}) · 24j ${fmtPct(tv24?.pct)} · 7h ${fmtPct(tv7?.pct)} — perubahan nilai USD, belum disesuaikan harga, bukan inflow`);
     const s24 = cari(c.kode, "stablecoin", "24j"), s7 = cari(c.kode, "stablecoin", "7h");
-    L.push(`  Stablecoin USD ${fmtUsd(s24?.nilai)} (titik ${fmtTgl(s24?.ts)}) · 24j ${fmtPct(s24?.pct)} · 7h ${fmtPct(s7?.pct)}`);
+    L.push(`  Stok stablecoin USD ${fmtUsd(s24?.nilai)} (titik ${fmtTgl(s24?.ts)}) · 24j ${fmtPct(s24?.pct)} · 7h ${fmtPct(s7?.pct)}`);
     const d24 = cari(c.kode, "dex_volume", "24j"), d7 = cari(c.kode, "dex_volume", "7h");
-    L.push(`  Vol DEX hari lengkap ${fmtUsd(d24?.nilai)} vs ${fmtUsd(d24?.banding)} (${fmtPct(d24?.pct)}) · 7h ${fmtUsd(d7?.nilai)} vs ${fmtUsd(d7?.banding)} (${fmtPct(d7?.pct)}), s.d. ${fmtTgl(d7?.ts)}`);
+    L.push(`  Vol DEX hari UTC lengkap ${fmtUsd(d24?.nilai)} vs ${fmtUsd(d24?.banding)} (${fmtPct(d24?.pct)}) · 7h ${fmtUsd(d7?.nilai)} vs ${fmtUsd(d7?.banding)} (${fmtPct(d7?.pct)}), s.d. ${fmtTgl(d7?.ts)}`);
     const p7 = cari(c.kode, "dex_pangsa", "7h");
-    L.push(`  Pangsa vol DEX 7h ${p7?.nilai == null ? "UNKNOWN" : fmtAngka(p7.nilai, 1) + " %"} (${fmtPct(p7?.pct, "poin")})`);
+    L.push(`  Pangsa vol DEX 7h di antara 3 chain (bukan pangsa global) ${p7?.nilai == null ? "UNKNOWN" : fmtAngka(p7.nilai, 1) + " %"} (${fmtPct(p7?.pct, "poin")})`);
     L.push(`  Harga ${c.nativeNama} 24j ${fmtPct(cari(c.kode, "harga_native", "24j")?.pct)} · 7h ${fmtPct(cari(c.kode, "harga_native", "7h")?.pct)} (pembanding efek harga TVL)`);
     L.push("  Bridge masuk/keluar/net: UNKNOWN — tidak tersedia (butuh API berbayar)");
   }
