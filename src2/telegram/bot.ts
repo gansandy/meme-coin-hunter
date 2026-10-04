@@ -296,6 +296,16 @@ export async function startBot(): Promise<boolean> {
       for (const bagian of pecahTeksTelegram(susunKartuFundamental(h, Date.now()))) await ctx.reply(bagian, { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // /rotasi (4 Okt 2026): laporan terakhir papan bukti rotasi modal BSC vs Solana vs Base (belajar/papanRotasi.ts, job 6 jam).
+  // Hanya membaca DB — tidak memicu pengambilan. Data riset, bukan sinyal beli.
+  bot.command("rotasi", async (ctx) => {
+    try {
+      const { laporanTerakhir } = await import("../belajar/papanRotasi.js");
+      const l = laporanTerakhir();
+      if (!l) { await ctx.reply("Belum ada laporan papan rotasi (job papan-rotasi tiap 6 jam)."); return; }
+      for (const bagian of pecahTeksTelegram(l.teks)) await ctx.reply(bagian, { link_preview_options: { is_disabled: true } });
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // /scan <CA> [chain] — minta kartu Rick/TokenScan lewat grup scan (belajar/scanGrup.ts) lalu tampilkan HASIL
   // TERURAI + TEKS MENTAH. Teks mentah sengaja ikut supaya alias parser bisa diperbaiki dari kartu yang nyata.
   // Tanpa argumen: status rem/kuota/chat yang terpasang. Ini satu-satunya perintah yang memicu pengiriman.

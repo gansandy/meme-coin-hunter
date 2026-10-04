@@ -407,6 +407,10 @@ async function main(): Promise<void> {
     registerJob("arc-siap", () => 30 * 60_000, jobAman("./belajar/arcSiap.js", "arcSiapTick", () => getConfig().arcSiap.aktif), { runImmediately: true });
     // Arc: pemindai trader on-chain (60 mnt) & denyut pasar + token baru ramai (15 mnt) → grup ARC
     registerJob("arc-trader", () => 60 * 60_000, jobAman("./belajar/arcTrader.js", "arcTraderTick", () => getConfig().arcTrader.aktif), { runImmediately: true });
+    // PAPAN BUKTI ROTASI MODAL (4 Okt 2026, belajar/papanRotasi.ts): DefiLlama gratis BSC/Solana/Base + cohort BSC beku (DexScreener) →
+    // papan_rotasi_* + laporan /rotasi. HANYA DATA RISET, bukan sinyal beli. ±16 permintaan berurutan per run; tick melewati run bila
+    // laporan terakhir < 5 jam (restart tidak memicu ulang). Di MODE HANYA DATA wajib ada "papan-rotasi" di hanyaData.jobIzin config SERVER.
+    registerJob("papan-rotasi", () => 6 * 60 * 60_000, jobAman("./belajar/papanRotasi.js", "papanRotasiTick", () => getConfig().papanRotasi.aktif), { runImmediately: true });
     // VARIAN MK — kapitulasi/"McLaren entry" (17 Sep 2026, riset docs/riset/hasil-g.md): pemindai DB tiap 5 mnt untuk
     // token ber-atensi bertahan yang jatuh ≥ 40 % dari tinggi 6 jam lalu mulai memantul → kartu ke penerima sinyal
     // (trading manual user) + posisi PAPER kode "MK". Live hanya lewat gerbang otomatis pt.varianGerbang.
