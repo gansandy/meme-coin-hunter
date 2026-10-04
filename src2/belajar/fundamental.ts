@@ -22,7 +22,8 @@ import { request as mintaHttps } from "node:https";
 import { isIP } from "node:net";
 import { createHash } from "node:crypto";
 import { getConfig } from "../config.js";
-import { kvGetJson, kvSetJson } from "../db/database.js";
+import type Database from "better-sqlite3";
+import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import { notifyPipa } from "../events.js";
 import { logger } from "../util/logger.js";
 import { panggilNim } from "./pembacaAlphaInti.js";
@@ -69,6 +70,8 @@ export interface HasilAi {
 export interface HasilFundamental {
   versi: number; pada: number; chain: string; ca: string; pasar: DataPasar | null; x: DataX | null; situs: DataSitus | null;
   holder: DataHolder | null; ai: HasilAi | null; sumber: Record<string, CatatanSumber>; galat: string[];
+  /** DefiLlama (protokol yang mendaftarkan alamat token ini); absen/null = tidak terdaftar atau gagal */
+  llama?: DataLlama | null;
   /** > 1 chain = identitas ambigu: analisis berhenti, kartu meminta chain */
   kandidat?: KandidatChain[];
 }
@@ -393,9 +396,10 @@ async function ambilSitus(url: string, sumber: Record<string, CatatanSumber>, no
     const js = await ambilTeksAman(abs, 2_000_000, 20_000);
     if (js.teks) bundel += " " + js.teks.replace(/`/g, " ");
   }
-  const bagian = bagianSitus(h.teks, bundel);
-  sumber.situs = { status: bagian.length ? "ok" : "kosong", pada: nowMs };
-  return { url: h.akhir, bagian };
+  const utama = bagianSitus(h.teks, bundel);
+  sumber.situs = { status: utama.length ? "ok" : "kosong", pada: nowMs };
+  const dok = await ambilDokumen(h.teks, h.akhir, sumber, nowMs);
+  return { url: h.akhir, bagian: [...utama, ...dok] };
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------
@@ -558,7 +562,7 @@ const SISTEM = "Kamu analis fundamental token kripto. Kamu HANYA memakai BAHAN b
 
 const angkaAtauUnknown = (v: number | null | undefined, d = 0) => (v === null || v === undefined || !Number.isFinite(v) ? "UNKNOWN" : v.toFixed(d));
 /** Bahan ber-ID untuk AI & validasi kutipan: T1… tweet, S0… situs, X0 bio, M0 angka pasar/holder (dari KODE; null = UNKNOWN, bukan 0). */
-export function susunBahan(d: { pasar: DataPasar | null; x: DataX | null; situs: DataSitus | null; holder: DataHolder | null }, nowMs = Date.now()): Record<string, string> {
+export function susunBahan(d: { pasar: DataPasar | null; x: DataX | null; situs: DataSitus | null; holder: DataHolder | null; llama?: DataLlama | null }, nowMs = Date.now()): Record<string, string> {
   const b: Record<string, string> = {};
   if (d.x) b.X0 = `@${d.x.user} (${d.x.pengikut ?? "UNKNOWN"} pengikut): ${d.x.bio}${d.x.dev.length ? ` | DEV: ${d.x.dev.map((v) => `@${v.user} (${v.pengikut ?? "UNKNOWN"}): ${v.bio}`).join(" | ")}` : ""}`;
   (d.x?.tweet ?? []).forEach((t, i) => { b[`T${i + 1}`] = `[${new Date(t.pada).toISOString().slice(0, 16)}Z] ${t.teks}`; });
@@ -566,10 +570,11 @@ export function susunBahan(d: { pasar: DataPasar | null; x: DataX | null; situs:
   const p = d.pasar, h = d.holder;
   if (p) b.M0 = `${p.labelMc ?? "nilai pasar"} $${angkaAtauUnknown(p.mc)}, likuiditas $${angkaAtauUnknown(p.liq)}, volume 24j $${angkaAtauUnknown(p.vol24)} (${p.beli24 ?? "UNKNOWN"} beli/${p.jual24 ?? "UNKNOWN"} jual), proksi puncak 90 hari $${angkaAtauUnknown(p.puncakMc)}, umur pool ${p.umurPool ? Math.round((nowMs - p.umurPool) / HARI) : "UNKNOWN"} hari` +
     (h ? `; holder: pool ${angkaAtauUnknown(h.poolPct, 1)}%, 10 pemilik terbesar ${angkaAtauUnknown(h.top10Pct, 1)}%, suplai berkurang ${angkaAtauUnknown(h.suplaiBerkurangPct, 2)}%` : "; holder: UNKNOWN");
+  if (d.llama) b.M1 = bahanLlama(d.llama);
   return b;
 }
 
-export function buatPrompt(d: { pasar: DataPasar | null; x: DataX | null; situs: DataSitus | null; holder?: DataHolder | null }, nowMs: number): string {
+export function buatPrompt(d: { pasar: DataPasar | null; x: DataX | null; situs: DataSitus | null; holder?: DataHolder | null; llama?: DataLlama | null }, nowMs: number): string {
   return promptDariBahan(susunBahan({ ...d, holder: d.holder ?? null }, nowMs), { sym: d.pasar?.sym ?? null, nama: d.pasar?.nama ?? null, chain: d.pasar?.chain ?? null, ca: d.pasar?.ca ?? null }, nowMs);
 }
 
@@ -748,7 +753,7 @@ const pctPolos = (v: number | null | undefined, d = 1) => v === null || v === un
 const pendek = (s: string, n = 170) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const jamWib = (ms: number) => { const w = new Date(ms + 7 * JAM); return `${String(w.getUTCDate()).padStart(2, "0")}/${String(w.getUTCMonth() + 1).padStart(2, "0")} ${String(w.getUTCHours()).padStart(2, "0")}:${String(w.getUTCMinutes()).padStart(2, "0")} WIB`; };
 const IKON_STATUS: Record<StatusSumber, string> = { ok: "✓", kosong: "∅ kosong", gagal: "✗ gagal", tidak_ada_tautan: "– tak dicantumkan", tidak_didukung: "– belum didukung", ditolak: "⛔ URL ditolak" };
-const NAMA_SUMBER: Record<string, string> = { pasar: "pasar", ohlcv: "riwayat harga", x_profil: "X profil", x_tweet: "tweet", situs: "situs", holder: "holder", ai: "AI" };
+const NAMA_SUMBER: Record<string, string> = { pasar: "pasar", ohlcv: "riwayat harga", x_profil: "X profil", x_tweet: "tweet", situs: "situs", dokumen: "dokumen", holder: "holder", defillama: "DefiLlama", ai: "AI" };
 
 export function susunKartuFundamental(h: HasilFundamental, nowMs: number): string {
   const p = h.pasar, a = h.ai;
@@ -774,6 +779,10 @@ export function susunKartuFundamental(h: HasilFundamental, nowMs: number): strin
     if (p.puncakMc) b.push(`   proksi puncak (penutupan harian, ${p.nHari} hari, 1 pool) ±${usd(p.puncakMc)} → kini ${pct(p.turunDariPuncakPct)}${p.vol7Awal !== null ? ` · vol/hari 7 hari pertama jendela ${usd(p.vol7Awal)} → 7 terakhir ${usd(p.vol7Akhir)}` : ""}`);
   }
   if (h.x) b.push(`𝕏 <b>@${esc(h.x.user)}</b> ${h.x.pengikut ?? "?"} pengikut · tweet terakhir ${h.x.tweet[0] ? `${Math.round((nowMs - Math.max(...h.x.tweet.map((t) => t.pada))) / JAM)} jam lalu` : "tidak terbaca"}${h.x.dev.length ? ` · dev ${h.x.dev.map((d) => `@${esc(d.user)} (${d.pengikut ?? "?"})`).join(", ")}` : ""}`);
+  if (h.llama) {
+    const l = h.llama, u = (v: number | null) => (v === null ? "?" : usd(v));
+    b.push(`🏦 <b>DefiLlama</b> ${esc(l.nama)}${l.kategori ? ` (${esc(l.kategori)})` : ""}: TVL ${u(l.tvl)} · fee 24j ${u(l.fee24)} / 7h ${u(l.fee7)} · revenue 24j ${u(l.rev24)} · ke holder 24j ${u(l.holderRev24)}`);
+  }
   if (h.holder) {
     const x = h.holder;
     b.push(`👥 <b>Holder</b>: pool ${pctPolos(x.poolPct)} · 10 pemilik terbesar ${pctPolos(x.top10Pct)} · terbesar ${pctPolos(x.terbesarPct)}` +
@@ -811,6 +820,173 @@ export function susunKartuFundamental(h: HasilFundamental, nowMs: number): strin
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------
+// Dokumen tertaut (docs/whitepaper/GitBook/Medium/Notion) — tinjauan Astra: prioritas docs yang ditautkan situs proyek; host, halaman,
+// byte, waktu dibatasi; domain platform bukan bukti dokumen resmi (sumber dicatat dengan host-nya).
+// ------------------------------------------------------------------------------------------------------------------------------
+const RE_DOK = /(\bdocs?\b|documentation|whitepaper|litepaper|gitbook|medium\.com|notion\.site|mirror\.xyz|paragraph\.xyz|tokenomics)/i;
+/** FUNGSI MURNI: tautan dokumen dari HTML situs (href ATAU teks tautan cocok RE_DOK); bukan X/Telegram/Discord/YouTube/berkas; maks 2. */
+export function tautanDokumen(html: string, dasar: string): string[] {
+  const out: string[] = [];
+  for (const m of html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]{0,300}?)<\/a>/gi)) {
+    const href = m[1]!, teks = m[2]!.replace(/<[^>]+>/g, " ");
+    if (!RE_DOK.test(href) && !RE_DOK.test(teks)) continue;
+    let abs: string;
+    try { abs = new URL(href, dasar).href; } catch { continue; }
+    if (!/^https?:\/\//.test(abs) || abs.split("#")[0] === dasar.split("#")[0] || /\.(pdf|png|jpe?g|gif|zip|mp4)(\?|$)/i.test(abs)) continue;
+    if (/\/\/([^/]*\.)?(x|twitter)\.com\b|\/\/t\.me\b|discord|youtube|youtu\.be/i.test(abs)) continue;
+    if (!out.includes(abs)) out.push(abs);
+    if (out.length >= 2) break;
+  }
+  return out;
+}
+
+async function ambilDokumen(html: string, dasar: string, sumber: Record<string, CatatanSumber>, nowMs: number): Promise<BagianSitus[]> {
+  const url = tautanDokumen(html, dasar);
+  if (!url.length) { sumber.dokumen = { status: "tidak_ada_tautan", pada: nowMs }; return []; }
+  const out: BagianSitus[] = [];
+  let gagal = 0, ditolak = 0;
+  for (const u of url) {
+    const r = await ambilTeksAman(u, 400_000, 12_000);
+    if (!r.teks) { if (r.status === "ditolak") ditolak++; else gagal++; continue; }
+    let host = "?";
+    try { host = new URL(r.akhir).hostname; } catch { host = "?"; }
+    for (const b of bagianSitus(r.teks, "", 4000)) if (out.length < 8) out.push({ id: `D${out.length}`, teks: `(dokumen ${host}) ${b.teks}` });
+  }
+  const hostTeks = url.map((u) => { try { return new URL(u).hostname; } catch { return "?"; } }).join(", ");
+  sumber.dokumen = { status: out.length ? "ok" : ditolak ? "ditolak" : gagal ? "gagal" : "kosong", pada: nowMs, catatan: hostTeks };
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------------------------------------
+// DefiLlama (gratis, tanpa kunci): protokol yang mendaftarkan alamat token ini → TVL, fee, revenue, holders revenue 24 j / 7 hari.
+// Definisi metrik mengikuti DefiLlama (fee ≠ revenue ≠ holders revenue). Tidak terdaftar = "tidak ada" (bukan nol).
+// ------------------------------------------------------------------------------------------------------------------------------
+export interface DataLlama {
+  slug: string; nama: string; kategori: string | null; tvl: number | null; pada: number;
+  fee24: number | null; fee7: number | null; rev24: number | null; rev7: number | null; holderRev24: number | null; holderRev7: number | null;
+}
+interface ProtokolLlama { slug: string; name: string; category?: string | null; tvl?: number | null; address?: string | null; parentProtocol?: string | null }
+let indeksLlama: { pada: number; peta: Map<string, ProtokolLlama> } | null = null;
+
+/** FUNGSI MURNI: alamat DefiLlama ("bsc:0xAbc", "0xAbc", "solana:Mint") → kunci (EVM huruf kecil, tanpa prefiks chain). */
+export function kunciAlamatLlama(a: string | null | undefined): string | null {
+  const x = String(a ?? "").trim();
+  if (!x || x === "-") return null;
+  const tanpa = x.includes(":") ? x.slice(x.lastIndexOf(":") + 1) : x;
+  return /^0x[0-9a-fA-F]{40}$/.test(tanpa) ? tanpa.toLowerCase() : /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(tanpa) ? tanpa : null;
+}
+
+async function ambilDefiLlama(ca: string, sumber: Record<string, CatatanSumber>, nowMs: number): Promise<DataLlama | null> {
+  try {
+    if (!indeksLlama || nowMs - indeksLlama.pada > 12 * JAM) {
+      const j = await ambilJson<ProtokolLlama[]>("https://api.llama.fi/protocols", 30_000);
+      if (!Array.isArray(j.data)) { sumber.defillama = { status: "gagal", pada: nowMs, catatan: `daftar protokol HTTP ${j.status ?? "?"}` }; return null; }
+      const peta = new Map<string, ProtokolLlama>();
+      for (const p of j.data) {
+        const k = kunciAlamatLlama(p.address);
+        if (k && (!peta.has(k) || (p.tvl ?? 0) > (peta.get(k)!.tvl ?? 0))) peta.set(k, p);
+      }
+      indeksLlama = { pada: nowMs, peta };
+    }
+    const p = indeksLlama.peta.get(kunciAlamatLlama(ca) ?? "");
+    if (!p) { sumber.defillama = { status: "kosong", pada: nowMs, catatan: "token tidak terdaftar sebagai protokol" }; return null; }
+    const slugInduk = p.parentProtocol?.startsWith("parent#") ? p.parentProtocol.slice(7) : null;
+    const ringkas = async (jenis: string) => {
+      for (const s of [p.slug, slugInduk].filter((x): x is string => !!x)) {
+        const r = await ambilJson<{ total24h?: number | null; total7d?: number | null }>(`https://api.llama.fi/summary/fees/${s}?dataType=${jenis}&excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true`, 15_000);
+        if (r.ok && r.data) return { d: r.data.total24h ?? null, w: r.data.total7d ?? null };
+      }
+      return { d: null, w: null };
+    };
+    const fee = await ringkas("dailyFees"), rev = await ringkas("dailyRevenue"), hold = await ringkas("dailyHoldersRevenue");
+    sumber.defillama = { status: "ok", pada: nowMs, catatan: p.slug };
+    return { slug: p.slug, nama: p.name, kategori: p.category ?? null, tvl: p.tvl ?? null, pada: nowMs,
+      fee24: fee.d, fee7: fee.w, rev24: rev.d, rev7: rev.w, holderRev24: hold.d, holderRev7: hold.w };
+  } catch (err) {
+    sumber.defillama = { status: "gagal", pada: nowMs, catatan: String(err).slice(0, 60) };
+    return null;
+  }
+}
+
+/** FUNGSI MURNI: bahan M1 dari DefiLlama (angka KODE, null = UNKNOWN). */
+export function bahanLlama(l: DataLlama): string {
+  const u = (v: number | null) => (v === null || !Number.isFinite(v) ? "UNKNOWN" : `$${Math.round(v)}`);
+  return `DefiLlama protokol "${l.nama}" (${l.slug}, kategori ${l.kategori ?? "UNKNOWN"}) diambil ${new Date(l.pada).toISOString()}: TVL ${u(l.tvl)}; ` +
+    `fee 24j ${u(l.fee24)}, 7 hari ${u(l.fee7)}; revenue 24j ${u(l.rev24)}, 7 hari ${u(l.rev7)}; holders revenue 24j ${u(l.holderRev24)}, 7 hari ${u(l.holderRev7)} (definisi DefiLlama)`;
+}
+
+// ------------------------------------------------------------------------------------------------------------------------------
+// Pengukuran prospektif: log setiap analisis + label harga 24/72 jam (deskriptif, BUKAN bukti profit / sebab)
+// ------------------------------------------------------------------------------------------------------------------------------
+export function catatLogFundamental(h: HasilFundamental, pemicu: "manual" | "toptier", db: Database.Database = getDb()): void {
+  try {
+    const jenis = (h.kandidat?.length ?? 0) > 1 ? "ambigu" : h.ai?.jenis[0] ?? "tanpa_ai";
+    db.prepare(`INSERT INTO fundamental_log (chain, ca, versi, pada, pemicu, jenis, jenis_semua, harga_awal, mc_awal, liq_awal, n_event, n_utilitas_jalan, n_dibuang, status_sumber)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(h.chain, h.ca, h.versi, h.pada, pemicu, jenis, h.ai?.jenis.join(",") ?? null, h.pasar?.harga ?? null, h.pasar?.mc ?? null,
+      h.pasar?.liq ?? null, h.ai?.event.length ?? null, h.ai?.utilitasJalan.length ?? null, h.ai?.dibuang ?? null, JSON.stringify(Object.fromEntries(Object.entries(h.sumber).map(([k, v]) => [k, v.status]))));
+  } catch (err) { logger.debug({ err: String(err) }, "fundamental: log gagal"); }
+}
+
+/** Label 24/72 jam: harga DexScreener sekarang untuk baris yang jatuh tempo (≤ 60 per tick, batch 30 per chain). Tidak ada quote →
+ *  status 'tidak_ada_quote' (harga null, BUKAN return 0); likuiditas < $100 → 'mati'. Baris tanpa harga awal → 'tidak_ada_awal'. */
+export async function labelFundamental(nowMs = Date.now(), db: Database.Database = getDb(),
+  ambilHarga: (chain: string, ca: string[]) => Promise<Map<string, { harga: number | null; liq: number | null }>> = hargaDexScreener): Promise<number> {
+  let n = 0;
+  for (const [h, kolom] of [[24, "24"], [72, "72"]] as const) {
+    const baris = db.prepare(`SELECT id, chain, ca, harga_awal FROM fundamental_log WHERE dilabel_${kolom} IS NULL AND pada <= ? ORDER BY pada LIMIT 60`).all(nowMs - h * JAM) as Array<{ id: number; chain: string; ca: string; harga_awal: number | null }>;
+    if (!baris.length) continue;
+    const perChain = new Map<string, typeof baris>();
+    for (const b of baris) (perChain.get(b.chain) ?? perChain.set(b.chain, []).get(b.chain)!).push(b);
+    const upd = db.prepare(`UPDATE fundamental_log SET harga_${kolom}j = ?, status_${kolom} = ?, dilabel_${kolom} = ? WHERE id = ?`);
+    for (const [chain, L] of perChain) {
+      const peta = L.some((b) => b.harga_awal !== null) ? await ambilHarga(chain, [...new Set(L.filter((b) => b.harga_awal !== null).map((b) => b.ca))]) : new Map();
+      for (const b of L) {
+        if (b.harga_awal === null) { upd.run(null, "tidak_ada_awal", nowMs, b.id); n++; continue; }
+        const q = peta.get(chain === "solana" ? b.ca : b.ca.toLowerCase());
+        const status = !q || q.harga === null ? "tidak_ada_quote" : (q.liq ?? 0) < 100 ? "mati" : "ok";
+        upd.run(q?.harga ?? null, status, nowMs, b.id); n++;
+      }
+    }
+  }
+  return n;
+}
+
+async function hargaDexScreener(chain: string, ca: string[]): Promise<Map<string, { harga: number | null; liq: number | null }>> {
+  const out = new Map<string, { harga: number | null; liq: number | null }>();
+  for (let i = 0; i < ca.length; i += 30) {
+    const j = await ambilJson<PairDs[]>(`https://api.dexscreener.com/tokens/v1/${chain}/${ca.slice(i, i + 30).join(",")}`);
+    for (const p of Array.isArray(j.data) ? j.data : []) {
+      const k = chain === "solana" ? p.baseToken.address : p.baseToken.address.toLowerCase();
+      const lama = out.get(k);
+      if (!lama || (p.liquidity?.usd ?? 0) > (lama.liq ?? 0)) out.set(k, { harga: p.priceUsd ? Number(p.priceUsd) : null, liq: p.liquidity?.usd ?? null });
+    }
+    if (i + 30 < ca.length) await new Promise((r) => setTimeout(r, 1200));
+  }
+  return out;
+}
+
+/** FUNGSI MURNI: median; kosong → null. */
+const median = (xs: number[]): number | null => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
+
+/** Rapor deskriptif (BUKAN bukti edge): per jenis — n analisis, cakupan label, median perubahan harga 24/72 jam pada yang ber-quote,
+ *  jumlah tanpa quote/mati (sensor). */
+export function raporFundamental(db: Database.Database = getDb(), hari = 14, nowMs = Date.now()): string {
+  const rows = db.prepare(`SELECT jenis, harga_awal, harga_24j, status_24, harga_72j, status_72 FROM fundamental_log WHERE pada >= ?`).all(nowMs - hari * 24 * JAM) as Array<{ jenis: string | null; harga_awal: number | null; harga_24j: number | null; status_24: string | null; harga_72j: number | null; status_72: string | null }>;
+  if (!rows.length) return `🧭 Rapor fundamental ${hari} hari: belum ada analisis tercatat.`;
+  const per = new Map<string, typeof rows>();
+  for (const r of rows) (per.get(r.jenis ?? "?") ?? per.set(r.jenis ?? "?", []).get(r.jenis ?? "?")!).push(r);
+  const pct = (v: number | null) => (v === null ? "?" : `${v >= 0 ? "+" : "−"}${Math.abs(Math.round(v))}%`);
+  const baris = [...per.entries()].sort((a, b) => b[1].length - a[1].length).map(([j, L]) => {
+    const r24 = L.filter((r) => r.status_24 === "ok" && r.harga_awal && r.harga_24j !== null).map((r) => (r.harga_24j! / r.harga_awal! - 1) * 100);
+    const r72 = L.filter((r) => r.status_72 === "ok" && r.harga_awal && r.harga_72j !== null).map((r) => (r.harga_72j! / r.harga_awal! - 1) * 100);
+    const sensor = L.filter((r) => r.status_24 === "tidak_ada_quote" || r.status_24 === "mati").length;
+    const belum = L.filter((r) => !r.status_24).length;
+    return `• ${j}: n ${L.length} · 24 j median ${pct(median(r24))} (n ${r24.length}) · 72 j median ${pct(median(r72))} (n ${r72.length}) · tanpa quote/mati ${sensor} · belum jatuh tempo ${belum}`;
+  });
+  return [`🧭 <b>Rapor fundamental ${hari} hari</b> (deskriptif; harga di waktu tetap 24/72 jam sesudah kartu; BUKAN bukti profit atau sebab)`, ...baris].join("\n");
+}
+
+// ------------------------------------------------------------------------------------------------------------------------------
 // Jalankan
 // ------------------------------------------------------------------------------------------------------------------------------
 const kunciCache = (chain: string, ca: string) => `fundamental${VERSI}_${chain}_${chain === "solana" ? ca : ca.toLowerCase()}`;
@@ -819,42 +995,46 @@ function cacheSegar(chain: string, ca: string, nowMs: number): HasilFundamental 
   return lama && lama.versi === VERSI && nowMs - lama.pada < getConfig().fundamental.cacheJam * JAM ? lama : null;
 }
 
-export async function analisaFundamental(ca: string, chain: string | null = null, opsi: { paksa?: boolean; nowMs?: number } = {}): Promise<HasilFundamental> {
+export async function analisaFundamental(ca: string, chain: string | null = null, opsi: { paksa?: boolean; nowMs?: number; pemicu?: "manual" | "toptier" } = {}): Promise<HasilFundamental> {
   const cfg = getConfig().fundamental;
   const nowMs = opsi.nowMs ?? Date.now();
   if (!opsi.paksa) for (const c of chain ? [chain] : tebakChain(ca)) { const lama = cacheSegar(c, ca, nowMs); if (lama) return lama; }
   const sumber: Record<string, CatatanSumber> = {};
   const { pasar, kandidat } = await ambilPasar(ca, chain, sumber, nowMs);
   if (kandidat.length > 1) {
-    return { versi: VERSI, pada: nowMs, chain: chain ?? "?", ca, pasar: null, x: null, situs: null, holder: null, ai: null, sumber, kandidat,
+    const amb: HasilFundamental = { versi: VERSI, pada: nowMs, chain: chain ?? "?", ca, pasar: null, x: null, situs: null, holder: null, ai: null, sumber, kandidat,
       galat: [`identitas ambigu: CA ada di ${kandidat.map((k) => k.chain).join(", ")}`] };
+    catatLogFundamental(amb, opsi.pemicu ?? "manual");
+    return amb;
   }
   const ch = pasar?.chain ?? chain ?? tebakChain(ca)[0]!;
   if (pasar && !pasar.xUser) { sumber.x_profil = { status: "tidak_ada_tautan", pada: nowMs }; }
   if (pasar && !pasar.website) sumber.situs = { status: "tidak_ada_tautan", pada: nowMs };
-  const [x, situs, holder] = await Promise.all([
+  const [x, situs, holder, llama] = await Promise.all([
     pasar?.xUser ? ambilX(pasar.xUser, sumber, nowMs) : Promise.resolve(null),
     pasar?.website ? ambilSitus(pasar.website, sumber, nowMs) : Promise.resolve(null),
     ch === "solana" ? ambilHolderSolana(pasar?.ca ?? ca, pasar?.pair ?? null, sumber, nowMs) : Promise.resolve(null),
+    pasar ? ambilDefiLlama(pasar.ca, sumber, nowMs) : Promise.resolve(null),
   ]);
   if (ch !== "solana") sumber.holder = { status: "tidak_didukung", pada: nowMs, catatan: ch };
   let ai: HasilAi | null = null;
   const k = getConfig().dewanAi.nvidiaApiKey;
-  if (k && (x || situs?.bagian.length)) {
+  if (k && (x || situs?.bagian.length || llama)) {
     const model = cfg.model ?? getConfig().pembacaAlpha.model;
-    const bahan = susunBahan({ pasar, x, situs, holder }, nowMs);
-    const prompt = buatPrompt({ pasar, x, situs, holder }, nowMs);
+    const bahan = susunBahan({ pasar, x, situs, holder, llama }, nowMs);
+    const prompt = buatPrompt({ pasar, x, situs, holder, llama }, nowMs);
     let j = await panggilNim(k, model, prompt, { maxTokens: 2500, timeoutMs: cfg.timeoutDetik * 1000, sistem: SISTEM });
-    ai = j.ok ? bacaAi(j.content, bahan, nowMs) : null;
+    ai = j.ok ? bacaAi(j.content, bahan, nowMs, ["M0", "M1"]) : null;
     if (!ai) {
       j = await panggilNim(k, model, prompt + "\nINGAT: hanya satu objek JSON sahih dengan kunci jenis & apaIni terisi.", { maxTokens: 2500, timeoutMs: cfg.timeoutDetik * 1000, sistem: SISTEM });
-      ai = j.ok ? bacaAi(j.content, bahan, nowMs) : null;
+      ai = j.ok ? bacaAi(j.content, bahan, nowMs, ["M0", "M1"]) : null;
     }
     sumber.ai = ai ? { status: "ok", pada: nowMs } : { status: "gagal", pada: nowMs, catatan: j.galat ?? "jawaban tidak sahih" };
-  } else sumber.ai = { status: k ? "kosong" : "gagal", pada: nowMs, catatan: k ? "tidak ada bahan X/situs" : "dewanAi.nvidiaApiKey kosong" };
+  } else sumber.ai = { status: k ? "kosong" : "gagal", pada: nowMs, catatan: k ? "tidak ada bahan X/situs/DefiLlama" : "dewanAi.nvidiaApiKey kosong" };
   const galat = Object.entries(sumber).filter(([, v]) => v.status === "gagal" || v.status === "ditolak").map(([n, v]) => `${NAMA_SUMBER[n] ?? n}${v.catatan ? ` (${v.catatan})` : ""}`);
-  const h: HasilFundamental = { versi: VERSI, pada: nowMs, chain: ch, ca: pasar?.ca ?? ca, pasar, x, situs, holder, ai, sumber, galat };
+  const h: HasilFundamental = { versi: VERSI, pada: nowMs, chain: ch, ca: pasar?.ca ?? ca, pasar, x, situs, holder, ai, sumber, galat, llama };
   if (pasar) kvSetJson(kunciCache(ch, h.ca), h);
+  catatLogFundamental(h, opsi.pemicu ?? "manual");
   return h;
 }
 
@@ -885,13 +1065,14 @@ export async function fundamentalTick(): Promise<void> {
   const cfg = getConfig().fundamental;
   if (!cfg.aktif) return;
   const nowMs = Date.now();
+  try { await labelFundamental(nowMs); } catch (err) { logger.debug({ err: String(err) }, "fundamental: label gagal"); }
   const antre = kvGetJson<ItemAntre[]>("fundamental_antre", []).filter((x) => nowMs - x.pada < 6 * JAM);
   const log = kvGetJson<number[]>("fundamental_log", []).filter((t) => nowMs - t < JAM);
   if (!antre.length || log.length >= cfg.maksPerJam) { kvSetJson("fundamental_antre", antre); return; }
   const it = antre.shift()!;
   kvSetJson("fundamental_antre", antre);
   try {
-    const h = await analisaFundamental(it.ca, it.chain, { nowMs });
+    const h = await analisaFundamental(it.ca, it.chain, { nowMs, pemicu: "toptier" });
     const kunciKirim = `fundamental_kirim_${kunciCache(h.chain, h.ca)}`;
     const lalu = kvGetJson<{ sidik: string; pada: number } | null>(kunciKirim, null);
     const sidik = sidikKartu(h);

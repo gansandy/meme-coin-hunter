@@ -286,7 +286,12 @@ export async function startBot(): Promise<boolean> {
   // /fundamental <CA> [chain] [baru] (4 Okt 2026): agen fundamental — pasar, X, situs, holder, ringkasan AI (belajar/fundamental.ts).
   bot.command("fundamental", async (ctx) => {
     const arg = (ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean);
-    if (!arg[0]) { await ctx.reply("Pakai: /fundamental <alamat kontrak> [solana|bsc|robinhood|base] [baru]"); return; }
+    if (!arg[0]) { await ctx.reply("Pakai: /fundamental <alamat kontrak> [solana|bsc|robinhood|base] [baru] · /fundamental rapor [hari]"); return; }
+    if (arg[0].toLowerCase() === "rapor") {
+      const { raporFundamental } = await import("../belajar/fundamental.js");
+      await ctx.reply(raporFundamental(undefined, Math.max(1, Math.min(90, Number(arg[1]) || 14))), { parse_mode: "HTML" });
+      return;
+    }
     const paksa = arg.includes("baru");
     const chain = arg.slice(1).find((x) => x !== "baru") ?? null;
     await ctx.reply("Menganalisis fundamental (±1 menit)…");

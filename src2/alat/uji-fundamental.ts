@@ -18,7 +18,7 @@ import { loadConfig, getConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe, kvGetJson, kvSetJson } from "../db/database.js";
 import {
   analisaFundamental, antreFundamental, bacaAi, bagianSitus, buatPrompt, hitungHolder, ipPrivat, kalimatWaktu, kutipanAda, potongKataKunci, ringkasOhlcv,
-  grupIpv6, satuOrigin, susunBahan, susunKartuFundamental, urlAman, userXDariUrl, waktuDariTeks, waktuWib, type HasilFundamental,
+  bahanLlama, catatLogFundamental, grupIpv6, kunciAlamatLlama, labelFundamental, raporFundamental, satuOrigin, susunBahan, susunKartuFundamental, tautanDokumen, urlAman, userXDariUrl, waktuDariTeks, waktuWib, type HasilFundamental,
 } from "../belajar/fundamental.js";
 
 let gagal = 0, lulus = 0;
@@ -210,6 +210,28 @@ console.log("[11] identitas ambigu (fixture F08): CA sama di 2 chain tanpa chain
     const hb = await analisaFundamental(CA, "base", { paksa: true, nowMs: NOW });
     ok("ambigu: chain disebut (base) → dianalisis untuk base saja", hb.pasar?.chain === "base" && !hb.kandidat?.length || hb.kandidat?.length === 1, hb.pasar?.chain);
   } finally { globalThis.fetch = asliF; }
+}
+
+console.log("[12] dokumen tertaut, DefiLlama, log & label prospektif");
+{
+  const html = `<a href="/about">About</a><a href="https://docs.proj.xyz/intro">Docs</a><a href="https://x.com/proj">X</a><a href="https://t.me/proj">Telegram</a>
+    <a href="https://proj.gitbook.io/wp">Whitepaper</a><a href="https://medium.com/@proj/a">Blog</a><a href="/wp.pdf">PDF</a>`;
+  const t = tautanDokumen(html, "https://proj.xyz/");
+  ok("tautanDokumen: docs & gitbook (maks 2); X/Telegram/PDF tidak", JSON.stringify(t) === JSON.stringify(["https://docs.proj.xyz/intro", "https://proj.gitbook.io/wp"]), t);
+  ok("kunciAlamatLlama: 'bsc:0xAbC…' → huruf kecil tanpa prefiks; solana mint utuh; '-' → null",
+    kunciAlamatLlama("bsc:0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82") === "0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82" && kunciAlamatLlama("solana:7P48QkgheGNX4X5yZM8JCi4bzEyxQf8xE6juCdDau9rw") === "7P48QkgheGNX4X5yZM8JCi4bzEyxQf8xE6juCdDau9rw" && kunciAlamatLlama("-") === null);
+  const bl = bahanLlama({ slug: "x", nama: "X", kategori: "Dexs", tvl: 1000, pada: NOW, fee24: 50, fee7: null, rev24: 10, rev7: null, holderRev24: null, holderRev7: null });
+  ok("bahanLlama: null → UNKNOWN (bukan $0), definisi DefiLlama disebut", /fee 24j \$50, 7 hari UNKNOWN/.test(bl) && /holders revenue 24j UNKNOWN/.test(bl) && !/\$0\b/.test(bl) && /definisi DefiLlama/.test(bl), bl);
+  d.prepare("DELETE FROM fundamental_log").run();
+  const dasar = (ca: string, harga: number | null, jenis: string, umurJam: number) => catatLogFundamental({ versi: 2, pada: NOW - umurJam * 3_600_000, chain: "solana", ca, pasar: harga === null ? null : { harga, mc: 1000, liq: 500 } as never,
+    x: null, situs: null, holder: null, ai: { jenis: [jenis], event: [], utilitasJalan: [], dibuang: 0 } as never, sumber: { pasar: { status: "ok", pada: NOW } }, galat: [] }, "toptier", d);
+  dasar("A", 1, "meme", 80); dasar("B", 2, "meme", 30); dasar("C", null, "game", 30); dasar("D", 1, "game", 1);
+  const nLabel = await labelFundamental(NOW, d, async (_c, cas) => new Map(cas.filter((x) => x !== "B").map((x) => [x, { harga: x === "A" ? 1.5 : 1, liq: 1000 }])));
+  const L = d.prepare("SELECT ca, status_24, harga_24j, status_72 FROM fundamental_log ORDER BY ca").all() as Array<{ ca: string; status_24: string | null; harga_24j: number | null; status_72: string | null }>;
+  ok("labelFundamental: A ok (24 & 72), B tanpa quote (harga null, bukan 0), C tanpa harga awal, D belum jatuh tempo", nLabel === 4 && L[0]!.status_24 === "ok" && L[0]!.status_72 === "ok" && L[1]!.status_24 === "tidak_ada_quote" && L[1]!.harga_24j === null
+    && L[2]!.status_24 === "tidak_ada_awal" && L[3]!.status_24 === null, L);
+  const rp = raporFundamental(d, 14, NOW);
+  ok("raporFundamental: per jenis, median +50% meme 24 j (n 1), sensor & belum jatuh tempo dihitung, bukan bukti profit", /meme: n 2 · 24 j median \+50% \(n 1\)/.test(rp) && /tanpa quote\/mati 1/.test(rp) && /belum jatuh tempo 1/.test(rp) && /BUKAN bukti profit/.test(rp), rp);
 }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
