@@ -98,6 +98,12 @@ const T1 = T0 + 40 * MNT;
   const m8 = pesan({ kanal: "BADI ALPHA", pengirim: samarkanPengirim(null, "4444")!, teks: `punyaku ${CA.F}` }); idLuar.push(m8);
   const h8 = await rekam(m8, reaksi({ "👍": 1 }, [[ID_PEMILIK, "👍"]]), T1);
   ok("pesan bukan badidogbot (anggota) di BADI ALPHA: tidak direkam", !h8.dicatat && posisi(CA.F).length === 0);
+  // 5 Okt 2026: pesan BER-CA di topik CA DARI MEMBER direkam reaksinya (kartu CALL BADI) — tetapi BDY tetap tidak membuka posisi
+  const mM = pesan({ kanal: "CA DARI MEMBER", pengirim: samarkanPengirim(null, "5555")!, teks: `cek ini ${CA.G}` });
+  const hM = await rekam(mM, reaksi({ "👍": 1 }, [[ID_PEMILIK, "👍"]]), T1);
+  ok("CA DARI MEMBER ber-CA: reaksi 👍 pemilik DIREKAM; BDY tidak membuka posisi (hanya badidog)", hM.dicatat && (d.prepare("SELECT COUNT(*) n FROM badi_reaksi WHERE msg_id = ? AND pemilik = 1").get(mM) as { n: number }).n === 1 && pindaiReaksiBdy() === 0 && posisi(CA.G).length === 0);
+  const mM2 = pesan({ kanal: "CA DARI MEMBER", pengirim: samarkanPengirim(null, "5555")!, teks: "gm semua" }); idLuar.push(mM2);
+  ok("CA DARI MEMBER tanpa CA: tidak direkam", !(await rekam(mM2, reaksi({ "👍": 1 }, [[ID_PEMILIK, "👍"]]), T1)).dicatat);
   const m3 = pesan({ kanal: "TOKEN HOT DI X", teks: "X-SHILL RADAR: narasi kucing naik, belum ada CA" });
   const h3 = await rekam(m3, reaksi({ "👍": 1 }, [[ID_PEMILIK, "👍"]]), T1);
   ok("pesan badidog TANPA CA: reaksi direkam, tapi bukan pilihan", h3.dicatat && h3.jempolPemilikBaru === 1 && pindaiReaksiBdy() === 0);

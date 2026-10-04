@@ -2,7 +2,9 @@
 // Murni (tanpa jaringan/DB): grade A / First Call / topik member (tempel & balas CA member) / bukan Badidoyo / backfill; label kekuatan;
 // teks kartu (komentar dikutip, MC pesan → kini, tautan GMGN referral, bukan saran beli, HTML di-escape); kartuLog jenis call_badi.
 import { loadConfig } from "../config.js";
-import { LABEL_CALL_BADI, PERINGKAT_CALL_BADI, susunKartuCallBadi, uraiCallBadi, type PesanBadi } from "../belajar/callBadi.js";
+import Database from "better-sqlite3";
+import { _pakaiDbUntukUji, jalankanMigrasiKe } from "../db/database.js";
+import { LABEL_CALL_BADI, PERINGKAT_CALL_BADI, bacaJempolMember, susunKartuCallBadi, uraiCallBadi, type PesanBadi } from "../belajar/callBadi.js";
 import { jenisDari } from "../belajar/kartuLog.js";
 
 loadConfig();
@@ -33,6 +35,22 @@ ok("kartu: judul CALL BADI · $ASH, label member (bukan grade A), komentar di-es
   kartu.startsWith("📣 <b>CALL BADI · $ASH</b>") && kartu.includes(LABEL_CALL_BADI.member_balas) && kartu.includes('"deep &lt;check&gt;"') && kartu.includes("di pesan $120.0K → kini $180.0K (+50%)")
   && kartu.includes(`gmgn.ai/sol/token/0xalpha_${CA2}`) && kartu.includes("bukan saran beli"), kartu);
 ok("kartuLog: judul 📣 CALL BADI → jenis call_badi", jenisDari("early", "📣 CALL BADI · $ASH · SOLANA") === "call_badi");
+
+// 👍 Badidoyo pada CA member (DB in-memory): kursor pertama tanpa putar ulang; 👍 pemilik pada pesan ber-CA ≤ 24 jam → member_jempol
+{
+  const d = new Database(":memory:"); jalankanMigrasiKe(d); _pakaiDbUntukUji(d);
+  const T = Date.now() - 3_600_000;
+  const msg = (id: number, teks: string, ca: string[]) => d.prepare("INSERT INTO badi_pesan (pada_pesan, pada_terima, chat, chat_id, kanal, msg_id, pengirim, jenis, ca_json, teks) VALUES (?, ?, 'memebadi', '-1', 'CA DARI MEMBER', ?, 'anggota#777', 'ca-member', ?, ?)").run(T, T, id, JSON.stringify(ca), teks);
+  const jempol = (id: number, pemilik: number, awal = 0, dilihat = T + 600_000) => d.prepare("INSERT INTO badi_reaksi (chat_id, msg_id, emoji, pengguna, pemilik, jumlah, tanpa_pengguna, sumber, pada_reaksi, pada_dilihat, terakhir_dilihat, awal) VALUES ('-1', ?, '👍', ?, ?, 1, 0, 'update', NULL, ?, ?, ?)").run(id, pemilik ? "mrbadidoyo" : "anggota#9", pemilik, dilihat, dilihat, awal);
+  msg(1, "lama " + CA, [CA]); jempol(1, 1);
+  ok("kursor pertama: riwayat 👍 tidak diputar ulang", bacaJempolMember(d).length === 0);
+  msg(2, "bagus ini " + CA2, [CA2]); msg(3, "gm", []);
+  jempol(2, 1); jempol(2, 0); jempol(3, 1);
+  const j = bacaJempolMember(d);
+  ok("👍 pemilik pada CA member → satu member_jempol (👍 anggota & pesan tanpa CA diabaikan), pesan member dikutip", j.length === 1 && j[0]!.jenis === "member_jempol" && j[0]!.ca === CA2 && /bagus ini/.test(j[0]!.teksAsal ?? ""), j);
+  msg(4, "basi " + CA, [CA]); jempol(4, 1, 0, T + 25 * 3_600_000);
+  ok("👍 pada pesan > 24 jam → diabaikan", bacaJempolMember(d).length === 0);
+}
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 if (gagal) process.exit(1);

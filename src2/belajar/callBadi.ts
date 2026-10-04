@@ -11,7 +11,7 @@ import { REF_GMGN } from "../util/gmgnTautan.js";
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
 import { bacaPilihanJempol } from "../dagang/bdy.js";
 
-export type JenisCallBadi = "grade_a" | "first_call" | "jempol" | "member_tempel" | "member_balas";
+export type JenisCallBadi = "grade_a" | "first_call" | "jempol" | "member_jempol" | "member_tempel" | "member_balas";
 /** pesan MEMEBADI (badi_pesan) yang dibutuhkan pengurai */
 export interface PesanBadi {
   id: number; pada_pesan: number; kanal: string | null; msg_id: number; pengirim: string | null; teks: string | null;
@@ -23,11 +23,12 @@ export const LABEL_CALL_BADI: Record<JenisCallBadi, string> = {
   grade_a: "🟣 PILIHAN RESMI — CA ditempel Badidoyo di topik CA grade A",
   first_call: "🟣 PILIHAN RESMI — First Call by mrbadidoyo (CA grade A)",
   jempol: "👍 Badidoyo memberi jempol pada pesan badidog",
+  member_jempol: "👍 Badidoyo memberi jempol pada CA member di topik CA DARI MEMBER (bukan grade A)",
   member_tempel: "🟠 Badidoyo menempel CA di topik CA DARI MEMBER (bukan grade A)",
   member_balas: "🟠 Badidoyo membalas CA member di topik CA DARI MEMBER (bukan grade A)",
 };
 /** urutan kekuatan: kartu boleh dikirim ulang bila pilihan yang SAMA naik ke tingkat lebih kuat (mis. member → grade A) */
-export const PERINGKAT_CALL_BADI: Record<JenisCallBadi, number> = { member_balas: 1, member_tempel: 2, jempol: 3, grade_a: 4, first_call: 4 };
+export const PERINGKAT_CALL_BADI: Record<JenisCallBadi, number> = { member_balas: 1, member_tempel: 2, member_jempol: 2, jempol: 3, grade_a: 4, first_call: 4 };
 
 const caSah = (s: string): boolean => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 function caDari(p: Pick<PesanBadi, "ca_json" | "ca_konteks_json">): string[] {
@@ -75,12 +76,34 @@ export function susunKartuCallBadi(c: CallBadi, pasar: { sym?: string | null; mc
     `📣 <b>CALL BADI · $${esc(String(sym).toUpperCase())}</b> · SOLANA`,
     LABEL_CALL_BADI[c.jenis],
     c.komentar ? `💬 Badidoyo: "${esc(c.komentar)}"` : null,
-    c.teksAsal ? `↩️ membalas pesan member: "${esc(c.teksAsal)}"` : null,
+    c.teksAsal ? `${c.jenis === "member_jempol" ? "👍 pada pesan member" : "↩️ membalas pesan member"}: "${esc(c.teksAsal)}"` : null,
     `MC ${c.mcPesan ? `di pesan ${usdK(c.mcPesan)} → kini ${usdK(mcKini)}${ubah}` : `kini ${usdK(mcKini)}`} · likuiditas ${usdK(pasar?.likuiditas)} · vol 1 j ${usdK(pasar?.vol1j)}`,
     `<code>${c.ca}</code>`,
     `https://gmgn.ai/sol/token/${REF_GMGN}_${c.ca}`,
     "<i>DATA dari grup MEMEBADI, bukan saran beli.</i>",
   ].filter((x): x is string => x !== null).join("\n");
+}
+
+/** 👍 Badidoyo BARU pada pesan ber-CA di topik CA DARI MEMBER (kursor rowid badi_reaksi sendiri; riwayat tidak diputar ulang). Syarat sama
+ *  dengan jempol BDY: 👍, pemberi = pemilik grup, bukan tumpukan pindaian pertama, pesan ≤ 24 jam saat 👍 terlihat. */
+export function bacaJempolMember(db = getDb()): CallBadi[] {
+  const kunci = "call_badi_jempol_member";
+  try {
+    const k = kvGet(kunci);
+    if (k === null || k === "") { kvSet(kunci, String((db.prepare("SELECT COALESCE(MAX(rowid), 0) m FROM badi_reaksi").get() as { m: number }).m)); return []; }
+    const rows = db.prepare(`SELECT r.rowid rid, r.emoji, r.awal, r.pada_dilihat, p.id, p.pada_pesan, p.kanal, p.msg_id, p.pengirim, p.teks, p.ca_json, p.ca_konteks_json, p.ticker, p.mcap_saat
+      FROM badi_reaksi r JOIN badi_pesan p ON p.chat_id = r.chat_id AND p.msg_id = r.msg_id
+      WHERE r.rowid > ? AND r.pemilik = 1 ORDER BY r.rowid LIMIT 500`).all(Number(k)) as Array<PesanBadi & { rid: number; emoji: string; awal: number; pada_dilihat: number }>;
+    if (!rows.length) return [];
+    kvSet(kunci, String(rows[rows.length - 1]!.rid));
+    const out: CallBadi[] = [];
+    for (const r of rows) {
+      if (r.awal === 1 || r.emoji.replace(/[️\u{1F3FB}-\u{1F3FF}]/gu, "") !== "👍" || (r.kanal ?? "").trim().toLowerCase() !== "ca dari member") continue;
+      if (!(r.pada_dilihat >= r.pada_pesan) || r.pada_dilihat - r.pada_pesan > 24 * 3_600_000) continue;
+      for (const ca of caDari(r)) out.push({ jenis: "member_jempol", ca, pada: r.pada_dilihat, msgId: r.msg_id, mcPesan: r.mcap_saat && r.mcap_saat > 0 ? r.mcap_saat : null, ticker: r.ticker, komentar: null, teksAsal: pendekkan(r.teks, 120) });
+    }
+    return out;
+  } catch (err) { logger.debug({ err: String(err) }, "call badi: baca 👍 member gagal"); return []; }
 }
 
 /** Job `call-badi` (30 dtk): pesan MEMEBADI baru + 👍 Badidoyo → kartu 📣 CALL BADI di topik early. Riwayat tidak diputar ulang. */
@@ -90,7 +113,7 @@ export async function callBadiTick(nowMs = Date.now()): Promise<number> {
   const db = getDb();
   const kunciKursor = "call_badi_kursor";
   const k = kvGet(kunciKursor);
-  if (k === null || k === "") { kvSet(kunciKursor, String((db.prepare("SELECT COALESCE(MAX(id), 0) m FROM badi_pesan").get() as { m: number }).m)); bacaPilihanJempol("call_badi_jempol", db); return 0; }
+  if (k === null || k === "") { kvSet(kunciKursor, String((db.prepare("SELECT COALESCE(MAX(id), 0) m FROM badi_pesan").get() as { m: number }).m)); bacaPilihanJempol("call_badi_jempol", db); bacaJempolMember(db); return 0; }
   const rows = db.prepare(`SELECT id, pada_pesan, kanal, msg_id, pengirim, teks, ca_json, ca_konteks_json, ticker, mcap_saat, balas_ke_msg_id, backfill, chat_id
     FROM badi_pesan WHERE id > ? ORDER BY id LIMIT 300`).all(Number(k)) as Array<PesanBadi & { chat_id: string | null }>;
   const pengirimBadi = new Set([...getConfig().bdy.pengirim, "mrbadidoyo"].map((x) => x.toLowerCase()));
@@ -101,6 +124,7 @@ export async function callBadiTick(nowMs = Date.now()): Promise<number> {
   for (const j of bacaPilihanJempol("call_badi_jempol", db)) {
     for (const ca of j.aksi.ca) calls.push({ jenis: "jempol", ca, pada: j.pada, msgId: j.msgId, mcPesan: j.aksi.acuanMc, ticker: j.aksi.sym, komentar: null, teksAsal: null });
   }
+  calls.push(...bacaJempolMember(db));
   if (!calls.length) return 0;
   // satu kartu per CA per dedupJam, kecuali tingkat naik (member → grade A)
   const kirim = calls.filter((c) => {

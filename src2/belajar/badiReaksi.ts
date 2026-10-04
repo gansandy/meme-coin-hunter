@@ -41,6 +41,11 @@ const KV_STATUS = "badi_reaksi_status";
 /** Buang pemilih variasi & warna kulit: "👍🏻" / "👍️" → "👍". */
 export const normalEmoji = (e: string): string => e.replace(/[️\u{1F3FB}-\u{1F3FF}]/gu, "");
 export const kanalReaksi = (kanal: string | null | undefined): boolean => KANAL_REAKSI.includes((kanal ?? "").trim().toLowerCase());
+/** 5 Okt 2026 (boss: "👍 Badidoyo pada pesan member" — kerjakan): pesan BER-CA di topik CA DARI MEMBER (pengirim siapa pun) ikut direkam
+ *  reaksinya. HANYA untuk kartu 📣 CALL BADI (belajar/callBadi.ts); BDY tetap hanya pesan badidogbot (uraiReaksiBdy, aturan beku). */
+export const KANAL_REAKSI_MEMBER = "ca dari member";
+export const kanalMember = (kanal: string | null | undefined): boolean => (kanal ?? "").trim().toLowerCase() === KANAL_REAKSI_MEMBER;
+const adaCaJson = (j: string | null | undefined): boolean => { try { return (JSON.parse(j ?? "[]") as unknown[]).length > 0; } catch { return false; } };
 export const pengirimBadidog = (p: string | null | undefined): boolean => /^badidog/i.test(p ?? "");
 
 /** Objek Reaction GramJS → kunci emoji. ReactionEmoji → emotikon; ReactionCustomEmoji → custom:<id>; ReactionPaid → paid. */
@@ -107,11 +112,13 @@ export function identitasReaksi(p: Pick<PenggunaReaksi, "userId" | "username" | 
   return { pengguna: "?", pemilik: false };
 }
 
-/** Pesan yang reaksinya direkam: ada di badi_pesan, pengirim badidogbot, topik salah satu KANAL_REAKSI. */
+/** Pesan yang reaksinya direkam: ada di badi_pesan, dan (pengirim badidogbot di topik KANAL_REAKSI) ATAU (pesan ber-CA di topik
+ *  CA DARI MEMBER — 5 Okt 2026). */
 export function pesanLayakReaksi(db: Database.Database, chatId: string, msgId: number): { id: number; kanal: string | null; pengirim: string | null; pada_pesan: number } | null {
-  const r = db.prepare("SELECT id, kanal, pengirim, pada_pesan FROM badi_pesan WHERE chat_id = ? AND msg_id = ?").get(chatId, msgId) as
-    { id: number; kanal: string | null; pengirim: string | null; pada_pesan: number } | undefined;
-  return r && pengirimBadidog(r.pengirim) && kanalReaksi(r.kanal) ? r : null;
+  const r = db.prepare("SELECT id, kanal, pengirim, pada_pesan, ca_json FROM badi_pesan WHERE chat_id = ? AND msg_id = ?").get(chatId, msgId) as
+    { id: number; kanal: string | null; pengirim: string | null; pada_pesan: number; ca_json: string | null } | undefined;
+  if (!r) return null;
+  return (pengirimBadidog(r.pengirim) && kanalReaksi(r.kanal)) || (kanalMember(r.kanal) && adaCaJson(r.ca_json)) ? r : null;
 }
 
 export type SumberReaksi = "pesan" | "update" | "pindai";
@@ -198,8 +205,10 @@ export async function pindaiReaksiBadi(k: KlienReaksi, db: Database.Database = g
   const r: RingkasPindai = { pada: now, awal: !kvGet(KV_MULAI), pesan: 0, dibaca: 0, adaReaksi: 0, bisaLihatDaftar: 0, tidakBisaLihatDaftar: 0, daftarDipanggil: 0, daftarGagal: 0, barisBaru: 0, jempolPemilikBaru: 0, jempolTanpaPengguna: 0, berhenti: null };
   try {
     const tempat = KANAL_REAKSI.map(() => "?").join(", ");
-    const rows = db.prepare(`SELECT chat_id, msg_id FROM badi_pesan WHERE pada_pesan >= ? AND pengirim LIKE 'badidog%' AND lower(kanal) IN (${tempat}) AND chat_id IS NOT NULL ORDER BY pada_pesan`)
-      .all(now - JENDELA_PINDAI_MS, ...KANAL_REAKSI) as Array<{ chat_id: string; msg_id: number }>;
+    const rows = db.prepare(`SELECT chat_id, msg_id FROM badi_pesan WHERE pada_pesan >= ? AND chat_id IS NOT NULL
+        AND ((pengirim LIKE 'badidog%' AND lower(kanal) IN (${tempat})) OR (lower(kanal) = ? AND ca_json IS NOT NULL AND ca_json <> '[]'))
+        ORDER BY pada_pesan`)
+      .all(now - JENDELA_PINDAI_MS, ...KANAL_REAKSI, KANAL_REAKSI_MEMBER) as Array<{ chat_id: string; msg_id: number }>;
     r.pesan = rows.length;
     const perChat = new Map<string, number[]>();
     for (const x of rows) perChat.set(x.chat_id, [...(perChat.get(x.chat_id) ?? []), x.msg_id]);
