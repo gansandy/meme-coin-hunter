@@ -767,6 +767,10 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
       peringatanBahaya: peringatanBahayaKartu(db, chain, ca, { top: s.traders, holders: holderMentah ?? [] }),
     }));
     notifyPipa(topikKartu, teks);
+    // 5 Okt 2026 (boss: "conviction yang ada 3 KOL ambil check fundamental"): ≥ fundamental.minKolConviction KOL → antre 🧭 prioritas tertinggi
+    if (topikKartu === "conviction" && h.nKolJendela >= getConfig().fundamental.minKolConviction) {
+      void import("./fundamentalPilih.js").then((m) => m.antreFundamentalPilih({ chain, ca, mc: mcKini ?? null, nKolConviction: h.nKolJendela }, nowMs)).catch(() => undefined);
+    }
     if (hanyaInti) kirimJamInti.push(nowMs); else kirimJam.push(nowMs);
     out.kartu++;
     // 𝕏 RISET X (26 Sep 2026, pemilik): token conviction BARU yang unik → antrean riset X agen AI (SATU kali per token seumur hidup,

@@ -531,6 +531,10 @@ TP +43% jual 40%, +130% jual 30%, sisa trailing 35%; SL -35%; time stop 12 jam.`
         const kartuK = `🧲 KONFLUENSI $${a.symbol} (${a.chain ?? "?"}): ${pembeli.length} trader terpantau beli dalam ${menitRentang} mnt · MC saat pertama ${usd(mcapPertama)} → kini ${usd(a.mcapUsd)} · sudah jual: ${sudahJual}${diAtasEntriPct !== null ? ` · harga kini ${diAtasEntriPct >= 0 ? "+" : ""}${diAtasEntriPct.toFixed(0)}% dari rata-rata entri` : ""}\n${rekam.join("\n")}\n\`${a.ca}\``;
         if (token.chain === "arc") notifyArc(kartuK); else notify(kartuK); // chain arc → grup ARC
         notifySinyal(kartuK); // user 13 Sep 2026 ($CATS): kartu konfluensi juga ke penerima sinyal
+        // 5 Okt 2026: konfluensi ≥ 2 KOL = pemicu kedua analisis 🧭 FUNDAMENTAL (pemilih: MC ≥ $50 rb, prioritas konfluensi)
+        if (getConfig().fundamental.otomatisKonfluensi && token.chain) {
+          void import("./fundamentalPilih.js").then((m) => m.antreFundamentalPilih({ chain: token.chain!, ca: a.ca, mc: a.mcapUsd ?? null, nKolKonfluensi: pembeli.length })).catch(() => undefined);
+        }
 
         catatSinyal({ tokenId: token.id, sumber: "fomo-konfluensi", kekuatan: pembeli.length, detail: `${pembeli.length} trader dalam ${menitRentang} mnt, sudah jual ${sudahJual}, MC ${usd(mcapPertama)}→${usd(a.mcapUsd)}` });
       }

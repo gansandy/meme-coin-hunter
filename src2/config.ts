@@ -2713,10 +2713,15 @@ export const ConfigSchema = z.object({
     otomatisTopTier: z.boolean().default(true),
     chains: z.array(z.string()).default(["solana", "robinhood", "bsc", "base"]),
     maksPerJam: z.number().int().min(1).default(6),
+    // 5 Okt 2026 (belajar/fundamentalPilih.ts): antre otomatis hanya MC ≥ mcMinUsd (kecuali pilihan boss); antrean > segarMenit dibuang
+    mcMinUsd: z.number().min(0).default(50_000),
+    segarMenit: z.number().int().min(10).default(90),
+    otomatisKonfluensi: z.boolean().default(true),
+    minKolConviction: z.number().int().min(1).default(3),   // kartu 💎 CONVICTION dengan ≥ N KOL → antre fundamental, prioritas tertinggi (boss 5 Okt)
     cacheJam: z.number().min(0).default(6),
     timeoutDetik: z.number().int().min(10).default(90),
     model: z.string().nullable().default(null),       // null = pembacaAlpha.model
-  }).default({ aktif: true, otomatisTopTier: true, chains: ["solana", "robinhood", "bsc", "base"], maksPerJam: 6, cacheJam: 6, timeoutDetik: 90, model: null }),
+  }).default({ aktif: true, otomatisTopTier: true, chains: ["solana", "robinhood", "bsc", "base"], maksPerJam: 6, mcMinUsd: 50_000, segarMenit: 90, otomatisKonfluensi: true, minKolConviction: 3, cacheJam: 6, timeoutDetik: 90, model: null }),
   // PAPAN BUKTI ROTASI MODAL (4 Okt 2026, peninjau Astra 20261004-bsc-prioritas) — belajar/papanRotasi.ts, job "papan-rotasi" 6 jam, /rotasi.
   // HANYA DATA RISET: DefiLlama gratis (TVL, stablecoin, volume DEX, harga native) BSC/Solana/Base + cohort BSC beku via DexScreener.
   // Bukan sinyal beli, tanpa kartu otomatis, tanpa live.

@@ -180,8 +180,12 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
       peringatanBahaya: peringatanBahayaKartu(db, r.chain, r.ca, { top: s?.traders ?? [] }),
     });
     notifyPipa("topTier", denganTautan(r.chain, r.ca, teks));
-    // 4 Okt 2026: antre analisis 🧭 FUNDAMENTAL (belajar/fundamental.ts; job `fundamental`, ≤ maksPerJam)
-    try { (await import("./fundamental.js")).antreFundamental(r.chain, r.ca, nowMs); } catch (err) { logger.debug({ err: String(err) }, "top tier: antre fundamental gagal"); }
+    // 4 Okt 2026: antre analisis 🧭 FUNDAMENTAL (job `fundamental`, ≤ maksPerJam). 5 Okt: lewat pemilih (MC ≥ $50 rb, prioritas, terbaru dulu)
+    try {
+      const p = (await import("./fundamentalPilih.js")).antreFundamentalPilih({ chain: r.chain, ca: r.ca, mc: mcKini ?? null, pilihanBoss: !!pilihanPemilik || wallets.some((w) => w.sumber === "pilihan"),
+        nPembeliBagus: dikenal.length + lainDompet.length, adaThesis: thesis.length > 0 }, nowMs);
+      logger.debug({ ca: r.ca, ...p }, "top tier: pemilih fundamental");
+    } catch (err) { logger.debug({ err: String(err) }, "top tier: antre fundamental gagal"); }
     jam.push(nowMs); out.kartu++;
     for (const w of wallets) tandaiTopTier(r.chain, w.wallet, r.ca, nowMs);
     // 🔔 UPDATE TRADER: token didaftarkan ke conviction_aktif (bila belum) → convictionUpdateTick dengan susunUpdate bervonis
