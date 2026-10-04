@@ -18,7 +18,7 @@ import { loadConfig, getConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe, kvGetJson, kvSetJson } from "../db/database.js";
 import {
   analisaFundamental, antreFundamental, bacaAi, bagianSitus, buatPrompt, hitungHolder, ipPrivat, kalimatWaktu, kutipanAda, potongKataKunci, ringkasOhlcv,
-  satuOrigin, susunKartuFundamental, urlAman, userXDariUrl, waktuDariTeks, waktuWib, type HasilFundamental,
+  grupIpv6, satuOrigin, susunBahan, susunKartuFundamental, urlAman, userXDariUrl, waktuDariTeks, waktuWib, type HasilFundamental,
 } from "../belajar/fundamental.js";
 
 let gagal = 0, lulus = 0;
@@ -111,7 +111,7 @@ const h: HasilFundamental = {
 const kartu = susunKartuFundamental(h, NOW);
 ok("kartu: FDV dilabel, umur analisis, jenis, proksi puncak, holder UNKNOWN = 'belum terukur'", /FDV \$95,0 rb/.test(kartu) && /dianalisis .* \(30 mnt lalu\)/.test(kartu) && /🏷 game, gamblefi/.test(kartu)
   && /proksi puncak \(penutupan harian, 48 hari, 1 pool\)/.test(kartu) && /10 pemilik terbesar belum terukur/.test(kartu), kartu);
-ok("kartu: event dihitung dari teks asli, wajib transaksi ❌, sumber per kutipan", /Kamis 8 Okt 09:00 WIB/.test(kartu) && /dihitung dari "Ends Oct 7, 10PM ET"/.test(kartu) && /wajib transaksi \$RPG: ❌ tidak/.test(kartu) && /\[T1 · teramati\]/.test(kartu), kartu);
+ok("kartu: event dihitung dari teks asli, wajib transaksi ❌, sumber per kutipan", /Kamis 8 Okt 09:00 WIB/.test(kartu) && /dihitung dari "Ends Oct 7, 10PM ET"/.test(kartu) && /wajib transaksi \$RPG: ❌ tidak/.test(kartu) && /Kompetisi raid live \[T1\]/.test(kartu) && !/teramati/.test(kartu), kartu);
 ok("kartu: status sumber (tweet gagal, situs ditolak) & klaim dibuang & bukan saran", /tweet ✗ gagal/.test(kartu) && /situs ⛔ URL ditolak/.test(kartu) && /klaim AI dibuang/.test(kartu) && /bukan saran beli/.test(kartu) && /tweet terakhir tidak terbaca/.test(kartu), kartu);
 ok("kartu: HTML aman & < 4000 huruf", !/<script/.test(susunKartuFundamental({ ...h, ai: { ...ai!, apaIni: "<script>x</script>" } }, NOW)) && kartu.length < 4000, kartu.length);
 
@@ -145,6 +145,72 @@ try {
   ok("orkestrasi: situs 127.0.0.1 TIDAK pernah di-fetch (status ditolak)", !panggilan.some((x) => x.startsWith("http://127.0.0.1")) && hf.sumber.situs?.status === "ditolak", { panggilan, s: hf.sumber.situs });
   ok("orkestrasi: holder bsc = belum didukung (bukan nol)", hf.sumber.holder?.status === "tidak_didukung" && hf.holder === null);
 } finally { globalThis.fetch = asli; getConfig().dewanAi.nvidiaApiKey = apiKey; }
+
+console.log("[10] probe v2 Astra (20261004-fundamental-v2-probes.cjs) & pengaman lanjutan");
+ok("kutipanAda: sumber tak dikenal ditolak (tanpa fallback)", !kutipanAda("Minting is live today.", "FAKE", { S0: "Minting is live today." }));
+const awal = "The project has announced its next development milestone for all community members. ";
+ok("kutipanAda: akhiran kutipan karangan ditolak (kutipan utuh)", !kutipanAda(awal + "Guaranteed 100x gains.", "S0", { S0: awal + "No guarantees." }));
+ok("kutipanAda: kutipan > 300 huruf ditolak, bukan dipotong", !kutipanAda("a".repeat(301), "S0", { S0: "a".repeat(400) }));
+const palsu = bacaAi(JSON.stringify({ jenis: ["meme"], apaIni: "Meme.", event: [{ nama: "Imaginary airdrop", sumber: "DOES_NOT_EXIST", status: "berjalan", asetHadiah: "1 million USDC", transaksiTokenWajib: "ya" }] }), { S0: "A cat meme." }, NOW);
+ok("bacaAi: event bersumber palsu tanpa kutipan dibuang", palsu?.event.length === 0, palsu?.event);
+const balik = bacaAi(JSON.stringify({ jenis: ["game"], apaIni: "Game.", utilitasJalan: [{ teks: "Upgrades are live.", sumber: "S0", kutipan: "Upgrades are planned, not live.", status: "teramati" }] }), { S0: "Upgrades are planned, not live." }, NOW);
+ok("bacaAi: kutipan 'planned, not live' TIDAK jadi utilitas jalan (pindah ke rencana, status diklaim)", balik?.utilitasJalan.length === 0 && balik?.utilitasRencana.length === 1 && balik.utilitasRencana[0]!.status === "diklaim", balik);
+const angka = bacaAi(JSON.stringify({ jenis: ["game"], apaIni: "Game.", klaim: [{ teks: "10000 pengguna aktif", sumber: "T1", kutipan: "we have many users" }, { teks: "600 hero sudah di-mint", sumber: "T1", kutipan: "600 heroes minted" }] }), { T1: "[2026-10-02T03:22Z] we have many users. 600 heroes minted!" }, NOW);
+ok("bacaAi: angka klaim yang tidak ada di kutipan dibuang; '600' dari kutipan dipertahankan; tweet dev = diklaim", angka?.klaim.length === 1 && angka.klaim[0]!.teks.startsWith("600") && angka.klaim[0]!.status === "diklaim", angka?.klaim);
+const m0 = bacaAi(JSON.stringify({ jenis: ["meme"], apaIni: "Meme.", klaim: [{ teks: "likuiditas $32000", sumber: "M0", kutipan: "likuiditas $32000" }] }), { M0: "MC $95000, likuiditas $32000" }, NOW);
+ok("bacaAi: status teramati HANYA dari M0 (data kode)", m0?.klaim[0]?.status === "teramati", m0?.klaim);
+const bebas = bacaAi(JSON.stringify({ jenis: ["defi"], apaIni: "DeFi.", manfaatEkonomi: "100% fee ke holder", keDepan: ["listing Binance besok"] }), { S0: "A DEX." }, NOW);
+ok("bacaAi: manfaatEkonomi & keDepan teks bebas tanpa sumber dibuang", bebas?.manfaatEkonomi === null && bebas?.keDepan.length === 0 && (bebas?.dibuang ?? 0) >= 2, bebas);
+const bahanKoreksi = {
+  T1: "[2026-10-03T03:24Z] 🏆 The $ANSEM RAID COMPETITION is LIVE 12.7M $ANSEM up for grabs. ⏳ Ends Oct 7, 10PM ET.",
+  T2: "[2026-10-03T03:57Z] Correction 12.7k ANSEM, forgive my dyslexia",
+  T3: "[2026-10-02T05:41Z] The big boss said he wanted an NFT. So we sent him a Legendary",
+};
+const kor = bacaAi(JSON.stringify({ jenis: ["game"], apaIni: "Game.", event: [{ nama: "$ANSEM Raid Competition", status: "berjalan", sumber: "T1", kutipan: "The $ANSEM RAID COMPETITION is LIVE", berakhirTeksAsli: "Ends Oct 7, 10PM ET", asetHadiah: "12.7M $ANSEM", transaksiTokenWajib: "tidak" },
+  { nama: "Legendary NFT gift", status: "selesai", sumber: "T3", kutipan: "So we sent him a Legendary", asetHadiah: "Legendary NFT" }] }), bahanKoreksi, NOW);
+ok("bacaAi: tweet koreksi T2 ditandai di event ANSEM saja (tidak diterapkan diam-diam, event lain tak tersentuh)",
+  /koreksi T2/.test(kor?.event[0]?.catatan ?? "") && !kor?.event[1]?.catatan && kor?.event[0]?.asetHadiah === "12.7M $ANSEM", kor?.event);
+ok("bacaAi: jam event memakai waktu TERBIT tweet sebagai acuan", kor?.event[0]?.berakhirUtc === "2026-10-08T02:00:00.000Z");
+const M = susunBahan({ pasar: { mc: null, liq: null, vol24: null, puncakMc: null, labelMc: null } as never, x: null, situs: null, holder: null }, NOW);
+ok("susunBahan: angka pasar null → UNKNOWN, bukan $0", !/\$0\b/.test(M.M0 ?? "") && /UNKNOWN/.test(M.M0 ?? ""), M.M0);
+ok("waktuDariTeks: Feb 30 → null (tanggal mustahil)", waktuDariTeks("Ends Feb 30 2027 at 10pm UTC", NOW) === null);
+ok("waktuDariTeks: EST eksplisit tetap UTC−5 di Juli (03:00Z)", waktuDariTeks("Ends Jul 7 2027 at 10pm EST", NOW) === "2027-07-08T03:00:00.000Z", waktuDariTeks("Ends Jul 7 2027 at 10pm EST", NOW));
+ok("waktuDariTeks: CST ambigu → null; 13pm → null", waktuDariTeks("Ends Oct 7, 10pm CST", NOW) === null && waktuDariTeks("Ends Oct 7, 13pm UTC", NOW) === null);
+ok("waktuDariTeks: event lama tidak dimajukan karena dibaca sekarang (acuan terbit 2026-03)", waktuDariTeks("Ends Mar 20, 5pm UTC", Date.UTC(2026, 2, 1)) === "2026-03-20T17:00:00.000Z");
+ok("ipPrivat/urlAman: IPv6 hex-mapped & NAT64 & ekspansi penuh ditolak", ipPrivat("::ffff:7f00:1") && ipPrivat("64:ff9b::a00:1") && ipPrivat("0:0:0:0:0:0:0:1") && ipPrivat("::ffff:0a00:0001") && !(await urlAman("http://[::ffff:7f00:1]/")));
+ok("grupIpv6: bentuk rusak → null", grupIpv6("1::2::3") === null && grupIpv6("12345::") === null && grupIpv6("::1")?.join(",") === "0,0,0,0,0,0,0,1");
+
+{
+  const B7 = {
+    T1: "[2026-10-03T10:00Z] (jenis sumber: project_post) RAID event E7 reward is 12.7 million BON. Genesis NFT holders qualify. Ends Oct 7 2026 at 10PM ET.",
+    T2: "[2026-10-03T11:00Z] (jenis sumber: project_post) Correction for RAID event E7 in our previous post: the reward is 12.7 thousand BON, not 12.7 million. Eligibility and deadline are unchanged.",
+    T3: "[2026-10-04T10:00Z] (jenis sumber: project_post) Correction for art event ART9: entries close Oct 10 2026 at 15:00 UTC. No change to RAID event E7.",
+  };
+  const e7 = bacaAi(JSON.stringify({ jenis: ["game"], apaIni: "Game.", event: [{ nama: "RAID event E7", status: "berjalan", sumber: "T2", kutipan: "the reward is 12.7 thousand BON", berakhirTeksAsli: "deadline unchanged Oct 7", asetHadiah: "12.7 thousand BON" }] }), B7, NOW);
+  ok("bacaAi: tenggat E7 dari T1 (kode event sama), BUKAN dari T3 yang juga menyebut ART9", e7?.event[0]?.berakhirUtc === "2026-10-08T02:00:00.000Z" && /Ends Oct 7 2026 at 10PM ET/.test(e7?.event[0]?.berakhirTeksAsli ?? ""), e7?.event);
+}
+
+console.log("[11] identitas ambigu (fixture F08): CA sama di 2 chain tanpa chain disebut → tidak memilih");
+{
+  const asliF = globalThis.fetch;
+  const CA = "0x" + "4".repeat(40);
+  const dipanggil: string[] = [];
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = String(input instanceof Request ? input.url : input);
+    dipanggil.push(url);
+    const ch = url.match(/tokens\/v1\/([a-z]+)\//)?.[1];
+    const data = ch === "bsc" || ch === "base" ? [{ chainId: ch, pairAddress: `PAIR_${ch}`, dexId: "dex", baseToken: { address: CA, symbol: "NOVA", name: `Nova ${ch}` }, priceUsd: "1", marketCap: 1000, liquidity: { usd: ch === "bsc" ? 90_000 : 10_000 } }] : [];
+    return { ok: true, status: 200, json: async () => data, text: async () => "", headers: new Headers(), body: null } as unknown as Response;
+  }) as typeof fetch;
+  try {
+    const ha = await analisaFundamental(CA, null, { paksa: true, nowMs: NOW });
+    ok("ambigu: pasar null, 2 kandidat, tidak ada panggilan X/situs/AI", ha.pasar === null && ha.kandidat?.length === 2 && !dipanggil.some((u) => /fxtwitter|nvidia/.test(u)) && ha.sumber.pasar?.status === "ditolak", { k: ha.kandidat, s: ha.sumber });
+    const kk = susunKartuFundamental(ha, NOW);
+    ok("ambigu: kartu meminta chain, tidak memilih BSC walau likuiditas terbesar", /identitas ambigu/.test(kk) && /bsc/.test(kk) && /base/.test(kk) && /\/fundamental 0x4+ /.test(kk) && !/FUNDAMENTAL \$NOVA/.test(kk), kk);
+    const hb = await analisaFundamental(CA, "base", { paksa: true, nowMs: NOW });
+    ok("ambigu: chain disebut (base) → dianalisis untuk base saja", hb.pasar?.chain === "base" && !hb.kandidat?.length || hb.kandidat?.length === 1, hb.pasar?.chain);
+  } finally { globalThis.fetch = asliF; }
+}
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);
