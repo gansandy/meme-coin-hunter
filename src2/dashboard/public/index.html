@@ -957,6 +957,50 @@
     button.st.besar:hover, button.sinyal:hover, .kartu:hover, button.aksi:hover, .cip:hover, .nav-tombol:hover { transform: none !important; }
   }
   .sorot-sebentar { box-shadow: 0 0 0 1px var(--line-strong, rgba(92,140,255,.34)), 0 0 40px -10px rgba(47,123,255,.6) !important; transition: box-shadow .3s; }
+
+  /* ---------- 5 Okt 2026 (boss): navigasi pindah ke ATAS, Ringkasan satu kolom penuh, kartu statistik kecil ---------- */
+  .tata-penuh { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+  .judul-hal { font: 700 24px/1.2 var(--f-display); margin: 4px 0 8px; color: #F2F7FF; }
+  .menu-lainnya { display: flex; flex-direction: column; gap: 2px; }
+  @media (min-width: 769px) {
+    .kerangka { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .sisi { position: sticky; top: 0; z-index: 30; height: auto; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 4px; padding: 8px 20px;
+      overflow: visible; border-right: 0; border-bottom: 1px solid rgba(47,123,255,.35); box-shadow: 0 6px 24px rgba(36,104,255,.10); }
+    .sisi .merek { padding: 0 14px 0 0; gap: 8px; }
+    .sisi .merek small { display: none; }
+    .sisi .merek b { font-size: 15px; white-space: nowrap; }
+    .sisi .logo { width: 32px; height: 32px; }
+    .sisi > nav { flex-direction: row !important; gap: 4px !important; }
+    .sisi .nav-tombol { width: auto; min-height: 38px; padding: 6px 12px; gap: 8px; font-size: 14px; border-radius: 10px; white-space: nowrap; }
+    .sisi .nav-tombol .ikon-nav { width: 20px; height: 20px; }
+    .sisi .nav-tombol:not(.aktif):hover { transform: none; }
+    .nav-lainnya { position: relative; margin: 0; padding: 0; border: 0; }
+    .nav-lainnya > summary { display: flex; align-items: center; min-height: 38px; padding: 6px 12px; border-radius: 10px; font-size: 12.5px; }
+    .nav-lainnya.aktif > summary { color: #fff; background: rgba(47,123,255,.18); border: 1px solid rgba(95,227,255,.5); }
+    .nav-lainnya .menu-lainnya { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; min-width: 230px; padding: 6px; border-radius: 12px;
+      background: linear-gradient(180deg, #0a1430, #060d24); border: 1px solid rgba(92,140,255,.35); box-shadow: 0 12px 32px rgba(0,0,0,.55), 0 0 18px rgba(47,123,255,.18); }
+    .nav-lainnya .menu-lainnya .nav-tombol { width: 100%; min-height: 36px; }
+    .sisi-bawah { margin: 0 0 0 auto; padding: 0; flex-direction: row; align-items: center; gap: 8px; }
+    .sisi-bawah .ilustrasi { display: none; }
+    .lencana-sisi { margin-left: 0; }
+    .kepala { position: static; min-height: 44px; padding: 6px 24px; }
+    .kolom-kanan { top: 70px; }
+  }
+  /* Ringkasan: kartu statistik = strip kecil (angka + label), hero besar disembunyikan */
+  #hal-ringkasan .hero { display: block; padding: 10px 12px; margin-bottom: 10px; border-radius: 14px; min-height: 0; }
+  #hal-ringkasan .hero-teks, #hal-ringkasan .hero-ilus, #hal-ringkasan .lencana-hero { display: none; }
+  #hal-ringkasan .hero-stat { margin-top: 0; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+  #hal-ringkasan .stat { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; padding: 8px 12px; border-radius: 10px; }
+  #hal-ringkasan .stat::after { display: none; }
+  #hal-ringkasan .stat .k { font-size: 12.5px; order: 2; }
+  #hal-ringkasan .stat .v { order: 1; margin-top: 0; font-size: 20px; }
+  #hal-ringkasan .stat .v .akhir { font-size: 12px; margin-left: 4px; }
+  #hal-ringkasan .stat .s { display: none; }
+  #hal-ringkasan .form-cek { margin-bottom: 0; }
+  @media (max-width: 768px) {
+    #hal-ringkasan .hero-stat { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #hal-ringkasan .stat .v { font-size: 17px; }
+  }
 </style>
 </head>
 <body>
@@ -992,12 +1036,15 @@
     <!-- 3 Okt 2026: halaman lama yang masih berfungsi — tiap halaman menjelaskan keadaannya (Mode hanya data) di atasnya -->
     <details class="nav-lainnya" id="navLainnya">
       <summary>Lainnya</summary>
-      <button class="nav-tombol" data-hal="dagang">Posisi &amp; Varian</button>
-      <button class="nav-tombol" data-hal="keputusan">Keputusan</button>
-      <button class="nav-tombol" data-hal="early">Keputusan early</button>
-      <button class="nav-tombol" data-hal="agen">Alpha</button>
-      <button class="nav-tombol" data-hal="runner">Runner (arsip)</button>
-      <button class="nav-tombol" data-hal="mikro">Mikro (atas permintaan)</button>
+      <div class="menu-lainnya">
+        <button class="nav-tombol" data-hal="narasi">Narasi &amp; Early</button>
+        <button class="nav-tombol" data-hal="dagang">Posisi &amp; Varian</button>
+        <button class="nav-tombol" data-hal="keputusan">Keputusan</button>
+        <button class="nav-tombol" data-hal="early">Keputusan early</button>
+        <button class="nav-tombol" data-hal="agen">Alpha</button>
+        <button class="nav-tombol" data-hal="runner">Runner (arsip)</button>
+        <button class="nav-tombol" data-hal="mikro">Mikro (atas permintaan)</button>
+      </div>
     </details>
     <div class="sisi-bawah">
       <!-- ilustrasi dekoratif (PNG Astra/Sol 3 Okt 2026): globe di belakang robot; hanya desktop & layar cukup tinggi, dimuat malas -->
@@ -1027,6 +1074,7 @@
     </header>
     <div id="menuHp" class="menu-hp" hidden>
       <div class="judul-menu">Lainnya</div>
+      <button class="nav-tombol" data-hal="narasi">Narasi &amp; Early</button>
       <button class="nav-tombol" data-hal="dagang">Posisi &amp; Varian</button>
       <button class="nav-tombol" data-hal="keputusan">Keputusan</button>
       <button class="nav-tombol" data-hal="early">Keputusan early</button>
@@ -1057,17 +1105,10 @@
       <select id="utamaChain"><option value="auto">Deteksi otomatis</option><option value="solana">Solana</option><option value="bsc">BSC</option><option value="robinhood">Robinhood</option><option value="base">Base</option></select>
       <button class="aksi" id="utamaCekTombol">Cek token →</button>
     </div>
-    <div class="tata-ringkas" style="margin-top:16px">
-      <div>
-        <div class="panel" id="panelOtak">
-          <div class="panel-kepala"><h2>Otak Bot</h2><span class="meta">Data, wallet, dan narasi — bekerja terus, kamu yang memutuskan.</span></div>
-          <div class="otak"><div class="otak-fitur" id="otakFitur"></div><img class="otak-gambar" id="otakGambar" src="/aset/otak-ai.png" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div>
-        </div>
-        <div class="panel">
-          <div class="panel-kepala"><h2>Narasi 24 jam &amp; saran</h2><span class="baris-aksi"><span class="umur" id="umurSaran"></span><button class="aksi tipis kecil" id="saranJalankan">Jalankan sekarang</button></span></div>
-          <p class="meta" style="margin:-4px 0 10px">Agen alpha menyimpulkan tema grup alpha tiap 30 menit lalu memilih dari kandidat nyata. Bahan keputusan, bukan eksekusi.</p>
-          <div id="utamaSaran"></div>
-        </div>
+    <!-- 5 Okt 2026 (boss): Ringkasan = SATU kolom layar penuh — sinyal terbaru, beli wallet bagus, alert KOL, thesis, conviction &
+         konfluensi. Narasi 24 jam, Early yang sudah dinilai, Otak Bot & runner pindah ke Lainnya › Narasi & Early. -->
+    <div class="tata-penuh" style="margin-top:12px">
+        <div class="panel" id="panelSinyalRingkasan"></div>
         <div class="panel">
           <div class="panel-kepala"><h2>Beli wallet bagus — 24 jam</h2><span class="umur" id="umurBeliWallet"></span></div>
           <div id="ringkasBeliWallet"></div>
@@ -1086,16 +1127,27 @@
           <p class="meta" style="margin:-4px 0 10px">Hasil 1/6/24 jam diisi otomatis oleh buku sinyal.</p>
           <div class="tabel-wrap" id="utamaSinyal"></div>
         </div>
-        <div class="panel">
-          <div class="panel-kepala"><h2>Early yang sudah dinilai</h2></div>
-          <div class="tabel-wrap"><div class="kepala-tabel"><span></span><span>Token</span><span>Skor</span><span>Jalur</span><span>Ditahan di / alasan</span><span>Kapan</span><span></span></div><div id="utamaEarly"></div></div>
-        </div>
-        <h2 id="utamaRunnerJudul">Call berpotensi — runner state machine <span class="ket">— hanya token yang dinilai ≤ 3 jam terakhir</span></h2>
-        <div class="tabel-wrap" id="utamaRunner"></div>
-      </div>
-      <aside class="kolom-kanan">
-        <div class="panel" id="panelSinyalRingkasan"></div>
-      </aside>
+    </div>
+  </section>
+
+  <!-- ===================== LAINNYA › NARASI & EARLY (5 Okt 2026, dipindah dari Ringkasan) ===================== -->
+  <section id="hal-narasi" class="hal" aria-labelledby="judulNarasi">
+    <h1 id="judulNarasi" class="judul-hal">Narasi &amp; Early</h1>
+    <p class="meta" style="margin:-4px 0 12px">Dipindah dari Ringkasan (5 Okt 2026): narasi 24 jam, early yang sudah dinilai, dan runner — bagian ini sedang tidak menjadi jalur utama.</p>
+    <div class="panel">
+      <div class="panel-kepala"><h2>Narasi 24 jam &amp; saran</h2><span class="baris-aksi"><span class="umur" id="umurSaran"></span><button class="aksi tipis kecil" id="saranJalankan">Jalankan sekarang</button></span></div>
+      <p class="meta" style="margin:-4px 0 10px">Agen alpha menyimpulkan tema grup alpha tiap 30 menit lalu memilih dari kandidat nyata. Bahan keputusan, bukan eksekusi.</p>
+      <div id="utamaSaran"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-kepala"><h2>Early yang sudah dinilai</h2></div>
+      <div class="tabel-wrap"><div class="kepala-tabel"><span></span><span>Token</span><span>Skor</span><span>Jalur</span><span>Ditahan di / alasan</span><span>Kapan</span><span></span></div><div id="utamaEarly"></div></div>
+    </div>
+    <h2 id="utamaRunnerJudul">Call berpotensi — runner state machine <span class="ket">— hanya token yang dinilai ≤ 3 jam terakhir</span></h2>
+    <div class="tabel-wrap" id="utamaRunner"></div>
+    <div class="panel" id="panelOtak">
+      <div class="panel-kepala"><h2>Otak Bot</h2><span class="meta">Data, wallet, dan narasi — bekerja terus, kamu yang memutuskan.</span></div>
+      <div class="otak"><div class="otak-fitur" id="otakFitur"></div><img class="otak-gambar" id="otakGambar" src="/aset/otak-ai.png" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div>
     </div>
   </section>
 
@@ -1454,7 +1506,7 @@ async function salinTeks(teks, tombol) {
 const HAL = {
   ringkasan: { judul: "Ringkasan", grup: "Riset" }, cek: { judul: "Cek CA", grup: "Riset" }, wallet: { judul: "Wallet", grup: "Riset" }, pantauan: { judul: "Pantauan", grup: "Riset" },
   pengaturan: { judul: "Pengaturan", grup: "Sistem" },
-  dagang: { judul: "Posisi & Varian", grup: "Lainnya" }, keputusan: { judul: "Keputusan", grup: "Lainnya" }, early: { judul: "Keputusan early", grup: "Lainnya" },
+  narasi: { judul: "Narasi & Early", grup: "Lainnya" }, dagang: { judul: "Posisi & Varian", grup: "Lainnya" }, keputusan: { judul: "Keputusan", grup: "Lainnya" }, early: { judul: "Keputusan early", grup: "Lainnya" },
   agen: { judul: "Alpha", grup: "Lainnya" }, runner: { judul: "Runner (arsip)", grup: "Lainnya" }, mikro: { judul: "Mikro", grup: "Lainnya" },
 };
 const ALIAS_HAL = { utama: "ringkasan", alpha: "agen" };
@@ -1473,7 +1525,9 @@ function pilihHal(nama, tanpaMuat) {
   });
   document.querySelectorAll("section.hal").forEach((s) => s.classList.toggle("tampil", s.id === "hal-" + nama));
   $("#remahHal").textContent = HAL[nama].judul; $("#remahGrup").textContent = HAL[nama].grup;
-  if (HAL[nama].grup === "Lainnya") $("#navLainnya").open = true;
+  // 5 Okt 2026: navigasi desktop di ATAS — menu Lainnya = tarik-turun, ditutup sesudah memilih (HP: menu ⋯ seperti sebelumnya)
+  $("#navLainnya").open = false;
+  $("#navLainnya").classList.toggle("aktif", HAL[nama].grup === "Lainnya");
   document.title = HAL[nama].judul + " · Meme Coin Hunter";
   tutupMenuHp();
   simpanHalTerakhir(nama);
@@ -1483,7 +1537,8 @@ function pilihHal(nama, tanpaMuat) {
 }
 document.querySelectorAll("[data-hal]").forEach((b) => b.addEventListener("click", () => { pilihHal(b.dataset.hal); if (window.innerWidth <= 768) window.scrollTo(0, 0); }));
 $("#tombolMenu").addEventListener("click", () => { const m = $("#menuHp"); m.hidden = !m.hidden; $("#tombolMenu").setAttribute("aria-expanded", String(!m.hidden)); if (!m.hidden) m.querySelector("button")?.focus(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") tutupMenuHp(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { tutupMenuHp(); $("#navLainnya").open = false; } });
+document.addEventListener("click", (e) => { const d = $("#navLainnya"); if (d.open && !d.contains(e.target)) d.open = false; });
 document.addEventListener("click", (e) => { const m = $("#menuHp"); if (!m.hidden && !m.contains(e.target) && !$("#tombolMenu").contains(e.target)) tutupMenuHp(); });
 const halAktif = () => halSekarang;
 
@@ -4012,7 +4067,7 @@ async function muatStatRingkasan(u) {
     { k: "early", label: "Early", nada: "var(--hijau)", nilai: nilai("early"), sub: sub("early", "token muda + wallet pintar"), klik: () => pilihSaringDariStat("early"), aktif: saringSinyal.ringkasan === "early", judul: "saring sinyal Early" },
     { k: "top", label: "Top Tier / Conviction", nada: "var(--amber)", nilai: nilai("topConv"), sub: sub("topConv", "trader inti & conviction"), klik: () => pilihSaringDariStat("top"), aktif: saringSinyal.ringkasan === "top", judul: "saring sinyal Top Tier" },
     { k: "keluar", label: "Keluar", nada: "var(--merah)", nilai: nilai("keluar"), sub: sub("keluar", "jual sebagian · keluar · call TP"), klik: () => pilihSaringDariStat("keluar"), aktif: saringSinyal.ringkasan === "keluar", judul: "saring sinyal Keluar" },
-    { k: "narasi", label: "Narasi", nada: "var(--violet)", nilai: nilai("narasi"), sub: sub("narasi", "narasi meledak"), klik: () => lompatKePanel("#umurSaran"), judul: "buka panel Narasi 24 jam" },
+    { k: "narasi", label: "Narasi", nada: "var(--violet)", nilai: nilai("narasi"), sub: sub("narasi", "narasi meledak"), klik: () => pilihHal("narasi"), judul: "buka Lainnya › Narasi & Early" },
     { k: "kol", label: "Alert KOL 2 jam", nada: "#4A9BFF", nilai: u && u.alert ? u.alert.n : null, sub: u && u.alert ? u.alert.nInti + " beli trader inti" : "alert tidak termuat", klik: () => lompatKePanel("#utamaAlert"), judul: "buka tabel Alert KOL 2 jam" },
   ]);
   gambarOtak();
@@ -4253,7 +4308,7 @@ async function muatSekali() {
     const r = await muatKepala();
     catatanLainnya();
     const h = halAktif();
-    if (h === "ringkasan") await muatUtama();
+    if (h === "ringkasan" || h === "narasi") await muatUtama(); // Narasi & Early memakai data /api/v2/utama yang sama
     else if (h === "keputusan") await muatKeputusan();
     else if (h === "early") await muatEarly();
     else if (h === "dagang") await muatDagang(r);
