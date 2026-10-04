@@ -42,6 +42,8 @@ export interface KonteksKol {
 export interface AnggotaWalletBagus {
   kunci: string; /* `${chain}|${kunciCa(chain, wallet)}` */ chain: string; wallet: string; nama: string;
   kategori: string; /* emoji 🌱🔁💎⚡ */ skor5: number | null; sumber: SumberWallet[]; handles: string[]; tingkat: "pilihan" | "roster" | "dipercaya";
+  /** grup wallet yang boss track di GMGN (Good Whale / Scalper / Pendukung / Whale Scalp) — kv dompet_pilihan.grupBoss; absen = bukan pilihan boss */
+  grupBoss?: string | null;
   bagus: boolean; alasanBagus: string[]; kol: KonteksKol | null;
   /** 3 Okt 2026: penilaian NILAI-POSISI-1 wallet ini DI CHAIN INI (satu sumber kualitas; vonis, angka, dicekPada, kedaluwarsa, metode) */
   penilaian?: PenilaianDompet;
@@ -214,6 +216,8 @@ export function daftarWalletBagus(chain?: string, db: Database.Database = getDb(
     if (a.skor5 === null && n(w.skor5) !== null) a.skor5 = n(w.skor5);
     for (const t of [w.label, w.nama]) if (typeof t === "string" && t.trim().startsWith("@")) tambahHandle(a, t);
     a.tingkat = "pilihan";
+    const grup = (w as { grupBoss?: unknown }).grupBoss;
+    if (typeof grup === "string" && grup.trim()) a.grupBoss = grup.trim();
     tambahSumber(a, "pilihan");
   }
 
@@ -445,6 +449,28 @@ export function kumpulkanWalletGabung(o: { filter: "bagus" | "kol" | "semua"; ch
     }
     return { ...a, pnl30: pnl30Wallet(db, a.chain, a.wallet), beliTerakhir: beli.slice(0, B.beliPerWallet), terakhirAktif: beli[0]?.ts ?? null };
   });
+  // 5 Okt 2026 (boss: beli dompet-sinyal tampil "$Ddmb…qarT · MC ? → kini ?"): simbol / MC kini yang kosong dilengkapi dari tabel tokens
+  // (indeks chain+address, satu kueri per token unik). MC 0 di tokens = belum terukur → tetap null (bukan 0).
+  {
+    const stmt = db.prepare("SELECT symbol, mcap_usd, last_updated_at FROM tokens WHERE chain = ? AND address = ?");
+    const memo = new Map<string, { symbol: string | null; mcap_usd: number | null; last_updated_at: number | null } | null>();
+    for (const b of beli24j) {
+      if (b.simbol && b.mcKini !== null) continue;
+      const kunci = `${b.chain}|${b.ca}`;
+      if (!memo.has(kunci)) {
+        let row: { symbol: string | null; mcap_usd: number | null; last_updated_at: number | null } | undefined;
+        for (const a of [...new Set([b.ca, b.ca.toLowerCase()])]) { row ??= stmt.get(b.chain, a) as typeof row; }
+        memo.set(kunci, row ?? null);
+      }
+      const t = memo.get(kunci);
+      if (!t) continue;
+      if (!b.simbol && t.symbol) b.simbol = t.symbol;
+      if (b.mcKini === null && t.mcap_usd && t.mcap_usd > 0) {
+        b.mcKini = t.mcap_usd; b.mcKiniPada = t.last_updated_at ?? null;
+        if (b.mcMasuk && b.mcMasuk > 0) b.untungPct = (t.mcap_usd / b.mcMasuk - 1) * 100;
+      }
+    }
+  }
   wallet.sort((x, y) => peringkat(x) - peringkat(y) || (y.terakhirAktif ?? 0) - (x.terakhirAktif ?? 0) || x.kunci.localeCompare(y.kunci));
   beli24j.sort((x, y) => y.ts - x.ts);
   const perChain: Record<string, number> = {};

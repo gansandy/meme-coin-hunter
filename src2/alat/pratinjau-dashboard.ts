@@ -73,7 +73,7 @@ function walletContoh(now: number): J[] {
   });
   const S1 = "OrionW4LLetDemo11111111111111111111111111111", S2 = "LumenW4LLetDemo22222222222222222222222222222", S3 = "NebulaW4LLetDemo3333333333333333333333333333";
   const daftar: J[] = [
-    w("Orion", "solana", S1, penilaian("solana", S1, "UNTUNG", { umurMs: 2 * JAM }, now), { sumber: ["pilihan", "fomo"], tingkat: "pilihan", kategori: "🔁", kol: kol("orion_demo", { inti: true, kelas: "A" }), handles: ["orion_demo"], alasanBagus: ["grup boss: Good Whale", "untung nyata di solana"], skor5: 5 }),
+    w("Orion", "solana", S1, penilaian("solana", S1, "UNTUNG", { umurMs: 2 * JAM }, now), { sumber: ["pilihan", "fomo"], tingkat: "pilihan", grupBoss: "Good Whale", kategori: "🔁", kol: kol("orion_demo", { inti: true, kelas: "A" }), handles: ["orion_demo"], alasanBagus: ["grup boss: Good Whale", "untung nyata di solana"], skor5: 5 }),
     w("Lumen", "solana", S2, penilaian("solana", S2, "BELUM_JUAL_UNTUNG", { aset: 96_000, modal: 31_000, real: -2_100 }, now), { kategori: "💎" }),
     w("Flux", "bsc", "0xf10a000000000000000000000000000000000f1a", penilaian("bsc", "0xf10a000000000000000000000000000000000f1a", "UNTUNG_1_TOKEN", { umurMs: 3 * HARI }, now), { kategori: "⚡", kol: kol("flux_bsc") }),
     w("Vega", "robinhood", "0xbe9a000000000000000000000000000000000be9", penilaian("robinhood", "0xbe9a000000000000000000000000000000000be9", "RUGI", { aset: 2_100, modal: 9_800, real: -14_500 }, now), { kategori: "🌱" }),
@@ -93,11 +93,16 @@ function walletContoh(now: number): J[] {
   return daftar;
 }
 function beli24j(now: number): J[] {
-  const b = (simbol: string, chain: string, ca: string, nama: string, mcMasuk: number, mcKini: number, menitLalu: number, sumber: string): J => ({
+  // kunci = `${chain}|${alamat}` seperti server, supaya baris beli tersambung ke roster wallet (vonis, grup boss, PnL)
+  const b = (simbol: string, chain: string, ca: string, nama: string, mcMasuk: number, mcKini: number, menitLalu: number, sumber: string, wallet: string, o: J = {}): J => ({
     chain, ca, simbol, ts: now - menitLalu * M, usd: 850, mcMasuk, mcKini, mcKiniPada: now - 4 * M, untungPct: (mcKini / mcMasuk - 1) * 100, sumber, handle: null, thesis: null,
-    kunci: `${chain}|${nama}`, nama, kategori: "🔁", kolHandle: null, bagus: true,
+    kunci: `${chain}|${wallet.toLowerCase()}`, nama, kategori: "🔁", kolHandle: null, bagus: true, ...o,
   });
-  return [b("NOVA", "solana", CA.nova, "Orion", 310_000, 420_000, 18, "kol_alert"), b("KITE", "bsc", "0x7e7e000000000000000000000000000000007e7e", "Flux", 95_000, 61_000, 75, "dt_tape"), b("PONS", "solana", "PonsDemo1111111111111111111111111111111111", "Orion", 1_200_000, 1_510_000, 240, "fomo_wallet_tx")];
+  const S1 = "OrionW4LLetDemo11111111111111111111111111111", S2 = "LumenW4LLetDemo22222222222222222222222222222";
+  return [b("NOVA", "solana", CA.nova, "Orion", 310_000, 420_000, 18, "kol_alert", S1, { kolHandle: "orion_demo", thesis: { handle: "orion_demo", teks: "narasi kucing AI baru mulai, holder bersih", pada: now - 20 * M, jenis: "thesis" } }),
+    b("KITE", "bsc", "0x7e7e000000000000000000000000000000007e7e", "Flux", 95_000, 61_000, 75, "dt_tape", "0xf10a000000000000000000000000000000000f1a", { kategori: "⚡", usd: 2_400 }),
+    b("LUMA", "solana", "LumaDemo1111111111111111111111111111111111", "Lumen", 48_000, 133_000, 130, "kol_fomo", S2, { kategori: "💎", usd: 320 }),
+    b("PONS", "solana", "PonsDemo1111111111111111111111111111111111", "Orion", 1_200_000, 1_510_000, 240, "fomo_wallet_tx", S1)];
 }
 function walletGabung(q: URLSearchParams, now: number): J {
   const filter = q.get("filter") ?? "bagus", chain = q.get("chain") ?? "semua";

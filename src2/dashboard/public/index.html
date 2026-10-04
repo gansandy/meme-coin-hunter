@@ -994,9 +994,11 @@
   #hal-ringkasan .hero-sub { font-size: 13px; margin-top: 4px; line-height: 1.45; max-width: 72ch; }
   #hal-ringkasan .hero-aksi { margin-top: 8px; gap: 8px; }
   #hal-ringkasan .hero-aksi .aksi { min-height: 32px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
-  #hal-ringkasan .hero-ilus { height: 110px; margin: 0; }
-  #hal-ringkasan .hero-ilus .pil-chain { display: none; }
-  #hal-ringkasan .hero-ilus.ada-khusus .hero-khusus { left: 0; top: 0; width: 100%; height: 100%; }
+  #hal-ringkasan .hero-ilus { height: 120px; margin: 0; align-self: center; }
+  /* wadah dalam ikut ukuran kotak kecil (dulu 440×270 + skala → gambar terpotong di atas & menimpa strip statistik) */
+  #hal-ringkasan .ilus-dalam { inset: 0; top: 0; width: 100%; height: 100%; transform: none; }
+  #hal-ringkasan .hero-ilus .pil-chain, #hal-ringkasan .ilus-dalam .cahaya, #hal-ringkasan .ilus-dalam .orbit, #hal-ringkasan .ilus-dalam .partikel { display: none; }
+  #hal-ringkasan .hero-ilus.ada-khusus .hero-khusus { inset: 0; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; animation: none; }
   #hal-ringkasan .hero-stat { grid-column: 1 / -1; margin-top: 8px; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
   #hal-ringkasan .stat { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; padding: 8px 12px; border-radius: 10px; }
   #hal-ringkasan .stat::after { display: none; }
@@ -1011,6 +1013,99 @@
     #hal-ringkasan .hero h1 { font-size: 20px; }
     #hal-ringkasan .hero-stat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #hal-ringkasan .stat .v { font-size: 17px; }
+  }
+
+  /* ---------- LACI RINCIAN DI TEMPAT + BELI WALLET BAGUS (5 Okt 2026) ---------- */
+  .baris-laci { --nada: var(--cyan); border-radius: 14px; }
+  .baris-laci > .sinyal, .baris-laci > .beli-baris { position: relative; z-index: 1; }
+  .baris-laci.terbuka > .sinyal, .baris-laci.terbuka > .beli-baris { border-color: color-mix(in srgb, var(--nada) 70%, transparent); border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+    box-shadow: 0 0 22px color-mix(in srgb, var(--nada) 22%, transparent); }
+  .baris-laci .chev { transition: transform .25s cubic-bezier(.2,.7,.2,1); display: inline-block; }
+  .baris-laci.terbuka .chev { transform: rotate(90deg); }
+  .laci { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1); }
+  .baris-laci.terbuka > .laci { grid-template-rows: 1fr; }
+  .laci-isi { overflow: hidden; min-height: 0; }
+  .laci-dalam { margin-top: -1px; padding: 14px 16px 16px; border: 1px solid color-mix(in srgb, var(--nada) 55%, transparent); border-top: 0; border-radius: 0 0 14px 14px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--nada) 7%, rgba(4,10,28,.96)), rgba(3,8,22,.98)); position: relative; }
+  .laci-dalam::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 0 0 0 14px; background: linear-gradient(180deg, var(--nada), transparent); opacity: .85; }
+  .laci-meta { font: 600 11.5px var(--f-mono); letter-spacing: .04em; color: color-mix(in srgb, var(--nada) 75%, #fff); text-transform: uppercase; margin-bottom: 8px; }
+  .terminal { margin: 0 0 12px; padding: 12px 14px; max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 500 13px/1.55 var(--f-mono); color: #D6E6FF;
+    border-radius: 10px; border: 1px solid rgba(92,140,255,.22);
+    background: repeating-linear-gradient(180deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px), radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--nada) 10%, transparent), transparent 60%), #030a1c; }
+  .laci-ca { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 10px; }
+  .laci-ca .k { font: 700 11px var(--f-mono); color: var(--samar); letter-spacing: .08em; }
+  .laci-ca code { font: 500 12.5px var(--f-mono); color: #EAF2FF; overflow-wrap: anywhere; padding: 4px 8px; border-radius: 8px; background: rgba(47,123,255,.10); border: 1px solid rgba(92,140,255,.22); }
+  .tombol-salin { font: 600 12px var(--f-body); color: #9FD8FF; background: rgba(47,123,255,.12); border: 1px solid rgba(92,140,255,.35); border-radius: 8px; padding: 4px 9px; cursor: pointer; }
+  .tombol-salin:hover { color: #fff; border-color: var(--cyan); }
+  .tautan-laci { font: 600 12.5px var(--f-body); color: #7FE6FF; text-decoration: none; padding: 4px 8px; border-radius: 8px; border: 1px solid transparent; }
+  .tautan-laci:hover { border-color: rgba(127,230,255,.5); background: rgba(34,211,238,.08); }
+  .laci-aksi { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+  .laci-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px 26px; }
+  .laci-kolom h4 { margin: 0 0 8px; font: 700 13px var(--f-display); color: #F2F7FF; letter-spacing: .02em; }
+  .sel { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; padding: 5px 0; border-bottom: 1px dashed rgba(92,140,255,.14); font-size: 13px; }
+  .sel .k { color: var(--samar); }
+  .sel .v { color: #EAF2FF; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .laci-angka { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; margin-top: 4px; }
+  .laci-angka .sel { grid-template-columns: 110px minmax(0, 1fr); }
+  .laci-thesis { margin: 10px 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.5; background: rgba(139,92,246,.10); border: 1px solid rgba(139,92,246,.3); color: #E4DCFF; }
+  .positif { color: var(--hijau); } .negatif { color: var(--merah); }
+  /* beli wallet bagus: baris pindai — kolom sejajar di layar lebar */
+  .beli-kontrol { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .beli-kontrol-2 { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .saring-beli { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+  .saring-beli .cip .hitung { margin-left: 6px; font: 600 11px var(--f-mono); padding: 1px 6px; border-radius: 99px; background: rgba(255,255,255,.08); color: var(--redup); }
+  .saring-beli .cip.aktif .hitung { background: rgba(255,255,255,.2); color: #fff; }
+  .saring-beli .cip.kecil { min-height: 30px; padding: 4px 10px; font-size: 12.5px; }
+  .beli-daftar { display: flex; flex-direction: column; gap: 6px; }
+  .beli-baris { --nada: var(--cyan); display: grid; align-items: center; gap: 12px; width: 100%; text-align: left; color: inherit; font: inherit;
+    grid-template-columns: 38px minmax(110px, 1fr) minmax(170px, 1.5fr) minmax(170px, 1.3fr) 150px 70px 104px 18px;
+    padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(80,130,220,.22); background: linear-gradient(180deg, rgba(12,30,68,.55), rgba(4,12,32,.75)); }
+  button.beli-baris { cursor: pointer; transition: border-color .2s, box-shadow .2s; }
+  button.beli-baris:hover { border-color: color-mix(in srgb, var(--nada) 70%, #fff); box-shadow: 0 0 16px color-mix(in srgb, var(--nada) 22%, transparent); }
+  .beli-baris .ikon-bulat { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--nada); border: 1px solid color-mix(in srgb, var(--nada) 55%, transparent);
+    background: radial-gradient(circle, color-mix(in srgb, var(--nada) 18%, transparent), transparent 70%); }
+  .beli-baris .ikon-bulat svg { width: 16px; height: 16px; }
+  .beli-baris > span { min-width: 0; }
+  .beli-baris b { display: block; font-weight: 600; font-size: 14px; color: #F2F7FF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .beli-sub { display: block; color: var(--samar); font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .beli-lencana { display: flex; flex-wrap: wrap; gap: 0; margin-top: 2px; }
+  .beli-lencana .tag { font-size: 11.5px; padding: 1px 7px; margin: 2px 4px 0 0; }
+  .tag.kat-boss { color: #FFD27A; border-color: rgba(255,196,77,.6); background: rgba(255,196,77,.12); box-shadow: 0 0 10px rgba(255,196,77,.2); }
+  .beli-vonis .st { font-size: 11.5px; }
+  .beli-mc, .beli-delta, .beli-kapan { font-variant-numeric: tabular-nums; font-size: 13px; }
+  .beli-kapan .beli-sub { white-space: normal; }
+  .beli-mc .mc-angka { display: block; color: #EAF2FF; white-space: nowrap; }
+  .beli-token .beli-sub .chain { font-size: 11.5px; }
+  .beli-delta { font: 700 14px var(--f-mono); }
+  .beli-baris .kanan, .beli-kepala .kanan { text-align: right; }
+  .beli-baris .chev { color: color-mix(in srgb, var(--nada) 85%, #fff); font-size: 20px; }
+  .beli-kepala { background: none; border-color: transparent; padding-top: 0; padding-bottom: 2px; font: 600 11px var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: var(--samar); }
+  @media (max-width: 1100px) {
+    .beli-baris { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1.4fr) 76px 16px; row-gap: 6px; align-items: start; }
+    .beli-baris .chev { align-self: center; }
+    .beli-baris .ikon-bulat { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
+    .beli-baris .beli-token { grid-column: 2; grid-row: 1; }
+    .beli-baris .beli-wallet { grid-column: 3; grid-row: 1; }
+    .beli-baris .beli-delta { grid-column: 4; grid-row: 1; }
+    .beli-baris .chev { grid-column: 5; grid-row: 1 / span 2; }
+    .beli-baris .beli-mc { grid-column: 2; grid-row: 2; text-align: left; }
+    .beli-baris .beli-vonis { grid-column: 3; grid-row: 2; }
+    .beli-baris .beli-kapan { grid-column: 4; grid-row: 2; }
+    .beli-kepala { display: none; }
+    .laci-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 600px) {
+    .beli-baris { grid-template-columns: 30px minmax(0, 1fr) 70px 14px; }
+    .beli-baris .ikon-bulat { width: 28px; height: 28px; grid-row: 1; }
+    .beli-baris .beli-token { grid-column: 2; grid-row: 1; }
+    .beli-baris .beli-delta { grid-column: 3; grid-row: 1; }
+    .beli-baris .chev { grid-column: 4; grid-row: 1; }
+    .beli-baris .beli-wallet { grid-column: 2 / 4; grid-row: 2; }
+    .beli-baris .beli-vonis { grid-column: 2 / 4; grid-row: 3; }
+    .beli-baris .beli-mc { grid-column: 2; grid-row: 4; }
+    .beli-baris .beli-kapan { grid-column: 3; grid-row: 4; }
+    .sel { grid-template-columns: 112px minmax(0, 1fr); }
+    .laci-angka { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
 </head>
@@ -3804,6 +3899,60 @@ async function muatUtama() {
 }
 
 // ============================================================================
+// LACI RINCIAN DI TEMPAT (5 Okt 2026, boss: "kalau di klik jangan ke cek CA tapi harus kebuka informasinya … ga usah gonta ganti halaman").
+// Baris = tombol kepala; laci terbuka di bawahnya (grid 0fr → 1fr). Isi laci dibuat malas saat pertama dibuka; id laci yang terbuka
+// disimpan supaya tetap terbuka ketika panel dimuat ulang tiap 30 detik.
+// ============================================================================
+const laciTerbuka = new Set();
+const DS_CHAIN = { solana: "solana", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" };
+const dexUrl = (chain, ca) => "https://dexscreener.com/" + (DS_CHAIN[chain] ?? chain) + "/" + ca;
+const waktuPenuh = (ts) => ts ? new Date(ts).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+function barisLaci(id, kepala, isiLaci, nada) {
+  const buka = laciTerbuka.has(id);
+  const wadah = el("div", { class: "baris-laci" + (buka ? " terbuka" : ""), style: nada ? "--nada:" + nada : null });
+  const dalam = el("div", { class: "laci-dalam" });
+  const laci = el("div", { class: "laci" }, el("div", { class: "laci-isi" }, dalam));
+  let terisi = false;
+  const isi = () => { if (!terisi) { for (const x of [].concat(isiLaci())) if (x) dalam.append(x); terisi = true; } };
+  if (buka) isi();
+  kepala.setAttribute("aria-expanded", String(buka));
+  kepala.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest("a, .tombol-salin")) return;
+    const sekarang = !wadah.classList.contains("terbuka");
+    if (sekarang) { isi(); laciTerbuka.add(id); } else laciTerbuka.delete(id);
+    wadah.classList.toggle("terbuka", sekarang);
+    kepala.setAttribute("aria-expanded", String(sekarang));
+  });
+  wadah.append(kepala, laci);
+  return wadah;
+}
+function tombolSalin(teks, label) {
+  const b = el("button", { type: "button", class: "tombol-salin", title: "salin " + (label ?? "") }, "⧉ salin");
+  b.addEventListener("click", (e) => { e.stopPropagation(); salinTeks(teks, b); });
+  return b;
+}
+const tautanLuar = (href, teks) => el("a", { class: "tautan-laci", href, target: "_blank", rel: "noopener noreferrer" }, teks + " ↗");
+function barisCa(chain, ca) {
+  return el("div", { class: "laci-ca" }, el("span", { class: "k" }, "CA"), el("code", null, ca), tombolSalin(ca, "CA"),
+    NAMA_CHAIN[chain] ? tautanLuar(gmgnUrl(chain, ca), "GMGN") : null, NAMA_CHAIN[chain] ? tautanLuar(dexUrl(chain, ca), "DexScreener") : null);
+}
+function aksiCek(chain, ca) {
+  const b = el("button", { type: "button", class: "aksi tipis kecil" }, "Analisis lengkap di Cek CA →");
+  b.addEventListener("click", (e) => { e.stopPropagation(); bukaCekCa(chain, ca); });
+  return b;
+}
+const selLaci = (k, v, kelas) => el("div", { class: "sel" }, el("span", { class: "k" }, k), el("span", { class: "v" + (kelas ? " " + kelas : "") }, v));
+/** laci kartu sinyal: teks kartu Telegram apa adanya + CA + tautan */
+function isiLaciSinyal(k) {
+  const adaCa = k.ca && NAMA_CHAIN[k.chain];
+  return [
+    el("div", { class: "laci-meta" }, "📟 kartu Telegram · " + jenisKartuLabel(k.jenis) + (k.topik ? " · topik " + k.topik : "") + " · " + waktuPenuh(k.pada) + (k.pemicu ? " · pemicu " + k.pemicu : "")),
+    el("pre", { class: "terminal" }, k.teks || k.ringkas || k.judul || "—"),
+    adaCa ? barisCa(k.chain, k.ca) : null,
+    el("div", { class: "laci-aksi" }, k.sumber_url ? tautanLuar(k.sumber_url, "Sumber asli") : null, adaCa ? aksiCek(k.chain, k.ca) : null),
+  ];
+}
+// ============================================================================
 // SINYAL TERBARU (3 Okt 2026) — log kartu Telegram (/api/v2/kartu, tabel kartu_log). Panel GLOBAL (semua token) di Ringkasan & kolom
 // kanan Cek CA; dibedakan dari "Informasi keluar — token ini". Saring Semua / Early / Top Tier / Keluar; "terekam sejak …" selalu tampil.
 // ============================================================================
@@ -3888,7 +4037,6 @@ function gambarSinyal(wadah, kunci, j) {
   for (const k of semua.slice(0, batas)) {
     const stA = AKSI_ST[k.aksi] ?? "info";
     const warnaAtas = stA === "ok" ? "var(--hijau)" : stA === "warn" ? "var(--amber)" : stA === "bad" ? "var(--merah)" : "var(--cyan)";
-    const bisaCek = k.ca && NAMA_CHAIN[k.chain];
     // judul kartu tanpa awalan ikon/jenis yang sudah tampil di baris atas ("★ TOP TIER · Orion menambah $NOVA · SOLANA" → "Orion menambah $NOVA")
     const judulBersih = String(k.judul ?? "").replace(/^[^A-Za-z0-9$]*/, "").replace(/^(UPDATE\s+)?(TOP TIER|EARLY|CONVICTION|CALL MASUK|TP\/KELUAR|NARASI MELEDAK|KELUAR|RISET X|X MONEY)\s*·\s*/i, "").replace(/\s*·\s*(SOLANA|BSC|BASE|ROBINHOOD|ARC)\s*$/i, "");
     const isi = [
@@ -3901,8 +4049,9 @@ function gambarSinyal(wadah, kunci, j) {
         el("span", { class: "bawah", style: "display:block" }, k.chain && NAMA_CHAIN[k.chain] ? [lencanaChain(k.chain), " "] : null,
           k.chain ? (NAMA_CHAIN[k.chain] ? "" : k.chain) + (k.mc ? (NAMA_CHAIN[k.chain] ? "MC " : " · MC ") + mcRingkas(k.mc) : "") + (k.ringkas ? " · " : "") : "", potongTeks(k.ringkas ?? "", 90))),
     ];
-    if (bisaCek) { const b = el("button", { class: "sinyal", title: "buka Cek CA untuk token ini", style: "--nada:" + warnaAtas }, ...isi, el("span", { class: "chev", "aria-hidden": "true" }, "›")); b.onclick = () => bukaCekCa(k.chain, k.ca); daftar.append(b); }
-    else daftar.append(el("div", { class: "sinyal", style: "--nada:" + warnaAtas }, ...isi, el("span", { "aria-hidden": "true" })));
+    // 5 Okt 2026 (boss): klik = rincian terbuka di tempat (teks kartu Telegram lengkap, CA, GMGN/Dex); Cek CA hanya tombol di dalam laci
+    const kepala = el("button", { type: "button", class: "sinyal", title: "buka rincian sinyal", style: "--nada:" + warnaAtas }, ...isi, el("span", { class: "chev", "aria-hidden": "true" }, "›"));
+    daftar.append(barisLaci("s" + (k.id ?? k.pada + "|" + k.judul), kepala, () => isiLaciSinyal(k), warnaAtas));
   }
   wadah.append(daftar);
   if (semua.length > 6) {
@@ -4246,6 +4395,20 @@ $("#pantauTambah").onclick = tambahPantauanForm;
 $("#pantauCa").addEventListener("keydown", (e) => { if (e.key === "Enter") tambahPantauanForm(); });
 
 // Beli wallet bagus 24 jam (Ringkasan) — /api/v2/wallet/gabung?filter=bagus&chain=semua (cache server 5 mnt)
+// ---------- BELI WALLET BAGUS 24 JAM (5 Okt 2026): baris pindai cepat — token · wallet (kategori, grup boss, KOL) · vonis wallet di chain
+// itu · ukuran beli · MC masuk → kini · Δ · kapan; filter kategori / vonis / chain + urutan; klik = laci rincian (bukan pindah halaman).
+const saringBeli = { kat: "semua", vonis: "semua", chain: "semua", urut: "baru", semua: false };
+const adaKat = (e) => (b, w) => String(b.kategori || (w && w.kategori) || "").includes(e);
+const KAT_BELI = [
+  ["semua", "Semua", null], ["boss", "👑 Grup boss", (b, w) => !!(w && w.grupBoss)], ["early", "🌱 Early", adaKat("🌱")], ["repeat", "🔁 Repeat", adaKat("🔁")],
+  ["conviction", "💎 Conviction", adaKat("💎")], ["flip", "⚡ Flip", adaKat("⚡")], ["kol", "📣 KOL", (b) => !!b.kolHandle],
+];
+const VONIS_BELI = [
+  ["semua", "Semua vonis", null], ["untung", "✓ Untung", (w) => vonisDari(w && w.penilaian) === "UNTUNG"],
+  ["positif", "Untung / belum jual", (w) => ["UNTUNG", "UNTUNG_1_TOKEN", "BELUM_JUAL_UNTUNG"].includes(vonisDari(w && w.penilaian))],
+  ["belum", "Belum ada vonis", (w) => ["BELUM_DINILAI", "DATA_KURANG"].includes(vonisDari(w && w.penilaian))],
+];
+let dataBeliTerakhir = null;
 async function muatBeliRingkasan() {
   const d = $("#ringkasBeliWallet");
   if (!d.childElementCount) d.append(kerangkaMuat());
@@ -4254,23 +4417,109 @@ async function muatBeliRingkasan() {
   catch (e) { dataOtak.wg = null; dataOtak.wgGagal = true; gambarOtak(); bersih(d).append(kotakGalat("Beli wallet tidak termuat: " + (e && e.message ? e.message : e), muatBeliRingkasan)); return; }
   dataOtak.wg = r; dataOtak.wgGagal = false; gambarOtak();
   bersih($("#umurBeliWallet")).append(umurData(r.pada, "dihitung", 10));
+  dataBeliTerakhir = r;
+  gambarBeli();
+}
+function gambarBeli() {
+  const d = $("#ringkasBeliWallet"), r = dataBeliTerakhir;
+  if (!r) return;
   bersih(d);
-  if (!r.beli24j.length) { d.append(el("div", { class: "kosong-teks" }, "Belum ada beli wallet bagus dalam 24 jam (" + r.ringkas.bagus + " wallet bagus di daftar; sumber: alert copyfomo, degentape, tape Fomo, struk on-chain, dompet-sinyal).")); return; }
-  const daftar = el("div", { class: "sinyal-daftar" });
-  for (const b of r.beli24j.slice(0, 10)) {
-    const isi = [
+  const semua = r.beli24j ?? [];
+  if (!semua.length) { d.append(el("div", { class: "kosong-teks" }, "Belum ada beli wallet bagus dalam 24 jam (" + r.ringkas.bagus + " wallet bagus di daftar; sumber: alert copyfomo, degentape, tape Fomo, struk on-chain, dompet-sinyal).")); return; }
+  const peta = new Map((r.wallet ?? []).map((w) => [w.kunci, w]));
+  const fKat = (KAT_BELI.find(([k]) => k === saringBeli.kat) ?? KAT_BELI[0])[2];
+  const fVon = (VONIS_BELI.find(([k]) => k === saringBeli.vonis) ?? VONIS_BELI[0])[2];
+  const cocokKat = (b, f) => !f || f(b, peta.get(b.kunci));
+  const cocokVon = (b, f) => !f || f(peta.get(b.kunci));
+  const cocokChain = (b) => saringBeli.chain === "semua" || b.chain === saringBeli.chain;
+  // chip: hitungan memakai saringan dimensi LAIN (berapa yang akan tampil bila chip ini dipilih)
+  const barKat = el("div", { class: "filter saring-beli", role: "group", "aria-label": "saring kategori wallet" });
+  for (const [k, t, f] of KAT_BELI) {
+    const n = semua.filter((b) => cocokKat(b, f) && cocokVon(b, fVon) && cocokChain(b)).length;
+    if (k !== "semua" && !n && saringBeli.kat !== k) continue;
+    const b = el("button", { type: "button", class: "cip kecil" + (saringBeli.kat === k ? " aktif" : ""), "aria-pressed": String(saringBeli.kat === k) }, t, el("span", { class: "hitung" }, String(n)));
+    b.onclick = () => { saringBeli.kat = k; saringBeli.semua = false; gambarBeli(); };
+    barKat.append(b);
+  }
+  const barVon = el("div", { class: "filter saring-beli", role: "group", "aria-label": "saring vonis wallet" });
+  for (const [k, t, f] of VONIS_BELI) {
+    const n = semua.filter((b) => cocokKat(b, fKat) && cocokVon(b, f) && cocokChain(b)).length;
+    const b = el("button", { type: "button", class: "cip kecil" + (saringBeli.vonis === k ? " aktif" : ""), "aria-pressed": String(saringBeli.vonis === k) }, t, el("span", { class: "hitung" }, String(n)));
+    b.onclick = () => { saringBeli.vonis = k; saringBeli.semua = false; gambarBeli(); };
+    barVon.append(b);
+  }
+  const urut = el("div", { class: "filter saring-beli", role: "group", "aria-label": "urutan" });
+  for (const [k, t] of [["baru", "Terbaru"], ["naik", "Δ tertinggi"], ["besar", "Beli terbesar"]]) {
+    const b = el("button", { type: "button", class: "cip kecil" + (saringBeli.urut === k ? " aktif" : ""), "aria-pressed": String(saringBeli.urut === k) }, t);
+    b.onclick = () => { saringBeli.urut = k; gambarBeli(); };
+    urut.append(b);
+  }
+  d.append(el("div", { class: "beli-kontrol" }, barKat,
+    el("div", { class: "beli-kontrol-2" }, tabChainPil(saringBeli.chain, (c) => { saringBeli.chain = c; saringBeli.semua = false; gambarBeli(); }, "saring chain beli"), barVon, urut)));
+  const lolos = semua.filter((b) => cocokKat(b, fKat) && cocokVon(b, fVon) && cocokChain(b));
+  if (saringBeli.urut === "naik") lolos.sort((x, y) => (y.untungPct ?? -Infinity) - (x.untungPct ?? -Infinity));
+  else if (saringBeli.urut === "besar") lolos.sort((x, y) => (y.usd ?? -1) - (x.usd ?? -1));
+  if (!lolos.length) { d.append(el("div", { class: "kosong-teks" }, "Tidak ada beli yang cocok dengan saringan ini (" + semua.length + " beli wallet bagus dalam 24 jam).")); return; }
+  const daftar = el("div", { class: "beli-daftar" });
+  daftar.append(el("div", { class: "beli-baris beli-kepala", "aria-hidden": "true" }, el("span"), el("span", null, "Token"), el("span", null, "Wallet"), el("span", null, "Vonis wallet di chain ini"),
+    el("span", { class: "kanan" }, "MC masuk → kini"), el("span", { class: "kanan" }, "Δ"), el("span", { class: "kanan" }, "Kapan"), el("span")));
+  const batas = saringBeli.semua ? 80 : 15;
+  for (const b of lolos.slice(0, batas)) {
+    const w = peta.get(b.kunci), p = w && w.penilaian;
+    const [je, te, ie] = ekonomiWallet(p);
+    const kat = b.kategori || (w && w.kategori) || "";
+    const nada = je === "ok" ? "var(--hijau)" : je === "bad" ? "var(--merah)" : je === "warn" ? "var(--amber)" : "var(--cyan)";
+    const lencanaWallet = [];
+    if (w && w.grupBoss) lencanaWallet.push(el("span", { class: "tag kat-boss", title: "grup yang boss track di GMGN" }, "👑 " + w.grupBoss));
+    for (const [e, t] of NAMA_KATEGORI) if (kat.includes(e)) lencanaWallet.push(el("span", { class: "tag " + kelasKategoriWg(e) }, e + " " + t.split("/")[0]));
+    if (b.kolHandle) lencanaWallet.push(el("span", { class: "tag" }, "📣 @" + b.kolHandle));
+    const realisasi = p && p.angka && p.angka.terealisasiUsd != null ? usdTandaWg(p.angka.terealisasiUsd) + " / " + (p.angka.jendelaHari ?? p.angka.periodeHari ?? "?") + " hari" : null;
+    const kepala = el("button", { type: "button", class: "beli-baris", title: "buka rincian beli & wallet", style: "--nada:" + nada },
       el("span", { class: "ikon-bulat", "aria-hidden": "true" }, ikonSvg("i-plus")),
-      el("span", { style: "min-width:0" },
-        el("span", { class: "judul-s", style: "display:block" }, "$" + (b.simbol ?? singkat(b.ca, 4)), el("span", { class: "meta" }, " · " + (b.kategori ? b.kategori + " " : "") + b.nama)),
-        el("span", { class: "bawah", style: "display:block" }, (NAMA_CHAIN[b.chain] ?? b.chain) + " · MC masuk " + mcRingkas(b.mcMasuk) + " → kini " + mcRingkas(b.mcKini) + (b.untungPct != null ? " (" + tandaPct(b.untungPct) + ")" : "") + " · " + laluKapan(b.ts) + " lalu · " + (NAMA_SUMBER_BELI[b.sumber] ?? b.sumber))),
-      b.untungPct != null ? el("span", { class: b.untungPct >= 0 ? "positif" : "negatif", style: "font-weight:600" }, tandaPct(b.untungPct)) : el("span", { class: "kosong-nilai" }, "—"),
-    ];
-    const t = el("button", { class: "sinyal", title: "buka Cek CA untuk token ini", style: "--nada:var(--hijau)" }, ...isi);
-    t.onclick = () => bukaCekCa(b.chain, b.ca);
-    daftar.append(t);
+      el("span", { class: "beli-token" }, el("b", null, "$" + (b.simbol ?? singkat(b.ca, 4))), el("span", { class: "beli-sub" }, lencanaChain(b.chain))),
+      el("span", { class: "beli-wallet" }, el("b", null, potongTeks(w ? w.nama : b.nama, 26)), el("span", { class: "beli-lencana" }, ...lencanaWallet)),
+      el("span", { class: "beli-vonis" }, st(je, te, p ? ringkasPenilaian(p) : "belum dinilai", ie), realisasi ? el("span", { class: "beli-sub" }, "terealisasi " + realisasi) : null),
+      el("span", { class: "beli-mc kanan" }, el("span", { class: "mc-angka" }, mcRingkas(b.mcMasuk) + " → " + mcRingkas(b.mcKini)), el("span", { class: "beli-sub" }, "beli " + (b.usd != null ? usd(b.usd) : "?"))),
+      el("span", { class: "beli-delta kanan " + (b.untungPct == null ? "" : b.untungPct >= 0 ? "positif" : "negatif") }, b.untungPct == null ? "—" : tandaPct(b.untungPct)),
+      el("span", { class: "beli-kapan kanan" }, laluKapan(b.ts), el("span", { class: "beli-sub" }, NAMA_SUMBER_BELI[b.sumber] ?? b.sumber)),
+      el("span", { class: "chev", "aria-hidden": "true" }, "›"));
+    daftar.append(barisLaci("b|" + b.kunci + "|" + b.ca + "|" + b.sumber, kepala, () => isiLaciBeli(b, w), nada));
   }
   d.append(daftar);
-  if (r.beli24j.length > 10) d.append(el("p", { class: "meta", style: "margin:10px 0 0" }, "+" + (r.beli24j.length - 10) + " beli lain — lihat halaman Wallet › Beli di mana."));
+  if (lolos.length > 15) {
+    const t = el("button", { type: "button", class: "aksi tipis kecil", style: "margin-top:10px" }, saringBeli.semua ? "Tampilkan lebih sedikit" : "Tampilkan semua (" + Math.min(lolos.length, 80) + ")");
+    t.onclick = () => { saringBeli.semua = !saringBeli.semua; gambarBeli(); };
+    d.append(t);
+  }
+}
+function isiLaciBeli(b, w) {
+  const p = w && w.penilaian, a = p && p.angka;
+  const alamat = (w && w.wallet) || String(b.kunci).split("|")[1] || "";
+  const kat = b.kategori || (w && w.kategori) || "";
+  return el("div", { class: "laci-grid" },
+    el("div", { class: "laci-kolom" },
+      el("h4", null, "👛 Wallet"),
+      el("div", { class: "laci-ca" }, el("code", null, alamat), tombolSalin(alamat, "alamat wallet"), alamat ? tautanLuar(gmgnWallet(b.chain, alamat), "GMGN wallet") : null),
+      selLaci("Nama", w ? w.nama : b.nama), selLaci("Kategori", teksKategoriWg(kat) || "—"), w && w.grupBoss ? selLaci("Grup boss", "👑 " + w.grupBoss) : null,
+      selLaci("Masuk daftar lewat", w && w.sumber && w.sumber.length ? w.sumber.join(", ") : "—"), w && w.handles && w.handles.length ? selLaci("Handle", w.handles.map((h) => "@" + h).join(", ")) : null,
+      el("div", { style: "margin:10px 0 6px" }, lencanaVonis(p, b.chain)),
+      el("p", { class: "meta", style: "margin:0 0 8px" }, p ? ringkasPenilaian(p) : "Belum dinilai di " + (NAMA_CHAIN[b.chain] ?? b.chain) + "."),
+      a ? el("div", { class: "laci-angka" },
+        selLaci("Terealisasi " + (a.jendelaHari ?? a.periodeHari ?? "?") + " hari", usdTandaWg(a.terealisasiUsd), a.terealisasiUsd > 0 ? "positif" : a.terealisasiUsd < 0 ? "negatif" : ""),
+        selLaci("Belum dijual", usdTandaWg(a.belumUsd)), selLaci("Nilai posisi", a.nilaiPosisiUsd != null ? usd(a.nilaiPosisiUsd) : "—"),
+        selLaci("Menang", a.menangPct != null ? Math.round(a.menangPct) + "%" : "—"), selLaci("Token dinilai", String(a.nTokenDinilai ?? "—")),
+        selLaci("Terbesar", a.terbesar ? "$" + (a.terbesar.simbol ?? "?") + " " + usdTandaWg(a.terbesar.usd) : "—")) : null,
+      w && w.pnl30 && w.pnl30.usd != null ? selLaci("PnL 30 hari (GMGN)", usdTandaWg(w.pnl30.usd), w.pnl30.usd >= 0 ? "positif" : "negatif") : null,
+      w && w.alasanBagus && w.alasanBagus.length ? el("p", { class: "meta", style: "margin:8px 0 0" }, "Alasan masuk daftar: " + w.alasanBagus.slice(0, 3).join(" · ")) : null),
+    el("div", { class: "laci-kolom" },
+      el("h4", null, "🪙 Beli ini"),
+      selLaci("Token", "$" + (b.simbol ?? singkat(b.ca, 4)) + " · " + (NAMA_CHAIN[b.chain] ?? b.chain)), selLaci("Ukuran beli", b.usd != null ? usd(b.usd) : "—"),
+      selLaci("MC masuk", mcRingkas(b.mcMasuk)), selLaci("MC kini", mcRingkas(b.mcKini) + (b.mcKiniPada ? " · " + laluKapan(b.mcKiniPada) + " lalu" : "")),
+      selLaci("Perubahan", b.untungPct == null ? "—" : tandaPct(b.untungPct), b.untungPct == null ? "" : b.untungPct >= 0 ? "positif" : "negatif"),
+      selLaci("Waktu", waktuPenuh(b.ts)), selLaci("Sumber", NAMA_SUMBER_BELI[b.sumber] ?? b.sumber), b.kolHandle ? selLaci("KOL", "@" + b.kolHandle) : null,
+      b.thesis ? el("div", { class: "laci-thesis" }, el("b", null, "💭 @" + b.thesis.handle + ": "), b.thesis.teks) : null,
+      barisCa(b.chain, b.ca),
+      el("div", { class: "laci-aksi" }, aksiCek(b.chain, b.ca))));
 }
 
 // ---------- Pengaturan (hanya baca, /api/v2/config daftar izin) ----------
