@@ -8,6 +8,9 @@ import type Database from "better-sqlite3";
 import type { SebutX } from "./xSebut.js";
 
 const AWALAN = "kol_call_masuk_";
+// Rentang kunci [AWALAN, AWALAN_ATAS) memakai PK kv; `key LIKE` memindai seluruh kv (±350 rb baris, 0,9 dtk). Sama dengan
+// rentangAwalan() di db/database.ts — ditulis langsung supaya modul ini tetap bebas impor DB (dipakai alat proses terpisah).
+const AWALAN_ATAS = "kol_call_masuk`";
 const CA_EVM = /\b0x[a-fA-F0-9]{40}\b/g;
 const CA_SOL = /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g;
 const TICKER = /\$([A-Za-z][A-Za-z0-9]{1,14})\b/g;
@@ -41,7 +44,7 @@ export function tulisPostingAgen(db: Database.Database, daftar: Array<Partial<Po
 /** Dipanggil job kol-call (bot): ambil SEMUA kiriman agen lalu hapus kuncinya → peta handle → posting. */
 export function ambilPostingAgen(db: Database.Database): Map<string, SebutX[]> {
   const out = new Map<string, SebutX[]>();
-  const rows = db.prepare("SELECT key, value FROM kv WHERE key LIKE ? ORDER BY key").all(`${AWALAN}%`) as Array<{ key: string; value: string }>;
+  const rows = db.prepare("SELECT key, value FROM kv WHERE key >= ? AND key < ? ORDER BY key").all(AWALAN, AWALAN_ATAS) as Array<{ key: string; value: string }>;
   const hapus = db.prepare("DELETE FROM kv WHERE key = ?");
   for (const r of rows) {
     let arr: SebutX[] = [];

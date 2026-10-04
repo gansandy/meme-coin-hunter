@@ -109,7 +109,7 @@ async function main(): Promise<void> {
     registerJob("pemimpin", () => 60 * 60_000, async () => {
       if (!getConfig().pemimpin.aktif) return;
       const m = await import("./belajar/pemimpin.js");
-      m.pemimpinTick();
+      await m.pemimpinTick();
       if (getConfig().pemimpin.laporanJam) { const { notify } = await import("./events.js"); notify(m.ringkasJam()); }
     }, { runImmediately: true });
     // PEMBACA WHATSAPP (23 Sep 2026): hanya bila wa.aktif & sesi login ada. Gagal tidak boleh mengganggu bot.
@@ -241,7 +241,7 @@ async function main(): Promise<void> {
     registerJob("kol-rapor", () => 60 * 60_000, async () => {
       if (!getConfig().conviction.aktif) return;
       const { raporKolTick } = await import("./belajar/kolRapor.js");
-      raporKolTick();
+      await raporKolTick();
     }, { runImmediately: true });
     // SINYAL CONVICTION (23 Sep 2026): alert KOL copyfomo → pemicu averaging/konfluensi/KOL bagus → saringan → kartu
     // topik 💎 CONVICTION. Tiap 10 dtk + saringan paralel → kartu tiba ±5–15 dtk sesudah alert.

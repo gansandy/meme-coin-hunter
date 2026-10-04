@@ -15,10 +15,12 @@
 //   2. sinyal abort diteruskan ke fn tick (kolektor bisa membatalkan fetch-nya sendiri);
 //   3. statistik per job tercatat: hang, gagal beruntun, p50/p95 durasi, umur tick terakhir;
 //   4. lag event loop terukur — blok sinkron panjang muncul sebagai sampel lag, bukan hilang diam-diam;
-//   5. job ANALITIK BERAT berjalan satu per satu, dan job real-time tidak ikut antre di belakangnya.
+//   5. job ANALITIK BERAT berjalan satu per satu, dan job real-time tidak ikut antre di belakangnya;
+//   6. (4 Okt 2026) fase jadwal tersebar: job berinterval sama tidak lagi menyala di detik yang sama, dan job
+//      runImmediately berinterval panjang mulai bergiliran — bukan semuanya di detak pertama sesudah restart.
 import {
   registerJob, startScheduler, stopScheduler, ringkasJob, statLoop, teksJobs,
-  resetSchedulerUntukUji, detakSekaliUntukUji,
+  resetSchedulerUntukUji, detakSekaliUntukUji, sebarFaseUntukUji,
 } from "../scheduler.js";
 
 let gagal = 0;
@@ -133,11 +135,51 @@ async function uji4_jobBeratTidakMenyanderaRealtime(): Promise<void> {
   resetSchedulerUntukUji();
 }
 
+async function uji6_faseTersebar(): Promise<void> {
+  console.log("\n== 6. fase jadwal tersebar (lag event loop 4 Okt 2026) ==");
+  resetSchedulerUntukUji();
+  const kosong = async (): Promise<void> => {};
+  const lima = ["buku-call-hasil", "kawanan-dompet-nilai", "uji-kertas-nilai", "riset-np", "tangga-kol", "buku-call-wallet", "pembaca-alpha", "usepaid", "dompet-pnl"];
+  for (const n of lima) registerJob(n, () => 300_000, kosong);
+  for (let i = 0; i < 15; i++) registerJob(`menit-${i}`, () => 60_000, kosong);
+  for (const n of ["kol-fomo-leaderboard", "pemimpin", "kol-rapor", "label-sinyal", "papan-rotasi"]) registerJob(n, () => 3_600_000, kosong, { runImmediately: true });
+  registerJob("degentape", () => 20_000, kosong, { runImmediately: true });
+  const tDaftar = Date.now();
+  registerJob("rh-swap", () => 2_000, kosong);
+  registerJob("analitik", () => 600_000, kosong, { runImmediately: true, berat: true });
+  const now = 1_000_000_000;
+  const p = sebarFaseUntukUji(now);
+  const detik = (n: string): number => Math.round((p.get(n)! - now) / 1000);
+  const t5 = lima.map(detik);
+  harap(new Set(t5).size === lima.length, "9 job 5-menit menyala di detik BERBEDA", t5.join(","));
+  harap(Math.min(...t5) > 0 && Math.max(...t5) <= 300, "semuanya tetap di dalam satu interval pertama", t5.join(","));
+  harap(Math.max(...t5) - Math.min(...t5) >= 200, "tersebar ≥ 200 dtk (langkah 30 dtk), bukan menumpuk", t5.join(","));
+  const t1 = Array.from({ length: 15 }, (_, i) => detik(`menit-${i}`));
+  harap(new Set(t1).size === 15 && Math.max(...t1) - Math.min(...t1) >= 50, "15 job 1-menit tersebar di sepanjang menit", t1.join(","));
+  const tr = ["kol-fomo-leaderboard", "pemimpin", "kol-rapor", "label-sinyal", "papan-rotasi"].map(detik);
+  harap(tr.join(",") === "15,30,45,60,75", "runImmediately berinterval panjang mulai bergiliran tiap 15 dtk", tr.join(","));
+  harap(detik("degentape") === 0, "kolektor real-time runImmediately tetap menyala di detak pertama");
+  harap(Math.abs(p.get("rh-swap")! - (tDaftar + 2_000)) < 1_000, "job interval < 60 dtk tidak digeser (tetap lastRun pendaftaran)");
+  harap(detik("analitik") === 0, "job berat (mutex) tidak digeser");
+  // perilaku nyata: detak pertama hanya menjalankan yang memang dijadwalkan sekarang
+  let jalan = 0;
+  resetSchedulerUntukUji();
+  for (const n of ["a", "b", "c"]) registerJob(n, () => 3_600_000, async () => { jalan++; }, { runImmediately: true });
+  sebarFaseUntukUji(Date.now());
+  detakSekaliUntukUji();
+  harap(jalan === 0, "tiga job runImmediately jam-an tidak menyala bersamaan di detak pertama", `jalan=${jalan}`);
+  detakSekaliUntukUji(Date.now() + 15_500);
+  harap(jalan === 1, "giliran pertama menyala ±15 dtk kemudian", `jalan=${jalan}`);
+  await tidur(20);
+  resetSchedulerUntukUji();
+}
+
 async function main(): Promise<void> {
   await uji1_watchdogMelepasTickMenggantung();
   await uji2_statistikTercatat();
   await uji3_lagEventLoop();
   await uji4_jobBeratTidakMenyanderaRealtime();
+  await uji6_faseTersebar();
   console.log(gagal === 0 ? "\n✅ semua uji scheduler lulus" : `\n❌ ${gagal} uji GAGAL`);
   process.exit(gagal === 0 ? 0 : 1);
 }

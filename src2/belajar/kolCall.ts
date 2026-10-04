@@ -666,10 +666,12 @@ export async function resolusiToken(
   // 1) token yang sudah dikenal bot. Simbol memecoin sering kembar di banyak chain, jadi kandidat DIPILIH,
   //    bukan sekadar "yang paling likuid": bila KOL menyebut zona mcap, token yang mcap-nya jauh dari zona itu
   //    hampir pasti token kembar (kasus nyata: $OPTIMUS Robinhood $5 jt vs $OPTIMUS Solana $75 rb).
+  // `lower(symbol) = lower(?)` (4 Okt 2026, lag event loop): syarat yang TERSIRAT oleh UPPER(symbol) = ticker ASCII, ditambahkan
+  // hanya supaya idx_tokens_lower_symbol terpakai — tanpa itu UPPER(symbol) memindai ±10 jt baris tokens (0,25–8,6 dtk).
   const kandidat = db.prepare(
-    `SELECT * FROM tokens WHERE UPPER(symbol) = ? ${saringChain ? "AND chain = ?" : ""}
+    `SELECT * FROM tokens WHERE lower(symbol) = lower(?) AND UPPER(symbol) = ? ${saringChain ? "AND chain = ?" : ""}
      ORDER BY COALESCE(liquidity_usd, 0) DESC LIMIT 12`,
-  ).all(...(saringChain ? [ticker.toUpperCase(), saringChain] : [ticker.toUpperCase()])) as TokenRow[];
+  ).all(...(saringChain ? [ticker.toUpperCase(), ticker.toUpperCase(), saringChain] : [ticker.toUpperCase(), ticker.toUpperCase()])) as TokenRow[];
   const terbaik = pilihKandidat(kandidat, { chainPetunjuk, zonaHi: opsi.zonaHi ?? null });
   if (terbaik) return dariRow(terbaik, now);
 
@@ -902,9 +904,9 @@ export async function resolusiSebutan(
   // 2) sudah dikenal bot → jalur lama (pilihKandidat), tanpa jaringan sama sekali
   const saringChain = o.chainPasti ? chainPetunjuk : null;
   const rows = db.prepare(
-    `SELECT * FROM tokens WHERE UPPER(symbol) = ? ${saringChain ? "AND chain = ?" : ""}
+    `SELECT * FROM tokens WHERE lower(symbol) = lower(?) AND UPPER(symbol) = ? ${saringChain ? "AND chain = ?" : ""}
      ORDER BY COALESCE(liquidity_usd, 0) DESC LIMIT 12`,
-  ).all(...(saringChain ? [tick, saringChain] : [tick])) as TokenRow[];
+  ).all(...(saringChain ? [tick, tick, saringChain] : [tick, tick])) as TokenRow[];
   const terbaik = pilihKandidat(rows, { chainPetunjuk, zonaHi: o.zonaHi ?? null });
   if (terbaik) {
     const semua: KandidatSebutan[] = rows.map((r) => ({

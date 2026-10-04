@@ -1,0 +1,12 @@
+-- 172: indeks untuk kueri penyebab "Lag event loop" (4 Okt 2026, log server: lonjakan 10–26 dtk tiap 5 mnt).
+--
+-- riset-np (tiap 5 mnt): SELECT count(*) FROM riset_np WHERE mek = 'masuk' AND pertama_pada > ?
+--   tanpa indeks = pindai penuh ±28 rb baris gemuk (kolom JSON besar) → 1,5–2,5 dtk event loop berhenti per tick.
+--   Indeks PARSIAL (mek IS NOT NULL ±335 baris): `mek = 'masuk'` menyiratkan mek IS NOT NULL, jadi perencana memakainya.
+--   Biaya bangun = satu pemindaian riset_np (±2,5 dtk diukur dingin di server), sekali saja saat migrasi; tabel kecil,
+--   bukan tabel multi-GB.
+--
+-- Perbaikan lain di paket yang sama TIDAK butuh indeks baru (kueri ditulis ulang agar memakai indeks yang sudah ada):
+-- tokens tanpa chain (chain IN daftar chain), wb_tape (INDEXED BY idx_wb_tape_wallet), kv (rentang kunci, bukan LIKE),
+-- sumber_china (sumber = '985monitor'), buku_call top-tier (+sumber), buku_call_wallet pra_pump (CTE termaterialisasi).
+CREATE INDEX IF NOT EXISTS idx_riset_np_mek_pertama ON riset_np(mek, pertama_pada) WHERE mek IS NOT NULL;

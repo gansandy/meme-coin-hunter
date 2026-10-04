@@ -50,7 +50,10 @@ export function daftarAnggota(): { klan: string; anggota: Set<string>; tambahan:
   const anggota = new Set<string>();
   let klan = cfg.namaKlan;
   try {
-    const rows = db.prepare("SELECT handle, json_mentah FROM sumber_china WHERE jenis = 'alliance'").all() as Array<{ handle: string; json_mentah: string }>;
+    // sumber = '985monitor' (4 Okt 2026, lag event loop): jenis 'alliance' HANYA ditulis collectors/monitor985.ts (277 baris,
+    // semuanya 985monitor). Tanpa sumber, jenis saja tidak bisa memakai idx_sumber_china_jenis (sumber, jenis, pada) →
+    // pindai ±1 jt baris (0,8–1,4 dtk event loop berhenti, berulang tiap menit). Dengan sumber: pencarian indeks, 7 ms.
+    const rows = db.prepare("SELECT handle, json_mentah FROM sumber_china WHERE sumber = '985monitor' AND jenis = 'alliance'").all() as Array<{ handle: string; json_mentah: string }>;
     const perKlan = new Map<string, { pnl: number; anggota: Set<string> }>();
     for (const r of rows) {
       let j: Record<string, unknown> = {};

@@ -1,6 +1,6 @@
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
 import type { Chain } from "../collectors/types.js";
-import { getDb, kvSet } from "../db/database.js";
+import { getDb, kvSet, rentangAwalan } from "../db/database.js";
 import { getTokenByAddress, upsertToken, type TokenRow } from "../db/repos.js";
 import { logger } from "../util/logger.js";
 import { catatSinyal } from "./sinyal.js";
@@ -103,7 +103,7 @@ export function bacaCallSmartMoney(
 // Versi dengan waktu call — dipakai kandidat untuk memutar antrean (yang sudah ditolak
 // SETELAH call-nya tidak dinilai ulang tiap siklus).
 export function daftarCallSmartMoneyDetail(maksUmurMs = 6 * 3_600_000): Array<{ id: number; pada: number; sumber: string | null }> {
-  const rows = getDb().prepare("SELECT key, value FROM kv WHERE key LIKE 'call_smart_%'").all() as Array<{ key: string; value: string }>;
+  const rows = getDb().prepare("SELECT key, value FROM kv WHERE key >= ? AND key < ?").all(...rentangAwalan("call_smart_")) as Array<{ key: string; value: string }>;
   const out: Array<{ id: number; pada: number; sumber: string | null }> = [];
   for (const r of rows) {
     try {
@@ -115,7 +115,7 @@ export function daftarCallSmartMoneyDetail(maksUmurMs = 6 * 3_600_000): Array<{ 
 }
 
 export function daftarCallSmartMoney(maksUmurMs = 6 * 3_600_000): number[] {
-  const rows = getDb().prepare("SELECT key, value FROM kv WHERE key LIKE 'call_smart_%'").all() as Array<{ key: string; value: string }>;
+  const rows = getDb().prepare("SELECT key, value FROM kv WHERE key >= ? AND key < ?").all(...rentangAwalan("call_smart_")) as Array<{ key: string; value: string }>;
   const out: number[] = [];
   for (const r of rows) {
     try {

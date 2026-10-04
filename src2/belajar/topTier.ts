@@ -92,6 +92,14 @@ export function susunKartuTopTier(d: DataKartuTopTier): string {
 type SaringFn = (chain: string, ca: string, nowMs: number) => Promise<HasilSaringan>;
 
 /** Job top-tier (10 dtk). `deps.saring` = DI untuk uji (registerJob memanggil tanpa argumen). */
+// Baris buku_call baru sesudah kursor (diekspor untuk uji EXPLAIN, src2/alat/uji-lag-event-loop.ts).
+// `+sumber` (4 Okt 2026, lag event loop): tanpa "+" perencana memakai idx_buku_call_sumber → memindai SEMUA baris tiga
+// sumber itu (ratusan ribu) lalu mengurutkan ulang, tiap 10 dtk (0,1 dtk hangat, 1,7–2,8 dtk dingin). Dengan "+" kursor id
+// memakai rowid (id > ?) dan berhenti di LIMIT — hasil sama (diukur 138 ms → 1 ms).
+export const SQL_TOP_TIER_BARU =
+  `SELECT id, sumber, msg_id, caller, chain, ca, pada, mc_teks, teks FROM buku_call
+     WHERE id > ? AND aksi = 'buy' AND chain IS NOT NULL AND +sumber IN ('copyfomo','fomoleaderboardfeed','degentape') ORDER BY id LIMIT 2000`;
+
 export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn } = {}): Promise<{ baru: number; kartu: number; ditolak: number; bukanRoster: number }> {
   const cfg = getConfig().topTier;
   const out = { baru: 0, kartu: 0, ditolak: 0, bukanRoster: 0 };
@@ -99,10 +107,7 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
   const db = getDb();
   const kursor = Number(kvGet("toptier_kursor") ?? NaN);
   if (!Number.isFinite(kursor)) { kvSet("toptier_kursor", String((db.prepare("SELECT MAX(id) m FROM buku_call").get() as { m: number | null }).m ?? 0)); return out; }
-  const rows = db.prepare(
-    `SELECT id, sumber, msg_id, caller, chain, ca, pada, mc_teks, teks FROM buku_call
-     WHERE id > ? AND aksi = 'buy' AND chain IS NOT NULL AND sumber IN ('copyfomo','fomoleaderboardfeed','degentape') ORDER BY id LIMIT 2000`,
-  ).all(kursor) as Baris[];
+  const rows = db.prepare(SQL_TOP_TIER_BARU).all(kursor) as Baris[];
   if (!rows.length) return out;
   kvSet("toptier_kursor", String(rows[rows.length - 1]!.id));
   const top = daftarTopTier();

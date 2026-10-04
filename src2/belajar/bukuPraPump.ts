@@ -648,8 +648,10 @@ export function beliDariSumber(db: Database.Database, chain: string, wallet: str
   if (chain === "robinhood") dorong(db.prepare("SELECT lower(token) ca, MIN(ts_ms) t FROM rh_tape WHERE lower(wallet) = ? AND ts_ms >= ? AND side = 'buy' GROUP BY lower(token)").all(wallet.toLowerCase(), sejak) as Array<{ ca: string; t: number }>, "rh_tape");
   // dt_tape: idx_dt_tape_wallet_ts (wallet_chain, ts)
   dorong(db.prepare("SELECT token ca, MIN(ts) t, chain FROM dt_tape WHERE wallet_chain = ? AND ts >= ? AND side = 'buy' AND kind = 'swap' GROUP BY chain, token").all(wallet, sejak) as Array<{ ca: string; t: number; chain: string }>, "dt_tape");
-  // wb_tape: idx_wb_tape_wallet (chain, wallet)
-  dorong(db.prepare("SELECT token_address ca, MIN(ts_ms) t FROM wb_tape WHERE chain = ? AND wallet = ? AND +ts_ms >= ? AND side = 'BUY' AND token_address IS NOT NULL GROUP BY token_address").all(chain, wallet, sejak) as Array<{ ca: string; t: number }>, "wb_tape");
+  // wb_tape: idx_wb_tape_wallet (chain, wallet) — DIPAKSA (4 Okt 2026). Tanpa statistik ANALYZE, perencana memilih
+  // idx_wb_tape_token (chain, token_address>NULL) karena sekaligus memenuhi GROUP BY → memindai SELURUH tape satu chain
+  // (10–20 dtk event loop berhenti per wallet di job pra-pump; diukur 18 dtk vs 41 ms dengan indeks wallet).
+  dorong(db.prepare("SELECT token_address ca, MIN(ts_ms) t FROM wb_tape INDEXED BY idx_wb_tape_wallet WHERE chain = ? AND wallet = ? AND +ts_ms >= ? AND side = 'BUY' AND token_address IS NOT NULL GROUP BY token_address").all(chain, wallet, sejak) as Array<{ ca: string; t: number }>, "wb_tape");
   // cepat_deteksi: idx_cepat_deteksi_wallet (migrasi 145)
   if (chain === "solana") dorong(db.prepare("SELECT token ca, MIN(COALESCE(waktu_blok, waktu_deteksi)) t FROM cepat_deteksi WHERE wallet = ? AND COALESCE(waktu_blok, waktu_deteksi) >= ? GROUP BY token").all(wallet, sejak) as Array<{ ca: string; t: number }>, "cepat");
   // kol_alert via handle: idx_kol_alert_handle
@@ -749,7 +751,8 @@ export async function percobaanTick(nowMs: number, deps: DepsPraPump | null, db:
     hasil.dinilai += nilaiPercobaanWallet(db, k.chain, k.wallet, nowMs);
     segar[`${k.chain}|${k.wallet}`] = nowMs;
     hasil.disegarkan++;
-    if (i % 5 === 4) await jeda();
+    // tiap wallet (bukan tiap 5): satu wallet aktif = kueri dt_tape per wallet 1,5–2 dtk dingin (4 Okt 2026, lag event loop)
+    await jeda();
   }
   kvSetJson("pra_pump_penyebut_segar", segar);
   kvSetJson("pra_pump_aktivitas_hari", akt);

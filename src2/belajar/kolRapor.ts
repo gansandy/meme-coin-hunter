@@ -9,6 +9,7 @@
 // Catatan jujur: ini POTENSI puncak, bukan PnL pengikut. Label = ringkasan kasar; teks kartu selalu memuat n.
 import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import { logger } from "../util/logger.js";
+import { buatNapas } from "../util/napas.js";
 
 export interface StatKol { n: number; nDinilai: number; pct2x: number | null; medPengikut: number | null; medPegangMnt: number | null; pctCepat: number | null; nJualTerukur: number; nBelumJual: number }
 export interface RaporKol extends StatKol { label: "bagus" | "sampah" | "cepatJual" | "netral" | "kurang"; teks: string; dihitung: number }
@@ -31,29 +32,54 @@ export function labelKol(s: StatKol, b = BATAS_RAPOR): Pick<RaporKol, "label" | 
 export interface BarisAksi { id: number; k: string; chain: string; ca: string; aksi: "buy" | "sell"; pada: number }
 
 /** FUNGSI MURNI: baris beli/jual (boleh tidak urut, backfill terlambat) → episode per (KOL, chain, token). */
-export function susunEpisode(rows: BarisAksi[]): Map<string, { k: string; idBeli: number; beli1: number; jual1: number | null }> {
-  const urut = [...rows].sort((a, b) => a.pada - b.pada || a.id - b.id);
-  const ep = new Map<string, { k: string; idBeli: number; beli1: number; jual1: number | null }>();
-  for (const r of urut) {
-    const kunci = `${r.k}|${r.chain}|${r.ca}`;
-    const e = ep.get(kunci);
-    if (r.aksi === "buy") { if (!e) ep.set(kunci, { k: r.k, idBeli: r.id, beli1: r.pada, jual1: null }); }
-    else if (e && e.jual1 === null && r.pada >= e.beli1) e.jual1 = r.pada; // jual sebelum beli pertama diabaikan
-  }
+type Episode = { k: string; idBeli: number; beli1: number; jual1: number | null };
+const urutAksi = (a: BarisAksi, b: BarisAksi): number => a.pada - b.pada || a.id - b.id;
+function langkahEpisode(ep: Map<string, Episode>, r: BarisAksi): void {
+  const kunci = `${r.k}|${r.chain}|${r.ca}`;
+  const e = ep.get(kunci);
+  if (r.aksi === "buy") { if (!e) ep.set(kunci, { k: r.k, idBeli: r.id, beli1: r.pada, jual1: null }); }
+  else if (e && e.jual1 === null && r.pada >= e.beli1) e.jual1 = r.pada; // jual sebelum beli pertama diabaikan
+}
+
+export function susunEpisode(rows: BarisAksi[]): Map<string, Episode> {
+  const ep = new Map<string, Episode>();
+  for (const r of [...rows].sort(urutAksi)) langkahEpisode(ep, r);
   return ep;
 }
 
-export function hitungRaporKol(nowMs = Date.now(), hari = 14): Record<string, RaporKol> {
+/** Sama persis dengan susunEpisode (urutan & aturan sama), menyerahkan event loop tiap 4.096 baris (±1 jt baris di job). */
+async function susunEpisodeBertahap(rows: BarisAksi[], napas: () => Promise<void>): Promise<Map<string, Episode>> {
+  const ep = new Map<string, Episode>();
+  const urut = [...rows].sort(urutAksi); // masukan sudah urut (pada, id) per potongan SQL → TimSort ±linear
+  for (let i = 0; i < urut.length; i++) { langkahEpisode(ep, urut[i]!); if ((i & 4095) === 4095) await napas(); }
+  return ep;
+}
+
+// LAG EVENT LOOP (4 Okt 2026): satu SELECT 14 hari buku_call (ratusan ribu baris degentape) dulu menghentikan event loop
+// 13–18 dtk tiap jam DAN tepat sesudah restart (job ini runImmediately). Kini dibaca per potongan 2 jam dengan napas di
+// sela potongan, di penyusunan episode, dan di loop episode. Isi baris identik (WHERE sama, potongan tidak tumpang-tindih, potongan terakhir
+// tanpa batas atas); urutan masukan tidak berpengaruh karena susunEpisode mengurutkan sendiri menurut (pada, id).
+const SQL_AKSI_KOL = `SELECT id, lower(caller) k, chain, ca, aksi, pada FROM buku_call
+     WHERE pada >= ? AND aksi IN ('buy','sell') AND chain IS NOT NULL AND sumber IN ('copyfomo','fomoleaderboardfeed','degentape')`;
+
+export async function hitungRaporKol(nowMs = Date.now(), hari = 14, napas: () => Promise<void> = buatNapas()): Promise<Record<string, RaporKol>> {
   const db = getDb();
-  const rows = db.prepare(
-    `SELECT id, lower(caller) k, chain, ca, aksi, pada FROM buku_call
-     WHERE pada >= ? AND aksi IN ('buy','sell') AND chain IS NOT NULL AND sumber IN ('copyfomo','fomoleaderboardfeed','degentape')`,
-  ).all(nowMs - hari * 86_400_000) as BarisAksi[];
-  const ep = susunEpisode(rows);
+  const LANGKAH = 2 * 3_600_000; // potongan terberat diukur 441 ms per 6 j (dingin) → 2 j ≈ 150 ms
+  const potong = db.prepare(`${SQL_AKSI_KOL} AND pada < ? ORDER BY pada, id`);
+  const ekor = db.prepare(`${SQL_AKSI_KOL} ORDER BY pada, id`);
+  const rows: BarisAksi[] = [];
+  let a = nowMs - hari * 86_400_000;
+  for (; a + LANGKAH <= nowMs; a += LANGKAH) {
+    for (const r of potong.all(a, a + LANGKAH) as BarisAksi[]) rows.push(r);
+    await napas();
+  }
+  for (const r of ekor.all(a) as BarisAksi[]) rows.push(r);
+  const ep = await susunEpisodeBertahap(rows, napas);
   const hasil = db.prepare("SELECT kelipatan_pengikut_24j kp FROM buku_call_hasil WHERE call_id = ?");
   const C = BATAS_RAPOR.cepatMenit * 60_000;
   const per = new Map<string, { n: number; kp: number[]; pegang: number[]; cepat: number; umurCukup: number; belum: number }>();
   for (const e of ep.values()) {
+    await napas();
     const p = per.get(e.k) ?? { n: 0, kp: [], pegang: [], cepat: 0, umurCukup: 0, belum: 0 };
     p.n++;
     if (e.jual1 !== null) p.pegang.push((e.jual1 - e.beli1) / 60_000); else p.belum++;
@@ -76,8 +102,8 @@ export function hitungRaporKol(nowMs = Date.now(), hari = 14): Record<string, Ra
   return out;
 }
 
-export function raporKolTick(nowMs = Date.now()): number {
-  const r = hitungRaporKol(nowMs);
+export async function raporKolTick(nowMs = Date.now()): Promise<number> {
+  const r = await hitungRaporKol(nowMs);
   kvSetJson("kol_rapor", r);
   const hitung: Record<string, number> = {};
   for (const x of Object.values(r)) hitung[x.label] = (hitung[x.label] ?? 0) + 1;

@@ -63,6 +63,19 @@ export function ambilPesanBaru(db: Database.Database, chat: string, batas: numbe
   const rows = db
     .prepare("SELECT id, pada, dari, teks, ca_json FROM dm_pantau WHERE dari LIKE ? AND id > ? ORDER BY id ASC LIMIT ?")
     .all(chat + "/%", kursor, batas) as BarisDm[];
+  // LAG EVENT LOOP (4 Okt 2026): kursor dulu hanya maju lewat simpanHasilBatch — chat yang SEPI (topfomoalerts: pesan
+  // terakhir ribuan id lalu) tidak pernah punya kursor, jadi TIAP tick (5 mnt) mengulang MAX(id) … dari LIKE (pindai
+  // dm_pantau ±3 dtk, event loop berhenti) lalu memindai ulang semua id sesudahnya. Bila tidak ada yang perlu diproses,
+  // kursor dimajukan di sini: tanpa baris cocok → ke MAX(id) dm_pantau (semua id sesudah kursor sudah terbukti bukan
+  // milik chat ini; better-sqlite3 sinkron, jadi tidak ada sisipan di antara dua kueri); hanya baris berteks kosong
+  // (yang memang selalu dibuang filter di bawah) → ke id terakhirnya. Hasil yang dikembalikan tidak berubah.
+  if (rows.length === 0 || rows.every((r) => (r.teks ?? "").trim().length === 0)) {
+    const maju = rows.length === 0
+      ? ((db.prepare("SELECT MAX(id) AS m FROM dm_pantau").get() as { m: number | null }).m ?? kursor)
+      : rows[rows.length - 1]!.id;
+    if (maju > kursor || kursorRaw == null) kvTulis(db, KV_KURSOR + chat, String(Math.max(maju, kursor)));
+    return [];
+  }
   return rows
     .filter((r) => (r.teks ?? "").trim().length > 0)
     .map((r) => ({
@@ -103,11 +116,20 @@ export function resolusiCaTerpotong(
   return null;
 }
 
+// Tanpa petunjuk chain (4 Okt 2026, lag event loop): `WHERE lower(address) = lower(?)` saja tidak bisa memakai indeks
+// mana pun (indeksnya (chain, lower(address))) → PINDAI PENUH tokens (±10 jt baris, 3,7–8,4 dtk event loop berhenti per
+// CA, beberapa kali tiap tick pembaca-alpha, dan mengusir cache halaman OS untuk kueri lain). chain NOT NULL, jadi
+// "chain IN (semua chain yang ada)" setara persis; daftar chain diambil lewat lompatan indeks (MIN(chain) > x, beberapa
+// pencarian indeks), lalu tiap chain satu pencarian idx_tokens_chain_lower_address.
+export const SQL_TOKEN_TANPA_CHAIN =
+  `WITH RECURSIVE c(x) AS (SELECT (SELECT MIN(chain) FROM tokens) UNION ALL SELECT (SELECT MIN(chain) FROM tokens WHERE chain > c.x) FROM c WHERE c.x IS NOT NULL)
+   SELECT id, chain FROM tokens WHERE chain IN (SELECT x FROM c WHERE x IS NOT NULL) AND lower(address) = lower(?) ORDER BY id ASC LIMIT 2`;
+
 function cariTokenId(db: Database.Database, ca: string, chain: ChainAlpha | null): { id: number; chain: string } | null {
   const evm = ca.startsWith("0x");
   const rows = (chain
     ? db.prepare("SELECT id, chain FROM tokens WHERE chain = ? AND lower(address) = lower(?) LIMIT 1").all(chain, ca)
-    : db.prepare("SELECT id, chain FROM tokens WHERE lower(address) = lower(?) ORDER BY id ASC LIMIT 2").all(ca)) as Array<{ id: number; chain: string }>;
+    : db.prepare(SQL_TOKEN_TANPA_CHAIN).all(ca)) as Array<{ id: number; chain: string }>;
   if (rows.length === 0) return null;
   // EVM tanpa petunjuk chain: alamat sama bisa ada di beberapa chain (deploy CREATE2) — ambil yang pertama tercatat
   if (!chain && evm && rows.length > 1) logger.debug(`pembaca alpha: ${ca.slice(0, 10)}… ada di >1 chain, dipakai ${rows[0]!.chain}`);

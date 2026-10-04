@@ -131,6 +131,20 @@ async function panggil<T>(ang: Anggaran, fn: () => Promise<T>): Promise<T | null
   try { return await fn(); } catch (err) { logger.warn({ err: String(err) }, "buku-call-wallet: panggilan GMGN gagal"); return null; } finally { await tunggu(getConfig().bukuCall.jedaGmgnMs); }
 }
 
+// Kandidat pra-pump (bagian C bukuCallWalletTick). Diekspor untuk uji EXPLAIN/kesetaraan (src2/alat/uji-lag-event-loop.ts).
+// MIN(bc.pada) di daftar SELECT → SQLite mengambil kolom lain dari baris call PALING AWAL per CA.
+// CROSS JOIN memaksa hasil (±1k baris) jadi loop luar; dulu SQLite memindai buku_call (180k) + subquery per baris = 98 dtk
+// event loop berhenti (24 Sep 04:34). Sekarang ±70 ms.
+// 4 Okt 2026 (lag event loop, server): NOT EXISTS berkorelasi menelusuri SEMUA baris buku_call ber-CA sama (CA populer
+// degentape = ribuan baris) untuk tiap ±4,4 rb baris pump → 2,5–6,9 dtk tiap 5 mnt. Himpunan (chain, ca) yang sudah
+// dicek pra_pump (±1,8 rb) kini dimaterialisasi SEKALI lalu dicocokkan lewat indeks otomatis — hasil sama, 2,8 dtk → 35 ms.
+export const SQL_CALL_PRA_PUMP =
+  `WITH sudah AS MATERIALIZED (SELECT DISTINCT b2.chain, b2.ca FROM buku_call_wallet_cek c JOIN buku_call b2 ON b2.id = c.call_id WHERE c.peran = 'pra_pump')
+     SELECT bc.id, bc.caller, bc.chain, bc.ca, h.ts_mulai_pump pump, MIN(bc.pada) p0 FROM buku_call_hasil h CROSS JOIN buku_call bc ON bc.id = h.call_id
+     WHERE h.ts_mulai_pump IS NOT NULL AND bc.chain IS NOT NULL AND h.ts_mulai_pump <= ?
+       AND NOT EXISTS (SELECT 1 FROM sudah s WHERE s.chain = bc.chain AND s.ca = bc.ca)
+     GROUP BY bc.chain, bc.ca ORDER BY pump DESC LIMIT 30`;
+
 export async function bukuCallWalletTick(nowMs = Date.now()): Promise<{ token: number; praCall: number; praPump: number; ssw: number; panggilan: number }> {
   const cfgB = getConfig().bukuCall, cfg = cfgB.wallet;
   const out = { token: 0, praCall: 0, praPump: 0, ssw: 0, panggilan: 0 };
@@ -213,16 +227,7 @@ export async function bukuCallWalletTick(nowMs = Date.now()): Promise<{ token: n
   }
 
   // ---- C. pra-pump: call yang sudah punya ts_mulai_pump (sentuh 2×), sekali per CA (call paling awal) ----
-  const callPump = db.prepare(
-    // MIN(bc.pada) di daftar SELECT → SQLite mengambil kolom lain dari baris call PALING AWAL per CA.
-    // CROSS JOIN memaksa hasil (±1k baris) jadi loop luar; dulu SQLite memindai buku_call (180k) + subquery per baris = 98 dtk
-    // event loop berhenti (24 Sep 04:34). Sekarang ±70 ms.
-    `SELECT bc.id, bc.caller, bc.chain, bc.ca, h.ts_mulai_pump pump, MIN(bc.pada) p0 FROM buku_call_hasil h CROSS JOIN buku_call bc ON bc.id = h.call_id
-     WHERE h.ts_mulai_pump IS NOT NULL AND bc.chain IS NOT NULL AND h.ts_mulai_pump <= ?
-       AND NOT EXISTS (SELECT 1 FROM buku_call_wallet_cek c JOIN buku_call b2 ON b2.id = c.call_id
-                       WHERE c.peran = 'pra_pump' AND b2.chain = bc.chain AND b2.ca = bc.ca)
-     GROUP BY bc.chain, bc.ca ORDER BY pump DESC LIMIT 30`,
-  ).all(nowMs - 30 * 60_000) as Array<{ id: number; caller: string; chain: string; ca: string; pump: number }>;
+  const callPump = db.prepare(SQL_CALL_PRA_PUMP).all(nowMs - 30 * 60_000) as Array<{ id: number; caller: string; chain: string; ca: string; pump: number }>;
   for (const c of callPump) {
     const tr = await traderUntuk(c.chain, c.ca);
     if (tr === null) break;

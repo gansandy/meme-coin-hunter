@@ -201,3 +201,15 @@ export function kvGetJson<T>(key: string, fallback: T): T {
 export function kvSetJson(key: string, value: unknown): void {
   kvSet(key, JSON.stringify(value));
 }
+
+/**
+ * Rentang kunci kv berawalan `awalan`: `[awalan, batasAtas)` untuk `WHERE key >= ? AND key < ?` (4 Okt 2026, lag event loop).
+ * `key LIKE 'awalan%'` TIDAK bisa memakai primary key kv (LIKE tidak peka huruf besar/kecil, kolom ber-collation BINARY)
+ * → pindai seluruh kv (±350 rb baris, 2,1–2,6 dtk event loop berhenti tiap menit di refresh-panas sesudah cache halaman
+ * terusir). Rentang memakai sqlite_autoindex_kv_1 (6 ms). Catatan: `_` di LIKE adalah wildcard; rentang mencocokkan
+ * awalan HARFIAH — di produksi jumlah barisnya identik (dicek 4 Okt: runner_ 2.465 = 2.465, call_smart_ 5.248 = 5.248).
+ */
+export function rentangAwalan(awalan: string): [string, string] {
+  if (!awalan) throw new Error("rentangAwalan: awalan kosong");
+  return [awalan, awalan.slice(0, -1) + String.fromCharCode(awalan.charCodeAt(awalan.length - 1) + 1)];
+}

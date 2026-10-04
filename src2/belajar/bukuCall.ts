@@ -21,6 +21,7 @@ import type { Chain } from "../collectors/types.js";
 import { getConfig } from "../config.js";
 import { fetchKlineOpenRentang, jumlahHalamanKline, type ResolusiKline } from "../collectors/gmgnOpen.js";
 import { logger } from "../util/logger.js";
+import { buatNapas } from "../util/napas.js";
 
 // ---------- util kecil ----------
 export const normCaller = (s: string | null | undefined): string => String(s ?? "").replace(/^@/, "").trim().toLowerCase();
@@ -376,7 +377,7 @@ export async function bukuCallTick(): Promise<RingkasBukuCallTick> {
 const tunggu = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 
-interface Kandidat { id: number; chain: string; ca: string; pada: number }
+export interface Kandidat { id: number; chain: string; ca: string; pada: number }
 
 /** Harga pada/sesudah `targetMs` dari lilin (candle.ts dalam DETIK): open lilin yang memuat waktu, tanpa look-ahead. */
 // PERBAIKAN 23 Sep 2026 (validasi vs GeckoTerminal): dulu diambil OPEN lilin PERTAMA dengan ts ≥ target — untuk call di
@@ -536,20 +537,23 @@ export function hitungHasilDariLilin(
   };
 }
 
-export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanGmgn: number }> {
-  const cfg = getConfig().bukuCall;
-  if (!cfg.aktif) return { dinilai: 0, panggilanGmgn: 0 };
-  const db = getDb();
-  const now = Date.now();
-  const batasNilai = now - cfg.nilaiSetelahJam * 3_600_000;
-  const batasPerbarui = now - cfg.perbaruiSetelahJam * 3_600_000;
+/** Kandidat penilaian harga (≤ 500, terbaru dulu) — diekspor untuk uji kesetaraan (src2/alat/uji-lag-event-loop.ts). */
+export async function kandidatPenilaian(
+  db: ReturnType<typeof getDb>, now: number, opt: { nilaiSetelahJam: number; perbaruiSetelahJam: number }, napas: () => Promise<void> = buatNapas(),
+): Promise<Kandidat[]> {
+  const batasNilai = now - opt.nilaiSetelahJam * 3_600_000;
+  const batasPerbarui = now - opt.perbaruiSetelahJam * 3_600_000;
 
   // PENILAIAN BERTAHAP (pemilik 23 Sep: "call baru kenapa dinilainya 24 jam? kan sudah basi"): nilai pertama sesudah
   // `nilaiSetelahJam` (default 1 j), lalu dinilai ULANG hanya saat melewati patokan berikutnya 6 j / 24 j / 72 j — bukan tiap tick.
   // Call baru (≤ 72 j) didahulukan, tumpukan riwayat lama sesudahnya.
   const H = 3_600_000;
   const lewat = (jam: number) => `(h.dinilai_pada - bc.pada < ${jam * H} AND @now - bc.pada >= ${jam * H})`;
-  const kandidat = db
+  // LAG EVENT LOOP (4 Okt 2026): satu kueri 10 hari = 0,75–3,3 dtk event loop berhenti tiap 5 mnt (log server). Kueri yang SAMA
+  // kini dijalankan per potongan 12 jam MUNDUR dari batasNilai, napas di sela potongan, berhenti begitu 500 terkumpul. Urutan
+  // ORDER BY di bawah setara `bc.pada DESC` (jenis_caller selalu ≠ 'wallet' di sini; pada ≥ batasPerbarui ⇔ pada lebih besar),
+  // jadi potongan menurun yang disambung = urutan global lama, LIMIT diterapkan kumulatif. Batas bawah asli tetap di SQL.
+  const stKandidat = db
     .prepare(
       `SELECT bc.id, bc.chain, bc.ca, bc.pada FROM buku_call bc
        LEFT JOIN buku_call_hasil h ON h.call_id = bc.id
@@ -559,12 +563,29 @@ export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanG
          -- 2 Okt 2026 (profil CPU): tanpa batas bawah kueri ini memindai 918 rb baris + subkueri berkorelasi (±10 dtk CPU tiap 5 mnt,
          -- event loop tersendat). Patokan terakhir 168 j → call > 10 hari tidak akan dinilai lagi.
          AND bc.pada >= @batasBawah AND bc.pada <= @batasNilai AND bc.chain IS NOT NULL
+         AND bc.pada > @lo AND bc.pada <= @hi
          -- call jenis wallet (degentape, ±75 rb/hari) tidak pernah terjangkau LIMIT 500 → dikeluarkan dari pemindaian (indeks 164)
          AND bc.jenis_caller IN ('kol_teks', 'manusia', 'bot')
          AND (h.call_id IS NULL OR (h.cakupan != 'lengkap' AND (${lewat(6)} OR ${lewat(24)} OR ${lewat(72)} OR ${lewat(168)})))
-       ORDER BY (bc.jenis_caller != 'wallet') DESC, (bc.pada >= @batasPerbarui) DESC, bc.pada DESC LIMIT 500`,
-    )
-    .all({ now, batasNilai, batasPerbarui, batasBawah: now - 10 * 86_400_000 }) as Kandidat[];
+       ORDER BY (bc.jenis_caller != 'wallet') DESC, (bc.pada >= @batasPerbarui) DESC, bc.pada DESC LIMIT @sisa`,
+    );
+  const batasBawah = now - 10 * 86_400_000;
+  const kandidat: Kandidat[] = [];
+  for (let hi = batasNilai; hi >= batasBawah && kandidat.length < 500;) {
+    const lo = Math.max(hi - 12 * H, batasBawah - 1); // (lo, hi]; potongan terakhir dibatasi `pada >= batasBawah` di SQL
+    for (const r of stKandidat.all({ now, batasNilai, batasPerbarui, batasBawah, lo, hi, sisa: 500 - kandidat.length }) as Kandidat[]) kandidat.push(r);
+    hi = lo;
+    await napas();
+  }
+  return kandidat;
+}
+
+export async function bukuCallHasilTick(): Promise<{ dinilai: number; panggilanGmgn: number }> {
+  const cfg = getConfig().bukuCall;
+  if (!cfg.aktif) return { dinilai: 0, panggilanGmgn: 0 };
+  const db = getDb();
+  const now = Date.now();
+  const kandidat = await kandidatPenilaian(db, now, cfg);
   if (kandidat.length === 0) return { dinilai: 0, panggilanGmgn: 0 };
 
   const cache = new Map<string, Array<{ ts: number; open: number; high: number; low: number; close: number }>>();

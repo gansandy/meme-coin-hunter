@@ -41,12 +41,30 @@ async function saldoMentah(chain: string, wallet: string, token: string): Promis
   return ethCall(chain, token, "0x70a08231" + wallet.toLowerCase().replace(/^0x/, "").padStart(64, "0"));
 }
 
+// Alamat dt_tape per (handle, chain) di-cache 10 mnt (4 Okt 2026, lag event loop): DISTINCT … LIMIT 3 memindai SEMUA baris
+// tape handle itu bila dompetnya < 3 (kasus umum) — 0,4–1,5 dtk event loop berhenti PER handle, sampai 6 handle per kartu
+// conviction (teksSisaBanyak), tepat di jalur pengiriman kartu. Dompet KOL di tape nyaris tidak pernah berubah.
+const TTL_DOMPET_TAPE_MS = 10 * 60_000;
+const cacheDompetTapePerDb = new WeakMap<Database.Database, Map<string, { pada: number; w: string[] }>>();
+function dompetTape(db: Database.Database, handle: string, chain: string): string[] {
+  let cacheDompetTape = cacheDompetTapePerDb.get(db);
+  if (!cacheDompetTape) { cacheDompetTape = new Map(); cacheDompetTapePerDb.set(db, cacheDompetTape); }
+  const k = `${chain}|${handle}`, now = Date.now(), c = cacheDompetTape.get(k);
+  if (c && now - c.pada < TTL_DOMPET_TAPE_MS) return c.w;
+  let w: string[] = [];
+  try { w = (db.prepare("SELECT DISTINCT wallet_chain w FROM dt_tape WHERE handle = ? AND chain = ? AND wallet_chain IS NOT NULL LIMIT 3").all(handle, chain) as Array<{ w: string }>).map((r) => r.w); }
+  catch { return []; } // tabel belum ada / galat: jangan di-cache
+  cacheDompetTape.set(k, { pada: now, w });
+  if (cacheDompetTape.size > 2_000) for (const [kk, v] of cacheDompetTape) if (now - v.pada >= TTL_DOMPET_TAPE_MS) cacheDompetTape.delete(kk);
+  return w;
+}
+
 /** Dompet KOL per chain yang kita kenal (fomo_wallet terverifikasi + alamat asli di tape degentape). */
 export function walletKol(db: Database.Database, handle: string, chain: string): string[] {
   const w = new Set<string>();
   const aman = <T>(fn: () => T[]): T[] => { try { return fn(); } catch { return []; } };
   for (const r of aman(() => db.prepare("SELECT wallet FROM fomo_wallet WHERE lower(handle) = lower(?) AND chain = ?").all(handle, chain) as Array<{ wallet: string }>)) w.add(normAlamat(chain, r.wallet));
-  for (const r of aman(() => db.prepare("SELECT DISTINCT wallet_chain w FROM dt_tape WHERE handle = ? AND chain = ? AND wallet_chain IS NOT NULL LIMIT 3").all(handle, chain) as Array<{ w: string }>)) w.add(normAlamat(chain, r.w));
+  for (const x of dompetTape(db, handle, chain)) w.add(normAlamat(chain, x));
   return [...w].slice(0, 3);
 }
 

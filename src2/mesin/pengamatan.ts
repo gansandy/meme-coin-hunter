@@ -13,7 +13,7 @@ import {
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
 import type { Chain } from "../collectors/types.js";
 import { creditEarlyHoldersForToken } from "../belajar/walletrep.js";
-import { getDb, kvGet, kvSet } from "../db/database.js";
+import { getDb, kvGet, kvSet, rentangAwalan } from "../db/database.js";
 import { tokenBerAlertKol } from "../db/tokenAlert.js";
 import { isHostBanned } from "../util/http.js";
 import { logger } from "../util/logger.js";
@@ -80,7 +80,8 @@ export async function refreshPanasTick(): Promise<void> {
   const ids = new Set<number>();
   for (const p of db.prepare("SELECT token_id FROM positions WHERE status = 'OPEN'").all() as Array<{ token_id: number }>) ids.add(p.token_id);
   const runner: Array<{ id: number; skor: number }> = [];
-  for (const r of db.prepare("SELECT key, value FROM kv WHERE key LIKE 'runner_%' AND key NOT LIKE 'runner_alert_%' AND key NOT LIKE 'runner_terbukti_%'").all() as Array<{ key: string; value: string }>) {
+  // Rentang kunci (bukan LIKE) — memakai PK kv; LIKE memindai seluruh kv (2,1–2,6 dtk tiap menit di server). Lihat rentangAwalan.
+  for (const r of db.prepare("SELECT key, value FROM kv WHERE key >= ? AND key < ? AND key NOT LIKE 'runner_alert_%' AND key NOT LIKE 'runner_terbukti_%'").all(...rentangAwalan("runner_")) as Array<{ key: string; value: string }>) {
     try { const j = JSON.parse(r.value) as { pada: number; skor: number }; const id = Number(r.key.slice(7)); if (Number.isFinite(id) && j.pada >= sejak && j.skor >= 40) runner.push({ id, skor: j.skor }); } catch { /* abaikan */ }
   }
   for (const r of runner.sort((a, b) => b.skor - a.skor)) ids.add(r.id);
@@ -129,7 +130,7 @@ export async function refreshPanasTick(): Promise<void> {
   try {
     for (const id of tokenBerAlertKol(db, Date.now() - 24 * 3600e3).slice(0, 200)) ids.add(id);
   } catch { /* tabel belum ada */ }
-  for (const r of db.prepare("SELECT key FROM kv WHERE key LIKE 'call_smart_%'").all() as Array<{ key: string }>) ids.add(Number(r.key.slice(11)));
+  for (const r of db.prepare("SELECT key FROM kv WHERE key >= ? AND key < ?").all(...rentangAwalan("call_smart_")) as Array<{ key: string }>) ids.add(Number(r.key.slice(11)));
   // FOLLOW-UP PROSPEKTIF (18 Sep 2026, perintah Astra). Kandidat shadow ledger yang horizonnya BELUM lewat
   // tetap dipotret — TERMASUK yang DITOLAK. Tanpa ini kolektor berhenti memantau token yang ditolak dan
   // penyebutnya hancur: pada retro bundle 15 hari, 1.686 dari 1.891 token 'ditolak karena bundle' tidak punya

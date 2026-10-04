@@ -21,6 +21,7 @@ import { getConfig } from "../config.js";
 import { kunciCa } from "../pipa/identitas.js";
 import type { Chain } from "../collectors/types.js";
 import { logger } from "../util/logger.js";
+import { buatNapas } from "../util/napas.js";
 import { TOLERANSI_UNIT } from "./nilaiDompetChain.js";
 
 export const CHAIN_PEMENANG = ["solana", "robinhood"] as const;
@@ -131,6 +132,26 @@ export interface TokenPemenang { chain: string; ca: string; kelipatan: number; p
 
 /** Token Solana/Robinhood yang puncaknya ≥ kelipatanMin × harga call/alert pertama dalam hariMundur hari (lihat kepala berkas). */
 export function pilihTokenPemenang(nowMs: number, opt: { kelipatanMin: number; hariMundur: number }): TokenPemenang[] {
+  const g = langkahPemenang(nowMs, opt);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+
+/** Sama persis dengan pilihTokenPemenang, tetapi menyerahkan event loop di sela potongan waktu (dipakai job). */
+export async function pilihTokenPemenangBertahap(nowMs: number, opt: { kelipatanMin: number; hariMundur: number }, napas: () => Promise<void>): Promise<TokenPemenang[]> {
+  const g = langkahPemenang(nowMs, opt);
+  let r = g.next();
+  while (!r.done) { await napas(); r = g.next(); }
+  return r.value;
+}
+
+// LAG EVENT LOOP (4 Okt 2026): satu GROUP BY atas 14 hari buku_call ⋈ buku_call_hasil menghentikan event loop 5–9 dtk tiap
+// 30 mnt. Kueri yang SAMA kini dijalankan per potongan 6 jam (naik), `yield` di sela potongan. Potongan tidak tumpang-tindih,
+// jadi baris call pertama (MIN(pada)) per (chain, ca) = baris dari potongan PALING AWAL tempat (chain, ca) muncul; kolom
+// telanjang tetap dari baris MIN(pada) potongan itu. Hasil diurutkan (chain, ca) seperti keluaran GROUP BY lama, sebab
+// dedup kunciCa di bawah memilih yang pertama.
+function* langkahPemenang(nowMs: number, opt: { kelipatanMin: number; hariMundur: number }): Generator<void, TokenPemenang[], void> {
   const db = getDb();
   const sejak = nowMs - opt.hariMundur * 86_400_000;
   const peta = new Map<string, TokenPemenang>();
@@ -143,13 +164,21 @@ export function pilihTokenPemenang(nowMs: number, opt: { kelipatanMin: number; h
   };
   const chainSql = CHAIN_PEMENANG.map((c) => `'${c}'`).join(",");
   // 1. buku_call: call pertama (per chain, ca) yang sudah dinilai — MIN(pada) + kolom telanjang SQLite = nilai dari baris call pertama itu.
-  const rowsBc = db.prepare(
+  type BarisBc = { chain: string; ca: string; pada: number; harga_call: number; k: number };
+  const sqlBc = (atas: boolean) =>
     `SELECT bc.chain, bc.ca, MIN(bc.pada) pada, h.harga_call,
             MAX(COALESCE(h.puncak_24j, 0), COALESCE(h.puncak_72j, 0), COALESCE(h.puncak_7h, 0)) k
      FROM buku_call bc JOIN buku_call_hasil h ON h.call_id = bc.id
-     WHERE bc.pada >= ? AND bc.chain IN (${chainSql}) AND bc.aksi <> 'sell' AND h.harga_call > 0
-     GROUP BY bc.chain, bc.ca`,
-  ).all(sejak) as Array<{ chain: string; ca: string; pada: number; harga_call: number; k: number }>;
+     WHERE bc.pada >= ? ${atas ? "AND bc.pada < ?" : ""} AND bc.chain IN (${chainSql}) AND bc.aksi <> 'sell' AND h.harga_call > 0
+     GROUP BY bc.chain, bc.ca`;
+  const potong = db.prepare(sqlBc(true)), ekor = db.prepare(sqlBc(false));
+  const pertamaBc = new Map<string, BarisBc>();
+  const serap = (rows: BarisBc[]) => { for (const r of rows) { const k = `${r.chain}|${r.ca}`; if (!pertamaBc.has(k)) pertamaBc.set(k, r); } };
+  const LANGKAH = 6 * 3_600_000; // 14 hari dulu 5–9 dtk dalam satu kueri → ±150 ms per potongan 6 j
+  let a = sejak;
+  for (; a + LANGKAH <= nowMs; a += LANGKAH) { serap(potong.all(a, a + LANGKAH) as BarisBc[]); yield; }
+  serap(ekor.all(a) as BarisBc[]);
+  const rowsBc = [...pertamaBc.values()].sort((x, y) => (x.chain < y.chain ? -1 : x.chain > y.chain ? 1 : x.ca < y.ca ? -1 : x.ca > y.ca ? 1 : 0));
   const dilihat = new Set<string>();
   for (const r of rowsBc) {
     const ca = kunciCa(r.chain, r.ca), key = `${r.chain}|${ca}`;
@@ -216,7 +245,7 @@ export async function pemenangLamaTick(signal?: AbortSignal, nowMs = Date.now(),
   const cfg = getConfig().pemenangLama;
   if (!cfg.aktif) return out;
   const db = getDb();
-  const kandidat = pilihTokenPemenang(nowMs, cfg);
+  const kandidat = await pilihTokenPemenangBertahap(nowMs, cfg, buatNapas());
   if (!kandidat.length) return out;
   const ambil = new Map<string, { pada: number; nTrader: number }>();
   for (const r of db.prepare("SELECT chain, ca, diambil_pada, n_trader FROM dompet_pemenang_ambil").all() as Array<{ chain: string; ca: string; diambil_pada: number; n_trader: number | null }>) {

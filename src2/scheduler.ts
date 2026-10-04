@@ -282,11 +282,60 @@ function catatDurasi(j: Job, ms: number, terlambat: boolean): void {
   }
 }
 
+// ---- fase awal (sebar jadwal) ---------------------------------------------------------------------------------
+
+// FASE JADWAL (4 Okt 2026, lag event loop). Dulu SEMUA job berinterval sama menyala pada detik yang sama: job tanpa
+// runImmediately mencatat lastRun = waktu pendaftaran (beberapa ms berselang), jadi ±9 job 5-menit (buku-call-hasil,
+// kawanan-dompet-nilai, uji-kertas-nilai, riset-np, tangga-kol, buku-call-wallet, pembaca-alpha, usepaid, …) dan ±15 job
+// 1-menit berebut 1 core bersamaan → log "Lag event loop 10–26 dtk" tiap 5 mnt. Job runImmediately berinterval panjang
+// (kol-fomo-leaderboard, pemimpin, kol-rapor, label-sinyal, papan-rotasi, …) semuanya menyala di detak PERTAMA → lonjakan
+// 42–53 dtk ±1 mnt sesudah tiap restart. Sekarang, saat scheduler mulai (dan saat resync sesudah jeda panjang):
+//   • runImmediately berinterval > 60 dtk: mulai bergiliran, ke-k pada now + k × 15 dtk (bukan semuanya di detak pertama);
+//   • job lain berinterval ≥ 60 dtk dikelompokkan per interval; anggota ke-k digeser k × min(interval/n, 30 dtk), jadi
+//     kelompok 5-menit tersebar di ±4 mnt dan kelompok 1-menit di ±1 mnt. Fase bertahan karena lastRun = saat menyala.
+// Kolektor real-time (interval < 60 dtk) dan job `berat` (sudah diserialkan mutex) tidak diubah. Interval tidak berubah.
+const FASE_INTERVAL_MIN_MS = 60_000;
+const FASE_JEDA_MULAI_MS = 15_000;
+const FASE_LANGKAH_MAKS_MS = 30_000;
+
+function sebarFase(now: number, awal: boolean): void {
+  const digeser = new Set<Job>();
+  if (awal) {
+    let k = 0;
+    for (const j of jobs) {
+      if (j.berat || j.lastRun !== 0) continue;
+      const iv = amanInterval(j);
+      if (iv <= FASE_INTERVAL_MIN_MS) continue;
+      k++;
+      j.lastRun = now - iv + k * FASE_JEDA_MULAI_MS;   // menyala pertama kali pada now + k × 15 dtk
+      digeser.add(j);
+    }
+  }
+  const grup = new Map<number, Job[]>();
+  for (const j of jobs) {
+    if (j.berat || digeser.has(j) || j.lastRun === 0) continue;
+    const iv = amanInterval(j);
+    if (iv < FASE_INTERVAL_MIN_MS) continue;
+    (grup.get(iv) ?? grup.set(iv, []).get(iv)!).push(j);
+  }
+  for (const [iv, arr] of grup) {
+    const langkah = Math.min(Math.floor(iv / arr.length), FASE_LANGKAH_MAKS_MS);
+    arr.forEach((j, k) => { j.lastRun = now - k * langkah; });
+  }
+}
+
+/** Hanya untuk uji: terapkan fase awal seperti startScheduler() lalu kembalikan waktu menyala pertama per job. */
+export function sebarFaseUntukUji(now: number): Map<string, number> {
+  sebarFase(now, true);
+  return new Map(jobs.map((j) => [j.name, j.lastRun === 0 ? now : j.lastRun + amanInterval(j)]));
+}
+
 // ---- detak --------------------------------------------------------------------------------------------------
 
 export function startScheduler(): void {
   if (timer) return;
   lagPatokan = Date.now();
+  sebarFase(Date.now(), true);
   // PENGUKUR LAG EVENT LOOP. Timer 1 dtk yang tugasnya hanya mencatat SEBERAPA TELAT ia dipanggil. Selisih besar
   // = ada yang memegang 1 core secara sinkron (kueri SQLite tanpa indeks, loop panjang). Ini satu-satunya cara
   // membuktikan "timeout 15 dtk menyala di detik 45" adalah masalah penjadwalan, bukan jaringan.
@@ -318,6 +367,7 @@ export function startScheduler(): void {
     if (now - lastTick > 120_000) {
       logger.warn(`Terdeteksi jeda ${Math.round((now - lastTick) / 1000)} dtk (sleep / event loop tersandera) — jadwal di-resync.`);
       for (const j of jobs) j.lastRun = now;
+      sebarFase(now, false);   // jangan biarkan resync menyatukan lagi semua job berinterval sama di detik yang sama
     }
     lastTick = now;
 
