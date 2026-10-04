@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -2929,6 +2929,12 @@ export const ConfigSchema = z.object({
   //   PAPER (aktif, bawaan NYALA): modalUsd tiap pilihan, tanpa batas terbuka. LIVE (liveAktif, bawaan MATI): hanya bila liveAktif &&
   //     "BDY" di hanyaData.varianIzin && "bdy" di hanyaData.jobIzin (MODE HANYA DATA) && gmgnTrade.aktif && solana di gmgnTrade.chains;
   //     maks maksTerbuka posisi live terbuka. Dinyalakan HANYA oleh pemilik lewat tombol /bdy on.
+  // KARTU 📣 CALL BADI (5 Okt 2026, boss: "boleh call badi masuk early") — belajar/callBadi.ts, job "call-badi" 30 dtk. Hanya data.
+  callBadi: z.object({
+    aktif: z.boolean().default(true),
+    topik: z.string().default("early"),
+    dedupJam: z.number().min(0).default(6),
+  }).default({ aktif: true, topik: "early", dedupJam: 6 }),
   bdy: z.object({
     aktif: z.boolean().default(true),
     liveAktif: z.boolean().default(false),

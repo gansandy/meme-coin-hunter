@@ -4068,7 +4068,7 @@ function isiLaciSinyal(k) {
 const AKSI_LABEL = { beli: "Beli", tambah: "Tambah", jual_sebagian: "Jual sebagian", keluar: "Keluar penuh", ambigu: "Porsi tidak jelas", info: "Info" };
 const AKSI_ST = { beli: "ok", tambah: "ok", jual_sebagian: "warn", keluar: "bad", ambigu: "warn", info: "info" };
 const JENIS_LABEL = { early: "Early", top_tier: "Top Tier", top_tier_update: "Top Tier · update", top_tier_lain: "Top Tier", conviction: "Conviction", conviction_update: "Conviction · update", conviction_lain: "Conviction", call_kol: "Call KOL", narasi: "Narasi", riset_x: "Riset X", x_money: "X Money", cek: "Cek CA", dompet_alpha: "Dompet alpha", dompet_susulan: "Susulan", ringkas_harian: "Ringkas harian" };
-Object.assign(JENIS_LABEL, { konfluensi: "Konfluensi", pemimpin_bangkit: "Pemimpin bangkit", elit_global: "Elit global", fundamental: "Fundamental" });
+Object.assign(JENIS_LABEL, { konfluensi: "Konfluensi", pemimpin_bangkit: "Pemimpin bangkit", elit_global: "Elit global", fundamental: "Fundamental", call_badi: "Call Badi" });
 /** jenis tampilan: baris log sebelum 5 Okt (KONFLUENSI berjenis "sinyal", PEMIMPIN NARASI BANGKIT berjenis "conviction_lain") dibaca dari judul */
 const jenisTampil = (k) => { const j = String(k.judul ?? "").toUpperCase();
   return j.includes("FUNDAMENTAL") ? "fundamental" : k.jenis === "sinyal" && j.includes("KONFLUENSI") ? "konfluensi" : k.jenis === "sinyal" && j.includes("ELIT GLOBAL") ? "elit_global"
@@ -4078,7 +4078,7 @@ const SARING_SINYAL = [["semua", "Semua"], ["early", "Early"], ["top", "Top Tier
 // 5 Okt 2026 (boss: "coba sih jelasin"): arti tiap tab — sama dengan pembuat kartunya (early.ts, conviction.ts, thesisKol/alertFomo, kartuLog)
 const KET_SINYAL = {
   semua: "Semua kartu Telegram 24 jam: termasuk narasi, riset X, forensik, pasca-entry, dan lainnya.",
-  early: "Token sangat baru (umur menit–jam) yang sudah dibeli wallet bagus dan lolos cek awal (fee, likuiditas, distribusi holder). Paling awal, risiko paling tinggi.",
+  early: "Token sangat baru (umur menit–jam) yang sudah dibeli wallet bagus dan lolos cek awal (fee, likuiditas, distribusi holder), plus 📣 Call Badi (pilihan resmi grade A / jempol / disebut Badidoyo di topik CA member). Paling awal, risiko paling tinggi.",
   top: "Satu pembeli kuat baru masuk: wallet pilihan boss, wallet bagus, atau trader inti membeli token ini.",
   conviction: "Keyakinan berlapis: minimal 2 pembeli bagus di token yang sama dalam 24 jam, atau trader inti menambah posisi / averaging. Kartu update = mereka menambah atau menjual.",
   konfluensi: "Beberapa trader terpantau membeli token yang SAMA dalam waktu berdekatan (menit sampai ±2 jam). Makin banyak dan makin rapat, makin kuat.",
@@ -4112,7 +4112,7 @@ function cakupanSinyal(j) {
   const terpotong = k.length >= BATAS_SINYAL || (j.n != null && j.n > k.length);
   return terpotong && k.length ? { terpotong, teks: k.length + " kartu terbaru sejak " + jam(k[k.length - 1].pada) + (j.n != null && j.n > k.length ? " (dari " + j.n + " dalam 24 jam)" : "") } : { terpotong: false, teks: "24 jam" };
 }
-const cocokSaringSinyal = (k, s) => s === "semua" ? true : s === "early" ? k.jenis === "early" : s === "top" ? String(k.jenis).startsWith("top_tier")
+const cocokSaringSinyal = (k, s) => s === "semua" ? true : s === "early" ? k.jenis === "early" || k.jenis === "call_badi" : s === "top" ? String(k.jenis).startsWith("top_tier")
   : s === "conviction" ? ["conviction", "conviction_update"].includes(k.jenis) : s === "konfluensi" ? jenisTampil(k) === "konfluensi"
   : ["keluar", "jual_sebagian", "ambigu"].includes(k.aksi) && k.jenis !== "cek";
 /** ikon SVG dari simbol #i-* (createElementNS, lewat DOM API) */

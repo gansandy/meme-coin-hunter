@@ -64,6 +64,7 @@ export function jenisDari(topik: string, judul: string): string {
   // BANGKIT ke "conviction_lain" (tampil sebagai Conviction padahal bukan), 👑 ELIT GLOBAL ke "sinyal" — kini jenis sendiri.
   // 5 Okt 2026: kartu 🧭 FUNDAMENTAL (topik topTier) dulu jatuh ke top_tier_lain → tampil "Top Tier"
   if (/FUNDAMENTAL/.test(j)) return "fundamental";
+  if (/CALL BADI/.test(j)) return "call_badi"; // 5 Okt 2026: kartu 📣 CALL BADI (topik early)
   if (/KONFLUENSI/.test(j)) return "konfluensi";
   if (/PEMIMPIN NARASI BANGKIT/.test(j)) return "pemimpin_bangkit";
   if (/ELIT GLOBAL/.test(j)) return "elit_global";
@@ -211,7 +212,7 @@ export function daftarKartu(q: FilterKartu, db: Database.Database = getDb(), now
   if (q.jenis) { syarat.push("jenis = ?"); nilai.push(q.jenis); }
   if (q.chain) { syarat.push("chain = ?"); nilai.push(q.chain); }
   if (q.aksi) { syarat.push("aksi = ?"); nilai.push(q.aksi); }
-  if (q.saring === "early") syarat.push("jenis = 'early'");
+  if (q.saring === "early") syarat.push("jenis IN ('early', 'call_badi')"); // 5 Okt 2026: call Badi masuk tab Early
   else if (q.saring === "top") syarat.push("jenis GLOB 'top_tier*'"); // GLOB: garis bawah literal (LIKE menganggap _ sebarang huruf)
   else if (q.saring === "conviction") syarat.push("jenis IN ('conviction', 'conviction_update')");
   else if (q.saring === "konfluensi") syarat.push("(jenis = 'konfluensi' OR (jenis = 'sinyal' AND instr(judul, 'KONFLUENSI') > 0))");

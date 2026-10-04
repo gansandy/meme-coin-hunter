@@ -57,6 +57,8 @@ async function main(): Promise<void> {
     // BDY (26 Sep 2026): ikuti pilihan Badidoyo (MEMEBADI) — paper selalu (bdy.aktif), live di balik saklar pemilik (bdy.liveAktif, /bdy on).
     // Di MODE HANYA DATA job ini hanya terdaftar bila "bdy" ada di hanyaData.jobIzin (config SERVER).
     registerJob("bdy", () => 20_000, async () => { const { bdyTick } = await import("./dagang/bdy.js"); await bdyTick(); });
+    // 📣 CALL BADI (5 Okt 2026): pilihan & komentar Badidoyo (grade A / First Call / 👍 / topik CA member) → kartu topik early. Hanya data.
+    registerJob("call-badi", () => 30_000, async () => { const { callBadiTick } = await import("./belajar/callBadi.js"); await callBadiTick(); });
     registerJob("berita", () => 10 * 60_000, newsTick);
     registerJob("refresh-watch", () => 15 * 60_000, refreshWatchedTick);
     // Token panas (runner ≥40, posisi terbuka, antrean call): snapshot tiap menit
