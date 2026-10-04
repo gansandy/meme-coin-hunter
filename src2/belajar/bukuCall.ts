@@ -227,6 +227,19 @@ function uraiBarisDmPantau(row: RowDmPantau): CandidCall[] {
   const pada = row.pada;
   const out: CandidCall[] = [];
 
+  // 🐦‍🔥 PHOENIX (5 Okt 2026): grup token-mati-bangkit dicatat sebagai sumber "phoenix" — juga bila yang memposting channel itu sendiri
+  // (tanpa pengirim manusia), supaya hasil call grup diukur buku-call-hasil.
+  if (getConfig().phoenix.chats.some((c) => c.replace(/^@/, "").toLowerCase() === chat)) {
+    for (const ca of caJsonList(row.ca_json)) {
+      out.push({
+        sumber: "phoenix", chatId: row.chat_id, msgId: row.msg_id, pengirimMentah: pengirim,
+        caller: pengirim && !isBotUsername(pengirim) ? normCaller(pengirim) : chat, jenisCaller: "manusia", aksi: "call", chain: tebakChainDariCa(ca), ca, pada,
+        mcTeks: null, mcJenis: null, labelRisiko: null, teks,
+      });
+    }
+    return out;
+  }
+
   if (chat === "fomoleaderboardfeed") {
     const p = parseLeaderboardMsg(teks);
     if (p) {

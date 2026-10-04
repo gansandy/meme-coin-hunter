@@ -14,10 +14,11 @@ import { REF_GMGN } from "../util/gmgnTautan.js";
 // SEBELUM entry, Fase 2) → readyEntry → runnerState (pemantauan SESUDAH entry).
 // + CONVICTION (23 Sep 2026, pemilik): kartu sinyal conviction KOL (lihat belajar/conviction.ts).
 // + RISET (27 Sep 2026, boss: "jewawut dan trader2 pilihanku masuk ke topik riset (Med n Big MC)") — kartu call KOL X (belajar/kolCall.ts).
-export type TopikPipa = "alpha" | "cekStandar" | "forensik" | "deteksiRunner" | "siapEntry" | "pascaEntry" | "conviction" | "topTier" | "early" | "riset";
-export const TOPIK_PIPA: TopikPipa[] = ["alpha", "cekStandar", "forensik", "deteksiRunner", "siapEntry", "pascaEntry", "conviction", "topTier", "early", "riset"];
+// + PHOENIX (5 Okt 2026, boss): token mati bangkit dari grup @sambelikanlabs (belajar/phoenix.ts); thread 0 = kirim ke chat utama.
+export type TopikPipa = "alpha" | "cekStandar" | "forensik" | "deteksiRunner" | "siapEntry" | "pascaEntry" | "conviction" | "topTier" | "early" | "riset" | "phoenix";
+export const TOPIK_PIPA: TopikPipa[] = ["alpha", "cekStandar", "forensik", "deteksiRunner", "siapEntry", "pascaEntry", "conviction", "topTier", "early", "riset", "phoenix"];
 export const NAMA_TOPIK: Record<TopikPipa, string> = {
-  alpha: "🛰 ALPHA", cekStandar: "✅ CEK STANDAR", forensik: "🔬 DEEP ANALYSIS", deteksiRunner: "🏃 RUNNER DETECTION", siapEntry: "📐 READY ENTRY", pascaEntry: "🧭 RUNNER STATE", conviction: "💎 CONVICTION", topTier: "🏆 TOP TIER TRADER", early: "⚡ EARLY", riset: "🔎 RISET (Med & Big MC)",
+  alpha: "🛰 ALPHA", cekStandar: "✅ CEK STANDAR", forensik: "🔬 DEEP ANALYSIS", deteksiRunner: "🏃 RUNNER DETECTION", siapEntry: "📐 READY ENTRY", pascaEntry: "🧭 RUNNER STATE", conviction: "💎 CONVICTION", topTier: "🏆 TOP TIER TRADER", early: "⚡ EARLY", riset: "🔎 RISET (Med & Big MC)", phoenix: "🐦‍🔥 PHOENIX",
 };
 export const topikSah = (s: string | null | undefined): s is TopikPipa => !!s && (TOPIK_PIPA as string[]).includes(s);
 
@@ -63,13 +64,13 @@ export function pasangTopik(teks: string, chatId: number, threadId: number | nul
   };
   const kunci = nama.toLowerCase().replace(/[^a-z]/g, "");
   const cocok = TOPIK_PIPA.find((t) => t.toLowerCase() === kunci) ?? ALIAS[kunci];
-  if (!cocok) return { ok: false, topik: null, pesan: "Pakai: /pasang <alpha|standardCheck|deepAnalysis|runnerDetection|readyEntry|runnerState|conviction|topTier|early|riset> — diketik DI DALAM topik yang dituju." };
+  if (!cocok) return { ok: false, topik: null, pesan: "Pakai: /pasang <alpha|standardCheck|deepAnalysis|runnerDetection|readyEntry|runnerState|conviction|topTier|early|riset|phoenix> — diketik DI DALAM topik yang dituju." };
   if (!threadId || !Number.isFinite(threadId)) return { ok: false, topik: cocok, pesan: "Perintah ini harus diketik DI DALAM sebuah topik (grup ber-forum). Pesan ini tidak membawa message_thread_id." };
   const c = getConfig();
   const g = c.telegram.grupPipa;
   if (g.chatId && g.chatId !== chatId) {
     // pindah grup: topik lama tidak berlaku di grup baru
-    g.topik = { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0 };
+    g.topik = { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0, phoenix: 0 };
   }
   g.chatId = chatId;
   g.topik[cocok] = threadId;

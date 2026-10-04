@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -94,8 +94,9 @@ export const ConfigSchema = z.object({
         topTier: z.number().int().default(0),         // 🏆 TOP TIER TRADER (23 Sep 2026)
         early: z.number().int().default(0),           // ⚡ EARLY (23 Sep 2026)
         riset: z.number().int().default(0),           // 🔎 RISET Med & Big MC — call KOL X (27 Sep 2026)
-      }).default({ alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0 }),
-    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0 } }),
+        phoenix: z.number().int().default(0),         // 🐦‍🔥 PHOENIX — token mati bangkit, grup @sambelikanlabs (5 Okt 2026); 0 = ke chat utama
+      }).default({ alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0, phoenix: 0 }),
+    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0, phoenix: 0 } }),
     varianSinyal: z.array(z.string()).default(["W", "F", "F4"]),
   }),
   chains: z.object({
@@ -2929,6 +2930,14 @@ export const ConfigSchema = z.object({
   //   PAPER (aktif, bawaan NYALA): modalUsd tiap pilihan, tanpa batas terbuka. LIVE (liveAktif, bawaan MATI): hanya bila liveAktif &&
   //     "BDY" di hanyaData.varianIzin && "bdy" di hanyaData.jobIzin (MODE HANYA DATA) && gmgnTrade.aktif && solana di gmgnTrade.chains;
   //     maks maksTerbuka posisi live terbuka. Dinyalakan HANYA oleh pemilik lewat tombol /bdy on.
+  // 🐦‍🔥 PHOENIX (5 Okt 2026, boss) — belajar/phoenix.ts, job "phoenix" 30 dtk: CA dari grup chats (dibaca lewat telegram.chatCatatSaja)
+  // → kartu token-mati-bangkit di topik phoenix + buku_call sumber "phoenix" (hasil diukur). Hanya data.
+  phoenix: z.object({
+    aktif: z.boolean().default(true),
+    chats: z.array(z.string()).default(["sambelikanlabs"]),
+    topik: z.string().default("phoenix"),
+    dedupJam: z.number().min(0).default(12),
+  }).default({ aktif: true, chats: ["sambelikanlabs"], topik: "phoenix", dedupJam: 12 }),
   // KARTU 📣 CALL BADI (5 Okt 2026, boss: "boleh call badi masuk early") — belajar/callBadi.ts, job "call-badi" 30 dtk. Hanya data.
   callBadi: z.object({
     aktif: z.boolean().default(true),
