@@ -283,6 +283,19 @@ export async function startBot(): Promise<boolean> {
     // memotong blok wallet bagus di akhir pesan.
     try { for (const bagian of pecahTeksTelegram(await laporanCekToken(arg[0], arg[1]))) await ctx.reply(bagian, { link_preview_options: { is_disabled: true } }); } catch (err) { await ctx.reply(`Gagal memeriksa: ${String(err).slice(0, 200)}`); }
   });
+  // /fundamental <CA> [chain] [baru] (4 Okt 2026): agen fundamental — pasar, X, situs, holder, ringkasan AI (belajar/fundamental.ts).
+  bot.command("fundamental", async (ctx) => {
+    const arg = (ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean);
+    if (!arg[0]) { await ctx.reply("Pakai: /fundamental <alamat kontrak> [solana|bsc|robinhood|base] [baru]"); return; }
+    const paksa = arg.includes("baru");
+    const chain = arg.slice(1).find((x) => x !== "baru") ?? null;
+    await ctx.reply("Menganalisis fundamental (±1 menit)…");
+    try {
+      const { analisaFundamental, susunKartuFundamental } = await import("../belajar/fundamental.js");
+      const h = await analisaFundamental(arg[0], chain, { paksa });
+      for (const bagian of pecahTeksTelegram(susunKartuFundamental(h, Date.now()))) await ctx.reply(bagian, { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // /scan <CA> [chain] — minta kartu Rick/TokenScan lewat grup scan (belajar/scanGrup.ts) lalu tampilkan HASIL
   // TERURAI + TEKS MENTAH. Teks mentah sengaja ikut supaya alias parser bisa diperbaiki dari kartu yang nyata.
   // Tanpa argumen: status rem/kuota/chat yang terpasang. Ini satu-satunya perintah yang memicu pengiriman.

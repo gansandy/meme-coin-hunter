@@ -231,6 +231,12 @@ async function main(): Promise<void> {
       const { topTierTick } = await import("./belajar/topTier.js");
       await topTierTick();
     });
+    // AGEN FUNDAMENTAL (4 Okt 2026, belajar/fundamental.ts): antrean dari kartu 🏆 → satu token per tick → kartu 🧭 ke topik topTier.
+    registerJob("fundamental", () => 60_000, async () => {
+      if (!getConfig().fundamental.aktif) return;
+      const { fundamentalTick } = await import("./belajar/fundamental.js");
+      await fundamentalTick();
+    }, { batasMs: 5 * 60_000 });
     // RAPOR KOL (23 Sep 2026): label bagus/sampah/cepat jual per KOL untuk kartu Conviction — tiap jam.
     registerJob("kol-rapor", () => 60 * 60_000, async () => {
       if (!getConfig().conviction.aktif) return;

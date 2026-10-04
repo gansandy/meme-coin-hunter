@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -2706,6 +2706,17 @@ export const ConfigSchema = z.object({
     // (kv dompet_pilihan ∪ dompet_roster, lewat fomo_wallet dipercaya / degentape wallet_chain) atau topTier.tambahan. false = perilaku lama.
     hanyaRoster: z.boolean().default(true),
   }).default({ aktif: true, chains: ["solana", "robinhood", "bsc", "base"], tambahan: [], keluarkan: [], pakaiRaporBagus: true, saringan: true, maksKartuPerJam: 20, hanyaRoster: true }),
+  // AGEN FUNDAMENTAL (4 Okt 2026, boss: "Untuk token2 bagus yang di call. Bisa buat AI Agent untuk ini?") — belajar/fundamental.ts.
+  // /fundamental <CA> + antrean otomatis dari kartu 🏆 TOP TIER (≤ maksPerJam, satu token per tick 60 dtk). Sumber gratis + NVIDIA NIM.
+  fundamental: z.object({
+    aktif: z.boolean().default(true),
+    otomatisTopTier: z.boolean().default(true),
+    chains: z.array(z.string()).default(["solana", "robinhood", "bsc", "base"]),
+    maksPerJam: z.number().int().min(1).default(6),
+    cacheJam: z.number().min(0).default(6),
+    timeoutDetik: z.number().int().min(10).default(90),
+    model: z.string().nullable().default(null),       // null = pembacaAlpha.model
+  }).default({ aktif: true, otomatisTopTier: true, chains: ["solana", "robinhood", "bsc", "base"], maksPerJam: 6, cacheJam: 6, timeoutDetik: 90, model: null }),
   // SINYAL CONVICTION (23 Sep 2026, pemilik) → topik 💎 CONVICTION grup GanCrypto. Lihat src2/belajar/conviction.ts.
   // Backtest 3–23 Sep (puncak 7 hari dari harga pengikut): averaging turun dalam Solana per token median 2,1×, ≥2× 59 %
   // (pembanding 1,6× / 37 %); Robinhood 1,7× / 43 % (1,5× / 33 %); BSC jelek → tidak dipakai.
