@@ -17,6 +17,7 @@ import { catatStrikePengikut, catatWalletFomo, cocokkanAlertKandidat, pelajariSe
 import { bukaPosisiFF } from "./firstSignal.js";
 import { traderLolos } from "./edgeTrader.js";
 import { barisPeluncur, nilaiPeluncurPool, tolakPeluncurHitam } from "./arcPeluncur.js";
+import { siarkan } from "../util/siaran.js";
 // varian live per chain tanpa import silang ke eksekutorLive (yang mengimpor modul ini)
 const varianLiveUntukChain = (chain: string): string[] => { const t = getConfig().gmgnTrade; return t.varianChain[chain] ?? t.varian; };
 // Tier wallet Fomo (walletFomo.ts) dibuang 4 Sep 2026 bersama varian F2 — checklist tetap jalan tanpa tier.
@@ -92,7 +93,9 @@ function simpanAlert(a: AlertFomo, teks: string): number {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(Date.now(), a.handle, a.arah, a.symbol, a.nama, a.chain, a.ca, a.sizeUsd, a.harga, a.mcapUsd, a.umurMenit, a.pair, a.kelipatan, teks.slice(0, 1000));
-  return Number(r.lastInsertRowid);
+  const id = Number(r.lastInsertRowid);
+  siarkan({ jenis: "alert", id, pada: Date.now(), chain: a.chain, ca: a.ca, arah: a.arah }); // 5 Okt 2026: panel Alert KOL dashboard seketika (SSE)
+  return id;
 }
 
 // CHECKLIST PERILAKU (kerangka user 4 Sep 2026 04:40) untuk tiap PEMBELIAN trader terpantau:

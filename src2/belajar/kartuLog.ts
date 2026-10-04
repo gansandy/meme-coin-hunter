@@ -12,6 +12,7 @@ import type Database from "better-sqlite3";
 import { getDb } from "../db/database.js";
 import { logger } from "../util/logger.js";
 
+import { siarkan } from "../util/siaran.js";
 export type AksiKartu = "beli" | "tambah" | "jual_sebagian" | "keluar" | "ambigu" | "info";
 export const AKSI_KARTU: AksiKartu[] = ["beli", "tambah", "jual_sebagian", "keluar", "ambigu", "info"];
 
@@ -176,7 +177,9 @@ export function catatKartu(topik: string, teks: string, meta: MetaKartu = {}, db
        VALUES (@pada, @jenis, @topik, @chain, @ca, @simbol, @judul, @ringkas, @aksi, @pemicu, @mc, @sumber_url, @teks)`,
     ).run(b);
     if (nowMs - terakhirPangkas >= JEDA_PANGKAS_MS) { terakhirPangkas = nowMs; pangkasKartuLog(d, nowMs); }
-    return Number(r.lastInsertRowid);
+    const id = Number(r.lastInsertRowid);
+    siarkan({ jenis: "kartu", id, pada: b.pada, chain: b.chain, ca: b.ca, jenisKartu: b.jenis }); // 5 Okt 2026: dashboard terima seketika (SSE)
+    return id;
   } catch (err) {
     logger.warn({ err: String(err), topik }, "kartu_log: gagal mencatat kartu (kirim tetap jalan)");
     return null;

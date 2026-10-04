@@ -1190,6 +1190,15 @@
   .terminal .w-redup { color: #6F7DA3; }
   .terminal .w-bahaya { color: #FF8A8A; font-weight: 700; }
   .terminal .w-peringatan { color: #1A1200; background: #FFC24D; padding: 0 5px; border-radius: 4px; font-weight: 800; }
+
+  /* ---------- kartu BARU (datang tanpa refresh, 5 Okt 2026) ---------- */
+  .sinyal { position: relative; }
+  .sinyal.baru { border-color: color-mix(in srgb, var(--cyan) 75%, transparent); animation: kilatBaru 1.4s ease-out 2; }
+  .lencana-baru { position: absolute; top: -8px; left: 14px; z-index: 2; font: 800 10.5px var(--f-body); letter-spacing: .1em; color: #021018;
+    background: linear-gradient(90deg, #5FE3FF, #2F7BFF); padding: 2px 8px; border-radius: 99px; box-shadow: 0 0 12px rgba(95,227,255,.6); }
+  @keyframes kilatBaru { 0% { box-shadow: 0 0 0 0 rgba(95,227,255,.0); } 30% { box-shadow: 0 0 0 3px rgba(95,227,255,.45), 0 0 26px rgba(95,227,255,.35); } 100% { box-shadow: 0 0 0 0 rgba(95,227,255,0); } }
+  @media (prefers-reduced-motion: reduce) { .sinyal.baru { animation: none; } }
+  .tanda-live { color: var(--hijau); font-weight: 800; letter-spacing: .06em; }
 </style>
 </head>
 <body>
@@ -1787,11 +1796,13 @@ async function muatKepala() {
   return r;
 }
 let terakhirDimuat = null;
+let aliranHidup = false; // 5 Okt 2026: aliran SSE /api/v2/aliran tersambung (lihat sambungAliran di bawah)
 function tulisDimuat() {
   const k = $("#dimuatKet");
   if (!terakhirDimuat) { k.textContent = "belum dimuat"; return; }
   k.textContent = "";
-  k.append(el("span", { class: "ket-panjang" }, "terakhir dimuat "), new Date(terakhirDimuat).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+  if (aliranHidup) k.append(el("span", { class: "tanda-live", title: "tersambung langsung ke bot — kartu & alert baru masuk seketika" }, "● LIVE "));
+  k.append(el("span", { class: "ket-panjang" }, aliranHidup ? "" : "diperbarui otomatis "), new Date(terakhirDimuat).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
 }
 
 // ---------- kartu (dipakai semua tab) ----------
@@ -4084,11 +4095,11 @@ const kartuDiminta = {}; // permintaan yang sedang berjalan per kunci — statis
 // 3 Okt 2026 (tab chain): chain dikirim ke server (?chain=) — tidak disaring dari 150 baris terakhir di browser (nol palsu)
 const saringChainSinyal = { ringkasan: "semua", cek: "semua" };
 const kunciKartu = (s, c) => s + "|" + (c || "semua");
-const kartuSegar = (s, c) => { const x = kartuGlobal[kunciKartu(s, c)]; return !!x && Date.now() - x.diambil <= 25000; };
+const kartuSegar = (s, c) => { const x = kartuGlobal[kunciKartu(s, c)]; return !!x && Date.now() - x.diambil <= 12000; };
 async function ambilKartuSinyal(s, c) {
   const kunci = kunciKartu(s, c);
   const x = kartuGlobal[kunci];
-  if (x && Date.now() - x.diambil <= 25000) return x.j;
+  if (x && Date.now() - x.diambil <= 12000) return x.j;
   if (kartuDiminta[kunci]) return kartuDiminta[kunci];
   kartuDiminta[kunci] = api("kartu?jam=24&limit=" + BATAS_SINYAL + (s !== "semua" ? "&saring=" + s : "") + (c && c !== "semua" ? "&chain=" + c : ""))
     .then((j) => { kartuGlobal[kunci] = { diambil: Date.now(), j }; return j; })
@@ -4131,7 +4142,16 @@ function teksTerekamSejak(ts) {
   const baru = Date.now() - ts < 3 * 86400000;
   return "terekam sejak " + new Date(ts).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + (baru ? " (log baru — sebelum itu tidak tercatat)" : "");
 }
+// 5 Okt 2026 (boss: "harus jalan tanpa refresh"): kartu yang datang SESUDAH halaman dibuka ditandai BARU selama 2 menit
+const kartuPertamaTerlihat = new Map(); // id → ms pertama terlihat
+const sinyalSudahDimuat = { ringkasan: false, cek: false };
 function gambarSinyal(wadah, kunci, j) {
+  {
+    const now = Date.now();
+    for (const k of j.kartu ?? []) if (!kartuPertamaTerlihat.has(k.id)) kartuPertamaTerlihat.set(k.id, sinyalSudahDimuat[kunci] ? now : 0);
+    sinyalSudahDimuat[kunci] = true;
+    if (kartuPertamaTerlihat.size > 3000) for (const [id, t] of kartuPertamaTerlihat) { if (now - t > 600000) kartuPertamaTerlihat.delete(id); if (kartuPertamaTerlihat.size <= 2000) break; }
+  }
   bersih(wadah);
   const cak = cakupanSinyal(j);
   const chC = saringChainSinyal[kunci];
@@ -4173,7 +4193,9 @@ function gambarSinyal(wadah, kunci, j) {
           k.chain ? (NAMA_CHAIN[k.chain] ? "" : k.chain) + (k.mc ? (NAMA_CHAIN[k.chain] ? "MC " : " · MC ") + mcRingkas(k.mc) : "") + (k.ringkas ? " · " : "") : "", potongTeks(k.ringkas ?? "", 90))),
     ];
     // 5 Okt 2026 (boss): klik = rincian terbuka di tempat (teks kartu Telegram lengkap, CA, GMGN/Dex); Cek CA hanya tombol di dalam laci
-    const kepala = el("button", { type: "button", class: "sinyal", title: "buka rincian sinyal", style: "--nada:" + warnaAtas }, ...isi, el("span", { class: "chev", "aria-hidden": "true" }, "›"));
+    const baru = Date.now() - (kartuPertamaTerlihat.get(k.id) || 0) < 120000;
+    const kepala = el("button", { type: "button", class: "sinyal" + (baru ? " baru" : ""), title: "buka rincian sinyal", style: "--nada:" + warnaAtas }, ...isi, el("span", { class: "chev", "aria-hidden": "true" }, "›"));
+    if (baru) kepala.prepend(el("span", { class: "lencana-baru", "aria-label": "kartu baru" }, "BARU"));
     daftar.append(barisLaci("s" + (k.id ?? k.pada + "|" + k.judul), kepala, () => isiLaciSinyal(k), warnaAtas));
   }
   wadah.append(daftar);
@@ -4981,6 +5003,32 @@ pilihHal(bacaHashCek() ? "cek" : namaHal(location.hash.slice(1)) ?? bacaHalTersi
 muat();
 // polling 30 dtk berhenti saat tab tidak terlihat (server 1 core); kembali terlihat → muat segera bila data > 15 dtk
 setInterval(() => { if (!document.hidden && !muatBerjalan) muat(); }, 30000);
+// 5 Okt 2026 (boss: "jika ada yang baru ya masuk aja"): ALIRAN SEKETIKA dari server (SSE /api/v2/aliran) — kartu baru → Sinyal
+// terbaru dimuat saat itu juga; alert KOL baru → Ringkasan dimuat (dirapatkan 4 dtk). Browser menyambung ulang sendiri bila putus.
+const rapatkan = (f, ms) => { let t = null; return () => { if (t) return; t = setTimeout(() => { t = null; f(); }, ms); }; };
+const segarkanSinyalSekarang = rapatkan(() => {
+  kartuGlobal = {};
+  const h = halAktif();
+  if (h === "ringkasan") muatSinyalTerbaru($("#panelSinyalRingkasan"), "ringkasan");
+  else if (h === "cek") muatSinyalTerbaru($("#panelSinyalCek"), "cek");
+}, 700);
+const segarkanRingkasanSekarang = rapatkan(() => { if (!document.hidden && halAktif() === "ringkasan") muat(); }, 4000);
+function sambungAliran() {
+  if (!window.EventSource) return;
+  const es = new EventSource("/api/v2/aliran");
+  es.onopen = () => { aliranHidup = true; tulisDimuat(); };
+  es.onerror = () => { aliranHidup = false; tulisDimuat(); };
+  es.addEventListener("kartu", segarkanSinyalSekarang);
+  es.addEventListener("alert", segarkanRingkasanSekarang);
+}
+sambungAliran();
+// cadangan bila aliran putus: Sinyal terbaru tiap 15 dtk (putaran penuh tetap 30 dtk); tab tersembunyi = berhenti (server 1 core)
+setInterval(() => {
+  if (document.hidden || aliranHidup) return;
+  const h = halAktif();
+  if (h === "ringkasan") muatSinyalTerbaru($("#panelSinyalRingkasan"), "ringkasan");
+  else if (h === "cek") muatSinyalTerbaru($("#panelSinyalCek"), "cek");
+}, 15000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && (!terakhirDimuat || Date.now() - terakhirDimuat > 15000)) muat(); });
 </script>
 </body>

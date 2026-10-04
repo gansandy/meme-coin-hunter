@@ -32,6 +32,7 @@ import { papanSinyal } from "../belajar/sinyal.js";
 import { chainSah, formatTeksCekV2, kumpulkanCekTokenRinci, pantauTokenManual, pecahTeksTelegram, statusKolektorMikro, type ObjekCek } from "../belajar/cekToken.js";
 import { AKSI_KARTU, SARING_KARTU, daftarKartu, type SaringKartu } from "../belajar/kartuLog.js";
 import { statusPembeliCa, type StatusPembeli } from "../belajar/statusPembeli.js";
+import { dengarSiaran } from "../util/siaran.js";
 import { bacaSosialCache, cekSosialToken } from "../belajar/sosialToken.js";
 import { beliTerakhirWallet, daftarWalletBagus, kumpulkanWalletGabungAsync, petaTraderId, pnl30Wallet, type WalletGabung } from "../belajar/walletBagus.js";
 import { barisVolumeToken } from "../fakta/volumeTape.js";
@@ -338,13 +339,19 @@ export async function buatApp() {
   // 5 Okt 2026 (Astra, review FE berat): request API ≥ 1,5 dtk dicatat (url tanpa query, ms) — bukti terukur, bukan tebakan
   app.addHook("onResponse", async (req, reply) => {
     const ms = Math.round(reply.elapsedTime);
-    if (ms >= 1500 && req.url.startsWith("/api/")) logger.warn({ ms, kode: reply.statusCode }, `API lambat ${ms} ms: ${req.method} ${req.url.split("?")[0]}`);
+    if (ms >= 1500 && req.url.startsWith("/api/") && !req.url.startsWith("/api/v2/aliran")) logger.warn({ ms, kode: reply.statusCode }, `API lambat ${ms} ms: ${req.method} ${req.url.split("?")[0]}`);
   });
   await app.register(fastifyStatic, { root: path.join(__dirname, "public"), prefix: "/" });
 
-  // Versi UI = mtime index.html saat bot mulai; klien memuat ulang otomatis bila berubah (10 Sep 2026: user tidak melihat tombol baru karena tab lama).
-  let versiUi = 0;
-  try { versiUi = Math.round(fs.statSync(path.join(__dirname, "public", "index.html")).mtimeMs); } catch { /* abaikan */ }
+  // Versi UI = mtime index.html; klien memuat ulang otomatis bila berubah (10 Sep 2026: user tidak melihat tombol baru karena tab lama).
+  // 5 Okt 2026 (boss: "datanya tidak boleh harus refresh terus"): dibaca ulang ≤ tiap 5 dtk — dulu hanya saat bot mulai, sehingga
+  // pemasangan index.html TANPA restart tidak pernah sampai ke halaman yang terbuka (boss harus Ctrl+F5).
+  let versiUi = 0, versiDibaca = 0;
+  const versiUiKini = (): number => {
+    const n = Date.now();
+    if (n - versiDibaca > 5_000) { versiDibaca = n; try { versiUi = Math.round(fs.statSync(path.join(__dirname, "public", "index.html")).mtimeMs); } catch { /* abaikan */ } }
+    return versiUi;
+  };
   app.get("/api/v2/ringkasan", async () => {
     const cfg = getConfig();
     const corong = ringkasanCorong(6);
@@ -369,7 +376,7 @@ export async function buatApp() {
       siklusTerakhir: siklus,
       portofolio: getSummary(),
       posisiTerbuka: listOpenPositions().length,
-      versiUi,
+      versiUi: versiUiKini(),
       detak,
     };
   });
@@ -755,6 +762,24 @@ export async function buatApp() {
     const h = hapusPantauan(getDb(), q.chain, q.ca);
     reply.code(h.kode);
     return h.isi;
+  });
+  // ALIRAN SEKETIKA (5 Okt 2026, boss: "jika ada yang baru ya masuk aja"): Server-Sent Events — kartu/alert baru (util/siaran.ts)
+  // didorong ke halaman yang terbuka; detak tiap 25 dtk (Cloudflare memutus koneksi diam ±100 dtk); maks 20 sambungan; login Basic
+  // tetap berlaku (hook onRequest). Browser menyambung ulang sendiri (retry 5 dtk); polling 30 dtk di halaman = cadangan.
+  const klienAliran = new Set<import("node:http").ServerResponse>();
+  const kirimAliran = (baris: string) => { for (const r of klienAliran) { try { r.write(baris); } catch { klienAliran.delete(r); } } };
+  const lepasSiaran = dengarSiaran((p) => kirimAliran(`event: ${p.jenis}\ndata: ${JSON.stringify(p)}\n\n`));
+  const detakAliran = setInterval(() => kirimAliran(": detak\n\n"), 25_000);
+  detakAliran.unref();
+  app.addHook("onClose", async () => { lepasSiaran(); clearInterval(detakAliran); for (const r of klienAliran) { try { r.end(); } catch { /* sudah tutup */ } } klienAliran.clear(); });
+  app.get("/api/v2/aliran", (req, reply) => {
+    reply.hijack();
+    const r = reply.raw;
+    r.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+    if (klienAliran.size >= 20) { r.end("retry: 30000\n\n"); return; }
+    r.write("retry: 5000\n: tersambung\n\n");
+    klienAliran.add(r);
+    req.raw.on("close", () => { klienAliran.delete(r); });
   });
   // LOG KARTU TELEGRAM (3 Okt 2026, tabel kartu_log migrasi 167): GET /api/v2/kartu?jenis=&chain=&ca=&aksi=&saring=early|top|keluar&jam=24&limit=100
   app.get("/api/v2/kartu", async (req, reply) => {
