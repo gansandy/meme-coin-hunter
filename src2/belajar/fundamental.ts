@@ -55,16 +55,27 @@ export interface DataHolder {
 }
 export interface BagianSitus { id: string; teks: string }
 export interface DataSitus { url: string; bagian: BagianSitus[] }
-export interface KlaimAi { teks: string; sumber: string; kutipan: string; status: "diklaim" | "teramati" | "unknown" }
+/** status "digantikan" = angka di kutipan ini sudah dikoreksi sumber lain (arsip, bukan nilai terkini) */
+export interface KlaimAi { teks: string; sumber: string; kutipan: string; status: "diklaim" | "teramati" | "unknown" | "digantikan"; catatan?: string }
 export interface EventAi {
   nama: string; status: string; berakhirTeksAsli: string | null; berakhirUtc: string | null; berakhirDihitung: boolean; sumber: string | null;
   syaratPeserta: string | null; asetHadiah: string | null; transaksiTokenWajib: "ya" | "tidak" | "unknown"; catatan: string | null;
-  /** revisi hadiah dari tweet koreksi proyek yang merujuk event ini secara eksplisit (kode event / kata token tunggal); null = tidak ada */
-  hadiahRevisi?: { baru: string; sumber: string; ikatan: "kode event" | "kata token" } | null;
+  /** revisi hadiah dari tweet koreksi proyek yang merujuk event ini secara eksplisit (kode event / kata token tunggal / sumber event itu
+   *  sendiri adalah tweet koreksi); null = tidak ada */
+  hadiahRevisi?: { baru: string; sumber: string; ikatan: "kode event" | "kata token" | "sumber event" } | null;
+  /** provenance per field: sumber kalimat tenggat (bisa beda dari sumber event, mis. hadiah T2, tenggat T1) */
+  berakhirSumber?: string | null;
+}
+/** Aliran ekonomi TERSTRUKTUR (tinjauan Astra 2201 P1: teks bebas "ke pemegang" lolos padahal kutipan "holder distributions USD 0").
+ *  Kartu dirender dari field ini, bukan dari kalimat AI. */
+export interface AliranEkonomi {
+  penerima: "holder" | "treasury" | "lp" | "pemilik_nft" | "tim" | "burn" | "lainnya" | "unknown";
+  aset: string | null; jumlah: string | null; periode: string | null; status: "aktif" | "usulan" | "unknown";
+  sumber: string; kutipan: string; statusBukti: "diklaim" | "teramati"; peringatan: string | null;
 }
 export interface HasilAi {
   jenis: string[]; apaIni: string; narasi: string | null; klaim: KlaimAi[];
-  utilitasJalan: KlaimAi[]; utilitasRencana: KlaimAi[]; manfaatEkonomi: KlaimAi | null;
+  utilitasJalan: KlaimAi[]; utilitasRencana: KlaimAi[]; aliranEkonomi: AliranEkonomi[];
   event: EventAi[]; keDepan: KlaimAi[]; pembatalTesis: string[]; buktiDicari: string[]; risiko: string[]; pertanyaanDev: string;
   /** klaim/kutipan yang DIBUANG kode karena kutipannya tidak ada di bahan */
   dibuang: number;
@@ -596,22 +607,28 @@ export function promptDariBahan(bahan: Record<string, string>, meta: { sym: stri
     ` "klaim": [${objek}],`,
     ` "utilitasJalan": [${objek.replace('"..."', `"guna $${sym} yang SUDAH aktif"`)}],`,
     ` "utilitasRencana": [${objek.replace('"..."', `"guna $${sym} yang masih rencana"`)}],`,
-    ` "manfaatEkonomi": ${objek.replace('"..."', `"aliran fee/buyback/revenue ke pemegang $${sym}"`)} atau null,`,
+    ` "aliranEkonomi": [{"penerima": "holder|treasury|lp|pemilik_nft|tim|burn|lainnya|unknown", "aset": "aset yang mengalir atau null", "jumlah": "angka+satuan PERSIS dari kutipan atau null", "periode": "periode dari bahan atau null", "status": "aktif|usulan|unknown", "sumber": "ID", "kutipan": "..."}],`,
     ` "event": [{"nama": "...", "status": "diumumkan|berjalan|ditunda|batal|selesai|unknown", "sumber": "ID", "kutipan": "kalimat PERSIS dari bahan yang menyebut event ini",`,
     `   "berakhirTeksAsli": "kalimat waktu PERSIS dari bahan atau null", "berakhirUtc": "ISO UTC atau null", "syaratPeserta": "...", "asetHadiah": "...", "transaksiTokenWajib": "ya|tidak|unknown"}],`,
-    ` "keDepan": [${objek.replace('"..."', `"hal yang akan terjadi/berubah"`)}], "pembatalTesis": ["apa yang membatalkan tesis"],`,
+    ` "keDepan": [${objek.replace('"..."', `"hal yang akan terjadi/berubah"`)}], "pembatalTesis": ["bukti yang akan MENYANGKAL tesis di kunci narasi"],`,
     ` "buktiDicari": ["bukti yang belum ada di bahan dan perlu dicari"], "risiko": ["..."],`,
     ` "pertanyaanDev": "satu tweet bahasa Inggris ≤ 270 karakter, 3–4 pertanyaan terpenting; mention dev bila ada di X0, bila tidak mention akun proyek; jangan menulis '@dev'"}`,
     "ATURAN:",
     "1. Kerangka sama untuk semua jenis; bukti berbeda per jenis. Meme/komunitas TIDAK wajib punya utilitas — jangan mengarang utilitas; isi narasi & komunitas.",
     `   Jenis: ${DEFINISI_JENIS}. apaIni jangan menyebut guna token yang tidak ada di bahan (mis. jangan menulis "token utilitas" bila bahan bilang token tidak dibutuhkan).`,
-    `2. Utilitas = guna $${sym} itu sendiri (dipakai/dipegang/dibakar). Bagi hasil ke pemilik NFT/hero, fitur produk yang tidak memakai $${sym}, atau hadiah token lain BUKAN utilitas. Buyback/fee ke pemegang = manfaatEkonomi.`,
+    `2. Utilitas = guna $${sym} itu sendiri (dipakai/dipegang/dibakar). Bagi hasil ke pemilik NFT/hero, fitur produk yang tidak memakai $${sym}, atau hadiah token lain BUKAN utilitas.`,
+    "   aliranEkonomi: catat SIAPA penerimanya persis menurut kutipan. Fee ke treasury/LP ≠ ke holder (manfaat holder dari treasury belum terbukti kecuali bahan menyatakannya). Distribusi ke holder yang tertulis 0 / tidak ada hak otomatis → penerima holder, jumlah \"0\" atau null, status sesuai bahan. Usulan/proposal/belum voting = status \"usulan\".",
     `3. Event: pisahkan syaratPeserta (mis. pegang/stake $${sym}, pegang NFT), asetHadiah (token apa), dan transaksiTokenWajib (peserta WAJIB membeli/memakai $${sym}?). Hadiah token lain TIDAK otomatis berarti "tidak"; syarat stake $${sym} dengan hadiah USDC = "ya". "ya" HANYA bila SEMUA peserta wajib membeli/memakai/stake $${sym}; bila hanya sebagian (mis. peserta baru perlu mint dengan $${sym}, pemegang lama tidak) = "tidak", jelaskan jalur itu di syaratPeserta. Tidak jelas = "unknown".`,
     "4. Roadmap/rencana/planned/coming soon ≠ sudah jalan: masukkan ke utilitasRencana. Angka yang ditulis proyek tetap klaim proyek.",
     "5. Tweet koreksi (\"correction\") hanya mengoreksi klaim yang dirujuknya. Event yang sudah selesai/lewat: status \"selesai\" (tidak akan ditampilkan).",
     `   Syarat "pegang NFT": transaksiTokenWajib = "unknown" KECUALI bahan menyatakan jelas apakah NFT perlu dibeli/di-mint dengan $${sym}; pemegang lama tidak perlu beli baru ≠ "tidak ada kaitan".`,
     "6. Setiap klaim, utilitas, manfaat ekonomi, hal ke depan, dan event WAJIB punya sumber (ID) dan kutipan persis dari bahan; tanpa kutipan = jangan ditulis.",
-    "7. UNKNOWN di bahan berarti belum terukur — jangan menulisnya sebagai 0.",
+    "7. UNKNOWN di bahan berarti belum terukur — jangan menulisnya sebagai 0. Data pasar yang hanya sebagian tersedia ditulis \"sebagian tersedia\", bukan \"tidak tersedia\".",
+    "8. Jangan mengubah kata kemungkinan (may/can/dapat/boleh) menjadi kewajiban (harus/wajib/must). Jalur lain yang tidak dibahas bahan (mis. beli NFT di pasar sekunder) = tidak diketahui, bukan tidak ada.",
+    "9. pembatalTesis: rumuskan dulu tesis di narasi, lalu tulis bukti yang akan MENYANGKAL tesis itu. Perubahan desain/fitur baru bukan pembatal tesis; jangan jadikan fitur non-meme syarat keberhasilan token meme.",
+    "10. Angka dari sumber yang diukur sistem (M0, M1, dan sumber berstatus verified/probe) WAJIB dimasukkan ke klaim beserta periodenya; hasil probe terbatas (mis. satu demo berhasil) tetap bukti terbatas, bukan \"tidak ada bukti\".",
+    "11. Angka yang DILAPORKAN proyek/penyelenggara (jumlah pengguna, peserta, kiriman, mint) WAJIB masuk klaim dengan kutipannya — tetap berstatus klaim, bukan pengguna terverifikasi.",
+    "12. Hadiah event/kompetisi (termasuk hibah sponsor sekali) BUKAN aliranEkonomi protokol; tulis di event. aliranEkonomi hanya untuk fee/revenue/buyback/burn/distribusi berulang dari kegiatan protokol.",
   ].join("\n");
 }
 
@@ -660,7 +677,8 @@ const waktuTerbit = (teks: string | undefined): number | null => {
 };
 
 const bersihMeta = (t: string) => t.replace(/^\[[^\]]+\]\s*(\([^)]*\)\s*)?/, "");
-const RE_JUMLAH = /(\d+(?:[.,]\d+)?)\s*(k|m|b|thousand|million|billion|rb|ribu|juta|jt)?\s*\$?([A-Za-z][A-Za-z0-9]{1,11})\b/gi;
+// satuan panjang dulu + batas kata: "12.7 million BON" → satuan million, token BON (dulu: satuan "m", token "illion")
+const RE_JUMLAH = /(\d+(?:[.,]\d+)?)\s*(?:(thousand|million|billion|ribu|juta|rb|jt|k|m|b)\b)?\s*\$?([A-Za-z][A-Za-z0-9]{1,11})\b/gi;
 /**
  * Koreksi tweet proyek → revisi hadiah per event (tinjauan Astra 21:03: eventId lokal + revisi per field; jangan memilih angka terbaru
  * begitu saja, jangan mengoreksi semua event sekaligus). Pengikatan: (1) kode event (E7, ART9) yang disebut tweet koreksi, KECUALI yang
@@ -681,6 +699,14 @@ export function terapkanKoreksi(event: EventAi[], sumberEvent: Array<string | nu
       const kataT = kataInti(t);
       cocok = event.map((e, i) => ({ e, i })).filter(({ e }) => [...kataInti(`${e.nama} ${e.asetHadiah ?? ""}`)].some((w) => kataT.has(w))).map(({ i }) => i);
     }
+    // event yang SUMBERNYA tweet koreksi ini sendiri: jumlah di tweet itu adalah nilai terkini (ikatan "sumber event")
+    for (let i = 0; i < event.length; i++) {
+      if (sumberEvent[i] !== id || event[i]!.hadiahRevisi) continue;
+      const e = event[i]!;
+      const tok = new Set((`${e.asetHadiah ?? ""} ${e.nama}`.match(/[A-Za-z][A-Za-z0-9]{1,11}/g) ?? []).map((w) => w.toLowerCase()));
+      const j = [...t.matchAll(RE_JUMLAH)].find((m) => tok.has(m[3]!.toLowerCase()));
+      if (j) e.hadiahRevisi = { baru: `${j[1]}${j[2] ? (j[2].length === 1 ? j[2] : ` ${j[2]}`) : ""} ${j[3]}`, sumber: id, ikatan: "sumber event" };
+    }
     cocok = cocok.filter((i) => sumberEvent[i] !== id);
     if (!cocok.length) continue;
     if (cocok.length > 1) {
@@ -696,6 +722,23 @@ export function terapkanKoreksi(event: EventAi[], sumberEvent: Array<string | nu
     } else e.catatan = `ada tweet koreksi ${id} yang menyebut event/hadiah ini — angka belum dipastikan: "${t.slice(0, 100)}"`;
   }
 }
+
+/** FUNGSI MURNI: klaim yang kutipannya memuat jumlah hadiah LAMA (token sama, angka beda dari revisi, sumber bukan sumber revisi) →
+ *  status "digantikan" (arsip kutipan, bukan nilai terkini). */
+export function tandaiDigantikan(klaim: KlaimAi[], event: EventAi[]): void {
+  for (const e of event) {
+    const rev = e.hadiahRevisi;
+    if (!rev) continue;
+    const tokenRev = rev.baru.split(" ").pop()!.toLowerCase();
+    const angkaRev = rev.baru.replace(/[^\d]/g, "");
+    for (const k of klaim) {
+      if (k.sumber === rev.sumber || k.status === "digantikan") continue;
+      const lama = [...k.kutipan.matchAll(RE_JUMLAH)].find((m) => m[3]!.toLowerCase() === tokenRev && (m[0].replace(/[^\d]/g, "") !== angkaRev || (m[2] ?? "") !== (rev.baru.match(RE_JUMLAH_SATU)?.[2] ?? "")));
+      if (lama) { k.status = "digantikan"; k.catatan = `angka lama — dikoreksi ${rev.sumber}: ${rev.baru}`; }
+    }
+  }
+}
+const RE_JUMLAH_SATU = /(\d+(?:[.,]\d+)?)\s*(?:(thousand|million|billion|ribu|juta|rb|jt|k|m|b)\b)?\s*\$?([A-Za-z][A-Za-z0-9]{1,11})\b/i;
 
 /** FUNGSI MURNI: jawaban AI → HasilAi tervalidasi, atau null bila bukan objek sahih / tanpa jenis & apaIni ({} ditolak). Pengaman:
  *  - klaim/utilitas/manfaat/ke-depan: sumber DIKENAL + kutipan utuh + angka penting cocok kutipan; gagal = dibuang (dihitung `dibuang`)
@@ -727,8 +770,25 @@ export function bacaAi(teks: string, bahan: Record<string, string> | null = null
   const jalanMentah = klaimDari(j.utilitasJalan);
   const utilitasJalan = jalanMentah.filter((k) => !RE_RENCANA.test(k.kutipan));
   const utilitasRencana = [...klaimDari(j.utilitasRencana), ...jalanMentah.filter((k) => RE_RENCANA.test(k.kutipan))];
-  const manfaatEkonomi = j.manfaatEkonomi && typeof j.manfaatEkonomi === "object" && !Array.isArray(j.manfaatEkonomi) ? klaimDari([j.manfaatEkonomi])[0] ?? null : null;
-  if (typeof j.manfaatEkonomi === "string" && s(j.manfaatEkonomi)) dibuang++; // teks bebas tanpa sumber tidak dipakai
+  // aliran ekonomi TERSTRUKTUR: penerima dari daftar tetap; jumlah harus ada di kutipan; kutipan berbahasa usulan → status usulan;
+  // penerima holder + kutipan menyangkal ("no automatic right", "not", "tidak") dengan status aktif tanpa jumlah 0 → status unknown + peringatan
+  const PENERIMA = ["holder", "treasury", "lp", "pemilik_nft", "tim", "burn", "lainnya", "unknown"] as const;
+  const aliranEkonomi: AliranEkonomi[] = [];
+  for (const x of (Array.isArray(j.aliranEkonomi) ? j.aliranEkonomi : []).filter((y): y is Record<string, unknown> => !!y && typeof y === "object")) {
+    const sumber = s(x.sumber) ?? "", kutipan = s(x.kutipan) ?? "";
+    const jumlah = s(x.jumlah);
+    if (bahan && (!kutipanAda(kutipan, sumber, B) || (jumlah && !angkaCocok(jumlah, kutipan) && !/^0([.,]0+)?$/.test(jumlah.replace(/[^\d.,]/g, ""))))) { dibuang++; continue; }
+    const p = String(x.penerima ?? "").toLowerCase();
+    const penerima = ((PENERIMA as readonly string[]).includes(p) ? p : "unknown") as AliranEkonomi["penerima"];
+    let status = (["aktif", "usulan", "unknown"].includes(String(x.status)) ? x.status : "unknown") as AliranEkonomi["status"];
+    let peringatan: string | null = null;
+    if (/\b(would|proposal|proposed|propose|if approved|voting|vote|usulan|diusulkan|planned|akan)\b/i.test(kutipan) && status === "aktif") { status = "usulan"; peringatan = "kutipan berbahasa usulan"; }
+    const nol = !!jumlah && /^\D*0([.,]0+)?\D*$/.test(jumlah);
+    if (penerima === "holder" && status === "aktif" && !nol && /\b(no|not|without|zero|tidak|belum|bukan)\b/i.test(kutipan)) { status = "unknown"; peringatan = "kutipan menyangkal aliran ke holder"; }
+    if (penerima === "treasury" || penerima === "lp") peringatan = peringatan ?? "bukan ke holder; manfaat holder belum terbukti";
+    aliranEkonomi.push({ penerima, aset: s(x.aset), jumlah, periode: s(x.periode), status, sumber, kutipan, statusBukti: idTeramati.includes(sumber) ? "teramati" : "diklaim", peringatan });
+  }
+  if (j.manfaatEkonomi) dibuang++; // skema lama (teks bebas) tidak dipakai
   const koreksi = Object.entries(B).filter(([id, t]) => id.startsWith("T") && /\b(correction|corrected|koreksi|ralat|typo)\b/i.test(t));
   const event: EventAi[] = [];
   const sumberEvent: Array<string | null> = [];
@@ -748,6 +808,7 @@ export function bacaAi(teks: string, bahan: Record<string, string> | null = null
     const acuan = waktuTerbit(sumber ? B[sumber] : undefined) ?? acuanMs;
     // cadangan tanpa AI: kutipan waktu AI ditolak/kosong → kalimat waktu (ends/until/berakhir…) dari sumber event itu sendiri
     let acuanAsli = acuan;
+    let berakhirSumber: string | null = asli ? sumber : null;
     if (!asli && bahan) {
       // urutan: sumber event itu; lalu sumber lain yang menyebut kode event yang sama (E7, N5, ART9…) dan TIDAK menyebut kode event lain
       // (tweet "Correction for ART9 … No change to E7" tidak boleh memberi tenggat ART9 ke E7)
@@ -759,7 +820,7 @@ export function bacaAi(teks: string, bahan: Record<string, string> | null = null
       for (const id of calon) {
         const m = B[id]!.replace(/^\[[^\]]+\]\s*(\([^)]*\)\s*)?/, "").match(RE_WAKTU);
         const ac = waktuTerbit(B[id]) ?? acuanMs;
-        if (m && waktuDariTeks(m[0], ac)) { asli = m[0].trim(); acuanAsli = ac; break; }
+        if (m && waktuDariTeks(m[0], ac)) { asli = m[0].trim(); acuanAsli = ac; berakhirSumber = id; break; }
       }
     }
     const dihitung = asli ? waktuDariTeks(asli, acuanAsli) : null;
@@ -773,13 +834,32 @@ export function bacaAi(teks: string, bahan: Record<string, string> | null = null
     event.push({
       nama, status, berakhirTeksAsli: asli, berakhirUtc, berakhirDihitung: !!dihitung, sumber,
       syaratPeserta: s(e.syaratPeserta), asetHadiah, transaksiTokenWajib: (tw === "ya" ? "ya" : tw === "tidak" ? "tidak" : "unknown") as EventAi["transaksiTokenWajib"],
-      catatan: s(e.catatan), hadiahRevisi: null,
+      catatan: s(e.catatan), hadiahRevisi: null, berakhirSumber: asli ? berakhirSumber : null,
     });
+    // "boleh/may" tidak boleh menjadi "wajib/harus" (tinjauan Astra 2201 P1 F05)
+    const ev = event[event.length - 1]!;
+    if (bahan && ev.syaratPeserta && /\b(harus|wajib|must|required|mandatory|diwajibkan)\b/i.test(ev.syaratPeserta)
+      && !/\b(must|required|requires|require|need|needs|mandatory|wajib|harus|only)\b/i.test(sumber ? B[sumber] ?? "" : "")) {
+      ev.syaratPeserta = `${ev.syaratPeserta} ⚠ (sumber tidak menyatakan kewajiban)`;
+    }
     sumberEvent.push(sumber);
   }
   terapkanKoreksi(event, sumberEvent, koreksi);
+  const klaim = klaimDari(j.klaim);
+  tandaiDigantikan(klaim, event);
+  // pengaman tanpa AI (tinjauan Astra 2201 P2 kelengkapan): sumber TERAMATI (diukur sistem) yang tidak dikutip AI di mana pun tetap
+  // masuk sebagai bukti — teks sumber apa adanya (≤ 200 huruf), ditandai otomatis. Data sistem tidak boleh hilang dari kartu.
+  if (bahan) {
+    const dikutip = new Set([...klaim, ...utilitasJalan, ...utilitasRencana].map((k) => k.sumber).concat(aliranEkonomi.map((x) => x.sumber), event.map((x) => x.sumber ?? "")));
+    for (const id of idTeramati) {
+      if (!B[id] || dikutip.has(id) || id === "M0" || id === "M1") continue; // M0/M1 sudah dirender kode di baris pasar & DefiLlama
+      const teksSumber = bersihMeta(B[id]!).trim();
+      const kut = teksSumber.slice(0, 200);
+      klaim.push({ teks: `(otomatis, data sistem) ${kut}`, sumber: id, kutipan: kut, status: "teramati" });
+    }
+  }
   return {
-    jenis, apaIni, narasi: s(j.narasi), klaim: klaimDari(j.klaim), utilitasJalan, utilitasRencana, manfaatEkonomi,
+    jenis, apaIni, narasi: s(j.narasi), klaim, utilitasJalan, utilitasRencana, aliranEkonomi,
     event, keDepan: klaimDari(j.keDepan), pembatalTesis: arr(j.pembatalTesis), buktiDicari: arr(j.buktiDicari), risiko: arr(j.risiko),
     pertanyaanDev: potongTanya((s(j.pertanyaanDev) ?? "").replace(/@dev\b/gi, "").trim()), dibuang,
   };
@@ -812,7 +892,7 @@ export function susunKartuFundamental(h: HasilFundamental, nowMs: number): strin
   b.push(`🧭 <b>FUNDAMENTAL $${esc(p?.sym ?? "?")}</b>${p ? ` · ${p.chain.toUpperCase()} · ${p.labelMc ?? "MC"} ${usd(p.mc)}` : ""} · dianalisis ${jamWib(h.pada)}${umurAnalisis >= 5 ? ` (${umurAnalisis < 120 ? `${umurAnalisis} mnt` : `${Math.round(umurAnalisis / 60)} jam`} lalu)` : ""}`);
   if (a) {
     b.push(`🏷 ${esc(a.jenis.join(", "))} · ${esc(pendek(a.apaIni, 260))} <i>(ringkasan AI)</i>`);
-    if (a.narasi) b.push(`📖 <b>Narasi</b>: ${esc(pendek(a.narasi, 220))}`);
+    if (a.narasi) b.push(`📖 <b>Narasi</b> <i>(ringkasan AI)</i>: ${esc(pendek(a.narasi, 220))}`);
   }
   if (p) {
     const umur = p.umurPool ? Math.round((nowMs - p.umurPool) / HARI) : null;
@@ -831,15 +911,22 @@ export function susunKartuFundamental(h: HasilFundamental, nowMs: number): strin
   }
   if (a) {
     const sumberTeks = (k: KlaimAi) => (k.sumber ? ` [${esc(k.sumber)}${k.status !== "diklaim" ? ` · ${k.status}` : ""}]` : "");
-    if (a.klaim.length) b.push(`✅ <b>Bukti</b>:\n${a.klaim.slice(0, 4).map((k) => `• ${esc(pendek(k.teks))}${sumberTeks(k)}`).join("\n")}`);
+    // klaim "digantikan" (angka lama yang sudah dikoreksi) tidak ditampilkan sebagai fakta terkini — hanya disebut sebagai arsip
+    const kini = a.klaim.filter((k) => k.status !== "digantikan"), lama = a.klaim.filter((k) => k.status === "digantikan");
+    if (kini.length) b.push(`✅ <b>Bukti</b>:\n${kini.slice(0, 4).map((k) => `• ${esc(pendek(k.teks))}${sumberTeks(k)}`).join("\n")}`);
+    if (lama.length) b.push(`   <i>arsip (sudah dikoreksi): ${lama.slice(0, 2).map((k) => `[${esc(k.sumber)}] ${esc(k.catatan ?? "")}`).join("; ")}</i>`);
     b.push(`🪙 <b>Kaitan token</b> — jalan: ${a.utilitasJalan.length ? a.utilitasJalan.slice(0, 3).map((k) => `${esc(pendek(k.teks, 120))}${sumberTeks(k)}`).join("; ") : "tidak ditemukan di bahan"}`);
     if (a.utilitasRencana.length) b.push(`   rencana: ${a.utilitasRencana.slice(0, 3).map((k) => `${esc(pendek(k.teks, 120))}${sumberTeks(k)}`).join("; ")}`);
-    if (a.manfaatEkonomi) b.push(`   manfaat ekonomi: ${esc(pendek(a.manfaatEkonomi.teks, 160))}${sumberTeks(a.manfaatEkonomi)}`);
+    const LABEL_PENERIMA: Record<AliranEkonomi["penerima"], string> = { holder: "ke holder", treasury: "ke treasury", lp: "ke LP", pemilik_nft: "ke pemilik NFT", tim: "ke tim", burn: "dibakar", lainnya: "ke pihak lain", unknown: "penerima tidak jelas" };
+    for (const f of a.aliranEkonomi.slice(0, 4)) {
+      b.push(`   💸 aliran ${LABEL_PENERIMA[f.penerima]}: ${esc(f.jumlah ?? "jumlah ?")}${f.aset ? ` ${esc(pendek(f.aset, 30))}` : ""}${f.periode ? ` (${esc(pendek(f.periode, 40))})` : ""} · ${f.status} [${esc(f.sumber)}${f.statusBukti === "teramati" ? " · teramati" : ""}]${f.peringatan ? ` ⚠ ${esc(f.peringatan)}` : ""}`);
+    }
     for (const e of a.event.slice(0, 3)) {
       const w = waktuWib(e.berakhirUtc, nowMs);
       const asal = e.berakhirTeksAsli ? (e.berakhirDihitung ? ` (dihitung dari "${esc(pendek(e.berakhirTeksAsli, 80))}")` : ` (AI, belum terverifikasi; teks: "${esc(pendek(e.berakhirTeksAsli, 80))}")`) : "";
       const wajib = e.transaksiTokenWajib === "ya" ? "✅ ya" : e.transaksiTokenWajib === "tidak" ? "❌ tidak" : "❔ tidak jelas";
-      b.push(`🏁 <b>${esc(pendek(e.nama, 60))}</b> (${esc(e.status)}) — berakhir ${w ?? "tidak disebut"}${asal}${e.sumber ? ` [${esc(e.sumber)}]` : ""}`);
+      const prov = e.berakhirSumber && e.berakhirSumber !== e.sumber ? ` [event ${esc(e.sumber ?? "?")} · tenggat ${esc(e.berakhirSumber)}]` : e.sumber ? ` [${esc(e.sumber)}]` : "";
+      b.push(`🏁 <b>${esc(pendek(e.nama, 60))}</b> (${esc(e.status)}) — berakhir ${w ?? "tidak disebut"}${asal}${prov}`);
       if (e.catatan) b.push(`   ⚠️ ${esc(pendek(e.catatan, 200))}`);
       const hadiahTeks = e.hadiahRevisi ? `${esc(pendek(e.asetHadiah ?? "?", 60))} → dikoreksi ${esc(e.hadiahRevisi.baru)} [${esc(e.hadiahRevisi.sumber)}, ${e.hadiahRevisi.ikatan}]` : esc(pendek(e.asetHadiah ?? "?", 90));
       b.push(`   syarat: ${esc(pendek(e.syaratPeserta ?? "?", 90))} · hadiah: ${hadiahTeks} · wajib transaksi $${esc(p?.sym ?? "token")}: ${wajib}`);

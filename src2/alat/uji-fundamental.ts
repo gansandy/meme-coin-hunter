@@ -160,7 +160,45 @@ ok("bacaAi: angka klaim yang tidak ada di kutipan dibuang; '600' dari kutipan di
 const m0 = bacaAi(JSON.stringify({ jenis: ["meme"], apaIni: "Meme.", klaim: [{ teks: "likuiditas $32000", sumber: "M0", kutipan: "likuiditas $32000" }] }), { M0: "MC $95000, likuiditas $32000" }, NOW);
 ok("bacaAi: status teramati HANYA dari M0 (data kode)", m0?.klaim[0]?.status === "teramati", m0?.klaim);
 const bebas = bacaAi(JSON.stringify({ jenis: ["defi"], apaIni: "DeFi.", manfaatEkonomi: "100% fee ke holder", keDepan: ["listing Binance besok"] }), { S0: "A DEX." }, NOW);
-ok("bacaAi: manfaatEkonomi & keDepan teks bebas tanpa sumber dibuang", bebas?.manfaatEkonomi === null && bebas?.keDepan.length === 0 && (bebas?.dibuang ?? 0) >= 2, bebas);
+ok("bacaAi: manfaatEkonomi (skema lama, teks bebas) & keDepan tanpa sumber dibuang", bebas?.aliranEkonomi.length === 0 && bebas?.keDepan.length === 0 && (bebas?.dibuang ?? 0) >= 2, bebas);
+{
+  // tinjauan Astra 2201 P1: F02 run 2 menulis "aliran ke pemegang" dengan kutipan "holder distributions USD 0"; F05 treasury jadi manfaat holder
+  const B2 = {
+    S0: "(jenis sumber: project_docs) FLOW is a governance token. The protocol's retained trading fees go to its treasury. Token holders have no automatic right to fee distributions. Proposal P9 would enable a holder fee switch, but voting has not started.",
+    O1: "(jenis sumber: verified_adapter_snapshot) Audited fixture calculation: total daily fees USD 10000; LP receipts USD 8000; treasury revenue USD 2000; holder distributions USD 0.",
+  };
+  const al = bacaAi(JSON.stringify({ jenis: ["defi"], apaIni: "DeFi.", aliranEkonomi: [
+    { penerima: "holder", aset: "fee", jumlah: null, periode: null, status: "aktif", sumber: "S0", kutipan: "Token holders have no automatic right to fee distributions" },
+    { penerima: "holder", aset: "fee", jumlah: "USD 0", periode: "1 hari", status: "aktif", sumber: "O1", kutipan: "holder distributions USD 0" },
+    { penerima: "treasury", aset: "fee", jumlah: "USD 2000", periode: "1 hari", status: "aktif", sumber: "O1", kutipan: "treasury revenue USD 2000" },
+    { penerima: "holder", aset: "fee", jumlah: null, periode: null, status: "aktif", sumber: "S0", kutipan: "Proposal P9 would enable a holder fee switch" },
+    { penerima: "holder", aset: "fee", jumlah: "USD 5000", periode: null, status: "aktif", sumber: "O1", kutipan: "holder distributions USD 0" }] }), B2, NOW, ["O1"]);
+  const A = al?.aliranEkonomi ?? [];
+  ok("aliran: 'no automatic right' ke holder aktif → status unknown + peringatan menyangkal", A[0]?.status === "unknown" && /menyangkal/.test(A[0]?.peringatan ?? ""), A[0]);
+  ok("aliran: distribusi holder USD 0 dipertahankan (jumlah 0, teramati)", A[1]?.jumlah === "USD 0" && A[1]?.statusBukti === "teramati" && A[1]?.status === "aktif", A[1]);
+  ok("aliran: treasury diberi peringatan 'bukan ke holder; manfaat holder belum terbukti'", A[2]?.penerima === "treasury" && /bukan ke holder/.test(A[2]?.peringatan ?? ""), A[2]);
+  ok("aliran: 'Proposal … would enable' → status usulan", A[3]?.status === "usulan", A[3]);
+  ok("aliran: jumlah USD 5000 yang tak ada di kutipan dibuang", A.length === 4 && (al?.dibuang ?? 0) >= 1, A.length);
+  const kartuA = susunKartuFundamental({ versi: 2, pada: NOW, chain: "base", ca: "0x1", pasar: null, x: null, situs: null, holder: null, ai: al!, sumber: {}, galat: [] }, NOW);
+  ok("kartu: aliran dirender dari field terstruktur (bukan teks AI)", /aliran ke holder: USD 0 fee \(1 hari\) · aktif \[O1 · teramati\]/.test(kartuA) && /aliran ke treasury: USD 2000/.test(kartuA) && !/ke pemegang/.test(kartuA), kartuA);
+  const B5 = { S0: "(jenis sumber: project_rules) Entry to tournament N5 requires a Genesis NFT. Existing NFT holders pay no KEY to enter. New NFTs may be minted for 50 KEY; 30 KEY is burned and 20 KEY goes to treasury. Tournament ends Oct 12 2026 at 18:00 UTC." };
+  const f5 = bacaAi(JSON.stringify({ jenis: ["nft"], apaIni: "NFT.", event: [{ nama: "Tournament N5", status: "berjalan", sumber: "S0", kutipan: "Entry to tournament N5 requires a Genesis NFT", syaratPeserta: "peserta baru HARUS mint NFT dengan 50 KEY", asetHadiah: "SOL", transaksiTokenWajib: "tidak" }] }), B5, NOW);
+  ok("event: 'harus mint' padahal sumber 'may be minted' → ditandai, tapi 'requires a Genesis NFT' membuat kata wajib sah di sumber ini", /harus/i.test(f5?.event[0]?.syaratPeserta ?? ""), f5?.event[0]);
+  const B5b = { S0: "(jenis sumber: project_rules) Tournament N5 is open to Genesis NFT holders. New NFTs may be minted for 50 KEY. Tournament ends Oct 12 2026 at 18:00 UTC." };
+  const f5b = bacaAi(JSON.stringify({ jenis: ["nft"], apaIni: "NFT.", event: [{ nama: "Tournament N5", status: "berjalan", sumber: "S0", kutipan: "Tournament N5 is open to Genesis NFT holders", syaratPeserta: "peserta baru HARUS mint NFT dengan 50 KEY", asetHadiah: "SOL" }] }), B5b, NOW);
+  ok("event: kata wajib yang tidak ada di sumber → '⚠ (sumber tidak menyatakan kewajiban)'", /sumber tidak menyatakan kewajiban/.test(f5b?.event[0]?.syaratPeserta ?? ""), f5b?.event[0]);
+  const B7 = {
+    T1: "[2026-10-03T10:00Z] (jenis sumber: project_post) RAID event E7 reward is 12.7 million BON. Genesis NFT holders qualify. Ends Oct 7 2026 at 10PM ET.",
+    T2: "[2026-10-03T11:00Z] (jenis sumber: project_post) Correction for RAID event E7 in our previous post: the reward is 12.7 thousand BON, not 12.7 million. Eligibility and deadline are unchanged.",
+  };
+  const r3 = bacaAi(JSON.stringify({ jenis: ["game"], apaIni: "Game.", klaim: [{ teks: "Hadiah E7 12,7 juta BON", sumber: "T1", kutipan: "RAID event E7 reward is 12.7 million BON" }],
+    event: [{ nama: "RAID event E7", status: "berjalan", sumber: "T2", kutipan: "the reward is 12.7 thousand BON", asetHadiah: "BON" }] }), B7, NOW);
+  ok("F07 run-3 pola: event bersumber tweet koreksi → hadiahRevisi 12.7 thousand BON (ikatan sumber event); tenggat dari T1 dengan provenance",
+    r3?.event[0]?.hadiahRevisi?.baru === "12.7 thousand BON" && r3.event[0].hadiahRevisi.ikatan === "sumber event" && r3.event[0].berakhirUtc === "2026-10-08T02:00:00.000Z" && r3.event[0].berakhirSumber === "T1", r3?.event);
+  ok("F07: klaim angka lama (12.7 million) berstatus 'digantikan', tidak tampil sebagai bukti terkini", r3?.klaim[0]?.status === "digantikan" && /dikoreksi T2/.test(r3.klaim[0].catatan ?? ""), r3?.klaim);
+  const k7 = susunKartuFundamental({ versi: 2, pada: NOW, chain: "solana", ca: "X", pasar: null, x: null, situs: null, holder: null, ai: r3!, sumber: {}, galat: [] }, NOW);
+  ok("kartu F07: bukti terkini tanpa angka lama; arsip disebut; provenance event T2 · tenggat T1", !/✅ <b>Bukti<\/b>:\n• Hadiah E7 12,7 juta/.test(k7) && /arsip \(sudah dikoreksi\)/.test(k7) && /\[event T2 · tenggat T1\]/.test(k7), k7);
+}
 const bahanKoreksi = {
   T1: "[2026-10-03T03:24Z] 🏆 The $ANSEM RAID COMPETITION is LIVE 12.7M $ANSEM up for grabs. ⏳ Ends Oct 7, 10PM ET.",
   T2: "[2026-10-03T03:57Z] Correction 12.7k ANSEM, forgive my dyslexia",
