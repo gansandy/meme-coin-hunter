@@ -38,6 +38,8 @@ const ENDPOINT = [
   "wallet/gabung", "wallet/gabung?filter=kol&chain=solana",
   // log kartu Telegram (3 Okt 2026, migrasi 167)
   "kartu", "kartu?jenis=conviction&jam=6&limit=5",
+  // grafik & pantauan (4 Okt 2026; token tak ada di DB → tanpa permintaan Gecko)
+  "grafik?chain=bsc&ca=0x0000000000000000000000000000000000000001&rentang=6h", "pantauan",
 ];
 // Kunci wajib di objek pembungkus tiap rute baru (bentuk untuk index.html)
 const BENTUK_WAJIB: Record<string, string[]> = {
@@ -52,6 +54,8 @@ const BENTUK_WAJIB: Record<string, string[]> = {
   config: ["hanyaData", "chainAktif", "gmgnTrade", "laporan"],
   kartu: ["pada", "kartu", "perJenis", "perAksi"],
   "kartu?jenis=conviction&jam=6&limit=5": ["pada", "kartu", "perJenis"],
+  "grafik?chain=bsc&ca=0x0000000000000000000000000000000000000001&rentang=6h": ["pada", "chain", "ca", "rentang", "titik", "aksi", "cakupan"],
+  pantauan: ["pada", "ok", "batas", "n", "item", "kartuTerekamSejak"],
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -423,7 +427,12 @@ function sumberUji(): SumberCek {
     cek(/terekamSejak/.test(html) && /kartu\?ca=" \+ encodeURIComponent\(o\.ca\) \+ "&chain="/.test(html) && /Call TP — porsi tidak disebut/.test(html) && /Jual sebagian/.test(html) && /Keluar penuh/.test(html), "index.html: informasi keluar per CA+chain (call TP ≠ jual sebagian ≠ keluar penuh) + 'terekam sejak'");
     cek(/tidak ada kandidat yang memenuhi kriteria penilaian saat ini/i.test(html) && !/tidak ada yang untung beli sendiri/.test(html) && !/PnL 30h = perkiraan GMGN wallet_stats/.test(html) && !/terealisasi 30 hari/.test(html) && /"token aktif " \+ jendelaHariWg\(a\) \+ " hari, histori penuh"/.test(html) && /token yang aktif 40 hari terakhir/.test(html) && /jendelaHari != null \? a\.jendelaHari : 30/.test(html),
       "index.html: teks Astra 0725 diperbaiki (kandidat, sumber PnL per angka, periode terealisasi = jendela 40 hari; kontrak dua daftar lama 30 hari)");
-    cek(/BELUM DINILAI/.test(html) && /KEDALUWARSA/.test(html) && /"UNTUNG 1 TOKEN"/.test(html) && /"BELUM JUAL"/.test(html) && /Grafik belum tersedia/.test(html) && /Pantau belum tersedia/.test(html), "index.html: lencana dua dimensi (ekonomi + bukti), grafik & Pantau jujur 'belum tersedia'");
+    cek(/BELUM DINILAI/.test(html) && /KEDALUWARSA/.test(html) && /"UNTUNG 1 TOKEN"/.test(html) && /"BELUM JUAL"/.test(html) && !/Grafik belum tersedia/.test(html) && !/Pantau belum tersedia/.test(html), "index.html: lencana dua dimensi (ekonomi + bukti); grafik & Pantau tidak lagi 'belum tersedia'");
+    // 4 Okt 2026: grafik & pantauan memakai backend nyata; jawaban lama tidak menimpa; konfirmasi hanya dari jawaban server
+    cek(/"\/api\/v2\/grafik\?chain=" \+ encodeURIComponent\(o\.chain\)/.test(html) && /if \(n !== nomorGrafik \|\| nomor !== nomorCek\) return/.test(html) && /kosongkanGrafik\("memuat"\)/.test(html) && /function svgGrafik\(/.test(html) && /class: "penanda "/.test(html),
+      "index.html: grafik Cek CA dari /api/v2/grafik (SVG, penanda aksi), respons token/rentang lama diabaikan");
+    cek(/fetch\("\/api\/v2\/pantauan", \{ method: "POST"/.test(html) && /method: "DELETE"/.test(html) && /r\.status === 201 \|\| r\.status === 200\) && j\.ok/.test(html) && /Token BELUM dipantau/.test(html) && /else if \(h === "pantauan"\) await muatPantauan\(\)/.test(html) && /if \(n !== nomorPantauan\) return/.test(html),
+      "index.html: Pantau (Cek CA & halaman Pantauan) memakai /api/v2/pantauan, berhasil/gagal dari jawaban server");
     // 3 Okt 2026: wallet bahaya / rugger (kv dompet_bahaya) — lencana merah ⛔ di Cek CA & daftar terpisah di tab Wallet; respons gabungan membawa `bahaya`
     cek(/function blokBahayaCek\(o\)/.test(html) && /blokBahayaCek\(o\); if \(bh\) hasil\.append\(bh\)/.test(html) && /class: "lencana bahaya" \}, "⛔ WALLET RUGGER"/.test(html), "index.html: Cek CA lencana merah ⛔ WALLET RUGGER tepat sesudah judul");
     cek(/id="walletBahayaDaftar"/.test(html) && /r\.bahaya \?\? \[\]/.test(html), "index.html: tab Wallet daftar wallet bahaya terpisah berlabel ⛔");

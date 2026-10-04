@@ -44,6 +44,8 @@ import { jalankanSaranAlpha, saranTerakhir } from "../belajar/saranAlpha.js";
 import { skorMasukToken } from "../belajar/runnerWatch.js";
 import { ringkasKomponenMasuk } from "../runner/skorMasuk.js";
 import { logger } from "../util/logger.js";
+import { grafikToken, rentangSah, validasiToken, RENTANG } from "./grafik.js";
+import { daftarPantauan, daftarPantauanCache, hapusPantauan, tambahPantauan } from "./pantauan.js";
 
 // ============================================================================
 // DASHBOARD v2 — hanya yang dipakai bot v2 (dibersihkan 10 Sep 2026).
@@ -681,6 +683,40 @@ export async function buatApp() {
     const h = await pantauTokenManual(ca, chain === "auto" ? undefined : chain, "dashboard");
     if (!h.ok) reply.code(h.alasan.startsWith("chain tidak dikenal") ? 400 : 404);
     return { pada: Date.now(), ...h };
+  });
+  // GRAFIK HARGA/MC + AKSI WALLET (4 Okt 2026, dashboard/grafik.ts): GET /api/v2/grafik?chain=&ca=&rentang=1h|6h|24h|7d (bawaan 6h).
+  // DB saja (kueri berindeks); cadangan GeckoTerminal hanya bila titik DB < 3 (≤ 1 permintaan, cache 90 dtk). Nilai tak diketahui = null.
+  app.get("/api/v2/grafik", async (req, reply) => {
+    const q = req.query as { chain?: unknown; ca?: unknown; rentang?: unknown };
+    const v = validasiToken(q.chain, q.ca);
+    if (!v.ok) { reply.code(400); return { pada: Date.now(), ok: false, alasan: v.alasan }; }
+    const rentang = q.rentang === undefined || q.rentang === "" ? "6h" : q.rentang;
+    if (!rentangSah(rentang)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `rentang tidak dikenal (${Object.keys(RENTANG).join("|")})` }; }
+    try { return await grafikToken({ chain: v.chain, ca: v.ca, caMentah: v.caMentah, rentang }); }
+    catch (err) { logger.warn({ err: String(err) }, "dashboard: grafik gagal"); reply.code(500); return { pada: Date.now(), ok: false, alasan: "grafik gagal disusun di server" }; }
+  });
+  // PANTAUAN MILIK BOSS (4 Okt 2026, tabel pantauan migrasi 169, dashboard/pantauan.ts) — BUKAN mikro_watch (/api/v2/pantau = Mikro 15 menit).
+  // GET [?chain=&ca= satu token] (daftar penuh di-cache 15 dtk, dikosongkan oleh POST/DELETE) · POST {chain, ca, catatan?} (201 baru / 200 sudah ada / 409 penuh 100) · DELETE ?chain=&ca= (404 bila tidak ada)
+  app.get("/api/v2/pantauan", async (req, reply) => {
+    const q = req.query as { chain?: unknown; ca?: unknown };
+    if (q.chain !== undefined || q.ca !== undefined) {
+      const v = validasiToken(q.chain, q.ca);
+      if (!v.ok) { reply.code(400); return { pada: Date.now(), ok: false, alasan: v.alasan }; }
+      return daftarPantauan(getDb(), { chain: v.chain, ca: v.ca });
+    }
+    return daftarPantauanCache(getDb());
+  });
+  app.post("/api/v2/pantauan", async (req, reply) => {
+    const h = tambahPantauan(getDb(), req.body);
+    reply.code(h.kode);
+    if (h.kode === 201) logger.info(`Pantauan ditambah dari dashboard: ${String((req.body as { chain?: unknown }).chain)} ${String((req.body as { ca?: unknown }).ca).slice(0, 64)}`);
+    return h.isi;
+  });
+  app.delete("/api/v2/pantauan", async (req, reply) => {
+    const q = req.query as { chain?: unknown; ca?: unknown };
+    const h = hapusPantauan(getDb(), q.chain, q.ca);
+    reply.code(h.kode);
+    return h.isi;
   });
   // LOG KARTU TELEGRAM (3 Okt 2026, tabel kartu_log migrasi 167): GET /api/v2/kartu?jenis=&chain=&ca=&aksi=&saring=early|top|keluar&jam=24&limit=100
   app.get("/api/v2/kartu", async (req, reply) => {
