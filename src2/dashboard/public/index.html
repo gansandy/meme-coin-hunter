@@ -1175,6 +1175,21 @@
     background-color: var(--latar);
     background-image: radial-gradient(1200px 600px at 75% -10%, rgba(47,123,255,.16), transparent 60%), radial-gradient(900px 500px at 0% 40%, rgba(34,211,238,.06), transparent 60%), var(--sirkuit-samar);
     background-size: auto, auto, 220px 220px; transform: translateZ(0); will-change: transform; }
+
+  /* ---------- Sinyal: chip kanan, status pembeli, pewarna teks kartu (5 Okt 2026) ---------- */
+  .chip-kanan { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  .chip-kanan .st { white-space: nowrap; }
+  .laci-pembeli { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 10px; }
+  .spanduk-saran { margin: 0 0 10px; padding: 9px 12px; border-radius: 10px; background: rgba(255,194,77,.12); border: 1px solid rgba(255,194,77,.6);
+    color: #FFD27A; font: 700 13px/1.45 var(--f-body); letter-spacing: .01em; }
+  .terminal .w-label { color: #7FE6FF; font-weight: 700; }
+  .terminal .w-naik { color: var(--hijau); font-weight: 700; }
+  .terminal .w-turun { color: var(--merah); font-weight: 700; }
+  .terminal .w-uang { color: #FFFFFF; font-weight: 700; }
+  .terminal .w-ok { color: var(--hijau); font-weight: 700; }
+  .terminal .w-redup { color: #6F7DA3; }
+  .terminal .w-bahaya { color: #FF8A8A; font-weight: 700; }
+  .terminal .w-peringatan { color: #1A1200; background: #FFC24D; padding: 0 5px; border-radius: 4px; font-weight: 800; }
 </style>
 </head>
 <body>
@@ -3986,12 +4001,51 @@ function aksiCek(chain, ca) {
   return b;
 }
 const selLaci = (k, v, kelas) => el("div", { class: "sel" }, el("span", { class: "k" }, k), el("span", { class: "v" + (kelas ? " " + kelas : "") }, v));
-/** laci kartu sinyal: teks kartu Telegram apa adanya + CA + tautan */
+// 5 Okt 2026 (boss): status pembeli KOL TERKINI per token (dari server: alert copyfomo beli/jual + porsi bag) — tampil di baris tanpa diklik
+function teksStatusPembeli(p) {
+  return "Pembeli KOL token ini (alert copyfomo): " + p.n + " · keluar semua " + p.habis + " · jual sebagian " + p.sebagian + " · masih pegang " + p.pegang
+    + (p.terakhirJualPada ? " · jual terakhir " + laluKapan(p.terakhirJualPada) + " lalu" : "") + ". Wallet on-chain belum dihitung.";
+}
+function chipPembeli(p) {
+  if (!p || !p.n) return null;
+  const ket = teksStatusPembeli(p);
+  if (p.habis === p.n) return st("bad", p.n === 1 ? "Pembeli sudah keluar" : "Semua " + p.n + " pembeli keluar", ket, "🔴");
+  if (p.habis + p.sebagian > 0) return st("warn", [p.habis ? p.habis + " keluar" : null, p.sebagian ? p.sebagian + " jual sebagian" : null, p.pegang ? p.pegang + " pegang" : null].filter(Boolean).join(" · "), ket, "🟠");
+  return st("ok", p.n === 1 ? "Pembeli masih pegang" : p.n + " pembeli masih pegang", ket, "🟢");
+}
+function chipKananSinyal(k, stA) {
+  const aksi = jenisTampil(k) === "fundamental" ? st("warn", "Bukan saran beli", "analisis data — bukan rekomendasi beli", "⚠") : st(stA, AKSI_LABEL[k.aksi] ?? k.aksi);
+  return el("span", { class: "chip-kanan" }, aksi, chipPembeli(k.pembeli));
+}
+// Pewarna teks kartu di laci: label bagian, persen naik/turun, nilai $, ✓, data kosong, jual/keluar, dan "bukan saran beli" disorot
+// tanpa flag i: JUAL/KELUAR/HABIS hanya huruf besar (kata penanda kartu), bukan "44 jual" (jumlah transaksi)
+const RE_WARNA = /([Bb]ukan saran beli|BUKAN SARAN BELI|[Bb]ukan perintah beli)|([+＋]\s?\d[\d.,]*\s?%)|([−-]\s?\d[\d.,]*\s?%)|(\$\d[\d.,]*(?:\s?(?:rb|jt|M|K|k|B)\b)?)|(✓|✅|\bLOLOS\b)|(∅\s?[a-z]*|[Tt]idak tersedia|[Tt]ak dicantumkan|[Tt]idak diketahui|\?(?=\s|$))|(HABIS(?: \(jual semua\))?|\bJUAL\b|\bKELUAR\b|⚠[^·]*)/g;
+const KELAS_WARNA = ["w-peringatan", "w-naik", "w-turun", "w-uang", "w-ok", "w-redup", "w-bahaya"];
+function warnaiBaris(baris) {
+  const out = [];
+  let sisa = baris;
+  const lbl = baris.match(/^(\W{0,6}?\s*)([A-Za-z][A-Za-z0-9 ]{1,22}:)(?=\s)/u);
+  if (lbl) { out.push(lbl[1], el("span", { class: "w-label" }, lbl[2])); sisa = baris.slice(lbl[0].length); }
+  let i = 0;
+  for (const m of sisa.matchAll(RE_WARNA)) {
+    if (m.index > i) out.push(sisa.slice(i, m.index));
+    out.push(el("span", { class: KELAS_WARNA[m.slice(1).findIndex((g) => g !== undefined)] ?? "" }, m[0]));
+    i = m.index + m[0].length;
+  }
+  if (i < sisa.length) out.push(sisa.slice(i));
+  return out;
+}
+const teksBerwarna = (teks) => String(teks).split("\n").flatMap((b, i) => [i ? "\n" : null, ...warnaiBaris(b)]).filter((x) => x !== null && x !== "");
+/** laci kartu sinyal: teks kartu Telegram (diwarnai) + status pembeli + CA + tautan */
 function isiLaciSinyal(k) {
   const adaCa = k.ca && NAMA_CHAIN[k.chain];
+  const teks = k.teks || k.ringkas || k.judul || "—";
+  const bukanSaran = jenisTampil(k) === "fundamental" || /saran beli|perintah beli/i.test(teks);
   return [
+    bukanSaran ? el("div", { class: "spanduk-saran", role: "note" }, "⚠ ANALISIS DATA — BUKAN SARAN BELI. Kualitas proyek ≠ harga ≠ titik masuk; keputusan & risiko tetap di tangan pembaca.") : null,
     el("div", { class: "laci-meta" }, "📟 kartu Telegram · " + jenisKartuLabel(jenisTampil(k)) + (k.topik ? " · topik " + k.topik : "") + " · " + waktuPenuh(k.pada) + (k.pemicu ? " · pemicu " + k.pemicu : "")),
-    el("pre", { class: "terminal" }, k.teks || k.ringkas || k.judul || "—"),
+    k.pembeli && k.pembeli.n ? el("div", { class: "laci-pembeli" }, chipPembeli(k.pembeli), el("span", { class: "meta" }, teksStatusPembeli(k.pembeli))) : null,
+    el("pre", { class: "terminal" }, ...teksBerwarna(teks)),
     adaCa ? barisCa(k.chain, k.ca) : null,
     el("div", { class: "laci-aksi" }, k.sumber_url ? tautanLuar(k.sumber_url, "Sumber asli") : null, adaCa ? aksiCek(k.chain, k.ca) : null),
   ];
@@ -4003,10 +4057,10 @@ function isiLaciSinyal(k) {
 const AKSI_LABEL = { beli: "Beli", tambah: "Tambah", jual_sebagian: "Jual sebagian", keluar: "Keluar penuh", ambigu: "Porsi tidak jelas", info: "Info" };
 const AKSI_ST = { beli: "ok", tambah: "ok", jual_sebagian: "warn", keluar: "bad", ambigu: "warn", info: "info" };
 const JENIS_LABEL = { early: "Early", top_tier: "Top Tier", top_tier_update: "Top Tier · update", top_tier_lain: "Top Tier", conviction: "Conviction", conviction_update: "Conviction · update", conviction_lain: "Conviction", call_kol: "Call KOL", narasi: "Narasi", riset_x: "Riset X", x_money: "X Money", cek: "Cek CA", dompet_alpha: "Dompet alpha", dompet_susulan: "Susulan", ringkas_harian: "Ringkas harian" };
-Object.assign(JENIS_LABEL, { konfluensi: "Konfluensi", pemimpin_bangkit: "Pemimpin bangkit", elit_global: "Elit global" });
+Object.assign(JENIS_LABEL, { konfluensi: "Konfluensi", pemimpin_bangkit: "Pemimpin bangkit", elit_global: "Elit global", fundamental: "Fundamental" });
 /** jenis tampilan: baris log sebelum 5 Okt (KONFLUENSI berjenis "sinyal", PEMIMPIN NARASI BANGKIT berjenis "conviction_lain") dibaca dari judul */
 const jenisTampil = (k) => { const j = String(k.judul ?? "").toUpperCase();
-  return k.jenis === "sinyal" && j.includes("KONFLUENSI") ? "konfluensi" : k.jenis === "sinyal" && j.includes("ELIT GLOBAL") ? "elit_global"
+  return j.includes("FUNDAMENTAL") ? "fundamental" : k.jenis === "sinyal" && j.includes("KONFLUENSI") ? "konfluensi" : k.jenis === "sinyal" && j.includes("ELIT GLOBAL") ? "elit_global"
     : k.jenis === "conviction_lain" && j.includes("PEMIMPIN NARASI BANGKIT") ? "pemimpin_bangkit" : k.jenis; };
 const jenisKartuLabel = (j) => JENIS_LABEL[j] ?? String(j ?? "kartu").replace(/_/g, " ");
 const SARING_SINYAL = [["semua", "Semua"], ["early", "Early"], ["top", "Top Tier"], ["conviction", "Conviction"], ["konfluensi", "Konfluensi"], ["keluar", "Keluar"]];
@@ -4059,6 +4113,7 @@ function ikonSvg(id) {
 const ikonSvgUkuran = (id, px) => { const s = ikonSvg(id); s.setAttribute("width", px); s.setAttribute("height", px); return s; };
 // 3 Okt: Early / Conviction / Top Tier memakai ikon 3D proyek Meme Trading (roket / orang / mahkota); KELUAR & jenis lain tetap ikon garis
 const ikonKartu = (k) => k.aksi === "keluar" || k.aksi === "jual_sebagian" ? ikonSvg("i-keluar")
+  : jenisTampil(k) === "fundamental" ? ikon3d("3d-analysis", 30, "ik3d-kecil")
   : k.jenis === "early" ? ikon3d("3d-alpha", 30, "ik3d-kecil") : jenisTampil(k) === "konfluensi" ? ikon3d("3d-community", 30, "ik3d-kecil") : ["conviction", "conviction_update"].includes(k.jenis) ? ikon3d("3d-community", 30, "ik3d-kecil")
   : String(k.jenis).startsWith("top_tier") ? ikon3d("3d-premium", 30, "ik3d-kecil") : ikonSvg(k.aksi === "keluar" || k.aksi === "jual_sebagian" ? "i-keluar" : k.jenis === "early" ? "i-toa" : String(k.jenis).startsWith("top_tier") ? "i-daun" : String(k.jenis).startsWith("conviction") ? "i-berlian" : k.jenis === "narasi" ? "i-percik" : k.jenis === "call_kol" ? "i-kilat" : "i-bar");
 /** satu identitas kejadian: kartu yang sama di dua feed (topik pipa & penerima sinyal) dalam 2 menit = satu baris */
@@ -4106,13 +4161,13 @@ function gambarSinyal(wadah, kunci, j) {
     const stA = AKSI_ST[k.aksi] ?? "info";
     const warnaAtas = stA === "ok" ? "var(--hijau)" : stA === "warn" ? "var(--amber)" : stA === "bad" ? "var(--merah)" : "var(--cyan)";
     // judul kartu tanpa awalan ikon/jenis yang sudah tampil di baris atas ("★ TOP TIER · Orion menambah $NOVA · SOLANA" → "Orion menambah $NOVA")
-    const judulBersih = String(k.judul ?? "").replace(/^[^A-Za-z0-9$]*/, "").replace(/^(UPDATE\s+)?(TOP TIER|EARLY|CONVICTION|CALL MASUK|TP\/KELUAR|NARASI MELEDAK|KELUAR|RISET X|X MONEY|PEMIMPIN NARASI BANGKIT)\s*·\s*/i, "").replace(/^KONFLUENSI\s+/i, "").replace(/\s*·\s*(SOLANA|BSC|BASE|ROBINHOOD|ARC)\s*$/i, "");
+    const judulBersih = String(k.judul ?? "").replace(/^[^A-Za-z0-9$]*/, "").replace(/^(UPDATE\s+)?(TOP TIER|EARLY|CONVICTION|CALL MASUK|TP\/KELUAR|NARASI MELEDAK|KELUAR|RISET X|X MONEY|PEMIMPIN NARASI BANGKIT)\s*·\s*/i, "").replace(/^(KONFLUENSI|FUNDAMENTAL)\s+/i, "").replace(/\s*·\s*(SOLANA|BSC|BASE|ROBINHOOD|ARC)\s*$/i, "");
     const isi = [
       el("span", { class: "ikon-bulat", "aria-hidden": "true" }, ikonKartu(k)),
       el("span", { style: "min-width:0" },
         el("span", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between" },
           el("span", { class: "atas", style: "color:" + warnaAtas }, jenisKartuLabel(jenisTampil(k)), el("span", { style: "color:var(--samar);font-weight:500;text-transform:none;letter-spacing:0" }, " · " + laluKapan(k.pada) + " lalu")),
-          st(stA, AKSI_LABEL[k.aksi] ?? k.aksi)),
+          chipKananSinyal(k, stA)),
         el("span", { class: "judul-s", style: "display:block;margin-top:2px" }, potongTeks(judulBersih || (k.simbol ? "$" + k.simbol : "kartu"), 80)),
         el("span", { class: "bawah", style: "display:block" }, k.chain && NAMA_CHAIN[k.chain] ? [lencanaChain(k.chain), " "] : null,
           k.chain ? (NAMA_CHAIN[k.chain] ? "" : k.chain) + (k.mc ? (NAMA_CHAIN[k.chain] ? "MC " : " · MC ") + mcRingkas(k.mc) : "") + (k.ringkas ? " · " : "") : "", potongTeks(k.ringkas ?? "", 90))),

@@ -31,6 +31,7 @@ import { jalankanPipa } from "../keputusan/pipa.js";
 import { papanSinyal } from "../belajar/sinyal.js";
 import { chainSah, formatTeksCekV2, kumpulkanCekTokenRinci, pantauTokenManual, pecahTeksTelegram, statusKolektorMikro, type ObjekCek } from "../belajar/cekToken.js";
 import { AKSI_KARTU, SARING_KARTU, daftarKartu, type SaringKartu } from "../belajar/kartuLog.js";
+import { statusPembeliCa, type StatusPembeli } from "../belajar/statusPembeli.js";
 import { bacaSosialCache, cekSosialToken } from "../belajar/sosialToken.js";
 import { beliTerakhirWallet, daftarWalletBagus, kumpulkanWalletGabungAsync, petaTraderId, pnl30Wallet, type WalletGabung } from "../belajar/walletBagus.js";
 import { barisVolumeToken } from "../fakta/volumeTape.js";
@@ -764,7 +765,11 @@ export async function buatApp() {
     if (q.aksi && !(AKSI_KARTU as string[]).includes(q.aksi)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `aksi tidak dikenal: ${q.aksi} (${AKSI_KARTU.join("|")})` }; }
     if (q.jenis && !/^[a-z0-9_]{1,40}$/.test(q.jenis)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: "jenis tidak valid" }; }
     if (!adaTabel("kartu_log")) return { pada: Date.now(), ok: true, jam: 24, n: 0, kartu: [], perJenis: {}, perAksi: {}, terekamSejak: null, catatan: "tabel kartu_log belum ada (migrasi 167)" };
-    return { ok: true, ...daftarKartu({ jenis: q.jenis || undefined, chain: q.chain || undefined, ca: q.ca || undefined, aksi: q.aksi || undefined, jam: q.jam ? Number(q.jam) : undefined, limit: q.limit ? Number(q.limit) : undefined, saring: (q.saring || undefined) as SaringKartu | undefined }) };
+    const hasil = daftarKartu({ jenis: q.jenis || undefined, chain: q.chain || undefined, ca: q.ca || undefined, aksi: q.aksi || undefined, jam: q.jam ? Number(q.jam) : undefined, limit: q.limit ? Number(q.limit) : undefined, saring: (q.saring || undefined) as SaringKartu | undefined });
+    // 5 Okt 2026 (boss): status pembeli KOL terkini per token (keluar semua / jual sebagian / pegang) tampil di baris tanpa diklik
+    let status = new Map<string, StatusPembeli>();
+    try { status = statusPembeliCa(getDb(), hasil.kartu); } catch { /* tabel kol_alert belum ada (DB uji) */ }
+    return { ok: true, ...hasil, kartu: hasil.kartu.map((k) => ({ ...k, pembeli: k.chain && k.ca ? status.get(`${k.chain}|${k.ca}`) ?? null : null })) };
   });
 
   // Watchlist runner (mikro_watch aktif) + ringkasan per state/chain/tier

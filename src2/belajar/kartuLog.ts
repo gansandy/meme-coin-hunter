@@ -61,6 +61,8 @@ export function jenisDari(topik: string, judul: string): string {
   const j = judul.toUpperCase();
   // 5 Okt 2026 (boss: "conviction dan konfluensi kok ga ada"): 🧲 KONFLUENSI dulu jatuh ke jenis topik "sinyal", 🔁 PEMIMPIN NARASI
   // BANGKIT ke "conviction_lain" (tampil sebagai Conviction padahal bukan), 👑 ELIT GLOBAL ke "sinyal" — kini jenis sendiri.
+  // 5 Okt 2026: kartu 🧭 FUNDAMENTAL (topik topTier) dulu jatuh ke top_tier_lain → tampil "Top Tier"
+  if (/FUNDAMENTAL/.test(j)) return "fundamental";
   if (/KONFLUENSI/.test(j)) return "konfluensi";
   if (/PEMIMPIN NARASI BANGKIT/.test(j)) return "pemimpin_bangkit";
   if (/ELIT GLOBAL/.test(j)) return "elit_global";

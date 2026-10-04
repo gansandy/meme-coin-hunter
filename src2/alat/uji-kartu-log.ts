@@ -153,7 +153,8 @@ console.log("\n3. PANGKAS & DAFTAR");
   // 5 Okt 2026: tab Conviction & Konfluensi; KONFLUENSI / PEMIMPIN NARASI BANGKIT dapat jenis sendiri, baris lama "sinyal" tetap tersaring
   ok("jenisDari: 🧲 KONFLUENSI → konfluensi, 🔁 PEMIMPIN NARASI BANGKIT → pemimpin_bangkit (bukan conviction_lain)",
     jenisDari("sinyal", "🧲 KONFLUENSI $AI (robinhood): 2 trader terpantau beli dalam 115 mnt") === "konfluensi" && jenisDari("conviction", "🔁 PEMIMPIN NARASI BANGKIT · $SOCKET · SOLANA") === "pemimpin_bangkit"
-    && jenisDari("conviction", "💎 CONVICTION · $SIGF · 2 pembeli bagus/24 j · SOLANA") === "conviction");
+    && jenisDari("conviction", "💎 CONVICTION · $SIGF · 2 pembeli bagus/24 j · SOLANA") === "conviction"
+    && jenisDari("topTier", "🧭 FUNDAMENTAL $dontcopy · SOLANA · MC $3,4 rb · dianalisis 05/10 04:21 WIB") === "fundamental");
   const CA_KONF = "KonfUji111111111111111111111111111111111111";
   const insJ = d.prepare("INSERT INTO kartu_log (pada, jenis, topik, chain, ca, aksi, judul, teks) VALUES (?, ?, ?, 'solana', ?, ?, ?, '')");
   insJ.run(NOW - 3_300_000, "sinyal", "sinyal", CA_KONF, "info", "🧲 KONFLUENSI $LAMA (solana): 2 trader terpantau beli");

@@ -230,7 +230,16 @@ function kartuContoh(q: URLSearchParams, now: number): J {
     k(8, 300, "top_tier", "beli", "★ TOP TIER · Lumen masuk $PONS · SOLANA", "MC $1,2 jt · BARU masuk", "solana", "PonsDemo1111111111111111111111111111111111", "PONS", 1_200_000),
     k(9, 25, "sinyal", "info", "🧲 KONFLUENSI $LUMA (solana): 3 trader terpantau beli dalam 4 mnt · MC saat pertama $48 rb", "Orion, Lumen, flux_bsc · baris lama berjenis sinyal", "solana", "LumaDemo1111111111111111111111111111111111", "LUMA", 61_000),
     k(10, 50, "conviction_lain", "info", "🔁 PEMIMPIN NARASI BANGKIT · $SOCKET · SOLANA · MC 805k", "pemimpin narasi lama naik lagi", "solana", "SockDemo1111111111111111111111111111111111", "SOCKET", 805_000),
+    { ...k(11, 2, "top_tier_lain", "info", "🧭 FUNDAMENTAL $dontcopy · SOLANA · MC $3,4 rb · dianalisis 05/10 04:21 WIB", "📊 Pasar: liq ? · vol 24j $12,7 rb (40 beli/44 jual) · 24j -37%", "solana", "GBJWfDrMPTVNgBNKTHULBg4cCsK3FdPTPcRntMgbeVxP", "dontcopy", 3_400),
+      teks: "🧭 FUNDAMENTAL $dontcopy · SOLANA · MC $3,4 rb · dianalisis 05/10 04:21 WIB\n📊 Pasar: liq ? · vol 24j $12,7 rb (40 beli/44 jual) · 24j -37% · umur pool 427 hari\n   proksi puncak (penutupan harian, 7 hari, 1 pool) ±$4,5 rb → kini -24%\n👥 Holder: pool 99,1% · 10 pemilik terbesar 0,9% · terbesar 0,8%\n🤖 ringkasan AI tidak tersedia — hanya data terukur di atas\n🔎 sumber: pasar ✓ · riwayat harga ✓ · X profil — tak dicantumkan · situs — tak dicantumkan · DefiLlama ∅ kosong · holder ✓ · AI ∅ kosong\nKualitas proyek ≠ harga ≠ entry. Analisis data, bukan saran beli.\nGBJWfDrMPTVNgBNKTHULBg4cCsK3FdPTPcRntMgbeVxP" },
   ];
+  // status pembeli KOL terkini (server: statusPembeli.ts) — NOVA: sebagian sudah jual; KITE: semua keluar; PONS: masih pegang
+  for (const x of semua) {
+    if (x.simbol === "NOVA") x.pembeli = { n: 3, habis: 1, sebagian: 1, pegang: 1, terakhirJualPada: now - 35 * M };
+    if (x.simbol === "KITE") x.pembeli = { n: 1, habis: 1, sebagian: 0, pegang: 0, terakhirJualPada: now - 8 * M };
+    if (x.simbol === "PONS") x.pembeli = { n: 2, habis: 0, sebagian: 0, pegang: 2, terakhirJualPada: null };
+  }
+  semua.sort((a, b) => Number(b.pada) - Number(a.pada)); // server: ORDER BY pada DESC
   const ca = q.get("ca"), chain = q.get("chain"), saring = q.get("saring"), aksi = q.get("aksi");
   if (ca) semua = semua.filter((x) => x.ca === ca && (!chain || x.chain === chain));
   if (aksi) semua = semua.filter((x) => x.aksi === aksi);
