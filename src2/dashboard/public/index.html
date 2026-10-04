@@ -1131,6 +1131,10 @@
           <div id="grafikIsi" class="grafik-wadah"><div class="grafik-kosong"><div><b>Grafik tampil sesudah token dicek</b><br>Harga/MC dari data tersimpan bot + penanda beli/jual wallet yang dikenal bot. Tidak ada grafik tiruan.</div></div></div>
           <div id="cekGrafikTautan" class="meta" style="margin-top:8px"></div>
         </div>
+        <div class="panel" id="cekFundamental">
+          <div class="panel-kepala" style="align-items:center"><h2>🧭 Fundamental</h2><button type="button" class="aksi" id="fundTombol" disabled>Analisis</button></div>
+          <div id="fundIsi" class="meta">Tampil sesudah token dicek. Analisis: pasar, X, situs &amp; dokumen, holder, DefiLlama, ringkasan AI ber-sumber. Bukan saran beli.</div>
+        </div>
         <div class="panel" id="panelSinyalCek"></div>
       </aside>
     </div>
@@ -3041,6 +3045,7 @@ function blokBahayaCek(o) {
 function renderCek(o, hasil, chainMinta, nomor, sinyalAbort) {
   // kolom kanan: grafik harga/MC + aksi wallet token ini (dimuat terpisah; jawaban token lama diabaikan) + tautan grafik luar
   muatGrafikCek(o, nomor);
+  muatFundamentalCek(o, nomor);
   bersih($("#cekGrafikTautan")).append("Grafik luar: ", el("a", { href: o.tautan.gmgn, target: "_blank", rel: "noopener" }, "GMGN ↗"));
   if (!o.filter || !o.walletBagus) { renderCekLama(o, hasil); return; }
   const kepala = el("div", { class: "panel" }, kepalaTokenCek(o, chainMinta), metrikCek(o));
@@ -3090,6 +3095,45 @@ function kosongkanGrafik(keadaan) {
   bersih(w).append(keadaan === "memuat" ? kerangkaMuat()
     : el("div", { class: "grafik-kosong" }, el("div", null, el("b", null, "Grafik tampil sesudah token dicek"), el("br"), "Harga/MC dari data tersimpan bot + penanda beli/jual wallet yang dikenal bot. Tidak ada grafik tiruan.")));
 }
+// 🧭 FUNDAMENTAL (4 Okt 2026): GET = hasil tersimpan; tombol = POST analisis baru (±10–30 dtk). Teks polos dari server (render DOM, bukan HTML mentah);
+// jawaban untuk token lama diabaikan (nomorCek).
+let tokenFund = null;
+function tampilFund(teks, dianalisis) {
+  const w = $("#fundIsi");
+  bersih(w).append(el("div", { style: "white-space:pre-wrap;line-height:1.45;font-size:13px" }, teks),
+    dianalisis ? el("div", { class: "meta", style: "margin-top:6px" }, "dianalisis " + new Date(dianalisis).toLocaleString("id-ID")) : "");
+}
+function muatFundamentalCek(o, nomor) {
+  tokenFund = { chain: o.chain, ca: o.ca, nomor };
+  const tombol = $("#fundTombol"), w = $("#fundIsi");
+  tombol.disabled = false; tombol.textContent = "Analisis";
+  bersih(w).append("Memeriksa hasil tersimpan…");
+  fetch("/api/v2/fundamental?chain=" + encodeURIComponent(o.chain) + "&ca=" + encodeURIComponent(o.ca))
+    .then((r) => r.json().catch(() => ({})))
+    .then((j) => {
+      if (!tokenFund || tokenFund.nomor !== nomor || nomor !== nomorCek) return;
+      if (j.ok && j.ada) { tampilFund(j.teks, j.dianalisis); tombol.textContent = "Analisis ulang"; }
+      else bersih(w).append(j.ok ? "Belum ada analisis untuk token ini. Tekan Analisis (±10–30 detik)." : "Tidak bisa membaca: " + (j.alasan ?? "galat"));
+    })
+    .catch(() => { if (tokenFund && tokenFund.nomor === nomor) bersih(w).append("Gagal membaca hasil tersimpan."); });
+}
+function mintaFundamental() {
+  const t = tokenFund;
+  if (!t) return;
+  const tombol = $("#fundTombol"), w = $("#fundIsi");
+  const baru = tombol.textContent === "Analisis ulang";
+  tombol.disabled = true; tombol.textContent = "Menganalisis…";
+  bersih(w).append("Menganalisis fundamental (±10–30 detik)…");
+  fetch("/api/v2/fundamental", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chain: t.chain, ca: t.ca, baru }) })
+    .then((r) => r.json().catch(() => ({})))
+    .then((j) => {
+      if (!tokenFund || tokenFund.nomor !== t.nomor || t.nomor !== nomorCek) return;
+      tombol.disabled = false; tombol.textContent = "Analisis ulang";
+      if (j.ok) tampilFund(j.teks, j.dianalisis); else bersih(w).append("Analisis gagal: " + (j.alasan ?? "galat"));
+    })
+    .catch((e) => { if (tokenFund && tokenFund.nomor === t.nomor) { tombol.disabled = false; tombol.textContent = "Analisis"; bersih(w).append("Analisis gagal: " + (e && e.message ? e.message : e)); } });
+}
+document.addEventListener("click", (ev) => { if (ev.target && ev.target.id === "fundTombol") mintaFundamental(); });
 function muatGrafikCek(o, nomor) {
   const n = ++nomorGrafik;
   if (abortGrafik) abortGrafik.abort();

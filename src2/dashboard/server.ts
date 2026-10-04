@@ -684,6 +684,38 @@ export async function buatApp() {
     if (!h.ok) reply.code(h.alasan.startsWith("chain tidak dikenal") ? 400 : 404);
     return { pada: Date.now(), ...h };
   });
+  // 🧭 FUNDAMENTAL (4 Okt 2026, belajar/fundamental.ts): GET = hasil tersimpan (tanpa jaringan); POST = analisis baru (±10–30 dtk; satu
+  // analisis sekaligus, rem 1 per CA per 60 dtk). Kartu dikirim sebagai TEKS POLOS (tag HTML dibuang) — UI tidak memakai innerHTML.
+  const polosKartu = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&amp;/g, "&");
+  let fundamentalSibuk = false;
+  app.get("/api/v2/fundamental", async (req, reply) => {
+    const q = req.query as { chain?: unknown; ca?: unknown };
+    const v = validasiToken(q.chain, q.ca);
+    if (!v.ok) { reply.code(400); return { pada: Date.now(), ok: false, alasan: v.alasan }; }
+    const chain = String(q.chain), ca = String(q.ca).trim();
+    const lama = kvGetJson<{ versi?: number; pada: number } | null>(`fundamental2_${chain}_${chain === "solana" ? ca : ca.toLowerCase()}`, null);
+    if (!lama || lama.versi !== 2) return { pada: Date.now(), ok: true, ada: false };
+    const { susunKartuFundamental } = await import("../belajar/fundamental.js");
+    return { pada: Date.now(), ok: true, ada: true, dianalisis: lama.pada, teks: polosKartu(susunKartuFundamental(lama as never, Date.now())) };
+  });
+  app.post("/api/v2/fundamental", async (req, reply) => {
+    const b = (req.body ?? {}) as { chain?: unknown; ca?: unknown; baru?: unknown };
+    const v = validasiToken(b.chain, b.ca);
+    if (!v.ok) { reply.code(400); return { pada: Date.now(), ok: false, alasan: v.alasan }; }
+    const chain = String(b.chain), ca = String(b.ca).trim();
+    const kunciRem = `fundamental_rem_${chain}_${ca.toLowerCase()}`;
+    if (Date.now() - Number(kvGet(kunciRem) ?? 0) < 60_000) { reply.code(429); return { pada: Date.now(), ok: false, alasan: "token ini baru dianalisis — tunggu 1 menit" }; }
+    if (fundamentalSibuk) { reply.code(429); return { pada: Date.now(), ok: false, alasan: "analisis lain sedang berjalan — coba lagi sebentar" }; }
+    fundamentalSibuk = true;
+    kvSet(kunciRem, String(Date.now()));
+    try {
+      const { analisaFundamental, susunKartuFundamental } = await import("../belajar/fundamental.js");
+      const h = await analisaFundamental(ca, chain, { paksa: b.baru === true });
+      return { pada: Date.now(), ok: true, ada: true, dianalisis: h.pada, teks: polosKartu(susunKartuFundamental(h, Date.now())) };
+    } catch (err) {
+      reply.code(500); return { pada: Date.now(), ok: false, alasan: String(err).slice(0, 160) };
+    } finally { fundamentalSibuk = false; }
+  });
   // GRAFIK HARGA/MC + AKSI WALLET (4 Okt 2026, dashboard/grafik.ts): GET /api/v2/grafik?chain=&ca=&rentang=1h|6h|24h|7d (bawaan 6h).
   // DB saja (kueri berindeks); cadangan GeckoTerminal hanya bila titik DB < 3 (≤ 1 permintaan, cache 90 dtk). Nilai tak diketahui = null.
   app.get("/api/v2/grafik", async (req, reply) => {
