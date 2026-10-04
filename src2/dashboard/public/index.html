@@ -1511,6 +1511,7 @@ const HAL = {
 };
 const ALIAS_HAL = { utama: "ringkasan", alpha: "agen" };
 let halSekarang = "ringkasan";
+let navSudahMulai = false; // false sampai pilihHal pertama (pemuatan halaman) — sesudahnya pindah halaman tercatat di riwayat browser
 const namaHal = (n) => { const x = ALIAS_HAL[n] ?? n; return HAL[x] ? x : null; };
 function bacaHalTersimpan() { try { return namaHal(localStorage.getItem("halTerakhir") || ""); } catch (e) { return null; } }
 function simpanHalTerakhir(n) { try { localStorage.setItem("halTerakhir", n); } catch (e) { /* penyimpanan diblokir — abaikan */ } }
@@ -1531,8 +1532,13 @@ function pilihHal(nama, tanpaMuat) {
   document.title = HAL[nama].judul + " · Meme Coin Hunter";
   tutupMenuHp();
   simpanHalTerakhir(nama);
-  // hash: #cek=<chain>:<ca> dipertahankan selama di Cek CA (tautan dari Telegram); replaceState tidak memicu hashchange
-  if (!(nama === "cek" && /^#cek=/.test(location.hash)) && location.hash !== "#" + nama) history.replaceState(null, "", "#" + nama);
+  // hash: #cek=<chain>:<ca> dipertahankan selama di Cek CA (tautan dari Telegram).
+  // 5 Okt 2026 (boss: "setiap pencet back kembali ke IP"): pindah halaman = pushState, jadi tombol Back berpindah antar-halaman dashboard
+  // (hashchange di bawah menangani Back). Pemuatan pertama = replaceState supaya Back tidak berhenti di entri kosong.
+  if (!(nama === "cek" && /^#cek=/.test(location.hash)) && location.hash !== "#" + nama) {
+    if (navSudahMulai) history.pushState(null, "", "#" + nama); else history.replaceState(null, "", "#" + nama);
+  }
+  navSudahMulai = true;
   if (!tanpaMuat) muat();
 }
 document.querySelectorAll("[data-hal]").forEach((b) => b.addEventListener("click", () => { pilihHal(b.dataset.hal); if (window.innerWidth <= 768) window.scrollTo(0, 0); }));

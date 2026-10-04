@@ -363,14 +363,14 @@ function sumberUji(): SumberCek {
     const teksBaru = formatTeksCek(o);
     const ekor = teksBaru.slice(teksLama.length).split("\n");
     // Sejak VOLUME-1 (76fcfa0) baris "Volume: …" (label kualitas, bukan gerbang) ikut ditambahkan sebelum 👛/💭/🏃.
-    cek(teksBaru.startsWith(teksLama + "\n\nVolume: ") && ekor.length === 7 && ekor[2]!.startsWith("Volume: ") && ekor[3]!.startsWith("👛 Wallet: ") && ekor[4]!.startsWith("💭 Thesis: ") && ekor[5]!.startsWith("🏃 Runner: ") && ekor[6] === `http://162.243.55.229:8787/#cek=bsc:${CA_UJI}`, `teks baru = lama + 4 baris (Volume/👛/💭/🏃) + tautan #cek — ekor: ${ekor.slice(2).map((x) => x.slice(0, 60)).join(" | ")}`);
+    cek(teksBaru.startsWith(teksLama + "\n\nVolume: ") && ekor.length === 7 && ekor[2]!.startsWith("Volume: ") && ekor[3]!.startsWith("👛 Wallet: ") && ekor[4]!.startsWith("💭 Thesis: ") && ekor[5]!.startsWith("🏃 Runner: ") && ekor[6] === `https://0xalpha.space/#cek=bsc:${CA_UJI}`, `teks baru = lama + 4 baris (Volume/👛/💭/🏃) + tautan #cek — ekor: ${ekor.slice(2).map((x) => x.slice(0, 60)).join(" | ")}`);
     // isi objek: bagian yang dipakai index.html
     cek(o.trader.nOrang === 4 && o.trader.nPegang === 3 && o.trader.nInti === 1 && o.trader.nFomo === 2 && o.trader.nSmart === 2 && o.trader.daftar.length === 3, `objek trader: ${o.trader.nOrang} orang, ${o.trader.nPegang} pegang, inti ${o.trader.nInti}, fomo ${o.trader.nFomo}, smart ${o.trader.nSmart}, daftar ${o.trader.daftar.length}`);
     cek(o.distribusi.holdersTop.length === 3 && o.distribusi.holdersTop[0]!.buruk.includes("sniper") && o.distribusi.holdersTop.some((h) => h.buruk.includes("fresh_wallet")), `holdersTop ${o.distribusi.holdersTop.length} baris, tag buruk: ${o.distribusi.holdersTop.map((h) => h.buruk.join("/") || "-").join(", ")}`);
     cek(o.saringanF4.cek.length === 9 && o.saringanF4.cek.every((c) => ["LOLOS", "TOLAK", "TIDAK_TAHU"].includes(c.hasil)), `saringan F4: ${o.saringanF4.cek.length} cek, verdict ${o.verdict.f4}`);
     cek(o.alert.n === 2 && o.alert.nBeliInti === 1 && o.alert.daftar[0]!.kiniPct !== null, `alert: ${o.alert.n} (${o.alert.nBeliInti} inti), kini ${o.alert.daftar[0]!.kiniPct?.toFixed(0)}%`);
     cek(o.wallet !== null && "skor" in o.wallet && o.thesis.jumlahCaller === 2 && o.runner.ada === false && o.pantau.dipantau === true && o.tokenId === tokenId, `wallet ${o.wallet ? "ada (skor " + o.wallet.skor + ")" : "null"}, thesis ${o.thesis.jumlahCaller} caller, runner.ada ${o.runner.ada} (${o.runner.ada ? "" : o.runner.alasan}), pantau ${o.pantau.dipantau}`);
-    cek(o.tautan.dashboard === `http://162.243.55.229:8787/#cek=bsc:${CA_UJI}` && /gmgn\.ai\/bsc\/token\//.test(o.tautan.gmgn), `tautan: ${o.tautan.dashboard}`);
+    cek(o.tautan.dashboard === `https://0xalpha.space/#cek=bsc:${CA_UJI}` && /gmgn\.ai\/bsc\/token\//.test(o.tautan.gmgn), `tautan: ${o.tautan.dashboard}`);
     // token yang tidak ada di DB → wallet null, runner "pantau 15 menit"
     const s2: SumberCek = { ...s, ca: "0xcec0000000000000000000000000000000000ce2", ...sumberDbCek("bsc", "0xcec0000000000000000000000000000000000ce2", s.pada) };
     const o2 = susunObjekCek(s2);

@@ -64,9 +64,12 @@ const pct = (x: number | null | undefined) => (x === null || x === undefined || 
 const num = (v: unknown): number | null => { const n = Number(v); return Number.isFinite(n) ? n : null; };
 const CHAIN_SAH: Chain[] = ["robinhood", "bsc", "base", "solana", "arc"];
 export const chainSah = (c: string | undefined | null): c is Chain => !!c && (CHAIN_SAH as string[]).includes(c);
-/** Alamat dashboard untuk tautan dari Telegram (server produksi). */
-export const URL_DASHBOARD = "http://162.243.55.229:8787";
-export const tautanDashboardCek = (chain: string, ca: string) => `${URL_DASHBOARD}/#cek=${chain}:${ca}`;
+/** Alamat publik dashboard untuk tautan dari Telegram / Cek CA — config dashboard.urlPublik (5 Okt 2026: https://0xalpha.space lewat
+ *  Cloudflare Tunnel; dulu IP tetap http://162.243.55.229:8787 sehingga tombol Back browser kembali ke versi IP). */
+export const urlDashboard = (): string => {
+  try { return getConfig().dashboard.urlPublik.replace(/\/+$/, ""); } catch { return "https://0xalpha.space"; }
+};
+export const tautanDashboardCek = (chain: string, ca: string) => `${urlDashboard()}/#cek=${chain}:${ca}`;
 
 export async function pairDexScreener(chain: Chain, ca: string): Promise<DsPair | null> {
   return (await pairDexScreenerRinci(chain, ca)).pair;

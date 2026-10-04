@@ -2954,6 +2954,8 @@ export const ConfigSchema = z.object({
     host: z.string().default("127.0.0.1"),
     pengguna: z.string().nullable().default(null),
     kataSandi: z.string().nullable().default(null),
+    // 5 Okt 2026: alamat publik dashboard untuk tautan di Telegram / Cek CA (dulu IP tetap http://162.243.55.229:8787 di cekToken.ts)
+    urlPublik: z.string().default("https://0xalpha.space"),
   }),
   sumberData: z.object({
     cryptoPanicApiKey: z.string().nullable().default(null),
