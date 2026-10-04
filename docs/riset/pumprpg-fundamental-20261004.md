@@ -22,7 +22,7 @@ api.pumprpg.com (betting/raid), RPC Solana (supply & holder).
 - Leaderboard raid: 4 dompet memegang 81 % clear di 20 hero teratas → tiket undian terkonsentrasi.
 
 ## Event: $ANSEM RAID COMPETITION
-- Mulai 3 Okt 10:24 WIB, **berakhir 7 Okt 22:00 ET = Rabu 8 Okt 2026 09:00 WIB**; undian 3 pemenang (seed commit + blockhash).
+- Mulai 3 Okt 10:24 WIB, **berakhir 7 Okt 22:00 ET = Kamis 8 Okt 2026 09:00 WIB**; undian 3 pemenang (seed commit + blockhash).
 - Hadiah dalam token **$ANSEM**, bukan $PUMPRPG; dev mengoreksi 12,7 jt → 12,7 rb ANSEM, ±$1.600. Hanya untuk pemegang Genesis NFT.
 - Akibatnya event ini tidak menciptakan permintaan beli $PUMPRPG secara langsung.
 
