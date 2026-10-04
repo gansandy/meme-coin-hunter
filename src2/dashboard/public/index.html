@@ -4682,6 +4682,8 @@ function gambarBeli() {
     d.append(t);
   }
 }
+// 5 Okt 2026 (boss: "wallet early ini kok ga ada link ke tokennya?"): tautan token GMGN (referral) di bagian wallet & nama token
+const tautanToken = (chain, ca, sym) => el("a", { class: "tautan-laci", href: gmgnUrl(chain, ca), target: "_blank", rel: "noopener noreferrer", title: "buka token di GMGN" }, "$" + (sym ?? singkat(ca, 4)) + " ↗");
 function isiLaciBeli(b, w) {
   const p = w && w.penilaian, a = p && p.angka;
   const alamat = (w && w.wallet) || String(b.kunci).split("|")[1] || "";
@@ -4689,7 +4691,8 @@ function isiLaciBeli(b, w) {
   return el("div", { class: "laci-grid" },
     el("div", { class: "laci-kolom" },
       el("h4", null, "👛 Wallet"),
-      el("div", { class: "laci-ca" }, el("code", null, alamat), tombolSalin(alamat, "alamat wallet"), alamat ? tautanLuar(gmgnWallet(b.chain, alamat), "GMGN wallet") : null),
+      el("div", { class: "laci-ca" }, el("code", null, alamat), tombolSalin(alamat, "alamat wallet"), alamat ? tautanLuar(gmgnWallet(b.chain, alamat), "GMGN wallet") : null,
+        tautanLuar(gmgnUrl(b.chain, b.ca), "Token $" + (b.simbol ?? singkat(b.ca, 4)) + " di GMGN")),
       selLaci("Nama", w ? w.nama : b.nama), selLaci("Kategori", teksKategoriWg(kat) || "—"), w && w.grupBoss ? selLaci("Grup boss", "👑 " + w.grupBoss) : null,
       selLaci("Masuk daftar lewat", w && w.sumber && w.sumber.length ? w.sumber.join(", ") : "—"), w && w.handles && w.handles.length ? selLaci("Handle", w.handles.map((h) => "@" + h).join(", ")) : null,
       el("div", { style: "margin:10px 0 6px" }, lencanaVonis(p, b.chain)),
@@ -4700,10 +4703,12 @@ function isiLaciBeli(b, w) {
         selLaci("Menang", a.menangPct != null ? Math.round(a.menangPct) + "%" : "—"), selLaci("Token dinilai", String(a.nTokenDinilai ?? "—")),
         selLaci("Terbesar", a.terbesar ? "$" + (a.terbesar.simbol ?? "?") + " " + usdTandaWg(a.terbesar.usd) : "—")) : null,
       w && w.pnl30 && w.pnl30.usd != null ? selLaci("PnL 30 hari (GMGN)", usdTandaWg(w.pnl30.usd), w.pnl30.usd >= 0 ? "positif" : "negatif") : null,
+      w && w.beliTerakhir && w.beliTerakhir.length ? selLaci("Beli terakhir (7 hari)", w.beliTerakhir.flatMap((x, i) => [i ? " · " : null, tautanToken(x.chain, x.ca, x.simbol),
+        x.untungPct != null ? el("span", { class: x.untungPct >= 0 ? "positif" : "negatif" }, " " + tandaPct(x.untungPct)) : null]).filter(Boolean)) : null,
       w && w.alasanBagus && w.alasanBagus.length ? el("p", { class: "meta", style: "margin:8px 0 0" }, "Alasan masuk daftar: " + w.alasanBagus.slice(0, 3).join(" · ")) : null),
     el("div", { class: "laci-kolom" },
       el("h4", null, "🪙 Beli ini"),
-      selLaci("Token", "$" + (b.simbol ?? singkat(b.ca, 4)) + " · " + (NAMA_CHAIN[b.chain] ?? b.chain)), selLaci("Ukuran beli", b.usd != null ? usd(b.usd) : "—"),
+      selLaci("Token", [tautanToken(b.chain, b.ca, b.simbol), " · " + (NAMA_CHAIN[b.chain] ?? b.chain)]), selLaci("Ukuran beli", b.usd != null ? usd(b.usd) : "—"),
       selLaci("MC masuk", mcRingkas(b.mcMasuk)), selLaci("MC kini", mcRingkas(b.mcKini) + (b.mcKiniPada ? " · " + laluKapan(b.mcKiniPada) + " lalu" : "")),
       selLaci("Perubahan", b.untungPct == null ? "—" : tandaPct(b.untungPct), b.untungPct == null ? "" : b.untungPct >= 0 ? "positif" : "negatif"),
       selLaci("Waktu", waktuPenuh(b.ts)), selLaci("Sumber", NAMA_SUMBER_BELI[b.sumber] ?? b.sumber), b.kolHandle ? selLaci("KOL", "@" + b.kolHandle) : null,
