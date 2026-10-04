@@ -328,6 +328,43 @@
   .tab-waktu { display: inline-flex; gap: 6px; }
   .tab-waktu button { min-width: 44px; min-height: 32px; padding: 3px 10px; border-radius: 8px; border: 1px solid rgba(47,123,255,.45); background: rgba(5,18,44,.9); color: #C9D8F2; font: 600 13px var(--f-body); cursor: not-allowed; }
   .tab-waktu button.aktif { color: #fff; border-color: #5FE3FF; background: linear-gradient(90deg, #2160FF, #1848D8); box-shadow: 0 0 12px rgba(47,123,255,.6); opacity: .8; }
+  /* 4 Okt 2026: rentang grafik aktif (dulu tombol mati "belum tersedia") */
+  .tab-waktu button:not(:disabled) { cursor: pointer; }
+  .tab-waktu button.aktif { opacity: 1; }
+  /* GRAFIK HARGA/MC + AKSI WALLET (4 Okt 2026, /api/v2/grafik): SVG DOM tanpa pustaka. Satu seri (harga atau MC) → tanpa kotak legenda;
+     penanda aksi: ▲ beli hijau / ▼ jual merah-pink (bentuk + warna + teks), berongga = waktu alert/pesan (bukan waktu transaksi). */
+  #cekGrafik > .panel-kepala h2 { flex: 1 1 auto; white-space: nowrap; } /* judul utuh; tombol rentang turun ke baris berikut bila sempit */
+  .grafik-wadah { position: relative; min-height: 120px; }
+  .grafik-wadah.memuat-ulang { opacity: .5; }
+  .grafik-svg { display: block; width: 100%; height: auto; touch-action: pan-y; border-radius: 10px; background: rgba(2,10,28,.45); }
+  .grafik-svg:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .grafik-svg .kisi { stroke: var(--garis); stroke-width: 1; }
+  .grafik-svg .label-sumbu { fill: var(--samar); font: 500 11px var(--f-body); }
+  .grafik-svg .garis-harga { fill: none; stroke: var(--cyan); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .grafik-svg .area-harga { stroke: none; }
+  .grafik-svg .titik-tunggal { fill: var(--cyan); stroke: var(--latar); stroke-width: 2; }
+  .grafik-svg .penanda { stroke: var(--latar); stroke-width: 2; }
+  .grafik-svg .penanda.beli { fill: var(--hijau); } .grafik-svg .penanda.jual { fill: var(--merah); }
+  .grafik-svg .penanda.berongga { fill: var(--latar); } .grafik-svg .penanda.berongga.beli { stroke: var(--hijau); } .grafik-svg .penanda.berongga.jual { stroke: var(--merah); }
+  .grafik-svg .penanda.sorot { stroke: var(--teks); }
+  .grafik-svg .silang { stroke: var(--redup); stroke-width: 1; stroke-dasharray: 3 3; }
+  .grafik-svg .titik-silang { fill: var(--cyan); stroke: var(--latar); stroke-width: 2; }
+  .grafik-baca { min-height: 2.8em; margin-top: 8px; font-size: 13px; color: var(--redup); overflow-wrap: anywhere; }
+  .grafik-baca b { color: var(--teks); }
+  .grafik-legenda { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--samar); margin-top: 6px; }
+  .grafik-legenda .beli { color: var(--hijau); } .grafik-legenda .jual { color: var(--merah); }
+  .aksi-daftar { display: grid; gap: 6px; margin-top: 8px; }
+  .aksi-baris { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13.5px; padding: 6px 0; border-bottom: 1px solid var(--garis); }
+  .aksi-baris:last-child { border-bottom: none; }
+  /* PANTAUAN (4 Okt 2026, /api/v2/pantauan): kartu bertumpuk, angka berpasangan, aksi di bawah */
+  .pantau-daftar { display: grid; gap: 12px; }
+  .pantau-kepala { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .pantau-kepala h3 { margin: 0; font: 700 18px var(--f-display); overflow-wrap: anywhere; }
+  .pantau-angka { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px 16px; margin-top: 10px; } /* HP 375 px: 2 kolom berpasangan */
+  .pantau-angka .k { font-size: 12.5px; color: var(--samar); }
+  .pantau-angka .v { font: 700 17px/1.3 var(--f-display); color: var(--teks); overflow-wrap: anywhere; }
+  .pantau-angka .s { font-size: 12.5px; color: var(--samar); }
+  .pantau-bagian { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--garis); }
   /* bar "Analisis tambahan · atas permintaan" (mockup: bar lebar di bawah, tombol bercahaya di kanan) */
   .bar-analisis { margin-top: 14px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-radius: 14px; border: 1px solid rgba(61,139,255,.6);
     background: linear-gradient(90deg, rgba(20,60,150,.35), rgba(6,20,48,.85) 60%); box-shadow: 0 0 16px rgba(47,123,255,.22), inset 0 0 16px rgba(47,123,255,.08); }
@@ -1090,8 +1127,9 @@
       <div id="cekHasil"><div class="panel"><div class="kosong-teks">Tempel alamat kontrak lalu tekan <b>Cek token</b>. Sumber: DexScreener + GMGN (disimpan 60 detik) + catatan bot. Alat bantu riset — bukan sinyal beli, tidak membuka posisi.</div></div></div>
       <aside class="kolom-kanan">
         <div class="panel" id="cekGrafik">
-          <div class="panel-kepala" style="align-items:center"><h2>Harga &amp; aksi wallet</h2><span class="tab-waktu" role="group" aria-label="rentang grafik (belum tersedia)"><button disabled title="grafik belum tersedia">1J</button><button class="aktif" disabled title="grafik belum tersedia">6J</button><button disabled title="grafik belum tersedia">24J</button></span></div>
-          <div class="grafik-kosong"><div><b>Grafik belum tersedia</b><br>Endpoint grafik (candle + penanda beli/tambah/jual bertimestamp) belum dibangun. Tidak ada grafik tiruan di sini.<div id="cekGrafikTautan" style="margin-top:8px"></div></div></div>
+          <div class="panel-kepala" style="align-items:center"><h2>Harga &amp; aksi wallet</h2><span class="tab-waktu" id="grafikRentang" role="group" aria-label="rentang grafik"><button type="button" data-r="1h" aria-pressed="false">1J</button><button type="button" data-r="6h" class="aktif" aria-pressed="true">6J</button><button type="button" data-r="24h" aria-pressed="false">24J</button><button type="button" data-r="7d" aria-pressed="false">7H</button></span></div>
+          <div id="grafikIsi" class="grafik-wadah"><div class="grafik-kosong"><div><b>Grafik tampil sesudah token dicek</b><br>Harga/MC dari data tersimpan bot + penanda beli/jual wallet yang dikenal bot. Tidak ada grafik tiruan.</div></div></div>
+          <div id="cekGrafikTautan" class="meta" style="margin-top:8px"></div>
         </div>
         <div class="panel" id="panelSinyalCek"></div>
       </aside>
@@ -1146,25 +1184,28 @@
       <div class="hero-teks">
         <div class="hero-label"><svg aria-hidden="true"><use href="#i-kilau"/></svg>Pantauan</div>
         <h1 id="judulPantauan">Pantau <span class="gradasi">token pilihanmu</span></h1>
-        <p class="hero-sub">Token yang boss pantau, perubahan wallet di tiap token, dan informasi keluar — di satu tempat. Backend-nya belum dibangun.</p>
+        <p class="hero-sub">Token yang boss pilih: data pasar tersimpan bot &amp; perubahannya sejak ditambah, aksi wallet yang dikenal, dan informasi keluar — di satu tempat. Bukan posisi/kepemilikan.</p>
         <div class="hero-aksi"><button class="aksi" data-hal="cek">Cek token dulu →</button></div>
       </div>
       <div class="hero-ilus" data-hero="pantauan" aria-hidden="true"><div class="ilus-dalam"><img class="hero-khusus" id="hero-pantauan" src="/aset/hero-pantauan.png" alt="" decoding="async" loading="lazy" onload="this.closest('.hero-ilus').classList.add('ada-khusus')" onerror="this.remove()"></div></div>
       <div class="hero-stat" id="statPantauan" aria-label="Statistik pantauan"></div>
     </div>
     <div class="panel">
-      <div class="panel-kepala"><h2>Belum tersedia</h2><span class="st unknown"><span class="ik">○</span>BELUM DIBANGUN</span></div>
-      <p>Daftar pantauan milik boss belum ada di server. Halaman ini sengaja kosong — tidak ada token yang "dipantau" di sini, dan tombol <b>Pantau</b> di Cek CA dinonaktifkan sampai backend-nya siap (supaya tidak ada konfirmasi palsu).</p>
-      <h3>Yang akan ada</h3>
-      <ul class="penjelasan" style="margin:6px 0 0 18px;padding:0;line-height:1.8">
-        <li>Daftar token yang boss pantau: token, chain, waktu data terakhir.</li>
-        <li>Perubahan wallet terakhir di tiap token (masuk, menambah, jual sebagian, keluar penuh — dibedakan).</li>
-        <li>Informasi keluar per token (kartu Telegram KELUAR, call TP KOL) yang cocok CA + chain.</li>
-        <li>Tombol Pantau di Cek CA yang mengonfirmasi berhasil/gagal dari server; hapus pantauan.</li>
-        <li>Tesis posisi tetap tersimpan dengan tanggal &amp; status walau narasi 24 jam sudah lewat.</li>
-      </ul>
-      <h3>Yang dibutuhkan</h3>
-      <p class="penjelasan">Tabel pantauan baru + <span class="mono">GET/POST/DELETE /api/v2/pantauan</span> + job terbatas yang memperbarui data token terpantau (diizinkan di Mode hanya data). Catatan: "Mikro 15 menit" lama (Lainnya › Mikro) adalah pengumpul data per menit, bukan daftar pantauan.</p>
+      <div class="panel-kepala"><h2>Tambah token</h2><span class="meta">disimpan di server · maks 100 token</span></div>
+      <div class="form-cek" style="margin:0" role="group" aria-label="tambah token ke pantauan">
+        <label class="kotak-cari"><svg width="20" height="20" aria-hidden="true" style="color:var(--redup)"><use href="#i-cari"/></svg><span class="sr">Alamat kontrak</span><input id="pantauCa" placeholder="Tempel contract address…" spellcheck="false" autocomplete="off"></label>
+        <label class="sr" for="pantauChain">Chain</label>
+        <select id="pantauChain"><option value="solana">Solana</option><option value="bsc">BSC</option><option value="robinhood">Robinhood</option><option value="base">Base</option></select>
+        <label class="sr" for="pantauCatatan">Catatan (opsional)</label>
+        <input id="pantauCatatan" placeholder="Catatan (opsional)" maxlength="200" autocomplete="off" style="flex:1 1 200px;min-width:0">
+        <button class="aksi" id="pantauTambah" type="button">Pantau</button>
+        <div class="status-cek" id="pantauStatus" role="status" aria-live="polite">Chain wajib dipilih. Belum yakin chain-nya? Cek token dulu di <b>Cek CA</b> lalu tekan ☆ Pantau di sana.</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-kepala"><h2>Daftar pantauan</h2><span class="meta" id="pantauanUmur"></span></div>
+      <div id="pantauanDaftar"></div>
+      <p class="meta" id="pantauanCatatan" style="margin:12px 0 0">Data pasar = data TERSIMPAN bot (catatan token, snapshot terakhir, atau hasil Cek CA terakhir) — belum ada job yang menyegarkan token pantauan, jadi umur tiap angka ditulis; buka Cek CA untuk data baru. "Mikro 15 menit" (Lainnya › Mikro) adalah pengumpul data per menit, bukan daftar ini.</p>
     </div>
   </section>
 
@@ -1288,6 +1329,7 @@ const IKON_PANEL = [
   [/^harga/i, "3d-candles"], [/^ringkasan pemeriksaan/i, "3d-checklist"], [/^x & proyek/i, "3d-search"], [/^informasi keluar/i, "3d-shield"],
   [/^(wallet di dalam|daftar wallet)/i, "3d-security"], [/bahaya/i, "3d-shield"], [/^tindakan/i, "3d-growth"],
   [/^bot$/i, "3d-tools"], [/^browser/i, "3d-dashboard"], [/^belum tersedia/i, "3d-globe"],
+  [/^daftar pantauan/i, "3d-globe"], [/^tambah token/i, "3d-search"],
 ];
 const ikon3d = (nama, px, kelas) => el("img", { class: kelas ?? "ik3d", src: "/aset/mt/" + nama + ".webp", width: String(px), height: String(px), alt: "", loading: "lazy", decoding: "async" });
 function pasangIkonPanel(akar) {
@@ -2390,6 +2432,7 @@ async function jalankanCek(segar) {
   const tombol = $("#cekTombol"); tombol.disabled = true; tombol.textContent = "Memeriksa…";
   $("#cekStatus").textContent = "Memeriksa " + singkat(ca, 6) + " di " + (chain === "auto" ? "semua chain" : NAMA_CHAIN[chain] ?? chain) + " — DexScreener + GMGN, biasanya 3–10 detik.";
   bersih($("#cekGrafikTautan"));
+  kosongkanGrafik("memuat"); // grafik token lama dibatalkan & dikosongkan — tidak boleh tampil di bawah token baru
   hasil.append(el("div", { class: "panel" }, kerangkaMuat()), el("div", { class: "panel" }, kerangkaMuat()));
   try {
     const r = await fetch("/api/v2/cek/" + encodeURIComponent(chain) + "/" + encodeURIComponent(ca) + (segar ? "?segar=1" : ""), { signal: sinyal });
@@ -2398,6 +2441,7 @@ async function jalankanCek(segar) {
     bersih(hasil);
     // 3 Okt 2026: 404 chain manual = "tidak ditemukan di chain ini"; 502 = sumber gagal (bukan "tidak ada")
     if (!j.ok || !j.cek) {
+      kosongkanGrafik("kosong");
       hasil.append(el("div", { class: "panel" }, kotakGalat((j.alasan ?? "gagal") + (r.status === 502 ? " — sumber data gagal, bukan berarti token tidak ada." : chain === "auto" ? " — coba pilih chain secara manual." : " — coba \"Deteksi otomatis\" atau chain lain."), r.status === 502 ? () => jalankanCek(true) : null)));
       $("#cekStatus").textContent = ""; return;
     }
@@ -2405,6 +2449,7 @@ async function jalankanCek(segar) {
     renderCek(j.cek, hasil, chain, nomor, sinyal);
   } catch (e) {
     if (nomor !== nomorCek || (e && e.name === "AbortError")) return;
+    kosongkanGrafik("kosong");
     bersih(hasil).append(el("div", { class: "panel" }, kotakGalat("Gagal memeriksa: " + (e && e.message ? e.message : e), () => jalankanCek(false))));
   } finally { if (nomor === nomorCek) { tombol.disabled = false; tombol.textContent = "Cek token →"; } }
 }
@@ -2873,12 +2918,56 @@ function panelPemeriksaanCek(o) {
   box.append(rinci);
   return box;
 }
-function panelAksiCek(o) {
+// ☆ PANTAU (4 Okt 2026): daftar pantauan milik boss di server (/api/v2/pantauan, tabel pantauan) — BUKAN "Mikro 15 menit" (mikro_watch).
+// Status awal dibaca dari server (GET ?chain=&ca=); tombol hanya menulis "berhasil" bila server menjawab 201/200 ok. Respons token lama diabaikan.
+function tombolPantauan(o, nomor, sinyalAbort) {
+  const b = el("button", { class: "aksi tipis", type: "button", disabled: "disabled", "aria-describedby": "ketPantauCek" }, "☆ Pantau");
+  const hapus = el("button", { class: "aksi tipis kecil", type: "button", hidden: "hidden" }, "Hapus dari pantauan");
+  const ket = el("span", { class: "penjelasan", id: "ketPantauCek", role: "status" }, "memeriksa daftar pantauan di server…");
+  const dipantau = (it) => {
+    b.disabled = true; b.textContent = "★ Dipantau";
+    hapus.hidden = false; hapus.disabled = false; hapus.textContent = "Hapus dari pantauan";
+    ket.textContent = "Ada di daftar pantauan sejak " + jam(it.ditambahPada) + " (" + laluKapan(it.ditambahPada) + " lalu)" + (it.catatan ? " · catatan: " + it.catatan : "") + ".";
+  };
+  const belum = (teks) => { b.disabled = false; b.textContent = "☆ Pantau"; hapus.hidden = true; ket.textContent = teks; };
+  fetch("/api/v2/pantauan?chain=" + encodeURIComponent(o.chain) + "&ca=" + encodeURIComponent(o.ca), { signal: sinyalAbort })
+    .then((r) => r.json().then((j) => ({ r, j })))
+    .then(({ r, j }) => {
+      if (nomor !== nomorCek) return; // jawaban untuk token lama
+      if (!r.ok || !j.ok) { belum("Status pantauan tidak terbaca (" + (j.alasan ?? "HTTP " + r.status) + ") — tombol tetap bisa dicoba."); return; }
+      if (j.item && j.item[0]) dipantau(j.item[0]); else belum("Belum ada di daftar pantauan. Pantau = simpan token ini di daftar milik boss (server), bukan membuka posisi.");
+    })
+    .catch((e) => { if (nomor !== nomorCek || (e && e.name === "AbortError")) return; belum("Status pantauan tidak terbaca (" + (e && e.message ? e.message : e) + ")."); });
+  b.onclick = async () => {
+    b.disabled = true; b.textContent = "Menyimpan…"; ket.textContent = "mengirim ke server…";
+    try {
+      const r = await fetch("/api/v2/pantauan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chain: o.chain, ca: o.ca }) });
+      const j = await r.json().catch(() => ({}));
+      if (nomor !== nomorCek) return;
+      if ((r.status === 201 || r.status === 200) && j.ok && j.item) { dipantau(j.item); ket.textContent = (r.status === 201 ? "Berhasil disimpan ke daftar pantauan. " : "Sudah ada di daftar pantauan (tidak diubah). ") + ket.textContent; }
+      else belum("Gagal menyimpan: " + (j.alasan ?? "HTTP " + r.status) + ". Token BELUM dipantau.");
+    } catch (e) { if (nomor === nomorCek) belum("Gagal menyimpan: " + (e && e.message ? e.message : e) + ". Token BELUM dipantau."); }
+  };
+  hapus.onclick = async () => {
+    if (hapus.dataset.yakin !== "1") { hapus.dataset.yakin = "1"; hapus.textContent = "Yakin hapus? Tekan lagi"; setTimeout(() => { if (hapus.dataset.yakin === "1") { hapus.dataset.yakin = ""; hapus.textContent = "Hapus dari pantauan"; } }, 5000); return; }
+    hapus.dataset.yakin = ""; hapus.disabled = true; hapus.textContent = "Menghapus…";
+    try {
+      const r = await fetch("/api/v2/pantauan?chain=" + encodeURIComponent(o.chain) + "&ca=" + encodeURIComponent(o.ca), { method: "DELETE" });
+      const j = await r.json().catch(() => ({}));
+      if (nomor !== nomorCek) return;
+      if (r.ok && j.ok) belum("Dihapus dari daftar pantauan.");
+      else if (r.status === 404) belum("Tidak ada di daftar pantauan (sudah dihapus di tempat lain).");
+      else { hapus.disabled = false; hapus.textContent = "Hapus dari pantauan"; ket.textContent = "Gagal menghapus: " + (j.alasan ?? "HTTP " + r.status) + " — token masih dipantau."; }
+    } catch (e) { if (nomor === nomorCek) { hapus.disabled = false; hapus.textContent = "Hapus dari pantauan"; ket.textContent = "Gagal menghapus: " + (e && e.message ? e.message : e) + " — token masih dipantau."; } }
+  };
+  return [b, hapus, ket];
+}
+function panelAksiCek(o, nomor, sinyalAbort) {
   const box = el("div", { class: "panel" });
   box.append(el("div", { class: "panel-kepala" }, el("h2", null, "Tindakan")));
-  const pantau = el("button", { class: "aksi tipis", disabled: "disabled", "aria-describedby": "ketPantauCek" }, "☆ Pantau");
-  box.append(el("div", { class: "baris-aksi" }, tombolKirimSinyal(o), pantau),
-    el("p", { class: "penjelasan", id: "ketPantauCek", style: "margin:8px 0 0" }, "Pantau belum tersedia: daftar pantauan milik boss belum dibangun di server (lihat halaman Pantauan). Tombol dinonaktifkan supaya tidak ada konfirmasi palsu."));
+  const [pantau, hapusPantau, ketPantau] = tombolPantauan(o, nomor, sinyalAbort);
+  box.append(el("div", { class: "baris-aksi" }, tombolKirimSinyal(o), pantau, hapusPantau),
+    el("p", { style: "margin:8px 0 0" }, ketPantau));
   // Analisis tambahan (Mikro) — hanya bila kolektor mikro benar-benar jalan; selain itu dijelaskan
   const k = o.pantau ?? {};
   const baris = el("div", { class: "bar-analisis" },
@@ -2950,6 +3039,9 @@ function blokBahayaCek(o) {
 }
 // chainMinta = chain yang dipilih di form ("auto" dsb.) — dipakai rute /sosial supaya membaca cache kv cek_<chainMinta>_ yang sama (tanpa GMGN ulang)
 function renderCek(o, hasil, chainMinta, nomor, sinyalAbort) {
+  // kolom kanan: grafik harga/MC + aksi wallet token ini (dimuat terpisah; jawaban token lama diabaikan) + tautan grafik luar
+  muatGrafikCek(o, nomor);
+  bersih($("#cekGrafikTautan")).append("Grafik luar: ", el("a", { href: o.tautan.gmgn, target: "_blank", rel: "noopener" }, "GMGN ↗"));
   if (!o.filter || !o.walletBagus) { renderCekLama(o, hasil); return; }
   const kepala = el("div", { class: "panel" }, kepalaTokenCek(o, chainMinta), metrikCek(o));
   hasil.append(kepala);
@@ -2961,12 +3053,220 @@ function renderCek(o, hasil, chainMinta, nomor, sinyalAbort) {
   const pX = el("div", { class: "panel" }, el("div", { class: "panel-kepala" }, el("h2", null, "X & proyek"), el("span", { class: "meta" }, "fxtwitter + GET website · disimpan 30 menit")), wadahX);
   const pT = el("div", { class: "panel" }, el("div", { class: "panel-kepala" }, el("h2", null, "Tesis & perubahan"), el("span", { class: "meta" }, "copyfomo · grup alpha · sumber China · rh_tape")), renderThesis(o.thesis));
   hasil.append(el("div", { class: "grid-dua", style: "margin-bottom:16px" }, pX, pT));
-  hasil.append(panelAksiCek(o));
+  hasil.append(panelAksiCek(o, nomor, sinyalAbort));
   hasil.append(rincianLainCek(o));
   hasil.append(catatanKakiCek());
   muatSosialCek(o, chainMinta, nomor, wadahX, sinyalAbort);
-  // kolom kanan: tautan grafik luar untuk token ini (grafik sendiri belum ada)
-  bersih($("#cekGrafikTautan")).append("Sementara: ", el("a", { href: o.tautan.gmgn, target: "_blank", rel: "noopener" }, "grafik di GMGN ↗"));
+}
+// ============================================================================
+// GRAFIK HARGA/MC + AKSI WALLET (4 Okt 2026) — GET /api/v2/grafik?chain=&ca=&rentang=1h|6h|24h|7d
+// Kontrak: { titik:[{t,harga,mc,sumber}], aksi:[{t,wallet,nama,jenis,usd,sumber,waktu,mc,bagus}], cakupan:{jendela,dari,sampai,nTitik,sumber[],…} }.
+// SVG DOM murni (tanpa pustaka). Satu seri: MC bila semua titik punya MC, selain itu harga. Garis PUTUS di celah data (tidak menyambung
+// data yang tidak ada). Penanda ▲ beli / ▼ jual di garis (berongga = waktu alert/pesan, bukan waktu transaksi). Penunjuk/kursor & tombol
+// panah → baca titik terdekat. Penjaga: nomorCek (ganti token) + nomorGrafik (ganti rentang) + AbortController.
+// ============================================================================
+const RENTANG_GRAFIK = { "1h": ["1J", 3600000], "6h": ["6J", 21600000], "24h": ["24J", 86400000], "7d": ["7H", 604800000] };
+let rentangGrafik = (() => { try { const r = localStorage.getItem("rentangGrafik"); return RENTANG_GRAFIK[r] ? r : "6h"; } catch (e) { return "6h"; } })();
+let nomorGrafik = 0, abortGrafik = null, tokenGrafik = null, dataGrafik = null;
+const NAMA_SUMBER_TITIK = { token_snapshots: "snapshot bot", mikro_token: "mikro bot", cek_cache: "Cek CA tersimpan", dt_tape: "degentape", rh_tape: "rhtrenches", bsc_tape: "bsctrenches", kol_fomo_events: "tape Fomo", harga_backfill: "arsip candle", geckoterminal: "GeckoTerminal (luar)" };
+const NAMA_SUMBER_AKSI = { fomo_wallet_tx: "struk on-chain", dt_tape: "degentape", rh_tape: "rhtrenches", bsc_tape: "bsctrenches", wb_tape: "whobought", kol_fomo_events: "tape Fomo", dompet_beli_alpha: "dompet-sinyal", kol_alert: "alert copyfomo", buku_call: "feed KOL" };
+const WAKTU_AKSI = { transaksi: "waktu transaksi", alert: "waktu ALERT (bukan waktu transaksi)", pesan: "waktu PESAN feed (bukan waktu transaksi)" };
+function tulisTombolRentang() {
+  document.querySelectorAll("#grafikRentang button").forEach((b) => { const ya = b.dataset.r === rentangGrafik; b.classList.toggle("aktif", ya); b.setAttribute("aria-pressed", String(ya)); });
+}
+tulisTombolRentang();
+document.querySelectorAll("#grafikRentang button").forEach((b) => b.addEventListener("click", () => {
+  if (!RENTANG_GRAFIK[b.dataset.r] || b.dataset.r === rentangGrafik) return;
+  rentangGrafik = b.dataset.r;
+  try { localStorage.setItem("rentangGrafik", rentangGrafik); } catch (e) { /* penyimpanan diblokir — abaikan */ }
+  tulisTombolRentang();
+  if (tokenGrafik && tokenGrafik.nomor === nomorCek) muatGrafikCek(tokenGrafik, tokenGrafik.nomor);
+}));
+function kosongkanGrafik(keadaan) {
+  nomorGrafik++;
+  if (abortGrafik) { abortGrafik.abort(); abortGrafik = null; }
+  tokenGrafik = null; dataGrafik = null;
+  const w = $("#grafikIsi"); w.classList.remove("memuat-ulang");
+  bersih(w).append(keadaan === "memuat" ? kerangkaMuat()
+    : el("div", { class: "grafik-kosong" }, el("div", null, el("b", null, "Grafik tampil sesudah token dicek"), el("br"), "Harga/MC dari data tersimpan bot + penanda beli/jual wallet yang dikenal bot. Tidak ada grafik tiruan.")));
+}
+function muatGrafikCek(o, nomor) {
+  const n = ++nomorGrafik;
+  if (abortGrafik) abortGrafik.abort();
+  abortGrafik = new AbortController();
+  const sama = tokenGrafik && tokenGrafik.chain === o.chain && tokenGrafik.ca === o.ca && dataGrafik;
+  tokenGrafik = { chain: o.chain, ca: o.ca, nomor };
+  const w = $("#grafikIsi");
+  if (sama) w.classList.add("memuat-ulang"); else { dataGrafik = null; bersih(w).append(kerangkaMuat()); } // ganti rentang: bingkai lama tetap (redup)
+  fetch("/api/v2/grafik?chain=" + encodeURIComponent(o.chain) + "&ca=" + encodeURIComponent(o.ca) + "&rentang=" + encodeURIComponent(rentangGrafik), { signal: abortGrafik.signal })
+    .then((r) => r.json().catch(() => ({})).then((j) => ({ r, j })))
+    .then(({ r, j }) => {
+      if (n !== nomorGrafik || nomor !== nomorCek) return; // jawaban rentang/token lama — jangan timpa
+      if (!r.ok || !j.ok) throw new Error(j.alasan ?? "HTTP " + r.status);
+      w.classList.remove("memuat-ulang");
+      dataGrafik = j;
+      gambarGrafik(w, j);
+    })
+    .catch((e) => {
+      if (n !== nomorGrafik || nomor !== nomorCek || (e && e.name === "AbortError")) return;
+      w.classList.remove("memuat-ulang"); dataGrafik = null;
+      bersih(w).append(kotakGalat("Grafik tidak termuat: " + (e && e.message ? e.message : e), () => muatGrafikCek(o, nomor)));
+    });
+}
+const nilaiSumbu = (v, ukur) => ukur === "mc" ? mcRingkas(v) : "$" + harga4(v);
+const waktuSumbu = (t, rentang) => rentang === "7d" ? new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : jam(t);
+function gambarGrafik(w, j) {
+  bersih(w);
+  const titik = j.titik ?? [], aksi = j.aksi ?? [], cak = j.cakupan ?? {};
+  // ukuran: MC bila SEMUA titik punya MC; selain itu harga (titik tanpa nilai itu tidak digambar — bukan dianggap 0)
+  const ukur = titik.length && titik.every((p) => p.mc != null) ? "mc" : "harga";
+  const pakai = titik.filter((p) => p[ukur] != null && p[ukur] > 0);
+  const label = ukur === "mc" ? "Market cap" : "Harga";
+  const jendela = cak.jendela ?? { dari: Date.now() - RENTANG_GRAFIK[j.rentang][1], sampai: Date.now() };
+  const ringkasCak = el("div", { class: "meta", style: "margin-top:8px" },
+    pakai.length + " titik " + label.toLowerCase() + (pakai.length ? " · " + jam(cak.dari) + "–" + jam(cak.sampai) : "") + " · sumber: " + ((cak.sumber ?? []).map((s) => NAMA_SUMBER_TITIK[s] ?? s).join(", ") || "—")
+    + " · rentang " + RENTANG_GRAFIK[j.rentang][0] + (cak.cadangan ? " · cadangan GeckoTerminal: " + (cak.cadangan.ok ? (cak.cadangan.dariCache ? "dari cache" : "terbaca") : "tidak dipakai (" + (cak.cadangan.galat ?? "gagal") + ")") : ""));
+  if (pakai.length < 2) {
+    w.append(el("div", { class: "grafik-kosong", style: "min-height:150px" }, el("div", null, el("b", null, "Data harga tersimpan belum cukup untuk grafik"), el("br"),
+      pakai.length === 1 ? "Hanya 1 titik: " + label.toLowerCase() + " " + nilaiSumbu(pakai[0][ukur], ukur) + " pada " + jam(pakai[0].t) + " (" + (NAMA_SUMBER_TITIK[pakai[0].sumber] ?? pakai[0].sumber) + ")."
+        : "Tidak ada titik " + label.toLowerCase() + " di rentang " + RENTANG_GRAFIK[j.rentang][0] + (cak.tokenDiDb === false ? " — token belum ada di DB bot." : ". Coba rentang lebih panjang."))));
+  } else {
+    w.append(svgGrafik(pakai, aksi, ukur, label, jendela, j.rentang, w.clientWidth || 340));
+  }
+  w.append(ringkasCak);
+  if ((cak.catatan ?? []).length) w.append(el("ul", { class: "meta", style: "margin:4px 0 0 16px;padding:0" }, cak.catatan.map((c) => el("li", null, c))));
+  // tampilan daftar (setara tabel) — semua aksi tetap terbaca tanpa kursor
+  const box = el("div", { style: "margin-top:10px" }, el("div", { class: "k", style: "margin-bottom:2px" }, "Aksi wallet dikenal di rentang ini (" + aksi.length + (cak.aksiDipotong ? ", " + cak.aksiDipotong + " lebih lama tidak dikirim" : "") + ")"));
+  if (!aksi.length) box.append(el("div", { class: "penjelasan" }, "Belum ada beli/jual wallet yang dikenal bot (roster wallet bagus, top tier, dompet-sinyal) yang terekam di rentang ini." + (cak.rosterGalat ? " Catatan: " + cak.rosterGalat : "")));
+  else {
+    const d = el("div", { class: "aksi-daftar" });
+    for (const a of aksi.slice().reverse().slice(0, 10)) d.append(barisAksi(a, jendela));
+    box.append(d);
+    if (aksi.length > 10) box.append(el("div", { class: "meta" }, "+" + (aksi.length - 10) + " aksi lebih lama (tampak sebagai penanda di grafik)."));
+  }
+  w.append(box);
+}
+function barisAksi(a, jendela) {
+  const beli = a.jenis === "beli";
+  return el("div", { class: "aksi-baris" }, st(beli ? "ok" : "bad", beli ? "BELI" : "JUAL", null, beli ? "▲" : "▼"),
+    el("b", { style: "overflow-wrap:anywhere" }, a.nama),
+    el("span", null, a.usd != null ? usd(a.usd) : el("span", { class: "kosong-nilai" }, "$ tak diketahui")),
+    a.mc != null ? el("span", { class: "meta" }, "MC " + mcRingkas(a.mc)) : null,
+    el("span", { class: "meta", title: new Date(a.t).toLocaleString("id-ID") }, (jendela && jendela.sampai - jendela.dari > 86400000 ? waktuSumbu(a.t, "7d") + " " : "") + jam(a.t) + " · " + laluKapan(a.t) + " lalu"),
+    el("span", { class: "meta" }, (NAMA_SUMBER_AKSI[a.sumber] ?? a.sumber) + (a.waktu && a.waktu !== "transaksi" ? " · " + WAKTU_AKSI[a.waktu] : "")),
+    a.bagus === true ? st("ok", "wallet bagus") : null);
+}
+function svgGrafik(pakai, aksi, ukur, label, jendela, rentang, lebar) {
+  const W = Math.max(280, Math.round(lebar)), H = 220, ml = 56, mr = 10, mt = 12, mb = 24;
+  const pw = W - ml - mr, ph = H - mt - mb;
+  const nilai = pakai.map((p) => p[ukur]);
+  let lo = Math.min(...nilai), hi = Math.max(...nilai);
+  const log = hi / lo >= 10; // meme coin bisa bergerak 10×+ — skala log supaya titik bawah tetap terbaca
+  if (lo === hi) { lo = lo * 0.95; hi = hi * 1.05; }
+  const f = log ? Math.log10 : (v) => v;
+  const flo = f(lo), fhi = f(hi), pad = (fhi - flo) * 0.08;
+  const y0 = flo - pad, y1 = fhi + pad;
+  const sx = (t) => ml + (t - jendela.dari) / Math.max(1, jendela.sampai - jendela.dari) * pw;
+  const sy = (v) => mt + ph - (f(v) - y0) / Math.max(1e-12, y1 - y0) * ph;
+  const svg = svgEl("svg", { class: "grafik-svg", viewBox: "0 0 " + W + " " + H, width: String(W), height: String(H), tabindex: "0", role: "img",
+    "aria-label": label + " rentang " + (RENTANG_GRAFIK[rentang] ? RENTANG_GRAFIK[rentang][0] : rentang) + ": " + pakai.length + " titik dari " + jam(pakai[0].t) + " sampai " + jam(pakai[pakai.length - 1].t) + ", terakhir " + nilaiSumbu(nilai[nilai.length - 1], ukur) + "; " + aksi.length + " aksi wallet. Panah kiri/kanan untuk membaca titik." });
+  const idGrad = "gradGrafik" + nomorGrafik;
+  svg.append(svgEl("defs", null, svgEl("linearGradient", { id: idGrad, x1: "0", y1: "0", x2: "0", y2: "1" },
+    svgEl("stop", { offset: "0%", "stop-color": "#22D3EE", "stop-opacity": "0.22" }), svgEl("stop", { offset: "100%", "stop-color": "#22D3EE", "stop-opacity": "0" }))));
+  // kisi & label sumbu Y (4 garis)
+  for (let i = 0; i <= 3; i++) {
+    const fv = y0 + (y1 - y0) * i / 3, v = log ? Math.pow(10, fv) : fv, y = sy(v);
+    svg.append(svgEl("line", { class: "kisi", x1: String(ml), x2: String(W - mr), y1: y.toFixed(1), y2: y.toFixed(1) }));
+    const t = svgEl("text", { class: "label-sumbu", x: String(ml - 6), y: (y + 4).toFixed(1), "text-anchor": "end" }); t.textContent = nilaiSumbu(v, ukur); svg.append(t);
+  }
+  // label sumbu X (4 tanda)
+  for (let i = 0; i <= 3; i++) {
+    const t = jendela.dari + (jendela.sampai - jendela.dari) * i / 3;
+    const tx = svgEl("text", { class: "label-sumbu", x: sx(t).toFixed(1), y: String(H - 6), "text-anchor": i === 0 ? "start" : i === 3 ? "end" : "middle" });
+    tx.textContent = waktuSumbu(t, rentang); svg.append(tx);
+  }
+  if (log) { const tl = svgEl("text", { class: "label-sumbu", x: String(W - mr), y: String(mt + 10), "text-anchor": "end" }); tl.textContent = "skala log"; svg.append(tl); }
+  // garis + area, PUTUS di celah data (> 4× jarak median & > 1/30 rentang)
+  const jarak = pakai.slice(1).map((p, i) => p.t - pakai[i].t).sort((a, b) => a - b);
+  const median = jarak.length ? jarak[Math.floor(jarak.length / 2)] : 0;
+  const celah = Math.max(median * 4, (jendela.sampai - jendela.dari) / 30);
+  const ruas = [];
+  let kini = [];
+  for (const p of pakai) { if (kini.length && p.t - kini[kini.length - 1].t > celah) { ruas.push(kini); kini = []; } kini.push(p); }
+  if (kini.length) ruas.push(kini);
+  const dasar = (mt + ph).toFixed(1);
+  for (const r of ruas) {
+    if (r.length === 1) { svg.append(svgEl("circle", { class: "titik-tunggal", cx: sx(r[0].t).toFixed(1), cy: sy(r[0][ukur]).toFixed(1), r: "4" })); continue; }
+    const d = r.map((p, i) => (i ? "L" : "M") + sx(p.t).toFixed(1) + " " + sy(p[ukur]).toFixed(1)).join(" ");
+    svg.append(svgEl("path", { class: "area-harga", fill: "url(#" + idGrad + ")", d: d + " L" + sx(r[r.length - 1].t).toFixed(1) + " " + dasar + " L" + sx(r[0].t).toFixed(1) + " " + dasar + " Z" }));
+    svg.append(svgEl("path", { class: "garis-harga", d }));
+  }
+  // nilai di waktu t: interpolasi di dalam ruas; di luar data → null (penanda di lajur bawah)
+  const nilaiPada = (t) => {
+    for (const r of ruas) {
+      if (t < r[0].t || t > r[r.length - 1].t) continue;
+      for (let i = 1; i < r.length; i++) if (t <= r[i].t) { const a = r[i - 1], b = r[i], k = (t - a.t) / Math.max(1, b.t - a.t); return a[ukur] + (b[ukur] - a[ukur]) * k; }
+      return r[r.length - 1][ukur];
+    }
+    return null;
+  };
+  // penanda aksi
+  const lapisPenanda = svgEl("g");
+  const penanda = [];
+  for (const a of aksi) {
+    if (a.t < jendela.dari || a.t > jendela.sampai) continue;
+    const x = sx(a.t), v = nilaiPada(a.t), beli = a.jenis === "beli";
+    const yGaris = v != null ? sy(v) : (beli ? mt + ph - 2 : mt + 2);
+    const y = beli ? Math.min(mt + ph - 1, yGaris + 9) : Math.max(mt + 1, yGaris - 9);
+    const s = 6;
+    const d = beli ? "M" + x.toFixed(1) + " " + (y - s).toFixed(1) + " L" + (x + s).toFixed(1) + " " + (y + s * 0.8).toFixed(1) + " L" + (x - s).toFixed(1) + " " + (y + s * 0.8).toFixed(1) + " Z"
+      : "M" + x.toFixed(1) + " " + (y + s).toFixed(1) + " L" + (x + s).toFixed(1) + " " + (y - s * 0.8).toFixed(1) + " L" + (x - s).toFixed(1) + " " + (y - s * 0.8).toFixed(1) + " Z";
+    const m = svgEl("path", { class: "penanda " + (beli ? "beli" : "jual") + (a.waktu && a.waktu !== "transaksi" ? " berongga" : ""), d });
+    const tt = svgEl("title"); tt.textContent = (beli ? "BELI " : "JUAL ") + a.nama + (a.usd != null ? " " + usd(a.usd) : "") + " · " + jam(a.t) + " · " + (NAMA_SUMBER_AKSI[a.sumber] ?? a.sumber) + (a.waktu !== "transaksi" ? " · " + (WAKTU_AKSI[a.waktu] ?? a.waktu) : "");
+    m.append(tt); lapisPenanda.append(m); penanda.push({ a, x, el: m });
+  }
+  // kursor silang + pembaca (pointer & keyboard)
+  const silang = svgEl("line", { class: "silang", y1: String(mt), y2: String(mt + ph), visibility: "hidden" });
+  const bulat = svgEl("circle", { class: "titik-silang", r: "4.5", visibility: "hidden" });
+  svg.append(silang, lapisPenanda, bulat);
+  const baca = el("div", { class: "grafik-baca", role: "status", "aria-live": "polite" });
+  const awalBaca = () => { bersih(baca).append("Terakhir: ", el("b", null, nilaiSumbu(nilai[nilai.length - 1], ukur)), " · " + jam(pakai[pakai.length - 1].t) + " (" + (NAMA_SUMBER_TITIK[pakai[pakai.length - 1].sumber] ?? pakai[pakai.length - 1].sumber) + ") — arahkan kursor / sentuh grafik untuk membaca titik."); };
+  awalBaca();
+  let idxAktif = -1;
+  const tampil = (i) => {
+    idxAktif = Math.max(0, Math.min(pakai.length - 1, i));
+    const p = pakai[idxAktif], x = sx(p.t), y = sy(p[ukur]);
+    for (const [k, v] of Object.entries({ x1: x, x2: x })) silang.setAttribute(k, v.toFixed(1));
+    bulat.setAttribute("cx", x.toFixed(1)); bulat.setAttribute("cy", y.toFixed(1));
+    silang.setAttribute("visibility", "visible"); bulat.setAttribute("visibility", "visible");
+    const dekat = penanda.filter((q) => Math.abs(q.x - x) <= 12);
+    penanda.forEach((q) => q.el.classList.toggle("sorot", dekat.includes(q)));
+    bersih(baca).append(el("b", null, nilaiSumbu(p[ukur], ukur)), " · " + (rentang === "7d" ? waktuSumbu(p.t, "7d") + " " : "") + jam(p.t),
+      p.harga != null && ukur === "mc" ? " · harga $" + harga4(p.harga) : "", " · " + (NAMA_SUMBER_TITIK[p.sumber] ?? p.sumber),
+      dekat.length ? el("div", null, dekat.slice(0, 3).map((q) => (q.a.jenis === "beli" ? "▲ beli " : "▼ jual ") + q.a.nama + (q.a.usd != null ? " " + usd(q.a.usd) : "") + " " + jam(q.a.t) + (q.a.waktu !== "transaksi" ? " (" + (WAKTU_AKSI[q.a.waktu] ?? q.a.waktu) + ")" : "")).join(" · ")) : "");
+  };
+  const sembunyi = () => { idxAktif = -1; silang.setAttribute("visibility", "hidden"); bulat.setAttribute("visibility", "hidden"); penanda.forEach((q) => q.el.classList.remove("sorot")); awalBaca(); };
+  const terdekat = (xPx) => { let best = 0, jarakMin = Infinity; pakai.forEach((p, i) => { const dd = Math.abs(sx(p.t) - xPx); if (dd < jarakMin) { jarakMin = dd; best = i; } }); return best; };
+  svg.addEventListener("pointermove", (e) => { const r = svg.getBoundingClientRect(); if (!r.width) return; tampil(terdekat((e.clientX - r.left) / r.width * W)); });
+  svg.addEventListener("pointerleave", sembunyi);
+  svg.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); tampil(idxAktif < 0 ? pakai.length - 1 : idxAktif + (e.key === "ArrowRight" ? 1 : -1)); }
+    else if (e.key === "Escape") sembunyi();
+  });
+  svg.addEventListener("blur", sembunyi);
+  const leg = el("div", { class: "grafik-legenda" }, el("span", null, "— " + label + (log ? " (skala log)" : "")), el("span", { class: "beli" }, "▲ beli"), el("span", { class: "jual" }, "▼ jual"),
+    el("span", null, "△ berongga = waktu alert/pesan, bukan waktu transaksi"), el("span", null, "garis putus = tidak ada data"));
+  return el("div", null, svg, leg, baca);
+}
+// lebar kolom berubah (HP diputar / jendela diubah) → gambar ulang dari data terakhir, tanpa permintaan baru
+if (window.ResizeObserver) {
+  let lebarGrafik = 0, tundaGrafik = null;
+  new ResizeObserver((ent) => {
+    const w = Math.round(ent[0].contentRect.width);
+    if (!dataGrafik || Math.abs(w - lebarGrafik) < 24) { lebarGrafik = w || lebarGrafik; return; }
+    lebarGrafik = w; clearTimeout(tundaGrafik);
+    tundaGrafik = setTimeout(() => { if (dataGrafik) gambarGrafik($("#grafikIsi"), dataGrafik); }, 150);
+  }).observe($("#grafikIsi"));
 }
 function renderWallet(w, chain) {
   const box = el("div", { class: "kartu" });
@@ -3725,12 +4025,111 @@ function gambarOtak() {
     fitur("i-keluar", "Peringatan keluar", "Jual sebagian, keluar penuh, call TP", s4));
 }
 gambarOtak();
-// Pantauan: backend belum ada → angka "—", bukan 0
-gambarStat($("#statPantauan"), [
-  { k: "token", label: "Token dipantau", nada: "var(--cyan)", nilai: null, sub: "belum tersedia" },
-  { k: "wallet", label: "Perubahan wallet", nada: "var(--hijau)", nilai: null, sub: "belum tersedia" },
-  { k: "keluar", label: "Info keluar", nada: "var(--merah)", nilai: null, sub: "belum tersedia" },
-]);
+// ============================================================================
+// PANTAUAN (4 Okt 2026) — /api/v2/pantauan (tabel pantauan, migrasi 169). Daftar token pilihan boss di SERVER; tambah/hapus hanya menulis
+// "berhasil" bila server menjawab ok. Angka pasar = data tersimpan bot dengan umur & sumbernya; perubahan null = belum diketahui (bukan 0 %).
+// ============================================================================
+const NAMA_SUMBER_PASAR = { tokens: "catatan token bot", token_snapshots: "snapshot bot", cek_cache: "hasil Cek CA" };
+let nomorPantauan = 0, pantauanTerakhir = null;
+const hapusPantauanTertunda = new Set(); // kunci chain|ca yang sedang menunggu konfirmasi hapus → polling tidak membangun ulang daftar
+function gambarStatPantauan(r) {
+  const it = r ? r.item : null;
+  gambarStat($("#statPantauan"), [
+    { k: "token", label: "Token dipantau", nada: "var(--cyan)", nilai: it ? it.length : null, sub: r ? "maks " + r.batas + " token" : "memuat…" },
+    { k: "wallet", label: "Ada aksi wallet 7 hari", nada: "var(--hijau)", nilai: it ? it.filter((x) => (x.walletTerakhir ?? []).length).length : null, sub: r ? "token dengan beli/jual wallet dikenal" : "memuat…" },
+    { k: "keluar", label: "Ada info keluar 14 hari", nada: "var(--merah)", nilai: it ? it.filter((x) => x.keluar && x.keluar.n > 0).length : null, sub: r ? (r.kartuTerekamSejak ? "log kartu sejak " + new Date(r.kartuTerekamSejak).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "log kartu belum berisi") : "memuat…" },
+  ]);
+}
+gambarStatPantauan(null);
+const pctPantau = (x) => x == null || !isFinite(x) ? el("span", { class: "kosong-nilai" }, "belum diketahui") : el("span", { class: x > 0 ? "positif" : x < 0 ? "negatif" : "netral" }, (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(Math.abs(x) >= 10 ? 0 : 1).replace(".", ",") + "%");
+function kartuPantauan(x, r) {
+  const kunci = x.chain + "|" + x.ca;
+  const angka = (k, v, s) => el("div", null, el("div", { class: "k" }, k), el("div", { class: "v" }, v), s ? el("div", { class: "s" }, s) : null);
+  const kini = x.kini ?? {}, awal = x.awal ?? {}, pr = x.perubahan ?? {};
+  const umurKini = kini.pada ? (NAMA_SUMBER_PASAR[kini.sumber] ?? kini.sumber ?? "?") + " · " + laluKapan(kini.pada) + " lalu" : "tidak ada data pasar tersimpan";
+  const ketUbah = !pr.adaDataBaru ? "belum ada data baru sejak ditambah" : awal.pada ? "vs " + jam(awal.pada) + " (" + (NAMA_SUMBER_PASAR[awal.sumber] ?? awal.sumber ?? "?") + ")" : "data awal tidak diketahui";
+  const salin = el("button", { title: "salin alamat kontrak", "aria-label": "salin alamat kontrak" }, "Salin"); salin.onclick = () => salinTeks(x.ca, salin);
+  const buka = el("button", { class: "aksi tipis kecil", type: "button" }, "Buka Cek CA"); buka.onclick = () => bukaCekCa(x.chain, x.ca);
+  const ket = el("span", { class: "penjelasan", role: "status" });
+  const hapus = el("button", { class: "aksi tipis kecil", type: "button" }, "Hapus");
+  hapus.onclick = async () => {
+    if (!hapusPantauanTertunda.has(kunci)) {
+      hapusPantauanTertunda.add(kunci); hapus.textContent = "Yakin hapus? Tekan lagi"; ket.textContent = "";
+      setTimeout(() => { if (hapusPantauanTertunda.delete(kunci)) hapus.textContent = "Hapus"; }, 6000);
+      return;
+    }
+    hapusPantauanTertunda.delete(kunci); hapus.disabled = true; hapus.textContent = "Menghapus…";
+    try {
+      const rr = await fetch("/api/v2/pantauan?chain=" + encodeURIComponent(x.chain) + "&ca=" + encodeURIComponent(x.ca), { method: "DELETE" });
+      const j = await rr.json().catch(() => ({}));
+      if (rr.ok && j.ok) { ket.textContent = "Dihapus dari daftar pantauan."; muatPantauan(); }
+      else if (rr.status === 404) { ket.textContent = "Sudah tidak ada di daftar (dihapus di tempat lain)."; muatPantauan(); }
+      else { hapus.disabled = false; hapus.textContent = "Hapus"; ket.textContent = "Gagal menghapus: " + (j.alasan ?? "HTTP " + rr.status) + " — token masih dipantau."; }
+    } catch (e) { hapus.disabled = false; hapus.textContent = "Hapus"; ket.textContent = "Gagal menghapus: " + (e && e.message ? e.message : e) + " — token masih dipantau."; }
+  };
+  const wallet = el("div", { class: "pantau-bagian" }, el("div", { class: "k", style: "margin-bottom:4px" }, "Aksi wallet dikenal — 7 hari"));
+  if (!(x.walletTerakhir ?? []).length) wallet.append(el("div", { class: "penjelasan" }, "Belum ada beli/jual wallet yang dikenal bot di token ini dalam 7 hari."));
+  else for (const a of x.walletTerakhir) wallet.append(barisAksi(a, { dari: Date.now() - 7 * 86400000, sampai: Date.now() }));
+  const kel = el("div", { class: "pantau-bagian" }, el("div", { class: "k", style: "margin-bottom:4px" }, "Informasi keluar — kartu Telegram 14 hari (CA + chain ini)"));
+  const t = x.keluar && x.keluar.terakhir;
+  if (!t) kel.append(el("div", { class: "penjelasan" }, "Belum ada kartu keluar/jual untuk token ini" + (r.kartuTerekamSejak ? " sejak log kartu merekam (" + new Date(r.kartuTerekamSejak).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + ")" : " (log kartu belum berisi)") + ". Nol kartu bukan bukti tidak ada sinyal sebelum itu."));
+  else {
+    const [js, ts, is] = jenisKeluarKartu({ aksi: t.aksi, judul: t.judul }) ?? ["warn", AKSI_LABEL[t.aksi] ?? t.aksi, "!"];
+    kel.append(el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, st(js, ts, null, is),
+      el("span", { class: "meta" }, x.keluar.n + " kartu · terakhir kartu " + jenisKartuLabel(t.jenis) + " " + laluKapan(t.pada) + " lalu (" + jam(t.pada) + ") — waktu kartu, bukan waktu transaksi")),
+      t.judul ? el("div", { style: "margin-top:4px;font-weight:600;overflow-wrap:anywhere" }, t.judul) : null);
+  }
+  return el("div", { class: "kartu", "data-kunci": kunci },
+    el("div", { class: "pantau-kepala" }, el("h3", null, x.simbol ? "$" + x.simbol : "(simbol belum diketahui)"), lencanaChain(x.chain),
+      el("span", { class: "ca-salin", title: x.ca }, singkat(x.ca, 6), salin), el("span", { class: "meta" }, "ditambah " + laluKapan(x.ditambahPada) + " lalu")),
+    x.catatan ? el("div", { class: "penjelasan", style: "margin-top:6px;overflow-wrap:anywhere" }, "Catatan: " + x.catatan) : null,
+    el("div", { class: "pantau-angka" },
+      angka("Market cap kini", kini.mc != null ? mcRingkas(kini.mc) : el("span", { class: "kosong-nilai", style: "font-size:14px" }, "belum diketahui"), umurKini),
+      angka("Perubahan MC sejak ditambah", pctPantau(pr.mcPct), ketUbah),
+      angka("Harga kini", kini.harga != null ? "$" + harga4(kini.harga) : el("span", { class: "kosong-nilai", style: "font-size:14px" }, "belum diketahui"), pr.hargaPct != null ? el("span", null, "sejak ditambah ", pctPantau(pr.hargaPct)) : null),
+      angka("Likuiditas kini", kini.liq != null ? mcRingkas(kini.liq) : el("span", { class: "kosong-nilai", style: "font-size:14px" }, "belum diketahui"), pr.liqPct != null ? el("span", null, "sejak ditambah ", pctPantau(pr.liqPct)) : null)),
+    wallet, kel,
+    el("div", { class: "baris-aksi", style: "margin-top:10px" }, buka, hapus, ket));
+}
+async function muatPantauan() {
+  const d = $("#pantauanDaftar");
+  const n = ++nomorPantauan;
+  if (!d.childElementCount) d.append(kerangkaMuat());
+  let r;
+  try { r = await api("pantauan"); }
+  catch (e) { if (n !== nomorPantauan) return; gambarStatPantauan(null); bersih(d).append(kotakGalat("Daftar pantauan tidak termuat: " + (e && e.message ? e.message : e), muatPantauan)); return; }
+  if (n !== nomorPantauan) return; // jawaban lama
+  pantauanTerakhir = r;
+  gambarStatPantauan(r);
+  bersih($("#pantauanUmur")).append(umurData(r.pada, "dimuat", 5));
+  if (hapusPantauanTertunda.size) return; // konfirmasi hapus sedang terbuka — jangan bangun ulang
+  bersih(d);
+  if (!r.item.length) { d.append(el("div", { class: "kosong-teks" }, "Belum ada token di daftar pantauan. Tambah lewat form di atas, atau dari Cek CA → ☆ Pantau.")); return; }
+  const daftar = el("div", { class: "pantau-daftar" });
+  for (const x of r.item) daftar.append(kartuPantauan(x, r));
+  d.append(daftar);
+  if (r.rosterGalat) d.append(el("p", { class: "meta", style: "margin:8px 0 0" }, "Catatan roster wallet: " + r.rosterGalat));
+}
+async function tambahPantauanForm() {
+  const ca = $("#pantauCa").value.trim(), chain = $("#pantauChain").value, catatan = $("#pantauCatatan").value.trim();
+  const s = $("#pantauStatus"), b = $("#pantauTambah");
+  if (!ca) { s.textContent = "Isi alamat kontrak dulu."; $("#pantauCa").focus(); return; }
+  b.disabled = true; b.textContent = "Menyimpan…"; s.textContent = "mengirim ke server…";
+  try {
+    const r = await fetch("/api/v2/pantauan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chain, ca, catatan: catatan || undefined }) });
+    const j = await r.json().catch(() => ({}));
+    if ((r.status === 201 || r.status === 200) && j.ok) {
+      const it = j.item ?? {};
+      s.textContent = (r.status === 201 ? "Berhasil disimpan: " : "Sudah ada di daftar (tidak diubah): ") + (it.simbol ? "$" + it.simbol : singkat(ca, 6)) + " · " + (NAMA_CHAIN[chain] ?? chain)
+        + (it.kini && it.kini.pada ? " · data pasar " + (NAMA_SUMBER_PASAR[it.kini.sumber] ?? it.kini.sumber) + " " + laluKapan(it.kini.pada) + " lalu" : " · belum ada data pasar tersimpan untuk token ini (buka Cek CA untuk mengambilnya)") + ".";
+      if (r.status === 201) { $("#pantauCa").value = ""; $("#pantauCatatan").value = ""; }
+      muatPantauan();
+    } else s.textContent = "Gagal: " + (j.alasan ?? j.message ?? "HTTP " + r.status) + ". Token BELUM dipantau.";
+  } catch (e) { s.textContent = "Gagal: " + (e && e.message ? e.message : e) + ". Token BELUM dipantau."; }
+  finally { b.disabled = false; b.textContent = "Pantau"; }
+}
+$("#pantauTambah").onclick = tambahPantauanForm;
+$("#pantauCa").addEventListener("keydown", (e) => { if (e.key === "Enter") tambahPantauanForm(); });
 
 // Beli wallet bagus 24 jam (Ringkasan) — /api/v2/wallet/gabung?filter=bagus&chain=semua (cache server 5 mnt)
 async function muatBeliRingkasan() {
@@ -3820,7 +4219,7 @@ async function muatSekali() {
     else if (h === "mikro") await muatMikro(); // hanya bila dibuka dari Lainnya / #mikro
     else if (h === "agen") await muatAgen();
     else if (h === "pengaturan") await muatPengaturan();
-    // pantauan: halaman statis "belum tersedia"
+    else if (h === "pantauan") await muatPantauan();
     spandukGagal(null);
   } catch (e) {
     console.error(e);

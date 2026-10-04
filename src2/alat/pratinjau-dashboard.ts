@@ -14,7 +14,9 @@
 //   0x01d0000000000000000000000000000000000a1d  BSC    — KEDALUWARSA: dari cache, bukti wallet > 48 jam, jawaban lambat 3 dtk
 //                                                         (uji: tekan Cek lalu segera cek NOVA — respons lama tidak boleh menimpa)
 //   0x9a9a000000000000000000000000000000009a9a  → 502 sumber gagal · alamat lain → 404 tidak ditemukan
-// Ganti skenario saat berjalan: http://127.0.0.1:8790/__skenario?set=gagal  (gagal = wallet/kartu/utama 500 · kosong = daftar kosong)
+// Ganti skenario saat berjalan: http://127.0.0.1:8790/__skenario?set=gagal  (gagal = wallet/kartu/utama/pantauan 500 · kosong = daftar kosong)
+// 4 Okt 2026: /api/v2/grafik (NOVA deret lengkap + celah + aksi; SEBAGIAN 1 titik; kedaluwarsa = lambat 3 dtk) & /api/v2/pantauan
+// (daftar di memori proses: GET/POST/DELETE, isi awal NOVA + satu token tanpa data pasar).
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -236,7 +238,62 @@ function kartuContoh(q: URLSearchParams, now: number): J {
 // Rute
 // ---------------------------------------------------------------------------------------------
 const tunda = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function jawabApi(metode: string, jalur: string, q: URLSearchParams): Promise<{ kode: number; isi: J | J[] }> {
+// ---------------------------------------------------------------------------------------------
+// Grafik & pantauan tiruan (4 Okt 2026) — bentuk sama dengan /api/v2/grafik & /api/v2/pantauan (dashboard/grafik.ts, pantauan.ts)
+// NOVA: deret MC lengkap + celah data + aksi beli/jual (satu berwaktu alert) · SEBAGIAN: 1 titik saja · LAMA: jawaban lambat 3 dtk
+// ---------------------------------------------------------------------------------------------
+const RENTANG_MS: Record<string, number> = { "1h": JAM, "6h": 6 * JAM, "24h": 24 * JAM, "7d": 7 * HARI };
+function grafikContoh(chain: string, ca: string, rentang: string, now: number): J {
+  const lebar = RENTANG_MS[rentang] ?? 6 * JAM, dari = now - lebar;
+  const titik: J[] = [], aksi: J[] = [];
+  const suplai = 1e9;
+  if (ca === CA.nova || ca === CA.lama) {
+    let x = 0.00031, s = 7; const acak = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    const langkah = Math.max(60_000, lebar / 180);
+    for (let t = now - 7 * HARI; t <= now; t += langkah) {
+      x *= 1 + (acak() - 0.47) * 0.06;
+      if (t < dari) continue;
+      if (t > now - lebar * 0.55 && t < now - lebar * 0.45) continue; // celah data (bot tidak merekam) → garis putus
+      titik.push({ t: Math.round(t), harga: x, mc: x * suplai, sumber: t > now - lebar * 0.2 ? "mikro_token" : "token_snapshots" });
+    }
+    // skala supaya titik terakhir = harga kini contoh ($0,00042 → MC $420 rb), seperti Cek CA NOVA
+    const skala = titik.length ? 0.00042 / Number(titik[titik.length - 1]!.harga) : 1;
+    for (const p of titik) { p.harga = Number(p.harga) * skala; p.mc = Number(p.harga) * suplai; }
+    const contoh: Array<[number, string, string, number | null, string, string]> = [
+      [0.8, "orion_demo", "beli", 1_200, "dt_tape", "transaksi"], [0.62, "lumen_sol", "beli", 640, "kol_fomo_events", "transaksi"],
+      [0.35, "flux_bsc", "jual", 360, "kol_alert", "alert"], [0.15, "orion_demo", "beli", null, "buku_call", "pesan"], [0.05, "ALPHA 7xQ…9fP2", "beli", 210, "dompet_beli_alpha", "transaksi"],
+    ];
+    for (const [f, nama, jenis, usd, sumber, waktu] of contoh) aksi.push({ t: Math.round(now - lebar * f), wallet: sumber === "kol_alert" || sumber === "buku_call" || sumber === "kol_fomo_events" ? null : "7xQdemo9fP2", nama, jenis, usd, sumber, waktu, mc: null, bagus: nama === "orion_demo" ? true : null });
+  } else if (ca === CA.sebagian) {
+    titik.push({ t: now - 40 * M, harga: 0.0021, mc: null, sumber: "cek_cache" });
+    aksi.push({ t: now - 30 * M, wallet: null, nama: "flux_bsc", jenis: "beli", usd: 500, sumber: "kol_alert", waktu: "alert", mc: 2_100_000, bagus: null });
+  }
+  const sumber = [...new Set(titik.map((p) => p.sumber))];
+  return {
+    pada: now, ok: true, chain, ca, rentang, simbol: ca === CA.nova ? "NOVA" : ca === CA.sebagian ? "SEBA" : null, titik, aksi,
+    cakupan: { jendela: { dari, sampai: now }, dari: titik[0]?.t ?? null, sampai: titik[titik.length - 1]?.t ?? null, nTitik: titik.length, nTitikMentah: titik.length, sumber, sumberAksi: [...new Set(aksi.map((a) => a.sumber))], nAksi: aksi.length, aksiDipotong: 0,
+      tokenDiDb: ca === CA.nova || ca === CA.lama, suplai: ca === CA.nova ? suplai : null, mcDihitung: ca === CA.nova, rosterGalat: null,
+      cadangan: ca === CA.sebagian ? { sumber: "geckoterminal", dicoba: true, ok: false, dariCache: false, galat: "GeckoTerminal gagal: HTTP 429 (contoh)" } : null,
+      catatan: ca === CA.nova ? ["MC sebagian titik = harga × suplai (MC/harga baris tokens), bukan MC yang dilaporkan sumber"] : ca === CA.sebagian ? ["pengamatan bot di jendela ini < 3 titik"] : [] },
+  };
+}
+const pantauanTiruan: J[] = [];
+function itemPantauanContoh(chain: string, ca: string, catatan: string | null, now: number, simbol: string | null, ditambah = now): J {
+  const ada = simbol !== null;
+  return {
+    chain, ca, simbol, catatan, sumber: "dashboard", ditambahPada: ditambah,
+    awal: ada ? { harga: 0.00035, mc: 350_000, liq: 61_000, pada: ditambah - 4 * M, sumber: "cek_cache" } : { harga: null, mc: null, liq: null, pada: null, sumber: null },
+    kini: ada ? { harga: 0.00042, mc: 420_000, liq: 66_000, pada: now - 3 * M, sumber: "token_snapshots" } : { harga: null, mc: null, liq: null, pada: null, sumber: null },
+    perubahan: ada && ditambah < now - 5 * M ? { hargaPct: 20, mcPct: 20, liqPct: 8.2, adaDataBaru: true } : { hargaPct: null, mcPct: null, liqPct: null, adaDataBaru: false },
+    walletTerakhir: ada ? [
+      { t: now - 25 * M, wallet: "7xQdemo9fP2", nama: "orion_demo", jenis: "beli", usd: 1_200, sumber: "dt_tape", waktu: "transaksi", mc: 410_000, bagus: true },
+      { t: now - 80 * M, wallet: null, nama: "flux_bsc", jenis: "jual", usd: 360, sumber: "kol_alert", waktu: "alert", mc: 380_000, bagus: null },
+    ] : [],
+    keluar: ada ? { n: 1, terakhir: { pada: now - 70 * M, jenis: "conviction_update", aksi: "jual_sebagian", judul: "🔔 UPDATE CONVICTION · $NOVA · flux_bsc JUAL 40% bag" } } : { n: 0, terakhir: null },
+  };
+}
+
+async function jawabApi(metode: string, jalur: string, q: URLSearchParams, badan: string): Promise<{ kode: number; isi: J | J[] }> {
   const now = Date.now();
   const p = jalur.replace(/^\/api\/v2\//, "");
   const gagal500 = (nama: string) => ({ kode: 500, isi: { ok: false, alasan: `pratinjau skenario gagal: ${nama} sengaja 500` } });
@@ -287,6 +344,38 @@ async function jawabApi(metode: string, jalur: string, q: URLSearchParams): Prom
     return { kode: 200, isi: { pada: cek.pada as number, ok: true, dariCache: jenis === "lama", umurDetik: jenis === "lama" ? 55 : 0, cek } };
   }
   if (p.startsWith("pantau/") && metode === "POST") return { kode: 200, isi: { pada: now, ok: false, alasan: "pratinjau: kolektor mikro tidak berjalan" } };
+  if (p === "grafik") {
+    const chain = q.get("chain") ?? "", ca = q.get("ca") ?? "", rentang = q.get("rentang") ?? "6h";
+    if (!["solana", "bsc", "robinhood", "base", "arc"].includes(chain) || !/^[A-Za-z0-9]{32,44}$/.test(ca)) return { kode: 400, isi: { pada: now, ok: false, alasan: "chain/ca tidak valid" } };
+    if (!RENTANG_MS[rentang]) return { kode: 400, isi: { pada: now, ok: false, alasan: "rentang tidak dikenal (1h|6h|24h|7d)" } };
+    if (ca === CA.lama) await tunda(3_000); else await tunda(400);
+    return { kode: 200, isi: grafikContoh(chain, ca, rentang, now) };
+  }
+  if (p === "pantauan") {
+    if (skenario === "gagal") return gagal500("pantauan");
+    if (!pantauanTiruan.length && skenario === "normal") pantauanTiruan.push(itemPantauanContoh("solana", CA.nova, "tunggu retest 350k", now, "NOVA", now - 5 * JAM), itemPantauanContoh("bsc", "0x7a7a000000000000000000000000000000007a7a", null, now, null, now - 2 * HARI));
+    const chain = q.get("chain"), ca = q.get("ca");
+    if (metode === "GET") {
+      const item = skenario === "kosong" ? [] : pantauanTiruan.filter((x) => !chain || (x.chain === chain && String(x.ca).toLowerCase() === String(ca).toLowerCase()));
+      return { kode: 200, isi: { pada: now, ok: true, batas: 100, n: item.length, item, kartuTerekamSejak: now - 30 * JAM, rosterGalat: null } };
+    }
+    if (metode === "POST") {
+      let b: { chain?: string; ca?: string; catatan?: string } = {};
+      try { b = JSON.parse(badan || "{}") as typeof b; } catch { return { kode: 400, isi: { pada: now, ok: false, alasan: "badan bukan JSON" } }; }
+      if (!b.chain || !["solana", "bsc", "robinhood", "base", "arc"].includes(b.chain) || !/^[A-Za-z0-9]{32,44}$/.test(b.ca ?? "")) return { kode: 400, isi: { pada: now, ok: false, alasan: "chain/ca tidak valid (pratinjau)" } };
+      const ada = pantauanTiruan.find((x) => x.chain === b.chain && String(x.ca).toLowerCase() === String(b.ca).toLowerCase());
+      if (ada) return { kode: 200, isi: { pada: now, ok: true, sudahAda: true, item: ada } };
+      const it = itemPantauanContoh(b.chain, b.ca!, b.catatan ?? null, now, b.ca === CA.nova ? "NOVA" : b.ca === CA.sebagian ? "SEBA" : null);
+      pantauanTiruan.unshift(it);
+      return { kode: 201, isi: { pada: now, ok: true, sudahAda: false, item: it } };
+    }
+    if (metode === "DELETE") {
+      const i = pantauanTiruan.findIndex((x) => x.chain === chain && String(x.ca).toLowerCase() === String(ca).toLowerCase());
+      if (i < 0) return { kode: 404, isi: { pada: now, ok: false, alasan: "token ini tidak ada di daftar pantauan" } };
+      pantauanTiruan.splice(i, 1);
+      return { kode: 200, isi: { pada: now, ok: true, dihapus: { chain, ca } } };
+    }
+  }
   // halaman Lainnya — bentuk minimal (kosong) supaya keadaan kosong terlihat
   const kosong: Record<string, J | J[]> = {
     keputusan: [], proposals: [], posisi: { riwayatSejak: null, terbuka: [], ditutup: [] }, varian: { riwayatSejak: null, ditutup: [], terbuka: [], live: { varianChain: {}, varianTunggu: {} } },
@@ -341,7 +430,9 @@ setInterval(()=>{try{const d=f.contentDocument.documentElement;document.getEleme
       return;
     }
     if (url.pathname.startsWith("/api/v2/")) {
-      const { kode, isi } = await jawabApi(req.method ?? "GET", url.pathname, url.searchParams);
+      let badan = "";
+      if (req.method === "POST") { for await (const potong of req) { badan += String(potong); if (badan.length > 10_000) break; } }
+      const { kode, isi } = await jawabApi(req.method ?? "GET", url.pathname, url.searchParams, badan);
       res.writeHead(kode, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
       res.end(JSON.stringify(isi));
       return;
