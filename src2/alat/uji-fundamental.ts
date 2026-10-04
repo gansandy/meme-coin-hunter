@@ -118,10 +118,10 @@ ok("kartu: HTML aman & < 4000 huruf", !/<script/.test(susunKartuFundamental({ ..
 console.log("[8] antrean");
 getConfig().fundamental.chains = ["solana", "robinhood"];
 getConfig().fundamental.cacheJam = 6;
-kvSetJson("fundamental2_solana_CAX", { versi: 2, pada: NOW - 7 * 3_600_000 });
+kvSetJson("fundamental3_solana_CAX", { versi: 3, pada: NOW - 7 * 3_600_000 });
 antreFundamental("solana", "CAX", NOW);
 ok("antreFundamental: hasil 7 jam (kedaluwarsa) boleh diantre ulang", kvGetJson<Array<{ ca: string }>>("fundamental_antre", []).some((x) => x.ca === "CAX"));
-kvSetJson("fundamental2_solana_CAY", { versi: 2, pada: NOW - 3_600_000 });
+kvSetJson("fundamental3_solana_CAY", { versi: 3, pada: NOW - 3_600_000 });
 antreFundamental("solana", "CAY", NOW); antreFundamental("solana", "CAX", NOW); antreFundamental("bsc", "0xabc", NOW);
 const antre = kvGetJson<Array<{ ca: string }>>("fundamental_antre", []);
 ok("antreFundamental: hasil segar tidak diantre, dedup, chain di luar config ditolak", antre.length === 1 && antre[0]?.ca === "CAX", antre);

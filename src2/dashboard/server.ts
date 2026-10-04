@@ -693,10 +693,10 @@ export async function buatApp() {
     const v = validasiToken(q.chain, q.ca);
     if (!v.ok) { reply.code(400); return { pada: Date.now(), ok: false, alasan: v.alasan }; }
     const chain = String(q.chain), ca = String(q.ca).trim();
-    const lama = kvGetJson<{ versi?: number; pada: number } | null>(`fundamental2_${chain}_${chain === "solana" ? ca : ca.toLowerCase()}`, null);
-    if (!lama || lama.versi !== 2) return { pada: Date.now(), ok: true, ada: false };
-    const { susunKartuFundamental } = await import("../belajar/fundamental.js");
-    return { pada: Date.now(), ok: true, ada: true, dianalisis: lama.pada, teks: polosKartu(susunKartuFundamental(lama as never, Date.now())) };
+    const { hasilTersimpan, susunKartuFundamental } = await import("../belajar/fundamental.js");
+    const lama = hasilTersimpan(chain, ca);
+    if (!lama) return { pada: Date.now(), ok: true, ada: false };
+    return { pada: Date.now(), ok: true, ada: true, dianalisis: lama.pada, teks: polosKartu(susunKartuFundamental(lama, Date.now())) };
   });
   app.post("/api/v2/fundamental", async (req, reply) => {
     const b = (req.body ?? {}) as { chain?: unknown; ca?: unknown; baru?: unknown };

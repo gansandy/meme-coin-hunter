@@ -32,7 +32,7 @@ const UA = "Mozilla/5.0 (MemeCoinHunter fundamental)";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const JAM = 3_600_000;
 const HARI = 24 * JAM;
-const VERSI = 2;
+export const VERSI = 3; // 3 (4 Okt 23:50): aliranEkonomi menggantikan manfaatEkonomi — hasil versi lama tidak dipakai
 
 export type StatusSumber = "ok" | "kosong" | "gagal" | "tidak_ada_tautan" | "tidak_didukung" | "ditolak";
 export interface CatatanSumber { status: StatusSumber; pada: number; catatan?: string }
@@ -918,7 +918,7 @@ export function susunKartuFundamental(h: HasilFundamental, nowMs: number): strin
     b.push(`🪙 <b>Kaitan token</b> — jalan: ${a.utilitasJalan.length ? a.utilitasJalan.slice(0, 3).map((k) => `${esc(pendek(k.teks, 120))}${sumberTeks(k)}`).join("; ") : "tidak ditemukan di bahan"}`);
     if (a.utilitasRencana.length) b.push(`   rencana: ${a.utilitasRencana.slice(0, 3).map((k) => `${esc(pendek(k.teks, 120))}${sumberTeks(k)}`).join("; ")}`);
     const LABEL_PENERIMA: Record<AliranEkonomi["penerima"], string> = { holder: "ke holder", treasury: "ke treasury", lp: "ke LP", pemilik_nft: "ke pemilik NFT", tim: "ke tim", burn: "dibakar", lainnya: "ke pihak lain", unknown: "penerima tidak jelas" };
-    for (const f of a.aliranEkonomi.slice(0, 4)) {
+    for (const f of (a.aliranEkonomi ?? []).slice(0, 4)) {
       b.push(`   💸 aliran ${LABEL_PENERIMA[f.penerima]}: ${esc(f.jumlah ?? "jumlah ?")}${f.aset ? ` ${esc(pendek(f.aset, 30))}` : ""}${f.periode ? ` (${esc(pendek(f.periode, 40))})` : ""} · ${f.status} [${esc(f.sumber)}${f.statusBukti === "teramati" ? " · teramati" : ""}]${f.peringatan ? ` ⚠ ${esc(f.peringatan)}` : ""}`);
     }
     for (const e of a.event.slice(0, 3)) {
@@ -1119,6 +1119,11 @@ export function raporFundamental(db: Database.Database = getDb(), hari = 14, now
 // Jalankan
 // ------------------------------------------------------------------------------------------------------------------------------
 const kunciCache = (chain: string, ca: string) => `fundamental${VERSI}_${chain}_${chain === "solana" ? ca : ca.toLowerCase()}`;
+/** Hasil tersimpan versi kini (berapa pun umurnya) — dipakai dashboard GET; versi lama/rusak = null. */
+export function hasilTersimpan(chain: string, ca: string): HasilFundamental | null {
+  const lama = kvGetJson<HasilFundamental | null>(kunciCache(chain, ca), null);
+  return lama && lama.versi === VERSI ? lama : null;
+}
 function cacheSegar(chain: string, ca: string, nowMs: number): HasilFundamental | null {
   const lama = kvGetJson<HasilFundamental | null>(kunciCache(chain, ca), null);
   return lama && lama.versi === VERSI && nowMs - lama.pada < getConfig().fundamental.cacheJam * JAM ? lama : null;
