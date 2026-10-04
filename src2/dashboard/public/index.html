@@ -986,10 +986,18 @@
     .kepala { position: static; min-height: 44px; padding: 6px 24px; }
     .kolom-kanan { top: 70px; }
   }
-  /* Ringkasan: kartu statistik = strip kecil (angka + label), hero besar disembunyikan */
-  #hal-ringkasan .hero { display: block; padding: 10px 12px; margin-bottom: 10px; border-radius: 14px; min-height: 0; }
-  #hal-ringkasan .hero-teks, #hal-ringkasan .hero-ilus, #hal-ringkasan .lencana-hero { display: none; }
-  #hal-ringkasan .hero-stat { margin-top: 0; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+  /* Ringkasan: hero RINGKAS (judul kecil + ilustrasi kecil, boss 5 Okt: "tetap ada tapi kecil saja") + kartu statistik = strip kecil */
+  #hal-ringkasan .hero { display: grid; grid-template-columns: minmax(0, 1fr) 260px; align-items: center; gap: 4px 16px; padding: 12px 18px; margin-bottom: 10px; border-radius: 14px; min-height: 0; }
+  #hal-ringkasan .lencana-hero { display: none; }
+  #hal-ringkasan .hero-label { font-size: 11px; letter-spacing: .14em; }
+  #hal-ringkasan .hero h1 { font-size: 24px; margin-top: 2px; line-height: 1.15; }
+  #hal-ringkasan .hero-sub { font-size: 13px; margin-top: 4px; line-height: 1.45; max-width: 72ch; }
+  #hal-ringkasan .hero-aksi { margin-top: 8px; gap: 8px; }
+  #hal-ringkasan .hero-aksi .aksi { min-height: 32px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+  #hal-ringkasan .hero-ilus { height: 110px; margin: 0; }
+  #hal-ringkasan .hero-ilus .pil-chain { display: none; }
+  #hal-ringkasan .hero-ilus.ada-khusus .hero-khusus { left: 0; top: 0; width: 100%; height: 100%; }
+  #hal-ringkasan .hero-stat { grid-column: 1 / -1; margin-top: 8px; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
   #hal-ringkasan .stat { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; padding: 8px 12px; border-radius: 10px; }
   #hal-ringkasan .stat::after { display: none; }
   #hal-ringkasan .stat .k { font-size: 12.5px; order: 2; }
@@ -998,7 +1006,10 @@
   #hal-ringkasan .stat .s { display: none; }
   #hal-ringkasan .form-cek { margin-bottom: 0; }
   @media (max-width: 768px) {
-    #hal-ringkasan .hero-stat { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #hal-ringkasan .hero { grid-template-columns: minmax(0, 1fr); padding: 10px 12px; }
+    #hal-ringkasan .hero-ilus { display: none; }
+    #hal-ringkasan .hero h1 { font-size: 20px; }
+    #hal-ringkasan .hero-stat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #hal-ringkasan .stat .v { font-size: 17px; }
   }
 </style>
@@ -1093,7 +1104,7 @@
       <div class="hero-teks">
         <div class="hero-label"><svg aria-hidden="true"><use href="#i-kilau"/></svg>Riset &amp; pantauan</div>
         <h1 id="judulRingkasan">Radar <span class="gradasi">Meme Coin</span></h1>
-        <p class="hero-sub">Narasi 24 jam, sinyal terbaru, beli wallet bagus, dan alert KOL dalam satu layar. Bahan riset — bukan perintah beli.</p>
+        <p class="hero-sub">Sinyal terbaru, beli wallet bagus, alert KOL, thesis, conviction &amp; konfluensi dalam satu layar. Bahan riset — bukan perintah beli.</p>
         <div class="hero-aksi"><button class="aksi" id="heroKeSinyal">Lihat sinyal terbaru →</button><button class="aksi tipis" data-hal="wallet">Wallet bagus</button></div>
       </div>
       <div class="hero-ilus" data-hero="ringkasan" aria-hidden="true"><div class="ilus-dalam"><img class="hero-khusus" id="hero-ringkasan" src="/aset/hero-ringkasan.png" alt="" decoding="async" onload="this.closest('.hero-ilus').classList.add('ada-khusus')" onerror="this.remove()"></div></div>
