@@ -133,7 +133,10 @@ export function devDariBio(bio: string, kecuali: string): string[] {
 async function ambilX(user: string): Promise<DataX | null> {
   const prof = await ambilJson<FxUser>(`https://api.fxtwitter.com/${user}`);
   if (!prof?.user) return null;
-  const st = await ambilJson<FxStatus>(`https://api.fxtwitter.com/2/profile/${user}/statuses`);
+  // 4 Okt 2026: dari server, /statuses tanpa query terus 404 (jawaban basi di cache fxtwitter) padahal dari laptop 200;
+  // dengan ?count=20 → 200. Masih kosong → ulang sekali dengan penanda waktu.
+  let st = await ambilJson<FxStatus>(`https://api.fxtwitter.com/2/profile/${user}/statuses?count=20`);
+  if (!st?.results?.length) st = await ambilJson<FxStatus>(`https://api.fxtwitter.com/2/profile/${user}/statuses?count=20&t=${Date.now()}`);
   const bio = prof.user.description ?? "";
   const dev: DataX["dev"] = [];
   for (const d of devDariBio(bio, user)) {
