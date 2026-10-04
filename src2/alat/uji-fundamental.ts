@@ -12,7 +12,7 @@
 import Database from "better-sqlite3";
 import { loadConfig, getConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe, kvGetJson } from "../db/database.js";
-import { antreFundamental, bacaAi, devDariBio, hitungHolder, potongKataKunci, ringkasOhlcv, susunKartuFundamental, userXDariUrl, waktuWib, type HasilFundamental } from "../belajar/fundamental.js";
+import { antreFundamental, bacaAi, kalimatWaktu, devDariBio, hitungHolder, potongKataKunci, ringkasOhlcv, susunKartuFundamental, userXDariUrl, waktuWib, type HasilFundamental } from "../belajar/fundamental.js";
 
 let gagal = 0, lulus = 0;
 const ok = (nama: string, syarat: boolean, detail: unknown = ""): void => {
@@ -87,6 +87,10 @@ ok("kartu: judul, pasar, puncak, dev, event WIB, tidak mendorong (null → ❔),
   && /@AzFlin \(32421\)/.test(kartu) && /Kamis 8 Okt 09:00 WIB/.test(kartu) && /mendorong beli token ini: ❔/.test(kartu) && /bukan saran beli/.test(kartu) && /tidak terbaca: holder/.test(kartu), kartu);
 ok("kartu: HTML aman (< > di-escape)", !/<script/.test(susunKartuFundamental({ ...h, ai: { ...ai!, ringkas: "<script>x</script>" } }, NOW)));
 
+const tw = [{ pada: NOW - 30 * 3_600_000, teks: "🏆 The $ANSEM RAID COMPETITION is LIVE\n12.7M $ANSEM up for grabs. 5 days.\n⏳ Ends Oct 7, 10PM ET. Prizes go to each winning hero's holder at draw time.", suka: 1, lihat: 1 },
+  { pada: NOW - 20 * 86_400_000, teks: "Ends Sep 1 UTC", suka: 1, lihat: 1 }, { pada: NOW - 3_600_000, teks: "gm frens", suka: 1, lihat: 1 }];
+const kw = kalimatWaktu(tw, NOW);
+ok("kalimatWaktu: 'Ends Oct 7, 10PM ET' terbaca persis; tweet > 14 hari & tanpa waktu diabaikan", kw.some((k) => /^Ends Oct 7, 10PM ET/.test(k.teks)) && !kw.some((k) => /Sep 1/.test(k.teks)), kw);
 getConfig().fundamental.chains = ["solana", "robinhood"];
 antreFundamental("solana", "CA1", NOW); antreFundamental("solana", "CA1", NOW); antreFundamental("bsc", "0xabc", NOW);
 const antre = kvGetJson<Array<{ ca: string }>>("fundamental_antre", []);

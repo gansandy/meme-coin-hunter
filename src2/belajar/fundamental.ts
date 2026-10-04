@@ -285,6 +285,23 @@ export function bacaAi(teks: string): HasilAi | null {
 // ------------------------------------------------------------------------------------------------------------------------------
 // Kartu
 // ------------------------------------------------------------------------------------------------------------------------------
+const BULAN = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*";
+const RE_WAKTU = new RegExp(String.raw`(?:\b(?:ends?|ending|until|deadline|closes?|live|starts?|launch(?:es|ing)?|snapshot|draw|claim)\b)[^.\n]{0,80}(?:\b${BULAN}\s*\d{1,2}\b|\b\d{1,2}\s*${BULAN}\b|\b\d{1,2}\s*(?:am|pm)\b|\butc\b|\b(?:et|pt|est|edt|pst)\b|\b\d+\s*(?:days?|hours?|hrs?)\b)[^.\n]{0,60}`, "i");
+
+/** FUNGSI MURNI (pengaman tanpa AI): kalimat tanggal/batas waktu dari tweet ≤ 14 hari, persis seperti ditulis — maks 3, terbaru dulu. */
+export function kalimatWaktu(tweet: Tweet[], nowMs: number): Array<{ pada: number; teks: string }> {
+  const out: Array<{ pada: number; teks: string }> = [];
+  for (const t of [...tweet].sort((a, b) => b.pada - a.pada)) {
+    if (nowMs - t.pada > 14 * 24 * JAM) continue;
+    for (const baris of t.teks.split(/\n+/)) {
+      const m = baris.match(RE_WAKTU);
+      if (m && !out.some((x) => x.teks === m[0].trim())) out.push({ pada: t.pada, teks: m[0].trim().slice(0, 140) });
+      if (out.length >= 3) return out;
+    }
+  }
+  return out;
+}
+// ------------------------------------------------------------------------------------------------------------------------------
 const usd = (v: number | null | undefined) => v === null || v === undefined ? "?" : v >= 1e6 ? `$${(v / 1e6).toFixed(2).replace(".", ",")} jt` : v >= 1e3 ? `$${(v / 1e3).toFixed(1).replace(".", ",")} rb` : `$${Math.round(v)}`;
 const pct = (v: number | null | undefined) => v === null || v === undefined ? "?" : `${v >= 0 ? "+" : "−"}${Math.abs(Math.round(v))}%`;
 const pctPolos = (v: number | null | undefined, d = 1) => v === null || v === undefined ? "?" : `${v.toFixed(d).replace(".", ",")}%`;
@@ -330,6 +347,8 @@ export function susunKartuFundamental(h: HasilFundamental, nowMs: number): strin
   } else {
     b.push("🤖 ringkasan AI tidak tersedia — hanya data di atas");
   }
+  const kw = kalimatWaktu(h.x?.tweet ?? [], nowMs);
+  if (kw.length) b.push(`🗓 <b>Kalimat waktu di tweet (asli)</b>:\n${kw.map((k) => `• [${new Date(k.pada + 7 * JAM).toISOString().slice(5, 16).replace("T", " ")} WIB] ${esc(k.teks)}`).join("\n")}`);
   if (h.galat.length) b.push(`<i>tidak terbaca: ${esc(h.galat.join(", "))}</i>`);
   b.push("<i>Analisis data, bukan saran beli.</i>");
   b.push(`<code>${esc(p?.ca ?? h.ca)}</code>`);
