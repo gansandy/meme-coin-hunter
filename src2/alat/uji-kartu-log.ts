@@ -10,7 +10,7 @@
 import Database from "better-sqlite3";
 import { loadConfig, getConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe } from "../db/database.js";
-import { aksiDari, catatKartu, daftarKartu, mcDariTeks, uraiKartu, _resetKartuLogUntukUji, RETENSI_KARTU_MS, TEKS_MAKS } from "../belajar/kartuLog.js";
+import { aksiDari, catatKartu, daftarKartu, jenisDari, mcDariTeks, uraiKartu, _resetKartuLogUntukUji, RETENSI_KARTU_MS, TEKS_MAKS } from "../belajar/kartuLog.js";
 import { notifyPipa, notifySinyal, onNotifyPipa, onNotifySinyal } from "../events.js";
 
 let gagal = 0, lulus = 0;
@@ -146,6 +146,20 @@ console.log("\n3. PANGKAS & DAFTAR");
   ok("saring=top → hanya jenis top_tier* (garis bawah literal, 'topXtier' tidak ikut)", sTop.length >= 1 && sTop.every((k) => k.jenis.startsWith("top_tier")), sTop.map((k) => k.jenis));
   ok("saring=keluar → aksi keluar/jual_sebagian/ambigu, tanpa kartu cek", sKel.length >= 1 && sKel.every((k) => ["keluar", "jual_sebagian", "ambigu"].includes(k.aksi) && k.jenis !== "cek"), sKel.map((k) => k.jenis + ":" + k.aksi));
   ok("saring=early → hanya early", sEarly.length >= 1 && sEarly.every((k) => k.jenis === "early"), sEarly.map((k) => k.jenis));
+  // 5 Okt 2026: tab Conviction & Konfluensi; KONFLUENSI / PEMIMPIN NARASI BANGKIT dapat jenis sendiri, baris lama "sinyal" tetap tersaring
+  ok("jenisDari: 🧲 KONFLUENSI → konfluensi, 🔁 PEMIMPIN NARASI BANGKIT → pemimpin_bangkit (bukan conviction_lain)",
+    jenisDari("sinyal", "🧲 KONFLUENSI $AI (robinhood): 2 trader terpantau beli dalam 115 mnt") === "konfluensi" && jenisDari("conviction", "🔁 PEMIMPIN NARASI BANGKIT · $SOCKET · SOLANA") === "pemimpin_bangkit"
+    && jenisDari("conviction", "💎 CONVICTION · $SIGF · 2 pembeli bagus/24 j · SOLANA") === "conviction");
+  const CA_KONF = "KonfUji111111111111111111111111111111111111";
+  const insJ = d.prepare("INSERT INTO kartu_log (pada, jenis, topik, chain, ca, aksi, judul, teks) VALUES (?, ?, ?, 'solana', ?, ?, ?, '')");
+  insJ.run(NOW - 3_300_000, "sinyal", "sinyal", CA_KONF, "info", "🧲 KONFLUENSI $LAMA (solana): 2 trader terpantau beli");
+  insJ.run(NOW - 3_200_000, "konfluensi", "sinyal", CA_KONF, "info", "🧲 KONFLUENSI ALPHA $BARU");
+  insJ.run(NOW - 3_100_000, "sinyal", "sinyal", CA_KONF, "info", "👑 ELIT GLOBAL beli — @x");
+  insJ.run(NOW - 3_000_000, "conviction_lain", "conviction", CA_KONF, "info", "🔁 PEMIMPIN NARASI BANGKIT · $SOCKET");
+  insJ.run(NOW - 2_900_000, "conviction_update", "conviction", CA_KONF, "jual_sebagian", "🔔 UPDATE CONVICTION · $HAMSTER");
+  const sKonf = daftarKartu({ saring: "konfluensi", jam: 24 }, d, NOW).kartu, sConv = daftarKartu({ saring: "conviction", jam: 24 }, d, NOW).kartu;
+  ok("saring=konfluensi → jenis konfluensi + baris lama 'sinyal' berjudul KONFLUENSI, tanpa ELIT GLOBAL", sKonf.length === 2 && sKonf.every((k) => /KONFLUENSI/.test(String(k.judul))), sKonf.map((k) => k.judul));
+  ok("saring=conviction → conviction & conviction_update saja (pemimpin bangkit tidak ikut)", sConv.length >= 1 && sConv.every((k) => ["conviction", "conviction_update"].includes(k.jenis)), sConv.map((k) => k.jenis));
   const rencana = (sql: string, ...a: unknown[]) => (d.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...a) as Array<{ detail: string }>).map((x) => x.detail).join(" | ");
   const pCa = rencana("SELECT * FROM kartu_log WHERE pada >= ? AND ca = ? ORDER BY pada DESC LIMIT 100", 0, SOL);
   const pJenis = rencana("SELECT * FROM kartu_log WHERE pada >= ? AND jenis = ? ORDER BY pada DESC LIMIT 100", 0, "early");

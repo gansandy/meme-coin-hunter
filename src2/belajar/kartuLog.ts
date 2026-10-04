@@ -59,6 +59,11 @@ export function mcDariTeks(teks: string): number | null {
 /** Jenis kartu dari awalan teks (judul), jatuh ke nama topik. */
 export function jenisDari(topik: string, judul: string): string {
   const j = judul.toUpperCase();
+  // 5 Okt 2026 (boss: "conviction dan konfluensi kok ga ada"): 🧲 KONFLUENSI dulu jatuh ke jenis topik "sinyal", 🔁 PEMIMPIN NARASI
+  // BANGKIT ke "conviction_lain" (tampil sebagai Conviction padahal bukan), 👑 ELIT GLOBAL ke "sinyal" — kini jenis sendiri.
+  if (/KONFLUENSI/.test(j)) return "konfluensi";
+  if (/PEMIMPIN NARASI BANGKIT/.test(j)) return "pemimpin_bangkit";
+  if (/ELIT GLOBAL/.test(j)) return "elit_global";
   if (/UPDATE CONVICTION/.test(j)) return "conviction_update";
   if (/UPDATE TRADER/.test(j)) return "top_tier_update";
   if (/TOP TIER\b/.test(j) || /^\W*TRADER ·/.test(j)) return "top_tier";
@@ -177,8 +182,9 @@ export function catatKartu(topik: string, teks: string, meta: MetaKartu = {}, db
 
 /** saring (3 Okt 2026, aditif) = saringan panel "Sinyal terbaru" dashboard di SERVER (dulu disaring di browser dari 150 baris terakhir →
  *  nol palsu bila kartu lain memenuhi 150 baris): early = jenis early; top = jenis top_tier*; keluar = aksi keluar/jual_sebagian/ambigu
- *  selain kartu Cek CA. */
-export const SARING_KARTU = ["early", "top", "keluar"] as const;
+ *  selain kartu Cek CA. 5 Okt 2026: conviction = jenis conviction / conviction_update; konfluensi = jenis konfluensi + baris lama
+ *  (sebelum 5 Okt) berjenis "sinyal" yang judulnya KONFLUENSI. */
+export const SARING_KARTU = ["early", "top", "conviction", "konfluensi", "keluar"] as const;
 export type SaringKartu = (typeof SARING_KARTU)[number];
 export interface FilterKartu { jenis?: string; chain?: string; ca?: string; aksi?: string; jam?: number; limit?: number; saring?: SaringKartu }
 
@@ -201,6 +207,8 @@ export function daftarKartu(q: FilterKartu, db: Database.Database = getDb(), now
   if (q.aksi) { syarat.push("aksi = ?"); nilai.push(q.aksi); }
   if (q.saring === "early") syarat.push("jenis = 'early'");
   else if (q.saring === "top") syarat.push("jenis GLOB 'top_tier*'"); // GLOB: garis bawah literal (LIKE menganggap _ sebarang huruf)
+  else if (q.saring === "conviction") syarat.push("jenis IN ('conviction', 'conviction_update')");
+  else if (q.saring === "konfluensi") syarat.push("(jenis = 'konfluensi' OR (jenis = 'sinyal' AND instr(judul, 'KONFLUENSI') > 0))");
   else if (q.saring === "keluar") syarat.push("aksi IN ('keluar', 'jual_sebagian', 'ambigu') AND jenis <> 'cek'");
   const where = syarat.join(" AND ");
   const kartu = db.prepare(`SELECT id, pada, jenis, topik, chain, ca, simbol, judul, ringkas, aksi, pemicu, mc, sumber_url, teks FROM kartu_log WHERE ${where} ORDER BY pada DESC, id DESC LIMIT ?`).all(...nilai, limit) as Array<BarisKartu & { id: number }>;

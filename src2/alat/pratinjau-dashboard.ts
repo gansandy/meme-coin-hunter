@@ -227,12 +227,16 @@ function kartuContoh(q: URLSearchParams, now: number): J {
     k(6, 70, "conviction", "keluar", "🔴 KELUAR · $NOVA · SOLANA", "Exit Whale HABIS (jual semua) di MC $1,1 jt — waktu kartu", "solana", CA.nova, "NOVA", 1_100_000),
     k(7, 140, "narasi", "info", "💥 NARASI MELEDAK · kucing AI", "3 token, 2 KOL · klaster tautan tweet", "solana", "", "", 0),
     k(8, 300, "top_tier", "beli", "★ TOP TIER · Lumen masuk $PONS · SOLANA", "MC $1,2 jt · BARU masuk", "solana", "PonsDemo1111111111111111111111111111111111", "PONS", 1_200_000),
+    k(9, 25, "sinyal", "info", "🧲 KONFLUENSI $LUMA (solana): 3 trader terpantau beli dalam 4 mnt · MC saat pertama $48 rb", "Orion, Lumen, flux_bsc · baris lama berjenis sinyal", "solana", "LumaDemo1111111111111111111111111111111111", "LUMA", 61_000),
+    k(10, 50, "conviction_lain", "info", "🔁 PEMIMPIN NARASI BANGKIT · $SOCKET · SOLANA · MC 805k", "pemimpin narasi lama naik lagi", "solana", "SockDemo1111111111111111111111111111111111", "SOCKET", 805_000),
   ];
   const ca = q.get("ca"), chain = q.get("chain"), saring = q.get("saring"), aksi = q.get("aksi");
   if (ca) semua = semua.filter((x) => x.ca === ca && (!chain || x.chain === chain));
   if (aksi) semua = semua.filter((x) => x.aksi === aksi);
   if (saring === "early") semua = semua.filter((x) => x.jenis === "early");
   else if (saring === "top") semua = semua.filter((x) => String(x.jenis).startsWith("top_tier"));
+  else if (saring === "conviction") semua = semua.filter((x) => ["conviction", "conviction_update"].includes(String(x.jenis)));
+  else if (saring === "konfluensi") semua = semua.filter((x) => x.jenis === "konfluensi" || (x.jenis === "sinyal" && String(x.judul).includes("KONFLUENSI")));
   else if (saring === "keluar") semua = semua.filter((x) => ["keluar", "jual_sebagian", "ambigu"].includes(String(x.aksi)) && x.jenis !== "cek");
   const n = semua.length;
   semua = semua.slice(0, Number(q.get("limit") ?? 100));
