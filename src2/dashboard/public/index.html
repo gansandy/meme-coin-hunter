@@ -1165,6 +1165,16 @@
   @media (max-width: 1100px) { .pindai-sel .beli-sub.opsional { display: none; } }
   @media (max-width: 700px) { .pindai-baris { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 460px) { .pindai-baris { grid-template-columns: 28px repeat(2, minmax(0, 1fr)); } }
+
+  /* ---------- LATAR TANPA LAG (5 Okt 2026, boss: "scroll berat sampai laptop lag") ----------
+     Diukur di pratinjau 1440 px: background-attachment: fixed pada body (2 cahaya gradien + pola sirkuit) membuat browser menggambar
+     ulang SELURUH layar di tiap frame scroll (33–100 ms/frame); latar polos = 17 ms. Latar yang sama kini di lapisan position: fixed
+     sendiri (body::before, lapisan GPU) — tampilan sama, konten bergulir tanpa menggambar ulang latar. */
+  body { background-image: none; background-attachment: scroll; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background-color: var(--latar);
+    background-image: radial-gradient(1200px 600px at 75% -10%, rgba(47,123,255,.16), transparent 60%), radial-gradient(900px 500px at 0% 40%, rgba(34,211,238,.06), transparent 60%), var(--sirkuit-samar);
+    background-size: auto, auto, 220px 220px; transform: translateZ(0); will-change: transform; }
 </style>
 </head>
 <body>
@@ -1287,8 +1297,8 @@
           <div class="tabel-wrap" id="utamaThesis"></div>
         </div>
         <div class="panel">
-          <div class="panel-kepala"><h2>Conviction &amp; konfluensi — 24 jam</h2></div>
-          <p class="meta" style="margin:-4px 0 10px">Hasil 1 / 6 / 24 jam = MC kemudian ÷ MC saat sinyal (1,30× = naik 30 %, 0,70× = turun 30 %), diisi otomatis.</p>
+          <div class="panel-kepala"><h2>Konfluensi — 24 jam · hasil 1 / 6 / 24 jam</h2></div>
+          <p class="meta" style="margin:-4px 0 10px">Beberapa trader terpantau membeli token yang sama dalam waktu berdekatan, dicatat buku sinyal lalu dinilai otomatis. Hasil 1 / 6 / 24 jam = MC kemudian ÷ MC saat sinyal (1,30× = naik 30 %, 0,70× = turun 30 %). Kolom Sumber menulis jenisnya; kartu 💎 Conviction ada di tab Conviction pada Sinyal terbaru.</p>
           <div class="tabel-wrap" id="utamaSinyal"></div>
         </div>
     </div>
@@ -1545,7 +1555,7 @@ const bersih = (n) => { while (n.firstChild) n.removeChild(n.firstChild); return
 // lewat satu MutationObserver pada <main>. Dekoratif: alt kosong, ukuran tetap, dimuat malas. Judul tanpa padanan = tanpa ikon.
 const IKON_PANEL = [
   [/^otak bot/i, "brain"], [/^narasi/i, "3d-idea"], [/^beli wallet bagus/i, "3d-profit"], [/^alert kol/i, "3d-premium"],
-  [/^(thesis|tesis)/i, "3d-analysis"], [/^conviction/i, "3d-community"], [/^early/i, "3d-alpha"], [/^sinyal terbaru/i, "3d-news"],
+  [/^(thesis|tesis)/i, "3d-analysis"], [/^(conviction|konfluensi)/i, "3d-community"], [/^early/i, "3d-alpha"], [/^sinyal terbaru/i, "3d-news"],
   [/^harga/i, "3d-candles"], [/^ringkasan pemeriksaan/i, "3d-checklist"], [/^x & proyek/i, "3d-search"], [/^informasi keluar/i, "3d-shield"],
   [/^(wallet di dalam|daftar wallet)/i, "3d-security"], [/bahaya/i, "3d-shield"], [/^tindakan/i, "3d-growth"],
   [/^bot$/i, "3d-tools"], [/^browser/i, "3d-dashboard"], [/^belum tersedia/i, "3d-globe"],
