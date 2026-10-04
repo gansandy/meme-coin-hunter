@@ -4072,8 +4072,6 @@ async function muatStatRingkasan(u) {
     { k: "semua", label: "Sinyal 24 jam", nada: "var(--cyan)", nilai: nilai("semua"), sub: sub("semua", (logBaru ? "sejak log mulai " + jam(sejak) : "kartu Telegram") + (h && h.mentah ? " · hitungan mentah" : "")), klik: () => pilihSaringDariStat("semua"), aktif: saringSinyal.ringkasan === "semua", judul: "tampilkan semua sinyal" },
     { k: "early", label: "Early", nada: "var(--hijau)", nilai: nilai("early"), sub: sub("early", "token muda + wallet pintar"), klik: () => pilihSaringDariStat("early"), aktif: saringSinyal.ringkasan === "early", judul: "saring sinyal Early" },
     { k: "top", label: "Top Tier / Conviction", nada: "var(--amber)", nilai: nilai("topConv"), sub: sub("topConv", "trader inti & conviction"), klik: () => pilihSaringDariStat("top"), aktif: saringSinyal.ringkasan === "top", judul: "saring sinyal Top Tier" },
-    { k: "keluar", label: "Keluar", nada: "var(--merah)", nilai: nilai("keluar"), sub: sub("keluar", "jual sebagian · keluar · call TP"), klik: () => pilihSaringDariStat("keluar"), aktif: saringSinyal.ringkasan === "keluar", judul: "saring sinyal Keluar" },
-    { k: "narasi", label: "Narasi", nada: "var(--violet)", nilai: nilai("narasi"), sub: sub("narasi", "narasi meledak"), klik: () => pilihHal("narasi"), judul: "buka Lainnya › Narasi & Early" },
     { k: "kol", label: "Alert KOL 2 jam", nada: "#4A9BFF", nilai: u && u.alert ? u.alert.n : null, sub: u && u.alert ? u.alert.nInti + " beli trader inti" : "alert tidak termuat", klik: () => lompatKePanel("#utamaAlert"), judul: "buka tabel Alert KOL 2 jam" },
   ]);
   gambarOtak();
