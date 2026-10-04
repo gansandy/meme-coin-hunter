@@ -24,7 +24,8 @@ jalankanMigrasiKe(d);
 _pakaiDbUntukUji(d);
 _resetKartuLogUntukUji();
 
-const NOW = Date.UTC(2026, 9, 3, 2, 0, 0);
+// relatif ke jam sungguhan: rute /api/v2/kartu memakai Date.now() untuk jendela jam (dulu tanggal tetap 3 Okt → uji gagal sesudah ±46 jam)
+const NOW = Math.floor((Date.now() - 2 * 3_600_000) / 3_600_000) * 3_600_000;
 const SOL = "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr";
 const EVM = "0xAbCdEf0123456789aBcDeF0123456789AbCdEf01";
 
