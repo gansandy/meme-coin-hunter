@@ -410,12 +410,12 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     // Aset gambar tema neon (public/aset/ & public/aset/mt/) — produksi disajikan @fastify/static; di sini hanya nama berkas
-    // .png/.webp polos (satu subfolder "mt/" opsional, tanpa ../)
-    const mAset = url.pathname.match(/^\/aset\/((?:mt\/)?[a-z0-9-]+\.(png|webp))$/);
+    // .png/.webp/.svg polos (satu subfolder "mt/" opsional, tanpa ../); 5 Okt 2026: .svg untuk logo/favicon 0xAlpha
+    const mAset = url.pathname.match(/^\/aset\/((?:mt\/)?[a-z0-9-]+\.(png|webp|svg))$/);
     if (mAset) {
       const berkas = path.join(path.dirname(BERKAS_HTML), "aset", mAset[1]!);
       if (fs.existsSync(berkas)) {
-        res.writeHead(200, { "content-type": mAset[2] === "webp" ? "image/webp" : "image/png", "cache-control": "no-store" });
+        res.writeHead(200, { "content-type": mAset[2] === "webp" ? "image/webp" : mAset[2] === "svg" ? "image/svg+xml" : "image/png", "cache-control": "no-store" });
         res.end(fs.readFileSync(berkas));
         return;
       }

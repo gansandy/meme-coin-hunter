@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- 0xAlpha (5 Okt 2026): lambang α neon untuk dashboard 0xalpha.space — logo kepala & favicon -->
+  <defs>
+    <linearGradient id="latar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0E2357"/>
+      <stop offset="1" stop-color="#050B1E"/>
+    </linearGradient>
+    <linearGradient id="tepi" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5FE3FF"/>
+      <stop offset="0.55" stop-color="#2F7BFF"/>
+      <stop offset="1" stop-color="#7C5CFF"/>
+    </linearGradient>
+    <linearGradient id="huruf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9FF3FF"/>
+      <stop offset="0.5" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#2F7BFF"/>
+    </linearGradient>
+    <radialGradient id="sinar" cx="0.5" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="pendar" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#latar)"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#sinar)"/>
+  <rect x="3" y="3" width="58" height="58" rx="15" fill="none" stroke="url(#tepi)" stroke-width="2"/>
+  <!-- α: lingkar kiri + dua ekor yang bersilang di kanan -->
+  <path d="M48 17 C43 27 37.5 45 25.5 45 C18 45 13.5 39.2 13.5 32 C13.5 24.8 18 19 25.5 19 C37.5 19 42.5 37 50.5 46"
+        fill="none" stroke="url(#huruf)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" filter="url(#pendar)"/>
+  <!-- percik sinyal -->
+  <path d="M50 8.5 L51.4 12.6 L55.5 14 L51.4 15.4 L50 19.5 L48.6 15.4 L44.5 14 L48.6 12.6 Z" fill="#E8FBFF" opacity="0.95"/>
+</svg>
