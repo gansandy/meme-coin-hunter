@@ -17,6 +17,7 @@ import { thesisToken } from "./thesisKol.js";
 import { segarkanTopTraderKeGmgnJson } from "./topTraderRingkas.js";
 import { barisNarasiAlpha } from "./narasiAlpha.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 // ============================================================================
 // RUNNER WATCH — STATE MACHINE PRA-ENTRY (10 Sep 2026, rencana cari-runner §3; PDF Mage bab PRE-ENTRY & "cari
 // perubahan regime"). Job "runner-watch" 60 dtk. DB SAJA, tanpa RPC/HTTP (kecuali bukaPosisiUji saat runnerWatch.aktif).
@@ -130,7 +131,7 @@ export function susunKartu(h: HasilTokenWatch, sumberJson: string | null): strin
   if (thesis && thesis.jumlahCaller > 0) baris.push(`Thesis: ${thesis.ringkasan.slice(0, 200)}`);
   { const na = (() => { try { return barisNarasiAlpha(t.address, 24); } catch { return null; } })(); if (na) baris.push(na); } // apa kata grup alpha 24 jam
   baris.push(`Alasan: ${h.alasan.slice(0, 4).join("; ")}`);
-  baris.push(`https://gmgn.ai/${gmgnPath(t.chain)}/token/${t.address}`);
+  baris.push(`https://gmgn.ai/${gmgnPath(t.chain)}/token/${REF_GMGN}_${t.address}`);
   return baris.join("\n");
 }
 

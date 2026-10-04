@@ -28,6 +28,7 @@ import { panggilNim } from "./pembacaAlphaInti.js";
 import { feeTerbaru } from "./clawrenaFee.js";
 import { barisVolumeToken } from "../fakta/volumeTape.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 // ---------------------------------------------------------------------------
 // Tipe
 // ---------------------------------------------------------------------------
@@ -354,7 +355,7 @@ export function formatKartuTesis(k: KandidatTesis, h: HasilModel, nIndependen: n
     // LABEL kartu Rick/TokenScan (belajar/scanGrup.ts) — sama: ditempel, tidak pernah membatalkan tesis.
     barisScan ?? "",
     `CA: ${k.ca}`,
-    `https://gmgn.ai/${gmgnPath(k.chain)}/token/${k.ca}`,
+    `https://gmgn.ai/${gmgnPath(k.chain)}/token/${REF_GMGN}_${k.ca}`,
     ``,
     `Ini tesis dari bukti, bukan rekomendasi — tidak ada posisi yang dibuka.`,
   ].filter(Boolean).join("\n");

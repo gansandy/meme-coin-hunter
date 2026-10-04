@@ -42,6 +42,7 @@ import { daftarkanPosisi, mintaEntry } from "../dagang/rekeningPaper.js";
 import { jakartaDateKey, jakartaHour } from "../util/time.js";
 import { logger } from "../util/logger.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 export const KODE_WP = "WP";     // lengan utama, exit X1 beku
 export const KODE_WPJ = "WPJ";   // lengan kedua: X1 + ikut keluar saat wallet menjual ≥ 50 %
 export const KODE_WPK = "WPK";   // kontrol: wallet acak sepadan, TANPA kartu
@@ -1542,7 +1543,7 @@ async function kartuBeli(
     `Dia beli ${usdFmt(b.usd)} ${wib(b.ts)} — kita tahu ${Math.round(jedaDtk)} dtk kemudian | umur token ${umurMenit === null ? "?" : (umurMenit / 60).toFixed(1)} j | likuiditas ${usdFmt(liq)}\n` +
     `${rekam}\n` +
     `📝 Paper #${posWp ?? "?"}${posWpj ? ` + #${posWpj} (lengan ikut-jual)` : ""} $${cfg.modalUsd} — exit X1 BEKU: TP +${cfg.tp1Pct} % jual ${Math.round(cfg.tp1Porsi * 100)} %, sisa trailing ${cfg.trailingPct} % lantai impas, SL −${cfg.slPct} %, time-stop keras ${cfg.timeStopMenit} mnt\n` +
-    `\`${b.ca}\`\nhttps://gmgn.ai/${gmgnPath(b.chain)}/token/${b.ca}\n` +
+    `\`${b.ca}\`\nhttps://gmgn.ai/${gmgnPath(b.chain)}/token/${REF_GMGN}_${b.ca}\n` +
     `⚠️ EKSPERIMEN, BELUM TERBUKTI — hasil-u.md memvonis ranking wallet retrospektif RUGI. Bukan rekomendasi beli. Vonis 24 Sep.`;
   notify(teks);
   notifySinyal(teks);
@@ -1584,7 +1585,7 @@ async function kartuWr(
     `Dia beli ${usdFmt(b.usd)} ${wib(b.ts)} — kita tahu ${Math.round(jedaDtk)} dtk kemudian | umur token ${umurMenit === null ? "?" : (umurMenit / 60).toFixed(1)} j | likuiditas ${usdFmt(liq)}\n` +
     `${rekam}\n` +
     `📝 Paper #${posWr ?? "?"} $${cfg.modalUsd} — exit X1 BEKU SAMA PERSIS dengan WP: TP +${cfg.tp1Pct} % jual ${Math.round(cfg.tp1Porsi * 100)} %, sisa trailing ${cfg.trailingPct} % lantai impas, SL −${cfg.slPct} %, time-stop keras ${cfg.timeStopMenit} mnt\n` +
-    `\`${b.ca}\`\nhttps://gmgn.ai/${gmgnPath(b.chain)}/token/${b.ca}\n` +
+    `\`${b.ca}\`\nhttps://gmgn.ai/${gmgnPath(b.chain)}/token/${REF_GMGN}_${b.ca}\n` +
     `⚠️ LENGAN PEMBANDING (${VERSI_ROI}, docs/riset/RANCANGAN-WP-ROI.md): wallet dinilai dari ROI TANPA lantai win rate — hipotesis ponyin.id, BELUM terbukti. Bukan rekomendasi beli. Vonis ${ROI_TANGGAL_VONIS}.`;
   notify(teks);
   notifySinyal(teks);

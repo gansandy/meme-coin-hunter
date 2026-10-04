@@ -28,6 +28,7 @@ import { alasanScamDariGmgnJsonStr } from "../keputusan/scamTransferIn.js";
 import { catatSinyal } from "./sinyal.js";
 import { cocokKeluarga, hitungMetaTema, type MetaTema } from "./metaTema.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 // ---------------------------------------------------------------------------------------------
 // Tipe
 // ---------------------------------------------------------------------------------------------
@@ -215,7 +216,7 @@ export function formatKartuSaran(h: HasilSaran, hanyaBaru?: Set<string>): string
     baris.push("", "Saran:");
     daftar.forEach((s, i) => {
       const baru = hanyaBaru ? (hanyaBaru.has(s.ca.toLowerCase()) ? " 🆕" : "") : "";
-      baris.push(`${i + 1}. $${s.simbol} (${s.chain.toUpperCase()}) ${s.aksi === "ENTRY" ? "🟢 ENTRY" : "👀 PANTAU"} ${s.keyakinan}%${baru}`, `   ${s.alasan}`, `   ⚠ ${s.risiko}`, `   CA: ${s.ca}`, `   https://gmgn.ai/${gmgnPath(s.chain)}/token/${s.ca}`);
+      baris.push(`${i + 1}. $${s.simbol} (${s.chain.toUpperCase()}) ${s.aksi === "ENTRY" ? "🟢 ENTRY" : "👀 PANTAU"} ${s.keyakinan}%${baru}`, `   ${s.alasan}`, `   ⚠ ${s.risiko}`, `   CA: ${s.ca}`, `   https://gmgn.ai/${gmgnPath(s.chain)}/token/${REF_GMGN}_${s.ca}`);
     });
   } else baris.push("", "Saran: tidak ada token yang layak ENTRY/PANTAU saat ini.");
   if (hindari.length) baris.push("", `Hindari: ${hindari.map((s) => `$${s.simbol} (${s.alasan.slice(0, 80)})`).join("; ")}`);

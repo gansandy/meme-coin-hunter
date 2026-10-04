@@ -11,6 +11,7 @@ import { getDb, kvGetJson, kvSetJson } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { logger } from "../util/logger.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 export const DIR_AUTH = path.resolve("data/wa-auth");
 const RE_CA = /(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})/g;
 
@@ -202,7 +203,7 @@ export function kartuNoid(teks: string, ca: string[], pengirim: string): string 
   const baris = [`📲 <b>CALL NOID (WA)</b> · ${escH(pengirim)}`, `"${escH(teks.slice(0, 600))}"`];
   for (const c of ca.slice(0, 3)) {
     baris.push(`<code>${c}</code>`);
-    if (!c.startsWith("0x")) { baris.push(`GMGN: https://gmgn.ai/sol/token/${c}`); continue; }
+    if (!c.startsWith("0x")) { baris.push(`GMGN: https://gmgn.ai/sol/token/${REF_GMGN}_${c}`); continue; }
     // EVM: chain dari tabel tokens bila sudah dikenal (indeks chain+address, tanpa jaringan); selain itu tautan BSC & Robinhood
     let chain: string | null = null;
     try {
@@ -210,8 +211,8 @@ export function kartuNoid(teks: string, ca: string[], pengirim: string): string 
       chain = q?.chain ?? null;
     } catch { chain = null; }
     const slug: Record<string, string> = { bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" };
-    if (chain && slug[chain]) baris.push(`GMGN: https://gmgn.ai/${slug[chain]}/token/${c}`);
-    else baris.push(`GMGN BSC: https://gmgn.ai/bsc/token/${c}`, `GMGN Robinhood: https://gmgn.ai/robinhood/token/${c}`);
+    if (chain && slug[chain]) baris.push(`GMGN: https://gmgn.ai/${slug[chain]}/token/${REF_GMGN}_${c}`);
+    else baris.push(`GMGN BSC: https://gmgn.ai/bsc/token/${REF_GMGN}_${c}`, `GMGN Robinhood: https://gmgn.ai/robinhood/token/${REF_GMGN}_${c}`);
   }
   baris.push("⚠ Diteruskan otomatis dari grup WA — data, bukan saran beli.");
   return baris.join("\n");

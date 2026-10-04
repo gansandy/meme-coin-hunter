@@ -34,6 +34,7 @@ import { antreXRiset, kirimKartuXRisetTertunda } from "./xRiset.js";
 import { barisThesis, thesisToken, type ThesisRingkas } from "./thesisToken.js";
 import type { Candle, Chain } from "../collectors/types.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 // ---------- ambang (pilihan awal, dikalibrasi dengan narasi_kartu) ----------------------------------------------
 export const AMBANG_NARASI = {
   umurTiruanJam: 6,             // token lebih muda dari ini …
@@ -228,7 +229,7 @@ const fmtUmur = (lahir: number | null, nowMs: number): string => {
   return m < 120 ? `${Math.round(m)} mnt` : m < 48 * 60 ? `${(m / 60).toFixed(1)} j` : `${Math.round(m / 1440)} hari`;
 };
 const gmgnSlug = (chain: string): string => ({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" } as Record<string, string>)[chain] ?? chain;
-export const tautanGmgn = (chain: string, ca: string): string => `https://gmgn.ai/${gmgnSlug(chain)}/token/${ca}`;
+export const tautanGmgn = (chain: string, ca: string): string => `https://gmgn.ai/${gmgnSlug(chain)}/token/${REF_GMGN}_${ca}`;
 
 const SIMBOL_NATIVE: Record<string, string> = { solana: "SOL", bsc: "BNB", base: "ETH", robinhood: "ETH", arc: "USDC" };
 const barisFee = (k: KandidatNarasi): string => (k.feeNative === undefined || k.feeNative === null ? "" : ` · fee ${k.feeNative >= 10 ? k.feeNative.toFixed(0) : k.feeNative.toFixed(2)} ${SIMBOL_NATIVE[k.chain] ?? ""}${feeBot(k) ? " ⚠️ indikasi bot (fee < " + AMBANG_NARASI.feeBotSol + " SOL)" : ""}`);

@@ -24,6 +24,7 @@ import { segarkanTopTraderKeGmgnJson } from "./topTraderRingkas.js";
 import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 export const KODE_KOLPLUS = "KP";
 
 export interface EventKol {
@@ -259,7 +260,7 @@ async function masukPosisi(e: EventKol): Promise<void> {
   const teks = `🧲 KOLplus ikut @${e.handle} BELI PERTAMA $${token.symbol ?? e.symbol ?? "?"} (${e.chain}) ${usdFmt(e.usd)} di MC ${usdFmt(mcap)} — posisi paper #${pos.id} $${modal}.\n` +
     `Rencana: jual ${Math.round(cfg.porsiTambah1 * 100)}% saat dia menambah #1, ${Math.round(cfg.porsiTambah2 * 100)}% sisa saat #2, sisa trailing ${trailingStandarPct()}% (lantai impas); SL −${cfg.slPct}%; keluar bila dia menjual.`;
   notify(teks);
-  notifySinyal(`${teks}\n\`${e.ca}\`\nhttps://gmgn.ai/${gmgnPath(e.chain)}/token/${e.ca}`);
+  notifySinyal(`${teks}\n\`${e.ca}\`\nhttps://gmgn.ai/${gmgnPath(e.chain)}/token/${REF_GMGN}_${e.ca}`);
 }
 
 async function prosesTambah(pos: PositionRow, e: EventKol): Promise<void> {

@@ -4,6 +4,7 @@ import { notify, notifySinyal } from "../events.js";
 import { getJson } from "../util/http.js";
 import { logger } from "../util/logger.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 // KOLEKTOR PASIF TAPE TRENCHES (17 Sep 2026, docs/riset/trenches-arc-bsc.md).
 //
 // circletrenches.com (chain arc, id 5042) dan bsctrenches.com (chain bsc, 56) adalah KEMBAR PERSIS
@@ -253,7 +254,7 @@ function handleFomoWallet(): Set<string> {
 }
 
 function tautanToken(chain: string, ca: string): string {
-  return chain === "arc" ? `https://explorer.arc.io/address/${ca}` : `https://gmgn.ai/bsc/token/${ca}`;
+  return chain === "arc" ? `https://explorer.arc.io/address/${ca}` : `https://gmgn.ai/bsc/token/${REF_GMGN}_${ca}`;
 }
 
 /**

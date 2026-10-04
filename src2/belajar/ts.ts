@@ -87,6 +87,7 @@ import { barisVolumeToken } from "../fakta/volumeTape.js";
 import { notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 export const KODE_TS = "TS";
 export const VERSI_ATURAN = "TS-2";
 /** Sumber sinyal TS untuk `eligible_from` (rekening paper $40): tesis ledger + snapshot harga + arus bin. */
@@ -929,7 +930,7 @@ async function cobaMasuk(db: Database.Database, k: BarisKandidat, lengan: Lengan
     `Invalidasi < ${z.invalidasi.toPrecision(4)} · TP1 ${w.tp1_harga ? w.tp1_harga.toPrecision(4) : "?"} (supply terdekat) · TP2 ${w.tp2_harga ? w.tp2_harga.toPrecision(4) : "?"} (prior high) · horizon ${wib(k.horizon_habis)}`,
     `Ukuran paper $${p.modalUsd[0] ?? 8}${hasil.posKembar ? ` (+ kembar $${p.modalUsd[1]})` : ""} · biaya model fee+slip per chain · aturan ${p.versiAturan}`,
     `CA: ${k.ca}`,
-    `https://gmgn.ai/${gmgnPath(k.chain)}/token/${k.ca}`,
+    `https://gmgn.ai/${gmgnPath(k.chain)}/token/${REF_GMGN}_${k.ca}`,
   ].join("\n"), now, p);
 }
 
@@ -959,7 +960,7 @@ async function kartuWatchlist(db: Database.Database, k: BarisKandidat, w: BarisW
     `Biaya model: fee+slippage per chain + biaya tetap per tx (ditagih pada tiap partial sell)`,
     `Bukti terbit ${k.bukti_publikasi ? wib(k.bukti_publikasi) : "?"} · diterima sistem ${k.bukti_diterima ? wib(k.bukti_diterima) : "?"} · diputuskan ${wib(now)}`,
     `CA: ${k.ca}`,
-    `https://gmgn.ai/${gmgnPath(k.chain)}/token/${k.ca}`,
+    `https://gmgn.ai/${gmgnPath(k.chain)}/token/${REF_GMGN}_${k.ca}`,
     ``,
     `Ketidakpastian: label state menjelaskan apa yang TERUKUR, bukan janji token akan runner. UNKNOWN_DATA tidak pernah dibaca sebagai absorpsi.`,
   ].join("\n");

@@ -17,6 +17,7 @@ import { pantauTokenManual } from "./cekToken.js";
 import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 export interface PesanLeakMe { label: string | null; handleX: string | null; simbol: string | null; chain: string | null; nKol: number | null; pair: string | null }
 
 const PETA_CHAIN: Array<[RegExp, string]> = [
@@ -115,7 +116,7 @@ export async function leakMeTick(): Promise<void> {
       const umurJam = token.pair_created_at ? Math.round((now - token.pair_created_at) / 3600e3) : null;
       const teks = `🕵️ leak.me ${s.label}: $${token.symbol ?? s.simbol} (${token.chain}) — ${s.n_kol} KOL follow @${s.handle_x ?? "?"} dalam 24 jam.\n` +
         `MC ${usdFmt(token.mcap_usd)} · liq ${usdFmt(token.liquidity_usd)}${umurJam !== null ? ` · umur ${umurJam} jam` : ""}${s.pair ? ` · ${s.pair}` : ""}\n` +
-        `Sinyal atensi, BELUM ada beli KOL — cek CA dulu.\n\`${token.address}\`\nhttps://gmgn.ai/${gmgnPath(token.chain)}/token/${token.address}${s.handle_x ? `\nhttps://x.com/${s.handle_x}` : ""}`;
+        `Sinyal atensi, BELUM ada beli KOL — cek CA dulu.\n\`${token.address}\`\nhttps://gmgn.ai/${gmgnPath(token.chain)}/token/${REF_GMGN}_${token.address}${s.handle_x ? `\nhttps://x.com/${s.handle_x}` : ""}`;
       notify(teks); notifySinyal(teks);
     }
     await new Promise((r) => setTimeout(r, 1100));

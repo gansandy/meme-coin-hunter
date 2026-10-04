@@ -18,6 +18,7 @@ import { logger } from "../util/logger.js";
 import { catatSinyal } from "./sinyal.js";
 import { normalChain } from "./pembacaAlphaInti.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 export interface ThesisPerCaller { handle: string; sumber: Array<"copyfomo" | "alpha" | "985" | "rh_tape" | "kolfomo">; nBeli: number; nJual: number; keN: number; usdTotal: number | null; mcapPertama: number | null; pertamaPada: number; terakhirPada: number; thesisTerakhir: { pada: number; teks: string; jenis: "baru" | "diperbarui" } | null; hitRateCaller: number | null }
 export interface ThesisToken {
   ca: string; chain: string | null;
@@ -56,7 +57,7 @@ const RE_CA = /^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/;
 const RE_THESIS = /posted a thesis on|updated their thesis on/i;
 const JENDELA_KONFLUENSI_MS = 2 * 3600e3;
 // Tautan GMGN + CA polos di tiap kartu (permintaan user 10 Sep malam: "jangan cuma nama token") — bisa dibuka dari HP.
-const tautanGmgn = (chain: string | null | undefined, ca: string) => `https://gmgn.ai/${({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" } as Record<string, string>)[chain ?? ""] ?? chain ?? "bsc"}/token/${ca}`;
+const tautanGmgn = (chain: string | null | undefined, ca: string) => `https://gmgn.ai/${({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" } as Record<string, string>)[chain ?? ""] ?? chain ?? "bsc"}/token/${REF_GMGN}_${ca}`;
 const ekorCa = (chain: string | null | undefined, ca: string) => `\n📋 CA: ${ca}\n🔗 GMGN: ${tautanGmgn(chain, ca)}`;
 const JENDELA_JAM = 24;
 const BATAS_DM_PER_TICK = 500;

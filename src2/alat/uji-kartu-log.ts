@@ -40,6 +40,10 @@ console.log("\n1. URAI KARTU (murni)");
   ].join("\n");
   const b = uraiKartu("conviction", conv, {}, NOW);
   ok("conviction: jenis conviction, aksi beli, chain solana dari tautan GMGN, CA, simbol, MC 76k, pemicu", b.jenis === "conviction" && b.aksi === "beli" && b.chain === "solana" && b.ca === SOL && b.simbol === "KUCING" && b.mc === 76_000 && b.pemicu === "fibs beli $2,400 @MC 60k", b);
+  // 5 Okt 2026: tautan GMGN ber-referral boss (…/token/0xalpha_<CA>) tanpa baris <code> → chain & CA tetap terbaca
+  const ref = uraiKartu("conviction", [`💎 <b>CONVICTION · $REF</b> · SOLANA`, `GMGN: https://gmgn.ai/sol/token/0xalpha_${SOL}`].join("\n"), {}, NOW);
+  const refEvm = uraiKartu("topTier", [`🏆 <b>TOP TIER · $REFB</b> · BSC`, `https://gmgn.ai/bsc/token/0xalpha_${EVM}`].join("\n"), {}, NOW);
+  ok("tautan GMGN referral 0xalpha_: CA tanpa awalan, chain dari slug (Solana & EVM)", ref.ca === SOL && ref.chain === "solana" && refEvm.chain === "bsc" && refEvm.ca?.toLowerCase() === EVM.toLowerCase(), { ref: [ref.chain, ref.ca], evm: [refEvm.chain, refEvm.ca] });
   ok("teks tanpa HTML; judul = baris pertama; ringkas = 3 baris berikut", !/<\/?(b|code)>/.test(b.teks) && b.judul!.startsWith("💎 CONVICTION · $KUCING") && /pemicu/.test(b.ringkas ?? ""), b);
 
   const upd = (baris: string[]) => uraiKartu("conviction", [`🔔 <b>UPDATE CONVICTION · $KUCING</b> · SOLANA · MC 120k`, ...baris, `<code>${SOL}</code>`].join("\n"), {}, NOW);

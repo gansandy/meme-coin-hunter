@@ -1615,7 +1615,9 @@ const BENDERA_BAIK = /^(ADA_|TRADER_CONVICTION|HOLDER_TAHAN_LAMA|WALLET_PANTAUAN
 const adaRinciBuka = (idTabel) => !!document.querySelector("#" + idTabel + " tr.rinci-buka");
 const barisRinci = (kolom, isi) => el("tr", { class: "rinci-buka" }, el("td", { colspan: kolom, style: "white-space:normal;text-align:left" },
   el("div", { class: "muted", style: "font-size:11px;margin-bottom:6px" }, "⏸ pembaruan otomatis tabel ini dijeda selama baris terbuka — klik baris lagi untuk menutup"), isi));
-const gmgnUrl = (chain, a) => "https://gmgn.ai/" + ({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" }[chain] ?? chain) + "/token/" + a;
+// 5 Okt 2026 (boss): tautan token GMGN memakai referral 0xalpha (sama dengan src2/util/gmgnTautan.ts)
+const REF_GMGN = "0xalpha";
+const gmgnUrl = (chain, a) => "https://gmgn.ai/" + ({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" }[chain] ?? chain) + "/token/" + REF_GMGN + "_" + a;
 
 // ============================================================================
 // KOMPONEN TEMA NEON (3 Okt 2026) — status selalu ikon + label + warna; chain selalu ikon + teks.

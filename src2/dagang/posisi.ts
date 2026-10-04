@@ -44,6 +44,7 @@ import { formatJakarta } from "../util/time.js";
 import { bacaRunnerKini, nilaiRunnerPosisi } from "../runner/skor.js";
 import { putuskanExitF4R, type RunnerUntukExit } from "../runner/exitF4R.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 // Manajer posisi: aktivasi proposal → posisi + order; loop pemantauan harga →
 // fill limit/SL/TP dari harga live + backfill candle 1 menit; deteksi rug jujur.
 
@@ -365,7 +366,7 @@ function bukaPosisi(
         `\nRencana: TP ${plan.tps.map((tp) => `+${tp.naikPct}% jual ${Math.round(tp.jualPorsi * 100)}%`).join(", ")}; SL -${plan.slPct}%` +
         (plan.trailingPct ? `; sisa trailing ${plan.trailingPct}%` : "") +
         `\nAlasan: ${(plan.catatan[plan.catatan.length - 1] ?? "").slice(0, 260)}` +
-        `\nhttps://gmgn.ai/${gmgnPath}/token/${token.address}\n#${pos.id}`,
+        `\nhttps://gmgn.ai/${gmgnPath}/token/${REF_GMGN}_${token.address}\n#${pos.id}`,
     );
   }
 

@@ -9,6 +9,7 @@ import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 import { formatJakarta } from "../util/time.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 // ============================================================================
 // VARIAN M — "McLAREN ENTRY" (PAPER, mati default). Ditulis 10 Sep 2026; definisi dikonfirmasi user dari tweet
 // Ariesman/SMI soal $ASTEROID: second-wave entry pada token yang PERNAH lari besar lalu turun 80–90% selama
@@ -406,7 +407,7 @@ async function masukVarianM(h: HasilKandidat, barisId: number): Promise<boolean>
       `ATH $${Math.round(n.athMcap ?? 0).toLocaleString("en")} ${n.athPada ? formatJakarta(n.athPada) : ""} → drawdown −${(n.drawdownPct ?? 0).toFixed(0)}% | umur ${h.umurHari.toFixed(1)} hari\n` +
       `Zona dasar: ${n.zonaBawah.toPrecision(4)} – ${n.zonaAtas.toPrecision(4)} | sentuhan ${n.sentuhan} | jebol ${n.jebol} | skor ${n.skor}\n` +
       `Rencana: SL ${n.slHarga.toPrecision(4)} (zona_bawah −${m.bufferSlPct}%, ≈−${slPct}%); TP +50% jual 40%, +100% jual 50% sisa; sisa trailing 30%; time stop ${m.timeStopJam} jam\n` +
-      `https://gmgn.ai/${gmgnPath}/token/${token.address}\n#${pos.id}`,
+      `https://gmgn.ai/${gmgnPath}/token/${REF_GMGN}_${token.address}\n#${pos.id}`,
   );
   return true;
 }

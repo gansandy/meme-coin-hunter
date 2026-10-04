@@ -115,7 +115,8 @@ export function uraiKartu(topik: string, teksAsli: string, meta: MetaKartu = {},
   const ringkas = garis.slice(1, 4).join(" · ").slice(0, 300) || null;
   // CA & chain: tautan GMGN (chain + CA pasti) → isi <code>…</code> → pola EVM → pola Solana
   let chain: string | null = null, ca: string | null = null;
-  const g = teksAsli.match(/gmgn\.ai\/([a-z]+)\/token\/([A-Za-z0-9]{32,44})/);
+  // 5 Okt 2026: tautan GMGN ber-referral boss (…/token/0xalpha_<CA>) — awalan kode_ dilewati
+  const g = teksAsli.match(/gmgn\.ai\/([a-z]+)\/token\/(?:[A-Za-z0-9]+_)?([A-Za-z0-9]{32,44})/);
   if (g) { chain = CHAIN_DARI_GMGN[g[1]!] ?? null; ca = g[2]!; }
   if (!ca) {
     for (const m of teksAsli.matchAll(/<code>([^<]{20,80})<\/code>/g)) {

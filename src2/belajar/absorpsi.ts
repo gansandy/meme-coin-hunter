@@ -40,6 +40,7 @@ import { pantauTokenManual } from "./cekToken.js";
 import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 const gmgnPath = (chain: string) => ({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" } as Record<string, string>)[chain] ?? chain;
 const usdK = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `$${(v / 1e6).toFixed(2)}jt` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
 
@@ -335,7 +336,7 @@ export async function absorpsiTick(): Promise<void> {
         `MC ${usdK(t.mcap_usd)} (−${h.drawdownPct}% dari puncak 24 jam) · harga ${h.perubahanPct! >= 0 ? "+" : ""}${h.perubahanPct}% dalam ${cfg.jendelaMenit} mnt (rentang ${h.rentangPct}%)` +
         `${h.holder0 !== null && h.holder1 !== null ? ` · holder ${h.holder0}→${h.holder1}` : ""}${h.liqPct !== null ? ` · liq ${h.liqPct}% dari 2 jam lalu` : ""}\n` +
         `Hitungan tx 1 jam: jual ${s1} vs beli ${b1} (HITUNGAN, bukan nominal — seribu beli kecil bisa menyerap satu jual besar tanpa terlihat di sini).\n` +
-        `Tidak ada posisi paper/live dibuka dari kartu ini.\n\`${t.address}\`\nhttps://gmgn.ai/${gmgnPath(t.chain)}/token/${t.address}`;
+        `Tidak ada posisi paper/live dibuka dari kartu ini.\n\`${t.address}\`\nhttps://gmgn.ai/${gmgnPath(t.chain)}/token/${REF_GMGN}_${t.address}`;
       notify(teksK); notifySinyal(teksK);
       rekamObservasiAb(t, h, now, true, false);          // kartu = SUBSET ledger, ditandai di baris yang sama
       continue;
@@ -367,7 +368,7 @@ export async function absorpsiTick(): Promise<void> {
       `${h.holder0 !== null && h.holder1 !== null ? ` · holder ${h.holder0}→${h.holder1}` : ""}${h.liqPct !== null ? ` · liq ${h.liqPct}% dari 2 jam lalu` : ""}\n` +
       `${arus}\n` +
       `Pelengkap (BUKAN gerbang): hitungan tx 1 jam jual ${h.sells1h ?? "?"} vs beli ${h.buys1h ?? "?"}\n` +
-      `KOL 3 jam terakhir: ${kolTeks}\n${teksAkum}\n\`${t.address}\`\nhttps://gmgn.ai/${gmgnPath(t.chain)}/token/${t.address}`;
+      `KOL 3 jam terakhir: ${kolTeks}\n${teksAkum}\n\`${t.address}\`\nhttps://gmgn.ai/${gmgnPath(t.chain)}/token/${REF_GMGN}_${t.address}`;
     notify(teks); notifySinyal(teks);
     rekamObservasiAb(t, h, now, true, posAb !== null);
   }

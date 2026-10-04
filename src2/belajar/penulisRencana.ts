@@ -706,6 +706,7 @@ const adaTabel = (db: Database.Database, n: string): boolean =>
 // Semesta alpha DIPINDAH ke modul bersama `pipa/semestaAlpha.ts` (19 Sep 2026, Pipa Fase 1) — isi fungsi tidak berubah;
 // diekspor ulang di sini supaya pemanggil & uji lama tetap bekerja.
 import { semestaRencana, type KandidatRencana, type SumberAlpha } from "../pipa/semestaAlpha.js";
+import { REF_GMGN } from "../util/gmgnTautan.js";
 export { semestaRencana, type KandidatRencana, type SumberAlpha };
 
 // ═══════════════════════════ 5. Forensik: gerbang cepat BD + label scanGrup ═══════════════════════════
@@ -842,7 +843,7 @@ export function kartuRencana(f: FaktaRencana, r: Rencana): string {
       : [`TIDAK ADA RENCANA — ${r.alasan}`]),
     `⚠️ Rencana MESIN, BELUM TERBUKTI: aturan ${r.versiAturan || VERSI_ATURAN_PR}, paper saja, bukan perintah beli. Hit rate baru sah sesudah kolom hasil rencana_bot terisi (n ≥ 30).`,
     `CA (ketuk untuk salin):\n\`${f.ca}\``,
-    `https://gmgn.ai/sol/token/${f.ca}`,
+    `https://gmgn.ai/sol/token/${REF_GMGN}_${f.ca}`,
   ].join("\n");
 }
 

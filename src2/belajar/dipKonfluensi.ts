@@ -12,6 +12,7 @@ import { bersihPaper } from "./kontrakPaper.js";
 import { logger } from "../util/logger.js";
 import { notify } from "../events.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 export const ATURAN_D70 = { ddPct: 70, tpX: 1.5, slipMasuk: 1.02, slipKeluar: 0.98, mulaiDetik: 120, umurJam: 168, jendelaKolJam: 24, mcMaksUsd: 50_000_000 } as const;
 // Arm kedua (dibekukan ±04:22, sebelum data prospektif): patokan = HARGA SINYAL (close lilin pertama ≥ sinyal+120 dtk), masuk saat
 // close ≤ 50 % patokan, jual close ≥ 1,5×. Backtest: copyfomo SOL n136 +31 %, on-chain ≥$200k n137 +23 %, Robinhood n167 +8 %.
@@ -282,7 +283,7 @@ export async function dipKertasTick(nowMs = Date.now(), maks = 12, deps: DepsDip
 MC ≈ ${k(mcKini)} (≤ 50% harga saat konfluensi, MC sinyal ${k(r.mc_sinyal)})
 Target jual ≈ MC ${k(mcKini ? mcKini * 1.5 : null)} (1,5×) · maks 7 hari sejak sinyal · tanpa SL
 ${r.ca}
-https://gmgn.ai/sol/token/${r.ca}`);
+https://gmgn.ai/sol/token/${REF_GMGN}_${r.ca}`);
       }
       const rek = rekeningD(r.arm, nowS);
       if (!rek.bolehBuka) { upd({ status: "tidak_terisi", alasan_status: rek.alasan, puncak: st.puncak, dinilai_sampai: terakhirTutup }); continue; }

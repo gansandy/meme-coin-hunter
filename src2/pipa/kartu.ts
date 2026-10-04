@@ -9,6 +9,7 @@ import type { Rencana } from "../belajar/penulisRencana.js";
 import { kunciCa } from "./identitas.js";
 import { barisOpsionalHilang } from "./kebijakan.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 // ENAM topik (keputusan pemilik 19 Sep), urut: alpha → standardCheck → deepAnalysis → runnerDetection (8 cek mikro + skor
 // SEBELUM entry, Fase 2) → readyEntry → runnerState (pemantauan SESUDAH entry).
 // + CONVICTION (23 Sep 2026, pemilik): kartu sinyal conviction KOL (lihat belajar/conviction.ts).
@@ -113,7 +114,7 @@ const JALUR_DEX: Record<string, string> = { solana: "solana", bsc: "bsc", base: 
 export function denganTautan(chain: string, ca: string, teks: string): string {
   if (teks.includes("gmgn.ai/")) return teks;
   const g = JALUR_GMGN[chain], d = JALUR_DEX[chain];
-  const baris = [g ? `GMGN: https://gmgn.ai/${g}/token/${ca}` : null, d ? `Dex: https://dexscreener.com/${d}/${ca}` : null].filter(Boolean);
+  const baris = [g ? `GMGN: https://gmgn.ai/${g}/token/${REF_GMGN}_${ca}` : null, d ? `Dex: https://dexscreener.com/${d}/${ca}` : null].filter(Boolean);
   return baris.length ? [teks, ...baris].join("\n") : teks;
 }
 

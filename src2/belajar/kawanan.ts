@@ -43,6 +43,7 @@ import { logger } from "../util/logger.js";
 import { bacaIntelHood } from "./hoodIntel.js";
 import { statVarianDuaBiaya } from "./rekonPaper.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 export const CHAIN = "robinhood";
 export type Lengan = "BUY" | "ROT-node" | "ROT-edge" | "BUY+SUP";
 /** Lengan yang dinilai SEKETIKA dari feed. BUY+SUP tidak di sini: ia menunggu zona support (lihat §8). */
@@ -487,7 +488,7 @@ async function catatTerpantau(trades: Perdagangan[], per: Map<string, HitungLeng
       `Cocok lewat ${t.cocok === "pengirim" ? "pengirim (topics[2])" : "kaki Transfer"} — alamat Fomo = dompet KONTRAK per pengguna.`,
       `⚠️ Pengamatan dari tape chain, bukan posisi dan bukan ajakan beli.`,
       `\`${t.token}\``,
-      `https://gmgn.ai/robinhood/token/${t.token}`,
+      `https://gmgn.ai/robinhood/token/${REF_GMGN}_${t.token}`,
     ].join("\n");
     logger.info(teks); notify(teks); notifySinyal(teks);
   }
@@ -588,7 +589,7 @@ async function bukaDanKartu(b: BarisPeluang, idPeluang: number, bukaPer: Map<str
   const cfg = getConfig().kawanan;
   const tok = await tokenRow(b.token);
   const sym = tok?.symbol ?? "?";
-  const ekor = `\n\`${b.token}\`\nhttps://gmgn.ai/robinhood/token/${b.token}`;
+  const ekor = `\n\`${b.token}\`\nhttps://gmgn.ai/robinhood/token/${REF_GMGN}_${b.token}`;
   const kepala = `🐦 KAWANAN (uji 7 hari) — $${sym} · lengan ${b.lengan}`;
   // LABEL kartu Rick/TokenScan (belajar/scanGrup.ts) — menyerah cepat bila kuota grup penuh; kartu KAWANAN
   // tidak pernah tertahan karenanya, dan tidak ada peluang yang ditolak karena angkanya (diukur, bukan gerbang).

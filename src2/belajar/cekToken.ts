@@ -51,6 +51,7 @@ import { chainInternal, type PenilaianDompet } from "./nilaiDompetChain.js";
 import { cekSosialToken, denganBatas, tautanSosial, type InfoPairDs, type SosialToken, type TautanSosial } from "./sosialToken.js";
 import { bacaJejakBahayaDb, bahayaUntukChain, teksPeringatanBahaya, temuanBahayaDiToken, type DompetBahaya, type JejakBahayaDb, type TemuanBahaya } from "./dompetBahaya.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 export interface DsPair {
   chainId?: string; priceUsd?: string; fdv?: number; marketCap?: number; pairCreatedAt?: number; pairAddress?: string;
   liquidity?: { usd?: number }; volume?: { h24?: number; h1?: number; m5?: number };
@@ -794,7 +795,7 @@ export function susunObjekCek(s: SumberCek): ObjekCek {
     thesis: s.thesis,
     runner,
     pantau,
-    tautan: { dashboard: tautanDashboardCek(chain, ca), gmgn: `https://gmgn.ai/${gmgnPath(chain)}/token/${ca}` },
+    tautan: { dashboard: tautanDashboardCek(chain, ca), gmgn: `https://gmgn.ai/${gmgnPath(chain)}/token/${REF_GMGN}_${ca}` },
     verdict: { f4: gagal === 0 ? "LOLOS semua" : `${gagal} gagal`, runner: verdictR },
     filter: filterCek(s, harga, mc, liq, turnover),
     walletBagus: susunWalletBagusCek(s, harga, info?.price && info?.mcap ? info.mcap / info.price : mc && harga ? mc / harga : null),

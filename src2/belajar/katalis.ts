@@ -41,6 +41,7 @@ import { tambahTokenNp, nilaiGerbangRisetNp, bukaPosisiKatalis, bukaPosisiKatali
 import { ambilPenulisTweet, nilaiF1, barisPenulis, type PenulisTweet, type NilaiF1 } from "./penulisTweet.js";
 import type { Chain } from "../collectors/types.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 // gmgn.ai/<slug>/token/<ca> — sama daftar dipakai di banyak file lain (belajar/cekToken.ts dkk), tautan kartu katalis.
 const gmgnPath = (chain: string): string => ({ solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" } as Record<string, string>)[chain] ?? chain;
 
@@ -520,7 +521,7 @@ function susunKartuKatalis(kunci: string, chain: Chain, tokoh: string | null, pe
       const umurMnt = Math.max(0, Math.round((nowMs - t.lahir) / 60_000));
       const anom = holder !== null && holder < HOLDER_ANOMALI_KARTU && Number(t.mc ?? 0) > MC_ANOMALI_KARTU ? " ⚠️ pool anomali" : "";
       const mahkota = t.ca === pemimpinCa ? "👑 " : "";
-      return `${mahkota}$${esc(t.symbol)} · MC ${fmtMc(t.mc)} · vol ${fmtMc(t.volume)} · holder ${holder ?? "?"} (${fmtLaju(laju)}) · umur ${umurMnt} mnt · ${esc(t.launchpad ?? "?")}${anom} · <code>${t.ca}</code>\nhttps://gmgn.ai/${gmgnPath(chain)}/token/${t.ca}`;
+      return `${mahkota}$${esc(t.symbol)} · MC ${fmtMc(t.mc)} · vol ${fmtMc(t.volume)} · holder ${holder ?? "?"} (${fmtLaju(laju)}) · umur ${umurMnt} mnt · ${esc(t.launchpad ?? "?")}${anom} · <code>${t.ca}</code>\nhttps://gmgn.ai/${gmgnPath(chain)}/token/${REF_GMGN}_${t.ca}`;
     }),
     ...(barisPenulisTweet ? [barisPenulisTweet] : []),
     `<i>DATA, bukan saran beli.</i>`,

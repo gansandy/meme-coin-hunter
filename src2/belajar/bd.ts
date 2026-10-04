@@ -52,6 +52,7 @@ import { catatObservasi, HORIZON_BEKU } from "./observasiLedger.js";
 import { notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 export const KODE_BD = "BD";
 export const VERSI_ATURAN_BD = "BD-2";
 /** Sumber sinyal BD untuk `eligible_from` (rekening paper $40). */
@@ -639,7 +640,7 @@ export function kartuBd(jenis: "PANTAU" | "SENTUH" | "VALID" | "BATAL" | "TP" | 
     // `notifySinyal` mengirim dengan parse_mode Markdown (telegram/bot.ts), jadi CA dibungkus BACKTICK —
     // padanan <code> di jalur ini; <code> literal justru akan tercetak apa adanya dan CA tidak bisa disalin.
     `CA (ketuk untuk salin):\n\`${f.ca}\``,
-    `https://gmgn.ai/sol/token/${f.ca}`,
+    `https://gmgn.ai/sol/token/${REF_GMGN}_${f.ca}`,
   ].join("\n");
 }
 

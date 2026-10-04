@@ -22,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 type J = Record<string, unknown>;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BERKAS_HTML = path.join(__dirname, "..", "dashboard", "public", "index.html");
@@ -188,7 +189,7 @@ function cekContoh(jenis: "nova" | "sebagian" | "base" | "lama", ca: string, now
     thesis: jenis === "base" ? { ca, chain, jumlahCaller: 0, perCaller: [], konfluensi: { jendelaJam: 24, total: 0, copyfomo: 0, alpha: 0, china: 0, rhTape: 0 }, conviction: [], ringkasan: "" } : thesisContoh(ca, now),
     runner: { ada: false, alasan: "token belum ada di DB — pantau 15 menit", menitData: 0 },
     pantau: { dipantau: false, sejak: null, keluarPada: null, tier: null, state: null, skorTerakhir: null, menitData: 0, kolektorJalan: false, kolektorAlasan: "kolektor mikro (mikro-posisi) tidak ada di hanyaData.jobIzin — Mode hanya data" },
-    tautan: { dashboard: `http://127.0.0.1:${PORT}/#cek=${chain}:${ca}`, gmgn: `https://gmgn.ai/${chain === "solana" ? "sol" : chain}/token/${ca}` },
+    tautan: { dashboard: `http://127.0.0.1:${PORT}/#cek=${chain}:${ca}`, gmgn: `https://gmgn.ai/${chain === "solana" ? "sol" : chain}/token/${REF_GMGN}_${ca}` },
     verdict: { f4: "LOLOS semua", runner: "token belum ada di DB" },
     filter: { lolos: jenis !== "sebagian", nGagal: 0, nPeringatan: 1, nTidakTahu: 1, nSebagian: jenis === "sebagian" ? 1 : 0, item: itemFilter(jenis === "sebagian" ? "SEBAGIAN" : "LOLOS") },
     walletBagus: jenis === "base"

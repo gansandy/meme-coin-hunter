@@ -7,6 +7,7 @@ import { getProgressionState, currentStakeUsd } from "../dagang/sizing.js";
 import { getConfig } from "../config.js";
 import { formatJakarta } from "../util/time.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 // SEMUA teks yang dilihat user ada di file ini (bahasa Indonesia).
 
 export function fmtUsd(n: number | null | undefined, digits = 0): string {
@@ -40,7 +41,7 @@ export function chainLabel(chain: string): string {
 
 export function gmgnUrl(chain: string, address: string): string {
   const path = { solana: "sol", bsc: "bsc", base: "base", robinhood: "robinhood" }[chain] ?? chain;
-  return `https://gmgn.ai/${path}/token/${address}`;
+  return `https://gmgn.ai/${path}/token/${REF_GMGN}_${address}`;
 }
 
 function umurText(t: TokenRow): string {

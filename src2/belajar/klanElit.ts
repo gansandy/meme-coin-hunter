@@ -26,6 +26,7 @@ import type { TradePlan } from "../dagang/strategi.js";
 import { notify, notifySinyal } from "../events.js";
 import { logger } from "../util/logger.js";
 
+import { REF_GMGN } from "../util/gmgnTautan.js";
 export const KODE_KE = "KE";
 
 const norm = (h: unknown): string => String(h ?? "").replace(/^@/, "").trim().toLowerCase();
@@ -249,7 +250,7 @@ async function prosesKonfluensi(c: Konfluensi, klan: string, nAnggota: number): 
     : posisiLain.length >= cfg.maksPosisi ? `sudah ${posisiLain.length} posisi KE terbuka (maks ${cfg.maksPosisi})`
     : null;
 
-  const ekor = `\n\`${c.ca}\`\nhttps://gmgn.ai/${gmgnPath(c.chain)}/token/${c.ca}${tanda}`;
+  const ekor = `\n\`${c.ca}\`\nhttps://gmgn.ai/${gmgnPath(c.chain)}/token/${REF_GMGN}_${c.ca}${tanda}`;
   if (alasanLewat) { const t = `${kepala}\n${badan}\n⚪ Paper DILEWATI: ${alasanLewat}.${ekor}`; logger.info(t); notify(t); notifySinyal(t); return; }
 
   const modal = Math.round(hitungUkuranPosisi().usd * 100) / 100;
@@ -282,7 +283,7 @@ async function kartuKeluar(pos: PositionRow, cat: CatatanKe, jualAnggota: EventK
     ...jualSide.map((s) => `  • SIDE WALLET ${s.side.slice(0, 12)}… (terkait @${s.handle}) JUAL ${usdFmt(s.usd)} ${wib(s.ts)} — wallet utama belum terlihat menjual`),
   ].join("\n");
   const kepala = `👑 KLAN KELUAR — $${sym} (${cat.chain}): ${jualAnggota.length ? `${jualAnggota.length} anggota` : ""}${jualAnggota.length && jualSide.length ? " + " : ""}${jualSide.length ? `${jualSide.length} side wallet` : ""} menjual`;
-  const ekor = `\n\`${cat.ca}\`\nhttps://gmgn.ai/${gmgnPath(cat.chain)}/token/${cat.ca}`;
+  const ekor = `\n\`${cat.ca}\`\nhttps://gmgn.ai/${gmgnPath(cat.chain)}/token/${REF_GMGN}_${cat.ca}`;
   if (!cfg.ikutKeluar || !harga) {
     const t = `${kepala}\n${rincian}\n${harga ? `Harga sekarang ${naikPct === null ? "?" : (naikPct >= 0 ? "+" : "") + naikPct.toFixed(0)}% dari masuk kita — posisi paper #${pos.id} DITAHAN (ikutKeluar mati).` : "Harga tidak terbaca — posisi ditahan, dicoba lagi tick berikut."}${ekor}`;
     notify(t); notifySinyal(t); return;
