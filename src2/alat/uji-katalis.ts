@@ -5,7 +5,7 @@ import { jalankanMigrasiKe, _pakaiDbUntukUji, getDb } from "../db/database.js";
 import { getConfig } from "../config.js";
 import {
   kunciKatalis, ekstrakUrlStatusX, klasterKatalis, poolAnomali, pilihPemimpin, pilihPemimpinStabil, nilaiPemicuNpKatalis, katalisTick, ringkasKatalis,
-  anomaliTerbukti, barisRankDariGeckoPoolBaru, type JawabanGeckoPoolBaru,
+  anomaliTerbukti, barisRankDariGeckoPoolBaru, athXSesudahDeteksi, type JawabanGeckoPoolBaru,
   type DepsKatalis, type KandidatPemimpin,
 } from "../belajar/katalis.js";
 import { kertasNpTick, type BarisRank } from "../belajar/risetNp.js";
@@ -327,6 +327,57 @@ console.log("== nilaiPemicuNpKatalis: fungsi murni (gerbang otomatis np_katalis)
   const tanpaHarga: BarisRank = { address: "S2", symbol: "S" }; // data keamanan/harga UNKNOWN
   const putusUnk = nilaiPemicuNpKatalis({ ca: "S2", launchpad: null, holder: 30, lajuHolderPerMenit: 1, volume: 10 }, tanpaHarga, T0S);
   uji("data UNKNOWN (tanpa harga) → lewat, TIDAK dianggap lolos", !putusUnk.masuk, putusUnk);
+  // P1 Astra 20260924-1510/1711: harga & sosial ada, kolom keamanan KOSONG → dulu lolos; kontrak: UNKNOWN tidak lolos
+  const tanpaKeamanan: BarisRank = { address: "S3", symbol: "S", creation_timestamp: T0S, price: 0.0001, twitter_username: "tes" };
+  const putusKeam = nilaiPemicuNpKatalis({ ca: "S3", launchpad: "pump.fun", holder: 30, lajuHolderPerMenit: 1, volume: 10 }, tanpaKeamanan, T0S);
+  uji("P1: keamanan UNKNOWN (honeypot/mint/freeze/wash kosong) → lewat, alasan tercatat", !putusKeam.masuk && putusKeam.alasan.includes("keamanan UNKNOWN")
+    && putusKeam.alasan.includes("is_honeypot") && putusKeam.alasan.includes("renounced_mint"), putusKeam);
+  const satuKosong = nilaiPemicuNpKatalis({ ca: "S1", launchpad: "pump.fun", holder: 30, lajuHolderPerMenit: 1, volume: 10 }, { ...sehat, is_wash_trading: undefined }, T0S);
+  uji("P1: satu kolom keamanan kosong (wash) → lewat", !satuKosong.masuk && satuKosong.alasan.includes("is_wash_trading"), satuKosong);
+}
+
+console.log("== athXSesudahDeteksi: ATH pra-deteksi tidak dihitung sebagai hasil (P1 Astra 20260924-1711) ==");
+{
+  uji("ATH baru sesudah deteksi (90k > athAwal 20k) → 90k / MC 10k = 9×", athXSesudahDeteksi(90_000, 20_000, 10_000) === 9);
+  uji("ATH pra-deteksi 500k, tidak bertambah → UNKNOWN (dulu 50×)", athXSesudahDeteksi(500_000, 500_000, 10_000) === null);
+  uji("di puncak saat deteksi & tidak naik lagi → 1×", athXSesudahDeteksi(10_000, 10_000, 10_000) === 1);
+  uji("athAwal tidak diketahui → UNKNOWN", athXSesudahDeteksi(90_000, null, 10_000) === null);
+  uji("baris lama tanpa snapshot (undefined) → perilaku lama", athXSesudahDeteksi(90_000, undefined, 10_000) === 9);
+}
+
+console.log("== label beku: pemimpin & MC saat deteksi, bukan pemimpin_ca/token_json terkini (P1 Astra 20260924-1711) ==");
+{
+  const d = baru();
+  const now = T0S * 1000;
+  const dulu = now - 7 * 3_600_000;
+  // saat deteksi: pemimpin B1 (MC 10k, ATH 10k); sesudahnya pemimpin_ca berganti B2 & token_json memuat MC baru 100k untuk B1
+  const awal = JSON.stringify([
+    { ca: "B1", symbol: "BKU", mc: 10_000, volume: 10, holder: 40, lahir: dulu, launchpad: "pump.fun", athAwal: 10_000 },
+    { ca: "B2", symbol: "BKU", mc: 5_000, volume: 10, holder: 40, lahir: dulu, launchpad: "pump.fun", athAwal: 400_000 }, // ATH pra-deteksi
+  ]);
+  const kini = JSON.stringify([
+    { ca: "B1", symbol: "BKU", mc: 100_000, volume: 10, holder: 40, lahir: dulu, launchpad: "pump.fun" },
+    { ca: "B2", symbol: "BKU", mc: 5_000, volume: 10, holder: 40, lahir: dulu, launchpad: "pump.fun" },
+    { ca: "B3", symbol: "BKU", mc: 1_000, volume: 10, holder: 40, lahir: now - 3_600_000, launchpad: "pump.fun" }, // lahir sesudah deteksi
+  ]);
+  d.prepare(`INSERT INTO katalis_klaster (kunci, pertama_pada, terdeteksi_pada, diperbarui_pada, n_token, pemimpin_ca, pemimpin_mc, token_json, kartu_terkirim,
+      pemimpin_awal_ca, pemimpin_awal_mc, token_awal_json) VALUES ('sym:BKU', ?, ?, ?, 3, 'B2', 5000, ?, 3, 'B1', 10000, ?)`).run(dulu, dulu, dulu, kini, awal);
+  for (const ca of ["B1", "B2", "B3"]) d.prepare(`INSERT INTO katalis_token (ca, kunci, simbol, lahir, pertama_terlihat, holder_awal, holder_terakhir, dicek_pada, launchpad) VALUES (?, 'sym:BKU', 'BKU', ?, ?, 40, 40, ?, 'pump.fun')`).run(ca, dulu, dulu, dulu);
+  const info: Record<string, { price: number; mcap: number; athPrice: number }> = {
+    B1: { price: 1, mcap: 100_000, athPrice: 3 },  // ATH kini 300k > athAwal 10k → 300k / MC deteksi 10k = 30×
+    B2: { price: 1, mcap: 5_000, athPrice: 80 },   // ATH kini 400k = athAwal (pra-deteksi) → UNKNOWN (dulu 80×, "pemenang")
+    B3: { price: 1, mcap: 1_000, athPrice: 1000 }, // tidak ada saat deteksi → di luar semesta label
+  };
+  const deps: DepsKatalis = {
+    ambilRank: async () => ({ rank: [], galat: null }), kirimKartu: () => {}, tambahRiset: async () => ({ ok: true, pesan: "" }),
+    infoToken: async (ca) => info[ca] ?? null, bukaNpKatalis: async () => "quote_gagal",
+  };
+  const hasil = await katalisTick(now, deps, []);
+  const h = JSON.parse((getDb().prepare("SELECT hasil_json FROM katalis_klaster WHERE kunci = 'sym:BKU'").get() as { hasil_json: string }).hasil_json);
+  uji("dilabel dengan snapshot beku (beku:true, pemimpinCa = B1 saat deteksi, bukan B2 terkini)", hasil.dilabel === 1 && h.beku === true && h.pemimpinCa === "B1", h);
+  uji("penyebut = MC saat deteksi (B1 30×, bukan 3× dari MC terkini)", Math.abs(h.athX.B1 - 30) < 1e-9, h);
+  uji("ATH pra-deteksi B2 → UNKNOWN; B3 (lahir sesudah deteksi) di luar semesta", h.athX.B2 === null && !("B3" in h.athX), h);
+  uji("pemenang B1 = pemimpin saat deteksi → pemimpinMenang", h.pemenangCa === "B1" && h.pemimpinMenang === true, h);
 }
 
 console.log("== np_katalis: klaster baru, pemimpin lolos gerbang → SATU posisi otomatis; kedua kali TIDAK dievaluasi ulang ==");
@@ -351,6 +402,11 @@ console.log("== np_katalis: klaster baru, pemimpin lolos gerbang → SATU posisi
   const row = getDb().prepare("SELECT np_katalis_status, np_katalis_alasan FROM katalis_klaster WHERE kunci = 'sym:NPK'").get() as { np_katalis_status: string; np_katalis_alasan: string };
   uji("DB: np_katalis_status = masuk", row.np_katalis_status === "masuk", row);
   uji("v2: np_katalis_alasan diawali 'v2:' (pisahkan dari keputusan pra-v2)", row.np_katalis_alasan.startsWith("v2:"), row);
+  const beku = getDb().prepare("SELECT np_katalis_ca, pemimpin_awal_ca, pemimpin_awal_mc, token_awal_json FROM katalis_klaster WHERE kunci = 'sym:NPK'").get() as
+    { np_katalis_ca: string; pemimpin_awal_ca: string; pemimpin_awal_mc: number; token_awal_json: string };
+  uji("P1: np_katalis_ca = N3 (atribusi immutable) & snapshot deteksi tersimpan (pemimpin_awal N3, token_awal_json dengan athAwal)",
+    beku.np_katalis_ca === "N3" && beku.pemimpin_awal_ca === "N3" && beku.pemimpin_awal_mc === 10_000
+    && (JSON.parse(beku.token_awal_json) as Array<{ ca: string; athAwal: unknown }>).length === 3 && "athAwal" in JSON.parse(beku.token_awal_json)[0], beku);
 
   const hasil2 = await katalisTick(now + 60_000, deps, rankUji);
   uji("tick berikutnya, klaster sama → TIDAK ada posisi/evaluasi baru (keputusan sekali per klaster)", hasil2.npKatalisMasuk === 0 && hasil2.npKatalisLewat === 0 && dibuka.length === 1, { hasil2, dibuka });

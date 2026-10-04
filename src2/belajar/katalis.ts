@@ -249,8 +249,30 @@ export function nilaiPemicuNpKatalis(pemimpin: KandidatPemimpin, t: BarisRank, n
   if (pemimpin.holder === null) return { masuk: false, alasan: "holder tidak diketahui (sumber tanpa holder, mis. cadangan gecko)" };
   if (poolAnomali({ holder: pemimpin.holder })) return { masuk: false, alasan: `pool anomali (holder ${pemimpin.holder ?? 0} < ${HOLDER_ANOMALI_PEMIMPIN})` };
   const gr = nilaiGerbangRisetNp(t, nowS, UMUR_MAKS_GERBANG_NP_KATALIS_JAM);
-  if (!gr.lolos) return { masuk: false, alasan: `gerbang riset: ${gr.alasan.join("; ")}` };
+  // P1 (Astra 20260924-1510/1711): nilaiGerbangRisetNp hanya menolak nilai buruk yang DIKETAHUI; kolom keamanan kosong lolos. Kontrak
+  // PRAREG-NP-KATALIS: data keamanan UNKNOWN = TIDAK lolos untuk membuka posisi (antrean riset tetap boleh meneliti token UNKNOWN).
+  const kosong = KOLOM_KEAMANAN_NP_KATALIS.filter((k) => t[k] === undefined || t[k] === null);
+  const alasan = [...gr.alasan, ...(kosong.length ? [`keamanan UNKNOWN: ${kosong.join(",")}`] : [])];
+  if (alasan.length) return { masuk: false, alasan: `gerbang riset: ${alasan.join("; ")}` };
   return { masuk: true, alasan: "otomatis: pemimpin klaster lolos gerbang" };
+}
+/** Kolom keamanan wajib DIKETAHUI untuk membuka posisi np_katalis (Solana; semua tersedia di baris rank GMGN). */
+const KOLOM_KEAMANAN_NP_KATALIS = ["is_honeypot", "renounced_mint", "renounced_freeze_account", "is_wash_trading"] as const;
+
+/** FUNGSI MURNI (P1 Astra 20260924-1711): ATH× SESUDAH deteksi. ATH GMGN = puncak sepanjang umur; puncak SEBELUM deteksi tidak boleh
+ *  dihitung sebagai hasil. athAwal = ATH yang sudah diketahui saat deteksi (snapshot beku):
+ *  - ATH kini > athAwal (toleransi 2 %) → puncak baru terjadi sesudah deteksi → athKini / mcDeteksi;
+ *  - ATH tidak bertambah dan athAwal ≈ MC saat deteksi → token di puncaknya saat deteksi, tidak naik lagi → ≈ 1×;
+ *  - ATH tidak bertambah dan athAwal > MC deteksi → puncak sesudah deteksi tidak diketahui (antara 1× dan athAwal/MC) → null (UNKNOWN);
+ *  - athAwal null (tidak diketahui saat deteksi) → null; athAwal undefined = baris lama tanpa snapshot → perilaku lama (athKini / MC). */
+export function athXSesudahDeteksi(athKini: number, athAwal: number | null | undefined, mcDeteksi: number): number | null {
+  if (!(mcDeteksi > 0)) return null;
+  if (athAwal === undefined) return athKini / mcDeteksi;
+  if (athAwal === null || !(athAwal > 0)) return null;
+  const TOL = 1.02;
+  if (athKini > athAwal * TOL) return athKini / mcDeteksi;
+  if (athAwal <= mcDeteksi * TOL) return Math.min(athKini, athAwal) / mcDeteksi;
+  return null;
 }
 
 // ---------- katalisTick: job 60 dtk -----------------------------------------------------------------------------
@@ -268,7 +290,11 @@ interface BarisKatalisKlaster {
   riset_ditambah_pada: number | null; hasil_json: string | null;
   np_katalis_status: string | null; np_katalis_alasan: string | null; np_katalis_pada: number | null;
   chain: string;
+  /** migrasi 170: snapshot BEKU saat deteksi (NULL untuk baris sebelum 4 Okt 2026) */
+  pemimpin_awal_ca?: string | null; pemimpin_awal_mc?: number | null; token_awal_json?: string | null; np_katalis_ca?: string | null;
 }
+/** Token saat deteksi + MC puncak sepanjang umur yang diketahui SAAT ITU (athAwal) — dasar label tanpa ATH pra-deteksi. */
+type TokenAwal = TokenRingkas & { athAwal?: number | null };
 export interface TokenRingkas { ca: string; symbol: string; mc: number | null; volume: number | null; holder: number | null; lahir: number; launchpad: string | null }
 
 /** FUNGSI MURNI (v2): gabungkan token yang sudah tercatat di klaster (lintas tick, bisa lebih tua dari jendela cache
@@ -602,14 +628,16 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
   // tapi pertama_pada beda → dianggap klaster "baru" → 9 baris sym:JIRACHI dalam ~1 jam, tiap baris kirim kartu).
   // chain masuk filter (24 Sep malam): klaster sol & bsc dengan kunci sama (mis. sym:PEPE) TIDAK boleh gabung.
   const cariAktif = db.prepare("SELECT * FROM katalis_klaster WHERE kunci = ? AND chain = ? AND diperbarui_pada > ? ORDER BY diperbarui_pada DESC LIMIT 1");
-  const sisip = db.prepare(`INSERT OR IGNORE INTO katalis_klaster (kunci, chain, pertama_pada, terdeteksi_pada, diperbarui_pada, n_token, tokoh, pemimpin_ca, pemimpin_mc, token_json, kartu_terkirim)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`);
+  const sisip = db.prepare(`INSERT OR IGNORE INTO katalis_klaster (kunci, chain, pertama_pada, terdeteksi_pada, diperbarui_pada, n_token, tokoh, pemimpin_ca, pemimpin_mc, token_json, kartu_terkirim,
+      pemimpin_awal_ca, pemimpin_awal_mc, token_awal_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`);
   const perbarui = db.prepare(`UPDATE katalis_klaster SET diperbarui_pada = ?, n_token = ?, tokoh = ?, pemimpin_ca = ?, pemimpin_mc = ?, token_json = ? WHERE id = ?`);
   const tandaiKartu = db.prepare("UPDATE katalis_klaster SET kartu_terkirim = ?, kartu_terkirim_pada = ? WHERE id = ?");
   const catatKartuLog = db.prepare("INSERT INTO katalis_kartu_log (klaster_id, pada) VALUES (?, ?)");
   const tandaiRiset = db.prepare("UPDATE katalis_klaster SET riset_ditambah_pada = ? WHERE id = ?");
   const tautkanToken = db.prepare("UPDATE katalis_token SET klaster_id = ? WHERE ca = ?");
   const tandaiNpKatalis = db.prepare("UPDATE katalis_klaster SET np_katalis_status = ?, np_katalis_alasan = ?, np_katalis_pada = ? WHERE id = ?");
+  const tandaiNpKatalisCa = db.prepare("UPDATE katalis_klaster SET np_katalis_ca = ? WHERE id = ?");
   const adaPosisiNpKatalis = db.prepare("SELECT 1 FROM riset_np_kertas WHERE arm = 'np_katalis' AND ca = ?");
   const tandaiF1 = db.prepare("UPDATE katalis_klaster SET f1_status = ?, f1_alasan = ? WHERE id = ?");
 
@@ -655,7 +683,10 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
     let id: number;
     let baru: boolean;
     if (!lama) {
-      const r = sisip.run(cl.kunci, cl.chain, pertamaMs, nowMs, nowMs, tokenGabungan.length, tokoh, pemimpinRingkas.ca, pemimpinRingkas.mc, JSON.stringify(tokenGabungan));
+      // snapshot BEKU saat deteksi (migrasi 170) — label 6 j & atribusi tidak boleh memakai pemimpin/MC yang diperbarui sesudahnya
+      const tokenAwal: TokenAwal[] = tokenGabungan.map((t) => ({ ...t, athAwal: gabungan.get(t.ca)?.history_highest_market_cap ?? null }));
+      const r = sisip.run(cl.kunci, cl.chain, pertamaMs, nowMs, nowMs, tokenGabungan.length, tokoh, pemimpinRingkas.ca, pemimpinRingkas.mc, JSON.stringify(tokenGabungan),
+        pemimpinRingkas.ca, pemimpinRingkas.mc, JSON.stringify(tokenAwal));
       // bentrok UNIQUE (kunci, pertama_pada) lintas chain (nyaris mustahil) → lewati klaster ini saja, tick tetap jalan
       if (r.changes === 0) { logger.warn(`katalis: klaster ${cl.chain} ${cl.kunci} bentrok UNIQUE — dilewati`); continue; }
       id = Number(r.lastInsertRowid);
@@ -706,6 +737,7 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
               npKatalisJamIni++;
               out.npKatalisMasuk++;
               tandaiNpKatalis.run("masuk", `v2: ${putus.alasan}`, nowMs, id);
+              tandaiNpKatalisCa.run(pemimpinRingkas.ca, id); // atribusi posisi immutable (bukan pemimpin_ca yang bisa berganti)
               if (deps.bukaNpKatalisF1) {
                 f1 = nilaiF1(await muatPenulis(), pemimpinRingkas.mc, pertamaMs);
                 let st = "lewat";
@@ -762,7 +794,11 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
   let budget = MAKS_LABEL_PER_TICK;
   for (const row of perluLabel) {
     if (budget <= 0) break;
-    const tokens = JSON.parse(row.token_json) as TokenRingkas[];
+    // P1 (Astra 20260924-1711): label memakai snapshot BEKU saat deteksi (token, MC penyebut, pemimpin) — bukan token_json/pemimpin_ca
+    // yang terus diperbarui. Baris lama tanpa snapshot (sebelum migrasi 170) dilabel seperti dulu, ditandai beku:false.
+    const beku = !!row.token_awal_json;
+    const tokens = JSON.parse(row.token_awal_json ?? row.token_json) as TokenAwal[];
+    const pemimpinLabel = beku ? (row.pemimpin_awal_ca ?? null) : row.pemimpin_ca;
     const athX: Record<string, number | null> = {};
     let cukupBudget = true;
     for (const tk of tokens) {
@@ -776,7 +812,7 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
           if (info?.athPrice && info.price && info.mcap) athMc = (info.athPrice / info.price) * info.mcap;
         } catch (err) { logger.debug(`katalis: label ATH gagal untuk ${tk.ca} — ${String(err).slice(0, 120)}`); }
       }
-      athX[tk.ca] = athMc !== null && tk.mc && tk.mc > 0 ? athMc / tk.mc : null;
+      athX[tk.ca] = athMc !== null && tk.mc && tk.mc > 0 ? athXSesudahDeteksi(athMc, beku ? tk.athAwal ?? null : undefined, tk.mc) : null;
     }
     if (!cukupBudget) break; // sisa baris & token dicoba lagi tick berikut
     // pemenang: ATH× tertinggi, tapi hindari pool anomali (holder terakhir < ambang) kecuali semua kandidat anomali
@@ -786,7 +822,7 @@ export async function katalisTick(nowMs = Date.now(), deps: DepsKatalis = DEPS_K
       return !anomaliTerbukti({ holder: h }); // 25 Sep: holder tak diketahui (cadangan Gecko) bukan bukti anomali
     });
     const pemenangCa = (nonAnomali.length ? nonAnomali : kandidatPemenang)[0]?.[0] ?? null;
-    const hasil = { pemenangCa, athX, pemimpinMenang: pemenangCa !== null && pemenangCa === row.pemimpin_ca, labelPada: nowMs };
+    const hasil = { pemenangCa, athX, pemimpinCa: pemimpinLabel, pemimpinMenang: pemenangCa !== null && pemenangCa === pemimpinLabel, beku, labelPada: nowMs };
     db.prepare("UPDATE katalis_klaster SET hasil_json = ? WHERE id = ?").run(JSON.stringify(hasil), row.id);
     out.dilabel++;
   }
@@ -812,9 +848,11 @@ export function ringkasKatalis(nowMs = Date.now()): string {
   const xPemimpin: number[] = [];
   for (const r of rows) {
     try {
-      const h = JSON.parse(r.hasil_json) as { pemenangCa: string | null; pemimpinMenang: boolean; athX: Record<string, number | null> };
+      const h = JSON.parse(r.hasil_json) as { pemenangCa: string | null; pemimpinMenang: boolean; athX: Record<string, number | null>; pemimpinCa?: string | null };
       if (h.pemimpinMenang) menang++;
-      const x = r.pemimpin_ca ? h.athX[r.pemimpin_ca] : null;
+      // pemimpin yang DILABEL (beku saat deteksi), bukan pemimpin_ca terkini; label lama tanpa pemimpinCa → pemimpin_ca seperti dulu
+      const p = h.pemimpinCa !== undefined ? h.pemimpinCa : r.pemimpin_ca;
+      const x = p ? h.athX[p] : null;
       if (x !== null && x !== undefined && Number.isFinite(x)) xPemimpin.push(x);
     } catch { /* baris korup diabaikan */ }
   }

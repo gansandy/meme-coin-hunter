@@ -521,7 +521,9 @@ export function ringkasRisetNp(nowMs = Date.now()): string {
     // np_katalis v2 (24 Sep ±19:30, docs/riset/PRAREG-NP-KATALIS.md): posisi lama (pra-v2, banjir kartu JIRACHI)
     // TIDAK diubah, tapi dipisah di laporan — hanya CA pemimpin klaster berkeputusan "masuk" beralasan "v2:...".
     const v2Cas = arm === "np_katalis"
-      ? new Set((db.prepare("SELECT pemimpin_ca AS ca FROM katalis_klaster WHERE np_katalis_status = 'masuk' AND np_katalis_alasan LIKE 'v2:%'").all() as Array<{ ca: string }>).map((r) => r.ca))
+      // P1 (Astra 20260924-1711): CA posisi = np_katalis_ca (immutable, migrasi 170), bukan pemimpin_ca terkini yang bisa berganti
+      // sesudah masuk; baris sebelum migrasi 170 jatuh ke pemimpin_ca (tidak bisa direkonstruksi).
+      ? new Set((db.prepare("SELECT COALESCE(np_katalis_ca, pemimpin_ca) AS ca FROM katalis_klaster WHERE np_katalis_status = 'masuk' AND np_katalis_alasan LIKE 'v2:%'").all() as Array<{ ca: string }>).map((r) => r.ca))
       : null;
     const st: Record<string, number> = {};
     const peta = new Map<string, NilaiToken>();
