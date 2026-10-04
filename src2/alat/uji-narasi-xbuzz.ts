@@ -160,7 +160,10 @@ const deps: DepsNarasi = {
   ok("pesaing = Super Inu Robinhood dengan 2 KOL", JSON.parse(String(row.pesaing_json))[0]?.ca === RH_SI && JSON.parse(String(row.pesaing_json))[0]?.nKol === 2);
   const kartu = kirimNarasi[0] ?? "";
   ok("kartu HTML: judul NARASI MELEDAK, PEMIMPIN [SOLANA], CA <code>, tautan gmgn, KOL RugDalio @ MC beli, tiruan 6",
-    kartu.includes("NARASI MELEDAK") && kartu.includes("PEMIMPIN</b> [SOLANA]") && kartu.includes(`<code>${SOL_LAMA}</code>`) && kartu.includes(`gmgn.ai/sol/token/0xalpha_${SOL_LAMA}`) && kartu.includes("RugDalio @ $5.20M") && kartu.includes("dikecualikan: 6"), kartu);
+    kartu.includes("NARASI MELEDAK") && kartu.includes("PEMIMPIN</b> [SOLANA]") && kartu.includes(`<code>${SOL_LAMA}</code>`) && kartu.includes(`gmgn.ai/sol/token/0xalpha_${SOL_LAMA}`) && kartu.includes("RugDalio @ $5.20M") && kartu.includes("tiruan baru: 6 dari"), kartu);
+  // 5 Okt 2026 (boss): kembaran ikut dikirim — tiruan baru tampil dengan CA & tautan, pemimpin ditandai sementara
+  ok("kartu: kembaran (termasuk tiruan) tampil dengan CA + tautan GMGN; pemimpin 'sementara'", kartu.includes("kembaran (") && kartu.includes("🐑 tiruan baru · [SOLANA]")
+    && tiruan.slice(0, 4).every((c) => kartu.includes(`<code>${c}</code>`)) && kartu.includes("sementara — belum tentu menang"), kartu);
   ok("kartu: baris 𝕏 = riset agen menyusul (tanpa API), bukan 'sepi'", kartu.includes(BARIS_X_MENYUSUL) && !kartu.includes("sepi"));
   ok("kartu: thesis terekam masuk (handle + label rapor + waktu relatif, ≤160 huruf, HTML di-escape)",
     kartu.includes("📝 <b>thesis</b>") && kartu.includes("RugDalio ⭐bagus(n12) · 50 mnt lalu") && kartu.includes("&lt;b&gt;narrative&lt;/b&gt;") && !kartu.includes("x".repeat(170)), kartu);

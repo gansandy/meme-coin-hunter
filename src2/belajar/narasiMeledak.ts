@@ -175,13 +175,18 @@ export function urutKandidat(ks: KandidatNarasi[]): KandidatNarasi[] {
     || a.ca.localeCompare(b.ca));
 }
 
-export interface PilihanNarasi { pemimpin: KandidatNarasi | null; pesaing: KandidatNarasi[]; nTiruan: number; urut: KandidatNarasi[]; nHolderKecil?: number }
+export interface PilihanNarasi { pemimpin: KandidatNarasi | null; pesaing: KandidatNarasi[]; nTiruan: number; urut: KandidatNarasi[]; nHolderKecil?: number;
+  /** 5 Okt 2026 (boss: "harus dikirim juga kembarannya … belum tentu yang pemimpin menang, bisa balik arah"): SEMUA kandidat selain
+   *  pemimpin (pesaing, tiruan baru, holder kecil), urut sama dengan pemimpin — ditampilkan di kartu, tidak lagi hanya dihitung. */
+  kembaran?: KandidatNarasi[] }
 /** FUNGSI MURNI: pemimpin lintas chain. Tiruan baru dikecualikan (dihitung saja); tanpa kandidat non-tiruan → pemimpin null. */
 export function pilihPemimpinNarasi(ks: KandidatNarasi[], nowMs: number): PilihanNarasi {
   const bukan = ks.filter((k) => !tiruanBaru(k, nowMs));
   const layak = bukan.filter((k) => k.holder === null || k.holder >= AMBANG_NARASI.holderKandidatMin);
   const urut = urutKandidat(layak);
-  return { pemimpin: urut[0] ?? null, pesaing: urut.slice(1, 3), nTiruan: ks.length - bukan.length, urut, nHolderKecil: bukan.length - layak.length };
+  const pemimpin = urut[0] ?? null;
+  return { pemimpin, pesaing: urut.slice(1, 3), nTiruan: ks.length - bukan.length, urut, nHolderKecil: bukan.length - layak.length,
+    kembaran: urutKandidat(ks.filter((k) => !pemimpin || k.ca !== pemimpin.ca || k.chain !== pemimpin.chain)) };
 }
 
 // ---------- keputusan kartu ---------------------------------------------------------------------------------------
@@ -241,7 +246,7 @@ export function susunKartuNarasi(o: { pemicu: PemicuNarasi; jenis: JenisKartu; p
   const baris = [
     `${judul}: $${esc(pemicu.narasi)}`,
     `⚡ pemicu: ${pemicu.tokoh ? `@${esc(pemicu.tokoh)} · ` : ""}${xKunci ? `x.com/${esc(xKunci.slice(2).replace("/", "/status/"))} · ` : ""}klaster ${pemicu.nTokenJam} token baru/jam · chain ${pemicu.chains.map((c) => c.toUpperCase()).join("+")}`,
-    `👑 <b>PEMIMPIN</b> [${p.chain.toUpperCase()}] $${esc(p.simbol ?? "?")}${p.nama ? ` (${esc(p.nama)})` : ""}`,
+    `👑 <b>PEMIMPIN</b> [${p.chain.toUpperCase()}] ${esc(p.simbol ?? "?")}${p.nama ? ` (${esc(p.nama)})` : ""} · <i>sementara — belum tentu menang, bisa berbalik</i>`,
     `MC ${fmtUsd(p.mc)} · holder ${fmtAngka(p.holder)} · likuiditas ${fmtUsd(p.likuiditas)} · umur ${fmtUmur(p.lahir, nowMs)}${barisFee(p)}${anomaliNarasi(p) ? " · ⚠️ pool anomali" : ""}`,
     p.kol.length
       ? `👥 KOL beli 24 j (${p.kol.length}): ${p.kol.slice(0, 8).map((k) => `${esc(k.handle)}${o.kolBaru.includes(k.handle.toLowerCase()) ? " 🆕" : ""} @ ${fmtUsd(k.mc)}`).join(", ")}`
@@ -250,13 +255,19 @@ export function susunKartuNarasi(o: { pemicu: PemicuNarasi; jenis: JenisKartu; p
     `<code>${p.ca}</code>`,
     tautanGmgn(p.chain, p.ca),
   ];
-  if (pilihan.pesaing.length) {
-    baris.push("🥈 pesaing:");
-    for (const s of pilihan.pesaing) {
-      baris.push(`• [${s.chain.toUpperCase()}] $${esc(s.simbol ?? "?")} · MC ${fmtUsd(s.mc)} · holder ${fmtAngka(s.holder)} · lik ${fmtUsd(s.likuiditas)} · umur ${fmtUmur(s.lahir, nowMs)}${barisFee(s)}${s.kol.length ? ` · ${s.kol.length} KOL` : ""}${o.kolBaru.some((h) => s.kol.some((k) => k.handle.toLowerCase() === h)) ? " 🆕" : ""}\n  <code>${s.ca}</code> ${tautanGmgn(s.chain, s.ca)}`);
+  // 5 Okt 2026 (boss): SEMUA kembaran dikirim (pesaing 🥈, tiruan baru 🐑, holder sangat kecil) — pemimpin bisa berbalik
+  const kembaran = pilihan.kembaran ?? pilihan.pesaing;
+  if (kembaran.length) {
+    const MAKS = 8; // batas pesan Telegram 4096 huruf (kartu tanpa pemecah)
+    const pesaingCa = new Set(pilihan.pesaing.map((x) => x.chain + "|" + x.ca));
+    baris.push(`🐑 <b>kembaran (${kembaran.length})</b> — token bernama sama, urut terkuat:`);
+    for (const s of kembaran.slice(0, MAKS)) {
+      const tanda = pesaingCa.has(s.chain + "|" + s.ca) ? "🥈 " : tiruanBaru(s, nowMs) ? "🐑 tiruan baru · " : s.holder !== null && s.holder < AMBANG_NARASI.holderKandidatMin ? "⚠️ holder sangat kecil · " : "";
+      baris.push(`• ${tanda}[${s.chain.toUpperCase()}] ${esc(s.simbol ?? "?")} · MC ${fmtUsd(s.mc)} · holder ${fmtAngka(s.holder)} · lik ${fmtUsd(s.likuiditas)} · umur ${fmtUmur(s.lahir, nowMs)}${barisFee(s)}${s.kol.length ? ` · ${s.kol.length} KOL` : " · 0 KOL"}${o.kolBaru.some((h) => s.kol.some((k) => k.handle.toLowerCase() === h)) ? " 🆕" : ""}\n  <code>${s.ca}</code> ${tautanGmgn(s.chain, s.ca)}`);
     }
+    if (kembaran.length > MAKS) baris.push(`+${kembaran.length - MAKS} kembaran lain (lihat kartu katalis)`);
   }
-  baris.push(`🐑 tiruan baru dikecualikan: ${pilihan.nTiruan}`);
+  baris.push(`🐑 tiruan baru: ${pilihan.nTiruan} dari ${kembaran.length + 1} token`);
   baris.push(o.buzz);
   baris.push("<i>DATA, bukan saran beli. Paper $10 (50 % di 2×, sisa SL impas) dicatat untuk penilaian.</i>");
   return baris.join("\n");
