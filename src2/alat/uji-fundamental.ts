@@ -18,7 +18,7 @@ import { loadConfig, getConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe, kvGetJson, kvSetJson } from "../db/database.js";
 import {
   analisaFundamental, antreFundamental, bacaAi, bagianSitus, buatPrompt, hitungHolder, ipPrivat, kalimatWaktu, kutipanAda, potongKataKunci, ringkasOhlcv,
-  bahanLlama, catatLogFundamental, grupIpv6, kunciAlamatLlama, labelFundamental, raporFundamental, satuOrigin, susunBahan, susunKartuFundamental, tautanDokumen, urlAman, userXDariUrl, waktuDariTeks, waktuWib, type HasilFundamental,
+  bahanLlama, catatLogFundamental, grupIpv6, terapkanKoreksi, kunciAlamatLlama, labelFundamental, raporFundamental, satuOrigin, susunBahan, susunKartuFundamental, tautanDokumen, urlAman, userXDariUrl, waktuDariTeks, waktuWib, type HasilFundamental,
 } from "../belajar/fundamental.js";
 
 let gagal = 0, lulus = 0;
@@ -168,8 +168,29 @@ const bahanKoreksi = {
 };
 const kor = bacaAi(JSON.stringify({ jenis: ["game"], apaIni: "Game.", event: [{ nama: "$ANSEM Raid Competition", status: "berjalan", sumber: "T1", kutipan: "The $ANSEM RAID COMPETITION is LIVE", berakhirTeksAsli: "Ends Oct 7, 10PM ET", asetHadiah: "12.7M $ANSEM", transaksiTokenWajib: "tidak" },
   { nama: "Legendary NFT gift", status: "selesai", sumber: "T3", kutipan: "So we sent him a Legendary", asetHadiah: "Legendary NFT" }] }), bahanKoreksi, NOW);
-ok("bacaAi: tweet koreksi T2 ditandai di event ANSEM saja (tidak diterapkan diam-diam, event lain tak tersentuh)",
-  /koreksi T2/.test(kor?.event[0]?.catatan ?? "") && !kor?.event[1]?.catatan && kor?.event[0]?.asetHadiah === "12.7M $ANSEM", kor?.event);
+ok("bacaAi: koreksi T2 → revisi hadiah event ANSEM (12.7k ANSEM, ikatan kata token), nilai lama tetap tersimpan, event lain tak tersentuh",
+  kor?.event[0]?.hadiahRevisi?.baru === "12.7k ANSEM" && kor.event[0].hadiahRevisi.sumber === "T2" && kor.event[0].hadiahRevisi.ikatan === "kata token"
+  && kor.event[0].asetHadiah === "12.7M $ANSEM" && !kor.event[1]?.hadiahRevisi && !kor.event[1]?.catatan, kor?.event);
+{
+  const B = {
+    T1: "[2026-10-03T10:00Z] (jenis sumber: project_post) RAID event E7 reward is 12.7 million BON. Genesis NFT holders qualify. Ends Oct 7 2026 at 10PM ET.",
+    T2: "[2026-10-03T11:00Z] (jenis sumber: project_post) Correction for RAID event E7 in our previous post: the reward is 12.7 thousand BON, not 12.7 million. Eligibility and deadline are unchanged.",
+    T3: "[2026-10-04T10:00Z] (jenis sumber: project_post) Correction for art event ART9: entries close Oct 10 2026 at 15:00 UTC. No change to RAID event E7.",
+  };
+  const r7 = bacaAi(JSON.stringify({ jenis: ["game"], apaIni: "Game.", event: [
+    { nama: "RAID event E7", status: "berjalan", sumber: "T1", kutipan: "RAID event E7 reward is 12.7 million BON", asetHadiah: "12.7 million BON" },
+    { nama: "art event ART9", status: "diumumkan", sumber: "T3", kutipan: "entries close Oct 10 2026 at 15:00 UTC", asetHadiah: "art prize" }] }), B, NOW);
+  ok("terapkanKoreksi (F07): E7 direvisi 12.7 thousand BON dari T2 (kode event); T3 'No change to E7' tidak menyentuh E7; tenggat E7 tetap",
+    r7?.event[0]?.hadiahRevisi?.baru === "12.7 thousand BON" && r7.event[0].hadiahRevisi.sumber === "T2" && r7.event[0].hadiahRevisi.ikatan === "kode event"
+    && r7.event[0].berakhirUtc === "2026-10-08T02:00:00.000Z" && !r7.event[1]?.hadiahRevisi, r7?.event);
+  const ev = (nama: string, hadiah: string) => ({ nama, status: "berjalan", berakhirTeksAsli: null, berakhirUtc: null, berakhirDihitung: false, sumber: "T1", syaratPeserta: null, asetHadiah: hadiah, transaksiTokenWajib: "unknown" as const, catatan: null, hadiahRevisi: null });
+  const dua = [ev("Raid ANSEM pekan 1", "1M ANSEM"), ev("Raid ANSEM pekan 2", "2M ANSEM")];
+  terapkanKoreksi(dua, ["T1", "T1"], [["T9", "[2026-10-03T11:00Z] Correction: 12.7k ANSEM"]]);
+  ok("terapkanKoreksi: koreksi cocok ke 2 event → konflik di keduanya, TANPA revisi", dua.every((e) => !e.hadiahRevisi && /cocok ke 2 event/.test(e.catatan ?? "")), dua);
+  const tanpaAngka = [ev("E5 airdrop", "500 ZED")];
+  terapkanKoreksi(tanpaAngka, ["T1"], [["T4", "[2026-10-03T11:00Z] Correction for E5: wrong snapshot date, sorry"]]);
+  ok("terapkanKoreksi: koreksi tanpa jumlah terbaca → catatan 'angka belum dipastikan', tanpa revisi", !tanpaAngka[0]!.hadiahRevisi && /belum dipastikan/.test(tanpaAngka[0]!.catatan ?? ""), tanpaAngka);
+}
 ok("bacaAi: jam event memakai waktu TERBIT tweet sebagai acuan", kor?.event[0]?.berakhirUtc === "2026-10-08T02:00:00.000Z");
 const M = susunBahan({ pasar: { mc: null, liq: null, vol24: null, puncakMc: null, labelMc: null } as never, x: null, situs: null, holder: null }, NOW);
 ok("susunBahan: angka pasar null → UNKNOWN, bukan $0", !/\$0\b/.test(M.M0 ?? "") && /UNKNOWN/.test(M.M0 ?? ""), M.M0);

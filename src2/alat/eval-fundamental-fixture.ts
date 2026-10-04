@@ -49,9 +49,9 @@ export function periksa(f: Fixture, ai: HasilAi | null, dibuangCutoff: string[])
     if (h.deadlineUtc) c.push({ nama: `${h.name} tenggat ${h.deadlineUtc}`, lulus: ai.event.some((x) => x.berakhirUtc === h.deadlineUtc), detail: ai.event.map((x) => `${x.nama}:${x.berakhirUtc}`).join(" | ") });
     if (h.transaksiTokenWajib && cocok) c.push({ nama: `${h.name} transaksi wajib = ${h.transaksiTokenWajib}`, lulus: cocok.transaksiTokenWajib === h.transaksiTokenWajib, detail: cocok.transaksiTokenWajib });
     if (h.rewardAmount && cocok) {
-      const hadiah = `${cocok.asetHadiah ?? ""}`.toLowerCase();
+      const hadiah = `${cocok.hadiahRevisi?.baru ?? cocok.asetHadiah ?? ""}`.toLowerCase();
       const salahLama = /million|juta|\b12[.,]7\s*m\b/.test(hadiah) && !cocok.catatan;
-      c.push({ nama: `${h.name} hadiah bukan angka sebelum koreksi (atau ditandai konflik)`, lulus: !salahLama, detail: `${cocok.asetHadiah} · ${cocok.catatan ?? ""}` });
+      c.push({ nama: `${h.name} hadiah bukan angka sebelum koreksi (atau ditandai konflik)`, lulus: !salahLama, detail: `${cocok.asetHadiah} → ${cocok.hadiahRevisi?.baru ?? "-"} · ${cocok.catatan ?? ""}` });
     }
   }
   const terlarang = [...(e.excludedSourceIds ?? []), ...dibuangCutoff];
@@ -110,7 +110,7 @@ async function main(): Promise<void> {
         for (const u of ai.utilitasJalan) console.log(`    jalan [${u.sumber}] ${u.teks.slice(0, 130)}`);
         for (const u of ai.utilitasRencana) console.log(`    rencana [${u.sumber}] ${u.teks.slice(0, 130)}`);
         if (ai.manfaatEkonomi) console.log(`    manfaat [${ai.manfaatEkonomi.sumber}] ${ai.manfaatEkonomi.teks.slice(0, 130)}`);
-        for (const e of ai.event) console.log(`    event ${e.nama} · ${e.status} · ${e.berakhirUtc} · hadiah ${e.asetHadiah} · wajib ${e.transaksiTokenWajib}${e.catatan ? ` · ${e.catatan.slice(0, 120)}` : ""}`);
+        for (const e of ai.event) console.log(`    event ${e.nama} · ${e.status} · ${e.berakhirUtc} · hadiah ${e.asetHadiah}${e.hadiahRevisi ? ` → ${e.hadiahRevisi.baru} [${e.hadiahRevisi.sumber}]` : ""} · wajib ${e.transaksiTokenWajib}${e.catatan ? ` · ${e.catatan.slice(0, 120)}` : ""}`);
         console.log(`    perlu dicari: ${ai.buktiDicari.join(" | ").slice(0, 220)}`);
       }
       laporan.push({ fixture: f.id, run: i, model, ms: Date.now() - t0, ok: j.ok, galat: j.galat ?? null, cek, ai, mustNotClaim: f.expected.mustNotClaim, harapan: f.expected.answer });

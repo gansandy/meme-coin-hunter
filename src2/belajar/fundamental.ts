@@ -59,6 +59,8 @@ export interface KlaimAi { teks: string; sumber: string; kutipan: string; status
 export interface EventAi {
   nama: string; status: string; berakhirTeksAsli: string | null; berakhirUtc: string | null; berakhirDihitung: boolean; sumber: string | null;
   syaratPeserta: string | null; asetHadiah: string | null; transaksiTokenWajib: "ya" | "tidak" | "unknown"; catatan: string | null;
+  /** revisi hadiah dari tweet koreksi proyek yang merujuk event ini secara eksplisit (kode event / kata token tunggal); null = tidak ada */
+  hadiahRevisi?: { baru: string; sumber: string; ikatan: "kode event" | "kata token" } | null;
 }
 export interface HasilAi {
   jenis: string[]; apaIni: string; narasi: string | null; klaim: KlaimAi[];
@@ -657,6 +659,44 @@ const waktuTerbit = (teks: string | undefined): number | null => {
   return m ? Date.parse(`${m[1]}:00Z`) : null;
 };
 
+const bersihMeta = (t: string) => t.replace(/^\[[^\]]+\]\s*(\([^)]*\)\s*)?/, "");
+const RE_JUMLAH = /(\d+(?:[.,]\d+)?)\s*(k|m|b|thousand|million|billion|rb|ribu|juta|jt)?\s*\$?([A-Za-z][A-Za-z0-9]{1,11})\b/gi;
+/**
+ * Koreksi tweet proyek → revisi hadiah per event (tinjauan Astra 21:03: eventId lokal + revisi per field; jangan memilih angka terbaru
+ * begitu saja, jangan mengoreksi semua event sekaligus). Pengikatan: (1) kode event (E7, ART9) yang disebut tweet koreksi, KECUALI yang
+ * berada dalam "no change to …"; (2) bila tweet tanpa kode event: kata token hadiah (mis. ANSEM). Tepat satu event cocok → revisi
+ * diterapkan bila jumlah+token terbaca (token harus sama dengan token hadiah); > 1 event cocok → konflik (catatan, tanpa revisi);
+ * jumlah tak terbaca → catatan "angka belum dipastikan". Tenggat/syarat TIDAK diubah oleh koreksi hadiah.
+ */
+export function terapkanKoreksi(event: EventAi[], sumberEvent: Array<string | null>, koreksi: Array<[string, string]>): void {
+  for (const [id, mentah] of koreksi) {
+    const t = bersihMeta(mentah);
+    const kecuali = new Set([...t.matchAll(/no change(?:s)? to ([^.]*)/gi)].flatMap((m) => [...kodeEvent(m[1]!)]));
+    const kodeT = new Set([...kodeEvent(t)].filter((k) => !kecuali.has(k)));
+    let cocok: number[] = [];
+    let ikatan: "kode event" | "kata token" = "kode event";
+    if (kodeT.size) cocok = event.map((e, i) => ({ e, i })).filter(({ e }) => [...kodeEvent(e.nama)].some((k) => kodeT.has(k))).map(({ i }) => i);
+    else {
+      ikatan = "kata token";
+      const kataT = kataInti(t);
+      cocok = event.map((e, i) => ({ e, i })).filter(({ e }) => [...kataInti(`${e.nama} ${e.asetHadiah ?? ""}`)].some((w) => kataT.has(w))).map(({ i }) => i);
+    }
+    cocok = cocok.filter((i) => sumberEvent[i] !== id);
+    if (!cocok.length) continue;
+    if (cocok.length > 1) {
+      for (const i of cocok) event[i]!.catatan = `koreksi ${id} cocok ke ${cocok.length} event — hadiah belum terkonfirmasi: "${t.slice(0, 100)}"`;
+      continue;
+    }
+    const e = event[cocok[0]!]!;
+    const tokenHadiah = new Set((`${e.asetHadiah ?? ""} ${e.nama}`.match(/[A-Za-z][A-Za-z0-9]{1,11}/g) ?? []).map((w) => w.toLowerCase()));
+    const jumlah = [...t.matchAll(RE_JUMLAH)].find((m) => tokenHadiah.has(m[3]!.toLowerCase()) && !/^(not|bukan)$/i.test(m[3]!));
+    if (jumlah) {
+      e.hadiahRevisi = { baru: `${jumlah[1]}${jumlah[2] ? (jumlah[2].length === 1 ? jumlah[2] : ` ${jumlah[2]}`) : ""} ${jumlah[3]}`, sumber: id, ikatan };
+      e.catatan = null;
+    } else e.catatan = `ada tweet koreksi ${id} yang menyebut event/hadiah ini — angka belum dipastikan: "${t.slice(0, 100)}"`;
+  }
+}
+
 /** FUNGSI MURNI: jawaban AI → HasilAi tervalidasi, atau null bila bukan objek sahih / tanpa jenis & apaIni ({} ditolak). Pengaman:
  *  - klaim/utilitas/manfaat/ke-depan: sumber DIKENAL + kutipan utuh + angka penting cocok kutipan; gagal = dibuang (dihitung `dibuang`)
  *  - status "teramati" HANYA untuk bahan M0 (diukur kode); selain itu "diklaim" — label dari LLM diabaikan
@@ -691,6 +731,7 @@ export function bacaAi(teks: string, bahan: Record<string, string> | null = null
   if (typeof j.manfaatEkonomi === "string" && s(j.manfaatEkonomi)) dibuang++; // teks bebas tanpa sumber tidak dipakai
   const koreksi = Object.entries(B).filter(([id, t]) => id.startsWith("T") && /\b(correction|corrected|koreksi|ralat|typo)\b/i.test(t));
   const event: EventAi[] = [];
+  const sumberEvent: Array<string | null> = [];
   for (const e of (Array.isArray(j.event) ? j.event : []).filter((x): x is Record<string, unknown> => !!x && typeof x === "object")) {
     const sumber = s(e.sumber);
     let asli = s(e.berakhirTeksAsli);
@@ -704,8 +745,6 @@ export function bacaAi(teks: string, bahan: Record<string, string> | null = null
     let asetHadiah = s(e.asetHadiah);
     if (bahan && asetHadiah && sumber && !angkaCocok(asetHadiah, B[sumber] ?? "")) { asetHadiah = "angka hadiah tidak cocok dengan sumber — belum terkonfirmasi"; dibuang++; }
     const nama = s(e.nama) ?? "event";
-    const kata = kataInti(`${nama} ${asetHadiah ?? ""}`);
-    const kor = koreksi.find(([id, t]) => id !== sumber && [...kataInti(t)].some((w) => kata.has(w)));
     const acuan = waktuTerbit(sumber ? B[sumber] : undefined) ?? acuanMs;
     // cadangan tanpa AI: kutipan waktu AI ditolak/kosong → kalimat waktu (ends/until/berakhir…) dari sumber event itu sendiri
     let acuanAsli = acuan;
@@ -734,9 +773,11 @@ export function bacaAi(teks: string, bahan: Record<string, string> | null = null
     event.push({
       nama, status, berakhirTeksAsli: asli, berakhirUtc, berakhirDihitung: !!dihitung, sumber,
       syaratPeserta: s(e.syaratPeserta), asetHadiah, transaksiTokenWajib: (tw === "ya" ? "ya" : tw === "tidak" ? "tidak" : "unknown") as EventAi["transaksiTokenWajib"],
-      catatan: kor ? `ada tweet koreksi ${kor[0]} yang menyebut event/hadiah ini — angka belum dipastikan: "${kor[1].replace(/^\[[^\]]+\]\s*(\([^)]*\)\s*)?/, "").slice(0, 100)}"` : s(e.catatan),
+      catatan: s(e.catatan), hadiahRevisi: null,
     });
+    sumberEvent.push(sumber);
   }
+  terapkanKoreksi(event, sumberEvent, koreksi);
   return {
     jenis, apaIni, narasi: s(j.narasi), klaim: klaimDari(j.klaim), utilitasJalan, utilitasRencana, manfaatEkonomi,
     event, keDepan: klaimDari(j.keDepan), pembatalTesis: arr(j.pembatalTesis), buktiDicari: arr(j.buktiDicari), risiko: arr(j.risiko),
@@ -800,7 +841,8 @@ export function susunKartuFundamental(h: HasilFundamental, nowMs: number): strin
       const wajib = e.transaksiTokenWajib === "ya" ? "✅ ya" : e.transaksiTokenWajib === "tidak" ? "❌ tidak" : "❔ tidak jelas";
       b.push(`🏁 <b>${esc(pendek(e.nama, 60))}</b> (${esc(e.status)}) — berakhir ${w ?? "tidak disebut"}${asal}${e.sumber ? ` [${esc(e.sumber)}]` : ""}`);
       if (e.catatan) b.push(`   ⚠️ ${esc(pendek(e.catatan, 200))}`);
-      b.push(`   syarat: ${esc(pendek(e.syaratPeserta ?? "?", 90))} · hadiah: ${esc(pendek(e.asetHadiah ?? "?", 90))} · wajib transaksi $${esc(p?.sym ?? "token")}: ${wajib}`);
+      const hadiahTeks = e.hadiahRevisi ? `${esc(pendek(e.asetHadiah ?? "?", 60))} → dikoreksi ${esc(e.hadiahRevisi.baru)} [${esc(e.hadiahRevisi.sumber)}, ${e.hadiahRevisi.ikatan}]` : esc(pendek(e.asetHadiah ?? "?", 90));
+      b.push(`   syarat: ${esc(pendek(e.syaratPeserta ?? "?", 90))} · hadiah: ${hadiahTeks} · wajib transaksi $${esc(p?.sym ?? "token")}: ${wajib}`);
     }
     if (a.keDepan.length) b.push(`🚀 <b>Ke depan</b>: ${a.keDepan.slice(0, 3).map((k) => `${esc(pendek(k.teks, 120))}${sumberTeks(k)}`).join("; ")}`);
     if (a.pembatalTesis.length) b.push(`🛑 <b>Pembatal tesis</b>: ${esc(a.pembatalTesis.slice(0, 3).map((x) => pendek(x, 120)).join("; "))}`);
