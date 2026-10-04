@@ -52,7 +52,9 @@ function dompetTape(db: Database.Database, handle: string, chain: string): strin
   const k = `${chain}|${handle}`, now = Date.now(), c = cacheDompetTape.get(k);
   if (c && now - c.pada < TTL_DOMPET_TAPE_MS) return c.w;
   let w: string[] = [];
-  try { w = (db.prepare("SELECT DISTINCT wallet_chain w FROM dt_tape WHERE handle = ? AND chain = ? AND wallet_chain IS NOT NULL LIMIT 3").all(handle, chain) as Array<{ w: string }>).map((r) => r.w); }
+  // 5 Okt 2026 (log server: 16× SQL LAMBAT, total 11,6 dtk/±2,5 j): DISTINCT memindai SEMUA baris handle (dt_tape 1,6 jt baris) + B-tree sementara.
+  // Kini 300 baris TERBARU lewat indeks (handle, ts DESC) — berhenti cepat — lalu 3 wallet unik terbaru diambil di JS.
+  try { w = [...new Set((db.prepare("SELECT wallet_chain w FROM dt_tape WHERE handle = ? AND chain = ? AND wallet_chain IS NOT NULL ORDER BY ts DESC LIMIT 300").all(handle, chain) as Array<{ w: string }>).map((r) => r.w))].slice(0, 3); }
   catch { return []; } // tabel belum ada / galat: jangan di-cache
   cacheDompetTape.set(k, { pada: now, w });
   if (cacheDompetTape.size > 2_000) for (const [kk, v] of cacheDompetTape) if (now - v.pada >= TTL_DOMPET_TAPE_MS) cacheDompetTape.delete(kk);

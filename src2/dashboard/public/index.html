@@ -1569,13 +1569,25 @@ function statusApi(ok, pesan) {
   pesanApiGagal = pesan;
   spandukGagal("⚠ Dashboard tidak mendapat data: " + pesan + " — dicoba lagi otomatis tiap 30 detik; kalau tetap, muat ulang halaman.");
 }
+// 5 Okt 2026 (Astra, review FE berat P1): fetch tanpa batas waktu bisa menggantung selamanya dan menahan pemuatan berikutnya.
+// Batas: GET 25 dtk, POST 60 dtk; signal pemanggil (bila ada) ikut membatalkan. Habis waktu = galat jelas, bukan angka nol.
 const api = async (p, o) => {
-  let r;
-  try { r = await fetch("/api/v2/" + p, o); }
-  catch (e) { statusApi(false, "tidak bisa menghubungi bot (mungkin sedang restart)"); throw e; }
-  if (!r.ok) { statusApi(false, r.status === 401 ? "sesi login habis — muat ulang halaman dan masukkan sandi lagi" : "bot menjawab HTTP " + r.status + " (mungkin sedang restart)"); throw new Error("HTTP " + r.status + " " + p); }
-  statusApi(true);
-  return r.json();
+  const batasMs = o && o.method && o.method !== "GET" ? 60000 : 25000;
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), batasMs);
+  if (o && o.signal) o.signal.addEventListener("abort", () => ac.abort(), { once: true });
+  try {
+    let r;
+    try { r = await fetch("/api/v2/" + p, { ...(o ?? {}), signal: ac.signal }); }
+    catch (e) {
+      const habis = ac.signal.aborted && !(o && o.signal && o.signal.aborted);
+      statusApi(false, habis ? "bot lambat menjawab (> " + batasMs / 1000 + " dtk: " + p.split("?")[0] + ")" : "tidak bisa menghubungi bot (mungkin sedang restart)");
+      throw habis ? new Error("waktu habis " + batasMs / 1000 + " dtk: " + p.split("?")[0]) : e;
+    }
+    if (!r.ok) { statusApi(false, r.status === 401 ? "sesi login habis — muat ulang halaman dan masukkan sandi lagi" : "bot menjawab HTTP " + r.status + " (mungkin sedang restart)"); throw new Error("HTTP " + r.status + " " + p); }
+    const j = await r.json();
+    statusApi(true);
+    return j;
+  } finally { clearTimeout(t); }
 };
 const usd = (n, d = 0) => n == null ? "—" : (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("id-ID", { maximumFractionDigits: d });
 const laluKapan = (ts) => { if (!ts) return "—"; const m = (Date.now() - ts) / 60000; return m < 1 ? "< 1 mnt" : m < 60 ? Math.round(m) + " mnt" : m < 1440 ? (m / 60).toFixed(1) + " jam" : (m / 1440).toFixed(1) + " hari"; };
@@ -4471,11 +4483,20 @@ async function muatBeliRingkasan() {
   if (!d.childElementCount) d.append(kerangkaMuat());
   let r;
   try { r = await api("wallet/gabung?filter=bagus&chain=semua"); }
-  catch (e) { dataOtak.wg = null; dataOtak.wgGagal = true; gambarOtak(); bersih(d).append(kotakGalat("Beli wallet tidak termuat: " + (e && e.message ? e.message : e), muatBeliRingkasan)); return; }
+  catch (e) {
+    dataOtak.wgGagal = true; gambarOtak();
+    // 5 Okt 2026 (Astra): gagal/waktu habis → data sebelumnya TETAP tampil dengan peringatan di judul (bukan dikosongkan)
+    if (dataBeliTerakhir) { bersih($("#umurBeliWallet")).append(st("warn", "gagal memuat ulang — data " + laluKapan(dataBeliTerakhir.pada) + " lalu")); return; }
+    dataOtak.wg = null; bersih(d).append(kotakGalat("Beli wallet tidak termuat: " + (e && e.message ? e.message : e), muatBeliRingkasan)); return;
+  }
   dataOtak.wg = r; dataOtak.wgGagal = false; gambarOtak();
-  bersih($("#umurBeliWallet")).append(umurData(r.pada, "dihitung", 10));
+  const umurB = bersih($("#umurBeliWallet"));
+  umurB.append(umurData(r.pada, "dihitung", 10));
+  if (r.basi) umurB.append(el("span", { class: "meta", style: "margin-left:6px" }, "· menghitung ulang di belakang…"));
+  // 5 Okt 2026 (Astra P2): roster di-cache 5 mnt di server — data yang sama tidak digambar ulang tiap 30 dtk
+  const samaDenganTadi = dataBeliTerakhir && dataBeliTerakhir.pada === r.pada && dataBeliTerakhir.chain === r.chain && dataBeliTerakhir.filter === r.filter;
   dataBeliTerakhir = r;
-  gambarBeli();
+  if (!samaDenganTadi) gambarBeli();
 }
 function gambarBeli() {
   const d = $("#ringkasBeliWallet"), r = dataBeliTerakhir;
@@ -4635,8 +4656,13 @@ function teksKonfluensi(a) {
   if (n >= 2) return el("span", { class: "konf-kuat", title: n + " KOL berbeda membeli token ini dalam 2 jam" }, "🧲 " + n + " KOL · " + (a.n_beli_2j ?? n) + " beli");
   return el("span", { class: "redup-teks" }, n === 1 ? (a.arah === "beli" ? "hanya dia" : "1 KOL beli") : "belum ada KOL beli");
 }
+let tandaAlertTerakhir = null;
 function gambarAlertKol(daftarBaru) {
-  if (daftarBaru) dataAlertTerakhir = daftarBaru;
+  if (daftarBaru) {
+    const tanda = JSON.stringify(daftarBaru);
+    if (tanda === tandaAlertTerakhir) return; // data sama → tidak digambar ulang
+    tandaAlertTerakhir = tanda; dataAlertTerakhir = daftarBaru;
+  }
   const da = bersih($("#utamaAlert")), semua = dataAlertTerakhir;
   const slot = $("#chainAlertKol");
   if (slot) bersih(slot).append(tabChainPil(saringAlert.chain, (c) => { saringAlert.chain = c; saringAlert.semua = false; gambarAlertKol(); }, "saring chain alert KOL"));
@@ -4711,7 +4737,11 @@ function isiLaciAlert(a) {
 }
 
 // ---- Thesis KOL 6 jam ----
+let tandaThesisTerakhir = null;
 function gambarThesisKol(daftar) {
+  const tanda = JSON.stringify(daftar);
+  if (tanda === tandaThesisTerakhir) return;
+  tandaThesisTerakhir = tanda;
   const dt = bersih($("#utamaThesis"));
   if (!daftar.length) { dt.append(el("div", { class: "kosong-teks" }, teksKosongJob("thesis-kol", "Tidak ada thesis copyfomo dalam 6 jam terakhir.", "thesis"))); return; }
   tabelPindai(dt, [
@@ -4741,7 +4771,11 @@ function gambarThesisKol(daftar) {
 const namaSumberSinyal = (s) => String(s).startsWith("runner-watch:") ? "Runner · " + String(s).slice(13) : s === "conviction" ? "💎 Conviction"
   : s === "alpha-konfluensi" ? "🧲 Konfluensi alpha" : s === "fomo-konfluensi" ? "🧲 Konfluensi copyfomo" : String(s);
 const selKali = (x) => el("span", { class: "sel-atas", style: "color:" + warnaKali(x) + ";font-weight:700" }, x == null ? "—" : Number(x).toFixed(2).replace(".", ",") + "×");
+let tandaKonvTerakhir = null;
 function gambarSinyalKonv(daftar) {
+  const tanda = JSON.stringify(daftar);
+  if (tanda === tandaKonvTerakhir) return;
+  tandaKonvTerakhir = tanda;
   const ds = bersih($("#utamaSinyal"));
   if (!daftar.length) { ds.append(el("div", { class: "kosong-teks" }, teksKosongJob("conviction", "Tidak ada kartu KANDIDAT/ENTRY, conviction, atau konfluensi dalam 24 jam.", "conviction"))); return; }
   tabelPindai(ds, [
@@ -4816,28 +4850,42 @@ function catatanLainnya() {
 }
 
 // 3 Okt 2026: tidak bertumpuk — server 1 core bisa menjawab > 30 dtk; muat() yang dipanggil saat masih berjalan dijadwalkan SEKALI sesudahnya
-let muatBerjalan = null, muatLagi = false;
+// 5 Okt 2026 (Astra, review FE berat P1): dulu satu muatBerjalan global — pindah halaman saat halaman lama masih memuat = halaman baru
+// MENUNGGU pekerjaan lama. Kini per halaman: muat() untuk halaman yang SAMA tetap tidak bertumpuk (dijadwalkan sekali sesudahnya),
+// halaman lain langsung dimulai. Kepala (/ringkasan) dan data halaman dimuat bersamaan.
+let muatBerjalan = null, muatBerjalanHal = null, muatLagi = false;
 function muat() {
-  if (muatBerjalan) { muatLagi = true; return muatBerjalan; }
-  muatBerjalan = muatSekali().finally(() => { muatBerjalan = null; if (muatLagi) { muatLagi = false; muat(); } });
-  return muatBerjalan;
+  const h = halAktif();
+  if (muatBerjalan && muatBerjalanHal === h) { muatLagi = true; return muatBerjalan; }
+  muatLagi = false;
+  const p = muatSekali(h).finally(() => {
+    if (muatBerjalan !== p) return; // sudah digantikan pemuatan halaman lain
+    muatBerjalan = null; muatBerjalanHal = null;
+    if (muatLagi) { muatLagi = false; muat(); }
+  });
+  muatBerjalan = p; muatBerjalanHal = h;
+  return p;
 }
-async function muatSekali() {
+async function muatSekali(h) {
   try {
-    const r = await muatKepala();
-    catatanLainnya();
-    const h = halAktif();
-    if (h === "ringkasan" || h === "narasi") await muatUtama(); // Narasi & Early memakai data /api/v2/utama yang sama
-    else if (h === "keputusan") await muatKeputusan();
-    else if (h === "early") await muatEarly();
-    else if (h === "dagang") await muatDagang(r);
-    else if (h === "cek") await muatCek();
-    else if (h === "runner") await muatRunner();
-    else if (h === "wallet") await muatWallet();
-    else if (h === "mikro") await muatMikro(); // hanya bila dibuka dari Lainnya / #mikro
-    else if (h === "agen") await muatAgen();
-    else if (h === "pengaturan") await muatPengaturan();
-    else if (h === "pantauan") await muatPantauan();
+    const pk = muatKepala();
+    pk.then(() => catatanLainnya(), () => undefined);
+    const ph = (async () => {
+      if (h === "ringkasan" || h === "narasi") await muatUtama(); // Narasi & Early memakai data /api/v2/utama yang sama
+      else if (h === "keputusan") await muatKeputusan();
+      else if (h === "early") await muatEarly();
+      else if (h === "dagang") await muatDagang(await pk);
+      else if (h === "cek") await muatCek();
+      else if (h === "runner") await muatRunner();
+      else if (h === "wallet") await muatWallet();
+      else if (h === "mikro") await muatMikro(); // hanya bila dibuka dari Lainnya / #mikro
+      else if (h === "agen") await muatAgen();
+      else if (h === "pengaturan") await muatPengaturan();
+      else if (h === "pantauan") await muatPantauan();
+    })();
+    const hasil = await Promise.allSettled([pk, ph]);
+    const gagal = hasil.find((x) => x.status === "rejected");
+    if (gagal) throw gagal.reason;
     spandukGagal(null);
   } catch (e) {
     console.error(e);
@@ -4848,7 +4896,14 @@ async function muatSekali() {
 // ikon 3D kepala panel: pasang sekarang (panel statis) + tiap kali renderer menambah panel. Penanda data-ik3d → tiap kepala diproses
 // sekali; mutasi akibat ikon sendiri tidak menemukan kepala baru → tidak berputar.
 pasangIkonPanel(document);
-new MutationObserver(() => pasangIkonPanel($("#isi"))).observe($("#isi"), { childList: true, subtree: true });
+new MutationObserver((daftarMut) => {
+  // 5 Okt 2026 (Astra P2): dulu tiap mutasi (termasuk teks angka beranimasi) memindai seluruh #isi; kini hanya elemen yang ditambahkan
+  for (const m of daftarMut) for (const n of m.addedNodes) {
+    if (n.nodeType !== 1) continue;
+    if (n.classList.contains("panel-kepala")) pasangIkonPanel(n.parentElement ?? n);
+    else if (n.querySelector(".panel-kepala")) pasangIkonPanel(n);
+  }
+}).observe($("#isi"), { childList: true, subtree: true });
 // halaman awal: tautan #cek=<chain>:<ca> (Telegram) → #<halaman> → halaman terakhir di browser ini → Ringkasan
 pilihHal(bacaHashCek() ? "cek" : namaHal(location.hash.slice(1)) ?? bacaHalTersimpan() ?? "ringkasan", true);
 muat();

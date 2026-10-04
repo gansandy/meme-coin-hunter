@@ -854,7 +854,10 @@ export async function skorTick(nowMs: number, db: Database.Database = getDb()): 
 function walletHandle(db: Database.Database, handle: string, chain: string): string[] {
   const w = new Set<string>();
   for (const r of db.prepare("SELECT wallet FROM fomo_wallet WHERE handle = ? AND chain = ?").all(handle, chain) as Array<{ wallet: string }>) w.add(normAlamat(chain, r.wallet));
-  for (const r of db.prepare("SELECT DISTINCT wallet_chain w FROM dt_tape WHERE handle = ? AND chain = ? LIMIT 5").all(handle, chain) as Array<{ w: string | null }>) if (r.w) w.add(normAlamat(chain, r.w));
+  // 5 Okt 2026: 300 baris terbaru lewat indeks (handle, ts DESC), bukan DISTINCT atas semua baris handle (SQL LAMBAT di log server)
+  const dariTape = new Set<string>();
+  for (const r of db.prepare("SELECT wallet_chain w FROM dt_tape WHERE handle = ? AND chain = ? AND wallet_chain IS NOT NULL ORDER BY ts DESC LIMIT 300").all(handle, chain) as Array<{ w: string }>) { if (dariTape.size >= 5) break; dariTape.add(normAlamat(chain, r.w)); }
+  for (const x of dariTape) w.add(x);
   return [...w];
 }
 

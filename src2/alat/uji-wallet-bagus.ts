@@ -12,7 +12,7 @@ import Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe, kvSetJson } from "../db/database.js";
 import {
-  bacaKonteksKol, beliTerakhirWallet, daftarWalletBagus, kumpulkanWalletGabung, pnl30Wallet, teksWalletGabung, _resetCacheWalletGabung, usdId, pctId, umurBukti,
+  bacaKonteksKol, beliTerakhirWallet, daftarWalletBagus, kumpulkanWalletGabung, kumpulkanWalletGabungAsync, pnl30Wallet, teksWalletGabung, _resetCacheWalletGabung, usdId, pctId, umurBukti,
 } from "../belajar/walletBagus.js";
 import { _resetCachePenilai, handleKeRoster, muatKonteks, rosterBagus, vonisHandle } from "../belajar/penilaiWalletTelegram.js";
 import { normWallet, ringkasWallet, simpanKontrak, type TokenHoldings } from "../belajar/nilaiDompetChain.js";
@@ -147,6 +147,14 @@ const semuaBelum = (ws: Array<{ penilaian?: { vonis: string; rinci?: unknown } }
   const c = kumpulkanWalletGabung({ filter: "bagus", chain: "semua", nowMs: NOW + M }, d);
   ok("cache 5 mnt: panggilan kedua dariCache", c.dariCache === true && r.dariCache === false);
   ok("cache kedaluwarsa sesudah 5 mnt", kumpulkanWalletGabung({ filter: "bagus", chain: "semua", nowMs: NOW + 6 * M }, d).dariCache === false);
+  // 5 Okt 2026 (Astra P1): versi async dicicil — isi sama dengan sinkron, satu perhitungan per kunci, bolehBasi → cache lama + tanda basi
+  _resetCacheWalletGabung();
+  const [a1, a2] = await Promise.all([kumpulkanWalletGabungAsync({ filter: "bagus", chain: "semua", nowMs: NOW }, d), kumpulkanWalletGabungAsync({ filter: "bagus", chain: "semua", nowMs: NOW }, d)]);
+  ok("async: isi sama dengan sinkron; dua permintaan bersamaan berbagi satu perhitungan", a1 === a2 && a1.dariCache === false && JSON.stringify(a1.wallet.map((w) => w.kunci)) === JSON.stringify(r.wallet.map((w) => w.kunci)) && a1.beli24j.length === r.beli24j.length);
+  const basi = await kumpulkanWalletGabungAsync({ filter: "bagus", chain: "semua", nowMs: NOW + 6 * M, bolehBasi: true }, d);
+  ok("async bolehBasi: cache kedaluwarsa → data lama SEGERA dengan basi=true & pada lama (umur jujur)", basi.basi === true && basi.pada === NOW && basi.dariCache === true, { basi: basi.basi, pada: basi.pada });
+  const baru = await kumpulkanWalletGabungAsync({ filter: "bagus", chain: "semua", nowMs: NOW + 6 * M }, d);
+  ok("async: sesudah perhitungan belakang selesai, cache segar terpakai (pada baru)", baru.pada === NOW + 6 * M && !baru.basi, baru.pada);
   const k = kumpulkanWalletGabung({ filter: "kol", chain: "semua", nowMs: NOW }, d);
   ok("filter kol: wallet ber-konteks KOL (KolTanpaBukti, rosterguy, KolA, PnlBagus) — pilihan tanpa handle KOL tidak", k.wallet.some((w) => w.wallet === TANPA_BUKTI && !w.bagus) && k.wallet.some((w) => w.nama === "rosterguy") && !k.wallet.some((w) => w.wallet === PILIHAN_KV), k.wallet.map((w) => w.nama));
   const s = kumpulkanWalletGabung({ filter: "semua", chain: "bsc", nowMs: NOW }, d);

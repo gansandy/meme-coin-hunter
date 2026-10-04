@@ -32,7 +32,7 @@ import { papanSinyal } from "../belajar/sinyal.js";
 import { chainSah, formatTeksCekV2, kumpulkanCekTokenRinci, pantauTokenManual, pecahTeksTelegram, statusKolektorMikro, type ObjekCek } from "../belajar/cekToken.js";
 import { AKSI_KARTU, SARING_KARTU, daftarKartu, type SaringKartu } from "../belajar/kartuLog.js";
 import { bacaSosialCache, cekSosialToken } from "../belajar/sosialToken.js";
-import { beliTerakhirWallet, daftarWalletBagus, kumpulkanWalletGabung, petaTraderId, pnl30Wallet, type WalletGabung } from "../belajar/walletBagus.js";
+import { beliTerakhirWallet, daftarWalletBagus, kumpulkanWalletGabungAsync, petaTraderId, pnl30Wallet, type WalletGabung } from "../belajar/walletBagus.js";
 import { barisVolumeToken } from "../fakta/volumeTape.js";
 import { kunciCa } from "../pipa/identitas.js";
 import { ringkasJob } from "../scheduler.js";
@@ -334,6 +334,11 @@ export async function buatApp() {
       }
     });
   }
+  // 5 Okt 2026 (Astra, review FE berat): request API ≥ 1,5 dtk dicatat (url tanpa query, ms) — bukti terukur, bukan tebakan
+  app.addHook("onResponse", async (req, reply) => {
+    const ms = Math.round(reply.elapsedTime);
+    if (ms >= 1500 && req.url.startsWith("/api/")) logger.warn({ ms, kode: reply.statusCode }, `API lambat ${ms} ms: ${req.method} ${req.url.split("?")[0]}`);
+  });
   await app.register(fastifyStatic, { root: path.join(__dirname, "public"), prefix: "/" });
 
   // Versi UI = mtime index.html saat bot mulai; klien memuat ulang otomatis bila berubah (10 Sep 2026: user tidak melihat tombol baru karena tab lama).
@@ -779,7 +784,7 @@ export async function buatApp() {
     const filter = q.filter ?? "bagus", chain = q.chain ?? "semua";
     if (filter !== "bagus" && filter !== "kol" && filter !== "semua") { reply.code(400); return { pada: Date.now(), ok: false, alasan: `filter tidak dikenal: ${filter} (bagus|kol|semua)` }; }
     if (chain !== "semua" && !chainSah(chain)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `chain tidak dikenal: ${chain} (semua|solana|bsc|robinhood|base)` }; }
-    return kumpulkanWalletGabung({ filter, chain });
+    return kumpulkanWalletGabungAsync({ filter, chain, bolehBasi: true });
   });
   app.get("/api/v2/wallet/gabung/:chain/:wallet", async (req, reply) => {
     const { chain, wallet } = req.params as { chain: string; wallet: string };

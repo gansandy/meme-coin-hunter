@@ -27,6 +27,8 @@ import { getDb } from "../db/database.js";
 import { walletFomoTerpercaya } from "../db/fomoWallet.js";
 import { getTokenByAddress } from "../db/repos.js";
 import { kunciCa } from "../pipa/identitas.js";
+import { logger } from "../util/logger.js";
+import { buatNapas } from "../util/napas.js";
 import { nilaiLolos, type BarisPnl } from "./dompetPnl.js";
 import type { RaporKol } from "./kolRapor.js";
 import { penilaianDompet, type PenilaianDompet } from "./nilaiDompetChain.js";
@@ -422,11 +424,50 @@ export function umurBukti(wallet: Array<Pick<AnggotaWalletBagus, "penilaian">>):
   };
 }
 
-export function kumpulkanWalletGabung(o: { filter: "bagus" | "kol" | "semua"; chain: string; nowMs?: number }, db: Database.Database = getDb()): ResponsWalletGabung {
+type OpsiGabung = { filter: "bagus" | "kol" | "semua"; chain: string; nowMs?: number };
+const segarCache = (kunci: string, nowMs: number): { pada: number; r: ResponsWalletGabung } | null => {
+  const c = cacheGabung.get(kunci);
+  return c && nowMs - c.pada >= 0 && nowMs - c.pada < BATAS_WALLET_GABUNG.cacheMs ? c : null;
+};
+/** Sinkron (uji, /wallet Telegram). Dashboard memakai kumpulkanWalletGabungAsync — jalur yang sama, dicicil. */
+export function kumpulkanWalletGabung(o: OpsiGabung, db: Database.Database = getDb()): ResponsWalletGabung {
   const nowMs = o.nowMs ?? Date.now();
+  const c = segarCache(`${o.filter}|${o.chain}`, nowMs);
+  if (c) return { ...c.r, dariCache: true };
+  const g = hitungWalletGabung(o, nowMs, db);
+  let x = g.next();
+  while (!x.done) x = g.next();
+  return x.value;
+}
+// 5 Okt 2026 (Astra, review FE berat P1): GET Ringkasan/Wallet dulu menghitung ulang roster (±400 wallet × beberapa kueri) SINKRON saat cache
+// habis — event loop bot (proses yang sama dengan API) berhenti selama itu. Versi async: (1) napas ke event loop tiap ±40 ms, (2) satu
+// perhitungan per kunci (Ringkasan & Wallet berbagi), (3) bolehBasi → cache lama dikirim SEGERA dengan tanda basi + pada (umur jujur)
+// sementara perhitungan baru berjalan di belakang.
+const sedangDihitung = new Map<string, Promise<ResponsWalletGabung>>();
+export async function kumpulkanWalletGabungAsync(o: OpsiGabung & { bolehBasi?: boolean }, db: Database.Database = getDb()): Promise<ResponsWalletGabung & { basi?: boolean }> {
+  const nowMs = o.nowMs ?? Date.now();
+  const kunci = `${o.filter}|${o.chain}`;
+  const c = segarCache(kunci, nowMs);
+  if (c) return { ...c.r, dariCache: true };
+  let p = sedangDihitung.get(kunci);
+  if (!p) {
+    p = (async () => {
+      const t0 = Date.now(), napas = buatNapas(40);
+      const g = hitungWalletGabung(o, nowMs, db);
+      let x = g.next();
+      while (!x.done) { await napas(); x = g.next(); }
+      const ms = Date.now() - t0;
+      if (ms >= 1000) logger.info({ ms, kunci, nWallet: x.value.wallet.length, nBeli24j: x.value.beli24j.length }, `roster wallet dihitung ulang ${ms} ms (dicicil)`);
+      return x.value;
+    })().finally(() => sedangDihitung.delete(kunci));
+    sedangDihitung.set(kunci, p);
+  }
+  const lama = cacheGabung.get(kunci);
+  if (o.bolehBasi && lama) { p.catch(() => undefined); return { ...lama.r, dariCache: true, basi: true }; }
+  return p;
+}
+function* hitungWalletGabung(o: OpsiGabung, nowMs: number, db: Database.Database): Generator<void, ResponsWalletGabung, void> {
   const kunciCache = `${o.filter}|${o.chain}`;
-  const c = cacheGabung.get(kunciCache);
-  if (c && nowMs - c.pada >= 0 && nowMs - c.pada < BATAS_WALLET_GABUNG.cacheMs) return { ...c.r, dariCache: true };
   const B = BATAS_WALLET_GABUNG;
   const semua = [...daftarWalletBagus(o.chain === "semua" ? undefined : o.chain, db).values()];
   const lolos = semua.filter((a) => (o.filter === "bagus" ? a.bagus : o.filter === "kol" ? a.kol !== null : true));
@@ -437,7 +478,9 @@ export function kumpulkanWalletGabung(o: { filter: "bagus" | "kol" | "semua"; ch
   const batas24 = nowMs - HARI;
   const beli24j: ResponsWalletGabung["beli24j"] = [];
   const dilihat24 = new Set<string>();
-  const wallet: WalletGabung[] = dipilih.map((a) => {
+  const wallet: WalletGabung[] = [];
+  for (const a of dipilih) {
+    yield; // napas (versi async) — tiap wallet = beberapa kueri titik
     const beli = beliTerakhirWallet(a, { sejakMs: nowMs - B.jendelaBeliHari * HARI, maks: B.ambilPerWallet, traderId, memoToken, memoThesis }, db);
     for (const b of beli) {
       if (b.ts < batas24) continue;
@@ -447,8 +490,8 @@ export function kumpulkanWalletGabung(o: { filter: "bagus" | "kol" | "semua"; ch
       dilihat24.add(k);
       beli24j.push({ ...b, kunci: a.kunci, nama: a.nama, kategori: a.kategori, kolHandle, bagus: a.bagus });
     }
-    return { ...a, pnl30: pnl30Wallet(db, a.chain, a.wallet), beliTerakhir: beli.slice(0, B.beliPerWallet), terakhirAktif: beli[0]?.ts ?? null };
-  });
+    wallet.push({ ...a, pnl30: pnl30Wallet(db, a.chain, a.wallet), beliTerakhir: beli.slice(0, B.beliPerWallet), terakhirAktif: beli[0]?.ts ?? null });
+  }
   // 5 Okt 2026 (boss: beli dompet-sinyal tampil "$Ddmb…qarT · MC ? → kini ?"): simbol / MC kini yang kosong dilengkapi dari tabel tokens
   // (indeks chain+address, satu kueri per token unik). MC 0 di tokens = belum terukur → tetap null (bukan 0).
   {

@@ -893,8 +893,8 @@ export async function startBot(): Promise<boolean> {
       else { await ctx.reply("Pakai: /wallet [bagus|kol|semua] [solana|bsc|robinhood|base]\nPerilaku lama: /wallet smart <chain>"); return; }
     }
     try {
-      const { kumpulkanWalletGabung, teksWalletGabung } = await import("../belajar/walletBagus.js");
-      for (const bagian of pecahTeksTelegram(teksWalletGabung(kumpulkanWalletGabung({ filter, chain })))) await ctx.reply(bagian, { link_preview_options: { is_disabled: true } });
+      const { kumpulkanWalletGabungAsync, teksWalletGabung } = await import("../belajar/walletBagus.js");
+      for (const bagian of pecahTeksTelegram(teksWalletGabung(await kumpulkanWalletGabungAsync({ filter, chain })))) await ctx.reply(bagian, { link_preview_options: { is_disabled: true } });
     } catch (err) { await ctx.reply(`Gagal membaca wallet: ${String(err).slice(0, 200)}`); }
   });
 
