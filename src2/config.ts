@@ -2989,6 +2989,15 @@ export const ConfigSchema = z.object({
     // 5 Okt 2026: alamat publik dashboard untuk tautan di Telegram / Cek CA (dulu IP tetap http://162.243.55.229:8787 di cekToken.ts)
     urlPublik: z.string().default("https://0xalpha.space"),
   }),
+  // API LUAR (5 Okt 2026, boss: "aku butuh api untuk appsku yang lain") — dashboard/apiLuar.ts, /api/luar/v1/*: HANYA BACA, kunci API
+  // (bukan login dashboard). Kunci dibuat/dicabut pemilik lewat Telegram /apikey; yang disimpan hanya sha256-nya. Docs: docs/API-LUAR.md.
+  apiLuar: z.object({
+    aktif: z.boolean().default(true),
+    kunci: z.array(z.object({ nama: z.string(), hash: z.string(), dibuat: z.number() })).default([]),
+    batasPerMenit: z.number().int().min(1).default(120),     // per kunci, semua endpoint
+    batasCekBaruPerJam: z.number().int().min(0).default(30), // Cek CA yang benar-benar memanggil GMGN/DexScreener (cache ≤ 60 dtk gratis)
+    maksAliran: z.number().int().min(0).default(10),         // sambungan SSE /aliran serentak
+  }).default({ aktif: true, kunci: [], batasPerMenit: 120, batasCekBaruPerJam: 30, maksAliran: 10 }),
   sumberData: z.object({
     cryptoPanicApiKey: z.string().nullable().default(null),
     gmgnData: z.boolean().default(true),

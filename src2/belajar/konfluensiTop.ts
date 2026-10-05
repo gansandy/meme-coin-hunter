@@ -26,7 +26,7 @@ export function setTopTrader(inti: string[], tambahan: string[]): Set<string> {
 }
 
 /** FUNGSI MURNI: alert (urut waktu) → daftar konfluensi top trader. `mcKini(chain, ca)` mengisi MC sekarang bila diketahui. */
-export function susunKonfluensiTop(alert: BarisAlert[], top: Set<string>, inti: Set<string>, minTrader: number, mcKini: (chain: string | null, ca: string) => number | null = () => null): KonfluensiTop[] {
+export function susunKonfluensiTop(alert: BarisAlert[], top: { has(handleKecil: string): boolean }, inti: Set<string>, minTrader: number, mcKini: (chain: string | null, ca: string) => number | null = () => null): KonfluensiTop[] {
   const per = new Map<string, BarisAlert[]>();
   for (const a of alert) {
     if (!a.ca || !top.has(a.handle.toLowerCase())) continue;
@@ -58,19 +58,21 @@ export function susunKonfluensiTop(alert: BarisAlert[], top: Set<string>, inti: 
   return out.sort((a, b) => b.pembeli.length - a.pembeli.length || b.terakhir - a.terakhir);
 }
 
-/** Hitung dari DB (alert jamJendela terakhir; MC kini dari tabel tokens bila chain dikenal). */
-export function hitungKonfluensiTop(db: Database.Database = getDb(), now = Date.now()): { daftar: KonfluensiTop[]; topTrader: string[]; jam: number; minTrader: number } {
+/** Hitung dari DB (alert jamJendela terakhir; MC kini dari tabel tokens bila chain dikenal). `o.semuaKol` (5 Okt 2026, API luar): semua
+ *  KOL copyfomo dihitung, bukan hanya top trader; `o.jam` / `o.minTrader` menimpa config. */
+export function hitungKonfluensiTop(db: Database.Database = getDb(), now = Date.now(), o: { semuaKol?: boolean; jam?: number; minTrader?: number } = {}): { daftar: KonfluensiTop[]; topTrader: string[]; jam: number; minTrader: number } {
   const cfg = getConfig().konfluensiTop;
+  const jam = o.jam ?? cfg.jamJendela, minTrader = o.minTrader ?? cfg.minTrader;
   const inti = kvGetJson<string[]>("trader_inti", []);
   const top = setTopTrader(inti, cfg.tambahan), setInti = new Set(inti.map((h) => h.toLowerCase()));
-  const alert = db.prepare("SELECT pada, handle, arah, symbol, chain, ca, size_usd, mcap_usd, teks FROM kol_alert WHERE pada > ? AND ca IS NOT NULL ORDER BY pada").all(now - cfg.jamJendela * 3_600_000) as BarisAlert[];
+  const alert = db.prepare("SELECT pada, handle, arah, symbol, chain, ca, size_usd, mcap_usd, teks FROM kol_alert WHERE pada > ? AND ca IS NOT NULL ORDER BY pada").all(now - jam * 3_600_000) as BarisAlert[];
   const stTok = db.prepare("SELECT mcap_usd FROM tokens WHERE chain = ? AND address = ?");
   const mcKini = (chain: string | null, ca: string): number | null => {
     if (!chain) return null;
     const r = (stTok.get(chain, ca) ?? stTok.get(chain, ca.toLowerCase())) as { mcap_usd: number | null } | undefined;
     return r?.mcap_usd && r.mcap_usd > 0 ? r.mcap_usd : null;
   };
-  return { daftar: susunKonfluensiTop(alert, top, setInti, cfg.minTrader, mcKini), topTrader: [...top].sort(), jam: cfg.jamJendela, minTrader: cfg.minTrader };
+  return { daftar: susunKonfluensiTop(alert, o.semuaKol ? { has: () => true } : top, setInti, minTrader, mcKini), topTrader: [...top].sort(), jam, minTrader };
 }
 
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

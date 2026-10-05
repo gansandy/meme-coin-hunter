@@ -48,6 +48,7 @@ import { ringkasKomponenMasuk } from "../runner/skorMasuk.js";
 import { logger } from "../util/logger.js";
 import { grafikToken, rentangSah, validasiToken, RENTANG } from "./grafik.js";
 import { daftarPantauan, daftarPantauanCache, hapusPantauan, tambahPantauan } from "./pantauan.js";
+import { AWALAN_LUAR, pasangApiLuar } from "./apiLuar.js";
 
 // ============================================================================
 // DASHBOARD v2 — hanya yang dipakai bot v2 (dibersihkan 10 Sep 2026).
@@ -324,6 +325,7 @@ export async function buatApp() {
   // menanyakan username/password sekali lalu mengingatnya untuk sesi itu.
   if (dash.kataSandi) {
     app.addHook("onRequest", async (req, reply) => {
+      if (req.url.startsWith(AWALAN_LUAR)) return; // API luar: gerbangnya kunci API (apiLuar.ts), bukan login dashboard
       const h = req.headers.authorization ?? "";
       let ok = false;
       if (h.startsWith("Basic ")) {
@@ -341,6 +343,8 @@ export async function buatApp() {
     const ms = Math.round(reply.elapsedTime);
     if (ms >= 1500 && req.url.startsWith("/api/") && !req.url.startsWith("/api/v2/aliran")) logger.warn({ ms, kode: reply.statusCode }, `API lambat ${ms} ms: ${req.method} ${req.url.split("?")[0]}`);
   });
+  // API LUAR v1 (5 Okt 2026): /api/luar/v1/* hanya baca, kunci API — untuk aplikasi lain milik boss (docs/API-LUAR.md)
+  pasangApiLuar(app);
   await app.register(fastifyStatic, { root: path.join(__dirname, "public"), prefix: "/" });
 
   // Versi UI = mtime index.html; klien memuat ulang otomatis bila berubah (10 Sep 2026: user tidak melihat tombol baru karena tab lama).

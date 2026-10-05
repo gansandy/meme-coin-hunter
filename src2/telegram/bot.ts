@@ -283,6 +283,13 @@ export async function startBot(): Promise<boolean> {
     // memotong blok wallet bagus di akhir pesan.
     try { for (const bagian of pecahTeksTelegram(await laporanCekToken(arg[0], arg[1]))) await ctx.reply(bagian, { link_preview_options: { is_disabled: true } }); } catch (err) { await ctx.reply(`Gagal memeriksa: ${String(err).slice(0, 200)}`); }
   });
+  // /apikey (5 Okt 2026): kunci API luar untuk aplikasi lain milik boss — daftar / baru <nama> / hapus <nama> (dashboard/apiLuar.ts).
+  // Hanya chat utama pemilik: kunci asli tampil sekali di sini, config hanya menyimpan sha256-nya.
+  bot.command("apikey", async (ctx) => {
+    if (ctx.chat?.id !== chatId) { await ctx.reply("Perintah ini hanya di chat pribadi pemilik."); return; }
+    const { kelolaKunciApi } = await import("../dashboard/apiLuar.js");
+    await ctx.reply(kelolaKunciApi((ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean)), { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+  });
   // /fundamental <CA> [chain] [baru] (4 Okt 2026): agen fundamental — pasar, X, situs, holder, ringkasan AI (belajar/fundamental.ts).
   bot.command("fundamental", async (ctx) => {
     const arg = (ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean);
