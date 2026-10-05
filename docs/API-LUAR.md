@@ -31,7 +31,7 @@ Kunci API terpisah dari login dashboard: login dashboard tidak berlaku di `/api/
 - **`chain`:** `solana | bsc | robinhood | base`.
   - Alert dari chain yang belum didukung bot (misal Ethereum) punya `chain: null` dan `chainTeks: "ethereum"`.
 - **`tautan`:** `{ gmgn, dexscreener }`. Link GMGN memakai referral `0xalpha_`.
-- **`logo`:** URL gambar token (CDN DexScreener, `https://cdn.dexscreener.com/...`), ada di setiap item ber-CA: sinyal, alert KOL, thesis, konfluensi, beli wallet, performa, tonggak, Cek CA, dan event `/aliran`. `null` = belum terambil (biasanya terisi ±1 menit sesudah token pertama muncul) atau DexScreener belum punya gambar (dicek ulang tiap 6 jam). Tampilkan placeholder bila `null`. Diambil dari DexScreener saja, tanpa GMGN.
+- **`logo`:** URL gambar token (CDN DexScreener, `https://cdn.dexscreener.com/...`), ada di setiap item ber-CA: sinyal, alert KOL, thesis, konfluensi, beli wallet, performa, tonggak, Cek CA, dan event `/aliran`. `null` = belum terambil (biasanya terisi ±1 menit sesudah token pertama muncul) atau DexScreener belum punya gambar (dicek ulang tiap 6 jam). Tampilkan placeholder bila `null`. Diambil dari DexScreener saja, tanpa GMGN. Ukuran: URL bawaan 800 px; ganti `width=800&height=800` menjadi `64`, `128`, atau `256` untuk gambar kecil (ukuran lain ditolak CDN dengan 422).
 - **Kestabilan:** field yang ada tidak akan diganti atau dihapus. Field baru boleh muncul, jadi aplikasi harus mengabaikan field yang tidak dikenal.
 - **Batas pemakaian:**
   - 120 permintaan/menit per kunci.

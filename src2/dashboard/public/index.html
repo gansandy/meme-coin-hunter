@@ -1087,6 +1087,15 @@
   .perf-ca { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font: 500 12.5px var(--f-mono); color: #7FD4FF; overflow-wrap: anywhere; }
   @media (max-width: 1100px) { .perf-pita { grid-template-columns: repeat(3, minmax(0, 1fr)); } .perf-grid { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 520px) { .perf-pita { grid-template-columns: repeat(2, minmax(0, 1fr)); } .perf-angka b { font-size: 19px; } }
+  /* 🖼 LOGO TOKEN (5 Okt 2026): logo DexScreener mengisi bulatan ikon; ikon jenis sinyal jadi lencana kecil di pojok */
+  .ikon-bulat.ada-logo { position: relative; padding: 0; background: rgba(4,12,32,.9) !important; border-color: color-mix(in srgb, var(--nada) 45%, transparent); overflow: visible; }
+  .ikon-bulat .logo-token { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+  .ikon-bulat .lencana-jenis { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--nada);
+    background: #06122e; border: 1px solid color-mix(in srgb, var(--nada) 60%, transparent); box-shadow: 0 0 0 2px rgba(3,8,22,.9); }
+  .ikon-bulat .lencana-jenis > img, .ikon-bulat .lencana-jenis > svg { width: 14px; height: 14px; }
+  .pindai-baris .ikon-bulat .lencana-jenis, .beli-baris .ikon-bulat .lencana-jenis { width: 18px; height: 18px; right: -4px; bottom: -4px; }
+  .pindai-baris .ikon-bulat .lencana-jenis > *, .beli-baris .ikon-bulat .lencana-jenis > * { width: 11px; height: 11px; }
+  .logo-mini { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 6px; border: 1px solid rgba(92,140,255,.3); }
   /* 🤝 KONFLUENSI TOP TRADER (5 Okt 2026): daftar = pesan ter-pin di topik Telegram */
   .ktop-blok { margin: 0 0 14px; padding: 12px 12px 4px; border-radius: 14px; border: 1px solid rgba(251,191,36,.38); background: linear-gradient(180deg, rgba(251,191,36,.07), rgba(4,10,28,.4)); }
   .ktop-kepala { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 0 2px 10px; }
@@ -4336,7 +4345,7 @@ function gambarSinyal(wadah, kunci, j) {
     // judul kartu tanpa awalan ikon/jenis yang sudah tampil di baris atas ("★ TOP TIER · Orion menambah $NOVA · SOLANA" → "Orion menambah $NOVA")
     const judulBersih = String(k.judul ?? "").replace(/^[^A-Za-z0-9$]*/, "").replace(/^(UPDATE\s+)?(KONFLUENSI TOP TRADER|TOP TIER|EARLY|CONVICTION|CALL MASUK|TP\/KELUAR|NARASI MELEDAK|KELUAR|RISET X|X MONEY|PEMIMPIN NARASI BANGKIT)\s*·\s*/i, "").replace(/^(KONFLUENSI|FUNDAMENTAL)\s+/i, "").replace(/^PHOENIX\s*·\s*/i, "").replace(/\s*·\s*(SOLANA|BSC|BASE|ROBINHOOD|ARC)\s*$/i, "");
     const isi = [
-      el("span", { class: "ikon-bulat", "aria-hidden": "true" }, ikonKartu(k)),
+      ikonBulat(k.logo, ikonKartu(k)),
       el("span", { style: "min-width:0" },
         el("span", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between" },
           el("span", { class: "atas", style: "color:" + warnaAtas }, jenisKartuLabel(jenisTampil(k)), el("span", { style: "color:var(--samar);font-weight:500;text-transform:none;letter-spacing:0" }, " · " + laluKapan(k.pada) + " lalu")),
@@ -4375,7 +4384,7 @@ function gambarKonfTop(kt, chC) {
     const chipMc = k.ubahPct == null ? null : st(k.ubahPct >= 0 ? "ok" : "bad", (k.ubahPct >= 0 ? "+" : "") + Math.round(k.ubahPct) + "% MC", "MC kini vs MC saat top trader pertama beli");
     const dikenal = k.chain && NAMA_CHAIN[k.chain];
     const kepala = el("button", { type: "button", class: "sinyal", style: "--nada:" + nada, title: "buka rincian pembeli" },
-      el("span", { class: "ikon-bulat", "aria-hidden": "true" }, ikon3d("3d-community", 30, "ik3d-kecil")),
+      ikonBulat(k.logo, ikon3d("3d-community", 30, "ik3d-kecil")),
       el("span", { style: "min-width:0" },
         el("span", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between" },
           el("span", { class: "atas", style: "color:" + nada }, k.pembeli.length + " top trader", el("span", { style: "color:var(--samar);font-weight:500;text-transform:none;letter-spacing:0" }, " · terakhir " + laluKapan(k.terakhir) + " lalu")),
@@ -4461,7 +4470,7 @@ function gambarPerforma() {
   r.top.forEach((it, i) => {
     const kepalaT = el("button", { type: "button", class: "perf-top", title: "buka rincian" },
       el("span", { class: "rank" }, MEDALI[i] ?? String(i + 1)),
-      el("span", { style: "min-width:0" }, el("span", { class: "sym" }, "$" + (it.simbol ?? "?")), " ", lencanaChain(it.chain),
+      el("span", { style: "min-width:0" }, logoMini(it.logo), el("span", { class: "sym" }, "$" + (it.simbol ?? "?")), " ", lencanaChain(it.chain),
         el("span", { class: "sub" }, laluKapan(it.waktu) + " lalu · " + jenisKartuLabel(it.jenis) + (it.menitKePuncak != null ? " · puncak " + lamaTeks(it.menitKePuncak * 60000) + " sesudah sinyal" : ""))),
       el("span", null, el("span", { class: "xp" }, fmtX(it.xPuncak)), el("span", { class: "xk", style: "color:" + warnaX(it.xKini) }, "kini " + fmtX(it.xKini))));
     kiri.append(barisLaci("pf" + it.id, kepalaT, () => isiLaciPerf(it), warnaX(it.xPuncak)));
@@ -4471,7 +4480,7 @@ function gambarPerforma() {
   if (!r.tonggak.length) kanan.append(el("div", { class: "kosong-teks" }, "Belum ada sinyal yang menyentuh 2× pada periode ini."));
   for (const t of r.tonggak.slice(0, 8)) {
     kanan.append(el("div", { class: "perf-tonggak" },
-      el("div", { class: "judul" }, "🚀", el("span", { class: "x" }, t.kelipatan + "X"), el("span", { class: "sym" }, "$" + (t.simbol ?? "?")), lencanaChain(t.chain),
+      el("div", { class: "judul" }, "🚀", el("span", { class: "x" }, t.kelipatan + "X"), logoMini(t.logo), el("span", { class: "sym" }, "$" + (t.simbol ?? "?")), lencanaChain(t.chain),
         el("span", { class: "meta" }, jenisKartuLabel(t.jenis) + " · " + laluKapan(t.waktuTonggak) + " lalu")),
       kotakPerf(t, t.waktuTonggak),
       el("div", { class: "perf-ca" }, el("code", null, t.ca), tombolSalin(t.ca, "CA"), tautanLuar(t.tautan.gmgn, "GMGN"), tautanLuar(t.tautan.dexscreener, "DexScreener"))));
@@ -4499,6 +4508,19 @@ async function muatPerforma(gantiSaring) {
   }
 }
 function gambarPerformaSementara() { const w = $("#panelPerforma"); w.querySelectorAll(".perf-grid, .perf-pita").forEach((x) => x.style.opacity = ".45"); }
+// 🖼 LOGO TOKEN (5 Okt 2026, boss: "munculin skalian di web signal"): URL DexScreener CDN dari server (field logo, job logo-token).
+// Gambar diminta kecil: CDN DexScreener hanya menerima 64/128/256/800 px (lainnya 422 → diblokir browser); gagal dimuat → ikon jenis semula.
+const logoKecil = (url, px) => String(url).replace(/width=\d+&height=\d+/, "width=" + px + "&height=" + px);
+function ikonBulat(logo, ikon) {
+  if (!logo) return el("span", { class: "ikon-bulat", "aria-hidden": "true" }, ikon);
+  const lencana = el("span", { class: "lencana-jenis" }, ikon);
+  const w = el("span", { class: "ikon-bulat ada-logo", "aria-hidden": "true" });
+  const img = el("img", { class: "logo-token", src: logoKecil(logo, 128), alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer",
+    onerror: () => { w.classList.remove("ada-logo"); bersih(w).append(ikon); } });
+  w.append(img, lencana);
+  return w;
+}
+const logoMini = (logo) => logo ? el("img", { class: "logo-mini", src: logoKecil(logo, 64), alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", onerror: (e) => e.target.remove() }) : null;
 const nomorSinyal = { ringkasan: 0, cek: 0 }; // klik saringan cepat: jawaban saringan lama tidak menimpa yang baru
 async function muatSinyalTerbaru(wadah, kunci, gantiSaring) {
   if (!wadah) return;
@@ -4959,7 +4981,7 @@ function gambarBeli() {
     if (b.kolHandle) lencanaWallet.push(el("span", { class: "tag", title: KET_KAT.kol }, "📣 @" + b.kolHandle));
     const realisasi = p && p.angka && p.angka.terealisasiUsd != null ? usdTandaWg(p.angka.terealisasiUsd) + " / " + (p.angka.jendelaHari ?? p.angka.periodeHari ?? "?") + " hari" : null;
     const kepala = el("button", { type: "button", class: "beli-baris", title: "buka rincian beli & wallet", style: "--nada:" + nada },
-      el("span", { class: "ikon-bulat", "aria-hidden": "true" }, ikonSvg("i-plus")),
+      ikonBulat(b.logo, ikonSvg("i-plus")),
       el("span", { class: "beli-token" }, el("b", null, "$" + (b.simbol ?? singkat(b.ca, 4))), el("span", { class: "beli-sub" }, lencanaChain(b.chain))),
       el("span", { class: "beli-wallet" }, el("b", null, potongTeks(w ? w.nama : b.nama, 26)), el("span", { class: "beli-lencana" }, ...lencanaWallet)),
       el("span", { class: "beli-vonis" }, st(je, te, p ? ringkasPenilaian(p) : "belum dinilai", ie), realisasi ? el("span", { class: "beli-sub" }, "terealisasi " + realisasi) : null),
@@ -5033,7 +5055,7 @@ function tabelPindai(wadah, kolom, baris) {
   daftar.append(el("div", { class: "pindai-baris pindai-kepala", "aria-hidden": "true" }, el("span"), ...kolom.map((k) => el("span", { class: k.kanan ? "kanan" : null }, k.judul)), el("span")));
   for (const b of baris) {
     const kepala = el("button", { type: "button", class: "pindai-baris", title: "buka rincian", style: "--nada:" + (b.nada ?? "var(--cyan)") },
-      el("span", { class: "ikon-bulat", "aria-hidden": "true" }, b.ikon ?? ikonSvg("i-plus")),
+      ikonBulat(b.logo, b.ikon ?? ikonSvg("i-plus")),
       ...kolom.map((k, i) => el("span", { class: "pindai-sel" + (k.kanan ? " kanan" : "") + (k.utama ? " utama" : "") + (k.penuh ? " penuh" : ""), "data-label": k.judul }, ...[].concat(b.sel[i] ?? "—"))),
       el("span", { class: "chev", "aria-hidden": "true" }, "›"));
     daftar.append(barisLaci(b.id, kepala, b.laci, b.nada));
@@ -5091,7 +5113,7 @@ function gambarAlertKol(daftarBaru) {
   ], lolos.slice(0, saringAlert.semua ? 80 : 15).map((a) => {
     const beli = a.arah === "beli", kuat = beli && (a.n_handle_2j ?? 0) >= 2;
     return {
-      id: "a" + a.id, nada: !beli ? "var(--merah)" : kuat ? "var(--hijau)" : "var(--cyan)", ikon: ikonSvg(beli ? "i-plus" : "i-keluar"),
+      id: "a" + a.id, nada: !beli ? "var(--merah)" : kuat ? "var(--hijau)" : "var(--cyan)", ikon: ikonSvg(beli ? "i-plus" : "i-keluar"), logo: a.logo,
       sel: [selDua(laluKapan(a.pada), jam(a.pada), "opsional"),
         selDua((a.inti ? "★ " : "") + a.handle, a.inti ? "trader inti" : "copyfomo", "opsional"),
         [st(beli ? "ok" : "bad", beli ? "BELI" : "JUAL"), a.kelipatan ? el("span", { class: "beli-sub" }, beli ? Number(a.kelipatan).toFixed(1).replace(".", ",") + "× beli pertama" : "jual di " + Number(a.kelipatan).toFixed(1).replace(".", ",") + "×") : null],
@@ -5144,7 +5166,7 @@ function gambarThesisKol(daftar) {
     { judul: "MC thesis → kini", w: "150px", kanan: true },
     { judul: "Thesis", w: "minmax(240px, 2.6fr)", penuh: true },
   ], daftar.map((x) => ({
-    id: "t" + x.id, nada: x.inti ? "var(--amber)" : "#A78BFA", ikon: ikonSvg("i-percik"),
+    id: "t" + x.id, nada: x.inti ? "var(--amber)" : "#A78BFA", ikon: ikonSvg("i-percik"), logo: x.logo,
     sel: [selDua(laluKapan(x.pada), jam(x.pada), "opsional"),
       selDua((x.inti ? "★ " : "") + x.handle, (x.jenis === "update" ? "update · " : "") + "thesis ke-" + (x.ke_n ?? "?")),
       selToken(x.symbol, x.chain, x.ca),
@@ -5185,7 +5207,7 @@ function gambarSinyalKonv(daftar) {
     const runner = String(s.sumber).startsWith("runner-watch:");
     return {
       id: "k" + s.id, nada: h == null ? "var(--cyan)" : h >= 1.3 ? "var(--hijau)" : h < 0.8 ? "var(--merah)" : "var(--cyan)",
-      ikon: ikonSvg(String(s.sumber).includes("konfluensi") ? "i-kilat" : runner ? "i-bar" : "i-berlian"),
+      ikon: ikonSvg(String(s.sumber).includes("konfluensi") ? "i-kilat" : runner ? "i-bar" : "i-berlian"), logo: s.logo,
       sel: [selDua(laluKapan(s.pada), jam(s.pada), "opsional"),
         runner ? el("span", { class: "state " + String(s.sumber).slice(13) }, namaSumberSinyal(s.sumber)) : el("span", { class: "tag" }, namaSumberSinyal(s.sumber)),
         selToken(s.symbol, s.chain, s.address),

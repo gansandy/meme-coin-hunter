@@ -49,6 +49,7 @@ import { logger } from "../util/logger.js";
 import { grafikToken, rentangSah, validasiToken, RENTANG } from "./grafik.js";
 import { daftarPantauan, daftarPantauanCache, hapusPantauan, tambahPantauan } from "./pantauan.js";
 import { AWALAN_LUAR, pasangApiLuar } from "./apiLuar.js";
+import { pencariLogo } from "../belajar/logoToken.js";
 
 // ============================================================================
 // DASHBOARD v2 — hanya yang dipakai bot v2 (dibersihkan 10 Sep 2026).
@@ -618,12 +619,13 @@ export async function buatApp() {
         return { ...x, inti, wallet, thesis, narasi };
       });
     const early = daftarKeputusanLajur("EARLY", 60).map(ringkasKeputusan).filter((k) => k.pada >= j24);
+    const logoU = pencariLogo(); // 5 Okt 2026: logo token di tabel Alert KOL / Thesis / Konfluensi
     return {
       pada: now,
       saran: saranTerakhir(),
-      alert: { jam: 2, n: alert.length, nInti: alert.filter((a) => a.inti && a.arah === "beli").length, daftar: alert },
-      sinyal,
-      thesis,
+      alert: { jam: 2, n: alert.length, nInti: alert.filter((a) => a.inti && a.arah === "beli").length, daftar: alert.map((a) => { const x = a as Record<string, unknown>; return { ...a, logo: logoU(x.chain as string | null, x.ca as string | null) }; }) },
+      sinyal: sinyal.map((s) => ({ ...s, logo: logoU(s.chain as string | null, s.address as string | null) })),
+      thesis: thesis.map((t) => { const x = t as Record<string, unknown>; return { ...t, logo: logoU(x.chain as string | null, x.ca as string | null) }; }),
       runner: { ringkas: runner.ringkas, teratas, transisi: runner.kandidatTerbaru.filter((k) => k.pada >= j24).slice(0, 15), nBeku: runner.token.length - runnerSegar.length, kolektor: statusKolektorMikro() },
       early: { lolos: early.filter((k) => k.hasil === "LOLOS"), lainnya: early.filter((k) => k.hasil !== "LOLOS").slice(0, 25) },
     };
@@ -798,7 +800,8 @@ export async function buatApp() {
     // 5 Okt 2026 (boss): status pembeli KOL terkini per token (keluar semua / jual sebagian / pegang) tampil di baris tanpa diklik
     let status = new Map<string, StatusPembeli>();
     try { status = statusPembeliCa(getDb(), hasil.kartu); } catch { /* tabel kol_alert belum ada (DB uji) */ }
-    return { ok: true, ...hasil, kartu: hasil.kartu.map((k) => ({ ...k, pembeli: k.chain && k.ca ? status.get(`${k.chain}|${k.ca}`) ?? null : null })) };
+    const logo = pencariLogo(); // 5 Okt 2026: logo token (DexScreener CDN) di baris Sinyal terbaru
+    return { ok: true, ...hasil, kartu: hasil.kartu.map((k) => ({ ...k, pembeli: k.chain && k.ca ? status.get(`${k.chain}|${k.ca}`) ?? null : null, logo: logo(k.chain, k.ca) })) };
   });
 
   // 📈 PERFORMA SINYAL (5 Okt 2026): harga sinyal → puncak → kini, TOP 10, tonggak — panel Ringkasan (bentuk = API luar /performa)
@@ -809,14 +812,17 @@ export async function buatApp() {
     if (q.chain && !chainSah(q.chain)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `chain tidak dikenal: ${q.chain}` }; }
     if (!adaTabel("sinyal_performa")) return { pada: Date.now(), ok: true, periode, ringkas: null, top: [], tonggak: [], semua: [] };
     const { bacaPerforma } = await import("../belajar/performaSinyal.js");
-    return { ok: true, ...bacaPerforma({ periode, chain: q.chain || undefined, jenis: q.jenis && /^[a-z_]{2,30}$/.test(q.jenis) ? q.jenis : undefined }) };
+    const h = bacaPerforma({ periode, chain: q.chain || undefined, jenis: q.jenis && /^[a-z_]{2,30}$/.test(q.jenis) ? q.jenis : undefined });
+    const logo = pencariLogo(), dgnLogo = <T extends { chain: string; ca: string }>(x: T) => ({ ...x, logo: logo(x.chain, x.ca) });
+    return { ok: true, ...h, top: h.top.map(dgnLogo), tonggak: h.tonggak.map(dgnLogo), semua: h.semua.map(dgnLogo) };
   });
 
   // 🤝 KONFLUENSI TOP TRADER (5 Okt 2026): daftar yang sama dengan pesan ter-pin di topik — tab "Top Trader" Sinyal terbaru
   app.get("/api/v2/konfluensi-top", async () => {
     if (!adaTabel("kol_alert")) return { pada: Date.now(), ok: true, daftar: [], topTrader: [], jam: 24, minTrader: 2 };
     const { hitungKonfluensiTop } = await import("../belajar/konfluensiTop.js");
-    return { pada: Date.now(), ok: true, ...hitungKonfluensiTop() };
+    const h = hitungKonfluensiTop(), logo = pencariLogo();
+    return { pada: Date.now(), ok: true, ...h, daftar: h.daftar.map((k) => ({ ...k, logo: logo(k.chain, k.ca) })) };
   });
 
   // Watchlist runner (mikro_watch aktif) + ringkasan per state/chain/tier
@@ -836,7 +842,9 @@ export async function buatApp() {
     const filter = q.filter ?? "bagus", chain = q.chain ?? "semua";
     if (filter !== "bagus" && filter !== "kol" && filter !== "semua") { reply.code(400); return { pada: Date.now(), ok: false, alasan: `filter tidak dikenal: ${filter} (bagus|kol|semua)` }; }
     if (chain !== "semua" && !chainSah(chain)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `chain tidak dikenal: ${chain} (semua|solana|bsc|robinhood|base)` }; }
-    return kumpulkanWalletGabungAsync({ filter, chain, bolehBasi: true });
+    const r = await kumpulkanWalletGabungAsync({ filter, chain, bolehBasi: true });
+    const logo = pencariLogo(); // objek roster di-cache bersama → salinan baris, bukan mutasi
+    return { ...r, beli24j: r.beli24j.map((b) => ({ ...b, logo: logo(b.chain, b.ca) })) };
   });
   app.get("/api/v2/wallet/gabung/:chain/:wallet", async (req, reply) => {
     const { chain, wallet } = req.params as { chain: string; wallet: string };

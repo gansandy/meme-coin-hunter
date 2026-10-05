@@ -240,6 +240,9 @@ function kartuContoh(q: URLSearchParams, now: number): J {
     if (x.simbol === "KITE") x.pembeli = { n: 1, habis: 1, sebagian: 0, pegang: 0, terakhirJualPada: now - 8 * M };
     if (x.simbol === "PONS") x.pembeli = { n: 2, habis: 0, sebagian: 0, pegang: 2, terakhirJualPada: null };
   }
+  // 🖼 logo contoh (URL CDN DexScreener asli; satu sengaja rusak untuk menguji cadangan ikon)
+  const LOGO: Record<string, string> = { NOVA: "https://cdn.dexscreener.com/cms/images/b3l3Zb07-koKytCB?width=800&height=800&quality=95&format=auto", KITE: "https://cdn.dexscreener.com/cms/images/JX2RrZ66bLidsZwd?width=800&height=800&quality=95&format=auto", AERO: "https://cdn.dexscreener.com/cms/images/rusak-uji?width=800&height=800" };
+  for (const x of semua) x.logo = LOGO[String(x.simbol)] ?? null;
   semua.sort((a, b) => Number(b.pada) - Number(a.pada)); // server: ORDER BY pada DESC
   const ca = q.get("ca"), chain = q.get("chain"), saring = q.get("saring"), aksi = q.get("aksi");
   if (ca) semua = semua.filter((x) => x.ca === ca && (!chain || x.chain === chain));
@@ -343,7 +346,7 @@ async function jawabApi(metode: string, jalur: string, q: URLSearchParams, badan
   if (p === "performa") {
     const it = (id: number, sym: string, chain: string, jenis: string, menitLalu: number, mcCall: number, xP: number, xK: number, keP: number) => ({ id, chain, ca: (chain === "solana" ? "Perf" + sym + "1111111111111111111111111111pump" : "0x" + String(id).padStart(40, "0")).slice(0, chain === "solana" ? 44 : 42),
       simbol: sym, jenis, jenisSemua: [jenis], waktu: now - menitLalu * M, waktuIso: "", mcCall, mcPuncak: mcCall * xP, mcKini: mcCall * xK, xPuncak: xP, xKini: xK, puncakPada: now - (menitLalu - keP) * M, menitKePuncak: keP,
-      kiniPada: now - 20_000, status: "aktif", callDari: id % 4 === 0 ? "lilin5m" : "live", tonggak: xP >= 10 ? 10 : xP >= 5 ? 5 : xP >= 3 ? 3 : xP >= 2 ? 2 : 0, tautan: { gmgn: "https://gmgn.ai/sol/token/0xalpha_x", dexscreener: "https://dexscreener.com/solana/x" } });
+      kiniPada: now - 20_000, status: "aktif", callDari: "live", logo: id === 1 ? "https://cdn.dexscreener.com/cms/images/72YJDuGRyAuPnjkP?width=800&height=800&quality=95&format=auto" : id === 9 ? "https://cdn.dexscreener.com/cms/images/b3l3Zb07-koKytCB?width=800&height=800&quality=95&format=auto" : null, tonggak: xP >= 10 ? 10 : xP >= 5 ? 5 : xP >= 3 ? 3 : xP >= 2 ? 2 : 0, tautan: { gmgn: "https://gmgn.ai/sol/token/0xalpha_x", dexscreener: "https://dexscreener.com/solana/x" } });
     const top = skenario === "kosong" ? [] : [it(1, "XFUN", "solana", "narasi", 180, 21_000, 25.39, 9.1, 95), it(2, "AlterLife", "solana", "early", 130, 15_000, 10.79, 0.18, 22), it(3, "zDOG", "bsc", "top_tier", 125, 44_000, 9.63, 5.88, 70),
       it(4, "SI", "robinhood", "konfluensi_top", 48, 2_100_000, 9.56, 1.5, 30), it(5, "aiswim", "solana", "top_tier", 240, 9_000, 9.34, 0.11, 41), it(6, "pDOG", "solana", "phoenix", 65, 31_000, 9.23, 0.68, 12),
       it(7, "NU7", "solana", "conviction", 250, 120_000, 8.05, 0.45, 60), it(8, "Wiggify", "solana", "early", 70, 8_000, 6.71, 0.07, 9), it(9, "TEXCAT", "solana", "top_tier", 6, 30_637, 6.2, 6.2, 5), it(10, "JEANBATON", "solana", "call_badi", 29, 14_534, 3.01, 3.01, 29)];
