@@ -4068,7 +4068,7 @@ function isiLaciSinyal(k) {
 const AKSI_LABEL = { beli: "Beli", tambah: "Tambah", jual_sebagian: "Jual sebagian", keluar: "Keluar penuh", ambigu: "Porsi tidak jelas", info: "Info" };
 const AKSI_ST = { beli: "ok", tambah: "ok", jual_sebagian: "warn", keluar: "bad", ambigu: "warn", info: "info" };
 const JENIS_LABEL = { early: "Early", top_tier: "Top Tier", top_tier_update: "Top Tier · update", top_tier_lain: "Top Tier", conviction: "Conviction", conviction_update: "Conviction · update", conviction_lain: "Conviction", call_kol: "Call KOL", narasi: "Narasi", riset_x: "Riset X", x_money: "X Money", cek: "Cek CA", dompet_alpha: "Dompet alpha", dompet_susulan: "Susulan", ringkas_harian: "Ringkas harian" };
-Object.assign(JENIS_LABEL, { konfluensi: "Konfluensi", pemimpin_bangkit: "Pemimpin bangkit", elit_global: "Elit global", fundamental: "Fundamental", call_badi: "Call Badi", phoenix: "Phoenix" });
+Object.assign(JENIS_LABEL, { konfluensi: "Konfluensi", pemimpin_bangkit: "Pemimpin bangkit", elit_global: "Elit global", fundamental: "Fundamental", call_badi: "Call Badi", phoenix: "Phoenix", chain_lain: "Chain lain" });
 /** jenis tampilan: baris log sebelum 5 Okt (KONFLUENSI berjenis "sinyal", PEMIMPIN NARASI BANGKIT berjenis "conviction_lain") dibaca dari judul */
 const jenisTampil = (k) => { const j = String(k.judul ?? "").toUpperCase();
   return j.includes("FUNDAMENTAL") ? "fundamental" : k.jenis === "sinyal" && j.includes("KONFLUENSI") ? "konfluensi" : k.jenis === "sinyal" && j.includes("ELIT GLOBAL") ? "elit_global"

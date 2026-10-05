@@ -65,7 +65,8 @@ export function jenisDari(topik: string, judul: string): string {
   // 5 Okt 2026: kartu 🧭 FUNDAMENTAL (topik topTier) dulu jatuh ke top_tier_lain → tampil "Top Tier"
   if (/FUNDAMENTAL/.test(j)) return "fundamental";
   if (/CALL BADI/.test(j)) return "call_badi"; // 5 Okt 2026: kartu 📣 CALL BADI (topik early)
-  if (/PHOENIX ·/.test(j)) return "phoenix"; // 5 Okt 2026: kartu 🐦‍🔥 PHOENIX (token mati bangkit)
+  if (/PHOENIX ·/.test(j)) return "phoenix";
+  if (/CHAIN LAIN ·/.test(j)) return "chain_lain"; // 5 Okt 2026: alert KOL di chain yang belum didukung (topik conviction) // 5 Okt 2026: kartu 🐦‍🔥 PHOENIX (token mati bangkit)
   if (/KONFLUENSI/.test(j)) return "konfluensi";
   if (/PEMIMPIN NARASI BANGKIT/.test(j)) return "pemimpin_bangkit";
   if (/ELIT GLOBAL/.test(j)) return "elit_global";

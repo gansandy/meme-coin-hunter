@@ -165,6 +165,8 @@ export async function prosesAlertFomo(teks: string): Promise<string | null> {
     logger.info(`Alert ${a.handle} ${a.symbol} (${a.chain}) diabaikan — handle diblokir untuk chain ini.`);
     return null;
   }
+  // 5 Okt 2026 (boss, opsi A): chain BELUM didukung (mis. ethereum → chain null) → kartu ⛓ CHAIN LAIN bila ≥ 2 KOL / trader inti
+  if (!a.chain && a.arah === "beli") void import("./chainLain.js").then((m) => m.kartuChainLain(a, teks)).catch((err) => logger.debug({ err: String(err) }, "chain lain gagal"));
   // Varian FW: bila wallet trader ini sudah kita pantau di chain dan belinya sudah terdeteksi,
   // catat selisih waktunya = berapa detik FW mendahului alert copyfomo (lihat /fomowallet)
   if (a.arah === "beli" && a.chain) {
