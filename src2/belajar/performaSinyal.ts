@@ -23,6 +23,7 @@ import { fetchKlineOpenRentang } from "../collectors/gmgnOpen.js";
 import { notifyPipa } from "../events.js";
 import { REF_GMGN, slugGmgn } from "../util/gmgnTautan.js";
 import { siarkan } from "../util/siaran.js";
+import { isHostBanned } from "../util/http.js";
 import { logger } from "../util/logger.js";
 
 export const TONGGAK = [2, 3, 5, 10, 20, 50, 100] as const;
@@ -120,6 +121,7 @@ export function susunKartuTonggak(it: ItemPerforma, kelipatan: number, now: numb
 
 // ───────────────────────────── job ─────────────────────────────
 const KURSOR = "performa_sinyal_kursor";
+const JEDA_ISI = "performa_isi_jeda_sampai";
 type Kutipan = { harga: number; mc: number | null; simbol: string | null };
 async function kutipDs(chain: string, cas: string[]): Promise<Map<string, Kutipan>> {
   const out = new Map<string, Kutipan>();
@@ -246,11 +248,15 @@ export async function isiBalikSinyal(db: Database.Database, now: number, maks: n
   }
   let n = 0;
   for (const r of rows) {
+    // 5 Okt 2026: isi balik 6/tick memicu RATE_LIMIT_BANNED GMGN (dipakai banyak job lain) dan jawaban kosong saat diblokir dulu
+    // dicatat "tanpa_data". Kini: berhenti begitu host diblokir, jeda 5 mnt, baris tetap di antrean.
+    if (isHostBanned("openapi.gmgn.ai")) { kvSet(JEDA_ISI, String(now + 5 * MNT)); break; }
     const lewat = now - r.pada > 24 * JAM, ujung = lewat ? r.pada + 24 * JAM : now;
     const res = !lewat && now - r.pada <= 8 * JAM ? "5m" : "15m", resMenit = res === "5m" ? 5 : 15;
     let lilin: Candle[] = [];
     try { lilin = await ambilLilin(r.chain, r.ca, res, r.pada - resMenit * MNT, ujung); } catch (err) { logger.debug({ err: String(err), ca: r.ca }, "performa: lilin gagal"); }
     const h = hitungIsiBalik(r.pada, lilin.filter((c) => c.ts * 1000 <= ujung), resMenit);
+    if (!h && isHostBanned("openapi.gmgn.ai")) { kvSet(JEDA_ISI, String(now + 5 * MNT)); break; } // kosong karena diblokir, bukan tanpa data
     if (!h) { db.prepare("UPDATE sinyal_performa SET status = 'tanpa_data' WHERE id = ?").run(r.id); continue; }
     const k = kutipan.get(r.chain + "|" + r.ca);
     const hargaKini = lewat ? h.hargaAkhir : k?.harga ?? h.hargaAkhir;
@@ -276,7 +282,12 @@ export async function performaSinyalTick(now = Date.now()): Promise<void> {
   db.prepare("UPDATE sinyal_performa SET status = 'isi_balik', selesai_pada = NULL WHERE status = 'selesai' AND harga_call IS NULL").run();
   const nDaftar = daftarkanSinyal(db, now) + daftarkanSinyalLama(db, now);
   const nKutip = await kutipSinyal(db, now);
-  const nBalik = await isiBalikSinyal(db, now, cfg.isiBalikPerTick);
+  // sekali: baris yang tertandai tanpa_data saat GMGN memblokir (versi 5 Okt pagi) dikembalikan ke antrean isi balik
+  if (kvGet("performa_pulih_blokir") !== "1") {
+    db.prepare("UPDATE sinyal_performa SET status = 'isi_balik' WHERE status = 'tanpa_data' AND harga_call IS NULL").run();
+    kvSet("performa_pulih_blokir", "1");
+  }
+  const nBalik = Number(kvGet(JEDA_ISI) ?? 0) > now ? 0 : await isiBalikSinyal(db, now, cfg.isiBalikPerTick);
   const nSelesai = db.prepare("UPDATE sinyal_performa SET status = 'selesai', selesai_pada = ? WHERE status = 'aktif' AND pada <= ?").run(now, now - 24 * JAM).changes
     + db.prepare("UPDATE sinyal_performa SET status = 'tanpa_data' WHERE status = 'baru' AND pada <= ?").run(now - 24 * JAM).changes;
   if (nDaftar || nBalik || nSelesai) logger.debug({ nDaftar, nKutip, nBalik, nSelesai }, "performa sinyal");

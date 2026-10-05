@@ -4313,9 +4313,9 @@ function isiLaciKonfTop(k) {
 // 📈 PERFORMA SINYAL (5 Okt 2026, boss: "di web bisa ga kamu beri seperti ini … untuk showing performance scan bot ini") — acuan AWS GMGN
 // Signals: TOP 10 kelipatan puncak + tonggak 🚀 2×/3×/5×… (Sinyal / Puncak / Kini / Waktu). Data /api/v2/performa (= API luar /performa).
 // ============================================================================
-const saringPerf = { periode: "hari", chain: "semua" };
+const saringPerf = { periode: "24j", chain: "semua" }; // boss 5 Okt: TOP 10 24 jam terakhir = tampilan bawaan
 let dataPerf = null, perfDiminta = 0;
-const PERIODE_PERF = [["hari", "Hari ini"], ["24j", "24 jam"], ["7h", "7 hari"]];
+const PERIODE_PERF = [["24j", "24 jam terakhir"], ["hari", "Hari ini"], ["7h", "7 hari"]];
 const fmtX = (x) => x == null || !isFinite(x) ? "?" : (x >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(".", ",") + "×";
 const usdPenuh = (x) => x == null || !isFinite(x) ? "?" : "$" + Math.round(x).toLocaleString("id-ID");
 const lamaTeks = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + " mnt" : m < 1440 ? Math.floor(m / 60) + " j" + (m % 60 ? " " + (m % 60) + " mnt" : "") : Math.floor(m / 1440) + " hari"; };
@@ -4352,6 +4352,7 @@ function gambarPerforma() {
   w.append(kepala, pil);
   const g = r.ringkas;
   if (!g || !g.nSinyal) { w.append(el("div", { class: "kosong-teks" }, "Belum ada sinyal terukur pada periode ini" + (r.nIsiBalik ? " (" + r.nIsiBalik + " sinyal sedang diisi dari lilin harga)." : "."))); return; }
+  if (r.nIsiBalik) w.append(el("p", { class: "meta", style: "margin:0 0 10px;color:var(--amber)" }, "⏳ " + r.nIsiBalik + " sinyal periode ini masih diisi dari lilin harga (bertahap supaya GMGN tidak memblokir) — angka & TOP 10 bisa bertambah."));
   const angka = (nilai, teks, nada) => el("div", { class: "perf-angka", style: nada ? "--nada:" + nada : null }, el("b", null, nilai), el("span", null, teks));
   w.append(el("div", { class: "perf-pita" },
     angka(String(g.nSinyal), "sinyal" + (g.nTerukur < g.nSinyal ? " · " + g.nTerukur + " terukur" : "")),
@@ -4361,7 +4362,7 @@ function gambarPerforma() {
     angka(String(g.nDiAtasHargaSinyal), "masih di atas harga sinyal", "#9FD8FF"),
     angka(fmtX(g.xPuncakTertinggi), "puncak tertinggi · median " + fmtX(g.medianXPuncak), "#FFE7A6")));
   // TOP 10
-  const kiri = el("div", null, el("h3", null, "🏆 TOP 10 — kelipatan puncak"));
+  const kiri = el("div", null, el("h3", null, "🏆 TOP 10 " + (saringPerf.periode === "24j" ? "24 jam terakhir" : saringPerf.periode === "hari" ? "hari ini" : "7 hari") + " — kelipatan puncak"));
   const MEDALI = ["🥇", "🥈", "🥉"];
   r.top.forEach((it, i) => {
     const kepalaT = el("button", { type: "button", class: "perf-top", title: "buka rincian" },

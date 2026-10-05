@@ -190,7 +190,7 @@ Cara harga dihitung:
 
 | Param | Nilai | Bawaan |
 |---|---|---|
-| `periode` | `hari` (sejak 00.00 WIB), `24j`, `7h` | `hari` |
+| `periode` | `24j` (24 jam terakhir), `hari` (sejak 00.00 WIB), `7h` | `24j` |
 | `chain` | chain | semua |
 | `jenis` | jenis kartu, misal `early`, `top_tier`, `narasi` | semua |
 | `limit` | 0–500: jumlah item `semua` (daftar lengkap, terbaru dulu) | 0 |

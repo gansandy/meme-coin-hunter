@@ -804,7 +804,7 @@ export async function buatApp() {
   // 📈 PERFORMA SINYAL (5 Okt 2026): harga sinyal → puncak → kini, TOP 10, tonggak — panel Ringkasan (bentuk = API luar /performa)
   app.get("/api/v2/performa", async (req, reply) => {
     const q = req.query as { periode?: string; chain?: string; jenis?: string };
-    const periode = q.periode ?? "hari";
+    const periode = q.periode ?? "24j";
     if (periode !== "hari" && periode !== "24j" && periode !== "7h") { reply.code(400); return { pada: Date.now(), ok: false, alasan: "periode = hari|24j|7h" }; }
     if (q.chain && !chainSah(q.chain)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `chain tidak dikenal: ${q.chain}` }; }
     if (!adaTabel("sinyal_performa")) return { pada: Date.now(), ok: true, periode, ringkas: null, top: [], tonggak: [], semua: [] };

@@ -162,7 +162,7 @@ const DOK = {
     { jalur: "GET /thesis-kol/:ca", param: "chain", isi: "ringkasan thesis/konfluensi satu token" },
     { jalur: "GET /konfluensi", param: "tingkat=top|semua (top) · chain · jam (1–72, 24) · min (2–10, 2)", isi: "≥ min trader membeli CA yang sama: siapa, kapan, ukuran, MC, status jual" },
     { jalur: "GET /cek/:chain/:ca", param: "chain = auto|solana|bsc|robinhood|base · segar=1 · rinci=1", isi: "Cek CA: pasar, keamanan, distribusi, filter, wallet bagus, alert, thesis" },
-    { jalur: "GET /performa", param: "periode=hari|24j|7h (hari = sejak 00.00 WIB) · chain · jenis (jenis kartu) · limit (0–500, 0) = daftar semua sinyal", isi: "performa sinyal bot: ringkasan (n sinyal, ≥2×/5×/10×, masih di atas harga sinyal), TOP 10 kelipatan puncak, tonggak terbaru" },
+    { jalur: "GET /performa", param: "periode=24j|hari|7h (bawaan 24j; hari = sejak 00.00 WIB) · chain · jenis (jenis kartu) · limit (0–500, 0) = daftar semua sinyal", isi: "performa sinyal bot: ringkasan (n sinyal, ≥2×/5×/10×, masih di atas harga sinyal), TOP 10 kelipatan puncak, tonggak terbaru" },
     { jalur: "GET /performa/tonggak", param: "sejak (epoch ms) · limit (1–100, 30)", isi: "peristiwa tonggak 2×/3×/5×/10×… (Called / Peak / Now / Elapsed)" },
     { jalur: "GET /aliran", param: "?key= (EventSource)", isi: "SSE: event 'sinyal', 'alert', 'tonggak' berisi objek yang sama dengan /sinyal, /alert-kol, /performa/tonggak — seketika" },
   ],
@@ -328,7 +328,7 @@ export function pasangApiLuar(app: FastifyInstance): void {
   // 📈 performa sinyal (5 Okt 2026)
   pakai("/performa", async (req, reply) => {
     const q = req.query as { periode?: string; chain?: string; jenis?: string; limit?: string };
-    const periode = (q.periode ?? "hari") as PeriodePerforma;
+    const periode = (q.periode ?? "24j") as PeriodePerforma;
     if (!["hari", "24j", "7h"].includes(periode)) { reply.code(400); return { ok: false, galat: "periode = hari|24j|7h" }; }
     if (q.chain && !chainSah(q.chain)) { reply.code(400); return { ok: false, galat: `chain tidak dikenal: ${q.chain}` }; }
     if (q.jenis && !/^[a-z_]{2,30}$/.test(q.jenis)) { reply.code(400); return { ok: false, galat: "jenis tidak valid" }; }
