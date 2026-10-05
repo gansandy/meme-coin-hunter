@@ -6,7 +6,9 @@ import { EventEmitter } from "node:events";
 
 export type PeristiwaSiaran =
   | { jenis: "kartu"; id: number; pada: number; chain: string | null; ca: string | null; jenisKartu: string }
-  | { jenis: "alert"; id: number; pada: number; chain: string | null; ca: string | null; arah: string };
+  | { jenis: "alert"; id: number; pada: number; chain: string | null; ca: string | null; arah: string }
+  // 5 Okt 2026: 📈 tonggak performa sinyal (2×/3×/5×…, belajar/performaSinyal.ts) — id = sinyal_tonggak.id
+  | { jenis: "tonggak"; id: number; pada: number; chain: string | null; ca: string | null; kelipatan: number };
 
 const pemancar = new EventEmitter();
 pemancar.setMaxListeners(50);

@@ -1049,6 +1049,32 @@
   .tautan-laci { font: 600 12.5px var(--f-body); color: #7FE6FF; text-decoration: none; padding: 4px 8px; border-radius: 8px; border: 1px solid transparent; }
   .tautan-laci:hover { border-color: rgba(127,230,255,.5); background: rgba(34,211,238,.08); }
   .laci-aksi { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+  /* 📈 PERFORMA SINYAL (5 Okt 2026, acuan "AWS GMGN Signals"): ringkasan, TOP 10, tonggak 🚀 */
+  .perf-pita { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 2px 0 14px; }
+  .perf-angka { padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(92,140,255,.22); background: linear-gradient(180deg, rgba(10,32,74,.55), rgba(4,12,32,.6)); min-width: 0; }
+  .perf-angka b { display: block; font: 700 22px/1.15 var(--f-display); color: var(--nada, #EAF2FF); font-variant-numeric: tabular-nums; }
+  .perf-angka span { display: block; margin-top: 3px; font-size: 12px; color: var(--samar); }
+  .perf-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .perf-grid h3 { margin: 0 0 8px; font: 700 14px var(--f-display); color: #F2F7FF; letter-spacing: .02em; }
+  .perf-top { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; width: 100%; padding: 8px 10px; text-align: left; cursor: pointer;
+    border: 1px solid rgba(92,140,255,.16); border-radius: 12px; background: rgba(6,16,40,.55); color: inherit; font: inherit; }
+  .perf-top:hover { border-color: rgba(95,227,255,.55); }
+  .perf-top .rank { font: 700 17px var(--f-display); text-align: center; color: var(--samar); }
+  .perf-top .sym { font: 700 15px var(--f-body); color: #7FD4FF; }
+  .perf-top .sub { display: block; font-size: 12px; color: var(--samar); margin-top: 1px; }
+  .perf-top .xp { font: 800 17px var(--f-mono); color: #fff; text-align: right; font-variant-numeric: tabular-nums; }
+  .perf-top .xk { display: block; font: 600 12px var(--f-mono); text-align: right; }
+  .perf-kotak { margin: 8px 0 10px; padding: 10px 12px; border-radius: 10px; border-left: 3px solid var(--cyan); background: #040a1a; font: 500 13.5px/1.6 var(--f-mono); color: #D6E6FF;
+    display: grid; grid-template-columns: 74px minmax(0, 1fr); column-gap: 12px; max-width: 460px; }
+  .perf-kotak .k { color: #8FB4E8; }
+  .perf-tonggak { padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(92,140,255,.2); background: rgba(6,16,40,.6); margin-bottom: 10px; }
+  .perf-tonggak .judul { font: 700 15px var(--f-body); color: #fff; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .perf-tonggak .judul .x { font: 800 16px var(--f-mono); color: var(--hijau); }
+  .perf-tonggak .judul .sym { color: #7FD4FF; }
+  .perf-tonggak .judul .meta { font-weight: 500; }
+  .perf-ca { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font: 500 12.5px var(--f-mono); color: #7FD4FF; overflow-wrap: anywhere; }
+  @media (max-width: 1100px) { .perf-pita { grid-template-columns: repeat(3, minmax(0, 1fr)); } .perf-grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 520px) { .perf-pita { grid-template-columns: repeat(2, minmax(0, 1fr)); } .perf-angka b { font-size: 19px; } }
   /* 🤝 KONFLUENSI TOP TRADER (5 Okt 2026): daftar = pesan ter-pin di topik Telegram */
   .ktop-blok { margin: 0 0 14px; padding: 12px 12px 4px; border-radius: 14px; border: 1px solid rgba(251,191,36,.38); background: linear-gradient(180deg, rgba(251,191,36,.07), rgba(4,10,28,.4)); }
   .ktop-kepala { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 0 2px 10px; }
@@ -1314,6 +1340,7 @@
     <!-- 5 Okt 2026 (boss): Ringkasan = SATU kolom layar penuh — sinyal terbaru, beli wallet bagus, alert KOL, thesis, conviction &
          konfluensi. Narasi 24 jam, Early yang sudah dinilai, Otak Bot & runner pindah ke Lainnya › Narasi & Early. -->
     <div class="tata-penuh" style="margin-top:12px">
+        <div class="panel" id="panelPerforma"></div>
         <div class="panel" id="panelSinyalRingkasan"></div>
         <div class="panel">
           <div class="panel-kepala"><h2>Beli wallet bagus — 24 jam</h2><span class="umur" id="umurBeliWallet"></span><span id="chainBeliWallet"></span></div>
@@ -3903,7 +3930,7 @@ $("#saranJalankan").onclick = async () => {
 };
 async function muatUtama() {
   // panel sinyal & beli wallet dimuat bersamaan (masing-masing menangani gagalnya sendiri)
-  const lain = Promise.all([muatSinyalTerbaru($("#panelSinyalRingkasan"), "ringkasan"), muatBeliRingkasan()]);
+  const lain = Promise.all([muatSinyalTerbaru($("#panelSinyalRingkasan"), "ringkasan"), muatBeliRingkasan(), muatPerforma()]);
   const u = await api("utama");
   bersih($("#umurUtama")).append(umurData(u.pada, "dimuat"));
   bersih($("#umurSaran")).append(u.saran && u.saran.pada ? umurData(u.saran.pada, "putaran", 45) : "");
@@ -4264,6 +4291,102 @@ function isiLaciKonfTop(k) {
     el("div", { class: "laci-aksi" }, dikenal ? aksiCek(k.chain, k.ca) : null, el("span", { class: "meta" }, "★ = trader inti · status jual dari alert copyfomo (porsi bag) · DATA, bukan saran beli")),
   ];
 }
+// ============================================================================
+// 📈 PERFORMA SINYAL (5 Okt 2026, boss: "di web bisa ga kamu beri seperti ini … untuk showing performance scan bot ini") — acuan AWS GMGN
+// Signals: TOP 10 kelipatan puncak + tonggak 🚀 2×/3×/5×… (Sinyal / Puncak / Kini / Waktu). Data /api/v2/performa (= API luar /performa).
+// ============================================================================
+const saringPerf = { periode: "hari", chain: "semua" };
+let dataPerf = null, perfDiminta = 0;
+const PERIODE_PERF = [["hari", "Hari ini"], ["24j", "24 jam"], ["7h", "7 hari"]];
+const fmtX = (x) => x == null || !isFinite(x) ? "?" : (x >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(".", ",") + "×";
+const usdPenuh = (x) => x == null || !isFinite(x) ? "?" : "$" + Math.round(x).toLocaleString("id-ID");
+const lamaTeks = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + " mnt" : m < 1440 ? Math.floor(m / 60) + " j" + (m % 60 ? " " + (m % 60) + " mnt" : "") : Math.floor(m / 1440) + " hari"; };
+const warnaX = (x) => x == null ? "var(--samar)" : x >= 2 ? "var(--hijau)" : x >= 1 ? "#9FD8FF" : "var(--merah)";
+/** kotak monospace ala kartu AWS: Sinyal / Puncak / Kini / Waktu / Sumber */
+function kotakPerf(it, waktuAcuan) {
+  const b = (k, v, x) => [el("span", { class: "k" }, k), el("span", null, v, x != null ? el("span", { style: "color:" + warnaX(x) }, "  (" + fmtX(x) + ")") : null)];
+  return el("div", { class: "perf-kotak" },
+    ...b("Sinyal", usdPenuh(it.mcCall)), ...b("Puncak", usdPenuh(it.mcPuncak), it.xPuncak), ...b("Kini", usdPenuh(it.mcKini), it.xKini),
+    ...b("Waktu", lamaTeks((waktuAcuan ?? it.puncakPada ?? Date.now()) - it.waktu) + (waktuAcuan ? "" : " ke puncak")),
+    ...b("Sumber", it.jenisSemua.map((j) => jenisKartuLabel(j)).join(" · ") + (it.callDari && it.callDari !== "live" ? " · harga dari " + it.callDari.replace("lilin", "lilin ") : "")));
+}
+function isiLaciPerf(it) {
+  return [
+    el("div", { class: "laci-meta" }, "📈 sinyal " + waktuPenuh(it.waktu) + " · " + (NAMA_CHAIN[it.chain] ?? it.chain) + " · " + (it.status === "selesai" ? "pantauan 24 jam selesai (kini = jam ke-24)" : "dipantau")),
+    kotakPerf(it),
+    barisCa(it.chain, it.ca),
+    el("div", { class: "laci-aksi" }, aksiCek(it.chain, it.ca), el("span", { class: "meta" }, "Puncak = harga tertinggi terkonfirmasi sesudah sinyal, bukan untung yang direalisasikan · DATA, bukan saran beli")),
+  ];
+}
+function gambarPerforma() {
+  const w = $("#panelPerforma"), r = dataPerf;
+  if (!w || !r) return;
+  bersih(w);
+  const kepala = el("div", { class: "panel-kepala" }, el("h2", null, "🏆 Performa sinyal bot"),
+    el("span", { class: "meta" }, (saringPerf.periode === "hari" ? "sejak 00.00 WIB · " : "") + "kartu sinyal pertama per token · ", umurData(r.pada, "dihitung")),
+    tabChainPil(saringPerf.chain, (c) => { saringPerf.chain = c; muatPerforma(true); }, "saring chain performa"));
+  const pil = el("div", { class: "filter", role: "group", "aria-label": "periode performa" });
+  for (const [k, t] of PERIODE_PERF) {
+    const b = el("button", { type: "button", class: "cip kecil" + (saringPerf.periode === k ? " aktif" : ""), "aria-pressed": String(saringPerf.periode === k) }, t);
+    b.onclick = () => { saringPerf.periode = k; muatPerforma(true); };
+    pil.append(b);
+  }
+  w.append(kepala, pil);
+  const g = r.ringkas;
+  if (!g || !g.nSinyal) { w.append(el("div", { class: "kosong-teks" }, "Belum ada sinyal terukur pada periode ini" + (r.nIsiBalik ? " (" + r.nIsiBalik + " sinyal sedang diisi dari lilin harga)." : "."))); return; }
+  const angka = (nilai, teks, nada) => el("div", { class: "perf-angka", style: nada ? "--nada:" + nada : null }, el("b", null, nilai), el("span", null, teks));
+  w.append(el("div", { class: "perf-pita" },
+    angka(String(g.nSinyal), "sinyal" + (g.nTerukur < g.nSinyal ? " · " + g.nTerukur + " terukur" : "")),
+    angka(String(g.n2x), "sempat ≥ 2×" + (g.pct2x != null ? " (" + Math.round(g.pct2x) + " %)" : ""), "var(--hijau)"),
+    angka(String(g.n5x), "sempat ≥ 5×", "#7CF0B9"),
+    angka(String(g.n10x), "sempat ≥ 10×", "var(--amber)"),
+    angka(String(g.nDiAtasHargaSinyal), "masih di atas harga sinyal", "#9FD8FF"),
+    angka(fmtX(g.xPuncakTertinggi), "puncak tertinggi · median " + fmtX(g.medianXPuncak), "#FFE7A6")));
+  // TOP 10
+  const kiri = el("div", null, el("h3", null, "🏆 TOP 10 — kelipatan puncak"));
+  const MEDALI = ["🥇", "🥈", "🥉"];
+  r.top.forEach((it, i) => {
+    const kepalaT = el("button", { type: "button", class: "perf-top", title: "buka rincian" },
+      el("span", { class: "rank" }, MEDALI[i] ?? String(i + 1)),
+      el("span", { style: "min-width:0" }, el("span", { class: "sym" }, "$" + (it.simbol ?? "?")), " ", lencanaChain(it.chain),
+        el("span", { class: "sub" }, laluKapan(it.waktu) + " lalu · " + jenisKartuLabel(it.jenis) + (it.menitKePuncak != null ? " · puncak " + lamaTeks(it.menitKePuncak * 60000) + " sesudah sinyal" : ""))),
+      el("span", null, el("span", { class: "xp" }, fmtX(it.xPuncak)), el("span", { class: "xk", style: "color:" + warnaX(it.xKini) }, "kini " + fmtX(it.xKini))));
+    kiri.append(barisLaci("pf" + it.id, kepalaT, () => isiLaciPerf(it), warnaX(it.xPuncak)));
+  });
+  // tonggak 🚀
+  const kanan = el("div", null, el("h3", null, "🚀 Tonggak terbaru"));
+  if (!r.tonggak.length) kanan.append(el("div", { class: "kosong-teks" }, "Belum ada sinyal yang menyentuh 2× pada periode ini."));
+  for (const t of r.tonggak.slice(0, 8)) {
+    kanan.append(el("div", { class: "perf-tonggak" },
+      el("div", { class: "judul" }, "🚀", el("span", { class: "x" }, t.kelipatan + "X"), el("span", { class: "sym" }, "$" + (t.simbol ?? "?")), lencanaChain(t.chain),
+        el("span", { class: "meta" }, jenisKartuLabel(t.jenis) + " · " + laluKapan(t.waktuTonggak) + " lalu")),
+      kotakPerf(t, t.waktuTonggak),
+      el("div", { class: "perf-ca" }, el("code", null, t.ca), tombolSalin(t.ca, "CA"), tautanLuar(t.tautan.gmgn, "GMGN"), tautanLuar(t.tautan.dexscreener, "DexScreener"))));
+  }
+  w.append(el("div", { class: "perf-grid" }, kiri, kanan),
+    el("p", { class: "meta", style: "margin:12px 0 0" }, "Sinyal = kartu sinyal pertama bot per token dalam 24 jam (Early, Top Tier, Conviction, Konfluensi, Narasi, Phoenix, Call Badi…). Kelipatan dihitung dari HARGA saat sinyal; puncak harus bertahan dua bacaan berturut (anti lonjakan data palsu) dan dipantau 24 jam. Puncak ≠ untung yang bisa diambil. "
+      + (r.nIsiBalik ? r.nIsiBalik + " sinyal sedang diisi dari lilin harga. " : "") + "DATA, bukan saran beli."));
+}
+async function muatPerforma(gantiSaring) {
+  const w = $("#panelPerforma");
+  if (!w) return;
+  const no = ++perfDiminta;
+  if (!w.childElementCount) w.append(el("div", { class: "panel-kepala" }, el("h2", null, "🏆 Performa sinyal bot")), kerangkaMuat());
+  else if (gantiSaring) gambarPerformaSementara();
+  try {
+    const r = await api("performa?periode=" + saringPerf.periode + (saringPerf.chain !== "semua" ? "&chain=" + saringPerf.chain : ""));
+    if (no !== perfDiminta) return;
+    const tanda = JSON.stringify([r.ringkas, r.top, r.tonggak, saringPerf]);
+    if (dataPerf && tanda === dataPerf.tanda) return; // data sama → tidak digambar ulang (laci terbuka tetap)
+    dataPerf = { ...r, tanda };
+    gambarPerforma();
+  } catch (e) {
+    if (no !== perfDiminta) return;
+    if (dataPerf) return; // data lama tetap tampil
+    bersih(w).append(el("div", { class: "panel-kepala" }, el("h2", null, "🏆 Performa sinyal bot")), kotakGalat("Performa tidak termuat: " + (e && e.message ? e.message : e), () => muatPerforma()));
+  }
+}
+function gambarPerformaSementara() { const w = $("#panelPerforma"); w.querySelectorAll(".perf-grid, .perf-pita").forEach((x) => x.style.opacity = ".45"); }
 const nomorSinyal = { ringkasan: 0, cek: 0 }; // klik saringan cepat: jawaban saringan lama tidak menimpa yang baru
 async function muatSinyalTerbaru(wadah, kunci, gantiSaring) {
   if (!wadah) return;
@@ -5084,6 +5207,7 @@ function sambungAliran() {
   es.onerror = () => { aliranHidup = false; tulisDimuat(); };
   es.addEventListener("kartu", segarkanSinyalSekarang);
   es.addEventListener("alert", segarkanRingkasanSekarang);
+  es.addEventListener("tonggak", rapatkan(() => { if (halAktif() === "ringkasan") muatPerforma(); }, 1500)); // 📈 tonggak 2×/3×/5×… baru
 }
 sambungAliran();
 // cadangan bila aliran putus: Sinyal terbaru tiap 15 dtk (putaran penuh tetap 30 dtk); tab tersembunyi = berhenti (server 1 core)

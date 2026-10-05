@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix","konfluensi-top"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix","konfluensi-top","performa-sinyal"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix","konfluensi-top"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix","konfluensi-top","performa-sinyal"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -2939,6 +2939,16 @@ export const ConfigSchema = z.object({
     topik: z.string().default("phoenix"),
     dedupJam: z.number().min(0).default(12),
   }).default({ aktif: true, chats: ["sambelikanlabs"], topik: "phoenix", dedupJam: 12 }),
+  // 📈 PERFORMA SINYAL (5 Okt 2026, boss: tampilkan performa scan bot seperti AWS GMGN Signals) — belajar/performaSinyal.ts, job
+  // "performa-sinyal" 30 dtk: kartu sinyal pertama per CA (24 jam) → harga sinyal / puncak / kini, tonggak 2×–100×, TOP 10. topikTonggak "" =
+  // tanpa kartu Telegram (web + API saja); isi nama topik pipa (mis. "conviction") untuk kartu tonggak ≥ tonggakMinKartu. Hanya data.
+  performaSinyal: z.object({
+    aktif: z.boolean().default(true),
+    jenis: z.array(z.string()).default(["early", "call_badi", "top_tier", "top_tier_lain", "conviction", "conviction_lain", "konfluensi", "konfluensi_top", "narasi", "pemimpin_bangkit", "elit_global", "phoenix"]),
+    isiBalikPerTick: z.number().int().min(0).default(3),
+    topikTonggak: z.string().default(""),
+    tonggakMinKartu: z.number().int().min(2).default(5),
+  }).default({ aktif: true, jenis: ["early", "call_badi", "top_tier", "top_tier_lain", "conviction", "conviction_lain", "konfluensi", "konfluensi_top", "narasi", "pemimpin_bangkit", "elit_global", "phoenix"], isiBalikPerTick: 3, topikTonggak: "", tonggakMinKartu: 5 }),
   // 🤝 KONFLUENSI TOP TRADER (5 Okt 2026, boss: "konfluensi top trader … di pin di group … buatkan group 1 lagi di sinyal terbaru") —
   // belajar/konfluensiTop.ts, job "konfluensi-top" 60 dtk: ≥ minTrader top trader (★ trader inti ∪ tambahan) beli CA yang sama dalam
   // jamJendela (alert copyfomo, semua chain) → kartu di topik + pesan daftar TER-PIN di topik itu (diedit, ≥ editJedaDetik antar edit). Hanya data.

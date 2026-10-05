@@ -177,6 +177,50 @@ Isi `data`:
 - Satu Cek CA baru butuh ±3–15 detik. Jawaban `dariCache: true` berarti data ≤ 60 detik.
 - Token yang tidak ditemukan → `404`.
 
+### `GET /performa` — performa sinyal bot (ala "AWS GMGN Signals")
+
+Satu **sinyal** = kartu sinyal pertama bot untuk satu token dalam 24 jam. Jenisnya: Early, Call Badi, Top Tier, Conviction, Konfluensi, Konfluensi top trader, Narasi, Pemimpin bangkit, Elit global, dan Phoenix.
+
+Cara harga dihitung:
+- Kelipatan dihitung dari **harga**, bukan MC. Harga sinyal = kutipan DexScreener ≤ 3 menit sesudah kartu.
+- Sinyal yang terlambat dicatat memakai lilin GMGN 5m/15m (`callDari: "lilin5m"`).
+- **Puncak** harus bertahan dua bacaan berturut, untuk menyaring lonjakan data palsu.
+- Harga dipantau 24 jam (tiap 30 detik pada 6 jam pertama, lalu tiap 5 menit). Sesudah itu `status: "selesai"` dan `xKini` = nilai di jam ke-24.
+- **Puncak ≠ untung yang bisa diambil.**
+
+| Param | Nilai | Bawaan |
+|---|---|---|
+| `periode` | `hari` (sejak 00.00 WIB), `24j`, `7h` | `hari` |
+| `chain` | chain | semua |
+| `jenis` | jenis kartu, misal `early`, `top_tier`, `narasi` | semua |
+| `limit` | 0–500: jumlah item `semua` (daftar lengkap, terbaru dulu) | 0 |
+
+Isi jawaban:
+
+```json
+{ "periode": "hari", "sejak": …,
+  "ringkas": { "nSinyal": 214, "nTerukur": 201, "n2x": 38, "n3x": 21, "n5x": 12, "n10x": 2, "nDiAtasHargaSinyal": 10, "pct2x": 18.9, "medianXPuncak": 1.31, "xPuncakTertinggi": 25.39 },
+  "top": [ ItemPerforma … 10 ],
+  "tonggak": [ { "idTonggak", "waktuTonggak", "kelipatan": 5, …ItemPerforma } ],
+  "semua": [ ItemPerforma … ] }
+```
+
+`ItemPerforma`:
+
+```json
+{ "id", "chain", "ca", "simbol", "jenis", "jenisSemua": ["early", "conviction"], "waktu", "waktuIso", "mcCall", "mcPuncak", "mcKini",
+  "xPuncak": 6.2, "xKini": 6.2, "puncakPada", "menitKePuncak", "kiniPada", "status": "aktif|selesai|baru|isi_balik", "callDari": "live|lilin5m|lilin15m", "tonggak": 5, "tautan" }
+```
+
+### `GET /performa/tonggak` — peristiwa 🚀 2×/3×/5×/10×/20×/50×/100×
+
+| Param | Nilai | Bawaan |
+|---|---|---|
+| `sejak` | epoch ms | 24 jam lalu |
+| `limit` | 1–100 | 30 |
+
+Item: `{ idTonggak, waktuTonggak, kelipatan, …ItemPerforma }`. Setara kartu "🚀 5X · $TEXCAT — Called / Peak / Now / Elapsed".
+
 ### `GET /aliran?key=…` — aliran seketika (Server-Sent Events)
 
 Begitu kartu atau alert tercatat, server mengirim:
@@ -185,6 +229,7 @@ Begitu kartu atau alert tercatat, server mengirim:
 |---|---|---|
 | `sinyal` | objek yang sama dengan item `/sinyal` (`pembeli` = null di aliran) | `k<id>` |
 | `alert` | objek yang sama dengan item `/alert-kol` | `a<id>` |
+| `tonggak` | objek yang sama dengan item `/performa/tonggak` | `t<id>` |
 
 - Komentar `: detak` dikirim tiap 25 detik.
 - Maksimal 10 sambungan serentak di seluruh server.

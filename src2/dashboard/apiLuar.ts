@@ -21,6 +21,7 @@ import { thesisToken } from "../belajar/thesisKol.js";
 import { chainDariTeksAlert } from "../belajar/chainLain.js";
 import { tautanGmgnToken } from "../util/gmgnTautan.js";
 import { dengarSiaran } from "../util/siaran.js";
+import { bacaPerforma, bacaTonggak, type PeriodePerforma } from "../belajar/performaSinyal.js";
 import { logger } from "../util/logger.js";
 
 export const AWALAN_LUAR = "/api/luar/v1";
@@ -161,7 +162,9 @@ const DOK = {
     { jalur: "GET /thesis-kol/:ca", param: "chain", isi: "ringkasan thesis/konfluensi satu token" },
     { jalur: "GET /konfluensi", param: "tingkat=top|semua (top) · chain · jam (1–72, 24) · min (2–10, 2)", isi: "≥ min trader membeli CA yang sama: siapa, kapan, ukuran, MC, status jual" },
     { jalur: "GET /cek/:chain/:ca", param: "chain = auto|solana|bsc|robinhood|base · segar=1 · rinci=1", isi: "Cek CA: pasar, keamanan, distribusi, filter, wallet bagus, alert, thesis" },
-    { jalur: "GET /aliran", param: "?key= (EventSource)", isi: "SSE: event 'sinyal' & 'alert' berisi objek yang sama dengan /sinyal & /alert-kol, seketika" },
+    { jalur: "GET /performa", param: "periode=hari|24j|7h (hari = sejak 00.00 WIB) · chain · jenis (jenis kartu) · limit (0–500, 0) = daftar semua sinyal", isi: "performa sinyal bot: ringkasan (n sinyal, ≥2×/5×/10×, masih di atas harga sinyal), TOP 10 kelipatan puncak, tonggak terbaru" },
+    { jalur: "GET /performa/tonggak", param: "sejak (epoch ms) · limit (1–100, 30)", isi: "peristiwa tonggak 2×/3×/5×/10×… (Called / Peak / Now / Elapsed)" },
+    { jalur: "GET /aliran", param: "?key= (EventSource)", isi: "SSE: event 'sinyal', 'alert', 'tonggak' berisi objek yang sama dengan /sinyal, /alert-kol, /performa/tonggak — seketika" },
   ],
 };
 
@@ -322,6 +325,30 @@ export function pasangApiLuar(app: FastifyInstance): void {
     return { ok: true, waktu: cek.pada, dariCache: dariSimpan, data: bentukCek(cek), rinci: q.rinci === "1" ? cek : undefined };
   });
 
+  // 📈 performa sinyal (5 Okt 2026)
+  pakai("/performa", async (req, reply) => {
+    const q = req.query as { periode?: string; chain?: string; jenis?: string; limit?: string };
+    const periode = (q.periode ?? "hari") as PeriodePerforma;
+    if (!["hari", "24j", "7h"].includes(periode)) { reply.code(400); return { ok: false, galat: "periode = hari|24j|7h" }; }
+    if (q.chain && !chainSah(q.chain)) { reply.code(400); return { ok: false, galat: `chain tidak dikenal: ${q.chain}` }; }
+    if (q.jenis && !/^[a-z_]{2,30}$/.test(q.jenis)) { reply.code(400); return { ok: false, galat: "jenis tidak valid" }; }
+    if (!adaTabel("sinyal_performa")) return { ok: true, waktu: Date.now(), ringkas: null, top: [], tonggak: [], semua: [] };
+    return dariCache("perf|" + req.url, 10_000, () => {
+      const h = bacaPerforma({ periode, chain: q.chain || undefined, jenis: q.jenis || undefined, limit: bilBulat(q.limit, 0, 0, 500) });
+      return { ok: true, waktu: h.pada, periode: h.periode, sejak: h.sejak, ringkas: h.ringkas, top: h.top, tonggak: h.tonggak, semua: h.semua, catatan: "Puncak = harga tertinggi terkonfirmasi sesudah sinyal (bukan untung yang direalisasikan). DATA, bukan saran beli." };
+    });
+  });
+  pakai("/performa/tonggak", async (req) => {
+    const q = req.query as { sejak?: string; limit?: string };
+    if (!adaTabel("sinyal_tonggak")) return { ok: true, waktu: Date.now(), n: 0, data: [] };
+    const sejak = angka(q.sejak) ?? Date.now() - 24 * JAM, limit = bilBulat(q.limit, 30, 1, 100);
+    return dariCache("tonggak|" + req.url, 5000, () => {
+      const ids = getDb().prepare("SELECT id FROM sinyal_tonggak WHERE pada > ? ORDER BY pada DESC LIMIT ?").all(sejak, limit) as Array<{ id: number }>;
+      const data = ids.map((r) => bacaTonggak(r.id)).filter(Boolean);
+      return { ok: true, waktu: Date.now(), n: data.length, data };
+    });
+  });
+
   // SSE: objek lengkap (bentuk sama dengan /sinyal & /alert-kol) begitu kartu/alert tercatat
   const klien = new Set<ServerResponse>();
   const kirim = (baris: string) => { for (const r of klien) { try { r.write(baris); } catch { klien.delete(r); } } };
@@ -332,6 +359,13 @@ export function pasangApiLuar(app: FastifyInstance): void {
       if (p.jenis === "kartu") {
         const k = db.prepare("SELECT id, pada, jenis, topik, chain, ca, simbol, judul, ringkas, aksi, pemicu, mc, sumber_url, teks FROM kartu_log WHERE id = ?").get(p.id) as BarisKartuDb | undefined;
         if (k) kirim(`event: sinyal\nid: k${k.id}\ndata: ${JSON.stringify(bentukSinyal(k, null))}\n\n`);
+      } else if (p.jenis === "tonggak") {
+        const t = bacaTonggak(p.id, db);
+        if (t) kirim(`event: tonggak
+id: t${t.idTonggak}
+data: ${JSON.stringify(t)}
+
+`);
       } else {
         const a = db.prepare(`SELECT ${KOLOM_ALERT} FROM kol_alert WHERE id = ?`).get(p.id) as BarisAlertDb | undefined;
         if (a) kirim(`event: alert\nid: a${a.id}\ndata: ${JSON.stringify(alertDenganKonteks([a], Date.now())[0])}\n\n`);

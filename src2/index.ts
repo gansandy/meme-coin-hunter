@@ -62,6 +62,8 @@ async function main(): Promise<void> {
     // 🐦‍🔥 PHOENIX (5 Okt 2026): CA grup @sambelikanlabs (token mati bangkit) → kartu topik phoenix. Hanya data.
     registerJob("phoenix", () => 30_000, async () => { const { phoenixTick } = await import("./belajar/phoenix.js"); await phoenixTick(); });
     // 🤝 KONFLUENSI TOP TRADER (5 Okt 2026): ≥ 2 top trader beli CA yang sama → kartu + daftar ter-pin di topik konfluensiTop. Hanya data.
+    // 📈 PERFORMA SINYAL (5 Okt 2026): harga sinyal → puncak → kini per kartu sinyal, tonggak & TOP 10 (dashboard + API luar). Hanya data.
+    registerJob("performa-sinyal", () => 30_000, async () => { const { performaSinyalTick } = await import("./belajar/performaSinyal.js"); await performaSinyalTick(); });
     registerJob("konfluensi-top", () => 60_000, async () => {
       const { konfluensiTopTick } = await import("./belajar/konfluensiTop.js");
       const b = await import("./telegram/bot.js");

@@ -339,6 +339,17 @@ async function jawabApi(metode: string, jalur: string, q: URLSearchParams, badan
   }
   if (p === "saran") return { kode: 200, isi: { pada: now, saran: null, riwayat: [] } };
   if (p === "saran/jalankan" && metode === "POST") return { kode: 200, isi: { pada: now, ok: false, alasan: "pratinjau: agen tidak dijalankan" } };
+  // 📈 PERFORMA SINYAL (contoh, bentuk = belajar/performaSinyal.bacaPerforma)
+  if (p === "performa") {
+    const it = (id: number, sym: string, chain: string, jenis: string, menitLalu: number, mcCall: number, xP: number, xK: number, keP: number) => ({ id, chain, ca: (chain === "solana" ? "Perf" + sym + "1111111111111111111111111111pump" : "0x" + String(id).padStart(40, "0")).slice(0, chain === "solana" ? 44 : 42),
+      simbol: sym, jenis, jenisSemua: [jenis], waktu: now - menitLalu * M, waktuIso: "", mcCall, mcPuncak: mcCall * xP, mcKini: mcCall * xK, xPuncak: xP, xKini: xK, puncakPada: now - (menitLalu - keP) * M, menitKePuncak: keP,
+      kiniPada: now - 20_000, status: "aktif", callDari: id % 4 === 0 ? "lilin5m" : "live", tonggak: xP >= 10 ? 10 : xP >= 5 ? 5 : xP >= 3 ? 3 : xP >= 2 ? 2 : 0, tautan: { gmgn: "https://gmgn.ai/sol/token/0xalpha_x", dexscreener: "https://dexscreener.com/solana/x" } });
+    const top = skenario === "kosong" ? [] : [it(1, "XFUN", "solana", "narasi", 180, 21_000, 25.39, 9.1, 95), it(2, "AlterLife", "solana", "early", 130, 15_000, 10.79, 0.18, 22), it(3, "zDOG", "bsc", "top_tier", 125, 44_000, 9.63, 5.88, 70),
+      it(4, "SI", "robinhood", "konfluensi_top", 48, 2_100_000, 9.56, 1.5, 30), it(5, "aiswim", "solana", "top_tier", 240, 9_000, 9.34, 0.11, 41), it(6, "pDOG", "solana", "phoenix", 65, 31_000, 9.23, 0.68, 12),
+      it(7, "NU7", "solana", "conviction", 250, 120_000, 8.05, 0.45, 60), it(8, "Wiggify", "solana", "early", 70, 8_000, 6.71, 0.07, 9), it(9, "TEXCAT", "solana", "top_tier", 6, 30_637, 6.2, 6.2, 5), it(10, "JEANBATON", "solana", "call_badi", 29, 14_534, 3.01, 3.01, 29)];
+    const tonggak = top.filter((t) => t.xPuncak >= 3).slice(0, 6).map((t, i) => ({ idTonggak: 100 + i, waktuTonggak: t.puncakPada ?? now, kelipatan: t.tonggak, ...t }));
+    return { kode: 200, isi: { pada: now, ok: true, periode: q.get("periode") ?? "hari", sejak: now - 9 * JAM, ringkas: top.length ? { nSinyal: 214, nTerukur: 201, n2x: 38, n3x: 21, n5x: 12, n10x: 2, nDiAtasHargaSinyal: 10, pct2x: 18.9, medianXPuncak: 1.31, xPuncakTertinggi: 25.39 } : null, top, tonggak, semua: [], nIsiBalik: 3 } };
+  }
   // 🤝 KONFLUENSI TOP TRADER (contoh: Solana didukung + Ethereum belum didukung)
   if (p === "konfluensi-top") return { kode: 200, isi: { pada: now, ok: true, jam: 24, minTrader: 2, topTrader: Array.from({ length: 38 }, (_, i) => "t" + i), daftar: skenario === "kosong" ? [] : [
     { ca: CA.nova, chain: "solana", chainTeks: "solana", sym: "NOVA", pertama: now - 58 * M, terakhir: now - 9 * M, mcAwal: 120_000, mcKini: 300_000, ubahPct: 150, pembeli: [

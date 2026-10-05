@@ -801,6 +801,17 @@ export async function buatApp() {
     return { ok: true, ...hasil, kartu: hasil.kartu.map((k) => ({ ...k, pembeli: k.chain && k.ca ? status.get(`${k.chain}|${k.ca}`) ?? null : null })) };
   });
 
+  // 📈 PERFORMA SINYAL (5 Okt 2026): harga sinyal → puncak → kini, TOP 10, tonggak — panel Ringkasan (bentuk = API luar /performa)
+  app.get("/api/v2/performa", async (req, reply) => {
+    const q = req.query as { periode?: string; chain?: string; jenis?: string };
+    const periode = q.periode ?? "hari";
+    if (periode !== "hari" && periode !== "24j" && periode !== "7h") { reply.code(400); return { pada: Date.now(), ok: false, alasan: "periode = hari|24j|7h" }; }
+    if (q.chain && !chainSah(q.chain)) { reply.code(400); return { pada: Date.now(), ok: false, alasan: `chain tidak dikenal: ${q.chain}` }; }
+    if (!adaTabel("sinyal_performa")) return { pada: Date.now(), ok: true, periode, ringkas: null, top: [], tonggak: [], semua: [] };
+    const { bacaPerforma } = await import("../belajar/performaSinyal.js");
+    return { ok: true, ...bacaPerforma({ periode, chain: q.chain || undefined, jenis: q.jenis && /^[a-z_]{2,30}$/.test(q.jenis) ? q.jenis : undefined }) };
+  });
+
   // 🤝 KONFLUENSI TOP TRADER (5 Okt 2026): daftar yang sama dengan pesan ter-pin di topik — tab "Top Trader" Sinyal terbaru
   app.get("/api/v2/konfluensi-top", async () => {
     if (!adaTabel("kol_alert")) return { pada: Date.now(), ok: true, daftar: [], topTrader: [], jam: 24, minTrader: 2 };
