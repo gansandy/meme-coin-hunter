@@ -9,21 +9,19 @@
 //                Harga call = kutipan pertama ≤ 3 mnt sesudah kartu. PUNCAK = min(bacaan sebelumnya, bacaan kini) — harus bertahan DUA
 //                bacaan berturut (umpan DexScreener pernah 19× terlalu tinggi sekali baca; pelajaran live ROI). Kelipatan dari HARGA
 //                (bukan MC) supaya suplai/FDV tidak mencampur.
-//   3. isi balik — sinyal yang terlambat terdaftar (deploy pertama: 24 jam ke belakang) memakai lilin GMGN 5m (≤ 8 jam) / 15m:
-//                harga call = penutupan lilin yang memuat waktu kartu, puncak = penutupan TERTINGGI sesudahnya (bukan sumbu atas).
+//   3. TANPA GMGN (boss 5 Okt 2026: "jangan ke gmgn, kita butuh untuk signal … performa jangan ganggu"): tidak ada isi balik dari lilin.
+//                Kartu yang terlambat > 3 mnt dikutip (bot restart dsb.) = "tanpa_data" (tidak terukur), bukan ditebak.
 //   4. tonggak — 2×/3×/5×/10×/20×/50×/100× dari puncak terkonfirmasi → sinyal_tonggak + siaran SSE (+ kartu Telegram bila topikTonggak diisi).
 //   5. selesai — 24 jam sesudah sinyal: puncak & "kini" dibekukan (kini = harga di jam ke-24).
 // Puncak ≠ untung yang bisa direalisasikan; angka ini performa SINYAL, bukan hasil dagang. Hanya data.
 import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb, kvGet, kvSet } from "../db/database.js";
-import type { Candle, Chain } from "../collectors/types.js";
+import type { Chain } from "../collectors/types.js";
 import { fetchPairsForTokens } from "../collectors/dexscreener.js";
-import { fetchKlineOpenRentang } from "../collectors/gmgnOpen.js";
 import { notifyPipa } from "../events.js";
 import { REF_GMGN, slugGmgn } from "../util/gmgnTautan.js";
 import { siarkan } from "../util/siaran.js";
-import { isHostBanned } from "../util/http.js";
 import { logger } from "../util/logger.js";
 
 export const TONGGAK = [2, 3, 5, 10, 20, 50, 100] as const;
@@ -54,25 +52,6 @@ export function langkahHarga(r: Pick<BarisPerforma, "harga_call" | "harga_puncak
   const t = tonggakDari(xPuncak);
   return { harga_puncak: hargaPuncak, mc_puncak: mcPuncak, puncak_pada: puncakPada, harga_kini: harga, mc_kini: mc, kini_pada: now, bacaan_terakhir: harga,
     x_puncak: xPuncak, x_kini: xKini, tonggak: Math.max(r.tonggak, t), tonggakBaru: t > r.tonggak ? t : null };
-}
-
-/** Isi balik dari lilin (ts detik): harga call = penutupan lilin yang memuat waktu sinyal (atau lilin pertama sesudahnya), puncak =
- *  penutupan tertinggi sesudahnya, waktu tiap tonggak = lilin pertama yang menutup di atasnya. null bila tidak ada lilin. */
-export function hitungIsiBalik(pada: number, lilin: Candle[], resolusiMenit: number) {
-  const urut = [...lilin].filter((c) => c.close > 0).sort((a, b) => a.ts - b.ts);
-  if (!urut.length) return null;
-  let i0 = -1;
-  for (let i = 0; i < urut.length; i++) if (urut[i]!.ts * 1000 <= pada) i0 = i;
-  if (i0 === -1) i0 = 0;
-  const call = urut[i0]!.close;
-  let puncak = call, puncakPada = urut[i0]!.ts * 1000 + resolusiMenit * MNT;
-  const waktuTonggak: Array<{ kelipatan: number; pada: number }> = [];
-  for (let i = i0 + 1; i < urut.length; i++) {
-    const c = urut[i]!, akhir = c.ts * 1000 + resolusiMenit * MNT;
-    if (c.close > puncak) { puncak = c.close; puncakPada = akhir; }
-    for (const m of TONGGAK) if (c.close / call >= m && !waktuTonggak.some((w) => w.kelipatan === m)) waktuTonggak.push({ kelipatan: m, pada: akhir });
-  }
-  return { hargaCall: call, hargaPuncak: puncak, puncakPada, hargaAkhir: urut[urut.length - 1]!.close, waktuTonggak };
 }
 
 export interface ItemPerforma {
@@ -121,7 +100,6 @@ export function susunKartuTonggak(it: ItemPerforma, kelipatan: number, now: numb
 
 // ───────────────────────────── job ─────────────────────────────
 const KURSOR = "performa_sinyal_kursor";
-const JEDA_ISI = "performa_isi_jeda_sampai";
 type Kutipan = { harga: number; mc: number | null; simbol: string | null };
 async function kutipDs(chain: string, cas: string[]): Promise<Map<string, Kutipan>> {
   const out = new Map<string, Kutipan>();
@@ -148,27 +126,11 @@ function daftarkanKartu(db: Database.Database, kartu: BarisKartu[], now: number)
       if (!s.includes(k.jenis)) ubahJenis.run(JSON.stringify([...s, k.jenis]), k.simbol, ada.id);
       continue;
     }
-    n += tambah.run(k.chain, ca, k.simbol, k.jenis, JSON.stringify([k.jenis]), k.id, k.pada, now - k.pada <= 3 * MNT ? "baru" : "isi_balik").changes;
+    n += tambah.run(k.chain, ca, k.simbol, k.jenis, JSON.stringify([k.jenis]), k.id, k.pada, now - k.pada <= 3 * MNT ? "baru" : "tanpa_data").changes;
   }
   return n;
 }
-/** 1b. SEKALI: kartu yang lebih tua dari sinyal pertama yang terdaftar (s.d. isiBalikHari ke belakang; log kartu mulai 3 Okt 2026) → isi_balik. */
-export function daftarkanSinyalLama(db: Database.Database, now: number): number {
-  if (kvGet("performa_isi_lama") === "selesai") return 0;
-  const cfg = getConfig().performaSinyal;
-  const awal = (db.prepare("SELECT MIN(pada) m FROM sinyal_performa").get() as { m: number | null }).m ?? now;
-  const kursor = Number(kvGet("performa_isi_lama") ?? 0);
-  const kartu = db.prepare(`SELECT id, pada, jenis, chain, ca, simbol FROM kartu_log WHERE id > ? AND pada > ? AND pada < ? AND ca IS NOT NULL AND chain IS NOT NULL
-    AND jenis IN (${cfg.jenis.map(() => "?").join(",")}) ORDER BY id LIMIT 500`).all(kursor, now - cfg.isiBalikHari * 24 * JAM, awal, ...cfg.jenis) as BarisKartu[];
-  let n = 0;
-  db.transaction(() => {
-    n = daftarkanKartu(db, kartu, now);
-    kvSet("performa_isi_lama", kartu.length >= 500 ? String(kartu[kartu.length - 1]!.id) : "selesai");
-  })();
-  return n;
-}
-
-/** 1. Kartu baru → sinyal. Jalan pertama: 24 jam ke belakang (status isi_balik). */
+/** 1. Kartu baru → sinyal. Kartu yang sudah > 3 mnt saat terbaca = tanpa_data (harga saat sinyal tidak diketahui). */
 export function daftarkanSinyal(db: Database.Database, now: number): number {
   const cfg = getConfig().performaSinyal;
   const kursor = Number(kvGet(KURSOR) ?? 0);
@@ -217,7 +179,7 @@ export async function kutipSinyal(db: Database.Database, now: number, kutip = ku
         continue;
       }
       if (r.status === "baru") {
-        if (now - r.pada > 3 * MNT) { ubahStatus.run("isi_balik", r.id); continue; } // terlambat dikutip → harga call dari lilin
+        if (now - r.pada > 3 * MNT) { ubahStatus.run("tanpa_data", r.id); continue; } // terlambat dikutip → harga saat sinyal tidak diketahui
         ubah.run({ id: r.id, simbol: k.simbol, harga_call: k.harga, mc_call: k.mc, call_dari: "live", harga_puncak: k.harga, mc_puncak: k.mc, puncak_pada: now,
           harga_kini: k.harga, mc_kini: k.mc, kini_pada: now, bacaan_terakhir: k.harga, x_puncak: 1, x_kini: 1, tonggak: 0, status: "aktif" });
         n++; continue;
@@ -233,64 +195,21 @@ export async function kutipSinyal(db: Database.Database, now: number, kutip = ku
   return n;
 }
 
-/** 3. Isi balik dari lilin GMGN (maks `maks` per tick; terbaru dulu). Sinyal > 24 jam: hanya jendela 24 jam sesudah sinyal (kini = jam ke-24)
- *  lalu langsung "selesai". MC = harga × suplai dari kutipan DexScreener kini (satu permintaan per chain per tick). */
-export async function isiBalikSinyal(db: Database.Database, now: number, maks: number,
-  ambilLilin: (chain: string, ca: string, res: "5m" | "15m", dari: number, ke: number) => Promise<Candle[]> = (c, a, res, d, k) => fetchKlineOpenRentang(c as Chain, a, res, d, k, 10 * MNT),
-  kutip = kutipDs): Promise<number> {
-  const hari = getConfig().performaSinyal.isiBalikHari;
-  const rows = db.prepare("SELECT * FROM sinyal_performa WHERE status = 'isi_balik' AND pada > ? ORDER BY pada DESC LIMIT ?").all(now - hari * 24 * JAM, maks) as BarisPerforma[];
-  const ubah = db.prepare(`UPDATE sinyal_performa SET simbol = COALESCE(simbol, ?), harga_call = ?, mc_call = ?, call_dari = ?, harga_puncak = ?, mc_puncak = ?, puncak_pada = ?,
-    harga_kini = ?, mc_kini = ?, kini_pada = ?, bacaan_terakhir = ?, x_puncak = ?, x_kini = ?, tonggak = ?, status = ?, selesai_pada = ? WHERE id = ?`);
-  const kutipan = new Map<string, Kutipan>();
-  for (const chain of new Set(rows.map((r) => r.chain))) {
-    try { for (const [ca, k] of await kutip(chain, [...new Set(rows.filter((r) => r.chain === chain).map((r) => r.ca))])) kutipan.set(chain + "|" + ca, k); } catch { /* kutipan opsional */ }
-  }
-  let n = 0;
-  for (const r of rows) {
-    // 5 Okt 2026: isi balik 6/tick memicu RATE_LIMIT_BANNED GMGN (dipakai banyak job lain) dan jawaban kosong saat diblokir dulu
-    // dicatat "tanpa_data". Kini: berhenti begitu host diblokir, jeda 5 mnt, baris tetap di antrean.
-    if (isHostBanned("openapi.gmgn.ai")) { kvSet(JEDA_ISI, String(now + 5 * MNT)); break; }
-    const lewat = now - r.pada > 24 * JAM, ujung = lewat ? r.pada + 24 * JAM : now;
-    const res = !lewat && now - r.pada <= 8 * JAM ? "5m" : "15m", resMenit = res === "5m" ? 5 : 15;
-    let lilin: Candle[] = [];
-    try { lilin = await ambilLilin(r.chain, r.ca, res, r.pada - resMenit * MNT, ujung); } catch (err) { logger.debug({ err: String(err), ca: r.ca }, "performa: lilin gagal"); }
-    const h = hitungIsiBalik(r.pada, lilin.filter((c) => c.ts * 1000 <= ujung), resMenit);
-    if (!h && isHostBanned("openapi.gmgn.ai")) { kvSet(JEDA_ISI, String(now + 5 * MNT)); break; } // kosong karena diblokir, bukan tanpa data
-    if (!h) { db.prepare("UPDATE sinyal_performa SET status = 'tanpa_data' WHERE id = ?").run(r.id); continue; }
-    const k = kutipan.get(r.chain + "|" + r.ca);
-    const hargaKini = lewat ? h.hargaAkhir : k?.harga ?? h.hargaAkhir;
-    const suplai = k?.mc && k.harga ? k.mc / k.harga : null; // MC = harga × suplai beredar (dari kutipan kini)
-    const mc = (p: number) => (suplai ? p * suplai : null);
-    const xPuncak = h.hargaPuncak / h.hargaCall, t = tonggakDari(xPuncak);
-    ubah.run(k?.simbol ?? null, h.hargaCall, mc(h.hargaCall), "lilin" + res, h.hargaPuncak, mc(h.hargaPuncak), h.puncakPada, hargaKini, mc(hargaKini), lewat ? ujung : now, hargaKini,
-      xPuncak, hargaKini / h.hargaCall, t, lewat ? "selesai" : "aktif", lewat ? now : null, r.id);
-    // tonggak lama dicatat dengan waktunya sendiri, TANPA siaran/kartu (bukan peristiwa baru)
-    const tertinggi = h.waktuTonggak.filter((w) => w.kelipatan <= t).sort((a, b) => b.kelipatan - a.kelipatan)[0];
-    if (tertinggi) catatTonggak(db, r, tertinggi.kelipatan, tertinggi.pada, xPuncak, false);
-    n++;
-  }
-  return n;
-}
-
 /** Job `performa-sinyal`. */
 export async function performaSinyalTick(now = Date.now()): Promise<void> {
   const cfg = getConfig().performaSinyal;
   if (!cfg.aktif) return;
   const db = getDb();
-  // 5 Okt 2026: versi pertama menutup baris isi_balik > 24 jam TANPA harga → kembalikan ke antrean isi balik (kueri murah, berindeks status)
-  db.prepare("UPDATE sinyal_performa SET status = 'isi_balik', selesai_pada = NULL WHERE status = 'selesai' AND harga_call IS NULL").run();
-  const nDaftar = daftarkanSinyal(db, now) + daftarkanSinyalLama(db, now);
-  const nKutip = await kutipSinyal(db, now);
-  // sekali: baris yang tertandai tanpa_data saat GMGN memblokir (versi 5 Okt pagi) dikembalikan ke antrean isi balik
-  if (kvGet("performa_pulih_blokir") !== "1") {
-    db.prepare("UPDATE sinyal_performa SET status = 'isi_balik' WHERE status = 'tanpa_data' AND harga_call IS NULL").run();
-    kvSet("performa_pulih_blokir", "1");
+  // sekali (5 Okt 2026): antrean isi balik GMGN dihapus → baris yang belum punya harga sinyal = tanpa_data (tidak terukur)
+  if (kvGet("performa_tanpa_gmgn") !== "1") {
+    db.prepare("UPDATE sinyal_performa SET status = 'tanpa_data', selesai_pada = NULL WHERE harga_call IS NULL AND status IN ('isi_balik', 'selesai')").run();
+    kvSet("performa_tanpa_gmgn", "1");
   }
-  const nBalik = Number(kvGet(JEDA_ISI) ?? 0) > now ? 0 : await isiBalikSinyal(db, now, cfg.isiBalikPerTick);
+  const nDaftar = daftarkanSinyal(db, now);
+  const nKutip = await kutipSinyal(db, now);
   const nSelesai = db.prepare("UPDATE sinyal_performa SET status = 'selesai', selesai_pada = ? WHERE status = 'aktif' AND pada <= ?").run(now, now - 24 * JAM).changes
     + db.prepare("UPDATE sinyal_performa SET status = 'tanpa_data' WHERE status = 'baru' AND pada <= ?").run(now - 24 * JAM).changes;
-  if (nDaftar || nBalik || nSelesai) logger.debug({ nDaftar, nKutip, nBalik, nSelesai }, "performa sinyal");
+  if (nDaftar || nSelesai) logger.debug({ nDaftar, nKutip, nSelesai }, "performa sinyal");
 }
 
 // ───────────────────────────── baca (dashboard & API) ─────────────────────────────
@@ -310,7 +229,6 @@ export function bacaPerforma(o: { periode: PeriodePerforma; chain?: string; jeni
     pada: now, periode: o.periode, sejak, ringkas, top,
     tonggak: tonggak.map((t) => ({ idTonggak: t.tid, waktuTonggak: t.tpada, kelipatan: t.kelipatan, ...bentukItem(t) })),
     semua: rows.slice(0, Math.max(0, Math.min(500, o.limit ?? 0))).map(bentukItem),
-    nIsiBalik: rows.filter((r) => r.status === "isi_balik").length,
   };
 }
 /** Satu tonggak (SSE). */

@@ -182,8 +182,8 @@ Isi `data`:
 Satu **sinyal** = kartu sinyal pertama bot untuk satu token dalam 24 jam. Jenisnya: Early, Call Badi, Top Tier, Conviction, Konfluensi, Konfluensi top trader, Narasi, Pemimpin bangkit, Elit global, dan Phoenix.
 
 Cara harga dihitung:
-- Kelipatan dihitung dari **harga**, bukan MC. Harga sinyal = kutipan DexScreener ≤ 3 menit sesudah kartu.
-- Sinyal yang terlambat dicatat memakai lilin GMGN 5m/15m (`callDari: "lilin5m"`).
+- Kelipatan dihitung dari **harga**, bukan MC. Harga sinyal = kutipan DexScreener ≤ 3 menit sesudah kartu; kartu yang terlambat dibaca = tidak terukur (tidak ditebak). Tanpa GMGN.
+- Beberapa sinyal lama (5 Okt pagi) punya `callDari: "lilin5m"` / `"lilin15m"` dari uji isi balik yang sudah dihentikan.
 - **Puncak** harus bertahan dua bacaan berturut, untuk menyaring lonjakan data palsu.
 - Harga dipantau 24 jam (tiap 30 detik pada 6 jam pertama, lalu tiap 5 menit). Sesudah itu `status: "selesai"` dan `xKini` = nilai di jam ke-24.
 - **Puncak ≠ untung yang bisa diambil.**
