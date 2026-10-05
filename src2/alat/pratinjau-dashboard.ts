@@ -224,6 +224,7 @@ function kartuContoh(q: URLSearchParams, now: number): J {
     k(2, 4, "top_tier", "tambah", "★ TOP TIER · Orion menambah $NOVA · SOLANA", "MC $310 rb · masih memegang · ke-2 (topik lain)", "solana", CA.nova, "NOVA", 310_000),
     k(3, 12, "early", "beli", "⚡ EARLY · $KITE · BSC", "Badi menyebut KITE · wallet berkualitas belum terkonfirmasi", "bsc", "0x7e7e000000000000000000000000000000007e7e", "KITE", 61_000),
     k(4, 18, "call_kol", "ambigu", "📣 TP/KELUAR · $AERO · BSC", "Call TP pada AERO — porsi tidak disebut · lihat pesan sumber", "bsc", "0xae20000000000000000000000000000000000ae2", "AERO", 820_000),
+    k(20, 9, "konfluensi_top", "beli", "🤝 KONFLUENSI TOP TRADER · $NOVA · SOLANA — 2 → 3 top trader", "frankdegods★ 10.02 $2.0K @$120.0K · Orion★ 10.20 $2.0K · rodotfun 10.41 $1.0K", "solana", CA.nova, "NOVA", 300_000),
     k(5, 35, "conviction_update", "jual_sebagian", "UPDATE CONVICTION · $NOVA · SOLANA", "🔴 flux_bsc JUAL 60 % (sisa ±40 %)", "solana", CA.nova, "NOVA", 380_000),
     k(6, 70, "conviction", "keluar", "🔴 KELUAR · $NOVA · SOLANA", "Exit Whale HABIS (jual semua) di MC $1,1 jt — waktu kartu", "solana", CA.nova, "NOVA", 1_100_000),
     k(7, 140, "narasi", "info", "💥 NARASI MELEDAK · kucing AI", "3 token, 2 KOL · klaster tautan tweet", "solana", "", "", 0),
@@ -247,6 +248,7 @@ function kartuContoh(q: URLSearchParams, now: number): J {
   else if (saring === "top") semua = semua.filter((x) => String(x.jenis).startsWith("top_tier"));
   else if (saring === "conviction") semua = semua.filter((x) => ["conviction", "conviction_update"].includes(String(x.jenis)));
   else if (saring === "konfluensi") semua = semua.filter((x) => x.jenis === "konfluensi" || (x.jenis === "sinyal" && String(x.judul).includes("KONFLUENSI")));
+  else if (saring === "toptrader") semua = semua.filter((x) => x.jenis === "konfluensi_top");
   else if (saring === "keluar") semua = semua.filter((x) => ["keluar", "jual_sebagian", "ambigu"].includes(String(x.aksi)) && x.jenis !== "cek");
   const n = semua.length;
   semua = semua.slice(0, Number(q.get("limit") ?? 100));
@@ -337,6 +339,16 @@ async function jawabApi(metode: string, jalur: string, q: URLSearchParams, badan
   }
   if (p === "saran") return { kode: 200, isi: { pada: now, saran: null, riwayat: [] } };
   if (p === "saran/jalankan" && metode === "POST") return { kode: 200, isi: { pada: now, ok: false, alasan: "pratinjau: agen tidak dijalankan" } };
+  // 🤝 KONFLUENSI TOP TRADER (contoh: Solana didukung + Ethereum belum didukung)
+  if (p === "konfluensi-top") return { kode: 200, isi: { pada: now, ok: true, jam: 24, minTrader: 2, topTrader: Array.from({ length: 38 }, (_, i) => "t" + i), daftar: skenario === "kosong" ? [] : [
+    { ca: CA.nova, chain: "solana", chainTeks: "solana", sym: "NOVA", pertama: now - 58 * M, terakhir: now - 9 * M, mcAwal: 120_000, mcKini: 300_000, ubahPct: 150, pembeli: [
+      { handle: "frankdegods", inti: true, pertama: now - 58 * M, usd: 2000, mc: 120_000, sisa: 0, jual: true },
+      { handle: "Orion", inti: true, pertama: now - 40 * M, usd: 2000, mc: 150_000, sisa: 1, jual: false },
+      { handle: "rodotfun", inti: false, pertama: now - 9 * M, usd: 1000, mc: 290_000, sisa: 0.4, jual: true }] },
+    { ca: "0x1b54e762aa34cf6e28e9c082f2848e28e45da6b8", chain: null, chainTeks: "ethereum", sym: "CLAUS", pertama: now - 150 * M, terakhir: now - 146 * M, mcAwal: 1_280_000, mcKini: null, ubahPct: null, pembeli: [
+      { handle: "frankdegods", inti: true, pertama: now - 150 * M, usd: 5000, mc: 1_280_000, sisa: 1, jual: false },
+      { handle: "rodotfun", inti: false, pertama: now - 146 * M, usd: 6400, mc: 1_750_000, sisa: 1, jual: false }] },
+  ] } };
   if (p === "kartu") { if (skenario === "gagal") return gagal500("kartu"); return { kode: 200, isi: kartuContoh(q, now) }; }
   if (p === "wallet/gabung") { if (skenario === "gagal") return gagal500("wallet/gabung"); return { kode: 200, isi: walletGabung(q, now) }; }
   const mDet = p.match(/^wallet\/gabung\/([a-z]+)\/([A-Za-z0-9]+)$/);

@@ -4194,7 +4194,7 @@ function gambarSinyal(wadah, kunci, j) {
     const stA = AKSI_ST[k.aksi] ?? "info";
     const warnaAtas = stA === "ok" ? "var(--hijau)" : stA === "warn" ? "var(--amber)" : stA === "bad" ? "var(--merah)" : "var(--cyan)";
     // judul kartu tanpa awalan ikon/jenis yang sudah tampil di baris atas ("★ TOP TIER · Orion menambah $NOVA · SOLANA" → "Orion menambah $NOVA")
-    const judulBersih = String(k.judul ?? "").replace(/^[^A-Za-z0-9$]*/, "").replace(/^(UPDATE\s+)?(TOP TIER|EARLY|CONVICTION|CALL MASUK|TP\/KELUAR|NARASI MELEDAK|KELUAR|RISET X|X MONEY|PEMIMPIN NARASI BANGKIT)\s*·\s*/i, "").replace(/^(KONFLUENSI|FUNDAMENTAL)\s+/i, "").replace(/^PHOENIX\s*·\s*/i, "").replace(/\s*·\s*(SOLANA|BSC|BASE|ROBINHOOD|ARC)\s*$/i, "");
+    const judulBersih = String(k.judul ?? "").replace(/^[^A-Za-z0-9$]*/, "").replace(/^(UPDATE\s+)?(KONFLUENSI TOP TRADER|TOP TIER|EARLY|CONVICTION|CALL MASUK|TP\/KELUAR|NARASI MELEDAK|KELUAR|RISET X|X MONEY|PEMIMPIN NARASI BANGKIT)\s*·\s*/i, "").replace(/^(KONFLUENSI|FUNDAMENTAL)\s+/i, "").replace(/^PHOENIX\s*·\s*/i, "").replace(/\s*·\s*(SOLANA|BSC|BASE|ROBINHOOD|ARC)\s*$/i, "");
     const isi = [
       el("span", { class: "ikon-bulat", "aria-hidden": "true" }, ikonKartu(k)),
       el("span", { style: "min-width:0" },
