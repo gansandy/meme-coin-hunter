@@ -129,31 +129,54 @@ async function kutipDs(chain: string, cas: string[]): Promise<Map<string, Kutipa
   return out;
 }
 
+type BarisKartu = { id: number; pada: number; jenis: string; chain: string; ca: string; simbol: string | null };
+/** Kartu → sinyal: kartu lanjutan CA yang sama dalam (pada − 24 j, pada] hanya menambah jenis_semua. */
+function daftarkanKartu(db: Database.Database, kartu: BarisKartu[], now: number): number {
+  const cari = db.prepare("SELECT id, jenis_semua FROM sinyal_performa WHERE chain = ? AND ca = ? AND pada > ? AND pada <= ? ORDER BY pada DESC LIMIT 1");
+  const tambah = db.prepare("INSERT OR IGNORE INTO sinyal_performa (chain, ca, simbol, jenis, jenis_semua, kartu_id, pada, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+  const ubahJenis = db.prepare("UPDATE sinyal_performa SET jenis_semua = ?, simbol = COALESCE(simbol, ?) WHERE id = ?");
+  let n = 0;
+  for (const k of kartu) {
+    if (!(CHAIN_PERFORMA as readonly string[]).includes(k.chain)) continue;
+    const ca = normCa(k.chain, k.ca);
+    const ada = cari.get(k.chain, ca, k.pada - 24 * JAM, k.pada) as { id: number; jenis_semua: string | null } | undefined;
+    if (ada) {
+      let s: string[] = [];
+      try { s = JSON.parse(ada.jenis_semua ?? "[]") as string[]; } catch { /* rusak */ }
+      if (!s.includes(k.jenis)) ubahJenis.run(JSON.stringify([...s, k.jenis]), k.simbol, ada.id);
+      continue;
+    }
+    n += tambah.run(k.chain, ca, k.simbol, k.jenis, JSON.stringify([k.jenis]), k.id, k.pada, now - k.pada <= 3 * MNT ? "baru" : "isi_balik").changes;
+  }
+  return n;
+}
+/** 1b. SEKALI: kartu yang lebih tua dari sinyal pertama yang terdaftar (s.d. isiBalikHari ke belakang; log kartu mulai 3 Okt 2026) → isi_balik. */
+export function daftarkanSinyalLama(db: Database.Database, now: number): number {
+  if (kvGet("performa_isi_lama") === "selesai") return 0;
+  const cfg = getConfig().performaSinyal;
+  const awal = (db.prepare("SELECT MIN(pada) m FROM sinyal_performa").get() as { m: number | null }).m ?? now;
+  const kursor = Number(kvGet("performa_isi_lama") ?? 0);
+  const kartu = db.prepare(`SELECT id, pada, jenis, chain, ca, simbol FROM kartu_log WHERE id > ? AND pada > ? AND pada < ? AND ca IS NOT NULL AND chain IS NOT NULL
+    AND jenis IN (${cfg.jenis.map(() => "?").join(",")}) ORDER BY id LIMIT 500`).all(kursor, now - cfg.isiBalikHari * 24 * JAM, awal, ...cfg.jenis) as BarisKartu[];
+  let n = 0;
+  db.transaction(() => {
+    n = daftarkanKartu(db, kartu, now);
+    kvSet("performa_isi_lama", kartu.length >= 500 ? String(kartu[kartu.length - 1]!.id) : "selesai");
+  })();
+  return n;
+}
+
 /** 1. Kartu baru → sinyal. Jalan pertama: 24 jam ke belakang (status isi_balik). */
 export function daftarkanSinyal(db: Database.Database, now: number): number {
   const cfg = getConfig().performaSinyal;
   const kursor = Number(kvGet(KURSOR) ?? 0);
   const jenis = cfg.jenis;
   const kartu = db.prepare(`SELECT id, pada, jenis, chain, ca, simbol FROM kartu_log WHERE id > ? AND pada > ? AND ca IS NOT NULL AND chain IS NOT NULL
-    AND jenis IN (${jenis.map(() => "?").join(",")}) ORDER BY id LIMIT 500`).all(kursor, now - 24 * JAM, ...jenis) as Array<{ id: number; pada: number; jenis: string; chain: string; ca: string; simbol: string | null }>;
+    AND jenis IN (${jenis.map(() => "?").join(",")}) ORDER BY id LIMIT 500`).all(kursor, now - 24 * JAM, ...jenis) as BarisKartu[];
   const akhir = (db.prepare("SELECT MAX(id) m FROM kartu_log").get() as { m: number | null }).m ?? kursor;
-  const cari = db.prepare("SELECT id, jenis_semua FROM sinyal_performa WHERE chain = ? AND ca = ? AND pada > ? ORDER BY pada DESC LIMIT 1");
-  const tambah = db.prepare("INSERT OR IGNORE INTO sinyal_performa (chain, ca, simbol, jenis, jenis_semua, kartu_id, pada, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-  const ubahJenis = db.prepare("UPDATE sinyal_performa SET jenis_semua = ?, simbol = COALESCE(simbol, ?) WHERE id = ?");
   let n = 0;
   db.transaction(() => {
-    for (const k of kartu) {
-      if (!(CHAIN_PERFORMA as readonly string[]).includes(k.chain)) continue;
-      const ca = normCa(k.chain, k.ca);
-      const ada = cari.get(k.chain, ca, k.pada - 24 * JAM) as { id: number; jenis_semua: string | null } | undefined;
-      if (ada) {
-        let s: string[] = [];
-        try { s = JSON.parse(ada.jenis_semua ?? "[]") as string[]; } catch { /* rusak */ }
-        if (!s.includes(k.jenis)) ubahJenis.run(JSON.stringify([...s, k.jenis]), k.simbol, ada.id);
-        continue;
-      }
-      n += tambah.run(k.chain, ca, k.simbol, k.jenis, JSON.stringify([k.jenis]), k.id, k.pada, now - k.pada <= 3 * MNT ? "baru" : "isi_balik").changes;
-    }
+    n = daftarkanKartu(db, kartu, now);
     // batch penuh → kursor di kartu terakhir yang dibaca (sisanya tick berikut); selain itu lompat ke kartu terbaru (jenis lain tidak perlu dibaca)
     kvSet(KURSOR, String(Math.max(kursor, kartu.length >= 500 ? kartu[kartu.length - 1]!.id : akhir)));
   })();
@@ -208,28 +231,34 @@ export async function kutipSinyal(db: Database.Database, now: number, kutip = ku
   return n;
 }
 
-/** 3. Isi balik dari lilin GMGN (maks `maks` per tick; terbaru dulu). */
+/** 3. Isi balik dari lilin GMGN (maks `maks` per tick; terbaru dulu). Sinyal > 24 jam: hanya jendela 24 jam sesudah sinyal (kini = jam ke-24)
+ *  lalu langsung "selesai". MC = harga × suplai dari kutipan DexScreener kini (satu permintaan per chain per tick). */
 export async function isiBalikSinyal(db: Database.Database, now: number, maks: number,
   ambilLilin: (chain: string, ca: string, res: "5m" | "15m", dari: number, ke: number) => Promise<Candle[]> = (c, a, res, d, k) => fetchKlineOpenRentang(c as Chain, a, res, d, k, 10 * MNT),
   kutip = kutipDs): Promise<number> {
-  const rows = db.prepare("SELECT * FROM sinyal_performa WHERE status = 'isi_balik' AND pada > ? ORDER BY pada DESC LIMIT ?").all(now - 24 * JAM, maks) as BarisPerforma[];
+  const hari = getConfig().performaSinyal.isiBalikHari;
+  const rows = db.prepare("SELECT * FROM sinyal_performa WHERE status = 'isi_balik' AND pada > ? ORDER BY pada DESC LIMIT ?").all(now - hari * 24 * JAM, maks) as BarisPerforma[];
   const ubah = db.prepare(`UPDATE sinyal_performa SET simbol = COALESCE(simbol, ?), harga_call = ?, mc_call = ?, call_dari = ?, harga_puncak = ?, mc_puncak = ?, puncak_pada = ?,
-    harga_kini = ?, mc_kini = ?, kini_pada = ?, bacaan_terakhir = ?, x_puncak = ?, x_kini = ?, tonggak = ?, status = 'aktif' WHERE id = ?`);
+    harga_kini = ?, mc_kini = ?, kini_pada = ?, bacaan_terakhir = ?, x_puncak = ?, x_kini = ?, tonggak = ?, status = ?, selesai_pada = ? WHERE id = ?`);
+  const kutipan = new Map<string, Kutipan>();
+  for (const chain of new Set(rows.map((r) => r.chain))) {
+    try { for (const [ca, k] of await kutip(chain, [...new Set(rows.filter((r) => r.chain === chain).map((r) => r.ca))])) kutipan.set(chain + "|" + ca, k); } catch { /* kutipan opsional */ }
+  }
   let n = 0;
   for (const r of rows) {
-    const res = now - r.pada <= 8 * JAM ? "5m" : "15m", resMenit = res === "5m" ? 5 : 15;
+    const lewat = now - r.pada > 24 * JAM, ujung = lewat ? r.pada + 24 * JAM : now;
+    const res = !lewat && now - r.pada <= 8 * JAM ? "5m" : "15m", resMenit = res === "5m" ? 5 : 15;
     let lilin: Candle[] = [];
-    try { lilin = await ambilLilin(r.chain, r.ca, res, r.pada - resMenit * MNT, now); } catch (err) { logger.debug({ err: String(err), ca: r.ca }, "performa: lilin gagal"); }
-    const h = hitungIsiBalik(r.pada, lilin, resMenit);
+    try { lilin = await ambilLilin(r.chain, r.ca, res, r.pada - resMenit * MNT, ujung); } catch (err) { logger.debug({ err: String(err), ca: r.ca }, "performa: lilin gagal"); }
+    const h = hitungIsiBalik(r.pada, lilin.filter((c) => c.ts * 1000 <= ujung), resMenit);
     if (!h) { db.prepare("UPDATE sinyal_performa SET status = 'tanpa_data' WHERE id = ?").run(r.id); continue; }
-    let k: Kutipan | undefined;
-    try { k = (await kutip(r.chain, [r.ca])).get(r.ca); } catch { /* kutipan opsional */ }
-    const hargaKini = k?.harga ?? h.hargaAkhir;
+    const k = kutipan.get(r.chain + "|" + r.ca);
+    const hargaKini = lewat ? h.hargaAkhir : k?.harga ?? h.hargaAkhir;
     const suplai = k?.mc && k.harga ? k.mc / k.harga : null; // MC = harga × suplai beredar (dari kutipan kini)
     const mc = (p: number) => (suplai ? p * suplai : null);
     const xPuncak = h.hargaPuncak / h.hargaCall, t = tonggakDari(xPuncak);
-    ubah.run(k?.simbol ?? null, h.hargaCall, mc(h.hargaCall), "lilin" + res, h.hargaPuncak, mc(h.hargaPuncak), h.puncakPada, hargaKini, mc(hargaKini), now, hargaKini,
-      xPuncak, hargaKini / h.hargaCall, t, r.id);
+    ubah.run(k?.simbol ?? null, h.hargaCall, mc(h.hargaCall), "lilin" + res, h.hargaPuncak, mc(h.hargaPuncak), h.puncakPada, hargaKini, mc(hargaKini), lewat ? ujung : now, hargaKini,
+      xPuncak, hargaKini / h.hargaCall, t, lewat ? "selesai" : "aktif", lewat ? now : null, r.id);
     // tonggak lama dicatat dengan waktunya sendiri, TANPA siaran/kartu (bukan peristiwa baru)
     const tertinggi = h.waktuTonggak.filter((w) => w.kelipatan <= t).sort((a, b) => b.kelipatan - a.kelipatan)[0];
     if (tertinggi) catatTonggak(db, r, tertinggi.kelipatan, tertinggi.pada, xPuncak, false);
@@ -243,10 +272,13 @@ export async function performaSinyalTick(now = Date.now()): Promise<void> {
   const cfg = getConfig().performaSinyal;
   if (!cfg.aktif) return;
   const db = getDb();
-  const nDaftar = daftarkanSinyal(db, now);
+  // 5 Okt 2026: versi pertama menutup baris isi_balik > 24 jam TANPA harga → kembalikan ke antrean isi balik (kueri murah, berindeks status)
+  db.prepare("UPDATE sinyal_performa SET status = 'isi_balik', selesai_pada = NULL WHERE status = 'selesai' AND harga_call IS NULL").run();
+  const nDaftar = daftarkanSinyal(db, now) + daftarkanSinyalLama(db, now);
   const nKutip = await kutipSinyal(db, now);
   const nBalik = await isiBalikSinyal(db, now, cfg.isiBalikPerTick);
-  const nSelesai = db.prepare("UPDATE sinyal_performa SET status = 'selesai', selesai_pada = ? WHERE status IN ('aktif', 'baru', 'isi_balik') AND pada <= ?").run(now, now - 24 * JAM).changes;
+  const nSelesai = db.prepare("UPDATE sinyal_performa SET status = 'selesai', selesai_pada = ? WHERE status = 'aktif' AND pada <= ?").run(now, now - 24 * JAM).changes
+    + db.prepare("UPDATE sinyal_performa SET status = 'tanpa_data' WHERE status = 'baru' AND pada <= ?").run(now - 24 * JAM).changes;
   if (nDaftar || nBalik || nSelesai) logger.debug({ nDaftar, nKutip, nBalik, nSelesai }, "performa sinyal");
 }
 

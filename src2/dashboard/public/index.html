@@ -546,7 +546,7 @@
     /* teks isi ≥ 14 px di HP (metadata .meta/.umur/.sub tetap 12–13) */
     .penjelasan, .muted, .sinyal .bawah, table.ringkas, .bukti, .kosong-teks, .catatan-hal { font-size: 14px; }
     .nav-bawah {
-      display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; z-index: 30; left: 0; right: 0; bottom: 0;
+      display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; z-index: 30; left: 0; right: 0; bottom: 0;
       height: calc(var(--tinggi-bawah) + env(safe-area-inset-bottom)); padding: 6px 6px env(safe-area-inset-bottom);
       background: linear-gradient(180deg, rgba(6,20,50,.98), #020817); border-top: 1px solid rgba(61,139,255,.6); box-shadow: 0 -6px 22px rgba(36,104,255,.25);
     }
@@ -1264,6 +1264,7 @@
       <button class="nav-tombol" data-hal="cek"><img class="ikon-nav" src="/aset/ikon-cekca.png" width="24" height="24" alt="" decoding="async">Cek CA</button>
       <button class="nav-tombol" data-hal="wallet"><img class="ikon-nav" src="/aset/ikon-wallet.png" width="24" height="24" alt="" decoding="async">Wallet</button>
       <button class="nav-tombol" data-hal="pantauan"><img class="ikon-nav" src="/aset/ikon-pantauan.png" width="24" height="24" alt="" decoding="async">Pantauan</button>
+      <button class="nav-tombol" data-hal="performa"><img class="ikon-nav" src="/aset/mt/3d-chart-up.webp" width="24" height="24" alt="" decoding="async">Performa</button>
     </nav>
     <!-- 3 Okt 2026: halaman lama yang masih berfungsi — tiap halaman menjelaskan keadaannya (Mode hanya data) di atasnya -->
     <details class="nav-lainnya" id="navLainnya">
@@ -1340,7 +1341,6 @@
     <!-- 5 Okt 2026 (boss): Ringkasan = SATU kolom layar penuh — sinyal terbaru, beli wallet bagus, alert KOL, thesis, conviction &
          konfluensi. Narasi 24 jam, Early yang sudah dinilai, Otak Bot & runner pindah ke Lainnya › Narasi & Early. -->
     <div class="tata-penuh" style="margin-top:12px">
-        <div class="panel" id="panelPerforma"></div>
         <div class="panel" id="panelSinyalRingkasan"></div>
         <div class="panel">
           <div class="panel-kepala"><h2>Beli wallet bagus — 24 jam</h2><span class="umur" id="umurBeliWallet"></span><span id="chainBeliWallet"></span></div>
@@ -1467,6 +1467,23 @@
   </section>
 
   <!-- ===================== PANTAUAN ===================== -->
+  <!-- ===================== PERFORMA (5 Okt 2026, boss: "ditaruh tab sendiri agar tidak mengganggu screening") ===================== -->
+  <section id="hal-performa" class="hal" aria-labelledby="judulPerforma">
+    <div class="hero">
+      <span class="lencana-hero memuat"><span class="lampu" aria-hidden="true"></span>memuat status bot…</span>
+      <div class="hero-teks">
+        <div class="hero-label"><svg aria-hidden="true"><use href="#i-kilau"/></svg>Performa</div>
+        <h1 id="judulPerforma">Performa <span class="gradasi">sinyal bot</span></h1>
+        <p class="hero-sub">Semua sinyal bot (Early, Top Tier, Conviction, Konfluensi, Narasi, Phoenix, Call Badi…): harga saat sinyal → puncak → sekarang, tonggak 2× / 3× / 5× / 10×, dan TOP 10. Track record — bukan saran beli.</p>
+        <div class="hero-aksi"><button class="aksi" data-hal="ringkasan">Kembali ke sinyal terbaru →</button></div>
+      </div>
+      <div class="hero-ilus" data-hero="performa" aria-hidden="true"><div class="ilus-dalam"></div></div>
+    </div>
+    <div class="tata-penuh" style="margin-top:12px">
+      <div class="panel" id="panelPerforma"></div>
+    </div>
+  </section>
+
   <section id="hal-pantauan" class="hal" aria-labelledby="judulPantauan">
     <div class="hero">
       <span class="lencana-hero memuat"><span class="lampu" aria-hidden="true"></span>memuat status bot…</span>
@@ -1594,6 +1611,7 @@
   <button class="nav-tombol" data-hal="cek"><img class="ikon-nav" src="/aset/ikon-cekca.png" width="24" height="24" alt="" decoding="async">Cek CA</button>
   <button class="nav-tombol" data-hal="wallet"><img class="ikon-nav" src="/aset/ikon-wallet.png" width="24" height="24" alt="" decoding="async">Wallet</button>
   <button class="nav-tombol" data-hal="pantauan"><img class="ikon-nav" src="/aset/ikon-pantauan.png" width="24" height="24" alt="" decoding="async">Pantauan</button>
+      <button class="nav-tombol" data-hal="performa"><img class="ikon-nav" src="/aset/mt/3d-chart-up.webp" width="24" height="24" alt="" decoding="async">Performa</button>
 </nav>
 
 <script>
@@ -1751,7 +1769,7 @@ async function salinTeks(teks, tombol) {
 
 // ---------- navigasi (3 Okt 2026): 4 halaman + Lainnya + Pengaturan; halaman terakhir diingat (localStorage + hash) ----------
 const HAL = {
-  ringkasan: { judul: "Ringkasan", grup: "Riset" }, cek: { judul: "Cek CA", grup: "Riset" }, wallet: { judul: "Wallet", grup: "Riset" }, pantauan: { judul: "Pantauan", grup: "Riset" },
+  ringkasan: { judul: "Ringkasan", grup: "Riset" }, cek: { judul: "Cek CA", grup: "Riset" }, wallet: { judul: "Wallet", grup: "Riset" }, pantauan: { judul: "Pantauan", grup: "Riset" }, performa: { judul: "Performa", grup: "Riset" },
   pengaturan: { judul: "Pengaturan", grup: "Sistem" },
   narasi: { judul: "Narasi & Early", grup: "Lainnya" }, dagang: { judul: "Posisi & Varian", grup: "Lainnya" }, keputusan: { judul: "Keputusan", grup: "Lainnya" }, early: { judul: "Keputusan early", grup: "Lainnya" },
   agen: { judul: "Alpha", grup: "Lainnya" }, runner: { judul: "Runner (arsip)", grup: "Lainnya" }, mikro: { judul: "Mikro", grup: "Lainnya" },
@@ -3930,7 +3948,7 @@ $("#saranJalankan").onclick = async () => {
 };
 async function muatUtama() {
   // panel sinyal & beli wallet dimuat bersamaan (masing-masing menangani gagalnya sendiri)
-  const lain = Promise.all([muatSinyalTerbaru($("#panelSinyalRingkasan"), "ringkasan"), muatBeliRingkasan(), muatPerforma()]);
+  const lain = Promise.all([muatSinyalTerbaru($("#panelSinyalRingkasan"), "ringkasan"), muatBeliRingkasan()]);
   const u = await api("utama");
   bersih($("#umurUtama")).append(umurData(u.pada, "dimuat"));
   bersih($("#umurSaran")).append(u.saran && u.saran.pada ? umurData(u.saran.pada, "putaran", 45) : "");
@@ -5163,6 +5181,7 @@ async function muatSekali(h) {
       else if (h === "agen") await muatAgen();
       else if (h === "pengaturan") await muatPengaturan();
       else if (h === "pantauan") await muatPantauan();
+      else if (h === "performa") await muatPerforma();
     })();
     const hasil = await Promise.allSettled([pk, ph]);
     const gagal = hasil.find((x) => x.status === "rejected");
@@ -5207,7 +5226,7 @@ function sambungAliran() {
   es.onerror = () => { aliranHidup = false; tulisDimuat(); };
   es.addEventListener("kartu", segarkanSinyalSekarang);
   es.addEventListener("alert", segarkanRingkasanSekarang);
-  es.addEventListener("tonggak", rapatkan(() => { if (halAktif() === "ringkasan") muatPerforma(); }, 1500)); // 📈 tonggak 2×/3×/5×… baru
+  es.addEventListener("tonggak", rapatkan(() => { if (!document.hidden && halAktif() === "performa") muatPerforma(); }, 1500)); // 📈 tonggak 2×/3×/5×… baru
 }
 sambungAliran();
 // cadangan bila aliran putus: Sinyal terbaru tiap 15 dtk (putaran penuh tetap 30 dtk); tab tersembunyi = berhenti (server 1 core)

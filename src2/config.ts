@@ -2945,10 +2945,11 @@ export const ConfigSchema = z.object({
   performaSinyal: z.object({
     aktif: z.boolean().default(true),
     jenis: z.array(z.string()).default(["early", "call_badi", "top_tier", "top_tier_lain", "conviction", "conviction_lain", "konfluensi", "konfluensi_top", "narasi", "pemimpin_bangkit", "elit_global", "phoenix"]),
-    isiBalikPerTick: z.number().int().min(0).default(3),
+    isiBalikPerTick: z.number().int().min(0).default(6),
+    isiBalikHari: z.number().min(1).max(14).default(7),          // sinyal sejauh ini ke belakang diisi dari lilin (log kartu mulai 3 Okt 2026)
     topikTonggak: z.string().default(""),
     tonggakMinKartu: z.number().int().min(2).default(5),
-  }).default({ aktif: true, jenis: ["early", "call_badi", "top_tier", "top_tier_lain", "conviction", "conviction_lain", "konfluensi", "konfluensi_top", "narasi", "pemimpin_bangkit", "elit_global", "phoenix"], isiBalikPerTick: 3, topikTonggak: "", tonggakMinKartu: 5 }),
+  }).default({ aktif: true, jenis: ["early", "call_badi", "top_tier", "top_tier_lain", "conviction", "conviction_lain", "konfluensi", "konfluensi_top", "narasi", "pemimpin_bangkit", "elit_global", "phoenix"], isiBalikPerTick: 6, isiBalikHari: 7, topikTonggak: "", tonggakMinKartu: 5 }),
   // 🤝 KONFLUENSI TOP TRADER (5 Okt 2026, boss: "konfluensi top trader … di pin di group … buatkan group 1 lagi di sinyal terbaru") —
   // belajar/konfluensiTop.ts, job "konfluensi-top" 60 dtk: ≥ minTrader top trader (★ trader inti ∪ tambahan) beli CA yang sama dalam
   // jamJendela (alert copyfomo, semua chain) → kartu di topik + pesan daftar TER-PIN di topik itu (diedit, ≥ editJedaDetik antar edit). Hanya data.

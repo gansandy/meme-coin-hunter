@@ -6,7 +6,7 @@ import Database from "better-sqlite3";
 import { getConfig, loadConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe } from "../db/database.js";
 import { catatKartu, _resetKartuLogUntukUji } from "../belajar/kartuLog.js";
-import { awalHariWib, bacaPerforma, daftarkanSinyal, hitungIsiBalik, isiBalikSinyal, kutipSinyal, langkahHarga, ringkasPerforma, tonggakDari, type BarisPerforma } from "../belajar/performaSinyal.js";
+import { awalHariWib, bacaPerforma, daftarkanSinyal, daftarkanSinyalLama, hitungIsiBalik, isiBalikSinyal, kutipSinyal, langkahHarga, ringkasPerforma, tonggakDari, type BarisPerforma } from "../belajar/performaSinyal.js";
 import { dengarSiaran } from "../util/siaran.js";
 import { buatKunciApi, _resetApiLuarUntukUji } from "../dashboard/apiLuar.js";
 
@@ -77,6 +77,25 @@ const p = bacaPerforma({ periode: "24j", limit: 10 }, d, T + 2 * MNT);
 ok("bacaPerforma 24j: 2 sinyal, TOP AAA 6,2× lalu CCC 3×, tonggak 2 baris, semua 2", p.ringkas.nSinyal === 2 && p.top[0]!.simbol === "AAA" && p.top[1]!.simbol === "CCC" && p.tonggak.length === 2 && p.semua.length === 2, p);
 ok("filter jenis=conviction (jenis_semua) → hanya AAA", bacaPerforma({ periode: "24j", jenis: "conviction" }, d, T + 2 * MNT).ringkas.nSinyal === 1);
 ok("filter chain=bsc → hanya CCC", bacaPerforma({ periode: "24j", chain: "bsc" }, d, T + 2 * MNT).top[0]?.simbol === "CCC");
+
+// [2b] sinyal lama (> 24 jam): didaftarkan sekali, diisi dari jendela 24 jam sesudah sinyal, langsung selesai; baris "selesai" tanpa harga dipulihkan
+const SOL3 = "So1aNaPerfC111111111111111111111111111pump";
+catatKartu("early", `⚡ <b>EARLY · $LAMA</b> · SOLANA\n<code>${SOL3}</code>`, {}, d, T - 50 * JAM);
+const nLama = daftarkanSinyalLama(d, T);
+const rl = d.prepare("SELECT * FROM sinyal_performa WHERE ca = ?").get(SOL3) as BarisPerforma;
+ok("kartu 50 jam lalu → terdaftar sekali (isi_balik); jalan kedua tidak menambah", nLama === 1 && rl.status === "isi_balik" && daftarkanSinyalLama(d, T) === 0, rl);
+d.prepare("UPDATE sinyal_performa SET status = 'selesai' WHERE ca = ?").run(SOL3); // tiruan bug versi pertama: ditutup tanpa harga
+const awalLama = T - 50 * JAM;
+const lilinLama = [0, 15, 30, 600, 1425, 1500].map((m, i) => ({ ts: (awalLama - 5 * MNT + m * MNT) / 1000, open: 1, high: 9, low: 1, close: [1, 2, 4, 3, 1.5, 50][i]!, volume: 1 }));
+let lilinDiminta: [number, number] | null = null;
+await isiBalikSinyal(d, T, 6, async (_c, _a, _r, dari, ke) => { lilinDiminta = [dari, ke]; return lilinLama; }, async () => new Map([[SOL3, { harga: 9, mc: 9e9, simbol: "LAMA" }]]));
+const rl0 = d.prepare("SELECT status FROM sinyal_performa WHERE ca = ?").get(SOL3) as { status: string };
+ok("baris 'selesai' tanpa harga tidak diisi sebelum dipulihkan", rl0.status === "selesai");
+d.prepare("UPDATE sinyal_performa SET status = 'isi_balik', selesai_pada = NULL WHERE status = 'selesai' AND harga_call IS NULL").run(); // = langkah pemulihan di tick
+await isiBalikSinyal(d, T, 6, async (_c, _a, _r, dari, ke) => { lilinDiminta = [dari, ke]; return lilinLama; }, async () => new Map([[SOL3, { harga: 9, mc: 9e9, simbol: "LAMA" }]]));
+const rl2 = d.prepare("SELECT * FROM sinyal_performa WHERE ca = ?").get(SOL3) as BarisPerforma;
+ok("isi balik > 24 jam: lilin s.d. sinyal+24 j, puncak 4× (lilin jam ke-25 ×50 diabaikan), kini = 1,5× di jam ke-24, status selesai",
+  rl2.status === "selesai" && rl2.x_puncak === 4 && rl2.x_kini === 1.5 && lilinDiminta![1] === awalLama + 24 * JAM && rl2.kini_pada === awalLama + 24 * JAM && rl2.call_dari === "lilin15m", { rl2, lilinDiminta });
 
 // [3] API
 const cfg = getConfig();
