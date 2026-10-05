@@ -419,7 +419,7 @@
   .cip:hover { color: var(--teks); border-color: rgba(95,227,255,.7); }
   .cip.aktif { color: #fff; background: linear-gradient(90deg, #2160FF, #1848D8); border-color: #5FE3FF; box-shadow: 0 0 0 1px rgba(95,227,255,.4), 0 0 14px rgba(47,123,255,.75), inset 0 0 10px rgba(34,211,238,.25); }
   /* saringan sinyal (Semua/Early/Top Tier/Keluar): tab sama lebar seperti mockup */
-  .filter.tab-rata { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .filter.tab-rata { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
   @media (max-width: 760px) { .filter.tab-rata { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .baris-ket-sinyal { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 6px; }
   .baris-ket-sinyal > :first-child { flex: 1; min-width: 0; }
@@ -1049,6 +1049,14 @@
   .tautan-laci { font: 600 12.5px var(--f-body); color: #7FE6FF; text-decoration: none; padding: 4px 8px; border-radius: 8px; border: 1px solid transparent; }
   .tautan-laci:hover { border-color: rgba(127,230,255,.5); background: rgba(34,211,238,.08); }
   .laci-aksi { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+  /* 🤝 KONFLUENSI TOP TRADER (5 Okt 2026): daftar = pesan ter-pin di topik Telegram */
+  .ktop-blok { margin: 0 0 14px; padding: 12px 12px 4px; border-radius: 14px; border: 1px solid rgba(251,191,36,.38); background: linear-gradient(180deg, rgba(251,191,36,.07), rgba(4,10,28,.4)); }
+  .ktop-kepala { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 0 2px 10px; }
+  .ktop-kepala b { font: 700 14px var(--f-display); color: #FFE7A6; letter-spacing: .02em; }
+  .ktop-tabel { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, .8fr)) minmax(0, 1.2fr); font-size: 13px; margin: 2px 0 10px; }
+  .ktop-tabel > span { padding: 6px 8px 6px 0; border-bottom: 1px dashed rgba(92,140,255,.16); color: #EAF2FF; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .ktop-tabel > span.th { color: var(--samar); font: 700 11px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; }
+  @media (max-width: 640px) { .ktop-tabel { grid-template-columns: minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1fr); } .ktop-tabel > .sempit { display: none; } }
   .laci-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px 26px; }
   .laci-kolom h4 { margin: 0 0 8px; font: 700 13px var(--f-display); color: #F2F7FF; letter-spacing: .02em; }
   .sel { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; padding: 5px 0; border-bottom: 1px dashed rgba(92,140,255,.14); font-size: 13px; }
@@ -4068,13 +4076,13 @@ function isiLaciSinyal(k) {
 const AKSI_LABEL = { beli: "Beli", tambah: "Tambah", jual_sebagian: "Jual sebagian", keluar: "Keluar penuh", ambigu: "Porsi tidak jelas", info: "Info" };
 const AKSI_ST = { beli: "ok", tambah: "ok", jual_sebagian: "warn", keluar: "bad", ambigu: "warn", info: "info" };
 const JENIS_LABEL = { early: "Early", top_tier: "Top Tier", top_tier_update: "Top Tier · update", top_tier_lain: "Top Tier", conviction: "Conviction", conviction_update: "Conviction · update", conviction_lain: "Conviction", call_kol: "Call KOL", narasi: "Narasi", riset_x: "Riset X", x_money: "X Money", cek: "Cek CA", dompet_alpha: "Dompet alpha", dompet_susulan: "Susulan", ringkas_harian: "Ringkas harian" };
-Object.assign(JENIS_LABEL, { konfluensi: "Konfluensi", pemimpin_bangkit: "Pemimpin bangkit", elit_global: "Elit global", fundamental: "Fundamental", call_badi: "Call Badi", phoenix: "Phoenix", chain_lain: "Chain lain" });
+Object.assign(JENIS_LABEL, { konfluensi: "Konfluensi", pemimpin_bangkit: "Pemimpin bangkit", elit_global: "Elit global", fundamental: "Fundamental", call_badi: "Call Badi", phoenix: "Phoenix", chain_lain: "Chain lain", konfluensi_top: "Konfluensi top trader" });
 /** jenis tampilan: baris log sebelum 5 Okt (KONFLUENSI berjenis "sinyal", PEMIMPIN NARASI BANGKIT berjenis "conviction_lain") dibaca dari judul */
 const jenisTampil = (k) => { const j = String(k.judul ?? "").toUpperCase();
   return j.includes("FUNDAMENTAL") ? "fundamental" : k.jenis === "sinyal" && j.includes("KONFLUENSI") ? "konfluensi" : k.jenis === "sinyal" && j.includes("ELIT GLOBAL") ? "elit_global"
     : k.jenis === "conviction_lain" && j.includes("PEMIMPIN NARASI BANGKIT") ? "pemimpin_bangkit" : k.jenis; };
 const jenisKartuLabel = (j) => JENIS_LABEL[j] ?? String(j ?? "kartu").replace(/_/g, " ");
-const SARING_SINYAL = [["semua", "Semua"], ["early", "Early"], ["top", "Top Tier"], ["conviction", "Conviction"], ["konfluensi", "Konfluensi"], ["phoenix", "🐦‍🔥 Phoenix"], ["keluar", "Keluar"]];
+const SARING_SINYAL = [["semua", "Semua"], ["early", "Early"], ["top", "Top Tier"], ["conviction", "Conviction"], ["konfluensi", "Konfluensi"], ["toptrader", "🤝 Top Trader"], ["phoenix", "🐦‍🔥 Phoenix"], ["keluar", "Keluar"]];
 // 5 Okt 2026 (boss: "coba sih jelasin"): arti tiap tab — sama dengan pembuat kartunya (early.ts, conviction.ts, thesisKol/alertFomo, kartuLog)
 const KET_SINYAL = {
   semua: "Semua kartu Telegram 24 jam: termasuk narasi, riset X, forensik, pasca-entry, dan lainnya.",
@@ -4082,6 +4090,7 @@ const KET_SINYAL = {
   top: "Satu pembeli kuat baru masuk: wallet pilihan boss, wallet bagus, atau trader inti membeli token ini.",
   conviction: "Keyakinan berlapis: minimal 2 pembeli bagus di token yang sama dalam 24 jam, atau trader inti menambah posisi / averaging. Kartu update = mereka menambah atau menjual.",
   konfluensi: "Beberapa trader terpantau membeli token yang SAMA dalam waktu berdekatan (menit sampai ±2 jam). Makin banyak dan makin rapat, makin kuat.",
+  toptrader: "Konfluensi TOP TRADER: ≥ 2 trader inti ★ / pantauan boss (mis. frankdegods, rodotfun, cryptojuggler3) membeli CA yang SAMA dalam 24 jam — semua chain, termasuk yang belum didukung bot. Daftar di atas = pesan ter-pin di topik Telegram; di bawahnya riwayat kartunya.",
   phoenix: "Token MATI yang masih bervolume / dev masih aktif, dipanggil grup @sambelikanlabs: umur, turun berapa dari puncak lama, naik berapa dari dasar, volume 24 jam vs MC. Kadang bangkit, kadang tetap mati — hasilnya diukur otomatis.",
   keluar: "Wallet / trader yang kita ikuti menjual — sebagian atau semua. Tanda ambil untung atau keluar.",
 };
@@ -4102,8 +4111,9 @@ async function ambilKartuSinyal(s, c) {
   const x = kartuGlobal[kunci];
   if (x && Date.now() - x.diambil <= 12000) return x.j;
   if (kartuDiminta[kunci]) return kartuDiminta[kunci];
-  kartuDiminta[kunci] = api("kartu?jam=24&limit=" + BATAS_SINYAL + (s !== "semua" ? "&saring=" + s : "") + (c && c !== "semua" ? "&chain=" + c : ""))
-    .then((j) => { kartuGlobal[kunci] = { diambil: Date.now(), j }; return j; })
+  kartuDiminta[kunci] = Promise.all([api("kartu?jam=24&limit=" + BATAS_SINYAL + (s !== "semua" ? "&saring=" + s : "") + (c && c !== "semua" ? "&chain=" + c : "")),
+    s === "toptrader" ? api("konfluensi-top") : null])
+    .then(([j, kt]) => { if (kt) j = { ...j, konfTop: kt }; kartuGlobal[kunci] = { diambil: Date.now(), j }; return j; })
     .finally(() => { delete kartuDiminta[kunci]; });
   return kartuDiminta[kunci];
 }
@@ -4114,7 +4124,7 @@ function cakupanSinyal(j) {
   return terpotong && k.length ? { terpotong, teks: k.length + " kartu terbaru sejak " + jam(k[k.length - 1].pada) + (j.n != null && j.n > k.length ? " (dari " + j.n + " dalam 24 jam)" : "") } : { terpotong: false, teks: "24 jam" };
 }
 const cocokSaringSinyal = (k, s) => s === "semua" ? true : s === "early" ? k.jenis === "early" || k.jenis === "call_badi" : s === "top" ? String(k.jenis).startsWith("top_tier")
-  : s === "conviction" ? ["conviction", "conviction_update"].includes(k.jenis) : s === "konfluensi" ? jenisTampil(k) === "konfluensi" : s === "phoenix" ? k.jenis === "phoenix"
+  : s === "conviction" ? ["conviction", "conviction_update"].includes(k.jenis) : s === "konfluensi" ? jenisTampil(k) === "konfluensi" : s === "phoenix" ? k.jenis === "phoenix" : s === "toptrader" ? k.jenis === "konfluensi_top"
   : ["keluar", "jual_sebagian", "ambigu"].includes(k.aksi) && k.jenis !== "cek";
 /** ikon SVG dari simbol #i-* (createElementNS, lewat DOM API) */
 function ikonSvg(id) {
@@ -4127,7 +4137,7 @@ const ikonSvgUkuran = (id, px) => { const s = ikonSvg(id); s.setAttribute("width
 const ikonKartu = (k) => k.aksi === "keluar" || k.aksi === "jual_sebagian" ? ikonSvg("i-keluar")
   : jenisTampil(k) === "fundamental" ? ikon3d("3d-analysis", 30, "ik3d-kecil")
   : k.jenis === "phoenix" ? el("img", { class: "ik3d-kecil", src: "/aset/phoenix.svg", width: "30", height: "30", alt: "", decoding: "async" })
-  : k.jenis === "early" ? ikon3d("3d-alpha", 30, "ik3d-kecil") : jenisTampil(k) === "konfluensi" ? ikon3d("3d-community", 30, "ik3d-kecil") : ["conviction", "conviction_update"].includes(k.jenis) ? ikon3d("3d-community", 30, "ik3d-kecil")
+  : k.jenis === "early" ? ikon3d("3d-alpha", 30, "ik3d-kecil") : jenisTampil(k) === "konfluensi" || k.jenis === "konfluensi_top" ? ikon3d("3d-community", 30, "ik3d-kecil") : ["conviction", "conviction_update"].includes(k.jenis) ? ikon3d("3d-community", 30, "ik3d-kecil")
   : String(k.jenis).startsWith("top_tier") ? ikon3d("3d-premium", 30, "ik3d-kecil") : ikonSvg(k.aksi === "keluar" || k.aksi === "jual_sebagian" ? "i-keluar" : k.jenis === "early" ? "i-toa" : String(k.jenis).startsWith("top_tier") ? "i-daun" : String(k.jenis).startsWith("conviction") ? "i-berlian" : k.jenis === "narasi" ? "i-percik" : k.jenis === "call_kol" ? "i-kilat" : "i-bar");
 /** satu identitas kejadian: kartu yang sama di dua feed (topik pipa & penerima sinyal) dalam 2 menit = satu baris */
 function unikKartu(daftar) {
@@ -4173,6 +4183,7 @@ function gambarSinyal(wadah, kunci, j) {
         ...SARING_SINYAL.map(([s, t]) => el("div", { class: "leg-baris" }, el("b", null, t), el("span", null, KET_SINYAL[s])))))
     : el("div", { class: "beli-arti" }, "ⓘ " + (SARING_SINYAL.find(([s]) => s === saringSinyal[kunci])?.[1] ?? "") + " — " + KET_SINYAL[saringSinyal[kunci]]);
   wadah.append(chips, el("div", { class: "baris-ket-sinyal" }, ketSinyal, tKet), el("p", { class: "meta", style: "margin:0 0 10px" }, teksTerekamSejak(j.terekamSejak), " · waktu = waktu kartu dikirim, bukan waktu transaksi"));
+  if (saringSinyal[kunci] === "toptrader" && j.konfTop) wadah.append(gambarKonfTop(j.konfTop, chC), el("h3", { class: "meta", style: "margin:4px 2px 8px;font-weight:700" }, "Riwayat kartu 🤝 (dikirim saat konfluensi baru / trader bertambah)"));
   const semua = unikKartu((j.kartu ?? []).filter((k) => cocokSaringSinyal(k, saringSinyal[kunci]) && (chC === "semua" || k.chain === chC)));
   if (kunci === "ringkasan") sinkronStatAktif();
   const daftar = el("div", { class: "sinyal-daftar" });
@@ -4206,6 +4217,52 @@ function gambarSinyal(wadah, kunci, j) {
     b.onclick = () => { tampilSemuaSinyal[kunci] = !tampilSemuaSinyal[kunci]; gambarSinyal(wadah, kunci, j); };
     wadah.append(b);
   }
+}
+// 🤝 KONFLUENSI TOP TRADER (5 Okt 2026, boss: "daftar konfluensi … top trader yang beli … di pin … buatkan group 1 lagi di sinyal terbaru")
+const sudahJualHabis = (p) => p.jual && p.sisa != null && p.sisa <= 0.02;
+const teksStatusTop = (p) => !p.jual ? "🟢 pegang" : sudahJualHabis(p) ? "🔴 keluar" : "🟠 jual" + (p.sisa != null ? " · sisa " + Math.round(p.sisa * 100) + "%" : " (porsi ?)");
+function gambarKonfTop(kt, chC) {
+  const daftar = (kt.daftar ?? []).filter((k) => chC === "semua" || k.chain === chC);
+  const blok = el("div", { class: "ktop-blok" }, el("div", { class: "ktop-kepala" }, el("b", null, "📌 Daftar konfluensi top trader · " + kt.jam + " jam"),
+    el("span", { class: "meta" }, (kt.topTrader ?? []).length + " top trader (★ inti + pantauan boss) · ≥ " + kt.minTrader + " trader beli CA yang sama · sama dengan pesan ter-pin di Telegram")));
+  if (!daftar.length) { blok.append(el("div", { class: "kosong-teks" }, "Belum ada konfluensi top trader" + (chC !== "semua" ? " di " + (NAMA_CHAIN[chC] ?? chC) : "") + " dalam " + kt.jam + " jam.")); return blok; }
+  const wadah = el("div", { class: "sinyal-daftar" });
+  for (const k of daftar.slice(0, 30)) {
+    const nada = k.ubahPct == null ? "var(--amber)" : k.ubahPct >= 0 ? "var(--hijau)" : "var(--merah)";
+    const keluar = k.pembeli.filter(sudahJualHabis).length, jual = k.pembeli.filter((p) => p.jual).length - keluar;
+    const chipStatus = keluar === k.pembeli.length ? st("bad", "Semua keluar", null, "🔴")
+      : keluar || jual ? st("warn", [keluar ? keluar + " keluar" : null, jual ? jual + " jual sebagian" : null].filter(Boolean).join(" · "), null, "🟠") : st("ok", "Semua pegang", null, "🟢");
+    const chipMc = k.ubahPct == null ? null : st(k.ubahPct >= 0 ? "ok" : "bad", (k.ubahPct >= 0 ? "+" : "") + Math.round(k.ubahPct) + "% MC", "MC kini vs MC saat top trader pertama beli");
+    const dikenal = k.chain && NAMA_CHAIN[k.chain];
+    const kepala = el("button", { type: "button", class: "sinyal", style: "--nada:" + nada, title: "buka rincian pembeli" },
+      el("span", { class: "ikon-bulat", "aria-hidden": "true" }, ikon3d("3d-community", 30, "ik3d-kecil")),
+      el("span", { style: "min-width:0" },
+        el("span", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between" },
+          el("span", { class: "atas", style: "color:" + nada }, k.pembeli.length + " top trader", el("span", { style: "color:var(--samar);font-weight:500;text-transform:none;letter-spacing:0" }, " · terakhir " + laluKapan(k.terakhir) + " lalu")),
+          el("span", { class: "chip-kanan" }, chipMc, chipStatus)),
+        el("span", { class: "judul-s", style: "display:block;margin-top:2px" }, "$" + String(k.sym ?? "?").toUpperCase() + " — " + k.pembeli.map((p) => p.handle + (p.inti ? "★" : "")).join(", ")),
+        el("span", { class: "bawah", style: "display:block" }, dikenal ? [lencanaChain(k.chain), " "] : String(k.chainTeks ?? "chain ?").toUpperCase() + " · ",
+          "MC beli pertama " + mcRingkas(k.mcAwal) + (k.mcKini ? " → kini " + mcRingkas(k.mcKini) : ""))),
+      el("span", { class: "chev", "aria-hidden": "true" }, "›"));
+    wadah.append(barisLaci("kt" + k.ca, kepala, () => isiLaciKonfTop(k), nada));
+  }
+  blok.append(wadah);
+  if (daftar.length > 30) blok.append(el("p", { class: "meta" }, "+" + (daftar.length - 30) + " token lain tidak ditampilkan."));
+  return blok;
+}
+function isiLaciKonfTop(k) {
+  const dikenal = k.chain && NAMA_CHAIN[k.chain];
+  const ds = String(k.chainTeks ?? "").replace(/\s+/g, "");
+  return [
+    el("div", { class: "laci-meta" }, "🤝 konfluensi top trader · beli pertama " + waktuPenuh(k.pertama) + " · " + (dikenal ? NAMA_CHAIN[k.chain] : String(k.chainTeks ?? "chain ?").toUpperCase() + " — chain belum didukung penuh bot")),
+    el("div", { class: "ktop-tabel" },
+      el("span", { class: "th" }, "Trader"), el("span", { class: "th" }, "Beli pertama"), el("span", { class: "th sempit" }, "Total beli"), el("span", { class: "th sempit" }, "MC saat beli"), el("span", { class: "th" }, "Status"),
+      ...k.pembeli.flatMap((p) => [el("span", null, p.handle + (p.inti ? " ★" : "")), el("span", null, jam(p.pertama)), el("span", { class: "sempit" }, uangPolos(p.usd)),
+        el("span", { class: "sempit" }, mcRingkas(p.mc)), el("span", null, teksStatusTop(p))])),
+    dikenal ? barisCa(k.chain, k.ca) : el("div", { class: "laci-ca" }, el("span", { class: "k" }, "CA"), el("code", null, k.ca), tombolSalin(k.ca, "CA"),
+      k.chainTeks === "ethereum" ? tautanLuar("https://gmgn.ai/eth/token/" + REF_GMGN + "_" + k.ca, "GMGN") : null, ds ? tautanLuar("https://dexscreener.com/" + ds + "/" + k.ca, "DexScreener") : null),
+    el("div", { class: "laci-aksi" }, dikenal ? aksiCek(k.chain, k.ca) : null, el("span", { class: "meta" }, "★ = trader inti · status jual dari alert copyfomo (porsi bag) · DATA, bukan saran beli")),
+  ];
 }
 const nomorSinyal = { ringkasan: 0, cek: 0 }; // klik saringan cepat: jawaban saringan lama tidak menimpa yang baru
 async function muatSinyalTerbaru(wadah, kunci, gantiSaring) {

@@ -61,6 +61,12 @@ async function main(): Promise<void> {
     registerJob("call-badi", () => 30_000, async () => { const { callBadiTick } = await import("./belajar/callBadi.js"); await callBadiTick(); });
     // 🐦‍🔥 PHOENIX (5 Okt 2026): CA grup @sambelikanlabs (token mati bangkit) → kartu topik phoenix. Hanya data.
     registerJob("phoenix", () => 30_000, async () => { const { phoenixTick } = await import("./belajar/phoenix.js"); await phoenixTick(); });
+    // 🤝 KONFLUENSI TOP TRADER (5 Okt 2026): ≥ 2 top trader beli CA yang sama → kartu + daftar ter-pin di topik konfluensiTop. Hanya data.
+    registerJob("konfluensi-top", () => 60_000, async () => {
+      const { konfluensiTopTick } = await import("./belajar/konfluensiTop.js");
+      const b = await import("./telegram/bot.js");
+      await konfluensiTopTick({ kirimPin: b.kirimDanPin, edit: b.editPesanHtml });
+    });
     registerJob("berita", () => 10 * 60_000, newsTick);
     registerJob("refresh-watch", () => 15 * 60_000, refreshWatchedTick);
     // Token panas (runner ≥40, posisi terbuka, antrean call): snapshot tiap menit

@@ -797,6 +797,13 @@ export async function buatApp() {
     return { ok: true, ...hasil, kartu: hasil.kartu.map((k) => ({ ...k, pembeli: k.chain && k.ca ? status.get(`${k.chain}|${k.ca}`) ?? null : null })) };
   });
 
+  // 🤝 KONFLUENSI TOP TRADER (5 Okt 2026): daftar yang sama dengan pesan ter-pin di topik — tab "Top Trader" Sinyal terbaru
+  app.get("/api/v2/konfluensi-top", async () => {
+    if (!adaTabel("kol_alert")) return { pada: Date.now(), ok: true, daftar: [], topTrader: [], jam: 24, minTrader: 2 };
+    const { hitungKonfluensiTop } = await import("../belajar/konfluensiTop.js");
+    return { pada: Date.now(), ok: true, ...hitungKonfluensiTop() };
+  });
+
   // Watchlist runner (mikro_watch aktif) + ringkasan per state/chain/tier
   app.get("/api/v2/runner/kandidat", async () => daftarKandidatRunner());
   app.get("/api/v2/runner/kandidat/:tokenId", async (req, reply) => {

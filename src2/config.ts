@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix","konfluensi-top"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix","konfluensi-top"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -95,8 +95,9 @@ export const ConfigSchema = z.object({
         early: z.number().int().default(0),           // ⚡ EARLY (23 Sep 2026)
         riset: z.number().int().default(0),           // 🔎 RISET Med & Big MC — call KOL X (27 Sep 2026)
         phoenix: z.number().int().default(0),         // 🐦‍🔥 PHOENIX — token mati bangkit, grup @sambelikanlabs (5 Okt 2026); 0 = ke chat utama
-      }).default({ alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0, phoenix: 0 }),
-    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0, phoenix: 0 } }),
+        konfluensiTop: z.number().int().default(0),   // 🤝 KONFLUENSI TOP TRADER — daftar ter-pin + kartu (5 Okt 2026)
+      }).default({ alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0, phoenix: 0, konfluensiTop: 0 }),
+    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0, phoenix: 0, konfluensiTop: 0 } }),
     varianSinyal: z.array(z.string()).default(["W", "F", "F4"]),
   }),
   chains: z.object({
@@ -2938,6 +2939,17 @@ export const ConfigSchema = z.object({
     topik: z.string().default("phoenix"),
     dedupJam: z.number().min(0).default(12),
   }).default({ aktif: true, chats: ["sambelikanlabs"], topik: "phoenix", dedupJam: 12 }),
+  // 🤝 KONFLUENSI TOP TRADER (5 Okt 2026, boss: "konfluensi top trader … di pin di group … buatkan group 1 lagi di sinyal terbaru") —
+  // belajar/konfluensiTop.ts, job "konfluensi-top" 60 dtk: ≥ minTrader top trader (★ trader inti ∪ tambahan) beli CA yang sama dalam
+  // jamJendela (alert copyfomo, semua chain) → kartu di topik + pesan daftar TER-PIN di topik itu (diedit, ≥ editJedaDetik antar edit). Hanya data.
+  konfluensiTop: z.object({
+    aktif: z.boolean().default(true),
+    tambahan: z.array(z.string()).default(["rodotfun", "cryptojuggler3"]),
+    minTrader: z.number().int().min(2).default(2),
+    jamJendela: z.number().min(1).max(168).default(24),
+    topik: z.string().default("konfluensiTop"),
+    editJedaDetik: z.number().min(0).default(60),
+  }).default({ aktif: true, tambahan: ["rodotfun", "cryptojuggler3"], minTrader: 2, jamJendela: 24, topik: "konfluensiTop", editJedaDetik: 60 }),
   // KARTU 📣 CALL BADI (5 Okt 2026, boss: "boleh call badi masuk early") — belajar/callBadi.ts, job "call-badi" 30 dtk. Hanya data.
   callBadi: z.object({
     aktif: z.boolean().default(true),

@@ -1453,6 +1453,27 @@ export async function sendMessageKe(chat: number, text: string, markdown = false
   }
 }
 
+/** Kirim HTML ke topik lalu PIN (5 Okt 2026, daftar 🤝 KONFLUENSI TOP TRADER). Pin gagal (bot bukan admin / tanpa hak pin) → pesan tetap
+ *  terkirim, id tetap dikembalikan; peringatan di log. */
+export async function kirimDanPin(chat: number, threadId: number, html: string): Promise<number | null> {
+  if (!bot || !chat) return null;
+  const id = await sendMessageKe(chat, html, true, threadId);
+  if (!id) return null;
+  try { await bot.api.pinChatMessage(chat, id, { disable_notification: true }); }
+  catch (err) { logger.warn({ err: String(err), chat, threadId }, "pin pesan gagal — jadikan bot admin dengan hak pin"); }
+  return id;
+}
+/** Edit pesan HTML milik bot. "sama" = isi tidak berubah (Telegram menolak "message is not modified"); "gagal" = dihapus / bukan milik bot. */
+export async function editPesanHtml(chat: number, msgId: number, html: string): Promise<"ok" | "sama" | "gagal"> {
+  if (!bot || !chat) return "gagal";
+  try { await bot.api.editMessageText(chat, msgId, html, { parse_mode: "HTML", link_preview_options: { is_disabled: true } }); return "ok"; }
+  catch (err) {
+    if (/not modified/i.test(String(err))) return "sama";
+    logger.warn({ err: String(err), chat, msgId }, "edit pesan gagal");
+    return "gagal";
+  }
+}
+
 export async function sendMessage(text: string, keyboard?: InlineKeyboard, replyTo?: number | null): Promise<number | null> {
   if (!bot || !chatId) return null;
   if (!keyboard && !lolosChatUtama(text)) return null; // CHAT RINGKAS: kartu non-penting tidak dikirim ke chat utama

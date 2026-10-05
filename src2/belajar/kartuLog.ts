@@ -66,7 +66,8 @@ export function jenisDari(topik: string, judul: string): string {
   if (/FUNDAMENTAL/.test(j)) return "fundamental";
   if (/CALL BADI/.test(j)) return "call_badi"; // 5 Okt 2026: kartu 📣 CALL BADI (topik early)
   if (/PHOENIX ·/.test(j)) return "phoenix";
-  if (/CHAIN LAIN ·/.test(j)) return "chain_lain"; // 5 Okt 2026: alert KOL di chain yang belum didukung (topik conviction) // 5 Okt 2026: kartu 🐦‍🔥 PHOENIX (token mati bangkit)
+  if (/CHAIN LAIN ·/.test(j)) return "chain_lain"; // 5 Okt 2026: alert KOL di chain yang belum didukung (topik conviction)
+  if (/KONFLUENSI TOP TRADER/.test(j)) return "konfluensi_top"; // 5 Okt 2026: 🤝 ≥ 2 top trader beli CA yang sama
   if (/KONFLUENSI/.test(j)) return "konfluensi";
   if (/PEMIMPIN NARASI BANGKIT/.test(j)) return "pemimpin_bangkit";
   if (/ELIT GLOBAL/.test(j)) return "elit_global";
@@ -193,7 +194,7 @@ export function catatKartu(topik: string, teks: string, meta: MetaKartu = {}, db
  *  nol palsu bila kartu lain memenuhi 150 baris): early = jenis early; top = jenis top_tier*; keluar = aksi keluar/jual_sebagian/ambigu
  *  selain kartu Cek CA. 5 Okt 2026: conviction = jenis conviction / conviction_update; konfluensi = jenis konfluensi + baris lama
  *  (sebelum 5 Okt) berjenis "sinyal" yang judulnya KONFLUENSI. */
-export const SARING_KARTU = ["early", "top", "conviction", "konfluensi", "phoenix", "keluar"] as const;
+export const SARING_KARTU = ["early", "top", "conviction", "konfluensi", "toptrader", "phoenix", "keluar"] as const;
 export type SaringKartu = (typeof SARING_KARTU)[number];
 export interface FilterKartu { jenis?: string; chain?: string; ca?: string; aksi?: string; jam?: number; limit?: number; saring?: SaringKartu }
 
@@ -219,6 +220,7 @@ export function daftarKartu(q: FilterKartu, db: Database.Database = getDb(), now
   else if (q.saring === "conviction") syarat.push("jenis IN ('conviction', 'conviction_update')");
   else if (q.saring === "konfluensi") syarat.push("(jenis = 'konfluensi' OR (jenis = 'sinyal' AND instr(judul, 'KONFLUENSI') > 0))");
   else if (q.saring === "phoenix") syarat.push("jenis = 'phoenix'");
+  else if (q.saring === "toptrader") syarat.push("jenis = 'konfluensi_top'");
   else if (q.saring === "keluar") syarat.push("aksi IN ('keluar', 'jual_sebagian', 'ambigu') AND jenis <> 'cek'");
   const where = syarat.join(" AND ");
   const kartu = db.prepare(`SELECT id, pada, jenis, topik, chain, ca, simbol, judul, ringkas, aksi, pemicu, mc, sumber_url, teks FROM kartu_log WHERE ${where} ORDER BY pada DESC, id DESC LIMIT ?`).all(...nilai, limit) as Array<BarisKartu & { id: number }>;
