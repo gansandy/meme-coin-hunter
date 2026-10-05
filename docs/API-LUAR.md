@@ -58,7 +58,7 @@ Isinya sama dengan panel *Sinyal terbaru* di dashboard.
 
 | Param | Nilai | Bawaan |
 |---|---|---|
-| `jenis` | `semua, early, top, conviction, konfluensi, toptrader, phoenix, keluar` | `semua` |
+| `jenis` | `semua, early, top, conviction, konfluensi, toptrader, fundamental, phoenix, keluar` | `semua` |
 | `chain` | chain | semua |
 | `jam` | 1–336 | 24 |
 | `limit` | 1–200 | 50 |

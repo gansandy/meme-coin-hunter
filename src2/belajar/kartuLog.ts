@@ -194,7 +194,7 @@ export function catatKartu(topik: string, teks: string, meta: MetaKartu = {}, db
  *  nol palsu bila kartu lain memenuhi 150 baris): early = jenis early; top = jenis top_tier*; keluar = aksi keluar/jual_sebagian/ambigu
  *  selain kartu Cek CA. 5 Okt 2026: conviction = jenis conviction / conviction_update; konfluensi = jenis konfluensi + baris lama
  *  (sebelum 5 Okt) berjenis "sinyal" yang judulnya KONFLUENSI. */
-export const SARING_KARTU = ["early", "top", "conviction", "konfluensi", "toptrader", "phoenix", "keluar"] as const;
+export const SARING_KARTU = ["early", "top", "conviction", "konfluensi", "toptrader", "fundamental", "phoenix", "keluar"] as const;
 export type SaringKartu = (typeof SARING_KARTU)[number];
 export interface FilterKartu { jenis?: string; chain?: string; ca?: string; aksi?: string; jam?: number; limit?: number; saring?: SaringKartu }
 
@@ -221,6 +221,7 @@ export function daftarKartu(q: FilterKartu, db: Database.Database = getDb(), now
   else if (q.saring === "konfluensi") syarat.push("(jenis = 'konfluensi' OR (jenis = 'sinyal' AND instr(judul, 'KONFLUENSI') > 0))");
   else if (q.saring === "phoenix") syarat.push("jenis = 'phoenix'");
   else if (q.saring === "toptrader") syarat.push("jenis = 'konfluensi_top'");
+  else if (q.saring === "fundamental") syarat.push("(jenis = 'fundamental' OR instr(judul, 'FUNDAMENTAL') > 0)"); // 5 Okt 2026: baris lama berjenis top_tier_lain ikut
   else if (q.saring === "keluar") syarat.push("aksi IN ('keluar', 'jual_sebagian', 'ambigu') AND jenis <> 'cek'");
   const where = syarat.join(" AND ");
   const kartu = db.prepare(`SELECT id, pada, jenis, topik, chain, ca, simbol, judul, ringkas, aksi, pemicu, mc, sumber_url, teks FROM kartu_log WHERE ${where} ORDER BY pada DESC, id DESC LIMIT ?`).all(...nilai, limit) as Array<BarisKartu & { id: number }>;
