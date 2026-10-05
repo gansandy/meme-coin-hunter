@@ -64,6 +64,8 @@ async function main(): Promise<void> {
     // 🤝 KONFLUENSI TOP TRADER (5 Okt 2026): ≥ 2 top trader beli CA yang sama → kartu + daftar ter-pin di topik konfluensiTop. Hanya data.
     // 📈 PERFORMA SINYAL (5 Okt 2026): harga sinyal → puncak → kini per kartu sinyal, tonggak & TOP 10 (dashboard + API luar). Hanya data.
     registerJob("performa-sinyal", () => 30_000, async () => { const { performaSinyalTick } = await import("./belajar/performaSinyal.js"); await performaSinyalTick(); });
+    // 🖼 LOGO TOKEN (5 Okt 2026): link gambar token dari DexScreener (tanpa GMGN) untuk API luar. Hanya data.
+    registerJob("logo-token", () => 60_000, async () => { const { logoTokenTick } = await import("./belajar/logoToken.js"); await logoTokenTick(); });
     registerJob("konfluensi-top", () => 60_000, async () => {
       const { konfluensiTopTick } = await import("./belajar/konfluensiTop.js");
       const b = await import("./telegram/bot.js");

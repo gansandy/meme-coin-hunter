@@ -22,6 +22,7 @@ import { chainDariTeksAlert } from "../belajar/chainLain.js";
 import { tautanGmgnToken } from "../util/gmgnTautan.js";
 import { dengarSiaran } from "../util/siaran.js";
 import { bacaPerforma, bacaTonggak, type PeriodePerforma } from "../belajar/performaSinyal.js";
+import { pencariLogo } from "../belajar/logoToken.js";
 import { logger } from "../util/logger.js";
 
 export const AWALAN_LUAR = "/api/luar/v1";
@@ -108,25 +109,25 @@ const bilBulat = (s: string | undefined, bawaan: number, min: number, maks: numb
 const adaTabel = (nama: string): boolean => !!getDb().prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(nama);
 
 interface BarisKartuDb { id: number; pada: number; jenis: string; topik: string | null; chain: string | null; ca: string | null; simbol: string | null; judul: string | null; ringkas: string | null; aksi: string; pemicu: string | null; mc: number | null; sumber_url: string | null; teks: string | null }
-export function bentukSinyal(k: BarisKartuDb, p: StatusPembeli | null) {
+export function bentukSinyal(k: BarisKartuDb, p: StatusPembeli | null, logo: string | null = null) {
   return {
-    id: k.id, waktu: k.pada, waktuIso: iso(k.pada), jenis: k.jenis, topik: k.topik, aksi: k.aksi, chain: k.chain, ca: k.ca, simbol: k.simbol,
+    id: k.id, waktu: k.pada, waktuIso: iso(k.pada), jenis: k.jenis, topik: k.topik, aksi: k.aksi, chain: k.chain, ca: k.ca, simbol: k.simbol, logo,
     judul: k.judul, ringkas: k.ringkas, mc: angka(k.mc), teks: k.teks, sumberUrl: k.sumber_url, pemicu: k.pemicu,
     pembeli: p ? { n: p.n, keluar: p.habis, jualSebagian: p.sebagian, pegang: p.pegang, terakhirJual: p.terakhirJualPada } : null,
     tautan: tautan(k.chain, k.ca),
   };
 }
 interface BarisAlertDb { id: number; pada: number; handle: string; arah: string; symbol: string | null; nama: string | null; chain: string | null; ca: string | null; size_usd: number | null; harga: number | null; mcap_usd: number | null; umur_menit: number | null; kelipatan: number | null; teks: string | null }
-export function bentukAlert(a: BarisAlertDb, inti: Set<string>, mcKini: number | null, nKol2j: number | null) {
+export function bentukAlert(a: BarisAlertDb, inti: Set<string>, mcKini: number | null, nKol2j: number | null, logo: string | null = null) {
   return {
     id: a.id, waktu: a.pada, waktuIso: iso(a.pada), handle: a.handle, traderInti: inti.has(a.handle.toLowerCase()), arah: a.arah === "buy" ? "beli" : a.arah === "sell" ? "jual" : a.arah,
-    simbol: a.symbol, nama: a.nama, chain: a.chain, chainTeks: a.chain ?? chainDariTeksAlert(a.teks ?? ""), ca: a.ca, usd: angka(a.size_usd), harga: angka(a.harga),
+    simbol: a.symbol, nama: a.nama, logo, chain: a.chain, chainTeks: a.chain ?? chainDariTeksAlert(a.teks ?? ""), ca: a.ca, usd: angka(a.size_usd), harga: angka(a.harga),
     mcSaatAlert: angka(a.mcap_usd), mcKini, umurTokenMenit: angka(a.umur_menit), kelipatan: angka(a.kelipatan), nKolBeli2Jam: nKol2j, tautan: tautan(a.chain, a.ca),
   };
 }
-export function bentukKonfluensi(k: KonfluensiTop) {
+export function bentukKonfluensi(k: KonfluensiTop, logo: string | null = null) {
   return {
-    ca: k.ca, chain: k.chain, chainTeks: k.chainTeks, simbol: k.sym, nTrader: k.pembeli.length, waktuPertama: k.pertama, waktuTerakhir: k.terakhir,
+    ca: k.ca, chain: k.chain, chainTeks: k.chainTeks, simbol: k.sym, logo, nTrader: k.pembeli.length, waktuPertama: k.pertama, waktuTerakhir: k.terakhir,
     mcAwal: k.mcAwal, mcKini: k.mcKini, ubahPct: k.ubahPct,
     pembeli: k.pembeli.map((p) => ({ handle: p.handle, traderInti: p.inti, waktu: p.pertama, usd: p.usd, mcSaatBeli: p.mc,
       status: !p.jual ? "pegang" : p.sisa !== null && p.sisa <= 0.02 ? "keluar" : "jual_sebagian", sisaBag: p.jual ? p.sisa : 1 })),
@@ -152,7 +153,7 @@ export function bentukCek(c: ObjekCek) {
 
 // ───────────────────────────── rute ─────────────────────────────
 const DOK = {
-  versi: "v1", catatan: "Hanya baca. DATA, bukan saran beli. Waktu = epoch milidetik (UTC) + waktuIso. Nilai tak diketahui = null (bukan 0).",
+  versi: "v1", catatan: "Hanya baca. DATA, bukan saran beli. Waktu = epoch milidetik (UTC) + waktuIso. Nilai tak diketahui = null (bukan 0). Item ber-CA membawa logo (URL gambar token, CDN DexScreener; null = belum ada).",
   auth: "Header X-API-Key: <kunci> (atau Authorization: Bearer <kunci>; ?key=<kunci> untuk EventSource). Kunci dari Telegram: /apikey baru <nama>.",
   endpoint: [
     { jalur: "GET /sinyal", param: "jenis=semua|early|top|conviction|konfluensi|toptrader|phoenix|keluar · chain · jam (1–336, 24) · limit (1–200, 50) · sejak (epoch ms, ambil yang lebih baru saja)", isi: "kartu sinyal Telegram + status pembeli KOL" },
@@ -202,7 +203,8 @@ export function pasangApiLuar(app: FastifyInstance): void {
       const kartu = (sejak ? h.kartu.filter((k) => k.pada > sejak) : h.kartu) as unknown as BarisKartuDb[];
       let st = new Map<string, StatusPembeli>();
       try { st = statusPembeliCa(getDb(), kartu); } catch { /* kol_alert belum ada */ }
-      return { ok: true, waktu: Date.now(), jam, n: kartu.length, data: kartu.map((k) => bentukSinyal(k, k.chain && k.ca ? st.get(`${k.chain}|${k.ca}`) ?? null : null)) };
+      const logo = pencariLogo();
+      return { ok: true, waktu: Date.now(), jam, n: kartu.length, data: kartu.map((k) => bentukSinyal(k, k.chain && k.ca ? st.get(`${k.chain}|${k.ca}`) ?? null : null, logo(k.chain, k.ca))) };
     });
   });
 
@@ -212,10 +214,11 @@ export function pasangApiLuar(app: FastifyInstance): void {
     const limit = bilBulat(q.limit, 100, 1, 300);
     const r = await kumpulkanWalletGabungAsync({ filter: "bagus", chain: q.chain && q.chain !== "semua" ? q.chain : "semua", bolehBasi: true });
     const peta = new Map(r.wallet.map((w) => [w.kunci, w]));
+    const logo = pencariLogo();
     const data = r.beli24j.slice(0, limit).map((b) => {
       const w = peta.get(b.kunci);
       return {
-        waktu: b.ts, waktuIso: iso(b.ts), chain: b.chain, ca: b.ca, simbol: b.simbol, usd: b.usd, mcMasuk: b.mcMasuk, mcKini: b.mcKini, untungPct: b.untungPct, sumber: b.sumber,
+        waktu: b.ts, waktuIso: iso(b.ts), chain: b.chain, ca: b.ca, simbol: b.simbol, logo: logo(b.chain, b.ca), usd: b.usd, mcMasuk: b.mcMasuk, mcKini: b.mcKini, untungPct: b.untungPct, sumber: b.sumber,
         wallet: w?.wallet ?? b.kunci.split("|")[1] ?? null, namaWallet: b.nama, kategori: b.kategori, kol: b.kolHandle, grupBoss: w?.grupBoss ?? null,
         vonis: w?.penilaian?.vonis ?? null, pnl30Usd: w?.pnl30?.usd ?? null, winrate30: w?.pnl30?.winrate ?? null,
         thesis: b.thesis ? { handle: b.thesis.handle, teks: b.thesis.teks, waktu: b.thesis.pada } : null, tautan: tautan(b.chain, b.ca),
@@ -240,10 +243,11 @@ export function pasangApiLuar(app: FastifyInstance): void {
     const st = qMcKini(), memo = new Map<string, number | null>();
     const qN = getDb().prepare("SELECT COUNT(DISTINCT lower(handle)) n FROM kol_alert WHERE ca = ? AND arah IN ('beli','buy') AND pada >= ?");
     const memoN = new Map<string, number>();
+    const logo = pencariLogo();
     return rows.map((a) => {
       let n: number | null = null;
       if (a.ca) { if (!memoN.has(a.ca)) memoN.set(a.ca, (qN.get(a.ca, now - 2 * JAM) as { n: number }).n); n = memoN.get(a.ca)!; }
-      return bentukAlert(a, inti, mcKiniDari(st, memo, a.chain, a.ca), n);
+      return bentukAlert(a, inti, mcKiniDari(st, memo, a.chain, a.ca), n, logo(a.chain, a.ca));
     });
   };
   const KOLOM_ALERT = "id, pada, handle, arah, symbol, nama, chain, ca, size_usd, harga, mcap_usd, umur_menit, kelipatan, teks";
@@ -274,9 +278,9 @@ export function pasangApiLuar(app: FastifyInstance): void {
       const inti = new Set(kvGetJson<string[]>("trader_inti", []).map((h) => h.toLowerCase()));
       const rows = getDb().prepare(`SELECT id, pada, handle, symbol, chain, ca, mcap_usd, bag_usd, jenis, ke_n, teks FROM thesis_kol WHERE pada >= ?${q.chain ? " AND chain = ?" : ""} ORDER BY pada DESC LIMIT ?`)
         .all(...(q.chain ? [now - jam * JAM, q.chain, limit] : [now - jam * JAM, limit])) as Array<{ id: number; pada: number; handle: string; symbol: string | null; chain: string | null; ca: string | null; mcap_usd: number | null; bag_usd: number | null; jenis: string; ke_n: number; teks: string | null }>;
-      const st = qMcKini(), memo = new Map<string, number | null>();
+      const st = qMcKini(), memo = new Map<string, number | null>(), logo = pencariLogo();
       const data = rows.map((t) => ({ id: t.id, waktu: t.pada, waktuIso: iso(t.pada), handle: t.handle, traderInti: inti.has(t.handle.toLowerCase()), jenis: t.jenis, thesisKe: t.ke_n,
-        simbol: t.symbol, chain: t.chain, ca: t.ca, mcSaatThesis: angka(t.mcap_usd), mcKini: mcKiniDari(st, memo, t.chain, t.ca), bagUsd: angka(t.bag_usd), teks: t.teks, tautan: tautan(t.chain, t.ca) }));
+        simbol: t.symbol, logo: logo(t.chain, t.ca), chain: t.chain, ca: t.ca, mcSaatThesis: angka(t.mcap_usd), mcKini: mcKiniDari(st, memo, t.chain, t.ca), bagUsd: angka(t.bag_usd), teks: t.teks, tautan: tautan(t.chain, t.ca) }));
       return { ok: true, waktu: now, jam, n: data.length, data };
     });
   });
@@ -297,7 +301,8 @@ export function pasangApiLuar(app: FastifyInstance): void {
     const jam = bilBulat(q.jam, 24, 1, 72), min = bilBulat(q.min, 2, 2, 10);
     return dariCache("konf|" + req.url, 10_000, () => {
       const h = hitungKonfluensiTop(getDb(), Date.now(), { semuaKol: tingkat === "semua", jam, minTrader: min });
-      const data = h.daftar.filter((k) => !q.chain || k.chain === q.chain).map(bentukKonfluensi);
+      const logo = pencariLogo();
+      const data = h.daftar.filter((k) => !q.chain || k.chain === q.chain).map((k) => bentukKonfluensi(k, logo(k.chain, k.ca)));
       return { ok: true, waktu: Date.now(), tingkat, jam, min, topTrader: tingkat === "top" ? h.topTrader : null, n: data.length, data };
     });
   });
@@ -322,7 +327,7 @@ export function pasangApiLuar(app: FastifyInstance): void {
       cek = h.cek;
       kvSetJson(kunci, { pada: cek.pada, cek });
     }
-    return { ok: true, waktu: cek.pada, dariCache: dariSimpan, data: bentukCek(cek), rinci: q.rinci === "1" ? cek : undefined };
+    return { ok: true, waktu: cek.pada, dariCache: dariSimpan, data: { ...bentukCek(cek), logo: pencariLogo()(cek.chain, cek.ca) }, rinci: q.rinci === "1" ? cek : undefined };
   });
 
   // 📈 performa sinyal (5 Okt 2026)
@@ -335,7 +340,8 @@ export function pasangApiLuar(app: FastifyInstance): void {
     if (!adaTabel("sinyal_performa")) return { ok: true, waktu: Date.now(), ringkas: null, top: [], tonggak: [], semua: [] };
     return dariCache("perf|" + req.url, 10_000, () => {
       const h = bacaPerforma({ periode, chain: q.chain || undefined, jenis: q.jenis || undefined, limit: bilBulat(q.limit, 0, 0, 500) });
-      return { ok: true, waktu: h.pada, periode: h.periode, sejak: h.sejak, ringkas: h.ringkas, top: h.top, tonggak: h.tonggak, semua: h.semua, catatan: "Puncak = harga tertinggi terkonfirmasi sesudah sinyal (bukan untung yang direalisasikan). DATA, bukan saran beli." };
+      const logo = pencariLogo(), dgnLogo = <T extends { chain: string; ca: string }>(x: T) => ({ ...x, logo: logo(x.chain, x.ca) });
+      return { ok: true, waktu: h.pada, periode: h.periode, sejak: h.sejak, ringkas: h.ringkas, top: h.top.map(dgnLogo), tonggak: h.tonggak.map(dgnLogo), semua: h.semua.map(dgnLogo), catatan: "Puncak = harga tertinggi terkonfirmasi sesudah sinyal (bukan untung yang direalisasikan). DATA, bukan saran beli." };
     });
   });
   pakai("/performa/tonggak", async (req) => {
@@ -344,7 +350,8 @@ export function pasangApiLuar(app: FastifyInstance): void {
     const sejak = angka(q.sejak) ?? Date.now() - 24 * JAM, limit = bilBulat(q.limit, 30, 1, 100);
     return dariCache("tonggak|" + req.url, 5000, () => {
       const ids = getDb().prepare("SELECT id FROM sinyal_tonggak WHERE pada > ? ORDER BY pada DESC LIMIT ?").all(sejak, limit) as Array<{ id: number }>;
-      const data = ids.map((r) => bacaTonggak(r.id)).filter(Boolean);
+      const logo = pencariLogo();
+      const data = ids.map((r) => bacaTonggak(r.id)).filter((t): t is NonNullable<typeof t> => !!t).map((t) => ({ ...t, logo: logo(t.chain, t.ca) }));
       return { ok: true, waktu: Date.now(), n: data.length, data };
     });
   });
@@ -358,14 +365,10 @@ export function pasangApiLuar(app: FastifyInstance): void {
       const db = getDb();
       if (p.jenis === "kartu") {
         const k = db.prepare("SELECT id, pada, jenis, topik, chain, ca, simbol, judul, ringkas, aksi, pemicu, mc, sumber_url, teks FROM kartu_log WHERE id = ?").get(p.id) as BarisKartuDb | undefined;
-        if (k) kirim(`event: sinyal\nid: k${k.id}\ndata: ${JSON.stringify(bentukSinyal(k, null))}\n\n`);
+        if (k) kirim(`event: sinyal\nid: k${k.id}\ndata: ${JSON.stringify(bentukSinyal(k, null, pencariLogo(db)(k.chain, k.ca)))}\n\n`);
       } else if (p.jenis === "tonggak") {
         const t = bacaTonggak(p.id, db);
-        if (t) kirim(`event: tonggak
-id: t${t.idTonggak}
-data: ${JSON.stringify(t)}
-
-`);
+        if (t) kirim(`event: tonggak\nid: t${t.idTonggak}\ndata: ${JSON.stringify({ ...t, logo: pencariLogo(db)(t.chain, t.ca) })}\n\n`);
       } else {
         const a = db.prepare(`SELECT ${KOLOM_ALERT} FROM kol_alert WHERE id = ?`).get(p.id) as BarisAlertDb | undefined;
         if (a) kirim(`event: alert\nid: a${a.id}\ndata: ${JSON.stringify(alertDenganKonteks([a], Date.now())[0])}\n\n`);
