@@ -1,5 +1,5 @@
 -- 📈 PERFORMA SINYAL (5 Okt 2026, boss: tampilkan performa scan bot seperti "AWS GMGN Signals" — Called / Peak / Now, tonggak 2×/3×/5×,
--- TOP 10 harian; juga lewat API untuk webapp lain). Satu baris = satu SINYAL: kartu sinyal pertama untuk (chain, CA) dalam 24 jam
+-- TOP 10 harian, juga lewat API untuk webapp lain). Satu baris = satu SINYAL: kartu sinyal pertama untuk (chain, CA) dalam 24 jam
 -- (belajar/performaSinyal.ts). Harga dipantau DexScreener tiap 30 dtk–5 mnt selama 24 jam; puncak = DUA bacaan berturut (anti lonjakan
 -- umpan palsu). Tanpa FK (pelajaran migrasi 138).
 CREATE TABLE IF NOT EXISTS sinyal_performa (
