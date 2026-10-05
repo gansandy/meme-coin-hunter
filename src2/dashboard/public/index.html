@@ -127,6 +127,15 @@
 
   /* ---------- kepala ---------- */
   .utama-kolom { min-width: 0; display: flex; flex-direction: column; }
+  /* 🌐 pemilih bahasa (5 Okt 2026) */
+  .pilih-bahasa { display: inline-flex; border: 1px solid rgba(92,140,255,.35); border-radius: 10px; overflow: hidden; }
+  .pilih-bahasa button { font: 700 12px var(--f-mono); letter-spacing: .04em; padding: 6px 9px; background: rgba(6,16,40,.7); color: #9FB4D8; border: 0; cursor: pointer; }
+  .pilih-bahasa button + button { border-left: 1px solid rgba(92,140,255,.25); }
+  .pilih-bahasa button.aktif { background: linear-gradient(90deg, #2160FF, #1848D8); color: #fff; }
+  .menu-hp .pilih-bahasa { margin: 4px 0 6px; align-self: flex-start; }
+  .menu-hp .pilih-bahasa button { padding: 9px 16px; font-size: 13px; }
+  @media (max-width: 768px) { .kepala .pilih-bahasa { display: none; } }
+  @media (min-width: 769px) { .menu-hp .pilih-bahasa, .menu-hp .judul-bahasa { display: none; } }
   .kepala {
     position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; padding: 12px 24px; min-height: 60px;
     background: radial-gradient(500px 80px at 70% 0%, rgba(47,123,255,.16), transparent 70%), var(--sirkuit) 40px -60px / 220px 220px, rgba(2,9,26,.97);
@@ -774,6 +783,8 @@
   #panelSinyalRingkasan { scroll-margin-top: 80px; }
   /* kolom kanan sempit (380 px): tab chain selebar panel, tanpa ikon supaya 5 chain muat */
   .kolom-kanan .tab-pil { display: flex; width: 100%; }
+  /* 5 Okt 2026: slot pil chain di judul panel (Beli wallet bagus / Alert KOL) tidak boleh melebarkan halaman HP — pil bergulir di dalam slotnya */
+  #chainBeliWallet, #chainAlertKol { min-width: 0; max-width: 100%; display: inline-flex; }
   .kolom-kanan .tab-pil button { flex: 1 1 auto; justify-content: center; padding: 6px 7px; }
   .kolom-kanan .tab-pil img { display: none; }
   .baris-tab { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
@@ -1299,6 +1310,7 @@
       <span class="merek-hp"><img class="logo" src="/aset/logo-0xalpha.svg" width="32" height="32" alt="0xAlpha" decoding="async"></span>
       <div class="remah"><span class="grup"><span id="remahGrup">Riset</span> / </span><b id="remahHal">Ringkasan</b></div>
       <div class="kepala-kanan">
+        <div class="pilih-bahasa" role="group" aria-label="Bahasa"><button type="button" data-bahasa="id" title="Bahasa Indonesia">ID</button><button type="button" data-bahasa="en" title="English">EN</button><button type="button" data-bahasa="tr" title="Türkçe">TR</button></div>
         <span id="lencanaTiruan" class="lencana tiruan" hidden>Data tiruan</span>
         <span id="modeBadge" class="lencana">…</span>
         <span class="dimuat" title=""><span id="lampu" class="lampu" aria-hidden="true"></span><span id="dimuatKet">belum dimuat</span></span>
@@ -1314,6 +1326,8 @@
       <button class="nav-tombol" data-hal="agen">Alpha</button>
       <button class="nav-tombol" data-hal="runner">Runner (arsip)</button>
       <button class="nav-tombol" data-hal="mikro">Mikro (atas permintaan)</button>
+      <div class="judul-menu judul-bahasa">Bahasa · Language · Dil</div>
+      <div class="pilih-bahasa" role="group" aria-label="Bahasa"><button type="button" data-bahasa="id" title="Bahasa Indonesia">ID</button><button type="button" data-bahasa="en" title="English">EN</button><button type="button" data-bahasa="tr" title="Türkçe">TR</button></div>
       <div class="judul-menu">Sistem</div>
       <button class="nav-tombol" data-hal="pengaturan"><img class="ikon-nav" src="/aset/ikon-pengaturan.png" width="24" height="24" alt="" decoding="async">Pengaturan</button>
     </div>
@@ -1615,6 +1629,85 @@
 </nav>
 
 <script>
+// ============================================================================
+// 🌐 BAHASA (5 Okt 2026, boss: "tambah fitur bahasa english, turkey"). Sumber teks tetap bahasa Indonesia; kamus /i18n/<en|tr>.json
+// (1.290 teks UI + glosarium satuan/potongan) dipasang pada node teks & atribut title/aria-label/placeholder/alt lewat SATU
+// MutationObserver (berjalan sebagai microtask sebelum layar digambar → tanpa kedip). Pencocokan: utuh dulu, lalu potongan (kata/frasa
+// kamus berbatas huruf). Teks kartu Telegram mentah (pre.terminal), kode/CA (code), input, dan .no-tr TIDAK diterjemahkan.
+// Pilihan disimpan di localStorage "bahasa"; ?lang=en|tr|id di URL juga diterima (untuk dibagikan).
+// ============================================================================
+const BAHASA_SAH = ["id", "en", "tr"];
+const bahasa = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get("lang");
+    if (BAHASA_SAH.includes(q)) { localStorage.setItem("bahasa", q); return q; }
+    const x = localStorage.getItem("bahasa");
+    if (BAHASA_SAH.includes(x)) return x;
+  } catch (e) { /* penyimpanan diblokir */ }
+  return "id";
+})();
+const LOKAL = { id: "id-ID", en: "en-US", tr: "tr-TR" }[bahasa];
+document.documentElement.lang = bahasa;
+let kamusBahasa = null, reBahasa = null, petaPotongan = null;
+const memoBahasa = new Map();
+const LEWATI_BAHASA = "script, style, code, pre.terminal, .no-tr, .judul-bahasa"; // input/textarea: hanya atribut (placeholder) — nilainya bukan node teks
+/** teks sumber (Indonesia) → bahasa pilihan; tanpa kamus / bahasa id = apa adanya */
+function tb(teks) {
+  if (!kamusBahasa || typeof teks !== "string" || !/[A-Za-z]/.test(teks)) return teks;
+  const m = memoBahasa.get(teks);
+  if (m !== undefined) return m;
+  let hasil = kamusBahasa[teks];
+  if (hasil === undefined) {
+    const inti = teks.trim(), x = kamusBahasa[inti];
+    if (x !== undefined) hasil = teks.slice(0, teks.indexOf(inti)) + x + teks.slice(teks.indexOf(inti) + inti.length);
+    else hasil = teks.replace(reBahasa, (k) => petaPotongan.get(k) ?? petaPotongan.get(k.toLowerCase()) ?? k);
+  }
+  if (memoBahasa.size > 20000) memoBahasa.clear();
+  memoBahasa.set(teks, hasil);
+  return hasil;
+}
+const ATRIBUT_BAHASA = ["title", "aria-label", "placeholder", "alt"];
+function terjemahkanPohon(akar) {
+  if (!kamusBahasa || !akar) return;
+  if (akar.nodeType === 3) { const p = akar.parentElement; if (p && !p.closest(LEWATI_BAHASA)) { const t = tb(akar.nodeValue); if (t !== akar.nodeValue) akar.nodeValue = t; } return; }
+  if (akar.nodeType !== 1 || akar.closest(LEWATI_BAHASA)) return;
+  const w = document.createTreeWalker(akar, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.nodeType === 1 && n.matches(LEWATI_BAHASA) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  for (let n = akar; n; n = w.nextNode()) {
+    if (n.nodeType === 3) { const t = tb(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
+    else for (const a of ATRIBUT_BAHASA) { const v = n.getAttribute(a); if (v) { const t = tb(v); if (t !== v) n.setAttribute(a, t); } }
+  }
+}
+async function mulaiBahasa() {
+  document.querySelectorAll(".pilih-bahasa button").forEach((b) => {
+    b.classList.toggle("aktif", b.dataset.bahasa === bahasa); b.setAttribute("aria-pressed", String(b.dataset.bahasa === bahasa));
+    b.addEventListener("click", () => {
+      if (b.dataset.bahasa === bahasa) return;
+      try { localStorage.setItem("bahasa", b.dataset.bahasa); } catch (e) { /* diblokir — tetap lewat URL */ }
+      const u = new URL(location.href); u.searchParams.set("lang", b.dataset.bahasa); location.replace(u.toString());
+    });
+  });
+  if (bahasa === "id") return;
+  try {
+    const r = await fetch("/i18n/" + bahasa + ".json", { cache: "no-cache" });
+    const j = await r.json();
+    kamusBahasa = j.kamus;
+    // potongan: kata/frasa kamus + glosarium (≥ 2 huruf), yang terpanjang dulu, berbatas huruf (angka boleh menempel: "30rb" → "30K")
+    petaPotongan = new Map();
+    for (const [k, v] of Object.entries(j.glosarium ?? {})) { petaPotongan.set(k, v); petaPotongan.set(k.toLowerCase(), v); }
+    for (const [k, v] of Object.entries(kamusBahasa)) { const a = k.trim(), b = String(v).trim(); if (a.length >= 3 && b && /[A-Za-z]/.test(a) && !/[\n]/.test(a)) petaPotongan.set(a, b); }
+    const kunci = [...new Set([...petaPotongan.keys()])].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    reBahasa = new RegExp("(?<!\\p{L})(?:" + kunci.join("|") + ")(?!\\p{L})", "gu");
+    document.title = tb(document.title);
+    terjemahkanPohon(document.body);
+    new MutationObserver((daftar) => {
+      for (const m of daftar) {
+        if (m.type === "characterData") terjemahkanPohon(m.target);
+        else if (m.type === "attributes") { const v = m.target.getAttribute(m.attributeName); if (v) { const t = tb(v); if (t !== v && !m.target.closest(LEWATI_BAHASA)) m.target.setAttribute(m.attributeName, t); } }
+        else for (const n of m.addedNodes) terjemahkanPohon(n);
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATRIBUT_BAHASA });
+  } catch (e) { console.warn("kamus bahasa gagal dimuat — tampil bahasa Indonesia", e); }
+}
 // Semua render lewat DOM API — tidak ada innerHTML (aman dari nama token berisi HTML).
 const $ = (s) => document.querySelector(s);
 function el(tag, attrs, ...anak) {
@@ -1681,9 +1774,9 @@ const api = async (p, o) => {
     return j;
   } finally { clearTimeout(t); }
 };
-const usd = (n, d = 0) => n == null ? "—" : (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("id-ID", { maximumFractionDigits: d });
+const usd = (n, d = 0) => n == null ? "—" : (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString(LOKAL, { maximumFractionDigits: d });
 const laluKapan = (ts) => { if (!ts) return "—"; const m = (Date.now() - ts) / 60000; return m < 1 ? "< 1 mnt" : m < 60 ? Math.round(m) + " mnt" : m < 1440 ? (m / 60).toFixed(1) + " jam" : (m / 1440).toFixed(1) + " hari"; };
-const jam = (ts) => ts ? new Date(ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "—";
+const jam = (ts) => ts ? new Date(ts).toLocaleTimeString(LOKAL, { hour: "2-digit", minute: "2-digit" }) : "—";
 const NAMA_GERBANG = { syaratPasar: "Syarat pasar", eksekusi: "Eksekusi (biaya)", keamanan: "Keamanan", distribusi: "Distribusi holder", aliran: "Aliran volume", struktur: "Struktur chart", perhatian: "Perhatian (narasi)", persona: "Persona", risikoImbalan: "Risiko / imbalan" };
 const HASIL_ID = { LOLOS: "LOLOS", TAHAN: "TAHAN", TOLAK: "TOLAK", TIDAK_TAHU: "TIDAK TAHU" };
 const BENDERA_BAIK = /^(ADA_|TRADER_CONVICTION|HOLDER_TAHAN_LAMA|WALLET_PANTAUAN)/;
@@ -1733,7 +1826,7 @@ const st = (jenis, teks, judul, ikon) => el("span", { class: "st " + jenis, titl
 function umurData(ts, awalan, batasMenit) {
   if (!ts) return el("span", { class: "umur" }, (awalan ?? "data") + ": waktu tidak tercatat");
   const basi = batasMenit != null && Date.now() - ts > batasMenit * 60000;
-  return el("span", { class: "umur" + (basi ? " basi" : ""), title: new Date(ts).toLocaleString("id-ID") }, (awalan ?? "data") + " " + laluKapan(ts) + " lalu" + (basi ? " — kedaluwarsa" : ""));
+  return el("span", { class: "umur" + (basi ? " basi" : ""), title: new Date(ts).toLocaleString(LOKAL) }, (awalan ?? "data") + " " + laluKapan(ts) + " lalu" + (basi ? " — kedaluwarsa" : ""));
 }
 const kerangkaMuat = () => el("div", { class: "kerangka-muat", "aria-label": "memuat" }, el("i"), el("i"), el("i"));
 function kotakGalat(pesan, cobaLagi) {
@@ -1744,8 +1837,8 @@ function panel(judul, ket, ...isi) {
   return el("div", { class: "panel" }, el("div", { class: "panel-kepala" }, el("h2", null, judul), ket ?? null), ...isi);
 }
 // angka uang bertanda (laba/rugi): warna + tanda; null → "belum diketahui"
-const uangTanda = (x) => x == null || !isFinite(x) ? el("span", { class: "kosong-nilai" }, "belum diketahui") : el("span", { class: x > 0 ? "positif" : x < 0 ? "negatif" : "netral" }, (x > 0 ? "+" : x < 0 ? "−" : "") + "$" + Math.abs(Math.round(x)).toLocaleString("id-ID"));
-const uangPolos = (x) => x == null || !isFinite(x) ? el("span", { class: "kosong-nilai" }, "belum diketahui") : el("span", null, "$" + Math.round(x).toLocaleString("id-ID"));
+const uangTanda = (x) => x == null || !isFinite(x) ? el("span", { class: "kosong-nilai" }, "belum diketahui") : el("span", { class: x > 0 ? "positif" : x < 0 ? "negatif" : "netral" }, (x > 0 ? "+" : x < 0 ? "−" : "") + "$" + Math.abs(Math.round(x)).toLocaleString(LOKAL));
+const uangPolos = (x) => x == null || !isFinite(x) ? el("span", { class: "kosong-nilai" }, "belum diketahui") : el("span", null, "$" + Math.round(x).toLocaleString(LOKAL));
 // SALIN dengan cadangan non-HTTPS (dashboard dibuka lewat http://IP → navigator.clipboard tidak tersedia)
 async function salinTeks(teks, tombol) {
   let ok = false;
@@ -1794,7 +1887,7 @@ function pilihHal(nama, tanpaMuat) {
   // 5 Okt 2026: navigasi desktop di ATAS — menu Lainnya = tarik-turun, ditutup sesudah memilih (HP: menu ⋯ seperti sebelumnya)
   $("#navLainnya").open = false;
   $("#navLainnya").classList.toggle("aktif", HAL[nama].grup === "Lainnya");
-  document.title = HAL[nama].judul + " · Meme Coin Hunter";
+  document.title = tb(HAL[nama].judul) + " · Meme Coin Hunter";
   tutupMenuHp();
   simpanHalTerakhir(nama);
   // hash: #cek=<chain>:<ca> dipertahankan selama di Cek CA (tautan dari Telegram).
@@ -1855,7 +1948,7 @@ function tulisDimuat() {
   if (!terakhirDimuat) { k.textContent = "belum dimuat"; return; }
   k.textContent = "";
   if (aliranHidup) k.append(el("span", { class: "tanda-live", title: "tersambung langsung ke bot — kartu & alert baru masuk seketika" }, "● LIVE "));
-  k.append(el("span", { class: "ket-panjang" }, aliranHidup ? "" : "diperbarui otomatis "), new Date(terakhirDimuat).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+  k.append(el("span", { class: "ket-panjang" }, aliranHidup ? "" : "diperbarui otomatis "), new Date(terakhirDimuat).toLocaleTimeString(LOKAL, { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
 }
 
 // ---------- kartu (dipakai semua tab) ----------
@@ -1871,7 +1964,7 @@ function relGerbang(gerbang, penahan) {
     const ini = g.nama === penahan;
     rel.append(el("div", { class: "simpul " + g.hasil }, g.hasil === "LOLOS" ? "✓" : g.hasil === "TOLAK" ? "✕" : g.hasil === "TAHAN" ? "…" : "?"));
     const bukti = el("div", { class: "bukti" });
-    for (const [k, v] of Object.entries(g.bukti ?? {})) { if (v === null || v === undefined || v === "") continue; bukti.append(el("span", null, k + " ", el("b", null, typeof v === "number" ? v.toLocaleString("id-ID") : String(v)))); }
+    for (const [k, v] of Object.entries(g.bukti ?? {})) { if (v === null || v === undefined || v === "") continue; bukti.append(el("span", null, k + " ", el("b", null, typeof v === "number" ? v.toLocaleString(LOKAL) : String(v)))); }
     for (const h of g.faktaHilang ?? []) bukti.append(el("span", { class: "hilang" }, "belum ada: " + h));
     const bend = el("div", null, (g.bendera ?? []).map((b) => el("span", { class: "bendera " + (BENDERA_BAIK.test(b) ? "baik" : "buruk") }, b)));
     rel.append(el("div", { class: "isi" + (ini ? " penahan" : "") },
@@ -2017,7 +2110,7 @@ async function muatDagang(r) {
   );
   // (PnL per varian kini dari /api/v2/varian — semua posisi sejak garis nol, bukan 100 terakhir)
   const rl = bersih($("#riwayatDaftar"));
-  if (pos.riwayatSejak) rl.append(el("div", { class: "kosong-teks", style: "border-bottom:1px solid var(--garis)" }, "Garis nol: riwayat & PnL dihitung sejak reset paper " + laluKapan(pos.riwayatSejak) + " (" + new Date(pos.riwayatSejak).toLocaleString("id-ID") + "). Posisi sebelumnya diarsipkan."));
+  if (pos.riwayatSejak) rl.append(el("div", { class: "kosong-teks", style: "border-bottom:1px solid var(--garis)" }, "Garis nol: riwayat & PnL dihitung sejak reset paper " + laluKapan(pos.riwayatSejak) + " (" + new Date(pos.riwayatSejak).toLocaleString(LOKAL) + "). Posisi sebelumnya diarsipkan."));
   if (!ditutup.length) rl.append(el("div", { class: "kosong-teks" }, "Belum ada posisi yang ditutup sejak garis nol."));
   for (const x of ditutup) {
     const t = x.token ?? {};
@@ -2138,7 +2231,7 @@ const teksKategoriWg = (k) => NAMA_KATEGORI.filter(([e]) => String(k ?? "").incl
 const VONIS_WG = [["UNTUNG", "Untung"], ["UNTUNG_1_TOKEN", "Untung 1 token"], ["BELUM_JUAL_UNTUNG", "Belum jual"], ["RUGI", "Rugi"], ["DATA_KURANG", "Data kurang"], ["BELUM_DINILAI", "Belum dinilai"]];
 const NAMA_VONIS = Object.fromEntries(VONIS_WG);
 const vonisDari = (p) => (p && p.vonis) || "BELUM_DINILAI";
-const usdTandaWg = (x) => x == null || !isFinite(x) ? "?" : (x >= 0 ? "+" : "−") + "$" + Math.abs(Math.round(x)).toLocaleString("id-ID");
+const usdTandaWg = (x) => x == null || !isFinite(x) ? "?" : (x >= 0 ? "+" : "−") + "$" + Math.abs(Math.round(x)).toLocaleString(LOKAL);
 const perluPembaruanWg = (p) => !p || p.vonis === "BELUM_DINILAI" || !!p.kedaluwarsa || !!p.gagalTerakhir;
 /** Kalimat penilaian dari server dengan nama periode yang benar ("terealisasi 40 h" → "terealisasi token aktif 40 hari (histori penuh)") */
 const ringkasPenilaian = (p) => String(p && p.ringkas || "").replace(/terealisasi (\d+(?:,\d+)?) h\b/g, "terealisasi token aktif $1 hari (histori penuh)").replace(/untung belum dijual/g, "laba belum terealisasi");
@@ -2223,7 +2316,7 @@ function renderBeliWallet(rows, o) {
   for (const b of rows) {
     const basiJam = b.mcKiniPada ? (Date.now() - b.mcKiniPada) / 3600000 : null;
     t.append(el("tr", null,
-      el("td", { title: new Date(b.ts).toLocaleString("id-ID") }, laluKapan(b.ts)),
+      el("td", { title: new Date(b.ts).toLocaleString(LOKAL) }, laluKapan(b.ts)),
       o.denganWallet ? el("td", null, el("b", null, (b.kategori ? b.kategori + " " : "") + b.nama),
         b.kolHandle && b.kolHandle.toLowerCase() !== String(b.nama ?? "").toLowerCase() ? el("small", { style: "display:block;color:var(--redup)" }, "@" + b.kolHandle) : null,
         b.bagus === false ? el("small", { style: "display:block;color:var(--tahu)" }, "belum terbukti") : null) : null,
@@ -2858,7 +2951,7 @@ function blokPasarCek(o, wadah) {
   wadah.append(judulBagian("Pasar", "— DexScreener (pair terlikuid), cadangan GMGN"));
   wadah.append(el("div", { class: "kartu-grid stagger" },
     kartu("Harga", harga4(p.harga), p.sumberHarga ?? ""), kartu("MCAP", usd(p.mc)), kartu("Likuiditas", usd(p.liq)),
-    kartu("Umur pair", p.umurMenit != null ? (p.umurMenit / 60).toFixed(1) + " jam" : "—", p.pairCreatedAt ? new Date(p.pairCreatedAt).toLocaleString("id-ID") : ""),
+    kartu("Umur pair", p.umurMenit != null ? (p.umurMenit / 60).toFixed(1) + " jam" : "—", p.pairCreatedAt ? new Date(p.pairCreatedAt).toLocaleString(LOKAL) : ""),
     kartu("Volume 24 jam", usd(p.vol24), "perputaran " + (p.turnover != null ? p.turnover.toFixed(0) + "×" : "—") + " · per holder " + usd(p.volPerHolder)),
     kartu("Volume 1 jam", usd(p.vol1), "tx beli " + (p.beli1 ?? "—") + " / jual " + (p.jual1 ?? "—")),
     kartu("Harga 1j / 24j", tandaPct(p.hargaH1Pct) + " / " + tandaPct(p.hargaH24Pct), null, (p.hargaH1Pct ?? 0) >= 0 ? "var(--lolos)" : "var(--tolak)"),
@@ -3065,7 +3158,7 @@ function panelKeluarCek(o, nomor, sinyalAbort) {
   box.append(b);
   const isiKartu = (j) => {
     bersih(b).append(el("div", { class: "k", style: "margin-bottom:6px" }, "Kartu Telegram untuk CA + chain ini (14 hari)"));
-    const sejak = j.terekamSejak ? "log kartu terekam sejak " + new Date(j.terekamSejak).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "log kartu belum berisi";
+    const sejak = j.terekamSejak ? "log kartu terekam sejak " + new Date(j.terekamSejak).toLocaleString(LOKAL, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "log kartu belum berisi";
     bersih(umurK).append(sejak);
     const kartuList = j.kartu ?? [];
     const keluar = kartuList.filter((k) => jenisKeluarKartu(k));
@@ -3100,7 +3193,7 @@ function isiSosialCek(s, dariCache) {
   let akun;
   if (ak && ak.ada) akun = [
     el("a", { href: "https://x.com/" + encodeURIComponent(ak.username ?? ta.xHandle ?? ""), target: "_blank", rel: "noopener noreferrer", style: "font:700 14px var(--f-display)" }, "@" + (ak.username ?? ta.xHandle)),
-    el("span", { class: "mono", style: "font-size:12px" }, (ak.followers == null ? "follower belum diketahui" : ak.followers.toLocaleString("id-ID") + " follower") + (ak.tingkat ? " (" + ak.tingkat + ")" : "")),
+    el("span", { class: "mono", style: "font-size:12px" }, (ak.followers == null ? "follower belum diketahui" : ak.followers.toLocaleString(LOKAL) + " follower") + (ak.tingkat ? " (" + ak.tingkat + ")" : "")),
     ak.umurHari != null ? el("span", { class: "mono muted", style: "font-size:12px" }, "akun " + (ak.umurHari < 1 ? Math.round(ak.umurHari * 24) + " jam" : Math.round(ak.umurHari) + " hari")) : null];
   else if (ta.xHandle) akun = el("span", { class: "mono", style: "font-size:12px" }, xUrl ? el("a", { href: xUrl, target: "_blank", rel: "noopener noreferrer" }, "@" + ta.xHandle) : "@" + ta.xHandle,
     ta.xJenis === "status" ? " (tweet, bukan akun proyek)" : "", ak && !ak.ada && !ak.galat ? " — tidak ditemukan (404)" : ak && ak.galat ? " — profil tak terbaca (" + ak.galat + ")" : "");
@@ -3429,7 +3522,7 @@ let tokenFund = null;
 function tampilFund(teks, dianalisis) {
   const w = $("#fundIsi");
   bersih(w).append(el("div", { style: "white-space:pre-wrap;line-height:1.45;font-size:13px" }, teks),
-    dianalisis ? el("div", { class: "meta", style: "margin-top:6px" }, "dianalisis " + new Date(dianalisis).toLocaleString("id-ID")) : "");
+    dianalisis ? el("div", { class: "meta", style: "margin-top:6px" }, "dianalisis " + new Date(dianalisis).toLocaleString(LOKAL)) : "");
 }
 function muatFundamentalCek(o, nomor) {
   tokenFund = { chain: o.chain, ca: o.ca, nomor };
@@ -3486,7 +3579,7 @@ function muatGrafikCek(o, nomor) {
     });
 }
 const nilaiSumbu = (v, ukur) => ukur === "mc" ? mcRingkas(v) : "$" + harga4(v);
-const waktuSumbu = (t, rentang) => rentang === "7d" ? new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : jam(t);
+const waktuSumbu = (t, rentang) => rentang === "7d" ? new Date(t).toLocaleDateString(LOKAL, { day: "numeric", month: "short" }) : jam(t);
 function gambarGrafik(w, j) {
   bersih(w);
   const titik = j.titik ?? [], aksi = j.aksi ?? [], cak = j.cakupan ?? {};
@@ -3524,7 +3617,7 @@ function barisAksi(a, jendela) {
     el("b", { style: "overflow-wrap:anywhere" }, a.nama),
     el("span", null, a.usd != null ? usd(a.usd) : el("span", { class: "kosong-nilai" }, "$ tak diketahui")),
     a.mc != null ? el("span", { class: "meta" }, "MC " + mcRingkas(a.mc)) : null,
-    el("span", { class: "meta", title: new Date(a.t).toLocaleString("id-ID") }, (jendela && jendela.sampai - jendela.dari > 86400000 ? waktuSumbu(a.t, "7d") + " " : "") + jam(a.t) + " · " + laluKapan(a.t) + " lalu"),
+    el("span", { class: "meta", title: new Date(a.t).toLocaleString(LOKAL) }, (jendela && jendela.sampai - jendela.dari > 86400000 ? waktuSumbu(a.t, "7d") + " " : "") + jam(a.t) + " · " + laluKapan(a.t) + " lalu"),
     el("span", { class: "meta" }, (NAMA_SUMBER_AKSI[a.sumber] ?? a.sumber) + (a.waktu && a.waktu !== "transaksi" ? " · " + WAKTU_AKSI[a.waktu] : "")),
     a.bagus === true ? st("ok", "wallet bagus") : null);
 }
@@ -4029,7 +4122,7 @@ async function muatUtama() {
 const laciTerbuka = new Set();
 const DS_CHAIN = { solana: "solana", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" };
 const dexUrl = (chain, ca) => "https://dexscreener.com/" + (DS_CHAIN[chain] ?? chain) + "/" + ca;
-const waktuPenuh = (ts) => ts ? new Date(ts).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+const waktuPenuh = (ts) => ts ? new Date(ts).toLocaleString(LOKAL, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
 function barisLaci(id, kepala, isiLaci, nada) {
   const buka = laciTerbuka.has(id);
   const wadah = el("div", { class: "baris-laci" + (buka ? " terbuka" : ""), style: nada ? "--nada:" + nada : null });
@@ -4197,7 +4290,7 @@ function unikKartu(daftar) {
 function teksTerekamSejak(ts) {
   if (!ts) return "log kartu belum berisi — nol kartu bukan bukti tidak ada sinyal";
   const baru = Date.now() - ts < 3 * 86400000;
-  return "terekam sejak " + new Date(ts).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + (baru ? " (log baru — sebelum itu tidak tercatat)" : "");
+  return "terekam sejak " + new Date(ts).toLocaleString(LOKAL, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + (baru ? " (log baru — sebelum itu tidak tercatat)" : "");
 }
 // 5 Okt 2026 (boss: "harus jalan tanpa refresh"): kartu yang datang SESUDAH halaman dibuka ditandai BARU selama 2 menit
 const kartuPertamaTerlihat = new Map(); // id → ms pertama terlihat
@@ -4317,7 +4410,7 @@ const saringPerf = { periode: "24j", chain: "semua" }; // boss 5 Okt: TOP 10 24 
 let dataPerf = null, perfDiminta = 0;
 const PERIODE_PERF = [["24j", "24 jam terakhir"], ["hari", "Hari ini"], ["7h", "7 hari"]];
 const fmtX = (x) => x == null || !isFinite(x) ? "?" : (x >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(".", ",") + "×";
-const usdPenuh = (x) => x == null || !isFinite(x) ? "?" : "$" + Math.round(x).toLocaleString("id-ID");
+const usdPenuh = (x) => x == null || !isFinite(x) ? "?" : "$" + Math.round(x).toLocaleString(LOKAL);
 const lamaTeks = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + " mnt" : m < 1440 ? Math.floor(m / 60) + " j" + (m % 60 ? " " + (m % 60) + " mnt" : "") : Math.floor(m / 1440) + " hari"; };
 const warnaX = (x) => x == null ? "var(--samar)" : x >= 2 ? "var(--hijau)" : x >= 1 ? "#9FD8FF" : "var(--merah)";
 /** kotak monospace ala kartu AWS: Sinyal / Puncak / Kini / Waktu / Sumber */
@@ -4351,8 +4444,7 @@ function gambarPerforma() {
   }
   w.append(kepala, pil);
   const g = r.ringkas;
-  if (!g || !g.nSinyal) { w.append(el("div", { class: "kosong-teks" }, "Belum ada sinyal terukur pada periode ini" + (r.nIsiBalik ? " (" + r.nIsiBalik + " sinyal sedang diisi dari lilin harga)." : "."))); return; }
-  if (r.nIsiBalik) w.append(el("p", { class: "meta", style: "margin:0 0 10px;color:var(--amber)" }, "⏳ " + r.nIsiBalik + " sinyal periode ini masih diisi dari lilin harga (bertahap supaya GMGN tidak memblokir) — angka & TOP 10 bisa bertambah."));
+  if (!g || !g.nSinyal) { w.append(el("div", { class: "kosong-teks" }, "Belum ada sinyal terukur pada periode ini. Pemantauan langsung mulai 5 Okt 2026 ±09.20 WIB.")); return; }
   const angka = (nilai, teks, nada) => el("div", { class: "perf-angka", style: nada ? "--nada:" + nada : null }, el("b", null, nilai), el("span", null, teks));
   w.append(el("div", { class: "perf-pita" },
     angka(String(g.nSinyal), "sinyal" + (g.nTerukur < g.nSinyal ? " · " + g.nTerukur + " terukur" : "")),
@@ -4383,8 +4475,7 @@ function gambarPerforma() {
       el("div", { class: "perf-ca" }, el("code", null, t.ca), tombolSalin(t.ca, "CA"), tautanLuar(t.tautan.gmgn, "GMGN"), tautanLuar(t.tautan.dexscreener, "DexScreener"))));
   }
   w.append(el("div", { class: "perf-grid" }, kiri, kanan),
-    el("p", { class: "meta", style: "margin:12px 0 0" }, "Sinyal = kartu sinyal pertama bot per token dalam 24 jam (Early, Top Tier, Conviction, Konfluensi, Narasi, Phoenix, Call Badi…). Kelipatan dihitung dari HARGA saat sinyal; puncak harus bertahan dua bacaan berturut (anti lonjakan data palsu) dan dipantau 24 jam. Puncak ≠ untung yang bisa diambil. "
-      + (r.nIsiBalik ? r.nIsiBalik + " sinyal sedang diisi dari lilin harga. " : "") + "DATA, bukan saran beli."));
+    el("p", { class: "meta", style: "margin:12px 0 0" }, "Sinyal = kartu sinyal pertama bot per token dalam 24 jam (Early, Top Tier, Conviction, Konfluensi, Narasi, Phoenix, Call Badi…). Kelipatan dihitung dari HARGA DexScreener saat sinyal; puncak harus bertahan dua bacaan berturut (anti lonjakan data palsu) dan dipantau 24 jam. Sinyal yang harganya tidak terbaca ≤ 3 menit = tidak terukur. Puncak ≠ untung yang bisa diambil. DATA, bukan saran beli."));
 }
 async function muatPerforma(gantiSaring) {
   const w = $("#panelPerforma");
@@ -4463,7 +4554,7 @@ const kurangGerak = () => !!(window.matchMedia && window.matchMedia("(prefers-re
 function hitungNaik(sel, nilai) {
   const lama = sel.dataset.nilai === undefined || sel.dataset.nilai === "" ? NaN : Number(sel.dataset.nilai);
   sel.dataset.nilai = String(nilai);
-  const fmt = (x) => Math.round(x).toLocaleString("id-ID");
+  const fmt = (x) => Math.round(x).toLocaleString(LOKAL);
   if (kurangGerak() || lama === nilai) { sel.textContent = fmt(nilai); return; }
   const dari = Number.isFinite(lama) ? lama : 0, t0 = performance.now(), durasi = 700;
   const langkah = (t) => {
@@ -4646,7 +4737,7 @@ function gambarStatPantauan(r) {
   gambarStat($("#statPantauan"), [
     { k: "token", label: "Token dipantau", nada: "var(--cyan)", nilai: it ? it.length : null, sub: r ? "maks " + r.batas + " token" : "memuat…" },
     { k: "wallet", label: "Ada aksi wallet 7 hari", nada: "var(--hijau)", nilai: it ? it.filter((x) => (x.walletTerakhir ?? []).length).length : null, sub: r ? "token dengan beli/jual wallet dikenal" : "memuat…" },
-    { k: "keluar", label: "Ada info keluar 14 hari", nada: "var(--merah)", nilai: it ? it.filter((x) => x.keluar && x.keluar.n > 0).length : null, sub: r ? (r.kartuTerekamSejak ? "log kartu sejak " + new Date(r.kartuTerekamSejak).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "log kartu belum berisi") : "memuat…" },
+    { k: "keluar", label: "Ada info keluar 14 hari", nada: "var(--merah)", nilai: it ? it.filter((x) => x.keluar && x.keluar.n > 0).length : null, sub: r ? (r.kartuTerekamSejak ? "log kartu sejak " + new Date(r.kartuTerekamSejak).toLocaleDateString(LOKAL, { day: "numeric", month: "short" }) : "log kartu belum berisi") : "memuat…" },
   ]);
 }
 gambarStatPantauan(null);
@@ -4681,7 +4772,7 @@ function kartuPantauan(x, r) {
   else for (const a of x.walletTerakhir) wallet.append(barisAksi(a, { dari: Date.now() - 7 * 86400000, sampai: Date.now() }));
   const kel = el("div", { class: "pantau-bagian" }, el("div", { class: "k", style: "margin-bottom:4px" }, "Informasi keluar — kartu Telegram 14 hari (CA + chain ini)"));
   const t = x.keluar && x.keluar.terakhir;
-  if (!t) kel.append(el("div", { class: "penjelasan" }, "Belum ada kartu keluar/jual untuk token ini" + (r.kartuTerekamSejak ? " sejak log kartu merekam (" + new Date(r.kartuTerekamSejak).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + ")" : " (log kartu belum berisi)") + ". Nol kartu bukan bukti tidak ada sinyal sebelum itu."));
+  if (!t) kel.append(el("div", { class: "penjelasan" }, "Belum ada kartu keluar/jual untuk token ini" + (r.kartuTerekamSejak ? " sejak log kartu merekam (" + new Date(r.kartuTerekamSejak).toLocaleString(LOKAL, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + ")" : " (log kartu belum berisi)") + ". Nol kartu bukan bukti tidak ada sinyal sebelum itu."));
   else {
     const [js, ts, is] = jenisKeluarKartu({ aksi: t.aksi, judul: t.judul }) ?? ["warn", AKSI_LABEL[t.aksi] ?? t.aksi, "!"];
     kel.append(el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, st(js, ts, null, is),
@@ -5208,6 +5299,7 @@ new MutationObserver((daftarMut) => {
 // halaman awal: tautan #cek=<chain>:<ca> (Telegram) → #<halaman> → halaman terakhir di browser ini → Ringkasan
 pilihHal(bacaHashCek() ? "cek" : namaHal(location.hash.slice(1)) ?? bacaHalTersimpan() ?? "ringkasan", true);
 muat();
+mulaiBahasa();
 // polling 30 dtk berhenti saat tab tidak terlihat (server 1 core); kembali terlihat → muat segera bila data > 15 dtk
 setInterval(() => { if (!document.hidden && !muatBerjalan) muat(); }, 30000);
 // 5 Okt 2026 (boss: "jika ada yang baru ya masuk aja"): ALIRAN SEKETIKA dari server (SSE /api/v2/aliran) — kartu baru → Sinyal
