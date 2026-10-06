@@ -253,6 +253,12 @@ console.log("== gerbang early ==");
   uji("tanpa wallet bagus → tolak 'tanpa wallet bagus (0 dari 111 wallet bagus solana …)'", !tolak.lolos && /^tanpa wallet bagus \(0 dari 111 wallet bagus solana/.test(tolak.alasan ?? ""), tolak);
   const keluar = putusanGerbangEarly({ sumber: "copyfomo", chain: "solana", pos: [p("keluar")], nRoster: 111, traderUtama: 0 }, cfg);
   uji("wallet bagus yang sudah keluar penuh tidak dihitung → tolak", !keluar.lolos && /1 sudah keluar/.test(keluar.alasan ?? ""), keluar);
+  // 6 Okt 2026 (boss): dibeli trader inti ★ → lolos tanpa wallet bagus dengan ⚠ (juga di chain tanpa wallet bagus); saklar mati → tolak seperti dulu
+  const inti = putusanGerbangEarly({ sumber: "copyfomo", chain: "solana", pos: [], nRoster: 111, traderUtama: 0, traderInti: ["frankdegods"] }, { ...cfg, lolosTraderInti: true });
+  uji("tanpa wallet bagus + trader inti ★ → lolos lewat traderInti dengan ⚠ menyebut handle", inti.lolos && inti.lewat === "traderInti" && /⚠/.test(inti.keterangan ?? "") && /frankdegods/.test(inti.keterangan ?? ""), inti);
+  const intiBase = putusanGerbangEarly({ sumber: "copyfomo", chain: "base", pos: [], nRoster: 0, traderUtama: 0, traderInti: ["unipcs"] }, { ...cfg, lolosTraderInti: true });
+  uji("chain tanpa wallet bagus (base) + trader inti → tetap lolos", intiBase.lolos && /belum ada wallet bagus base/.test(intiBase.keterangan ?? ""), intiBase);
+  uji("saklar lolosTraderInti mati → tolak seperti dulu", !putusanGerbangEarly({ sumber: "copyfomo", chain: "solana", pos: [], nRoster: 111, traderUtama: 0, traderInti: ["frankdegods"] }, { ...cfg, lolosTraderInti: false }).lolos);
   uji("wallet bagus beli terekam bot (status tak terbaca) = ada di token → lolos", putusanGerbangEarly({ sumber: "copyfomo", chain: "solana", pos: [p("?")], nRoster: 5, traderUtama: 0 }, cfg).lolos);
   const handle = putusanGerbangEarly({ sumber: "copyfomo", chain: "solana", pos: [], nRoster: 111, nHandleRoster: 1, traderUtama: 0 }, cfg);
   uji("handle ber-wallet-bagus (alert, wallet di luar top 100) → lolos", handle.lolos && handle.lewat === "wallet");

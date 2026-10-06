@@ -2688,13 +2688,15 @@ export const ConfigSchema = z.object({
       minWallet: z.number().int().min(1).default(1),
       holderLimit: z.number().int().min(50).max(100).default(100),
       hitungTraderUtama: z.boolean().default(false),
+      // 6 Okt 2026 (boss: "token dari trader inti ★ boleh masuk"): pemicu / pembeli 24 j yang trader inti (kv trader_inti) → LOLOS tanpa wallet bagus, kartu ⚠
+      lolosTraderInti: z.boolean().default(true),
       ulangMaks: z.number().int().min(0).default(2),
       ulangJedaMenit: z.number().min(1).default(10),
       xRiset: z.boolean().default(true),
       xSusulanJam: z.number().min(0.5).default(3),
-    }).default({ gerbang: true, minWallet: 1, holderLimit: 100, hitungTraderUtama: false, ulangMaks: 2, ulangJedaMenit: 10, xRiset: true, xSusulanJam: 3 }),
+    }).default({ gerbang: true, minWallet: 1, holderLimit: 100, hitungTraderUtama: false, lolosTraderInti: true, ulangMaks: 2, ulangJedaMenit: 10, xRiset: true, xSusulanJam: 3 }),
   }).default({ aktif: true, chains: ["solana", "robinhood"], umurMaksMenit: 60, umurMaksMenitBadi: 0, tolakLabel: ["cepatJual", "sampah"], degentapeHanyaTopTier: true, maksCekPerTick: 8, maksKartuPerJam: 20, bendera: { freshMaks: 0.3, saldoMinSol: 0.2, pumpMaks: 3, churnSwapPerHolderJam: 5, churnVolMcMaks: 10, volMcTolak: 20, xAktif: true, xFollowerMin: 50 }, entry: { aktif: true, feeBagiMc: 10_000, likuiditasMinUsd: 40_000, umurMinMenit: 30, maksPantau: 10, jamPantau: 3 },
-    dompet: { gerbang: true, minWallet: 1, holderLimit: 100, hitungTraderUtama: false, ulangMaks: 2, ulangJedaMenit: 10, xRiset: true, xSusulanJam: 3 } }),
+    dompet: { gerbang: true, minWallet: 1, holderLimit: 100, hitungTraderUtama: false, lolosTraderInti: true, ulangMaks: 2, ulangJedaMenit: 10, xRiset: true, xSusulanJam: 3 } }),
   // TOPIK 🏆 TOP TIER TRADER (23 Sep 2026, pemilik): semua beli pertama trader inti + KOL bagus → src2/belajar/topTier.ts.
   topTier: z.object({
     aktif: z.boolean().default(true),

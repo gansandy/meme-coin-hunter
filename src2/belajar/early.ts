@@ -23,6 +23,7 @@ import { ambilPosisi, teksPosisi, ukuranBeliUsd, type PosisiKol } from "./posisi
 import { notifyPipa } from "../events.js";
 import { denganTautan } from "../pipa/kartu.js";
 import { logger } from "../util/logger.js";
+import { getJson } from "../util/http.js";
 import { daftarTopTier } from "./topTier.js";
 import { cekAkunX, nilaiAkunX } from "./akunX.js";
 import { bacaPilihanJempol, uraiPesanBdy, type PesanBdy, ZONA_ATAS_X, ZONA_BAWAH_X } from "../dagang/bdy.js";
@@ -35,6 +36,14 @@ import {
 import { antreXRiset, catatTungguXEarly, kirimSusulanXEarly, statusAntreXRiset } from "./xRiset.js";
 import { peringatanBahayaKartu } from "./dompetBahaya.js";
 
+/** Waktu lahir token dari DexScreener: pairCreatedAt PALING AWAL di semua pair (pump.fun: kurva awal, bukan pool migrasi). null = tak ada. */
+async function lahirDariDexScreener(chain: string, ca: string): Promise<number | null> {
+  try {
+    const j = await getJson<Array<{ pairCreatedAt?: number }>>(`https://api.dexscreener.com/tokens/v1/${chain}/${ca}`, { cacheTtlMs: 60_000, retries: 0, timeoutMs: 8_000 });
+    const t = (j ?? []).map((p) => p.pairCreatedAt).filter((x): x is number => typeof x === "number" && x > 0);
+    return t.length ? Math.min(...t) : null;
+  } catch { return null; }
+}
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const k$ = (v: number | null | undefined) => (v === null || v === undefined ? "?" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}k`);
 const num = (v: unknown): number | null => { if (v === null || v === undefined || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
@@ -163,9 +172,18 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
     const holders = holders100 ? holders100.slice(0, 50) : null;
     const raw = (info?.raw ?? {}) as Record<string, unknown>;
     const lahirS = num(raw.creation_timestamp) || num((raw.pool as Record<string, unknown> | undefined)?.creation_timestamp) || num(raw.open_timestamp);
-    const umur = lahirS ? (nowMs - lahirS * 1000) / 60_000 : null;
+    let umur = lahirS ? (nowMs - lahirS * 1000) / 60_000 : null;
+    // 6 Okt 2026: GMGN info gagal/di-ban → umur null dulu dianggap "tua" (921 dari 938 calon 6 Okt terbuang, termasuk beli trader inti ★).
+    // Cadangan DexScreener (pair PERTAMA dibuat, tanpa GMGN); tetap tak terbaca → TUNDA & dicek ulang, bukan dibuang.
+    if (umur === null) { const lahirDs = await lahirDariDexScreener(r.chain, r.ca); if (lahirDs) umur = (nowMs - lahirDs) / 60_000; }
     const batasUmur = r.sumber === "memebadi" ? (cfg.umurMaksMenitBadi > 0 ? cfg.umurMaksMenitBadi : Infinity) : cfg.umurMaksMenit;
-    if (umur === null || umur > batasUmur) { out.tua++; kvDel(kunciUlang); kvSetJson(`early_alasan_${kunci}`, { pada: nowMs, hasil: "tua", pemicu: `${r.caller} via ${r.sumber}`, alasan: [umur === null ? "umur tak terbaca" : `umur ${Math.round(umur)} mnt > ${batasUmur} mnt`] }); continue; }
+    if (umur === null) {
+      out.ditolak++;
+      kvSetJson(`early_alasan_${kunci}`, { pada: nowMs, hasil: "tunda", pemicu: `${r.caller} via ${r.sumber}`, alasan: [`umur tak terbaca (GMGN: ${infoR.galat?.slice(0, 80) ?? "tanpa creation_timestamp"}; DexScreener: tanpa pair) — dicek ulang`] });
+      const u = kvGetJson<{ n: number; pada: number } | null>(kunciUlang, null); kvSetJson(kunciUlang, { n: u ? u.n + 1 : 0, pada: nowMs });
+      continue;
+    }
+    if (umur > batasUmur) { out.tua++; kvDel(kunciUlang); kvSetJson(`early_alasan_${kunci}`, { pada: nowMs, hasil: "tua", pemicu: `${r.caller} via ${r.sumber}`, alasan: [umur === null ? "umur tak terbaca" : `umur ${Math.round(umur)} mnt > ${batasUmur} mnt`] }); continue; }
     // ---- GERBANG WALLET BAGUS (3 Okt 2026, boss) — SEBELUM saringan/akun X/fee/copycat: token tanpa wallet bagus tidak memanggil
     //      fxtwitter/DexScreener/harga native. Pilihan Badi tetap lolos dengan keterangan ⚪. ----
     const posisi = ambilPosisi(db, r.chain, r.ca, nowMs - 86_400_000);
@@ -197,7 +215,11 @@ export async function earlyTick(nowMs = Date.now()): Promise<{ baru: number; kar
         } catch { /* tabel opsional */ }
       }
       const traderUtama = [...posisi.values()].filter((p) => p.nBeli > 0 && !hRoster.has(p.handle.toLowerCase()) && vonisHandle(p.handle, r.chain, konteks, hRoster).vonis === "BAGUS").length;
-      gerbang = putusanGerbangEarly({ sumber: r.sumber, chain: r.chain, pos: posDompet, nRoster: roster.size, nHandleRoster: handleRoster.length + (pemicuDompet?.hitung ? 1 : 0), traderUtama, gmgnGagal }, dc);
+      // 6 Okt 2026 (boss): trader inti ★ yang memicu / membeli (24 j, belum keluar penuh) → gerbang meloloskan dengan ⚠
+      const inti = new Set(kvGetJson<string[]>("trader_inti", []).map((h) => h.toLowerCase()));
+      const traderInti = [...new Set([r.caller, ...[...posisi.values()].filter((p) => p.nBeli > 0 && !stJual.keluar.has(p.handle.toLowerCase())).map((p) => p.handle)])]
+        .filter((h) => inti.has(String(h).replace(/^@/, "").toLowerCase()));
+      gerbang = putusanGerbangEarly({ sumber: r.sumber, chain: r.chain, pos: posDompet, nRoster: roster.size, nHandleRoster: handleRoster.length + (pemicuDompet?.hitung ? 1 : 0), traderUtama, gmgnGagal, traderInti }, dc);
       if (!gerbang.lolos && gerbang.tunda) {
         // GMGN gagal → BELUM DIKETAHUI: bukan penolakan "tanpa wallet bagus"; token boleh dicek ulang (alpha baru ≥ ulangJedaMenit)
         out.ditolak++;

@@ -603,7 +603,7 @@ export function suplaiDari(mcap: number | null | undefined, harga: number | null
 // ============================================================================================================================
 // GERBANG EARLY
 // ============================================================================================================================
-export interface PutusanGerbang { lolos: boolean; alasan: string | null; keterangan: string | null; lewat: "wallet" | "badi" | "traderUtama" | null;
+export interface PutusanGerbang { lolos: boolean; alasan: string | null; keterangan: string | null; lewat: "wallet" | "badi" | "traderUtama" | "traderInti" | null;
   /** 3 Okt 2026: true = TIDAK diketahui (top trader/holder GMGN gagal) — pemanggil menunda/cek ulang, BUKAN tolak "tanpa wallet bagus" */
   tunda?: boolean }
 /**
@@ -616,8 +616,10 @@ export interface PutusanGerbang { lolos: boolean; alasan: string | null; keteran
  */
 export function putusanGerbangEarly(d: { sumber: string; chain: string; pos: PosisiWallet[]; nRoster: number; nHandleRoster?: number; traderUtama: number;
   /** 3 Okt 2026: galat top trader/holder GMGN (null/absen = terbaca). Gagal → "belum diketahui", bukan "tidak ada wallet bagus". */
-  gmgnGagal?: string | null },
-  cfg: { minWallet: number; hitungTraderUtama: boolean }): PutusanGerbang {
+  gmgnGagal?: string | null;
+  /** 6 Okt 2026: handle trader inti ★ yang memicu / membeli token ini (24 j, belum keluar penuh) */
+  traderInti?: string[] },
+  cfg: { minWallet: number; hitungTraderUtama: boolean; lolosTraderInti?: boolean }): PutusanGerbang {
   const nAda = d.pos.filter((p) => p.status !== "keluar").length + (d.nHandleRoster ?? 0);
   const nKeluar = d.pos.filter((p) => p.status === "keluar").length;
   const rinci = `${nAda} dari ${d.nRoster} wallet bagus ${d.chain} (vonis untung per chain / pilihan boss) di top trader/holder GMGN & beli terekam bot${nKeluar ? `; ${nKeluar} sudah keluar` : ""}`;
@@ -628,6 +630,9 @@ export function putusanGerbangEarly(d: { sumber: string; chain: string; pos: Pos
       ? { lolos: true, alasan: null, keterangan: null, lewat: "wallet" }
       : { lolos: true, alasan: null, keterangan: gagal ? `${gagal} — lolos karena pilihan Badi` : `⚪ <b>tidak ada wallet bagus di sini</b> (${rinci}) — lolos karena pilihan Badi`, lewat: "badi" };
   }
+  // 6 Okt 2026 (boss): dibeli trader inti ★ → lolos walau tanpa wallet bagus (juga di chain yang belum punya wallet bagus), dengan ⚠
+  if (!cukup && cfg.lolosTraderInti && d.traderInti?.length)
+    return { lolos: true, alasan: null, keterangan: `⚠ <b>tanpa wallet bagus</b> (${d.nRoster ? rinci : `belum ada wallet bagus ${d.chain}`}) — lolos karena dibeli trader inti ★ ${esc(d.traderInti.slice(0, 4).join(", "))}`, lewat: "traderInti" };
   if (d.nRoster === 0) return { lolos: false, alasan: `belum ada wallet bagus ${d.chain} (vonis untung NILAI-POSISI-1 / pilihan boss)`, keterangan: null, lewat: null };
   if (cukup) return { lolos: true, alasan: null, keterangan: null, lewat: "wallet" };
   if (cfg.hitungTraderUtama && d.traderUtama >= 1) return { lolos: true, alasan: null, keterangan: `⚪ tanpa wallet bagus (${rinci}) — lolos karena ${d.traderUtama} trader pilihan boss`, lewat: "traderUtama" };
