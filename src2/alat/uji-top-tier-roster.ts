@@ -4,6 +4,7 @@
 // dibeli oleh xxxxx yang ga tau siapa itu. bagus atau ga? kol darimana itu. posisi juga perlu tau beli di berapa si wallet bagus dan
 // floating berapa".
 import Database from "better-sqlite3";
+import { getConfig } from "../config.js";
 import { jalankanMigrasiKe, _pakaiDbUntukUji, kvGet, kvSet, kvGetJson, kvSetJson } from "../db/database.js";
 import { onNotifyPipa } from "../events.js";
 import { topTierTick, susunKartuTopTier, type DataKartuTopTier } from "../belajar/topTier.js";
@@ -38,7 +39,9 @@ console.log("== topTierTick: hanya beli wallet bagus yang dikirim ==");
     { chain: "solana", wallet: W_LAIN, nama: "pausLain", kategori: "💎" },
     { chain: "solana", wallet: W_DT, nama: "snipeDt", kategori: "⚡" },
   ]);
-  kvSetJson("trader_inti", ["intilama"]);
+  // 7 Okt 2026: trader inti ★ kini selalu lolos → "trader lama tanpa roster" diuji lewat KOL backtest (kolBagus), bukan trader_inti
+  kvSetJson("trader_inti", []);
+  getConfig().conviction.kolBagus = [...getConfig().conviction.kolBagus, "intilama"];
   kvSetJson("trader_kelas", { frankdegods: { kelas: "A", hitRunner: 0.35, hitTp1: 0.5, n: 20 }, quanterty: { kelas: "A", hitRunner: 0.44, hitTp1: 0.6, n: 25 } });
   db.prepare("INSERT INTO fomo_wallet (handle, chain, wallet, hits, bukti, first_seen, last_seen) VALUES ('frankdegods', 'solana', ?, 1, ?, ?, ?)")
     .run(W_FRANK, JSON.stringify([{ token: "x", simbol: null, alertPada: T, txPada: T, ukuranAlert: 0, ukuranTx: 0, verifikasi: "fomoscan" }]), T, T);
@@ -93,6 +96,14 @@ console.log("== topTierTick: hanya beli wallet bagus yang dikirim ==");
   uji("token didaftarkan untuk 🔔 UPDATE TRADER (topik topTier)", aktif[`solana|${TOK1}`]?.topik === "topTier" && aktif[`solana|${TOK3}`]?.topik === "topTier", Object.keys(aktif));
   const lagi = await topTierTick(T + M, { saring: saringPalsu });
   uji("tick berikutnya tanpa baris baru → tidak ada kartu dobel", lagi.kartu === 0 && kartu.length === 2, lagi);
+  // 7 Okt 2026 (boss): trader inti ★ tanpa wallet ternilai → TETAP dikirim, berlabel ★ TRADER INTI
+  kvSetJson("trader_inti", ["jotagezin"]);
+  const TOK5 = "Tok5EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEpump";
+  al.run(9, T, "jotagezin", TOK5, 2500, 90_000);
+  bc.run("copyfomo", 9, "jotagezin", TOK5, T, 90_000);
+  const intiOut = await topTierTick(T + 2 * M, { saring: saringPalsu });
+  const k5 = kartu.find((k) => k.teks.includes(TOK5))?.teks ?? "";
+  uji("trader inti ★ tanpa wallet roster → kartu ★ TRADER INTI", intiOut.kartu === 1 && k5.includes("jotagezin") && k5.includes("★ TRADER INTI"), { intiOut, k5: k5.slice(0, 300) });
 }
 
 console.log("== aturan topik conviction (murni) ==");

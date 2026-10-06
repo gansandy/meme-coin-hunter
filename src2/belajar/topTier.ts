@@ -43,7 +43,7 @@ interface Baris { id: number; sumber: string; msg_id: number | null; caller: str
 
 export interface DataKartuTopTier {
   sym: string; chain: string; ca: string; mcKini: number | null; umurMenit: number | null; newPair: boolean;
-  handle: string; wallet: AnggotaBagus | null; pilihanPemilik: boolean; usdBeli: number | null; mcBeli: number | null; menitLalu: number; sumber: string;
+  handle: string; wallet: AnggotaBagus | null; pilihanPemilik: boolean; /** 7 Okt 2026: trader inti ★ tanpa wallet ternilai */ traderInti?: boolean; usdBeli: number | null; mcBeli: number | null; menitLalu: number; sumber: string;
   vonis: VonisHandle; profil: ProfilHandle | null; gmgn: PosisiWallet | null;
   /** takTerbaca/tradersGagal (3 Okt 2026): bagian saringan tak terbaca & galat top trader GMGN — "belum diketahui", bukan "tidak ada"; galat = saringan melempar */
   saringan: { dijalankan: boolean; label: string[]; takTerbaca?: string[]; tradersGagal?: string | null; galat?: string | null }; batasSelisihPct: number;
@@ -57,7 +57,7 @@ export function susunKartuTopTier(d: DataKartuTopTier): string {
   const umur = d.umurMenit != null ? ` · umur ${d.umurMenit < 120 ? `${Math.round(d.umurMenit)} mnt` : `${(d.umurMenit / 60).toFixed(1).replace(".", ",")} j`}` : "";
   const w = d.wallet;
   const fl = floatingPct(d.mcBeli, d.mcKini);
-  const asalW = w ? `${w.kategori ? `${w.kategori} ` : ""}(${labelSumberRoster(w.sumber)} · wallet ${pendekW(w.wallet)})` : "📌 (pilihan pemilik, wallet belum dikenal)";
+  const asalW = w ? `${w.kategori ? `${w.kategori} ` : ""}(${labelSumberRoster(w.sumber)} · wallet ${pendekW(w.wallet)})` : d.traderInti ? "★ TRADER INTI (wallet belum dinilai)" : "📌 (pilihan pemilik, wallet belum dikenal)";
   // kualitas per chain = penilaian wallet itu (NILAI-POSISI-1); lolos lewat pengecualian pemilik ditulis terang
   const kualitas = w?.penilaian ? w.penilaian.label : w ? `❔ belum dinilai di ${d.chain}` : labelVonis(d.vonis);
   const lewat = w?.alasanBagus?.startsWith("pilihan boss") ? ` · lolos sebagai ${w.alasanBagus}` : "";
@@ -113,6 +113,7 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
   const top = daftarTopTier();
   const keluarkan = new Set(cfg.keluarkan.map((x) => x.toLowerCase()));
   const tambahan = new Set(cfg.tambahan.map((x) => x.toLowerCase()));
+  const inti = new Set(kvGetJson<string[]>("trader_inti", []).map((x) => x.toLowerCase()));
   const konteks = muatKonteks(db, nowMs);
   const sar = deps.saring ?? saring;
   const tgl = new Date(nowMs + 7 * 3_600_000).toISOString().slice(0, 10);
@@ -132,7 +133,10 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
       try { const w = (dtWallet.get(r.msg_id) as { w: string | null } | undefined)?.w; const ag = w ? roster.get(normDompet(r.chain, w)) : undefined; if (ag) wallets.push(ag); } catch { /* tabel opsional */ }
     }
     for (const ag of hRoster.get(h) ?? []) if (!wallets.some((x) => x.wallet === ag.wallet)) wallets.push(ag);
-    const pilihanPemilik = !wallets.length && tambahan.has(h);
+    // 7 Okt 2026 (boss: "trader inti itu ya dialah wallet bagusnya"): trader inti ★ (kv trader_inti) selalu lolos walau wallet-nya belum
+    // ternilai — dulu 117–130 beli pertama/hari terbuang "bukan roster" (wallet Fomo EVM/relayer tak bisa dinilai)
+    const traderInti = !wallets.length && inti.has(h);
+    const pilihanPemilik = !wallets.length && (tambahan.has(h) || traderInti);
     if (!wallets.length && !pilihanPemilik && (cfg.hanyaRoster || !top.has(h))) {
       // trader daftar lama tanpa wallet roster: beli pertamanya dihitung (bukan dikirim) — tanpa panggilan GMGN
       if (top.has(h) && !lebihAwal.get(r.ca, r.chain, h, r.pada - 120_000)) {
@@ -170,7 +174,7 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
       .filter((t) => t.teks);
     const teks = susunKartuTopTier({
       sym, chain: r.chain, ca: r.ca, mcKini, umurMenit: s?.umurMenit ?? null, newPair: !!s?.newPair,
-      handle: r.caller, wallet: wallets[0] ?? null, pilihanPemilik, usdBeli: ukuranBeliUsd(db, r.sumber, r.msg_id, r.teks), mcBeli: r.mc_teks,
+      handle: r.caller, wallet: wallets[0] ?? null, pilihanPemilik, traderInti, usdBeli: ukuranBeliUsd(db, r.sumber, r.msg_id, r.teks), mcBeli: r.mc_teks,
       menitLalu: Math.max(0, Math.round((nowMs - r.pada) / 60_000)), sumber: r.sumber,
       vonis: vonisHandle(r.caller, r.chain, konteks, hRoster), profil: profil.get(h) ?? null, gmgn: gm,
       saringan: { dijalankan: !!s, label: s?.label ?? [], takTerbaca: s?.takTerbaca ?? [], tradersGagal: s?.tradersGagal ?? null, galat: galatSaring }, batasSelisihPct: getConfig().conviction.batasSelisihGmgnPct,
