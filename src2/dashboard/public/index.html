@@ -150,6 +150,8 @@
   .tombol-menu { display: none; }
   .merek-hp { display: none; }
   .lencana { display: inline-flex; align-items: center; gap: 6px; font: 700 12px/1 var(--f-body); letter-spacing: .06em; text-transform: uppercase; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--garis-2); color: var(--redup); white-space: nowrap; }
+  /* 7 Okt 2026: .lencana memakai display:inline-flex sehingga atribut hidden tidak berlaku → "DATA TIRUAN" tampil di situs asli */
+  .lencana[hidden] { display: none !important; }
   .lencana.aktif { color: var(--hijau); border-color: rgba(52,227,154,.6); background: var(--hijau-redup); box-shadow: 0 0 12px rgba(52,227,154,.25); }
   .lencana.bayangan { color: var(--amber); border-color: rgba(255,193,77,.75); background: var(--amber-redup); box-shadow: 0 0 12px rgba(255,193,77,.28), inset 0 0 10px rgba(255,193,77,.10); }
   .lencana.tiruan { color: #fff; border-color: var(--violet); background: rgba(139,92,246,.25); box-shadow: 0 0 12px rgba(139,92,246,.35); }
