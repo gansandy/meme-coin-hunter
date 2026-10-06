@@ -2396,8 +2396,10 @@ export const ConfigSchema = z.object({
     maksTxPerDetik: z.number().min(0.2).max(10).default(2),   // batas laju getTransaction (kuota Helius)
     minUsdCatat: z.number().min(0).default(0),                // 0 = catat semua beli (pengukur, bukan pemicu)
     handleTambahan: z.array(z.string()).default(["rugdalio"]), // di luar trader_inti / edge_trader_solana
+    // 7 Okt 2026 (boss: alert wallet tier 1 kotte_memescan_bot di QuickNode): alamat mentah Solana yang didengar JALUR CEPAT (didahulukan, tanpa fomo_wallet)
+    walletTambahan: z.array(z.object({ w: z.string(), label: z.string() })).default([]),
     wss: z.record(z.string(), z.string()).default({}),        // URL WebSocket per chain; kosong = turunkan dari fomoWallet.rpc
-  }).default({ aktif: true, chains: ["solana"], maksWallet: 50, sambungUlangDetik: 15, maksTxPerDetik: 2, minUsdCatat: 0, handleTambahan: ["rugdalio"], wss: {} }),
+  }).default({ aktif: true, chains: ["solana"], maksWallet: 50, sambungUlangDetik: 15, maksTxPerDetik: 2, minUsdCatat: 0, handleTambahan: ["rugdalio"], walletTambahan: [], wss: {} }),
   // ARUS DOMPET tahap 2 — STREAM PER TRANSAKSI (25 Sep 2026, src2/cepat/streamPosisi.ts; pemilik: "kalau lonjakan kencang di
   // market kecil ya per detik"). Satu WebSocket Helius `logsSubscribe {mentions:[mint]}` untuk ≤ maksLangganan posisi PANAS
   // Solana; event pump.fun TradeEvent & PumpSwap Buy/SellEvent didekode dari log (TANPA getTransaction) → tas per wallet
