@@ -1935,7 +1935,7 @@ async function muatKepala() {
   ringkasTerakhir = r;
   const b = $("#modeBadge");
   // 3 Okt 2026: lencana dibaca dari server — MODE HANYA DATA tampil "Hanya data" (dulu "AKTIF" dari mode penilaian, menyesatkan)
-  if (r.hanyaData && r.hanyaData.aktif) { b.textContent = "Hanya data"; b.className = "lencana bayangan"; b.title = "MODE HANYA DATA: hanya " + r.hanyaData.nJobIzin + " job di hanyaData.jobIzin yang boleh jalan; tidak ada posisi paper/live dibuka"; }
+  if (r.hanyaData && r.hanyaData.aktif) { b.textContent = "Sinyal aktif"; b.className = "lencana aktif"; b.title = "Bot merekam & mengirim sinyal. Tidak ada live: tidak ada posisi paper/live dibuka dan tidak ada uang yang bergerak (" + r.hanyaData.nJobIzin + " job diizinkan)"; }
   else { b.textContent = r.mode; b.className = "lencana " + (r.mode === "AKTIF" ? "aktif" : "bayangan"); b.title = "mode penilaian " + r.mode; }
   const bs = $("#modeBadgeSisi"); bs.textContent = b.textContent; bs.className = b.className; bs.title = b.title;
   // pratinjau lokal (src2/alat/pratinjau-dashboard.ts) menandai datanya tiruan — server asli tidak pernah mengirim bidang ini
@@ -4566,7 +4566,7 @@ function pasangHero() {
 pasangHero();
 /** lencana pojok hero: mode server + detak job (bukan teks tetap) */
 function tulisLencanaHero(r, basi, terakhir) {
-  const mode = r.hanyaData && r.hanyaData.aktif ? "Hanya data" : "Mode " + String(r.mode ?? "?").toLowerCase();
+  const mode = r.hanyaData && r.hanyaData.aktif ? "Tanpa live" : "Mode " + String(r.mode ?? "?").toLowerCase();
   document.querySelectorAll(".lencana-hero").forEach((x) => {
     x.className = "lencana-hero" + (basi ? " basi" : "");
     x.title = terakhir ? "detak job terakhir " + laluKapan(terakhir) + " lalu" : "belum ada detak job";
