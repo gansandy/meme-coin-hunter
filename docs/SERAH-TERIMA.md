@@ -13,7 +13,7 @@
 > - Jangan menunggu boss bilang mau pindah akun.
 > - Jangan tinggalkan deploy setengah jalan.
 
-**Terakhir diperbarui:** 5 Okt 2026 ±17.25 WIB · HEAD `f94234d` (sudah terpasang di server dan di-push)
+**Terakhir diperbarui:** 6 Okt 2026 ±18.50 WIB · HEAD `eab5bc1` (terpasang & di-push)
 
 ## Siapa & cara kerja
 
@@ -49,6 +49,12 @@
 | 🧭 Tab Fundamental | Sinyal terbaru + API `jenis=fundamental` | d13b22f |
 | 🖼 Logo token | job `logo-token` (DexScreener, tanpa GMGN) → tabel `token_logo`; field `logo` di semua item API luar + avatar logo di web. CDN hanya terima 64/128/256/800 px | 729de3b, f94234d |
 | Lain | label "Pemimpin narasi bangkit"; copyfomo +cryptojuggler3, pointfarmcap, 0xdetweiler, MEADGod (`bash /root/tambah-alert.sh <handle>`, JANGAN klik copy) | — |
+
+## 6 Okt 2026
+
+- **Early hampir mati (bug):** 921 dari 938 calon ditolak "umur tak terbaca" karena info GMGN gagal/di-ban → dianggap tua. Kini umur cadangan dari DexScreener (pair pertama), tak terbaca = tunda & cek ulang. Commit eab5bc1.
+- **Boss: token yang dibeli trader inti ★ boleh masuk Early** tanpa wallet bagus (kartu ⚠, saklar `early.dompet.lolosTraderInti`).
+- Catatan: early memanggil 4 endpoint GMGN per calon (±900 calon/hari dari degentape) — penyumbang besar blokir GMGN; belum diubah.
 
 ## Integrasi 0xAlpha (webapp boss, proyek `C:\Users\Sandy\Meme Trading`, sesi "0xTrade meme coin fund")
 
