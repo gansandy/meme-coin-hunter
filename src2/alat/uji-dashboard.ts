@@ -414,7 +414,7 @@ function sumberUji(): SumberCek {
     const k400 = await panggil("GET", "/api/v2/kartu?chain=eth");
     const ka400 = await panggil("GET", "/api/v2/kartu?aksi=terbang");
     cek(k400.status === 400 && ka400.status === 400, `/api/v2/kartu?chain=eth → ${k400.status}, ?aksi=terbang → ${ka400.status} (harus 400)`);
-    cek(/id="modeBadge"/.test(html) && /if \(r\.hanyaData && r\.hanyaData\.aktif\) \{ b\.textContent = "Hanya data"/.test(html), "index.html: lencana kepala membaca hanyaData dari server (bukan 'AKTIF' polos)");
+    cek(/id="modeBadge"/.test(html) && /if \(r\.hanyaData && r\.hanyaData\.aktif\) \{ b\.textContent = "Sinyal aktif"/.test(html), "index.html: lencana kepala membaca hanyaData dari server (bukan 'AKTIF' polos)");
     cek(/blokSumberCek/.test(html) && /terdeteksi: /.test(html) && /SEBAGIAN: "SEBAGIAN"/.test(html) && /mint authority tidak berlaku \(EVM\)/.test(html) && !/tidak dicek \(EVM\)/.test(html), "index.html: status sumber, 'terdeteksi: <chain>', filter SEBAGIAN, mint authority EVM 'tidak berlaku' (Astra 0240), bukan 'tidak dicek'");
     // 3 Okt 2026: TAMPILAN NEON tahap 1 — 4 halaman + navigasi bawah HP, tema & aksesibilitas, arti data (Astra 0240/0725)
     cek(["ringkasan", "cek", "wallet", "pantauan"].every((h) => (html.match(new RegExp(`data-hal="${h}"`, "g")) ?? []).length >= 2) && /class="nav-bawah"/.test(html) && /data-hal="pengaturan"/.test(html) && /id="hal-pantauan"/.test(html) && /id="hal-pengaturan"/.test(html),
