@@ -64,5 +64,27 @@ const sU = daftarKartu({ saring: "testinti", jam: 24 }, d).kartu;
 ok("saring=testinti → hanya jenis test_inti (kartu early tidak ikut)", sU.length >= 1 && sU.every((x) => x.jenis === "test_inti"), sU.map((x) => x.jenis));
 const rengkas = susunKartuUji({ id: 1, pada: T, handle: "X", chain: "bsc", ca: "0xabc", simbol: null, usd: null, mc: null }, [], T);
 ok("kartu tanpa pendukung & data kosong tetap sah", rengkas.includes("belum ada trader lain") && rengkas.includes("$?"), rengkas);
+
+// 🧪² GRUP 2 (8 Okt 2026): daftar & kv terpisah, judul TEST TRADER INTI 2, topik ujiInti2 → ikut ujiInti selama belum dipasang
+getConfig().traderUji.aktif = true;
+kvSetJson("trader_uji2", ["Aurelius0121"]);
+ok("grup 2: daftar dari kv trader_uji2, tidak bercampur dengan grup 1", [...daftarUji(2)].join(",") === "aurelius0121" && !daftarUji(1).has("aurelius0121"));
+const n0 = kartu.length;
+ok("grup 2 tick pertama hanya menaruh kursor trader_uji2_kursor", traderUjiTick(T + 40 * M, d, 2).kartu === 0);
+const SOL3 = "So1aNaUjiInti33333333333333333333333333pump";
+ins.run(T + 39 * M, "NachSOL", "DUA", SOL3, 900, 40_000);      // calon grup 1 lebih dulu → pendukung 🧪 di kartu grup 2
+ins.run(T + 40 * M, "Aurelius0121", "DUA", SOL3, 2000, 45_000); // grup 2 → kartu
+ins.run(T + 40 * M, "Pasterniq", "DUA", "So1aNaLain44444444444444444444444444444pump", 800, 30_000); // grup 1 saja → bukan kartu grup 2
+const r5 = traderUjiTick(T + 41 * M, d, 2);
+const k5 = kartu.slice(n0).find((x) => x.teks.includes("TEST TRADER INTI 2"));
+ok("grup 2: 1 kartu 🧪² TEST TRADER INTI 2 untuk Aurelius0121 di topik ujiInti (topik ujiInti2 belum dipasang), NachSOL tertulis 🧪", r5.kartu === 1 && !!k5 && k5.topik === "ujiInti" && k5.teks.includes("🧪² <b>TEST TRADER INTI 2 · $DUA") && k5.teks.includes("Aurelius0121</b> 🧪²") && k5.teks.includes("🧪 NachSOL"), { r5, k5 });
+(getConfig().telegram.grupPipa.topik as Record<string, number>).ujiInti2 = 99;
+ins.run(T + 42 * M, "Aurelius0121", "TIGA", SOL2 + "x", 1500, 60_000);
+const r6 = traderUjiTick(T + 43 * M, d, 2);
+ok("grup 2: topik ujiInti2 sudah dipasang → kartu ke ujiInti2", r6.kartu === 1 && kartu.at(-1)!.topik === "ujiInti2", { r6, t: kartu.at(-1)?.topik });
+ok("kartuLog: judul TEST TRADER INTI 2 → jenis test_inti2 (bukan test_inti)", jenisDari("ujiInti2", "🧪² TEST TRADER INTI 2 · $DUA · SOLANA") === "test_inti2" && jenisDari("ujiInti2", "➕ PENDUKUNG · TEST TRADER INTI 2 · $DUA · SOLANA") === "test_inti2");
+catatKartu("ujiInti2", k5?.teks ?? "", {}, d);
+const sU2 = daftarKartu({ saring: "testinti2", jam: 24 }, d).kartu;
+ok("saring=testinti2 → hanya jenis test_inti2", sU2.length >= 1 && sU2.every((x) => x.jenis === "test_inti2"), sU2.map((x) => x.jenis));
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

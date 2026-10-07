@@ -32,7 +32,7 @@ cek("kunci kv dihapus sesudah diambil", ambilPostingAgen(db).size === 0);
 
 cek("topik riset terdaftar", TOPIK_PIPA.includes("riset"));
 const cfg = getConfig();
-cfg.telegram.grupPipa = { chatId: -100, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0, phoenix: 0, konfluensiTop: 0, ujiInti: 0 } };
+cfg.telegram.grupPipa = { chatId: -100, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0, phoenix: 0, konfluensiTop: 0, ujiInti: 0, ujiInti2: 0 } };
 let disimpan = false;
 const p = pasangTopik("/pasang riset", -100, 77, () => { disimpan = true; });
 cek("/pasang riset menyimpan thread 77", p.ok && p.topik === "riset" && cfg.telegram.grupPipa.topik.riset === 77 && disimpan);

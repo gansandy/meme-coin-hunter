@@ -68,6 +68,8 @@ async function main(): Promise<void> {
     registerJob("logo-token", () => 60_000, async () => { const { logoTokenTick } = await import("./belajar/logoToken.js"); await logoTokenTick(); });
     // 🧪 TEST TRADER INTI (7 Okt 2026): calon trader inti dipantau seperti trader inti + pendukung. Hanya data.
     registerJob("trader-uji", () => 60_000, async () => { const { traderUjiTick } = await import("./belajar/traderUji.js"); traderUjiTick(); });
+    // 🧪² TEST TRADER INTI 2 (8 Okt 2026): trader Fomo > 18rb follower, mesin sama dengan trader-uji. Hanya data.
+    registerJob("trader-uji2", () => 60_000, async () => { const { traderUjiTick } = await import("./belajar/traderUji.js"); traderUjiTick(Date.now(), undefined, 2); });
     registerJob("konfluensi-top", () => 60_000, async () => {
       const { konfluensiTopTick } = await import("./belajar/konfluensiTop.js");
       const b = await import("./telegram/bot.js");

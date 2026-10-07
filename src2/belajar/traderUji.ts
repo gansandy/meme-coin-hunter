@@ -5,8 +5,10 @@
 // Pendukung yang bergabung SESUDAH kartu → kartu susulan "➕ PENDUKUNG" (maks 1/10 mnt per token, ≤ 2 jam sejak beli pertama).
 // Hanya DB (kol_alert, dompet_beli_alpha, tokens) — TANPA GMGN, tanpa DexScreener. Hasil tiap kartu diukur otomatis di tab Performa
 // (jenis `test_inti`): bahan menaikkan calon jadi trader inti sungguhan (aturan: ≥ 15 sinyal, ≥ 30 % ≥ 2×, bukan karena 1–2 pemenang).
+// 🧪² TEST TRADER INTI 2 (8 Okt 2026, boss): grup kedua dengan mesin yang sama — trader Fomo > 18rb follower (kv `trader_uji2`, wallet resmi
+// dari kartu copyfomo di kv `trader_uji2_wallet`), kv berawalan trader_uji2_*, judul "TEST TRADER INTI 2", jenis kartu test_inti2.
 import type Database from "better-sqlite3";
-import { getConfig } from "../config.js";
+import { getConfig, type Config } from "../config.js";
 import { getDb, kvGet, kvGetJson, kvSet, kvSetJson } from "../db/database.js";
 import { notifyPipa } from "../events.js";
 import { denganTautan } from "../pipa/kartu.js";
@@ -20,23 +22,29 @@ const jamWib = (t: number): string => new Date(t + 7 * JAM).toISOString().slice(
 export interface BeliUji { id: number; pada: number; handle: string; chain: string; ca: string; simbol: string | null; usd: number | null; mc: number | null }
 export interface Pendukung { nama: string; jenis: "inti" | "uji" | "wallet" | "lain"; pada: number; usd: number | null; mc: number | null }
 
-/** Daftar calon (huruf kecil): kv trader_uji (bila ada) atau config traderUji.handle. */
-export function daftarUji(): Set<string> {
-  const kv = kvGetJson<string[] | null>("trader_uji", null);
-  return new Set((kv ?? getConfig().traderUji.handle).map((h) => String(h).replace(/^@/, "").toLowerCase()));
+/** Grup uji: 1 = 🧪 TEST TRADER INTI (7 Okt), 2 = 🧪² TEST TRADER INTI 2 (8 Okt). */
+export type GrupUji = 1 | 2;
+const KV: Record<GrupUji, string> = { 1: "trader_uji", 2: "trader_uji2" };
+const JUDUL: Record<GrupUji, string> = { 1: "🧪 <b>TEST TRADER INTI", 2: "🧪² <b>TEST TRADER INTI 2" };
+const cfgGrup = (g: GrupUji): Config["traderUji"] => (g === 1 ? getConfig().traderUji : getConfig().traderUji2);
+
+/** Daftar calon (huruf kecil): kv trader_uji / trader_uji2 (bila ada) atau config traderUji(2).handle. */
+export function daftarUji(grup: GrupUji = 1): Set<string> {
+  const kv = kvGetJson<string[] | null>(KV[grup], null);
+  return new Set((kv ?? cfgGrup(grup).handle).map((h) => String(h).replace(/^@/, "").toLowerCase()));
 }
 
 /** FUNGSI MURNI: kartu 🧪 (HTML Telegram). */
-export function susunKartuUji(b: BeliUji, pendukung: Pendukung[], now: number, susulan = false): string {
+export function susunKartuUji(b: BeliUji, pendukung: Pendukung[], now: number, susulan = false, grup: GrupUji = 1): string {
   const ikon = (p: Pendukung) => (p.jenis === "inti" ? "★" : p.jenis === "uji" ? "🧪" : p.jenis === "wallet" ? "⭐" : "•");
   const baris = pendukung.slice(0, 8).map((p) => `${ikon(p)} ${esc(p.nama)} ${jamWib(p.pada)} ${usd(p.usd)}${p.mc ? ` @MC ${usd(p.mc)}` : ""}`);
   const nInti = pendukung.filter((p) => p.jenis === "inti").length;
   return [
-    susulan ? `➕ <b>PENDUKUNG · TEST TRADER INTI · $${esc(String(b.simbol ?? "?").toUpperCase())}</b> · ${esc(b.chain.toUpperCase())}` : `🧪 <b>TEST TRADER INTI · $${esc(String(b.simbol ?? "?").toUpperCase())}</b> · ${esc(b.chain.toUpperCase())}${b.mc ? ` · MC ${usd(b.mc)}` : ""}`,
-    `<b>${esc(b.handle)}</b> 🧪 membeli ${usd(b.usd)}${b.mc ? ` di MC ${usd(b.mc)}` : ""} · ${jamWib(b.pada)} WIB (${Math.max(0, Math.round((now - b.pada) / MNT))} mnt lalu)`,
+    susulan ? `➕ <b>PENDUKUNG · ${grup === 2 ? "TEST TRADER INTI 2" : "TEST TRADER INTI"} · $${esc(String(b.simbol ?? "?").toUpperCase())}</b> · ${esc(b.chain.toUpperCase())}` : `${JUDUL[grup]} · $${esc(String(b.simbol ?? "?").toUpperCase())}</b> · ${esc(b.chain.toUpperCase())}${b.mc ? ` · MC ${usd(b.mc)}` : ""}`,
+    `<b>${esc(b.handle)}</b> ${grup === 2 ? "🧪²" : "🧪"} membeli ${usd(b.usd)}${b.mc ? ` di MC ${usd(b.mc)}` : ""} · ${jamWib(b.pada)} WIB (${Math.max(0, Math.round((now - b.pada) / MNT))} mnt lalu)`,
     pendukung.length ? `🤝 <b>Pendukung (${pendukung.length}${nInti ? `, ${nInti} trader inti ★` : ""}):</b>\n${baris.join("\n")}${pendukung.length > 8 ? `\n… +${pendukung.length - 8} lagi` : ""}` : "🤝 Pendukung: belum ada trader lain yang membeli token ini",
     `<code>${b.ca}</code>`,
-    "<i>🧪 calon trader inti — masih diuji, hasilnya diukur di tab Performa. DATA, bukan saran beli.</i>",
+    grup === 2 ? "<i>🧪² trader Fomo > 18rb follower — masih diuji, hasilnya diukur di tab Performa. DATA, bukan saran beli.</i>" : "<i>🧪 calon trader inti — masih diuji, hasilnya diukur di tab Performa. DATA, bukan saran beli.</i>",
   ].join("\n");
 }
 
@@ -58,29 +66,33 @@ export function cariPendukung(db: Database.Database, chain: string, ca: string, 
   return [...out.values()].sort((a, b) => urut[a.jenis] - urut[b.jenis] || a.pada - b.pada);
 }
 
-/** Job `trader-uji` (60 dtk). Kartu ke notifyPipa(topik). */
-export function traderUjiTick(now = Date.now(), db: Database.Database = getDb()): { kartu: number; susulan: number } {
-  const cfg = getConfig().traderUji;
+/** Job `trader-uji` / `trader-uji2` (60 dtk). Kartu ke notifyPipa(topik); topik grup 2 belum dipasang → topik ujiInti. */
+export function traderUjiTick(now = Date.now(), db: Database.Database = getDb(), grup: GrupUji = 1): { kartu: number; susulan: number } {
+  const cfg = cfgGrup(grup);
   const out = { kartu: 0, susulan: 0 };
   if (!cfg.aktif) return out;
-  const uji = daftarUji();
+  const p0 = KV[grup]; // awalan kv: trader_uji / trader_uji2
+  const thread = (getConfig().telegram.grupPipa.topik as Record<string, number>)[cfg.topik] ?? 0;
+  const topik = grup === 2 && !thread ? "ujiInti" : cfg.topik;
+  const sendiri = daftarUji(grup);
+  const uji = new Set([...daftarUji(1), ...daftarUji(2)]); // pendukung 🧪 = calon dari kedua grup
   const inti = new Set(kvGetJson<string[]>("trader_inti", []).map((h) => h.toLowerCase()));
-  const kursorAda = kvGet("trader_uji_kursor");
-  if (kursorAda === null) { kvSet("trader_uji_kursor", String((db.prepare("SELECT MAX(id) m FROM kol_alert").get() as { m: number | null }).m ?? 0)); return out; }
+  const kursorAda = kvGet(`${p0}_kursor`);
+  if (kursorAda === null) { kvSet(`${p0}_kursor`, String((db.prepare("SELECT MAX(id) m FROM kol_alert").get() as { m: number | null }).m ?? 0)); return out; }
   const kursor = Number(kursorAda);
   const baru = db.prepare("SELECT id, pada, handle, chain, ca, symbol, size_usd, mcap_usd FROM kol_alert WHERE id > ? AND arah IN ('beli','buy') AND ca IS NOT NULL AND chain IS NOT NULL ORDER BY id LIMIT 500").all(kursor) as Array<{ id: number; pada: number; handle: string; chain: string; ca: string; symbol: string | null; size_usd: number | null; mcap_usd: number | null }>;
   let maks = kursor;
-  const jam = kvGetJson<number[]>("trader_uji_jam", []).filter((t) => now - t < JAM);
-  const status = kvGetJson<Record<string, { pertama: number; n: number; kirim: number; handle: string; simbol: string | null; usd: number | null; mc: number | null; chain: string; ca: string; pada: number }>>("trader_uji_token", {});
+  const jam = kvGetJson<number[]>(`${p0}_jam`, []).filter((t) => now - t < JAM);
+  const status = kvGetJson<Record<string, { pertama: number; n: number; kirim: number; handle: string; simbol: string | null; usd: number | null; mc: number | null; chain: string; ca: string; pada: number }>>(`${p0}_token`, {});
   for (const r of baru) {
     maks = Math.max(maks, r.id);
-    if (!uji.has(r.handle.toLowerCase()) || now - r.pada > 30 * MNT) continue;
+    if (!sendiri.has(r.handle.toLowerCase()) || now - r.pada > 30 * MNT) continue;
     const kunci = `${r.chain}|${r.chain === "solana" ? r.ca : r.ca.toLowerCase()}`;
     if (status[kunci]) continue; // kartu pertama per token (calon lain yang membeli token ini jadi pendukung di kartu susulan)
     if (jam.length >= cfg.maksKartuPerJam) continue;
     const b: BeliUji = { id: r.id, pada: r.pada, handle: r.handle, chain: r.chain, ca: r.ca, simbol: r.symbol, usd: r.size_usd, mc: r.mcap_usd };
     const p = cariPendukung(db, r.chain, r.ca, r.handle, r.pada + 1, inti, uji);
-    notifyPipa(cfg.topik, denganTautan(r.chain, r.ca, susunKartuUji(b, p, now)));
+    notifyPipa(topik, denganTautan(r.chain, r.ca, susunKartuUji(b, p, now, false, grup)));
     status[kunci] = { pertama: r.pada, n: p.length, kirim: now, handle: r.handle, simbol: r.symbol, usd: r.size_usd, mc: r.mcap_usd, chain: r.chain, ca: r.ca, pada: r.pada };
     jam.push(now); out.kartu++;
   }
@@ -91,13 +103,13 @@ export function traderUjiTick(now = Date.now(), db: Database.Database = getDb())
     const p = cariPendukung(db, s.chain, s.ca, s.handle, now, inti, uji);
     if (p.length > s.n) {
       const b: BeliUji = { id: 0, pada: s.pertama, handle: s.handle, chain: s.chain, ca: s.ca, simbol: s.simbol, usd: s.usd, mc: s.mc };
-      notifyPipa(cfg.topik, denganTautan(s.chain, s.ca, susunKartuUji(b, p, now, true)));
+      notifyPipa(topik, denganTautan(s.chain, s.ca, susunKartuUji(b, p, now, true, grup)));
       s.n = p.length; s.kirim = now; jam.push(now); out.susulan++;
     }
   }
-  kvSet("trader_uji_kursor", String(maks));
-  kvSetJson("trader_uji_jam", jam);
-  kvSetJson("trader_uji_token", status);
-  if (out.kartu || out.susulan) logger.info(out, "trader uji");
+  kvSet(`${p0}_kursor`, String(maks));
+  kvSetJson(`${p0}_jam`, jam);
+  kvSetJson(`${p0}_token`, status);
+  if (out.kartu || out.susulan) logger.info(out, grup === 2 ? "trader uji 2" : "trader uji");
   return out;
 }

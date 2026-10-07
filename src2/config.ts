@@ -36,9 +36,9 @@ export const ConfigSchema = z.object({
   // Pembaca sesi Telegram & pemantau wallet FW (bukan job) tetap jalan → kol_alert, dm_pantau, badi_pesan, fomo_wallet_tx terus terisi.
   hanyaData: z.object({
     aktif: z.boolean().default(false),
-    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix","konfluensi-top","performa-sinyal","logo-token","trader-uji"]),
+    jobIzin: z.array(z.string()).default(["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix","konfluensi-top","performa-sinyal","logo-token","trader-uji","trader-uji2"]),
     varianIzin: z.array(z.string()).default([]),
-  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix","konfluensi-top","performa-sinyal","logo-token","trader-uji"], varianIzin: [] }),
+  }).default({ aktif: false, jobIzin: ["badi-resolusi","refresh-panas","refresh-watch","kol-fomo-leaderboard","kol-fomo-tape","fomo-wallet-temu","fw-verifikasi-ulang","rhtrenches","pantau-channel","label-sinyal","pembaca-alpha","pantau-db","bersih-bersih","laporan-harian","buku-call","buku-call-hasil","buku-call-wallet","conviction","kol-rapor","top-tier","early","uji-kertas","uji-kertas-nilai","pemimpin","cepat-wallet","kawanan-dompet","kawanan-dompet-nilai","degentape","dip-kertas","noid-kertas","riset-np","riset-np-kertas","tangga-kol","katalis","nadir","arus-dompet","arus-stream","pra-pump","dompet-sinyal","swing-pemenang","bdy","pemenang-lama","narasi-meledak","nilai-dompet-chain","fundamental","papan-rotasi","call-badi","phoenix","konfluensi-top","performa-sinyal","logo-token","trader-uji","trader-uji2"], varianIzin: [] }),
   telegram: z.object({
     botToken: z.string().default(""),
     chatId: z.number().default(0),
@@ -97,8 +97,9 @@ export const ConfigSchema = z.object({
         phoenix: z.number().int().default(0),         // 🐦‍🔥 PHOENIX — token mati bangkit, grup @sambelikanlabs (5 Okt 2026); 0 = ke chat utama
         konfluensiTop: z.number().int().default(0),   // 🤝 KONFLUENSI TOP TRADER — daftar ter-pin + kartu (5 Okt 2026)
         ujiInti: z.number().int().default(0),         // 🧪 TEST TRADER INTI — calon trader inti + pendukung (7 Okt 2026)
-      }).default({ alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0, phoenix: 0, konfluensiTop: 0, ujiInti: 0 }),
-    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0, phoenix: 0, konfluensiTop: 0, ujiInti: 0 } }),
+        ujiInti2: z.number().int().default(0),        // 🧪² TEST TRADER INTI 2 — trader Fomo > 18rb follower (8 Okt 2026); 0 = ikut topik ujiInti
+      }).default({ alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0, phoenix: 0, konfluensiTop: 0, ujiInti: 0, ujiInti2: 0 }),
+    }).default({ chatId: 0, topik: { alpha: 0, cekStandar: 0, forensik: 0, deteksiRunner: 0, siapEntry: 0, pascaEntry: 0, conviction: 0, topTier: 0, early: 0, riset: 0, phoenix: 0, konfluensiTop: 0, ujiInti: 0, ujiInti2: 0 } }),
     varianSinyal: z.array(z.string()).default(["W", "F", "F4"]),
   }),
   chains: z.object({
@@ -2949,10 +2950,10 @@ export const ConfigSchema = z.object({
   // tanpa kartu Telegram (web + API saja); isi nama topik pipa (mis. "conviction") untuk kartu tonggak ≥ tonggakMinKartu. Hanya data.
   performaSinyal: z.object({
     aktif: z.boolean().default(true),
-    jenis: z.array(z.string()).default(["early", "call_badi", "top_tier", "top_tier_lain", "conviction", "conviction_lain", "konfluensi", "konfluensi_top", "narasi", "pemimpin_bangkit", "elit_global", "phoenix", "test_inti"]),
+    jenis: z.array(z.string()).default(["early", "call_badi", "top_tier", "top_tier_lain", "conviction", "conviction_lain", "konfluensi", "konfluensi_top", "narasi", "pemimpin_bangkit", "elit_global", "phoenix", "test_inti", "test_inti2"]),
     topikTonggak: z.string().default(""),
     tonggakMinKartu: z.number().int().min(2).default(5),
-  }).default({ aktif: true, jenis: ["early", "call_badi", "top_tier", "top_tier_lain", "conviction", "conviction_lain", "konfluensi", "konfluensi_top", "narasi", "pemimpin_bangkit", "elit_global", "phoenix", "test_inti"], topikTonggak: "", tonggakMinKartu: 5 }),
+  }).default({ aktif: true, jenis: ["early", "call_badi", "top_tier", "top_tier_lain", "conviction", "conviction_lain", "konfluensi", "konfluensi_top", "narasi", "pemimpin_bangkit", "elit_global", "phoenix", "test_inti", "test_inti2"], topikTonggak: "", tonggakMinKartu: 5 }),
   // 🧪 TEST TRADER INTI (7 Okt 2026, boss) — belajar/traderUji.ts, job "trader-uji" 60 dtk: beli pertama CALON trader inti (kv trader_uji, bawaan
   // handle di bawah) → kartu 🧪 + PENDUKUNG (trader lain yang juga beli). Diukur di tab Performa (jenis test_inti). Hanya data.
   traderUji: z.object({
@@ -2961,6 +2962,15 @@ export const ConfigSchema = z.object({
     topik: z.string().default("ujiInti"),
     maksKartuPerJam: z.number().int().min(1).default(20),
   }).default({ aktif: true, handle: ["Pasterniq", "The__Solstice", "NachSOL", "Samisa_btc", "pointfarmcap", "justtesting", "PoorGoat_", "change", "Juicycooks", "wrld_sol", "Dxranteth", "0xdetweiler", "MEADGod", "cryptojuggler3"], topik: "ujiInti", maksKartuPerJam: 20 }),
+  // 🧪² TEST TRADER INTI 2 (8 Okt 2026, boss: "cari di fomo yang follower di atas 18 ribu, walletnya masukan ke test trader inti 2") —
+  // sama dengan traderUji tetapi daftar kv `trader_uji2` (trader Fomo > 18rb follower, bukan inti/test 1; wallet resmi dari kartu copyfomo
+  // di kv `trader_uji2_wallet`), job "trader-uji2", jenis kartu test_inti2. Topik ujiInti2; selama topik itu belum dipasang → topik ujiInti.
+  traderUji2: z.object({
+    aktif: z.boolean().default(true),
+    handle: z.array(z.string()).default([]),
+    topik: z.string().default("ujiInti2"),
+    maksKartuPerJam: z.number().int().min(1).default(20),
+  }).default({ aktif: true, handle: [], topik: "ujiInti2", maksKartuPerJam: 20 }),
   // 🤝 KONFLUENSI TOP TRADER (5 Okt 2026, boss: "konfluensi top trader … di pin di group … buatkan group 1 lagi di sinyal terbaru") —
   // belajar/konfluensiTop.ts, job "konfluensi-top" 60 dtk: ≥ minTrader top trader (★ trader inti ∪ tambahan) beli CA yang sama dalam
   // jamJendela (alert copyfomo, semua chain) → kartu di topik + pesan daftar TER-PIN di topik itu (diedit, ≥ editJedaDetik antar edit). Hanya data.
