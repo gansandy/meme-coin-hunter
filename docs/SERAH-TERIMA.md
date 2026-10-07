@@ -13,7 +13,7 @@
 > - Jangan menunggu boss bilang mau pindah akun.
 > - Jangan tinggalkan deploy setengah jalan.
 
-**Terakhir diperbarui:** 6 Okt 2026 ±18.50 WIB · HEAD `eab5bc1` (terpasang & di-push)
+**Terakhir diperbarui:** 7 Okt 2026 ±21.30 WIB · HEAD 59bbe38 (terpasang & di-push)
 
 ## Siapa & cara kerja
 
@@ -55,6 +55,12 @@
 - **Early hampir mati (bug):** 921 dari 938 calon ditolak "umur tak terbaca" karena info GMGN gagal/di-ban → dianggap tua. Kini umur cadangan dari DexScreener (pair pertama), tak terbaca = tunda & cek ulang. Commit eab5bc1.
 - **Boss: token yang dibeli trader inti ★ boleh masuk Early** tanpa wallet bagus (kartu ⚠, saklar `early.dompet.lolosTraderInti`).
 - Catatan: early memanggil 4 endpoint GMGN per calon (±900 calon/hari dari degentape) — penyumbang besar blokir GMGN; belum diubah.
+
+## 7 Okt 2026
+
+- **🧪 TEST TRADER INTI** (boss): calon trader inti dari Fomo (kv `trader_uji`, bawaan config `traderUji.handle`: Pasterniq, The__Solstice, NachSOL, Samisa_btc, pointfarmcap, justtesting, PoorGoat_, change, Juicycooks, wrld_sol, Dxranteth, 0xdetweiler, MEADGod, cryptojuggler3) → kartu 🧪 + PENDUKUNG (★ inti, 🧪 calon, ⭐ wallet bagus) di topik `ujiInti` (boss perlu `/pasang@cuanlpbot testinti` di topiknya) + tab Test Inti; diukur di Performa (jenis test_inti). Naik jadi trader inti bila ≥ 15 sinyal, ≥ 30 % ≥ 2×, bukan karena 1–2 pemenang. Commit 59bbe38.
+- Trader inti +kadunabull, +resellcalendar, +pr6spr (38→39). Dashboard: kata sandi diganti boss (jangan dicatat di sini); lencana "Sinyal aktif"; wallet kotte tier-1 didengar via WebSocket QuickNode (`cepat.walletTambahan`, cepat.wss.solana = QuickNode; pantau kredit — penghitung belum mencakup Solana).
+- Aturan GMGN: hanya satu panggilan percobaan Trenches dilakukan; filter awsnum terdokumentasi di percakapan (volume ≥ $1rb, net buy ≥ $2rb, txns ≥ 100, buy/sell ≥ 10, progress ≥ 10 %, MC ≥ $5rb, top10 ≤ 40 %, sniper ≤ 10 %, holder ≥ 50, umur ≤ ±15 mnt, pump.fun/LaunchLab).
 
 ## Integrasi 0xAlpha (webapp boss, proyek `C:\Users\Sandy\Meme Trading`, sesi "0xTrade meme coin fund")
 
