@@ -66,6 +66,8 @@ async function main(): Promise<void> {
     registerJob("performa-sinyal", () => 30_000, async () => { const { performaSinyalTick } = await import("./belajar/performaSinyal.js"); await performaSinyalTick(); });
     // 🖼 LOGO TOKEN (5 Okt 2026): link gambar token dari DexScreener (tanpa GMGN) untuk API luar. Hanya data.
     registerJob("logo-token", () => 60_000, async () => { const { logoTokenTick } = await import("./belajar/logoToken.js"); await logoTokenTick(); });
+    // 🧪 TEST TRADER INTI (7 Okt 2026): calon trader inti dipantau seperti trader inti + pendukung. Hanya data.
+    registerJob("trader-uji", () => 60_000, async () => { const { traderUjiTick } = await import("./belajar/traderUji.js"); traderUjiTick(); });
     registerJob("konfluensi-top", () => 60_000, async () => {
       const { konfluensiTopTick } = await import("./belajar/konfluensiTop.js");
       const b = await import("./telegram/bot.js");

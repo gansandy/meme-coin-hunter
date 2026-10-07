@@ -430,8 +430,8 @@
   .cip:hover { color: var(--teks); border-color: rgba(95,227,255,.7); }
   .cip.aktif { color: #fff; background: linear-gradient(90deg, #2160FF, #1848D8); border-color: #5FE3FF; box-shadow: 0 0 0 1px rgba(95,227,255,.4), 0 0 14px rgba(47,123,255,.75), inset 0 0 10px rgba(34,211,238,.25); }
   /* saringan sinyal (Semua/Early/Top Tier/Keluar): tab sama lebar seperti mockup */
-  .filter.tab-rata { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 8px; }
-  @media (max-width: 1280px) { .filter.tab-rata { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  .filter.tab-rata { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 1400px) { .filter.tab-rata { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
   @media (max-width: 760px) { .filter.tab-rata { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .baris-ket-sinyal { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 6px; }
   .baris-ket-sinyal > :first-child { flex: 1; min-width: 0; }
@@ -4226,13 +4226,13 @@ function isiLaciSinyal(k) {
 const AKSI_LABEL = { beli: "Beli", tambah: "Tambah", jual_sebagian: "Jual sebagian", keluar: "Keluar penuh", ambigu: "Porsi tidak jelas", info: "Info" };
 const AKSI_ST = { beli: "ok", tambah: "ok", jual_sebagian: "warn", keluar: "bad", ambigu: "warn", info: "info" };
 const JENIS_LABEL = { early: "Early", top_tier: "Top Tier", top_tier_update: "Top Tier · update", top_tier_lain: "Top Tier", conviction: "Conviction", conviction_update: "Conviction · update", conviction_lain: "Conviction", call_kol: "Call KOL", narasi: "Narasi", riset_x: "Riset X", x_money: "X Money", cek: "Cek CA", dompet_alpha: "Dompet alpha", dompet_susulan: "Susulan", ringkas_harian: "Ringkas harian" };
-Object.assign(JENIS_LABEL, { konfluensi: "Konfluensi", pemimpin_bangkit: "Pemimpin narasi bangkit", elit_global: "Elit global", fundamental: "Fundamental", call_badi: "Call Badi", phoenix: "Phoenix", chain_lain: "Chain lain", konfluensi_top: "Konfluensi top trader" });
+Object.assign(JENIS_LABEL, { konfluensi: "Konfluensi", pemimpin_bangkit: "Pemimpin narasi bangkit", elit_global: "Elit global", fundamental: "Fundamental", call_badi: "Call Badi", phoenix: "Phoenix", chain_lain: "Chain lain", konfluensi_top: "Konfluensi top trader", test_inti: "Test trader inti" });
 /** jenis tampilan: baris log sebelum 5 Okt (KONFLUENSI berjenis "sinyal", PEMIMPIN NARASI BANGKIT berjenis "conviction_lain") dibaca dari judul */
 const jenisTampil = (k) => { const j = String(k.judul ?? "").toUpperCase();
   return j.includes("FUNDAMENTAL") ? "fundamental" : k.jenis === "sinyal" && j.includes("KONFLUENSI") ? "konfluensi" : k.jenis === "sinyal" && j.includes("ELIT GLOBAL") ? "elit_global"
     : k.jenis === "conviction_lain" && j.includes("PEMIMPIN NARASI BANGKIT") ? "pemimpin_bangkit" : k.jenis; };
 const jenisKartuLabel = (j) => JENIS_LABEL[j] ?? String(j ?? "kartu").replace(/_/g, " ");
-const SARING_SINYAL = [["semua", "Semua"], ["early", "Early"], ["top", "Top Tier"], ["conviction", "Conviction"], ["konfluensi", "Konfluensi"], ["toptrader", "🤝 Top Trader"], ["fundamental", "🧭 Fundamental"], ["phoenix", "🐦‍🔥 Phoenix"], ["keluar", "Keluar"]];
+const SARING_SINYAL = [["semua", "Semua"], ["early", "Early"], ["top", "Top Tier"], ["conviction", "Conviction"], ["konfluensi", "Konfluensi"], ["toptrader", "🤝 Top Trader"], ["testinti", "🧪 Test Inti"], ["fundamental", "🧭 Fundamental"], ["phoenix", "🐦‍🔥 Phoenix"], ["keluar", "Keluar"]];
 // 5 Okt 2026 (boss: "coba sih jelasin"): arti tiap tab — sama dengan pembuat kartunya (early.ts, conviction.ts, thesisKol/alertFomo, kartuLog)
 const KET_SINYAL = {
   semua: "Semua kartu Telegram 24 jam: termasuk narasi, riset X, forensik, pasca-entry, dan lainnya.",
@@ -4241,6 +4241,7 @@ const KET_SINYAL = {
   conviction: "Keyakinan berlapis: minimal 2 pembeli bagus di token yang sama dalam 24 jam, atau trader inti menambah posisi / averaging. Kartu update = mereka menambah atau menjual.",
   konfluensi: "Beberapa trader terpantau membeli token yang SAMA dalam waktu berdekatan (menit sampai ±2 jam). Makin banyak dan makin rapat, makin kuat.",
   toptrader: "Konfluensi TOP TRADER: ≥ 2 trader inti ★ / pantauan boss (mis. frankdegods, rodotfun, cryptojuggler3) membeli CA yang SAMA dalam 24 jam — semua chain, termasuk yang belum didukung bot. Daftar di atas = pesan ter-pin di topik Telegram; di bawahnya riwayat kartunya.",
+  testinti: "🧪 CALON trader inti (dari leaderboard Fomo) yang sedang diuji: beli pertama mereka per token, plus PENDUKUNG = trader lain (★ trader inti, 🧪 calon lain, ⭐ wallet bagus) yang juga membeli token itu. Hasilnya diukur di tab Performa; calon yang konsisten naik jadi trader inti.",
   fundamental: "Laporan agen 🧭 FUNDAMENTAL: pasar, akun X & situs, holder, dan ringkasan AI untuk token dari kartu Top Tier, Konfluensi, dan Conviction ≥ 3 KOL (MC ≥ $50 rb, maks 6/jam) serta analisis manual dari Cek CA. Analisis data — BUKAN saran beli.",
   phoenix: "Token MATI yang masih bervolume / dev masih aktif, dipanggil grup @sambelikanlabs: umur, turun berapa dari puncak lama, naik berapa dari dasar, volume 24 jam vs MC. Kadang bangkit, kadang tetap mati — hasilnya diukur otomatis.",
   keluar: "Wallet / trader yang kita ikuti menjual — sebagian atau semua. Tanda ambil untung atau keluar.",
@@ -4275,7 +4276,7 @@ function cakupanSinyal(j) {
   return terpotong && k.length ? { terpotong, teks: k.length + " kartu terbaru sejak " + jam(k[k.length - 1].pada) + (j.n != null && j.n > k.length ? " (dari " + j.n + " dalam 24 jam)" : "") } : { terpotong: false, teks: "24 jam" };
 }
 const cocokSaringSinyal = (k, s) => s === "semua" ? true : s === "early" ? k.jenis === "early" || k.jenis === "call_badi" : s === "top" ? String(k.jenis).startsWith("top_tier")
-  : s === "conviction" ? ["conviction", "conviction_update"].includes(k.jenis) : s === "konfluensi" ? jenisTampil(k) === "konfluensi" : s === "phoenix" ? k.jenis === "phoenix" : s === "toptrader" ? k.jenis === "konfluensi_top" : s === "fundamental" ? jenisTampil(k) === "fundamental"
+  : s === "conviction" ? ["conviction", "conviction_update"].includes(k.jenis) : s === "konfluensi" ? jenisTampil(k) === "konfluensi" : s === "phoenix" ? k.jenis === "phoenix" : s === "toptrader" ? k.jenis === "konfluensi_top" : s === "testinti" ? k.jenis === "test_inti" : s === "fundamental" ? jenisTampil(k) === "fundamental"
   : ["keluar", "jual_sebagian", "ambigu"].includes(k.aksi) && k.jenis !== "cek";
 /** ikon SVG dari simbol #i-* (createElementNS, lewat DOM API) */
 function ikonSvg(id) {
@@ -4345,7 +4346,7 @@ function gambarSinyal(wadah, kunci, j) {
     const stA = AKSI_ST[k.aksi] ?? "info";
     const warnaAtas = stA === "ok" ? "var(--hijau)" : stA === "warn" ? "var(--amber)" : stA === "bad" ? "var(--merah)" : "var(--cyan)";
     // judul kartu tanpa awalan ikon/jenis yang sudah tampil di baris atas ("★ TOP TIER · Orion menambah $NOVA · SOLANA" → "Orion menambah $NOVA")
-    const judulBersih = String(k.judul ?? "").replace(/^[^A-Za-z0-9$]*/, "").replace(/^(UPDATE\s+)?(KONFLUENSI TOP TRADER|TOP TIER|EARLY|CONVICTION|CALL MASUK|TP\/KELUAR|NARASI MELEDAK|KELUAR|RISET X|X MONEY|PEMIMPIN NARASI BANGKIT)\s*·\s*/i, "").replace(/^(KONFLUENSI|FUNDAMENTAL)\s+/i, "").replace(/^PHOENIX\s*·\s*/i, "").replace(/\s*·\s*(SOLANA|BSC|BASE|ROBINHOOD|ARC)\s*$/i, "");
+    const judulBersih = String(k.judul ?? "").replace(/^[^A-Za-z0-9$]*/, "").replace(/^(UPDATE\s+)?(TEST TRADER INTI|KONFLUENSI TOP TRADER|TOP TIER|EARLY|CONVICTION|CALL MASUK|TP\/KELUAR|NARASI MELEDAK|KELUAR|RISET X|X MONEY|PEMIMPIN NARASI BANGKIT)\s*·\s*/i, "").replace(/^(KONFLUENSI|FUNDAMENTAL)\s+/i, "").replace(/^PHOENIX\s*·\s*/i, "").replace(/\s*·\s*(SOLANA|BSC|BASE|ROBINHOOD|ARC)\s*$/i, "");
     const isi = [
       ikonBulat(k.logo, ikonKartu(k)),
       el("span", { style: "min-width:0" },
