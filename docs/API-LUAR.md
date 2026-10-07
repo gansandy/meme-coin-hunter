@@ -143,7 +143,7 @@ Isi `data`: `{ ca, chain, nCaller, konfluensi: { copyfomo, alpha, china, rhTape,
 | `jam` | 1–72 | 24 |
 | `min` | 2–10 trader | 2 |
 
-Item `data[]`, diurutkan jumlah trader lalu yang terbaru:
+Item `data[]`, diurutkan dari yang TERBARU (waktuTerakhir) di atas:
 
 ```json
 { "ca": "…", "chain": "solana", "chainTeks": "solana", "simbol": "MEME", "nTrader": 3, "waktuPertama": …, "waktuTerakhir": …,

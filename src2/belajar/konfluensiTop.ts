@@ -55,7 +55,8 @@ export function susunKonfluensiTop(alert: BarisAlert[], top: { has(handleKecil: 
     out.push({ ca, chain, chainTeks, sym: [...rows].reverse().find((r) => r.symbol)?.symbol ?? null, pertama: pertamaRow.pada, terakhir: pembeli[pembeli.length - 1]!.pertama, pembeli,
       mcAwal, mcKini: kini, ubahPct: mcAwal && kini ? (kini / mcAwal - 1) * 100 : null });
   }
-  return out.sort((a, b) => b.pembeli.length - a.pembeli.length || b.terakhir - a.terakhir);
+  // 7 Okt 2026 (boss: "yang terbaru kenapa tidak di atas? membingungkan"): TERBARU di atas; jumlah trader hanya pemecah seri
+  return out.sort((a, b) => b.terakhir - a.terakhir || b.pembeli.length - a.pembeli.length);
 }
 
 /** Hitung dari DB (alert jamJendela terakhir; MC kini dari tabel tokens bila chain dikenal). `o.semuaKol` (5 Okt 2026, API luar): semua
@@ -86,7 +87,7 @@ const barisPembeli = (p: PembeliTop): string => `${esc(p.handle)}${p.inti ? "★
 
 /** FUNGSI MURNI: pesan TER-PIN (≤ 3900 huruf). */
 export function susunDaftarPin(daftar: KonfluensiTop[], o: { now: number; jam: number; minTrader: number; nTop: number }): string {
-  const kepala = [`📌 <b>KONFLUENSI TOP TRADER · ${o.jam} jam</b> — diperbarui ${jamWib(o.now)} WIB`, `${o.nTop} top trader (★ inti + pantauan boss) · ≥ ${o.minTrader} trader beli CA yang sama · urut jumlah trader lalu terbaru`, ""];
+  const kepala = [`📌 <b>KONFLUENSI TOP TRADER · ${o.jam} jam</b> — diperbarui ${jamWib(o.now)} WIB`, `${o.nTop} top trader (★ inti + pantauan boss) · ≥ ${o.minTrader} trader beli CA yang sama · yang TERBARU di atas`, ""];
   if (!daftar.length) return [...kepala, "Belum ada konfluensi dalam jendela ini."].join("\n");
   const baris: string[] = [];
   let i = 0, terpakai = kepala.join("\n").length + 80;

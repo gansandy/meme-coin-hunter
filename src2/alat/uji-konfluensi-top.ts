@@ -37,6 +37,7 @@ ok("SOL: 2 top trader urut beli, Orion total $2.000, frankdegods ★ keluar (bag
   && sol.pembeli[1]!.usd === 2000 && sol.pembeli[0]!.inti && sol.pembeli[0]!.jual && sol.pembeli[0]!.sisa === 0 && !sol.pembeli[1]!.jual, sol);
 ok("SOL: MC awal $120K → kini $300K = +150 %", !!sol && sol.mcAwal === 120_000 && sol.mcKini === 300_000 && Math.round(sol.ubahPct!) === 150);
 ok("ETH: CA beda huruf digabung, chain dari teks alert 'ethereum', chain bot null", !!eth && eth.pembeli.length === 2 && eth.chain === null && eth.chainTeks === "ethereum");
+ok("urutan: yang TERBARU di atas (bukan jumlah trader)", daftar.length === 2 && daftar[0]!.terakhir >= daftar[1]!.terakhir && (daftar[0]!.pembeli.length < daftar[1]!.pembeli.length || daftar[0]!.terakhir > daftar[1]!.terakhir), daftar.map((k) => [k.sym, k.terakhir, k.pembeli.length]));
 const pin = susunDaftarPin(daftar, { now: T, jam: 24, minTrader: 2, nTop: 4 });
 ok("pesan pin: judul 📌, $MEME + $CLAUS, ★, 🔴keluar, CA <code>, bukan saran beli", pin.startsWith("📌 <b>KONFLUENSI TOP TRADER · 24 jam</b>") && pin.includes("$MEME") && pin.includes("$CLAUS")
   && pin.includes("frankdegods★") && pin.includes("🔴keluar") && pin.includes(`<code>${SOL}</code>`) && pin.includes("bukan saran beli") && pin.length < 3900, pin);
