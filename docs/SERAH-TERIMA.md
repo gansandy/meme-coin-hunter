@@ -13,7 +13,7 @@
 > - Jangan menunggu boss bilang mau pindah akun.
 > - Jangan tinggalkan deploy setengah jalan.
 
-**Terakhir diperbarui:** 7 Okt 2026 ±21.30 WIB · HEAD 59bbe38 (terpasang & di-push)
+**Terakhir diperbarui:** 8 Okt 2026 ±06.30 WIB · HEAD 74b5def (terpasang & di-push)
 
 ## Siapa & cara kerja
 
@@ -61,6 +61,20 @@
 - **🧪 TEST TRADER INTI** (boss): calon trader inti dari Fomo (kv `trader_uji`, bawaan config `traderUji.handle`: Pasterniq, The__Solstice, NachSOL, Samisa_btc, pointfarmcap, justtesting, PoorGoat_, change, Juicycooks, wrld_sol, Dxranteth, 0xdetweiler, MEADGod, cryptojuggler3) → kartu 🧪 + PENDUKUNG (★ inti, 🧪 calon, ⭐ wallet bagus) di topik `ujiInti` (boss perlu `/pasang@cuanlpbot testinti` di topiknya) + tab Test Inti; diukur di Performa (jenis test_inti). Naik jadi trader inti bila ≥ 15 sinyal, ≥ 30 % ≥ 2×, bukan karena 1–2 pemenang. Commit 59bbe38.
 - Trader inti +kadunabull, +resellcalendar, +pr6spr (38→39). Dashboard: kata sandi diganti boss (jangan dicatat di sini); lencana "Sinyal aktif"; wallet kotte tier-1 didengar via WebSocket QuickNode (`cepat.walletTambahan`, cepat.wss.solana = QuickNode; pantau kredit — penghitung belum mencakup Solana).
 - Aturan GMGN: hanya satu panggilan percobaan Trenches dilakukan; filter awsnum terdokumentasi di percakapan (volume ≥ $1rb, net buy ≥ $2rb, txns ≥ 100, buy/sell ≥ 10, progress ≥ 10 %, MC ≥ $5rb, top10 ≤ 40 %, sniper ≤ 10 %, holder ≥ 50, umur ≤ ±15 mnt, pump.fun/LaunchLab).
+
+## 8 Okt 2026
+
+- **🧪² TEST TRADER INTI 2** (boss: "cari di fomo yang follower di atas 18 ribu, walletnya masukan ke test trader inti 2"). Commit 74b5def, terpasang.
+  - 69 trader Fomo > 18rb follower (bukan inti, bukan Test 1, rodotfun dikecualikan) di kv `trader_uji2`.
+  - Wallet resmi di kv `trader_uji2_wallet` dan `docs/test-trader-inti-2-wallet.{md,csv}`.
+  - Job `trader-uji2`, jenis kartu `test_inti2`, tab "🧪² Test Inti 2". Topik `ujiInti2`: sampai boss `/pasang@cuanlpbot testinti2`, kartu masuk topik Test Inti.
+  - Kartu butuh alert copyfomo. Skrip `/root/alert-uji2.sh` memasang alert untuk handle yang belum punya (log `/root/alert-uji2.log`).
+- **Sumber wallet trader yang sah:** kartu @copyfomo_bot ("find a trader" → "wallet found"; skrip `/root/kartu-fomo.sh`). fomoscan.sh tidak lagi menampilkan wallet. Kolom `kol_fomo.wallet` (fomoscope) SALAH untuk Solana (sadcrissy, songz, orangie, Natan berbeda) — jangan dipakai.
+- **Audit wallet (boss marah, "ngawur"):**
+  - Jangan sebut wallet milik trader tanpa bukti fomoscan/kartu copyfomo/struk.
+  - Jangan nilai PnL wallet dengan parser Helius sendiri (salah membaca rute WSOL).
+  - Daftar wallet trader inti untuk GMGN (`docs/trader-inti-wallet-gmgn.*`) **jangan diganti** (perintah boss). 38 dari 104 alamat di sana hanya 1 kecocokan; ini sudah dilaporkan ke boss.
+- Test Inti 1, audit (belum diubah, menunggu boss): NachSOL jelek (edge −$443); 5 calon tidak pernah beri alert (PoorGoat_, change, Juicycooks, Dxranteth, MEADGod).
 
 ## Integrasi 0xAlpha (webapp boss, proyek `C:\Users\Sandy\Meme Trading`, sesi "0xTrade meme coin fund")
 
