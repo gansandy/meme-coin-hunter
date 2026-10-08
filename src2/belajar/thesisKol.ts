@@ -19,7 +19,9 @@ import { catatSinyal } from "./sinyal.js";
 import { normalChain } from "./pembacaAlphaInti.js";
 
 import { REF_GMGN } from "../util/gmgnTautan.js";
-export interface ThesisPerCaller { handle: string; sumber: Array<"copyfomo" | "alpha" | "985" | "rh_tape" | "kolfomo">; nBeli: number; nJual: number; keN: number; usdTotal: number | null; mcapPertama: number | null; pertamaPada: number; terakhirPada: number; thesisTerakhir: { pada: number; teks: string; jenis: "baru" | "diperbarui" } | null; hitRateCaller: number | null }
+export interface ThesisPerCaller { handle: string; sumber: Array<"copyfomo" | "alpha" | "985" | "rh_tape" | "kolfomo">; nBeli: number; nJual: number; keN: number; usdTotal: number | null; mcapPertama: number | null; pertamaPada: number; terakhirPada: number; thesisTerakhir: { pada: number; teks: string; jenis: "baru" | "diperbarui" } | null; hitRateCaller: number | null;
+  /** true bila SUMBER caller ini mencatat jual (copyfomo/985/rh_tape/kolfomo). Caller grup alpha hanya punya posting → nJual selalu 0 = TIDAK DILACAK, bukan "belum jual" (8 Okt 2026, kasus LILMET). */
+  jualDilacak: boolean }
 export interface ThesisToken {
   ca: string; chain: string | null;
   jumlahCaller: number;
@@ -570,7 +572,7 @@ export async function thesisKolTick(): Promise<void> {
 // 6. thesisToken(ca) — gabungan per handle lintas sumber (DB saja)
 // ---------------------------------------------------------------------------
 type Sumber = ThesisPerCaller["sumber"][number];
-interface Akum extends ThesisPerCaller { _sumber: Set<Sumber> }
+interface Akum extends Omit<ThesisPerCaller, "jualDilacak"> { _sumber: Set<Sumber> }
 
 export function thesisTokenDb(db: Database.Database, caMasuk: string, chain?: string, kini = Date.now()): ThesisToken {
   const ca = normalCa(caMasuk.trim());
@@ -657,7 +659,8 @@ export function thesisTokenDb(db: Database.Database, caMasuk: string, chain?: st
   const cfg = getConfigAman();
   const perCaller: ThesisPerCaller[] = [...per.values()].map((a) => {
     const { _sumber, ...sisa } = a;
-    return { ...sisa, sumber: [...(_sumber as Set<Sumber>)], keN: a.nBeli };
+    const sumber = [...(_sumber as Set<Sumber>)];
+    return { ...sisa, sumber, keN: a.nBeli, jualDilacak: sumber.some((x) => x !== "alpha") };
   }).sort((x, y) => y.nBeli - x.nBeli || y.terakhirPada - x.terakhirPada);
   const conviction: ThesisToken["conviction"] = [];
   for (const c of perCaller) {

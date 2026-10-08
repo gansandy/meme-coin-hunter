@@ -134,6 +134,8 @@ Item: `{ id, waktu, handle, traderInti, jenis: "baru|diperbarui", thesisKe, simb
 
 Isi `data`: `{ ca, chain, nCaller, konfluensi: { copyfomo, alpha, china, rhTape, total, jendelaJam }, conviction: [...], perCaller: [...], ringkasan }`
 
+Tiap `perCaller[]` punya `jualDilacak` (boolean, ditambah 8 Okt 2026). `false` = sumber caller itu (grup alpha) hanya memuat posting, jadi `nJual: 0` berarti **tidak dilacak**, bukan "belum jual". Untuk caller `jualDilacak: true`, `nJual: 0` hanya berarti belum ada alert jual (alert bisa terlewat), bukan bukti masih memegang.
+
 ### `GET /konfluensi` — beberapa trader membeli CA yang sama
 
 | Param | Nilai | Bawaan |

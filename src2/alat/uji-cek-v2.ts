@@ -125,7 +125,7 @@ console.log("\n2. WALLET BAGUS DI DALAM");
       { pada: NOW - 2 * H, handle: "Bintang", arah: "beli", size_usd: 800, harga: 0.0015, mcap_usd: 150_000 },
       { pada: NOW - 3 * H, handle: "biasa", arah: "beli", size_usd: 100, harga: 0.0015, mcap_usd: 150_000 },
     ],
-    thesis: { ...thesisKosong(), jumlahCaller: 1, perCaller: [{ handle: "TraderA", sumber: ["copyfomo"], nBeli: 1, nJual: 1, keN: 1, usdTotal: 2000, mcapPertama: 100_000, pertamaPada: NOW - 5 * H, terakhirPada: NOW - H, thesisTerakhir: { pada: NOW - 4 * H, teks: "narasi AI kuat", jenis: "baru" }, hitRateCaller: null }] },
+    thesis: { ...thesisKosong(), jumlahCaller: 1, perCaller: [{ handle: "TraderA", sumber: ["copyfomo"], nBeli: 1, nJual: 1, keN: 1, usdTotal: 2000, mcapPertama: 100_000, pertamaPada: NOW - 5 * H, terakhirPada: NOW - H, thesisTerakhir: { pada: NOW - 4 * H, teks: "narasi AI kuat", jenis: "baru" }, hitRateCaller: null, jualDilacak: true }] },
     // vonis = vonisHandle ASLI (satu vonis dengan kartu Telegram) atas konteks uji: Bintang punya wallet UNTUNG di bsc (inti = statistik saja)
     bagus: { roster, kol: kolFn, pnl30: new Map([[`bsc|${W_TRADER}`, { usd: 22_800, lolos: true, winrate: 55 }]]), vonis: (h: string) => vonisHandle(h, "bsc", konteksUji, hrUji) },
   });
