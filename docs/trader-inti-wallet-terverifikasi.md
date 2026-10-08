@@ -72,4 +72,7 @@ File tambahan; daftar 7 Okt (`trader-inti-wallet-gmgn.md`) tidak diubah. Hanya a
 | unipcs | `2heJbC32Tpfcb3nbUb5ER61K11FGZVfVGtVnDm6LDogF` | solana | KUAT — alamat resmi Fomo (fomoscan) |
 | unipcs | `0x56764d3d360670341558f02e8209a487c7628628` | evm(bsc) | SEDANG — 2 struk on-chain di 2 token |
 
-**Belum ada wallet berbukti:** 397397, chubbi230, degentodisciple, jotagezin, loganlim_x, lp1111, serta trader inti yang ditambah sesudah 7 Okt (resellcalendar, kadunabull — kadunabull hanya `5CL72PwumJtL3QJysPe7qLtPXjLmnLxiNcRGHFTQq9eD` dari pilihan boss). Alamat lama mereka hanya 1 kecocokan, jangan dipakai.
+| resellcalendar | `DxM1hfY8FQ8dNGrucuJzhJcF8KRbjk8WBwrgKvQ9spPv` | solana | KUAT — 38/38 alert beli 6 hari cocok on-chain + label GMGN (X @ResellCalendar) |
+| resellcalendar | `0x8eaee4a0379e2e1f7faace70222255b437b7286e` | evm(bsc/base/robinhood/arc) | SEDANG — GMGN mengikat ke X @ResellCalendar (106rb follower); belum dicocokkan struk |
+
+**Belum ada wallet berbukti:** 397397, chubbi230, degentodisciple, jotagezin, loganlim_x, lp1111, serta kadunabull (ditambah 7 Okt — kadunabull hanya `5CL72PwumJtL3QJysPe7qLtPXjLmnLxiNcRGHFTQq9eD` dari pilihan boss). Alamat lama mereka hanya 1 kecocokan, jangan dipakai.
