@@ -317,6 +317,7 @@ function itemPantauanContoh(chain: string, ca: string, catatan: string | null, n
   };
 }
 
+const MULAI_PRATINJAU = Date.now(); // kartu hidup: acuan waktu perubahan status contoh
 async function jawabApi(metode: string, jalur: string, q: URLSearchParams, badan: string): Promise<{ kode: number; isi: J | J[] }> {
   const now = Date.now();
   const p = jalur.replace(/^\/api\/v2\//, "");
@@ -364,6 +365,20 @@ async function jawabApi(metode: string, jalur: string, q: URLSearchParams, badan
       { handle: "rodotfun", inti: false, pertama: now - 146 * M, usd: 6400, mc: 1_750_000, sisa: 1, jual: false }] },
   ] } };
   if (p === "kartu") { if (skenario === "gagal") return gagal500("kartu"); return { kode: 200, isi: kartuContoh(q, now) }; }
+  // 9 Okt 2026 kartu hidup: status per token; ≥ 40 dtk sejak pratinjau jalan, token pertama berubah jadi "semua keluar" (uji kedip BERUBAH)
+  if (p === "kartu/status") {
+    if (skenario === "gagal") return gagal500("kartu/status");
+    const contoh = kartuContoh(new URLSearchParams("jam=24&limit=150"), now) as { kartu: Array<{ chain: string | null; ca: string | null; pembeli: { n: number; habis: number; sebagian: number; pegang: number; terakhirJualPada: number | null } | null }> };
+    const status: Record<string, unknown> = {};
+    const kunci = String(q.get("k") ?? "").split(",").filter(Boolean);
+    for (const kk of kunci) {
+      const c = contoh.kartu.find((x) => `${x.chain}|${x.ca}` === kk);
+      status[kk] = c ? c.pembeli : null;
+    }
+    const pertama = kunci.find((kk) => status[kk]);
+    if (pertama && now - MULAI_PRATINJAU > 40_000) { const s = status[pertama] as { n: number }; status[pertama] = { n: s.n, habis: s.n, sebagian: 0, pegang: 0, terakhirJualPada: now - 5_000 }; }
+    return { kode: 200, isi: { pada: now, ok: true, status } };
+  }
   if (p === "wallet/gabung") { if (skenario === "gagal") return gagal500("wallet/gabung"); return { kode: 200, isi: walletGabung(q, now) }; }
   const mDet = p.match(/^wallet\/gabung\/([a-z]+)\/([A-Za-z0-9]+)$/);
   if (mDet) {

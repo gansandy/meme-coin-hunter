@@ -804,6 +804,25 @@ export async function buatApp() {
     return { ok: true, ...hasil, kartu: hasil.kartu.map((k) => ({ ...k, pembeli: k.chain && k.ca ? status.get(`${k.chain}|${k.ca}`) ?? null : null, logo: logo(k.chain, k.ca) })) };
   });
 
+  // STATUS KARTU HIDUP (9 Okt 2026, boss: "setiap ada update harus diupdate di card itu juga … jangan sampai saya lihat kartu ketinggalan"):
+  // GET /api/v2/kartu/status?k=chain|ca,chain|ca… → status pembeli KOL TERKINI per token (sama dengan field `pembeli` di /kartu), dipanggil
+  // halaman tiap 10 dtk + seketika saat ada alert beli/jual (SSE), lalu kartu yang sudah tampil diperbarui DI TEMPAT. Maks 150 token; DB saja.
+  app.get("/api/v2/kartu/status", async (req, reply) => {
+    const q = req.query as { k?: string | string[] };
+    const mentah = ([] as string[]).concat(q.k ?? []).flatMap((s) => String(s).split(",")).slice(0, 150);
+    const daftar: Array<{ chain: string; ca: string }> = [];
+    for (const m of mentah) {
+      const [chain, ca] = m.split("|");
+      if (chain && ca && chainSah(chain) && /^[A-Za-z0-9]{20,64}$/.test(ca)) daftar.push({ chain, ca });
+    }
+    if (!mentah.length) { reply.code(400); return { pada: Date.now(), ok: false, alasan: "k kosong (format: chain|ca,chain|ca)" }; }
+    let st = new Map<string, StatusPembeli>();
+    try { st = statusPembeliCa(getDb(), daftar); } catch { /* tabel kol_alert belum ada (DB uji) */ }
+    const status: Record<string, StatusPembeli | null> = {};
+    for (const { chain, ca } of daftar) status[`${chain}|${ca}`] = st.get(`${chain}|${ca}`) ?? null;
+    return { pada: Date.now(), ok: true, status };
+  });
+
   // 📈 PERFORMA SINYAL (5 Okt 2026): harga sinyal → puncak → kini, TOP 10, tonggak — panel Ringkasan (bentuk = API luar /performa)
   app.get("/api/v2/performa", async (req, reply) => {
     const q = req.query as { periode?: string; chain?: string; jenis?: string };

@@ -1256,6 +1256,16 @@
   @keyframes kilatBaru { 0% { box-shadow: 0 0 0 0 rgba(95,227,255,.0); } 30% { box-shadow: 0 0 0 3px rgba(95,227,255,.45), 0 0 26px rgba(95,227,255,.35); } 100% { box-shadow: 0 0 0 0 rgba(95,227,255,0); } }
   @media (prefers-reduced-motion: reduce) { .sinyal.baru { animation: none; } }
   .tanda-live { color: var(--hijau); font-weight: 800; letter-spacing: .06em; }
+  /* ---------- kartu HIDUP (9 Okt 2026): status diperbarui di tempat + penanda tertinggal ---------- */
+  .sinyal.diperbarui { animation: kilatUbah 1.2s ease-out 3; }
+  @keyframes kilatUbah { 0% { box-shadow: 0 0 0 0 rgba(255,190,70,0); } 30% { box-shadow: 0 0 0 3px rgba(255,190,70,.55), 0 0 26px rgba(255,190,70,.4); } 100% { box-shadow: 0 0 0 0 rgba(255,190,70,0); } }
+  .lencana-ubah { position: absolute; top: -8px; right: 14px; z-index: 2; font: 800 10.5px var(--f-body); letter-spacing: .06em; color: #1A1000; background: linear-gradient(90deg, #FFD36B, #FF9F2F); padding: 2px 8px; border-radius: 99px; box-shadow: 0 0 12px rgba(255,190,70,.6); }
+  .status-hidup { font: 700 11.5px var(--f-body); padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
+  .status-hidup.ok { color: var(--hijau); background: color-mix(in srgb, var(--hijau) 12%, transparent); }
+  .status-hidup.warn { color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); }
+  .status-hidup.bad { color: #fff; background: var(--merah); animation: kilatUbah 1.2s ease-out infinite; }
+  .sinyal-daftar.tertinggal { opacity: .55; filter: grayscale(.6); }
+  @media (prefers-reduced-motion: reduce) { .sinyal.diperbarui, .status-hidup.bad { animation: none; } }
 </style>
 </head>
 <body>
@@ -4135,6 +4145,76 @@ const laciTerbuka = new Set();
 const DS_CHAIN = { solana: "solana", bsc: "bsc", base: "base", robinhood: "robinhood", arc: "arc" };
 const dexUrl = (chain, ca) => "https://dexscreener.com/" + (DS_CHAIN[chain] ?? chain) + "/" + ca;
 const waktuPenuh = (ts) => ts ? new Date(ts).toLocaleString(LOKAL, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+// ============================================================================
+// KARTU HIDUP (9 Okt 2026, boss: "setiap ada update maka harus diupdate di card itu juga … jangan sampai saya lihat kartu ketinggalan.
+// bahaya sekali itu, membuat rugi"). Kartu yang SUDAH tampil diperbarui DI TEMPAT (tanpa menggambar ulang daftar, posisi scroll tetap):
+// status pembeli (pegang / jual sebagian / keluar) diambil ulang dari /api/v2/kartu/status tiap 10 dtk, seketika saat ada alert beli/jual
+// (SSE), saat tab kembali terlihat, dan saat koneksi pulih. Berubah → kartu berkedip + lencana "BERUBAH hh:mm". Penanda di kepala panel:
+// hijau hidup (≤ 30 dtk) · oranye tertinggal (> 30 dtk) · merah DATA TERTINGGAL (> 90 dtk, daftar diredupkan) — kartu basi tidak tampil seolah segar.
+// ============================================================================
+const petaKartuHidup = new WeakMap(); // button.sinyal → objek kartu (k)
+let statusKartuTerakhir = 0, statusKartuJalan = false;
+const penandaHidup = () => { const x = el("span", { class: "status-hidup" }); tulisPenandaHidup(x); return x; };
+function tulisPenandaHidup(x) {
+  const umur = statusKartuTerakhir ? Math.round((Date.now() - statusKartuTerakhir) / 1000) : null;
+  const kelas = umur === null ? "warn" : umur <= 30 ? "ok" : umur <= 90 ? "warn" : "bad";
+  const teks = umur === null ? "⏳ memuat status…" : kelas === "ok" ? "● status hidup · " + umur + " dtk" : kelas === "warn" ? "⚠ status tertinggal " + umur + " dtk — memuat ulang" : "⛔ DATA TERTINGGAL " + Math.max(1, Math.round(umur / 60)) + " mnt — jangan andalkan kartu ini";
+  const t = typeof tb === "function" ? tb(teks) : teks;
+  if (x.textContent !== t) x.textContent = t;
+  x.className = "status-hidup " + kelas;
+  x.title = tb("Status pegang/jual di kartu diperbarui otomatis. Merah = koneksi ke server terputus, status di kartu mungkin sudah basi.");
+  const daftar = x.closest(".panel-kepala")?.parentElement?.querySelector(".sinyal-daftar");
+  if (daftar) daftar.classList.toggle("tertinggal", kelas === "bad");
+}
+/** teks kartu ditulis SAAT DIKIRIM ("masih memegang", "hold"…) — bila status terkini sudah jual/keluar, tulis peringatan merah di kartu */
+function catatanBasi(k) {
+  const p = k.pembeli;
+  if (!p || !p.n || p.habis + p.sebagian === 0) return null;
+  if (!/pegang|memegang|hold|belum jual/i.test(String(k.ringkas ?? "") + " " + String(k.judul ?? ""))) return null;
+  return el("span", { class: "catatan-basi w-bahaya", style: "display:block;font-weight:700" }, "⚠ Teks kartu ditulis saat dikirim — sekarang: " + (p.habis === p.n ? "semua pembeli KELUAR" : [p.habis ? p.habis + " keluar" : null, p.sebagian ? p.sebagian + " jual sebagian" : null].filter(Boolean).join(", ")));
+}
+const tandaStatus = (p) => !p ? "-" : [p.n, p.habis, p.sebagian, p.pegang, Math.floor((p.terakhirJualPada ?? 0) / 60000)].join(":"); // jual baru = menit berbeda
+async function segarkanStatusKartu() {
+  if (statusKartuJalan || document.hidden) return;
+  const kepala = [...document.querySelectorAll("button.sinyal[data-kunci]")];
+  if (!kepala.length) return;
+  const kunci = [...new Set(kepala.map((b) => b.dataset.kunci))].slice(0, 150);
+  statusKartuJalan = true;
+  try {
+    const j = await api("kartu/status?k=" + encodeURIComponent(kunci.join(",")));
+    statusKartuTerakhir = Date.now();
+    for (const b of kepala) {
+      const k = petaKartuHidup.get(b);
+      if (!k || !j.status || !(b.dataset.kunci in j.status)) continue;
+      const baru = j.status[b.dataset.kunci];
+      if (tandaStatus(baru) === tandaStatus(k.pembeli)) continue;
+      const adaSebelumnya = k.pembeli != null || baru != null;
+      k.pembeli = baru;
+      const lama = b.querySelector(".chip-kanan");
+      if (lama) lama.replaceWith(chipKananSinyal(k, AKSI_ST[k.aksi] ?? "info"));
+      b.querySelector(".catatan-basi")?.remove();
+      { const cb = catatanBasi(k), bw = b.querySelector(".bawah"); if (cb && bw) bw.before(cb); }
+      // laci yang sudah terisi → isi ulang supaya rincian status ikut baru
+      const dalam = b.parentElement?.querySelector(".laci-dalam");
+      if (dalam && dalam.childElementCount) { bersih(dalam); for (const x of [].concat(isiLaciSinyal(k))) if (x) dalam.append(x); }
+      if (adaSebelumnya) {
+        b.querySelector(".lencana-ubah")?.remove();
+        b.prepend(el("span", { class: "lencana-ubah", "aria-label": "status berubah" }, "BERUBAH " + jam(Date.now())));
+        b.classList.remove("diperbarui"); void b.offsetWidth; b.classList.add("diperbarui");
+      }
+    }
+    if (kamusBahasa) for (const b of kepala) terjemahkanPohon(b);
+  } catch (e) {
+    console.warn("status kartu gagal", e);
+  } finally {
+    statusKartuJalan = false;
+    document.querySelectorAll(".status-hidup").forEach(tulisPenandaHidup);
+  }
+}
+setInterval(() => { if (!document.hidden) segarkanStatusKartu(); }, 10000);
+setInterval(() => { document.querySelectorAll(".status-hidup").forEach(tulisPenandaHidup); }, 5000);
+for (const ev of ["online", "pageshow", "focus"]) window.addEventListener(ev, () => segarkanStatusKartu());
+document.addEventListener("visibilitychange", () => { if (!document.hidden) segarkanStatusKartu(); });
 function barisLaci(id, kepala, isiLaci, nada) {
   const buka = laciTerbuka.has(id);
   const wadah = el("div", { class: "baris-laci" + (buka ? " terbuka" : ""), style: nada ? "--nada:" + nada : null });
@@ -4266,7 +4346,7 @@ async function ambilKartuSinyal(s, c) {
   if (kartuDiminta[kunci]) return kartuDiminta[kunci];
   kartuDiminta[kunci] = Promise.all([api("kartu?jam=24&limit=" + BATAS_SINYAL + (s !== "semua" ? "&saring=" + s : "") + (c && c !== "semua" ? "&chain=" + c : "")),
     s === "toptrader" ? api("konfluensi-top") : null])
-    .then(([j, kt]) => { if (kt) j = { ...j, konfTop: kt }; kartuGlobal[kunci] = { diambil: Date.now(), j }; return j; })
+    .then(([j, kt]) => { if (kt) j = { ...j, konfTop: kt }; j.diambilKlien = Date.now(); kartuGlobal[kunci] = { diambil: Date.now(), j }; return j; })
     .finally(() => { delete kartuDiminta[kunci]; });
   return kartuDiminta[kunci];
 }
@@ -4321,7 +4401,8 @@ function gambarSinyal(wadah, kunci, j) {
   const cak = cakupanSinyal(j);
   const chC = saringChainSinyal[kunci];
   // 5 Okt 2026 (boss): pilihan chain di sebelah judul, bukan baris sendiri
-  wadah.append(el("div", { class: "panel-kepala" }, el("h2", null, "Sinyal terbaru"), el("span", { class: "meta" }, "semua token · " + cak.teks + " · ", umurData(j.pada, "dimuat")),
+  if (j.diambilKlien) statusKartuTerakhir = Math.max(statusKartuTerakhir, j.diambilKlien);
+  wadah.append(el("div", { class: "panel-kepala" }, el("h2", null, "Sinyal terbaru"), el("span", { class: "meta" }, "semua token · " + cak.teks + " · ", umurData(j.pada, "dimuat")), penandaHidup(),
     tabChainPil(chC, (c) => { saringChainSinyal[kunci] = c; tampilSemuaSinyal[kunci] = false; muatSinyalTerbaru(wadah, kunci, true); }, "saring chain sinyal")));
   const chips = el("div", { class: "filter tab-rata", role: "group", "aria-label": "saring sinyal" });
   for (const [s, t] of SARING_SINYAL) {
@@ -4355,6 +4436,7 @@ function gambarSinyal(wadah, kunci, j) {
           el("span", { class: "atas", style: "color:" + warnaAtas }, jenisKartuLabel(jenisTampil(k)), el("span", { style: "color:var(--samar);font-weight:500;text-transform:none;letter-spacing:0" }, " · " + laluKapan(k.pada) + " lalu")),
           chipKananSinyal(k, stA)),
         el("span", { class: "judul-s", style: "display:block;margin-top:2px" }, potongTeks(judulBersih || (k.simbol ? "$" + k.simbol : "kartu"), 80)),
+        catatanBasi(k),
         el("span", { class: "bawah", style: "display:block" }, k.chain && NAMA_CHAIN[k.chain] ? [lencanaChain(k.chain), " "] : null,
           k.chain ? (NAMA_CHAIN[k.chain] ? "" : k.chain) + (k.mc ? (NAMA_CHAIN[k.chain] ? "MC " : " · MC ") + mcRingkas(k.mc) : "") + (k.ringkas ? " · " : "") : "", potongTeks(k.ringkas ?? "", 90))),
     ];
@@ -4362,6 +4444,7 @@ function gambarSinyal(wadah, kunci, j) {
     const baru = Date.now() - (kartuPertamaTerlihat.get(k.id) || 0) < 120000;
     const kepala = el("button", { type: "button", class: "sinyal" + (baru ? " baru" : ""), title: "buka rincian sinyal", style: "--nada:" + warnaAtas }, ...isi, el("span", { class: "chev", "aria-hidden": "true" }, "›"));
     if (baru) kepala.prepend(el("span", { class: "lencana-baru", "aria-label": "kartu baru" }, "BARU"));
+    if (k.chain && k.ca) { kepala.dataset.kunci = k.chain + "|" + k.ca; petaKartuHidup.set(kepala, k); }
     daftar.append(barisLaci("s" + (k.id ?? k.pada + "|" + k.judul), kepala, () => isiLaciSinyal(k), warnaAtas));
   }
   wadah.append(daftar);
@@ -5343,10 +5426,11 @@ const segarkanRingkasanSekarang = rapatkan(() => { if (!document.hidden && halAk
 function sambungAliran() {
   if (!window.EventSource) return;
   const es = new EventSource("/api/v2/aliran");
-  es.onopen = () => { aliranHidup = true; tulisDimuat(); };
+  es.onopen = () => { aliranHidup = true; tulisDimuat(); segarkanStatusKartu(); };
   es.onerror = () => { aliranHidup = false; tulisDimuat(); };
   es.addEventListener("kartu", segarkanSinyalSekarang);
   es.addEventListener("alert", segarkanRingkasanSekarang);
+  es.addEventListener("alert", rapatkan(() => segarkanStatusKartu(), 400)); // 9 Okt 2026: alert beli/jual → status kartu yang tampil diperbarui seketika
   es.addEventListener("tonggak", rapatkan(() => { if (!document.hidden && halAktif() === "performa") muatPerforma(); }, 1500)); // 📈 tonggak 2×/3×/5×… baru
 }
 sambungAliran();
