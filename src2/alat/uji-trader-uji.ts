@@ -6,7 +6,7 @@ import Database from "better-sqlite3";
 import { getConfig, loadConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe, kvSetJson } from "../db/database.js";
 import { onNotifyPipa } from "../events.js";
-import { daftarUji, susunKartuUji, traderUjiTick } from "../belajar/traderUji.js";
+import { daftarUji, koreksiMcAlert, susunKartuUji, traderUjiTick } from "../belajar/traderUji.js";
 import { catatKartu, daftarKartu, jenisDari, _resetKartuLogUntukUji } from "../belajar/kartuLog.js";
 
 loadConfig();
@@ -86,5 +86,19 @@ ok("kartuLog: judul TEST TRADER INTI 2 → jenis test_inti2 (bukan test_inti)", 
 catatKartu("ujiInti2", k5?.teks ?? "", {}, d);
 const sU2 = daftarKartu({ saring: "testinti2", jam: 24 }, d).kartu;
 ok("saring=testinti2 → hanya jenis test_inti2", sU2.length >= 1 && sU2.every((x) => x.jenis === "test_inti2"), sU2.map((x) => x.jenis));
+
+// MC alert copyfomo keliru (8 Okt 2026, kasus MONTY: alert 1 $2,58M padahal harga 0,0000557 × suplai 1 M = ±$55,7rb, CA benar)
+const kMonty = koreksiMcAlert(0.0000557, 2_580_000, [{ harga: 0.0000698, mc: 69_800 }]);
+ok("koreksi MC: alert menyimpang > 3× dari suplai alert lain → dihitung ulang dari harga (±$55,7rb)", kMonty.dikoreksi && Math.abs(kMonty.mc! - 55_700) < 200, kMonty);
+ok("koreksi MC: alert wajar (suplai sama) tidak diubah", !koreksiMcAlert(0.0000698, 69_800, [{ harga: 0.0000557, mc: 55_700 }]).dikoreksi);
+ok("koreksi MC: tanpa alert pembanding / tanpa harga → tidak diubah", !koreksiMcAlert(0.0000557, 2_580_000, []).dikoreksi && !koreksiMcAlert(null, 2_580_000, [{ harga: 1, mc: 2 }]).dikoreksi);
+const SOL5 = "So1aNaUjiInti55555555555555555555555555pump";
+const insH = d.prepare("INSERT INTO kol_alert (pada, handle, arah, symbol, chain, ca, size_usd, mcap_usd, harga, teks) VALUES (?, ?, 'beli', 'MNT', 'solana', ?, ?, ?, ?, '')");
+insH.run(T + 44 * M, "randomkol", SOL5, 700, 69_800, 0.0000698);
+insH.run(T + 45 * M, "Aurelius0121", SOL5, 999, 2_580_000, 0.0000557);
+const nK = kartu.length;
+traderUjiTick(T + 46 * M, d, 2);
+const kM = kartu.slice(nK).find((x) => x.teks.includes("MNT"));
+ok("kartu menulis MC yang dikoreksi (≈$55.7K) + catatan alert keliru", !!kM && kM.teks.includes("di MC $55.7K") && kM.teks.includes("alert menulis $2.58M"), kM?.teks);
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

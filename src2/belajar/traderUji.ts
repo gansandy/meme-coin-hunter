@@ -19,7 +19,18 @@ const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;"
 const usd = (x: number | null | undefined): string => (x == null || !Number.isFinite(x) || x <= 0 ? "?" : x >= 1e6 ? `$${(x / 1e6).toFixed(2)}M` : x >= 1e3 ? `$${(x / 1e3).toFixed(1)}K` : `$${Math.round(x)}`);
 const jamWib = (t: number): string => new Date(t + 7 * JAM).toISOString().slice(11, 16).replace(":", ".");
 
-export interface BeliUji { id: number; pada: number; handle: string; chain: string; ca: string; simbol: string | null; usd: number | null; mc: number | null }
+export interface BeliUji { id: number; pada: number; handle: string; chain: string; ca: string; simbol: string | null; usd: number | null; mc: number | null; mcAlert?: number | null }
+
+/** MC alert copyfomo kadang salah (8 Okt 2026: MONTY $2,58M padahal ±$56rb, CA benar). Suplai tersirat = mcap ÷ harga harus sama untuk alert lain pada CA yang sama;
+ *  bila beda > 3× dari median suplai alert lain → MC dihitung ulang dari harga alert × suplai median itu. FUNGSI MURNI. */
+export function koreksiMcAlert(harga: number | null, mc: number | null, lain: Array<{ harga: number | null; mc: number | null }>): { mc: number | null; dikoreksi: boolean } {
+  if (!harga || !mc || !(harga > 0) || !(mc > 0)) return { mc, dikoreksi: false };
+  const sup = lain.filter((x) => x.harga && x.mc && x.harga > 0 && x.mc > 0).map((x) => x.mc! / x.harga!).sort((a, b) => a - b);
+  if (!sup.length) return { mc, dikoreksi: false };
+  const med = sup[Math.floor(sup.length / 2)]!;
+  const rasio = mc / harga / med;
+  return rasio > 3 || rasio < 1 / 3 ? { mc: harga * med, dikoreksi: true } : { mc, dikoreksi: false };
+}
 export interface Pendukung { nama: string; jenis: "inti" | "uji" | "wallet" | "lain"; pada: number; usd: number | null; mc: number | null }
 
 /** Grup uji: 1 = 🧪 TEST TRADER INTI (7 Okt), 2 = 🧪² TEST TRADER INTI 2 (8 Okt). */
@@ -41,7 +52,7 @@ export function susunKartuUji(b: BeliUji, pendukung: Pendukung[], now: number, s
   const nInti = pendukung.filter((p) => p.jenis === "inti").length;
   return [
     susulan ? `➕ <b>PENDUKUNG · ${grup === 2 ? "TEST TRADER INTI 2" : "TEST TRADER INTI"} · $${esc(String(b.simbol ?? "?").toUpperCase())}</b> · ${esc(b.chain.toUpperCase())}` : `${JUDUL[grup]} · $${esc(String(b.simbol ?? "?").toUpperCase())}</b> · ${esc(b.chain.toUpperCase())}${b.mc ? ` · MC ${usd(b.mc)}` : ""}`,
-    `<b>${esc(b.handle)}</b> ${grup === 2 ? "🧪²" : "🧪"} membeli ${usd(b.usd)}${b.mc ? ` di MC ${usd(b.mc)}` : ""} · ${jamWib(b.pada)} WIB (${Math.max(0, Math.round((now - b.pada) / MNT))} mnt lalu)`,
+    `<b>${esc(b.handle)}</b> ${grup === 2 ? "🧪²" : "🧪"} membeli ${usd(b.usd)}${b.mc ? ` di MC ${usd(b.mc)}` : ""}${b.mcAlert ? ` <i>(alert menulis ${usd(b.mcAlert)} — keliru, dikoreksi dari harga)</i>` : ""} · ${jamWib(b.pada)} WIB (${Math.max(0, Math.round((now - b.pada) / MNT))} mnt lalu)`,
     pendukung.length ? `🤝 <b>Pendukung (${pendukung.length}${nInti ? `, ${nInti} trader inti ★` : ""}):</b>\n${baris.join("\n")}${pendukung.length > 8 ? `\n… +${pendukung.length - 8} lagi` : ""}` : "🤝 Pendukung: belum ada trader lain yang membeli token ini",
     `<code>${b.ca}</code>`,
     grup === 2 ? "<i>🧪² trader Fomo > 18rb follower — masih diuji, hasilnya diukur di tab Performa. DATA, bukan saran beli.</i>" : "<i>🧪 calon trader inti — masih diuji, hasilnya diukur di tab Performa. DATA, bukan saran beli.</i>",
@@ -80,7 +91,7 @@ export function traderUjiTick(now = Date.now(), db: Database.Database = getDb(),
   const kursorAda = kvGet(`${p0}_kursor`);
   if (kursorAda === null) { kvSet(`${p0}_kursor`, String((db.prepare("SELECT MAX(id) m FROM kol_alert").get() as { m: number | null }).m ?? 0)); return out; }
   const kursor = Number(kursorAda);
-  const baru = db.prepare("SELECT id, pada, handle, chain, ca, symbol, size_usd, mcap_usd FROM kol_alert WHERE id > ? AND arah IN ('beli','buy') AND ca IS NOT NULL AND chain IS NOT NULL ORDER BY id LIMIT 500").all(kursor) as Array<{ id: number; pada: number; handle: string; chain: string; ca: string; symbol: string | null; size_usd: number | null; mcap_usd: number | null }>;
+  const baru = db.prepare("SELECT id, pada, handle, chain, ca, symbol, size_usd, mcap_usd, harga FROM kol_alert WHERE id > ? AND arah IN ('beli','buy') AND ca IS NOT NULL AND chain IS NOT NULL ORDER BY id LIMIT 500").all(kursor) as Array<{ id: number; pada: number; handle: string; chain: string; ca: string; symbol: string | null; size_usd: number | null; mcap_usd: number | null; harga: number | null }>;
   let maks = kursor;
   const jam = kvGetJson<number[]>(`${p0}_jam`, []).filter((t) => now - t < JAM);
   const status = kvGetJson<Record<string, { pertama: number; n: number; kirim: number; handle: string; simbol: string | null; usd: number | null; mc: number | null; chain: string; ca: string; pada: number }>>(`${p0}_token`, {});
@@ -90,10 +101,12 @@ export function traderUjiTick(now = Date.now(), db: Database.Database = getDb(),
     const kunci = `${r.chain}|${r.chain === "solana" ? r.ca : r.ca.toLowerCase()}`;
     if (status[kunci]) continue; // kartu pertama per token (calon lain yang membeli token ini jadi pendukung di kartu susulan)
     if (jam.length >= cfg.maksKartuPerJam) continue;
-    const b: BeliUji = { id: r.id, pada: r.pada, handle: r.handle, chain: r.chain, ca: r.ca, simbol: r.symbol, usd: r.size_usd, mc: r.mcap_usd };
+    const lain = db.prepare("SELECT harga, mcap_usd mc FROM kol_alert WHERE ca = ? AND id <> ? AND arah IN ('beli','buy') AND harga > 0 AND mcap_usd > 0 LIMIT 20").all(r.ca, r.id) as Array<{ harga: number | null; mc: number | null }>;
+    const kor = koreksiMcAlert(r.harga, r.mcap_usd, lain);
+    const b: BeliUji = { id: r.id, pada: r.pada, handle: r.handle, chain: r.chain, ca: r.ca, simbol: r.symbol, usd: r.size_usd, mc: kor.mc, mcAlert: kor.dikoreksi ? r.mcap_usd : null };
     const p = cariPendukung(db, r.chain, r.ca, r.handle, r.pada + 1, inti, uji);
     notifyPipa(topik, denganTautan(r.chain, r.ca, susunKartuUji(b, p, now, false, grup)));
-    status[kunci] = { pertama: r.pada, n: p.length, kirim: now, handle: r.handle, simbol: r.symbol, usd: r.size_usd, mc: r.mcap_usd, chain: r.chain, ca: r.ca, pada: r.pada };
+    status[kunci] = { pertama: r.pada, n: p.length, kirim: now, handle: r.handle, simbol: r.symbol, usd: r.size_usd, mc: kor.mc, chain: r.chain, ca: r.ca, pada: r.pada };
     jam.push(now); out.kartu++;
   }
   // susulan: pendukung baru bergabung ≤ 2 jam sejak beli pertama, jeda ≥ 10 mnt per token
