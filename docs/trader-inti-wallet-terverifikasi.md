@@ -74,5 +74,8 @@ File tambahan; daftar 7 Okt (`trader-inti-wallet-gmgn.md`) tidak diubah. Hanya a
 
 | resellcalendar | `DxM1hfY8FQ8dNGrucuJzhJcF8KRbjk8WBwrgKvQ9spPv` | solana | KUAT — 38/38 alert beli 6 hari cocok on-chain + label GMGN (X @ResellCalendar) |
 | resellcalendar | `0x8eaee4a0379e2e1f7faace70222255b437b7286e` | evm(bsc/base/robinhood/arc) | SEDANG — GMGN mengikat ke X @ResellCalendar (106rb follower); belum dicocokkan struk |
+| 397397 | `0xcbaea88c17888e3c7b84117bd6ebbdbf4f95b810` | evm(robinhood/bsc/base/arc) | KUAT — tape Fomo Robinhood (rh_tape) 133 transaksi atas nama 397397, 23 beli tercatat FW |
+| jotagezin | `0xc1d4b5e64473fd90bf0390a1e0b61876064fd503` | evm(robinhood/bsc/base/arc) | KUAT — tape Fomo Robinhood 308 transaksi, 60 beli tercatat FW |
+| loganlim_x | `0x8224c04a8f66557df682fd0581eb3724bd2bee07` | evm(robinhood/bsc/base/arc) | KUAT — tape Fomo Robinhood 1.358 transaksi, 64 beli tercatat FW |
 
-**Belum ada wallet berbukti:** 397397, chubbi230, degentodisciple, jotagezin, loganlim_x, lp1111, serta kadunabull (ditambah 7 Okt — kadunabull hanya `5CL72PwumJtL3QJysPe7qLtPXjLmnLxiNcRGHFTQq9eD` dari pilihan boss). Alamat lama mereka hanya 1 kecocokan, jangan dipakai.
+**Belum ada wallet berbukti (9 Okt):** degentodisciple, chubbi230, lp1111 — tidak ada di tape Fomo maupun pencarian GMGN; label GMGN `6Buy9u…` (DegenToDisciple) tidak punya satu transaksi pun di chain, jangan dipakai.
