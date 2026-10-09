@@ -77,5 +77,11 @@ File tambahan; daftar 7 Okt (`trader-inti-wallet-gmgn.md`) tidak diubah. Hanya a
 | 397397 | `0xcbaea88c17888e3c7b84117bd6ebbdbf4f95b810` | evm(robinhood/bsc/base/arc) | KUAT — tape Fomo Robinhood (rh_tape) 133 transaksi atas nama 397397, 23 beli tercatat FW |
 | jotagezin | `0xc1d4b5e64473fd90bf0390a1e0b61876064fd503` | evm(robinhood/bsc/base/arc) | KUAT — tape Fomo Robinhood 308 transaksi, 60 beli tercatat FW |
 | loganlim_x | `0x8224c04a8f66557df682fd0581eb3724bd2bee07` | evm(robinhood/bsc/base/arc) | KUAT — tape Fomo Robinhood 1.358 transaksi, 64 beli tercatat FW |
+| degentodisciple | `FVugAb5gWb6vz3zUppNoC5gWvbVA5xDGKnL9tTmTnxsU` | solana | KUAT — kartu resmi @copyfomo_bot (find a trader → wallet found), 10 Okt |
+| degentodisciple | `0xe3b95f920ec0452aad2aeaf83b01f2212fc82c9e` | evm(robinhood/bsc/base/arc) | KUAT — kartu resmi @copyfomo_bot (find a trader → wallet found), 10 Okt |
+| chubbi230 | `31nAKhDacwtF7WJAfpNBY5yziuboox6zcLhdmMRTNdyW` | solana | KUAT — kartu resmi @copyfomo_bot (find a trader → wallet found), 10 Okt |
+| chubbi230 | `0x8405a524d977d0998c8b585ad98d6edc41cdc943` | evm(robinhood/bsc/base/arc) | KUAT — kartu resmi @copyfomo_bot (find a trader → wallet found), 10 Okt |
+| lp1111 | `2FhGQ8XSxoeM8PFGg14QdkWGwdukyEoXa36Qags2m5uw` | solana | KUAT — kartu resmi @copyfomo_bot (find a trader → wallet found), 10 Okt |
+| lp1111 | `0x1fce5a5d5b00c8a8cd80e8bdc608ebf8eb17cd7e` | evm(robinhood/bsc/base/arc) | KUAT — kartu resmi @copyfomo_bot (find a trader → wallet found), 10 Okt |
 
-**Belum ada wallet berbukti (9 Okt):** degentodisciple, chubbi230, lp1111 — tidak ada di tape Fomo maupun pencarian GMGN; label GMGN `6Buy9u…` (DegenToDisciple) tidak punya satu transaksi pun di chain, jangan dipakai.
+**Semua trader inti sudah punya wallet berbukti (10 Okt).** Label GMGN `6Buy9u…` untuk DegenToDisciple tidak punya transaksi di chain — jangan dipakai.
