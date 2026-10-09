@@ -33,7 +33,7 @@ export interface BarisPerforma {
   id: number; chain: string; ca: string; simbol: string | null; jenis: string; jenis_semua: string | null; kartu_id: number | null; pada: number;
   harga_call: number | null; mc_call: number | null; call_dari: string | null; harga_puncak: number | null; mc_puncak: number | null; puncak_pada: number | null;
   harga_kini: number | null; mc_kini: number | null; kini_pada: number | null; bacaan_terakhir: number | null; x_puncak: number | null; x_kini: number | null;
-  tonggak: number; status: string; selesai_pada: number | null;
+  tonggak: number; status: string; selesai_pada: number | null; pair_call?: string | null;
 }
 
 // ───────────────────────────── fungsi murni ─────────────────────────────
@@ -100,12 +100,25 @@ export function susunKartuTonggak(it: ItemPerforma, kelipatan: number, now: numb
 
 // ───────────────────────────── job ─────────────────────────────
 const KURSOR = "performa_sinyal_kursor";
-type Kutipan = { harga: number; mc: number | null; simbol: string | null };
+type Kutipan = { harga: number; mc: number | null; simbol: string | null; pair?: string | null; liq?: number | null };
+// 10 Okt 2026 (boss: "leaderboard JUP puluhan ribu x padahal kenaikan ga segitu"): kutipan di bawah ambang ini bukan harga pasar yang sah
+// (pool debu / pair rusak). CHONK/AUTON tercatat harga sinyal ±5e-12 (MC 0) → miliaran x; JUPCAT puncak dari pair lain 5.711×.
+export const LIQ_MIN_KUTIPAN = 1_000, MC_MIN_SINYAL = 1_000;
+/** FUNGSI MURNI: kutipan berikut boleh dipakai? Pair sama = ya (selama likuiditas cukup); pair berganti = hanya bila harga ≤ 3× / ≥ ⅓ bacaan
+ *  terakhir (wajar saat token lulus ke DEX); baris lama tanpa pair_call = tolak lompatan > 50×. Hasil `pairBaru` = pair yang dikunci sesudahnya. */
+export function kutipanSah(r: { pair_call?: string | null; bacaan_terakhir: number | null; harga_call: number | null }, k: Kutipan): { sah: boolean; pairBaru: string | null } {
+  const acuan = r.bacaan_terakhir ?? r.harga_call;
+  if (!(k.harga > 0) || (k.liq ?? 0) < LIQ_MIN_KUTIPAN) return { sah: false, pairBaru: r.pair_call ?? null };
+  const rasio = acuan ? k.harga / acuan : 1;
+  if (!r.pair_call || !k.pair) return { sah: rasio <= 50 && rasio >= 1 / 50, pairBaru: r.pair_call ?? k.pair ?? null };
+  if (k.pair === r.pair_call) return { sah: true, pairBaru: r.pair_call };
+  return rasio <= 3 && rasio >= 1 / 3 ? { sah: true, pairBaru: k.pair } : { sah: false, pairBaru: r.pair_call };
+}
 async function kutipDs(chain: string, cas: string[]): Promise<Map<string, Kutipan>> {
   const out = new Map<string, Kutipan>();
   if (!cas.length) return out;
   const pairs = await fetchPairsForTokens(chain as Chain, cas, 10_000);
-  for (const p of pairs) if (p.priceUsd && p.priceUsd > 0) out.set(normCa(chain, p.address), { harga: p.priceUsd, mc: p.mcapUsd && p.mcapUsd > 0 ? p.mcapUsd : null, simbol: p.symbol ?? null });
+  for (const p of pairs) if (p.priceUsd && p.priceUsd > 0) out.set(normCa(chain, p.address), { harga: p.priceUsd, mc: p.mcapUsd && p.mcapUsd > 0 ? p.mcapUsd : null, simbol: p.symbol ?? null, pair: p.pairAddress ?? null, liq: p.liquidityUsd ?? null });
   return out;
 }
 
@@ -166,7 +179,7 @@ export async function kutipSinyal(db: Database.Database, now: number, kutip = ku
   for (const r of tempo) (perChain.get(r.chain) ?? perChain.set(r.chain, []).get(r.chain)!).push(r);
   const ubah = db.prepare(`UPDATE sinyal_performa SET simbol = COALESCE(simbol, @simbol), harga_call = @harga_call, mc_call = @mc_call, call_dari = @call_dari,
     harga_puncak = @harga_puncak, mc_puncak = @mc_puncak, puncak_pada = @puncak_pada, harga_kini = @harga_kini, mc_kini = @mc_kini, kini_pada = @kini_pada,
-    bacaan_terakhir = @bacaan_terakhir, x_puncak = @x_puncak, x_kini = @x_kini, tonggak = @tonggak, status = @status WHERE id = @id`);
+    bacaan_terakhir = @bacaan_terakhir, x_puncak = @x_puncak, x_kini = @x_kini, tonggak = @tonggak, status = @status, pair_call = @pair_call WHERE id = @id`);
   const ubahStatus = db.prepare("UPDATE sinyal_performa SET status = ? WHERE id = ?");
   let n = 0;
   for (const [chain, daftar] of perChain) {
@@ -180,12 +193,15 @@ export async function kutipSinyal(db: Database.Database, now: number, kutip = ku
       }
       if (r.status === "baru") {
         if (now - r.pada > 3 * MNT) { ubahStatus.run("tanpa_data", r.id); continue; } // terlambat dikutip → harga saat sinyal tidak diketahui
-        ubah.run({ id: r.id, simbol: k.simbol, harga_call: k.harga, mc_call: k.mc, call_dari: "live", harga_puncak: k.harga, mc_puncak: k.mc, puncak_pada: now,
+        if (k.mc === null || k.mc < MC_MIN_SINYAL || (k.liq ?? 0) < LIQ_MIN_KUTIPAN) continue; // harga sinyal tidak sah → coba lagi tick berikut (≤ 3 mnt)
+        ubah.run({ pair_call: k.pair ?? null, id: r.id, simbol: k.simbol, harga_call: k.harga, mc_call: k.mc, call_dari: "live", harga_puncak: k.harga, mc_puncak: k.mc, puncak_pada: now,
           harga_kini: k.harga, mc_kini: k.mc, kini_pada: now, bacaan_terakhir: k.harga, x_puncak: 1, x_kini: 1, tonggak: 0, status: "aktif" });
         n++; continue;
       }
+      const sah = kutipanSah(r, k);
+      if (!sah.sah) continue; // pair lain / pool debu: bacaan diabaikan, puncak tidak ikut rusak
       const s = langkahHarga(r, k.harga, k.mc, now);
-      ubah.run({ id: r.id, simbol: k.simbol, harga_call: r.harga_call, mc_call: r.mc_call, call_dari: r.call_dari, harga_puncak: s.harga_puncak, mc_puncak: s.mc_puncak,
+      ubah.run({ pair_call: sah.pairBaru, id: r.id, simbol: k.simbol, harga_call: r.harga_call, mc_call: r.mc_call, call_dari: r.call_dari, harga_puncak: s.harga_puncak, mc_puncak: s.mc_puncak,
         puncak_pada: s.puncak_pada, harga_kini: s.harga_kini, mc_kini: s.mc_kini, kini_pada: s.kini_pada, bacaan_terakhir: s.bacaan_terakhir, x_puncak: s.x_puncak,
         x_kini: s.x_kini, tonggak: s.tonggak, status: "aktif" });
       if (s.tonggakBaru) catatTonggak(db, r, s.tonggakBaru, now, s.x_puncak, true);
@@ -205,6 +221,12 @@ export async function performaSinyalTick(now = Date.now()): Promise<void> {
     db.prepare("UPDATE sinyal_performa SET status = 'tanpa_data', selesai_pada = NULL WHERE harga_call IS NULL AND status IN ('isi_balik', 'selesai')").run();
     kvSet("performa_tanpa_gmgn", "1");
   }
+  // sekali (10 Okt 2026): baris yang harga sinyalnya tidak sah (MC < $1rb) atau puncaknya lonjakan pair lain (puncak > 200× tetapi kini < 2×)
+  // = 'rusak' → tidak tampil di leaderboard/tonggak. Penyebab sudah diperbaiki (kutipanSah + pair_call).
+  if (kvGet("performa_rusak_v1") !== "1") {
+    const n = db.prepare("UPDATE sinyal_performa SET status = 'rusak' WHERE harga_call IS NOT NULL AND status <> 'rusak' AND (mc_call IS NULL OR mc_call < ? OR (x_puncak > 200 AND x_kini < 2))").run(MC_MIN_SINYAL).changes;
+    kvSet("performa_rusak_v1", "1"); logger.info({ n }, "performa: baris rusak ditandai");
+  }
   const nDaftar = daftarkanSinyal(db, now);
   const nKutip = await kutipSinyal(db, now);
   const nSelesai = db.prepare("UPDATE sinyal_performa SET status = 'selesai', selesai_pada = ? WHERE status = 'aktif' AND pada <= ?").run(now, now - 24 * JAM).changes
@@ -217,13 +239,13 @@ export type PeriodePerforma = "hari" | "24j" | "7h";
 export function sejakPeriode(p: PeriodePerforma, now: number): number { return p === "hari" ? awalHariWib(now) : now - (p === "24j" ? 24 : 7 * 24) * JAM; }
 export function bacaPerforma(o: { periode: PeriodePerforma; chain?: string; jenis?: string; limit?: number }, db: Database.Database = getDb(), now = Date.now()) {
   const sejak = sejakPeriode(o.periode, now);
-  const syarat = ["pada >= ?", "status <> 'tanpa_data'"], nilai: unknown[] = [sejak];
+  const syarat = ["pada >= ?", "status NOT IN ('tanpa_data', 'rusak')"], nilai: unknown[] = [sejak];
   if (o.chain) { syarat.push("chain = ?"); nilai.push(o.chain); }
   if (o.jenis) { syarat.push("instr(jenis_semua, ?) > 0"); nilai.push(`"${o.jenis}"`); }
   const rows = db.prepare(`SELECT * FROM sinyal_performa WHERE ${syarat.join(" AND ")} ORDER BY pada DESC`).all(...nilai) as BarisPerforma[];
   const { ringkas, top } = ringkasPerforma(rows, 10);
   const tonggak = db.prepare(`SELECT t.id tid, t.pada tpada, t.kelipatan, p.* FROM sinyal_tonggak t JOIN sinyal_performa p ON p.id = t.performa_id
-    WHERE t.pada >= ?${o.chain ? " AND p.chain = ?" : ""}${o.jenis ? " AND instr(p.jenis_semua, ?) > 0" : ""} ORDER BY t.pada DESC LIMIT 30`)
+    WHERE t.pada >= ? AND p.status <> 'rusak'${o.chain ? " AND p.chain = ?" : ""}${o.jenis ? " AND instr(p.jenis_semua, ?) > 0" : ""} ORDER BY t.pada DESC LIMIT 30`)
     .all(...[sejak, ...(o.chain ? [o.chain] : []), ...(o.jenis ? [`"${o.jenis}"`] : [])]) as Array<BarisPerforma & { tid: number; tpada: number; kelipatan: number }>;
   return {
     pada: now, periode: o.periode, sejak, ringkas, top,

@@ -6,7 +6,7 @@ import Database from "better-sqlite3";
 import { getConfig, loadConfig } from "../config.js";
 import { _pakaiDbUntukUji, jalankanMigrasiKe } from "../db/database.js";
 import { catatKartu, _resetKartuLogUntukUji } from "../belajar/kartuLog.js";
-import { awalHariWib, bacaPerforma, daftarkanSinyal, kutipSinyal, langkahHarga, ringkasPerforma, tonggakDari, type BarisPerforma } from "../belajar/performaSinyal.js";
+import { awalHariWib, bacaPerforma, daftarkanSinyal, kutipanSah, kutipSinyal, langkahHarga, ringkasPerforma, tonggakDari, type BarisPerforma } from "../belajar/performaSinyal.js";
 import { dengarSiaran } from "../util/siaran.js";
 import { buatKunciApi, _resetApiLuarUntukUji } from "../dashboard/apiLuar.js";
 
@@ -49,7 +49,7 @@ ok("daftar: 2 sinyal (AAA early+conviction digabung, forensik tidak), CCC terlam
   && JSON.parse(baris[0]!.jenis_semua!).join(",") === "early,conviction" && baris[1]!.status === "tanpa_data", baris.map((r) => [r.ca, r.status, r.jenis_semua]));
 ok("daftar ulang: tidak dobel", daftarkanSinyal(d, T + 1000) === 0 && (d.prepare("SELECT COUNT(*) n FROM sinyal_performa").get() as { n: number }).n === 2);
 const harga: Record<string, number> = { [SOL1]: 0.001 };
-const kutip = async (_c: string, cas: string[]) => new Map(cas.filter((c) => harga[c]).map((c) => [c, { harga: harga[c]!, mc: harga[c]! * 1e9 * 30, simbol: "AAA" }]));
+const kutip = async (_c: string, cas: string[]) => new Map(cas.filter((c) => harga[c]).map((c) => [c, { harga: harga[c]!, mc: harga[c]! * 1e9 * 30, simbol: "AAA", pair: "PAIR1", liq: 50_000 }]));
 const siar: unknown[] = [];
 const lepas = dengarSiaran((p) => { if (p.jenis === "tonggak") siar.push(p); });
 await kutipSinyal(d, T, kutip);
@@ -85,6 +85,14 @@ ok("/api/luar/v1/performa: ringkas, top (tautan referral), tonggak, semua, catat
 const tgl = await app.inject({ method: "GET", url: "/api/luar/v1/performa/tonggak", headers: { "x-api-key": kunci } });
 ok("/api/luar/v1/performa/tonggak → 1 tonggak dengan kelipatan & mcCall", tgl.statusCode === 200 && JSON.parse(tgl.body).n === 1 && JSON.parse(tgl.body).data.every((t: { kelipatan: number; mcCall: unknown }) => t.kelipatan >= 2 && "mcCall" in t), tgl.body.slice(0, 300));
 ok("periode salah → 400", (await app.inject({ method: "GET", url: "/api/luar/v1/performa?periode=bulan", headers: { "x-api-key": kunci } })).statusCode === 400);
+
+// 10 Okt 2026: kutipan tidak sah (JUPCAT/CHONK) — pool debu, pair lain melompat, baris lama
+const rr = { pair_call: "PAIR1", bacaan_terakhir: 0.000151, harga_call: 0.000151 };
+ok("kutipanSah: pair sama + likuiditas cukup → sah", kutipanSah(rr, { harga: 0.0002, mc: 2e5, simbol: null, pair: "PAIR1", liq: 20_000 }).sah);
+ok("kutipanSah: likuiditas < $1rb → ditolak", !kutipanSah(rr, { harga: 0.0002, mc: 2e5, simbol: null, pair: "PAIR1", liq: 500 }).sah);
+ok("kutipanSah: pair lain melompat 5.711× (JUPCAT) → ditolak, pair tetap", (() => { const h = kutipanSah(rr, { harga: 0.8624, mc: 8.6e8, simbol: null, pair: "PAIR_LAIN", liq: 9_000 }); return !h.sah && h.pairBaru === "PAIR1"; })());
+ok("kutipanSah: pair berganti wajar (lulus DEX, harga 1,5×) → sah, pair baru dikunci", (() => { const h = kutipanSah(rr, { harga: 0.000226, mc: 2.3e5, simbol: null, pair: "PAIR_DEX", liq: 30_000 }); return h.sah && h.pairBaru === "PAIR_DEX"; })());
+ok("kutipanSah: baris lama tanpa pair_call, lompat > 50× → ditolak", !kutipanSah({ pair_call: null, bacaan_terakhir: 0.0001, harga_call: 0.0001 }, { harga: 0.02, mc: 2e7, simbol: null, pair: "X", liq: 9_000 }).sah);
 await app.close();
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);
