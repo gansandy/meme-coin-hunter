@@ -331,7 +331,8 @@ export async function buatApp() {
       let ok = false;
       if (h.startsWith("Basic ")) {
         const [u, ...p] = Buffer.from(h.slice(6), "base64").toString("utf8").split(":");
-        ok = samaAman(u ?? "", dash.pengguna ?? "") && samaAman(p.join(":"), dash.kataSandi!);
+        // 10 Okt 2026 (boss "ga bisa login" dari HP): username tidak peka huruf besar/kecil; spasi di ujung (keyboard HP/isi otomatis) diabaikan
+        ok = samaAman((u ?? "").trim().toLowerCase(), (dash.pengguna ?? "").trim().toLowerCase()) && samaAman(p.join(":").trim(), dash.kataSandi!.trim());
       }
       if (!ok) {
         reply.header("WWW-Authenticate", 'Basic realm="Meme Coin Hunter", charset="UTF-8"');
