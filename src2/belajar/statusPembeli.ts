@@ -20,6 +20,8 @@ export interface StatusPembeli {
 /** Status pembeli KOL per (chain, CA) untuk daftar kartu; kunci `${chain}|${ca}`. EVM dicocokkan tanpa beda huruf (indeks lower(ca)). */
 export function statusPembeliCa(db: Database.Database, daftar: Array<{ chain: string | null; ca: string | null }>): Map<string, StatusPembeli> {
   const out = new Map<string, StatusPembeli>();
+  let keluarOnchain: Record<string, number> = {};
+  try { const r = db.prepare("SELECT value FROM kv WHERE key = 'keluar_onchain'").get() as { value: string } | undefined; if (r) keluarOnchain = JSON.parse(r.value); } catch { /* tabel kv opsional */ }
   const beliSol = db.prepare("SELECT DISTINCT handle FROM kol_alert WHERE ca = ? AND chain = ? AND arah IN ('beli','buy')");
   const jualSol = db.prepare("SELECT handle, pada, teks FROM kol_alert WHERE ca = ? AND chain = ? AND arah IN ('jual','sell')");
   const beliEvm = db.prepare("SELECT DISTINCT handle FROM kol_alert WHERE lower(ca) = ? AND chain = ? AND arah IN ('beli','buy')");
@@ -36,6 +38,8 @@ export function statusPembeliCa(db: Database.Database, daftar: Array<{ chain: st
     const sisa = sisaBagKol(jual.map((r) => ({ handle: r.handle, pada: r.pada, porsi: infoJualAlert(r.teks).porsi })));
     let habis = 0, sebagian = 0, pegang = 0;
     for (const h of pembeli) {
+      // 11 Okt 2026: saldo on-chain wallet terverifikasi = 0 (job status-onchain) → KELUAR walau copyfomo tak mengirim alert jual
+      if (keluarOnchain[`${ca}|${h}`]) { habis++; continue; }
       if (!sisa.has(h)) pegang++;
       else { const s = sisa.get(h)!; if (s !== null && s <= 0.02) habis++; else sebagian++; }
     }

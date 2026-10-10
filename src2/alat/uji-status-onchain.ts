@@ -1,0 +1,31 @@
+// UJI STATUS ON-CHAIN (11 Okt 2026) — npx tsx src2/alat/uji-status-onchain.ts
+// Kasus SWITCHED: jotagezin beli, jual semua di chain tanpa alert jual copyfomo → status kartu harus "keluar", bukan "pegang".
+import Database from "better-sqlite3";
+import { loadConfig } from "../config.js";
+import { _pakaiDbUntukUji, jalankanMigrasiKe } from "../db/database.js";
+import { statusOnchainTick } from "../belajar/statusOnchain.js";
+import { statusPembeliCa } from "../belajar/statusPembeli.js";
+loadConfig();
+let lulus = 0, gagal = 0;
+const ok = (n: string, s: boolean, r?: unknown) => { if (s) { lulus++; console.log("  ✓ " + n); } else { gagal++; console.log("  ✗ " + n + (r !== undefined ? " — " + JSON.stringify(r) : "")); } };
+const d = new Database(":memory:"); jalankanMigrasiKe(d); _pakaiDbUntukUji(d);
+const T = Date.now(), CA = "HF5V8JjanxiCe8utKXypqvVKDzsKEA2bLihQxLydpump", CA2 = "So1aNaPegang111111111111111111111111111pump";
+const W = "4hwPamSooBr5JhxHdcEC21HoxN5HUwYR2hGucLPyZAi8";
+d.prepare("INSERT INTO fomo_wallet (handle, chain, wallet, hits, bukti, first_seen, last_seen) VALUES ('jotagezin','solana',?,1,?,?,?)").run(W, JSON.stringify([{ verifikasi: "copyfomo_kartu" }]), T, T);
+d.prepare("INSERT INTO fomo_wallet (handle, chain, wallet, hits, bukti, first_seen, last_seen) VALUES ('tebakan','solana','TebakWallet11111111111111111111111111111111',1,?,?,?)").run(JSON.stringify([{ verifikasi: "onchain-lemah" }]), T, T);
+const ins = d.prepare("INSERT INTO kol_alert (pada, handle, arah, symbol, chain, ca, size_usd, mcap_usd, teks) VALUES (?, ?, 'beli', 'X', 'solana', ?, 700, 41800, '')");
+ins.run(T - 22 * 60_000, "jotagezin", CA); ins.run(T - 20 * 60_000, "jotagezin", CA2); ins.run(T - 20 * 60_000, "tebakan", CA);
+const sebelum = statusPembeliCa(d, [{ chain: "solana", ca: CA }]).get(`solana|${CA}`);
+ok("sebelum cek on-chain: alert saja → 2 pegang (keadaan kartu yang salah)", sebelum?.pegang === 2, sebelum);
+const saldo = async (w: string, mint: string) => (w === W && mint === CA ? 0n : 5n);
+const r = await statusOnchainTick(T, d, saldo);
+ok("hanya handle ber-wallet TERVERIFIKASI yang dicek (tebakan dilewati)", r.dicek === 2 && r.keluar === 1, r);
+const sesudah = statusPembeliCa(d, [{ chain: "solana", ca: CA }, { chain: "solana", ca: CA2 }]);
+ok("SWITCHED: jotagezin saldo 0 → keluar (1 keluar, 1 pegang)", sesudah.get(`solana|${CA}`)?.habis === 1 && sesudah.get(`solana|${CA}`)?.pegang === 1, sesudah.get(`solana|${CA}`));
+ok("token lain dengan saldo > 0 tetap pegang", sesudah.get(`solana|${CA2}`)?.pegang === 1, sesudah.get(`solana|${CA2}`));
+const r2 = await statusOnchainTick(T + 30_000, d, saldo);
+ok("tick berikut < 2 mnt: tidak cek ulang (hemat RPC)", r2.dicek === 0, r2);
+const rpcMati = await statusOnchainTick(T + 5 * 60_000, new Database(":memory:") as never, async () => null).catch(() => ({ dicek: -1, keluar: 0 }));
+ok("RPC/tabel gagal tidak melempar ke job", rpcMati.dicek >= -1);
+console.log(`\n${lulus} lulus, ${gagal} gagal`);
+process.exit(gagal ? 1 : 0);

@@ -70,6 +70,8 @@ async function main(): Promise<void> {
     registerJob("trader-uji", () => 60_000, async () => { const { traderUjiTick } = await import("./belajar/traderUji.js"); traderUjiTick(); });
     // 🧪² TEST TRADER INTI 2 (8 Okt 2026): trader Fomo > 18rb follower, mesin sama dengan trader-uji. Hanya data.
     registerJob("trader-uji2", () => 60_000, async () => { const { traderUjiTick } = await import("./belajar/traderUji.js"); traderUjiTick(Date.now(), undefined, 2); });
+    // STATUS ON-CHAIN (11 Okt 2026, boss: kartu bilang "masih pegang" padahal trader sudah jual tanpa alert copyfomo): saldo wallet terverifikasi.
+    registerJob("status-onchain", () => 60_000, async () => { const { statusOnchainTick } = await import("./belajar/statusOnchain.js"); await statusOnchainTick(); });
     registerJob("konfluensi-top", () => 60_000, async () => {
       const { konfluensiTopTick } = await import("./belajar/konfluensiTop.js");
       const b = await import("./telegram/bot.js");
