@@ -83,5 +83,8 @@ File tambahan; daftar 7 Okt (`trader-inti-wallet-gmgn.md`) tidak diubah. Hanya a
 | chubbi230 | `0x8405a524d977d0998c8b585ad98d6edc41cdc943` | evm(robinhood/bsc/base/arc) | KUAT — kartu resmi @copyfomo_bot (find a trader → wallet found), 10 Okt |
 | lp1111 | `2FhGQ8XSxoeM8PFGg14QdkWGwdukyEoXa36Qags2m5uw` | solana | KUAT — kartu resmi @copyfomo_bot (find a trader → wallet found), 10 Okt |
 | lp1111 | `0x1fce5a5d5b00c8a8cd80e8bdc608ebf8eb17cd7e` | evm(robinhood/bsc/base/arc) | KUAT — kartu resmi @copyfomo_bot (find a trader → wallet found), 10 Okt |
+| jotagezin | `4hwPamSooBr5JhxHdcEC21HoxN5HUwYR2hGucLPyZAi8` | solana | KUAT — kartu resmi @copyfomo_bot (find a trader → wallet found), 11 Okt; EVM di kartu sama dengan EVM terverifikasi |
+| 397397 | `5dB6rj9CoXMLQCAymoC5UXCb1LtFjbM5rbut3MNuj9Q` | solana | KUAT — kartu resmi @copyfomo_bot (find a trader → wallet found), 11 Okt; EVM di kartu sama dengan EVM terverifikasi |
+| loganlim_x | `JDFDma1TMb1tWNFY1pruwCsHBybMdzwxveythZB2dcaG` | solana | KUAT — kartu resmi @copyfomo_bot (find a trader → wallet found), 11 Okt; EVM di kartu sama dengan EVM terverifikasi |
 
-**Semua trader inti sudah punya wallet berbukti (10 Okt).** Label GMGN `6Buy9u…` untuk DegenToDisciple tidak punya transaksi di chain — jangan dipakai.
+**Semua 39 trader inti sudah punya wallet Solana + EVM berbukti (11 Okt), semuanya di grup 🌈 TraderInti GMGN boss.** Label GMGN `6Buy9u…` untuk DegenToDisciple tidak punya transaksi di chain — jangan dipakai.
