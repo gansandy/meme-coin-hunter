@@ -164,6 +164,18 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
           ?? (db.prepare("SELECT symbol FROM tokens WHERE chain = ? AND address = ? AND symbol IS NOT NULL LIMIT 1").get(r.chain, r.ca) as { symbol: string } | undefined)?.symbol ?? null;
       } catch { /* tabel opsional */ }
     }
+    if (!sym && r.chain === "solana") {
+      // langsung dari node (Helius DAS getAsset: metadata on-chain Metaplex/Token-2022)
+      try {
+        const { urlRpcSolana } = await import("../dagang/solanaRpc.js");
+        const url = urlRpcSolana().find((u) => u.includes("helius")) ?? urlRpcSolana()[0];
+        if (url) {
+          const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getAsset", params: { id: r.ca } }), signal: AbortSignal.timeout(8000) });
+          const j = (await res.json()) as { result?: { content?: { metadata?: { symbol?: string } }; token_info?: { symbol?: string } } };
+          sym = j.result?.content?.metadata?.symbol?.trim() || j.result?.token_info?.symbol?.trim() || null;
+        }
+      } catch { /* node gagal */ }
+    }
     if (!sym) {
       try { const { fetchPairsForTokens } = await import("../collectors/dexscreener.js"); sym = (await fetchPairsForTokens(r.chain as never, [r.ca], 60_000))[0]?.symbol ?? null; } catch { /* DexScreener gagal */ }
     }
