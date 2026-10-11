@@ -12,6 +12,7 @@
 import { getDb, kvGet, kvSet, kvGetJson, kvSetJson } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { notifyPipa } from "../events.js";
+import { cekHoneypotEvm, sisipHoneypot } from "./honeypotRh.js";
 import { denganTautan } from "../pipa/kartu.js";
 import { saring, teksStatusSaringan, type AktifConviction, type HasilSaringan } from "./conviction.js";
 import { bacaRaporKol } from "./kolRapor.js";
@@ -206,7 +207,9 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
       // ⛔ wallet rugger daftar boss (3 Okt 2026): top trader GMGN dari saringan (bila jalan) + jejak DB — peringatan, bukan penolakan
       peringatanBahaya: peringatanBahayaKartu(db, r.chain, r.ca, { top: s?.traders ?? [] }),
     });
-    notifyPipa("topTier", denganTautan(r.chain, r.ca, teks));
+    // 12 Okt 2026 (boss: UNS/LUCIA honeypot): cek on-chain Robinhood sebelum kartu dikirim
+    const hp = await cekHoneypotEvm(r.chain, r.ca, nowMs).catch(() => null);
+    notifyPipa("topTier", denganTautan(r.chain, r.ca, sisipHoneypot(teks, hp)));
     // 4 Okt 2026: antre analisis 🧭 FUNDAMENTAL (job `fundamental`, ≤ maksPerJam). 5 Okt: lewat pemilih (MC ≥ $50 rb, prioritas, terbaru dulu)
     try {
       const p = (await import("./fundamentalPilih.js")).antreFundamentalPilih({ chain: r.chain, ca: r.ca, mc: mcKini ?? null, pilihanBoss: !!pilihanPemilik || wallets.some((w) => w.sumber === "pilihan"),

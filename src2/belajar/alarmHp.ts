@@ -26,6 +26,7 @@ export function susunAlarm(topik: string, pesan: string, jenisAlarm: string[]): 
 export function kirimAlarmHp(topik: string, pesan: string): void {
   const c = getConfig().alarmHp;
   if (!c.aktif || !c.topik) return;
+  if (pesan.includes("HONEYPOT?")) return; // 12 Okt 2026: token honeypot on-chain tidak membunyikan alarm
   const isi = susunAlarm(topik, pesan, c.jenis);
   if (!isi) return;
   void fetch(c.server, {

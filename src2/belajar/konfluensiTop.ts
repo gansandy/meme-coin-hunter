@@ -8,6 +8,7 @@ import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb, kvGet, kvGetJson, kvSetJson } from "../db/database.js";
 import { notifyPipa } from "../events.js";
+import { cekHoneypotEvm, sisipHoneypot } from "./honeypotRh.js";
 import { logger } from "../util/logger.js";
 import { REF_GMGN, slugGmgn } from "../util/gmgnTautan.js";
 import { infoJualAlert, sisaBagKol } from "./conviction.js";
@@ -169,7 +170,11 @@ export async function konfluensiTopTick(p: PengirimPin | null, now = Date.now())
   let kartu = 0;
   for (const k of h.daftar) {
     const lama = status[k.ca] ?? 0;
-    if (!awal && k.pembeli.length > lama) { notifyPipa(cfg.topik, susunKartuKonfluensiTop(k, lama)); kartu++; }
+    if (!awal && k.pembeli.length > lama) {
+      const hp = k.chain ? await cekHoneypotEvm(k.chain, k.ca, now).catch(() => null) : null; // 12 Okt 2026: honeypot on-chain RH
+      const kartuTeks = susunKartuKonfluensiTop(k, lama);
+      notifyPipa(cfg.topik, sisipHoneypot(kartuTeks, hp)); kartu++;
+    }
     status[k.ca] = Math.max(lama, k.pembeli.length);
   }
   const ada = new Set(h.daftar.map((k) => k.ca));
