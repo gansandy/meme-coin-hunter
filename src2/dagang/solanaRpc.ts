@@ -148,7 +148,7 @@ interface TxParsed {
 export async function ringkasTxSolana(signature: string, wallet: string, mint: string): Promise<RingkasTxSolana | null> {
   let tx: TxParsed | null;
   try {
-    tx = await rpcSolana<TxParsed | null>("getTransaction", [signature, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 }]);
+    tx = await rpcSolana<TxParsed | null>("getTransaction", [signature, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 1 }]);
   } catch {
     return null;
   }

@@ -223,7 +223,7 @@ async function ambilTx(signature: string): Promise<TxParsedSol | null> {
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getTransaction", params: [signature, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 }] }),
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getTransaction", params: [signature, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 1 }] }),
         signal: AbortSignal.timeout(12_000),
       });
       const j = (await res.json()) as { result?: TxParsedSol | null; error?: { message?: string } };
