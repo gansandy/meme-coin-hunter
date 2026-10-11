@@ -2974,6 +2974,14 @@ export const ConfigSchema = z.object({
   // 🤝 KONFLUENSI TOP TRADER (5 Okt 2026, boss: "konfluensi top trader … di pin di group … buatkan group 1 lagi di sinyal terbaru") —
   // belajar/konfluensiTop.ts, job "konfluensi-top" 60 dtk: ≥ minTrader top trader (★ trader inti ∪ tambahan) beli CA yang sama dalam
   // jamJendela (alert copyfomo, semua chain) → kartu di topik + pesan daftar TER-PIN di topik itu (diedit, ≥ editJedaDetik antar edit). Hanya data.
+  // 📳 ALARM HP (12 Okt 2026, boss): kartu awal top tier / conviction / konfluensi top → aplikasi ntfy prioritas 5 (getar + bunyi keras)
+  alarmHp: z.object({
+    aktif: z.boolean().default(false),
+    server: z.string().default("https://ntfy.sh"),
+    topik: z.string().default(""),
+    prioritas: z.number().int().min(1).max(5).default(5),
+    jenis: z.array(z.string()).default(["top_tier", "conviction", "konfluensi_top"]),
+  }).default({ aktif: false, server: "https://ntfy.sh", topik: "", prioritas: 5, jenis: ["top_tier", "conviction", "konfluensi_top"] }),
   konfluensiTop: z.object({
     aktif: z.boolean().default(true),
     tambahan: z.array(z.string()).default(["rodotfun", "cryptojuggler3"]),

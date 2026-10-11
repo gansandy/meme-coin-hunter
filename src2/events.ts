@@ -2,6 +2,7 @@
 // 3 Okt 2026: kartu topik (notifyPipa) & kartu penerima sinyal (notifySinyal) dicatat ke tabel kartu_log (belajar/kartuLog.ts) di titik
 // kirim ini — SESUDAH diserahkan ke handler, dalam try/catch: perilaku kirim tidak berubah dan gagal tulis log tidak menggagalkan kirim.
 import { catatKartu, type MetaKartu } from "./belajar/kartuLog.js";
+import { kirimAlarmHp } from "./belajar/alarmHp.js";
 
 function catatAman(topik: string, pesan: string, meta?: MetaKartu): void {
   if (meta?.tanpaLog) return; // bagian lanjutan kartu yang dipecah: satu kartu = satu baris log
@@ -84,4 +85,5 @@ export function notifyPipa(topik: string, pesan: string, meta?: MetaKartu): void
     Promise.resolve(fn(topik, pesan)).catch(() => {});
   }
   catatAman(topik, pesan, meta);
+  if (!meta?.tanpaLog) try { kirimAlarmHp(topik, pesan); } catch { /* alarm HP tidak boleh menggagalkan kirim */ }
 }
