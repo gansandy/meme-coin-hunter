@@ -5,6 +5,7 @@
 import { getConfig } from "../config.js";
 import { jenisDari, tanpaHtml } from "./kartuLog.js";
 import { logger } from "../util/logger.js";
+import { REF_GMGN, slugGmgn } from "../util/gmgnTautan.js";
 
 const JUDUL: Record<string, string> = { top_tier: "TOP TRADER", conviction: "CONVICTION", konfluensi_top: "KONFLUENSI TOP" };
 
@@ -14,7 +15,11 @@ export function susunAlarm(topik: string, pesan: string, jenisAlarm: string[]): 
   const judul = baris[0] ?? "";
   const jenis = jenisDari(topik, judul);
   if (!jenisAlarm.includes(jenis)) return null;
-  const click = pesan.match(/https:\/\/gmgn\.ai\/[^\s"'<>]+/)?.[0] ?? pesan.match(/https:\/\/[^\s"'<>]+/)?.[0];
+  // 12 Okt 2026 (boss: "Link gmgn mana?"): tautan token GMGN DISUSUN dari CA + chain kartu (dulu bisa tertangkap openapi.gmgn.ai)
+  const teksPolos = tanpaHtml(pesan);
+  const ca = teksPolos.match(/\b0x[0-9a-fA-F]{40}\b/)?.[0] ?? [...teksPolos.matchAll(/\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g)].map((m) => m[0]).pop();
+  const chain = judul.toLowerCase().match(/\b(solana|robinhood|bsc|base|ethereum|eth)\b/)?.[1] ?? (ca?.startsWith("0x") ? "robinhood" : "solana");
+  const click = pesan.match(/https:\/\/gmgn\.ai\/[a-z]+\/token\/[^\s"'<>]+/)?.[0] ?? (ca ? `https://gmgn.ai/${slugGmgn(chain)}/token/${REF_GMGN}_${ca}` : undefined);
   return { title: `${JUDUL[jenis] ?? jenis} · ${judul}`.slice(0, 200), message: baris.slice(1, 9).join("\n").slice(0, 1500) || judul, ...(click ? { click } : {}) };
 }
 
