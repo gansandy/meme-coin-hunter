@@ -100,7 +100,7 @@ export function hitungKonfluensiTop(db: Database.Database = getDb(), now = Date.
         }
       }
     }
-    tape = tape.filter((t) => !kawanan.has(t.ca.toLowerCase()) && (t.arah !== "beli" || (t.size_usd ?? 0) >= 450));
+    tape = tape.filter((t) => !kawanan.has(t.ca.toLowerCase())); // 12 Okt 2026 (boss: "kembalikan"): batas $450 dicabut
   }
   if (tape.length) alert.push(...tape), alert.sort((a, b) => a.pada - b.pada || (a.tape ? 1 : 0) - (b.tape ? 1 : 0));
   const stTok = db.prepare("SELECT mcap_usd FROM tokens WHERE chain = ? AND address = ?");
