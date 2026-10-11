@@ -175,6 +175,30 @@ export async function mulaiSesiPengguna(): Promise<boolean> {
     } catch (err) { logger.warn({ err: String(err) }, "Sesi pengguna: grup scan gagal dipasang (fitur mati, pembaca tetap jalan)"); }
 
     const chatAsingDicatat = new Set<string>();
+    // 11 Okt 2026 (boss: "di dalam group itu banyak pesan woi"): channel @sambelikanlabs (PHOENIX) ditemukan & di-join, tetapi
+    // Telegram TIDAK mengirim update NewMessage untuk channel itu (0 pesan sejak 5 Okt) → riwayat channel phoenix.chats DITARIK tiap
+    // 60 dtk (getMessages 30 terakhir) dan dicatat ke dm_pantau dengan format sama; UNIQUE(chat_id, msg_id) mencegah dobel.
+    const tarikChannel = async (): Promise<void> => {
+      const pc = getConfig().phoenix;
+      if (!pc.aktif || !klien) return;
+      for (const c of pc.chats.map((u) => u.replace(/^@/, "").toLowerCase())) {
+        try {
+          const ent = await klien.getEntity(c);
+          const pesan = await klien.getMessages(ent, { limit: 30 });
+          const st = getDb().prepare("INSERT OR IGNORE INTO dm_pantau (pada, dari, chat_id, msg_id, teks, ca_json, topik_id) VALUES (?, ?, ?, ?, ?, ?, NULL)");
+          let baru = 0;
+          for (const m of [...pesan].reverse()) {
+            const teks = m.message ?? "";
+            if (!teks) continue;
+            const r = st.run(Number(m.date) * 1000 || Date.now(), `${c}/?`, String(m.chatId ?? ""), m.id, teks.slice(0, 4000), JSON.stringify(ekstrakCa(teks)));
+            baru += r.changes;
+          }
+          if (baru) { kvSet(`sesi_chat_terakhir_${c}`, String(Date.now())); logger.info(`Sesi pengguna: tarik @${c} → ${baru} pesan baru`); }
+        } catch (err) { logger.warn({ err: String(err).slice(0, 120) }, `Sesi pengguna: tarik @${c} gagal`); }
+      }
+    };
+    void tarikChannel();
+    setInterval(() => { void tarikChannel(); }, 60_000);
     klien.addEventHandler(async (ev: NewMessageEvent) => {
       try {
         const msg = ev.message;
