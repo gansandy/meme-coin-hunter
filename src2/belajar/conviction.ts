@@ -637,7 +637,8 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     // bagus" untuk ambang 💎); jual sebagian tetap dihitung dengan label sebagian. Sama dengan gerbang early (statusJualToken).
     const posisi = ambilPosisi(db, chain, ca, nowMs - cfg.jendelaHari * 86_400_000);
     const stJual = statusJualToken(db, chain, ca, nowMs - cfg.jendelaHari * 86_400_000, posisi, nowMs);
-    const bagusSemua = [...feed.keys()].filter((k) => vonis.get(k)!.vonis === "BAGUS");
+    // 11 Okt 2026 (boss: "trader inti tidak perlu dihitung. harus diloloskan"): trader inti ★ (tidak diblokir) = pembeli BAGUS tanpa penilaian wallet
+    const bagusSemua = [...feed.keys()].filter((k) => vonis.get(k)!.vonis === "BAGUS" || (traderInti.has(k) && !blokir.has(k)));
     const bagusH = bagusSemua.filter((k) => !stJual.keluar.has(k));
     const sudahKeluar = bagusSemua.filter((k) => stJual.keluar.has(k)).map((k) => ({ handle: feed.get(k)!.nama, vonis: vonis.get(k)!, alasan: stJual.keluar.get(k)! }));
     if (cfg.wajibPembeliBagus && !bagusH.length) { hitungHari(bagusSemua.length ? "conviction_bagus_sudah_keluar" : "conviction_tanpa_bagus"); continue; }
