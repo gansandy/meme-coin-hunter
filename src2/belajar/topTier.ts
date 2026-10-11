@@ -148,6 +148,13 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
     }
     if (lebihAwal.get(r.ca, r.chain, h, r.pada - 120_000)) { kvSet(kunci, "lama"); continue; } // bukan beli pertama
     if (wallets.some((w) => sudahTopTier(r.chain, w.wallet, r.ca, nowMs))) { kvSet(kunci, "sudah ⭐"); continue; } // sudah dikirim jalur ⭐
+    // 12 Okt 2026 (boss: "judge hanya terbaca tx out bukan beli"): degentape bisa mencatat transaksi SPAM orang lain yang menyebut wallet
+    // trader (Judge: penanda tangan Fhbh1D…, saldo pr6spr tak berubah) sebagai beli. Solana: saldo token semua wallet trader = 0 → bukan beli.
+    if (r.chain === "solana" && r.sumber === "degentape" && wallets.length) {
+      const { saldoTokenSolana } = await import("../dagang/solanaRpc.js");
+      const saldo = await Promise.all(wallets.map((w) => saldoTokenSolana(w.wallet, r.ca).catch(() => null)));
+      if (saldo.every((x) => x === 0n)) { kvSet(kunci, "bukan beli on-chain"); continue; }
+    }
     kvSet(kunci, String(nowMs));
     out.baru++;
     if (jam.length >= cfg.maksKartuPerJam) continue;
