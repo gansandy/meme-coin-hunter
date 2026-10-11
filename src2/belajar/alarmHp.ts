@@ -25,6 +25,8 @@ export function kirimAlarmHp(topik: string, pesan: string): void {
   if (!isi) return;
   void fetch(c.server, {
     method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(10_000),
-    body: JSON.stringify({ topic: c.topik, priority: c.prioritas, tags: ["rotating_light"], ...isi }),
+    body: JSON.stringify({ topic: c.topik, priority: c.prioritas, tags: ["rotating_light"], ...isi,
+      // 12 Okt 2026 (boss: "ada link buka ca nya ke apps gmgnnya langsung"): tautan gmgn.ai dibuka aplikasi GMGN bila terpasang
+      ...(isi.click ? { actions: [{ action: "view", label: "Buka di GMGN", url: isi.click, clear: true }] } : {}) }),
   }).then((r) => { if (!r.ok) logger.warn(`alarm HP: ntfy ${r.status}`); }).catch((err) => logger.warn({ err: String(err) }, "alarm HP gagal"));
 }
