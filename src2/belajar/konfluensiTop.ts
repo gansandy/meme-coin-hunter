@@ -75,7 +75,7 @@ export function hitungKonfluensiTop(db: Database.Database = getDb(), now = Date.
   let tape: BarisAlert[] = [];
   try {
     tape = (db.prepare("SELECT ts_ms pada, handle, side, symbol, chain, token ca, usd size_usd, mcap mcap_usd FROM rh_tape WHERE ts_ms > ? AND handle IS NOT NULL AND token IS NOT NULL").all(now - jam * 3_600_000) as Array<BarisAlert & { side: string }>)
-      .map((t) => ({ ...t, arah: t.side === "sell" ? "jual" : "beli", chain: t.chain || "robinhood", teks: null, tape: true }));
+      .filter((t) => /^0x[0-9a-fA-F]{40}$/.test(t.ca) || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(t.ca)).map((t) => ({ ...t, arah: t.side === "sell" ? "jual" : "beli", chain: t.chain || "robinhood", teks: null, tape: true }));
   } catch { /* tabel rh_tape opsional (uji) */ }
   if (tape.length) alert.push(...tape), alert.sort((a, b) => a.pada - b.pada || (a.tape ? 1 : 0) - (b.tape ? 1 : 0));
   const stTok = db.prepare("SELECT mcap_usd FROM tokens WHERE chain = ? AND address = ?");
