@@ -18,7 +18,7 @@ export interface KonfluensiTop {
   ca: string; chain: string | null; chainTeks: string | null; sym: string | null;
   pertama: number; terakhir: number; pembeli: PembeliTop[]; mcAwal: number | null; mcKini: number | null; ubahPct: number | null;
 }
-interface BarisAlert { pada: number; handle: string; arah: string; symbol: string | null; chain: string | null; ca: string; size_usd: number | null; mcap_usd: number | null; teks: string | null }
+interface BarisAlert { pada: number; handle: string; arah: string; symbol: string | null; chain: string | null; ca: string; size_usd: number | null; mcap_usd: number | null; teks: string | null; tape?: boolean }
 
 /** Top trader: trader inti ∪ tambahan (huruf kecil). */
 export function setTopTrader(inti: string[], tambahan: string[]): Set<string> {
@@ -40,12 +40,14 @@ export function susunKonfluensiTop(alert: BarisAlert[], top: { has(handleKecil: 
     for (const r of beli) {
       const h = r.handle.toLowerCase();
       const p = pembeliMap.get(h);
-      if (p) p.usd += r.size_usd ?? 0;
+      // tape RH (rh_tape) mengulang baris posisi tiap ±50 mnt → hanya beli PERTAMA dihitung, tidak dijumlah
+      if (p) { if (!r.tape) p.usd += r.size_usd ?? 0; }
       else pembeliMap.set(h, { handle: r.handle, inti: inti.has(h), pertama: r.pada, usd: r.size_usd ?? 0, mc: r.mcap_usd, sisa: 1, jual: false });
     }
     if (pembeliMap.size < minTrader) continue;
-    const sisa = sisaBagKol(rows.filter((r) => r.arah === "jual" || r.arah === "sell").map((r) => ({ handle: r.handle, pada: r.pada, porsi: infoJualAlert(r.teks).porsi })));
+    const sisa = sisaBagKol(rows.filter((r) => (r.arah === "jual" || r.arah === "sell") && !r.tape).map((r) => ({ handle: r.handle, pada: r.pada, porsi: infoJualAlert(r.teks).porsi })));
     for (const [h, p] of pembeliMap) if (sisa.has(h)) { p.jual = true; p.sisa = sisa.get(h) ?? null; }
+    for (const r of rows) if (r.tape && (r.arah === "jual" || r.arah === "sell")) { const p = pembeliMap.get(r.handle.toLowerCase()); if (p && !sisa.has(r.handle.toLowerCase())) { p.jual = true; p.sisa = null; } }
     const pembeli = [...pembeliMap.values()].sort((a, b) => a.pertama - b.pertama);
     const pertamaRow = beli[0]!;
     const chain = rows.find((r) => r.chain)?.chain ?? null;
@@ -67,6 +69,15 @@ export function hitungKonfluensiTop(db: Database.Database = getDb(), now = Date.
   const inti = kvGetJson<string[]>("trader_inti", []);
   const top = setTopTrader(inti, cfg.tambahan), setInti = new Set(inti.map((h) => h.toLowerCase()));
   const alert = db.prepare("SELECT pada, handle, arah, symbol, chain, ca, size_usd, mcap_usd, teks FROM kol_alert WHERE pada > ? AND ca IS NOT NULL ORDER BY pada").all(now - jam * 3_600_000) as BarisAlert[];
+  // 11 Okt 2026 (boss: "Lord arbiter dan soby beli token yang sama kenapa tidak terlihat di confluence?"): copyfomo berhenti mengirim
+  // alert lordarbiter sejak 8 Okt, padahal tape Fomo Robinhood (rh_tape, wallet + tx) mencatat keduanya beli CLAUSCAT/PAPER/LOAN →
+  // beli & jual dari tape ikut dihitung (bertanda tape; alert copyfomo tetap diutamakan untuk ukuran & sisa bag).
+  let tape: BarisAlert[] = [];
+  try {
+    tape = (db.prepare("SELECT ts_ms pada, handle, side, symbol, chain, token ca, usd size_usd, mcap mcap_usd FROM rh_tape WHERE ts_ms > ? AND handle IS NOT NULL AND token IS NOT NULL").all(now - jam * 3_600_000) as Array<BarisAlert & { side: string }>)
+      .map((t) => ({ ...t, arah: t.side === "sell" ? "jual" : "beli", chain: t.chain || "robinhood", teks: null, tape: true }));
+  } catch { /* tabel rh_tape opsional (uji) */ }
+  if (tape.length) alert.push(...tape), alert.sort((a, b) => a.pada - b.pada || (a.tape ? 1 : 0) - (b.tape ? 1 : 0));
   const stTok = db.prepare("SELECT mcap_usd FROM tokens WHERE chain = ? AND address = ?");
   const mcKini = (chain: string | null, ca: string): number | null => {
     if (!chain) return null;
