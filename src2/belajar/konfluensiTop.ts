@@ -81,6 +81,27 @@ export function hitungKonfluensiTop(db: Database.Database = getDb(), now = Date.
   // satu tx CLAUSCAT tercatat atas 25 handle berbeda, YIELD 49 handle dalam 22 mnt tanpa pembayaran dari wallet mereka, dan copyfomo
   // tidak mengirim alert untuk keduanya. Tape DIMATIKAN di konfluensi (konfluensiTop.pakaiTape=false); hanya alert copyfomo.
   if (!getConfig().konfluensiTop.pakaiTape) tape = [];
+  // 12 Okt 2026 (boss: "Lucia ini scam"): beli tape LUCIA SAH on-chain (relayer Fomo yang sama dengan beli asli soby ORBIO), tetapi polanya
+  // KAWANAN FOMO: 50 handle beli $100–200 dalam 11 mnt (YIELD 49 handle / 22 mnt) tanpa satu pun alert copyfomo. Aturan: (1) beli tape
+  // < $450 tidak dihitung (sama dengan batas alert F/F4); (2) CA dengan ≥ 10 handle tape dalam 15 mnt dan median beli < $300 = kawanan →
+  // seluruh baris tape CA itu dibuang.
+  {
+    const perCa = new Map<string, BarisAlert[]>();
+    for (const t of tape) if (t.arah === "beli") { const k = t.ca.toLowerCase(); (perCa.get(k) ?? perCa.set(k, []).get(k)!).push(t); }
+    const kawanan = new Set<string>();
+    for (const [k, rs] of perCa) {
+      rs.sort((x, y) => x.pada - y.pada);
+      for (let i = 0, j = 0; j < rs.length; j++) {
+        while (rs[j]!.pada - rs[i]!.pada > 15 * 60_000) i++;
+        const jendela = rs.slice(i, j + 1);
+        if (new Set(jendela.map((r) => r.handle.toLowerCase())).size >= 10) {
+          const u = jendela.map((r) => r.size_usd ?? 0).sort((x, y) => x - y);
+          if (u[Math.floor(u.length / 2)]! < 300) { kawanan.add(k); break; }
+        }
+      }
+    }
+    tape = tape.filter((t) => !kawanan.has(t.ca.toLowerCase()) && (t.arah !== "beli" || (t.size_usd ?? 0) >= 450));
+  }
   if (tape.length) alert.push(...tape), alert.sort((a, b) => a.pada - b.pada || (a.tape ? 1 : 0) - (b.tape ? 1 : 0));
   const stTok = db.prepare("SELECT mcap_usd FROM tokens WHERE chain = ? AND address = ?");
   const mcKini = (chain: string | null, ca: string): number | null => {
