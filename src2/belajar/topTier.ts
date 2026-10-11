@@ -156,7 +156,18 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
       try { s = await sar(r.chain, r.ca, nowMs); } catch (err) { galatSaring = String(err).slice(0, 120); logger.warn({ err: String(err) }, "top tier: saringan gagal"); }
       if (s && !s.lolos) { out.ditolak++; const k = `toptier_tolak_${tgl}`; kvSet(k, String(Number(kvGet(k) ?? 0) + 1)); continue; }
     }
-    const sym = (r.teks ?? "").match(/\$([A-Za-z0-9_.\-]{1,20})/)?.[1] ?? s?.symbol ?? "?";
+    // 11 Okt 2026 (boss: "kok ga ada nama token"): GMGN gagal/di-ban → simbol dari alert KOL, tabel tokens, lalu DexScreener
+    let sym = (r.teks ?? "").match(/\$([A-Za-z0-9_.\-]{1,20})/)?.[1] ?? s?.symbol ?? null;
+    if (!sym) {
+      try {
+        sym = (db.prepare("SELECT symbol FROM kol_alert WHERE ca = ? AND symbol IS NOT NULL AND symbol <> '' LIMIT 1").get(r.ca) as { symbol: string } | undefined)?.symbol
+          ?? (db.prepare("SELECT symbol FROM tokens WHERE chain = ? AND address = ? AND symbol IS NOT NULL LIMIT 1").get(r.chain, r.ca) as { symbol: string } | undefined)?.symbol ?? null;
+      } catch { /* tabel opsional */ }
+    }
+    if (!sym) {
+      try { const { fetchPairsForTokens } = await import("../collectors/dexscreener.js"); sym = (await fetchPairsForTokens(r.chain as never, [r.ca], 60_000))[0]?.symbol ?? null; } catch { /* DexScreener gagal */ }
+    }
+    sym = sym ?? "?";
     const mcKini = s?.mcap ?? r.mc_teks;
     const suplai = s ? s.suplai ?? suplaiDari(s.mcap, s.harga ?? null, null) : null;
     const petaW = new Map(wallets.map((w) => [normDompet(r.chain, w.wallet), w]));
