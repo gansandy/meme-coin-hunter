@@ -1143,6 +1143,7 @@ ${teksBdy(10)}`, { reply_markup: c.bdy.liveAktif ? undefined : kb });
   // Semua pesan chain arc → grup ARC; bila grup belum dipasang, jatuh ke chat utama agar tidak hilang
   // Markdown aktif supaya `alamat` bisa disalin sekali ketuk di Telegram (user 16 Sep 2026: "CA harus bisa diklik copy")
   onNotifyArc(async (pesan) => {
+    if (!getConfig().telegram.arcAktif) return;
     const tujuan = getConfig().telegram.chatIdArc;
     if (tujuan) { if (await sendMessageKe(tujuan, pesan, true)) return; }
     await sendMessage(pesan);

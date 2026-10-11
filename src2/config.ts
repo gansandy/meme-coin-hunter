@@ -72,6 +72,7 @@ export const ConfigSchema = z.object({
     // GRUP ARC (user 16 Sep 2026): SEMUA sinyal & info chain arc (alert copyfomo arc, kartu F4A, konfluensi, exit,
     // status arc-siap, ringkasan pasar & wallet bagus Arc) dikirim ke grup ini. Dipasang dengan /pasang_arc di grup itu.
     chatIdArc: z.number().default(0),
+    arcAktif: z.boolean().default(false), // 12 Okt 2026 (boss: "arc saya tidak mau tau. matikan saja"): semua pesan chain arc dibuang
     // KIRIM KARTU LEWAT AKUN PEMILIK (24 Sep 2026): kartu topik ini dikirim oleh akun sesi pengguna (bukan bot) supaya
     // Phanes (bot) membaca CA-nya — bot tidak bisa membaca pesan bot lain. Gagal/batas → bot sebagai cadangan.
     kirimLewatAkun: z.object({
