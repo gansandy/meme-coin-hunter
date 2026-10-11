@@ -2983,13 +2983,14 @@ export const ConfigSchema = z.object({
     jenis: z.array(z.string()).default(["top_tier", "conviction", "konfluensi_top"]),
   }).default({ aktif: false, server: "https://ntfy.sh", topik: "", prioritas: 5, jenis: ["top_tier", "conviction", "konfluensi_top"] }),
   konfluensiTop: z.object({
+    pakaiTape: z.boolean().default(false), // 12 Okt 2026: tape RH tidak andal per trader (tx dibagi banyak handle)
     aktif: z.boolean().default(true),
     tambahan: z.array(z.string()).default(["rodotfun", "cryptojuggler3"]),
     minTrader: z.number().int().min(2).default(2),
     jamJendela: z.number().min(1).max(168).default(24),
     topik: z.string().default("konfluensiTop"),
     editJedaDetik: z.number().min(0).default(60),
-  }).default({ aktif: true, tambahan: ["rodotfun", "cryptojuggler3"], minTrader: 2, jamJendela: 24, topik: "konfluensiTop", editJedaDetik: 60 }),
+  }).default({ pakaiTape: false, aktif: true, tambahan: ["rodotfun", "cryptojuggler3"], minTrader: 2, jamJendela: 24, topik: "konfluensiTop", editJedaDetik: 60 }),
   // KARTU 📣 CALL BADI (5 Okt 2026, boss: "boleh call badi masuk early") — belajar/callBadi.ts, job "call-badi" 30 dtk. Hanya data.
   callBadi: z.object({
     aktif: z.boolean().default(true),
