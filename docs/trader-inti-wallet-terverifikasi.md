@@ -73,7 +73,7 @@ File tambahan; daftar 7 Okt (`trader-inti-wallet-gmgn.md`) tidak diubah. Hanya a
 | unipcs | `0x56764d3d360670341558f02e8209a487c7628628` | evm(bsc) | SEDANG — 2 struk on-chain di 2 token |
 
 | resellcalendar | `DxM1hfY8FQ8dNGrucuJzhJcF8KRbjk8WBwrgKvQ9spPv` | solana | KUAT — 38/38 alert beli 6 hari cocok on-chain + label GMGN (X @ResellCalendar) |
-| resellcalendar | `0x8eaee4a0379e2e1f7faace70222255b437b7286e` | evm(bsc/base/robinhood/arc) | SEDANG — GMGN mengikat ke X @ResellCalendar (106rb follower); belum dicocokkan struk |
+| resellcalendar | `0xf7c0d9aee226b632a25b1c096d8c285ed20d55b1` | evm(robinhood/bsc/arc) | KUAT — rhtrenches + bsctrenches + circletrenches (89rb follower) + struk RIDE on-chain. (13 Okt: `0x8eaee4…` label GMGN X SALAH — 0 trade, kata boss) |
 | 397397 | `0xcbaea88c17888e3c7b84117bd6ebbdbf4f95b810` | evm(robinhood/bsc/base/arc) | KUAT — tape Fomo Robinhood (rh_tape) 133 transaksi atas nama 397397, 23 beli tercatat FW |
 | jotagezin | `0xc1d4b5e64473fd90bf0390a1e0b61876064fd503` | evm(robinhood/bsc/base/arc) | KUAT — tape Fomo Robinhood 308 transaksi, 60 beli tercatat FW |
 | loganlim_x | `0x8224c04a8f66557df682fd0581eb3724bd2bee07` | evm(robinhood/bsc/base/arc) | KUAT — tape Fomo Robinhood 1.358 transaksi, 64 beli tercatat FW |
