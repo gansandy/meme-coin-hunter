@@ -53,7 +53,7 @@ export function susunKonfluensiTop(alert: BarisAlert[], top: { has(handleKecil: 
     const pertamaRow = beli[0]!;
     const chain = rows.find((r) => r.chain)?.chain ?? null;
     const chainTeks = chain ?? chainDariTeksAlert(rows.find((r) => r.teks)?.teks ?? "") ?? null;
-    const mcAwal = pembeli[0]!.mc;
+    const mcAwal = pembeli.find((p) => p.mc)?.mc ?? null; // 13 Okt 2026: baris tape pertama sering tanpa MC → "First buy MC ?"
     const kini = mcKini(chain, ca);
     out.push({ ca, chain, chainTeks, sym: [...rows].reverse().find((r) => r.symbol)?.symbol ?? null, pertama: pertamaRow.pada, terakhir: pembeli[pembeli.length - 1]!.pertama, pembeli,
       mcAwal, mcKini: kini, ubahPct: mcAwal && kini ? (kini / mcAwal - 1) * 100 : null });
