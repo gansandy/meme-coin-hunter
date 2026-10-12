@@ -8,6 +8,7 @@ import type Database from "better-sqlite3";
 import { getConfig } from "../config.js";
 import { getDb, kvGet, kvGetJson, kvSetJson } from "../db/database.js";
 import { notifyPipa } from "../events.js";
+import { diblokirDiChain } from "./blokirChain.js";
 import { cekHoneypotEvm, sisipHoneypot } from "./honeypotRh.js";
 import { logger } from "../util/logger.js";
 import { REF_GMGN, slugGmgn } from "../util/gmgnTautan.js";
@@ -30,7 +31,7 @@ export function setTopTrader(inti: string[], tambahan: string[]): Set<string> {
 export function susunKonfluensiTop(alert: BarisAlert[], top: { has(handleKecil: string): boolean }, inti: Set<string>, minTrader: number, mcKini: (chain: string | null, ca: string) => number | null = () => null): KonfluensiTop[] {
   const per = new Map<string, BarisAlert[]>();
   for (const a of alert) {
-    if (!a.ca || !top.has(a.handle.toLowerCase())) continue;
+    if (!a.ca || !top.has(a.handle.toLowerCase()) || diblokirDiChain(a.handle, a.chain)) continue; // 13 Okt 2026: rugi di chain ini
     const k = a.ca.startsWith("0x") ? a.ca.toLowerCase() : a.ca;
     (per.get(k) ?? per.set(k, []).get(k)!).push(a);
   }

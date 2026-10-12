@@ -12,6 +12,7 @@
 import { getDb, kvGet, kvSet, kvGetJson, kvSetJson } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { notifyPipa } from "../events.js";
+import { diblokirDiChain } from "./blokirChain.js";
 import { cekHoneypotEvm, sisipHoneypot } from "./honeypotRh.js";
 import { denganTautan } from "../pipa/kartu.js";
 import { saring, teksStatusSaringan, type AktifConviction, type HasilSaringan } from "./conviction.js";
@@ -124,6 +125,7 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
   for (const r of rows) {
     const h = r.caller.toLowerCase();
     if (!cfg.chains.includes(r.chain) || nowMs - r.pada > 30 * 60_000 || keluarkan.has(h)) continue;
+    if (diblokirDiChain(h, r.chain)) continue; // 13 Okt 2026: trader rugi di chain ini (GMGN) bukan sinyal
     const kunci = `toptier_${h}|${r.chain}|${r.ca}`;
     if (kvGet(kunci)) continue;                                       // sudah diproses (feed lain untuk transaksi yang sama)
     // ---- wallet bagus SEBELUM saringan (DB saja, tanpa GMGN) ----

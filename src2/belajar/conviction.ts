@@ -19,6 +19,7 @@ import { fetchSecurityOpenRinci, fetchTokenInfoRinci, fetchTopHoldersMentahRinci
 import { alasanScamTransferIn, ringkasTransferIn, TAG_KOL } from "../keputusan/scamTransferIn.js";
 import { nilaiHolderNewPair, type HolderMentah } from "./bukuCallWallet.js";
 import { notifyPipa } from "../events.js";
+import { diblokirDiChain } from "./blokirChain.js";
 import { denganTautan } from "../pipa/kartu.js";
 import { teksSisaBanyak } from "./sisaBagOnchain.js";
 import { adaTanggaAktif, tambahTanggaKol } from "./tanggaKol.js";
@@ -638,7 +639,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     const posisi = ambilPosisi(db, chain, ca, nowMs - cfg.jendelaHari * 86_400_000);
     const stJual = statusJualToken(db, chain, ca, nowMs - cfg.jendelaHari * 86_400_000, posisi, nowMs);
     // 11 Okt 2026 (boss: "trader inti tidak perlu dihitung. harus diloloskan"): trader inti ★ (tidak diblokir) = pembeli BAGUS tanpa penilaian wallet
-    const bagusSemua = [...feed.keys()].filter((k) => vonis.get(k)!.vonis === "BAGUS" || (traderInti.has(k) && !blokir.has(k)));
+    const bagusSemua = [...feed.keys()].filter((k) => vonis.get(k)!.vonis === "BAGUS" || (traderInti.has(k) && !blokir.has(k) && !diblokirDiChain(k, chain)));
     const bagusH = bagusSemua.filter((k) => !stJual.keluar.has(k));
     const sudahKeluar = bagusSemua.filter((k) => stJual.keluar.has(k)).map((k) => ({ handle: feed.get(k)!.nama, vonis: vonis.get(k)!, alasan: stJual.keluar.get(k)! }));
     if (cfg.wajibPembeliBagus && !bagusH.length) { hitungHari(bagusSemua.length ? "conviction_bagus_sudah_keluar" : "conviction_tanpa_bagus"); continue; }
@@ -672,7 +673,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     const pemicuRoster = handleBerWalletBagus(a.handle, hRoster, tambahanTT);
     // pemicu trader inti F4 / kolIkut (perintah 26 Sep) — kelas A saja TIDAK termasuk pengecualian
     const hPemicu = a.handle.toLowerCase();
-    const pemicuInti = inti && ((traderInti.has(hPemicu) && !blokir.has(hPemicu)) || kolIkut.has(hPemicu));
+    const pemicuInti = inti && ((traderInti.has(hPemicu) && !blokir.has(hPemicu) && !diblokirDiChain(hPemicu, chain)) || kolIkut.has(hPemicu));
     const topikHasil = topikConviction({ nPembeliBagus, pemicuRoster, pemicuInti }, cfg);
     if (!topikHasil) { hitungHari("conviction_tunggal_bukan_roster"); continue; }
     const topikKartu = topikHasil;
