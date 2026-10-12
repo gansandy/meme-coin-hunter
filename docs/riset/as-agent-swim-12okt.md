@@ -27,3 +27,15 @@ belum ada bukti hubungan.
 
 ## Belum dikerjakan
 Asal dana (funding) dev & bundle, apakah wallet bundle pernah muncul di token lain, dan hasil pr6spr setelah menit ke-3 (chart: pulih ke ±38K).
+
+## Siapa beli SEBELUM pr6spr? (13 Okt, 26 token yang dibeli pr6spr ±3 hari, Helius)
+- Beli pertama pr6spr: 7–22 dtk setelah token lahir di 6 token ([as] 10 dtk, hKyXZV 7, 4WgA82 9, 2fGgRz 12, CNgPqj 14, 6y57cN 22);
+  sisanya 40 dtk – 2 jam.
+- Pembuat token 26 token itu SEMUA berbeda → bukan mengikuti satu deployer.
+- Wallet yang beli 0–3 dtk di banyak token (27HFmP…, Fn9n3f…, FRQD8L…, Fs9RN3… di 15–16 token) = sniper peluncuran, bukan patokan.
+- Satu KLASTER 6 wallet bergerak bersamaan (detik sama) 5–11 dtk setelah lahir, 1–58 dtk sebelum pr6spr, di 5 token yang sama
+  (6y57cN, 3abJi8, 4WgA82, CY1PVW, wkQR2z): `4Zxsnmyd9naMqipfvd1YKaHThVVwqSTahH21EaTBjrDK`, `5zWxvqhrow6np1MWujaJ63V76DuDQ5pnKCh6UGnEUT3K`,
+  `9jH6foRSjAUfPeKuLaLocC2yhqs7Uy9t29ZqrhDpePrd`, `BohHTVdwVDnSvhpg8GcLjZQ8ipNC6dEWydDWLh6JqVNN`, `Ep4yBraVVnS2U4p3c1yJBNMfHsf8UC9yubUW3rzM8X2e`,
+  `B39LrkZhEbMpu6GdgYD5v18ZyNChjVzyqm1N9FnNQ4Py` (+ BVaYTE…, SMccMe… di 4 token). Tidak ada di [as].
+- [as]: sebelum pr6spr (dtk 10) hanya dev+bundle (dtk 0) dan pembeli 4–9 dtk; `haqqiUUXB5gp7gDbSjpEkw3phAjQb25r86uXJsZQgWq` (3 SOL)
+  juga muncul di 3 token pr6spr lain.
