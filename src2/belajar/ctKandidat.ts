@@ -22,8 +22,12 @@ export function calonCt(db: Database.Database = getDb(), n = 8, nowMs = Date.now
   const out: Array<{ wallet: string; sumber: string; handle: string | null }> = [];
   const ulang = db.prepare("SELECT wallet, sumber, handle FROM ct_kandidat WHERE lolos = 1 AND dinilai_pada <= ? ORDER BY skor DESC").all(nowMs - JEDA_NILAI_ULANG_MS) as Array<{ wallet: string; sumber: string | null; handle: string | null }>;
   for (const r of ulang) if (out.length < n) out.push({ wallet: r.wallet, sumber: r.sumber ?? "ulang", handle: r.handle });
-  const alpha = db.prepare(`SELECT wallet, handle, kelas FROM dompet_skor WHERE chain = 'solana' AND kelas IN ('ALPHA','PENAHAN') AND COALESCE(n_bahaya,0) = 0
-    AND hit_n >= 3 ORDER BY (kelas = 'ALPHA') DESC, skor_bawah DESC LIMIT 400`).all() as Array<{ wallet: string; handle: string | null; kelas: string }>;
+  // 14 Okt (boss: "cari wallet biasa … bukan pengikut banyak di fomo/gmgn … bukan primadona"): HANYA dompet tanpa identitas trader
+  // (handle kosong di dompet_skor & tidak pernah muncul ber-handle di tape Fomo/degentape); GMGN (twitter/kol/follower) disaring di pipeline.
+  const alpha = db.prepare(`SELECT s.wallet, s.handle, s.kelas FROM dompet_skor s WHERE s.chain = 'solana' AND s.kelas IN ('ALPHA','PENAHAN')
+    AND COALESCE(s.n_bahaya,0) = 0 AND s.hit_n >= 3 AND (s.handle IS NULL OR s.handle = '') AND COALESCE(s.flags,'') NOT LIKE '%KOL%'
+    AND NOT EXISTS (SELECT 1 FROM dt_tape d WHERE d.wallet_chain = s.wallet AND d.handle IS NOT NULL AND d.handle <> '')
+    ORDER BY (s.kelas = 'ALPHA') DESC, s.skor_bawah DESC LIMIT 400`).all() as Array<{ wallet: string; handle: string | null; kelas: string }>;
   for (const r of alpha) {
     if (out.length >= n) break;
     if (sudah.has(r.wallet) || out.some((o) => o.wallet === r.wallet)) continue;

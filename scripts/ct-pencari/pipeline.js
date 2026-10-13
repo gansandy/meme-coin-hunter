@@ -64,6 +64,15 @@
     // prasaring murah: aktivitas 1 hari terakhir (maks 4 halaman = 200 trade) — bot / terlalu jarang dilewati sebelum menarik lilin.
     // 14 Okt: dulu 1 halaman saja → jual bertahap yang rapat (9LXWa…) terbaca "2.017 tx/hari" dan salah ditolak sebagai bot.
     S.status[c.wallet] = "prasaring";
+    // 14 Okt (boss: wallet biasa, bukan primadona): tolak yang di GMGN punya Twitter ber-follower banyak / bertanda KOL / top_followed
+    if (!c.izinkanPopuler) {
+      try {
+        const r = await fetch(`/defi/quotation/v1/smartmoney/sol/walletNew/${c.wallet}?period=7d`); const d = (await r.json()).data || {};
+        const tags = d.tags || [], fans = +d.twitter_fans_num || 0;
+        if (fans >= 5000 || tags.includes("kol") || tags.includes("top_followed")) return { ...c, lolos: false, alasan: `primadona GMGN (twitter ${d.twitter_username || "-"} ${fans} fans, tag ${tags.join("/")})` };
+      } catch { /* data GMGN gagal: lanjut, jangan menolak */ }
+      await tidur(800);
+    }
     const pra = (await aktivitas(c.wallet, now - HARI, 4)).slice(0, 200);
     if (pra.length < 20) return { ...c, lolos: false, alasan: `aktivitas terlalu sedikit (${pra.length})` };
     const rentang = (pra[0].timestamp - pra.at(-1).timestamp) / HARI;
