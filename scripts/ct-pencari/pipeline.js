@@ -74,9 +74,9 @@
       await tidur(800);
     }
     const pra = (await aktivitas(c.wallet, now - HARI, 4)).slice(0, 200);
-    if (pra.length < 20) return { ...c, lolos: false, alasan: `aktivitas terlalu sedikit (${pra.length})` };
-    const rentang = (pra[0].timestamp - pra.at(-1).timestamp) / HARI;
-    const perHariTx = pra.length / Math.max(rentang, 0.01);
+    if (pra.length < 10) return { ...c, lolos: false, alasan: `aktivitas 24 j terlalu sedikit (${pra.length})` };
+    // < 200 trade = seluruh 24 j terbaca → laju = jumlah itu; 200 penuh = laju dari rentang waktunya (bot tampak ribuan/hari)
+    const perHariTx = pra.length < 200 ? pra.length : 200 / Math.max((pra[0].timestamp - pra.at(-1).timestamp) / HARI, 0.01);
     if (perHariTx > 600) return { ...c, lolos: false, alasan: `kemungkinan bot (${Math.round(perHariTx)} tx/hari)` };
     S.status[c.wallet] = "aktivitas";
     const all = await aktivitas(c.wallet, batas);
@@ -114,6 +114,44 @@
       ringkas: { periode: terbaik?.periode ?? [], posPerHari: +(T.length / (PERIODE * LEBAR)).toFixed(1), dompetPct: b > 0 ? +((s / b - 1) * 100).toFixed(1) : null,
         mcMedian: Math.round(mc[Math.floor(mc.length / 2)] || 0), pegangMenit: hold.length ? Math.round(hold[Math.floor(hold.length / 2)] / 60) : null } };
   }
+  // SUMBER CALON 2 (14 Okt, boss: "cari wallet biasa … hasil trading bagus … bukan primadona"): top trader token runner (GMGN token_traders,
+  // urut profit). Ambil yang untung, TANPA twitter, bukan kol/sniper/bundler/suspicious; utamakan yang untung di ≥ 2 runner (pola 9LXWa).
+  // Lalu saring tingkat wallet (walletNew 7d/30d): realisasi 30 hari > 0, beli 7 hari 20–700, fans < 5000, bukan tag kol/top_followed.
+  window.ctCariRunner = (cas, maks = 5) => {
+    window.__ctCari = { status: "mulai", calon: [], selesai: false };
+    (async () => {
+      const per = new Map(); let i = 0;
+      for (const ca of cas) {
+        try {
+          const r = await fetch(`/vas/api/v1/token_traders/sol/${ca}?limit=100&orderby=profit&direction=desc`);
+          const l = (await r.json()).data?.list || [];
+          for (const x of l) {
+            const tags = [...(x.tags || []), ...(x.maker_token_tags || [])];
+            if (!(x.realized_profit > 200) || x.twitter_username || x.is_suspicious || x.addr_type !== 0) continue;
+            if (tags.some((t) => /kol|sniper|bundler|dev|rat|transfer_in/.test(t))) continue;
+            if (!(x.history_bought_cost >= 100) || x.transfer_in) continue;
+            const e = per.get(x.address) ?? { n: 0, profit: 0 }; e.n++; e.profit += x.realized_profit; per.set(x.address, e);
+          }
+        } catch { /* lewati */ }
+        window.__ctCari.status = `runner ${++i}/${cas.length}, wallet ${per.size}`;
+        await tidur(900);
+      }
+      const urut = [...per].filter(([, e]) => e.n >= 2).sort((a, b) => b[1].n - a[1].n || b[1].profit - a[1].profit).slice(0, 40);
+      for (const [w, e] of urut) {
+        if (window.__ctCari.calon.length >= maks) break;
+        try {
+          const d = (await (await fetch(`/defi/quotation/v1/smartmoney/sol/walletNew/${w}?period=7d`)).json()).data || {};
+          const tags = d.tags || [], b7 = +d.buy_7d || 0, fans = +d.twitter_fans_num || 0;
+          if ((+d.realized_profit_30d || 0) > 0 && b7 >= 20 && b7 <= 700 && fans < 5000 && !tags.includes("kol") && !tags.includes("top_followed"))
+            window.__ctCari.calon.push({ wallet: w, sumber: `runner:${e.n}x untung $${Math.round(e.profit)}`, handle: null });
+        } catch { /* lewati */ }
+        window.__ctCari.status = `saring wallet, calon ${window.__ctCari.calon.length}`;
+        await tidur(900);
+      }
+      window.__ctCari.selesai = true;
+    })();
+    return `cari dari ${cas.length} runner`;
+  };
   window.ctMulai = (calon) => {
     window.__ct2 = { status: {}, hasil: [], selesai: false };
     (async () => {
