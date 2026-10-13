@@ -20,6 +20,7 @@ import { alasanScamTransferIn, ringkasTransferIn, TAG_KOL } from "../keputusan/s
 import { nilaiHolderNewPair, type HolderMentah } from "./bukuCallWallet.js";
 import { notifyPipa } from "../events.js";
 import { diblokirDiChain } from "./blokirChain.js";
+import { gerbangBeli, tandaiKartu } from "./gerbangBeli.js";
 import { denganTautan } from "../pipa/kartu.js";
 import { teksSisaBanyak } from "./sisaBagOnchain.js";
 import { adaTanggaAktif, tambahTanggaKol } from "./tanggaKol.js";
@@ -643,6 +644,9 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
     const bagusH = bagusSemua.filter((k) => !stJual.keluar.has(k));
     const sudahKeluar = bagusSemua.filter((k) => stJual.keluar.has(k)).map((k) => ({ handle: feed.get(k)!.nama, vonis: vonis.get(k)!, alasan: stJual.keluar.get(k)! }));
     if (cfg.wajibPembeliBagus && !bagusH.length) { hitungHari(bagusSemua.length ? "conviction_bagus_sudah_keluar" : "conviction_tanpa_bagus"); continue; }
+    // 13 Okt 2026: SATU gerbang beli (trader rugi di chain ini → tolak; honeypot RH → kartu bertanda, alarm diam)
+    const gb = await gerbangBeli({ chain, ca, handle: a.handle, sumber: "copyfomo" }, nowMs);
+    if (!gb.lolos) { hitungHari("conviction_gerbang_tolak"); continue; }
     // ---- 2. saringan pertama (GMGN) ----
     let s: HasilSaringan;
     try { s = await saring(chain, ca, nowMs); } catch (err) { logger.warn({ err: String(err) }, "conviction: saringan gagal"); continue; }
@@ -768,7 +772,7 @@ export async function convictionTick(nowMs = Date.now()): Promise<{ alert: numbe
       // ⛔ wallet rugger daftar boss (3 Okt 2026): top trader + holder GMGN yang SUDAH diambil + jejak DB — peringatan, bukan penolakan
       peringatanBahaya: peringatanBahayaKartu(db, chain, ca, { top: s.traders, holders: holderMentah ?? [] }),
     }));
-    notifyPipa(topikKartu, teks);
+    notifyPipa(topikKartu, tandaiKartu(teks, gb));
     // 5 Okt 2026 (boss: "conviction yang ada 3 KOL ambil check fundamental"): ≥ fundamental.minKolConviction KOL → antre 🧭 prioritas tertinggi
     if (topikKartu === "conviction" && h.nKolJendela >= getConfig().fundamental.minKolConviction) {
       void import("./fundamentalPilih.js").then((m) => m.antreFundamentalPilih({ chain, ca, mc: mcKini ?? null, nKolConviction: h.nKolJendela }, nowMs)).catch(() => undefined);

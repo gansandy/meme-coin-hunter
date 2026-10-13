@@ -9,7 +9,7 @@ import { getConfig } from "../config.js";
 import { getDb, kvGet, kvGetJson, kvSetJson } from "../db/database.js";
 import { notifyPipa } from "../events.js";
 import { diblokirDiChain } from "./blokirChain.js";
-import { cekHoneypotEvm, sisipHoneypot } from "./honeypotRh.js";
+import { gerbangBeli, tandaiKartu } from "./gerbangBeli.js";
 import { logger } from "../util/logger.js";
 import { REF_GMGN, slugGmgn } from "../util/gmgnTautan.js";
 import { infoJualAlert, sisaBagKol } from "./conviction.js";
@@ -172,9 +172,9 @@ export async function konfluensiTopTick(p: PengirimPin | null, now = Date.now())
   for (const k of h.daftar) {
     const lama = status[k.ca] ?? 0;
     if (!awal && k.pembeli.length > lama) {
-      const hp = k.chain ? await cekHoneypotEvm(k.chain, k.ca, now).catch(() => null) : null; // 12 Okt 2026: honeypot on-chain RH
+      const gb = k.chain ? await gerbangBeli({ chain: k.chain, ca: k.ca }, now) : null; // 13 Okt 2026: satu gerbang beli (honeypot RH)
       const kartuTeks = susunKartuKonfluensiTop(k, lama);
-      notifyPipa(cfg.topik, sisipHoneypot(kartuTeks, hp)); kartu++;
+      notifyPipa(cfg.topik, gb ? tandaiKartu(kartuTeks, gb) : kartuTeks); kartu++;
     }
     status[k.ca] = Math.max(lama, k.pembeli.length);
   }

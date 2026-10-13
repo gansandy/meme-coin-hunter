@@ -25,6 +25,7 @@
 //      3 Okt 2026 (temuan peninjau P1): "INSIDER/ALPHA" di kartu 🧬/⭐ kini hanya wallet ber-vonis NILAI-POSISI-1 UNTUNG di chain itu
 //      (bukuPraPump.kelasDompet; dulu dompet_pnl). Kelas & skor pra-pump ditulis sebagai STATISTIK; tiap wallet memuat label vonisnya.
 import type Database from "better-sqlite3";
+import { gerbangBeli, tandaiKartu } from "./gerbangBeli.js";
 import { getConfig } from "../config.js";
 import type { Chain } from "../collectors/types.js";
 import { kvGetJson, kvSetJson } from "../db/database.js";
@@ -185,6 +186,9 @@ async function prosesPilihan(db: Database.Database, nowMs: number, kirim: (t: st
       .filter((b) => b.kelasKini === "INSIDER" || b.kelasKini === "ALPHA").map(({ kelasKini: _k, ...b }) => b);
     const alasan = alasanPilihan({ usd: r.usd, minUsd: p.minUsd, bersama });
     if (!alasan) continue;
+    // 13 Okt 2026: SATU gerbang beli — transaksi spam Solana (saldo wallet 0, kasus Judge), trader rugi di chain ini, honeypot RH
+    const gb = await gerbangBeli({ chain: p.chain, ca: r.ca, handle: p.label ?? null, wallets: [p.wallet], sumber: "dompet" }, nowMs);
+    if (!gb.lolos) { sudah[kunci] = nowMs; simpan(); continue; }
     const roster = p.sumber !== "pilihan";
     if ((roster ? logR.length : log.length) >= (roster ? cfg.maksKartuRosterPerJam : cfg.maksKartuPerJam)) continue; // kuota sumber ini penuh: menunggu (masih dalam jendela)
     // saringan pertama conviction (3 Okt 2026): token yang ditolak (rug/bundler/scam …) tidak dikartu ⭐ — hanya dihitung.
@@ -206,7 +210,7 @@ async function prosesPilihan(db: Database.Database, nowMs: number, kirim: (t: st
     const suplai = s ? s.suplai ?? suplaiDari(s.mcap, s.harga ?? null, null) : null;
     const lain = tambahDariBot(db, p.chain, r.ca, rosterB, s ? posisiWalletBagus(p.chain, rosterB, s.traders, suplai, s.harga ?? null) : [])
       .filter((x) => normDompet(p.chain, x.wallet) !== normDompet(p.chain, p.wallet));
-    kirim(susunKartuPilihan({
+    kirim(tandaiKartu(susunKartuPilihan({
       label: p.label, sym: simbol(db, p.chain, r.ca), chain: p.chain, ca: r.ca, wallet: p.wallet, usd: r.usd, mc: hargaPada(db, p.chain, r.ca, r.ts)?.mc ?? null,
       ts: r.ts, nowMs, alasan, kelas: info?.kelas ?? null, skor: info?.skor ?? null, hitN: info?.hitN ?? null, trialN: info?.trialN ?? null, bersama,
       nama: p.nama, kategori: p.kategori, sumber: p.sumber, mcKini: s?.mcap ?? null,
@@ -215,7 +219,7 @@ async function prosesPilihan(db: Database.Database, nowMs: number, kirim: (t: st
       alasanBagus: rosterKandidat(p.chain).get(normDompet(p.chain, p.wallet))?.alasanBagus ?? null,
       // ⛔ wallet rugger daftar boss (3 Okt 2026): top trader GMGN dari saringan (bila jalan) + beli terekam bot/degentape (DB)
       peringatanBahaya: peringatanBahayaKartu(db, p.chain, r.ca, { top: s?.traders ?? [] }),
-    }));
+    }), gb));
     tandaiTopTier(p.chain, p.wallet, r.ca, nowMs);
     sudah[kunci] = nowMs; n++;
     if (roster) logR = [...logR, nowMs]; else log = [...log, nowMs];

@@ -12,8 +12,7 @@
 import { getDb, kvGet, kvSet, kvGetJson, kvSetJson } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { notifyPipa } from "../events.js";
-import { diblokirDiChain } from "./blokirChain.js";
-import { cekHoneypotEvm, sisipHoneypot } from "./honeypotRh.js";
+import { gerbangBeli, tandaiKartu, type DepsGerbang } from "./gerbangBeli.js";
 import { denganTautan } from "../pipa/kartu.js";
 import { saring, teksStatusSaringan, type AktifConviction, type HasilSaringan } from "./conviction.js";
 import { bacaRaporKol } from "./kolRapor.js";
@@ -102,7 +101,7 @@ export const SQL_TOP_TIER_BARU =
   `SELECT id, sumber, msg_id, caller, chain, ca, pada, mc_teks, teks FROM buku_call
      WHERE id > ? AND aksi = 'buy' AND chain IS NOT NULL AND +sumber IN ('copyfomo','fomoleaderboardfeed','degentape') ORDER BY id LIMIT 2000`;
 
-export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn } = {}): Promise<{ baru: number; kartu: number; ditolak: number; bukanRoster: number }> {
+export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn; gerbang?: DepsGerbang } = {}): Promise<{ baru: number; kartu: number; ditolak: number; bukanRoster: number }> {
   const cfg = getConfig().topTier;
   const out = { baru: 0, kartu: 0, ditolak: 0, bukanRoster: 0 };
   if (!cfg.aktif) return out;
@@ -125,7 +124,6 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
   for (const r of rows) {
     const h = r.caller.toLowerCase();
     if (!cfg.chains.includes(r.chain) || nowMs - r.pada > 30 * 60_000 || keluarkan.has(h)) continue;
-    if (diblokirDiChain(h, r.chain)) continue; // 13 Okt 2026: trader rugi di chain ini (GMGN) bukan sinyal
     const kunci = `toptier_${h}|${r.chain}|${r.ca}`;
     if (kvGet(kunci)) continue;                                       // sudah diproses (feed lain untuk transaksi yang sama)
     // ---- wallet bagus SEBELUM saringan (DB saja, tanpa GMGN) ----
@@ -150,13 +148,9 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
     }
     if (lebihAwal.get(r.ca, r.chain, h, r.pada - 120_000)) { kvSet(kunci, "lama"); continue; } // bukan beli pertama
     if (wallets.some((w) => sudahTopTier(r.chain, w.wallet, r.ca, nowMs))) { kvSet(kunci, "sudah ⭐"); continue; } // sudah dikirim jalur ⭐
-    // 12 Okt 2026 (boss: "judge hanya terbaca tx out bukan beli"): degentape bisa mencatat transaksi SPAM orang lain yang menyebut wallet
-    // trader (Judge: penanda tangan Fhbh1D…, saldo pr6spr tak berubah) sebagai beli. Solana: saldo token semua wallet trader = 0 → bukan beli.
-    if (r.chain === "solana" && r.sumber === "degentape" && wallets.length) {
-      const { saldoTokenSolana } = await import("../dagang/solanaRpc.js");
-      const saldo = await Promise.all(wallets.map((w) => saldoTokenSolana(w.wallet, r.ca).catch(() => null)));
-      if (saldo.every((x) => x === 0n)) { kvSet(kunci, "bukan beli on-chain"); continue; }
-    }
+    // 13 Okt 2026: SATU gerbang (gerbangBeli.ts) — trader rugi di chain ini, transaksi spam Solana (Judge), honeypot RH (LUCIA/UNS)
+    const gb = await gerbangBeli({ chain: r.chain, ca: r.ca, handle: h, wallets: wallets.map((w) => w.wallet), sumber: r.sumber }, nowMs, deps.gerbang);
+    if (!gb.lolos) { kvSet(kunci, gb.alasan ?? "ditolak gerbang"); continue; }
     kvSet(kunci, String(nowMs));
     out.baru++;
     if (jam.length >= cfg.maksKartuPerJam) continue;
@@ -216,9 +210,7 @@ export async function topTierTick(nowMs = Date.now(), deps: { saring?: SaringFn 
       // ⛔ wallet rugger daftar boss (3 Okt 2026): top trader GMGN dari saringan (bila jalan) + jejak DB — peringatan, bukan penolakan
       peringatanBahaya: peringatanBahayaKartu(db, r.chain, r.ca, { top: s?.traders ?? [] }),
     });
-    // 12 Okt 2026 (boss: UNS/LUCIA honeypot): cek on-chain Robinhood sebelum kartu dikirim
-    const hp = await cekHoneypotEvm(r.chain, r.ca, nowMs).catch(() => null);
-    notifyPipa("topTier", denganTautan(r.chain, r.ca, sisipHoneypot(teks, hp)));
+    notifyPipa("topTier", denganTautan(r.chain, r.ca, tandaiKartu(teks, gb)));
     // 4 Okt 2026: antre analisis 🧭 FUNDAMENTAL (job `fundamental`, ≤ maksPerJam). 5 Okt: lewat pemilih (MC ≥ $50 rb, prioritas, terbaru dulu)
     try {
       const p = (await import("./fundamentalPilih.js")).antreFundamentalPilih({ chain: r.chain, ca: r.ca, mc: mcKini ?? null, pilihanBoss: !!pilihanPemilik || wallets.some((w) => w.sumber === "pilihan"),
