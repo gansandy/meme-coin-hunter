@@ -38,9 +38,9 @@
     "Semua MC · Copy Sell + SL −20 %": { mc: Infinity, tp: [], sl: -20, copy: true },
     "Semua MC · TP 100 % jual 50 + Copy Sell · SL −30 %": { mc: Infinity, tp: [[100, 50]], sl: -30, copy: true },
   };
-  async function aktivitas(wallet, batas) {
+  async function aktivitas(wallet, batas, maksHal = 400) {
     let all = [], cur = "";
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < maksHal; i++) {
       try {
         const r = await fetch(`/vas/api/v1/wallet_activity/sol?type=buy&type=sell&wallet=${wallet}&limit=50${cur ? "&cursor=" + cur : ""}`);
         if (!r.ok) { await tidur(5000); continue; }
@@ -61,9 +61,10 @@
   }
   async function nilai(c) {
     const S = window.__ct2, now = Date.now() / 1000, batas = now - PERIODE * LEBAR * HARI;
-    // prasaring murah: 1 halaman aktivitas (50 trade) — bot / terlalu jarang / rugi besar dilewati sebelum menarik lilin
+    // prasaring murah: aktivitas 1 hari terakhir (maks 4 halaman = 200 trade) — bot / terlalu jarang dilewati sebelum menarik lilin.
+    // 14 Okt: dulu 1 halaman saja → jual bertahap yang rapat (9LXWa…) terbaca "2.017 tx/hari" dan salah ditolak sebagai bot.
     S.status[c.wallet] = "prasaring";
-    const pra = await aktivitas(c.wallet, now - 1);
+    const pra = (await aktivitas(c.wallet, now - HARI, 4)).slice(0, 200);
     if (pra.length < 20) return { ...c, lolos: false, alasan: `aktivitas terlalu sedikit (${pra.length})` };
     const rentang = (pra[0].timestamp - pra.at(-1).timestamp) / HARI;
     const perHariTx = pra.length / Math.max(rentang, 0.01);
