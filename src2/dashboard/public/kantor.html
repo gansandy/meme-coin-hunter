@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kantor Profit Machine</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* 🏢 KANTOR PIXEL (13 Okt 2026, boss: opsi 2) — tiap agen bot = karakter di mejanya. Data: /api/v2/kantor tiap 10 dtk. Hanya lihat. */
+:root {
+  --malam: #0b1026; --lantai-a: #141c3d; --lantai-b: #111833; --dinding: #1c2654; --garis: #2c3a78;
+  --meja: #6b4a2b; --meja-gelap: #4a321c; --layar: #0f2a3a; --layar-hidup: #38f2c6;
+  --teks: #e8ecff; --samar: #8b95c9; --hijau: #49f29a; --kuning: #ffd447; --merah: #ff5468; --cyan: #5ad8ff;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--malam); color: var(--teks); }
+body { font-family: "VT323", monospace; font-size: 20px; min-height: 100vh; }
+header { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; padding: 14px 16px;
+  background: var(--dinding); border-bottom: 4px solid var(--garis); box-shadow: 0 4px 0 #050817; position: sticky; top: 0; z-index: 5; }
+h1 { font-family: "Press Start 2P", monospace; font-size: 15px; margin: 0; letter-spacing: 1px; color: var(--kuning); text-shadow: 3px 3px 0 #000; }
+.kanan { display: flex; gap: 14px; align-items: center; color: var(--samar); }
+.kanan a { color: var(--cyan); text-decoration: none; }
+.lampu { width: 12px; height: 12px; display: inline-block; background: var(--hijau); box-shadow: 0 0 10px var(--hijau); margin-right: 6px; image-rendering: pixelated; }
+.lampu.mati { background: var(--merah); box-shadow: 0 0 10px var(--merah); }
+.ruang { padding: 22px 16px 120px; background:
+  repeating-conic-gradient(var(--lantai-a) 0 25%, var(--lantai-b) 0 50%) 0 0 / 48px 48px; min-height: calc(100vh - 60px); }
+.ringkas { max-width: 1180px; margin: 0 auto 18px; display: flex; flex-wrap: wrap; gap: 10px; }
+.chip { background: #0d1433; border: 3px solid var(--garis); padding: 4px 10px; box-shadow: 3px 3px 0 #000; }
+.grid { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 26px 18px; }
+.pos { position: relative; padding-top: 74px; }
+.gelembung { position: absolute; left: 6px; right: 6px; top: 0; min-height: 62px; background: #fff; color: #10142b; padding: 6px 8px;
+  font-size: 17px; line-height: 1.05; border: 3px solid #000; box-shadow: 3px 3px 0 rgba(0,0,0,.6); opacity: 0; transform: translateY(6px);
+  transition: opacity .25s, transform .25s; overflow: hidden; }
+.gelembung::after { content: ""; position: absolute; left: 40px; bottom: -12px; border: 6px solid transparent; border-top-color: #000; }
+.pos.bicara .gelembung { opacity: 1; transform: none; }
+.gelembung b { color: #b4232f; }
+.karakter { position: absolute; left: 30%; top: 60px; transform: translateX(-50%); font-size: 46px; line-height: 1; z-index: 2; filter: drop-shadow(3px 3px 0 #000); }
+.kerja .karakter { animation: lompat .5s steps(2) infinite; }
+@keyframes lompat { 50% { transform: translate(-50%, -6px); } }
+.zzz { position: absolute; left: calc(30% + 24px); top: 46px; font-family: "Press Start 2P"; font-size: 11px; color: var(--samar); opacity: 0; z-index: 3; }
+.siaga .zzz, .libur .zzz { opacity: 1; animation: zzz 2.4s steps(4) infinite; }
+@keyframes zzz { 0% { transform: translate(0, 4px); opacity: .2; } 50% { opacity: 1; } 100% { transform: translate(8px, -14px); opacity: 0; } }
+.siaga .karakter, .libur .karakter { filter: grayscale(.7) drop-shadow(3px 3px 0 #000); }
+.seru { position: absolute; left: calc(30% + 22px); top: 36px; font-family: "Press Start 2P"; font-size: 18px; color: var(--merah); display: none; z-index: 3; animation: kedip .6s steps(2) infinite; }
+.macet .seru { display: block; }
+@keyframes kedip { 50% { opacity: 0; } }
+.meja { position: relative; margin-top: 46px; background: var(--meja); border: 4px solid #000; box-shadow: inset 0 -10px 0 var(--meja-gelap), 4px 4px 0 #000; padding: 34px 10px 10px; min-height: 118px; }
+.layar { position: absolute; left: 68%; top: -30px; transform: translateX(-50%); width: 64px; height: 42px; background: var(--layar); border: 4px solid #000; }
+.layar::after { content: ""; position: absolute; left: 50%; bottom: -12px; width: 8px; height: 8px; background: #000; transform: translateX(-50%); }
+.kerja .layar { background: var(--layar-hidup); box-shadow: 0 0 18px var(--layar-hidup); animation: layar 1s steps(3) infinite; }
+.macet .layar { background: var(--merah); box-shadow: 0 0 18px var(--merah); }
+@keyframes layar { 50% { background: #9ff9e3; } }
+.papan { font-family: "Press Start 2P", monospace; font-size: 10px; background: #f6d58e; color: #2b1b07; border: 3px solid #000; padding: 5px 6px; display: inline-block; }
+.tugas { color: #f3e6cf; font-size: 17px; margin: 6px 0 4px; line-height: 1; }
+.angka { display: flex; justify-content: space-between; font-size: 18px; color: #fff3d6; }
+.keadaan { font-family: "Press Start 2P"; font-size: 9px; padding: 3px 5px; border: 2px solid #000; }
+.k-kerja { background: var(--hijau); color: #052; } .k-siaga { background: var(--kuning); color: #3a2a00; }
+.k-macet { background: var(--merah); color: #fff; } .k-libur { background: #555c7f; color: #fff; }
+.pita { position: fixed; left: 0; right: 0; bottom: 0; background: #050817; border-top: 4px solid var(--garis); padding: 8px 16px; max-height: 108px; overflow: auto; font-size: 18px; z-index: 6; }
+.pita div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pita .w { color: var(--cyan); }
+.kosong { color: var(--samar); }
+@media (max-width: 520px) { .grid { grid-template-columns: 1fr 1fr; gap: 22px 10px; } .karakter { font-size: 38px; } h1 { font-size: 12px; } .tugas { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 KANTOR PROFIT MACHINE</h1>
+  <div class="kanan"><span><span class="lampu" id="lampu"></span><span id="jam">memuat…</span></span><a href="/">◀ dashboard</a></div>
+</header>
+<main class="ruang">
+  <div class="ringkas" id="ringkas"></div>
+  <div class="grid" id="grid"></div>
+</main>
+<div class="pita" id="pita"><div class="kosong">Log kantor: kartu baru akan muncul di sini…</div></div>
+<script>
+const $ = (s) => document.querySelector(s);
+const el = (t, a = {}, ...anak) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); for (const c of anak.flat()) if (c != null) e.append(c); return e; };
+const jamWib = (ms) => new Date(ms).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
+const lalu = (ms) => { const d = Math.max(0, (Date.now() - ms) / 1000); return d < 60 ? Math.round(d) + " dtk" : d < 3600 ? Math.round(d / 60) + " mnt" : Math.round(d / 3600) + " jam"; };
+const NAMA_KEADAAN = { kerja: "KERJA", siaga: "SIAGA", macet: "MACET", libur: "LIBUR" };
+const terakhirDilihat = new Map(); let pertama = true;
+const meja = new Map();
+
+function buatMeja(a) {
+  const g = el("div", { class: "gelembung" });
+  const pos = el("div", { class: "pos" }, g, el("span", { class: "karakter", role: "img", "aria-label": a.nama }, a.ikon), el("span", { class: "zzz" }, "z"), el("span", { class: "seru" }, "!"),
+    el("div", { class: "meja" }, el("span", { class: "layar" }), el("span", { class: "papan" }, a.nama), el("div", { class: "tugas" }, a.tugas),
+      el("div", { class: "angka" }, el("span", { class: "n" }), el("span", { class: "keadaan" }))));
+  $("#grid").append(pos); meja.set(a.id, pos); return pos;
+}
+
+function bicara(pos, teks, lamaMs = 9000) {
+  const g = pos.querySelector(".gelembung"); g.replaceChildren(); g.append(...teks);
+  pos.classList.add("bicara"); clearTimeout(pos._t); pos._t = setTimeout(() => pos.classList.remove("bicara"), lamaMs);
+}
+
+function catatPita(a) {
+  const p = $("#pita"); p.querySelector(".kosong")?.remove();
+  p.prepend(el("div", {}, el("span", { class: "w" }, jamWib(a.terakhir.pada) + " "), a.ikon + " " + a.nama + ": " + (a.terakhir.judul ?? "kartu baru")));
+  while (p.childElementCount > 40) p.lastChild.remove();
+}
+
+async function muat() {
+  try {
+    const r = await fetch("/api/v2/kantor", { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json();
+    $("#lampu").classList.remove("mati"); $("#jam").textContent = "hidup · " + jamWib(j.pada);
+    const hit = { kerja: 0, siaga: 0, macet: 0, libur: 0 }; let total = 0;
+    for (const a of j.agen) {
+      hit[a.keadaan]++; total += a.n24;
+      const pos = meja.get(a.id) ?? buatMeja(a);
+      pos.className = "pos " + a.keadaan + (pos.classList.contains("bicara") ? " bicara" : "");
+      pos.querySelector(".n").textContent = "24j: " + a.n24 + (a.id === "watcher" ? " deteksi" : a.n24 || a.jenis?.length ? " kartu" : "");
+      const k = pos.querySelector(".keadaan"); k.textContent = NAMA_KEADAAN[a.keadaan]; k.className = "keadaan k-" + a.keadaan;
+      const t = a.terakhir;
+      const lama = terakhirDilihat.get(a.id);
+      if (t && lama !== t.pada) {
+        terakhirDilihat.set(a.id, t.pada);
+        if (!pertama) { catatPita(a); bicara(pos, [el("b", {}, jamWib(t.pada) + " "), t.judul ?? "kartu baru"]); }
+      }
+      if (a.keadaan === "macet" && a.job) pos.title = "macet: " + (a.job.pesanGagal ?? "tick terakhir " + a.job.umurDetik + " dtk lalu");
+      else pos.title = t ? "terakhir: " + (t.judul ?? "") + " (" + lalu(t.pada) + " lalu)" : a.tugas;
+    }
+    $("#ringkas").replaceChildren(
+      el("span", { class: "chip" }, "🟢 kerja " + hit.kerja), el("span", { class: "chip" }, "🟡 siaga " + hit.siaga),
+      el("span", { class: "chip" }, "🔴 macet " + hit.macet), el("span", { class: "chip" }, "⚪ libur " + hit.libur),
+      el("span", { class: "chip" }, "📨 24 jam: " + total + " kartu/deteksi"));
+    pertama = false;
+  } catch (e) {
+    $("#lampu").classList.add("mati"); $("#jam").textContent = "terputus — mencoba lagi";
+  }
+}
+// klik meja = agen menyebut pekerjaan terakhirnya
+document.addEventListener("click", (ev) => { const pos = ev.target.closest(".pos"); if (pos) bicara(pos, [pos.title || "…"], 6000); });
+muat(); setInterval(() => { if (!document.hidden) muat(); }, 10000);
+</script>
+</body>
+</html>

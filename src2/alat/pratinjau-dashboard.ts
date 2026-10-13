@@ -366,6 +366,15 @@ async function jawabApi(metode: string, jalur: string, q: URLSearchParams, badan
   ] } };
   if (p === "kartu") { if (skenario === "gagal") return gagal500("kartu"); return { kode: 200, isi: kartuContoh(q, now) }; }
   // 9 Okt 2026 kartu hidup: status per token; ≥ 40 dtk sejak pratinjau jalan, token pertama berubah jadi "semua keluar" (uji kedip BERUBAH)
+  if (p === "kantor") { // 🏢 kantor pixel: agen tiruan; tiap 30 dtk satu agen "baru kirim kartu" supaya animasi terlihat
+    const daftar = [["toptier","Top Tier","🏆","melapor tiap trader inti beli",148],["konf","Konfluensi","🤝","mencatat ≥ 2 top trader di 1 CA",22],["conv","Conviction","🎯","beli berkeyakinan + saringan",9],["early","Early","🌱","token baru yang dibeli wallet bagus",31],["narasi","Narasi","🌋","narasi meledak + riset X",64],["phoenix","Phoenix","🐦‍🔥","token mati bangkit (sambelikanlabs)",6],["fund","Analis","🧭","analisis fundamental",12],["satpam","Satpam Keluar","👮","cek on-chain trader sudah jual",0],["akuntan","Akuntan","📈","harga sinyal → puncak → kini",0],["watcher","Watcher Sol","⚡","intip wallet trader 1–2 dtk (QuickNode)",57]] as const;
+    const giliran = Math.floor((now - MULAI_PRATINJAU) / 30_000) % daftar.length;
+    const agen = daftar.map(([id, nama, ikon, tugas, n24], i) => ({ id, nama, ikon, tugas, jenis: [], n24,
+      keadaan: id === "phoenix" ? "macet" : id === "akuntan" ? "libur" : i === giliran ? "kerja" : "siaga",
+      terakhir: n24 ? { pada: i === giliran ? now - 5_000 - (Math.floor((now - MULAI_PRATINJAU) / 30_000)) : now - (i + 3) * 60_000, judul: id === "watcher" ? "pr6spr beli $FARM $252" : `${nama.toUpperCase()} · $XYZ · SOLANA · MC 48k` } : null,
+      job: { umurDetik: id === "phoenix" ? 900 : 12, intervalDetik: 30, gagalBeruntun: id === "phoenix" ? 4 : 0, pesanGagal: id === "phoenix" ? "timeout dm_pantau" : null } }));
+    return { kode: 200, isi: { pada: now, ok: true, agen } };
+  }
   if (p === "kartu/status") {
     if (skenario === "gagal") return gagal500("kartu/status");
     const contoh = kartuContoh(new URLSearchParams("jam=24&limit=150"), now) as { kartu: Array<{ chain: string | null; ca: string | null; pembeli: { n: number; habis: number; sebagian: number; pegang: number; terakhirJualPada: number | null } | null }> };
@@ -455,6 +464,11 @@ async function jawabApi(metode: string, jalur: string, q: URLSearchParams, badan
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${PORT}`);
+    if (url.pathname === "/kantor.html") { // 🏢 kantor pixel (13 Okt 2026)
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.end(fs.readFileSync(path.join(path.dirname(BERKAS_HTML), "kantor.html"), "utf8"));
+      return;
+    }
     if (url.pathname === "/" || url.pathname === "/index.html") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
       res.end(fs.readFileSync(BERKAS_HTML, "utf8"));

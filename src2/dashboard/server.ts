@@ -838,6 +838,47 @@ export async function buatApp() {
     return { pada: Date.now(), ok: true, status, mc };
   });
 
+  // 🏢 KANTOR PIXEL (13 Okt 2026, boss: "kantor digital untuk agent2 profit machine" — opsi 2): tiap agen = job bot + jenis kartunya.
+  // Hanya baca: statistik job (scheduler.ringkasJob) + kartu_log 24 jam + deteksi watcher cepat. Tanpa panggilan jaringan.
+  app.get("/api/v2/kantor", async () => {
+    const { ringkasJob } = await import("../scheduler.js");
+    const job = new Map(ringkasJob().map((j) => [j.nama, j]));
+    const db = getDb(), now = Date.now(), sejak = now - 86_400_000;
+    const AGEN: Array<{ id: string; nama: string; ikon: string; tugas: string; job: string | null; jenis: string[] }> = [
+      { id: "toptier", nama: "Top Tier", ikon: "🏆", tugas: "melapor tiap trader inti beli", job: "top-tier", jenis: ["top_tier", "top_tier_update"] },
+      { id: "konf", nama: "Konfluensi", ikon: "🤝", tugas: "mencatat ≥ 2 top trader di 1 CA", job: "konfluensi-top", jenis: ["konfluensi_top"] },
+      { id: "conv", nama: "Conviction", ikon: "🎯", tugas: "beli berkeyakinan + saringan", job: "conviction", jenis: ["conviction", "conviction_update"] },
+      { id: "early", nama: "Early", ikon: "🌱", tugas: "token baru yang dibeli wallet bagus", job: "early", jenis: ["early"] },
+      { id: "narasi", nama: "Narasi", ikon: "🌋", tugas: "narasi meledak + riset X", job: "narasi-meledak", jenis: ["narasi", "riset_x", "x_money"] },
+      { id: "phoenix", nama: "Phoenix", ikon: "🐦‍🔥", tugas: "token mati bangkit (sambelikanlabs)", job: "phoenix", jenis: ["phoenix"] },
+      { id: "fund", nama: "Analis", ikon: "🧭", tugas: "analisis fundamental", job: "fundamental", jenis: ["fundamental"] },
+      { id: "satpam", nama: "Satpam Keluar", ikon: "👮", tugas: "cek on-chain trader sudah jual", job: "status-onchain", jenis: [] },
+      { id: "akuntan", nama: "Akuntan", ikon: "📈", tugas: "harga sinyal → puncak → kini", job: "performa-sinyal", jenis: [] },
+      { id: "watcher", nama: "Watcher Sol", ikon: "⚡", tugas: "intip wallet trader 1–2 dtk (QuickNode)", job: null, jenis: [] },
+    ];
+    const adaKartu = adaTabel("kartu_log"), adaCepat = adaTabel("cepat_deteksi");
+    const agen = AGEN.map((g) => {
+      const j = g.job ? job.get(g.job) : undefined;
+      let n24 = 0, terakhir: { pada: number; judul: string | null } | null = null;
+      if (g.jenis.length && adaKartu) {
+        const ph = g.jenis.map(() => "?").join(",");
+        n24 = (db.prepare(`SELECT COUNT(*) n FROM kartu_log WHERE jenis IN (${ph}) AND pada > ?`).get(...g.jenis, sejak) as { n: number }).n;
+        terakhir = (db.prepare(`SELECT pada, judul FROM kartu_log WHERE jenis IN (${ph}) ORDER BY pada DESC LIMIT 1`).get(...g.jenis) as typeof terakhir) ?? null;
+      }
+      if (g.id === "watcher" && adaCepat) {
+        n24 = (db.prepare("SELECT COUNT(*) n FROM cepat_deteksi WHERE waktu_deteksi > ?").get(sejak) as { n: number }).n;
+        const r = db.prepare("SELECT waktu_deteksi pada, handle, symbol, usd FROM cepat_deteksi ORDER BY id DESC LIMIT 1").get() as { pada: number; handle: string; symbol: string | null; usd: number | null } | undefined;
+        if (r) terakhir = { pada: r.pada, judul: `${r.handle} beli ${r.symbol ? "$" + r.symbol : "token"}${r.usd ? " $" + Math.round(r.usd) : ""}` };
+      }
+      const macet = !!j && (j.hang > 0 || j.gagalBeruntun >= 3 || (j.umurDetik >= 0 && j.umurDetik > j.intervalDetik * 5 + 60));
+      const mati = !!g.job && !j;
+      const kerja = !!terakhir && now - terakhir.pada < 3 * 60_000;
+      return { ...g, keadaan: mati ? "libur" : macet ? "macet" : kerja ? "kerja" : "siaga", n24, terakhir,
+        job: j ? { umurDetik: j.umurDetik, intervalDetik: j.intervalDetik, gagalBeruntun: j.gagalBeruntun, pesanGagal: j.pesanGagal } : null };
+    });
+    return { pada: now, ok: true, agen };
+  });
+
   // 📈 PERFORMA SINYAL (5 Okt 2026): harga sinyal → puncak → kini, TOP 10, tonggak — panel Ringkasan (bentuk = API luar /performa)
   app.get("/api/v2/performa", async (req, reply) => {
     const q = req.query as { periode?: string; chain?: string; jenis?: string };
