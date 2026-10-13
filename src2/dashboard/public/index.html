@@ -4186,6 +4186,10 @@ async function segarkanStatusKartu() {
     for (const b of kepala) {
       const k = petaKartuHidup.get(b);
       if (!k || !j.status || !(b.dataset.kunci in j.status)) continue;
+      // 13 Okt 2026 (boss): MC terkini di samping MC saat kartu dikirim — merah bila turun ≥ 30 %
+      { const m = j.mc?.[b.dataset.kunci], sp = b.querySelector(".mc-kini");
+        if (sp && m) { const ub = k.mc ? (m / k.mc - 1) * 100 : null; const t = " → kini " + mcRingkas(m) + (ub !== null ? " (" + (ub >= 0 ? "+" : "") + Math.round(ub) + "%)" : "");
+          if (sp.textContent !== t) { sp.textContent = t; sp.style.color = ub === null ? "" : ub <= -30 ? "var(--merah)" : ub >= 30 ? "var(--hijau)" : ""; sp.style.fontWeight = "700"; } } }
       const baru = j.status[b.dataset.kunci];
       if (tandaStatus(baru) === tandaStatus(k.pembeli)) continue;
       const adaSebelumnya = k.pembeli != null || baru != null;
@@ -4438,7 +4442,7 @@ function gambarSinyal(wadah, kunci, j) {
         el("span", { class: "judul-s", style: "display:block;margin-top:2px" }, potongTeks(judulBersih || (k.simbol ? "$" + k.simbol : "kartu"), 80)),
         catatanBasi(k),
         el("span", { class: "bawah", style: "display:block" }, k.chain && NAMA_CHAIN[k.chain] ? [lencanaChain(k.chain), " "] : null,
-          k.chain ? (NAMA_CHAIN[k.chain] ? "" : k.chain) + (k.mc ? (NAMA_CHAIN[k.chain] ? "MC " : " · MC ") + mcRingkas(k.mc) : "") + (k.ringkas ? " · " : "") : "", potongTeks(k.ringkas ?? "", 90))),
+          k.chain ? (NAMA_CHAIN[k.chain] ? "" : k.chain) + (k.mc ? (NAMA_CHAIN[k.chain] ? "MC " : " · MC ") + mcRingkas(k.mc) : "") : "", el("span", { class: "mc-kini" }), k.chain && k.ringkas ? " · " : "", potongTeks(k.ringkas ?? "", 90))),
     ];
     // 5 Okt 2026 (boss): klik = rincian terbuka di tempat (teks kartu Telegram lengkap, CA, GMGN/Dex); Cek CA hanya tombol di dalam laci
     const baru = Date.now() - (kartuPertamaTerlihat.get(k.id) || 0) < 120000;

@@ -821,7 +821,21 @@ export async function buatApp() {
     try { st = statusPembeliCa(getDb(), daftar); } catch { /* tabel kol_alert belum ada (DB uji) */ }
     const status: Record<string, StatusPembeli | null> = {};
     for (const { chain, ca } of daftar) status[`${chain}|${ca}`] = st.get(`${chain}|${ca}`) ?? null;
-    return { pada: Date.now(), ok: true, status };
+    // 13 Okt 2026 (boss: "marketcap sudah hancur kok masih ditulis segitu"): MC TERKINI per token (DexScreener saja, cache 60 dtk,
+    // bukan GMGN) supaya kartu menampilkan "→ kini $X (−Y %)" di samping MC saat kartu dikirim
+    const mc: Record<string, number | null> = {};
+    try {
+      const { fetchPairsForTokens } = await import("../collectors/dexscreener.js");
+      const perChain = new Map<string, string[]>();
+      for (const { chain, ca } of daftar) (perChain.get(chain) ?? perChain.set(chain, []).get(chain)!).push(ca);
+      await Promise.all([...perChain].map(async ([chain, cas]) => {
+        for (let i = 0; i < cas.length; i += 30) {
+          const r = await fetchPairsForTokens(chain as never, cas.slice(i, i + 30), 60_000).catch(() => []);
+          for (const t of r) { const k = cas.find((c) => c.toLowerCase() === t.address.toLowerCase()); if (k && t.mcapUsd) mc[`${chain}|${k}`] = t.mcapUsd; }
+        }
+      }));
+    } catch { /* DexScreener gagal → kartu tanpa MC kini */ }
+    return { pada: Date.now(), ok: true, status, mc };
   });
 
   // 📈 PERFORMA SINYAL (5 Okt 2026): harga sinyal → puncak → kini, TOP 10, tonggak — panel Ringkasan (bentuk = API luar /performa)
