@@ -32,6 +32,7 @@ import { hargaNativeUsd } from "../dagang/gmgnTrade.js";
 import { urlRpcSolana, samarkanUrl, WSOL } from "../dagang/solanaRpc.js";
 import { logger } from "../util/logger.js";
 import { AMBANG_PRA_PUMP, walletCepatDompet } from "../belajar/bukuPraPump.js";
+import { daftarInduk, type WalletInduk } from "../belajar/daftarInduk.js";
 
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const USDT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
@@ -146,7 +147,7 @@ export interface WalletPantau { wallet: string; handle: string }
 export function daftarWalletCepat(maks: number, tambahan: string[]): WalletPantau[] {
   const db = getDb();
   const set = new Set<string>(tambahan.map((h) => h.toLowerCase()));
-  try { for (const h of JSON.parse(kvGet("trader_inti") ?? "[]") as string[]) set.add(String(h).toLowerCase()); } catch { /* abaikan */ }
+  // 13 Okt 2026: trader inti TIDAK lagi lewat fomo_wallet mentah (wallet tanpa bukti ikut dipantau) — wallet mereka datang dari DAFTAR INDUK
   try {
     const st = JSON.parse(kvGet("edge_trader_solana") ?? "null") as { lolos?: Array<{ handle?: string }> } | null;
     for (const l of st?.lolos ?? []) if (l.handle) set.add(l.handle.toLowerCase());
@@ -155,8 +156,14 @@ export function daftarWalletCepat(maks: number, tambahan: string[]): WalletPanta
   // KAWANAN (24 Sep): wallet bagus dari config kawanan.dompet didengar LEBIH DULU (alamat mentah, tanpa fomo_wallet)
   const banjir = walletBanjir();
   if (getConfig().kawananDompet.aktif) for (const d of getConfig().kawananDompet.dompet) if (!banjir.has(d.w)) out0.push({ wallet: d.w, handle: d.label });
-  // cepat.walletTambahan (7 Okt 2026): pilihan boss, alamat mentah — didengar sama didahulukan
-  for (const d of getConfig().cepat.walletTambahan) if (!banjir.has(d.w) && !out0.some((x) => x.wallet === d.w)) out0.push({ wallet: d.w, handle: d.label });
+  if (out0.length > maks) out0.splice(maks); // batas langganan WS (cepat.maksWallet)
+  // 13 Okt 2026 (boss: no 2): DAFTAR INDUK (belajar/daftarInduk.ts) — pilihan boss + wallet trader inti ber-bukti, tanpa trader yang
+  // diblokir di Solana (rugi > $30K) — didahulukan; cepat.walletTambahan tinggal untuk tambahan manual (insider dsb.)
+  let induk: WalletInduk[] = [];
+  try { induk = daftarInduk(db).filter((w) => w.chain === "solana"); } catch (err) { logger.warn({ err: String(err) }, "cepat: daftar induk gagal"); }
+  const diblokirInduk = new Set(induk.filter((w) => w.diblokir).map((w) => w.wallet));
+  for (const w of induk) if (!w.diblokir && !banjir.has(w.wallet) && !out0.some((x) => x.wallet === w.wallet)) out0.push({ wallet: w.wallet, handle: w.handle });
+  for (const d of getConfig().cepat.walletTambahan) if (!banjir.has(d.w) && !diblokirInduk.has(d.w) && !out0.some((x) => x.wallet === d.w)) out0.push({ wallet: d.w, handle: d.label });
   // DOMPET BELAJAR (25 Sep, belajar/bukuPraPump.ts): wallet INSIDER/ALPHA Solana teratas mendapat ≤ 15 slot yang DICADANGKAN
   // (handle "dompet:<kelas>"); KOL mengisi sisanya. Tetap dalam batas cepat.maksWallet. Saklar: CEPAT_TAMBAH_DOMPET.
   const dompet = walletCepatDompet(Math.min(AMBANG_PRA_PUMP.cepatSlotDompet, Math.max(0, maks - out0.length)))
