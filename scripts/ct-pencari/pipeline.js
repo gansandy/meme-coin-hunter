@@ -65,14 +65,14 @@
     // 14 Okt: dulu 1 halaman saja → jual bertahap yang rapat (9LXWa…) terbaca "2.017 tx/hari" dan salah ditolak sebagai bot.
     S.status[c.wallet] = "prasaring";
     // 14 Okt (boss: wallet biasa, bukan primadona): tolak yang di GMGN punya Twitter ber-follower banyak / bertanda KOL / top_followed
-    if (!c.izinkanPopuler) {
-      try {
-        const r = await fetch(`/defi/quotation/v1/smartmoney/sol/walletNew/${c.wallet}?period=7d`); const d = (await r.json()).data || {};
-        const tags = d.tags || [], fans = +d.twitter_fans_num || 0;
-        if (fans >= 5000 || tags.includes("kol") || tags.includes("top_followed")) return { ...c, lolos: false, alasan: `primadona GMGN (twitter ${d.twitter_username || "-"} ${fans} fans, tag ${tags.join("/")})` };
-      } catch { /* data GMGN gagal: lanjut, jangan menolak */ }
-      await tidur(800);
-    }
+    // 14 Okt (boss: "mickeymantled tidak layak hancur pnl"): PnL realisasi GMGN 7 hari & 30 hari WAJIB positif — dicek untuk SEMUA calon.
+    try {
+      const r = await fetch(`/defi/quotation/v1/smartmoney/sol/walletNew/${c.wallet}?period=7d`); const d = (await r.json()).data || {};
+      const tags = d.tags || [], fans = +d.twitter_fans_num || 0, r7 = +d.realized_profit_7d || 0, r30 = +d.realized_profit_30d || 0;
+      if (r7 <= 0 || r30 <= 0) return { ...c, lolos: false, alasan: `PnL GMGN rugi (realisasi 7h $${Math.round(r7)}, 30h $${Math.round(r30)})` };
+      if (!c.izinkanPopuler && (fans >= 5000 || tags.includes("kol") || tags.includes("top_followed"))) return { ...c, lolos: false, alasan: `primadona GMGN (twitter ${d.twitter_username || "-"} ${fans} fans, tag ${tags.join("/")})` };
+    } catch { return { ...c, lolos: false, alasan: "PnL GMGN tidak terbaca — dicoba lagi lain hari" }; }
+    await tidur(800);
     const pra = (await aktivitas(c.wallet, now - HARI, 4)).slice(0, 200);
     if (pra.length < 10) return { ...c, lolos: false, alasan: `aktivitas 24 j terlalu sedikit (${pra.length})` };
     // < 200 trade = seluruh 24 j terbaca → laju = jumlah itu; 200 penuh = laju dari rentang waktunya (bot tampak ribuan/hari)
