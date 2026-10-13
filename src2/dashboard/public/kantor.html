@@ -8,60 +8,58 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-/* 🏢 MEME HUNTER AI OFFICE v4 (13 Okt 2026, boss: "begini donk" + gambar kantor isometrik neon). Gambar boss = ruangan
-   (aset/kantor-ai.webp). Di atasnya tiap agen bot ditempel pada meja robotnya (posisi persen dari gambar): cincin status hidup,
-   papan nama + hitungan 24 jam, gelembung kartu baru, tanda macet/tidur. Kartu baru → robot KURIR kecil BERJALAN dari meja agen ke
-   otak hologram di tengah. Data /api/v2/kantor tiap 10 dtk. Hanya lihat. */
-:root { --neon: #8b5cf6; --cyan: #22d3ee; --hijau: #34f5a0; --kuning: #ffd34d; --merah: #ff4d6d; --abu: #8a93b8; --latar: #070a1c; }
+/* 🏢 MEME HUNTER AI OFFICE v5 (13 Okt 2026, boss: "pakai ini" — gambar kantor isometrik KOSONG, aset/kantor-ai.webp). Robot agen
+   digambar sendiri (SVG) dan BERGERAK di atas gambar: kerja → jalan ke mejanya lalu duduk mengetik; siaga → keliling (kopi, sofa, ruang
+   rapat, dekat otak); macet → di meja dengan tanda merah; libur → ke pintu masuk, redup. Kartu baru → gelembung + kurir ke otak.
+   Data /api/v2/kantor tiap 10 dtk. Hanya lihat. */
+:root { --cyan: #22d3ee; --hijau: #34f5a0; --kuning: #ffd34d; --merah: #ff4d6d; --abu: #8a93b8; --latar: #070a1c; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--latar); color: #e9ecff; font-family: "Rajdhani", system-ui, sans-serif; }
 header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; max-width: 1400px; margin: 0 auto; }
-h1 { margin: 0; font-family: "Orbitron", sans-serif; font-weight: 800; font-size: 22px; letter-spacing: 1px;
-  background: linear-gradient(90deg, #22d3ee, #8b5cf6 55%, #ff4dd8); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 10px rgba(139,92,246,.6)); }
+h1 { margin: 0; font-family: "Orbitron", sans-serif; font-weight: 800; font-size: 22px; letter-spacing: 1px; background: linear-gradient(90deg, #22d3ee, #8b5cf6 55%, #ff4dd8); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .kanan { display: flex; gap: 12px; align-items: center; font-size: 16px; color: var(--abu); font-weight: 600; }
 .kanan a { color: var(--cyan); text-decoration: none; }
 .titik { width: 9px; height: 9px; border-radius: 50%; background: var(--hijau); display: inline-block; margin-right: 6px; box-shadow: 0 0 10px var(--hijau); }
 .titik.mati { background: var(--merah); box-shadow: 0 0 10px var(--merah); }
 .ringkas { display: flex; flex-wrap: wrap; gap: 8px; max-width: 1400px; margin: 0 auto; padding: 0 16px 10px; }
-.pil { border: 1px solid rgba(139,92,246,.55); background: rgba(20,16,50,.7); border-radius: 999px; padding: 4px 12px; font-size: 15px; font-weight: 700; box-shadow: 0 0 14px rgba(139,92,246,.25) inset; }
+.pil { border: 1px solid rgba(139,92,246,.55); background: rgba(20,16,50,.7); border-radius: 999px; padding: 4px 12px; font-size: 15px; font-weight: 700; }
 .panggung { max-width: 1400px; margin: 0 auto; padding: 0 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.ruang { position: relative; width: 100%; min-width: 980px; aspect-ratio: 1672 / 941; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1px rgba(139,92,246,.4), 0 20px 70px rgba(80,40,200,.35); }
+.ruang { position: relative; width: 100%; min-width: 980px; aspect-ratio: 1672 / 941; border-radius: 18px; overflow: hidden; container-type: inline-size; box-shadow: 0 0 0 1px rgba(139,92,246,.4), 0 20px 70px rgba(80,40,200,.35); }
 .ruang img.latar { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.ruang::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px); }
-.agen { position: absolute; transform: translate(-50%, -50%); width: 0; height: 0; z-index: 3; cursor: pointer; }
-.agen::before { content: ""; position: absolute; left: -45px; top: -40px; width: 90px; height: 80px; }
-.cincin { position: absolute; left: -34px; top: -14px; width: 68px; height: 28px; border-radius: 50%; border: 3px solid var(--abu); box-shadow: 0 0 14px var(--abu); opacity: .9; }
-.kerja .cincin { border-color: var(--hijau); box-shadow: 0 0 18px var(--hijau), 0 0 40px rgba(52,245,160,.5); animation: denyut 1.2s ease-in-out infinite; }
-.siaga .cincin { border-color: var(--cyan); box-shadow: 0 0 10px var(--cyan); opacity: .55; }
-.macet .cincin { border-color: var(--merah); box-shadow: 0 0 18px var(--merah), 0 0 40px rgba(255,77,109,.6); animation: denyut .6s ease-in-out infinite; }
-.libur .cincin { border-color: #444a66; box-shadow: none; opacity: .4; }
-@keyframes denyut { 50% { transform: scale(1.18); opacity: .55; } }
-.papan { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); white-space: nowrap; background: rgba(8,10,30,.86); border: 1px solid rgba(139,92,246,.7);
-  border-radius: 10px; padding: 3px 9px; font-size: 14px; font-weight: 700; box-shadow: 0 0 12px rgba(139,92,246,.45); display: flex; gap: 6px; align-items: center; }
-.papan .n { color: var(--cyan); }
-.st { font-family: "Orbitron"; font-size: 9px; padding: 2px 6px; border-radius: 6px; letter-spacing: .5px; }
-.st-kerja { background: var(--hijau); color: #032; } .st-siaga { background: #1f2a55; color: #9fb4ff; } .st-macet { background: var(--merah); color: #fff; } .st-libur { background: #2a2f45; color: #8a93b8; }
-.tanda { position: absolute; left: 22px; top: -62px; font-family: "Orbitron"; font-weight: 800; font-size: 22px; opacity: 0; }
-.macet .tanda.seru { opacity: 1; color: var(--merah); text-shadow: 0 0 12px var(--merah); animation: kedip .7s steps(2) infinite; }
-.siaga .tanda.z { opacity: 1; color: #9fb4ff; font-size: 14px; animation: zz 2.6s ease-in-out infinite; }
-@keyframes kedip { 50% { opacity: .15; } }
-@keyframes zz { 0% { transform: translate(0, 8px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translate(12px, -14px); opacity: 0; } }
-.gelembung { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%) translateY(6px); width: 240px; background: rgba(10,12,36,.95); border: 1px solid var(--cyan);
-  color: #e9ecff; border-radius: 12px; padding: 6px 10px; font-size: 14px; font-weight: 600; line-height: 1.15; box-shadow: 0 0 20px rgba(34,211,238,.45); opacity: 0; transition: .25s; pointer-events: none; z-index: 6; }
-.gelembung b { color: var(--kuning); }
-.bicara .gelembung { opacity: 1; transform: translateX(-50%); }
-.bicara { z-index: 7; }
-.kurir { position: absolute; width: 34px; height: 40px; transform: translate(-50%, -100%); z-index: 4; pointer-events: none; transition: left 3.2s linear, top 3.2s linear; }
-.kurir svg { width: 100%; height: 100%; animation: langkah .3s ease-in-out infinite alternate; filter: drop-shadow(0 0 6px rgba(34,211,238,.9)); }
-@keyframes langkah { to { transform: translateY(-3px) rotate(3deg); } }
-.otak-kilat { position: absolute; left: 52%; top: 50%; width: 180px; height: 70px; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; z-index: 2; }
-.otak-kilat.aktif { animation: kilat 1.2s ease-out; }
-@keyframes kilat { 0% { box-shadow: 0 0 0 0 rgba(34,211,238,.9); } 100% { box-shadow: 0 0 0 60px rgba(34,211,238,0); } }
+.robot { position: absolute; width: 4.2cqw; height: 5.6cqw; transform: translate(-50%, -100%); z-index: 3; cursor: pointer; }
+.robot .isi { position: absolute; inset: 0; transition: opacity .6s; }
+.robot svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 .5cqw rgba(34,211,238,.55)); }
+.robot.libur .isi { opacity: .45; }
+.kaki-a, .kaki-b { transform-box: fill-box; transform-origin: top center; }
+.jalan .kaki-a { animation: ayun .45s ease-in-out infinite; } .jalan .kaki-b { animation: ayun .45s ease-in-out infinite reverse; }
+@keyframes ayun { 0%, 100% { transform: rotate(22deg); } 50% { transform: rotate(-22deg); } }
+.jalan .tubuh { animation: naik .22s ease-in-out infinite alternate; } @keyframes naik { to { transform: translateY(-3px); } }
+.duduk .kaki-a, .duduk .kaki-b { opacity: 0; }
+.duduk .tubuh { transform: translateY(14px); }
+.kerja .tangan { animation: ketik .26s steps(2) infinite; } @keyframes ketik { 50% { transform: translateY(-3px); } }
+.mata { animation: kedip 4s infinite; transform-box: fill-box; transform-origin: center; } @keyframes kedip { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+.antena { animation: antena 1.4s ease-in-out infinite alternate; } @keyframes antena { to { opacity: .35; } }
+.label { position: absolute; left: 50%; top: -1.9cqw; transform: translateX(-50%); white-space: nowrap; background: rgba(8,10,30,.88); border: 1px solid rgba(139,92,246,.75); border-radius: 1cqw;
+  padding: .15cqw .7cqw; font-size: max(11px, 1.05cqw); font-weight: 700; display: flex; gap: .5cqw; align-items: center; box-shadow: 0 0 .8cqw rgba(139,92,246,.5); }
+.label .n { color: var(--cyan); }
+.bulat { width: .8cqw; height: .8cqw; border-radius: 50%; background: var(--abu); }
+.kerja .bulat { background: var(--hijau); box-shadow: 0 0 .8cqw var(--hijau); } .macet .bulat { background: var(--merah); box-shadow: 0 0 .8cqw var(--merah); animation: kedip2 .6s steps(2) infinite; }
+.siaga .bulat { background: var(--cyan); } @keyframes kedip2 { 50% { opacity: .2; } }
+.seru { position: absolute; left: 2.6cqw; top: -1cqw; font-family: "Orbitron"; font-weight: 800; font-size: 2.2cqw; color: var(--merah); text-shadow: 0 0 .9cqw var(--merah); display: none; animation: kedip2 .6s steps(2) infinite; }
+.macet .seru { display: block; }
+.zz { position: absolute; left: 2.8cqw; top: .4cqw; font-family: "Orbitron"; font-size: 1.2cqw; color: #9fb4ff; opacity: 0; }
+.siaga.diam .zz { opacity: 1; animation: zz 2.6s ease-in-out infinite; } @keyframes zz { 0% { transform: translate(0, 6px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translate(10px, -12px); opacity: 0; } }
+.gelembung { position: absolute; left: 50%; bottom: 6.6cqw; transform: translateX(-50%) translateY(6px); width: 19cqw; min-width: 190px; background: rgba(10,12,36,.96); border: 1px solid var(--cyan); color: #e9ecff;
+  border-radius: 1cqw; padding: .5cqw .9cqw; font-size: max(12px, 1.1cqw); font-weight: 600; line-height: 1.15; box-shadow: 0 0 1.6cqw rgba(34,211,238,.5); opacity: 0; transition: .25s; pointer-events: none; }
+.gelembung b { color: var(--kuning); } .bicara .gelembung { opacity: 1; transform: translateX(-50%); } .robot.bicara { z-index: 50 !important; }
+.kurir { position: absolute; width: 2.6cqw; height: 3.2cqw; transform: translate(-50%, -100%); z-index: 40; pointer-events: none; transition: left 3.4s linear, top 3.4s linear; }
+.kurir svg { width: 100%; height: 100%; animation: langkah .3s ease-in-out infinite alternate; filter: drop-shadow(0 0 .6cqw rgba(255,211,77,.9)); } @keyframes langkah { to { transform: translateY(-3px) rotate(4deg); } }
+.kilat { position: absolute; left: 51.5%; top: 52%; width: 14cqw; height: 5cqw; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; z-index: 2; }
+.kilat.aktif { animation: kilat 1.2s ease-out; } @keyframes kilat { 0% { box-shadow: 0 0 0 0 rgba(34,211,238,.95); } 100% { box-shadow: 0 0 0 5cqw rgba(34,211,238,0); } }
 .pita { max-width: 1400px; margin: 12px auto 24px; padding: 0 16px; }
 .pita-isi { border: 1px solid rgba(139,92,246,.45); background: rgba(12,10,36,.85); border-radius: 14px; padding: 8px 12px; max-height: 160px; overflow: auto; font-size: 15px; }
-.pita-isi div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 3px 0; border-bottom: 1px solid rgba(139,92,246,.15); }
-.pita-isi .w { color: var(--kuning); font-weight: 700; }
-.kosong { color: var(--abu); }
+.pita-isi div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 3px 0; border-bottom: 1px solid rgba(139,92,246,.15); } .pita-isi div:last-child { border-bottom: 0; }
+.pita-isi .w { color: var(--kuning); font-weight: 700; } .kosong { color: var(--abu); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -71,86 +69,131 @@ h1 { margin: 0; font-family: "Orbitron", sans-serif; font-weight: 800; font-size
   <div class="kanan"><span><span class="titik" id="lampu"></span><span id="jam">memuat…</span></span><a href="/">Dashboard ›</a></div>
 </header>
 <div class="ringkas" id="ringkas"></div>
-<div class="panggung"><div class="ruang" id="ruang"><img class="latar" src="/aset/kantor-ai.webp" alt="Kantor Meme Hunter AI" decoding="async"><div class="otak-kilat" id="kilat"></div></div></div>
+<div class="panggung"><div class="ruang" id="ruang"><img class="latar" src="/aset/kantor-ai.webp" alt="Kantor Meme Hunter AI" decoding="async"><div class="kilat" id="kilat"></div></div></div>
 <div class="pita"><div class="pita-isi" id="pita"><div class="kosong">Log kantor — kartu baru dari para agen muncul di sini.</div></div></div>
 <script>
 const $ = (s) => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const S = (t, a = {}, ...anak) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); for (const c of anak) if (c) e.append(c); return e; };
 const H = (t, a = {}, ...anak) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); for (const c of anak.flat()) if (c != null) e.append(c); return e; };
 const jamWib = (ms) => new Date(ms).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
 const lalu = (ms) => { const d = Math.max(0, (Date.now() - ms) / 1000); return d < 60 ? Math.round(d) + " dtk" : d < 3600 ? Math.round(d / 60) + " mnt" : Math.round(d / 3600) + " jam"; };
-// posisi meja robot di gambar (persen lebar/tinggi) — tiap agen bot menempati satu ruang di kantor
-const POS = {
-  toptier: { x: 36.0, y: 34.5, ruang: "Market Research" },
-  konf:    { x: 62.5, y: 40.0, ruang: "Wallet Intelligence" },
-  narasi:  { x: 31.0, y: 55.5, ruang: "Narrative Research" },
-  conv:    { x: 70.0, y: 58.5, ruang: "Risk Analysis" },
-  early:   { x: 36.5, y: 76.0, ruang: "Execution Simulation" },
-  watcher: { x: 63.5, y: 76.0, ruang: "Data Monitoring" },
-  akuntan: { x: 86.0, y: 48.5, ruang: "Data Core" },
-  fund:    { x: 19.0, y: 27.0, ruang: "Strategy" },
-  phoenix: { x: 11.5, y: 56.0, ruang: "Lounge" },
-  satpam:  { x: 51.5, y: 90.5, ruang: "Pintu masuk" },
+// koordinat = persen lebar/tinggi gambar. rumah = kursi/tempat kerja tiap agen.
+const AGEN = {
+  toptier: { rumah: [35.8, 35.6], ruang: "Market Research", warna: "#22d3ee", duduk: true },
+  konf:    { rumah: [62.6, 41.8], ruang: "Wallet Intelligence", warna: "#a78bfa", duduk: true },
+  narasi:  { rumah: [32.6, 54.8], ruang: "Narrative Research", warna: "#ff4dd8", duduk: true },
+  conv:    { rumah: [69.6, 61.6], ruang: "Risk Analysis", warna: "#34f5a0", duduk: true },
+  early:   { rumah: [35.3, 78.2], ruang: "Execution Simulation", warna: "#ffd34d", duduk: true },
+  watcher: { rumah: [62.8, 81.6], ruang: "Data Monitoring", warna: "#38bdf8", duduk: true },
+  akuntan: { rumah: [86.4, 47.5], ruang: "Data Core", warna: "#34d399", duduk: false },
+  fund:    { rumah: [20.2, 29.5], ruang: "Strategy", warna: "#fb923c", duduk: true },
+  phoenix: { rumah: [10.4, 56.5], ruang: "Lounge", warna: "#ff6a3d", duduk: true },
+  satpam:  { rumah: [50.8, 93.5], ruang: "Pintu masuk", warna: "#60a5fa", duduk: false },
 };
-const OTAK = { x: 52.0, y: 51.0 };
+const JALAN = [[12, 46], [14.5, 60], [21, 32], [49, 66], [60, 70], [44, 70], [76, 72], [26, 66], [51, 78], [75, 52], [51, 60]]; // kopi, sofa, ruang rapat, sekitar otak, lorong
+const HUB = [50.5, 68]; const OTAK = [51.5, 54]; const PINTU = [50.8, 93.5];
 const NAMA_ST = { kerja: "KERJA", siaga: "SIAGA", macet: "MACET", libur: "LIBUR" };
-const ruang = $("#ruang"); const titik = new Map(); const terakhirDilihat = new Map(); let pertama = true;
+const ruang = $("#ruang"); const robot = new Map(); const terakhirDilihat = new Map(); let pertama = true;
+const acak = (a) => a[Math.floor(Math.random() * a.length)];
 
-function buatAgen(a) {
-  const p = POS[a.id] ?? { x: 50, y: 50, ruang: "" };
-  const d = H("div", { class: "agen", style: `left:${p.x}%;top:${p.y}%`, title: a.tugas },
-    H("div", { class: "cincin" }), H("div", { class: "tanda seru" }, "!"), H("div", { class: "tanda z" }, "z z"),
-    H("div", { class: "papan" }, a.ikon + " " + a.nama, H("span", { class: "n" }), H("span", { class: "st" })),
-    H("div", { class: "gelembung" }));
-  d.addEventListener("click", () => bicara(a.id, [H("b", {}, p.ruang + " · "), d.dataset.ket || a.tugas], 6000));
-  ruang.append(d); titik.set(a.id, d); return d;
+function gambarRobot(warna) {
+  const sv = S("svg", { viewBox: "0 0 60 80", "aria-hidden": "true" });
+  sv.append(S("ellipse", { cx: 30, cy: 77, rx: 15, ry: 3.5, fill: "#000", opacity: .35 }),
+    S("g", { class: "tubuh" },
+      S("rect", { class: "kaki-a", x: 18, y: 46, width: 9, height: 26, rx: 4.5, fill: "#cfd6f5" }), S("rect", { class: "kaki-b", x: 33, y: 46, width: 9, height: 26, rx: 4.5, fill: "#cfd6f5" }),
+      S("rect", { x: 16, y: 28, width: 28, height: 24, rx: 10, fill: "#f2f4ff" }), S("rect", { x: 22, y: 36, width: 16, height: 8, rx: 3, fill: warna, opacity: .9 }),
+      S("g", { class: "tangan" }, S("circle", { cx: 12, cy: 42, r: 6, fill: "#e2e6fa" }), S("circle", { cx: 48, cy: 42, r: 6, fill: "#e2e6fa" })),
+      S("line", { x1: 30, y1: 8, x2: 30, y2: -2, stroke: "#cfd6f5", "stroke-width": 2.5 }), S("circle", { class: "antena", cx: 30, cy: -4, r: 3.4, fill: warna }),
+      S("rect", { x: 12, y: 6, width: 36, height: 28, rx: 13, fill: "#f7f8ff" }), S("rect", { x: 17, y: 12, width: 26, height: 15, rx: 7, fill: "#0b1030" }),
+      S("g", { class: "mata" }, S("circle", { cx: 24, cy: 19.5, r: 3, fill: warna }), S("circle", { cx: 36, cy: 19.5, r: 3, fill: warna })),
+      S("rect", { x: 7, y: 15, width: 5, height: 10, rx: 2.5, fill: warna }), S("rect", { x: 48, y: 15, width: 5, height: 10, rx: 2.5, fill: warna })));
+  return sv;
+}
+function buatRobot(id, a) {
+  const g = AGEN[id] ?? { rumah: [50, 50], ruang: "", warna: "#22d3ee", duduk: false };
+  const [x, y] = acak(JALAN);
+  const e = H("div", { class: "robot siaga" });
+  const isi = H("div", { class: "isi" }); isi.append(gambarRobot(g.warna)); e.append(isi, H("div", { class: "seru" }, "!"), H("div", { class: "zz" }, "z z"),
+    H("div", { class: "label" }, H("span", { class: "bulat" }), a.ikon + " " + a.nama, H("span", { class: "n" })), H("div", { class: "gelembung" }));
+  const r = { id, e, isi, g, x, y, jalur: [], keadaan: "siaga", tunggu: Math.random() * 3, arah: 1, ket: a.tugas };
+  e.addEventListener("click", () => bicara(id, [H("b", {}, g.ruang + " · "), r.ket], 6000));
+  ruang.append(e); robot.set(id, r); posisikan(r); return r;
+}
+function posisikan(r) { r.e.style.left = r.x + "%"; r.e.style.top = r.y + "%"; r.e.style.zIndex = String(Math.round(r.y * 10)); r.isi.style.transform = `scaleX(${r.arah})`; }
+function menuju(r, tujuan) {
+  const jauh = Math.hypot(tujuan[0] - r.x, tujuan[1] - r.y);
+  r.jalur = jauh > 22 ? [HUB, tujuan] : [tujuan];
+}
+function sasaran(r) {
+  if (r.keadaan === "kerja" || r.keadaan === "macet") return r.g.rumah;
+  if (r.keadaan === "libur") return PINTU;
+  return acak(JALAN);
+}
+let tLalu = performance.now();
+function langkah(t) {
+  const dt = Math.min(.05, (t - tLalu) / 1000); tLalu = t;
+  for (const r of robot.values()) {
+    const tj = r.jalur[0];
+    if (tj) {
+      const dx = tj[0] - r.x, dy = tj[1] - r.y, j = Math.hypot(dx, dy), v = (r.keadaan === "kerja" || r.keadaan === "macet" ? 11 : 6) * dt;
+      if (j <= v) { r.x = tj[0]; r.y = tj[1]; r.jalur.shift(); } else { r.x += dx / j * v; r.y += dy / j * v; }
+      if (Math.abs(dx) > .3) r.arah = dx < 0 ? -1 : 1;
+      r.e.classList.add("jalan"); r.e.classList.remove("duduk", "diam"); posisikan(r);
+    } else {
+      r.e.classList.remove("jalan");
+      const dirumah = Math.hypot(r.x - r.g.rumah[0], r.y - r.g.rumah[1]) < .6;
+      r.e.classList.toggle("duduk", dirumah && r.g.duduk && (r.keadaan === "kerja" || r.keadaan === "macet"));
+      r.e.classList.toggle("diam", true);
+      if (r.keadaan === "siaga") { r.tunggu -= dt; if (r.tunggu <= 0) { menuju(r, sasaran(r)); r.tunggu = 4 + Math.random() * 7; } }
+    }
+  }
+  requestAnimationFrame(langkah);
 }
 function bicara(id, isi, lamaMs = 9000) {
-  const d = titik.get(id); if (!d) return;
-  d.querySelector(".gelembung").replaceChildren(...isi);
-  d.classList.add("bicara"); clearTimeout(d._t); d._t = setTimeout(() => d.classList.remove("bicara"), lamaMs);
+  const r = robot.get(id); if (!r) return;
+  r.e.querySelector(".gelembung").replaceChildren(...isi);
+  r.e.classList.add("bicara"); clearTimeout(r._t); r._t = setTimeout(() => r.e.classList.remove("bicara"), lamaMs);
 }
-const SVG_KURIR = '<svg viewBox="0 0 34 40"><ellipse cx="17" cy="38" rx="9" ry="2" fill="rgba(0,0,0,.35)"/><rect x="8" y="16" width="18" height="16" rx="6" fill="#e8ecff"/><circle cx="17" cy="11" r="9" fill="#f4f6ff"/><rect x="10" y="7" width="14" height="8" rx="4" fill="#0b1030"/><circle cx="14" cy="11" r="1.8" fill="#22d3ee"/><circle cx="20" cy="11" r="1.8" fill="#22d3ee"/><rect x="11" y="32" width="4" height="5" rx="2" fill="#c9d0ee"/><rect x="19" y="32" width="4" height="5" rx="2" fill="#c9d0ee"/><rect x="21" y="18" width="10" height="8" rx="1.5" fill="#ffd34d"/><path d="M22 21 h8 M22 23 h6" stroke="#8a5a00" stroke-width="1"/></svg>';
+const SVG_KURIR = '<svg viewBox="0 0 34 40"><ellipse cx="17" cy="38" rx="9" ry="2" fill="rgba(0,0,0,.35)"/><rect x="8" y="16" width="18" height="16" rx="6" fill="#e8ecff"/><circle cx="17" cy="11" r="9" fill="#f4f6ff"/><rect x="10" y="7" width="14" height="8" rx="4" fill="#0b1030"/><circle cx="14" cy="11" r="1.8" fill="#22d3ee"/><circle cx="20" cy="11" r="1.8" fill="#22d3ee"/><rect x="11" y="32" width="4" height="5" rx="2" fill="#c9d0ee"/><rect x="19" y="32" width="4" height="5" rx="2" fill="#c9d0ee"/><rect x="21" y="18" width="10" height="8" rx="1.5" fill="#ffd34d"/></svg>';
 function kirimKurir(id) {
-  const p = POS[id]; if (!p) return;
-  const k = H("div", { class: "kurir", style: `left:${p.x}%;top:${p.y + 3}%` }); k.innerHTML = SVG_KURIR; ruang.append(k);
-  requestAnimationFrame(() => requestAnimationFrame(() => { k.style.left = OTAK.x + "%"; k.style.top = (OTAK.y + 4) + "%"; }));
-  setTimeout(() => { const f = $("#kilat"); f.classList.remove("aktif"); void f.offsetWidth; f.classList.add("aktif"); k.remove(); }, 3300);
+  const r = robot.get(id); if (!r) return;
+  const k = H("div", { class: "kurir", style: `left:${r.x}%;top:${r.y}%` }); k.innerHTML = SVG_KURIR; ruang.append(k);
+  requestAnimationFrame(() => requestAnimationFrame(() => { k.style.left = OTAK[0] + "%"; k.style.top = OTAK[1] + "%"; }));
+  setTimeout(() => { const f = $("#kilat"); f.classList.remove("aktif"); void f.offsetWidth; f.classList.add("aktif"); k.remove(); }, 3500);
 }
 function catatPita(a) {
   const p = $("#pita"); p.querySelector(".kosong")?.remove();
-  p.prepend(H("div", {}, H("span", { class: "w" }, jamWib(a.terakhir.pada) + "  "), a.ikon + " " + a.nama + " [" + (POS[a.id]?.ruang ?? "") + "] — " + (a.terakhir.judul ?? "kartu baru")));
+  p.prepend(H("div", {}, H("span", { class: "w" }, jamWib(a.terakhir.pada) + "  "), a.ikon + " " + a.nama + " [" + (AGEN[a.id]?.ruang ?? "") + "] — " + (a.terakhir.judul ?? "kartu baru")));
   while (p.childElementCount > 40) p.lastChild.remove();
 }
 async function muat() {
   try {
-    const r = await fetch("/api/v2/kantor", { cache: "no-store" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const j = await r.json();
+    const res = await fetch("/api/v2/kantor", { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const j = await res.json();
     $("#lampu").classList.remove("mati"); $("#jam").textContent = "LIVE · " + jamWib(j.pada) + " WIB";
     const hit = { kerja: 0, siaga: 0, macet: 0, libur: 0 }; let total = 0;
     for (const a of j.agen) {
       hit[a.keadaan]++; total += a.n24;
-      const d = titik.get(a.id) ?? buatAgen(a);
-      d.className = "agen " + a.keadaan + (d.classList.contains("bicara") ? " bicara" : "");
-      d.querySelector(".n").textContent = a.n24;
-      const st = d.querySelector(".st"); st.textContent = NAMA_ST[a.keadaan]; st.className = "st st-" + a.keadaan;
+      const r = robot.get(a.id) ?? buatRobot(a.id, a);
+      const berubah = r.keadaan !== a.keadaan; r.keadaan = a.keadaan;
+      r.e.classList.remove("kerja", "siaga", "macet", "libur"); r.e.classList.add(a.keadaan);
+      if (berubah || pertama) { menuju(r, sasaran(r)); r.tunggu = 3; }
+      r.e.querySelector(".n").textContent = a.n24 + " · " + NAMA_ST[a.keadaan];
       const t = a.terakhir;
-      d.dataset.ket = a.keadaan === "macet" && a.job ? "Macet: " + (a.job.pesanGagal ?? "tick " + a.job.umurDetik + " dtk lalu")
-        : t ? (t.judul ?? "kartu") + " · " + lalu(t.pada) + " lalu" : a.tugas;
+      r.ket = a.keadaan === "macet" && a.job ? "Macet: " + (a.job.pesanGagal ?? "tick " + a.job.umurDetik + " dtk lalu") : t ? (t.judul ?? "kartu") + " · " + lalu(t.pada) + " lalu" : a.tugas;
       if (t && terakhirDilihat.get(a.id) !== t.pada) {
         terakhirDilihat.set(a.id, t.pada);
         if (!pertama) { catatPita(a); bicara(a.id, [H("b", {}, jamWib(t.pada) + " "), t.judul ?? "kartu baru"]); kirimKurir(a.id); }
       }
     }
-    $("#ringkas").replaceChildren(
-      H("span", { class: "pil" }, "🟢 Kerja " + hit.kerja), H("span", { class: "pil" }, "🔵 Siaga " + hit.siaga),
-      H("span", { class: "pil" }, "🔴 Macet " + hit.macet), H("span", { class: "pil" }, "⚫ Libur " + hit.libur),
-      H("span", { class: "pil" }, "📨 " + total + " kartu/deteksi · 24 jam"));
+    $("#ringkas").replaceChildren(H("span", { class: "pil" }, "🟢 Kerja " + hit.kerja), H("span", { class: "pil" }, "🔵 Siaga " + hit.siaga), H("span", { class: "pil" }, "🔴 Macet " + hit.macet),
+      H("span", { class: "pil" }, "⚫ Libur " + hit.libur), H("span", { class: "pil" }, "📨 " + total + " kartu/deteksi · 24 jam"));
     pertama = false;
-  } catch (e) {
-    $("#lampu").classList.add("mati"); $("#jam").textContent = "terputus — mencoba lagi";
-  }
+  } catch (e) { $("#lampu").classList.add("mati"); $("#jam").textContent = "terputus — mencoba lagi"; }
 }
+requestAnimationFrame(langkah);
 muat(); setInterval(() => { if (!document.hidden) muat(); }, 10000);
 </script>
 </body>
