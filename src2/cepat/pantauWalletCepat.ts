@@ -156,7 +156,6 @@ export function daftarWalletCepat(maks: number, tambahan: string[]): WalletPanta
   // KAWANAN (24 Sep): wallet bagus dari config kawanan.dompet didengar LEBIH DULU (alamat mentah, tanpa fomo_wallet)
   const banjir = walletBanjir();
   if (getConfig().kawananDompet.aktif) for (const d of getConfig().kawananDompet.dompet) if (!banjir.has(d.w)) out0.push({ wallet: d.w, handle: d.label });
-  if (out0.length > maks) out0.splice(maks); // batas langganan WS (cepat.maksWallet)
   // 13 Okt 2026 (boss: no 2): DAFTAR INDUK (belajar/daftarInduk.ts) — pilihan boss + wallet trader inti ber-bukti, tanpa trader yang
   // diblokir di Solana (rugi > $30K) — didahulukan; cepat.walletTambahan tinggal untuk tambahan manual (insider dsb.)
   let induk: WalletInduk[] = [];
@@ -164,6 +163,7 @@ export function daftarWalletCepat(maks: number, tambahan: string[]): WalletPanta
   const diblokirInduk = new Set(induk.filter((w) => w.diblokir).map((w) => w.wallet));
   for (const w of induk) if (!w.diblokir && !banjir.has(w.wallet) && !out0.some((x) => x.wallet === w.wallet)) out0.push({ wallet: w.wallet, handle: w.handle });
   for (const d of getConfig().cepat.walletTambahan) if (!banjir.has(d.w) && !diblokirInduk.has(d.w) && !out0.some((x) => x.wallet === d.w)) out0.push({ wallet: d.w, handle: d.label });
+  if (out0.length > maks) out0.splice(maks); // batas langganan WS (cepat.maksWallet)
   // DOMPET BELAJAR (25 Sep, belajar/bukuPraPump.ts): wallet INSIDER/ALPHA Solana teratas mendapat ≤ 15 slot yang DICADANGKAN
   // (handle "dompet:<kelas>"); KOL mengisi sisanya. Tetap dalam batas cepat.maksWallet. Saklar: CEPAT_TAMBAH_DOMPET.
   const dompet = walletCepatDompet(Math.min(AMBANG_PRA_PUMP.cepatSlotDompet, Math.max(0, maks - out0.length)))

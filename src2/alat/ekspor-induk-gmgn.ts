@@ -5,7 +5,16 @@
 import { daftarInduk } from "../belajar/daftarInduk.js";
 import { diblokirDiChain } from "../belajar/blokirChain.js";
 
-const induk = daftarInduk().filter((w) => w.asal === "inti");
+const semua = daftarInduk().filter((w) => w.asal === "inti");
+// EVM: Fomo memakai banyak wallet sekali-pakai (ResellCalendar ±30 di RH) → hanya bukti kuat (fomoscan/kartu/trenches); handle tanpa
+// itu: ≤ 2 wallet struk on-chain. Solana: semua.
+const kuat = new Set(semua.filter((w) => w.chain !== "solana" && w.bukti !== "onchain").map((w) => w.handle.toLowerCase()));
+const nOnchain = new Map<string, number>();
+const induk = semua.filter((w) => {
+  if (w.chain === "solana" || w.bukti !== "onchain") return true;
+  const h = w.handle.toLowerCase(); if (kuat.has(h)) return false;
+  const n = nOnchain.get(h) ?? 0; nOnchain.set(h, n + 1); return n < 2;
+});
 const evm = new Map<string, { handle: string; blok: Set<string>; chains: Set<string> }>();
 const out: Array<{ address: string; name: string; emoji: string; groups: string[]; chainGmgn: string }> = [];
 for (const w of induk) {
