@@ -446,6 +446,10 @@ export function daftarPosisiTerbuka(nowMs = Date.now(), db: Database.Database = 
   for (const r of db.prepare("SELECT chain, token_address ca, varian, opened_at p FROM live_positions WHERE status = 'OPEN'").all() as Array<{ chain: string; ca: string; varian: string | null; p: number }>) {
     tambah(r.chain, r.ca, `live:${r.varian ?? "?"}`, null, r.p);
   }
+  // 14 Okt 2026: 🛡 penjaga harga (belajar/penjaga.ts) — token sinyal 48 jam & /penjaga <CA> ikut snapshot holder (tanpa kartu arus)
+  try {
+    for (const r of db.prepare("SELECT chain, ca, mulai FROM penjaga_pantau WHERE sampai > ?").all(nowMs) as Array<{ chain: string; ca: string; mulai: number }>) tambah(r.chain, r.ca, "penjaga", null, r.mulai);
+  } catch { /* tabel belum ada (migrasi 177) */ }
   return [...peta.values()];
 }
 
@@ -838,7 +842,7 @@ export async function arusTick(nowMs = Date.now(), deps?: DepsArus): Promise<{ p
     try {
       const r = prosesSnapshot(k.pos, mentah, nowMs, hasil.tingkat[key]!, db);
       hasil.diproses++;
-      if (r.kartu) { d.kirimKartu(r.kartu); hasil.kartu++; }
+      if (r.kartu && !k.pos.sumber.every((s) => s === "penjaga")) { d.kirimKartu(r.kartu); hasil.kartu++; }
     } catch (err) {
       logger.warn({ err: String(err), ca: k.pos.ca }, "arus: proses snapshot gagal");
     }

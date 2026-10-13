@@ -553,6 +553,8 @@ async function main(): Promise<void> {
     registerJob("kol-call", () => getConfig().kolCall.intervalMenit * 60_000, jobAman("./belajar/kolCall.js", "kolCallTick", () => getConfig().kolCall.aktif), { berat: true });
     // 14 Okt 2026: kartu 🧪 KANDIDAT COPY TRADE dari hasil pipeline browser laptop (alat/ct-kandidat.ts masuk)
     registerJob("ct-kandidat", () => 10 * 60_000, jobAman("./belajar/ctKandidat.js", "ctKandidatTick", () => true));
+    // 14 Okt 2026: 🛡 penjaga harga (snapshot holder lewat arus-dompet; job ini hanya hitung status/riwayat/kartu)
+    registerJob("penjaga", () => 5 * 60_000, jobAman("./belajar/penjaga.js", "penjagaTick", () => true));
     // ROSTER KOL (17 Sep 2026): susun ulang kol_roster dari x_sebut + kol_alert + fomo_wallet + sumber_china.
     // Murni baca-DB (tanpa jaringan), jadi aman dijalankan di server 1 core; fomoscan hanya dipakai alat manual.
     registerJob("kol-roster", () => getConfig().kolRoster.intervalJam * 3_600_000, jobAman("./belajar/kolRoster.js", "kolRosterTick", () => getConfig().kolRoster.aktif), { berat: true });

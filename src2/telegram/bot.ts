@@ -308,6 +308,24 @@ export async function startBot(): Promise<boolean> {
       for (const bagian of pecahTeksTelegram(susunKartuFundamental(h, Date.now()))) await ctx.reply(bagian, { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
+  // /penjaga <CA> [chain] (14 Okt 2026, boss: fitur wallet penjaga ala cryptoiz): status penjaga harga + mulai pantau 48 jam.
+  // /papanpenjaga: peringkat token dipantau (belajar/penjaga.ts). Data pantauan, bukan saran beli.
+  bot.command("penjaga", async (ctx) => {
+    const arg = (ctx.match ?? "").toString().trim().split(/\s+/).filter(Boolean);
+    if (!arg[0]) { await ctx.reply("Pakai: /penjaga <alamat kontrak> [solana|bsc|robinhood] · /papanpenjaga"); return; }
+    try {
+      const { statusPenjaga, pantauPenjaga, susunKartuPenjaga } = await import("../belajar/penjaga.js");
+      const ca = arg[0].startsWith("0x") ? arg[0].toLowerCase() : arg[0];
+      const chain = arg[1] ?? (ca.startsWith("0x") ? "bsc" : "solana");
+      pantauPenjaga(chain, ca, "perintah");
+      const sym = (getDb().prepare("SELECT symbol FROM tokens WHERE chain = ? AND address = ?").get(chain, ca) as { symbol?: string } | undefined)?.symbol ?? null;
+      await ctx.reply(susunKartuPenjaga(statusPenjaga(chain, ca), sym), { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
+  bot.command("papanpenjaga", async (ctx) => {
+    try { const { papanPenjaga } = await import("../belajar/penjaga.js"); await ctx.reply(papanPenjaga(10), { parse_mode: "HTML", link_preview_options: { is_disabled: true } }); }
+    catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
   // /rotasi (4 Okt 2026): laporan terakhir papan bukti rotasi modal BSC vs Solana vs Base (belajar/papanRotasi.ts, job 6 jam).
   // Hanya membaca DB — tidak memicu pengambilan. Data riset, bukan sinyal beli.
   bot.command("rotasi", async (ctx) => {
