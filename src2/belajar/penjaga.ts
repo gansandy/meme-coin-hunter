@@ -75,7 +75,20 @@ export function statusPenjaga(chain: string, ca: string, db: Database.Database =
   return { chain, ca, ...hitungPenjaga(deret, kelas, puncakSebelum(db, chain, ca)) };
 }
 
+export const CHAIN_PENJAGA = ["solana", "bsc", "robinhood", "base"];
+export const MAKS_PANTAU_PERINTAH = 30;
+/** FUNGSI MURNI: alamat sah untuk chain (Solana base58 32–44, EVM 0x + 40 hex). */
+export function alamatSah(chain: string, ca: string): boolean {
+  return chain === "solana" ? /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(ca) : /^0x[0-9a-f]{40}$/.test(ca);
+}
+/** Tambah token ke pantauan. Perintah: chain diizinkan, alamat sah, maks MAKS_PANTAU_PERINTAH aktif (keamanan 14 Okt). */
 export function pantauPenjaga(chain: string, ca: string, sumber: string, nowMs = Date.now(), db: Database.Database = getDb()): void {
+  if (!CHAIN_PENJAGA.includes(chain) || !alamatSah(chain, ca)) throw new Error("alamat/chain tidak sah");
+  if (sumber === "perintah") {
+    const ada = db.prepare("SELECT 1 FROM penjaga_pantau WHERE chain = ? AND ca = ? AND sampai > ?").get(chain, ca, nowMs);
+    const n = (db.prepare("SELECT count(*) n FROM penjaga_pantau WHERE sumber = 'perintah' AND sampai > ?").get(nowMs) as { n: number }).n;
+    if (!ada && n >= MAKS_PANTAU_PERINTAH) throw new Error(`batas ${MAKS_PANTAU_PERINTAH} token pantauan perintah tercapai`);
+  }
   db.prepare(`INSERT INTO penjaga_pantau (chain, ca, sumber, mulai, sampai) VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(chain, ca) DO UPDATE SET sampai = max(sampai, excluded.sampai)`).run(chain, ca, sumber, nowMs, nowMs + PENJAGA.pantauJam * JAM);
 }
@@ -92,8 +105,8 @@ const lalu = (ts: number, now: number): string => { const m = Math.round((now - 
 export function susunKartuPenjaga(s: StatusPenjaga, sym: string | null, nowMs = Date.now(), judul = "🛡 <b>PENJAGA HARGA</b>"): string {
   const turun = s.harga && s.puncak ? (1 - s.harga / s.puncak) * 100 : null;
   const baris = [
-    `${judul} · ${esc(sym ?? "?")} · ${s.chain}`,
-    `<code>${s.ca}</code>`,
+    `${judul} · ${esc(sym ?? "?")} · ${esc(s.chain)}`,
+    `<code>${esc(s.ca)}</code>`,
     s.nPenjaga === 0 ? (s.tsTerakhir ? "Belum ada penjaga: belum ada wallet top holder yang membeli ≥ $100 saat harga ≤ 50 % puncak." : "Belum ada data holder — mulai dipantau, data terkumpul ±10 mnt.") :
       `Penjaga bertahan <b>${s.nBertahan}/${s.nPenjaga}</b> · sisa tas ${s.sisaPct?.toFixed(0) ?? "?"} % · dana bertahan ${usd(s.usdBertahan)}`,
     turun !== null ? `Harga kini ${turun.toFixed(0)} % di bawah puncak yang tercatat` : "",
@@ -113,10 +126,13 @@ export function papanPenjaga(n = 10, db: Database.Database = getDb()): string {
     "<i>Data pantauan, bukan saran beli</i>"].join("\n");
 }
 
+// 14 Okt: penghitung kartu di memori (dulu kv + DELETE … LIKE = SQL lambat 2,7 dtk memblokir event loop)
+let logKartu: number[] = [];
+
 /** Job penjaga (5 mnt): perbarui daftar pantau otomatis dari sinyal 48 jam, hitung status, simpan riwayat, kartu bila penjaga masuk/keluar. */
 export async function penjagaTick(_signal?: AbortSignal): Promise<{ token: number; kartu: number }> {
   const db = getDb(), now = Date.now();
-  db.prepare("DELETE FROM kv WHERE key LIKE 'penjaga_kartu_%' AND CAST(value AS INTEGER) < ?").run(now - 2 * JAM);
+  logKartu = logKartu.filter((t) => now - t < JAM);
   try {
     const sinyal = db.prepare(`SELECT chain, ca, simbol, jenis FROM sinyal_performa WHERE pada > ? AND chain IN ('solana','robinhood','bsc') ORDER BY pada DESC LIMIT ?`)
       .all(now - PENJAGA.pantauJam * JAM, PENJAGA.maksOtomatis) as Array<{ chain: string; ca: string; simbol: string | null; jenis: string }>;
@@ -129,7 +145,7 @@ export async function penjagaTick(_signal?: AbortSignal): Promise<{ token: numbe
   const lama = db.prepare("SELECT n_bertahan, n_penjaga FROM penjaga_status WHERE chain = ? AND ca = ?");
   const simpan = db.prepare(`INSERT OR REPLACE INTO penjaga_status (chain, ca, dihitung_pada, n_penjaga, n_bertahan, usd_bertahan, sisa_pct, harga, puncak, skor, json) VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
   const riwayat = db.prepare("INSERT OR IGNORE INTO penjaga_riwayat (chain, ca, ts, n_penjaga, n_bertahan, usd_bertahan, sisa_pct, harga) VALUES (?,?,?,?,?,?,?,?)");
-  let kartu = (db.prepare("SELECT count(*) n FROM kv WHERE key LIKE 'penjaga_kartu_%' AND CAST(value AS INTEGER) > ?").get(now - JAM) as { n: number }).n;
+  let kartu = logKartu.length;
   for (const p of pantau) {
     const s = statusPenjaga(p.chain, p.ca, db);
     if (!s.tsTerakhir) continue;
@@ -140,7 +156,7 @@ export async function penjagaTick(_signal?: AbortSignal): Promise<{ token: numbe
       const keluar = s.nBertahan < l.n_bertahan, masuk = s.nPenjaga > l.n_penjaga;
       if (keluar || masuk) {
         notifyPipa(PENJAGA.topik, susunKartuPenjaga(s, p.simbol, now, keluar ? `🛡🔴 <b>PENJAGA KELUAR</b> (${l.n_bertahan}→${s.nBertahan} bertahan)` : `🛡🟢 <b>PENJAGA BARU MASUK</b> (${l.n_penjaga}→${s.nPenjaga})`));
-        db.prepare("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)").run(`penjaga_kartu_${p.chain}_${p.ca}_${now}`, String(now));
+        logKartu.push(now);
         kartu++;
       }
     }

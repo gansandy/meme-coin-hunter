@@ -316,7 +316,9 @@ export async function startBot(): Promise<boolean> {
     try {
       const { statusPenjaga, pantauPenjaga, susunKartuPenjaga } = await import("../belajar/penjaga.js");
       const ca = arg[0].startsWith("0x") ? arg[0].toLowerCase() : arg[0];
-      const chain = arg[1] ?? (ca.startsWith("0x") ? "bsc" : "solana");
+      const chain = (arg[1] ?? (ca.startsWith("0x") ? "bsc" : "solana")).toLowerCase();
+      const { alamatSah, CHAIN_PENJAGA } = await import("../belajar/penjaga.js");
+      if (!CHAIN_PENJAGA.includes(chain) || !alamatSah(chain, ca)) { await ctx.reply(`Alamat/chain tidak sah. Chain: ${CHAIN_PENJAGA.join(", ")}`); return; }
       pantauPenjaga(chain, ca, "perintah");
       const sym = (getDb().prepare("SELECT symbol FROM tokens WHERE chain = ? AND address = ?").get(chain, ca) as { symbol?: string } | undefined)?.symbol ?? null;
       await ctx.reply(susunKartuPenjaga(statusPenjaga(chain, ca), sym), { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
