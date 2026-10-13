@@ -95,6 +95,11 @@ let nReq = 0;
  */
 let jalan = 0;
 const JALAN_MAKS = 2;
+// 13 Okt 2026 21:19: watchdog membatalkan satu tick, tick itu (dan satu lagi) tidak pernah sampai `finally` → `jalan` tertahan di 2,
+// setiap tick sesudahnya pulang diam-diam di baris pertama → rh_swap mati 3,5 jam tanpa satu log pun. Bila pencacah penuh lebih lama
+// dari JALAN_BASI_MS sejak tick terakhir dimulai, anggap tick lama yatim: reset & catat.
+let mulaiTerakhir = 0;
+const JALAN_BASI_MS = 120_000;
 
 /** Satu panggilan JSON-RPC. Disuntikkan pada uji supaya skenario tertinggal/kejar/gagal bisa dijalankan tanpa jaringan. */
 export type PanggilRpc = <T>(method: string, params: unknown[]) => Promise<T>;
@@ -228,8 +233,13 @@ const tidur = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 export async function jalankanRhSwap(opsiAtauSignal: OpsiRhSwap | AbortSignal = {}): Promise<void> {
   // Scheduler memanggil tick sebagai fn(signal); alat & uji memanggil dengan objek opsi. Terima keduanya.
   const opsi: OpsiRhSwap = opsiAtauSignal instanceof AbortSignal ? { signal: opsiAtauSignal } : opsiAtauSignal;
-  if (jalan >= JALAN_MAKS) return;
+  if (jalan >= JALAN_MAKS) {
+    if (Date.now() - mulaiTerakhir < JALAN_BASI_MS) return;
+    logger.warn(`rh-swap: ${jalan} tick tak pernah selesai sejak ${Math.round((Date.now() - mulaiTerakhir) / 1000)} dtk — pencacah direset (tick yatim)`);
+    jalan = 0;
+  }
   jalan++;
+  mulaiTerakhir = Date.now();
   const sig = opsi.signal;
   // nReq dihitung DI SINI, bukan di dalam pemanggil jaringan: `n_req` di rh_swap_tick harus jujur untuk RPC
   // apa pun (termasuk RPC uji), dan baris "n_req 0" adalah gejala pertama bug mandek 17 Sep.
