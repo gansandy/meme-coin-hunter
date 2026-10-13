@@ -49,5 +49,13 @@ export function daftarInduk(db: Database.Database = getDb()): WalletInduk[] {
     if (!m) continue;
     baris.push({ chain: r.chain, wallet: r.wallet, handle: r.handle, asal: "inti", bukti: m[1]! });
   }
+  // 13 Okt 2026 (boss: "kalau benar ada 30 dan dia trade pakai itu harus dilacak"): tape Fomo Robinhood (rh_tape) = wallet ASLI per handle
+  // dari Fomo sendiri. ResellCalendar: 412 trade RH semuanya dari 0xf7c0d9…; 33 "struk on-chain" lain di fomo_wallet = salah cocok
+  // (pembeli lain token yang sama di menit alert). Wallet tape (≥ 3 trade) dihitung bukti kuat.
+  try {
+    for (const r of db.prepare("SELECT handle, lower(wallet) wallet, COUNT(*) n FROM rh_tape WHERE handle IS NOT NULL AND wallet IS NOT NULL GROUP BY lower(handle), lower(wallet) HAVING n >= 3").all() as Array<{ handle: string; wallet: string }>) {
+      if (inti.has(r.handle.toLowerCase())) baris.push({ chain: "robinhood", wallet: r.wallet, handle: r.handle, asal: "inti", bukti: "rh_tape" });
+    }
+  } catch { /* tabel opsional */ }
   return gabungInduk(baris, new Set(cfg.fomoWallet.walletBlokir.map((w) => w.toLowerCase())), diblokirDiChain);
 }
