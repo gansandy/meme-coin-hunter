@@ -13,7 +13,7 @@
 > - Jangan menunggu boss bilang mau pindah akun.
 > - Jangan tinggalkan deploy setengah jalan.
 
-**Terakhir diperbarui:** 14 Okt 2026 ±01.00 WIB · HEAD 21aabe4 (terpasang & di-push). Transkrip chat semua akun ada di `~/.claude/projects/C--Users-Sandy-Meme-Coin-Hunter/*.jsonl` (sesi terbesar 72395f4d) — bisa dibaca untuk melanjutkan.
+**Terakhir diperbarui:** 14 Okt 2026 ±01.00 WIB · HEAD 3971af5 (terpasang & di-push). Transkrip chat semua akun ada di `~/.claude/projects/C--Users-Sandy-Meme-Coin-Hunter/*.jsonl` (sesi terbesar 72395f4d) — bisa dibaca untuk melanjutkan.
 
 ## Siapa & cara kerja
 
@@ -86,7 +86,7 @@
 - **Dashboard:** KARTU HIDUP (status pegang/jual diperbarui di tempat via SSE), MC terkini di kartu (merah bila turun ≥ 30 %), login tidak peka huruf besar. Performa mengunci pair DexScreener saat sinyal. Phoenix menarik riwayat @sambelikanlabs tiap 60 dtk.
 - **🏢 Kantor virtual** https://0xalpha.space/kantor.html (`/api/v2/kantor`): gambar kantor kosong dari boss + robot agen buatan kode, bergerak sesuai status (kerja/siaga/macet/libur). Versi akhir v5 (21aabe4).
 - **Riset & jawaban 13 Okt (tanpa kode):** beli di detik 3–4 = pantau event pembuatan token (pump.fun / four.meme) lewat node + transaksi siap kirim; TP/SL trader di tangkapan layar boss ≈ jual 60 % di 1,4× + moonbag 40 %, pegang 41 dtk. **Backtest afeng BSC 3 hari: afeng sendiri −2,9 BNB (−4,4 %), 47 menang/62 kalah, median 0,93× → meniru afeng TIDAK layak** (jeda kita memperburuk).
-- Diamati 14 Okt 00:53: penulis `rh_swap` BASI ±3,5 jam; GMGN openapi sering di-ban sementara (rate limit) — radar new pair & katalis tersendat.
+- **14 Okt 01:1x (3971af5): rh_swap mati 13 Okt 21:19–01:1x** — watchdog abort membuat pencacah tick `jalan` tertahan di 2, tiap tick pulang diam tanpa log. Kini pencacah yatim direset sesudah 2 mnt (log "tick yatim"). Cek: `SELECT max(pada) FROM rh_swap`. GMGN openapi masih sering di-ban sementara (rate limit) — radar new pair & katalis memakai cadangan Gecko.
 
 ## Integrasi 0xAlpha (webapp boss, proyek `C:\Users\Sandy\Meme Trading`, sesi "0xTrade meme coin fund")
 
