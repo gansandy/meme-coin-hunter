@@ -13,7 +13,7 @@
 > - Jangan menunggu boss bilang mau pindah akun.
 > - Jangan tinggalkan deploy setengah jalan.
 
-**Terakhir diperbarui:** 8 Okt 2026 ±06.30 WIB · HEAD 74b5def (terpasang & di-push)
+**Terakhir diperbarui:** 14 Okt 2026 ±01.00 WIB · HEAD 21aabe4 (terpasang & di-push). Transkrip chat semua akun ada di `~/.claude/projects/C--Users-Sandy-Meme-Coin-Hunter/*.jsonl` (sesi terbesar 72395f4d) — bisa dibaca untuk melanjutkan.
 
 ## Siapa & cara kerja
 
@@ -75,6 +75,18 @@
   - Jangan nilai PnL wallet dengan parser Helius sendiri (salah membaca rute WSOL).
   - Daftar wallet trader inti untuk GMGN (`docs/trader-inti-wallet-gmgn.*`) **jangan diganti** (perintah boss). 38 dari 104 alamat di sana hanya 1 kecocokan; ini sudah dilaporkan ke boss.
 - Test Inti 1, audit (belum diubah, menunggu boss): NachSOL jelek (edge −$443); 5 calon tidak pernah beri alert (PoorGoat_, change, Juicycooks, Dxranteth, MEADGod).
+
+## 9–13 Okt 2026 (semua terpasang; server 21aabe4 sejak 13 Okt 11:48)
+
+- **Wallet trader inti:** semua 39 trader inti punya wallet Solana berbukti (kartu copyfomo / tape Fomo Robinhood); ResellCalendar EVM yang benar `0xf7c0d9` (bukan 0x8eaee4). `daftarInduk.ts` = daftar wallet induk (pilihan boss + trader inti ber-bukti, blokir per chain); watcher cepat dibatasi 100 wallet.
+- **Gerbang beli tunggal** `gerbangBeli.ts`: Top Tier, Pilihan Boss, Konfluensi Top, Conviction lewat satu cek. **Blokir trader per chain** (`uji.handleBlokirChain`) bila rugi > $10K di chain itu (laporan untung-rugi GMGN; blokir rugi > $30K).
+- **Konfluensi top:** tape RH dimatikan (satu tx dibagi 25 handle — YIELD/CLOUDPAD scam), CA kawanan Fomo dibuang, batas $450 dicabut; MC beli pertama = MC pertama yang diketahui.
+- **Alarm HP (ntfy prioritas 5)** untuk kartu top tier / conviction / konfluensi top + tombol Buka di GMGN. Cek honeypot on-chain Robinhood (🚫 HONEYPOT?). Arc dimatikan (`telegram.arcAktif=false`).
+- **Top Tier:** simbol dari Helius DAS → DexScreener → alert; beli degentape dibuang bila saldo semua wallet trader 0 (spam). `status-onchain`: saldo 0 = KELUAR walau tak ada alert jual. Conviction: trader inti ★ langsung lolos gerbang pembeli.
+- **Dashboard:** KARTU HIDUP (status pegang/jual diperbarui di tempat via SSE), MC terkini di kartu (merah bila turun ≥ 30 %), login tidak peka huruf besar. Performa mengunci pair DexScreener saat sinyal. Phoenix menarik riwayat @sambelikanlabs tiap 60 dtk.
+- **🏢 Kantor virtual** https://0xalpha.space/kantor.html (`/api/v2/kantor`): gambar kantor kosong dari boss + robot agen buatan kode, bergerak sesuai status (kerja/siaga/macet/libur). Versi akhir v5 (21aabe4).
+- **Riset & jawaban 13 Okt (tanpa kode):** beli di detik 3–4 = pantau event pembuatan token (pump.fun / four.meme) lewat node + transaksi siap kirim; TP/SL trader di tangkapan layar boss ≈ jual 60 % di 1,4× + moonbag 40 %, pegang 41 dtk. **Backtest afeng BSC 3 hari: afeng sendiri −2,9 BNB (−4,4 %), 47 menang/62 kalah, median 0,93× → meniru afeng TIDAK layak** (jeda kita memperburuk).
+- Diamati 14 Okt 00:53: penulis `rh_swap` BASI ±3,5 jam; GMGN openapi sering di-ban sementara (rate limit) — radar new pair & katalis tersendat.
 
 ## Integrasi 0xAlpha (webapp boss, proyek `C:\Users\Sandy\Meme Trading`, sesi "0xTrade meme coin fund")
 
