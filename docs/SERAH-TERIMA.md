@@ -13,7 +13,7 @@
 > - Jangan menunggu boss bilang mau pindah akun.
 > - Jangan tinggalkan deploy setengah jalan.
 
-**Terakhir diperbarui:** 14 Okt 2026 ±01.00 WIB · HEAD 3971af5 (terpasang & di-push). Transkrip chat semua akun ada di `~/.claude/projects/C--Users-Sandy-Meme-Coin-Hunter/*.jsonl` (sesi terbesar 72395f4d) — bisa dibaca untuk melanjutkan.
+**Terakhir diperbarui:** 19 Okt 2026 ±02.00 WIB · HEAD 7dd687f terpasang di server (REVISI.json sama). Transkrip chat semua akun ada di `~/.claude/projects/C--Users-Sandy-Meme-Coin-Hunter/*.jsonl` (sesi terbesar 72395f4d) — bisa dibaca untuk melanjutkan.
 
 ## Siapa & cara kerja
 
@@ -88,6 +88,37 @@
 - **Riset & jawaban 13 Okt (tanpa kode):** beli di detik 3–4 = pantau event pembuatan token (pump.fun / four.meme) lewat node + transaksi siap kirim; TP/SL trader di tangkapan layar boss ≈ jual 60 % di 1,4× + moonbag 40 %, pegang 41 dtk. **Backtest afeng BSC 3 hari: afeng sendiri −2,9 BNB (−4,4 %), 47 menang/62 kalah, median 0,93× → meniru afeng TIDAK layak** (jeda kita memperburuk).
 - **14 Okt 01:1x (3971af5): rh_swap mati 13 Okt 21:19–01:1x** — watchdog abort membuat pencacah tick `jalan` tertahan di 2, tiap tick pulang diam tanpa log. Kini pencacah yatim direset sesudah 2 mnt (log "tick yatim"). Cek: `SELECT max(pada) FROM rh_swap`. GMGN openapi masih sering di-ban sementara (rate limit) — radar new pair & katalis memakai cadangan Gecko.
 
+## 14–19 Okt 2026 (sesi 72395f4d — transkrip 440 MB; ringkasan lengkap ada di memori `wallet-9lxwa-copy.md`)
+
+**Terpasang (kode):** ct-pencari / ct-kandidat (pencari wallet copy trade harian, kartu 🧪 KANDIDAT CT; b4b8ec3…80b8e9d) dan
+🛡 penjaga harga (`/penjaga <CA>`, `/papanpenjaga`, migrasi 177; 9c95737, 7dd687f). Bot tetap MODE HANYA DATA.
+
+**Riset tanpa kode (semua di browser GMGN boss, paper):**
+- **Copy trade 9LXWa** `9LXWa7V3AE15VfBupcx5gDts2ix3Y9NzbcKZKjkkq6hV`: copy GMGN boss (`<WALLET_SOL_PEMILIK>`)
+  mendarat di blok SAMA 16/69, +1 slot 30, +2 slot 20, tetapi harga tetap ±1,42× pemimpin. Penyebab: median 6 transaksi menyelip
+  dalam blok dengan fee 5–30× boss (penyelip median 0,0005 SOL, P75 0,003; boss 0,000105). **Helius/bot sendiri tidak menolong**
+  (tes 0,1 SOL dibatalkan). Pertanyaan ke Astra: `astra/permintaan/20261018-1900-antre-dalam-blok-9lxwa.md` — **cek balasan di astra/jawaban/**.
+- **Pemimpin copy trade terbaik (uji v7: copier jual sesuai rasio pemimpin, posisi terbuka dinilai harga kini, harga copier = median
+  pembeli ≥$20 non-bundler 0–3 dtk sesudah pemimpin, lolos bila untung di periode lama & 10 hari terakhir)** — sudah DIIMPOR ke tracker
+  GMGN boss, grup **"copy trade"** 🧲, nama berakhiran _BSC/_SOL/_RH. Boss memakainya untuk **screening token**, bukan copy otomatis.
+  - BSC: `0xe50042c497faa7a74f0fd24e66d82bba1f6c17a4` (statistik GMGN janggal), `0x224c6ca9aba87dda3340c10681f3673afadfe607` yihou88,
+    `0xaa968cbf85c1ccc137323181b61979caf972ac76`, `0xa05ec35f7d1eba823cff2ed26aeaed419683742f` 0xyukaz, `0x5e1f51a982cdf19fc113deb66838eb0393bf7ec1`,
+    `0x2c26f58bba087d83c43c19b4761042320c5beaf4` melo1000X, `0x01bc817163512578f7a3c7c11738f7bd6cd68f36`, `0x31af5d14994392788b28cfbba714f02de4b98a83`.
+  - SOL: `8deJ9xeUvXSJwicYptA9mHsU2rN2pDx37KWzkDkEXhU6` CookerFlips, `2T5NgDDidkvhJQg8AHDi74uCFwgp25pYFMRZXBaCUNBH` untaxxable.
+  - RH (19 Okt): `0x9f1914410af972a5c54e3707e64caae5c3b5b990` (EV +11 %, pegang 24 dtk), `0xf907877022b1e61232aca00661d6fb629b356d4c` panzonhl (+15 %).
+    Hampir lolos: Beautrj `0x05c17ffad91bbd8e07bb896c15b792e073686183`, Cady_btc `0x7db1a182cddee6ea0483aead72efe945e11cc873`.
+- **Token tech Robinhood** (tips Sachi: belum bonding, MC 10–15K, umur ≥5 jam, X ganti nama ≤2, web/teknologi jalan, CA dari dev):
+  daftar CA yang sudah dicek ada di memori `wallet-9lxwa-copy.md`. Bukan saran investasi; boss yang memutuskan masuk.
+- **Dihentikan atas perintah boss:** agen pencari copy trade v7 + cron-nya, alarm v11 9LXWa, perekam Early-X. `src2/belajar/early.ts`
+  JANGAN diubah (filter X/LARP khusus token tech).
+
+**Aturan baru boss:** alamat wallet/CA SELALU ditulis lengkap (WAJIB, termasuk ringkasan/peringkat). Panggil "boss".
+
+**Cara kerja browser:** tab GMGN boss sudah login. API same-origin: `wallet_activity`, `token_trades` (`from`/`to` detik), rank wallets,
+tracker (`following_wallets_v2`, Import JSON `[{address,name,emoji,groups}]` di tab Wallet; Import per chain = `/follow?chain=X`).
+Detail endpoint di memori `gmgn-web-tracker-api.md`. CSP GMGN memblokir RPC Solana dari browser → kueri chain lewat server (Helius,
+`config.fomoWallet.rpc.solana[0]`; transaksi 9LXWa = versi 1, pakai `maxSupportedTransactionVersion: 1`).
+
 ## Integrasi 0xAlpha (webapp boss, proyek `C:\Users\Sandy\Meme Trading`, sesi "0xTrade meme coin fund")
 
 - **Arah:** PULL. Backend 0xAlpha mengambil dari API bot; bot TIDAK mengirim ke ingest HMAC mereka.
@@ -105,6 +136,8 @@
 - **rodotfun & Rowdy** tetap di `uji.handleBlokir`, tetapi ikut dihitung di daftar konfluensi top trader.
 
 ## Menunggu / tawaran terbuka
+
+- **19 Okt:** balasan Astra soal antre dalam blok; tawaran kartu otomatis bila ≥2 wallet grup "copy trade" beli token sama dalam 10 mnt (belum dijawab boss).
 
 - **Boss:**
   - buat topik 🤝 di grup Telegram, ketik `/pasang@cuanlpbot konfluensitop` di dalamnya;
