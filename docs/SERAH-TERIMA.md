@@ -109,6 +109,7 @@
     Hampir lolos: Beautrj `0x05c17ffad91bbd8e07bb896c15b792e073686183`, Cady_btc `0x7db1a182cddee6ea0483aead72efe945e11cc873`.
 - **Token tech Robinhood** (tips Sachi: belum bonding, MC 10–15K, umur ≥5 jam, X ganti nama ≤2, web/teknologi jalan, CA dari dev):
   daftar CA yang sudah dicek ada di memori `wallet-9lxwa-copy.md`. Bukan saran investasi; boss yang memutuskan masuk.
+  20 Okt: putaran 3 — UMBRA `0x4d3ace48b1590bc4c5dd46f05237c133be564eb3` terkuat (gateway x402 hidup, bisa bayar pakai token); COTTY, PLANE, VRAIL lengkap tapi umur <5 jam; FIDES klaim npm palsu. Token 18 Okt yang ditandai hindari (SCRAFT, SUPERCAP, POLIS) turun 49–72 %.
 - **Dihentikan atas perintah boss:** agen pencari copy trade v7 + cron-nya, alarm v11 9LXWa, perekam Early-X. `src2/belajar/early.ts`
   JANGAN diubah (filter X/LARP khusus token tech).
 
