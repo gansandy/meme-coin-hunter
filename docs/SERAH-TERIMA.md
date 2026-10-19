@@ -13,7 +13,7 @@
 > - Jangan menunggu boss bilang mau pindah akun.
 > - Jangan tinggalkan deploy setengah jalan.
 
-**Terakhir diperbarui:** 19 Okt 2026 ±02.00 WIB · HEAD 7dd687f terpasang di server (REVISI.json sama). Transkrip chat semua akun ada di `~/.claude/projects/C--Users-Sandy-Meme-Coin-Hunter/*.jsonl` (sesi terbesar 72395f4d) — bisa dibaca untuk melanjutkan.
+**Terakhir diperbarui:** 20 Okt 2026 ±00.10 WIB · HEAD 7dd687f terpasang di server (REVISI.json sama). Transkrip chat semua akun ada di `~/.claude/projects/C--Users-Sandy-Meme-Coin-Hunter/*.jsonl` (sesi terbesar 72395f4d) — bisa dibaca untuk melanjutkan.
 
 ## Siapa & cara kerja
 
@@ -137,7 +137,8 @@ Detail endpoint di memori `gmgn-web-tracker-api.md`. CSP GMGN memblokir RPC Sola
 
 ## Menunggu / tawaran terbuka
 
-- **19 Okt:** balasan Astra soal antre dalam blok; tawaran kartu otomatis bila ≥2 wallet grup "copy trade" beli token sama dalam 10 mnt (belum dijawab boss).
+- **19 Okt:** tawaran kartu otomatis bila ≥2 wallet grup "copy trade" beli token sama dalam 10 mnt (belum dijawab boss).
+- **20 Okt 00.05:** Astra sudah membalas (antre dalam blok); P0 getBlock selesai — premium per urutan pembeli: ke-1 ×1,19, ke-2 ×1,45, ke-3..7 ×1,47–1,56 (boss ke-7). Naik fee hanya hemat ±6 % (urutan 3–4), bukti korelasional (ρ −0,31). Hasil & pertanyaan lanjutan: `astra/permintaan/20261020-0005-hasil-p0-getblock-9lxwa.md` (artefak `astra/data/20261020-p0-getblock/`). Uji prospektif fee 0,001 SOL = uang nyata → menunggu izin boss.
 
 - **Boss:**
   - buat topik 🤝 di grup Telegram, ketik `/pasang@cuanlpbot konfluensitop` di dalamnya;
