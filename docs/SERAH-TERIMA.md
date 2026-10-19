@@ -110,6 +110,7 @@
 - **Token tech Robinhood** (tips Sachi: belum bonding, MC 10–15K, umur ≥5 jam, X ganti nama ≤2, web/teknologi jalan, CA dari dev):
   daftar CA yang sudah dicek ada di memori `wallet-9lxwa-copy.md`. Bukan saran investasi; boss yang memutuskan masuk.
   20 Okt: putaran 3 — UMBRA `0x4d3ace48b1590bc4c5dd46f05237c133be564eb3` terkuat (gateway x402 hidup, bisa bayar pakai token); COTTY, PLANE, VRAIL lengkap tapi umur <5 jam; FIDES klaim npm palsu. Token 18 Okt yang ditandai hindari (SCRAFT, SUPERCAP, POLIS) turun 49–72 %.
+  20 Okt 01.30: putaran 4 — SHUNT `0x7e517e779b85895894becad80c9bb69b4cb1c4d6` (GitHub aktif 49 commit), WAGON `0x5804beee8368132d32ad4b8818ce86eba9c4bd37` (terminal trading Pons live), AESTRODOM `0x72c11afca4c6a30e01fadce6526cc35d857f4f20`; HASH klaim npm palsu.
 - **Dihentikan atas perintah boss:** agen pencari copy trade v7 + cron-nya, alarm v11 9LXWa, perekam Early-X. `src2/belajar/early.ts`
   JANGAN diubah (filter X/LARP khusus token tech).
 
