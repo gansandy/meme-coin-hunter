@@ -18,7 +18,9 @@ uji("sisa total 1000/1500", Math.abs((h.sisaPct ?? 0) - 66.67) < 0.1, h.sisaPct)
 uji("kelas ikut", h.penjaga.find((p) => p.wallet === "A")?.kelas === "ALPHA");
 const kecil = hitungPenjaga([{ ts: 1, rows: [{ wallet: "X", j: 10, usd: 10 }] }, { ts: 2, rows: [{ wallet: "X", j: 10, usd: 4 }, { wallet: "K", j: 100, usd: 40 }] }], new Map());
 uji("beli < $100 bukan penjaga", kecil.nPenjaga === 0, kecil);
-const puncakLama = hitungPenjaga([{ ts: 1, rows: [{ wallet: "A", j: 1000, usd: 400 }] }], new Map(), 1);
-uji("puncak sebelum pantau dipakai (masuk pertama di harga 0,4 dgn puncak 1)", puncakLama.nPenjaga === 1, puncakLama);
+const satu = hitungPenjaga([{ ts: 1, rows: [{ wallet: "A", j: 1000, usd: 400 }] }], new Map(), 1);
+uji("21 Okt: snapshot pertama hanya patokan (bukan penjaga)", satu.nPenjaga === 0, satu);
+const puncakLama = hitungPenjaga([{ ts: 1, rows: [{ wallet: "X", j: 1000, usd: 400 }] }, { ts: 2, rows: [{ wallet: "X", j: 1000, usd: 400 }, { wallet: "A", j: 1000, usd: 400 }] }], new Map(), 1);
+uji("puncak sebelum pantau dipakai (A masuk di 0,4 dgn puncak 1; X patokan)", puncakLama.nPenjaga === 1 && puncakLama.penjaga[0]?.wallet === "A", puncakLama);
 console.log(`uji-penjaga: ${lulus} lulus, ${gagal} gagal`);
 if (gagal) process.exit(1);

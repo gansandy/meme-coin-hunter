@@ -448,7 +448,8 @@ export function daftarPosisiTerbuka(nowMs = Date.now(), db: Database.Database = 
   }
   // 14 Okt 2026: 🛡 penjaga harga (belajar/penjaga.ts) — token sinyal 48 jam & /penjaga <CA> ikut snapshot holder (tanpa kartu arus)
   try {
-    for (const r of db.prepare("SELECT chain, ca, mulai FROM penjaga_pantau WHERE sampai > ?").all(nowMs) as Array<{ chain: string; ca: string; mulai: number }>) tambah(r.chain, r.ca, "penjaga", null, r.mulai);
+    // 21 Okt: dibatasi 30 (perintah dulu, lalu sinyal terbaru) — 484 token membuat snapshot tak pernah diulang
+    for (const r of db.prepare("SELECT chain, ca, mulai FROM penjaga_pantau WHERE sampai > ? ORDER BY (sumber = 'perintah') DESC, mulai DESC LIMIT 30").all(nowMs) as Array<{ chain: string; ca: string; mulai: number }>) tambah(r.chain, r.ca, "penjaga", null, r.mulai);
   } catch { /* tabel belum ada (migrasi 177) */ }
   return [...peta.values()];
 }

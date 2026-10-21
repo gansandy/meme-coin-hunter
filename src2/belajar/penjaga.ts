@@ -12,7 +12,9 @@ import { notifyPipa } from "../events.js";
 import { logger } from "../util/logger.js";
 
 const JAM = 3_600_000;
-export const PENJAGA = { turunMinPct: 50, minUsd: 100, bertahanPct: 50, pantauJam: 48, maksOtomatis: 25, topik: "conviction", maksKartuJam: 6 };
+// maksSnapshot (21 Okt): token penjaga yang ikut snapshot holder arusDompet dibatasi (perintah dulu, lalu sinyal terbaru). Dulu 484 token
+// aktif berebut anggaran 10 panggilan/mnt, token "belum pernah" selalu didahulukan → tiap token cuma 1 snapshot, tidak pernah diulang.
+export const PENJAGA = { turunMinPct: 50, minUsd: 100, bertahanPct: 50, pantauJam: 48, maksOtomatis: 25, topik: "conviction", maksKartuJam: 6, maksSnapshot: 30 };
 
 export interface Penjaga { wallet: string; masukTs: number; hargaMasuk: number; maks: number; kini: number; sisa: number; usdKini: number; kelas: string | null; diLuarTop: boolean }
 export interface StatusPenjaga { chain: string; ca: string; nPenjaga: number; nBertahan: number; usdBertahan: number; sisaPct: number | null; harga: number | null; puncak: number | null; skor: number; penjaga: Penjaga[]; tsTerakhir: number | null }
@@ -23,6 +25,7 @@ export function hitungPenjaga(snap: Array<{ ts: number; rows: Array<{ wallet: st
   const pj = new Map<string, Penjaga>();
   let lalu = new Map<string, number>();
   let harga: number | null = null;
+  let pertama = true; // 21 Okt: snapshot pertama = patokan saja (dulu semua holder snapshot pertama terhitung "masuk" → penjaga palsu, sisa 100 %)
   for (const s of snap) {
     const hargaS = (() => { const v = s.rows.filter((r) => r.j > 0 && r.usd && r.usd > 0).map((r) => (r.usd as number) / r.j).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)]! : null; })();
     if (hargaS) { harga = hargaS; puncak = Math.max(puncak, hargaS); }
@@ -31,7 +34,7 @@ export function hitungPenjaga(snap: Array<{ ts: number; rows: Array<{ wallet: st
       const sebelum = lalu.get(r.wallet) ?? 0;
       const naik = r.j - sebelum;
       const usdNaik = hargaS ? naik * hargaS : 0;
-      if (naik > 0 && usdNaik >= PENJAGA.minUsd && hargaS && puncak > 0 && hargaS <= puncak * (1 - PENJAGA.turunMinPct / 100) && !pj.has(r.wallet)) {
+      if (!pertama && naik > 0 && usdNaik >= PENJAGA.minUsd && hargaS && puncak > 0 && hargaS <= puncak * (1 - PENJAGA.turunMinPct / 100) && !pj.has(r.wallet)) {
         pj.set(r.wallet, { wallet: r.wallet, masukTs: s.ts, hargaMasuk: hargaS, maks: r.j, kini: r.j, sisa: 1, usdKini: r.j * hargaS, kelas: kelas.get(r.wallet) ?? null, diLuarTop: false });
       }
     }
@@ -41,6 +44,7 @@ export function hitungPenjaga(snap: Array<{ ts: number; rows: Array<{ wallet: st
       p.sisa = p.maks > 0 ? p.kini / p.maks : 0; p.usdKini = hargaS ? p.kini * hargaS : p.usdKini;
     }
     lalu = kini;
+    pertama = false;
   }
   const arr = [...pj.values()].sort((a, b) => b.usdKini - a.usdKini);
   const bertahan = arr.filter((p) => p.sisa * 100 >= PENJAGA.bertahanPct);
@@ -95,7 +99,7 @@ export function pantauPenjaga(chain: string, ca: string, sumber: string, nowMs =
 
 /** Token aktif penjaga untuk arusDompet.daftarPosisiTerbuka. */
 export function tokenPantauPenjaga(nowMs = Date.now(), db: Database.Database = getDb()): Array<{ chain: string; ca: string; mulai: number }> {
-  try { return db.prepare("SELECT chain, ca, mulai FROM penjaga_pantau WHERE sampai > ?").all(nowMs) as Array<{ chain: string; ca: string; mulai: number }>; } catch { return []; }
+  try { return db.prepare("SELECT chain, ca, mulai FROM penjaga_pantau WHERE sampai > ? ORDER BY (sumber = 'perintah') DESC, mulai DESC LIMIT ?").all(nowMs, PENJAGA.maksSnapshot) as Array<{ chain: string; ca: string; mulai: number }>; } catch { return []; }
 }
 
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
