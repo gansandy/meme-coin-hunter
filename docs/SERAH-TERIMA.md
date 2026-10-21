@@ -13,7 +13,7 @@
 > - Jangan menunggu boss bilang mau pindah akun.
 > - Jangan tinggalkan deploy setengah jalan.
 
-**Terakhir diperbarui:** 20 Okt 2026 ±00.10 WIB · HEAD 7dd687f terpasang di server (REVISI.json sama). Transkrip chat semua akun ada di `~/.claude/projects/C--Users-Sandy-Meme-Coin-Hunter/*.jsonl` (sesi terbesar 72395f4d) — bisa dibaca untuk melanjutkan.
+**Terakhir diperbarui:** 21 Okt 2026 ±11.10 WIB · HEAD 51c1adf terpasang di server (REVISI.json sama). 21 Okt: perbaikan 🛡 penjaga (snapshot pertama = patokan, snapshot holder maks 30 token) — fitur lama menghasilkan penjaga palsu; database penjaga lintas token (aturan cryptoiz, memori penjaga-cryptoiz) DITUNDA sampai kuota reset 26 Okt. Riset copy trade 20–21 Okt ada di memori wallet-9lxwa-copy. Transkrip chat semua akun ada di `~/.claude/projects/C--Users-Sandy-Meme-Coin-Hunter/*.jsonl`.
 
 ## Siapa & cara kerja
 
