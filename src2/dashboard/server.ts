@@ -526,7 +526,17 @@ export async function buatApp() {
   // config.dewanAi.nvidiaApiKey & model) menaruh keluarannya di kv `agen_pembaca_*`
   // (JSON) — endpoint ini hanya membacanya; tanpa panggilan LLM dari dashboard.
   // TAB ALPHA (10 Sep 2026 malam): narasi grup alpha, konfluensi, kesehatan tiap chat, caller stat — dari tabel nyata.
-  app.get("/api/v2/alpha", async (req) => { const jam = Number((req.query as { jam?: string }).jam ?? 24); return ringkasanAlpha(Number.isFinite(jam) && jam > 0 ? jam : 24); });
+  // 23 Okt: hasil disimpan 60 dtk — tiap buka/refresh tab Alpha dulu menghitung ulang (berat, event loop satu core)
+  const cacheAlpha = new Map<number, { pada: number; isi: unknown }>();
+  app.get("/api/v2/alpha", async (req) => {
+    const j = Number((req.query as { jam?: string }).jam ?? 24);
+    const jam = Number.isFinite(j) && j > 0 ? j : 24;
+    const c = cacheAlpha.get(jam);
+    if (c && Date.now() - c.pada < 60_000) return c.isi;
+    const isi = ringkasanAlpha(jam);
+    cacheAlpha.set(jam, { pada: Date.now(), isi });
+    return isi;
+  });
   app.get("/api/v2/saran", async () => ({ pada: Date.now(), saran: saranTerakhir(), riwayat: adaTabel("saran_alpha") ? getDb().prepare("SELECT pada, chain, ca, simbol, aksi, keyakinan, alasan FROM saran_alpha ORDER BY pada DESC LIMIT 60").all() : [] }));
   // Jalankan agen saran sekarang (tombol dashboard): satu panggilan model; kartu Telegram hanya bila ada saran baru.
   app.post("/api/v2/saran/jalankan", async () => { try { const h = await jalankanSaranAlpha({}); return { pada: Date.now(), ok: !h.gagal, hasil: h }; } catch (err) { return { pada: Date.now(), ok: false, alasan: String(err).slice(0, 200) }; } });

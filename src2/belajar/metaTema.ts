@@ -82,7 +82,9 @@ export function hitungMetaTema(db: Database.Database = getDb(), now = Date.now()
   // 3) alert wallet Fomo dari channel fomomulti/fomomultievm (dm_pantau) — pembeli kecil & awal (MC puluhan ribu) yang tidak
   //    tercatat sebagai KOL; chain dari tabel tokens (alamat), cadangan tag #solana/#bnb/#base
   try {
-    const qChain = db.prepare("SELECT chain FROM tokens WHERE lower(address) = ? ORDER BY id LIMIT 1");
+    // 23 Okt: dulu `WHERE lower(address) = ?` tanpa chain = SCAN seluruh tabel tokens per alert (meta 17–70 dtk, event loop beku,
+    // dashboard tab Alpha macet). chain IN (…) memakai idx_tokens_chain_lower_address.
+    const qChain = db.prepare("SELECT chain FROM tokens WHERE chain IN ('solana','bsc','base','robinhood','arc') AND lower(address) = ? ORDER BY id LIMIT 1");
     for (const r of db.prepare("SELECT pada, teks FROM dm_pantau WHERE pada > ? AND dari LIKE 'fomomulti%' AND teks LIKE '%wallets purchased #%'").all(j24) as Array<{ pada: number; teks: string | null }>) {
       const a = r.teks ? urutkanAlertWalletFomo(r.teks) : null;
       if (!a) continue;

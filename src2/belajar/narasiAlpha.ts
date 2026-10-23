@@ -55,7 +55,8 @@ export function kesehatanChatAlpha(db: Database.Database = getDb(), now = Date.n
   const j24 = now - 86_400_000;
   const per = new Map<string, { n: number; m: number }>();
   if (adaTabel(db, "dm_pantau")) {
-    for (const r of db.prepare("SELECT lower(CASE WHEN instr(dari, '/') > 0 THEN substr(dari, 1, instr(dari, '/') - 1) ELSE dari END) p, SUM(CASE WHEN pada > ? THEN 1 ELSE 0 END) n, MAX(pada) m FROM dm_pantau GROUP BY p").all(j24) as Array<{ p: string; n: number; m: number }>) per.set(r.p, { n: r.n, m: r.m });
+    // 23 Okt: GROUP BY seluruh dm_pantau (±760 rb baris) = 5 dtk event loop beku; cukup 3 hari terakhir (indeks pada; 14 hari masih 1,2 dtk)
+    for (const r of db.prepare("SELECT lower(CASE WHEN instr(dari, '/') > 0 THEN substr(dari, 1, instr(dari, '/') - 1) ELSE dari END) p, SUM(CASE WHEN pada > ? THEN 1 ELSE 0 END) n, MAX(pada) m FROM dm_pantau WHERE pada > ? GROUP BY p").all(j24, now - 3 * 86_400_000) as Array<{ p: string; n: number; m: number }>) per.set(r.p, { n: r.n, m: r.m });
   }
   return [...peran.entries()].map(([chat, ps]) => {
     const st = status[chat];
