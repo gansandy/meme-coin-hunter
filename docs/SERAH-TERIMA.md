@@ -88,6 +88,14 @@
 - **Riset & jawaban 13 Okt (tanpa kode):** beli di detik 3–4 = pantau event pembuatan token (pump.fun / four.meme) lewat node + transaksi siap kirim; TP/SL trader di tangkapan layar boss ≈ jual 60 % di 1,4× + moonbag 40 %, pegang 41 dtk. **Backtest afeng BSC 3 hari: afeng sendiri −2,9 BNB (−4,4 %), 47 menang/62 kalah, median 0,93× → meniru afeng TIDAK layak** (jeda kita memperburuk).
 - **14 Okt 01:1x (3971af5): rh_swap mati 13 Okt 21:19–01:1x** — watchdog abort membuat pencacah tick `jalan` tertahan di 2, tiap tick pulang diam tanpa log. Kini pencacah yatim direset sesudah 2 mnt (log "tick yatim"). Cek: `SELECT max(pada) FROM rh_swap`. GMGN openapi masih sering di-ban sementara (rate limit) — radar new pair & katalis memakai cadangan Gecko.
 
+## 23 Okt 2026 — dashboard macet (terpasang 6d4dea2)
+
+- Keluhan boss: web 0xalpha "kacau, banyak yang ga jalan, token ga keluar". Penyebab: `/api/v2/alpha` (tab Alpha) 71 dtk —
+  `metaTema` mencari chain token dengan `lower(address)` tanpa chain (SCAN seluruh tabel tokens per alert fomomulti) + GROUP BY
+  seluruh `dm_pantau`. Selama itu event loop beku → semua API dashboard & job bot ikut menunggu. Perbaikan: indeks chain, dm 3 hari,
+  cache 60 dtk → 0,15 dtk. Cek ulang: `node /tmp/ujiapi.cjs "alpha?jam=24,utama"` di server (skrip uji API, kredensial dari config).
+- Bukan penyebab: GMGN openapi di-ban rate limit ±80×/jam — sama sejak ≥17 Okt; penemuan memakai cadangan GeckoTerminal.
+
 ## 14–19 Okt 2026 (sesi 72395f4d — transkrip 440 MB; ringkasan lengkap ada di memori `wallet-9lxwa-copy.md`)
 
 **Terpasang (kode):** ct-pencari / ct-kandidat (pencari wallet copy trade harian, kartu 🧪 KANDIDAT CT; b4b8ec3…80b8e9d) dan
