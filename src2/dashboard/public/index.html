@@ -4351,7 +4351,7 @@ async function ambilKartuSinyal(s, c) {
   const x = kartuGlobal[kunci];
   if (x && Date.now() - x.diambil <= 12000) return x.j;
   if (kartuDiminta[kunci]) return kartuDiminta[kunci];
-  kartuDiminta[kunci] = Promise.all([api("kartu?jam=24&limit=" + BATAS_SINYAL + (s !== "semua" ? "&saring=" + s : "") + (c && c !== "semua" ? "&chain=" + c : "")),
+  kartuDiminta[kunci] = Promise.all([api("kartu?jam=24&limit=" + BATAS_SINYAL + (s !== "semua" && s !== "penjaga" ? "&saring=" + s : "") + (c && c !== "semua" ? "&chain=" + c : "")),
     s === "toptrader" ? api("konfluensi-top") : s === "penjaga" ? api("penjaga-dijaga") : null])
     .then(([j, kt]) => { if (kt) j = s === "penjaga" ? { ...j, penjaga: kt } : { ...j, konfTop: kt }; j.diambilKlien = Date.now(); kartuGlobal[kunci] = { diambil: Date.now(), j }; return j; })
     .finally(() => { delete kartuDiminta[kunci]; });
