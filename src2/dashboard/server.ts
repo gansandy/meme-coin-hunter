@@ -526,6 +526,16 @@ export async function buatApp() {
   // config.dewanAi.nvidiaApiKey & model) menaruh keluarannya di kv `agen_pembaca_*`
   // (JSON) — endpoint ini hanya membacanya; tanpa panggilan LLM dari dashboard.
   // TAB ALPHA (10 Sep 2026 malam): narasi grup alpha, konfluensi, kesehatan tiap chat, caller stat — dari tabel nyata.
+  // 24 Okt 2026 (boss: "taruh di web … group sendiri"): 🛡 papan token dijaga dompet penjaga (job penjaga-pindai 15 mnt) + beli penjaga terakhir
+  app.get("/api/v2/penjaga-dijaga", async () => {
+    const { daftarDompetPenjaga } = await import("../belajar/penjagaDompet.js");
+    const papan = kvGetJson<{ pada: number; dompetDicek: number; token: unknown[] } | null>("penjaga_token_dijaga", null);
+    const d = daftarDompetPenjaga();
+    const tier: Record<string, number> = {};
+    for (const x of d) tier[x.tier] = (tier[x.tier] ?? 0) + 1;
+    const beli = kvGetJson<unknown[]>("penjaga_dompet_beli", []).slice(-40).reverse();
+    return { pada: Date.now(), papanPada: papan?.pada ?? null, dompetDicek: papan?.dompetDicek ?? 0, dompet: d.length, tier, token: (papan?.token ?? []).slice(0, 80), beli };
+  });
   // 23 Okt: hasil disimpan 60 dtk — tiap buka/refresh tab Alpha dulu menghitung ulang (berat, event loop satu core)
   const cacheAlpha = new Map<number, { pada: number; isi: unknown }>();
   app.get("/api/v2/alpha", async (req) => {

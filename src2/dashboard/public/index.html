@@ -4318,7 +4318,7 @@ const jenisTampil = (k) => { const j = String(k.judul ?? "").toUpperCase();
   return j.includes("FUNDAMENTAL") ? "fundamental" : k.jenis === "sinyal" && j.includes("KONFLUENSI") ? "konfluensi" : k.jenis === "sinyal" && j.includes("ELIT GLOBAL") ? "elit_global"
     : k.jenis === "conviction_lain" && j.includes("PEMIMPIN NARASI BANGKIT") ? "pemimpin_bangkit" : k.jenis; };
 const jenisKartuLabel = (j) => JENIS_LABEL[j] ?? String(j ?? "kartu").replace(/_/g, " ");
-const SARING_SINYAL = [["semua", "Semua"], ["early", "Early"], ["top", "Top Tier"], ["conviction", "Conviction"], ["konfluensi", "Konfluensi"], ["toptrader", "🤝 Top Trader"], ["testinti", "🧪 Test Inti"], ["testinti2", "🧪² Test Inti 2"], ["fundamental", "🧭 Fundamental"], ["phoenix", "🐦‍🔥 Phoenix"], ["keluar", "Keluar"]];
+const SARING_SINYAL = [["semua", "Semua"], ["early", "Early"], ["top", "Top Tier"], ["conviction", "Conviction"], ["konfluensi", "Konfluensi"], ["toptrader", "🤝 Top Trader"], ["penjaga", "🛡 Penjaga"], ["testinti", "🧪 Test Inti"], ["testinti2", "🧪² Test Inti 2"], ["fundamental", "🧭 Fundamental"], ["phoenix", "🐦‍🔥 Phoenix"], ["keluar", "Keluar"]];
 // 5 Okt 2026 (boss: "coba sih jelasin"): arti tiap tab — sama dengan pembuat kartunya (early.ts, conviction.ts, thesisKol/alertFomo, kartuLog)
 const KET_SINYAL = {
   semua: "Semua kartu Telegram 24 jam: termasuk narasi, riset X, forensik, pasca-entry, dan lainnya.",
@@ -4332,6 +4332,7 @@ const KET_SINYAL = {
   fundamental: "Laporan agen 🧭 FUNDAMENTAL: pasar, akun X & situs, holder, dan ringkasan AI untuk token dari kartu Top Tier, Konfluensi, dan Conviction ≥ 3 KOL (MC ≥ $50 rb, maks 6/jam) serta analisis manual dari Cek CA. Analisis data — BUKAN saran beli.",
   phoenix: "Token MATI yang masih bervolume / dev masih aktif, dipanggil grup @sambelikanlabs: umur, turun berapa dari puncak lama, naik berapa dari dasar, volume 24 jam vs MC. Kadang bangkit, kadang tetap mati — hasilnya diukur otomatis.",
   keluar: "Wallet / trader yang kita ikuti menjual — sebagian atau semua. Tanda ambil untung atau keluar.",
+  penjaga: "🛡 Token yang sedang DIPEGANG dompet penjaga (riset 53 token @cryptoiz_IDN: wallet yang tetap memegang ≥ 80 % saat harga turun ≥ 40 % sesudah mereka beli). Zona jaga = turun 50–85 % dari ATH tapi ≥ 5 penjaga masih pegang. Data pantauan, bukan saran beli.",
 };
 let ketSinyalBuka = (() => { try { return localStorage.getItem("ketSinyal") === "buka"; } catch { return false; } })();
 const saringSinyal = { ringkasan: "semua", cek: "semua" };
@@ -4351,8 +4352,8 @@ async function ambilKartuSinyal(s, c) {
   if (x && Date.now() - x.diambil <= 12000) return x.j;
   if (kartuDiminta[kunci]) return kartuDiminta[kunci];
   kartuDiminta[kunci] = Promise.all([api("kartu?jam=24&limit=" + BATAS_SINYAL + (s !== "semua" ? "&saring=" + s : "") + (c && c !== "semua" ? "&chain=" + c : "")),
-    s === "toptrader" ? api("konfluensi-top") : null])
-    .then(([j, kt]) => { if (kt) j = { ...j, konfTop: kt }; j.diambilKlien = Date.now(); kartuGlobal[kunci] = { diambil: Date.now(), j }; return j; })
+    s === "toptrader" ? api("konfluensi-top") : s === "penjaga" ? api("penjaga-dijaga") : null])
+    .then(([j, kt]) => { if (kt) j = s === "penjaga" ? { ...j, penjaga: kt } : { ...j, konfTop: kt }; j.diambilKlien = Date.now(); kartuGlobal[kunci] = { diambil: Date.now(), j }; return j; })
     .finally(() => { delete kartuDiminta[kunci]; });
   return kartuDiminta[kunci];
 }
@@ -4423,6 +4424,7 @@ function gambarSinyal(wadah, kunci, j) {
         ...SARING_SINYAL.map(([s, t]) => el("div", { class: "leg-baris" }, el("b", null, t), el("span", null, KET_SINYAL[s])))))
     : el("div", { class: "beli-arti" }, "ⓘ " + (SARING_SINYAL.find(([s]) => s === saringSinyal[kunci])?.[1] ?? "") + " — " + KET_SINYAL[saringSinyal[kunci]]);
   wadah.append(chips, el("div", { class: "baris-ket-sinyal" }, ketSinyal, tKet), el("p", { class: "meta", style: "margin:0 0 10px" }, teksTerekamSejak(j.terekamSejak), " · waktu = waktu kartu dikirim, bukan waktu transaksi"));
+  if (saringSinyal[kunci] === "penjaga") { wadah.append(j.penjaga ? gambarPenjaga(j.penjaga) : el("div", { class: "kosong-teks" }, "Data penjaga belum tersedia.")); return; }
   if (saringSinyal[kunci] === "toptrader" && j.konfTop) wadah.append(gambarKonfTop(j.konfTop, chC), el("h3", { class: "meta", style: "margin:4px 2px 8px;font-weight:700" }, "Riwayat kartu 🤝 (dikirim saat konfluensi baru / trader bertambah)"));
   const semua = unikKartu((j.kartu ?? []).filter((k) => cocokSaringSinyal(k, saringSinyal[kunci]) && (chC === "semua" || k.chain === chC)));
   if (kunci === "ringkasan") sinkronStatAktif();
@@ -4491,6 +4493,74 @@ function gambarKonfTop(kt, chC) {
   blok.append(wadah);
   if (daftar.length > 30) blok.append(el("p", { class: "meta" }, "+" + (daftar.length - 30) + " token lain tidak ditampilkan."));
   return blok;
+}
+// ============================================================================
+// 🛡 PENJAGA (24 Okt 2026, boss: "taruh di web … buat group sendiri"): papan token yang dipegang dompet penjaga (job penjaga-pindai 15 mnt,
+// /api/v2/penjaga-dijaga) + beli penjaga terakhir. Zona: jaga (turun 50–85 % ATH & ≥ 5 penjaga) · pulih (< 50 %) · dalam (> 85 %).
+function zonaPenjaga(t) {
+  if (t.turunPct == null) return { k: "?", teks: "ATH belum ada", jenis: "warn" };
+  if (t.turunPct > 85) return { k: "dalam", teks: "turun terlalu dalam", jenis: "bad" };
+  if (t.turunPct >= 50) return t.nPenjaga >= 5 ? { k: "jaga", teks: "zona jaga", jenis: "ok" } : { k: "tipis", teks: "turun, penjaga tipis", jenis: "warn" };
+  return { k: "pulih", teks: "dekat ATH", jenis: "warn" };
+}
+let saringPenjaga = "jaga";
+function gambarPenjaga(pj) {
+  const blok = el("div", { class: "ktop-blok" });
+  const tierTeks = ["S", "A", "C"].map((x) => x + " " + (pj.tier?.[x] ?? 0)).join(" · ");
+  blok.append(el("div", { class: "ktop-kepala" }, el("b", null, "🛡 Token dijaga dompet penjaga"),
+    el("span", { class: "meta" }, pj.dompet + " dompet penjaga (" + tierTeks + ") · diperbarui " + (pj.papanPada ? laluKapan(pj.papanPada) + " lalu" : "—") + " · " + (pj.token ?? []).length + " token dipegang ≥ 2 penjaga")));
+  const pilihan = [["jaga", "🟢 Zona jaga"], ["semua", "Semua"], ["pulih", "Dekat ATH"], ["dalam", "Turun terlalu dalam"], ["beli", "🛒 Beli penjaga terbaru"]];
+  const chips = el("div", { class: "cip-baris" });
+  const isi = el("div");
+  const gambarIsi = () => {
+    isi.replaceChildren();
+    for (const b of chips.children) b.classList.toggle("aktif", b.dataset.k === saringPenjaga);
+    if (saringPenjaga === "beli") {
+      const L = pj.beli ?? [];
+      if (!L.length) { isi.append(el("div", { class: "kosong-teks" }, "Belum ada beli penjaga tercatat sejak pemantau aktif.")); return; }
+      const tabel = el("div", { class: "ktop-tabel" }, el("span", { class: "th" }, "Waktu"), el("span", { class: "th" }, "Tier"), el("span", { class: "th sempit" }, "Beli"), el("span", { class: "th" }, "Token (CA)"), el("span", { class: "th" }, "Dompet"));
+      for (const b of L.slice(0, 40)) tabel.append(el("span", null, jam(b.ts)), el("span", null, b.tier), el("span", { class: "sempit" }, uangPolos(b.usd)),
+        el("span", null, el("code", null, b.mint), " ", tombolSalin(b.mint, "CA")), el("span", null, el("code", null, b.w), " ", tombolSalin(b.w, "wallet")));
+      isi.append(tabel);
+      return;
+    }
+    const daftar = (pj.token ?? []).filter((t) => saringPenjaga === "semua" || zonaPenjaga(t).k === saringPenjaga);
+    if (!daftar.length) { isi.append(el("div", { class: "kosong-teks" }, "Tidak ada token di saringan ini saat ini.")); return; }
+    const wadah = el("div", { class: "sinyal-daftar" });
+    for (const t of daftar.slice(0, 40)) {
+      const z = zonaPenjaga(t);
+      const nada = z.k === "jaga" ? "var(--hijau)" : z.k === "dalam" ? "var(--merah)" : "var(--amber)";
+      const kepala = el("button", { type: "button", class: "sinyal", style: "--nada:" + nada, title: "buka daftar dompet penjaga" },
+        ikonBulat(null, ikon3d("3d-community", 30, "ik3d-kecil")),
+        el("span", { style: "min-width:0" },
+          el("span", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between" },
+            el("span", { class: "atas", style: "color:" + nada }, t.nPenjaga + " penjaga", el("span", { style: "color:var(--samar);font-weight:500;text-transform:none;letter-spacing:0" }, " · S " + (t.tier?.S ?? 0) + " · A " + (t.tier?.A ?? 0) + " · C " + (t.tier?.C ?? 0))),
+            el("span", { class: "chip-kanan" }, t.turunPct == null ? null : st(t.turunPct >= 50 ? "bad" : "ok", "−" + t.turunPct + "% dari ATH", "harga kini vs ATH 30 hari (GeckoTerminal)"), st(z.jenis, z.teks))),
+          el("span", { class: "judul-s", style: "display:block;margin-top:2px" }, "$" + String(t.simbol ?? "?").toUpperCase()),
+          el("span", { class: "bawah", style: "display:block" }, "MC " + mcRingkas(t.mcap) + " · liq " + mcRingkas(t.liq) + " · dipegang penjaga " + mcRingkas(t.usd))),
+        el("span", { class: "chev", "aria-hidden": "true" }, "›"));
+      wadah.append(barisLaci("pj" + t.mint, kepala, () => isiLaciPenjaga(t), nada));
+    }
+    isi.append(wadah);
+    if (daftar.length > 40) isi.append(el("p", { class: "meta" }, "+" + (daftar.length - 40) + " token lain tidak ditampilkan."));
+  };
+  for (const [k, teks] of pilihan) {
+    const b = el("button", { type: "button", class: "cip kecil" + (saringPenjaga === k ? " aktif" : ""), "data-k": k }, teks);
+    b.onclick = () => { saringPenjaga = k; gambarIsi(); };
+    chips.append(b);
+  }
+  blok.append(chips, el("p", { class: "meta", style: "margin:6px 2px" }, "Cara pakai (aturan @cryptoiz_IDN): cari token turun 50–85 % dari ATH yang penjaganya masih banyak, cicil masuk di area bawah, target +30–100 %, keluar bila penjaga mulai menjual. DATA, bukan saran beli."), isi);
+  gambarIsi();
+  return blok;
+}
+function isiLaciPenjaga(t) {
+  return [
+    el("div", { class: "laci-meta" }, "🛡 " + t.nPenjaga + " dompet penjaga memegang · ATH 30 hari " + (t.ath ? "$" + Number(t.ath).toPrecision(3) : "?") + (t.turunPct != null ? " · turun " + t.turunPct + " %" : "")),
+    el("div", { class: "ktop-tabel" }, el("span", { class: "th" }, "Tier"), el("span", { class: "th sempit" }, "Nilai pegangan"), el("span", { class: "th" }, "Dompet"),
+      ...(t.wallets ?? []).slice(0, 25).flatMap((x) => [el("span", null, x.tier), el("span", { class: "sempit" }, uangPolos(x.usd)), el("span", null, el("code", null, x.w), " ", tombolSalin(x.w, "wallet"))])),
+    barisCa("solana", t.mint),
+    el("div", { class: "laci-aksi" }, aksiCek("solana", t.mint), el("span", { class: "meta" }, "Saldo penjaga dibaca on-chain tiap 15 mnt · DATA, bukan saran beli")),
+  ];
 }
 function isiLaciKonfTop(k) {
   const dikenal = k.chain && NAMA_CHAIN[k.chain];

@@ -227,6 +227,8 @@ export function susunKartuDijaga(t: import("../belajar/penjagaDompet.js").TokenD
   ].join("\n");
 }
 
+type TokenDijagaAth = import("../belajar/penjagaDompet.js").TokenDijaga & { ath?: number; turunPct?: number };
+
 export async function pindaiTokenDijagaTick(_signal?: AbortSignal): Promise<{ dompet: number; token: number; kartu: number }> {
   const { daftarDompetPenjaga, kelompokkanDijaga, ATURAN_PINDAI } = await import("../belajar/penjagaDompet.js");
   const daftar = daftarDompetPenjaga();
@@ -253,15 +255,38 @@ export async function pindaiTokenDijagaTick(_signal?: AbortSignal): Promise<{ do
   for (const p of pegang) if (p.tier !== "T") (hit.get(p.mint) ?? hit.set(p.mint, new Set()).get(p.mint)!).add(p.w);
   const calon = [...hit].filter(([, s]) => s.size >= ATURAN_PINDAI.minPenjaga).map(([m]) => m);
   const harga = new Map<string, { harga: number | null; simbol: string | null; mcap: number | null; liq: number | null }>();
+  const pair = new Map<string, string>();
   for (let i = 0; i < calon.length; i += 30) {
     try {
-      for (const t of await fetchPairsForTokens("solana", calon.slice(i, i + 30), 60_000)) harga.set(t.address, { harga: t.priceUsd ?? null, simbol: t.symbol ?? null, mcap: t.mcapUsd ?? null, liq: t.liquidityUsd ?? null });
+      for (const t of await fetchPairsForTokens("solana", calon.slice(i, i + 30), 60_000)) { harga.set(t.address, { harga: t.priceUsd ?? null, simbol: t.symbol ?? null, mcap: t.mcapUsd ?? null, liq: t.liquidityUsd ?? null }); if (t.pairAddress) pair.set(t.address, t.pairAddress); }
     } catch { /* tanpa harga */ }
   }
   const hasil = kelompokkanDijaga(pegang.filter((p) => calon.includes(p.mint)), harga).filter((t) => harga.has(t.mint) && (t.mcap ?? 0) > 0); // tanpa pasar/MC DexScreener = token mati/debu
   // kartu hanya untuk token yang BARU mencapai ambang dibanding scan sebelumnya; scan pertama = patokan (tanpa kartu)
   const lalu = kvGetJson<{ token?: Array<{ mint: string; nPenjaga: number }> } | null>("penjaga_token_dijaga", null);
   const nLalu = new Map((lalu?.token ?? []).map((t) => [t.mint, t.nPenjaga]));
+  // ATH 30 hari (GeckoTerminal OHLCV jam, cache 6 jam per mint; ATH = maks(cache, harga kini)) untuk 40 token teratas → "turun dari ATH"
+  const athKv = kvGetJson<Record<string, { ath: number; t: number }>>("penjaga_ath", {});
+  let panggilGecko = 0;
+  for (const t of hasil.slice(0, 40)) {
+    const kini = harga.get(t.mint)?.harga ?? null;
+    let c = athKv[t.mint];
+    if ((!c || Date.now() - c.t > 6 * 3_600_000) && pair.get(t.mint) && panggilGecko < 25) {
+      panggilGecko++;
+      try {
+        const r = await fetch(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${pair.get(t.mint)}/ohlcv/hour?aggregate=1&limit=720&token=${t.mint}`, { signal: AbortSignal.timeout(15_000), headers: { accept: "application/json" } });
+        if (r.ok) {
+          const j = (await r.json()) as { data?: { attributes?: { ohlcv_list?: number[][] } } };
+          const hi = (j.data?.attributes?.ohlcv_list ?? []).map((o) => Number(o[2])).filter((x) => x > 0);
+          if (hi.length) c = athKv[t.mint] = { ath: Math.max(...hi), t: Date.now() };
+        }
+      } catch { /* tanpa ATH */ }
+      await new Promise((r) => setTimeout(r, 2_200));
+    }
+    if (c && kini) { if (kini > c.ath) { c.ath = kini; } (t as TokenDijagaAth).ath = c.ath; (t as TokenDijagaAth).turunPct = Math.round((1 - kini / c.ath) * 100); }
+  }
+  for (const [m, c] of Object.entries(athKv)) if (Date.now() - c.t > 3 * 86_400_000) delete athKv[m];
+  kvSetJson("penjaga_ath", athKv);
   kvSetJson("penjaga_token_dijaga", { pada: Date.now(), dompetDicek: ok, token: hasil.slice(0, 300) }); // simpan semua (patokan "baru" untuk kartu berikutnya)
   // kartu: token yang baru mencapai ambang
   const now = Date.now();
