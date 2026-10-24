@@ -88,6 +88,16 @@
 - **Riset & jawaban 13 Okt (tanpa kode):** beli di detik 3–4 = pantau event pembuatan token (pump.fun / four.meme) lewat node + transaksi siap kirim; TP/SL trader di tangkapan layar boss ≈ jual 60 % di 1,4× + moonbag 40 %, pegang 41 dtk. **Backtest afeng BSC 3 hari: afeng sendiri −2,9 BNB (−4,4 %), 47 menang/62 kalah, median 0,93× → meniru afeng TIDAK layak** (jeda kita memperburuk).
 - **14 Okt 01:1x (3971af5): rh_swap mati 13 Okt 21:19–01:1x** — watchdog abort membuat pencacah tick `jalan` tertahan di 2, tiap tick pulang diam tanpa log. Kini pencacah yatim direset sesudah 2 mnt (log "tick yatim"). Cek: `SELECT max(pada) FROM rh_swap`. GMGN openapi masih sering di-ban sementara (rate limit) — radar new pair & katalis memakai cadangan Gecko.
 
+## 24 Okt 2026 — 🛡 dompet penjaga lintas token (terpasang b855e4a)
+
+- Riset: 113 tweet `from:cryptoiz_IDN penjaga` dibaca ulang (X login di panel browser) → aturan + 51 CA di `docs/riset/penjaga-cryptoiz-tweets.md`.
+  Holder & trader teratas GMGN 51 token disilangkan → 81 wallet di ≥ 4 token → dicek: beli saat ≤ 50 % ATH (lilin 1 jam) & sisa ≥ 50 %.
+- 41 dompet di `src2/belajar/penjagaDompet.ts` (A 10, B 11, C 3, T trader dip 17); ubah tanpa deploy lewat kv `penjaga_dompet` [{w,tier}] (tier "X" = buang).
+- Job `penjaga-dompet` (60 dtk, jobIzin server sudah ditambah): WebSocket Helius, kartu topik conviction 🛡🚨 ALARM KERUMUNAN (≥ 2 penjaga A/B/C beli
+  mint sama ≤ 10 mnt) / 🛡🅰️ TIER A (≥ $200), maks 8/jam; beli tercatat kv `penjaga_dompet_beli`. `/penjaga <CA>` kini juga menghitung dompet penjaga
+  yang masih pegang (saldo RPC, ±2 dtk); `/dompetpenjaga` = daftar + beli terakhir. Uji: `npx tsx src2/alat/uji-penjaga-dompet.ts`.
+- Belum: penjaga berganti wallet → riset ulang berkala (tambah CA baru dari tweet cryptoiz); tier holder $1K/$10K, MA50, bot MEV belum dibangun.
+
 ## 23 Okt 2026 — dashboard macet (terpasang 6d4dea2)
 
 - Keluhan boss: web 0xalpha "kacau, banyak yang ga jalan, token ga keluar". Penyebab: `/api/v2/alpha` (tab Alpha) 71 dtk —
