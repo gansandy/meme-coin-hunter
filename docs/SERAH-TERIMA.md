@@ -96,6 +96,9 @@
 - Job `penjaga-dompet` (60 dtk, jobIzin server sudah ditambah): WebSocket Helius, kartu topik conviction 🛡🚨 ALARM KERUMUNAN (≥ 2 penjaga A/B/C beli
   mint sama ≤ 10 mnt) / 🛡🅰️ TIER A (≥ $200), maks 8/jam; beli tercatat kv `penjaga_dompet_beli`. `/penjaga <CA>` kini juga menghitung dompet penjaga
   yang masih pegang (saldo RPC, ±2 dtk); `/dompetpenjaga` = daftar + beli terakhir. Uji: `npx tsx src2/alat/uji-penjaga-dompet.ts`.
+- 24 Okt sore (8747c00): job `penjaga-pindai` 15 mnt — isi dompet 41 penjaga (getTokenAccountsByOwner SPL+T22, 82 panggilan Helius) → papan `/tokendijaga`
+  (token dipegang ≥ 2 penjaga A/B/C ≥ $100/dompet, MC $10K–20 jt, buang saham-x/rute liq ≥ 90 % MC); kartu 🛡🟢 TOKEN DIJAGA hanya bila token BARU capai ≥ 3 penjaga & ≥ $1K.
+  Scan awal: Agency, www, CRAWL, CLAUDIA, PAID, pill, e/acc, SLOPCORE, JEANPHIL… (banyak = token cryptoiz sendiri → wajar, daftar ditemukan dari situ).
 - Belum: penjaga berganti wallet → riset ulang berkala (tambah CA baru dari tweet cryptoiz); tier holder $1K/$10K, MA50, bot MEV belum dibangun.
 
 ## 23 Okt 2026 — dashboard macet (terpasang 6d4dea2)
