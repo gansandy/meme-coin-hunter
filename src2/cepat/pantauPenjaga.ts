@@ -204,3 +204,72 @@ export async function cekDompetPenjagaToken(mint: string): Promise<{ tier: Recor
   for (const p of pegang) tier[p.tier] = (tier[p.tier] ?? 0) + 1;
   return { tier, pegang, dicek };
 }
+
+// ───────────── PINDAI TOKEN YANG DIJAGA (24 Okt 2026, job penjaga-pindai 15 mnt)
+// Per dompet penjaga: getTokenAccountsByOwner (program SPL + Token-2022) = 2 panggilan RPC → semua token yang mereka pegang.
+// Token dipegang ≥ 2 penjaga (A/B/C) → papan kv `penjaga_token_dijaga`; ≥ 3 penjaga & ≥ $300 → kartu 🛡 TOKEN DIJAGA (sekali per 12 jam).
+const PROG = ["TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"];
+interface AkunTok { account?: { data?: { parsed?: { info?: { mint?: string; tokenAmount?: { uiAmount?: number | null } } } } } }
+
+export function susunKartuDijaga(t: import("../belajar/penjagaDompet.js").TokenDijaga, judul = "🛡🟢 <b>TOKEN DIJAGA PENJAGA</b>"): string {
+  return [
+    `${judul} — ${t.nPenjaga} dompet penjaga pegang (A ${t.tier.A} · B ${t.tier.B} · C ${t.tier.C}${t.tier.T ? ` · trader dip ${t.tier.T}` : ""})`,
+    `<b>${esc(t.simbol ?? "?")}</b> · MC ${fUsd(t.mcap)} · liq ${fUsd(t.liq)} · dipegang penjaga ${fUsd(t.usd)}`,
+    `<code>${t.mint}</code>`,
+    ...t.wallets.slice(0, 6).map((x) => `• tier ${x.tier} · ${fUsd(x.usd)}\n<code>${x.w}</code>`),
+    `<a href="https://gmgn.ai/sol/token/${t.mint}">GMGN</a> · /penjaga ${t.mint}`,
+    "<i>Patokan cryptoiz: turun 50–80 % dari ATH tapi penjaga masih banyak → sering memantul. Data pantauan, bukan saran beli.</i>",
+  ].join("\n");
+}
+
+export async function pindaiTokenDijagaTick(_signal?: AbortSignal): Promise<{ dompet: number; token: number; kartu: number }> {
+  const { daftarDompetPenjaga, kelompokkanDijaga, ATURAN_PINDAI } = await import("../belajar/penjagaDompet.js");
+  const daftar = daftarDompetPenjaga();
+  const pegang: import("../belajar/penjagaDompet.js").PeganganPenjaga[] = [];
+  let ok = 0;
+  for (const d of daftar) {
+    let berhasil = false;
+    for (const prog of PROG) {
+      try {
+        const r = await rpcSolana<{ value?: AkunTok[] }>("getTokenAccountsByOwner", [d.w, { programId: prog }, { encoding: "jsonParsed", commitment: "confirmed" }], 20_000);
+        berhasil = true;
+        for (const a of r?.value ?? []) {
+          const info = a.account?.data?.parsed?.info;
+          const j = info?.tokenAmount?.uiAmount ?? 0;
+          if (info?.mint && j && j > 0) pegang.push({ w: d.w, tier: d.tier, mint: info.mint, jumlah: j });
+        }
+      } catch { /* dompet ini dilewati */ }
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    if (berhasil) ok++;
+  }
+  // harga hanya untuk mint yang dipegang ≥ 2 penjaga (hemat DexScreener)
+  const hit = new Map<string, Set<string>>();
+  for (const p of pegang) if (p.tier !== "T") (hit.get(p.mint) ?? hit.set(p.mint, new Set()).get(p.mint)!).add(p.w);
+  const calon = [...hit].filter(([, s]) => s.size >= ATURAN_PINDAI.minPenjaga).map(([m]) => m);
+  const harga = new Map<string, { harga: number | null; simbol: string | null; mcap: number | null; liq: number | null }>();
+  for (let i = 0; i < calon.length; i += 30) {
+    try {
+      for (const t of await fetchPairsForTokens("solana", calon.slice(i, i + 30), 60_000)) harga.set(t.address, { harga: t.priceUsd ?? null, simbol: t.symbol ?? null, mcap: t.mcapUsd ?? null, liq: t.liquidityUsd ?? null });
+    } catch { /* tanpa harga */ }
+  }
+  const hasil = kelompokkanDijaga(pegang.filter((p) => calon.includes(p.mint)), harga).filter((t) => harga.has(t.mint)); // tanpa pasar DexScreener = token mati/debu
+  kvSetJson("penjaga_token_dijaga", { pada: Date.now(), dompetDicek: ok, token: hasil.slice(0, 60) });
+  // kartu: token yang baru mencapai ambang
+  const now = Date.now();
+  const kirim = kvGetJson<Record<string, number>>("penjaga_token_dijaga_kartu", {});
+  kartuJam = kartuJam.filter((t) => now - t < 3_600_000);
+  let kartu = 0;
+  for (const t of hasil) {
+    if (t.nPenjaga < ATURAN_PINDAI.kartuMinPenjaga || (t.usd ?? 0) < ATURAN_PINDAI.kartuMinUsd) continue;
+    if (kirim[t.mint] && now - kirim[t.mint]! < ATURAN_PINDAI.jedaKartuMs) continue;
+    if (kartuJam.length >= MAKS_KARTU_JAM) break;
+    notifyPipa(PENJAGA.topik, susunKartuDijaga(t));
+    kirim[t.mint] = now; kartuJam.push(now); kartu++;
+    try { pantauPenjaga("solana", t.mint, "dompet:dijaga"); } catch { /* abaikan */ }
+  }
+  for (const [m, t] of Object.entries(kirim)) if (now - t > 7 * 86_400_000) delete kirim[m];
+  kvSetJson("penjaga_token_dijaga_kartu", kirim);
+  logger.info(`penjaga-pindai: ${ok}/${daftar.length} dompet, ${pegang.length} pegangan, ${hasil.length} token dijaga ≥ ${ATURAN_PINDAI.minPenjaga} penjaga, kartu ${kartu}`);
+  return { dompet: ok, token: hasil.length, kartu };
+}

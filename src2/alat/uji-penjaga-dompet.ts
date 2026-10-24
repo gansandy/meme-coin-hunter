@@ -1,5 +1,5 @@
 // Uji murni dompet penjaga (24 Okt 2026): putuskanAlarm & susunKartuAlarm, tanpa jaringan.
-import { putuskanAlarm, DOMPET_PENJAGA_AWAL, type BeliPenjaga } from "../belajar/penjagaDompet.js";
+import { putuskanAlarm, kelompokkanDijaga, DOMPET_PENJAGA_AWAL, type BeliPenjaga } from "../belajar/penjagaDompet.js";
 import { susunKartuAlarm } from "../cepat/pantauPenjaga.js";
 
 let lulus = 0, gagal = 0;
@@ -28,6 +28,17 @@ a = putuskanAlarm([b("W1", "A", 30, 2), b("W2", "B", 20, 5)], now, new Map());
 ok("beli < $50 diabaikan", a.length === 0, a);
 const k = susunKartuAlarm({ mint: M, jenis: "KERUMUNAN", beli: [b("WalletPanjangA1111111111111111111111111111", "A", 500, 2), b("WalletPanjangB2222222222222222222222222222", "B", 100, 5)] }, { simbol: "TES<", mcap: 52_000 });
 ok("kartu memuat CA & wallet lengkap, simbol di-escape", k.includes(`<code>${M}</code>`) && k.includes("WalletPanjangA1111111111111111111111111111") && k.includes("TES&lt;") && k.includes("$52.0K"), k);
+
+const H = new Map([["M1", { harga: 0.001, simbol: "AAA", mcap: 100_000, liq: 20_000 }], ["M2", { harga: 0.001, simbol: "BBB", mcap: 900_000_000, liq: 1 }]]);
+const d = kelompokkanDijaga([
+  { w: "A1", tier: "A", mint: "M1", jumlah: 100_000 }, { w: "B1", tier: "B", mint: "M1", jumlah: 50_000 }, { w: "T1", tier: "T", mint: "M1", jumlah: 50_000 },
+  { w: "C1", tier: "C", mint: "M1", jumlah: 5 },
+  { w: "A1", tier: "A", mint: "M2", jumlah: 1e9 }, { w: "B1", tier: "B", mint: "M2", jumlah: 1e9 },
+  { w: "A1", tier: "A", mint: "So11111111111111111111111111111111111111112", jumlah: 9 }, { w: "B1", tier: "B", mint: "So11111111111111111111111111111111111111112", jumlah: 9 },
+], H);
+ok("pindai: M1 dijaga 2 penjaga (A+B), debu C dibuang, T dicantumkan", d.length === 1 && d[0]!.mint === "M1" && d[0]!.nPenjaga === 2 && d[0]!.tier.T === 1 && d[0]!.tier.C === 0, d);
+ok("pindai: MC > $50 jt & WSOL diabaikan", !d.some((x) => x.mint === "M2" || x.mint.startsWith("So111")), d);
+ok("pindai: usd dihitung", Math.round(d[0]!.usd ?? 0) === 200, d[0]);
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 if (gagal) process.exit(1);
