@@ -31,7 +31,9 @@ const antrean: Array<{ sig: string; d: DompetPenjaga }> = [];
 const sudah = new Set<string>();
 let pekerja = false;
 let beli: BeliPenjaga[] | null = null;
-const alarmTerakhir = new Map<string, number>();
+// disimpan di kv supaya restart tidak mengirim ulang kartu yang sama (24 Okt: PARK terkirim 2× sesudah restart)
+let alarmTerakhir: Map<string, number> | null = null;
+function peta(): Map<string, number> { if (!alarmTerakhir) alarmTerakhir = new Map(Object.entries(kvGetJson<Record<string, number>>("penjaga_dompet_alarm", {}))); return alarmTerakhir; }
 let kartuJam: number[] = [];
 export const statPenjagaDompet = { pesan: 0, tx: 0, beli: 0, alarm: 0, sambung: 0 };
 
@@ -165,9 +167,12 @@ export function susunKartuAlarm(a: AlarmPenjaga, info: { simbol: string | null; 
 async function periksaAlarm(): Promise<void> {
   const now = Date.now();
   kartuJam = kartuJam.filter((t) => now - t < 3_600_000);
-  const alarm = putuskanAlarm(muatBeli(), now, alarmTerakhir);
+  const pt = peta();
+  for (const [m, t] of pt) if (now - t > 86_400_000) pt.delete(m);
+  const alarm = putuskanAlarm(muatBeli(), now, pt);
   for (const a of alarm) {
-    alarmTerakhir.set(a.mint, now);
+    pt.set(a.mint, now);
+    kvSetJson("penjaga_dompet_alarm", Object.fromEntries(pt));
     if (kartuJam.length >= MAKS_KARTU_JAM) { logger.info(`penjaga-dompet: alarm ${a.jenis} ${a.mint} (kartu dibatasi)`); continue; }
     let info = { simbol: null as string | null, mcap: null as number | null };
     try { const t = (await fetchPairsForTokens("solana", [a.mint], 20_000))[0]; if (t) info = { simbol: t.symbol ?? null, mcap: t.mcapUsd ?? null }; } catch { /* tanpa info */ }
