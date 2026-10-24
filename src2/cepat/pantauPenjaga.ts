@@ -151,7 +151,7 @@ const fUsd = (x: number | null | undefined): string => x === null || x === undef
 export function susunKartuAlarm(a: AlarmPenjaga, info: { simbol: string | null; mcap: number | null }): string {
   const judul = a.jenis === "KERUMUNAN"
     ? `🛡🚨 <b>ALARM KERUMUNAN PENJAGA</b> — ${new Set(a.beli.filter((b) => b.tier !== "T").map((b) => b.w)).size} dompet penjaga beli ≤ ${ATURAN_ALARM.jendelaMs / 60_000} mnt`
-    : `🛡🅰️ <b>PENJAGA TIER A MASUK</b>`;
+    : `🛡🅰️ <b>PENJAGA TIER S/A MASUK</b>`;
   const tot = a.beli.reduce((s, b) => s + (b.usd ?? 0), 0);
   const baris = a.beli.slice(0, 8).map((b) => `• tier ${b.tier} · ${fUsd(b.usd)}\n<code>${b.w}</code>`);
   return [
@@ -160,7 +160,7 @@ export function susunKartuAlarm(a: AlarmPenjaga, info: { simbol: string | null; 
     `<code>${a.mint}</code>`,
     ...baris,
     `<a href="https://gmgn.ai/sol/token/${a.mint}">GMGN</a> · /penjaga ${a.mint}`,
-    "<i>Dompet penjaga = hasil riset 51 token yang disebut @cryptoiz_IDN. Data pantauan, bukan saran beli.</i>",
+    "<i>Dompet penjaga = hasil riset 53 token @cryptoiz_IDN (menahan ≥ 80 % saat turun ≥ 40 %). Data pantauan, bukan saran beli.</i>",
   ].join("\n");
 }
 
@@ -205,7 +205,7 @@ export async function cekDompetPenjagaToken(mint: string): Promise<{ tier: Recor
     if (s !== null) dicek++;
     if (s !== null && s > 0n) pegang.push({ w: d.w, tier: d.tier });
   }
-  const tier: Record<string, number> = { A: 0, B: 0, C: 0, T: 0 };
+  const tier: Record<string, number> = { S: 0, A: 0, B: 0, C: 0, T: 0 };
   for (const p of pegang) tier[p.tier] = (tier[p.tier] ?? 0) + 1;
   return { tier, pegang, dicek };
 }
@@ -218,7 +218,7 @@ interface AkunTok { account?: { data?: { parsed?: { info?: { mint?: string; toke
 
 export function susunKartuDijaga(t: import("../belajar/penjagaDompet.js").TokenDijaga, judul = "🛡🟢 <b>TOKEN DIJAGA PENJAGA</b>"): string {
   return [
-    `${judul} — ${t.nPenjaga} dompet penjaga pegang (A ${t.tier.A} · B ${t.tier.B} · C ${t.tier.C}${t.tier.T ? ` · trader dip ${t.tier.T}` : ""})`,
+    `${judul} — ${t.nPenjaga} dompet penjaga pegang (S ${t.tier.S} · A ${t.tier.A} · C ${t.tier.C})`,
     `<b>${esc(t.simbol ?? "?")}</b> · MC ${fUsd(t.mcap)} · liq ${fUsd(t.liq)} · dipegang penjaga ${fUsd(t.usd)}`,
     `<code>${t.mint}</code>`,
     ...t.wallets.slice(0, 6).map((x) => `• tier ${x.tier} · ${fUsd(x.usd)}\n<code>${x.w}</code>`),

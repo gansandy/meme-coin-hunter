@@ -328,8 +328,8 @@ export async function startBot(): Promise<boolean> {
         const h = await cekDompetPenjagaToken(ca);
         const daftar = h.pegang.slice(0, 15).map((p) => `• tier ${p.tier}\n<code>${p.w}</code>`).join("\n");
         await ctx.reply([`🛡 <b>Dompet penjaga (riset) yang masih pegang</b>: ${h.pegang.length} dari ${h.dicek} dicek`,
-          `A ${h.tier.A} · B ${h.tier.B} · C ${h.tier.C} · trader dip ${h.tier.T}`, daftar,
-          "<i>Patokan cryptoiz: ≥ 10 penjaga sesudah turun 50–80 % biasanya memantul. Data pantauan, bukan saran beli.</i>"].filter(Boolean).join("\n"),
+          `S ${h.tier.S} · A ${h.tier.A} · C ${h.tier.C}`, daftar,
+          "<i>Patokan cryptoiz: DIJAGA = ≥ 2 penjaga masih pegang; ≥ 10 sesudah turun 50–80 % biasanya memantul. Data pantauan, bukan saran beli.</i>"].filter(Boolean).join("\n"),
           { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
       }
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
@@ -340,7 +340,7 @@ export async function startBot(): Promise<boolean> {
       const p = kvGetJson<{ pada: number; dompetDicek: number; token: Array<{ mint: string; nPenjaga: number; tier: Record<string, number>; usd: number | null; simbol: string | null; mcap: number | null }> } | null>("penjaga_token_dijaga", null);
       if (!p) { await ctx.reply("Papan token dijaga belum ada (job penjaga-pindai jalan tiap 15 mnt)."); return; }
       const f = (x: number | null) => x === null ? "?" : x >= 1e6 ? `$${(x / 1e6).toFixed(2)} jt` : x >= 1e3 ? `$${(x / 1e3).toFixed(1)}K` : `$${Math.round(x)}`;
-      const baris = p.token.slice(0, 15).map((t, i) => `${i + 1}. <b>${(t.simbol ?? "?").replace(/[<>&]/g, "")}</b> · ${t.nPenjaga} penjaga (A ${t.tier.A}/B ${t.tier.B}/C ${t.tier.C}) · MC ${f(t.mcap)} · dipegang ${f(t.usd)}\n<code>${t.mint}</code>`);
+      const baris = p.token.slice(0, 15).map((t, i) => `${i + 1}. <b>${(t.simbol ?? "?").replace(/[<>&]/g, "")}</b> · ${t.nPenjaga} penjaga (S ${t.tier.S ?? 0}/A ${t.tier.A}/C ${t.tier.C}) · MC ${f(t.mcap)} · dipegang ${f(t.usd)}\n<code>${t.mint}</code>`);
       await ctx.reply([`🛡 <b>TOKEN DIJAGA</b> · ${new Date(p.pada + 7 * 3_600_000).toISOString().slice(11, 16)} WIB · ${p.dompetDicek} dompet dicek`, ...(baris.length ? baris : ["(belum ada token dipegang ≥ 2 penjaga)"]), "<i>Data pantauan, bukan saran beli</i>"].join("\n"),
         { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
@@ -353,7 +353,7 @@ export async function startBot(): Promise<boolean> {
       const d = daftarDompetPenjaga();
       const beli = kvGetJson<Array<{ w: string; tier: string; mint: string; usd: number | null; ts: number }>>("penjaga_dompet_beli", []).slice(-8).reverse();
       const per = (t: string) => d.filter((x) => x.tier === t).length;
-      const teks = [`🛡 <b>DOMPET PENJAGA</b>: ${d.length} (A ${per("A")} · B ${per("B")} · C ${per("C")} · trader dip ${per("T")})`,
+      const teks = [`🛡 <b>DOMPET PENJAGA</b>: ${d.length} (S ${per("S")} · A ${per("A")} · C ${per("C")})`,
         `Pemantau: ${statPenjagaDompet.sambung ? "tersambung" : "belum tersambung"} · beli tercatat ${statPenjagaDompet.beli} · alarm ${statPenjagaDompet.alarm}`,
         "<b>Beli terakhir:</b>", ...(beli.length ? beli.map((b) => `• ${new Date(b.ts + 7 * 3_600_000).toISOString().slice(5, 16).replace("T", " ")} tier ${b.tier} $${b.usd ?? "?"}\n<code>${b.mint}</code>`) : ["(belum ada)"]),
         "<i>Data pantauan, bukan saran beli</i>"].join("\n");
