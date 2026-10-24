@@ -322,6 +322,31 @@ export async function startBot(): Promise<boolean> {
       pantauPenjaga(chain, ca, "perintah");
       const sym = (getDb().prepare("SELECT symbol FROM tokens WHERE chain = ? AND address = ?").get(chain, ca) as { symbol?: string } | undefined)?.symbol ?? null;
       await ctx.reply(susunKartuPenjaga(statusPenjaga(chain, ca), sym), { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+      if (chain === "solana") {
+        // 24 Okt 2026: dompet penjaga lintas token (riset cryptoiz) yang MASIH memegang token ini — saldo RPC
+        const { cekDompetPenjagaToken } = await import("../cepat/pantauPenjaga.js");
+        const h = await cekDompetPenjagaToken(ca);
+        const daftar = h.pegang.slice(0, 15).map((p) => `• tier ${p.tier}\n<code>${p.w}</code>`).join("\n");
+        await ctx.reply([`🛡 <b>Dompet penjaga (riset) yang masih pegang</b>: ${h.pegang.length} dari ${h.dicek} dicek`,
+          `A ${h.tier.A} · B ${h.tier.B} · C ${h.tier.C} · trader dip ${h.tier.T}`, daftar,
+          "<i>Patokan cryptoiz: ≥ 10 penjaga sesudah turun 50–80 % biasanya memantul. Data pantauan, bukan saran beli.</i>"].filter(Boolean).join("\n"),
+          { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+      }
+    } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
+  });
+  // /dompetpenjaga (24 Okt 2026): daftar dompet penjaga lintas token + beli terakhir mereka (belajar/penjagaDompet.ts)
+  bot.command("dompetpenjaga", async (ctx) => {
+    try {
+      const { daftarDompetPenjaga } = await import("../belajar/penjagaDompet.js");
+      const { statPenjagaDompet } = await import("../cepat/pantauPenjaga.js");
+      const d = daftarDompetPenjaga();
+      const beli = kvGetJson<Array<{ w: string; tier: string; mint: string; usd: number | null; ts: number }>>("penjaga_dompet_beli", []).slice(-8).reverse();
+      const per = (t: string) => d.filter((x) => x.tier === t).length;
+      const teks = [`🛡 <b>DOMPET PENJAGA</b>: ${d.length} (A ${per("A")} · B ${per("B")} · C ${per("C")} · trader dip ${per("T")})`,
+        `Pemantau: ${statPenjagaDompet.sambung ? "tersambung" : "belum tersambung"} · beli tercatat ${statPenjagaDompet.beli} · alarm ${statPenjagaDompet.alarm}`,
+        "<b>Beli terakhir:</b>", ...(beli.length ? beli.map((b) => `• ${new Date(b.ts + 7 * 3_600_000).toISOString().slice(5, 16).replace("T", " ")} tier ${b.tier} $${b.usd ?? "?"}\n<code>${b.mint}</code>`) : ["(belum ada)"]),
+        "<i>Data pantauan, bukan saran beli</i>"].join("\n");
+      await ctx.reply(teks, { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
     } catch (err) { await ctx.reply(`Gagal: ${String(err).slice(0, 200)}`); }
   });
   bot.command("papanpenjaga", async (ctx) => {
