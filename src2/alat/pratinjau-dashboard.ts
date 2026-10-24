@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // PRATINJAU DASHBOARD LOKAL (3 Okt 2026) — melihat tampilan index.html TANPA bot, TANPA DB, TANPA config, TANPA jaringan, TANPA kata sandi.
 //
 //   npx tsx src2/alat/pratinjau-dashboard.ts [--port 8790] [--skenario normal|gagal|kosong]
@@ -355,6 +356,7 @@ async function jawabApi(metode: string, jalur: string, q: URLSearchParams, badan
     return { kode: 200, isi: { pada: now, ok: true, periode: q.get("periode") ?? "hari", sejak: now - 9 * JAM, ringkas: top.length ? { nSinyal: 214, nTerukur: 201, n2x: 38, n3x: 21, n5x: 12, n10x: 2, nDiAtasHargaSinyal: 10, pct2x: 18.9, medianXPuncak: 1.31, xPuncakTertinggi: 25.39 } : null, top, tonggak, semua: [], nIsiBalik: 3 } };
   }
   // 🤝 KONFLUENSI TOP TRADER (contoh: Solana didukung + Ethereum belum didukung)
+  if (p === "penjaga-dijaga") return { kode: 200, isi: JSON.parse(readFileSync(new URL("./fixture/penjaga-dijaga.json", import.meta.url), "utf8")) };
   if (p === "konfluensi-top") return { kode: 200, isi: { pada: now, ok: true, jam: 24, minTrader: 2, topTrader: Array.from({ length: 38 }, (_, i) => "t" + i), daftar: skenario === "kosong" ? [] : [
     { ca: CA.nova, chain: "solana", chainTeks: "solana", sym: "NOVA", pertama: now - 58 * M, terakhir: now - 9 * M, mcAwal: 120_000, mcKini: 300_000, ubahPct: 150, pembeli: [
       { handle: "frankdegods", inti: true, pertama: now - 58 * M, usd: 2000, mc: 120_000, sisa: 0, jual: true },
