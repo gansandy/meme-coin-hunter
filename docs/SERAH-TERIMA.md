@@ -99,6 +99,8 @@
 - 24 Okt sore (8747c00): job `penjaga-pindai` 15 mnt — isi dompet 41 penjaga (getTokenAccountsByOwner SPL+T22, 82 panggilan Helius) → papan `/tokendijaga`
   (token dipegang ≥ 2 penjaga A/B/C ≥ $100/dompet, MC $10K–20 jt, buang saham-x/rute liq ≥ 90 % MC); kartu 🛡🟢 TOKEN DIJAGA hanya bila token BARU capai ≥ 3 penjaga & ≥ $1K.
   Scan awal: Agency, www, CRAWL, CLAUDIA, PAID, pill, e/acc, SLOPCORE, JEANPHIL… (banyak = token cryptoiz sendiri → wajar, daftar ditemukan dari situ).
+- 24 Okt 16:43 (2b7efc0): DEFINISI DIKOREKSI ke versi cryptoiz (turun ≥ 40 % sesudah beli & masih pegang ≥ 80 %) → 76 dompet tier S/A/C (S 5, A 16, C 55).
+  Patokan papan dihapus (scan berikut = patokan baru, tanpa kartu).
 - Belum: penjaga berganti wallet → riset ulang berkala (tambah CA baru dari tweet cryptoiz); tier holder $1K/$10K, MA50, bot MEV belum dibangun.
 
 ## 23 Okt 2026 — dashboard macet (terpasang 6d4dea2)
