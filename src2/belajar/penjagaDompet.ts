@@ -71,10 +71,11 @@ export function daftarDompetPenjaga(): DompetPenjaga[] {
 // ───────────── PINDAI TOKEN YANG DIJAGA (24 Okt 2026): isi dompet semua penjaga → token yang dipegang banyak penjaga sekaligus.
 export interface PeganganPenjaga { w: string; tier: TierPenjaga; mint: string; jumlah: number }
 export interface TokenDijaga { mint: string; nPenjaga: number; tier: Record<TierPenjaga, number>; wallets: Array<{ w: string; tier: TierPenjaga; usd: number | null }>; usd: number | null; simbol: string | null; mcap: number | null; liq: number | null }
-export const ATURAN_PINDAI = { minPenjaga: 2, minUsdPerDompet: 20, kartuMinPenjaga: 3, kartuMinUsd: 300, mcapMin: 10_000, mcapMaks: 50_000_000, jedaKartuMs: 12 * 3_600_000 };
+// 24 Okt (scan pertama 485 token: saham-x SPCXx/NVDAx & token rute OPENAI/SPCX dipegang receh): ≥ $100/dompet, MC ≤ $20 jt, liq ≥ 90 % MC = saham-x/rute → buang
+export const ATURAN_PINDAI = { minPenjaga: 2, minUsdPerDompet: 100, kartuMinPenjaga: 3, kartuMinUsd: 1000, mcapMin: 10_000, mcapMaks: 20_000_000, liqMaksRasio: 0.9, jedaKartuMs: 12 * 3_600_000 };
 const MINT_ABAIKAN = new Set(["So11111111111111111111111111111111111111112", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"]);
 
-/** FUNGSI MURNI: kelompokkan pegangan per mint; hanya penjaga A/B/C dihitung (T ikut tercantum), debu < $20 dibuang bila harga diketahui. */
+/** FUNGSI MURNI: kelompokkan pegangan per mint; hanya penjaga A/B/C dihitung (T ikut tercantum), pegangan < $100 dibuang bila harga diketahui. */
 export function kelompokkanDijaga(pegang: PeganganPenjaga[], harga: Map<string, { harga: number | null; simbol: string | null; mcap: number | null; liq: number | null }>): TokenDijaga[] {
   const per = new Map<string, PeganganPenjaga[]>();
   for (const p of pegang) { if (p.jumlah <= 0 || MINT_ABAIKAN.has(p.mint)) continue; (per.get(p.mint) ?? per.set(p.mint, []).get(p.mint)!).push(p); }
@@ -88,6 +89,7 @@ export function kelompokkanDijaga(pegang: PeganganPenjaga[], harga: Map<string, 
     const nPenjaga = tier.A + tier.B + tier.C;
     if (nPenjaga < ATURAN_PINDAI.minPenjaga) continue;
     if (h?.mcap && (h.mcap < ATURAN_PINDAI.mcapMin || h.mcap > ATURAN_PINDAI.mcapMaks)) continue;
+    if (h?.mcap && h.liq && h.liq >= ATURAN_PINDAI.liqMaksRasio * h.mcap) continue;
     const usd = wallets.some((x) => x.usd !== null) ? wallets.reduce((s, x) => s + (x.usd ?? 0), 0) : null;
     out.push({ mint, nPenjaga, tier, wallets: wallets.sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0)), usd, simbol: h?.simbol ?? null, mcap: h?.mcap ?? null, liq: h?.liq ?? null });
   }

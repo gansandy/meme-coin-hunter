@@ -259,7 +259,10 @@ export async function pindaiTokenDijagaTick(_signal?: AbortSignal): Promise<{ do
     } catch { /* tanpa harga */ }
   }
   const hasil = kelompokkanDijaga(pegang.filter((p) => calon.includes(p.mint)), harga).filter((t) => harga.has(t.mint)); // tanpa pasar DexScreener = token mati/debu
-  kvSetJson("penjaga_token_dijaga", { pada: Date.now(), dompetDicek: ok, token: hasil.slice(0, 60) });
+  // kartu hanya untuk token yang BARU mencapai ambang dibanding scan sebelumnya; scan pertama = patokan (tanpa kartu)
+  const lalu = kvGetJson<{ token?: Array<{ mint: string; nPenjaga: number }> } | null>("penjaga_token_dijaga", null);
+  const nLalu = new Map((lalu?.token ?? []).map((t) => [t.mint, t.nPenjaga]));
+  kvSetJson("penjaga_token_dijaga", { pada: Date.now(), dompetDicek: ok, token: hasil.slice(0, 80) });
   // kartu: token yang baru mencapai ambang
   const now = Date.now();
   const kirim = kvGetJson<Record<string, number>>("penjaga_token_dijaga_kartu", {});
@@ -267,6 +270,7 @@ export async function pindaiTokenDijagaTick(_signal?: AbortSignal): Promise<{ do
   let kartu = 0;
   for (const t of hasil) {
     if (t.nPenjaga < ATURAN_PINDAI.kartuMinPenjaga || (t.usd ?? 0) < ATURAN_PINDAI.kartuMinUsd) continue;
+    if (!lalu || (nLalu.get(t.mint) ?? 0) >= ATURAN_PINDAI.kartuMinPenjaga) continue;
     if (kirim[t.mint] && now - kirim[t.mint]! < ATURAN_PINDAI.jedaKartuMs) continue;
     if (kartuJam.length >= MAKS_KARTU_JAM) break;
     notifyPipa(PENJAGA.topik, susunKartuDijaga(t));
