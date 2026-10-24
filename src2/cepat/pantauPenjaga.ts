@@ -258,11 +258,11 @@ export async function pindaiTokenDijagaTick(_signal?: AbortSignal): Promise<{ do
       for (const t of await fetchPairsForTokens("solana", calon.slice(i, i + 30), 60_000)) harga.set(t.address, { harga: t.priceUsd ?? null, simbol: t.symbol ?? null, mcap: t.mcapUsd ?? null, liq: t.liquidityUsd ?? null });
     } catch { /* tanpa harga */ }
   }
-  const hasil = kelompokkanDijaga(pegang.filter((p) => calon.includes(p.mint)), harga).filter((t) => harga.has(t.mint)); // tanpa pasar DexScreener = token mati/debu
+  const hasil = kelompokkanDijaga(pegang.filter((p) => calon.includes(p.mint)), harga).filter((t) => harga.has(t.mint) && (t.mcap ?? 0) > 0); // tanpa pasar/MC DexScreener = token mati/debu
   // kartu hanya untuk token yang BARU mencapai ambang dibanding scan sebelumnya; scan pertama = patokan (tanpa kartu)
   const lalu = kvGetJson<{ token?: Array<{ mint: string; nPenjaga: number }> } | null>("penjaga_token_dijaga", null);
   const nLalu = new Map((lalu?.token ?? []).map((t) => [t.mint, t.nPenjaga]));
-  kvSetJson("penjaga_token_dijaga", { pada: Date.now(), dompetDicek: ok, token: hasil.slice(0, 80) });
+  kvSetJson("penjaga_token_dijaga", { pada: Date.now(), dompetDicek: ok, token: hasil.slice(0, 300) }); // simpan semua (patokan "baru" untuk kartu berikutnya)
   // kartu: token yang baru mencapai ambang
   const now = Date.now();
   const kirim = kvGetJson<Record<string, number>>("penjaga_token_dijaga_kartu", {});
