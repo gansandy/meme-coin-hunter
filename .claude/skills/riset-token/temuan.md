@@ -6,6 +6,7 @@
 | 2026-10-25 | pembuat peniru | 0x06cb3a6841c92525e7a1998328e7c9d37e98d937 | 3 token IGNITION palsu 13–14 Okt |
 | 2026-10-25 | launchpad | Pons V2 (RH) | token `PonsV2LauncherToken` terverifikasi: tanpa owner/mint/pajak; kurva 0x8Ab37638cE29B587634a9235D8A262bc81Bf9a54, pabrik 0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e |
 | 2026-10-25 | launchpad | Ignition (ignition.family, RH) | 27 launch kecil; token/pabrik/hook TIDAK terverifikasi; token punya owner + hook upgradable; pabrik nyata 0xFBd722409C14EB14F43A7Fcc480da2Bb3D00b63f ≠ dokumen 0x4215d789Fb43FF4b332D1910dA361176E80E7E6d |
-| 2026-10-25 | wallet RH kandidat | 0xd8b0a304c88914b79e223131500672f728788377 | 7 hr: 48 token, WR 68 %, +$24,5K, ROI 41 %, median beli $82 (tipe 0x0fc735; belum uji copy 2 periode) |
-| 2026-10-25 | wallet RH | 0xcf6056a66fda360720f84aeff3fd71f7f63c8ae2 | 7 hr: 14 token WR 93 %, +$1,7K, ROI 45 %, beli ±$203 |
+| 2026-10-25 | wallet RH DITOLAK | 0xd8b0a304c88914b79e223131500672f728788377 | GMGN 7D −$3,79K (−1,3 %), WR 45 %; dagang saham ter-tokenisasi (SPCX); hitungan sendiri saya salah (+$24,5K) |
+| 2026-10-25 | wallet RH "Eden" | 0xcf6056a66fda360720f84aeff3fd71f7f63c8ae2 | GMGN 7D +$1,29K (+31,6 %), WR 78,6 %; X 25 pengikut |
 | 2026-10-25 | token RH (Sachi) | HOODL 0x4d48e638ab2ec077b1fdc990cfe2c5fb9b8d7fc8 | belum bonding, MC $13K, 17,7 j, dev pegang, CA di web cocok, game browser "Season 0 test"; akun X dipakai 7 token |
+| 2026-10-25 | wallet RH "RH cuan" | 0xb43d2bd7364fb4e222fec81dbd6df602e84323c8 | GMGN 7D +$393 (+22,5 %), WR 60 %, total PnL +$50,1K |
