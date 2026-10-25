@@ -10,3 +10,4 @@
 | 2026-10-25 | wallet RH "Eden" | 0xcf6056a66fda360720f84aeff3fd71f7f63c8ae2 | GMGN 7D +$1,29K (+31,6 %), WR 78,6 %; X 25 pengikut |
 | 2026-10-25 | token RH (Sachi) | HOODL 0x4d48e638ab2ec077b1fdc990cfe2c5fb9b8d7fc8 | belum bonding, MC $13K, 17,7 j, dev pegang, CA di web cocok, game browser "Season 0 test"; akun X dipakai 7 token |
 | 2026-10-25 | wallet RH "RH cuan" | 0xb43d2bd7364fb4e222fec81dbd6df602e84323c8 | GMGN 7D +$393 (+22,5 %), WR 60 %, total PnL +$50,1K |
+| 2026-10-26 | wallet RH JANGAN COPY | 0xa8603745beb925370089ec2af4e220d239b17466 | "RH WR 60", GMGN 7D +$2,15K WR 75 %, 182 pelacak. 116 token 14 hr: harga dia → TP100 SL20 +27 %/+23 % per posisi, tapi ±9 penyalin di detik sama, premi ×1,32 (≤1 dtk) → minggu ini −6 % s/d −11 %, minggu lalu +2–6 %. Sama dengan uji 21 Okt. |
