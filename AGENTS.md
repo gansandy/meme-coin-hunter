@@ -46,3 +46,6 @@ Rincian lengkap: `docs/memori-claude/wallet-9lxwa-copy.md`.
 2. Pencarian pemimpin 21 Okt belum selesai: 6 kandidat baru dari runner belum dinilai — `2VR13Sh1zxPjP2ufj94CkzigTT9kokBV2Ffu1PqVegRf`, `4ceopHPgw9wATNvAMnDdekQoLtRxs4ELvq4FAdMA8UQq`, `2kN7bb7sVKn4iBWDMpo8aAVyyQxAVpZATQ7RRkmoy6Mm`, `EATPTzw34a9LEcFjPVWuSBhkJcTWTQW8z4aXoLYYM9zj`, `2fnEtPBPAUs5W7fzGaHx5t2ddAXT6btfohFsoKmqjaLS`, `JDFDma1TMb1tWNFY1pruwCsHBybMdzwxveythZB2dcaG`.
 3. 🛡 Penjaga harga: perbaikan dasar terpasang (51c1adf); berikutnya database wallet penjaga lintas token sesuai aturan @cryptoiz_IDN (`docs/memori-claude/penjaga-cryptoiz.md`): ≥10 penjaga, rotasi wallet, fase kritis, MA50 → tier holder → penjaga. Sumber snapshot sebaiknya RPC Solana gratis, bukan GMGN.
 4. Agen scalper DEX (token MC besar/volume/trending + teknikal) — DITUNDA oleh boss.
+
+## Agen riset token (WAJIB)
+Setiap riset atas pertanyaan boss: baca lalu perbarui `.claude/skills/riset-token/` (resep, temuan, koreksi, alat), commit + push.
