@@ -1,0 +1,8 @@
+# Indeks resep (perbarui tiap riset)
+| Resep | Kapan dipakai | Terakhir dipakai |
+|---|---|---|
+| [dev-kabur.md](dev-kabur.md) | "dev-nya kabur/jual?" | 2026-10-25 IGNITION |
+| [token-peniru.md](token-peniru.md) | nama token populer, "token lain dari akun X ini" | 2026-10-25 IGNITION |
+| [kontrak.md](kontrak.md) | "kontraknya aman/terbuka/bisa ditiru?" | 2026-10-25 IGNITION, Ignition launchpad |
+| [coingecko-dev.md](coingecko-dev.md) | "listing CoinGecko = aman?" / statistik dev per kategori | 2026-10-25 RH meme |
+| [gmgn-browser.md](gmgn-browser.md) | semua pemanggilan GMGN | — |
