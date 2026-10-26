@@ -7,5 +7,7 @@
 7. Domain: RDAP registri (.xyz → `https://rdap.centralnic.com/xyz/domain/<d>`; rdap.org kadang kosong) → tanggal daftar vs lahir token.
 8. X: buka profil di browser (login), `window.scrollTo` lalu baca `article` + `time[datetime]` (scroll pakai koordinat sering gagal).
 9. Klaim "chain/L2/L3 sendiri": panggil RPC-nya `web3_clientVersion` — `anvil`/`hardhat` = node uji lokal, bukan jaringan nyata; cek blok berisi tx atau kosong.
+10. GitHub: `api.github.com/repos/<org>/<repo>` + `/commits?per_page=8` → tanggal dibuat, commit terakhir; bandingkan dengan klaim tweet.
+11. X profil kosong saat dibuka → `location.reload()`, tunggu 6 dtk, lalu scroll + baca `article`.
 4. Laporkan tabel waktu WIB: beli rutin / transfer / jual / saldo kini.
 Contoh 25 Okt: IGNITION `0x01e6301bc1118be90cc6bc2d1b5c0c44bb883111`, dev `0x7d17bfa7383e42e8df00ae042dcaf24748dd69b9` → `0x42a7c90297a1a20340d1de47b0587d0a4471da14` jual $5.251 (23 Okt 21:32 WIB).
