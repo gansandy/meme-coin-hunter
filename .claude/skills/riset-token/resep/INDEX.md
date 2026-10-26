@@ -8,4 +8,5 @@
 | [screening-rh-sachi.md](screening-rh-sachi.md) | "screening RH seperti Sachi" | 2026-10-26 |
 | [wallet-rh-scalper.md](wallet-rh-scalper.md) | "cari wallet RH seperti 0x0fc735" | 2026-10-25 |
 | [copy-buy-only.md](copy-buy-only.md) | "bisa copy dia? buy only TP sendiri" | 2026-10-26 0xa860 |
+| [volume-entry.md](volume-entry.md) | "volumenya layak entry?" | 2026-10-27 RHL3, SMART |
 | [gmgn-browser.md](gmgn-browser.md) | semua pemanggilan GMGN | — |
