@@ -187,7 +187,7 @@ ssh -i ~/.ssh/claude_key -o BatchMode=yes root@100.79.160.47 'cd /opt/memehunter
 - Bandingkan `REVISI.json` dengan `git log -1`.
 - Tidak ada tugas terjadwal memecoin yang aktif. Tugas yang aktif di laptop milik proyek Wow, jangan disentuh.
 
-## 26 Okt 2026 — 📳 alarm-wallet-rh (terpasang ce3dadb; tautan GMGN referral di teks)
+## 26 Okt 2026 — 📳 alarm-wallet-rh (terpasang ab27131; tautan GMGN referral; hanya beli ≥ $5 = config alarmWalletRh.minUsd)
 - Job `alarm-wallet-rh` (10 dtk, `src2/cepat/alarmWalletRh.ts`): eth_getLogs Transfer ke 5 wallet RH (config `alarmWalletRh.wallet`) + tx.from = wallet → ntfy topik `alarmHp.topik` ("RH BUY · label · simbol", tombol Buka di GMGN). Menangkap beli kurva Pons (rh_swap tidak). Kursor kv `alarm_wallet_rh_kursor`; RPC batas 30.000 blok/getLogs.
 - Wallet: 0x0fc735ce54de29d20aedef289e9f0c1551de2608, 0xa8603745beb925370089ec2af4e220d239b17466, 0x0691aacf572a4b5ccf2bdf8e58e0c8f7fdb912f2, 0xb43d2bd7364fb4e222fec81dbd6df602e84323c8, 0x76caddc13621f215a4043cb193f61f1ec971847a (Sachi).
 - Atas perintah boss alarm HP lama DIMATIKAN: server `alarmHp.jenis = []` (top tier/conviction/konfluensi tidak lagi ke ntfy). Kembalikan dengan jenis ["top_tier","conviction","konfluensi_top"]. Cadangan: `data/cadangan-9a7e323-awr/`.

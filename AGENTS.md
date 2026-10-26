@@ -20,7 +20,7 @@ Baca berurutan: file ini → `docs/SERAH-TERIMA.md` → `docs/memori-claude/MEMO
 ## Server bot
 - SSH: `ssh -i ~/.ssh/claude_key -o BatchMode=yes root@100.79.160.47` (Tailscale). Folder `/opt/memehunter`, service `memecoinhunter`, log `data/logs/service.log`, DB `data/hunter.db` (20 GB; query lewat node + better-sqlite3 DI DALAM folder bot, `sqlite3` tidak terpasang).
 - Server 1 core: jangan jalankan riset berat di server.
-- Deploy kode: lihat `docs/SERAH-TERIMA.md` (git archive file yang berubah → scp → backup lama di `data/cadangan-<commit>` → ekstrak → `tsx` tes → tulis `data/REVISI.json` → `systemctl restart memecoinhunter`). Terpasang kini: **ce3dadb**.
+- Deploy kode: lihat `docs/SERAH-TERIMA.md` (git archive file yang berubah → scp → backup lama di `data/cadangan-<commit>` → ekstrak → `tsx` tes → tulis `data/REVISI.json` → `systemctl restart memecoinhunter`). Terpasang kini: **ab27131**.
 - Uji unit cepat: `npx tsx src2/alat/uji-*.ts`. Typecheck: `npx tsc --noEmit -p .`.
 
 ## Riset copy trade (cara Claude bekerja)
