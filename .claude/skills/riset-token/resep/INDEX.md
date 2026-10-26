@@ -5,7 +5,7 @@
 | [token-peniru.md](token-peniru.md) | nama token populer, "token lain dari akun X ini" | 2026-10-25 IGNITION |
 | [kontrak.md](kontrak.md) | "kontraknya aman/terbuka/bisa ditiru?" | 2026-10-25 IGNITION, Ignition launchpad |
 | [coingecko-dev.md](coingecko-dev.md) | "listing CoinGecko = aman?" / statistik dev per kategori | 2026-10-25 RH meme |
-| [screening-rh-sachi.md](screening-rh-sachi.md) | "screening RH seperti Sachi" | 2026-10-25 |
+| [screening-rh-sachi.md](screening-rh-sachi.md) | "screening RH seperti Sachi" | 2026-10-26 |
 | [wallet-rh-scalper.md](wallet-rh-scalper.md) | "cari wallet RH seperti 0x0fc735" | 2026-10-25 |
 | [copy-buy-only.md](copy-buy-only.md) | "bisa copy dia? buy only TP sendiri" | 2026-10-26 0xa860 |
 | [gmgn-browser.md](gmgn-browser.md) | semua pemanggilan GMGN | — |
