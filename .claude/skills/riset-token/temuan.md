@@ -17,3 +17,4 @@
 | 2026-10-26 | screening RH Sachi | WHODL 0xc0f93b0b263d2d06e9e55c5a0db9b452329e8181 | bot riset token (chat web hidup, TG), CA di web, dev pegang, 8,3 j; scan minta mint Solana padahal token RH |
 | 2026-10-26 | screening RH Sachi | HEURA 0x222de1c29b7ec256d4fd2003678a479b104ca90d | pasar API x402 beta, app/docs 200, dev pegang; banyak contoh/ilustrasi, belum ada penjual luar |
 | 2026-10-26 | screening RH Sachi DITOLAK | SETTRIX 0xebf6155b83346f9bf274d266ef22a91e0e8abd58 | web hanya judul "X402 Launchpad" |
+| 2026-10-26 | evaluasi alarm penjaga (Sol) | 10 alarm 25–26 Okt | puncak ≥×1,5 hanya STM 8gnyYyngFtzPP6K9YRQ8a7kZWKQ5tzu5N2D23Rafxrn5 (×4,96, kini ×2,15); Evil Qwen JAKaFkd7YS6CB2WZ69WQjdrqHFJS5t5MPVfDiYqnpump −84 %; MC besar (BIRB, CHILLGUY, INJ, HELL, AMD) diam ±5 % → saran: saring alarm MC >$1 jt. Cara: kv penjaga_dompet_alarm + token_candles sol 5m dari ts alarm. |
