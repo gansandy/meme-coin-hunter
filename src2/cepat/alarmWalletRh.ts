@@ -7,6 +7,7 @@
 import { getDb } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { logger } from "../util/logger.js";
+import { tautanGmgnToken } from "../util/gmgnTautan.js";
 
 const RPC = "https://rpc.mainnet.chain.robinhood.com";
 const T_TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
@@ -76,13 +77,13 @@ export async function alarmWalletRhTick(sig?: AbortSignal): Promise<void> {
   for (const b of saringBeli(logs, pengirim, new Set(label.keys()))) {
     const sym = await simbol(b.token, sig);
     const nama = label.get(b.wallet) ?? b.wallet;
-    const url = `https://gmgn.ai/robinhood/token/${b.token}`;
+    const url = tautanGmgnToken("robinhood", b.token); // 26 Okt boss: tautan GMGN langsung (referral, terlihat di teks)
     await fetch(hp.server, {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({
         topic: hp.topik, priority: c.prioritas, tags: ["green_circle"],
         title: `RH BUY · ${nama} · ${sym}`.slice(0, 200),
-        message: `${nama} beli ${sym}\nCA: ${b.token}\nWallet: ${b.wallet}\ntx: ${b.tx}`,
+        message: `${nama} beli ${sym}\n${url}\nCA: ${b.token}\nWallet: ${b.wallet}`,
         click: url, actions: [{ action: "view", label: "Buka di GMGN", url, clear: true }],
       }),
     }).then((r) => { if (!r.ok) logger.warn(`alarm wallet RH: ntfy ${r.status}`); })
