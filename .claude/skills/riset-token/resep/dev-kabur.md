@@ -2,5 +2,7 @@
 1. GMGN token info → creator_address, status, cto_flag, balance.
 2. wallet_activity dev: buy/sell + **transferOut**. Pola buang tersembunyi: dev beli rutin → transfer besar ke wallet B → B jual di menit yang sama. Ikuti wallet B (terima kiriman token lain? = jaringan/promotor, tandai DUGAAN).
 3. Dev "masih hidup" ≠ masih pegang: banyak airdrop token lain masuk ke dev → abaikan, lihat saldo token itu.
+5. GMGN creator_close bisa berarti dev MEMBAKAR token (event `burn` di token_trades maker=dev), bukan menjual — cek dulu sebelum menyebut "dev kabur".
+6. Cek produk: buka web di browser (WebFetch tidak melihat app JS), lalu UJI fiturnya (mis. scan satu CA).
 4. Laporkan tabel waktu WIB: beli rutin / transfer / jual / saldo kini.
 Contoh 25 Okt: IGNITION `0x01e6301bc1118be90cc6bc2d1b5c0c44bb883111`, dev `0x7d17bfa7383e42e8df00ae042dcaf24748dd69b9` → `0x42a7c90297a1a20340d1de47b0587d0a4471da14` jual $5.251 (23 Okt 21:32 WIB).
