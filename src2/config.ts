@@ -2983,6 +2983,25 @@ export const ConfigSchema = z.object({
     prioritas: z.number().int().min(1).max(5).default(5),
     jenis: z.array(z.string()).default(["top_tier", "conviction", "konfluensi_top"]),
   }).default({ aktif: false, server: "https://ntfy.sh", topik: "", prioritas: 5, jenis: ["top_tier", "conviction", "konfluensi_top"] }),
+  // 📳 26 Okt 2026 (boss): beli wallet RH pilihan → ntfy (topik alarmHp.topik). cepat/alarmWalletRh.ts, job "alarm-wallet-rh".
+  alarmWalletRh: z.object({
+    aktif: z.boolean().default(true),
+    intervalDetik: z.number().int().min(5).default(10),
+    prioritas: z.number().int().min(1).max(5).default(5),
+    wallet: z.array(z.object({ alamat: z.string(), label: z.string() })).default([
+      { alamat: "0x0fc735ce54de29d20aedef289e9f0c1551de2608", label: "RH scalper 0fc7" },
+      { alamat: "0xa8603745beb925370089ec2af4e220d239b17466", label: "RH WR 60" },
+      { alamat: "0x0691aacf572a4b5ccf2bdf8e58e0c8f7fdb912f2", label: "RH 0691" },
+      { alamat: "0xb43d2bd7364fb4e222fec81dbd6df602e84323c8", label: "RH cuan" },
+      { alamat: "0x76caddc13621f215a4043cb193f61f1ec971847a", label: "Sachi" },
+    ]),
+  }).default({ aktif: true, intervalDetik: 10, prioritas: 5, wallet: [
+    { alamat: "0x0fc735ce54de29d20aedef289e9f0c1551de2608", label: "RH scalper 0fc7" },
+    { alamat: "0xa8603745beb925370089ec2af4e220d239b17466", label: "RH WR 60" },
+    { alamat: "0x0691aacf572a4b5ccf2bdf8e58e0c8f7fdb912f2", label: "RH 0691" },
+    { alamat: "0xb43d2bd7364fb4e222fec81dbd6df602e84323c8", label: "RH cuan" },
+    { alamat: "0x76caddc13621f215a4043cb193f61f1ec971847a", label: "Sachi" },
+  ] }),
   konfluensiTop: z.object({
     pakaiTape: z.boolean().default(false), // 12 Okt 2026: tape RH tidak andal per trader (tx dibagi banyak handle)
     aktif: z.boolean().default(true),

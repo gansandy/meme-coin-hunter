@@ -4,3 +4,4 @@
 | 2026-10-25 | "token yang dibuat di ignition, bukan ignitionnya" | Bedakan token proyek vs token yang diluncurkan lewat launchpad proyek itu; cari keduanya sebelum menyimpulkan fitur. |
 | 2026-10-14 | "datamu sering salah" | Cocokkan hasil dengan halaman GMGN di browser sebelum melapor. |
 | 2026-10-25 | "0xd8b0… rugi di GMGN" (saya lapor +$24,5K, GMGN 7D −$3,79K WR 45 %) | Hitungan sendiri dari wallet_activity TIDAK dipakai untuk vonis. Angka wajib = header GMGN halaman wallet (7D Realized PnL + Win Rate, baca via screenshot/zoom karena get_page_text kosong). Hitungan sendiri hanya penyaring awal. Wallet yang memperdagangkan saham ter-tokenisasi (SPCX dll) → hitungan sendiri paling meleset. |
+| 2026-10-26 | "ngapain memindai IGNITION? apa hubungannya" | Uji app proyek memakai CA proyek itu sendiri (atau CA yang boss tanyakan); jangan bawa token lain dari riset sebelumnya tanpa alasan yang dijelaskan. |
