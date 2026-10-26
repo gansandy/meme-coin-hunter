@@ -72,19 +72,26 @@ async function simbol(token: string, sig?: AbortSignal): Promise<string> {
   } catch { return "?"; }
 }
 
+const terkirim = new Set<string>();
+let cekUjung = 0;
+
 export async function alarmWalletRhTick(sig?: AbortSignal): Promise<void> {
   const c = getConfig().alarmWalletRh, hp = getConfig().alarmHp;
   if (!c.aktif || !hp.topik || !c.wallet.length) return;
   const db = getDb();
   const kv = (k: string): string | null => (db.prepare("SELECT value FROM kv WHERE key = ?").get(k) as { value: string } | undefined)?.value ?? null;
-  const top = parseInt(await rpc<string>("eth_blockNumber", [], sig), 16);
+  // 27 Okt boss ("telat beberapa detik"): SATU permintaan per tick — getLogs sampai "latest"; ujung chain diambil dari
+  // kursor kolektor rh-swap (kv rh_swap_blok, segar tiap 2 dtk) supaya tidak perlu eth_blockNumber. Rentang yang tumpang
+  // tindih antar-tick dicegah dobel lewat `terkirim`.
+  const ujungRhSwap = Number(kv("rh_swap_blok") ?? 0);
+  let top = ujungRhSwap;
+  if (!top || Date.now() - cekUjung > 30_000) { top = Math.max(top, parseInt(await rpc<string>("eth_blockNumber", [], sig), 16)); cekUjung = Date.now(); }
   let dari = Number(kv(KV_KURSOR) ?? top);
   if (top - dari > BLOK_MAKS) dari = top - BLOK_MAKS;
-  if (dari > top) return;
   const label = new Map(c.wallet.map((w) => [w.alamat.toLowerCase(), w.label]));
   const logs = await rpc<Log[]>("eth_getLogs", [{
     topics: [T_TRANSFER, null, [...label.keys()].map(pad)],
-    fromBlock: "0x" + dari.toString(16), toBlock: "0x" + top.toString(16),
+    fromBlock: "0x" + dari.toString(16), toBlock: "latest",
   }], sig);
   const pengirim: Record<string, string> = {}, nilaiTx: Record<string, string> = {};
   for (const tx of new Set(logs.filter((l) => !QUOTE.has(l.address.toLowerCase())).map((l) => l.transactionHash))) {
@@ -92,6 +99,9 @@ export async function alarmWalletRhTick(sig?: AbortSignal): Promise<void> {
     if (t) { pengirim[tx] = t.from.toLowerCase(); nilaiTx[tx] = t.value; }
   }
   for (const b of saringBeli(logs, pengirim, new Set(label.keys()))) {
+    if (terkirim.has(b.tx + b.token)) continue;
+    terkirim.add(b.tx + b.token);
+    if (terkirim.size > 500) terkirim.delete(terkirim.values().next().value as string);
     // 26 Okt boss: hanya beli ≥ minUsd ($5). Nilai tak terbaca (mis. tukar token→token) tetap dikirim, ditandai "?".
     const rc = await rpc<{ logs: Log[] } | null>("eth_getTransactionReceipt", [b.tx], sig);
     const usd = usdDibayar(nilaiTx[b.tx] ?? "0x0", rc?.logs ?? [], b.wallet, await hargaNativeAtauCadangan("robinhood"));
@@ -111,5 +121,5 @@ export async function alarmWalletRhTick(sig?: AbortSignal): Promise<void> {
       .catch((err) => logger.warn({ err: String(err) }, "alarm wallet RH: ntfy gagal"));
     logger.info(`alarm wallet RH: ${nama} beli ${sym} ${b.token}`);
   }
-  db.prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(KV_KURSOR, String(top + 1));
+  db.prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(KV_KURSOR, String(Math.max(dari, Math.max(top, ...logs.map((l) => parseInt(l.blockNumber, 16))) - 20)));
 }
