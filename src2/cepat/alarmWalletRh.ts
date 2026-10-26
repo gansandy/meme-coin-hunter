@@ -8,6 +8,7 @@ import { getDb } from "../db/database.js";
 import { getConfig } from "../config.js";
 import { logger } from "../util/logger.js";
 import { tautanGmgnToken } from "../util/gmgnTautan.js";
+import { hargaNativeAtauCadangan } from "../dagang/eksekutorLive.js";
 
 const RPC = "https://rpc.mainnet.chain.robinhood.com";
 const T_TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
@@ -46,6 +47,22 @@ export function saringBeli(logs: Log[], pengirimTx: Record<string, string>, wall
   return [...hasil.values()];
 }
 
+const WETH = "0x0bd7d308f8e1639fab988df18a8011f41eacad73", USDG = "0x5fc5360d0400a0fd4f2af552add042d716f1d168";
+
+/** FUNGSI MURNI: USD yang dibayar wallet di tx = ETH tx.value + WETH/USDG yang keluar dari wallet (log receipt). null = tak terbaca. */
+export function usdDibayar(valueHex: string, logs: Log[], wallet: string, ethUsd: number | null): number | null {
+  let eth = Number(BigInt(valueHex || "0x0")) / 1e18, usdg = 0;
+  for (const l of logs) {
+    if (l.topics[0] !== T_TRANSFER || dariTopic(l.topics[1] ?? "") !== wallet) continue;
+    const n = Number(BigInt((l as Log & { data?: string }).data || "0x0"));
+    if (l.address.toLowerCase() === WETH) eth += n / 1e18;
+    else if (l.address.toLowerCase() === USDG) usdg += n / 1e6;
+  }
+  if (eth > 0 && !ethUsd) return usdg > 0 ? usdg : null;
+  const usd = eth * (ethUsd ?? 0) + usdg;
+  return usd > 0 ? usd : null;
+}
+
 async function simbol(token: string, sig?: AbortSignal): Promise<string> {
   try {
     const hex = await rpc<string>("eth_call", [{ to: token, data: "0x95d89b41" }, "latest"], sig);
@@ -69,12 +86,16 @@ export async function alarmWalletRhTick(sig?: AbortSignal): Promise<void> {
     topics: [T_TRANSFER, null, [...label.keys()].map(pad)],
     fromBlock: "0x" + dari.toString(16), toBlock: "0x" + top.toString(16),
   }], sig);
-  const pengirim: Record<string, string> = {};
+  const pengirim: Record<string, string> = {}, nilaiTx: Record<string, string> = {};
   for (const tx of new Set(logs.filter((l) => !QUOTE.has(l.address.toLowerCase())).map((l) => l.transactionHash))) {
-    const t = await rpc<{ from: string } | null>("eth_getTransactionByHash", [tx], sig);
-    if (t) pengirim[tx] = t.from.toLowerCase();
+    const t = await rpc<{ from: string; value: string } | null>("eth_getTransactionByHash", [tx], sig);
+    if (t) { pengirim[tx] = t.from.toLowerCase(); nilaiTx[tx] = t.value; }
   }
   for (const b of saringBeli(logs, pengirim, new Set(label.keys()))) {
+    // 26 Okt boss: hanya beli ≥ minUsd ($5). Nilai tak terbaca (mis. tukar token→token) tetap dikirim, ditandai "?".
+    const rc = await rpc<{ logs: Log[] } | null>("eth_getTransactionReceipt", [b.tx], sig);
+    const usd = usdDibayar(nilaiTx[b.tx] ?? "0x0", rc?.logs ?? [], b.wallet, await hargaNativeAtauCadangan("robinhood"));
+    if (usd !== null && usd < c.minUsd) continue;
     const sym = await simbol(b.token, sig);
     const nama = label.get(b.wallet) ?? b.wallet;
     const url = tautanGmgnToken("robinhood", b.token); // 26 Okt boss: tautan GMGN langsung (referral, terlihat di teks)
@@ -82,7 +103,7 @@ export async function alarmWalletRhTick(sig?: AbortSignal): Promise<void> {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({
         topic: hp.topik, priority: c.prioritas, tags: ["green_circle"],
-        title: `RH BUY · ${nama} · ${sym}`.slice(0, 200),
+        title: `RH BUY · ${nama} · ${sym} · ${usd === null ? "$?" : "$" + Math.round(usd)}`.slice(0, 200),
         message: `${nama} beli ${sym}\n${url}\nCA: ${b.token}\nWallet: ${b.wallet}`,
         click: url, actions: [{ action: "view", label: "Buka di GMGN", url, clear: true }],
       }),

@@ -16,3 +16,13 @@ if (process.argv.includes("--hidup")) {
   for (const tx of new Set<string>(logs.map((l: any) => l.transactionHash))) P[tx] = (await rpc("eth_getTransactionByHash", [tx])).from.toLowerCase();
   console.log("log", logs.length, "tx", Object.keys(P).length, "beli", saringBeli(logs, P, new Set(ws)));
 }
+import { usdDibayar } from "../cepat/alarmWalletRh.js";
+{
+  const w = "0x76caddc13621f215a4043cb193f61f1ec971847a";
+  const usdgKeluar = { address: "0x5fc5360d0400a0fd4f2af552add042d716f1d168", topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", pad(w), pad("0x01")], transactionHash: "x", blockNumber: "0x1", data: "0x" + (7_000_000).toString(16) };
+  const a = usdDibayar("0x" + (2n * 10n ** 15n).toString(16), [], w, 2500); // 0,002 ETH × 2500 = $5
+  const b = usdDibayar("0x0", [usdgKeluar], w, 2500); // 7 USDG
+  const n = usdDibayar("0x0", [], w, 2500);
+  if (Math.round(a ?? 0) !== 5 || Math.round(b ?? 0) !== 7 || n !== null) throw new Error(`usdDibayar salah ${a} ${b} ${n}`);
+  console.log("✅ usdDibayar: ETH, USDG, tak terbaca");
+}
