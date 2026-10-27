@@ -173,7 +173,7 @@ async function urlAman(u) {
   let p; try { p = new URL(u); } catch { return false; }
   if (p.protocol !== "http:" && p.protocol !== "https:") return false;
   const host = p.hostname.replace(/^\[|\]$/g, "");
-  if (net.isIP(host)) return !ipTerlarang(host);
+  if (net.isIP(host)) return false; // web proyek asli memakai nama domain; IP mentah (termasuk ::ffff:hex) ditolak
   try { const ips = await dns.lookup(host, { all: true }); return ips.length > 0 && ips.every((x) => !ipTerlarang(x.address)); } catch { return false; }
 }
 /** Lookup DNS yang menolak IP terlarang — dipakai SAAT menyambung, jadi IP yang dicek = IP yang dipakai (anti DNS rebinding). */
@@ -191,7 +191,7 @@ async function fetchAman(url) {
     if (!(await urlAman(u))) throw new Error("url ditolak");
     const hasil = await new Promise((selesai, gagal) => {
       const mod = u.startsWith("https:") ? https : http;
-      const req = mod.get(u, { lookup: lookupAman, timeout: 12_000, headers: { "User-Agent": "Mozilla/5.0", Accept: "text/html" } }, (res) => {
+      const req = mod.get(u, { lookup: lookupAman, timeout: 12_000, signal: AbortSignal.timeout(15_000), headers: { "User-Agent": "Mozilla/5.0", Accept: "text/html" } }, (res) => {
         const lok = res.statusCode >= 300 && res.statusCode < 400 ? res.headers.location : null;
         const jenis = String(res.headers["content-type"] || "text/html");
         if (lok || !/text|html|json/.test(jenis)) { res.resume(); return selesai({ status: res.statusCode, lok, isi: "" }); }
