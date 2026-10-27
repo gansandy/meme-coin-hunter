@@ -192,3 +192,9 @@ ssh -i ~/.ssh/claude_key -o BatchMode=yes root@100.79.160.47 'cd /opt/memehunter
 - Wallet: 0x0fc735ce54de29d20aedef289e9f0c1551de2608, 0xa8603745beb925370089ec2af4e220d239b17466, 0x0691aacf572a4b5ccf2bdf8e58e0c8f7fdb912f2, 0xb43d2bd7364fb4e222fec81dbd6df602e84323c8, 0x76caddc13621f215a4043cb193f61f1ec971847a (Sachi)., 0x2f2f3da70d420b6a68d3dca5b1d71ad0c108c185 (27 Okt). Daftar wallet server kini di config/config.json `alarmWalletRh.wallet`.
 - Atas perintah boss alarm HP lama DIMATIKAN: server `alarmHp.jenis = []` (top tier/conviction/konfluensi tidak lagi ke ntfy). Kembalikan dengan jenis ["top_tier","conviction","konfluensi_top"]. Cadangan: `data/cadangan-9a7e323-awr/`.
 - Uji: `npx tsx src2/alat/uji-alarm-wallet-rh.ts [--hidup]`; terbukti menangkap beli HARBOR 0xa860 (tx 0x8d21695c…828e).
+
+## 27 Okt 2026 — 🔎 CEK RH di server Browser (100.110.122.97)
+- `scripts/cek-rh/cekRh.mjs` → `/opt/cek-rh`, systemd `cek-rh` (user peramban, RAM ≤300 MB). Pantau beli ≥$5 dari 6 wallet RH (salinan daftar di skrip) → cek holder (1 eth_getLogs berfilter alamat, kontrak = pool, operator, sniper, perawan, transfer, pack), jejak dev 2 lompatan (deployer() Pons V2), pasar GeckoTerminal + DexScreener, web (fetch aman anti-SSRF) + umur domain RDAP → ntfy "🔎 CEK RH · SIMBOL · skor". Tanpa GMGN. Uji: `node /opt/cek-rh/cekRh.mjs --cek <CA>` (tanpa NTFY_TOPIK → cetak). Pasang ulang: `bash pasang.sh /root/cek-rh-src <topik>`.
+- Uji 27 Okt: CONDUCTOR jaringan dev jual ±$1,15K; IGNITION ±$5,9K; ROA dev → pool 10,8 %. Token tua (IGNITION) ±4 mnt & ±190 MB.
+- Atas arahan boss X tidak lagi dibaca di server ini: `pembaca-x.timer` & `pembaca-chrome` DIMATIKAN (disable). X dicek Claude dari laptop.
+- Daftar wallet harus diubah di DUA tempat: bot `config.json alarmWalletRh.wallet` dan `KONFIG.wallet` di cekRh.mjs.
