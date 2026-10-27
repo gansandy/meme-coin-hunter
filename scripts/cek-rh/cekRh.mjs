@@ -8,6 +8,8 @@
 import fs from "node:fs";
 import dns from "node:dns/promises";
 import net from "node:net";
+import http from "node:http";
+import https from "node:https";
 
 const KONFIG = {
   rpc: "https://rpc.mainnet.chain.robinhood.com",
@@ -170,19 +172,39 @@ export function ipTerlarang(ip) {
 async function urlAman(u) {
   let p; try { p = new URL(u); } catch { return false; }
   if (p.protocol !== "http:" && p.protocol !== "https:") return false;
-  const host = p.hostname.replace(/^[|]$/g, "");
+  const host = p.hostname.replace(/^\[|\]$/g, "");
   if (net.isIP(host)) return !ipTerlarang(host);
   try { const ips = await dns.lookup(host, { all: true }); return ips.length > 0 && ips.every((x) => !ipTerlarang(x.address)); } catch { return false; }
 }
-/** fetch dengan redirect manual (maks 3), tiap lompatan divalidasi. Sisa risiko: DNS rebinding antara cek & sambung (hanya GET, isi dibuang). */
+/** Lookup DNS yang menolak IP terlarang — dipakai SAAT menyambung, jadi IP yang dicek = IP yang dipakai (anti DNS rebinding). */
+function lookupAman(host, opts, cb) {
+  dns.lookup(host, { all: true }).then((ips) => {
+    const ok = ips.filter((x) => !ipTerlarang(x.address));
+    if (!ok.length || ok.length !== ips.length) return cb(new Error("ip ditolak"));
+    if (opts && opts.all) cb(null, ok); else cb(null, ok[0].address, ok[0].family);
+  }, cb);
+}
+/** GET satu URL: redirect manual (maks 3, tiap lompatan divalidasi), hanya teks/HTML, isi dibaca maks 2 MB lalu diputus. */
 async function fetchAman(url) {
   let u = url;
   for (let i = 0; i < 4; i++) {
     if (!(await urlAman(u))) throw new Error("url ditolak");
-    const r = await fetch(u, { redirect: "manual", signal: AbortSignal.timeout(12_000), headers: { "User-Agent": "Mozilla/5.0" } });
-    const lok = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
-    if (!lok) return r;
-    u = new URL(lok, u).toString();
+    const hasil = await new Promise((selesai, gagal) => {
+      const mod = u.startsWith("https:") ? https : http;
+      const req = mod.get(u, { lookup: lookupAman, timeout: 12_000, headers: { "User-Agent": "Mozilla/5.0", Accept: "text/html" } }, (res) => {
+        const lok = res.statusCode >= 300 && res.statusCode < 400 ? res.headers.location : null;
+        const jenis = String(res.headers["content-type"] || "text/html");
+        if (lok || !/text|html|json/.test(jenis)) { res.resume(); return selesai({ status: res.statusCode, lok, isi: "" }); }
+        const potong = []; let n = 0;
+        res.on("data", (c) => { n += c.length; if (n > 2_000_000) { res.destroy(); return; } potong.push(c); });
+        res.on("close", () => selesai({ status: res.statusCode, lok: null, isi: Buffer.concat(potong).toString("utf8") }));
+        res.on("error", gagal);
+      });
+      req.on("timeout", () => req.destroy(new Error("timeout")));
+      req.on("error", gagal);
+    });
+    if (!hasil.lok) return hasil;
+    u = new URL(hasil.lok, u).toString();
   }
   throw new Error("redirect terlalu banyak");
 }
@@ -191,7 +213,7 @@ async function cekWeb(url, ca) {
   if (!url) return null;
   try {
     const r = await fetchAman(url);
-    const html = (await r.text()).slice(0, 2_000_000).toLowerCase();
+    const html = r.isi.toLowerCase();
     return { status: r.status, caDiWeb: html.includes(ca.toLowerCase()), umurHari: await umurDomain(url) };
   } catch { return { status: 0, caDiWeb: false, umurHari: await umurDomain(url) }; }
 }
@@ -203,7 +225,7 @@ async function analisa(ca) {
   const [symHex, devHex, curveHex, supHex, decHex, sosHex] = await Promise.all([
     panggil(ca, "0x95d89b41"), panggil(ca, "0xd5f39488"), panggil(ca, "0x7165485d"), panggil(ca, "0x18160ddd"), panggil(ca, "0x313ce567"), panggil(ca, "0x53cd512a")]);
   const sosial = sosHex ? dekodeSosial(sosHex) : [];
-  const sym = symHex ? teksDari(symHex) : "?";
+  const sym = (symHex ? teksDari(symHex) : "?").replace(/[^A-Za-z0-9$_. -]/g, "").slice(0, 20) || "?";
   const dev = alamatDari(devHex), curve = alamatDari(curveHex);
   const dec = decHex ? parseInt(decHex, 16) : 18, sup = supHex ? BigInt(supHex) : 10n ** 27n;
   const top = parseInt(await rpc("eth_blockNumber", []), 16);
@@ -264,7 +286,7 @@ function susun(a, pembeli) {
     `${pembeli} beli · MC ${k(a.mc)} · liq ${k(a.liq)}${a.graduasi ? " · " + a.graduasi : ""} · umur ${a.umurJam == null ? "?" : a.umurJam < 48 ? a.umurJam.toFixed(1) + " j" : (a.umurJam / 24).toFixed(1) + " hr"}`,
     `Holder: ${a.top20} teratas → ${a.operator} orang · dump terbesar −${a.f.dampakDumpPct.toFixed(0)} % · sniper ${a.f.sniperPct.toFixed(0)} % · perawan ${a.f.virginPct.toFixed(0)} % · transfer ${a.f.transferPct.toFixed(0)} %${a.f.pack >= 3 ? ` · PACK ${a.f.pack}` : ""}`,
     a.dev ? `Dev: ${a.devJualUsd > 50 ? `⚠️ jaringan dev jual ±$${Math.round(a.devJualUsd)}` : "tidak jual"}${a.devWallet.length ? ` · token dev ke ${a.devWallet.length} wallet (pegang ${a.devPegangPct.toFixed(1)} %)` : ""}` : "Dev: tidak terbaca (bukan Pons V2?)",
-    a.x ? `X: @${a.x.replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//, "").split(/[/?]/)[0]}` : "X: tidak ada",
+    a.x ? `X: @${((h) => (/^[A-Za-z0-9_]{1,15}$/.test(h) ? h : "?"))(String(a.x).replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//, "").split(/[/?]/)[0])}` : "X: tidak ada",
     a.web ? `Web: ${a.web.status === 200 ? "✅ hidup" : `❌ ${a.web.status}`} · CA di web ${a.web.caDiWeb ? "✅" : "—"} · domain ${a.web.umurHari == null ? "?" : a.web.umurHari.toFixed(0) + " hr"}` : "Web: tidak ada",
     a.h1 ? `1 jam: ${a.h1.buys} beli / ${a.h1.sells} jual · vol ${k(a.vol1)}` : "",
     a.sk.why.length ? `⚠️ ${a.sk.why.slice(0, 3).join("; ")}` : "Tidak ada tanda bahaya holder.",
