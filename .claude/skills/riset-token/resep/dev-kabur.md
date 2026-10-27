@@ -6,7 +6,7 @@
 6. Cek produk: buka web di browser (WebFetch tidak melihat app JS), lalu UJI fiturnya (mis. scan satu CA).
 7. Domain: RDAP registri (.xyz → `https://rdap.centralnic.com/xyz/domain/<d>`; rdap.org kadang kosong) → tanggal daftar vs lahir token.
 8. X: buka profil di browser (login), `window.scrollTo` lalu baca `article` + `time[datetime]` (scroll pakai koordinat sering gagal).
-9. Klaim "chain/L2/L3 sendiri": panggil RPC-nya `web3_clientVersion` — `anvil`/`hardhat` = node uji lokal, bukan jaringan nyata; cek blok berisi tx atau kosong.
+9. Klaim "chain/L2/L3 sendiri": `web3_clientVersion` (anvil/hardhat = node uji; nitro = Arbitrum Orbit), lalu buktikan batch di chain induk: `batchCount()` (0x06f13056) pada sequencer inbox lewat RPC induk (RH testnet 46630: robinhood-testnet.drpc.org). Proyek bisa berubah dalam jam — cantumkan jam pengecekan.
 10. GitHub: `api.github.com/repos/<org>/<repo>` + `/commits?per_page=8` → tanggal dibuat, commit terakhir; bandingkan dengan klaim tweet.
 11. X profil kosong saat dibuka → `location.reload()`, tunggu 6 dtk, lalu scroll + baca `article`.
 4. Laporkan tabel waktu WIB: beli rutin / transfer / jual / saldo kini.
