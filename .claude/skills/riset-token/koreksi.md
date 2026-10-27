@@ -5,3 +5,4 @@
 | 2026-10-14 | "datamu sering salah" | Cocokkan hasil dengan halaman GMGN di browser sebelum melapor. |
 | 2026-10-25 | "0xd8b0… rugi di GMGN" (saya lapor +$24,5K, GMGN 7D −$3,79K WR 45 %) | Hitungan sendiri dari wallet_activity TIDAK dipakai untuk vonis. Angka wajib = header GMGN halaman wallet (7D Realized PnL + Win Rate, baca via screenshot/zoom karena get_page_text kosong). Hitungan sendiri hanya penyaring awal. Wallet yang memperdagangkan saham ter-tokenisasi (SPCX dll) → hitungan sendiri paling meleset. |
 | 2026-10-26 | "ngapain memindai IGNITION? apa hubungannya" | Uji app proyek memakai CA proyek itu sendiri (atau CA yang boss tanyakan); jangan bawa token lain dari riset sebelumnya tanpa alasan yang dijelaskan. |
+| 2026-10-27 | CA 41 karakter | Alamat EVM harus 40 hex: coba potong huruf terakhir / pertama lewat search_v3 lalu sebut ke boss CA yang benar. |
