@@ -10,4 +10,5 @@
 | [copy-buy-only.md](copy-buy-only.md) | "bisa copy dia? buy only TP sendiri" | 2026-10-26 0xa860 |
 | [volume-entry.md](volume-entry.md) | "volumenya layak entry?" | 2026-10-27 RHL3, SMART |
 | [cek-repo.md](cek-repo.md) | "cek repo github ini" | 2026-10-27 TMTN |
+| [uji-call-grup.md](uji-call-grup.md) | "call grup ini profit ga?" | 2026-10-27 TOP10 PONS |
 | [gmgn-browser.md](gmgn-browser.md) | semua pemanggilan GMGN | — |
