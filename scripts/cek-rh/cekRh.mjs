@@ -28,6 +28,7 @@ const KONFIG = {
     "0xb43d2bd7364fb4e222fec81dbd6df602e84323c8": "RH cuan",
     "0x76caddc13621f215a4043cb193f61f1ec971847a": "Sachi",
     "0x2f2f3da70d420b6a68d3dca5b1d71ad0c108c185": "RH 2f2f",
+    "0x7f7c73aad4d210ec65bccb341df090cd63d49aaa": "RH 7f7c",
   },
 };
 const T_TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
