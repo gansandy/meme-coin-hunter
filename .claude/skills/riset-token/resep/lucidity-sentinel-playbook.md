@@ -24,11 +24,11 @@ Sumber: `lucidityacademy.com/en/` (36 pelajaran gratis, 3 bab), `@lucidityacadem
 2. Buka chart **TF `1m` / `5m`**, **klik candle tepat sebelum pump** (cek juga 1–3 candle sebelumnya) untuk memfilter tab `Trades` ke jendela sebelum ledakan, **dan** cek tab **`Holders` / `Top Traders`**.
 3. Cari **wallet HOLDER non-bot yang kuat hold & profit besar**:
    - Bar `Total USD` serius, bukan multi-wallet nominal kembar berurutan.
-   - **Audit halaman wallet GMGN (WAJIB):**
-     - `7D / 30D PnL` konsisten (bukan 1 kali hoki seperti `0x7b0a…`).
-     - **Bukan bot & bukan *sprayer***: jumlah token/TXs harian selektif (hindari yang beli 40–100 token sampah/minggu seperti `broke` untuk auto-copy).
-     - **`AVG Duration` panjang** (hindari jeeter `1–56 dtk`).
-     - Pelacak/Tracked tidak terlalu ramai (hindari yang >150–300 pelacak seperti `Fay`).
+   - **Audit halaman wallet GMGN (WAJIB — JANGAN patok Win Rate!):**
+     - **Kuat holding:** `AVG Duration` panjang (jam–hari, hindari jeeter `1–56 dtk`) dan terbukti sanggup menahan sampai **+100%–+500%**.
+     - **Profit nyata dalam beberapa hari terakhir:** `7D / 30D Realized PnL` hijau (tidak perlu WR tinggi — RR besar dari 1–2 koin besar bisa menutup beberapa loss kecil).
+     - **Bukan bot & bukan *sprayer***: jumlah token/TXs harian selektif (hindari yang beli 40–100 token sampah/minggu).
+     - Pelacak/Tracked & cek premi 0-detik (bila ramai bot copy seperti `good tech`, wajib pakai retrace).
      - Bersih dari `Didn't buy`, `Sold > Bought`, `Buy/Sell < 10s`.
 4. Labeli wallet (mis. `holder-tech-VENIN`) dan **pangkas tiap 1–2 minggu**.
 

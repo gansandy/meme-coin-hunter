@@ -15,8 +15,9 @@ Baca resep lengkap di `.claude/skills/riset-token/resep/lucidity-sentinel-playbo
 2. **Cari wallet HOLDER kuat hold di TF 1m (`gmgn.ai`):**
    - Buka tab `Holders` + `Top Traders` + candle sebelum pump (`1m`/`5m`).
    - Cari wallet yang **beli awal (MC rendah)**, **kuat hold sampai +100%–+500%**, **bukan bot/multi-wallet**, dan **bukan sprayer** (selektif, tidak beli 40+ token sampah/minggu).
-3. **Audit profil wallet di UI GMGN:**
-   - Wajib cek `7D/30D Realized PnL`, `Total PnL`, jumlah token/TXs (selektif vs sprayer), jumlah pelacak (`Tracked`), dan histori token tech yang dia pegang.
+3. **Audit profil wallet di UI GMGN (ABAIIKAN Win Rate!):**
+   - Fokus pada 2 syarat utama boss: **(a) kuat holding** (`Avg Duration` panjang, berani tahan +100%–+500%) dan **(b) profit nyata dalam beberapa hari terakhir** (`7D`/`30D` PnL hijau).
+   - Cek juga jumlah token/TXs (selektif vs sprayer) dan pelacak/bot 0-detik (kalau banyak bot 0-detik, wajib strategi retrace).
 4. **Aturan Entry yang Diuji:**
    - Entry di **MC `< $10K`** saat wallet holder bagus masuk koin tech baru yang valid, **ATAU**
    - **Retrace ke harga beli wallet tersebut** dengan syarat wajib: **dia belum jual** + **X aktif** + **volume masih ada**.
