@@ -10,7 +10,7 @@ Baca berurutan: file ini → `docs/SERAH-TERIMA.md` → `docs/memori-claude/MEMO
 
 ## Aturan keras (jangan dilanggar)
 1. Bot di server **MODE HANYA DATA**: tidak ada live trading / uang nyata tanpa perintah eksplisit boss.
-2. Jangan mengetik kata sandi, kunci privat, atau mengubah setelan GMGN boss (boleh BACA dialog copy trade, tutup tanpa Confirm). **DILARANG keras membuka/login `x.com` lewat browser otomasi** (risiko ban/suspend akun X atau akun alt di IP yang sama).
+2. Jangan mengetik kata sandi, kunci privat, atau mengubah setelan GMGN boss (boleh BACA dialog copy trade, tutup tanpa Confirm).
 3. **GMGN hanya untuk sinyal**; fitur non-sinyal jangan menambah beban GMGN, jangan ubah rate limit.
 4. Sebut wallet trader hanya bila terbukti (struk/transaksi), jangan karang.
 5. Setiap hasil uji copy trade **wajib**: harga masuk realistis (memperhitungkan penyalin lain di detik yang sama), dan **untung di dua periode terpisah** (minggu lalu & minggu ini). Setelan yang hanya bagus di satu periode = overfit (Claude pernah salah klaim "kalah beruntun maks 3×" karena ini).
