@@ -12,3 +12,4 @@
 | [cek-repo.md](cek-repo.md) | "cek repo github ini" | 2026-10-27 TMTN |
 | [uji-call-grup.md](uji-call-grup.md) | "call grup ini profit ga?" | 2026-10-27 TOP10 PONS |
 | [gmgn-browser.md](gmgn-browser.md) | semua pemanggilan GMGN | — |
+| [lucidity-sentinel-playbook.md](lucidity-sentinel-playbook.md) | cari wallet holder tech TF 1m, cek koin tech, aturan entry `<10K`/retrace & exit | 2026-11-25 |

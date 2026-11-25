@@ -47,5 +47,7 @@ Rincian lengkap: `docs/memori-claude/wallet-9lxwa-copy.md`.
 3. 🛡 Penjaga harga: perbaikan dasar terpasang (51c1adf); berikutnya database wallet penjaga lintas token sesuai aturan @cryptoiz_IDN (`docs/memori-claude/penjaga-cryptoiz.md`): ≥10 penjaga, rotasi wallet, fase kritis, MA50 → tier holder → penjaga. Sumber snapshot sebaiknya RPC Solana gratis, bukan GMGN.
 4. Agen scalper DEX (token MC besar/volume/trending + teknikal) — DITUNDA oleh boss.
 
-## Agen riset token (WAJIB)
-Setiap riset atas pertanyaan boss: baca lalu perbarui `.claude/skills/riset-token/` (resep, temuan, koreksi, alat), commit + push.
+## Agen riset token & loop belajar mandiri (WAJIB)
+- **Single source of truth riset:** setiap riset atas pertanyaan boss baca lalu perbarui `.claude/skills/riset-token/` (resep, temuan, koreksi, alat), commit + push.
+- **Skill Antigravity (`.agents/skills/`):** tersedia `riset-token`, `copytrade-riset`, dan `self-learning` yang otomatis ditemukan Antigravity.
+- **Loop belajar mandiri ala Hermes:** setiap selesai tugas non-sepele atau koreksi dari boss, wajib (1) catat koreksi ke `koreksi.md` / `AGENTS.md`, (2) jadikan pola kerja berulang (≥2×) sebagai skill baru di `.agents/skills/<nama>/SKILL.md`, (3) simpan fakta berbukti ke `temuan.md`, dan (4) perbarui `docs/SERAH-TERIMA.md` bila ada deploy atau keputusan baru.
