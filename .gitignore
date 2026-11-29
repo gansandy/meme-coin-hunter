@@ -12,3 +12,5 @@ astra/transkrip/
 # kunci privat wallet Jupiter (ditaruh pemilik, JANGAN pernah di-commit)
 config/solana-kunci*.json
 config/*.key
+
+backup-vps-*/
