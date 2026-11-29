@@ -1,6 +1,7 @@
 {
   "name": "meme-coin-hunter",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "description": "Bot pemburu meme coin: screening, analisa risiko, paper trading, Telegram + dashboard",
   "type": "module",
