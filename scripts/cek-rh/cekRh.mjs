@@ -24,9 +24,7 @@ const KONFIG = {
   wallet: {
     "0x0fc735ce54de29d20aedef289e9f0c1551de2608": "RH scalper 0fc7",
     "0xa8603745beb925370089ec2af4e220d239b17466": "RH WR 60",
-    "0x0691aacf572a4b5ccf2bdf8e58e0c8f7fdb912f2": "RH 0691",
     "0xb43d2bd7364fb4e222fec81dbd6df602e84323c8": "RH cuan",
-    "0x76caddc13621f215a4043cb193f61f1ec971847a": "Sachi",
     "0x2f2f3da70d420b6a68d3dca5b1d71ad0c108c185": "RH 2f2f",
     "0x7f7c73aad4d210ec65bccb341df090cd63d49aaa": "RH 7f7c",
     "0x6e0950bb553820c294fe31dc2d6a6e68a56f5c3d": "RH good tech",

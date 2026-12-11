@@ -130,7 +130,7 @@
   - SOL: `8deJ9xeUvXSJwicYptA9mHsU2rN2pDx37KWzkDkEXhU6` CookerFlips, `2T5NgDDidkvhJQg8AHDi74uCFwgp25pYFMRZXBaCUNBH` untaxxable.
   - RH (19 Okt): `0x9f1914410af972a5c54e3707e64caae5c3b5b990` (EV +11 %, pegang 24 dtk), `0xf907877022b1e61232aca00661d6fb629b356d4c` panzonhl (+15 %).
     Hampir lolos: Beautrj `0x05c17ffad91bbd8e07bb896c15b792e073686183`, Cady_btc `0x7db1a182cddee6ea0483aead72efe945e11cc873`.
-- **Token tech Robinhood** (tips Sachi: belum bonding, MC 10–15K, umur ≥5 jam, X ganti nama ≤2, web/teknologi jalan, CA dari dev):
+- **Token tech Robinhood** (tips trader RH: belum bonding, MC 10–15K, umur ≥5 jam, X ganti nama ≤2, web/teknologi jalan, CA dari dev):
   daftar CA yang sudah dicek ada di memori `wallet-9lxwa-copy.md`. Bukan saran investasi; boss yang memutuskan masuk.
   20 Okt: putaran 3 — UMBRA `0x4d3ace48b1590bc4c5dd46f05237c133be564eb3` terkuat (gateway x402 hidup, bisa bayar pakai token); COTTY, PLANE, VRAIL lengkap tapi umur <5 jam; FIDES klaim npm palsu. Token 18 Okt yang ditandai hindari (SCRAFT, SUPERCAP, POLIS) turun 49–72 %.
   20 Okt 01.30: putaran 4 — SHUNT `0x7e517e779b85895894becad80c9bb69b4cb1c4d6` (GitHub aktif 49 commit), WAGON `0x5804beee8368132d32ad4b8818ce86eba9c4bd37` (terminal trading Pons live), AESTRODOM `0x72c11afca4c6a30e01fadce6526cc35d857f4f20`; HASH klaim npm palsu.
@@ -189,7 +189,7 @@ ssh -i ~/.ssh/claude_key -o BatchMode=yes root@100.79.160.47 'cd /opt/memehunter
 
 ## 26 Okt 2026 — 📳 alarm-wallet-rh (terpasang ec1476a; tick 3 dtk, 1 getLogs; tautan GMGN referral; hanya beli ≥ $5 = config alarmWalletRh.minUsd)
 - Job `alarm-wallet-rh` (10 dtk, `src2/cepat/alarmWalletRh.ts`): eth_getLogs Transfer ke 5 wallet RH (config `alarmWalletRh.wallet`) + tx.from = wallet → ntfy topik `alarmHp.topik` ("RH BUY · label · simbol", tombol Buka di GMGN). Menangkap beli kurva Pons (rh_swap tidak). Kursor kv `alarm_wallet_rh_kursor`; RPC batas 30.000 blok/getLogs.
-- Wallet: 0x0fc735ce54de29d20aedef289e9f0c1551de2608, 0xa8603745beb925370089ec2af4e220d239b17466, 0x0691aacf572a4b5ccf2bdf8e58e0c8f7fdb912f2, 0xb43d2bd7364fb4e222fec81dbd6df602e84323c8, 0x76caddc13621f215a4043cb193f61f1ec971847a (Sachi)., 0x2f2f3da70d420b6a68d3dca5b1d71ad0c108c185 (27 Okt). 0x7f7c73aad4d210ec65bccb341df090cd63d49aaa (30 Okt). 0x6e0950bb553820c294fe31dc2d6a6e68a56f5c3d (26 Nov, "RH good tech" — khusus radar RETRACE ≤+10–20%, dilarang copy langsung karena 9–11 bot 0-dtk). Daftar wallet server kini di config/config.json `alarmWalletRh.wallet`.
+- Wallet: 0x0fc735ce54de29d20aedef289e9f0c1551de2608, 0xa8603745beb925370089ec2af4e220d239b17466, 0xb43d2bd7364fb4e222fec81dbd6df602e84323c8., 0x2f2f3da70d420b6a68d3dca5b1d71ad0c108c185 (27 Okt). 0x7f7c73aad4d210ec65bccb341df090cd63d49aaa (30 Okt). 0x6e0950bb553820c294fe31dc2d6a6e68a56f5c3d (26 Nov, "RH good tech" — khusus radar RETRACE ≤+10–20%, dilarang copy langsung karena 9–11 bot 0-dtk). Daftar wallet server kini di config/config.json `alarmWalletRh.wallet`.
 - Atas perintah boss alarm HP lama DIMATIKAN: server `alarmHp.jenis = []` (top tier/conviction/konfluensi tidak lagi ke ntfy). Kembalikan dengan jenis ["top_tier","conviction","konfluensi_top"]. Cadangan: `data/cadangan-9a7e323-awr/`.
 - Uji: `npx tsx src2/alat/uji-alarm-wallet-rh.ts [--hidup]`; terbukti menangkap beli HARBOR 0xa860 (tx 0x8d21695c…828e).
 

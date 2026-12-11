@@ -2992,9 +2992,7 @@ export const ConfigSchema = z.object({
     wallet: z.array(z.object({ alamat: z.string(), label: z.string() })).default([
       { alamat: "0x0fc735ce54de29d20aedef289e9f0c1551de2608", label: "RH scalper 0fc7" },
       { alamat: "0xa8603745beb925370089ec2af4e220d239b17466", label: "RH WR 60" },
-      { alamat: "0x0691aacf572a4b5ccf2bdf8e58e0c8f7fdb912f2", label: "RH 0691" },
       { alamat: "0xb43d2bd7364fb4e222fec81dbd6df602e84323c8", label: "RH cuan" },
-      { alamat: "0x76caddc13621f215a4043cb193f61f1ec971847a", label: "Sachi" },
       { alamat: "0x2f2f3da70d420b6a68d3dca5b1d71ad0c108c185", label: "RH 2f2f" },
       { alamat: "0x7f7c73aad4d210ec65bccb341df090cd63d49aaa", label: "RH 7f7c" },
       { alamat: "0x6e0950bb553820c294fe31dc2d6a6e68a56f5c3d", label: "RH good tech" },
@@ -3002,9 +3000,7 @@ export const ConfigSchema = z.object({
   }).default({ aktif: true, intervalDetik: 3, minUsd: 5, prioritas: 5, wallet: [
     { alamat: "0x0fc735ce54de29d20aedef289e9f0c1551de2608", label: "RH scalper 0fc7" },
     { alamat: "0xa8603745beb925370089ec2af4e220d239b17466", label: "RH WR 60" },
-    { alamat: "0x0691aacf572a4b5ccf2bdf8e58e0c8f7fdb912f2", label: "RH 0691" },
     { alamat: "0xb43d2bd7364fb4e222fec81dbd6df602e84323c8", label: "RH cuan" },
-    { alamat: "0x76caddc13621f215a4043cb193f61f1ec971847a", label: "Sachi" },
     { alamat: "0x2f2f3da70d420b6a68d3dca5b1d71ad0c108c185", label: "RH 2f2f" },
     { alamat: "0x7f7c73aad4d210ec65bccb341df090cd63d49aaa", label: "RH 7f7c" },
     { alamat: "0x6e0950bb553820c294fe31dc2d6a6e68a56f5c3d", label: "RH good tech" },

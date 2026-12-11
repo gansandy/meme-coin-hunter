@@ -38,7 +38,7 @@ Ukuran beli 0,16 SOL (≈ $17).
 | `9caHwVjJZU3kSKgdjpMgGJCdfm2BUd6zTDdB2UkS69kZ` | MC 5–100K, SL −30, TP +30 % jual semua, Copy Sells ON → +$171 (+$12/+$159), bt 4 | Minggu lalu hampir impas |
 | `71XJbC9wvyS7KKBRhbnwi3BV4fRTdZVC6MqN3sNqcB4P` | MC <20K, SL −50, TP1 +200 % jual 30 % → TP2 +300 % semua, ON → +$225 (+$109/+$117), bt 4, kokoh 25 % | Kandidat baru terkuat; saldo dia kecil, kadang diam |
 | `Be24Gbf5KisDk1LcWWZsBn8dvB816By7YzYF5zWZnRR6` | MC <100K, tanpa SL, TP +50 % jual semua, ON → +$200 (+$103/+$97) dalam 5 hari, kokoh 37 % | Premium ×1,56, ±40 entry/hari |
-Ditolak (tidak lolos dua periode): BF6GFz…, Dr4iS4…, EXxKLB…, C2ZZT…, 9onwB5… (lemah), RH 0x0fc735…/0xa860… (premium RH: telat 1 dtk = ×1,54). RH yang layak kecil: Sachi `0x76caddc13621f215a4043cb193f61f1ec971847a` (SL −15, TP +20 % jual 50 %, ON).
+Ditolak (tidak lolos dua periode): BF6GFz…, Dr4iS4…, EXxKLB…, C2ZZT…, 9onwB5… (lemah), RH 0x0fc735…/0xa860… (premium RH: telat 1 dtk = ×1,54).
 Rincian lengkap: `docs/memori-claude/wallet-9lxwa-copy.md`.
 
 ## Pekerjaan tertunda
