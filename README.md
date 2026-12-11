@@ -128,7 +128,7 @@ These rules are enforced in the research workflow because breaking them produced
 ## Roadmap
 
 - [ ] English names and docs for core modules (`collectors`, `dashboard`, simulator)
-- [ ] Package the simulator as a standalone npm module with typed API
+- [x] Simulator packaged as [`copytrade-replay`](packages/copytrade-replay) (npm)
 - [ ] Packaged wallet-linking tool (transfers + bridge history → wallet clusters)
 - [ ] First-class support for Kinetiq Elysium and Base
 - [ ] Docker image and sample dataset for a no-config demo

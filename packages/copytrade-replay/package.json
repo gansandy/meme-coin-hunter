@@ -1,0 +1,17 @@
+{
+  "name": "copytrade-replay",
+  "version": "0.1.0",
+  "description": "Offline copy-trade replay simulator with realistic entries, TP/SL ladders, fees and two-period validation. No network, no trading.",
+  "main": "index.cjs",
+  "types": "index.d.ts",
+  "exports": { ".": { "types": "./index.d.ts", "require": "./index.cjs", "default": "./index.cjs" } },
+  "files": ["index.cjs", "index.d.ts", "README.md", "LICENSE"],
+  "scripts": { "test": "node test.cjs" },
+  "engines": { "node": ">=16" },
+  "keywords": ["copy-trading", "backtest", "simulator", "crypto", "memecoin", "solana", "trading", "replay", "overfitting"],
+  "repository": { "type": "git", "url": "git+https://github.com/gansandy/meme-coin-hunter.git", "directory": "packages/copytrade-replay" },
+  "homepage": "https://github.com/gansandy/meme-coin-hunter/tree/main/packages/copytrade-replay#readme",
+  "bugs": { "url": "https://github.com/gansandy/meme-coin-hunter/issues" },
+  "license": "MIT",
+  "sideEffects": false
+}
